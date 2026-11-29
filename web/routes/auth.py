@@ -39,10 +39,12 @@ from web.auth import (
     LOGIN_GUARD,
     MAGIC_LOGIN_TOKENS,
     REAUTH,
+    REAUTH_GUARD,
     SESSIONS,
     TELEGRAM_CODES,
     TELEGRAM_CODE_EXPIRE_SECONDS,
     hash_password,
+    needs_rehash,
     verify_password,
 )
 from web.captcha import CAPTCHA_RATE_LIMITER, CAPTCHAS, generate_captcha
@@ -277,6 +279,24 @@ def login(body: LoginBody, request: Request):
         LOGIN_GUARD.record_failure(body.username, get_client_ip(request))
         return error_response("用户名或密码错误", status_code=401)
     LOGIN_GUARD.record_success(body.username)
+    # L5（2026-11-30 第五份审计）：旧 100k 次哈希仍可验证，登录
+    # 成功时若迭代数低于当前强度（600k），用 hash_password 重算
+    # 并更新存储（env 文件 + 内存里的 config），登录本身不受影响；
+    # 写盘失败只记日志、不让登录失败（下次登录再试一次）。
+    # 演示登录（demo/demo）不走这条：demo 账号没有持久化哈希。
+    if (body.username == config.ADMIN_USERNAME
+            and config.ADMIN_PASSWORD_HASH
+            and needs_rehash(config.ADMIN_PASSWORD_HASH)):
+        try:
+            new_hash = hash_password(body.password)
+            update_password_hash_in_env_file(new_hash)
+            config.ADMIN_PASSWORD_HASH = new_hash
+        except OSError:
+            import logging as _logging
+
+            _logging.getLogger(__name__).warning(
+                "登录哈希升级失败（下次登录重试）：旧哈希仍可用",
+                exc_info=True)
     return _set_session_cookie(
         JSONResponse({"ok": True, "username": body.username,
                       "demoMode": config.DEMO_MODE}),
@@ -329,6 +349,17 @@ def telegram_send_code(request: Request):
             content={"ok": False,
                      "error": f"发送太频繁，请 {remaining} 秒后再试",
                      "retry_after_seconds": remaining})
+    # M14（2026-11-30 第五份审计）：60 秒冷却之外再加每小时/每天
+    # 上限，超限返回 429 且不发任何 Telegram/Bark 消息（防未登录
+    # 者用发码轰炸白名单用户的 Telegram 与 Bark）。
+    allowed, retry_after, _scope = TELEGRAM_CODES.check_send_limit(
+        client_key)
+    if not allowed:
+        return JSONResponse(
+            status_code=429,
+            content={"ok": False,
+                     "error": f"今日发送次数已达上限，请 {retry_after} 秒后再试",
+                     "retry_after_seconds": retry_after})
     code_id, code = TELEGRAM_CODES.create()
     magic_token = MAGIC_LOGIN_TOKENS.create()
     # One-click login link address: prefer the configured public address, otherwise build it from the request's own Host (a reverse proxy must pass Host through; opening the link logs in, with the same force as the code). 一键登录链接地址：优先用配置的公网地址，否则用请求自身的 Host 拼（反代需透传 Host；链接点开即登录，与验证码同等效力）。
@@ -346,6 +377,7 @@ def telegram_send_code(request: Request):
             "MBOT_TELEGRAM_TOKEN 与 MBOT_ALLOWED_USERS",
             status_code=503)
     TELEGRAM_CODES.mark_sent(client_key)
+    TELEGRAM_CODES.record_send(client_key)
     # Dual channel: when Bark is configured and enabled, push one message in sync (with the code and the one-click login link). 双通道：Bark 已配置且开启时同步推一条（含验证码与一键登录链接）。
     _push_bark_login_code(code, base_url, magic_token)
     return {"ok": True, "codeId": code_id,
@@ -415,12 +447,24 @@ def reauthenticate(body: ReauthBody, request: Request,
     （10 分钟内有效，见 web/auth.py REAUTH_MAX_AGE_SECONDS）；
     敏感 IAM 操作入口（web/deps.py require_recent_auth，IAM 组
     在 web/routes/iam.py 里接线）只放行刚认证过的会话，超时后
-    须重新输入密码。密码错误返回 401，不计登录失败次数（这里
-    已是登录态，暴力猜测面比登录口小；且失败不锁账号，避免把
-    正常管理员锁在敏感操作之外）。
+    须重新输入密码。
+    M10（2026-11-30 第五份审计）：密码错误计入二次认证锁定
+    （REAUTH_GUARD，用户维 + IP 维，与登录口分开计数）；连续
+    失败达阈值后锁定该入口，返回 429 + 剩余秒数。已登录态的
+    暴力猜测面虽比登录口小，但无锁定时仍可无限试密码。
     """
+    ip = get_client_ip(request)
+    if REAUTH_GUARD.is_locked(username, ip):
+        remaining = REAUTH_GUARD.remaining_lock_seconds(username, ip)
+        return JSONResponse(
+            status_code=429,
+            content={"ok": False,
+                     "error": f"重新认证失败次数过多，已锁定，{remaining} 秒后重试",
+                     "remaining_seconds": remaining})
     if not _password_matches_login(username, body.password):
+        REAUTH_GUARD.record_failure(username, ip)
         return error_response("密码不正确", status_code=401)
+    REAUTH_GUARD.record_success(username, ip)
     token = request.cookies.get(config.SESSION_COOKIE)
     REAUTH.mark(token)
     return {"ok": True,
@@ -438,9 +482,22 @@ def change_password(body: ChangePasswordBody, request: Request,
     注意：运行中的面板进程读的是启动时加载的旧哈希，改密码后
     必须重启 Web 面板服务新密码才生效（响应里明确提示这一点），
     重启后请用新密码重新登录。
+    M10（2026-11-30 第五份审计）：旧密码校验失败同样计入二次
+    认证锁定（REAUTH_GUARD，与登录口分开计数），连续失败达阈值
+    后锁定该入口，返回 429。
     """
+    ip = get_client_ip(request)
+    if REAUTH_GUARD.is_locked(username, ip):
+        remaining = REAUTH_GUARD.remaining_lock_seconds(username, ip)
+        return JSONResponse(
+            status_code=429,
+            content={"ok": False,
+                     "error": f"改密码失败次数过多，已锁定，{remaining} 秒后重试",
+                     "remaining_seconds": remaining})
     if not verify_password(body.old_password, config.ADMIN_PASSWORD_HASH):
+        REAUTH_GUARD.record_failure(username, ip)
         return error_response("旧密码不正确", status_code=401)
+    REAUTH_GUARD.record_success(username, ip)
     try:
         validate_new_password(body.new_password)
     except ValueError as exc:

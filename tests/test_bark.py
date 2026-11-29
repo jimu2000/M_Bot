@@ -226,7 +226,7 @@ class TestSendBark(unittest.TestCase):
             captured["url"] = req.full_url
             captured["data"] = req.data.decode("ascii")
             return self._ok_response()
-        with patch.object(bark_mod.urllib.request, "urlopen",
+        with patch.object(bark_mod, "_open_no_redirect",
                           side_effect=fake_urlopen):
             ok, err = bark_mod.send_bark(
                 "标题", "正文", config={"url": TEST_URL, "key": TEST_KEY,
@@ -245,7 +245,7 @@ class TestSendBark(unittest.TestCase):
         login_url = "https://panel.example.com/login?token=" + "abc123"
         with patch.object(bark_mod, "encrypt_payload",
                           return_value=("ct", "iv")) as mock_enc, \
-                patch.object(bark_mod.urllib.request, "urlopen",
+                patch.object(bark_mod, "_open_no_redirect",
                              return_value=self._ok_response()):
             ok, err = bark_mod.send_bark(
                 "t", "b", url=login_url,
@@ -261,7 +261,7 @@ class TestSendBark(unittest.TestCase):
         """不传 url 时 payload 里不含 url 键（现有调用行为不变）。"""
         with patch.object(bark_mod, "encrypt_payload",
                           return_value=("ct", "iv")) as mock_enc, \
-                patch.object(bark_mod.urllib.request, "urlopen",
+                patch.object(bark_mod, "_open_no_redirect",
                              return_value=self._ok_response()):
             ok, err = bark_mod.send_bark(
                 "t", "b", config={"url": TEST_URL, "key": TEST_KEY,
@@ -275,7 +275,7 @@ class TestSendBark(unittest.TestCase):
         resp.read.return_value = b'{"code": 400, "message": "bad key"}'
         resp.__enter__.return_value = resp
         resp.__exit__.return_value = False
-        with patch.object(bark_mod.urllib.request, "urlopen",
+        with patch.object(bark_mod, "_open_no_redirect",
                           return_value=resp):
             ok, err = bark_mod.send_bark(
                 "t", "b", config={"url": TEST_URL, "key": TEST_KEY,
@@ -284,7 +284,7 @@ class TestSendBark(unittest.TestCase):
         self.assertIn("400", err)
 
     def test_test_push_ignores_switch(self):
-        with patch.object(bark_mod.urllib.request, "urlopen",
+        with patch.object(bark_mod, "_open_no_redirect",
                           return_value=self._ok_response()):
             ok, err = bark_mod.send_bark_test(
                 config={"url": TEST_URL, "key": TEST_KEY, "enabled": False})

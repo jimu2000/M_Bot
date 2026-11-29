@@ -24,6 +24,7 @@ import json
 import os
 import secrets
 import string
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -165,6 +166,81 @@ def mask_bark_url(url):
         return "…"
 
 
+def _check_bark_url(url):
+    """发送前复核 Bark 地址（M13，2026-11-30 第五份审计）。
+
+    配置时只校验一次不够：DNS 可能之后解析到内网（重绑定），
+    配置文件也可能被手动改成内网地址。发送前重新解析并校验，
+    指向内网段直接拒绝发送。DNS 解析失败时不拦（本次发送本就
+    会因解析失败而失败，不产生请求；配置时的 fail-closed 已在
+    web/routes/bark.py 把解析失败的域名挡在保存之外）。
+    返回 (blocked, reason)，与 web.security.is_blocked_private_url
+    同款。web.security 只在需要时才惰性 import（tgbot 侧独立跑
+    时 web 包不一定可用，import 失败则退回本模块的内联校验）。
+    """
+    try:
+        from web.security import is_blocked_private_url
+
+        return is_blocked_private_url(url)
+    except Exception:  # noqa: BLE001 - web 包不可用时用内联校验兜底
+        pass
+    import ipaddress
+
+    try:
+        host = urllib.parse.urlparse(url).hostname or ""
+    except ValueError:
+        return True, "地址无法解析"
+    blocked_nets = (
+        ipaddress.ip_network("10.0.0.0/8"),
+        ipaddress.ip_network("172.16.0.0/12"),
+        ipaddress.ip_network("192.168.0.0/16"),
+        ipaddress.ip_network("169.254.0.0/16"),
+        ipaddress.ip_network("127.0.0.0/8"),
+        ipaddress.ip_network("0.0.0.0/8"),
+        ipaddress.ip_network("100.64.0.0/10"),
+        ipaddress.ip_network("::1/128"),
+        ipaddress.ip_network("fe80::/10"),
+        ipaddress.ip_network("fc00::/7"),
+    )
+    try:
+        addr = ipaddress.ip_address(host)
+        if any(addr in net for net in blocked_nets):
+            return True, f"主机 {host} 属于内网段，禁止访问"
+        return False, ""
+    except ValueError:
+        pass
+    import socket
+
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except (socket.gaierror, UnicodeError):
+        return False, ""
+    for info in infos:
+        try:
+            addr = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            continue
+        if any(addr in net for net in blocked_nets):
+            return True, f"主机 {host} 解析到内网地址 {info[4][0]}，禁止访问"
+    return False, ""
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """禁跟随重定向的处理器（M13）：Bark 服务端正常不重定向，
+    公网 URL 302 到 169.254.169.254（OCI 元数据）是典型 SSRF
+    利用，重定向一律当错误拒绝，不再请求重定向目标。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(
+            newurl, code, "Bark 推送不跟随重定向", headers, fp)
+
+
+def _open_no_redirect(req, timeout=15):
+    """用禁重定向 opener 发一次请求（供测试 patch 的落点）。"""
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+    return opener.open(req, timeout=timeout)
+
+
 def send_bark(title, body, group=BARK_GROUP, url=None, config=None):
     """发一条加密 Bark 推送，返回 (ok, error)。
 
@@ -172,12 +248,17 @@ def send_bark(title, body, group=BARK_GROUP, url=None, config=None):
     不发请求（调用方决定是否静默）。Key/URL 绝不出现在返回值里。
     url 传入时放进加密前的 payload（Bark 的 url 字段，点通知
     直接打开该链接）；不传时 payload 里不含 url 键。
+    M13（2026-11-30 第五份审计）：发送前复核目标地址（防 DNS
+    重绑定与配置文件被改），且不跟随重定向到内网。
     """
     cfg = config if config is not None else load_bark_config()
     if not cfg.get("enabled"):
         return False, "Bark 推送未开启"
     if not bark_configured(cfg):
         return False, "Bark 地址或加密 Key 未配置"
+    blocked, reason = _check_bark_url(cfg["url"])
+    if blocked:
+        return False, f"Bark 地址被拒绝：{reason}"
     data = {"title": title, "body": body, "level": "active", "group": group}
     if url:
         data["url"] = url
@@ -187,7 +268,7 @@ def send_bark(title, body, group=BARK_GROUP, url=None, config=None):
         data = urllib.parse.urlencode(
             {"ciphertext": ciphertext, "iv": iv}).encode("ascii")
         req = urllib.request.Request(cfg["url"], data=data, method="POST")
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with _open_no_redirect(req, timeout=15) as resp:
             result = json.loads(resp.read().decode("utf-8"))
     except Exception as exc:  # noqa: BLE001
         return False, str(exc)

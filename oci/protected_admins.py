@@ -21,14 +21,33 @@ is_protected_admin() / require_not_protected_admin()。
     保护立即生效。不要提交真实 OCID 进仓库——文件本身不进版本
     控制，示例只用 ocid1.user.oc1..xxxx 占位符。
 
+  fail-closed（v2.27.2，第五份审计 H1）：
+  - “名单为空就放行”只发生在显式 bootstrap 时：名单文件损坏 /
+    不可读时一律 fail-closed（拒绝全部管理员操作并记 error 日志），
+    绝不再按空名单处理；名单文件从未出现（缺失）且未开 bootstrap
+    开关时同样拒绝管理员操作——“从未初始化”与“损坏”都不能默认
+    当成“没有高级管理员”。
+  - bootstrap 只允许显式一次性开关：环境变量
+    MBOT_PROTECTED_ADMINS_BOOTSTRAP=1，且名单文件缺失、或存在
+    但为空（ocids 为空列表）时才生效；名单文件一旦存在且非空就
+    不再 bootstrap（首次登记后自动关闭）。每次 bootstrap 判定
+    都记一条审计日志（允许 / 拒绝都记）。
+  - load_protected_admin_ocids() 本身仍在损坏/缺失时返回空集
+    （目标保护查名单时“查不到”按“不是受保护账号”处理是安全的），
+    但它绝不能单独作为管理员授权的依据；管理员授权一律走
+    load_protected_admins_with_status() / caller_may_manage_admins()
+    / resolve_actor_role() 的状态感知路径。
+
 调用方身份（caller_ocid）：
   - 指当前 OCI profile 正在用的 API 用户 OCID
     （get_profile_user_id(profile) 读配置文件得到）。
   - 列表可见性：只有 caller 自己在受保护名单里时，才能在 M_Bot
     的列表接口里看到受保护账号；其他调用方看到的是过滤后的列表。
   - 管理员组操作（新建管理员 / 把用户加进 Administrators 组）：
-    名单非空时只有受保护调用方可以做；名单为空时放行（引导期，
-    否则第一个管理员永远建不出来），并记一条警告日志。
+    名单非空时只有受保护调用方可以做；名单为空/缺失/损坏时一律
+    fail-closed（拒绝），除非显式开了 bootstrap 开关
+    MBOT_PROTECTED_ADMINS_BOOTSTRAP=1 且名单尚未初始化（文件
+    缺失或为空）——见 caller_may_manage_admins()。
 
 目标账户保护是绝对的：
   - require_not_protected_admin() 不看调用方是谁——即使调用方
@@ -63,6 +82,14 @@ PROTECTED_ADMINS_ENV_VAR = "MBOT_PROTECTED_ADMINS_FILE"
 PROTECTED_ADMINS_VERSION = 1
 # 受保护名单文件权限（只允许属主读写）。
 PROTECTED_ADMINS_FILE_MODE = 0o600
+# bootstrap 一次性开关的环境变量（v2.27.2 H1）：只有显式设为 "1"
+# 才允许在名单文件缺失/为空时把调用方暂按超级管理员放行；名单
+# 文件一旦存在且非空、或损坏/不可读时，开关无效。
+PROTECTED_ADMINS_BOOTSTRAP_ENV_VAR = "MBOT_PROTECTED_ADMINS_BOOTSTRAP"
+# load_protected_admins_with_status() 返回的名单状态。
+LIST_STATUS_MISSING = "missing"    # 文件不存在（从未初始化）
+LIST_STATUS_CORRUPT = "corrupt"    # 文件损坏 / 不可读 / 格式非法
+LIST_STATUS_PRESENT = "present"    # 文件存在且可解析（ocids 可能为空）
 # =====================================================
 
 
@@ -115,34 +142,76 @@ def short_ocid(ocid):
 def load_protected_admin_ocids(path=None):
     """读受保护 OCID 名单（frozenset）。
 
-    文件不存在 / 内容损坏 / 不是合法 JSON 时返回空集并记警告，
-    绝不让名单读失败拖垮一次 IAM 列表或删除调用（调用方仍受
-    is_last_admin / 当前 API 用户等其他保护兜底）。
+    文件不存在 / 内容损坏 / 不是合法 JSON 时返回空集并记警告。
+    注意（v2.27.2 H1）：这个返回值绝不能单独作为管理员授权的
+    依据——损坏时返回空集不代表“没有高级管理员”；管理员授权
+    请用 load_protected_admins_with_status() 区分缺失与损坏。
+    目标保护（is_protected_admin）用它没有问题：查不到名单时
+    目标按“不受保护”处理，而授权层已先 fail-closed 拦住写操作。
+    """
+    ocids, _status = load_protected_admins_with_status(path)
+    return ocids
+
+
+def load_protected_admins_with_status(path=None):
+    """状态感知地读受保护 OCID 名单，返回 (frozenset, status)。
+
+    status 为 LIST_STATUS_MISSING（文件不存在）、
+    LIST_STATUS_CORRUPT（损坏/不可读/格式非法）或
+    LIST_STATUS_PRESENT（文件存在且可解析，ocids 可能为空）。
+    损坏时记 error 日志（不再是 warning：损坏的名单是安全事件，
+    管理员授权层据此 fail-closed）；缺失只记 debug（全新安装
+    的正常状态，是否放行由 bootstrap 开关决定）。
     """
     resolved = _resolve_path(path)
     try:
         with open(resolved, "r", encoding="utf-8") as handle:
             data = json.load(handle)
     except FileNotFoundError:
-        return frozenset()
+        logger.debug("受保护管理员名单不存在（%s）：从未初始化",
+                     resolved)
+        return frozenset(), LIST_STATUS_MISSING
     except (OSError, ValueError) as exc:
-        logger.warning("受保护管理员名单读取失败（%s：%s），按空名单处理",
-                       resolved, exc)
-        return frozenset()
+        logger.error("受保护管理员名单读取失败（%s：%s），按损坏处理："
+                     "管理员操作一律拒绝", resolved, exc)
+        return frozenset(), LIST_STATUS_CORRUPT
     ocids = set()
     if isinstance(data, dict):
         raw = data.get("ocids") or []
     elif isinstance(data, list):  # 兼容旧格式：顶层直接是 OCID 列表
         raw = data
     else:
-        raw = []
+        logger.error("受保护管理员名单格式非法（%s：顶层不是对象/列表），"
+                     "按损坏处理：管理员操作一律拒绝", resolved)
+        return frozenset(), LIST_STATUS_CORRUPT
     for item in raw:
         if is_valid_user_ocid(item):
             ocids.add(item.strip())
         elif isinstance(item, str) and item.strip():
             logger.warning("受保护名单里有非法 OCID，已忽略：…%s",
                            item.strip()[-4:])
-    return frozenset(ocids)
+    return frozenset(ocids), LIST_STATUS_PRESENT
+
+
+def is_protected_list_bootstrap_allowed(path=None):
+    """当前是否允许 bootstrap（显式一次性开关 + 名单尚未初始化）。
+
+    允许的条件（缺一不可）：
+      1. 环境变量 MBOT_PROTECTED_ADMINS_BOOTSTRAP=1；
+      2. 名单文件缺失（从未初始化），或存在但 ocids 为空；
+      3. 名单文件不损坏（损坏时开关无效，fail-closed）。
+    名单文件一旦存在且非空，bootstrap 自动关闭（首次登记后即关）。
+    本函数本身不记日志；调用它的授权函数在每次 bootstrap 判定
+    时记一条审计日志（允许/拒绝都记）。
+    """
+    if os.environ.get(PROTECTED_ADMINS_BOOTSTRAP_ENV_VAR, "") != "1":
+        return False
+    _ocids, status = load_protected_admins_with_status(path)
+    if status == LIST_STATUS_CORRUPT:
+        return False
+    if status == LIST_STATUS_MISSING:
+        return True
+    return not _ocids
 
 
 def save_protected_admin_ocids(ocids, path=None):
@@ -240,17 +309,45 @@ def require_not_protected_admin(ocid, protected_ocids=None, path=None):
 def caller_may_manage_admins(caller_ocid, protected_ocids=None, path=None):
     """调用方能不能做管理员级操作（新建管理员 / 加进 Administrators 组）。
 
-    名单为空（保护未启用 / 引导期）时返回 True——否则第一个管理员
-    永远建不出来；调用方应在此时记一条警告日志。
-    名单非空时只有调用方自己也在名单里才返回 True。
+    v2.27.2 H1（fail-closed）：
+      - protected_ocids 显式传入时（调用方已自行决定名单状态，
+        如测试注入或“一次请求只读一次盘”）：沿用旧语义，空名单
+        放行——调用方自己对这个状态负责。
+      - protected_ocids 为 None（现读磁盘，生产路径）：
+        名单损坏 -> False（error 日志已在读盘时记）；
+        名单非空 -> 只有调用方自己也在名单里才 True；
+        名单缺失/为空 -> 只有显式 bootstrap 开关开了才 True，
+        每次判定都记一条审计日志；开关没开时 False。
     """
-    ocids = (protected_ocids if protected_ocids is not None
-             else load_protected_admin_ocids(path))
-    if not ocids:
-        return True
-    if not isinstance(caller_ocid, str) or not caller_ocid.strip():
+    if protected_ocids is not None:
+        ocids = protected_ocids
+        if not ocids:
+            return True
+        if not isinstance(caller_ocid, str) or not caller_ocid.strip():
+            return False
+        return caller_ocid.strip() in ocids
+    ocids, status = load_protected_admins_with_status(path)
+    if status == LIST_STATUS_CORRUPT:
+        logger.error("拒绝管理员操作：受保护名单损坏，无法确认调用方"
+                     "身份（fail-closed）")
         return False
-    return caller_ocid.strip() in ocids
+    if ocids:
+        if not isinstance(caller_ocid, str) or not caller_ocid.strip():
+            return False
+        return caller_ocid.strip() in ocids
+    if is_protected_list_bootstrap_allowed(path):
+        logger.warning("bootstrap 判定：受保护名单%s，调用方 …%s 按"
+                       "超级管理员放行（一次性开关 %s=1）",
+                       "缺失" if status == LIST_STATUS_MISSING else "为空",
+                       short_ocid(caller_ocid or "")[1:],
+                       PROTECTED_ADMINS_BOOTSTRAP_ENV_VAR)
+        return True
+    logger.warning("拒绝管理员操作：受保护名单%s且未开 bootstrap 开关"
+                   "（%s=1），调用方 …%s 按非管理员处理（fail-closed）",
+                   "缺失" if status == LIST_STATUS_MISSING else "为空",
+                   PROTECTED_ADMINS_BOOTSTRAP_ENV_VAR,
+                   short_ocid(caller_ocid or "")[1:])
+    return False
 
 
 def require_caller_may_manage_admins(caller_ocid, protected_ocids=None,

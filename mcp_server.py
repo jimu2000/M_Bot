@@ -1,28 +1,24 @@
 #!/usr/bin/env python3
 """MCP 服务器：把 M_Bot 的 OCI / Cloudflare 只读功能暴露给 MCP 客户端。
 
-仅限本地 stdio 使用：本进程只从 stdin 读 JSON-RPC、往 stdout 写
+仅限可信本地使用：本进程只从 stdin 读 JSON-RPC、往 stdout 写
 响应，不得经网络暴露（不要套 TCP / HTTP / WebSocket 服务，
 不要放进反代后面）；MCP 客户端应在同一台机器上以子进程方式
 启动它（Claude Desktop 等客户端配置里把本文件当 command 用）。
-实现方式：标准库最小 JSON-RPC over stdio，不依赖 MCP Python SDK——
-系统 Python 被 PEP 668 锁定，`pip install mcp`（含 --user）装不上；
-按任务要求改用标准库实现，不要因此阻塞。行为与 FastMCP 版本一致：
-同样的 6 个工具、同样的参数与返回值结构；将来装上 SDK 后可直接把
-下面的工具函数挂到 FastMCP 上。
-
-协议：JSON-RPC 2.0 over stdio，每行一条消息。
-  - initialize：返回协议版本与 serverInfo。
-  - tools/list：返回 6 个工具的清单与 JSON Schema。
-  - tools/call：调工具，返回 {"content": [{"type": "text", "text": ...}]}。
-  - notifications/*：忽略，不回消息。
-
-用法：
-    python3 mcp_server.py          # stdio 模式，等 MCP 客户端连接
-    # 在 Claude Desktop 等客户端配置里把本文件当 command 用即可。
+不要把本服务暴露给不可信的客户端或网络——调用方身份就是运行
+本进程的操作系统用户，没有额外的 MCP 层登录。
 
 安全说明：
   - 本模块是只读的：只暴露查询类工具，不做创建/删除/启停等写操作。
+  - profile 由服务端固定（v2.27.2 H2/M4）：6 个工具一律用服务端
+    绑定的 profile（MBOT_OCI_PROFILE 环境变量，或
+    MBOT_IAM_PROFILE_ALLOWLIST 白名单首个），调用方传的 profile
+    参数直接忽略，不参与身份解析。
+  - 全部 6 个工具统一走角色校验（v2.27.2 M4）：账单与 CF 工具走
+    authorize_billing_read（Bot API 角色拒绝）；实例查询工具走
+    角色解析（调用方身份不明时拒绝）。受保护名单损坏/缺失且未开
+    bootstrap 开关时，角色解析按只读处理（fail-closed，见
+    oci/iam_roles.py），账单工具仍按角色矩阵拒绝 Bot API 用户。
   - 本模块不暴露任何 IAM 工具（没有列用户/改用户/删用户/管密钥
     的入口），所以高级管理员保护在 MCP 层没有可绕过的入口；
     将来如需新增 IAM 工具，必须先过
@@ -88,6 +84,8 @@ from oci import quota as oci_quota_mod
 from oci.client import OCIClient, OCIError
 from oci.iam import get_profile_user_id
 from oci.iam_authz import authorize_billing_read
+from oci.iam_profile_binding import server_bound_profile
+from oci.iam_roles import ROLES, resolve_actor_role
 
 # A Cloudflare module import failure must not bring the whole server down; the two CF tools return a "module not ready" error in that case. Cloudflare 模块导入失败时不要让整个服务器起不来，CF 两个工具届时返回“模块未就绪”错误。
 try:
@@ -102,9 +100,42 @@ except ImportError:  # pragma: no cover - 取决于 clouds.cloudflare 是否存�
 
 # ---------------- 内部辅助 ----------------
 
+def _server_profile():
+    """服务端固定的 profile（v2.27.2 H2/M4）：调用方传的 profile
+    参数一律忽略，身份只用这个值解析。默认是 MBOT_OCI_PROFILE；
+    MBOT_IAM_PROFILE_ALLOWLIST 已设时取白名单限定的 profile。"""
+    return server_bound_profile(DEFAULT_PROFILE)
+
+
+def _server_actor_ocid():
+    """服务端绑定 profile 正在用的 API 用户 OCID；解析不到返回 None。"""
+    return get_profile_user_id(_server_profile())
+
+
+def _authorize_mcp_resource_read():
+    """实例查询类工具的角色校验（v2.27.2 M4）：调用方身份必须
+    能确认（绑定 profile 解析得出 API 用户 OCID），且角色解析
+    得出已知角色；身份不明时拒绝。实例列表/详情是只读查询，
+    四种角色（super_admin / iam_admin / readonly / bot_api）
+    都可以看——Bot API 用户的本职就是实例/卷/网络；未登记的
+    调用方按只读处理（fail-closed，见 oci/iam_roles.py），
+    仍可读，不可写（本模块本来就没有写工具）。
+    拒绝时抛 ValueError（工具函数会把它转成 ok:false）。"""
+    actor = _server_actor_ocid()
+    if not actor:
+        raise ValueError("无法确认调用方身份：服务端绑定 profile 未"
+                         "配置 API 用户，MCP 工具已拒绝")
+    role = resolve_actor_role(actor)
+    if role not in ROLES:
+        raise ValueError("调用方角色未知，MCP 工具已拒绝")
+    return role
+
+
 def _make_client(profile="", region=""):
-    """构造 OCIClient：空字符串用配置区默认值。"""
-    return OCIClient(profile=profile or DEFAULT_PROFILE,
+    """构造 OCIClient：profile 一律用服务端固定值（调用方传的
+    profile 参数直接忽略，见 _server_profile）；region 为空时
+    用配置区默认值。"""
+    return OCIClient(profile=_server_profile(),
                      region=region or DEFAULT_REGION)
 
 
@@ -171,6 +202,7 @@ def oci_list_instances(profile="", region="", compartment_id=""):
         _check_arg_length(profile, "profile")
         _check_arg_length(region, "region")
         _check_arg_length(compartment_id, "compartment_id")
+        _authorize_mcp_resource_read()
         cli = _make_client(profile, region)
         items = oci_instance.list_instances(
             cli, _resolve_compartment(compartment_id))
@@ -201,6 +233,7 @@ def oci_instance_detail(instance_id, profile=""):
             raise ValueError("instance_id 不能为空")
         _check_arg_length(instance_id, "instance_id")
         _check_arg_length(profile, "profile")
+        _authorize_mcp_resource_read()
         cli = _make_client(profile)
         detail = oci_instance.get_instance(cli, instance_id)
         data = _unwrap(detail)
@@ -216,12 +249,14 @@ def oci_instance_detail(instance_id, profile=""):
 def _authorize_billing(profile=""):
     """账单读授权（与 IAM 管权限分开，见模块 docstring 安全说明）。
 
-    调用方是当前 profile 的 API 用户 OCID；拒绝时抛 ValueError
-    （工具函数会把它转成 ok:false）。受保护名单为空（引导期）时
-    按超级管理员放行，与 Web / Bot 一致。
+    调用方是服务端绑定 profile 的 API 用户 OCID（调用方传的
+    profile 参数直接忽略，v2.27.2 H2）；拒绝时抛 ValueError
+    （工具函数会把它转成 ok:false）。受保护名单损坏/缺失且未开
+    bootstrap 开关时按只读处理（fail-closed），账单读仍按角色
+    矩阵放行只读用户、拒绝 Bot API 用户。
     """
-    actor = get_profile_user_id(profile or DEFAULT_PROFILE)
-    authorize_billing_read(actor, profile=profile or DEFAULT_PROFILE)
+    actor = _server_actor_ocid()
+    authorize_billing_read(actor, profile=_server_profile())
 
 
 def oci_quota(profile="", compartment_id=""):
@@ -283,11 +318,14 @@ def cf_list_zones(name=""):
 
     底层调 clouds.cloudflare.get_client().list_zones(name=...)；
     clouds.cloudflare 模块未就绪时返回 ok:false。
+    授权（v2.27.2 M4）：先过账单读授权（Bot API 角色拒绝；
+    调用方身份用服务端绑定 profile 解析）。
     """
     if cf_module is None:
         return {"ok": False, "error": "Cloudflare 模块未就绪"}
     try:
         _check_arg_length(name, "name")
+        _authorize_billing()
         zones = cf_module.get_client().list_zones(name=name or None)
         return {"ok": True, "data": zones}
     except (CloudflareError, ValueError) as e:
@@ -303,6 +341,8 @@ def cf_list_dns_records(zone_id, type=""):
 
     底层调 clouds.cloudflare.get_client().list_dns_records(zone_id, type=...)；
     clouds.cloudflare 模块未就绪时返回 ok:false。
+    授权（v2.27.2 M4）：先过账单读授权（Bot API 角色拒绝；
+    调用方身份用服务端绑定 profile 解析）。
     """
     if cf_module is None:
         return {"ok": False, "error": "Cloudflare 模块未就绪"}
@@ -311,6 +351,7 @@ def cf_list_dns_records(zone_id, type=""):
             raise ValueError("zone_id 不能为空")
         _check_arg_length(zone_id, "zone_id")
         _check_arg_length(type, "type")
+        _authorize_billing()
         records = cf_module.get_client().list_dns_records(
             zone_id, type=type or None)
         return {"ok": True, "data": records}
@@ -323,12 +364,12 @@ def cf_list_dns_records(zone_id, type=""):
 _TOOL_DEFS = [
     {
         "name": "oci_list_instances",
-        "description": "列出 OCI compartment 下的实例（id/name/shape/state/created）。",
+        "description": "列出 OCI compartment 下的实例（id/name/shape/state/created）。profile 由服务端固定，调用方传的 profile 参数会被忽略。",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "profile": {"type": "string",
-                            "description": "OCI profile 名，空则用默认"},
+                            "description": "OCI profile 名（已废弃：由服务端固定，传了也会被忽略）"},
                 "region": {"type": "string",
                            "description": "区域名，空则用默认"},
                 "compartment_id": {"type": "string",
@@ -339,14 +380,14 @@ _TOOL_DEFS = [
     },
     {
         "name": "oci_instance_detail",
-        "description": "查单个 OCI 实例的完整详情。",
+        "description": "查单个 OCI 实例的完整详情。profile 由服务端固定，调用方传的 profile 参数会被忽略。",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "instance_id": {"type": "string",
                                 "description": "实例 OCID"},
                 "profile": {"type": "string",
-                            "description": "OCI profile 名，空则用默认"},
+                            "description": "OCI profile 名（已废弃：由服务端固定，传了也会被忽略）"},
             },
             "required": ["instance_id"],
         },
@@ -354,12 +395,12 @@ _TOOL_DEFS = [
     },
     {
         "name": "oci_quota",
-        "description": "查 Always Free 三项额度的用量明细（A1 / E2 / 启动盘）。",
+        "description": "查 Always Free 三项额度的用量明细（A1 / E2 / 启动盘）。profile 由服务端固定，调用方传的 profile 参数会被忽略。",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "profile": {"type": "string",
-                            "description": "OCI profile 名，空则用默认"},
+                            "description": "OCI profile 名（已废弃：由服务端固定，传了也会被忽略）"},
                 "compartment_id": {"type": "string",
                                    "description": "compartment OCID，空则用配置区默认值"},
             },
@@ -368,12 +409,12 @@ _TOOL_DEFS = [
     },
     {
         "name": "oci_free_tier_summary",
-        "description": "查 Always Free 额度汇总（used/limit/remaining 与 overall_ok）。",
+        "description": "查 Always Free 额度汇总（used/limit/remaining 与 overall_ok）。profile 由服务端固定，调用方传的 profile 参数会被忽略。",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "profile": {"type": "string",
-                            "description": "OCI profile 名，空则用默认"},
+                            "description": "OCI profile 名（已废弃：由服务端固定，传了也会被忽略）"},
                 "compartment_id": {"type": "string",
                                    "description": "compartment OCID，空则用配置区默认值"},
             },

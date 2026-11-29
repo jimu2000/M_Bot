@@ -142,10 +142,22 @@ class TelegramCodeStoreTest(unittest.TestCase):
         self.assertTrue(store.verify(code_id, code))
         self.assertFalse(store.verify(code_id, code))
 
-    def test_verify_wrong_consumes(self):
+    def test_verify_wrong_does_not_consume_until_five_failures(self):
+        # M14（2026-11-30 第五份审计，改预期）：错码不再一次烧掉
+        # 整条码——连续错 5 次才作废；4 次以内错了，正确码仍能登录。
+        # 旧测试 test_verify_wrong_consumes 断言“错一次即删码”，与
+        # 新安全契约直接冲突，按任务要求改预期并注明原因。
         store = TelegramCodeStore()
         code_id, code = store.create()
-        self.assertFalse(store.verify(code_id, "000000"))
+        for _ in range(4):
+            self.assertFalse(store.verify(code_id, "000000"))
+        self.assertTrue(store.verify(code_id, code))
+
+    def test_verify_five_wrong_burns_code(self):
+        store = TelegramCodeStore()
+        code_id, code = store.create()
+        for _ in range(5):
+            self.assertFalse(store.verify(code_id, "000000"))
         self.assertFalse(store.verify(code_id, code))
 
     def test_verify_expired(self):

@@ -1,6 +1,6 @@
 # M_Bot 甲骨文云开源管理面板
 
-> **当前版本：v2.27.0** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
+> **当前版本：v2.28.0** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
 
 简体中文 | [English](md/en/README.md)
 
@@ -252,8 +252,8 @@ key_file 如果已经在 `/root` 下，机器人保留原路径；否则自动�
 **Cloudflare DNS（`clouds/cloudflare.py`）**
 - Zone 列表、DNS 记录增删改查、代理开关、SSL 证书到期检查
 
-**MCP 服务器（`mcp_server.py`，标准库 JSON-RPC over stdio，零新增依赖）**
-- 6 个工具：列实例、实例详情、配额、免费额度汇总、列 Zone、列 DNS 记录
+**MCP 服务器（`mcp_server.py`，标准库 JSON-RPC over stdio，零新增依赖，仅限可信本地使用）**
+- 6 个工具：列实例、实例详情、配额、免费额度汇总、列 Zone、列 DNS 记录；profile 由服务端固定（调用方传的 profile 会被忽略），全部 6 个工具统一走角色校验
 
 **其他云**：`clouds/` 下有 AWS / GCP / Azure / DigitalOcean / SolusVM 的
 抽象接口与 stub（待实现，需对应云账号才能真实验证）。

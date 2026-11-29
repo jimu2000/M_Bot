@@ -253,6 +253,15 @@ class TestEmailApi(PackageDTestCase):
 
     def setUp(self):
         super().setUp()
+        # H1（v2.27.2 审计后新契约）：受保护名单为空且未开 bootstrap
+        # 时调用方按只读处理，建 SMTP 凭据会被 authorize 拦 400。
+        # 本类只测 API 形状（OCI 调用已 mock），用一次性 bootstrap
+        # 开关显式声明调用方为超级管理员（与
+        # tests/test_iam_lowpriv.py 的做法一致），不依赖真实名单文件。
+        self._bootstrap_patcher = patch.dict(
+            os.environ, {"MBOT_PROTECTED_ADMINS_BOOTSTRAP": "1"})
+        self._bootstrap_patcher.start()
+        self.addCleanup(self._bootstrap_patcher.stop)
         self._login()
 
     @patch("web.routes.email.list_senders", return_value=FAKE_SENDERS)
@@ -387,8 +396,12 @@ class TestPlansApi(PackageDTestCase):
         self.assertTrue(os.path.exists(path))
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        self.assertEqual(len(data), 1)
-        self.assertEqual(data[0]["cron"], "0 2 * * *")
+        # M9（v2.27.2 审计后新契约）：计划文件现为带 HMAC 签名的信封
+        # {version, plans, signature}，不再是裸列表；读 plans 字段
+        # （裸列表的旧文件仍兼容）。
+        plans = data["plans"] if isinstance(data, dict) else data
+        self.assertEqual(len(plans), 1)
+        self.assertEqual(plans[0]["cron"], "0 2 * * *")
 
     def test_unauthenticated_401(self):
         r = self.anon.get("/api/plans")

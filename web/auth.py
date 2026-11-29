@@ -54,6 +54,35 @@ def hash_password(password, iterations=HASH_ITERATIONS):
             f"${salt.hex()}${digest.hex()}")
 
 
+def hash_iterations(stored_hash):
+    """从哈希串里读出迭代数；格式不对返回 None。
+
+    L5（2026-11-30 第五份审计）：登录成功时凭它判断旧哈希
+    （100000 次）是否需要透明升级到 600000 次。
+    """
+    if not stored_hash:
+        return None
+    try:
+        prefix, iterations, _salt_hex, _hash_hex = stored_hash.split("$")
+        if prefix != HASH_PREFIX:
+            return None
+        return int(iterations)
+    except (ValueError, TypeError):
+        return None
+
+
+def needs_rehash(stored_hash):
+    """该哈希是否低于当前强度（迭代数 < HASH_ITERATIONS）。
+
+    格式不对/读不出迭代数时返回 False（verify 本来就会拒绝它，
+    不在这里升级）。
+    """
+    iterations = hash_iterations(stored_hash)
+    if iterations is None:
+        return False
+    return iterations < HASH_ITERATIONS
+
+
 def verify_password(password, stored_hash):
     """验证明文密码是否与存储的哈希匹配。
 
@@ -175,6 +204,37 @@ class LoginGuard:
             conn.execute("DELETE FROM login_guard")
 
 
+# ---------------- 二次认证失败锁定（M10） ----------------
+# reauth / change-password 的旧密码校验与登录口共用同一张
+# login_guard 表，但键加 "__reauth__" 前缀、与登录口的计数
+# 完全分开：登录锁定不影响二次认证，二次认证锁定也不锁登录。
+# 阈值与锁定时长与登录口一致（默认 5 次失败后锁定 1 分钟起、
+# 翻倍、30 分钟封顶），见 config.LOCKOUT_*。
+
+class ScopedLoginGuard(LoginGuard):
+    """带键前缀的 LoginGuard：同一张表，不同命名空间互不干扰。"""
+
+    def __init__(self, prefix, threshold=None, base_minutes=None,
+                 max_minutes=None, db_path=None):
+        super().__init__(threshold=threshold, base_minutes=base_minutes,
+                         max_minutes=max_minutes, db_path=db_path)
+        self.prefix = prefix
+
+    def _keys(self, username, ip=None):
+        """本次失败要计数的键：前缀 + 用户名维 +（有 IP 时）IP 维。"""
+        keys = [f"{self.prefix}:{username or ''}"]
+        if ip:
+            keys.append(f"{self.prefix}:ip:{ip}")
+        return keys
+
+    def record_success(self, username, ip=None):
+        """二次认证成功：清掉该用户与该 IP 的失败计数与锁定级别。"""
+        with self._db.transaction(immediate=True) as conn:
+            for key in self._keys(username, ip):
+                conn.execute("DELETE FROM login_guard WHERE username=?",
+                             (key,))
+
+
 # ---------------- 会话 ----------------
 
 class SessionStore:
@@ -284,6 +344,18 @@ class SessionStore:
 
 TELEGRAM_CODE_EXPIRE_SECONDS = 5 * 60
 TELEGRAM_CODE_COOLDOWN_SECONDS = 60
+# Telegram 验证码错几次才烧码（M14，2026-11-30 第五份审计）：
+# 旧行为是错一次即删码，未登录者可反复发码+试错把别人的登录码
+# 烧掉（登录 DoS + 消息轰炸）；现改为连续错 5 次才作废，5 次
+# 以内错码不影响正确码登录。
+TELEGRAM_CODE_MAX_FAILURES = 5
+# 发码频控上限（M14）：在 60 秒/IP 冷却之外，同一客户端每小时
+# 最多成功发码 10 次、每天最多 30 次；超限返回 429 且不发任何
+# Telegram/Bark 消息。10/30 的量级：正常人一天登录几次，攻击者
+# 拿同一 IP 轰炸则被掐住；多 IP 攻击仍靠 60 秒冷却 + 验证码
+# 本身 5 次烧码兜底。
+TELEGRAM_SEND_HOURLY_LIMIT = 10
+TELEGRAM_SEND_DAILY_LIMIT = 30
 # One-click login link lifetime (seconds): same as the code, 5 minutes. 一键登录链接有效期（秒）：与验证码一致，5 分钟。
 MAGIC_LOGIN_EXPIRE_SECONDS = 5 * 60
 
@@ -291,8 +363,11 @@ MAGIC_LOGIN_EXPIRE_SECONDS = 5 * 60
 class TelegramCodeStore:
     """Telegram 登录验证码存储（SQLite，多 worker 共享）。
 
-    code_id -> {code, expires}：验证码 5 分钟过期，verify() 无论
-    成功失败都删除该条（一次性，防重放与暴力猜测）。
+    code_id -> {code, expires}：验证码 5 分钟过期，verify() 成功
+    或过期时删除该条（一次性，防重放与暴力猜测）；错码只计失败
+    次数，连续错 TELEGRAM_CODE_MAX_FAILURES 次才作废（M14，
+    2026-11-30 第五份审计：错一次即删会被未登录者用来烧掉别人
+    的登录码）。
     client_key -> 上次发码时间：同一客户端 60 秒内只能发一次码。
     verify() 的“查-删”在同一个 BEGIN IMMEDIATE 事务里做，两个
     worker 同时验同一条码时后到的那方查不到记录，不会都成功。
@@ -346,27 +421,97 @@ class TelegramCodeStore:
                 (client_key or "", time.time()))
 
     def verify(self, code_id, code):
-        """校验验证码（一次性）：成功返回 True，否则 False。
+        """校验验证码：成功返回 True，否则 False。
 
-        code_id 不存在、已过期、验证码不符都返回 False；
-        校验后无论结果都删除该条。验证码绝不写日志。
-        “查-删”在同一事务里，原子化，防跨 worker 重放。
+        M14（2026-11-30 第五份审计）：错码不再一次烧掉整条码——
+        按 codeId 计失败次数，连续错 TELEGRAM_CODE_MAX_FAILURES
+        次（默认 5 次）才作废；5 次以内错了码还在，正确码仍能登录。
+        成功与过期仍立即删码（一次性，防重放）。验证码绝不写日志。
+        “查-改/删”在同一事务里，原子化，防跨 worker 重放。
         """
         if not code_id or not code:
             return False
         with self._db.transaction(immediate=True) as conn:
             row = conn.execute(
-                "SELECT code, expires FROM telegram_codes "
+                "SELECT code, expires, failures FROM telegram_codes "
                 "WHERE code_id=?",
                 (code_id,)).fetchone()
-            conn.execute("DELETE FROM telegram_codes WHERE code_id=?",
-                         (code_id,))
             if row is None:
                 return False
-            stored_code, expires = row
+            stored_code, expires, failures = row
             if expires <= time.time():
+                conn.execute("DELETE FROM telegram_codes WHERE code_id=?",
+                             (code_id,))
                 return False
-            return hmac.compare_digest(stored_code, str(code).strip())
+            if hmac.compare_digest(stored_code, str(code).strip()):
+                conn.execute("DELETE FROM telegram_codes WHERE code_id=?",
+                             (code_id,))
+                return True
+            failures = int(failures or 0) + 1
+            if failures >= TELEGRAM_CODE_MAX_FAILURES:
+                conn.execute("DELETE FROM telegram_codes WHERE code_id=?",
+                             (code_id,))
+            else:
+                conn.execute(
+                    "UPDATE telegram_codes SET failures=? WHERE code_id=?",
+                    (failures, code_id))
+            return False
+
+    def check_send_limit(self, client_key):
+        """该客户端的发码频控：返回 (能/不能, 剩余秒数, 维度)。
+
+        每小时 / 每天上限见 TELEGRAM_SEND_*_LIMIT；窗口按自然
+        小时/自然日（UTC epoch 整除）切分，过窗计数自动归零。
+        只读，不计数——计数由 record_send() 在发送成功后做。
+        """
+        now = time.time()
+        hour_window = int(now // 3600)
+        day_window = int(now // 86400)
+        with self._db.transaction() as conn:
+            row = conn.execute(
+                "SELECT hour_window, hour_count, day_window, day_count "
+                "FROM telegram_send_limits WHERE client_key=?",
+                (client_key or "",)).fetchone()
+        hour_count = day_count = 0
+        if row is not None:
+            if row[0] == hour_window:
+                hour_count = int(row[1] or 0)
+            if row[2] == day_window:
+                day_count = int(row[3] or 0)
+        if hour_count >= TELEGRAM_SEND_HOURLY_LIMIT:
+            retry = int((hour_window + 1) * 3600 - now) + 1
+            return False, max(retry, 1), "hourly"
+        if day_count >= TELEGRAM_SEND_DAILY_LIMIT:
+            retry = int((day_window + 1) * 86400 - now) + 1
+            return False, max(retry, 1), "daily"
+        return True, 0, ""
+
+    def record_send(self, client_key):
+        """记一次成功发码（小时/日计数各 +1，过窗归零后重计）。
+
+        只在 Telegram 真正发出后调用（发送失败不计数，用户可立即
+        重试；见 web/routes/auth.py telegram_send_code）。
+        """
+        now = time.time()
+        hour_window = int(now // 3600)
+        day_window = int(now // 86400)
+        with self._db.transaction(immediate=True) as conn:
+            row = conn.execute(
+                "SELECT hour_window, hour_count, day_window, day_count "
+                "FROM telegram_send_limits WHERE client_key=?",
+                (client_key or "",)).fetchone()
+            hour_count = day_count = 0
+            if row is not None:
+                if row[0] == hour_window:
+                    hour_count = int(row[1] or 0)
+                if row[2] == day_window:
+                    day_count = int(row[3] or 0)
+            conn.execute(
+                "INSERT OR REPLACE INTO telegram_send_limits "
+                "(client_key, hour_window, hour_count, "
+                " day_window, day_count) VALUES (?,?,?,?,?)",
+                (client_key or "", hour_window, hour_count + 1,
+                 day_window, day_count + 1))
 
     def revoke(self, code_id):
         """作废一条验证码（发送失败时调用，不进冷却）。"""
@@ -380,6 +525,7 @@ class TelegramCodeStore:
         with self._db.transaction(immediate=True) as conn:
             conn.execute("DELETE FROM telegram_codes")
             conn.execute("DELETE FROM telegram_cooldowns")
+            conn.execute("DELETE FROM telegram_send_limits")
 
 
 class MagicLoginStore:
@@ -508,6 +654,9 @@ class ReauthStore:
 
 # Global singleton (shared across workers via the SQLite file; the path is resolved lazily from DATA_DIR on every operation, so tests patching DATA_DIR get an isolated temp file). 全局单例（经 SQLite 文件跨 worker 共享；路径每次操作都从 DATA_DIR 现算，测试 patch DATA_DIR 后单例自动用临时目录里的库）。
 LOGIN_GUARD = LoginGuard(db_path=default_db_path)
+# 二次认证（reauth / change-password 旧密码）失败锁定：与登录口
+# 分开计数（见上面 ScopedLoginGuard 的说明）。
+REAUTH_GUARD = ScopedLoginGuard("__reauth__", db_path=default_db_path)
 SESSIONS = SessionStore(db_path=default_db_path)
 TELEGRAM_CODES = TelegramCodeStore(db_path=default_db_path)
 MAGIC_LOGIN_TOKENS = MagicLoginStore(db_path=default_db_path)

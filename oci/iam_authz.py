@@ -36,6 +36,10 @@ Web API、Telegram 回调、确认处理在调 oci.iam / oci.email 之前，
     super_admin 可见；其他角色拒绝。
   - 名单为空（引导期）时调用方视为 super_admin（与
     caller_may_manage_admins 一致），否则第一个管理员建不出来。
+    v2.27.2 H1：这个“引导期”只在显式 bootstrap 开关
+    MBOT_PROTECTED_ADMINS_BOOTSTRAP=1 且名单缺失/为空时成立；
+    名单损坏、或缺失/为空但开关没开时，调用方按只读处理
+    （fail-closed）。
 
 注意：本模块不 import oci.iam（oci/iam.py 要 import 本模块做
 第二道校验，import 会成环）；解析 profile 的 API 用户时调
@@ -192,13 +196,24 @@ def authorize_iam_action(actor, action, target_user_id=None, profile=None,
     """
     if action not in ACTIONS:
         raise IamAuthorizationError("未知 IAM 动作：%s，已拒绝" % (action,))
-    ocids = (protected_ocids if protected_ocids is not None
-             else load_protected_admin_ocids())
+    if protected_ocids is not None:
+        # 调用方显式传入名单状态：目标保护用这份名单，角色解析
+        # 也用它（显式注入语义，见 resolve_actor_role）。
+        ocids = protected_ocids
+        role_ocids = protected_ocids
+    else:
+        # 生产路径：目标保护用读盘的名单，但角色解析必须走状态
+        # 感知路径（传 None），绝不能把读盘得到的空集直接传给
+        # resolve_actor_role——空集在显式注入语义里等于“引导期
+        # 放行”，会把“名单损坏/缺失且无 bootstrap 开关”的
+        # fail-closed 绕过去（v2.27.2 H1）。
+        ocids = load_protected_admin_ocids()
+        role_ocids = None
     actor_ocid = actor
     if (not isinstance(actor_ocid, str)) or not actor_ocid.strip():
         actor_ocid = resolve_actor_ocid(profile)
     actor_ocid = actor_ocid.strip() if isinstance(actor_ocid, str) else None
-    role = resolve_actor_role(actor_ocid, ocids, roles)
+    role = resolve_actor_role(actor_ocid, role_ocids, roles)
     label = _ACTION_LABELS.get(action, action)
 
     # 目标保护（绝对）：写操作不许碰受保护账号；读操作只有

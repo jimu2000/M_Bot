@@ -58,6 +58,66 @@ class DeployScriptTest(unittest.TestCase):
         self.assertIn("https://github.com/jimu2000/M_Bot.git", content)
         self.assertIn("<面板服务器 IP>", content)
 
+    def test_deploy_pinned_release(self):
+        """H6b/M7/M8：deploy.sh 安装与升级只签出钉死的已发布 tag
+        （v2.28.0），升级前先校验 tag/commit，依赖走带哈希的
+        lockfile，pip 自身钉死；绝不无 pin 克隆、不装无哈希依赖。"""
+        with open(DEPLOY_SH, encoding="utf-8") as f:
+            content = f.read()
+        self.assertIn(
+            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.28.0}"', content)
+        self.assertIn(
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"', content)
+        self.assertIn("verify_pinned_head() {", content)
+        verify_fn = content.split("verify_pinned_head() {")[1].split(
+            "\n}\n")[0]
+        self.assertIn(
+            'git -C "$dir" rev-parse --verify -q '
+            '"refs/tags/$MBOT_PINNED_TAG^{commit}"', verify_fn)
+        self.assertIn('[ "$tag_head" = "$MBOT_PINNED_COMMIT" ]',
+                      verify_fn)
+        # 安装与升级都 clone --branch 钉死的 tag，且升级在动线上版本
+        # 前先校验（verify_pinned_head 在 git clone 之后、mv 之前）。
+        self.assertEqual(
+            content.count(
+                'git clone --branch "$MBOT_PINNED_TAG" --depth 1'),
+            2)
+        self.assertNotIn('git clone "$REPO_URL"', content)
+        self.assertNotIn('git clone --depth 1 "$REPO_URL"', content)
+        upgrade_fn = content.split("cmd_upgrade() {")[1].split(
+            "\n}\n")[0]
+        self.assertIn("verify_pinned_head", upgrade_fn)
+        self.assertLess(upgrade_fn.find("verify_pinned_head"),
+                        upgrade_fn.find('mv "$tmp_dir/new/$entry"'))
+        self.assertIn("requirements.lock", upgrade_fn)
+        # pip：钉死自身版本，走 --require-hashes + lockfile；不再有
+        # --upgrade pip 与无哈希的 requirements.txt 安装。
+        self.assertIn('"pip==$MBOT_PINNED_PIP"', content)
+        self.assertIn("--require-hashes -r requirements.lock", content)
+        self.assertIn(
+            '--require-hashes -r "$INSTALL_DIR/requirements.lock"',
+            content)
+        self.assertNotIn("install --upgrade pip", content)
+        self.assertNotIn("install -r requirements.txt", content)
+        self.assertNotIn('install -r "$INSTALL_DIR/requirements.txt"',
+                         content)
+
+
+class NginxAutoUpdateRepoTest(unittest.TestCase):
+    """L10：scripts/nginx-auto-update.sh 的 apt 源走 https。"""
+
+    def test_repo_url_is_https(self):
+        path = os.path.join(PROJECT_ROOT, "scripts",
+                            "nginx-auto-update.sh")
+        with open(path, encoding="utf-8") as f:
+            content = f.read()
+        self.assertIn(
+            'REPO_URL="https://nginx.org/packages/mainline/debian"',
+            content)
+        self.assertNotIn(
+            'REPO_URL="http://nginx.org/packages/mainline/debian"',
+            content)
+
 
 class DeploymentDocsTest(unittest.TestCase):
     """docs/deployment.md 与 docs/phase5-todo.md。"""

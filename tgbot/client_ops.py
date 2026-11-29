@@ -40,6 +40,20 @@ GIT_TIMEOUT = 120
 PIP_TIMEOUT = 300
 UFW_TIMEOUT = 30
 SSH_TIMEOUT = 30
+# Pinned release (same pin as install.sh / scripts/deploy.sh): the
+# Telegram one-click upgrade only ever checks out this published tag
+# (and, when set, this exact commit). Never `git pull` off the current
+# branch: whatever branch / tag the checkout happens to be on, the
+# upgrade source is always the pinned release. Env overrides exist so
+# a deployment can pin a different release without editing code.
+# 钉死版本（与 install.sh / scripts/deploy.sh 同值）：Telegram 一键
+# 升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个
+# commit），绝不 git pull 跟当前分支。
+# MBOT_PINNED_COMMIT is empty until v2.28.0 is pushed and tagged; fill
+# it with the tag's real commit right after the push.
+# MBOT_PINNED_COMMIT 目前留空，等 v2.28.0 推送打 tag 后立即填该 tag 的真实 commit。
+PINNED_TAG = os.environ.get("MBOT_PINNED_TAG", "v2.28.0")
+PINNED_COMMIT = os.environ.get("MBOT_PINNED_COMMIT", "")
 # SSH port and user for the UFW allow rule to the remote panel server. UFW 放行到远程面板服务器时的 SSH 端口与用户。
 SSH_PORT = 14422
 SSH_USER = "root"
@@ -152,37 +166,119 @@ def is_git_repo(path=None):
     return result.returncode == 0 and result.stdout.strip() == "true"
 
 
-def upgrade_client(path=None):
-    """升级客户端：git pull + pip install -r requirements.txt + 重启两个服务。
+def _git_rev_parse(path, *args):
+    """跑 `git -C <目录> rev-parse <参数>`，成功返回 stdout（去空白），
+    失败返回 None（不抛异常；调用方按校验失败处理）。"""
+    try:
+        result = _run(["git", "-C", path, "rev-parse", *args],
+                      timeout=GIT_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    return (result.stdout or "").strip() or None
+
+
+def verify_pinned_head(path=None, pinned_tag=None, pinned_commit=None):
+    """校验签出的代码就是钉死的版本，返回该 tag 的 commit。
+
+    HEAD 必须等于钉死 tag 的 commit；MBOT_PINNED_COMMIT 非空时 tag
+    本身也必须指向它（tag 被移动到恶意 commit 上时拒绝）。任一不符
+    抛 RuntimeError，调用方必须就此停下：不装依赖、不重启服务。
+    """
+    path = path or PROJECT_ROOT
+    tag = pinned_tag or PINNED_TAG
+    commit = pinned_commit if pinned_commit is not None else PINNED_COMMIT
+    head = _git_rev_parse(path, "HEAD")
+    tag_head = _git_rev_parse(
+        path, "--verify", "-q", "refs/tags/%s^{commit}" % tag)
+    if not head or not tag_head or head != tag_head:
+        raise RuntimeError(
+            f"升级拒绝：签出的代码不是钉死的已发布版本 {tag}"
+            "（HEAD 与 tag 不一致），未安装任何依赖、未重启服务")
+    if commit:
+        if tag_head != commit or head != commit:
+            raise RuntimeError(
+                f"升级拒绝：钉死的 tag {tag} 指向的 commit 与"
+                " MBOT_PINNED_COMMIT 不一致（tag 可能被移动），"
+                "未安装任何依赖、未重启服务")
+    return tag_head
+
+
+def upgrade_client(path=None, pinned_tag=None, pinned_commit=None):
+    """升级客户端：只签出钉死的已发布 tag + pip 装带哈希的 lockfile + 重启两个服务。
 
     步骤：
       1. 不是 git 仓库时抛 ValueError（调用方提示用户手动升级）；
-      2. `git pull --ff-only`（有冲突时失败，不强行合并）；
-      3. 用当前 Python 解释器 `pip install -r requirements.txt`
-         （保证装进机器人所在的 venv）；
-      4. 先重启面板服务，再重启机器人服务（重启机器人会杀掉当前进程，
+      2. `git fetch origin --tags`（钉死的 tag 在本地不存在时先拉下来）；
+      3. 解析钉死 tag 的 commit；MBOT_PINNED_COMMIT 非空时必须与它一致，
+         否则拒绝升级（tag 可能被移动）；
+      4. `git checkout -q <钉死的 tag>`（detach 到该 tag，绝不
+         `git pull` 跟当前分支）；
+      5. 校验 HEAD == tag commit（不符拒绝，不装依赖、不重启）；
+      6. 用当前 Python 解释器
+         `pip install --require-hashes -r requirements.lock`
+         （保证装进机器人所在的 venv；lockfile 缺失时拒绝，不回落到
+         无哈希的 requirements.txt）；
+      7. 先重启面板服务，再重启机器人服务（重启机器人会杀掉当前进程，
          调用方必须在调用前把“开始升级”消息发给用户）。
 
-    成功返回 git pull 输出的最后一行（摘要，如 "Already up to date."）；
-    任一步失败抛 RuntimeError（已执行的步骤不回滚）。
+    成功返回 f"已升级到 {tag}"；任一步失败抛 RuntimeError
+    （已执行的步骤不回滚）。
     """
     path = path or PROJECT_ROOT
+    tag = pinned_tag or PINNED_TAG
+    commit = pinned_commit if pinned_commit is not None else PINNED_COMMIT
     if not is_git_repo(path):
         raise ValueError("当前目录不是 git 仓库，无法自动升级，请手动升级")
     try:
-        pull = _run(["git", "-C", path, "pull", "--ff-only"],
-                    timeout=GIT_TIMEOUT)
+        fetch = _run(["git", "-C", path, "fetch", "origin", "--tags"],
+                     timeout=GIT_TIMEOUT)
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(f"git pull 超时（{GIT_TIMEOUT} 秒）") from exc
+        raise RuntimeError(f"git fetch --tags 超时（{GIT_TIMEOUT} 秒）") from exc
     except OSError as exc:
-        raise RuntimeError(f"git pull 失败：无法执行 git（{exc}）") from exc
-    if pull.returncode != 0:
-        detail = (pull.stderr or pull.stdout or "").strip()
-        raise RuntimeError(f"git pull 失败：{detail[:300]}")
-    requirements = os.path.join(path, "requirements.txt")
+        raise RuntimeError(f"git fetch --tags 失败：无法执行 git（{exc}）") from exc
+    if fetch.returncode != 0:
+        detail = (fetch.stderr or fetch.stdout or "").strip()
+        raise RuntimeError(f"git fetch --tags 失败：{detail[:300]}")
+    # Resolve the pinned tag before checking anything out: a missing
+    # tag or a tag whose commit disagrees with the pinned commit
+    # refuses the upgrade here, before any code changes. 先解析钉死
+    # tag：tag 不存在、或其 commit 与钉死的 commit 不符时在这里拒绝，
+    # 此时代码还没动。
+    tag_head = _git_rev_parse(
+        path, "--verify", "-q", "refs/tags/%s^{commit}" % tag)
+    if not tag_head:
+        raise RuntimeError(
+            f"升级拒绝：钉死的已发布版本 {tag} 在本地不存在"
+            "（git fetch --tags 后仍找不到），未安装任何依赖、未重启服务")
+    if commit and tag_head != commit:
+        raise RuntimeError(
+            f"升级拒绝：钉死的 tag {tag} 指向的 commit 与"
+            " MBOT_PINNED_COMMIT 不一致（tag 可能被移动），"
+            "未安装任何依赖、未重启服务")
     try:
-        pip = _run([sys.executable, "-m", "pip", "install", "-r",
-                    requirements], timeout=PIP_TIMEOUT)
+        checkout = _run(["git", "-C", path, "checkout", "-q", tag],
+                        timeout=GIT_TIMEOUT)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"git checkout 超时（{GIT_TIMEOUT} 秒）") from exc
+    except OSError as exc:
+        raise RuntimeError(f"git checkout 失败：无法执行 git（{exc}）") from exc
+    if checkout.returncode != 0:
+        detail = (checkout.stderr or checkout.stdout or "").strip()
+        raise RuntimeError(f"git checkout {tag} 失败：{detail[:300]}")
+    # The checkout takes effect only after HEAD is verified against
+    # the pinned tag (and pinned commit when set). 签出后先校验 HEAD
+    # 再继续：不符就停，不装依赖、不重启。
+    verify_pinned_head(path, pinned_tag=tag, pinned_commit=commit)
+    lockfile = os.path.join(path, "requirements.lock")
+    if not os.path.isfile(lockfile):
+        raise RuntimeError(
+            "升级拒绝：缺 requirements.lock（带哈希的依赖锁定文件），"
+            "不回落到无哈希的 requirements.txt，未重启服务")
+    try:
+        pip = _run([sys.executable, "-m", "pip", "install", "--require-hashes",
+                    "-r", lockfile], timeout=PIP_TIMEOUT)
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(f"pip install 超时（{PIP_TIMEOUT} 秒）") from exc
     except OSError as exc:
@@ -193,8 +289,7 @@ def upgrade_client(path=None):
     # Restart the panel first, then the bot (restarting the bot kills the current process). 先重启面板，再重启机器人（重启机器人会杀掉当前进程）。
     restart_service(WEB_SERVICE)
     restart_service(BOT_SERVICE)
-    lines = [line for line in (pull.stdout or "").splitlines() if line.strip()]
-    return lines[-1].strip() if lines else "Already up to date."
+    return f"已升级到 {tag}"
 
 
 def ufw_allow_port(port, host=None, ssh_port=SSH_PORT, ssh_user=SSH_USER):

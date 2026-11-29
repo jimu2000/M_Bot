@@ -142,6 +142,10 @@ def _load_signing_key():
     与 web/tasks.py 的 _grab_spec_key 完全相同的存储格式（同一文件、
     原始字节），两边签出的规格可以互相验签。文件内容短于 16 字节
     时按损坏处理，重新生成并覆盖。
+    权限（2026-11-30 审计 L2）：既存文件读后统一收紧到 0600（旧文件
+    可能是 0644 建的，读完不收紧就一直宽着）；再生时先 fchmod 0600
+    再写——旧的先 open（已存在 0644 文件时 open 不改权限）后写、最后
+    才 chmod，中间有新密钥躺在 0644 文件里的窗口。
     """
     path = _signing_key_path()
     parent = os.path.dirname(path)
@@ -151,12 +155,20 @@ def _load_signing_key():
         with open(path, "rb") as f:
             key = f.read()
         if len(key) >= 16:
+            try:
+                os.chmod(path, 0o600)
+            except OSError as exc:
+                logger.warning("签名密钥文件权限收紧失败：%s：%s",
+                               path, exc)
             return key
     except OSError:
         pass
     key = secrets.token_bytes(32)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
+        # 先收紧权限再写密钥：文件已存在且是 0644 时，open 不会改权限，
+        # 不先 fchmod 的话新密钥会先躺在 0644 文件里。
+        os.fchmod(fd, 0o600)
         os.write(fd, key)
     finally:
         os.close(fd)

@@ -16,6 +16,7 @@
 
 import os
 import sys
+import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -23,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fastapi.testclient import TestClient
 
+from oci.protected_admins import save_protected_admin_ocids
 from web.app import create_app
 from web.auth import LOGIN_GUARD, SESSIONS, hash_password
 from web.routes import iam as iam_routes
@@ -79,6 +81,21 @@ class IamApiTestCase(unittest.TestCase):
         # 否则全部写测试都会被 require_recent_auth 以 403 拦下。
         self.client.post("/api/auth/reauth",
                          json={"password": TEST_PASSWORD})
+        # v2.27.2 H1：名单缺失/损坏且无 bootstrap 开关时，调用方
+        # 一律按只读处理（fail-closed），本文件的写测试此前靠
+        # “空名单默认超级管理员”通过；现在把调用方 FAKE_USER_2
+        # 登记进临时受保护名单（绝不写仓库里的 web/data/ 下），
+        # 调用方仍是超级管理员，测的是各入口流程本身。
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self._list_path = os.path.join(self._tmp.name,
+                                       "protected_admins.json")
+        save_protected_admin_ocids({FAKE_USER_2}, self._list_path)
+        self._env_patch = patch.dict(
+            os.environ,
+            {"MBOT_PROTECTED_ADMINS_FILE": self._list_path})
+        self._env_patch.start()
+        self.addCleanup(self._env_patch.stop)
 
         self.cli = MagicMock()
         self.cli.region = "ap-singapore-1"
@@ -124,7 +141,8 @@ class TestListUsers(IamApiTestCase):
         self.assertEqual(len(data["users"]), 2)
         self.assertEqual(data["users"][0]["name"], "alice")
         # 返回当前 API 用户信息供审计使用；前端不据此隐藏重置按钮。
-        self.assertEqual(data["current_api_user_id"], FAKE_USER_2)
+        # v2.27.2 H3：完整 OCID 不出响应，只返回末 4 位。
+        self.assertEqual(data["current_api_user_id"], FAKE_USER_2[-4:])
         self.cli.sdk_list_users.assert_called_once_with(FAKE_TENANCY)
 
     def test_list_users_requires_login(self):
@@ -258,14 +276,21 @@ class TestDeleteUser(IamApiTestCase):
                 f"/api/iam/users/{FAKE_USER}?profile=DEFAULT")
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.json()["ok"])
-        # v2.27.0：入口层把调用方 OCID 传给核心函数（第二道校验）。
+        # v2.27.0：入口层把调用方 OCID 传给核心函数（第二道校验）；
+        # M1：同时把 tenancy_id 传给核心函数做删前核实。
         mock_delete.assert_called_once_with(self.cli, FAKE_USER,
-                                            caller_ocid=FAKE_USER_2)
+                                            caller_ocid=FAKE_USER_2,
+                                            tenancy_id=FAKE_TENANCY)
 
     def test_delete_user_refuses_current_api_user(self):
         # 目标用户就是当前 profile 的 API 用户 -> 拒绝。
+        # v2.27.2 H1：调用方 FAKE_USER 不在受保护名单里时授权层
+        # 会先以只读拒绝；这里把授权 mock 成通过，测的是“禁删
+        # 当前 API 用户”这道 guard 本身。
         with patch.object(iam_routes, "get_profile_user_id",
                           return_value=FAKE_USER), \
+             patch.object(iam_routes, "authorize_iam_action",
+                          return_value="super_admin"), \
              patch.object(iam_routes, "delete_user",
                           return_value=None) as mock_delete:
             resp = self.client.delete(
@@ -336,10 +361,15 @@ class TestApiKeys(IamApiTestCase):
 
     def test_delete_key_refuses_current_api_key(self):
         # 目标 Key 就是当前 profile 正在用的密钥 -> 拒绝。
+        # v2.27.2 H1：调用方 FAKE_USER 不在受保护名单里时授权层
+        # 会先以只读拒绝；这里把授权 mock 成通过，测的是“禁删
+        # 当前签名密钥”这道 guard 本身。
         with patch.object(iam_routes, "get_profile_user_id",
                           return_value=FAKE_USER), \
              patch.object(iam_routes, "get_profile_api_fingerprint",
                           return_value=FAKE_FINGERPRINT), \
+             patch.object(iam_routes, "authorize_iam_action",
+                          return_value="super_admin"), \
              patch.object(iam_routes, "delete_api_key",
                           return_value=None) as mock_delete:
             resp = self.client.delete(
@@ -408,8 +438,13 @@ class TestResetPassword(IamApiTestCase):
 
     def test_reset_password_allows_current_api_user_to_reach_oci(self):
         # 面板不再按当前 API 用户身份过滤；实际结果交给 OCI。
+        # v2.27.2 H1：调用方 FAKE_USER 不在受保护名单里时授权层
+        # 会先以只读拒绝；这里把授权 mock 成通过，测的是“重置
+        # 自己密码不被面板预先拦截”本身。
         with patch.object(iam_routes, "get_profile_user_id",
                           return_value=FAKE_USER), \
+             patch.object(iam_routes, "authorize_iam_action",
+                          return_value="super_admin"), \
              patch.object(iam_routes, "create_or_reset_ui_password",
                           return_value="TempPass123!") as mock_reset:
             resp = self.client.post(

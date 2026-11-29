@@ -66,14 +66,19 @@ def atomic_write_json(path, data):
 # 注意：故意不用 ipaddress.is_private()——它还含 198.18/15（CGNAT）
 # 与 192.0.2/24、203.0.113/24 等文档段；本沙箱的 DNS 会把公网域名
 # 解析到 198.18.x.x 的出口地址，用 is_private 会误杀正常公网 URL。
+# 2026-11-30 第五份审计 M13 补：fc00::/7（IPv6 ULA）、0.0.0.0/8、
+# 100.64.0.0/10（CGNAT 共享地址段）此前漏禁，一并补进。
 _BLOCKED_NETWORKS = (
     ipaddress.ip_network("10.0.0.0/8"),
     ipaddress.ip_network("172.16.0.0/12"),
     ipaddress.ip_network("192.168.0.0/16"),
     ipaddress.ip_network("169.254.0.0/16"),
     ipaddress.ip_network("127.0.0.0/8"),
+    ipaddress.ip_network("0.0.0.0/8"),
+    ipaddress.ip_network("100.64.0.0/10"),
     ipaddress.ip_network("::1/128"),
     ipaddress.ip_network("fe80::/10"),
+    ipaddress.ip_network("fc00::/7"),
 )
 
 
@@ -96,14 +101,17 @@ def _ip_is_blocked(ip, allow_loopback=False):
     return any(addr in net for net in _BLOCKED_NETWORKS)
 
 
-def is_blocked_private_url(url, allow_loopback=False):
+def is_blocked_private_url(url, allow_loopback=False, fail_closed=False):
     """URL 是否指向内网段（SSRF 校验）。
 
     返回 (blocked: bool, reason: str)。规则：
       - 主机是 IP 字面量：落在禁用段直接禁。
       - 主机是域名：DNS 解析，任一解析结果落禁用段即禁；
-        解析失败时放行并记 warning（DNS 临时故障不应把正常配置
-        锁死；字面量 IP 与已解析的内网结果仍严格拦截）。
+        解析失败时默认放行并记 warning（DNS 临时故障不应把正常
+        配置锁死；字面量 IP 与已解析的内网结果仍严格拦截），
+        fail_closed=True 时则拒绝（2026-11-30 第五份审计 M13：
+        Bark 这类服务端主动外联场景，配置时解析失败即拒绝保存——
+        解析失败的域名之后解析到内网也不再有校验机会）。
       - 无主机 / 协议不是 http(s)/socks5 时也视为禁用（调用方按
         400 处理；代理地址允许 socks5，Bark 只允许 http(s)，
         协议校验由调用方另做）。
@@ -126,6 +134,10 @@ def is_blocked_private_url(url, allow_loopback=False):
     try:
         infos = socket.getaddrinfo(host, None)
     except (socket.gaierror, UnicodeError) as exc:
+        if fail_closed:
+            logger.warning("SSRF 校验：域名 %s 解析失败，拒绝（fail-closed）：%s",
+                           host, exc)
+            return True, f"域名 {host} 解析失败，无法确认目标不是内网地址"
         logger.warning("SSRF 校验：域名 %s 解析失败，放行并记录：%s",
                        host, exc)
         return False, ""
@@ -136,13 +148,14 @@ def is_blocked_private_url(url, allow_loopback=False):
     return False, ""
 
 
-def is_blocked_private_host(host, allow_loopback=True):
+def is_blocked_private_host(host, allow_loopback=True, fail_closed=False):
     """裸主机名/IP 是否指向内网段（供 SSH 手动输入等没有 URL 的场景）。
 
     与 is_blocked_private_url 同规则，但入参是裸主机名（不用先拼
     URL）。allow_loopback 默认 True：127.0.0.0/8 是面板本机，管理
     员直连本机 SSH 是合法用途；10/8、172.16/12、192.168/16、
-    169.254/16、::1、fe80::/10 仍禁。DNS 解析失败时放行并记 warning。
+    169.254/16、::1、fe80::/10 仍禁。DNS 解析失败时默认放行并记
+    warning；fail_closed=True 时拒绝（M13，服务端外联场景用）。
     """
     if not host or not isinstance(host, str):
         return True, "主机为空"
@@ -154,6 +167,10 @@ def is_blocked_private_host(host, allow_loopback=True):
     try:
         infos = socket.getaddrinfo(host, None)
     except (socket.gaierror, UnicodeError) as exc:
+        if fail_closed:
+            logger.warning("内网校验：主机 %s 解析失败，拒绝（fail-closed）：%s",
+                           host, exc)
+            return True, f"主机 {host} 解析失败，无法确认目标不是内网地址"
         logger.warning("内网校验：主机 %s 解析失败，放行并记录：%s",
                        host, exc)
         return False, ""

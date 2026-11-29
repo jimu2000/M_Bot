@@ -112,16 +112,16 @@ class GfwConfigTests(unittest.TestCase):
     def test_enable_disable_instance(self):
         gfw.set_instance_enabled("i1", True, profile="DEFAULT",
                                  region="ap-singapore-1",
-                                 name="web", ip="1.2.3.4")
+                                 name="web", ip="203.0.113.4")
         cfg = gfw.load_gfw_config()
         self.assertEqual(cfg["enabled"]["i1"]["name"], "web")
-        self.assertEqual(cfg["enabled"]["i1"]["ip"], "1.2.3.4")
+        self.assertEqual(cfg["enabled"]["i1"]["ip"], "203.0.113.4")
         gfw.set_instance_enabled("i1", False)
         self.assertEqual(gfw.load_gfw_config()["enabled"], {})
 
     def test_record_last_check(self):
         gfw.record_last_check("i1", {"status": "healthy", "changes": 0,
-                                     "ip": "1.2.3.4", "detail": "ok"})
+                                     "ip": "203.0.113.4", "detail": "ok"})
         entry = gfw.load_gfw_config()["last_check"]["i1"]
         self.assertEqual(entry["status"], "healthy")
         self.assertIn("at", entry)
@@ -141,11 +141,11 @@ class GfwAtlasClientTests(unittest.TestCase):
 
         with patch.object(gfw.urllib.request, "urlopen",
                           side_effect=fake_urlopen):
-            msm_id = gfw.create_ping_measurement("KEY", "1.2.3.4")
+            msm_id = gfw.create_ping_measurement("KEY", "203.0.113.4")
         self.assertEqual(msm_id, 424242)
         self.assertIn("key=KEY", seen["url"])
         definition = seen["body"]["definitions"][0]
-        self.assertEqual(definition["target"], "1.2.3.4")
+        self.assertEqual(definition["target"], "203.0.113.4")
         self.assertEqual(definition["type"], "ping")
         self.assertTrue(seen["body"]["is_oneoff"])
         self.assertEqual(seen["body"]["probes"][0]["value"], "CN")
@@ -157,7 +157,7 @@ class GfwAtlasClientTests(unittest.TestCase):
         with patch.object(gfw.urllib.request, "urlopen",
                           return_value=resp):
             with self.assertRaises(gfw.AtlasError):
-                gfw.create_ping_measurement("KEY", "1.2.3.4")
+                gfw.create_ping_measurement("KEY", "203.0.113.4")
 
     def test_http_error_wrapped_as_atlas_error(self):
         err = urllib.error.HTTPError(
@@ -166,7 +166,7 @@ class GfwAtlasClientTests(unittest.TestCase):
         with patch.object(gfw.urllib.request, "urlopen",
                           side_effect=err):
             with self.assertRaises(gfw.AtlasError) as ctx:
-                gfw.create_ping_measurement("BAD", "1.2.3.4")
+                gfw.create_ping_measurement("BAD", "203.0.113.4")
         self.assertIn("403", str(ctx.exception))
 
     def test_check_ip_blocked_healthy_flow(self):
@@ -175,8 +175,8 @@ class GfwAtlasClientTests(unittest.TestCase):
                           return_value=99) as mk, \
              patch.object(gfw, "wait_measurement_results",
                           return_value=results) as wait:
-            out = gfw.check_ip_blocked("KEY", "1.2.3.4")
-        mk.assert_called_once_with("KEY", "1.2.3.4")
+            out = gfw.check_ip_blocked("KEY", "203.0.113.4")
+        mk.assert_called_once_with("KEY", "203.0.113.4")
         wait.assert_called_once_with("KEY", 99)
         self.assertEqual(out["blocked"], False)
         self.assertEqual(out["measurement_id"], 99)
@@ -184,7 +184,7 @@ class GfwAtlasClientTests(unittest.TestCase):
     def test_check_ip_blocked_api_failure_is_unknown(self):
         with patch.object(gfw, "create_ping_measurement",
                           side_effect=gfw.AtlasError("boom")):
-            out = gfw.check_ip_blocked("KEY", "1.2.3.4")
+            out = gfw.check_ip_blocked("KEY", "203.0.113.4")
         self.assertIsNone(out["blocked"])
         self.assertIn("error", out)
 

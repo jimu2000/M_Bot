@@ -22,11 +22,13 @@ ID 后 4 位）；没有任何接口把本库内容返回给前端（任务记�
 视图本来就不含密码；本库也不进任务记录）。
 """
 
+import fcntl
 import json
 import logging
 import os
 import re
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from tgbot import config as bot_config
@@ -54,10 +56,54 @@ FIXED_ROOT_PASSWORD_FORBIDDEN = ("`", "\\")
 
 
 # Cache file read/write lock: the bot and the web panel both write this file (each creation saves one entry), so load-modify-write must be serialized, or two instances created at once would overwrite each other's entries. 读写锁：机器人与网页端都会写这个文件（每次开机存一条），load-modify-write 必须串行，否则同时开两台会互相覆盖。
+# 线程锁只在进程内有效（2026-11-30 审计 M11）：bot 与 web 是两个
+# 进程，都会调 save_credential，两个进程同时读-改-写会互相丢条目。
+# 所以读-改-写全程改持跨进程文件锁（fcntl.flock，与
+# tgbot/task_store.py 的 _locked 同款模式）：锁文件是
+# instance_credentials.json.lock（放 DATA_DIR，与数据文件同目录，
+# 0600，永久保留不删除——删锁文件会破坏其他进程正持有的 flock；
+# 锁文件本身不含任何凭据数据）。进程内仍先拿线程锁（同进程两线程
+# 串行，避免同一进程内 flock 重入的语义坑），再拿 flock。
 _CREDENTIALS_LOCK = threading.Lock()
 # Whether the startup permission self-check has run in this process.
 # 启动权限自检是否已在本进程跑过（只跑一次）。
 _AUDITED = False
+
+
+def _lock_path():
+    """flock 锁文件路径（随 CREDENTIALS_FILE 走，测试 patch 生效）。"""
+    return CREDENTIALS_FILE + ".lock"
+
+
+@contextmanager
+def _locked():
+    """跨进程写锁：进程内线程锁 + fcntl.flock，读-改-写全程持锁。
+
+    锁文件以 0600 建（与数据文件同权限）；chmod 失败只记 warning，
+    不阻断写盘（锁文件本身不含数据，权限是纵深防御）。
+    调用方须用 _load_unlocked / _save_unlocked（不自己再拿锁），
+    否则同线程重入线程锁会死锁。
+    """
+    _CREDENTIALS_LOCK.acquire()
+    try:
+        parent = os.path.dirname(_lock_path())
+        if parent:
+            ensure_dir_mode(parent)
+        lock_file = open(_lock_path(), "a+", encoding="utf-8")
+        try:
+            try:
+                os.chmod(_lock_path(), 0o600)
+            except OSError as exc:
+                logger.warning("凭据锁文件权限收紧失败：%s", exc)
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file, fcntl.LOCK_UN)
+        finally:
+            lock_file.close()
+    finally:
+        _CREDENTIALS_LOCK.release()
 
 
 def validate_root_password_strength(password):
@@ -127,7 +173,7 @@ def load_credentials():
     文件不存在或损坏时返回空 dict（不抛异常，调用方按无凭据处理）。
     首次调用时跑一次权限自检（audit_credentials_file）。
     """
-    with _CREDENTIALS_LOCK:
+    with _locked():
         return _load_unlocked()
 
 
@@ -175,7 +221,7 @@ def save_credential(instance_id, root_password, ip=None,
     """
     if not instance_id or not root_password:
         return
-    with _CREDENTIALS_LOCK:
+    with _locked():
         data = _load_unlocked()
         data[instance_id] = {
             "ip": ip or None,
@@ -191,7 +237,7 @@ def update_credential_ip(instance_id, ip):
     """只更新一条凭据的 IP（公网 IP 后到时补记），无条目时不做任何事。"""
     if not instance_id or not ip:
         return
-    with _CREDENTIALS_LOCK:
+    with _locked():
         data = _load_unlocked()
         if not isinstance(data, dict) or instance_id not in data:
             return
@@ -207,7 +253,7 @@ def delete_credential(instance_id):
     """删掉一台实例的凭据条目（实例终止后调用，避免残留密码）。"""
     if not instance_id:
         return
-    with _CREDENTIALS_LOCK:
+    with _locked():
         data = _load_unlocked()
         if not isinstance(data, dict) or instance_id not in data:
             return
@@ -222,7 +268,7 @@ def prune_credentials(keep_ids):
     只有实际删掉条目时才写文件；返回删掉的条数。
     """
     keep = set(keep_ids or [])
-    with _CREDENTIALS_LOCK:
+    with _locked():
         data = _load_unlocked()
         if not isinstance(data, dict):
             return 0

@@ -75,7 +75,15 @@ def set_current_profile(context, profile):
 
     切换账号时工作区域重置为新账号的主区（旧区域不带过去，避免
     新加坡的首尔区域泄漏到芝加哥账号上）。
+    H2：MBOT_IAM_PROFILE_ALLOWLIST 已设时，只允许切到白名单内
+    的 profile（其他 profile 即使已配置也拒绝，避免客户端自选
+    profile 冒充管理员身份）。
     """
+    from oci.iam_profile_binding import parse_profile_allowlist
+    allowlist = parse_profile_allowlist()
+    if allowlist is not None and profile not in allowlist:
+        raise ValueError(
+            "账号 %s 不在服务端允许的账号白名单内，无法切换" % profile)
     bot_config.get_profile_config(profile)
     context.user_data["profile"] = profile
     context.user_data["region"] = bot_config.get_region(profile)

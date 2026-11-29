@@ -186,6 +186,31 @@ class TestCertStatus(CertTestCase):
         r = self.client.get("/api/cert/status?domain=bad_domain!")
         self.assertEqual(r.status_code, 400)
 
+    def test_traversal_domain_never_resolves_outside(self):
+        """L9（2026-11-30 第五份审计）：含 ../ 的 domain 不得拼出
+        证书目录外的路径——即使目录外真有一张证书也找不到。"""
+        from web.routes.cert import _find_certbot, _find_lego, find_cert_file
+        outside_dir = os.path.join(self._tmp.name, "outside", "evil.com")
+        os.makedirs(outside_dir)
+        now = datetime.now(timezone.utc)
+        _make_self_signed_cert(now - timedelta(days=1),
+                                now + timedelta(days=30),
+                                os.path.join(outside_dir, "evil.com.cer"))
+        for bad in ("../outside/evil.com", "..", "evil.com/../../outside",
+                    "..\\..\\outside\\evil.com", "/etc/passwd"):
+            with self.subTest(domain=bad):
+                self.assertEqual(find_cert_file(bad), (None, None))
+                self.assertEqual(_find_certbot(bad), (None, None))
+                self.assertEqual(_find_lego(bad), (None, None))
+        # API 层：穿越域名直接 400，而不是解析到目录外。
+        r = self.client.get(
+            "/api/cert/status?domain=..%2F..%2Foutside%2Fevil.com")
+        self.assertEqual(r.status_code, 400)
+        r = self.client.post(
+            "/api/cert/renew",
+            json={"domain": "../outside/evil.com", "confirm": True})
+        self.assertEqual(r.status_code, 400)
+
     def test_ecc_dir_skips_ca_cert(self):
         # An acme.sh ECC cert directory is <domain>_ecc; inside, ca.cer is the intermediate cert (longer-lived) and <domain>.cer is the leaf; the status page must show the leaf, and the domain has no _ecc suffix; ?domain= also finds certs in _ecc directories. acme.sh 的 ECC 证书目录是 <domain>_ecc，里面 ca.cer 是中间证书（有效期更长），叶子证书是 <domain>.cer；状态页要显示叶子，域名不带 _ecc 后缀；?domain= 也能找到 _ecc 目录里的证书。
         ecc_dir = os.path.join(self.acme_home, f"{TEST_DOMAIN}_ecc")

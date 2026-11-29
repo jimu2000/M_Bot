@@ -95,8 +95,12 @@ class TestPlanRegistry(PlansTestCase):
         with open(os.path.join(self._tmp.name, "grabber_plans.json"),
                   encoding="utf-8") as f:
             stored = json.load(f)
-        self.assertEqual(len(stored), 1)
-        self.assertEqual(stored[0]["id"], "p1")
+        # M9：计划文件是带 HMAC 签名的信封 {version, plans, signature}，
+        # 不再是裸列表。
+        self.assertEqual(stored["version"], 1)
+        self.assertIn("signature", stored)
+        self.assertEqual(len(stored["plans"]), 1)
+        self.assertEqual(stored["plans"][0]["id"], "p1")
 
     def test_add_with_extra_fields(self):
         plan = PLANS.add("0 2 * * *", SHAPE_E2, 1, 1,
@@ -209,11 +213,20 @@ class TestPlanGrabParams(PlansTestCase):
 
 
 class TestRunPlanJob(PlansTestCase):
+    def _pubkey_file(self):
+        """造一个有效的 .pub 公钥文件（M9：触发时校验 ssh_keys_file
+        必须是已存在的 .pub 文件，默认占位路径通不过触发校验）。"""
+        path = os.path.join(self._tmp.name, "keys.pub")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOM7 test\n")
+        return path
+
     def test_trigger_starts_grab_task(self):
         """计划触发时复用 start_grab_task（mock，不真跑 Grabber）。"""
         plan = PLANS.add("0 2 * * *", SHAPE_A1, 1, 6,
                          image_id="ocid1.image.oc1..fakeimage",
-                         subnet_id="ocid1.subnet.oc1..fakesubnet")
+                         subnet_id="ocid1.subnet.oc1..fakesubnet",
+                         ssh_keys_file=self._pubkey_file())
         with patch("web.tasks.start_grab_task") as mock_start, \
              patch("web.tasks.TASKS") as mock_tasks:
             mock_tasks.list.return_value = []
@@ -253,7 +266,8 @@ class TestRunPlanJob(PlansTestCase):
         """同一计划的上次任务已结束（done）时，本次触发正常启动。"""
         plan = PLANS.add("0 2 * * *", SHAPE_A1, 1, 6,
                          image_id="ocid1.image.oc1..fakeimage",
-                         subnet_id="ocid1.subnet.oc1..fakesubnet")
+                         subnet_id="ocid1.subnet.oc1..fakesubnet",
+                         ssh_keys_file=self._pubkey_file())
         done = {"id": "g1", "kind": "grab", "status": "done",
                 "detail": f"抢机计划 {plan['id']}：抢机：x（{SHAPE_A1}）"}
         with patch("web.tasks.start_grab_task") as mock_start, \

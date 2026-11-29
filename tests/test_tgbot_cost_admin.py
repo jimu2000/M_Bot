@@ -6,13 +6,17 @@
 
 import os
 import sys
+import tempfile
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from oci.protected_admins import save_protected_admin_ocids
 from tgbot import config as bot_config
 import tgbot.handlers_extra as he
+
+FAKE_COST_ADMIN = "ocid1.user.oc1..testadmin0001"
 
 TEST_USER_ID = 123456
 TEST_CHAT_ID = 654321
@@ -214,6 +218,28 @@ class TestHandleCost(CostAdminTestCase):
 
 class TestAddAdmin(CostAdminTestCase):
     """菜单 8 增加管理员账号：用户名 → 邮箱 → 确认 → 创建 + 加组。"""
+
+    def setUp(self):
+        super().setUp()
+        # v2.28.0 H1：受保护名单缺失且无 bootstrap 开关时，调用方
+        # 一律按只读处理，增删管理员的入口会被角色校验先拦住。这里
+        # 给增管理员流程一个假超级管理员调用方（与
+        # test_tgbot_handlers_extra 的做法一致）。
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self._protected_path = os.path.join(
+            self._tmp.name, "protected_admins.json")
+        save_protected_admin_ocids([FAKE_COST_ADMIN],
+                                   self._protected_path)
+        self._prot_env = patch.dict(
+            os.environ,
+            {"MBOT_PROTECTED_ADMINS_FILE": self._protected_path})
+        self._prot_env.start()
+        self.addCleanup(self._prot_env.stop)
+        self._caller_patch = patch.object(
+            he, "get_profile_user_id", return_value=FAKE_COST_ADMIN)
+        self._caller_patch.start()
+        self.addCleanup(self._caller_patch.stop)
 
     async def test_user_list_has_add_button(self):
         update = make_update()

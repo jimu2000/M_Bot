@@ -11,10 +11,11 @@
     写盘权限 600；响应不回显私钥内容。
   - DELETE /api/profiles/{profile}：删除一个已配置的账号：删配置
     文件里的段 + env 里的 compartment 变量；私钥文件只有在没有
-    其他账号共用时才一并删除。DEFAULT 是默认账号不能删；至少保留
-    一个账号。面板列表立即更新，机器人需重启后生效。
+    其他账号共用时才一并删除。至少保留一个账号，DEFAULT 也能删
+    （2026-11-30 起；删完默认账号回落到现存账号，主区优先）。
+    面板列表立即更新，机器人需重启后生效。
 
-返回形状：{"ok": true, "default": "DEFAULT",
+返回形状：{"ok": true, "default": "<默认账号>",
           "profiles": [{name, region, regionLabel, regionCount, regions,
                         displayName}, ...]}。
 regionLabel 是区域中文名（新加坡/圣何塞/芝加哥），未列出的区域返回原代码。
@@ -357,17 +358,15 @@ def delete_profile(profile: str,
     """删除一个已配置的账号：删配置文件里的段 + env 里的 compartment
     变量；私钥文件只有在没有其他账号共用时才一并删除。
 
-    DEFAULT 是默认账号不能删；至少保留一个账号。面板列表立即更新
-    （本进程重读账号表），机器人是独立进程、需重启后生效。
+    至少保留一个账号；DEFAULT 也能删（2026-11-30 起），删完默认
+    账号回落到现存账号（主区优先）。面板列表立即更新（本进程重读
+    账号表），机器人是独立进程、需重启后生效。
     """
     blocked = _demo_blocked()
     if blocked is not None:
         return blocked
     if profile not in config.PROFILES:
         return error_response(f"没有这个账号：{profile}", status_code=404)
-    if profile == config.DEFAULT_PROFILE:
-        return error_response("DEFAULT 是默认账号，不能删除",
-                              status_code=400)
     if len(config.PROFILES) <= 1:
         return error_response("至少保留一个账号", status_code=400)
     doomed_key = _configured_key_files().get(profile, "")

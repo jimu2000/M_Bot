@@ -23,6 +23,7 @@ from pydantic import BaseModel
 from oci.client import OCIError
 from oci.network import get_public_ip
 from tgbot.bind_domain import bind_a_record, build_fqdn, validate_subdomain
+from web import demo_data
 from web.deps import (error_response, get_current_user, oci_error_response,
                       resolve_profile)
 from web.routes.dns import _cf_error_response
@@ -72,7 +73,16 @@ def bind_domain(instance_id: str,
                 profile: str = Query(default=None),
                 region: str = Query(default=None),
                 username: str = Depends(get_current_user)):
-    """给实例绑定域名：建 A 记录指向实例公网 IP。"""
+    """给实例绑定域名：建 A 记录指向实例公网 IP。
+
+    H4（2026-11-30 第五份审计）：演示模式下 demo 用户禁止调用——
+    本接口没有模拟数据分支，调了就是写真实 Cloudflare DNS 记录。
+    中间件（web/app.py _is_demo_blocked_path 的 bind-domain 后缀
+    规则）是第二道，路由内这道是主防线。
+    """
+    if demo_data.is_demo():
+        return error_response("演示模式为只读：演示用户不能绑定域名",
+                              status_code=403)
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         public_ip = get_public_ip(cli, instance_id)
@@ -104,12 +114,31 @@ def bind_domain(instance_id: str,
     except CloudflareError as exc:
         return _cf_error_response(exc)
     if action == "exists_conflict":
-        return error_response(
-            f"{fqdn} 已有一条 A 记录指向 {record.get('content')}，"
-            "确认覆盖后可更新",
-            status_code=409,
-            extra={"exists": True, "fqdn": fqdn, "existing": record,
-                   "zone_name": zone_name})
+        return _conflict_response(fqdn, record, zone_name)
     return {"ok": True, "instance_id": instance_id, "fqdn": fqdn,
             "ip": public_ip, "action": action, "record": record,
             "zone_name": zone_name}
+
+
+def _conflict_response(fqdn, record, zone_name):
+    """同名 A 记录已存在且指向不同 IP 时的 409 响应。
+
+    H4（2026-11-30 第五份审计）：演示用户绝不能看到已有记录的
+    真实内容（content 字段是真实 IP）。演示模式下路由入口已直接
+    403，这里是纵深防御：万一将来入口放行逻辑有变，409 仍不对
+    demo 用户回显已有记录内容（只给名字与类型，不给 IP）。
+    """
+    if demo_data.is_demo():
+        safe_record = {"name": (record or {}).get("name", fqdn),
+                       "type": (record or {}).get("type", "A")}
+        return error_response(
+            f"{fqdn} 已有一条 A 记录，确认覆盖后可更新",
+            status_code=409,
+            extra={"exists": True, "fqdn": fqdn, "existing": safe_record,
+                   "zone_name": zone_name})
+    return error_response(
+        f"{fqdn} 已有一条 A 记录指向 {(record or {}).get('content')}，"
+        "确认覆盖后可更新",
+        status_code=409,
+        extra={"exists": True, "fqdn": fqdn, "existing": record,
+               "zone_name": zone_name})

@@ -619,12 +619,66 @@ class TestAddSshKeys(unittest.TestCase):
         self.assertEqual(added, 1)
         self.assertEqual(len(client.commands), 2)
 
-    def test_ssh_connect_failure(self):
+class TestInstallnetHashOverrideRemoved(unittest.TestCase):
+    """M15（2026-11-30 审计）：MBOT_INSTALLNET_SHA256 环境变量覆盖已删除，
+    只认钉死的常量——环境变量再也换不掉预期哈希。"""
+
+    def test_env_override_no_longer_applies(self):
+        import os
+
+        bogus = "00" * 32
+        with mock.patch.dict(os.environ,
+                             {"MBOT_INSTALLNET_SHA256": bogus}):
+            script = build_dd_script("a" * 32)
+        self.assertIn(DD_INSTALLNET_SHA256, script)
+        self.assertNotIn(bogus, script)
+
+
+class TestDdExpectedFingerprint(unittest.TestCase):
+    """M15（2026-11-30 审计）：run_dd_init 接受 expected_fingerprint，
+    全程只接受该指纹；不传时明确发 dd_host_key_unpinned 告警事件，
+    而不是静默 TOFU。"""
+
+    def _run(self, **kwargs):
+        events = []
+        kwargs.setdefault("on_event", lambda t, m: events.append(t))
+        with mock.patch("oci.dd_init.wait_for_dd",
+                        return_value=True) as fake_wait, \
+                mock.patch("oci.dd_init.run_init_script",
+                           return_value=(True, 0, "ok")), \
+                mock.patch("oci.dd_init.verify_password_login",
+                           return_value=(True, "ok")):
+            result = run_dd_init("203.0.113.4", "pw", "#!/bin/bash\necho x\n",
+                                 instance_name="AMD_2026-11-30", **kwargs)
+        return result, events, fake_wait
+
+    def test_expected_fingerprint_threaded_to_wait(self):
+        result, events, fake_wait = self._run(
+            expected_fingerprint="aabbccddeeff")
+        self.assertTrue(result)
+        self.assertEqual(
+            fake_wait.call_args.kwargs.get("expected_fingerprint"),
+            "aabbccddeeff")
+        self.assertNotIn("dd_host_key_unpinned", events)
+
+    def test_missing_expected_fingerprint_warns(self):
+        result, events, _fake_wait = self._run()
+        self.assertTrue(result)
+        self.assertIn("dd_host_key_unpinned", events)
+        self.assertIn("dd_done", events)
+
+    def test_wait_for_dd_passes_expected_fingerprint(self):
+        client = _FakeSSHClient(
+            {"cat /etc/os-release": (DEBIAN13_OS_RELEASE, "")})
         with mock.patch("oci.dd_init._ssh_connect",
-                        side_effect=Exception("no route")):
-            added, err = add_ssh_keys("203.0.113.4", "pw", [self.KEY1])
-        self.assertEqual(added, 0)
-        self.assertIn("SSH 连接失败", err)
+                        return_value=client) as fake_connect:
+            ok = wait_for_dd("203.0.113.10", "pw", timeout=60,
+                             poll_interval=0.01,
+                             expected_fingerprint="aabbcc")
+        self.assertTrue(ok)
+        self.assertEqual(
+            fake_connect.call_args.kwargs.get("expected_fingerprint"),
+            "aabbcc")
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ WebSocket 路由（Web SSH 终端）在 web/ssh.py 里，由另一个子代理�
 导入失败时跳过并打印警告，不让面板崩掉。
 """
 
+import logging
 import os
 import sys
 from contextlib import asynccontextmanager
@@ -28,6 +29,8 @@ from web import config
 from web import demo_data
 from web.auth import SESSIONS
 from web.security import verify_csrf_token
+
+logger = logging.getLogger(__name__)
 
 # 演示模式下 demo 用户禁止访问的路由前缀（全部方法：这些路由没有
 # 模拟数据分支，会读/写真实状态，见 S1）。
@@ -72,6 +75,15 @@ def _is_demo_blocked_path(path, method):
     for prefix in DEMO_BLOCKED_PREFIXES:
         if path == prefix or path.startswith(prefix + "/"):
             return True
+    # H4（2026-11-30 第五份审计）：POST /api/instances/{id}/bind-domain
+    # 写真实 Cloudflare DNS 记录，且没有模拟数据分支。不能把整个
+    # /api/instances 前缀禁掉（它下面大量读接口有 is_demo() 分支、
+    # 演示站要展示模拟实例），只按“写方法 + bind-domain 后缀”拦
+    # 这一条写路径；路由内 is_demo() 是主防线，这里是第二道。
+    if (method in _WRITE_METHODS
+            and path.startswith("/api/instances/")
+            and path.endswith("/bind-domain")):
+        return True
     if method in _WRITE_METHODS:
         for prefix in DEMO_WRITE_BLOCKED_PREFIXES:
             if path == prefix or path.startswith(prefix + "/"):
@@ -114,13 +126,17 @@ def _security_headers(response):
 def _csrf_check(request):
     """CSRF 校验：返回 None 表示通过，否则返回错误响应体（dict）。
 
-    规则（2026-01-06 审计）：
+    规则（2026-01-06 审计，2026-11-30 第五份审计 L7 收紧）：
       - 只对 /api/* 的写方法校验；登录/Telegram 登录豁免（无会话可绑）。
       - 带 Origin/Referer 的请求（浏览器）：跨站直接 403；同站须带
         与会话绑定的 X-CSRF-Token（一次性含义：token 随会话走，会话
         吊销/改密即失效；前端 MBot.api 自动附带，见 static/js/app.js）。
-      - 不带 Origin/Referer 的请求（curl / API 客户端 / 单元测试）：
-        放行——它们不带浏览器自动附带的 cookie，CSRF 攻击面不存在。
+      - 不带 Origin/Referer 的请求：默认记一条告警日志后仍放行——
+        curl / API 客户端 / 单元测试都不带 Origin，且不带浏览器自动
+        附带的 cookie，CSRF 攻击面不存在；直接拦截会误伤这些合法
+        调用（全量测试的写接口调用全是这种形态）。严格模式
+        （MBOT_CSRF_REQUIRE_ORIGIN=1，见 web/config.py）下改为
+        直接 403，适合确认无非浏览器调用的环境再开。
     """
     path = request.url.path
     if not path.startswith("/api/"):
@@ -133,6 +149,15 @@ def _csrf_check(request):
     origin = (request.headers.get("origin") or "").strip()
     referer = (request.headers.get("referer") or "").strip()
     if not origin and not referer:
+        if config.CSRF_REQUIRE_ORIGIN:
+            return {"status_code": 403,
+                    "content": {"ok": False,
+                                "error": "缺少 Origin/Referer，请求已拒绝",
+                                "code": "csrf_origin"}}
+        logger.warning(
+            "CSRF：%s %s 无 Origin/Referer，放行（非浏览器调用；"
+            "严格模式 MBOT_CSRF_REQUIRE_ORIGIN=1 下会拒绝）",
+            request.method, path)
         return None
     from urllib.parse import urlparse
 

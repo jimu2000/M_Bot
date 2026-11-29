@@ -66,6 +66,15 @@ LOCKOUT_BASE_MINUTES = 1
 # Lockout duration cap (minutes, 30 minutes max). 锁定时长上限（分钟，30 分钟封顶）。
 LOCKOUT_MAX_MINUTES = 30
 
+# CSRF 严格模式开关（L7，2026-11-30 第五份审计）：默认关闭——
+# 无 Origin/Referer 的 /api/* 写请求只记告警日志、仍放行
+# （curl / API 客户端 / 单元测试都不带 Origin，直接拦截会误伤）；
+# 设 MBOT_CSRF_REQUIRE_ORIGIN=1 后，无 Origin/Referer 的写请求
+# 直接 403。Telegram Bot 回调不走浏览器、不调面板 /api/* 写接口，
+# 不受此开关影响。确认环境里没有非浏览器调用后再开。
+CSRF_REQUIRE_ORIGIN = os.environ.get(
+    "MBOT_CSRF_REQUIRE_ORIGIN", "") == "1"
+
 # Login captcha switch: off by default, login flow unchanged. 登录图形验证码开关：默认关闭，登录流程不变。
 # To enable: set env var MBOT_CAPTCHA_ENABLED=1; the login page shows a captcha, and POST /api/auth/login needs captchaId + captchaAnswer. 开启：设环境变量 MBOT_CAPTCHA_ENABLED=1，登录页显示图形验证码，POST /api/auth/login 需带 captchaId + captchaAnswer。
 CAPTCHA_ENABLED = os.environ.get("MBOT_CAPTCHA_ENABLED", "") == "1"
@@ -217,6 +226,25 @@ def _env_file_compartments():
     return out
 
 
+def effective_default_profile(profiles):
+    """在已配置账号里挑默认账号：DEFAULT 在就用它；否则优先主区
+    （ap-singapore-1）的账号；都没有时取名字排序第一的；一个没有
+    时返回空串。
+
+    2026-11-30 修：DEFAULT 删掉后不再留一个无凭据的死账号占位，
+    默认账号要回落到真实存在的账号上。
+    """
+    if not profiles:
+        return ""
+    if "DEFAULT" in profiles:
+        return "DEFAULT"
+    home = sorted(name for name, cfg in profiles.items()
+                  if cfg.get("region") == DEFAULT_REGION)
+    if home:
+        return home[0]
+    return sorted(profiles)[0]
+
+
 def _build_profiles():
     from oci.client import read_oci_config_profiles
     file_profiles = read_oci_config_profiles()
@@ -230,15 +258,22 @@ def _build_profiles():
             if key.startswith("MBOT_COMPARTMENT_") and value
         }
     profiles = {}
-    # DEFAULT is always present: env first (a placeholder is invalid), otherwise derive from the config file's tenancy; when neither works, keep the placeholder (same as the old behavior; the caller reports a config error). DEFAULT 一定在：env 优先（占位符无效），否则从配置文件 tenancy 推导；都推不出来时留占位符（与旧行为一致，调用方会报配置错误）。
-    default_comp = _resolve_compartment(
-        "DEFAULT", file_profiles,
-        env_compartments.get("DEFAULT", ""))
-    profiles["DEFAULT"] = {
-        "region": file_profiles.get("DEFAULT", {}).get("region")
-                  or LEGACY_PROFILE_REGIONS["DEFAULT"],
-        "compartment_id": default_comp or PLACEHOLDER_COMPARTMENT_ID,
-    }
+    # DEFAULT 只有真实凭据时才进列表：配置文件里有 [DEFAULT] 段，
+    # 或 env 里有真实的 MBOT_COMPARTMENT_DEFAULT。两个都没有时不
+    # 再合成一个占位符账号（旧行为会让面板一直挂着一个点开就报
+    # 错的死 DEFAULT，删了管理员账号也去不掉）。DEFAULT is only
+    # listed when it has real credentials: a [DEFAULT] section in
+    # the config file, or a real MBOT_COMPARTMENT_DEFAULT in env.
+    default_env = env_compartments.get("DEFAULT", "")
+    if "DEFAULT" in file_profiles or (
+            default_env and default_env != PLACEHOLDER_COMPARTMENT_ID):
+        default_comp = _resolve_compartment(
+            "DEFAULT", file_profiles, default_env)
+        profiles["DEFAULT"] = {
+            "region": file_profiles.get("DEFAULT", {}).get("region")
+                      or LEGACY_PROFILE_REGIONS["DEFAULT"],
+            "compartment_id": default_comp or PLACEHOLDER_COMPARTMENT_ID,
+        }
     # Other accounts with an explicitly configured compartment in env. env 显式配了 compartment 的其他账号。
     for name, value in sorted(env_compartments.items()):
         if name == "DEFAULT":
@@ -263,10 +298,24 @@ def _build_profiles():
                       or LEGACY_PROFILE_REGIONS.get(name, DEFAULT_REGION),
             "compartment_id": comp,
         }
+    # 例外：一个账号都没有时仍保留占位 DEFAULT（全新安装未配任何
+    # 账号的状态）：面板要靠它显示“未配置”并引导添加账号；且大量
+    # 代码默认走 DEFAULT，空表会让它们直接抛错而不是报配置错误。
+    # 有任何真实账号时绝不合成它。注意：必须放在最后判断，前面的
+    # 循环还可能加进真实账号。
+    if not profiles:
+        profiles["DEFAULT"] = {
+            "region": LEGACY_PROFILE_REGIONS["DEFAULT"],
+            "compartment_id": PLACEHOLDER_COMPARTMENT_ID,
+        }
     return profiles
 
 
 PROFILES = _build_profiles()
+
+# 默认账号随账号表走：DEFAULT 在就用它，否则回落到现存账号
+# （主区优先）。删账号后 reload_profiles() 会重新算。
+DEFAULT_PROFILE = effective_default_profile(PROFILES)
 
 
 def reload_profiles():
@@ -275,8 +324,10 @@ def reload_profiles():
     从磁盘重读（oci_config + env 文件），各 worker 读到同一份
     状态；机器人是独立进程，仍需重启才生效。
     """
+    global DEFAULT_PROFILE
     PROFILES.clear()
     PROFILES.update(_build_profiles())
+    DEFAULT_PROFILE = effective_default_profile(PROFILES)
 
 # Region display names (the frontend profile dropdown shows "name · region display name"; regions not listed here show the raw region code). Model: a region is just a display field each profile carries; switching account/region is switching profiles, there is no standalone region selector. 区域中文名（前端 profile 下拉显示“名字 · 区域中文名”用；未列出的区域显示原始区域代码）。模型：区域只是每个 profile 自带的一个显示字段，账号/区域切换就是切换 profile，没有独立的区域选择器。
 REGION_LABELS = {

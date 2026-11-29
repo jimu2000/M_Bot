@@ -16,12 +16,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tgbot import client_ops
 from tgbot.client_ops import (
     BOT_SERVICE,
+    PINNED_TAG,
     WEB_SERVICE,
     is_git_repo,
     restart_service,
     service_status,
     ufw_allow_port,
     upgrade_client,
+    verify_pinned_head,
 )
 
 
@@ -133,28 +135,127 @@ class TestIsGitRepo(unittest.TestCase):
         self.assertFalse(is_git_repo("/tmp"))
 
 
+class TestVerifyPinnedHead(unittest.TestCase):
+    """verify_pinned_head：HEAD 必须等于钉死 tag 的 commit，钉死的
+    commit 非空时 tag 本身也必须指向它；任一不符抛 RuntimeError。"""
+
+    @patch.object(client_ops, "_run")
+    def test_match_returns_tag_commit(self, mock_run):
+        mock_run.side_effect = [
+            _completed(0, "abc123\n"),  # HEAD
+            _completed(0, "abc123\n"),  # refs/tags/v2.28.0^{commit}
+        ]
+        self.assertEqual(
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.28.0",
+                               pinned_commit=""),
+            "abc123")
+        self.assertNotIn("pull", str(mock_run.call_args_list))
+
+    @patch.object(client_ops, "_run")
+    def test_head_mismatch_raises(self, mock_run):
+        mock_run.side_effect = [
+            _completed(0, "deadbee\n"),
+            _completed(0, "abc123\n"),
+        ]
+        with self.assertRaises(RuntimeError) as ctx:
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.28.0",
+                               pinned_commit="")
+        self.assertIn("升级拒绝", str(ctx.exception))
+
+    @patch.object(client_ops, "_run")
+    def test_pinned_commit_mismatch_raises(self, mock_run):
+        # HEAD 与 tag 一致，但都不是钉死的 commit：tag 可能被移动，拒绝。
+        mock_run.side_effect = [
+            _completed(0, "abc123\n"),
+            _completed(0, "abc123\n"),
+        ]
+        with self.assertRaises(RuntimeError) as ctx:
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.28.0",
+                               pinned_commit="feedface")
+        self.assertIn("MBOT_PINNED_COMMIT", str(ctx.exception))
+
+    @patch.object(client_ops, "_run")
+    def test_pinned_commit_match_ok(self, mock_run):
+        mock_run.side_effect = [
+            _completed(0, "abc123\n"),
+            _completed(0, "abc123\n"),
+        ]
+        self.assertEqual(
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.28.0",
+                               pinned_commit="abc123"),
+            "abc123")
+
+    @patch.object(client_ops, "_run")
+    def test_missing_tag_raises(self, mock_run):
+        mock_run.side_effect = [
+            _completed(0, "abc123\n"),
+            _completed(1, "", "unknown revision"),
+        ]
+        with self.assertRaises(RuntimeError):
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.28.0",
+                               pinned_commit="")
+
+    def test_default_pinned_tag_is_v2_28_0(self):
+        # 默认钉死 v2.28.0（与 install.sh / scripts/deploy.sh 同值）；
+        # 环境变量 MBOT_PINNED_TAG 未设置时生效。
+        self.assertEqual(PINNED_TAG, "v2.28.0")
+
+
 class TestUpgradeClient(unittest.TestCase):
+    # _run 调用顺序（成功流程）：仓库检查 -> fetch --tags -> 解析 tag
+    # -> checkout tag -> 校验 HEAD -> 校验 tag -> pip 装 lockfile。
+    _SUCCESS_RUNS = [
+        _completed(0, "true\n"),
+        _completed(0, ""),
+        _completed(0, "abc123\n"),
+        _completed(0, ""),
+        _completed(0, "abc123\n"),
+        _completed(0, "abc123\n"),
+        _completed(0, "Successfully installed x\n"),
+    ]
+
+    @patch("os.path.isfile", return_value=True)
     @patch.object(client_ops, "restart_service")
     @patch.object(client_ops, "_run")
-    def test_success_flow_order(self, mock_run, mock_restart):
-        """成功流程：git 仓库检查 -> git pull -> pip -> 先重启面板再重启机器人。"""
-        mock_run.side_effect = [
-            _completed(0, "true\n"),
-            _completed(0, "Already up to date.\n"),
-            _completed(0, "Successfully installed x\n"),
-        ]
-        summary = upgrade_client("/opt/rbot-clone")
-        self.assertEqual(summary, "Already up to date.")
+    def test_success_flow_order(self, mock_run, mock_restart, _mock_isfile):
+        """成功流程：fetch tags -> checkout 钉死的 tag -> 校验 HEAD ->
+        pip --require-hashes 装 lockfile -> 先重启面板再重启机器人。"""
+        mock_run.side_effect = list(self._SUCCESS_RUNS)
+        summary = upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
+                                 pinned_commit="")
+        self.assertEqual(summary, "已升级到 v2.28.0")
         commands = [call[0][0] for call in mock_run.call_args_list]
-        self.assertEqual(commands[0][:2], ["git", "-C"])
+        self.assertEqual(len(commands), 7)
+        # 绝不 git pull：没有任何一条命令含 pull。
+        self.assertFalse(any("pull" in cmd for cmd in commands),
+                         "升级绝不能 git pull")
         self.assertEqual(commands[1],
-                         ["git", "-C", "/opt/rbot-clone", "pull", "--ff-only"])
-        self.assertEqual(commands[2][:3],
-                         [sys.executable, "-m", "pip"])
-        self.assertIn("/opt/rbot-clone/requirements.txt", commands[2])
+                         ["git", "-C", "/opt/rbot-clone", "fetch",
+                          "origin", "--tags"])
+        self.assertEqual(commands[3],
+                         ["git", "-C", "/opt/rbot-clone", "checkout",
+                          "-q", "v2.28.0"])
+        pip_cmd = commands[6]
+        self.assertEqual(pip_cmd[:3], [sys.executable, "-m", "pip"])
+        self.assertIn("--require-hashes", pip_cmd)
+        self.assertIn("/opt/rbot-clone/requirements.lock", pip_cmd)
+        self.assertNotIn("/opt/rbot-clone/requirements.txt", pip_cmd)
         # Restart order: panel first, then the bot. 重启顺序：先面板，后机器人。
         self.assertEqual([c[0][0] for c in mock_restart.call_args_list],
                          [WEB_SERVICE, BOT_SERVICE])
+
+    @patch("os.path.isfile", return_value=True)
+    @patch.object(client_ops, "restart_service")
+    @patch.object(client_ops, "_run")
+    def test_pinned_commit_match_allows(self, mock_run, mock_restart,
+                                        _mock_isfile):
+        """钉死的 commit 与 tag 指向一致时放行。"""
+        mock_run.side_effect = list(self._SUCCESS_RUNS)
+        self.assertEqual(
+            upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
+                           pinned_commit="abc123"),
+            "已升级到 v2.28.0")
+        mock_restart.assert_called()
 
     @patch.object(client_ops, "is_git_repo", return_value=False)
     @patch.object(client_ops, "_run")
@@ -167,40 +268,133 @@ class TestUpgradeClient(unittest.TestCase):
 
     @patch.object(client_ops, "restart_service")
     @patch.object(client_ops, "_run")
-    def test_git_pull_failure_aborts(self, mock_run, mock_restart):
-        """git pull 失败时抛错，不继续 pip 与重启。"""
+    def test_tag_missing_refuses_before_checkout(self, mock_run,
+                                                mock_restart):
+        """钉死的 tag 在本地不存在（fetch 后仍解析不到）时拒绝升级，
+        不 checkout、不装 pip、不重启。"""
         mock_run.side_effect = [
             _completed(0, "true\n"),
-            _completed(1, "", "CONFLICT (content): Merge conflict"),
+            _completed(0, ""),
+            _completed(1, "", "unknown revision"),
         ]
         with self.assertRaises(RuntimeError) as ctx:
-            upgrade_client("/opt/rbot-clone")
-        self.assertIn("git pull 失败", str(ctx.exception))
+            upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
+                           pinned_commit="")
+        self.assertIn("升级拒绝", str(ctx.exception))
+        commands = [call[0][0] for call in mock_run.call_args_list]
+        self.assertEqual(len(commands), 3)
+        self.assertFalse(any("checkout" in cmd for cmd in commands))
+        self.assertFalse(any("pip" in cmd for cmd in commands))
         mock_restart.assert_not_called()
 
     @patch.object(client_ops, "restart_service")
     @patch.object(client_ops, "_run")
-    def test_pip_failure_aborts(self, mock_run, mock_restart):
-        """pip 失败时抛错，不重启服务。"""
+    def test_pinned_commit_mismatch_refuses(self, mock_run, mock_restart):
+        """tag 指向的 commit 与钉死的 commit 不符（tag 可能被移动）时
+        拒绝升级，不 checkout、不装 pip、不重启。"""
         mock_run.side_effect = [
             _completed(0, "true\n"),
-            _completed(0, "Updating abc..def\n"),
-            _completed(1, "", "ERROR: Could not install packages"),
+            _completed(0, ""),
+            _completed(0, "abc123\n"),
         ]
         with self.assertRaises(RuntimeError) as ctx:
-            upgrade_client("/opt/rbot-clone")
+            upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
+                           pinned_commit="feedface")
+        self.assertIn("MBOT_PINNED_COMMIT", str(ctx.exception))
+        commands = [call[0][0] for call in mock_run.call_args_list]
+        self.assertEqual(len(commands), 3)
+        self.assertFalse(any("checkout" in cmd for cmd in commands))
+        mock_restart.assert_not_called()
+
+    @patch.object(client_ops, "restart_service")
+    @patch.object(client_ops, "_run")
+    def test_fetch_failure_aborts(self, mock_run, mock_restart):
+        """git fetch --tags 失败时抛错，不继续 checkout 与 pip。"""
+        mock_run.side_effect = [
+            _completed(0, "true\n"),
+            _completed(1, "", "fatal: unable to connect"),
+        ]
+        with self.assertRaises(RuntimeError) as ctx:
+            upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
+                           pinned_commit="")
+        self.assertIn("git fetch --tags 失败", str(ctx.exception))
+        mock_restart.assert_not_called()
+
+    @patch.object(client_ops, "restart_service")
+    @patch.object(client_ops, "_run")
+    def test_checkout_failure_aborts(self, mock_run, mock_restart):
+        """git checkout 钉死的 tag 失败时抛错，不继续 pip 与重启。"""
+        mock_run.side_effect = [
+            _completed(0, "true\n"),
+            _completed(0, ""),
+            _completed(0, "abc123\n"),
+            _completed(1, "", "error: pathspec did not match"),
+        ]
+        with self.assertRaises(RuntimeError) as ctx:
+            upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
+                           pinned_commit="")
+        self.assertIn("git checkout", str(ctx.exception))
+        mock_restart.assert_not_called()
+
+    @patch("os.path.isfile", return_value=True)
+    @patch.object(client_ops, "restart_service")
+    @patch.object(client_ops, "_run")
+    def test_head_mismatch_after_checkout_refuses_before_pip(
+            self, mock_run, mock_restart, _mock_isfile):
+        """签出后 HEAD 与 tag 不一致时拒绝，不装 pip、不重启。"""
+        mock_run.side_effect = [
+            _completed(0, "true\n"),
+            _completed(0, ""),
+            _completed(0, "abc123\n"),
+            _completed(0, ""),
+            _completed(0, "deadbee\n"),  # HEAD != tag
+            _completed(0, "abc123\n"),
+        ]
+        with self.assertRaises(RuntimeError) as ctx:
+            upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
+                           pinned_commit="")
+        self.assertIn("升级拒绝", str(ctx.exception))
+        commands = [call[0][0] for call in mock_run.call_args_list]
+        self.assertFalse(any("pip" in cmd for cmd in commands))
+        mock_restart.assert_not_called()
+
+    @patch("os.path.isfile", return_value=False)
+    @patch.object(client_ops, "restart_service")
+    @patch.object(client_ops, "_run")
+    def test_missing_lockfile_refuses_before_pip(self, mock_run,
+                                                 mock_restart,
+                                                 _mock_isfile):
+        """缺 requirements.lock 时拒绝升级，不回落到无哈希的
+        requirements.txt，不装 pip、不重启。"""
+        mock_run.side_effect = [
+            _completed(0, "true\n"),
+            _completed(0, ""),
+            _completed(0, "abc123\n"),
+            _completed(0, ""),
+            _completed(0, "abc123\n"),
+            _completed(0, "abc123\n"),
+        ]
+        with self.assertRaises(RuntimeError) as ctx:
+            upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
+                           pinned_commit="")
+        self.assertIn("requirements.lock", str(ctx.exception))
+        commands = [call[0][0] for call in mock_run.call_args_list]
+        self.assertFalse(any("pip" in cmd for cmd in commands))
+        mock_restart.assert_not_called()
+
+    @patch("os.path.isfile", return_value=True)
+    @patch.object(client_ops, "restart_service")
+    @patch.object(client_ops, "_run")
+    def test_pip_failure_aborts(self, mock_run, mock_restart, _mock_isfile):
+        """pip 失败时抛错，不重启服务。"""
+        runs = list(self._SUCCESS_RUNS)
+        runs[6] = _completed(1, "", "ERROR: Could not install packages")
+        mock_run.side_effect = runs
+        with self.assertRaises(RuntimeError) as ctx:
+            upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
+                           pinned_commit="")
         self.assertIn("pip install 失败", str(ctx.exception))
         mock_restart.assert_not_called()
-
-    @patch.object(client_ops, "restart_service")
-    @patch.object(client_ops, "_run")
-    def test_summary_is_last_pull_line(self, mock_run, mock_restart):
-        mock_run.side_effect = [
-            _completed(0, "true\n"),
-            _completed(0, "From github.com:x/y\nUpdating abc..def\nFast-forward\n"),
-            _completed(0, ""),
-        ]
-        self.assertEqual(upgrade_client("/opt/rbot-clone"), "Fast-forward")
 
 
 class TestUfwAllowPort(unittest.TestCase):

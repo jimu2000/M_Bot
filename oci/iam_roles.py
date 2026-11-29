@@ -20,8 +20,10 @@
 
 角色解析规则（oci/iam_authz.py 用）：
   - 调用方 OCID 在受保护名单里 -> super_admin。
-  - 受保护名单为空（引导期）-> 调用方视为 super_admin（否则第
-    一个管理员永远建不出来；与 caller_may_manage_admins 一致）。
+  - 受保护名单损坏 / 缺失且未开 bootstrap 开关 -> readonly
+    （fail-closed，v2.27.2 H1）；显式 bootstrap 开关
+    MBOT_PROTECTED_ADMINS_BOOTSTRAP=1 且名单缺失/为空时才视为
+    super_admin（首次登记后名单非空，bootstrap 自动关闭）。
   - 否则查本文件：命中则用文件里的角色；没命中 -> readonly
     （fail closed：没登记过的调用方默认只读）。
   - Bot API 用户与低权用户由 M_Bot 在创建时顺手登记
@@ -182,19 +184,49 @@ def remove_role(ocid, path=None):
 
 
 def resolve_actor_role(actor_ocid, protected_ocids=None, roles=None,
-                       path=None):
+                       path=None, protected_path=None):
     """按调用方 OCID 解析角色（fail closed，默认只读）。
 
     protected_ocids / roles 传 None 时现读磁盘；测试可传显式值。
+    protected_ocids 显式传入时沿用旧语义（空名单 = 引导期放行，
+    调用方自己对这个状态负责）；为 None 时走状态感知路径：
+    名单损坏 -> readonly（fail-closed）；名单缺失/为空时只有
+    显式 bootstrap 开关（MBOT_PROTECTED_ADMINS_BOOTSTRAP=1）
+    才视为 super_admin，每次判定都记审计日志。
+    path 是角色表路径；protected_path 是受保护名单路径（默认
+    按环境变量解析，与 protected_admins 共用同一默认值）。
     """
-    from oci.protected_admins import load_protected_admin_ocids
+    from oci.protected_admins import (
+        LIST_STATUS_CORRUPT,
+        is_protected_list_bootstrap_allowed,
+        load_protected_admins_with_status,
+    )
 
-    ocids = (protected_ocids if protected_ocids is not None
-             else load_protected_admin_ocids())
-    if not ocids:
-        # 引导期：名单为空时调用方视为超级管理员（否则第一个管理
-        # 员永远建不出来；与 caller_may_manage_admins 一致）。
-        return ROLE_SUPER_ADMIN
+    if protected_ocids is not None:
+        ocids = protected_ocids
+        if not ocids:
+            # 显式注入的空名单：调用方已声明“引导期”，沿用旧语义。
+            return ROLE_SUPER_ADMIN
+    else:
+        ocids, status = load_protected_admins_with_status(protected_path)
+        if status == LIST_STATUS_CORRUPT:
+            logger.error("角色解析：受保护名单损坏，调用方 …%s 按只读"
+                         "处理（fail-closed）",
+                         _short(actor_ocid) if actor_ocid else "…????")
+            return ROLE_READONLY
+        if not ocids:
+            if is_protected_list_bootstrap_allowed(protected_path):
+                logger.warning(
+                    "bootstrap 判定：受保护名单%s，调用方 …%s 暂按"
+                    "超级管理员处理（一次性开关）",
+                    "缺失" if status == "missing" else "为空",
+                    _short(actor_ocid) if actor_ocid else "…????")
+                return ROLE_SUPER_ADMIN
+            logger.warning("角色解析：受保护名单%s且未开 bootstrap 开关，"
+                           "调用方 …%s 按只读处理（fail-closed）",
+                           "缺失" if status == "missing" else "为空",
+                           _short(actor_ocid) if actor_ocid else "…????")
+            return ROLE_READONLY
     if (isinstance(actor_ocid, str) and actor_ocid.strip()
             and actor_ocid.strip() in ocids):
         return ROLE_SUPER_ADMIN

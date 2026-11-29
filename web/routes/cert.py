@@ -63,6 +63,34 @@ RENEW_MAX_OUTPUT_CHARS = 10000
 
 # Domain format check (characters only, no DNS lookup; the acme.sh command is passed as a list, not through a shell, so the check is only a first line of defense). 域名格式校验（只校验字符，不查 DNS；acme.sh 命令用列表参数传，不经过 shell，校验只是第一道防线）。
 _DOMAIN_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$")
+# Maximum domain length (RFC 1035: 253 octets). 域名最长 253 字符。
+_MAX_DOMAIN_LEN = 253
+
+
+def _is_valid_domain(domain):
+    """domain 是合法域名/主机名吗（只允许字母数字、连字符、点）。
+
+    拒绝含 /、\\、..、空格等一切非法值；None / 空串 / 超长也拒绝。
+    find_* 系列入口先调它，非法域名直接返回“找不到”，绝不拼路径。
+    """
+    if not isinstance(domain, str) or not domain:
+        return False
+    if len(domain) > _MAX_DOMAIN_LEN:
+        return False
+    return _DOMAIN_RE.match(domain) is not None
+
+
+def _is_within_dir(base_dir, path):
+    """path 是否在 base_dir 内（含 base_dir 本身；词法判定）。
+
+    拼完路径后的第二道防线：即使 domain 校验被绕过，拼出的路径
+    跳出证书目录时调用方也须丢弃（见 find_cert_file 等）。
+    """
+    base = os.path.normpath(base_dir)
+    target = os.path.normpath(path)
+    if target == base:
+        return True
+    return target.startswith(base.rstrip(os.sep) + os.sep)
 
 try:
     from cryptography import x509
@@ -85,8 +113,15 @@ def find_cert_file(domain=None):
     域名去掉目录名末尾的 _ecc 后缀。
     """
     if domain:
+        # L9：domain 未校验即拼路径（?domain=../ 可拼出目录外路径）。
+        # 先校验域名格式，非法直接返回“找不到”；拼完再校验最终路径
+        # 仍在 ACME_HOME 内（纵深防御）。
+        if not _is_valid_domain(domain):
+            return None, None
         for sub in (domain, f"{domain}_ecc"):
             path = os.path.join(ACME_HOME, sub, f"{domain}.cer")
+            if not _is_within_dir(ACME_HOME, path):
+                continue
             if os.path.isfile(path):
                 return domain, path
         return None, None
@@ -109,7 +144,11 @@ def _find_certbot(domain=None):
     取字典序第一个（结果稳定）。
     """
     if domain:
+        if not _is_valid_domain(domain):
+            return None, None
         path = os.path.join(CERTBOT_LIVE_DIR, domain, "fullchain.pem")
+        if not _is_within_dir(CERTBOT_LIVE_DIR, path):
+            return None, None
         return (domain, path) if os.path.isfile(path) else (None, None)
     matches = sorted(glob.glob(os.path.join(CERTBOT_LIVE_DIR, "*",
                                             "fullchain.pem")))
@@ -126,7 +165,11 @@ def _find_lego(domain=None):
     """
     for cert_dir in LEGO_CERT_DIRS:
         if domain:
+            if not _is_valid_domain(domain):
+                return None, None
             path = os.path.join(cert_dir, f"{domain}.crt")
+            if not _is_within_dir(cert_dir, path):
+                continue
             if os.path.isfile(path):
                 return domain, path
         else:
@@ -435,6 +478,10 @@ def cert_renew(body: RenewBody, username: str = Depends(get_current_user)):
         return error_response("续期证书需要确认：请求体须含 confirm=true",
                               status_code=400)
     domain = body.domain or CERT_DOMAIN or None
+    # L9：续期入口的 domain 同样先校验格式（find_cert_file 内部也
+    # 会再校验，这里先拦是为了让非法域名直接报 400 而不是 404）。
+    if domain is not None and not _is_valid_domain(domain):
+        return error_response(f"域名格式非法：{domain}", status_code=400)
     found_domain, _cert_path = find_cert_file(domain)
     if found_domain is None:
         return error_response("没有可续期的证书（请先确认域名与证书路径）",

@@ -51,11 +51,19 @@ CREATE TABLE IF NOT EXISTS login_guard (
 CREATE TABLE IF NOT EXISTS telegram_codes (
     code_id TEXT PRIMARY KEY,
     code TEXT NOT NULL,
-    expires REAL NOT NULL
+    expires REAL NOT NULL,
+    failures INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS telegram_cooldowns (
     client_key TEXT PRIMARY KEY,
     last_sent REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS telegram_send_limits (
+    client_key TEXT PRIMARY KEY,
+    hour_window INTEGER NOT NULL DEFAULT 0,
+    hour_count INTEGER NOT NULL DEFAULT 0,
+    day_window INTEGER NOT NULL DEFAULT 0,
+    day_count INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS magic_tokens (
     token TEXT PRIMARY KEY,
@@ -149,6 +157,17 @@ class AuthDB:
                 conn.execute(
                     "ALTER TABLE sessions ADD COLUMN "
                     "password_version INTEGER NOT NULL DEFAULT 0")
+        except Exception:
+            pass
+        try:
+            # M14（2026-11-30 第五份审计）：telegram_codes.failures
+            # 是后加的列（错码计数，5 次才烧码）；老库没有时补上。
+            cols = [row[1] for row in conn.execute(
+                "PRAGMA table_info(telegram_codes)")]
+            if cols and "failures" not in cols:
+                conn.execute(
+                    "ALTER TABLE telegram_codes ADD COLUMN "
+                    "failures INTEGER NOT NULL DEFAULT 0")
         except Exception:
             pass
         if not self._is_memory(path):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""IAM 回归测试（2026-11-27，v2.14.3）。
+"""IAM 回归测试（2026-01-04，v2.14.3）。
 
 覆盖两个真实故障（面板截图复现）：
   1. 删用户时调了 OCI SDK 里不存在的 list_users_in_group，
@@ -49,8 +49,12 @@ class TestIamRegressions(unittest.TestCase):
     def test_blank_description_gets_nonempty_default(self):
         cli = MagicMock()
         cli.run.return_value = {"data": {"id": "ocid1.user.test"}}
+        # v2.27.2 H1：匿名调用不再默认放行（fail-closed），显式传
+        # 调用方与空受保护名单（调用方自声明的引导期状态）。
         create_user(cli, "ocid1.tenancy.test", "alice",
-                    "alice@example.com", "")
+                    "alice@example.com", "",
+                    caller_ocid="ocid1.user.oc1..testadmin",
+                    protected_ocids=frozenset())
         args = cli.run.call_args.args[0]
         desc = args[args.index("--description") + 1]
         self.assertEqual(desc, "Managed by M_Bot: alice")
@@ -60,7 +64,9 @@ class TestIamRegressions(unittest.TestCase):
         cli = MagicMock()
         cli.run.return_value = {"data": {"id": "ocid1.user.test"}}
         create_user(cli, "ocid1.tenancy.test", "bob",
-                    "bob@example.com", None)
+                    "bob@example.com", None,
+                    caller_ocid="ocid1.user.oc1..testadmin",
+                    protected_ocids=frozenset())
         args = cli.run.call_args.args[0]
         self.assertEqual(args[args.index("--description") + 1],
                          "Managed by M_Bot: bob")

@@ -159,6 +159,13 @@ class TestDictionary(unittest.TestCase):
                 self.assertTrue(entry["zh"].strip(), f"{key} 中文为空")
                 self.assertTrue(entry["en"].strip(), f"{key} 英文为空")
 
+    def test_boot_root_password_rotate_tells_user_to_delete_message(self):
+        """L6（2026-11-30 第五份审计）：开机密码文案须提示记下后立即
+        删除本条消息（只改文案，不改展示行为——密码仍只显示这一次）。"""
+        entry = bot_i18n.STRINGS["boot.root_password_rotate"]
+        self.assertIn("删除本条消息", entry["zh"])
+        self.assertIn("delete this message", entry["en"].lower())
+
     def test_every_oracle_menu_item_has_label(self):
         """/oracle 每个菜单项都有 menu.<key> 中英文标签。"""
         for key, zh_text in kb.ORACLE_MENU_ITEMS:
@@ -655,7 +662,7 @@ class TestBootFormEn(unittest.TestCase):
         """配置摘要确认页英文。"""
         preset = {
             "shape": "VM.Standard.A1.Flex", "ocpus": 1, "memory_gb": 6,
-            "os": "ubuntu", "display_name": "ARM_2026-11-25",
+            "os": "ubuntu", "display_name": "ARM_2026-01-02",
             "count": 1, "boot_volume_size_gbs": None,
             "min_delay": 25, "max_delay": 25,
             "ssh_keys_file": "/root/.ssh/rbot_guard.pub",

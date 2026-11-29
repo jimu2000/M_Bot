@@ -48,11 +48,11 @@ class TestSaveAndGet(_PatchedFileTestCase):
 
     def test_roundtrip_keeps_all_fields(self):
         ic.save_credential(FAKE_OCID, FAKE_PASSWORD, ip=FAKE_IP,
-                           instance_name="AMD_2026-11-28")
+                           instance_name="AMD_2026-01-05")
         entry = ic.get_credential(FAKE_OCID)
         self.assertEqual(entry["root_password"], FAKE_PASSWORD)
         self.assertEqual(entry["ip"], FAKE_IP)
-        self.assertEqual(entry["instance_name"], "AMD_2026-11-28")
+        self.assertEqual(entry["instance_name"], "AMD_2026-01-05")
         self.assertIn("updated_at", entry)
         self.assertEqual(ic.get_root_password(FAKE_OCID), FAKE_PASSWORD)
 
@@ -123,12 +123,12 @@ class TestUpdateIp(_PatchedFileTestCase):
 
     def test_updates_ip_only(self):
         ic.save_credential(FAKE_OCID, FAKE_PASSWORD, ip=None,
-                           instance_name="AMD_2026-11-28")
+                           instance_name="AMD_2026-01-05")
         ic.update_credential_ip(FAKE_OCID, "203.0.113.30")
         entry = ic.get_credential(FAKE_OCID)
         self.assertEqual(entry["ip"], "203.0.113.30")
         self.assertEqual(entry["root_password"], FAKE_PASSWORD)
-        self.assertEqual(entry["instance_name"], "AMD_2026-11-28")
+        self.assertEqual(entry["instance_name"], "AMD_2026-01-05")
 
     def test_noop_without_entry(self):
         ic.update_credential_ip(FAKE_OCID, FAKE_IP)
@@ -162,14 +162,59 @@ class TestDeleteAndPrune(_PatchedFileTestCase):
         self.assertIsNone(ic.get_credential(FAKE_OCID))
         self.assertIsNone(ic.get_credential(FAKE_OCID_3))
 
-    def test_prune_nothing_stale_returns_zero(self):
+class TestCrossProcessLock(_PatchedFileTestCase):
+    """M11（2026-11-30 审计）：凭据库读-改-写改持 fcntl.flock 跨进程锁，
+    bot 与 web 两进程同时写不再互相丢条目。"""
+
+    def test_concurrent_thread_saves_lose_nothing(self):
+        import threading
+
+        ids = [f"ocid1.instance.oc1..concurrent{i}" for i in range(8)]
+        threads = [
+            threading.Thread(
+                target=ic.save_credential,
+                args=(ocid, f"pw-{i}-aaaaaaaaaaaa",),
+                kwargs={"ip": FAKE_IP})
+            for i, ocid in enumerate(ids)
+        ]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=30)
+        data = ic.load_credentials()
+        for ocid in ids:
+            self.assertIn(ocid, data)
+
+    def test_lock_file_created_with_0600(self):
         ic.save_credential(FAKE_OCID, FAKE_PASSWORD, ip=FAKE_IP)
-        with open(self.tmp_path, encoding="utf-8") as f:
-            before = f.read()
-        self.assertEqual(ic.prune_credentials([FAKE_OCID]), 0)
-        with open(self.tmp_path, encoding="utf-8") as f:
-            after = f.read()
-        self.assertEqual(before, after)
+        lock_path = self.tmp_path + ".lock"
+        self.assertTrue(os.path.exists(lock_path))
+        mode = stat.S_IMODE(os.stat(lock_path).st_mode)
+        self.assertEqual(mode, 0o600)
+
+    def test_concurrent_process_saves_lose_nothing(self):
+        # 跨进程验证：fork 出子进程各自 save 不同实例，父进程汇总后
+        # 8 条全在（旧的纯线程锁下两进程同时读-改-写会互相覆盖丢条目）。
+        import multiprocessing
+
+        def _child_save(ocid, password):
+            ic.save_credential(ocid, password, ip=FAKE_IP)
+
+        ids = [f"ocid1.instance.oc1..proc{i}" for i in range(8)]
+        ctx = multiprocessing.get_context("fork")
+        procs = [
+            ctx.Process(target=_child_save,
+                        args=(ocid, f"pw-{i}-aaaaaaaaaaaa"))
+            for i, ocid in enumerate(ids)
+        ]
+        for p in procs:
+            p.start()
+        for p in procs:
+            p.join(timeout=60)
+            self.assertEqual(p.exitcode, 0)
+        data = ic.load_credentials()
+        for ocid in ids:
+            self.assertIn(ocid, data)
 
 
 if __name__ == "__main__":

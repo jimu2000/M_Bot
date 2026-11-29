@@ -262,6 +262,10 @@ def build_application():
     application.add_handler(CallbackQueryHandler(
         handlers_extra.ipv6_delete_callback, pattern=r"^ipv6_delete:"))
     application.add_handler(CallbackQueryHandler(
+        handlers_extra.ipv6_disable_callback, pattern=r"^ipv6_disable:"))
+    application.add_handler(CallbackQueryHandler(
+        handlers_extra.ipv6_enable_callback, pattern=r"^ipv6_enable:"))
+    application.add_handler(CallbackQueryHandler(
         handlers_extra.ip_create_callback, pattern=r"^ip_create$"))
     application.add_handler(CallbackQueryHandler(
         handlers_extra.ip_delete_callback, pattern=r"^ip_delete:"))

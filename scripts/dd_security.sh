@@ -29,13 +29,20 @@ echo "===== DD 安全加固开始 $(date '+%F %T') ====="
 detect_ssh_port() {
     local port=""
     # 1. Actual listening port. 实际监听端口。
-    port=$(ss -tlnp 2>/dev/null | grep -oP '(?<=:)\d+(?=.*sshd)' | head -n1 || true)
+    # 不用 grep -P（PCRE 只在 GNU grep 上有，BusyBox/Alpine 等没有；且
+    # Debian/Ubuntu 之外的 systemd 发行版未必装 GNU grep）：awk 切分
+    # 第 4 列（Local Address:Port）的最后一段，IPv4/IPv6 通用。
+    port=$(ss -tlnp 2>/dev/null | awk '/sshd/ {n=split($4, a, ":"); if (n>0) {print a[n]; exit}}' || true)
+    case "$port" in ''|*[!0-9]*) port="" ;; esac
     if [ -n "$port" ]; then echo "$port"; return; fi
     # 2. sshd -T (authoritative over the raw file). sshd -T（比直接读文件准）。
     port=$(sshd -T 2>/dev/null | grep -i '^port ' | head -n1 | awk '{print $2}' || true)
     if [ -n "$port" ]; then echo "$port"; return; fi
-    # 3. Raw sshd_config. 直接读 sshd_config。
-    port=$(grep -i '^Port ' /etc/ssh/sshd_config 2>/dev/null | head -n1 | awk '{print $2}' || true)
+    # 3. Raw sshd_config + drop-ins. 直接读 sshd_config 与 drop-in。
+    # Debian/Ubuntu 的主配置顶部 Include sshd_config.d/*.conf，先出现
+    # 的 Port 生效，所以 drop-in 优先；主文件常把 Port 注释掉，只读它
+    # 会漏。glob 无匹配时按字面传给 grep，报错已重定向，不影响。
+    port=$(grep -hiE '^[[:space:]]*Port[[:space:]]' /etc/ssh/sshd_config.d/*.conf /etc/ssh/sshd_config 2>/dev/null | head -n1 | awk '{print $2}' || true)
     if [ -n "$port" ]; then echo "$port"; return; fi
     echo "22"
 }
@@ -45,10 +52,21 @@ echo "检测到 SSH 端口：$SSH_PORT"
 # ---------- 等 apt 锁（与 install.sh 的 wait_for_apt 同款逻辑） ----------
 # 新装系统首次启动时 unattended-upgrades / apt-daily 会占着 apt 锁，
 # 直接 apt-get 会报 Could not get lock，set -e 下脚本当场退出。
+# fuser 在最小化镜像上可能没装（psmisc 不是必装包）：没它就直接看锁
+# 文件在不在（锁文件可能残留，最多等满 10 分钟后放弃，不会无限等）。
+_apt_locked() {
+    if command -v fuser >/dev/null 2>&1; then
+        fuser /var/lib/apt/lists/lock >/dev/null 2>&1 \
+            || fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1
+    else
+        [ -e /var/lib/apt/lists/lock ] \
+            || [ -e /var/lib/dpkg/lock-frontend ]
+    fi
+}
+
 wait_for_apt() {
     local waited=0
-    while fuser /var/lib/apt/lists/lock >/dev/null 2>&1 \
-            || fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do
+    while _apt_locked; do
         if [ "$waited" -ge 600 ]; then
             echo "等 apt 锁超过 10 分钟，放弃等待，继续执行（apt 步骤可能失败）。"
             return 1
@@ -61,17 +79,28 @@ wait_for_apt() {
 }
 
 # ---------- 装包 ----------
-echo "--- 装包：vnstat / python3 / curl / fail2ban / unattended-upgrades / rkhunter ---"
+# 包名在 Debian 与 Ubuntu 上相同（vnstat/python3/curl/fail2ban/
+# unattended-upgrades/apt-listchanges/powermgmt-base/rkhunter 两边
+# 都有）；另补三件跨发行版必需品：cron（最小化镜像可能没装 cron，
+# 后面 crontab 写任务要用）、iptables（fail2ban 的
+# iptables-multiport 与流量看门狗熔断都要它；Debian 13/Ubuntu
+# 24.04 上是 iptables-nft 包装）、iproute2（ss/ip/tc 全靠它，
+# 最小化镜像不一定预装）。非 apt 系发行版跑不到这里（见回报缺口）。
+echo "--- 装包：vnstat / python3 / curl / fail2ban / unattended-upgrades / rkhunter / cron / iptables / iproute2 ---"
 export DEBIAN_FRONTEND=noninteractive
 wait_for_apt || true
 apt-get update -qq
-apt-get install -y vnstat python3 curl fail2ban unattended-upgrades apt-listchanges powermgmt-base rkhunter
-systemctl enable --now vnstat
+apt-get install -y vnstat python3 curl fail2ban unattended-upgrades apt-listchanges powermgmt-base rkhunter cron iptables iproute2
+systemctl enable --now vnstat || echo "警告：vnstat 服务启动失败，流量统计可能不可用。"
 
 # ---------- BBR + TCP 优化（与 install.sh 的 setup_bbr() 同款逻辑） ----------
 # 另参考 bufanche tcp-tune.sh（https://bufanche.com/tcp-tune.sh，MIT）的三项：
 # tcp_notsent_lowat=131072、tcp_mtu_probing=1、tcp_slow_start_after_idle=0。
-# 全部写 /etc/sysctl.conf 与 /etc/modules 持久化；重复跑不重复写（幂等）。
+# sysctl 持久化写 /etc/sysctl.conf（Debian 与 Ubuntu 的 systemd-sysctl
+# 都读它）；模块持久化另写一份 systemd 通用的
+# /etc/modules-load.d/mbot-bbr.conf（/etc/modules 只有 Debian/Ubuntu
+# 系认，RHEL/Fedora/Arch 不读它，那边只认 modules-load.d）。重复跑
+# 不重复写（幂等）。
 echo "--- BBR + TCP 优化 ---"
 persist_sysctl() {
     local key="$1" val="$2"
@@ -95,7 +124,14 @@ if modprobe tcp_bbr 2>/dev/null && sysctl -n net.ipv4.tcp_available_congestion_c
     sysctl -w net.ipv4.tcp_congestion_control=bbr >/dev/null 2>&1 || true
     persist_sysctl "net.core.default_qdisc" "fq"
     persist_sysctl "net.ipv4.tcp_congestion_control" "bbr"
-    grep -qx "tcp_bbr" /etc/modules 2>/dev/null || echo "tcp_bbr" >> /etc/modules
+    # 模块持久化：systemd 通用写法 modules-load.d（各 systemd 发行版都
+    # 读）+ 兼容旧写法的 /etc/modules（只有 Debian/Ubuntu 系读它，
+    # 文件不存在时不建，避免在非 Debian 系机器上留无用文件）。
+    mkdir -p /etc/modules-load.d
+    grep -qx "tcp_bbr" /etc/modules-load.d/mbot-bbr.conf 2>/dev/null || echo "tcp_bbr" >> /etc/modules-load.d/mbot-bbr.conf
+    if [ -f /etc/modules ]; then
+        grep -qx "tcp_bbr" /etc/modules 2>/dev/null || echo "tcp_bbr" >> /etc/modules
+    fi
     echo "BBR 已开启（fq + bbr），TCP 缓冲已调大到 64MB。"
 else
     echo "无 tcp_bbr 模块，保持 cubic（TCP 缓冲优化仍生效）。"
@@ -131,13 +167,19 @@ findtime = 60000
 maxretry = 5
 EOF
 systemctl enable fail2ban
-systemctl restart fail2ban
+# fail2ban 起不来（如 banaction 用的防火墙后端缺失）不能拖垮后面
+# 的看门狗/安全守护安装：只记警告继续跑。
+systemctl restart fail2ban || echo "警告：fail2ban 启动失败，请检查 /etc/fail2ban/jail.local 与 banaction（$BANACTION）。"
 systemctl status fail2ban --no-pager | head -5 || true
 
 # ---------- unattended-upgrades（每日自动更新，内核更新后 04:00 自动重启） ----------
 echo "--- unattended-upgrades ---"
 # 追加前先 grep -q 判重（重复跑不再重复写；直接 echo >> 会越跑越多）。
 UUA_CONF="/etc/apt/apt.conf.d/50unattended-upgrades"
+# 注：Ubuntu 24.04 的默认配置用 Allowed-Origins（Origins-Pattern 是
+# 旧名），下面的 Origins-Pattern 解注释在 Ubuntu 上是空操作、无害；
+# Automatic-Reboot 等指令两边通用。
+if [ -f "$UUA_CONF" ]; then
 append_once() {
     grep -qF "$1" "$UUA_CONF" 2>/dev/null || echo "$1" >> "$UUA_CONF"
 }
@@ -147,7 +189,14 @@ append_once 'Unattended-Upgrade::Automatic-Reboot-Time "04:00";'
 sed -i 's/\/\/Unattended-Upgrade::Origins-Pattern/Unattended-Upgrade::Origins-Pattern/g' "$UUA_CONF"
 append_once 'Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";'
 append_once 'Unattended-Upgrade::Remove-Unused-Dependencies "true";'
-systemctl restart unattended-upgrades
+else
+    echo "警告：$UUA_CONF 不存在（unattended-upgrades 未装好？），跳过自动更新配置。"
+fi
+# 每日检查靠 apt-daily / apt-daily-upgrade 两个 timer 触发（Debian 与
+# Ubuntu 都有）：显式启用，缺了只警告不 abort（set -e 下 restart 失败
+# 会拖垮后面的看门狗安装）。
+systemctl enable --now apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || echo "警告：apt-daily 定时器启用失败，自动更新可能不跑。"
+systemctl restart unattended-upgrades 2>/dev/null || echo "警告：unattended-upgrades 服务重启失败（可能无此 unit），自动更新仍由定时器触发。"
 
 # ---------- 流量看门狗（文件由 DD 任务传上来） ----------
 if [ -f /usr/local/bin/oracle_traffic_ultimate.py ]; then

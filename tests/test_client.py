@@ -292,6 +292,48 @@ class TestCliArgValidation(unittest.TestCase):
         with self.assertRaises(ValueError):
             cli.run_raw([])
 
+    def test_no_check_certificate_removed_from_allowlist(self):
+        # M16（2026-11-30 审计）：--no-check-certificate 已从 CLI 白名单
+        # 删除，默认传它直接拒绝（测试本身与旧安全契约冲突，改预期：
+        # 旧断言只说 DD 脚本里没有它，现补白名单层面的拒绝断言）。
+        cli = OCIClient(profile="DEFAULT", region="ap-singapore-1")
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("MBOT_ALLOW_INSECURE_OCI_TLS", None)
+            with patch("oci.client.subprocess.run") as mock_run:
+                with self.assertRaises(ValueError):
+                    cli.run(["compute", "instance", "list",
+                             "--no-check-certificate"])
+                mock_run.assert_not_called()
+
+    def test_no_check_certificate_env_switch_allows_with_warning(self):
+        # M16：确需调试时 MBOT_ALLOW_INSECURE_OCI_TLS=1 显式开启才放行，
+        # 且记一条告警日志（审计留痕）。
+        cli = OCIClient(profile="DEFAULT", region="ap-singapore-1")
+        with patch.dict(os.environ,
+                        {"MBOT_ALLOW_INSECURE_OCI_TLS": "1"}):
+            with patch("oci.client.subprocess.run") as mock_run:
+                mock_run.return_value = _completed(stdout="{}")
+                with self.assertLogs("oci.client",
+                                     level="WARNING") as logs:
+                    cli.run(["compute", "instance", "list",
+                             "--no-check-certificate"])
+                mock_run.assert_called_once()
+            self.assertTrue(any("MBOT_ALLOW_INSECURE_OCI_TLS" in line
+                                for line in logs.output))
+
+    def test_no_check_certificate_env_other_values_rejected(self):
+        # 开关只认 "1"，其余值（"0" / "true" / 空）一律不放行。
+        cli = OCIClient(profile="DEFAULT", region="ap-singapore-1")
+        for value in ("0", "true", "", "yes"):
+            with self.subTest(value=value):
+                with patch.dict(os.environ,
+                                {"MBOT_ALLOW_INSECURE_OCI_TLS": value}):
+                    with patch("oci.client.subprocess.run") as mock_run:
+                        with self.assertRaises(ValueError):
+                            cli.run(["compute", "instance", "list",
+                                     "--no-check-certificate"])
+                        mock_run.assert_not_called()
+
 
 class TestProxyUrlValidation(unittest.TestCase):
     """S6：代理 URL 结构校验（host/port，拒绝 userinfo）。"""

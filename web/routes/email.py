@@ -29,6 +29,7 @@ from oci.iam_authz import (
     ACTION_CREATE_SMTP_CREDENTIAL,
     authorize_iam_action,
 )
+from oci.iam_roles import ROLE_SUPER_ADMIN, resolve_actor_role
 from oci.protected_admins import (
     filter_protected_users,
     is_protected_admin,
@@ -105,10 +106,14 @@ def list_all_users(profile: str = Query(default=None),
         return oci_error_response(exc)
     caller = get_profile_user_id(profile or config.DEFAULT_PROFILE)
     visible, hidden = filter_protected_users(users, caller_ocid=caller)
+    # L12（与 /api/iam/users 一致）：非超级管理员看到的隐藏数
+    # 一律为 0，不泄露受保护账号的存在与数量。
+    hidden_out = hidden \
+        if resolve_actor_role(caller) == ROLE_SUPER_ADMIN else 0
     return {"ok": True,
             "profile": profile or config.DEFAULT_PROFILE,
             "users": visible,
-            "hidden_protected_count": hidden}
+            "hidden_protected_count": hidden_out}
 
 
 @router.post("/api/email/smtp-credentials", status_code=201)

@@ -1,5 +1,7 @@
 # M_Bot依赖（阶段 1 + 阶段 2 + 阶段 3）
-# 安装：pip install -r requirements.txt
+# 安装：pip install --require-hashes -r requirements.lock（不要直接
+# 装本文件：本文件只是 pip-compile 生成 lockfile 的源，开发时改了
+# pin 要重新生成 lockfile 再安装；所有真实安装路径都走 lockfile）。
 # 注意：热路径读接口（实例列表、配额、启动盘、对象存储、备份、云报告）
 # 走 OCI Python SDK 直调（进程内 HTTP，不起 CLI 子进程）；写操作仍走
 # 官方 OCI CLI（subprocess），所以 oci-cli 也要装（下面已 pin）。

@@ -156,12 +156,23 @@ class TestTelegramCodeCrossWorker(_TempDBTestCase):
         self.assertFalse(a.verify(code_id, code))
         self.assertFalse(b.verify(code_id, code))
 
-    def test_wrong_code_consumes(self):
+    def test_wrong_code_does_not_consume_until_five_failures(self):
+        # M14 新契约：错误验证码只在连续错 5 次后才作废（防“烧码”
+        # 攻击）；错 1 次时正确的码仍可用。
         a = TelegramCodeStore(db_path=self.db_path)
         b = TelegramCodeStore(db_path=self.db_path)
         code_id, code = a.create()
         self.assertFalse(b.verify(code_id, "000000"))
-        # 错一次就消费掉了，正确的码也验不过了。
+        self.assertTrue(a.verify(code_id, code))
+
+    def test_five_wrong_codes_burn_the_code(self):
+        a = TelegramCodeStore(db_path=self.db_path)
+        b = TelegramCodeStore(db_path=self.db_path)
+        code_id, code = a.create()
+        for _ in range(4):
+            self.assertFalse(b.verify(code_id, "000000"))
+        self.assertFalse(b.verify(code_id, "000000"))
+        # 第 5 次错后码已作废，正确的码也验不过了。
         self.assertFalse(a.verify(code_id, code))
 
     def test_cooldown_shared_across_instances(self):

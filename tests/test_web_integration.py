@@ -111,12 +111,18 @@ class TestCreateImageResolution(IntegrationTestCase):
             "display_name": "test-instance",
             "ssh_keys_file": "/tmp/test-keys.pub",
         }
+        # v2.28.0 H1：受保护名单缺失且无 bootstrap 开关时，调用方
+        # 按只读处理，/api/create 会先被 require_privileged_profile
+        # 以 403 拦住、到不了镜像解析。这里显式开 bootstrap 开关，
+        # 让调用方按超级管理员处理，测的才是镜像未配置 → 400。
         with patch("web.routes.create.resolve_profile") as mock_profile, \
              patch("web.routes.create.can_launch",
                    return_value=(True, "")), \
              patch.dict(config.IMAGE_IDS,
                         {"x86_64": "ocid1.image.oc1..xxxxxxxx"}), \
-             patch("web.routes.create.start_grab_task") as mock_grab:
+             patch("web.routes.create.start_grab_task") as mock_grab, \
+             patch.dict(os.environ,
+                        {"MBOT_PROTECTED_ADMINS_BOOTSTRAP": "1"}):
             mock_profile.return_value = (object(), "ocid1.tenancy.oc1..test")
             r = self.client.post("/api/create", json=body)
             self.assertEqual(r.status_code, 400)

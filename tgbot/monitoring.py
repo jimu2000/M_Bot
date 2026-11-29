@@ -259,7 +259,11 @@ _GUARD_SSH_PORT_DETECT = (
     "SSH_PORT=$(ss -tlnp 2>/dev/null | awk '/sshd/ {print $4}' "
     "| head -n1 | sed 's/.*://'); "
     "if [ -z \"$SSH_PORT\" ]; then "
-    "SSH_PORT=$(grep -E '^Port' /etc/ssh/sshd_config 2>/dev/null "
+    "SSH_PORT=$(sshd -T 2>/dev/null "
+    "| awk 'tolower($1)==\"port\" {print $2; exit}'); fi; "
+    "if [ -z \"$SSH_PORT\" ]; then "
+    "SSH_PORT=$(grep -hE '^[[:space:]]*Port[[:space:]]' "
+    "/etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null "
     "| awk '{print $2}' | head -n1); fi; "
     "[ -z \"$SSH_PORT\" ] && SSH_PORT=22"
 )
@@ -277,20 +281,41 @@ GUARD_ENSURE_INSTALL_TIMEOUT_SECONDS = 300
 def guard_ensure_vnstat_command():
     """确保 vnstat / python3 / curl 已安装，并启用 vnstat 服务。
 
-    三件套齐了直接返回 0，不动 apt；缺任一时跑
-    apt-get update && apt-get install -y vnstat python3 curl
-    && systemctl enable --now vnstat（DEBIAN_FRONTEND=noninteractive，
-    避免交互提问挂住；apt-get 而不是 apt——apt 不是给脚本用的）。
-    只支持 Debian/Ubuntu（apt-get 系）；其他发行版会直接失败，
-    调用方按失败处理。用户要求：每个 VPS 缺了就默认安装。
+    三件套齐了直接返回 0，不动包管理器；缺任一时按 /etc/os-release
+    的 ID/ID_LIKE 选包管理器再装（DEBIAN_FRONTEND=noninteractive，
+    避免交互提问挂住；apt-get 而不是 apt——apt 不是给脚本用的）：
+      - Debian/Ubuntu 及 ID_LIKE 含 debian 的衍生版：apt-get；
+      - RHEL/Fedora 系（ID_LIKE 含 rhel/fedora，如 Oracle Linux、
+        CentOS、Rocky）：dnf；
+      - Arch 系：pacman（包名是 python 不是 python3）；
+      - openSUSE 系：zypper。
+    其他发行版直接报 GUARD-ERROR、非零退出，不静默失败，调用方按
+    失败处理。用户要求：每个 VPS 缺了就默认安装。
+    注意：Oracle Linux 上 vnstat 在 EPEL 里，没配 EPEL 时 dnf 会
+    找不到包（见回报缺口）；vnstat 服务名各发行版都是 vnstat。
     """
     check = ("for _c in vnstat python3 curl; do "
              "command -v \"$_c\" >/dev/null 2>&1 || _missing=1; done; "
              "[ -z \"$_missing\" ] && exit 0")
-    install = ("DEBIAN_FRONTEND=noninteractive apt-get update "
-               "&& DEBIAN_FRONTEND=noninteractive apt-get install -y "
-               "vnstat python3 curl "
-               "&& systemctl enable --now vnstat")
+    install = (
+        "if [ -f /etc/os-release ]; then . /etc/os-release; fi; "
+        "case \"${ID:-} ${ID_LIKE:-}\" in "
+        "*debian*) "
+        "DEBIAN_FRONTEND=noninteractive apt-get update "
+        "&& DEBIAN_FRONTEND=noninteractive apt-get install -y "
+        "vnstat python3 curl "
+        "&& systemctl enable --now vnstat ;; "
+        "*rhel*|*fedora*) "
+        "dnf install -y vnstat python3 curl "
+        "&& systemctl enable --now vnstat ;; "
+        "*arch*) "
+        "pacman -Sy --noconfirm vnstat python curl "
+        "&& systemctl enable --now vnstat ;; "
+        "*suse*) "
+        "zypper --non-interactive install -y vnstat python3 curl "
+        "&& systemctl enable --now vnstat ;; "
+        "*) echo GUARD-ERROR unsupported-distro; exit 1 ;; "
+        "esac")
     return check + "; " + install
 
 
@@ -353,9 +378,14 @@ def guard_block_command():
     网段，其余外网出站 DROP。已熔断时不再重复执行。执行结果打在
     stdout 最后一行：GUARD-BLOCKED / GUARD-ALREADY-BLOCKED。
     注意：当前 SSH 会话属于 ESTABLISHED，不会被切断。
+    无 iptables 的机器上直接报 GUARD-NO-IPTABLES、非零退出，不静默
+    假装熔断成功（以前 iptables 报错都被 2>/dev/null 吞掉，调用方
+    只看到没有 GUARD-BLOCKED，分不清是已熔断还是根本没工具）。
     """
     return (
         _GUARD_IFACE_DETECT + "; " + _GUARD_SSH_PORT_DETECT + "; "
+        "if ! command -v iptables >/dev/null 2>&1; then "
+        "echo GUARD-NO-IPTABLES; exit 1; fi; "
         "iptables -N TRAFFIC_GUARD 2>/dev/null || true; "
         "if ! iptables -C OUTPUT -j TRAFFIC_GUARD 2>/dev/null; then "
         "iptables -I OUTPUT 1 -j TRAFFIC_GUARD; fi; "

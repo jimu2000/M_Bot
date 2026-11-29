@@ -333,5 +333,58 @@ class TestRegistryResilientToMissingStore(unittest.TestCase):
         self.assertTrue(registry.append_log(task_id, "完成"))
 
 
+class TestSigningKeyPermissions(unittest.TestCase):
+    """L2（2026-11-30 审计）：签名密钥文件既存时读后收紧到 0600；
+    再生时先 chmod 0600 再写，不留 0644 窗口。"""
+
+    def _key_path(self, tmp):
+        return os.path.join(tmp, ".grab_spec_key")
+
+    def test_existing_key_permissions_tightened_on_read(self):
+        import stat
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._key_path(tmp)
+            key = b"k" * 32
+            with open(path, "wb") as f:
+                f.write(key)
+            os.chmod(path, 0o644)
+            with patch.object(task_store, "_signing_key_path",
+                              return_value=path):
+                loaded = task_store._load_signing_key()
+            self.assertEqual(loaded, key)
+            mode = stat.S_IMODE(os.stat(path).st_mode)
+            self.assertEqual(mode, 0o600)
+
+    def test_regenerated_key_written_with_0600(self):
+        import stat
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._key_path(tmp)
+            # 短于 16 字节按损坏处理、重新生成；旧文件是 0644。
+            with open(path, "wb") as f:
+                f.write(b"short")
+            os.chmod(path, 0o644)
+            with patch.object(task_store, "_signing_key_path",
+                              return_value=path):
+                loaded = task_store._load_signing_key()
+            self.assertEqual(len(loaded), 32)
+            self.assertNotEqual(loaded, b"short")
+            mode = stat.S_IMODE(os.stat(path).st_mode)
+            self.assertEqual(mode, 0o600)
+
+    def test_new_key_file_created_with_0600(self):
+        import stat
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._key_path(tmp)
+            with patch.object(task_store, "_signing_key_path",
+                              return_value=path):
+                loaded = task_store._load_signing_key()
+            self.assertEqual(len(loaded), 32)
+            mode = stat.S_IMODE(os.stat(path).st_mode)
+            self.assertEqual(mode, 0o600)
+
+
 if __name__ == "__main__":
     unittest.main()

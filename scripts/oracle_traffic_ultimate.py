@@ -20,9 +20,11 @@ vnstat / ip -s link 双保险统计 + 公网IP与全球地理位置解析 +
 
 import sys
 import os
+import glob
 import ipaddress
 import json
 import re
+import shutil
 import socket
 import subprocess
 from datetime import datetime
@@ -96,16 +98,24 @@ def _detect_ssh_port():
                 return int(parts[1])
     except Exception:
         pass
+    # 3. 配置文件：drop-in 优先，再读主文件。Debian/Ubuntu 的主配置
+    # 顶部 Include sshd_config.d/*.conf，先出现的 Port 生效；主文件
+    # 常把 Port 注释掉，只读它会漏。
     try:
-        with open("/etc/ssh/sshd_config", encoding="utf-8",
-                  errors="replace") as f:
-            for line in f:
-                line = line.strip()
-                if line.lower().startswith("port "):
-                    port = line.split()[1]
-                    if port.isdigit():
-                        return int(port)
-    except OSError:
+        for path in sorted(glob.glob("/etc/ssh/sshd_config.d/*.conf")) \
+                + ["/etc/ssh/sshd_config"]:
+            try:
+                with open(path, encoding="utf-8",
+                          errors="replace") as f:
+                    for line in f:
+                        line = line.strip()
+                        if line.lower().startswith("port "):
+                            port = line.split()[1]
+                            if port.isdigit():
+                                return int(port)
+            except OSError:
+                continue
+    except Exception:
         pass
     return 22
 
@@ -137,10 +147,12 @@ def run_cmd(argv):
     return p.returncode, p.stdout.strip(), p.stderr.strip()
 
 def get_active_iface() -> str:
-    candidates = ["ens3", "enp0s6"]
-    for cand in candidates:
-        if os.path.exists(f"/sys/class/net/{cand}"):
-            return cand
+    """网卡识别：默认路由优先 + 常见网卡兜底，覆盖各家云厂商。
+
+    以前只认 ens3/enp0s6、兜底 ens3：Ubuntu 镜像常用 eth0/enp1s0、
+    Oracle Linux 常用 ens3 之外的名字，认不出就错统计。改成与
+    oracle_traffic_guard.py 同款：路由优先、宽候选列表、兜底 eth0。
+    """
     rc, out, _ = run_cmd(["ip", "route", "show", "default"])
     if rc == 0 and out:
         for line in out.splitlines():
@@ -149,7 +161,11 @@ def get_active_iface() -> str:
                 idx = parts.index("dev") + 1
                 if idx < len(parts):
                     return parts[idx]
-    return "ens3"
+    for cand in ["eth0", "ens3", "ens5", "ens4", "enp0s3", "enp1s0", "eno1",
+                 "ens6", "enp0s6", "venet0", "eth1", "enP1s1"]:
+        if os.path.exists(f"/sys/class/net/{cand}"):
+            return cand
+    return "eth0"
 
 IFACE = get_active_iface()
 
@@ -262,17 +278,30 @@ def get_monthly_tx_bytes() -> int:
     return get_ip_tx_bytes()
 
 def ensure_chain():
+    """建 TRAFFIC_GUARD 链并挂到 OUTPUT，返回链是否可用。
+
+    iptables 不存在或建链/挂链失败时返回 False（调用方 fail-closed，
+    不下 DROP、不写熔断状态、不谎报已熔断；见 oracle_traffic_guard.py
+    同款修法）。
+    """
     run_cmd(["iptables", "-N", "TRAFFIC_GUARD"])
     rc, _, _ = run_cmd(["iptables", "-C", "OUTPUT", "-j", "TRAFFIC_GUARD"])
-    if rc != 0:
-        run_cmd(["iptables", "-I", "OUTPUT", "1", "-j", "TRAFFIC_GUARD"])
+    if rc == 0:
+        return True
+    rc, _, _ = run_cmd(["iptables", "-I", "OUTPUT", "1", "-j", "TRAFFIC_GUARD"])
+    return rc == 0
 
 def ensure_chain6():
-    """IPv6 同款熔断链（ip6tables；无 IPv6 时命令失败也不阻断）。"""
+    """IPv6 同款熔断链（ip6tables；无 IPv6 时命令失败也不阻断）。
+
+    返回链是否可用（同 ensure_chain；v6 失败只影响 v6 熔断）。
+    """
     run_cmd(["ip6tables", "-N", "TRAFFIC_GUARD"])
     rc, _, _ = run_cmd(["ip6tables", "-C", "OUTPUT", "-j", "TRAFFIC_GUARD"])
-    if rc != 0:
-        run_cmd(["ip6tables", "-I", "OUTPUT", "1", "-j", "TRAFFIC_GUARD"])
+    if rc == 0:
+        return True
+    rc, _, _ = run_cmd(["ip6tables", "-I", "OUTPUT", "1", "-j", "TRAFFIC_GUARD"])
+    return rc == 0
 
 def _chain_last_rule(cmd_base):
     """链尾最后一条规则（特征规则判定用）。"""
@@ -322,9 +351,18 @@ def trip_circuit_breaker(reason: str):
 
     顺序：先发 Bark 再下 DROP（DROP 后 api.day.app 也可能被挡，虽然
     下面显式放行其解析 IP，但 DNS 解析本身可能已断，所以告警先发）。
+    无 iptables 时返回 False、拒绝熔断（见 ensure_chain）；v6 链
+    建失败时只记警告、v4 照常熔断。
     """
-    ensure_chain()
-    ensure_chain6()
+    v4_ok = ensure_chain()
+    v6_ok = ensure_chain6()
+    if not v4_ok:
+        log_msg("iptables 不可用（未安装或建链失败），熔断未生效；"
+                "请先装 iptables（Debian/Ubuntu：apt-get install -y "
+                "iptables）。")
+        return False
+    if not v6_ok:
+        log_msg("警告：ip6tables 不可用，IPv6 熔断未生效，仅 v4 已熔断。")
     ip_info, geo_result = get_ip_and_geo()
     log_msg(f"🚨 触发流量看门狗紧急熔断！网卡: {IFACE}，IP: {ip_info}，原因: {reason}")
     body = f"公网 IP: {ip_info} ({geo_result})\n监听网卡: {IFACE}\n当月出站已达硬顶阈值\n状态: 外网已切断，SSH ({SSH_PORT}) 逃生门已保留"
@@ -379,9 +417,12 @@ def trip_circuit_breaker(reason: str):
         pass
 
     log_msg("✅ 熔断生效：外网出站已切断（v4+v6），自定义 SSH 端口保持正常。")
+    return True
 
 def check_traffic():
-    ensure_chain()
+    # v4 链不可用时不触发 trip（trip 里也会拒绝，但这里先拦，避免
+    # 每 10 分钟重复记“已超限”却无动作；v6 链失败不拦，v4 照常熔断）。
+    chain_ok = ensure_chain()
     ensure_chain6()
     monthly_tx_bytes = get_monthly_tx_bytes()
     monthly_tx_gb = monthly_tx_bytes / (1024 ** 3)
@@ -402,7 +443,10 @@ def check_traffic():
     notified_stages = state.get("notified_stages", [])
 
     if monthly_tx_gb >= MONTHLY_LIMIT_GB:
-        if not already_broken:
+        if not chain_ok:
+            log_msg("流量已超限，但 iptables 链不可用，无法熔断；"
+                    "请装 iptables 后再试。")
+        elif not already_broken:
             trip_circuit_breaker(f"当月累计出站已达 {monthly_tx_gb:.2f} GB（硬顶阈值 {MONTHLY_LIMIT_GB} GB）")
 
     for limit_val, title_text, sound_type in STAGES:
@@ -431,6 +475,7 @@ if __name__ == "__main__":
         print(f"公网 IP 地址: {ip_info} ({geo_result})")
         print(f"当前识别网卡: {IFACE}")
         print(f"当前统计出站流量: {get_monthly_tx_bytes() / (1024**3):.3f} GB")
+        print(f"熔断后端: {'iptables' if shutil.which('iptables') else '无（iptables 未安装，熔断不可用）'}")
         print(f"熔断器状态: {'🚨 已熔断断网' if is_circuit_broken() else '✅ 正常畅通'}")
         print(f"IPv6 熔断状态: {'🚨 已熔断断网' if is_circuit_broken_v6() else '✅ 正常畅通'}")
         print(f"数据源健康: {'正常' if VNSTAT_HEALTH['ok'] else '异常（' + VNSTAT_HEALTH['detail'] + '）'}")

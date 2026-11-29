@@ -17,10 +17,12 @@
 
 能力识别方法（按 OCI 返回的权限 / 组成员判断）：
   - 调用方 OCID 在受保护名单里 -> 管理员 profile（M_Bot 侧事实）。
-  - 受保护名单为空（引导期）-> 按管理员 profile 处理（与
-    caller_may_manage_admins / resolve_actor_role 的引导期规则
-    一致；否则第一个管理员永远建不出来）。注意：低权账号正式
-    启用前必须先登记受保护名单，否则引导期会把它当成管理员。
+  - 受保护名单损坏 / 缺失且未开 bootstrap 开关
+    （MBOT_PROTECTED_ADMINS_BOOTSTRAP=1）-> 按低权处理
+    （fail-closed，v2.27.2 H1）；开关开了且名单缺失/为空时才
+    按管理员 profile 处理（一次性引导，首次登记后自动关闭）。
+    低权账号正式启用前必须先登记受保护名单，否则没有 bootstrap
+    开关时连管理员操作都会被拒绝。
   - 否则做两次真实 OCI 探测（SDK 直调，失败本身就是信号）：
       * sdk_list_users(tenancy)：成功 -> 能管用户（manage users
         或 Administrators）；被 OCI 拒绝 -> 不能管用户。
@@ -53,10 +55,7 @@ from oci.iam_roles import (
     ROLE_READONLY,
     resolve_actor_role,
 )
-from oci.protected_admins import (
-    load_protected_admin_ocids,
-    short_ocid,
-)
+from oci.protected_admins import short_ocid
 
 logger = logging.getLogger(__name__)
 
@@ -124,8 +123,12 @@ class ProfileCapability:
       role：M_Bot 角色（super_admin / iam_admin / readonly / bot_api）。
       is_admin_profile：是不是管理员 profile（受保护名单成员，或
         Administrators 组成员，或引导期）。
-      can_manage_users：能不能管普通用户（探测 list_users 成功，
-        或在 Administrators / MBOT_User_Managers 组里）。
+      can_manage_users：能不能管普通用户（在 Administrators /
+        MBOT_User_Managers 组里；v2.27.2 L14 收紧：list_users
+        探测成功只证明可读，不再直接给 can_manage_users，见
+        can_list_users）。
+      can_list_users：list_users 探测是否成功（只证明可读，
+        不能据此推断能管用户；L14 新增字段）。
       can_read_billing：能不能读账单（管理员，或在
         MBOT_Billing_Readers 组里，或角色为 iam_admin / readonly
         且具备读权限的 profile——见 detect 说明）。
@@ -134,18 +137,20 @@ class ProfileCapability:
       capability_known：探测是否得出可信结论；False 表示查不到
         调用方身份或探测本身不可用，此时全部能力按 False 处理。
       source：结论来源（protected_list / bootstrap / admin_group /
-        probes / unknown），供日志与排障用。
+        probes / unknown / protected_list_unavailable），供日志与排障用。
       groups：探测到的调用方所在组名（去重排序；探测失败时为空）。
     """
 
     def __init__(self, caller_ocid=None, role=ROLE_READONLY,
                  is_admin_profile=False, can_manage_users=False,
+                 can_list_users=False,
                  can_read_billing=False, capability_known=False,
                  source="unknown", groups=()):
         self.caller_ocid = caller_ocid
         self.role = role
         self.is_admin_profile = bool(is_admin_profile)
         self.can_manage_users = bool(can_manage_users)
+        self.can_list_users = bool(can_list_users)
         self.can_read_billing = bool(can_read_billing)
         self.can_manage_admins = bool(is_admin_profile)
         self.capability_known = bool(capability_known)
@@ -161,6 +166,7 @@ class ProfileCapability:
             "role": self.role,
             "is_admin_profile": self.is_admin_profile,
             "can_manage_users": self.can_manage_users,
+            "can_list_users": self.can_list_users,
             "can_read_billing": self.can_read_billing,
             "can_manage_admins": self.can_manage_admins,
             "capability_known": self.capability_known,
@@ -170,9 +176,10 @@ class ProfileCapability:
 
     def __repr__(self):  # pragma: no cover - 排障用
         return ("ProfileCapability(role=%r, admin=%s, manage_users=%s, "
-                "billing=%s, known=%s, source=%r)"
+                "list_users=%s, billing=%s, known=%s, source=%r)"
                 % (self.role, self.is_admin_profile,
-                   self.can_manage_users, self.can_read_billing,
+                   self.can_manage_users, self.can_list_users,
+                   self.can_read_billing,
                    self.capability_known, self.source))
 
 
@@ -249,26 +256,55 @@ def detect_profile_capability(cli, tenancy_id, caller_ocid=None,
     if (not isinstance(actor, str)) or not actor.strip():
         actor = resolve_actor_ocid(profile)
     actor = actor.strip() if isinstance(actor, str) else None
-    ocids = (protected_ocids if protected_ocids is not None
-             else load_protected_admin_ocids())
-    role = resolve_actor_role(actor, ocids, roles)
+    if protected_ocids is not None:
+        # 调用方显式传入名单状态：沿用旧语义（空名单 = 引导期）。
+        ocids = protected_ocids
+        role = resolve_actor_role(actor, ocids, roles)
+        bootstrap_allowed = not ocids
+        list_corrupt = False
+    else:
+        from oci.protected_admins import (
+            LIST_STATUS_CORRUPT,
+            is_protected_list_bootstrap_allowed,
+            load_protected_admins_with_status,
+        )
+        ocids, list_status = load_protected_admins_with_status()
+        list_corrupt = list_status == LIST_STATUS_CORRUPT
+        role = resolve_actor_role(actor, None, roles)
+        bootstrap_allowed = (
+            not list_corrupt and not ocids
+            and is_protected_list_bootstrap_allowed())
     if actor is None:
         logger.warning("能力识别：无法确认当前 profile 的 API 用户身份，"
                        "按低权账号处理")
         return ProfileCapability(caller_ocid=None, role=role,
                                  capability_known=False,
                                  source="unknown")
+    if list_corrupt:
+        logger.error("能力识别：受保护名单损坏，调用方 …%s 按低权账号"
+                     "处理（fail-closed）", short_ocid(actor)[1:])
+        return ProfileCapability(caller_ocid=actor, role=role,
+                                 capability_known=False,
+                                 source="protected_list_unavailable")
     if not ocids:
-        # 引导期：名单为空时调用方视为管理员（与
-        # caller_may_manage_admins / resolve_actor_role 一致）。
-        # 正式启用低权账号前必须先登记受保护名单，否则引导期会
-        # 把低权账号当成管理员。
-        logger.warning("能力识别：受保护名单为空（引导期），调用方 …%s "
+        if not bootstrap_allowed:
+            # 名单缺失/为空且未开 bootstrap 开关：fail-closed，绝不
+            # 再默认按管理员 profile 处理（v2.27.2 H1）。
+            logger.warning("能力识别：受保护名单为空/缺失且未开 "
+                           "bootstrap 开关，调用方 …%s 按低权账号处理"
+                           "（fail-closed）", short_ocid(actor)[1:])
+            return ProfileCapability(caller_ocid=actor, role=role,
+                                     capability_known=False,
+                                     source="protected_list_unavailable")
+        # 显式一次性 bootstrap：名单缺失/为空且开关开了，才暂按
+        # 管理员 profile 处理；首次登记后名单非空即自动关闭。
+        logger.warning("能力识别：bootstrap 判定通过，调用方 …%s "
                        "暂按管理员 profile 处理；请尽快登记受保护名单",
                        short_ocid(actor)[1:])
         return ProfileCapability(caller_ocid=actor, role=role,
                                  is_admin_profile=True,
                                  can_manage_users=True,
+                                 can_list_users=True,
                                  can_read_billing=True,
                                  capability_known=True,
                                  source="bootstrap")
@@ -276,6 +312,7 @@ def detect_profile_capability(cli, tenancy_id, caller_ocid=None,
         return ProfileCapability(caller_ocid=actor, role=role,
                                  is_admin_profile=True,
                                  can_manage_users=True,
+                                 can_list_users=True,
                                  can_read_billing=True,
                                  capability_known=True,
                                  source="protected_list")
@@ -288,8 +325,12 @@ def detect_profile_capability(cli, tenancy_id, caller_ocid=None,
     can_list_users = _probe_list_users(cli, tenancy_id)
     groups = _probe_caller_groups(cli, tenancy_id, actor)
     is_admin = ADMIN_GROUP_NAME in groups
-    can_manage = bool(can_list_users
-                      or is_admin
+    # L14 收紧：list_users 成功只证明“能读用户列表”，不能据此
+    # 推断“能管用户”（读权限与 manage users 是两档 OCI 权限，
+    # 只读账单账号也可能列得出用户）。can_manage_users 只认两
+    # 个确定信号：Administrators 组成员，或 MBOT_User_Managers
+    # 组成员；list 成功只记 can_list_users。
+    can_manage = bool(is_admin
                       or LOW_PRIV_USER_MANAGER_GROUP_NAME in groups)
     # 读账单：管理员一定能读；在账单只读组里能读；M_Bot 角色为
     # iam_admin / readonly 的调用方，其 profile 按“账单只读或
@@ -303,6 +344,7 @@ def detect_profile_capability(cli, tenancy_id, caller_ocid=None,
     return ProfileCapability(
         caller_ocid=actor, role=role,
         is_admin_profile=is_admin, can_manage_users=can_manage,
+        can_list_users=can_list_users,
         can_read_billing=can_billing, capability_known=True,
         source="admin_group" if is_admin else "probes",
         groups=groups)

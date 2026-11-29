@@ -10,7 +10,7 @@
 #
 # 用法（占位符，部署前按实际修改“配置区”）：
 #   ./deploy.sh install     # 首次部署：装依赖、写 systemd 单元、启动服务
-#   ./deploy.sh upgrade     # 原子升级到最新版（先备份当前版本，可回滚）
+#   ./deploy.sh upgrade     # 原子升级到钉死的已发布版本（先备份当前版本，可回滚）
 #   ./deploy.sh rollback    # 回滚到上一次备份的版本
 #   ./deploy.sh start|stop|restart|status
 #   ./deploy.sh health      # 健康检查（调 /api/system/health，需已登录会话时
@@ -56,6 +56,20 @@ set -euo pipefail
 INSTALL_DIR="/opt/rbot-clone"
 # Code source (git repo URL; confirmed: the public repo is jimu2000/M_Bot, same as install.sh). 代码来源（git 仓库地址，已确认：公开仓库就是 jimu2000/M_Bot，与 install.sh 一致）。
 REPO_URL="https://github.com/jimu2000/M_Bot.git"
+# Pinned release (same pin as install.sh): install / upgrade only ever
+# check out this published tag (and, when set, this exact commit).
+# A moved tag or an unpinned clone is refused, before any code is run
+# or any dependency installed. 钉死版本（与 install.sh 同值）：安装 /
+# 升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个
+# commit）；tag 被移动或未钉死时拒绝，代码未运行、依赖未安装。
+# MBOT_PINNED_COMMIT is empty until v2.28.0 is pushed and tagged; fill
+# it with the tag's real commit right after the push. MBOT_PINNED_COMMIT
+# 目前留空，等 v2.28.0 推送打 tag 后立即填该 tag 的真实 commit。
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.28.0}"
+MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"
+# pip itself is pinned too (requirements.lock has no pip entry).
+# pip 自身也钉死（requirements.lock 里没有 pip）。
+MBOT_PINNED_PIP="26.3"
 # Run user (a dedicated user is recommended; root also works, but never nobody). 运行用户（建议用专用用户；root 运行也可以，但不要用 nobody）。
 SERVICE_USER="root"
 # systemd service names. systemd 服务名。
@@ -154,17 +168,45 @@ health_check() {
 }
 
 # ---------- 首次部署 ----------
+# Verify a checkout is exactly the pinned release: HEAD must equal the
+# pinned tag's commit, and the pinned commit when set; any mismatch
+# returns non-zero and the caller must refuse to proceed. 校验签出的
+# 代码就是钉死的版本：HEAD 必须等于钉死 tag 的 commit，
+# MBOT_PINNED_COMMIT 非空时还须等于它；任一不符返回非零，调用方必须拒绝继续。
+verify_pinned_head() {
+    local dir head tag_head
+    dir="${1:-$INSTALL_DIR}"
+    head="$(git -C "$dir" rev-parse HEAD 2>/dev/null)" || return 1
+    tag_head="$(git -C "$dir" rev-parse --verify -q "refs/tags/$MBOT_PINNED_TAG^{commit}" 2>/dev/null)" || return 1
+    [ -n "$head" ] && [ -n "$tag_head" ] && [ "$head" = "$tag_head" ] || return 1
+    if [ -n "${MBOT_PINNED_COMMIT:-}" ]; then
+        [ "$tag_head" = "$MBOT_PINNED_COMMIT" ] || return 1
+        [ "$head" = "$MBOT_PINNED_COMMIT" ] || return 1
+    fi
+    return 0
+}
+
 cmd_install() {
     local port
     port="$(resolve_port "$@")"
     echo "安装到 $INSTALL_DIR（端口 $port）…"
     if [ ! -d "$INSTALL_DIR/.git" ]; then
-        git clone "$REPO_URL" "$INSTALL_DIR"
+        git clone --branch "$MBOT_PINNED_TAG" --depth 1 "$REPO_URL" "$INSTALL_DIR"
+        # The new code takes effect only after the pinned tag/commit
+        # check passes; a moved tag or a wrong checkout stops the
+        # install here, before any dependency is installed. 新代码只
+        # 在钉死的 tag/commit 校验通过后才生效；tag 被移动或签出不对
+        # 时在这里停下，不装任何依赖。
+        (cd "$INSTALL_DIR" && git fetch origin --tags --quiet \
+            && verify_pinned_head "$INSTALL_DIR") \
+            || { echo "安装失败：签出的代码不是钉死的已发布版本 $MBOT_PINNED_TAG，已停止。"; exit 1; }
     fi
     cd "$INSTALL_DIR"
+    [ -f requirements.lock ] \
+        || { echo "安装失败：代码缺 requirements.lock（带哈希的依赖锁定文件）。"; exit 1; }
     python3 -m venv "$VENV_DIR"
-    "$VENV_DIR/bin/pip" install --upgrade pip
-    "$VENV_DIR/bin/pip" install -r requirements.txt
+    "$VENV_DIR/bin/pip" install "pip==$MBOT_PINNED_PIP"
+    "$VENV_DIR/bin/pip" install --require-hashes -r requirements.lock
     if [ ! -f "$ENV_FILE" ]; then
         echo "错误：环境文件 $ENV_FILE 不存在。"
         echo "请先运行 python3 -m web.auth 生成管理员密码哈希，"
@@ -205,9 +247,21 @@ cmd_upgrade() {
     echo "升级：临时目录 $tmp_dir"
     cleanup_tmp() { rm -rf "$tmp_dir"; }
     trap cleanup_tmp EXIT
-    git clone --depth 1 "$REPO_URL" "$tmp_dir/new"
+    git clone --branch "$MBOT_PINNED_TAG" --depth 1 "$REPO_URL" "$tmp_dir/new"
+    # Verify BEFORE touching the live version: the new code must be
+    # exactly the pinned release (tag + pinned commit when set), and
+    # the hashed lockfile must be present. A moved tag, a wrong
+    # checkout or a missing lockfile stops the upgrade here; the live
+    # version is untouched. 先校验再动线上版本：新代码必须是钉死的已
+    # 发布版本（tag + 钉死的 commit），且带哈希的 lockfile 必须在；
+    # tag 被移动、签出不对或缺 lockfile 时在这里停下，不动线上版本。
+    if ! (cd "$tmp_dir/new" && git fetch origin --tags --quiet \
+            && verify_pinned_head "$tmp_dir/new"); then
+        echo "升级失败：新版本不是钉死的已发布版本 $MBOT_PINNED_TAG（tag/commit 校验不过），已停止，未动线上版本。"
+        exit 1
+    fi
     # Verify: continue only when the key files are all present (stop when any is missing; the live version is untouched). 校验：关键文件齐全才继续（缺了就停，不动线上版本）。
-    for required in web/app.py requirements.txt web/config.py; do
+    for required in web/app.py requirements.txt requirements.lock web/config.py; do
         if [ ! -f "$tmp_dir/new/$required" ]; then
             echo "升级失败：新版本缺关键文件 $required，已停止，未动线上版本。"
             exit 1
@@ -215,16 +269,16 @@ cmd_upgrade() {
     done
     rm -rf "$BACKUP_DIR"
     mkdir -p "$BACKUP_DIR"
-    for entry in web oci tgbot clouds mcp_server.py requirements.txt; do
+    for entry in web oci tgbot clouds mcp_server.py requirements.txt requirements.lock; do
         [ -e "$INSTALL_DIR/$entry" ] && cp -a "$INSTALL_DIR/$entry" "$BACKUP_DIR/"
     done
     echo "当前版本已备份到 $BACKUP_DIR"
     systemctl stop "$SERVICE_NAME" || true
-    for entry in web oci tgbot clouds mcp_server.py requirements.txt; do
+    for entry in web oci tgbot clouds mcp_server.py requirements.txt requirements.lock; do
         rm -rf "$INSTALL_DIR/$entry"
         mv "$tmp_dir/new/$entry" "$INSTALL_DIR/$entry"
     done
-    "$VENV_DIR/bin/pip" install -r "$INSTALL_DIR/requirements.txt"
+    "$VENV_DIR/bin/pip" install --require-hashes -r "$INSTALL_DIR/requirements.lock"
     systemctl start "$SERVICE_NAME"
     sleep 3
     if health_check; then
@@ -244,7 +298,7 @@ cmd_rollback() {
     fi
     echo "回滚到备份版本（$BACKUP_DIR）…"
     systemctl stop "$SERVICE_NAME" || true
-    for entry in web oci tgbot clouds mcp_server.py requirements.txt; do
+    for entry in web oci tgbot clouds mcp_server.py requirements.txt requirements.lock; do
         rm -rf "$INSTALL_DIR/$entry"
         cp -a "$BACKUP_DIR/$entry" "$INSTALL_DIR/$entry"
     done

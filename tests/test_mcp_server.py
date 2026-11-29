@@ -9,6 +9,7 @@ import io
 import json
 import os
 import sys
+import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -21,6 +22,8 @@ from mcp_server import (cf_list_dns_records, cf_list_zones, get_tools,
                         oci_instance_detail, oci_list_instances, oci_quota,
                         serve_stdio)
 from oci.client import NotFoundError, OCIError
+from oci.iam_roles import set_role
+from oci.protected_admins import save_protected_admin_ocids
 
 # Placeholders (no real OCID / IP / Token in tests). 占位符（测试里不出现真实 OCID / IP / Token）。
 FAKE_COMPARTMENT = "ocid1.tenancy.oc1..testxxxx"
@@ -124,10 +127,48 @@ class TestToolRegistration(unittest.TestCase):
             self.assertNotIn("required", by_name[name]["inputSchema"])
 
 
-class _OciToolTestBase(unittest.TestCase):
+# v2.27.2 M4：全部工具统一走角色校验，调用方身份用服务端绑定
+# profile 解析；测试里把调用方登记为 readonly（可读实例/账单/
+# CF，只读角色本就允许），受保护名单用另一个假 OCID。
+MCP_ACTOR = "ocid1.user.oc1..mcpactor00001"
+MCP_PROTECTED = "ocid1.user.oc1..mcpprotected01"
+
+
+def _mcp_auth_env():
+    """临时受保护名单 + 角色表（调用方 MCP_ACTOR 登记为 readonly），
+    返回 (tmpdir, env_patch)；调用方再 patch
+    mcp_server.get_profile_user_id 返回 MCP_ACTOR。"""
+    tmp = tempfile.TemporaryDirectory()
+    list_path = os.path.join(tmp.name, "protected_admins.json")
+    save_protected_admin_ocids({MCP_PROTECTED}, list_path)
+    roles_path = os.path.join(tmp.name, "iam_roles.json")
+    set_role(MCP_ACTOR, "readonly", path=roles_path)
+    env_patch = patch.dict(os.environ, {
+        "MBOT_PROTECTED_ADMINS_FILE": list_path,
+        "MBOT_IAM_ROLES_FILE": roles_path})
+    return tmp, env_patch
+
+
+class _McpAuthMixin:
+    """给测试类加 MCP 调用方身份：get_profile_user_id -> MCP_ACTOR，
+    受保护名单/角色表走临时文件。"""
+
+    def _start_mcp_auth(self):
+        self._auth_tmp, self._auth_env = _mcp_auth_env()
+        self._auth_env.start()
+        self.addCleanup(self._auth_env.stop)
+        self.addCleanup(self._auth_tmp.cleanup)
+        actor_patch = patch("mcp_server.get_profile_user_id",
+                            return_value=MCP_ACTOR)
+        actor_patch.start()
+        self.addCleanup(actor_patch.stop)
+
+
+class _OciToolTestBase(_McpAuthMixin, unittest.TestCase):
     """OCI 工具测试基类：mock OCIClient 构造。"""
 
     def setUp(self):
+        self._start_mcp_auth()
         patcher = patch("mcp_server.OCIClient")
         self.mock_client_cls = patcher.start()
         self.addCleanup(patcher.stop)
@@ -152,10 +193,12 @@ class TestOciListInstances(_OciToolTestBase):
 
     @patch("mcp_server.oci_instance.list_instances", return_value=[])
     def test_passthrough_profile_region_compartment(self, mock_list):
+        # v2.27.2 H2：调用方传的 profile 直接忽略，一律用服务端
+        # 固定 profile；region / compartment_id 仍透传。
         oci_list_instances(profile="ACCOUNT2", region="us-sanjose-1",
                            compartment_id=FAKE_COMPARTMENT)
         self.mock_client_cls.assert_called_once_with(
-            profile="ACCOUNT2", region="us-sanjose-1")
+            profile=mcp_server.DEFAULT_PROFILE, region="us-sanjose-1")
         mock_list.assert_called_once_with(self.mock_client, FAKE_COMPARTMENT)
 
     @patch("mcp_server.oci_instance.list_instances", return_value=[])
@@ -194,9 +237,11 @@ class TestOciInstanceDetail(_OciToolTestBase):
     @patch("mcp_server.oci_instance.get_instance",
            return_value=FAKE_DETAIL_RESPONSE)
     def test_profile_passthrough(self, mock_get):
+        # v2.27.2 H2：调用方传的 profile 直接忽略，一律用服务端固定值。
         oci_instance_detail(FAKE_INSTANCE, profile="ACCOUNT3")
         self.mock_client_cls.assert_called_once_with(
-            profile="ACCOUNT3", region=mcp_server.DEFAULT_REGION)
+            profile=mcp_server.DEFAULT_PROFILE,
+            region=mcp_server.DEFAULT_REGION)
 
     def test_empty_instance_id_returns_ok_false(self):
         result = oci_instance_detail("")
@@ -250,8 +295,10 @@ class TestOciFreeTierSummary(_OciToolTestBase):
         self.assertTrue(result["ok"])
         self.assertTrue(result["data"]["overall_ok"])
         mock_summary.assert_called_once_with(self.mock_client, FAKE_COMPARTMENT)
+        # v2.27.2 H2：调用方传的 profile 直接忽略，一律用服务端固定值。
         self.mock_client_cls.assert_called_once_with(
-            profile="ACCOUNT2", region=mcp_server.DEFAULT_REGION)
+            profile=mcp_server.DEFAULT_PROFILE,
+            region=mcp_server.DEFAULT_REGION)
 
     @patch("mcp_server.oci_quota_mod.get_free_tier_summary",
            side_effect=OCIError("summary boom"))
@@ -261,10 +308,11 @@ class TestOciFreeTierSummary(_OciToolTestBase):
         self.assertIn("summary boom", result["error"])
 
 
-class _CfToolTestBase(unittest.TestCase):
+class _CfToolTestBase(_McpAuthMixin, unittest.TestCase):
     """CF 工具测试基类：注入假的 clouds.cloudflare 模块。"""
 
     def setUp(self):
+        self._start_mcp_auth()
         self._orig_cf_module = mcp_server.cf_module
         self.mock_client = MagicMock()
         mcp_server.cf_module = SimpleNamespace(
@@ -372,8 +420,11 @@ class TestCfModuleMissing(unittest.TestCase):
                 importlib.reload(mcp_server)
 
 
-class TestJsonRpc(unittest.TestCase):
+class TestJsonRpc(_McpAuthMixin, unittest.TestCase):
     """JSON-RPC 层：initialize / tools/list / tools/call round-trip。"""
+
+    def setUp(self):
+        self._start_mcp_auth()
 
     def test_initialize(self):
         response = handle_request({
@@ -409,8 +460,10 @@ class TestJsonRpc(unittest.TestCase):
         payload = json.loads(result["content"][0]["text"])
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["data"][0]["name"], "instance-a1")
+        # v2.27.2 H2：调用方传的 profile 直接忽略，一律用服务端固定值。
         mock_client_cls.assert_called_once_with(
-            profile="ACCOUNT2", region=mcp_server.DEFAULT_REGION)
+            profile=mcp_server.DEFAULT_PROFILE,
+            region=mcp_server.DEFAULT_REGION)
 
     @patch("mcp_server.oci_instance.list_instances",
            side_effect=OCIError("boom"))
@@ -461,8 +514,11 @@ class TestJsonRpc(unittest.TestCase):
         self.assertEqual(response["error"]["code"], -32600)
 
 
-class TestServeStdio(unittest.TestCase):
+class TestServeStdio(_McpAuthMixin, unittest.TestCase):
     """stdio 循环：用 StringIO 模拟 stdin/stdout 做端到端 round-trip。"""
+
+    def setUp(self):
+        self._start_mcp_auth()
 
     @patch("mcp_server.oci_instance.list_instances",
            return_value=FAKE_LIST_RESPONSE)
