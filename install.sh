@@ -126,9 +126,9 @@ LEGO_SHA256_ARM64="e160829c92883a198adefc055b317b2200f5e11cd2ab8ec3e44aa9d6e12c9
 # nginx.org signing key fingerprints (all three keys in nginx_signing.key, verified with gpg 2026-01-06; abort the repo setup if none matches). nginx.org 签名密钥指纹（nginx_signing.key 里的三把，2026-01-06 已用 gpg 核对；无一匹配时中止加仓库）。
 NGINX_KEY_FINGERPRINTS="573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 8540A6F18833A80E9C1653A42FD21310B49F6B46 9E9BE90EACBCDE69FE9B204CBCDCD8A38D88A2B3"
 # Pinned release: install / upgrade / auto-upgrade only ever check out this published tag (and, when set, this exact commit); verification failure aborts. 钉死版本：安装 / 升级 / 自动升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个 commit）；校验失败中止。
-# MBOT_PINNED_COMMIT is empty until v2.28.0 is pushed and tagged: fill it with the tag's real commit right after the push, so a moved tag can no longer pass verification (verify_pinned_head requires tag == pinned commit when set). MBOT_PINNED_COMMIT 目前留空，等 v2.28.0 推送打 tag 后立即填该 tag 的真实 commit；填上后 verify_pinned_head 会要求 tag 指向的 commit 与它完全一致，移动过的 tag 通不过。
+# MBOT_PINNED_COMMIT is empty until v2.29.0 is pushed and tagged: fill it with the tag's real commit right after the push, so a moved tag can no longer pass verification (verify_pinned_head requires tag == pinned commit when set). MBOT_PINNED_COMMIT 目前留空，等 v2.29.0 推送打 tag 后立即填该 tag 的真实 commit；填上后 verify_pinned_head 会要求 tag 指向的 commit 与它完全一致，移动过的 tag 通不过。
 # GPG signature verification of tags is follow-up (tags are not signed yet, no GPG key infrastructure in the repo); verify_pinned_head does a best-effort `git tag -v` and warns when the tag is unsigned, but does not yet fail on it. GPG 签名校验列为后续（tag 尚未签名，仓库暂无 GPG 密钥基础设施）；verify_pinned_head 会尽力跑 `git tag -v`，tag 未签名时只告警、暂不因此失败。
-MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.28.0}"
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.0}"
 MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"
 # pip itself is pinned too (requirements.lock has no pip entry: pip-compile --allow-unsafe only emits setuptools). pip 自身也钉死（requirements.lock 里没有 pip：pip-compile --allow-unsafe 只会列出 setuptools）。
 MBOT_PINNED_PIP="26.3"

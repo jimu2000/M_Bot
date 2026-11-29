@@ -273,7 +273,9 @@ from oci.iam import (
     create_or_reset_ui_password,
     create_user,
     delete_api_key,
+    delete_group,
     delete_mfa_device,
+    delete_policy,
     delete_user,
     get_group_id_by_name,
     get_profile_api_fingerprint,
@@ -281,6 +283,10 @@ from oci.iam import (
     get_profile_user_id,
     is_last_admin,
     list_api_keys,
+    list_groups,
+    list_policies,
+    list_user_groups,
+    remove_user_from_group,
     update_user,
     upload_api_key,
 )
@@ -299,10 +305,13 @@ from oci.iam_authz import (
     ACTION_CREATE_LOW_PRIV_USER,
     ACTION_CREATE_USER,
     ACTION_DELETE_API_KEY,
+    ACTION_DELETE_GROUP,
     ACTION_DELETE_MFA,
+    ACTION_DELETE_POLICY,
     ACTION_DELETE_USER,
     ACTION_LIST_API_KEYS,
     ACTION_LIST_USERS,
+    ACTION_REMOVE_FROM_GROUP,
     ACTION_RESET_PASSWORD,
     ACTION_UPDATE_USER,
     ACTION_UPLOAD_API_KEY,
@@ -4368,6 +4377,15 @@ async def handle_users(update, context):
     if _authorize_iam(context, ACTION_CREATE_BOT_USER) is None:
         rows.append([InlineKeyboardButton("🤖 创建 Bot API 权限用户",
                                           callback_data="u:botuser")])
+    # L15（v2.29.0）：组/策略管理入口只对超级管理员渲染（删组、
+    # 删 Policy 都是 super_admin 专用动作）；回调层与确认执行层
+    # 还会再鉴权一次，按钮只是第一道。
+    if _authorize_iam(context, ACTION_DELETE_GROUP) is None:
+        rows.append([InlineKeyboardButton("👥 组管理（删组）",
+                                          callback_data="u:groups")])
+    if _authorize_iam(context, ACTION_DELETE_POLICY) is None:
+        rows.append([InlineKeyboardButton("📜 策略管理（删 Policy）",
+                                          callback_data="u:policies")])
     rows.append([InlineKeyboardButton("◀ Oracle 菜单",
                                       callback_data="o:menu")])
     text = fmt_user_list(visible)
@@ -4532,8 +4550,9 @@ def _user_detail_keyboard(idx):
          InlineKeyboardButton("➕ 新增 API Key", callback_data=f"u:addkey:{idx}")],
         [InlineKeyboardButton("📋 粘贴公钥添加", callback_data=f"u:uploadkey:{idx}"),
          InlineKeyboardButton("🔐 重置控制台密码", callback_data=f"u:resetpwd:{idx}")],
-        [InlineKeyboardButton("🗑️ 删除用户", callback_data=f"u:del:{idx}"),
-         InlineKeyboardButton("◀ 返回云账户", callback_data="u:list")],
+        [InlineKeyboardButton("👥 移出组", callback_data=f"u:rmgroup:{idx}"),
+         InlineKeyboardButton("🗑️ 删除用户", callback_data=f"u:del:{idx}")],
+        [InlineKeyboardButton("◀ 返回云账户", callback_data="u:list")],
     ])
 
 
@@ -4548,6 +4567,10 @@ async def user_callback(update, context):
     u:resetpwd:<idx> 重置控制台临时密码；u:adduser 增加普通用户；
     u:add 增加管理员账号；u:addlowpriv 增加低权用户（只读账单）；
     u:botuser 创建 Bot 权限用户；u:list 返回列表。
+    u:rmgroup:<idx> 移出组（列出该用户所在的组）；u:rmg:<组下标>
+    移出组二次确认；u:groups 组管理（删组）；u:gdel:<组下标> 删组
+    二次确认；u:policies 策略管理（删 Policy）；u:pdel:<策略下标>
+    删 Policy 二次确认（以上均为 L15，v2.29.0 新增）。
     """
     parts = _callback_data(update).split(":")
     action = parts[1] if len(parts) >= 2 else ""
@@ -4627,6 +4650,23 @@ async def user_callback(update, context):
             "（新用户只加入账单只读组，能读账单、不能管用户、不能进"
             "管理员组；需要管用户的低权账号请走面板低权入口。）")
         return
+    if action == "groups":
+        await _handle_iam_groups(update, context)
+        return
+    if action == "policies":
+        await _handle_iam_policies(update, context)
+        return
+    if action == "gdel":
+        await _iam_group_delete_prompt(update, context, idx)
+        return
+    if action == "pdel":
+        await _iam_policy_delete_prompt(update, context, idx)
+        return
+    if action == "rmg":
+        # 组下标（不是用户下标）：必须在 _resolve_iam_user 之前处理，
+        # 否则会被误当成 iam_users 的下标解析。
+        await _user_rmgroup_pick(update, context, idx)
+        return
     if action == "keydel":
         await _user_key_delete_prompt(update, context, idx)
         return
@@ -4641,6 +4681,9 @@ async def user_callback(update, context):
         await _reply(update, context,
                      "🔒 该账号是受保护的高级管理员账号，仅高级管理员可见。",
                      reply_markup=back_to_oracle_keyboard())
+        return
+    if action == "rmgroup":
+        await _user_rmgroup_list(update, context, user, idx)
         return
     if action == "addkey":
         denied = _authorize_iam(context, ACTION_CREATE_API_KEY,
@@ -4783,6 +4826,257 @@ async def _user_keys_list(update, context, user, idx):
                                       callback_data="u:list")])
     await _reply(update, context, "\n".join(lines),
                  reply_markup=InlineKeyboardMarkup(rows))
+
+
+async def _handle_iam_groups(update, context):
+    """u:groups：列出 IAM 组，点某组进删组二次确认（L15，v2.29.0）。
+
+    仅超级管理员（ACTION_DELETE_GROUP）。组列表存
+    user_data["iam_groups"]，删组确认时按下标取回；Administrators
+    组与非空组由核心函数拒绝（fail-closed）。
+    """
+    denied = _authorize_iam(context, ACTION_DELETE_GROUP)
+    if denied is not None:
+        await _reply(update, context, f"❌ {denied}",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    try:
+        groups = await run_sync(list_groups, _get_iam_cli(context),
+                                _get_iam_tenancy_id(context))
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context, fmt_error(exc),
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    groups = groups or []
+    context.user_data["iam_groups"] = groups
+    context.user_data["iam_groups_profile"] = get_current_profile(context)
+    context.user_data["iam_groups_region"] = get_current_region(context)
+    if not groups:
+        await _reply(update, context, "租户下没有 IAM 组。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    rows = [[InlineKeyboardButton(
+        f"🗑️ {g.get('name', '?')}", callback_data=f"u:gdel:{idx}")]
+        for idx, g in enumerate(groups)]
+    rows.append([InlineKeyboardButton("◀ 返回云账户",
+                                      callback_data="u:list")])
+    text = ("👥 IAM 组（点某组删除该组）：\n" + "\n".join(
+        f"{idx + 1}. {g.get('name', '?')}"
+        for idx, g in enumerate(groups)))
+    text += ("\n\n⚠️ 删除组不可逆；Administrators 组不能在 M_Bot 里删，"
+             "非空组须先把成员逐个移出。")
+    await _reply(update, context, text,
+                 reply_markup=InlineKeyboardMarkup(rows))
+
+
+async def _handle_iam_policies(update, context):
+    """u:policies：列出 IAM Policy，点某条进删 Policy 二次确认（L15）。"""
+    denied = _authorize_iam(context, ACTION_DELETE_POLICY)
+    if denied is not None:
+        await _reply(update, context, f"❌ {denied}",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    try:
+        policies = await run_sync(list_policies, _get_iam_cli(context),
+                                  _get_iam_tenancy_id(context))
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context, fmt_error(exc),
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    policies = policies or []
+    context.user_data["iam_policies"] = policies
+    context.user_data["iam_policies_profile"] = get_current_profile(context)
+    context.user_data["iam_policies_region"] = get_current_region(context)
+    if not policies:
+        await _reply(update, context, "租户下没有 IAM Policy。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    rows = [[InlineKeyboardButton(
+        f"🗑️ {p.get('name', '?')}", callback_data=f"u:pdel:{idx}")]
+        for idx, p in enumerate(policies)]
+    rows.append([InlineKeyboardButton("◀ 返回云账户",
+                                      callback_data="u:list")])
+    text = ("📜 IAM Policy（点某条删除该 Policy）：\n" + "\n".join(
+        f"{idx + 1}. {p.get('name', '?')}"
+        for idx, p in enumerate(policies)))
+    text += "\n\n⚠️ 删除 Policy 不可逆；删掉正在用的策略会立刻断掉对应组的权限。"
+    await _reply(update, context, text,
+                 reply_markup=InlineKeyboardMarkup(rows))
+
+
+async def _iam_group_delete_prompt(update, context, idx):
+    """u:gdel:<idx>：删组先弹二次确认（确认按钮 c:delgroup:<idx>，由 handle_confirm 执行）。"""
+    try:
+        idx_int = int(idx)
+    except (TypeError, ValueError):
+        idx_int = -1
+    groups = context.user_data.get("iam_groups") or []
+    if (context.user_data.get("iam_groups_profile") not in
+            (None, get_current_profile(context))
+            or context.user_data.get("iam_groups_region") not in
+            (None, get_current_region(context))):
+        await _reply(update, context,
+                     "组列表属于其他 Oracle 账号/区域，请重新打开组管理。")
+        return
+    if idx_int < 0 or idx_int >= len(groups):
+        await _reply(update, context, "组不存在或已过期，请重新打开组管理。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    group = groups[idx_int]
+    denied = _authorize_iam(context, ACTION_DELETE_GROUP)
+    if denied is not None:
+        await _reply(update, context, f"❌ {denied}")
+        return
+    if (group.get("name") or "") == "Administrators":
+        await _reply(update, context,
+                     "❌ Administrators 组不能在 M_Bot 里删除（它是租户的内置"
+                     "管理员组）；请去 OCI 控制台操作。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    await _reply(update, context,
+                 f"🗑️ 确认删除 IAM 组「{group.get('name', '?')}」？\n\n"
+                 "删除组不可逆；组里还有成员时会被拒绝（须先把成员逐个移出）。",
+                 reply_markup=confirm_keyboard("delgroup", idx_int,
+                                               "🗑️ 确认删除"))
+
+
+async def _iam_policy_delete_prompt(update, context, idx):
+    """u:pdel:<idx>：删 Policy 先弹二次确认（确认按钮 c:delpolicy:<idx>）。"""
+    try:
+        idx_int = int(idx)
+    except (TypeError, ValueError):
+        idx_int = -1
+    policies = context.user_data.get("iam_policies") or []
+    if (context.user_data.get("iam_policies_profile") not in
+            (None, get_current_profile(context))
+            or context.user_data.get("iam_policies_region") not in
+            (None, get_current_region(context))):
+        await _reply(update, context,
+                     "策略列表属于其他 Oracle 账号/区域，请重新打开策略管理。")
+        return
+    if idx_int < 0 or idx_int >= len(policies):
+        await _reply(update, context, "策略不存在或已过期，请重新打开策略管理。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    policy = policies[idx_int]
+    denied = _authorize_iam(context, ACTION_DELETE_POLICY)
+    if denied is not None:
+        await _reply(update, context, f"❌ {denied}")
+        return
+    await _reply(update, context,
+                 f"🗑️ 确认删除 IAM Policy「{policy.get('name', '?')}」？\n\n"
+                 "删除 Policy 不可逆；删掉正在用的策略会立刻断掉对应组的权限。",
+                 reply_markup=confirm_keyboard("delpolicy", idx_int,
+                                               "🗑️ 确认删除"))
+
+
+async def _user_rmgroup_list(update, context, user, idx):
+    """u:rmgroup:<idx>：列出该用户所在的组，点某组进移出确认（L15）。"""
+    name = user.get("name") or "?"
+    if _is_protected_target(user.get("id")):
+        await _reply(update, context, _protected_blocked_text(name),
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    denied = _authorize_iam(context, ACTION_REMOVE_FROM_GROUP,
+                            user.get("id"))
+    if denied is not None:
+        await _reply(update, context, f"❌ {denied}",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    try:
+        groups = await run_sync(list_user_groups, _get_iam_cli(context),
+                                user.get("id"),
+                                caller_ocid=_caller_ocid(context))
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context, fmt_error(exc),
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    groups = groups or []
+    context.user_data["iam_rmgroups"] = groups
+    context.user_data["iam_rmgroup_user"] = {
+        "id": user.get("id"), "name": name, "idx": idx,
+        "profile": get_current_profile(context),
+        "region": get_current_region(context)}
+    if not groups:
+        await _reply(update, context,
+                     f"用户「{name}」目前不在任何组里，无需移出。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    rows = [[InlineKeyboardButton(
+        f"➖ {g.get('name', '?')}", callback_data=f"u:rmg:{gidx}")]
+        for gidx, g in enumerate(groups)]
+    rows.append([InlineKeyboardButton("◀ 返回用户详情",
+                                      callback_data=f"u:detail:{idx}")])
+    text = (f"👥 用户「{name}」所在的组（点某组移出）：\n" + "\n".join(
+        f"{gidx + 1}. {g.get('name', '?')}"
+        for gidx, g in enumerate(groups)))
+    text += ("\n\n⚠️ 从 Administrators 组移出最后一个管理员会被拒绝；"
+             "移出当前 API 用户自己也会被拒绝。")
+    await _reply(update, context, text,
+                 reply_markup=InlineKeyboardMarkup(rows))
+
+
+async def _user_rmgroup_pick(update, context, gidx):
+    """u:rmg:<gidx>：移出组二次确认（确认按钮 c:rmgroup:<gidx>）。"""
+    try:
+        gidx_int = int(gidx)
+    except (TypeError, ValueError):
+        gidx_int = -1
+    target = context.user_data.get("iam_rmgroup_user") or {}
+    groups = context.user_data.get("iam_rmgroups") or []
+    if (target.get("profile") not in (None, get_current_profile(context))
+            or target.get("region") not in (None, get_current_region(context))):
+        await _reply(update, context,
+                     "移出组信息属于其他 Oracle 账号/区域，请重新打开用户详情。")
+        return
+    if gidx_int < 0 or gidx_int >= len(groups) or not target.get("id"):
+        await _reply(update, context, "移出组信息已过期，请重新打开用户详情。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    group = groups[gidx_int]
+    group_name = group.get("name") or ""
+    user_id = target["id"]
+    if _is_protected_target(user_id):
+        await _reply(update, context,
+                     _protected_blocked_text(target.get("name") or "?"))
+        return
+    denied = _authorize_iam(context, ACTION_REMOVE_FROM_GROUP, user_id,
+                            group_name=group_name or None,
+                            is_admin_group=(
+                                group_name == "Administrators"))
+    if denied is not None:
+        await _reply(update, context, f"❌ {denied}")
+        return
+    if group_name == "Administrators":
+        if _is_current_api_user(context, user_id):
+            await _reply(update, context,
+                         "❌ 不能把当前账号正在使用的 API 用户移出 "
+                         "Administrators 组，移出后机器人会立刻失联。",
+                         reply_markup=back_to_oracle_keyboard())
+            return
+        try:
+            last_admin = await run_sync(
+                is_last_admin, _get_iam_cli(context),
+                _get_iam_tenancy_id(context), user_id)
+        except Exception:  # noqa: BLE001 - fail-closed：查不到管理员状态时拒绝
+            await _reply(update, context,
+                         f"❌ 无法确认用户「{target.get('name', '?')}」是否为租户"
+                         "最后一名管理员（查询 Administrators 组成员失败），"
+                         "已拒绝移出组；请稍后重试，或在 OCI 控制台操作。",
+                         reply_markup=back_to_oracle_keyboard())
+            return
+        if last_admin:
+            await _reply(update, context,
+                         f"❌ 不能把用户「{target.get('name', '?')}」移出 "
+                         "Administrators 组：它是租户里最后一个管理员"
+                         "（组里只剩它一人），移出后整个租户就没人能管了。",
+                         reply_markup=back_to_oracle_keyboard())
+            return
+    await _reply(update, context,
+                 f"确认把用户「{target.get('name', '?')}」移出组"
+                 f"「{group_name}」？\n\n移出后该用户立即失去该组的全部权限。",
+                 reply_markup=confirm_keyboard("rmgroup", gidx_int,
+                                               "➖ 确认移出"))
 
 
 async def _user_key_delete_prompt(update, context, idx):
@@ -6718,6 +7012,14 @@ async def _handle_confirm_inner(action, idx, update, context):
         所属用户在 user_data["iam_keys_user"]）。
       - deluser：删除 IAM 用户（idx 是 user_data["iam_users"] 的下标；
         执行前再次检查目标不是当前 profile 的 API 用户）。
+      - rmgroup：把用户移出组（L15，v2.29.0；idx 是
+        user_data["iam_rmgroups"] 的下标，目标用户在
+        user_data["iam_rmgroup_user"]；执行前再次鉴权 + 受保护 /
+        最后管理员重查，核心函数内部还有最后一道检查）。
+      - delgroup：删除 IAM 组（L15；idx 是 user_data["iam_groups"]
+        的下标；Administrators 组与非空组由核心函数拒绝）。
+      - delpolicy：删除 IAM Policy（L15；idx 是
+        user_data["iam_policies"] 的下标）。
       - addadmin：增加管理员账号（用户名+邮箱在 user_data["add_admin"]）。
       - addiamuser：增加普通 IAM 用户（用户名+邮箱在 user_data["add_iam_user"]）。
       - resetpwd：重置 IAM 用户控制台临时密码。
@@ -7448,6 +7750,146 @@ async def _handle_confirm_inner(action, idx, update, context):
             return True
         await _reply(update, context,
                      f"✅ 用户「{user.get('name', '?')}」已删除。")
+        return True
+
+    if action == "rmgroup":
+        # 移出组（L15）：执行前再次从 user_data 取回目标用户与组，
+        # 重新鉴权 + 受保护重查；核心函数内部还会再做一次最后管理
+        # 员检查与授权（最后一道不可绕过的检查）。
+        try:
+            gidx = int(idx)
+        except (TypeError, ValueError):
+            gidx = -1
+        target = context.user_data.get("iam_rmgroup_user") or {}
+        groups = context.user_data.get("iam_rmgroups") or []
+        if (target.get("profile") not in (None, get_current_profile(context))
+                or target.get("region") not in
+                (None, get_current_region(context))):
+            await _reply(update, context,
+                         "移出组信息属于其他 Oracle 账号/区域，已取消。"
+                         "请重新打开用户详情。")
+            return True
+        if gidx < 0 or gidx >= len(groups) or not target.get("id"):
+            await _reply(update, context,
+                         "移出组信息已过期，请重新打开用户详情。")
+            return True
+        group = groups[gidx]
+        group_name = group.get("name") or ""
+        user_id = target["id"]
+        if _is_protected_target(user_id):
+            await _reply(update, context,
+                         _protected_blocked_text(target.get("name") or "?"))
+            return True
+        denied = _authorize_iam(context, ACTION_REMOVE_FROM_GROUP, user_id,
+                                group_name=group_name or None,
+                                is_admin_group=(
+                                    group_name == "Administrators"))
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
+        if group_name == "Administrators" and _is_current_api_user(
+                context, user_id):
+            await _reply(update, context,
+                         "❌ 不能把当前账号正在使用的 API 用户移出 "
+                         "Administrators 组，移出后机器人会立刻失联。")
+            return True
+        try:
+            await run_sync(remove_user_from_group, _get_iam_cli(context),
+                           user_id, group.get("id"),
+                           group_name=group_name or None,
+                           tenancy_id=_get_iam_tenancy_id(context),
+                           caller_ocid=_caller_ocid(context))
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, fmt_error(exc))
+            return True
+        await _reply(update, context,
+                     f"✅ 已把用户「{target.get('name', '?')}」移出组"
+                     f"「{group_name}」。")
+        return True
+
+    if action == "delgroup":
+        # 删组（L15）：执行前再次鉴权；核心函数内部再做
+        # Administrators / 非空组 fail-closed 检查。
+        try:
+            gidx = int(idx)
+        except (TypeError, ValueError):
+            gidx = -1
+        groups = context.user_data.get("iam_groups") or []
+        if (context.user_data.get("iam_groups_profile") not in
+                (None, get_current_profile(context))
+                or context.user_data.get("iam_groups_region") not in
+                (None, get_current_region(context))):
+            await _reply(update, context,
+                         "组列表属于其他 Oracle 账号/区域，已取消。"
+                         "请重新打开组管理。")
+            return True
+        if gidx < 0 or gidx >= len(groups):
+            await _reply(update, context,
+                         "组不存在或已过期，请重新打开组管理。")
+            return True
+        group = groups[gidx]
+        denied = _authorize_iam(context, ACTION_DELETE_GROUP)
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
+        if (group.get("name") or "") == "Administrators":
+            await _reply(update, context,
+                         "❌ Administrators 组不能在 M_Bot 里删除；"
+                         "请去 OCI 控制台操作。")
+            return True
+        denied_text = await _admin_capability_denied_text(context)
+        if denied_text is not None:
+            await _reply(update, context, f"❌ {denied_text}")
+            return True
+        try:
+            await run_sync(delete_group, _get_iam_cli(context),
+                           _get_iam_tenancy_id(context), group.get("id"),
+                           caller_ocid=_caller_ocid(context))
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, fmt_error(exc))
+            return True
+        await _reply(update, context,
+                     f"✅ IAM 组「{group.get('name', '?')}」已删除。")
+        return True
+
+    if action == "delpolicy":
+        # 删 Policy（L15）：执行前再次鉴权；核心函数内部再做
+        # super_admin 授权与存在性检查。
+        try:
+            pidx = int(idx)
+        except (TypeError, ValueError):
+            pidx = -1
+        policies = context.user_data.get("iam_policies") or []
+        if (context.user_data.get("iam_policies_profile") not in
+                (None, get_current_profile(context))
+                or context.user_data.get("iam_policies_region") not in
+                (None, get_current_region(context))):
+            await _reply(update, context,
+                         "策略列表属于其他 Oracle 账号/区域，已取消。"
+                         "请重新打开策略管理。")
+            return True
+        if pidx < 0 or pidx >= len(policies):
+            await _reply(update, context,
+                         "策略不存在或已过期，请重新打开策略管理。")
+            return True
+        policy = policies[pidx]
+        denied = _authorize_iam(context, ACTION_DELETE_POLICY)
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
+        denied_text = await _admin_capability_denied_text(context)
+        if denied_text is not None:
+            await _reply(update, context, f"❌ {denied_text}")
+            return True
+        try:
+            await run_sync(delete_policy, _get_iam_cli(context),
+                           _get_iam_tenancy_id(context), policy.get("id"),
+                           caller_ocid=_caller_ocid(context))
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, fmt_error(exc))
+            return True
+        await _reply(update, context,
+                     f"✅ IAM Policy「{policy.get('name', '?')}」已删除。")
         return True
 
     if action == "addiamuser":

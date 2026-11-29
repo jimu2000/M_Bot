@@ -9,6 +9,27 @@
 
 ## [Unreleased]
 
+## [2.29.0] - 2026-11-30
+
+本版含两部分：第六份审计（基于 GitHub v2.28.0）的发现修补，以及上一轮遗留的 L15（移出组 / 删 Policy / 删组）新功能。另含一项此前未推送的本地修补：机器人端死 DEFAULT 占位（见下）。
+
+### 第六份审计发现与修补（基于 GitHub v2.28.0，head cfdde2b）
+审计分三组进行（Web 面板 IAM/RBAC、Telegram 机器人 + 配置/密钥存储、仓库泄露 + 安装/脚本/OCI 供应链），另复核上一轮残留 L7/M12/M13 与 v2.28.0 各修补的回归。核实通过、无需改动的有：H1 名单 fail-closed + bootstrap、H2 profile 白名单绑定、H3 用户列表过滤 + 邮箱页同类泄露、H4 demo 中间件 + bind-domain、H5 机器人/面板 host-key 确认流程（含 fail-closed 兜底策略）、H6 lockfile + 钉死 tag、M1 最后管理员检查、M2 list_api_keys、M3 低权 Policy 合并禁令、M5/M6 角色管理接口、M9 HMAC 计划信封 + 触发时重校验、M10 reauth 限流、M11 fcntl 凭据锁、M14 登录码烧码 + 发码频控、M15/M16、IPv6 开关接口与机器人回调、demo 中间件对 /api/iam 的全覆盖；脱敏扫描通过，仓库无真实 OCID/密钥泄露。
+- **A2（中）**：`git tag -v` 尽力校验此前只在 install.sh 有，`tgbot/client_ops.py::verify_pinned_head` 与 `scripts/deploy.sh::verify_pinned_head` 只做 commit 相等校验、不尝试签名校验。修法：两处都补上 warn-only 的 `git tag -v`（未签名/本地无公钥时只告警、不阻止升级，与 install.sh 同款）；`MBOT_PINNED_COMMIT` 仍留空（GitHub 上还没有 v2.29.0 的 tag，等推送打 tag 后再填真实 commit），GPG tag 签名基础设施只做代码侧准备、不自行生成签名密钥（等用户定）。
+- **A3（低）**：OCI 代理保存时 DNS 解析失败默认放行（`web/routes/settings.py::set_proxy` 没传 `fail_closed=True`，与 Bark 配置保存的 fail-closed 不一致）。修法：补 `fail_closed=True`，解析失败的代理域名直接拒绝保存。
+- **A4（低）**：抢机计划文件损坏（corrupt）时触发静默跳过，只有验签失败（tampered）才记一条 failed 任务，面板上看不到“计划被拦住了”。修法：`_run_plan_job` 对 corrupt 同样记一条 failed 任务。
+- **L7（接受现状，不改）**：CSRF/WS 无 Origin 默认记告警仍放行。复核结论：会话 Cookie 是 `SameSite=lax`（`web/routes/auth.py`、`web/app.py`），跨站 POST 本来就带不上 Cookie，中间件只是纵深防御；直接拦截会误伤 curl/API 客户端与 Bot 回调。`MBOT_CSRF_REQUIRE_ORIGIN=1` 严格模式开关保留（默认关）。
+- **M12/M13 残留（接受现状，写明局限）**：lego 二进制哈希锚点仍是安装时自记的哈希（上游只公布 tarball 哈希，未单独公布二进制哈希，防不了已获 root 改写记录文件的攻击者）；SSRF 校验与连接之间的真 TOCTOU 仍无 IP pinning、无法彻底消除（Bark 保存 fail-closed + 发送前复核 + 禁重定向已在）。
+- **机器人端死 DEFAULT 占位（此前未推送，随本版发出）**：GitHub v2.28.0 的 `tgbot/config.py` 仍写死“DEFAULT 一定在”（只修了 `web/config.py`），机器人账号列表在删管理员账号后仍会挂一个无凭据的死 DEFAULT。本地树此前已修（`_build_profiles()` 只在 DEFAULT 有真实凭据时收录 + `effective_default_profile()` 回落规则 + 回归测试），本版随 2.29.0 一起发出；`effective_default_profile` 回退逻辑与零账号保留占位符的例外均未动。
+
+### L15：移出组 / 删 Policy / 删组（新功能）
+- OCI 层（`oci/iam.py`）新增封装：`remove_user_from_group()`、`delete_policy()`、`delete_group()`，以及选目标用的 `list_groups()`、`list_policies()`、`list_user_groups()`；授权动作新增 `remove_from_group` / `delete_policy` / `delete_group`（`oci/iam_authz.py`，删 Policy/删组只在 super_admin 允许集里，移出组对 IAM 低权管理员开放普通组，Administrators 组只允许 super_admin 动）。
+- 移出组保护（与加组对称）：受保护目标拒绝；目标组是 Administrators 时做最后管理员检查（查不到拒绝，不按“不是最后管理员”放行）与“不能移出自己”检查；组名先解析再授权（只传 group_id 也绕不过管理员组限制）；tenancy 解析不到时拒绝。
+- 删组保护：Administrators 组永远不许在 M_Bot 里删；非空组拒绝（须先逐个移出成员）；成员查不到时拒绝；组不存在拒绝。删 Policy：删前先查租户下确有该 Policy，super_admin 专用。
+- Web 路由（`web/routes/iam.py`，super_admin 专用入口均需 reauth + 记审计日志，demo 模式下 /api/iam 整段前缀已被中间件拦截）：`GET /api/iam/groups`、`GET /api/iam/policies`、`GET /api/iam/users/{user_id}/groups`、`DELETE /api/iam/users/{user_id}/groups/{group_id}`（锁内最后一次重查受保护状态，禁移当前 API 用户出 Administrators 组）、`DELETE /api/iam/policies/{policy_id}`、`DELETE /api/iam/groups/{group_id}`。
+- 机器人端：用户详情页加“👥 移出组”（列出所在组 → 选组 → 二次确认执行，确认前重查最后管理员）；云账户列表加“👥 组管理（删组）”与“📜 策略管理（删 Policy）”（仅 super_admin 渲染，点某项 → 二次确认执行）。确认执行层全部重新鉴权 + 重查，核心函数内部还有最后一道检查。
+- 钉死版本升到 v2.29.0（install.sh / deploy.sh / client_ops.py 的 `MBOT_PINNED_TAG` 默认值与 VERSION、README 顶部同步改；`MBOT_PINNED_COMMIT` 仍留空，待推送打 tag 后填）。
+
 ## [2.28.0] - 2026-11-30
 
 本版含三部分：死 DEFAULT 占位修补（原 2.27.1，未单独推）、第五份独立安全审计全修（6 高危 + 16 中危 + 15 低危）、IP 管理 IPv6 开关新功能 + 实例侧脚本跨发行版。
