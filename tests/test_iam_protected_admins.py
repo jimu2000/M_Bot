@@ -29,6 +29,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from oci.iam_authz import IamAuthorizationError, authorize_iam_action
+from tgbot.confirm import confirm_target_tail, register_pending_confirm
 from oci.iam_roles import (
     ROLE_BOT_API,
     ROLE_IAM_ADMIN,
@@ -1171,6 +1172,9 @@ class ProtectedIamBotTestCase(unittest.IsolatedAsyncioTestCase):
         set_role(LOW_PRIV, "iam_admin", path=self._roles_path)
         update = _make_update(callback_data="c:deluser:1")
         context = self._iam_context()
+        # v2.29.1 M1 新契约：删除确认须先登记 nonce 并带目标尾码，
+        # 否则 handle_confirm 直接拒绝（下面三处 deluser 测试同理）。
+        register_pending_confirm(context, "deluser", "1", ORDINARY)
         with patch.object(self.he, "is_last_admin",
                           return_value=False), \
              patch.object(self.he, "delete_user",
@@ -1180,7 +1184,8 @@ class ProtectedIamBotTestCase(unittest.IsolatedAsyncioTestCase):
                                        [u for u in FAKE_USERS_BOT
                                         if u["id"] != ORDINARY]]):
             handled = await self.he.handle_confirm(
-                "deluser", "1", update, context)
+                "deluser", "1", update, context,
+                confirm_tail=confirm_target_tail(ORDINARY))
         self.assertTrue(handled)
         mock_delete.assert_not_called()
         self.assertIn("已不存在", _reply_text_of(update))
@@ -1191,6 +1196,7 @@ class ProtectedIamBotTestCase(unittest.IsolatedAsyncioTestCase):
         set_role(LOW_PRIV, "iam_admin", path=self._roles_path)
         update = _make_update(callback_data="c:deluser:1")
         context = self._iam_context()
+        register_pending_confirm(context, "deluser", "1", ORDINARY)
         with patch.object(self.he, "is_last_admin",
                           return_value=False), \
              patch.object(self.he, "delete_user",
@@ -1200,7 +1206,8 @@ class ProtectedIamBotTestCase(unittest.IsolatedAsyncioTestCase):
              patch.object(self.he, "_is_protected_target",
                           side_effect=[False, False, True]):
             handled = await self.he.handle_confirm(
-                "deluser", "1", update, context)
+                "deluser", "1", update, context,
+                confirm_tail=confirm_target_tail(ORDINARY))
         self.assertTrue(handled)
         mock_delete.assert_not_called()
         self.assertIn("受保护", _reply_text_of(update))
@@ -1221,12 +1228,14 @@ class ProtectedIamBotTestCase(unittest.IsolatedAsyncioTestCase):
     async def test_confirm_deluser_blocked_for_protected(self):
         update = _make_update(callback_data="c:deluser:0")
         context = self._iam_context()
+        register_pending_confirm(context, "deluser", "0", PROTECTED)
         with patch.object(self.he, "is_last_admin",
                           return_value=False), \
              patch.object(self.he, "delete_user",
                           return_value=None) as mock_delete:
             handled = await self.he.handle_confirm(
-                "deluser", "0", update, context)
+                "deluser", "0", update, context,
+                confirm_tail=confirm_target_tail(PROTECTED))
         self.assertTrue(handled)
         mock_delete.assert_not_called()
         self.assertIn("受保护", _reply_text_of(update))
@@ -1238,6 +1247,7 @@ class ProtectedIamBotTestCase(unittest.IsolatedAsyncioTestCase):
         set_role(LOW_PRIV, "iam_admin", path=self._roles_path)
         update = _make_update(callback_data="c:deluser:1")
         context = self._iam_context()
+        register_pending_confirm(context, "deluser", "1", ORDINARY)
         with patch.object(self.he, "is_last_admin",
                           return_value=False), \
              patch.object(self.he, "delete_user",
@@ -1245,7 +1255,8 @@ class ProtectedIamBotTestCase(unittest.IsolatedAsyncioTestCase):
              patch.object(self.he, "list_users",
                           return_value=list(FAKE_USERS_BOT)):
             handled = await self.he.handle_confirm(
-                "deluser", "1", update, context)
+                "deluser", "1", update, context,
+                confirm_tail=confirm_target_tail(ORDINARY))
         self.assertTrue(handled)
         mock_delete.assert_called_once()
         self.assertIn("已删除", _reply_text_of(update))

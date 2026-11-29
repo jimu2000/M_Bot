@@ -103,8 +103,12 @@ async def _dispatch_extra(item, update, context):
     return handled is not False
 
 
-async def _handle_confirm_extra(action, idx, update, context):
-    """转发二次确认给 handlers_extra.handle_confirm，同上。"""
+async def _handle_confirm_extra(action, idx, update, context, tail=None):
+    """转发二次确认给 handlers_extra.handle_confirm，同上。
+
+    tail 是确认按钮里带的目标尾码（M1，`c:<action>:<idx>:<tail>`）；
+    无尾码的旧回调传 None（handle_confirm 收到 None 时按旧格式处理）。
+    """
     try:
         from tgbot import handlers_extra
     except ImportError:
@@ -114,7 +118,10 @@ async def _handle_confirm_extra(action, idx, update, context):
     if confirm is None:
         logger.warning("handlers_extra 缺少 handle_confirm，确认 %r 未处理", action)
         return False
-    handled = await confirm(action, idx, update, context)
+    if tail:
+        handled = await confirm(action, idx, update, context, tail)
+    else:
+        handled = await confirm(action, idx, update, context)
     return handled is not False
 
 
@@ -738,15 +745,26 @@ async def confirm_callback(update: Update,
     parts = (query.data or "").split(":")
     action = parts[1] if len(parts) >= 2 else ""
     idx = parts[2] if len(parts) >= 3 else ""
+    # M1：确认按钮可能带目标尾码 `c:<action>:<idx>:<tail>`。
+    tail = parts[3] if len(parts) >= 4 else None
     lang = lang_of(update, context)
 
     if action not in ("start", "stop", "restart", "terminate"):
-        if not await _handle_confirm_extra(action, idx, update, context):
-            await menu_tracker.safe_edit(query, 
+        if not await _handle_confirm_extra(action, idx, update, context,
+                                           tail=tail):
+            await menu_tracker.safe_edit(query,
                 bot_i18n.t(lang, "common.not_implemented"),
                 reply_markup=back_to_oracle_keyboard(lang=lang))
         return
 
+    # L4：演示模式下实例启停/终止直接拒绝（不调 OCI、不改真实状态）。
+    from tgbot import config as bot_config
+    blocked = bot_config.demo_write_blocked(action)
+    if blocked is not None:
+        await menu_tracker.safe_edit(
+            query, blocked,
+            reply_markup=back_to_oracle_keyboard(lang=lang))
+        return
     inst = resolve_instance(context, idx)
     if inst is None:
         await menu_tracker.safe_edit(query, 

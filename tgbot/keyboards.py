@@ -398,17 +398,23 @@ def batch_action_keyboard(lang="zh"):
     ])
 
 
-def confirm_keyboard(action, idx, confirm_text=None, lang="zh"):
+def confirm_keyboard(action, idx, confirm_text=None, lang="zh",
+                     target_id=None):
     """危险操作二次确认键盘。
 
     action: start/stop/restart/terminate/changeip/resize/delete 等；
     idx: instances（或 volumes）列表下标。
+    target_id（M1）：要操作的目标稳定标识（OCID / 指纹）；传了则
+    确认按钮带目标尾码 `c:<action>:<idx>:<tail>`，执行时与发起时
+    登记的完整目标校验（见 tgbot/confirm.py）；不传保持旧格式。
     """
     if confirm_text is None:
         confirm_text = bot_i18n.t(lang, "common.confirm")
+    from tgbot.confirm import build_confirm_callback
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(confirm_text,
-                              callback_data=f"c:{action}:{idx}")],
+                              callback_data=build_confirm_callback(
+                                  action, idx, target_id))],
         [InlineKeyboardButton(bot_i18n.t(lang, "common.cancel_button"),
                               callback_data="x")],
     ])

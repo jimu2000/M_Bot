@@ -292,31 +292,44 @@ def add_user_to_group(cli, user_id, group_id, group_name=None,
 
     保护（P0）：
       - 目标用户是受保护账号时拒绝（任何组都不行）；
-      - 先走统一授权 authorize_iam_action（动作 add_to_group）：
+      - 先按组 OCID 向 OCI 解析真实组名再授权（F1，v2.29.1）：
+        传入的 group_name 只作比对，与 OCI 真实组名不一致时直接
+        拒绝；授权与管理员组守卫一律用解析出的真实组名，不用传入名
+        （否则谎报 group_name 就能把 Administrators 组伪装成普通组
+        绕过 super_admin 限制）。没传 group_name 且给了 tenancy_id
+        时同样按组 OCID 查名字；两者都没给且名单非空时无法确认
+        目标组，为安全拒绝。
+      - 统一授权 authorize_iam_action（动作 add_to_group）：
         只读与 Bot API 角色不能加组（任何组都不行）；目标组是
         Administrators 时只有超级管理员可以加人（防自我提权）。
-      - group_name 传了就直接用；没传且给了 tenancy_id 时按组 OCID
-        查名字；两者都没给且名单非空时无法确认目标组，为安全拒绝。
     """
+    # 组名必须先确认再授权：tenancy_id 可用时一律向 OCI 查真实组名，
+    # 传入名只作比对（不一致时 _resolve_group_name 直接拒绝）；
+    # tenancy_id 没给时按 profile 试着解析租户再查；仍查不到时
+    # 退回传入名（旧行为，调用方没给 tenancy 就没法核对）。
+    resolved_name = _resolve_group_name(cli, tenancy_id, group_id,
+                                        group_name)
+    resolved_tenancy = tenancy_id
+    if resolved_name is None and tenancy_id is None and profile:
+        resolved_tenancy = get_profile_tenancy_id(profile)
+        if resolved_tenancy:
+            resolved_name = _resolve_group_name(cli, resolved_tenancy,
+                                                group_id, group_name)
+    if resolved_name is None and resolved_tenancy:
+        # tenancy 能解析但组名确认不了（组不存在或组列表查询失败）：
+        # 不按普通组放行——不知道目标组是不是 Administrators 就没法
+        # 在授权里卡 super_admin 限制（与移出组同款 fail-closed）。
+        raise ValueError(
+            "无法确认目标组（租户下找不到该组，或组列表查询失败），"
+            "已拒绝加组。")
     _authorize_core(caller_ocid, ACTION_ADD_TO_GROUP, user_id, profile,
-                    group_name=group_name,
-                    is_admin_group=(group_name == ADMIN_GROUP_NAME
-                                    if isinstance(group_name, str)
-                                    else False),
+                    group_name=resolved_name,
+                    is_admin_group=(resolved_name == ADMIN_GROUP_NAME),
                     protected_ocids=protected_ocids, roles=roles)
     _guard_target_not_protected(user_id, protected_ocids)
     ocids = (protected_ocids if protected_ocids is not None
              else load_protected_admin_ocids())
     if ocids:
-        resolved_name = group_name
-        if resolved_name is None and tenancy_id:
-            try:
-                groups = cli.sdk_list_groups(tenancy_id) or []
-            except Exception:  # noqa: BLE001 - 查不到组名时 fail closed
-                groups = []
-            match = next((g for g in groups if g.get("id") == group_id),
-                         None)
-            resolved_name = match.get("name") if match else None
         if resolved_name is None:
             raise ProtectedAdminError(
                 "无法确认目标组是否为 Administrators 组（名单非空时不"
@@ -328,17 +341,36 @@ def add_user_to_group(cli, user_id, group_id, group_name=None,
 
 
 def _resolve_group_name(cli, tenancy_id, group_id, group_name=None):
-    """按组 OCID 查组名（没传 group_name 时用）；查不到返回 None。"""
-    if isinstance(group_name, str) and group_name.strip():
-        return group_name.strip()
+    """按组 OCID 向 OCI 查真实组名（F1，v2.29.1）。
+
+    tenancy_id 可用时一律以 OCI 返回的组名为准：调用方传入的
+    group_name 只作比对——与 OCI 真实组名不一致时直接拒绝
+    （ValueError），绝不静默覆盖、也不拿传入名去做授权判定
+    （否则传 group_id=Administrators OCID + group_name="Developers"
+    就能把管理员组伪装成普通组，绕过 super_admin 限制）。
+    tenancy_id 不可用时无法向 OCI 核对，退回旧行为（用传入名；
+    没传则返回 None，由调用方 fail-closed）；组查不到 / 查询失败
+    时返回 None。
+    """
+    claimed = (group_name.strip()
+               if isinstance(group_name, str) and group_name.strip()
+               else None)
     if not tenancy_id:
-        return None
+        return claimed
     try:
         groups = cli.sdk_list_groups(tenancy_id) or []
     except Exception:  # noqa: BLE001 - 查不到组名时返回 None，调用方 fail-closed
         return None
     match = next((g for g in groups if g.get("id") == group_id), None)
-    return match.get("name") if match else None
+    real_name = match.get("name") if match else None
+    if real_name is None:
+        return None
+    if claimed is not None and claimed != real_name:
+        raise ValueError(
+            "传入的组名（%s）与 OCI 上该组的真实组名（%s）不一致，"
+            "已拒绝操作；组名以 OCI 为准，请不要手动传 group_name。"
+            % (claimed, real_name))
+    return real_name
 
 
 def list_groups(cli, tenancy_id, caller_ocid=None, protected_ocids=None,
@@ -403,6 +435,9 @@ def remove_user_from_group(cli, user_id, group_id, group_name=None,
         请去 OCI 控制台操作）。
     group_name 没传且给了 tenancy_id 时按组 OCID 查名字；两者都
     没给且名单非空时无法确认目标组，为安全拒绝（与加组同款）。
+    F1（v2.29.1）：tenancy_id 可用时传入的 group_name 只作比对，
+    与 OCI 真实组名不一致时 _resolve_group_name 直接拒绝，绝不
+    拿传入名做授权判定。
     """
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
@@ -496,6 +531,16 @@ def delete_group(cli, tenancy_id, group_id, caller_ocid=None,
         管理员组，删了等于拆掉整个管理面；请去 OCI 控制台操作）；
       - 组里还有成员时拒绝（先把成员逐个移出再删组）；
       - 组成员查不到 / 组查不到时拒绝，不按“空组”放行。
+    并发说明（v2.29.1 F4）：本函数“查成员为空 -> 删除”是查后删，
+    与 OCI 服务端之间仍有窗口；但 OCI 服务端本身拒绝删除非空组
+    （已核实：OCI CLI 文档 `oci iam group delete` 写明 "The group
+    must be empty."，OCI 控制台《Managing Groups》同样写明 "You
+    can delete a group, but only if the group is empty."），所以窗口
+    最坏的结果只是 OCI 拒绝本次删除，绝不会把检查通过后新加了成员
+    的组删掉；本函数的成员检查是纵深防御（提前给中文提示、避免把
+    OCI 报错原样透给前端）。Web 路由层另用 _DELETE_USER_LOCK
+    （跨进程锁）把“删组 / 删 Policy”与“删用户 / 移出组”串行化，
+    避免同一面板的并发请求互相干扰。
     """
     if not group_id or not isinstance(group_id, str):
         raise ValueError("group_id 不能为空")

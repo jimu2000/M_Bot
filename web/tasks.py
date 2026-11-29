@@ -21,8 +21,6 @@ import hmac
 import json
 import logging
 import os
-import secrets
-import tempfile
 import threading
 import time
 from datetime import datetime
@@ -101,85 +99,18 @@ logger = logging.getLogger(__name__)
 # 镜像/子网 OCID 与抢机参数，任何能写 tasks.json 的一方改了它，面板
 # 重启后就会按篡改后的规格建机。所以写盘时 HMAC-SHA256 签名，启动/
 # 恢复时验签，验签失败拒绝执行并记告警日志，绝不静默执行。
-# 验签接口约定：tgbot.task_store 应提供同名 sign_grab_spec /
-# verify_grab_spec（Bot 组负责，签名密钥与本模块同一份文件）；
-# 在 Bot 组提供之前，本模块用下面的本地实现（密钥文件
-# DATA_DIR/.grab_spec_key，0600，首次使用时生成并持久化，重启后
-# 仍有效——用 SESSION_SECRET 做密钥会在密钥轮换/重启后使旧签名失效）。
-# 本地函数与 tgbot.task_store 的同名函数签名一致（spec 字典进出），
-# Bot 组接管时只需把这里的 import 换成 from tgbot.task_store import。
+# L1（2026-11-30 审计修补）：本模块不再维护本地实现，直接复用
+# tgbot.task_store 的 sign_grab_spec / verify_grab_spec（同一份
+# 密钥文件 DATA_DIR/.grab_spec_key，0600）；密钥写失败时抛错，
+# 不再退回进程内临时密钥（旧行为会让当次签出的规格重启后验签失败，
+# 且两边可能用不同密钥互相验不过）。_grab_spec_key 保留为
+# task_store._load_signing_key 的别名（计划签名与旧测试仍用它）。
+from tgbot.task_store import (
+    _load_signing_key as _grab_spec_key,
+    sign_grab_spec,
+    verify_grab_spec,
+)
 _GRAB_SPEC_KEY_FILE = ".grab_spec_key"
-
-
-def _grab_spec_key():
-    """grab_spec 签名密钥（DATA_DIR/.grab_spec_key，0600，持久化）。
-
-    文件不存在时生成 32 字节随机密钥并原子写盘（0600）；既存文件
-    读后统一收紧到 0600（L2：旧的 0644 文件不再长期留着）；读不到/
-    写失败时退回进程内随机密钥（当次有效，重启后旧签名失效，
-    恢复时按验签失败处理——fail closed）。
-    """
-    path = os.path.join(config.DATA_DIR, _GRAB_SPEC_KEY_FILE)
-    try:
-        with open(path, "rb") as handle:
-            key = handle.read()
-        if len(key) >= 16:
-            # L2：既存密钥文件也要收紧到 0600（旧文件可能是 0644
-            # 写盘的，读后统一收紧；收紧失败只记日志，不影响使用）。
-            try:
-                os.chmod(path, 0o600)
-            except OSError:
-                logger.warning("签名密钥文件 %s 权限收紧到 0600 失败",
-                               _GRAB_SPEC_KEY_FILE)
-            return key
-    except OSError:
-        pass
-    key = secrets.token_bytes(32)
-    try:
-        os.makedirs(config.DATA_DIR, exist_ok=True)
-        fd, tmp_path = tempfile.mkstemp(
-            dir=config.DATA_DIR, prefix=".grab-spec-key-")
-        try:
-            with os.fdopen(fd, "wb") as handle:
-                handle.write(key)
-            os.replace(tmp_path, path)
-            os.chmod(path, 0o600)
-        except BaseException:
-            if os.path.exists(tmp_path):
-                os.unlink(tmp_path)
-            raise
-    except OSError:
-        pass
-    return key
-
-
-def _grab_spec_signature(spec):
-    """算一条 grab_spec 的签名（不含 signature 字段本身的规范 JSON）。"""
-    payload = {k: v for k, v in (spec or {}).items() if k != "signature"}
-    canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True,
-                           separators=(",", ":"))
-    return hmac.new(_grab_spec_key(), canonical.encode("utf-8"),
-                    hashlib.sha256).hexdigest()
-
-
-def sign_grab_spec(spec):
-    """给 grab_spec 写签名（原地写 spec["signature"]，返回同一字典）。"""
-    spec["signature"] = _grab_spec_signature(spec)
-    return spec
-
-
-def verify_grab_spec(spec):
-    """验一条 grab_spec 的签名：通过返回 True，否则 False。
-
-    无签名、签名不是字符串、内容被改过都返回 False（fail closed）。
-    """
-    if not isinstance(spec, dict):
-        return False
-    signature = spec.get("signature")
-    if not isinstance(signature, str) or not signature:
-        return False
-    expected = _grab_spec_signature(spec)
-    return hmac.compare_digest(expected, signature)
 
 
 # ---------------- grabber_plans.json HMAC 签名（M9，2026-11-30 审计） ----------------

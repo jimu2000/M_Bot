@@ -260,17 +260,30 @@ def _run_ssh_command(client, command, timeout=30):
     return out, err
 
 
+def _parse_os_release_fields(text):
+    """解析 /etc/os-release 文本，返回 {键: 值}（值去引号）。
+
+    /etc/os-release 里 VERSION_ID 可能是 13（不带引号）也可能是
+    "13"（带引号），两种写法都要认；不要用子串匹配（如
+    '"VERSION_ID=\\"13\\"" in out'），否则不带引号的写法会被误判
+    为不是 Debian 13。_is_debian13 与 verify_password_login 共用
+    这一份解析逻辑（L3）。
+    """
+    fields = {}
+    for line in text.splitlines():
+        if "=" in line:
+            key, _, value = line.partition("=")
+            fields[key.strip()] = value.strip().strip('"').strip("'")
+    return fields
+
+
 def _is_debian13(client):
     """检查实例系统是否为 Debian 13（读 /etc/os-release）。"""
     try:
         out, _ = _run_ssh_command(client, "cat /etc/os-release")
     except Exception:  # noqa: BLE001 - 读不到按没装好处理
         return False
-    fields = {}
-    for line in out.splitlines():
-        if "=" in line:
-            key, _, value = line.partition("=")
-            fields[key.strip()] = value.strip().strip('"')
+    fields = _parse_os_release_fields(out)
     return fields.get("ID") == "debian" and fields.get("VERSION_ID") == "13"
 
 
@@ -552,7 +565,9 @@ def verify_password_login(public_ip, password, port=DD_SSH_PORT,
         return False, f"读实例状态失败：{exc}"
     finally:
         client.close()
-    ok = ("ID=debian" in out and "VERSION_ID=\"13\"" in out
+    fields = _parse_os_release_fields(out)
+    ok = (fields.get("ID") == "debian"
+          and fields.get("VERSION_ID") == "13"
           and "active" in out)
     if require_dropin:
         ok = ok and "PasswordAuthentication yes" in out

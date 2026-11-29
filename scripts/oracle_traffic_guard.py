@@ -12,7 +12,9 @@ vnstat / ip -s link 双保险统计 + 公网IP与地理位置解析 + 阶梯预�
 
 阻断模式只认 iptables：无 iptables 的机器上熔断拒绝生效（fail-closed，
 记日志、不写熔断状态、不谎报已熔断），不静默假装——见 ensure_chain /
-trip_circuit_breaker。nft 原生后端暂无（见回报缺口清单）。
+trip_circuit_breaker。nft 原生后端暂无（见回报缺口清单）。启动时
+（check/test）先明确要求 iptables：缺失时写清告警并记日志
+（warn_if_no_iptables，L5）。
 
 SSH 端口自动识别（sshd 实际监听端口 > sshd -T > sshd_config/drop-in > 22），不用手填；
 Bark 配置从环境变量或 /root/.traffic_guard_bark 读，不写进这个文件。
@@ -404,6 +406,21 @@ def firewall_backend():
     return "iptables" if shutil.which("iptables") else None
 
 
+def warn_if_no_iptables():
+    """启动时明确要求 iptables（L5）：熔断后端只有 iptables，没有
+    nft 原生后端（补 nft 后端工作量大，本次不做）；缺失时写清告警并
+    记日志（fail-closed：超限时不会断网，只记日志）。返回 iptables
+    是否可用。check_traffic（每 10 分钟 cron）与 test（DD 安装后
+    的自检）入口都先调它。
+    """
+    if firewall_backend() is not None:
+        return True
+    log_msg("警告：未找到 iptables，熔断后端不可用（fail-closed：超限"
+            "时不会断网，只记日志）；请安装 iptables（Debian/Ubuntu："
+            "apt-get install -y iptables），nft 原生后端暂无。")
+    return False
+
+
 def ensure_chain():
     """建 TRAFFIC_GUARD 链并挂到 OUTPUT，返回链是否可用。
 
@@ -620,8 +637,11 @@ def reset_rate_limit():
 # ==================== 主检查逻辑 ====================
 
 def check_traffic():
-    # v4 链不可用时不触发 trip（trip 里也会拒绝，但这里先拦，避免
-    # 每 10 分钟重复记“已超限”却无动作；v6 链失败不拦，v4 照常熔断）。
+    # 启动时先明确要求 iptables（L5）：缺失时写清告警并记日志，见
+    # warn_if_no_iptables；v4 链不可用时不触发 trip（trip 里也会拒绝，
+    # 但这里先拦，避免每 10 分钟重复记“已超限”却无动作；v6 链失败不拦，
+    # v4 照常熔断）。
+    warn_if_no_iptables()
     chain_ok = ensure_chain()
     ensure_chain6()
     monthly_tx_bytes = get_monthly_tx_bytes()
@@ -692,6 +712,7 @@ if __name__ == "__main__":
     if action == "status":
         show_status()
     elif action == "test":
+        warn_if_no_iptables()
         print("正在获取 IP 与地理位置并发送测试推送...")
         ip_info, geo_result = get_ip_and_geo()
         current_flow = get_monthly_tx_bytes() / (1024**3)

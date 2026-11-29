@@ -66,8 +66,10 @@ OCI 配置文件读（get_profile_tenancy_id），读不到时回落 compartment
 下载/复制，页面刷新即失效。
 """
 
+import fcntl
 import json
 import logging
+import os
 import threading
 
 from fastapi import APIRouter, Depends, Query
@@ -136,10 +138,11 @@ from oci.iam_profile_binding import (
     server_bound_profile,
 )
 from oci.iam_roles import (
+    ROLES,
+    ROLES_STATUS_CORRUPT,
     ROLE_LABELS,
     ROLE_SUPER_ADMIN,
-    ROLES,
-    load_roles,
+    load_roles_with_status,
     resolve_actor_role,
     set_role,
 )
@@ -165,13 +168,70 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# 删除临界区锁（v2.27.2 L13 TOCTOU）：Web 删除的“受保护重查 /
-# is_last_admin / 实际删除”三步收进同一把进程内锁，删除前在
-# 锁内最后一次原子重查并以该结果为准，重查与删除之间不再有
-# 窗口可被本进程的并发请求利用。注意：面板以多 worker 运行，
-# 跨进程仍有残留窗口（另一 worker 的并发删除不受这把锁约束），
-# 最后一道防线是 oci/iam.delete_user() 核心函数内部的再检查。
-_DELETE_USER_LOCK = threading.Lock()
+# 删除临界区锁（v2.27.2 L13 TOCTOU，v2.29.1 F5 改为跨进程锁）：
+# Web 删除的“受保护重查 / is_last_admin / 实际删除”三步收进同一把
+# 锁，删除前在锁内最后一次原子重查并以该结果为准，重查与删除之间
+# 不再有窗口可被本进程的并发请求利用。
+#
+# F5：旧的 threading.Lock 只在进程内有效，面板以多 worker 运行，
+# 跨进程仍有残留窗口（另一 worker 的并发删除不受这把锁约束）。
+# 现改为进程内线程锁 + 跨进程 fcntl.flock 组合锁（与
+# tgbot/instance_credentials.py 的 _locked、web/security.py 的
+# atomic_write_json 同款模式）：锁文件为 <DATA_DIR>/iam_delete.lock
+# （0600，永久保留不删除——删锁文件会破坏其他进程正持有的 flock；
+# 锁文件本身不含任何数据）。顺序：先拿进程内线程锁（避免同一进程
+# 内 flock 重入的语义坑），再拿 flock；释放时反向。锁文件打不开 /
+# 加锁失败时直接抛错（fail-closed：拿不到锁就不删，调用方按失败处理）。
+# 最后一道防线仍是 oci/iam.delete_user() 核心函数内部的再检查。
+class _CrossProcessDeleteLock:
+    """删除临界区跨进程锁：threading.Lock + fcntl.flock。"""
+
+    def __init__(self, filename="iam_delete.lock"):
+        self._thread_lock = threading.Lock()
+        self._filename = filename
+        self._lock_file = None
+
+    def _lock_path(self):
+        """flock 锁文件路径（随 config.DATA_DIR 走，测试 patch 生效）。"""
+        return os.path.join(config.DATA_DIR, self._filename)
+
+    def __enter__(self):
+        self._thread_lock.acquire()
+        try:
+            path = self._lock_path()
+            parent = os.path.dirname(path)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            lock_file = open(path, "a+", encoding="utf-8")
+            try:
+                try:
+                    os.chmod(path, 0o600)
+                except OSError as exc:
+                    logger.warning("删除锁文件权限收紧失败：%s", exc)
+                fcntl.flock(lock_file, fcntl.LOCK_EX)
+            except BaseException:
+                lock_file.close()
+                raise
+            self._lock_file = lock_file
+        except BaseException:
+            self._thread_lock.release()
+            raise
+        return self
+
+    def __exit__(self, *exc_info):
+        try:
+            if self._lock_file is not None:
+                try:
+                    fcntl.flock(self._lock_file, fcntl.LOCK_UN)
+                finally:
+                    self._lock_file.close()
+                    self._lock_file = None
+        finally:
+            self._thread_lock.release()
+        return False
+
+
+_DELETE_USER_LOCK = _CrossProcessDeleteLock()
 
 
 def _translate_oci_message(code, msg):
@@ -751,9 +811,10 @@ def delete_iam_user(user_id: str, profile: str = Query(""),
       5. is_last_admin()：查询失败/超时/组信息不全时抛错 -> 拒绝，
          绝不按“不是最后管理员”放行；
       6. 删前再查一次目标是否受保护（防两次查询之间被加进名单）。
-    L13：上面 4、5、6 与实际删除收进同一把进程内锁
-    （_DELETE_USER_LOCK），删除前在锁内最后一次原子重查并以
-    该结果为准；跨进程仍有残留窗口（多 worker），见锁上注释。
+    L13：上面 4、5、6 与实际删除收进同一把跨进程锁
+    （_DELETE_USER_LOCK，v2.29.1 F5：进程内线程锁 + fcntl.flock，
+    多 worker 下也串行），删除前在锁内最后一次原子重查并以
+    该结果为准；重查与删除之间无窗口。
     M1：上面 4、5 两项 delete_user() 核心函数内部也会再做一次
     （最后一道不可绕过的检查）；入口层保留作为纵深防御。
     """
@@ -1037,6 +1098,8 @@ def update_iam_user(user_id: str, body: UpdateUserBody,
 class AddToGroupBody(BaseModel):
     profile: str = ""
     group_id: str = ""
+    # F1（v2.29.1）：group_name 只保留字段兼容旧前端，路由层不再
+    # 信任它——真实组名一律按 group_id 向 OCI 查。
     group_name: str = ""
 
 
@@ -1049,23 +1112,40 @@ def add_iam_user_to_group(user_id: str, body: AddToGroupBody,
     统一授权 add_to_group：只读与 Bot API 角色不能加组；目标组是
     Administrators 时只有超级管理员可以加人（防自我提权），且当前
     profile 必须是管理员 profile。目标是受保护账号时任何组都不行。
+    F1（v2.29.1）：请求体里的 group_name 不再被信任（只保留字段
+    兼容旧前端）——授权、能力分支与核心调用一律用服务端按 group_id
+    向 OCI 查出的真实组名；核心函数里还会按组 OCID 再核对一次。
     """
     group_id = (body.group_id or "").strip()
-    group_name = (body.group_name or "").strip()
     if not group_id:
         return error_response("group_id 不能为空", 400)
     denied = _protected_target_error(user_id)
     if denied is not None:
         return denied
-    denied = _authorize_or_error(body.profile, ACTION_ADD_TO_GROUP,
-                                 user_id, group_name=group_name or None,
-                                 is_admin_group=(
-                                     group_name == "Administrators"))
+    data_profile, denied = _data_profile(body.profile)
     if denied is not None:
         return denied
     try:
-        cli, tenancy_id = _iam_cli(body.profile)
-        if group_name == "Administrators":
+        cli, tenancy_id = _iam_cli(data_profile)
+        groups = list_groups(cli, tenancy_id)
+        match = next((g for g in groups if g.get("id") == group_id),
+                     None)
+        if match is None:
+            return error_response("租户下找不到该组", 400)
+        resolved_name = (match.get("name") or "").strip()
+    except ValueError as exc:
+        return error_response(str(exc) or "加组失败", 400)
+    except Exception as exc:  # noqa: BLE001
+        return error_response(f"加组失败：{_oci_short_message(exc)}",
+                              oci_status(exc))
+    denied = _authorize_or_error(body.profile, ACTION_ADD_TO_GROUP,
+                                 user_id, group_name=resolved_name or None,
+                                 is_admin_group=(
+                                     resolved_name == "Administrators"))
+    if denied is not None:
+        return denied
+    try:
+        if resolved_name == "Administrators":
             denied = _admin_capability_or_error(
                 body.profile, cli, tenancy_id)
         else:
@@ -1073,8 +1153,10 @@ def add_iam_user_to_group(user_id: str, body: AddToGroupBody,
                 body.profile, cli, tenancy_id)
         if denied is not None:
             return denied
+        # 只传 group_id：group_name 传 None，核心函数按组 OCID 向
+        # OCI 再解析一次真实组名（请求传的 group_name 已丢弃）。
         add_user_to_group(cli, user_id, group_id,
-                          group_name=group_name or None,
+                          group_name=None,
                           tenancy_id=tenancy_id,
                           caller_ocid=_caller_ocid(body.profile))
     except ValueError as exc:
@@ -1083,7 +1165,7 @@ def add_iam_user_to_group(user_id: str, body: AddToGroupBody,
         return error_response(f"加组失败：{_oci_short_message(exc)}",
                               oci_status(exc))
     return {"ok": True, "user_id": user_id, "group_id": group_id,
-            "group_name": group_name or None}
+            "group_name": resolved_name or None}
 
 
 @router.get("/api/iam/groups")
@@ -1170,31 +1252,43 @@ def remove_iam_user_from_group(user_id: str, group_id: str,
     授权与加组对称：IAM 低权管理员可移出普通组；目标组是
     Administrators 时只有超级管理员（防自我提权/破坏管理面）。
     目标是受保护账号、最后一个管理员、或当前 API 用户自己
-    （从 Administrators 组移出）时一律拒绝。删前在进程内锁里
+    （从 Administrators 组移出）时一律拒绝。删前在跨进程锁里
     最后一次重查受保护状态与最后管理员状态（L13 同款）。
+    F1（v2.29.1）：group_name 查询参数只保留兼容旧前端，路由层
+    一律忽略、不再信任——真实组名一律按 group_id 向 OCI 查；
+    核心函数里还会按组 OCID 再核对一次。
     """
     denied = _protected_target_error(user_id)
     if denied is not None:
         return denied
-    denied = _authorize_or_error(
-        profile, ACTION_REMOVE_FROM_GROUP, user_id,
-        group_name=group_name or None,
-        is_admin_group=(group_name == "Administrators"))
+    data_profile, denied = _data_profile(profile)
     if denied is not None:
         return denied
     try:
-        cli, tenancy_id = _iam_cli(profile)
-        resolved_name = group_name.strip() or None
-        if resolved_name is None:
-            groups = list_groups(cli, tenancy_id)
-            match = next((g for g in groups
-                          if g.get("id") == group_id), None)
-            if match is None:
-                return error_response("租户下找不到该组", 400)
-            resolved_name = match.get("name") or ""
-        # 能力校验按解析出的真实组名选分支（group_name 没传时不能
-        # 先按“普通组”放过去：目标若是 Administrators，必须是
-        # 管理员 profile 才行；核心函数里还会再做一次角色校验）。
+        cli, tenancy_id = _iam_cli(data_profile)
+        # 真实组名一律按 group_id 向 OCI 查（请求传的 group_name
+        # 已丢弃）；查不到直接拒绝，不按普通组放行。
+        groups = list_groups(cli, tenancy_id)
+        match = next((g for g in groups
+                      if g.get("id") == group_id), None)
+        if match is None:
+            return error_response("租户下找不到该组", 400)
+        resolved_name = (match.get("name") or "").strip()
+    except ValueError as exc:
+        return error_response(str(exc) or "移出组失败", 400)
+    except Exception as exc:  # noqa: BLE001
+        return error_response(f"移出组失败：{_oci_short_message(exc)}",
+                              oci_status(exc))
+    denied = _authorize_or_error(
+        profile, ACTION_REMOVE_FROM_GROUP, user_id,
+        group_name=resolved_name or None,
+        is_admin_group=(resolved_name == "Administrators"))
+    if denied is not None:
+        return denied
+    try:
+        # 能力校验按解析出的真实组名选分支（目标若是
+        # Administrators，必须是管理员 profile 才行；核心函数里
+        # 还会再做一次角色校验）。
         if resolved_name == "Administrators":
             denied = _admin_capability_or_error(
                 profile, cli, tenancy_id)
@@ -1212,8 +1306,10 @@ def remove_iam_user_from_group(user_id: str, group_id: str,
                     "不能把当前账号正在使用的 API 用户移出 Administrators "
                     "组，移出后机器人会立刻失联。请先换账号或换 API 密钥。",
                     400)
+            # 只传 group_id：group_name 传 None，核心函数按组 OCID
+            # 向 OCI 再解析一次真实组名（请求传的 group_name 已丢弃）。
             remove_user_from_group(
-                cli, user_id, group_id, group_name=resolved_name,
+                cli, user_id, group_id, group_name=None,
                 tenancy_id=tenancy_id, caller_ocid=_caller_ocid(profile))
     except ValueError as exc:
         return error_response(str(exc) or "移出组失败", 400)
@@ -1232,7 +1328,11 @@ def remove_iam_user_from_group(user_id: str, group_id: str,
 def delete_iam_policy(policy_id: str, profile: str = Query(""),
                       _user: str = Depends(get_current_user),
                       _reauth: str = Depends(require_recent_auth)):
-    """删除 IAM Policy（L15，v2.29.0 新增；仅超级管理员，需 reauth，记审计日志）。"""
+    """删除 IAM Policy（L15，v2.29.0 新增；仅超级管理员，需 reauth，记审计日志）。
+
+    F4（v2.29.1）：删 Policy 与删用户 / 移出组 / 删组共用同一把
+    跨进程锁（_DELETE_USER_LOCK），避免并发删除互相干扰。
+    """
     denied = _authorize_or_error(profile, ACTION_DELETE_POLICY)
     if denied is not None:
         return denied
@@ -1241,8 +1341,9 @@ def delete_iam_policy(policy_id: str, profile: str = Query(""),
         denied = _admin_capability_or_error(profile, cli, tenancy_id)
         if denied is not None:
             return denied
-        delete_policy(cli, tenancy_id, policy_id,
-                      caller_ocid=_caller_ocid(profile))
+        with _DELETE_USER_LOCK:
+            delete_policy(cli, tenancy_id, policy_id,
+                          caller_ocid=_caller_ocid(profile))
     except ValueError as exc:
         return error_response(str(exc) or "删除 Policy 失败", 400)
     except Exception as exc:  # noqa: BLE001
@@ -1261,7 +1362,10 @@ def delete_iam_group(group_id: str, profile: str = Query(""),
     """删除 IAM 组（L15，v2.29.0 新增；仅超级管理员，需 reauth，记审计日志）。
 
     Administrators 组与非空组由 oci/iam.delete_group() 拒绝
-    （fail-closed：成员查不到时也不删）。
+    （fail-closed：成员查不到时也不删；另见 delete_group 注释：
+    OCI 服务端本身也拒绝删除非空组，本函数的成员检查是纵深防御）。
+    F4（v2.29.1）：删组与删用户 / 移出组 / 删 Policy 共用同一把
+    跨进程锁（_DELETE_USER_LOCK），避免并发删除互相干扰。
     """
     denied = _authorize_or_error(profile, ACTION_DELETE_GROUP)
     if denied is not None:
@@ -1271,8 +1375,9 @@ def delete_iam_group(group_id: str, profile: str = Query(""),
         denied = _admin_capability_or_error(profile, cli, tenancy_id)
         if denied is not None:
             return denied
-        delete_group(cli, tenancy_id, group_id,
-                     caller_ocid=_caller_ocid(profile))
+        with _DELETE_USER_LOCK:
+            delete_group(cli, tenancy_id, group_id,
+                         caller_ocid=_caller_ocid(profile))
     except ValueError as exc:
         return error_response(str(exc) or "删除组失败", 400)
     except Exception as exc:  # noqa: BLE001
@@ -1402,11 +1507,20 @@ class SetRoleBody(BaseModel):
 @router.get("/api/iam/roles")
 def list_iam_roles(_user: str = Depends(get_current_user),
                    _reauth: str = Depends(require_recent_auth)):
-    """列出服务端角色表（仅超级管理员；完整 OCID 不出，只留末 4 位）。"""
+    """列出服务端角色表（仅超级管理员；完整 OCID 不出，只留末 4 位）。
+
+    F2（v2.29.1）：角色表文件损坏时明确返回异常状态（500），绝不
+    把损坏文件读出的空表当成“没有登记任何角色”返回。
+    """
     denied = _authorize_or_error("", ACTION_MANAGE_ROLES)
     if denied is not None:
         return denied
-    roles = load_roles()
+    roles, status = load_roles_with_status()
+    if status == ROLES_STATUS_CORRUPT:
+        logger.error("列出角色表失败：IAM 角色表文件已损坏")
+        return error_response(
+            "IAM 角色表文件已损坏，无法列出角色；请检查服务端角色表"
+            "文件、修复或恢复备份后再重试。", 500)
     return {"ok": True,
             "roles": [{"ocid_suffix": ocid[-4:], "role": role,
                        "role_label": ROLE_LABELS.get(role, role)}
@@ -1439,11 +1553,23 @@ def set_iam_role(body: SetRoleBody,
         return error_response(
             "受保护的高级管理员只能是超级管理员角色，不能改成 %s。"
             % ROLE_LABELS.get(role, role), 400)
-    old_role = load_roles().get(ocid)
+    # F3（v2.29.1）：old_role 用状态感知加载的结果——角色表损坏时
+    # 不记成“未登记”（损坏时 set_role 会拒绝写盘，见下）。
+    old_roles, roles_status = load_roles_with_status()
+    old_role = (old_roles.get(ocid)
+                if roles_status != ROLES_STATUS_CORRUPT
+                else "角色表已损坏")
     try:
         set_role(ocid, role)
     except ValueError as exc:
         return error_response(str(exc), 400)
+    except OSError as exc:
+        # F3：save_roles 写盘失败（磁盘满 / 权限 / 目录丢失等）是
+        # 服务端错误，不再漏到通用异常分支当 400/未知错误返回。
+        logger.error("保存角色失败（写盘错误）：%s", exc)
+        return error_response(
+            "保存角色失败：服务端写盘错误，请检查磁盘空间与角色表"
+            "文件权限后重试。", 500)
     logger.warning("角色变更：操作者 …%s 目标 …%s 角色 %s -> %s",
                    short_ocid(_caller_ocid() or "")[1:],
                    short_ocid(ocid)[1:],

@@ -651,6 +651,12 @@ class LowPrivWebTestCase(unittest.TestCase):
         mock_upd.assert_called_once()
 
     def test_add_to_group_admin_destination_refused_for_iam_admin(self):
+        # F1（v2.29.1）：路由层不再信任请求体里的 group_name——真实
+        # 组名按 group_id 向 OCI 查，所以这里先把 Administrators 组
+        # 放进 mock 组列表；拒绝仍须来自“目标是管理员组”的授权，
+        # 而不是“找不到该组”。
+        self.cli.sdk_list_groups.return_value = [
+            {"id": FAKE_ADMIN_GROUP, "name": "Administrators"}]
         resp = self.client.post(
             f"/api/iam/users/{ORDINARY}/groups",
             json={"profile": "DEFAULT", "group_id": FAKE_ADMIN_GROUP,
@@ -658,9 +664,12 @@ class LowPrivWebTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 400)
         self.assertIn("Administrators", resp.json()["error"])
         # 普通组可以（v2.27.2 L14：调用方须在 MBOT_User_Managers
-        # 组里才算能管用户，这里把 mock 组配好）。
+        # 组里才算能管用户，这里把 mock 组配好；F1：mock 组列表里
+        # 同时要有目标组 MBOT_Billing_Readers，路由按 group_id 查
+        # 真实组名时才能找到它）。
         self.cli.sdk_list_groups.return_value = [
-            {"id": FAKE_USERMGR_GROUP, "name": "MBOT_User_Managers"}]
+            {"id": FAKE_USERMGR_GROUP, "name": "MBOT_User_Managers"},
+            {"id": FAKE_GROUP, "name": "MBOT_Billing_Readers"}]
         self.cli.sdk_list_group_users.return_value = [
             {"user-id": IAM_ADMIN}]
         with patch.object(self.iam_routes, "add_user_to_group",

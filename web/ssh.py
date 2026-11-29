@@ -40,6 +40,7 @@ Sec-WebSocket-Protocol 子协议里的会话 token、一次性票据
 
 import asyncio
 import base64
+import fcntl
 import hashlib
 import json
 import logging
@@ -52,6 +53,7 @@ import threading
 import time
 import uuid
 from collections import deque
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -396,52 +398,176 @@ def host_key_fingerprint(key):
 _PENDING_HOST_KEYS = {}
 _PENDING_HOST_KEYS_LOCK = threading.Lock()
 
+# 待确认主机密钥的共享文件（M3，2026-11-30 审计修补）：之前只存在
+# 各进程内存 dict 里，bot 进程记的面板看不到、面板记的 bot 看不到，
+# 兜底策略连记录都不调。现落盘到 DATA_DIR/pending_host_keys.json
+# （0600，带 TTL），bot 与 web 共用读写；文件是权威状态，内存
+# dict 只保留作兼容镜像（本模块内不再以它为准）。
+# 记录格式：{"<host>:<port>": {"host", "port", "key_b64", "key_type",
+# "fingerprint", "md5_fingerprint", "expires"}}，key_b64 是密钥
+# 的 SSH wire 格式（key.asbytes() 的 base64），取回时按 key_type
+# 重建 paramiko PKey。
+PENDING_HOST_KEYS_FILENAME = "pending_host_keys.json"
+
+
+def _pending_host_keys_path():
+    """共享待确认文件路径（DATA_DIR 下；测试可 patch web.ssh.DATA_DIR）。"""
+    return DATA_DIR / PENDING_HOST_KEYS_FILENAME
+
+
+def _pending_host_keys_lock_path():
+    return DATA_DIR / (PENDING_HOST_KEYS_FILENAME + ".lock")
+
+
+@contextmanager
+def _pending_host_keys_locked():
+    """跨进程文件锁（flock）：保护待确认文件的读-改-写。"""
+    lock_path = _pending_host_keys_lock_path()
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "a+", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+
+def _load_pending_host_keys_locked():
+    """读共享文件里的待确认记录（调用方需已持文件锁；过期条目丢弃）。"""
+    try:
+        data = json.loads(_pending_host_keys_path().read_text(
+            encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    now = time.time()
+    return {key: rec for key, rec in data.items()
+            if isinstance(rec, dict)
+            and isinstance(rec.get("expires"), (int, float))
+            and rec["expires"] > now}
+
+
+def _save_pending_host_keys_locked(records):
+    """原子写共享文件（mkstemp + os.replace，0600；调用方需已持文件锁）。"""
+    path = _pending_host_keys_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(dir=str(path.parent),
+                                    prefix=".pending-host-keys-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(records, handle, ensure_ascii=False, indent=2)
+        os.chmod(tmp_path, 0o600)
+        os.replace(tmp_path, str(path))
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+    os.chmod(path, 0o600)
+
+
+def _key_from_pending_record(record):
+    """按 key_type 把 key_b64 重建成 paramiko PKey；解析失败抛错。"""
+    raw = base64.b64decode(record["key_b64"])
+    key_type = record.get("key_type") or ""
+    if key_type == "ssh-rsa":
+        return paramiko.RSAKey(data=raw)
+    if key_type == "ssh-dss":
+        return paramiko.DSSKey(data=raw)
+    if key_type == "ssh-ed25519":
+        return paramiko.Ed25519Key(data=raw)
+    if key_type.startswith("ecdsa-sha2-"):
+        return paramiko.ECDSAKey(data=raw)
+    raise ValueError(f"不支持的主机密钥类型：{key_type}")
+
 
 def _record_pending_host_key(host, port, key):
-    """记一条待确认主机密钥，返回 SHA256 指纹。"""
+    """记一条待确认主机密钥，返回 SHA256 指纹（落盘共享，bot/web 共见）。"""
     fingerprint, md5 = host_key_fingerprint(key)
+    record = {
+        "host": host,
+        "port": port,
+        "key_b64": base64.b64encode(key.asbytes()).decode("ascii"),
+        "key_type": key.get_name(),
+        "fingerprint": fingerprint,
+        "md5_fingerprint": md5,
+        "expires": time.time() + PENDING_HOST_KEY_TTL_SECONDS,
+    }
     with _PENDING_HOST_KEYS_LOCK:
+        with _pending_host_keys_locked():
+            records = _load_pending_host_keys_locked()
+            records[f"{host}:{port}"] = record
+            _save_pending_host_keys_locked(records)
+        # 兼容镜像：本模块内不再以它为准，但旧调用方可能直接读它。
         _PENDING_HOST_KEYS[(host, port)] = {
             "key": key,
-            "key_type": key.get_name(),
+            "key_type": record["key_type"],
             "fingerprint": fingerprint,
             "md5_fingerprint": md5,
-            "expires": time.time() + PENDING_HOST_KEY_TTL_SECONDS,
+            "expires": record["expires"],
         }
     return fingerprint
 
 
 def _take_pending_host_key(host, port, fingerprint):
-    """取一条待确认密钥（指纹须匹配、未过期）；取走后删除（一次性）。"""
+    """取一条待确认密钥（指纹须匹配、未过期）；取走后删除（一次性）。
+
+    记录以共享文件为准；密钥重建失败时同样删除记录并返回 None
+    （fail-closed：坏记录不能确认入库）。
+    """
     with _PENDING_HOST_KEYS_LOCK:
-        record = _PENDING_HOST_KEYS.get((host, port))
-        if record is None:
+        with _pending_host_keys_locked():
+            records = _load_pending_host_keys_locked()
+            record = records.get(f"{host}:{port}")
+            if record is None:
+                return None
+            if record.get("fingerprint") != fingerprint:
+                return None
+            del records[f"{host}:{port}"]
+            _save_pending_host_keys_locked(records)
+        _PENDING_HOST_KEYS.pop((host, port), None)
+        try:
+            key = _key_from_pending_record(record)
+        except Exception as exc:  # noqa: BLE001 - 坏记录不确认入库
+            logger.warning("待确认主机密钥重建失败（%s:%s）：%s",
+                           host, port, exc)
             return None
-        if record["expires"] <= time.time():
-            del _PENDING_HOST_KEYS[(host, port)]
-            return None
-        if record["fingerprint"] != fingerprint:
-            return None
-        del _PENDING_HOST_KEYS[(host, port)]
-        return record
+        return {
+            "key": key,
+            "key_type": record["key_type"],
+            "fingerprint": record["fingerprint"],
+            "md5_fingerprint": record["md5_fingerprint"],
+            "expires": record["expires"],
+        }
 
 
 def list_pending_host_keys():
-    """列出待确认的主机密钥（不含密钥本身，只含指纹与过期时间）。"""
+    """列出待确认的主机密钥（不含密钥本身，只含指纹与过期时间）。
+
+    以共享文件为准（bot 记的面板也能看到）；过期条目读时清理。
+    """
     now = time.time()
     with _PENDING_HOST_KEYS_LOCK:
-        expired = [k for k, v in _PENDING_HOST_KEYS.items()
-                   if v["expires"] <= now]
-        for key in expired:
-            del _PENDING_HOST_KEYS[key]
+        with _pending_host_keys_locked():
+            try:
+                raw = json.loads(_pending_host_keys_path().read_text(
+                    encoding="utf-8"))
+            except (OSError, ValueError):
+                raw = {}
+            records = _load_pending_host_keys_locked()
+            # 只有确实清掉了过期条目时才回写（避免每次列举都写盘）。
+            if isinstance(raw, dict) and len(records) != len(raw):
+                _save_pending_host_keys_locked(records)
         return [{
-            "host": host,
-            "port": port,
+            "host": record["host"],
+            "port": record["port"],
             "key_type": record["key_type"],
             "fingerprint": record["fingerprint"],
             "md5_fingerprint": record["md5_fingerprint"],
             "expires_in_seconds": int(record["expires"] - now),
-        } for (host, port), record in sorted(_PENDING_HOST_KEYS.items())]
+        } for _key, record in sorted(records.items())]
 
 
 def _known_host_key_name(host, port):

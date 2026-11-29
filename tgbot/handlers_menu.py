@@ -567,7 +567,7 @@ def reset_admin_password(env_file=None, password_file=None):
 
     步骤：
       1. 生成 20 位随机密码；
-      2. 用 web.auth.hash_password 算哈希（pbkdf2_sha256，100000 次，
+      2. 用 web.auth.hash_password 算哈希（pbkdf2_sha256，600000 次，
          与面板 verify_password 配套），写进 env 文件的
          MBOT_WEB_PASSWORD_HASH（复用 web/routes/auth.py 的原子写）；
       3. 明文写进密码文件（原子写，600 权限）；

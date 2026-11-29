@@ -482,11 +482,19 @@ class TestInstallScript(unittest.TestCase):
             'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.0}"', self.text)
         self.assertNotIn("v2.26.3", self.text)
 
-    def test_pinned_commit_empty_pending_push(self):
-        # M7：MBOT_PINNED_COMMIT 仍留空（待 v2.29.0 推送打 tag 后补
-        # 真实 commit 锚点），但校验逻辑必须已就位：tag 本身也要等于它。
-        self.assertIn('MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"',
-                      self.text)
+    def test_pinned_commit_filled_with_v2_29_0_head(self):
+        # H-01（v2.29.1）：MBOT_PINNED_COMMIT 不再留空——已填 v2.29.0
+        # 的真实 head 138aac6e（2026-11-30 经 git ls-remote 核对 main
+        # 就是它）。旧名 test_pinned_commit_empty_pending_push 的“留空
+        # 等打 tag”契约已废弃：空 commit 时 tag 被移动也能通过 HEAD==
+        # tag 的单向校验，现在双向锚死。TAG 仍保持 v2.29.0（TAG 与
+        # COMMIT 必须一起动，见 install.sh 的 H-01 注释）。
+        self.assertIn(
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'
+            '138aac6ed13d12317642f0ddd2470b83dd4a2a6b}"',
+            self.text)
+        self.assertNotIn(
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"', self.text)
         verify_fn = self.text.split("verify_pinned_head() {")[1].split(
             "\n}\n")[0]
         self.assertIn('[ "$tag_head" = "$MBOT_PINNED_COMMIT" ]',
@@ -503,13 +511,25 @@ class TestInstallScript(unittest.TestCase):
         # M8：三条安装路径（初装、每日自动升级、手动升级）全部走
         # --require-hashes + requirements.lock；pip 自身钉死版本，
         # 不再无版本 --upgrade；不再有无哈希的 requirements.txt 安装。
+        # M1（v2.29.1）：旧契约里的无哈希 `"pip==$MBOT_PINNED_PIP"`
+        # 安装已废弃——pip 自身改走带哈希的 requirements-pip.lock：
+        # pip 的 --require-hashes 不认命令行 --hash（无此选项），约束
+        # 文件（-c）里的哈希也不生效，只有 -r 需求文件里的哈希才会被
+        # 校验（2026-11-30 在干净 venv 里实测确认）；三条路径都在装
+        # 依赖 lockfile 之前先装 pip lockfile。
         self.assertEqual(
             self.text.count(
                 'install --quiet --require-hashes -r '
                 '"$INSTALL_DIR/requirements.lock"'),
             3)
+        self.assertEqual(
+            self.text.count(
+                'install --quiet --require-hashes -r '
+                '"$INSTALL_DIR/requirements-pip.lock"'),
+            3)
         self.assertIn('MBOT_PINNED_PIP="26.3"', self.text)
-        self.assertIn('"pip==$MBOT_PINNED_PIP"', self.text)
+        self.assertNotIn('"pip==$MBOT_PINNED_PIP"', self.text)
+        self.assertNotIn('install --quiet "pip==', self.text)
         self.assertNotIn("install --quiet --upgrade pip", self.text)
         self.assertNotIn(
             'install --quiet -r "$INSTALL_DIR/requirements.txt"',
