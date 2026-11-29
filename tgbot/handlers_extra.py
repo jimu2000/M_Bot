@@ -156,7 +156,8 @@ from tgbot.gfw import (
 from tgbot.cpu_policy import (combined_boot_keys,
                               get_allowed_cpu_models, make_cpu_check_hook)
 from tgbot import task_store
-from tgbot.instance_credentials import (resolve_root_password,
+from tgbot.instance_credentials import (prune_credentials,
+                                       resolve_root_password,
                                        save_credential,
                                        update_credential_ip)
 from tgbot.task_store import start_cancel_watcher
@@ -262,10 +263,11 @@ from oci.iam import (
     add_user_to_group,
     create_api_key,
     create_bot_permission_user,
+    create_low_privilege_user,
     create_or_reset_ui_password,
     create_user,
-    create_user_in_admin_group,
     delete_api_key,
+    delete_mfa_device,
     delete_user,
     get_group_id_by_name,
     get_profile_api_fingerprint,
@@ -275,6 +277,41 @@ from oci.iam import (
     list_api_keys,
     update_user,
     upload_api_key,
+)
+# 统一 IAM 授权（P0 审计跟进，见 oci/iam_authz.py）：Web API、Telegram
+# 回调、确认处理全部走 authorize_iam_action；oci/iam.py 核心函数内部
+# 还有第二道校验。角色拒绝抛 IamAuthorizationError，目标是受保护
+# 账号时抛 ProtectedAdminError（都是 ValueError 子类）。
+from oci.iam_auth import (
+    ADMIN_PROFILE_REQUIRED_TEXT,
+    detect_profile_capability,
+)
+from oci.iam_authz import (
+    ACTION_CREATE_ADMIN,
+    ACTION_CREATE_API_KEY,
+    ACTION_CREATE_BOT_USER,
+    ACTION_CREATE_LOW_PRIV_USER,
+    ACTION_CREATE_USER,
+    ACTION_DELETE_API_KEY,
+    ACTION_DELETE_MFA,
+    ACTION_DELETE_USER,
+    ACTION_LIST_API_KEYS,
+    ACTION_LIST_USERS,
+    ACTION_RESET_PASSWORD,
+    ACTION_UPDATE_USER,
+    ACTION_UPLOAD_API_KEY,
+    ACTION_VIEW_USER,
+    IamAuthorizationError,
+    authorize_iam_action,
+)
+# 高级管理员保护（P0）：受保护 OCID 名单 + 统一校验，见
+# oci/protected_admins.py。Bot 菜单 8 的列表、详情、确认执行三层
+# 都要先过这里，绝不能只在按钮层隐藏。
+from oci.protected_admins import (
+    ProtectedAdminError,
+    caller_may_manage_admins,
+    filter_protected_users,
+    is_protected_admin,
 )
 from oci.instance import (
     MAX_DISPLAY_NAME_LEN,
@@ -670,7 +707,12 @@ def _callback_data(update):
 # ---------------- 快捷开机配置（presets.json） ----------------
 
 def load_presets(path=None):
-    """读已保存的快捷开机配置列表；文件不存在或损坏时返回 []。"""
+    """读已保存的快捷开机配置列表；文件不存在或损坏时返回 []。
+
+    生产预设只放 tgbot/presets.json（真实开机形态条目，去重后保留）；
+    测试假数据放 tests/fixtures/presets_test_data.json，绝不写进
+    生产文件（2026-01-01 曾有 47 条测试预设被误同步到生产机）。
+    """
     path = path or bot_config.PRESETS_FILE
     try:
         with open(path, encoding="utf-8") as f:
@@ -681,17 +723,23 @@ def load_presets(path=None):
 
 
 def save_preset(preset, path=None):
-    """把一次开机配置追加保存到 presets.json，返回保存后的完整列表。"""
+    """把一次开机配置追加保存到 presets.json，返回保存后的完整列表。
+
+    原子写盘（mkstemp + os.replace，0600）；root_password 绝不进
+    presets.json（只存在 pending_boot 内存里，见 boot_go_callback）。
+    """
+    from tgbot._secure_io import atomic_write_json, ensure_dir_mode
+
     path = path or bot_config.PRESETS_FILE
     presets = load_presets(path)
     entry = dict(preset)
+    entry.pop("root_password", None)
     entry["saved_at"] = datetime.now(timezone.utc).isoformat()
     presets.append(entry)
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(presets, f, ensure_ascii=False, indent=2)
+        ensure_dir_mode(parent)
+    atomic_write_json(path, presets, mode=0o600)
     return presets
 
 
@@ -705,10 +753,12 @@ def update_preset(idx, preset, path=None):
     if idx < 0 or idx >= len(presets):
         return presets
     entry = dict(preset)
+    entry.pop("root_password", None)
     entry["saved_at"] = datetime.now(timezone.utc).isoformat()
     presets[idx] = entry
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(presets, f, ensure_ascii=False, indent=2)
+    from tgbot._secure_io import atomic_write_json
+
+    atomic_write_json(path, presets, mode=0o600)
     return presets
 
 
@@ -722,8 +772,9 @@ def delete_preset(idx, path=None):
     if idx < 0 or idx >= len(presets):
         return presets
     del presets[idx]
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(presets, f, ensure_ascii=False, indent=2)
+    from tgbot._secure_io import atomic_write_json
+
+    atomic_write_json(path, presets, mode=0o600)
     return presets
 
 
@@ -1038,9 +1089,14 @@ def list_mfa_devices(cli, compartment_id):
 
     返回 [{"user_id", "user_name", "device": {...}}, ...]；
     device 含 id / lifecycle-state / time-created 等。
+    保护（P0）：受保护账号的 MFA 设备直接不列出来——这个列表
+    的唯一用途就是批量清除，列出来就等于能删；受保护账号的
+    MFA 只能在 OCI 控制台管。
     """
     devices = []
     for user in list_users(cli, compartment_id):
+        if is_protected_admin(user["id"]):
+            continue
         result = cli.run(["iam", "mfa-totp-device", "list",
                           "--user-id", user["id"]])
         for device in _unwrap(result) or []:
@@ -1052,14 +1108,9 @@ def list_mfa_devices(cli, compartment_id):
     return devices
 
 
-def delete_mfa_device(cli, user_id, device_id):
-    """删除一个 MFA TOTP 设备（--force 跳过交互确认）。
-
-    写操作：调用方应在用户双重确认后才调用。
-    """
-    return cli.run(["iam", "mfa-totp-device", "delete",
-                    "--user-id", user_id,
-                    "--mfa-totp-device-id", device_id, "--force"])
+# delete_mfa_device 的实现在 oci/iam.py（Web 端删 MFA 也调同一实现）；
+# 这里只 re-export，旧 import（tests.test_iam_protected_admins 等）
+# 不变。保护与授权见 oci/iam.delete_mfa_device。
 
 
 def fmt_mfa_devices(devices):
@@ -1997,7 +2048,7 @@ def _start_dd_init(preset, instances, notify, task_id=None):
 
     preset 须含 dd=True、root_password（DD 密码，确认页生成的 UUID）。
     startup_script（初始化脚本原文）可空：没脚本也跟踪 DD 完成并通知
-    （2026-11-28 用户要求“立即改”——没脚本就不跟踪、不通知是个缺口）。
+    （2026-01-05 用户要求“立即改”——没脚本就不跟踪、不通知是个缺口）。
     preset 里没密码时（比如重启恢复重跑）先看 notify，再按实例 OCID
     读凭据库里开机时存的那份；三处都没有才跳过。
     DD 完成 / 初始化完成 / 失败时经 notify_dual 双通道推送。无公网 IP
@@ -2247,6 +2298,12 @@ def resume_interrupted_grabs():
         spec = record.get("grab_spec")
         if not isinstance(spec, dict) or not spec.get("params"):
             continue
+        # 恢复前验签：签名缺失或不匹配时拒绝恢复并告警（任务会被
+        # 下面的 recover_interrupted 标为已中断，不重跑）。
+        if not task_store.verify_grab_spec(spec):
+            logger.warning("任务 %s 的 grab_spec 验签失败，拒绝恢复重跑",
+                           record.get("id"))
+            continue
         resumable.append((record, spec))
     relaunch = []
     for record, spec in resumable:
@@ -2400,7 +2457,9 @@ async def boot_go_callback(update, context):
                                       "boot.root_password_once") + "\n"
                  f"```\n{root_password}\n```\n"
                  + bot_i18n.tr(update, context,
-                               "boot.root_password_after"))
+                               "boot.root_password_after") + "\n"
+                 + bot_i18n.tr(update, context,
+                               "boot.root_password_rotate"))
         parse_mode = "Markdown"
     await _reply(update, context, text, parse_mode=parse_mode)
 
@@ -4125,28 +4184,54 @@ async def handle_users(update, context):
 
     用户列表存 user_data["iam_users"]（完整 dict），回调按下标取回——
     用户 OCID 超过 Telegram callback_data 64 字节上限，不能直接放回调里。
+    保护（P0）：列表在服务端过滤——非高级管理员看不到受保护账号，
+    存进 user_data 的也是过滤后的列表，所以按下标取回的用户不可能是
+    受保护账号（详情/确认执行层还有第二道校验，防缓存过期后被钻空子）。
+    角色：Bot API 用户连列表都不许看（authorize list_users）。
     """
+    denied = _authorize_iam(context, ACTION_LIST_USERS)
+    if denied is not None:
+        await _reply(update, context, f"❌ {denied}")
+        return
     try:
         users = await run_sync(list_users,
                                _get_iam_cli(context), _get_iam_tenancy_id(context))
     except Exception as exc:  # noqa: BLE001
         await _reply(update, context, fmt_error(exc))
         return
-    context.user_data["iam_users"] = users
+    visible, hidden = filter_protected_users(
+        users, caller_ocid=_caller_ocid(context))
+    context.user_data["iam_users"] = visible
     context.user_data["iam_users_profile"] = get_current_profile(context)
     context.user_data["iam_users_region"] = get_current_region(context)
     rows = [[InlineKeyboardButton(_user_button_text(u),
                                   callback_data=f"u:detail:{idx}")]
-            for idx, u in enumerate(users)]
-    rows.append([InlineKeyboardButton("➕ 增加普通用户",
-                                      callback_data="u:adduser")])
-    rows.append([InlineKeyboardButton("➕ 增加管理员账号",
-                                      callback_data="u:add")])
+            for idx, u in enumerate(visible)]
+    # “增加普通用户”：IAM 低权管理员与超级管理员可以做（建无组用户，
+    # 不进 Administrators）；只读与 Bot API 用户看不到。
+    # “增加管理员账号”：只有超级管理员可以做。
+    # 按钮只是第一道，点开后的回调与确认执行层还会再鉴权一次。
+    if _authorize_iam(context, ACTION_CREATE_USER) is None:
+        rows.append([InlineKeyboardButton("➕ 增加普通用户",
+                                          callback_data="u:adduser")])
+    if _authorize_iam(context, ACTION_CREATE_ADMIN) is None:
+        rows.append([InlineKeyboardButton("➕ 增加管理员账号",
+                                          callback_data="u:add")])
+    # “增加低权用户”：只有超级管理员可以做（建组/建策略要管理员
+    # profile）；默认只开读账单，不管用户。需要管用户的低权账号
+    # 请走面板低权入口（可单独开 manage_users）。
+    if _authorize_iam(context, ACTION_CREATE_LOW_PRIV_USER) is None:
+        rows.append([InlineKeyboardButton("➕ 增加低权用户（只读账单）",
+                                          callback_data="u:addlowpriv")])
     rows.append([InlineKeyboardButton("🤖 创建 Bot API 权限用户",
                                       callback_data="u:botuser")])
     rows.append([InlineKeyboardButton("◀ Oracle 菜单",
                                       callback_data="o:menu")])
-    await _reply(update, context, fmt_user_list(users),
+    text = fmt_user_list(visible)
+    if hidden:
+        text += (f"\n\n🔒 另有 {hidden} 个高级管理员账号已隐藏"
+                 "（仅高级管理员可见）。")
+    await _reply(update, context, text,
                  reply_markup=InlineKeyboardMarkup(rows))
 
 
@@ -4185,6 +4270,81 @@ def _is_current_api_key(context, user_id, fingerprint):
         return False
     current_fp = get_profile_api_fingerprint(get_current_profile(context))
     return bool(current_fp and current_fp == fingerprint.strip().lower())
+
+
+def _caller_ocid(context):
+    """当前 profile 正在用的 API 用户 OCID（Bot 侧的调用方身份）。"""
+    return get_profile_user_id(get_current_profile(context))
+
+
+def _caller_may_manage_admins(context):
+    """当前 profile 的调用方能不能做管理员级操作（名单为空时放行，引导期）。"""
+    return caller_may_manage_admins(_caller_ocid(context))
+
+
+def _authorize_iam(context, action, target_user_id=None, **kwargs):
+    """Bot 侧统一授权：通过返回 None；拒绝时返回中文理由。
+
+    目标保护（受保护账号）不在这里处理——各入口先用
+    _is_protected_target() + _protected_blocked_text() 拦（回复更
+    友好，含用户名）；这里只拦角色权限；authorize 内部仍会再做
+    一次目标校验（双保险，防缓存列表被篡改后钻空子）。
+    """
+    try:
+        authorize_iam_action(_caller_ocid(context), action,
+                             target_user_id,
+                             profile=get_current_profile(context),
+                             **kwargs)
+    except ProtectedAdminError:
+        # 入口层已用 _protected_blocked_text 回复过；这里只当“拒绝”。
+        return "受保护的高级管理员账号不能在 M_Bot 里操作。"
+    except IamAuthorizationError as exc:
+        return str(exc)
+    return None
+
+
+async def _admin_capability_denied_text(context):
+    """Bot 侧管理员 profile 能力检查：通过返回 None，否则返回中文理由。
+
+    只用于建高级管理员 / 建 Bot 用户 / 建低权用户这类要建组、建
+    策略的操作（必须真有管理员 profile，低权账号会被明确拒绝，
+    而不是等 OCI 报错）。探测走 run_sync（SDK 调用是阻塞的）。
+    普通用户操作不走这里：角色授权 + OCI 本身校验已覆盖。
+    """
+    try:
+        capability = await run_sync(
+            detect_profile_capability, _get_iam_cli(context),
+            _get_iam_tenancy_id(context),
+            caller_ocid=_caller_ocid(context),
+            profile=get_current_profile(context))
+    except Exception:  # noqa: BLE001 - 探测失败按低权处理
+        return ADMIN_PROFILE_REQUIRED_TEXT
+    if capability is not None and capability.is_admin_profile:
+        return None
+    return ADMIN_PROFILE_REQUIRED_TEXT
+
+
+def _is_protected_target(user_id):
+    """目标用户是不是受保护的高级管理员（只按 OCID 判断，不看名字）。"""
+    return is_protected_admin(user_id)
+
+
+def _hidden_from_caller(context, user_id):
+    """读入口用：目标受保护且调用方不是高级管理员时为 True（应隐藏/拒绝）。
+
+    目标受保护 => 名单非空，此时 _caller_may_manage_admins() 等价于
+    “调用方自己在名单里”，不用再单独读一次名单。
+    """
+    if not _is_protected_target(user_id):
+        return False
+    return not _caller_may_manage_admins(context)
+
+
+def _protected_blocked_text(name):
+    """写入口被保护拦住时的统一回复（不透露 OCID）。"""
+    return (f"❌ 不能操作用户「{name}」：它是受保护的高级管理员账号，"
+            "M_Bot 里不能修改、删除或增删它的凭据；请在 OCI 控制台操作，"
+            "或先由高级管理员把它移出受保护名单。")
 
 
 def fmt_user_detail(user):
@@ -4230,7 +4390,8 @@ async def user_callback(update, context):
     u:del:<idx> 删除用户（输入用户名确认）；u:keydel:<idx> 删 API
     密钥（二次确认）；u:addkey:<idx> 创建 API Key；
     u:resetpwd:<idx> 重置控制台临时密码；u:adduser 增加普通用户；
-    u:add 增加管理员账号；u:botuser 创建 Bot 权限用户；u:list 返回列表。
+    u:add 增加管理员账号；u:addlowpriv 增加低权用户（只读账单）；
+    u:botuser 创建 Bot 权限用户；u:list 返回列表。
     """
     parts = _callback_data(update).split(":")
     action = parts[1] if len(parts) >= 2 else ""
@@ -4239,14 +4400,30 @@ async def user_callback(update, context):
         await handle_users(update, context)
         return
     if action == "adduser":
+        # “增加普通用户”只建用户、不加任何组（2026-01-06 审计跟进：
+        # 此前误调 create_user_in_admin_group，建完就是最高管理员）。
+        # 统一授权 create_user：超级管理员与 IAM 低权管理员可以做，
+        # 只读与 Bot API 用户不行。
+        denied = _authorize_iam(context, ACTION_CREATE_USER)
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}",
+                         reply_markup=back_to_oracle_keyboard())
+            return
         context.user_data["iam_add_user_target"] = (
             get_current_profile(context), get_current_region(context))
         context.user_data["pending_input"] = {"kind": "add_user_name"}
         context.user_data.pop("add_iam_user", None)
         await _reply_prompt(update, context,
-                            "➕ 增加普通 IAM 用户：请输入用户名（不能带空格）：")
+                            "➕ 增加普通 IAM 用户：请输入用户名（不能带空格）：\n"
+                            "（新用户不加入任何组，无管理权限；如需管理员"
+                            "权限请用“增加管理员账号”。）")
         return
     if action == "botuser":
+        denied = _authorize_iam(context, ACTION_CREATE_BOT_USER)
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}",
+                         reply_markup=back_to_oracle_keyboard())
+            return
         context.user_data["iam_bot_target"] = (
             get_current_profile(context), get_current_region(context))
         await _reply(update, context,
@@ -4261,6 +4438,12 @@ async def user_callback(update, context):
                                                    "🤖 确认创建 Bot 用户"))
         return
     if action == "add":
+        # 增加管理员账号：统一授权 create_admin，只有超级管理员可以做。
+        denied = _authorize_iam(context, ACTION_CREATE_ADMIN)
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}",
+                         reply_markup=back_to_oracle_keyboard())
+            return
         context.user_data["pending_input"] = {"kind": "add_admin_name"}
         context.user_data.pop("add_admin", None)
         await _reply_prompt(
@@ -4268,6 +4451,25 @@ async def user_callback(update, context):
             "➕ 增加管理员账号：先输入新用户的用户名（字母/数字/下划线，"
             "不要带空格）：\n"
             "（直接发文字即可，不用加任何命令）")
+        return
+    if action == "addlowpriv":
+        # “增加低权用户”：只建账单只读用户（进 MBOT_Billing_Readers
+        # 组，只有 read usage-report），绝不进 Administrators 组；
+        # 统一授权 create_low_priv_user，只有超级管理员可以做。
+        denied = _authorize_iam(context, ACTION_CREATE_LOW_PRIV_USER)
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}",
+                         reply_markup=back_to_oracle_keyboard())
+            return
+        context.user_data["iam_add_lowpriv_target"] = (
+            get_current_profile(context), get_current_region(context))
+        context.user_data["pending_input"] = {"kind": "add_lowpriv_name"}
+        context.user_data.pop("add_lowpriv_user", None)
+        await _reply_prompt(
+            update, context,
+            "➕ 增加低权用户：请输入用户名（不能带空格）：\n"
+            "（新用户只加入账单只读组，能读账单、不能管用户、不能进"
+            "管理员组；需要管用户的低权账号请走面板低权入口。）")
         return
     if action == "keydel":
         await _user_key_delete_prompt(update, context, idx)
@@ -4277,7 +4479,20 @@ async def user_callback(update, context):
         await _reply(update, context, "用户不存在或已过期，请重新打开云账户管理。",
                      reply_markup=back_to_oracle_keyboard())
         return
+    # 详情/改描述/改邮箱/密钥/重置密码/删除的读入口：受保护账号只对
+    # 高级管理员可见（列表已过滤，这里防缓存过期后被旧下标钻空子）。
+    if _hidden_from_caller(context, user.get("id")):
+        await _reply(update, context,
+                     "🔒 该账号是受保护的高级管理员账号，仅高级管理员可见。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
     if action == "addkey":
+        denied = _authorize_iam(context, ACTION_CREATE_API_KEY,
+                                user.get("id"))
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}",
+                         reply_markup=back_to_oracle_keyboard())
+            return
         await _reply(update, context,
                      f"确认给用户「{user.get('name', '?')}」新增 OCI API Key？\n"
                      "会生成新的 RSA 私钥并上传公钥；旧密钥不会删除。",
@@ -4285,6 +4500,12 @@ async def user_callback(update, context):
                                                    "🔑 确认新增 API Key"))
         return
     if action == "uploadkey":
+        denied = _authorize_iam(context, ACTION_UPLOAD_API_KEY,
+                                user.get("id"))
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}",
+                         reply_markup=back_to_oracle_keyboard())
+            return
         context.user_data["pending_input"] = {"kind": "upload_key",
                                               "idx": idx}
         await _reply_prompt(
@@ -4295,6 +4516,12 @@ async def user_callback(update, context):
             "不会生成新私钥）")
         return
     if action == "resetpwd":
+        denied = _authorize_iam(context, ACTION_RESET_PASSWORD,
+                                user.get("id"))
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}",
+                         reply_markup=back_to_oracle_keyboard())
+            return
         await _reply(update, context,
                      f"确认重置用户「{user.get('name', '?')}」的 OCI 控制台密码？\n"
                      "旧密码/登录状态可能失效；OCI 会生成一次性密码，或向用户邮箱发送重置链接。",
@@ -4302,9 +4529,20 @@ async def user_callback(update, context):
                                                    "🔐 确认重置密码"))
         return
     if action == "detail":
+        denied = _authorize_iam(context, ACTION_VIEW_USER, user.get("id"))
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}",
+                         reply_markup=back_to_oracle_keyboard())
+            return
         await _reply(update, context, fmt_user_detail(user),
                      reply_markup=_user_detail_keyboard(idx))
     elif action == "desc":
+        denied = _authorize_iam(context, ACTION_UPDATE_USER,
+                                user.get("id"))
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}",
+                         reply_markup=back_to_oracle_keyboard())
+            return
         context.user_data["pending_input"] = {"kind": "user_desc",
                                               "idx": idx}
         await _reply_prompt(update, context,
@@ -4312,6 +4550,12 @@ async def user_callback(update, context):
                             f"的新描述（最多 {MAX_DESCRIPTION_LEN} 字符）：\n"
                             "（直接发文字即可，不用加任何命令）")
     elif action == "email":
+        denied = _authorize_iam(context, ACTION_UPDATE_USER,
+                                user.get("id"))
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}",
+                         reply_markup=back_to_oracle_keyboard())
+            return
         context.user_data["pending_input"] = {"kind": "user_email",
                                               "idx": idx}
         await _reply_prompt(update, context,
@@ -4335,8 +4579,20 @@ async def _user_keys_list(update, context, user, idx):
     可从用户详情页新增 API Key；新密钥只返回指纹，私钥在创建时一次性交付。
     """
     name = user.get("name") or "?"
+    if _hidden_from_caller(context, user.get("id")):
+        await _reply(update, context,
+                     "🔒 该账号是受保护的高级管理员账号，仅高级管理员可见。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    denied = _authorize_iam(context, ACTION_LIST_API_KEYS, user.get("id"))
+    if denied is not None:
+        await _reply(update, context, f"❌ {denied}",
+                     reply_markup=back_to_oracle_keyboard())
+        return
     try:
-        keys = await run_sync(list_api_keys, _get_iam_cli(context), user["id"])
+        keys = await run_sync(list_api_keys, _get_iam_cli(context),
+                              user["id"],
+                              caller_ocid=_caller_ocid(context))
     except Exception as exc:  # noqa: BLE001
         await _reply(update, context, fmt_error(exc),
                      reply_markup=back_to_oracle_keyboard())
@@ -4392,6 +4648,15 @@ async def _user_key_delete_prompt(update, context, idx):
                      reply_markup=back_to_oracle_keyboard())
         return
     key = keys[idx_int]
+    if _is_protected_target(owner.get("id")):
+        await _reply(update, context,
+                     _protected_blocked_text(owner.get("name") or "?"))
+        return
+    denied = _authorize_iam(context, ACTION_DELETE_API_KEY,
+                            owner.get("id"))
+    if denied is not None:
+        await _reply(update, context, f"❌ {denied}")
+        return
     if _is_current_api_key(context, owner.get("id"),
                            key.get("fingerprint")):
         await _reply(update, context,
@@ -4407,8 +4672,22 @@ async def _user_key_delete_prompt(update, context, idx):
 
 async def _user_delete_prompt(update, context, user, idx):
     """u:del:<idx>：删除用户先做安全检查，再要求输入用户名确认
-    （像重装系统一样防误点），最后走 handle_confirm("deluser")。"""
+    （像重装系统一样防误点），最后走 handle_confirm("deluser")。
+
+    fail-closed（2026-01-06 审计跟进）：is_last_admin 查询失败/
+    超时/组信息不完整时一律拒绝，不再放行到确认页——查不到管理
+    员状态就不能证明“删了还有人管”。
+    """
     name = user.get("name") or "?"
+    if _is_protected_target(user.get("id")):
+        await _reply(update, context, _protected_blocked_text(name),
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    denied = _authorize_iam(context, ACTION_DELETE_USER, user.get("id"))
+    if denied is not None:
+        await _reply(update, context, f"❌ {denied}",
+                     reply_markup=back_to_oracle_keyboard())
+        return
     if _is_current_api_user(context, user.get("id")):
         await _reply(update, context,
                      f"❌ 不能删除用户「{name}」：它是机器人当前账号 "
@@ -4421,8 +4700,13 @@ async def _user_delete_prompt(update, context, user, idx):
         last_admin = await run_sync(
             is_last_admin, _get_iam_cli(context),
             _get_iam_tenancy_id(context), user.get("id"))
-    except Exception:  # noqa: BLE001 - 查不到管理员状态时不拦，放行到确认页再查
-        last_admin = False
+    except Exception:  # noqa: BLE001 - fail-closed：查不到管理员状态时拒绝
+        await _reply(update, context,
+                     f"❌ 无法确认用户「{name}」是否为租户最后一名管理员"
+                     "（查询 Administrators 组成员失败），已拒绝删除；"
+                     "请稍后重试，或在 OCI 控制台操作。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
     if last_admin:
         await _reply(update, context,
                      f"❌ 不能删除用户「{name}」：它是租户里最后一个管理员 "
@@ -4439,14 +4723,27 @@ async def _user_delete_prompt(update, context, user, idx):
 
 @require_allowed
 async def handle_emails(update, context):
-    """菜单 30：列出全部用户的邮箱。"""
+    """菜单 30：列出全部用户的邮箱（非高级管理员看不到受保护账号）。
+
+    角色：Bot API 用户连列表都不许看（authorize list_users）。
+    """
+    denied = _authorize_iam(context, ACTION_LIST_USERS)
+    if denied is not None:
+        await _reply(update, context, f"❌ {denied}")
+        return
     try:
         users = await run_sync(list_users,
                                _get_iam_cli(context), _get_iam_tenancy_id(context))
     except Exception as exc:  # noqa: BLE001
         await _reply(update, context, fmt_error(exc))
         return
-    await _reply(update, context, fmt_email_list(users),
+    visible, hidden = filter_protected_users(
+        users, caller_ocid=_caller_ocid(context))
+    text = fmt_email_list(visible)
+    if hidden:
+        text += (f"\n\n🔒 另有 {hidden} 个高级管理员账号已隐藏"
+                 "（仅高级管理员可见）。")
+    await _reply(update, context, text,
                  reply_markup=back_to_oracle_keyboard())
 
 
@@ -5130,6 +5427,16 @@ async def bark_callback(update, context):
             if update.effective_chat is not None:
                 cfg["chat_id"] = update.effective_chat.id
             save_bark_config(cfg)
+            # Audit: Bark Key rotation is logged (user + time only;
+            # the Key value itself never enters the log, and the Key
+            # is only shown once in the reply below). 审计：Bark Key
+            # 重新生成记一条审计日志（只记用户与时间，Key 值本身绝
+            # 不进日志；Key 只在下面这条回复里显示一次）。
+            _bark_user = (getattr(update.effective_user, "id", None)
+                          if getattr(update, "effective_user", None)
+                          is not None else None)
+            logger.info("审计 Bark Key 已重新生成：用户=%s（新 Key 只显示"
+                        "一次，旧 Key 已失效）", _bark_user)
             chat_id = update.effective_chat.id if update.effective_chat else None
             qr_png = make_key_qr_png(new_key)
             if qr_png and chat_id is not None:
@@ -5469,7 +5776,17 @@ async def gfw_check_job(context):
 
 @require_allowed
 async def handle_mfa(update, context):
-    """菜单 26：列出全部用户的 MFA TOTP 设备 + 双重确认删除。"""
+    """菜单 26：列出全部用户的 MFA TOTP 设备 + 双重确认删除。
+
+    入口即授权：列 MFA 设备会暴露全部用户的 MFA 状态，且本页唯一
+    用途就是批量清除，所以只读与 Bot API 角色连列表都不许看
+    （统一授权 delete_mfa；确认执行时还会再鉴权一次）。
+    """
+    denied = _authorize_iam(context, ACTION_DELETE_MFA)
+    if denied is not None:
+        await _reply(update, context, f"❌ {denied}",
+                     reply_markup=back_to_oracle_keyboard())
+        return
     try:
         devices = await run_sync(list_mfa_devices,
                                  get_cli(context), get_compartment(context))
@@ -5783,15 +6100,26 @@ async def text_input_callback(update, context):
                      reply_markup=confirm_keyboard(
                          "createsender", 0, "📧 确认创建发件人"))
         return
-    if kind in ("user_desc", "user_email", "deluser"):
+    if kind in ("user_desc", "user_email", "deluser", "upload_key"):
         # Cloud account management: user-related input (not tied to an instance; handled directly). 云账户管理：用户相关输入（不关联实例，直接处理）。
+        # 注意：upload_key 必须在元组里——此前版本漏了它，粘贴公钥的
+        # 输入会静默落空（2026-01-06 审计跟进修掉）。
         context.user_data.pop("pending_input", None)
         user = _resolve_iam_user(context, pending.get("idx"))
         if user is None:
             await _reply(update, context, "用户不存在或已过期，请重新打开云账户管理。")
             return
         name = user.get("name") or "?"
+        if _is_protected_target(user.get("id")):
+            await _reply(update, context,
+                         _protected_blocked_text(name))
+            return
         if kind == "user_desc":
+            denied = _authorize_iam(context, ACTION_UPDATE_USER,
+                                    user.get("id"))
+            if denied is not None:
+                await _reply(update, context, f"❌ {denied}")
+                return
             if not text:
                 await _reply(update, context, "新描述不能为空，改描述已取消。")
                 return
@@ -5807,6 +6135,11 @@ async def text_input_callback(update, context):
                              "userdesc", pending.get("idx"), "✅ 确认修改"))
             return
         if kind == "user_email":
+            denied = _authorize_iam(context, ACTION_UPDATE_USER,
+                                    user.get("id"))
+            if denied is not None:
+                await _reply(update, context, f"❌ {denied}")
+                return
             if not is_valid_email(text):
                 await _reply(update, context,
                              "❌ 邮箱格式不对，改邮箱已取消。"
@@ -5827,9 +6160,15 @@ async def text_input_callback(update, context):
                              "以 -----BEGIN PUBLIC KEY----- 开头。添加已取消，"
                              "请重新点“粘贴公钥添加”并发送正确的公钥。")
                 return
+            denied = _authorize_iam(context, ACTION_UPLOAD_API_KEY,
+                                    user.get("id"))
+            if denied is not None:
+                await _reply(update, context, f"❌ {denied}")
+                return
             try:
                 key = await run_sync(upload_api_key, _get_iam_cli(context),
-                                     user.get("id"), pem)
+                                     user.get("id"), pem,
+                                     caller_ocid=_caller_ocid(context))
             except Exception as exc:  # noqa: BLE001
                 await _reply(update, context, fmt_error(exc))
                 return
@@ -5923,6 +6262,34 @@ async def text_input_callback(update, context):
             await _handle_dns_add_name_input(update, context, text)
         else:
             await _handle_dns_add_content_input(update, context, text)
+        return
+    if kind in ("add_lowpriv_name", "add_lowpriv_email"):
+        context.user_data.pop("pending_input", None)
+        if kind == "add_lowpriv_name":
+            if not text or not re.fullmatch(r"[A-Za-z0-9._+@-]+", text):
+                await _reply(update, context,
+                             "❌ 用户名只能包含字母、数字、点、下划线、加号、@ 或连字符，已取消。")
+                return
+            context.user_data["add_lowpriv_user"] = {"name": text}
+            context.user_data["pending_input"] = {
+                "kind": "add_lowpriv_email"}
+            await _reply_prompt(update, context,
+                                f"用户名「{text}」已记录，请输入邮箱：")
+            return
+        if not is_valid_email(text):
+            context.user_data.pop("add_lowpriv_user", None)
+            await _reply(update, context, "❌ 邮箱格式不正确，创建用户已取消。")
+            return
+        draft = context.user_data.get("add_lowpriv_user") or {}
+        draft["email"] = text
+        context.user_data["add_lowpriv_user"] = draft
+        await _reply(update, context,
+                     f"确认在当前 Oracle 账号创建低权 IAM 用户？\n"
+                     f"用户名：{draft.get('name')}\n邮箱：{text}\n"
+                     "权限：只读账单（read usage-report），不管用户，"
+                     "不进 Administrators 组。",
+                     reply_markup=confirm_keyboard("addlowpriv", 0,
+                                                   "➕ 确认创建低权用户"))
         return
     if kind in ("add_user_name", "add_user_email"):
         context.user_data.pop("pending_input", None)
@@ -6472,6 +6839,13 @@ async def _handle_confirm_inner(action, idx, update, context):
         return True
 
     if action == "delmfa":
+        # 批量清除全部 MFA：统一授权 delete_mfa（目标不限单个用户，
+        # 但 delete_mfa_device 内部仍按目标 OCID 查受保护名单；
+        # 低权/只读/Bot API 角色到不了这里）。
+        denied = _authorize_iam(context, ACTION_DELETE_MFA)
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
         try:
             devices = await run_sync(
                 list_mfa_devices, get_cli(context), get_compartment(context))
@@ -6486,7 +6860,8 @@ async def _handle_confirm_inner(action, idx, update, context):
         for entry in devices:
             try:
                 await run_sync(delete_mfa_device, cli,
-                               entry["user_id"], entry["device"]["id"])
+                               entry["user_id"], entry["device"]["id"],
+                               caller_ocid=_caller_ocid(context))
                 deleted += 1
             except Exception:  # noqa: BLE001 - 单个失败不影响其他
                 failed += 1
@@ -6745,9 +7120,19 @@ async def _handle_confirm_inner(action, idx, update, context):
         if user is None or new_desc is None:
             await _reply(update, context, "用户或新描述已过期，请重新操作。")
             return True
+        if _is_protected_target(user.get("id")):
+            await _reply(update, context,
+                         _protected_blocked_text(user.get("name", "?")))
+            return True
+        denied = _authorize_iam(context, ACTION_UPDATE_USER,
+                                user.get("id"))
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
         try:
             await run_sync(update_user, _get_iam_cli(context), user["id"],
-                           description=new_desc)
+                           description=new_desc,
+                           caller_ocid=_caller_ocid(context))
         except Exception as exc:  # noqa: BLE001
             await _reply(update, context, fmt_error(exc))
             return True
@@ -6762,9 +7147,19 @@ async def _handle_confirm_inner(action, idx, update, context):
         if user is None or new_email is None:
             await _reply(update, context, "用户或新邮箱已过期，请重新操作。")
             return True
+        if _is_protected_target(user.get("id")):
+            await _reply(update, context,
+                         _protected_blocked_text(user.get("name", "?")))
+            return True
+        denied = _authorize_iam(context, ACTION_UPDATE_USER,
+                                user.get("id"))
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
         try:
             await run_sync(update_user, _get_iam_cli(context), user["id"],
-                           email=new_email)
+                           email=new_email,
+                           caller_ocid=_caller_ocid(context))
         except Exception as exc:  # noqa: BLE001
             await _reply(update, context, fmt_error(exc))
             return True
@@ -6789,6 +7184,15 @@ async def _handle_confirm_inner(action, idx, update, context):
             await _reply(update, context, "密钥不存在或已过期，请重新打开 API 密钥列表。")
             return True
         key = keys[idx_int]
+        if _is_protected_target(owner.get("id")):
+            await _reply(update, context,
+                         _protected_blocked_text(owner.get("name", "?")))
+            return True
+        denied = _authorize_iam(context, ACTION_DELETE_API_KEY,
+                                owner.get("id"))
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
         if _is_current_api_key(context, owner.get("id"),
                                key.get("fingerprint")):
             await _reply(update, context,
@@ -6796,7 +7200,8 @@ async def _handle_confirm_inner(action, idx, update, context):
             return True
         try:
             await run_sync(delete_api_key, _get_iam_cli(context),
-                           owner["id"], key.get("fingerprint"))
+                           owner["id"], key.get("fingerprint"),
+                           caller_ocid=_caller_ocid(context))
         except Exception as exc:  # noqa: BLE001
             await _reply(update, context, fmt_error(exc))
             return True
@@ -6810,6 +7215,38 @@ async def _handle_confirm_inner(action, idx, update, context):
         if user is None:
             await _reply(update, context, "用户不存在或已过期，请重新打开云账户管理。")
             return True
+        if _is_protected_target(user.get("id")):
+            await _reply(update, context,
+                         _protected_blocked_text(user.get("name", "?")))
+            return True
+        denied = _authorize_iam(context, ACTION_DELETE_USER,
+                                user.get("id"))
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
+        # 删除前重新从 OCI 查询目标用户和组成员，不只依赖 Telegram
+        # 缓存列表：缓存可能过期、被篡改，或目标已被加进受保护名单。
+        # 查询失败、目标不存在一律拒绝（fail-closed）。
+        try:
+            fresh_users = await run_sync(
+                list_users, _get_iam_cli(context),
+                _get_iam_tenancy_id(context))
+        except Exception:  # noqa: BLE001 - fail-closed：查不到目标状态时拒绝
+            await _reply(update, context,
+                         "❌ 无法从 OCI 重新确认目标用户（查询失败），"
+                         "已拒绝删除；请稍后重试，或在 OCI 控制台操作。")
+            return True
+        fresh = next((u for u in (fresh_users or [])
+                      if u.get("id") == user.get("id")), None)
+        if fresh is None:
+            await _reply(update, context,
+                         "❌ 目标用户在 OCI 里已不存在（可能已被删除），"
+                         "已取消删除；请重新打开云账户管理。")
+            return True
+        if _is_protected_target(fresh.get("id")):
+            await _reply(update, context,
+                         _protected_blocked_text(fresh.get("name", "?")))
+            return True
         if _is_current_api_user(context, user.get("id")):
             await _reply(update, context,
                          f"❌ 不能删除用户「{user.get('name', '?')}」：它是机器人"
@@ -6820,8 +7257,12 @@ async def _handle_confirm_inner(action, idx, update, context):
             last_admin = await run_sync(
                 is_last_admin, _get_iam_cli(context),
                 _get_iam_tenancy_id(context), user.get("id"))
-        except Exception:  # noqa: BLE001 - 查不到时不拦，让删除继续走 OCI 报错
-            last_admin = False
+        except Exception:  # noqa: BLE001 - fail-closed：查不到管理员状态时拒绝
+            await _reply(update, context,
+                         f"❌ 无法确认用户「{user.get('name', '?')}」是否为租户"
+                         "最后一名管理员（查询 Administrators 组成员失败），"
+                         "已拒绝删除；请稍后重试，或在 OCI 控制台操作。")
+            return True
         if last_admin:
             await _reply(update, context,
                          f"❌ 不能删除用户「{user.get('name', '?')}」：它是租户里"
@@ -6830,7 +7271,8 @@ async def _handle_confirm_inner(action, idx, update, context):
                          "Administrators 组，再删除它。")
             return True
         try:
-            await run_sync(delete_user, _get_iam_cli(context), user["id"])
+            await run_sync(delete_user, _get_iam_cli(context), user["id"],
+                           caller_ocid=_caller_ocid(context))
         except Exception as exc:  # noqa: BLE001
             await _reply(update, context, fmt_error(exc))
             return True
@@ -6846,32 +7288,78 @@ async def _handle_confirm_inner(action, idx, update, context):
             await _reply(update, context,
                          "当前 Oracle 账号/区域已切换，已取消创建。请在目标账号重新操作。")
             return True
+        # 统一授权 create_user：超级管理员与 IAM 低权管理员可以做，
+        # 只读与 Bot API 用户不行。
+        denied = _authorize_iam(context, ACTION_CREATE_USER)
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
         draft = context.user_data.pop("add_iam_user", None) or {}
         name, email = draft.get("name"), draft.get("email")
         if not name or not email:
             await _reply(update, context, "普通用户创建信息已过期，请重新操作。")
             return True
         try:
-            result = await run_sync(create_user_in_admin_group,
-                                    _get_iam_cli(context),
-                                    _get_iam_tenancy_id(context), name,
-                                    email, "Created by M_Bot")
+            # 普通用户只调 create_user()，不加任何组（2026-01-06
+            # 审计跟进：此前误调 create_user_in_admin_group，建完
+            # 就是最高管理员）。需要权限请走面板低权入口或手动加组。
+            user = await run_sync(create_user,
+                                  _get_iam_cli(context),
+                                  _get_iam_tenancy_id(context), name,
+                                  email, "Created by M_Bot",
+                                  caller_ocid=_caller_ocid(context))
         except Exception as exc:  # noqa: BLE001
             await _reply(update, context, fmt_error(exc))
             return True
-        user = (result or {}).get("user") or {}
-        group_error = (result or {}).get("group_error")
-        if group_error:
+        await _reply(update, context,
+                     f"✅ 普通用户「{name}」已创建，未加入任何组，无管理权限。\n"
+                     f"邮箱：{email}\n"
+                     "需要权限请走面板低权用户入口，或由高级管理员加组；"
+                     "如需管理员权限请用“增加管理员账号”。")
+        return True
+
+    if action == "addlowpriv":
+        target = context.user_data.pop("iam_add_lowpriv_target", None)
+        if target is None or target != (get_current_profile(context),
+                                        get_current_region(context)):
+            context.user_data.pop("add_lowpriv_user", None)
             await _reply(update, context,
-                         f"⚠️ 用户「{name}」已创建，但加进 Administrators 组"
-                         f"失败（{group_error}），目前无权限。请在控制台"
-                         "手动加组。")
-        else:
-            await _reply(update, context,
-                         f"✅ 用户「{name}」已创建并加进 Administrators 组，"
-                         "拥有最高管理权限。\n邮箱："
-                         f"{email}\n该用户尚未设置控制台密码，如需登录请"
-                         "重置临时密码。")
+                         "当前 Oracle 账号/区域已切换，已取消创建。请在目标账号重新操作。")
+            return True
+        # 统一授权 create_low_priv_user：只有超级管理员可以建低权用户。
+        denied = _authorize_iam(context, ACTION_CREATE_LOW_PRIV_USER)
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
+        # 建组/建策略要真有管理员 profile：低权账号明确拒绝。
+        cap_denied = await _admin_capability_denied_text(context)
+        if cap_denied is not None:
+            await _reply(update, context, f"❌ {cap_denied}")
+            return True
+        draft = context.user_data.pop("add_lowpriv_user", None) or {}
+        name, email = draft.get("name"), draft.get("email")
+        if not name or not email:
+            await _reply(update, context, "低权用户创建信息已过期，请重新操作。")
+            return True
+        try:
+            # Bot 端只建账单只读低权用户（billing_read=True，
+            # manage_users=False）；需要管用户的低权账号请走面板
+            # 低权入口（可单独开 manage_users）。
+            result = await run_sync(
+                create_low_privilege_user, _get_iam_cli(context),
+                _get_iam_tenancy_id(context), name, email,
+                "Created by M_Bot (low-privilege, billing read only)",
+                allow_billing_read=True, allow_manage_users=False,
+                caller_ocid=_caller_ocid(context))
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, fmt_error(exc))
+            return True
+        await _reply(update, context,
+                     f"✅ 低权用户「{name}」已创建，只读账单。\n"
+                     f"邮箱：{email}\n"
+                     f"组：{', '.join(g.get('name', '?') for g in result.get('groups') or [])}\n"
+                     "不管用户、不进 Administrators 组；需要管用户的"
+                     "低权账号请走面板低权入口。")
         return True
 
     if action == "resetpwd":
@@ -6879,11 +7367,21 @@ async def _handle_confirm_inner(action, idx, update, context):
         if user is None:
             await _reply(update, context, "用户列表已过期，请重新打开云账户管理。")
             return True
+        if _is_protected_target(user.get("id")):
+            await _reply(update, context,
+                         _protected_blocked_text(user.get("name", "?")))
+            return True
+        denied = _authorize_iam(context, ACTION_RESET_PASSWORD,
+                                user.get("id"))
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
         try:
             # 不按“当前 API 用户”或控制台能力过滤；所有列表用户均可发起，
             # OCI 若有策略/Identity Domain 限制，会返回真实错误或邮件重置流程。
             password = await run_sync(create_or_reset_ui_password,
-                                      _get_iam_cli(context), user["id"])
+                                      _get_iam_cli(context), user["id"],
+                                      caller_ocid=_caller_ocid(context))
         except Exception as exc:  # noqa: BLE001
             await _reply(update, context, fmt_error(exc))
             return True
@@ -6904,10 +7402,20 @@ async def _handle_confirm_inner(action, idx, update, context):
         if user is None:
             await _reply(update, context, "用户列表已过期，请重新打开云账户管理。")
             return True
+        if _is_protected_target(user.get("id")):
+            await _reply(update, context,
+                         _protected_blocked_text(user.get("name", "?")))
+            return True
+        denied = _authorize_iam(context, ACTION_CREATE_API_KEY,
+                                user.get("id"))
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
         key_data = None
         try:
             key_data = await run_sync(create_api_key, _get_iam_cli(context),
-                                      user["id"])
+                                      user["id"],
+                                      caller_ocid=_caller_ocid(context))
             pem = key_data["private_key_pem"]
             doc = BytesIO(pem)
             doc.name = "oci_api_key.pem"
@@ -6921,7 +7429,8 @@ async def _handle_confirm_inner(action, idx, update, context):
             if key_data and key_data.get("fingerprint"):
                 try:
                     await run_sync(delete_api_key, _get_iam_cli(context),
-                                   user["id"], key_data["fingerprint"])
+                                   user["id"], key_data["fingerprint"],
+                                   caller_ocid=_caller_ocid(context))
                 except Exception:
                     logger.exception("API Key 交付失败后回滚密钥失败")
             await _reply(update, context,
@@ -6955,14 +7464,24 @@ async def _handle_confirm_inner(action, idx, update, context):
             await _reply(update, context,
                          "当前 Oracle 账号/区域已切换，已取消创建。请在目标账号重新操作。")
             return True
+        denied = _authorize_iam(context, ACTION_CREATE_BOT_USER)
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
+        # 建组/建策略要真有管理员 profile：低权账号明确拒绝。
+        cap_denied = await _admin_capability_denied_text(context)
+        if cap_denied is not None:
+            await _reply(update, context, f"❌ {cap_denied}")
+            return True
         tenancy_id = _get_iam_tenancy_id(context)
         cli = _get_iam_cli(context)
         try:
             result = await run_sync(
                 create_bot_permission_user, cli, tenancy_id,
                 "Group_for_Api_used", "api_user", "api@example.com",
-                "Api_User_Policy")
-            key_data = await run_sync(create_api_key, cli, result["user_id"])
+                "Api_User_Policy", caller_ocid=_caller_ocid(context))
+            key_data = await run_sync(create_api_key, cli, result["user_id"],
+                                      caller_ocid=_caller_ocid(context))
         except Exception as exc:  # noqa: BLE001
             await _reply(update, context,
                          "❌ Bot 权限用户创建/配置失败。可能已创建部分 IAM 资源，"
@@ -6979,7 +7498,8 @@ async def _handle_confirm_inner(action, idx, update, context):
         except Exception as exc:  # noqa: BLE001
             try:
                 await run_sync(delete_api_key, cli, result["user_id"],
-                               key_data["fingerprint"])
+                               key_data["fingerprint"],
+                               caller_ocid=_caller_ocid(context))
             except Exception:
                 logger.exception("Bot API Key 交付失败后回滚密钥失败")
             await _reply(update, context,
@@ -7012,6 +7532,7 @@ async def _handle_confirm_inner(action, idx, update, context):
     if action == "addadmin":
         # Add admin account: username + email are in user_data["add_admin"]. 增加管理员账号：用户名+邮箱在 user_data["add_admin"] 里。
         # Create the user first, then add them to the Administrators group; if adding to the group fails the user already exists, so report honestly (visible in the list; can be added to the group or deleted manually). 先创建用户，再加进 Administrators 组；加组失败时用户已创建，如实汇报（用户在列表里可见，可手动加组或删除）。
+        # 先判过期：草稿已过期时不做任何权限操作，直接提示重走流程。
         admin = context.user_data.pop("add_admin", None) or {}
         name = admin.get("name") or ""
         email = admin.get("email") or ""
@@ -7020,11 +7541,22 @@ async def _handle_confirm_inner(action, idx, update, context):
                          "增加管理员账号的信息已过期，请重新点"
                          "“增加管理员账号”。")
             return True
+        # 保护（P0）：新建管理员走统一授权 create_admin，只有超级管理员可以做。
+        denied = _authorize_iam(context, ACTION_CREATE_ADMIN)
+        if denied is not None:
+            await _reply(update, context, f"❌ {denied}")
+            return True
+        # 建用户 + 加进 Administrators 组要真有管理员 profile。
+        cap_denied = await _admin_capability_denied_text(context)
+        if cap_denied is not None:
+            await _reply(update, context, f"❌ {cap_denied}")
+            return True
         cli = _get_iam_cli(context)
         compartment = _get_iam_tenancy_id(context)
         try:
             user = await run_sync(create_user, cli, compartment, name,
-                                  email)
+                                  email,
+                                  caller_ocid=_caller_ocid(context))
         except Exception as exc:  # noqa: BLE001
             await _reply(update, context, fmt_error(exc))
             return True
@@ -7046,7 +7578,9 @@ async def _handle_confirm_inner(action, idx, update, context):
                          "手动加组。")
             return True
         try:
-            await run_sync(add_user_to_group, cli, user_id, group_id)
+            await run_sync(add_user_to_group, cli, user_id, group_id,
+                           group_name="Administrators",
+                           caller_ocid=_caller_ocid(context))
         except Exception as exc:  # noqa: BLE001
             await _reply(update, context,
                          f"⚠️ 用户「{name}」已创建，但加进 Administrators "
@@ -8000,6 +8534,19 @@ async def billing_check_job(context):
             results.append({"profile": profile, "error": str(exc)})
     prev_state = load_billing_state()
     alerts = collect_billing_alerts(results, prev_state)
+    # 定期清理凭据库：按本次账单检查实际看到的实例 OCID 保留凭据，
+    # 已终止实例的残留密码删掉（失败只记日志，不影响账单通知）。
+    # 任一账号检查失败时跳过清理（实例列表不全，误删风险大于残留）。
+    if not any(res.get("error") for res in results):
+        try:
+            live_ids = {inst.get("id") for res in results
+                        for inst in (res.get("instances") or [])
+                        if isinstance(inst, dict) and inst.get("id")}
+            removed = prune_credentials(live_ids)
+            if removed:
+                logger.info("凭据库定期清理：已删 %d 条过期凭据", removed)
+        except Exception as exc:  # noqa: BLE001 - 清理失败不影响账单通知
+            logger.warning("凭据库定期清理失败：%s", exc)
     new_state = {}
     for res in results:
         if res.get("error"):

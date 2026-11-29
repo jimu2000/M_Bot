@@ -11,7 +11,7 @@ M_Bot 独有功能。
   - POST /api/boot-backups：创建备份，body
     {boot_volume_id, display_name?, type?, delete_oldest?}。
     type 为 FULL（默认）或 INCREMENTAL；付费账号直接创建；
-    免费账号满了自动删最早备份再创建（用户要求 2026-11-24：
+    免费账号满了自动删最早备份再创建（用户要求 2026-01-01：
     不用等确认），响应里带 deleted_oldest；delete_oldest 参数仅
     保留兼容，不再需要。增量备份满了时不自动删最早备份（会断链），
     直接报 400 让用户先手动清理。
@@ -60,6 +60,7 @@ from oci.quota import (
 from tgbot.paid_profiles import is_paid_profile, set_paid_profile
 from web import config
 from web import demo_data
+from web.security import sanitize_error_text
 from web.deps import (
     error_response,
     get_current_user,
@@ -319,9 +320,9 @@ def delete_batch(body: DeleteBatchBody,
             delete_boot_volume_backup(cli, backup_id)
             deleted.append(backup_id)
         except OCIError as exc:
-            failed.append({"id": backup_id, "error": str(exc)})
+            failed.append({"id": backup_id, "error": sanitize_error_text(str(exc))})
         except Exception as exc:  # noqa: BLE001 - 单个失败继续删其余
-            failed.append({"id": backup_id, "error": str(exc)})
+            failed.append({"id": backup_id, "error": sanitize_error_text(str(exc))})
     if deleted:
         clear_boot_backups_cache(profile or config.DEFAULT_PROFILE)
     return {"ok": True, "deleted": deleted, "failed": failed}
@@ -376,7 +377,7 @@ def create(body: CreateBackupBody,
     """创建备份（默认 FULL 全量）。
 
     付费账号直接创建；免费账号满了自动删最早备份再创建（用户要求
-    2026-11-24：不用等确认），响应里带 deleted_oldest。增量备份
+    2026-01-01：不用等确认），响应里带 deleted_oldest。增量备份
     （INCREMENTAL）满了时不自动删最早备份——删了可能断链，直接
     报 400，让用户先手动清理。
     """
@@ -395,7 +396,7 @@ def create(body: CreateBackupBody,
             "lifecycleState": "CREATING",
             "sourceType": "MANUAL",
             "type": backup_type,
-            "timeCreated": "2026-11-25T12:00:00.000000+00:00",
+            "timeCreated": "2026-01-02T12:00:00.000000+00:00",
             "imageId": None,
             "id": "ocid1.bootvolumebackup.oc1..demobackup0099",
             "display-name": body.display_name or "DEMO-backup-20261125-1200",
@@ -403,7 +404,7 @@ def create(body: CreateBackupBody,
             "size-in-gbs": 47,
             "lifecycle-state": "CREATING",
             "source-type": "MANUAL",
-            "time-created": "2026-11-25T12:00:00.000000+00:00",
+            "time-created": "2026-01-02T12:00:00.000000+00:00",
             "image-id": None,
         }
         return demo_data.fake_success("创建备份", backup=fake_backup)

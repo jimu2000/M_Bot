@@ -24,6 +24,16 @@ from oci.email import (
     list_iam_users,
     list_senders,
 )
+from oci.iam import get_profile_user_id
+from oci.iam_authz import (
+    ACTION_CREATE_SMTP_CREDENTIAL,
+    authorize_iam_action,
+)
+from oci.protected_admins import (
+    filter_protected_users,
+    is_protected_admin,
+    short_ocid,
+)
 from web import config
 from web.deps import (
     error_response,
@@ -85,7 +95,7 @@ def create_new_sender(body: CreateSenderBody,
 def list_all_users(profile: str = Query(default=None),
                    region: str = Query(default=None),
                    username: str = Depends(get_current_user)):
-    """IAM 用户列表（给 SMTP 凭据选所属用户）。"""
+    """IAM 用户列表（给 SMTP 凭据选所属用户；非高级管理员看不到受保护账号）。"""
     try:
         cli, compartment_id = resolve_profile(profile, region)
         users = list_iam_users(cli, compartment_id)
@@ -93,9 +103,12 @@ def list_all_users(profile: str = Query(default=None),
         return error_response(str(exc), status_code=400)
     except OCIError as exc:
         return oci_error_response(exc)
+    caller = get_profile_user_id(profile or config.DEFAULT_PROFILE)
+    visible, hidden = filter_protected_users(users, caller_ocid=caller)
     return {"ok": True,
             "profile": profile or config.DEFAULT_PROFILE,
-            "users": users}
+            "users": visible,
+            "hidden_protected_count": hidden}
 
 
 @router.post("/api/email/smtp-credentials", status_code=201)
@@ -107,7 +120,25 @@ def create_new_smtp_credential(body: CreateSmtpCredentialBody,
 
     注意：密码只在本次响应里返回一次，关闭后无法再次查看。
     后端不保存、不记日志，前端必须明确提示用户立即保存。
+    保护（P0）：目标是受保护账号时拒绝——SMTP 凭据也是目标账号
+    的凭据，不能给高级管理员建。
+    角色层（2026-01-06 审计，IAM 组）：除受保护目标检查外，还调
+    oci/iam_authz.authorize_iam_action(ACTION_CREATE_SMTP_CREDENTIAL)
+    按调用方角色授权（只读 / Bot API 账号无权建凭据）；拒绝时
+    返回中文理由，不透 OCI 原始错误。
     """
+    if is_protected_admin(body.user_id):
+        return error_response(
+            "受保护的高级管理员账号不能在 M_Bot 里增删凭据；"
+            "请在 OCI 控制台操作。", status_code=400)
+    try:
+        authorize_iam_action(
+            get_profile_user_id(profile or config.DEFAULT_PROFILE),
+            ACTION_CREATE_SMTP_CREDENTIAL,
+            body.user_id,
+            profile=profile or config.DEFAULT_PROFILE)
+    except Exception as exc:  # noqa: BLE001 - 拒绝即 400 中文理由
+        return error_response(str(exc), status_code=400)
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         credential = create_smtp_credential(cli, body.user_id,

@@ -5,6 +5,7 @@
 'use strict';
 
 var I18n = window.MBotI18n;
+var MBot = window.MBot;  // app.js 暴露的工具对象；显式取一份，裸 MBot 在 Node 测试桩里解析不到 window 全局。
 function t(key, params) { return I18n ? I18n.t(key, params) : key; }
 
 // ---------- 配置 ----------
@@ -36,6 +37,13 @@ function wsUrl(sessionId) {
   return `${proto}//${location.host}/ws/ssh/${sessionId}`;
 }
 
+// CSRF: write requests carry X-CSRF-Token (see MBot.csrfToken in app.js).
+// CSRF：写请求带 X-CSRF-Token（见 app.js 的 MBot.csrfToken）。
+async function _csrfHeaders() {
+  const token = await MBot.csrfToken();
+  return token ? { 'X-CSRF-Token': token } : {};
+}
+
 // ---------- 多行粘贴确认弹窗（返回 Promise<boolean>） ----------
 function confirmPaste(lineCount) {
   return new Promise((resolve) => {
@@ -55,30 +63,22 @@ function confirmPaste(lineCount) {
 }
 
 // ---------- 串行控制台自动登录 ----------
-// Auto-login for the serial console: the boot root password is saved
-// per instance, so the console can log in as root by itself. The flow
-// watches the serial output for the getty prompts and types them:
-// "login:" -> "root", "Password:" -> saved password. If the password is
-// wrong (the user changed it after boot), it asks once for the modified
-// password and retries; a second failure leaves the console for manual
-// typing. 串行控制台自动登录：开机 root 密码按实例存着，控制台可以自
-// 己登录。流程是盯串口输出里的 getty 提示自动输入：看到 "login:" 发
-// "root"，看到 "Password:" 发保存的密码。密码不对（开机后改过）时问一
-// 次修改后的密码再试一次；第二次还不对就停手，让用户自己输。
-// The password is fetched from GET /api/instances/<id>/password (404
-// when not saved: auto-login stays off and the user types manually).
-// 密码从 GET /api/instances/<id>/password 取（没存返回 404：不自动登
-// 录，用户自己输）。
+// Auto-login for the serial console: the flow watches the serial output
+// for the getty prompts and types them ("login:" -> "root", "Password:" ->
+// password). S2 (2026-01-06 audit): the boot password is never returned
+// to the browser any more (GET /password only returns has_root_password),
+// so the saved-password auto-login is disabled and the console asks for
+// the password / leaves manual typing (setupConsoleAutoLogin already
+// handles a null password that way). 串行控制台自动登录：盯串口输出的
+// getty 提示自动输入。S2（2026-01-06 审计）之后密码不再返回给浏览器
+// （GET /password 只返回 has_root_password），保存密码自动登录已停用，
+// 由控制台问密码/手动输入（setupConsoleAutoLogin 本来就处理 null 密码）。
 async function fetchSavedRootPassword(instanceId) {
-  try {
-    const resp = await fetch(
-      `/api/instances/${encodeURIComponent(instanceId)}/password`);
-    if (!resp.ok) return null;
-    const body = await resp.json();
-    return body.root_password || null;
-  } catch (e) {
-    return null;
-  }
+  // S2: the password is never sent to the browser after creation, so there
+  // is nothing to fetch; return null so the caller falls back to asking
+  // for the password / manual typing. S2：密码创建后不再发给浏览器，无可
+  // 取回，返回 null 让调用方走问密码/手动输入。
+  return null;
 }
 
 function setupConsoleAutoLogin(tab, instanceId) {
@@ -302,7 +302,7 @@ class TerminalManager {
     tab.tabEl.remove();
     this.tabs.delete(sessionId);
     try {
-      await fetch(`/api/ssh/sessions/${sessionId}`, { method: 'DELETE' });
+      await fetch(`/api/ssh/sessions/${sessionId}`, { method: 'DELETE', headers: await _csrfHeaders() });
     } catch (e) { /* 后端会话由空闲清理兜底 */ }
     if (this.activeId === sessionId) {
       const next = this.tabs.keys().next();
@@ -443,7 +443,7 @@ class TerminalManager {
     if (form.keyPath) body.key_path = form.keyPath;
     const resp = await fetch('/api/ssh/connect', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: Object.assign({ 'Content-Type': 'application/json' }, await _csrfHeaders()),
       body: JSON.stringify(body),
     });
     const data = await resp.json();
@@ -542,6 +542,11 @@ class SFTPPanel {
 
   /** 调 SFTP 接口：统一处理 {detail} / {ok:false, error} 两种错误信封。 */
   async _api(url, options = {}) {
+    const method = (options.method || 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+      const token = await MBot.csrfToken();
+      if (token) options.headers = Object.assign({}, options.headers, { 'X-CSRF-Token': token });
+    }
     const resp = await fetch(url, options);
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
@@ -952,6 +957,11 @@ class FavoritesPanel {
   toggle() { this.isOpen() ? this.close() : this.open(); }
 
   async _api(url, options = {}) {
+    const method = (options.method || 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+      const token = await MBot.csrfToken();
+      if (token) options.headers = Object.assign({}, options.headers, { 'X-CSRF-Token': token });
+    }
     const resp = await fetch(url, options);
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
@@ -1062,6 +1072,11 @@ const BatchExec = {
   pollTimer: null,
 
   async _api(url, options = {}) {
+    const method = (options.method || 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+      const token = await MBot.csrfToken();
+      if (token) options.headers = Object.assign({}, options.headers, { 'X-CSRF-Token': token });
+    }
     const resp = await fetch(url, options);
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
@@ -1208,7 +1223,7 @@ async function autoConnectInstance(mgr, { instanceId, profile, region, host }) {
   try {
     const resp = await fetch('/api/ssh/connect-instance', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: Object.assign({ 'Content-Type': 'application/json' }, await _csrfHeaders()),
       body: JSON.stringify({
         instance_id: instanceId, profile, region,
       }),

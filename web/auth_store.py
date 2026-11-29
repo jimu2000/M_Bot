@@ -61,6 +61,24 @@ CREATE TABLE IF NOT EXISTS magic_tokens (
     token TEXT PRIMARY KEY,
     expires REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS captchas (
+    captcha_id TEXT PRIMARY KEY,
+    answer TEXT NOT NULL,
+    expires REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS captcha_rate (
+    client_key TEXT PRIMARY KEY,
+    window_start REAL NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS reauth (
+    token_hash TEXT PRIMARY KEY,
+    reauth_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 
@@ -118,8 +136,21 @@ class AuthDB:
                      and "mode=memory" in path))
 
     def _ensure_schema(self, conn, path):
-        """建表（幂等）；文件库同时把文件权限收成 600。"""
+        """建表（幂等）；文件库同时把文件权限收成 600。
+
+        sessions 表的 password_version 列是后加的（改密使旧会话失效，
+        见 web/auth.py）：老库没有该列时 ALTER TABLE 补上。
+        """
         conn.executescript(_SCHEMA)
+        try:
+            cols = [row[1] for row in conn.execute(
+                "PRAGMA table_info(sessions)")]
+            if cols and "password_version" not in cols:
+                conn.execute(
+                    "ALTER TABLE sessions ADD COLUMN "
+                    "password_version INTEGER NOT NULL DEFAULT 0")
+        except Exception:
+            pass
         if not self._is_memory(path):
             for suffix in ("", "-wal", "-shm"):
                 try:

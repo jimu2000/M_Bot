@@ -65,7 +65,9 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn("debian|ubuntu", self.text)
 
     def test_installs_oci_cli(self):
-        self.assertIn("pip\" install --quiet oci-cli", self.text)
+        self.assertIn("pip\" install --quiet \"oci-cli==3.97.1\"",
+                      self.text)
+        self.assertIn("oci-cli==3.97.1", self.text)
         self.assertIn("MBOT_OCI_CLI=$VENV_DIR/bin/oci", self.text)
 
     def test_env_file_permissions(self):
@@ -412,7 +414,10 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn("cf_api()", self.text)
         self.assertIn('/zones?name=', self.text)
         self.assertIn("/dns_records", self.text)
-        self.assertIn('\\"proxied\\":false', self.text)
+        self.assertIn("json.dumps({'type':'A','name':sys.argv[1],"
+                      "'content':sys.argv[2],'ttl':120,'proxied':False})",
+                      self.text)
+        self.assertNotIn('\"proxied\":false', self.text)
         self.assertIn("解析已生效", self.text)
         nginx_fn = self.text.split("setup_nginx()")[1].split(
             "detect_ssh_port()")[0]
@@ -440,16 +445,35 @@ class TestInstallScript(unittest.TestCase):
         self.assertLess(install_fn.find("health_check"),
                         install_fn.find("self_test"))
 
-    def test_update_code_fallback_and_fail_loud(self):
+    def test_update_code_pinned_and_fail_loud(self):
+        # S6：update_code 不再无条件跟 origin/main，只签出钉死的已发布
+        # tag 并校验 HEAD，失败中止。
         self.assertIn("update_code() {", self.text)
         update_fn = self.text.split("update_code() {")[1].split(
             "\n}\n")[0]
-        self.assertIn("git pull --ff-only", update_fn)
-        self.assertNotIn("2>/dev/null", update_fn)
-        self.assertIn("git fetch origin main", update_fn)
-        self.assertIn("git reset --hard origin/main", update_fn)
+        self.assertNotIn("git pull --ff-only", update_fn)
+        self.assertNotIn("git reset --hard origin/main", update_fn)
+        self.assertNotIn("git fetch origin main", update_fn)
+        self.assertIn("git fetch origin --tags", update_fn)
+        self.assertIn('git checkout -q "$MBOT_PINNED_TAG"', update_fn)
+        self.assertIn("verify_pinned_head", update_fn)
         self.assertIn("die \"$(L \"代码更新失败", update_fn)
         self.assertNotIn("用现有代码继续", self.text)
+        self.assertIn("MBOT_PINNED_TAG=", self.text)
+        self.assertIn("verify_pinned_head() {", self.text)
+        verify_fn = self.text.split("verify_pinned_head() {")[1].split(
+            "\n}\n")[0]
+        self.assertIn('git rev-parse --verify -q "refs/tags/$MBOT_PINNED_TAG',
+                      verify_fn)
+        self.assertIn("MBOT_PINNED_COMMIT", verify_fn)
+        self.assertIn("GPG", self.text)
+
+    def test_install_code_clones_pinned_tag(self):
+        install_fn = self.text.split("install_code() {")[1].split(
+            "\n}\n")[0]
+        self.assertIn('git clone --branch "$MBOT_PINNED_TAG" --depth 1',
+                      install_fn)
+        self.assertIn("verify_pinned_head", install_fn)
 
     def test_install_and_upgrade_use_update_code(self):
         install_fn = self.text.split("install_code() {")[1].split(
@@ -458,6 +482,24 @@ class TestInstallScript(unittest.TestCase):
         upgrade_fn = self.text.split("cmd_upgrade() {")[1].split(
             "\n}\n")[0]
         self.assertIn("update_code", upgrade_fn)
+
+    def test_upgrade_backs_up_and_verifies_diff(self):
+        # S6：升级前先备份（tar.gz，带旧版本号与时间戳），失败中止；
+        # 升级后核对版本号变化并打印备份路径。
+        self.assertIn("backup_install_dir() {", self.text)
+        backup_fn = self.text.split("backup_install_dir() {")[1].split(
+            "\n}\n")[0]
+        self.assertIn("tar ", backup_fn)
+        self.assertIn("/var/backups/mbot", backup_fn)
+        self.assertIn("--exclude=", backup_fn)
+        self.assertIn("die ", backup_fn)
+        upgrade_fn = self.text.split("cmd_upgrade() {")[1].split(
+            "\n}\n")[0]
+        self.assertLess(upgrade_fn.find("backup_install_dir"),
+                        upgrade_fn.find("update_code"))
+        self.assertIn("old_version", upgrade_fn)
+        self.assertIn("new_version", upgrade_fn)
+        self.assertIn("MBOT_LAST_BACKUP", upgrade_fn)
 
     def test_version_reported_after_install(self):
         self.assertIn("installed_version() {", self.text)
@@ -507,8 +549,11 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn('"$AUTO_UPGRADE_SCHEDULE"', fn)
         self.assertIn('"$UPGRADE_CRON"', fn)
         self.assertIn('"$UPGRADE_LOG"', fn)
-        self.assertIn("cp %s/install.sh /tmp/mbot-install-run.sh", fn)
-        self.assertIn("bash /tmp/mbot-install-run.sh auto-upgrade", fn)
+        self.assertIn("tmp=$(mktemp -d)", fn)
+        self.assertIn('cp %s/install.sh "$tmp/install.sh"', fn)
+        self.assertIn('bash "$tmp/install.sh" auto-upgrade', fn)
+        self.assertNotIn("/tmp/mbot-install-run.sh", fn)
+        self.assertIn('chmod 600 "$_cron_tmp"', fn)
         self.assertIn('chmod 644 "$UPGRADE_CRON"', fn)
         self.assertIn('AUTO_UPGRADE_SCHEDULE="0 4 * * *"', self.text)
         self.assertIn('UPGRADE_CRON="/etc/cron.d/mbot-auto-upgrade"',
@@ -535,9 +580,11 @@ class TestInstallScript(unittest.TestCase):
     def test_auto_upgrade_skips_when_current(self):
         fn = self.text.split("cmd_auto_upgrade() {")[1].split(
             "\n}\n")[0]
-        self.assertIn("git fetch origin main --quiet", fn)
+        self.assertIn("git fetch origin --tags --quiet", fn)
         self.assertIn("git rev-parse HEAD", fn)
-        self.assertIn("git rev-parse origin/main", fn)
+        self.assertIn('git rev-parse --verify -q "refs/tags/$MBOT_PINNED_TAG',
+                      fn)
+        self.assertNotIn("git rev-parse origin/main", fn)
         self.assertIn("无需升级", fn)
         self.assertIn("return 0", fn)
 
@@ -736,6 +783,82 @@ class TestInstallScript(unittest.TestCase):
                          f"语言选择分支失败（exit {result.returncode}）"
                          f"：{result.stderr}")
         self.assertIn("OK", result.stdout)
+
+    def test_lego_sha256_verified_before_extract(self):
+        # S6：lego 下载后先验官方 SHA256 再解压，不符中止并回落自签。
+        self.assertIn('LEGO_SHA256_AMD64="ffc7f0d75810a70affffb10fc20a8db4d6dd4917f8f88cda9b54fb08c82a1967"',
+                      self.text)
+        self.assertIn('LEGO_SHA256_ARM64="e160829c92883a198adefc055b317b2200f5e11cd2ab8ec3e44aa9d6e12c9186"',
+                      self.text)
+        fn = self.text.split("install_lego() {")[1].split("\n}\n")[0]
+        self.assertIn("sha256sum", fn)
+        self.assertIn("LEGO_SHA256_AMD64", fn)
+        self.assertIn("LEGO_SHA256_ARM64", fn)
+
+    def test_nginx_key_fingerprint_checked(self):
+        # S6：nginx_signing.key 下载后核对官方指纹，不符中止。
+        self.assertIn("NGINX_KEY_FINGERPRINTS=", self.text)
+        self.assertIn("573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62",
+                      self.text)
+        self.assertIn("8540A6F18833A80E9C1653A42FD21310B49F6B46",
+                      self.text)
+        self.assertIn("9E9BE90EACBCDE69FE9B204CBCDCD8A38D88A2B3",
+                      self.text)
+        fn = self.text.split("setup_nginx_repo() {")[1].split(
+            "\n}\n")[0]
+        self.assertIn("gpg --batch --show-keys --with-colons", fn)
+        self.assertIn("mktemp", fn)
+        self.assertNotIn("curl -fsSL https://nginx.org/keys/nginx_signing.key \n            | gpg",
+                         fn)
+
+    def test_renew_script_uses_array_args(self):
+        # S6：续期脚本用 bash 数组 + %q 转义传 lego 参数，不再 $1 原样拼。
+        fn = self.text.split("write_renew_script() {")[1].split(
+            "\n}\n")[0]
+        self.assertIn("LEGO_ARGS=(", fn)
+        self.assertIn('"\\${LEGO_ARGS[@]}"', fn)
+        self.assertIn("printf '%q'", fn)
+        self.assertNotIn("exec $LEGO_BIN run --path $LEGO_DIR --accept-tos $1",
+                         fn)
+        self.assertIn('write_renew_script "${args[@]}"', self.text)
+
+    def test_domain_ip_validated_before_use(self):
+        # S6：域名/IP 拼进 nginx 配置与 CF JSON 前严格校验。
+        self.assertIn("validate_domain() {", self.text)
+        self.assertIn("validate_ipv4() {", self.text)
+        for fn_name in ("write_nginx_domain_https() {",
+                        "ensure_dns_points_here() {",
+                        "write_nginx_acme_vhost() {",
+                        "write_nginx_lego_ip() {"):
+            fn = self.text.split(fn_name)[1].split("\n}\n")[0]
+            self.assertIn("validate_", fn, fn_name)
+
+    def test_shadow_reject_backed_up_before_delete(self):
+        # S6：删 iptables REJECT 前先 iptables-save 备份到带时间戳文件。
+        fn = self.text.split("remove_shadow_reject() {")[1].split(
+            "\n}\n")[0]
+        self.assertIn("-save", fn)
+        self.assertIn(".bak.", fn)
+        self.assertIn("date +%Y%m%d-%H%M%S", fn)
+
+    def test_tmp_paths_use_mktemp(self):
+        # S6：/tmp 固定路径改 mktemp+0600（自检 cookie、hash 错误输出）。
+        self.assertNotIn("/tmp/mbot_selftest_cookies.txt", self.text)
+        self.assertNotIn("/tmp/mbot_hash_err", self.text)
+        self.assertIn('cookie_file="$(mktemp)"', self.text)
+        self.assertIn('hash_err="$(mktemp)"', self.text)
+        self.assertIn('chmod 600 "$cookie_file"', self.text)
+        self.assertIn('chmod 600 "$hash_err"', self.text)
+
+    def test_uninstall_asks_about_credentials(self):
+        # S6：卸载时询问是否删凭据文件，并列出残留路径。
+        fn = self.text.split("cmd_uninstall() {")[1].split(
+            "\n}\n")[0]
+        self.assertIn("是否同时删除凭据文件", fn)
+        self.assertIn("delete_creds", fn)
+        self.assertIn("residual", fn)
+        self.assertIn('rm -f "$ENV_FILE" "$CONFIG_FILE" '
+                      '"$ADMIN_PASSWORD_FILE"', fn)
 
     def test_output_all_bilingual(self):
         # 自查：info/ok/warn/die/echo/printf 的参数里不应有裸中文——

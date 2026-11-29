@@ -60,6 +60,7 @@ from web.deps import (
     clear_oci_client_cache,
     error_response,
     get_current_user,
+    get_profile_actor_role,
     get_profile_regions,
     get_region_counts,
 )
@@ -128,19 +129,48 @@ def _demo_blocked():
 
 
 def _is_private_key_pem(data):
-    """上传内容是不是私钥文件：UTF-8 文本且含私钥 BEGIN/END 行。"""
+    """上传内容是不是真正可用的私钥：含私钥 BEGIN/END 行且能实际解析。
+
+    2026-01-06 审计：只查字符串会把 “-----BEGIN PRIVATE KEY-----”
+    + 乱码当成私钥写盘，之后 OCI 认证在运行时才失败；现用 paramiko
+    实际解析（RSA/Ed25519/ECDSA，加密私钥无口令解不开也算失败），
+    解析失败一律拒绝。私钥内容绝不写日志。
+    """
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         return False
-    return ("-----BEGIN" in text and "PRIVATE KEY-----" in text
-            and "-----END" in text)
+    if not ("-----BEGIN" in text and "PRIVATE KEY-----" in text
+            and "-----END" in text):
+        return False
+    try:
+        import io
+
+        import paramiko
+    except ImportError:  # pragma: no cover - paramiko 是 SSH 依赖，正常总在
+        return False
+    for key_cls in (paramiko.RSAKey, paramiko.Ed25519Key,
+                    paramiko.ECDSAKey):
+        try:
+            key_cls.from_private_key(io.StringIO(text))
+            return True
+        except paramiko.SSHException:
+            continue  # 不是这种密钥类型，换下一种试。
+        except (OSError, ValueError):
+            return False
+    return False
 
 
 def _key_path_under_home(path):
-    """key_file 解析后是否在 root 家目录下（防路径穿越写到别处）。"""
-    home = os.path.abspath(os.path.expanduser("~"))
-    target = os.path.abspath(os.path.expanduser(path or ""))
+    """key_file 解析后是否在 root 家目录下（防路径穿越写到别处）。
+
+    2026-01-06 审计：用 realpath 解析符号链接——abspath 不跟随
+    软链，key_file 本身或其父目录是软链时旧校验会被绕过、写到
+    home 外。目标不存在时 realpath 按字面路径解析，父目录的软链
+    仍能发现。
+    """
+    home = os.path.realpath(os.path.expanduser("~"))
+    target = os.path.realpath(os.path.expanduser(path or ""))
     return target == home or target.startswith(home + os.sep)
 
 
@@ -211,6 +241,26 @@ def list_profiles(username: str = Depends(get_current_user)):
             "profiles": profiles}
 
 
+@router.get("/api/profiles/{profile}/role")
+def profile_role(profile: str, username: str = Depends(get_current_user)):
+    """查某账号当前 API 用户的角色（低权识别，2026-01-06 审计新增约束）。
+
+    前端据此隐藏/禁用需管理员权限的入口（低权时 is_low_priv=true）；
+    后端同样在写接口上拒绝（见 web/deps.py require_privileged_profile
+    / require_admin_profile）。角色判定在 oci/iam_roles.py（IAM 组），
+    这里只调用、不自己实现。响应不含 OCID，只含角色名与中文标签。
+    演示模式返回演示占位（role=demo，is_low_priv=true）。
+    """
+    if demo_data.is_demo():
+        return {"ok": True, "profile": profile, "role": "demo",
+                "role_label": "演示账号", "is_low_priv": True,
+                "actor_known": False}
+    if profile not in config.PROFILES:
+        return error_response(f"未知账号：{profile}", status_code=400)
+    info = get_profile_actor_role(profile)
+    return {"ok": True, "profile": profile, **info}
+
+
 @router.post("/api/profiles/refresh")
 def refresh_profiles(username: str = Depends(get_current_user)):
     """重新读取统一配置并刷新账号列表（不用重启面板）。
@@ -272,15 +322,28 @@ async def upload_profile_key(profile: str,
     if len(raw) > MAX_PEM_BYTES:
         return error_response("私钥文件超过 16KB", status_code=400)
     if not _is_private_key_pem(raw):
-        return error_response("上传的不是私钥文件"
-                              "（需含 -----BEGIN ... PRIVATE KEY-----）",
+        return error_response("上传的不是可用私钥文件"
+                              "（需含 -----BEGIN ... PRIVATE KEY-----"
+                              "且能实际解析）",
                               status_code=400)
     try:
         parent = os.path.dirname(target)
         if parent:
             os.makedirs(parent, exist_ok=True)
-        with open(target, "wb") as handle:
-            handle.write(raw)
+        # 原子写盘（同目录临时文件 + os.replace + 0600），避免写一半
+        # 被读到半截私钥，也避免旧文件权限窗口。
+        import tempfile
+
+        fd, tmp_path = tempfile.mkstemp(dir=parent or ".",
+                                        prefix=".mbot-key-")
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(raw)
+            os.replace(tmp_path, target)
+        except BaseException:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+            raise
         os.chmod(target, 0o600)
     except OSError as exc:
         return error_response(f"写入私钥失败：{exc}", status_code=500)
@@ -438,8 +501,8 @@ async def commit_profiles(request: Request,
                 status_code=400)
         if not _is_private_key_pem(raw):
             return error_response(
-                f"profile「{profile}」上传的不是私钥文件"
-                "（需含 -----BEGIN ... PRIVATE KEY-----）",
+                f"profile「{profile}」上传的不是可用私钥文件"
+                "（需含 -----BEGIN ... PRIVATE KEY----- 且能实际解析）",
                 status_code=400)
         pems[profile] = raw
     # 2. Write the config (reusing the bot logic: write sections + copy keys already on the server). 2. 写配置（复用机器人逻辑：写段 + 复制已在服务器上的 key）。
@@ -462,8 +525,18 @@ async def commit_profiles(request: Request,
             parent = os.path.dirname(key_file)
             if parent:
                 os.makedirs(parent, exist_ok=True)
-            with open(key_file, "wb") as handle:
-                handle.write(raw)
+            import tempfile
+
+            fd, tmp_path = tempfile.mkstemp(dir=parent or ".",
+                                            prefix=".mbot-key-")
+            try:
+                with os.fdopen(fd, "wb") as handle:
+                    handle.write(raw)
+                os.replace(tmp_path, key_file)
+            except BaseException:
+                if os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
+                raise
             os.chmod(key_file, 0o600)
         except OSError:
             pem_failed.append(profile)

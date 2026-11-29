@@ -29,7 +29,8 @@ from starlette.websockets import WebSocketDisconnect
 
 import web.ssh as ssh_module
 from web.ssh import (OUTPUT_BUFFER_LINES, SSHSession, SSHSessionManager,
-                     _FallbackSessionStore, build_banner, get_host,
+                     UnknownHostKeyError, _FallbackSessionStore,
+                     build_banner, confirm_host_key, get_host,
                      load_hosts, parse_console_connection_string, router)
 
 # Test hosts (documentation range / loopback, not real IPs). 测试用主机（文档段 / 回环，不是真实 IP）。
@@ -200,6 +201,26 @@ class TestSSHSessionManager(unittest.TestCase):
         self.assertFalse(self.mgr.close_session(sid))
         self.mock_session.close.assert_called()
 
+    def test_create_session_records_creator(self):
+        sid = self.mgr.create_session(TEST_HOST, 22, "root",
+                                      creator="alice")
+        self.assertEqual(self.mgr.get(sid)["creator"], "alice")
+        # 不传 creator 的会话不绑定（老记录兼容）。
+        sid2 = self.mgr.create_session(TEST_HOST, 22, "root")
+        self.assertIsNone(self.mgr.get(sid2)["creator"])
+
+    def test_list_sessions_filters_by_creator(self):
+        self.mgr.create_session(TEST_HOST, 22, "root", creator="alice")
+        self.mgr.create_session(TEST_HOST, 22, "root", creator="bob")
+        self.mgr.create_session(TEST_HOST, 22, "root")
+        mine = self.mgr.list_sessions(username="alice")
+        self.assertEqual(len(mine), 2)  # 自己的 + 未绑定的老记录
+        self.assertTrue(all(
+            e.get("creator") in (None, "alice")
+            for e in (self.mgr.get(x["session_id"]) for x in mine)))
+        self.assertEqual(len(self.mgr.list_sessions()), 3)
+        self.assertEqual(len(self.mgr.list_sessions(username="bob")), 2)
+
     def test_max_sessions(self):
         with patch("web.ssh.MAX_SESSIONS", 1):
             self.mgr.create_session(TEST_HOST, 22, "root", password="x")
@@ -298,6 +319,26 @@ class TestConsoleSessionReuse(unittest.TestCase):
         self.assertEqual(len(self.mgr.list_sessions()), 1)
         self.assertEqual(self.mgr.get(sid1)["kind"], "console")
 
+    def test_console_reuse_blocked_for_other_creator(self):
+        self.mgr.create_console_session(
+            self.CONSOLE_HOST, 443, self.CONN_OCID, self.INST_A,
+            creator="alice")
+        with self.assertRaises(RuntimeError):
+            self.mgr.create_console_session(
+                self.CONSOLE_HOST, 443, self.CONN_OCID, self.INST_A,
+                creator="bob")
+        self.assertEqual(self.mock_session.connect_console.call_count, 1)
+
+    def test_console_reuse_allowed_for_same_creator(self):
+        sid1 = self.mgr.create_console_session(
+            self.CONSOLE_HOST, 443, self.CONN_OCID, self.INST_A,
+            creator="alice")
+        sid2 = self.mgr.create_console_session(
+            self.CONSOLE_HOST, 443, self.CONN_OCID, self.INST_A,
+            creator="alice")
+        self.assertEqual(sid1, sid2)
+        self.assertEqual(self.mock_session.connect_console.call_count, 1)
+
     def test_different_instances_create_separate_sessions(self):
         sid_a = self._create(self.INST_A)
         sid_b = self._create(self.INST_B)
@@ -391,7 +432,7 @@ class TestREST(_AuthPatchedTestCase):
         self.assertEqual(resp.json(), {"session_id": "sid-1", "host": TEST_HOST,
                                        "username": "root"})
         self.mock_manager.create_session.assert_called_once_with(
-            TEST_HOST, 2222, "root", password="pw", key_path=None, host_id=None)
+            TEST_HOST, 2222, "root", password="pw", key_path=None, host_id=None, creator="tester")
 
     def test_connect_unauthorized(self):
         resp = self.client.post("/api/ssh/connect",
@@ -408,7 +449,7 @@ class TestREST(_AuthPatchedTestCase):
         self.assertEqual(resp.status_code, 200)
         self.mock_manager.create_session.assert_called_once_with(
             TEST_HOST, 2222, "admin", password=None,
-            key_path="/root/.ssh/id_ed25519", host_id="h1")
+            key_path="/root/.ssh/id_ed25519", host_id="h1", creator="tester")
 
     def test_connect_host_id_not_found(self):
         with patch("web.ssh.get_host", return_value=None):
@@ -447,6 +488,8 @@ class TestREST(_AuthPatchedTestCase):
         self.assertEqual(resp.json()["total"], 1)
 
     def test_delete_session(self):
+        # 未绑定 creator 的老记录：任何登录用户可操作。
+        self.mock_manager.get.return_value = {"creator": None}
         self.mock_manager.close_session.return_value = True
         resp = self.client.delete("/api/ssh/sessions/sid-1",
                                   cookies=self._auth_cookies())
@@ -457,6 +500,7 @@ class TestREST(_AuthPatchedTestCase):
         self.assertEqual(resp.status_code, 404)
 
     def test_snapshot(self):
+        self.mock_manager.get.return_value = {"creator": None}
         self.mock_manager.snapshot.return_value = "banner\n$ "
         resp = self.client.get("/api/ssh/sessions/sid-1/snapshot",
                                cookies=self._auth_cookies())
@@ -500,7 +544,7 @@ class TestConnectInstance(_AuthPatchedTestCase):
         # 密码只在服务端用，绝不返回给前端。
         self.assertNotIn("fixed-pw-test", resp.text)
         self.mock_manager.create_session.assert_called_once_with(
-            TEST_HOST, 14422, "root", password="fixed-pw-test")
+            TEST_HOST, 14422, "root", password="fixed-pw-test", creator="tester")
 
     def test_fallback_to_port_22(self):
         self._mock_oci()
@@ -564,7 +608,7 @@ class TestConnectInstance(_AuthPatchedTestCase):
         self.assertEqual(resp.json()["session_id"], "sid-9")
         self.assertNotIn("stored-pw-test", resp.text)
         self.mock_manager.create_session.assert_called_once_with(
-            TEST_HOST, 14422, "root", password="stored-pw-test")
+            TEST_HOST, 14422, "root", password="stored-pw-test", creator="tester")
 
     def test_fixed_password_wins_over_stored(self):
         # Fixed password set: it wins, the stored one is never consulted.
@@ -579,7 +623,7 @@ class TestConnectInstance(_AuthPatchedTestCase):
         self.assertEqual(resp.status_code, 200)
         mock_get.assert_not_called()
         self.mock_manager.create_session.assert_called_once_with(
-            TEST_HOST, 14422, "root", password="fixed-pw-test")
+            TEST_HOST, 14422, "root", password="fixed-pw-test", creator="tester")
 
 
 # Serial console direct connect (POST /api/ssh/connect-console). 串行控制台直连。
@@ -615,7 +659,7 @@ class TestParseConsoleConnectionString(unittest.TestCase):
         self.assertEqual(instance_id, "ocid1.instance.oc1..consoletest")
 
     def test_proxycommand_form_with_regional_ocid(self):
-        # Regression (smoke test 2026-11-28): real OCI instance OCIDs
+        # Regression (smoke test 2026-01-05): real OCI instance OCIDs
         # carry a region (ocid1.instance.oc1.ap-singapore-1.<id>); the
         # parser must extract it, not reject the string with a 400.
         host, port, username, instance_id = \
@@ -646,7 +690,7 @@ class TestParseConsoleConnectionString(unittest.TestCase):
 
 
 class TestConsoleKeyDefault(unittest.TestCase):
-    """串行控制台密钥默认值三处一致（回归 2026-11-29 的 401）：
+    """串行控制台密钥默认值三处一致（回归 2026-01-06 的 401）：
 
     注册连接用的公钥（oci/instance.py get_serial_console）、建连接
     时校验的公钥（oci/console.py resolve_console_key_file）、连接时
@@ -733,7 +777,7 @@ class TestConnectConsole(_AuthPatchedTestCase):
             "instance-console.ap-singapore-1.oci.oraclecloud.com", 443,
             "ocid1.instanceconsoleconnection.oc1..consoletest",
             "ocid1.instance.oc1..consoletest",
-            key_path=None)
+            key_path=None, creator="tester")
 
     def test_bad_connection_string(self):
         resp = self._post(connection_string="ssh root@203.0.113.10")
@@ -879,7 +923,7 @@ class TestWebSocket(_AuthPatchedTestCase):
     def test_input_resize_ping(self):
         mock_session, _ = self._mock_entry()
         with self.client.websocket_connect(
-                "/ws/ssh/sid-1?token=good-token") as ws:
+                "/ws/ssh/sid-1", cookies=self._auth_cookies()) as ws:
             ws.send_json({"type": "input", "data": "ls\n"})
             ws.send_json({"type": "resize", "cols": 120, "rows": 40})
             ws.send_json({"type": "ping"})
@@ -897,7 +941,7 @@ class TestWebSocket(_AuthPatchedTestCase):
 
         self._mock_entry(recv_side_effect=fake_recv)
         with self.client.websocket_connect(
-                "/ws/ssh/sid-1?token=good-token") as ws:
+                "/ws/ssh/sid-1", cookies=self._auth_cookies()) as ws:
             msg = ws.receive_json()
         self.assertEqual(msg["type"], "output")
         self.assertEqual(base64.b64decode(msg["data"]), b"hello output")
@@ -909,21 +953,154 @@ class TestWebSocket(_AuthPatchedTestCase):
                 pass
         self.assertEqual(ctx.exception.code, 4401)
 
+    def test_query_token_rejected_4401(self):
+        # v2.27.0：Session Token 不走 URL——?token= 已彻底删除，
+        # 只认 HttpOnly Cookie / 子协议 / 一次性票据；带有效 token
+        # 的 URL 同样 4401（token 值绝不能出现在 URL 里）。
+        self._mock_entry()
+        with self.assertRaises(WebSocketDisconnect) as ctx:
+            with self.client.websocket_connect(
+                    "/ws/ssh/sid-1?token=" + "good-token"):
+                pass
+        self.assertEqual(ctx.exception.code, 4401)
+
     def test_session_not_found_closes_4404(self):
         self.mock_manager.get.return_value = None
         with self.assertRaises(WebSocketDisconnect) as ctx:
-            with self.client.websocket_connect("/ws/ssh/nope?token=good-token"):
+            with self.client.websocket_connect("/ws/ssh/nope", cookies=self._auth_cookies()):
                 pass
         self.assertEqual(ctx.exception.code, 4404)
 
     def test_disconnect_keeps_session(self):
         # After the WS disconnects, the session is not destroyed, only its disconnect time is marked (for reconnect within 5 minutes). WS 断开后会话不销毁，只标记断开时间（供 5 分钟内重连）。
         _, entry = self._mock_entry()
-        with self.client.websocket_connect("/ws/ssh/sid-1?token=good-token"):
+        with self.client.websocket_connect("/ws/ssh/sid-1", cookies=self._auth_cookies()):
             self.assertTrue(entry["ws_connected"])
         self.assertFalse(entry["ws_connected"])
         self.assertIsNotNone(entry["disconnected_at"])
         self.mock_manager.close_session.assert_not_called()
+
+
+# ================= 创建者绑定 / WS Origin / 手动主机内网限制 =================
+# 2026-01-06 审计跟进（第四份审计）。
+
+class TestCreatorBindingAndOrigin(_AuthPatchedTestCase):
+    def _entry_owned_by(self, creator):
+        mock_session = MagicMock()
+        mock_session.recv.return_value = b""
+        mock_session.is_active.return_value = True
+        entry = {"session": mock_session, "ws_connected": False,
+                 "disconnected_at": None, "creator": creator}
+        self.mock_manager.get.return_value = entry
+        return entry
+
+    def test_list_passes_caller_username(self):
+        self.mock_manager.list_sessions.return_value = []
+        resp = self.client.get("/api/ssh/sessions",
+                               cookies=self._auth_cookies())
+        self.assertEqual(resp.status_code, 200)
+        self.mock_manager.list_sessions.assert_called_once_with(
+            username="tester")
+
+    def test_delete_other_users_session_forbidden(self):
+        self._entry_owned_by("bob")
+        resp = self.client.delete("/api/ssh/sessions/sid-1",
+                                  cookies=self._auth_cookies())
+        self.assertEqual(resp.status_code, 403)
+        self.mock_manager.close_session.assert_not_called()
+
+    def test_delete_own_session_ok(self):
+        self._entry_owned_by("tester")
+        self.mock_manager.close_session.return_value = True
+        resp = self.client.delete("/api/ssh/sessions/sid-1",
+                                  cookies=self._auth_cookies())
+        self.assertEqual(resp.status_code, 200)
+        self.mock_manager.close_session.assert_called_once_with("sid-1")
+
+    def test_delete_unbound_session_ok(self):
+        # 没记 creator 的老记录视为未绑定，任何登录用户可操作。
+        self._entry_owned_by(None)
+        self.mock_manager.close_session.return_value = True
+        resp = self.client.delete("/api/ssh/sessions/sid-1",
+                                  cookies=self._auth_cookies())
+        self.assertEqual(resp.status_code, 200)
+
+    def test_snapshot_other_users_session_forbidden(self):
+        self._entry_owned_by("bob")
+        resp = self.client.get("/api/ssh/sessions/sid-1/snapshot",
+                               cookies=self._auth_cookies())
+        self.assertEqual(resp.status_code, 403)
+        self.mock_manager.snapshot.assert_not_called()
+
+    def test_snapshot_own_session_ok(self):
+        self._entry_owned_by("tester")
+        self.mock_manager.snapshot.return_value = "out"
+        resp = self.client.get("/api/ssh/sessions/sid-1/snapshot",
+                               cookies=self._auth_cookies())
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["output"], "out")
+
+    def test_ws_other_users_session_closes_4403(self):
+        self._entry_owned_by("bob")
+        with self.assertRaises(WebSocketDisconnect) as ctx:
+            with self.client.websocket_connect(
+                    "/ws/ssh/sid-1", cookies=self._auth_cookies()):
+                pass
+        self.assertEqual(ctx.exception.code, 4403)
+
+    def test_ws_cross_site_origin_closes_4403(self):
+        self._entry_owned_by(None)
+        with self.assertRaises(WebSocketDisconnect) as ctx:
+            with self.client.websocket_connect(
+                    "/ws/ssh/sid-1", cookies=self._auth_cookies(),
+                    headers={"Origin": "https://evil.example.com"}):
+                pass
+        self.assertEqual(ctx.exception.code, 4403)
+
+    def test_ws_same_site_origin_ok(self):
+        self._entry_owned_by(None)
+        with self.client.websocket_connect(
+                "/ws/ssh/sid-1", cookies=self._auth_cookies(),
+                headers={"Origin": "http://testserver"}) as ws:
+            ws.send_json({"type": "ping"})
+            self.assertEqual(ws.receive_json(), {"type": "pong"})
+
+    def test_ws_no_origin_ok(self):
+        # 不带 Origin 的非浏览器客户端放行（见 _ws_origin_allowed）。
+        self._entry_owned_by(None)
+        with self.client.websocket_connect(
+                "/ws/ssh/sid-1", cookies=self._auth_cookies()) as ws:
+            ws.send_json({"type": "ping"})
+            self.assertEqual(ws.receive_json(), {"type": "pong"})
+
+    def test_manual_connect_private_host_rejected(self):
+        for host in ("192.168.1.10", "10.0.0.5", "172.16.0.9",
+                     "169.254.169.254"):
+            resp = self.client.post(
+                "/api/ssh/connect",
+                json={"host": host, "username": "root"},
+                cookies=self._auth_cookies())
+            self.assertEqual(resp.status_code, 400, host)
+        self.mock_manager.create_session.assert_not_called()
+
+    def test_manual_connect_loopback_allowed(self):
+        self.mock_manager.create_session.return_value = "sid-1"
+        resp = self.client.post(
+            "/api/ssh/connect",
+            json={"host": "127.0.0.1", "username": "root"},
+            cookies=self._auth_cookies())
+        self.assertEqual(resp.status_code, 200)
+        self.mock_manager.create_session.assert_called_once()
+        args = self.mock_manager.create_session.call_args.args
+        self.assertEqual(args[0], "127.0.0.1")
+
+    def test_manual_connect_public_host_allowed(self):
+        self.mock_manager.create_session.return_value = "sid-1"
+        resp = self.client.post(
+            "/api/ssh/connect",
+            json={"host": "203.0.113.10", "username": "root"},
+            cookies=self._auth_cookies())
+        self.assertEqual(resp.status_code, 200)
 
 
 # ================= 真实回环 SSH 端到端测试 =================
@@ -1051,6 +1228,14 @@ class TestLoopbackSSH(unittest.TestCase):
             known_hosts = Path(tmp) / "known_hosts"
             with patch("web.ssh.KNOWN_HOSTS_PATH", known_hosts):
                 session = SSHSession()
+                # First connect must refuse the unknown host key and report
+                # its fingerprint; only after confirming does it connect.
+                # 首次连接须因未知主机密钥拒绝并报出指纹，确认后才能连上。
+                with self.assertRaises(UnknownHostKeyError) as ctx:
+                    session.connect("127.0.0.1", self.port,
+                                    "testuser", password="wrong-pw")
+                self.assertTrue(confirm_host_key(
+                    "127.0.0.1", self.port, ctx.exception.fingerprint))
                 banner = session.connect("127.0.0.1", self.port,
                                          "testuser", password="testpass")
                 try:
@@ -1074,6 +1259,14 @@ class TestLoopbackSSH(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with patch("web.ssh.KNOWN_HOSTS_PATH", Path(tmp) / "known_hosts"):
                 session = SSHSession()
+                # Confirm the host key first so the test exercises auth,
+                # not the unknown-host-key refusal. 先确认主机密钥，
+                # 这样测到的是认证失败而不是未知密钥拒绝。
+                with self.assertRaises(UnknownHostKeyError) as ctx:
+                    session.connect("127.0.0.1", self.port,
+                                    "testuser", password="wrong-pw")
+                self.assertTrue(confirm_host_key(
+                    "127.0.0.1", self.port, ctx.exception.fingerprint))
                 with self.assertRaises(paramiko.AuthenticationException):
                     session.connect("127.0.0.1", self.port,
                                     "testuser", password="wrong")

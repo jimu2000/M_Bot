@@ -48,11 +48,11 @@ class TestSaveAndGet(_PatchedFileTestCase):
 
     def test_roundtrip_keeps_all_fields(self):
         ic.save_credential(FAKE_OCID, FAKE_PASSWORD, ip=FAKE_IP,
-                           instance_name="AMD_2026-01-05")
+                           instance_name="AMD_2026-11-28")
         entry = ic.get_credential(FAKE_OCID)
         self.assertEqual(entry["root_password"], FAKE_PASSWORD)
         self.assertEqual(entry["ip"], FAKE_IP)
-        self.assertEqual(entry["instance_name"], "AMD_2026-01-05")
+        self.assertEqual(entry["instance_name"], "AMD_2026-11-28")
         self.assertIn("updated_at", entry)
         self.assertEqual(ic.get_root_password(FAKE_OCID), FAKE_PASSWORD)
 
@@ -123,12 +123,12 @@ class TestUpdateIp(_PatchedFileTestCase):
 
     def test_updates_ip_only(self):
         ic.save_credential(FAKE_OCID, FAKE_PASSWORD, ip=None,
-                           instance_name="AMD_2026-01-05")
+                           instance_name="AMD_2026-11-28")
         ic.update_credential_ip(FAKE_OCID, "203.0.113.30")
         entry = ic.get_credential(FAKE_OCID)
         self.assertEqual(entry["ip"], "203.0.113.30")
         self.assertEqual(entry["root_password"], FAKE_PASSWORD)
-        self.assertEqual(entry["instance_name"], "AMD_2026-01-05")
+        self.assertEqual(entry["instance_name"], "AMD_2026-11-28")
 
     def test_noop_without_entry(self):
         ic.update_credential_ip(FAKE_OCID, FAKE_IP)

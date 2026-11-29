@@ -1,0 +1,26 @@
+# Dependabot：每周检查 Python 依赖与 GitHub Actions 的新版，有安全更新时提 PR。
+# M_Bot 的直接依赖在 requirements.txt 里 == 精确 pin，Dependabot 的 PR
+# 只是提议：合入前先在测试机上跑通相关测试，再同步改 VERSION/CHANGELOG。
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "03:00"
+      timezone: "Asia/Singapore"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+      - "security"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "03:00"
+      timezone: "Asia/Singapore"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"

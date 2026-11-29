@@ -252,5 +252,142 @@ class TestReadOciConfigProfiles(unittest.TestCase):
         self.assertEqual(read_oci_config_profiles(self.path), {})
 
 
+class TestCliArgValidation(unittest.TestCase):
+    """S6：run_raw 入口防选项注入（值不得以 - 开头、flag 必须在白名单）。"""
+
+    def test_normal_args_pass(self):
+        cli = OCIClient(profile="DEFAULT", region="ap-singapore-1")
+        with patch("oci.client.subprocess.run") as mock_run:
+            mock_run.return_value = _completed(stdout="{}")
+            cli.run(["compute", "instance", "list",
+                     "--compartment-id", FAKE_COMPARTMENT])
+        cmd = mock_run.call_args[0][0]
+        self.assertIn("--compartment-id", cmd)
+
+    def test_value_starting_with_dash_rejected(self):
+        cli = OCIClient(profile="DEFAULT", region="ap-singapore-1")
+        with patch("oci.client.subprocess.run") as mock_run:
+            with self.assertRaises(ValueError):
+                cli.run(["compute", "instance", "launch",
+                         "--display-name", "--force"])
+            mock_run.assert_not_called()
+
+    def test_unknown_flag_rejected(self):
+        cli = OCIClient(profile="DEFAULT", region="ap-singapore-1")
+        with patch("oci.client.subprocess.run") as mock_run:
+            with self.assertRaises(ValueError):
+                cli.run(["compute", "instance", "list", "--evil-flag"])
+            mock_run.assert_not_called()
+
+    def test_flag_equals_dash_value_rejected(self):
+        cli = OCIClient(profile="DEFAULT", region="ap-singapore-1")
+        with patch("oci.client.subprocess.run") as mock_run:
+            with self.assertRaises(ValueError):
+                cli.run(["compute", "instance", "launch",
+                         "--display-name=--force"])
+            mock_run.assert_not_called()
+
+    def test_empty_args_rejected(self):
+        cli = OCIClient(profile="DEFAULT", region="ap-singapore-1")
+        with self.assertRaises(ValueError):
+            cli.run_raw([])
+
+
+class TestProxyUrlValidation(unittest.TestCase):
+    """S6：代理 URL 结构校验（host/port，拒绝 userinfo）。"""
+
+    def test_valid_proxies_accepted(self):
+        from oci.client import validate_proxy_url
+        for proxy in ("http://127.0.0.1:7890", "https://127.0.0.1:8080",
+                      "socks5://127.0.0.1:1080", "http://127.0.0.1"):
+            ok, _ = validate_proxy_url(proxy)
+            self.assertTrue(ok, proxy)
+
+    def test_userinfo_rejected(self):
+        from oci.client import validate_proxy_url, proxy_env
+        ok, reason = validate_proxy_url("http://user:pass@127.0.0.1:8080")
+        self.assertFalse(ok)
+        self.assertIn("userinfo", reason)
+        self.assertEqual(proxy_env("http://user:pass@127.0.0.1:8080"), {})
+
+    def test_bad_port_and_missing_host_rejected(self):
+        from oci.client import validate_proxy_url
+        self.assertFalse(validate_proxy_url("http://127.0.0.1:99999")[0])
+        self.assertFalse(validate_proxy_url("http://:8080")[0])
+        self.assertFalse(validate_proxy_url("ftp://127.0.0.1:21")[0])
+
+    def test_invalid_proxy_env_returns_none(self):
+        with patch.dict(os.environ,
+                        {"MBOT_OCI_PROXY": "http://user:pass@127.0.0.1:8080"}):
+            from oci.client import get_oci_proxy
+            self.assertIsNone(get_oci_proxy(proxy_file="/nonexistent/x"))
+
+
+class TestErrorSanitization(unittest.TestCase):
+    """S6：run/run_text 对外只给分类文案，原始错误脱敏后进日志/raw_output。"""
+
+    def setUp(self):
+        self.cli = OCIClient(profile="DEFAULT", region="ap-singapore-1")
+
+    @patch("oci.client.subprocess.run")
+    def test_message_has_no_ocid_or_ip(self, mock_run):
+        mock_run.return_value = _completed(
+            returncode=1,
+            stderr="ServiceError: NotAuthenticated "
+                   "tenancy ocid1.tenancy.oc1..xxxxxxxx from 203.0.113.10")
+        with self.assertRaises(AuthError) as ctx:
+            self.cli.run(["compute", "instance", "list"])
+        self.assertNotIn("ocid1.tenancy", str(ctx.exception))
+        self.assertNotIn("203.0.113.10", str(ctx.exception))
+        self.assertIn("认证失败", str(ctx.exception))
+        self.assertNotIn("ocid1.tenancy", ctx.exception.raw_output)
+        self.assertNotIn("203.0.113.10", ctx.exception.raw_output)
+        # 分类关键字仍在 raw_output 里（调用方靠它做 LimitExceeded 判断）。
+        self.assertIn("NotAuthenticated", ctx.exception.raw_output)
+
+    @patch("oci.client.subprocess.run")
+    def test_run_text_sanitized_too(self, mock_run):
+        mock_run.return_value = _completed(
+            returncode=1, stderr="LimitExceeded for ocid1.tenancy.oc1..xxxxxxxx")
+        with self.assertRaises(QuotaExceededError) as ctx:
+            self.cli.run_text(["compute", "instance", "launch"])
+        self.assertNotIn("ocid1.tenancy", str(ctx.exception))
+        self.assertIn("LimitExceeded", ctx.exception.raw_output)
+
+
+class TestOciCliPathValidation(unittest.TestCase):
+    """S6：MBOT_OCI_CLI 启动校验（存在、可执行、目录非全局可写）。"""
+
+    def test_missing_path_raises(self):
+        from oci.client import validate_oci_cli_path
+        with self.assertRaises(ValueError):
+            validate_oci_cli_path("/nonexistent/oci")
+
+    def test_world_writable_dir_raises(self):
+        from oci.client import validate_oci_cli_path
+        with tempfile.TemporaryDirectory() as d:
+            os.chmod(d, 0o777)
+            fake = os.path.join(d, "oci")
+            with open(fake, "w") as f:
+                f.write("#!/bin/sh\n")
+            os.chmod(fake, 0o755)
+            with self.assertRaises(ValueError):
+                validate_oci_cli_path(fake)
+
+    def test_valid_path_passes(self):
+        from oci.client import validate_oci_cli_path
+        with tempfile.TemporaryDirectory() as d:
+            fake = os.path.join(d, "oci")
+            with open(fake, "w") as f:
+                f.write("#!/bin/sh\n")
+            os.chmod(fake, 0o755)
+            self.assertEqual(validate_oci_cli_path(fake), fake)
+
+    def test_explicit_env_missing_cli_fails_fast(self):
+        with patch.dict(os.environ, {"MBOT_OCI_CLI": "/nonexistent/oci"}):
+            with self.assertRaises(ValueError):
+                OCIClient(profile="DEFAULT", region="ap-singapore-1")
+
+
 if __name__ == "__main__":
     unittest.main()

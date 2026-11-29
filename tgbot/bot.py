@@ -43,6 +43,7 @@ from tgbot import config as bot_config  # noqa: E402
 from tgbot import handlers, handlers_client, handlers_extra  # noqa: E402
 from tgbot import handlers_menu  # noqa: E402
 from tgbot import rescue as rescue_module  # noqa: E402
+from tgbot._secure_io import ensure_dir_mode  # noqa: E402
 from tgbot.services import run_sync  # noqa: E402
 
 # ================= 配置区（改这里） =================
@@ -63,7 +64,10 @@ LOG_LEVEL = "INFO"
 def _setup_logging():
     """日志同时写文件（供"查询最新日志"命令读）与控制台。"""
     log_file = bot_config.LOG_FILE
-    os.makedirs(os.path.dirname(log_file), exist_ok=True)
+    # Log dir 0700 (a plain makedirs would leave the default 0755/umask
+    # mode on a fresh dir). 日志目录 0700（直接 makedirs 会留默认
+    # 0755/umask 权限）。
+    ensure_dir_mode(os.path.dirname(log_file))
     logging.basicConfig(
         level=getattr(logging, LOG_LEVEL, logging.INFO),
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
@@ -398,6 +402,21 @@ def main():
     # 并从 JSON 重生成 OCI INI。幂等；import 时已引导过一次。
     mbot_config.bootstrap()
     application = build_application()
+    # Startup hygiene (audit fixes): remove stale temp files in DATA_DIR
+    # and self-check the instance credential file mode (warn + tighten
+    # when not 0600). Neither failure blocks startup.
+    # 启动卫生（审计修复）：清 DATA_DIR 下过期临时文件，自检凭据库
+    # 文件权限（不是 0600 时告警并收紧）；失败都不阻塞启动。
+    try:
+        bot_config.cleanup_stale_temp_files()
+    except Exception as exc:  # noqa: BLE001 - 清理失败不阻塞启动
+        logger.warning("启动清理过期临时文件失败：%s", exc)
+    try:
+        from tgbot.instance_credentials import audit_credentials_file
+
+        audit_credentials_file()
+    except Exception as exc:  # noqa: BLE001 - 自检失败不阻塞启动
+        logger.warning("凭据库权限自检失败：%s", exc)
     # Startup recovery: grab tasks from this source that are still running resume from their grab_spec; other unfinished tasks are marked interrupted (web-side tasks are untouched). 启动恢复：本来源还在跑的抢机任务按 grab_spec 恢复重跑，其余未结束任务标为已中断（网页端的任务不动）。
     handlers_extra.resume_interrupted_grabs()
     logger.info("机器人启动，白名单用户：%s",

@@ -16,9 +16,13 @@ status：pending / running / done / failed / cancelled。
 """
 
 import fcntl
+import hashlib
+import hmac
 import json
 import logging
 import os
+import secrets
+import tempfile
 import threading
 import time
 from datetime import datetime
@@ -49,6 +53,7 @@ from tgbot.notify import (
 from web import config
 from web.routes.cloudreport import clear_cloud_report_cache
 from web.routes.quota import clear_quota_cache
+from web.security import atomic_write_json
 
 try:
     # APScheduler: cron scheduling for grabber plans (an explicit dependency in requirements.txt; when not installed, plans can still be added/edited/removed, but the scheduler cannot start and validate_cron reports the error explicitly). APScheduler：抢机计划的 cron 调度（requirements.txt 里有显式依赖；未安装时计划仍可增删改，但调度器无法启动，validate_cron 会明确报错）。
@@ -91,6 +96,84 @@ PLAN_SYNC_INTERVAL_SECONDS = 60
 logger = logging.getLogger(__name__)
 
 
+# ---------------- grab_spec HMAC 验签（S3，2026-01-06 审计） ----------------
+# tasks.json 里的 grab_spec 是重启后恢复抢机的唯一依据：它含 root 密码、
+# 镜像/子网 OCID 与抢机参数，任何能写 tasks.json 的一方改了它，面板
+# 重启后就会按篡改后的规格建机。所以写盘时 HMAC-SHA256 签名，启动/
+# 恢复时验签，验签失败拒绝执行并记告警日志，绝不静默执行。
+# 验签接口约定：tgbot.task_store 应提供同名 sign_grab_spec /
+# verify_grab_spec（Bot 组负责，签名密钥与本模块同一份文件）；
+# 在 Bot 组提供之前，本模块用下面的本地实现（密钥文件
+# DATA_DIR/.grab_spec_key，0600，首次使用时生成并持久化，重启后
+# 仍有效——用 SESSION_SECRET 做密钥会在密钥轮换/重启后使旧签名失效）。
+# 本地函数与 tgbot.task_store 的同名函数签名一致（spec 字典进出），
+# Bot 组接管时只需把这里的 import 换成 from tgbot.task_store import。
+_GRAB_SPEC_KEY_FILE = ".grab_spec_key"
+
+
+def _grab_spec_key():
+    """grab_spec 签名密钥（DATA_DIR/.grab_spec_key，0600，持久化）。
+
+    文件不存在时生成 32 字节随机密钥并原子写盘（0600）；读不到/
+    写失败时退回进程内随机密钥（当次有效，重启后旧签名失效，
+    恢复时按验签失败处理——fail closed）。
+    """
+    path = os.path.join(config.DATA_DIR, _GRAB_SPEC_KEY_FILE)
+    try:
+        with open(path, "rb") as handle:
+            key = handle.read()
+        if len(key) >= 16:
+            return key
+    except OSError:
+        pass
+    key = secrets.token_bytes(32)
+    try:
+        os.makedirs(config.DATA_DIR, exist_ok=True)
+        fd, tmp_path = tempfile.mkstemp(
+            dir=config.DATA_DIR, prefix=".grab-spec-key-")
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(key)
+            os.replace(tmp_path, path)
+            os.chmod(path, 0o600)
+        except BaseException:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+            raise
+    except OSError:
+        pass
+    return key
+
+
+def _grab_spec_signature(spec):
+    """算一条 grab_spec 的签名（不含 signature 字段本身的规范 JSON）。"""
+    payload = {k: v for k, v in (spec or {}).items() if k != "signature"}
+    canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                           separators=(",", ":"))
+    return hmac.new(_grab_spec_key(), canonical.encode("utf-8"),
+                    hashlib.sha256).hexdigest()
+
+
+def sign_grab_spec(spec):
+    """给 grab_spec 写签名（原地写 spec["signature"]，返回同一字典）。"""
+    spec["signature"] = _grab_spec_signature(spec)
+    return spec
+
+
+def verify_grab_spec(spec):
+    """验一条 grab_spec 的签名：通过返回 True，否则 False。
+
+    无签名、签名不是字符串、内容被改过都返回 False（fail closed）。
+    """
+    if not isinstance(spec, dict):
+        return False
+    signature = spec.get("signature")
+    if not isinstance(signature, str) or not signature:
+        return False
+    expected = _grab_spec_signature(spec)
+    return hmac.compare_digest(expected, signature)
+
+
 class TaskRegistry:
     """后台长任务的注册表：线程安全，支持创建/查询/日志/取消。
 
@@ -122,7 +205,7 @@ class TaskRegistry:
         """注册一个任务，返回 ID（如抢机任务 "web-g1"）。初始状态 pending。
 
         label 是显示用的任务说明（如 "E2.1.Micro（新加坡）·
-        AMD_2026-11-24"），任务页用它当第一列，不再直接暴露
+        AMD_2026-01-01"），任务页用它当第一列，不再直接暴露
         grab 这类内部类型；旧任务没有 label 时前端退回 kind。
         """
         with self._lock:
@@ -251,7 +334,7 @@ def _dd_security_payload(user_init_script, ssh_keys_file):
     """DD 后安全加固的传文件清单 + 合并后的初始化脚本。
 
     DD 开时，DD 完成后除了跑用户自己的初始化脚本，还要自动跑安全
-    加固（DD 后执行安全脚本，用户 2026-11-28 定）。安全脚本
+    加固（DD 后执行安全脚本，用户 2026-01-05 定）。安全脚本
     scripts/dd_security.sh 先跑（fail2ban 自动识别 SSH 端口、
     unattended-upgrades、流量看门狗、安全守护、自动升级），再跑用户
     自己的脚本。传文件清单里是安全脚本要用的文件（流量看门狗、
@@ -372,7 +455,11 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
             shape, ocpus, memory_gb,
             params.get("boot_volume_size_gbs"),
             instances,
-            root_password=notify.get("root_password"),
+            # S2（2026-01-06 审计）：开机成功通知里绝不带 root 密码明文
+            # （Telegram/Bark 都是第三方通道，密码一旦发出即不可收回）。
+            # 密码只存服务端凭据库（上面 save_credential），一键 SSH 与
+            # DD 登录直接读库，不靠通知回传。
+            root_password=None,
             region_code=notify.get("region_code"),
             ssh_key_set=bool(params.get("ssh_keys_file")),
             cpu_unverified=notify.get("cpu_unverified", False),
@@ -482,6 +569,7 @@ def _run_grabber(registry, task_id, cli, compartment_id, params,
         params["target_cpu"] = None
 
     # Grab spec written to disk (on recovery startup, reuse the spec passed in, do not rebuild it). 抢机规格写盘（恢复启动时沿用传进来的那份，不重建）。
+    # S3：写盘前 HMAC 签名（见本模块 sign_grab_spec），恢复时验签。
     if resume_spec is not None:
         spec = resume_spec
     else:
@@ -491,6 +579,7 @@ def _run_grabber(registry, task_id, cli, compartment_id, params,
                 spec = task_store.build_grab_spec(
                     cli.profile, cli.region, compartment_id, params,
                     notify)
+                sign_grab_spec(spec)
                 task_store.update_record(
                     registry.tasks_file, task_id, fields={"grab_spec": spec})
             except Exception as exc:  # noqa: BLE001 - 规格写盘失败不拖垮抢机
@@ -546,10 +635,12 @@ def _run_grabber(registry, task_id, cli, compartment_id, params,
                 grabber.cpu_check_hook = hook
             result = grabber.run()
             # Write the success into the spec immediately after grabbing: if the process dies before marking done, recovery treats it as already fully grabbed and does not grab another one. 抢到后立即把成功写进规格：标 done 之前进程死了，恢复时按已抢满处理，不会重复再抢一台。
+            # 进度变更后重签名（签名覆盖 successes，防篡改已抢台数）。
             if spec is not None and registry.tasks_file:
                 try:
                     spec["successes"] = [
                         task_store.grab_success_to_dict(result)]
+                    sign_grab_spec(spec)
                     task_store.update_record(
                         registry.tasks_file, task_id,
                         fields={"grab_spec": spec})
@@ -640,8 +731,21 @@ def _resume_notify(spec):
 
 
 def _relaunch_grab(registry, record, spec):
-    """按规格重新拉起一个抢机线程（启动恢复用）。"""
+    """按规格重新拉起一个抢机线程（启动恢复用）。
+
+    验签失败时不拉起（调用方 resume_interrupted_grabs 已先验过，
+    这里再验一次是纵深防御——直接调本函数时也不执行未验签的规格）。
+    """
     task_id = record["id"]
+    if not verify_grab_spec(spec):
+        logger.warning(
+            "恢复抢机 %s：grab_spec 验签失败，拒绝执行（规格可能被篡改）",
+            task_id)
+        registry.attach(task_id)
+        registry.set_status(task_id, "failed")
+        registry.append_log(
+            task_id, "重启后恢复抢机失败：抢机规格验签失败，已拒绝执行。")
+        return
     params = spec["params"]
     try:
         cli = OCIClient(profile=spec.get("profile") or "DEFAULT",
@@ -775,6 +879,18 @@ def resume_interrupted_grabs(registry=None):
         spec = record.get("grab_spec")
         if not isinstance(spec, dict) or not spec.get("params"):
             continue
+        # S3：启动/恢复任务时对 grab_spec 做 HMAC 验签；验签失败拒绝
+        # 执行并记告警日志，任务标为 failed（绝不静默执行被篡改的规格）。
+        if not verify_grab_spec(spec):
+            logger.warning(
+                "恢复抢机 %s：grab_spec 验签失败，拒绝执行（规格可能被篡改）",
+                record["id"])
+            registry.attach(record["id"])
+            registry.set_status(record["id"], "failed")
+            registry.append_log(
+                record["id"],
+                "重启后恢复抢机失败：抢机规格验签失败，已拒绝执行。")
+            continue
         resumable.append((record, spec))
     relaunch = []
     for record, spec in resumable:
@@ -901,6 +1017,10 @@ def validate_cron(expr):
     不引入新依赖）。合法返回去掉首尾空白的表达式；非法抛 ValueError
     （带 APScheduler 的原始报错原因）。
     APScheduler 未安装时直接抛 ValueError 提示安装依赖。
+
+    间隔下限（2026-01-06 审计）：两次触发间隔 < 5 分钟直接拒绝。
+    每分钟抢机等于对 OCI 做高频轮询，既容易撞上 OCI 限流，也会让
+    误配的计划在后台不停建机；5 分钟是抢机场景的合理下限。
     """
     if CronTrigger is None:
         raise ValueError(
@@ -910,10 +1030,30 @@ def validate_cron(expr):
         raise ValueError("cron 表达式不能为空（标准 5 段，如 \"0 2 * * *\"）")
     expr = expr.strip()
     try:
-        CronTrigger.from_crontab(expr)
+        trigger = CronTrigger.from_crontab(expr)
     except (ValueError, TypeError) as exc:
         raise ValueError(f"cron 表达式无效：{expr!r}（{exc}）")
+    _check_cron_min_interval(trigger, expr)
     return expr
+
+
+def _check_cron_min_interval(trigger, expr):
+    """两次触发间隔 < 5 分钟时抛 ValueError（validate_cron 内部用）。"""
+    from datetime import datetime, timezone
+
+    now = datetime.now(timezone.utc)
+    try:
+        first = trigger.get_next_fire_time(None, now)
+        second = trigger.get_next_fire_time(first, first) if first else None
+    except Exception as exc:  # noqa: BLE001 - 算不出间隔时按非法处理
+        raise ValueError(f"cron 表达式无效：{expr!r}（{exc}）")
+    if first is None or second is None:
+        raise ValueError(f"cron 表达式无效：{expr!r}（算不出下次触发时间）")
+    interval = (second - first).total_seconds()
+    if interval < 5 * 60:
+        raise ValueError(
+            f"cron 间隔过短：{expr!r} 每 {interval:.0f} 秒触发一次，"
+            "最短间隔为 5 分钟")
 
 
 class GrabberPlanRegistry:
@@ -942,10 +1082,9 @@ class GrabberPlanRegistry:
         return data if isinstance(data, list) else []
 
     def _save(self, plans):
-        """把计划列表写回文件。"""
-        os.makedirs(config.DATA_DIR, exist_ok=True)
-        with open(self._persist_path(), "w", encoding="utf-8") as f:
-            json.dump(plans, f, ensure_ascii=False, indent=2)
+        """把计划列表写回文件（flock + 临时文件 + os.replace + 0600，
+        见 web/security.py atomic_write_json；防并发写丢与权限窗口）。"""
+        atomic_write_json(self._persist_path(), plans)
 
     def list(self):
         """全部计划（按添加顺序）。"""
@@ -1074,12 +1213,41 @@ def _plan_grab_params(plan):
     return params
 
 
+def _validate_plan_runtime(plan, profile, params):
+    """计划触发时的重校验（S3，2026-01-06 审计）：
+
+      - profile 必须属于已配置账号（config.PROFILES）；
+      - image_id / subnet_id 必须是非占位符的有效 OCID 形状
+        （ocid1.image.oc1.. / ocid1.subnet.oc1..，且不是部署占位符
+        "ocid1.*.oc1..xxxxxxxx"）；
+      - 租户归属：image/subnet 的 compartment 归属由 OCI 在实际
+        launch 时强制校验（OCI 对不属于该租户的资源返回
+        NotAuthorized/NotFound，任务失败且不建机）；本函数做触发前
+        的结构校验，拦住占位符与错配的 profile，避免无效触发。
+
+    不通过抛 ValueError（调用方捕获后只打印，不让调度器线程崩掉）。
+    """
+    if profile not in config.PROFILES:
+        raise ValueError(f"抢机计划的账号 {profile!r} 未配置")
+    for field, prefix in (("image_id", "ocid1.image.oc1.."),
+                          ("subnet_id", "ocid1.subnet.oc1..")):
+        value = params.get(field) or ""
+        if not isinstance(value, str) or not value.startswith(prefix):
+            raise ValueError(
+                f"抢机计划的 {field} 无效：{value!r}（应为 {prefix} 开头的 OCID）")
+        if value.endswith("xxxxxxxx") or "xxxxxxxx" in value:
+            raise ValueError(
+                f"抢机计划的 {field} 还是部署占位符，未配置真实值")
+
+
 def _run_plan_job(plan_id):
     """计划触发时的回调：复用 start_grab_task 启动抢机任务。
 
     由 APScheduler 在调度器线程里调用。计划被删/被停用、或同一计划
     已有抢机任务在跑时直接跳过（不重复抢机）。异常只记到任务日志
     体系外：这里没有任务可记，打印到标准输出供 systemd 日志查看。
+    触发前重校验 profile / image_id / subnet_id（见
+    _validate_plan_runtime），不通过不启动抢机。
     """
     plan = PLANS.get(plan_id)
     if plan is None or not plan.get("enabled"):
@@ -1096,6 +1264,7 @@ def _run_plan_job(plan_id):
         cfg = config.get_profile_config(profile)
         cli = OCIClient(profile=profile, region=cfg["region"])
         params = _plan_grab_params(plan)
+        _validate_plan_runtime(plan, profile, params)
         # The detail prefix carries the plan id, so the dedup check above can recognize a running task of the same plan. detail 前缀带计划 id，供上面的去重判断识别同一计划的在跑任务。
         start_grab_task(TASKS, cli, cfg["compartment_id"], params,
                         detail_prefix=marker)
@@ -1118,7 +1287,9 @@ def _sync_plan_jobs_locked():
         if not plan.get("enabled"):
             continue
         try:
-            trigger = CronTrigger.from_crontab(plan["cron"])
+            # validate_cron 同时校验合法性与最短间隔（<5 分钟跳过）。
+            trigger = CronTrigger.from_crontab(
+                validate_cron(plan["cron"]))
         except (ValueError, TypeError, KeyError):
             # When the plan file is hand-edited into a broken state, skip that plan instead of crashing the scheduler. 计划文件被手工改坏时跳过该计划，不让调度器崩掉。
             print(f"抢机计划 {plan.get('id')} 的 cron 无效，已跳过："

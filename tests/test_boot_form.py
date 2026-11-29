@@ -750,9 +750,10 @@ class TestFmtAndKeyboard(unittest.TestCase):
         text = bf.fmt_boot_form_summary(preset, True, "可以创建")
         self.assertIn("root登录：开启", text)
         self.assertIn("root密码：", text)
-        self.assertIn("0123456789abcdef0123456789abcdef", text)
-        self.assertIn("注意📢：root密码机器人已保存，之后 SSH（开机后、DD 后）"
-                      "会用它登录；请你也自己保存一份", text)
+        # S2（2026-01-06 审计）：确认页不再明文显示 root 密码，只写“已生成”。
+        self.assertNotIn("0123456789abcdef0123456789abcdef", text)
+        self.assertIn("已生成", text)
+        self.assertIn("点“确定开机”后只显示一次", text)
 
     def test_fmt_summary_old_preset_no_new_keys(self):
         preset = {

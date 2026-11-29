@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """MCP 服务器：把 M_Bot 的 OCI / Cloudflare 只读功能暴露给 MCP 客户端。
 
+仅限本地 stdio 使用：本进程只从 stdin 读 JSON-RPC、往 stdout 写
+响应，不得经网络暴露（不要套 TCP / HTTP / WebSocket 服务，
+不要放进反代后面）；MCP 客户端应在同一台机器上以子进程方式
+启动它（Claude Desktop 等客户端配置里把本文件当 command 用）。
 实现方式：标准库最小 JSON-RPC over stdio，不依赖 MCP Python SDK——
 系统 Python 被 PEP 668 锁定，`pip install mcp`（含 --user）装不上；
 按任务要求改用标准库实现，不要因此阻塞。行为与 FastMCP 版本一致：
@@ -19,13 +23,31 @@
 
 安全说明：
   - 本模块是只读的：只暴露查询类工具，不做创建/删除/启停等写操作。
+  - 本模块不暴露任何 IAM 工具（没有列用户/改用户/删用户/管密钥
+    的入口），所以高级管理员保护在 MCP 层没有可绕过的入口；
+    将来如需新增 IAM 工具，必须先过
+    oci.protected_admins.is_protected_admin() /
+    filter_protected_users() 校验（目标按 OCID 判断，列表对非高级
+    管理员隐藏受保护账号），不得直接调 oci.iam 的写函数。
+    （v2.27.0 决定：保持 6 个工具、不新增 IAM 工具；IAM 检查在
+    Web / Bot 入口执行，MCP 不开旁路。）
+  - 账单类工具（oci_quota / oci_free_tier_summary）走同一授权：
+    调 oci.iam_authz.authorize_billing_read()，Bot API 角色拒绝，
+    超级管理员 / IAM 低权管理员 / 只读用户放行（账单读与 IAM 管
+    权限分开授权，见 oci/iam_authz.py 的 ACTION_READ_BILLING）。
   - 不读私钥、不读 CF 凭据；OCI 认证由官方 OCI CLI 自己处理，
     CF 凭据由 clouds.cloudflare 模块自己从环境变量读。
   - 配置区在文件顶端，真实 OCID / IP 一律用占位符，绝不写进代码。
+  - oci_instance_detail 只按字段白名单返回（id / 名称 / 形状 /
+    状态 / 可用域 / 创建时间 / 规格 / 区域 / compartment），其余
+    字段一律不返回；错误信息先脱敏（OCID / IP / Token 形态打码）
+    再返回；单行请求长度上限 MAX_REQUEST_LINE_CHARS，超长直接
+    按 Parse error 处理，不解析。
 """
 
 import json
 import os
+import re
 import sys
 
 # Make the script import project modules (oci.* / clouds.*) from any working directory. 让脚本在任何工作目录下都能 import 项目内模块（oci.* / clouds.*）。
@@ -37,6 +59,19 @@ SERVER_NAME = "mbot"
 SERVER_VERSION = "0.1.0"
 # MCP protocol version (used for client negotiation; 2024-11-05 is a stable public version). MCP 协议版本（客户端协商用；2024-11-05 是稳定的公开版本）。
 PROTOCOL_VERSION = "2024-11-05"
+# Max length (chars) of a single stdio request line; longer lines are
+# rejected as a parse error without being parsed. 单行请求长度上限
+# （字符）；超长直接按 Parse error 处理，不解析。
+MAX_REQUEST_LINE_CHARS = 262144
+# Max length (chars) of a single string tool argument. 单个字符串
+# 工具参数的长度上限。
+MAX_ARGUMENT_CHARS = 4096
+# oci_instance_detail 的返回字段白名单（其余字段一律不返回）。
+INSTANCE_DETAIL_ALLOWED_FIELDS = (
+    "id", "display-name", "shape", "lifecycle-state",
+    "availability-domain", "time-created", "shape-config",
+    "region", "compartment-id",
+)
 # Default OCI profile / region: environment variables win; the defaults are only examples and can be changed. 默认 OCI profile / region：优先读环境变量，默认值只是示例，可改。
 # MBOT_OCI_PROFILE: a profile name in ~/.oci/config, e.g. DEFAULT / ACCOUNT2. MBOT_OCI_PROFILE：~/.oci/config 里的 profile 名，如 DEFAULT / ACCOUNT2。
 DEFAULT_PROFILE = os.environ.get("MBOT_OCI_PROFILE", "DEFAULT")
@@ -51,6 +86,8 @@ DEFAULT_COMPARTMENT_ID = os.environ.get(
 from oci import instance as oci_instance
 from oci import quota as oci_quota_mod
 from oci.client import OCIClient, OCIError
+from oci.iam import get_profile_user_id
+from oci.iam_authz import authorize_billing_read
 
 # A Cloudflare module import failure must not bring the whole server down; the two CF tools return a "module not ready" error in that case. Cloudflare 模块导入失败时不要让整个服务器起不来，CF 两个工具届时返回“模块未就绪”错误。
 try:
@@ -83,10 +120,33 @@ def _unwrap(data):
     return data
 
 
+def _redact(text):
+    """错误信息脱敏：OCID 只留后 4 位，IPv4 与 Token/密码键值打码。"""
+    if not text:
+        return text
+    text = re.sub(r"ocid1\.[A-Za-z0-9._\-]+",
+                  lambda m: "ocid1.…%s" % m.group(0)[-4:], text)
+    text = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "203.0.113.x", text)
+    text = re.sub(
+        r"((?:token|api[_-]?key|password|passwd|secret|bearer)"
+        r"\s*[:=]\s*[\"']?)([^\s\"',}\]]+)",
+        r"\1[已脱敏]", text, flags=re.IGNORECASE)
+    return text
+
+
+def _check_arg_length(value, name):
+    """字符串工具参数超长时抛 ValueError（不在错误里回显原值）。"""
+    if isinstance(value, str) and len(value) > MAX_ARGUMENT_CHARS:
+        raise ValueError(f"参数 {name} 过长（上限 {MAX_ARGUMENT_CHARS} 字符）")
+
+
 def _error_result(error):
-    """把异常转成工具错误返回；CloudflareError 带 .kind 时拼进消息。"""
+    """把异常转成工具错误返回；CloudflareError 带 .kind 时拼进消息。
+
+    错误文本先脱敏（OCID / IP / Token 形态不外泄）。
+    """
     kind = getattr(error, "kind", None)
-    message = str(error)
+    message = _redact(str(error))
     if kind:
         message = f"[{kind}] {message}"
     return {"ok": False, "error": message}
@@ -108,6 +168,9 @@ def oci_list_instances(profile="", region="", compartment_id=""):
     要再按实例查 VNIC，本工具不做额外调用）。
     """
     try:
+        _check_arg_length(profile, "profile")
+        _check_arg_length(region, "region")
+        _check_arg_length(compartment_id, "compartment_id")
         cli = _make_client(profile, region)
         items = oci_instance.list_instances(
             cli, _resolve_compartment(compartment_id))
@@ -123,23 +186,42 @@ def oci_list_instances(profile="", region="", compartment_id=""):
 
 
 def oci_instance_detail(instance_id, profile=""):
-    """查单个 OCI 实例的完整详情。
+    """查单个 OCI 实例的详情（只按字段白名单返回）。
 
     Args:
         instance_id: 实例 OCID（必填）。
         profile: ~/.oci/config 里的 profile 名，空则用默认。
 
     底层调 oci.instance.get_instance（instance.py 里真实的函数名，
-    没有 get_instance_detail 这个名字）。
+    没有 get_instance_detail 这个名字）。返回只含白名单字段
+    （INSTANCE_DETAIL_ALLOWED_FIELDS），其余字段一律不返回。
     """
     try:
         if not instance_id:
             raise ValueError("instance_id 不能为空")
+        _check_arg_length(instance_id, "instance_id")
+        _check_arg_length(profile, "profile")
         cli = _make_client(profile)
         detail = oci_instance.get_instance(cli, instance_id)
-        return {"ok": True, "data": _unwrap(detail)}
+        data = _unwrap(detail)
+        if not isinstance(data, dict):
+            return {"ok": True, "data": data}
+        return {"ok": True, "data": {
+            key: data[key] for key in INSTANCE_DETAIL_ALLOWED_FIELDS
+            if key in data}}
     except (OCIError, ValueError) as e:
         return _error_result(e)
+
+
+def _authorize_billing(profile=""):
+    """账单读授权（与 IAM 管权限分开，见模块 docstring 安全说明）。
+
+    调用方是当前 profile 的 API 用户 OCID；拒绝时抛 ValueError
+    （工具函数会把它转成 ok:false）。受保护名单为空（引导期）时
+    按超级管理员放行，与 Web / Bot 一致。
+    """
+    actor = get_profile_user_id(profile or DEFAULT_PROFILE)
+    authorize_billing_read(actor, profile=profile or DEFAULT_PROFILE)
 
 
 def oci_quota(profile="", compartment_id=""):
@@ -152,8 +234,13 @@ def oci_quota(profile="", compartment_id=""):
     返回三项原始用量（get_a1_usage / get_e2_usage /
     get_boot_volume_usage）；要 used/limit/remaining 汇总与 overall_ok
     请用 oci_free_tier_summary。
+    授权：先过 authorize_billing_read（Bot API 角色拒绝；账单读
+    与 IAM 管权限分开授权）。
     """
     try:
+        _check_arg_length(profile, "profile")
+        _check_arg_length(compartment_id, "compartment_id")
+        _authorize_billing(profile)
         cli = _make_client(profile)
         compartment = _resolve_compartment(compartment_id)
         return {"ok": True, "data": {
@@ -173,8 +260,13 @@ def oci_free_tier_summary(profile="", compartment_id=""):
         compartment_id: compartment OCID，空则用配置区默认值。
 
     底层调 oci.quota.get_free_tier_summary。
+    授权：先过 authorize_billing_read（Bot API 角色拒绝；账单读
+    与 IAM 管权限分开授权）。
     """
     try:
+        _check_arg_length(profile, "profile")
+        _check_arg_length(compartment_id, "compartment_id")
+        _authorize_billing(profile)
         cli = _make_client(profile)
         summary = oci_quota_mod.get_free_tier_summary(
             cli, _resolve_compartment(compartment_id))
@@ -195,6 +287,7 @@ def cf_list_zones(name=""):
     if cf_module is None:
         return {"ok": False, "error": "Cloudflare 模块未就绪"}
     try:
+        _check_arg_length(name, "name")
         zones = cf_module.get_client().list_zones(name=name or None)
         return {"ok": True, "data": zones}
     except (CloudflareError, ValueError) as e:
@@ -216,6 +309,8 @@ def cf_list_dns_records(zone_id, type=""):
     try:
         if not zone_id:
             raise ValueError("zone_id 不能为空")
+        _check_arg_length(zone_id, "zone_id")
+        _check_arg_length(type, "type")
         records = cf_module.get_client().list_dns_records(
             zone_id, type=type or None)
         return {"ok": True, "data": records}
@@ -397,7 +492,8 @@ def handle_request(request):
     except _JsonRpcError as e:
         return _error_response(request_id, e.code, e.message)
     except Exception as e:  # An unexpected error inside a tool: do not let the server crash. 工具内部未预料的异常：不让服务器崩掉。
-        return _error_response(request_id, -32603, f"Internal error: {e}")
+        return _error_response(request_id, -32603,
+                               f"Internal error: {_redact(str(e))}")
 
 
 def serve_stdio(in_stream=None, out_stream=None):
@@ -411,6 +507,16 @@ def serve_stdio(in_stream=None, out_stream=None):
     for line in in_stream:
         line = line.strip()
         if not line:
+            continue
+        if len(line) > MAX_REQUEST_LINE_CHARS:
+            # Overlong single line: reject as a parse error without
+            # parsing it (do not let one huge line exhaust memory).
+            response = _error_response(
+                None, -32700,
+                f"Parse error: 请求单行超长（上限 "
+                f"{MAX_REQUEST_LINE_CHARS} 字符）")
+            out_stream.write(json.dumps(response, ensure_ascii=False) + "\n")
+            out_stream.flush()
             continue
         try:
             request = json.loads(line)

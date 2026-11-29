@@ -50,14 +50,38 @@ _KNOWN_STATES = ("active", "inactive", "failed", "activating",
                  "deactivating", "reloading")
 
 
+# Subprocess environment allowlist: child processes (systemctl / git /
+# pip / ufw / ssh) only get these variables, never the full os.environ
+# (which may hold tokens / passwords). 子进程环境变量白名单：只传这
+# 几个，绝不全量继承 os.environ（里面可能有 Token / 密码）。
+_SUBPROCESS_ENV_KEYS = ("PATH", "HOME", "LANG", "LC_ALL", "USER",
+                        "LOGNAME", "TERM", "SSH_AUTH_SOCK")
+
+
+def _subprocess_env():
+    """拼子进程环境：白名单键 + 安全默认值（PATH/HOME 缺失时补）。"""
+    env = {}
+    for key in _SUBPROCESS_ENV_KEYS:
+        value = os.environ.get(key)
+        if value:
+            env[key] = value
+    env.setdefault("PATH",
+                   "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:"
+                   "/sbin:/bin")
+    env.setdefault("HOME", os.path.expanduser("~"))
+    env.setdefault("LANG", "C.UTF-8")
+    return env
+
+
 def _run(cmd, timeout):
     """跑一条命令，返回 CompletedProcess。
 
     找不到可执行文件时抛 FileNotFoundError（调用方按需处理）；
-    超时抛 subprocess.TimeoutExpired。
+    超时抛 subprocess.TimeoutExpired。子进程只拿白名单环境变量，
+    不继承全部 os.environ。
     """
     return subprocess.run(cmd, capture_output=True, text=True,
-                          timeout=timeout)
+                          timeout=timeout, env=_subprocess_env())
 
 
 def service_status(service):

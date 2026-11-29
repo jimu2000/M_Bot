@@ -323,9 +323,11 @@ def fmt_instance_detail(inst, public_ip=None, cpu_model=None, lang="zh",
     未检测到时该行显示“未知”。os_version 是缓存/检测到的系统版本
     （如 "Debian 13.8"），未检测到时该行显示“未知”。
     root_password 是凭据库里存的初始开机密码（调用方传
-    get_root_password(instance_id) 的结果）；有则以 <code> 块显示
-    （Telegram 里点一下就能复制），没有（None）显示“未保存”。
-    返回的是 HTML 文本（实例名与密码都已按 Telegram HTML 规则转义），
+    get_root_password(instance_id) 的结果）；这里只用它判断
+    “已保存 / 未保存”，绝不把密码值写进详情（旧版曾以 <code>
+    块明文展示，已按审计 S2 去掉；密码只在创建当次一次性展示，
+    之后从凭据库取）。
+    返回的是 HTML 文本（实例名已按 Telegram HTML 规则转义），
     发送时须用 parse_mode="HTML"。
     """
     data = inst.get("data") if isinstance(inst, dict) else None
@@ -355,7 +357,7 @@ def fmt_instance_detail(inst, public_ip=None, cpu_model=None, lang="zh",
     if root_password:
         lines.append(
             f"{bot_i18n.t(lang, 'instances.detail_root_password')}："
-            f"<code>{html.escape(root_password, quote=False)}</code>")
+            f"{bot_i18n.t(lang, 'instances.detail_root_password_saved')}")
     else:
         lines.append(
             f"{bot_i18n.t(lang, 'instances.detail_root_password')}："
@@ -477,7 +479,7 @@ class TaskRegistry:
         """注册一个任务，返回短 ID（如共享模式 "bot-g1"，内存模式 "g1"）。
 
         label 是显示用的任务说明（如 "E2.1.Micro（新加坡）·
-        AMD_2026-11-24"），菜单 21 与取消按钮用它，不再直接
+        AMD_2026-01-01"），菜单 21 与取消按钮用它，不再直接
         暴露 g1 / grab 这类内部编号与类型。
         """
         with self._lock:

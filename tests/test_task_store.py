@@ -22,7 +22,8 @@ class TaskStoreTestCase(unittest.TestCase):
 class TestTasksPath(TaskStoreTestCase):
     def test_env_var_wins(self):
         with patch.dict(os.environ,
-                        {"MBOT_TASKS_FILE": "/tmp/custom-tasks.json"}):
+                        {"MBOT_TASKS_FILE": "/tmp/custom-tasks.json",
+                         "MBOT_TASKS_ALLOWED_DIRS": "/tmp"}):
             self.assertEqual(task_store.tasks_path(),
                              "/tmp/custom-tasks.json")
 
