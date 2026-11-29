@@ -125,11 +125,17 @@ LEGO_SHA256_AMD64="ffc7f0d75810a70affffb10fc20a8db4d6dd4917f8f88cda9b54fb08c82a1
 LEGO_SHA256_ARM64="e160829c92883a198adefc055b317b2200f5e11cd2ab8ec3e44aa9d6e12c9186"
 # nginx.org signing key fingerprints (all three keys in nginx_signing.key, verified with gpg 2026-01-06; abort the repo setup if none matches). nginx.org 签名密钥指纹（nginx_signing.key 里的三把，2026-01-06 已用 gpg 核对；无一匹配时中止加仓库）。
 NGINX_KEY_FINGERPRINTS="573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 8540A6F18833A80E9C1653A42FD21310B49F6B46 9E9BE90EACBCDE69FE9B204CBCDCD8A38D88A2B3"
-# Pinned release: install / upgrade / auto-upgrade only ever check out this published tag (and, when set, this exact commit); verification failure aborts. GPG signature verification of tags is follow-up (tags are not signed yet). 钉死版本：安装 / 升级 / 自动升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个 commit）；校验失败中止。GPG 签名校验列为后续（tag 尚未签名）。
-MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.26.3}"
+# Pinned release: install / upgrade / auto-upgrade only ever check out this published tag (and, when set, this exact commit); verification failure aborts. 钉死版本：安装 / 升级 / 自动升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个 commit）；校验失败中止。
+# MBOT_PINNED_COMMIT is empty until v2.28.0 is pushed and tagged: fill it with the tag's real commit right after the push, so a moved tag can no longer pass verification (verify_pinned_head requires tag == pinned commit when set). MBOT_PINNED_COMMIT 目前留空，等 v2.28.0 推送打 tag 后立即填该 tag 的真实 commit；填上后 verify_pinned_head 会要求 tag 指向的 commit 与它完全一致，移动过的 tag 通不过。
+# GPG signature verification of tags is follow-up (tags are not signed yet, no GPG key infrastructure in the repo); verify_pinned_head does a best-effort `git tag -v` and warns when the tag is unsigned, but does not yet fail on it. GPG 签名校验列为后续（tag 尚未签名，仓库暂无 GPG 密钥基础设施）；verify_pinned_head 会尽力跑 `git tag -v`，tag 未签名时只告警、暂不因此失败。
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.28.0}"
 MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"
+# pip itself is pinned too (requirements.lock has no pip entry: pip-compile --allow-unsafe only emits setuptools). pip 自身也钉死（requirements.lock 里没有 pip：pip-compile --allow-unsafe 只会列出 setuptools）。
+MBOT_PINNED_PIP="26.3"
 LEGO_BIN="/usr/local/bin/lego"
 LEGO_DIR="/etc/lego"
+# Recorded SHA256 of the installed lego binary, written at verified-install time (see install_lego): the upstream release only publishes the tarball hash, not the extracted binary's hash, so the binary hash recorded right after a tarball-verified install is the anchor re-checked on later runs. 已装 lego 二进制的 SHA256 记录（install_lego 在经 tarball 哈希校验的安装成功后写入；上游只公布 tarball 哈希、未单独公布解压后二进制哈希，故以校验后解出的二进制哈希为锚点，之后每次重验）。
+LEGO_SHA_FILE="$LEGO_DIR/.lego.sha256"
 # lego cert storage (lego default layout: certificates/<name>.crt/.key). lego 证书存放目录（lego 默认结构：certificates/<名字>.crt/.key）。
 LEGO_CERT_DIR="$LEGO_DIR/certificates"
 # ACME webroot (served by nginx on port 80 for IP-cert http-01). ACME webroot（IP 证书 http-01 验证用，nginx 80 端口 serve 它）。
@@ -503,17 +509,27 @@ prompt_config() {
 # ---------- 代码 ----------
 # Verify the checkout is exactly the pinned release (in $INSTALL_DIR):
 # HEAD must equal the pinned tag's commit, and the pinned commit when
-# set. GPG signature verification of tags is follow-up (tags are not
-# signed yet). 校验签出的代码就是钉死的版本（在 $INSTALL_DIR 内调用）：
-# HEAD 必须等于钉死 tag 的 commit，MBOT_PINNED_COMMIT 非空时还须等于它。
-# GPG 签名校验列为后续（tag 尚未签名）。
+# set; when MBOT_PINNED_COMMIT is set the tag itself must also point at
+# it, so a tag moved by an attacker onto a malicious commit fails even
+# though the tag name matches. GPG signature verification of tags is
+# follow-up (tags are not signed yet): `git tag -v` is attempted
+# best-effort and an unsigned tag only warns for now, it does not fail
+# the install. 校验签出的代码就是钉死的版本（在 $INSTALL_DIR 内调用）：
+# HEAD 必须等于钉死 tag 的 commit，MBOT_PINNED_COMMIT 非空时 tag 本身
+# 也必须指向它（攻击者把 tag 移到恶意 commit 上时即使 tag 名对也通不
+# 过）。GPG 签名校验列为后续（tag 尚未签名）：尽力跑 `git tag -v`，
+# 未签名的 tag 目前只告警、不因此失败。
 verify_pinned_head() {
     local head tag_head
     head="$(git rev-parse HEAD 2>/dev/null)" || return 1
     tag_head="$(git rev-parse --verify -q "refs/tags/$MBOT_PINNED_TAG^{commit}" 2>/dev/null)" || return 1
     [ -n "$head" ] && [ -n "$tag_head" ] && [ "$head" = "$tag_head" ] || return 1
     if [ -n "${MBOT_PINNED_COMMIT:-}" ]; then
+        [ "$tag_head" = "$MBOT_PINNED_COMMIT" ] || return 1
         [ "$head" = "$MBOT_PINNED_COMMIT" ] || return 1
+    fi
+    if ! git tag -v "$MBOT_PINNED_TAG" >/dev/null 2>&1; then
+        warn "$(L "钉死的 tag $MBOT_PINNED_TAG 未签名或签名无法校验（GPG 校验列为后续，当前只凭 tag + commit 锚点校验）。" "Pinned tag $MBOT_PINNED_TAG is unsigned or its signature could not be verified (GPG verification is follow-up; currently verified by tag + commit anchor only).")"
     fi
     return 0
 }
@@ -557,6 +573,8 @@ install_code() {
     fi
     [ -f "$INSTALL_DIR/requirements.txt" ] \
         || die "$(L "代码缺 requirements.txt，克隆不完整，请删除 $INSTALL_DIR 重试。" "Code is missing requirements.txt (incomplete clone); please delete $INSTALL_DIR and retry.")"
+    [ -f "$INSTALL_DIR/requirements.lock" ] \
+        || die "$(L "代码缺 requirements.lock（带哈希的依赖锁定文件），克隆不完整，请删除 $INSTALL_DIR 重试。" "Code is missing requirements.lock (the hashed dependency lockfile); please delete $INSTALL_DIR and retry.")"
     [ -f "$INSTALL_DIR/web/app.py" ] \
         || die "$(L "代码缺 web/app.py，克隆不完整，请删除 $INSTALL_DIR 重试。" "Code is missing web/app.py (incomplete clone); please delete $INSTALL_DIR and retry.")"
     ok "$(L "代码已就绪（版本 v$(installed_version)）。" "Code ready (version v$(installed_version)).")"
@@ -565,12 +583,19 @@ install_code() {
 setup_venv() {
     info "$(L "创建虚拟环境并安装 Python 依赖（含 oci-cli）…" "Creating the virtualenv and installing Python dependencies (incl. oci-cli)...")"
     [ -d "$VENV_DIR" ] || python3 -m venv "$VENV_DIR"
-    "$VENV_DIR/bin/pip" install --quiet --upgrade pip
-    "$VENV_DIR/bin/pip" install --quiet -r "$INSTALL_DIR/requirements.txt" \
+    # pip itself is pinned (MBOT_PINNED_PIP); never `--upgrade pip`
+    # unpinned. pip 自身钉死（MBOT_PINNED_PIP），不用无版本的 --upgrade。
+    "$VENV_DIR/bin/pip" install --quiet "pip==$MBOT_PINNED_PIP" \
+        || die "$(L "pip 安装/钉死失败，请检查网络。" "pip install/pin failed; please check the network.")"
+    # Dependencies come from the hashed lockfile, never the unhashed
+    # requirements.txt (requirements.txt is only the pip-compile source
+    # for regenerating the lockfile). 依赖走带哈希的 lockfile，绝不用
+    # 无哈希的 requirements.txt（它只是生成 lockfile 的 pip-compile 源）。
+    # oci-cli is in the lockfile too (oci-cli==3.97.1, hashed), so no
+    # separate unhashed install is needed. oci-cli 也在 lockfile 里
+    # （oci-cli==3.97.1，带哈希），无需再单独无哈希安装。
+    "$VENV_DIR/bin/pip" install --quiet --require-hashes -r "$INSTALL_DIR/requirements.lock" \
         || die "$(L "pip 安装依赖失败，请检查网络。" "pip failed to install dependencies; please check the network.")"
-    # OCI calls use the official OCI CLI (subprocess); it is not in requirements.txt, so install it separately into the venv and point MBOT_OCI_CLI at it. OCI 调用走官方 OCI CLI（subprocess），requirements.txt 里没有，这里单独装进 venv，MBOT_OCI_CLI 指到它。
-    "$VENV_DIR/bin/pip" install --quiet "oci-cli==3.97.1" \
-        || die "$(L "pip 安装 oci-cli 失败，请检查网络。" "pip failed to install oci-cli; please check the network.")"
     ok "$(L "Python 依赖已就绪。" "Python dependencies ready.")"
 }
 
@@ -1131,8 +1156,21 @@ ensure_dns_points_here() {
 
 # Let's Encrypt issues certs for public IPs since 2026-01-15, but only shortlived (160 hours, ~6 days), and validation is http-01 (port 80) or tls-alpn-01 (port 443) only — no dns-01. certbot needs 5.4+ for IP certs, which Debian/Ubuntu apt cannot provide, so IP certs and Cloudflare DNS-01 both use lego (single-file Go binary, v4.22+ supports --profile; tested working with v5.7.0; --email may be empty, lego registers with noemail@example.com). Let's Encrypt 从 2026-01-15 起正式给公网 IP 发证，但只发 shortlived（有效期 160 小时，约 6 天），验证只能用 http-01（80 端口）或 tls-alpn-01（443 端口），不能用 dns-01。certbot 要 5.4+ 才支持 IP 证书，Debian/Ubuntu 的 apt 装不到这么新的版本，所以 IP 证书与 Cloudflare DNS-01 统一用 lego（单文件 Go 二进制，v4.22+ 支持 --profile，v5.7.0 实测可用；--email 可留空，lego 会用 noemail@example.com 注册账号）。
 install_lego() {
+    # A matching `--version` string alone does not prove the binary is
+    # intact: a replaced binary only has to print the version number.
+    # Re-verify the installed binary against the hash recorded at
+    # verified-install time; a missing or mismatched record falls
+    # through to a fresh verified download instead of trusting it.
+    # 只凭 --version 打印版本号不能证明二进制没被换过：被替换的二进制
+    # 只要会打印版本号就能蒙混过关。这里还要重验已装二进制的 SHA256
+    # （与校验安装时记录的哈希比对），记录缺失或不符时重新下载校验安装。
     if [ -x "$LEGO_BIN" ] && "$LEGO_BIN" --version 2>/dev/null | grep -q "$LEGO_VERSION"; then
-        return 0
+        if [ -f "$LEGO_SHA_FILE" ] \
+            && [ -n "$(sha256sum "$LEGO_BIN" 2>/dev/null | awk '{print $1}')" ] \
+            && [ "$(sha256sum "$LEGO_BIN" 2>/dev/null | awk '{print $1}')" = "$(cat "$LEGO_SHA_FILE" 2>/dev/null)" ]; then
+            return 0
+        fi
+        warn "$(L "lego 已装且版本号相符，但二进制哈希记录缺失或不符（可能被替换），重新下载校验安装。" "lego is installed with a matching version, but its recorded binary hash is missing or mismatched (it may have been replaced); re-downloading with verification.")"
     fi
     local arch
     case "$(uname -m)" in
@@ -1144,7 +1182,7 @@ install_lego() {
     local tmp
     tmp="$(mktemp -d)"
     info "$(L "下载 lego ${LEGO_VERSION}（${arch}）…" "Downloading lego ${LEGO_VERSION} (${arch})...")"
-    if ! curl -sL -m 120 -o "$tmp/lego.tar.gz" "$url"; then
+    if ! curl --proto '=https' --tlsv1.2 -f -sL -m 120 -o "$tmp/lego.tar.gz" "$url"; then
         warn "$(L "lego 下载失败，只能用自签证书。" "lego download failed; only a self-signed cert can be used.")"
         rm -rf "$tmp"
         return 1
@@ -1167,6 +1205,15 @@ install_lego() {
     if tar -xzf "$tmp/lego.tar.gz" -C "$tmp" lego 2>/dev/null \
             && install -m 755 "$tmp/lego" "$LEGO_BIN"; then
         rm -rf "$tmp"
+        # Record the hash of the just-installed binary (extracted from
+        # a tarball whose SHA256 was verified above) so later runs can
+        # re-verify the installed binary instead of trusting --version.
+        # 记录刚装好的二进制哈希（来自上面已验 tarball 哈希的包），供
+        # 以后每次重验已装二进制，不再只信 --version。
+        mkdir -p "$LEGO_DIR" 2>/dev/null
+        chmod 700 "$LEGO_DIR" 2>/dev/null || true
+        sha256sum "$LEGO_BIN" 2>/dev/null | awk '{print $1}' > "$LEGO_SHA_FILE" 2>/dev/null || true
+        chmod 600 "$LEGO_SHA_FILE" 2>/dev/null || true
         ok "$(L "lego 已安装：$("$LEGO_BIN" --version 2>/dev/null | head -n 1)" "lego installed: $("$LEGO_BIN" --version 2>/dev/null | head -n 1)")"
         return 0
     fi
@@ -2283,8 +2330,7 @@ cmd_auto_upgrade() {
         if (
             set -e
             update_code
-            "$VENV_DIR/bin/pip" install --quiet -r "$INSTALL_DIR/requirements.txt"
-            "$VENV_DIR/bin/pip" install --quiet "oci-cli==3.97.1"
+            "$VENV_DIR/bin/pip" install --quiet --require-hashes -r "$INSTALL_DIR/requirements.lock"
             to_restart=$(running_services)
             if [ -n "$to_restart" ]; then
                 # shellcheck disable=SC2086
@@ -2359,8 +2405,7 @@ cmd_upgrade() {
     else
         ok "$(L "版本已更新：v$old_version → v$new_version（备份在 $MBOT_LAST_BACKUP）。" "Version updated: v$old_version -> v$new_version (backup: $MBOT_LAST_BACKUP).")"
     fi
-    "$VENV_DIR/bin/pip" install --quiet -r "$INSTALL_DIR/requirements.txt"
-    "$VENV_DIR/bin/pip" install --quiet "oci-cli==3.97.1"
+    "$VENV_DIR/bin/pip" install --quiet --require-hashes -r "$INSTALL_DIR/requirements.lock"
     local to_restart
     to_restart=$(running_services)
     if [ -n "$to_restart" ]; then

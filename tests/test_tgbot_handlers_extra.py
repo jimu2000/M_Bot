@@ -26,10 +26,16 @@ from tgbot.keyboards import (profile_keyboard, quota_accounts_keyboard,
 from tgbot.services import TaskRegistry
 import tgbot.handlers_extra as he
 from oci.grabber import GrabCancelledError, GrabResult
+from oci.protected_admins import save_protected_admin_ocids
 
 TEST_USER_ID = 123456
 TEST_CHAT_ID = 654321
 TEST_COMPARTMENT = "ocid1.tenancy.oc1..test"
+
+# v2.27.2 H1：Bot 测试的假超级管理员调用方（占位 OCID，非真实值）。
+# 受保护名单缺失且无 bootstrap 开关时，调用方一律按只读处理，
+# 旧测试“未知调用方也能管 IAM”的隐含前提已不存在，见 setUp。
+FAKE_BOT_ADMIN = "ocid1.user.oc1..testadmin0001"
 
 IMPLEMENTED_ITEMS = [
     "boot", "ip", "resume", "ipv6", "resize", "volumes", "users",
@@ -230,6 +236,24 @@ class HandlersExtraTestCase(unittest.IsolatedAsyncioTestCase):
             os.path.join(self._tmp.name, "instance_credentials.json"))
         self._cred_patch.start()
         self.addCleanup(self._cred_patch.stop)
+
+        # v2.27.2 H1：受保护名单缺失且无 bootstrap 开关时，调用方
+        # 一律按只读处理；旧测试里“未知调用方也能管 IAM”的隐含前提
+        # 已不存在。这里给全部 Bot 测试一个假超级管理员调用方：
+        # 临时名单文件（含 FAKE_BOT_ADMIN）+ get_profile_user_id
+        # 默认返回值。需要测角色拒绝的测试自行再 patch 覆盖。
+        self._protected_path = self.tmp_path("protected_admins.json")
+        save_protected_admin_ocids([FAKE_BOT_ADMIN],
+                                   self._protected_path)
+        self._prot_env = patch.dict(
+            os.environ,
+            {"MBOT_PROTECTED_ADMINS_FILE": self._protected_path})
+        self._prot_env.start()
+        self.addCleanup(self._prot_env.stop)
+        self._caller_patch = patch.object(
+            he, "get_profile_user_id", return_value=FAKE_BOT_ADMIN)
+        self._caller_patch.start()
+        self.addCleanup(self._caller_patch.stop)
 
     def tmp_path(self, name):
         return os.path.join(self._tmp.name, name)
@@ -1826,10 +1850,16 @@ class TestIpv6Buttons(HandlersExtraTestCase):
         self.assertIn("ipv6_create:0", callbacks)
         self.assertIn("ipv6_delete:0", callbacks)
         self.assertIn("o:menu", callbacks)
+        # 2.28.0 IPv6 开关需要 instance_id（SSH 进实例）与 public_ip，
+        # 故 vnics 条目从 {name, vnic_id} 扩为四字段（见 handle_ipv6）。
         self.assertEqual(
             context.user_data["ipv6_vnics"],
-            [{"name": "web-server", "vnic_id": "ocid1.vnic.oc1..v1"},
-             {"name": "db-server", "vnic_id": "ocid1.vnic.oc1..v2"}])
+            [{"name": "web-server", "vnic_id": "ocid1.vnic.oc1..v1",
+              "instance_id": "ocid1.instance.oc1..aaa1",
+              "public_ip": None},
+             {"name": "db-server", "vnic_id": "ocid1.vnic.oc1..v2",
+              "instance_id": "ocid1.instance.oc1..bbb2",
+              "public_ip": None}])
         self.assertEqual(
             context.user_data["ipv6_entries"],
             [{"id": "ocid1.ipv6.oc1..i1", "ip": "2001:db8::1",
@@ -2271,7 +2301,11 @@ class TestUserManagement(HandlersExtraTestCase):
     async def test_user_delete_prompt_requires_typing(self):
         update = make_update(callback_data="u:del:0")
         context = self._users_context()
-        with patch.object(he, "get_profile_user_id", return_value=None), \
+        # v2.27.2 H1：调用方 None 时按只读处理、到不了删除提示；
+        # 这里测的是“删用户须完整输入用户名”的提示流程，调用方
+        # 用假超级管理员（与 setUp 的临时名单一致）。
+        with patch.object(he, "get_profile_user_id",
+                          return_value=FAKE_BOT_ADMIN), \
              patch.object(he, "is_last_admin", return_value=False):
             await he.user_callback(update, context)
         self.assertEqual(context.user_data["pending_input"],
@@ -2282,8 +2316,12 @@ class TestUserManagement(HandlersExtraTestCase):
     async def test_user_delete_prompt_refuses_current_api_user(self):
         update = make_update(callback_data="u:del:0")
         context = self._users_context()
+        # v2.27.2 H1：调用方就是目标用户本人时角色解析为只读，
+        # 角色校验会先于“当前 API 用户”守卫拒绝；这里测的是该守卫
+        # 本身，角色校验单独绕过（角色矩阵另有覆盖）。
         with patch.object(he, "get_profile_user_id",
-                          return_value="ocid1.user.oc1..u1"):
+                          return_value="ocid1.user.oc1..u1"), \
+             patch.object(he, "_authorize_iam", return_value=None):
             await he.user_callback(update, context)
         self.assertNotIn("pending_input", context.user_data)
         text = reply_text_of(update)
@@ -2313,8 +2351,10 @@ class TestUserManagement(HandlersExtraTestCase):
     async def test_confirm_deluser(self):
         update = make_update(callback_data="c:deluser:1")
         context = self._users_context()
+        # v2.27.2 H1：调用方 None 时按只读处理、删不到用户；这里测
+        # 的是确认删除流程本身，调用方用假超级管理员。
         with patch.object(he, "get_profile_user_id",
-                          return_value=None), \
+                          return_value=FAKE_BOT_ADMIN), \
              patch.object(he, "list_users",
                           return_value=[dict(u)
                                         for u in self.FAKE_USERS]), \
@@ -2333,8 +2373,12 @@ class TestUserManagement(HandlersExtraTestCase):
     async def test_confirm_deluser_refuses_current_api_user(self):
         update = make_update(callback_data="c:deluser:0")
         context = self._users_context()
+        # v2.27.2 H1：调用方就是目标用户本人时角色解析为只读，
+        # 角色校验会先于“当前 API 用户”守卫拒绝；这里测的是该守卫
+        # 本身，角色校验单独绕过（角色矩阵另有覆盖）。
         with patch.object(he, "get_profile_user_id",
                           return_value="ocid1.user.oc1..u1"), \
+             patch.object(he, "_authorize_iam", return_value=None), \
              patch.object(he, "list_users",
                           return_value=[dict(u)
                                         for u in self.FAKE_USERS]), \
@@ -2349,8 +2393,10 @@ class TestUserManagement(HandlersExtraTestCase):
     async def test_confirm_deluser_refuses_last_admin(self):
         update = make_update(callback_data="c:deluser:0")
         context = self._users_context()
+        # v2.27.2 H1：调用方须先通过角色校验才到得了 is_last_admin
+        # 检查；用假超级管理员（与目标 u1 不同、不是当前用户）。
         with patch.object(he, "get_profile_user_id",
-                          return_value="ocid1.user.oc1..u2"), \
+                          return_value=FAKE_BOT_ADMIN), \
              patch.object(he, "list_users",
                           return_value=[dict(u)
                                         for u in self.FAKE_USERS]), \

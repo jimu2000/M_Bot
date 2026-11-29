@@ -2097,6 +2097,147 @@ class TestMemclearHandlers(ClientHandlersTestCase):
         self.assertIn(FAKE_INSTANCE_ID, hc.load_mem_hogs(self.tmp_hogs))
 
 
+class _FakeBotPKey:
+    """机器人端主机密钥测试用的假 PKey。"""
+
+    def __init__(self, raw=b"\x01\x02\x03\x04", name="ssh-ed25519"):
+        self._raw = raw
+        self._name = name
+
+    def get_name(self):
+        return self._name
+
+    def asbytes(self):
+        return self._raw
+
+    def get_fingerprint(self):
+        return bytes(range(16))
+
+
+class TestBotHostKeyConfirmation(unittest.TestCase):
+    """H5（2026-11-30 审计）：机器人端 SSH 复用 web/ssh.py 的
+    ConfirmingHostKeyPolicy——未知密钥拒绝、已知密钥通过、密钥变更
+    拒绝；首次连接不再自动入库，不再 save_host_keys。"""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._kh = os.path.join(self._tmp.name, "known_hosts")
+        self._kh_patch = patch.object(hc, "KNOWN_HOSTS_FILE", self._kh)
+        self._kh_patch.start()
+        self.addCleanup(self._tmp.cleanup)
+        self.addCleanup(self._kh_patch.stop)
+        self._host = {"host": FAKE_IP, "port": 22, "username": "root"}
+
+    def _mock_client(self, connect_side_effect=None):
+        client = MagicMock()
+        if connect_side_effect is not None:
+            client.connect.side_effect = connect_side_effect
+        return client
+
+    def test_new_client_uses_confirming_policy_not_autoadd(self):
+        from web.ssh import ConfirmingHostKeyPolicy
+
+        client = self._mock_client()
+        with patch.object(hc.paramiko, "SSHClient",
+                          return_value=client):
+            hc._new_ssh_client(FAKE_IP, 22)
+        policy = client.set_missing_host_key_policy.call_args[0][0]
+        self.assertIsInstance(policy, ConfirmingHostKeyPolicy)
+        self.assertNotIsInstance(policy, paramiko.AutoAddPolicy)
+
+    def test_unknown_key_policy_raises_and_records_pending(self):
+        from web.ssh import (UnknownHostKeyError, _take_pending_host_key,
+                             list_pending_host_keys)
+
+        client = self._mock_client()
+        with patch.object(hc.paramiko, "SSHClient",
+                          return_value=client):
+            hc._new_ssh_client(FAKE_IP, 22)
+        policy = client.set_missing_host_key_policy.call_args[0][0]
+        key = _FakeBotPKey()
+        with self.assertRaises(UnknownHostKeyError) as ctx:
+            policy.missing_host_key(None, FAKE_IP, key)
+        self.assertIn("SHA256:", str(ctx.exception))
+        pending = [p for p in list_pending_host_keys()
+                   if p["fingerprint"] == ctx.exception.fingerprint]
+        self.assertEqual(len(pending), 1)
+        self.addCleanup(_take_pending_host_key, FAKE_IP, 22,
+                        ctx.exception.fingerprint)
+
+    def test_connect_unknown_key_reports_panel_confirmation(self):
+        from web.ssh import UnknownHostKeyError
+
+        client = self._mock_client(
+            connect_side_effect=UnknownHostKeyError(
+                FAKE_IP, 22, "SHA256:abc123", "ssh-ed25519"))
+        with patch.object(hc.paramiko, "SSHClient",
+                          return_value=client):
+            with self.assertRaises(RemoteCommandError) as ctx:
+                hc._connect_host(self._host)
+        self.assertIn("SHA256:abc123", str(ctx.exception))
+        self.assertIn("面板", str(ctx.exception))
+        client.save_host_keys.assert_not_called()
+
+    def test_connect_unknown_key_does_not_fallback_port(self):
+        from web.ssh import UnknownHostKeyError
+
+        client = self._mock_client(
+            connect_side_effect=UnknownHostKeyError(
+                FAKE_IP, 22, "SHA256:abc123", "ssh-ed25519"))
+        with patch.object(hc.paramiko, "SSHClient",
+                          return_value=client) as mock_cls:
+            with self.assertRaises(RemoteCommandError):
+                hc._connect_host(self._host)
+        # 密钥问题不是端口问题：只试一次，不换端口重试。
+        self.assertEqual(mock_cls.call_count, 1)
+
+    def test_connect_known_key_passes_without_saving(self):
+        client = self._mock_client()
+        with patch.object(hc.paramiko, "SSHClient",
+                          return_value=client):
+            result = hc._connect_host(self._host)
+        self.assertIs(result, client)
+        client.save_host_keys.assert_not_called()
+        client.connect.assert_called_once()
+        self.assertEqual(client.connect.call_args.kwargs["port"], 22)
+
+    def test_connect_changed_key_rejected_without_fallback(self):
+        from web.ssh import (_take_pending_host_key, host_key_fingerprint)
+
+        got = _FakeBotPKey(b"\x09\x09\x09\x09")
+        expected = _FakeBotPKey(b"\x01\x02\x03\x04")
+        fingerprint, _md5 = host_key_fingerprint(got)
+        self.addCleanup(_take_pending_host_key, FAKE_IP, 22, fingerprint)
+        client = self._mock_client(
+            connect_side_effect=paramiko.BadHostKeyException(
+                FAKE_IP, got, expected))
+        with patch.object(hc.paramiko, "SSHClient",
+                          return_value=client) as mock_cls:
+            with self.assertRaises(RemoteCommandError) as ctx:
+                hc._connect_host(self._host)
+        self.assertIn("已变更", str(ctx.exception))
+        self.assertIn("面板", str(ctx.exception))
+        self.assertEqual(mock_cls.call_count, 1)
+        client.save_host_keys.assert_not_called()
+
+    def test_port_fallback_retries_connection_failure_with_same_policy(self):
+        from web.ssh import ConfirmingHostKeyPolicy
+
+        first = self._mock_client(
+            connect_side_effect=socket.timeout("timed out"))
+        second = self._mock_client()
+        with patch.object(hc.paramiko, "SSHClient",
+                          side_effect=[first, second]):
+            result = hc._connect_host(self._host)
+        self.assertIs(result, second)
+        self.assertEqual(first.connect.call_args.kwargs["port"], 22)
+        self.assertEqual(second.connect.call_args.kwargs["port"], 14422)
+        for client in (first, second):
+            policy = client.set_missing_host_key_policy.call_args[0][0]
+            self.assertIsInstance(policy, ConfirmingHostKeyPolicy)
+        second.save_host_keys.assert_not_called()
+
+
 class TestDispatchWiring(unittest.TestCase):
     """菜单 23/24 已接入 handlers_extra._DISPATCH。"""
 

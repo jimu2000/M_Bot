@@ -175,6 +175,12 @@ from tgbot.notify import (DEFAULT_BOOT_DISK_GB, fmt_notify_outcome,
                           notify_dual, start_ip_followup)
 from tgbot.backup_watch import start_backup_watch
 from tgbot.paid_profiles import is_paid_profile, set_paid_profile
+from tgbot.cpu_model import host_for_ip
+from tgbot.ipv6_toggle import (
+    IPv6ToggleError,
+    disable_ipv6,
+    enable_ipv6,
+)
 from tgbot.monitoring import (
     KEEPALIVE_MAX_FAILURES,
     TRAFFIC_GUARD_RATE_LIMIT,
@@ -334,6 +340,7 @@ from oci.network import (
     create_reserved_ip,
     delete_ipv6,
     delete_public_ip,
+    ensure_ipv6_for_instance,
     get_public_ip,
     list_ipv6_for_vnic,
     list_public_ips,
@@ -364,6 +371,7 @@ from oci.volume import (
 )
 from tgbot.client_ops import (
     BOT_SERVICE,
+    PINNED_TAG,
     PROJECT_ROOT,
     SERVICES,
     WEB_SERVICE,
@@ -3220,7 +3228,8 @@ async def handle_ipv6(update, context):
 
     无 IPv6 的实例显示"➕ 创建 IPv6"（直接执行并回显新地址）；
     已有 IPv6 的每条地址显示"🗑 删除"（先二次确认）。
-    目标列表存 user_data["ipv6_vnics"]（创建用：{name, vnic_id}）
+    目标列表存 user_data["ipv6_vnics"]（创建/开关用：
+    {name, vnic_id, instance_id, public_ip}）
     与 user_data["ipv6_entries"]（删除用：{id, ip, name}），
     回调按下标取回——实例 OCID 超过 Telegram callback_data
     64 字节上限，不能直接放回调里。
@@ -3248,7 +3257,9 @@ async def handle_ipv6(update, context):
                 lines.append(f"• {name}：无主 VNIC")
                 continue
             vnic_idx = len(vnics)
-            vnics.append({"name": name, "vnic_id": primary["id"]})
+            vnics.append({"name": name, "vnic_id": primary["id"],
+                          "instance_id": inst["id"],
+                          "public_ip": primary.get("public-ip")})
             ipv6s = await run_sync(list_ipv6_for_vnic, cli, primary["id"])
             if not ipv6s:
                 lines.append(f"• {name}：无 IPv6")
@@ -3267,6 +3278,16 @@ async def handle_ipv6(update, context):
                     rows.append([InlineKeyboardButton(
                         f"🗑 删除 {name} {v.get('ip-address', '?')}",
                         callback_data=f"ipv6_delete:{len(entries) - 1}")])
+            # In-guest IPv6 toggle (same logic as the web panel): disable
+            # only flips the guest sysctl, enabling allocates a cloud
+            # address first when there is none. 系统内开关（与网页版
+            # 同款逻辑）：关闭只改系统内 sysctl，开启时无地址先分配。
+            rows.append([InlineKeyboardButton(
+                f"⏸ 暂时关闭 IPv6 {name}",
+                callback_data=f"ipv6_disable:{vnic_idx}"),
+                InlineKeyboardButton(
+                    f"▶ 开启 IPv6 {name}",
+                    callback_data=f"ipv6_enable:{vnic_idx}")])
         except Exception as exc:  # noqa: BLE001 - 单台报错不影响其他台
             lines.append(f"• {name}：{fmt_error(exc)}")
     if not vnics:
@@ -3326,6 +3347,122 @@ async def ipv6_delete_callback(update, context):
     await _reply(update, context, text,
                  reply_markup=confirm_keyboard("delipv6", idx,
                                                "🗑️ 确认删除"))
+
+
+def _ipv6_toggle_target(update, context):
+    """ipv6_disable:/ipv6_enable: 回调取目标。
+
+    返回 (target, host)：target 是 user_data["ipv6_vnics"][idx]
+    的记录（{name, vnic_id, instance_id, public_ip}）；host 是守护
+    密钥 SSH 主机记录（host_for_ip）；下标过期时 (None, None)，
+    无公网 IP 或未配守护密钥时 host 为 None。SSH 走
+    run_remote_command（复用 _new_ssh_client 的连接入口，本组不改它）。
+    """
+    parts = _callback_data(update).split(":")
+    try:
+        idx = int(parts[1]) if len(parts) >= 2 else -1
+    except ValueError:
+        idx = -1
+    targets = context.user_data.get("ipv6_vnics") or []
+    if idx < 0 or idx >= len(targets):
+        return None, None
+    target = targets[idx]
+    host = host_for_ip(target.get("public_ip"))
+    return target, host
+
+
+@require_allowed
+async def ipv6_disable_callback(update, context):
+    """ipv6_disable:<idx>：系统内暂时关闭 IPv6。
+
+    只跑运行时 sysctl（不写配置文件，重启恢复），不删云上地址。
+    """
+    target, host = _ipv6_toggle_target(update, context)
+    if target is None:
+        await _reply(update, context, "目标已过期，请重新打开 IPv6 管理。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    if host is None:
+        await _reply(
+            update, context,
+            f"⚠️ {target['name']} 没有公网 IP 或未配置守护 SSH 密钥，"
+            "无法直连。",
+            reply_markup=back_to_oracle_keyboard())
+        return
+
+    def _run(command):
+        return run_remote_command(host, command)
+
+    try:
+        await run_sync(disable_ipv6, _run)
+    except IPv6ToggleError as exc:
+        await _reply(update, context,
+                     f"❌ {target['name']} 暂时关闭 IPv6 失败：{exc}",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    except Exception as exc:  # noqa: BLE001 - SSH 失败等统一格式化
+        await _reply(update, context, fmt_error(exc),
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    await _reply(
+        update, context,
+        f"✅ {target['name']} 已暂时关闭 IPv6"
+        "（重启后恢复，云上地址保留）",
+        reply_markup=back_to_oracle_keyboard())
+
+
+@require_allowed
+async def ipv6_enable_callback(update, context):
+    """ipv6_enable:<idx>：系统内开启 IPv6。
+
+    云上无地址时先走 ensure_ipv6_for_instance 分配（与“创建 IPv6”
+    同款）；再跑运行时 sysctl 开启，轮询等 global 地址出现。
+    """
+    target, host = _ipv6_toggle_target(update, context)
+    if target is None:
+        await _reply(update, context, "目标已过期，请重新打开 IPv6 管理。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    if host is None:
+        await _reply(
+            update, context,
+            f"⚠️ {target['name']} 没有公网 IP 或未配置守护 SSH 密钥，"
+            "无法直连。",
+            reply_markup=back_to_oracle_keyboard())
+        return
+    try:
+        report = await run_sync(ensure_ipv6_for_instance,
+                                get_cli(context),
+                                target.get("instance_id"))
+    except Exception as exc:  # noqa: BLE001 - OCI 失败统一格式化
+        await _reply(update, context, fmt_error(exc),
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    if not (report or {}).get("ok"):
+        await _reply(
+            update, context,
+            f"❌ {target['name']} 分配 IPv6 失败："
+            f"{(report or {}).get('error') or '未知错误'}",
+            reply_markup=back_to_oracle_keyboard())
+        return
+
+    def _run(command):
+        return run_remote_command(host, command)
+
+    try:
+        address = await run_sync(enable_ipv6, _run)
+    except IPv6ToggleError as exc:
+        await _reply(update, context,
+                     f"❌ {target['name']} 开启 IPv6 失败：{exc}",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    except Exception as exc:  # noqa: BLE001 - SSH 失败等统一格式化
+        await _reply(update, context, fmt_error(exc),
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    await _reply(update, context,
+                 f"✅ {target['name']} 已开启 IPv6：{address}",
+                 reply_markup=back_to_oracle_keyboard())
 
 
 # ---- 3. 被暂停开机 ----
@@ -4223,14 +4360,18 @@ async def handle_users(update, context):
     if _authorize_iam(context, ACTION_CREATE_LOW_PRIV_USER) is None:
         rows.append([InlineKeyboardButton("➕ 增加低权用户（只读账单）",
                                           callback_data="u:addlowpriv")])
-    rows.append([InlineKeyboardButton("🤖 创建 Bot API 权限用户",
-                                      callback_data="u:botuser")])
+    # “创建 Bot API 权限用户”：与回调层（u:botuser → ACTION_CREATE_BOT_USER）
+    # 同一授权条件，只有角色上能建 Bot 用户的才看到按钮（L11：此前无条件
+    # 渲染，点了才在回调层被拒，前后端不一致）。回调层还会再做一次
+    # 管理员 profile 能力探测（_admin_capability_denied_text，需实时
+    # OCI 探测，渲染时不重复做），按钮只是第一道。
+    if _authorize_iam(context, ACTION_CREATE_BOT_USER) is None:
+        rows.append([InlineKeyboardButton("🤖 创建 Bot API 权限用户",
+                                          callback_data="u:botuser")])
     rows.append([InlineKeyboardButton("◀ Oracle 菜单",
                                       callback_data="o:menu")])
     text = fmt_user_list(visible)
-    if hidden:
-        text += (f"\n\n🔒 另有 {hidden} 个高级管理员账号已隐藏"
-                 "（仅高级管理员可见）。")
+    text += _hidden_protected_note(context, hidden)
     await _reply(update, context, text,
                  reply_markup=InlineKeyboardMarkup(rows))
 
@@ -4280,6 +4421,21 @@ def _caller_ocid(context):
 def _caller_may_manage_admins(context):
     """当前 profile 的调用方能不能做管理员级操作（名单为空时放行，引导期）。"""
     return caller_may_manage_admins(_caller_ocid(context))
+
+
+def _hidden_protected_note(context, hidden):
+    """受保护账号隐藏提示（L12）：数量只给能管管理员的调用方看。
+
+    非管理员看到的提示不带数字——只说“部分账号已隐藏”，不泄露
+    受保护账号的存在数量；超级管理员（能管管理员的调用方）仍看
+    到具体数字（便于核对名单）。hidden 为 0 时返回空串。
+    """
+    if not hidden:
+        return ""
+    if _caller_may_manage_admins(context):
+        return (f"\n\n🔒 另有 {hidden} 个高级管理员账号已隐藏"
+                "（仅高级管理员可见）。")
+    return "\n\n🔒 部分高级管理员账号已隐藏（仅高级管理员可见）。"
 
 
 def _authorize_iam(context, action, target_user_id=None, **kwargs):
@@ -4740,9 +4896,7 @@ async def handle_emails(update, context):
     visible, hidden = filter_protected_users(
         users, caller_ocid=_caller_ocid(context))
     text = fmt_email_list(visible)
-    if hidden:
-        text += (f"\n\n🔒 另有 {hidden} 个高级管理员账号已隐藏"
-                 "（仅高级管理员可见）。")
+    text += _hidden_protected_note(context, hidden)
     await _reply(update, context, text,
                  reply_markup=back_to_oracle_keyboard())
 
@@ -6451,6 +6605,48 @@ def fmt_a1_health(result, profile):
 
 # ================= 二次确认执行（"c:<action>:<idx>"） =================
 
+async def _fresh_delete_precheck(context, user):
+    """删除用户前从 OCI 重查目标状态（L13）：通过返回 None，否则返回
+    要直接回复的错误文本（调用方 _reply 它并拒绝删除）。
+
+    重查项：目标仍在 OCI 里、未被新加进受保护名单、不是机器人当前
+    正在用的 API 用户、不是租户最后一名管理员。任一查询失败都
+    fail-closed（拒绝删除）。文案与旧版内联检查逐字一致。
+    """
+    try:
+        fresh_users = await run_sync(
+            list_users, _get_iam_cli(context),
+            _get_iam_tenancy_id(context))
+    except Exception:  # noqa: BLE001 - fail-closed：查不到目标状态时拒绝
+        return ("❌ 无法从 OCI 重新确认目标用户（查询失败），"
+                "已拒绝删除；请稍后重试，或在 OCI 控制台操作。")
+    fresh = next((u for u in (fresh_users or [])
+                  if u.get("id") == user.get("id")), None)
+    if fresh is None:
+        return ("❌ 目标用户在 OCI 里已不存在（可能已被删除），"
+                "已取消删除；请重新打开云账户管理。")
+    if _is_protected_target(fresh.get("id")):
+        return _protected_blocked_text(fresh.get("name", "?"))
+    if _is_current_api_user(context, user.get("id")):
+        return (f"❌ 不能删除用户「{user.get('name', '?')}」：它是机器人"
+                f"当前账号（{get_cached_profile_display_name(get_current_profile(context))}）"
+                "正在使用的 API 用户，删了机器人会立刻失联。")
+    try:
+        last_admin = await run_sync(
+            is_last_admin, _get_iam_cli(context),
+            _get_iam_tenancy_id(context), user.get("id"))
+    except Exception:  # noqa: BLE001 - fail-closed：查不到管理员状态时拒绝
+        return (f"❌ 无法确认用户「{user.get('name', '?')}」是否为租户"
+                "最后一名管理员（查询 Administrators 组成员失败），"
+                "已拒绝删除；请稍后重试，或在 OCI 控制台操作。")
+    if last_admin:
+        return (f"❌ 不能删除用户「{user.get('name', '?')}」：它是租户里"
+                "最后一个管理员（Administrators 组只剩它一人），"
+                "删了整个租户就没人能管了。请先把另一个用户加进 "
+                "Administrators 组，再删除它。")
+    return None
+
+
 async def handle_confirm(action, idx, update, context):
     """执行二次确认后的危险操作（包装）。
 
@@ -6509,8 +6705,9 @@ async def _handle_confirm_inner(action, idx, update, context):
         1=机器人；重启机器人时先回复“正在重启”再执行）。
       - restartbot：重启机器人服务（idx 无用，传 0；同 restartsvc:1）。
       - openport：开放云面板端口（idx 无用，传 0；安全组 + UFW 放行）。
-      - upgrade：升级客户端（idx 无用，传 0；git pull + pip + 重启
-        两个服务；不是 git 仓库时提示手动升级）。
+      - upgrade：升级客户端（idx 无用，传 0；签出钉死的已发布 tag +
+        pip --require-hashes 装 lockfile + 重启两个服务；
+        不是 git 仓库时提示手动升级）。
       - delipv6：删除 IPv6（idx 是 user_data["ipv6_entries"] 的下标）。
       - delpubip：删除保留 IP（idx 是 user_data["ip_reserved"] 的下标）。
       - userdesc：改用户描述（新描述在 user_data["pending_user_desc"]，
@@ -7061,7 +7258,8 @@ async def _handle_confirm_inner(action, idx, update, context):
             await _reply(
                 update, context,
                 "⚠️ 当前目录不是 git 仓库，无法自动升级，请手动升级：\n"
-                "git pull && pip install -r requirements.txt，"
+                f"git fetch origin --tags && git checkout {PINNED_TAG} "
+                "&& pip install --require-hashes -r requirements.lock，"
                 "然后重启 rbot-clone-web 与 rbot-clone-bot 两个服务。")
             return True
         # The upgrade restarts the bot at the end (killing the current process): send the message before executing. 升级最后会重启机器人（杀掉当前进程）：先把消息发出去再执行。
@@ -7227,52 +7425,24 @@ async def _handle_confirm_inner(action, idx, update, context):
         # 删除前重新从 OCI 查询目标用户和组成员，不只依赖 Telegram
         # 缓存列表：缓存可能过期、被篡改，或目标已被加进受保护名单。
         # 查询失败、目标不存在一律拒绝（fail-closed）。
-        try:
-            fresh_users = await run_sync(
-                list_users, _get_iam_cli(context),
-                _get_iam_tenancy_id(context))
-        except Exception:  # noqa: BLE001 - fail-closed：查不到目标状态时拒绝
-            await _reply(update, context,
-                         "❌ 无法从 OCI 重新确认目标用户（查询失败），"
-                         "已拒绝删除；请稍后重试，或在 OCI 控制台操作。")
+        precheck_error = await _fresh_delete_precheck(context, user)
+        if precheck_error is not None:
+            await _reply(update, context, precheck_error)
             return True
-        fresh = next((u for u in (fresh_users or [])
-                      if u.get("id") == user.get("id")), None)
-        if fresh is None:
-            await _reply(update, context,
-                         "❌ 目标用户在 OCI 里已不存在（可能已被删除），"
-                         "已取消删除；请重新打开云账户管理。")
-            return True
-        if _is_protected_target(fresh.get("id")):
-            await _reply(update, context,
-                         _protected_blocked_text(fresh.get("name", "?")))
-            return True
-        if _is_current_api_user(context, user.get("id")):
-            await _reply(update, context,
-                         f"❌ 不能删除用户「{user.get('name', '?')}」：它是机器人"
-                         f"当前账号（{get_cached_profile_display_name(get_current_profile(context))}）"
-                         "正在使用的 API 用户，删了机器人会立刻失联。")
-            return True
-        try:
-            last_admin = await run_sync(
-                is_last_admin, _get_iam_cli(context),
-                _get_iam_tenancy_id(context), user.get("id"))
-        except Exception:  # noqa: BLE001 - fail-closed：查不到管理员状态时拒绝
-            await _reply(update, context,
-                         f"❌ 无法确认用户「{user.get('name', '?')}」是否为租户"
-                         "最后一名管理员（查询 Administrators 组成员失败），"
-                         "已拒绝删除；请稍后重试，或在 OCI 控制台操作。")
-            return True
-        if last_admin:
-            await _reply(update, context,
-                         f"❌ 不能删除用户「{user.get('name', '?')}」：它是租户里"
-                         "最后一个管理员（Administrators 组只剩它一人），"
-                         "删了整个租户就没人能管了。请先把另一个用户加进 "
-                         "Administrators 组，再删除它。")
+        # L13：删除前最后一次原子重查，并以该结果为准——上一次重查
+        # 与 delete_user 调用之间仍有窗口（目标可能在这期间被加进
+        # 受保护名单 / Administrators 组、或变成当前 API 用户），所以
+        # 紧贴删除再查一次。OCI 没有“条件删除”（delete-if-unchanged）
+        # 语义，残留窗口无法彻底消除，只能压到最小；查询失败仍
+        # fail-closed（拒绝删除）。
+        final_error = await _fresh_delete_precheck(context, user)
+        if final_error is not None:
+            await _reply(update, context, final_error)
             return True
         try:
             await run_sync(delete_user, _get_iam_cli(context), user["id"],
-                           caller_ocid=_caller_ocid(context))
+                           caller_ocid=_caller_ocid(context),
+                           tenancy_id=_get_iam_tenancy_id(context))
         except Exception as exc:  # noqa: BLE001
             await _reply(update, context, fmt_error(exc))
             return True
@@ -7359,7 +7529,9 @@ async def _handle_confirm_inner(action, idx, update, context):
                      f"邮箱：{email}\n"
                      f"组：{', '.join(g.get('name', '?') for g in result.get('groups') or [])}\n"
                      "不管用户、不进 Administrators 组；需要管用户的"
-                     "低权账号请走面板低权入口。")
+                     "低权账号请走面板低权入口。"
+                     + (f"\n\n⚠️ {result.get('role_warning')}"
+                        if result.get("role_warning") else ""))
         return True
 
     if action == "resetpwd":
@@ -7525,7 +7697,9 @@ async def _handle_confirm_inner(action, idx, update, context):
                      f"fingerprint={key_data['fingerprint']}\n"
                      "key_file=~/.oci/oci_api_key.pem\n"
                      f"tenancy={tenancy_id}\nregion={region}\n```\n"
-                     "⚠️ 新建用户没有控制台密码；如需登录控制台，请在用户详情页重置临时密码。",
+                     "⚠️ 新建用户没有控制台密码；如需登录控制台，请在用户详情页重置临时密码。"
+                     + (f"\n\n⚠️ {result.get('role_warning')}"
+                        if result.get("role_warning") else ""),
                      parse_mode="Markdown")
         return True
 
@@ -8971,8 +9145,9 @@ async def handle_restart(update, context):
 async def handle_upgrade(update, context):
     """菜单 32：升级客户端（二次确认）。
 
-    真正执行在 handle_confirm("upgrade")：git pull + pip install +
-    重启两个服务；不是 git 仓库时提示手动升级。
+    真正执行在 handle_confirm("upgrade")：签出钉死的已发布 tag +
+    pip --require-hashes 装 lockfile + 重启两个服务；
+    不是 git 仓库时提示手动升级。
     """
     await _reply(update, context,
                  "⚠️ 确认升级客户端？\n"

@@ -63,6 +63,74 @@ from telegram.ext import ContextTypes
 from oci.client import (OCI_CONFIG_LEGACY_PATH, OCI_CONFIG_ROOT_PATH,
                         OCI_CONFIG_SDK_PATH)
 
+# 主机密钥确认（2026-11-30 审计 H5）：复用 web/ssh.py 的
+# ConfirmingHostKeyPolicy + 待确认流程（与面板同一套 known_hosts、
+# 同一个待确认记录语义）。机器人端以前是 AutoAddPolicy：首次连接
+# 无条件信任主机密钥、连上后直接 save_host_keys 入库，中间人换了
+# 密钥也直接接受；现改为未知密钥记待确认并抛错、已知密钥变了也抛错，
+# 首次连接不再自动入库。web.ssh 导不进来时（极简环境）用本地同款
+# fail-closed 策略兜底——同样拒绝未知密钥，绝不回落到 AutoAddPolicy。
+# 跨进程说明：待确认记录存在各进程内存里（bot 记的面板看不到，反之
+# 亦然）；跨进程共享的是 known_hosts 文件本身。所以机器人端报错会
+# 告诉用户去面板 Web SSH 里连接一次该主机、核对指纹后确认入库，
+# 面板确认写进共享的 known_hosts 后，机器人重试即按已知密钥放行。
+try:
+    from web.ssh import (ConfirmingHostKeyPolicy, HostKeyChangedError,
+                         UnknownHostKeyError, _record_pending_host_key,
+                         host_key_fingerprint)
+except Exception:  # noqa: BLE001 - web.ssh 不可用时本地 fail-closed 兜底
+    import base64 as _b64
+    import hashlib as _hashlib
+
+    class UnknownHostKeyError(Exception):  # noqa: F811 - 兜底定义
+        """首次连接：主机密钥未知，须用户核对指纹后确认。"""
+
+        def __init__(self, host, port, fingerprint, key_type):
+            super().__init__(
+                f"未知主机密钥：{host}:{port}（{key_type} {fingerprint}），"
+                "请核对指纹后确认")
+            self.host = host
+            self.port = port
+            self.fingerprint = fingerprint
+            self.key_type = key_type
+
+    class HostKeyChangedError(Exception):  # noqa: F811 - 兜底定义
+        """主机密钥与 known_hosts 里存的不符。"""
+
+        def __init__(self, host, port, fingerprint, key_type,
+                     expected_fingerprint=None):
+            super().__init__(
+                f"主机密钥已变更：{host}:{port}（{key_type} {fingerprint}），"
+                "请核对后确认是否替换")
+            self.host = host
+            self.port = port
+            self.fingerprint = fingerprint
+            self.key_type = key_type
+            self.expected_fingerprint = expected_fingerprint
+
+    def host_key_fingerprint(key):  # noqa: F811 - 兜底定义
+        raw = key.asbytes()
+        sha = _b64.b64encode(
+            _hashlib.sha256(raw).digest()).decode("ascii").rstrip("=")
+        md5 = ":".join(f"{b:02x}" for b in key.get_fingerprint())
+        return f"SHA256:{sha}", md5
+
+    def _record_pending_host_key(host, port, key):  # noqa: F811 - 兜底定义
+        fingerprint, _md5 = host_key_fingerprint(key)
+        return fingerprint
+
+    class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):  # noqa: F811 - 兜底定义
+        """未知主机密钥：抛 UnknownHostKeyError（不自动入库）。"""
+
+        def __init__(self, host, port):
+            self._host = host
+            self._port = port
+
+        def missing_host_key(self, client, hostname, key):
+            fingerprint, _md5 = host_key_fingerprint(key)
+            raise UnknownHostKeyError(self._host, self._port, fingerprint,
+                                     key.get_name())
+
 # Project root (this module lives one level under it). 项目根目录
 # （本模块在它下一层）。
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -290,11 +358,17 @@ class CommandTimeoutError(RemoteCommandError):
     """远程命令执行超时。"""
 
 
-def _new_ssh_client():
+def _new_ssh_client(host, port=22):
     """新建一个配好 host key 策略的 SSHClient。
 
     每次连接尝试都用新的 client：失败的连接可能留下半开的
     Transport，复用同一个 client 重试可能直接报错。
+    主机密钥策略（2026-11-30 审计 H5）：ConfirmingHostKeyPolicy，
+    与面板 web/ssh.py 同款——未知密钥记待确认并抛
+    UnknownHostKeyError（不自动入库），已存密钥变了时 paramiko 抛
+    BadHostKeyException（_connect_host 里转 HostKeyChangedError 语义
+    的报错）。AutoAddPolicy 与连接成功后 save_host_keys 静默入库
+    已删除。
     """
     fresh = paramiko.SSHClient()
     if os.path.exists(KNOWN_HOSTS_FILE):
@@ -302,7 +376,7 @@ def _new_ssh_client():
             fresh.load_host_keys(KNOWN_HOSTS_FILE)
         except Exception as exc:
             logger.warning("known_hosts 读取失败：%s", exc)
-    fresh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    fresh.set_missing_host_key_policy(ConfirmingHostKeyPolicy(host, port))
     return fresh
 
 
@@ -312,6 +386,13 @@ def _connect_host(host):
     返回已连接的 paramiko.SSHClient（调用方负责 close）。
     连接/认证失败抛 RemoteCommandError。run_remote_command 与
     put_remote_file 共用这套逻辑。
+    主机密钥（H5）：未知密钥与密钥变更都不重试、不自动入库，直接抛
+    RemoteCommandError，消息里带指纹并告诉用户去面板 Web SSH 里
+    连接一次该主机、核对指纹后确认入库再重试（面板确认写进共享的
+    known_hosts 文件后重试即放行）。端口回退只针对连接失败
+    （超时 / 拒绝 / 无可用连接），每次重试都用新的 client、过同一套
+    密钥校验（ConfirmingHostKeyPolicy）；密钥问题不是端口问题，
+    不换端口重试。
     """
     hostname = host.get("host")
     port = host.get("port") or 22
@@ -336,9 +417,41 @@ def _connect_host(host):
     elif port == 14422:
         ports.append(22)
     for attempt, try_port in enumerate(ports):
-        attempt_client = _new_ssh_client()
+        attempt_client = _new_ssh_client(hostname, try_port)
         try:
             attempt_client.connect(**kwargs, port=try_port)
+        except (UnknownHostKeyError, HostKeyChangedError) as exc:
+            # 未知密钥 / 密钥变更：不换端口重试，直接报错，让用户去面
+            # 板核对指纹确认（见模块顶部的跨进程说明）。
+            attempt_client.close()
+            raise RemoteCommandError(
+                f"{exc}。请在面板 Web SSH 里连接一次该主机、核对指纹"
+                "后确认入库，再重新发送命令。")
+        except paramiko.BadHostKeyException as exc:
+            # known_hosts 里有该主机的旧密钥、现密钥不同（paramiko 在
+            # policy 触发前就抛）：记待确认并按密钥变更报错，须用户去
+            # 面板 force 确认替换后才放行。
+            attempt_client.close()
+            got_key = exc.args[1] if len(exc.args) > 1 else None
+            expected_key = exc.args[2] if len(exc.args) > 2 else None
+            if got_key is not None:
+                fingerprint, _md5 = host_key_fingerprint(got_key)
+                _record_pending_host_key(hostname, try_port, got_key)
+                expected_fp = None
+                if expected_key is not None:
+                    expected_fp, _ = host_key_fingerprint(expected_key)
+                detail = (f"主机密钥已变更：{hostname}:{try_port}"
+                          f"（{got_key.get_name()} {fingerprint}）")
+                if expected_fp:
+                    detail += f"，原指纹 {expected_fp}"
+                raise RemoteCommandError(
+                    f"{detail}，已拒绝连接（可能中间人 / 主机重装）。"
+                    "请在面板 Web SSH 里核对指纹后确认替换，再重新"
+                    "发送命令。")
+            raise RemoteCommandError(
+                f"主机密钥与 known_hosts 里存的不符：{hostname}:{try_port}，"
+                "已拒绝连接。请在面板 Web SSH 里核对指纹后确认替换，"
+                "再重新发送命令。")
         except paramiko.AuthenticationException:
             attempt_client.close()
             raise RemoteCommandError("SSH 认证失败：用户名或密钥不正确。")
@@ -353,13 +466,8 @@ def _connect_host(host):
         except paramiko.SSHException as exc:
             attempt_client.close()
             raise RemoteCommandError(f"SSH 连接失败：{exc}")
-        try:
-            parent = os.path.dirname(KNOWN_HOSTS_FILE)
-            if parent:
-                os.makedirs(parent, mode=0o700, exist_ok=True)
-            attempt_client.save_host_keys(KNOWN_HOSTS_FILE)
-        except Exception as exc:
-            logger.warning("known_hosts 保存失败（不影响连接）：%s", exc)
+        # 连接成功即返回：known_hosts 只读不写（确认入库走面板
+        # POST /api/ssh/known-hosts/confirm），不再 save_host_keys。
         return attempt_client
     raise RemoteCommandError("SSH 连接失败：无可用端口。")
 
@@ -399,11 +507,13 @@ def run_remote_command(host, command, timeout=COMMAND_TIMEOUT_SECONDS):
 
     host：主机记录 dict，含 host / port / username / key_path（可选）。
     连接模式与 web/ssh.py 一致：known_hosts 存在则加载，
-    AutoAddPolicy 记住新 host key；key_path 存在时用密钥认证，
-    否则走 agent / 默认密钥查找（密码不存文件，故不支持密码认证）。
-    端口回退：主端口连接失败（超时 / 拒绝 / 无可用连接）时，
+    ConfirmingHostKeyPolicy 把未知密钥记待确认并抛错（须用户去面板
+    核对指纹确认入库，首次连接不再自动入库）；key_path 存在时用密钥
+    认证，否则走 agent / 默认密钥查找（密码不存文件，故不支持密码
+    认证）。端口回退：主端口连接失败（超时 / 拒绝 / 无可用连接）时，
     在 22 与 14422 之间重试一次（新实例默认 22，生产实例用
-    14422；其他端口不回退）。认证失败不重试，直接报错。
+    14422；其他端口不回退），每次重试都过同一套密钥校验。认证失败
+    与主机密钥问题不重试，直接报错。
     连接/认证失败抛 RemoteCommandError；命令执行超时抛 CommandTimeoutError。
     连接逻辑在 _connect_host 里（put_remote_file 共用）。
     """

@@ -9,6 +9,39 @@
 
 ## [Unreleased]
 
+## [2.28.0] - 2026-11-30
+
+本版含三部分：死 DEFAULT 占位修补（原 2.27.1，未单独推）、第五份独立安全审计全修（6 高危 + 16 中危 + 15 低危）、IP 管理 IPv6 开关新功能 + 实例侧脚本跨发行版。
+
+### 死 DEFAULT 占位修掉（原 2.27.1）
+- 删掉管理员账号后，面板与机器人账号列表仍显示一个无凭据的 `DEFAULT`（代码写死“DEFAULT 一定在”，compartment 是占位符），浏览器默认账号也还是它，实例/硬盘/云报告接口全报 500、页面刷新转半天。修法：`_build_profiles()` 只在 `DEFAULT` 有真实凭据时才收录（配置文件里有 `[DEFAULT]` 段，或 env 里有真实的 `MBOT_COMPARTMENT_DEFAULT`）；新增 `effective_default_profile()`（`DEFAULT` 在就用它，否则主区新加坡优先、再按名字排序）；`DELETE /api/profiles/{profile}` 去掉 `DEFAULT` 禁删守卫（只留“至少保留一个账号”）；列表接口的 `default` 字段随之回落到现存账号。例外：一个账号都没有时（全新安装未配账号）仍保留占位 `DEFAULT`，否则大量默认走 `DEFAULT` 的代码会直接抛错而不是报配置错误。新增回归测试（无凭据时 `DEFAULT` 不进列表、空账号时保留占位、默认账号回落规则、删 `DEFAULT` 放行且默认账号切换）。
+
+### 第五份独立安全审计全修（基于 GitHub v2.27.0）
+- **高危 H1**：受保护名单为空不再 fail-open。名单文件缺失/损坏/不可读时 fail-closed（拒绝全部管理员操作并记告警日志）；bootstrap 只允许显式一次性开关 `MBOT_PROTECTED_ADMINS_BOOTSTRAP=1`（+ 审计日志），名单一旦非空自动关闭，损坏永不 bootstrap；`resolve_actor_role` / `caller_may_manage_admins` / `detect_profile_capability` 均走状态感知路径；“删服务端名单文件停用保护”的文案已改掉。名单文件格式未动（0600 原子写）。
+- **高危 H2**：调用方身份不再由客户端自选 profile 决定。新增 `oci/iam_profile_binding.py`（`MBOT_IAM_PROFILE_ALLOWLIST` 白名单、`server_bound_profile()`、`resolve_data_profile()`）；Web `_caller_ocid` 恒用服务端绑定 profile，请求 profile 只作数据选择、不在白名单 → 403；Bot 切换 profile 拒白名单外；MCP 6 个工具 profile 由服务端固定。
+- **高危 H3**：`GET /api/iam/users`、`GET /api/iam/protected-admins`、`GET /api/iam/capability` 加角色校验；`current_api_user_id` 只返回末 4 位；非 super_admin 的 `hidden_protected_count` 一律 0；受保护名单查询仅 super_admin 可见；capability 对非 super_admin 剥离 groups。顺带修了 `web/routes/email.py::list_all_users` 的同类泄露。
+- **高危 H4**：demo 访客写真实 CF DNS 已堵。`bind-domain` 路由内 `is_demo()` 直接 403 + 中间件第二道拦截；409 分支不对 demo 用户回显已有记录内容。
+- **高危 H5**：机器人端 SSH 去掉 AutoAddPolicy，改用 `web/ssh.py` 的 `ConfirmingHostKeyPolicy` + 待确认流程；删除静默 `save_host_keys`；未知/变更密钥报错并指引去面板 Web SSH 确认指纹。
+- **高危 H6**：两条升级路径钉死。Telegram 一键升级与 `scripts/deploy.sh` 统一走 `MBOT_PINNED_TAG` + `verify_pinned_head`（tag/commit 校验不过即停，不动线上版本）；pip 全改 `pip install --require-hashes -r requirements.lock`。
+- **中危**：M1 `delete_user()` 核心函数内移入 `is_last_admin` + 删前核实（`tenancy_id` 可选参数，推导不到直接拒绝）；M2 `list_api_keys(caller_ocid=None)` 直接拒绝；M3 已存在 Policy 的旧语句合并前同样校验禁令（命中拒绝并告警，无害旧语句保留）；M4 MCP 全部 6 个工具统一走角色校验且 profile 由服务端固定（文档标明仅限可信本地使用）；M5 新增 super_admin 专用的角色管理 API（`GET /api/iam/roles`、`POST /api/iam/roles/set`，需 reauth + 审计日志）；M6 `set_role` 登记失败重试 1 次，仍失败返回警告（`role_warning`）并记审计日志；M7 install.sh 默认钉死 tag 改为 v2.28.0，`verify_pinned_head` 增加 commit 一致性校验与 `git tag -v` 尽力校验（**待推送后补 `MBOT_PINNED_COMMIT` 真实锚点；GPG tag 签名基础设施待后续**）；M8 全部安装路径改 `pip install --require-hashes -r requirements.lock`，pip 自身钉死 `pip==26.3`；M9 `grabber_plans.json` 加 HMAC 签名（与 tasks.json 同款信封，复用同一密钥），触发时对 shape/ocpus/memory_gb 与 ssh_keys_file 做与 `add()` 相同的范围校验，旧无签名文件告警一次并自动重签；M10 `POST /api/auth/reauth` 与改密码旧密码校验失败计入限流（5 次锁定，1 分钟起、翻倍、30 分钟封顶，reauth 与登录计数分开）；M11 `instance_credentials.json` 跨进程写竞争改 `fcntl.flock`；M12 lego 已装二进制每次重验文件哈希（记入 `.lego.sha256`），下载 curl 加 `--proto '=https' --tlsv1.2 -f`；M13 SSRF：黑名单补 `fc00::/7`、`0.0.0.0/8`、`100.64.0.0/10`，Bark 配置保存时 DNS 失败直接拒绝，Bark 发送前复核目标地址并禁跟随重定向；M14 Telegram 登录码错 4 次仍可用、第 5 次才作废，send-code 加每小时 10 次 / 每天 30 次上限；M15 DD 主机密钥不再 TOFU：`MBOT_INSTALLNET_SHA256` 环境变量覆盖已删除（只认常量），`expected_fingerprint` 已贯通到底层（**调用方暂传 None：OCI 没有可信的新系统指纹来源，DD 重装后旧指纹作废，不传时记告警并进任务日志**）；M16 `--no-check-certificate` 已从 `oci/client.py` 的 CLI 白名单删除（显式开关 `MBOT_ALLOW_INSECURE_OCI_TLS=1` 才放行并告警）。
+- **低危**：L1 known_hosts 写盘改 `mkstemp` + 先 chmod 再 replace；L2 签名密钥文件既存收紧 0600、再生无 0644 窗口；L3 cpu-models 加 demo 分支；L4 WebSocket 票据改走 `Sec-WebSocket-Protocol` 子协议，`?ticket=` 已删；L5 登录成功时旧 100k 哈希自动升级到 600k；L6 Bot 开机密码文案加“记下后请立即删除本条消息”（展示行为未变）；L7 CSRF/WS 无 Origin 默认记告警仍放行（直接拦截会误伤 curl/API 客户端与 Bot 回调），另加 `MBOT_CSRF_REQUIRE_ORIGIN=1` 严格模式开关；L8 SFTP 8 个操作点在真正操作前再复核一次真实路径；L9 证书页域名先校验再拼路径、拼完再验仍在证书目录内；L10 nginx 源改 https；L11 创建 Bot API 用户按钮只对有权限的角色渲染；L12 非管理员看不到隐藏账号的数量；L13 删除前最后一次原子重查（Web 进程内锁 + Bot 确认前重查）；L14 `can_manage_users` 不再由 list 成功推断。**L15 未做**：OCI 层没有删组/删 Policy/移出组等封装，需另立任务。
+- **注意**：H1 fail-closed 让 `require_privileged_profile` 第一次真正生效——部署后 `API_USER_*` 账号如未在角色表登记，面板创建实例等计算写接口会 403（它们是控制台手动建的，未走面板“建 Bot 用户”流程登记角色）。解法二选一：把 `API_USER_*` 的 OCID 在角色表里登记为 `iam_admin`，或放行 `bot_api` 过该守卫——部署时由管理员定夺，本版未改这处语义。
+
+### IP 管理 IPv6 开关（新功能）
+- 弹窗在换 IP / 附加 IPv6 / 删除 IPv6 旁新增“暂时关闭 IPv6”与“开启 IPv6”。语义是系统内开关、不动云上分配：暂时关闭 = SSH 进实例跑运行时 sysctl（all+default `disable_ipv6=1`，不写 `/etc/sysctl.conf`，重启恢复）；开启 = 无地址先走现有附加流程、再 sysctl 启用并校验 global 地址出现。新增 `POST /api/instances/{id}/ipv6/disable` 与 `/ipv6/enable`（含 demo 模式假成功；无 root 密码报 400 并明说需先保存密码；SSH 失败只返原因不透堆栈）。弹窗 IPv6 一行能显示“已关闭（系统内禁用）”状态（详情 extras 加 `ipv6_disabled`）。Bot 端同步加两个回调。i18n 中英双语。390px 实测渲染无溢出。
+
+### 实例侧脚本跨发行版（Debian/Ubuntu）
+- 实例上执行的命令与脚本不再只按 Debian 写：IPv6 开关命令只用内核接口（sysctl / /proc）与通用工具（ip），sysctl 缺失回退写 `/proc`，禁用 `systemctl restart networking` / `ifup` / `netplan` / NetworkManager 等发行版专属操作，开启后地址没回来只轮询等待、超时如实返回。
+- `scripts/dd_security.sh`：`grep -oP` 改 awk、SSH 端口补 drop-in 与 `sshd -T`、fuser 缺失改看锁文件、装包清单补 cron/iptables/iproute2、BBR 另写 modules-load.d、服务重启失败不再 abort 全脚本。
+- `scripts/nginx-auto-update.sh`：仓库 URL 按 os-release ID 分支（debian/ubuntu 分开）；Coraza 包无候选版本时只升 nginx 并记 WARNING；gpg 缺失明确报错。
+- 流量看门狗（`oracle_traffic_guard.py` 与 `oracle_traffic_ultimate.py`）：SSH 端口补 `sshd -T` 与 drop-in、纯 IPv6 主机 curl 不再只用 `-4`、无 iptables 时熔断 fail-closed（不发 Bark、不写状态）、网卡识别改默认路由优先。
+- `tgbot/monitoring.py`：包管理器按 ID/ID_LIKE 四分支（apt/dnf/pacman/zypper）、熔断命令无 iptables 时明确报错、端口探测补 `sshd -T`。
+- **做不到的缺口（等用户定夺）**：无 iptables 的机器没有 nft 原生熔断后端（现为 fail-closed）；`dd_security.sh` 整体仍是 apt 系（DD 目标就是 Debian 13）；Oracle Linux 上 vnstat 在 EPEL 里（自动配 EPEL 需另定）；Ubuntu 上 Coraza 仍无包（只能只升 nginx 并告警）。
+
+## [2.27.1] - 2026-11-30
+
+未单独发布，内容并入 2.28.0（见上）。
+
 ## [2.27.0] - 2026-11-29
 
 安全审计修复专版（四份审计报告合并，30 项）。本次不新增业务功能，只修安全问题与权限模型。
