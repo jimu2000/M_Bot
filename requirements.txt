@@ -28,7 +28,7 @@ paramiko==5.1.0
 jinja2==3.1.6
 websockets==17.4
 python-multipart==0.0.34
-httpx==0.28.1  # fastapi.testclient 需要
+httpx==0.29.0  # fastapi.testclient 需要
 
 # 抢机计划 cron 调度（阶段 5 工作包 D，web/tasks.py 的 APScheduler 调度器；
 # python-telegram-bot[job-queue] 已自带 APScheduler，这里显式声明，
