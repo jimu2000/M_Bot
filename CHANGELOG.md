@@ -9,6 +9,9 @@
 
 ## [Unreleased]
 
+## [2.26.3] - 2026-11-29
+- 串行控制台自动登录成功后自动回车一下：登录成功（2.5 秒无失败信号）时除了打印“已用保存的开机密码自动登录”，再向控制台发一个 `\r`，让 shell 刷出新提示符；登录过程中已打好的命令也会随之执行，不用再手动按回车。
+
 ## [2.26.2] - 2026-11-29
 - 串行控制台密钥默认值统一：`oci/instance.py` 的 `get_serial_console` 与 `web/ssh.py` 的 `_console_private_key_path` 默认都改走 `~/.ssh/id_rsa.pub`（RSA），与 `oci/console.py` 一致。以前这两处默认走 `id_ed25519.pub`，与 console.py 要求 RSA 不一致：连接用 RSA 注册、连接时却拿 Ed25519 私钥，报 401 认证失败（.160 上已用 `MBOT_CONSOLE_SSH_KEY_FILE` 指向 console_rsa 临时修好）。新增 `TestConsoleKeyDefault` 回归测试（三处默认值必须都是 id_rsa.pub）。
 

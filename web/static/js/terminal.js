@@ -133,6 +133,11 @@ function scanConsoleOutput(tab, text) {
         if (tab.autoLogin && tab.autoLogin.stage === 'wait-result') {
           tab.autoLogin.stage = 'done';
           tab.term.write('\r\n\x1b[32m[' + t("terminal.console_auto_login_done") + ']\x1b[0m\r\n');
+          // Auto-press Enter once so the shell prints a fresh prompt
+          // (and any command typed during login runs instead of sitting
+          // unexecuted). 登录成功后自动回车一下，让 shell 刷出新提示符
+          //（登录过程中已打好的命令也会随之执行，不用再手动按回车）。
+          sendConsoleInput(tab, '\r');
         }
       }, 2500);
     }

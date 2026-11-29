@@ -9,6 +9,9 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [Unreleased]
 
+## [2.26.3] - 2026-11-29
+- Serial console auto-login now presses Enter once on success: when the login is assumed successful (no failure signal within 2.5s), besides printing "Auto-logged in with the saved boot password", the console also sends a `\r` so the shell prints a fresh prompt; any command typed during login runs instead of sitting unexecuted, no manual Enter needed.
+
 ## [2.26.2] - 2026-11-29
 - Serial console key default unified: `get_serial_console` in `oci/instance.py` and `_console_private_key_path` in `web/ssh.py` now both default to `~/.ssh/id_rsa.pub` (RSA), matching `oci/console.py`. The two previously defaulted to `id_ed25519.pub`, inconsistent with console.py's RSA requirement: a connection registered with RSA would then be opened with an Ed25519 private key and fail with 401 (already hot-fixed on .160 by pointing `MBOT_CONSOLE_SSH_KEY_FILE` at the console RSA key). New `TestConsoleKeyDefault` regression test (all three defaults must be id_rsa.pub).
 
