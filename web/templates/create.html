@@ -99,8 +99,8 @@
             <input type="checkbox" id="public-ip" checked>
             <span class="switch-track"></span> 公网 IP
           </label>
-          <label class="switch">
-            <input type="checkbox" id="ipv6">
+          <label class="switch" data-i18n="create.ipv6">
+            <input type="checkbox" id="ipv6" checked>
             <span class="switch-track"></span> IPv6
           </label>
         </div>
@@ -115,8 +115,12 @@
         </div>
         <div class="form-group">
           <label for="ssh-keys-file" data-i18n="create.ssh_keys">SSH 公钥文件路径（面板服务器上的路径，可选）</label>
-          <input type="text" id="ssh-keys-file" placeholder="留空表示不用 SSH 公钥" data-i18n-placeholder="create.ssh_keys_ph">
-          <p class="hint" data-i18n="create.ssh_keys_hint">服务器上已有公钥文件时自动填入；没有时留空即可（root 密码登录已默认开启）。后端直接把该文件传给 OCI CLI（--ssh-authorized-keys-file），不要粘贴公钥内容。</p>
+          <div style="display: flex; gap: 8px;">
+            <input type="text" id="ssh-keys-file" placeholder="留空表示不用 SSH 公钥" data-i18n-placeholder="create.ssh_keys_ph" style="flex: 1;">
+            <button type="button" id="btn-upload-ssh-key" class="btn btn-secondary" data-i18n="create.ssh_keys_upload">上传 .pub</button>
+            <input type="file" id="ssh-key-file-input" accept=".pub" hidden>
+          </div>
+          <p class="hint" data-i18n="create.ssh_keys_hint">服务器上已有公钥文件时自动填入；没有时留空即可（root 密码登录已默认开启）。后端直接把该文件传给 OCI CLI（--ssh-authorized-keys-file），不要粘贴公钥内容。也可以点“上传 .pub”把本地公钥传到服务器，DD 开时 DD 完成后会自动把公钥补回新系统。</p>
         </div>
         <div class="form-row" style="margin-bottom: 14px;">
           <label class="switch" data-i18n="create.root_login">

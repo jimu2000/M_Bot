@@ -235,7 +235,7 @@ class TestBug2DetailOpensImmediately(unittest.TestCase):
 
 
 class TestDetailRootPassword(unittest.TestCase):
-    """v2.24.0：实例详情“初始开机密码”行——默认隐藏、点击复制；没存密码时显示“未保存”。"""
+    """v2.24.0：实例详情“初始开机密码”行——默认隐藏、点击复制；没存密码时显示“填写密码可以直连SSH”。"""
 
     def _fetch(self, password_response):
         fetch = dict(INSTANCES_FETCH)
@@ -284,7 +284,7 @@ class TestDetailRootPassword(unittest.TestCase):
             "steps": self._open_detail_steps(),
         })
         reads = op_results(run, "read")
-        self.assertEqual(reads[0]["value"], "未保存")
+        self.assertEqual(reads[0]["value"], "填写密码可以直连SSH")
         # Clicking with no stored password copies nothing.
         # 没存密码时点了也不复制。
         self.assertIsNone(op_value(run, "copied"))
@@ -292,7 +292,7 @@ class TestDetailRootPassword(unittest.TestCase):
 
 
 class TestCardRootPassword(unittest.TestCase):
-    """卡片“初始开机密码”行（公网 IP 下一行）：默认隐藏、带复制按钮；没存密码时显示“未保存”；实例名后有“（查看实例详情）”。"""
+    """卡片“初始开机密码”行（公网 IP 下一行）：默认隐藏、带复制按钮；没存密码时显示“填写密码可以直连SSH”；实例名后有“（查看实例详情）”。"""
 
     def _fetch(self, password_response):
         fetch = dict(INSTANCES_FETCH)
@@ -348,7 +348,7 @@ class TestCardRootPassword(unittest.TestCase):
         })
         grid = op_value(run, "read")
         self.assertIn("初始开机密码", grid)
-        self.assertIn("未保存", grid)
+        self.assertIn("填写密码可以直连SSH", grid)
         self.assertEqual(op_value(run, "errors"), [])
 
     def test_card_edit_button_present_when_saved_and_when_not_saved(self):

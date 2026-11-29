@@ -200,7 +200,7 @@
           '<button type="button" class="btn btn-sm" data-act="cancel-password">' + esc(tr("instances.cancel", "取消")) + '</button>';
       } else {
         var pwText = (typeof pwState === "string" && pwState) ? "••••••••"
-          : (pwState === null ? tr("instances.password_not_saved", "未保存") : "—");
+          : (pwState === null ? tr("instances.password_not_saved", "填写密码可以直连SSH") : "—");
         var pwCopyHidden = !(typeof pwState === "string" && pwState);
         // Edit button: show once the password was fetched (null = fill a new
         // one, string = modify the saved one); hide while not yet fetched.
@@ -534,7 +534,7 @@
         cell.style.cursor = "pointer";
       } else {
         detailRootPassword = null;
-        cell.textContent = tr("instances.password_not_saved", "未保存");
+        cell.textContent = tr("instances.password_not_saved", "填写密码可以直连SSH");
         cell.title = "";
         cell.style.cursor = "";
       }
@@ -542,7 +542,7 @@
       if (seq !== detailLoadSeq) return;
       detailRootPassword = null;
       // 404 = no password saved for this instance; any other failure degrades quietly to "—" so the detail view still works. 404 是没存密码；其他失败静默降级成“—”，不影响详情页。
-      cell.textContent = (err && err.status === 404) ? tr("instances.password_not_saved", "未保存") : "—";
+      cell.textContent = (err && err.status === 404) ? tr("instances.password_not_saved", "填写密码可以直连SSH") : "—";
       cell.title = "";
       cell.style.cursor = "";
     }

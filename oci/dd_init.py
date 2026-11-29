@@ -189,6 +189,10 @@ def upload_files(public_ip, password, files, port=DD_SSH_PORT,
             client.close()
         except Exception:  # noqa: BLE001 - 关闭失败忽略
             pass
+
+
+def add_ssh_keys(public_ip, password, keys, port=DD_SSH_PORT,
+                 timeout=SSH_CONNECT_TIMEOUT):
     """DD 完成后用 root 密码 SSH 进去，把公钥追加到 authorized_keys。
 
     DD 会抹掉开机时 cloud-init 塞的 SSH 公钥（只剩 root 密码能登），

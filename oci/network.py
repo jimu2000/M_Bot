@@ -22,6 +22,7 @@
 """
 
 from concurrent.futures import ThreadPoolExecutor
+import ipaddress
 import time
 
 # ================= 配置区（改这里） =================
@@ -32,6 +33,8 @@ RESERVED_LIFETIME = "RESERVED"
 # wait_for_public_ip() waits for a just-launched instance to get a public IP: the VNIC may have no IP yet right after creation, so check every 3s for up to 60s (waiting only 9s after a grab often missed the IP, and the notice would say "获取中" and never be re-sent). wait_for_public_ip() 等刚开出的实例分配公网 IP：VNIC 刚建好时可能还没 IP，3 秒查一次、最多等 60 秒（实测：抢机后只等 9 秒经常拿不到 IP，通知里写“获取中”后就再也不补发）。
 BOOT_IP_WAIT_TIMEOUT_SECONDS = 60
 BOOT_IP_WAIT_INTERVAL_SECONDS = 5
+# ensure_ipv6_for_subnet() 在 VCN 没有 Internet Gateway 时新建一个所用的显示名。Display name for the Internet Gateway created by ensure_ipv6_for_subnet() when the VCN has none.
+IPV6_INTERNET_GATEWAY_NAME = "igw-ipv6"
 # =====================================================
 
 
@@ -311,16 +314,16 @@ def list_ipv6_for_vnic(cli, vnic_id):
     return cli.sdk_list_ipv6s(vnic_id) or []
 
 
-def create_ipv6(cli, vnic_id, ip_address=None):
+def create_ipv6(cli, vnic_id, ip_address=None, region=None):
     """给 VNIC 分配一个 IPv6（network ipv6 create）。
 
     写操作：调用方应在用户确认后才调用。ip_address 可选，不传由 OCI 分配。
-    返回创建后的 IPv6 详情字典。
+    region 不传时用 cli 自身的区域。返回创建后的 IPv6 详情字典。
     """
     args = ["network", "ipv6", "create", "--vnic-id", vnic_id]
     if ip_address:
         args += ["--ip-address", ip_address]
-    return _data(cli.run(args))
+    return _data(cli.run(args, region=region))
 
 
 def delete_ipv6(cli, ipv6_id):
@@ -330,6 +333,217 @@ def delete_ipv6(cli, ipv6_id):
     """
     return cli.run(["network", "ipv6", "delete",
                     "--ipv6-id", ipv6_id, "--force"])
+
+
+def _pick_free_ipv6_64(vcn_ipv6_blocks, used_blocks):
+    """从 VCN 的 IPv6 /56 列表里找一个未被占用的 /64；没有返回 None。
+
+    used_blocks 是已被子网占用的 /64 字符串集合（比较前统一转成
+    规范形式）。VCN 的 IPv6 前缀固定是 /56，一个 /56 含 256 个 /64。
+    """
+    used = set()
+    for block in used_blocks or []:
+        try:
+            used.add(str(ipaddress.IPv6Network(block)))
+        except ValueError:
+            used.add(block)
+    for block in vcn_ipv6_blocks or []:
+        try:
+            net = ipaddress.IPv6Network(block)
+        except ValueError:
+            continue
+        try:
+            subnets = net.subnets(new_prefix=64)
+        except ValueError:
+            continue
+        for sub in subnets:
+            text = str(sub)
+            if text not in used:
+                return text
+    return None
+
+
+def _has_ipv6_default_route(route_rules):
+    """路由表里是否已有目标 ::/0 的 IPv6 默认路由。"""
+    for rule in route_rules or []:
+        if ((rule.get("destination") == "::/0")
+                and (rule.get("destination-type") or "CIDR_BLOCK")
+                == "CIDR_BLOCK"):
+            return True
+    return False
+
+
+def ensure_ipv6_for_subnet(cli, subnet_id, compartment_id=None,
+                           region=None):
+    """补齐子网的 IPv6 支持（VCN /56 → 子网 /64 → 路由表 ::/0）。
+
+    创建表单的 IPv6 开关只在 launch 时加 --assign-ipv6-ip true，
+    子网本身不支持 IPv6 时等于摆设；本函数在开机前把缺的层补齐，
+    已配的层一律跳过（幂等）：
+      1. VCN 无 IPv6 前缀 → 加一个 Oracle 分配的 GUA /56
+         （一经添加不可删除、不可修改）；
+      2. 子网无 IPv6 /64 → 从 VCN 的 /56 里找一个未被其他子网
+         占用的 /64 设上；
+      3. 子网所挂路由表无 ::/0 规则 → 找该 VCN 的 Internet Gateway
+         （没有则新建一个），追加一条经 IGW 到 ::/0 的路由规则，
+         原有规则原样保留。
+
+    返回报告 dict：
+    {ok, subnet_id, vcn_id, ipv6_cidr_block（子网的 /64）,
+     vcn_ipv6_cidr_block（VCN 的 /56）, changed（改了哪几层：
+     "vcn-ipv6" / "subnet-ipv6" / "route-ipv6" / "internet-gateway"）,
+     notes（中文说明）, error（成功为 None）}。
+    中途失败时 ok=False，changed / notes 保留已完成的部分，
+    error 说明卡在哪一层；调用方不要因此抛未分类异常。
+    """
+    report = {"ok": False, "subnet_id": subnet_id, "vcn_id": None,
+              "ipv6_cidr_block": None, "vcn_ipv6_cidr_block": None,
+              "changed": [], "notes": [], "error": None}
+    try:
+        subnet = cli.sdk_get_subnet(subnet_id, region=region) or {}
+        if not subnet.get("id"):
+            report["error"] = f"子网不存在：{subnet_id}"
+            return report
+        vcn_id = subnet.get("vcn-id")
+        if not vcn_id:
+            report["error"] = f"子网 {subnet_id} 未关联 VCN"
+            return report
+        report["vcn_id"] = vcn_id
+        compartment = compartment_id or subnet.get("compartment-id")
+        if not compartment:
+            report["error"] = f"子网 {subnet_id} 没有 compartment，无法补 IPv6"
+            return report
+        route_table_id = subnet.get("route-table-id")
+
+        # 第 1 层：VCN 的 IPv6 /56。Layer 1: VCN IPv6 /56.
+        vcn = cli.sdk_get_vcn(vcn_id, region=region) or {}
+        vcn_blocks = vcn.get("ipv6-cidr-blocks") or []
+        if vcn_blocks:
+            report["vcn_ipv6_cidr_block"] = vcn_blocks[0]
+            report["notes"].append(
+                f"VCN 已有 IPv6 前缀 {vcn_blocks[0]}，跳过")
+        else:
+            vcn = cli.sdk_add_ipv6_vcn_cidr(vcn_id, region=region) or {}
+            vcn_blocks = vcn.get("ipv6-cidr-blocks") or []
+            if not vcn_blocks:
+                report["error"] = "VCN 的 IPv6 前缀分配后仍为空"
+                return report
+            report["vcn_ipv6_cidr_block"] = vcn_blocks[0]
+            report["changed"].append("vcn-ipv6")
+            report["notes"].append(
+                f"已给 VCN 分配 Oracle GUA IPv6 前缀 {vcn_blocks[0]}")
+
+        # 第 2 层：子网的 IPv6 /64。Layer 2: subnet IPv6 /64.
+        subnet_block = subnet.get("ipv6-cidr-block")
+        if subnet_block:
+            report["ipv6_cidr_block"] = subnet_block
+            report["notes"].append(
+                f"子网已有 IPv6 地址段 {subnet_block}，跳过")
+        else:
+            others = cli.sdk_list_subnets(
+                compartment, vcn_id=vcn_id, region=region) or []
+            used = {s.get("ipv6-cidr-block") for s in others
+                    if s.get("ipv6-cidr-block")}
+            free = _pick_free_ipv6_64(vcn_blocks, used)
+            if not free:
+                report["error"] = (
+                    f"VCN 前缀 {vcn_blocks[0]} 的 /64 已全部被占用，"
+                    "无法再给子网分配 IPv6 地址段")
+                return report
+            updated = cli.sdk_add_ipv6_subnet_cidr(
+                subnet_id, free, region=region) or {}
+            report["ipv6_cidr_block"] = (
+                updated.get("ipv6-cidr-block") or free)
+            report["changed"].append("subnet-ipv6")
+            report["notes"].append(
+                f"已给子网分配 IPv6 地址段 {report['ipv6_cidr_block']}")
+
+        # 第 3 层：路由表 ::/0。Layer 3: route table ::/0.
+        if not route_table_id:
+            report["error"] = f"子网 {subnet_id} 未关联路由表"
+            return report
+        rt = cli.sdk_get_route_table(route_table_id, region=region) or {}
+        rules = list(rt.get("route-rules") or [])
+        if _has_ipv6_default_route(rules):
+            report["notes"].append("路由表已有 ::/0 默认路由，跳过")
+        else:
+            igws = cli.sdk_list_internet_gateways(
+                compartment, vcn_id=vcn_id, region=region) or []
+            igw = next(
+                (g for g in igws
+                 if (g.get("lifecycle-state") or "AVAILABLE") == "AVAILABLE"
+                 and g.get("is-enabled") is not False),
+                None)
+            if igw is None:
+                igw = cli.sdk_create_internet_gateway(
+                    compartment, vcn_id,
+                    display_name=IPV6_INTERNET_GATEWAY_NAME,
+                    region=region) or {}
+                if not igw.get("id"):
+                    report["error"] = "Internet Gateway 创建后仍无 OCID"
+                    return report
+                report["changed"].append("internet-gateway")
+                report["notes"].append(
+                    "VCN 没有 Internet Gateway，已新建一个")
+            new_rules = list(rules) + [{
+                "destination": "::/0",
+                "destination-type": "CIDR_BLOCK",
+                "network-entity-id": igw["id"],
+                "route-type": "STATIC",
+            }]
+            cli.sdk_update_route_table(route_table_id, new_rules,
+                                       region=region)
+            report["changed"].append("route-ipv6")
+            report["notes"].append(
+                "路由表已追加 ::/0 默认路由（经 Internet Gateway）")
+        report["ok"] = True
+        return report
+    except Exception as exc:  # noqa: BLE001 - 失败进报告，不抛给调用方
+        report["error"] = f"补齐子网 IPv6 失败：{exc}"
+        return report
+
+
+def ensure_ipv6_for_instance(cli, instance_id, compartment_id=None,
+                             region=None):
+    """给实例主 VNIC 分配 IPv6（已有则直接返回，不重复分配）。
+
+    第 4 层：查主 VNIC 上已有的 IPv6，有就返回现有的；没有则
+    create_ipv6 分一个。返回报告 dict：
+    {ok, instance_id, vnic_id, ipv6_address, created（是否新建）,
+     error（成功为 None）}。失败时 ok=False 并给出中文错误。
+    """
+    report = {"ok": False, "instance_id": instance_id, "vnic_id": None,
+              "ipv6_address": None, "created": False, "error": None}
+    try:
+        vnics = cli.sdk_list_vnics(instance_id,
+                                   compartment_id=compartment_id,
+                                   region=region) or []
+        primary = next((v for v in vnics if v.get("is-primary")), None)
+        if primary is None:
+            report["error"] = f"实例 {instance_id} 没有主 VNIC"
+            return report
+        vnic_id = primary.get("id")
+        report["vnic_id"] = vnic_id
+        existing = cli.sdk_list_ipv6s(vnic_id, region=region) or []
+        for item in existing:
+            address = item.get("ip-address")
+            if address:
+                report["ipv6_address"] = address
+                report["created"] = False
+                report["ok"] = True
+                return report
+        created = create_ipv6(cli, vnic_id, region=region) or {}
+        address = created.get("ip-address")
+        if not address:
+            report["error"] = "IPv6 分配后仍无地址"
+            return report
+        report["ipv6_address"] = address
+        report["created"] = True
+        report["ok"] = True
+        return report
+    except Exception as exc:  # noqa: BLE001 - 失败进报告，不抛给调用方
+        report["error"] = f"给实例分配 IPv6 失败：{exc}"
+        return report
 
 
 def create_ephemeral_public_ip(cli, compartment_id, private_ip_id):

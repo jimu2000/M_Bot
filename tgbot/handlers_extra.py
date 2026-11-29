@@ -456,6 +456,40 @@ PANEL_PORT = 9527
 # While still a placeholder (unconfigured), the open-panel-port menu prompts for configuration first and does nothing. 未配置（仍是占位符）时“开放云面板端口”菜单会提示先配置，不执行。
 PANEL_SECURITY_LIST_ID = os.environ.get(
     "MBOT_PANEL_SECURITY_LIST_ID", "ocid1.securitylist.oc1..xxxxxxxx")
+
+
+def _panel_security_list_region():
+    """从 PANEL_SECURITY_LIST_ID 的 OCID 里解析区域。
+
+    OCID 格式：ocid1.securitylist.oc1.<region>.<unique>。
+    未配置（占位符）或格式不对时返回 None。
+    """
+    if "xxxxxxxx" in PANEL_SECURITY_LIST_ID:
+        return None
+    parts = PANEL_SECURITY_LIST_ID.split(".")
+    if len(parts) >= 4 and parts[0] == "ocid1" \
+            and parts[1] == "securitylist":
+        return parts[3]
+    return None
+
+
+def _get_panel_cli():
+    """面板安全组对应的 OCIClient（按安全组 OCID 的区域找账号）。
+
+    面板在 .160（圣何塞 ACCOUNT2），安全组 OCID 的区域是
+    us-sanjose-1；当前工作区可能是新加坡 DEFAULT，直接用
+    get_cli(context) 会拿新加坡的凭证去改圣何塞的安全组，OCI
+    会报 NotFound。所以按 OCID 区域找主区是该区域的账号，
+    用它的凭证 + 该区域建 client。找不到时返回 None，调用方
+    报错提示用户。
+    """
+    region = _panel_security_list_region()
+    if not region:
+        return None
+    for name, cfg in bot_config.PROFILES.items():
+        if cfg.get("region") == region:
+            return bot_config.get_oci_client(profile=name, region=region)
+    return None
 # Panel server SSH address (for UFW allow): empty string = the panel runs on this machine (bot and panel on the same server, the current deploy setup), so run ufw directly; otherwise ssh to that host (port 14422, root key login, see client_ops). 面板服务器 SSH 地址（UFW 放行用）：空字符串 = 面板就在本机（机器人与面板跑在同一台服务器上，部署现状如此），直接执行 ufw；否则 ssh 到该主机执行（端口 14422，root 密钥登录，见 client_ops）。
 PANEL_SSH_HOST = ""
 # ---- 开机表单矩阵（菜单 1，tgbot/boot_form.py） ----
@@ -1963,7 +1997,7 @@ def _start_dd_init(preset, instances, notify, task_id=None):
 
     preset 须含 dd=True、root_password（DD 密码，确认页生成的 UUID）。
     startup_script（初始化脚本原文）可空：没脚本也跟踪 DD 完成并通知
-    （2026-01-05 用户要求“立即改”——没脚本就不跟踪、不通知是个缺口）。
+    （2026-11-28 用户要求“立即改”——没脚本就不跟踪、不通知是个缺口）。
     preset 里没密码时（比如重启恢复重跑）先看 notify，再按实例 OCID
     读凭据库里开机时存的那份；三处都没有才跳过。
     DD 完成 / 初始化完成 / 失败时经 notify_dual 双通道推送。无公网 IP
@@ -6624,9 +6658,15 @@ async def _handle_confirm_inner(action, idx, update, context):
                          "里填入面板服务器所在子网的安全组 OCID，"
                          "再使用本功能。")
             return True
+        panel_cli = _get_panel_cli()
+        if panel_cli is None:
+            # 按 OCID 区域找不到对应账号时回退到当前工作区的 CLI
+            #（旧行为）：安全组可能在当前账号的非主区里，同租户的
+            #凭证本来就能跨区访问；真不在时 OCI 会报明确错误。
+            panel_cli = get_cli(context)
         try:
             added = await run_sync(
-                add_ingress_rule, get_cli(context),
+                add_ingress_rule, panel_cli,
                 PANEL_SECURITY_LIST_ID, PANEL_PORT)
             await run_sync(ufw_allow_port, PANEL_PORT,
                            PANEL_SSH_HOST or None)

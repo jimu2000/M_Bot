@@ -29,7 +29,7 @@ ssh_keys_file 是可选项：为空时 Grabber 不传 --ssh-authorized-keys-file
 import os
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile
 from pydantic import BaseModel, Field
 
 from oci.client import OCIError
@@ -54,7 +54,7 @@ from web.deps import (
     oci_error_response,
     resolve_profile,
 )
-from web.tasks import TASKS, start_grab_task
+from web.tasks import PLAN_DEFAULTS, TASKS, start_grab_task
 
 router = APIRouter()
 
@@ -75,6 +75,62 @@ _ARCH_SHAPE = {
     "aarch64": "VM.Standard.A1.Flex",
     "x86_64": "VM.Standard.E2.1.Micro",
 }
+
+# SSH 公钥上传：单次上传上限 16KB（.pub 文本很小，超了必是传错文件）。
+MAX_SSH_KEY_BYTES = 16 * 1024
+
+# 合法 SSH 公钥行前缀（OpenSSH 公钥第一段）。只认这些，私钥/其他
+# 文本直接拒绝，避免把私钥误当公钥写进 keys 文件。
+_SSH_KEY_PREFIXES = (
+    "ssh-rsa ", "ssh-dss ", "ssh-ed25519 ", "ecdsa-sha2-nistp256 ",
+    "ecdsa-sha2-nistp384 ", "ecdsa-sha2-nistp521 ",
+    "sk-ssh-ed25519@openssh.com ", "sk-ecdsa-sha2-nistp256@openssh.com ",
+)
+
+
+def _ssh_keys_target_path():
+    """上传的 .pub 要追加到的 keys 文件路径。
+
+    优先用部署配置里的 MBOT_PLAN_SSH_KEYS_FILE（.160 上是
+    /root/admin_ssh_keys.pub）；没配时落到 ~/admin_ssh_keys.pub
+    （root 跑面板时即 /root/admin_ssh_keys.pub）。创建表单的
+    loadDefaults 读的是同一路径，上传完自动填入。
+    """
+    configured = (PLAN_DEFAULTS.get("ssh_keys_file") or "").strip()
+    if configured and configured != SSH_KEYS_PLACEHOLDER \
+            and os.path.isabs(configured):
+        return configured
+    return os.path.expanduser("~/admin_ssh_keys.pub")
+
+
+def _parse_ssh_public_keys(raw):
+    """从上传的 .pub 文本里提取合法公钥行。
+
+    返回 (keys, error)：keys 是去重后的公钥行列表；error 非空时
+    说明内容不对（空文件 / 没有合法公钥行 / 含私钥标记），调用方
+    直接报给用户。私钥绝不写入。
+    """
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return [], "上传的不是文本文件"
+    if "PRIVATE KEY-----" in text:
+        return [], "上传的是私钥，不是公钥（.pub 文件）"
+    keys = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if not line.startswith(_SSH_KEY_PREFIXES):
+            return [], f"有一行不是合法的 SSH 公钥：{line[:40]}……"
+        parts = line.split()
+        if len(parts) < 2:
+            return [], f"有一行不是合法的 SSH 公钥：{line[:40]}……"
+        keys.append(line)
+    if not keys:
+        return [], "文件里没有合法的 SSH 公钥"
+    # 去重（同一把钥匙反复上传只留一条）。
+    return list(dict.fromkeys(keys)), None
 
 
 def check_image_shape_match(shape, image_arch):
@@ -152,7 +208,7 @@ class CreateBody(BaseModel):
     boot_volume_size_gbs: Optional[int] = Field(default=None, ge=50,
                                                 le=200)
     assign_public_ip: bool = True
-    assign_ipv6: bool = False
+    assign_ipv6: bool = True
     min_delay: int = Field(default=0, ge=0)
     max_delay: int = Field(default=0, ge=0)
     user_data: str = ""
@@ -412,3 +468,47 @@ def delete_task(task_id: str, username: str = Depends(get_current_user)):
     if not TASKS.delete(task_id):
         return error_response("任务还在运行中，请先取消", status_code=400)
     return {"ok": True, "task_id": task_id}
+
+
+@router.post("/api/ssh-keys/upload")
+async def upload_ssh_keys(key_file: UploadFile = File(...),
+                          username: str = Depends(get_current_user)):
+    """上传 SSH 公钥（.pub）到面板服务器的 keys 文件（multipart，key_file 字段）。
+
+    追加（去重）到 _ssh_keys_target_path() 的文件里：创建表单的
+    SSH 公钥路径指向的就是它，上传完前端自动把该路径填进表单；
+    DD 开时 _dd_security_payload 会读这个文件，DD 完成后用
+    add_ssh_keys 把里面的公钥补回新系统的 authorized_keys。
+    只接受合法公钥行，私钥与超大文件直接拒绝；响应只回路径与条
+    数，不回显公钥内容。演示模式拒绝（改的是服务器真实文件）。
+    """
+    if demo_data.is_demo():
+        return error_response("演示模式：演示租户不能修改", status_code=400)
+    raw = await key_file.read(MAX_SSH_KEY_BYTES + 1)
+    await key_file.close()
+    if len(raw) > MAX_SSH_KEY_BYTES:
+        return error_response("公钥文件超过 16KB", status_code=400)
+    keys, err = _parse_ssh_public_keys(raw)
+    if err:
+        return error_response(err, status_code=400)
+    target = _ssh_keys_target_path()
+    try:
+        existing = []
+        if os.path.isfile(target):
+            with open(target, encoding="utf-8") as f:
+                existing = [ln.strip() for ln in f
+                            if ln.strip().startswith("ssh-")
+                            or ln.strip().startswith("ecdsa-")
+                            or ln.strip().startswith("sk-")]
+        merged = list(dict.fromkeys(existing + keys))
+        added = len(merged) - len(existing)
+        parent = os.path.dirname(target)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(target, "w", encoding="utf-8") as f:
+            f.write("\n".join(merged) + "\n")
+        os.chmod(target, 0o600)
+    except OSError as exc:
+        return error_response(f"写入公钥文件失败：{exc}", status_code=500)
+    return {"ok": True, "ssh_keys_file": target, "added": added,
+            "total": len(merged)}

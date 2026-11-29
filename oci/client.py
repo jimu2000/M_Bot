@@ -777,6 +777,137 @@ class OCIClient:
                                    client.list_private_ips, vnic_id=vnic_id)
         return [_model_to_dict(item) for item in items]
 
+    def sdk_get_vcn(self, vcn_id, region=None):
+        """查单个 VCN 详情（SDK 直调），返回 CLI 兼容的 dict。"""
+        client = self._sdk_service_client("virtual_network", region)
+        resp = self._sdk_wrap("network vcn get",
+                              lambda: client.get_vcn(vcn_id))
+        return _model_to_dict(resp.data)
+
+    def sdk_get_subnet(self, subnet_id, region=None):
+        """查单个子网详情（SDK 直调），返回 CLI 兼容的 dict。"""
+        client = self._sdk_service_client("virtual_network", region)
+        resp = self._sdk_wrap("network subnet get",
+                              lambda: client.get_subnet(subnet_id))
+        return _model_to_dict(resp.data)
+
+    def sdk_get_route_table(self, rt_id, region=None):
+        """查单个路由表详情（SDK 直调），返回 CLI 兼容的 dict。"""
+        client = self._sdk_service_client("virtual_network", region)
+        resp = self._sdk_wrap("network route-table get",
+                              lambda: client.get_route_table(rt_id))
+        return _model_to_dict(resp.data)
+
+    def sdk_list_subnets(self, compartment_id, vcn_id=None, region=None):
+        """列出 compartment 下的子网（SDK 直调），可按 VCN 过滤。
+
+        返回 CLI 兼容的 dict 列表。vcn_id 传了只返回该 VCN 的子网
+        （取子网已占用的 IPv6 /64 时用）。
+        """
+        client = self._sdk_service_client("virtual_network", region)
+        kwargs = {}
+        if vcn_id:
+            kwargs["vcn_id"] = vcn_id
+        items = self._sdk_paginate("network subnet list",
+                                   client.list_subnets,
+                                   compartment_id, **kwargs)
+        return [_model_to_dict(item) for item in items]
+
+    def sdk_list_internet_gateways(self, compartment_id, vcn_id=None,
+                                   region=None):
+        """列出 compartment 下的 Internet Gateway（SDK 直调），可按 VCN 过滤。
+
+        返回 CLI 兼容的 dict 列表。
+        """
+        client = self._sdk_service_client("virtual_network", region)
+        kwargs = {}
+        if vcn_id:
+            kwargs["vcn_id"] = vcn_id
+        items = self._sdk_paginate("network internet-gateway list",
+                                   client.list_internet_gateways,
+                                   compartment_id, **kwargs)
+        return [_model_to_dict(item) for item in items]
+
+    def sdk_add_ipv6_vcn_cidr(self, vcn_id, region=None):
+        """给 VCN 加一个 Oracle 分配的 GUA IPv6 /56（SDK 直调）。
+
+        写操作：VCN 的 IPv6 前缀一经添加不可删除、不可修改，调用方
+        应在用户开启 IPv6 后才调用。add 操作本身无返回体，成功后
+        重新查 VCN，返回含新 /56 的 VCN 详情 dict。
+        """
+        sdk = _load_sdk()
+        client = self._sdk_service_client("virtual_network", region)
+        details = sdk.core.models.AddVcnIpv6CidrDetails(
+            is_oracle_gua_allocation_enabled=True)
+        self._sdk_wrap(
+            "network vcn add-ipv6-cidr",
+            lambda: client.add_ipv6_vcn_cidr(
+                vcn_id, add_vcn_ipv6_cidr_details=details))
+        return self.sdk_get_vcn(vcn_id, region=region)
+
+    def sdk_add_ipv6_subnet_cidr(self, subnet_id, ipv6_cidr_block,
+                                 region=None):
+        """给子网加一个 IPv6 /64（SDK 直调）。
+
+        写操作：ipv6_cidr_block 必须是所属 VCN 的 /56 里未被占用的
+        /64。add 操作本身无返回体，成功后重新查子网，返回子网详情 dict。
+        """
+        sdk = _load_sdk()
+        client = self._sdk_service_client("virtual_network", region)
+        details = sdk.core.models.AddSubnetIpv6CidrDetails(
+            ipv6_cidr_block=ipv6_cidr_block)
+        self._sdk_wrap(
+            "network subnet add-ipv6-cidr",
+            lambda: client.add_ipv6_subnet_cidr(
+                subnet_id,
+                add_subnet_ipv6_cidr_details=details))
+        return self.sdk_get_subnet(subnet_id, region=region)
+
+    def sdk_update_route_table(self, rt_id, route_rules, region=None):
+        """全量替换路由表的路由规则（SDK 直调），返回更新后的路由表 dict。
+
+        写操作：route_rules 是 CLI 兼容的规则 dict 列表（kebab-case，
+        与 sdk_get_route_table 返回的 "route-rules" 项同形），本方法
+        在内部转成 SDK RouteRule 模型；调用方应先读出现有规则再追加，
+        不要丢掉原有规则。
+        """
+        sdk = _load_sdk()
+        client = self._sdk_service_client("virtual_network", region)
+        models = sdk.core.models
+        rules = []
+        for rule in route_rules or []:
+            kwargs = {}
+            for key, value in (rule or {}).items():
+                field = key.replace("-", "_")
+                if value is not None and field in (
+                        "destination", "destination_type",
+                        "network_entity_id", "route_type", "description",
+                        "cidr_block"):
+                    kwargs[field] = value
+            rules.append(models.RouteRule(**kwargs))
+        details = models.UpdateRouteTableDetails(route_rules=rules)
+        resp = self._sdk_wrap(
+            "network route-table update",
+            lambda: client.update_route_table(rt_id, details))
+        return _model_to_dict(resp.data)
+
+    def sdk_create_internet_gateway(self, compartment_id, vcn_id,
+                                    display_name=None, region=None):
+        """在 VCN 里创建一个 Internet Gateway（SDK 直调）。
+
+        写操作：默认启用。返回新 IGW 的详情 dict。
+        """
+        sdk = _load_sdk()
+        client = self._sdk_service_client("virtual_network", region)
+        details = sdk.core.models.CreateInternetGatewayDetails(
+            compartment_id=compartment_id, vcn_id=vcn_id,
+            is_enabled=True,
+            display_name=display_name or "igw-ipv6")
+        resp = self._sdk_wrap(
+            "network internet-gateway create",
+            lambda: client.create_internet_gateway(details))
+        return _model_to_dict(resp.data)
+
     def sdk_list_instance_console_connections(
             self, compartment_id, instance_id=None, region=None):
         """列出串行控制台连接（SDK 直调），可按实例过滤。"""

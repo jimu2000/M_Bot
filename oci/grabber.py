@@ -91,6 +91,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from oci.client import OCIError, OutOfCapacityError, QuotaExceededError, RateLimitError
+from oci.network import ensure_ipv6_for_instance, ensure_ipv6_for_subnet
 from oci.quota import get_boot_volume_usage
 
 # ================= 配置区（改这里） =================
@@ -235,6 +236,50 @@ class Grabber:
         """调 on_event 回调（没设回调时静默跳过）。"""
         if self.on_event is not None:
             self.on_event(event_type, message)
+
+    def _ensure_ipv6_subnet(self):
+        """抢机前把子网的 IPv6 补齐（VCN /56 → 子网 /64 → 路由表 ::/0）。
+
+        只在 assign_ipv6 时调。已配好的层自动跳过；失败时发
+        ipv6_setup_failed 事件、不抛异常（抢机继续，实例照常建，
+        只是可能拿不到 IPv6；launch 失败时 OCI 会报具体原因）。
+        """
+        try:
+            report = ensure_ipv6_for_subnet(
+                self.cli, self.subnet_id,
+                compartment_id=self.compartment_id)
+        except Exception as exc:  # noqa: BLE001 - 补齐失败不杀抢机
+            self._emit("ipv6_setup_failed", f"IPv6 配置补齐失败：{exc}")
+            return
+        if not report.get("ok"):
+            self._emit("ipv6_setup_failed",
+                       f"IPv6 配置补齐失败：{report.get('error')}")
+            return
+        for note in report.get("notes") or []:
+            self._emit("ipv6_setup", note)
+
+    def _ensure_ipv6_instance(self, instance_id):
+        """抢到后给实例主 VNIC 补一个 IPv6（launch 没分到时才补）。
+
+        只在 assign_ipv6 时调。已有 IPv6 时直接返回；失败时发
+        ipv6_setup_failed 事件、不抛异常（实例已建好，只缺 IPv6，
+        事后还能从实例页手动附加）。
+        """
+        try:
+            report = ensure_ipv6_for_instance(
+                self.cli, instance_id,
+                compartment_id=self.compartment_id)
+        except Exception as exc:  # noqa: BLE001 - 补齐失败不杀抢机
+            self._emit("ipv6_setup_failed",
+                       f"实例 IPv6 分配失败：{exc}")
+            return
+        if not report.get("ok"):
+            self._emit("ipv6_setup_failed",
+                       f"实例 IPv6 分配失败：{report.get('error')}")
+            return
+        if report.get("created"):
+            self._emit("ipv6_setup",
+                       f"已给实例分配 IPv6：{report.get('ipv6_address')}")
 
     def _next_interval(self):
         """下一次重试前的等待秒数：实例的 interval +/- jitter。
@@ -530,6 +575,12 @@ class Grabber:
 
     def _run_loop(self, max_attempts):
         """run() 的循环体（抽出来以便 run() 用 try/finally 做清理）。"""
+        if self.assign_ipv6:
+            # IPv6 开时先把子网的 IPv6 补齐（VCN /56 → 子网 /64 →
+            # 路由表 ::/0），否则 launch 的 --assign-ipv6-ip 会因
+            # 子网不支持 IPv6 而拿不到地址。已配好的层自动跳过；
+            # 补不齐只记事件、不停抢机（实例照常建，只是可能没 IPv6）。
+            self._ensure_ipv6_subnet()
         started = time.monotonic()
         attempts = 0
         releases = 0
@@ -599,6 +650,10 @@ class Grabber:
                     releases += 1
                     continue
                 cpu_model = cpu
+            if self.assign_ipv6:
+                # CPU 已验明、实例要留：主 VNIC 还没 IPv6 时补一个
+                #（launch 的 --assign-ipv6-ip 正常已分到，补齐只是兜底）。
+                self._ensure_ipv6_instance(instance_id)
             elapsed = time.monotonic() - started
             done = (f"抢机完成：实例 {instance_id[-4:]}，共尝试 {attempts} 次，"
                     f"累计释放 {releases} 台 CPU 不符，总耗时 {elapsed:.0f} 秒。")

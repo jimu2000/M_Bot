@@ -8,7 +8,9 @@
  *   公钥文件只在服务器上真实存在时才填，没有就留空；多区订阅的
  *   账号有二级区域下拉，切换区域后重新填充；
  * - ssh_keys_file 必须是面板服务器上的公钥文件路径（后端直传 OCI CLI
- *   --ssh-authorized-keys-file），不支持粘贴公钥内容；
+ *   --ssh-authorized-keys-file），不支持粘贴公钥内容；点“上传 .pub”
+ *   可把本地公钥传到服务器（POST /api/ssh-keys/upload，追加去重），
+ *   上传完路径自动填入表单；
  * - A1 的 ocpus/memory_gb 以 --shape-config 传给 launch（E2 是固定规格，
  *   不传 shape-config），boot_volume_size_gbs / assign_public_ip /
  *   assign_ipv6 / min_delay / max_delay / user_data 全部已接入后端，
@@ -223,6 +225,29 @@
     }
   }
 
+  // Upload a local .pub file to the panel server's keys file (POST /api/ssh-keys/upload, multipart). On success the returned path is filled into the SSH keys path input. 上传本地 .pub 到面板服务器的 keys 文件（POST /api/ssh-keys/upload，multipart），成功后把返回路径填进 SSH 公钥路径输入框。
+  async function uploadSshKey(file) {
+    var formData = new FormData();
+    formData.append("key_file", file);
+    try {
+      var res = await fetch("/api/ssh-keys/upload",
+        { method: "POST", body: formData, credentials: "same-origin" });
+      var data = await res.json();
+      if (!data.ok) {
+        throw new Error(data.detail || data.message || data.error ||
+                        t("create.ssh_keys_upload_failed"));
+      }
+      if (data.ssh_keys_file) {
+        $("ssh-keys-file").value = data.ssh_keys_file;
+      }
+      MBot.toast(t("create.ssh_keys_upload_ok",
+                   { added: data.added, total: data.total }));
+    } catch (err) {
+      showError(t("create.ssh_keys_upload_failed") + "：" +
+                (err.message || err));
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     // Fill the profile dropdown (restoring the last choice), then the region dropdown (only for multi-region accounts), then load the network defaults for that account + region. On failure, keep the default account and still load its defaults without blocking the form. 填 profile 下拉（恢复上次选择），再填区域下拉（多区账号才显示），最后加载该账号 + 区域的网络默认值。失败时保持默认账号，仍按默认账号加载默认值，不阻塞表单。
     var profileSelect = $("profile");
@@ -250,6 +275,14 @@
     onRootLoginChange();
     $("btn-regen-password").addEventListener("click", function () {
       $("root-password").value = generateUuidPassword();
+    });
+    $("btn-upload-ssh-key").addEventListener("click", function () {
+      $("ssh-key-file-input").click();
+    });
+    $("ssh-key-file-input").addEventListener("change", function (e) {
+      var file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (file) uploadSshKey(file);
     });
     document.getElementById("preset-grid").addEventListener("click", function (e) {
       var card = e.target.closest(".preset-card");

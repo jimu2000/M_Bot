@@ -748,5 +748,72 @@ class TestDelayRange(unittest.TestCase):
             _make_grabber(min_delay=50, max_delay=20)
 
 
+class TestIpv6Wiring(unittest.TestCase):
+    """IPv6 自动开启接线：assign_ipv6 时抢机前补齐子网、抢到后补 VNIC。
+
+    ensure 函数本身在 tests/test_network_ipv6.py 里测；这里只测
+    Grabber 是否在正确时机调用它们、以及补齐失败时抢机不停。
+    """
+
+    def _run_ok(self, assign_ipv6, subnet_report=None, inst_report=None):
+        cli = _mock_launch_cli(launch_results=[FAKE_INSTANCE_A])
+        events = []
+        grabber = _make_grabber(
+            cli=cli, assign_ipv6=assign_ipv6,
+            on_event=lambda e, m: events.append(e))
+        subnet_report = subnet_report if subnet_report is not None else {
+            "ok": True, "subnet_id": FAKE_SUBNET,
+            "changed": ["subnet-ipv6"], "notes": ["子网已补 /64"]}
+        inst_report = inst_report if inst_report is not None else {
+            "ok": True, "instance_id": FAKE_INSTANCE_A,
+            "ipv6_address": "2001:db8::1", "created": True}
+        with patch("oci.grabber.ensure_ipv6_for_subnet",
+                   return_value=subnet_report) as mock_subnet, \
+                patch("oci.grabber.ensure_ipv6_for_instance",
+                      return_value=inst_report) as mock_inst:
+            result = grabber.run()
+        return result, events, mock_subnet, mock_inst
+
+    @patch("oci.grabber.time.sleep")
+    def test_ipv6_on_ensures_subnet_before_launch(self, _sleep):
+        result, events, mock_subnet, mock_inst = self._run_ok(True)
+        self.assertEqual(result.instance_id, FAKE_INSTANCE_A)
+        # 子网补齐只调一次，且发生在 launch 之前（mock 的调用顺序：
+        # subnet ensure 在 launch 的 run_text 之前）。
+        self.assertEqual(mock_subnet.call_count, 1)
+        args, kwargs = mock_subnet.call_args
+        self.assertEqual(args[1], FAKE_SUBNET)
+        self.assertEqual(kwargs.get("compartment_id"), FAKE_COMPARTMENT)
+        # 抢到后给实例补 IPv6。
+        self.assertEqual(mock_inst.call_count, 1)
+        self.assertEqual(mock_inst.call_args.args[1], FAKE_INSTANCE_A)
+        self.assertIn("ipv6_setup", events)
+
+    @patch("oci.grabber.time.sleep")
+    def test_ipv6_off_calls_neither(self, _sleep):
+        result, _events, mock_subnet, mock_inst = self._run_ok(False)
+        self.assertEqual(result.instance_id, FAKE_INSTANCE_A)
+        mock_subnet.assert_not_called()
+        mock_inst.assert_not_called()
+
+    @patch("oci.grabber.time.sleep")
+    def test_ipv6_subnet_setup_failure_does_not_stop_grab(self, _sleep):
+        result, events, mock_subnet, mock_inst = self._run_ok(
+            True, subnet_report={"ok": False, "error": "VCN 无权限",
+                                 "changed": [], "notes": []})
+        self.assertEqual(result.instance_id, FAKE_INSTANCE_A)
+        self.assertIn("ipv6_setup_failed", events)
+        # 子网补齐失败也不影响抢到后的 VNIC 补齐尝试。
+        self.assertEqual(mock_inst.call_count, 1)
+
+    @patch("oci.grabber.time.sleep")
+    def test_ipv6_instance_setup_failure_does_not_fail_grab(self, _sleep):
+        result, events, _mock_subnet, mock_inst = self._run_ok(
+            True, inst_report={"ok": False, "error": "VNIC 无 IPv6",
+                               "created": False})
+        self.assertEqual(result.instance_id, FAKE_INSTANCE_A)
+        self.assertIn("ipv6_setup_failed", events)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -29,7 +29,7 @@ elif command -v systemd-detect-virt >/dev/null 2>&1; then
     esac
 fi
 
-# ---------- Bark 设备 Key：优先从现有脚本读取，失败则用已知共享值 ----------
+# ---------- Bark 设备 Key：优先从现有脚本读取，找不到则留空不推送 ----------
 BARK_KEY=""
 if [ -f /root/auto_limit.sh ]; then
     BARK_KEY=$(grep -m1 -o 'BARK_KEY="[^"]*"' /root/auto_limit.sh 2>/dev/null | cut -d'"' -f2)
@@ -38,13 +38,14 @@ fi
 if [ -z "$BARK_KEY" ] && [ -f /usr/local/bin/oracle_traffic_ultimate.py ]; then
     BARK_KEY=$(grep -m1 -o 'BARK_KEY[^"]*"[^"]*"' /usr/local/bin/oracle_traffic_ultimate.py 2>/dev/null | sed 's/.*"\([^"]*\)"/\1/')
 fi
-[ -z "$BARK_KEY" ] && BARK_KEY="oyHcsfnrnnzoowFARTp7nT"
+# 找不到 Key 时 BARK_KEY 保持为空，bark_enc 会跳过推送（绝不写死默认值）。
 
 # ---------- 工具函数 ----------
 json_safe() { printf '%s' "$1" | tr -d '"\\' | tr '\n\r\t' '   ' | head -c 900; }
 
 bark_enc() {
     local title body sound key iv key_hex iv_hex json ct resp
+    [ -n "$BARK_KEY" ] || { echo "bark_enc: 未找到 Bark 设备 Key，跳过推送" >&2; return 1; }
     title=$(json_safe "$1"); body=$(json_safe "$2"); sound="${3:-alarm}"
     [ -f "$ENC_KEY_FILE" ] || { echo "bark_enc: 找不到加密 Key 文件 $ENC_KEY_FILE" >&2; return 1; }
     key=$(cat "$ENC_KEY_FILE" 2>/dev/null) || return 1

@@ -14,6 +14,7 @@ from oci.dd_init import (
     INIT_LOG_PATH,
     INIT_SCRIPT_PATH,
     ROOT_LOGIN_CONF,
+    add_ssh_keys,
     build_dd_script,
     run_dd_init,
     run_init_script,
@@ -423,6 +424,106 @@ class TestRunDdInit(unittest.TestCase):
                         on_event=lambda t, m: messages.append(m))
         self.assertIn("无初始化脚本", " ".join(messages))
         self.assertNotIn("开始执行初始化脚本", " ".join(messages))
+
+    def test_full_flow_with_ssh_keys_calls_add_ssh_keys(self):
+        # 回归：ssh_keys 非空时 run_dd_init 必须调 add_ssh_keys 补公钥，
+        # 不能抛 NameError（add_ssh_keys 曾因 def 行丢失而未定义，
+        # DD 收尾线程静默死亡、dd_done/init_done 永不触发）。
+        # 假 SSH：grep 返回 ADDED（钥匙不存在，追加成功）。
+        client = _FakeSSHClient(
+            {"mkdir -p /root/.ssh": ("ADDED\n", "")})
+        events = []
+        messages = []
+        with mock.patch("oci.dd_init.wait_for_dd",
+                        return_value=True), \
+                mock.patch("oci.dd_init.run_init_script",
+                           return_value=(True, 0, "ok")), \
+                mock.patch("oci.dd_init.verify_password_login",
+                           return_value=(True, "ok")), \
+                mock.patch("oci.dd_init._ssh_connect",
+                           return_value=client):
+            result = run_dd_init(
+                "1.2.3.4", "pw", "#!/bin/bash\necho x\n",
+                instance_name="AMD_2026-11-26",
+                ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
+                          "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                          " test-key-1"],
+                on_event=lambda t, m: (events.append(t),
+                                       messages.append(m)))
+        self.assertTrue(result)
+        self.assertIn("dd_done", events)
+        self.assertIn("init_done", events)
+        self.assertIn("已把 1 条 SSH 公钥补回", " ".join(messages))
+        self.assertTrue(any("authorized_keys" in c
+                            for c in client.commands))
+
+
+class TestAddSshKeys(unittest.TestCase):
+    """add_ssh_keys：DD 后把公钥补回 authorized_keys。"""
+
+    KEY1 = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
+            "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa test-key-1")
+    KEY2 = ("ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCtestkeydata"
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa test-key-2")
+
+    def test_empty_keys_no_ssh(self):
+        # 空 / None keys 直接返回，不连 SSH。
+        with mock.patch("oci.dd_init._ssh_connect") as connect:
+            self.assertEqual(add_ssh_keys("1.2.3.4", "pw", []), (0, None))
+            self.assertEqual(add_ssh_keys("1.2.3.4", "pw", None), (0, None))
+        connect.assert_not_called()
+
+    def test_new_key_appended(self):
+        client = _FakeSSHClient(
+            {"mkdir -p /root/.ssh": ("ADDED\n", "")})
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=client):
+            added, err = add_ssh_keys("1.2.3.4", "pw", [self.KEY1])
+        self.assertIsNone(err)
+        self.assertEqual(added, 1)
+        self.assertEqual(len(client.commands), 1)
+        cmd = client.commands[0]
+        self.assertIn("/root/.ssh/authorized_keys", cmd)
+        self.assertIn("test-key-1", cmd)
+
+    def test_existing_key_skipped(self):
+        # grep 命中（已存在）时不追加，返回 0。
+        client = _FakeSSHClient(
+            {"mkdir -p /root/.ssh": ("EXISTS\n", "")})
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=client):
+            added, err = add_ssh_keys("1.2.3.4", "pw", [self.KEY1])
+        self.assertIsNone(err)
+        self.assertEqual(added, 0)
+        self.assertIn("EXISTS", client.commands[0])
+
+    def test_mixed_new_and_existing(self):
+        # 两条钥匙：第一条追加、第二条已存在，只计 1 条。
+        # 按命令里的 marker 区分（第一条的 base64 前 40 字符）。
+        marker1 = self.KEY1.split()[1][:40]
+
+        class _MixedClient(_FakeSSHClient):
+            def exec_command(self, command, timeout=None):
+                self.commands.append(command)
+                if marker1 in command:
+                    return None, _FakeStdout("ADDED\n"), _FakeStdout("")
+                return None, _FakeStdout("EXISTS\n"), _FakeStdout("")
+
+        client = _MixedClient()
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=client):
+            added, err = add_ssh_keys("1.2.3.4", "pw",
+                                      [self.KEY1, self.KEY2])
+        self.assertIsNone(err)
+        self.assertEqual(added, 1)
+        self.assertEqual(len(client.commands), 2)
+
+    def test_ssh_connect_failure(self):
+        with mock.patch("oci.dd_init._ssh_connect",
+                        side_effect=Exception("no route")):
+            added, err = add_ssh_keys("1.2.3.4", "pw", [self.KEY1])
+        self.assertEqual(added, 0)
+        self.assertIn("SSH 连接失败", err)
 
 
 if __name__ == "__main__":

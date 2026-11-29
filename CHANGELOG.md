@@ -9,6 +9,14 @@
 
 ## [Unreleased]
 
+## [2.26.0] - 2026-11-29
+- IPv6 自动开启：创建表单的 IPv6 开关不再是摆设。开 IPv6 时抢机前自动检测并补齐缺失的层：VCN 没有 IPv6 前缀就加一个 Oracle GUA /56，子网没有 /64 就从 VCN 的 /56 里分一个未占用的，路由表没有 `::/0` 就补一条走 Internet Gateway（没有就新建一个），抢到实例后主 VNIC 还没 IPv6 就再分一个。已配好的层自动跳过，补不齐只记事件、不停抢机（实例照常建，只是可能没 IPv6）。新增 `oci/network.py` 的 `ensure_ipv6_for_subnet` / `ensure_ipv6_for_instance` 与 `oci/client.py` 的 9 个 SDK 读写方法（VCN/子网/路由表/IGW，方法名与签名对照 OCI SDK 2.193.0 核实）。网页版 IPv6 默认改成开，与机器人一键开机对齐。
+- SSH 公钥上传按钮：创建表单的 SSH 公钥路径框旁加“上传 .pub”按钮，选文件后直接上传到面板服务器（新增 `POST /api/ssh-keys/upload`，multipart，需登录，演示模式拒绝），校验每行是合法公钥、拒绝私钥内容、上限 16KB，追加去重写进公钥文件（0600），成功后自动把路径填进输入框。DD 后补公钥走同一条链路。
+- DD 后补公钥 BUG 修复：`oci/dd_init.py` 的 `add_ssh_keys` 函数定义行丢失，实现体掉进 `upload_files` 的 finally 之后成了不可达死代码，DD 后补公钥调它会 NameError、后台线程静默死亡，dd_done/init_done 永不触发。已把定义行补回，DD 完成后面板用 root 密码 SSH 进去追加公钥恢复正常。
+- 一键开启防火墙修复：机器人“开放云面板端口”一直报“未配置面板安全组”，因 `MBOT_PANEL_SECURITY_LIST_ID` 从未填过。现从面板服务器所在子网查到真实安全组 OCID 并写进部署配置；另修了一个隐藏问题：机器人原来拿当前工作区的账号去改安全组，当前是新加坡账号、面板在圣何塞，OCI 会拒掉，现按安全组 OCID 的区域自动找对应的账号（圣何塞 ACCOUNT2），找不到才回退到当前账号。
+- 实例卡片文案：“未保存”改成“填写密码可以直连 SSH”，一眼能看出点它干什么。
+- 安全脚本去写死密钥：`scripts/vps_security_guard.sh` 里写死的 Bark 设备 Key 后备值已去掉（该值曾出现在公开仓库与聊天记录，视为已泄露须轮换），找不到 Key 时留空、不推送。
+
 ## [2.25.6] - 2026-11-28
 - 抢机 LimitExceeded 先核实再停抢：OCI 配额计数偶有同步延迟，一次误报不应停掉整轮抢机（2026-11-28 新加坡 E2 实测：launch 报 standard-e2-micro-core-count 超限，但 Limits API 当时显示可用 2、已用 0）。现在遇到 LimitExceeded 时按形状分三项核实再决定：E2.1.Micro（AMD）核实 standard-e2-micro-core-count，A1.Flex（ARM）核实 standard-a1-core-count 与 standard-a1-memory-count（都走 Limits API，新增 `OCIClient.sdk_get_resource_availability`；实测 a1-core-count 可用 247、a1-memory-count 可用 1653），硬盘不走 Limits API——实测 total-storage-gb 的服务上限是 61TB、不是免费额度，硬盘按额度页算法现算未删启动盘总量对照 200GB 免费上限；三项都有余量就继续抢，连续误报 3 次、任一项真用完或核实失败时才停下并通知（通知里写明哪项真用完了）。未列出的形状无法核实，保持立即停抢。
 - 免费额度页实例名不再显示 `[object Object]`：后端返回的是对象（`{id, display_name, ...}`），`quota.js` 直接 join 打出了 `[object Object]`，现先取 `display_name` 再拼。

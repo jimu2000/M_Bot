@@ -791,5 +791,107 @@ class TestUpgradeHandlers(PackageDTestCase):
             self.assertTrue(any("出错了" in t for t in texts))
 
 
+class TestPanelSecurityList(PackageDTestCase):
+    """面板安全组：按 OCID 区域找账号（.160 在圣何塞 ACCOUNT2，
+    当前工作区可能是新加坡 DEFAULT，直接用当前 CLI 会拿错凭证）。"""
+
+    SJ_LIST = ("ocid1.securitylist.oc1.us-sanjose-1.aaaaaaaa"
+               "testsecuritylist0001")
+    SG_LIST = ("ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaa"
+               "testsecuritylist0002")
+
+    def test_region_parsed_from_ocid(self):
+        with patch.object(he, "PANEL_SECURITY_LIST_ID", self.SJ_LIST):
+            self.assertEqual(he._panel_security_list_region(),
+                             "us-sanjose-1")
+        with patch.object(he, "PANEL_SECURITY_LIST_ID", self.SG_LIST):
+            self.assertEqual(he._panel_security_list_region(),
+                             "ap-singapore-1")
+
+    def test_region_none_for_placeholder_or_malformed(self):
+        with patch.object(he, "PANEL_SECURITY_LIST_ID",
+                          "ocid1.securitylist.oc1..xxxxxxxx"):
+            self.assertIsNone(he._panel_security_list_region())
+        with patch.object(he, "PANEL_SECURITY_LIST_ID", "not-an-ocid"):
+            self.assertIsNone(he._panel_security_list_region())
+
+    def test_get_panel_cli_picks_profile_by_region(self):
+        profiles = {
+            "DEFAULT": {"region": "ap-singapore-1",
+                        "compartment_id": "ocid1.tenancy.oc1..testsg"},
+            "ACCOUNT2": {"region": "us-sanjose-1",
+                         "compartment_id": "ocid1.tenancy.oc1..testsj"},
+        }
+        panel_cli = MagicMock()
+        with patch.object(he, "PANEL_SECURITY_LIST_ID", self.SJ_LIST), \
+                patch.object(bot_config, "PROFILES", profiles), \
+                patch.object(bot_config, "get_oci_client",
+                             return_value=panel_cli) as mock_get:
+            self.assertIs(he._get_panel_cli(), panel_cli)
+            mock_get.assert_called_once_with(profile="ACCOUNT2",
+                                             region="us-sanjose-1")
+
+    def test_get_panel_cli_none_when_no_profile_matches(self):
+        profiles = {"DEFAULT": {"region": "ap-singapore-1",
+                                "compartment_id": "ocid1.tenancy.oc1..x"}}
+        with patch.object(he, "PANEL_SECURITY_LIST_ID", self.SJ_LIST), \
+                patch.object(bot_config, "PROFILES", profiles):
+            self.assertIsNone(he._get_panel_cli())
+
+    async def test_confirm_openport_uses_panel_cli(self):
+        """确认开放端口时，add_ingress_rule 拿到的是面板 CLI
+        （按安全组区域解析出的账号），不是当前工作区的 CLI。"""
+        panel_cli = MagicMock()
+        current_cli = MagicMock()
+        profiles = {
+            "DEFAULT": {"region": "ap-singapore-1",
+                        "compartment_id": "ocid1.tenancy.oc1..testsg"},
+            "ACCOUNT2": {"region": "us-sanjose-1",
+                         "compartment_id": "ocid1.tenancy.oc1..testsj"},
+        }
+        with patch.object(he, "PANEL_SECURITY_LIST_ID", self.SJ_LIST), \
+                patch.object(bot_config, "PROFILES", profiles), \
+                patch.object(bot_config, "get_oci_client",
+                             return_value=panel_cli), \
+                patch.object(he, "get_cli", return_value=current_cli), \
+                patch.object(he, "add_ingress_rule",
+                             return_value=True) as mock_add, \
+                patch.object(he, "ufw_allow_port", return_value=None):
+            update = make_update(callback_data="c:openport:0")
+            context = make_context()
+            handled = await he.handle_confirm("openport", "0",
+                                              update, context)
+            self.assertTrue(handled)
+            mock_add.assert_called_once()
+            args, _kwargs = mock_add.call_args
+            self.assertIs(args[0], panel_cli)
+            self.assertIsNot(args[0], current_cli)
+            self.assertEqual(args[1], self.SJ_LIST)
+            self.assertIn("9527", reply_text_of(update))
+
+    async def test_confirm_openport_falls_back_to_current_cli(self):
+        """安全组区域没有对应账号时，回退到当前工作区的 CLI
+        （安全组可能在当前账号的非主区里，同租户凭证可跨区）。"""
+        current_cli = MagicMock()
+        profiles = {"DEFAULT": {"region": "ap-singapore-1",
+                                "compartment_id": "ocid1.tenancy.oc1..x"}}
+        with patch.object(he, "PANEL_SECURITY_LIST_ID", self.SJ_LIST), \
+                patch.object(bot_config, "PROFILES", profiles), \
+                patch.object(he, "get_cli",
+                             return_value=current_cli), \
+                patch.object(he, "add_ingress_rule",
+                             return_value=True) as mock_add, \
+                patch.object(he, "ufw_allow_port", return_value=None):
+            update = make_update(callback_data="c:openport:0")
+            context = make_context()
+            handled = await he.handle_confirm("openport", "0",
+                                              update, context)
+            self.assertTrue(handled)
+            mock_add.assert_called_once()
+            args, _kwargs = mock_add.call_args
+            self.assertIs(args[0], current_cli)
+            self.assertEqual(args[1], self.SJ_LIST)
+
+
 if __name__ == "__main__":
     unittest.main()
