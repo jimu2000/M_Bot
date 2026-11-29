@@ -456,7 +456,7 @@ class OCIClient:
         """Return a cached SDK service client.
 
         service: 'compute' / 'blockstorage' / 'object_storage' /
-        'virtual_network' / 'identity' / 'email'.
+        'virtual_network' / 'identity' / 'email' / 'limits'.
         The client is built once per (service, region); the private key
         is read by the SDK signer at construction, so caching avoids
         re-reading it on every call. The proxy (explicit self.proxy, else
@@ -483,6 +483,8 @@ class OCIClient:
                 client = sdk.identity.IdentityClient(cfg)
             elif service == "email":
                 client = sdk.email.EmailClient(cfg)
+            elif service == "limits":
+                client = sdk.limits.LimitsClient(cfg)
             else:
                 raise ValueError(f"未知的 SDK 服务：{service}")
             self._sdk_clients[key] = client
@@ -559,6 +561,25 @@ class OCIClient:
         resp = self._sdk_wrap("compute instance get",
                               lambda: client.get_instance(instance_id))
         return _model_to_dict(resp.data)
+
+    def sdk_get_resource_availability(self, service_name, limit_name,
+                                      compartment_id, availability_domain,
+                                      region=None):
+        """查某项服务配额的可用/已用量（Limits API 直调）。
+
+        返回 {"available": X, "used": Y}（小数配额时为 float）。
+        用途：抢机遇到 LimitExceeded 时核实配额是否真用完——OCI 侧
+        配额计数偶有同步延迟（2026-11-28 新加坡 E2 实测：launch 报
+        standard-e2-micro-core-count 超限，但 Limits API 当时显示
+        available=2、used=0），一次误报不应直接停掉整轮抢机。
+        """
+        client = self._sdk_service_client("limits", region)
+        resp = self._sdk_wrap(
+            "limits resource-availability get",
+            lambda: client.get_resource_availability(
+                service_name, limit_name, compartment_id,
+                availability_domain=availability_domain))
+        return {"available": resp.data.available, "used": resp.data.used}
 
     def sdk_get_image(self, image_id, region=None):
         """查单个镜像详情（SDK 直调），返回 CLI 兼容的 dict。"""

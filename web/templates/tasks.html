@@ -4,12 +4,12 @@
 
 {% block content %}
 <div class="page-head">
-  <h1>任务管理</h1>
+  <h1 data-i18n="tasks.title">任务管理</h1>
   <div class="spacer"></div>
-  <button type="button" class="btn" id="btn-refresh-tasks">↻ 刷新</button>
+  <button type="button" class="btn" id="btn-refresh-tasks" data-i18n="tasks.refresh">↻ 刷新</button>
 </div>
 
-<p style="color: var(--text-muted); margin-top: -8px;">
+<p style="color: var(--text-muted); margin-top: -8px;" data-i18n="tasks.intro">
   点击任务行可展开查看完整日志；运行中的任务每 5 秒自动刷新进度。
 </p>
 
@@ -18,11 +18,11 @@
     <table class="data" id="task-table">
       <thead>
         <tr>
-          <th>类型</th>
-          <th>状态</th>
-          <th>开始时间</th>
-          <th>进度消息</th>
-          <th>操作</th>
+          <th data-i18n="tasks.th_type">类型</th>
+          <th data-i18n="tasks.th_status">状态</th>
+          <th data-i18n="tasks.th_started">开始时间</th>
+          <th data-i18n="tasks.th_message">进度消息</th>
+          <th data-i18n="tasks.th_actions">操作</th>
         </tr>
       </thead>
       <tbody id="task-tbody">
@@ -34,14 +34,14 @@
 
 <div class="empty-state" id="task-empty" hidden>
   <div class="big">📋</div>
-  <p>暂无任务</p>
-  <p>在「创建实例」提交后，抢机进度会显示在这里。</p>
-  <a class="btn btn-primary" href="/create">创建实例</a>
+  <p data-i18n="tasks.empty_title">暂无任务</p>
+  <p data-i18n="tasks.empty_hint">在「创建实例」提交后，抢机进度会显示在这里。</p>
+  <a class="btn btn-primary" href="/create" data-i18n="tasks.create_instance">创建实例</a>
 </div>
 
 {# Grab plans: scheduled grabs (APScheduler cron expressions). 抢机计划：定时抢机（APScheduler cron 表达式）。 #}
-<h2 style="font-size: 16px; margin: 26px 0 12px;">抢机计划</h2>
-<p style="color: var(--text-muted); margin-top: -8px;">
+<h2 style="font-size: 16px; margin: 26px 0 12px;" data-i18n="tasks.plans_title">抢机计划</h2>
+<p style="color: var(--text-muted); margin-top: -8px;" data-i18n="tasks.plans_intro">
   按 cron 表达式定时启动抢机任务；计划触发时复用创建实例的抢机逻辑。
   触发时若同一计划已有抢机任务在跑，本次触发会跳过。
 </p>
@@ -50,11 +50,11 @@
     <table class="data" id="plan-table">
       <thead>
         <tr>
-          <th>计划</th>
-          <th>定时（cron）</th>
-          <th>形状 / 配置</th>
-          <th>状态</th>
-          <th>操作</th>
+          <th data-i18n="tasks.th_plan">计划</th>
+          <th data-i18n="tasks.th_cron">定时（cron）</th>
+          <th data-i18n="tasks.th_shape">形状 / 配置</th>
+          <th data-i18n="tasks.th_status">状态</th>
+          <th data-i18n="tasks.th_actions">操作</th>
         </tr>
       </thead>
       <tbody id="plan-tbody">
@@ -67,27 +67,27 @@
 <div class="card" style="margin-top: 16px;">
   <form id="add-plan-form" style="padding: 16px;">
     <div class="form-group">
-      <label for="plan-cron">定时（cron 表达式，标准 5 段）</label>
-      <input type="text" id="plan-cron" placeholder="例如 0 2 * * *（每天 2:00）" required>
-      <p class="hint">格式：分 时 日 月 周，如 0 2 * * * 表示每天 2:00，*/30 * * * * 表示每 30 分钟。</p>
+      <label for="plan-cron" data-i18n="tasks.plan_cron_label">定时（cron 表达式，标准 5 段）</label>
+      <input type="text" id="plan-cron" data-i18n-placeholder="tasks.plan_cron_ph" placeholder="例如 0 2 * * *（每天 2:00）" required>
+      <p class="hint" data-i18n="tasks.plan_cron_hint">格式：分 时 日 月 周，如 0 2 * * * 表示每天 2:00，*/30 * * * * 表示每 30 分钟。</p>
     </div>
     <div class="form-group">
-      <label for="plan-shape">形状</label>
+      <label for="plan-shape" data-i18n="tasks.plan_shape_label">形状</label>
       <select id="plan-shape">
-        <option value="VM.Standard.E2.1.Micro">E2.1.Micro（1 核 / 1GB，固定规格）</option>
+        <option value="VM.Standard.E2.1.Micro" data-i18n="tasks.plan_shape_e2">E2.1.Micro（1 核 / 1GB，固定规格）</option>
         <option value="VM.Standard.A1.Flex" selected>A1.Flex</option>
       </select>
     </div>
     <div class="form-group">
-      <label for="plan-ocpus">OCPU 数</label>
+      <label for="plan-ocpus" data-i18n="tasks.plan_ocpus_label">OCPU 数</label>
       <input type="number" id="plan-ocpus" min="1" max="4" step="1" value="1" required>
     </div>
     <div class="form-group">
-      <label for="plan-memory">内存（GB）</label>
+      <label for="plan-memory" data-i18n="tasks.plan_memory_label">内存（GB）</label>
       <input type="number" id="plan-memory" min="1" max="24" step="1" value="6" required>
-      <p class="hint">免费额度内：A1 最多 4 核 / 24GB；E2 是固定规格，填 1 核 / 1GB 即可。</p>
+      <p class="hint" data-i18n="tasks.plan_memory_hint">免费额度内：A1 最多 4 核 / 24GB；E2 是固定规格，填 1 核 / 1GB 即可。</p>
     </div>
-    <button type="submit" class="btn btn-primary">添加计划</button>
+    <button type="submit" class="btn btn-primary" data-i18n="tasks.add_plan">添加计划</button>
   </form>
 </div>
 {% endblock %}

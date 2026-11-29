@@ -88,6 +88,36 @@ body.has-topbar { padding-top: 54px; }
 }
 .icon-btn:hover { color: var(--text); background: var(--surface-hover); }
 .icon-btn svg { width: 17px; height: 17px; }
+
+/* Settings gear dropdown (top bar): two items, change panel password and
+   restart panel. The wrap anchors the menu under the gear button. 设置齿轮
+   下拉菜单（顶栏）：修改面板密码 / 重启面板两项，菜单锚在齿轮按钮下方。 */
+.settings-wrap { position: relative; flex-shrink: 0; }
+.settings-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 160px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-lg);
+  z-index: 60;
+  padding: 4px;
+}
+.settings-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+}
+.settings-menu button:hover { background: var(--surface-hover); }
 /* GitHub top-bar icon: never squeezed out or hidden by other top-bar elements; also visible on phones (<=900px), see the .topbar rules in the media query below. GitHub 顶栏图标：永不被顶栏其他元素挤掉或隐藏，手机端（≤900px）同样可见，见下面媒体查询里的 .topbar 规则。 */
 .topbar .github-link { flex-shrink: 0; }
 
@@ -341,6 +371,13 @@ textarea { resize: vertical; min-height: 74px; }
   padding: 2px 5px; border-radius: 5px; font-size: 12px;
 }
 .copy-btn:hover { background: var(--accent-soft); color: var(--accent); }
+/* Card password inline input: compact, fits the meta-value row next to the save/cancel buttons. 卡片密码行内输入框：紧凑，塞进密码格，和保存/取消按钮排一行。 */
+.pw-input {
+  flex: 1 1 120px; min-width: 0; max-width: 220px;
+  padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px;
+}
+.pw-input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
 /* Instance-name button: opens the detail modal and looks like a clickable link. 实例名按钮：点开详情弹窗，看起来像可点链接。 */
 .name-btn {
   border: none; background: transparent; padding: 0;

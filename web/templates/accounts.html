@@ -4,59 +4,59 @@
 
 {% block content %}
 <div class="page-head">
-  <h1>云账户</h1>
+  <h1 data-i18n="accounts.title">云账户</h1>
   <div class="spacer"></div>
-  <button type="button" class="btn" id="btn-refresh-accounts" title="重新读取 /root/M_bot_config.conf 并刷新账号列表，不用重启面板">↻ 刷新</button>
+  <button type="button" class="btn" id="btn-refresh-accounts" data-i18n="accounts.refresh" data-i18n-title="accounts.refresh_title" title="重新读取 /root/M_bot_config.conf 并刷新账号列表，不用重启面板">↻ 刷新</button>
 </div>
 
 <div class="card" style="margin-bottom: 16px;">
-  <strong>已配置账号</strong>
-  <p style="color: var(--text-muted); margin: 8px 0 0;">私钥缺失的账号可直接在这里上传 .pem（写到配置里的 key_file 路径）；多账号共用同一私钥时，传一次就全好了。直接改了 /root/M_bot_config.conf 后点右上角“刷新”即可认到新账号，不用重启面板（机器人需重启后生效）。</p>
+  <strong data-i18n="accounts.configured_title">已配置账号</strong>
+  <p style="color: var(--text-muted); margin: 8px 0 0;" data-i18n="accounts.configured_hint">私钥缺失的账号可直接在这里上传 .pem（写到配置里的 key_file 路径）；多账号共用同一私钥时，传一次就全好了。直接改了 /root/M_bot_config.conf 后点右上角“刷新”即可认到新账号，不用重启面板（机器人需重启后生效）。</p>
   <div id="accounts-list" style="margin-top: 12px; color: var(--text-muted);">加载中…</div>
 </div>
 
 <div class="card iam-card" style="margin-bottom: 16px;">
-  <strong>IAM 用户管理</strong>
-  <p style="color: var(--text-muted); margin: 8px 0 0;">管理该账号租户下的 IAM 用户（与机器人菜单 8 相同功能）：新增用户、创建 Bot 专用 API 用户、新增 API Key、重置控制台密码、删除用户。新增用户会直接加进 Administrators 组（最高管理权限），不再是无权限的空账号。删用户时禁删当前账号正在用的 API 用户与 Administrators 组最后一个管理员。</p>
+  <strong data-i18n="accounts.iam_title">IAM 用户管理</strong>
+  <p style="color: var(--text-muted); margin: 8px 0 0;" data-i18n="accounts.iam_hint">管理该账号租户下的 IAM 用户（与机器人菜单 8 相同功能）：新增用户、创建 Bot 专用 API 用户、新增 API Key、重置控制台密码、删除用户。新增用户会直接加进 Administrators 组（最高管理权限），不再是无权限的空账号。删用户时禁删当前账号正在用的 API 用户与 Administrators 组最后一个管理员。</p>
   <div style="margin-top: 12px; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
-    <label style="color: var(--text-muted);">账号
+    <label style="color: var(--text-muted);" data-i18n="accounts.iam_profile_label">账号
       <select id="iam-profile" style="min-width: 160px;"></select>
     </label>
-    <button type="button" class="btn" id="btn-refresh-iam">↻ 刷新用户</button>
+    <button type="button" class="btn" id="btn-refresh-iam" data-i18n="accounts.iam_refresh">↻ 刷新用户</button>
   </div>
   <div id="iam-users" style="margin-top: 12px; color: var(--text-muted);">加载中…</div>
   <div class="iam-create-row" style="margin-top: 12px; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
-    <label style="color: var(--text-muted);">用户名
-      <input type="text" id="iam-new-name" placeholder="如 alice" autocomplete="off" style="width: 140px;">
+    <label style="color: var(--text-muted);" data-i18n="accounts.iam_new_name">用户名
+      <input type="text" id="iam-new-name" placeholder="如 alice" data-i18n-placeholder="accounts.iam_new_name_ph" autocomplete="off" style="width: 140px;">
     </label>
-    <label style="color: var(--text-muted);">邮箱
-      <input type="email" id="iam-new-email" placeholder="如 alice@example.com" autocomplete="off" style="width: 200px;">
+    <label style="color: var(--text-muted);" data-i18n="accounts.iam_new_email">邮箱
+      <input type="email" id="iam-new-email" placeholder="如 alice@example.com" data-i18n-placeholder="accounts.iam_new_email_ph" autocomplete="off" style="width: 200px;">
     </label>
-    <label style="color: var(--text-muted);">备注
-      <input type="text" id="iam-new-desc" placeholder="可选" autocomplete="off" style="width: 140px;">
+    <label style="color: var(--text-muted);" data-i18n="accounts.iam_new_desc">备注
+      <input type="text" id="iam-new-desc" placeholder="可选" data-i18n-placeholder="accounts.iam_new_desc_ph" autocomplete="off" style="width: 140px;">
     </label>
-    <button type="button" class="btn btn-primary" id="btn-iam-add">新增用户</button>
-    <button type="button" class="btn" id="btn-iam-bot">🤖 创建 Bot 用户</button>
+    <button type="button" class="btn btn-primary" id="btn-iam-add" data-i18n="accounts.iam_add">新增用户</button>
+    <button type="button" class="btn" id="btn-iam-bot" data-i18n="accounts.iam_create_bot">🤖 创建 Bot 用户</button>
   </div>
   <div id="iam-once" style="margin-top: 12px;" hidden></div>
 </div>
 
 <div class="card" style="margin-bottom: 16px;">
-  <strong>添加租户</strong>
-  <p style="color: var(--text-muted); margin: 8px 0 0;">
+  <strong data-i18n="accounts.add_title">添加租户</strong>
+  <p style="color: var(--text-muted); margin: 8px 0 0;" data-i18n="accounts.add_hint">
     粘贴 OCI config 文本或上传 config 文件（支持 R-Bot 格式，一次多个账号）；
     已存在的账号会自动过滤跳过。私钥文件（.pem）在确认步骤上传，不经过 Telegram。
   </p>
   <div style="margin-top: 12px;">
-    <label style="color: var(--text-muted);">config 文本
+    <label style="color: var(--text-muted);" data-i18n="accounts.cfg_text_label">config 文本
       <textarea id="cfg-text" rows="8" placeholder="[DEFAULT]&#10;user=ocid1.user.oc1..xxxx&#10;fingerprint=aa:bb:cc:...&#10;key_file=/root/oci_api_key.pem&#10;tenancy=ocid1.tenancy.oc1..xxxx&#10;region=ap-singapore-1" autocomplete="off" style="width: 100%; font-family: monospace;"></textarea>
     </label>
   </div>
   <div style="margin-top: 12px; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
-    <label style="color: var(--text-muted);">或上传 config 文件（.txt / .conf）
+    <label style="color: var(--text-muted);" data-i18n="accounts.cfg_file_label">或上传 config 文件（.txt / .conf）
       <input type="file" id="cfg-file" accept=".txt,.conf,.config,text/plain">
     </label>
-    <button type="button" class="btn btn-primary" id="btn-parse">解析配置</button>
+    <button type="button" class="btn btn-primary" id="btn-parse" data-i18n="accounts.parse">解析配置</button>
   </div>
 
   <div id="parse-result" style="margin-top: 16px;" hidden>
@@ -64,14 +64,14 @@
     <div class="table-wrap" style="margin-top: 12px;">
       <table class="table">
         <thead>
-          <tr><th>账号</th><th>区域</th><th>私钥路径</th><th>私钥状态</th><th>上传私钥 (.pem)</th></tr>
+          <tr><th data-i18n="accounts.th_account">账号</th><th data-i18n="accounts.th_region">区域</th><th data-i18n="accounts.th_key_path">私钥路径</th><th data-i18n="accounts.th_key_status">私钥状态</th><th data-i18n="accounts.th_upload_key_pem">上传私钥 (.pem)</th></tr>
         </thead>
         <tbody id="parse-rows"></tbody>
       </table>
     </div>
     <div style="margin-top: 12px; display: flex; gap: 12px; flex-wrap: wrap;">
-      <button type="button" class="btn btn-primary" id="btn-commit">确认添加</button>
-      <button type="button" class="btn" id="btn-cancel-parse">取消</button>
+      <button type="button" class="btn btn-primary" id="btn-commit" data-i18n="accounts.commit">确认添加</button>
+      <button type="button" class="btn" id="btn-cancel-parse" data-i18n="common.cancel">取消</button>
     </div>
   </div>
 

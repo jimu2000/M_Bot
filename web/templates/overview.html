@@ -5,7 +5,7 @@
 {% block content %}
 <div class="page-head">
   <h1><span data-i18n="overview.saved">已保存会话</span> <span class="count-badge" id="host-count">0</span></h1>
-  <input type="text" class="search-input" id="host-search" placeholder="按名称 / IP 搜索" data-i18n-placeholder="overview.search_ph" aria-label="搜索主机">
+  <input type="text" class="search-input" id="host-search" placeholder="按名称 / IP 搜索" data-i18n-placeholder="overview.search_ph" data-i18n-aria="overview.search_aria" aria-label="搜索主机">
   <div class="spacer"></div>
   <button type="button" class="btn btn-primary" id="btn-add-host" data-i18n="overview.add_host">＋ 添加主机</button>
 </div>
@@ -14,7 +14,7 @@
 <div class="card" id="cloud-report-card" style="margin-bottom: 16px;">
   <div style="display: flex; align-items: center; gap: 8px;">
     <h2 style="margin: 0;" data-i18n="overview.cloud_report">云报告</h2>
-    <button type="button" class="btn btn-sm" id="btn-refresh-cloud-report" title="绕过缓存重新汇总" style="margin-left: auto;" data-i18n="overview.refresh">↻ 刷新</button>
+    <button type="button" class="btn btn-sm" id="btn-refresh-cloud-report" data-i18n-title="overview.refresh_title" title="绕过缓存重新汇总" style="margin-left: auto;" data-i18n="overview.refresh">↻ 刷新</button>
   </div>
   <p id="cloud-report-loading" style="color: var(--text-muted);" data-i18n="overview.loading">加载中…</p>
   <div id="cloud-report-body" hidden></div>
@@ -41,58 +41,58 @@
   <div class="modal-box">
     <div class="modal-head">
       <span id="host-modal-title">添加主机</span>
-      <button type="button" class="modal-close" data-close-modal="host-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="host-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <form id="host-form">
       <div class="modal-body">
         <input type="hidden" id="host-id">
         <div class="form-group">
-          <label for="host-name">名称</label>
-          <input type="text" id="host-name" placeholder="例如：新加坡 ARM" required>
+          <label for="host-name" data-i18n="overview.host_name">名称</label>
+          <input type="text" id="host-name" placeholder="例如：新加坡 ARM" data-i18n-placeholder="overview.host_name_ph" required>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label for="host-addr">主机地址</label>
-            <input type="text" id="host-addr" placeholder="例如：203.0.113.10" required>
+            <label for="host-addr" data-i18n="overview.host_addr">主机地址</label>
+            <input type="text" id="host-addr" placeholder="例如：203.0.113.10" data-i18n-placeholder="overview.host_addr_ph" required>
           </div>
           <div class="form-group" style="flex: 0 0 110px;">
-            <label for="host-port">端口</label>
+            <label for="host-port" data-i18n="overview.host_port">端口</label>
             <input type="number" id="host-port" value="22" min="1" max="65535" required>
           </div>
         </div>
         <div class="form-group">
-          <label for="host-username">用户名</label>
-          <input type="text" id="host-username" placeholder="例如：root" required>
+          <label for="host-username" data-i18n="overview.host_username">用户名</label>
+          <input type="text" id="host-username" placeholder="例如：root" data-i18n-placeholder="overview.host_username_ph" required>
         </div>
         <div class="form-group">
-          <label for="host-auth-type">认证方式</label>
+          <label for="host-auth-type" data-i18n="overview.host_auth">认证方式</label>
           <select id="host-auth-type">
-            <option value="password">密码</option>
-            <option value="key">密钥</option>
+            <option value="password" data-i18n="overview.auth_password">密码</option>
+            <option value="key" data-i18n="overview.auth_key">密钥</option>
           </select>
         </div>
         {# Passwords are not saved here: the backend stores no plaintext password, and the password is typed live at every connect. 密码不在这里保存：后端不存密码明文，连接时每次现输密码。 #}
         <div class="form-group" id="host-password-group">
-          <p class="hint">密码认证的主机不在面板保存密码，连接时由终端提示输入。</p>
+          <p class="hint" data-i18n="overview.host_password_hint">密码认证的主机不在面板保存密码，连接时由终端提示输入。</p>
         </div>
         {# Key auth uses a key file path on the server; never paste private key contents. 密钥认证用服务器上的密钥文件路径，不粘贴私钥内容。 #}
         <div class="form-group" id="host-key-group" hidden>
-          <label for="host-key-path">密钥文件路径（本机服务端上的路径）</label>
-          <input type="text" id="host-key-path" placeholder="例如：/root/.ssh/id_ed25519">
-          <p class="hint">填私钥文件在面板服务器上的路径，不要粘贴私钥内容。</p>
+          <label for="host-key-path" data-i18n="overview.host_key_path">密钥文件路径（本机服务端上的路径）</label>
+          <input type="text" id="host-key-path" placeholder="例如：/root/.ssh/id_ed25519" data-i18n-placeholder="overview.host_key_path_ph">
+          <p class="hint" data-i18n="overview.host_key_hint">填私钥文件在面板服务器上的路径，不要粘贴私钥内容。</p>
         </div>
         <div class="form-group">
-          <label for="host-notes">备注（可选）</label>
-          <input type="text" id="host-notes" placeholder="例如：OCI 新加坡 A1">
+          <label for="host-notes" data-i18n="overview.host_notes">备注（可选）</label>
+          <input type="text" id="host-notes" placeholder="例如：OCI 新加坡 A1" data-i18n-placeholder="overview.host_notes_ph">
         </div>
         <div class="form-group">
-          <label for="host-tags">标签（逗号分隔）</label>
-          <input type="text" id="host-tags" placeholder="例如：Debian 12, 2核, 4G">
+          <label for="host-tags" data-i18n="overview.host_tags">标签（逗号分隔）</label>
+          <input type="text" id="host-tags" placeholder="例如：Debian 12, 2核, 4G" data-i18n-placeholder="overview.host_tags_ph">
         </div>
       </div>
       <div class="modal-foot">
-        <button type="button" class="btn" data-close-modal="host-modal">取消</button>
-        <button type="submit" class="btn btn-primary" id="host-save-btn">保存</button>
+        <button type="button" class="btn" data-close-modal="host-modal" data-i18n="common.cancel">取消</button>
+        <button type="submit" class="btn btn-primary" id="host-save-btn" data-i18n="overview.save">保存</button>
       </div>
     </form>
   </div>

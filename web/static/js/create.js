@@ -16,6 +16,10 @@
 (function () {
   "use strict";
   var MBot = window.MBot;
+  var I18n = window.MBotI18n;
+  function t(key, params) {
+    return I18n ? I18n.t(key, params) : key;
+  }
 
   var SHAPE_E2 = "VM.Standard.E2.1.Micro";
   var SHAPE_A1 = "VM.Standard.A1.Flex";
@@ -72,7 +76,7 @@
     });
     card.style.borderColor = "var(--accent)";
     card.style.boxShadow = "var(--shadow)";
-    MBot.toast("已应用预设：" + card.querySelector("b").textContent, "success");
+    MBot.toast(t("create.preset_applied", { name: card.querySelector("b").textContent }), "success");
   }
 
   function collectPayload() {
@@ -80,7 +84,7 @@
     var isE2 = shape === SHAPE_E2;
     var name = $("display-name").value.trim();
     if (!name) {
-      // When the instance name is left empty, it is auto-generated: free instances use type + date (same rule as the bot, e.g. AMD_2026-01-01 / ARM_2026-01-01); other shapes keep the timestamp format. 实例名留空时自动生成：免费实例按类型 + 日期（与机器人同规则，如 AMD_2026-01-01 / ARM_2026-01-01）；其他形状沿用时间戳格式。
+      // When the instance name is left empty, it is auto-generated: free instances use type + date (same rule as the bot, e.g. AMD_2026-11-24 / ARM_2026-11-24); other shapes keep the timestamp format. 实例名留空时自动生成：免费实例按类型 + 日期（与机器人同规则，如 AMD_2026-11-24 / ARM_2026-11-24）；其他形状沿用时间戳格式。
       var d = new Date();
       if (shape === SHAPE_E2 || shape === SHAPE_A1) {
         var prefix = shape === SHAPE_E2 ? "AMD" : "ARM";
@@ -148,26 +152,26 @@
       var selArch = $("image-id").selectedOptions[0].getAttribute("data-arch");
       var needArch = payload.shape === SHAPE_E2 ? "x86_64" : "aarch64";
       if (selArch && selArch !== needArch) {
-        showError("镜像架构与形状不匹配：选的镜像是 " + selArch + "，形状 " + payload.shape + " 需要 " + needArch + " 镜像。请换镜像或改形状。");
+        showError(t("create.arch_mismatch", { arch: selArch, shape: payload.shape, need: needArch }));
         return;
       }
     }
     var diskRaw = parseInt($("disk-gb").value, 10);
     if (!isNaN(diskRaw) && diskRaw > 47 && diskRaw < 50) {
-      showError("硬盘显式指定最少 50GB：47 表示用镜像默认大小，48/49 不可用。");
+      showError(t("create.disk_min"));
       return;
     }
     if (!payload.ocpus || payload.ocpus < 1 || !payload.memory_gb || payload.memory_gb < 1) {
-      showError("请填写有效的 OCPU 与内存。");
+      showError(t("create.invalid_shape"));
       return;
     }
     if (!payload.availability_domain || !payload.subnet_id) {
-      showError("请填写可用域与子网 OCID（卡 3 网络与安全）。");
+      showError(t("create.need_ad_subnet"));
       return;
     }
     var btn = $("btn-create");
     btn.disabled = true;
-    btn.textContent = "配额预检中…";
+    btn.textContent = t("create.checking_quota");
     try {
       // First run the quota pre-check (with the current account and region; it checks that region's free quota). 先调配额预检（带当前账号与区域，预检该区域的免费额度）。
       var check = await MBot.api(MBot.withProfile("/api/quota/can-launch", payload.profile, payload.region), {
@@ -175,27 +179,27 @@
         body: { shape: payload.shape, ocpus: payload.ocpus, memory_gb: payload.memory_gb },
       });
       if (!check.can_launch) {
-        showError("配额不足，无法创建：" + (check.reason || "免费额度已用完"));
+        showError(t("create.quota_insufficient", { reason: check.reason || t("create.quota_exhausted") }));
         return;
       }
-      btn.textContent = "创建中…";
+      btn.textContent = t("create.creating");
       var result = await MBot.api("/api/create", { method: "POST", body: payload });
-      MBot.toast("创建任务已提交", "success");
+      MBot.toast(t("create.task_submitted"), "success");
       if (result.root_password) {
         // The root password is shown here once; it is also saved server-side (per-instance credential store) and can be viewed masked (click to copy) in the instance detail after the instance boots; on a successful grab it is also included in the Telegram / Bark notice. root 密码这里显示一次；它也已保存，开机成功后可在实例详情里查看（已隐藏，点击可复制），抢机成功后还会在 Telegram / Bark 通知里带上。
         await MBot.confirmDialog(
-          "🔑 root 登录密码",
-          "<p>请立即记下：</p>" +
+          t("create.root_password_title"),
+          "<p>" + t("create.root_password_note1") + "</p>" +
           "<p><code>" + MBot.escapeHtml(result.root_password) + "</code></p>" +
-          "<p>密码已保存，开机成功后可在实例详情里查看（已隐藏，点击可复制）。实例创建完成后用 root + 该密码登录。抢机成功后，密码也会随 Telegram / Bark 通知推送。</p>",
-          "已记下");
+          "<p>" + t("create.root_password_note2") + "</p>",
+          t("create.noted"));
       }
       window.location.href = "/tasks";
     } catch (err) {
-      showError("创建失败：" + err.message);
+      showError(t("create.create_failed", { error: err.message }));
     } finally {
       btn.disabled = false;
-      btn.textContent = "开始创建";
+      btn.textContent = t("create.submit");
     }
   }
 

@@ -4,28 +4,28 @@
 
 {% block content %}
 <div class="page-head">
-  <h1>DNS 管理</h1>
+  <h1 data-i18n="dns.title">DNS 管理</h1>
   <label for="zone-select" style="color: var(--text-muted);">Zone</label>
   <select id="zone-select" style="width: auto; min-width: 200px;">
     <option value="" selected>加载中…</option>
   </select>
   <div class="spacer"></div>
-  <button type="button" class="btn" id="btn-refresh-dns">↻ 刷新</button>
-  <button type="button" class="btn btn-primary" id="btn-add-record">＋ 添加记录</button>
+  <button type="button" class="btn" id="btn-refresh-dns" data-i18n="dns.refresh">↻ 刷新</button>
+  <button type="button" class="btn btn-primary" id="btn-add-record" data-i18n="dns.add_record">＋ 添加记录</button>
 </div>
 
 <div class="card" style="margin-bottom: 16px;">
   <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
-    <strong>Cloudflare 凭据</strong>
+    <strong data-i18n="dns.cf_title">Cloudflare 凭据</strong>
     <span id="cf-status" style="color: var(--text-muted);">加载中…</span>
     <div class="spacer"></div>
-    <button type="button" class="btn" id="btn-cf-delete" hidden>删除已保存凭据</button>
+    <button type="button" class="btn" id="btn-cf-delete" data-i18n="dns.cf_delete" hidden>删除已保存凭据</button>
   </div>
   <div style="margin-top: 12px; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
-    <label style="color: var(--text-muted);">方式
+    <label style="color: var(--text-muted);" data-i18n="dns.cf_mode_label">方式
       <select id="cf-mode" style="width: auto;">
-        <option value="token" selected>API Token（推荐）</option>
-        <option value="key">Global API Key + 邮箱</option>
+        <option value="token" selected data-i18n="dns.cf_mode_token">API Token（推荐）</option>
+        <option value="key" data-i18n="dns.cf_mode_key">Global API Key + 邮箱</option>
       </select>
     </label>
     <label id="cf-token-wrap" style="flex: 1; min-width: 200px; color: var(--text-muted);">Token
@@ -34,35 +34,35 @@
     <label id="cf-key-wrap" style="flex: 1; min-width: 200px; color: var(--text-muted);" hidden>Global API Key
       <input type="password" id="cf-key" placeholder="Global API Key" autocomplete="off" style="width: 100%;">
     </label>
-    <label id="cf-email-wrap" style="flex: 1; min-width: 200px; color: var(--text-muted);" hidden>账号邮箱
+    <label id="cf-email-wrap" style="flex: 1; min-width: 200px; color: var(--text-muted);" hidden data-i18n="dns.cf_email_label">账号邮箱
       <input type="email" id="cf-email" placeholder="name@example.com" autocomplete="off" style="width: 100%;">
     </label>
-    <button type="button" class="btn btn-primary" id="btn-cf-save">保存并校验</button>
+    <button type="button" class="btn btn-primary" id="btn-cf-save" data-i18n="dns.cf_save">保存并校验</button>
   </div>
   <div style="margin-top: 12px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
-    <span style="color: var(--text-muted);">或从服务器的证书脚本（1.sh）自动提取：</span>
+    <span style="color: var(--text-muted);" data-i18n="dns.cf_extract_hint">或从服务器的证书脚本（1.sh）自动提取：</span>
     <select id="cf-extract-instance" style="flex: 1; min-width: 200px;">
       <option value="" selected>加载实例中…</option>
     </select>
-    <button type="button" class="btn" id="btn-cf-extract">提取并保存</button>
+    <button type="button" class="btn" id="btn-cf-extract" data-i18n="dns.cf_extract">提取并保存</button>
   </div>
-  <p style="color: var(--text-muted); margin: 12px 0 0;">凭据只用于调用 Cloudflare API，保存前会先校验；提取只读 1.sh 里的 CF_Key / CF_Email 两行。</p>
+  <p style="color: var(--text-muted); margin: 12px 0 0;" data-i18n="dns.cf_note">凭据只用于调用 Cloudflare API，保存前会先校验；提取只读 1.sh 里的 CF_Key / CF_Email 两行。</p>
 </div>
 
 <div class="card" style="margin-bottom: 16px;">
   <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
-    <label for="filter-type" style="color: var(--text-muted);">类型</label>
+    <label for="filter-type" style="color: var(--text-muted);" data-i18n="dns.type">类型</label>
     <select id="filter-type" style="width: auto;">
-      <option value="" selected>全部</option>
+      <option value="" selected data-i18n="dns.filter_all">全部</option>
       <option value="A">A</option>
       <option value="AAAA">AAAA</option>
       <option value="CNAME">CNAME</option>
       <option value="TXT">TXT</option>
       <option value="MX">MX</option>
     </select>
-    <label for="filter-name" style="color: var(--text-muted);">名称</label>
-    <input type="text" id="filter-name" placeholder="按名称过滤，如 www" style="flex: 1; min-width: 160px;">
-    <button type="button" class="btn" id="btn-filter">筛选</button>
+    <label for="filter-name" style="color: var(--text-muted);" data-i18n="dns.name">名称</label>
+    <input type="text" id="filter-name" placeholder="按名称过滤，如 www" data-i18n-placeholder="dns.filter_name_ph" style="flex: 1; min-width: 160px;">
+    <button type="button" class="btn" id="btn-filter" data-i18n="dns.filter_btn">筛选</button>
   </div>
 </div>
 
@@ -71,12 +71,12 @@
     <table class="data" id="dns-table">
       <thead>
         <tr>
-          <th>类型</th>
-          <th>名称</th>
-          <th>内容</th>
-          <th>代理状态</th>
+          <th data-i18n="dns.type">类型</th>
+          <th data-i18n="dns.name">名称</th>
+          <th data-i18n="dns.content">内容</th>
+          <th data-i18n="dns.th_proxied">代理状态</th>
           <th>TTL</th>
-          <th>操作</th>
+          <th data-i18n="dns.th_actions">操作</th>
         </tr>
       </thead>
       <tbody id="dns-tbody">
@@ -88,20 +88,20 @@
 
 <div class="empty-state" id="dns-empty" hidden>
   <div class="big">🌐</div>
-  <p>该 Zone 下没有 DNS 记录</p>
-  <button type="button" class="btn btn-primary" id="btn-add-record-empty">添加记录</button>
+  <p data-i18n="dns.empty_text">该 Zone 下没有 DNS 记录</p>
+  <button type="button" class="btn btn-primary" id="btn-add-record-empty" data-i18n="dns.add_record">添加记录</button>
 </div>
 
 <div class="modal-overlay" id="record-modal" hidden>
   <div class="modal-box">
     <div class="modal-head">
       <span id="record-modal-title">添加记录</span>
-      <button type="button" class="modal-close" data-close-modal="record-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="record-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="record-id" value="">
       <div class="form-row">
-        <label for="record-type">类型</label>
+        <label for="record-type" data-i18n="dns.type">类型</label>
         <select id="record-type">
           <option value="A">A</option>
           <option value="AAAA">AAAA</option>
@@ -111,27 +111,27 @@
         </select>
       </div>
       <div class="form-row">
-        <label for="record-name">名称</label>
-        <input type="text" id="record-name" placeholder="如 www 或 @（根域名）">
+        <label for="record-name" data-i18n="dns.name">名称</label>
+        <input type="text" id="record-name" placeholder="如 www 或 @（根域名）" data-i18n-placeholder="dns.form_name_ph">
       </div>
       <div class="form-row">
-        <label for="record-content">内容</label>
-        <input type="text" id="record-content" placeholder="A 记录填 IPv4，如 203.0.113.10">
+        <label for="record-content" data-i18n="dns.content">内容</label>
+        <input type="text" id="record-content" placeholder="A 记录填 IPv4，如 203.0.113.10" data-i18n-placeholder="dns.form_content_ph">
       </div>
       <div class="form-row">
-        <label for="record-ttl">TTL（秒，1 为自动）</label>
+        <label for="record-ttl" data-i18n="dns.form_ttl">TTL（秒，1 为自动）</label>
         <input type="number" id="record-ttl" value="1" min="1">
       </div>
       <div class="form-row">
-        <label>
+        <label data-i18n="dns.form_proxied">
           <input type="checkbox" id="record-proxied">
           经过 Cloudflare 代理（橙色云朵）
         </label>
       </div>
     </div>
     <div class="modal-foot">
-      <button type="button" class="btn" data-close-modal="record-modal">取消</button>
-      <button type="button" class="btn btn-primary" id="btn-save-record">保存</button>
+      <button type="button" class="btn" data-close-modal="record-modal" data-i18n="common.cancel">取消</button>
+      <button type="button" class="btn btn-primary" id="btn-save-record" data-i18n="dns.save">保存</button>
     </div>
   </div>
 </div>

@@ -51,7 +51,7 @@
 <header class="topbar">
   {# Mobile nav button: at <=900px the sidebar moves into a drawer, and tapping here opens it (on desktop the sidebar is always shown and this button is hidden; see .nav-toggle in base.css). 手机端导航按钮：≤900px 时侧边栏收进抽屉，点这里打开（桌面端侧边栏常驻，此按钮隐藏，见 base.css 的 .nav-toggle）。 #}
   <button type="button" class="icon-btn nav-toggle" id="nav-toggle"
-          title="打开导航" aria-label="打开导航" aria-expanded="false">
+          data-i18n-title="app.open_nav" data-i18n-aria="app.open_nav" title="打开导航" aria-label="打开导航" aria-expanded="false">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
   </button>
   <div class="logo">
@@ -62,7 +62,7 @@
   </div>
   {% if demo_mode %}
   {# Demo mode badge: shown in the top bar when MBOT_DEMO_MODE=1, so visitors know the data is simulated. 演示模式角标：MBOT_DEMO_MODE=1 时顶栏显示，提示数据是模拟的。 #}
-  <span class="badge badge-amber" style="margin-left: 8px;">演示模式</span>
+  <span class="badge badge-amber" style="margin-left: 8px;" data-i18n="app.demo_mode">演示模式</span>
   {% endif %}
   <div class="topbar-spacer"></div>
   {# Language switch: Simplified Chinese / English / follow browser language, see static/js/i18n.js; the choice is stored in localStorage (mbot-lang), survives refresh, and the whole site's text follows it. 语言切换：简体中文 / English / 跟随浏览器语言，见 static/js/i18n.js；选择存 localStorage（mbot-lang），刷新不丢；整站文案跟着变。 #}
@@ -92,19 +92,26 @@
   <a class="icon-btn github-link" href="https://github.com/jimu2000/M_Bot" target="_blank" rel="noopener" data-i18n-title="app.github" data-i18n-aria="app.github" title="GitHub 项目" aria-label="GitHub 项目">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
   </a>
+  {# 设置：齿轮按钮点开是下拉菜单（修改面板密码 / 重启面板），见 settings.js。 #}
+  <div class="settings-wrap">
   <button type="button" class="icon-btn" id="settings-btn" data-i18n-title="app.settings" data-i18n-aria="app.settings" title="设置" aria-label="设置">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
   </button>
+  <div class="settings-menu" id="settings-menu" hidden>
+    <button type="button" data-settings-action="change-password" data-i18n="settings.change_password">修改面板密码</button>
+    <button type="button" data-settings-action="restart-panel" data-i18n="settings.restart_panel">重启面板</button>
+  </div>
+  </div>
   <button type="button" class="btn btn-sm" id="logout-btn" data-i18n="app.logout">退出</button>
 </header>
 
 {# ---------- 资源栏：每 5 秒刷新一次（app.js 轮询 /api/system） ---------- #}
 <div class="resourcebar">
   <nav class="res-nav" aria-label="快捷导航">
-    <a class="icon-btn" href="/overview" title="主机面板">
+    <a class="icon-btn" href="/overview" data-i18n-title="res.hosts_panel" title="主机面板">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
     </a>
-    <a class="icon-btn" href="/instances" title="云管理">
+    <a class="icon-btn" href="/instances" data-i18n-title="res.cloud" title="云管理">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
     </a>
   </nav>
@@ -115,13 +122,13 @@
     </span>
     <span class="res-item">
       <span class="gauge" id="gauge-mem"><span class="gauge-inner" id="gauge-mem-text">--</span></span>
-      <span class="res-label">内存</span>
+      <span class="res-label" data-i18n="res.memory">内存</span>
     </span>
     <span class="res-item">
       <span class="gauge" id="gauge-disk"><span class="gauge-inner" id="gauge-disk-text">--</span></span>
-      <span class="res-label">硬盘</span>
+      <span class="res-label" data-i18n="res.disk">硬盘</span>
     </span>
-    <span class="res-net">网络 ↓ <b id="net-down">--</b> ↑ <b id="net-up">--</b></span>
+    <span class="res-net"><span data-i18n="res.network">网络</span> ↓ <b id="net-down">--</b> ↑ <b id="net-up">--</b></span>
   </div>
   <span class="res-user" id="res-username">{{ username or "" }}</span>
 </div>
@@ -190,12 +197,12 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
         救机
       </a>
-      <div class="nav-section-label">网络工具</div>
-      <a href="https://regionping.cloud/oracle-ping-test" target="_blank" rel="noopener noreferrer" title="在新窗口打开 Oracle 全球区域 HTTPS 延迟测试">
+      <div class="nav-section-label" data-i18n="nav.tools">网络工具</div>
+      <a href="https://regionping.cloud/oracle-ping-test" target="_blank" rel="noopener noreferrer" data-i18n="nav.oracle_speed" data-i18n-title="nav.oracle_speed_title" title="在新窗口打开 Oracle 全球区域 HTTPS 延迟测试">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
         Oracle 全球测速 ↗
       </a>
-      <a href="https://github.com/XIU2/CloudflareSpeedTest" target="_blank" rel="noopener noreferrer" title="CloudflareSpeedTest 优选 IP 工具">
+      <a href="https://github.com/XIU2/CloudflareSpeedTest" target="_blank" rel="noopener noreferrer" data-i18n="nav.cf_speed" data-i18n-title="nav.cf_speed_title" title="CloudflareSpeedTest 优选 IP 工具">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83m8.48 8.48 2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48 2.83-2.83"/><circle cx="12" cy="12" r="5"/></svg>
         Cloudflare 优选 IP ↗
       </a>
@@ -217,7 +224,7 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="settings.change_password">修改面板密码</span>
-      <button type="button" class="modal-close" data-close-modal="change-password-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="change-password-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <form id="change-password-form" autocomplete="off">
       <div class="modal-body">

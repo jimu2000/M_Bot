@@ -7,11 +7,11 @@
   <h1 data-i18n="instances.title">实例管理</h1>
   <label for="profile-select" style="color: var(--text-muted);" data-i18n="instances.profile">Profile</label>
   {# Profile dropdown: filled dynamically by instances.js from GET /api/profiles (shows "name · region display name"); the choice is stored in localStorage, and switching clears the card list before loading, so no frame of stale data flashes by. Profile 下拉：由 instances.js 从 GET /api/profiles 动态填充（显示“名字 · 区域中文名”）；选择存 localStorage，切换时先清空卡片列表再加载，避免一帧旧数据闪过。 #}
-  <select id="profile-select" style="width: auto;" aria-label="切换账号"></select>
+  <select id="profile-select" style="width: auto;" data-i18n-aria="instances.switch_account" aria-label="切换账号"></select>
   {# Second-level region dropdown: only shown for multi-region accounts (hidden for single-region accounts); instances.js fills it from the selected account's subscribed regions, and switching reloads the list for the new region. 二级区域下拉：多区订阅的账号才显示（单区账号隐藏），由 instances.js 按所选账号的订阅区域填充；切换后按新区域重新加载列表。 #}
   <span id="region-wrap" hidden>
     <label for="region-select" style="color: var(--text-muted);" data-i18n="instances.region">区域</label>
-    <select id="region-select" style="width: auto;" aria-label="切换区域"></select>
+    <select id="region-select" style="width: auto;" data-i18n-aria="instances.switch_region" aria-label="切换区域"></select>
   </span>
   <div class="spacer"></div>
   <button type="button" class="btn" id="btn-refresh-instances" data-i18n="instances.refresh">↻ 刷新</button>
@@ -31,7 +31,7 @@
 </div>
 
 <div class="instance-grid" id="instance-grid">
-  <p class="instance-loading">加载中…</p>
+  <p class="instance-loading" data-i18n="instances.loading">加载中…</p>
 </div>
 
 <div class="empty-state" id="instance-empty" hidden>
@@ -45,11 +45,11 @@
   <div class="modal-box">
     <div class="modal-head">
       <span id="terminate-title" data-i18n="instances.terminate">终止实例</span>
-      <button type="button" class="modal-close" data-close-modal="terminate-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="terminate-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <div class="modal-body">
-      <p>确定要终止实例 <b id="terminate-name"></b> 吗？</p>
-      <p class="danger-text" id="terminate-warning">此操作不可撤销，将永久删除引导卷，实例上的数据会全部丢失。</p>
+      <p><span data-i18n="instances.terminate_confirm_prefix">确定要终止实例</span> <b id="terminate-name"></b><span data-i18n="instances.terminate_confirm_suffix">吗？</span></p>
+      <p class="danger-text" id="terminate-warning" data-i18n="instances.terminate_warning">此操作不可撤销，将永久删除引导卷，实例上的数据会全部丢失。</p>
     </div>
     <div class="modal-foot">
       <button type="button" class="btn" data-close-modal="terminate-modal" data-i18n="common.cancel">取消</button>
@@ -62,16 +62,16 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="instances.batch_terminate_title">批量删除实例</span>
-      <button type="button" class="modal-close" data-close-modal="batch-terminate-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="batch-terminate-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <div class="modal-body">
-      <p>确定要删除以下 <b id="batch-terminate-count"></b> 台实例吗？</p>
+      <p><span data-i18n="instances.batch_terminate_confirm_prefix">确定要删除以下</span> <b id="batch-terminate-count"></b> <span data-i18n="instances.batch_terminate_confirm_suffix">台实例吗？</span></p>
       <ul id="batch-terminate-names" style="margin: 8px 0;"></ul>
-      <p class="danger-text">此操作不可撤销，将永久删除各实例的引导卷，实例上的数据会全部丢失。</p>
+      <p class="danger-text" data-i18n="instances.batch_terminate_warning">此操作不可撤销，将永久删除各实例的引导卷，实例上的数据会全部丢失。</p>
     </div>
     <div class="modal-foot">
-      <button type="button" class="btn" data-close-modal="batch-terminate-modal">取消</button>
-      <button type="button" class="btn btn-danger" id="btn-confirm-batch-terminate">确认批量删除</button>
+      <button type="button" class="btn" data-close-modal="batch-terminate-modal" data-i18n="common.cancel">取消</button>
+      <button type="button" class="btn btn-danger" id="btn-confirm-batch-terminate" data-i18n="instances.confirm_batch_terminate">确认批量删除</button>
     </div>
   </div>
 </div>
@@ -80,19 +80,19 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="instances.rename">更改实例名</span>
-      <button type="button" class="modal-close" data-close-modal="rename-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="rename-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <form id="rename-form">
       <div class="modal-body">
-        <p>实例 <b id="rename-current"></b></p>
+        <p><span data-i18n="instances.rename_instance">实例</span> <b id="rename-current"></b></p>
         <div class="form-group">
-          <label for="rename-name">新实例名</label>
+          <label for="rename-name" data-i18n="instances.rename_new_name">新实例名</label>
           <input type="text" id="rename-name" maxlength="255" required>
         </div>
       </div>
       <div class="modal-foot">
-        <button type="button" class="btn" data-close-modal="rename-modal">取消</button>
-        <button type="submit" class="btn btn-primary">确认改名</button>
+        <button type="button" class="btn" data-close-modal="rename-modal" data-i18n="common.cancel">取消</button>
+        <button type="submit" class="btn btn-primary" data-i18n="instances.confirm_rename">确认改名</button>
       </div>
     </form>
   </div>
@@ -103,20 +103,20 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="instances.reinstall">重装系统</span>
-      <button type="button" class="modal-close" data-close-modal="reinstall-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="reinstall-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <form id="reinstall-form">
       <div class="modal-body">
-        <p>重装实例 <b id="reinstall-name"></b>：将清空系统盘的全部数据，不可恢复；实例 OCID 与 IP 地址保留不变。</p>
+        <p><span data-i18n="instances.reinstall_prefix">重装实例</span> <b id="reinstall-name"></b><span data-i18n="instances.reinstall_suffix">：将清空系统盘的全部数据，不可恢复；实例 OCID 与 IP 地址保留不变。</span></p>
         <div class="form-group">
-          <label for="reinstall-confirm-name">完整输入实例名确认重装</label>
+          <label for="reinstall-confirm-name" data-i18n="instances.reinstall_confirm_label">完整输入实例名确认重装</label>
           <input type="text" id="reinstall-confirm-name" required autocomplete="off">
-          <p class="hint">输入必须与实例名完全一致，否则无法提交。</p>
+          <p class="hint" data-i18n="instances.reinstall_hint">输入必须与实例名完全一致，否则无法提交。</p>
         </div>
       </div>
       <div class="modal-foot">
-        <button type="button" class="btn" data-close-modal="reinstall-modal">取消</button>
-        <button type="submit" class="btn btn-danger">确认重装</button>
+        <button type="button" class="btn" data-close-modal="reinstall-modal" data-i18n="common.cancel">取消</button>
+        <button type="submit" class="btn btn-danger" data-i18n="instances.confirm_reinstall">确认重装</button>
       </div>
     </form>
   </div>
@@ -126,20 +126,20 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="instances.console">串行控制台</span>
-      <button type="button" class="modal-close" data-close-modal="console-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="console-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <div class="modal-body">
-      <p>实例 <b id="console-name"></b> <span id="console-state" style="color: var(--text-muted);"></span></p>
+      <p><span data-i18n="instances.rename_instance">实例</span> <b id="console-name"></b> <span id="console-state" style="color: var(--text-muted);"></span></p>
       <div class="form-group">
-        <label>连接命令（用实例的 SSH 密钥连接）</label>
+        <label data-i18n="instances.console_command_label">连接命令（用实例的 SSH 密钥连接）</label>
         <p class="mono" id="console-command" style="word-break: break-all;"></p>
       </div>
       <p class="hint" id="console-fingerprint"></p>
     </div>
     <div class="modal-foot">
-      <button type="button" class="btn" id="btn-copy-console">⧉ 复制连接命令</button>
-      <button type="button" class="btn btn-primary" id="btn-connect-console">直接连接</button>
-      <button type="button" class="btn" data-close-modal="console-modal">关闭</button>
+      <button type="button" class="btn" id="btn-copy-console" data-i18n="instances.console_copy">⧉ 复制连接命令</button>
+      <button type="button" class="btn btn-primary" id="btn-connect-console" data-i18n="instances.console_connect">直接连接</button>
+      <button type="button" class="btn" data-close-modal="console-modal" data-i18n="common.close">关闭</button>
     </div>
   </div>
 </div>
@@ -148,15 +148,15 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="instances.change_ip">换公网 IP</span>
-      <button type="button" class="modal-close" data-close-modal="change-ip-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="change-ip-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <div class="modal-body">
-      <p>确定要给实例 <b id="change-ip-name"></b> 换一个新的公网 IP 吗？</p>
-      <p class="danger-text">换 IP 后旧 IP 立即失效，无法找回；所有基于旧 IP 的连接（SSH、代理、网站访问）会立即断开，DNS 记录与客户端配置需同步更新。</p>
+      <p><span data-i18n="instances.change_ip_prefix">确定要给实例</span> <b id="change-ip-name"></b> <span data-i18n="instances.change_ip_suffix">换一个新的公网 IP 吗？</span></p>
+      <p class="danger-text" data-i18n="instances.change_ip_warning">换 IP 后旧 IP 立即失效，无法找回；所有基于旧 IP 的连接（SSH、代理、网站访问）会立即断开，DNS 记录与客户端配置需同步更新。</p>
     </div>
     <div class="modal-foot">
-      <button type="button" class="btn" data-close-modal="change-ip-modal">取消</button>
-      <button type="button" class="btn btn-danger" id="btn-confirm-change-ip">确认换 IP</button>
+      <button type="button" class="btn" data-close-modal="change-ip-modal" data-i18n="common.cancel">取消</button>
+      <button type="button" class="btn btn-danger" id="btn-confirm-change-ip" data-i18n="instances.confirm_change_ip">确认换 IP</button>
     </div>
   </div>
 </div>
@@ -166,26 +166,26 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="instances.ip_manage">IP 管理</span>
-      <button type="button" class="modal-close" data-close-modal="ip-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="ip-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <div class="modal-body">
-      <p>实例 <b id="ip-name"></b></p>
+      <p><span data-i18n="instances.rename_instance">实例</span> <b id="ip-name"></b></p>
       <table class="data">
         <tbody>
-          <tr><th style="width: 90px;">公网 IPv4</th><td id="ip-public" class="mono">—</td></tr>
-          <tr><th>内网 IP</th><td id="ip-private" class="mono">—</td></tr>
+          <tr><th style="width: 90px;" data-i18n="instances.ip_public">公网 IPv4</th><td id="ip-public" class="mono">—</td></tr>
+          <tr><th data-i18n="instances.ip_private">内网 IP</th><td id="ip-private" class="mono">—</td></tr>
           <tr><th>IPv6</th><td id="ip-ipv6" class="mono">—</td></tr>
         </tbody>
       </table>
       <div class="ip-actions">
-        <button type="button" class="btn btn-danger" id="btn-ip-change">换 IP</button>
-        <button type="button" class="btn" id="btn-ip-add-ipv6">附加 IPv6</button>
-        <button type="button" class="btn" id="btn-ip-delete-ipv6">删除 IPv6</button>
+        <button type="button" class="btn btn-danger" id="btn-ip-change" data-i18n="instances.ip_change">换 IP</button>
+        <button type="button" class="btn" id="btn-ip-add-ipv6" data-i18n="instances.ip_add_ipv6">附加 IPv6</button>
+        <button type="button" class="btn" id="btn-ip-delete-ipv6" data-i18n="instances.ip_delete_ipv6">删除 IPv6</button>
       </div>
-      <p class="hint">换 IP 会释放旧 IP（无法找回）；附加/删除 IPv6 只影响该实例主网卡，删除时一次删全部 IPv6。</p>
+      <p class="hint" data-i18n="instances.ip_hint">换 IP 会释放旧 IP（无法找回）；附加/删除 IPv6 只影响该实例主网卡，删除时一次删全部 IPv6。</p>
     </div>
     <div class="modal-foot">
-      <button type="button" class="btn btn-primary" data-close-modal="ip-modal">关闭</button>
+      <button type="button" class="btn btn-primary" data-close-modal="ip-modal" data-i18n="common.close">关闭</button>
     </div>
   </div>
 </div>
@@ -195,31 +195,31 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="instances.boot_volume">启动盘</span>
-      <button type="button" class="modal-close" data-close-modal="boot-volume-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="boot-volume-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <form id="boot-volume-form">
       <div class="modal-body">
-        <p>实例 <b id="boot-volume-instance"></b></p>
+        <p><span data-i18n="instances.rename_instance">实例</span> <b id="boot-volume-instance"></b></p>
         <table class="data">
           <tbody>
-            <tr><th style="width: 90px;">大小</th><td id="boot-volume-size">—</td></tr>
+            <tr><th style="width: 90px;" data-i18n="instances.bv_size">大小</th><td id="boot-volume-size">—</td></tr>
             <tr><th>VPU</th><td id="boot-volume-vpus">—</td></tr>
-            <tr><th>状态</th><td id="boot-volume-state">—</td></tr>
-            <tr><th>挂载</th><td id="boot-volume-attached">—</td></tr>
+            <tr><th data-i18n="instances.bv_status">状态</th><td id="boot-volume-state">—</td></tr>
+            <tr><th data-i18n="instances.bv_attached">挂载</th><td id="boot-volume-attached">—</td></tr>
             <tr><th>OCID</th><td id="boot-volume-ocid" class="mono">—</td></tr>
           </tbody>
         </table>
         <div class="form-group" style="margin-top: 14px;">
-          <label for="boot-volume-new-size">扩容到（GB，只能扩不能缩）</label>
+          <label for="boot-volume-new-size" data-i18n="instances.bv_resize_label">扩容到（GB，只能扩不能缩）</label>
           <input type="number" id="boot-volume-new-size" min="1" step="1" required>
-          <p class="hint">扩完只改了云盘大小，系统里还要跑 resize2fs 等命令才生效；免费额度内启动盘总共 200GB。</p>
+          <p class="hint" data-i18n="instances.bv_resize_hint">扩完只改了云盘大小，系统里还要跑 resize2fs 等命令才生效；免费额度内启动盘总共 200GB。</p>
         </div>
       </div>
       <div class="modal-foot">
-        <button type="button" class="btn" id="btn-boot-volume-backup">备份启动卷</button>
-        <button type="button" class="btn" id="btn-boot-volume-restore">恢复启动卷</button>
-        <button type="button" class="btn" data-close-modal="boot-volume-modal">取消</button>
-        <button type="submit" class="btn btn-primary">确认扩容</button>
+        <button type="button" class="btn" id="btn-boot-volume-backup" data-i18n="instances.bv_backup">备份启动卷</button>
+        <button type="button" class="btn" id="btn-boot-volume-restore" data-i18n="instances.bv_restore">恢复启动卷</button>
+        <button type="button" class="btn" data-close-modal="boot-volume-modal" data-i18n="common.cancel">取消</button>
+        <button type="submit" class="btn btn-primary" data-i18n="instances.confirm_resize">确认扩容</button>
       </div>
     </form>
   </div>
@@ -229,24 +229,24 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="instances.resize">升 / 降配</span>
-      <button type="button" class="modal-close" data-close-modal="resize-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="resize-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <form id="resize-form">
       <div class="modal-body">
-        <p>实例 <b id="resize-name"></b>，当前规格：<b id="resize-current"></b></p>
+        <p><span data-i18n="instances.rename_instance">实例</span> <b id="resize-name"></b><span data-i18n="instances.resize_current">，当前规格：</span><b id="resize-current"></b></p>
         <div class="form-group">
-          <label for="resize-ocpus">OCPU（1–4，免费额度内单台上限 4 核）</label>
+          <label for="resize-ocpus" data-i18n="instances.resize_ocpus">OCPU（1–4，免费额度内单台上限 4 核）</label>
           <input type="number" id="resize-ocpus" min="1" max="4" step="1" required>
         </div>
         <div class="form-group">
-          <label for="resize-memory">内存（GB，1–24，免费额度内单台上限 24GB）</label>
+          <label for="resize-memory" data-i18n="instances.resize_memory">内存（GB，1–24，免费额度内单台上限 24GB）</label>
           <input type="number" id="resize-memory" min="1" max="24" step="1" required>
         </div>
-        <p class="hint">改规格时实例会重启；E2.1.Micro 是固定规格，不支持升/降配。</p>
+        <p class="hint" data-i18n="instances.resize_hint">改规格时实例会重启；E2.1.Micro 是固定规格，不支持升/降配。</p>
       </div>
       <div class="modal-foot">
-        <button type="button" class="btn" data-close-modal="resize-modal">取消</button>
-        <button type="submit" class="btn btn-primary">确认改规格</button>
+        <button type="button" class="btn" data-close-modal="resize-modal" data-i18n="common.cancel">取消</button>
+        <button type="submit" class="btn btn-primary" data-i18n="instances.confirm_resize_spec">确认改规格</button>
       </div>
     </form>
   </div>
@@ -256,15 +256,15 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="instances.repair">尝试修复</span>
-      <button type="button" class="modal-close" data-close-modal="repair-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="repair-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <div class="modal-body">
-      <p>实例 <b id="repair-name"></b></p>
+      <p><span data-i18n="instances.rename_instance">实例</span> <b id="repair-name"></b></p>
       <ul id="repair-report" style="margin: 8px 0;"></ul>
       <p id="repair-summary" style="color: var(--text-muted);"></p>
     </div>
     <div class="modal-foot">
-      <button type="button" class="btn btn-primary" data-close-modal="repair-modal">关闭</button>
+      <button type="button" class="btn btn-primary" data-close-modal="repair-modal" data-i18n="common.close">关闭</button>
     </div>
   </div>
 </div>
@@ -273,36 +273,36 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="instances.detail">实例详情</span>
-      <button type="button" class="modal-close" data-close-modal="detail-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="detail-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <div class="modal-body">
       <table class="data" id="detail-table">
         <tbody>
-          <tr><th style="width: 120px;">名称</th><td id="detail-name">—</td></tr>
-          <tr><th>形状</th><td id="detail-shape">—</td></tr>
-          <tr><th>CPU 型号</th><td id="detail-cpu-model" class="mono">—</td></tr>
-          <tr><th>系统版本</th><td id="detail-os-version" class="mono">—</td></tr>
-          <tr><th>规格</th><td id="detail-spec">—</td></tr>
-          <tr><th>状态</th><td id="detail-state">—</td></tr>
-          <tr><th>公网 IP</th><td id="detail-public-ip" class="mono">—</td></tr>
-          <tr><th>内网 IP</th><td id="detail-private-ip" class="mono">—</td></tr>
+          <tr><th style="width: 120px;" data-i18n="instances.detail_name">名称</th><td id="detail-name">—</td></tr>
+          <tr><th data-i18n="instances.detail_shape">形状</th><td id="detail-shape">—</td></tr>
+          <tr><th data-i18n="instances.detail_cpu">CPU 型号</th><td id="detail-cpu-model" class="mono">—</td></tr>
+          <tr><th data-i18n="instances.detail_os">系统版本</th><td id="detail-os-version" class="mono">—</td></tr>
+          <tr><th data-i18n="instances.detail_spec">规格</th><td id="detail-spec">—</td></tr>
+          <tr><th data-i18n="instances.detail_state">状态</th><td id="detail-state">—</td></tr>
+          <tr><th data-i18n="instances.detail_public_ip">公网 IP</th><td id="detail-public-ip" class="mono">—</td></tr>
+          <tr><th data-i18n="instances.detail_private_ip">内网 IP</th><td id="detail-private-ip" class="mono">—</td></tr>
           <tr><th>IPv6</th><td id="detail-ipv6" class="mono">—</td></tr>
-          <tr><th>可用域</th><td id="detail-ad">—</td></tr>
-          <tr><th>启动盘</th><td id="detail-boot-volume">—</td></tr>
-          <tr><th>创建时间</th><td id="detail-created">—</td></tr>
-          <tr><th>初始开机密码</th><td id="detail-root-password" class="mono">—</td></tr>
-          <tr><th>流量看门狗</th><td id="detail-watchdog">—</td></tr>
+          <tr><th data-i18n="instances.detail_ad">可用域</th><td id="detail-ad">—</td></tr>
+          <tr><th data-i18n="instances.detail_boot_volume">启动盘</th><td id="detail-boot-volume">—</td></tr>
+          <tr><th data-i18n="instances.detail_created">创建时间</th><td id="detail-created">—</td></tr>
+          <tr><th data-i18n="instances.detail_root_password">初始开机密码</th><td id="detail-root-password" class="mono">—</td></tr>
+          <tr><th data-i18n="instances.detail_watchdog">流量看门狗</th><td id="detail-watchdog">—</td></tr>
         </tbody>
       </table>
     </div>
     <div class="modal-foot">
       <button type="button" class="btn" id="detail-bind-domain-btn" hidden data-i18n="instances.bind_domain">🌐 绑定域名</button>
-      <button type="button" class="btn btn-primary" id="detail-bootbackup-btn" hidden>💾 引导卷备份</button>
-      <button type="button" class="btn" id="detail-bootswap-btn" hidden>💾 引导卷恢复</button>
-      <button type="button" class="btn" id="detail-bootbackup-del-btn" hidden>🗑️ 删除历史备份</button>
-      <button type="button" class="btn" id="detail-watchdog-btn" hidden>🛡️ 开启看门狗</button>
-      <button type="button" class="btn" id="detail-cpu-btn" hidden>🔄 重新检测 CPU</button>
-      <button type="button" class="btn btn-primary" data-close-modal="detail-modal">关闭</button>
+      <button type="button" class="btn btn-primary" id="detail-bootbackup-btn" hidden data-i18n="instances.bootbackup">💾 引导卷备份</button>
+      <button type="button" class="btn" id="detail-bootswap-btn" hidden data-i18n="instances.bootswap_btn">💾 引导卷恢复</button>
+      <button type="button" class="btn" id="detail-bootbackup-del-btn" hidden data-i18n="instances.bootbackup_del">🗑️ 删除历史备份</button>
+      <button type="button" class="btn" id="detail-watchdog-btn" hidden data-i18n="instances.watchdog_enable">🛡️ 开启看门狗</button>
+      <button type="button" class="btn" id="detail-cpu-btn" hidden data-i18n="instances.cpu_recheck">🔄 重新检测 CPU</button>
+      <button type="button" class="btn btn-primary" data-close-modal="detail-modal" data-i18n="common.close">关闭</button>
     </div>
   </div>
 </div>
@@ -312,11 +312,11 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="instances.bind_domain_title">绑定域名</span>
-      <button type="button" class="modal-close" data-close-modal="bind-domain-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="bind-domain-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <form id="bind-domain-form">
       <div class="modal-body">
-        <p>实例 <b id="bind-domain-instance"></b> · 公网 IP <b id="bind-domain-ip" class="mono"></b></p>
+        <p><span data-i18n="instances.rename_instance">实例</span> <b id="bind-domain-instance"></b> · <span data-i18n="instances.detail_public_ip">公网 IP</span> <b id="bind-domain-ip" class="mono"></b></p>
         <div class="form-group">
           <label for="bind-domain-zone" data-i18n="instances.bind_domain_zone">主域名</label>
           <select id="bind-domain-zone" required></select>
@@ -343,16 +343,16 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="instances.bootswap">引导卷恢复</span>
-      <button type="button" class="modal-close" data-close-modal="bootswap-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="bootswap-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <div class="modal-body">
-      <p>用备份替换实例 <b id="bootswap-name"></b> 的启动盘（停机换盘，原地恢复）。</p>
-      <p class="hint">流程：从备份创建新启动盘 → 停机 → 换盘 → 开机 → 删除旧盘。恢复成功后旧盘会自动删除，不留旧盘占额度；恢复后系统盘回到备份时的状态，备份之后的数据会丢失。</p>
-      <div id="bootswap-list">加载中…</div>
+      <p><span data-i18n="instances.bootswap_prefix">用备份替换实例</span> <b id="bootswap-name"></b><span data-i18n="instances.bootswap_suffix">的启动盘（停机换盘，原地恢复）。</span></p>
+      <p class="hint" data-i18n="instances.bootswap_flow">流程：从备份创建新启动盘 → 停机 → 换盘 → 开机 → 删除旧盘。恢复成功后旧盘会自动删除，不留旧盘占额度；恢复后系统盘回到备份时的状态，备份之后的数据会丢失。</p>
+      <div id="bootswap-list" data-i18n="instances.loading">加载中…</div>
     </div>
     <div class="modal-foot">
-      <button type="button" class="btn" data-close-modal="bootswap-modal">取消</button>
-      <button type="button" class="btn btn-danger" id="bootswap-confirm-btn" disabled>确认恢复</button>
+      <button type="button" class="btn" data-close-modal="bootswap-modal" data-i18n="common.cancel">取消</button>
+      <button type="button" class="btn btn-danger" id="bootswap-confirm-btn" disabled data-i18n="instances.bootswap_confirm">确认恢复</button>
     </div>
   </div>
 </div>
@@ -362,15 +362,15 @@
   <div class="modal-box">
     <div class="modal-head">
       <span data-i18n="instances.bootbackup_del">删除历史备份</span>
-      <button type="button" class="modal-close" data-close-modal="bootbackup-del-modal" aria-label="关闭">×</button>
+      <button type="button" class="modal-close" data-close-modal="bootbackup-del-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
     <div class="modal-body">
-      <p>实例 <b id="bootbackup-del-name"></b> 的启动盘备份，勾选后删除（删了无法再用它们恢复实例）。</p>
-      <div id="bootbackup-del-list">加载中…</div>
+      <p><span data-i18n="instances.rename_instance">实例</span> <b id="bootbackup-del-name"></b><span data-i18n="instances.bootbackup_del_suffix">的启动盘备份，勾选后删除（删了无法再用它们恢复实例）。</span></p>
+      <div id="bootbackup-del-list" data-i18n="instances.loading">加载中…</div>
     </div>
     <div class="modal-foot">
-      <button type="button" class="btn" data-close-modal="bootbackup-del-modal">取消</button>
-      <button type="button" class="btn btn-danger" id="bootbackup-del-confirm-btn" disabled>删除所选</button>
+      <button type="button" class="btn" data-close-modal="bootbackup-del-modal" data-i18n="common.cancel">取消</button>
+      <button type="button" class="btn btn-danger" id="bootbackup-del-confirm-btn" disabled data-i18n="instances.bootbackup_del_selected">删除所选</button>
     </div>
   </div>
 </div>

@@ -6,6 +6,8 @@
 (function () {
   "use strict";
   var MBot = window.MBot;
+  var I18n = window.MBotI18n;
+  function t(key, params) { return I18n ? I18n.t(key, params) : key; }
   var tasks = [];
   var expandedId = null;
   var pollTimer = null;
@@ -48,11 +50,11 @@
       var id = String(t.id);
       var expanded = expandedId === id;
       var cancelBtn = isRunning(t)
-        ? '<button type="button" class="btn btn-sm btn-danger" data-act="cancel">取消</button>'
+        ? '<button type="button" class="btn btn-sm btn-danger" data-act="cancel">' + t("common.cancel") + "</button>"
         : "";
       var deleteBtn = isRunning(t)
         ? ""
-        : '<button type="button" class="btn btn-sm btn-danger" data-act="delete">删除</button>';
+        : '<button type="button" class="btn btn-sm btn-danger" data-act="delete">' + t("tasks.delete") + "</button>";
       // Backend task fields: label (display text, e.g. "抢机：xxx" or shape + instance name) / kind (type; falls back to this when an old task has no label) / detail (description) / status (pending/running/done/failed/cancelled) / created_at (second-level timestamp). 后端任务字段：label（显示说明，如“抢机：xxx”或规格·实例名）/ kind（类型，旧任务无 label 时退回它）/ detail（说明）/ status（pending/running/done/failed/cancelled）/ created_at（秒级时间戳）。
       var sub = t.detail || t.display_name || "";
       var row =
@@ -66,7 +68,7 @@
         "</tr>";
       if (expanded) {
         row += '<tr class="task-detail-row"><td colspan="5">' +
-          '<pre class="task-logs" id="task-logs-' + esc(id) + '">加载日志中…</pre></td></tr>';
+          '<pre class="task-logs" id="task-logs-' + esc(id) + '">' + t("tasks.loading_logs") + "</pre></td></tr>";
       }
       return row;
     }).join("");
@@ -88,8 +90,8 @@
       }
     } catch (err) {
       document.getElementById("task-tbody").innerHTML =
-        '<tr><td colspan="5" style="text-align: center; color: var(--danger);">加载失败：' +
-        MBot.escapeHtml(err.message) + "</td></tr>";
+        '<tr><td colspan="5" style="text-align: center; color: var(--danger);">' +
+        t("tasks.load_failed", {error: MBot.escapeHtml(err.message)}) + "</td></tr>";
     }
   }
 
@@ -109,43 +111,43 @@
       } else if (task.message) {
         pre.textContent = task.message;
       } else {
-        pre.textContent = "暂无日志";
+        pre.textContent = t("tasks.no_logs");
       }
     } catch (err) {
-      pre.textContent = "日志加载失败：" + err.message;
+      pre.textContent = t("tasks.logs_failed", {error: err.message});
     }
   }
 
   async function cancelTask(id) {
     var ok = await MBot.confirmDialog(
-      "取消任务",
-      "<p>确定要取消这个任务吗？正在进行的抢机/创建会立即停止。</p>",
-      "确认取消", true
+      t("tasks.cancel_title"),
+      "<p>" + t("tasks.cancel_body") + "</p>",
+      t("tasks.cancel_confirm"), true
     );
     if (!ok) return;
     try {
       await MBot.api("/api/tasks/" + encodeURIComponent(id) + "/cancel", { method: "POST" });
-      MBot.toast("任务已取消", "success");
+      MBot.toast(t("tasks.cancelled"), "success");
       await loadTasks();
     } catch (err) {
-      MBot.toast("取消失败：" + err.message, "error");
+      MBot.toast(t("tasks.cancel_failed", {error: err.message}), "error");
     }
   }
 
   async function deleteTask(id) {
     var ok = await MBot.confirmDialog(
-      "删除任务",
-      "<p>确定要删除这个任务吗？任务记录和日志都会删掉，删了就找不回来了。</p>",
-      "确认删除", true
+      t("tasks.delete_title"),
+      "<p>" + t("tasks.delete_body") + "</p>",
+      t("tasks.delete_confirm"), true
     );
     if (!ok) return;
     try {
       await MBot.api("/api/tasks/" + encodeURIComponent(id), { method: "DELETE" });
-      MBot.toast("任务已删除", "success");
+      MBot.toast(t("tasks.deleted"), "success");
       if (expandedId === id) expandedId = null;
       await loadTasks();
     } catch (err) {
-      MBot.toast("删除失败：" + err.message, "error");
+      MBot.toast(t("tasks.delete_failed", {error: err.message}), "error");
     }
   }
 
@@ -155,25 +157,25 @@
   function renderPlans() {
     var tbody = document.getElementById("plan-tbody");
     if (plans.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">还没有抢机计划</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">' + t("tasks.no_plans") + "</td></tr>";
       return;
     }
     tbody.innerHTML = plans.map(function (p) {
       var esc = MBot.escapeHtml;
       var shape = (p.shape || "").replace("VM.Standard.", "");
       var badge = p.enabled
-        ? '<span class="badge badge-green">已启用</span>'
-        : '<span class="badge badge-gray">已停用</span>';
-      var toggleText = p.enabled ? "停用" : "启用";
+        ? '<span class="badge badge-green">' + t("tasks.plan_enabled") + "</span>"
+        : '<span class="badge badge-gray">' + t("tasks.plan_disabled") + "</span>";
+      var toggleText = p.enabled ? t("tasks.plan_disable") : t("tasks.plan_enable");
       return (
         '<tr data-plan-id="' + esc(p.id) + '">' +
           "<td><b>" + esc(p.id) + "</b></td>" +
           '<td><span class="mono">' + esc(p.cron) + "</span></td>" +
-          "<td>" + esc(shape) + "（" + esc(p.ocpus) + " 核 / " + esc(p.memory_gb) + "GB）</td>" +
+          "<td>" + esc(shape) + t("tasks.plan_shape_detail", {ocpus: p.ocpus, memory_gb: p.memory_gb}) + "</td>" +
           "<td>" + badge + "</td>" +
           '<td><div class="row-actions">' +
             '<button type="button" class="btn btn-sm" data-act="toggle">' + toggleText + "</button>" +
-            '<button type="button" class="btn btn-sm btn-danger" data-act="delete">删除</button>' +
+            '<button type="button" class="btn btn-sm btn-danger" data-act="delete">' + t("tasks.delete") + "</button>" +
           "</div></td>" +
         "</tr>"
       );
@@ -186,8 +188,8 @@
       plans = data.plans || [];
     } catch (err) {
       document.getElementById("plan-tbody").innerHTML =
-        '<tr><td colspan="5" style="text-align: center; color: var(--danger);">加载失败：' +
-        MBot.escapeHtml(err.message) + "</td></tr>";
+        '<tr><td colspan="5" style="text-align: center; color: var(--danger);">' +
+        t("tasks.load_failed", {error: MBot.escapeHtml(err.message)}) + "</td></tr>";
       return;
     }
     renderPlans();
@@ -199,26 +201,26 @@
         method: "POST",
         body: { enabled: enabled },
       });
-      MBot.toast(enabled ? "计划已启用" : "计划已停用", "success");
+      MBot.toast(enabled ? t("tasks.plan_enabled_toast") : t("tasks.plan_disabled_toast"), "success");
       await loadPlans();
     } catch (err) {
-      MBot.toast("操作失败：" + err.message, "error");
+      MBot.toast(t("tasks.op_failed", {error: err.message}), "error");
     }
   }
 
   async function deletePlan(id) {
     var ok = await MBot.confirmDialog(
-      "删除抢机计划",
-      "<p>确定要删除抢机计划 <b>" + MBot.escapeHtml(id) + "</b> 吗？之后不再按该计划定时抢机。</p>",
-      "确认删除", true
+      t("tasks.delete_plan_title"),
+      "<p>" + t("tasks.delete_plan_body", {id: MBot.escapeHtml(id)}) + "</p>",
+      t("tasks.delete_confirm"), true
     );
     if (!ok) return;
     try {
       await MBot.api("/api/plans/" + encodeURIComponent(id), { method: "DELETE" });
-      MBot.toast("计划已删除", "success");
+      MBot.toast(t("tasks.plan_deleted"), "success");
       await loadPlans();
     } catch (err) {
-      MBot.toast("删除失败：" + err.message, "error");
+      MBot.toast(t("tasks.delete_failed", {error: err.message}), "error");
     }
   }
 
@@ -226,6 +228,12 @@
     loadTasks();
     loadPlans();
     document.getElementById("btn-refresh-tasks").addEventListener("click", function () {
+      loadTasks();
+      loadPlans();
+    });
+
+    // Re-render dynamic text after a language switch (task rows, plan rows and toasts go through the i18n dictionary). 语言切换后重渲染动态文案（任务行、计划行走 i18n 字典）。
+    window.addEventListener("mbot-lang-change", function () {
       loadTasks();
       loadPlans();
     });
@@ -273,11 +281,11 @@
       var ocpus = parseInt(document.getElementById("plan-ocpus").value, 10);
       var memoryGb = parseInt(document.getElementById("plan-memory").value, 10);
       if (!cron) {
-        MBot.toast("请填写 cron 表达式", "error");
+        MBot.toast(t("tasks.cron_required"), "error");
         return;
       }
       if (!ocpus || ocpus < 1 || ocpus > 4 || !memoryGb || memoryGb < 1 || memoryGb > 24) {
-        MBot.toast("OCPU 需 1-4，内存需 1-24GB", "error");
+        MBot.toast(t("tasks.plan_range_error"), "error");
         return;
       }
       try {
@@ -285,13 +293,13 @@
           method: "POST",
           body: { cron: cron, shape: shape, ocpus: ocpus, memory_gb: memoryGb },
         });
-        MBot.toast("抢机计划已添加", "success");
+        MBot.toast(t("tasks.plan_added"), "success");
         document.getElementById("add-plan-form").reset();
         document.getElementById("plan-ocpus").value = 1;
         document.getElementById("plan-memory").value = 6;
         await loadPlans();
       } catch (err) {
-        MBot.toast("添加失败：" + err.message, "error");
+        MBot.toast(t("tasks.add_failed", {error: err.message}), "error");
       }
     });
   });

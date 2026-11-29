@@ -2,6 +2,8 @@
 (function () {
   "use strict";
   var MBot = window.MBot;
+  var I18n = window.MBotI18n;
+  function t(key, params) { return I18n ? I18n.t(key, params) : key; }
   var schedules = [];
 
   function renderSchedules() {
@@ -22,11 +24,11 @@
           "<td class=\"mono\">" + esc(s.cron) + "</td>" +
           "<td class=\"mono\" title=\"" + esc((s.targets || []).join("\n")) + "\">" + esc(targets) + "</td>" +
           "<td>" + (s.enabled
-            ? '<span class="badge badge-green">启用</span>'
-            : '<span class="badge badge-gray">停用</span>') + "</td>" +
+            ? '<span class="badge badge-green">' + esc(t("inspect.enabled")) + "</span>"
+            : '<span class="badge badge-gray">' + esc(t("inspect.disabled")) + "</span>") + "</td>" +
           '<td><div class="row-actions">' +
-            '<button type="button" class="btn btn-sm btn-primary" data-act="run">立即巡检</button>' +
-            '<button type="button" class="btn btn-sm btn-danger" data-act="delete">删除</button>' +
+            '<button type="button" class="btn btn-sm btn-primary" data-act="run">' + esc(t("inspect.run_now")) + "</button>" +
+            '<button type="button" class="btn btn-sm btn-danger" data-act="delete">' + esc(t("inspect.delete")) + "</button>" +
           "</div></td>" +
         "</tr>"
       );
@@ -36,7 +38,7 @@
   function renderReports(reports) {
     var tbody = document.getElementById("report-tbody");
     if (!reports || reports.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">暂无巡检报告</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">' + MBot.escapeHtml(t("inspect.no_reports")) + "</td></tr>";
       return;
     }
     tbody.innerHTML = reports.map(function (r) {
@@ -49,11 +51,11 @@
         "<tr>" +
           "<td class=\"mono\">" + esc(r.scheduleId || "—") + "</td>" +
           "<td>" + esc(r.startedAt ? MBot.formatTime(r.startedAt) : "—") + "</td>" +
-          "<td>" + instances.length + " 台（RUNNING " + running + "）</td>" +
-          "<td>" + (volumes.count || 0) + " 块 / " + (volumes.totalGB || 0) + " GB</td>" +
+          "<td>" + esc(t("inspect.instances_summary", { total: instances.length, running: running })) + "</td>" +
+          "<td>" + esc(t("inspect.volumes_summary", { count: volumes.count || 0, gb: volumes.totalGB || 0 })) + "</td>" +
           "<td>" + (r.ok
-            ? '<span class="badge badge-green">正常</span>'
-            : '<span class="badge badge-red" title="' + esc(errors) + '">有问题</span>') + "</td>" +
+            ? '<span class="badge badge-green">' + esc(t("inspect.result_ok")) + "</span>"
+            : '<span class="badge badge-red" title="' + esc(errors) + '">' + esc(t("inspect.result_issue")) + "</span>") + "</td>" +
         "</tr>"
       );
     }).join("");
@@ -66,20 +68,22 @@
       renderSchedules();
     } catch (err) {
       document.getElementById("inspect-tbody").innerHTML =
-        '<tr><td colspan="5" style="text-align: center; color: var(--danger);">加载失败：' +
-        MBot.escapeHtml(err.message) + "</td></tr>";
+        '<tr><td colspan="5" style="text-align: center; color: var(--danger);">' +
+        MBot.escapeHtml(t("inspect.load_failed", { error: err.message })) + "</td></tr>";
     }
     try {
       var rep = await MBot.api("/api/inspect-reports");
       renderReports(rep.reports || []);
     } catch (err) {
       document.getElementById("report-tbody").innerHTML =
-        '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">报告加载失败</td></tr>';
+        '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">' +
+        MBot.escapeHtml(t("inspect.reports_load_failed")) + "</td></tr>";
     }
   }
 
   document.addEventListener("DOMContentLoaded", function () {
     loadAll();
+    window.addEventListener("mbot-lang-change", function () { loadAll(); });
     document.getElementById("btn-refresh-inspect").addEventListener("click", loadAll);
 
     document.getElementById("inspect-form").addEventListener("submit", async function (e) {
@@ -87,7 +91,7 @@
       var cron = document.getElementById("inspect-cron").value.trim();
       var targetsRaw = document.getElementById("inspect-targets").value.trim();
       if (!cron || !targetsRaw) {
-        MBot.toast("cron 与目标实例都不能为空", "error");
+        MBot.toast(t("inspect.cron_targets_required"), "error");
         return;
       }
       var targets = targetsRaw.split(",").map(function (t) { return t.trim(); })
@@ -97,11 +101,11 @@
           method: "POST",
           body: { cron: cron, targets: targets, enabled: true },
         });
-        MBot.toast("巡检计划已添加", "success");
+        MBot.toast(t("inspect.schedule_added"), "success");
         document.getElementById("inspect-cron").value = "";
         await loadAll();
       } catch (err) {
-        MBot.toast("添加失败：" + err.message, "error");
+        MBot.toast(t("inspect.add_failed", { error: err.message }), "error");
       }
     });
 
@@ -114,22 +118,22 @@
       if (act === "run") {
         try {
           await MBot.api("/api/inspect-schedules/" + encodeURIComponent(id) + "/run", { method: "POST" });
-          MBot.toast("巡检已提交，稍后刷新看报告", "success");
+          MBot.toast(t("inspect.run_submitted"), "success");
           setTimeout(loadAll, 3000);
         } catch (err) {
-          MBot.toast("提交巡检失败：" + err.message, "error");
+          MBot.toast(t("inspect.run_failed", { error: err.message }), "error");
         }
       } else if (act === "delete") {
         var ok = await MBot.confirmDialog(
-          "删除巡检计划", "确认删除计划 <b>" + MBot.escapeHtml(id) + "</b> 吗？此后不再定时巡检。",
-          "确认删除", true);
+          t("inspect.delete_title"), t("inspect.delete_confirm", { id: MBot.escapeHtml(id) }),
+          t("inspect.confirm_delete"), true);
         if (!ok) return;
         try {
           await MBot.api("/api/inspect-schedules/" + encodeURIComponent(id), { method: "DELETE" });
-          MBot.toast("巡检计划已删除", "success");
+          MBot.toast(t("inspect.schedule_deleted"), "success");
           await loadAll();
         } catch (err) {
-          MBot.toast("删除失败：" + err.message, "error");
+          MBot.toast(t("inspect.delete_failed", { error: err.message }), "error");
         }
       }
     });

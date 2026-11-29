@@ -38,17 +38,17 @@
   <div class="login-card">
     {# Language switch: the login page has no top bar, so it has its own switcher entry here, sharing the same i18n.js logic and localStorage key as the top-bar #lang-select. 语言切换：登录页没有顶栏，页内放一个切换入口，与顶栏 #lang-select 共用 i18n.js 同一套逻辑与 localStorage 键。 #}
     <div style="display: flex; justify-content: flex-end; margin-bottom: 8px;">
-      <select id="login-lang-select" title="语言" aria-label="语言" style="width: auto; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; border-radius: 8px; padding: 4px 8px;">
+      <select id="login-lang-select" data-i18n-title="app.language" data-i18n-aria="app.language" title="语言" aria-label="语言" style="width: auto; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; border-radius: 8px; padding: 4px 8px;">
         <option value="zh-CN" selected>简体中文</option>
         <option value="en">English</option>
         <option value="auto" data-i18n="app.language_follow">跟随浏览器语言</option>
       </select>
     </div>
-    <h1 class="login-title">M_Bot Oracle开源管理面板</h1>
+    <h1 class="login-title" data-i18n="login.title">M_Bot Oracle开源管理面板</h1>
     <p class="login-subtitle" data-i18n="login.subtitle">登录到你的账号</p>
     {% if demo_mode %}
     {# Demo mode hint: the demo login account is shown only when MBOT_DEMO_MODE=1. 演示模式提示：仅 MBOT_DEMO_MODE=1 时显示演示登录账号。 #}
-    <p style="margin: 12px 0 0; padding: 10px 12px; border: 1px dashed rgba(255,255,255,0.4); border-radius: 8px; font-size: 14px; text-align: left; color: #fff; background: rgba(255,255,255,0.08);">演示模式：数据为模拟数据，不连接真实云账号。<br>演示账号：<b>demo</b> / <b>demo</b>（管理员账号仍可用）</p>
+    <p style="margin: 12px 0 0; padding: 10px 12px; border: 1px dashed rgba(255,255,255,0.4); border-radius: 8px; font-size: 14px; text-align: left; color: #fff; background: rgba(255,255,255,0.08);"><span data-i18n="login.demo_hint">演示模式：数据为模拟数据，不连接真实云账号。</span><br><span data-i18n="login.demo_account">演示账号：</span><b>demo</b> / <b>demo</b><span data-i18n="login.demo_admin">（管理员账号仍可用）</span></p>
     {% endif %}
 
     <div class="login-tabs" role="tablist">
@@ -58,7 +58,7 @@
 
     <div class="login-error" id="login-error" hidden></div>
     <div class="login-error" id="lockout-info" hidden>
-      登录尝试过多，账号已锁定，剩余 <span id="lockout-countdown">--:--</span> 后可重试。
+      <span data-i18n="login.lockout_prefix">登录尝试过多，账号已锁定，剩余</span> <span id="lockout-countdown">--:--</span><span data-i18n="login.lockout_suffix">后可重试。</span>
     </div>
 
     <form id="login-form" autocomplete="off">
@@ -75,7 +75,7 @@
         <div class="uv-field uv-field-captcha">
           <input type="text" id="captcha-answer" name="captcha_answer" placeholder=" " autocomplete="off" maxlength="10">
           <label for="captcha-answer" data-i18n="login.captcha">图形验证码</label>
-          <img id="captcha-image" alt="图形验证码，点击刷新" title="点击刷新验证码">
+          <img id="captcha-image" alt="图形验证码，点击刷新" data-i18n-title="login.captcha_refresh" title="点击刷新验证码">
         </div>
       </div>
       <div class="login-row">

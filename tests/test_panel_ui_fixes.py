@@ -351,6 +351,94 @@ class TestCardRootPassword(unittest.TestCase):
         self.assertIn("未保存", grid)
         self.assertEqual(op_value(run, "errors"), [])
 
+    def test_card_edit_button_present_when_saved_and_when_not_saved(self):
+        # Saved password: edit button (modify). No password saved: edit
+        # button (fill in). 已存密码有编辑按钮（修改），未存也有（补填）。
+        for response, label in (
+                ({"ok": True, "root_password": "pw-test-123"}, "saved"),
+                ({"__status": 404,
+                  "__body": {"ok": False,
+                             "error": "该实例未保存初始开机密码"}}, "not-saved")):
+            with self.subTest(label):
+                run = run_scenario({
+                    "page": "instances",
+                    "fetch": self._fetch(response),
+                    "steps": [{"op": "domContentLoaded"},
+                              {"op": "wait", "ms": 600},
+                              {"op": "read", "id": "instance-grid",
+                               "prop": "innerHTML"},
+                              {"op": "errors"}],
+                })
+                grid = op_value(run, "read")
+                self.assertIn('data-act="edit-password"', grid)
+                self.assertEqual(op_value(run, "errors"), [])
+
+    def test_card_edit_shows_input_and_cancel_restores(self):
+        run = run_scenario({
+            "page": "instances",
+            "fetch": self._fetch({"ok": True,
+                                  "root_password": "pw-test-123"}),
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 600},
+                      {"op": "tbodyClick", "tbody": "instance-grid",
+                       "act": "edit-password", "rowId": RUNNING_ID,
+                       "rowAttr": "data-instance-id"},
+                      {"op": "wait", "ms": 50},
+                      {"op": "read", "id": "instance-grid",
+                       "prop": "innerHTML"},
+                      {"op": "tbodyClick", "tbody": "instance-grid",
+                       "act": "cancel-password", "rowId": RUNNING_ID,
+                       "rowAttr": "data-instance-id"},
+                      {"op": "wait", "ms": 50},
+                      {"op": "read", "id": "instance-grid",
+                       "prop": "innerHTML"},
+                      {"op": "errors"}],
+        })
+        edited = op_value(run, "read", 0)
+        # Editing shows an input + save/cancel; the real password is never
+        # in the DOM (the input is never prefilled with it).
+        # 点编辑后格子变输入框 + 保存/取消；真密码绝不进 DOM（输入框不预填）。
+        self.assertIn('data-password-input="ocid1.instance.oc1..testrunning"',
+                      edited)
+        self.assertIn("保存", edited)
+        self.assertIn("取消", edited)
+        self.assertNotIn("pw-test-123", edited)
+        # Cancel restores the masked display + edit button.
+        # 点取消回到掩码显示 + 编辑按钮。
+        restored = op_value(run, "read", 1)
+        self.assertIn("••••••••", restored)
+        self.assertIn('data-act="edit-password"', restored)
+        self.assertEqual(op_value(run, "errors"), [])
+
+    def test_card_save_empty_shows_error_and_posts_nothing(self):
+        run = run_scenario({
+            "page": "instances",
+            "fetch": self._fetch({"__status": 404,
+                                  "__body": {"ok": False,
+                                             "error": "该实例未保存初始开机密码"}}),
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 600},
+                      {"op": "tbodyClick", "tbody": "instance-grid",
+                       "act": "edit-password", "rowId": RUNNING_ID,
+                       "rowAttr": "data-instance-id"},
+                      {"op": "wait", "ms": 50},
+                      {"op": "tbodyClick", "tbody": "instance-grid",
+                       "act": "save-password", "rowId": RUNNING_ID,
+                       "rowAttr": "data-instance-id"},
+                      {"op": "wait", "ms": 50},
+                      {"op": "toasts"},
+                      {"op": "fetchCalls"},
+                      {"op": "errors"}],
+        })
+        # Empty password is rejected in the UI; no POST is sent.
+        # 空密码在前端就被拦住，不发 POST。
+        toasts = op_value(run, "toasts")
+        self.assertTrue(any("密码不能为空" in (t.get("text") or "")
+                            for t in toasts),
+                        toasts)
+        self.assertEqual(fetch_calls(run, "POST", "/password"), [])
+        self.assertEqual(op_value(run, "errors"), [])
+
 
 class TestBug4BackupButton(unittest.TestCase):
     """Bug 4：启动卷“备份”按钮点了没反应（findVolume 只认 id，不认 volumeId）。"""

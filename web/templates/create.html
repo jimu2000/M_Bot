@@ -16,25 +16,25 @@
       <h2 class="card-title" data-i18n="create.basic">🖥️ 基础配置</h2>
       <div class="card-body">
         <div class="form-group">
-          <label for="profile">账号 / 区域</label>
+          <label for="profile" data-i18n="create.profile_region">账号 / 区域</label>
           {# Profile dropdown: filled dynamically by create.js from GET /api/profiles. Profile 下拉：由 create.js 从 GET /api/profiles 动态填充。 #}
           <select id="profile"></select>
-          <p class="hint">镜像、子网、可用域须与所选账号的区域一致；切换账号或区域后可用域与子网自动重新填充。</p>
+          <p class="hint" data-i18n="create.profile_hint">镜像、子网、可用域须与所选账号的区域一致；切换账号或区域后可用域与子网自动重新填充。</p>
         </div>
         {# Second-level region dropdown: only shown for multi-region accounts (hidden for single-region accounts). 二级区域下拉：多区订阅的账号才显示（单区账号隐藏）。 #}
         <div class="form-group" id="region-wrap" hidden>
-          <label for="region-select">工作区域</label>
+          <label for="region-select" data-i18n="create.region">工作区域</label>
           <select id="region-select"></select>
         </div>
         <div class="form-group">
-          <label for="display-name">实例名称</label>
-          <input type="text" id="display-name" placeholder="留空则自动生成">
+          <label for="display-name" data-i18n="create.display_name">实例名称</label>
+          <input type="text" id="display-name" placeholder="留空则自动生成" data-i18n-placeholder="create.display_name_ph">
         </div>
         <div class="form-group">
           <label for="shape">Shape</label>
           <select id="shape">
-            <option value="VM.Standard.A1.Flex" selected>VM.Standard.A1.Flex (ARM，免费额度：1-4 OCPU，1-24 GB)</option>
-            <option value="VM.Standard.E2.1.Micro">VM.Standard.E2.1.Micro (AMD，固定 1 OCPU / 1 GB)</option>
+            <option value="VM.Standard.A1.Flex" selected data-i18n="create.shape_a1">VM.Standard.A1.Flex (ARM，免费额度：1-4 OCPU，1-24 GB)</option>
+            <option value="VM.Standard.E2.1.Micro" data-i18n="create.shape_e2">VM.Standard.E2.1.Micro (AMD，固定 1 OCPU / 1 GB)</option>
           </select>
         </div>
         <div class="form-row">
@@ -43,14 +43,14 @@
             <input type="number" id="ocpus" value="2" min="1" max="4" step="1" required>
           </div>
           <div class="form-group">
-            <label for="memory-gb">内存 (GB) (1-24)</label>
+            <label for="memory-gb" data-i18n="create.memory">内存 (GB) (1-24)</label>
             <input type="number" id="memory-gb" value="12" min="1" max="24" step="1" required>
           </div>
         </div>
-        <p class="hint" id="e2-hint" hidden style="color: var(--text-muted); font-size: 12px;">
+        <p class="hint" id="e2-hint" hidden style="color: var(--text-muted); font-size: 12px;" data-i18n="create.e2_hint">
           E2.1.Micro 是固定规格：1 OCPU / 1 GB 内存，OCPU 与内存不可修改。
         </p>
-        <p class="hint" style="color: var(--text-muted); font-size: 12px;">
+        <p class="hint" style="color: var(--text-muted); font-size: 12px;" data-i18n="create.a1_hint">
           A1 按所填 OCPU / 内存创建（--shape-config）；免费额度内 A1 单台上限为 4 核 / 24GB，超过会产生费用。E2 是固定规格，OCPU / 内存仅用于配额预检。
         </p>
       </div>
@@ -61,29 +61,29 @@
       <h2 class="card-title" data-i18n="create.system">⚙️ 系统配置</h2>
       <div class="card-body">
         <div class="form-group">
-          <label for="image-id">镜像</label>
+          <label for="image-id" data-i18n="create.image">镜像</label>
           <select id="image-id">
-            <option value="ocid1.image.oc1..xxxxxxxx-aarch64" data-arch="aarch64" selected>
+            <option value="ocid1.image.oc1..xxxxxxxx-aarch64" data-arch="aarch64" selected data-i18n="create.image_arm">
               Canonical-Ubuntu-24.04-aarch64（ARM）
             </option>
-            <option value="ocid1.image.oc1..xxxxxxxx-x86" data-arch="x86_64">
+            <option value="ocid1.image.oc1..xxxxxxxx-x86" data-arch="x86_64" data-i18n="create.image_amd">
               Canonical-Ubuntu-24.04-x86_64（AMD）
             </option>
           </select>
-          <p class="hint">系统镜像按所选架构自动选择（Ubuntu 24.04）。</p>
+          <p class="hint" data-i18n="create.image_hint">系统镜像按所选架构自动选择（Ubuntu 24.04）。</p>
         </div>
         <div class="form-group">
-          <label for="image-id-custom">自定义镜像 OCID（可选）</label>
-          <input type="text" id="image-id-custom" placeholder="填了优先于上方下拉（跨区域创建时填该区域的镜像 OCID）">
+          <label for="image-id-custom" data-i18n="create.image_custom">自定义镜像 OCID（可选）</label>
+          <input type="text" id="image-id-custom" placeholder="填了优先于上方下拉（跨区域创建时填该区域的镜像 OCID）" data-i18n-placeholder="create.image_custom_ph">
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label for="disk-gb">硬盘大小 (GB)</label>
+            <label for="disk-gb" data-i18n="create.disk">硬盘大小 (GB)</label>
             <input type="number" id="disk-gb" value="47" min="47" max="200" step="1" required>
-            <small>47 为镜像默认大小；显式指定请输入 50–200。</small>
+            <small data-i18n="create.disk_hint">47 为镜像默认大小；显式指定请输入 50–200。</small>
           </div>
           <div class="form-group">
-            <label for="count">数量</label>
+            <label for="count" data-i18n="create.count">数量</label>
             <input type="number" id="count" value="1" disabled>
           </div>
         </div>
@@ -95,7 +95,7 @@
       <h2 class="card-title" data-i18n="create.network">🛡️ 网络与安全</h2>
       <div class="card-body">
         <div class="form-row" style="margin-bottom: 14px;">
-          <label class="switch">
+          <label class="switch" data-i18n="create.public_ip">
             <input type="checkbox" id="public-ip" checked>
             <span class="switch-track"></span> 公网 IP
           </label>
@@ -105,32 +105,32 @@
           </label>
         </div>
         <div class="form-group">
-          <label for="availability-domain">可用域（Availability Domain）</label>
-          <input type="text" id="availability-domain" placeholder="例如：XXXX:AP-SINGAPORE-1-AD-1" required>
+          <label for="availability-domain" data-i18n="create.ad">可用域（Availability Domain）</label>
+          <input type="text" id="availability-domain" placeholder="例如：XXXX:AP-SINGAPORE-1-AD-1" data-i18n-placeholder="create.ad_ph" required>
         </div>
         <div class="form-group">
-          <label for="subnet-id">子网 OCID</label>
+          <label for="subnet-id" data-i18n="create.subnet">子网 OCID</label>
           <input type="text" id="subnet-id" placeholder="ocid1.subnet.oc1..xxxxxxxx" required>
-          <p class="hint">可用域与子网按所选账号自动填充（来自部署配置），也可以手动修改。</p>
+          <p class="hint" data-i18n="create.subnet_hint">可用域与子网按所选账号自动填充（来自部署配置），也可以手动修改。</p>
         </div>
         <div class="form-group">
-          <label for="ssh-keys-file">SSH 公钥文件路径（面板服务器上的路径，可选）</label>
-          <input type="text" id="ssh-keys-file" placeholder="留空表示不用 SSH 公钥">
-          <p class="hint">服务器上已有公钥文件时自动填入；没有时留空即可（root 密码登录已默认开启）。后端直接把该文件传给 OCI CLI（--ssh-authorized-keys-file），不要粘贴公钥内容。</p>
+          <label for="ssh-keys-file" data-i18n="create.ssh_keys">SSH 公钥文件路径（面板服务器上的路径，可选）</label>
+          <input type="text" id="ssh-keys-file" placeholder="留空表示不用 SSH 公钥" data-i18n-placeholder="create.ssh_keys_ph">
+          <p class="hint" data-i18n="create.ssh_keys_hint">服务器上已有公钥文件时自动填入；没有时留空即可（root 密码登录已默认开启）。后端直接把该文件传给 OCI CLI（--ssh-authorized-keys-file），不要粘贴公钥内容。</p>
         </div>
         <div class="form-row" style="margin-bottom: 14px;">
-          <label class="switch">
+          <label class="switch" data-i18n="create.root_login">
             <input type="checkbox" id="root-login" checked>
             <span class="switch-track"></span> root 登录（cloud-init 设 root 密码）
           </label>
         </div>
         <div class="form-group" id="root-password-group">
-          <label for="root-password">root 密码（默认随机 UUID，创建成功后也会随通知推送）</label>
+          <label for="root-password" data-i18n="create.root_password">root 密码（默认随机 UUID，创建成功后也会随通知推送）</label>
           <div style="display: flex; gap: 8px;">
-            <input type="text" id="root-password" placeholder="留空由后端生成" style="flex: 1;" autocomplete="off" spellcheck="false">
-            <button type="button" class="btn" id="btn-regen-password">重新生成</button>
+            <input type="text" id="root-password" placeholder="留空由后端生成" data-i18n-placeholder="create.root_password_ph" style="flex: 1;" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn" id="btn-regen-password" data-i18n="create.regen_password">重新生成</button>
           </div>
-          <p class="hint">只含小写十六进制字符（32 位），可直接用于 cloud-init。提交后只显示一次，请记下；抢机成功后也会在 Telegram / Bark 通知里带上。</p>
+          <p class="hint" data-i18n="create.root_password_hint">只含小写十六进制字符（32 位），可直接用于 cloud-init。提交后只显示一次，请记下；抢机成功后也会在 Telegram / Bark 通知里带上。</p>
         </div>
       </div>
     </section>
@@ -141,11 +141,11 @@
       <div class="card-body">
         <div class="form-row">
           <div class="form-group">
-            <label for="min-delay">最小延迟（秒）</label>
+            <label for="min-delay" data-i18n="create.min_delay">最小延迟（秒）</label>
             <input type="number" id="min-delay" value="20" min="0" step="1">
           </div>
           <div class="form-group">
-            <label for="max-delay">最大延迟（秒）</label>
+            <label for="max-delay" data-i18n="create.max_delay">最大延迟（秒）</label>
             <input type="number" id="max-delay" value="50" min="0" step="1">
           </div>
         </div>
@@ -158,8 +158,8 @@
           <p class="hint" data-i18n="create.target_cpu_hint">只抢 7J13：抢到后先核对 CPU 型号，不符合的自动释放并继续抢；什么 CPU 都可以：抢到就留。</p>
         </div>
         <div class="form-group">
-          <label for="startup-script">启动脚本</label>
-          <textarea id="startup-script" rows="4" placeholder="可选：实例首次启动时执行的 cloud-init 脚本（bash）"></textarea>
+          <label for="startup-script" data-i18n="create.startup_script">启动脚本</label>
+          <textarea id="startup-script" rows="4" placeholder="可选：实例首次启动时执行的 cloud-init 脚本（bash）" data-i18n-placeholder="create.startup_script_ph"></textarea>
         </div>
         <div class="form-row" style="margin-bottom: 14px;">
           <label class="switch" data-i18n="create.dd">
@@ -178,16 +178,16 @@
     <div class="card-body">
       <div class="preset-grid" id="preset-grid">
         <div class="preset-card" data-shape="VM.Standard.E2.1.Micro" data-ocpus="1" data-memory="1" data-arch="x86_64" data-disk="47" tabindex="0" role="button">
-          <b>AMD 微型</b>
-          <span>AMD，1 OCPU，1 GB，Ubuntu</span>
+          <b data-i18n="create.preset_amd">AMD 微型</b>
+          <span data-i18n="create.preset_amd_desc">AMD，1 OCPU，1 GB，Ubuntu</span>
         </div>
         <div class="preset-card" data-shape="VM.Standard.A1.Flex" data-ocpus="2" data-memory="12" data-arch="aarch64" data-disk="47" tabindex="0" role="button">
           <b>ARM A1 2C/12G</b>
-          <span>ARM，2 OCPU，12 GB，Ubuntu</span>
+          <span data-i18n="create.preset_a1_2c_desc">ARM，2 OCPU，12 GB，Ubuntu</span>
         </div>
         <div class="preset-card" data-shape="VM.Standard.A1.Flex" data-ocpus="4" data-memory="24" data-arch="aarch64" data-disk="47" tabindex="0" role="button">
           <b>ARM A1 4C/24G</b>
-          <span>ARM，4 OCPU，24 GB，Ubuntu</span>
+          <span data-i18n="create.preset_a1_4c_desc">ARM，4 OCPU，24 GB，Ubuntu</span>
         </div>
       </div>
     </div>

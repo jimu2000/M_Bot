@@ -15,8 +15,8 @@ from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from oci.client import (OCIClient, OutOfCapacityError, QuotaExceededError,
-                        RateLimitError)
+from oci.client import (OCIClient, OCIError, OutOfCapacityError,
+                        QuotaExceededError, RateLimitError)
 from oci.grabber import (BACKOFF_INITIAL, CREATE_INTERVAL, CREATE_JITTER,
                          Grabber)
 
@@ -79,6 +79,11 @@ def _mock_launch_cli(launch_results=None, instances=None,
         [] if instances is None else instances)
     cli.sdk_get_instance.return_value = {"lifecycle-state": instance_state}
     cli.sdk_list_vnics.return_value = []
+    # Default quota check: exhausted (available=0), so existing quota tests keep the old stop-at-once behavior; transient tests override this. 默认配额核实结果：已用完（可用 0），已有配额测试保持旧的“立即停抢”行为；误报测试再改写它。
+    cli.sdk_get_resource_availability.return_value = {"available": 0,
+                                                      "used": 2}
+    # Default storage check: no boot volumes, so 200GB free cap is fully free. 默认硬盘核实：没有启动盘，200GB 免费额度全空。
+    cli.sdk_list_boot_volumes.return_value = []
     return cli
 
 
@@ -234,6 +239,194 @@ class TestRun(unittest.TestCase):
         launch_calls = [c for c in cli.run_text.call_args_list
                         if "launch" in c.args[0]]
         self.assertEqual(len(launch_calls), 1)
+
+
+class TestQuotaVerification(unittest.TestCase):
+    """LimitExceeded 先核实再停抢（2026-11-28 新加坡 E2 误报实测：
+    launch 报 standard-e2-micro-core-count 超限，但 Limits API 当时
+    显示可用 2、已用 0，一次误报不应停掉整轮抢机）。"""
+
+    def _quota_events(self, on_event):
+        return [c for c in on_event.call_args_list
+                if c.args and c.args[0] == "quota"]
+
+    def _launch_calls(self, cli):
+        return [c for c in cli.run_text.call_args_list
+                if "launch" in c.args[0]]
+
+    @patch("oci.grabber.time.sleep")
+    def test_transient_quota_with_room_keeps_grabbing(self, mock_sleep):
+        cli = _mock_launch_cli(launch_results=[
+            QuotaExceededError("LimitExceeded"),
+            QuotaExceededError("LimitExceeded"),
+            FAKE_INSTANCE_A])
+        cli.sdk_get_resource_availability.return_value = {"available": 2,
+                                                          "used": 0}
+        on_event = MagicMock()
+        grabber = _make_grabber(cli=cli, on_event=on_event)
+        result = grabber.run()
+        self.assertEqual(result.instance_id, FAKE_INSTANCE_A)
+        self.assertEqual(result.attempts, 3)
+        self.assertEqual(self._quota_events(on_event), [])
+        self.assertEqual(len(self._launch_calls(cli)), 3)
+
+    @patch("oci.grabber.time.sleep")
+    def test_transient_quota_stops_after_max(self, mock_sleep):
+        cli = _mock_launch_cli(
+            launch_results=[QuotaExceededError("LimitExceeded")] * 4)
+        cli.sdk_get_resource_availability.return_value = {"available": 2,
+                                                          "used": 0}
+        on_event = MagicMock()
+        grabber = _make_grabber(cli=cli, on_event=on_event)
+        with self.assertRaises(QuotaExceededError):
+            grabber.run()
+        self.assertEqual(len(self._launch_calls(cli)), 4)
+        self.assertEqual(len(self._quota_events(on_event)), 1)
+
+    @patch("oci.grabber.time.sleep")
+    def test_quota_exhausted_stops_at_once(self, mock_sleep):
+        cli = _mock_launch_cli(
+            launch_results=[QuotaExceededError("LimitExceeded")])
+        # 默认 mock 就是 available=0（已用完），直接停抢，只 launch 一次。
+        on_event = MagicMock()
+        grabber = _make_grabber(cli=cli, on_event=on_event)
+        with self.assertRaises(QuotaExceededError):
+            grabber.run()
+        self.assertEqual(len(self._launch_calls(cli)), 1)
+        self.assertEqual(len(self._quota_events(on_event)), 1)
+
+    @patch("oci.grabber.time.sleep")
+    def test_quota_check_failure_stops_at_once(self, mock_sleep):
+        cli = _mock_launch_cli(
+            launch_results=[QuotaExceededError("LimitExceeded")])
+        cli.sdk_get_resource_availability.side_effect = OCIError(
+            "Limits API 不通")
+        on_event = MagicMock()
+        grabber = _make_grabber(cli=cli, on_event=on_event)
+        with self.assertRaises(QuotaExceededError):
+            grabber.run()
+        self.assertEqual(len(self._launch_calls(cli)), 1)
+        self.assertEqual(len(self._quota_events(on_event)), 1)
+
+    @patch("oci.grabber.time.sleep")
+    def test_transient_counter_resets_after_out_of_capacity(
+            self, mock_sleep):
+        cli = _mock_launch_cli(launch_results=[
+            QuotaExceededError("LimitExceeded"),
+            OutOfCapacityError("Out of host capacity"),
+            QuotaExceededError("LimitExceeded"),
+            QuotaExceededError("LimitExceeded"),
+            QuotaExceededError("LimitExceeded"),
+            FAKE_INSTANCE_A])
+        cli.sdk_get_resource_availability.return_value = {"available": 2,
+                                                          "used": 0}
+        on_event = MagicMock()
+        grabber = _make_grabber(cli=cli, on_event=on_event)
+        result = grabber.run()
+        self.assertEqual(result.instance_id, FAKE_INSTANCE_A)
+        self.assertEqual(result.attempts, 6)
+        self.assertEqual(self._quota_events(on_event), [])
+
+    def _quota_message(self, on_event):
+        quota = self._quota_events(on_event)
+        self.assertEqual(len(quota), 1)
+        return quota[0].args[1]
+
+    def _avail_by_limit(self, table):
+        """按配额名返回不同余量的 Limits mock（A1 要分核数/内存两项核实）。"""
+        def _dispatch(service, limit_name, compartment_id,
+                      availability_domain):
+            return table[limit_name]
+        return _dispatch
+
+    def _boot_volumes(self, *sizes):
+        """造启动盘列表：每项 (大小 GB, 状态)，默认 AVAILABLE。"""
+        return [{"lifecycle-state": state, "size-in-gbs": size,
+                 "id": f"ocid1.bootvolume.oc1..{i}",
+                 "display-name": f"boot-{i}"}
+                for i, (size, state) in enumerate(sizes)]
+
+    @patch("oci.grabber.time.sleep")
+    def test_a1_all_room_keeps_grabbing(self, mock_sleep):
+        cli = _mock_launch_cli(launch_results=[
+            QuotaExceededError("LimitExceeded"), FAKE_INSTANCE_A])
+        cli.sdk_get_resource_availability.side_effect = (
+            self._avail_by_limit({
+                "standard-a1-core-count": {"available": 10, "used": 3},
+                "standard-a1-memory-count": {"available": 100,
+                                             "used": 13}}))
+        on_event = MagicMock()
+        grabber = _make_grabber(cli=cli, on_event=on_event,
+                                shape="VM.Standard.A1.Flex",
+                                ocpus=2, memory_gb=12)
+        result = grabber.run()
+        self.assertEqual(result.instance_id, FAKE_INSTANCE_A)
+        self.assertEqual(result.attempts, 2)
+        self.assertEqual(self._quota_events(on_event), [])
+
+    @patch("oci.grabber.time.sleep")
+    def test_a1_memory_exhausted_stops_at_once(self, mock_sleep):
+        cli = _mock_launch_cli(
+            launch_results=[QuotaExceededError("LimitExceeded")])
+        cli.sdk_get_resource_availability.side_effect = (
+            self._avail_by_limit({
+                "standard-a1-core-count": {"available": 10, "used": 3},
+                "standard-a1-memory-count": {"available": 0,
+                                             "used": 24}}))
+        on_event = MagicMock()
+        grabber = _make_grabber(cli=cli, on_event=on_event,
+                                shape="VM.Standard.A1.Flex",
+                                ocpus=2, memory_gb=12)
+        with self.assertRaises(QuotaExceededError):
+            grabber.run()
+        self.assertEqual(len(self._launch_calls(cli)), 1)
+        self.assertIn("standard-a1-memory-count",
+                      self._quota_message(on_event))
+
+    @patch("oci.grabber.time.sleep")
+    def test_e2_storage_full_stops_at_once(self, mock_sleep):
+        cli = _mock_launch_cli(
+            launch_results=[QuotaExceededError("LimitExceeded")])
+        cli.sdk_get_resource_availability.return_value = {"available": 2,
+                                                          "used": 0}
+        # 已用 190GB，只剩 10GB，不够新启动盘 47GB；已终止的 47GB 盘不占额度。
+        cli.sdk_list_boot_volumes.return_value = self._boot_volumes(
+            (190, "AVAILABLE"), (47, "TERMINATED"))
+        on_event = MagicMock()
+        grabber = _make_grabber(cli=cli, on_event=on_event)
+        with self.assertRaises(QuotaExceededError):
+            grabber.run()
+        self.assertEqual(len(self._launch_calls(cli)), 1)
+        self.assertIn("硬盘余量不足", self._quota_message(on_event))
+
+    @patch("oci.grabber.time.sleep")
+    def test_e2_storage_exactly_enough_keeps_grabbing(self, mock_sleep):
+        cli = _mock_launch_cli(launch_results=[
+            QuotaExceededError("LimitExceeded"), FAKE_INSTANCE_A])
+        cli.sdk_get_resource_availability.return_value = {"available": 2,
+                                                          "used": 0}
+        # 已用 153GB，余 47GB，刚好够新启动盘 47GB（余量 == 需要量算有余量）。
+        cli.sdk_list_boot_volumes.return_value = self._boot_volumes(
+            (153, "AVAILABLE"))
+        on_event = MagicMock()
+        grabber = _make_grabber(cli=cli, on_event=on_event)
+        result = grabber.run()
+        self.assertEqual(result.instance_id, FAKE_INSTANCE_A)
+        self.assertEqual(self._quota_events(on_event), [])
+
+    @patch("oci.grabber.time.sleep")
+    def test_unknown_shape_stops_at_once(self, mock_sleep):
+        cli = _mock_launch_cli(
+            launch_results=[QuotaExceededError("LimitExceeded")])
+        cli.sdk_get_resource_availability.return_value = {"available": 99,
+                                                          "used": 0}
+        on_event = MagicMock()
+        grabber = _make_grabber(cli=cli, on_event=on_event,
+                                shape="VM.Standard.E3.Flex")
+        with self.assertRaises(QuotaExceededError):
+            grabber.run()
+        self.assertEqual(len(self._launch_calls(cli)), 1)
+        self.assertIn("无法核实配额", self._quota_message(on_event))
 
     @patch("oci.grabber.time.sleep")
     def test_wrong_cpu_terminates_and_continues(self, mock_sleep):

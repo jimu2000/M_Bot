@@ -13,16 +13,31 @@ CPU 使用率与网络速率需要两次采样，中间间隔 SAMPLE_INTERVAL �
 
 import os
 import shutil
+import subprocess
+import threading
 import time
 
 from fastapi import APIRouter, Depends
 
-from web.deps import get_current_user
+from web import config
+from web.deps import error_response, get_current_user
 
 router = APIRouter()
 
 # Interval (seconds) between the two samples. 两次采样之间的间隔（秒）。
 SAMPLE_INTERVAL = 0.1
+
+# systemd 单元目录（面板与机器人的服务名由此探测；测试可替换）。
+SYSTEMD_UNIT_DIR = "/etc/systemd/system"
+
+# 面板服务名（安装器装的是 mbot-web，.160 上是 rbot-clone-web）。
+WEB_SERVICE_NAMES = ("mbot-web", "rbot-clone-web")
+# 机器人服务名（与面板服务同前缀：mbot-bot / rbot-clone-bot）。
+BOT_SERVICE_NAMES = ("mbot-bot", "rbot-clone-bot")
+
+# 重启延迟（秒）：先把“正在重启”的响应发回浏览器，再重启服务，
+# 否则重启会把正在写的响应截断。
+RESTART_DELAY_SECONDS = 1.0
 
 
 def _read_cpu_times():
@@ -209,3 +224,70 @@ def system_health(username: str = Depends(get_current_user)):
     """返回 面板形状的健康状态（CPU 型号/核数、内存/磁盘 GB、
     网速、进程 RSS、uptime）。"""
     return {"ok": True, **get_health_status()}
+
+
+def _detect_services(unit_dir=None):
+    """探测面板与机器人服务：返回 (web_service, bot_service_or_None)。
+
+    面板服务按 WEB_SERVICE_NAMES 顺序找第一个存在的单元文件；
+    机器人服务只认与面板同前缀的那个（mbot-web 配 mbot-bot，
+    rbot-clone-web 配 rbot-clone-bot）。都没找到时 web 为 None。
+    unit_dir 为空时用 SYSTEMD_UNIT_DIR（测试可传入临时目录）。
+    """
+    if unit_dir is None:
+        unit_dir = SYSTEMD_UNIT_DIR
+    web_service = None
+    for name in WEB_SERVICE_NAMES:
+        if os.path.isfile(os.path.join(unit_dir, name + ".service")):
+            web_service = name
+            break
+    if web_service is None:
+        return None, None
+    prefix = web_service.rsplit("-", 1)[0]
+    bot_service = None
+    for name in BOT_SERVICE_NAMES:
+        if name.rsplit("-", 1)[0] != prefix:
+            continue
+        if os.path.isfile(os.path.join(unit_dir, name + ".service")):
+            bot_service = name
+            break
+    return web_service, bot_service
+
+
+def _restart_services(services):
+    """systemctl 重启服务列表（后台线程里跑，返回码不抛给调用方）。"""
+    subprocess.run(["systemctl", "restart", *services],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                   check=False)
+
+
+def _restart_later(services, delay=RESTART_DELAY_SECONDS):
+    """延迟重启：先让本次 HTTP 响应发出去，再重启服务。"""
+    def _run():
+        time.sleep(delay)
+        _restart_services(services)
+    threading.Thread(target=_run, daemon=True).start()
+
+
+@router.post("/api/system/restart")
+def restart_panel(username: str = Depends(get_current_user)):
+    """重启面板：安装时也装了机器人（bot 服务存在）则 web 与 bot
+    一起重启，只装了面板则只重启 web。
+
+    演示模式拒绝（演示站不重启真实服务）；非 systemd 安装
+    （找不到面板服务单元）也拒绝，让用户手动重启。
+    """
+    if config.DEMO_MODE:
+        return error_response("演示模式不支持重启面板", status_code=400)
+    web_service, bot_service = _detect_services()
+    if web_service is None:
+        return error_response("找不到面板服务（非 systemd 安装），请手动重启",
+                              status_code=500)
+    services = [web_service] + ([bot_service] if bot_service else [])
+    _restart_later(services)
+    if bot_service:
+        message = "正在重启面板与机器人，稍后页面自动刷新"
+    else:
+        message = "正在重启面板，稍后页面自动刷新"
+    return {"ok": True, "services": services,
+            "with_bot": bool(bot_service), "message": message}

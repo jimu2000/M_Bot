@@ -2,6 +2,8 @@
 (function () {
   "use strict";
   var MBot = window.MBot;
+  var I18n = window.MBotI18n;
+  function t(key, params) { return I18n ? I18n.t(key, params) : key; }
 
   var instances = [];
   var backups = [];
@@ -69,9 +71,9 @@
     return MBot.api(withProfile("/api/rescue/orphans")).then(function (r) {
       var list = r.orphans || [];
       qs("orphan-total").textContent =
-        "共 " + (r.count || 0) + " 块孤儿盘，占用 " + (r.total_gb || 0) + " GB 额度。";
+        t("rescue.orphan_total", { count: r.count || 0, gb: r.total_gb || 0 });
       if (!list.length) {
-        tbody.innerHTML = "<tr><td colspan=\"4\" style=\"text-align: center; color: var(--text-muted);\">没有孤儿盘</td></tr>";
+        tbody.innerHTML = "<tr><td colspan=\"4\" style=\"text-align: center; color: var(--text-muted);\">" + MBot.escapeHtml(t("rescue.no_orphans")) + "</td></tr>";
         return;
       }
       tbody.innerHTML = list.map(function (o) {
@@ -79,7 +81,7 @@
           "<td>" + MBot.escapeHtml(o.sizeInGBs) + " GB</td>" +
           "<td>" + MBot.escapeHtml(o.lifecycleState || "") + "</td>" +
           "<td><button type=\"button\" class=\"btn btn-sm btn-danger\" data-orphan=\"" +
-          MBot.escapeHtml(o.volumeId || o.id) + "\">删除腾额度</button></td></tr>";
+          MBot.escapeHtml(o.volumeId || o.id) + "\">" + MBot.escapeHtml(t("rescue.delete_orphan")) + "</button></td></tr>";
       }).join("");
     });
   }
@@ -93,13 +95,13 @@
               (c["lifecycle-state"] || c.lifecycleState || "?") + "\n" +
               (c["connection-string"] || c.connectionString || "");
           }).join("\n\n")
-        : "当前没有串行控制台连接。";
+        : t("rescue.no_consoles");
     });
   }
 
   function loadAll() {
     return Promise.all([loadInstances(), loadBackups(), loadOrphans(), loadConsoles()])
-      .catch(function (err) { MBot.toast("加载失败：" + err.message); });
+      .catch(function (err) { MBot.toast(t("rescue.load_failed", { error: err.message })); });
   }
 
   function selectedInstance(selectId) {
@@ -118,6 +120,8 @@
     }).catch(function () {
       loadAll();
     });
+    // Re-render dynamic text after a language switch (selects, orphan table, console list go through the i18n dictionary). 语言切换后重渲染动态文案（下拉、孤儿盘表、控制台列表走 i18n 字典）。
+    window.addEventListener("mbot-lang-change", function () { loadAll(); });
     profileSelect.addEventListener("change", function (e) {
       currentProfile = e.target.value;
       MBot.setProfile(currentProfile);
@@ -137,19 +141,21 @@
       var inst = selectedInstance("preflight-instance");
       var action = qs("preflight-action").value;
       if (!inst) return;
-      qs("preflight-result").textContent = "检查中…";
+      qs("preflight-result").textContent = t("rescue.checking");
       MBot.api(withProfile("/api/rescue/preflight?instance_id=" +
         encodeURIComponent(inst.id) + "&action=" + encodeURIComponent(action))).then(function (r) {
-        var lines = ["结论：" + (r.can_do ? "可以做" : "不能做")];
+        var lines = [t("rescue.verdict", { verdict: r.can_do ? t("rescue.can_do") : t("rescue.cannot_do") })];
         (r.blockers || []).forEach(function (b) { lines.push("⛔ " + b); });
         (r.warnings || []).forEach(function (w) { lines.push("⚠️ " + w); });
         var f = r.facts || {};
-        lines.push("实例状态：" + (f.instance_state || "?") +
-          "，启动盘：" + (f.has_boot_volume ? "已挂载" : "未挂载") +
-          "，剩余额度：" + (f.remaining_gb != null ? f.remaining_gb + " GB" : "?"));
+        lines.push(t("rescue.preflight_facts", {
+          state: f.instance_state || "?",
+          boot: f.has_boot_volume ? t("rescue.boot_attached") : t("rescue.boot_not_attached"),
+          quota: f.remaining_gb != null ? f.remaining_gb + " GB" : "?",
+        }));
         qs("preflight-result").textContent = lines.join("\n");
       }).catch(function (err) {
-        qs("preflight-result").textContent = "检查失败：" + err.message;
+        qs("preflight-result").textContent = t("rescue.check_failed", { error: err.message });
       });
     });
 
@@ -158,85 +164,87 @@
       var sel = qs("restore-backup");
       var backup = sel && backups.length ? backups[parseInt(sel.value, 10)] : null;
       if (!inst || !backup) return;
-      if (!window.confirm("安全恢复会先建新盘、原生换盘、再删旧盘，实例会停机一次。确定继续？")) return;
-      qs("restore-result").textContent = "恢复中（约 3 分钟），请勿关闭页面…";
+      if (!window.confirm(t("rescue.restore_confirm"))) return;
+      qs("restore-result").textContent = t("rescue.restoring");
       MBot.api(withProfile("/api/rescue/safe-restore"), {
         method: "POST",
         body: JSON.stringify({
           instance_id: inst.id, backup_id: backup.id, confirm: true,
         }),
       }).then(function (r) {
-        var lines = ["✅ 安全恢复完成，新盘：" + (r.new_boot_volume_id || "?")];
-        lines.push("旧盘已删除：" + (r.old_volume_deleted ? "是" : "否（见警告）"));
+        var lines = [t("rescue.restore_done", { id: r.new_boot_volume_id || "?" })];
+        lines.push(r.old_volume_deleted ? t("rescue.old_deleted_yes") : t("rescue.old_deleted_no"));
         (r.warnings || []).forEach(function (w) { lines.push("⚠️ " + w); });
         qs("restore-result").textContent = lines.join("\n");
         loadAll();
       }).catch(function (err) {
-        qs("restore-result").textContent = "恢复失败：" + err.message;
+        qs("restore-result").textContent = t("rescue.restore_failed", { error: err.message });
       });
     });
 
     qs("btn-diskless-plan").addEventListener("click", function () {
       var inst = selectedInstance("diskless-instance");
       if (!inst) return;
-      qs("diskless-result").textContent = "查询中…";
+      qs("diskless-result").textContent = t("rescue.querying");
       MBot.api(withProfile("/api/rescue/diskless/" + encodeURIComponent(inst.id))).then(function (r) {
         var lines = [r.message, "", r.cost_note || ""];
         (r.backups || []).forEach(function (b, i) {
           lines.push((i + 1) + ". " + (b["display-name"] || b.id) +
             "（" + (b["size-in-gbs"] || "?") + " GB）");
         });
-        if (!r.can_rebuild) lines.push("当前无法从备份新建实例。");
+        if (!r.can_rebuild) lines.push(t("rescue.cannot_rebuild"));
         qs("diskless-result").textContent = lines.join("\n");
       }).catch(function (err) {
-        qs("diskless-result").textContent = "查询失败：" + err.message;
+        qs("diskless-result").textContent = t("rescue.query_failed", { error: err.message });
       });
     });
 
     qs("btn-netboot").addEventListener("click", function () {
       var inst = selectedInstance("netboot-instance");
       if (!inst) return;
-      qs("netboot-result").textContent = "加载中…";
+      qs("netboot-result").textContent = t("rescue.loading");
       MBot.api(withProfile("/api/rescue/netboot-guide?instance_id=" +
         encodeURIComponent(inst.id)))
         .then(function (r) {
-          var lines = ["适用场景：" + r.applies_when, "", "先决条件："];
+          var lines = [t("rescue.netboot_applies", { text: r.applies_when }), "", t("rescue.netboot_prereq")];
           (r.prerequisites || []).forEach(function (s) { lines.push("• " + s); });
-          lines.push("", "控制台步骤：");
+          lines.push("", t("rescue.netboot_console_steps"));
           (r.console_steps || []).forEach(function (s, i) {
-            lines.push((i + 1) + ". " + s.text + (s.manual ? "（手动）" : ""));
+            lines.push((i + 1) + ". " + s.text + (s.manual ? t("rescue.manual") : ""));
           });
-          lines.push("", "EFI Shell 命令：");
+          lines.push("", t("rescue.netboot_efi"));
           (r.efi_commands || []).forEach(function (c) { lines.push("  " + c); });
-          lines.push("", "TFTP 节点：" + r.tftp_server);
-          lines.push("", "netboot.xyz 菜单指引：");
+          lines.push("", t("rescue.netboot_tftp", { server: r.tftp_server }));
+          lines.push("", t("rescue.netboot_menu"));
           (r.menu_steps || []).forEach(function (s, i) {
-            lines.push((i + 1) + ". " + s.text + "（手动）");
+            lines.push((i + 1) + ". " + s.text + t("rescue.manual"));
           });
-          lines.push("", "DD 步骤：");
+          lines.push("", t("rescue.netboot_dd_steps"));
           (r.dd_steps || []).forEach(function (s, i) {
             lines.push((i + 1) + ". " + s);
           });
           qs("netboot-result").textContent = lines.join("\n");
         }).catch(function (err) {
-          qs("netboot-result").textContent = "加载失败：" + err.message;
+          qs("netboot-result").textContent = t("rescue.netboot_load_failed", { error: err.message });
         });
     });
 
     qs("btn-netboot-console").addEventListener("click", function () {
       var inst = selectedInstance("netboot-instance");
       if (!inst) return;
-      if (!window.confirm("为实例创建串行控制台连接？需要服务器上有 RSA 公钥。")) return;
+      if (!window.confirm(t("rescue.console_confirm"))) return;
       MBot.api(withProfile("/api/rescue/console"), {
         method: "POST",
         body: JSON.stringify({ instance_id: inst.id, confirm: true }),
       }).then(function (r) {
         qs("netboot-result").textContent =
-          "控制台连接已创建（" + (r.connection["lifecycle-state"] || "?") + "）：\n" +
-          (r.connection["connection-string"] || "");
+          t("rescue.console_created", {
+            state: r.connection["lifecycle-state"] || "?",
+            conn: r.connection["connection-string"] || "",
+          });
         loadConsoles();
       }).catch(function (err) {
-        qs("netboot-result").textContent = "创建失败：" + err.message;
+        qs("netboot-result").textContent = t("rescue.console_create_failed", { error: err.message });
       });
     });
 
@@ -244,15 +252,15 @@
       var btn = ev.target.closest("[data-orphan]");
       if (!btn) return;
       var volumeId = btn.getAttribute("data-orphan");
-      if (!window.confirm("删除这块孤儿盘腾额度？删了不可恢复。")) return;
+      if (!window.confirm(t("rescue.orphan_delete_confirm"))) return;
       MBot.api(withProfile("/api/rescue/orphans/" + encodeURIComponent(volumeId) +
         "/delete"), {
         method: "POST",
         body: JSON.stringify({ confirm: true }),
       }).then(function () {
-        MBot.toast("孤儿盘已删除");
+        MBot.toast(t("rescue.orphan_deleted"));
         loadOrphans();
-      }).catch(function (err) { MBot.toast("删除失败：" + err.message); });
+      }).catch(function (err) { MBot.toast(t("rescue.orphan_delete_failed", { error: err.message })); });
     });
   }
 

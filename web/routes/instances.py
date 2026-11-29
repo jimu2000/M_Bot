@@ -114,7 +114,8 @@ from tgbot.os_version import (
     get_os_version,
     load_os_versions,
 )
-from tgbot.instance_credentials import delete_credential, get_root_password
+from tgbot.instance_credentials import (
+    delete_credential, get_root_password, save_credential)
 from tgbot.handlers_client import (
     RemoteCommandError,
     put_remote_file,
@@ -263,6 +264,12 @@ class RenameBody(BaseModel):
     """改名请求体。"""
 
     name: str
+
+
+class RootPasswordBody(BaseModel):
+    """保存初始开机密码请求体（卡片密码格填写/修改用）。"""
+
+    root_password: str
 
 
 class ReinstallBody(BaseModel):
@@ -653,6 +660,29 @@ def instance_root_password(instance_id: str,
         return error_response("该实例未保存初始开机密码",
                               status_code=404)
     return {"ok": True, "root_password": password}
+
+
+@router.post("/api/instances/{instance_id}/password")
+def save_instance_root_password(instance_id: str, body: RootPasswordBody,
+                                username: str = Depends(get_current_user)):
+    """保存一台实例的初始开机密码（卡片密码格填写/修改用）。
+
+    写进服务端凭据库（tgbot/instance_credentials.py，文件 0600），
+    之后一键 SSH（/api/ssh/connect-instance）与 DD 步骤就能用它直连。
+    v2.23.0 之前开机、无存密码的老机器靠这个补密码实现 SSH 救机。
+    空密码拒绝；演示模式无真实凭据，拒绝写入。
+    """
+    if demo_data.is_demo():
+        return error_response("演示模式不支持保存实例密码",
+                              status_code=400)
+    password = (body.root_password or "").strip()
+    if not password:
+        return error_response("密码不能为空", status_code=400)
+    try:
+        save_credential(instance_id, password)
+    except OSError as exc:
+        return error_response(f"保存密码失败：{exc}", status_code=500)
+    return {"ok": True, "message": "初始开机密码已保存"}
 
 
 def _action(instance_id, profile, func, action_name, region=None):

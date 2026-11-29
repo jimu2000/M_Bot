@@ -11,7 +11,14 @@
   - 无容量（OutOfCapacityError）时等 interval +/- jitter 再试（默认 25 +/- 5 秒，
     也可在构造时用 min_delay/max_delay 指定区间，见 Grabber.__init__）。
   - 429 限流（RateLimitError）时指数退避：60 -> 120 -> 240 -> 480 -> 600 秒上限。
-  - 配额不足（QuotaExceededError）时停下并通知，重试没用，不要无限循环。
+  - 配额不足（QuotaExceededError）时先核实再停抢：按形状分开核实——
+    E2.1.Micro（AMD）核实 standard-e2-micro-core-count，A1.Flex（ARM）
+    核实 standard-a1-core-count 与 standard-a1-memory-count（都走
+    Limits API）；硬盘走额度页算法，现算未删启动盘总量对照 200GB
+    免费上限（Limits API 的 total-storage-gb 是 61TB 服务上限，
+    不是免费额度，不能用它核实硬盘）。三项都有余量时视为 OCI 侧
+    同步延迟误报，继续抢（连续误报超上限才停）；任一项真用完或
+    核实失败时停下并通知。
   - 抢到后如设了 target_cpu（单个子串或子串列表），用 cpu_check_hook
     查 CPU 型号；型号不在列表里就终止实例（--preserve-boot-volume
     false 永久删引导卷）+ 通知 + 继续抢；查不到型号（hook 返回
@@ -84,6 +91,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from oci.client import OCIError, OutOfCapacityError, QuotaExceededError, RateLimitError
+from oci.quota import get_boot_volume_usage
 
 # ================= 配置区（改这里） =================
 # Grab poll interval (seconds): wait this long before retrying when there is no capacity. One API call takes ~6s + ~2s of checks, so a full round is ~30s. 抢机轮询间隔（秒）：无容量时等这么久再试。API 约 6 秒 + 检查约 2 秒，整轮约 30 秒。
@@ -106,6 +114,18 @@ TERMINATE_POLL_INTERVAL = 15
 DEDUP_WINDOW_SECONDS = 900
 # Anti-duplicate-build only recognizes "live" instances: a TERMINATED / STOPPED / TERMINATING same-name instance is not "last build succeeded but response lost"; reusing it would return a dead machine as a successful grab (a real case: a test machine terminated within 15 minutes was reused in round two, and backup creation then failed with "boot volume already Terminated"). When the state cannot be read, stay conservative as before (treat it as live; do not risk a duplicate build). 防重复建只认“活着”的实例：已终止 / 停止 / 删除中的同名实例不是“上次创建成功但响应丢失”，复用它会把一台死机当成抢机成功返回（实测：第二轮验证复用了 15 分钟内被终止的测试机，导致备份创建报“启动卷已是 Terminated”）。状态查不到时按旧行为保守处理（认作活着，不冒险重复建）。
 DEDUP_LIVE_STATES = frozenset({"RUNNING", "PROVISIONING", "STARTING"})
+# Shape -> [(Limits service, limit name, need)] for the compute part of quota verification. need is an int (fixed amount) or the name of a Grabber attribute holding this launch's amount (None counts as 1). Only shapes whose limits were verified against the live Limits API are listed; an unlisted shape keeps the old behavior (stop at once). 形状 -> [（Limits 服务名，配额名，需要量）]，核实计算配额用的部分：需要量是整数（固定量）或 Grabber 属性名（本次要用的量，None 按 1 算）。只列已在真实 Limits API 上核实过的形状（2026-11-28 新加坡实测：e2-micro-core-count 可用 2，a1-core-count 可用 247，a1-memory-count 可用 1653），未列出的形状保持旧行为（立即停抢）。
+SHAPE_COMPUTE_QUOTA_LIMITS = {
+    "VM.Standard.E2.1.Micro": [
+        ("compute", "standard-e2-micro-core-count", 1),
+    ],
+    "VM.Standard.A1.Flex": [
+        ("compute", "standard-a1-core-count", "ocpus"),
+        ("compute", "standard-a1-memory-count", "memory_gb"),
+    ],
+}
+# Max consecutive transient LimitExceeded errors (quota check still shows room) before giving up. 连续几次“核实有余量但仍报超限”后放弃（防无限循环）。
+QUOTA_TRANSIENT_MAX = 3
 # =====================================================
 
 
@@ -434,7 +454,10 @@ class Grabber:
 
         max_attempts: 最多尝试次数（None 表示无限抢，直到抢到或配额不足停下）。
         达到 max_attempts 仍没抢到时抛 RuntimeError。
-        配额不足时调 on_event("quota") 后抛 QuotaExceededError 停下。
+        配额不足时先按形状核实三项额度（A1 核数+内存 / E2 核数 +
+        启动盘硬盘）：三项都有余量视为 OCI 侧同步延迟误报，继续抢
+        （连续误报达 QUOTA_TRANSIENT_MAX 次才停）；任一项真用完或
+        核实失败时调 on_event("quota") 后抛 QuotaExceededError 停下。
         无论正常返回还是抛异常，结束时都删除启动脚本临时文件（cleanup）。
         """
         try:
@@ -442,12 +465,76 @@ class Grabber:
         finally:
             self.cleanup()
 
+    def _quota_checks(self):
+        """本次抢机形状要核实的额度清单。
+
+        返回 [(kind, service, limit_name, need, unit)]：kind 为 "limits"
+        时走 Limits API，为 "storage" 时走额度页算法（现算未删启动盘
+        总量，对照 200GB 免费上限）。未列出的形状返回 []，表示无法
+        核实（调用方按旧行为立即停抢）。
+        """
+        compute = SHAPE_COMPUTE_QUOTA_LIMITS.get(self.shape)
+        if compute is None:
+            return []
+        checks = []
+        for service, limit_name, need in compute:
+            if isinstance(need, str):
+                need = getattr(self, need) or 1
+            checks.append(("limits", service, limit_name, need,
+                           "核" if "core-count" in limit_name else "GB"))
+        # 硬盘：所有形状都要新建启动盘（未指定大小时 OCI 默认 47GB）。
+        checks.append(("storage", "block-storage", "boot-volume-gb",
+                       self.boot_volume_size_gbs or 47, "GB"))
+        return checks
+
+    def _verify_quota(self):
+        """核实配额是否真用完。
+
+        返回 (ok, detail)：ok 为 True 当且仅当清单里每一项核实都有
+        余量（计算配额看 Limits API 的 available，硬盘看 200GB 免费
+        上限减去现算已用盘量）；形状未列出或任一核实调用失败时 ok
+        为 False。detail 是每项的核实数字拼成的说明，供通知里写明
+        到底哪项真用完了。
+        """
+        checks = self._quota_checks()
+        if not checks:
+            return False, f"形状 {self.shape} 未列入可核实清单，无法核实配额"
+        lines = []
+        for kind, service, limit_name, need, unit in checks:
+            if kind == "storage":
+                try:
+                    usage = get_boot_volume_usage(
+                        self.cli, self.compartment_id)
+                except Exception as exc:  # noqa: BLE001 - 核实失败时按真用完处理
+                    return False, f"硬盘额度核实失败：{exc}"
+                used = usage["used_gb"]
+                limit = usage["limit_gb"]
+                avail = limit - used
+                lines.append(f"硬盘：已用 {used}GB / 上限 {limit}GB，"
+                             f"余 {avail}GB，需 {need}GB")
+                if avail < need:
+                    return False, "；".join(lines) + "；硬盘余量不足"
+                continue
+            try:
+                ra = self.cli.sdk_get_resource_availability(
+                    service, limit_name, self.compartment_id,
+                    self.availability_domain)
+            except Exception as exc:  # noqa: BLE001 - 核实失败时按真用完处理
+                return False, f"{limit_name} 核实失败：{exc}"
+            avail = ra.get("available") or 0
+            lines.append(f"{limit_name}：余 {avail}{unit}，"
+                         f"已用 {ra.get('used')}{unit}，需 {need}{unit}")
+            if avail < need:
+                return False, "；".join(lines) + f"；{limit_name} 已用完"
+        return True, "；".join(lines)
+
     def _run_loop(self, max_attempts):
         """run() 的循环体（抽出来以便 run() 用 try/finally 做清理）。"""
         started = time.monotonic()
         attempts = 0
         releases = 0
         backoff = BACKOFF_INITIAL
+        quota_transient = 0
         while True:
             self._check_cancelled()
             if max_attempts is not None and attempts >= max_attempts:
@@ -460,16 +547,27 @@ class Grabber:
                 instance_id = self.try_launch_once()
             except RateLimitError as exc:
                 # 429 rate limit: exponential backoff, do not hammer. 429 限流：指数退避，不要硬刷。
+                quota_transient = 0
                 self._emit("rate_limited",
                            f"遇到 429 限流，退避 {backoff} 秒后再试。{exc}")
                 self._sleep(backoff)
                 backoff = min(backoff * 2, BACKOFF_MAX)
                 continue
             except QuotaExceededError as exc:
-                # Quota exhausted (not out of stock): retrying is useless, so notify and stop. 配额不足（不是缺货）：重试没用，通知后停下。
-                self._emit("quota", f"配额不足，停止抢机：{exc}")
+                # QuotaExceeded is not always real exhaustion: OCI's quota counter can lag (2026-11-28 Singapore E2: launch reported standard-e2-micro-core-count exceeded while the Limits API showed available=2, used=0), and one false alarm must not kill a grab that has been retrying for hours. So verify all three quotas for this shape first (compute limits via the Limits API, boot-volume storage against the 200GB free cap using live volume totals); keep retrying while every check shows room, and stop only when a quota is really used up, the check fails, or the false alarms repeat QUOTA_TRANSIENT_MAX times in a row. 配额不足不一定是真用完：OCI 配额计数偶有同步延迟（2026-11-28 新加坡 E2 实测：launch 报 standard-e2-micro-core-count 超限，但 Limits API 当时显示可用 2、已用 0），一次误报不应直接停掉整轮抢机。本形状的三项额度（计算配额走 Limits API，硬盘按 200GB 免费上限现算未删盘量）先全部核实：都有余量就继续抢，连续误报达上限、任一项真用完或核实失败时才停下。
+                ok, detail = self._verify_quota()
+                if ok and quota_transient < QUOTA_TRANSIENT_MAX:
+                    quota_transient += 1
+                    self._emit(
+                        "attempt",
+                        f"第 {attempts} 次报配额不足，但核实三项额度仍有余量"
+                        f"（{detail}），疑似 OCI 侧同步延迟，继续抢机。")
+                    self._sleep(self._next_interval())
+                    continue
+                self._emit("quota", f"配额不足，停止抢机：{exc}（核实：{detail}）")
                 raise
             backoff = BACKOFF_INITIAL
+            quota_transient = 0
             if instance_id is None:
                 wait = self._next_interval()
                 self._emit("attempt",

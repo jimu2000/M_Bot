@@ -7,19 +7,25 @@
 (function () {
   "use strict";
 
+  var I18n = window.MBotI18n;
+  function t(key, params) { return I18n ? I18n.t(key, params) : key; }
+
   var currentProfile = "DEFAULT";
   var currentRegion = null;  // Current working region, restored by fillRegionSelect (only multi-region accounts have the second dropdown). 当前工作区域，由 fillRegionSelect 恢复（多区账号才有二级下拉）。
   var statusData = null;
   var instances = [];
 
-  var STATUS_MARK = {
-    healthy: "✅ 正常",
-    recovered: "🔁 已换 IP 恢复",
-    exhausted: "⚠️ 换满仍被墙",
-    unknown: "❓ 检测无结论",
-    error: "❌ 换 IP 失败",
-    skipped: "⏭️ 跳过"
-  };
+  function statusMark(status) {
+    var marks = {
+      healthy: t("gfw.status_healthy"),
+      recovered: t("gfw.status_recovered"),
+      exhausted: t("gfw.status_exhausted"),
+      unknown: t("gfw.status_unknown"),
+      error: t("gfw.status_error"),
+      skipped: t("gfw.status_skipped")
+    };
+    return marks[status] || status || "—";
+  }
 
   function showError(message) {
     document.getElementById("gfw-loading").hidden = true;
@@ -33,31 +39,30 @@
     if (!statusData || !statusData.last_check) return "—";
     var entry = statusData.last_check[instanceId];
     if (!entry) return "—";
-    var mark = STATUS_MARK[entry.status] || entry.status || "—";
+    var mark = statusMark(entry.status);
     var at = (entry.at || "").slice(0, 16).replace("T", " ");
-    return mark + (at ? "（" + at + " UTC）" : "") +
+    return mark + (at ? t("gfw.last_check_at", { at: at }) : "") +
       (entry.detail ? " " + entry.detail : "");
   }
 
   function render() {
     var statusEl = document.getElementById("gfw-key-status");
     if (statusData.configured) {
-      statusEl.textContent = "✅ 已设置（" + statusData.key_masked + "）";
+      statusEl.textContent = t("gfw.key_set", { key: statusData.key_masked });
     } else {
-      statusEl.textContent = "❌ 未设置";
+      statusEl.textContent = t("gfw.key_not_set");
     }
     var enabled = statusData.enabled || {};
     var enabledCount = Object.keys(enabled).length;
     document.getElementById("gfw-enabled-count").textContent =
-      "（已开启 " + enabledCount + " 台，每 " +
-      (statusData.interval_minutes || 30) + " 分钟检查一次）";
+      t("gfw.enabled_count", { count: enabledCount, minutes: statusData.interval_minutes || 30 });
     document.getElementById("btn-gfw-check-now").disabled =
       !(statusData.configured && enabledCount > 0);
 
     var tbody = document.getElementById("gfw-tbody");
     if (!instances.length) {
       tbody.innerHTML = "<tr><td colspan=\"4\" style=\"color: var(--text-muted);\">" +
-        "当前账号没有运行中的实例。</td></tr>";
+        MBot.escapeHtml(t("gfw.no_instances")) + "</td></tr>";
       return;
     }
     var html = "";
@@ -68,7 +73,7 @@
         "<td>" + MBot.escapeHtml(inst["public-ip"] || "—") + "</td>" +
         "<td><button type=\"button\" class=\"btn\" data-gfw-toggle=\"" +
         MBot.escapeHtml(inst.id) + "\" data-enabled=\"" + (on ? "1" : "0") +
-        "\">" + (on ? "✅ 已开启" : "☐ 未开启") + "</button></td>" +
+        "\">" + MBot.escapeHtml(on ? t("gfw.toggle_on") : t("gfw.toggle_off")) + "</button></td>" +
         "<td>" + MBot.escapeHtml(lastCheckText(inst.id)) + "</td>" +
         "</tr>";
     });
@@ -96,7 +101,7 @@
       document.getElementById("gfw-body").hidden = false;
       render();
     }).catch(function (err) {
-      showError("加载失败：" + (err && err.message ? err.message : err));
+      showError(t("gfw.load_failed", { error: err && err.message ? err.message : err }));
     });
   }
 
@@ -116,10 +121,10 @@
         ip: inst ? inst["public-ip"] : ""
       })
     }).then(function () {
-      MBot.toast(enable ? "已开启监控" : "已关闭监控", "success");
+      MBot.toast(enable ? t("gfw.monitor_enabled") : t("gfw.monitor_disabled"), "success");
       loadAll(true);
     }).catch(function (err) {
-      MBot.toast("切换失败：" + (err && err.message ? err.message : err), "error");
+      MBot.toast(t("gfw.toggle_failed", { error: err && err.message ? err.message : err }), "error");
     });
   }
 
@@ -131,6 +136,8 @@
       currentRegion = MBot.fillRegionSelect(regionSelect, currentProfile);
       loadAll(false);
     });
+    // Re-render dynamic text after a language switch (status badges, toggle buttons, etc. go through the i18n dictionary). 语言切换后重渲染动态文案（状态徽标、开关按钮等走 i18n 字典）。
+    window.addEventListener("mbot-lang-change", function () { loadAll(false); });
     profileSelect.addEventListener("change", function (e) {
       currentProfile = e.target.value;
       MBot.setProfile(currentProfile);
@@ -151,7 +158,7 @@
       var input = document.getElementById("gfw-key-input");
       var key = (input.value || "").trim();
       if (!key) {
-        MBot.toast("请先粘贴 API Key", "error");
+        MBot.toast(t("gfw.paste_key_first"), "error");
         return;
       }
       MBot.api("/api/gfw/key", {
@@ -159,17 +166,17 @@
         body: JSON.stringify({ key: key })
       }).then(function (res) {
         input.value = "";
-        MBot.toast("API Key 已保存（" + res.key_masked + "）", "success");
+        MBot.toast(t("gfw.key_saved", { key: res.key_masked }), "success");
         loadAll(true);
       }).catch(function (err) {
-        MBot.toast("保存失败：" + (err && err.message ? err.message : err), "error");
+        MBot.toast(t("gfw.save_failed", { error: err && err.message ? err.message : err }), "error");
       });
     });
     document.getElementById("btn-gfw-check-now").addEventListener("click", function () {
       MBot.api("/api/gfw/check-now", { method: "POST" }).then(function () {
-        MBot.toast("已开始检查，完成后发通知", "success");
+        MBot.toast(t("gfw.check_started"), "success");
       }).catch(function (err) {
-        MBot.toast("检查失败：" + (err && err.message ? err.message : err), "error");
+        MBot.toast(t("gfw.check_failed", { error: err && err.message ? err.message : err }), "error");
       });
     });
   });

@@ -9,6 +9,13 @@
 
 ## [Unreleased]
 
+## [2.25.6] - 2026-11-28
+- 抢机 LimitExceeded 先核实再停抢：OCI 配额计数偶有同步延迟，一次误报不应停掉整轮抢机（2026-11-28 新加坡 E2 实测：launch 报 standard-e2-micro-core-count 超限，但 Limits API 当时显示可用 2、已用 0）。现在遇到 LimitExceeded 时按形状分三项核实再决定：E2.1.Micro（AMD）核实 standard-e2-micro-core-count，A1.Flex（ARM）核实 standard-a1-core-count 与 standard-a1-memory-count（都走 Limits API，新增 `OCIClient.sdk_get_resource_availability`；实测 a1-core-count 可用 247、a1-memory-count 可用 1653），硬盘不走 Limits API——实测 total-storage-gb 的服务上限是 61TB、不是免费额度，硬盘按额度页算法现算未删启动盘总量对照 200GB 免费上限；三项都有余量就继续抢，连续误报 3 次、任一项真用完或核实失败时才停下并通知（通知里写明哪项真用完了）。未列出的形状无法核实，保持立即停抢。
+- 免费额度页实例名不再显示 `[object Object]`：后端返回的是对象（`{id, display_name, ...}`），`quota.js` 直接 join 打出了 `[object Object]`，现先取 `display_name` 再拼。
+- 设置齿轮下拉菜单：顶栏齿轮点开可改面板密码、重启面板。改密码走 `POST /api/auth/change-password`（须重启生效）；重启走新增 `POST /api/system/restart`（登录后可用，演示模式拒绝；先回响应再重启 web，bot 与 web 同前缀时一起重启）。菜单带开关与外点关闭，重启后 4 秒自动刷新页面。
+- 实例卡片“初始开机密码”可填写/可改：没存密码的老机器点 ✎ 补填，已存的点 ✎ 输新密码修改，复制按钮照常。新增 `POST /api/instances/{id}/password` 写进服务端凭据库（0600），一键 SSH 与 DD 步骤可直接用。输入框永不预填已存密码，真密码绝不进 DOM。
+- 全站英文翻译：英文模式真正全是英文。18 个模板 + 17 个 JS 文件补齐翻译，字典从 164 条扩到 1280 条；另补了 app.js 的复制提示、确认框按钮、相对时间、日期本地化、区域“主区”、备份提示与主题提示。仍有少量后端返回的中文（如抢机/救机详情里的后端文案）前端字典翻不了，留待后续。
+
 ## [2.25.5] - 2026-11-28
 - install.sh 首选语言：一键安装的第一个选择是 1中文 / 2English，默认回车是中文；选英文则安装全程英文（提示、进度与结果都走 `L "中文" "English"` 翻译，MBOT_LANG=en）。MBOT_INSTALL_LANG 环境变量可预设，选择保存在安装目录的 `.mbot-lang`，升级/卸载复用；非交互与更新模式静默默认中文。
 - DD 安全脚本 dd_security.sh 加 BBR + TCP 优化：与 install.sh 的 setup_bbr() 同款逻辑（TCP 缓冲调大到 64MB，有 tcp_bbr 模块时切 BBR + fq），另参考 bufanche tcp-tune.sh 的 tcp_notsent_lowat / tcp_mtu_probing / tcp_slow_start_after_idle 三项。

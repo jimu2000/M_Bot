@@ -4,6 +4,9 @@
 
 'use strict';
 
+var I18n = window.MBotI18n;
+function t(key, params) { return I18n ? I18n.t(key, params) : key; }
+
 // ---------- 配置 ----------
 const MAX_RECONNECT = 3;  // Max automatic WebSocket reconnect attempts after a drop. WebSocket 断线自动重连次数。
 const RECONNECT_DELAYS = [1000, 2000, 3000];  // Wait before each reconnect (milliseconds). 每次重连的等待（毫秒）。
@@ -38,7 +41,7 @@ function confirmPaste(lineCount) {
   return new Promise((resolve) => {
     const modal = $('paste-modal');
     $('paste-modal-text').textContent =
-      `粘贴内容含 ${lineCount} 行，确认执行？`;
+      t("terminal.paste_lines", {count: lineCount});
     modal.classList.remove('hidden');
     const done = (ok) => {
       modal.classList.add('hidden');
@@ -86,7 +89,7 @@ function setupConsoleAutoLogin(tab, instanceId) {
   fetchSavedRootPassword(instanceId).then((pw) => {
     if (tab.closed) return;
     if (!pw) {
-      tab.term.write('\r\n\x1b[33m[未保存开机密码，请手动输入 root 及密码登录]\x1b[0m\r\n');
+      tab.term.write('\r\n\x1b[33m[' + t("terminal.console_no_saved_password") + ']\x1b[0m\r\n');
       tab.autoLogin.stage = 'done';
       return;
     }
@@ -129,7 +132,7 @@ function scanConsoleOutput(tab, text) {
       al.resultTimer = setTimeout(() => {
         if (tab.autoLogin && tab.autoLogin.stage === 'wait-result') {
           tab.autoLogin.stage = 'done';
-          tab.term.write('\r\n\x1b[32m[已用保存的开机密码自动登录]\x1b[0m\r\n');
+          tab.term.write('\r\n\x1b[32m[' + t("terminal.console_auto_login_done") + ']\x1b[0m\r\n');
         }
       }, 2500);
     }
@@ -143,7 +146,7 @@ function scanConsoleOutput(tab, text) {
         // 密码可能在开机后改过，问一次修改后的密码再试。
         al.triedModified = true;
         const modified = window.prompt(
-          '保存的开机密码登录失败（可能已改过），请输入修改后的 root 密码：');
+          t("terminal.console_password_prompt"));
         if (modified) {
           al.password = modified;
           al.stage = 'wait-login';
@@ -153,11 +156,11 @@ function scanConsoleOutput(tab, text) {
           sendConsoleInput(tab, '\r');
         } else {
           al.stage = 'done';
-          tab.term.write('\r\n\x1b[33m[自动登录已取消，请手动输入 root 及密码登录]\x1b[0m\r\n');
+          tab.term.write('\r\n\x1b[33m[' + t("terminal.console_auto_login_cancelled") + ']\x1b[0m\r\n');
         }
       } else {
         al.stage = 'done';
-        tab.term.write('\r\n\x1b[31m[自动登录失败（密码不对），请手动输入 root 及密码登录]\x1b[0m\r\n');
+        tab.term.write('\r\n\x1b[31m[' + t("terminal.console_auto_login_failed") + ']\x1b[0m\r\n');
       }
     }
   }
@@ -254,7 +257,7 @@ class TerminalManager {
     tabEl.className = 'tab';
     tabEl.innerHTML =
       `<span class="tab-dot"></span><span class="tab-label"></span>` +
-      `<button class="tab-close" title="关闭会话">×</button>`;
+      `<button class="tab-close" title="${t("terminal.close_session")}">×</button>`;
     tabEl.querySelector('.tab-label').textContent = label;
     tabEl.addEventListener('click', (e) => {
       if (e.target.classList.contains('tab-close')) {
@@ -348,7 +351,7 @@ class TerminalManager {
           if (text) scanConsoleOutput(tab, text);
         }
       } else if (msg.type === 'closed') {
-        tab.term.write(`\r\n\x1b[1;31m[SSH 会话已断开：${msg.reason || ''}]\x1b[0m\r\n`);
+        tab.term.write('\r\n\x1b[1;31m[' + t("terminal.session_closed", {reason: msg.reason || ''}) + ']\x1b[0m\r\n');
         tab.tabEl.classList.add('disconnected');
       }
       // pong: heartbeat reply, nothing to do. pong：心跳回应，无需处理。
@@ -370,7 +373,7 @@ class TerminalManager {
     if (tab.reconnects >= MAX_RECONNECT) {
       tab.tabEl.classList.remove('reconnecting');
       tab.tabEl.classList.add('disconnected');
-      tab.term.write('\r\n\x1b[1;31m[重连失败，请关闭本窗口后重新连接]\x1b[0m\r\n');
+      tab.term.write('\r\n\x1b[1;31m[' + t("terminal.reconnect_failed") + ']\x1b[0m\r\n');
       return;
     }
     const delay = RECONNECT_DELAYS[tab.reconnects] || 3000;
@@ -392,12 +395,12 @@ class TerminalManager {
       否则只填入不执行。无活动会话或未连接时返回 false。 */
   sendText(text, execute = false) {
     if (!this.activeId) {
-      showToast('请先连接一个 SSH 会话');
+      showToast(t("terminal.need_session"));
       return false;
     }
     const tab = this.tabs.get(this.activeId);
     if (!tab || !tab.ws || tab.ws.readyState !== WebSocket.OPEN) {
-      showToast('终端未连接');
+      showToast(t("terminal.not_connected"));
       return false;
     }
     tab.ws.send(JSON.stringify({
@@ -415,7 +418,7 @@ class TerminalManager {
       const data = await resp.json();
       this.hosts = Array.isArray(data) ? data : (data.hosts || []);
       const select = $('conn-host-select');
-      select.innerHTML = '<option value="">手动输入…</option>';
+      select.innerHTML = `<option value="">${t("terminal.manual_input")}</option>`;
       for (const h of this.hosts) {
         const opt = document.createElement('option');
         opt.value = h.id;
@@ -439,7 +442,7 @@ class TerminalManager {
       body: JSON.stringify(body),
     });
     const data = await resp.json();
-    if (!resp.ok) throw new Error(data.detail || '连接失败');
+    if (!resp.ok) throw new Error(data.detail || t("terminal.connect_failed"));
     this.openTab(data.session_id, `${data.username}@${data.host}`);
     return data;
   }
@@ -498,7 +501,8 @@ function fmtSize(bytes) {
 
 function fmtTime(mtime) {
   if (!mtime) return '--';
-  return new Date(mtime * 1000).toLocaleString('zh-CN', { hour12: false });
+  const locale = (I18n && I18n.getLang && I18n.getLang() === 'en') ? 'en-US' : 'zh-CN';
+  return new Date(mtime * 1000).toLocaleString(locale, { hour12: false });
 }
 
 function sftpJoin(dir, name) {
@@ -520,7 +524,7 @@ class SFTPPanel {
 
   open() {
     if (!this.mgr.activeId) {
-      showToast('请先连接一个 SSH 会话');
+      showToast(t("terminal.need_session"));
       return;
     }
     $('sftp-panel').classList.add('open');
@@ -536,7 +540,7 @@ class SFTPPanel {
     const resp = await fetch(url, options);
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      throw new Error(data.detail || data.error || `请求失败（${resp.status}）`);
+      throw new Error(data.detail || data.error || t("terminal.request_failed", {status: resp.status}));
     }
     return data;
   }
@@ -549,13 +553,13 @@ class SFTPPanel {
   async load(path) {
     const sid = this.mgr.activeId;
     if (!sid) {
-      showToast('请先连接一个 SSH 会话');
+      showToast(t("terminal.need_session"));
       this.close();
       return;
     }
     $('sftp-session').textContent = this._sessionLabel();
     const listEl = $('sftp-list');
-    listEl.innerHTML = '<div class="sftp-empty">加载中…</div>';
+    listEl.innerHTML = `<div class="sftp-empty">${t("terminal.loading")}</div>`;
     try {
       const url = `/api/ssh/sessions/${sid}/sftp/list` +
         (path ? `?path=${encodeURIComponent(path)}` : '');
@@ -566,7 +570,7 @@ class SFTPPanel {
       this._renderBreadcrumb();
       this._renderList();
       $('sftp-status').textContent =
-        `${this.entries.length} 项 · ${this.currentPath}`;
+        t("terminal.sftp_status", {count: this.entries.length, path: this.currentPath});
     } catch (err) {
       listEl.innerHTML = '';
       const div = document.createElement('div');
@@ -584,7 +588,7 @@ class SFTPPanel {
     // The home directory is the root: it shows as "家目录" and each level below is clickable. 家目录为根：显示“家目录”，其下各级可点。
     const homeBtn = document.createElement('button');
     homeBtn.className = 'sftp-crumb';
-    homeBtn.textContent = '家目录';
+    homeBtn.textContent = t("terminal.home_dir");
     homeBtn.addEventListener('click', () => this.load(this.home));
     bar.appendChild(homeBtn);
     if (path !== this.home && this.home && path.startsWith(this.home)) {
@@ -613,7 +617,7 @@ class SFTPPanel {
     if (!this.entries.length) {
       const div = document.createElement('div');
       div.className = 'sftp-empty';
-      div.textContent = '空目录';
+      div.textContent = t("terminal.empty_dir");
       listEl.appendChild(div);
       return;
     }
@@ -626,7 +630,7 @@ class SFTPPanel {
       const nameEl = document.createElement('span');
       nameEl.className = 'sftp-name';
       nameEl.textContent = entry.name + (entry.is_dir ? '/' : '') +
-        (entry.is_symlink ? ' →' : '') + (entry.broken ? '（断链）' : '');
+        (entry.is_symlink ? ' →' : '') + (entry.broken ? t("terminal.broken_link_suffix") : '');
       nameEl.title = entry.permissions || '';
       row.appendChild(nameEl);
 
@@ -646,31 +650,31 @@ class SFTPPanel {
       if (!entry.is_dir && !entry.outside_home && !entry.broken) {
         const dl = document.createElement('button');
         dl.className = 'sftp-action';
-        dl.textContent = '下载';
+        dl.textContent = t("terminal.sftp_download");
         dl.addEventListener('click', (e) => { e.stopPropagation(); this.download(fullPath); });
         actions.appendChild(dl);
       }
       if (!entry.outside_home) {
         const rn = document.createElement('button');
         rn.className = 'sftp-action';
-        rn.textContent = '改名';
+        rn.textContent = t("terminal.sftp_rename");
         rn.addEventListener('click', (e) => { e.stopPropagation(); this.rename(entry.name); });
         actions.appendChild(rn);
       }
       const del = document.createElement('button');
       del.className = 'sftp-action sftp-action-danger';
-      del.textContent = '删除';
+      del.textContent = t("terminal.delete");
       del.addEventListener('click', (e) => { e.stopPropagation(); this.deleteEntry(entry); });
       actions.appendChild(del);
       row.appendChild(actions);
 
       if (entry.outside_home) {
-        row.title = '符号链接指向家目录之外，无法访问';
+        row.title = t("terminal.symlink_outside");
       } else if (entry.is_dir && !entry.broken) {
-        row.title = '双击进入目录';
+        row.title = t("terminal.dblclick_dir");
         row.addEventListener('dblclick', () => this.load(fullPath));
       } else if (!entry.is_dir && !entry.broken) {
-        row.title = '双击打开（文本文件在线编辑，其他文件下载）';
+        row.title = t("terminal.dblclick_file");
         row.addEventListener('dblclick', () => this.openFile(entry, fullPath));
       }
       listEl.appendChild(row);
@@ -703,16 +707,16 @@ class SFTPPanel {
       if (file.size > CHUNKED_UPLOAD_THRESHOLD) {
         await this._uploadChunked(sid, file);
       } else {
-        $('sftp-status').textContent = `正在上传 ${file.name}…`;
+        $('sftp-status').textContent = t("terminal.uploading", {name: file.name});
         try {
           const form = new FormData();
           form.append('file', file);
           const url = `/api/ssh/sessions/${sid}/sftp/upload` +
             `?path=${encodeURIComponent(this.currentPath || '')}`;
           await this._api(url, { method: 'POST', body: form });
-          showToast(`已上传 ${file.name}`);
+          showToast(t("terminal.uploaded", {name: file.name}));
         } catch (err) {
-          showToast(`上传 ${file.name} 失败：${err.message}`);
+          showToast(t("terminal.upload_failed", {name: file.name, error: err.message}));
         }
       }
     }
@@ -732,7 +736,7 @@ class SFTPPanel {
       const pct = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0;
       fillEl.style.width = `${pct}%`;
       textEl.textContent = `${fmtSize(received)} / ${fmtSize(total)}（${pct}%）`;
-      $('sftp-status').textContent = `正在上传 ${file.name}… ${pct}%`;
+      $('sftp-status').textContent = t("terminal.uploading_pct", {name: file.name, pct: pct});
     };
     let uploadId = null;
     let cancelled = false;
@@ -771,7 +775,7 @@ class SFTPPanel {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ uploadId }),
       });
-      showToast(`已上传 ${file.name}`);
+      showToast(t("terminal.uploaded", {name: file.name}));
     } catch (err) {
       if (err.message === '__cancelled__' && uploadId) {
         // User cancelled: call cancel to delete the temp chunks (needs confirm=true). 用户取消：调 cancel 删临时分块（需 confirm=true）。
@@ -782,9 +786,9 @@ class SFTPPanel {
             body: JSON.stringify({ uploadId, confirm: true }),
           });
         } catch (e) { /* 取消失败时临时分块由后端超期清理兜底 */ }
-        showToast(`已取消上传 ${file.name}`);
+        showToast(t("terminal.upload_cancelled", {name: file.name}));
       } else {
-        showToast(`上传 ${file.name} 失败：${err.message}`);
+        showToast(t("terminal.upload_failed", {name: file.name, error: err.message}));
       }
     } finally {
       cancelBtn.removeEventListener('click', onCancel);
@@ -797,26 +801,26 @@ class SFTPPanel {
     const sid = this.mgr.activeId;
     if (!sid) return;
     const fullPath = sftpJoin(this.currentPath, entry.name);
-    const tip = entry.is_dir ? '（仅空目录可删除）' : '';
-    if (!window.confirm(`确定删除 ${entry.name}？${tip}`)) return;
+    if (!window.confirm(t("terminal.delete_confirm", {name: entry.name}) +
+        (entry.is_dir ? t("terminal.delete_dir_tip") : ''))) return;
     try {
       await this._api(
         `/api/ssh/sessions/${sid}/sftp?path=${encodeURIComponent(fullPath)}`,
         { method: 'DELETE' });
-      showToast(`已删除 ${entry.name}`);
+      showToast(t("terminal.deleted", {name: entry.name}));
       this.load(this.currentPath);
     } catch (err) {
-      showToast(`删除失败：${err.message}`);
+      showToast(t("terminal.delete_failed", {error: err.message}));
     }
   }
 
   async rename(oldName) {
     const sid = this.mgr.activeId;
     if (!sid) return;
-    const newName = window.prompt('新名称：', oldName);
+    const newName = window.prompt(t("terminal.rename_prompt"), oldName);
     if (!newName || newName === oldName) return;
     if (newName.includes('/') || newName === '.' || newName === '..') {
-      showToast('名称不能含 /');
+      showToast(t("terminal.rename_invalid"));
       return;
     }
     try {
@@ -828,17 +832,17 @@ class SFTPPanel {
           dst: sftpJoin(this.currentPath, newName),
         }),
       });
-      showToast('已重命名');
+      showToast(t("terminal.renamed"));
       this.load(this.currentPath);
     } catch (err) {
-      showToast(`重命名失败：${err.message}`);
+      showToast(t("terminal.rename_failed", {error: err.message}));
     }
   }
 
   async mkdir() {
     const sid = this.mgr.activeId;
     if (!sid) return;
-    const name = window.prompt('新目录名：');
+    const name = window.prompt(t("terminal.mkdir_prompt"));
     if (!name) return;
     try {
       await this._api(`/api/ssh/sessions/${sid}/sftp/mkdir`, {
@@ -846,10 +850,10 @@ class SFTPPanel {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ path: this.currentPath, name }),
       });
-      showToast(`已新建目录 ${name}`);
+      showToast(t("terminal.mkdir_done", {name: name}));
       this.load(this.currentPath);
     } catch (err) {
-      showToast(`新建目录失败：${err.message}`);
+      showToast(t("terminal.mkdir_failed", {error: err.message}));
     }
   }
 
@@ -860,13 +864,13 @@ class SFTPPanel {
       const data = await this._api(
         `/api/ssh/sessions/${sid}/sftp/file?path=${encodeURIComponent(path)}`);
       this.editingPath = data.path;
-      $('sftp-editor-title').textContent = `编辑 ${data.path}`;
+      $('sftp-editor-title').textContent = t("terminal.edit_file", {path: data.path});
       $('sftp-editor-text').value = data.content;
       $('sftp-editor-error').classList.add('hidden');
       $('sftp-editor-modal').classList.remove('hidden');
       $('sftp-editor-text').focus();
     } catch (err) {
-      showToast(`打开失败：${err.message}`);
+      showToast(t("terminal.open_failed", {error: err.message}));
     }
   }
 
@@ -885,7 +889,7 @@ class SFTPPanel {
         }),
       });
       $('sftp-editor-modal').classList.add('hidden');
-      showToast('已保存');
+      showToast(t("terminal.saved"));
       this.load(this.currentPath);
     } catch (err) {
       errEl.textContent = err.message;
@@ -946,7 +950,7 @@ class FavoritesPanel {
     const resp = await fetch(url, options);
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      throw new Error(data.detail || data.error || `请求失败（${resp.status}）`);
+      throw new Error(data.detail || data.error || t("terminal.request_failed", {status: resp.status}));
     }
     return data;
   }
@@ -958,15 +962,15 @@ class FavoritesPanel {
       this.items = data.items || [];
       this._render();
     } catch (err) {
-      listEl.innerHTML = '<div class="sftp-empty sftp-error">加载失败：' +
-        err.message.replace(/</g, '&lt;') + '</div>';
+      listEl.innerHTML = '<div class="sftp-empty sftp-error">' +
+        t("terminal.load_failed", {error: err.message.replace(/</g, '&lt;')}) + '</div>';
     }
   }
 
   _render() {
     const listEl = $('fav-list');
     if (this.items.length === 0) {
-      listEl.innerHTML = '<div class="sftp-empty">还没有收藏命令<br>在下方输入名称与命令保存。</div>';
+      listEl.innerHTML = '<div class="sftp-empty">' + t("terminal.no_favorites") + '</div>';
       return;
     }
     listEl.innerHTML = '';
@@ -979,33 +983,33 @@ class FavoritesPanel {
       const cmdEl = document.createElement('div');
       cmdEl.className = 'fav-item-cmd';
       cmdEl.textContent = item.command;
-      cmdEl.title = '点击填入当前终端';
+      cmdEl.title = t("terminal.fav_fill_title");
       cmdEl.addEventListener('click', () => {
-        if (this.mgr.sendText(item.command, false)) showToast(`已填入：${item.name}`);
+        if (this.mgr.sendText(item.command, false)) showToast(t("terminal.fav_filled", {name: item.name}));
       });
       const actions = document.createElement('div');
       actions.className = 'fav-item-actions';
       const runBtn = document.createElement('button');
       runBtn.className = 'sftp-action';
-      runBtn.textContent = '▶ 执行';
-      runBtn.title = '在当前终端直接执行';
+      runBtn.textContent = t("terminal.fav_run");
+      runBtn.title = t("terminal.fav_run_title");
       runBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         this.mgr.sendText(item.command, true);
       });
       const delBtn = document.createElement('button');
       delBtn.className = 'sftp-action sftp-action-danger';
-      delBtn.textContent = '删除';
+      delBtn.textContent = t("terminal.delete");
       delBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
-        if (!window.confirm(`确定删除收藏「${item.name}」吗？`)) return;
+        if (!window.confirm(t("terminal.fav_delete_confirm", {name: item.name}))) return;
         try {
           await this._api(`/api/term-favorites/${encodeURIComponent(item.id)}`,
             { method: 'DELETE' });
-          showToast('已删除收藏');
+          showToast(t("terminal.fav_deleted"));
           this.load();
         } catch (err) {
-          showToast(`删除失败：${err.message}`);
+          showToast(t("terminal.delete_failed", {error: err.message}));
         }
       });
       actions.appendChild(runBtn);
@@ -1021,7 +1025,7 @@ class FavoritesPanel {
     const name = $('fav-name').value.trim();
     const command = $('fav-command').value.trim();
     if (!name || !command) {
-      showToast('名称与命令都不能为空');
+      showToast(t("terminal.fav_empty"));
       return;
     }
     try {
@@ -1032,10 +1036,10 @@ class FavoritesPanel {
       });
       $('fav-name').value = '';
       $('fav-command').value = '';
-      showToast('已保存收藏');
+      showToast(t("terminal.fav_saved"));
       this.load();
     } catch (err) {
-      showToast(`保存失败：${err.message}`);
+      showToast(t("terminal.save_failed", {error: err.message}));
     }
   }
 
@@ -1056,7 +1060,7 @@ const BatchExec = {
     const resp = await fetch(url, options);
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      throw new Error(data.detail || data.error || `请求失败（${resp.status}）`);
+      throw new Error(data.detail || data.error || t("terminal.request_failed", {status: resp.status}));
     }
     return data;
   },
@@ -1067,12 +1071,12 @@ const BatchExec = {
     $('batch-cancel').hidden = true;
     this.batchId = null;
     const listEl = $('batch-host-list');
-    listEl.innerHTML = '<div class="sftp-empty">加载主机中…</div>';
+    listEl.innerHTML = `<div class="sftp-empty">${t("terminal.loading")}</div>`;
     try {
       const data = await this._api('/api/hosts');
       this.hosts = data.hosts || [];
       if (this.hosts.length === 0) {
-        listEl.innerHTML = '<div class="sftp-empty">还没有保存的主机，请先在概览页添加。</div>';
+        listEl.innerHTML = `<div class="sftp-empty">${t("terminal.no_saved_hosts")}</div>`;
         return;
       }
       listEl.innerHTML = '';
@@ -1084,14 +1088,17 @@ const BatchExec = {
         checkbox.value = h.id;
         checkbox.className = 'batch-host-checkbox';
         const text = document.createElement('span');
-        text.textContent = `${h.name || h.host}（${h.host}，${h.auth_type === 'key' ? '密钥' : '密码'}）`;
+        text.textContent = t("terminal.batch_host_label", {
+          name: h.name || h.host, host: h.host,
+          auth: h.auth_type === 'key' ? t("terminal.auth_key") : t("terminal.auth_password"),
+        });
         label.appendChild(checkbox);
         label.appendChild(text);
         listEl.appendChild(label);
       }
     } catch (err) {
-      listEl.innerHTML = '<div class="sftp-empty sftp-error">加载主机失败：' +
-        err.message.replace(/</g, '&lt;') + '</div>';
+      listEl.innerHTML = '<div class="sftp-empty sftp-error">' +
+        t("terminal.load_hosts_failed", {error: err.message.replace(/</g, '&lt;')}) + '</div>';
     }
   },
 
@@ -1104,18 +1111,18 @@ const BatchExec = {
     const hostIds = this._selectedHostIds();
     const command = $('batch-command').value.trim();
     if (hostIds.length === 0) {
-      showToast('请至少选一台主机');
+      showToast(t("terminal.batch_no_host"));
       return;
     }
     if (!command) {
-      showToast('命令不能为空');
+      showToast(t("terminal.batch_empty_command"));
       return;
     }
     const names = hostIds.map((id) => {
       const h = this.hosts.find((x) => String(x.id) === id);
       return h ? (h.name || h.host) : id;
-    }).join('、');
-    if (!window.confirm(`确认在以下主机执行命令吗？\n${names}\n\n命令：${command}`)) return;
+    }).join((I18n && I18n.getLang && I18n.getLang() === 'en') ? ', ' : '、');
+    if (!window.confirm(t("terminal.batch_confirm", {names: names, command: command}))) return;
     try {
       const res = await this._api('/api/batch/exec', {
         method: 'POST',
@@ -1124,22 +1131,22 @@ const BatchExec = {
       });
       this.batchId = res.batchId;
       $('batch-cancel').hidden = false;
-      $('batch-results').innerHTML = '<div class="sftp-empty">执行中…</div>';
+      $('batch-results').innerHTML = `<div class="sftp-empty">${t("terminal.batch_running")}</div>`;
       this._poll();
     } catch (err) {
-      showToast(`批量执行失败：${err.message}`);
+      showToast(t("terminal.batch_failed", {error: err.message}));
     }
   },
 
   async cancel() {
     if (!this.batchId) return;
-    if (!window.confirm('确定取消吗？正在执行的那台会跑完，其余主机不再执行。')) return;
+    if (!window.confirm(t("terminal.batch_cancel_confirm"))) return;
     try {
       await this._api(`/api/batch/${encodeURIComponent(this.batchId)}/cancel`,
         { method: 'POST' });
-      showToast('已请求取消');
+      showToast(t("terminal.batch_cancel_requested"));
     } catch (err) {
-      showToast(`取消失败：${err.message}`);
+      showToast(t("terminal.batch_cancel_failed", {error: err.message}));
     }
   },
 
@@ -1163,17 +1170,20 @@ const BatchExec = {
     if (!batch) { el.innerHTML = ''; return; }
     const esc = (s) => String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    let html = `<div class="batch-status">状态：${esc(batch.status)}` +
-      `（${Object.keys(batch.results || {}).length}/${(batch.host_ids || []).length} 台有结果）</div>`;
+    let html = `<div class="batch-status">${t("terminal.batch_status", {
+      status: esc(batch.status),
+      done: Object.keys(batch.results || {}).length,
+      total: (batch.host_ids || []).length,
+    })}</div>`;
     for (const hostId of (batch.host_ids || [])) {
       const r = (batch.results || {})[hostId];
       if (!r) {
-        html += `<div class="batch-result"><b>${esc(hostId)}</b>：等待执行…</div>`;
+        html += `<div class="batch-result"><b>${esc(hostId)}</b>: ${t("terminal.batch_waiting")}</div>`;
         continue;
       }
       html += `<div class="batch-result"><b>${esc(r.hostName || r.hostId)}</b> ` +
         `<span class="batch-result-status">${esc(r.status)}` +
-        (r.exitCode != null ? `（退出码 ${r.exitCode}）` : '') + '</span>';
+        (r.exitCode != null ? t("terminal.batch_exit_code", {code: r.exitCode}) : '') + '</span>';
       if (r.error) html += `<pre class="batch-output batch-error">${esc(r.error)}</pre>`;
       if (r.stdout) html += `<pre class="batch-output">${esc(r.stdout)}</pre>`;
       if (r.stderr) html += `<pre class="batch-output batch-error">${esc(r.stderr)}</pre>`;
@@ -1199,10 +1209,10 @@ async function autoConnectInstance(mgr, { instanceId, profile, region, host }) {
       }),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.detail || '直连失败');
+    if (!resp.ok) throw new Error(data.detail || t("terminal.direct_connect_failed"));
     mgr.openTab(data.session_id, `${data.username}@${data.host}`);
   } catch (err) {
-    showToast(`自动登录失败：${err.message}，请手动连接`);
+    showToast(t("terminal.auto_login_failed", {error: err.message}));
     if (host) $('conn-host').value = host;
     if (!$('conn-port').value) $('conn-port').value = '14422';
     $('connect-error').classList.add('hidden');
@@ -1324,6 +1334,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // direct-connect button) so the tab can auto-login with the saved
     // boot root password. 把实例 OCID（?console_instance=，控制台直连
     // 按钮带的）传进去，让标签能用保存的开机 root 密码自动登录。
-    mgr.openTab(_sessionId, _params.get('label') || '串行控制台', { console: true, instanceId: _params.get('console_instance') || null });
+    mgr.openTab(_sessionId, _params.get('label') || t("terminal.serial_console"), { console: true, instanceId: _params.get('console_instance') || null });
   }
 });

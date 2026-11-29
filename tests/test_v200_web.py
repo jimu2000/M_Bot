@@ -147,7 +147,12 @@ class TestCloudReportChineseStates(unittest.TestCase):
         self.assertIn('getAttribute("data-arch")', create_js)
         self.assertIn('payload.shape === SHAPE_E2 ? "x86_64" : "aarch64"',
                       create_js)
-        self.assertIn("镜像架构与形状不匹配", create_js)
+        # i18n 后报错文案进字典：JS 里调 t("create.arch_mismatch")，
+        # 中文原文在字典里（与 test_create_form_has_dd_toggle 同款写法）。
+        self.assertIn('t("create.arch_mismatch"', create_js)
+        i18n = read("web/static/js/i18n.js")
+        self.assertIn('"create.arch_mismatch": { zh: "镜像架构与形状不匹配',
+                      i18n)
 
     def test_create_form_has_dd_toggle(self):
         """创建表单有 DD 重装开关（与机器人开机表单同步）。
@@ -552,11 +557,11 @@ class TestVersion200(unittest.TestCase):
     """A4：版本号 2.10。"""
 
     def test_version_file(self):
-        self.assertEqual(read("VERSION").strip(), "2.25.5")
+        self.assertEqual(read("VERSION").strip(), "2.25.6")
 
     def test_readme_top_version(self):
         readme = read("README.md")
-        self.assertIn("**当前版本：v2.25.5**", readme)
+        self.assertIn("**当前版本：v2.25.6**", readme)
 
     def test_static_assets_carry_version_query(self):
         """静态资源链接带 ?v= 版本号（发版后浏览器拉新 CSS，不再用缓存的旧样式把顶栏滚走）。"""

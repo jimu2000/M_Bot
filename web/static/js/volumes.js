@@ -2,6 +2,8 @@
 (function () {
   "use strict";
   var MBot = window.MBot;
+  var I18n = window.MBotI18n;
+  function t(key, params) { return I18n ? I18n.t(key, params) : key; }
   var volumes = [];
   var orphans = [];
   var backups = [];
@@ -51,19 +53,19 @@
       ? "<td>" + (v.instance_id
           ? '<span class="mono" title="' + esc(v.instance_id) + '">' + esc(v.instance_name || ("…" + v.instance_id.slice(-12))) + "</span>" +
             (v.attachment_state ? '<br><span style="color: var(--text-faint); font-size: 12px;">' + esc(v.attachment_state) + "</span>" : "")
-          : '<span style="color: var(--text-faint);">未挂载</span>') + "</td>"
+          : '<span style="color: var(--text-faint);">' + t("volumes.unmounted") + "</span>") + "</td>"
       : "";
     var vpusCell = showInstance
       ? "<td>" + esc(v.vpus != null ? v.vpus : "—") + "</td>"
       : "";
     // A deleted volume is a tombstone record: resize / VPU change / backup / delete are all invalid, so no action buttons are given. 已删除的盘是墓碑记录，扩容/改 VPU/备份/删除都无效，不给操作按钮。
     var actionsCell = (v.state || "").toUpperCase() === "TERMINATED"
-      ? '<td><span style="color: var(--text-faint);">已删除</span></td>'
+      ? '<td><span style="color: var(--text-faint);">' + t("volumes.deleted") + "</span></td>"
       : '<td><div class="row-actions">' +
-          '<button type="button" class="btn btn-sm" data-act="resize">扩容</button>' +
-          '<button type="button" class="btn btn-sm" data-act="vpus">改 VPU</button>' +
-          '<button type="button" class="btn btn-sm" data-act="backup">备份</button>' +
-          '<button type="button" class="btn btn-sm btn-danger" data-act="delete">删除</button>' +
+          '<button type="button" class="btn btn-sm" data-act="resize">' + t("volumes.act_resize") + "</button>" +
+          '<button type="button" class="btn btn-sm" data-act="vpus">' + t("volumes.act_vpus") + "</button>" +
+          '<button type="button" class="btn btn-sm" data-act="backup">' + t("volumes.act_backup") + "</button>" +
+          '<button type="button" class="btn btn-sm btn-danger" data-act="delete">' + t("volumes.act_delete") + "</button>" +
         "</div></td>";
     return (
       "<tr data-volume-id=\"" + esc(v.id) + "\">" +
@@ -119,13 +121,13 @@
     var checked = selectedBackups[b.id] ? " checked" : "";
     // Backup OCID column: truncated to the last 12 chars, full ID in the title, click to copy (handled in the backup-tbody click handler). The name is also a click target that copies the ID, so clicking a backup always does something. 备份 ID 列：只显示后 12 位，完整 ID 放 title 里，点击复制（backup-tbody 的点击处理里接）；备份名也是可点按钮，点后复制 ID，点备份总有反应。
     var idCell = b.id
-      ? '<td><button type="button" class="mono copy-id" data-copy-id="' + esc(b.id) + '" title="点击复制完整 ID：' + esc(b.id) + '">…' + esc(b.id.slice(-12)) + "</button></td>"
+      ? '<td><button type="button" class="mono copy-id" data-copy-id="' + esc(b.id) + '" title="' + esc(t("volumes.copy_full_id_title", {id: b.id})) + '">…' + esc(b.id.slice(-12)) + "</button></td>"
       : "<td>—</td>";
     return (
       "<tr data-backup-id=\"" + esc(b.id) + "\">" +
         "<td><input type=\"checkbox\" class=\"backup-check\" data-backup-id=\"" +
-          esc(b.id) + "\"" + checked + " aria-label=\"选择备份 " + esc(b.name) + "\"></td>" +
-        '<td><button type="button" class="copy-id" data-copy-id="' + esc(b.id) + '" title="点击复制备份 ID">' + "<b>" + esc(b.name) + "</b></button>" +
+          esc(b.id) + "\"" + checked + " aria-label=\"" + esc(t("volumes.select_backup_aria", {name: b.name})) + "\"></td>" +
+        '<td><button type="button" class="copy-id" data-copy-id="' + esc(b.id) + '" title="' + t("volumes.copy_backup_id") + '">' + "<b>" + esc(b.name) + "</b></button>" +
           (b.type ? '<br><span style="color: var(--text-faint); font-size: 12px;">' + esc(b.type) + "</span>" : "") + "</td>" +
         idCell +
         "<td><span class=\"mono\" title=\"" + esc(b.boot_volume_id || "") + "\">" + esc(sourceVolumeName(b.boot_volume_id)) + "</span></td>" +
@@ -134,8 +136,8 @@
         "<td>" + esc(MBot.formatTime(b.time_created)) + "</td>" +
         '<td><div class="row-actions">' +
           '<button type="button" class="btn btn-sm btn-primary" data-act="restore"' +
-            (canRestore ? "" : " disabled title=\"只有 AVAILABLE 状态的备份才能恢复\"") + ">恢复</button>" +
-          '<button type="button" class="btn btn-sm btn-danger" data-act="delete-backup">删除</button>' +
+            (canRestore ? "" : " disabled title=\"" + t("volumes.restore_only_available") + "\"") + ">" + t("volumes.act_restore") + "</button>" +
+          '<button type="button" class="btn btn-sm btn-danger" data-act="delete-backup">' + t("volumes.act_delete") + "</button>" +
         "</div></td>" +
       "</tr>"
     );
@@ -151,7 +153,7 @@
     var count = selectedBackupCount();
     var btn = document.getElementById("btn-delete-selected-backups");
     btn.disabled = count === 0;
-    btn.textContent = "删除所选" + (count ? "（" + count + "）" : "");
+    btn.textContent = count ? t("volumes.delete_selected_count", {count: count}) : t("volumes.delete_selected");
     var all = document.getElementById("backup-select-all");
     var boxes = document.querySelectorAll(".backup-check");
     all.checked = boxes.length > 0 &&
@@ -161,7 +163,7 @@
   function renderBackups() {
     var tbody = document.getElementById("backup-tbody");
     if (backups.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">暂无备份</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">' + t("volumes.no_backups") + "</td></tr>";
     } else {
       tbody.innerHTML = backups.map(backupRow).join("");
     }
@@ -187,7 +189,7 @@
 
     var orphanTbody = document.getElementById("orphan-tbody");
     if (orphans.length === 0) {
-      orphanTbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">没有孤儿盘</td></tr>';
+      orphanTbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">' + t("volumes.no_orphans") + "</td></tr>";
     } else {
       orphanTbody.innerHTML = orphans.map(function (v) { return volumeRow(v, false); }).join("");
     }
@@ -197,14 +199,14 @@
   // When switching accounts / on first load, show "loading..." instead of an empty list: an empty list is misread as "no data", and a quota title that is not reset keeps flashing the old account's numbers. 切账号 / 初次加载时先显示“加载中…”，而不是空列表：空列表会被误读为“没有数据”，且配额标题若不重置会一直闪旧账号的数字。
   function showLoading() {
     document.getElementById("volume-tbody").innerHTML =
-      '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">加载中…</td></tr>';
+      '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">' + t("volumes.loading") + "</td></tr>";
     document.getElementById("volume-empty").hidden = true;
     document.getElementById("orphan-tbody").innerHTML =
-      '<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">加载中…</td></tr>';
+      '<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">' + t("volumes.loading") + "</td></tr>";
     document.getElementById("backup-tbody").innerHTML =
-      '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">加载中…</td></tr>';
+      '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">' + t("volumes.loading") + "</td></tr>";
     var q = document.getElementById("backup-quota");
-    q.textContent = "免费额度：加载中…";
+    q.textContent = t("volumes.quota_loading");
     q.style.color = "";
   }
 
@@ -227,8 +229,8 @@
     } catch (err) {
       if (gen !== loadGen) return;
       document.getElementById("backup-tbody").innerHTML =
-        '<tr><td colspan="8" style="text-align: center; color: var(--danger);">加载失败：' +
-        MBot.escapeHtml(err.message) + "</td></tr>";
+        '<tr><td colspan="8" style="text-align: center; color: var(--danger);">' +
+        t("volumes.load_failed", {error: MBot.escapeHtml(err.message)}) + "</td></tr>";
       backups = [];
     }
     try {
@@ -237,15 +239,16 @@
       backupPaid = !!quota.paid;
       var el = document.getElementById("backup-quota");
       if (quota.paid) {
-        el.textContent = "付费账号（备份不限 5 个，共 " + quota.count + " 个）";
+        el.textContent = t("volumes.quota_paid", {count: quota.count});
         el.style.color = "";
       } else {
-        el.textContent = "免费额度：" + quota.count + " / " + quota.limit +
-          (quota.full ? "（已满，创建时自动删最早备份）" : "");
+        el.textContent = quota.full
+          ? t("volumes.quota_free_full", {count: quota.count, limit: quota.limit})
+          : t("volumes.quota_free", {count: quota.count, limit: quota.limit});
         el.style.color = quota.full ? "var(--danger)" : "";
       }
       document.getElementById("btn-toggle-paid").textContent =
-        backupPaid ? "设为免费账号" : "设为付费账号";
+        backupPaid ? t("volumes.set_free_account") : t("volumes.set_paid_account");
     } catch (err) {
       if (gen !== loadGen) return;
       document.getElementById("backup-quota").textContent = "";
@@ -277,8 +280,8 @@
     } catch (err) {
       if (gen !== loadGen) return;
       document.getElementById("volume-tbody").innerHTML =
-        '<tr><td colspan="6" style="text-align: center; color: var(--danger);">加载失败：' +
-        MBot.escapeHtml(err.message) + "</td></tr>";
+        '<tr><td colspan="6" style="text-align: center; color: var(--danger);">' +
+        t("volumes.load_failed", {error: MBot.escapeHtml(err.message)}) + "</td></tr>";
     }
     try {
       var o = await orphPromise;
@@ -288,7 +291,7 @@
     } catch (err) {
       if (gen !== loadGen) return;
       document.getElementById("orphan-tbody").innerHTML =
-        '<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">孤儿盘加载失败</td></tr>';
+        '<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">' + t("volumes.orphans_load_failed") + "</td></tr>";
     }
     if (gen !== loadGen) return;
     render();
@@ -344,6 +347,9 @@
     });
     document.getElementById("btn-refresh-volumes").addEventListener("click", function () { loadAll(true); });
 
+    // Re-render dynamic text after a language switch (tables, quota title and toggle button go through the i18n dictionary; cachedApi keeps this cheap). 语言切换后重渲染动态文案（表格、配额标题与开关按钮走 i18n 字典；走缓存，不会多发请求）。
+    window.addEventListener("mbot-lang-change", function () { loadAll(); });
+
     ["volume-tbody", "orphan-tbody"].forEach(function (tbodyId) {
       document.getElementById(tbodyId).addEventListener("click", function (e) {
         var btn = e.target.closest("[data-act]");
@@ -351,7 +357,7 @@
         var row = btn.closest("[data-volume-id]");
         var vol = findVolume(row.getAttribute("data-volume-id"));
         if (!vol) {
-          MBot.toast("找不到启动卷（ID：" + row.getAttribute("data-volume-id") + "），请刷新页面重试。", "error");
+          MBot.toast(t("volumes.volume_not_found", {id: row.getAttribute("data-volume-id")}), "error");
           return;
         }
         var act = btn.getAttribute("data-act");
@@ -367,7 +373,7 @@
           vpusTarget = norm(vol);
           document.getElementById("vpus-name").textContent = vpusTarget.name;
           document.getElementById("vpus-current").textContent =
-            vpusTarget.vpus != null ? vpusTarget.vpus : "未知";
+            vpusTarget.vpus != null ? vpusTarget.vpus : t("volumes.unknown");
           document.getElementById("vpus-value").value =
             vpusTarget.vpus != null ? String(vpusTarget.vpus) : "10";
           MBot.openModal("vpus-modal");
@@ -395,7 +401,7 @@
       // Clicking a backup name or its truncated ID copies the full backup OCID. 点备份名或截断的 ID 复制完整备份 OCID。
       var copyBtn = e.target.closest("[data-copy-id]");
       if (copyBtn) {
-        MBot.copyText(copyBtn.getAttribute("data-copy-id"), "备份 ID");
+        MBot.copyText(copyBtn.getAttribute("data-copy-id"), t("volumes.copy_label_backup_id"));
         return;
       }
       var btn = e.target.closest("[data-act]");
@@ -441,11 +447,11 @@
         return raw ? normBackup(raw).name : id;
       });
       var ok = await MBot.confirmDialog(
-        "删除所选备份",
-        "<p>即将删除 " + ids.length + " 个备份：</p><p>" +
+        t("volumes.delete_selected_title"),
+        "<p>" + t("volumes.delete_selected_intro", {count: ids.length}) + "</p><p>" +
           names.map(function (n) { return "• " + MBot.escapeHtml(n); }).join("<br>") +
-          "</p><p>删除后无法再用它们恢复实例，不可恢复。</p>",
-        "确认删除 " + ids.length + " 个备份", true);
+          "</p><p>" + t("volumes.delete_selected_warn") + "</p>",
+        t("volumes.delete_selected_confirm", {count: ids.length}), true);
       if (!ok) return;
       try {
         var res = await MBot.api(MBot.withProfile("/api/boot-backups/delete-batch", currentProfile, currentRegion), {
@@ -455,13 +461,13 @@
         var deleted = (res.deleted || []).length;
         var failed = res.failed || [];
         MBot.toast(failed.length
-          ? "已删除 " + deleted + " 个备份，" + failed.length + " 个失败"
-          : "已删除 " + deleted + " 个备份", failed.length ? "error" : "success");
+          ? t("volumes.batch_deleted_partial", {deleted: deleted, failed: failed.length})
+          : t("volumes.batch_deleted", {deleted: deleted}), failed.length ? "error" : "success");
         selectedBackups = {};
         MBot.cacheClear("bb:");
         await loadBackups(true);
       } catch (err) {
-        MBot.toast("批量删除失败：" + err.message, "error");
+        MBot.toast(t("volumes.batch_delete_failed", {error: err.message}), "error");
       }
     });
 
@@ -473,11 +479,11 @@
           body: { paid: !backupPaid },
         });
         backupPaid = !!res.paid;
-        MBot.toast(backupPaid ? "已设为付费账号，备份不限 5 个" : "已设为免费账号，备份上限 5 个", "success");
+        MBot.toast(backupPaid ? t("volumes.set_paid_done") : t("volumes.set_free_done"), "success");
         MBot.cacheClear("bb:");
         await loadBackups(true);
       } catch (err) {
-        MBot.toast("切换失败：" + err.message, "error");
+        MBot.toast(t("volumes.toggle_paid_failed", {error: err.message}), "error");
       }
     });
 
@@ -493,7 +499,7 @@
       if (!restoreTarget) return;
       var name = document.getElementById("restore-name").value.trim();
       if (!name) {
-        MBot.toast("新实例名不能为空", "error");
+        MBot.toast(t("volumes.restore_name_empty"), "error");
         return;
       }
       var shape = document.getElementById("restore-shape").value;
@@ -504,17 +510,17 @@
       }
       var submitBtn = e.target.querySelector('button[type="submit"]');
       submitBtn.disabled = true;
-      MBot.toast("正在从备份重建启动盘并开机，请耐心等待…", "info");
+      MBot.toast(t("volumes.restoring"), "info");
       try {
         var res = await MBot.api(MBot.withProfile("/api/boot-backups/" + encodeURIComponent(restoreTarget.id) + "/restore", currentProfile, currentRegion), {
           method: "POST",
           body: body,
         });
-        MBot.toast("恢复成功，新实例 ID：" + (res.instance_id || "").slice(-12), "success");
+        MBot.toast(t("volumes.restore_done", {id: (res.instance_id || "").slice(-12)}), "success");
         MBot.closeModal("restore-modal");
         MBot.cacheClear("inst:");
       } catch (err) {
-        MBot.toast("恢复失败：" + err.message, "error");
+        MBot.toast(t("volumes.restore_failed", {error: err.message}), "error");
       } finally {
         submitBtn.disabled = false;
       }
@@ -524,12 +530,12 @@
       if (!deleteBackupTarget) return;
       try {
         await MBot.api(MBot.withProfile("/api/boot-backups/" + encodeURIComponent(deleteBackupTarget.id) + "?confirm=true", currentProfile, currentRegion), { method: "DELETE" });
-        MBot.toast("备份已删除", "success");
+        MBot.toast(t("volumes.backup_deleted"), "success");
         MBot.closeModal("delete-backup-modal");
         MBot.cacheClear("bb:");
         await loadBackups(true);
       } catch (err) {
-        MBot.toast("删除备份失败：" + err.message, "error");
+        MBot.toast(t("volumes.delete_backup_failed", {error: err.message}), "error");
       }
     });
 
@@ -538,7 +544,7 @@
       if (!resizeTarget) return;
       var newSize = parseInt(document.getElementById("resize-size").value, 10);
       if (!newSize || newSize <= resizeTarget.size) {
-        MBot.toast("新容量必须大于当前大小", "error");
+        MBot.toast(t("volumes.resize_must_increase"), "error");
         return;
       }
       try {
@@ -546,12 +552,12 @@
           method: "POST",
           body: { size_in_gbs: newSize },
         });
-        MBot.toast("扩容已提交", "success");
+        MBot.toast(t("volumes.resize_submitted"), "success");
         MBot.closeModal("resize-modal");
         MBot.cacheClear("vol:");
         await loadAll();
       } catch (err) {
-        MBot.toast("扩容失败：" + err.message, "error");
+        MBot.toast(t("volumes.resize_failed", {error: err.message}), "error");
       }
     });
 
@@ -560,7 +566,7 @@
       if (!vpusTarget) return;
       var newVpus = parseInt(document.getElementById("vpus-value").value, 10);
       if ([10, 20, 30].indexOf(newVpus) === -1) {
-        MBot.toast("VPU 只能是 10、20 或 30", "error");
+        MBot.toast(t("volumes.vpus_invalid"), "error");
         return;
       }
       try {
@@ -568,12 +574,12 @@
           method: "POST",
           body: { vpus_per_gb: newVpus },
         });
-        MBot.toast("VPU 已改为 " + newVpus, "success");
+        MBot.toast(t("volumes.vpus_done", {vpus: newVpus}), "success");
         MBot.closeModal("vpus-modal");
         MBot.cacheClear("vol:");
         await loadAll();
       } catch (err) {
-        MBot.toast("改 VPU 失败：" + err.message, "error");
+        MBot.toast(t("volumes.vpus_failed", {error: err.message}), "error");
       }
     });
 
@@ -581,12 +587,12 @@
       if (!deleteTarget) return;
       try {
         await MBot.api(MBot.withProfile("/api/volumes/" + encodeURIComponent(deleteTarget.id), currentProfile, currentRegion), { method: "DELETE" });
-        MBot.toast("启动盘已删除", "success");
+        MBot.toast(t("volumes.volume_deleted"), "success");
         MBot.closeModal("delete-volume-modal");
         MBot.cacheClear("vol:");
         await loadAll();
       } catch (err) {
-        MBot.toast("删除失败：" + err.message, "error");
+        MBot.toast(t("volumes.delete_failed", {error: err.message}), "error");
       }
     });
   });

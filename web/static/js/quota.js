@@ -2,6 +2,14 @@
 (function () {
   "use strict";
 
+  var I18n = window.MBotI18n;
+  function t(key, params) { return I18n ? I18n.t(key, params) : key; }
+
+  // List separator for instance / volume names: "、" in Chinese, ", " in English. 实例/启动盘名单的分隔符：中文“、”，英文“, ”。
+  function listSep() {
+    return I18n && I18n.getLang && I18n.getLang() === "en" ? ", " : "、";
+  }
+
   var currentProfile = null;  // Current account (profile), restored by fillProfileSelect. 当前账号（profile），由 fillProfileSelect 恢复。
   var currentRegion = null;  // Current working region, restored by fillRegionSelect (only multi-region accounts have the second dropdown). 当前工作区域，由 fillRegionSelect 恢复（多区账号才有二级下拉）。
   function setBar(fillId, textId, used, limit, unit) {
@@ -11,8 +19,19 @@
     fill.style.width = pct + "%";
     fill.classList.toggle("full", pct >= 100);
     fill.classList.toggle("warn", pct >= 80 && pct < 100);
-    text.textContent = used + " / " + limit + " " + unit +
-      "（剩余 " + Math.max(0, limit - used) + " " + unit + "）";
+    text.textContent = t("quota.bar", {
+      used: used, limit: limit, unit: unit,
+      remaining: Math.max(0, limit - used),
+    });
+  }
+
+  // Instance / boot-volume lists arrive as objects ({id, display_name, ...}); join() on objects prints "[object Object]", so map to display_name first (a plain string passes through). Items without any name are dropped (return "" and let the filter remove them) instead of returning the raw object, which join() would print as "[object Object]". 实例/启动盘列表是对象（{id, display_name, ...}），直接 join 会打出 "[object Object]"，先取 display_name 再拼（本来就是字符串的原样通过）。没有名字的项返回空串由过滤去掉，不返回原对象（否则 join 会打出 "[object Object]"）。
+  function names(list) {
+    return (list || []).map(function (item) {
+      if (!item) return "";
+      if (typeof item === "string") return item;
+      return item.display_name || item.name || "";
+    }).filter(function (name) { return !!name; });
   }
 
   // Load the quota summary (through the frontend cache; force=true skips the cache and re-fetches). 加载配额汇总（走前端缓存；force=true 时跳过缓存重新拉取）。
@@ -26,18 +45,18 @@
       var s = res.summary;
       document.getElementById("quota-profile").textContent = res.profileLabel || res.profile || "—";
       document.getElementById("quota-overall").textContent = s.overall_ok
-        ? "三项额度均未超限。"
-        : "注意：有额度已超限，请检查！";
-      setBar("a1-ocpu-fill", "a1-ocpu-text", s.a1.ocpu_used, s.a1.ocpu_limit, "核");
-      setBar("a1-mem-fill", "a1-mem-text", s.a1.memory_used_gb, s.a1.memory_limit_gb, "GB");
-      setBar("e2-fill", "e2-text", s.e2.count, s.e2.limit, "台");
-      setBar("boot-fill", "boot-text", s.boot_volume.used_gb, s.boot_volume.limit_gb, "GB");
+        ? t("quota.overall_ok")
+        : t("quota.overall_over");
+      setBar("a1-ocpu-fill", "a1-ocpu-text", s.a1.ocpu_used, s.a1.ocpu_limit, t("quota.unit_cores"));
+      setBar("a1-mem-fill", "a1-mem-text", s.a1.memory_used_gb, s.a1.memory_limit_gb, t("quota.unit_gb"));
+      setBar("e2-fill", "e2-text", s.e2.count, s.e2.limit, t("quota.unit_instances"));
+      setBar("boot-fill", "boot-text", s.boot_volume.used_gb, s.boot_volume.limit_gb, t("quota.unit_gb"));
       document.getElementById("a1-instances").textContent =
-        "实例：" + (s.a1.instances.join("、") || "无");
+        t("quota.instances_list", {names: names(s.a1.instances).join(listSep()) || t("quota.none")});
       document.getElementById("e2-instances").textContent =
-        "实例：" + (s.e2.instances.join("、") || "无");
+        t("quota.instances_list", {names: names(s.e2.instances).join(listSep()) || t("quota.none")});
       document.getElementById("boot-volumes").textContent =
-        "启动盘：" + (s.boot_volume.volumes.join("、") || "无");
+        t("quota.boot_list", {names: names(s.boot_volume.volumes).join(listSep()) || t("quota.none")});
       document.getElementById("quota-loading").hidden = true;
       document.getElementById("quota-cards").hidden = false;
       loadA1Health(force);
@@ -45,7 +64,7 @@
     }).catch(function (err) {
       document.getElementById("quota-loading").hidden = true;
       document.getElementById("quota-error-text").textContent =
-        "加载配额失败：" + (err.message || err);
+        t("quota.load_failed", {error: err.message || err});
       document.getElementById("quota-error").hidden = false;
     });
   }
@@ -59,9 +78,9 @@
       var a1 = res.a1 || {};
       if (a1.over) {
         var parts = [];
-        if (a1.overOcpu > 0) parts.push("OCPU 超 " + a1.overOcpu + " 核");
-        if (a1.overMem > 0) parts.push("内存超 " + a1.overMem + " GB");
-        el.textContent = "⚠️ A1 已超免费额度（" + parts.join("、") + "），超出的部分会按量计费！";
+        if (a1.overOcpu > 0) parts.push(t("quota.over_ocpu", {n: a1.overOcpu}));
+        if (a1.overMem > 0) parts.push(t("quota.over_mem", {n: a1.overMem}));
+        el.textContent = t("quota.over_warn", {parts: parts.join(listSep())});
         el.hidden = false;
       } else {
         el.hidden = true;
@@ -81,15 +100,15 @@
   function loadA1Health(force) {
     var statusEl = document.getElementById("a1-health-status");
     var listEl = document.getElementById("a1-health-list");
-    statusEl.textContent = "加载中…";
+    statusEl.textContent = t("quota.loading");
     listEl.innerHTML = "";
     MBot.cachedApi("quota:health:" + (currentProfile || "DEFAULT") + ":" + (currentRegion || ""),
       MBot.withProfile("/api/quota/a1-health", currentProfile, currentRegion), !!force).then(function (res) {
       var health = res.health || {};
       var suggestions = health.suggestions || [];
       statusEl.textContent = health.overall_ok
-        ? "未发现超限问题。"
-        : "发现超限问题，请检查下面建议。";
+        ? t("quota.health_ok")
+        : t("quota.health_issues");
       listEl.innerHTML = suggestions.map(function (item) {
         var mark = SEVERITY_MARK[item.severity] || "•";
         var color = SEVERITY_COLOR[item.severity] || "inherit";
@@ -97,7 +116,7 @@
           mark + " " + MBot.escapeHtml(item.message || "") + "</li>";
       }).join("");
     }).catch(function (err) {
-      statusEl.textContent = "体检加载失败：" + (err.message || err);
+      statusEl.textContent = t("quota.health_failed", {error: err.message || err});
     });
   }
 
@@ -126,5 +145,8 @@
       loadQuota();
     });
     document.getElementById("btn-refresh-quota").addEventListener("click", function () { loadQuota(true); });
+
+    // Re-render dynamic text after a language switch (quota bars, instance lists and health check go through the i18n dictionary; cachedApi keeps this cheap). 语言切换后重渲染动态文案（配额条、实例名单与体检走 i18n 字典；走缓存，不会多发请求）。
+    window.addEventListener("mbot-lang-change", function () { loadQuota(); });
   });
 })();

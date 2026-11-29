@@ -2,6 +2,10 @@
 (function () {
   "use strict";
   var MBot = window.MBot;
+  var I18n = window.MBotI18n;
+  function t(key, params) {
+    return I18n ? I18n.t(key, params) : key;
+  }
   var lockoutTimer = null;
   var captchaId = null;  // Current captcha id (only exists when the backend enables captchas). 当前图形验证码 id（后端开启验证码时才有）。
   var captchaEnabled = false;
@@ -79,11 +83,11 @@
     if (tgCooldownTimer) clearInterval(tgCooldownTimer);
     var remaining = Math.max(1, Math.floor(seconds));
     function tick() {
-      btn.textContent = "重新发送（" + remaining + "s）";
+      btn.textContent = t("login.resend_in", { n: remaining });
       if (remaining <= 0) {
         clearInterval(tgCooldownTimer);
         btn.disabled = false;
-        btn.textContent = "发送验证码";
+        btn.textContent = t("login.tg_send");
         return;
       }
       remaining -= 1;
@@ -127,7 +131,7 @@
       window.location.href = "/overview";
     } catch (err) {
       switchTab("telegram");
-      showError(err.message || "登录链接已失效，请重新发送验证码");
+      showError(err.message || t("login.magic_expired"));
     }
   }
 
@@ -149,7 +153,7 @@
     if (forgotLink) {
       forgotLink.addEventListener("click", function (e) {
         e.preventDefault();
-        MBot.toast("面板密码请在 Telegram 机器人里用 /raninfo 命令重置", "info");
+        MBot.toast(t("login.forgot_hint"), "info");
       });
     }
 
@@ -161,7 +165,7 @@
       tgSendBtn.addEventListener("click", async function () {
         hideError();
         tgSendBtn.disabled = true;
-        tgSendBtn.textContent = "发送中…";
+        tgSendBtn.textContent = t("login.sending");
         try {
           var res = await MBot.api("/api/auth/telegram/send-code", {
             method: "POST",
@@ -169,19 +173,19 @@
             noRedirect: true,
           });
           tgCodeId = res.codeId;
-          MBot.toast("验证码已发送到 Telegram，5 分钟内有效", "success");
+          MBot.toast(t("login.code_sent"), "success");
           startTgCooldown(60);
           var codeInput = document.getElementById("tg-code");
           if (codeInput) codeInput.focus();
         } catch (err) {
           tgSendBtn.disabled = false;
-          tgSendBtn.textContent = "发送验证码";
+          tgSendBtn.textContent = t("login.tg_send");
           if (err.status === 429) {
             var seconds = (err.data && err.data.retry_after_seconds) || 60;
-            showError(err.message || "发送太频繁，请稍后再试");
+            showError(err.message || t("login.too_frequent"));
             startTgCooldown(seconds);
           } else {
-            showError(err.message || "发送失败，请检查机器人配置");
+            showError(err.message || t("login.send_failed"));
           }
         }
       });
@@ -193,12 +197,12 @@
         hideError();
         var code = document.getElementById("tg-code").value.trim();
         if (!tgCodeId || !code) {
-          showError("请先发送验证码，再输入 6 位验证码");
+          showError(t("login.need_code_first"));
           return;
         }
         var tgBtn = document.getElementById("tg-login-btn");
         tgBtn.disabled = true;
-        tgBtn.textContent = "登录中…";
+        tgBtn.textContent = t("login.logging_in");
         try {
           await MBot.api("/api/auth/telegram/verify", {
             method: "POST",
@@ -207,10 +211,10 @@
           });
           window.location.href = "/overview";
         } catch (err) {
-          showError(err.message || "验证码错误或已过期");
+          showError(err.message || t("login.code_wrong"));
         } finally {
           tgBtn.disabled = false;
-          tgBtn.textContent = "验证码登录";
+          tgBtn.textContent = t("login.tg_submit");
         }
       });
     }
@@ -222,7 +226,7 @@
       var username = document.getElementById("username").value.trim();
       var password = document.getElementById("password").value;
       if (!username || !password) {
-        showError("请输入用户名和密码");
+        showError(t("login.need_credentials"));
         return;
       }
       var body = { username: username, password: password };
@@ -231,14 +235,14 @@
       if (captchaEnabled) {
         var answer = document.getElementById("captcha-answer").value.trim();
         if (!answer || !captchaId) {
-          showError("请填写图形验证码");
+          showError(t("login.need_captcha"));
           return;
         }
         body.captcha_id = captchaId;
         body.captcha_answer = answer;
       }
       btn.disabled = true;
-      btn.textContent = "登录中…";
+      btn.textContent = t("login.logging_in");
       try {
         // noRedirect: the login page handles 401/429 itself instead of bouncing back to the login page. noRedirect：登录页自己处理 401/429，不跳回登录页。
         await MBot.api("/api/auth/login", {
@@ -255,13 +259,13 @@
           if (msg) showError(msg);
           startLockoutCountdown(seconds);
         } else {
-          showError(err.message || "登录失败，请重试");
+          showError(err.message || t("login.login_failed"));
           // On a captcha error, fetch a fresh one (the old one is single-use and already void). 验证码错误时刷新一张新的（旧的已一次性作废）。
           if (captchaEnabled) loadCaptcha();
         }
       } finally {
         btn.disabled = false;
-        btn.textContent = "登录";
+        btn.textContent = t("login.submit");
       }
     });
   });

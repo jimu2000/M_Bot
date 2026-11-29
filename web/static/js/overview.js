@@ -120,7 +120,7 @@
     if (authType === "key") {
       payload.key_path = document.getElementById("host-key-path").value.trim();
       if (!payload.key_path) {
-        MBot.toast("密钥认证必须填写密钥文件路径", "error");
+        MBot.toast(tr("overview.key_path_required"), "error");
         return;
       }
     }
@@ -129,15 +129,15 @@
     try {
       if (id) {
         await MBot.api("/api/hosts/" + encodeURIComponent(id), { method: "PUT", body: payload });
-        MBot.toast("主机已更新", "success");
+        MBot.toast(tr("overview.host_updated"), "success");
       } else {
         await MBot.api("/api/hosts", { method: "POST", body: payload });
-        MBot.toast("主机已添加", "success");
+        MBot.toast(tr("overview.host_added"), "success");
       }
       MBot.closeModal("host-modal");
       await loadHosts();
     } catch (err) {
-      MBot.toast("保存失败：" + err.message, "error");
+      MBot.toast(tr("overview.save_failed", { error: err.message }), "error");
     } finally {
       btn.disabled = false;
     }
@@ -145,17 +145,17 @@
 
   async function deleteHost(id, name) {
     var ok = await MBot.confirmDialog(
-      "删除主机",
-      "<p>确定要删除主机 <b>" + MBot.escapeHtml(name) + "</b> 吗？只删除本面板的保存记录，不影响服务器本身。</p>",
-      "确认删除", true
+      tr("overview.delete_title"),
+      "<p>" + tr("overview.delete_confirm", { name: MBot.escapeHtml(name) }) + "</p>",
+      tr("overview.confirm_delete"), true
     );
     if (!ok) return;
     try {
       await MBot.api("/api/hosts/" + encodeURIComponent(id), { method: "DELETE" });
-      MBot.toast("主机已删除", "success");
+      MBot.toast(tr("overview.host_deleted"), "success");
       await loadHosts();
     } catch (err) {
-      MBot.toast("删除失败：" + err.message, "error");
+      MBot.toast(tr("overview.delete_failed", { error: err.message }), "error");
     }
   }
 
@@ -192,10 +192,12 @@
           return "<tr><td>" + regionCell + '</td><td colspan="4" style="color: var(--danger);">' + tr("overview.query_failed") + esc(g.error) + "</td></tr>";
         }
         var byState = g.instances.byState || {};
+        // Enumeration separator follows the UI language (Chinese "、" vs English ", "). 枚举分隔符跟随界面语言（中文“、”与英文“, ”）。
+        var sep = (I18n && I18n.getLang() === "en") ? ", " : "、";
         var stateText = cloudStateLabel("RUNNING") + " " + (byState.RUNNING || 0) +
-          "、" + cloudStateLabel("TERMINATED") + " " + (byState.TERMINATED || 0);
+          sep + cloudStateLabel("TERMINATED") + " " + (byState.TERMINATED || 0);
         Object.keys(byState).forEach(function (s) {
-          if (s !== "RUNNING" && s !== "TERMINATED") stateText += "、" + cloudStateLabel(s) + " " + byState[s];
+          if (s !== "RUNNING" && s !== "TERMINATED") stateText += sep + cloudStateLabel(s) + " " + byState[s];
         });
         var a1 = (g.quota && g.quota.a1) || {};
         var e2 = (g.quota && g.quota.e2) || {};
@@ -244,7 +246,7 @@
     document.getElementById("host-grid").addEventListener("click", function (e) {
       var copyBtn = e.target.closest("[data-copy]");
       if (copyBtn) {
-        MBot.copyText(copyBtn.getAttribute("data-copy"), "地址");
+        MBot.copyText(copyBtn.getAttribute("data-copy"), tr("overview.copy_label"));
         return;
       }
       var btn = e.target.closest("[data-act]");

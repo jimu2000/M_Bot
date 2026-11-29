@@ -1,9 +1,70 @@
-/* 设置：修改面板密码（base.html 顶栏齿轮按钮打开的弹窗） */
+/* 设置：顶栏齿轮下拉菜单（修改面板密码 / 重启面板）+ 改密码弹窗提交。
+   The gear button toggles the menu; the two items open the change-password
+   modal or restart the panel (POST /api/system/restart). The restart call
+   returns before the services actually restart, so the page reloads on a
+   timer after the toast. */
 (function () {
   "use strict";
   var MBot = window.MBot;
 
+  function t(key, fallback) {
+    if (window.MBotI18n && typeof window.MBotI18n.t === "function") {
+      var v = window.MBotI18n.t(key);
+      if (v && v !== key) return v;
+    }
+    return fallback;
+  }
+
+  function closeMenu() {
+    var menu = document.getElementById("settings-menu");
+    if (menu) menu.hidden = true;
+  }
+
+  async function restartPanel() {
+    try {
+      var data = await MBot.api("/api/system/restart", {
+        method: "POST",
+        body: {},
+      });
+      MBot.toast(data.message || t("settings.restarting", "正在重启面板…"), "success");
+    } catch (err) {
+      MBot.toast(t("settings.restart_failed", "重启失败：") + err.message, "error");
+      return;
+    }
+    // The services restart ~1s after the response; give the new process
+    // time to come back before reloading. 服务在响应约 1 秒后才重启，
+    // 等新进程起来再刷新页面。
+    setTimeout(function () { window.location.reload(); }, 4000);
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    var settingsBtn = document.getElementById("settings-btn");
+    var menu = document.getElementById("settings-menu");
+    if (settingsBtn && menu) {
+      settingsBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        menu.hidden = !menu.hidden;
+      });
+      document.addEventListener("click", function (e) {
+        if (!menu.hidden && !menu.contains(e.target)) closeMenu();
+      });
+      menu.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-settings-action]");
+        if (!btn) return;
+        closeMenu();
+        if (btn.getAttribute("data-settings-action") === "change-password") {
+          // The change-password modal lives in base.html; pages without that
+          // modal, like the login page, keep the original prompt. 改密码弹窗
+          // 在 base.html 里；登录页等没有该弹窗的页面保持原提示。
+          var modal = document.getElementById("change-password-modal");
+          if (modal) MBot.openModal("change-password-modal");
+          else MBot.toast(t("settings.not_implemented", "设置页面暂未实现"), "info");
+        } else if (btn.getAttribute("data-settings-action") === "restart-panel") {
+          restartPanel();
+        }
+      });
+    }
+
     var form = document.getElementById("change-password-form");
     if (!form) return;  // Pages without the change-password modal, like the login page, skip this directly. 登录页等没有改密码弹窗的页面直接跳过。
     form.addEventListener("submit", async function (e) {

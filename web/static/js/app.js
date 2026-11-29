@@ -4,6 +4,25 @@
 (function () {
   "use strict";
 
+  /* i18n: dictionary lookup with a Chinese fallback (i18n.js loads before
+   * app.js, so the dictionary is normally present; when a key is missing the
+   * Chinese fallback is used instead of showing the raw key).
+   * 翻译：字典取值 + 中文兜底（i18n.js 比 app.js 先加载，字典通常在；
+   * 键缺失时用中文兜底，不直接显示键名）。 */
+  function t(key, fallback, vars) {
+    if (window.MBotI18n && window.MBotI18n.t) {
+      var text = window.MBotI18n.t(key, vars);
+      if (text !== key) return text;
+    }
+    var out = fallback || key;
+    if (vars) {
+      Object.keys(vars).forEach(function (k) {
+        out = out.split("{" + k + "}").join(String(vars[k]));
+      });
+    }
+    return out;
+  }
+
   /* ---------- API 封装 ---------- */
   // api("/api/hosts") -> parsed JSON; on failure throws an Error (with status and data). api("/api/hosts") -> 解析后的 JSON；失败抛 Error（带 status 与 data）。
   // 401 redirects to the login page by default; pass { noRedirect: true } to handle it yourself (e.g. the login page). 401 默认跳登录页；传 { noRedirect: true } 可自行处理（如登录页）。
@@ -19,12 +38,12 @@
     try { data = await res.json(); } catch (e) { /* 非 JSON 响应时 data 保持 null */ }
     if (res.status === 401 && !options.noRedirect) {
       window.location.href = "/login";
-      throw new Error("未登录");
+      throw new Error(t("app.not_logged_in", "未登录"));
     }
     if (!res.ok || (data && data.ok === false)) {
       var err = new Error(
         (data && (data.detail || data.message || data.error)) ||
-        ("请求失败（HTTP " + res.status + "）")
+        t("app.request_failed", "请求失败（HTTP " + res.status + "）", { status: res.status })
       );
       err.status = res.status;
       err.data = data;
@@ -221,7 +240,7 @@
     regions.forEach(function (r) {
       var opt = document.createElement("option");
       opt.value = r.code;
-      opt.textContent = r.label + (r.isHome ? "（主区）" : "");
+      opt.textContent = r.label + (r.isHome ? t("app.home_region", "（主区）") : "");
       selectEl.appendChild(opt);
     });
     bindSelectOptionClick(selectEl);
@@ -261,7 +280,8 @@
       document.execCommand("copy");
       ta.remove();
     }
-    toast((label || "内容") + "已复制", "success");
+    toast(t("app.copied", (label || t("app.content", "内容")) + "已复制",
+              { label: label || t("app.content", "内容") }), "success");
   }
 
   /* ---------- HTML 转义（渲染后端数据时防 XSS） ---------- */
@@ -275,20 +295,27 @@
   }
 
   /* ---------- 时间格式化 ---------- */
+  // Locale for toLocaleString / toLocaleDateString: English UI uses en-US,
+  // otherwise zh-CN. 日期本地化：英文界面用 en-US，其余用 zh-CN。
+  function locale() {
+    return (window.MBotI18n && window.MBotI18n.getLang &&
+            window.MBotI18n.getLang() === "en") ? "en-US" : "zh-CN";
+  }
+
   function timeAgo(iso) {
     if (!iso) return "—";
-    var t = new Date(iso).getTime();
-    if (isNaN(t)) return "—";
-    var diff = Date.now() - t;
+    var ts = new Date(iso).getTime();
+    if (isNaN(ts)) return "—";
+    var diff = Date.now() - ts;
     if (diff < 0) diff = 0;
     var min = Math.floor(diff / 60000);
-    if (min < 1) return "刚刚";
-    if (min < 60) return min + "分钟前";
+    if (min < 1) return t("app.just_now", "刚刚");
+    if (min < 60) return t("app.minutes_ago", min + "分钟前", { min: min });
     var hour = Math.floor(min / 60);
-    if (hour < 24) return hour + "小时前";
+    if (hour < 24) return t("app.hours_ago", hour + "小时前", { hour: hour });
     var day = Math.floor(hour / 24);
-    if (day < 30) return day + "天前";
-    return new Date(t).toLocaleDateString("zh-CN");
+    if (day < 30) return t("app.days_ago", day + "天前", { day: day });
+    return new Date(ts).toLocaleDateString(locale());
   }
 
   // Time -> local "2026/11/23 02:30:00". 时间 -> 本地 "2026/11/23 02:30:00"。
@@ -301,7 +328,7 @@
     } else {
       d = new Date(value);
     }
-    return isNaN(d.getTime()) ? String(value) : d.toLocaleString("zh-CN");
+    return isNaN(d.getTime()) ? String(value) : d.toLocaleString(locale());
   }
 
   function formatRate(kbps) {
@@ -334,12 +361,12 @@
       overlay.innerHTML =
         '<div class="modal-box">' +
           '<div class="modal-head"><span>' + escapeHtml(title) + '</span>' +
-          '<button type="button" class="modal-close" aria-label="关闭">×</button></div>' +
+          '<button type="button" class="modal-close" aria-label="' + escapeHtml(t("app.close", "关闭")) + '">×</button></div>' +
           '<div class="modal-body">' + bodyHtml + "</div>" +
           '<div class="modal-foot">' +
-            '<button type="button" class="btn" data-act="cancel">取消</button>' +
+            '<button type="button" class="btn" data-act="cancel">' + escapeHtml(t("app.cancel", "取消")) + '</button>' +
             '<button type="button" class="btn ' + (danger ? "btn-danger" : "btn-primary") + '" data-act="ok">' +
-              escapeHtml(confirmText || "确认") + "</button>" +
+              escapeHtml(confirmText || t("app.confirm", "确认")) + "</button>" +
           "</div></div>";
       root.appendChild(overlay);
       function done(value) { overlay.remove(); resolve(value); }
@@ -357,11 +384,10 @@
       var root = document.getElementById("modal-root");
       var overlay = document.createElement("div");
       overlay.className = "modal-overlay";
-      var t = window.MBotI18n ? window.MBotI18n.t : function (k) { return k; };
       overlay.innerHTML =
         '<div class="modal-box">' +
           '<div class="modal-head"><span>' + escapeHtml(t("instances.create_backup")) + '</span>' +
-          '<button type="button" class="modal-close" aria-label="关闭">×</button></div>' +
+          '<button type="button" class="modal-close" aria-label="' + escapeHtml(t("app.close", "关闭")) + '">×</button></div>' +
           '<div class="modal-body">' +
             '<div class="form-group"><label>' + escapeHtml(t("instances.create_backup_name")) + '</label>' +
             '<input type="text" class="backup-name-input" value="' + escapeHtml(defaultName || "") + '"></div>' +
@@ -413,12 +439,12 @@
       var name = (res.backup && (res.backup.displayName || res.backup["display-name"])) || "";
       var deleted = res.deleted_oldest;
       toast(deleted
-        ? "免费备份已满，已自动删除最早备份「" + deleted.name + "」，备份「" + name + "」创建中（几分钟后可用）。"
-        : "备份「" + name + "」创建中（几分钟后可用）。", "success");
+        ? t("app.backup_creating_pruned", "免费备份已满，已自动删除最早备份「" + deleted.name + "」，备份「" + name + "」创建中（几分钟后可用）。", { deleted: deleted.name, name: name })
+        : t("app.backup_creating", "备份「" + name + "」创建中（几分钟后可用）。", { name: name }), "success");
       cacheClear("bb:");
       return res.backup || null;
     } catch (e) {
-      toast("创建备份失败：" + (e && e.message ? e.message : e), "error");
+      toast(t("app.backup_create_failed", "创建备份失败：" + (e && e.message ? e.message : e), { error: (e && e.message ? e.message : e) }), "error");
       return null;
     }
   }
@@ -531,24 +557,13 @@
       modeBtn.addEventListener("click", function () {
         var fixed = FIXED_THEME_MODE[currentTheme()];
         if (fixed) {
-          toast(fixed === "dark" ? "该主题固定为暗色" : "该主题固定为亮色", "info");
+          toast(fixed === "dark" ? t("app.theme_fixed_dark", "该主题固定为暗色") : t("app.theme_fixed_light", "该主题固定为亮色"), "info");
           return;
         }
         applyTheme(currentTheme(), currentMode() === "dark" ? "light" : "dark");
       });
     }
-    var settingsBtn = document.getElementById("settings-btn");
-    if (settingsBtn) {
-      settingsBtn.addEventListener("click", function () {
-        // The change-password modal lives in base.html (settings.js handles the submit); pages without that modal, like the login page, keep the original prompt. 改密码弹窗在 base.html 里（settings.js 处理提交）；登录页等没有该弹窗的页面保持原提示。
-        var modal = document.getElementById("change-password-modal");
-        if (modal) {
-          openModal("change-password-modal");
-        } else {
-          toast("设置页面暂未实现", "info");
-        }
-      });
-    }
+    // The settings gear menu (change password / restart panel) lives in settings.js. 设置齿轮下拉菜单（改密码 / 重启面板）在 settings.js 里。
     var logoutBtn = document.getElementById("logout-btn");
     if (logoutBtn) logoutBtn.addEventListener("click", logout);
 

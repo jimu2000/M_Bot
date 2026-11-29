@@ -74,7 +74,7 @@ class TestInstancePasswordApi(PasswordApiTestCase):
 
     def test_returns_password_when_stored(self):
         save_credential(FAKE_INSTANCE, "pw-test-123",
-                        instance_name="AMD_2026-01-02")
+                        instance_name="AMD_2026-11-25")
         r = self.client.get(f"/api/instances/{FAKE_INSTANCE}/password")
         self.assertEqual(r.status_code, 200)
         body = r.json()
@@ -89,13 +89,13 @@ class TestInstancePasswordApi(PasswordApiTestCase):
         # Even with a stored password, the detail API must not leak it.
         # 即使存了密码，详情接口也不能把它带出来。
         save_credential(FAKE_INSTANCE, "pw-test-123",
-                        instance_name="AMD_2026-01-02")
-        detail = {"id": FAKE_INSTANCE, "display-name": "AMD_2026-01-02",
+                        instance_name="AMD_2026-11-25")
+        detail = {"id": FAKE_INSTANCE, "display-name": "AMD_2026-11-25",
                   "shape": "VM.Standard.E2.1.Micro",
                   "lifecycle-state": "STOPPED",
                   "availability-domain": "AD-1",
                   "shape-config": {"ocpus": 1, "memory-in-gbs": 1},
-                  "time-created": "2026-01-02T10:00:00.000Z"}
+                  "time-created": "2026-11-25T10:00:00.000Z"}
         extras = {"private_ip": None, "ipv6_addresses": [],
                   "boot_volume_size_gbs": 47, "boot_volume_id": None,
                   "boot_volume_vpus_per_gb": None,
@@ -117,14 +117,61 @@ class TestInstancePasswordApi(PasswordApiTestCase):
         self.assertNotIn("pw-test-123", body)
 
     def test_format_instance_has_no_password(self):
-        inst = {"id": FAKE_INSTANCE, "display-name": "AMD_2026-01-02",
+        inst = {"id": FAKE_INSTANCE, "display-name": "AMD_2026-11-25",
                 "shape": "VM.Standard.E2.1.Micro",
                 "lifecycle-state": "RUNNING",
-                "time-created": "2026-01-02T10:00:00.000Z",
+                "time-created": "2026-11-25T10:00:00.000Z",
                 "shape-config": {"ocpus": 1, "memory-in-gbs": 1}}
         out = format_instance(inst, "203.0.113.10", "ap-singapore-1")
         self.assertNotIn("root_password", out)
         self.assertNotIn("password", out)
+
+
+class TestSaveInstancePasswordApi(PasswordApiTestCase):
+    """POST /api/instances/{id}/password：卡片密码格填写/修改。"""
+
+    def test_save_then_get_round_trip(self):
+        r = self.client.post(
+            f"/api/instances/{FAKE_INSTANCE}/password",
+            json={"root_password": "pw-old-machine-1"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["ok"])
+        r = self.client.get(f"/api/instances/{FAKE_INSTANCE}/password")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["root_password"], "pw-old-machine-1")
+
+    def test_overwrite_existing_password(self):
+        save_credential(FAKE_INSTANCE, "pw-first",
+                        instance_name="AMD_2026-11-25")
+        r = self.client.post(
+            f"/api/instances/{FAKE_INSTANCE}/password",
+            json={"root_password": "pw-second"})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.client.get(f"/api/instances/{FAKE_INSTANCE}/password")
+        self.assertEqual(r.json()["root_password"], "pw-second")
+
+    def test_empty_password_rejected(self):
+        for bad in ("", "   "):
+            r = self.client.post(
+                f"/api/instances/{FAKE_INSTANCE}/password",
+                json={"root_password": bad})
+            self.assertEqual(r.status_code, 400)
+            self.assertFalse(r.json()["ok"])
+
+    def test_requires_admin_auth(self):
+        r = self.anon.post(
+            f"/api/instances/{FAKE_INSTANCE}/password",
+            json={"root_password": "pw-x"})
+        self.assertEqual(r.status_code, 401)
+
+    def test_demo_mode_refuses(self):
+        with patch("web.routes.instances.demo_data.is_demo",
+                   return_value=True):
+            r = self.client.post(
+                f"/api/instances/{FAKE_INSTANCE}/password",
+                json={"root_password": "pw-x"})
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(r.json()["ok"])
 
 
 if __name__ == "__main__":

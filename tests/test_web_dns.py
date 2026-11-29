@@ -303,11 +303,11 @@ class TestDnsRecordsBound(DnsApiTestCase):
 
     FAKE_INSTANCES = [
         {"id": "ocid1.instance.oc1..fake0001",
-         "display-name": "ARM_2026-01-02", "shape": "VM.Standard.A1.Flex",
-         "lifecycle-state": "RUNNING", "time-created": "2026-01-02T00:00:00Z"},
+         "display-name": "ARM_2026-11-25", "shape": "VM.Standard.A1.Flex",
+         "lifecycle-state": "RUNNING", "time-created": "2026-11-25T00:00:00Z"},
         {"id": "ocid1.instance.oc1..fake0002",
-         "display-name": "AMD_2026-01-01", "shape": "VM.Standard.E2.1.Micro",
-         "lifecycle-state": "RUNNING", "time-created": "2026-01-01T00:00:00Z"},
+         "display-name": "AMD_2026-11-24", "shape": "VM.Standard.E2.1.Micro",
+         "lifecycle-state": "RUNNING", "time-created": "2026-11-24T00:00:00Z"},
     ]
     FAKE_INSTANCE_IPS = {
         "ocid1.instance.oc1..fake0001": "203.0.113.10",
@@ -352,7 +352,7 @@ class TestDnsRecordsBound(DnsApiTestCase):
         r = self.client.get(f"/api/dns/zones/{FAKE_ZONE_ID}/records")
         self.assertEqual(r.status_code, 200)
         records = r.json()["records"]
-        self.assertEqual(records[0]["bound_instance"], "ARM_2026-01-02")
+        self.assertEqual(records[0]["bound_instance"], "ARM_2026-11-25")
         self.assertIsNone(records[1]["bound_instance"])
         self.assertIsNone(records[2]["bound_instance"])
 
@@ -385,21 +385,38 @@ class TestDnsJsDeleteWarnings(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        js_path = os.path.join(os.path.dirname(os.path.dirname(
-            os.path.abspath(__file__))), "web", "static", "js", "dns.js")
-        with open(js_path, encoding="utf-8") as f:
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(base, "web", "static", "js", "dns.js"),
+                  encoding="utf-8") as f:
             cls.js = f.read()
+        with open(os.path.join(base, "web", "static", "js", "i18n.js"),
+                  encoding="utf-8") as f:
+            cls.i18n = f.read()
 
     def test_bound_badge_rendered_with_text_content(self):
-        self.assertIn("已绑定到实例", self.js)
+        # i18n 后绑定徽章文案进字典：JS 里调 t("dns.bound_to_instance")，
+        # 中文原文在字典里；徽章样式类仍在 JS 里。
+        self.assertIn('t("dns.bound_to_instance"', self.js)
+        self.assertIn('"dns.bound_to_instance": { zh: "🔗 已绑定到实例',
+                      self.i18n)
         self.assertIn("badge badge-green", self.js)
 
     def test_delete_warns_bound_instance(self):
-        self.assertIn("将失去域名指向", self.js)
+        # i18n 后删除警告文案进字典：JS 里调 t("dns.delete_warn_bound")，
+        # 中文原文在字典里。
+        self.assertIn('t("dns.delete_warn_bound"', self.js)
+        self.assertIn('"dns.delete_warn_bound": { zh: "<p>⚠️ 删除后实例',
+                      self.i18n)
+        self.assertIn("将失去域名指向", self.i18n)
 
     def test_delete_warns_non_bound_mail_record(self):
-        self.assertIn("非实例绑定", self.js)
-        self.assertIn("删除可能影响邮件/验证等服务", self.js)
+        # i18n 后删除警告文案进字典：JS 里调 t("dns.delete_warn_type")，
+        # 中文原文在字典里。
+        self.assertIn('t("dns.delete_warn_type"', self.js)
+        self.assertIn('"dns.delete_warn_type": { zh: "<p>⚠️ 这是 {type} 记录',
+                      self.i18n)
+        self.assertIn("非实例绑定", self.i18n)
+        self.assertIn("删除可能影响邮件/验证等服务", self.i18n)
 
 
 class TestDnsPage(DnsApiTestCase):

@@ -26,13 +26,20 @@
   var detailLoadSeq = 0;  // Detail-load sequence: guards against out-of-order responses when the user opens another instance's detail while one is still loading. 详情加载序号：用户快速连点两个实例时，旧请求的回包不再覆盖新弹窗。
   var detailRootPassword = null;  // Detail modal's current instance initial boot password (in memory only, never rendered in the DOM; the cell shows •••••••• and a click copies it). 详情弹窗当前实例的初始开机密码（只放内存，不进 DOM；格子里只显示 ••••••••，点击复制）。
   var cardPasswords = {};  // Card passwords by instance id (in memory only, never rendered in the DOM; the card cell shows •••••••• and the copy button copies from here). 卡片密码按实例存（只放内存，不进 DOM；卡片格子只显示 ••••••••，复制按钮从这里取）。
+  var pwEditing = {};  // Card password edit mode by instance id (true while the cell shows an input instead of ••••••••/未保存). 卡片密码编辑态（true 时格子显示输入框而不是 ••••••••/未保存）。
+  var pwDraft = {};    // Draft password text typed in the card input, kept across re-renders so a list refresh does not wipe what the user typed. 卡片密码草稿（重渲染也不丢已输入的文字）。
   var cpuRefreshTimer = null;  // Timer for the delayed CPU-model refetch (at most one refetch per load round). CPU 型号延迟补拉的定时器（每轮只补拉一次）。
   var consoleCommand = "";
   var consoleTarget = null;
 
   // Short i18n lookup with a Chinese fallback (used for card buttons and action toasts, which are built in JS and must follow the language switch). 简短 i18n 取值（中文兜底；卡片按钮与操作提示在 JS 里拼，必须跟随语言切换）。
-  function tr(key, fallback) {
-    return window.MBotI18n ? window.MBotI18n.t(key) : fallback;
+  function tr(key, fallback, vars) {
+    return window.MBotI18n ? window.MBotI18n.t(key, vars) : fallback;
+  }
+
+  // True when the UI is in English (for language-aware punctuation: enumeration/colon separators). 界面是英文时为真（语言相关标点：枚举/冒号分隔符）。
+  function isEn() {
+    return !!(window.MBotI18n && window.MBotI18n.getLang && window.MBotI18n.getLang() === "en");
   }
 
   function batchLabel(action) {
@@ -75,7 +82,7 @@
   // E2.1.Micro is followed by "永久免费" (permanently free). E2.1.Micro 后面加“永久免费”。
   function fmtShape(shape) {
     if (shape === "VM.Standard.E2.1.Micro" || shape === "E2.1.Micro") {
-      return shape + "永久免费";
+      return shape + tr("instances.e2_free", "永久免费");
     }
     return shape;
   }
@@ -90,7 +97,7 @@
     }
     if (model) return model;
     if (s.indexOf("E2") !== -1) return "AMD EPYC 7J13";
-    return "未检测";
+    return tr("instances.not_detected", "未检测");
   }
 
   function bootVolumeCell(inst) {
@@ -109,7 +116,7 @@
       stateHtml = '<span class="badge badge-amber">' + esc(otherLabel) + "</span>";
     }
     var attachedHtml = vol.attached
-      ? '<span class="badge badge-blue">已附加</span>' : "";
+      ? '<span class="badge badge-blue">' + esc(tr("instances.attached", "已附加")) + "</span>" : "";
     return '<span class="tag-chip">' + esc(size + vpu) + "</span> "
       + stateHtml + " " + attachedHtml;
   }
@@ -142,7 +149,7 @@
     var grid = document.getElementById("instance-grid");
     var empty = document.getElementById("instance-empty");
     if (loading) {
-      grid.innerHTML = '<p class="instance-loading">加载中…</p>';
+      grid.innerHTML = '<p class="instance-loading">' + esc(tr("instances.loading", "加载中…")) + "</p>";
       empty.hidden = true;
       updateBatchBar();
       return;
@@ -162,17 +169,47 @@
       var ip = inst.public_ip || "—";
       var ipCell = inst.public_ip
         ? '<span class="mono">' + esc(ip) + '</span> ' +
-          '<button type="button" class="copy-btn" data-copy="' + esc(ip) + '" title="复制 IP">⧉</button>'
+          '<button type="button" class="copy-btn" data-copy="' + esc(ip) + '" title="' + esc(tr("instances.copy_ip", "复制 IP")) + '">⧉</button>'
         : "—";
       // Card password cell: cardPasswords holds the per-instance password
       // (string = saved, null = fetched and none saved, absent = not yet
       // fetched). The cell never shows the real password, only ••••••••.
+      // In edit mode (pwEditing) the cell becomes an input + save/cancel so
+      // an old machine without a saved password can be filled in, and a
+      // saved one can be modified; the draft survives re-renders via pwDraft.
       // 卡片密码格：cardPasswords 按实例存（字符串 = 已存，null = 查过没存，
       // 没有这项 = 还没查）。格子永远不显示真密码，只显示 ••••••••。
+      // 编辑态（pwEditing）时格子变输入框 + 保存/取消：没存密码的老机器可
+      // 补填，已存的可修改；草稿放 pwDraft，重渲染也不丢。
       var pwState = cardPasswords[String(inst.id)];
-      var pwText = (typeof pwState === "string" && pwState) ? "••••••••"
-        : (pwState === null ? "未保存" : "—");
-      var pwCopyHidden = !(typeof pwState === "string" && pwState);
+      var pwEditingNow = !!pwEditing[String(inst.id)];
+      var pwCell;
+      if (pwEditingNow) {
+        var pwDraftText = pwDraft[String(inst.id)] || "";
+        // The input is never prefilled with the saved password: the real
+        // password stays in memory only and must never appear in the DOM
+        // (not even as an input value). Saved password -> placeholder asks
+        // for a new one; no saved password -> placeholder asks to fill one in.
+        // 输入框永不预填已存密码：真密码只放内存，绝不进 DOM（连 input 的
+        // value 里都不能出现）。已存密码时占位提示输新密码，未存时提示补填。
+        var pwPlaceholder = (typeof pwState === "string" && pwState)
+          ? tr("instances.password_new_placeholder", "输入新密码")
+          : tr("instances.password_placeholder", "输入初始开机密码");
+        pwCell = '<input type="password" class="pw-input" data-password-input="' + esc(inst.id) + '" value="' + esc(pwDraftText) + '" placeholder="' + esc(pwPlaceholder) + '" autocomplete="off">' +
+          '<button type="button" class="btn btn-sm btn-primary" data-act="save-password">' + esc(tr("instances.save_password", "保存")) + '</button>' +
+          '<button type="button" class="btn btn-sm" data-act="cancel-password">' + esc(tr("instances.cancel", "取消")) + '</button>';
+      } else {
+        var pwText = (typeof pwState === "string" && pwState) ? "••••••••"
+          : (pwState === null ? tr("instances.password_not_saved", "未保存") : "—");
+        var pwCopyHidden = !(typeof pwState === "string" && pwState);
+        // Edit button: show once the password was fetched (null = fill a new
+        // one, string = modify the saved one); hide while not yet fetched.
+        // 编辑按钮：查到密码状态后显示（null = 补填，字符串 = 修改），还没查到时隐藏。
+        var pwEditHidden = (pwState === undefined);
+        pwCell = '<span class="mono" data-root-password="1">' + pwText + '</span>' +
+          '<button type="button" class="copy-btn" data-act="copy-password" title="' + esc(tr("instances.copy_password", "复制密码")) + '"' + (pwCopyHidden ? " hidden" : "") + '>⧉</button>' +
+          '<button type="button" class="copy-btn" data-act="edit-password" title="' + esc(tr("instances.edit_password", "填写/修改密码")) + '"' + (pwEditHidden ? " hidden" : "") + '>✎</button>';
+      }
       var spec = (inst.ocpus != null && inst.memory_gb != null)
         ? inst.ocpus + " OCPU / " + inst.memory_gb + " GB" : "—";
       var created = inst.created ? esc(MBot.formatTime(inst.created)) : "—";
@@ -185,37 +222,37 @@
         actions += '<button type="button" class="btn btn-sm" data-act="restart">' + esc(tr("instances.restart", "重启")) + "</button>";
       }
       actions += '<button type="button" class="btn btn-sm" data-act="ssh">SSH</button>';
-      actions += '<button type="button" class="btn btn-sm" data-act="rename">重命名</button>';
+      actions += '<button type="button" class="btn btn-sm" data-act="rename">' + esc(tr("instances.rename_btn", "重命名")) + "</button>";
       if (inst.shape === "VM.Standard.A1.Flex") {
-        actions += '<button type="button" class="btn btn-sm" data-act="resize">升降级</button>';
+        actions += '<button type="button" class="btn btn-sm" data-act="resize">' + esc(tr("instances.resize_btn", "升降级")) + "</button>";
       }
-      actions += '<button type="button" class="btn btn-sm" data-act="repair">修复</button>';
-      actions += '<button type="button" class="btn btn-sm" data-act="reinstall">重置镜像</button>';
-      actions += '<button type="button" class="btn btn-sm" data-act="ip-manage">IP 管理</button>';
-      actions += '<button type="button" class="btn btn-sm" data-act="boot-volume">启动盘</button>';
-      actions += '<button type="button" class="btn btn-sm btn-danger" data-act="terminate">删除</button>';
-      actions += '<button type="button" class="btn btn-sm" data-act="terminate-keep">删除（保留启动盘）</button>';
+      actions += '<button type="button" class="btn btn-sm" data-act="repair">' + esc(tr("instances.repair_btn", "修复")) + "</button>";
+      actions += '<button type="button" class="btn btn-sm" data-act="reinstall">' + esc(tr("instances.reinstall_btn", "重置镜像")) + "</button>";
+      actions += '<button type="button" class="btn btn-sm" data-act="ip-manage">' + esc(tr("instances.ip_manage", "IP 管理")) + "</button>";
+      actions += '<button type="button" class="btn btn-sm" data-act="boot-volume">' + esc(tr("instances.boot_volume", "启动盘")) + "</button>";
+      actions += '<button type="button" class="btn btn-sm btn-danger" data-act="terminate">' + esc(tr("instances.delete_btn", "删除")) + "</button>";
+      actions += '<button type="button" class="btn btn-sm" data-act="terminate-keep">' + esc(tr("instances.delete_keep_btn", "删除（保留启动盘）")) + "</button>";
       var checked = Object.prototype.hasOwnProperty.call(selected, String(inst.id))
         ? " checked" : "";
       return (
         '<article class="card instance-card" data-instance-id="' + esc(inst.id) + '">' +
           '<div class="instance-card-head">' +
-            '<input type="checkbox" class="row-select" data-select="' + esc(inst.id) + '"' + checked + ' aria-label="选择实例">' +
-            '<button type="button" class="name-btn instance-card-name" data-act="detail" title="查看详情">' + esc(inst.name) + "</button>" +
-            '<button type="button" class="instance-card-detail-link" data-act="detail" title="查看详情">(查看实例详情)</button>' +
+            '<input type="checkbox" class="row-select" data-select="' + esc(inst.id) + '"' + checked + ' aria-label="' + esc(tr("instances.select_instance", "选择实例")) + '">' +
+            '<button type="button" class="name-btn instance-card-name" data-act="detail" title="' + esc(tr("instances.view_detail", "查看详情")) + '">' + esc(inst.name) + "</button>" +
+            '<button type="button" class="instance-card-detail-link" data-act="detail" title="' + esc(tr("instances.view_detail", "查看详情")) + '">' + esc(tr("instances.view_detail_link", "(查看实例详情)")) + "</button>" +
             stateBadge(inst.state) +
           "</div>" +
           '<div class="instance-meta">' +
-            '<div class="instance-meta-row"><span class="instance-meta-label">公网 IP</span><span class="instance-meta-value">' + ipCell + "</span></div>" +
-            '<div class="instance-meta-row"><span class="instance-meta-label">初始开机密码</span><span class="instance-meta-value"><span class="mono" data-root-password="1">' + pwText + '</span><button type="button" class="copy-btn" data-act="copy-password" title="复制密码"' + (pwCopyHidden ? " hidden" : "") + '>⧉</button></span></div>' +
+            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_public_ip", "公网 IP")) + '</span><span class="instance-meta-value">' + ipCell + "</span></div>" +
+            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_root_password", "初始开机密码")) + '</span><span class="instance-meta-value">' + pwCell + '</span></div>' +
             '<div class="instance-meta-row"><span class="instance-meta-label">Shape</span><span class="instance-meta-value mono">' + esc(fmtShape(inst.shape)) + "</span></div>" +
-            '<div class="instance-meta-row"><span class="instance-meta-label">CPU 型号</span><span class="instance-meta-value mono" data-cpu-model="1">' + esc(cpuModelLabel(inst.cpuModel, inst.shape)) + "</span></div>" +
-            '<div class="instance-meta-row"><span class="instance-meta-label">系统版本</span><span class="instance-meta-value mono">' + esc(inst.osVersion || "未检测") + "</span></div>" +
-            '<div class="instance-meta-row"><span class="instance-meta-label">规格</span><span class="instance-meta-value">' + esc(spec) + "</span></div>" +
-            '<div class="instance-meta-row"><span class="instance-meta-label">启动盘</span><span class="instance-meta-value">' + bootVolumeCell(inst) + "</span></div>" +
-            '<div class="instance-meta-row"><span class="instance-meta-label">创建时间</span><span class="instance-meta-value">' + created + "</span></div>" +
+            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_cpu", "CPU 型号")) + '</span><span class="instance-meta-value mono" data-cpu-model="1">' + esc(cpuModelLabel(inst.cpuModel, inst.shape)) + "</span></div>" +
+            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_os", "系统版本")) + '</span><span class="instance-meta-value mono">' + esc(inst.osVersion || tr("instances.not_detected", "未检测")) + "</span></div>" +
+            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_spec", "规格")) + '</span><span class="instance-meta-value">' + esc(spec) + "</span></div>" +
+            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.boot_volume", "启动盘")) + '</span><span class="instance-meta-value">' + bootVolumeCell(inst) + "</span></div>" +
+            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_created", "创建时间")) + '</span><span class="instance-meta-value">' + created + "</span></div>" +
           "</div>" +
-          '<button type="button" class="btn btn-primary instance-ssh" data-act="console">⌨️ ssh串行控制台</button>' +
+          '<button type="button" class="btn btn-primary instance-ssh" data-act="console">' + esc(tr("instances.console_btn", "⌨️ ssh串行控制台")) + "</button>" +
           '<div class="instance-actions">' + actions + "</div>" +
         "</article>"
       );
@@ -270,7 +307,7 @@
       if (profileAtStart !== currentProfile || regionAtStart !== currentRegion) return;
       loading = false;
       document.getElementById("instance-grid").innerHTML =
-        '<p class="instance-error">加载失败：' +
+        '<p class="instance-error">' + esc(tr("instances.load_failed", "加载失败：")) +
         MBot.escapeHtml(err.message) + "</p>";
       document.getElementById("instance-empty").hidden = true;
     }
@@ -362,11 +399,32 @@
   async function instanceAction(id, action, label) {
     try {
       await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(id) + "/" + action, currentProfile, currentRegion), { method: "POST" });
-      MBot.toast(label + "指令已发送", "success");
+      MBot.toast(tr("instances.action_sent", label + "指令已发送", { label: label }), "success");
       MBot.cacheClear("inst:");
       await loadInstances();
     } catch (err) {
-      MBot.toast(label + "失败：" + err.message, "error");
+      MBot.toast(tr("instances.action_failed", label + "失败：" + err.message, { label: label, error: err.message }), "error");
+    }
+  }
+
+  // Save a card password the user filled in / modified inline: POST the new
+  // password to the per-instance credential store, then keep it in memory so
+  // the cell shows •••••••• and one-click SSH can use it. 保存卡片上填的/
+  // 改的密码：POST 到服务端凭据库，成功后放进内存（格子显示 ••••••••，
+  // 一键 SSH 就能用它）。
+  async function saveCardPassword(id, value) {
+    try {
+      await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(id) + "/password", currentProfile, currentRegion), {
+        method: "POST",
+        body: { root_password: value },
+      });
+      cardPasswords[id] = value;
+      delete pwEditing[id];
+      delete pwDraft[id];
+      MBot.toast(tr("instances.password_saved", "初始开机密码已保存"), "success");
+      render();
+    } catch (err) {
+      MBot.toast(tr("instances.password_save_failed", "保存密码失败：" + err.message, { error: err.message }), "error");
     }
   }
 
@@ -414,7 +472,7 @@
       document.getElementById("detail-name").textContent = inst2["display-name"] || "—";
       document.getElementById("detail-shape").textContent = fmtShape(inst2.shape) || "—";
       document.getElementById("detail-cpu-model").textContent = cpuModelLabel(res.cpu_model, inst2.shape);
-      document.getElementById("detail-os-version").textContent = res.os_version || "未检测";
+      document.getElementById("detail-os-version").textContent = res.os_version || tr("instances.not_detected", "未检测");
       document.getElementById("detail-spec").textContent =
         (cfg.ocpus != null ? cfg.ocpus + " OCPU / " + cfg["memory-in-gbs"] + " GB" : "—");
       document.getElementById("detail-state").innerHTML = stateBadge(inst2["lifecycle-state"]);
@@ -422,7 +480,7 @@
       document.getElementById("detail-private-ip").textContent = res.private_ip || "—";
       var ipv6 = res.ipv6_addresses;
       document.getElementById("detail-ipv6").textContent =
-        (ipv6 && ipv6.length ? ipv6.join(", ") : "无");
+        (ipv6 && ipv6.length ? ipv6.join(", ") : tr("instances.none", "无"));
       document.getElementById("detail-ad").textContent = inst2["availability-domain"] || "—";
       var bootText = "—";
       if (res.boot_volume_size_gbs != null) {
@@ -448,7 +506,7 @@
       document.getElementById("detail-bootbackup-del-btn").hidden = !bootButtonsOn;
       // The watchdog is only available for RUNNING instances (it must SSH in to install its scripts). 看门狗只对运行中的实例可用（要 SSH 上去装脚本）。
       var watchdogOn = detailTarget.state === "RUNNING";
-      document.getElementById("detail-watchdog").textContent = watchdogOn ? "查询中…" : "—";
+      document.getElementById("detail-watchdog").textContent = watchdogOn ? tr("instances.checking", "查询中…") : "—";
       document.getElementById("detail-watchdog-btn").hidden = true;
       // CPU re-detection is only available for RUNNING instances. CPU 重新检测也只对运行中的实例可用。
       document.getElementById("detail-cpu-btn").hidden = !watchdogOn;
@@ -458,7 +516,7 @@
     } catch (err) {
       if (seq !== detailLoadSeq) return;
       MBot.closeModal("detail-modal");
-      MBot.toast("加载实例详情失败：" + err.message, "error");
+      MBot.toast(tr("instances.detail_load_failed", "加载实例详情失败：" + err.message, { error: err.message }), "error");
     }
   }
 
@@ -472,11 +530,11 @@
       if (res && res.root_password) {
         detailRootPassword = res.root_password;
         cell.textContent = "••••••••";
-        cell.title = "点击复制密码";
+        cell.title = tr("instances.click_copy_password", "点击复制密码");
         cell.style.cursor = "pointer";
       } else {
         detailRootPassword = null;
-        cell.textContent = "未保存";
+        cell.textContent = tr("instances.password_not_saved", "未保存");
         cell.title = "";
         cell.style.cursor = "";
       }
@@ -484,7 +542,7 @@
       if (seq !== detailLoadSeq) return;
       detailRootPassword = null;
       // 404 = no password saved for this instance; any other failure degrades quietly to "—" so the detail view still works. 404 是没存密码；其他失败静默降级成“—”，不影响详情页。
-      cell.textContent = (err && err.status === 404) ? "未保存" : "—";
+      cell.textContent = (err && err.status === 404) ? tr("instances.password_not_saved", "未保存") : "—";
       cell.title = "";
       cell.style.cursor = "";
     }
@@ -502,13 +560,13 @@
       watchdogState = res.watchdog || null;
       labelEl.textContent = res.label || "—";
       if (watchdogState) {
-        btn.textContent = watchdogState.enabled ? "🛡️ 关闭看门狗" : "🛡️ 开启看门狗";
+        btn.textContent = watchdogState.enabled ? tr("instances.watchdog_disable", "🛡️ 关闭看门狗") : tr("instances.watchdog_enable", "🛡️ 开启看门狗");
         btn.hidden = false;
       } else {
         btn.hidden = true;
       }
     } catch (err) {
-      labelEl.textContent = "查询失败：" + err.message;
+      labelEl.textContent = tr("instances.query_failed", "查询失败：" + err.message, { error: err.message });
       btn.hidden = true;
     }
   }
@@ -519,7 +577,7 @@
     var btn = document.getElementById("detail-watchdog-btn");
     var labelEl = document.getElementById("detail-watchdog");
     btn.disabled = true;
-    labelEl.textContent = enable ? "正在安装看门狗…" : "正在关闭看门狗…";
+    labelEl.textContent = enable ? tr("instances.watchdog_installing", "正在安装看门狗…") : tr("instances.watchdog_removing", "正在关闭看门狗…");
     try {
       var res = await MBot.api(MBot.withProfile(
         "/api/instances/" + encodeURIComponent(detailTarget.id) + "/watchdog",
@@ -527,10 +585,10 @@
         method: "POST",
         body: JSON.stringify({ enabled: enable }),
       });
-      MBot.toast(res.message || "操作完成", "success");
+      MBot.toast(res.message || tr("instances.op_done", "操作完成"), "success");
       await refreshWatchdog();
     } catch (err) {
-      MBot.toast("看门狗操作失败：" + err.message, "error");
+      MBot.toast(tr("instances.watchdog_failed", "看门狗操作失败：" + err.message, { error: err.message }), "error");
       await refreshWatchdog();
     } finally {
       btn.disabled = false;
@@ -542,18 +600,18 @@
     var btn = document.getElementById("detail-cpu-btn");
     var cell = document.getElementById("detail-cpu-model");
     btn.disabled = true;
-    cell.textContent = "检测中…";
+    cell.textContent = tr("instances.detecting", "检测中…");
     try {
       var res = await MBot.api(MBot.withProfile(
         "/api/instances/" + encodeURIComponent(detailTarget.id) + "/cpu-model",
         currentProfile, currentRegion), { method: "POST" });
       cell.textContent = cpuModelLabel(res.cpu_model, detailTarget.shape);
-      MBot.toast(res.message || "操作完成",
+      MBot.toast(res.message || tr("instances.op_done", "操作完成"),
         res.cpu_model ? "success" : "error");
       if (res.cpu_model) loadInstances(false);
     } catch (err) {
       cell.textContent = cpuModelLabel(null, detailTarget.shape);
-      MBot.toast("CPU 检测失败：" + err.message, "error");
+      MBot.toast(tr("instances.cpu_check_failed", "CPU 检测失败：" + err.message, { error: err.message }), "error");
     } finally {
       btn.disabled = false;
     }
@@ -566,7 +624,7 @@
     document.getElementById("bootswap-name").textContent = bootswapTarget.name;
     document.getElementById("bootswap-confirm-btn").disabled = true;
     var listEl = document.getElementById("bootswap-list");
-    listEl.textContent = "加载中…";
+    listEl.textContent = tr("instances.loading", "加载中…");
     MBot.closeModal("detail-modal");
     MBot.openModal("bootswap-modal");
     try {
@@ -575,9 +633,9 @@
         currentProfile, currentRegion));
       var backups = res.backups || [];
       if (!backups.length) {
-        var msg = "这台实例的启动盘还没有可用备份（AVAILABLE）。请先在启动盘页面创建备份，几分钟后可用。";
+        var msg = tr("instances.bootswap_no_backup", "这台实例的启动盘还没有可用备份（AVAILABLE）。请先在启动盘页面创建备份，几分钟后可用。");
         if (res.other_available_count) {
-          msg += "注：账号里还有 " + res.other_available_count + " 个其他启动盘的可用备份（比如换盘前旧盘的备份），删盘不会删备份；原地恢复只列当前启动盘的备份，旧备份可从备份页恢复成新实例。";
+          msg += tr("instances.bootswap_other_note", "注：账号里还有 " + res.other_available_count + " 个其他启动盘的可用备份（比如换盘前旧盘的备份），删盘不会删备份；原地恢复只列当前启动盘的备份，旧备份可从备份页恢复成新实例。", { n: res.other_available_count });
         }
         listEl.textContent = msg;
         return;
@@ -596,15 +654,21 @@
         });
         var text = document.createElement("span");
         var created = b["time-created"] ? MBot.formatTime(b["time-created"]) : "—";
-        text.textContent = (b["display-name"] || "—") + "（" +
+        text.textContent = tr("instances.backup_item",
+          (b["display-name"] || "—") + "（" +
           (b["size-in-gbs"] != null ? b["size-in-gbs"] + "GB" : "—") +
-          "，" + created + "）";
+          "，" + created + "）",
+          {
+            name: b["display-name"] || "—",
+            size: b["size-in-gbs"] != null ? b["size-in-gbs"] + "GB" : "—",
+            created: created,
+          });
         label.appendChild(radio);
         label.appendChild(text);
         listEl.appendChild(label);
       });
     } catch (err) {
-      listEl.textContent = "加载备份失败：" + err.message;
+      listEl.textContent = tr("instances.backups_load_failed", "加载备份失败：" + err.message, { error: err.message });
     }
   }
 
@@ -626,16 +690,16 @@
           type: picked.type || "FULL",
         },
       });
-      var name = (res.backup && res.backup["display-name"]) || "备份";
+      var name = (res.backup && res.backup["display-name"]) || tr("instances.backup_default_name", "备份");
       var quota = (res.count != null && res.limit != null)
-        ? "（免费额度 " + res.count + "/" + res.limit + "）" : "";
-      MBot.toast("备份「" + name + "」创建中，几分钟后可用" + quota, "success");
+        ? tr("instances.free_quota", "（免费额度 " + res.count + "/" + res.limit + "）", { count: res.count, limit: res.limit }) : "";
+      MBot.toast(tr("instances.backup_creating", "备份「" + name + "」创建中，几分钟后可用" + quota, { name: name, quota: quota }), "success");
     } catch (err) {
       if (err.status === 409 && err.data && err.data.full) {
         MBot.toast(err.message, "error");
         showBootBackupDelete();
       } else {
-        MBot.toast("创建备份失败：" + err.message, "error");
+        MBot.toast(tr("instances.backup_create_failed", "创建备份失败：" + err.message, { error: err.message }), "error");
       }
     } finally {
       btn.disabled = false;
@@ -648,7 +712,7 @@
     document.getElementById("bootbackup-del-name").textContent = bootBackupDelTarget.name;
     document.getElementById("bootbackup-del-confirm-btn").disabled = true;
     var listEl = document.getElementById("bootbackup-del-list");
-    listEl.textContent = "加载中…";
+    listEl.textContent = tr("instances.loading", "加载中…");
     MBot.closeModal("detail-modal");
     MBot.openModal("bootbackup-del-modal");
     try {
@@ -657,7 +721,7 @@
         currentProfile, currentRegion));
       var backups = res.backups || [];
       if (!backups.length) {
-        listEl.textContent = "这台实例的启动盘还没有备份。";
+        listEl.textContent = tr("instances.no_backups", "这台实例的启动盘还没有备份。");
         return;
       }
       listEl.innerHTML = "";
@@ -673,15 +737,22 @@
         });
         var text = document.createElement("span");
         var created = b["time-created"] ? MBot.formatTime(b["time-created"]) : "—";
-        text.textContent = (b["display-name"] || "—") + "（" +
+        text.textContent = tr("instances.backup_item_state",
+          (b["display-name"] || "—") + "（" +
           (b["size-in-gbs"] != null ? b["size-in-gbs"] + "GB" : "—") +
-          "，" + (b["lifecycle-state"] || "—") + "，" + created + "）";
+          "，" + (b["lifecycle-state"] || "—") + "，" + created + "）",
+          {
+            name: b["display-name"] || "—",
+            size: b["size-in-gbs"] != null ? b["size-in-gbs"] + "GB" : "—",
+            state: b["lifecycle-state"] || "—",
+            created: created,
+          });
         label.appendChild(box);
         label.appendChild(text);
         listEl.appendChild(label);
       });
     } catch (err) {
-      listEl.textContent = "加载备份失败：" + err.message;
+      listEl.textContent = tr("instances.backups_load_failed", "加载备份失败：" + err.message, { error: err.message });
     }
   }
 
@@ -689,8 +760,8 @@
     ipTarget = inst;
     document.getElementById("ip-name").textContent = norm(inst).name;
     document.getElementById("ip-public").textContent = norm(inst).public_ip || "—";
-    document.getElementById("ip-private").textContent = "加载中…";
-    document.getElementById("ip-ipv6").textContent = "加载中…";
+    document.getElementById("ip-private").textContent = tr("instances.loading", "加载中…");
+    document.getElementById("ip-ipv6").textContent = tr("instances.loading", "加载中…");
     MBot.openModal("ip-modal");
     try {
       var res = await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id), currentProfile, currentRegion));
@@ -699,11 +770,11 @@
       document.getElementById("ip-private").textContent = res.private_ip || "—";
       var ipv6 = res.ipv6_addresses;
       document.getElementById("ip-ipv6").textContent =
-        (ipv6 && ipv6.length ? ipv6.join(", ") : "无");
+        (ipv6 && ipv6.length ? ipv6.join(", ") : tr("instances.none", "无"));
     } catch (err) {
       if (ipTarget !== inst) return;
       document.getElementById("ip-private").textContent = "—";
-      document.getElementById("ip-ipv6").textContent = "加载失败：" + err.message;
+      document.getElementById("ip-ipv6").textContent = tr("instances.load_failed", "加载失败：" + err.message, { error: err.message });
     }
   }
 
@@ -741,7 +812,7 @@
       }
     }
     if (!vol || !vol.volumeId) {
-      MBot.toast("未找到该实例的启动盘", "error");
+      MBot.toast(tr("instances.boot_volume_not_found", "未找到该实例的启动盘"), "error");
       return;
     }
     bootVolumeTarget = { instance: inst, volumeId: vol.volumeId, size: vol.sizeInGBs };
@@ -753,7 +824,7 @@
     document.getElementById("boot-volume-state").textContent =
       vol.lifecycleState || "—";
     document.getElementById("boot-volume-attached").textContent =
-      vol.attached ? "已附加" : (vol.attachmentState || "—");
+      vol.attached ? tr("instances.attached", "已附加") : (vol.attachmentState || "—");
     document.getElementById("boot-volume-ocid").textContent =
       "…" + String(vol.volumeId).slice(-12);
     document.getElementById("boot-volume-ocid").title = vol.volumeId;
@@ -765,67 +836,70 @@
   async function addIpv6(inst) {
     var name = norm(inst).name;
     var ok = await MBot.confirmDialog(
-      "附加 IPv6", "确认给实例 " + MBot.escapeHtml(name) + " 分配一个 IPv6 地址吗？",
-      "确认附加", false);
+      tr("instances.add_ipv6", "附加 IPv6"),
+      tr("instances.add_ipv6_confirm", "确认给实例 " + MBot.escapeHtml(name) + " 分配一个 IPv6 地址吗？", { name: MBot.escapeHtml(name) }),
+      tr("instances.confirm_add", "确认附加"), false);
     if (!ok) return;
     try {
       var res = await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id) + "/ipv6", currentProfile, currentRegion), { method: "POST" });
-      MBot.toast("已分配 IPv6：" + (res.ipv6 || "—"), "success");
+      MBot.toast(tr("instances.ipv6_assigned", "已分配 IPv6：" + (res.ipv6 || "—"), { ip: res.ipv6 || "—" }), "success");
       MBot.cacheClear("inst:");
       await loadInstances();
     } catch (err) {
-      MBot.toast("附加 IPv6 失败：" + err.message, "error");
+      MBot.toast(tr("instances.ipv6_add_failed", "附加 IPv6 失败：" + err.message, { error: err.message }), "error");
     }
   }
 
   async function deleteIpv6(inst) {
     var name = norm(inst).name;
     var ok = await MBot.confirmDialog(
-      "删除 IPv6",
-      "确认删除实例 " + MBot.escapeHtml(name) + " 的全部 IPv6 地址吗？<br>删除后这些地址立即不可达。",
-      "确认删除", true);
+      tr("instances.delete_ipv6", "删除 IPv6"),
+      tr("instances.delete_ipv6_confirm", "确认删除实例 " + MBot.escapeHtml(name) + " 的全部 IPv6 地址吗？<br>删除后这些地址立即不可达。", { name: MBot.escapeHtml(name) }),
+      tr("instances.confirm_delete", "确认删除"), true);
     if (!ok) return;
     try {
       var res = await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id) + "/ipv6", currentProfile, currentRegion), { method: "DELETE" });
       var deleted = res.deleted || [];
       if (deleted.length === 0) {
-        MBot.toast(res.message || "该实例没有 IPv6", "info");
+        MBot.toast(res.message || tr("instances.no_ipv6", "该实例没有 IPv6"), "info");
       } else {
-        MBot.toast("已删除 " + deleted.length + " 个 IPv6 地址", "success");
+        MBot.toast(tr("instances.ipv6_deleted", "已删除 " + deleted.length + " 个 IPv6 地址", { n: deleted.length }), "success");
       }
       MBot.cacheClear("inst:");
       await loadInstances();
     } catch (err) {
-      MBot.toast("删除 IPv6 失败：" + err.message, "error");
+      MBot.toast(tr("instances.ipv6_delete_failed", "删除 IPv6 失败：" + err.message, { error: err.message }), "error");
     }
   }
 
   async function doRepair(inst) {
     var name = norm(inst).name;
     var ok = await MBot.confirmDialog(
-      "尝试修复",
-      "确认尝试修复实例 " + MBot.escapeHtml(name) + " 吗？<br>只检查实例状态、主 VNIC 与公网 IP，公网 IP 缺失时重新附加一个临时公网 IP，不做其他改动。",
-      "确认修复", false);
+      tr("instances.repair", "尝试修复"),
+      tr("instances.repair_confirm", "确认尝试修复实例 " + MBot.escapeHtml(name) + " 吗？<br>只检查实例状态、主 VNIC 与公网 IP，公网 IP 缺失时重新附加一个临时公网 IP，不做其他改动。", { name: MBot.escapeHtml(name) }),
+      tr("instances.confirm_repair", "确认修复"), false);
     if (!ok) return;
     try {
       var res = await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id) + "/repair", currentProfile, currentRegion), { method: "POST" });
       var report = res.report || {};
       document.getElementById("repair-name").textContent = name;
+      // Check-item separator follows the UI language (Chinese "：" vs English ": "). 检查项分隔符跟随界面语言（中文“：”与英文“: ”）。
+      var colon = isEn() ? ": " : "：";
       document.getElementById("repair-report").innerHTML =
         (report.checks || []).map(function (c) {
           var mark = c.status === "fixed" ? "🔧" : "✅";
-          return "<li>" + mark + " " + MBot.escapeHtml(c.name) + "："
+          return "<li>" + mark + " " + MBot.escapeHtml(c.name) + colon
             + MBot.escapeHtml(c.detail || "") + "</li>";
         }).join("");
       document.getElementById("repair-summary").textContent =
         report.repaired
-          ? "已修复：新公网 IP " + (report.new_ip || "—")
-          : "检查通过，无需修复。当前公网 IP：" + (report.public_ip || "—");
+          ? tr("instances.repair_fixed", "已修复：新公网 IP " + (report.new_ip || "—"), { ip: report.new_ip || "—" })
+          : tr("instances.repair_ok", "检查通过，无需修复。当前公网 IP：" + (report.public_ip || "—"), { ip: report.public_ip || "—" });
       MBot.openModal("repair-modal");
       MBot.cacheClear("inst:");
       await loadInstances();
     } catch (err) {
-      MBot.toast("修复失败：" + err.message, "error");
+      MBot.toast(tr("instances.repair_failed", "修复失败：" + err.message, { error: err.message }), "error");
     }
   }
 
@@ -835,15 +909,15 @@
     terminatePreserve = !!preserve;
     document.getElementById("terminate-name").textContent = norm(inst).name;
     if (preserve) {
-      document.getElementById("terminate-title").textContent = "终止实例（保留启动盘）";
+      document.getElementById("terminate-title").textContent = tr("instances.terminate_preserve", "终止实例（保留启动盘）");
       document.getElementById("terminate-warning").textContent =
-        "实例将终止，引导卷会保留下来（占用 200GB 免费额度），之后可在启动盘页面查看或删除；实例上的数据仍保存在该引导卷里。";
-      document.getElementById("btn-confirm-terminate").textContent = "确认终止（保留启动盘）";
+        tr("instances.terminate_warning_preserve", "实例将终止，引导卷会保留下来（占用 200GB 免费额度），之后可在启动盘页面查看或删除；实例上的数据仍保存在该引导卷里。");
+      document.getElementById("btn-confirm-terminate").textContent = tr("instances.confirm_terminate_preserve", "确认终止（保留启动盘）");
     } else {
-      document.getElementById("terminate-title").textContent = "终止实例";
+      document.getElementById("terminate-title").textContent = tr("instances.terminate", "终止实例");
       document.getElementById("terminate-warning").textContent =
-        "此操作不可撤销，将永久删除引导卷，实例上的数据会全部丢失。";
-      document.getElementById("btn-confirm-terminate").textContent = "确认终止";
+        tr("instances.terminate_warning", "此操作不可撤销，将永久删除引导卷，实例上的数据会全部丢失。");
+      document.getElementById("btn-confirm-terminate").textContent = tr("instances.confirm_terminate", "确认终止");
     }
     MBot.openModal("terminate-modal");
   }
@@ -859,18 +933,18 @@
       var ok = (res.succeeded || []).length;
       var bad = (res.failed || []).length;
       if (bad === 0) {
-        MBot.toast(label + "完成：成功 " + ok + " 台", "success");
+        MBot.toast(tr("instances.batch_done", label + "完成：成功 " + ok + " 台", { label: label, ok: ok }), "success");
       } else {
         var detail = (res.failed || []).map(function (f) {
-          return f.id.slice(-4) + "：" + f.error;
-        }).join("；");
-        MBot.toast(label + "：成功 " + ok + " 台，失败 " + bad + " 台（" + detail + "）", "error");
+          return f.id.slice(-4) + (isEn() ? ": " : "：") + f.error;
+        }).join(isEn() ? "; " : "；");
+        MBot.toast(tr("instances.batch_partial", label + "：成功 " + ok + " 台，失败 " + bad + " 台（" + detail + "）", { label: label, ok: ok, bad: bad, detail: detail }), "error");
       }
       selected = {};
       MBot.cacheClear("inst:");
       await loadInstances();
     } catch (err) {
-      MBot.toast(label + "失败：" + err.message, "error");
+      MBot.toast(tr("instances.action_failed", label + "失败：" + err.message, { label: label, error: err.message }), "error");
     }
   }
 
@@ -938,10 +1012,11 @@
           MBot.openModal("batch-terminate-modal");
           return;
         }
-        var names = targets.map(function (raw) { return norm(raw).name; }).join("、");
+        var names = targets.map(function (raw) { return norm(raw).name; }).join(isEn() ? ", " : "、");
         var ok = await MBot.confirmDialog(
-          label, "确认" + label + "以下实例吗？<br>" + MBot.escapeHtml(names),
-          "确认" + label, false);
+          label,
+          tr("instances.batch_confirm_body", "确认" + label + "以下实例吗？<br>" + MBot.escapeHtml(names), { label: label, names: MBot.escapeHtml(names) }),
+          tr("instances.batch_confirm_btn", "确认" + label, { label: label }), false);
         if (ok) await batchAction(action, label, false);
       });
     });
@@ -978,7 +1053,42 @@
         // 卡片密码复制：密码只在 cardPasswords（内存，不进 DOM），格子只显示
         // ••••••••；没存密码时按钮是隐藏的，走不到这里。
         var pw = cardPasswords[instId];
-        if (pw) MBot.copyText(pw, "初始开机密码");
+        if (pw) MBot.copyText(pw, tr("instances.detail_root_password", "初始开机密码"));
+      }
+      else if (act === "edit-password") {
+        // Open inline password editing for this card. The draft always starts
+        // empty: the saved password is never prefilled into the input, so it
+        // never appears in the DOM. The user types the new password (or the
+        // first one for an old machine with none saved). 进入卡片密码编辑：
+        // 草稿永远从空开始，已存密码不预填进输入框，真密码绝不进 DOM；用户
+        // 自己输新密码（老机器补填也一样）。
+        pwEditing[instId] = true;
+        pwDraft[instId] = "";
+        render();
+        // render() rebuilds the grid, so the old card node is detached;
+        // find the fresh input in the document (OCIDs are safe inside a
+        // quoted attribute selector). render() 会重建列表，旧卡片节点已
+        // 脱离文档，从文档里找新输入框（OCID 放引号属性选择器里是安全的）。
+        var pwInput = document.querySelector('[data-password-input="' + instId + '"]');
+        if (pwInput) pwInput.focus();
+      }
+      else if (act === "cancel-password") {
+        delete pwEditing[instId];
+        delete pwDraft[instId];
+        render();
+      }
+      else if (act === "save-password") {
+        // Read the input from the card (the input event also keeps pwDraft
+        // up to date; the DOM read is the fallback). 从卡片里读输入框
+        // （input 事件已同步更新 pwDraft，DOM 读取是兜底）。
+        var saveInput = card.querySelector("[data-password-input]");
+        var newPw = saveInput ? saveInput.value : (pwDraft[instId] || "");
+        newPw = (newPw || "").trim();
+        if (!newPw) {
+          MBot.toast(tr("instances.password_empty", "密码不能为空"), "error");
+          return;
+        }
+        saveCardPassword(instId, newPw);
       }
       else if (act === "ssh") {
         // Instance card SSH one-click login: the terminal page auto-connects as root (fixed password first, else the per-instance password saved at creation; see /api/ssh/connect-instance); on failure it falls back to the manual form with the host prefilled. 实例卡片 SSH 一键直连：终端页自动登录 root（固定密码优先，没有时用开机时按实例存的那份，见 /api/ssh/connect-instance），失败回落手动表单（预填主机）。
@@ -995,7 +1105,7 @@
         var n = norm(inst);
         document.getElementById("resize-name").textContent = n.name;
         document.getElementById("resize-current").textContent =
-          (n.ocpus != null ? n.ocpus + " 核 / " + n.memory_gb + " GB" : "未知");
+          (n.ocpus != null ? n.ocpus + " " + tr("instances.cores", "核") + " / " + n.memory_gb + " GB" : tr("instances.unknown", "未知"));
         document.getElementById("resize-ocpus").value = n.ocpus != null ? n.ocpus : 2;
         document.getElementById("resize-memory").value = n.memory_gb != null ? n.memory_gb : 12;
         MBot.openModal("resize-modal");
@@ -1027,21 +1137,30 @@
             consoleTarget = inst;
             document.getElementById("console-name").textContent = norm(inst).name;
             document.getElementById("console-state").textContent =
-              conn["lifecycle-state"] ? "（" + conn["lifecycle-state"] + "）" : "";
+              conn["lifecycle-state"] ? tr("instances.console_state", "（" + conn["lifecycle-state"] + "）", { state: conn["lifecycle-state"] }) : "";
             document.getElementById("console-command").textContent =
-              consoleCommand || "未返回连接命令";
+              consoleCommand || tr("instances.no_console_command", "未返回连接命令");
             document.getElementById("console-fingerprint").textContent =
-              conn.fingerprint ? "指纹：" + conn.fingerprint : "";
+              conn.fingerprint ? tr("instances.fingerprint", "指纹：" + conn.fingerprint, { fp: conn.fingerprint }) : "";
             // Direct connect needs a real connection command (demo mode has none). 直接连接要有真实连接命令（演示模式没有）。
             document.getElementById("btn-connect-console").disabled = !consoleCommand;
             MBot.openModal("console-modal");
           } catch (err) {
-            MBot.toast("获取串行控制台失败：" + err.message, "error");
+            MBot.toast(tr("instances.console_load_failed", "获取串行控制台失败：" + err.message, { error: err.message }), "error");
           } finally {
             btn.disabled = false;
           }
         })();
       }
+    });
+
+    // Card password draft: keep what the user types in the inline password
+    // input so a list refresh (which re-renders the cards) does not wipe it.
+    // 卡片密码草稿：输入框每敲一个字都记进 pwDraft，列表刷新重渲染也不丢。
+    document.getElementById("instance-grid").addEventListener("input", function (e) {
+      var input = e.target.closest ? e.target.closest("[data-password-input]") : null;
+      if (!input) return;
+      pwDraft[input.getAttribute("data-password-input")] = input.value;
     });
 
     document.getElementById("btn-confirm-terminate").addEventListener("click", async function () {
@@ -1054,14 +1173,14 @@
           body: { confirm: true, preserve_boot_volume: preserve },
         });
         MBot.toast(preserve
-          ? "实例已终止，引导卷已保留（可在启动盘页面删除）"
-          : "实例已终止，引导卷已永久删除", "success");
+          ? tr("instances.terminated_kept", "实例已终止，引导卷已保留（可在启动盘页面删除）")
+          : tr("instances.terminated_deleted", "实例已终止，引导卷已永久删除"), "success");
         MBot.closeModal("terminate-modal");
         MBot.cacheClear("inst:");
         if (preserve) MBot.cacheClear("vol:");
         await loadInstances();
       } catch (err) {
-        MBot.toast("终止失败：" + err.message, "error");
+        MBot.toast(tr("instances.terminate_failed", "终止失败：" + err.message, { error: err.message }), "error");
       }
     });
 
@@ -1084,7 +1203,7 @@
     });
     document.getElementById("detail-root-password").addEventListener("click", function () {
       // Masked password cell: click copies the real password (held in memory only, never rendered in the DOM). 密码格点击复制：复制内存里那份真密码（不进 DOM）。
-      if (detailRootPassword) MBot.copyText(detailRootPassword, "初始开机密码");
+      if (detailRootPassword) MBot.copyText(detailRootPassword, tr("instances.detail_root_password", "初始开机密码"));
     });
 
     document.getElementById("bootbackup-del-confirm-btn").addEventListener("click", async function () {
@@ -1102,11 +1221,12 @@
         });
         var deleted = (res.deleted || []).length;
         var failed = (res.failed || []).length;
-        MBot.toast("已删除 " + deleted + " 个备份" + (failed ? "，" + failed + " 个失败" : ""), failed ? "error" : "success");
+        var failedPart = failed ? tr("instances.backups_deleted_failed", "，" + failed + " 个失败", { n: failed }) : "";
+        MBot.toast(tr("instances.backups_deleted", "已删除 " + deleted + " 个备份" + failedPart, { deleted: deleted, failedPart: failedPart }), failed ? "error" : "success");
         MBot.closeModal("bootbackup-del-modal");
         MBot.cacheClear("vol:");
       } catch (err) {
-        MBot.toast("删除备份失败：" + err.message, "error");
+        MBot.toast(tr("instances.backup_delete_failed", "删除备份失败：" + err.message, { error: err.message }), "error");
       } finally {
         btn.disabled = false;
       }
@@ -1123,11 +1243,11 @@
           method: "POST",
           body: { backup_id: bootswapSelected, confirm: true },
         });
-        MBot.toast("引导卷恢复已开始，进度请在任务页查看", "success");
+        MBot.toast(tr("instances.bootswap_started", "引导卷恢复已开始，进度请在任务页查看"), "success");
         MBot.closeModal("bootswap-modal");
         window.location.href = "/tasks";
       } catch (err) {
-        MBot.toast("恢复失败：" + err.message, "error");
+        MBot.toast(tr("instances.restore_failed", "恢复失败：" + err.message, { error: err.message }), "error");
         btn.disabled = false;
       }
     });
@@ -1171,31 +1291,31 @@
       if (!bootVolumeTarget) return;
       var size = parseInt(document.getElementById("boot-volume-new-size").value, 10);
       if (!size || size <= 0) {
-        MBot.toast("新容量必须是正整数（GB）", "error");
+        MBot.toast(tr("instances.resize_positive", "新容量必须是正整数（GB）"), "error");
         return;
       }
       if (bootVolumeTarget.size != null && size <= bootVolumeTarget.size) {
-        MBot.toast("新容量必须大于当前容量 " + bootVolumeTarget.size + "GB", "error");
+        MBot.toast(tr("instances.resize_larger", "新容量必须大于当前容量 " + bootVolumeTarget.size + "GB", { size: bootVolumeTarget.size }), "error");
         return;
       }
       var ok = await MBot.confirmDialog(
-        "确认扩容",
-        "确认把实例 " + MBot.escapeHtml(norm(bootVolumeTarget.instance).name)
-        + " 的启动盘扩到 " + size + "GB 吗？<br>扩容后无法缩回，扩出的部分会计入 200GB 免费额度。",
-        "确认扩容", false);
+        tr("instances.confirm_resize", "确认扩容"),
+        tr("instances.resize_confirm_body", "确认把实例 " + MBot.escapeHtml(norm(bootVolumeTarget.instance).name)
+        + " 的启动盘扩到 " + size + "GB 吗？<br>扩容后无法缩回，扩出的部分会计入 200GB 免费额度。", { name: MBot.escapeHtml(norm(bootVolumeTarget.instance).name), size: size }),
+        tr("instances.confirm_resize", "确认扩容"), false);
       if (!ok) return;
       try {
         await MBot.api(MBot.withProfile("/api/volumes/" + encodeURIComponent(bootVolumeTarget.volumeId) + "/resize", currentProfile, currentRegion), {
           method: "POST",
           body: { size_in_gbs: size },
         });
-        MBot.toast("扩容已提交，启动盘正在扩大到 " + size + "GB", "success");
+        MBot.toast(tr("instances.resize_submitted", "扩容已提交，启动盘正在扩大到 " + size + "GB", { size: size }), "success");
         MBot.closeModal("boot-volume-modal");
         MBot.cacheClear("vol:");
         MBot.cacheClear("inst:");
         await loadInstances();
       } catch (err) {
-        MBot.toast("扩容失败：" + err.message, "error");
+        MBot.toast(tr("instances.resize_failed", "扩容失败：" + err.message, { error: err.message }), "error");
       }
     });
 
@@ -1207,12 +1327,12 @@
           method: "POST",
           body: { confirm: true },
         });
-        MBot.toast("换 IP 成功：" + (res.old_ip || "—") + " → " + (res.new_ip || "—"), "success");
+        MBot.toast(tr("instances.ip_changed", "换 IP 成功：" + (res.old_ip || "—") + " → " + (res.new_ip || "—"), { old: res.old_ip || "—", new: res.new_ip || "—" }), "success");
         MBot.closeModal("change-ip-modal");
         MBot.cacheClear("inst:");
         await loadInstances();
       } catch (err) {
-        MBot.toast("换 IP 失败：" + err.message, "error");
+        MBot.toast(tr("instances.ip_change_failed", "换 IP 失败：" + err.message, { error: err.message }), "error");
       }
     });
 
@@ -1223,11 +1343,11 @@
       var ocpus = parseInt(document.getElementById("resize-ocpus").value, 10);
       var memory = parseInt(document.getElementById("resize-memory").value, 10);
       if (!ocpus || ocpus < 1 || ocpus > 4) {
-        MBot.toast("OCPU 必须在 1–4 之间（免费额度上限 4 核）", "error");
+        MBot.toast(tr("instances.ocpu_range", "OCPU 必须在 1–4 之间（免费额度上限 4 核）"), "error");
         return;
       }
       if (!memory || memory < 1 || memory > 24) {
-        MBot.toast("内存必须在 1–24GB 之间（免费额度上限 24GB）", "error");
+        MBot.toast(tr("instances.memory_range", "内存必须在 1–24GB 之间（免费额度上限 24GB）"), "error");
         return;
       }
       try {
@@ -1235,12 +1355,12 @@
           method: "POST",
           body: { ocpus: ocpus, memory_gb: memory, confirm: true },
         });
-        MBot.toast("改规格已提交（" + ocpus + " 核 / " + memory + "GB），实例可能会重启", "success");
+        MBot.toast(tr("instances.resize_spec_submitted", "改规格已提交（" + ocpus + " 核 / " + memory + "GB），实例可能会重启", { ocpus: ocpus, memory: memory }), "success");
         MBot.closeModal("resize-modal");
         MBot.cacheClear("inst:");
         await loadInstances();
       } catch (err) {
-        MBot.toast("升/降配失败：" + err.message, "error");
+        MBot.toast(tr("instances.resize_spec_failed", "升/降配失败：" + err.message, { error: err.message }), "error");
       }
     });
 
@@ -1254,7 +1374,7 @@
       if (!renameTarget) return;
       var newName = document.getElementById("rename-name").value.trim();
       if (!newName) {
-        MBot.toast("新实例名不能为空", "error");
+        MBot.toast(tr("instances.rename_empty", "新实例名不能为空"), "error");
         return;
       }
       try {
@@ -1262,12 +1382,12 @@
           method: "POST",
           body: { name: newName },
         });
-        MBot.toast("实例已改名为 " + newName, "success");
+        MBot.toast(tr("instances.renamed", "实例已改名为 " + newName, { name: newName }), "success");
         MBot.closeModal("rename-modal");
         MBot.cacheClear("inst:");
         await loadInstances();
       } catch (err) {
-        MBot.toast("改名失败：" + err.message, "error");
+        MBot.toast(tr("instances.rename_failed", "改名失败：" + err.message, { error: err.message }), "error");
       }
     });
 
@@ -1277,7 +1397,7 @@
       if (!reinstallTarget) return;
       var confirmName = document.getElementById("reinstall-confirm-name").value;
       if (confirmName !== norm(reinstallTarget).name) {
-        MBot.toast("输入的实例名与实际不符，请完整输入实例名", "error");
+        MBot.toast(tr("instances.reinstall_name_mismatch", "输入的实例名与实际不符，请完整输入实例名"), "error");
         return;
       }
       try {
@@ -1285,17 +1405,17 @@
           method: "POST",
           body: { confirm: true, confirm_name: confirmName },
         });
-        MBot.toast("重装已提交，系统盘正在重建", "success");
+        MBot.toast(tr("instances.reinstall_submitted", "重装已提交，系统盘正在重建"), "success");
         MBot.closeModal("reinstall-modal");
         MBot.cacheClear("inst:");
         await loadInstances();
       } catch (err) {
-        MBot.toast("重装失败：" + err.message, "error");
+        MBot.toast(tr("instances.reinstall_failed", "重装失败：" + err.message, { error: err.message }), "error");
       }
     });
 
     document.getElementById("btn-copy-console").addEventListener("click", function () {
-      if (consoleCommand) MBot.copyText(consoleCommand, "连接命令");
+      if (consoleCommand) MBot.copyText(consoleCommand, tr("instances.copy_console_command", "连接命令"));
     });
 
     // Serial console direct connect: the backend dials the OCI console
@@ -1319,7 +1439,7 @@
       var btn = document.getElementById("btn-connect-console");
       if (btn.disabled) return;
       btn.disabled = true;
-      var label = "串行控制台" + (consoleTarget ? "：" + norm(consoleTarget).name : "");
+      var label = tr("instances.console", "串行控制台") + (consoleTarget ? (isEn() ? ": " : "：") + norm(consoleTarget).name : "");
       try {
         var res = await MBot.api("/api/ssh/connect-console", {
           method: "POST",
@@ -1347,7 +1467,7 @@
           "&label=" + encodeURIComponent(label) + instParam;
       } catch (err) {
         btn.disabled = false;
-        MBot.toast("串行控制台直连失败：" + err.message, "error");
+        MBot.toast(tr("instances.console_connect_failed", "串行控制台直连失败：" + err.message, { error: err.message }), "error");
       }
     });
   });

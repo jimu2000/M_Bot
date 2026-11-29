@@ -11,7 +11,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -146,6 +147,28 @@ class TestOCIClient(unittest.TestCase):
         cmd = mock_run.call_args[0][0]
         self.assertIn("ACCOUNT2", cmd)
         self.assertIn("us-sanjose-1", cmd)
+
+
+class TestResourceAvailability(unittest.TestCase):
+    """sdk_get_resource_availability：Limits API 直调，返回可用/已用量。"""
+
+    def setUp(self):
+        self.cli = OCIClient(profile="DEFAULT", region="ap-singapore-1")
+
+    def test_returns_available_and_used(self):
+        fake_limits = MagicMock()
+        fake_limits.get_resource_availability.return_value = SimpleNamespace(
+            data=SimpleNamespace(available=2, used=0))
+        with patch.object(OCIClient, "_sdk_service_client",
+                          return_value=fake_limits) as mock_factory:
+            result = self.cli.sdk_get_resource_availability(
+                "compute", "standard-e2-micro-core-count",
+                FAKE_COMPARTMENT, "xxxx:AP-SINGAPORE-1-AD-1")
+        self.assertEqual(result, {"available": 2, "used": 0})
+        mock_factory.assert_called_once_with("limits", None)
+        fake_limits.get_resource_availability.assert_called_once_with(
+            "compute", "standard-e2-micro-core-count", FAKE_COMPARTMENT,
+            availability_domain="xxxx:AP-SINGAPORE-1-AD-1")
 
 
 class TestResolveOciConfigPath(unittest.TestCase):
