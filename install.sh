@@ -120,6 +120,14 @@ SELFSIGN_DIR="/etc/nginx/ssl/mbot-selfsigned"
 # lego (ACME client for IP certs and Cloudflare DNS-01; single-file Go binary from GitHub releases, supports --profile shortlived and IP certs). lego（ACME 客户端，IP 证书与 Cloudflare DNS-01 用；单文件 Go 二进制，从 GitHub releases 下，支持 --profile shortlived 与 IP 证书）。
 # Version pinned: verify a new version's CLI has not changed on a test machine before upgrading. 版本钉死：升级前先在测试机上验过新版的命令行没变。
 LEGO_VERSION="v5.7.0"
+# lego v5.7.0 official SHA256 (lego_*_linux_*.tar.gz, from the GitHub release checksums, verified 2026-01-06; verify the hash before extracting, abort to self-signed on mismatch). lego v5.7.0 官方 SHA256（GitHub release 的 checksums，2026-01-06 已核对；解压前先验 hash，不符中止并回落自签证书）。
+LEGO_SHA256_AMD64="ffc7f0d75810a70affffb10fc20a8db4d6dd4917f8f88cda9b54fb08c82a1967"
+LEGO_SHA256_ARM64="e160829c92883a198adefc055b317b2200f5e11cd2ab8ec3e44aa9d6e12c9186"
+# nginx.org signing key fingerprints (all three keys in nginx_signing.key, verified with gpg 2026-01-06; abort the repo setup if none matches). nginx.org 签名密钥指纹（nginx_signing.key 里的三把，2026-01-06 已用 gpg 核对；无一匹配时中止加仓库）。
+NGINX_KEY_FINGERPRINTS="573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 8540A6F18833A80E9C1653A42FD21310B49F6B46 9E9BE90EACBCDE69FE9B204CBCDCD8A38D88A2B3"
+# Pinned release: install / upgrade / auto-upgrade only ever check out this published tag (and, when set, this exact commit); verification failure aborts. GPG signature verification of tags is follow-up (tags are not signed yet). 钉死版本：安装 / 升级 / 自动升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个 commit）；校验失败中止。GPG 签名校验列为后续（tag 尚未签名）。
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.26.3}"
+MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"
 LEGO_BIN="/usr/local/bin/lego"
 LEGO_DIR="/etc/lego"
 # lego cert storage (lego default layout: certificates/<name>.crt/.key). lego 证书存放目录（lego 默认结构：certificates/<名字>.crt/.key）。
@@ -140,6 +148,41 @@ info()  { echo "[*] $*"; }
 ok()    { echo "[+] $*"; }
 warn()  { echo "[!] $*" >&2; }
 die()   { echo "[x] $*" >&2; exit 1; }
+
+# ---------- 严格校验（S6） ----------
+# validate_domain: domain must be ^[A-Za-z0-9.-]+$ (no space/semicolon),
+# no leading/trailing dot or hyphen, no ".." / "-." / ".-". Used before
+# a domain is interpolated into nginx configs, CF JSON or lego args.
+# validate_domain：域名必须是 ^[A-Za-z0-9.-]+$（不含空格/分号），首尾
+# 不能是点或横杠，不能含 ".." / "-." / ".-"。拼进 nginx 配置、CF JSON、
+# lego 参数之前先校验。
+validate_domain() {
+    local d="$1"
+    [ -n "$d" ] && [ "${#d}" -le 253 ] || return 1
+    case "$d" in
+        *[!A-Za-z0-9.-]*|.*|*.|-*|*-|*-.*|*.-*|*..*) return 1 ;;
+    esac
+    return 0
+}
+
+# validate_ipv4: strict IPv4 (four 0-255 octets, no leading-zero octal
+# ambiguity). Used before an IP is interpolated anywhere.
+# validate_ipv4：严格 IPv4（四段 0-255，无前导零八进制歧义）。拼进
+# 任何地方之前先校验。
+validate_ipv4() {
+    local ip="$1" o1 o2 o3 o4 extra o
+    case "$ip" in *[!0-9.]*) return 1 ;; esac
+    IFS='.' read -r o1 o2 o3 o4 extra <<< "$ip"
+    [ -n "$o4" ] && [ -z "${extra:-}" ] || return 1
+    for o in "$o1" "$o2" "$o3" "$o4"; do
+        case "$o" in ''|*[!0-9]*) return 1 ;; esac
+        # 前导零的段（如 01）是非规范写法，且在部分实现里按八进制解释，拒绝。
+        case "$o" in 0*) [ "${#o}" -eq 1 ] || return 1 ;; esac
+        [ "${#o}" -le 3 ] || return 1
+        [ "$((10#$o))" -le 255 ] || return 1
+    done
+    return 0
+}
 
 # ---------- 语言 / Language ----------
 # MBOT_LANG: zh (default) or en. L() picks the matching string for terminal
@@ -277,12 +320,39 @@ setup_nginx_repo() {
         || codename="$(. /etc/os-release; echo "${VERSION_CODENAME:-}")"
     [ -n "$codename" ] \
         || { warn "$(L "读不到系统代号，nginx 用发行版自带版本。" "Cannot read the system codename; using the distro-provided nginx.")"; return 1; }
+    # Download the key to a temp file first and verify its fingerprint
+    # against the known nginx.org keys before trusting it (a tampered
+    # key would let an attacker sign nginx packages). 先下载到临时文件
+    # 并核对指纹（无一匹配就中止），再写进 keyring；被篡改的密钥能签出
+    # 假 nginx 包，绝不能直接信任。
+    local key_tmp
+    key_tmp="$(mktemp)"
+    chmod 600 "$key_tmp"
     if ! curl -fsSL https://nginx.org/keys/nginx_signing.key \
-            | gpg --batch --yes --dearmor -o /usr/share/keyrings/nginx-archive-keyring.gpg \
-            2>/dev/null; then
+            -o "$key_tmp" 2>/dev/null; then
         warn "$(L "nginx 签名密钥下载失败，nginx 用发行版自带版本。" "Failed to download the nginx signing key; using the distro-provided nginx.")"
+        rm -f "$key_tmp"
         return 1
     fi
+    local fp allowed ok_fp=0
+    for fp in $(gpg --batch --show-keys --with-colons "$key_tmp" 2>/dev/null \
+            | awk -F: '$1 == "fpr" {print $10}'); do
+        for allowed in $NGINX_KEY_FINGERPRINTS; do
+            [ "$fp" = "$allowed" ] && ok_fp=1
+        done
+    done
+    if [ "$ok_fp" != "1" ]; then
+        warn "$(L "nginx 签名密钥指纹不符（可能被篡改），中止加仓库，nginx 用发行版自带版本。" "nginx signing key fingerprint does not match (possibly tampered); aborting repo setup, using the distro-provided nginx.")"
+        rm -f "$key_tmp"
+        return 1
+    fi
+    if ! gpg --batch --yes --dearmor -o /usr/share/keyrings/nginx-archive-keyring.gpg "$key_tmp" \
+            2>/dev/null; then
+        warn "$(L "nginx 签名密钥写入失败，nginx 用发行版自带版本。" "Failed to write the nginx signing key; using the distro-provided nginx.")"
+        rm -f "$key_tmp"
+        return 1
+    fi
+    rm -f "$key_tmp"
     printf 'deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/mainline/%s %s nginx\n' \
         "$id" "$codename" > /etc/apt/sources.list.d/nginx.list
     printf 'Package: *\nPin: origin nginx.org\nPin-Priority: 900\n' \
@@ -431,18 +501,39 @@ prompt_config() {
 }
 
 # ---------- 代码 ----------
-# Update installed code to the latest: git pull first; on fast-forward failure use fetch + reset to force-sync (only git-tracked code files; the env file at $INSTALL_DIR/.mbot.env, runtime data and __pycache__ are not in git and are untouched). If both fail, exit instead of silently installing with stale code. 把已安装的代码更新到最新版：先 git pull，快进失败时改用 fetch + reset 强制同步（只动 git 跟踪的代码文件；环境文件在 $INSTALL_DIR/.mbot.env、运行时数据与 __pycache__ 都不在 git 里，不受影响）；两条路都失败时直接退出，绝不静默用旧代码继续装。
-update_code() {
-    info "$(L "更新代码到最新版…" "Updating code to the latest version...")"
-    if (cd "$INSTALL_DIR" && git pull --ff-only); then
-        ok "$(L "代码已更新到最新版。" "Code updated to the latest version.")"
-        return 0
+# Verify the checkout is exactly the pinned release (in $INSTALL_DIR):
+# HEAD must equal the pinned tag's commit, and the pinned commit when
+# set. GPG signature verification of tags is follow-up (tags are not
+# signed yet). 校验签出的代码就是钉死的版本（在 $INSTALL_DIR 内调用）：
+# HEAD 必须等于钉死 tag 的 commit，MBOT_PINNED_COMMIT 非空时还须等于它。
+# GPG 签名校验列为后续（tag 尚未签名）。
+verify_pinned_head() {
+    local head tag_head
+    head="$(git rev-parse HEAD 2>/dev/null)" || return 1
+    tag_head="$(git rev-parse --verify -q "refs/tags/$MBOT_PINNED_TAG^{commit}" 2>/dev/null)" || return 1
+    [ -n "$head" ] && [ -n "$tag_head" ] && [ "$head" = "$tag_head" ] || return 1
+    if [ -n "${MBOT_PINNED_COMMIT:-}" ]; then
+        [ "$head" = "$MBOT_PINNED_COMMIT" ] || return 1
     fi
-    warn "$(L "git pull 失败，改用 fetch + reset 强制同步到最新版…" "git pull failed; switching to fetch + reset to force-sync to the latest version...")"
-    (cd "$INSTALL_DIR" && git fetch origin main \
-        && git reset --hard origin/main) \
-        || die "$(L "代码更新失败：拿不到最新版，停止安装（请检查网络，或手动处理 $INSTALL_DIR 的本地改动）。" "Code update failed: cannot fetch the latest version; stopping install (please check the network, or manually resolve local changes in $INSTALL_DIR).")"
-    ok "$(L "代码已强制同步到最新版。" "Code force-synced to the latest version.")"
+    return 0
+}
+
+# Update installed code to the pinned release: fetch tags and check out
+# the pinned tag, then verify HEAD matches the tag (and the pinned
+# commit when set). Never blindly track origin/main, never silently
+# continue with stale or unverified code. 把已安装的代码更新到钉死的已
+# 发布版本：拉 tags 后签出钉死的 tag，再校验 HEAD 与 tag（及钉死的
+# commit）一致。绝不无条件跟 origin/main，校验失败直接退出，绝不静默
+# 用旧代码或未校验代码继续装。
+update_code() {
+    info "$(L "更新代码到已发布版本 $MBOT_PINNED_TAG…" "Updating code to the pinned release $MBOT_PINNED_TAG...")"
+    (cd "$INSTALL_DIR" \
+        && git fetch origin --tags --quiet \
+        && git rev-parse --verify -q "refs/tags/$MBOT_PINNED_TAG^{commit}" >/dev/null \
+        && git checkout -q "$MBOT_PINNED_TAG" \
+        && verify_pinned_head) \
+        || die "$(L "代码更新失败：拿不到或校验不过已发布版本 $MBOT_PINNED_TAG，停止安装（请检查网络，或手动处理 $INSTALL_DIR 的本地改动）。" "Code update failed: cannot fetch or verify the pinned release $MBOT_PINNED_TAG; stopping install (please check the network, or manually resolve local changes in $INSTALL_DIR).")"
+    ok "$(L "代码已更新到 $MBOT_PINNED_TAG。" "Code updated to $MBOT_PINNED_TAG.")"
 }
 
 installed_version() {
@@ -459,8 +550,10 @@ install_code() {
     else
         info "$(L "克隆代码到 $INSTALL_DIR …" "Cloning code to $INSTALL_DIR...")"
         [ -e "$INSTALL_DIR" ] && die "$(L "$INSTALL_DIR 已存在但不是 git 仓库，请先移走它。" "$INSTALL_DIR already exists but is not a git repo; please move it away first.")"
-        git clone --depth 1 "$REPO_URL" "$INSTALL_DIR" \
+        git clone --branch "$MBOT_PINNED_TAG" --depth 1 "$REPO_URL" "$INSTALL_DIR" \
             || die "$(L "git clone 失败，请检查网络与仓库地址。" "git clone failed; please check the network and repo URL.")"
+        (cd "$INSTALL_DIR" && verify_pinned_head) \
+            || die "$(L "克隆后校验失败：签出的代码不是已发布版本 $MBOT_PINNED_TAG，停止安装。" "Post-clone verification failed: the checked-out code is not the pinned release $MBOT_PINNED_TAG; stopping install.")"
     fi
     [ -f "$INSTALL_DIR/requirements.txt" ] \
         || die "$(L "代码缺 requirements.txt，克隆不完整，请删除 $INSTALL_DIR 重试。" "Code is missing requirements.txt (incomplete clone); please delete $INSTALL_DIR and retry.")"
@@ -476,7 +569,7 @@ setup_venv() {
     "$VENV_DIR/bin/pip" install --quiet -r "$INSTALL_DIR/requirements.txt" \
         || die "$(L "pip 安装依赖失败，请检查网络。" "pip failed to install dependencies; please check the network.")"
     # OCI calls use the official OCI CLI (subprocess); it is not in requirements.txt, so install it separately into the venv and point MBOT_OCI_CLI at it. OCI 调用走官方 OCI CLI（subprocess），requirements.txt 里没有，这里单独装进 venv，MBOT_OCI_CLI 指到它。
-    "$VENV_DIR/bin/pip" install --quiet oci-cli \
+    "$VENV_DIR/bin/pip" install --quiet "oci-cli==3.97.1" \
         || die "$(L "pip 安装 oci-cli 失败，请检查网络。" "pip failed to install oci-cli; please check the network.")"
     ok "$(L "Python 依赖已就绪。" "Python dependencies ready.")"
 }
@@ -485,15 +578,22 @@ setup_venv() {
 write_env_file() {
     [ -f "$ENV_FILE" ] && { info "$(L "环境文件已存在，不覆盖。" "Env file already exists; not overwriting.")"; return 0; }
     info "$(L "写入环境文件 $ENV_FILE（600 权限）…" "Writing env file $ENV_FILE (mode 600)...")"
-    local secret hash
+    local secret hash hash_err
     secret="$(openssl rand -hex 32)"
     # Pass the password to Python via an env var to avoid shell quoting/escaping issues. 密码经环境变量传给 Python，避免 shell 引用转义问题。
     # PYTHONPATH must point at the install dir: the script's cwd is not necessarily /opt/mbot, and without it python -c cannot import web.auth. PYTHONPATH 必须指到安装目录：安装脚本的当前目录不一定是 /opt/mbot，python -c 不加 PYTHONPATH 就 import 不到 web.auth。
-    hash="$(MBOT_PW="$ADMIN_PASSWORD" PYTHONPATH="$INSTALL_DIR" \
+    # Error output goes to a mktemp file (0600), not a fixed /tmp path another user could pre-create. 错误输出走 mktemp 文件（0600），不用固定 /tmp 路径（别人能预先建同名文件）。
+    hash_err="$(mktemp)"
+    chmod 600 "$hash_err"
+    if ! hash="$(MBOT_PW="$ADMIN_PASSWORD" PYTHONPATH="$INSTALL_DIR" \
         "$VENV_DIR/bin/python" -c \
         "import os; from web.auth import hash_password; print(hash_password(os.environ['MBOT_PW']))" \
-        2>/tmp/mbot_hash_err)" \
-        || { cat /tmp/mbot_hash_err >&2; die "$(L "生成密码哈希失败。" "Failed to generate the password hash.")"; }
+        2>"$hash_err")"; then
+        cat "$hash_err" >&2
+        rm -f "$hash_err"
+        die "$(L "生成密码哈希失败。" "Failed to generate the password hash.")"
+    fi
+    rm -f "$hash_err"
     [ -n "$hash" ] || die "$(L "生成密码哈希失败（空哈希）。" "Failed to generate the password hash (empty hash).")"
     # Compartment is derived from the OCI config's tenancy (the root compartment is the tenancy); when unreadable, omit the line (never write a placeholder again) and let the panel derive it from the tenancy at startup. compartment：从 OCI 配置的 tenancy 推导（根 compartment 即 tenancy）；读不到时不写这行（绝不再写占位符），面板启动时再从 tenancy 推导。
     local compartment_line=""
@@ -972,6 +1072,10 @@ ensure_dns_points_here() {
     local domain="$1"
     local ip
     ip="$(public_ip)"
+    validate_domain "$domain" \
+        || { warn "$(L "域名格式不合法：$domain" "Invalid domain format: $domain")"; return 1; }
+    validate_ipv4 "$ip" \
+        || { warn "$(L "公网 IP 格式不合法：$ip" "Invalid public IP format: $ip")"; return 1; }
     if dns_points_here "$domain" "$ip"; then
         ok "$(L "域名 $domain 已解析到本机 $ip。" "Domain $domain already resolves to this machine ($ip).")"
         return 0
@@ -1001,7 +1105,12 @@ ensure_dns_points_here() {
     resp="$(cf_api GET "/zones/$zone_id/dns_records?type=A&name=$domain")"
     local rec_id
     rec_id="$(printf '%s' "$resp" | python3 -c "import json,sys; r=json.load(sys.stdin).get('result') or []; print(r[0]['id'] if r else '')" 2>/dev/null || true)"
-    local body="{\"type\":\"A\",\"name\":\"$domain\",\"content\":\"$ip\",\"ttl\":120,\"proxied\":false}"
+    # Build the CF JSON with python json.dumps from argv, never by shell
+    # string interpolation (a domain/IP with a quote would break out).
+    # CF JSON 用 python json.dumps 从 argv 生成，绝不用 shell 字符串拼接
+    #（域名/IP 里带引号会跳出 JSON）。
+    local body
+    body="$(python3 -c "import json,sys; print(json.dumps({'type':'A','name':sys.argv[1],'content':sys.argv[2],'ttl':120,'proxied':False}))" "$domain" "$ip")"
     if [ -n "$rec_id" ]; then
         resp="$(cf_api PUT "/zones/$zone_id/dns_records/$rec_id" "$body")"
     else
@@ -1040,6 +1149,21 @@ install_lego() {
         rm -rf "$tmp"
         return 1
     fi
+    # Verify the official SHA256 before extracting (a tampered tarball
+    # would install a malicious binary). 先验官方 SHA256 再解压（被篡改
+    # 的包会装上恶意二进制）。
+    local want=""
+    case "$arch" in
+        amd64) want="$LEGO_SHA256_AMD64" ;;
+        arm64) want="$LEGO_SHA256_ARM64" ;;
+    esac
+    local got
+    got="$(sha256sum "$tmp/lego.tar.gz" 2>/dev/null | awk '{print $1}')"
+    if [ "$got" != "$want" ]; then
+        warn "$(L "lego 校验失败（SHA256 不符，可能是下载损坏或被篡改），只能用自签证书。" "lego checksum mismatch (SHA256); only a self-signed cert can be used.")"
+        rm -rf "$tmp"
+        return 1
+    fi
     if tar -xzf "$tmp/lego.tar.gz" -C "$tmp" lego 2>/dev/null \
             && install -m 755 "$tmp/lego" "$LEGO_BIN"; then
         rm -rf "$tmp"
@@ -1075,14 +1199,19 @@ EOF
     chmod 700 "$LEGO_DIR/deploy-hook.sh"
 }
 
-# Renewal script + cron: in lego v5, run doubles as renewal and skips when outside the renewal window; shortlived certs renew at half life (~3 days), so every 2 days is right. $1 = the lego args used at issuance (a space-free token string, replayed verbatim on renewal; credentials are read from /etc/lego/env each time, never written into the script). 证书续期脚本 + cron：lego v5 里 run 兼续期，证书没到续期窗口时直接跳过；shortlived 证书默认剩一半寿命（约 3 天）时续，每 2 天跑一次正好。$1 = 发证时的 lego 参数（无空格的 token 串，续期原样重跑；凭据每次从 /etc/lego/env 读，不写进脚本）。
+# Renewal script + cron: in lego v5, run doubles as renewal and skips when outside the renewal window; shortlived certs renew at half life (~3 days), so every 2 days is right. "$@" = the lego args used at issuance, as separate words (no word-splitting, no eval): they are %q-quoted into a bash array in the generated script and replayed verbatim on renewal; credentials are read from /etc/lego/env each time, never written into the script. 证书续期脚本 + cron：lego v5 里 run 兼续期，证书没到续期窗口时直接跳过；shortlived 证书默认剩一半寿命（约 3 天）时续，每 2 天跑一次正好。"$@" = 发证时的 lego 参数（分开传，不做分词、不 eval）：生成脚本里用 %q 转义后放进 bash 数组，续期原样重跑；凭据每次从 /etc/lego/env 读，不写进脚本。
 write_renew_script() {
+    local quoted_args=() a
+    for a in "$@"; do
+        quoted_args+=("$(printf '%q' "$a")")
+    done
     cat > "$RENEW_SCRIPT" <<EOF
 #!/bin/bash
 # M_Bot cert renewal (generated by install.sh): IP certs last only 160 hours, run every 2 days; domain certs auto-renew before expiry; lego skips when outside the renewal window. M_Bot 证书续期（install.sh 生成）：IP 证书只有 160 小时有效期，每 2 天跑一次；域名证书到期前自动续；未到续期窗口时 lego 直接跳过。
 set -euo pipefail
 [ -f $LEGO_DIR/env ] && set -a && . $LEGO_DIR/env && set +a || true
-exec $LEGO_BIN run --path $LEGO_DIR --accept-tos $1
+LEGO_ARGS=(${quoted_args[*]})
+exec $LEGO_BIN run --path $LEGO_DIR --accept-tos "\${LEGO_ARGS[@]}"
 EOF
     chmod 700 "$RENEW_SCRIPT"
     printf '0 3 */2 * * root %s >> /var/log/mbot-cert-renew.log 2>&1\n' \
@@ -1096,6 +1225,8 @@ EOF
 # server_name may be an IP (IP cert) or a domain (certbot http-01). server_name 可以是 IP（IP 证书）或域名（certbot http-01）。
 write_nginx_acme_vhost() {
     local name="$1"
+    validate_ipv4 "$name" || validate_domain "$name" \
+        || { warn "$(L "server_name 格式不合法：$name" "Invalid server_name format: $name")"; return 1; }
     mkdir -p "$ACME_WEBROOT/.well-known/acme-challenge"
     cat > "$NGINX_CONF" <<EOF
 # M_Bot panel reverse proxy (generated by install.sh, ACME validation in progress). M_Bot 面板反代（install.sh 生成，ACME 验证中）。
@@ -1120,6 +1251,8 @@ EOF
 
 write_nginx_lego_ip() {
     local ip="$1"
+    validate_ipv4 "$ip" \
+        || { warn "$(L "IP 格式不合法：$ip" "Invalid IP format: $ip")"; return 1; }
     local port="${PANEL_LISTEN_PORT:-$(pick_panel_port)}"
     local crt="$LEGO_CERT_DIR/${ip}.crt" key="$LEGO_CERT_DIR/${ip}.key"
     [ -f "$crt" ] && [ -f "$key" ] \
@@ -1181,6 +1314,8 @@ EOF
 # Sets CERT_PORT on success, returns 0; returns 1 on failure. 成功时设 CERT_PORT，返回 0；失败返回 1。
 write_nginx_domain_https() {
     local domain="$1" crt="$2" key="$3" acme_on_80="${4:-0}"
+    validate_domain "$domain" \
+        || { warn "$(L "域名格式不合法：$domain" "Invalid domain format: $domain")"; return 1; }
     [ -f "$crt" ] && [ -f "$key" ] \
         || { warn "$(L "证书文件不存在：$crt" "Cert file missing: $crt")"; return 1; }
     local port="${PANEL_LISTEN_PORT:-$(pick_panel_port)}"
@@ -1254,6 +1389,8 @@ request_ip_cert() {
     local ip
     ip="$(curl -s -m 5 https://api.ipify.org 2>/dev/null || true)"
     [ -n "$ip" ] || { warn "$(L "拿不到公网 IP，只能用自签证书。" "Cannot get the public IP; only a self-signed cert can be used.")"; return 1; }
+    validate_ipv4 "$ip" \
+        || { warn "$(L "公网 IP 格式不合法：$ip，只能用自签证书。" "Public IP format is invalid: $ip; only a self-signed cert can be used.")"; return 1; }
     # Let's Encrypt does not issue certs for private/reserved addresses. Let's Encrypt 不给内网/保留地址发证。
     case "$ip" in
         10.*|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*|192.168.*|127.*|0.*)
@@ -1273,10 +1410,10 @@ request_ip_cert() {
     write_lego_deploy_hook
     write_nginx_acme_vhost "$ip" || return 1
     info "$(L "申请 Let's Encrypt IP 证书（$ip，shortlived，有效期约 6 天，自动续期）…" "Requesting a Let's Encrypt IP cert ($ip, shortlived, valid ~6 days, auto-renewed)...")"
-    local args="--profile shortlived --http --http.webroot $ACME_WEBROOT -d $ip --deploy-hook $LEGO_DIR/deploy-hook.sh"
+    local args=(--profile shortlived --http --http.webroot "$ACME_WEBROOT" -d "$ip" --deploy-hook "$LEGO_DIR/deploy-hook.sh")
     if ( [ -f "$LEGO_DIR/env" ] && set -a && . "$LEGO_DIR/env" && set +a || true; \
-         "$LEGO_BIN" run --path "$LEGO_DIR" --accept-tos $args >/dev/null 2>&1 ); then
-        write_renew_script "$args"
+         "$LEGO_BIN" run --path "$LEGO_DIR" --accept-tos "${args[@]}" >/dev/null 2>&1 ); then
+        write_renew_script "${args[@]}"
         if write_nginx_lego_ip "$ip"; then
             CERT_OK=1
             CERT_KIND=ip
@@ -1290,17 +1427,19 @@ request_ip_cert() {
 
 request_domain_cert_cfdns() {
     local domain="$1"
+    validate_domain "$domain" \
+        || { warn "$(L "域名格式不合法：$domain" "Invalid domain format: $domain")"; return 1; }
     install_lego || return 1
     write_lego_env
     write_lego_deploy_hook
     info "$(L "申请 Let's Encrypt 证书（域名 $domain，Cloudflare DNS 验证）…" "Requesting a Let's Encrypt cert (domain $domain, Cloudflare DNS validation)...")"
     # lego's DNS-01 propagation check uses the local system resolver by default; OCI's resolver (169.254.169.254) negative-caches new records for 1800 seconds, so cfdns always fails. Use public resolvers 1.1.1.1 / 8.8.8.8 instead. lego 的 DNS-01 传播检查默认走本机系统解析器；OCI 的解析器（169.254.169.254）对新建记录有 1800 秒负缓存，cfdns 必失败。改走公共解析器 1.1.1.1 / 8.8.8.8。
-    local args="--dns cloudflare --dns.resolvers 1.1.1.1:53,8.8.8.8:53 -d $domain --deploy-hook $LEGO_DIR/deploy-hook.sh"
+    local args=(--dns cloudflare --dns.resolvers 1.1.1.1:53,8.8.8.8:53 -d "$domain" --deploy-hook "$LEGO_DIR/deploy-hook.sh")
     # Keep a copy of lego's output as a log (for failure diagnosis; it used to go entirely to /dev/null, and the error misleadingly blamed token permissions when it was often a propagation-check timeout). lego 输出留一份日志（失败时定位用；以前全丢 /dev/null，报错还误导说 Token 权限不对，实际常是传播检查超时）。
     local lego_log="$LEGO_DIR/lego-last.log"
     if ( [ -f "$LEGO_DIR/env" ] && set -a && . "$LEGO_DIR/env" && set +a || true; \
-         "$LEGO_BIN" run --path "$LEGO_DIR" --accept-tos $args >"$lego_log" 2>&1 ); then
-        write_renew_script "$args"
+         "$LEGO_BIN" run --path "$LEGO_DIR" --accept-tos "${args[@]}" >"$lego_log" 2>&1 ); then
+        write_renew_script "${args[@]}"
         if write_nginx_lego_domain "$domain"; then
             CERT_OK=1
             CERT_KIND=domain
@@ -1511,7 +1650,7 @@ _firewall_iptables() {
 }
 
 # ---------- 网络优化（TCP 缓冲 + BBR） ----------
-# 2026-11-27 实测：跨太平洋 166ms 延迟下单流只有 120–140 Mbps，根因是 TCP 窗口太小
+# 2026-01-04 实测：跨太平洋 166ms 延迟下单流只有 120–140 Mbps，根因是 TCP 窗口太小
 # （跑满 1Gbps 需约 20MB 窗口，系统默认最大仅约 6MB）。调大缓冲后单流 iperf3 从 141 → 832 Mbps。
 # BBR：有 tcp_bbr 模块时切到 BBR + fq；模块不存在时保持 cubic（缓冲优化仍生效，
 # 实测 BBR 与 cubic + 大缓冲在裸链路上基本相同，约 825 Mbps）。
@@ -1753,6 +1892,20 @@ remove_shadow_reject() {
         | awk '$1 ~ /^[0-9]+$/ { if ($2 == "REJECT") { print $1; exit } if ($2 ~ /^ufw-/) exit }')"
     [ -n "$n" ] || return 0
     info "$(L "发现镜像自带的 iptables REJECT 规则（第 $n 行）挡住了 UFW，正在清理…" "Found the image's built-in iptables REJECT rule (line $n) blocking UFW; cleaning it up...")"
+    # Before deleting anything, back up the live ruleset with iptables-save
+    # to a timestamped file (so a bad delete can be rolled back).
+    # 删规则之前先用 iptables-save 把当前规则备份到带时间戳的文件（删错
+    # 了能恢复）。
+    local stamp backup_file
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    backup_file="/etc/iptables/${ipt}-save.bak.$stamp"
+    mkdir -p /etc/iptables 2>/dev/null || true
+    if "${ipt}-save" > "$backup_file" 2>/dev/null; then
+        chmod 600 "$backup_file"
+        info "$(L "已备份当前 $ipt 规则到 $backup_file。" "Current $ipt rules backed up to $backup_file.")"
+    else
+        warn "$(L "$ipt 规则备份失败（继续清理，删错后需手动恢复）。" "Failed to back up $ipt rules (continuing cleanup; a bad delete would need manual recovery).")"
+    fi
     "$ipt" -D INPUT "$n" 2>/dev/null || warn "$(L "删除实时 REJECT 规则失败，请手动检查 iptables。" "Failed to delete the live REJECT rule; please check iptables manually.")"
     if [ -f "$rules" ] && grep -q "^-A INPUT -j REJECT" "$rules"; then
         cp -a "$rules" "$rules.bak.mbot" 2>/dev/null || true
@@ -1867,7 +2020,8 @@ self_test() {
     if [ -n "$password" ]; then
         local body cookie_file
         body="$(python3 -c "import json,sys; print(json.dumps({'username': 'admin', 'password': sys.argv[1]}))" "$password")"
-        cookie_file="/tmp/mbot_selftest_cookies.txt"
+        cookie_file="$(mktemp)"
+        chmod 600 "$cookie_file"
         code="$(curl -s $k -o /dev/null -w "%{http_code}" --max-time 15 \
             -c "$cookie_file" -H "Content-Type: application/json" \
             -d "$body" "$base_url/api/auth/login" 2>/dev/null || echo 000)"
@@ -2007,7 +2161,12 @@ setup_auto_upgrade() {
         info "$(L "已跳过自动升级设置（MBOT_INSTALL_NO_AUTO_UPGRADE）。" "Auto-upgrade setup skipped (MBOT_INSTALL_NO_AUTO_UPGRADE).")"
         return 0
     fi
-    printf '%s root (cp %s/install.sh /tmp/mbot-install-run.sh && bash /tmp/mbot-install-run.sh auto-upgrade) >> %s 2>&1\n' \
+    # Run from a fresh mktemp copy each time (not a fixed /tmp path another
+    # user could pre-create), so a git pull updating install.sh itself does
+    # not rewrite the running script. 每次跑都用 mktemp 的新副本（不用固定
+    # /tmp 路径，别人能预先建同名文件），避免 git pull 更新 install.sh 本身
+    # 时正在运行的脚本被改写。
+    printf '%s root (tmp=$(mktemp -d); cp %s/install.sh "$tmp/install.sh" && bash "$tmp/install.sh" auto-upgrade; rm -rf "$tmp") >> %s 2>&1\n' \
         "$AUTO_UPGRADE_SCHEDULE" "$INSTALL_DIR" "$UPGRADE_LOG" > "$UPGRADE_CRON"
     chmod 644 "$UPGRADE_CRON"
     # 去重：root 本地 crontab 里旧的 mbot 自动升级任务会和新 cron.d 双份执行。
@@ -2017,6 +2176,7 @@ setup_auto_upgrade() {
     if command -v crontab >/dev/null 2>&1; then
         local _cron_tmp
         _cron_tmp="$(mktemp)"
+        chmod 600 "$_cron_tmp"
         if crontab -l > "$_cron_tmp" 2>/dev/null; then
             if grep -qE "auto-upgrade.*(mbot|install\.sh)|(mbot|install\.sh).*auto-upgrade" "$_cron_tmp"; then
                 grep -vE "auto-upgrade.*(mbot|install\.sh)|(mbot|install\.sh).*auto-upgrade" "$_cron_tmp" > "${_cron_tmp}.new" || true
@@ -2081,14 +2241,22 @@ cmd_auto_upgrade() {
     cd "$INSTALL_DIR" || die "$(L "无法进入 $INSTALL_DIR。" "Cannot enter $INSTALL_DIR.")"
     info "$(L "自动升级检查开始（当前版本 v$(installed_version)，nginx $(nginx -v 2>&1 | head -n 1)）。" "Auto-upgrade check starting (current version v$(installed_version), nginx $(nginx -v 2>&1 | head -n 1)).")"
     local mbot_update=0 nginx_update=0 failed=""
-    if ! git fetch origin main --quiet 2>/dev/null; then
+    # Compare HEAD against the pinned release tag, not origin/main (the
+    # installer only ever runs published releases). 与钉死的已发布 tag
+    # 的 commit 比，不跟 origin/main（安装器只跑已发布版本）。
+    if ! git fetch origin --tags --quiet 2>/dev/null; then
         warn "$(L "拉取远端失败，跳过本次 mbot 检查。" "Failed to fetch the remote; skipping this mbot check.")"
         _notify_upgrade_failure "拉取远端失败"
     else
         local local_head remote_head
         local_head=$(git rev-parse HEAD)
-        remote_head=$(git rev-parse origin/main)
-        [ "$local_head" != "$remote_head" ] && mbot_update=1
+        remote_head=$(git rev-parse --verify -q "refs/tags/$MBOT_PINNED_TAG^{commit}" 2>/dev/null || true)
+        if [ -z "$remote_head" ]; then
+            warn "$(L "远端找不到已发布版本 $MBOT_PINNED_TAG，跳过本次 mbot 检查。" "Pinned release $MBOT_PINNED_TAG not found on the remote; skipping this mbot check.")"
+            _notify_upgrade_failure "远端找不到已发布版本 $MBOT_PINNED_TAG"
+        else
+            [ "$local_head" != "$remote_head" ] && mbot_update=1
+        fi
     fi
     # Refresh apt lists (best effort: failure only skips the nginx check, never the mbot upgrade). 刷新 apt 列表（尽力而为：失败只跳过 nginx 检查，不影响 mbot 升级）。
     wait_for_apt
@@ -2116,7 +2284,7 @@ cmd_auto_upgrade() {
             set -e
             update_code
             "$VENV_DIR/bin/pip" install --quiet -r "$INSTALL_DIR/requirements.txt"
-            "$VENV_DIR/bin/pip" install --quiet oci-cli
+            "$VENV_DIR/bin/pip" install --quiet "oci-cli==3.97.1"
             to_restart=$(running_services)
             if [ -n "$to_restart" ]; then
                 # shellcheck disable=SC2086
@@ -2146,14 +2314,53 @@ cmd_auto_upgrade() {
     fi
 }
 
+# ---------- 升级前备份（S6） ----------
+# 升级前备份：把当前安装目录（除 venv 与 __pycache__ 外）打 tar.gz 到
+# /var/backups/mbot/，文件名带时间戳与旧版本号；备份失败直接中止升级
+# （没备份就升级，坏了没法回滚）。备份路径记进全局变量 MBOT_LAST_BACKUP，
+# 供 cmd_upgrade 升级后打印。回滚：tar -xzf <备份> -C / 即可恢复旧版。
+# Backup before upgrade: tar the install dir (excluding venv and
+# __pycache__) to /var/backups/mbot/ with timestamp + old version;
+# abort the upgrade if the backup fails. Path is kept in MBOT_LAST_BACKUP.
+MBOT_LAST_BACKUP=""
+backup_install_dir() {
+    local stamp old_version backup_dir backup_file
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    old_version="$(installed_version)"
+    backup_dir="/var/backups/mbot"
+    mkdir -p "$backup_dir" \
+        || die "$(L "建备份目录失败：$backup_dir" "Failed to create backup dir: $backup_dir")"
+    backup_file="$backup_dir/mbot-${old_version}-${stamp}.tar.gz"
+    tar --exclude="*/venv" --exclude="*/.venv" --exclude="*/__pycache__" \
+        -czf "$backup_file" -C "$(dirname "$INSTALL_DIR")" \
+        "$(basename "$INSTALL_DIR")" \
+        || die "$(L "升级前备份失败（$backup_file），已中止升级，旧版未动。" "Pre-upgrade backup failed ($backup_file); upgrade aborted, old version untouched.")"
+    chmod 600 "$backup_file"
+    MBOT_LAST_BACKUP="$backup_file"
+    info "$(L "已备份当前版本 v$old_version 到 $backup_file。" "Backed up current version v$old_version to $backup_file.")"
+}
+
 cmd_upgrade() {
     require_root
     choose_language
     [ -d "$INSTALL_DIR/.git" ] || die "$(L "未安装（$INSTALL_DIR 不存在），先运行不带参数的安装。" "Not installed ($INSTALL_DIR does not exist); run the installer without arguments first.")"
     info "$(L "升级：拉最新代码 → 装依赖 → 重启服务…" "Upgrading: pull latest code -> install deps -> restart services...")"
+    local old_version
+    old_version="$(installed_version)"
+    backup_install_dir
     update_code
+    # 差异验证：HEAD 与钉死 tag 一致已由 update_code 内的 verify_pinned_head
+    # 校验过；这里再核对版本号确已变化（tag 没变时提示，避免“升了个寂寞”
+    # 还以为已升级），并打印备份路径。
+    local new_version
+    new_version="$(installed_version)"
+    if [ "$old_version" = "$new_version" ]; then
+        warn "$(L "版本号未变（仍是 v$new_version）：钉死的 $MBOT_PINNED_TAG 与当前版相同，本次只重装了依赖并重启服务。备份在 $MBOT_LAST_BACKUP。" "Version unchanged (still v$new_version): pinned $MBOT_PINNED_TAG equals the current version; only dependencies were reinstalled and services restarted. Backup: $MBOT_LAST_BACKUP.")"
+    else
+        ok "$(L "版本已更新：v$old_version → v$new_version（备份在 $MBOT_LAST_BACKUP）。" "Version updated: v$old_version -> v$new_version (backup: $MBOT_LAST_BACKUP).")"
+    fi
     "$VENV_DIR/bin/pip" install --quiet -r "$INSTALL_DIR/requirements.txt"
-    "$VENV_DIR/bin/pip" install --quiet oci-cli
+    "$VENV_DIR/bin/pip" install --quiet "oci-cli==3.97.1"
     local to_restart
     to_restart=$(running_services)
     if [ -n "$to_restart" ]; then
@@ -2168,11 +2375,20 @@ cmd_uninstall() {
     require_root
     choose_language
     echo "$(L "即将卸载 M_Bot：停服务、删 systemd 单元、删 nginx 反代、删 $INSTALL_DIR。" "About to uninstall M_Bot: stop services, delete systemd units, delete the nginx proxy, delete $INSTALL_DIR.")"
-    echo "$(L "环境文件 $ENV_FILE、统一配置文件 $CONFIG_FILE 与密码文件 $ADMIN_PASSWORD_FILE 会保留（凭据不删）。" "The env file $ENV_FILE, unified config $CONFIG_FILE and password file $ADMIN_PASSWORD_FILE will be kept (credentials are not deleted).")"
-    echo "$(L "证书续期 cron 与脚本、定时自动升级 cron 与日志会删掉；/etc/lego 里的证书与 CF Token 保留（重装还能用）。" "The cert-renewal cron + script and the auto-upgrade cron + log will be deleted; certs and the CF Token in /etc/lego are kept (reusable on reinstall).")"
+    echo "$(L "证书续期 cron 与脚本、定时自动升级 cron 与日志会删掉。" "The cert-renewal cron + script and the auto-upgrade cron + log will be deleted.")"
     printf '%s' "$(L "确认卸载？输入 yes 继续：" "Confirm uninstall? Type yes to continue:")"
     read -r ans || true
     [ "$ans" = "yes" ] || { echo "$(L "已取消。" "Cancelled.")"; exit 0; }
+    # Ask separately whether to delete credential files (env file, unified
+    # config, admin password, /etc/lego certs + CF Token). Kept by
+    # default; only deleted when the user says yes. 另外问一次是否删凭
+    # 据文件（环境文件、统一配置、管理员密码、/etc/lego 证书与 CF Token）：
+    # 默认保留，用户说 yes 才删；最后列出残留路径。
+    echo "$(L "凭据文件默认保留：$ENV_FILE、$CONFIG_FILE、$ADMIN_PASSWORD_FILE、/etc/lego（证书与 CF Token，重装还能用）。" "Credential files are kept by default: $ENV_FILE, $CONFIG_FILE, $ADMIN_PASSWORD_FILE, /etc/lego (certs and CF Token, reusable on reinstall).")"
+    printf '%s' "$(L "是否同时删除凭据文件？输入 yes 删除，否则只删程序：" "Delete the credential files too? Type yes to delete them, otherwise only the program is removed:")"
+    local delete_creds="no" ans2 residual p
+    read -r ans2 || true
+    [ "$ans2" = "yes" ] && delete_creds="yes"
     systemctl stop "$WEB_SERVICE" "$BOT_SERVICE" 2>/dev/null || true
     systemctl disable "$WEB_SERVICE" "$BOT_SERVICE" 2>/dev/null || true
     rm -f "/etc/systemd/system/${WEB_SERVICE}.service" \
@@ -2183,7 +2399,19 @@ cmd_uninstall() {
     rm -f "$NGINX_CONF"
     nginx -t >/dev/null 2>&1 && systemctl reload nginx 2>/dev/null || true
     rm -rf "$INSTALL_DIR"
-    ok "$(L "已卸载。凭据仍在 $ENV_FILE 与 $CONFIG_FILE（想彻底删掉请手动 rm 它们）。" "Uninstalled. Credentials remain in $ENV_FILE and $CONFIG_FILE (delete them manually with rm for a full wipe).")"
+    if [ "$delete_creds" = "yes" ]; then
+        rm -f "$ENV_FILE" "$CONFIG_FILE" "$ADMIN_PASSWORD_FILE"
+        rm -rf /etc/lego
+    fi
+    residual=""
+    for p in "$ENV_FILE" "$CONFIG_FILE" "$ADMIN_PASSWORD_FILE" "/etc/lego" "$SELFSIGN_DIR"; do
+        [ -e "$p" ] && residual="$residual $p"
+    done
+    if [ -n "$residual" ]; then
+        ok "$(L "已卸载。残留路径（凭据/证书）：$residual" "Uninstalled. Remaining paths (credentials/certs):$residual")"
+    else
+        ok "$(L "已卸载，无残留。" "Uninstalled; nothing remains.")"
+    fi
 }
 
 # ---------- 入口 ----------

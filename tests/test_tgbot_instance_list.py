@@ -293,10 +293,12 @@ class TestFmtInstanceDetail(unittest.TestCase):
         text = fmt_instance_detail(self._detail(), FAKE_IP)
         self.assertIn("CPU 型号：未知", text)
 
-    def test_root_password_shown_in_code_block(self):
+    def test_root_password_shows_saved_not_plaintext(self):
         text = fmt_instance_detail(self._detail(), FAKE_IP, "AMD EPYC 7J13",
                                    root_password="pw-test-123")
-        self.assertIn("初始开机密码：<code>pw-test-123</code>", text)
+        self.assertIn("初始开机密码：已保存", text)
+        self.assertNotIn("pw-test-123", text)
+        self.assertNotIn("<code>pw-test-123</code>", text)
 
     def test_root_password_missing_shows_not_saved(self):
         text = fmt_instance_detail(self._detail(), FAKE_IP, "AMD EPYC 7J13")

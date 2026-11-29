@@ -26,14 +26,70 @@
   /* ---------- API 封装 ---------- */
   // api("/api/hosts") -> parsed JSON; on failure throws an Error (with status and data). api("/api/hosts") -> 解析后的 JSON；失败抛 Error（带 status 与 data）。
   // 401 redirects to the login page by default; pass { noRedirect: true } to handle it yourself (e.g. the login page). 401 默认跳登录页；传 { noRedirect: true } 可自行处理（如登录页）。
+  /* CSRF: state-changing /api/* requests must carry X-CSRF-Token (HMAC of
+   * the session token, see web/security.py). The token is fetched lazily
+   * from GET /api/auth/csrf-token and cached in page memory; on a 403
+   * csrf_token response the token is refetched once and the request retried.
+   * CSRF：写接口须带 X-CSRF-Token（会话 token 的 HMAC，见 web/security.py）；
+   * 首次写请求时从 GET /api/auth/csrf-token 懒取并缓存在页面内存；若返回
+   * 403 csrf_token 则重新取一次 token 并重试一次。
+   * NOTE: raw fetch() write calls outside MBot.api (accounts.js, create.js,
+   * objectstorage.js, terminal.js) must add MBot.csrfHeaders() themselves.
+   * 注意：app.js 之外的裸 fetch 写请求（accounts.js、create.js、
+   * objectstorage.js、terminal.js）须自行带 MBot.csrfHeaders()。 */
+  var _csrfToken = null;
+  var _csrfFetching = null;
+  async function csrfToken(force) {
+    if (_csrfToken && !force) return _csrfToken;
+    if (_csrfFetching && !force) return _csrfFetching;
+    _csrfFetching = fetch("/api/auth/csrf-token", { credentials: "same-origin" })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        // The endpoint returns {"csrfToken": ...} (camelCase).
+        _csrfToken = (data && (data.csrfToken || data.csrf_token)) || null;
+        _csrfFetching = null;
+        return _csrfToken;
+      })
+      .catch(function () { _csrfFetching = null; return null; });
+    return _csrfFetching;
+  }
+  function csrfHeaders() {
+    return _csrfToken ? { "X-CSRF-Token": _csrfToken } : {};
+  }
+
   async function api(url, options) {
     options = options || {};
+    var method = (options.method || "GET").toUpperCase();
+    var headers = { "Content-Type": "application/json" };
+    if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+      var token = await csrfToken();
+      if (token) headers["X-CSRF-Token"] = token;
+    }
     var res = await fetch(url, {
-      method: options.method || "GET",
-      headers: { "Content-Type": "application/json" },
+      method: method,
+      headers: headers,
       credentials: "same-origin",
       body: options.body ? JSON.stringify(options.body) : undefined,
     });
+    if (res.status === 403 && method !== "GET") {
+      // Token may have rotated (re-login in another tab): refetch once and retry.
+      // token 可能已轮换（另一标签页重登录）：重新取一次并重试一次。
+      try {
+        var errData = await res.clone().json();
+        if (errData && errData.code === "csrf_token") {
+          var fresh = await csrfToken(true);
+          if (fresh) {
+            headers["X-CSRF-Token"] = fresh;
+            res = await fetch(url, {
+              method: method,
+              headers: headers,
+              credentials: "same-origin",
+              body: options.body ? JSON.stringify(options.body) : undefined,
+            });
+          }
+        }
+      } catch (e) { /* 非 JSON 响应时跳过重试 */ }
+    }
     var data = null;
     try { data = await res.json(); } catch (e) { /* 非 JSON 响应时 data 保持 null */ }
     if (res.status === 401 && !options.noRedirect) {
@@ -619,6 +675,8 @@
   /* 暴露给各页面脚本 */
   window.MBot = {
     api: api,
+    csrfToken: csrfToken,
+    csrfHeaders: csrfHeaders,
     toast: toast,
     copyText: copyText,
     escapeHtml: escapeHtml,

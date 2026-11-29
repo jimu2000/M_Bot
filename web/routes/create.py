@@ -29,7 +29,7 @@ ssh_keys_file 是可选项：为空时 Grabber 不传 --ssh-authorized-keys-file
 import os
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from oci.client import OCIError
@@ -53,6 +53,7 @@ from web.deps import (
     get_current_user,
     oci_error_response,
     resolve_profile,
+    require_privileged_profile,
 )
 from web.tasks import PLAN_DEFAULTS, TASKS, start_grab_task
 
@@ -325,6 +326,14 @@ def create_instance(body: CreateBody,
             "创建实例",
             task_id="demo-grab-1",
             root_password="DEMO-0000-0000-0000")
+    # 低权账号守卫（2026-01-06 审计新增约束）：只读 / Bot API 账号
+    # 没有创建实例的权限，直接 403 中文报错，不等 OCI 报错再转述；
+    # 演示分支在上面已返回，这里只拦真实创建。iam_admin 不拦
+    # （计算权限由 OCI Policy 另定，OCI 调用失败时走脱敏错误）。
+    try:
+        require_privileged_profile(body.profile)
+    except HTTPException as exc:
+        return error_response(exc.detail, status_code=exc.status_code)
     try:
         cli, compartment_id = resolve_profile(body.profile, body.region)
         # Availability-domain / region consistency check: the deploy values are for the home region, so without a region plan for another region the form may carry the home region's AD, and the task would then fail in Oracle with CannotParseRequest (the bot has the same problem, see tgbot/boot_form.py's deploy_region_mismatch). 可用域与所选区域一致性校验：部署值是主区的，别的区没配 region plan 时表单可能填进主区的 AD，提交后任务里 Oracle 会报 CannotParseRequest（机器人端同类问题，见 tgbot/boot_form.py 的 deploy_region_mismatch）。
@@ -401,9 +410,13 @@ def create_instance(body: CreateBody,
         return error_response(str(exc), status_code=400)
     except OCIError as exc:
         return oci_error_response(exc)
-    # The root password is returned with the response once (shown once in the frontend modal); the server also keeps it in the per-instance credential store for later SSH / DD logins (tgbot/instance_credentials.py), and it can be viewed masked (click to copy) in the instance detail. root 密码随响应返回一次（前端弹窗展示一次）；服务端还会把它按实例存进凭据库，供之后 SSH / DD 登录用，实例详情里可查看（已隐藏，点击可复制）。
+    # The root password is returned with the response once (shown once in the frontend modal); the server also keeps it in the per-instance credential store for later SSH / DD logins (tgbot/instance_credentials.py). It is NEVER sent in the boot-success Telegram/Bark notification (2026-01-06 audit S2) and NEVER returned again by any later API (GET /api/instances/{id}/password only reports has_root_password). root 密码随响应返回一次（前端弹窗展示一次，并注明只显示一次）；服务端还会把它按实例存进凭据库，供之后 SSH / DD 登录用。开机成功通知（Telegram/Bark）里不再带密码（2026-01-06 审计 S2），之后任何接口也不再返回它（GET 密码接口只返回是否已保存）。
     return {"ok": True, "task_id": task_id,
-            "root_password": root_password}
+            "root_password": root_password,
+            "one_time": True,
+            "notice": "root 密码只显示一次，请立即记下；"
+                      "之后任何接口都不会再返回它，"
+                      "开机成功通知里也不会再带密码。"}
 
 
 @router.get("/api/tasks")

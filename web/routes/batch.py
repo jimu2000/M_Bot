@@ -7,15 +7,18 @@
   - POST /api/batch/{id}/cancel：取消未执行的主机（正在执行的那台
     会跑完，之后的不再执行）。
 
-安全：
-  - 命令走与 Telegram /command 相同的危险命令黑名单，复用
-    tgbot.handlers_client.find_dangerous_pattern，不另写一份；
-    命中黑名单直接 400 拒绝。
+安全（2026-01-06 审计）：
+  - 批量执行等同 root shell：调用方是已登录的面板管理员，命令在
+    目标主机上以该主机的 SSH 身份执行，黑名单只是纵深防御、绝不
+    依赖它做安全边界（黑名单永远拦不住所有危险写法，绕过方式包括
+    变量拼接、编码、换行符等）。不要向用户承诺“已过滤危险命令即安全”。
+  - 每次执行与取消都记操作审计日志（用户、主机数、命令前 200 字）。
   - 执行复用 tgbot.handlers_client.run_remote_command（Paramiko，
     密钥认证；密码认证的主机因密码不存文件会执行失败，结果里记 error）。
   - 任务在 daemon 线程里跑，取消是协作式的（执行间隙检查 stop_event）。
 """
 
+import logging
 import threading
 import time
 import uuid
@@ -25,6 +28,9 @@ from pydantic import BaseModel
 
 from web.deps import error_response, get_current_user
 from web.routes.hosts import get_host
+from web.security import audit_log, sanitize_error_text
+
+logger = logging.getLogger(__name__)
 
 try:
     # Dangerous-command denylist + remote execution (shares the same implementation as Telegram /command). 危险命令黑名单 + 远程执行（与 Telegram /command 共用同一份实现）。
@@ -200,7 +206,7 @@ def _run_batch(batch):
                 "exitCode": None,
                 "stdout": "",
                 "stderr": "",
-                "error": str(exc),
+                "error": sanitize_error_text(str(exc)),
             }
         with BATCHES._lock:
             batch["results"][host_id] = result
@@ -237,6 +243,9 @@ def batch_exec(body: BatchExecBody,
         return error_response(
             f"主机不存在：{', '.join(missing)}", status_code=404)
     batch = BATCHES.create(body.host_ids, command)
+    audit_log("batch_exec", username=username,
+              detail=f"hosts={len(body.host_ids)} "
+                     f"command={command[:200]!r}")
     thread = threading.Thread(target=_run_batch, args=(batch,),
                               daemon=True)
     thread.start()
@@ -259,4 +268,6 @@ def batch_cancel(batch_id: str, username: str = Depends(get_current_user)):
     batch = BATCHES.cancel(batch_id)
     if batch is None:
         return error_response(f"批量任务不存在：{batch_id}", status_code=404)
+    audit_log("batch_cancel", username=username,
+              detail=f"batch_id={batch_id}")
     return {"ok": True, "batch": public_view(batch)}

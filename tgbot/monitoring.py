@@ -92,12 +92,17 @@ def _load_json(path, default):
 
 
 def _save_json(path, data):
-    """写 JSON 文件（不存在目录时自动创建）。"""
+    """写 JSON 文件（不存在目录时自动创建；原子写盘，0600）。
+
+    监控配置里可能含实例 OCID 与看门狗密钥路径，写盘用
+    mkstemp + os.replace，chmod 失败抛错，不静默吞。
+    """
+    from tgbot._secure_io import atomic_write_json, ensure_dir_mode
+
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+        ensure_dir_mode(parent)
+    atomic_write_json(path, data, mode=0o600)
 
 
 def _parse_time(value):

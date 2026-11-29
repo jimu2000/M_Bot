@@ -21,6 +21,7 @@
 """
 
 import base64
+import logging
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -35,6 +36,9 @@ from tgbot.bark import (
     send_bark_test,
 )
 from web.deps import error_response, get_current_user
+from web.security import audit_log, is_blocked_private_url
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -78,6 +82,13 @@ def bark_set_config(body: BarkConfigBody,
                     or url.startswith("https://")):
         return error_response("地址格式不正确：请以 http:// 或 https:// 开头。",
                               status_code=400)
+    if url:
+        # SSRF（2026-01-06 审计）：Bark 地址由面板服务端请求，指向
+        # 内网段（169.254/10/172.16/192.168/::1）等于把面板当跳板。
+        blocked, reason = is_blocked_private_url(url)
+        if blocked:
+            return error_response(f"Bark 地址被拒绝：{reason}",
+                                  status_code=400)
     if key and len(key) != 32:
         return error_response(
             f"加密 Key 必须是 32 位（你填的是 {len(key)} 位）。",
@@ -111,16 +122,23 @@ def bark_generate_key(user: str = Depends(get_current_user)):
 
     全站唯一会返回 Key 原文的接口——生成后用户必须把 Key 同步到
     Bark App 的加密设置里（扫 qr_png 二维码或手动填），否则推送
-    解不开；页面只显示这一次。旧 Key 生成后立即失效，其他用旧
-    Key 的发送端需同步更新。
+    解不开；页面只显示这一次（one_time=true，之后任何接口都不再
+    返回它，2026-01-06 审计）。旧 Key 生成后立即失效，其他用旧
+    Key 的发送端需同步更新。生成动作记审计日志（只记动作与用户，
+    不记 Key 值）。
     """
     cfg = load_bark_config()
     key = generate_bark_key()
     cfg["key"] = key
     save_bark_config(cfg)
+    audit_log("bark_generate_key", username=user,
+              detail="Bark 加密 Key 已重新生成（仅本次响应显示一次）")
     qr_png = make_key_qr_png(key)
     payload = _status_payload(cfg)
     payload["key"] = key
+    payload["one_time"] = True
+    payload["notice"] = ("Bark 加密 Key 只显示一次，请立即同步到 Bark App；"
+                         "本次响应之后面板不再返回该 Key。")
     payload["qr_png"] = (
         "data:image/png;base64," + base64.b64encode(qr_png).decode("ascii")
         if qr_png else None)

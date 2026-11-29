@@ -21,6 +21,9 @@ import sys
 import tempfile
 import threading
 
+from tgbot._secure_io import (cleanup_stale_temp_files as _cleanup_tmp,
+                              ensure_dir_mode)
+
 # ================= 配置区（改这里） =================
 # Telegram bot Token: read from an env var, never hardcode it. Telegram 机器人 Token：从环境变量读，不要硬编码。
 # How to get one: find @BotFather on Telegram; /newbot creates a bot and returns its Token. 获取方式：Telegram 上找 @BotFather，/newbot 创建机器人后会给 Token。
@@ -162,7 +165,7 @@ def update_env_file_vars(updates, env_file=None):
         output.append(f"{key}={_quote_env_value(value)}\n")
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
+        ensure_dir_mode(parent)
     fd, tmp_path = tempfile.mkstemp(dir=parent or ".", prefix=".mbot-env-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -174,6 +177,14 @@ def update_env_file_vars(updates, env_file=None):
         raise
     os.chmod(path, 0o600)
     return path
+
+
+def cleanup_stale_temp_files(max_age_seconds=None):
+    """启动清理：删 DATA_DIR 下过期的临时文件（mkstemp 残留与旧 .tmp）。
+
+    由 bot.main() 启动时调用一次；返回删掉的数量。
+    """
+    return _cleanup_tmp(DATA_DIR, max_age_seconds=max_age_seconds)
 
 
 def remove_env_file_vars(keys, env_file=None):
@@ -210,7 +221,7 @@ def remove_env_file_vars(keys, env_file=None):
         return []
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
+        ensure_dir_mode(parent)
     fd, tmp_path = tempfile.mkstemp(dir=parent or ".", prefix=".mbot-env-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:

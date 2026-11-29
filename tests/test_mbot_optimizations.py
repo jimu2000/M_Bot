@@ -50,7 +50,7 @@ class TestListSingleflight(unittest.IsolatedAsyncioTestCase):
             if func is h.attach_public_ips_bulk:
                 calls["ip"] += 1
                 self.assertEqual(kwargs.get("max_workers"), 2)
-                return ["203.0.113.4"]
+                return ["1.2.3.4"]
             raise AssertionError(func)
 
         h.run_sync = fake_run
@@ -67,7 +67,7 @@ class TestListSingleflight(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls, {"list": 1, "ip": 1})
         self.assertTrue(all(x == ("list text", "keyboard") for x in results))
         self.assertTrue(all(
-            c.user_data["instances"][0]["public-ip"] == "203.0.113.4"
+            c.user_data["instances"][0]["public-ip"] == "1.2.3.4"
             for c in contexts))
         # Warm cache: no additional OCI calls.
         await h._load_instance_list(Ctx())
@@ -93,7 +93,7 @@ class TestDetailSingleflight(unittest.IsolatedAsyncioTestCase):
                 return {"data": {"lifecycle-state": "RUNNING"}}
             if func is h.get_public_ip:
                 calls["ip"] += 1
-                return "203.0.113.4"
+                return "1.2.3.4"
             raise AssertionError(func)
 
         h.run_sync = fake_run
@@ -103,7 +103,7 @@ class TestDetailSingleflight(unittest.IsolatedAsyncioTestCase):
             h._get_instance_detail_pair(c, cli, "ocid1", "comp")
             for _ in range(10)))
         self.assertEqual(calls, {"detail": 1, "ip": 1})
-        self.assertTrue(all(v[1] == "203.0.113.4" for v in vals))
+        self.assertTrue(all(v[1] == "1.2.3.4" for v in vals))
         await h._get_instance_detail_pair(c, cli, "ocid1", "comp")
         self.assertEqual(calls, {"detail": 1, "ip": 1})
 

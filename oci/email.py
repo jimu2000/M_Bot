@@ -35,6 +35,8 @@
 
 import re
 
+from oci.protected_admins import require_not_protected_admin
+
 # ================= 配置区（改这里） =================
 # Default compartment OCID (placeholder). The root compartment is the tenancy OCID. 默认 compartment OCID（占位符）。根 compartment 就是 tenancy OCID。
 DEFAULT_COMPARTMENT_ID = "ocid1.tenancy.oc1..xxxxxxxx"
@@ -60,7 +62,7 @@ def _extract_list(result):
     空列表时 OCI CLI 只返回 {"opc-total-items": "0"}，没有 data
     字段——此时必须返回 []，不能把 dict 本身当列表迭代（迭代 dict
     取到的是 key 字符串，下游 .get() 会报 AttributeError，实测
-    2026-11-24 触发过 /api/email/senders 500）。
+    2026-01-01 触发过 /api/email/senders 500）。
     """
     if isinstance(result, dict):
         data = result.get("data")
@@ -137,11 +139,15 @@ def list_iam_users(cli, compartment_id):
     } for item in items]
 
 
-def create_smtp_credential(cli, user_id, description=DEFAULT_SMTP_DESCRIPTION):
+def create_smtp_credential(cli, user_id, description=DEFAULT_SMTP_DESCRIPTION,
+                           protected_ocids=None):
     """给指定 IAM 用户创建一个 SMTP 凭据（Email Delivery 一键搭建第二步）。
 
     对应命令：oci iam smtp-credential create --user-id <用户 OCID>
               --description <描述>
+
+    保护（P0）：目标是受保护账号时拒绝——SMTP 凭据也是目标账号的
+    凭据，不能给高级管理员建。
 
     注意：
       - --description 是必填参数（OCI CLI 3.96.3 --help 实测）。
@@ -154,6 +160,7 @@ def create_smtp_credential(cli, user_id, description=DEFAULT_SMTP_DESCRIPTION):
         raise ValueError("user_id 不能为空")
     if not description:
         raise ValueError("description 不能为空（OCI 要求必填）")
+    require_not_protected_admin(user_id, protected_ocids)
     result = cli.run(["iam", "smtp-credential", "create",
                       "--user-id", user_id,
                       "--description", description])

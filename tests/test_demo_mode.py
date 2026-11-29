@@ -183,12 +183,15 @@ class TestDemoProfiles(DemoModeTestCase):
 
     def test_profile_mutation_blocked_in_demo_mode(self):
         # 账号增删改的是真实 OCI 配置，演示模式下直接拒绝。
+        # S1: demo write guard returns 403 for demo users (was 400 from
+        # the route itself before the middleware guard was added).
+        # S1：演示写守卫对演示用户返回 403（之前由路由自身返回 400）。
         resp = self.client.delete(f"/api/profiles/{SG}")
-        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.status_code, 403)
         self.assertIn("演示模式", resp.json().get("error", ""))
         resp = self.client.post("/api/profiles/parse",
                                 json={"config_text": "[X]\nuser=ocid1.user.oc1..x"})
-        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.status_code, 403)
 
 
 class TestDemoInstances(DemoModeTestCase):
@@ -768,6 +771,68 @@ class TestClaritySitewide(DemoModeTestCase):
             resp = self.client.get("/overview")
         self.assertEqual(resp.status_code, 200, resp.text)
         self.assertNotIn("clarity.ms/tag/", resp.text)
+
+
+class TestDemoReadIsolation(DemoModeTestCase):
+    """演示访客只能看模拟数据：无模拟数据分支的路由全部方法 403。
+
+    v2.27.0：hosts/bark/dns/gfw/settings/iam/batch/rescue/ssh/sftp/
+    objectstorage/cert/inspect/plans/system/term-favorites/monitor/
+    email 这些路由没有演示数据分支，GET 也会返回真实配置（保存的
+    主机、DNS 记录、IAM 用户、抢机计划等），所以 demo 用户全部
+    方法一律 403，不只禁写接口；/api/auth/telegram（会发真实
+    TG 消息）与 /api/auth/change-password（改真实管理员密码）
+    同样禁。有模拟数据分支的路由（实例/卷/账号列表等）不受影响。
+    """
+
+    # demo 用户访问即 403 的 GET 路径（无模拟数据分支的路由）。
+    BLOCKED_GET_PATHS = (
+        "/api/hosts",
+        "/api/bark/status",
+        "/api/dns/zones",
+        "/api/gfw/status",
+        "/api/settings/oci-proxy",
+        "/api/iam/users",
+        "/api/system",
+        "/api/term-favorites",
+        "/api/batch/abc",
+        "/api/rescue/preflight",
+        "/api/objectstorage/buckets",
+        "/api/cert/status",
+        "/api/inspect-schedules",
+        "/api/inspect-reports",
+        "/api/plans",
+        "/api/monitor/rules",
+        "/api/email/senders",
+        "/api/ssh/sessions",
+    )
+
+    def test_blocked_get_paths_return_403_for_demo_user(self):
+        for path in self.BLOCKED_GET_PATHS:
+            resp = self.client.get(path)
+            self.assertEqual(resp.status_code, 403, path)
+            self.assertIn("演示模式", resp.json().get("error", ""), path)
+
+    def test_anon_visitor_blocked_too(self):
+        # 未登录访客自动建成 demo 会话，同样只能看模拟数据。
+        for path in ("/api/hosts", "/api/dns/zones", "/api/iam/users"):
+            resp = self.anon.get(path)
+            self.assertEqual(resp.status_code, 403, path)
+
+    def test_telegram_send_and_change_password_blocked(self):
+        resp = self.client.post("/api/auth/telegram/send-code", json={})
+        self.assertEqual(resp.status_code, 403)
+        self.assertIn("演示模式", resp.json().get("error", ""))
+        resp = self.client.post(
+            "/api/auth/change-password",
+            json={"old_password": "x", "new_password": "Newpass123"})
+        self.assertEqual(resp.status_code, 403)
+
+    def test_demo_branch_routes_still_work(self):
+        # 有模拟数据分支的路由不受影响：账号列表仍返回模拟租户。
+        resp = self.client.get("/api/profiles")
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assert_no_real_data(resp.json())
 
 
 if __name__ == "__main__":

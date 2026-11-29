@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from oci.client import OCIClient, OCIError
-from oci.network import (ensure_ipv6_for_instance,
+from oci.network import (create_ipv6, ensure_ipv6_for_instance,
                          ensure_ipv6_for_subnet)
 
 # Placeholders (no real OCID / prefix in tests). 占位符。
@@ -390,6 +390,34 @@ class TestClientIpv6SdkMethods(unittest.TestCase):
         self.assertEqual(details.vcn_id, FAKE_VCN)
         self.assertTrue(details.is_enabled)
         self.assertEqual(details.display_name, "igw-ipv6")
+
+
+class TestCreateIpv6Validation(unittest.TestCase):
+    """S6：create_ipv6 的 ip_address 先过 ipaddress.IPv6Address() 校验。"""
+
+    def test_valid_ipv6_passes_to_cli(self):
+        cli = MagicMock()
+        cli.run.return_value = {"data": {"ip-address": IPV6_ADDR}}
+        result = create_ipv6(cli, FAKE_VNIC, ip_address=IPV6_ADDR)
+        self.assertEqual(result["ip-address"], IPV6_ADDR)
+        args = cli.run.call_args[0][0]
+        self.assertIn("--ip-address", args)
+        self.assertIn(IPV6_ADDR, args)
+
+    def test_invalid_ipv6_rejected_before_cli(self):
+        cli = MagicMock()
+        for bad in ("not-an-ip", "192.168.1.1", "2603::zzz",
+                    "2603:c020:800:100::5/129"):
+            with self.assertRaises(ValueError, msg=bad):
+                create_ipv6(cli, FAKE_VNIC, ip_address=bad)
+        cli.run.assert_not_called()
+
+    def test_no_address_lets_oci_assign(self):
+        cli = MagicMock()
+        cli.run.return_value = {"data": {"ip-address": IPV6_ADDR}}
+        result = create_ipv6(cli, FAKE_VNIC)
+        self.assertEqual(result["ip-address"], IPV6_ADDR)
+        self.assertNotIn("--ip-address", cli.run.call_args[0][0])
 
 
 if __name__ == "__main__":

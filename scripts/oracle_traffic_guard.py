@@ -22,9 +22,11 @@ Bark 配置从环境变量或 /root/.traffic_guard_bark 读，不写进这个文
 """
 import sys
 import os
+import ipaddress
 import json
 import base64
 import secrets
+import socket
 import string
 import subprocess
 from datetime import datetime
@@ -61,6 +63,14 @@ BARK_CONFIG_FILE = "/root/.traffic_guard_bark"
 STATE_DIR = "/var/lib/oracle_traffic_guard"
 STATE_FILE = os.path.join(STATE_DIR, "state.json")
 LOG_FILE = "/var/log/oracle_traffic_guard.log"
+# 熔断状态文件（trip 时写，reset 时删；is_circuit_broken 优先查它，
+# 再查链尾特征规则）。Circuit-breaker state file (written on trip,
+# removed on reset; checked before the chain rule).
+CIRCUIT_STATE_FILE = os.path.join(STATE_DIR, "circuit_broken")
+# Bark API 主机（熔断时显式放行它的 443，告警通道不断）。
+BARK_API_HOST = "api.day.app"
+# vnstat 数据源健康（get_monthly_* 维护；status 与 state.json 上报）。
+VNSTAT_HEALTH = {"ok": True, "detail": "正常"}
 
 
 def _read_bark_file(path=None):
@@ -105,16 +115,44 @@ def log_msg(msg: str):
         pass
 
 
-def run_cmd(cmd: str):
-    p = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+def run_cmd_argv(argv):
+    """跑一条命令（参数数组，无 shell，不拼接字符串，防注入）。
+
+    命令不存在时返回 (127, "", 错误信息)，不抛异常。
+    本文件所有外部命令都走这里；旧的字符串命令 + shell 版 run_cmd(str)
+    已删除（S6：字符串命令进 shell 会被 IFACE 等变量注入）。
+    """
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True)
+    except OSError as exc:
+        return 127, "", str(exc)
     return p.returncode, p.stdout.strip(), p.stderr.strip()
+
+
+# 旧 run_cmd(str) 的兼容名：测试与外部调用仍可 patch run_cmd，
+# 但它同样只接受参数数组，绝不走 shell。
+run_cmd = run_cmd_argv
+
+
+def _safe_iface(name):
+    """网卡名只允许字母数字与 _ . -（ip route 输出异常时回落 eth0，
+    防止网卡名里的意外字符进命令参数）。"""
+    import re
+    if isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_.\-]+", name):
+        return name
+    return "eth0"
 
 
 def get_active_iface() -> str:
     """网卡识别：默认路由优先 + 常见网卡兜底，覆盖各家云厂商"""
-    rc, out, _ = run_cmd("ip route show default | awk '/default/ {print $5}' | head -n1")
+    rc, out, _ = run_cmd_argv(["ip", "route", "show", "default"])
     if rc == 0 and out:
-        return out.strip()
+        for line in out.splitlines():
+            parts = line.split()
+            if parts and parts[0] == "default" and "dev" in parts:
+                idx = parts.index("dev")
+                if idx + 1 < len(parts):
+                    return _safe_iface(parts[idx + 1])
     for cand in ["eth0", "ens3", "ens5", "ens4", "enp0s3", "enp1s0", "eno1",
                  "ens6", "enp0s6", "venet0", "eth1", "enP1s1"]:
         if os.path.exists(f"/sys/class/net/{cand}"):
@@ -129,11 +167,13 @@ def detect_ssh_port():
     """SSH 端口自动识别：sshd 实际监听端口 > sshd_config > 22。
 
     阻断模式靠它放行 SSH 逃生门，填错了熔断后连不上，所以每次
-    熔断时现查，不写死（用户要求 2026-11-24：不要写死 22/14422）。
+    熔断时现查，不写死（用户要求 2026-01-01：不要写死 22/14422）。
     """
-    rc, out, _ = run_cmd("ss -tlnp 2>/dev/null | grep sshd")
+    rc, out, _ = run_cmd_argv(["ss", "-tlnp"])
     if rc == 0 and out:
         for line in out.splitlines():
+            if "sshd" not in line:
+                continue
             # Sample ss output the parser expects: LISTEN 0 128 0.0.0.0:22 0.0.0.0:* users:(("sshd",...)). 解析器期望的 ss 输出示例：LISTEN 0 128 0.0.0.0:22 0.0.0.0:* users:(("sshd",...))。
             parts = line.split()
             if len(parts) >= 4 and ":" in parts[3]:
@@ -154,21 +194,46 @@ def detect_ssh_port():
 
 
 def get_ip_and_geo() -> tuple:
+    """公网 IP 与地理位置（全程 HTTPS + 参数数组 + IP 校验）。
+
+    注意：ip-api.com 免费端点不支持 HTTPS（会回 "SSL unavailable"），
+    所以地理接口改用同样免费且支持 HTTPS 的 api.ip.sb/geoip（主）与
+    ipwho.is（备），不再走 http://ip-api.com。IP 先过
+    ipaddress.ip_address() 校验才拼进 URL。
+    """
     ip_info = "获取失败"
     geo_result = "未知地区"
-    rc, out, _ = run_cmd("curl -4 -fsS --max-time 3 https://api.ipify.org")
-    if rc != 0 or not out:
-        rc, out, _ = run_cmd("curl -4 -fsS --max-time 3 https://ip.sb")
-    if rc == 0 and out:
-        ip_info = out.strip()
-    rc, out, _ = run_cmd(f"curl -4 -fsS --max-time 3 'http://ip-api.com/json/{ip_info}?lang=zh-CN'")
-    if rc == 0 and out:
-        try:
-            data = json.loads(out)
-            if data.get("status") == "success":
-                geo_result = data.get("city") or "未知地区"
-        except Exception:
-            pass
+    for url in ("https://api.ipify.org", "https://ip.sb"):
+        rc, out, _ = run_cmd_argv(
+            ["curl", "-4", "-fsS", "--max-time", "3", url])
+        if rc == 0 and out:
+            candidate = out.strip()
+            try:
+                ipaddress.ip_address(candidate)
+            except ValueError:
+                continue
+            ip_info = candidate
+            break
+    if ip_info != "获取失败":
+        for url in (f"https://api.ip.sb/geoip/{ip_info}",
+                    f"https://ipwho.is/{ip_info}"):
+            rc, out, _ = run_cmd_argv(
+                ["curl", "-4", "-fsS", "--max-time", "3", url])
+            if rc != 0 or not out:
+                continue
+            try:
+                data = json.loads(out)
+            except Exception:
+                continue
+            if data.get("success") is False:
+                continue
+            city = data.get("city")
+            country = data.get("country")
+            if city or country:
+                geo_result = city or country or "未知地区"
+                if country and city and country != city:
+                    geo_result = f"{country} {city}"
+                break
     return ip_info, geo_result
 
 
@@ -197,12 +262,17 @@ def send_bark_notification(title: str, body: str, sound: str = "alarm"):
             log_msg(f"Bark 加密失败: {p.stderr.decode(errors='replace')}")
             return
         ciphertext = base64.b64encode(p.stdout).decode()
-        url = f"{server.rstrip('/')}/{device_key}/"
+        # Bark Key 不放 URL/argv：POST 到 /push，device_key 放 JSON body，
+        # body 经 stdin 传（--data @-），ps 里看不到 Key。
+        url = f"{server.rstrip('/')}/push"
+        payload = json.dumps(
+            {"device_key": device_key, "ciphertext": ciphertext,
+             "iv": iv, "sound": sound, "group": "VPS 流量卫士"},
+            ensure_ascii=False)
         r = subprocess.run(
             ["curl", "-s", "--max-time", "10", "-X", "POST", url,
-             "--data-urlencode", f"ciphertext={ciphertext}",
-             "--data-urlencode", f"iv={iv}"],
-            capture_output=True, text=True)
+             "-H", "Content-Type: application/json", "--data", "@-"],
+            input=payload.encode(), capture_output=True, text=True)
         if r.returncode == 0:
             try:
                 resp = json.loads(r.stdout)
@@ -219,7 +289,7 @@ def send_bark_notification(title: str, body: str, sound: str = "alarm"):
 
 
 def get_ip_tx_bytes() -> int:
-    rc, out, _ = run_cmd(f"ip -s link show {IFACE}")
+    rc, out, _ = run_cmd_argv(["ip", "-s", "link", "show", IFACE])
     if rc == 0 and out:
         try:
             lines = out.splitlines()
@@ -233,105 +303,226 @@ def get_ip_tx_bytes() -> int:
     return 0
 
 
+def _vnstat_month_row():
+    """读 vnstat 当月行，返回 (rx_bytes, tx_bytes, found)。
+
+    found=False 表示 vnstat 里没有当月数据（数据库未初始化 / 网卡名
+    对不上 / 命令失败），调用方据此告警并保守回落。
+    """
+    rc, out, _ = run_cmd_argv(["vnstat", "-i", IFACE, "--json", "m"])
+    if rc != 0 or not out:
+        return None, None, False
+    try:
+        data = json.loads(out)
+        for iface in data.get("interfaces", []):
+            if iface.get("name") == IFACE:
+                now = datetime.now()
+                for m in iface.get("traffic", {}).get("month", []):
+                    d = m.get("date", {})
+                    if d.get("year") == now.year and d.get("month") == now.month:
+                        return m.get("rx", 0), m.get("tx", 0), True
+    except Exception as e:
+        log_msg(f"解析 vnstat 出错: {e}")
+    return None, None, False
+
+
 def get_monthly_tx_bytes() -> int:
-    rc, out, _ = run_cmd(f"vnstat -i {IFACE} --json m")
-    if rc == 0 and out:
-        try:
-            data = json.loads(out)
-            for iface in data.get("interfaces", []):
-                if iface.get("name") == IFACE:
-                    now = datetime.now()
-                    for m in iface.get("traffic", {}).get("month", []):
-                        d = m.get("date", {})
-                        if d.get("year") == now.year and d.get("month") == now.month:
-                            val = m.get("tx", 0)
-                            if val > 0:
-                                return val
-        except Exception as e:
-            log_msg(f"解析 vnstat 出错: {e}")
+    rx, tx, found = _vnstat_month_row()
+    if found and tx and tx > 0:
+        VNSTAT_HEALTH.update(ok=True, detail="正常")
+        return tx
+    # 无当月数据：告警 + 保守处理（记日志、状态标不健康，回落 ip 计数；
+    # ip 计数是网卡累计值、不是当月值，check 里仍按它判断，避免无数据
+    # 就放任跑满；status 会报告数据源健康）。
+    VNSTAT_HEALTH.update(ok=False, detail="vnstat 无当月数据，已回落 ip 计数")
+    log_msg("告警：vnstat 无当月数据（可能数据库未初始化），已回落 ip 计数统计")
     return get_ip_tx_bytes()
 
 
 def get_monthly_rx_tx_gb() -> tuple:
     """返回 (当月入站 GiB, 当月出站 GiB)，失败返回 (0.0, 0.0)"""
-    rc, out, _ = run_cmd(f"vnstat -i {IFACE} --json m")
-    if rc == 0 and out:
-        try:
-            data = json.loads(out)
-            for iface in data.get("interfaces", []):
-                if iface.get("name") == IFACE:
-                    now = datetime.now()
-                    for m in iface.get("traffic", {}).get("month", []):
-                        d = m.get("date", {})
-                        if d.get("year") == now.year and d.get("month") == now.month:
-                            rx = m.get("rx", 0) / (1024 ** 3)
-                            tx = m.get("tx", 0) / (1024 ** 3)
-                            return (rx, tx)
-        except Exception as e:
-            log_msg(f"解析 vnstat 月流量出错: {e}")
-    return (0.0, 0.0)
+    rx, tx, found = _vnstat_month_row()
+    if not found:
+        VNSTAT_HEALTH.update(ok=False, detail="vnstat 无当月数据")
+        log_msg("告警：vnstat 无当月数据，入站/出站按 0 计")
+        return (0.0, 0.0)
+    VNSTAT_HEALTH.update(ok=True, detail="正常")
+    return (rx / (1024 ** 3), tx / (1024 ** 3))
 
 
 # ==================== 模式 0：阻断断网（iptables 熔断） ====================
 
 def ensure_chain():
-    run_cmd("iptables -N TRAFFIC_GUARD 2>/dev/null || true")
-    rc, _, _ = run_cmd("iptables -C OUTPUT -j TRAFFIC_GUARD 2>/dev/null")
+    run_cmd_argv(["iptables", "-N", "TRAFFIC_GUARD"])
+    rc, _, _ = run_cmd_argv(["iptables", "-C", "OUTPUT", "-j", "TRAFFIC_GUARD"])
     if rc != 0:
-        run_cmd("iptables -I OUTPUT 1 -j TRAFFIC_GUARD")
+        run_cmd_argv(["iptables", "-I", "OUTPUT", "1", "-j", "TRAFFIC_GUARD"])
+
+
+def ensure_chain6():
+    """IPv6 同款熔断链（ip6tables；无 IPv6 时命令失败也不阻断）。"""
+    run_cmd_argv(["ip6tables", "-N", "TRAFFIC_GUARD"])
+    rc, _, _ = run_cmd_argv(["ip6tables", "-C", "OUTPUT", "-j", "TRAFFIC_GUARD"])
+    if rc != 0:
+        run_cmd_argv(["ip6tables", "-I", "OUTPUT", "1", "-j", "TRAFFIC_GUARD"])
+
+
+def _chain_last_rule(cmd_base):
+    """链尾最后一条规则（特征规则判定用）。"""
+    rc, out, _ = run_cmd_argv([cmd_base, "-S", "TRAFFIC_GUARD"])
+    if rc != 0 or not out:
+        return ""
+    lines = [line.strip() for line in out.splitlines() if line.strip()]
+    return lines[-1] if lines else ""
 
 
 def is_circuit_broken() -> bool:
-    rc, out, _ = run_cmd("iptables -L TRAFFIC_GUARD -n -v")
-    return rc == 0 and "DROP" in out
+    """熔断是否生效：状态文件优先，再查链尾特征规则。
+
+    不再只查链里含 DROP（RETURN 之外的任何 DROP 行都会误判；只有
+    链尾是 "-o <网卡> -j DROP" 那条熔断规则才算熔断）。
+    """
+    if os.path.exists(CIRCUIT_STATE_FILE):
+        return True
+    return _chain_last_rule("iptables") == f"-A TRAFFIC_GUARD -o {IFACE} -j DROP"
+
+
+def is_circuit_broken_v6() -> bool:
+    """IPv6 熔断是否生效（同款特征规则 + 同一状态文件）。"""
+    if os.path.exists(CIRCUIT_STATE_FILE):
+        return True
+    return _chain_last_rule("ip6tables") == f"-A TRAFFIC_GUARD -o {IFACE} -j DROP"
+
+
+def _bark_api_ips():
+    """解析 api.day.app 的 v4/v6 地址（熔断时显式放行其 443）。
+
+    解析失败返回 (None, None)（Bark 已先发，熔断照常下）。
+    """
+    v4, v6 = None, None
+    try:
+        for _family, _type, _proto, _canon, sockaddr in socket.getaddrinfo(
+                BARK_API_HOST, 443, proto=socket.IPPROTO_TCP):
+            ip = sockaddr[0]
+            try:
+                parsed = ipaddress.ip_address(ip)
+            except ValueError:
+                continue
+            if parsed.version == 4 and v4 is None:
+                v4 = ip
+            elif parsed.version == 6 and v6 is None:
+                v6 = ip
+    except Exception as exc:
+        log_msg(f"解析 {BARK_API_HOST} 失败：{exc}（熔断后 Bark 推送可能不通）")
+    return v4, v6
 
 
 def trip_circuit_breaker(reason: str):
-    """阻断模式：切断外网出站，保留 SSH 逃生门与内网"""
+    """阻断模式：切断外网出站，保留 SSH 逃生门与内网（v4 + v6 同款）。
+
+    顺序：先发 Bark 再下 DROP（DROP 后 api.day.app 也可能被挡，虽然
+    下面显式放行其解析 IP，但 DNS 解析本身可能已断，所以告警先发）。
+    熔断链显式放行 api.day.app:443（Bark 推送通道不断）。
+    """
     ensure_chain()
+    ensure_chain6()
     ssh_port = detect_ssh_port()
     ip_info, geo_result = get_ip_and_geo()
     log_msg(f"触发流量看门狗紧急熔断！网卡: {IFACE}，IP: {ip_info}，原因: {reason}")
-    cmds = [
-        "iptables -F TRAFFIC_GUARD",
-        "iptables -A TRAFFIC_GUARD -o lo -j ACCEPT",
-        "iptables -A TRAFFIC_GUARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT",
-        f"iptables -A TRAFFIC_GUARD -p tcp --sport {ssh_port} -j ACCEPT",
-        "iptables -A TRAFFIC_GUARD -d 10.0.0.0/8 -j ACCEPT",
-        "iptables -A TRAFFIC_GUARD -d 172.16.0.0/12 -j ACCEPT",
-        "iptables -A TRAFFIC_GUARD -d 192.168.0.0/16 -j ACCEPT",
-        f"iptables -A TRAFFIC_GUARD -o {IFACE} -j DROP",
-    ]
-    for c in cmds:
-        run_cmd(c)
     rx_gb, tx_gb = get_monthly_rx_tx_gb()
     body = (f"IP: {ip_info} ({geo_result})\n"
             f"当月入站: {rx_gb:.2f} GiB / 当月出站: {tx_gb:.2f} GiB\n"
             f"状态: 外网已切断，SSH ({ssh_port}) 逃生门已保留")
     send_bark_notification("VPS 流量超限已熔断断网", body, sound="alarm")
-    log_msg("熔断生效：外网出站已切断，自定义 SSH 端口保持正常。")
+    bark_v4, bark_v6 = _bark_api_ips()
+    # 全部用参数数组（IFACE 经 _safe_iface 校验、ssh_port 是 int、
+    # bark IP 经 ipaddress 校验才进参数；不再拼 shell 字符串）。
+    cmds = [
+        ["iptables", "-F", "TRAFFIC_GUARD"],
+        ["iptables", "-A", "TRAFFIC_GUARD", "-o", "lo", "-j", "ACCEPT"],
+        ["iptables", "-A", "TRAFFIC_GUARD", "-m", "conntrack",
+         "--ctstate", "ESTABLISHED,RELATED", "-j", "ACCEPT"],
+        ["iptables", "-A", "TRAFFIC_GUARD", "-p", "tcp",
+         "--sport", str(ssh_port), "-j", "ACCEPT"],
+        ["iptables", "-A", "TRAFFIC_GUARD", "-d", "10.0.0.0/8",
+         "-j", "ACCEPT"],
+        ["iptables", "-A", "TRAFFIC_GUARD", "-d", "172.16.0.0/12",
+         "-j", "ACCEPT"],
+        ["iptables", "-A", "TRAFFIC_GUARD", "-d", "192.168.0.0/16",
+         "-j", "ACCEPT"],
+    ]
+    if bark_v4:
+        cmds.append(["iptables", "-A", "TRAFFIC_GUARD", "-d", bark_v4,
+                     "-p", "tcp", "--dport", "443", "-j", "ACCEPT"])
+    cmds.append(["iptables", "-A", "TRAFFIC_GUARD", "-o", IFACE, "-j", "DROP"])
+    for c in cmds:
+        run_cmd_argv(c)
+    cmds6 = [
+        ["ip6tables", "-F", "TRAFFIC_GUARD"],
+        ["ip6tables", "-A", "TRAFFIC_GUARD", "-o", "lo", "-j", "ACCEPT"],
+        ["ip6tables", "-A", "TRAFFIC_GUARD", "-m", "conntrack",
+         "--ctstate", "ESTABLISHED,RELATED", "-j", "ACCEPT"],
+        ["ip6tables", "-A", "TRAFFIC_GUARD", "-p", "tcp",
+         "--sport", str(ssh_port), "-j", "ACCEPT"],
+        ["ip6tables", "-A", "TRAFFIC_GUARD", "-d", "fc00::/7",
+         "-j", "ACCEPT"],
+        ["ip6tables", "-A", "TRAFFIC_GUARD", "-d", "fe80::/10",
+         "-j", "ACCEPT"],
+    ]
+    if bark_v6:
+        cmds6.append(["ip6tables", "-A", "TRAFFIC_GUARD", "-d", bark_v6,
+                      "-p", "tcp", "--dport", "443", "-j", "ACCEPT"])
+    cmds6.append(["ip6tables", "-A", "TRAFFIC_GUARD", "-o", IFACE,
+                  "-j", "DROP"])
+    for c in cmds6:
+        run_cmd_argv(c)
+    try:
+        os.makedirs(STATE_DIR, exist_ok=True)
+        with open(CIRCUIT_STATE_FILE, "w", encoding="utf-8") as f:
+            json.dump({"reason": reason, "iface": IFACE,
+                       "time": datetime.now().isoformat()}, f)
+    except OSError:
+        pass
+    log_msg("熔断生效：外网出站已切断（v4+v6），自定义 SSH 端口保持正常。")
 
 
 def reset_circuit_breaker():
-    run_cmd("iptables -F TRAFFIC_GUARD")
-    run_cmd("iptables -A TRAFFIC_GUARD -j RETURN")
-    log_msg("已解除 iptables 熔断。")
+    run_cmd_argv(["iptables", "-F", "TRAFFIC_GUARD"])
+    run_cmd_argv(["iptables", "-A", "TRAFFIC_GUARD", "-j", "RETURN"])
+    run_cmd_argv(["ip6tables", "-F", "TRAFFIC_GUARD"])
+    run_cmd_argv(["ip6tables", "-A", "TRAFFIC_GUARD", "-j", "RETURN"])
+    try:
+        os.unlink(CIRCUIT_STATE_FILE)
+    except OSError:
+        pass
+    log_msg("已解除 iptables/ip6tables 熔断。")
 
 
 # ==================== 模式 1：限速不断网（tc 限流） ====================
 
 def is_rate_limited() -> bool:
-    rc, out, _ = run_cmd(f"tc qdisc show dev {IFACE}")
+    rc, out, _ = run_cmd_argv(["tc", "qdisc", "show", "dev", IFACE])
     return rc == 0 and "tbf" in out
+
+
+def _safe_rate_limit():
+    """RATE_LIMIT 只允许数字 + kbit/mbit/gbit（被改坏时回落 1600kbit，
+    防止速率值里的意外字符进 tc 参数）。"""
+    import re
+    if isinstance(RATE_LIMIT, str) and re.fullmatch(
+            r"[0-9]+(kbit|mbit|gbit)", RATE_LIMIT):
+        return RATE_LIMIT
+    return "1600kbit"
 
 
 def apply_rate_limit(reason: str):
     """限速模式：把出站网速降到 RATE_LIMIT，SSH 与服务都不掉线"""
     ip_info, geo_result = get_ip_and_geo()
     log_msg(f"触发流量限速！网卡: {IFACE}，IP: {ip_info}，原因: {reason}")
-    run_cmd(f"tc qdisc del dev {IFACE} root 2>/dev/null || true")
-    rc, _, err = run_cmd(
-        f"tc qdisc add dev {IFACE} root tbf rate {RATE_LIMIT} burst 32kbit latency 400ms")
+    run_cmd_argv(["tc", "qdisc", "del", "dev", IFACE, "root"])
+    rc, _, err = run_cmd_argv(
+        ["tc", "qdisc", "add", "dev", IFACE, "root", "tbf",
+         "rate", _safe_rate_limit(), "burst", "32kbit", "latency", "400ms"])
     if rc != 0:
         log_msg(f"tc 限速失败: {err}")
         return
@@ -345,7 +536,7 @@ def apply_rate_limit(reason: str):
 
 
 def reset_rate_limit():
-    run_cmd(f"tc qdisc del dev {IFACE} root 2>/dev/null || true")
+    run_cmd_argv(["tc", "qdisc", "del", "dev", IFACE, "root"])
     log_msg("已解除 tc 限速。")
 
 
@@ -353,6 +544,7 @@ def reset_rate_limit():
 
 def check_traffic():
     ensure_chain()
+    ensure_chain6()
     monthly_tx_bytes = get_monthly_tx_bytes()
     monthly_tx_gb = monthly_tx_bytes / (1024 ** 3)
     state = {}
@@ -369,7 +561,7 @@ def check_traffic():
 
     if monthly_tx_gb >= MONTHLY_LIMIT_GB:
         if OVER_LIMIT_MODE == 0:
-            if not is_circuit_broken():
+            if not is_circuit_broken() and not is_circuit_broken_v6():
                 trip_circuit_breaker(
                     f"当月累计出站已达 {monthly_tx_gb:.2f} GB（硬顶阈值 {MONTHLY_LIMIT_GB} GB）")
         else:
@@ -390,6 +582,8 @@ def check_traffic():
 
     state["notified_stages"] = notified_stages
     state["monthly_tx_gb"] = round(monthly_tx_gb, 3)
+    state["vnstat_ok"] = VNSTAT_HEALTH["ok"]
+    state["vnstat_detail"] = VNSTAT_HEALTH["detail"]
     os.makedirs(STATE_DIR, exist_ok=True)
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2)
@@ -405,6 +599,8 @@ def show_status():
     print(f"月流量硬顶: {MONTHLY_LIMIT_GB} GB")
     print(f"超限处理模式: {mode_name}")
     print(f"熔断器状态: {'已熔断断网' if is_circuit_broken() else '未熔断'}")
+    print(f"IPv6 熔断状态: {'已熔断断网' if is_circuit_broken_v6() else '未熔断'}")
+    print(f"数据源健康: {'正常' if VNSTAT_HEALTH['ok'] else '异常（' + VNSTAT_HEALTH['detail'] + '）'}")
     print(f"限速状态: {'已限速 ' + RATE_LIMIT if is_rate_limited() else '未限速'}")
 
 

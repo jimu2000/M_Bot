@@ -5,6 +5,12 @@ Bot API（sendMessage），所以抢机线程里也能发；Bark 走
 tgbot.bark.send_bark（AES-256-CBC 加密推送）。
 通知函数绝不抛异常（失败只返回错误，调用方线程不能因此死掉），
 Token / Key / 密码绝不记日志、不出现在返回值里。
+通知正文绝不含 root 密码明文：开机成功通知只写“密码已保存到
+凭据库”，密码本身只在创建当次由开机流程一次性展示（见
+handlers_extra.boot_go_callback），之后一律从凭据库取。
+发送入口统一校验 chat_id 在白名单（ALLOWED_USER_IDS）里：
+白名单外的 chat_id 直接拒绝发送（web/telegram_notify.py 的
+发送入口需 Web 组同步做同样校验）。
 """
 
 import json
@@ -15,8 +21,27 @@ import urllib.error
 import urllib.request
 
 from tgbot.bark import send_bark
+from tgbot.config import ALLOWED_USER_IDS
 
 logger = logging.getLogger(__name__)
+
+
+def is_allowed_chat_id(chat_id):
+    """通知 chat_id 是否在白名单里（白名单为空时谁都不允许）。"""
+    if not ALLOWED_USER_IDS:
+        return False
+    try:
+        return int(chat_id) in ALLOWED_USER_IDS
+    except (TypeError, ValueError):
+        return False
+
+
+def _check_chat_id(chat_id):
+    """发送入口的 chat_id 校验：不在白名单时返回错误文案，否则 None。"""
+    if not is_allowed_chat_id(chat_id):
+        logger.warning("通知 chat_id 不在白名单，已拒绝发送：%s", chat_id)
+        return "chat_id 不在白名单，已拒绝发送"
+    return None
 
 DEFAULT_BOOT_DISK_GB = 47
 # start_ip_followup() keeps waiting for the IP: when the boot notice is already sent but the IP is not assigned yet, poll in the background for up to 10 minutes and send a follow-up TG message as soon as the IP appears. start_ip_followup() 跟进等 IP：开机通知已发出但 IP 还没分配时，后台继续轮询，最长等 10 分钟，IP 一出来就补发一条 TG 消息。
@@ -33,6 +58,9 @@ def send_telegram_message_full(token, chat_id, text, parse_mode=None):
     """
     if not token or chat_id is None:
         return False, "Telegram token 或 chat_id 未配置", None
+    blocked = _check_chat_id(chat_id)
+    if blocked:
+        return False, blocked, None
     payload = {"chat_id": chat_id, "text": text}
     if parse_mode:
         payload["parse_mode"] = parse_mode
@@ -117,6 +145,9 @@ def pin_telegram_message(token, chat_id, message_id):
     """
     if not token or chat_id is None or message_id is None:
         return False, "Telegram token、chat_id 或 message_id 未配置"
+    blocked = _check_chat_id(chat_id)
+    if blocked:
+        return False, blocked
     payload = {"chat_id": chat_id, "message_id": message_id,
                "disable_notification": True}
     try:
@@ -152,7 +183,10 @@ def fmt_boot_success(profile_label, region_label, shape, ocpus,
     """开机成功通知全文（照 R 探长成功消息的字段结构）。
 
     instances：每台 {"name", "public_ip", "attempts", "elapsed_seconds"}。
-    root_password 只有设置时才出现（密码行 + 末尾的注意行）。
+    root_password 只作“是否设了密码”的标志：有值时只写一行
+    “root密码：已保存到凭据库”，绝不把密码值写进正文（Telegram
+    与 Bark 通知都不含明文；密码只在创建当次由开机流程一次性
+    展示，之后从凭据库取）。
     disk_gb 为 None 时硬盘行显示"默认"（镜像默认大小）。
     region_code 是区域代码（如 ap-seoul-1），有则与中文名一起显示。
     cpu_unverified 为 True 时追加一行 CPU 未验明提醒（抢机时 SSH
@@ -170,7 +204,7 @@ def fmt_boot_success(profile_label, region_label, shape, ocpus,
     disk_text = "默认" if disk_gb is None else f"{disk_gb} GB"
     lines.append(f"硬盘选择：{disk_text}")
     if root_password:
-        lines.append(f"root密码：{root_password}")
+        lines.append("root密码：已保存到凭据库")
     lines.append(f"公钥：{'已设置' if ssh_key_set else '未设置'}")
     if region_code and region_label and region_code != region_label:
         region_text = f"{region_code}（{region_label}）"
@@ -198,8 +232,8 @@ def fmt_boot_success(profile_label, region_label, shape, ocpus,
     if cpu_unverified:
         lines.append("⚠️ CPU 未验明，请人工核对")
     if root_password:
-        lines.append("注意📢：root密码机器人已保存，之后 SSH（开机后、DD 后）"
-                     "会用它登录；请你也自己保存一份")
+        lines.append("注意📢：root密码机器人已保存到凭据库，之后 SSH"
+                     "（开机后、DD 后）会用它登录；登录后请立即修改密码")
     return "\n".join(lines)
 
 

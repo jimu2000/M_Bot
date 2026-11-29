@@ -54,8 +54,8 @@ set -euo pipefail
 # ================= 配置区（部署前改这里） =================
 # Install directory (M_Bot code lives here; not /tmp, it is wiped on reboot). 安装目录（M_Bot 代码放这里；不要用 /tmp，重启会丢）。
 INSTALL_DIR="/opt/rbot-clone"
-# Code source (git repo URL, placeholder; or change to a release package URL). 代码来源（git 仓库地址，占位符；或改成发布包 URL）。
-REPO_URL="https://github.com/<你的账号>/M_Bot.git"
+# Code source (git repo URL; confirmed: the public repo is jimu2000/M_Bot, same as install.sh). 代码来源（git 仓库地址，已确认：公开仓库就是 jimu2000/M_Bot，与 install.sh 一致）。
+REPO_URL="https://github.com/jimu2000/M_Bot.git"
 # Run user (a dedicated user is recommended; root also works, but never nobody). 运行用户（建议用专用用户；root 运行也可以，但不要用 nobody）。
 SERVICE_USER="root"
 # systemd service names. systemd 服务名。
@@ -77,10 +77,23 @@ BACKUP_DIR="$INSTALL_DIR/.backup"
 # =====================================================
 
 # ---------- 端口解析（优先级：参数 > 进程命令行 > 文件 > 默认） ----------
+# 端口必须是 1-65535 的纯数字；任一来源的端口非法时丢弃该来源、落到下一级
+# （不让 --port=0 / --port=99999 / --port=abc 这类值进 systemd 单元）。
+validate_port() {
+    case "${1:-}" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    [ "$1" -ge 1 ] && [ "$1" -le 65535 ]
+}
+
 resolve_port() {
     for arg in "$@"; do
         case "$arg" in
-            --port=*) echo "${arg#--port=}"; return 0 ;;
+            --port=*)
+                if validate_port "${arg#--port=}"; then
+                    echo "${arg#--port=}"; return 0
+                fi
+                ;;
         esac
     done
     local pid
@@ -89,12 +102,12 @@ resolve_port() {
         local port
         port="$(tr '\0' ' ' < "/proc/$pid/cmdline" \
             | sed -n 's/.*--port[= ]\([0-9]*\).*/\1/p' | head -n 1)"
-        if [ -n "$port" ]; then echo "$port"; return 0; fi
+        if validate_port "$port"; then echo "$port"; return 0; fi
     fi
     if [ -r "$PORT_FILE" ]; then
         local file_port
         file_port="$(tr -d ' \n' < "$PORT_FILE")"
-        if [ -n "$file_port" ]; then echo "$file_port"; return 0; fi
+        if validate_port "$file_port"; then echo "$file_port"; return 0; fi
     fi
     echo "$DEFAULT_PORT"
 }

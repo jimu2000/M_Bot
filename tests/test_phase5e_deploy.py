@@ -53,7 +53,9 @@ class DeployScriptTest(unittest.TestCase):
         with open(DEPLOY_SH, encoding="utf-8") as f:
             content = f.read()
         self.assertNotIn("MBOT_WEB_PASSWORD_HASH='", content)
-        self.assertIn("<你的账号>", content)
+        # deploy.sh 的仓库地址已确认为公开仓库 jimu2000/M_Bot（不是秘密），
+        # 不再用 <你的账号> 占位符。
+        self.assertIn("https://github.com/jimu2000/M_Bot.git", content)
         self.assertIn("<面板服务器 IP>", content)
 
 

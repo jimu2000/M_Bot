@@ -24,8 +24,9 @@
   var bootswapSelected = null;
   var bootBackupDelTarget = null;
   var detailLoadSeq = 0;  // Detail-load sequence: guards against out-of-order responses when the user opens another instance's detail while one is still loading. 详情加载序号：用户快速连点两个实例时，旧请求的回包不再覆盖新弹窗。
-  var detailRootPassword = null;  // Detail modal's current instance initial boot password (in memory only, never rendered in the DOM; the cell shows •••••••• and a click copies it). 详情弹窗当前实例的初始开机密码（只放内存，不进 DOM；格子里只显示 ••••••••，点击复制）。
-  var cardPasswords = {};  // Card passwords by instance id (in memory only, never rendered in the DOM; the card cell shows •••••••• and the copy button copies from here). 卡片密码按实例存（只放内存，不进 DOM；卡片格子只显示 ••••••••，复制按钮从这里取）。
+  // S2（2026-01-06 审计）：详情/卡片不再持有明文密码——GET 密码接口只返回
+  // has_root_password 布尔；密码只在创建当次显示一次，之后靠服务端凭据库直连。
+  var cardPasswords = {};  // Has-root-password by instance id (true = saved, null = none saved, absent = not yet fetched). 卡片密码是否已存（true = 已存，null = 未存，没有这项 = 还没查）。密码明文绝不进前端内存。
   var pwEditing = {};  // Card password edit mode by instance id (true while the cell shows an input instead of ••••••••/未保存). 卡片密码编辑态（true 时格子显示输入框而不是 ••••••••/未保存）。
   var pwDraft = {};    // Draft password text typed in the card input, kept across re-renders so a list refresh does not wipe what the user typed. 卡片密码草稿（重渲染也不丢已输入的文字）。
   var cpuRefreshTimer = null;  // Timer for the delayed CPU-model refetch (at most one refetch per load round). CPU 型号延迟补拉的定时器（每轮只补拉一次）。
@@ -171,9 +172,9 @@
         ? '<span class="mono">' + esc(ip) + '</span> ' +
           '<button type="button" class="copy-btn" data-copy="' + esc(ip) + '" title="' + esc(tr("instances.copy_ip", "复制 IP")) + '">⧉</button>'
         : "—";
-      // Card password cell: cardPasswords holds the per-instance password
-      // (string = saved, null = fetched and none saved, absent = not yet
-      // fetched). The cell never shows the real password, only ••••••••.
+      // Card password cell: cardPasswords holds only whether a password
+      // is saved (true = saved, null = none, absent = not yet fetched).
+      // The cell never shows the real password, only ••••••••.
       // In edit mode (pwEditing) the cell becomes an input + save/cancel so
       // an old machine without a saved password can be filled in, and a
       // saved one can be modified; the draft survives re-renders via pwDraft.
@@ -198,7 +199,7 @@
         // for a new one; no saved password -> placeholder asks to fill one in.
         // 输入框永不预填已存密码：真密码只放内存，绝不进 DOM（连 input 的
         // value 里都不能出现）。已存密码时占位提示输新密码，未存时提示补填。
-        var pwPlaceholder = (typeof pwState === "string" && pwState)
+        var pwPlaceholder = (pwState === true)
           ? tr("instances.password_new_placeholder", "输入新密码")
           : tr("instances.password_placeholder", "输入初始开机密码");
         pwCell = '<input type="password" class="pw-input" data-password-input="' + esc(inst.id) + '" value="' + esc(pwDraftText) + '" placeholder="' + esc(pwPlaceholder) + '" autocomplete="off">' +
@@ -209,16 +210,17 @@
           // 没有可回退的显示，就不放取消。
           (pwEditingNow ? '<button type="button" class="btn btn-sm" data-act="cancel-password">' + esc(tr("instances.cancel", "取消")) + '</button>' : '');
       } else {
-        var pwText = (typeof pwState === "string" && pwState) ? "••••••••" : "—";
-        var pwCopyHidden = !(typeof pwState === "string" && pwState);
+        var pwText = (pwState === true) ? "••••••••" : "—";
         // Edit button: show once the password was fetched (string = modify
         // the saved one); hide while not yet fetched. No-password machines
         // already show the input above, so they need no edit button.
         // 编辑按钮：查到已存密码后显示（修改）；还没查到时隐藏。没存密码
         // 的机器上面已经直接显示输入框，不需要编辑按钮。
         var pwEditHidden = (pwState === undefined);
-        pwCell = '<span class="mono" data-root-password="1">' + pwText + '</span>' +
-          '<button type="button" class="copy-btn" data-act="copy-password" title="' + esc(tr("instances.copy_password", "复制密码")) + '"' + (pwCopyHidden ? " hidden" : "") + '>⧉</button>' +
+        // No copy button: the password is shown only once, at creation
+        // (S2); the saved state is only a mask here.
+        // 没有复制按钮：密码只在创建时显示一次（S2），这里只有掩码。
+        pwCell = '<span class="mono">' + pwText + '</span>' +
           '<button type="button" class="copy-btn" data-act="edit-password" title="' + esc(tr("instances.edit_password", "填写/修改密码")) + '"' + (pwEditHidden ? " hidden" : "") + '>✎</button>';
       }
       var spec = (inst.ocpus != null && inst.memory_gb != null)
@@ -392,14 +394,13 @@
     var jobs = ids.map(function (id) {
       return MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(id) + "/password", currentProfile, currentRegion), { noRedirect: true }).then(function (res) {
         if (profileAtStart !== currentProfile || regionAtStart !== currentRegion) return;
-        if (res && res.root_password) cardPasswords[id] = res.root_password;
+        if (res && res.has_root_password) cardPasswords[id] = true;
         else cardPasswords[id] = null;
       }).catch(function (err) {
         if (profileAtStart !== currentProfile || regionAtStart !== currentRegion) return;
-        // 404 = no password saved; any other failure degrades quietly to "—".
-        // 404 是没存密码；其他失败静默降级成“—”。
-        if (err && err.status === 404) cardPasswords[id] = null;
-        else delete cardPasswords[id];
+        // Failure degrades quietly to the dash (the endpoint no longer 404s).
+        // 失败静默降级（该接口不再返回 404）。
+        delete cardPasswords[id];
       });
     });
     await Promise.all(jobs);
@@ -429,7 +430,7 @@
         method: "POST",
         body: { root_password: value },
       });
-      cardPasswords[id] = value;
+      cardPasswords[id] = true;
       delete pwEditing[id];
       delete pwDraft[id];
       MBot.toast(tr("instances.password_saved", "初始开机密码已保存"), "success");
@@ -461,7 +462,7 @@
     document.getElementById("detail-ad").textContent = loadingText;
     document.getElementById("detail-boot-volume").textContent = loadingText;
     document.getElementById("detail-created").textContent = loadingText;
-    detailRootPassword = null;  // Drop the previous instance's password; the cell is re-filled by loadDetailRootPassword once the detail API returns. 丢掉上一台实例的密码；密码格由 loadDetailRootPassword 在详情接口回来后重填。
+    // Detail password cell is re-filled by loadDetailRootPassword once the detail API returns. the cell is re-filled by loadDetailRootPassword once the detail API returns. 丢掉上一台实例的密码；密码格由 loadDetailRootPassword 在详情接口回来后重填。
     var pwdCell = document.getElementById("detail-root-password");
     pwdCell.textContent = loadingText;
     pwdCell.title = "";
@@ -531,7 +532,9 @@
     }
   }
 
-  // Instance detail: initial boot password (masked, click to copy). The password lives only in the server-side per-instance credential store; the list/detail APIs never include it, so it is fetched only when the detail view opens for this one instance. A 404 means no password was saved for this instance. 详情里的初始开机密码（隐藏、点击复制）：密码只存在服务端凭据库，列表与详情接口都不带，只在打开这台实例的详情时为这一台单独拉一次；404 表示没存密码。
+  // Instance detail: whether an initial boot password is saved (S2: the
+  // endpoint only returns has_root_password; the password itself is never
+  // shown again after creation).
   // No password saved: the cell shows an input + Save directly (same as the
   // card) so the user can fill it in without an extra click; the saved
   // password enables one-click SSH and rescue. 没存密码时格子里直接显示
@@ -570,12 +573,11 @@
         method: "POST",
         body: { root_password: newPw },
       });
-      detailRootPassword = newPw;
-      cardPasswords[String(instId)] = newPw;
+      cardPasswords[String(instId)] = true;
       MBot.toast(tr("instances.password_saved", "初始开机密码已保存"), "success");
-      cell.textContent = "••••••••";
-      cell.title = tr("instances.click_copy_password", "点击复制密码");
-      cell.style.cursor = "pointer";
+      cell.textContent = "已保存";
+      cell.title = "";
+      cell.style.cursor = "";
       render();
     } catch (err) {
       MBot.toast(tr("instances.password_save_failed", "保存密码失败：" + err.message, { error: err.message }), "error");
@@ -588,26 +590,19 @@
     try {
       var res = await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(instId) + "/password", currentProfile, currentRegion), { noRedirect: true });
       if (seq !== detailLoadSeq) return;  // A newer detail load started; discard this stale result. 已有更新的详情请求，丢弃这份旧回包。
-      if (res && res.root_password) {
-        detailRootPassword = res.root_password;
-        cell.textContent = "••••••••";
-        cell.title = tr("instances.click_copy_password", "点击复制密码");
-        cell.style.cursor = "pointer";
+      if (res && res.has_root_password) {
+        cell.textContent = "已保存";
+        cell.title = "";
+        cell.style.cursor = "";
       } else {
-        detailRootPassword = null;
         renderDetailPasswordInput(cell, instId);
       }
     } catch (err) {
       if (seq !== detailLoadSeq) return;
-      detailRootPassword = null;
-      // 404 = no password saved for this instance; any other failure degrades quietly to "—" so the detail view still works. 404 是没存密码；其他失败静默降级成“—”，不影响详情页。
-      if (err && err.status === 404) {
-        renderDetailPasswordInput(cell, instId);
-      } else {
-        cell.textContent = "—";
-        cell.title = "";
-        cell.style.cursor = "";
-      }
+      // Any failure degrades quietly to the dash so the detail view still works.
+      cell.textContent = "—";
+      cell.title = "";
+      cell.style.cursor = "";
     }
   }
 
@@ -1115,8 +1110,7 @@
         // stored means the button stays hidden, so this is unreachable then.
         // 卡片密码复制：密码只在 cardPasswords（内存，不进 DOM），格子只显示
         // ••••••••；没存密码时按钮是隐藏的，走不到这里。
-        var pw = cardPasswords[instId];
-        if (pw) MBot.copyText(pw, tr("instances.detail_root_password", "初始开机密码"));
+        MBot.toast(tr("instances.password_once_only", "root 密码只在创建时显示一次，请用当时记下的密码登录"), "error");
       }
       else if (act === "edit-password") {
         // Open inline password editing for this card. The draft always starts
@@ -1264,10 +1258,9 @@
     document.getElementById("detail-cpu-btn").addEventListener("click", function () {
       refreshCpuModel();
     });
-    document.getElementById("detail-root-password").addEventListener("click", function () {
-      // Masked password cell: click copies the real password (held in memory only, never rendered in the DOM). 密码格点击复制：复制内存里那份真密码（不进 DOM）。
-      if (detailRootPassword) MBot.copyText(detailRootPassword, tr("instances.detail_root_password", "初始开机密码"));
-    });
+    // S2: the detail password cell shows only the saved state/input; the
+    // password itself is never returned after creation, so there is nothing
+    // to copy. (Old click-to-copy handler removed.)
 
     document.getElementById("bootbackup-del-confirm-btn").addEventListener("click", async function () {
       if (!bootBackupDelTarget) return;

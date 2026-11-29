@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M_Bot 面板 7 个 UI bug 修复的回归测试（2026-11-28 卸盘救机时浏览器实测发现）。
+"""M_Bot 面板 7 个 UI bug 修复的回归测试（2026-01-05 卸盘救机时浏览器实测发现）。
 
 用 tests/dom_harness.js 跑真实的 i18n.js + app.js + 页面脚本（stub
 DOM / fetch），覆盖 bug 1（停止按钮与状态码文案）、bug 2（详情立即
@@ -50,11 +50,11 @@ INSTANCES = [
     {"id": RUNNING_ID, "display-name": "TEST-AMD-01",
      "shape": "VM.Standard.E2.1.Micro", "lifecycle-state": "RUNNING",
      "shape-config": {"ocpus": 1, "memory-in-gbs": 1},
-     "time-created": "2026-11-28T00:00:00.000Z"},
+     "time-created": "2026-01-05T00:00:00.000Z"},
     {"id": STOPPED_ID, "display-name": "TEST-ARM-01",
      "shape": "VM.Standard.A1.Flex", "lifecycle-state": "STOPPED",
      "shape-config": {"ocpus": 1, "memory-in-gbs": 6},
-     "time-created": "2026-11-28T01:00:00.000Z"},
+     "time-created": "2026-01-05T01:00:00.000Z"},
 ]
 
 # The volume record carries ONLY volumeId (no dual-written id): that is
@@ -69,7 +69,7 @@ VOLUME = {"volumeId": VOLUME_ID, "displayName": "TEST-VOL-01",
 BACKUP = {"backupId": BACKUP_ID, "displayName": "TEST-BACKUP-01",
           "bootVolumeId": VOLUME_ID, "sizeInGBs": 50,
           "lifecycleState": "AVAILABLE", "type": "FULL",
-          "timeCreated": "2026-11-28T04:00:00.000Z"}
+          "timeCreated": "2026-01-05T04:00:00.000Z"}
 
 INSTANCE_DETAIL = {
     "instance": {"id": RUNNING_ID, "display-name": "TEST-AMD-01",
@@ -77,7 +77,7 @@ INSTANCE_DETAIL = {
                  "lifecycle-state": "RUNNING",
                  "shape-config": {"ocpus": 1, "memory-in-gbs": 1},
                  "availability-domain": "AD-1",
-                 "time-created": "2026-11-28T00:00:00.000Z"},
+                 "time-created": "2026-01-05T00:00:00.000Z"},
     "cpu_model": None,
     "public_ip": "203.0.113.10",
     "private_ip": "10.0.0.5",
@@ -259,17 +259,28 @@ class TestDetailRootPassword(unittest.TestCase):
                 {"op": "fetchCalls"},
                 {"op": "errors"}]
 
-    def test_detail_shows_masked_password_and_click_copies(self):
+    def test_detail_shows_masked_password_no_copy(self):
+        # S2（2026-01-06 审计）：详情只显示掩码，密码永不进浏览器，
+        # 点击不再复制（无可复制的密码）。
         run = run_scenario({
             "page": "instances",
             "fetch": self._fetch({"ok": True,
-                                  "root_password": "pw-test-123"}),
-            "steps": self._open_detail_steps(),
+                                  "has_root_password": True}),
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 100},
+                      {"op": "tbodyClick", "tbody": "instance-grid",
+                       "act": "detail", "rowId": RUNNING_ID,
+                       "rowAttr": "data-instance-id"},
+                      {"op": "wait", "ms": 150},
+                      {"op": "read", "id": "detail-root-password",
+                       "prop": "textContent"},
+                      {"op": "fetchCalls"},
+                      {"op": "errors"}],
         })
         reads = op_results(run, "read")
-        # Masked by default; the real password is never rendered in the DOM. 默认只显示掩码，真密码不进 DOM。
-        self.assertEqual(reads[0]["value"], "••••••••")
-        self.assertEqual(op_value(run, "copied"), "pw-test-123")
+        # Saved: the cell shows "已保存" (no mask bullets, no password).
+        # 已存时格子显示“已保存”，真密码不进 DOM。
+        self.assertEqual(reads[0]["value"], "已保存")
         # The password endpoint is fetched only for this one instance.
         # 密码接口只为这一台实例拉一次。
         self.assertTrue(fetch_calls(run, "GET", "/password"))
@@ -283,9 +294,8 @@ class TestDetailRootPassword(unittest.TestCase):
         # 文字），用户可直接在这里补填；填了密码才能直连 SSH 和救机。
         run = run_scenario({
             "page": "instances",
-            "fetch": self._fetch({"__status": 404,
-                                  "__body": {"ok": False,
-                                             "error": "该实例未保存初始开机密码"}}),
+            "fetch": self._fetch({"ok": True,
+                                  "has_root_password": False}),
             "steps": [{"op": "domContentLoaded"},
                       {"op": "wait", "ms": 100},
                       {"op": "tbodyClick", "tbody": "instance-grid",
@@ -308,9 +318,7 @@ class TestDetailRootPassword(unittest.TestCase):
         # display; the card list is refreshed too.
         # 在详情输入框里输密码点保存：调同一个密码接口，格子变掩码显示，
         # 卡片列表也刷新。
-        fetch = self._fetch({"__status": 404,
-                             "__body": {"ok": False,
-                                        "error": "该实例未保存初始开机密码"}})
+        fetch = self._fetch({"ok": True, "has_root_password": False})
         fetch["POST /api/instances/" + RUNNING_ID + "/password"] = \
             {"ok": True}
         run = run_scenario({
@@ -332,7 +340,8 @@ class TestDetailRootPassword(unittest.TestCase):
                       {"op": "toasts"},
                       {"op": "errors"}],
         })
-        self.assertEqual(op_value(run, "read"), "••••••••")
+        # S2：保存后格子显示“已保存”（不再是掩码圆点）。
+        self.assertEqual(op_value(run, "read"), "已保存")
         posts = fetch_calls(run, "POST", "/password")
         self.assertEqual(len(posts), 1)
         self.assertEqual(posts[0]["body"]["root_password"], "pw-detail-123")
@@ -350,20 +359,17 @@ class TestCardRootPassword(unittest.TestCase):
             password_response
         return fetch
 
-    def test_card_shows_masked_password_and_copy_button(self):
+    def test_card_shows_masked_password_and_edit_button(self):
+        # S2（2026-01-06 审计）：密码只在创建当次显示一次，之后前端只拿
+        # has_root_password 布尔，不再有复制按钮、密码永不进浏览器。
         run = run_scenario({
             "page": "instances",
             "fetch": self._fetch({"ok": True,
-                                  "root_password": "pw-test-123"}),
+                                  "has_root_password": True}),
             "steps": [{"op": "domContentLoaded"},
                       {"op": "wait", "ms": 600},
                       {"op": "read", "id": "instance-grid",
                        "prop": "innerHTML"},
-                      {"op": "tbodyClick", "tbody": "instance-grid",
-                       "act": "copy-password", "rowId": RUNNING_ID,
-                       "rowAttr": "data-instance-id"},
-                      {"op": "wait", "ms": 50},
-                      {"op": "copied"},
                       {"op": "fetchCalls"},
                       {"op": "errors"}],
         })
@@ -372,13 +378,13 @@ class TestCardRootPassword(unittest.TestCase):
         # 密码行在卡片上（公网 IP 下一行），默认只显示掩码。
         self.assertIn("初始开机密码", grid)
         self.assertIn("••••••••", grid)
-        # The real password is never rendered in the DOM. 真密码不进 DOM。
-        self.assertNotIn("pw-test-123", grid)
+        # No copy button any more: the saved password never leaves the
+        # server after creation. 不再有复制按钮：密码创建后不再离开服务端。
+        self.assertNotIn('data-act="copy-password"', grid)
+        self.assertIn('data-act="edit-password"', grid)
         # Instance name carries an explicit "(view instance details)" link.
         # 实例名后有“（查看实例详情）”。
         self.assertIn("(查看实例详情)", grid)
-        # Copy button copies the stored password. 复制按钮复制存的那份密码。
-        self.assertEqual(op_value(run, "copied"), "pw-test-123")
         # The password endpoint is fetched per visible instance.
         # 密码接口为每台可见实例拉一次。
         self.assertTrue(fetch_calls(run, "GET", "/password"))
@@ -392,9 +398,8 @@ class TestCardRootPassword(unittest.TestCase):
         # 在这里补填；填了密码才能直连 SSH 和救机。
         run = run_scenario({
             "page": "instances",
-            "fetch": self._fetch({"__status": 404,
-                                  "__body": {"ok": False,
-                                             "error": "该实例未保存初始开机密码"}}),
+            "fetch": self._fetch({"ok": True,
+                                  "has_root_password": False}),
             "steps": [{"op": "domContentLoaded"},
                       {"op": "wait", "ms": 600},
                       {"op": "read", "id": "instance-grid",
@@ -416,7 +421,7 @@ class TestCardRootPassword(unittest.TestCase):
         run = run_scenario({
             "page": "instances",
             "fetch": self._fetch({"ok": True,
-                                  "root_password": "pw-test-123"}),
+                                  "has_root_password": True}),
             "steps": [{"op": "domContentLoaded"},
                       {"op": "wait", "ms": 600},
                       {"op": "read", "id": "instance-grid",
@@ -429,9 +434,8 @@ class TestCardRootPassword(unittest.TestCase):
 
         run = run_scenario({
             "page": "instances",
-            "fetch": self._fetch({"__status": 404,
-                                  "__body": {"ok": False,
-                                             "error": "该实例未保存初始开机密码"}}),
+            "fetch": self._fetch({"ok": True,
+                                  "has_root_password": False}),
             "steps": [{"op": "domContentLoaded"},
                       {"op": "wait", "ms": 600},
                       {"op": "read", "id": "instance-grid",
@@ -448,7 +452,7 @@ class TestCardRootPassword(unittest.TestCase):
         run = run_scenario({
             "page": "instances",
             "fetch": self._fetch({"ok": True,
-                                  "root_password": "pw-test-123"}),
+                                  "has_root_password": True}),
             "steps": [{"op": "domContentLoaded"},
                       {"op": "wait", "ms": 600},
                       {"op": "tbodyClick", "tbody": "instance-grid",
@@ -489,9 +493,8 @@ class TestCardRootPassword(unittest.TestCase):
         # 就被拦住，不发 POST。
         run = run_scenario({
             "page": "instances",
-            "fetch": self._fetch({"__status": 404,
-                                  "__body": {"ok": False,
-                                             "error": "该实例未保存初始开机密码"}}),
+            "fetch": self._fetch({"ok": True,
+                                  "has_root_password": False}),
             "steps": [{"op": "domContentLoaded"},
                       {"op": "wait", "ms": 600},
                       {"op": "tbodyClick", "tbody": "instance-grid",
@@ -695,12 +698,12 @@ class TestNormKeepsCpuModel(unittest.TestCase):
                 {"id": RUNNING_ID, "name": "TEST-AMD-7551",
                  "shape": "VM.Standard.E2.1.Micro", "state": "RUNNING",
                  "ocpus": 1, "memoryInGBs": 1, "publicIp": "203.0.113.10",
-                 "timeCreated": "2026-11-28T00:00:00.000Z",
+                 "timeCreated": "2026-01-05T00:00:00.000Z",
                  "cpuModel": "AMD EPYC 7551"},
                 {"id": STOPPED_ID, "name": "TEST-AMD-UNKNOWN",
                  "shape": "VM.Standard.E2.1.Micro", "state": "STOPPED",
                  "ocpus": 1, "memoryInGBs": 1, "publicIp": None,
-                 "timeCreated": "2026-11-28T01:00:00.000Z"},
+                 "timeCreated": "2026-01-05T01:00:00.000Z"},
             ]},
             "GET /api/volumes": {"volumes": []},
         }
@@ -817,6 +820,9 @@ class TestConsoleDirectConnectDoubleClick(unittest.TestCase):
                       {"op": "wait", "ms": 150},
                       {"op": "fireClick", "id": "btn-connect-console"},
                       {"op": "fireClick", "id": "btn-connect-console"},
+                      # CSRF：MBot.api 写请求前先异步取 X-CSRF-Token，POST
+                      # 比点按晚一个微任务；等一等再读 fetchCalls。
+                      {"op": "wait", "ms": 100},
                       {"op": "read", "id": "btn-connect-console",
                        "prop": "disabled"},
                       {"op": "fetchCalls"},
@@ -881,16 +887,18 @@ class TestConsoleAutoLogin(unittest.TestCase):
             "steps": steps,
         })
 
-    def test_auto_login_types_root_and_password(self):
+    def test_auto_login_disabled_no_root_or_password(self):
+        # S2（2026-01-06 审计）：密码创建后不再发给浏览器，串行控制台
+        # 自动登录已停用；即使已存密码，也只发唤醒回车，不自动输 root/密码。
         fetch = {
             "GET /api/instances/" + RUNNING_ID + "/password": {
-                "ok": True, "root_password": "pw-1234",
+                "ok": True, "has_root_password": True,
             },
         }
         run = self._run(fetch, [
             {"op": "domContentLoaded"},
             {"op": "wait", "ms": 150},
-            {"op": "wsReceive", "data": "Debian GNU/Linux 13\r\nlogin: "},
+            {"op": "wsReceive", "data": "Debian GNU/Linux 13\\r\\nlogin: "},
             {"op": "wait", "ms": 50},
             {"op": "wsSends"},
             {"op": "wsReceive", "data": "Password: "},
@@ -899,19 +907,19 @@ class TestConsoleAutoLogin(unittest.TestCase):
             {"op": "errors"},
         ])
         sends = [json.loads(s) for s in op_value(run, "wsSends", 0)]
-        # After the login prompt: root + Enter. 看到 login: 后发 root 回车。
-        self.assertIn({"type": "input", "data": "root\r"}, sends)
+        self.assertNotIn({"type": "input", "data": "root\\r"}, sends)
         sends2 = [json.loads(s) for s in op_value(run, "wsSends", 1)]
-        # After the password prompt: the saved password + Enter.
-        # 看到 Password: 后发保存的密码 + 回车。
-        self.assertIn({"type": "input", "data": "pw-1234\r"}, sends2)
+        # Only the bare getty poke '\r' may appear; no root, no password.
+        # 只允许唤醒回车，不自动输 root/密码。
+        typed = [s for s in sends2
+                 if s.get("type") == "input" and s.get("data") != "\r"]
+        self.assertEqual(typed, [])
         self.assertEqual(op_value(run, "errors"), [])
 
     def test_no_saved_password_types_nothing(self):
         fetch = {
             "GET /api/instances/" + RUNNING_ID + "/password": {
-                "__status": 404,
-                "__body": {"ok": False, "error": "该实例未保存初始开机密码"},
+                "ok": True, "has_root_password": False,
             },
         }
         run = self._run(fetch, [

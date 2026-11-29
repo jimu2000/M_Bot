@@ -612,10 +612,10 @@ class TestCpuModelApi(WebApiTestCase):
     @patch("web.routes.instances._refresh_cpu_models_background")
     @patch("web.routes.instances.load_os_versions",
            return_value={FAKE_INSTANCE: {"version": "Debian 13.7",
-                                         "checked_at": "2026-11-28T00:00:00+00:00"}})
+                                         "checked_at": "2026-01-05T00:00:00+00:00"}})
     @patch("web.routes.instances.load_cpu_models",
            return_value={FAKE_INSTANCE: {"model": "AMD EPYC 7J13",
-                                         "checked_at": "2026-11-24T00:00:00+00:00"}})
+                                         "checked_at": "2026-01-01T00:00:00+00:00"}})
     @patch("web.routes.instances.attach_public_ips_bulk", return_value=[FAKE_IP])
     @patch("web.routes.instances.cached_raw_instances", return_value=FAKE_INSTANCES)
     def test_list_includes_os_version(self, mock_list, mock_ip,
@@ -628,7 +628,7 @@ class TestCpuModelApi(WebApiTestCase):
     @patch("web.routes.instances._refresh_cpu_models_background")
     @patch("web.routes.instances.load_cpu_models",
            return_value={FAKE_INSTANCE: {"model": "AMD EPYC 7J13",
-                                         "checked_at": "2026-11-24T00:00:00+00:00"}})
+                                         "checked_at": "2026-01-01T00:00:00+00:00"}})
     @patch("web.routes.instances.attach_public_ips_bulk", return_value=[FAKE_IP])
     @patch("web.routes.instances.cached_raw_instances", return_value=FAKE_INSTANCES)
     def test_list_includes_cpu_model(self, mock_list, mock_ip,
@@ -758,7 +758,7 @@ class TestCpuModelApi(WebApiTestCase):
 
     @patch("web.routes.instances.load_cpu_models",
            return_value={FAKE_INSTANCE: {"model": "AMD EPYC 7J13",
-                                         "checked_at": "2026-11-28T00:00:00+00:00"},
+                                         "checked_at": "2026-01-05T00:00:00+00:00"},
                          FAKE_INSTANCE_2: {"model": None},
                          "ocid1.instance.oc1..testzzzz": {}})
     def test_cpu_models_endpoint_reads_cache_only(self, mock_load):
@@ -1110,7 +1110,8 @@ class TestCreateAndTasksApi(WebApiTestCase):
         # (InstallNET -pwd), so the DD-reinstalled system logs in with
         # the password the user saw. DD 重装脚本里嵌的是同一份表单密码
         # （InstallNET -pwd），DD 后的系统就用这个密码登录。
-        self.assertIn("-pwd '" + form_password + "'",
+        import shlex
+        self.assertIn("-pwd " + shlex.quote(form_password),
                       kwargs["user_data"])
         # DD init is started with the combined script (security hardening
         # first, then the user's own script; mocked: no real SSH wait
@@ -1135,8 +1136,8 @@ class TestCreateAndTasksApi(WebApiTestCase):
     def test_create_root_password_generated_and_notified(
             self, mock_can, mock_grabber_cls, mock_ip, mock_notify):
         """v1.11.0：默认 root 登录开启时后端生成 UUID 密码，响应带回，
-        Grabber 收到含 chpasswd 的 cloud-init，抢机成功后调双通道通知
-        （通知里带同一份密码）。"""
+        Grabber 收到含 chpasswd 的 cloud-init，抢机成功后调双通道通知。
+        S2：通知里不再带密码明文（密码只存服务端凭据库）。"""
         mock_grabber_cls.return_value.run.return_value = GrabResult(
             instance_id=FAKE_INSTANCE, attempts=1, releases=0,
             elapsed_seconds=5.0)
@@ -1161,7 +1162,9 @@ class TestCreateAndTasksApi(WebApiTestCase):
         args, kwargs = mock_notify.call_args
         self.assertEqual(args[8][0]["name"], "test-instance")
         self.assertEqual(args[8][0]["public_ip"], "203.0.113.10")
-        self.assertEqual(kwargs["root_password"], password)
+        # S2: the notification must NOT carry the root password any more.
+        # S2：通知里绝不能再带 root 密码明文。
+        self.assertIsNone(kwargs["root_password"])
         self.assertTrue(kwargs["ssh_key_set"])
 
     @patch("web.tasks.notify_boot_success",
@@ -1653,7 +1656,7 @@ class TestNotifyGrabSuccess(unittest.TestCase):
         self.addCleanup(self._cred_tmp.cleanup)
         self.registry = MagicMock()
         self.params = {
-            "display_name": "ARM_2026-11-24",
+            "display_name": "ARM_2026-01-01",
             "shape": "VM.Standard.A1.Flex",
             "ocpus": 1, "memory_gb": 6,
             "boot_volume_size_gbs": 47,
@@ -1685,10 +1688,13 @@ class TestNotifyGrabSuccess(unittest.TestCase):
         self.assertEqual(args[3], "首尔")
         self.assertEqual(args[4], "VM.Standard.A1.Flex")
         self.assertEqual(args[7], 47)
-        self.assertEqual(args[8][0]["name"], "ARM_2026-11-24")
+        self.assertEqual(args[8][0]["name"], "ARM_2026-01-01")
         self.assertEqual(args[8][0]["public_ip"], FAKE_IP)
         self.assertEqual(args[8][0]["attempts"], 2)
-        self.assertEqual(kwargs["root_password"], self.notify["root_password"])
+        # S2: the boot-success notification must NOT carry the root
+        # password (it is only saved to the server-side credential store).
+        # S2：开机成功通知里绝不能带 root 密码明文（只存服务端凭据库）。
+        self.assertIsNone(kwargs["root_password"])
         self.assertEqual(kwargs["region_code"], "ap-seoul-1")
         self.assertTrue(kwargs["ssh_key_set"])
         dual.assert_not_called()
@@ -1732,7 +1738,7 @@ class TestNotifyGrabSuccess(unittest.TestCase):
         self.assertIsNone(notify_fn.call_args[0][8][0]["public_ip"])
         followup.assert_called_once()
         args = followup.call_args[0]
-        self.assertEqual(args[1], "ARM_2026-11-24")
+        self.assertEqual(args[1], "ARM_2026-01-01")
         self.assertEqual(args[2], "T")
         self.assertEqual(args[3], 654321)
         with patch.object(tasks_mod, "get_public_ip",

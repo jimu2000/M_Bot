@@ -24,7 +24,7 @@ async handler 在 tgbot/handlers_extra.py 里（boot_form_callback 等），
   ipv6: bool（默认 False）
   script: None | {"name": str, "content": str}
 
-实例名（用户 2026-11-24 定）：E2（AMD 免费）-> AMD_YYYY-MM-DD，
+实例名（用户 2026-01-01 定）：E2（AMD 免费）-> AMD_YYYY-MM-DD，
 A1（ARM）-> ARM_YYYY-MM-DD（北京时间日期）；其他形状沿用旧格式。
 表单顶部有一键开机（默认 AMD）按钮（bf:oneclick:amd），点后进确认页。
 
@@ -190,7 +190,7 @@ def new_form():
     }
 
 
-# User's preferred boot defaults (set 2026-11-28, from the user's screenshot of the boot form): delay 20s, IPv6 on, DD reinstall on. These apply only to the interactive boot form and the one-click boot; new_form() stays neutral (DD off, IPv6 off, no delay) so presets and the grabber are unaffected. 用户偏好的开机默认值（2026-11-28，用户开机表单截图定）：延迟 20 秒、IPv6 开、DD 重装开。只用于交互式开机表单与一键开机；new_form() 保持中性（DD 关、IPv6 关、无延迟），不影响预设与抢机。
+# User's preferred boot defaults (set 2026-01-05, from the user's screenshot of the boot form): delay 20s, IPv6 on, DD reinstall on. These apply only to the interactive boot form and the one-click boot; new_form() stays neutral (DD off, IPv6 off, no delay) so presets and the grabber are unaffected. 用户偏好的开机默认值（2026-01-05，用户开机表单截图定）：延迟 20 秒、IPv6 开、DD 重装开。只用于交互式开机表单与一键开机；new_form() 保持中性（DD 关、IPv6 关、无延迟），不影响预设与抢机。
 USER_BOOT_DEFAULTS = {"delays": [20], "ipv6": True, "dd": True}
 
 
@@ -440,7 +440,7 @@ def deploy_region_mismatch(deploy, region, profile=None):
 
     get_deploy_defaults 对没有 region plan 的账号+区域会回落到主区
     （新加坡）默认值；直接拿它去别的区开机，OCI 会报
-    CannotParseRequest（2026-11-24 用户在 ACCOUNT2/ACCOUNT3 上
+    CannotParseRequest（2026-01-01 用户在 ACCOUNT2/ACCOUNT3 上
     一键开机实测复现）。开机入口必须先调这个拦住。
     """
     if not region:
@@ -524,7 +524,7 @@ def validate_form(form, deploy=None, region=None, profile=None):
 
 
 def generate_display_name(shape, ocpus, memory_gb, now=None):
-    """生成实例显示名（用户 2026-11-24 定：免费实例按类型 + 北京时间日期）。
+    """生成实例显示名（用户 2026-01-01 定：免费实例按类型 + 北京时间日期）。
 
     E2（AMD 免费）-> AMD_YYYY-MM-DD；A1（ARM）-> ARM_YYYY-MM-DD；
     其他形状沿用旧格式 bot-<短名>-<核>c<内存>g-<UTC 时间戳>。
@@ -652,13 +652,23 @@ def generate_root_password():
     固定密码优先：环境变量 MBOT_FIXED_ROOT_PASSWORD 非空时直接用它
     （用户自定、所有新机共用，记一个就行；存在安装目录的
     .rbot-clone.env 里，600 权限，面板不存、不读、不展示，
-    面板被入侵也拿不到它）。未设置时回落到 UUID4 的 32 位十六进制。
+    面板被入侵也拿不到它）。固定密码过弱（短于 12 位、字符集不合
+    格、或不同时含字母与数字）时抛 ValueError 拒绝创建——弱密码
+    绝不能用来开新机（校验见 instance_credentials.
+    validate_root_password_strength）。未设置时回落到 UUID4 的
+    32 位十六进制。
 
     UUID 只含 [0-9a-f]，可直接放进 cloud-init 的 chpasswd 块标量里，
     不用转义；128 位熵。每次调用生成一个全新的 UUID。
     """
     fixed = os.environ.get("MBOT_FIXED_ROOT_PASSWORD", "").strip()
     if fixed:
+        from tgbot.instance_credentials import \
+            validate_root_password_strength
+        ok, reason = validate_root_password_strength(fixed)
+        if not ok:
+            raise ValueError(f"MBOT_FIXED_ROOT_PASSWORD 过弱：{reason}，"
+                             "请换一个更强的固定密码后再开机")
         return fixed
     return uuid.uuid4().hex
 
@@ -693,7 +703,7 @@ def build_user_data(root_password=None, startup_script=None, dd=False):
     脚本本身已是 #cloud-config 时不能与 root 密码共存（两份
     cloud-config 无法合并），抛 ValueError。
 
-    有 root 密码时还必须加两样（2026-11-24 实测：Ubuntu 24.04 镜像
+    有 root 密码时还必须加两样（2026-01-01 实测：Ubuntu 24.04 镜像
     默认 disable_root: true，root 的 key 会被加强制命令，只能看到
     "Please login as the user ubuntu"；且 PermitRootLogin 默认
     prohibit-password，密码也登不进）：
@@ -1023,12 +1033,12 @@ def fmt_boot_form_summary(preset, ok, reason, lang="zh"):
     if preset.get("root_login"):
         lines.append(bot_i18n.t(lang, "boot.label_root") + "："
                      + bot_i18n.t(lang, "common.on"))
-        password = preset.get("root_password")
-        if password:
+        # 确认页摘要不印密码明文：只说“已生成”，密码只在点“确定开机”
+        # 后由 boot_go_callback 一次性展示一次（并提示登录后轮换）。
+        if preset.get("root_password"):
             lines.append(bot_i18n.t(lang, "boot.summary_root_password"))
-            lines.append(password)
-            lines.append(bot_i18n.t(lang,
-                                    "boot.summary_root_password_note"))
+            lines.append(bot_i18n.t(
+                lang, "boot.summary_root_password_generated"))
     else:
         lines.append(bot_i18n.t(lang, "boot.label_root") + "："
                      + bot_i18n.t(lang, "common.off"))

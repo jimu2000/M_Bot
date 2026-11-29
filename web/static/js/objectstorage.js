@@ -110,10 +110,12 @@
     var formData = new FormData();
     formData.append("file", file);
     if (objectName) formData.append("name", objectName);
+    var csrf = await MBot.csrfToken();
     var res = await fetch("/api/objectstorage/buckets/" + encodeURIComponent(bucketName) + "/objects", {
       method: "POST",
       credentials: "same-origin",
       body: formData,
+      headers: csrf ? { "X-CSRF-Token": csrf } : {},
     });
     var data = null;
     try { data = await res.json(); } catch (e) { /* 忽略解析失败 */ }
