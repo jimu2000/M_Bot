@@ -9,6 +9,9 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [Unreleased]
 
+## [2.26.2] - 2026-11-29
+- Serial console key default unified: `get_serial_console` in `oci/instance.py` and `_console_private_key_path` in `web/ssh.py` now both default to `~/.ssh/id_rsa.pub` (RSA), matching `oci/console.py`. The two previously defaulted to `id_ed25519.pub`, inconsistent with console.py's RSA requirement: a connection registered with RSA would then be opened with an Ed25519 private key and fail with 401 (already hot-fixed on .160 by pointing `MBOT_CONSOLE_SSH_KEY_FILE` at the console RSA key). New `TestConsoleKeyDefault` regression test (all three defaults must be id_rsa.pub).
+
 ## [2.26.1] - 2026-11-29
 - Password cell now has the input built in: for instances with no saved password, the card and the detail modal no longer show just the "Fill in the password to SSH directly" text — the cell itself is an input + Save button (placeholder "Enter the initial boot password"), no extra click on the edit button. The saved password enables one-click SSH and rescue. Cards with a saved password still show •••••••• + copy/edit, entering edit mode only after clicking edit; an empty password is rejected in the UI and no request is sent. Saving uses the same `POST /api/instances/{id}/password` endpoint, and both the card and the detail switch to the masked display once saved; the real password never enters the DOM.
 

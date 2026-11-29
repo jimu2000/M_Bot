@@ -9,6 +9,9 @@
 
 ## [Unreleased]
 
+## [2.26.2] - 2026-11-29
+- 串行控制台密钥默认值统一：`oci/instance.py` 的 `get_serial_console` 与 `web/ssh.py` 的 `_console_private_key_path` 默认都改走 `~/.ssh/id_rsa.pub`（RSA），与 `oci/console.py` 一致。以前这两处默认走 `id_ed25519.pub`，与 console.py 要求 RSA 不一致：连接用 RSA 注册、连接时却拿 Ed25519 私钥，报 401 认证失败（.160 上已用 `MBOT_CONSOLE_SSH_KEY_FILE` 指向 console_rsa 临时修好）。新增 `TestConsoleKeyDefault` 回归测试（三处默认值必须都是 id_rsa.pub）。
+
 ## [2.26.1] - 2026-11-29
 - 密码格直接带输入框：没存密码的实例，卡片与详情弹窗不再只显示“填写密码可以直连 SSH”文字，格子里直接就是输入框 + 保存按钮（占位“输入初始开机密码”），不用先点 ✎。填了密码才能直连 SSH 和救机。已存密码的卡片仍显示 •••••••• + 复制/✎，点 ✎ 才进编辑态；空密码前端拦截、不发请求。保存走同一个 `POST /api/instances/{id}/password` 接口，存好后卡片与详情都变掩码显示；真密码永不进 DOM。
 

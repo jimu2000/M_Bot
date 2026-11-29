@@ -402,14 +402,17 @@ def get_serial_console(cli, instance_id, ssh_public_key_file=None,
 
     ssh_public_key_file：串行控制台登录用的 SSH 公钥文件（OCI CLI
     必填参数 --ssh-public-key-file，缺了报 Missing option）。
-    不传时依次取环境变量 MBOT_CONSOLE_SSH_KEY_FILE、~/.ssh/id_ed25519.pub；
+    不传时依次取环境变量 MBOT_CONSOLE_SSH_KEY_FILE、~/.ssh/id_rsa.pub；
     都没有时抛 ValueError（调用方应提示用户先配置）。
+    注意：串行控制台只接受 RSA 密钥（OCI 拒 Ed25519），默认走 id_rsa.pub
+    与 oci/console.py、web/ssh.py 保持一致；以前这里默认 id_ed25519.pub，
+    与另两处不一致，注册用的密钥和连接时用的密钥会对不上（401）。
     compartment_id：列出已有连接用的 compartment；不传时先查实例
     详情取它的 compartment-id，查不到时跳过复用、直接 create（旧行为）。
     """
     key_file = (ssh_public_key_file
                 or os.environ.get("MBOT_CONSOLE_SSH_KEY_FILE")
-                or os.path.expanduser("~/.ssh/id_ed25519.pub"))
+                or os.path.expanduser("~/.ssh/id_rsa.pub"))
     if not os.path.isfile(key_file):
         raise ValueError(
             f"串行控制台需要 SSH 公钥文件，未找到：{key_file}。"

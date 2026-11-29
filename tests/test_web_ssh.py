@@ -645,6 +645,68 @@ class TestParseConsoleConnectionString(unittest.TestCase):
             parse_console_connection_string("")
 
 
+class TestConsoleKeyDefault(unittest.TestCase):
+    """串行控制台密钥默认值三处一致（回归 2026-11-29 的 401）：
+
+    注册连接用的公钥（oci/instance.py get_serial_console）、建连接
+    时校验的公钥（oci/console.py resolve_console_key_file）、连接时
+    用的私钥（web/ssh.py _console_private_key_path）默认都要走
+    ~/.ssh/id_rsa.pub（RSA，OCI 只接受 RSA）。以前 instance.py 与
+    ssh.py 默认走 id_ed25519.pub，与 console.py 不一致：连接用 RSA
+    注册、连接时却拿 Ed25519 私钥，认证失败报 401。
+    """
+
+    def test_private_key_path_defaults_to_rsa(self):
+        from web.ssh import _console_private_key_path
+        with tempfile.TemporaryDirectory() as home:
+            # Fake HOME with only an RSA key pair; no id_ed25519 at all.
+            # 临时 HOME 里只放 RSA 密钥对，根本没有 id_ed25519。
+            ssh_dir = os.path.join(home, ".ssh")
+            os.makedirs(ssh_dir)
+            rsa_pub = os.path.join(ssh_dir, "id_rsa.pub")
+            rsa_priv = os.path.join(ssh_dir, "id_rsa")
+            with open(rsa_pub, "w") as f:
+                f.write("ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCTest\n")
+            with open(rsa_priv, "w") as f:
+                f.write("fake-rsa-private-key")
+            with patch.dict(os.environ, {"HOME": home}, clear=False):
+                os.environ.pop("MBOT_CONSOLE_SSH_KEY_FILE", None)
+                self.assertEqual(_console_private_key_path(), rsa_priv)
+
+    def test_private_key_path_prefers_env_var(self):
+        from web.ssh import _console_private_key_path
+        with tempfile.TemporaryDirectory() as home:
+            custom_pub = os.path.join(home, "console_rsa.pub")
+            custom_priv = os.path.join(home, "console_rsa")
+            with open(custom_pub, "w") as f:
+                f.write("ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCTest\n")
+            with open(custom_priv, "w") as f:
+                f.write("fake-rsa-private-key")
+            with patch.dict(os.environ, {
+                    "MBOT_CONSOLE_SSH_KEY_FILE": custom_pub}):
+                self.assertEqual(_console_private_key_path(), custom_priv)
+
+    def test_all_three_defaults_use_rsa(self):
+        # Source-level regression check: the three default key paths must
+        # all be id_rsa.pub (not id_ed25519.pub). Only the expanduser
+        # default-resolution lines count; historical notes mentioning the
+        # old default are fine. 源码级回归检查：三处默认密钥路径必须
+        # 都是 id_rsa.pub（不是 id_ed25519.pub）。只看 expanduser
+        # 默认解析那几行，提到旧默认值的历史注释不算。
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for rel in ("oci/instance.py", "oci/console.py", "web/ssh.py"):
+            with open(os.path.join(root, rel), encoding="utf-8") as f:
+                src = f.read()
+            defaults = [ln for ln in src.splitlines()
+                        if "expanduser" in ln and (".pub" in ln)]
+            self.assertTrue(
+                defaults, f"{rel}: no expanduser default key line found")
+            for ln in defaults:
+                self.assertIn("id_rsa.pub", ln, f"{rel}: {ln.strip()}")
+                self.assertNotIn("id_ed25519.pub", ln,
+                                 f"{rel}: {ln.strip()}")
+
+
 class TestConnectConsole(_AuthPatchedTestCase):
     """POST /api/ssh/connect-console：串行控制台直连。"""
 

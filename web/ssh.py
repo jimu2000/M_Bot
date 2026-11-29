@@ -861,13 +861,16 @@ def _console_private_key_path():
     """串行控制台登录用的私钥路径（服务端文件）。
 
     注册连接时用的公钥由环境变量 MBOT_CONSOLE_SSH_KEY_FILE 指定，
-    没设时走 ~/.ssh/id_ed25519.pub（与 oci/instance.py 的
-    get_serial_console 同一套解析）；私钥是公钥路径去掉 .pub 后缀。
+    没设时走 ~/.ssh/id_rsa.pub（与 oci/instance.py 的
+    get_serial_console、oci/console.py 同一套解析；串行控制台只接受
+    RSA，默认走 id_rsa.pub。以前这里默认 id_ed25519.pub，与 console.py
+    不一致，注册用的密钥和连接时用的密钥会对不上而报 401）；私钥是
+    公钥路径去掉 .pub 后缀。
     文件不存在时返回 None——此时 paramiko 走默认查找（ssh-agent 与
     ~/.ssh/id_rsa、id_ed25519 等），与直接跑连接命令的行为一致。
     """
     pub = os.environ.get("MBOT_CONSOLE_SSH_KEY_FILE") or \
-        os.path.expanduser("~/.ssh/id_ed25519.pub")
+        os.path.expanduser("~/.ssh/id_rsa.pub")
     private = pub[:-4] if pub.endswith(".pub") else pub
     return private if os.path.isfile(private) else None
 
