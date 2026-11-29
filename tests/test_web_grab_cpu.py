@@ -34,7 +34,7 @@ class TestRunGrabberCpuFilter(unittest.TestCase):
         self.addCleanup(self._cred_patch.stop)
         self.addCleanup(self._cred_tmp.cleanup)
         self.params = {
-            "display_name": "AMD_2026-01-02",
+            "display_name": "AMD_2026-11-25",
             "shape": "VM.Standard.E2.1.Micro",
             "availability_domain": "AD-1", "image_id": "img",
             "subnet_id": "subnet", "ocpus": 1, "memory_gb": 1,

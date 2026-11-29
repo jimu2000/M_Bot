@@ -10,15 +10,22 @@
 
 本模块是同步逻辑（OCI CLI 调用），定时任务在
 tgbot/handlers_extra.billing_check_job 里，经 run_sync 调用。
-NEVER_STOP_NAMES 是工作服务器的保护名单：即使分类误判也不停。
+NEVER_STOP_OCIDS 是工作服务器的保护名单（按实例 OCID）：
+即使分类误判也不停。NEVER_STOP_NAMES 是旧的显示名名单，只作
+兼容提示：名字命中时记 warning 提醒改配 OCID，仍按旧逻辑
+跳过不停（显示名可改名、不可靠，不能当唯一保护依据）。
 """
 
 import json
+import logging
 import os
 from datetime import datetime, timezone
 
 from tgbot import config as bot_config
+from tgbot._secure_io import atomic_write_json, ensure_dir_mode
 from oci.instance import list_instances, stop_instance
+
+logger = logging.getLogger(__name__)
 
 BILLING_STATE_FILE = os.path.join(bot_config.DATA_DIR,
                                   "billing_state.json")
@@ -27,11 +34,35 @@ FREE_SHAPES = {"VM.Standard.A1.Flex", "VM.Standard.E2.1.Micro"}
 A1_OCPU_LIMIT = 4
 A1_MEM_LIMIT = 24
 E2_COUNT_LIMIT = 2
-# 工作服务器：即使分类误判也绝不停（新旧名字都留着，防改名）。
+# 工作服务器保护名单（按实例 OCID，部署时填真实 OCID）：
+# 即使分类误判也绝不停。显示名会改名、不可靠，只作兼容。
+NEVER_STOP_OCIDS = set()
+# 旧的显示名保护名单（兼容）：名字命中时仍跳过不停，但记 warning
+# 提醒改配 OCID（显示名不是稳定标识）。
 NEVER_STOP_NAMES = {
-    # 填你自己的工作服务器实例名（显示名），即使分类误判也绝不停。
-    # 例："my-main-server",
+    "2026-11-12 02:26",
+    "2026-11-12 03:48",
+    "instance-20261111-1825",
+    "instance-20261111-1947",
+    "instance-20261119-1109",
+    "26-11-14 13:55",
 }
+
+
+def is_protected_instance(inst):
+    """实例是否在保护名单里：OCID 命中即保护；显示名命中也保护，
+    但记 warning 提醒改配 OCID（显示名不可靠）。"""
+    if not isinstance(inst, dict):
+        return False
+    if inst.get("id") in NEVER_STOP_OCIDS:
+        return True
+    name = inst.get("display-name")
+    if name in NEVER_STOP_NAMES:
+        logger.warning("付费实例「%s」靠显示名命中保护名单，显示名"
+                       "不可靠，请改配实例 OCID 到 NEVER_STOP_OCIDS",
+                       name)
+        return True
+    return False
 
 
 def month_bounds(now=None):
@@ -132,7 +163,7 @@ def check_account_billing(profile, now=None):
                 e2_count += 1
             elif inst.get("shape") not in FREE_SHAPES:
                 paid_found.append(rec)
-                if inst.get("display-name") in NEVER_STOP_NAMES:
+                if is_protected_instance(inst):
                     continue
                 try:
                     stop_instance(region_cli, inst["id"])
@@ -179,13 +210,12 @@ def load_billing_state(path=None):
 
 
 def save_billing_state(state, path=None):
-    """写费用状态（只记各账号本月费用与检查时间）。"""
+    """写费用状态（只记各账号本月费用与检查时间；原子写盘，0600）。"""
     path = path or BILLING_STATE_FILE
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(state, f, ensure_ascii=False, indent=2)
+        ensure_dir_mode(parent)
+    atomic_write_json(path, state, mode=0o600)
     return state
 
 

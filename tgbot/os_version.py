@@ -30,6 +30,7 @@ import threading
 from datetime import datetime, timezone
 
 from tgbot import config as bot_config
+from tgbot._secure_io import atomic_write_json
 
 # ================= 配置区（改这里） =================
 # OS version cache file (same directory as bark.json / cpu_models.json). 系统版本缓存文件（与 bark.json / cpu_models.json 同目录）。
@@ -191,14 +192,7 @@ def save_os_version(instance_id, version):
             "version": version,
             "checked_at": datetime.now(timezone.utc).isoformat(),
         }
-        parent = os.path.dirname(OS_VERSIONS_FILE)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        tmp = OS_VERSIONS_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, OS_VERSIONS_FILE)
+        atomic_write_json(OS_VERSIONS_FILE, data)
 
 
 def delete_os_version(instance_id):
@@ -214,11 +208,7 @@ def delete_os_version(instance_id):
         if not isinstance(data, dict) or instance_id not in data:
             return
         del data[instance_id]
-        tmp = OS_VERSIONS_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, OS_VERSIONS_FILE)
+        atomic_write_json(OS_VERSIONS_FILE, data)
 
 
 def prune_os_versions(known_ids):
@@ -237,11 +227,7 @@ def prune_os_versions(known_ids):
         pruned = {k: v for k, v in data.items() if k in known}
         if len(pruned) == len(data):
             return
-        tmp = OS_VERSIONS_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(pruned, f, ensure_ascii=False, indent=2)
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, OS_VERSIONS_FILE)
+        atomic_write_json(OS_VERSIONS_FILE, pruned)
 
 
 def fetch_os_version(host, run_command, timeout=OS_FETCH_TIMEOUT):

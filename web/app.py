@@ -27,6 +27,132 @@ from starlette.datastructures import MutableHeaders
 from web import config
 from web import demo_data
 from web.auth import SESSIONS
+from web.security import verify_csrf_token
+
+# 演示模式下 demo 用户禁止访问的路由前缀（全部方法：这些路由没有
+# 模拟数据分支，会读/写真实状态，见 S1）。
+# 演示写保护范围说明：实例/卷/备份/任务/创建/配额/云报告/账号列表等
+# 路由有完整的模拟数据分支（demo_data.fake_success），演示站靠它们
+# 做可点击演示，保留假成功；下面列出的是审计清单点名的敏感/非模拟
+# 路由——演示访客只能看模拟数据，这些路由的 GET 也会返回真实配置
+# （保存的主机、DNS 记录、GFW 配置、IAM 用户、抢机计划等），所以
+# 全部方法一律 403，不只禁写接口。/api/auth/telegram 与
+# /api/auth/change-password 也禁：前者会发真实 Telegram 消息，
+# 后者改的是真实管理员密码。
+DEMO_BLOCKED_PREFIXES = (
+    "/api/ssh", "/api/sftp", "/api/monitor", "/api/email",
+    "/api/hosts", "/api/bark", "/api/dns", "/api/gfw", "/api/settings",
+    "/api/iam", "/api/batch", "/api/rescue", "/api/objectstorage",
+    "/api/cert", "/api/inspect-schedules", "/api/inspect-reports",
+    "/api/plans", "/api/term-favorites",
+    "/api/system", "/api/auth/telegram", "/api/auth/change-password",
+)
+# 演示模式下 demo 用户禁止写操作（POST/PUT/PATCH/DELETE）的路由前缀。
+# 只剩 /api/profiles：它的 GET 列表有模拟数据分支（演示站要展示
+# 三个模拟账号），但增删改/私钥补传改的是真实 OCI 配置，路由层
+# 自身也拦（见 web/routes/profiles.py _demo_blocked），这里再加
+# 一道中间件 403（测试以 403 为准）。
+DEMO_WRITE_BLOCKED_PREFIXES = (
+    "/api/profiles",
+)
+
+# CSRF 校验豁免路径：登录本身还没有会话（token 无从绑定），
+# Telegram 登录同理；其余 /api/* 写接口一律校验。
+_CSRF_EXEMPT_PATHS = (
+    "/api/auth/login",
+    "/api/auth/telegram/send-code",
+    "/api/auth/telegram/verify",
+    "/api/auth/telegram/magic-login",
+)
+_WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
+
+
+def _is_demo_blocked_path(path, method):
+    """演示模式下 demo 用户是否禁止访问该路径/方法。"""
+    for prefix in DEMO_BLOCKED_PREFIXES:
+        if path == prefix or path.startswith(prefix + "/"):
+            return True
+    if method in _WRITE_METHODS:
+        for prefix in DEMO_WRITE_BLOCKED_PREFIXES:
+            if path == prefix or path.startswith(prefix + "/"):
+                return True
+    return False
+
+
+def _security_headers(response):
+    """安全响应头（CSP 等）。
+
+    CSP 以 default-src 'self' 打底；'unsafe-inline' 是现有页面内联
+    脚本的过渡保留（全站页面大量内联 <script>，收紧需前端重构，
+    不在本批做）；cdn.jsdelivr.net 只放行终端页的 xterm.js；
+    Clarity（www.clarity.ms / *.clarity.ms）与 Matomo 只在配置了
+    对应 ID/地址时才放行（见 config.CLARITY_ID / MATOMO_URL）。
+    """
+    script_src = ["'self'", "'unsafe-inline'",
+                  "https://cdn.jsdelivr.net",
+                  "https://www.clarity.ms", "https://*.clarity.ms"]
+    connect_src = ["'self'"]
+    if config.MATOMO_URL:
+        matomo_host = config.MATOMO_URL.rstrip("/")
+        script_src.append(matomo_host)
+        connect_src.append(matomo_host)
+    csp = (
+        "default-src 'self'; "
+        f"script-src {' '.join(script_src)}; "
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "img-src 'self' data: https:; "
+        f"connect-src {' '.join(connect_src)}; "
+        "font-src 'self'; object-src 'none'; base-uri 'self'; "
+        "frame-ancestors 'none'")
+    response.headers["Content-Security-Policy"] = csp
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+def _csrf_check(request):
+    """CSRF 校验：返回 None 表示通过，否则返回错误响应体（dict）。
+
+    规则（2026-01-06 审计）：
+      - 只对 /api/* 的写方法校验；登录/Telegram 登录豁免（无会话可绑）。
+      - 带 Origin/Referer 的请求（浏览器）：跨站直接 403；同站须带
+        与会话绑定的 X-CSRF-Token（一次性含义：token 随会话走，会话
+        吊销/改密即失效；前端 MBot.api 自动附带，见 static/js/app.js）。
+      - 不带 Origin/Referer 的请求（curl / API 客户端 / 单元测试）：
+        放行——它们不带浏览器自动附带的 cookie，CSRF 攻击面不存在。
+    """
+    path = request.url.path
+    if not path.startswith("/api/"):
+        return None
+    if request.method not in _WRITE_METHODS:
+        return None
+    if any(path == p or path.startswith(p + "/")
+           for p in _CSRF_EXEMPT_PATHS):
+        return None
+    origin = (request.headers.get("origin") or "").strip()
+    referer = (request.headers.get("referer") or "").strip()
+    if not origin and not referer:
+        return None
+    from urllib.parse import urlparse
+
+    expected_netloc = request.url.netloc
+    for value in (origin, referer):
+        if not value:
+            continue
+        if urlparse(value).netloc != expected_netloc:
+            return {"status_code": 403,
+                    "content": {"ok": False,
+                                "error": "跨站请求已拒绝",
+                                "code": "csrf_origin"}}
+    session_token = request.cookies.get(config.SESSION_COOKIE)
+    csrf_token = request.headers.get("x-csrf-token") or ""
+    if not verify_csrf_token(session_token, csrf_token):
+        return {"status_code": 403,
+                "content": {"ok": False,
+                            "error": "缺少有效的 CSRF token，请刷新页面重试",
+                            "code": "csrf_token"}}
+    return None
 from web.routes import auth as auth_routes
 from web.routes import batch as batch_routes
 from web.routes import boot_backups as boot_backups_routes
@@ -208,6 +334,23 @@ def create_app():
                 cookies[config.SESSION_COOKIE] = auto_token
                 headers["cookie"] = "; ".join(
                     f"{name}={value}" for name, value in cookies.items())
+        # S1 演示隔离：演示模式下 demo 用户只读。无有效会话的匿名请求
+        # 在演示模式下会被上面自动建成 demo 会话（auto_token 非空），
+        # 与已登录的 demo 用户同等处理；真实管理员不受影响。
+        if config.DEMO_MODE:
+            demo_user = auto_token is not None
+            if not demo_user:
+                token = request.cookies.get(config.SESSION_COOKIE)
+                demo_user = (SESSIONS.get(token)
+                             == demo_data.DEMO_USERNAME)
+            if demo_user and _is_demo_blocked_path(
+                    request.url.path, request.method):
+                return JSONResponse(
+                    status_code=403,
+                    content={"ok": False,
+                             "error": "演示模式为只读："
+                                      "演示用户不能执行该操作",
+                             "code": "demo_read_only"})
         response = await call_next(request)
         if (auto_token is not None
                 and not _response_sets_session_cookie(response)):
@@ -218,6 +361,18 @@ def create_app():
                 samesite="lax", path="/",
                 max_age=int(config.SESSION_EXPIRE_HOURS * 3600))
         return response
+
+    # 安全头 + CSRF 中间件（在演示中间件之后注册；CSRF 校验只读
+    # 请求自带的会话 cookie，不依赖自动登录改写的 Cookie 头）。
+    @app.middleware("http")
+    async def _security_middleware(request, call_next):
+        failure = _csrf_check(request)
+        if failure is not None:
+            return _security_headers(JSONResponse(
+                status_code=failure["status_code"],
+                content=failure["content"]))
+        response = await call_next(request)
+        return _security_headers(response)
 
     app.include_router(auth_routes.router)
     app.include_router(system_routes.router)

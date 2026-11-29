@@ -130,7 +130,7 @@ class TestCheckAccountBilling(unittest.TestCase):
     def test_free_shapes_only_no_stop(self):
         insts = self._instances(
             ("web-server-1", "VM.Standard.A1.Flex", "RUNNING", 1, 6),
-            ("AMD_2026-01-01", "VM.Standard.E2.1.Micro", "RUNNING", 1, 1),
+            ("AMD_2026-11-24", "VM.Standard.E2.1.Micro", "RUNNING", 1, 1),
             ("old", "VM.Standard.A1.Flex", "STOPPED", 2, 12),
         )
         with patch.object(bill, "list_instances", return_value=insts), \
@@ -224,7 +224,7 @@ class TestBillingState(unittest.TestCase):
             path = os.path.join(tmp, "billing_state.json")
             self.assertEqual(bill.load_billing_state(path), {})
             state = {"DEFAULT": {"mtd_cost": 13.46,
-                                 "checked_at": "2026-01-01T00:00:00Z"}}
+                                 "checked_at": "2026-11-24T00:00:00Z"}}
             bill.save_billing_state(state, path)
             self.assertEqual(bill.load_billing_state(path), state)
             with open(path, "w", encoding="utf-8") as f:

@@ -168,7 +168,7 @@ class TestBootBackupKeyboard(unittest.TestCase):
 
 
 class TestMenuPageSize(unittest.TestCase):
-    """菜单每页 22 项（用户要求 2026-01-01：每页加两行，第一页到 23 号）。"""
+    """菜单每页 22 项（用户要求 2026-11-24：每页加两行，第一页到 23 号）。"""
 
     def test_page_size_is_22(self):
         self.assertEqual(MENU_PAGE_SIZE, 22)

@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 from web import config
 from web.deps import error_response, get_current_user
+from web.security import atomic_write_json
 
 router = APIRouter()
 
@@ -52,10 +53,9 @@ def _load_hosts():
 
 
 def _save_hosts(hosts):
-    """把主机列表写回 hosts.json。"""
-    os.makedirs(config.DATA_DIR, exist_ok=True)
-    with open(_hosts_file(), "w", encoding="utf-8") as f:
-        json.dump(hosts, f, ensure_ascii=False, indent=2)
+    """把主机列表写回 hosts.json（flock + 临时文件 + os.replace + 0600，
+    见 web/security.py atomic_write_json）。"""
+    atomic_write_json(_hosts_file(), hosts)
 
 
 def _clean_host_data(data):

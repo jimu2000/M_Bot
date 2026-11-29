@@ -24,6 +24,7 @@ import threading
 from datetime import datetime, timezone
 
 from tgbot import config as bot_config
+from tgbot._secure_io import atomic_write_json
 
 # ================= 配置区（改这里） =================
 # CPU model cache file (same directory as bark.json / region_plans.json). CPU 型号缓存文件（与 bark.json / region_plans.json 同目录）。
@@ -115,15 +116,7 @@ def save_cpu_model(instance_id, model):
             "model": model,
             "checked_at": datetime.now(timezone.utc).isoformat(),
         }
-        parent = os.path.dirname(CPU_MODELS_FILE)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        with open(CPU_MODELS_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-    try:
-        os.chmod(CPU_MODELS_FILE, 0o600)
-    except OSError:
-        pass
+        atomic_write_json(CPU_MODELS_FILE, data)
 
 
 def delete_cpu_model(instance_id):
@@ -139,12 +132,7 @@ def delete_cpu_model(instance_id):
         if not isinstance(data, dict) or instance_id not in data:
             return
         del data[instance_id]
-        with open(CPU_MODELS_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-    try:
-        os.chmod(CPU_MODELS_FILE, 0o600)
-    except OSError:
-        pass
+        atomic_write_json(CPU_MODELS_FILE, data)
 
 
 def prune_cpu_models(keep_ids):
@@ -166,12 +154,7 @@ def prune_cpu_models(keep_ids):
             return 0
         for key in stale:
             del data[key]
-        with open(CPU_MODELS_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-    try:
-        os.chmod(CPU_MODELS_FILE, 0o600)
-    except OSError:
-        pass
+        atomic_write_json(CPU_MODELS_FILE, data)
     return len(stale)
 
 

@@ -21,6 +21,14 @@ from oci.grabber import GrabResult
 
 class TestSendTelegramMessage(unittest.TestCase):
 
+    def setUp(self):
+        # Real-send tests: allow the chat ids used below (the notify
+        # entry points refuse chat ids outside ALLOWED_USER_IDS).
+        self._allow = patch.object(notify_mod, "ALLOWED_USER_IDS",
+                                   {654321, 1})
+        self._allow.start()
+        self.addCleanup(self._allow.stop)
+
     def _ok_response(self):
         resp = MagicMock()
         resp.read.return_value = b'{"ok": true, "result": {}}'
@@ -79,7 +87,9 @@ class TestFmtBootSuccess(unittest.TestCase):
         self.assertIn("cpu数量：1 核", text)
         self.assertIn("内存大小：6 GB", text)
         self.assertIn("硬盘选择：47 GB", text)
-        self.assertIn("root密码：pw123", text)
+        # S2: 通知只写“密码已保存到凭据库”，绝不含密码明文。
+        self.assertIn("root密码：已保存到凭据库", text)
+        self.assertNotIn("pw123", text)
         self.assertIn("公钥：已设置", text)
         self.assertIn("开机数量：第 1/1 个", text)
         self.assertIn("实例：ARM_2026-01-01", text)
@@ -87,8 +97,8 @@ class TestFmtBootSuccess(unittest.TestCase):
         self.assertIn("花费时间：4 秒", text)
         self.assertIn("开机地区：ap-seoul-1（首尔）", text)
         self.assertIn("ip：203.0.113.10", text)
-        self.assertIn("注意📢：root密码机器人已保存，之后 SSH（开机后、DD 后）"
-                      "会用它登录；请你也自己保存一份", text)
+        self.assertIn("注意📢：root密码机器人已保存到凭据库，之后 SSH（开机后、DD 后）"
+                      "会用它登录；登录后请立即修改密码", text)
 
     def test_no_password_no_line(self):
         text = notify_mod.fmt_boot_success(
@@ -633,6 +643,12 @@ class TestGrabberThreadCpuFilter(unittest.TestCase):
 class TestSendTelegramMessageFull(unittest.TestCase):
     """send_telegram_message_full 返回 message_id 供置顶用。"""
 
+    def setUp(self):
+        self._allow = patch.object(notify_mod, "ALLOWED_USER_IDS",
+                                   {654321, 1})
+        self._allow.start()
+        self.addCleanup(self._allow.stop)
+
     def _ok_response(self, body):
         resp = MagicMock()
         resp.read.return_value = body
@@ -662,6 +678,12 @@ class TestSendTelegramMessageFull(unittest.TestCase):
 
 
 class TestPinTelegramMessage(unittest.TestCase):
+
+    def setUp(self):
+        self._allow = patch.object(notify_mod, "ALLOWED_USER_IDS",
+                                   {654321, 1})
+        self._allow.start()
+        self.addCleanup(self._allow.stop)
 
     def _ok_response(self):
         resp = MagicMock()

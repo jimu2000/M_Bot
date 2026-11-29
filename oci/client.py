@@ -24,9 +24,14 @@ API 私钥（key_file）说明：
 """
 
 import json
+import logging
 import os
+import re
 import shutil
 import subprocess
+from urllib.parse import urlparse
+
+logger = logging.getLogger(__name__)
 
 # ================= 配置区（改这里） =================
 # OCI CLI executable path, resolved in this order (no code change needed when deploying to a different machine): OCI CLI 可执行文件路径，按以下顺序解析（部署到不同机器时不用改代码）：
@@ -77,6 +82,175 @@ PROXY_FILE = os.environ.get(
     os.path.expanduser("~/workspace/rbot-clone/web/data/oci_proxy.json"))
 # Allowed protocol prefixes for the proxy address (same as the bot's PROXY_SCHEMES). 代理地址允许的协议前缀（与 tgbot 机器人代理 PROXY_SCHEMES 一致）。
 PROXY_SCHEMES = ("http://", "https://", "socks5://")
+# =====================================================
+
+
+# ================= 安全校验（S6 审计修复） =================
+# OCI CLI 参数白名单：run_raw 只接受这里列出的 flag（本仓库实际在用的
+# OCI CLI 参数 + 通用参数）。用户可控的值（如实例名、OCID）不得以 "-"
+# 开头，否则会被 CLI 当成新 flag 解析（选项注入）。值型 flag 后面跟的
+# 值同样不得以 "-" 开头；布尔型 flag 不带值。
+# Security validation (S6 audit fix): run_raw only accepts the flags
+# listed here (OCI CLI flags actually used in this repo + generic ones).
+# User-controlled values must not start with "-", or the CLI would parse
+# them as new flags (option injection). Values following value-taking
+# flags must not start with "-" either.
+_CLI_VALUE_FLAGS = frozenset({
+    "--action", "--auth", "--availability-domain",
+    "--boot-volume-attachment-id", "--boot-volume-backup-id",
+    "--boot-volume-id", "--boot-volume-size-in-gbs", "--bucket-name",
+    "--compartment-id", "--config-file", "--content-type",
+    "--description", "--display-name", "--email", "--email-address",
+    "--endpoint", "--file", "--fingerprint", "--generate-param-json-input",
+    "--granularity", "--group-id", "--host", "--image-id",
+    "--ingress-security-rules", "--instance-console-connection-id",
+    "--instance-id", "--ip-address", "--ipv6-id", "--key-file",
+    "--lifetime", "--limit", "--max-wait-seconds",
+    "--mfa-totp-device-id", "--name", "--namespace-name",
+    "--nsg-id", "--operating-system", "--operating-system-version",
+    "--output", "--policy-id", "--port", "--preserve-boot-volume",
+    "--private-ip-id", "--profile", "--public-ip-id", "--query",
+    "--region", "--scope", "--security-list-id", "--sender-id",
+    "--shape", "--shape-config", "--size-in-gbs",
+    "--source-boot-volume-id", "--source-details",
+    "--source-details-boot-volume-id", "--ssh-authorized-keys-file",
+    "--ssh-public-key-file", "--statements", "--subnet-id",
+    "--tenant-id", "--tenancy-id", "--time-usage-ended",
+    "--time-usage-started", "--type", "--user-data-file", "--user-id",
+    "--version-date", "--vnic-id", "--vpus-per-gb",
+    "--wait-for-state", "--wait-interval-seconds",
+})
+_CLI_BOOL_FLAGS = frozenset({
+    "--all", "--assign-ipv6", "--debug", "--empty", "--force", "--help",
+    "--json", "--no-block", "--no-check-certificate", "--no-retry",
+    "--raw-output", "--renew", "--version",
+})
+
+
+def _validate_cli_args(args):
+    """校验 run_raw 的参数列表，防选项注入。
+
+    规则：参数不得为空；任何以 "-" 开头的参数必须在白名单里；值型
+    flag 后面跟的值不得以 "-" 开头；"--flag=value" 形式里等号后的值
+    同样不得以 "-" 开头。不合规时抛 ValueError（调用方不应把用户输入
+    未校验就拼进 CLI 参数）。
+    """
+    items = list(args or [])
+    if not items:
+        raise ValueError("OCI CLI 参数不能为空")
+    i = 0
+    while i < len(items):
+        arg = items[i]
+        if not isinstance(arg, str) or arg == "":
+            raise ValueError(f"OCI CLI 参数非法：{arg!r}")
+        if arg.startswith("-"):
+            name, eq, val = arg.partition("=")
+            if name not in _CLI_VALUE_FLAGS and name not in _CLI_BOOL_FLAGS:
+                raise ValueError(f"不允许的 OCI CLI 参数：{arg!r}")
+            if eq and val.startswith("-"):
+                raise ValueError(f"参数 {name} 的值不得以 - 开头：{val!r}")
+            if name in _CLI_VALUE_FLAGS and not eq:
+                if i + 1 >= len(items):
+                    raise ValueError(f"参数 {name} 缺少值")
+                nxt = items[i + 1]
+                if not isinstance(nxt, str) or nxt.startswith("-"):
+                    raise ValueError(
+                        f"参数 {name} 的值不得以 - 开头：{nxt!r}")
+                i += 2
+                continue
+        i += 1
+    return items
+
+
+# 错误文本脱敏：OCID 与 IP 只进日志且脱敏后写，对外只返回分类文案。
+# Error-text redaction: OCIDs and IPs are only logged after redaction;
+# callers/users only get the classified message.
+_REDACT_PATTERNS = [
+    (re.compile(r"ocid1\.[a-z0-9._-]+", re.IGNORECASE),
+     "ocid1.<redacted>"),
+    (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "xxx.xxx.xxx.xxx"),
+    (re.compile(r"(Bearer\s+)[A-Za-z0-9._-]+", re.IGNORECASE),
+     r"\1<redacted>"),
+]
+
+
+def sanitize_error_text(text):
+    """脱敏一段错误文本（OCID / IP / Bearer Token），供日志与异常使用。"""
+    out = text or ""
+    for pattern, repl in _REDACT_PATTERNS:
+        out = pattern.sub(repl, out)
+    return out
+
+
+# 异常类名 -> 对外返回的分类文案（不含原始错误细节；原始细节只进日志）。
+# 按名查表：本块在异常类定义之前，定义时不能直接引用类对象。
+_ERROR_MESSAGES_BY_NAME = {
+    "OutOfCapacityError": "无容量（Out of host capacity），可稍后重试。",
+    "RateLimitError": "请求过于频繁（429 限流），请稍后重试。",
+    "QuotaExceededError": "配额不足，请检查免费额度。",
+    "AuthError": "认证失败，请检查 OCI 配置与 API 密钥。",
+    "NotFoundError": "资源不存在。",
+    "OCIError": "OCI 调用失败。",
+}
+
+
+def _classified_message(exc_class):
+    return _ERROR_MESSAGES_BY_NAME.get(
+        getattr(exc_class, "__name__", ""), _ERROR_MESSAGES_BY_NAME["OCIError"])
+
+
+def validate_proxy_url(proxy):
+    """校验代理 URL 结构，返回 (ok, reason)。
+
+    要求：协议 http/https/socks5；必须有 host；端口（若指定）在
+    1-65535；URL 里不得带 userinfo（账号密码不得嵌进代理地址——
+    否则会随环境变量进子进程、进日志；需要认证的代理请走系统级配置，
+    不要把凭据写进这里）。
+    """
+    if not isinstance(proxy, str) or not proxy.strip():
+        return False, "代理地址为空"
+    proxy = proxy.strip()
+    if not proxy.startswith(PROXY_SCHEMES):
+        return False, "代理协议只支持 http/https/socks5"
+    parsed = urlparse(proxy)
+    if parsed.scheme not in ("http", "https", "socks5"):
+        return False, "代理协议只支持 http/https/socks5"
+    if parsed.username or parsed.password:
+        return False, "代理地址不得携带账号密码（userinfo）"
+    if not parsed.hostname:
+        return False, "代理地址缺少 host"
+    try:
+        port = parsed.port
+    except ValueError:
+        return False, "代理端口必须在 1-65535 之间"
+    if port is not None and not 1 <= port <= 65535:
+        return False, "代理端口必须在 1-65535 之间"
+    return True, ""
+
+
+def validate_oci_cli_path(path):
+    """校验 OCI CLI 可执行文件路径（MBOT_OCI_CLI 启动校验）。
+
+    要求：文件存在、是可执行文件、所在目录不是全局可写（全局可写目录
+    里的二进制可能被他人替换，执行即提权）。不合规时抛 ValueError。
+    返回原路径（校验通过）。
+    """
+    if not path:
+        raise ValueError("未配置 OCI CLI 路径")
+    if not os.path.isfile(path):
+        raise ValueError(f"OCI CLI 不存在：{path}")
+    if not os.access(path, os.X_OK):
+        raise ValueError(f"OCI CLI 不可执行：{path}")
+    parent = os.path.dirname(os.path.abspath(path))
+    try:
+        mode = os.stat(parent).st_mode
+    except OSError as exc:
+        raise ValueError(f"OCI CLI 所在目录无法检查：{parent}：{exc}")
+    if mode & 0o002:
+        raise ValueError(f"OCI CLI 所在目录全局可写，拒绝执行：{parent}")
+    return path
+
+
 # =====================================================
 
 
@@ -135,11 +309,13 @@ def get_oci_proxy(proxy_file=None):
 
     优先级：环境变量 MBOT_OCI_PROXY > JSON 配置文件。
     配置文件不存在 / 损坏 / proxy 为空时返回 None（不代理）。
-    地址不带允许的协议前缀时返回 None（不把非法值传给子进程）。
+    地址不带允许的协议前缀、host/port 结构非法、或携带 userinfo
+    （账号密码）时返回 None（不把非法值传给子进程）。
     """
     proxy = (os.environ.get("MBOT_OCI_PROXY") or "").strip()
     if proxy:
-        return proxy if proxy.startswith(PROXY_SCHEMES) else None
+        ok, _reason = validate_proxy_url(proxy)
+        return proxy if ok else None
     path = proxy_file or PROXY_FILE
     try:
         with open(path, encoding="utf-8") as f:
@@ -151,7 +327,8 @@ def get_oci_proxy(proxy_file=None):
     proxy = (data.get("proxy") or "").strip()
     if not proxy:
         return None
-    return proxy if proxy.startswith(PROXY_SCHEMES) else None
+    ok, _reason = validate_proxy_url(proxy)
+    return proxy if ok else None
 
 
 def proxy_env(proxy=None, proxy_file=None):
@@ -160,9 +337,15 @@ def proxy_env(proxy=None, proxy_file=None):
     proxy 显式传入时用它；否则调用 get_oci_proxy() 解析。
     大小写两套变量都设（OCI CLI 底层 requests 两套都认）。
     只返回一个 dict，调用方把它合并进子进程 env，不改 os.environ。
+    显式传入的代理地址同样先过结构校验（host/port、拒绝 userinfo），
+    非法时返回 {}（不代理、不把坏值传给子进程）。
     """
     if proxy is None:
         proxy = get_oci_proxy(proxy_file=proxy_file)
+    elif proxy:
+        ok, _reason = validate_proxy_url(proxy)
+        if not ok:
+            return {}
     if not proxy:
         return {}
     return {"HTTPS_PROXY": proxy, "HTTP_PROXY": proxy,
@@ -356,9 +539,29 @@ class OCIClient:
     """OCI CLI 的薄封装。每次调用都带 --profile 与 --region。"""
 
     def __init__(self, profile=DEFAULT_PROFILE, region=DEFAULT_REGION,
-                 oci_cli=OCI_CLI, timeout=DEFAULT_TIMEOUT, proxy=None):
+                 oci_cli=None, timeout=DEFAULT_TIMEOUT, proxy=None):
         self.profile = profile
         self.region = region
+        # oci_cli 不传时在构造时现解析（环境变量 MBOT_OCI_CLI > PATH >
+        # ~/oci-venv/bin/oci），不要用模块导入时的默认值——否则进程启动
+        # 后改环境变量不生效，启动校验也看不到显式配置的值。
+        if oci_cli is None:
+            oci_cli = (os.environ.get("MBOT_OCI_CLI")
+                       or shutil.which("oci")
+                       or os.path.expanduser("~/oci-venv/bin/oci"))
+        # 启动校验（S6）：显式配置的 MBOT_OCI_CLI 路径不存在 / 不可执行 /
+        # 所在目录全局可写时直接拒绝启动（配置错了早报错，别等到调用才炸）；
+        # 默认解析出的路径存在时同样校验可执行性与目录权限，不存在时
+        # 暂不报错（CLI 可能后装；真正调用时 subprocess 会报清楚）。
+        # Startup validation (S6): an explicitly configured MBOT_OCI_CLI
+        # path that is missing / not executable / in a world-writable
+        # directory fails fast here; a resolved default path is checked
+        # the same way when it exists, and tolerated when absent (the
+        # CLI may be installed later; the call itself then fails loudly).
+        if os.environ.get("MBOT_OCI_CLI"):
+            validate_oci_cli_path(oci_cli)
+        elif oci_cli and os.path.exists(oci_cli):
+            validate_oci_cli_path(oci_cli)
         self.oci_cli = oci_cli
         self.timeout = timeout
         # proxy: an explicitly passed proxy address; None means resolve on every call (env var MBOT_OCI_PROXY or oci_proxy.json) and take effect immediately after being set. proxy：显式传入的代理地址；None 表示每次调用时自动解析（环境变量 MBOT_OCI_PROXY 或 oci_proxy.json），设置后立即生效。
@@ -380,8 +583,11 @@ class OCIClient:
         旧部署回退 ~/.oci/config）。
         代理（环境变量 / oci_proxy.json）只进子进程 env，不改全局环境。
         不解析输出、不抛异常，由调用方自己判断。
+        参数先过 _validate_cli_args()（白名单 flag + 值不得以 "-" 开头），
+        防用户可控值被当成新 flag 解析（选项注入）。
         """
-        cmd = [self.oci_cli] + list(args) + [
+        checked = _validate_cli_args(args)
+        cmd = [self.oci_cli] + list(checked) + [
             "--profile", profile or self.profile,
             "--region", region or self.region,
         ]
@@ -396,14 +602,22 @@ class OCIClient:
 
         失败时按错误文本抛分类异常（OutOfCapacityError / RateLimitError /
         QuotaExceededError / AuthError / NotFoundError / OCIError）。
+        对外只返回分类文案（不含原始错误细节）；原始错误经脱敏后写日志，
+        脱敏后的副本放异常的 raw_output（调用方据此做 LimitExceeded
+        之类的关键字判断，不会拿到真实 OCID / IP）。
         空输出返回 None；非 JSON 输出返回原始字符串。
         """
         r = self.run_raw(args, profile=profile, region=region, timeout=timeout)
         if r.returncode != 0:
             err_text = (r.stdout + r.stderr).strip()
             exc_class = classify_error(err_text)
-            raise exc_class(f"oci {' '.join(args[:3])}... 失败：{err_text[:500]}",
-                            raw_output=err_text)
+            safe_text = sanitize_error_text(err_text)
+            logger.warning("oci %s... 失败：%s",
+                           " ".join(str(a) for a in args[:3]), safe_text[:500])
+            raise exc_class(
+                f"oci {' '.join(str(a) for a in args[:3])}... 失败："
+                f"{_classified_message(exc_class)}",
+                raw_output=safe_text)
         out = r.stdout.strip()
         if not out:
             return None
@@ -415,14 +629,19 @@ class OCIClient:
     def run_text(self, args, profile=None, region=None, timeout=None):
         """跑一条命令，返回原始 stdout 文本（配合 --raw-output 使用）。
 
-        失败时同样抛分类异常。
+        失败时同样抛分类异常（对外只给分类文案，原始错误脱敏后进日志）。
         """
         r = self.run_raw(args, profile=profile, region=region, timeout=timeout)
         if r.returncode != 0:
             err_text = (r.stdout + r.stderr).strip()
             exc_class = classify_error(err_text)
-            raise exc_class(f"oci {' '.join(args[:3])}... 失败：{err_text[:500]}",
-                            raw_output=err_text)
+            safe_text = sanitize_error_text(err_text)
+            logger.warning("oci %s... 失败：%s",
+                           " ".join(str(a) for a in args[:3]), safe_text[:500])
+            raise exc_class(
+                f"oci {' '.join(str(a) for a in args[:3])}... 失败："
+                f"{_classified_message(exc_class)}",
+                raw_output=safe_text)
         return r.stdout.strip()
 
     # ---- OCI Python SDK 直调（热路径读接口） ----
@@ -514,19 +733,24 @@ class OCIClient:
             status = str(exc.status) if exc.status is not None else ""
             text = " ".join(p for p in (code, msg, status) if p)
             exc_class = classify_error(text)
-            raise exc_class(f"oci {operation} 失败：{text[:500]}",
-                            raw_output=text)
+            safe_text = sanitize_error_text(text)
+            logger.warning("oci %s 失败：%s", operation, safe_text[:500])
+            raise exc_class(f"oci {operation} 失败："
+                            f"{_classified_message(exc_class)}",
+                            raw_output=safe_text)
         except (sdk.exceptions.InvalidConfig,
                 sdk.exceptions.ProfileNotFound,
                 sdk.exceptions.ConfigFileNotFound,
                 sdk.exceptions.InvalidPrivateKey,
                 sdk.exceptions.InvalidKeyFilePath) as exc:
-            raise AuthError(f"oci {operation} 失败：OCI 配置错误：{exc}",
-                            raw_output=str(exc))
+            raise AuthError(f"oci {operation} 失败："
+                            f"{_classified_message(AuthError)}",
+                            raw_output=sanitize_error_text(str(exc)))
         except (sdk.exceptions.RequestException,
                 sdk.exceptions.ConnectTimeout) as exc:
-            raise OCIError(f"oci {operation} 失败：网络错误：{exc}",
-                           raw_output=str(exc))
+            raise OCIError(f"oci {operation} 失败："
+                           f"{_classified_message(OCIError)}",
+                           raw_output=sanitize_error_text(str(exc)))
 
     def _sdk_paginate(self, operation, list_fn, *args, **kwargs):
         """List-all-pages helper (matches CLI list-all behavior).
@@ -569,7 +793,7 @@ class OCIClient:
 
         返回 {"available": X, "used": Y}（小数配额时为 float）。
         用途：抢机遇到 LimitExceeded 时核实配额是否真用完——OCI 侧
-        配额计数偶有同步延迟（2026-11-28 新加坡 E2 实测：launch 报
+        配额计数偶有同步延迟（2026-01-05 新加坡 E2 实测：launch 报
         standard-e2-micro-core-count 超限，但 Limits API 当时显示
         available=2、used=0），一次误报不应直接停掉整轮抢机。
         """

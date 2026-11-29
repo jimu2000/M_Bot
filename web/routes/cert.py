@@ -346,8 +346,12 @@ class RenewRegistry:
         self._tasks = {}
 
     def create(self, domain):
-        """新建续期任务，返回任务字典。"""
-        task_id = uuid.uuid4().hex[:12]
+        """新建续期任务，返回任务字典。
+
+        任务 ID 用完整 uuid4（2026-01-06 审计：旧的 12 位十六进制
+        只有 48 位熵，可猜测枚举他人任务）。
+        """
+        task_id = str(uuid.uuid4())
         task = {
             "id": task_id,
             "domain": domain,

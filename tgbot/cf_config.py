@@ -1,6 +1,19 @@
 #!/usr/bin/env python3
 """Cloudflare 凭据管理：手动添加 + 从服务器 1.sh 提取（v1.26.0）。
 
+凭据单一真实来源：tgbot/data/cloudflare.json 是 Cloudflare
+凭据的唯一真实来源（0600）；OCI 配置文件（~/oci_config，即
+/root/oci_config）的 [cloudflare] 段与环境变量
+CF_API_TOKEN / CF_API_KEY + CF_EMAIL 只是回退来源（文件缺失
+时才读），M_bot_config.conf 里的 cloudflare 节是旧部署的
+迁移来源。轮换步骤：1）新凭据写进 cloudflare.json（面板/
+机器人设置里换，或 validate_and_save 校验后保存）；2）OCI
+配置里的 [cloudflare] 段如还在用，同步改掉或删掉，免得文件
+删了后又从旧段读回旧凭据；3）调 list_zones 校验一次，通了
+才算轮完；4）旧 Key/Token 在 Cloudflare 控制台作废。
+clear_cf_config 会同时清 cloudflare.json 与 OCI 配置里的
+[cloudflare] 段（环境变量清不掉，需手动改 env 文件并重启）。
+
 凭据来源（优先级从高到低）：
   1. 配置文件 tgbot/data/cloudflare.json（机器人/面板手动添加或提取后
      保存，0600 权限，只存 api_token / api_key / email 三个字段）
@@ -29,11 +42,15 @@
 
 import configparser
 import json
+import logging
 import os
 import re
 import tempfile
 
 from . import config as bot_config
+from ._secure_io import ensure_dir_mode
+
+logger = logging.getLogger(__name__)
 
 try:
     from clouds.cloudflare import CloudflareClient, CloudflareError
@@ -89,12 +106,15 @@ def load_cf_config(path=None):
 
 
 def save_cf_config(cfg, path=None):
-    """写凭据配置文件（原子写入，0600 权限，只存三个凭据字段）。"""
+    """写凭据配置文件（原子写入，0600 权限，只存三个凭据字段）。
+
+    chmod 失败记 warning，不静默吞（文件权限不对时凭据可能外泄）。
+    """
     path = path or CF_CONFIG_FILE
     data = {key: (cfg or {}).get(key, "") for key in _default_config()}
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
+        ensure_dir_mode(parent)
     fd, tmp_path = tempfile.mkstemp(dir=parent or ".", prefix=".cf-config-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -107,19 +127,83 @@ def save_cf_config(cfg, path=None):
     try:
         os.chmod(path, 0o600)
     except OSError:
-        pass
+        logger.warning("cloudflare.json 权限收紧失败：%s，请手动 chmod 600",
+                       path)
     return data
 
 
-def clear_cf_config(path=None):
-    """删凭据配置文件（删除后回落到环境变量；文件不存在时什么都不做）。"""
+def _remove_cf_section_from_oci_config(oci_path=None):
+    """从 OCI 配置文件里删掉 [cloudflare] 段（文本级删除，其余原样保留）。
+
+    删掉了返回 True，段不存在/文件不存在返回 False；解析失败时
+    不动文件，返回 False（调用方记日志）。
+    """
+    if oci_path is None:
+        try:
+            from oci.client import resolve_oci_config_path
+            oci_path = resolve_oci_config_path()
+        except Exception:  # noqa: BLE001 - 解析失败就当没配
+            return False
+    if not oci_path or not os.path.exists(oci_path):
+        return False
+    try:
+        with open(oci_path, encoding="utf-8") as f:
+            lines = f.readlines()
+    except OSError:
+        return False
+    header = re.compile(r"^\s*\[cloudflare\]\s*$", re.IGNORECASE)
+    section = re.compile(r"^\s*\[")
+    output = []
+    skipping = False
+    removed = False
+    for line in lines:
+        if header.match(line):
+            skipping = True
+            removed = True
+            continue
+        if skipping and section.match(line):
+            skipping = False
+        if not skipping:
+            output.append(line)
+    if not removed:
+        return False
+    fd, tmp_path = tempfile.mkstemp(
+        dir=os.path.dirname(oci_path) or ".", prefix=".cf-config-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.writelines(output)
+        os.replace(tmp_path, oci_path)
+    except BaseException:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        raise
+    try:
+        os.chmod(oci_path, 0o600)
+    except OSError:
+        logger.warning("OCI 配置文件权限收紧失败：%s，请手动 chmod 600",
+                       oci_path)
+    return True
+
+
+def clear_cf_config(path=None, oci_path=None):
+    """清 Cloudflare 凭据：删 cloudflare.json，并删 OCI 配置文件里
+    的 [cloudflare] 段（两个副本一起清，免得删了文件又从旧段读回）。
+
+    环境变量里的凭据清不掉：需手动改 env 文件并重启服务。
+    返回 {"file": 是否删了文件, "oci_section": 是否删了 OCI 段}。
+    文件不存在时什么都不做（对应项为 False）。
+    """
     path = path or CF_CONFIG_FILE
+    cleared_file = False
     try:
         os.unlink(path)
+        cleared_file = True
     except FileNotFoundError:
         pass
     except OSError:
         pass
+    cleared_section = _remove_cf_section_from_oci_config(oci_path)
+    return {"file": cleared_file, "oci_section": cleared_section}
 
 
 def cf_configured(cfg=None):

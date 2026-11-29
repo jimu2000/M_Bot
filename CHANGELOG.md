@@ -9,6 +9,16 @@
 
 ## [Unreleased]
 
+## [2.27.0] - 2026-11-29
+
+安全审计修复专版（四份审计报告合并，30 项）。本次不新增业务功能，只修安全问题与权限模型。
+
+- **IAM 权限模型重做（P0）**：普通用户与高级管理员创建拆成两个入口（普通用户只调 `create_user()` 不加组；建高级管理员走独立接口，仅超级管理员可调、需额外确认）；高级管理员 OCID 受保护名单（服务端统一校验、不看用户名，落盘 0600，列表对非管理员隐藏）；RBAC 四角色（超级管理员 / IAM 低权管理员 / 只读用户 / Bot API 用户）后端强制执行，MCP 同样检查；统一 `authorize_iam_action` 覆盖删/改用户、改邮箱/描述、重置密码、增删 API Key、改组、改 Policy、MFA；删除检查改 fail-closed（`is_last_admin` 查询失败/超时/组信息不全一律拒绝，删前重查目标用户与组成员）；防自我提权（低权用户不能靠建用户、改 Group/Policy、进管理员组间接提权）；账单读权限与 IAM 管权限分开授权。
+- **低权 web 账号支持**：`detect_profile_capability()` 按 OCI 返回的权限/组成员判断当前 profile 是低权还是管理员，失败时按低权处理（fail-closed）；权限不足时返回明确中文错误（说明需要管理员 profile），不把 OCI 原始错误透给前端；低权时前端隐藏/禁用管理员入口，后端同样拒绝；新增 `GET /api/iam/capability` 与 `GET /api/profiles/{profile}/role`；低权组最小权限 Policy 模板见 `docs/low-priv-policy.md`。**注意：OCI Policy 本身无法按目标 OCID 限制 `manage users in tenancy`，高级管理员保护只能靠 M_Bot 后端执行；受保护名单必须在换低权账号前先登记好，空名单是 bootstrap 期、调用方暂按管理员处理。**
+- **严重项**：演示模式隔离补全（未登录访客只能看模拟数据，hosts/bark/dns/gfw/settings/iam/batch/rescue/ssh/sftp 等写接口一律 403）；root 密码不再进 TG/Bark 通知与 Web 返回（`GET /password` 只返 `has_root_password`，创建当次一次性显示除外；串行控制台自动登录随之停用，密码不再发给浏览器）；`tasks.json` / `grabber_plans.json` 加 HMAC 签名 + 字段白名单，抢机计划最小间隔 5 分钟、触发重校验归属；凭据库与全部 JSON 写盘改为原子写 0600，chmod 失败报错不吞；本地 docs 按公开版脱敏改写，根目录补 `.gitignore`，新增推送前脱敏扫描脚本 `scripts/check_desensitize.sh`；供应链：xray 去 curl|bash 改固定版本 + SHA256，install.sh 固定 Tag/Commit + 升级前备份并验证差异、去掉 `git reset --hard origin/main`，lego v5.7.0 验官方 SHA256。
+- **高项**：DD 去掉 `wget --no-check-certificate`、加 SHA256，DD SSH host key 指纹钉住，DD 密码防注入；通知 chat_id 统一校验白名单；`/command` 黑名单改为“等同 root shell”+ 审计日志；OCI 配置值含换行直接拒绝 + 字段白名单；熔断补 ip6tables、先发 Bark 再 DROP；依赖精确 pin + `requirements.lock`（61 个包，全部带 hash）；WebSSH：AutoAddPolicy 改可信指纹、Token 不走 URL、WebSocket 加 Origin 校验、会话绑定创建者、手动主机/端口限内网；登录：PBKDF2-SHA256 提高到 600,000 次（评估后决定不迁 Argon2id，见 `web/auth.py` 注释）、用户名 + IP 双维限速、敏感 IAM 操作需重新认证（10 分钟有效）。
+- **中/低项**：会话 token 只认 HttpOnly Cookie，改密吊销全部旧会话；CSRF + 安全头；验证码进 SQLite + GET 限流；XFF 只信可信反代；hosts 等 JSON 0600；对象存储上传限 100MB 流式；错误对外脱敏；SFTP Content-Disposition RFC5987；Bark Key 只显示一次；代理/Bark URL 禁内网段；MCP 标注仅本地 stdio、字段白名单；脚本小项（nginx 密钥指纹、续期参数引用、域名/IP 校验、fail2ban、地理接口 HTTPS、去 shell=True、mktemp、端口范围、卸载列残留）；补 `SECURITY.md` 与 Dependabot/pip-audit 计划。
+
 ## [2.26.3] - 2026-11-29
 - 串行控制台自动登录成功后自动回车一下：登录成功（2.5 秒无失败信号）时除了打印“已用保存的开机密码自动登录”，再向控制台发一个 `\r`，让 shell 刷出新提示符；登录过程中已打好的命令也会随之执行，不用再手动按回车。
 

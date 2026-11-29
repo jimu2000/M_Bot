@@ -59,8 +59,16 @@ class PlansTestCase(unittest.TestCase):
 class TestValidateCron(unittest.TestCase):
     def test_valid_expressions(self):
         for good in ("0 2 * * *", "*/10 * * * *", "0 0 1 * *",
-                     "30 4 * * 1-5", " 0 2 * * * "):
+                     "30 4 * * 1-5", " 0 2 * * * ", "*/5 * * * *"):
             self.assertEqual(validate_cron(good), good.strip(), good)
+
+    def test_sub_five_minute_intervals_rejected(self):
+        # S3: intervals under 5 minutes are rejected (too-frequent grabs).
+        # S3：小于 5 分钟的间隔拒绝（抢得太勤）。
+        for bad in ("* * * * *", "*/1 * * * *", "*/2 * * * *",
+                    "*/4 * * * *", "1-59/2 * * * *"):
+            with self.assertRaises(ValueError, msg=bad):
+                validate_cron(bad)
 
     def test_invalid_expressions(self):
         for bad in ("", "   ", "not-a-cron", "0 2 * *",
@@ -203,7 +211,9 @@ class TestPlanGrabParams(PlansTestCase):
 class TestRunPlanJob(PlansTestCase):
     def test_trigger_starts_grab_task(self):
         """计划触发时复用 start_grab_task（mock，不真跑 Grabber）。"""
-        plan = PLANS.add("0 2 * * *", SHAPE_A1, 1, 6)
+        plan = PLANS.add("0 2 * * *", SHAPE_A1, 1, 6,
+                         image_id="ocid1.image.oc1..fakeimage",
+                         subnet_id="ocid1.subnet.oc1..fakesubnet")
         with patch("web.tasks.start_grab_task") as mock_start, \
              patch("web.tasks.TASKS") as mock_tasks:
             mock_tasks.list.return_value = []
@@ -241,7 +251,9 @@ class TestRunPlanJob(PlansTestCase):
 
     def test_finished_task_does_not_block(self):
         """同一计划的上次任务已结束（done）时，本次触发正常启动。"""
-        plan = PLANS.add("0 2 * * *", SHAPE_A1, 1, 6)
+        plan = PLANS.add("0 2 * * *", SHAPE_A1, 1, 6,
+                         image_id="ocid1.image.oc1..fakeimage",
+                         subnet_id="ocid1.subnet.oc1..fakesubnet")
         done = {"id": "g1", "kind": "grab", "status": "done",
                 "detail": f"抢机计划 {plan['id']}：抢机：x（{SHAPE_A1}）"}
         with patch("web.tasks.start_grab_task") as mock_start, \
@@ -249,6 +261,13 @@ class TestRunPlanJob(PlansTestCase):
             mock_tasks.list.return_value = [done]
             _run_plan_job(plan["id"])
             mock_start.assert_called_once()
+
+    def test_placeholder_image_refuses_to_trigger(self):
+        """image_id/subnet_id 还是部署占位符时触发拒绝（S3 重校验）。"""
+        plan = PLANS.add("0 2 * * *", SHAPE_A1, 1, 6)
+        with patch("web.tasks.start_grab_task") as mock_start:
+            _run_plan_job(plan["id"])
+            mock_start.assert_not_called()
 
     def test_unknown_profile_does_not_raise(self):
         """计划的 profile 不存在时触发失败也不抛异常（调度器线程内吞掉）。"""

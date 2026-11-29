@@ -268,6 +268,8 @@ STRINGS = {
                                        "en": "Initial boot password"},
     "instances.detail_root_password_missing": {"zh": "未保存",
                                                "en": "Not saved"},
+    "instances.detail_root_password_saved": {"zh": "已保存",
+                                            "en": "Saved"},
     "instances.detail_free_forever": {"zh": "永久免费",
                                       "en": "Free forever"},
     "instances.no_public_ip": {"zh": "无公网 IP", "en": "No public IP"},
@@ -514,6 +516,10 @@ STRINGS = {
     "boot.root_password_after": {"zh": "实例创建完成后用 root + 该密码登录。",
                                  "en": "Log in as root with this password "
                                        "after the instance is created."},
+    "boot.root_password_rotate": {"zh": "⚠️ 该密码只显示这一次；登录后请立即修改 root 密码。",
+                                 "en": "⚠️ This password is shown only once; "
+                                       "change the root password right after "
+                                       "first login."},
     "boot.confirm": {"zh": "✅ 确定开机", "en": "✅ Confirm Boot"},
     "boot.save_preset": {"zh": "💾 保存为快捷开机",
                          "en": "💾 Save as Quick Boot"},
@@ -530,6 +536,11 @@ STRINGS = {
     "boot.summary_os_image": {"zh": "镜像 …{tail}", "en": "Image …{tail}"},
     "boot.summary_root_password": {"zh": "root密码：",
                                    "en": "Root password:"},
+    "boot.summary_root_password_generated": {
+        "zh": "已生成（点“确定开机”后只显示一次，请立即记下；"
+              "登录后请立即修改密码）",
+        "en": "Generated (shown only once after you confirm boot — "
+              "save it now; change it right after first login)"},
     "boot.summary_root_password_note": {"zh": "注意📢：root密码机器人已保存，"
                                              "之后 SSH（开机后、DD 后）会用它登录；"
                                              "请你也自己保存一份",
@@ -858,7 +869,7 @@ def save_lang_map(mapping, path=None):
     path = path or get_lang_file()
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
+        os.makedirs(parent, mode=0o700, exist_ok=True)
     fd, tmp_path = tempfile.mkstemp(dir=parent or ".", prefix=".user-lang-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:

@@ -14,20 +14,34 @@
 
 安全注意：
   - 密码只在内存里用，绝不落盘、不记日志。
-  - host key 用 AutoAddPolicy 记到 DATA_DIR/known_hosts（首次连接不失败）。
+  - 主机密钥首次连接不自动信任（2026-01-06 审计）：旧的
+    AutoAddPolicy 会在首次连接时无条件入库，中间人换了密钥也
+    直接接受；现用 ConfirmingHostKeyPolicy：未知密钥记待确认并
+    抛 UnknownHostKeyError（409 + 指纹），前端核对指纹后调
+    POST /api/ssh/known-hosts/confirm 确认入库；已存密钥变了
+    则抛 HostKeyChangedError（409 + 新指纹），须 force=true 才
+    替换。known_hosts 写盘 0600。
 
 认证对接：复用 web.auth 的全局单例 SESSIONS（登录流程与本模块共用
 同一个会话字典）；web.config 提供 DATA_DIR（hosts.json 所在目录）与
 SESSION_COOKIE 名。web.auth / web.config 不可用时（比如单独跑本模块
 的测试）回退到本地默认值与极简内存会话存储。
+
+WebSocket 认证（2026-01-06 审计）：REST 只认 HttpOnly Cookie，
+不再接受 ?token=；WebSocket 同样不再接受 ?token=（token 进 URL
+会进浏览器历史、反代与服务端访问日志）：只认 HttpOnly Cookie、
+Sec-WebSocket-Protocol 子协议里的会话 token、一次性票据
+（POST /api/ssh/ticket 发，60 秒有效、一次有效）。
 """
 
 import asyncio
 import base64
+import hashlib
 import json
 import logging
 import os
 import re
+import secrets
 import socket
 import threading
 import time
@@ -40,7 +54,11 @@ from typing import Optional
 import paramiko
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket
 from fastapi import WebSocketDisconnect
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+
+from web.security import is_blocked_private_host
+from web.security import sanitize_error_text
 
 logger = logging.getLogger(__name__)
 
@@ -170,22 +188,312 @@ session_store = get_session_store()
 
 
 def _token_from_request(request: Request) -> Optional[str]:
-    """从 cookie 或查询参数读登录 token。"""
-    return request.cookies.get(SESSION_COOKIE) or request.query_params.get("token")
+    """只认 HttpOnly Cookie：?token= 不再接受。
+
+    token 进 URL 会进浏览器历史、反代与服务端访问日志（2026-01-06
+    审计）；REST 调用方一律走 Cookie（浏览器 fetch 默认 same-origin
+    带 cookie，见 static/js/app.js 的 MBot.api）。
+    """
+    return request.cookies.get(SESSION_COOKIE)
+
+
+def _session_username(session):
+    """会话对象取用户名：web.auth 的 SessionStore 返回 str，
+    极简内存存储返回 dict。"""
+    if session is None:
+        return None
+    if isinstance(session, str):
+        return session
+    if isinstance(session, dict):
+        return session.get("username")
+    return None
+
+
+def _session_owned_by(entry, username):
+    """创建者绑定：该会话记录属不属于调用方。
+
+    2026-01-06 审计跟进（第四份审计）：SSH 会话绑定创建者身份，
+    防止 A 用 B 建的会话（读输出、发输入、关会话、走 SFTP）。
+    entry 没记 creator（老记录/测试桩）时视为未绑定，任何登录用户
+    可用；记了 creator 时只有创建者能用。面板目前只有 admin 一个
+    SSH 用户，这是给多用户演进留的纵深防御。
+    """
+    if not isinstance(entry, dict):
+        return False
+    creator = entry.get("creator")
+    if not creator:
+        return True
+    return creator == username
+
+
+def _ws_origin_allowed(websocket):
+    """WebSocket Origin 校验：带 Origin 时必须是同站。
+
+    浏览器连 WebSocket 会自动带 Origin；跨站网页（恶意站点）即使用
+    户已登录面板也连不上终端（2026-01-06 审计跟进，第四份审计）。
+    不带 Origin 的客户端（curl/测试/非浏览器终端）放行——它们不自
+    动带 cookie，CSRF 攻击面不存在；与 HTTP 的 CSRF 中间件同策略。
+    """
+    origin = (websocket.headers.get("origin") or "").strip()
+    if not origin:
+        return True
+    from urllib.parse import urlparse
+
+    return urlparse(origin).netloc == websocket.url.netloc
 
 
 def require_auth(request: Request):
-    """REST 端点的登录校验（FastAPI Depends）。"""
+    """REST 端点的登录校验（FastAPI Depends）。
+
+    只认 HttpOnly Cookie；演示用户（demo/demo）不能用 Web SSH/SFTP
+    （这些路由没有模拟数据分支，S1 演示隔离）。
+    """
     session = session_store.get(_token_from_request(request))
     if session is None:
         raise HTTPException(status_code=401, detail="未登录")
+    username = _session_username(session)
+    try:
+        from web import config as _web_config
+        from web import demo_data
+
+        if (_web_config.DEMO_MODE
+                and username == demo_data.DEMO_USERNAME):
+            raise HTTPException(
+                status_code=403,
+                detail="演示模式为只读：演示用户不能使用 Web SSH/SFTP")
+    except HTTPException:
+        raise
+    except Exception:  # noqa: BLE001 - demo 模块不可用时不拦
+        pass
     return session
 
 
+# ---------------- WebSocket 一次性票据 ----------------
+# POST /api/ssh/ticket 发的短效票据（60 秒、一次有效）：给不能带
+# Cookie 的 WebSocket 客户端（如非浏览器终端）用；用完即焚。
+WS_TICKET_TTL_SECONDS = 60
+_WS_TICKETS = {}
+_WS_TICKETS_LOCK = threading.Lock()
+
+
+def create_ws_ticket(username):
+    """发一张 WebSocket 一次性票据，返回票据字符串。"""
+    ticket = secrets.token_urlsafe(24)
+    with _WS_TICKETS_LOCK:
+        _WS_TICKETS[ticket] = {
+            "username": username,
+            "expires": time.time() + WS_TICKET_TTL_SECONDS,
+        }
+    return ticket
+
+
+def consume_ws_ticket(ticket):
+    """消费一张票据：存在且未过期返回用户名，否则返回 None（一次性）。"""
+    if not ticket:
+        return None
+    with _WS_TICKETS_LOCK:
+        record = _WS_TICKETS.pop(ticket, None)
+    if record is None:
+        return None
+    if record["expires"] <= time.time():
+        return None
+    return record["username"]
+
+
 def _ws_auth(websocket: WebSocket):
-    """WebSocket 的登录校验，返回会话 dict 或 None。"""
-    token = websocket.cookies.get(SESSION_COOKIE) or websocket.query_params.get("token")
-    return session_store.get(token) if token else None
+    """WebSocket 的登录校验，返回会话 dict 或 None。
+
+    优先级：HttpOnly Cookie > Sec-WebSocket-Protocol 子协议里的
+    会话 token > 一次性票据 ?ticket=。?token= 已彻底删除
+    （2026-01-06 审计 v2.27.0：token 不走 URL，URL 会进浏览器
+    历史、反代与服务端访问日志；旧客户端请改用 Cookie、子协议
+    或票据）。
+    """
+    token = websocket.cookies.get(SESSION_COOKIE)
+    session = session_store.get(token) if token else None
+    if session is not None:
+        return session
+    protocols = websocket.headers.get("sec-websocket-protocol") or ""
+    for proto in [p.strip() for p in protocols.split(",") if p.strip()]:
+        session = session_store.get(proto)
+        if session is not None:
+            return session
+    ticket = websocket.query_params.get("ticket")
+    if ticket:
+        username = consume_ws_ticket(ticket)
+        if username is not None:
+            return username
+    return None
+
+
+# ---------------- 主机密钥首次确认（2026-01-06 审计） ----------------
+# 旧 AutoAddPolicy 首次连接无条件信任主机密钥，中间人可直接通过；
+# 现改为：未知密钥先记待确认（内存，10 分钟过期），抛异常让前端
+# 把指纹展示给用户核对，确认后才写进 known_hosts；已存密钥变了
+# 须显式 force 确认才替换。
+
+PENDING_HOST_KEY_TTL_SECONDS = 600
+
+
+class UnknownHostKeyError(Exception):
+    """首次连接：主机密钥未知，须用户核对指纹后确认。"""
+
+    def __init__(self, host, port, fingerprint, key_type):
+        super().__init__(
+            f"未知主机密钥：{host}:{port}（{key_type} {fingerprint}），"
+            "请核对指纹后确认")
+        self.host = host
+        self.port = port
+        self.fingerprint = fingerprint
+        self.key_type = key_type
+
+
+class HostKeyChangedError(Exception):
+    """主机密钥与 known_hosts 里存的不符（可能中间人 / 主机重装）。"""
+
+    def __init__(self, host, port, fingerprint, key_type,
+                 expected_fingerprint=None):
+        super().__init__(
+            f"主机密钥已变更：{host}:{port}（{key_type} {fingerprint}），"
+            "请核对后确认是否替换")
+        self.host = host
+        self.port = port
+        self.fingerprint = fingerprint
+        self.key_type = key_type
+        self.expected_fingerprint = expected_fingerprint
+
+
+def host_key_fingerprint(key):
+    """主机密钥指纹：(SHA256 指纹, MD5 指纹)，OpenSSH 展示风格。"""
+    raw = key.asbytes()
+    sha = base64.b64encode(
+        hashlib.sha256(raw).digest()).decode("ascii").rstrip("=")
+    md5 = ":".join(f"{b:02x}" for b in key.get_fingerprint())
+    return f"SHA256:{sha}", md5
+
+
+_PENDING_HOST_KEYS = {}
+_PENDING_HOST_KEYS_LOCK = threading.Lock()
+
+
+def _record_pending_host_key(host, port, key):
+    """记一条待确认主机密钥，返回 SHA256 指纹。"""
+    fingerprint, md5 = host_key_fingerprint(key)
+    with _PENDING_HOST_KEYS_LOCK:
+        _PENDING_HOST_KEYS[(host, port)] = {
+            "key": key,
+            "key_type": key.get_name(),
+            "fingerprint": fingerprint,
+            "md5_fingerprint": md5,
+            "expires": time.time() + PENDING_HOST_KEY_TTL_SECONDS,
+        }
+    return fingerprint
+
+
+def _take_pending_host_key(host, port, fingerprint):
+    """取一条待确认密钥（指纹须匹配、未过期）；取走后删除（一次性）。"""
+    with _PENDING_HOST_KEYS_LOCK:
+        record = _PENDING_HOST_KEYS.get((host, port))
+        if record is None:
+            return None
+        if record["expires"] <= time.time():
+            del _PENDING_HOST_KEYS[(host, port)]
+            return None
+        if record["fingerprint"] != fingerprint:
+            return None
+        del _PENDING_HOST_KEYS[(host, port)]
+        return record
+
+
+def list_pending_host_keys():
+    """列出待确认的主机密钥（不含密钥本身，只含指纹与过期时间）。"""
+    now = time.time()
+    with _PENDING_HOST_KEYS_LOCK:
+        expired = [k for k, v in _PENDING_HOST_KEYS.items()
+                   if v["expires"] <= now]
+        for key in expired:
+            del _PENDING_HOST_KEYS[key]
+        return [{
+            "host": host,
+            "port": port,
+            "key_type": record["key_type"],
+            "fingerprint": record["fingerprint"],
+            "md5_fingerprint": record["md5_fingerprint"],
+            "expires_in_seconds": int(record["expires"] - now),
+        } for (host, port), record in sorted(_PENDING_HOST_KEYS.items())]
+
+
+def _known_host_key_name(host, port):
+    """known_hosts 里的主机名：22 端口用裸主机名，其余用 [host]:port
+    （与 paramiko 的 server_hostkey_name 规则一致）。"""
+    return host if port == 22 else f"[{host}]:{port}"
+
+
+def _write_known_host(host, port, key, replace=False):
+    """把一条主机密钥写进 known_hosts（原子写盘，0600）。
+
+    replace=false 时已存在同主机条目则不写；replace=true 时先删掉
+    该主机的全部旧条目再追加（密钥变更确认用）。
+    """
+    name = _known_host_key_name(host, port)
+    line = (f"{name} {key.get_name()} "
+            f"{base64.b64encode(key.asbytes()).decode('ascii')}\n")
+    KNOWN_HOSTS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    existing = []
+    if KNOWN_HOSTS_PATH.exists():
+        try:
+            existing = KNOWN_HOSTS_PATH.read_text(
+                encoding="utf-8").splitlines(keepends=True)
+        except OSError:
+            existing = []
+    if any(l.split(" ", 1)[0] == name for l in existing if l.strip()):
+        if not replace:
+            return False
+        existing = [l for l in existing
+                    if not (l.strip() and l.split(" ", 1)[0] == name)]
+    existing.append(line)
+    tmp_path = str(KNOWN_HOSTS_PATH) + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as handle:
+        handle.writelines(existing)
+    os.replace(tmp_path, str(KNOWN_HOSTS_PATH))
+    try:
+        os.chmod(KNOWN_HOSTS_PATH, 0o600)
+    except OSError:
+        pass
+    return True
+
+
+def confirm_host_key(host, port, fingerprint, force=False):
+    """确认一条待确认主机密钥并写进 known_hosts。
+
+    返回 True 表示已写入；待确认记录不存在/指纹不符/已过期返回 False。
+    force=true 时替换已变更的旧密钥（HostKeyChangedError 场景）。
+    """
+    record = _take_pending_host_key(host, port, fingerprint)
+    if record is None:
+        return False
+    _write_known_host(host, port, record["key"], replace=force)
+    logger.info("主机密钥已确认入库：%s:%s（%s）", host, port,
+                record["fingerprint"])
+    return True
+
+
+class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):
+    """未知主机密钥：记待确认并抛 UnknownHostKeyError（不自动入库）。
+
+    paramiko 调 missing_host_key 时传的 hostname 是 [host]:port 形式
+    （非 22 端口），这里用建策略时绑定的 host/port，不用它传的值。
+    """
+
+    def __init__(self, host, port):
+        self._host = host
+        self._port = port
+
+    def missing_host_key(self, client, hostname, key):
+        fingerprint, _md5 = host_key_fingerprint(key)
+        _record_pending_host_key(self._host, self._port, key)
+        raise UnknownHostKeyError(self._host, self._port, fingerprint,
+                                 key.get_name())
 
 
 # ================= 主机列表（hosts.json）=================
@@ -247,8 +555,12 @@ class SSHSession:
                     client.load_host_keys(str(KNOWN_HOSTS_PATH))
                 except Exception as exc:
                     logger.warning("known_hosts 读取失败：%s", exc)
-            # AutoAddPolicy: automatically remember the host key on first connect, instead of RejectPolicy. AutoAddPolicy：首次连接自动记住 host key，不用 RejectPolicy。
-            client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            # 首次连接不自动信任主机密钥：未知密钥记待确认并抛
+            # UnknownHostKeyError（409 + 指纹），前端核对后确认入库；
+            # 已存密钥变了时 paramiko 抛 BadHostKeyException，转
+            # HostKeyChangedError（409 + 新指纹），须 force 确认才替换。
+            client.set_missing_host_key_policy(
+                ConfirmingHostKeyPolicy(host, port))
             kwargs = {
                 "hostname": host,
                 "port": port,
@@ -263,12 +575,29 @@ class SSHSession:
                 kwargs["password"] = password
                 kwargs["look_for_keys"] = False
                 kwargs["allow_agent"] = False
-            client.connect(**kwargs)
             try:
-                KNOWN_HOSTS_PATH.parent.mkdir(parents=True, exist_ok=True)
-                client.save_host_keys(str(KNOWN_HOSTS_PATH))
-            except Exception as exc:
-                logger.warning("known_hosts 保存失败（不影响连接）：%s", exc)
+                client.connect(**kwargs)
+            except paramiko.BadHostKeyException as exc:
+                # args: (hostname, got_key, expected_key)
+                got_key = exc.args[1] if len(exc.args) > 1 else None
+                expected_key = exc.args[2] if len(exc.args) > 2 else None
+                if got_key is not None:
+                    fingerprint, _md5 = host_key_fingerprint(got_key)
+                    _record_pending_host_key(host, port, got_key)
+                    expected_fp = None
+                    if expected_key is not None:
+                        expected_fp, _ = host_key_fingerprint(expected_key)
+                    raise HostKeyChangedError(
+                        host, port, fingerprint, got_key.get_name(),
+                        expected_fingerprint=expected_fp)
+                raise
+            # known_hosts 只读不写（确认入库走 confirm_host_key）；文件
+            # 权限收成 0600。
+            try:
+                if KNOWN_HOSTS_PATH.exists():
+                    os.chmod(KNOWN_HOSTS_PATH, 0o600)
+            except OSError:
+                pass
             # First run the system-info commands via exec_command to get the banner content, then open the interactive shell. 先用 exec_command 跑系统信息命令拿横幅内容，再开交互 shell。
             # The same SSHClient can open multiple channels; the two do not conflict. 同一个 SSHClient 可以开多个 channel，两者不冲突。
             sysinfo = self._fetch_system_info(client)
@@ -319,11 +648,32 @@ class SSHSession:
             forward = proxy.open_channel(
                 "direct-tcpip", (instance_id, 22), ("127.0.0.1", 0))
             client = paramiko.SSHClient()
-            client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-            client.connect(instance_id, port=22, username="root", pkey=pkey,
-                           sock=forward, timeout=SSH_CONNECT_TIMEOUT,
-                           banner_timeout=SSH_BANNER_TIMEOUT,
-                           look_for_keys=False, allow_agent=False)
+            if KNOWN_HOSTS_PATH.exists():
+                try:
+                    client.load_host_keys(str(KNOWN_HOSTS_PATH))
+                except Exception as exc:
+                    logger.warning("known_hosts 读取失败：%s", exc)
+            # 与常规连接同一套指纹确认：未知密钥先确认入库，变了须 force。
+            client.set_missing_host_key_policy(
+                ConfirmingHostKeyPolicy(instance_id, 22))
+            try:
+                client.connect(instance_id, port=22, username="root", pkey=pkey,
+                               sock=forward, timeout=SSH_CONNECT_TIMEOUT,
+                               banner_timeout=SSH_BANNER_TIMEOUT,
+                               look_for_keys=False, allow_agent=False)
+            except paramiko.BadHostKeyException as exc:
+                got_key = exc.args[1] if len(exc.args) > 1 else None
+                expected_key = exc.args[2] if len(exc.args) > 2 else None
+                if got_key is not None:
+                    fingerprint, _md5 = host_key_fingerprint(got_key)
+                    _record_pending_host_key(instance_id, 22, got_key)
+                    expected_fp = None
+                    if expected_key is not None:
+                        expected_fp, _ = host_key_fingerprint(expected_key)
+                    raise HostKeyChangedError(
+                        instance_id, 22, fingerprint, got_key.get_name(),
+                        expected_fingerprint=expected_fp)
+                raise
             channel = client.invoke_shell(width=cols, height=rows)
             self.client = client
             self.channel = channel
@@ -468,10 +818,13 @@ class SSHSessionManager:
                        password: Optional[str] = None,
                        key_path: Optional[str] = None,
                        host_id: Optional[str] = None,
-                       cols: int = 80, rows: int = 24) -> str:
+                       cols: int = 80, rows: int = 24,
+                       creator: Optional[str] = None) -> str:
         """新建 SSH 会话，返回 session_id（uuid4）。
 
         超过 MAX_SESSIONS 抛 RuntimeError；连接失败抛 paramiko 异常。
+        creator 是建会话的面板登录用户（创建者绑定，见
+        _session_owned_by；不传时会话不绑定，任何登录用户可用）。
         """
         with self._lock:
             if len(self._sessions) >= MAX_SESSIONS:
@@ -490,6 +843,10 @@ class SSHSessionManager:
                 "port": port,
                 "username": username,
                 "host_id": host_id,
+                # Creator binding: the panel user who created this
+                # session (None = unbound, legacy/test records).
+                # 创建者（面板登录用户；None = 未绑定）。
+                "creator": creator,
                 # Session kind: "ssh" (regular host login) or "console"
                 # (OCI serial console). The console dedupe in
                 # create_console_session only ever reuses kind == "console".
@@ -511,7 +868,8 @@ class SSHSessionManager:
     def create_console_session(self, host: str, port: int,
                                connection_ocid: str, instance_id: str,
                                key_path: Optional[str] = None,
-                               cols: int = 80, rows: int = 24) -> str:
+                               cols: int = 80, rows: int = 24,
+                               creator: Optional[str] = None) -> str:
         """新建串行控制台会话（两阶段直连，见 SSHSession.connect_console），
         返回 session_id（uuid4）。
 
@@ -540,6 +898,13 @@ class SSHSessionManager:
                 if entry.get("host_id") != instance_id:
                     continue
                 if entry["session"].is_active():
+                    # 创建者绑定：活着的控制台会话属于别人时不复用
+                    # （复用等于把别人的终端交给调用方）；调用方只能
+                    # 等对方释放或走自己的连接（OCI 每个控制台连接只
+                    # 允许一个 SSH 客户端，第二个拨号会踢掉第一个）。
+                    if not _session_owned_by(entry, creator):
+                        raise RuntimeError(
+                            "该实例的串行控制台正被另一用户使用")
                     entry["last_active"] = datetime.now(timezone.utc)
                     logger.info("串行控制台会话已存在，复用：%s（实例 %s）",
                                 sid, instance_id)
@@ -569,6 +934,9 @@ class SSHSessionManager:
                 "port": port,
                 "username": connection_ocid,
                 "host_id": instance_id,
+                # Creator binding (see _session_owned_by).
+                # 创建者（面板登录用户；None = 未绑定）。
+                "creator": creator,
                 "kind": "console",
                 "created_at": now,
                 "last_active": now,
@@ -607,25 +975,35 @@ class SSHSessionManager:
         logger.info("SSH 会话关闭：%s", session_id)
         return True
 
-    def list_sessions(self) -> list:
-        """返回会话摘要列表（不含 client/channel 对象）。"""
+    def list_sessions(self, username=None) -> list:
+        """返回会话摘要列表（不含 client/channel 对象）。
+
+        username 传了时只返回该用户自己的会话（未绑定 creator 的老
+        记录也返回）；不传时返回全部（管理/测试用）。
+        """
         with self._lock:
             entries = sorted(self._sessions.items(),
                              key=lambda item: item[1]["created_at"])
-            return [{
-                "session_id": sid,
-                "host": entry["host"],
-                "port": entry["port"],
-                "username": entry["username"],
-                "host_id": entry["host_id"],
-                # "ssh" or "console"; old records (and test stubs) may lack
-                # it, default to "ssh". 新老记录都可能没有 kind，缺省按 ssh。
-                "kind": entry.get("kind", "ssh"),
-                "created_at": entry["created_at"].isoformat(),
-                "last_active": entry["last_active"].isoformat(),
-                "active": entry["session"].is_active(),
-                "ws_connected": entry["ws_connected"],
-            } for sid, entry in entries]
+            out = []
+            for sid, entry in entries:
+                if username is not None and not _session_owned_by(
+                        entry, username):
+                    continue
+                out.append({
+                    "session_id": sid,
+                    "host": entry["host"],
+                    "port": entry["port"],
+                    "username": entry["username"],
+                    "host_id": entry["host_id"],
+                    # "ssh" or "console"; old records (and test stubs) may lack
+                    # it, default to "ssh". 新老记录都可能没有 kind，缺省按 ssh。
+                    "kind": entry.get("kind", "ssh"),
+                    "created_at": entry["created_at"].isoformat(),
+                    "last_active": entry["last_active"].isoformat(),
+                    "active": entry["session"].is_active(),
+                    "ws_connected": entry["ws_connected"],
+                })
+            return out
 
     def touch(self, session_id: str) -> None:
         """刷新会话的最后活跃时间。"""
@@ -696,9 +1074,82 @@ class ConnectRequest(BaseModel):
     host_id: Optional[str] = None
 
 
+class HostKeyConfirmBody(BaseModel):
+    """POST /api/ssh/known-hosts/confirm 的请求体。
+
+    host/port/fingerprint 须与待确认记录一致（指纹不符拒绝）；
+    force=true 时替换已变更的旧密钥（HostKeyChangedError 场景）。
+    """
+
+    host: str
+    port: int = 22
+    fingerprint: str
+    force: bool = False
+
+
+@router.post("/api/ssh/ticket")
+def api_ssh_ticket(_session=Depends(require_auth)):
+    """发一张 WebSocket 一次性票据（60 秒有效、一次有效）。
+
+    给不能带 HttpOnly Cookie 的 WebSocket 客户端用：拿到票据后连
+    /ws/ssh/{session_id}?ticket=<票据>。票据值绝不写日志。
+    """
+    username = _session_username(_session)
+    ticket = create_ws_ticket(username or "")
+    return {"ok": True, "ticket": ticket,
+            "expires_in_seconds": WS_TICKET_TTL_SECONDS}
+
+
+@router.get("/api/ssh/known-hosts/pending")
+def api_ssh_pending_host_keys(_session=Depends(require_auth)):
+    """列出待确认的主机密钥（只含指纹，不含密钥本身）。"""
+    return {"ok": True, "pending": list_pending_host_keys()}
+
+
+@router.post("/api/ssh/known-hosts/confirm")
+def api_ssh_confirm_host_key(body: HostKeyConfirmBody,
+                             _session=Depends(require_auth)):
+    """确认一条待确认主机密钥并写进 known_hosts（0600）。
+
+    指纹须与首次连接时返回的一致；记录不存在/过期/指纹不符返回 404。
+    """
+    if not body.host or not body.fingerprint:
+        raise HTTPException(status_code=400, detail="host 与 fingerprint 必填")
+    if not confirm_host_key(body.host, body.port or 22,
+                            body.fingerprint, force=body.force):
+        raise HTTPException(
+            status_code=404,
+            detail="待确认的主机密钥不存在、已过期或指纹不符，"
+                   "请重新连接一次再确认")
+    return {"ok": True, "host": body.host, "port": body.port or 22,
+            "fingerprint": body.fingerprint}
+
+
+def _host_key_error_response(exc):
+    """UnknownHostKeyError / HostKeyChangedError -> 409 响应。"""
+    code = ("host_key_changed" if isinstance(exc, HostKeyChangedError)
+            else "unknown_host_key")
+    detail = {
+        "error": sanitize_error_text(str(exc)),
+        "code": code,
+        "host": exc.host,
+        "port": exc.port,
+        "fingerprint": exc.fingerprint,
+        "key_type": exc.key_type,
+    }
+    if isinstance(exc, HostKeyChangedError):
+        detail["expected_fingerprint"] = exc.expected_fingerprint
+    return JSONResponse(status_code=409, content={"ok": False, **detail})
+
+
 @router.post("/api/ssh/connect")
 def api_ssh_connect(body: ConnectRequest, _session=Depends(require_auth)):
-    """新建 SSH 会话，成功返回 {session_id, host, username}。"""
+    """新建 SSH 会话，成功返回 {session_id, host, username}。
+
+    首次连接未知主机密钥时返回 409（code=unknown_host_key，含指纹）：
+    前端展示指纹让用户核对，确认后调 POST /api/ssh/known-hosts/confirm
+    再重连。已存密钥变了时返回 409（code=host_key_changed）。
+    """
     host, port, username, key_path = body.host, body.port, body.username, body.key_path
     if body.host_id:
         record = get_host(body.host_id)
@@ -711,16 +1162,32 @@ def api_ssh_connect(body: ConnectRequest, _session=Depends(require_auth)):
     port = port or 22
     if not host or not username:
         raise HTTPException(status_code=400, detail="host 与 username 必填（或提供 host_id）")
+    if body.host:
+        # 手动输入的主机/端口加内网访问限制（2026-01-06 审计跟进，
+        # 第四份审计）：面板服务端替用户 SSH，手动填 10/172.16/
+        # 192.168/169.254/::1 等于把面板当内网跳板。127.0.0.0/8
+        # 放行（面板本机，管理员直连本机是合法用途，与代理设置的
+        # 回环放行同理）。host_id 查出来的已保存主机是管理员事先
+        # 登记过的，不在这里拦。
+        blocked, reason = is_blocked_private_host(host)
+        if blocked:
+            raise HTTPException(
+                status_code=400, detail=f"主机被拒绝：{reason}")
     try:
         session_id = manager.create_session(
             host, port, username, password=body.password,
-            key_path=key_path, host_id=body.host_id)
+            key_path=key_path, host_id=body.host_id,
+            creator=_session_username(_session))
     except FileNotFoundError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(
+            status_code=400,
+            detail=f"密钥文件不存在：{sanitize_error_text(str(exc))}")
+    except (UnknownHostKeyError, HostKeyChangedError) as exc:
+        return _host_key_error_response(exc)
     except paramiko.AuthenticationException:
         raise HTTPException(status_code=401, detail="SSH 认证失败：用户名或密码/密钥不正确")
     except (paramiko.SSHException, OSError, socket.timeout) as exc:
-        raise HTTPException(status_code=502, detail=f"SSH 连接失败：{exc}")
+        raise HTTPException(status_code=502, detail=f"SSH 连接失败：{sanitize_error_text(str(exc))}")
     # Logs record only host/username, never passwords. 日志只记 host/username，绝不记密码。
     logger.info("SSH 连接成功：%s@%s:%s -> %s", username, host, port, session_id)
     return {"session_id": session_id, "host": host, "username": username}
@@ -766,15 +1233,16 @@ def api_ssh_connect_instance(body: ConnectInstanceRequest,
         from web.deps import resolve_profile
         from oci.network import get_public_ip
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"服务端依赖不可用：{exc}")
+        raise HTTPException(status_code=500, detail=f"服务端依赖不可用：{sanitize_error_text(str(exc))}")
     try:
         cli, _compartment_id = resolve_profile(body.profile, body.region)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(
+            status_code=400, detail=sanitize_error_text(str(exc)))
     try:
         host = get_public_ip(cli, body.instance_id)
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"查实例公网 IP 失败：{exc}")
+        raise HTTPException(status_code=502, detail=f"查实例公网 IP 失败：{sanitize_error_text(str(exc))}")
     if not host:
         raise HTTPException(status_code=502, detail="实例暂无公网 IP，无法直连")
     auth_failed = False
@@ -782,7 +1250,10 @@ def api_ssh_connect_instance(body: ConnectInstanceRequest,
     for port in INSTANCE_SSH_PORTS:
         try:
             session_id = manager.create_session(
-                host, port, "root", password=password)
+                host, port, "root", password=password,
+                creator=_session_username(_session))
+        except (UnknownHostKeyError, HostKeyChangedError) as exc:
+            return _host_key_error_response(exc)
         except paramiko.AuthenticationException:
             auth_failed = True
             last_error = "SSH 认证失败：root 密码不正确"
@@ -794,8 +1265,12 @@ def api_ssh_connect_instance(body: ConnectInstanceRequest,
         return {"session_id": session_id, "host": host,
                 "username": "root", "port": port}
     if auth_failed:
-        raise HTTPException(status_code=401, detail=last_error or "SSH 认证失败")
-    raise HTTPException(status_code=502, detail=last_error or "SSH 连接失败")
+        raise HTTPException(
+            status_code=401,
+            detail=sanitize_error_text(last_error) if last_error else "SSH 认证失败")
+    raise HTTPException(
+        status_code=502,
+        detail=sanitize_error_text(last_error) if last_error else "SSH 连接失败")
 
 
 # OCI 串行控制台的连接串（oci/instance.py 的 get_serial_console 返回的
@@ -937,11 +1412,16 @@ def api_ssh_connect_console(body: ConnectConsoleRequest,
         host, port, username, instance_id = \
             parse_console_connection_string(body.connection_string)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(
+            status_code=400,
+            detail=f"连接串无效：{sanitize_error_text(str(exc))}")
     try:
         session_id = manager.create_console_session(
             host, port, username, instance_id,
-            key_path=_console_private_key_path())
+            key_path=_console_private_key_path(),
+            creator=_session_username(_session))
+    except (UnknownHostKeyError, HostKeyChangedError) as exc:
+        return _host_key_error_response(exc)
     except paramiko.AuthenticationException:
         raise HTTPException(
             status_code=401,
@@ -949,7 +1429,7 @@ def api_ssh_connect_console(body: ConnectConsoleRequest,
                    "对应的私钥（MBOT_CONSOLE_SSH_KEY_FILE 或 ~/.ssh/"
                    "id_ed25519），请检查后重试")
     except (paramiko.SSHException, OSError, socket.timeout) as exc:
-        raise HTTPException(status_code=502, detail=f"串行控制台连接失败：{exc}")
+        raise HTTPException(status_code=502, detail=f"串行控制台连接失败：{sanitize_error_text(str(exc))}")
     logger.info("串行控制台直连成功：%s@%s:%s（实例 %s）-> %s",
                 username, host, port, instance_id, session_id)
     return {"session_id": session_id, "host": host,
@@ -959,15 +1439,21 @@ def api_ssh_connect_console(body: ConnectConsoleRequest,
 
 @router.get("/api/ssh/sessions")
 def api_ssh_list_sessions(_session=Depends(require_auth)):
-    """列出当前 SSH 会话摘要。"""
-    sessions = manager.list_sessions()
+    """列出当前 SSH 会话摘要（只列自己的；创建者绑定）。"""
+    sessions = manager.list_sessions(
+        username=_session_username(_session))
     return {"sessions": sessions, "total": len(sessions),
             "max_sessions": MAX_SESSIONS}
 
 
 @router.delete("/api/ssh/sessions/{session_id}")
 def api_ssh_close_session(session_id: str, _session=Depends(require_auth)):
-    """关闭一个 SSH 会话。"""
+    """关闭一个 SSH 会话（只能关自己的；创建者绑定）。"""
+    entry = manager.get(session_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    if not _session_owned_by(entry, _session_username(_session)):
+        raise HTTPException(status_code=403, detail="该会话属于其他用户")
     if not manager.close_session(session_id):
         raise HTTPException(status_code=404, detail="会话不存在")
     return {"ok": True, "session_id": session_id}
@@ -975,7 +1461,12 @@ def api_ssh_close_session(session_id: str, _session=Depends(require_auth)):
 
 @router.get("/api/ssh/sessions/{session_id}/snapshot")
 def api_ssh_snapshot(session_id: str, _session=Depends(require_auth)):
-    """返回会话最近输出（供前端重连时回放）。"""
+    """返回会话最近输出（供前端重连时回放；只能看自己的）。"""
+    entry = manager.get(session_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    if not _session_owned_by(entry, _session_username(_session)):
+        raise HTTPException(status_code=403, detail="该会话属于其他用户")
     output = manager.snapshot(session_id)
     if output is None:
         raise HTTPException(status_code=404, detail="会话不存在")
@@ -985,12 +1476,33 @@ def api_ssh_snapshot(session_id: str, _session=Depends(require_auth)):
 @router.websocket("/ws/ssh/{session_id}")
 async def ssh_websocket(websocket: WebSocket, session_id: str):
     """WebSocket 终端通道（协议见模块 docstring）。"""
-    if _ws_auth(websocket) is None:
+    session = _ws_auth(websocket)
+    if session is None:
         await websocket.close(code=4401)
+        return
+    # S1 演示隔离：演示用户不能用 Web SSH（没有模拟数据分支）。
+    try:
+        from web import config as _web_config
+        from web import demo_data
+
+        if (_web_config.DEMO_MODE
+                and _session_username(session)
+                == demo_data.DEMO_USERNAME):
+            await websocket.close(code=4403)
+            return
+    except Exception:  # noqa: BLE001 - demo 模块不可用时不拦
+        pass
+    # Origin 校验：带 Origin 的跨站页面连不上终端（见 _ws_origin_allowed）。
+    if not _ws_origin_allowed(websocket):
+        await websocket.close(code=4403)
         return
     entry = manager.get(session_id)
     if entry is None:
         await websocket.close(code=4404)
+        return
+    # 创建者绑定：不是自己的会话不许接（见 _session_owned_by）。
+    if not _session_owned_by(entry, _session_username(session)):
+        await websocket.close(code=4403)
         return
     session = entry["session"]
     await websocket.accept()

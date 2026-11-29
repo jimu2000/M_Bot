@@ -27,6 +27,7 @@ from oci.volume import list_boot_volumes
 from web import config
 from web import demo_data
 from web.deps import get_current_user
+from web.security import sanitize_error_text
 
 router = APIRouter()
 
@@ -98,7 +99,7 @@ def _summarize_one(profile):
     except (OCIError, ValueError) as exc:
         return {"profile": profile,
                 "profileLabel": config.profile_display_name(profile),
-                "error": str(exc)}
+                "error": sanitize_error_text(str(exc))}
 
 
 def build_cloud_report():

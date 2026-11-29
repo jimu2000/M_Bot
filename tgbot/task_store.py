@@ -2,7 +2,7 @@
 """bot 与网页版共用的任务存储（tasks.json）。
 
 机器人进程与网页进程各跑一份，之前任务注册表互不可见：机器人
-建的任务网页看不见，网页建的任务机器人看不见（2026-11-24 用户
+建的任务网页看不见，网页建的任务机器人看不见（2026-01-01 用户
 实问）。本模块把任务记录存在同一份 tasks.json（web/data/ 下，
 网页版原有的文件），两边读写同一份记录。
 
@@ -13,6 +13,13 @@ created_at / origin（"bot"/"web"）/ cancel_requested / grab_spec。
 grab_spec 是抢机任务的完整规格（抢机启动时写入，服务重启后
 按它恢复抢机；含 root 密码，所以任务文件每次写盘都 chmod 0600，
 与 bark.json 同一先例；API 返回前用 public_record() 剥掉它）。
+grab_spec 写盘前用 HMAC-SHA256 签名（sign_grab_spec），密钥只存
+服务端 0600 文件（MBOT_TASK_SIGNING_KEY_FILE 或 DATA_DIR 下的
+.grab_spec_key，与 web/tasks.py 共用同一份），签名覆盖全部字段；恢复时 verify_grab_spec
+验签，验签失败拒绝恢复并告警（见 handlers_extra /
+web/tasks 的恢复路径）。update_record 只接受字段白名单里的键。
+MBOT_TASKS_FILE 只允许指向受信目录（DATA_DIR 或
+MBOT_TASKS_ALLOWED_DIRS 白名单）下的文件，其余路径直接拒绝。
 任务 ID 带来源前缀（bot-g1 / web-g1），两边计数器互不冲突；
 旧记录没有前缀的按 web 来源处理（文件本来就是网页版的）。
 取消是跨进程的：一方把 cancel_requested 置 True，另一方的
@@ -20,14 +27,22 @@ grab_spec 是抢机任务的完整规格（抢机启动时写入，服务重启�
 """
 
 import fcntl
+import hashlib
+import hmac
 import json
+import logging
 import os
+import secrets
 import threading
 import time
 from contextlib import contextmanager
 from datetime import datetime
 
+from tgbot._secure_io import (atomic_write_json, ensure_dir_mode,
+                              redact_sensitive_text)
 from web import config as web_config
+
+logger = logging.getLogger(__name__)
 
 # ================= 配置区（改这里） =================
 # Shared task file (MBOT_TASKS_FILE can override it; default web DATA_DIR/tasks.json). 共享任务文件（MBOT_TASKS_FILE 可覆盖，默认 web DATA_DIR/tasks.json）。
@@ -50,15 +65,147 @@ GRAB_NOTIFY_KEYS = (
     "chat_id", "profile_label", "region_label", "region_code",
     "root_password",
 )
+# update_record(fields=...) 的字段白名单：白名单外的键直接丢弃
+# （不写盘、不报错，只记 warning），防止调用方误写敏感/内部字段。
+UPDATE_ALLOWED_FIELDS = ("grab_spec", "label", "cancel_requested",
+                         "result")
+# grab_spec 签名密钥文件名（0600，只存服务端；MBOT_TASK_SIGNING_KEY_FILE
+# 可显式指定路径）。
+# 与 web/tasks.py 的本地实现共用同一份密钥文件
+# （DATA_DIR/.grab_spec_key，原始 32 字节）：两边的 sign/verify
+# 必须用同一把密钥，否则机器人签的规格面板验不过、反之亦然；
+# web/tasks.py 注释约定 Bot 组提供后它直接 import 本模块的函数。
+TASK_SIGNING_KEY_FILENAME = ".grab_spec_key"
+# HMAC 签名字段名（存在 grab_spec 顶层，不参与签名计算本身）。
+GRAB_SPEC_SIGNATURE_FIELD = "signature"
 # =====================================================
 
 
+def _trusted_tasks_dirs():
+    """任务文件允许的目录：web DATA_DIR、bot DATA_DIR、白名单目录。
+
+    白名单用环境变量 MBOT_TASKS_ALLOWED_DIRS（os.pathsep 分隔，
+    如冒号），部署时按需加；测试里把临时目录加进来。
+    """
+    dirs = [os.path.realpath(web_config.DATA_DIR)]
+    bot_data = os.path.expanduser(os.environ.get(
+        "MBOT_TGBOT_DATA_DIR", "~/workspace/rbot-clone/tgbot/data"))
+    dirs.append(os.path.realpath(bot_data))
+    for entry in os.environ.get("MBOT_TASKS_ALLOWED_DIRS", "").split(
+            os.pathsep):
+        if entry.strip():
+            dirs.append(os.path.realpath(os.path.expanduser(entry)))
+    return dirs
+
+
+def _is_trusted_tasks_path(path):
+    """路径是否在受信目录下（文件本身或其父目录）。"""
+    real = os.path.realpath(os.path.expanduser(path))
+    parent = os.path.dirname(real)
+    return any(real == d or real.startswith(d + os.sep)
+               or parent == d or parent.startswith(d + os.sep)
+               for d in _trusted_tasks_dirs())
+
+
 def tasks_path():
-    """共享任务文件的完整路径。"""
+    """共享任务文件的完整路径。
+
+    MBOT_TASKS_FILE 覆盖时只允许受信目录下的路径（DATA_DIR 或
+    MBOT_TASKS_ALLOWED_DIRS 白名单），其余路径直接抛 ValueError，
+    防止环境变量被指到任意位置读/写任务文件。
+    """
     override = os.environ.get("MBOT_TASKS_FILE")
     if override:
-        return os.path.expanduser(override)
+        path = os.path.expanduser(override)
+        if not _is_trusted_tasks_path(path):
+            raise ValueError(
+                "MBOT_TASKS_FILE 指向不受信目录（只允许 DATA_DIR 或 "
+                "MBOT_TASKS_ALLOWED_DIRS 白名单下的路径）："
+                f"{override}")
+        return path
     return os.path.join(web_config.DATA_DIR, TASKS_FILENAME)
+
+
+# ---------------- grab_spec HMAC 签名 ----------------
+
+def _signing_key_path():
+    """签名密钥文件路径（0600，只存服务端）。"""
+    override = os.environ.get("MBOT_TASK_SIGNING_KEY_FILE")
+    if override:
+        return os.path.expanduser(override)
+    return os.path.join(web_config.DATA_DIR, TASK_SIGNING_KEY_FILENAME)
+
+
+def _load_signing_key():
+    """读签名密钥（原始字节）；不存在时生成 32 字节随机密钥并以 0600 写盘。
+
+    与 web/tasks.py 的 _grab_spec_key 完全相同的存储格式（同一文件、
+    原始字节），两边签出的规格可以互相验签。文件内容短于 16 字节
+    时按损坏处理，重新生成并覆盖。
+    """
+    path = _signing_key_path()
+    parent = os.path.dirname(path)
+    if parent:
+        ensure_dir_mode(parent)
+    try:
+        with open(path, "rb") as f:
+            key = f.read()
+        if len(key) >= 16:
+            return key
+    except OSError:
+        pass
+    key = secrets.token_bytes(32)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, key)
+    finally:
+        os.close(fd)
+    os.chmod(path, 0o600)
+    return key
+
+
+def _canonical_spec_bytes(spec):
+    """签名用的规范字节：去掉签名字段后按 key 排序的紧凑 JSON。"""
+    unsigned = {k: v for k, v in spec.items()
+                if k != GRAB_SPEC_SIGNATURE_FIELD}
+    return json.dumps(unsigned, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":")).encode("utf-8")
+
+
+def sign_grab_spec(spec):
+    """给 grab_spec 做 HMAC-SHA256 签名，原地写 spec["signature"] 并返回同一 dict。
+
+    签名覆盖除签名字段外的全部字段；规范 JSON 与 web/tasks.py 的
+    本地实现完全一致（sort_keys、紧凑分隔符、ensure_ascii=False），
+    供 web/tasks.py 导入复用（直接 `from tgbot.task_store import
+    sign_grab_spec, verify_grab_spec` 替换本地版即可）。
+    原地写签名是为了与 web 侧调用方式兼容（它调完直接用原 dict）；
+    调用方也可以用返回值，两者是同一对象。
+    spec 不是 dict 时抛 TypeError。
+    """
+    if not isinstance(spec, dict):
+        raise TypeError("grab_spec 必须是 dict")
+    signature = hmac.new(_load_signing_key(), _canonical_spec_bytes(spec),
+                         hashlib.sha256).hexdigest()
+    spec[GRAB_SPEC_SIGNATURE_FIELD] = signature
+    return spec
+
+
+def verify_grab_spec(spec):
+    """验签 grab_spec：签名存在且与全部字段匹配返回 True，否则 False。
+
+    无签名（旧记录）或签名不匹配都返回 False；调用方按“验签失败”
+    处理（拒绝恢复并告警），不要静默放行。
+    """
+    if not isinstance(spec, dict):
+        return False
+    signature = spec.get(GRAB_SPEC_SIGNATURE_FIELD)
+    if not isinstance(signature, str) or not signature:
+        return False
+    expected = hmac.new(_load_signing_key(),
+                        _canonical_spec_bytes(spec),
+                        hashlib.sha256).hexdigest()
+    return hmac.compare_digest(signature, expected)
 
 
 @contextmanager
@@ -67,7 +214,7 @@ def _locked(path):
     lock_path = path + ".lock"
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
+        ensure_dir_mode(parent)
     with open(lock_path, "a+", encoding="utf-8") as lock_file:
         fcntl.flock(lock_file, fcntl.LOCK_EX)
         try:
@@ -89,22 +236,16 @@ def _read_records_unlocked(path):
 
 
 def _write_records_unlocked(path, records):
-    """原子写盘（临时文件 + os.replace；调用方需已持锁）。
+    """原子写盘（mkstemp + os.replace；调用方需已持锁）。
 
     写完 chmod 0600：抢机规格里有 root 密码，文件只能本用户读，
-    与 bark.json / cpu_policy.json 同一先例。
+    与 bark.json / cpu_policy.json 同一先例；chmod 失败抛错，
+    不静默吞（见 tgbot/_secure_io.atomic_write_json）。
     """
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(records, f, ensure_ascii=False)
-    os.replace(tmp, path)
-    try:
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
+        ensure_dir_mode(parent)
+    atomic_write_json(path, records, mode=0o600)
 
 
 def _stamp(message):
@@ -186,8 +327,15 @@ def update_record(path, task_id, status=None, detail=None, result=None,
 
     detail 只设详情字段；log 追加一条带时间前缀的日志行。
     两边同时传时详情与日志各写一次（调用方传同一条消息即可）。
+    detail 与 log 写盘前先脱敏（redact_sensitive_text：OCID / IP /
+    Token 形态），文件里不存原文。
     fields 是要直接设置的任意字段字典（如 {"grab_spec": spec}），
-    与 status/detail/result/log 同时传时一起生效。
+    与 status/detail/result/log 同时传时一起生效；fields 只接受
+    UPDATE_ALLOWED_FIELDS 白名单里的键，白名单外的键丢弃并记
+    warning。fields 里的 grab_spec 写盘前一律重签（sign 会去掉
+    旧签名、按当前全部字段重算，抢机线程每抢到一台改 successes
+    后写回也不会因旧签名失效）；验签只在恢复读盘时做
+    （verify_grab_spec，验签失败拒绝恢复并告警）。
     """
     with _locked(path):
         records = _read_records_unlocked(path)
@@ -197,13 +345,29 @@ def update_record(path, task_id, status=None, detail=None, result=None,
             if status is not None:
                 record["status"] = status
             if detail is not None:
-                record["detail"] = detail
+                # Redact at write time (OCID / IP / Token forms): the
+                # file itself must never hold raw values, not just the
+                # public view (public_record redacts again on read).
+                # 写盘时脱敏（OCID / IP / Token 形态）：文件本身不能
+                # 存原文，不能只靠公开视图脱敏（public_record 读时
+                # 还会再脱敏一次）。
+                record["detail"] = redact_sensitive_text(detail)
             if result is not None:
                 record["result"] = result
             if log is not None:
-                record.setdefault("logs", []).append(_stamp(log))
+                record.setdefault("logs", []).append(
+                    _stamp(redact_sensitive_text(log)))
             if fields:
-                record.update(fields)
+                for key, value in fields.items():
+                    if key not in UPDATE_ALLOWED_FIELDS:
+                        logger.warning(
+                            "任务 %s 的 update_record 丢弃白名单外字段：%s",
+                            task_id, key)
+                        continue
+                    if key == "grab_spec" and isinstance(value, dict):
+                        # 写盘前重签：覆盖当前全部字段，旧签名不参与计算。
+                        value = sign_grab_spec(value)
+                    record[key] = value
             _write_records_unlocked(path, records)
             return _normalize(dict(record))
     return None
@@ -276,6 +440,8 @@ def build_grab_spec(profile, region, compartment_id, params, notify=None):
     在 notify 里）；notify 只按 GRAB_NOTIFY_KEYS 白名单取，token
     绝不落盘（恢复时从环境变量现读）。successes 是已抢到的台数，
     抢机线程每抢到一台就更新一次，恢复时剩余台数 = count - 已抢到。
+    返回的 spec 已用 sign_grab_spec 签名（供恢复时 verify_grab_spec
+    校验）；调用方直接把返回值写进 update_record(fields=...) 即可。
     """
     spec_params = {}
     for key in GRAB_PARAM_KEYS:
@@ -288,14 +454,14 @@ def build_grab_spec(profile, region, compartment_id, params, notify=None):
         value = notify.get(key) if notify else None
         if value is not None:
             spec_notify[key] = value
-    return {
+    return sign_grab_spec({
         "profile": profile,
         "region": region,
         "compartment_id": compartment_id,
         "params": spec_params,
         "notify": spec_notify,
         "successes": [],
-    }
+    })
 
 
 def grab_success_to_dict(result):
@@ -326,11 +492,18 @@ def public_record(record):
     """任务记录的公开视图：去掉 grab_spec（里有 root 密码），供 API 返回。
 
     返回浅拷贝，原记录不动；没有 grab_spec 的记录原样返回拷贝。
+    detail 与 logs 里 OCID / IP / Token 形态的值先脱敏
+    （redact_sensitive_text），再返回。
     """
-    if not record or "grab_spec" not in record:
-        return dict(record) if record else record
+    if not record:
+        return record
     view = dict(record)
-    del view["grab_spec"]
+    view.pop("grab_spec", None)
+    if isinstance(view.get("detail"), str):
+        view["detail"] = redact_sensitive_text(view["detail"])
+    if isinstance(view.get("logs"), list):
+        view["logs"] = [redact_sensitive_text(str(line))
+                        for line in view["logs"]]
     return view
 
 

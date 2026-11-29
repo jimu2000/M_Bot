@@ -46,6 +46,11 @@ router = APIRouter()
 # ================= 配置区（改这里） =================
 # Bucket list server cache TTL (seconds): each list call runs 2 OCI CLI calls (namespace lookup + list), several seconds serially; repeat visits within 30s return the cache, and a manual refresh (refresh=1) bypasses it. Bucket 列表服务端缓存 TTL（秒）：列表接口每次要跑 2 次 OCI CLI（查命名空间 + list），串行几秒；30 秒内重复访问直接返回缓存，手动刷新（refresh=1）绕过缓存。
 OBJECTSTORAGE_CACHE_TTL = 30
+# Max upload size (bytes): 100 MB. 单个对象上传上限 100MB。
+MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+# Streaming chunk size (bytes): read the upload in 1 MB chunks so a
+# 100 MB file never sits whole in memory. 流式分块大小 1MB。
+UPLOAD_CHUNK_BYTES = 1024 * 1024
 # =====================================================
 
 # Bucket list cache: (profile, region) -> {"expires": monotonic-clock expiry, "payload": response body}. Memory only, never written to disk. Bucket 列表缓存：(profile, region) -> {"expires": 单调时钟过期点, "payload": 响应体}。只放内存不写盘。
@@ -65,6 +70,35 @@ def clear_objectstorage_cache(profile=None):
         else:
             for key in [k for k in _BUCKETS_CACHE if k[0] == profile]:
                 del _BUCKETS_CACHE[key]
+
+
+async def stream_upload_to_temp(upload_file, limit=MAX_UPLOAD_BYTES,
+                                chunk_size=UPLOAD_CHUNK_BYTES):
+    """把上传文件流式写进临时文件，返回 (临时文件路径, 总字节数)。
+
+    每读 1MB 写盘一次，累计超过 limit 时删临时文件并抛 ValueError
+    （调用方转 413）；整文件绝不整体读进内存（2026-01-06 审计：
+    旧的 await file.read() 会把任意大小的上传一次吃进内存）。
+    """
+    tmp_path = None
+    total = 0
+    try:
+        with tempfile.NamedTemporaryFile(delete=False) as tmp:
+            tmp_path = tmp.name
+            while True:
+                chunk = await upload_file.read(chunk_size)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > limit:
+                    raise ValueError(
+                        f"上传文件超过 {limit // (1024 * 1024)}MB 上限")
+                tmp.write(chunk)
+    except BaseException:
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        raise
+    return tmp_path, total
 
 
 class CreateBucketBody(BaseModel):
@@ -178,8 +212,9 @@ async def upload_bucket_object(bucket_name: str,
                                username: str = Depends(get_current_user)):
     """上传一个文件为对象（同名对象会被覆盖）。
 
-    上传内容先写临时文件再调 OCI CLI（oci os object put 读本地文件），
+    上传内容流式写临时文件再调 OCI CLI（oci os object put 读本地文件），
     上传完删除临时文件。对象名默认用上传的文件名。
+    单个文件上限 100MB（流式写盘，超了返回 413，整文件不进内存）。
     """
     object_name = name or file.filename
     if not object_name:
@@ -189,15 +224,13 @@ async def upload_bucket_object(bucket_name: str,
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         namespace = _resolve_namespace(cli)
-        with tempfile.NamedTemporaryFile(delete=False) as tmp:
-            tmp_path = tmp.name
-            content = await file.read()
-            tmp.write(content)
+        tmp_path, _size = await stream_upload_to_temp(file)
         result = upload_object(cli, bucket_name, object_name, tmp_path,
                                namespace=namespace,
                                content_type=file.content_type or None)
     except ValueError as exc:
-        return error_response(str(exc), status_code=400)
+        status = 413 if "超过" in str(exc) and "MB 上限" in str(exc) else 400
+        return error_response(str(exc), status_code=status)
     except OCIError as exc:
         return oci_error_response(exc)
     finally:

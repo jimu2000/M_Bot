@@ -31,6 +31,10 @@ handle_client_text_input 按状态分发；文件消息由 handle_client_documen
   - 所有 handler 都加 @require_allowed，白名单外用户直接拒绝。
   - /command 有危险命令黑名单（见配置区 DANGEROUS_COMMAND_PATTERNS），
     命中直接拒绝执行；输出超长截断 + 分段（Telegram 单条 4096 字符上限）。
+    注意：黑名单只是纵深防御的一层，绝不是安全边界——/command
+    本质上等同 root shell（白名单用户在已保存主机上任意执行命令），
+    不要依赖黑名单来划安全边界；每次执行都记审计日志（命令、用户、
+    主机、时间，不记密码等敏感参数，见 _audit_command）。
   - 写操作（删公钥、清代理、写 OCI 配置、启停占用进程）都有二次确认
     或明确的确认步骤。
   - 本文件不含真实 OCID / Token / IP / 私钥；测试用 203.0.113.x 与假公钥。
@@ -65,6 +69,8 @@ _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from oci.instance import list_instances
 from oci.network import get_public_ip
 from tgbot import menu_tracker
+from tgbot._secure_io import (atomic_write_json, atomic_write_text,
+                              redact_sensitive_text)
 from tgbot.config import update_env_file_vars
 from tgbot.services import (
     fmt_error,
@@ -137,6 +143,29 @@ PROXY_SCHEMES = ("http://", "https://", "socks5://")
 # ---- /uploadapi ----
 # Required keys in an OCI config (a missing key refuses the write and says which is missing). OCI config 必填键（缺任一拒绝写入并说明缺什么）。
 REQUIRED_OCI_KEYS = ("user", "fingerprint", "tenancy", "region", "key_file")
+# Allowed OCI profile keys: the five required ones plus a few explicit
+# extras (pass_phrase for encrypted keys, security_token_file for
+# session-token auth). Unknown keys are refused with a message.
+# 允许的 OCI profile 键：五个必填 + 明确允许的少数键（加密私钥的
+# pass_phrase、会话令牌的 security_token_file）；未知键直接拒绝。
+ALLOWED_OCI_KEYS = REQUIRED_OCI_KEYS + ("pass_phrase",
+                                        "security_token_file")
+# Allowed keys of the [azure] section (handled by handlers_menu,
+# not an OCI profile). [azure] 段允许的键（handlers_menu 处理，
+# 不是 OCI profile）。
+AZURE_ALLOWED_KEYS = ("subscription_id", "tenant_id", "client_id",
+                      "client_secret")
+AZURE_REQUIRED_KEYS = AZURE_ALLOWED_KEYS
+# Upload limits: config file / pasted text cap (64KB), allowed file
+# extensions. 上传限制：配置文件/粘贴文本上限 64KB，允许的扩展名。
+UPLOAD_MAX_BYTES = 64 * 1024
+UPLOAD_MAX_TEXT_CHARS = 64 * 1024
+UPLOAD_ALLOWED_EXTENSIONS = (".txt", ".conf", ".ini")
+# Pending-confirm TTL (seconds): ua_pending / oci_pending older than
+# this are treated as expired and must be re-sent. 待确认有效期
+# （秒）：超过即过期，需重新发送（oci_pending 在 handlers_menu 里
+# 同样处理，见 PENDING_TTL_SECONDS）。
+PENDING_TTL_SECONDS = 600
 # Legal chars for a profile name (letters/digits/underscore/dot/dash). profile 名合法字符（字母/数字/下划线/点/横线）。
 PROFILE_NAME_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
 
@@ -213,11 +242,33 @@ def load_hosts(path=None):
 # ================= /command 远程执行 Shell =================
 
 def find_dangerous_pattern(command):
-    """检查命令是否命中危险黑名单；命中返回提示名，未命中返回 None。"""
+    """检查命令是否命中危险黑名单；命中返回提示名，未命中返回 None。
+
+    黑名单只是纵深防御：/command 等同 root shell，绝不依赖黑名单
+    做安全边界（见模块安全说明）。
+    """
     for name, pattern in DANGEROUS_COMMAND_PATTERNS:
         if re.search(pattern, command or "", re.IGNORECASE):
             return name
     return None
+
+
+def _audit_command(user_id, host_name, command, blocked=None):
+    """记 /command 审计日志：用户、主机、时间、命令（脱敏后）。
+
+    命令里 OCID / IP / Token 与 password= 一类敏感参数先脱敏；
+    拒绝执行的命令也记（blocked 为拒绝原因）。
+    """
+    safe_command = redact_sensitive_text(command or "")
+    # password=xxx / passwd=xxx 一类参数只留键名。
+    safe_command = re.sub(r"(?i)(password|passwd|pwd)(\s*[:=]\s*)[^\s;|&]+",
+                          r"\1\2[已脱敏]", safe_command)
+    if blocked:
+        logger.info("审计 /command 用户=%s 主机=%s 已拒绝(%s)：%s",
+                    user_id, host_name, blocked, safe_command)
+    else:
+        logger.info("审计 /command 用户=%s 主机=%s 执行：%s",
+                    user_id, host_name, safe_command)
 
 
 def chunk_output(text, chunk_chars=COMMAND_OUTPUT_CHUNK_CHARS,
@@ -305,7 +356,7 @@ def _connect_host(host):
         try:
             parent = os.path.dirname(KNOWN_HOSTS_FILE)
             if parent:
-                os.makedirs(parent, exist_ok=True)
+                os.makedirs(parent, mode=0o700, exist_ok=True)
             attempt_client.save_host_keys(KNOWN_HOSTS_FILE)
         except Exception as exc:
             logger.warning("known_hosts 保存失败（不影响连接）：%s", exc)
@@ -485,13 +536,17 @@ async def _handle_command_text(update, context, text):
         context.user_data.pop("cmd_awaiting", None)
         await _reply(update, context, "主机选择已过期，请重新发送 /command。")
         return
+    name = host.get("name") or host.get("host")
     blocked = find_dangerous_pattern(command)
     if blocked:
+        _audit_command(update.effective_user.id if update.effective_user
+                       else None, name, command, blocked=blocked)
         await _reply(update, context,
                      f"⛔ 危险命令，已拒绝执行：{blocked}\n"
                      "请发送其他命令，或点“结束会话”。")
         return
-    name = host.get("name") or host.get("host")
+    _audit_command(update.effective_user.id if update.effective_user
+                   else None, name, command)
     await _reply(update, context, f"⏳ 正在 {name} 上执行：{command}")
     try:
         exit_code, stdout, stderr = await run_sync(
@@ -563,12 +618,7 @@ def load_ssh_keys(path=None):
 
 def save_ssh_keys(keys, path=None):
     """把公钥列表写回 ssh_keys.json，返回 keys。"""
-    path = path or SSH_KEYS_FILE
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(keys, f, ensure_ascii=False, indent=2)
+    atomic_write_json(path or SSH_KEYS_FILE, keys)
     return keys
 
 
@@ -742,10 +792,9 @@ def save_proxy(proxy_url, path=None):
     path = path or PROXY_FILE
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
+        os.makedirs(parent, mode=0o700, exist_ok=True)
     data = {"proxy_url": proxy_url} if proxy_url else {}
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    atomic_write_json(path, data)
     return data
 
 
@@ -861,6 +910,9 @@ def parse_oci_config_text(text):
     凭据提出来放 cloudflare（{"api_token","api_key","email"}，
     有 Token 或 Key+邮箱齐全时才有值；键名 cf_token / cf_key /
     cf_account_key（R-Bot 叫法）/ cf_email）。
+    字段白名单：每个 profile 只接受 ALLOWED_OCI_KEYS 里的键
+    （必填五项 + pass_phrase / security_token_file），未知键直接
+    拒绝并提示；值里含 \\r / \\n（换行注入）直接拒绝。
     任一 profile 名不合法时 error 说明是哪个名字。
     """
     result = {"profiles": [], "profile": None, "fields": {}, "missing": [],
@@ -905,7 +957,27 @@ def parse_oci_config_text(text):
             return result
         fields = {key: value.strip()
                   for key, value in parser.items(profile)}
-        missing = [key for key in REQUIRED_OCI_KEYS if not fields.get(key)]
+        allowed_keys = (AZURE_ALLOWED_KEYS if profile.lower() == "azure"
+                        else ALLOWED_OCI_KEYS)
+        required_keys = (AZURE_REQUIRED_KEYS if profile.lower() == "azure"
+                         else REQUIRED_OCI_KEYS)
+        for key, value in fields.items():
+            if "\r" in value or "\n" in value:
+                result["error"] = (f"profile「{profile}」的键「{key}」"
+                                   "值里含换行，已拒绝（换行注入）。")
+                return result
+            if key not in allowed_keys:
+                result["error"] = (f"profile「{profile}」含未知键「{key}」，"
+                                   "只允许："
+                                   + "、".join(allowed_keys) + "。")
+                return result
+        if profile.lower() != "azure" \
+                and (fields.get("key_file") or "").strip() \
+                and not fields["key_file"].strip().lower().endswith(".pem"):
+            result["error"] = (f"profile「{profile}」的 key_file 只接受 "
+                               ".pem 文件。")
+            return result
+        missing = [key for key in required_keys if not fields.get(key)]
         result["profiles"].append({"profile": profile, "fields": fields,
                                    "missing": missing})
     if not result["profiles"]:
@@ -1001,7 +1073,7 @@ def _is_default_oci_config_target():
     用读结果比会误判为“不是默认 INI”而跳过同步，下次启动就从 conf
     重生成 INI、把刚加的账号丢掉。
     测试把 OCI_CONFIG_PATH 指到临时文件时不同步，避免测试数据写进
-    真实家目录或项目根目录的 M_bot_config.conf（2026-11-26 全量测试
+    真实家目录或项目根目录的 M_bot_config.conf（2026-01-03 全量测试
     曾因此把 ~/.oci/config 与 ~/M_bot_config.txt 写成假数据）。
     """
     try:
@@ -1042,12 +1114,11 @@ def remove_oci_profile(profile, path=None):
     if not removed:
         return False
     # Only delete lines inside the section; everything else (including blank lines before/after the section) is kept verbatim, with no trailing cleanup — adding never inserts a separator blank line, so after a section delete the file is back to its original form. 只删段内行，其余内容（包括段前后的空行）原样保留，不做任何收尾处理——添加时不加分隔空行，删段后文件即恢复原样。
-    with open(target, "w", encoding="utf-8") as handle:
-        handle.writelines(output)
-    try:
-        os.chmod(target, 0o600)
-    except OSError:
-        pass
+    # Atomic write (mkstemp + os.replace, 0600): the old direct open("w")
+    # left a 0644 window and swallowed chmod failures. 原子写盘
+    # （mkstemp + os.replace，0600）：旧的直接 open("w") 会留 0644
+    # 窗口且吞掉 chmod 失败；chmod 失败时 atomic_write_text 抛错。
+    atomic_write_text(target, "".join(output), mode=0o600)
     # Keep the unified txt config in sync (same gating as
     # append_oci_profile: only when deleting from the real default
     # INI). 同步删掉统一配置文件里的 profile（与 append_oci_profile
@@ -1089,8 +1160,26 @@ def _append_config_block(block, path=None):
     目标默认项目根目录的 oci_config；目标不存在但旧文件（~/oci_config，
     再没有就 ~/.oci/config）存在时，先把旧文件内容原样迁移过去（旧文
     件保留作备份），再追加。返回写入的文件路径。
+    追加全程持 flock 排他锁（<目标>.lock），防止两进程同时追加
+    写坏文件；写后 chmod 0600 失败抛错，不静默吞。
     """
+    import fcntl
+
     target = path or OCI_CONFIG_PATH
+    parent = os.path.dirname(target)
+    if parent:
+        os.makedirs(parent, mode=0o700, exist_ok=True)
+    lock_path = target + ".lock"
+    with open(lock_path, "a+", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        try:
+            return _append_config_block_locked(block, target)
+        finally:
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+
+def _append_config_block_locked(block, target):
+    """_append_config_block 的锁内实现（调用方需已持 flock）。"""
     try:
         same_as_legacy = (os.path.abspath(target)
                           == os.path.abspath(OCI_CONFIG_LEGACY_PATH)
@@ -1098,15 +1187,12 @@ def _append_config_block(block, path=None):
                           == os.path.abspath(OCI_CONFIG_SDK_PATH))
     except (OSError, ValueError):
         same_as_legacy = False
-    parent = os.path.dirname(target)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
     legacy_source = None
     if os.path.exists(OCI_CONFIG_LEGACY_PATH):
         legacy_source = OCI_CONFIG_LEGACY_PATH
     elif os.path.exists(OCI_CONFIG_SDK_PATH):
         legacy_source = OCI_CONFIG_SDK_PATH
-    if (path is None and not same_as_legacy
+    if (target == OCI_CONFIG_PATH and not same_as_legacy
             and not os.path.exists(target)
             and legacy_source is not None):
         shutil.copyfile(legacy_source, target)
@@ -1117,10 +1203,7 @@ def _append_config_block(block, path=None):
     sep = "" if (not existing or existing.endswith("\n")) else "\n"
     with open(target, "a", encoding="utf-8") as f:
         f.write(sep + block)
-    try:
-        os.chmod(target, 0o600)
-    except OSError:
-        pass
+    os.chmod(target, 0o600)
     return target
 
 
@@ -1164,9 +1247,18 @@ def append_oci_profile(profile, fields, path=None):
     （~/oci_config 或 ~/.oci/config）存在时，先把旧文件内容原样迁移
     过去（旧文件保留作备份），再追加。
     同名 profile 已存在时抛 ValueError，不覆盖。
-    写入后文件权限设 600。返回写入的文件路径。
+    字段先过白名单（ALLOWED_OCI_KEYS）与换行校验：未知键或值含
+    \\r/\\n 时抛 ValueError，不写盘。
+    写入后文件权限设 600（chmod 失败抛错）。返回写入的文件路径。
     """
     target = path or OCI_CONFIG_PATH
+    for key, value in (fields or {}).items():
+        if key not in ALLOWED_OCI_KEYS:
+            raise ValueError(f"profile「{profile}」含未知键「{key}」，"
+                             "只允许：" + "、".join(ALLOWED_OCI_KEYS) + "。")
+        if value is not None and ("\r" in str(value) or "\n" in str(value)):
+            raise ValueError(f"profile「{profile}」的键「{key}」值里含换行，"
+                             "已拒绝（换行注入）。")
     if profile_exists_in_config(profile, target):
         raise ValueError(f"profile「{profile}」已存在，请改名后重传。")
     if path is None and profile_exists_in_config(profile):
@@ -1208,8 +1300,12 @@ def normalize_oci_key_file(profile, fields):
     """key_file 归一化：已在 root 家目录下的绝对路径保留原样
     （如 /root/1.pem，与 R-Bot 习惯一致）；其余一律改成
     ~/<profile>.pem。返回 (new_fields, original_key_file)。
+    只接受 .pem 文件：其他扩展名抛 ValueError。
     """
     original = (fields.get("key_file") or "").strip()
+    if original and not original.lower().endswith(".pem"):
+        raise ValueError("key_file 只接受 .pem 文件："
+                         f"{original}")
     home = os.path.expanduser("~")
     new_fields = dict(fields)
     if original:
@@ -1221,15 +1317,48 @@ def normalize_oci_key_file(profile, fields):
     return new_fields, original
 
 
+def _is_valid_pem_file(path):
+    """文件是不是 PEM 私钥：首行是 -----BEGIN ... PRIVATE KEY-----。
+
+    读不到 / 不是 PEM 返回 False（不抛异常）。
+    """
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            first = f.readline().strip()
+    except OSError:
+        return False
+    return first.startswith("-----BEGIN ") and "PRIVATE KEY" in first
+
+
 def maybe_copy_key_file(original, new_path):
     """原 key_file 已在服务器上且新路径尚无文件时，复制过去（600 权限）。
 
+    只在同时满足以下条件时才自动复制：
+      - 原路径与新路径都是 .pem；
+      - 原路径不在符号链接之后（islink 直接拒绝）；
+      - 原路径在家目录内（家目录外的私钥不自动复制，需用户自行 scp）；
+      - 原文件首行是 PEM 私钥头（-----BEGIN ... PRIVATE KEY-----）。
     返回 True 表示新路径已有私钥文件（本来就有，或刚复制过去）；
     False 表示新路径尚无私钥，需用户自行 scp。
     """
+    if os.path.islink(new_path):
+        return False
     if os.path.exists(new_path):
         return True
     if not original or not os.path.exists(original):
+        return False
+    if os.path.islink(original):
+        return False
+    if not original.lower().endswith(".pem"):
+        return False
+    if not new_path.lower().endswith(".pem"):
+        return False
+    home_abs = os.path.abspath(os.path.expanduser("~"))
+    abs_original = os.path.abspath(os.path.expanduser(original))
+    if not (abs_original == home_abs
+            or abs_original.startswith(home_abs + os.sep)):
+        return False
+    if not _is_valid_pem_file(original):
         return False
     try:
         shutil.copyfile(original, new_path)
@@ -1450,7 +1579,17 @@ def build_oci_profiles_result_text(results, added_vars, target_path,
 
 
 async def _handle_uploadapi_text(update, context, text):
-    """待输入状态下的 config 文本：解析 -> 校验 -> 二次确认键盘。"""
+    """待输入状态下的 config 文本：解析 -> 校验 -> 二次确认键盘。
+
+    粘贴文本限长 UPLOAD_MAX_TEXT_CHARS（超长直接拒绝，防刷屏与
+    内存占用）；待确认的 ua_pending 记 created_at，10 分钟过期
+    （uploadapi_callback 里校验）。
+    """
+    if len(text or "") > UPLOAD_MAX_TEXT_CHARS:
+        await _reply(update, context,
+                     f"❌ 粘贴文本过长（{len(text)} 字符，上限 "
+                     f"{UPLOAD_MAX_TEXT_CHARS} 字符），请发文件或分段发送。")
+        return
     parsed = parse_oci_config_text(text)
     if parsed["error"]:
         await _reply(update, context, f"❌ 配置格式不对：{parsed['error']}\n请重新发送。")
@@ -1469,7 +1608,8 @@ async def _handle_uploadapi_text(update, context, text):
                      "请改名后重传（改 [PROFILE] 段名）。")
         return
     context.user_data["ua_pending"] = {"profiles": new_profiles,
-                                       "cloudflare": cloudflare}
+                                       "cloudflare": cloudflare,
+                                       "created_at": time.monotonic()}
     await _reply(update, context, build_oci_profiles_confirm_text(new_profiles,
                                                          skipped,
                                                          cloudflare,
@@ -1490,6 +1630,13 @@ async def uploadapi_callback(update, context):
     if not pending or (not pending.get("profiles")
                        and not pending.get("cloudflare")):
         await _reply(update, context, "待添加的配置已过期，请重新发送 /uploadapi。")
+        return
+    created_at = pending.get("created_at")
+    if isinstance(created_at, (int, float)) and (
+            time.monotonic() - created_at > PENDING_TTL_SECONDS):
+        context.user_data.pop("ua_pending", None)
+        await _reply(update, context,
+                     "待添加的配置已过期（超过 10 分钟），请重新发送 /uploadapi。")
         return
     profiles = pending.get("profiles") or []
     cloudflare = pending.get("cloudflare")
@@ -1530,6 +1677,7 @@ async def handle_client_document(update, context):
     """文件消息路由：只在等待上传 config 时处理（/uploadapi 流程）。
 
     其余情况静默返回（不回复，避免干扰正常聊天）。
+    文件限 64KB、扩展名只接受 .txt/.conf/.ini，超限直接拒绝。
     """
     if not context.user_data.get("ua_awaiting"):
         return
@@ -1537,9 +1685,26 @@ async def handle_client_document(update, context):
     document = getattr(message, "document", None) if message else None
     if document is None:
         return
+    file_name = (getattr(document, "file_name", "") or "").lower()
+    if file_name and not file_name.endswith(UPLOAD_ALLOWED_EXTENSIONS):
+        await _reply(update, context,
+                     "❌ 只接受 .txt / .conf / .ini 配置文件，"
+                     f"收到的是 {getattr(document, 'file_name', '')}。")
+        return
+    file_size = getattr(document, "file_size", None)
+    if isinstance(file_size, int) and file_size > UPLOAD_MAX_BYTES:
+        await _reply(update, context,
+                     f"❌ 文件过大（{file_size} 字节，上限 "
+                     f"{UPLOAD_MAX_BYTES} 字节），请只发 config 文本。")
+        return
     try:
         tg_file = await document.get_file()
         raw = await tg_file.download_as_bytearray()
+        if len(raw) > UPLOAD_MAX_BYTES:
+            await _reply(update, context,
+                         f"❌ 文件过大（{len(raw)} 字节，上限 "
+                         f"{UPLOAD_MAX_BYTES} 字节），请只发 config 文本。")
+            return
         text = bytes(raw).decode("utf-8")
     except Exception as exc:  # noqa: BLE001 - 下载/解码失败都要提示用户
         await _reply(update, context, f"❌ 文件读取失败：{exc}")
@@ -1640,12 +1805,7 @@ def load_mem_hogs(path=None):
 
 def save_mem_hogs(records, path=None):
     """把占用记录写回 mem_hog.json，返回 records。"""
-    path = path or MEM_HOG_FILE
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(records, f, ensure_ascii=False, indent=2)
+    atomic_write_json(path or MEM_HOG_FILE, records)
     return records
 
 

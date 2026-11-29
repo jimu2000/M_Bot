@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Web 面板认证：密码哈希、登录失败锁定、会话管理。
 
-  - 密码哈希用标准库 hashlib.pbkdf2_hmac（sha256，100000 次，盐 16 字节），
+  - 密码哈希用标准库 hashlib.pbkdf2_hmac（sha256，600000 次，盐 16 字节），
     格式 "pbkdf2_sha256$iterations$salt_hex$hash_hex"，只存哈希不存明文。
+    迭代数 600000 是 OWASP 对 PBKDF2-HMAC-SHA256 的推荐值（2026-01-06
+    审计跟进：原 100000 次偏低）；verify_password 从哈希串里读迭代数，
+    所以旧哈希（100000 次）仍可验证，新密码用新强度生成。Argon2id 未
+    采用：需新增 argon2-cffi 依赖（部署环境无该包）且要做双格式迁移，
+    PBKDF2-SHA256@600k 已满足 OWASP 建议，暂不引入。
   - 登录失败锁定：连续失败达阈值后锁定，锁定时长翻倍增长
     （1 → 2 → 4 → 8 → 16 → 30 分钟封顶）。
   - 会话用 secrets.token_urlsafe 生成 token，存 SQLite（见
@@ -26,7 +31,12 @@ from web.auth_store import AuthDB, default_db_path
 # ================= 配置区（改这里） =================
 # Password hash algorithm and parameters (pbkdf2_hmac, stdlib implementation, no third-party dependency). 密码哈希算法与参数（pbkdf2_hmac，标准库实现，不依赖第三方包）。
 HASH_ALGORITHM = "sha256"
-HASH_ITERATIONS = 100000
+# PBKDF2 work factor (OWASP recommendation for PBKDF2-HMAC-SHA256 is
+# 600000; was 100000 before the 2026-01-06 audit follow-up). Old hashes
+# keep working: verify_password reads the iteration count from the stored
+# hash string. PBKDF2 工作因子（OWASP 推荐 60 万次；审计跟进前是 10 万次）。
+# 旧哈希仍可用：校验时从哈希串里读迭代数。
+HASH_ITERATIONS = 600000
 SALT_BYTES = 16
 # Hash string format: pbkdf2_sha256$iterations$salt_hex$hash_hex. 哈希字符串格式：pbkdf2_sha256$iterations$salt_hex$hash_hex。
 HASH_PREFIX = "pbkdf2_sha256"
@@ -71,6 +81,13 @@ def verify_password(password, stored_hash):
 class LoginGuard:
     """登录失败锁定：SQLite 记失败次数与锁定到期时间（多 worker 共享）。
 
+    双维限流（2026-01-06 审计）：用户名维 + IP 维同时计。
+    同一用户名连续失败达阈值后锁定该用户名；同一 IP 上不同用户名
+    累计失败达阈值后锁定该 IP（防换用户名撞库）。is_locked() 任一
+    维锁定即返回 True；record_success() 只清用户名维（IP 维靠锁定
+    到期自然解除，避免一次成功登录就洗掉攻击者的 IP 计数）。
+    存储键：用户名维用用户名本身（与旧数据兼容），IP 维用
+    "__ip__:<ip>" 前缀；ip 不传时只走用户名维（旧调用兼容）。
     规则：同一用户名连续失败达阈值（默认 5 次）后锁定；
     锁定时长从 1 分钟起，每锁定一次翻倍，30 分钟封顶。
     登录成功后失败次数与锁定级别全部清零。
@@ -89,52 +106,65 @@ class LoginGuard:
                             if max_minutes is None else max_minutes)
         self._db = AuthDB(db_path)
 
-    def is_locked(self, username):
-        """该用户当前是否处于锁定中。"""
-        return self.remaining_lock_seconds(username) > 0
+    @staticmethod
+    def _keys(username, ip=None):
+        """本次失败要计数的键：用户名维 +（有 IP 时）IP 维。"""
+        keys = [username or ""]
+        if ip:
+            keys.append(f"__ip__:{ip}")
+        return keys
 
-    def remaining_lock_seconds(self, username):
-        """剩余锁定时长（秒）；未锁定返回 0。"""
+    def is_locked(self, username, ip=None):
+        """该用户（或该 IP）当前是否处于锁定中。"""
+        return self.remaining_lock_seconds(username, ip) > 0
+
+    def remaining_lock_seconds(self, username, ip=None):
+        """剩余锁定时长（秒）；未锁定返回 0（取两维中较长的）。"""
+        keys = self._keys(username, ip)
+        remaining = 0
         with self._db.transaction() as conn:
-            row = conn.execute(
-                "SELECT locked_until FROM login_guard WHERE username=?",
-                (username,)).fetchone()
-        if not row:
-            return 0
-        return max(0, int(row[0] - time.time()))
+            for key in keys:
+                row = conn.execute(
+                    "SELECT locked_until FROM login_guard WHERE username=?",
+                    (key,)).fetchone()
+                if row:
+                    remaining = max(remaining, int(row[0] - time.time()))
+        return max(0, remaining)
 
-    def record_failure(self, username):
+    def record_failure(self, username, ip=None):
         """记一次登录失败；达阈值时锁定（时长按锁定级别翻倍，封顶）。
 
-        原子操作：同一事务里读记录、递增、判定锁定并写回。
+        用户名维与 IP 维各记一次（同一事务里）；已锁定的维不再
+        重复记（避免锁定期间的尝试延长锁定时长）。
         """
-        with self._db.transaction(immediate=True) as conn:
-            row = conn.execute(
-                "SELECT failures, locked_until, lock_level "
-                "FROM login_guard WHERE username=?",
-                (username,)).fetchone()
-            if row is None:
-                failures, locked_until, lock_level = 0, 0.0, 0
-            else:
-                failures, locked_until, lock_level = row
-            if locked_until > time.time():
-                # While locked, do not count further attempts (so tries during the lockout do not extend it). 已锁定时不再重复记（避免锁定期间的尝试延长锁定时长）。
-                return
-            failures += 1
-            if failures >= self.threshold:
-                minutes = min(self.base_minutes * (2 ** lock_level),
-                              self.max_minutes)
-                locked_until = time.time() + minutes * 60
-                lock_level += 1
-                failures = 0
-            conn.execute(
-                "INSERT OR REPLACE INTO login_guard "
-                "(username, failures, locked_until, lock_level) "
-                "VALUES (?,?,?,?)",
-                (username, failures, locked_until, lock_level))
+        for key in self._keys(username, ip):
+            with self._db.transaction(immediate=True) as conn:
+                row = conn.execute(
+                    "SELECT failures, locked_until, lock_level "
+                    "FROM login_guard WHERE username=?",
+                    (key,)).fetchone()
+                if row is None:
+                    failures, locked_until, lock_level = 0, 0.0, 0
+                else:
+                    failures, locked_until, lock_level = row
+                if locked_until > time.time():
+                    # While locked, do not count further attempts (so tries during the lockout do not extend it). 已锁定时不再重复记（避免锁定期间的尝试延长锁定时长）。
+                    continue
+                failures += 1
+                if failures >= self.threshold:
+                    minutes = min(self.base_minutes * (2 ** lock_level),
+                                  self.max_minutes)
+                    locked_until = time.time() + minutes * 60
+                    lock_level += 1
+                    failures = 0
+                conn.execute(
+                    "INSERT OR REPLACE INTO login_guard "
+                    "(username, failures, locked_until, lock_level) "
+                    "VALUES (?,?,?,?)",
+                    (key, failures, locked_until, lock_level))
 
-    def record_success(self, username):
-        """登录成功：清掉该用户的失败次数与锁定级别。"""
+    def record_success(self, username, ip=None):
+        """登录成功：清掉该用户的失败次数与锁定级别（IP 维不清）。"""
         with self._db.transaction(immediate=True) as conn:
             conn.execute("DELETE FROM login_guard WHERE username=?",
                          (username,))
@@ -148,13 +178,18 @@ class LoginGuard:
 # ---------------- 会话 ----------------
 
 class SessionStore:
-    """登录会话：token -> {username, expires}，存 SQLite（多 worker 共享）。
+    """登录会话：token -> {username, expires, password_version}，存 SQLite
+    （多 worker 共享）。
 
     token 用 secrets.token_urlsafe 生成；get() 时过期会话自动失效并删除。
     注意：重启后会话仍在（SQLite 持久化），与以前“内存、重启即失效”
     不同——多 worker 下各 worker 启动时清会话会互相误删，所以不
     在启动时清；会话仍按 TTL（默认 12 小时，“记住我” 30 天）过期，
     登出立即失效。见 CHANGELOG v2.11。
+
+    password_version（2026-01-06 审计）：改密时版本号 +1，旧版本
+    的会话 get() 直接失效（全部旧会话一次失效，含其他设备）；
+    版本存在 meta 表（key=password_version），默认 0。
     """
 
     def __init__(self, expire_hours=None, db_path=None):
@@ -163,38 +198,61 @@ class SessionStore:
         self.expire_seconds = hours * 3600
         self._db = AuthDB(db_path)
 
+    def get_password_version(self):
+        """当前密码版本号（meta 表，默认 0）。"""
+        with self._db.transaction() as conn:
+            row = conn.execute(
+                "SELECT value FROM meta WHERE key='password_version'"
+            ).fetchone()
+        try:
+            return int(row[0]) if row else 0
+        except (TypeError, ValueError):
+            return 0
+
+    def bump_password_version(self):
+        """改密时调用：版本号 +1，返回新版本号（旧会话随之失效）。"""
+        new_version = self.get_password_version() + 1
+        with self._db.transaction(immediate=True) as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO meta (key, value) VALUES (?,?)",
+                ("password_version", str(new_version)))
+        return new_version
+
     def create(self, username, expire_seconds=None):
         """为用户创建一个会话，返回 token。
 
         expire_seconds 不传时用默认有效期；“记住我”登录时调用方
-        传更长的值（cookie 的 max-age 由调用方同步延长）。"""
+        传更长的值（cookie 的 max-age 由调用方同步延长）。
+        会话记当前 password_version，改密后旧版本会话失效。"""
         token = secrets.token_urlsafe(32)
         ttl = (self.expire_seconds if expire_seconds is None
                else expire_seconds)
         expires = time.time() + ttl
+        version = self.get_password_version()
         with self._db.transaction(immediate=True) as conn:
             conn.execute(
-                "INSERT INTO sessions (token, username, expires) "
-                "VALUES (?,?,?)",
-                (token, username, expires))
+                "INSERT INTO sessions (token, username, expires, "
+                "password_version) VALUES (?,?,?,?)",
+                (token, username, expires, version))
         return token
 
     def get(self, token):
-        """查 token 对应的用户名；不存在或已过期返回 None。
+        """查 token 对应的用户名；不存在、已过期或密码版本已失效返回 None。
 
-        先读（不拿写锁）；过期时再另起一个写事务删掉该条——
+        先读（不拿写锁）；过期/版本失效时再另起一个写事务删掉该条——
         常见路径（有效会话）不拿写锁，不阻塞其他 worker。
         """
         if not token:
             return None
         with self._db.transaction() as conn:
             row = conn.execute(
-                "SELECT username, expires FROM sessions WHERE token=?",
+                "SELECT username, expires, password_version FROM sessions "
+                "WHERE token=?",
                 (token,)).fetchone()
         if row is None:
             return None
-        username, expires = row
-        if expires <= time.time():
+        username, expires, version = row
+        if expires <= time.time() or version != self.get_password_version():
             with self._db.transaction(immediate=True) as conn:
                 conn.execute("DELETE FROM sessions WHERE token=?",
                              (token,))
@@ -207,6 +265,13 @@ class SessionStore:
             with self._db.transaction(immediate=True) as conn:
                 conn.execute("DELETE FROM sessions WHERE token=?",
                              (token,))
+
+    def revoke_user(self, username):
+        """吊销某用户的全部会话（“登出全部设备” / 改密后调用）。"""
+        if username:
+            with self._db.transaction(immediate=True) as conn:
+                conn.execute("DELETE FROM sessions WHERE username=?",
+                             (username,))
 
     def reset(self):
         """清空全部会话（测试用）。"""
@@ -373,11 +438,80 @@ class MagicLoginStore:
             conn.execute("DELETE FROM magic_tokens")
 
 
+# ---------------- 重新认证（敏感操作二次确认） ----------------
+# 敏感 IAM 操作要求重新认证（2026-01-06 审计）：用户在短时间内
+# （默认 10 分钟）重新输入过登录密码后，会话才被视为“刚认证过”，
+# 敏感操作入口（见 web/deps.py require_recent_auth，IAM 组在
+# web/routes/iam.py 里接线）放行；超时后须再次输入密码。
+# 存储：reauth 表按会话 token 的 SHA256 记最近一次重新认证时间；
+# token 本身绝不入库（只存哈希），改密/登出即失效（会话吊销后
+# token 查不到，哈希记录也随之无用；logout/change-password 时
+# 主动清掉本条）。
+
+REAUTH_MAX_AGE_SECONDS = 10 * 60
+
+
+class ReauthStore:
+    """重新认证时间戳存储（SQLite，多 worker 共享）。
+
+    mark(token)：记一次重新认证（当前时间）。
+    is_fresh(token, max_age_seconds)：最近一次重新认证是否在
+    有效期内（默认 10 分钟）；无记录返回 False。
+    clear(token)：清掉一条记录（登出/改密时调用）。
+    """
+
+    def __init__(self, max_age_seconds=REAUTH_MAX_AGE_SECONDS,
+                 db_path=None):
+        self.max_age_seconds = max_age_seconds
+        self._db = AuthDB(db_path)
+
+    @staticmethod
+    def _hash(token):
+        return hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()
+
+    def mark(self, token):
+        """记一次重新认证（当前时间）。空 token 时静默跳过。"""
+        if not token:
+            return
+        with self._db.transaction(immediate=True) as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO reauth (token_hash, reauth_at) "
+                "VALUES (?,?)",
+                (self._hash(token), time.time()))
+
+    def is_fresh(self, token, max_age_seconds=None):
+        """该会话最近一次重新认证是否在有效期内。"""
+        if not token:
+            return False
+        limit = (self.max_age_seconds if max_age_seconds is None
+                 else max_age_seconds)
+        with self._db.transaction() as conn:
+            row = conn.execute(
+                "SELECT reauth_at FROM reauth WHERE token_hash=?",
+                (self._hash(token),)).fetchone()
+        if row is None:
+            return False
+        return (time.time() - float(row[0])) < limit
+
+    def clear(self, token):
+        """清掉一条重新认证记录（登出/改密时调用）。"""
+        if token:
+            with self._db.transaction(immediate=True) as conn:
+                conn.execute("DELETE FROM reauth WHERE token_hash=?",
+                             (self._hash(token),))
+
+    def reset(self):
+        """清空全部重新认证记录（测试用）。"""
+        with self._db.transaction(immediate=True) as conn:
+            conn.execute("DELETE FROM reauth")
+
+
 # Global singleton (shared across workers via the SQLite file; the path is resolved lazily from DATA_DIR on every operation, so tests patching DATA_DIR get an isolated temp file). 全局单例（经 SQLite 文件跨 worker 共享；路径每次操作都从 DATA_DIR 现算，测试 patch DATA_DIR 后单例自动用临时目录里的库）。
 LOGIN_GUARD = LoginGuard(db_path=default_db_path)
 SESSIONS = SessionStore(db_path=default_db_path)
 TELEGRAM_CODES = TelegramCodeStore(db_path=default_db_path)
 MAGIC_LOGIN_TOKENS = MagicLoginStore(db_path=default_db_path)
+REAUTH = ReauthStore(db_path=default_db_path)
 
 
 # ---------------- 命令行：生成密码哈希 ----------------
