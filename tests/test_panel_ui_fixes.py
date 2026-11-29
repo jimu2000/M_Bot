@@ -276,23 +276,73 @@ class TestDetailRootPassword(unittest.TestCase):
         self.assertEqual(op_value(run, "errors"), [])
 
     def test_detail_shows_not_saved_when_no_password(self):
+        # No password saved: the detail cell shows an input + Save directly
+        # (not the old "填写密码可以直连SSH" text) so the user can fill it
+        # in right here; the saved password enables one-click SSH and rescue.
+        # 没存密码时详情格直接显示输入框 + 保存（不是旧的“填写密码可以直连SSH”
+        # 文字），用户可直接在这里补填；填了密码才能直连 SSH 和救机。
         run = run_scenario({
             "page": "instances",
             "fetch": self._fetch({"__status": 404,
                                   "__body": {"ok": False,
                                              "error": "该实例未保存初始开机密码"}}),
-            "steps": self._open_detail_steps(),
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 100},
+                      {"op": "tbodyClick", "tbody": "instance-grid",
+                       "act": "detail", "rowId": RUNNING_ID,
+                       "rowAttr": "data-instance-id"},
+                      {"op": "wait", "ms": 150},
+                      {"op": "read", "id": "detail-root-password",
+                       "prop": "innerHTML"},
+                      {"op": "errors"}],
         })
-        reads = op_results(run, "read")
-        self.assertEqual(reads[0]["value"], "填写密码可以直连SSH")
-        # Clicking with no stored password copies nothing.
-        # 没存密码时点了也不复制。
-        self.assertIsNone(op_value(run, "copied"))
+        cell = op_value(run, "read")
+        self.assertIn("data-detail-password-input", cell)
+        self.assertIn("保存", cell)
+        self.assertNotIn("填写密码可以直连SSH", cell)
+        self.assertEqual(op_value(run, "errors"), [])
+
+    def test_detail_input_saves_password(self):
+        # Type a password in the detail input and click Save: it POSTs to
+        # the same password endpoint and the cell turns into the masked
+        # display; the card list is refreshed too.
+        # 在详情输入框里输密码点保存：调同一个密码接口，格子变掩码显示，
+        # 卡片列表也刷新。
+        fetch = self._fetch({"__status": 404,
+                             "__body": {"ok": False,
+                                        "error": "该实例未保存初始开机密码"}})
+        fetch["POST /api/instances/" + RUNNING_ID + "/password"] = \
+            {"ok": True}
+        run = run_scenario({
+            "page": "instances",
+            "fetch": fetch,
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 100},
+                      {"op": "tbodyClick", "tbody": "instance-grid",
+                       "act": "detail", "rowId": RUNNING_ID,
+                       "rowAttr": "data-instance-id"},
+                      {"op": "wait", "ms": 150},
+                      {"op": "setInput", "id": "detail-password-input",
+                       "value": "pw-detail-123"},
+                      {"op": "fireClick", "id": "detail-save-password-btn"},
+                      {"op": "wait", "ms": 100},
+                      {"op": "read", "id": "detail-root-password",
+                       "prop": "textContent"},
+                      {"op": "fetchCalls"},
+                      {"op": "toasts"},
+                      {"op": "errors"}],
+        })
+        self.assertEqual(op_value(run, "read"), "••••••••")
+        posts = fetch_calls(run, "POST", "/password")
+        self.assertEqual(len(posts), 1)
+        self.assertEqual(posts[0]["body"]["root_password"], "pw-detail-123")
+        toasts = op_value(run, "toasts")
+        self.assertTrue(any(t["cls"].endswith("success") for t in toasts))
         self.assertEqual(op_value(run, "errors"), [])
 
 
 class TestCardRootPassword(unittest.TestCase):
-    """卡片“初始开机密码”行（公网 IP 下一行）：默认隐藏、带复制按钮；没存密码时显示“填写密码可以直连SSH”；实例名后有“（查看实例详情）”。"""
+    """卡片“初始开机密码”行（公网 IP 下一行）：默认隐藏、带复制按钮；没存密码时直接显示输入框 + 保存；实例名后有“（查看实例详情）”。"""
 
     def _fetch(self, password_response):
         fetch = dict(INSTANCES_FETCH)
@@ -335,6 +385,11 @@ class TestCardRootPassword(unittest.TestCase):
         self.assertEqual(op_value(run, "errors"), [])
 
     def test_card_shows_not_saved_when_no_password(self):
+        # No password saved: the card shows the input + Save directly (no
+        # extra click on the edit button) so the user can fill it in right
+        # here; the saved password enables one-click SSH and rescue.
+        # 没存密码时卡片直接显示输入框 + 保存（不用先点编辑），用户可直接
+        # 在这里补填；填了密码才能直连 SSH 和救机。
         run = run_scenario({
             "page": "instances",
             "fetch": self._fetch({"__status": 404,
@@ -348,30 +403,46 @@ class TestCardRootPassword(unittest.TestCase):
         })
         grid = op_value(run, "read")
         self.assertIn("初始开机密码", grid)
-        self.assertIn("填写密码可以直连SSH", grid)
+        self.assertIn('data-password-input="ocid1.instance.oc1..testrunning"',
+                      grid)
+        self.assertIn("保存", grid)
+        self.assertNotIn("填写密码可以直连SSH", grid)
         self.assertEqual(op_value(run, "errors"), [])
 
     def test_card_edit_button_present_when_saved_and_when_not_saved(self):
-        # Saved password: edit button (modify). No password saved: edit
-        # button (fill in). 已存密码有编辑按钮（修改），未存也有（补填）。
-        for response, label in (
-                ({"ok": True, "root_password": "pw-test-123"}, "saved"),
-                ({"__status": 404,
-                  "__body": {"ok": False,
-                             "error": "该实例未保存初始开机密码"}}, "not-saved")):
-            with self.subTest(label):
-                run = run_scenario({
-                    "page": "instances",
-                    "fetch": self._fetch(response),
-                    "steps": [{"op": "domContentLoaded"},
-                              {"op": "wait", "ms": 600},
-                              {"op": "read", "id": "instance-grid",
-                               "prop": "innerHTML"},
-                              {"op": "errors"}],
-                })
-                grid = op_value(run, "read")
-                self.assertIn('data-act="edit-password"', grid)
-                self.assertEqual(op_value(run, "errors"), [])
+        # Saved password: edit button (modify). No password saved: no edit
+        # button — the input is already shown directly.
+        # 已存密码有编辑按钮（修改）；未存没有编辑按钮——输入框已经直接显示。
+        run = run_scenario({
+            "page": "instances",
+            "fetch": self._fetch({"ok": True,
+                                  "root_password": "pw-test-123"}),
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 600},
+                      {"op": "read", "id": "instance-grid",
+                       "prop": "innerHTML"},
+                      {"op": "errors"}],
+        })
+        grid = op_value(run, "read")
+        self.assertIn('data-act="edit-password"', grid)
+        self.assertEqual(op_value(run, "errors"), [])
+
+        run = run_scenario({
+            "page": "instances",
+            "fetch": self._fetch({"__status": 404,
+                                  "__body": {"ok": False,
+                                             "error": "该实例未保存初始开机密码"}}),
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 600},
+                      {"op": "read", "id": "instance-grid",
+                       "prop": "innerHTML"},
+                      {"op": "errors"}],
+        })
+        grid = op_value(run, "read")
+        self.assertNotIn('data-act="edit-password"', grid)
+        self.assertIn('data-password-input="ocid1.instance.oc1..testrunning"',
+                      grid)
+        self.assertEqual(op_value(run, "errors"), [])
 
     def test_card_edit_shows_input_and_cancel_restores(self):
         run = run_scenario({
@@ -411,6 +482,11 @@ class TestCardRootPassword(unittest.TestCase):
         self.assertEqual(op_value(run, "errors"), [])
 
     def test_card_save_empty_shows_error_and_posts_nothing(self):
+        # No password saved: the input is already shown directly, so Save
+        # can be clicked without first opening edit mode. Empty password is
+        # rejected in the UI; no POST is sent.
+        # 没存密码时输入框已经直接显示，点保存不用先开编辑态。空密码在前端
+        # 就被拦住，不发 POST。
         run = run_scenario({
             "page": "instances",
             "fetch": self._fetch({"__status": 404,
@@ -418,10 +494,6 @@ class TestCardRootPassword(unittest.TestCase):
                                              "error": "该实例未保存初始开机密码"}}),
             "steps": [{"op": "domContentLoaded"},
                       {"op": "wait", "ms": 600},
-                      {"op": "tbodyClick", "tbody": "instance-grid",
-                       "act": "edit-password", "rowId": RUNNING_ID,
-                       "rowAttr": "data-instance-id"},
-                      {"op": "wait", "ms": 50},
                       {"op": "tbodyClick", "tbody": "instance-grid",
                        "act": "save-password", "rowId": RUNNING_ID,
                        "rowAttr": "data-instance-id"},

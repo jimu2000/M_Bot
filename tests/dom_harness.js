@@ -330,6 +330,17 @@ async function run() {
         results.push({ op: step.op, id: step.id, value: step.value });
         break;
       }
+      case "setInput": {
+        // Set a text/password input's value by element id (e.g. the detail
+        // password input, which lives in a static modal, not a modal-root
+        // overlay, so modalInput cannot reach it).
+        // 按元素 id 给文本/密码输入框设值（如详情密码输入框，它在静态弹窗里、
+        // 不在 modal-root 覆盖层里，modalInput 够不到它）。
+        const el = getEl(step.id);
+        el.value = step.value;
+        results.push({ op: step.op, id: step.id, value: step.value });
+        break;
+      }
       case "fireClick": {
         const el = getEl(step.id);
         el._fire("click", { target: el });

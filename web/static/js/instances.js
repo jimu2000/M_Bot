@@ -183,8 +183,14 @@
       // 补填，已存的可修改；草稿放 pwDraft，重渲染也不丢。
       var pwState = cardPasswords[String(inst.id)];
       var pwEditingNow = !!pwEditing[String(inst.id)];
+      // No password saved: show the input + Save directly (no extra click).
+      // The saved password enables one-click SSH and rescue, so an old
+      // machine without one should invite the user to fill it in right
+      // here. 没存密码时直接显示输入框 + 保存，不用先点 ✎：填了密码才能
+      // 直连 SSH 和救机，老机器没存密码就该在这里直接补填。
+      var pwNoSaved = (pwState === null);
       var pwCell;
-      if (pwEditingNow) {
+      if (pwEditingNow || pwNoSaved) {
         var pwDraftText = pwDraft[String(inst.id)] || "";
         // The input is never prefilled with the saved password: the real
         // password stays in memory only and must never appear in the DOM
@@ -197,14 +203,19 @@
           : tr("instances.password_placeholder", "输入初始开机密码");
         pwCell = '<input type="password" class="pw-input" data-password-input="' + esc(inst.id) + '" value="' + esc(pwDraftText) + '" placeholder="' + esc(pwPlaceholder) + '" autocomplete="off">' +
           '<button type="button" class="btn btn-sm btn-primary" data-act="save-password">' + esc(tr("instances.save_password", "保存")) + '</button>' +
-          '<button type="button" class="btn btn-sm" data-act="cancel-password">' + esc(tr("instances.cancel", "取消")) + '</button>';
+          // Cancel only when editing a saved password (there is a display to
+          // go back to); the no-password input has nothing to cancel to.
+          // 只有改已存密码时才有取消（能回到掩码显示）；没存密码的输入框
+          // 没有可回退的显示，就不放取消。
+          (pwEditingNow ? '<button type="button" class="btn btn-sm" data-act="cancel-password">' + esc(tr("instances.cancel", "取消")) + '</button>' : '');
       } else {
-        var pwText = (typeof pwState === "string" && pwState) ? "••••••••"
-          : (pwState === null ? tr("instances.password_not_saved", "填写密码可以直连SSH") : "—");
+        var pwText = (typeof pwState === "string" && pwState) ? "••••••••" : "—";
         var pwCopyHidden = !(typeof pwState === "string" && pwState);
-        // Edit button: show once the password was fetched (null = fill a new
-        // one, string = modify the saved one); hide while not yet fetched.
-        // 编辑按钮：查到密码状态后显示（null = 补填，字符串 = 修改），还没查到时隐藏。
+        // Edit button: show once the password was fetched (string = modify
+        // the saved one); hide while not yet fetched. No-password machines
+        // already show the input above, so they need no edit button.
+        // 编辑按钮：查到已存密码后显示（修改）；还没查到时隐藏。没存密码
+        // 的机器上面已经直接显示输入框，不需要编辑按钮。
         var pwEditHidden = (pwState === undefined);
         pwCell = '<span class="mono" data-root-password="1">' + pwText + '</span>' +
           '<button type="button" class="copy-btn" data-act="copy-password" title="' + esc(tr("instances.copy_password", "复制密码")) + '"' + (pwCopyHidden ? " hidden" : "") + '>⧉</button>' +
@@ -521,6 +532,56 @@
   }
 
   // Instance detail: initial boot password (masked, click to copy). The password lives only in the server-side per-instance credential store; the list/detail APIs never include it, so it is fetched only when the detail view opens for this one instance. A 404 means no password was saved for this instance. 详情里的初始开机密码（隐藏、点击复制）：密码只存在服务端凭据库，列表与详情接口都不带，只在打开这台实例的详情时为这一台单独拉一次；404 表示没存密码。
+  // No password saved: the cell shows an input + Save directly (same as the
+  // card) so the user can fill it in without an extra click; the saved
+  // password enables one-click SSH and rescue. 没存密码时格子里直接显示
+  // 输入框 + 保存（跟卡片一样），不用先点别的；填了密码才能直连 SSH 和救机。
+  function renderDetailPasswordInput(cell, instId) {
+    cell.innerHTML = '<input type="password" class="pw-input" id="detail-password-input" data-detail-password-input placeholder="' + MBot.escapeHtml(tr("instances.password_placeholder", "输入初始开机密码")) + '" autocomplete="off">' +
+      '<button type="button" class="btn btn-sm btn-primary" id="detail-save-password-btn" data-act="save-detail-password">' + MBot.escapeHtml(tr("instances.save_password", "保存")) + '</button>';
+    cell.title = "";
+    cell.style.cursor = "";
+    var btn = document.getElementById("detail-save-password-btn");
+    if (btn) btn.addEventListener("click", function (e) {
+      if (e.stopPropagation) e.stopPropagation();
+      saveDetailPassword(instId);
+    });
+    var input = document.getElementById("detail-password-input");
+    if (input) {
+      input.addEventListener("click", function (e) { if (e.stopPropagation) e.stopPropagation(); });
+      input.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { if (e.preventDefault) e.preventDefault(); saveDetailPassword(instId); }
+      });
+      if (input.focus) input.focus();
+    }
+  }
+
+  async function saveDetailPassword(instId) {
+    var cell = document.getElementById("detail-root-password");
+    if (!cell) return;
+    var input = document.getElementById("detail-password-input");
+    var newPw = input ? input.value.trim() : "";
+    if (!newPw) {
+      MBot.toast(tr("instances.password_empty", "密码不能为空"), "error");
+      return;
+    }
+    try {
+      await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(instId) + "/password", currentProfile, currentRegion), {
+        method: "POST",
+        body: { root_password: newPw },
+      });
+      detailRootPassword = newPw;
+      cardPasswords[String(instId)] = newPw;
+      MBot.toast(tr("instances.password_saved", "初始开机密码已保存"), "success");
+      cell.textContent = "••••••••";
+      cell.title = tr("instances.click_copy_password", "点击复制密码");
+      cell.style.cursor = "pointer";
+      render();
+    } catch (err) {
+      MBot.toast(tr("instances.password_save_failed", "保存密码失败：" + err.message, { error: err.message }), "error");
+    }
+  }
+
   async function loadDetailRootPassword(instId, seq) {
     var cell = document.getElementById("detail-root-password");
     if (!cell) return;
@@ -534,17 +595,19 @@
         cell.style.cursor = "pointer";
       } else {
         detailRootPassword = null;
-        cell.textContent = tr("instances.password_not_saved", "填写密码可以直连SSH");
-        cell.title = "";
-        cell.style.cursor = "";
+        renderDetailPasswordInput(cell, instId);
       }
     } catch (err) {
       if (seq !== detailLoadSeq) return;
       detailRootPassword = null;
       // 404 = no password saved for this instance; any other failure degrades quietly to "—" so the detail view still works. 404 是没存密码；其他失败静默降级成“—”，不影响详情页。
-      cell.textContent = (err && err.status === 404) ? tr("instances.password_not_saved", "填写密码可以直连SSH") : "—";
-      cell.title = "";
-      cell.style.cursor = "";
+      if (err && err.status === 404) {
+        renderDetailPasswordInput(cell, instId);
+      } else {
+        cell.textContent = "—";
+        cell.title = "";
+        cell.style.cursor = "";
+      }
     }
   }
 
