@@ -126,11 +126,17 @@ LEGO_SHA256_ARM64="e160829c92883a198adefc055b317b2200f5e11cd2ab8ec3e44aa9d6e12c9
 # nginx.org signing key fingerprints (all three keys in nginx_signing.key, verified with gpg 2026-01-06; abort the repo setup if none matches). nginx.org 签名密钥指纹（nginx_signing.key 里的三把，2026-01-06 已用 gpg 核对；无一匹配时中止加仓库）。
 NGINX_KEY_FINGERPRINTS="573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 8540A6F18833A80E9C1653A42FD21310B49F6B46 9E9BE90EACBCDE69FE9B204CBCDCD8A38D88A2B3"
 # Pinned release: install / upgrade / auto-upgrade only ever check out this published tag (and, when set, this exact commit); verification failure aborts. 钉死版本：安装 / 升级 / 自动升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个 commit）；校验失败中止。
-# MBOT_PINNED_COMMIT is empty until v2.29.0 is pushed and tagged: fill it with the tag's real commit right after the push, so a moved tag can no longer pass verification (verify_pinned_head requires tag == pinned commit when set). MBOT_PINNED_COMMIT 目前留空，等 v2.29.0 推送打 tag 后立即填该 tag 的真实 commit；填上后 verify_pinned_head 会要求 tag 指向的 commit 与它完全一致，移动过的 tag 通不过。
+# MBOT_PINNED_COMMIT is the real commit of the v2.29.0 tag (main head 138aac6ed13d12317642f0ddd2470b83dd4a2a6b, verified via git ls-remote 2026-11-30; H-01): a moved tag can no longer pass verification (verify_pinned_head requires tag == pinned commit). MBOT_PINNED_COMMIT 已填 v2.29.0 tag 的真实 commit（main head 138aac6e，2026-11-30 經 git ls-remote 核对；H-01），移动过的 tag 通不过。
+# NOTE (H-01): TAG stays v2.29.0 even though the version bumps to 2.29.1 — TAG and COMMIT must move together. Bumping TAG to v2.29.1 while COMMIT still points at the v2.29.0 head would break the pair (no v2.29.1 tag exists yet, and when cut it will point at a new commit). Move both together only after the v2.29.1 tag is cut. 注意（H-01）：版本升到 2.29.1 时 TAG 仍保持 v2.29.0 不动——TAG 与 COMMIT 必须一起动；只升 TAG 会破坏配对（现在根本没有 v2.29.1 tag，打好后它指向的也是新 commit）。等 v2.29.1 的 tag 打好后再同步改。
+# WARNING (H-01): no v2.29.0 tag exists on GitHub yet (git ls-remote --tags is empty, 2026-11-30). Until someone creates it pointing at this commit, fresh installs (`git clone --branch v2.29.0`) and upgrades fail closed. 警告（H-01）：GitHub 上现在还没有 v2.29.0 tag（git ls-remote --tags 为空）；在有人把它建好并指向这个 commit 之前，新装与升级都会 fail-closed 失败中止。
 # GPG signature verification of tags is follow-up (tags are not signed yet, no GPG key infrastructure in the repo); verify_pinned_head does a best-effort `git tag -v` and warns when the tag is unsigned, but does not yet fail on it. GPG 签名校验列为后续（tag 尚未签名，仓库暂无 GPG 密钥基础设施）；verify_pinned_head 会尽力跑 `git tag -v`，tag 未签名时只告警、暂不因此失败。
 MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.0}"
-MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"
-# pip itself is pinned too (requirements.lock has no pip entry: pip-compile --allow-unsafe only emits setuptools). pip 自身也钉死（requirements.lock 里没有 pip：pip-compile --allow-unsafe 只会列出 setuptools）。
+MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-138aac6ed13d12317642f0ddd2470b83dd4a2a6b}"
+# pip itself is pinned too, hash-anchored in requirements-pip.lock
+# (requirements.lock has no pip entry: pip-compile --allow-unsafe
+# only emits setuptools). pip 自身也钉死，哈希钉在
+# requirements-pip.lock 里（requirements.lock 里没有 pip：
+# pip-compile --allow-unsafe 只会列出 setuptools）。
 MBOT_PINNED_PIP="26.3"
 LEGO_BIN="/usr/local/bin/lego"
 LEGO_DIR="/etc/lego"
@@ -334,7 +340,7 @@ setup_nginx_repo() {
     local key_tmp
     key_tmp="$(mktemp)"
     chmod 600 "$key_tmp"
-    if ! curl -fsSL https://nginx.org/keys/nginx_signing.key \
+    if ! curl -fsSL --proto '=https' --tlsv1.2 https://nginx.org/keys/nginx_signing.key \
             -o "$key_tmp" 2>/dev/null; then
         warn "$(L "nginx 签名密钥下载失败，nginx 用发行版自带版本。" "Failed to download the nginx signing key; using the distro-provided nginx.")"
         rm -f "$key_tmp"
@@ -575,6 +581,8 @@ install_code() {
         || die "$(L "代码缺 requirements.txt，克隆不完整，请删除 $INSTALL_DIR 重试。" "Code is missing requirements.txt (incomplete clone); please delete $INSTALL_DIR and retry.")"
     [ -f "$INSTALL_DIR/requirements.lock" ] \
         || die "$(L "代码缺 requirements.lock（带哈希的依赖锁定文件），克隆不完整，请删除 $INSTALL_DIR 重试。" "Code is missing requirements.lock (the hashed dependency lockfile); please delete $INSTALL_DIR and retry.")"
+    [ -f "$INSTALL_DIR/requirements-pip.lock" ] \
+        || die "$(L "代码缺 requirements-pip.lock（带哈希的 pip 钉死文件），克隆不完整，请删除 $INSTALL_DIR 重试。" "Code is missing requirements-pip.lock (the hashed pip pin file); please delete $INSTALL_DIR and retry.")"
     [ -f "$INSTALL_DIR/web/app.py" ] \
         || die "$(L "代码缺 web/app.py，克隆不完整，请删除 $INSTALL_DIR 重试。" "Code is missing web/app.py (incomplete clone); please delete $INSTALL_DIR and retry.")"
     ok "$(L "代码已就绪（版本 v$(installed_version)）。" "Code ready (version v$(installed_version)).")"
@@ -583,9 +591,19 @@ install_code() {
 setup_venv() {
     info "$(L "创建虚拟环境并安装 Python 依赖（含 oci-cli）…" "Creating the virtualenv and installing Python dependencies (incl. oci-cli)...")"
     [ -d "$VENV_DIR" ] || python3 -m venv "$VENV_DIR"
-    # pip itself is pinned (MBOT_PINNED_PIP); never `--upgrade pip`
-    # unpinned. pip 自身钉死（MBOT_PINNED_PIP），不用无版本的 --upgrade。
-    "$VENV_DIR/bin/pip" install --quiet "pip==$MBOT_PINNED_PIP" \
+    # pip itself is pinned (MBOT_PINNED_PIP) and hash-anchored in
+    # requirements-pip.lock; never `--upgrade pip` unpinned, never an
+    # unhashed `pip==...` install (a tampered pip download would
+    # replace the package installer itself). The lockfile's version
+    # must match MBOT_PINNED_PIP, otherwise stop here.
+    # pip 自身钉死（MBOT_PINNED_PIP）且哈希钉在 requirements-pip.lock
+    # 里，不用无版本的 --upgrade，也不用无哈希的 pip==... 安装
+    # （被篡改的 pip 下载会直接换掉包安装器本身）；lockfile 里的版本
+    # 必须与 MBOT_PINNED_PIP 一致，否则停在这里。
+    grep -q "^pip==$MBOT_PINNED_PIP[[:space:]]" \
+        "$INSTALL_DIR/requirements-pip.lock" \
+        || die "$(L "pip 钉死版本不一致：requirements-pip.lock 里的 pip 版本不是 $MBOT_PINNED_PIP，请检查。" "pip pin mismatch: requirements-pip.lock does not pin pip $MBOT_PINNED_PIP.")"
+    "$VENV_DIR/bin/pip" install --quiet --require-hashes -r "$INSTALL_DIR/requirements-pip.lock" \
         || die "$(L "pip 安装/钉死失败，请检查网络。" "pip install/pin failed; please check the network.")"
     # Dependencies come from the hashed lockfile, never the unhashed
     # requirements.txt (requirements.txt is only the pip-compile source
@@ -1256,6 +1274,16 @@ write_renew_script() {
 #!/bin/bash
 # M_Bot cert renewal (generated by install.sh): IP certs last only 160 hours, run every 2 days; domain certs auto-renew before expiry; lego skips when outside the renewal window. M_Bot 证书续期（install.sh 生成）：IP 证书只有 160 小时有效期，每 2 天跑一次；域名证书到期前自动续；未到续期窗口时 lego 直接跳过。
 set -euo pipefail
+# Re-verify the lego binary before running it (M2): the binary is only
+# trusted if its SHA256 still matches the hash recorded at verified-install
+# time ($LEGO_SHA_FILE). On a missing record or a mismatch, skip the
+# renewal and warn (fail-closed: never run a suspect binary).
+# 续期前重验 lego 二进制（M2）：SHA256 必须与校验安装时记录的哈希一致才
+# 跑；记录缺失或不符时跳过续期并告警（fail-closed：绝不执行可疑二进制）。
+if [ ! -f $LEGO_SHA_FILE ] || [ "\$(sha256sum $LEGO_BIN 2>/dev/null | awk '{print \$1}')" != "\$(cat $LEGO_SHA_FILE 2>/dev/null)" ]; then
+    echo "[\$(date '+%F %T')] WARNING: lego binary hash missing or mismatch (binary may have been replaced), skipping this renewal; check $LEGO_BIN and $LEGO_SHA_FILE, then reinstall lego manually." >&2
+    exit 1
+fi
 [ -f $LEGO_DIR/env ] && set -a && . $LEGO_DIR/env && set +a || true
 LEGO_ARGS=(${quoted_args[*]})
 exec $LEGO_BIN run --path $LEGO_DIR --accept-tos "\${LEGO_ARGS[@]}"
@@ -2330,6 +2358,12 @@ cmd_auto_upgrade() {
         if (
             set -e
             update_code
+            # pip 自身先钉死（带哈希的 requirements-pip.lock），再装依赖
+            # lockfile：升级路径也不能留无哈希的 pip。pip itself is
+            # pinned first (hashed requirements-pip.lock), then the
+            # dependency lockfile; upgrade paths must not leave pip
+            # unhashed either.
+            "$VENV_DIR/bin/pip" install --quiet --require-hashes -r "$INSTALL_DIR/requirements-pip.lock"
             "$VENV_DIR/bin/pip" install --quiet --require-hashes -r "$INSTALL_DIR/requirements.lock"
             to_restart=$(running_services)
             if [ -n "$to_restart" ]; then
@@ -2405,6 +2439,9 @@ cmd_upgrade() {
     else
         ok "$(L "版本已更新：v$old_version → v$new_version（备份在 $MBOT_LAST_BACKUP）。" "Version updated: v$old_version -> v$new_version (backup: $MBOT_LAST_BACKUP).")"
     fi
+    # pip 自身先钉死（带哈希的 requirements-pip.lock），再装依赖
+    # lockfile（与自动升级路径同款；见 setup_venv 的注释）。
+    "$VENV_DIR/bin/pip" install --quiet --require-hashes -r "$INSTALL_DIR/requirements-pip.lock"
     "$VENV_DIR/bin/pip" install --quiet --require-hashes -r "$INSTALL_DIR/requirements.lock"
     local to_restart
     to_restart=$(running_services)

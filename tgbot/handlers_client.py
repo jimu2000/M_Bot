@@ -51,6 +51,7 @@ import os
 import re
 import shutil
 import socket
+import tempfile
 import time
 from datetime import datetime, timezone
 
@@ -70,10 +71,11 @@ from oci.client import (OCI_CONFIG_LEGACY_PATH, OCI_CONFIG_ROOT_PATH,
 # 密钥也直接接受；现改为未知密钥记待确认并抛错、已知密钥变了也抛错，
 # 首次连接不再自动入库。web.ssh 导不进来时（极简环境）用本地同款
 # fail-closed 策略兜底——同样拒绝未知密钥，绝不回落到 AutoAddPolicy。
-# 跨进程说明：待确认记录存在各进程内存里（bot 记的面板看不到，反之
-# 亦然）；跨进程共享的是 known_hosts 文件本身。所以机器人端报错会
-# 告诉用户去面板 Web SSH 里连接一次该主机、核对指纹后确认入库，
-# 面板确认写进共享的 known_hosts 后，机器人重试即按已知密钥放行。
+# 跨进程说明（M3）：待确认记录落盘到 DATA_DIR/pending_host_keys.json
+# （0600，带 TTL），bot 与面板共用读写、互相可见；跨进程共享的
+# 还有 known_hosts 文件本身。所以机器人端报错会告诉用户去面板
+# Web SSH 里连接一次该主机、核对指纹后确认入库，面板确认写进共享
+# 的 known_hosts 后，机器人重试即按已知密钥放行。
 try:
     from web.ssh import (ConfirmingHostKeyPolicy, HostKeyChangedError,
                          UnknownHostKeyError, _record_pending_host_key,
@@ -116,7 +118,49 @@ except Exception:  # noqa: BLE001 - web.ssh 不可用时本地 fail-closed 兜�
         return f"SHA256:{sha}", md5
 
     def _record_pending_host_key(host, port, key):  # noqa: F811 - 兜底定义
-        fingerprint, _md5 = host_key_fingerprint(key)
+        # web.ssh 不可用时的兜底：同样写共享文件
+        # DATA_DIR/pending_host_keys.json（与 web/ssh.py 同格式、
+        # 同 TTL），而不是只算指纹不记录——否则 bot 记的记录面板
+        # 看不到（M3）。写盘失败时只记指纹、不抛错（不断开 SSH 流程）。
+        fingerprint, md5 = host_key_fingerprint(key)
+        try:
+            import time as _time
+            data_dir = os.path.expanduser(os.environ.get(
+                "MBOT_WEB_DATA_DIR",
+                "~/workspace/rbot-clone/web/data"))
+            os.makedirs(data_dir, exist_ok=True)
+            path = os.path.join(data_dir, "pending_host_keys.json")
+            records = {}
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    records = json.load(handle)
+            except (OSError, ValueError):
+                records = {}
+            if not isinstance(records, dict):
+                records = {}
+            records[f"{host}:{port}"] = {
+                "host": host, "port": port,
+                "key_b64": _b64.b64encode(key.asbytes()).decode("ascii"),
+                "key_type": key.get_name(),
+                "fingerprint": fingerprint, "md5_fingerprint": md5,
+                "expires": _time.time() + 600,
+            }
+            fd, tmp_path = tempfile.mkstemp(
+                dir=data_dir, prefix=".pending-host-keys-")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    json.dump(records, handle, ensure_ascii=False)
+                os.chmod(tmp_path, 0o600)
+                os.replace(tmp_path, path)
+            except BaseException:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+                raise
+            os.chmod(path, 0o600)
+        except Exception:  # noqa: BLE001 - 兜底记录失败不阻塞报错本身
+            pass
         return fingerprint
 
     class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):  # noqa: F811 - 兜底定义

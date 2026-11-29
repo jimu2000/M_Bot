@@ -66,6 +66,18 @@ from tgbot import config as bot_config
 from tgbot import handlers_client
 from tgbot import i18n as bot_i18n
 from tgbot import menu_tracker
+from tgbot.confirm import (
+    REAUTH_MAX_ATTEMPTS,
+    REAUTH_PENDING_TTL_SECONDS,
+    REAUTH_REQUIRED_ACTIONS,
+    NONCE_REQUIRED_ACTIONS,
+    admin_password_hash_configured,
+    is_reauth_valid,
+    mark_reauth_valid,
+    register_pending_confirm,
+    validate_pending_confirm,
+    verify_admin_password,
+)
 from tgbot.rescue import handle_rescue
 from tgbot.i18n import lang_of
 from tgbot.bark import (
@@ -2405,6 +2417,13 @@ async def boot_go_callback(update, context):
     if not preset:
         await _reply(update, context, bot_i18n.tr(
             update, context, "boot.need_form"))
+        return
+    # L4：演示模式下不开机（建实例是危险写操作；开机走 b:go 回调
+    # 而非 c: 确认，不在 DEMO_BLOCKED_CONFIRM_ACTIONS 表里，单独判断）。
+    if bot_config.DEMO_MODE:
+        await _reply(update, context,
+                     "❌ 演示模式下不允许新建实例（只读演示，不动真实资源）。"
+                     "请在非演示模式下操作。")
         return
     # Last line of defense: after the confirm page appears the user may have switched account/region, but pending_boot still holds the old region's deploy values; booting directly would fail with CannotParseRequest, so block it here. 最后一道防线：确认页出来后用户可能切了账号/区域，pending_boot 里还是旧区的部署值，直接开机会报 CannotParseRequest，这里拦住。
     mismatch = deploy_region_mismatch(
@@ -4936,8 +4955,12 @@ async def _iam_group_delete_prompt(update, context, idx):
     await _reply(update, context,
                  f"🗑️ 确认删除 IAM 组「{group.get('name', '?')}」？\n\n"
                  "删除组不可逆；组里还有成员时会被拒绝（须先把成员逐个移出）。",
-                 reply_markup=confirm_keyboard("delgroup", idx_int,
-                                               "🗑️ 确认删除"))
+                 reply_markup=confirm_keyboard(
+                     "delgroup", idx_int, "🗑️ 确认删除",
+                     target_id=group.get("id")))
+    # M1：登记完整目标 + 存入时间，执行时校验尾码与 TTL（单次消费）。
+    register_pending_confirm(context, "delgroup", idx_int,
+                             group.get("id"), group.get("name"))
 
 
 async def _iam_policy_delete_prompt(update, context, idx):
@@ -4966,8 +4989,12 @@ async def _iam_policy_delete_prompt(update, context, idx):
     await _reply(update, context,
                  f"🗑️ 确认删除 IAM Policy「{policy.get('name', '?')}」？\n\n"
                  "删除 Policy 不可逆；删掉正在用的策略会立刻断掉对应组的权限。",
-                 reply_markup=confirm_keyboard("delpolicy", idx_int,
-                                               "🗑️ 确认删除"))
+                 reply_markup=confirm_keyboard(
+                     "delpolicy", idx_int, "🗑️ 确认删除",
+                     target_id=policy.get("id")))
+    # M1：登记完整目标 + 存入时间，执行时校验尾码与 TTL（单次消费）。
+    register_pending_confirm(context, "delpolicy", idx_int,
+                             policy.get("id"), policy.get("name"))
 
 
 async def _user_rmgroup_list(update, context, user, idx):
@@ -5075,8 +5102,12 @@ async def _user_rmgroup_pick(update, context, gidx):
     await _reply(update, context,
                  f"确认把用户「{target.get('name', '?')}」移出组"
                  f"「{group_name}」？\n\n移出后该用户立即失去该组的全部权限。",
-                 reply_markup=confirm_keyboard("rmgroup", gidx_int,
-                                               "➖ 确认移出"))
+                 reply_markup=confirm_keyboard(
+                     "rmgroup", gidx_int, "➖ 确认移出",
+                     target_id=group.get("id")))
+    # M1：登记完整目标（组 OCID）+ 存入时间，执行时校验尾码与 TTL。
+    register_pending_confirm(context, "rmgroup", gidx_int,
+                             group.get("id"), group_name)
 
 
 async def _user_key_delete_prompt(update, context, idx):
@@ -5116,8 +5147,13 @@ async def _user_key_delete_prompt(update, context, idx):
                  f"🗑️ 确认删除用户「{owner.get('name', '?')}」的 API 密钥？\n\n"
                  f"指纹：{key.get('fingerprint', '?')}\n"
                  "删除后用该密钥的 API 调用立即失效。",
-                 reply_markup=confirm_keyboard("delapikey", idx_int,
-                                               "🗑️ 确认删除"))
+                 reply_markup=confirm_keyboard(
+                     "delapikey", idx_int, "🗑️ 确认删除",
+                     target_id=key.get("fingerprint")))
+    # M1：登记完整目标（密钥指纹）+ 存入时间，执行时校验尾码与 TTL。
+    register_pending_confirm(context, "delapikey", idx_int,
+                             key.get("fingerprint"),
+                             owner.get("name"))
 
 
 async def _user_delete_prompt(update, context, user, idx):
@@ -6484,6 +6520,60 @@ def fmt_serial_console(name, console, lang="zh"):
 
 
 @require_allowed
+async def _handle_reauth_password(update, context, password):
+    """M2：处理 L15 删除二次认证时用户回复的面板管理员密码。
+
+    通过：标记 10 分钟有效并重新分发原删除请求（此时 nonce 校验
+    与执行才真正跑）；失败：记日志（只记用户 ID 与次数，绝不记
+    密码原文），3 次失败或超 10 分钟取消本次删除；哈希未配置时
+    直接拒绝（不静默放行）。
+    """
+    pending = context.user_data.get("pending_reauth") or {}
+    if not pending or not pending.get("action"):
+        await _reply(update, context, "二次认证已过期，请重新点删除再试。")
+        return
+    if time.time() - (pending.get("created_at") or 0) \
+            > REAUTH_PENDING_TTL_SECONDS:
+        context.user_data.pop("pending_reauth", None)
+        await _reply(update, context,
+                     "二次认证已超时（超过 10 分钟），本次删除已取消，"
+                     "请重新点删除再试。")
+        return
+    user = update.effective_user
+    user_id = user.id if user else None
+    if not admin_password_hash_configured():
+        context.user_data.pop("pending_reauth", None)
+        logger.warning("Bot 二次认证无法进行：面板管理员密码哈希未配置"
+                       "（用户 %s，删除 %s）", user_id, pending.get("action"))
+        await _reply(update, context,
+                     "❌ 面板管理员密码未配置，无法二次认证，本次删除已取消；"
+                     "请先在面板设置管理员密码后再试。")
+        return
+    if verify_admin_password(password):
+        context.user_data.pop("pending_reauth", None)
+        mark_reauth_valid(context)
+        logger.info("Bot 二次认证通过（用户 %s，删除 %s）",
+                    user_id, pending.get("action"))
+        await handle_confirm(pending["action"], pending["idx"],
+                             update, context,
+                             confirm_tail=pending.get("tail"))
+        return
+    attempts = (pending.get("attempts") or 0) + 1
+    pending["attempts"] = attempts
+    logger.warning("Bot 二次认证失败（用户 %s，删除 %s，第 %s 次）",
+                   user_id, pending.get("action"), attempts)
+    if attempts >= REAUTH_MAX_ATTEMPTS:
+        context.user_data.pop("pending_reauth", None)
+        await _reply(update, context,
+                     "❌ 管理员密码连续输错 3 次，本次删除已取消。")
+        return
+    context.user_data["pending_input"] = {"kind": "reauth_delete"}
+    await _reply_prompt(
+        update, context,
+        f"❌ 管理员密码不正确，请重新回复密码"
+        f"（还剩 {REAUTH_MAX_ATTEMPTS - attempts} 次机会）。")
+
+
 async def text_input_callback(update, context):
     """处理用户回复的纯文字输入（改名 / 重装确认 / SSL 添加域名 /
     Email 发件人 / 用户改描述 / 用户改邮箱 / 用户删除确认 /
@@ -6517,6 +6607,12 @@ async def text_input_callback(update, context):
     chat_id = update.effective_chat.id if update.effective_chat else None
     if chat_id is not None:
         await _delete_tracked_prompts(context, chat_id)
+    if kind == "reauth_delete":
+        # M2：L15 删除的二次认证——用户回复的面板管理员密码。
+        context.user_data.pop("pending_input", None)
+        await _delete_secret_message(update, context)
+        await _handle_reauth_password(update, context, text)
+        return
     if kind == "ssl_domain":
         context.user_data.pop("pending_input", None)
         await _handle_ssl_domain_input(update, context, text)
@@ -6635,7 +6731,11 @@ async def text_input_callback(update, context):
                      f"⚠️ 最后确认：删除用户「{name}」？\n"
                      "它的全部 API 密钥与 MFA 设备将一并删除，不可恢复。",
                      reply_markup=confirm_keyboard(
-                         "deluser", pending.get("idx"), "🗑️ 确认删除"))
+                         "deluser", pending.get("idx"), "🗑️ 确认删除",
+                         target_id=user.get("id")))
+        # M1：登记完整目标（用户 OCID）+ 存入时间，执行时校验尾码与 TTL。
+        register_pending_confirm(context, "deluser", pending.get("idx"),
+                                 user.get("id"), name)
         return
     if kind in ("cf_token", "cf_key", "cf_email"):
         # Manual Cloudflare credential add: Token in one step, Key + email in two steps. Cloudflare 凭据手动添加：Token 一步，Key + 邮箱两步。
@@ -6941,16 +7041,19 @@ async def _fresh_delete_precheck(context, user):
     return None
 
 
-async def handle_confirm(action, idx, update, context):
+async def handle_confirm(action, idx, update, context, confirm_tail=None):
     """执行二次确认后的危险操作（包装）。
 
+    confirm_tail（M1）：确认按钮里带的目标尾码
+    （`c:<action>:<idx>:<tail>`）；旧格式回调传 None。
     操作完成后删除确认消息本身（只留结果消息；用户要求
     2026-01-01：改完了只留这一条信息）。确认消息是回调消息，
     结果消息是 _reply 新发的，两条是独立消息，删确认不影响结果。
     重启类操作（restartsvc/restartbot/upgrade）执行时进程可能被杀，
     清理跑不到，确认消息会残留——可接受的小例外。
     """
-    handled = await _handle_confirm_inner(action, idx, update, context)
+    handled = await _handle_confirm_inner(action, idx, update, context,
+                                          confirm_tail=confirm_tail)
     if not handled:
         return False
     query = update.callback_query
@@ -6963,12 +7066,22 @@ async def handle_confirm(action, idx, update, context):
     return True
 
 
-async def _handle_confirm_inner(action, idx, update, context):
+async def _handle_confirm_inner(action, idx, update, context,
+                              confirm_tail=None):
     """执行二次确认后的危险操作。
 
-    由 handlers.py 的 "c:<action>:<idx>" 回调转发（该回调已过白名单，
+    由 handlers.py 的 "c:<action>:<idx>[:<tail>]" 回调转发（该回调已过白名单，
     本函数参数顺序与 handler 不同，不加 @require_allowed）。
     返回 True 表示已处理，False 表示未知 action。
+    前置门（按顺序，任一不通过即回复并返回 True，不执行）：
+      1. L4 演示模式：危险写操作直接拒绝；
+      2. M1 nonce 预检（只检查不消费）：绑定无效直接拒绝，不让
+         用户白输一遍密码；
+      3. M2 二次认证：L15 三类删除须先过面板管理员密码（未通过时
+         记下待删除请求并提示输密码，本次不执行；密码通过后由
+         text_input_callback 重新分发进来）；
+      4. M1 nonce 消费：执行前最后一次校验，单次消费（重放拒绝）。
+    confirm_tail 是确认按钮带的目标尾码；旧格式回调为 None。
 
     action：
       - changeip：换实例公网 IP（旧 IP 释放，DNS 需同步更新）。
@@ -7026,6 +7139,40 @@ async def _handle_confirm_inner(action, idx, update, context):
       - createapikey：为已有 IAM 用户生成并上传 API Key。
       - createbotuser：创建专用 Bot IAM 用户、组、策略并生成 API Key。
     """
+    # ---- 前置门 1：L4 演示模式，危险写操作直接拒绝 ----
+    blocked = bot_config.demo_write_blocked(action)
+    if blocked is not None:
+        await _reply(update, context, f"❌ {blocked}")
+        return True
+    # ---- 前置门 2：M1 nonce 预检（只检查不消费）----
+    # 先确认绑定有效再问密码：绑定无效时直接拒绝，不让用户白输一遍
+    # 密码；真正执行前再消费一次（门 4）。
+    if action in NONCE_REQUIRED_ACTIONS:
+        ok, error = validate_pending_confirm(context, action, idx,
+                                             confirm_tail, consume=False)
+        if not ok:
+            await _reply(update, context, f"❌ {error}")
+            return True
+    # ---- 前置门 3：M2 二次认证（L15 三类删除）----
+    if action in REAUTH_REQUIRED_ACTIONS and not is_reauth_valid(context):
+        context.user_data["pending_reauth"] = {
+            "action": action, "idx": idx, "tail": confirm_tail,
+            "created_at": time.time(), "attempts": 0,
+        }
+        context.user_data["pending_input"] = {"kind": "reauth_delete"}
+        await _reply_prompt(
+            update, context,
+            "🔐 删除需要二次认证：请直接回复面板管理员密码。\n"
+            "（密码只用于本次校验，不保存、不回显；10 分钟内有效，"
+            "3 次输错取消本次删除。）")
+        return True
+    # ---- 前置门 4：M1 nonce 消费（执行前最后一次校验，单次消费）----
+    if action in NONCE_REQUIRED_ACTIONS:
+        ok, error = validate_pending_confirm(context, action, idx,
+                                             confirm_tail)
+        if not ok:
+            await _reply(update, context, f"❌ {error}")
+            return True
     if action == "changeip":
         inst = resolve_instance(context, idx)
         if inst is None:

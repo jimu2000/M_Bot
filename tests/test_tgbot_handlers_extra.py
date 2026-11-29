@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from tgbot import config as bot_config
+from tgbot.confirm import confirm_target_tail, register_pending_confirm
 from tgbot.keyboards import (profile_keyboard, quota_accounts_keyboard,
                              quota_regions_keyboard)
 from tgbot.services import TaskRegistry
@@ -808,7 +809,13 @@ class TestHealthTasksProfiles(HandlersExtraTestCase):
                          "compartment_id": "ocid1.tenancy.oc1..bbb"},
         }
         counts = {"DEFAULT": 3, "ACCOUNT2": 1}
+        # H2 契约：set_current_profile 切换前按磁盘重算账号表再校验，
+        # 只 patch PROFILES 不够——须同时 patch _build_profiles，否则
+        # 测试结果随运行机磁盘上的真实账号表而变（本地 ~/.oci/config
+        # 仍有 DEFAULT/ACCOUNT2 会过，.160 测试副本已删管理员账号会挂）。
         with patch.object(bot_config, "PROFILES", profiles), \
+                patch.object(bot_config, "_build_profiles",
+                             return_value=profiles), \
                 patch.object(he, "get_profile_region_counts",
                              return_value=counts):
             update = make_update()
@@ -850,6 +857,8 @@ class TestHealthTasksProfiles(HandlersExtraTestCase):
                           "is-home-region": True}],
         }
         with patch.object(bot_config, "PROFILES", profiles), \
+                patch.object(bot_config, "_build_profiles",
+                             return_value=profiles), \
                 patch.object(he, "get_profile_regions",
                              return_value=regions), \
                 patch.object(he, "get_profile_region_counts",
@@ -888,6 +897,8 @@ class TestHealthTasksProfiles(HandlersExtraTestCase):
                    "ACCOUNT2": [{"region-name": "us-sanjose-1",
                                  "is-home-region": True}]}
         with patch.object(bot_config, "PROFILES", profiles), \
+                patch.object(bot_config, "_build_profiles",
+                             return_value=profiles), \
                 patch.object(he, "get_profile_regions",
                              return_value=regions):
             context = make_context()
@@ -928,6 +939,8 @@ class TestHealthTasksProfiles(HandlersExtraTestCase):
                    "ACCOUNT2": [{"region-name": "us-sanjose-1",
                                  "is-home-region": True}]}
         with patch.object(bot_config, "PROFILES", profiles), \
+                patch.object(bot_config, "_build_profiles",
+                             return_value=profiles), \
                 patch.object(he, "get_profile_regions",
                              return_value=regions):
             context = make_context()
@@ -2267,7 +2280,13 @@ class TestUserManagement(HandlersExtraTestCase):
         self.assertIn("alice", text)
         self.assertIn("aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99",
                       text)
-        self.assertIn("c:delapikey:0", reply_callback_data_of(update))
+        # v2.29.1 M1 新契约：删除确认按钮带目标尾码
+        # （c:delapikey:<idx>:<指纹末 8 位>），不再是裸 idx。
+        self.assertIn(
+            "c:delapikey:0:"
+            + confirm_target_tail(
+                "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"),
+            reply_callback_data_of(update))
 
     async def test_confirm_delapikey(self):
         update = make_update(callback_data="c:delapikey:1")
@@ -2276,10 +2295,14 @@ class TestUserManagement(HandlersExtraTestCase):
                                          for k in self.FAKE_KEYS]
         context.user_data["iam_keys_user"] = {"id": "ocid1.user.oc1..u1",
                                               "name": "alice"}
+        # v2.29.1 M1 新契约：删除确认须先登记 nonce 并带目标尾码。
+        target_fp = self.FAKE_KEYS[1]["fingerprint"]
+        register_pending_confirm(context, "delapikey", "1", target_fp)
         with patch.object(he, "delete_api_key",
                           return_value=None) as mock_delete:
-            handled = await he.handle_confirm("delapikey", "1",
-                                              update, context)
+            handled = await he.handle_confirm(
+                "delapikey", "1", update, context,
+                confirm_tail=confirm_target_tail(target_fp))
         self.assertTrue(handled)
         mock_delete.assert_called_once()
         args, _kwargs = mock_delete.call_args
@@ -2336,7 +2359,12 @@ class TestUserManagement(HandlersExtraTestCase):
                                               "idx": "0"}
         await he.text_input_callback(update, context)
         self.assertIn("最后确认：删除用户「alice」", reply_text_of(update))
-        self.assertIn("c:deluser:0", reply_callback_data_of(update))
+        # v2.29.1 M1 新契约：删除确认按钮带目标尾码
+        # （c:deluser:<idx>:<用户 OCID 末 8 位>），不再是裸 idx。
+        self.assertIn(
+            "c:deluser:0:"
+            + confirm_target_tail("ocid1.user.oc1..u1"),
+            reply_callback_data_of(update))
 
     async def test_text_input_deluser_mismatch(self):
         update = make_update()
@@ -2351,6 +2379,10 @@ class TestUserManagement(HandlersExtraTestCase):
     async def test_confirm_deluser(self):
         update = make_update(callback_data="c:deluser:1")
         context = self._users_context()
+        # v2.29.1 M1 新契约：删除确认须先登记 nonce 并带目标尾码
+        # （下面两处 deluser 测试同理）。
+        register_pending_confirm(context, "deluser", "1",
+                                 "ocid1.user.oc1..u2")
         # v2.27.2 H1：调用方 None 时按只读处理、删不到用户；这里测
         # 的是确认删除流程本身，调用方用假超级管理员。
         with patch.object(he, "get_profile_user_id",
@@ -2362,8 +2394,9 @@ class TestUserManagement(HandlersExtraTestCase):
                           return_value=False), \
              patch.object(he, "delete_user",
                           return_value=None) as mock_delete:
-            handled = await he.handle_confirm("deluser", "1",
-                                              update, context)
+            handled = await he.handle_confirm(
+                "deluser", "1", update, context,
+                confirm_tail=confirm_target_tail("ocid1.user.oc1..u2"))
         self.assertTrue(handled)
         mock_delete.assert_called_once()
         self.assertEqual(mock_delete.call_args[0][1],
@@ -2373,6 +2406,8 @@ class TestUserManagement(HandlersExtraTestCase):
     async def test_confirm_deluser_refuses_current_api_user(self):
         update = make_update(callback_data="c:deluser:0")
         context = self._users_context()
+        register_pending_confirm(context, "deluser", "0",
+                                 "ocid1.user.oc1..u1")
         # v2.27.2 H1：调用方就是目标用户本人时角色解析为只读，
         # 角色校验会先于“当前 API 用户”守卫拒绝；这里测的是该守卫
         # 本身，角色校验单独绕过（角色矩阵另有覆盖）。
@@ -2384,8 +2419,9 @@ class TestUserManagement(HandlersExtraTestCase):
                                         for u in self.FAKE_USERS]), \
              patch.object(he, "delete_user",
                           return_value=None) as mock_delete:
-            handled = await he.handle_confirm("deluser", "0",
-                                              update, context)
+            handled = await he.handle_confirm(
+                "deluser", "0", update, context,
+                confirm_tail=confirm_target_tail("ocid1.user.oc1..u1"))
         self.assertTrue(handled)
         mock_delete.assert_not_called()
         self.assertIn("不能删除", reply_text_of(update))
@@ -2393,6 +2429,8 @@ class TestUserManagement(HandlersExtraTestCase):
     async def test_confirm_deluser_refuses_last_admin(self):
         update = make_update(callback_data="c:deluser:0")
         context = self._users_context()
+        register_pending_confirm(context, "deluser", "0",
+                                 "ocid1.user.oc1..u1")
         # v2.27.2 H1：调用方须先通过角色校验才到得了 is_last_admin
         # 检查；用假超级管理员（与目标 u1 不同、不是当前用户）。
         with patch.object(he, "get_profile_user_id",
@@ -2404,8 +2442,9 @@ class TestUserManagement(HandlersExtraTestCase):
                           return_value=True), \
              patch.object(he, "delete_user",
                           return_value=None) as mock_delete:
-            handled = await he.handle_confirm("deluser", "0",
-                                              update, context)
+            handled = await he.handle_confirm(
+                "deluser", "0", update, context,
+                confirm_tail=confirm_target_tail("ocid1.user.oc1..u1"))
         self.assertTrue(handled)
         mock_delete.assert_not_called()
         self.assertIn("最后一个管理员", reply_text_of(update))
