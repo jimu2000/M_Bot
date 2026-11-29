@@ -70,8 +70,11 @@ def set_proxy(proxy):
         # （Clash/sing-box 跑在 127.0.0.1:7890）；禁掉回环等于禁掉
         # 该功能（2026-01-06 审计跟进：test_phase5e_proxy 因此失败）。
         # 10/8、172.16/12、192.168/16、169.254/16 等内网段仍禁。
+        # fail_closed=True（v2.29.0 A3）：域名解析失败时直接拒绝
+        # 保存（与 Bark 配置同款）——解析失败的域名之后解析到内网
+        # 也不再有校验机会，而代理一旦生效会替面板访问 OCI。
         blocked, reason = is_blocked_private_url(
-            proxy, allow_loopback=True)
+            proxy, allow_loopback=True, fail_closed=True)
         if blocked:
             raise ValueError(f"代理地址被拒绝：{reason}")
     atomic_write_json(_proxy_file(), {"proxy": proxy})

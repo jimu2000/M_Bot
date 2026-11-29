@@ -20,9 +20,12 @@
     restart_service("rbot-clone-bot")  # 失败时抛 RuntimeError
 """
 
+import logging
 import os
 import subprocess
 import sys
+
+logger = logging.getLogger(__name__)
 
 # ================= 配置区（改这里） =================
 # The two systemd service names (the deployed systemd units carry exactly these names). 两个 systemd 服务名（部署时 systemd 单元就是这两个名字）。
@@ -49,10 +52,10 @@ SSH_TIMEOUT = 30
 # 钉死版本（与 install.sh / scripts/deploy.sh 同值）：Telegram 一键
 # 升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个
 # commit），绝不 git pull 跟当前分支。
-# MBOT_PINNED_COMMIT is empty until v2.28.0 is pushed and tagged; fill
+# MBOT_PINNED_COMMIT is empty until v2.29.0 is pushed and tagged; fill
 # it with the tag's real commit right after the push.
-# MBOT_PINNED_COMMIT 目前留空，等 v2.28.0 推送打 tag 后立即填该 tag 的真实 commit。
-PINNED_TAG = os.environ.get("MBOT_PINNED_TAG", "v2.28.0")
+# MBOT_PINNED_COMMIT 目前留空，等 v2.29.0 推送打 tag 后立即填该 tag 的真实 commit。
+PINNED_TAG = os.environ.get("MBOT_PINNED_TAG", "v2.29.0")
 PINNED_COMMIT = os.environ.get("MBOT_PINNED_COMMIT", "")
 # SSH port and user for the UFW allow rule to the remote panel server. UFW 放行到远程面板服务器时的 SSH 端口与用户。
 SSH_PORT = 14422
@@ -185,6 +188,10 @@ def verify_pinned_head(path=None, pinned_tag=None, pinned_commit=None):
     HEAD 必须等于钉死 tag 的 commit；MBOT_PINNED_COMMIT 非空时 tag
     本身也必须指向它（tag 被移动到恶意 commit 上时拒绝）。任一不符
     抛 RuntimeError，调用方必须就此停下：不装依赖、不重启服务。
+    另尽力跑一次 `git tag -v`（GPG 签名校验，v2.29.0 A2）：tag 未
+    签名、或本地没有签名者公钥时只记 warning、不失败（与 install.sh
+    同款；仓库尚未建立 GPG 签名基础设施，等用户打了签名 tag 并
+    提供公钥后，再把这一项收紧为失败项）。
     """
     path = path or PROJECT_ROOT
     tag = pinned_tag or PINNED_TAG
@@ -202,6 +209,17 @@ def verify_pinned_head(path=None, pinned_tag=None, pinned_commit=None):
                 f"升级拒绝：钉死的 tag {tag} 指向的 commit 与"
                 " MBOT_PINNED_COMMIT 不一致（tag 可能被移动），"
                 "未安装任何依赖、未重启服务")
+    # GPG tag 签名尽力校验（v2.29.0 A2）：只告警、不失败。
+    try:
+        tag_verify = _run(["git", "-C", path, "tag", "-v", tag],
+                          timeout=GIT_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        tag_verify = None
+    if tag_verify is not None and tag_verify.returncode != 0:
+        logger.warning(
+            "钉死的 tag %s 未通过 GPG 签名校验（未签名或本地无签名者"
+            "公钥），只告警、不阻止升级：%s",
+            tag, (tag_verify.stderr or "").strip()[:200])
     return tag_head
 
 

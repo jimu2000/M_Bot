@@ -144,6 +144,8 @@ class TestVerifyPinnedHead(unittest.TestCase):
         mock_run.side_effect = [
             _completed(0, "abc123\n"),  # HEAD
             _completed(0, "abc123\n"),  # refs/tags/v2.28.0^{commit}
+            # git tag -v（v2.29.0 A2）：未签名只告警、不失败。
+            _completed(1, "", "error: no signature found"),
         ]
         self.assertEqual(
             verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.28.0",
@@ -179,11 +181,45 @@ class TestVerifyPinnedHead(unittest.TestCase):
         mock_run.side_effect = [
             _completed(0, "abc123\n"),
             _completed(0, "abc123\n"),
+            # git tag -v（v2.29.0 A2）：签名校验通过，不告警。
+            _completed(0, "gpg: Good signature\n"),
         ]
         self.assertEqual(
             verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.28.0",
                                pinned_commit="abc123"),
             "abc123")
+
+    @patch.object(client_ops, "_run")
+    def test_unsigned_tag_warns_but_passes(self, mock_run):
+        """v2.29.0 A2：tag 未签名时 `git tag -v` 失败只记 warning，
+        不阻止升级（仓库尚未建立 GPG 签名基础设施）。"""
+        mock_run.side_effect = [
+            _completed(0, "abc123\n"),
+            _completed(0, "abc123\n"),
+            _completed(1, "", "error: no signature found"),
+        ]
+        with self.assertLogs("tgbot.client_ops", level="WARNING") as logs:
+            result = verify_pinned_head(
+                "/opt/rbot-clone", pinned_tag="v2.28.0", pinned_commit="")
+        self.assertEqual(result, "abc123")
+        self.assertTrue(any("GPG" in line for line in logs.output))
+        tag_verify_cmd = mock_run.call_args_list[2][0][0]
+        self.assertEqual(tag_verify_cmd,
+                         ["git", "-C", "/opt/rbot-clone", "tag", "-v",
+                          "v2.28.0"])
+
+    @patch.object(client_ops, "_run")
+    def test_signed_tag_verifies_quietly(self, mock_run):
+        """v2.29.0 A2：tag 签名校验通过时不告警，正常返回。"""
+        mock_run.side_effect = [
+            _completed(0, "abc123\n"),
+            _completed(0, "abc123\n"),
+            _completed(0, "gpg: Good signature\n"),
+        ]
+        with self.assertNoLogs("tgbot.client_ops", level="WARNING"):
+            result = verify_pinned_head(
+                "/opt/rbot-clone", pinned_tag="v2.28.0", pinned_commit="")
+        self.assertEqual(result, "abc123")
 
     @patch.object(client_ops, "_run")
     def test_missing_tag_raises(self, mock_run):
@@ -195,15 +231,16 @@ class TestVerifyPinnedHead(unittest.TestCase):
             verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.28.0",
                                pinned_commit="")
 
-    def test_default_pinned_tag_is_v2_28_0(self):
-        # 默认钉死 v2.28.0（与 install.sh / scripts/deploy.sh 同值）；
+    def test_default_pinned_tag_is_v2_29_0(self):
+        # 默认钉死 v2.29.0（与 install.sh / scripts/deploy.sh 同值）；
         # 环境变量 MBOT_PINNED_TAG 未设置时生效。
-        self.assertEqual(PINNED_TAG, "v2.28.0")
+        self.assertEqual(PINNED_TAG, "v2.29.0")
 
 
 class TestUpgradeClient(unittest.TestCase):
     # _run 调用顺序（成功流程）：仓库检查 -> fetch --tags -> 解析 tag
-    # -> checkout tag -> 校验 HEAD -> 校验 tag -> pip 装 lockfile。
+    # -> checkout tag -> 校验 HEAD -> 校验 tag -> git tag -v（尽力
+    # 校验，v2.29.0 A2；未签名只告警）-> pip 装 lockfile。
     _SUCCESS_RUNS = [
         _completed(0, "true\n"),
         _completed(0, ""),
@@ -211,6 +248,7 @@ class TestUpgradeClient(unittest.TestCase):
         _completed(0, ""),
         _completed(0, "abc123\n"),
         _completed(0, "abc123\n"),
+        _completed(1, "", "error: no signature found"),
         _completed(0, "Successfully installed x\n"),
     ]
 
@@ -225,7 +263,7 @@ class TestUpgradeClient(unittest.TestCase):
                                  pinned_commit="")
         self.assertEqual(summary, "已升级到 v2.28.0")
         commands = [call[0][0] for call in mock_run.call_args_list]
-        self.assertEqual(len(commands), 7)
+        self.assertEqual(len(commands), 8)
         # 绝不 git pull：没有任何一条命令含 pull。
         self.assertFalse(any("pull" in cmd for cmd in commands),
                          "升级绝不能 git pull")
@@ -235,7 +273,11 @@ class TestUpgradeClient(unittest.TestCase):
         self.assertEqual(commands[3],
                          ["git", "-C", "/opt/rbot-clone", "checkout",
                           "-q", "v2.28.0"])
-        pip_cmd = commands[6]
+        # git tag -v 尽力校验（v2.29.0 A2）：在 pip 之前、HEAD 校验之后。
+        self.assertEqual(commands[6],
+                         ["git", "-C", "/opt/rbot-clone", "tag", "-v",
+                          "v2.28.0"])
+        pip_cmd = commands[7]
         self.assertEqual(pip_cmd[:3], [sys.executable, "-m", "pip"])
         self.assertIn("--require-hashes", pip_cmd)
         self.assertIn("/opt/rbot-clone/requirements.lock", pip_cmd)
@@ -373,6 +415,7 @@ class TestUpgradeClient(unittest.TestCase):
             _completed(0, ""),
             _completed(0, "abc123\n"),
             _completed(0, "abc123\n"),
+            _completed(1, "", "error: no signature found"),
         ]
         with self.assertRaises(RuntimeError) as ctx:
             upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
@@ -388,7 +431,7 @@ class TestUpgradeClient(unittest.TestCase):
     def test_pip_failure_aborts(self, mock_run, mock_restart, _mock_isfile):
         """pip 失败时抛错，不重启服务。"""
         runs = list(self._SUCCESS_RUNS)
-        runs[6] = _completed(1, "", "ERROR: Could not install packages")
+        runs[7] = _completed(1, "", "ERROR: Could not install packages")
         mock_run.side_effect = runs
         with self.assertRaises(RuntimeError) as ctx:
             upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",

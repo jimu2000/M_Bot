@@ -62,10 +62,10 @@ REPO_URL="https://github.com/jimu2000/M_Bot.git"
 # or any dependency installed. 钉死版本（与 install.sh 同值）：安装 /
 # 升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个
 # commit）；tag 被移动或未钉死时拒绝，代码未运行、依赖未安装。
-# MBOT_PINNED_COMMIT is empty until v2.28.0 is pushed and tagged; fill
+# MBOT_PINNED_COMMIT is empty until v2.29.0 is pushed and tagged; fill
 # it with the tag's real commit right after the push. MBOT_PINNED_COMMIT
-# 目前留空，等 v2.28.0 推送打 tag 后立即填该 tag 的真实 commit。
-MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.28.0}"
+# 目前留空，等 v2.29.0 推送打 tag 后立即填该 tag 的真实 commit。
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.0}"
 MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"
 # pip itself is pinned too (requirements.lock has no pip entry).
 # pip 自身也钉死（requirements.lock 里没有 pip）。
@@ -182,6 +182,14 @@ verify_pinned_head() {
     if [ -n "${MBOT_PINNED_COMMIT:-}" ]; then
         [ "$tag_head" = "$MBOT_PINNED_COMMIT" ] || return 1
         [ "$head" = "$MBOT_PINNED_COMMIT" ] || return 1
+    fi
+    # GPG tag 签名尽力校验（v2.29.0 A2，与 install.sh / client_ops.py
+    # 同款）：tag 未签名、或本地无签名者公钥时只告警、不失败；
+    # 仓库尚未建立 GPG 签名基础设施，等用户打了签名 tag 并提供
+    # 公钥后，再把这一项收紧为失败项。注意 set -e 下必须吞掉
+    # 非零退出码，否则未签名 tag 会直接中止部署。
+    if ! git -C "$dir" tag -v "$MBOT_PINNED_TAG" >/dev/null 2>&1; then
+        echo "警告：钉死的 tag $MBOT_PINNED_TAG 未通过 GPG 签名校验（未签名或本地无签名者公钥），继续部署（校验失败暂不阻止）。"
     fi
     return 0
 }

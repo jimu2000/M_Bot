@@ -60,12 +60,12 @@ class DeployScriptTest(unittest.TestCase):
 
     def test_deploy_pinned_release(self):
         """H6b/M7/M8：deploy.sh 安装与升级只签出钉死的已发布 tag
-        （v2.28.0），升级前先校验 tag/commit，依赖走带哈希的
+        （v2.29.0），升级前先校验 tag/commit，依赖走带哈希的
         lockfile，pip 自身钉死；绝不无 pin 克隆、不装无哈希依赖。"""
         with open(DEPLOY_SH, encoding="utf-8") as f:
             content = f.read()
         self.assertIn(
-            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.28.0}"', content)
+            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.0}"', content)
         self.assertIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"', content)
         self.assertIn("verify_pinned_head() {", content)
@@ -75,6 +75,10 @@ class DeployScriptTest(unittest.TestCase):
             'git -C "$dir" rev-parse --verify -q '
             '"refs/tags/$MBOT_PINNED_TAG^{commit}"', verify_fn)
         self.assertIn('[ "$tag_head" = "$MBOT_PINNED_COMMIT" ]',
+                      verify_fn)
+        # v2.29.0 A2：deploy.sh 的 verify_pinned_head 也尽力跑
+        # `git tag -v`（未签名只告警、不失败，与 install.sh 同款）。
+        self.assertIn('git -C "$dir" tag -v "$MBOT_PINNED_TAG"',
                       verify_fn)
         # 安装与升级都 clone --branch 钉死的 tag，且升级在动线上版本
         # 前先校验（verify_pinned_head 在 git clone 之后、mv 之前）。

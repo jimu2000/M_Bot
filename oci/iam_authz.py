@@ -81,6 +81,9 @@ ACTION_DELETE_API_KEY = "delete_api_key"
 ACTION_CREATE_SMTP_CREDENTIAL = "create_smtp_credential"
 ACTION_DELETE_MFA = "delete_mfa"
 ACTION_ADD_TO_GROUP = "add_to_group"
+ACTION_REMOVE_FROM_GROUP = "remove_from_group"
+ACTION_DELETE_POLICY = "delete_policy"
+ACTION_DELETE_GROUP = "delete_group"
 ACTION_MANAGE_POLICY = "manage_policy"
 # 读动作。
 ACTION_LIST_USERS = "list_users"
@@ -105,7 +108,8 @@ ACTIONS = frozenset({
     ACTION_CREATE_BOT_USER, ACTION_UPDATE_USER, ACTION_DELETE_USER,
     ACTION_RESET_PASSWORD, ACTION_CREATE_API_KEY, ACTION_UPLOAD_API_KEY,
     ACTION_DELETE_API_KEY, ACTION_CREATE_SMTP_CREDENTIAL, ACTION_DELETE_MFA,
-    ACTION_ADD_TO_GROUP, ACTION_MANAGE_POLICY, ACTION_LIST_USERS,
+    ACTION_ADD_TO_GROUP, ACTION_REMOVE_FROM_GROUP, ACTION_DELETE_POLICY,
+    ACTION_DELETE_GROUP, ACTION_MANAGE_POLICY, ACTION_LIST_USERS,
     ACTION_VIEW_USER, ACTION_LIST_API_KEYS, ACTION_READ_BILLING,
     ACTION_MANAGE_PROTECTED_LIST,
     ACTION_MANAGE_ROLES,
@@ -123,7 +127,7 @@ _ROLE_ALLOWED_ACTIONS = {
         ACTION_CREATE_USER, ACTION_UPDATE_USER, ACTION_DELETE_USER,
         ACTION_RESET_PASSWORD, ACTION_CREATE_API_KEY, ACTION_UPLOAD_API_KEY,
         ACTION_DELETE_API_KEY, ACTION_CREATE_SMTP_CREDENTIAL,
-        ACTION_DELETE_MFA, ACTION_ADD_TO_GROUP,
+        ACTION_DELETE_MFA, ACTION_ADD_TO_GROUP, ACTION_REMOVE_FROM_GROUP,
         ACTION_LIST_USERS, ACTION_VIEW_USER, ACTION_LIST_API_KEYS,
         ACTION_READ_BILLING,
     }),
@@ -148,6 +152,9 @@ _ACTION_LABELS = {
     ACTION_CREATE_SMTP_CREDENTIAL: "新建 SMTP 凭据",
     ACTION_DELETE_MFA: "删除 MFA 设备",
     ACTION_ADD_TO_GROUP: "把用户加进组",
+    ACTION_REMOVE_FROM_GROUP: "把用户移出组",
+    ACTION_DELETE_POLICY: "删除 IAM Policy",
+    ACTION_DELETE_GROUP: "删除 IAM 组",
     ACTION_MANAGE_POLICY: "管理 IAM Policy",
     ACTION_LIST_USERS: "列出 IAM 用户",
     ACTION_VIEW_USER: "查看用户详情",
@@ -228,19 +235,21 @@ def authorize_iam_action(actor, action, target_user_id=None, profile=None,
             "请在 OCI 控制台操作，或先由高级管理员把它移出受保护名单。"
             % (short_ocid(target_user_id)[1:], label))
 
-    # 管理员组目标：只有 super_admin 可以把人加进 Administrators 组
+    # 管理员组目标：只有 super_admin 可以把人加进 / 移出 Administrators 组
     #（防自我提权；group_name 与 is_admin_group 任一指明即可）。
-    if action == ACTION_ADD_TO_GROUP:
+    # 移出同样要卡：低权账号把别人移出管理员组是破坏管理面，把自己
+    # 移出则是自毁后门——两种都只允许 super_admin。
+    if action in (ACTION_ADD_TO_GROUP, ACTION_REMOVE_FROM_GROUP):
         if is_admin_group or (
                 isinstance(group_name, str)
                 and group_name.strip() == "Administrators"):
             if role != ROLE_SUPER_ADMIN:
                 logger.warning(
-                    "授权拒绝：%s 到 Administrators 组（调用方角色 %s）",
+                    "授权拒绝：%s（Administrators 组，调用方角色 %s）",
                     label, role)
                 raise IamAuthorizationError(
-                    "只有超级管理员可以把用户加进 Administrators 组；"
-                    "低权账号不能通过加组自我提权。")
+                    "只有超级管理员可以把用户加进 / 移出 Administrators 组；"
+                    "低权账号不能通过改组自我提权或破坏管理面。")
 
     # 角色矩阵。
     if role == ROLE_SUPER_ADMIN:
