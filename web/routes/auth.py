@@ -12,11 +12,16 @@
     Bark 失败不影响登录）。
   - POST /api/auth/telegram/verify：验 Telegram 验证码，正确则建立会话。
   - POST /api/auth/telegram/magic-login：消费一键登录 token，正确则建立会话。
-  - POST /api/auth/logout：注销会话并清除 cookie。
+  - POST /api/auth/logout：注销会话并清除 cookie；body.all_devices=true
+    时吊销该用户的全部会话（登出全部设备）。
+  - POST /api/auth/reauth：重新认证（敏感操作二次确认入口）：再次
+    输入当前登录密码，正确则 10 分钟内可执行敏感操作（见
+    web/deps.py require_recent_auth，IAM 组在 web/routes/iam.py 接线）。
   - GET /api/auth/me：返回当前登录用户（需登录）。
+  - GET /api/auth/csrf-token：取与当前会话绑定的 CSRF token。
   - POST /api/auth/change-password：改管理员密码（需登录），验旧密码 +
     新密码强度校验，通过后把新哈希写进 env 文件（web/config.py 的
-    ENV_FILE），返回提示“重启 Web 面板服务后生效”。
+    ENV_FILE），同时使全部旧会话失效，返回提示“重启 Web 面板服务后生效”。
 
 验证码（图形 / Telegram）一律一次性、5 分钟过期，绝不写日志。
 """
@@ -33,14 +38,16 @@ from web import demo_data
 from web.auth import (
     LOGIN_GUARD,
     MAGIC_LOGIN_TOKENS,
+    REAUTH,
     SESSIONS,
     TELEGRAM_CODES,
     TELEGRAM_CODE_EXPIRE_SECONDS,
     hash_password,
     verify_password,
 )
-from web.captcha import CAPTCHAS, generate_captcha
-from web.deps import error_response, get_current_user
+from web.captcha import CAPTCHA_RATE_LIMITER, CAPTCHAS, generate_captcha
+from web.deps import error_response, get_client_ip, get_current_user
+from web.security import csrf_token_for_session
 from web.telegram_notify import send_to_allowed_users
 
 from tgbot.bark import send_bark
@@ -79,6 +86,36 @@ class ChangePasswordBody(BaseModel):
 
     old_password: str
     new_password: str
+
+
+class LogoutBody(BaseModel):
+    """登出请求体：all_devices=true 时吊销该用户的全部会话。"""
+
+    all_devices: bool = False
+
+
+class ReauthBody(BaseModel):
+    """重新认证请求体：再次输入当前登录密码。"""
+
+    password: str
+
+
+def _password_matches_login(username, password):
+    """密码是否与登录口令一致（与 login() 同一套判定）。
+
+    管理员走 ADMIN_PASSWORD_HASH；演示模式下 demo 用户走
+    demo/demo。返回 True/False，不抛异常。
+    """
+    if not password:
+        return False
+    if (username == config.ADMIN_USERNAME
+            and config.ADMIN_PASSWORD_HASH
+            and verify_password(password, config.ADMIN_PASSWORD_HASH)):
+        return True
+    if demo_data.is_demo():
+        return (username == demo_data.DEMO_USERNAME
+                and password == demo_data.DEMO_PASSWORD)
+    return False
 
 
 def validate_new_password(password):
@@ -169,22 +206,48 @@ def _set_session_cookie(response, username, remember=False, request=None):
 
 
 @router.get("/api/auth/captcha")
-def get_captcha():
+def get_captcha(request: Request):
     """取图形验证码：未开启时返回 {enabled: false}；开启时返回
     {enabled: true, captchaId, image}（image 是 data URL，前端直接
-    当 <img> src 用；答案存服务端，5 分钟过期，一次性）。"""
+    当 <img> src 用；答案存服务端 SQLite，5 分钟过期，一次性）。
+    按客户端 IP 限流（默认每分钟 20 次），超了返回 429。"""
     if not config.CAPTCHA_ENABLED:
         return {"ok": True, "enabled": False}
+    allowed, retry_after = CAPTCHA_RATE_LIMITER.check(
+        get_client_ip(request))
+    if not allowed:
+        return JSONResponse(
+            status_code=429,
+            content={"ok": False,
+                     "error": f"取验证码太频繁，请 {retry_after} 秒后再试",
+                     "retry_after_seconds": retry_after})
     captcha_id, data_url = generate_captcha()
     return {"ok": True, "enabled": True,
             "captchaId": captcha_id, "image": data_url}
+
+
+@router.get("/api/auth/csrf-token")
+def get_csrf_token(username: str = Depends(get_current_user),
+                   request: Request = None):
+    """取与当前会话绑定的 CSRF token（前端写接口随请求头带上）。
+
+    token 由会话 token 经 HMAC 生成，服务端不存；会话吊销/改密后
+    旧 token 自动失效。前端 MBot.api 在每次写请求前自动取用。
+    """
+    token = request.cookies.get(config.SESSION_COOKIE) if request else None
+    return {"ok": True,
+            "csrfToken": csrf_token_for_session(token)}
 
 
 @router.post("/api/auth/login")
 def login(body: LoginBody, request: Request):
     """登录：验证用户名密码，成功后设 HttpOnly 会话 cookie。
 
-    图形验证码开启时先验验证码（一次性，错了直接 400，不计登录失败）。
+    图形验证码默认关闭（config.CAPTCHA_ENABLED，环境变量
+    MBOT_CAPTCHA_ENABLED=1 才开启）；开启时先验验证码（一次性，
+    错了直接 400，不计登录失败）。默认关闭的原因：面板只绑本机
+    回环 + nginx 反代、登录已有用户名+IP 双维锁定限流，验证码
+    是可选的第二道防线；需要时用环境变量打开，不用改代码。
     """
     if config.CAPTCHA_ENABLED:
         if not body.captcha_id or not body.captcha_answer:
@@ -192,8 +255,9 @@ def login(body: LoginBody, request: Request):
         if not CAPTCHAS.verify(body.captcha_id, body.captcha_answer):
             return error_response("验证码错误或已过期，请刷新验证码重试",
                                   status_code=400)
-    if LOGIN_GUARD.is_locked(body.username):
-        remaining = LOGIN_GUARD.remaining_lock_seconds(body.username)
+    if LOGIN_GUARD.is_locked(body.username, get_client_ip(request)):
+        remaining = LOGIN_GUARD.remaining_lock_seconds(
+            body.username, get_client_ip(request))
         return JSONResponse(
             status_code=429,
             content={"ok": False,
@@ -210,7 +274,7 @@ def login(body: LoginBody, request: Request):
         ok = (body.username == demo_data.DEMO_USERNAME
               and body.password == demo_data.DEMO_PASSWORD)
     if not ok:
-        LOGIN_GUARD.record_failure(body.username)
+        LOGIN_GUARD.record_failure(body.username, get_client_ip(request))
         return error_response("用户名或密码错误", status_code=401)
     LOGIN_GUARD.record_success(body.username)
     return _set_session_cookie(
@@ -220,12 +284,12 @@ def login(body: LoginBody, request: Request):
 
 
 def _client_key(request):
-    """发码冷却的客户端标识：优先 X-Forwarded-For 首个 IP，否则直连 IP。"""
-    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-    if forwarded:
-        return forwarded
-    client = request.client
-    return client.host if client else ""
+    """发码冷却的客户端标识：可信反代时取 XFF 首个 IP，否则直连 IP。
+
+    XFF 只信可信反代（见 web/security.py get_client_ip），不加限制
+    地信任等于让调用方自己报 IP、绕过冷却与限流。
+    """
+    return get_client_ip(request)
 
 
 def _push_bark_login_code(code, base_url, magic_token):
@@ -317,10 +381,19 @@ def telegram_magic_login(body: TelegramMagicLoginBody, request: Request):
 
 
 @router.post("/api/auth/logout")
-def logout(request: Request):
-    """登出：注销当前会话并清除 cookie（未登录时也返回成功）。"""
+def logout(request: Request, body: LogoutBody = None):
+    """登出：注销当前会话并清除 cookie（未登录时也返回成功）。
+
+    body.all_devices=true 时吊销该用户的全部会话（“登出全部设备”，
+    其他设备/浏览器也一并下线）。
+    """
     token = request.cookies.get(config.SESSION_COOKIE)
-    SESSIONS.revoke(token)
+    username = SESSIONS.get(token) if token else None
+    if body is not None and body.all_devices and username:
+        SESSIONS.revoke_user(username)
+    else:
+        SESSIONS.revoke(token)
+    REAUTH.clear(token)
     response = JSONResponse({"ok": True})
     response.delete_cookie(config.SESSION_COOKIE, path="/")
     return response
@@ -333,13 +406,38 @@ def me(username: str = Depends(get_current_user)):
             "demoMode": config.DEMO_MODE}
 
 
+@router.post("/api/auth/reauth")
+def reauthenticate(body: ReauthBody, request: Request,
+                   username: str = Depends(get_current_user)):
+    """重新认证（敏感操作二次确认入口，2026-01-06 审计）。
+
+    再次输入当前登录密码，正确则把本次会话记为“刚认证过”
+    （10 分钟内有效，见 web/auth.py REAUTH_MAX_AGE_SECONDS）；
+    敏感 IAM 操作入口（web/deps.py require_recent_auth，IAM 组
+    在 web/routes/iam.py 里接线）只放行刚认证过的会话，超时后
+    须重新输入密码。密码错误返回 401，不计登录失败次数（这里
+    已是登录态，暴力猜测面比登录口小；且失败不锁账号，避免把
+    正常管理员锁在敏感操作之外）。
+    """
+    if not _password_matches_login(username, body.password):
+        return error_response("密码不正确", status_code=401)
+    token = request.cookies.get(config.SESSION_COOKIE)
+    REAUTH.mark(token)
+    return {"ok": True,
+            "message": "已重新认证，10 分钟内可执行敏感操作",
+            "valid_seconds": 600}
+
+
 @router.post("/api/auth/change-password")
-def change_password(body: ChangePasswordBody,
+def change_password(body: ChangePasswordBody, request: Request,
                     username: str = Depends(get_current_user)):
     """改管理员密码：验旧密码 + 新密码强度校验，通过后更新 env 文件。
 
+    改密即全部旧会话失效（password_version +1 并吊销该用户全部
+    会话，含当前会话与其他设备；2026-01-06 审计）。
     注意：运行中的面板进程读的是启动时加载的旧哈希，改密码后
-    必须重启 Web 面板服务新密码才生效（响应里明确提示这一点）。
+    必须重启 Web 面板服务新密码才生效（响应里明确提示这一点），
+    重启后请用新密码重新登录。
     """
     if not verify_password(body.old_password, config.ADMIN_PASSWORD_HASH):
         return error_response("旧密码不正确", status_code=401)
@@ -354,5 +452,10 @@ def change_password(body: ChangePasswordBody,
         update_password_hash_in_env_file(new_hash)
     except OSError as exc:
         return error_response(f"写入 env 文件失败：{exc}", status_code=500)
+    SESSIONS.bump_password_version()
+    SESSIONS.revoke_user(username)
+    REAUTH.clear(request.cookies.get(config.SESSION_COOKIE)
+                 if request is not None else None)
     return {"ok": True,
-            "message": "密码已更新，重启 Web 面板服务后生效"}
+            "message": "密码已更新，全部旧会话已失效；"
+                       "重启 Web 面板服务后生效，重启后请用新密码重新登录"}

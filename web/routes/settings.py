@@ -11,9 +11,11 @@
 注意：环境变量 MBOT_OCI_PROXY 的优先级高于配置文件；环境变量
 已设置时，改配置文件不会改变实际生效的代理（响应里明确提示）。
 代理只影响 OCI CLI 子进程的环境变量，不改全局环境。
+
+安全（2026-01-06 审计）：代理地址禁内网段（SSRF——代理会替面板
+访问 OCI，指向内网的代理等于把面板当跳板）；配置文件原子写 0600。
 """
 
-import json
 import os
 
 from fastapi import APIRouter, Depends
@@ -22,6 +24,7 @@ from pydantic import BaseModel
 from oci.client import PROXY_SCHEMES, get_oci_proxy
 from web import config
 from web.deps import error_response, get_current_user
+from web.security import atomic_write_json, is_blocked_private_url
 
 router = APIRouter()
 
@@ -56,14 +59,22 @@ def set_proxy(proxy):
     """设置代理并写文件：proxy 为空字符串表示清除（写空值，不删文件）。
 
     地址必须以 http://、https:// 或 socks5:// 开头，否则抛 ValueError。
+    代理主机禁内网段（SSRF，见模块 docstring）。
     """
     proxy = (proxy or "").strip()
     if proxy and not proxy.startswith(PROXY_SCHEMES):
         raise ValueError(
             "代理地址必须以 http://、https:// 或 socks5:// 开头")
-    os.makedirs(config.DATA_DIR, exist_ok=True)
-    with open(_proxy_file(), "w", encoding="utf-8") as f:
-        json.dump({"proxy": proxy}, f, ensure_ascii=False, indent=2)
+    if proxy:
+        # 代理放行本机回环 127.0.0.0/8：代理的典型用法正是本机代理
+        # （Clash/sing-box 跑在 127.0.0.1:7890）；禁掉回环等于禁掉
+        # 该功能（2026-01-06 审计跟进：test_phase5e_proxy 因此失败）。
+        # 10/8、172.16/12、192.168/16、169.254/16 等内网段仍禁。
+        blocked, reason = is_blocked_private_url(
+            proxy, allow_loopback=True)
+        if blocked:
+            raise ValueError(f"代理地址被拒绝：{reason}")
+    atomic_write_json(_proxy_file(), {"proxy": proxy})
     return proxy
 
 

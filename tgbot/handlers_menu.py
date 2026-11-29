@@ -34,6 +34,7 @@ import os
 import secrets
 import string
 import tempfile
+import time
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
@@ -47,7 +48,8 @@ from tgbot.client_ops import (BOT_SERVICE, WEB_SERVICE, restart_service,
                               service_status)
 from tgbot.config import update_env_file_vars
 from tgbot.handlers_client import (
-    OCI_CONFIG_PATH, add_profile_compartments,
+    OCI_CONFIG_PATH, PENDING_TTL_SECONDS, UPLOAD_ALLOWED_EXTENSIONS,
+    UPLOAD_MAX_BYTES, UPLOAD_MAX_TEXT_CHARS, add_profile_compartments,
     build_oci_profiles_confirm_text, build_oci_profiles_result_text,
     commit_cf_section, commit_oci_profiles, parse_oci_config_text,
     prepare_oci_profiles, _has_section_ci)
@@ -296,7 +298,16 @@ async def oci_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def _handle_oci_config_text(update, context, text):
-    """待输入状态下的 config 文本：解析 -> 校验 -> 二次确认键盘。"""
+    """待输入状态下的 config 文本：解析 -> 校验 -> 二次确认键盘。
+
+    粘贴文本限长 UPLOAD_MAX_TEXT_CHARS（与 /uploadapi 同限，超长
+    直接拒绝，防刷屏与内存占用）。
+    """
+    if len(text or "") > UPLOAD_MAX_TEXT_CHARS:
+        await _reply(update, context,
+                     f"❌ 粘贴文本过长（{len(text)} 字符，上限 "
+                     f"{UPLOAD_MAX_TEXT_CHARS} 字符），请发文件或分段发送。")
+        return
     parsed = parse_oci_config_text(text)
     if parsed["error"]:
         await _reply(update, context, f"❌ 配置格式不对：{parsed['error']}\n请重新发送。")
@@ -321,7 +332,8 @@ async def _handle_oci_config_text(update, context, text):
         return
     context.user_data["oci_pending"] = {"kind": "oci",
                                         "profiles": new_profiles,
-                                        "cloudflare": cloudflare}
+                                        "cloudflare": cloudflare,
+                                        "created_at": time.monotonic()}
     await _reply(update, context, build_oci_profiles_confirm_text(new_profiles,
                                                          skipped,
                                                          cloudflare,
@@ -340,7 +352,8 @@ async def _handle_oci_azure(update, context, fields):
                      f"❌ Azure 配置缺少必填键：{'、'.join(missing)}\n"
                      "请补全后重新发送。")
         return
-    context.user_data["oci_pending"] = {"kind": "azure", "fields": fields}
+    context.user_data["oci_pending"] = {"kind": "azure", "fields": fields,
+                                        "created_at": time.monotonic()}
     lines = ["📤 确认添加 Azure 配置？", "",
              "将写入机器人 env 文件（4 项）：",
              "• AZURE_SUBSCRIPTION_ID",
@@ -369,6 +382,13 @@ async def oci_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     pending = context.user_data.get("oci_pending")
     if not pending:
         await _reply(update, context, "待添加的配置已过期，请重新发送 /oci。")
+        return
+    created_at = pending.get("created_at")
+    if isinstance(created_at, (int, float)) and (
+            time.monotonic() - created_at > PENDING_TTL_SECONDS):
+        _clear_oci_pending(context)
+        await _reply(update, context,
+                     "待添加的配置已过期（超过 10 分钟），请重新发送 /oci。")
         return
     if pending["kind"] == "azure":
         await _confirm_oci_azure(update, context, pending)
@@ -434,6 +454,8 @@ async def handle_oci_document(update: Update,
 
     /uploadapi 等待时优先（ua_awaiting 存在时不消费，避免双重处理）。
     其余情况静默返回。
+    文件限 64KB、扩展名只接受 .txt/.conf/.ini（与 /uploadapi 同限，
+    超限直接拒绝）。
     """
     if not context.user_data.get("oci_awaiting"):
         return
@@ -443,9 +465,26 @@ async def handle_oci_document(update: Update,
     document = getattr(message, "document", None) if message else None
     if document is None:
         return
+    file_name = (getattr(document, "file_name", "") or "").lower()
+    if file_name and not file_name.endswith(UPLOAD_ALLOWED_EXTENSIONS):
+        await _reply(update, context,
+                     "❌ 只接受 .txt / .conf / .ini 配置文件，"
+                     f"收到的是 {getattr(document, 'file_name', '')}。")
+        return
+    file_size = getattr(document, "file_size", None)
+    if isinstance(file_size, int) and file_size > UPLOAD_MAX_BYTES:
+        await _reply(update, context,
+                     f"❌ 文件过大（{file_size} 字节，上限 "
+                     f"{UPLOAD_MAX_BYTES} 字节），请只发 config 文本。")
+        return
     try:
         tg_file = await document.get_file()
         raw = await tg_file.download_as_bytearray()
+        if len(raw) > UPLOAD_MAX_BYTES:
+            await _reply(update, context,
+                         f"❌ 文件过大（{len(raw)} 字节，上限 "
+                         f"{UPLOAD_MAX_BYTES} 字节），请只发 config 文本。")
+            return
         text = bytes(raw).decode("utf-8")
     except Exception as exc:  # noqa: BLE001 - 下载/解码失败都要提示用户
         await _reply(update, context, f"❌ 文件读取失败：{exc}")
@@ -545,7 +584,7 @@ def reset_admin_password(env_file=None, password_file=None):
     path = password_file or ADMIN_PASSWORD_FILE
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
+        os.makedirs(parent, mode=0o700, exist_ok=True)
     fd, tmp_path = tempfile.mkstemp(dir=parent or ".", prefix=".mbot-pw-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:

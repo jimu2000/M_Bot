@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """GFW 自动换 IP（菜单 16）：国内 ping 检测 + 被墙自动换 IP。
 
-用户要求 2026-11-24：菜单 16 改成“GFW自动换IP”，走国内 ping 检测，
+用户要求 2026-01-01：菜单 16 改成“GFW自动换IP”，走国内 ping 检测，
 IP 被墙就换 IP，换好发双通道通知（TG + Bark；没设置 Bark 就只通知
 TG，Bark 是可选项）；换完新 IP 还是被墙就继续换、继续通知。
 
 检测走 RIPE Atlas（https://atlas.ripe.net）：从中国大陆探针
 （电信/联通/移动）ping 实例公网 IP，多数探针不通即判定被墙。
-选 Atlas 的原因（2026-11-24 实测调研）：
+选 Atlas 的原因（2026-01-01 实测调研）：
   - itdog.cn：2026-10 起任务端点强制点选人机验证，curl 直接 403，
     无人值守的定时监控没法用；
   - 17CE / BOCE：官方 API 要账号 + 付费积分；
   - Atlas：正规 REST API，免费账号可领一次 5 万积分，一次 ping
     检测（5 个探针）约几十积分；国内在线探针 100+ 个
-    （2026-11-24 实测 104 个，含 AS4134 电信 / AS9808 移动 /
+    （2026-01-01 实测 104 个，含 AS4134 电信 / AS9808 移动 /
     AS17622 联通）。
 需要用户在 Atlas 注册并提供一个 API Key（设置步骤见 README）；
 Key 存在 tgbot/data/gfw.json（0600），绝不记日志、不回显。
@@ -109,7 +109,7 @@ def load_gfw_config():
 def save_gfw_config(cfg):
     """保存 GFW 配置（原子写 tmp + replace，文件 0600）。"""
     path = _config_path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path),
                                prefix=".gfw-", suffix=".tmp")
     try:

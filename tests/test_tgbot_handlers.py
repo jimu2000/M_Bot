@@ -447,7 +447,7 @@ class TestInstanceDetailCallback(HandlersTestCase):
         self.assertNotIn(FAKE_IP, text)
 
     async def test_detail_shows_stored_root_password(self):
-        """详情里显示凭据库中存的初始开机密码（<code> 块，HTML 模式发送）。"""
+        """详情里只显示“已保存”，绝不印密码明文（S2）。"""
         update = make_callback_update("i:detail:0")
         with patch("tgbot.handlers.get_instance",
                    return_value=dict(FAKE_DETAIL)), \
@@ -458,7 +458,8 @@ class TestInstanceDetailCallback(HandlersTestCase):
             await handlers.instance_detail_callback(
                 update, self._context_with_instances())
         text = update.callback_query.edit_message_text.call_args.args[0]
-        self.assertIn("初始开机密码：<code>pw-test-123</code>", text)
+        self.assertIn("初始开机密码：已保存", text)
+        self.assertNotIn("pw-test-123", text)
         kwargs = update.callback_query.edit_message_text.call_args.kwargs
         self.assertEqual(kwargs.get("parse_mode"), "HTML")
 

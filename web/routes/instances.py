@@ -12,8 +12,8 @@
     另含 cpu_model，无缓存且运行中时同步 SSH 检测一次）。
   - POST /api/instances/{id}/cpu-model：强制重新检测 CPU 型号。
   - GET /api/instances/{id}/console：串行控制台连接信息。
-  - GET /api/instances/{id}/password：该实例保存的初始开机密码
-    （仅显式请求返回；列表与详情接口都不带密码；没存时 404）。
+  - GET /api/instances/{id}/password：该实例是否保存了初始开机密码
+    （只返回 has_root_password 布尔，绝不返回明文；创建当次除外）。
   - POST /api/instances/batch：批量开机/关机/重启/删除
     （body {action, instance_ids, confirm}，删除必须 confirm=true）。
   - POST /api/instances/{id}/start|stop|restart。
@@ -644,22 +644,20 @@ def detail(instance_id: str,
 @router.get("/api/instances/{instance_id}/password")
 def instance_root_password(instance_id: str,
                            username: str = Depends(get_current_user)):
-    """取一台实例保存的初始开机密码（仅对该实例显式请求才返回）。
+    """查一台实例是否保存了初始开机密码（只返回布尔，不返明文）。
 
-    密码只存在服务端凭据库（开机成功后按实例存的，见
-    tgbot/instance_credentials.py）；列表与详情接口都不带密码，
-    必须调这个接口才返回。没存密码时返回 404（前端显示“未保存”）。
+    2026-01-06 审计（S2）：旧接口直接返回明文密码，任何能调接口的
+    会话都能批量拉走全部实例密码；现只返回 has_root_password。
+    密码只在创建当次随创建响应返回一次（见 web/routes/create.py），
+    之后一律不经网络回显；一键 SSH 与 DD 登录直接读服务端凭据库。
+    没存密码时 has_root_password=false（前端显示“未保存”）。
     固定密码 MBOT_FIXED_ROOT_PASSWORD 不在这里返回（只返回按实例
-    存的那份）。演示模式无真实凭据，一律 404。
+    存的那份）。演示模式无真实凭据，一律 false。
     """
     if demo_data.is_demo():
-        return error_response("该实例未保存初始开机密码",
-                              status_code=404)
-    password = get_root_password(instance_id)
-    if not password:
-        return error_response("该实例未保存初始开机密码",
-                              status_code=404)
-    return {"ok": True, "root_password": password}
+        return {"ok": True, "has_root_password": False}
+    return {"ok": True,
+            "has_root_password": bool(get_root_password(instance_id))}
 
 
 @router.post("/api/instances/{instance_id}/password")
@@ -1201,7 +1199,7 @@ def create_boot_backup(instance_id: str,
             "lifecycleState": "CREATING",
             "sourceType": "MANUAL",
             "type": backup_type,
-            "timeCreated": "2026-11-25T12:00:00.000000+00:00",
+            "timeCreated": "2026-01-02T12:00:00.000000+00:00",
             "imageId": None,
             "id": "ocid1.bootvolumebackup.oc1..demobackup0099",
             "display-name": fake_name,
@@ -1209,7 +1207,7 @@ def create_boot_backup(instance_id: str,
             "size-in-gbs": detail.get("boot_volume_size_gbs"),
             "lifecycle-state": "CREATING",
             "source-type": "MANUAL",
-            "time-created": "2026-11-25T12:00:00.000000+00:00",
+            "time-created": "2026-01-02T12:00:00.000000+00:00",
             "image-id": None,
         }
         return demo_data.fake_success(

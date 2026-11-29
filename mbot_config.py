@@ -39,11 +39,16 @@ local_url_name/model 是顶层 key=value。# 开头的行是注释（中英双�
 - cloudflare：{"email", "key"}，对应原版的 cf_email / cf_account_key。
   迁移时从 env 文件的 CF_API_KEY / CF_EMAIL 挪过来（两个地方只留
   一份，放这里），env 里那两行删掉。
+  注意：凭据单一真实来源以 tgbot/data/cloudflare.json 为主
+  （见 tgbot/cf_config.py）：本文件里的 cloudflare 节只是旧部署
+  的迁移来源，轮换时以 cloudflare.json 为准、同步改这里，
+  免得下次 bootstrap 用旧值覆盖；CF_API_TOKEN 不进这个文件。
 - bark：机器人自己的 bark.json 原样搬过来的（url / key / enabled /
   chat_id 四个键）；apply_to_environ 只把 url/key 写进环境变量
   （MBOT_BARK_URL / MBOT_BARK_KEY），enabled 与 chat_id 只放文件里。
   迁移后 bark.json 还可以继续存在（load_bark_config 优先读它），但
-  M_bot_config.conf 里的 bark 节才是唯一真实来源；启动时
+  以 tgbot/data/bark.json 为唯一真实来源（见 tgbot/bark.py）：
+  轮换时先改 bark.json，再同步改这里的 bark 节；启动时
   apply_to_environ 把 bark 的 url/key 写进环境变量，
   load_bark_config 读不到文件时就用环境变量兜底。
 - azure / ssh / solusvm：原版有、M_Bot 暂不用的节；解析时按
@@ -142,6 +147,12 @@ TXT_PROFILE_KEYS = ("user", "fingerprint", "tenancy", "region", "key_file")
 # OCI profile keys in INI write order (write_oci_config).
 # INI 里写 profile 的键顺序（write_oci_config 用）。
 OCI_PROFILE_KEYS = ("user", "fingerprint", "key_file", "tenancy", "region")
+# Allowed OCI profile keys: the five required ones plus explicit
+# extras (pass_phrase for encrypted keys, security_token_file for
+# session-token auth). Unknown keys are refused on write.
+# 允许的 OCI profile 键：五个必填 + 明确允许的少数键；未知键写盘时拒绝。
+ALLOWED_OCI_PROFILE_KEYS = OCI_PROFILE_KEYS + ("pass_phrase",
+                                               "security_token_file")
 
 # CF env var names in the old env file -> config cloudflare keys.
 # NOTE: CF_API_TOKEN is deliberately NOT here — the txt format has no
@@ -448,28 +459,49 @@ def _clean_value(value):
     return str(value).strip().replace("\r", "").replace("\n", "")
 
 
-def _profile_block_lines(profiles, key_order=None):
+def _require_single_line(value, where=""):
+    """值含 \\r / \\n 时直接抛 ValueError（换行注入），不静默去掉。
+
+    OCI profile 值与 INI 值走这里；其他平铺值仍可用 _clean_value
+    （旧行为：去换行后写回）。
+    """
+    text = str(value)
+    if "\r" in text or "\n" in text:
+        raise ValueError(f"{where}的值里含换行，已拒绝（换行注入）")
+    return text.strip()
+
+
+def _profile_block_lines(profiles, key_order=None, allowed_keys=None):
     """把 {段名: {键: 值}} 写成 [NAME] 小节（每段后空一行）。
 
     段名按字母序；key_order 给定时先按它写（oci 用），其余键按字母序
-    排在后面；空值不写。
+    排在后面；空值不写。allowed_keys 给定时只写白名单里的键，未知键
+    抛 ValueError；值含 \\r/\\n 时抛 ValueError（换行注入）。
     """
     lines = []
     for name in sorted(profiles):
         fields = profiles[name] or {}
+        if allowed_keys is not None:
+            unknown = [k for k, v in fields.items()
+                       if k not in allowed_keys and not k.startswith("_")
+                       and v is not None and str(v).strip() != ""]
+            if unknown:
+                raise ValueError(
+                    f"profile「{name}」含未知键：{'、'.join(sorted(unknown))}，"
+                    "只允许：" + "、".join(allowed_keys) + "。")
         lines.append(f"[{name}]")
         written = set()
         for key in (key_order or ()):
             value = fields.get(key)
             if value is not None and str(value).strip() != "":
-                lines.append(f"{key}={_clean_value(value)}")
+                lines.append(f"{key}={_require_single_line(value, key)}")
                 written.add(key)
         for key in sorted(fields):
             if key in written or key.startswith("_"):
                 continue
             value = fields.get(key)
             if value is not None and str(value).strip() != "":
-                lines.append(f"{key}={_clean_value(value)}")
+                lines.append(f"{key}={_require_single_line(value, key)}")
         lines.append("")
     return lines
 
@@ -549,7 +581,8 @@ def save_config(config, path=None):
     lines += OCI_COMMENT_LINES
     lines.append("oci=begin")
     lines.append("")
-    lines += _profile_block_lines(oci_profiles, TXT_PROFILE_KEYS)
+    lines += _profile_block_lines(oci_profiles, TXT_PROFILE_KEYS,
+                                  allowed_keys=ALLOWED_OCI_PROFILE_KEYS)
     lines.append("oci=end")
     lines.append("")
     lines.append("")
@@ -612,7 +645,7 @@ def save_config(config, path=None):
     text = "\n".join(lines) + "\n"
     parent = os.path.dirname(target)
     if parent:
-        os.makedirs(parent, exist_ok=True)
+        os.makedirs(parent, mode=0o700, exist_ok=True)
     fd, tmp_path = tempfile.mkstemp(dir=parent or ".",
                                     prefix=".mbot-config-")
     try:
@@ -657,10 +690,24 @@ def write_oci_config(config, path):
     """从配置的 oci.profiles 生成 OCI INI 配置文件。
 
     每个 profile 一个 [NAME] 段，键按 user / fingerprint / key_file /
-    tenancy / region 的顺序写（只有非空值才写），其余键排在后面。
+    tenancy / region 的顺序写（只有非空值才写），其余白名单键
+    （pass_phrase / security_token_file）排在后面；未知键或值含
+    \\r/\\n 时抛 ValueError，不写盘。
     原子替换，权限 600。成功返回 True。
     """
     profiles = (config.get("oci") or {}).get("profiles") or {}
+    for name, fields in profiles.items():
+        unknown = [k for k, v in (fields or {}).items()
+                   if k not in ALLOWED_OCI_PROFILE_KEYS
+                   and not str(k).startswith("_")
+                   and v is not None and str(v) != ""]
+        if unknown:
+            raise ValueError(
+                f"profile「{name}」含未知键：{'、'.join(sorted(unknown))}，"
+                "只允许：" + "、".join(ALLOWED_OCI_PROFILE_KEYS) + "。")
+        for key, value in (fields or {}).items():
+            if value is not None and str(value) != "":
+                _require_single_line(value, f"profile「{name}」的键「{key}」")
     lines = [
         "# M_Bot OCI config (generated from M_bot_config.conf — "
         "edit the conf file, not this file).",
@@ -674,19 +721,20 @@ def write_oci_config(config, path):
         for key in OCI_PROFILE_KEYS:
             value = fields.get(key)
             if value is not None and str(value) != "":
-                lines.append(f"{key} = {value}")
+                lines.append(f"{key} = {_require_single_line(value, key)}")
                 written.add(key)
         for key in sorted(fields):
             if key in written:
                 continue
             value = fields.get(key)
             if value is not None and str(value) != "":
-                lines.append(f"{key} = {value}")
+                lines.append(
+                    f"{key} = {_require_single_line(value, key)}")
         lines.append("")
     text = "\n".join(lines)
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
+        os.makedirs(parent, mode=0o700, exist_ok=True)
     fd, tmp_path = tempfile.mkstemp(dir=parent or ".",
                                     prefix=".mbot-oci-config-")
     try:

@@ -75,6 +75,10 @@ class IamApiTestCase(unittest.TestCase):
         self.client = TestClient(self.app)
         self.anon = TestClient(self.app)
         self._login()
+        # 敏感 IAM 写入口要求 10 分钟内重新认证过；基类登录后直接做一次，
+        # 否则全部写测试都会被 require_recent_auth 以 403 拦下。
+        self.client.post("/api/auth/reauth",
+                         json={"password": TEST_PASSWORD})
 
         self.cli = MagicMock()
         self.cli.region = "ap-singapore-1"
@@ -130,6 +134,42 @@ class TestListUsers(IamApiTestCase):
 
 class TestCreateUser(IamApiTestCase):
     def test_create_user(self):
+        # 2026-01-06 审计跟进：普通入口只建用户，不加任何组——绝不
+        # 再调 create_user_in_admin_group。
+        created = dict(FAKE_USERS[0], name="carol",
+                       email="carol@example.com")
+        with patch.object(
+                iam_routes, "create_user",
+                return_value=created) as mock_create, \
+            patch.object(
+                iam_routes, "create_user_in_admin_group",
+                side_effect=AssertionError(
+                    "普通入口绝不能调 create_user_in_admin_group")):
+            resp = self.client.post("/api/iam/users", json={
+                "profile": "DEFAULT", "name": "carol",
+                "email": "carol@example.com", "description": "test"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json()["ok"])
+        self.assertEqual(resp.json()["user"]["name"], "carol")
+        # 新用户不进任何组，无任何权限。
+        self.assertFalse(resp.json()["admin_group"])
+        self.assertIn("note", resp.json())
+        # v2.27.0：入口层把调用方 OCID 传给核心函数（第二道校验）。
+        mock_create.assert_called_once_with(
+            self.cli, FAKE_TENANCY, "carol", "carol@example.com", "test",
+            caller_ocid=FAKE_USER_2)
+
+    def test_create_user_missing_fields(self):
+        resp = self.client.post("/api/iam/users", json={
+            "profile": "DEFAULT", "name": "", "email": ""})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("不能为空", resp.json()["error"])
+
+
+class TestCreateAdmin(IamApiTestCase):
+    """POST /api/iam/users/admin：新建高级管理员（独立接口）。"""
+
+    def test_create_admin(self):
         created = dict(FAKE_USERS[0], name="carol",
                        email="carol@example.com")
         with patch.object(
@@ -137,18 +177,33 @@ class TestCreateUser(IamApiTestCase):
                 return_value={"user": created,
                               "group_id": "ocid1.group.oc1..bbbb",
                               "group_error": None}) as mock_create:
-            resp = self.client.post("/api/iam/users", json={
+            resp = self.client.post("/api/iam/users/admin", json={
                 "profile": "DEFAULT", "name": "carol",
-                "email": "carol@example.com", "description": "test"})
+                "email": "carol@example.com", "description": "test",
+                "confirm": True})
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.json()["ok"])
         self.assertEqual(resp.json()["user"]["name"], "carol")
-        # 新用户加进 Administrators 组（最高管理权限）。
         self.assertTrue(resp.json()["admin_group"])
+        # v2.27.0：入口层把调用方 OCID 传给核心函数（第二道校验）。
         mock_create.assert_called_once_with(
-            self.cli, FAKE_TENANCY, "carol", "carol@example.com", "test")
+            self.cli, FAKE_TENANCY, "carol", "carol@example.com", "test",
+            caller_ocid=FAKE_USER_2)
 
-    def test_create_user_group_add_failed_still_returns_user(self):
+    def test_create_admin_requires_confirm(self):
+        """不显式确认 confirm=true 时拒绝，不调 OCI。"""
+        with patch.object(
+                iam_routes, "create_user_in_admin_group",
+                side_effect=AssertionError(
+                    "未确认时绝不能调建管理员")) as mock_create:
+            resp = self.client.post("/api/iam/users/admin", json={
+                "profile": "DEFAULT", "name": "carol",
+                "email": "carol@example.com", "description": "test"})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("确认", resp.json()["error"])
+        mock_create.assert_not_called()
+
+    def test_create_admin_group_add_failed_still_returns_user(self):
         """加组失败时用户已创建，响应带 group_error 如实说明。"""
         created = dict(FAKE_USERS[0], name="carol",
                        email="carol@example.com")
@@ -156,19 +211,14 @@ class TestCreateUser(IamApiTestCase):
                 iam_routes, "create_user_in_admin_group",
                 return_value={"user": created, "group_id": None,
                               "group_error": "租户下找不到 Administrators 组"}):
-            resp = self.client.post("/api/iam/users", json={
+            resp = self.client.post("/api/iam/users/admin", json={
                 "profile": "DEFAULT", "name": "carol",
-                "email": "carol@example.com", "description": "test"})
+                "email": "carol@example.com", "description": "test",
+                "confirm": True})
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.json()["ok"])
         self.assertFalse(resp.json()["admin_group"])
         self.assertIn("Administrators", resp.json()["group_error"])
-
-    def test_create_user_missing_fields(self):
-        resp = self.client.post("/api/iam/users", json={
-            "profile": "DEFAULT", "name": "", "email": ""})
-        self.assertEqual(resp.status_code, 400)
-        self.assertIn("不能为空", resp.json()["error"])
 
 
 class TestCreateBotUser(IamApiTestCase):
@@ -208,7 +258,9 @@ class TestDeleteUser(IamApiTestCase):
                 f"/api/iam/users/{FAKE_USER}?profile=DEFAULT")
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.json()["ok"])
-        mock_delete.assert_called_once_with(self.cli, FAKE_USER)
+        # v2.27.0：入口层把调用方 OCID 传给核心函数（第二道校验）。
+        mock_delete.assert_called_once_with(self.cli, FAKE_USER,
+                                            caller_ocid=FAKE_USER_2)
 
     def test_delete_user_refuses_current_api_user(self):
         # 目标用户就是当前 profile 的 API 用户 -> 拒绝。
@@ -277,8 +329,10 @@ class TestApiKeys(IamApiTestCase):
                 "?profile=DEFAULT")
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.json()["ok"])
+        # v2.27.0：入口层把调用方 OCID 传给核心函数（第二道校验）。
         mock_delete.assert_called_once_with(
-            self.cli, FAKE_USER, FAKE_FINGERPRINT)
+            self.cli, FAKE_USER, FAKE_FINGERPRINT,
+            caller_ocid=FAKE_USER_2)
 
     def test_delete_key_refuses_current_api_key(self):
         # 目标 Key 就是当前 profile 正在用的密钥 -> 拒绝。
@@ -311,8 +365,10 @@ class TestUploadUserKey(IamApiTestCase):
         self.assertTrue(data["ok"])
         self.assertEqual(data["key"]["fingerprint"], FAKE_FINGERPRINT)
         # 端点先 strip 再传给 upload_api_key，末尾换行已被去掉。
+        # v2.27.0：入口层把调用方 OCID 传给核心函数（第二道校验）。
         mock_upload.assert_called_once_with(
-            self.cli, FAKE_USER, FAKE_PUBLIC_PEM.strip())
+            self.cli, FAKE_USER, FAKE_PUBLIC_PEM.strip(),
+            caller_ocid=FAKE_USER_2)
 
     def test_upload_key_empty_rejected(self):
         resp = self.client.post(
@@ -347,7 +403,8 @@ class TestResetPassword(IamApiTestCase):
         data = resp.json()
         self.assertTrue(data["ok"])
         self.assertEqual(data["password"], "TempPass123!")
-        mock_reset.assert_called_once_with(self.cli, FAKE_USER)
+        mock_reset.assert_called_once_with(
+            self.cli, FAKE_USER, caller_ocid=FAKE_USER_2)
 
     def test_reset_password_allows_current_api_user_to_reach_oci(self):
         # 面板不再按当前 API 用户身份过滤；实际结果交给 OCI。
@@ -360,7 +417,10 @@ class TestResetPassword(IamApiTestCase):
                 json={"profile": "DEFAULT"})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["password"], "TempPass123!")
-        mock_reset.assert_called_once_with(self.cli, FAKE_USER)
+        # 该测试把 get_profile_user_id  mock 成 FAKE_USER，所以
+        # caller_ocid 是 FAKE_USER（不是默认的 FAKE_USER_2）。
+        mock_reset.assert_called_once_with(
+            self.cli, FAKE_USER, caller_ocid=FAKE_USER)
 
     def test_reset_password_allows_console_disabled_user_to_reach_oci(self):
         # 面板不预检 capabilities；OCI 返回成功/失败由实际服务决定。
@@ -373,7 +433,8 @@ class TestResetPassword(IamApiTestCase):
                 f"/api/iam/users/{FAKE_USER}/reset-password",
                 json={"profile": "DEFAULT"})
         self.assertEqual(resp.status_code, 200)
-        mock_reset.assert_called_once_with(self.cli, FAKE_USER)
+        mock_reset.assert_called_once_with(
+            self.cli, FAKE_USER, caller_ocid=FAKE_USER_2)
 
 
 class TestAccountsPageIamSection(IamApiTestCase):

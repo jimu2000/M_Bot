@@ -17,7 +17,7 @@
 
 <div class="card iam-card" style="margin-bottom: 16px;">
   <strong data-i18n="accounts.iam_title">IAM 用户管理</strong>
-  <p style="color: var(--text-muted); margin: 8px 0 0;" data-i18n="accounts.iam_hint">管理该账号租户下的 IAM 用户（与机器人菜单 8 相同功能）：新增用户、创建 Bot 专用 API 用户、新增 API Key、重置控制台密码、删除用户。新增用户会直接加进 Administrators 组（最高管理权限），不再是无权限的空账号。删用户时禁删当前账号正在用的 API 用户与 Administrators 组最后一个管理员。</p>
+  <p style="color: var(--text-muted); margin: 8px 0 0;" data-i18n="accounts.iam_hint">管理该账号租户下的 IAM 用户（与机器人菜单 8 相同功能）：新增普通用户、创建高级管理员、创建低权用户、创建 Bot 专用 API 用户、新增 API Key、重置控制台密码、删除用户。新增普通用户不加进任何组（无权限的空账号，需另外授权）；建高级管理员走独立入口（需二次确认）。删用户时禁删当前账号正在用的 API 用户与 Administrators 组最后一个管理员。</p>
   <div style="margin-top: 12px; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
     <label style="color: var(--text-muted);" data-i18n="accounts.iam_profile_label">账号
       <select id="iam-profile" style="min-width: 160px;"></select>
@@ -36,8 +36,10 @@
       <input type="text" id="iam-new-desc" placeholder="可选" data-i18n-placeholder="accounts.iam_new_desc_ph" autocomplete="off" style="width: 140px;">
     </label>
     <button type="button" class="btn btn-primary" id="btn-iam-add" data-i18n="accounts.iam_add">新增用户</button>
+    <button type="button" class="btn" id="btn-iam-admin" data-i18n="accounts.iam_add_admin">创建高级管理员</button>
     <button type="button" class="btn" id="btn-iam-bot" data-i18n="accounts.iam_create_bot">🤖 创建 Bot 用户</button>
   </div>
+  <div id="iam-capability-note" style="margin-top: 12px; color: var(--text-muted);" hidden></div>
   <div id="iam-once" style="margin-top: 12px;" hidden></div>
 </div>
 

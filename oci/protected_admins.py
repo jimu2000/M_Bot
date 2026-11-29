@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""高级管理员（受保护账户）名单与统一校验——OCI IAM P0 保护共享模块。
+
+本模块是 web 面板、Telegram 机器人、MCP 三端共用的唯一校验入口：
+所有删/改/建凭据/改组操作在碰 OCI 之前，都要先过这里的
+is_protected_admin() / require_not_protected_admin()。
+
+为什么只按 OCID 判断，不按用户名：
+  - OCI 用户名可以重命名（删了重建同名用户拿到的就是新 OCID），
+    也可以新建同名用户；按名字判断会被“改名 / 同名”绕过。
+  - OCID 是用户身份的唯一标识，删用户重建必然换 OCID；名单里
+    只认 OCID，改名、同名、改组都绕不过去。
+
+名单落盘：
+  - 默认文件 <项目根目录>/web/data/protected_admins.json
+    （web 与 bot 同机同目录，共用同一份名单；可用环境变量
+    MBOT_PROTECTED_ADMINS_FILE 覆盖路径）。
+  - JSON 格式：{"version": 1, "ocids": ["ocid1.user.oc1..xxxx", ...]}。
+  - 原子写：同目录临时文件 + os.replace；文件权限 0600。
+  - 文件不存在 = 名单为空 = 保护未启用（引导期）；一旦名单非空，
+    保护立即生效。不要提交真实 OCID 进仓库——文件本身不进版本
+    控制，示例只用 ocid1.user.oc1..xxxx 占位符。
+
+调用方身份（caller_ocid）：
+  - 指当前 OCI profile 正在用的 API 用户 OCID
+    （get_profile_user_id(profile) 读配置文件得到）。
+  - 列表可见性：只有 caller 自己在受保护名单里时，才能在 M_Bot
+    的列表接口里看到受保护账号；其他调用方看到的是过滤后的列表。
+  - 管理员组操作（新建管理员 / 把用户加进 Administrators 组）：
+    名单非空时只有受保护调用方可以做；名单为空时放行（引导期，
+    否则第一个管理员永远建不出来），并记一条警告日志。
+
+目标账户保护是绝对的：
+  - require_not_protected_admin() 不看调用方是谁——即使调用方
+    自己也是高级管理员，也不能通过 M_Bot 修改/删除另一个受保护
+    账号；要改受保护账号请去 OCI 控制台，或先把该 OCID 移出名单。
+    这样“删受保护账号”在 M_Bot 里没有例外分支可钻。
+  - 日志与报错里绝不出现完整 OCID，只留末 4 位（short_ocid）。
+
+OCI Policy 的边界（见本文件末尾的模板函数注释）：
+  - OCI Policy 语言没有“按目标 OCID 排除”的写法，manage users
+    一给就是整个租户；所以“低权用户不能碰高级管理员”这一层只能
+    靠 M_Bot 后端强制执行，Policy 只能做到“给多大范围的粗权限”。
+  - 账单读取与用户管理分开授权：读账单只给 read usage-report，
+    不给 manage users；管用户只给 manage users，不给 manage
+    groups / policies / all-resources（否则低权用户能把自己加进
+    Administrators 组自我提权）。
+"""
+
+import json
+import logging
+import os
+import tempfile
+
+logger = logging.getLogger(__name__)
+
+# ================= 配置区（改这里） =================
+# 受保护名单文件名（放在 web/data/ 下，与面板服务端状态放一起）。
+PROTECTED_ADMINS_FILENAME = "protected_admins.json"
+# 覆盖名单路径的环境变量（测试与部署时用）。
+PROTECTED_ADMINS_ENV_VAR = "MBOT_PROTECTED_ADMINS_FILE"
+# 名单文件 JSON 的版本号（以后改格式时升级）。
+PROTECTED_ADMINS_VERSION = 1
+# 受保护名单文件权限（只允许属主读写）。
+PROTECTED_ADMINS_FILE_MODE = 0o600
+# =====================================================
+
+
+class ProtectedAdminError(ValueError):
+    """目标是受保护的高级管理员，或调用方无权做管理员级操作。
+
+    继承 ValueError：web 路由与机器人现有的 except ValueError
+    分支会把它映射成 400 / 友好提示，不用每处再加 except。
+    """
+
+
+def _project_root():
+    """项目根目录（本文件在 oci/ 子目录下，往上取一级）。"""
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def default_protected_admins_path():
+    """默认名单路径：环境变量优先，否则 <项目根>/web/data/ 下的文件。"""
+    override = os.environ.get(PROTECTED_ADMINS_ENV_VAR, "").strip()
+    if override:
+        return os.path.expanduser(override)
+    return os.path.join(_project_root(), "web", "data",
+                        PROTECTED_ADMINS_FILENAME)
+
+
+def _resolve_path(path=None):
+    return os.path.expanduser(path) if path else default_protected_admins_path()
+
+
+def is_valid_user_ocid(ocid):
+    """粗格式校验：是不是像 OCI 用户 OCID（ocid1.user.…）。
+
+    只做形态检查，不调 OCI；写名单时用它挡掉手误填错的值。
+    """
+    if not isinstance(ocid, str):
+        return False
+    ocid = ocid.strip()
+    return ocid.startswith("ocid1.user.") and len(ocid) > len("ocid1.user.") \
+        and not any(ch.isspace() for ch in ocid)
+
+
+def short_ocid(ocid):
+    """日志/报错里用的 OCID 缩写：只留末 4 位，完整 OCID 绝不外泄。"""
+    if not isinstance(ocid, str) or not ocid:
+        return "…????"
+    ocid = ocid.strip()
+    return "…%s" % ocid[-4:] if len(ocid) > 4 else "…????"
+
+
+def load_protected_admin_ocids(path=None):
+    """读受保护 OCID 名单（frozenset）。
+
+    文件不存在 / 内容损坏 / 不是合法 JSON 时返回空集并记警告，
+    绝不让名单读失败拖垮一次 IAM 列表或删除调用（调用方仍受
+    is_last_admin / 当前 API 用户等其他保护兜底）。
+    """
+    resolved = _resolve_path(path)
+    try:
+        with open(resolved, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except FileNotFoundError:
+        return frozenset()
+    except (OSError, ValueError) as exc:
+        logger.warning("受保护管理员名单读取失败（%s：%s），按空名单处理",
+                       resolved, exc)
+        return frozenset()
+    ocids = set()
+    if isinstance(data, dict):
+        raw = data.get("ocids") or []
+    elif isinstance(data, list):  # 兼容旧格式：顶层直接是 OCID 列表
+        raw = data
+    else:
+        raw = []
+    for item in raw:
+        if is_valid_user_ocid(item):
+            ocids.add(item.strip())
+        elif isinstance(item, str) and item.strip():
+            logger.warning("受保护名单里有非法 OCID，已忽略：…%s",
+                           item.strip()[-4:])
+    return frozenset(ocids)
+
+
+def save_protected_admin_ocids(ocids, path=None):
+    """原子写受保护 OCID 名单（0600），返回写盘后的 frozenset。
+
+    非法 OCID（不是 ocid1.user.… 形态）直接抛 ValueError，不写盘。
+    写盘方式：同目录 mkstemp 临时文件 -> 写 JSON -> fsync -> chmod
+    0600 -> os.replace 原子替换；失败时删临时文件，不留半截文件。
+    """
+    resolved = _resolve_path(path)
+    cleaned = set()
+    for item in (ocids or []):
+        if not is_valid_user_ocid(item):
+            raise ValueError("受保护名单只接受 OCI 用户 OCID"
+                             "（ocid1.user.… 形态），非法值已拒绝写盘")
+        cleaned.add(item.strip())
+    parent = os.path.dirname(resolved) or "."
+    os.makedirs(parent, exist_ok=True)
+    payload = json.dumps({"version": PROTECTED_ADMINS_VERSION,
+                          "ocids": sorted(cleaned)},
+                         ensure_ascii=False, indent=2) + "\n"
+    fd, tmp_path = tempfile.mkstemp(prefix=".protected_admins.",
+                                    dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(tmp_path, PROTECTED_ADMINS_FILE_MODE)
+        os.replace(tmp_path, resolved)
+        try:
+            dir_fd = os.open(parent, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
+        except OSError:
+            pass  # 目录 fsync 在部分文件系统上不支持，写盘本身已完成
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+    try:
+        os.chmod(resolved, PROTECTED_ADMINS_FILE_MODE)
+    except OSError:
+        pass  # 文件已由 mkstemp+replace 落盘，chmod 失败只记不抛
+    return frozenset(cleaned)
+
+
+def add_protected_admin_ocid(ocid, path=None):
+    """把一个 OCID 加进受保护名单（已存在时幂等），返回新名单。"""
+    if not is_valid_user_ocid(ocid):
+        raise ValueError("只接受 OCI 用户 OCID（ocid1.user.… 形态）")
+    current = set(load_protected_admin_ocids(path))
+    current.add(ocid.strip())
+    return save_protected_admin_ocids(current, path)
+
+
+def remove_protected_admin_ocid(ocid, path=None):
+    """把一个 OCID 移出受保护名单（不存在时幂等），返回新名单。"""
+    current = set(load_protected_admin_ocids(path))
+    current.discard((ocid or "").strip())
+    return save_protected_admin_ocids(current, path)
+
+
+def is_protected_admin(ocid, protected_ocids=None, path=None):
+    """目标 OCID 是不是受保护的高级管理员（只按 OCID 判断，不看名字）。
+
+    protected_ocids 传 None 时现读磁盘名单；传集合时用传入的集合
+    （测试与“一次请求只读一次盘”的调用方用）。空字符串 / 非字符串
+    一律返回 False（不存在的身份不可能受保护）。
+    """
+    if not isinstance(ocid, str) or not ocid.strip():
+        return False
+    ocids = (protected_ocids if protected_ocids is not None
+             else load_protected_admin_ocids(path))
+    return ocid.strip() in ocids
+
+
+def require_not_protected_admin(ocid, protected_ocids=None, path=None):
+    """目标是受保护账号时抛 ProtectedAdminError，否则静默通过。
+
+    所有删/改/建凭据/改组入口在调 OCI 之前都要先调这个函数。
+    不看调用方：受保护账号在 M_Bot 里就是不能改（见模块 docstring）。
+    """
+    if is_protected_admin(ocid, protected_ocids, path):
+        raise ProtectedAdminError(
+            "受保护的高级管理员账号（…%s）不能在 M_Bot 里修改、删除或"
+            "增删凭据；请在 OCI 控制台操作，或先由高级管理员把它移出"
+            "受保护名单。" % short_ocid(ocid)[1:])
+
+
+def caller_may_manage_admins(caller_ocid, protected_ocids=None, path=None):
+    """调用方能不能做管理员级操作（新建管理员 / 加进 Administrators 组）。
+
+    名单为空（保护未启用 / 引导期）时返回 True——否则第一个管理员
+    永远建不出来；调用方应在此时记一条警告日志。
+    名单非空时只有调用方自己也在名单里才返回 True。
+    """
+    ocids = (protected_ocids if protected_ocids is not None
+             else load_protected_admin_ocids(path))
+    if not ocids:
+        return True
+    if not isinstance(caller_ocid, str) or not caller_ocid.strip():
+        return False
+    return caller_ocid.strip() in ocids
+
+
+def require_caller_may_manage_admins(caller_ocid, protected_ocids=None,
+                                     path=None):
+    """调用方无权做管理员级操作时抛 ProtectedAdminError。"""
+    if caller_may_manage_admins(caller_ocid, protected_ocids, path):
+        return
+    raise ProtectedAdminError(
+        "只有受保护的高级管理员可以新建管理员账号或把用户加进 "
+        "Administrators 组；低权账号请用低权用户入口，"
+        "或请高级管理员操作。")
+
+
+def filter_protected_users(users, caller_ocid=None, protected_ocids=None,
+                          path=None):
+    """列表接口过滤：非高级管理员看不到受保护账号。
+
+    返回 (visible_users, hidden_count)：
+      - caller_ocid 在受保护名单里 -> 全部可见，hidden_count=0；
+      - 否则 -> 滤掉名单里的账号，hidden_count 是滤掉的数量；
+      - caller 未知（None）-> 按非高级管理员处理（fail closed）。
+    不修改传入的 users 列表；每项只要 id 在名单里就滤掉（不看名字，
+    所以重命名/同名都不会让受保护账号漏出来或让普通账号被误滤）。
+    """
+    ocids = (protected_ocids if protected_ocids is not None
+             else load_protected_admin_ocids(path))
+    if not ocids:
+        return list(users or []), 0
+    privileged = (isinstance(caller_ocid, str) and caller_ocid.strip()
+                  and caller_ocid.strip() in ocids)
+    if privileged:
+        return list(users or []), 0
+    visible = []
+    hidden = 0
+    for user in (users or []):
+        uid = user.get("id") if isinstance(user, dict) else None
+        if isinstance(uid, str) and uid.strip() in ocids:
+            hidden += 1
+            logger.debug("列表已隐藏受保护账号 …%s", short_ocid(uid)[1:])
+            continue
+        visible.append(user)
+    return visible, hidden

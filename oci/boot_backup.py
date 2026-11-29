@@ -14,7 +14,7 @@ oci bv boot-volume create / oci compute instance launch）编写。
        --wait-for-state AVAILABLE
      （launch 的 --source-details 只有 image / bootVolume 两种，
      没有 bootVolumeBackup——已用本地 OCI SDK 与 CLI 的
-     --generate-param-json-input 双重核实，2026-11-24。）
+     --generate-param-json-input 双重核实，2026-01-01。）
   2. 用新启动卷启动一台新实例（原机不动）：
      oci compute instance launch --source-boot-volume-id <新盘 OCID>
        --shape <形状> [--shape-config ...] --subnet-id <子网>
@@ -158,7 +158,7 @@ def list_boot_volume_backups(cli, compartment_id, boot_volume_id=None,
 
     默认不含已删除 / 删除中（TERMINATED / TERMINATING）的备份：
     删了的备份在 OCI 侧仍会列出一段时间，显示出来会和配额计数
-    （只数未删除的）对不上，浏览器实测 2026-11-24 发现；传
+    （只数未删除的）对不上，浏览器实测 2026-01-01 发现；传
     include_terminated=True 可列出全部。
 
     返回精简列表（见 _simplify_backup）；服务端排序后本地再按
@@ -206,6 +206,19 @@ def wait_for_backup_available(cli, backup_id, timeout_seconds=None,
                 f"等待备份 …{backup_id[-4:]} 可用超时（{timeout} 秒），"
                 f"当前状态：{state or '未知'}")
         time.sleep(interval)
+
+
+def validate_flex_shape(ocpus, memory_gb):
+    """校验 Flex 规格是否在 A1 免费额度单台上限内（≤4 OCPU / 24GB）。
+
+    复用 oci.quota.check_a1_single_instance_cap：超过上限抛
+    ValueError（恢复/重建时误开付费规格会被拦截在 launch 之前）。
+    ocpus / memory_gb 为 None 时跳过该项（由调用方默认值补齐后再校验）。
+    """
+    from oci.quota import check_a1_single_instance_cap
+    reason = check_a1_single_instance_cap(ocpus, memory_gb)
+    if reason:
+        raise ValueError(reason)
 
 
 def validate_backup_type(backup_type):
@@ -263,7 +276,7 @@ def create_boot_volume_backup_with_limit_retry(cli, boot_volume_id,
     """创建备份；遇 LimitExceeded 时重试（删最早备份后专用）。
 
     删最早备份后立即创建，OCI 侧配额计数可能还没同步（实测
-    2026-11-24 芝加哥：删完立即创建报 LimitExceeded，但删完的备份
+    2026-01-01 芝加哥：删完立即创建报 LimitExceeded，但删完的备份
     在列表里已是 TERMINATED、我方配额计数已降到 4/5——说明是我方
     计数与 OCI 侧限流计数同步有延迟，轮询我方配额没有用，必须
     重试创建本身）。
@@ -413,6 +426,10 @@ def restore_boot_volume_backup(cli, compartment_id, backup_id,
             ocpus = DEFAULT_RESTORE_OCPUS
         if memory_gb is None:
             memory_gb = DEFAULT_RESTORE_MEMORY_GB
+    if shape == "VM.Standard.A1.Flex":
+        # S6：A1 恢复规格复用免费额度上限校验（≤4 OCPU / 24GB），
+        # 超了在建卷之前就拒绝，不等 launch 才报配额错。
+        validate_flex_shape(ocpus, memory_gb)
 
     # Step 1: build a new boot volume from the backup, wait until AVAILABLE. 第 1 步：从备份建新启动卷，等到 AVAILABLE。
     volume_name = f"{display_name}-boot-volume"

@@ -55,7 +55,11 @@ bark_enc() {
     iv_hex=$(printf '%s' "$iv" | od -An -tx1 -v | tr -d ' \n')
     json="{\"title\":\"$title\",\"body\":\"$body\",\"sound\":\"$sound\"}"
     ct=$(printf '%s' "$json" | openssl enc -aes-256-cbc -K "$key_hex" -iv "$iv_hex" 2>/dev/null | base64 -w 0) || return 1
-    resp=$(curl -s --max-time 15 -X POST "https://api.day.app/$BARK_KEY/" --data-urlencode "ciphertext=$ct" --data-urlencode "iv=$iv" 2>&1)
+    json="{\"device_key\":\"$BARK_KEY\",\"title\":\"$title\",\"body\":\"$body\",\"sound\":\"$sound\",\"group\":\"VPS 安全监控\",\"ciphertext\":\"$ct\",\"iv\":\"$iv\"}"
+    # S6：Key 放 POST JSON body 经 stdin 传（--data @-），不在 URL/argv 里。
+    # title/body 已过 json_safe（去引号/反斜杠），ciphertext/iv 是 base64，
+    # BARK_KEY 是设备 Key（字母数字），printf 拼 JSON 安全。
+    resp=$(printf '%s' "$json" | curl -s --max-time 15 -X POST "https://api.day.app/push" -H "Content-Type: application/json" --data @- 2>&1)
     echo "$resp"
     case "$resp" in *'"code":200'*) return 0;; *) return 1;; esac
 }
@@ -74,6 +78,20 @@ clear_alerted() { rm -f "$STATE_DIR/$1"; }
 log() { echo "$(date '+%F %T') $*"; }
 
 # ---------- 检查 1：CPU / 进程异常（防挖矿） ----------
+# 白名单判定：守护进程名精确匹配；内核线程用锚定正则（必须带 /数字，
+# 如 kworker/0:1H、ksoftirqd/0、migration/0、rcuop/0，或完整名 rcu_gp），
+# kworker-evil、rcu-malware 这类带横杠的仿冒名一律不放行。
+is_whitelisted_comm() {
+    local comm="$1"
+    case "$comm" in
+        xray|nginx|crowdsec|cscli|fail2ban-server|sshd|systemd|cron|vnstatd|r_client|wireguard-go|wg|unattended-upgr|apt|dpkg|ps|bash|sh|awk|grep|dockerd|containerd|docker-proxy|ss|sleep|curl|openssl|base64|od|tr|head|sort|find|sha256sum|systemctl|crontab|kthreadd|kdevtmpfs)
+            return 0 ;;
+    esac
+    [[ "$comm" =~ ^(kworker|ksoftirqd|migration|watchdog|rcuop|rcuos|rcub)/[0-9]+(:[0-9A-Za-z]+)?$ ]] && return 0
+    [[ "$comm" =~ ^rcu_(gp|preempt|sched|par_gp)$ ]] && return 0
+    return 1
+}
+
 check_cpu() {
     local ncpu load1 top_pid top_name top_cpu suspect_file
     ncpu=$(nproc 2>/dev/null || echo 1)
@@ -81,11 +99,8 @@ check_cpu() {
 
     top_pid=""; top_name=""; top_cpu=""
     while read -r pid comm cpu; do
-        case "$comm" in
-            xray|nginx|crowdsec|cscli|fail2ban-server|sshd|systemd|cron|vnstatd|r_client|wireguard-go|wg|unattended-upgr|apt|dpkg|ps|bash|sh|awk|grep|dockerd|containerd|docker-proxy|ss|sleep|curl|openssl|base64|od|tr|head|sort|find|sha256sum|systemctl|crontab|systemd-*|kworker*|ksoftirqd*|migration*|rcu*|watchdog*|kthreadd*|kdevtmpfs*)
-                continue ;;
-            *) top_pid="$pid"; top_name="$comm"; top_cpu="$cpu"; break ;;
-        esac
+        is_whitelisted_comm "$comm" && continue
+        top_pid="$pid"; top_name="$comm"; top_cpu="$cpu"; break
     done < <(ps -eo pid,comm,%cpu --sort=-%cpu 2>/dev/null | tail -n +2 | head -10)
 
     suspect_file="$STATE_DIR/cpu_suspect"
@@ -210,6 +225,23 @@ is_known_good_text() {
     return 1
 }
 
+# 新增行是否完全匹配已知模板（我们自己的脚本/工具）：返回 0=匹配。
+# 只有全部新增行都匹配，check_persistence 才自动采纳进基线；否则只
+# 记日志并通知，不采纳。模板用整行锚定，不做子串匹配；路径限定在
+# /usr/local/bin、/usr/local/sbin、/root、/opt、/etc（/tmp、/dev/shm
+# 下同名脚本不认）。
+is_known_good_line() {
+    local line="$1"
+    line=$(printf '%s' "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+    [ -z "$line" ] && return 0
+    case "$line" in \#*) return 0 ;; esac
+    # cron 行：5 段时间 + 可选用户 + 我们的脚本/工具
+    printf '%s' "$line" | grep -qE '^[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+(root[[:space:]]+)?(python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/[^[:space:]]*(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' && return 0
+    # 裸命令（systemd ExecStart 去掉前缀后）：我们的脚本/工具
+    printf '%s' "$line" | grep -qE '^(python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/[^[:space:]]*(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' && return 0
+    return 1
+}
+
 # 可疑特征：返回 0=可疑，1=无可疑特征
 # 覆盖：临时目录/隐藏路径执行、下载即执行、编码执行、挖矿特征、编码命令。
 is_suspicious_text() {
@@ -252,7 +284,7 @@ check_persistence() {
     local changed="" rc sig sig_file
     local cron_content crond_content systemd_content auth_content
     local added="" removed="" detail="" suspicious=0
-    local f new_units unit
+    local f new_units unit adoptable detail_short _line _exec
 
     cron_content=$(crontab -l 2>/dev/null || echo "(no crontab)")
     baseline_check "crontab.txt" "$cron_content"; rc=$?
@@ -321,10 +353,16 @@ check_persistence() {
     # 被删除的 cron 里有安全监控脚本 = 有人在关监控
     printf '%s' "$removed" | grep -qiE 'security_guard|rkhunter|fail2ban|crowdsec' && suspicious=1
 
+    # S6：新增 cron/systemd 一律先记日志（每次都记），再通知；
+    # 自动采纳仅限新增行完全匹配已知模板（我们自己的脚本/工具的 cron 行
+    # 与 systemd ExecStart 行），其余一律只通知、不采纳（基线保持原样，
+    # 下次仍会比对到同一变化，靠 sig 去重不重复推送）。
+    echo "$(date '+%F %T') 持久化变化:$changed $detail" >> "$STATE_DIR/persist_changes.log"
+    log "持久化变化:$changed $detail"
     sig_file="$STATE_DIR/persist_sig"
+    sig=$(printf '%s' "$changed $detail" | sha256sum | cut -d' ' -f1)
     if [ "$suspicious" -eq 1 ]; then
         # 异常：推送报警，附上实际变化内容；同一变化只推一次，不每天重复
-        sig=$(printf '%s' "$changed $detail" | sha256sum | cut -d' ' -f1)
         if [ ! -f "$sig_file" ] || [ "$(cat "$sig_file" 2>/dev/null)" != "$sig" ]; then
             detail=$(printf '%s' "$detail" | tr '\n' ' ' | head -c 400)
             bark_enc "可疑持久化变化" "主机 $HOST_ID ($HOST_IP)：发现可疑持久化变化（$changed），请检查是否被入侵。变化：$detail" "alarm"
@@ -334,14 +372,41 @@ check_persistence() {
             log "持久化可疑变化与上次相同，不重复报警:$changed"
         fi
     else
-        # 良性变化（如自己装的新服务、新 cron）：自动采纳进基线，只记日志不推送
-        printf '%s\n' "$cron_content" > "$BASELINE_DIR/crontab.txt"
-        printf '%s\n' "$crond_content" > "$BASELINE_DIR/cron_d.txt"
-        printf '%s\n' "$systemd_content" > "$BASELINE_DIR/systemd.txt"
-        printf '%s\n' "$auth_content" > "$BASELINE_DIR/authorized_keys.txt"
-        rm -f "$sig_file"
-        echo "$(date '+%F %T') 自动采纳良性持久化变化:$changed $detail" >> "$STATE_DIR/persist_adopted.log"
-        log "持久化良性变化已自动采纳:$changed"
+        # 是否可自动采纳：新增的每一行都必须完全匹配已知模板。
+        adoptable=1
+        case "$changed" in *authorized_keys*) adoptable=0 ;; esac
+        printf '%s' "$removed" | grep -qiE 'crowdsec|fail2ban|ufw|security_guard|rkhunter' && adoptable=0
+        while IFS= read -r _line; do
+            [ -z "$_line" ] && continue
+            is_known_good_line "$_line" || adoptable=0
+        done <<EOF
+$added
+EOF
+        for unit in $new_units; do
+            _exec=$(systemctl show "$unit" -p ExecStart 2>/dev/null | sed 's/^ExecStart=//' | head -1)
+            [ -n "$_exec" ] && { is_known_good_line "$_exec" || adoptable=0; }
+        done
+        if [ "$adoptable" -eq 1 ]; then
+            printf '%s\n' "$cron_content" > "$BASELINE_DIR/crontab.txt"
+            printf '%s\n' "$crond_content" > "$BASELINE_DIR/cron_d.txt"
+            printf '%s\n' "$systemd_content" > "$BASELINE_DIR/systemd.txt"
+            printf '%s\n' "$auth_content" > "$BASELINE_DIR/authorized_keys.txt"
+            rm -f "$sig_file"
+            detail_short=$(printf '%s' "$detail" | tr '\n' ' ' | head -c 400)
+            bark_enc "持久化变化已自动采纳" "主机 $HOST_ID ($HOST_IP)：新增内容完全匹配已知模板，已自动采纳进基线（$changed）。变化：$detail_short" "minuet"
+            echo "$(date '+%F %T') 自动采纳良性持久化变化:$changed $detail" >> "$STATE_DIR/persist_adopted.log"
+            log "持久化良性变化已自动采纳:$changed"
+        else
+            # 未完全匹配模板：通知一次（sig 去重），不采纳进基线。
+            if [ ! -f "$sig_file" ] || [ "$(cat "$sig_file" 2>/dev/null)" != "$sig" ]; then
+                detail_short=$(printf '%s' "$detail" | tr '\n' ' ' | head -c 400)
+                bark_enc "持久化变化待确认" "主机 $HOST_ID ($HOST_IP)：发现新增持久化内容（$changed），未完全匹配已知模板，未自动采纳，请人工确认。变化：$detail_short" "minuet"
+                echo "$sig" > "$sig_file"
+                log "持久化变化待确认（未采纳）:$changed $detail"
+            else
+                log "持久化变化与上次相同，不重复通知:$changed"
+            fi
+        fi
     fi
 }
 

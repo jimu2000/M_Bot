@@ -34,6 +34,7 @@ from oci.quota import get_free_tier_summary
 from oci.volume import list_boot_volumes
 from web import config
 from web.deps import error_response, get_current_user, resolve_profile
+from web.security import atomic_write_json, sanitize_error_text
 from web.tasks import validate_cron
 from web.telegram_notify import send_to_allowed_users
 
@@ -86,9 +87,8 @@ class InspectScheduleRegistry:
         return data if isinstance(data, list) else []
 
     def _save(self, schedules):
-        os.makedirs(config.DATA_DIR, exist_ok=True)
-        with open(_schedules_file(), "w", encoding="utf-8") as f:
-            json.dump(schedules, f, ensure_ascii=False, indent=2)
+        """计划写盘（flock + 临时文件 + os.replace + 0600）。"""
+        atomic_write_json(_schedules_file(), schedules)
 
     def list(self):
         """全部计划（按添加顺序）。"""
@@ -229,18 +229,16 @@ def run_inspection(schedule, notify=True):
         if not summary["overall_ok"]:
             report["errors"].append("免费额度已超限，请检查配额页")
     except (OCIError, ValueError) as exc:
-        report["errors"].append(f"巡检查询失败：{exc}")
+        report["errors"].append(f"巡检查询失败：{sanitize_error_text(str(exc))}")
     report["finishedAt"] = datetime.now(timezone.utc).strftime(
         "%Y-%m-%dT%H:%M:%SZ")
     report["ok"] = not report["errors"]
 
-    # Write to disk (silently skipped on failure; does not affect the return). 写盘（失败静默跳过，不影响返回）。
+    # Write to disk (silently skipped on failure; does not affect the return). 写盘（失败静默跳过，不影响返回；0600 原子写）。
     try:
         os.makedirs(_reports_dir(), exist_ok=True)
         name = f"{schedule_id}-{int(started)}.json"
-        with open(os.path.join(_reports_dir(), name), "w",
-                  encoding="utf-8") as f:
-            json.dump(report, f, ensure_ascii=False, indent=2)
+        atomic_write_json(os.path.join(_reports_dir(), name), report)
         report["reportFile"] = name
     except OSError:
         pass

@@ -26,6 +26,31 @@ import subprocess
 import tempfile
 
 from oci.client import resolve_oci_config_path
+from oci.iam_auth import resolve_actor_ocid
+from oci.iam_authz import (
+    ACTION_ADD_TO_GROUP,
+    ACTION_CREATE_ADMIN,
+    ACTION_CREATE_API_KEY,
+    ACTION_CREATE_BOT_USER,
+    ACTION_CREATE_LOW_PRIV_USER,
+    ACTION_CREATE_USER,
+    ACTION_DELETE_API_KEY,
+    ACTION_DELETE_MFA,
+    ACTION_DELETE_USER,
+    ACTION_LIST_API_KEYS,
+    ACTION_MANAGE_POLICY,
+    ACTION_RESET_PASSWORD,
+    ACTION_UPDATE_USER,
+    ACTION_UPLOAD_API_KEY,
+    authorize_iam_action,
+)
+from oci.iam_roles import ROLE_BOT_API, ROLE_IAM_ADMIN, ROLE_READONLY, set_role
+from oci.protected_admins import (
+    ProtectedAdminError,
+    load_protected_admin_ocids,
+    require_not_protected_admin,
+    short_ocid,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +91,26 @@ def _extract_list(result):
     return []
 
 
-def create_user(cli, compartment_id, name, email, description=None):
+def _authorize_core(caller_ocid, action, target_user_id=None, profile=None,
+                    group_name=None, is_admin_group=False,
+                    protected_ocids=None, roles=None):
+    """核心函数第二道校验：统一走 authorize_iam_action。
+
+    入口层（Web / Bot / MCP）必须传调用方身份（caller_ocid 或
+    profile）；直接调核心函数且不传身份时，authorize 按“未知调用方”
+    处理：受保护名单为空（引导期）时放行，非空时按只读拒绝
+    （fail-closed）。不要为了兼容旧调用而跳过这道校验——跳过就
+    等于给直接调函数的路留了后门。
+    """
+    return authorize_iam_action(
+        caller_ocid, action, target_user_id, profile=profile,
+        group_name=group_name, is_admin_group=is_admin_group,
+        protected_ocids=protected_ocids, roles=roles)
+
+
+def create_user(cli, compartment_id, name, email, description=None,
+                caller_ocid=None, profile=None, protected_ocids=None,
+                roles=None):
     """创建 IAM 用户。
 
     对应命令：oci iam user create --compartment-id <租户 OCID>
@@ -76,7 +120,14 @@ def create_user(cli, compartment_id, name, email, description=None):
     compartment）。创建后用户没有控制台密码，需另行设置临时密码
     （`oci iam user create-or-reset-ui-password` 或控制台）。
     返回新建用户的字典（id / name / email / lifecycle-state 等）。
+
+    第二道校验（P0）：先走 authorize_iam_action（动作 create_user），
+    只读与 Bot API 角色不能建用户；入口层必须传 caller_ocid
+    （当前 profile 的 API 用户 OCID）。注意：本函数只建用户，
+    不加任何组——建高级管理员走 create_user_in_admin_group()。
     """
+    _authorize_core(caller_ocid, ACTION_CREATE_USER, None, profile,
+                    protected_ocids=protected_ocids, roles=roles)
     args = ["iam", "user", "create",
             "--compartment-id", compartment_id,
             "--name", name]
@@ -113,35 +164,175 @@ def is_last_admin(cli, tenancy_id, user_id):
 
     管理员 = Administrators 组成员。OCI 本身不拦删最后一个管理员
     （删完整个租户就没人能管了，只能找 Oracle 支持恢复），所以
-    M_Bot 在这里拦：目标用户不在 Administrators 组里、组不存在、
-    或组里还有其他成员时返回 False；组里只剩目标用户一人时返回
-    True，调用方应拒绝删除。
+    M_Bot 在这里拦：目标用户不在 Administrators 组里、或组里还有
+    其他成员时返回 False；组里只剩目标用户一人时返回 True，调用方
+    应拒绝删除。
+
+    fail-closed（P0）：以下情况一律抛 RuntimeError，绝不返回 False
+    放行——查不到管理员状态，就不能证明“删了还有人管”：
+      - Administrators 组查不到（组不存在、组列表查询失败/超时）；
+      - 组成员查询失败/超时、返回的不是列表；
+      - 任一成员记录缺 user-id（组信息不全，无法数清人数）。
+    调用方（Web / Bot 删除入口）必须把 RuntimeError 当成“拒绝删除”
+    处理，向用户说明“无法确认是否为最后一名管理员，已拒绝删除”，
+    而不是当成“不是最后管理员”继续删。
     """
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
-    group_id = get_group_id_by_name(cli, tenancy_id, ADMIN_GROUP_NAME)
+    try:
+        group_id = get_group_id_by_name(cli, tenancy_id, ADMIN_GROUP_NAME)
+    except Exception as exc:  # noqa: BLE001 - 查询失败即拒绝删除
+        raise RuntimeError(
+            "无法确认目标用户是否为最后一名管理员：查询 "
+            "Administrators 组失败（%s），已拒绝删除；请稍后重试，或在 "
+            "OCI 控制台操作。" % type(exc).__name__) from exc
     if not group_id:
-        return False
+        raise RuntimeError(
+            "无法确认目标用户是否为最后一名管理员：租户下找不到 "
+            "Administrators 组，已拒绝删除；请在 OCI 控制台核查组是否"
+            "存在后再操作。")
+    try:
+        members = cli.sdk_list_group_users(tenancy_id, group_id) or []
+    except Exception as exc:  # noqa: BLE001 - 查询失败即拒绝删除
+        raise RuntimeError(
+            "无法确认目标用户是否为最后一名管理员：查询 "
+            "Administrators 组成员失败（%s），已拒绝删除；请稍后重试，"
+            "或在 OCI 控制台操作。" % type(exc).__name__) from exc
+    if not isinstance(members, list):
+        raise RuntimeError(
+            "无法确认目标用户是否为最后一名管理员：Administrators 组"
+            "成员返回格式异常，已拒绝删除。")
     # sdk_list_group_users 返回的是成员关系（UserGroupMembership），
     # 用户 OCID 在 user-id 键里（id 是成员关系本身的 OCID）。
-    members = cli.sdk_list_group_users(tenancy_id, group_id) or []
-    member_ids = [m.get("user-id") for m in members if isinstance(m, dict)]
+    member_ids = []
+    for member in members:
+        if not isinstance(member, dict) or not member.get("user-id"):
+            raise RuntimeError(
+                "无法确认目标用户是否为最后一名管理员：Administrators "
+                "组成员信息不全（有成员缺 user-id），已拒绝删除。")
+        member_ids.append(member.get("user-id"))
     return user_id in member_ids and len(member_ids) == 1
 
 
-def add_user_to_group(cli, user_id, group_id):
+def verify_user_exists_for_delete(cli, tenancy_id, user_id):
+    """删前重新从 OCI 查目标用户（fail-closed）。
+
+    返回目标用户的最新字典。目标不存在、用户列表查询失败/超时、
+    返回格式异常时抛 RuntimeError——调用方必须拒绝删除，而不是
+    凭 Telegram / 面板缓存的旧列表继续删（缓存可能过期、被篡改，
+    或目标已被加进受保护名单）。
+    """
+    if not user_id or not isinstance(user_id, str):
+        raise ValueError("user_id 不能为空")
+    try:
+        users = cli.sdk_list_users(tenancy_id) or []
+    except Exception as exc:  # noqa: BLE001 - 查询失败即拒绝删除
+        raise RuntimeError(
+            "无法从 OCI 重新确认目标用户（查询用户列表失败：%s），"
+            "已拒绝删除；请稍后重试，或在 OCI 控制台操作。"
+            % type(exc).__name__) from exc
+    if not isinstance(users, list):
+        raise RuntimeError(
+            "无法从 OCI 重新确认目标用户（用户列表返回格式异常），"
+            "已拒绝删除。")
+    target = next((u for u in users
+                   if isinstance(u, dict) and u.get("id") == user_id),
+                  None)
+    if target is None:
+        raise RuntimeError(
+            "目标用户在 OCI 里已不存在（可能已被删除），已取消删除；"
+            "请重新打开用户列表。")
+    return target
+
+
+def _guard_target_not_protected(user_id, protected_ocids=None):
+    """删/改/建凭据前统一校验目标：受保护的高级管理员一律拒绝。
+
+    只按目标用户 OCID 判断（不看名字，防重命名/同名绕过），不看
+    调用方是谁（见 oci/protected_admins.py 的说明）。调用方应在
+    报错里只看到 OCID 末 4 位。
+    """
+    try:
+        require_not_protected_admin(user_id, protected_ocids)
+    except ProtectedAdminError:
+        logger.warning("拒绝操作受保护账号 …%s",
+                       short_ocid(user_id)[1:])
+        raise
+
+
+def _guard_admin_group_destination(group_name, caller_ocid=None,
+                                   protected_ocids=None, roles=None):
+    """目标组是 Administrators 时，只有超级管理员可以加人。
+
+    统一走 oci/iam_authz.py 的 authorize_iam_action（动作
+    add_to_group + is_admin_group=True）：名单为空（引导期）时放行
+    并记警告；名单非空且调用方不是超级管理员时拒绝——这是防自我
+    提权的关键一环：低权用户不能把自己或别人加进管理员组间接
+    拿到高级权限。
+    """
+    if not isinstance(group_name, str):
+        return
+    if group_name.strip() != ADMIN_GROUP_NAME:
+        return
+    authorize_iam_action(caller_ocid, ACTION_ADD_TO_GROUP, None,
+                         group_name=group_name, is_admin_group=True,
+                         protected_ocids=protected_ocids, roles=roles)
+
+
+def add_user_to_group(cli, user_id, group_id, group_name=None,
+                      tenancy_id=None, caller_ocid=None,
+                      protected_ocids=None, roles=None, profile=None):
     """把 IAM 用户加进组。
 
     对应命令：oci iam group add-user --user-id <用户 OCID>
               --group-id <组 OCID>。
+
+    保护（P0）：
+      - 目标用户是受保护账号时拒绝（任何组都不行）；
+      - 先走统一授权 authorize_iam_action（动作 add_to_group）：
+        只读与 Bot API 角色不能加组（任何组都不行）；目标组是
+        Administrators 时只有超级管理员可以加人（防自我提权）。
+      - group_name 传了就直接用；没传且给了 tenancy_id 时按组 OCID
+        查名字；两者都没给且名单非空时无法确认目标组，为安全拒绝。
     """
+    _authorize_core(caller_ocid, ACTION_ADD_TO_GROUP, user_id, profile,
+                    group_name=group_name,
+                    is_admin_group=(group_name == ADMIN_GROUP_NAME
+                                    if isinstance(group_name, str)
+                                    else False),
+                    protected_ocids=protected_ocids, roles=roles)
+    _guard_target_not_protected(user_id, protected_ocids)
+    ocids = (protected_ocids if protected_ocids is not None
+             else load_protected_admin_ocids())
+    if ocids:
+        resolved_name = group_name
+        if resolved_name is None and tenancy_id:
+            try:
+                groups = cli.sdk_list_groups(tenancy_id) or []
+            except Exception:  # noqa: BLE001 - 查不到组名时 fail closed
+                groups = []
+            match = next((g for g in groups if g.get("id") == group_id),
+                         None)
+            resolved_name = match.get("name") if match else None
+        if resolved_name is None:
+            raise ProtectedAdminError(
+                "无法确认目标组是否为 Administrators 组（名单非空时不"
+                "敢放行），已拒绝加组；请传入 group_name 或 tenancy_id。")
+        _guard_admin_group_destination(resolved_name, caller_ocid, ocids,
+                                       roles=roles)
     return cli.run(["iam", "group", "add-user",
                     "--user-id", user_id, "--group-id", group_id])
 
 
 def create_user_in_admin_group(cli, tenancy_id, name, email,
-                               description=None):
+                               description=None, caller_ocid=None,
+                               protected_ocids=None):
     """创建用户并加进 Administrators 组（最高管理权限）。
+
+    保护（P0）：新建高级管理员走统一授权 authorize_iam_action
+    （动作 create_admin）：只有超级管理员可以新建管理员；名单为
+    空（引导期）时放行并记警告。低权调用方请走
+    create_low_privilege_user() 建低权用户，不要调这个函数。
 
     返回 {"user": 用户字典, "group_id": 组 OCID|None,
           "group_error": str|None}。组不存在或加组失败时用户已创建，
@@ -149,7 +340,11 @@ def create_user_in_admin_group(cli, tenancy_id, name, email,
     （用户在列表可见，可手动加组或删除），不要静默吞掉、也不要
     回滚删用户。
     """
-    user = create_user(cli, tenancy_id, name, email, description)
+    authorize_iam_action(caller_ocid, ACTION_CREATE_ADMIN, None,
+                         protected_ocids=protected_ocids)
+    user = create_user(cli, tenancy_id, name, email, description,
+                       caller_ocid=caller_ocid,
+                       protected_ocids=protected_ocids)
     user_id = (user or {}).get("id") or ""
     group_id = None
     group_error = None
@@ -158,7 +353,10 @@ def create_user_in_admin_group(cli, tenancy_id, name, email,
         if not group_id:
             group_error = "租户下找不到 Administrators 组"
         else:
-            add_user_to_group(cli, user_id, group_id)
+            add_user_to_group(cli, user_id, group_id,
+                              group_name=ADMIN_GROUP_NAME,
+                              caller_ocid=caller_ocid,
+                              protected_ocids=protected_ocids)
     except Exception as exc:  # noqa: BLE001 - 加组失败不回滚用户
         group_id = None
         group_error = str(exc)
@@ -166,7 +364,9 @@ def create_user_in_admin_group(cli, tenancy_id, name, email,
             "group_error": group_error}
 
 
-def update_user(cli, user_id, description=None, email=None):
+def update_user(cli, user_id, description=None, email=None,
+                protected_ocids=None, caller_ocid=None, profile=None,
+                roles=None):
     """更新 IAM 用户的描述 / 邮箱。
 
     对应命令：oci iam user update --user-id <OCID>
@@ -176,11 +376,21 @@ def update_user(cli, user_id, description=None, email=None):
       - description 与 email 至少传一个，否则直接抛 ValueError。
       - description 超过 255 字符时抛 ValueError，不调 OCI。
       - 邮箱格式由调用方校验（tgbot 用 oci.email.is_valid_email）。
+      - 保护（P0）：目标是受保护账号时拒绝。OCI 没有改用户名
+        的接口（UpdateUser 不接受 name），所谓“重命名”只能删了
+        重建；删被本模块拦住，重建拿到的是新 OCID、不在名单里，
+        所以改名绕不过 OCID 名单。
+      - 第二道校验（P0）：先走 authorize_iam_action（动作
+        update_user），只读与 Bot API 角色不能改用户；入口层
+        必须传 caller_ocid。
 
     返回更新后的用户详情字典。
     """
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
+    _authorize_core(caller_ocid, ACTION_UPDATE_USER, user_id, profile,
+                    protected_ocids=protected_ocids, roles=roles)
+    _guard_target_not_protected(user_id, protected_ocids)
     if description is None and email is None:
         raise ValueError("description 与 email 至少要传一个")
     if description is not None and len(description) > MAX_DESCRIPTION_LEN:
@@ -194,29 +404,59 @@ def update_user(cli, user_id, description=None, email=None):
     return _extract_data(cli.run(args))
 
 
-def delete_user(cli, user_id):
+def delete_user(cli, user_id, protected_ocids=None, caller_ocid=None,
+                profile=None, roles=None):
     """删除 IAM 用户（oci iam user delete --user-id <OCID> --force）。
 
     不可逆：删除用户会同时删除它的全部 API 密钥与 MFA 设备。
     调用方必须先二次确认，并禁止删除机器人当前正在用的 API 用户，
     还要先调 is_last_admin() 确认目标不是租户最后一个管理员
-    （OCI 本身不拦删最后一个管理员，删了租户就没人能管了）。
+    （OCI 本身不拦删最后一个管理员，删了租户就没人能管了；
+    is_last_admin 查询失败时抛错，调用方必须拒绝删除，见
+    is_last_admin 的 fail-closed 说明），删前还要用
+    verify_user_exists_for_delete() 重新从 OCI 查目标用户。
+    保护（P0）：目标是受保护账号时直接拒绝（只按 OCID 判断，
+    同名的新用户不受影响）。
+    第二道校验（P0）：先走 authorize_iam_action（动作 delete_user），
+    只读与 Bot API 角色不能删用户；入口层必须传 caller_ocid。
     成功时 OCI CLI 无输出，本函数返回 None。
     """
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
+    _authorize_core(caller_ocid, ACTION_DELETE_USER, user_id, profile,
+                    protected_ocids=protected_ocids, roles=roles)
+    _guard_target_not_protected(user_id, protected_ocids)
     return cli.run(["iam", "user", "delete",
                     "--user-id", user_id, "--force"])
 
 
-def list_api_keys(cli, user_id):
+def list_api_keys(cli, user_id, caller_ocid=None, protected_ocids=None,
+                  profile=None, roles=None):
     """列出某用户的 API 密钥（SDK 直调）。
 
     返回精简列表，每项含 fingerprint、lifecycle-state、time-created。
     公钥内容（key-value）不返回——展示不需要，少传敏感数据。
+    保护（P0）：目标是受保护账号且调用方（caller_ocid，当前
+    profile 的 API 用户）不是受保护账号时拒绝；调用方自己是受
+    保护账号时可以看。caller_ocid 不传时不校验（兼容旧调用方，
+    web/bot 入口会传）。
+    第二道校验（P0）：caller_ocid 传了时先走 authorize_iam_action
+    （动作 list_api_keys），Bot API 角色连列表都不许看。
     """
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
+    if caller_ocid is not None:
+        _authorize_core(caller_ocid, ACTION_LIST_API_KEYS, user_id,
+                        profile, protected_ocids=protected_ocids,
+                        roles=roles)
+        ocids = (protected_ocids if protected_ocids is not None
+                 else load_protected_admin_ocids())
+        if (user_id.strip() in ocids
+                and caller_ocid.strip() not in ocids):
+            logger.warning("拒绝列出受保护账号 …%s 的 API Key",
+                           short_ocid(user_id)[1:])
+            raise ProtectedAdminError(
+                "受保护的高级管理员账号的 API Key 只有高级管理员可见。")
     items = cli.sdk_list_api_keys(user_id) or []
     return [{
         "fingerprint": item.get("fingerprint"),
@@ -225,19 +465,27 @@ def list_api_keys(cli, user_id):
     } for item in items]
 
 
-def delete_api_key(cli, user_id, fingerprint):
+def delete_api_key(cli, user_id, fingerprint, protected_ocids=None,
+                   caller_ocid=None, profile=None, roles=None):
     """删除某用户的 API 密钥。
 
     对应命令：oci iam user api-key delete --user-id <OCID>
               --fingerprint <指纹> --force
 
     不可逆：删除后用该密钥的 API 调用立即失效。
+    保护（P0）：目标是受保护账号时拒绝。
+    第二道校验（P0）：先走 authorize_iam_action（动作
+    delete_api_key），只读与 Bot API 角色不能删 Key；入口层
+    必须传 caller_ocid。
     成功时 OCI CLI 无输出，本函数返回 None。
     """
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
     if not fingerprint or not isinstance(fingerprint, str):
         raise ValueError("fingerprint 不能为空")
+    _authorize_core(caller_ocid, ACTION_DELETE_API_KEY, user_id, profile,
+                    protected_ocids=protected_ocids, roles=roles)
+    _guard_target_not_protected(user_id, protected_ocids)
     return cli.run(["iam", "user", "api-key", "delete",
                     "--user-id", user_id,
                     "--fingerprint", fingerprint, "--force"])
@@ -256,8 +504,14 @@ def get_profile_user_id(profile="DEFAULT", config_path=None):
     注意 configparser 的坑：OCI 配置文件有 [DEFAULT] 段，
     configparser 默认把 DEFAULT 当特殊段处理，必须用
     default_section="__oci_no_defaults__" 才能正常读。
+
+    实现：config_path 不传时委托给 oci/iam_auth.resolve_actor_ocid
+    （唯一实现，避免两处各写一份）；传了 config_path（测试用）
+    时走本地同款逻辑读指定文件。
     """
-    path = config_path or resolve_oci_config_path()
+    if config_path is None:
+        return resolve_actor_ocid(profile)
+    path = config_path
     parser = configparser.ConfigParser(
         default_section="__oci_no_defaults__", interpolation=None)
     try:
@@ -273,8 +527,16 @@ def get_profile_user_id(profile="DEFAULT", config_path=None):
         return None
     return user_id.strip() or None
 
-def create_or_reset_ui_password(cli, user_id):
+def create_or_reset_ui_password(cli, user_id, protected_ocids=None,
+                                caller_ocid=None, profile=None,
+                                roles=None):
     """为 IAM 用户生成/重置 OCI 控制台临时密码。只返回密码，不记录日志。
+
+    保护（P0）：目标是受保护账号时拒绝——低权用户不能通过重置
+    高级管理员的控制台密码接管账号。
+    第二道校验（P0）：先走 authorize_iam_action（动作
+    reset_password），只读与 Bot API 角色不能重置密码；入口层
+    必须传 caller_ocid。
 
     OCI 的 NotAuthorizedOrNotFound 是刻意模糊化的响应，常见原因包括：
       - 当前 API 签名用户没有 tenancy 级管理用户凭据的权限；
@@ -284,6 +546,9 @@ def create_or_reset_ui_password(cli, user_id):
     """
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
+    _authorize_core(caller_ocid, ACTION_RESET_PASSWORD, user_id, profile,
+                    protected_ocids=protected_ocids, roles=roles)
+    _guard_target_not_protected(user_id, protected_ocids)
     # OCI CLI 的真实命令路径为 iam user ui-password create-or-reset。
     try:
         result = cli.run(["iam", "user", "ui-password", "create-or-reset",
@@ -345,14 +610,23 @@ def build_oci_config(profile_name, user_id, fingerprint, tenancy_id,
     return "\n".join(lines) + "\n"
 
 
-def create_api_key(cli, user_id, bits=2048):
+def create_api_key(cli, user_id, bits=2048, protected_ocids=None,
+                   caller_ocid=None, profile=None, roles=None):
     """本机临时生成 RSA 私钥，上传公钥并返回 fingerprint + 私钥字节。
 
     私钥仅存在于权限 0700 的临时目录，读取后随 TemporaryDirectory 自动删除；
     不打印、不写入项目配置、不进入日志。调用方负责通过受控方式交付私钥。
+    保护（P0）：目标是受保护账号时拒绝（先校验再生成密钥，避免
+    白白生成一把随后要删的密钥）。
+    第二道校验（P0）：先走 authorize_iam_action（动作
+    create_api_key），只读与 Bot API 角色不能建 Key；入口层
+    必须传 caller_ocid。
     """
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
+    _authorize_core(caller_ocid, ACTION_CREATE_API_KEY, user_id, profile,
+                    protected_ocids=protected_ocids, roles=roles)
+    _guard_target_not_protected(user_id, protected_ocids)
     existing_keys = cli.sdk_list_api_keys(user_id) or []
     if len(existing_keys) >= 3:
         raise ValueError("该 OCI 用户已达到最多 3 个 API signing key 的上限，请先删除旧 Key。")
@@ -389,15 +663,23 @@ def create_api_key(cli, user_id, bits=2048):
             "lifecycle_state": lifecycle_state}
 
 
-def upload_api_key(cli, user_id, public_key_pem):
+def upload_api_key(cli, user_id, public_key_pem, protected_ocids=None,
+                   caller_ocid=None, profile=None, roles=None):
     """上传已有的 RSA 公钥作为 API Key（对应控制台“粘贴公共密钥 /
     选择公共密钥文件”）。
 
     不生成新密钥对：校验传入的公钥是有效 RSA 公钥后，直接上传。
     返回 {"fingerprint": 指纹, "lifecycle_state": 状态}。
+    保护（P0）：目标是受保护账号时拒绝。
+    第二道校验（P0）：先走 authorize_iam_action（动作
+    upload_api_key），只读与 Bot API 角色不能上传 Key；入口层
+    必须传 caller_ocid。
     """
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
+    _authorize_core(caller_ocid, ACTION_UPLOAD_API_KEY, user_id, profile,
+                    protected_ocids=protected_ocids, roles=roles)
+    _guard_target_not_protected(user_id, protected_ocids)
     pem = (public_key_pem or "").strip()
     if not pem.startswith("-----BEGIN PUBLIC KEY-----"):
         raise ValueError("公钥必须是 PEM 格式的 RSA 公钥，"
@@ -434,12 +716,20 @@ def upload_api_key(cli, user_id, public_key_pem):
 
 
 def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
-                               user_email, policy_name):
+                               user_email, policy_name, caller_ocid=None,
+                               protected_ocids=None):
     """幂等创建专用 Bot IAM 用户、组和策略，并将用户加入该组。
 
     策略只授予实例族、卷族、虚拟网络族管理权限，与用户提供的脚本一致。
     已存在的策略只补齐缺失语句，不覆盖原有语句。
+    保护（P0）：group_name 绝不能是 Administrators——Bot 用户是
+    低权用户，绝不能通过这个入口进管理员组（防自我提权）；入口
+    先走统一授权 authorize_iam_action（动作 create_bot_user），
+    只有超级管理员能建 Bot API 用户。建好后顺手在角色表里把新
+    用户记为 bot_api（失败只记日志，不影响创建）。
     """
+    authorize_iam_action(caller_ocid, ACTION_CREATE_BOT_USER, None,
+                         protected_ocids=protected_ocids)
     for value, label in ((tenancy_id, "tenancy_id"),
                          (group_name, "group_name"),
                          (user_name, "user_name"),
@@ -447,6 +737,9 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
                          (policy_name, "policy_name")):
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{label} 不能为空")
+    if group_name.strip().lower() == ADMIN_GROUP_NAME.lower():
+        raise ValueError("Bot 权限用户不能放进 Administrators 组；"
+                         "请用 create_user_in_admin_group() 走管理员入口")
 
     group_id = get_group_id_by_name(cli, tenancy_id, group_name)
     group_created = False
@@ -470,7 +763,9 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
     user_created = False
     if user is None:
         user = create_user(cli, tenancy_id, user_name, user_email,
-                           "API user for automation")
+                           "API user for automation",
+                           caller_ocid=caller_ocid,
+                           protected_ocids=protected_ocids)
         user_created = True
     elif user.get("email") and user.get("email").lower() != user_email.lower():
         raise ValueError(
@@ -484,7 +779,7 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
         f"Allow group {group_name} to manage instance-family in tenancy",
         f"Allow group {group_name} to manage volume-family in tenancy",
         f"Allow group {group_name} to manage virtual-network-family in tenancy",
-        # 注意（2026-11-27 用户决定）：这里故意不加
+        # 注意（2026-01-04 用户决定）：这里故意不加
         # `Allow group <组名> to manage users in tenancy`。
         # manage users 会让 Bot 用户能改别人密码（CreateOrResetUIPassword）、
         # 删用户、管 API Key，属于租户级高权限；Bot 用户只做实例/卷/网络
@@ -529,8 +824,20 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
     already_member = any(item.get("id") == group_id for item in memberships)
     membership_added = False
     if not already_member:
-        add_user_to_group(cli, user_id, group_id)
+        # group_name 已在函数入口处拒绝过 Administrators，这里透传
+        # 组名，让 add_user_to_group 的管理员组守卫能直接判定。
+        add_user_to_group(cli, user_id, group_id, group_name=group_name,
+                          caller_ocid=caller_ocid,
+                          protected_ocids=protected_ocids)
         membership_added = True
+
+    # 顺手登记角色：Bot API 用户只做实例/卷/网络，不许管 IAM。
+    # 登记失败只记日志（文件权限/磁盘问题），不影响用户创建本身。
+    try:
+        set_role(user_id, ROLE_BOT_API)
+    except Exception:  # noqa: BLE001 - 角色登记是尽力而为
+        logger.warning("Bot API 用户 …%s 的角色登记失败（不影响创建）",
+                       short_ocid(user_id)[1:])
 
     return {
         "user": user, "user_id": user_id, "group_id": group_id,
@@ -567,3 +874,294 @@ def get_profile_api_fingerprint(profile="DEFAULT", config_path=None):
         return None
     return value.strip().lower() or None
 
+
+
+# ================= 低权 OCI 用户（P0） =================
+# 账单读取与 IAM 用户管理分开授权，绝不合在一个“万能组”里。
+# 两组 Policy 的 OCI 侧边界（已核查，见模块 docstring 与报告）：
+#   - OCI Policy 语言没有“按目标 OCID 排除”的写法：`manage users
+#     in tenancy` 一给就是整个租户，写不出“除了高级管理员 OCID
+#     之外都能管”。所以“低权用户不能碰高级管理员”只能靠 M_Bot
+#     后端（oci/protected_admins.py 的 OCID 名单 + 本模块各写入口
+#     的 require_not_protected_admin）强制执行，Policy 只能做粗
+#     粒度授权。不要以为只配 Policy 就够了。
+#   - 读账单组只给 `read usage-report`：能看费用/用量，看不到也
+#     改不了任何用户；不要为图方便顺手加 manage users。
+#   - 管用户组只给 `manage users`：能创建/修改/删除普通用户、重置
+#     控制台密码、增删 API Key，但 M_Bot 后端会拦住受保护账号；
+#     绝不给 `manage groups` / `manage policies` /
+#     `manage all-resources`——给了，低权用户就能把自己加进
+#     Administrators 组或改 Policy 自我提权。组员关系（加组/移出
+#     组）因此不能由低权用户自己在控制台做，要改组请走 M_Bot 的
+#     管理员 profile（面板/Bot 的管理员入口）。
+
+# 低权组名默认值（与 Bot 专用组 Group_for_Api_used 不同，是另外两组）。
+LOW_PRIV_BILLING_GROUP_NAME = "MBOT_Billing_Readers"
+LOW_PRIV_USER_MANAGER_GROUP_NAME = "MBOT_User_Managers"
+LOW_PRIV_BILLING_POLICY_NAME = "MBOT_Billing_Read_Policy"
+LOW_PRIV_USER_MANAGER_POLICY_NAME = "MBOT_User_Manager_Policy"
+# 低权 Policy 里绝不允许出现的语句片段（提权向量），建组/建策略时校验。
+FORBIDDEN_LOW_PRIV_STATEMENT_FRAGMENTS = (
+    "manage all-resources",
+    "manage policies",
+    "manage groups",
+    "manage dynamic-groups",
+    "manage compartments",
+    "Administrators",
+)
+
+
+def billing_read_policy_statements(group_name):
+    """账单只读组的 Policy 语句（只读用量/费用报告，不管用户）。
+
+    OCI 侧实测可用的最小语句就是这一条；如需 Budgets（预算告警）
+    再另加 `Allow group <组名> to manage usage-budgets in tenancy`
+    （须在控制台核实后加，本函数不默认给）。
+    """
+    if not isinstance(group_name, str) or not group_name.strip():
+        raise ValueError("group_name 不能为空")
+    if group_name.strip().lower() == ADMIN_GROUP_NAME.lower():
+        raise ValueError("账单只读组不能是 Administrators 组")
+    return [f"Allow group {group_name.strip()} "
+            "to read usage-report in tenancy"]
+
+
+def user_manager_policy_statements(group_name):
+    """普通用户管理组的 Policy 语句（管普通用户，不管组/策略）。
+
+    注意：`manage users in tenancy` 是 OCI 能给的最小用户管理权限，
+    无法在 Policy 里排除高级管理员 OCID；排除靠 M_Bot 后端。
+    """
+    if not isinstance(group_name, str) or not group_name.strip():
+        raise ValueError("group_name 不能为空")
+    if group_name.strip().lower() == ADMIN_GROUP_NAME.lower():
+        raise ValueError("用户管理组不能是 Administrators 组")
+    return [f"Allow group {group_name.strip()} "
+            "to manage users in tenancy"]
+
+
+def _ensure_low_priv_group(cli, tenancy_id, group_name):
+    """组不存在就创建，存在就复用；返回 (group_id, created)。"""
+    group_id = get_group_id_by_name(cli, tenancy_id, group_name)
+    if group_id:
+        return group_id, False
+    result = cli.run(["iam", "group", "create",
+                      "--compartment-id", tenancy_id,
+                      "--name", group_name,
+                      "--description",
+                      "Low-privilege group managed by M_Bot",
+                      "--wait-for-state", "ACTIVE",
+                      "--wait-interval-seconds", "2",
+                      "--max-wait-seconds", "60"], timeout=90)
+    data = _extract_data(result) or {}
+    group_id = data.get("id") if isinstance(data, dict) else None
+    if not group_id:
+        raise RuntimeError("IAM 组创建成功响应中缺少组 OCID。")
+    return group_id, True
+
+
+def _ensure_low_priv_policy(cli, tenancy_id, policy_name, statements):
+    """策略不存在就创建，存在就只补齐缺失语句；返回 (created, merged)。"""
+    for statement in statements:
+        lowered = statement.lower()
+        for fragment in FORBIDDEN_LOW_PRIV_STATEMENT_FRAGMENTS:
+            if fragment.lower() in lowered:
+                raise ValueError(
+                    "低权 Policy 不允许包含提权语句：%s" % fragment)
+    policies = _extract_list(cli.run([
+        "iam", "policy", "list", "--compartment-id", tenancy_id, "--all"]))
+    policy = next((item for item in policies
+                   if item.get("name") == policy_name), None)
+    if policy is None:
+        cli.run(["iam", "policy", "create",
+                 "--compartment-id", tenancy_id,
+                 "--name", policy_name,
+                 "--description", "Low-privilege policy managed by M_Bot",
+                 "--statements", json.dumps(statements),
+                 "--wait-for-state", "ACTIVE",
+                 "--wait-interval-seconds", "2",
+                 "--max-wait-seconds", "60"], timeout=90)
+        return True, list(statements)
+    old_statements = policy.get("statements") or []
+    merged = list(old_statements)
+    for statement in statements:
+        if statement not in merged:
+            merged.append(statement)
+    if merged != old_statements:
+        policy_id = policy.get("id")
+        if not policy_id:
+            raise RuntimeError("同名 IAM Policy 已存在，但缺少 Policy OCID，"
+                               "无法补齐权限。")
+        version_date = policy.get("version-date") or _today_date()
+        cli.run(["iam", "policy", "update", "--policy-id", policy_id,
+                 "--statements", json.dumps(merged),
+                 "--version-date", version_date, "--force"])
+    return False, merged
+
+
+def create_low_privilege_user(cli, tenancy_id, name, email,
+                              description=None, allow_billing_read=True,
+                              allow_manage_users=False,
+                              billing_group_name=LOW_PRIV_BILLING_GROUP_NAME,
+                              user_manager_group_name=LOW_PRIV_USER_MANAGER_GROUP_NAME,
+                              billing_policy_name=LOW_PRIV_BILLING_POLICY_NAME,
+                              user_manager_policy_name=LOW_PRIV_USER_MANAGER_POLICY_NAME,
+                              protected_ocids=None, caller_ocid=None):
+    """创建低权 OCI 用户：能读账单 / 按授权管普通用户，绝不能碰高级管理员。
+
+    参数：
+      - allow_billing_read：进账单只读组（read usage-report）。
+      - allow_manage_users：进普通用户管理组（manage users）。
+      - 两者至少开一个，否则建出来的用户没有任何权限，直接拒绝。
+    入口先走统一授权 authorize_iam_action（动作
+    create_low_priv_user）：只有超级管理员能建低权用户。建好后顺手
+    在角色表里登记新用户（管用户时记 iam_admin，只读账单时记
+    readonly；登记失败只记日志，不影响创建）。
+    保证：
+      - 新用户绝不进 Administrators 组（也不接受把这两个组名写成
+        Administrators）；组名/策略名等于 Administrators 时拒绝。
+      - Policy 里绝不出现 manage all-resources / manage groups /
+        manage policies 等提权语句（见 FORBIDDEN_LOW_PRIV_STATEMENT_FRAGMENTS）。
+      - 对高级管理员的保护不在 Policy 里（OCI 写不出来），而在
+        M_Bot 后端：本模块的 update/delete/api-key/reset-password/
+        add-to-group 各入口都会按目标 OCID 查受保护名单并拒绝。
+    幂等：组/策略已存在时复用，只补齐缺失语句；用户同名已存在时
+    直接复用该用户（邮箱不一致时拒绝，避免误改现有用户）。
+    返回 {"user", "user_id", "groups": [...], "policies": [...],
+          "billing_read": bool, "manage_users": bool}。
+    """
+    if not allow_billing_read and not allow_manage_users:
+        raise ValueError("低权用户至少要开一种授权：读账单或管理普通用户")
+    authorize_iam_action(caller_ocid, ACTION_CREATE_LOW_PRIV_USER, None,
+                         protected_ocids=protected_ocids)
+    for group_name in (billing_group_name, user_manager_group_name):
+        if (isinstance(group_name, str)
+                and group_name.strip().lower() == ADMIN_GROUP_NAME.lower()):
+            raise ValueError("低权组不能是 Administrators 组")
+    users = cli.sdk_list_users(tenancy_id) or []
+    existing = next((item for item in users
+                     if item.get("name") == name), None)
+    if existing is not None:
+        if (existing.get("email") and email
+                and existing.get("email").lower() != email.lower()):
+            raise ValueError(
+                f"同名 IAM 用户 {name} 已存在，但邮箱与指定邮箱不同；"
+                "为避免误改现有用户，已停止创建。")
+        user = existing
+    else:
+        user = create_user(cli, tenancy_id, name, email, description,
+                           caller_ocid=caller_ocid,
+                           protected_ocids=protected_ocids)
+    user_id = (user or {}).get("id") or ""
+    if not user_id:
+        raise RuntimeError("IAM 用户创建结果缺少用户 OCID。")
+    groups = []
+    policies = []
+    if allow_billing_read:
+        statements = billing_read_policy_statements(billing_group_name)
+        group_id, _ = _ensure_low_priv_group(cli, tenancy_id,
+                                             billing_group_name)
+        created, _ = _ensure_low_priv_policy(cli, tenancy_id,
+                                             billing_policy_name,
+                                             statements)
+        groups.append({"name": billing_group_name, "id": group_id})
+        policies.append({"name": billing_policy_name,
+                         "created": created, "statements": statements})
+        add_user_to_group(cli, user_id, group_id,
+                          group_name=billing_group_name,
+                          caller_ocid=caller_ocid,
+                          protected_ocids=protected_ocids)
+    if allow_manage_users:
+        statements = user_manager_policy_statements(user_manager_group_name)
+        group_id, _ = _ensure_low_priv_group(cli, tenancy_id,
+                                             user_manager_group_name)
+        created, _ = _ensure_low_priv_policy(cli, tenancy_id,
+                                             user_manager_policy_name,
+                                             statements)
+        groups.append({"name": user_manager_group_name, "id": group_id})
+        policies.append({"name": user_manager_policy_name,
+                         "created": created, "statements": statements})
+        add_user_to_group(cli, user_id, group_id,
+                          group_name=user_manager_group_name,
+                          caller_ocid=caller_ocid,
+                          protected_ocids=protected_ocids)
+    # 顺手登记角色：管用户 -> iam_admin；只读账单 -> readonly。
+    # 登记失败只记日志，不影响用户创建本身。
+    try:
+        set_role(user_id, ROLE_IAM_ADMIN if allow_manage_users
+                 else ROLE_READONLY)
+    except Exception:  # noqa: BLE001 - 角色登记是尽力而为
+        logger.warning("低权用户 …%s 的角色登记失败（不影响创建）",
+                       short_ocid(user_id)[1:])
+    return {"user": user, "user_id": user_id, "groups": groups,
+            "policies": policies, "billing_read": bool(allow_billing_read),
+            "manage_users": bool(allow_manage_users)}
+
+
+# ================= Policy 管理与 MFA 设备（P0：统一授权入口） =================
+
+def update_policy_statements(cli, tenancy_id, policy_id, statements,
+                             caller_ocid=None, profile=None,
+                             protected_ocids=None, roles=None):
+    """改 IAM Policy 的语句（整组替换）。
+
+    对应命令：oci iam policy update --policy-id <OCID>
+              --statements <JSON> --version-date <日期> --force。
+
+    改 Policy 是最高危操作之一：一条 `Allow group X to manage
+    all-resources in tenancy` 就能让低权组拿到整个租户，等于
+    自我提权。所以入口只有超级管理员（authorize manage_policy），
+    且必须走 M_Bot 后端——OCI Policy 本身拦不住“管理员改 Policy”，
+    只能靠角色 + 管理员 profile 双重校验。
+
+    statements 必须是非空字符串列表；version-date 沿用策略现有值，
+    没有时用当天日期（OCI 要求改 statements 时必须同时传
+    version-date，只传其一会报错）。
+    返回更新后的语句列表。
+    """
+    _authorize_core(caller_ocid, ACTION_MANAGE_POLICY, None, profile,
+                    protected_ocids=protected_ocids, roles=roles)
+    if not policy_id or not isinstance(policy_id, str):
+        raise ValueError("policy_id 不能为空")
+    if (not isinstance(statements, list) or not statements
+            or not all(isinstance(s, str) and s.strip()
+                       for s in statements)):
+        raise ValueError("statements 必须是非空字符串列表")
+    policies = _extract_list(cli.run([
+        "iam", "policy", "list", "--compartment-id", tenancy_id, "--all"]))
+    policy = next((item for item in policies
+                   if item.get("id") == policy_id), None)
+    if policy is None:
+        raise ValueError("租户下找不到该 Policy（可能已被删除）。")
+    version_date = policy.get("version-date") or _today_date()
+    cli.run(["iam", "policy", "update", "--policy-id", policy_id,
+             "--statements", json.dumps(list(statements)),
+             "--version-date", version_date, "--force"])
+    return {"policy_id": policy_id, "statements": list(statements),
+            "version_date": version_date}
+
+
+def delete_mfa_device(cli, user_id, device_id, protected_ocids=None,
+                      caller_ocid=None, profile=None, roles=None):
+    """删除一个 MFA TOTP 设备（--force 跳过交互确认）。
+
+    写操作：调用方应在用户双重确认后才调用。
+    保护（P0）：目标是受保护账号时拒绝——删 MFA 等于拆掉高级
+    管理员的第二道锁，不能通过 M_Bot 做。
+    第二道校验（P0）：先走 authorize_iam_action（动作 delete_mfa），
+    只读与 Bot API 角色不能删 MFA；入口层必须传 caller_ocid。
+
+    注意：本函数原先在 tgbot/handlers_extra.py 里，Web 端删 MFA
+    也要调同一实现，所以移到 oci/iam.py；handlers_extra 保留同名
+    re-export，旧 import 不变。
+    """
+    if not user_id or not isinstance(user_id, str):
+        raise ValueError("user_id 不能为空")
+    if not device_id or not isinstance(device_id, str):
+        raise ValueError("device_id 不能为空")
+    _authorize_core(caller_ocid, ACTION_DELETE_MFA, user_id, profile,
+                    protected_ocids=protected_ocids, roles=roles)
+    require_not_protected_admin(user_id, protected_ocids)
+    return cli.run(["iam", "mfa-totp-device", "delete",
+                    "--user-id", user_id,
+                    "--mfa-totp-device-id", device_id, "--force"])

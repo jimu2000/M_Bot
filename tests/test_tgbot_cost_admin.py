@@ -281,12 +281,16 @@ class TestAddAdmin(CostAdminTestCase):
         context = make_context()
         context.user_data["add_admin"] = {"name": "newadmin",
                                           "email": "newadmin@example.com"}
+        from types import SimpleNamespace
         with patch.object(he, "create_user",
                           return_value={"id": FAKE_USER,
                                         "name": "newadmin"}) as create, \
                 patch.object(he, "get_group_id_by_name",
                              return_value=FAKE_GROUP) as find_group, \
-                patch.object(he, "add_user_to_group") as add:
+                patch.object(he, "add_user_to_group") as add, \
+                patch.object(he, "detect_profile_capability",
+                             return_value=SimpleNamespace(
+                                 is_admin_profile=True)):
             handled = await he.handle_confirm("addadmin", "0",
                                               update, context)
         self.assertTrue(handled)
@@ -308,11 +312,15 @@ class TestAddAdmin(CostAdminTestCase):
         context = make_context()
         context.user_data["add_admin"] = {"name": "newadmin",
                                           "email": "newadmin@example.com"}
+        from types import SimpleNamespace
         with patch.object(he, "create_user",
                           return_value={"id": FAKE_USER}), \
                 patch.object(he, "get_group_id_by_name",
                              return_value=None), \
-                patch.object(he, "add_user_to_group") as add:
+                patch.object(he, "add_user_to_group") as add, \
+                patch.object(he, "detect_profile_capability",
+                             return_value=SimpleNamespace(
+                                 is_admin_profile=True)):
             await he.handle_confirm("addadmin", "0", update, context)
             add.assert_not_called()
         text = reply_text_of(update)

@@ -5,15 +5,18 @@
 （key 是 32 字节原文，IV 每次随机 16 位 ASCII 字符），
 POST ciphertext（base64）+ iv（原文）到 Bark 推送地址。
 payload 可选带 "url" 字段（点通知直接打开该链接）。
-加密优先用 cryptography 库，未安装时用 openssl 命令行兜底
-（与 web/routes/cert.py 的兜底模式一致）。
+加密只用 cryptography 库；未安装时直接报错提示安装，绝不把
+Key 传给 openssl 命令行（argv 会进进程表，可被同机其他用户看到）。
 
-配置存 tgbot/data/bark.json（0600 权限）：
-{"url": Bark 推送地址, "key": 32 位加密 Key, "enabled": 开关,
- "chat_id": 通知发到哪个 Telegram 聊天（定时任务用）}。
-环境变量 MBOT_BARK_URL / MBOT_BARK_KEY 可作 url/key 的默认值
-（文件里已配置的值优先；开关只认文件里的值，默认关闭）。
-Key 与 URL 绝不记日志、不出现在报错里。
+凭据单一真实来源：tgbot/data/bark.json（0600）是 Bark 地址与
+加密 Key 的唯一真实来源；M_bot_config.conf 里的 bark 节只是
+旧部署的迁移来源（bootstrap 时搬过来，之后不再以它为准），
+环境变量 MBOT_BARK_URL / MBOT_BARK_KEY 只作文件缺失时的兜底
+默认值。轮换步骤：1）新 Key 写进 bark.json（面板/机器人设置里
+换，或直接改文件后 chmod 0600）；2）M_bot_config.conf 里的
+bark 节如还在用，同步改掉，免得下次 bootstrap 用旧值覆盖；
+3）发一条测试推送验证（send_bark_test），通了才算轮完；
+4）旧 Key 作废，不要再发到任何聊天里。
 """
 
 import base64
@@ -21,11 +24,11 @@ import json
 import os
 import secrets
 import string
-import subprocess
 import urllib.parse
 import urllib.request
 
 from . import config as bot_config
+from ._secure_io import atomic_write_json, ensure_dir_mode
 
 BARK_CONFIG_FILE = os.path.join(bot_config.DATA_DIR, "bark.json")
 BARK_GROUP = "m-bot"
@@ -70,22 +73,12 @@ def _encrypt_cryptography(payload_bytes, key_bytes, iv_bytes):
     return encryptor.update(padded) + encryptor.finalize()
 
 
-def _encrypt_openssl(payload_bytes, key_bytes, iv_bytes):
-    """openssl 命令行兜底（与 send_bark.py 完全一致的调用方式）。"""
-    enc = subprocess.run(
-        ["openssl", "enc", "-aes-256-cbc",
-         "-K", key_bytes.hex(), "-iv", iv_bytes.hex()],
-        input=payload_bytes, capture_output=True, timeout=15)
-    if enc.returncode != 0:
-        raise RuntimeError("openssl encrypt failed")
-    return enc.stdout
-
-
 def encrypt_payload(payload_bytes, key, iv=None):
     """加密一条 Bark payload，返回 (ciphertext_base64, iv_str)。
 
     key：32 字节原文（str 或 bytes）；iv 不传时随机生成 16 位 ASCII。
-    优先用 cryptography，未安装时用 openssl 命令行兜底。
+    只用 cryptography 库；未安装时抛 RuntimeError 提示安装，
+    绝不走 openssl 命令行（Key 进 argv 会被同机进程表看到）。
     """
     key_bytes = key.encode("utf-8") if isinstance(key, str) else key
     if len(key_bytes) != 32:
@@ -97,8 +90,11 @@ def encrypt_payload(payload_bytes, key, iv=None):
         raise ValueError("IV 必须是 16 位")
     try:
         ciphertext = _encrypt_cryptography(payload_bytes, key_bytes, iv_bytes)
-    except ImportError:
-        ciphertext = _encrypt_openssl(payload_bytes, key_bytes, iv_bytes)
+    except ImportError as exc:
+        raise RuntimeError(
+            "Bark 加密需要 cryptography 库（未安装）：请在机器人 "
+            "venv 里执行 pip install cryptography 后重试；"
+            "绝不走 openssl 命令行传 Key") from exc
     return base64.b64encode(ciphertext).decode("ascii"), iv
 
 
@@ -131,27 +127,21 @@ def load_bark_config(path=None):
 
 
 def save_bark_config(cfg, path=None):
-    """写 Bark 配置（0600 权限，只存 url/key/enabled/chat_id 四个字段）。"""
+    """写 Bark 配置（0600 权限，只存 url/key/enabled/chat_id 四个字段）。
+
+    原子写盘（mkstemp + os.replace）；chmod 失败抛错，不静默吞。
+    """
     path = path or BARK_CONFIG_FILE
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
+        ensure_dir_mode(parent)
     data = {
         "url": (cfg or {}).get("url", ""),
         "key": (cfg or {}).get("key", ""),
         "enabled": bool((cfg or {}).get("enabled")),
         "chat_id": (cfg or {}).get("chat_id"),
     }
-    text = json.dumps(data, ensure_ascii=False, indent=2)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    try:
-        os.write(fd, text.encode("utf-8"))
-    finally:
-        os.close(fd)
-    try:
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
+    atomic_write_json(path, data, mode=0o600)
     return data
 
 

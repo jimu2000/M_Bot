@@ -2,7 +2,7 @@
 """CPU 筛选规则配置（抢机只留指定 CPU 型号）。
 
 规则存在 tgbot/data/cpu_policy.json（0600），默认只留 7J13
-（用户 2026-11-24 晚收紧：只留 7J13，7551 与 7745 都抛弃重抢；
+（用户 2026-01-01 晚收紧：只留 7J13，7551 与 7745 都抛弃重抢；
 释放时永久删引导卷，见 oci/grabber.py 的 terminate_instance）。
 
 本模块还提供抢机时用的两个配套工具：
@@ -22,6 +22,8 @@ import time
 from collections import namedtuple
 
 from tgbot import config as bot_config
+from tgbot._secure_io import atomic_write_json
+from tgbot.client_ops import _subprocess_env
 from tgbot.cpu_model import get_cpu_model
 from oci.network import wait_for_public_ip
 
@@ -76,11 +78,7 @@ def save_cpu_policy(models):
     if not models:
         return False
     try:
-        os.makedirs(bot_config.DATA_DIR, exist_ok=True)
-        path = policy_path()
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"allowed_cpu_models": models}, f, ensure_ascii=False)
-        os.chmod(path, 0o600)
+        atomic_write_json(policy_path(), {"allowed_cpu_models": models})
     except OSError:
         return False
     return True
@@ -112,9 +110,14 @@ def get_guard_public_key():
     except OSError:
         pass
     try:
+        # Whitelist env only (never inherit the full os.environ, which
+        # may hold tokens / passwords); see tgbot/client_ops.
+        # 只传白名单环境变量（绝不全量继承 os.environ，里面可能有
+        # Token / 密码）；见 tgbot/client_ops。
         proc = subprocess.run(
             ["ssh-keygen", "-y", "-f", key_path],
-            capture_output=True, text=True, timeout=10)
+            capture_output=True, text=True, timeout=10,
+            env=_subprocess_env())
         if proc.returncode == 0 and proc.stdout.strip():
             return proc.stdout.strip()
     except Exception:  # noqa: BLE001 - 推导失败就当没有公钥

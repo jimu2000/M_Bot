@@ -11,6 +11,7 @@
   - OCID / 指纹 / Token 全是假值。
 """
 
+import io
 import os
 import stat
 import sys
@@ -39,6 +40,17 @@ FAKE_FINGERPRINT = "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
 FAKE_PEM = (b"-----BEGIN PRIVATE KEY-----\n"
             b"ZmFrZS1rZXktY29udGVudA==\n"
             b"-----END PRIVATE KEY-----\n")
+
+# REAL_PEM：真正能解析的 RSA 私钥（2026-01-06 审计后上传校验改成
+# paramiko 实际解析，只含 BEGIN 行 + 乱码的 FAKE_PEM 不再算可用
+# 私钥；成功路径的测试必须用真钥匙，FAKE_PEM 只留给“非法私钥”
+# 的拒绝路径）。生成一次供全文件复用（1024 位，测试够用）。
+import paramiko as _paramiko
+
+_REAL_KEY = _paramiko.RSAKey.generate(1024)
+_REAL_BUF = io.StringIO()
+_REAL_KEY.write_private_key(_REAL_BUF)
+REAL_PEM = _REAL_BUF.getvalue().encode("utf-8")
 
 CONFIG_ONE = """[NEWPROF]
 user=%s
@@ -227,7 +239,7 @@ class WebOciProfilesTestCase(unittest.TestCase):
     def test_parse_key_already_on_server(self):
         pem_path = os.path.join(self._home, "NEWPROF.pem")
         with open(pem_path, "wb") as handle:
-            handle.write(FAKE_PEM)
+            handle.write(REAL_PEM)
         resp = self._parse(CONFIG_ONE)
         self.assertTrue(resp.json()["profiles"][0]["key_ready"])
 
@@ -243,7 +255,7 @@ class WebOciProfilesTestCase(unittest.TestCase):
         resp = self.client.post(
             "/api/profiles/commit",
             data={"pending_id": pending_id},
-            files={"pem_NEWPROF": ("oci_api_key.pem", FAKE_PEM,
+            files={"pem_NEWPROF": ("oci_api_key.pem", REAL_PEM,
                                     "application/x-pem-file")})
         data = resp.json()
         self.assertEqual(resp.status_code, 200, data)
@@ -258,7 +270,7 @@ class WebOciProfilesTestCase(unittest.TestCase):
         # The pem was written to the normalized path, mode 600. pem 已写到归一化路径，权限 600。
         pem_path = os.path.join(self._home, "NEWPROF.pem")
         with open(pem_path, "rb") as handle:
-            self.assertEqual(handle.read(), FAKE_PEM)
+            self.assertEqual(handle.read(), REAL_PEM)
         self.assertEqual(stat.S_IMODE(os.stat(pem_path).st_mode), 0o600)
         with open(self._env_path, encoding="utf-8") as handle:
             self.assertIn("MBOT_COMPARTMENT_NEWPROF=%s" % FAKE_TENANCY,
@@ -282,16 +294,20 @@ class WebOciProfilesTestCase(unittest.TestCase):
             files={"pem_NEWPROF": ("key.pem", b"not a private key",
                                     "text/plain")})
         self.assertEqual(resp.status_code, 400)
-        self.assertIn("不是私钥文件", resp.json()["error"])
+        self.assertIn("不是可用私钥文件", resp.json()["error"])
         self.assertFalse(os.path.exists(self._config_path))
 
     def test_commit_key_file_path_cannot_escape_home(self):
-        evil = CONFIG_ONE.replace("/srv/elsewhere/key.pem", "/etc/passwd")
+        # 逃逸路径仍用 .pem 后缀：parse 层只接受 .pem 文件（非 .pem
+        # 在 parse 就 400）；真正要测的是 commit 时把 HOME 外的
+        # key_file 归一化回 HOME，绝不写到 /etc。
+        evil = CONFIG_ONE.replace("/srv/elsewhere/key.pem",
+                                  "/etc/evil-key.pem")
         pending_id = self._parse(evil).json()["pending_id"]
         resp = self.client.post(
             "/api/profiles/commit",
             data={"pending_id": pending_id},
-            files={"pem_NEWPROF": ("key.pem", FAKE_PEM,
+            files={"pem_NEWPROF": ("key.pem", REAL_PEM,
                                     "application/x-pem-file")})
         self.assertTrue(resp.json()["ok"])
         # The pem only lands in the temp HOME, never in /etc. pem 只落在临时 HOME 里，不会写到 /etc。
@@ -398,14 +414,14 @@ class WebOciProfilesTestCase(unittest.TestCase):
     def test_upload_key_success(self):
         key_path = os.path.join(self._home, ".oci", "oci_api_key.pem")
         self._setup_configured_profile(key_path)
-        resp = self._upload_key("TESTPROF", FAKE_PEM, "oci_api_key.pem")
+        resp = self._upload_key("TESTPROF", REAL_PEM, "oci_api_key.pem")
         data = resp.json()
         self.assertEqual(resp.status_code, 200, data)
         self.assertTrue(data["ok"])
         self.assertEqual(data["key_file"], key_path)
         self.assertTrue(data["key_ready"])
         with open(key_path, "rb") as handle:
-            self.assertEqual(handle.read(), FAKE_PEM)
+            self.assertEqual(handle.read(), REAL_PEM)
         self.assertEqual(stat.S_IMODE(os.stat(key_path).st_mode), 0o600)
         listed = self.client.get("/api/profiles").json()
         item = [p for p in listed["profiles"]
@@ -417,7 +433,7 @@ class WebOciProfilesTestCase(unittest.TestCase):
         self._setup_configured_profile(key_path)
         resp = self._upload_key("TESTPROF", b"not a private key")
         self.assertEqual(resp.status_code, 400)
-        self.assertIn("不是私钥文件", resp.json()["error"])
+        self.assertIn("不是可用私钥文件", resp.json()["error"])
         self.assertFalse(os.path.exists(key_path))
 
     def test_upload_key_unknown_profile(self):

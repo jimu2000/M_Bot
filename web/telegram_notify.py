@@ -31,8 +31,17 @@ def send_telegram_message(token, chat_id, text,
 
     token/chat_id/text 缺失、网络异常、API 返回非 ok 都返回 False，
     不抛异常。消息内容不记日志。
+    发送前校验 chat_id 白名单（2026-01-06 审计，Bot 组同步）：
+    调 tgbot.notify.is_allowed_chat_id，不在白名单直接返回 False，
+    白名单为空时全拒（与 Bot 侧 tgbot/notify.py 全部发送入口一致）。
     """
     if not token or chat_id is None or not text:
+        return False
+    try:
+        from tgbot.notify import is_allowed_chat_id
+    except Exception:  # noqa: BLE001 - 白名单模块读不到时 fail closed
+        return False
+    if not is_allowed_chat_id(chat_id):
         return False
     url = f"{TELEGRAM_API_BASE}/bot{token}/sendMessage"
     try:

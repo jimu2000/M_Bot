@@ -1,0 +1,41 @@
+# M_Bot .gitignore — 凭据、密钥、运行数据与本地工作笔记绝不进仓库。
+# 推送前再跑一遍 scripts/check_desensitize.sh 做二次确认。
+
+# --- 凭据与密钥（真实值只放本机配置文件，600 权限） ---
+*.pem
+*.key
+oci_config
+.rbot-clone.env
+M_bot_config.conf
+M_bot_config.txt
+.mbot.env
+.rbot-clone-admin-password
+.env
+
+# --- 运行数据（实例凭据、会话、数据库都在里面） ---
+tgbot/data/
+web/data/
+*.db
+*.sqlite
+*.sqlite3
+
+# --- 本地工作笔记与日志（可能含真实 IP/OCID，公开版在 rbot-clone-public） ---
+*.log
+*.bak
+*.bak.*
+
+# --- Python / 构建产物 ---
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.egg-info/
+build/
+dist/
+
+# --- R-Bot 客户端管理脚本副本（docs/rbot-sh_client_bot.sh 不随仓库公开） ---
+docs/rbot-sh_client_bot.sh
+
+# --- 测试预设（本地测试运行会写进假数据，机器人实际读的是部署机上的那份） ---
+tgbot/presets.json
+presets.json

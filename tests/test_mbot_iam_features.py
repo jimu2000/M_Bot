@@ -20,6 +20,28 @@ from oci.iam import (
 )
 
 
+_TMP_DIR = None
+
+
+def setUpModule():
+    """把角色表与受保护名单指向临时文件：create_bot_permission_user
+    会顺手登记 bot_api 角色（写盘），绝不能写进仓库里的 web/data/；
+    授权层读到的名单为空，走引导期放行（与旧行为一致）。"""
+    global _TMP_DIR
+    _TMP_DIR = tempfile.TemporaryDirectory()
+    os.environ["MBOT_IAM_ROLES_FILE"] = os.path.join(
+        _TMP_DIR.name, "iam_roles.json")
+    os.environ["MBOT_PROTECTED_ADMINS_FILE"] = os.path.join(
+        _TMP_DIR.name, "protected_admins.json")
+
+
+def tearDownModule():
+    os.environ.pop("MBOT_IAM_ROLES_FILE", None)
+    os.environ.pop("MBOT_PROTECTED_ADMINS_FILE", None)
+    if _TMP_DIR is not None:
+        _TMP_DIR.cleanup()
+
+
 class FakeOCI:
     profile = "DEFAULT"
     region = "ap-singapore-1"
@@ -135,7 +157,7 @@ class TestIamFeatures(unittest.TestCase):
         policy_call = next(c for c in cli.calls
                            if c[:3] == ["iam", "policy", "create"])
         policy_json = policy_call[policy_call.index("--statements") + 1]
-        # 2026-11-27 用户决定：Bot 用户不给 manage users（能改别人密码），
+        # 2026-01-04 用户决定：Bot 用户不给 manage users（能改别人密码），
         # 只给实例/卷/网络三项。
         self.assertNotIn("manage users in tenancy", policy_json)
         self.assertIn("manage instance-family", policy_json)
@@ -170,7 +192,7 @@ class TestIamFeatures(unittest.TestCase):
             "2026-01-01")
 
     def test_policy_update_without_version_date_uses_today(self):
-        # 2026-11-27 真机：Api_User_Policy 的 version-date 是 null，
+        # 2026-01-04 真机：Api_User_Policy 的 version-date 是 null，
         # 旧代码只传 --statements，OCI 直接拒绝整个更新。
         cli = FakeOCI()
         cli.policies = [{
@@ -230,9 +252,11 @@ class TestIamFeatures(unittest.TestCase):
         # 目标用户不在 Administrators 组里 -> 不是管理员。
         cli.group_users = {"group-ocid": [{"user-id": "other-ocid"}]}
         self.assertFalse(is_last_admin(cli, "tenancy-ocid", "user-ocid"))
-        # 没有 Administrators 组 -> 不拦。
+        # v2.27.0 fail-closed：没有 Administrators 组 -> 查不到管理员
+        # 状态，一律拒绝（抛错），不再按“不是最后管理员”放行。
         cli.groups = []
-        self.assertFalse(is_last_admin(cli, "tenancy-ocid", "user-ocid"))
+        with self.assertRaises(RuntimeError):
+            is_last_admin(cli, "tenancy-ocid", "user-ocid")
 
 
 if __name__ == "__main__":

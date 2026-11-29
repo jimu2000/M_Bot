@@ -5,9 +5,13 @@
     MBOT_CAPTCHA_ENABLED=1 才开启），默认关闭，登录流程不变。
   - 生成：5 位数字/字母（去掉易混淆的 0/O/1/I/l），Pillow 画 PNG；
     Pillow 未安装时用 SVG 字符画兜底（纯标准库）。
-  - 存储：内存字典 captcha_id -> {answer, expires}，5 分钟过期，
-    校验成功后立即删除（一次性），校验失败同样删除（防暴力猜测）。
+  - 存储：SQLite（web/auth_store.py 的 AuthDB，captchas 表，多 worker
+    共享；2026-01-06 审计：内存字典多 worker 下验证码跨 worker 校验
+    失败，且重启即丢），5 分钟过期，校验成功后立即删除（一次性），
+    校验失败同样删除（防暴力猜测）。
   - 安全：验证码答案绝不写日志；比较用 hmac.compare_digest。
+  - 限流：CaptchaRateLimiter 按客户端 IP 限流（SQLite captcha_rate
+    表），默认每分钟最多 20 次取码，超了返回 429 + 剩余秒数。
 
 接口：
   - generate_captcha() -> (captcha_id, answer, image_bytes, mime)
@@ -23,6 +27,8 @@ import secrets
 import string
 import time
 
+from web.auth_store import AuthDB, default_db_path
+
 # ================= 配置区（改这里） =================
 # Captcha charset: confusing 0/O/1/I/l are removed. 验证码字符集：去掉易混淆的 0/O/1/I/l。
 CAPTCHA_CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz"
@@ -30,6 +36,10 @@ CAPTCHA_CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz"
 CAPTCHA_LENGTH = 5
 # Captcha lifetime (seconds): 5 minutes. 验证码有效期（秒）：5 分钟。
 CAPTCHA_EXPIRE_SECONDS = 5 * 60
+# Captcha fetch rate limit: max fetches per IP per window. 取码限流：
+# 每个 IP 每窗口最多取这么多次（防刷图床/暴力猜测）。
+CAPTCHA_RATE_LIMIT = 20
+CAPTCHA_RATE_WINDOW_SECONDS = 60
 # Image size (pixels). 图片尺寸（像素）。
 CAPTCHA_WIDTH = 160
 CAPTCHA_HEIGHT = 60
@@ -121,15 +131,17 @@ def render_captcha_image(answer):
 
 
 class CaptchaStore:
-    """验证码内存存储：captcha_id -> {answer, expires}。
+    """验证码存储（SQLite，多 worker 共享；见 web/auth_store.py 模式）。
 
-    5 分钟过期；verify() 无论成功失败都删除该条（一次性，防重放与
-    暴力猜测）。过期条目在 verify/get 时顺带清理。
+    captchas 表：captcha_id -> {answer, expires}，5 分钟过期；
+    verify() 无论成功失败都删除该条（一次性，防重放与暴力猜测）。
+    过期条目在 verify 时顺带清理。答案绝不写日志。
     """
 
-    def __init__(self, expire_seconds=CAPTCHA_EXPIRE_SECONDS):
+    def __init__(self, expire_seconds=CAPTCHA_EXPIRE_SECONDS,
+                 db_path=None):
         self.expire_seconds = expire_seconds
-        self._codes = {}
+        self._db = AuthDB(db_path)
 
     def create(self, answer=None):
         """生成一条验证码，返回 (captcha_id, answer)。
@@ -138,10 +150,12 @@ class CaptchaStore:
         """
         captcha_id = secrets.token_urlsafe(16)
         answer = answer if answer is not None else _random_answer()
-        self._codes[captcha_id] = {
-            "answer": answer,
-            "expires": time.time() + self.expire_seconds,
-        }
+        expires = time.time() + self.expire_seconds
+        with self._db.transaction(immediate=True) as conn:
+            conn.execute(
+                "INSERT INTO captchas (captcha_id, answer, expires) "
+                "VALUES (?,?,?)",
+                (captcha_id, answer, expires))
         return captcha_id, answer
 
     def verify(self, captcha_id, answer):
@@ -150,27 +164,77 @@ class CaptchaStore:
         captcha_id 不存在、已过期、答案不符都返回 False；
         校验后无论结果都删除该条。答案比较大小写不敏感，
         用 hmac.compare_digest 做恒定时间比较。
-        答案绝不写日志。
+        答案绝不写日志。“查-删”在同一事务里，原子化，防跨 worker 重放。
         """
         if not captcha_id or not answer:
             return False
-        record = self._codes.pop(captcha_id, None)
-        if record is None:
-            return False
-        if record["expires"] <= time.time():
-            return False
-        expected = record["answer"]
-        if not isinstance(expected, str):
-            return False
-        return hmac.compare_digest(expected.lower(), str(answer).lower())
+        with self._db.transaction(immediate=True) as conn:
+            row = conn.execute(
+                "SELECT answer, expires FROM captchas WHERE captcha_id=?",
+                (captcha_id,)).fetchone()
+            conn.execute("DELETE FROM captchas WHERE captcha_id=?",
+                         (captcha_id,))
+            if row is None:
+                return False
+            expected, expires = row
+            if expires <= time.time():
+                return False
+            if not isinstance(expected, str):
+                return False
+            return hmac.compare_digest(expected.lower(), str(answer).lower())
 
     def reset(self):
         """清空全部验证码（测试用）。"""
-        self._codes.clear()
+        with self._db.transaction(immediate=True) as conn:
+            conn.execute("DELETE FROM captchas")
 
 
-# Global singleton (shared within a single process). 全局单例（单进程内共享）。
-CAPTCHAS = CaptchaStore()
+class CaptchaRateLimiter:
+    """取码限流：按客户端 IP 计（SQLite captcha_rate 表，多 worker 共享）。
+
+    每窗口（默认 60 秒）每个 IP 最多取 CAPTCHA_RATE_LIMIT 次；
+    窗口外第一次取码时计数归零重算。check() 返回 (允许, 剩余秒数)。
+    """
+
+    def __init__(self, limit=CAPTCHA_RATE_LIMIT,
+                 window_seconds=CAPTCHA_RATE_WINDOW_SECONDS,
+                 db_path=None):
+        self.limit = limit
+        self.window_seconds = window_seconds
+        self._db = AuthDB(db_path)
+
+    def check(self, client_key):
+        """该 IP 现在能不能取码；返回 (能/不能, 剩余冷却秒数)。"""
+        key = client_key or ""
+        now = time.time()
+        with self._db.transaction(immediate=True) as conn:
+            row = conn.execute(
+                "SELECT window_start, count FROM captcha_rate "
+                "WHERE client_key=?",
+                (key,)).fetchone()
+            if row is None or now - row[0] >= self.window_seconds:
+                conn.execute(
+                    "INSERT OR REPLACE INTO captcha_rate "
+                    "(client_key, window_start, count) VALUES (?,?,1)",
+                    (key, now))
+                return True, 0
+            window_start, count = row
+            if count >= self.limit:
+                return False, int(self.window_seconds - (now - window_start))
+            conn.execute(
+                "UPDATE captcha_rate SET count=? WHERE client_key=?",
+                (count + 1, key))
+            return True, 0
+
+    def reset(self):
+        """清空全部限流记录（测试用）。"""
+        with self._db.transaction(immediate=True) as conn:
+            conn.execute("DELETE FROM captcha_rate")
+
+
+# Global singleton (shared across workers via the SQLite file; the path is resolved lazily from DATA_DIR on every operation, so tests patching DATA_DIR get an isolated temp file). 全局单例（经 SQLite 文件跨 worker 共享；路径每次操作都从 DATA_DIR 现算，测试 patch DATA_DIR 后单例自动用临时目录里的库）。
+CAPTCHAS = CaptchaStore(db_path=default_db_path)
+CAPTCHA_RATE_LIMITER = CaptchaRateLimiter(db_path=default_db_path)
 
 
 def generate_captcha():

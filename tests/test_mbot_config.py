@@ -404,7 +404,7 @@ class TestLoad(MbotConfigTestCase):
         """被注释掉的 #username=、#local_address= 这类行直接忽略，不当成配置。"""
         self._write_config(
             "#username=someone\n#password=secret\n"
-            "#local_address=https://203.0.113.4:9527\n#model=local\n"
+            "#local_address=https://1.2.3.4:9527\n#model=local\n"
             "oci=begin\noci=end\n")
         cfg = mbot_config.load_config(self.config_path)
         self.assertNotIn("username", str(cfg))
@@ -732,7 +732,7 @@ class TestBootstrap(MbotConfigTestCase):
 
 
     def test_bootstrap_never_writes_real_home_ini(self):
-        """回归（2026-01-03）：bootstrap 绝不把假数据写进真实家目录的
+        """回归（2026-11-26）：bootstrap 绝不把假数据写进真实家目录的
         ~/.oci/config；生成的 INI 只写到显式指定的路径。"""
         real_oci = os.path.join(self.real_home, ".oci", "config")
         before = None

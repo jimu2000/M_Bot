@@ -2271,7 +2271,8 @@ class TestUserManagement(HandlersExtraTestCase):
     async def test_user_delete_prompt_requires_typing(self):
         update = make_update(callback_data="u:del:0")
         context = self._users_context()
-        with patch.object(he, "get_profile_user_id", return_value=None):
+        with patch.object(he, "get_profile_user_id", return_value=None), \
+             patch.object(he, "is_last_admin", return_value=False):
             await he.user_callback(update, context)
         self.assertEqual(context.user_data["pending_input"],
                          {"kind": "deluser", "idx": "0"})
@@ -2314,6 +2315,11 @@ class TestUserManagement(HandlersExtraTestCase):
         context = self._users_context()
         with patch.object(he, "get_profile_user_id",
                           return_value=None), \
+             patch.object(he, "list_users",
+                          return_value=[dict(u)
+                                        for u in self.FAKE_USERS]), \
+             patch.object(he, "is_last_admin",
+                          return_value=False), \
              patch.object(he, "delete_user",
                           return_value=None) as mock_delete:
             handled = await he.handle_confirm("deluser", "1",
@@ -2329,6 +2335,9 @@ class TestUserManagement(HandlersExtraTestCase):
         context = self._users_context()
         with patch.object(he, "get_profile_user_id",
                           return_value="ocid1.user.oc1..u1"), \
+             patch.object(he, "list_users",
+                          return_value=[dict(u)
+                                        for u in self.FAKE_USERS]), \
              patch.object(he, "delete_user",
                           return_value=None) as mock_delete:
             handled = await he.handle_confirm("deluser", "0",
@@ -2342,6 +2351,9 @@ class TestUserManagement(HandlersExtraTestCase):
         context = self._users_context()
         with patch.object(he, "get_profile_user_id",
                           return_value="ocid1.user.oc1..u2"), \
+             patch.object(he, "list_users",
+                          return_value=[dict(u)
+                                        for u in self.FAKE_USERS]), \
              patch.object(he, "is_last_admin",
                           return_value=True), \
              patch.object(he, "delete_user",

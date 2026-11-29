@@ -12,7 +12,7 @@ import os
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -76,7 +76,7 @@ def _backup(backup_id=FAKE_BACKUP, volume_id=FAKE_BV_OLD, state="AVAILABLE",
             "lifecycle-state": state,
             "source-type": "MANUAL",
             "type": "FULL",
-            "time-created": "2026-11-24T10:00:00+00:00"}
+            "time-created": "2026-01-01T10:00:00+00:00"}
 
 
 def _volume(volume_id, size=47, ad=FAKE_AD):
@@ -563,7 +563,7 @@ class TestConsoleConnections(unittest.TestCase):
                     "instance-id": FAKE_INSTANCE,
                     "connection-string": "ssh ...",
                     "lifecycle-state": "ACTIVE",
-                    "time-created": "2026-11-25T00:00:00+00:00"}]
+                    "time-created": "2026-01-02T00:00:00+00:00"}]
 
         cli = _Cli()
         connections = list_console_connections(cli, FAKE_COMPARTMENT,
@@ -573,6 +573,22 @@ class TestConsoleConnections(unittest.TestCase):
         delete_console_connection(
             cli, "ocid1.instanceconsoleconnection.oc1..xxxx")
         self.assertEqual(cli.calls[-1][2], "delete")
+
+
+class TestRebuildA1CapValidation(unittest.TestCase):
+    """S6：无盘重建 A1 规格同样复用上限校验（≤4 OCPU / 24GB）。"""
+
+    def test_rebuild_rejects_a1_over_cap_before_any_call(self):
+        cli = MagicMock()
+        with patch("oci.rescue.get_boot_volume_attachment",
+                   return_value=None):
+            with self.assertRaises(ValueError):
+                rebuild_diskless_from_backup(
+                    cli, FAKE_COMPARTMENT, FAKE_INSTANCE, FAKE_BACKUP,
+                    availability_domain=FAKE_AD, subnet_id="ocid1.subnet.oc1..xxxxxxxx",
+                    display_name="rebuilt-1", shape="VM.Standard.A1.Flex",
+                    ocpus=8, memory_gb=24)
+        cli.run.assert_not_called()
 
 
 if __name__ == "__main__":

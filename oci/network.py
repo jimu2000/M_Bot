@@ -319,7 +319,14 @@ def create_ipv6(cli, vnic_id, ip_address=None, region=None):
 
     写操作：调用方应在用户确认后才调用。ip_address 可选，不传由 OCI 分配。
     region 不传时用 cli 自身的区域。返回创建后的 IPv6 详情字典。
+    ip_address 传了时先用 ipaddress.IPv6Address() 严格校验格式
+    （非法地址直接抛 ValueError，不送到 CLI 去）。
     """
+    if ip_address is not None:
+        try:
+            ipaddress.IPv6Address(str(ip_address))
+        except ValueError:
+            raise ValueError(f"IPv6 地址格式非法：{ip_address!r}")
     args = ["network", "ipv6", "create", "--vnic-id", vnic_id]
     if ip_address:
         args += ["--ip-address", ip_address]

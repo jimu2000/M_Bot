@@ -37,7 +37,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from web import config
-from web.ssh import manager, require_auth
+from web.security import content_disposition, sanitize_error_text
+from web.ssh import _session_owned_by, _session_username, manager, require_auth
 
 logger = logging.getLogger(__name__)
 
@@ -142,11 +143,18 @@ def _is_text_file(filename: str) -> bool:
 
 # ================= 会话 / SFTP 客户端 =================
 
-def _get_entry(session_id: str):
-    """取 SSH 会话记录，不存在 -> 404。"""
+def _get_entry(session_id: str, username=None):
+    """取 SSH 会话记录，不存在 -> 404。
+
+    username 传了时校验创建者绑定（见 web.ssh._session_owned_by）：
+    不是自己的会话 -> 403。SFTP 与 SSH 终端共用同一会话记录，别人
+    的会话不能用来读/写文件（2026-01-06 审计跟进，第四份审计）。
+    """
     entry = manager.get(session_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="会话不存在")
+    if username is not None and not _session_owned_by(entry, username):
+        raise HTTPException(status_code=403, detail="该会话属于其他用户")
     return entry
 
 
@@ -207,7 +215,8 @@ def _safe_path_or_400(home: str, requested: Optional[str]) -> str:
     try:
         return resolve_safe_path(home, requested)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(
+            status_code=400, detail=sanitize_error_text(str(exc)))
 
 
 def _sftp_error(exc: Exception, action: str) -> HTTPException:
@@ -217,7 +226,10 @@ def _sftp_error(exc: Exception, action: str) -> HTTPException:
     其他 IOError -> 400，SSH 层异常 -> 502。
     """
     if isinstance(exc, PermissionError):
-        return HTTPException(status_code=403, detail=str(exc))
+        return HTTPException(
+            status_code=403,
+            detail=f"{action}失败：没有权限"
+                   f"（{sanitize_error_text(str(exc))}）")
     if isinstance(exc, FileNotFoundError):
         return HTTPException(status_code=404, detail=f"{action}失败：文件或目录不存在")
     if isinstance(exc, OSError):
@@ -234,7 +246,7 @@ def _sftp_error(exc: Exception, action: str) -> HTTPException:
         if errno == 17:
             return HTTPException(status_code=400,
                                  detail=f"{action}失败：目标已存在")
-        return HTTPException(status_code=400, detail=f"{action}失败：{exc}")
+        return HTTPException(status_code=400, detail=f"{action}失败：{sanitize_error_text(str(exc))}")
     if isinstance(exc, paramiko.SSHException):
         logger.warning("SFTP %s 时 SSH 异常：%s", action, exc)
         return HTTPException(status_code=502, detail="SSH 连接已断开")
@@ -310,7 +322,7 @@ class WriteFileRequest(BaseModel):
 def api_sftp_list(session_id: str, path: Optional[str] = None,
                   _session=Depends(require_auth)):
     """列目录。path 缺省为家目录；返回 {path, entries: [...]}。"""
-    entry = _get_entry(session_id)
+    entry = _get_entry(session_id, _session_username(_session))
     sftp = _get_sftp(entry)
     home = _get_home(entry, sftp)
     safe_path = _safe_path_or_400(home, path)
@@ -331,7 +343,7 @@ def api_sftp_list(session_id: str, path: Optional[str] = None,
 def api_sftp_download(session_id: str, path: str,
                       _session=Depends(require_auth)):
     """下载文件（StreamingResponse 分块读，不一次读进内存）。"""
-    entry = _get_entry(session_id)
+    entry = _get_entry(session_id, _session_username(_session))
     sftp = _get_sftp(entry)
     home = _get_home(entry, sftp)
     safe_path = _safe_path_or_400(home, path)
@@ -361,7 +373,9 @@ def api_sftp_download(session_id: str, path: str,
 
     manager.touch(session_id)
     filename = posixpath.basename(safe_path)
-    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    # RFC5987：中文/空格文件名用 filename*=UTF-8'' 百分号编码，
+    # 只用 filename="..." 会被浏览器截断或乱码（2026-01-06 审计）。
+    headers = {"Content-Disposition": content_disposition(filename)}
     return StreamingResponse(_iter_chunks(),
                              media_type="application/octet-stream",
                              headers=headers)
@@ -372,7 +386,7 @@ def api_sftp_upload(session_id: str, path: Optional[str] = None,
                     file: UploadFile = File(...),
                     _session=Depends(require_auth)):
     """上传文件到 path 目录（缺省家目录），流式写入，超限 413。"""
-    entry = _get_entry(session_id)
+    entry = _get_entry(session_id, _session_username(_session))
     sftp = _get_sftp(entry)
     home = _get_home(entry, sftp)
     safe_dir = _safe_path_or_400(home, path)
@@ -430,7 +444,7 @@ def api_sftp_upload(session_id: str, path: Optional[str] = None,
 def api_sftp_mkdir(session_id: str, body: MkdirRequest,
                    _session=Depends(require_auth)):
     """新建目录。body: {path, name} 或 {path}（path 即新目录全路径）。"""
-    entry = _get_entry(session_id)
+    entry = _get_entry(session_id, _session_username(_session))
     sftp = _get_sftp(entry)
     home = _get_home(entry, sftp)
     if body.name:
@@ -458,7 +472,7 @@ def api_sftp_mkdir(session_id: str, body: MkdirRequest,
 def api_sftp_delete(session_id: str, path: str,
                     _session=Depends(require_auth)):
     """删除文件或空目录；目录非空时 400 提示先清空（不递归删）。"""
-    entry = _get_entry(session_id)
+    entry = _get_entry(session_id, _session_username(_session))
     sftp = _get_sftp(entry)
     home = _get_home(entry, sftp)
     safe_path = _safe_path_or_400(home, path)
@@ -483,7 +497,7 @@ def api_sftp_delete(session_id: str, path: str,
 def api_sftp_rename(session_id: str, body: RenameRequest,
                     _session=Depends(require_auth)):
     """重命名 / 移动（src 与 dst 都必须在家目录内）。"""
-    entry = _get_entry(session_id)
+    entry = _get_entry(session_id, _session_username(_session))
     sftp = _get_sftp(entry)
     home = _get_home(entry, sftp)
     safe_src = _safe_path_or_400(home, body.src)
@@ -507,7 +521,7 @@ def api_sftp_rename(session_id: str, body: RenameRequest,
 def api_sftp_read_file(session_id: str, path: str,
                        _session=Depends(require_auth)):
     """读小文本文件内容（在线编辑用）：上限 1MB，只允许文本扩展名。"""
-    entry = _get_entry(session_id)
+    entry = _get_entry(session_id, _session_username(_session))
     sftp = _get_sftp(entry)
     home = _get_home(entry, sftp)
     safe_path = _safe_path_or_400(home, path)
@@ -542,7 +556,7 @@ def api_sftp_read_file(session_id: str, path: str,
 def api_sftp_write_file(session_id: str, body: WriteFileRequest,
                         _session=Depends(require_auth)):
     """写文本文件（在线编辑保存）：上限 1MB，只允许文本扩展名。"""
-    entry = _get_entry(session_id)
+    entry = _get_entry(session_id, _session_username(_session))
     sftp = _get_sftp(entry)
     home = _get_home(entry, sftp)
     safe_path = _safe_path_or_400(home, body.path)
@@ -713,7 +727,7 @@ def api_sftp_upload_init(session_id: str, body: ChunkUploadInitRequest,
     filename 只取 basename（防路径穿越）；size 超过 MAX_UPLOAD_BYTES
     时 413；目标目录先做词法校验（真实路径在 complete 时再解析复核）。
     """
-    entry = _get_entry(session_id)
+    entry = _get_entry(session_id, _session_username(_session))
     sftp = _get_sftp(entry)
     home = _get_home(entry, sftp)
     safe_dir = _safe_path_or_400(home, body.path)
@@ -758,7 +772,7 @@ def api_sftp_upload_chunk(session_id: str, uploadId: str, chunkIndex: int,
     同一 chunkIndex 重传时覆盖旧分块（不断点续传时前端可重传失败块）。
     返回当前进度。
     """
-    _get_entry(session_id)
+    _get_entry(session_id, _session_username(_session))
     meta = _get_upload_or_404(session_id, uploadId)
     total = meta.get("size") or 0
     total_chunks = _total_chunks(total)
@@ -792,7 +806,7 @@ def api_sftp_upload_chunk(session_id: str, uploadId: str, chunkIndex: int,
 def api_sftp_upload_progress(session_id: str, uploadId: str,
                              _session=Depends(require_auth)):
     """查分块上传进度：已上传字节 / 总字节 / 百分比 / 分块数。"""
-    _get_entry(session_id)
+    _get_entry(session_id, _session_username(_session))
     meta = _get_upload_or_404(session_id, uploadId)
     manager.touch(session_id)
     return {"ok": True, **_upload_progress(uploadId, meta)}
@@ -808,7 +822,7 @@ def api_sftp_upload_complete(session_id: str,
     分块不齐时 400；远端写入失败时保留临时分块（前端可重试 complete，
     不用重新上传）。目标路径同样做符号链接复核（防跳出家目录）。
     """
-    entry = _get_entry(session_id)
+    entry = _get_entry(session_id, _session_username(_session))
     sftp = _get_sftp(entry)
     home = _get_home(entry, sftp)
     meta = _get_upload_or_404(session_id, body.uploadId)
@@ -864,7 +878,7 @@ def api_sftp_upload_cancel(session_id: str,
     if not body.confirm:
         raise HTTPException(status_code=400,
                             detail="取消上传需要确认：请求体须含 confirm=true")
-    _get_entry(session_id)
+    _get_entry(session_id, _session_username(_session))
     meta = _get_upload_or_404(session_id, body.uploadId)
     shutil.rmtree(_upload_dir(body.uploadId), ignore_errors=True)
     manager.touch(session_id)

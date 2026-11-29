@@ -736,14 +736,57 @@ class TestMaybeCopyKeyFile(unittest.TestCase):
                                                target))
 
     def test_original_copied_with_600(self):
-        original = os.path.join(self._tmp.name, "old.pem")
-        with open(original, "w") as f:
-            f.write("fake key content")
-        target = os.path.join(self._tmp.name, "new.pem")
-        self.assertTrue(hc.maybe_copy_key_file(original, target))
-        with open(target) as f:
-            self.assertEqual(f.read(), "fake key content")
-        self.assertEqual(stat.S_IMODE(os.stat(target).st_mode), 0o600)
+        # 家目录内的合法 PEM 私钥才自动复制（0600）。
+        with tempfile.TemporaryDirectory() as home:
+            original = os.path.join(home, "old.pem")
+            content = ("-----BEGIN PRIVATE KEY-----\n"
+                       "ZmFrZSBrZXkgY29udGVudA==\n"
+                       "-----END PRIVATE KEY-----\n")
+            with open(original, "w") as f:
+                f.write(content)
+            target = os.path.join(self._tmp.name, "new.pem")
+            with patch.dict(os.environ, {"HOME": home}):
+                self.assertTrue(hc.maybe_copy_key_file(original, target))
+            with open(target) as f:
+                self.assertEqual(f.read(), content)
+            self.assertEqual(stat.S_IMODE(os.stat(target).st_mode), 0o600)
+
+    def test_outside_home_not_copied(self):
+        # 家目录外的私钥不自动复制（需用户自行 scp）。
+        with tempfile.TemporaryDirectory() as home:
+            original = os.path.join(self._tmp.name, "old.pem")
+            with open(original, "w") as f:
+                f.write("-----BEGIN PRIVATE KEY-----\n"
+                        "ZmFrZQ==\n-----END PRIVATE KEY-----\n")
+            target = os.path.join(self._tmp.name, "new.pem")
+            with patch.dict(os.environ, {"HOME": home}):
+                self.assertFalse(hc.maybe_copy_key_file(original, target))
+            self.assertFalse(os.path.exists(target))
+
+    def test_non_pem_not_copied(self):
+        # 不是 PEM 私钥头的文件不复制。
+        with tempfile.TemporaryDirectory() as home:
+            original = os.path.join(home, "old.pem")
+            with open(original, "w") as f:
+                f.write("fake key content")
+            target = os.path.join(self._tmp.name, "new.pem")
+            with patch.dict(os.environ, {"HOME": home}):
+                self.assertFalse(hc.maybe_copy_key_file(original, target))
+            self.assertFalse(os.path.exists(target))
+
+    def test_symlink_original_not_copied(self):
+        # 符号链接的原文件不复制。
+        with tempfile.TemporaryDirectory() as home:
+            real = os.path.join(home, "real.pem")
+            with open(real, "w") as f:
+                f.write("-----BEGIN PRIVATE KEY-----\n"
+                        "ZmFrZQ==\n-----END PRIVATE KEY-----\n")
+            link = os.path.join(home, "old.pem")
+            os.symlink(real, link)
+            target = os.path.join(self._tmp.name, "new.pem")
+            with patch.dict(os.environ, {"HOME": home}):
+                self.assertFalse(hc.maybe_copy_key_file(link, target))
+            self.assertFalse(os.path.exists(target))
 
     def test_neither_exists_returns_false(self):
         target = os.path.join(self._tmp.name, "new.pem")
@@ -874,24 +917,49 @@ class TestPrepareAndCommitProfiles(unittest.TestCase):
         self.assertNotIn("[LEGACYONLY]", content)
 
     def test_commit_writes_and_copies_key(self):
+        # 家目录内的合法 PEM 私钥才自动复制。
+        with tempfile.TemporaryDirectory() as home:
+            original = os.path.join(home, "old-key.pem")
+            with open(original, "w") as f:
+                f.write("-----BEGIN PRIVATE KEY-----\n"
+                        "ZmFrZSBrZXk=\n-----END PRIVATE KEY-----\n")
+            new_key = os.path.join(home, "ZZ1.pem")
+            profiles = [{"profile": "ZZ1",
+                         "fields": {"user": "ocid1.user.oc1..fake",
+                                    "fingerprint": "aa:bb",
+                                    "tenancy": "ocid1.tenancy.oc1..fake",
+                                    "region": "ap-singapore-1",
+                                    "key_file": new_key},
+                         "original_key_file": original}]
+            with patch.dict(os.environ, {"HOME": home}):
+                results = hc.commit_oci_profiles(profiles)
+            self.assertEqual(results[0]["key_ready"], True)
+            self.assertTrue(os.path.exists(new_key))
+            self.assertTrue(hc.profile_exists_in_config("ZZ1", self.target))
+
+    def test_commit_outside_home_key_not_copied(self):
+        # 家目录外的原私钥不自动复制，但 profile 照常写入。
         original = os.path.join(self._tmp.name, "old-key.pem")
         with open(original, "w") as f:
-            f.write("fake key")
-        new_key = os.path.join(self._tmp.name, "ZZ1.pem")
-        profiles = [{"profile": "ZZ1",
+            f.write("-----BEGIN PRIVATE KEY-----\n"
+                    "ZmFrZSBrZXk=\n-----END PRIVATE KEY-----\n")
+        new_key = os.path.join(self._tmp.name, "ZZ3.pem")
+        profiles = [{"profile": "ZZ3",
                      "fields": {"user": "ocid1.user.oc1..fake",
                                 "fingerprint": "aa:bb",
                                 "tenancy": "ocid1.tenancy.oc1..fake",
                                 "region": "ap-singapore-1",
                                 "key_file": new_key},
                      "original_key_file": original}]
-        results = hc.commit_oci_profiles(profiles)
-        self.assertEqual(results[0]["key_ready"], True)
-        self.assertTrue(os.path.exists(new_key))
-        self.assertTrue(hc.profile_exists_in_config("ZZ1", self.target))
+        with tempfile.TemporaryDirectory() as home:
+            with patch.dict(os.environ, {"HOME": home}):
+                results = hc.commit_oci_profiles(profiles)
+        self.assertEqual(results[0]["key_ready"], False)
+        self.assertFalse(os.path.exists(new_key))
+        self.assertTrue(hc.profile_exists_in_config("ZZ3", self.target))
 
     def test_append_skips_txt_sync_when_ini_target_is_temp(self):
-        """回归（2026-11-26）：INI 目标是临时文件时，append 不得同步
+        """回归（2026-01-03）：INI 目标是临时文件时，append 不得同步
         写统一配置文件（门控只在写默认 INI 时才同步）。"""
         tmp_conf = os.path.join(self._tmp.name, "M_bot_config.conf")
         with patch.dict(os.environ, {"HOME": self._tmp.name,

@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 from web import config
 from web.deps import error_response, get_current_user
+from web.security import atomic_write_json
 
 router = APIRouter()
 
@@ -55,10 +56,9 @@ def _load_favorites():
 
 
 def _save_favorites(data):
-    """把收藏夹写回文件。"""
-    os.makedirs(config.DATA_DIR, exist_ok=True)
-    with open(_favorites_file(), "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    """把收藏夹写回文件（flock + 临时文件 + os.replace + 0600，
+    见 web/security.py atomic_write_json）。"""
+    atomic_write_json(_favorites_file(), data)
 
 
 def list_favorites():

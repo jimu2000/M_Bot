@@ -7,7 +7,7 @@
 # 再跑本脚本）。本脚本只做“装包 + 写配置 + 起服务 + 配 cron”，
 # 不改 SSH 端口、不关密码登录（DD 初始化本身走密码 SSH，关了会断）。
 #
-# 内容（按用户 2026-11-28 定）：
+# 内容（按用户 2026-01-05 定）：
 #   - BBR + TCP 优化：TCP 缓冲调大到 64MB，有 tcp_bbr 模块时切 BBR + fq
 #     （与 install.sh 的 setup_bbr() 同款逻辑，另参考 bufanche tcp-tune.sh
 #     的 tcp_notsent_lowat / tcp_mtu_probing / tcp_slow_start_after_idle 三项）。
@@ -42,9 +42,28 @@ detect_ssh_port() {
 SSH_PORT=$(detect_ssh_port)
 echo "检测到 SSH 端口：$SSH_PORT"
 
+# ---------- 等 apt 锁（与 install.sh 的 wait_for_apt 同款逻辑） ----------
+# 新装系统首次启动时 unattended-upgrades / apt-daily 会占着 apt 锁，
+# 直接 apt-get 会报 Could not get lock，set -e 下脚本当场退出。
+wait_for_apt() {
+    local waited=0
+    while fuser /var/lib/apt/lists/lock >/dev/null 2>&1 \
+            || fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do
+        if [ "$waited" -ge 600 ]; then
+            echo "等 apt 锁超过 10 分钟，放弃等待，继续执行（apt 步骤可能失败）。"
+            return 1
+        fi
+        [ "$waited" = "0" ] && echo "apt 正被系统更新占用，等锁释放…"
+        sleep 10
+        waited=$((waited + 10))
+    done
+    return 0
+}
+
 # ---------- 装包 ----------
 echo "--- 装包：vnstat / python3 / curl / fail2ban / unattended-upgrades / rkhunter ---"
 export DEBIAN_FRONTEND=noninteractive
+wait_for_apt || true
 apt-get update -qq
 apt-get install -y vnstat python3 curl fail2ban unattended-upgrades apt-listchanges powermgmt-base rkhunter
 systemctl enable --now vnstat
@@ -85,6 +104,15 @@ echo "当前拥塞算法：$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/nu
 
 # ---------- fail2ban（SSH 端口跟随系统） ----------
 echo "--- fail2ban：端口 $SSH_PORT ---"
+# banaction 按有无 ufw 动态选（与 install.sh 的 setup_fail2ban 一致）：
+# 有 ufw 用 ufw，没有用 iptables-multiport（写死 ufw 的机器上没装 ufw
+# 时封禁动作会失效）。
+if command -v ufw >/dev/null 2>&1; then
+    BANACTION="ufw"
+else
+    BANACTION="iptables-multiport"
+fi
+echo "fail2ban 封禁动作：$BANACTION"
 cat > /etc/fail2ban/jail.local <<EOF
 [DEFAULT]
 ignoreip = 127.0.0.1/8
@@ -92,7 +120,7 @@ bantime = 60000
 findtime = 600
 maxretry = 1
 backend = systemd
-banaction = ufw
+banaction = $BANACTION
 action = %(action_)s
 
 [sshd]
@@ -108,12 +136,17 @@ systemctl status fail2ban --no-pager | head -5 || true
 
 # ---------- unattended-upgrades（每日自动更新，内核更新后 04:00 自动重启） ----------
 echo "--- unattended-upgrades ---"
-sed -i '/Unattended-Upgrade::Automatic-Reboot/d' /etc/apt/apt.conf.d/50unattended-upgrades
-echo 'Unattended-Upgrade::Automatic-Reboot "true";' >> /etc/apt/apt.conf.d/50unattended-upgrades
-echo 'Unattended-Upgrade::Automatic-Reboot-Time "04:00";' >> /etc/apt/apt.conf.d/50unattended-upgrades
-sed -i 's/\/\/Unattended-Upgrade::Origins-Pattern/Unattended-Upgrade::Origins-Pattern/g' /etc/apt/apt.conf.d/50unattended-upgrades
-echo 'Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";' >> /etc/apt/apt.conf.d/50unattended-upgrades
-echo 'Unattended-Upgrade::Remove-Unused-Dependencies "true";' >> /etc/apt/apt.conf.d/50unattended-upgrades
+# 追加前先 grep -q 判重（重复跑不再重复写；直接 echo >> 会越跑越多）。
+UUA_CONF="/etc/apt/apt.conf.d/50unattended-upgrades"
+append_once() {
+    grep -qF "$1" "$UUA_CONF" 2>/dev/null || echo "$1" >> "$UUA_CONF"
+}
+sed -i '/Unattended-Upgrade::Automatic-Reboot/d' "$UUA_CONF"
+append_once 'Unattended-Upgrade::Automatic-Reboot "true";'
+append_once 'Unattended-Upgrade::Automatic-Reboot-Time "04:00";'
+sed -i 's/\/\/Unattended-Upgrade::Origins-Pattern/Unattended-Upgrade::Origins-Pattern/g' "$UUA_CONF"
+append_once 'Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";'
+append_once 'Unattended-Upgrade::Remove-Unused-Dependencies "true";'
 systemctl restart unattended-upgrades
 
 # ---------- 流量看门狗（文件由 DD 任务传上来） ----------
@@ -134,6 +167,11 @@ if [ -f /usr/local/bin/vps_security_guard.sh ]; then
     /usr/local/bin/vps_security_guard.sh || true
     /usr/local/bin/vps_security_guard.sh --test || true
     rkhunter --update 2>&1 | tail -2 || true
+    # --propupd 前先跑一次 --check 并记录结果：propupd 会把当前文件
+    # 状态记为基线，检查都不跑就直接更新基线，等于把可能已被改过的文件
+    # 洗白。先检查、留记录，再更新基线。
+    rkhunter --check --skip-keypress --report-warnings-only > /var/log/rkhunter-pre-propupd.log 2>&1 || true
+    echo "rkhunter 预检查结果已记入 /var/log/rkhunter-pre-propupd.log（propupd 前）"
     rkhunter --propupd 2>&1 | tail -2 || true
     (crontab -l 2>/dev/null | grep -v "vps_security_guard"; echo '*/10 * * * * /usr/local/bin/vps_security_guard.sh >> /var/log/vps_security_guard.log 2>&1'; echo '0 3 * * 0 /usr/local/bin/vps_security_guard.sh --rkhunter >> /var/log/vps_security_guard_rkhunter.log 2>&1') | crontab -
 else

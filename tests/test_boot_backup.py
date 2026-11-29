@@ -64,7 +64,7 @@ class TestListBackups(unittest.TestCase):
         # SDK 读方法返回解包后的列表（不包 {"data": ...}）。
         cli.sdk_list_boot_volume_backups.return_value = [
             _backup("ocid1.bootvolumebackup.oc1..new", "new",
-                    "2026-11-24T10:00:00+00:00"),
+                    "2026-01-01T10:00:00+00:00"),
             _backup("ocid1.bootvolumebackup.oc1..old", "old",
                     "2026-11-20T10:00:00+00:00"),
         ]
@@ -132,7 +132,7 @@ class TestCreateBackup(unittest.TestCase):
     def test_create_with_explicit_name(self):
         cli = MagicMock()
         cli.run.return_value = {"data": _backup(
-            FAKE_BACKUP, "my-backup", "2026-11-24T10:00:00+00:00")}
+            FAKE_BACKUP, "my-backup", "2026-01-01T10:00:00+00:00")}
         backup = create_boot_volume_backup(cli, FAKE_BV, "my-backup")
         args = cli.run.call_args[0][0]
         self.assertEqual(args[:3], ["bv", "boot-volume-backup", "create"])
@@ -148,7 +148,7 @@ class TestCreateBackup(unittest.TestCase):
             mock_get.return_value = {"display-name": "my-instance"}
             cli.run.return_value = {"data": _backup(
                 FAKE_BACKUP, "my-instance-backup-20261124-1000",
-                "2026-11-24T10:00:00+00:00")}
+                "2026-01-01T10:00:00+00:00")}
             create_boot_volume_backup(cli, FAKE_BV)
         args = cli.run.call_args[0][0]
         name = args[args.index("--display-name") + 1]
@@ -161,7 +161,7 @@ class TestCreateBackup(unittest.TestCase):
                    side_effect=Exception("boom")):
             cli.run.return_value = {"data": _backup(
                 FAKE_BACKUP, "boot-volume-backup-20261124-1000",
-                "2026-11-24T10:00:00+00:00")}
+                "2026-01-01T10:00:00+00:00")}
             create_boot_volume_backup(cli, FAKE_BV)
         args = cli.run.call_args[0][0]
         name = args[args.index("--display-name") + 1]
@@ -182,7 +182,7 @@ class TestDefaultBackupName(unittest.TestCase):
         self.assertTrue(name.startswith("boot-volume-backup-"), name)
 
     def test_uses_configured_timezone_time(self):
-        # The timestamp in the name uses _backup_name_now() (Beijing time), not UTC: pinning it to 2026-11-24 04:30 means the name suffix must be 20261124-0430. 名字里的时间戳用 _backup_name_now()（北京时间），不是 UTC：固定它返回 2026-11-24 04:30，名字后缀必须是 20261124-0430。
+        # The timestamp in the name uses _backup_name_now() (Beijing time), not UTC: pinning it to 2026-01-01 04:30 means the name suffix must be 20261124-0430. 名字里的时间戳用 _backup_name_now()（北京时间），不是 UTC：固定它返回 2026-01-01 04:30，名字后缀必须是 20261124-0430。
         from datetime import datetime
 
         fixed = datetime(2026, 11, 24, 4, 30)
@@ -198,7 +198,7 @@ class TestCreateWithLimitRetry(unittest.TestCase):
     def test_success_first_try(self):
         cli = MagicMock()
         expected = _backup(FAKE_BACKUP, "b1",
-                           "2026-11-24T10:00:00+00:00")
+                           "2026-01-01T10:00:00+00:00")
         with patch("oci.boot_backup.create_boot_volume_backup",
                    return_value=expected) as mock_create:
             result = create_boot_volume_backup_with_limit_retry(
@@ -209,7 +209,7 @@ class TestCreateWithLimitRetry(unittest.TestCase):
     def test_limit_exceeded_then_success(self):
         cli = MagicMock()
         expected = _backup(FAKE_BACKUP, "b1",
-                           "2026-11-24T10:00:00+00:00")
+                           "2026-01-01T10:00:00+00:00")
         limit_err = OCIError("ServiceError: LimitExceeded: "
                              "you have reached your limit.")
         with patch("oci.boot_backup.create_boot_volume_backup",
@@ -454,6 +454,28 @@ class TestRestore(unittest.TestCase):
         self.assertIn("CREATING", str(ctx.exception))
         # When not AVAILABLE, the backup was checked only once; no volume was built and nothing was launched. 非 AVAILABLE 时只查了一次备份，没建卷没开机。
         self.assertEqual(cli.sdk_get_boot_volume_backup.call_count, 1)
+        cli.run.assert_not_called()
+
+    def test_restore_rejects_a1_over_free_tier_cap(self):
+        # S6：A1 恢复规格复用上限校验（≤4 OCPU / 24GB），超了在建卷前拒绝。
+        cli = self._cli_for_restore()
+        with self.assertRaises(ValueError) as ctx:
+            restore_boot_volume_backup(
+                cli, FAKE_COMPARTMENT, FAKE_BACKUP,
+                availability_domain=FAKE_AD, subnet_id=FAKE_SUBNET,
+                display_name="restored-1", ssh_keys_file="",
+                shape="VM.Standard.A1.Flex", ocpus=8, memory_gb=12)
+        self.assertIn("4", str(ctx.exception))
+        cli.run.assert_not_called()
+
+    def test_restore_rejects_a1_memory_over_cap(self):
+        cli = self._cli_for_restore()
+        with self.assertRaises(ValueError):
+            restore_boot_volume_backup(
+                cli, FAKE_COMPARTMENT, FAKE_BACKUP,
+                availability_domain=FAKE_AD, subnet_id=FAKE_SUBNET,
+                display_name="restored-1", ssh_keys_file="",
+                shape="VM.Standard.A1.Flex", ocpus=4, memory_gb=48)
         cli.run.assert_not_called()
 
     def test_restore_launch_failure_cleans_up_new_volume(self):
