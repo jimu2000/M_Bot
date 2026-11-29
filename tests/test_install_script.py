@@ -476,14 +476,14 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn("MBOT_PINNED_COMMIT", verify_fn)
         self.assertIn("GPG", self.text)
 
-    def test_pinned_tag_is_v2_28_0(self):
-        # M7：默认钉死 tag 从过期的 v2.26.3 升到本次发布 v2.28.0。
+    def test_pinned_tag_is_v2_29_0(self):
+        # M7：默认钉死 tag 从 v2.28.0 升到本次发布 v2.29.0。
         self.assertIn(
-            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.28.0}"', self.text)
+            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.0}"', self.text)
         self.assertNotIn("v2.26.3", self.text)
 
     def test_pinned_commit_empty_pending_push(self):
-        # M7：MBOT_PINNED_COMMIT 仍留空（待 v2.28.0 推送打 tag 后补
+        # M7：MBOT_PINNED_COMMIT 仍留空（待 v2.29.0 推送打 tag 后补
         # 真实 commit 锚点），但校验逻辑必须已就位：tag 本身也要等于它。
         self.assertIn('MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"',
                       self.text)

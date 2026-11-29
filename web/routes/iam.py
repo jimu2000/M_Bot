@@ -37,6 +37,15 @@
     只剩 0 个（保护一旦启用就不能悄悄关掉；删除服务端名单文件
     不是受支持的停用方式——文件损坏/缺失时管理员操作一律按
     fail-closed 拒绝，见 oci/protected_admins.py）。
+  - L15（v2.29.0 新增）：GET /api/iam/groups、GET /api/iam/policies
+    （删组/删 Policy 界面选目标，仅 super_admin）；GET
+    /api/iam/users/{user_id}/groups（移出组界面选目标）；
+    DELETE /api/iam/users/{user_id}/groups/{group_id}（移出组，
+    普通组 IAM 低权管理员可做，Administrators 组仅 super_admin，
+    另禁删最后管理员/当前 API 用户/受保护账号）；
+    DELETE /api/iam/policies/{policy_id}、DELETE
+    /api/iam/groups/{group_id}（仅 super_admin，需 reauth，记审计
+    日志；Administrators 组与非空组拒绝删除）。
 
 高级管理员保护（P0，见 oci/protected_admins.py）：
   - 只按目标用户 OCID 判断，不看用户名（防重命名/同名绕过）。
@@ -74,13 +83,19 @@ from oci.iam import (
     create_user,
     create_user_in_admin_group,
     delete_api_key,
+    delete_group,
     delete_mfa_device,
+    delete_policy,
     delete_user,
     get_profile_api_fingerprint,
     get_profile_tenancy_id,
     get_profile_user_id,
     is_last_admin,
     list_api_keys,
+    list_groups,
+    list_policies,
+    list_user_groups,
+    remove_user_from_group,
     update_policy_statements,
     update_user,
     upload_api_key,
@@ -100,16 +115,20 @@ from oci.iam_authz import (
     ACTION_CREATE_LOW_PRIV_USER,
     ACTION_CREATE_USER,
     ACTION_DELETE_API_KEY,
+    ACTION_DELETE_GROUP,
     ACTION_DELETE_MFA,
+    ACTION_DELETE_POLICY,
     ACTION_DELETE_USER,
     ACTION_LIST_API_KEYS,
     ACTION_LIST_USERS,
     ACTION_MANAGE_POLICY,
     ACTION_MANAGE_PROTECTED_LIST,
     ACTION_MANAGE_ROLES,
+    ACTION_REMOVE_FROM_GROUP,
     ACTION_RESET_PASSWORD,
     ACTION_UPDATE_USER,
     ACTION_UPLOAD_API_KEY,
+    ACTION_VIEW_USER,
     authorize_iam_action,
 )
 from oci.iam_profile_binding import (
@@ -1065,6 +1084,204 @@ def add_iam_user_to_group(user_id: str, body: AddToGroupBody,
                               oci_status(exc))
     return {"ok": True, "user_id": user_id, "group_id": group_id,
             "group_name": group_name or None}
+
+
+@router.get("/api/iam/groups")
+def list_iam_groups(profile: str = Query(""),
+                    _user: str = Depends(get_current_user)):
+    """列出 IAM 组（删组界面选目标；仅超级管理员）。
+
+    L15（v2.29.0）：删组入口只对 super_admin 开放，列表也只给
+    super_admin 看（组名本身会暴露租户的权限结构）。
+    """
+    denied = _authorize_or_error(profile, ACTION_DELETE_GROUP)
+    if denied is not None:
+        return denied
+    data_profile, denied = _data_profile(profile)
+    if denied is not None:
+        return denied
+    try:
+        cli, tenancy_id = _iam_cli(data_profile)
+        groups = list_groups(cli, tenancy_id)
+    except ValueError as exc:
+        return error_response(str(exc) or "未知账号", 400)
+    except Exception as exc:  # noqa: BLE001 - OCI 异常按类型映射状态码
+        return error_response(f"列出组失败：{_oci_short_message(exc)}",
+                              oci_status(exc))
+    return {"ok": True, "profile": data_profile, "groups": groups}
+
+
+@router.get("/api/iam/policies")
+def list_iam_policies(profile: str = Query(""),
+                      _user: str = Depends(get_current_user)):
+    """列出 IAM Policy（删 Policy 界面选目标；仅超级管理员）。"""
+    denied = _authorize_or_error(profile, ACTION_DELETE_POLICY)
+    if denied is not None:
+        return denied
+    data_profile, denied = _data_profile(profile)
+    if denied is not None:
+        return denied
+    try:
+        cli, tenancy_id = _iam_cli(data_profile)
+        policies = list_policies(cli, tenancy_id)
+    except ValueError as exc:
+        return error_response(str(exc) or "未知账号", 400)
+    except Exception as exc:  # noqa: BLE001 - OCI 异常按类型映射状态码
+        return error_response(f"列出 Policy 失败：{_oci_short_message(exc)}",
+                              oci_status(exc))
+    return {"ok": True, "profile": data_profile, "policies": policies}
+
+
+@router.get("/api/iam/users/{user_id}/groups")
+def list_iam_user_groups(user_id: str, profile: str = Query(""),
+                         _user: str = Depends(get_current_user)):
+    """列出某用户所在的组（移出组界面选目标）。
+
+    读入口：受保护目标只有 super_admin 能看（ACTION_VIEW_USER
+    的读保护分支）；其他人看受保护账号的组成员关系一律拒绝。
+    """
+    denied = _authorize_or_error(profile, ACTION_VIEW_USER, user_id)
+    if denied is not None:
+        return denied
+    data_profile, denied = _data_profile(profile)
+    if denied is not None:
+        return denied
+    try:
+        cli, _tenancy_id = _iam_cli(data_profile)
+        groups = list_user_groups(cli, user_id,
+                                  caller_ocid=_caller_ocid())
+    except ValueError as exc:
+        return error_response(str(exc) or "列出用户组失败", 400)
+    except Exception as exc:  # noqa: BLE001
+        return error_response(f"列出用户组失败：{_oci_short_message(exc)}",
+                              oci_status(exc))
+    return {"ok": True, "profile": data_profile, "user_id": user_id,
+            "groups": groups}
+
+
+@router.delete("/api/iam/users/{user_id}/groups/{group_id}")
+def remove_iam_user_from_group(user_id: str, group_id: str,
+                               profile: str = Query(""),
+                               group_name: str = Query(""),
+                               _user: str = Depends(get_current_user),
+                               _reauth: str = Depends(require_recent_auth)):
+    """把用户移出组（L15，v2.29.0 新增）。
+
+    授权与加组对称：IAM 低权管理员可移出普通组；目标组是
+    Administrators 时只有超级管理员（防自我提权/破坏管理面）。
+    目标是受保护账号、最后一个管理员、或当前 API 用户自己
+    （从 Administrators 组移出）时一律拒绝。删前在进程内锁里
+    最后一次重查受保护状态与最后管理员状态（L13 同款）。
+    """
+    denied = _protected_target_error(user_id)
+    if denied is not None:
+        return denied
+    denied = _authorize_or_error(
+        profile, ACTION_REMOVE_FROM_GROUP, user_id,
+        group_name=group_name or None,
+        is_admin_group=(group_name == "Administrators"))
+    if denied is not None:
+        return denied
+    try:
+        cli, tenancy_id = _iam_cli(profile)
+        resolved_name = group_name.strip() or None
+        if resolved_name is None:
+            groups = list_groups(cli, tenancy_id)
+            match = next((g for g in groups
+                          if g.get("id") == group_id), None)
+            if match is None:
+                return error_response("租户下找不到该组", 400)
+            resolved_name = match.get("name") or ""
+        # 能力校验按解析出的真实组名选分支（group_name 没传时不能
+        # 先按“普通组”放过去：目标若是 Administrators，必须是
+        # 管理员 profile 才行；核心函数里还会再做一次角色校验）。
+        if resolved_name == "Administrators":
+            denied = _admin_capability_or_error(
+                profile, cli, tenancy_id)
+        else:
+            denied = _manage_users_capability_or_error(
+                profile, cli, tenancy_id)
+        if denied is not None:
+            return denied
+        with _DELETE_USER_LOCK:
+            if is_protected_admin(user_id):
+                return _protected_target_error(user_id)
+            if (resolved_name == "Administrators"
+                    and _is_current_api_user(profile, user_id)):
+                return error_response(
+                    "不能把当前账号正在使用的 API 用户移出 Administrators "
+                    "组，移出后机器人会立刻失联。请先换账号或换 API 密钥。",
+                    400)
+            remove_user_from_group(
+                cli, user_id, group_id, group_name=resolved_name,
+                tenancy_id=tenancy_id, caller_ocid=_caller_ocid(profile))
+    except ValueError as exc:
+        return error_response(str(exc) or "移出组失败", 400)
+    except Exception as exc:  # noqa: BLE001
+        return error_response(f"移出组失败：{_oci_short_message(exc)}",
+                              oci_status(exc))
+    logger.warning("用户移出组：操作者 …%s 目标 …%s 组 …%s",
+                   short_ocid(_caller_ocid() or "")[1:],
+                   short_ocid(user_id)[1:],
+                   short_ocid(group_id)[1:])
+    return {"ok": True, "user_id": user_id, "group_id": group_id,
+            "group_name": resolved_name}
+
+
+@router.delete("/api/iam/policies/{policy_id}")
+def delete_iam_policy(policy_id: str, profile: str = Query(""),
+                      _user: str = Depends(get_current_user),
+                      _reauth: str = Depends(require_recent_auth)):
+    """删除 IAM Policy（L15，v2.29.0 新增；仅超级管理员，需 reauth，记审计日志）。"""
+    denied = _authorize_or_error(profile, ACTION_DELETE_POLICY)
+    if denied is not None:
+        return denied
+    try:
+        cli, tenancy_id = _iam_cli(profile)
+        denied = _admin_capability_or_error(profile, cli, tenancy_id)
+        if denied is not None:
+            return denied
+        delete_policy(cli, tenancy_id, policy_id,
+                      caller_ocid=_caller_ocid(profile))
+    except ValueError as exc:
+        return error_response(str(exc) or "删除 Policy 失败", 400)
+    except Exception as exc:  # noqa: BLE001
+        return error_response(f"删除 Policy 失败：{_oci_short_message(exc)}",
+                              oci_status(exc))
+    logger.warning("删除 IAM Policy：操作者 …%s Policy …%s",
+                   short_ocid(_caller_ocid() or "")[1:],
+                   short_ocid(policy_id)[1:])
+    return {"ok": True, "policy_id": policy_id}
+
+
+@router.delete("/api/iam/groups/{group_id}")
+def delete_iam_group(group_id: str, profile: str = Query(""),
+                     _user: str = Depends(get_current_user),
+                     _reauth: str = Depends(require_recent_auth)):
+    """删除 IAM 组（L15，v2.29.0 新增；仅超级管理员，需 reauth，记审计日志）。
+
+    Administrators 组与非空组由 oci/iam.delete_group() 拒绝
+    （fail-closed：成员查不到时也不删）。
+    """
+    denied = _authorize_or_error(profile, ACTION_DELETE_GROUP)
+    if denied is not None:
+        return denied
+    try:
+        cli, tenancy_id = _iam_cli(profile)
+        denied = _admin_capability_or_error(profile, cli, tenancy_id)
+        if denied is not None:
+            return denied
+        delete_group(cli, tenancy_id, group_id,
+                     caller_ocid=_caller_ocid(profile))
+    except ValueError as exc:
+        return error_response(str(exc) or "删除组失败", 400)
+    except Exception as exc:  # noqa: BLE001
+        return error_response(f"删除组失败：{_oci_short_message(exc)}",
+                              oci_status(exc))
+    logger.warning("删除 IAM 组：操作者 …%s 组 …%s",
+                   short_ocid(_caller_ocid() or "")[1:],
+                   short_ocid(group_id)[1:])
+    return {"ok": True, "group_id": group_id}
 
 
 @router.delete("/api/iam/users/{user_id}/mfa/{device_id}")

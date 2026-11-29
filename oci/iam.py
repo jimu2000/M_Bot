@@ -35,10 +35,13 @@ from oci.iam_authz import (
     ACTION_CREATE_LOW_PRIV_USER,
     ACTION_CREATE_USER,
     ACTION_DELETE_API_KEY,
+    ACTION_DELETE_GROUP,
     ACTION_DELETE_MFA,
+    ACTION_DELETE_POLICY,
     ACTION_DELETE_USER,
     ACTION_LIST_API_KEYS,
     ACTION_MANAGE_POLICY,
+    ACTION_REMOVE_FROM_GROUP,
     ACTION_RESET_PASSWORD,
     ACTION_UPDATE_USER,
     ACTION_UPLOAD_API_KEY,
@@ -322,6 +325,210 @@ def add_user_to_group(cli, user_id, group_id, group_name=None,
                                        roles=roles)
     return cli.run(["iam", "group", "add-user",
                     "--user-id", user_id, "--group-id", group_id])
+
+
+def _resolve_group_name(cli, tenancy_id, group_id, group_name=None):
+    """按组 OCID 查组名（没传 group_name 时用）；查不到返回 None。"""
+    if isinstance(group_name, str) and group_name.strip():
+        return group_name.strip()
+    if not tenancy_id:
+        return None
+    try:
+        groups = cli.sdk_list_groups(tenancy_id) or []
+    except Exception:  # noqa: BLE001 - 查不到组名时返回 None，调用方 fail-closed
+        return None
+    match = next((g for g in groups if g.get("id") == group_id), None)
+    return match.get("name") if match else None
+
+
+def list_groups(cli, tenancy_id, caller_ocid=None, protected_ocids=None,
+                roles=None, profile=None):
+    """列出租户下的 IAM 组（SDK 直调，供删组/移出组界面选目标）。
+
+    只做列表，不做授权分流：调用方（Web 路由 / Bot 回调）先按
+    动作授权（删组入口只对 super_admin 渲染与放行），本函数不
+    再重复鉴权——组名本身不含敏感信息。
+    """
+    if not tenancy_id or not isinstance(tenancy_id, str):
+        raise ValueError("tenancy_id 不能为空")
+    return cli.sdk_list_groups(tenancy_id) or []
+
+
+def list_policies(cli, tenancy_id, caller_ocid=None, protected_ocids=None,
+                  roles=None, profile=None):
+    """列出租户下的 IAM Policy（CLI list，供删 Policy 界面选目标）。
+
+    与 list_groups 同款：只做列表，授权由调用方入口按动作做
+    （删 Policy 只对 super_admin 开放）。
+    """
+    if not tenancy_id or not isinstance(tenancy_id, str):
+        raise ValueError("tenancy_id 不能为空")
+    return _extract_list(cli.run([
+        "iam", "policy", "list", "--compartment-id", tenancy_id, "--all"]))
+
+
+def list_user_groups(cli, user_id, caller_ocid=None, protected_ocids=None,
+                     roles=None, profile=None):
+    """列出某用户所在的 IAM 组（供移出组界面选目标）。
+
+    对应命令：oci iam user list-groups --user-id <用户 OCID>。
+    目标是受保护账号时拒绝（任何人都不能在 M_Bot 里翻受保护账号
+    的组成员关系，与列表过滤同款保护）。
+    """
+    if not user_id or not isinstance(user_id, str):
+        raise ValueError("user_id 不能为空")
+    _guard_target_not_protected(user_id, protected_ocids)
+    return _extract_list(cli.run([
+        "iam", "user", "list-groups", "--user-id", user_id]))
+
+
+def remove_user_from_group(cli, user_id, group_id, group_name=None,
+                           tenancy_id=None, caller_ocid=None,
+                           protected_ocids=None, roles=None, profile=None):
+    """把 IAM 用户移出组（L15，v2.29.0 新增）。
+
+    对应命令：oci iam user remove-from-group --user-id <用户 OCID>
+              --group-id <组 OCID>。
+
+    保护（与 add_user_to_group 对称，缺一不可）：
+      - 目标用户是受保护账号时拒绝（任何组都不行）；
+      - 统一授权 remove_from_group：只读与 Bot API 角色不能移出；
+        目标组是 Administrators 时只有超级管理员可以移出
+        （见 oci/iam_authz.py 的管理员组目标分支）；
+      - 目标组是 Administrators 时还要过最后管理员检查：目标是
+        租户最后一个管理员时拒绝（与 delete_user 同款 fail-closed：
+        组查不到 / 成员查不到 / 信息不全时抛错拒绝，不按“不是
+        最后管理员”放行；tenancy_id 解析不到时也拒绝）；
+      - 调用方不能把自己移出 Administrators 组（自毁管理入口，
+        请去 OCI 控制台操作）。
+    group_name 没传且给了 tenancy_id 时按组 OCID 查名字；两者都
+    没给且名单非空时无法确认目标组，为安全拒绝（与加组同款）。
+    """
+    if not user_id or not isinstance(user_id, str):
+        raise ValueError("user_id 不能为空")
+    if not group_id or not isinstance(group_id, str):
+        raise ValueError("group_id 不能为空")
+    # 组名必须先确认再授权：没传 group_name 时按组 OCID 查（需要
+    # tenancy_id 或能解析出 tenancy 的 profile）；查不到、或两者
+    # 都没给时直接拒绝——不知道目标组是不是 Administrators，就没法
+    # 在授权里卡“只有 super_admin 能动管理员组”这一项（先授权后
+    # 解析会让低权调用方只传 group_id 就绕过管理员组限制）。
+    resolved_name = _resolve_group_name(cli, tenancy_id, group_id,
+                                        group_name)
+    if resolved_name is None:
+        resolved_tenancy = tenancy_id
+        if not resolved_tenancy and profile:
+            resolved_tenancy = get_profile_tenancy_id(profile)
+        if resolved_tenancy:
+            resolved_name = _resolve_group_name(cli, resolved_tenancy,
+                                                group_id, group_name)
+    if resolved_name is None:
+        raise ValueError(
+            "无法确认目标组（请传入 group_name 或 tenancy_id），"
+            "已拒绝移出组。")
+    _authorize_core(caller_ocid, ACTION_REMOVE_FROM_GROUP, user_id, profile,
+                    group_name=resolved_name,
+                    is_admin_group=(resolved_name == ADMIN_GROUP_NAME),
+                    protected_ocids=protected_ocids, roles=roles)
+    _guard_target_not_protected(user_id, protected_ocids)
+    if resolved_name == ADMIN_GROUP_NAME:
+        if caller_ocid and user_id == caller_ocid:
+            raise ValueError(
+                "不能把自己移出 Administrators 组（移出后当前账号立刻"
+                "失去管理员权限）；请去 OCI 控制台操作，或换一个管理员"
+                "账号来移出。")
+        resolved_tenancy = tenancy_id
+        if not resolved_tenancy and profile:
+            resolved_tenancy = get_profile_tenancy_id(profile)
+        if not resolved_tenancy:
+            raise RuntimeError(
+                "无法确认租户，移出组已被拒绝：从 Administrators 组移出"
+                "用户需要 tenancy_id（或能解析出 tenancy 的 profile），"
+                "没有租户就没法做最后管理员检查。")
+        if is_last_admin(cli, resolved_tenancy, user_id):
+            raise RuntimeError(
+                "不能把该用户移出 Administrators 组：它是租户里最后一"
+                "个管理员（组里只剩它一人），移出后整个租户就没人能管了。"
+                "请先把另一个用户加进 Administrators 组，再移出它。")
+    return cli.run(["iam", "user", "remove-from-group",
+                    "--user-id", user_id, "--group-id", group_id])
+
+
+def delete_policy(cli, tenancy_id, policy_id, caller_ocid=None,
+                  protected_ocids=None, roles=None, profile=None):
+    """删除 IAM Policy（L15，v2.29.0 新增）。
+
+    对应命令：oci iam policy delete --policy-id <OCID> --force。
+
+    删 Policy 能直接改租户权限面，所以只允许 super_admin（角色
+    矩阵里 ACTION_DELETE_POLICY 不在 iam_admin 允许集里，见
+    oci/iam_authz.py）。删前先查租户下确有该 Policy（查不到拒绝，
+    不把 OCI 的 NotFound 原样透给调用方当成功）；删除不可逆。
+    """
+    if not policy_id or not isinstance(policy_id, str):
+        raise ValueError("policy_id 不能为空")
+    if not tenancy_id or not isinstance(tenancy_id, str):
+        raise ValueError("tenancy_id 不能为空")
+    _authorize_core(caller_ocid, ACTION_DELETE_POLICY, None, profile,
+                    protected_ocids=protected_ocids, roles=roles)
+    policies = _extract_list(cli.run([
+        "iam", "policy", "list", "--compartment-id", tenancy_id, "--all"]))
+    policy = next((item for item in policies
+                   if item.get("id") == policy_id), None)
+    if policy is None:
+        raise ValueError("租户下找不到该 Policy（可能已被删除）。")
+    logger.warning("删除 IAM Policy：%s（…%s）",
+                   policy.get("name") or "?",
+                   short_ocid(policy_id)[1:])
+    return cli.run(["iam", "policy", "delete",
+                    "--policy-id", policy_id, "--force"])
+
+
+def delete_group(cli, tenancy_id, group_id, caller_ocid=None,
+                 protected_ocids=None, roles=None, profile=None):
+    """删除 IAM 组（L15，v2.29.0 新增）。
+
+    对应命令：oci iam group delete --group-id <OCID> --force。
+
+    只允许 super_admin（ACTION_DELETE_GROUP 不在 iam_admin 允许集里）。
+    fail-closed：
+      - Administrators 组永远不许在 M_Bot 里删（它是租户的内置
+        管理员组，删了等于拆掉整个管理面；请去 OCI 控制台操作）；
+      - 组里还有成员时拒绝（先把成员逐个移出再删组）；
+      - 组成员查不到 / 组查不到时拒绝，不按“空组”放行。
+    """
+    if not group_id or not isinstance(group_id, str):
+        raise ValueError("group_id 不能为空")
+    if not tenancy_id or not isinstance(tenancy_id, str):
+        raise ValueError("tenancy_id 不能为空")
+    _authorize_core(caller_ocid, ACTION_DELETE_GROUP, None, profile,
+                    protected_ocids=protected_ocids, roles=roles)
+    groups = cli.sdk_list_groups(tenancy_id) or []
+    group = next((g for g in groups if g.get("id") == group_id), None)
+    if group is None:
+        raise ValueError("租户下找不到该组（可能已被删除）。")
+    if group.get("name") == ADMIN_GROUP_NAME:
+        raise ValueError(
+            "Administrators 组不能在 M_Bot 里删除（它是租户的内置管理"
+            "员组）；请去 OCI 控制台操作。")
+    try:
+        members = cli.sdk_list_group_users(tenancy_id, group_id) or []
+    except Exception as exc:  # noqa: BLE001 - 查不到成员时拒绝删除
+        raise RuntimeError(
+            "无法确认该组是否还有成员（查询组成员失败），已拒绝删除；"
+            "请稍后重试，或在 OCI 控制台操作。") from exc
+    if not isinstance(members, list):
+        raise RuntimeError(
+            "无法确认该组是否还有成员（成员返回格式异常），已拒绝删除。")
+    if members:
+        raise ValueError(
+            "该组里还有 %d 名成员，请先把成员逐个移出再删除组。"
+            % len(members))
+    logger.warning("删除 IAM 组：%s（…%s）",
+                   group.get("name") or "?",
+                   short_ocid(group_id)[1:])
+    return cli.run(["iam", "group", "delete",
+                    "--group-id", group_id, "--force"])
 
 
 def create_user_in_admin_group(cli, tenancy_id, name, email,

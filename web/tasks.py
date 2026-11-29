@@ -1448,11 +1448,16 @@ def _run_plan_job(plan_id):
     触发前重校验 profile / image_id / subnet_id（见
     _validate_plan_runtime），不通过不启动抢机。
     M9：计划文件验签失败时拒绝执行并记一条 failed 任务（不静默跳过）。
+    v2.29.0 A4：文件损坏（corrupt）时同样记一条 failed 任务——
+    此前只有 tampered 记任务，corrupt 时 plan 查不到直接静默
+    跳过，面板上看不到“计划被拦住了”。
     """
     plans, status = PLANS._load_with_status()
-    if status == "tampered":
-        message = ("抢机计划文件验签失败（缺失签名或内容被篡改），"
-                   f"已拒绝执行计划 {plan_id}。")
+    if status in ("tampered", "corrupt"):
+        message = (("抢机计划文件验签失败（缺失签名或内容被篡改），"
+                    if status == "tampered"
+                    else "抢机计划文件损坏（JSON 损坏或结构异常），")
+                   + f"已拒绝执行计划 {plan_id}。")
         logger.warning(message)
         print(message)
         _record_plan_failure(plan_id, message)
