@@ -32,6 +32,10 @@ WebSocket 认证（2026-01-06 审计）：REST 只认 HttpOnly Cookie，
 会进浏览器历史、反代与服务端访问日志）：只认 HttpOnly Cookie、
 Sec-WebSocket-Protocol 子协议里的会话 token、一次性票据
 （POST /api/ssh/ticket 发，60 秒有效、一次有效）。
+票据也不走 URL（2026-11-30 审计 L4）：票据同样会进浏览器历史、
+反代与服务端访问日志，改走 Sec-WebSocket-Protocol 子协议
+（形如 mbot-ticket-<票据>，服务端回选该子协议）；?ticket= 已删除。
+前端（terminal.js）不走票据、只走 Cookie，不受影响。
 """
 
 import asyncio
@@ -43,6 +47,7 @@ import os
 import re
 import secrets
 import socket
+import tempfile
 import threading
 import time
 import uuid
@@ -74,7 +79,7 @@ WS_OUTPUT_POLL_SECONDS = 0.02  # Output pump polling interval for the channel (s
 INSTANCE_SSH_PORTS = (14422, 22)  # Instance one-click login tries these ports in order: 14422 (DD / hardening script) first, then 22 (OCI default). 实例一键登录按顺序试这些端口：先 14422（DD / 加固脚本改的端口），再 22（OCI 默认）。
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-KNOWN_HOSTS_PATH = DATA_DIR / "known_hosts"  # Host keys remembered by AutoAddPolicy. AutoAddPolicy 记住的 host key。
+KNOWN_HOSTS_PATH = DATA_DIR / "known_hosts"  # Host keys confirmed by the user (ConfirmingHostKeyPolicy). 用户确认入库的 host key。
 HOSTS_FILE = DATA_DIR / "hosts.json"  # Saved host list (for host_id lookups). 已保存主机列表（host_id 查询用）。
 SESSION_COOKIE = "mbot_session"  # Login session cookie name. 登录会话 cookie 名。
 
@@ -231,11 +236,18 @@ def _ws_origin_allowed(websocket):
 
     浏览器连 WebSocket 会自动带 Origin；跨站网页（恶意站点）即使用
     户已登录面板也连不上终端（2026-01-06 审计跟进，第四份审计）。
-    不带 Origin 的客户端（curl/测试/非浏览器终端）放行——它们不自
-    动带 cookie，CSRF 攻击面不存在；与 HTTP 的 CSRF 中间件同策略。
+    不带 Origin 的客户端放行并记一条告警日志（L7，2026-11-30
+    第五份审计的纵深改进）：一次性票据（POST /api/ssh/ticket 发）
+    本来就是给不能带 Cookie 的非浏览器终端客户端用的，那些客户端
+    不带 Origin、直接拒绝会误伤它们；且它们不自动带浏览器 cookie，
+    CSRF 攻击面不存在。带 Origin 的跨站请求仍直接拒绝。
     """
     origin = (websocket.headers.get("origin") or "").strip()
     if not origin:
+        logging.getLogger(__name__).warning(
+            "WebSocket：%s 无 Origin，放行（票据/非浏览器终端客户端；"
+            "跨站浏览器请求带 Origin 时仍会被拒绝）",
+            websocket.url.path)
         return True
     from urllib.parse import urlparse
 
@@ -271,7 +283,12 @@ def require_auth(request: Request):
 # ---------------- WebSocket 一次性票据 ----------------
 # POST /api/ssh/ticket 发的短效票据（60 秒、一次有效）：给不能带
 # Cookie 的 WebSocket 客户端（如非浏览器终端）用；用完即焚。
+# 票据走 Sec-WebSocket-Protocol 子协议（2026-11-30 审计 L4），不走
+# URL：票据值进 URL 会进浏览器历史、反代与服务端访问日志。
+# 客户端连法：new WebSocket(url, "mbot-ticket-<票据>")，服务端接受时
+# 回选该子协议；?ticket= 已删除（带票据的 URL 一律 4401）。
 WS_TICKET_TTL_SECONDS = 60
+WS_TICKET_PROTOCOL_PREFIX = "mbot-ticket-"
 _WS_TICKETS = {}
 _WS_TICKETS_LOCK = threading.Lock()
 
@@ -301,29 +318,33 @@ def consume_ws_ticket(ticket):
 
 
 def _ws_auth(websocket: WebSocket):
-    """WebSocket 的登录校验，返回会话 dict 或 None。
+    """WebSocket 的登录校验，返回 (会话, 回选的子协议 | None)。
 
     优先级：HttpOnly Cookie > Sec-WebSocket-Protocol 子协议里的
-    会话 token > 一次性票据 ?ticket=。?token= 已彻底删除
-    （2026-01-06 审计 v2.27.0：token 不走 URL，URL 会进浏览器
-    历史、反代与服务端访问日志；旧客户端请改用 Cookie、子协议
-    或票据）。
+    会话 token > 子协议里的一次性票据（mbot-ticket-<票据>）。
+    ?token= 与 ?ticket= 已彻底删除（2026-01-06 / 2026-11-30 审计：
+    token/票据不走 URL，URL 会进浏览器历史、反代与服务端访问日志；
+    旧客户端请改用 Cookie、子协议或票据子协议）。
+    回选的子协议须在 accept 时原样 echo 回去，否则提了子协议的
+    浏览器客户端会建连失败。
     """
     token = websocket.cookies.get(SESSION_COOKIE)
     session = session_store.get(token) if token else None
     if session is not None:
-        return session
+        return session, None
     protocols = websocket.headers.get("sec-websocket-protocol") or ""
-    for proto in [p.strip() for p in protocols.split(",") if p.strip()]:
+    offered = [p.strip() for p in protocols.split(",") if p.strip()]
+    for proto in offered:
         session = session_store.get(proto)
         if session is not None:
-            return session
-    ticket = websocket.query_params.get("ticket")
-    if ticket:
-        username = consume_ws_ticket(ticket)
-        if username is not None:
-            return username
-    return None
+            return session, proto
+    for proto in offered:
+        if proto.startswith(WS_TICKET_PROTOCOL_PREFIX):
+            ticket = proto[len(WS_TICKET_PROTOCOL_PREFIX):]
+            username = consume_ws_ticket(ticket)
+            if username is not None:
+                return username, proto
+    return None, None
 
 
 # ---------------- 主机密钥首次确认（2026-01-06 审计） ----------------
@@ -434,6 +455,10 @@ def _write_known_host(host, port, key, replace=False):
 
     replace=false 时已存在同主机条目则不写；replace=true 时先删掉
     该主机的全部旧条目再追加（密钥变更确认用）。
+    写盘（2026-11-30 审计 L1）：不用固定 .tmp 名（同目录可预测、
+    旧 open() 默认权限 0644），改 tempfile.mkstemp（随机名、建出来
+    就是 0600）；chmod 在 os.replace 之前做，chmod 失败抛错、不静默
+    吞掉——失败时临时文件删掉、原 known_hosts 原样不动。
     """
     name = _known_host_key_name(host, port)
     line = (f"{name} {key.get_name()} "
@@ -452,14 +477,22 @@ def _write_known_host(host, port, key, replace=False):
         existing = [l for l in existing
                     if not (l.strip() and l.split(" ", 1)[0] == name)]
     existing.append(line)
-    tmp_path = str(KNOWN_HOSTS_PATH) + ".tmp"
-    with open(tmp_path, "w", encoding="utf-8") as handle:
-        handle.writelines(existing)
-    os.replace(tmp_path, str(KNOWN_HOSTS_PATH))
+    fd, tmp_path = tempfile.mkstemp(dir=str(KNOWN_HOSTS_PATH.parent),
+                                    prefix=".known-hosts-")
     try:
-        os.chmod(KNOWN_HOSTS_PATH, 0o600)
-    except OSError:
-        pass
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.writelines(existing)
+        # chmod 在 replace 之前：临时文件即使已是 0600 也显式再收一次，
+        # 失败直接抛错（调用方不得静默吞掉）；成功后才原子替换。
+        os.chmod(tmp_path, 0o600)
+        os.replace(tmp_path, str(KNOWN_HOSTS_PATH))
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+    os.chmod(KNOWN_HOSTS_PATH, 0o600)
     return True
 
 
@@ -1092,7 +1125,8 @@ def api_ssh_ticket(_session=Depends(require_auth)):
     """发一张 WebSocket 一次性票据（60 秒有效、一次有效）。
 
     给不能带 HttpOnly Cookie 的 WebSocket 客户端用：拿到票据后连
-    /ws/ssh/{session_id}?ticket=<票据>。票据值绝不写日志。
+    /ws/ssh/{session_id}，并在 Sec-WebSocket-Protocol 里带
+    "mbot-ticket-<票据>" 子协议（票据绝不放 URL 里，也不写日志）。
     """
     username = _session_username(_session)
     ticket = create_ws_ticket(username or "")
@@ -1476,7 +1510,7 @@ def api_ssh_snapshot(session_id: str, _session=Depends(require_auth)):
 @router.websocket("/ws/ssh/{session_id}")
 async def ssh_websocket(websocket: WebSocket, session_id: str):
     """WebSocket 终端通道（协议见模块 docstring）。"""
-    session = _ws_auth(websocket)
+    session, subprotocol = _ws_auth(websocket)
     if session is None:
         await websocket.close(code=4401)
         return
@@ -1505,7 +1539,13 @@ async def ssh_websocket(websocket: WebSocket, session_id: str):
         await websocket.close(code=4403)
         return
     session = entry["session"]
-    await websocket.accept()
+    # 回选客户端提的子协议（会话 token / 票据子协议）：不 echo 的话
+    # 提了子协议的浏览器客户端建连失败；Cookie 认证时 subprotocol
+    # 为 None，原样 accept。
+    if subprotocol is not None:
+        await websocket.accept(subprotocol=subprotocol)
+    else:
+        await websocket.accept()
     entry["ws_connected"] = True
     entry["disconnected_at"] = None
     manager.touch(session_id)

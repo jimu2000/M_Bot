@@ -234,7 +234,7 @@ DEMO_BACKUPS = {
             "boot_volume_id": "ocid1.bootvolume.oc1..demovolume0001",
             "size_gb": 47, "state": "AVAILABLE",
             "source_type": "MANUAL", "type": "FULL",
-            "time_created": "2026-11-24T09:00:00.000000+00:00",
+            "time_created": "2026-01-01T09:00:00.000000+00:00",
             "image_id": None,
         },
         {
@@ -243,7 +243,7 @@ DEMO_BACKUPS = {
             "boot_volume_id": "ocid1.bootvolume.oc1..demovolume0003",
             "size_gb": 47, "state": "CREATING",
             "source_type": "MANUAL", "type": "FULL",
-            "time_created": "2026-11-25T10:00:00.000000+00:00",
+            "time_created": "2026-01-02T10:00:00.000000+00:00",
             "image_id": None,
         },
     ],
@@ -457,6 +457,20 @@ def demo_instances_payload(profile=None, region=None, show_all=False):
             "instances": instances}
 
 
+def demo_cpu_models():
+    """GET /api/instances/cpu-models 的演示响应：{演示实例 OCID: CPU 型号}。
+
+    L3（2026-11-30 第五份审计）：旧接口无 demo 分支，直接返回
+    真实 CPU 型号缓存文件里的全部 {真实实例 OCID: CPU 型号}。
+    演示模式只返回模拟实例的型号（Ampere Altra / AMD EPYC 7J13，
+    与 DEMO_INSTANCES 一致），不读真实缓存文件。
+    """
+    return {inst["id"]: inst["cpu_model"]
+            for instances in DEMO_INSTANCES.values()
+            for inst in instances
+            if inst.get("cpu_model")}
+
+
 def demo_instance_detail(instance_id):
     """/api/instances/{id} 的演示响应；实例不存在返回 None。"""
     inst = _find_instance(instance_id)
@@ -472,6 +486,7 @@ def demo_instance_detail(instance_id):
         "cpu_model": inst["cpu_model"],
         "private_ip": inst["private_ip"],
         "ipv6_addresses": list(inst["ipv6"]),
+        "ipv6_disabled": False,
         "boot_volume_size_gbs": vol["size_gb"],
         "boot_volume_id": vol["id"],
         "boot_volume_vpus_per_gb": vol["vpus"],

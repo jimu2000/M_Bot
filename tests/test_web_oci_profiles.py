@@ -114,6 +114,15 @@ class WebOciProfilesTestCase(unittest.TestCase):
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
+        # reload_profiles()（经 GET /api/profiles、删账号、刷新触发）会
+        # 按本测试的临时文件重算进程全局 DEFAULT_PROFILE（如删 DEFAULT
+        # 后变成 SECOND、列临时账号后变成 TESTPROF）；文件补丁在
+        # tearDown 里恢复，但这个全局标量没人恢复，之后跑的模块再调
+        # 无 profile 的 API 时 get_profile_config() 拿着一个已不存在
+        # 的名字报“未知 profile”400（v2.27.1 全量里 test_web_package_d
+        # 与 test_web_perf_profiles 的 20 个失败就是这么来的）。每个
+        # 测试前后都保存/恢复它，本模块不再向外漏状态。
+        self._saved_default_profile = web_config.DEFAULT_PROFILE
         self._home = os.path.join(self._tmp.name, "home")
         os.makedirs(self._home)
         self._config_path = os.path.join(self._tmp.name, "oci_config")
@@ -146,6 +155,8 @@ class WebOciProfilesTestCase(unittest.TestCase):
     def tearDown(self):
         for patcher in reversed(self._patchers):
             patcher.stop()
+        # 恢复 setUp 时保存的全局默认账号（见 setUp 注释）。
+        web_config.DEFAULT_PROFILE = self._saved_default_profile
         self._tmp.cleanup()
 
     def _login(self):
@@ -570,16 +581,25 @@ class WebOciProfilesTestCase(unittest.TestCase):
         self.assertFalse(data["key_removed"])
         self.assertTrue(os.path.exists(shared))
 
-    def test_delete_default_blocked(self):
+    def test_delete_default_allowed_when_others_remain(self):
+        """2026-11-30 修：DEFAULT 也能删（以前被接口拦住，导致
+        删了管理员账号也去不掉面板里那个无凭据的死 DEFAULT）。
+        删完默认账号回落到剩下的账号。"""
         self._setup_profiles_for_delete([
             ("DEFAULT", os.path.join(self._home, "a.pem"),
              "ap-singapore-1"),
             ("SECOND", os.path.join(self._home, "b.pem"),
              "us-chicago-1")])
         resp = self.client.delete("/api/profiles/DEFAULT")
-        self.assertEqual(resp.status_code, 400)
-        self.assertIn("默认账号", resp.json()["error"])
-        self.assertIn("[DEFAULT]", self._read_config())
+        data = resp.json()
+        self.assertEqual(resp.status_code, 200, data)
+        self.assertTrue(data["ok"])
+        self.assertNotIn("[DEFAULT]", self._read_config())
+        listed = self.client.get("/api/profiles").json()
+        names = [p["name"] for p in listed["profiles"]]
+        self.assertNotIn("DEFAULT", names)
+        self.assertIn("SECOND", names)
+        self.assertEqual(listed["default"], "SECOND")
 
     def test_delete_last_profile_blocked(self):
         self._setup_profiles_for_delete([

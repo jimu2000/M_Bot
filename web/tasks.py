@@ -114,7 +114,8 @@ _GRAB_SPEC_KEY_FILE = ".grab_spec_key"
 def _grab_spec_key():
     """grab_spec 签名密钥（DATA_DIR/.grab_spec_key，0600，持久化）。
 
-    文件不存在时生成 32 字节随机密钥并原子写盘（0600）；读不到/
+    文件不存在时生成 32 字节随机密钥并原子写盘（0600）；既存文件
+    读后统一收紧到 0600（L2：旧的 0644 文件不再长期留着）；读不到/
     写失败时退回进程内随机密钥（当次有效，重启后旧签名失效，
     恢复时按验签失败处理——fail closed）。
     """
@@ -123,6 +124,13 @@ def _grab_spec_key():
         with open(path, "rb") as handle:
             key = handle.read()
         if len(key) >= 16:
+            # L2：既存密钥文件也要收紧到 0600（旧文件可能是 0644
+            # 写盘的，读后统一收紧；收紧失败只记日志，不影响使用）。
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                logger.warning("签名密钥文件 %s 权限收紧到 0600 失败",
+                               _GRAB_SPEC_KEY_FILE)
             return key
     except OSError:
         pass
@@ -172,6 +180,111 @@ def verify_grab_spec(spec):
         return False
     expected = _grab_spec_signature(spec)
     return hmac.compare_digest(expected, signature)
+
+
+# ---------------- grabber_plans.json HMAC 签名（M9，2026-11-30 审计） ----------------
+# grabber_plans.json 是调度器建机的依据：能写它的一方改了 shape /
+# ocpus / subnet，调度器就会按篡改后的规格建机。所以与 tasks.json
+# 的 grab_spec 同款：写盘时 HMAC-SHA256 签名，加载/触发时验签，
+# 缺失或篡改拒绝执行并记告警。
+# 签名密钥：复用 tasks.json 的 _grab_spec_key 机制（同一份
+# DATA_DIR/.grab_spec_key 文件，0600），理由：计划文件与任务文件
+# 同属一个信任域（同一 DATA_DIR、同一批读写进程，Bot 与 Web 共用
+# 同一份 PLANS 与同一密钥文件），单密钥少一份要管的密钥材料；
+# 一旦泄露，两边同属“能写 DATA_DIR 的攻击者已得手”的情形，独立
+# 密钥并不能多挡一层。
+_PLAN_FILE_VERSION = 1
+_PLAN_SIGNATURE_FIELD = "signature"
+# 无签名旧文件的迁移：首次加载时只告警一次并自动重签后继续用
+# （本机此前版本写的、Bot 侧直接写盘的旧文件都是合法来源，拒绝
+# 执行会误伤；重签后即纳入签名保护）。
+_LEGACY_PLANS_WARNED = False
+
+
+def _plans_signature(plans):
+    """算一份计划列表的签名（规范 JSON：排序 key、紧凑分隔符）。"""
+    canonical = json.dumps(plans, ensure_ascii=False, sort_keys=True,
+                           separators=(",", ":"))
+    return hmac.new(_grab_spec_key(), canonical.encode("utf-8"),
+                    hashlib.sha256).hexdigest()
+
+
+def _sign_plans_envelope(plans):
+    """把计划列表包成带签名的信封：{version, plans, signature}。"""
+    return {"version": _PLAN_FILE_VERSION,
+            "plans": list(plans),
+            _PLAN_SIGNATURE_FIELD: _plans_signature(plans)}
+
+
+def verify_plans_envelope(data):
+    """验一个计划文件信封的签名：通过返回 True，否则 False。"""
+    if not isinstance(data, dict):
+        return False
+    if data.get("version") != _PLAN_FILE_VERSION:
+        return False
+    plans = data.get("plans")
+    if not isinstance(plans, list):
+        return False
+    signature = data.get(_PLAN_SIGNATURE_FIELD)
+    if not isinstance(signature, str) or not signature:
+        return False
+    return hmac.compare_digest(signature, _plans_signature(plans))
+
+
+# 抢机计划 ssh_keys_file 的敏感目录前缀（解析后的绝对路径命中即拒绝）。
+_PLAN_SSH_KEYS_SENSITIVE_PREFIXES = ("/etc/", "/proc/", "/sys/",
+                                     "/dev/", "/boot/")
+# 有效 SSH 公钥首行的前缀（ssh-keygen / OCI 接受的公钥格式）。
+_PLAN_SSH_KEY_LINE_PREFIXES = ("ssh-rsa ", "ssh-ed25519 ", "ssh-ecdsa ",
+                               "ecdsa-sha2-", "sk-ssh-ed25519 ",
+                               "sk-ecdsa-sha2-")
+
+
+def _validate_plan_ssh_keys_file(path, *, require_exists=True):
+    """校验抢机计划的 ssh_keys_file（M9）。
+
+    触发时 require_exists=True：必须是已存在的 .pub 文件、不在
+    系统敏感目录（/etc、/proc、/sys、/dev、/boot、任意 .oci 目录），
+    且首行是有效 SSH 公钥——防计划文件被改成指向敏感文件，让
+    Grabber 把文件内容当 authorized_keys 写进新实例（外泄）。
+    add() 时 require_exists=False：只校验路径形态与敏感目录，
+    存在性留给触发时校验（密钥文件可能在计划创建后才配好）。
+    """
+    if not isinstance(path, str) or not path.strip():
+        raise ValueError("抢机计划的 ssh_keys_file 不能为空")
+    path = path.strip()
+    if not path.endswith(".pub"):
+        raise ValueError(
+            "抢机计划的 ssh_keys_file 必须是 .pub 公钥文件路径：%r"
+            % path)
+    resolved = os.path.realpath(path)
+    if "/.oci/" in resolved or resolved.endswith("/.oci"):
+        raise ValueError(
+            "抢机计划的 ssh_keys_file 不能指向 OCI 配置目录下的文件：%r"
+            % path)
+    for prefix in _PLAN_SSH_KEYS_SENSITIVE_PREFIXES:
+        if resolved == prefix.rstrip("/") or resolved.startswith(prefix):
+            raise ValueError(
+                "抢机计划的 ssh_keys_file 不在允许的路径下：%r" % path)
+    if not require_exists:
+        return
+    if not os.path.isfile(resolved):
+        raise ValueError(
+            "抢机计划的 ssh_keys_file 不存在或不是文件：%r" % path)
+    if os.path.getsize(resolved) > 64 * 1024:
+        raise ValueError(
+            "抢机计划的 ssh_keys_file 过大（超过 64KB）：%r" % path)
+    try:
+        with open(resolved, "r", encoding="utf-8",
+                  errors="ignore") as handle:
+            first_line = handle.readline().strip()
+    except OSError as exc:
+        raise ValueError(
+            "抢机计划的 ssh_keys_file 无法读取：%r" % path) from exc
+    if not first_line.startswith(_PLAN_SSH_KEY_LINE_PREFIXES):
+        raise ValueError(
+            "抢机计划的 ssh_keys_file 内容不是有效的 SSH 公钥"
+            "（首行应以 ssh-rsa / ssh-ed25519 等开头）")
 
 
 class TaskRegistry:
@@ -1072,19 +1185,59 @@ class GrabberPlanRegistry:
         """计划文件路径（每次都从 config 读 DATA_DIR，方便测试替换）。"""
         return os.path.join(config.DATA_DIR, "grabber_plans.json")
 
-    def _load(self):
-        """读计划文件，返回计划列表；文件不存在或格式不对返回 []。"""
+    def _load_with_status(self):
+        """读计划文件，返回 (plans, status)。
+
+        status：ok（验签通过）/ legacy（无签名的旧文件，已告警一次
+        并自动重签）/ tampered（信封缺失或验签失败，拒绝加载）/
+        corrupt（JSON 损坏或结构异常）/ missing（文件不存在）。
+        篡改与损坏时返回 []（fail-closed：调度器不执行来路不明的计划）。
+        """
+        global _LEGACY_PLANS_WARNED
         try:
             with open(self._persist_path(), encoding="utf-8") as f:
                 data = json.load(f)
+        except FileNotFoundError:
+            return [], "missing"
         except (OSError, ValueError):
-            return []
-        return data if isinstance(data, list) else []
+            logger.warning("grabber_plans.json 读取失败（损坏或不可读），"
+                           "已拒绝加载全部计划。")
+            return [], "corrupt"
+        if isinstance(data, list):
+            # 无签名的旧文件（本机此前版本 / Bot 侧直接写盘）：只告警
+            # 一次并自动重签后继续用，不误伤合法旧计划。
+            plans = [p for p in data if isinstance(p, dict)]
+            if not _LEGACY_PLANS_WARNED:
+                _LEGACY_PLANS_WARNED = True
+                logger.warning(
+                    "grabber_plans.json 是无签名的旧文件（共 %d 条计划），"
+                    "已自动重签纳入签名保护；请确认文件未被篡改。",
+                    len(plans))
+            try:
+                self._save(plans)
+            except OSError:
+                logger.warning("grabber_plans.json 旧文件自动重签写盘失败，"
+                               "本次仍按旧内容执行，下次加载会再次尝试重签。")
+            return plans, "legacy"
+        if not verify_plans_envelope(data):
+            logger.warning(
+                "grabber_plans.json 验签失败（缺失签名或内容被篡改），"
+                "已拒绝加载全部计划。")
+            return [], "tampered"
+        plans = [p for p in data["plans"] if isinstance(p, dict)]
+        return plans, "ok"
+
+    def _load(self):
+        """读计划文件，返回计划列表；验签失败/损坏/不存在返回 []。"""
+        plans, _status = self._load_with_status()
+        return plans
 
     def _save(self, plans):
-        """把计划列表写回文件（flock + 临时文件 + os.replace + 0600，
-        见 web/security.py atomic_write_json；防并发写丢与权限窗口）。"""
-        atomic_write_json(self._persist_path(), plans)
+        """把计划列表写回文件（带 HMAC 签名的信封；flock + 临时文件
+        + os.replace + 0600，见 web/security.py atomic_write_json；
+        防并发写丢与权限窗口）。"""
+        atomic_write_json(self._persist_path(),
+                          _sign_plans_envelope(plans))
 
     def list(self):
         """全部计划（按添加顺序）。"""
@@ -1120,6 +1273,11 @@ class GrabberPlanRegistry:
             raise ValueError(
                 f"memory_gb 必须在 1-{PLAN_MAX_MEMORY_GB} 之间，"
                 f"收到 {memory_gb}")
+        if extra.get("ssh_keys_file") is not None:
+            # M9：建计划时先校验路径形态与敏感目录（存在性与公钥内容
+            # 留给触发时校验，密钥文件可能在计划创建后才配好）。
+            _validate_plan_ssh_keys_file(extra["ssh_keys_file"],
+                                         require_exists=False)
         plans = self._load()
         # id = the largest numeric suffix among existing plans + 1 (a deleted plan's id is never reused). id 按已有计划的最大数字后缀 +1（删过计划也不会重用 id）。
         max_num = 0
@@ -1214,12 +1372,17 @@ def _plan_grab_params(plan):
 
 
 def _validate_plan_runtime(plan, profile, params):
-    """计划触发时的重校验（S3，2026-01-06 审计）：
+    """计划触发时的重校验（S3，2026-01-06 审计；M9，2026-11-30 审计）：
 
       - profile 必须属于已配置账号（config.PROFILES）；
       - image_id / subnet_id 必须是非占位符的有效 OCID 形状
         （ocid1.image.oc1.. / ocid1.subnet.oc1..，且不是部署占位符
         "ocid1.*.oc1..xxxxxxxx"）；
+      - shape / ocpus / memory_gb 做与 add() 相同的范围校验
+        （只允许 PLAN_SHAPES 里的两个免费形状，ocpus 1-4、
+        memory_gb 1-24GB）——防计划文件被改后按篡改规格建机；
+      - ssh_keys_file 必须是已存在的 .pub 公钥文件且不在系统
+        敏感目录（见 _validate_plan_ssh_keys_file）；
       - 租户归属：image/subnet 的 compartment 归属由 OCI 在实际
         launch 时强制校验（OCI 对不属于该租户的资源返回
         NotAuthorized/NotFound，任务失败且不建机）；本函数做触发前
@@ -1238,6 +1401,42 @@ def _validate_plan_runtime(plan, profile, params):
         if value.endswith("xxxxxxxx") or "xxxxxxxx" in value:
             raise ValueError(
                 f"抢机计划的 {field} 还是部署占位符，未配置真实值")
+    if plan.get("shape") not in PLAN_SHAPES:
+        raise ValueError(
+            f"抢机计划的 shape 无效：{plan.get('shape')!r}"
+            f"（只允许 {', '.join(PLAN_SHAPES)}）")
+    try:
+        ocpus = int(plan.get("ocpus"))
+        memory_gb = int(plan.get("memory_gb"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            "抢机计划的 ocpus / memory_gb 必须是整数") from exc
+    if not 1 <= ocpus <= PLAN_MAX_OCPUS:
+        raise ValueError(
+            f"抢机计划的 ocpus 必须在 1-{PLAN_MAX_OCPUS} 之间，"
+            f"收到 {ocpus}")
+    if not 1 <= memory_gb <= PLAN_MAX_MEMORY_GB:
+        raise ValueError(
+            f"抢机计划的 memory_gb 必须在 1-{PLAN_MAX_MEMORY_GB} 之间，"
+            f"收到 {memory_gb}")
+    _validate_plan_ssh_keys_file(params.get("ssh_keys_file"),
+                                 require_exists=True)
+
+
+def _record_plan_failure(plan_id, message):
+    """计划触发被拒时在任务列表里记一条 failed 任务（M9）。
+
+    验签失败 / 触发校验失败都没有抢机任务可记；单独建一条
+    plan 任务标 failed，让面板上看得到“计划被拦住了”，而不是
+    静默跳过。写盘失败只记日志，不让调度器线程崩掉。
+    """
+    try:
+        task_id = TASKS.create("plan", detail=message)
+        TASKS.append_log(task_id, message)
+        TASKS.set_status(task_id, "failed")
+    except Exception as exc:  # noqa: BLE001 - 记失败任务本身不能崩调度器
+        logger.warning("抢机计划 %s 的失败任务记录写盘失败：%s",
+                       plan_id, type(exc).__name__)
 
 
 def _run_plan_job(plan_id):
@@ -1248,8 +1447,17 @@ def _run_plan_job(plan_id):
     体系外：这里没有任务可记，打印到标准输出供 systemd 日志查看。
     触发前重校验 profile / image_id / subnet_id（见
     _validate_plan_runtime），不通过不启动抢机。
+    M9：计划文件验签失败时拒绝执行并记一条 failed 任务（不静默跳过）。
     """
-    plan = PLANS.get(plan_id)
+    plans, status = PLANS._load_with_status()
+    if status == "tampered":
+        message = ("抢机计划文件验签失败（缺失签名或内容被篡改），"
+                   f"已拒绝执行计划 {plan_id}。")
+        logger.warning(message)
+        print(message)
+        _record_plan_failure(plan_id, message)
+        return
+    plan = next((p for p in plans if p.get("id") == plan_id), None)
     if plan is None or not plan.get("enabled"):
         return
     marker = f"抢机计划 {plan_id}"

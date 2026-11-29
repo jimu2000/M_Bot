@@ -122,9 +122,21 @@ _CLI_VALUE_FLAGS = frozenset({
 })
 _CLI_BOOL_FLAGS = frozenset({
     "--all", "--assign-ipv6", "--debug", "--empty", "--force", "--help",
-    "--json", "--no-block", "--no-check-certificate", "--no-retry",
+    "--json", "--no-block", "--no-retry",
     "--raw-output", "--renew", "--version",
 })
+# --no-check-certificate 已从白名单删除（2026-11-30 审计 M16）：
+# 它会关闭 OCI CLI 的 TLS 证书校验，中间人可直接顶替 API 端点。
+# 确有调试需要时走下面的显式环境变量开关，默认关闭。
+
+
+def _insecure_oci_tls_allowed():
+    """是否显式允许 OCI CLI 不校验 TLS 证书（仅调试用）。
+
+    环境变量 MBOT_ALLOW_INSECURE_OCI_TLS=1 才放行，其余值一律不放行；
+    开启时 _validate_cli_args 记一条告警日志（审计留痕）。
+    """
+    return os.environ.get("MBOT_ALLOW_INSECURE_OCI_TLS") == "1"
 
 
 def _validate_cli_args(args):
@@ -134,6 +146,8 @@ def _validate_cli_args(args):
     flag 后面跟的值不得以 "-" 开头；"--flag=value" 形式里等号后的值
     同样不得以 "-" 开头。不合规时抛 ValueError（调用方不应把用户输入
     未校验就拼进 CLI 参数）。
+    --no-check-certificate 不在白名单里（M16）：只有环境变量
+    MBOT_ALLOW_INSECURE_OCI_TLS=1 显式开启时才放行，且记告警日志。
     """
     items = list(args or [])
     if not items:
@@ -145,6 +159,17 @@ def _validate_cli_args(args):
             raise ValueError(f"OCI CLI 参数非法：{arg!r}")
         if arg.startswith("-"):
             name, eq, val = arg.partition("=")
+            if name == "--no-check-certificate":
+                if not _insecure_oci_tls_allowed():
+                    raise ValueError(
+                        "--no-check-certificate 已禁用（关闭 TLS 证书"
+                        "校验，中间人可顶替 API 端点）；确需调试时设"
+                        "环境变量 MBOT_ALLOW_INSECURE_OCI_TLS=1")
+                logger.warning(
+                    "MBOT_ALLOW_INSECURE_OCI_TLS=1：OCI CLI 将不校验"
+                    " TLS 证书（仅调试用，生产环境请关闭）")
+                i += 1
+                continue
             if name not in _CLI_VALUE_FLAGS and name not in _CLI_BOOL_FLAGS:
                 raise ValueError(f"不允许的 OCI CLI 参数：{arg!r}")
             if eq and val.startswith("-"):

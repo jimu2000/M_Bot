@@ -50,6 +50,7 @@ profile 与 region 通过查询参数传（如 ?profile=ACCOUNT2&region=us-sanjo
 """
 
 import logging
+import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -90,6 +91,7 @@ from oci.network import (
     change_public_ip,
     create_ipv6,
     delete_ipv6,
+    ensure_ipv6_for_instance,
     get_primary_vnic,
     get_public_ip,
     list_ipv6_for_vnic,
@@ -116,6 +118,12 @@ from tgbot.os_version import (
 )
 from tgbot.instance_credentials import (
     delete_credential, get_root_password, save_credential)
+from tgbot.ipv6_toggle import (
+    IPv6ToggleError,
+    disable_ipv6,
+    enable_ipv6,
+    probe_ipv6_disabled,
+)
 from tgbot.handlers_client import (
     RemoteCommandError,
     put_remote_file,
@@ -349,6 +357,7 @@ def _detail_extras(cli, compartment_id, instance_id, availability_domain):
     不影响详情主体的返回。IPv6 无地址时为空列表（与“查不到”区分）。
     """
     extras = {"private_ip": None, "ipv6_addresses": None,
+              "ipv6_disabled": None,
               "boot_volume_size_gbs": None, "boot_volume_id": None,
               "boot_volume_vpus_per_gb": None, "boot_volume_state": None,
               "boot_volume_attachment_state": None}
@@ -581,7 +590,11 @@ def cpu_models(username: str = Depends(get_current_user)):
     （原来带 refresh=1 的全量重拉要再跑一遍 OCI 查询，3–5 秒）。
     返回 {instance_id: model}，无缓存的实例不在其中，前端按
     “未检测”显示。缓存是按实例 OCID 存的全局文件，与账号无关。
+    L3（2026-11-30 第五份审计）：演示模式返回模拟数据，不读
+    真实缓存文件（否则泄露真实实例 OCID 与 CPU 型号）。
     """
+    if demo_data.is_demo():
+        return {"ok": True, "cpu_models": demo_data.demo_cpu_models()}
     models = load_cpu_models()
     return {"ok": True,
             "cpu_models": {iid: (entry or {}).get("model")
@@ -628,11 +641,26 @@ def detail(instance_id: str,
             os_version = get_os_version(instance_id,
                                         host_for_ip(public_ip),
                                         run_remote_command)
+    # ipv6_disabled: only meaningful when the cloud has assigned an IPv6
+    # address and the instance is RUNNING (a stopped instance cannot be
+    # SSH-probed; probing it would only burn connect timeouts).
+    # ipv6_disabled：云上有地址且实例运行中时才有意义（停机实例 SSH
+    # 不通，探查只会白白等连接超时）。
+    if (detail_data.get("lifecycle-state") == "RUNNING"
+            and extras.get("ipv6_addresses") and public_ip):
+        password = _instance_root_password(instance_id)
+        if password:
+            try:
+                runner = _instance_ssh_runner(public_ip, password)
+                extras["ipv6_disabled"] = probe_ipv6_disabled(runner)
+            except Exception:  # noqa: BLE001 - 探查失败不影响详情
+                extras["ipv6_disabled"] = None
     return {"ok": True, "instance": detail_data, "public_ip": public_ip,
             "cpu_model": cpu_model,
             "os_version": os_version,
             "private_ip": extras["private_ip"],
             "ipv6_addresses": extras["ipv6_addresses"],
+            "ipv6_disabled": extras.get("ipv6_disabled"),
             "boot_volume_size_gbs": extras["boot_volume_size_gbs"],
             "boot_volume_id": extras["boot_volume_id"],
             "boot_volume_vpus_per_gb": extras["boot_volume_vpus_per_gb"],
@@ -918,6 +946,107 @@ def change_ip(instance_id: str,
             "old_ip": old_ip, "new_ip": new_ip}
 
 
+# ================= IPv6 系统内开关（暂时关闭 / 开启） =================
+# Cloud assignment is untouched: these endpoints only flip the guest's
+# runtime sysctl (or /proc fallback). 云上分配不动：这两个接口只改
+# 实例内的运行时 sysctl（或 /proc 回退）。
+
+def _instance_root_password(instance_id):
+    """取一台实例的 root 密码：凭据库优先，固定密码兜底。
+
+    密码只在服务端内存里用，绝不返回前端、不记日志。
+    """
+    password = ""
+    try:
+        password = get_root_password(instance_id) or ""
+    except Exception:
+        password = ""
+    if not password:
+        password = os.environ.get("MBOT_FIXED_ROOT_PASSWORD", "").strip()
+    return password
+
+
+def _ssh_exec_password(host, password, command, timeout=30):
+    """用 root 密码 SSH 进实例执行一条命令，返回 (exit_code, stdout, stderr)。
+
+    主机密钥用 web/ssh.py 的 ConfirmingHostKeyPolicy（未知密钥不自动
+    信任，抛错让用户先在 Web SSH 里确认指纹；绝不用 AutoAddPolicy）。
+    端口先试 14422（DD / 加固脚本改的端口），再试 22（OCI 默认），
+    与一键 SSH（/api/ssh/connect-instance）同款顺序。失败抛
+    IPv6ToggleError（原因可直接返回前端，不含堆栈、不含密码）。
+    """
+    import paramiko
+
+    from web.ssh import (
+        ConfirmingHostKeyPolicy,
+        HostKeyChangedError,
+        UnknownHostKeyError,
+    )
+    from web.ssh import INSTANCE_SSH_PORTS
+    from web.security import sanitize_error_text
+
+    last_error = None
+    auth_failed = False
+    for port in INSTANCE_SSH_PORTS:
+        client = paramiko.SSHClient()
+        try:
+            try:
+                from web.ssh import KNOWN_HOSTS_PATH
+                if KNOWN_HOSTS_PATH.exists():
+                    client.load_host_keys(str(KNOWN_HOSTS_PATH))
+            except Exception:
+                pass
+            client.set_missing_host_key_policy(
+                ConfirmingHostKeyPolicy(host, port))
+            client.connect(hostname=host, port=port, username="root",
+                           password=password, timeout=timeout,
+                           banner_timeout=timeout, look_for_keys=False,
+                           allow_agent=False)
+            try:
+                _stdin, stdout, stderr = client.exec_command(
+                    command, timeout=timeout)
+                try:
+                    exit_code = stdout.channel.recv_exit_status()
+                except Exception:
+                    exit_code = 0
+                out = stdout.read()
+                err = stderr.read()
+                return (exit_code,
+                        out.decode("utf-8", errors="replace")
+                        if isinstance(out, bytes) else str(out),
+                        err.decode("utf-8", errors="replace")
+                        if isinstance(err, bytes) else str(err))
+            finally:
+                try:
+                    client.close()
+                except Exception:
+                    pass
+        except (UnknownHostKeyError, HostKeyChangedError) as exc:
+            raise IPv6ToggleError(
+                f"主机密钥未确认（{sanitize_error_text(str(exc))}），"
+                "请先在 Web SSH 里确认该实例的主机密钥指纹后再试")
+        except paramiko.AuthenticationException:
+            auth_failed = True
+            last_error = "SSH 认证失败：root 密码不正确"
+        except (paramiko.SSHException, OSError) as exc:
+            last_error = f"SSH 连接失败：{sanitize_error_text(str(exc))}"
+        finally:
+            try:
+                client.close()
+            except Exception:
+                pass
+    if auth_failed:
+        raise IPv6ToggleError(last_error or "SSH 认证失败")
+    raise IPv6ToggleError(last_error or "SSH 连接失败")
+
+
+def _instance_ssh_runner(public_ip, password):
+    """给 tgbot.ipv6_toggle 用的命令执行器：run_command(cmd) 闭包。"""
+    def _run(command):
+        return _ssh_exec_password(public_ip, password, command)
+    return _run
+
+
 @router.post("/api/instances/{instance_id}/ipv6")
 def add_ipv6(instance_id: str,
              profile: str = Query(default=None),
@@ -982,6 +1111,94 @@ def delete_all_ipv6(instance_id: str,
         return oci_error_response(exc)
     clear_instance_list_cache(profile or config.DEFAULT_PROFILE)
     return {"ok": True, "instance_id": instance_id, "deleted": deleted}
+
+
+@router.post("/api/instances/{instance_id}/ipv6/disable")
+def disable_instance_ipv6(instance_id: str,
+                          profile: str = Query(default=None),
+                          region: str = Query(default=None),
+                          username: str = Depends(get_current_user)):
+    """系统内暂时关闭 IPv6（不删云上地址，重启后恢复）。
+
+    SSH 进实例跑运行时 sysctl（all+default disable_ipv6=1，不写
+    /etc/sysctl.conf；sysctl 缺失时回退写 /proc，见
+    tgbot/ipv6_toggle.py），执行后校验读回 1。云上的 IPv6 分配
+    原样保留。没存 root 密码时 400；SSH 连不上时 502 返回原因，
+    不透堆栈。
+    """
+    if demo_data.is_demo():
+        # Demo mode: fake success, nothing really disabled.
+        # 演示模式：假成功，不真实执行。
+        return demo_data.fake_success(
+            "暂时关闭 IPv6",
+            instance_id=instance_id, disabled=True)
+    try:
+        cli, _compartment_id = resolve_profile(profile, region)
+        public_ip = _safe_public_ip(cli, instance_id)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    except OCIError as exc:
+        return oci_error_response(exc)
+    if not public_ip:
+        return error_response("实例暂无公网 IP，无法直连 SSH",
+                              status_code=502)
+    password = _instance_root_password(instance_id)
+    if not password:
+        return error_response("需先保存 root 密码才能直连 SSH",
+                              status_code=400)
+    try:
+        disable_ipv6(_instance_ssh_runner(public_ip, password))
+    except IPv6ToggleError as exc:
+        return error_response(str(exc), status_code=502)
+    clear_instance_list_cache(profile or config.DEFAULT_PROFILE)
+    return {"ok": True, "instance_id": instance_id, "disabled": True}
+
+
+@router.post("/api/instances/{instance_id}/ipv6/enable")
+def enable_instance_ipv6(instance_id: str,
+                         profile: str = Query(default=None),
+                         region: str = Query(default=None),
+                         username: str = Depends(get_current_user)):
+    """系统内开启 IPv6。
+
+    云上无地址时先走 ensure_ipv6_for_instance（与“附加 IPv6”同款：
+    查主 VNIC 已有地址直接用，没有则分配一个）；再 SSH 跑运行时
+    sysctl（all+default disable_ipv6=0；sysctl 缺失时回退写 /proc），
+    轮询等待 global 地址出现后返回地址。超时未出现时 502 如实返回，
+    不重启任何发行版的网络服务。
+    """
+    if demo_data.is_demo():
+        # Demo mode: fake success with a fake documentation-range IPv6.
+        # 演示模式：假成功，返回一个假的文档段 IPv6。
+        return demo_data.fake_success(
+            "开启 IPv6",
+            instance_id=instance_id, ipv6="2001:db8::99")
+    try:
+        cli, compartment_id = resolve_profile(profile, region)
+        public_ip = _safe_public_ip(cli, instance_id)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    except OCIError as exc:
+        return oci_error_response(exc)
+    if not public_ip:
+        return error_response("实例暂无公网 IP，无法直连 SSH",
+                              status_code=502)
+    password = _instance_root_password(instance_id)
+    if not password:
+        return error_response("需先保存 root 密码才能直连 SSH",
+                              status_code=400)
+    report = ensure_ipv6_for_instance(cli, instance_id,
+                                      compartment_id=compartment_id)
+    if not report.get("ok"):
+        return error_response(report.get("error") or "分配 IPv6 失败",
+                              status_code=502)
+    try:
+        address = enable_ipv6(_instance_ssh_runner(public_ip, password))
+    except IPv6ToggleError as exc:
+        return error_response(str(exc), status_code=502)
+    clear_instance_list_cache(profile or config.DEFAULT_PROFILE)
+    return {"ok": True, "instance_id": instance_id, "ipv6": address,
+            "created": bool(report.get("created"))}
 
 
 @router.post("/api/instances/{instance_id}/resize")

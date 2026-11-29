@@ -10,7 +10,11 @@ vnstat / ip -s link 双保险统计 + 公网IP与地理位置解析 + 阶梯预�
 依赖：vnstat、python3、curl、openssl、iptables（阻断模式）、iproute2（限速模式）
 推送：Bark 加密推送（AES-256-CBC，每次随机 IV），需在 Bark App 里设置加密 Key
 
-SSH 端口自动识别（sshd 实际监听端口 > sshd_config > 22），不用手填；
+阻断模式只认 iptables：无 iptables 的机器上熔断拒绝生效（fail-closed，
+记日志、不写熔断状态、不谎报已熔断），不静默假装——见 ensure_chain /
+trip_circuit_breaker。nft 原生后端暂无（见回报缺口清单）。
+
+SSH 端口自动识别（sshd 实际监听端口 > sshd -T > sshd_config/drop-in > 22），不用手填；
 Bark 配置从环境变量或 /root/.traffic_guard_bark 读，不写进这个文件。
 
 用法（M_Bot 菜单 19 一键安装/关闭；也可以手动跑）：
@@ -22,10 +26,12 @@ Bark 配置从环境变量或 /root/.traffic_guard_bark 读，不写进这个文
 """
 import sys
 import os
+import glob
 import ipaddress
 import json
 import base64
 import secrets
+import shutil
 import socket
 import string
 import subprocess
@@ -163,11 +169,36 @@ def get_active_iface() -> str:
 IFACE = get_active_iface()
 
 
+def _read_sshd_port_files():
+    """从 sshd 配置文件读 Port：drop-in 优先，再读主文件。
+
+    Debian/Ubuntu 的主配置顶部 Include sshd_config.d/*.conf，先出现
+    的 Port 生效，所以 drop-in 优先；主文件常把 Port 注释掉（Ubuntu
+    24.04 默认就是注释的），只读主文件会漏。返回端口 int 或 None。
+    """
+    paths = sorted(glob.glob("/etc/ssh/sshd_config.d/*.conf"))
+    paths.append("/etc/ssh/sshd_config")
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if line.lower().startswith("port "):
+                        port = line.split()[1]
+                        if port.isdigit():
+                            return int(port)
+        except OSError:
+            continue
+    return None
+
+
 def detect_ssh_port():
-    """SSH 端口自动识别：sshd 实际监听端口 > sshd_config > 22。
+    """SSH 端口自动识别：sshd 实际监听端口 > sshd -T > 配置文件 > 22。
 
     阻断模式靠它放行 SSH 逃生门，填错了熔断后连不上，所以每次
     熔断时现查，不写死（用户要求 2026-01-01：不要写死 22/14422）。
+    sshd -T 是权威来源（含 drop-in 与默认值）；只读主文件在
+    Ubuntu/Debian 上会漏（Port 常在 drop-in 里或被注释掉）。
     """
     rc, out, _ = run_cmd_argv(["ss", "-tlnp"])
     if rc == 0 and out:
@@ -180,16 +211,16 @@ def detect_ssh_port():
                 port = parts[3].rsplit(":", 1)[1]
                 if port.isdigit():
                     return int(port)
-    try:
-        with open("/etc/ssh/sshd_config", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if line.startswith("Port "):
-                    port = line.split()[1]
-                    if port.isdigit():
-                        return int(port)
-    except OSError:
-        pass
+    rc, out, _ = run_cmd_argv(["sshd", "-T"])
+    if rc == 0 and out:
+        for line in out.splitlines():
+            parts = line.split()
+            if (len(parts) >= 2 and parts[0].lower() == "port"
+                    and parts[1].isdigit()):
+                return int(parts[1])
+    port = _read_sshd_port_files()
+    if port is not None:
+        return port
     return 22
 
 
@@ -203,36 +234,48 @@ def get_ip_and_geo() -> tuple:
     """
     ip_info = "获取失败"
     geo_result = "未知地区"
+    # 每个 URL 先试 -4（IPv4 优先），失败再不带 -4 试一次：纯 IPv6 主机
+    # （如 srv28164）上 -4 必失败，以前直接判“获取失败”，连地理位置
+    # 也拿不到；不带 -4 时 curl 自动选协议族，v6-only 也能通。
     for url in ("https://api.ipify.org", "https://ip.sb"):
-        rc, out, _ = run_cmd_argv(
-            ["curl", "-4", "-fsS", "--max-time", "3", url])
-        if rc == 0 and out:
-            candidate = out.strip()
-            try:
-                ipaddress.ip_address(candidate)
-            except ValueError:
-                continue
-            ip_info = candidate
+        for fam in (["-4"], []):
+            rc, out, _ = run_cmd_argv(
+                ["curl"] + fam + ["-fsS", "--max-time", "3", url])
+            if rc == 0 and out:
+                candidate = out.strip()
+                try:
+                    ipaddress.ip_address(candidate)
+                except ValueError:
+                    continue
+                ip_info = candidate
+                break
+        if ip_info != "获取失败":
             break
     if ip_info != "获取失败":
         for url in (f"https://api.ip.sb/geoip/{ip_info}",
                     f"https://ipwho.is/{ip_info}"):
-            rc, out, _ = run_cmd_argv(
-                ["curl", "-4", "-fsS", "--max-time", "3", url])
-            if rc != 0 or not out:
-                continue
-            try:
-                data = json.loads(out)
-            except Exception:
-                continue
-            if data.get("success") is False:
-                continue
-            city = data.get("city")
-            country = data.get("country")
-            if city or country:
-                geo_result = city or country or "未知地区"
-                if country and city and country != city:
-                    geo_result = f"{country} {city}"
+            # 同上：-4 失败时不带 -4 再试（纯 IPv6 主机）。
+            got = False
+            for fam in (["-4"], []):
+                rc, out, _ = run_cmd_argv(
+                    ["curl"] + fam + ["-fsS", "--max-time", "3", url])
+                if rc != 0 or not out:
+                    continue
+                try:
+                    data = json.loads(out)
+                except Exception:
+                    continue
+                if data.get("success") is False:
+                    continue
+                city = data.get("city")
+                country = data.get("country")
+                if city or country:
+                    geo_result = city or country or "未知地区"
+                    if country and city and country != city:
+                        geo_result = f"{country} {city}"
+                    got = True
+                    break
+            if got:
                 break
     return ip_info, geo_result
 
@@ -352,19 +395,43 @@ def get_monthly_rx_tx_gb() -> tuple:
 
 # ==================== 模式 0：阻断断网（iptables 熔断） ====================
 
+def firewall_backend():
+    """熔断后端：iptables 可用返回 "iptables"，否则返回 None。
+
+    只做存在性判断（status 展示用）；真正能不能下规则以
+    ensure_chain/ensure_chain6 的返回码为准。
+    """
+    return "iptables" if shutil.which("iptables") else None
+
+
 def ensure_chain():
+    """建 TRAFFIC_GUARD 链并挂到 OUTPUT，返回链是否可用。
+
+    iptables 不存在（命令返回 127）或建链/挂链失败时返回 False：
+    调用方 fail-closed，不下 DROP、不写熔断状态、不谎报已熔断。
+    以前这里忽略返回值，无 iptables 的机器上 check 每 10 分钟
+    触发一次 trip、每次都先发 Bark 再静默失败，等于持续误报。
+    """
     run_cmd_argv(["iptables", "-N", "TRAFFIC_GUARD"])
     rc, _, _ = run_cmd_argv(["iptables", "-C", "OUTPUT", "-j", "TRAFFIC_GUARD"])
-    if rc != 0:
-        run_cmd_argv(["iptables", "-I", "OUTPUT", "1", "-j", "TRAFFIC_GUARD"])
+    if rc == 0:
+        return True
+    rc, _, _ = run_cmd_argv(["iptables", "-I", "OUTPUT", "1", "-j", "TRAFFIC_GUARD"])
+    return rc == 0
 
 
 def ensure_chain6():
-    """IPv6 同款熔断链（ip6tables；无 IPv6 时命令失败也不阻断）。"""
+    """IPv6 同款熔断链（ip6tables；无 IPv6 时命令失败也不阻断）。
+
+    返回链是否可用（同 ensure_chain；v6 失败只影响 v6 熔断，
+    调用方记警告、v4 照常熔断）。
+    """
     run_cmd_argv(["ip6tables", "-N", "TRAFFIC_GUARD"])
     rc, _, _ = run_cmd_argv(["ip6tables", "-C", "OUTPUT", "-j", "TRAFFIC_GUARD"])
-    if rc != 0:
-        run_cmd_argv(["ip6tables", "-I", "OUTPUT", "1", "-j", "TRAFFIC_GUARD"])
+    if rc == 0:
+        return True
+    rc, _, _ = run_cmd_argv(["ip6tables", "-I", "OUTPUT", "1", "-j", "TRAFFIC_GUARD"])
+    return rc == 0
 
 
 def _chain_last_rule(cmd_base):
@@ -423,9 +490,18 @@ def trip_circuit_breaker(reason: str):
     顺序：先发 Bark 再下 DROP（DROP 后 api.day.app 也可能被挡，虽然
     下面显式放行其解析 IP，但 DNS 解析本身可能已断，所以告警先发）。
     熔断链显式放行 api.day.app:443（Bark 推送通道不断）。
+    无 iptables 时返回 False、拒绝熔断（见 ensure_chain）；v6 链
+    建失败时只记警告、v4 照常熔断（无 IPv6 的机器常见）。
     """
-    ensure_chain()
-    ensure_chain6()
+    v4_ok = ensure_chain()
+    v6_ok = ensure_chain6()
+    if not v4_ok:
+        log_msg("iptables 不可用（未安装或建链失败），熔断未生效；"
+                "请先装 iptables（Debian/Ubuntu：apt-get install -y "
+                "iptables），或把超限模式改成限速（OVER_LIMIT_MODE=1）。")
+        return False
+    if not v6_ok:
+        log_msg("警告：ip6tables 不可用，IPv6 熔断未生效，仅 v4 已熔断。")
     ssh_port = detect_ssh_port()
     ip_info, geo_result = get_ip_and_geo()
     log_msg(f"触发流量看门狗紧急熔断！网卡: {IFACE}，IP: {ip_info}，原因: {reason}")
@@ -484,6 +560,7 @@ def trip_circuit_breaker(reason: str):
     except OSError:
         pass
     log_msg("熔断生效：外网出站已切断（v4+v6），自定义 SSH 端口保持正常。")
+    return True
 
 
 def reset_circuit_breaker():
@@ -543,7 +620,9 @@ def reset_rate_limit():
 # ==================== 主检查逻辑 ====================
 
 def check_traffic():
-    ensure_chain()
+    # v4 链不可用时不触发 trip（trip 里也会拒绝，但这里先拦，避免
+    # 每 10 分钟重复记“已超限”却无动作；v6 链失败不拦，v4 照常熔断）。
+    chain_ok = ensure_chain()
     ensure_chain6()
     monthly_tx_bytes = get_monthly_tx_bytes()
     monthly_tx_gb = monthly_tx_bytes / (1024 ** 3)
@@ -561,7 +640,10 @@ def check_traffic():
 
     if monthly_tx_gb >= MONTHLY_LIMIT_GB:
         if OVER_LIMIT_MODE == 0:
-            if not is_circuit_broken() and not is_circuit_broken_v6():
+            if not chain_ok:
+                log_msg("流量已超限，但 iptables 链不可用，无法熔断；"
+                        "请装 iptables 后再试（或改限速模式）。")
+            elif not is_circuit_broken() and not is_circuit_broken_v6():
                 trip_circuit_breaker(
                     f"当月累计出站已达 {monthly_tx_gb:.2f} GB（硬顶阈值 {MONTHLY_LIMIT_GB} GB）")
         else:
@@ -598,6 +680,7 @@ def show_status():
     print(f"当前统计出站流量: {get_monthly_tx_bytes() / (1024**3):.3f} GB")
     print(f"月流量硬顶: {MONTHLY_LIMIT_GB} GB")
     print(f"超限处理模式: {mode_name}")
+    print(f"熔断后端: {firewall_backend() or '无（iptables 未安装，熔断不可用）'}")
     print(f"熔断器状态: {'已熔断断网' if is_circuit_broken() else '未熔断'}")
     print(f"IPv6 熔断状态: {'已熔断断网' if is_circuit_broken_v6() else '未熔断'}")
     print(f"数据源健康: {'正常' if VNSTAT_HEALTH['ok'] else '异常（' + VNSTAT_HEALTH['detail'] + '）'}")

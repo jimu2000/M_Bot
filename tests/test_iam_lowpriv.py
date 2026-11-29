@@ -173,14 +173,33 @@ class CapabilityTestCase(unittest.TestCase):
         self.assertEqual(cap.source, "protected_list")
 
     def test_bootstrap_empty_list_is_admin(self):
+        # v2.27.2 H1：空名单不再默认放行，只有显式 bootstrap 开关
+        # MBOT_PROTECTED_ADMINS_BOOTSTRAP=1 才暂按管理员处理。
         tmp, env = _env_with(set(), {})
         env.start()
         self.addCleanup(env.stop)
         self.addCleanup(tmp.cleanup)
-        cap = detect_profile_capability(_FakeCli(), FAKE_TENANCY,
-                                        caller_ocid=IAM_ADMIN)
+        with patch.dict(os.environ,
+                        {"MBOT_PROTECTED_ADMINS_BOOTSTRAP": "1"}):
+            cap = detect_profile_capability(_FakeCli(), FAKE_TENANCY,
+                                            caller_ocid=IAM_ADMIN)
         self.assertTrue(cap.is_admin_profile)
         self.assertEqual(cap.source, "bootstrap")
+
+    def test_empty_list_without_bootstrap_is_low_priv(self):
+        # v2.27.2 H1 回归：名单为空且未开 bootstrap 开关时，
+        # detect 一律按低权处理（fail-closed）。
+        tmp, env = _env_with(set(), {})
+        env.start()
+        self.addCleanup(env.stop)
+        self.addCleanup(tmp.cleanup)
+        with patch.dict(os.environ):
+            os.environ.pop("MBOT_PROTECTED_ADMINS_BOOTSTRAP", None)
+            cap = detect_profile_capability(_FakeCli(), FAKE_TENANCY,
+                                            caller_ocid=IAM_ADMIN)
+        self.assertFalse(cap.is_admin_profile)
+        self.assertFalse(cap.can_manage_users)
+        self.assertFalse(cap.capability_known)
 
     def test_admin_group_member_is_admin(self):
         cli = self._cli_with_groups(IAM_ADMIN, ["Administrators"])
@@ -204,10 +223,11 @@ class CapabilityTestCase(unittest.TestCase):
                                         caller_ocid=READONLY)
         self.assertFalse(cap.is_admin_profile)
         self.assertTrue(cap.can_read_billing)
-        # list_users 探测成功（mock 返回列表）-> can_manage_users 为真
-        # 是因为 mock 的 sdk_list_users 不拒绝；真实低权账单账号调
-        # list_users 会被 OCI 拒绝，见下一个测试。
-        self.assertTrue(cap.can_manage_users)
+        # v2.27.2 L14：list_users 探测成功（mock 返回列表）只证明
+        # 可读，不再直接给 can_manage_users；账单只读组没有管用户
+        # 的组身份，所以 can_manage_users 为 False。
+        self.assertTrue(cap.can_list_users)
+        self.assertFalse(cap.can_manage_users)
 
     def test_probe_failure_is_low_priv_fail_closed(self):
         cli = _FakeCli()
@@ -396,7 +416,15 @@ class CoreSecondLayerTestCase(unittest.TestCase):
     def test_iam_admin_can_manage_ordinary_not_protected(self):
         from oci.iam import delete_user, update_user
         cli = _FakeCli()
-        delete_user(cli, ORDINARY, caller_ocid=IAM_ADMIN)
+        # M1：delete_user() 内部做删前核实与最后管理员检查，须给
+        # tenancy_id 并让 fake CLI 返回目标用户与 Administrators
+        # 组成员（目标不是最后一名管理员）。
+        cli.users = [{"id": ORDINARY, "name": "alice"}]
+        cli.groups = [{"id": FAKE_ADMIN_GROUP, "name": "Administrators"}]
+        cli.group_users = {FAKE_ADMIN_GROUP: [
+            {"user-id": ORDINARY}, {"user-id": IAM_ADMIN}]}
+        delete_user(cli, ORDINARY, caller_ocid=IAM_ADMIN,
+                    tenancy_id=FAKE_TENANCY)
         self.assertEqual(cli.run_calls, [
             ["iam", "user", "delete", "--user-id", ORDINARY, "--force"]])
         update_user(cli, ORDINARY, description="x", caller_ocid=IAM_ADMIN)
@@ -582,8 +610,14 @@ class LowPrivWebTestCase(unittest.TestCase):
         self.assertTrue(data["can_manage_users"])
         self.assertTrue(data["can_read_billing"])
         self.assertNotIn(PROTECTED, resp.text)
-        # IAM 低权管理员：不是管理员 profile，但 list_users 探测成功
-        # 说明能管普通用户。
+        # IAM 低权管理员：不是管理员 profile；v2.27.2 L14：list 成功
+        # 不再直接给 can_manage_users，这里把调用方放进
+        # MBOT_User_Managers 组（真实管用户账号建时就会进这个组），
+        # 能力才算能管普通用户。
+        self.cli.sdk_list_groups.return_value = [
+            {"id": FAKE_USERMGR_GROUP, "name": "MBOT_User_Managers"}]
+        self.cli.sdk_list_group_users.return_value = [
+            {"user-id": IAM_ADMIN}]
         self.caller = IAM_ADMIN
         resp = self.client.get("/api/iam/capability?profile=DEFAULT")
         self.assertEqual(resp.status_code, 200)
@@ -599,7 +633,12 @@ class LowPrivWebTestCase(unittest.TestCase):
             f"/api/iam/users/{ORDINARY}",
             json={"profile": "DEFAULT", "description": "new"})
         self.assertEqual(resp.status_code, 400)
-        # IAM 低权管理员可以改普通用户。
+        # IAM 低权管理员可以改普通用户（v2.27.2 L14：须在
+        # MBOT_User_Managers 组里，list 成功本身不够）。
+        self.cli.sdk_list_groups.return_value = [
+            {"id": FAKE_USERMGR_GROUP, "name": "MBOT_User_Managers"}]
+        self.cli.sdk_list_group_users.return_value = [
+            {"user-id": IAM_ADMIN}]
         self.caller = IAM_ADMIN
         with patch.object(self.iam_routes, "update_user",
                           return_value={"id": ORDINARY,
@@ -618,7 +657,12 @@ class LowPrivWebTestCase(unittest.TestCase):
                   "group_name": "Administrators"})
         self.assertEqual(resp.status_code, 400)
         self.assertIn("Administrators", resp.json()["error"])
-        # 普通组可以。
+        # 普通组可以（v2.27.2 L14：调用方须在 MBOT_User_Managers
+        # 组里才算能管用户，这里把 mock 组配好）。
+        self.cli.sdk_list_groups.return_value = [
+            {"id": FAKE_USERMGR_GROUP, "name": "MBOT_User_Managers"}]
+        self.cli.sdk_list_group_users.return_value = [
+            {"user-id": IAM_ADMIN}]
         with patch.object(self.iam_routes, "add_user_to_group",
                           return_value=None) as mock_add:
             resp = self.client.post(

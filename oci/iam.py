@@ -405,16 +405,24 @@ def update_user(cli, user_id, description=None, email=None,
 
 
 def delete_user(cli, user_id, protected_ocids=None, caller_ocid=None,
-                profile=None, roles=None):
+                profile=None, roles=None, tenancy_id=None):
     """删除 IAM 用户（oci iam user delete --user-id <OCID> --force）。
 
     不可逆：删除用户会同时删除它的全部 API 密钥与 MFA 设备。
-    调用方必须先二次确认，并禁止删除机器人当前正在用的 API 用户，
-    还要先调 is_last_admin() 确认目标不是租户最后一个管理员
-    （OCI 本身不拦删最后一个管理员，删了租户就没人能管了；
-    is_last_admin 查询失败时抛错，调用方必须拒绝删除，见
-    is_last_admin 的 fail-closed 说明），删前还要用
-    verify_user_exists_for_delete() 重新从 OCI 查目标用户。
+    调用方必须先二次确认，并禁止删除机器人当前正在用的 API 用户。
+
+    删前核实（M1，2026-11-30 审计跟进）：本函数自己做，不再只
+    靠调用方——
+      - tenancy_id 没传时按 profile 解析（get_profile_tenancy_id）；
+        两者都没有、解析不到时直接拒绝删除（fail-closed：没有租户
+        就没法核实目标与管理员状态）；
+      - verify_user_exists_for_delete()：删前重新从 OCI 查目标用户，
+        查不到 / 目标不存在时拒绝；
+      - is_last_admin()：目标是租户最后一个管理员时拒绝；查询失败
+        时抛错，调用方必须拒绝删除（见 is_last_admin 的 fail-closed
+        说明）。
+    调用方（Web / Bot）保留各自的删前检查作为纵深防御，本函数
+    是最后一道、不可绕过的检查：任何直接/新增调用方都过同一关。
     保护（P0）：目标是受保护账号时直接拒绝（只按 OCID 判断，
     同名的新用户不受影响）。
     第二道校验（P0）：先走 authorize_iam_action（动作 delete_user），
@@ -426,6 +434,20 @@ def delete_user(cli, user_id, protected_ocids=None, caller_ocid=None,
     _authorize_core(caller_ocid, ACTION_DELETE_USER, user_id, profile,
                     protected_ocids=protected_ocids, roles=roles)
     _guard_target_not_protected(user_id, protected_ocids)
+    resolved_tenancy = tenancy_id
+    if not resolved_tenancy and profile:
+        resolved_tenancy = get_profile_tenancy_id(profile)
+    if not resolved_tenancy:
+        raise RuntimeError(
+            "无法确认租户，删除已被拒绝：delete_user 需要 tenancy_id"
+            "（或能解析出 tenancy 的 profile），没有租户就没法做删前"
+            "核实与最后管理员检查。")
+    verify_user_exists_for_delete(cli, resolved_tenancy, user_id)
+    if is_last_admin(cli, resolved_tenancy, user_id):
+        raise RuntimeError(
+            "不能删除该用户：它是租户里最后一个管理员"
+            "（Administrators 组只剩它一人），删了整个租户就没人能管了。"
+            "请先把另一个用户加进 Administrators 组，再删除它。")
     return cli.run(["iam", "user", "delete",
                     "--user-id", user_id, "--force"])
 
@@ -438,25 +460,33 @@ def list_api_keys(cli, user_id, caller_ocid=None, protected_ocids=None,
     公钥内容（key-value）不返回——展示不需要，少传敏感数据。
     保护（P0）：目标是受保护账号且调用方（caller_ocid，当前
     profile 的 API 用户）不是受保护账号时拒绝；调用方自己是受
-    保护账号时可以看。caller_ocid 不传时不校验（兼容旧调用方，
-    web/bot 入口会传）。
-    第二道校验（P0）：caller_ocid 传了时先走 authorize_iam_action
+    保护账号时可以看。
+    第二道校验（P0）：一律先走 authorize_iam_action
     （动作 list_api_keys），Bot API 角色连列表都不许看。
+    M2（2026-11-30 审计跟进）：caller_ocid=None 时直接拒绝
+    （PermissionError，记告警），不再跳过全部校验读任意用户的
+    Key——其他核心函数对未知调用方 fail-closed，这里是唯一例外，
+    现与它们一致。调用方必须传身份（Web / Bot 入口都传）。
     """
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
-    if caller_ocid is not None:
-        _authorize_core(caller_ocid, ACTION_LIST_API_KEYS, user_id,
-                        profile, protected_ocids=protected_ocids,
-                        roles=roles)
-        ocids = (protected_ocids if protected_ocids is not None
-                 else load_protected_admin_ocids())
-        if (user_id.strip() in ocids
-                and caller_ocid.strip() not in ocids):
-            logger.warning("拒绝列出受保护账号 …%s 的 API Key",
-                           short_ocid(user_id)[1:])
-            raise ProtectedAdminError(
-                "受保护的高级管理员账号的 API Key 只有高级管理员可见。")
+    if caller_ocid is None:
+        logger.warning("拒绝列出用户 …%s 的 API Key：未提供调用方身份",
+                       short_ocid(user_id)[1:])
+        raise PermissionError(
+            "列出 API Key 必须提供调用方身份（caller_ocid），"
+            "未知调用方一律拒绝。")
+    _authorize_core(caller_ocid, ACTION_LIST_API_KEYS, user_id,
+                    profile, protected_ocids=protected_ocids,
+                    roles=roles)
+    ocids = (protected_ocids if protected_ocids is not None
+             else load_protected_admin_ocids())
+    if (user_id.strip() in ocids
+            and caller_ocid.strip() not in ocids):
+        logger.warning("拒绝列出受保护账号 …%s 的 API Key",
+                       short_ocid(user_id)[1:])
+        raise ProtectedAdminError(
+            "受保护的高级管理员账号的 API Key 只有高级管理员可见。")
     items = cli.sdk_list_api_keys(user_id) or []
     return [{
         "fingerprint": item.get("fingerprint"),
@@ -715,6 +745,30 @@ def upload_api_key(cli, user_id, public_key_pem, protected_ocids=None,
             "lifecycle_state": lifecycle_state}
 
 
+def _register_role_best_effort(user_id, role):
+    """登记 M_Bot 角色：失败重试 1 次，仍失败返回警告文本（M6）。
+
+    成功返回 None。失败时记 warning 审计日志并返回警告文本，
+    调用方必须把警告带回 API 响应 / 机器人回复，让用户知道
+    新用户有 OCI 组权限但 M_Bot 角色缺失（缺失期间按只读处理，
+    是 fail-closed 的可用性问题，不是提权）。用户创建本身不
+    回滚——OCI 侧资源已建好，回滚删用户反而丢数据。
+    """
+    last_exc = None
+    for _attempt in range(2):
+        try:
+            set_role(user_id, role)
+            return None
+        except Exception as exc:  # noqa: BLE001 - 重试一次再认失败
+            last_exc = exc
+    logger.warning("用户 …%s 的角色登记失败（已重试 1 次：%s），"
+                   "新用户有 OCI 组权限但 M_Bot 角色缺失，缺失期间按只读处理",
+                   short_ocid(user_id)[1:], type(last_exc).__name__)
+    return ("角色登记失败：用户已创建并有 OCI 组权限，但 M_Bot 角色未登记"
+            "（%s），在角色表修好前按只读处理；请检查角色表文件权限/"
+            "磁盘后重新登记。" % type(last_exc).__name__)
+
+
 def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
                                user_email, policy_name, caller_ocid=None,
                                protected_ocids=None):
@@ -726,7 +780,8 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
     低权用户，绝不能通过这个入口进管理员组（防自我提权）；入口
     先走统一授权 authorize_iam_action（动作 create_bot_user），
     只有超级管理员能建 Bot API 用户。建好后顺手在角色表里把新
-    用户记为 bot_api（失败只记日志，不影响创建）。
+    用户记为 bot_api（失败重试 1 次，仍失败把警告带回返回值，见
+    _register_role_best_effort，不影响创建）。
     """
     authorize_iam_action(caller_ocid, ACTION_CREATE_BOT_USER, None,
                          protected_ocids=protected_ocids)
@@ -802,6 +857,13 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
         policy_created = True
     else:
         old_statements = policy.get("statements") or []
+        if not isinstance(old_statements, list):
+            raise RuntimeError("同名 IAM Policy 已存在，但 statements 返回"
+                               "格式异常，无法核查旧语句，已拒绝复用。")
+        # M3：合并前先校验已存在策略的旧语句，命中禁令片段时拒绝，
+        # 不把投毒策略复用继承进来；无害旧语句原样保留合并。
+        _check_policy_statements_forbidden(old_statements,
+                                           "Bot 权限 Policy")
         merged = list(old_statements)
         for statement in statements:
             if statement not in merged:
@@ -832,12 +894,9 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
         membership_added = True
 
     # 顺手登记角色：Bot API 用户只做实例/卷/网络，不许管 IAM。
-    # 登记失败只记日志（文件权限/磁盘问题），不影响用户创建本身。
-    try:
-        set_role(user_id, ROLE_BOT_API)
-    except Exception:  # noqa: BLE001 - 角色登记是尽力而为
-        logger.warning("Bot API 用户 …%s 的角色登记失败（不影响创建）",
-                       short_ocid(user_id)[1:])
+    # 登记失败重试 1 次，仍失败把警告带回返回值（M6），不影响
+    # 用户创建本身；调用方须把警告展示给用户。
+    role_warning = _register_role_best_effort(user_id, ROLE_BOT_API)
 
     return {
         "user": user, "user_id": user_id, "group_id": group_id,
@@ -845,6 +904,7 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
         "policy_created": policy_created,
         "membership_added": membership_added,
         "policy_name": policy_name, "group_name": group_name,
+        "role_warning": role_warning,
     }
 
 
@@ -960,14 +1020,34 @@ def _ensure_low_priv_group(cli, tenancy_id, group_name):
     return group_id, True
 
 
-def _ensure_low_priv_policy(cli, tenancy_id, policy_name, statements):
-    """策略不存在就创建，存在就只补齐缺失语句；返回 (created, merged)。"""
-    for statement in statements:
+def _check_policy_statements_forbidden(statements, context="Policy"):
+    """校验一批 Policy 语句不含提权片段（M3，2026-11-30 审计跟进）。
+
+    新语句与已存在策略的旧语句都要过同一关：命中禁令片段时
+    拒绝并记告警（ValueError），不静默删、不悄悄继承。无害的旧
+    语句（如用户在控制台合法加的读账单语句）不在禁令里，不受
+    影响，原样保留合并。
+    """
+    for statement in statements or []:
+        if not isinstance(statement, str):
+            continue
         lowered = statement.lower()
         for fragment in FORBIDDEN_LOW_PRIV_STATEMENT_FRAGMENTS:
             if fragment.lower() in lowered:
+                logger.warning(
+                    "拒绝复用/写入含提权语句的 Policy（%s）：命中禁令片段 %s",
+                    context, fragment)
                 raise ValueError(
-                    "低权 Policy 不允许包含提权语句：%s" % fragment)
+                    "%s 不允许包含提权语句：%s" % (context, fragment))
+
+
+def _ensure_low_priv_policy(cli, tenancy_id, policy_name, statements):
+    """策略不存在就创建，存在就只补齐缺失语句；返回 (created, merged)。
+
+    M3：已存在策略的旧语句合并前同样校验禁令片段，命中时拒绝
+    并告警（不把投毒策略复用继承进来）；无害旧语句原样保留。
+    """
+    _check_policy_statements_forbidden(statements, "低权 Policy")
     policies = _extract_list(cli.run([
         "iam", "policy", "list", "--compartment-id", tenancy_id, "--all"]))
     policy = next((item for item in policies
@@ -983,6 +1063,12 @@ def _ensure_low_priv_policy(cli, tenancy_id, policy_name, statements):
                  "--max-wait-seconds", "60"], timeout=90)
         return True, list(statements)
     old_statements = policy.get("statements") or []
+    if not isinstance(old_statements, list):
+        raise RuntimeError("同名 IAM Policy 已存在，但 statements 返回格式"
+                           "异常，无法核查旧语句，已拒绝复用。")
+    # M3：合并前先校验已存在策略的旧语句，命中禁令片段时拒绝，
+    # 不把投毒策略复用继承进来；无害旧语句原样保留合并。
+    _check_policy_statements_forbidden(old_statements, "低权 Policy")
     merged = list(old_statements)
     for statement in statements:
         if statement not in merged:
@@ -1016,7 +1102,8 @@ def create_low_privilege_user(cli, tenancy_id, name, email,
     入口先走统一授权 authorize_iam_action（动作
     create_low_priv_user）：只有超级管理员能建低权用户。建好后顺手
     在角色表里登记新用户（管用户时记 iam_admin，只读账单时记
-    readonly；登记失败只记日志，不影响创建）。
+    readonly；登记失败重试 1 次，仍失败把警告带回返回值，见
+    _register_role_best_effort，不影响创建）。
     保证：
       - 新用户绝不进 Administrators 组（也不接受把这两个组名写成
         Administrators）；组名/策略名等于 Administrators 时拒绝。
@@ -1086,16 +1173,14 @@ def create_low_privilege_user(cli, tenancy_id, name, email,
                           caller_ocid=caller_ocid,
                           protected_ocids=protected_ocids)
     # 顺手登记角色：管用户 -> iam_admin；只读账单 -> readonly。
-    # 登记失败只记日志，不影响用户创建本身。
-    try:
-        set_role(user_id, ROLE_IAM_ADMIN if allow_manage_users
-                 else ROLE_READONLY)
-    except Exception:  # noqa: BLE001 - 角色登记是尽力而为
-        logger.warning("低权用户 …%s 的角色登记失败（不影响创建）",
-                       short_ocid(user_id)[1:])
+    # 登记失败重试 1 次，仍失败把警告带回返回值（M6），不影响
+    # 用户创建本身；调用方须把警告展示给用户。
+    role_warning = _register_role_best_effort(
+        user_id, ROLE_IAM_ADMIN if allow_manage_users else ROLE_READONLY)
     return {"user": user, "user_id": user_id, "groups": groups,
             "policies": policies, "billing_read": bool(allow_billing_read),
-            "manage_users": bool(allow_manage_users)}
+            "manage_users": bool(allow_manage_users),
+            "role_warning": role_warning}
 
 
 # ================= Policy 管理与 MFA 设备（P0：统一授权入口） =================

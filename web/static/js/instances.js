@@ -492,7 +492,7 @@
       document.getElementById("detail-private-ip").textContent = res.private_ip || "—";
       var ipv6 = res.ipv6_addresses;
       document.getElementById("detail-ipv6").textContent =
-        (ipv6 && ipv6.length ? ipv6.join(", ") : tr("instances.none", "无"));
+        fmtIpv6Cell(ipv6, res.ipv6_disabled);
       document.getElementById("detail-ad").textContent = inst2["availability-domain"] || "—";
       var bootText = "—";
       if (res.boot_volume_size_gbs != null) {
@@ -814,6 +814,19 @@
     }
   }
 
+  // IPv6 cell: no address -> "无"; address -> the address; cloud address
+  // present but disabled inside the system -> address + "已关闭（系统内禁用）".
+  // IPv6 一格：无地址显示“无”；有地址显示地址；云上有地址但系统内已禁用
+  // 时地址后面跟“已关闭（系统内禁用）”。
+  function fmtIpv6Cell(ipv6, disabled) {
+    if (!ipv6 || !ipv6.length) return tr("instances.none", "无");
+    var text = ipv6.join(", ");
+    if (disabled) {
+      text += "（" + tr("instances.ipv6_disabled", "已关闭（系统内禁用）") + "）";
+    }
+    return text;
+  }
+
   async function showIpManage(inst) {
     ipTarget = inst;
     document.getElementById("ip-name").textContent = norm(inst).name;
@@ -826,9 +839,8 @@
       if (ipTarget !== inst) return;  // The instance changed while the modal was open; discard the stale result. 弹窗期间切了实例，丢弃旧结果。
       document.getElementById("ip-public").textContent = res.public_ip || "—";
       document.getElementById("ip-private").textContent = res.private_ip || "—";
-      var ipv6 = res.ipv6_addresses;
       document.getElementById("ip-ipv6").textContent =
-        (ipv6 && ipv6.length ? ipv6.join(", ") : tr("instances.none", "无"));
+        fmtIpv6Cell(res.ipv6_addresses, res.ipv6_disabled);
     } catch (err) {
       if (ipTarget !== inst) return;
       document.getElementById("ip-private").textContent = "—";
@@ -927,6 +939,40 @@
       await loadInstances();
     } catch (err) {
       MBot.toast(tr("instances.ipv6_delete_failed", "删除 IPv6 失败：" + err.message, { error: err.message }), "error");
+    }
+  }
+
+  async function disableIpv6(inst) {
+    var name = norm(inst).name;
+    var ok = await MBot.confirmDialog(
+      tr("instances.ip_disable_ipv6", "暂时关闭 IPv6"),
+      tr("instances.ipv6_disable_confirm", "确认暂时关闭实例 " + MBot.escapeHtml(name) + " 的 IPv6 吗？<br>只在系统内禁用，不删除云上分配的地址，重启后恢复。", { name: MBot.escapeHtml(name) }),
+      tr("instances.confirm_disable", "确认关闭"), false);
+    if (!ok) return;
+    try {
+      await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id) + "/ipv6/disable", currentProfile, currentRegion), { method: "POST" });
+      MBot.toast(tr("instances.ipv6_disabled_ok", "已暂时关闭 IPv6（重启后恢复，云上地址保留）"), "success");
+      MBot.cacheClear("inst:");
+      await loadInstances();
+    } catch (err) {
+      MBot.toast(tr("instances.ipv6_disable_failed", "暂时关闭 IPv6 失败：" + err.message, { error: err.message }), "error");
+    }
+  }
+
+  async function enableIpv6(inst) {
+    var name = norm(inst).name;
+    var ok = await MBot.confirmDialog(
+      tr("instances.ip_enable_ipv6", "开启 IPv6"),
+      tr("instances.ipv6_enable_confirm", "确认开启实例 " + MBot.escapeHtml(name) + " 的 IPv6 吗？<br>云上无地址时会先分配一个。", { name: MBot.escapeHtml(name) }),
+      tr("instances.confirm_enable", "确认开启"), false);
+    if (!ok) return;
+    try {
+      var res = await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id) + "/ipv6/enable", currentProfile, currentRegion), { method: "POST" });
+      MBot.toast(tr("instances.ipv6_enabled", "已开启 IPv6：" + (res.ipv6 || "—"), { ip: res.ipv6 || "—" }), "success");
+      MBot.cacheClear("inst:");
+      await loadInstances();
+    } catch (err) {
+      MBot.toast(tr("instances.ipv6_enable_failed", "开启 IPv6 失败：" + err.message, { error: err.message }), "error");
     }
   }
 
@@ -1326,6 +1372,18 @@
       var inst = ipTarget;
       MBot.closeModal("ip-modal");
       deleteIpv6(inst);
+    });
+    document.getElementById("btn-ip-disable-ipv6").addEventListener("click", function () {
+      if (!ipTarget) return;
+      var inst = ipTarget;
+      MBot.closeModal("ip-modal");
+      disableIpv6(inst);
+    });
+    document.getElementById("btn-ip-enable-ipv6").addEventListener("click", function () {
+      if (!ipTarget) return;
+      var inst = ipTarget;
+      MBot.closeModal("ip-modal");
+      enableIpv6(inst);
     });
 
     document.getElementById("btn-boot-volume-backup").addEventListener("click", async function () {

@@ -65,10 +65,18 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn("debian|ubuntu", self.text)
 
     def test_installs_oci_cli(self):
-        self.assertIn("pip\" install --quiet \"oci-cli==3.97.1\"",
-                      self.text)
-        self.assertIn("oci-cli==3.97.1", self.text)
+        # M8（v2.28.0）：oci-cli 不再单独无哈希安装，改走带哈希的
+        # lockfile（lockfile 里含 oci-cli==3.97.1）。旧预期
+        # `pip install --quiet "oci-cli==3.97.1"` 已随新安全契约废弃。
+        self.assertNotIn('pip" install --quiet "oci-cli==',
+                         self.text)
+        self.assertIn("--require-hashes", self.text)
         self.assertIn("MBOT_OCI_CLI=$VENV_DIR/bin/oci", self.text)
+        with open(os.path.join(ROOT, "requirements.lock"),
+                  encoding="utf-8") as f:
+            lock = f.read()
+        self.assertIn("oci-cli==3.97.1", lock)
+        self.assertIn("--hash=sha256:", lock)
 
     def test_env_file_permissions(self):
         self.assertIn('chmod 600 "$ENV_FILE"', self.text)
@@ -467,6 +475,69 @@ class TestInstallScript(unittest.TestCase):
                       verify_fn)
         self.assertIn("MBOT_PINNED_COMMIT", verify_fn)
         self.assertIn("GPG", self.text)
+
+    def test_pinned_tag_is_v2_28_0(self):
+        # M7：默认钉死 tag 从过期的 v2.26.3 升到本次发布 v2.28.0。
+        self.assertIn(
+            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.28.0}"', self.text)
+        self.assertNotIn("v2.26.3", self.text)
+
+    def test_pinned_commit_empty_pending_push(self):
+        # M7：MBOT_PINNED_COMMIT 仍留空（待 v2.28.0 推送打 tag 后补
+        # 真实 commit 锚点），但校验逻辑必须已就位：tag 本身也要等于它。
+        self.assertIn('MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"',
+                      self.text)
+        verify_fn = self.text.split("verify_pinned_head() {")[1].split(
+            "\n}\n")[0]
+        self.assertIn('[ "$tag_head" = "$MBOT_PINNED_COMMIT" ]',
+                      verify_fn)
+
+    def test_verify_pinned_head_attempts_gpg_tag_verify(self):
+        # M7：verify_pinned_head 尽力跑 `git tag -v` 校验 tag 签名；
+        # tag 尚未签名，失败时只告警（GPG 基础设施列为后续）。
+        verify_fn = self.text.split("verify_pinned_head() {")[1].split(
+            "\n}\n")[0]
+        self.assertIn('git tag -v "$MBOT_PINNED_TAG"', verify_fn)
+
+    def test_install_uses_hashed_lockfile_and_pinned_pip(self):
+        # M8：三条安装路径（初装、每日自动升级、手动升级）全部走
+        # --require-hashes + requirements.lock；pip 自身钉死版本，
+        # 不再无版本 --upgrade；不再有无哈希的 requirements.txt 安装。
+        self.assertEqual(
+            self.text.count(
+                'install --quiet --require-hashes -r '
+                '"$INSTALL_DIR/requirements.lock"'),
+            3)
+        self.assertIn('MBOT_PINNED_PIP="26.3"', self.text)
+        self.assertIn('"pip==$MBOT_PINNED_PIP"', self.text)
+        self.assertNotIn("install --quiet --upgrade pip", self.text)
+        self.assertNotIn(
+            'install --quiet -r "$INSTALL_DIR/requirements.txt"',
+            self.text)
+        self.assertNotIn('install -r "$INSTALL_DIR/requirements.txt"',
+                         self.text)
+
+    def test_install_code_requires_lockfile(self):
+        # M8：克隆后除 requirements.txt 外还要有 requirements.lock，
+        # 缺了就中止安装。
+        install_fn = self.text.split("install_code() {")[1].split(
+            "\n}\n")[0]
+        self.assertIn("requirements.lock", install_fn)
+
+    def test_lego_installed_binary_reverified(self):
+        # M12：已装 lego 只凭 --version 就信任的口子已堵上：版本相符
+        # 时还要重验已装二进制的 SHA256（与校验安装时记录的哈希比对），
+        # 记录缺失或不符时重新下载校验安装。
+        fn = self.text.split("install_lego() {")[1].split("\n}\n")[0]
+        self.assertIn("LEGO_SHA_FILE", fn)
+        self.assertIn('sha256sum "$LEGO_BIN"', fn)
+        self.assertIn("LEGO_SHA256_AMD64", fn)
+
+    def test_lego_download_uses_https_tls_and_fail(self):
+        # M12：lego 下载的 curl 与同文件 DD / xray 脚本一致：
+        # --proto '=https' --tlsv1.2 -f。
+        fn = self.text.split("install_lego() {")[1].split("\n}\n")[0]
+        self.assertIn("curl --proto '=https' --tlsv1.2 -f -sL", fn)
 
     def test_install_code_clones_pinned_tag(self):
         install_fn = self.text.split("install_code() {")[1].split(

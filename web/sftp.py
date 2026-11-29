@@ -18,6 +18,14 @@ paramiko.SFTPClient.from_transport(transport) 开 SFTP 会话，每个 SSH
   后清理；超期（UPLOAD_STALE_HOURS）未完成的由 init 时顺带清理。
 
 认证复用 web.ssh.require_auth（与面板登录共用 SESSIONS 单例）。
+
+残留 TOCTOU 窗口（2026-11-30 第五份审计 L8）：上面的“检查再使用”
+（normalize 解析真实路径 → 再 open/stat/remove）两次远端操作之间
+仍有窗口——能写远端文件系统的攻击者可在检查后把路径换成指向
+家目录外的符号链接。SFTP 协议没有 O_NOFOLLOW / openat 语义，
+无法彻底消除；本模块的缓解是每次真正操作前紧贴着再做一次
+_resolve_real_path/_resolve_parent（_recheck_real_path），把窗口
+压到最小。调用方是面板管理员本人时属自攻场景，风险有限。
 """
 
 import json
@@ -131,6 +139,19 @@ def _resolve_parent(sftp: paramiko.SFTPClient, home: str,
     parent = posixpath.dirname(safe_path)
     real_parent = _resolve_real_path(sftp, home, parent)
     return posixpath.join(real_parent, posixpath.basename(safe_path))
+
+
+def _recheck_real_path(sftp: paramiko.SFTPClient, home: str,
+                       safe_path: str) -> str:
+    """操作前最后一次复核真实路径（L8 TOCTOU 缓解）。
+
+    就是 _resolve_real_path 的又一次调用，紧贴在真正操作（open /
+    mkdir / remove / rename）之前执行，以该次结果为准；若检查后
+    路径已被换成跳出 home 的符号链接，这里直接抛 PermissionError
+    拒绝操作。彻底消除做不到（SFTP 没有 O_NOFOLLOW / openat，
+    检查与使用之间总有残留窗口），见模块 docstring。
+    """
+    return _resolve_real_path(sftp, home, safe_path)
 
 
 def _is_text_file(filename: str) -> bool:
@@ -352,6 +373,7 @@ def api_sftp_download(session_id: str, path: str,
         info = sftp.stat(safe_path)
         if stat.S_ISDIR(info.st_mode or 0):
             raise HTTPException(status_code=400, detail="不能下载目录")
+        _recheck_real_path(sftp, home, safe_path)  # L8：紧贴 open 前再复核一次。
         remote_file = sftp.open(safe_path, "rb")
     except HTTPException:
         raise
@@ -399,6 +421,10 @@ def api_sftp_upload(session_id: str, path: Optional[str] = None,
     try:
         # The target directory itself may be a symlink escaping home; resolve the real path and re-check. 目标目录本身可能是跳出 home 的符号链接，解析真实路径复核。
         safe_path = _resolve_parent(sftp, home, safe_path)
+        # L8：紧贴 open 前再复核一次父目录真实路径（见 _recheck_real_path）。
+        safe_path = posixpath.join(
+            _recheck_real_path(sftp, home, posixpath.dirname(safe_path)),
+            posixpath.basename(safe_path))
         remote_file = sftp.open(safe_path, "wb")
     except (OSError, paramiko.SSHException, PermissionError) as exc:
         raise _sftp_error(exc, "上传")
@@ -461,6 +487,10 @@ def api_sftp_mkdir(session_id: str, body: MkdirRequest,
     try:
         # The parent directory may be a symlink escaping home; resolve the real path and re-check. 父目录可能是跳出 home 的符号链接，解析真实路径复核。
         safe_path = _resolve_parent(sftp, home, safe_path)
+        # L8：紧贴 mkdir 前再复核一次父目录真实路径（见 _recheck_real_path）。
+        safe_path = posixpath.join(
+            _recheck_real_path(sftp, home, posixpath.dirname(safe_path)),
+            posixpath.basename(safe_path))
         sftp.mkdir(safe_path)
     except (OSError, paramiko.SSHException, PermissionError) as exc:
         raise _sftp_error(exc, "新建目录")
@@ -481,6 +511,8 @@ def api_sftp_delete(session_id: str, path: str,
     try:
         _resolve_real_path(sftp, home, safe_path)  # Refuse when a symlink escapes. 符号链接跳出则拒。
         info = sftp.stat(safe_path)
+        # L8：紧贴删除前再复核一次（见 _recheck_real_path）。
+        _recheck_real_path(sftp, home, safe_path)
         if stat.S_ISDIR(info.st_mode or 0):
             sftp.rmdir(safe_path)  # A non-empty directory raises OSError errno 39. 非空目录会抛 OSError errno 39。
         else:
@@ -508,6 +540,8 @@ def api_sftp_rename(session_id: str, body: RenameRequest,
         _resolve_real_path(sftp, home, safe_src)
         # dst's parent directory may be a symlink escaping home; resolve and re-check. dst 的父目录可能是跳出 home 的符号链接，解析复核。
         safe_dst = _resolve_parent(sftp, home, safe_dst)
+        # L8：紧贴 rename 前再复核一次源路径（见 _recheck_real_path）。
+        _recheck_real_path(sftp, home, safe_src)
         sftp.rename(safe_src, safe_dst)
     except HTTPException:
         raise
@@ -536,6 +570,7 @@ def api_sftp_read_file(session_id: str, path: str,
             raise HTTPException(
                 status_code=413,
                 detail=f"文件超过在线编辑上限（{MAX_EDIT_BYTES // 1024}KB），请下载编辑")
+        _recheck_real_path(sftp, home, safe_path)  # L8：紧贴 open 前再复核一次。
         with sftp.open(safe_path, "r") as remote_file:
             raw = remote_file.read(MAX_EDIT_BYTES + 1)
     except HTTPException:
@@ -572,6 +607,14 @@ def api_sftp_write_file(session_id: str, body: WriteFileRequest,
             if exc.errno == 2:
                 # New file: the target does not exist, so check the parent directory's real path instead (guarding against a parent that is a symlink escaping home). 新文件：目标不存在，改查父目录真实路径（防父目录是跳出 home 的符号链接）。
                 _resolve_parent(sftp, home, safe_path)
+            else:
+                raise
+        # L8：紧贴 open 前再复核一次；新文件目标不存在时复核父目录。
+        try:
+            _recheck_real_path(sftp, home, safe_path)
+        except OSError as exc:
+            if exc.errno == 2:
+                safe_path = _resolve_parent(sftp, home, safe_path)
             else:
                 raise
         with sftp.open(safe_path, "w") as remote_file:
@@ -838,6 +881,10 @@ def api_sftp_upload_complete(session_id: str,
         raise HTTPException(status_code=400, detail="路径超出家目录范围")
     try:
         safe_path = _resolve_parent(sftp, home, safe_path)
+        # L8：紧贴 open 前再复核一次父目录真实路径（见 _recheck_real_path）。
+        safe_path = posixpath.join(
+            _recheck_real_path(sftp, home, posixpath.dirname(safe_path)),
+            posixpath.basename(safe_path))
         remote_file = sftp.open(safe_path, "wb")
     except (OSError, paramiko.SSHException, PermissionError) as exc:
         raise _sftp_error(exc, "上传")

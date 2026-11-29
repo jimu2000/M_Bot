@@ -983,5 +983,64 @@ class TestLoopbackSFTP(unittest.TestCase):
             cookies=self._cookies())
 
 
+class TestRecheckTocTou(_SFTPTestCase):
+    """L8（2026-11-30 第五份审计）：检查后、操作前路径被换成跳出
+    home 的符号链接时，紧贴操作的二次复核须拦住（403），且真正
+    的写/删操作不得执行。"""
+
+    def _flip_normalize_from_call(self, flip_at):
+        """第 flip_at 次起 normalize 把路径解析到家目录外（模拟检查
+        与使用之间远端文件系统被改写）。"""
+        calls = {"n": 0}
+
+        def fake_normalize(p):
+            calls["n"] += 1
+            return "/etc" if calls["n"] >= flip_at else p
+
+        self.sftp.normalize.side_effect = fake_normalize
+
+    def test_upload_blocked_when_parent_swaps_outside(self):
+        # 上传：_resolve_parent 调 1 次 normalize，复核是第 2 次。
+        self._flip_normalize_from_call(2)
+        self.sftp.open.return_value = MagicMock()
+        resp = self.client.post(
+            "/api/ssh/sessions/sid-1/sftp/upload",
+            files={"file": ("x.txt", b"1")},
+            cookies=self._auth_cookies())
+        self.assertEqual(resp.status_code, 403)
+        self.sftp.open.assert_not_called()
+
+    def test_delete_blocked_when_target_swaps_outside(self):
+        # 删除：首次解析调 1 次 normalize，复核是第 2 次。
+        self._flip_normalize_from_call(2)
+        self.sftp.stat.return_value = _make_attr(
+            "a.txt", stat.S_IFREG | 0o644, size=1)
+        resp = self.client.request(
+            "DELETE", "/api/ssh/sessions/sid-1/sftp?path=a.txt",
+            cookies=self._auth_cookies())
+        self.assertEqual(resp.status_code, 403)
+        self.sftp.remove.assert_not_called()
+
+    def test_write_blocked_when_target_swaps_outside(self):
+        # 写文件：首次解析调 1 次 normalize，复核是第 2 次。
+        self._flip_normalize_from_call(2)
+        resp = self.client.put(
+            "/api/ssh/sessions/sid-1/sftp/file",
+            json={"path": "a.txt", "content": "hi"},
+            cookies=self._auth_cookies())
+        self.assertEqual(resp.status_code, 403)
+        self.sftp.open.assert_not_called()
+
+    def test_rename_blocked_when_src_swaps_outside(self):
+        # 重命名：解析 src（1 次）→ 解析 dst 父目录（2 次）→ 复核 src（3 次）。
+        self._flip_normalize_from_call(3)
+        resp = self.client.post(
+            "/api/ssh/sessions/sid-1/sftp/rename",
+            json={"src": "a.txt", "dst": "b.txt"},
+            cookies=self._auth_cookies())
+        self.assertEqual(resp.status_code, 403)
+        self.sftp.rename.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

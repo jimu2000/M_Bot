@@ -906,6 +906,17 @@ class TestCreateAndTasksApi(WebApiTestCase):
     def setUp(self):
         super().setUp()
         self._login()
+        # v2.27.2 H1：受保护名单缺失且无 bootstrap 开关时，调用方
+        # 一律按只读处理，require_privileged_profile 会以 403 拦下
+        # /api/create；创建任务测试测的是抢机流程本身，不是该守卫
+        # （守卫本身由 IAM 测试覆盖），这里把守卫 mock 成通过。
+        self._priv_patch = patch(
+            "web.routes.create.require_privileged_profile",
+            return_value={"role": "super_admin",
+                          "role_label": "超级管理员",
+                          "is_low_priv": False, "actor_known": True})
+        self._priv_patch.start()
+        self.addCleanup(self._priv_patch.stop)
 
     @patch("web.tasks.notify_boot_success",
             return_value={"telegram": True, "bark": False, "errors": []})

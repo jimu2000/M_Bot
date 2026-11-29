@@ -39,21 +39,21 @@ DD_INSTALLNET_URL = ("https://raw.githubusercontent.com/leitbogioro/"
 # InstallNET.sh 的 SHA256（2026-01-06 从官方 raw 地址现取现算）。
 # DD 脚本下载后先验 hash 再执行，hash 对不上拒绝执行（上游被投毒或
 # 中间人替换时 DD 不会跑恶意脚本）。上游更新文件后此值会失效，DD 会
-# 拒绝并提示更新常量；可用环境变量 MBOT_INSTALLNET_SHA256 覆盖
-# （部署时从官方重新取 hash 填入，不走代码改动）。
+# 拒绝并提示更新常量。
+# 环境变量覆盖已删除（2026-11-30 审计 M15）：MBOT_INSTALLNET_SHA256
+# 曾优先于常量，任何能改进程环境变量的人都能悄悄把预期哈希换成
+# 恶意脚本的哈希、绕过整道校验；现在只认下面钉死的常量，更新哈希
+# 必须改代码（走版本发布），不再留静默替换的口子。
 # SHA256 of InstallNET.sh (fetched from the official raw URL and hashed
 # on 2026-01-06). The DD script verifies the hash after download and
 # refuses to run on mismatch. Update this constant when upstream ships
-# a new file (or override with env var MBOT_INSTALLNET_SHA256).
+# a new file; there is deliberately no environment-variable override.
 DD_INSTALLNET_SHA256 = (
     "423779ae6bbc3410fe5c3b32ae1aeaf079531e9bd00572b391095d442899c1ce")
 
 
 def _installnet_sha256():
-    """InstallNET.sh 的预期 SHA256：环境变量优先，否则用钉死的常量。"""
-    override = (os.environ.get("MBOT_INSTALLNET_SHA256") or "").strip().lower()
-    if override:
-        return override
+    """InstallNET.sh 的预期 SHA256：只认钉死的常量，无环境变量覆盖。"""
     return DD_INSTALLNET_SHA256
 
 
@@ -275,7 +275,8 @@ def _is_debian13(client):
 
 
 def upload_files(public_ip, password, files, port=DD_SSH_PORT,
-                 timeout=SSH_CONNECT_TIMEOUT, host_key_store=None):
+                 timeout=SSH_CONNECT_TIMEOUT, host_key_store=None,
+                 expected_fingerprint=None):
     """DD 完成后用 root 密码 SSH（SFTP）把文件传到实例上。
 
     files 是列表，每项是 dict：{"local": 本地路径, "remote": 目标路径,
@@ -283,13 +284,15 @@ def upload_files(public_ip, password, files, port=DD_SSH_PORT,
     "remote": 目标路径, "mode": 权限（可选）}。DD 初始化脚本要用的
     文件（流量看门狗、安全守护脚本、自动升级脚本、Bark 配置）靠这个
     传上去，而不是把大段代码塞进初始化脚本字符串里。
-    返回 (uploaded_count, error_or_None)。
+    expected_fingerprint：预期 host key 指纹（见 run_dd_init），传了
+    只接受该指纹。返回 (uploaded_count, error_or_None)。
     """
     if not files:
         return 0, None
     try:
         client = _ssh_connect(public_ip, port, password, timeout=timeout,
-                             host_key_store=host_key_store)
+                             host_key_store=host_key_store,
+                             expected_fingerprint=expected_fingerprint)
     except Exception as exc:  # noqa: BLE001 - 连不上就报给调用方
         return 0, f"SSH 连接失败：{exc}"
     try:
@@ -344,20 +347,24 @@ def upload_files(public_ip, password, files, port=DD_SSH_PORT,
 
 
 def add_ssh_keys(public_ip, password, keys, port=DD_SSH_PORT,
-                 timeout=SSH_CONNECT_TIMEOUT, host_key_store=None):
-    """DD 完成后用 root 密码 SSH 进去，把公钥追加到 authorized_keys。
+                 timeout=SSH_CONNECT_TIMEOUT, host_key_store=None,
+                 expected_fingerprint=None):
+    """DD 完成后用 root 密码 SSH 进去，把公钥追加到 authorized_keys.
 
     DD 会抹掉开机时 cloud-init 塞的 SSH 公钥（只剩 root 密码能登），
     不补回去看门狗 / CPU 检测 / 一键 SSH 全都连不上。幂等地追加
     （已在文件里的跳过）；返回 (added_count, error_or_None)。
     keys 是公钥字符串列表（用户 keys + guard 公钥）。
+    expected_fingerprint：预期 host key 指纹（见 run_dd_init），传了
+    只接受该指纹。
     """
     keys = [k.strip() for k in (keys or []) if k and k.strip()]
     if not keys:
         return 0, None
     try:
         client = _ssh_connect(public_ip, port, password, timeout=timeout,
-                             host_key_store=host_key_store)
+                             host_key_store=host_key_store,
+                             expected_fingerprint=expected_fingerprint)
     except Exception as exc:  # noqa: BLE001 - 连不上就报给调用方
         return 0, f"SSH 连接失败：{exc}"
     try:
@@ -395,7 +402,8 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
                 timeout=DD_WAIT_TIMEOUT_SECONDS,
                 poll_interval=DD_WAIT_POLL_SECONDS,
                 sleep=time.sleep, stop_event=None,
-                host_key_store=None, on_host_key_mismatch=None):
+                host_key_store=None, on_host_key_mismatch=None,
+                expected_fingerprint=None):
     """等 DD 完成：14422 能用 DD 密码 SSH 登录且系统是 Debian 13。
 
     返回 True（DD 完成）或 False（超时/被取消）。期间不抛异常，
@@ -403,6 +411,8 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
     host_key_store 传了则每次连接都钉住/比对 host key 指纹：指纹变了
     立即停轮询（可能中间人），调 on_host_key_mismatch(public_ip) 告警
     后返回 False（不等超时）。
+    expected_fingerprint 传了则只接受该指纹（优先于 host_key_store
+    的首次钉住，见 run_dd_init）。
     """
     store = host_key_store if host_key_store is not None else {}
     deadline = time.monotonic() + timeout
@@ -411,7 +421,8 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
             return False
         try:
             client = _ssh_connect(public_ip, port, password,
-                                  host_key_store=store)
+                                  host_key_store=store,
+                                  expected_fingerprint=expected_fingerprint)
             try:
                 if _is_debian13(client):
                     return True
@@ -439,16 +450,19 @@ def run_init_script(public_ip, password, script_content,
                     timeout=INIT_RUN_TIMEOUT_SECONDS,
                     poll_interval=INIT_RUN_POLL_SECONDS,
                     sleep=time.sleep, stop_event=None,
-                    host_key_store=None):
+                    host_key_store=None, expected_fingerprint=None):
     """把初始化脚本传到实例上后台执行，等完成标记。
 
     返回 (ok, exit_code, log_tail)：ok 为 True 表示脚本跑完且退出码
     为 0；exit_code 为 None 表示超时/被取消。脚本以 nohup 后台跑，
     日志写 INIT_LOG_PATH，跑完写 INIT_DONE_PATH（内容为退出码）。
+    expected_fingerprint：预期 host key 指纹（见 run_dd_init），传了
+    只接受该指纹。
     """
     paramiko = _load_paramiko()
     client = _ssh_connect(public_ip, port, password,
-                        host_key_store=host_key_store)
+                        host_key_store=host_key_store,
+                        expected_fingerprint=expected_fingerprint)
     try:
         sftp = client.open_sftp()
         try:
@@ -482,7 +496,8 @@ def run_init_script(public_ip, password, script_content,
             return False, None, ""
         try:
             client = _ssh_connect(public_ip, port, password,
-                        host_key_store=host_key_store)
+                        host_key_store=host_key_store,
+                        expected_fingerprint=expected_fingerprint)
             try:
                 out, _ = _run_ssh_command(
                     client, f"test -f {INIT_DONE_PATH} && cat {INIT_DONE_PATH}")
@@ -506,7 +521,8 @@ def run_init_script(public_ip, password, script_content,
 
 
 def verify_password_login(public_ip, password, port=DD_SSH_PORT,
-                          require_dropin=True, host_key_store=None):
+                          require_dropin=True, host_key_store=None,
+                          expected_fingerprint=None):
     """初始化完成后验证：用 root 密码 SSH 登录，确认密码登录可用且系统就绪。
 
     登录本身即证明密码可用；再读状态（Debian 13、sshd 运行中、
@@ -517,10 +533,13 @@ def verify_password_login(public_ip, password, port=DD_SSH_PORT,
     require_dropin=False 时不要求 drop-in 存在：没跑初始化脚本时
     DD 后的系统里没有这份 drop-in，但 InstallNET 装好的系统本身已
     开密码登录，SSH 登录成功即证明可用。
+    expected_fingerprint：预期 host key 指纹（见 run_dd_init），传了
+    只接受该指纹。
     """
     try:
         client = _ssh_connect(public_ip, port, password,
-                        host_key_store=host_key_store)
+                        host_key_store=host_key_store,
+                        expected_fingerprint=expected_fingerprint)
     except Exception as exc:  # noqa: BLE001 - 登录失败即验证不通过
         return False, f"密码 SSH 登录失败：{exc}"
     try:
@@ -544,7 +563,7 @@ def verify_password_login(public_ip, password, port=DD_SSH_PORT,
 
 def run_dd_init(public_ip, password, init_script, instance_name="",
                 port=DD_SSH_PORT, on_event=None, stop_event=None,
-                ssh_keys=None, files=None):
+                ssh_keys=None, files=None, expected_fingerprint=None):
     """DD 等待 + 初始化执行的完整流程（同步，会阻塞到结束）。
 
     ssh_keys：DD 完成后要补回 authorized_keys 的公钥字符串列表
@@ -559,6 +578,16 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     回调，event_type 为 "dd_done" / "init_started" / "init_done" /
     "init_failed" / "dd_timeout" / "init_timeout"。返回 True（初始化
     成功）或 False。
+    expected_fingerprint：DD 后新系统的预期 SSH host key 指纹
+    （2026-11-30 审计 M15）：传了则全程只接受该指纹，指纹不符立即
+    停轮询；不传时仍用首次连接钉住（TOFU），但先记一条告警日志并
+    发 "dd_host_key_unpinned" 事件，明确告诉用户这次 DD 没有 pin、
+    请核对任务日志里的首次连接——而不是静默 TOFU。注意：OCI 没有
+    提供“DD 后新系统 host key 指纹”的接口（DD 会重装系统、重新生成
+    host key，DD 前旧系统的指纹作废），所以当前两个调用方
+    （web/tasks.py、tgbot/handlers_extra.py）都拿不到预期指纹、只能
+    传 None；等以后有可信的指纹来源（例如从 DD 镜像元数据或首次连接
+    后人工核对入库）时再由调用方传入。
     """
     def _emit(event_type, message):
         if on_event is not None:
@@ -569,6 +598,15 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
 
     _emit("dd_waiting", f"实例 {instance_name}（{public_ip}）DD 进行中，"
                         "等待 Debian 13 就绪……")
+    if expected_fingerprint is None:
+        # 无预期指纹：明确告警（日志 + 事件进任务日志），不静默 TOFU。
+        logger.warning(
+            "DD 未提供预期 host key 指纹：实例 %s（%s）将用首次连接钉住"
+            "（TOFU），请核对首次连接的指纹", instance_name, public_ip)
+        _emit("dd_host_key_unpinned",
+              f"实例 {instance_name}（{public_ip}）未提供预期 SSH host "
+              "key 指纹，DD 等待用首次连接钉住（TOFU）；请核对该实例"
+              "首次连接的 host key 指纹，确认无中间人。")
     # 整条 DD 流程共用一个 host key 钉住表：wait_for_dd 首次连上即钉住
     # 指纹，后续补公钥/传文件/跑脚本/验证全程比对，指纹变了立即停。
     host_key_store = {}
@@ -583,7 +621,8 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     if not wait_for_dd(public_ip, password, port=port,
                        stop_event=stop_event,
                        host_key_store=host_key_store,
-                       on_host_key_mismatch=_on_host_key_mismatch):
+                       on_host_key_mismatch=_on_host_key_mismatch,
+                       expected_fingerprint=expected_fingerprint):
         if host_key_changed:
             return False
         _emit("dd_timeout", f"实例 {instance_name}（{public_ip}）DD 等待"
@@ -594,7 +633,8 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     if ssh_keys:
         added, key_err = add_ssh_keys(public_ip, password, ssh_keys,
                                       port=port,
-                                      host_key_store=host_key_store)
+                                      host_key_store=host_key_store,
+                                      expected_fingerprint=expected_fingerprint)
         if key_err:
             keys_note = f"公钥补回失败（{key_err}），看门狗与一键 SSH 可能连不上，请手动把公钥加进 /root/.ssh/authorized_keys。"
         elif added:
@@ -606,7 +646,8 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     if files:
         uploaded, file_err = upload_files(public_ip, password, files,
                                           port=port,
-                                          host_key_store=host_key_store)
+                                          host_key_store=host_key_store,
+                                          expected_fingerprint=expected_fingerprint)
         if file_err:
             keys_note += f"文件上传失败（{file_err}），部分安全功能可能没装上。"
         elif uploaded:
@@ -619,7 +660,8 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
                          "Debian 13 已就绪，无初始化脚本。")
         verified, detail = verify_password_login(
             public_ip, password, port=port, require_dropin=False,
-            host_key_store=host_key_store)
+            host_key_store=host_key_store,
+            expected_fingerprint=expected_fingerprint)
         if verified:
             _emit("init_done", f"实例 {instance_name}（{public_ip}）DD 完成，"
                                f"无初始化脚本。{detail}{keys_note}")
@@ -631,14 +673,16 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
                      "Debian 13 已就绪，开始执行初始化脚本。")
     ok, code, log_tail = run_init_script(
         public_ip, password, init_script, port=port, stop_event=stop_event,
-        host_key_store=host_key_store)
+        host_key_store=host_key_store,
+        expected_fingerprint=expected_fingerprint)
     if ok:
         # 脚本跑完了：M_Bot 再用 root 密码 SSH 进去验一下状态（密码
         # 登录可用、sshd 运行中），验证结果写进 init_done 通知里。
         # 脚本本身已成功，验证失败不改 init 结果，只提醒用户检查。
         verified, detail = verify_password_login(
             public_ip, password, port=port,
-            host_key_store=host_key_store)
+            host_key_store=host_key_store,
+            expected_fingerprint=expected_fingerprint)
         if verified:
             _emit("init_done", f"实例 {instance_name}（{public_ip}）初始化"
                                f"脚本执行完成。{detail}{keys_note}")
@@ -657,14 +701,18 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
 
 def start_dd_init(public_ip, password, init_script, instance_name="",
                   port=DD_SSH_PORT, on_event=None, stop_event=None,
-                  ssh_keys=None, files=None):
-    """开 daemon 线程跑 run_dd_init，立即返回线程对象。"""
+                  ssh_keys=None, files=None, expected_fingerprint=None):
+    """开 daemon 线程跑 run_dd_init，立即返回线程对象。
+
+    expected_fingerprint 见 run_dd_init（DD 后新系统的预期 SSH host
+    key 指纹；不传则 TOFU + 告警事件）。
+    """
     thread = threading.Thread(
         target=run_dd_init,
         args=(public_ip, password, init_script, instance_name),
         kwargs={"port": port, "on_event": on_event,
                 "stop_event": stop_event, "ssh_keys": ssh_keys,
-                "files": files},
+                "files": files, "expected_fingerprint": expected_fingerprint},
         daemon=True,
         name=f"dd-init-{instance_name or public_ip}")
     thread.start()

@@ -221,8 +221,12 @@ class TestInstanceCredentialsSecurity(unittest.TestCase):
         self.ic.save_credential("ocid1.instance.oc1..aaa1", "pw-test-123",
                                 ip="203.0.113.10")
         self.assertEqual(stat.S_IMODE(os.stat(self.path).st_mode), 0o600)
-        self.assertEqual(os.listdir(self._tmp.name),
-                         ["instance_credentials.json"])
+        # M11：跨进程锁文件 instance_credentials.json.lock 是有意
+        # 永久保留的（删锁文件会破坏他人正持有的 flock），本身不含
+        # 数据；除它之外不得有临时文件残留。
+        self.assertEqual(sorted(os.listdir(self._tmp.name)),
+                         ["instance_credentials.json",
+                          "instance_credentials.json.lock"])
         self.assertEqual(
             self.ic.get_root_password("ocid1.instance.oc1..aaa1"),
             "pw-test-123")
@@ -593,10 +597,15 @@ class TestMcpServerSecurity(unittest.TestCase):
                   "defined-tags": {"k": "v"},
                   "shape-config": {"ocpus": 1},
                   "freeform-tags": {"a": "b"}}
+        # M4：实例详情工具先校验调用方身份；测试环境服务端绑定
+        # profile 未配置 API 用户，故直接给一个假调用方 OCID（未登
+        # 记的调用方按只读处理，只读仍可读详情，测的是字段白名单）。
         with patch.object(mcp_server.oci_instance, "get_instance",
                           return_value={"data": detail}), \
                 patch.object(mcp_server, "_make_client",
-                             return_value=MagicMock()):
+                             return_value=MagicMock()), \
+                patch.object(mcp_server, "_server_actor_ocid",
+                             return_value="ocid1.user.oc1..testxxxx"):
             result = mcp_server.oci_instance_detail(
                 "ocid1.instance.oc1..aaa1")
         self.assertTrue(result["ok"])

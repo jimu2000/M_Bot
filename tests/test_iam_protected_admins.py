@@ -304,8 +304,17 @@ class IamCoreGuardTestCase(unittest.TestCase):
         # 测的是“保护只认 OCID”本身，不是角色拒绝。）
         from oci.iam import delete_user, update_user
         cli = self._cli()
+        # M1：delete_user() 内部做删前核实与最后管理员检查，须给
+        # tenancy_id 并让 fake CLI 返回目标用户与 Administrators
+        # 组成员（目标不是最后一名管理员）。
+        cli.users = [{"id": ORDINARY, "name": "alice"},
+                     {"id": PROTECTED, "name": "senior-admin"}]
+        admin_group = "ocid1.group.oc1..admingroup01"
+        cli.groups = [{"id": admin_group, "name": "Administrators"}]
+        cli.group_users = {admin_group: [
+            {"user-id": ORDINARY}, {"user-id": PROTECTED}]}
         delete_user(cli, ORDINARY, protected_ocids=self.protected,
-                    caller_ocid=PROTECTED)
+                    caller_ocid=PROTECTED, tenancy_id=FAKE_TENANCY)
         self.assertEqual(cli.run_calls, [
             ["iam", "user", "delete", "--user-id", ORDINARY, "--force"]])
         cli2 = self._cli()
@@ -323,8 +332,13 @@ class IamCoreGuardTestCase(unittest.TestCase):
         cli = self._cli()
         with self.assertRaises(ProtectedAdminError):
             delete_user(cli, PROTECTED, protected_ocids=self.protected)
+        # v2.27.2 H1：名单缺失且无 bootstrap 开关时调用方按只读
+        # 处理，不再默认放行；这里显式用受保护调用方创建（测的
+        # 是“重建拿到新 OCID、不受旧名单保护”本身）。
         created = create_user(cli, FAKE_TENANCY, "senior-admin",
-                              "senior@example.com")
+                              "senior@example.com",
+                              caller_ocid=PROTECTED,
+                              protected_ocids=self.protected)
         self.assertEqual(created["id"], NEW_USER)
         self.assertFalse(is_protected_admin(
             NEW_USER, protected_ocids=self.protected))
@@ -338,11 +352,13 @@ class IamCoreGuardTestCase(unittest.TestCase):
         with self.assertRaises(ProtectedAdminError):
             list_api_keys(cli, PROTECTED, caller_ocid=LOW_PRIV,
                           protected_ocids=self.protected)
-        # 受保护调用方可以看；不传 caller 时兼容旧行为（不校验）。
+        # 受保护调用方可以看；不传 caller 时不再兼容旧行为，
+        # M2：未知调用方直接拒绝（PermissionError）。
         self.assertEqual(len(list_api_keys(
             cli, PROTECTED, caller_ocid=PROTECTED,
             protected_ocids=self.protected)), 1)
-        self.assertEqual(len(list_api_keys(cli, PROTECTED)), 1)
+        with self.assertRaises(PermissionError):
+            list_api_keys(cli, PROTECTED)
 
     def test_add_user_to_group_admin_destination(self):
         from oci.iam import add_user_to_group
@@ -661,7 +677,9 @@ class ProtectedIamWebTestCase(unittest.TestCase):
         data = resp.json()
         self.assertTrue(data["ok"])
         self.assertEqual([u["id"] for u in data["users"]], [ORDINARY])
-        self.assertEqual(data["hidden_protected_count"], 1)
+        # v2.27.2 L12：非超级管理员看到的隐藏数一律为 0（不泄露
+        # 受保护账号的存在与数量）；列表本身仍已过滤。
+        self.assertEqual(data["hidden_protected_count"], 0)
         # 响应里绝不能出现受保护账号的完整 OCID。
         self.assertNotIn(PROTECTED, resp.text)
 
@@ -691,8 +709,10 @@ class ProtectedIamWebTestCase(unittest.TestCase):
             resp = self.client.delete(
                 f"/api/iam/users/{ORDINARY}?profile=DEFAULT")
         self.assertEqual(resp.status_code, 200)
+        # M1：入口层同时把 tenancy_id 传给核心函数做删前核实。
         mock_delete.assert_called_once_with(
-            self.cli, ORDINARY, caller_ocid=LOW_PRIV)
+            self.cli, ORDINARY, caller_ocid=LOW_PRIV,
+            tenancy_id=FAKE_TENANCY)
 
     def test_create_admin_refused_for_low_priv_caller(self):
         # 2026-01-06 审计跟进：建管理员已迁到独立接口
@@ -737,7 +757,14 @@ class ProtectedIamWebTestCase(unittest.TestCase):
         # v2.27.0：普通入口先走统一授权 create_user，只读角色不能建；
         # 这里把调用方登记为 IAM 低权管理员（这才是“低权调用方”的
         # 含义），测的是“普通入口不建管理员”本身。
+        # v2.27.2 L14：list 成功不再直接给 can_manage_users；调用方
+        # 的 profile 须在 MBOT_User_Managers 组里才算能管用户，
+        # 这里把 mock 组配好（真实低权管用户账号建时就会进这个组）。
         set_role(LOW_PRIV, "iam_admin", path=self._roles_path)
+        self.cli.sdk_list_groups.return_value = [
+            {"id": FAKE_GROUP, "name": "MBOT_User_Managers"}]
+        self.cli.sdk_list_group_users.return_value = [
+            {"user-id": LOW_PRIV}]
         created = {"id": NEW_USER, "name": "plainuser",
                    "email": "plain@example.com"}
         with patch.object(
@@ -814,13 +841,10 @@ class ProtectedIamWebTestCase(unittest.TestCase):
         self.assertFalse(kwargs["allow_manage_users"])
 
     def test_protected_admins_endpoints_masked(self):
-        # GET：只返回末 4 位。
+        # v2.27.2 H3：受保护名单仅超级管理员可见；低权调用方 GET
+        # 返回 403（不泄露名单是否存在、有几人）。
         resp = self.client.get("/api/iam/protected-admins")
-        self.assertEqual(resp.status_code, 200)
-        data = resp.json()
-        self.assertEqual(data["count"], 1)
-        self.assertEqual(data["protected_admins"],
-                         [{"ocid_suffix": PROTECTED[-4:]}])
+        self.assertEqual(resp.status_code, 403)
         self.assertNotIn(PROTECTED, resp.text)
         # 低权调用方不能登记。
         resp = self.client.post("/api/iam/protected-admins",
@@ -829,6 +853,14 @@ class ProtectedIamWebTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 400)
         # 受保护调用方可以登记；非法 OCID 拒绝。
         self.caller = PROTECTED
+        # GET：只返回末 4 位。
+        resp = self.client.get("/api/iam/protected-admins")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["count"], 1)
+        self.assertEqual(data["protected_admins"],
+                         [{"ocid_suffix": PROTECTED[-4:]}])
+        self.assertNotIn(PROTECTED, resp.text)
         resp = self.client.post("/api/iam/protected-admins",
                                 json={"profile": "DEFAULT",
                                       "ocid": "not-an-ocid"})
@@ -918,7 +950,8 @@ class ProtectedEmailWebTestCase(ProtectedIamWebTestCase):
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual([u["id"] for u in data["users"]], [ORDINARY])
-        self.assertEqual(data["hidden_protected_count"], 1)
+        # v2.27.2 L12：非超级管理员看到的隐藏数一律为 0。
+        self.assertEqual(data["hidden_protected_count"], 0)
 
 
 # ================= Telegram 机器人（菜单 8） =================
@@ -1057,18 +1090,22 @@ class ProtectedIamBotTestCase(unittest.IsolatedAsyncioTestCase):
         text = _reply_text_of(update)
         # 用户名只在按钮上（fmt_user_list 正文只有人数），断言按钮文本。
         self.assertIn("1 个用户", text)
-        self.assertIn("1 个高级管理员账号已隐藏", text)
+        # L12（2026-11-30 第五份审计）：非管理员看到的隐藏提示不带
+        # 数字，不泄露受保护账号的数量。
+        self.assertIn("部分高级管理员账号已隐藏", text)
+        self.assertNotIn("1 个高级管理员账号已隐藏", text)
         button_texts = _button_texts_of(_reply_markup_of(update))
         self.assertTrue(any("alice" in t for t in button_texts))
         self.assertFalse(any("senior-admin" in t for t in button_texts))
         # 存进 user_data 的也是过滤后的列表。
         self.assertEqual([u["id"] for u in
                           context.user_data["iam_users"]], [ORDINARY])
-        # 低权调用方看不到新建管理员按钮，但能看到 Bot 低权入口。
+        # 低权调用方看不到新建管理员按钮，也看不到 Bot 用户创建按钮
+        # （L11：按钮只对有权限的角色渲染，与回调层校验条件一致）。
         callbacks = _callbacks_of(_reply_markup_of(update))
         self.assertNotIn("u:adduser", callbacks)
         self.assertNotIn("u:add", callbacks)
-        self.assertIn("u:botuser", callbacks)
+        self.assertNotIn("u:botuser", callbacks)
 
     async def test_menu8_shows_all_to_protected_caller(self):
         self.caller = PROTECTED
@@ -1086,6 +1123,87 @@ class ProtectedIamBotTestCase(unittest.IsolatedAsyncioTestCase):
         callbacks = _callbacks_of(_reply_markup_of(update))
         self.assertIn("u:adduser", callbacks)
         self.assertIn("u:add", callbacks)
+
+    async def test_menu8_botuser_visible_to_super_admin(self):
+        """L11：超级管理员仍能看到“创建 Bot API 权限用户”按钮。"""
+        self.caller = PROTECTED
+        update = _make_update(callback_data="o:users")
+        context = _make_context()
+        with patch.object(self.he, "list_users",
+                          return_value=list(FAKE_USERS_BOT)):
+            await self.he.handle_users(update, context)
+        callbacks = _callbacks_of(_reply_markup_of(update))
+        self.assertIn("u:botuser", callbacks)
+
+    def test_hidden_note_shows_count_to_admin(self):
+        """L12：能管管理员的调用方仍看到隐藏数量。"""
+        with patch.object(self.he, "_caller_may_manage_admins",
+                          return_value=True):
+            note = self.he._hidden_protected_note(_make_context(), 3)
+        self.assertIn("3 个高级管理员账号已隐藏", note)
+
+    def test_hidden_note_hides_count_from_non_admin(self):
+        """L12：非管理员看到的提示不带数字。"""
+        with patch.object(self.he, "_caller_may_manage_admins",
+                          return_value=False):
+            note = self.he._hidden_protected_note(_make_context(), 3)
+        self.assertIn("部分高级管理员账号已隐藏", note)
+        self.assertNotIn("3", note)
+
+    def test_hidden_note_empty_when_none_hidden(self):
+        self.assertEqual(
+            self.he._hidden_protected_note(_make_context(), 0), "")
+
+    async def test_emails_hidden_note_without_count_for_low_priv(self):
+        """L12：邮箱列表里非管理员看到的隐藏提示也不带数字。"""
+        update = _make_update(callback_data="o:emails")
+        context = _make_context()
+        with patch.object(self.he, "list_users",
+                          return_value=list(FAKE_USERS_BOT)):
+            await self.he.handle_emails(update, context)
+        text = _reply_text_of(update)
+        self.assertIn("部分高级管理员账号已隐藏", text)
+        self.assertNotIn("1 个高级管理员账号已隐藏", text)
+
+    async def test_confirm_deluser_final_recheck_blocks_when_target_vanishes(self):
+        """L13：第一次重查目标还在、紧贴删除的最后一次重查发现目标
+        已消失时，以最后一次结果为准，拒绝删除。"""
+        set_role(LOW_PRIV, "iam_admin", path=self._roles_path)
+        update = _make_update(callback_data="c:deluser:1")
+        context = self._iam_context()
+        with patch.object(self.he, "is_last_admin",
+                          return_value=False), \
+             patch.object(self.he, "delete_user",
+                          return_value=None) as mock_delete, \
+             patch.object(self.he, "list_users",
+                          side_effect=[list(FAKE_USERS_BOT),
+                                       [u for u in FAKE_USERS_BOT
+                                        if u["id"] != ORDINARY]]):
+            handled = await self.he.handle_confirm(
+                "deluser", "1", update, context)
+        self.assertTrue(handled)
+        mock_delete.assert_not_called()
+        self.assertIn("已不存在", _reply_text_of(update))
+
+    async def test_confirm_deluser_final_recheck_blocks_when_newly_protected(self):
+        """L13：最后一次重查发现目标刚被加进受保护名单时，以最后一次
+        结果为准，拒绝删除。"""
+        set_role(LOW_PRIV, "iam_admin", path=self._roles_path)
+        update = _make_update(callback_data="c:deluser:1")
+        context = self._iam_context()
+        with patch.object(self.he, "is_last_admin",
+                          return_value=False), \
+             patch.object(self.he, "delete_user",
+                          return_value=None) as mock_delete, \
+             patch.object(self.he, "list_users",
+                          return_value=list(FAKE_USERS_BOT)), \
+             patch.object(self.he, "_is_protected_target",
+                          side_effect=[False, False, True]):
+            handled = await self.he.handle_confirm(
+                "deluser", "1", update, context)
+        self.assertTrue(handled)
+        mock_delete.assert_not_called()
+        self.assertIn("受保护", _reply_text_of(update))
 
     async def test_user_detail_hidden_from_low_priv(self):
         update = _make_update(callback_data="u:detail:0")

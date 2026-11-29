@@ -34,7 +34,9 @@
     {profile?, ocid? | seed_current?}；名单非空时只有受保护调用方
     能改，名单为空时放行首个登记（引导期）。
   - DELETE /api/iam/protected-admins/{ocid}：移出名单；不允许删到
-    只剩 0 个（保护一旦启用就不能悄悄关掉，想停用请直接删服务端文件）。
+    只剩 0 个（保护一旦启用就不能悄悄关掉；删除服务端名单文件
+    不是受支持的停用方式——文件损坏/缺失时管理员操作一律按
+    fail-closed 拒绝，见 oci/protected_admins.py）。
 
 高级管理员保护（P0，见 oci/protected_admins.py）：
   - 只按目标用户 OCID 判断，不看用户名（防重命名/同名绕过）。
@@ -57,6 +59,7 @@ OCI 配置文件读（get_profile_tenancy_id），读不到时回落 compartment
 
 import json
 import logging
+import threading
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -100,12 +103,26 @@ from oci.iam_authz import (
     ACTION_DELETE_MFA,
     ACTION_DELETE_USER,
     ACTION_LIST_API_KEYS,
+    ACTION_LIST_USERS,
     ACTION_MANAGE_POLICY,
     ACTION_MANAGE_PROTECTED_LIST,
+    ACTION_MANAGE_ROLES,
     ACTION_RESET_PASSWORD,
     ACTION_UPDATE_USER,
     ACTION_UPLOAD_API_KEY,
     authorize_iam_action,
+)
+from oci.iam_profile_binding import (
+    resolve_data_profile,
+    server_bound_profile,
+)
+from oci.iam_roles import (
+    ROLE_LABELS,
+    ROLE_SUPER_ADMIN,
+    ROLES,
+    load_roles,
+    resolve_actor_role,
+    set_role,
 )
 from oci.protected_admins import (
     add_protected_admin_ocid,
@@ -128,6 +145,14 @@ from web.deps import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+# 删除临界区锁（v2.27.2 L13 TOCTOU）：Web 删除的“受保护重查 /
+# is_last_admin / 实际删除”三步收进同一把进程内锁，删除前在
+# 锁内最后一次原子重查并以该结果为准，重查与删除之间不再有
+# 窗口可被本进程的并发请求利用。注意：面板以多 worker 运行，
+# 跨进程仍有残留窗口（另一 worker 的并发删除不受这把锁约束），
+# 最后一道防线是 oci/iam.delete_user() 核心函数内部的再检查。
+_DELETE_USER_LOCK = threading.Lock()
 
 
 def _translate_oci_message(code, msg):
@@ -176,8 +201,35 @@ BOT_GROUP_NAME = "Group_for_Api_used"
 BOT_POLICY_NAME = "Api_User_Policy"
 
 
+def _bound_profile():
+    """服务端绑定的身份 profile（H2）：调用方身份一律用它解析，
+    绝不取自请求参数。默认是 web.config 的 effective_default_profile
+    结果；MBOT_IAM_PROFILE_ALLOWLIST 已设时取白名单限定的 profile。
+    面板现在只有低权账号时，绑定默认 profile 后 IAM 写接口会正确
+    表现为低权拒绝——不要因此把低权账号误判成管理员（角色解析
+    本身 fail-closed，见 oci/iam_roles.py）。"""
+    return server_bound_profile(config.DEFAULT_PROFILE)
+
+
+def _data_profile(requested):
+    """请求里的 profile 只用于选择要操作的账号数据：返回
+    (profile, error_response_or_None)。不在白名单内时返回 403；
+    未指定时回落到绑定 profile。"""
+    profile, error = resolve_data_profile(
+        requested or "", _bound_profile(), set(config.PROFILES))
+    if error:
+        return None, error_response(error, 403)
+    return profile, None
+
+
 def _iam_cli(profile):
-    """指定 profile 的 IAM 客户端（主区）与 tenancy OCID。"""
+    """指定 profile 的 IAM 客户端（主区）与 tenancy OCID。
+
+    profile 先经 _data_profile 归一化（未指定时用绑定 profile；
+    调用方应先走 _authorize_or_error，非法 profile 已在那里
+    以 403 拦下，这里不再重复校验）。
+    """
+    profile = profile or _bound_profile()
     cli = get_oci_client(profile)
     tenancy_id = get_profile_tenancy_id(profile)
     if not tenancy_id:
@@ -186,26 +238,36 @@ def _iam_cli(profile):
 
 
 def _is_current_api_user(profile, user_id):
-    """目标用户是不是该 profile 正在用的 API 用户。"""
+    """目标用户是不是绑定 profile 正在用的 API 用户（身份只看
+    服务端绑定 profile，不看请求传的 profile）。"""
     if not user_id:
         return False
-    current = get_profile_user_id(profile)
+    current = get_profile_user_id(_bound_profile())
     return current is not None and current == user_id
 
 
 def _is_current_api_key(profile, user_id, fingerprint):
-    """目标 API Key 是否正是该 profile 正在签名使用的密钥。"""
+    """目标 API Key 是否正是绑定 profile 正在签名使用的密钥。"""
     if not user_id or not fingerprint:
         return False
     if not _is_current_api_user(profile, user_id):
         return False
-    current_fp = get_profile_api_fingerprint(profile)
+    current_fp = get_profile_api_fingerprint(_bound_profile())
     return bool(current_fp and current_fp == fingerprint.strip().lower())
 
 
-def _caller_ocid(profile):
-    """当前 profile 正在用的 API 用户 OCID（列表过滤与管理员操作的调用方身份）。"""
-    return get_profile_user_id(profile or "DEFAULT")
+def _caller_ocid(profile=None):
+    """调用方身份：绑定 profile 正在用的 API 用户 OCID。
+
+    H2：profile 参数只为兼容旧调用签名而保留，一律忽略——身份
+    绝不取自请求 query/body 里的 profile 字符串。
+    """
+    return get_profile_user_id(_bound_profile())
+
+
+def _is_super_admin(caller_ocid):
+    """调用方是不是超级管理员（按状态感知角色解析）。"""
+    return resolve_actor_role(caller_ocid) == ROLE_SUPER_ADMIN
 
 
 def _protected_target_error(user_id):
@@ -240,13 +302,18 @@ def _authorize_or_error(profile, action, target_user_id=None, **kwargs):
     """统一授权（oci/iam_authz.authorize_iam_action）：通过返回 None，
     拒绝时返回 400 响应（中文理由，不含完整 OCID）。
 
-    Web 全部 IAM 写入口都要先调它；oci/iam.py 核心函数内部还有
-    第二道校验（直接调函数也绕不过去）。
+    H2：身份一律用服务端绑定 profile 解析；请求里传的 profile
+    在这里只做数据白名单校验（不在白名单内 -> 403），不参与
+    身份解析。Web 全部 IAM 写入口都要先调它；oci/iam.py 核心
+    函数内部还有第二道校验（直接调函数也绕不过去）。
     """
-    caller = _caller_ocid(profile)
+    _data, denied = _data_profile(profile)
+    if denied is not None:
+        return denied
+    caller = _caller_ocid()
     try:
         authorize_iam_action(caller, action, target_user_id,
-                             profile=profile or "DEFAULT", **kwargs)
+                             profile=_bound_profile(), **kwargs)
     except Exception as exc:  # noqa: BLE001 - 拒绝即 400，不再细分
         logger.warning("IAM 授权拒绝（动作 %s，调用方 …%s）：%s",
                        action, short_ocid(caller or "")[1:], exc)
@@ -255,13 +322,13 @@ def _authorize_or_error(profile, action, target_user_id=None, **kwargs):
 
 
 def _detect_capability(profile, cli, tenancy_id):
-    """识别当前 profile 的 OCI 侧能力（见 oci/iam_auth）。
+    """识别绑定 profile 的 OCI 侧能力（见 oci/iam_auth）。
 
     探测失败按低权处理（fail-closed），调用方据此拒绝管理员操作。
     """
     return detect_profile_capability(
-        cli, tenancy_id, caller_ocid=_caller_ocid(profile),
-        profile=profile or "DEFAULT")
+        cli, tenancy_id, caller_ocid=_caller_ocid(),
+        profile=_bound_profile())
 
 
 def _admin_capability_or_error(profile, cli, tenancy_id):
@@ -288,8 +355,9 @@ def _require_manage_admins(profile):
     """新建管理员/管理受保护名单前校验调用方；无权时返回 400 响应，否则 None。
 
     统一走 authorize_iam_action（动作 manage_protected_list，只有
-    超级管理员可以做；名单为空的引导期放行，与旧 caller_may_manage_admins
-    一致）。保留本函数名供旧调用方使用。
+    超级管理员可以做；名单缺失/为空时只有显式 bootstrap 开关
+    MBOT_PROTECTED_ADMINS_BOOTSTRAP=1 才放行首个登记，开关没开
+    时拒绝，见 oci/protected_admins.py）。保留本函数名供旧调用方使用。
     """
     return _authorize_or_error(profile, ACTION_MANAGE_PROTECTED_LIST)
 
@@ -315,24 +383,37 @@ def list_iam_users(profile: str = Query(""),
                    _user: str = Depends(get_current_user)):
     """列出 IAM 用户（非高级管理员看不到受保护账号）。
 
-    过滤在服务端做：调用方（当前 profile 的 API 用户）不在受保护
-    名单里时，受保护账号直接不出列表，并附 hidden_protected_count；
-    调用方自己是高级管理员时全量返回。
+    H3：先走统一授权 list_users（Bot API 角色连列表也不许看；
+    只读与 IAM 低权管理员可以看），再调 OCI。过滤在服务端做：
+    调用方（绑定 profile 的 API 用户）不在受保护名单里时，
+    受保护账号直接不出列表；L12：非超级管理员看到的
+    hidden_protected_count 一律为 0（不泄露受保护账号的存在
+    与数量，只提示“部分账号已隐藏”不带数字——前端据此展示）。
+    current_api_user_id 只返回末 4 位（完整 OCID 不出响应）。
     """
+    denied = _authorize_or_error(profile, ACTION_LIST_USERS)
+    if denied is not None:
+        return denied
+    data_profile, denied = _data_profile(profile)
+    if denied is not None:
+        return denied
     try:
-        cli, tenancy_id = _iam_cli(profile)
+        cli, tenancy_id = _iam_cli(data_profile)
         users = cli.sdk_list_users(tenancy_id) or []
     except ValueError as exc:
         return error_response(str(exc) or "未知账号", 400)
     except Exception as exc:  # noqa: BLE001 - OCI 异常按类型映射状态码
         return error_response(f"列出用户失败：{exc}",
                               oci_status(exc))
-    caller = _caller_ocid(profile)
+    caller = _caller_ocid()
     visible, hidden = filter_protected_users(users, caller_ocid=caller)
-    return {"ok": True, "profile": profile or "DEFAULT",
-            "current_api_user_id": get_profile_user_id(profile or "DEFAULT"),
+    # L12：只有超级管理员能看到真实隐藏数；其他人一律 0。
+    hidden_out = hidden if _is_super_admin(caller) else 0
+    caller_suffix = (caller or "")[-4:] if caller else ""
+    return {"ok": True, "profile": data_profile,
+            "current_api_user_id": caller_suffix,
             "users": visible,
-            "hidden_protected_count": hidden}
+            "hidden_protected_count": hidden_out}
 
 
 @router.post("/api/iam/users")
@@ -491,17 +572,23 @@ def create_low_privilege_user_route(body: CreateLowPrivUserBody,
             "groups": result["groups"],
             "policies": result["policies"],
             "billing_read": result["billing_read"],
-            "manage_users": result["manage_users"]}
+            "manage_users": result["manage_users"],
+            # M6：角色登记失败时带回警告（用户已建、角色缺失，缺失期间按只读处理）。
+            "role_warning": result.get("role_warning")}
 
 
 @router.get("/api/iam/protected-admins")
 def list_protected_admins(_user: str = Depends(get_current_user)):
     """列出受保护的高级管理员（只返回 OCID 末 4 位，完整 OCID 永不进响应）。
 
-    管理方式：面板接口（本组接口）或直接编辑服务端文件
+    H3：仅超级管理员可见；其他角色返回 403（不泄露名单是否存在、
+    有几人）。管理方式：面板接口（本组接口）或直接编辑服务端文件
     web/data/protected_admins.json（0600，原子写；改完即生效，
     不用重启）。文件里只写 OCID，不要写名字/邮箱。
     """
+    denied = _authorize_or_error("", ACTION_MANAGE_PROTECTED_LIST)
+    if denied is not None:
+        return error_response("只有超级管理员可以查看受保护名单。", 403)
     ocids = load_protected_admin_ocids()
     return {"ok": True,
             "protected_admins": [
@@ -521,7 +608,9 @@ def add_protected_admin(body: ProtectedAdminBody,
                         _reauth: str = Depends(require_recent_auth)):
     """登记一个受保护的高级管理员 OCID（或 seed 当前 profile 的 API 用户）。
 
-    名单非空时只有受保护调用方能改；名单为空时放行首个登记（引导期）。
+    名单非空时只有受保护调用方能改；名单缺失/为空时只有显式
+    bootstrap 开关（MBOT_PROTECTED_ADMINS_BOOTSTRAP=1）才放行
+    首个登记（开关没开时拒绝，见 oci/protected_admins.py）。
     登记后该账号在 M_Bot 里立即受保护：低权调用方在列表里看不到它，
     任何人都不能通过 M_Bot 改/删它或增删它的凭据。
     """
@@ -552,7 +641,8 @@ def remove_protected_admin(ocid: str, profile: str = Query(""),
     """把一个 OCID 移出受保护名单。
 
     名单非空时只有受保护调用方能改；不允许删到只剩 0 个（保护一旦
-    启用就不能悄悄关掉；想停用请直接删服务端名单文件）。
+    启用就不能悄悄关掉；删除服务端名单文件不是受支持的停用方式，
+    文件损坏/缺失时管理员操作一律按 fail-closed 拒绝）。
     """
     denied = _require_manage_admins(profile)
     if denied is not None:
@@ -562,7 +652,7 @@ def remove_protected_admin(ocid: str, profile: str = Query(""),
     if ocid in current and len(current) <= 1:
         return error_response(
             "不能移除最后一个受保护账号：请先登记另一个高级管理员，"
-            "再移除这一个；想停用保护请直接删服务端名单文件。", 400)
+            "再移除这一个。", 400)
     try:
         updated = remove_protected_admin_ocid(ocid)
     except ValueError as exc:
@@ -620,6 +710,8 @@ def create_bot_user(body: CreateBotUserBody,
                     "lifecycle_state": key_data.get("lifecycle_state")},
             "private_key_pem": pem, "oci_config": oci_config,
             "one_time": True,
+            # M6：角色登记失败时带回警告（用户已建、角色缺失，缺失期间按只读处理）。
+            "role_warning": result.get("role_warning"),
             "notice": "私钥只显示一次，请立即保存并轮换："
                       "本次响应之后面板不再返回该私钥，"
                       "旧 Key 请及时在 OCI 控制台删除。"}
@@ -640,6 +732,11 @@ def delete_iam_user(user_id: str, profile: str = Query(""),
       5. is_last_admin()：查询失败/超时/组信息不全时抛错 -> 拒绝，
          绝不按“不是最后管理员”放行；
       6. 删前再查一次目标是否受保护（防两次查询之间被加进名单）。
+    L13：上面 4、5、6 与实际删除收进同一把进程内锁
+    （_DELETE_USER_LOCK），删除前在锁内最后一次原子重查并以
+    该结果为准；跨进程仍有残留窗口（多 worker），见锁上注释。
+    M1：上面 4、5 两项 delete_user() 核心函数内部也会再做一次
+    （最后一道不可绕过的检查）；入口层保留作为纵深防御。
     """
     denied = _protected_target_error(user_id)
     if denied is not None:
@@ -653,22 +750,28 @@ def delete_iam_user(user_id: str, profile: str = Query(""),
             return error_response(
                 "不能删除该用户：它是当前账号正在使用的 API 用户，"
                 "删了机器人会立刻失联。请先换账号或换 API 密钥。", 400)
-        try:
-            verify_user_exists_for_delete(cli, tenancy_id, user_id)
-        except RuntimeError as exc:
-            return error_response(str(exc), 400)
-        if is_protected_admin(user_id):
-            return _protected_target_error(user_id)
-        try:
-            last_admin = is_last_admin(cli, tenancy_id, user_id)
-        except RuntimeError as exc:
-            return error_response(str(exc), 400)
-        if last_admin:
-            return error_response(
-                "不能删除该用户：它是租户里最后一个管理员 "
-                "（Administrators 组只剩它一人），删了整个租户就没人能管了。"
-                "请先把另一个用户加进 Administrators 组，再删除它。", 400)
-        delete_user(cli, user_id, caller_ocid=_caller_ocid(profile))
+        with _DELETE_USER_LOCK:
+            try:
+                verify_user_exists_for_delete(cli, tenancy_id, user_id)
+            except RuntimeError as exc:
+                return error_response(str(exc), 400)
+            if is_protected_admin(user_id):
+                return _protected_target_error(user_id)
+            try:
+                last_admin = is_last_admin(cli, tenancy_id, user_id)
+            except RuntimeError as exc:
+                return error_response(str(exc), 400)
+            if last_admin:
+                return error_response(
+                    "不能删除该用户：它是租户里最后一个管理员 "
+                    "（Administrators 组只剩它一人），删了整个租户就没人能管了。"
+                    "请先把另一个用户加进 Administrators 组，再删除它。", 400)
+            # 锁内最后一次原子重查：以这次结果为准，之后立即删除，
+            # 重查与删除之间无窗口。
+            if is_protected_admin(user_id):
+                return _protected_target_error(user_id)
+            delete_user(cli, user_id, caller_ocid=_caller_ocid(profile),
+                        tenancy_id=tenancy_id)
     except ValueError as exc:
         return error_response(str(exc) or "删除用户失败", 400)
     except Exception as exc:  # noqa: BLE001
@@ -1034,16 +1137,23 @@ def update_iam_policy(policy_id: str, body: UpdatePolicyBody,
 @router.get("/api/iam/capability")
 def get_iam_capability(profile: str = Query(""),
                        _user: str = Depends(get_current_user)):
-    """查当前 profile 的能力矩阵（供前端隐藏/禁用需管理员权限的入口）。
+    """查绑定 profile 的能力矩阵（供前端隐藏/禁用需管理员权限的入口）。
 
-    返回：角色、是不是管理员 profile、能不能管用户、能不能读账单、
-    能不能管高级管理员/改 Policy、结论来源、调用方所在组。
-    完整 OCID 不出，只留末 4 位。后端每个写入口仍会重新识别并拒绝，
+    H3：先走统一授权 list_users（Bot API 角色拒绝；未知调用方
+    拒绝），再探测。按角色返回最小必要信息：非超级管理员看不到
+    调用方所在组（groups 置空），只看自己的角色与能力；完整
+    OCID 不出，只留末 4 位。后端每个写入口仍会重新识别并拒绝，
     前端隐藏只是体验优化，不能替代后端校验。
     """
+    denied = _authorize_or_error(profile, ACTION_LIST_USERS)
+    if denied is not None:
+        return denied
+    data_profile, denied = _data_profile(profile)
+    if denied is not None:
+        return denied
     try:
-        cli, tenancy_id = _iam_cli(profile)
-        capability = _detect_capability(profile, cli, tenancy_id)
+        cli, tenancy_id = _iam_cli(data_profile)
+        capability = _detect_capability(data_profile, cli, tenancy_id)
     except ValueError as exc:
         return error_response(str(exc) or "未知账号", 400)
     except Exception as exc:  # noqa: BLE001
@@ -1051,9 +1161,76 @@ def get_iam_capability(profile: str = Query(""),
             f"识别账号能力失败：{_oci_short_message(exc)}",
             oci_status(exc))
     data = capability.to_dict()
+    if not _is_super_admin(capability.caller_ocid):
+        # 最小必要信息：组归属只对超级管理员可见。
+        data["groups"] = []
     data["ok"] = True
-    data["profile"] = profile or "DEFAULT"
+    data["profile"] = data_profile
     data["admin_profile_required_text"] = (
         "该操作需要管理员 profile（Administrators 组成员，或受保护的"
         "高级管理员账号）。")
     return data
+
+
+# ================= 角色管理 API（v2.27.2 M5） =================
+# ACTION_MANAGE_ROLES 此前零调用方、无路由；现在补齐 super_admin
+# 专用的读/写接口（均需 reauth；写操作记审计日志：操作者/目标/
+# 旧角色/新角色，只留 OCID 末 4 位）。
+
+class SetRoleBody(BaseModel):
+    ocid: str = ""
+    role: str = ""
+
+
+@router.get("/api/iam/roles")
+def list_iam_roles(_user: str = Depends(get_current_user),
+                   _reauth: str = Depends(require_recent_auth)):
+    """列出服务端角色表（仅超级管理员；完整 OCID 不出，只留末 4 位）。"""
+    denied = _authorize_or_error("", ACTION_MANAGE_ROLES)
+    if denied is not None:
+        return denied
+    roles = load_roles()
+    return {"ok": True,
+            "roles": [{"ocid_suffix": ocid[-4:], "role": role,
+                       "role_label": ROLE_LABELS.get(role, role)}
+                      for ocid, role in sorted(roles.items())],
+            "count": len(roles)}
+
+
+@router.post("/api/iam/roles/set")
+def set_iam_role(body: SetRoleBody,
+                 _user: str = Depends(get_current_user),
+                 _reauth: str = Depends(require_recent_auth)):
+    """给一个 OCID 登记/修改角色（仅超级管理员，需 reauth，记审计日志）。
+
+    角色变更不改 OCI 侧权限，只改 M_Bot 入口允许该调用方做什么；
+    受保护的高级管理员只能是 super_admin（改成别的角色会误导，
+    直接拒绝）。目标 OCID 须是合法用户 OCID 形态。
+    """
+    denied = _authorize_or_error("", ACTION_MANAGE_ROLES)
+    if denied is not None:
+        return denied
+    ocid = (body.ocid or "").strip()
+    role = (body.role or "").strip()
+    if not is_valid_user_ocid(ocid):
+        return error_response(
+            "请提供合法的 OCI 用户 OCID（ocid1.user.… 形态）。", 400)
+    if role not in ROLES:
+        return error_response(
+            "未知角色：%s（只允许 %s）" % (role, ", ".join(ROLES)), 400)
+    if is_protected_admin(ocid) and role != ROLE_SUPER_ADMIN:
+        return error_response(
+            "受保护的高级管理员只能是超级管理员角色，不能改成 %s。"
+            % ROLE_LABELS.get(role, role), 400)
+    old_role = load_roles().get(ocid)
+    try:
+        set_role(ocid, role)
+    except ValueError as exc:
+        return error_response(str(exc), 400)
+    logger.warning("角色变更：操作者 …%s 目标 …%s 角色 %s -> %s",
+                   short_ocid(_caller_ocid() or "")[1:],
+                   short_ocid(ocid)[1:],
+                   old_role or "未登记", role)
+    return {"ok": True, "ocid_suffix": ocid[-4:],
+            "old_role": old_role, "role": role,
+            "role_label": ROLE_LABELS.get(role, role)}

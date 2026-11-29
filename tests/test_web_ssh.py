@@ -11,6 +11,7 @@
 import base64
 import os
 import socket
+import stat
 import sys
 import tempfile
 import threading
@@ -18,6 +19,7 @@ import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -29,9 +31,11 @@ from starlette.websockets import WebSocketDisconnect
 
 import web.ssh as ssh_module
 from web.ssh import (OUTPUT_BUFFER_LINES, SSHSession, SSHSessionManager,
-                     UnknownHostKeyError, _FallbackSessionStore,
-                     build_banner, confirm_host_key, get_host,
-                     load_hosts, parse_console_connection_string, router)
+                     WS_TICKET_PROTOCOL_PREFIX, UnknownHostKeyError,
+                     _FallbackSessionStore, _ws_auth, build_banner,
+                     confirm_host_key, consume_ws_ticket, create_ws_ticket,
+                     get_host, load_hosts, parse_console_connection_string,
+                     router, _write_known_host)
 
 # Test hosts (documentation range / loopback, not real IPs). 测试用主机（文档段 / 回环，不是真实 IP）。
 TEST_HOST = "203.0.113.10"
@@ -1270,6 +1274,138 @@ class TestLoopbackSSH(unittest.TestCase):
                 with self.assertRaises(paramiko.AuthenticationException):
                     session.connect("127.0.0.1", self.port,
                                     "testuser", password="wrong")
+
+
+class _FakeKnownHostKey:
+    """_write_known_host 测试用的假主机密钥。"""
+
+    def __init__(self, raw=b"\x01\x02\x03\x04", name="ssh-ed25519"):
+        self._raw = raw
+        self._name = name
+
+    def get_name(self):
+        return self._name
+
+    def asbytes(self):
+        return self._raw
+
+
+class TestWriteKnownHost(unittest.TestCase):
+    """L1（2026-11-30 审计）：known_hosts 写盘用 mkstemp（随机名、0600），
+    chmod 在 replace 之前、失败抛错不静默吞。"""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._kh = Path(self._tmp.name) / "known_hosts"
+        self._patch = patch("web.ssh.KNOWN_HOSTS_PATH", self._kh)
+        self._patch.start()
+        self.addCleanup(self._tmp.cleanup)
+        self.addCleanup(self._patch.stop)
+
+    def test_writes_with_0600_and_no_temp_leftovers(self):
+        self.assertTrue(_write_known_host(TEST_HOST, 22,
+                                          _FakeKnownHostKey()))
+        self.assertTrue(self._kh.exists())
+        mode = stat.S_IMODE(os.stat(self._kh).st_mode)
+        self.assertEqual(mode, 0o600)
+        content = self._kh.read_text(encoding="utf-8")
+        self.assertIn(TEST_HOST + " ssh-ed25519 ", content)
+        leftovers = [n for n in os.listdir(self._tmp.name)
+                     if n.endswith(".tmp") or n.startswith(".known-hosts-")]
+        self.assertEqual(leftovers, [])
+
+    def test_replace_replaces_old_entry(self):
+        _write_known_host(TEST_HOST, 22, _FakeKnownHostKey(b"\x01\x01"))
+        self.assertTrue(_write_known_host(
+            TEST_HOST, 22, _FakeKnownHostKey(b"\x02\x02"), replace=True))
+        lines = self._kh.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertIn(base64.b64encode(b"\x02\x02").decode("ascii"),
+                      lines[0])
+
+    def test_chmod_failure_raises_and_keeps_old_file(self):
+        _write_known_host(TEST_HOST, 22, _FakeKnownHostKey(b"\x01\x01"))
+        before = self._kh.read_text(encoding="utf-8")
+        with patch("os.chmod", side_effect=OSError("nope")):
+            with self.assertRaises(OSError):
+                _write_known_host(TEST_HOST, 22,
+                                  _FakeKnownHostKey(b"\x02\x02"),
+                                  replace=True)
+        # 原文件原样不动，也不留临时文件。
+        self.assertEqual(self._kh.read_text(encoding="utf-8"), before)
+        leftovers = [n for n in os.listdir(self._tmp.name)
+                     if n.endswith(".tmp") or n.startswith(".known-hosts-")]
+        self.assertEqual(leftovers, [])
+
+
+class TestWsTicketSubprotocol(_AuthPatchedTestCase):
+    """L4（2026-11-30 审计）：WebSocket 一次性票据改走
+    Sec-WebSocket-Protocol 子协议（mbot-ticket-<票据>），不再走 URL。"""
+
+    def _mock_entry(self, recv_side_effect=None):
+        mock_session = MagicMock()
+        if recv_side_effect is not None:
+            mock_session.recv.side_effect = recv_side_effect
+        else:
+            mock_session.recv.return_value = b""
+        mock_session.is_active.return_value = True
+        entry = {"session": mock_session, "ws_connected": False,
+                 "disconnected_at": None}
+        self.mock_manager.get.return_value = entry
+        return mock_session, entry
+
+    def _fake_ws(self, protocols=None, query=None):
+        return SimpleNamespace(
+            cookies={},
+            headers={"sec-websocket-protocol": protocols or ""},
+            query_params=query or {})
+
+    def test_ticket_subprotocol_authenticates_and_consumes(self):
+        ticket = create_ws_ticket("tester")
+        proto = WS_TICKET_PROTOCOL_PREFIX + ticket
+        session, echoed = _ws_auth(self._fake_ws(protocols=proto))
+        self.assertEqual(session, "tester")
+        self.assertEqual(echoed, proto)
+        # 一次有效：同一票据再用即失效。
+        session2, _ = _ws_auth(self._fake_ws(protocols=proto))
+        self.assertIsNone(session2)
+
+    def test_ticket_in_url_is_ignored_and_not_consumed(self):
+        ticket = create_ws_ticket("tester")
+        session, _ = _ws_auth(
+            self._fake_ws(query={"ticket": ticket}))
+        self.assertIsNone(session)
+        # URL 里的票据没被消费：之后走子协议仍能用（证明 URL 路径已死）。
+        self.assertEqual(consume_ws_ticket(ticket), "tester")
+
+    def test_session_token_subprotocol_still_echoed(self):
+        session, echoed = _ws_auth(
+            self._fake_ws(protocols="good-token"))
+        self.assertEqual(session, {"username": "tester"})
+        self.assertEqual(echoed, "good-token")
+
+    def test_ticket_via_subprotocol_end_to_end(self):
+        mock_session, _ = self._mock_entry()
+        resp = self.client.post("/api/ssh/ticket",
+                                cookies=self._auth_cookies())
+        self.assertEqual(resp.status_code, 200)
+        ticket = resp.json()["ticket"]
+        proto = WS_TICKET_PROTOCOL_PREFIX + ticket
+        with self.client.websocket_connect(
+                "/ws/ssh/sid-1", subprotocols=[proto]) as ws:
+            ws.send_json({"type": "ping"})
+            self.assertEqual(ws.receive_json(), {"type": "pong"})
+
+    def test_ticket_in_url_end_to_end_rejected_4401(self):
+        self._mock_entry()
+        resp = self.client.post("/api/ssh/ticket",
+                                cookies=self._auth_cookies())
+        ticket = resp.json()["ticket"]
+        with self.assertRaises(WebSocketDisconnect) as ctx:
+            with self.client.websocket_connect(
+                    "/ws/ssh/sid-1?ticket=" + ticket):
+                pass
+        self.assertEqual(ctx.exception.code, 4401)
 
 
 if __name__ == "__main__":

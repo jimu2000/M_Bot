@@ -516,10 +516,11 @@ STRINGS = {
     "boot.root_password_after": {"zh": "实例创建完成后用 root + 该密码登录。",
                                  "en": "Log in as root with this password "
                                        "after the instance is created."},
-    "boot.root_password_rotate": {"zh": "⚠️ 该密码只显示这一次；登录后请立即修改 root 密码。",
+    "boot.root_password_rotate": {"zh": "⚠️ 该密码只显示这一次；记下后请立即删除本条消息，登录后请立即修改 root 密码。",
                                  "en": "⚠️ This password is shown only once; "
-                                       "change the root password right after "
-                                       "first login."},
+                                       "delete this message right after "
+                                       "saving it, and change the root "
+                                       "password right after first login."},
     "boot.confirm": {"zh": "✅ 确定开机", "en": "✅ Confirm Boot"},
     "boot.save_preset": {"zh": "💾 保存为快捷开机",
                          "en": "💾 Save as Quick Boot"},
