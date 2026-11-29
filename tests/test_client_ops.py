@@ -209,6 +209,22 @@ class TestVerifyPinnedHead(unittest.TestCase):
                           "v2.28.0"])
 
     @patch.object(client_ops, "_run")
+    def test_tag_verify_unrunnable_warns_but_passes(self, mock_run):
+        """L6（v2.29.1）：`git tag -v` 没跑起来（超时 / 无法执行 git）
+        时也不能静默跳过：与未签名同等处理，记一条 warning，仍返回
+        tag commit、不阻止升级。"""
+        mock_run.side_effect = [
+            _completed(0, "abc123\n"),
+            _completed(0, "abc123\n"),
+            OSError("git not found"),
+        ]
+        with self.assertLogs("tgbot.client_ops", level="WARNING") as logs:
+            result = verify_pinned_head(
+                "/opt/rbot-clone", pinned_tag="v2.28.0", pinned_commit="")
+        self.assertEqual(result, "abc123")
+        self.assertTrue(any("GPG" in line for line in logs.output))
+
+    @patch.object(client_ops, "_run")
     def test_signed_tag_verifies_quietly(self, mock_run):
         """v2.29.0 A2：tag 签名校验通过时不告警，正常返回。"""
         mock_run.side_effect = [
@@ -240,7 +256,8 @@ class TestVerifyPinnedHead(unittest.TestCase):
 class TestUpgradeClient(unittest.TestCase):
     # _run 调用顺序（成功流程）：仓库检查 -> fetch --tags -> 解析 tag
     # -> checkout tag -> 校验 HEAD -> 校验 tag -> git tag -v（尽力
-    # 校验，v2.29.0 A2；未签名只告警）-> pip 装 lockfile。
+    # 校验，v2.29.0 A2；未签名只告警）-> pip 先钉死自身（带哈希的
+    # requirements-pip.lock，M1）-> pip 装依赖 lockfile。
     _SUCCESS_RUNS = [
         _completed(0, "true\n"),
         _completed(0, ""),
@@ -249,6 +266,7 @@ class TestUpgradeClient(unittest.TestCase):
         _completed(0, "abc123\n"),
         _completed(0, "abc123\n"),
         _completed(1, "", "error: no signature found"),
+        _completed(0, "Successfully installed pip\n"),
         _completed(0, "Successfully installed x\n"),
     ]
 
@@ -257,13 +275,14 @@ class TestUpgradeClient(unittest.TestCase):
     @patch.object(client_ops, "_run")
     def test_success_flow_order(self, mock_run, mock_restart, _mock_isfile):
         """成功流程：fetch tags -> checkout 钉死的 tag -> 校验 HEAD ->
-        pip --require-hashes 装 lockfile -> 先重启面板再重启机器人。"""
+        pip 先钉死自身（带哈希的 requirements-pip.lock，M1）-> pip
+        --require-hashes 装依赖 lockfile -> 先重启面板再重启机器人。"""
         mock_run.side_effect = list(self._SUCCESS_RUNS)
         summary = upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
                                  pinned_commit="")
         self.assertEqual(summary, "已升级到 v2.28.0")
         commands = [call[0][0] for call in mock_run.call_args_list]
-        self.assertEqual(len(commands), 8)
+        self.assertEqual(len(commands), 9)
         # 绝不 git pull：没有任何一条命令含 pull。
         self.assertFalse(any("pull" in cmd for cmd in commands),
                          "升级绝不能 git pull")
@@ -277,7 +296,13 @@ class TestUpgradeClient(unittest.TestCase):
         self.assertEqual(commands[6],
                          ["git", "-C", "/opt/rbot-clone", "tag", "-v",
                           "v2.28.0"])
-        pip_cmd = commands[7]
+        # M1：先钉死 pip 自身（带哈希的 requirements-pip.lock），
+        # 再装依赖 lockfile；两步都走 --require-hashes。
+        pin_cmd = commands[7]
+        self.assertEqual(pin_cmd[:3], [sys.executable, "-m", "pip"])
+        self.assertIn("--require-hashes", pin_cmd)
+        self.assertIn("/opt/rbot-clone/requirements-pip.lock", pin_cmd)
+        pip_cmd = commands[8]
         self.assertEqual(pip_cmd[:3], [sys.executable, "-m", "pip"])
         self.assertIn("--require-hashes", pip_cmd)
         self.assertIn("/opt/rbot-clone/requirements.lock", pip_cmd)
@@ -400,14 +425,18 @@ class TestUpgradeClient(unittest.TestCase):
         self.assertFalse(any("pip" in cmd for cmd in commands))
         mock_restart.assert_not_called()
 
-    @patch("os.path.isfile", return_value=False)
+    @patch("os.path.isfile")
     @patch.object(client_ops, "restart_service")
     @patch.object(client_ops, "_run")
     def test_missing_lockfile_refuses_before_pip(self, mock_run,
                                                  mock_restart,
-                                                 _mock_isfile):
+                                                 mock_isfile):
         """缺 requirements.lock 时拒绝升级，不回落到无哈希的
         requirements.txt，不装 pip、不重启。"""
+        # M1：pip lockfile 在、依赖 lockfile 缺失：拒绝点必须是后者
+        # （pip lockfile 先被检查，通过后才轮到依赖 lockfile）。
+        mock_isfile.side_effect = lambda p: p.endswith(
+            "requirements-pip.lock")
         mock_run.side_effect = [
             _completed(0, "true\n"),
             _completed(0, ""),
@@ -421,6 +450,31 @@ class TestUpgradeClient(unittest.TestCase):
             upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
                            pinned_commit="")
         self.assertIn("requirements.lock", str(ctx.exception))
+        self.assertNotIn("requirements-pip.lock", str(ctx.exception))
+        commands = [call[0][0] for call in mock_run.call_args_list]
+        self.assertFalse(any("pip" in cmd for cmd in commands))
+        mock_restart.assert_not_called()
+
+    @patch("os.path.isfile", return_value=False)
+    @patch.object(client_ops, "restart_service")
+    @patch.object(client_ops, "_run")
+    def test_missing_pip_lockfile_refuses_before_pip(
+            self, mock_run, mock_restart, _mock_isfile):
+        """M1：缺 requirements-pip.lock 时拒绝升级，不回落到无哈希的
+        pip 安装，不装依赖、不重启。"""
+        mock_run.side_effect = [
+            _completed(0, "true\n"),
+            _completed(0, ""),
+            _completed(0, "abc123\n"),
+            _completed(0, ""),
+            _completed(0, "abc123\n"),
+            _completed(0, "abc123\n"),
+            _completed(1, "", "error: no signature found"),
+        ]
+        with self.assertRaises(RuntimeError) as ctx:
+            upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
+                           pinned_commit="")
+        self.assertIn("requirements-pip.lock", str(ctx.exception))
         commands = [call[0][0] for call in mock_run.call_args_list]
         self.assertFalse(any("pip" in cmd for cmd in commands))
         mock_restart.assert_not_called()
@@ -431,12 +485,27 @@ class TestUpgradeClient(unittest.TestCase):
     def test_pip_failure_aborts(self, mock_run, mock_restart, _mock_isfile):
         """pip 失败时抛错，不重启服务。"""
         runs = list(self._SUCCESS_RUNS)
-        runs[7] = _completed(1, "", "ERROR: Could not install packages")
+        runs[8] = _completed(1, "", "ERROR: Could not install packages")
         mock_run.side_effect = runs
         with self.assertRaises(RuntimeError) as ctx:
             upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
                            pinned_commit="")
         self.assertIn("pip install 失败", str(ctx.exception))
+        mock_restart.assert_not_called()
+
+    @patch("os.path.isfile", return_value=True)
+    @patch.object(client_ops, "restart_service")
+    @patch.object(client_ops, "_run")
+    def test_pip_pin_failure_aborts(self, mock_run, mock_restart,
+                                    _mock_isfile):
+        """M1：钉死 pip 自身失败时抛错，不装依赖、不重启服务。"""
+        runs = list(self._SUCCESS_RUNS)
+        runs[7] = _completed(1, "", "ERROR: hash mismatch")
+        mock_run.side_effect = runs
+        with self.assertRaises(RuntimeError) as ctx:
+            upgrade_client("/opt/rbot-clone", pinned_tag="v2.28.0",
+                           pinned_commit="")
+        self.assertIn("pip 钉死安装 失败", str(ctx.exception))
         mock_restart.assert_not_called()
 
 

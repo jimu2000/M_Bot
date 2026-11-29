@@ -74,24 +74,92 @@ def _resolve_compartment(profile_name, file_profiles, env_value=""):
     return (file_profiles.get(profile_name, {}) or {}).get("tenancy", "") or ""
 
 
+def _env_file_compartments():
+    """从 env 文件读 MBOT_COMPARTMENT_*（持久化状态，与 web 同款逻辑）。
+
+    机器人与面板共用同一份 env 文件（web.config.ENV_FILE）：
+    删账号只改 env 文件时，进程环境变量里可能还留着已删账号的
+    MBOT_COMPARTMENT_*，只扫 os.environ 会把已删账号“复活”。
+    所以 compartment 一律以 env 文件为准；文件不存在/读不出时
+    返回 None，调用方回落到 os.environ（开发环境）。
+    返回 dict：profile 名 -> compartment OCID。
+    """
+    try:
+        from web import config as web_config
+        env_file = web_config.ENV_FILE
+    except Exception:  # noqa: BLE001 - web.config 不可用时回退默认路径
+        env_file = os.path.join(_PROJECT_ROOT, ".rbot-clone.env")
+    try:
+        with open(env_file, encoding="utf-8") as handle:
+            lines = handle.readlines()
+    except OSError:
+        return None
+    out = {}
+    for raw in lines:
+        line = raw.strip()
+        if not line.startswith("MBOT_COMPARTMENT_"):
+            continue
+        key, sep, value = line.partition("=")
+        if not sep:
+            continue
+        name = key[len("MBOT_COMPARTMENT_"):]
+        value = value.strip().strip("\"'")
+        if name and value:
+            out[name] = value
+    return out
+
+
+def effective_default_profile(profiles):
+    """在已配置账号里挑默认账号：DEFAULT 在就用它；否则优先主区
+    （ap-singapore-1）的账号；都没有时取名字排序第一的；一个没有
+    时返回空串。
+
+    2026-11-30 修：DEFAULT 删掉后不再留一个无凭据的死账号占位，
+    默认账号要回落到真实存在的账号上。
+    """
+    if not profiles:
+        return ""
+    if "DEFAULT" in profiles:
+        return "DEFAULT"
+    home = sorted(name for name, cfg in profiles.items()
+                  if cfg.get("region") == DEFAULT_REGION)
+    if home:
+        return home[0]
+    return sorted(profiles)[0]
+
+
 def _build_profiles():
     from oci.client import read_oci_config_profiles
     file_profiles = read_oci_config_profiles()
+    # compartment 来源：优先读 env 文件（持久化，与 web 一致）；
+    # 文件不存在时回落到进程环境变量（开发环境）。只扫 os.environ
+    # 会让已删账号复活（H2）：删账号只改 env 文件，进程环境变量里
+    # 还留着旧 MBOT_COMPARTMENT_*。
+    env_compartments = _env_file_compartments()
+    if env_compartments is None:
+        env_compartments = {
+            key[len("MBOT_COMPARTMENT_"):]: value
+            for key, value in os.environ.items()
+            if key.startswith("MBOT_COMPARTMENT_") and value
+        }
     profiles = {}
-    # DEFAULT is always present: env first (a placeholder is invalid), otherwise derive from the config file's tenancy; when neither works, keep the placeholder (same as the old behavior; the caller reports a config error). DEFAULT 一定在：env 优先（占位符无效），否则从配置文件 tenancy 推导；都推不出来时留占位符（与旧行为一致，调用方会报配置错误）。
-    default_comp = _resolve_compartment(
-        "DEFAULT", file_profiles,
-        os.environ.get("MBOT_COMPARTMENT_DEFAULT", ""))
-    profiles["DEFAULT"] = {
-        "region": file_profiles.get("DEFAULT", {}).get("region")
-                  or LEGACY_PROFILE_REGIONS["DEFAULT"],
-        "compartment_id": default_comp or PLACEHOLDER_COMPARTMENT_ID,
-    }
+    # DEFAULT 只有真实凭据时才进列表：配置文件里有 [DEFAULT] 段，
+    # 或 env 里有真实的 MBOT_COMPARTMENT_DEFAULT。两个都没有时不
+    # 再合成一个占位符账号（旧行为会让机器人一直挂着一个点开就报
+    # 错的死 DEFAULT，删了管理员账号也去不掉）。
+    default_env = env_compartments.get("DEFAULT", "")
+    if "DEFAULT" in file_profiles or (
+            default_env and default_env != PLACEHOLDER_COMPARTMENT_ID):
+        default_comp = _resolve_compartment(
+            "DEFAULT", file_profiles, default_env)
+        profiles["DEFAULT"] = {
+            "region": file_profiles.get("DEFAULT", {}).get("region")
+                      or LEGACY_PROFILE_REGIONS["DEFAULT"],
+            "compartment_id": default_comp or PLACEHOLDER_COMPARTMENT_ID,
+        }
+    # 例外（见函数末尾）：一个账号都没有时仍保留占位 DEFAULT。
     # Other accounts with an explicitly configured compartment in env. env 显式配了 compartment 的其他账号。
-    for key, value in sorted(os.environ.items()):
-        if not key.startswith("MBOT_COMPARTMENT_") or not value:
-            continue
-        name = key[len("MBOT_COMPARTMENT_"):]
+    for name, value in sorted(env_compartments.items()):
         if name == "DEFAULT":
             continue
         comp = _resolve_compartment(name, file_profiles, value)
@@ -114,10 +182,75 @@ def _build_profiles():
                       or LEGACY_PROFILE_REGIONS.get(name, DEFAULT_REGION),
             "compartment_id": comp,
         }
+    # 例外：一个账号都没有时仍保留占位 DEFAULT（全新安装未配任何
+    # 账号的状态）：面板要靠它显示“未配置”并引导添加账号；且大量
+    # 代码默认走 DEFAULT，空表会让它们直接抛错而不是报配置错误。
+    # 有任何真实账号时绝不合成它。注意：必须放在最后判断，前面的
+    # 循环还可能加进真实账号。
+    if not profiles:
+        profiles["DEFAULT"] = {
+            "region": LEGACY_PROFILE_REGIONS["DEFAULT"],
+            "compartment_id": PLACEHOLDER_COMPARTMENT_ID,
+        }
     return profiles
 
 
 PROFILES = _build_profiles()
+
+# 默认账号随账号表走：DEFAULT 在就用它，否则回落到现存账号
+# （主区优先）。机器人改配置要重启，新进程启动时重新算。
+DEFAULT_PROFILE = effective_default_profile(PROFILES)
+
+
+def reload_profiles():
+    """重新读取账号表（与 web/config.py 的 reload_profiles 同款）。
+
+    从磁盘重读（oci_config + env 文件），删账号后机器人不用重启
+    也能看到最新账号表；已删账号不再出现（H2）。同时清掉缓存的
+    OCIClient（旧账号的客户端不能再用）。
+    """
+    global DEFAULT_PROFILE
+    PROFILES.clear()
+    PROFILES.update(_build_profiles())
+    DEFAULT_PROFILE = effective_default_profile(PROFILES)
+    clear_oci_client_cache()
+
+
+# 演示模式（与 web/config.py 的 DEMO_MODE 同款开关）：
+# MBOT_DEMO_MODE=1 时机器人拒绝一切危险写操作（建/删实例、建/删
+# 用户、L15 删除、删组/删 Policy 等），只读查询不受影响。
+# Web 侧演示隔离只覆盖面板；此前 Bot 全仓无 DEMO 检查（L4），
+# 演示模式下机器人仍会动真实资源，现与 Web 对齐。
+# 演示隔离范围（见 docs/bot-security-boundaries.md）：被拒绝的
+# 是 confirm/开机确认入口的写操作；/command 本质上等同目标主机
+# 的 root shell，不在演示隔离范围内——演示部署不要把机器人白名
+# 单给不可信用户。
+DEMO_MODE = os.environ.get("MBOT_DEMO_MODE", "") == "1"
+
+# 演示模式下拒绝的二次确认 action（handle_confirm 入口 + 实例
+# 启停入口共用；只读类确认不在此列）。
+DEMO_BLOCKED_CONFIRM_ACTIONS = frozenset({
+    "start", "stop", "restart", "terminate",
+    "changeip", "resize", "reinstall", "restorebb", "bootswap",
+    "delvol", "delbb", "delbbsel", "delibbsel", "deloldestbb",
+    "delpubip", "delipv6", "delbucket", "delobj", "delplan",
+    "delapikey", "deluser", "rmgroup", "delgroup", "delpolicy",
+    "delmfa", "addadmin", "addiamuser", "addlowpriv", "createbotuser",
+    "createapikey", "resetpwd", "userdesc", "useremail",
+    "batchstart", "batchstop", "batchrestart", "batchterminate",
+    "createsender", "openport", "restartsvc", "restartbot", "upgrade",
+    "rename",
+})
+
+
+def demo_write_blocked(action):
+    """演示模式下该写操作是否被拒绝；拒绝时返回中文理由，否则 None。"""
+    if not DEMO_MODE:
+        return None
+    if action in DEMO_BLOCKED_CONFIRM_ACTIONS:
+        return ("演示模式下不允许执行该写操作（只读演示，不动真实资源）。"
+                "请在非演示模式下操作。")
+    return None
 
 
 def _quote_env_value(value):

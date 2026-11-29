@@ -8,6 +8,10 @@
 #   发现命中时打印 文件:行号:命中内容 并以非零退出码退出 —— 推送前必须
 #   清掉命中项（改写为占位符，如 203.0.113.x / ocid1...xxxxxxxx / <已脱敏>），
 #   再重新扫描通过后才能推 GitHub。
+#   bash scripts/check_desensitize.sh --git-history [path ...]
+#   另扫 git 历史（git log --all -p）：已删的凭据也算泄露。默认不扫
+#   历史（历史里可能有已脱敏的旧提交，扫了会一直报）；打 tag / 大版本
+#   推送前手动跑一次 --git-history 确认历史干净。
 #
 # 命中规则（正则）：
 #   - OCID：ocid1.<type>.<...20+ 字符>，且最后一段 >=32 位小写字母数字、
@@ -21,10 +25,24 @@
 #   - 私钥头：-----BEGIN ... PRIVATE KEY-----，且其后 5 行内有 >=2 行
 #     >=40 字符的 base64 体（测试夹具只有一行短 base64，不算）
 #   - API 密钥指纹：aa:bb:cc:... 形式的 16 组十六进制冒号串（aa:bb 占位符不算）
+#   - Telegram Bot Token：<8-10 位数字>:<35 位字符>（BotFather 格式），
+#     Token 部分含 demo/test/fake/xxxx 等夹具标记词或全同字符的不算
+#   - Cloudflare Global Key：37 位十六进制（全同字符的占位串不算）
+#   - Bark Key：设备 Key（22 位字母数字）与加密 Key（32 位十六进制），
+#     只在 bark 上下文里才判（同行含 bark + key/token）：裸 22 位串与
+#     32 位 hex 在代码里太常见（随机 ID、MD5），不限上下文会误报
 # 另外直接拦截凭据文件名（*.pem、*.key、oci_config、M_bot_config.conf、
 # .rbot-clone.env、.rbot-clone-admin-password），这些文件绝不能进仓库。
 # 扫描跳过：.git、.venv、venv、__pycache__、*.pyc、*.db、图片与二进制文件。
+# 注意 screenshots 目录只跳过图片扩展名、不跳过整个目录（L4：以前整个
+# 目录跳过，其下的文本文件也漏扫）。
 set -uo pipefail
+
+GIT_HISTORY=0
+if [ "${1:-}" = "--git-history" ]; then
+    GIT_HISTORY=1
+    shift
+fi
 
 ROOT="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 if [ "$#" -gt 1 ]; then
@@ -33,7 +51,7 @@ else
     ROOTS=("$ROOT")
 fi
 
-python3 - "${ROOTS[@]}" <<'PYEOF'
+MBOT_SCAN_GIT_HISTORY="$GIT_HISTORY" python3 - "${ROOTS[@]}" <<'PYEOF'
 import os
 import re
 import sys
@@ -51,11 +69,22 @@ EMAIL_FAKE_TLDS = ("example", "test", "invalid", "localhost", "suffix")
 KEY_RE = re.compile(r"-----BEGIN (?:[A-Z ]*)?PRIVATE KEY-----")
 B64_BODY_RE = re.compile(r"^[A-Za-z0-9+/=]{40,}$")
 FP_RE = re.compile(r"\b(?:[0-9a-fA-F]{2}:){15}[0-9a-fA-F]{2}\b")
+# Telegram Bot Token：<8-10 位数字>:<35 位字符>（BotFather 发的格式）。
+TG_TOKEN_RE = re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b")
+# Cloudflare Global API Key：37 位十六进制。
+CF_KEY_RE = re.compile(r"\b[0-9a-f]{37}\b")
+# Bark：设备 Key（22 位字母数字，不含 _/-，Bark App 发的 Key 是纯
+# 字母数字）与加密 Key（32 位十六进制），只在 bark 上下文里才判
+# （见 check_line）。
+BARK_TOKEN_RE = re.compile(r"\b[A-Za-z0-9]{22}\b")
+BARK_HEX32_RE = re.compile(r"\b[0-9a-f]{32}\b")
+# 凭据里的标记词：测试夹具一律含这些词或全是同一字符。
+FAKE_WORDS = ("demo", "test", "example", "xxxx", "custom", "fake",
+              "sample", "placeholder")
 CRED_FILES = (".pem", ".key", "oci_config", "M_bot_config.conf",
               "M_bot_config.txt", ".rbot-clone.env",
               ".rbot-clone-admin-password")
-SKIP_DIRS = {".git", ".venv", "venv", "__pycache__", "node_modules",
-             "screenshots"}
+SKIP_DIRS = {".git", ".venv", "venv", "__pycache__", "node_modules"}
 SKIP_EXTS = (".pyc", ".db", ".sqlite", ".sqlite3", ".png", ".jpg",
              ".jpeg", ".gif", ".ico", ".zip", ".gz", ".tar", ".whl")
 
@@ -129,6 +158,40 @@ def check_line(line):
     for m in FP_RE.finditer(line):
         if "aa:bb" not in m.group(0).lower():
             hits.append(("密钥指纹", m.group(0)))
+    for m in TG_TOKEN_RE.finditer(line):
+        value = m.group(0)
+        token = value.split(":", 1)[1]
+        if any(w in token.lower() for w in FAKE_WORDS):
+            continue
+        if len(set(token)) < 4:
+            continue  # 全同字符的占位串
+        hits.append(("Telegram Token", value))
+    for m in CF_KEY_RE.finditer(line):
+        value = m.group(0)
+        if len(set(value)) < 4:
+            continue  # 全同字符的占位串
+        hits.append(("Cloudflare Key", value))
+    # Bark Key 只在 bark 上下文里判：同行含 bark + key/token 时，
+    # 其中的 22 位串（设备 Key）与 32 位 hex（加密 Key）才算命中。
+    # 22 位串还要同时含字母与数字：纯字母的英文词（如
+    # PasswordAuthentication）与纯数字串都不算，否则误报。
+    low_line = line.lower()
+    if "bark" in low_line and ("key" in low_line or "token" in low_line):
+        for m in BARK_TOKEN_RE.finditer(line):
+            value = m.group(0)
+            if any(w in value.lower() for w in FAKE_WORDS):
+                continue
+            if len(set(value)) < 4:
+                continue  # 全同字符的占位串
+            if not (any(c.isdigit() for c in value)
+                    and any(c.isalpha() for c in value)):
+                continue  # 纯字母词 / 纯数字串不是 Bark Key
+            hits.append(("Bark Key", value))
+        for m in BARK_HEX32_RE.finditer(line):
+            value = m.group(0)
+            if len(set(value)) < 4:
+                continue  # 全同字符的占位串
+            hits.append(("Bark 加密 Key", value))
     return hits
 
 
@@ -181,14 +244,53 @@ def scan_file(path, root):
     return problems
 
 
+def scan_git_history(root):
+    """扫 git 历史（git log --all -p）：已删的凭据也算泄露。
+
+    只在 --git-history 模式下跑；不是 git 仓库或 git 不可用时跳过
+    （只告警、不算失败——默认的工作树扫描才是推送门禁）。
+    """
+    import subprocess
+    try:
+        proc = subprocess.run(
+            ["git", "-C", root, "log", "--all", "-p", "--no-color",
+             "--format=COMMIT:%H"],
+            capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired):
+        print("git log 执行失败，跳过历史扫描", file=sys.stderr)
+        return 0
+    if proc.returncode != 0:
+        print(f"不是 git 仓库或 git log 失败：{root}，跳过历史扫描",
+              file=sys.stderr)
+        return 0
+    problems = 0
+    lines = proc.stdout.splitlines()
+    commit = "?"
+    for i, line in enumerate(lines, 1):
+        if line.startswith("COMMIT:"):
+            commit = line.split(":", 1)[1][:12]
+            continue
+        for kind, value in check_line(line):
+            if kind == "私钥头" and not check_key_body(lines, i - 1):
+                continue  # 只有头、没有真密钥体的测试夹具/代码字符串
+            print(f"git-history:{commit}:{i}: [{kind}] {value}")
+            problems += 1
+    return problems
+
+
+GIT_HISTORY = os.environ.get("MBOT_SCAN_GIT_HISTORY") == "1"
+
 total = 0
 for root in sys.argv[1:]:
     if not (os.path.isdir(root) or os.path.isfile(root)):
         print(f"路径不存在: {root}", file=sys.stderr)
         sys.exit(2)
-    total += scan(root)
+    if GIT_HISTORY:
+        total += scan_git_history(root)
+    else:
+        total += scan(root)
 if total:
     print(f"脱敏扫描未通过：{total} 处命中，先改写为占位符再推。", file=sys.stderr)
     sys.exit(1)
-print("脱敏扫描通过：未发现真实 OCID / 公网 IP / 邮箱 / 私钥 / 指纹。")
+print("脱敏扫描通过：未发现真实 OCID / 公网 IP / 邮箱 / 私钥 / 指纹 / Telegram Token / Cloudflare Key / Bark Key。")
 PYEOF

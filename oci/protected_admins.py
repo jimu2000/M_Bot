@@ -107,12 +107,20 @@ def _project_root():
 
 
 def default_protected_admins_path():
-    """默认名单路径：环境变量优先，否则 <项目根>/web/data/ 下的文件。"""
+    """默认名单路径：环境变量优先，否则 web.config.DATA_DIR 下的文件。
+
+    DATA_DIR 可由 MBOT_WEB_DATA_DIR 覆盖（部署/测试副本用）；读不到
+    web.config 时回退 <项目根>/web/data/ 下的文件。
+    """
     override = os.environ.get(PROTECTED_ADMINS_ENV_VAR, "").strip()
     if override:
         return os.path.expanduser(override)
-    return os.path.join(_project_root(), "web", "data",
-                        PROTECTED_ADMINS_FILENAME)
+    try:
+        from web import config as web_config
+        return os.path.join(web_config.DATA_DIR, PROTECTED_ADMINS_FILENAME)
+    except Exception:  # noqa: BLE001 - web.config 不可用时回退项目根
+        return os.path.join(_project_root(), "web", "data",
+                            PROTECTED_ADMINS_FILENAME)
 
 
 def _resolve_path(path=None):

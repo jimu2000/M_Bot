@@ -2,7 +2,14 @@
 set -euo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 LOG="/var/log/nginx-auto-update.log"
-CUR_VER="$(nginx -v 2>&1 | sed -n 's/.*nginx\/\([^[:space:]]*\).*/\1/p')"
+# 版本号归一化（M3）：apt-cache policy 给的候选版本可能带 epoch 前缀
+# （如 1:1.29.1-1）与修订后缀（-1 / ~trixie），nginx -v 只给裸版本
+# （如 1.29.1）；直接比会把同一个版本误判为“有新版”。先去 epoch
+# 再去后缀，两边用同一规则比。
+strip_version() {
+    printf '%s' "$1" | sed 's/^[^:]*://; s/[-~].*//'
+}
+CUR_VER="$(strip_version "$(nginx -v 2>&1 | sed -n 's/.*nginx\/\([^[:space:]]*\).*/\1/p')")"
 # 发行版分支（跨发行版关键）：nginx.org 的 mainline 仓库按发行版分
 # 目录，Debian 的 codename（trixie）在 ubuntu 仓库里不存在、反之亦
 # 然——以前写死 .../packages/mainline/debian，Ubuntu 机器会把
@@ -45,26 +52,99 @@ NGINX_KEY_FPRS="573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 8540A6F18833A80E9C1653A
   printf "Package: *\nPin: origin nginx.org\nPin: release o=nginx\nPin-Priority: 900\n" > /etc/apt/preferences.d/99nginx
 }
 apt-get -o DPkg::Lock::Timeout=120 update -qq
-CANDIDATE_VER="$(apt-cache policy nginx 2>/dev/null | awk '/Candidate:/ {print $2; exit}' | sed 's/[-~].*//')"
+CANDIDATE_VER="$(strip_version "$(apt-cache policy nginx 2>/dev/null | awk '/Candidate:/ {print $2; exit}')")"
 echo "[$(date '+%F %T')] current=${CUR_VER:-none} candidate=${CANDIDATE_VER:-unknown}" >> "$LOG"
+# 备份保留份数（M3）：/etc/nginx.bak.* 只留最近 N 份，旧份自动清理。
+BACKUP_KEEP=5
+BACKUP_DIR=""
+# 回滚（M3）：升级任一步失败时恢复备份的 /etc/nginx 并重启旧版
+# （配置层面回滚；新版二进制本身不降级——apt 升上去的二进制要降级
+# 需另跑 apt install nginx=<旧版>，本脚本只保证配置与服务先恢复）。
+rollback_nginx() {
+    # $1 = 失败环节（如 "安装新版" / "nginx -t" / "重启" / "健康检查"）。
+    echo "[$(date '+%F %T')] ERROR: nginx 升级在 $1 失败，恢复备份 $BACKUP_DIR 并重启旧版" >> "$LOG"
+    if [ -n "$BACKUP_DIR" ] && [ -d "$BACKUP_DIR" ]; then
+        rm -rf /etc/nginx
+        cp -r "$BACKUP_DIR" /etc/nginx \
+            || { echo "[$(date '+%F %T')] ERROR: 备份恢复失败（$BACKUP_DIR），请人工处理" >> "$LOG"; return 1; }
+    else
+        echo "[$(date '+%F %T')] ERROR: 无可用备份（$BACKUP_DIR），无法回滚，请人工处理" >> "$LOG"
+        return 1
+    fi
+    if systemctl restart nginx >> "$LOG" 2>&1; then
+        echo "[$(date '+%F %T')] 已回滚到旧版配置并重启 nginx" >> "$LOG"
+    else
+        echo "[$(date '+%F %T')] ERROR: 回滚后 nginx 重启仍失败，请人工处理（journalctl -u nginx）" >> "$LOG"
+    fi
+    return 0
+}
+# 重启后健康检查（M3）：80 / 443 / 8443 任一端口有 HTTP 响应即为
+# 健康（只看有没有响应码，不看具体是 200 还是 301/404：面板不一定
+# 在 80 上 serve 内容；000 表示连不上）。
+nginx_healthy() {
+    local url code
+    for url in http://127.0.0.1/ https://127.0.0.1/ https://127.0.0.1:8443/; do
+        code="$(curl -sk -m 10 -o /dev/null -w "%{http_code}" "$url" 2>/dev/null || echo 000)"
+        case "$code" in
+            [0-9][0-9][0-9])
+                [ "$code" != "000" ] && return 0
+                ;;
+        esac
+    done
+    return 1
+}
+# 备份清理（M3）：只留最近 BACKUP_KEEP 份 /etc/nginx.bak.*，删旧份。
+prune_backups() {
+    find /etc -maxdepth 1 -type d -name 'nginx.bak.*' -printf '%T@ %p\n' 2>/dev/null \
+        | sort -rn \
+        | tail -n +"$((BACKUP_KEEP + 1))" \
+        | cut -d' ' -f2- \
+        | tr '\n' '\0' \
+        | xargs -0 -r rm -rf
+}
 if [ -n "$CANDIDATE_VER" ] && [ "$CANDIDATE_VER" != "(none)" ] && [ "$CUR_VER" != "$CANDIDATE_VER" ]; then
-  cp -r /etc/nginx "/etc/nginx.bak.$(date +%F_%H%M%S)"
+  BACKUP_DIR="/etc/nginx.bak.$(date +%F_%H%M%S)"
+  cp -r /etc/nginx "$BACKUP_DIR"
   # 2026-01-05 Coraza：模块依赖 nginx-abi，单升 nginx 会把模块弄断，必须一起升。
   # 但 Coraza 包只在 myguard 源有 Debian trixie 版（Ubuntu noble 源
   # 里没有；见回报缺口）：先查候选版本，有才一起升，没有就只升 nginx、
   # 记一条警告——否则 apt-get 因找不到包整体失败，nginx 也升不上去。
   CORAZA_PKGS=""
+  # Gemini 批 5（低）：成功行里明确写清 Coraza 状态，不只靠中途一条
+  # WARNING（成功行是运维最后看的一行）。只改日志，不改升级逻辑。
+  CORAZA_NOTE="未升级（本发行版无 Coraza 包）"
   CORAZA_CAND="$(apt-cache policy libnginx-mod-http-coraza 2>/dev/null | awk '/Candidate:/ {print $2; exit}')"
   if [ -n "$CORAZA_CAND" ] && [ "$CORAZA_CAND" != "(none)" ]; then
     CORAZA_PKGS="libnginx-mod-http-coraza libcoraza1"
+    CORAZA_NOTE="已同步升级"
   else
     echo "[$(date '+%F %T')] WARNING: 源里没有 libnginx-mod-http-coraza（本发行版无 Coraza 包），只升级 nginx，Coraza 模块保持旧版" >> "$LOG"
   fi
   # shellcheck disable=SC2086 -- CORAZA_PKGS 为空时不传参，有值时按词拆包名
-  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 install -y --only-upgrade -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" nginx $CORAZA_PKGS >> "$LOG" 2>&1
-  nginx -t >> "$LOG" 2>&1
-  systemctl restart nginx >> "$LOG" 2>&1
-  echo "[$(date '+%F %T')] upgraded to ${CANDIDATE_VER}" >> "$LOG"
+  # M3：原来这里三条命令裸跑，set -e 下任一条失败都直接退出、无回
+  # 滚；现在每步失败都恢复备份重启旧版、写日志、退出 1。
+  if ! DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 install -y --only-upgrade -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" nginx $CORAZA_PKGS >> "$LOG" 2>&1; then
+    rollback_nginx "安装新版" || true
+    echo "[$(date '+%F %T')] ERROR: nginx 升级失败，已回滚到旧版" >> "$LOG"
+    exit 1
+  fi
+  if ! nginx -t >> "$LOG" 2>&1; then
+    rollback_nginx "配置校验 nginx -t" || true
+    echo "[$(date '+%F %T')] ERROR: nginx -t 校验失败，已回滚到旧版" >> "$LOG"
+    exit 1
+  fi
+  if ! systemctl restart nginx >> "$LOG" 2>&1; then
+    rollback_nginx "重启" || true
+    echo "[$(date '+%F %T')] ERROR: nginx 重启失败，已回滚到旧版" >> "$LOG"
+    exit 1
+  fi
+  if ! nginx_healthy; then
+    echo "[$(date '+%F %T')] ERROR: nginx 重启后健康检查失败（80/443/8443 均无响应），回滚到旧版" >> "$LOG"
+    rollback_nginx "重启后健康检查" || true
+    exit 1
+  fi
+  echo "[$(date '+%F %T')] upgraded to ${CANDIDATE_VER} (Coraza: ${CORAZA_NOTE})" >> "$LOG"
+  prune_backups
 else
   echo "[$(date '+%F %T')] already up to date" >> "$LOG"
 fi

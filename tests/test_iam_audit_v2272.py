@@ -219,10 +219,24 @@ class BotProfileAllowlistTestCase(unittest.TestCase):
     """H2 Bot 端：切账号只允许白名单内的 profile。"""
 
     def test_switch_rejected_outside_allowlist(self):
+        from tgbot import config as bot_config
         from tgbot.services import set_current_profile
         context = SimpleNamespace(user_data={})
+        # H2 契约：set_current_profile 切换前按磁盘重算账号表再校验，
+        # 只 patch PROFILES 不够——须同时 patch _build_profiles，
+        # 否则测试结果随运行机磁盘上的真实账号表而变（本地 ~/.oci/config
+        # 仍有 DEFAULT/ACCOUNT2 会过，.160 测试副本已删管理员账号会挂）。
+        profiles = {
+            "DEFAULT": {"region": "ap-singapore-1",
+                        "compartment_id": "ocid1.tenancy.oc1..aaa"},
+            "ACCOUNT2": {"region": "us-sanjose-1",
+                         "compartment_id": "ocid1.tenancy.oc1..bbb"},
+        }
         with patch.dict(os.environ,
-                        {"MBOT_IAM_PROFILE_ALLOWLIST": "DEFAULT"}):
+                        {"MBOT_IAM_PROFILE_ALLOWLIST": "DEFAULT"}), \
+                patch.object(bot_config, "PROFILES", profiles), \
+                patch.object(bot_config, "_build_profiles",
+                             return_value=dict(profiles)):
             with self.assertRaises(ValueError):
                 set_current_profile(context, "ACCOUNT2")
             self.assertNotIn("profile", context.user_data)
@@ -244,7 +258,12 @@ class BotProfileAllowlistTestCase(unittest.TestCase):
             os.environ.pop("MBOT_IAM_PROFILE_ALLOWLIST", None)
             # 无白名单时允许切到任何已配置账号；测试环境默认只有
             # DEFAULT，故这里把 ACCOUNT2 也补进 PROFILES。
-            with patch.object(bot_config, "PROFILES", profiles):
+            # H2 契约：同时 patch _build_profiles，否则切换前的磁盘
+            # 重算会按运行机真实账号表校验（见 test_switch_rejected_
+            # outside_allowlist 注释）。
+            with patch.object(bot_config, "PROFILES", profiles), \
+                    patch.object(bot_config, "_build_profiles",
+                                 return_value=dict(profiles)):
                 set_current_profile(context, "ACCOUNT2")
             self.assertEqual(context.user_data["profile"], "ACCOUNT2")
 

@@ -70,13 +70,52 @@ def get_current_profile(context):
     return context.user_data.get("profile", bot_config.DEFAULT_PROFILE)
 
 
+def _profile_is_admin(profile):
+    """该 profile 的 API 用户是不是管理员（受保护名单或 super_admin 角色）。
+
+    查不到用户 OCID（配置文件里没 user 字段）或名单/角色表读失败时
+    返回 False（无法定性时不拦，避免把低权账号误伤；管理员身份
+    的判定仍以名单与角色表为准，见 docs/bot-security-boundaries.md）。
+    """
+    try:
+        from oci.iam import get_profile_user_id
+        from oci.iam_roles import ROLE_SUPER_ADMIN, load_roles
+        from oci.protected_admins import is_protected_admin
+    except Exception as exc:  # noqa: BLE001 - 依赖不可用时不定性为管理员
+        logger.warning("管理员 profile 判定不可用：%s", exc)
+        return False
+    try:
+        user_ocid = get_profile_user_id(profile)
+    except Exception as exc:  # noqa: BLE001 - 读不到身份时不定性
+        logger.warning("读 profile %s 的 API 用户失败：%s", profile, exc)
+        return False
+    if not user_ocid:
+        return False
+    try:
+        if is_protected_admin(user_ocid):
+            return True
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("受保护名单读取失败：%s", exc)
+    try:
+        return load_roles().get(user_ocid) == ROLE_SUPER_ADMIN
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("角色表读取失败：%s", exc)
+        return False
+
+
 def set_current_profile(context, profile):
     """切换当前 profile（切换前先校验 profile 存在）。
 
     切换账号时工作区域重置为新账号的主区（旧区域不带过去，避免
     新加坡的首尔区域泄漏到芝加哥账号上）。
-    H2：MBOT_IAM_PROFILE_ALLOWLIST 已设时，只允许切到白名单内
-    的 profile（其他 profile 即使已配置也拒绝，避免客户端自选
+    H2：切换前按磁盘最新状态（oci_config + env 文件）重算一次账号
+    表再校验——内存里的 PROFILES 可能是旧快照，已删账号不能靠它
+    “复活”；占位符账号（无真实凭据的 DEFAULT）也不允许切过去。
+    M4：MBOT_IAM_PROFILE_ALLOWLIST 未设时默认拒绝切到管理员
+    profile（其 API 用户在受保护名单里、或角色为 super_admin），
+    须管理员在 allowlist 里显式放行才允许；切低权 profile 不变。
+    MBOT_IAM_PROFILE_ALLOWLIST 已设时，只允许切到白名单内的
+    profile（其他 profile 即使已配置也拒绝，避免客户端自选
     profile 冒充管理员身份）。
     """
     from oci.iam_profile_binding import parse_profile_allowlist
@@ -84,7 +123,26 @@ def set_current_profile(context, profile):
     if allowlist is not None and profile not in allowlist:
         raise ValueError(
             "账号 %s 不在服务端允许的账号白名单内，无法切换" % profile)
-    bot_config.get_profile_config(profile)
+    if allowlist is None and _profile_is_admin(profile):
+        raise ValueError(
+            "账号 %s 是管理员账号：未设 MBOT_IAM_PROFILE_ALLOWLIST 时"
+            "机器人不允许切换到管理员账号，请管理员在 allowlist 里"
+            "显式放行该账号后再切换" % profile)
+    cfg = bot_config.get_profile_config(profile)
+    if cfg.get("compartment_id") == bot_config.PLACEHOLDER_COMPARTMENT_ID:
+        raise ValueError(
+            "账号 %s 未配置真实凭据（占位符账号），无法切换" % profile)
+    # 新鲜校验：按磁盘最新状态重算账号表，已删账号即使还在内存
+    # 快照里也不许切（H2；只校验不改全局 PROFILES，调用方要刷新
+    # 时用 bot_config.reload_profiles()）。
+    try:
+        fresh = bot_config._build_profiles()
+    except Exception as exc:  # noqa: BLE001 - 重算失败时不拦切换
+        logger.warning("切换账号时重算账号表失败：%s", exc)
+        fresh = None
+    if fresh is not None and profile not in fresh:
+        raise ValueError(
+            "账号 %s 已删除或未配置，无法切换" % profile)
     context.user_data["profile"] = profile
     context.user_data["region"] = bot_config.get_region(profile)
 

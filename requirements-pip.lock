@@ -1,0 +1,22 @@
+# Pinned pip itself, hash-anchored (M1, v2.29.1).
+#
+# pip-compile --allow-unsafe does not emit a pip entry (it only emits
+# setuptools), so pip cannot live in requirements.lock; it is pinned
+# here instead. install.sh (setup_venv / auto-upgrade / cmd_upgrade),
+# scripts/deploy.sh (cmd_install / cmd_upgrade) and
+# tgbot/client_ops.py (upgrade_client) all install pip from this file
+# with --require-hashes BEFORE installing requirements.lock, so a
+# tampered pip download fails the install instead of silently
+# replacing the package installer.
+#
+# Hashes are the official PyPI hashes, verified 2026-11-30 by direct
+# download from files.pythonhosted.org (wheel + sdist; pip accepts
+# either, whichever archive it fetches).
+#
+# Version must match MBOT_PINNED_PIP in install.sh /
+# scripts/deploy.sh and PINNED_PIP in tgbot/client_ops.py
+# (tests/test_audit_20261130_supply_chain.py enforces the match);
+# bump the version and BOTH hashes together when upgrading pip.
+pip==26.3 \
+    --hash=sha256:f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13 \
+    --hash=sha256:6c36ae7da8695be67e3cd9f7d87919667ced53f57ce2ede75d89b5912ed2bc4c

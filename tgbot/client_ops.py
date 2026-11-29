@@ -52,11 +52,29 @@ SSH_TIMEOUT = 30
 # 钉死版本（与 install.sh / scripts/deploy.sh 同值）：Telegram 一键
 # 升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个
 # commit），绝不 git pull 跟当前分支。
-# MBOT_PINNED_COMMIT is empty until v2.29.0 is pushed and tagged; fill
-# it with the tag's real commit right after the push.
-# MBOT_PINNED_COMMIT 目前留空，等 v2.29.0 推送打 tag 后立即填该 tag 的真实 commit。
+# MBOT_PINNED_COMMIT is the real commit of the v2.29.0 tag (main head
+# 138aac6ed13d12317642f0ddd2470b83dd4a2a6b, verified via git ls-remote
+# 2026-11-30; H-01). MBOT_PINNED_COMMIT 已填 v2.29.0 tag 的真实 commit。
+# NOTE (H-01): TAG stays v2.29.0 even though the version bumps to
+# 2.29.1 — TAG and COMMIT must move together (see install.sh for the
+# full note); move both only after the v2.29.1 tag is cut.
+# WARNING (H-01): no v2.29.0 tag exists on GitHub yet, so upgrades fail
+# closed until someone creates it pointing at this commit.
 PINNED_TAG = os.environ.get("MBOT_PINNED_TAG", "v2.29.0")
-PINNED_COMMIT = os.environ.get("MBOT_PINNED_COMMIT", "")
+PINNED_COMMIT = os.environ.get(
+    "MBOT_PINNED_COMMIT", "138aac6ed13d12317642f0ddd2470b83dd4a2a6b")
+# Pinned pip itself (M1, same pin as install.sh / scripts/deploy.sh):
+# pip is hash-anchored in requirements-pip.lock (pip-compile emits no
+# pip entry, so it cannot live in requirements.lock); upgrade_client
+# installs pip from that file with --require-hashes BEFORE the
+# dependency lockfile. Env override exists so a deployment can pin a
+# different release without editing code; the version must match
+# MBOT_PINNED_PIP in install.sh / scripts/deploy.sh and the version
+# in requirements-pip.lock (tests enforce the three-way match).
+# pip 自身钉死（M1，与 install.sh / scripts/deploy.sh 同值）：哈希钉在
+# requirements-pip.lock 里，升级时先从该文件带哈希装 pip，再装依赖
+# lockfile；版本必须与另两处及 lockfile 里的版本一致（测试强制三方一致）。
+PINNED_PIP = os.environ.get("MBOT_PINNED_PIP", "26.3")
 # SSH port and user for the UFW allow rule to the remote panel server. UFW 放行到远程面板服务器时的 SSH 端口与用户。
 SSH_PORT = 14422
 SSH_USER = "root"
@@ -99,6 +117,25 @@ def _run(cmd, timeout):
     """
     return subprocess.run(cmd, capture_output=True, text=True,
                           timeout=timeout, env=_subprocess_env())
+
+
+def _run_pip_install(args, label):
+    """跑一条 pip install 命令（钉死 pip 自身 / 装 lockfile 依赖）。
+
+    超时、无法执行、非 0 退出码时按 label 抛 RuntimeError（带 stderr
+    摘要），调用方据此停下、不重启服务。
+    """
+    try:
+        result = _run([sys.executable, "-m", "pip", "install", *args],
+                      timeout=PIP_TIMEOUT)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"{label} 超时（{PIP_TIMEOUT} 秒）") from exc
+    except OSError as exc:
+        raise RuntimeError(f"{label} 失败：无法执行 pip（{exc}）") from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip()
+        raise RuntimeError(f"{label} 失败：{detail[:300]}")
+    return result
 
 
 def service_status(service):
@@ -215,7 +252,13 @@ def verify_pinned_head(path=None, pinned_tag=None, pinned_commit=None):
                           timeout=GIT_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired):
         tag_verify = None
-    if tag_verify is not None and tag_verify.returncode != 0:
+    if tag_verify is None:
+        # L6：校验没跑起来（超时 / 无法执行 git）也不能静默跳过：与未
+        # 签名同等处理，记一条 warning（仍不阻止升级）。
+        logger.warning(
+            "钉死的 tag %s 的 GPG 签名校验未能执行（git tag -v 超时"
+            "或无法执行），只告警、不阻止升级", tag)
+    elif tag_verify.returncode != 0:
         logger.warning(
             "钉死的 tag %s 未通过 GPG 签名校验（未签名或本地无签名者"
             "公钥），只告警、不阻止升级：%s",
@@ -234,7 +277,9 @@ def upgrade_client(path=None, pinned_tag=None, pinned_commit=None):
       4. `git checkout -q <钉死的 tag>`（detach 到该 tag，绝不
          `git pull` 跟当前分支）；
       5. 校验 HEAD == tag commit（不符拒绝，不装依赖、不重启）；
-      6. 用当前 Python 解释器
+      6. 用当前 Python 解释器先钉死 pip 自身
+         `pip install --require-hashes -r requirements-pip.lock`
+         （M1：带哈希，防篡改的 pip 下载换掉安装器本身），再
          `pip install --require-hashes -r requirements.lock`
          （保证装进机器人所在的 venv；lockfile 缺失时拒绝，不回落到
          无哈希的 requirements.txt）；
@@ -289,21 +334,23 @@ def upgrade_client(path=None, pinned_tag=None, pinned_commit=None):
     # the pinned tag (and pinned commit when set). 签出后先校验 HEAD
     # 再继续：不符就停，不装依赖、不重启。
     verify_pinned_head(path, pinned_tag=tag, pinned_commit=commit)
+    pip_lockfile = os.path.join(path, "requirements-pip.lock")
+    if not os.path.isfile(pip_lockfile):
+        raise RuntimeError(
+            "升级拒绝：缺 requirements-pip.lock（带哈希的 pip 钉死文件），"
+            "不回落到无哈希的 pip 安装，未重启服务")
     lockfile = os.path.join(path, "requirements.lock")
     if not os.path.isfile(lockfile):
         raise RuntimeError(
             "升级拒绝：缺 requirements.lock（带哈希的依赖锁定文件），"
             "不回落到无哈希的 requirements.txt，未重启服务")
-    try:
-        pip = _run([sys.executable, "-m", "pip", "install", "--require-hashes",
-                    "-r", lockfile], timeout=PIP_TIMEOUT)
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(f"pip install 超时（{PIP_TIMEOUT} 秒）") from exc
-    except OSError as exc:
-        raise RuntimeError(f"pip install 失败：无法执行 pip（{exc}）") from exc
-    if pip.returncode != 0:
-        detail = (pip.stderr or pip.stdout or "").strip()
-        raise RuntimeError(f"pip install 失败：{detail[:300]}")
+    # pip itself first, hash-anchored (M1): install pip from
+    # requirements-pip.lock before the dependency lockfile, so a
+    # tampered pip download cannot replace the installer itself.
+    # pip 自身先钉死（带哈希的 requirements-pip.lock，M1），再装依赖
+    # lockfile；被篡改的 pip 下载换不掉包安装器本身。
+    _run_pip_install(["--require-hashes", "-r", pip_lockfile], "pip 钉死安装")
+    _run_pip_install(["--require-hashes", "-r", lockfile], "pip install")
     # Restart the panel first, then the bot (restarting the bot kills the current process). 先重启面板，再重启机器人（重启机器人会杀掉当前进程）。
     restart_service(WEB_SERVICE)
     restart_service(BOT_SERVICE)

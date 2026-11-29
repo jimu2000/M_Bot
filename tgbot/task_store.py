@@ -146,11 +146,25 @@ def _load_signing_key():
     可能是 0644 建的，读完不收紧就一直宽着）；再生时先 fchmod 0600
     再写——旧的先 open（已存在 0644 文件时 open 不改权限）后写、最后
     才 chmod，中间有新密钥躺在 0644 文件里的窗口。
+    并发（L1 修补）：读-改-写全程持文件锁（<密钥文件>.lock），两进程
+    同时首次生成时不再各写一把不同的密钥；写盘失败直接抛错，
+    不退回进程内临时密钥（调用方 fail-closed）。
     """
     path = _signing_key_path()
     parent = os.path.dirname(path)
     if parent:
         ensure_dir_mode(parent)
+    lock_path = path + ".lock"
+    with open(lock_path, "a+", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        try:
+            return _load_signing_key_locked(path)
+        finally:
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+
+def _load_signing_key_locked(path):
+    """_load_signing_key 的锁内实现（调用方需已持 <path>.lock 的 flock）。"""
     try:
         with open(path, "rb") as f:
             key = f.read()

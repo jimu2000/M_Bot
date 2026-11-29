@@ -62,13 +62,22 @@ REPO_URL="https://github.com/jimu2000/M_Bot.git"
 # or any dependency installed. 钉死版本（与 install.sh 同值）：安装 /
 # 升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个
 # commit）；tag 被移动或未钉死时拒绝，代码未运行、依赖未安装。
-# MBOT_PINNED_COMMIT is empty until v2.29.0 is pushed and tagged; fill
-# it with the tag's real commit right after the push. MBOT_PINNED_COMMIT
-# 目前留空，等 v2.29.0 推送打 tag 后立即填该 tag 的真实 commit。
+# MBOT_PINNED_COMMIT is the real commit of the v2.29.0 tag (main head
+# 138aac6ed13d12317642f0ddd2470b83dd4a2a6b, verified via git ls-remote
+# 2026-11-30; H-01). MBOT_PINNED_COMMIT 已填 v2.29.0 tag 的真实 commit。
+# NOTE (H-01): TAG stays v2.29.0 even though the version bumps to
+# 2.29.1 — TAG and COMMIT must move together (see install.sh for the
+# full note); move both only after the v2.29.1 tag is cut.
+# WARNING (H-01): no v2.29.0 tag exists on GitHub yet, so installs and
+# upgrades fail closed until someone creates it pointing at this commit.
 MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.0}"
-MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"
-# pip itself is pinned too (requirements.lock has no pip entry).
-# pip 自身也钉死（requirements.lock 里没有 pip）。
+MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-138aac6ed13d12317642f0ddd2470b83dd4a2a6b}"
+# pip itself is pinned too (requirements.lock has no pip entry) and
+# hash-anchored in requirements-pip.lock (M1): install pip from that
+# file with --require-hashes before the dependency lockfile, never an
+# unhashed `pip==...` install. pip 自身也钉死（requirements.lock 里
+# 没有 pip），哈希钉在 requirements-pip.lock 里（M1）：先从该文件带
+# 哈希装 pip，再装依赖 lockfile，绝不用无哈希的 pip==... 安装。
 MBOT_PINNED_PIP="26.3"
 # Run user (a dedicated user is recommended; root also works, but never nobody). 运行用户（建议用专用用户；root 运行也可以，但不要用 nobody）。
 SERVICE_USER="root"
@@ -212,8 +221,16 @@ cmd_install() {
     cd "$INSTALL_DIR"
     [ -f requirements.lock ] \
         || { echo "安装失败：代码缺 requirements.lock（带哈希的依赖锁定文件）。"; exit 1; }
+    [ -f requirements-pip.lock ] \
+        || { echo "安装失败：代码缺 requirements-pip.lock（带哈希的 pip 钉死文件）。"; exit 1; }
     python3 -m venv "$VENV_DIR"
-    "$VENV_DIR/bin/pip" install "pip==$MBOT_PINNED_PIP"
+    # pip itself first, hash-anchored (M1): the lockfile's version must
+    # match MBOT_PINNED_PIP, otherwise stop before installing anything.
+    # pip 自身先钉死（带哈希，M1）：lockfile 里的版本必须与
+    # MBOT_PINNED_PIP 一致，否则在装任何东西之前停下。
+    grep -q "^pip==$MBOT_PINNED_PIP[[:space:]]" requirements-pip.lock \
+        || { echo "安装失败：requirements-pip.lock 里的 pip 版本不是 $MBOT_PINNED_PIP。"; exit 1; }
+    "$VENV_DIR/bin/pip" install --require-hashes -r requirements-pip.lock
     "$VENV_DIR/bin/pip" install --require-hashes -r requirements.lock
     if [ ! -f "$ENV_FILE" ]; then
         echo "错误：环境文件 $ENV_FILE 不存在。"
@@ -269,7 +286,7 @@ cmd_upgrade() {
         exit 1
     fi
     # Verify: continue only when the key files are all present (stop when any is missing; the live version is untouched). 校验：关键文件齐全才继续（缺了就停，不动线上版本）。
-    for required in web/app.py requirements.txt requirements.lock web/config.py; do
+    for required in web/app.py requirements.txt requirements.lock requirements-pip.lock web/config.py; do
         if [ ! -f "$tmp_dir/new/$required" ]; then
             echo "升级失败：新版本缺关键文件 $required，已停止，未动线上版本。"
             exit 1
@@ -277,15 +294,18 @@ cmd_upgrade() {
     done
     rm -rf "$BACKUP_DIR"
     mkdir -p "$BACKUP_DIR"
-    for entry in web oci tgbot clouds mcp_server.py requirements.txt requirements.lock; do
+    for entry in web oci tgbot clouds mcp_server.py requirements.txt requirements.lock requirements-pip.lock; do
         [ -e "$INSTALL_DIR/$entry" ] && cp -a "$INSTALL_DIR/$entry" "$BACKUP_DIR/"
     done
     echo "当前版本已备份到 $BACKUP_DIR"
     systemctl stop "$SERVICE_NAME" || true
-    for entry in web oci tgbot clouds mcp_server.py requirements.txt requirements.lock; do
+    for entry in web oci tgbot clouds mcp_server.py requirements.txt requirements.lock requirements-pip.lock; do
         rm -rf "$INSTALL_DIR/$entry"
         mv "$tmp_dir/new/$entry" "$INSTALL_DIR/$entry"
     done
+    # pip itself first, hash-anchored (M1), then the dependency lockfile.
+    # pip 自身先钉死（带哈希，M1），再装依赖 lockfile。
+    "$VENV_DIR/bin/pip" install --require-hashes -r "$INSTALL_DIR/requirements-pip.lock"
     "$VENV_DIR/bin/pip" install --require-hashes -r "$INSTALL_DIR/requirements.lock"
     systemctl start "$SERVICE_NAME"
     sleep 3
@@ -306,7 +326,7 @@ cmd_rollback() {
     fi
     echo "回滚到备份版本（$BACKUP_DIR）…"
     systemctl stop "$SERVICE_NAME" || true
-    for entry in web oci tgbot clouds mcp_server.py requirements.txt requirements.lock; do
+    for entry in web oci tgbot clouds mcp_server.py requirements.txt requirements.lock requirements-pip.lock; do
         rm -rf "$INSTALL_DIR/$entry"
         cp -a "$BACKUP_DIR/$entry" "$INSTALL_DIR/$entry"
     done

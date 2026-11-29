@@ -30,6 +30,11 @@
     （create_bot_permission_user 记 bot_api，
     create_low_privilege_user 按授权记 iam_admin 或 readonly）；
     登记失败只记日志，不影响用户创建本身。
+  - 角色表损坏（F2，v2.29.1）：文件存在但损坏时 set_role /
+    remove_role 拒绝写盘（不拿损坏文件读出的空表覆盖全表），
+    GET /api/iam/roles 明确返回异常状态；状态感知读取见
+    load_roles_with_status()（与受保护名单的
+    load_protected_admins_with_status 同款模式）。
 
 文件：默认 <项目根>/web/data/iam_roles.json（与受保护名单同目录，
 web 与 bot 同机共用）；环境变量 MBOT_IAM_ROLES_FILE 可覆盖路径。
@@ -51,7 +56,11 @@ IAM_ROLES_VERSION = 1
 IAM_ROLES_FILE_MODE = 0o600
 # =====================================================
 
-# 角色名（对外接口与文件里都用这四个英文值）。
+# load_roles_with_status() 返回的角色表状态（F2，v2.29.1；与
+# oci/protected_admins.py 的 load_*_with_status 同款模式）。
+ROLES_STATUS_MISSING = "missing"    # 文件不存在（从未初始化）
+ROLES_STATUS_CORRUPT = "corrupt"    # 文件损坏 / 不可读 / 格式非法
+ROLES_STATUS_PRESENT = "present"    # 文件存在且可解析（roles 可能为空）
 ROLE_SUPER_ADMIN = "super_admin"
 ROLE_IAM_ADMIN = "iam_admin"
 ROLE_READONLY = "readonly"
@@ -73,11 +82,19 @@ def _project_root():
 
 
 def default_iam_roles_path():
-    """默认角色文件路径：环境变量优先，否则 <项目根>/web/data/ 下的文件。"""
+    """默认角色文件路径：环境变量优先，否则 web.config.DATA_DIR 下的文件。
+
+    DATA_DIR 可由 MBOT_WEB_DATA_DIR 覆盖（部署/测试副本用）；读不到
+    web.config 时回退 <项目根>/web/data/ 下的文件。
+    """
     override = os.environ.get(IAM_ROLES_ENV_VAR, "").strip()
     if override:
         return os.path.expanduser(override)
-    return os.path.join(_project_root(), "web", "data", IAM_ROLES_FILENAME)
+    try:
+        from web import config as web_config
+        return os.path.join(web_config.DATA_DIR, IAM_ROLES_FILENAME)
+    except Exception:  # noqa: BLE001 - web.config 不可用时回退项目根
+        return os.path.join(_project_root(), "web", "data", IAM_ROLES_FILENAME)
 
 
 def _resolve_path(path=None):
@@ -89,22 +106,39 @@ def _short(ocid):
         else "…????"
 
 
-def load_roles(path=None):
-    """读角色表（{OCID: 角色}）；文件不存在/损坏时返回空 dict。"""
+def load_roles_with_status(path=None):
+    """状态感知地读角色表，返回 ({OCID: 角色}, status)。
+
+    status 为 ROLES_STATUS_MISSING（文件不存在）、
+    ROLES_STATUS_CORRUPT（损坏 / 不可读 / 格式非法）或
+    ROLES_STATUS_PRESENT（文件存在且可解析，roles 可能为空）。
+    损坏时记 error 日志（损坏的角色表是安全事件：set_role /
+    remove_role 据此拒绝写盘，绝不拿损坏文件读出的空表覆盖
+    掉原来的登记）；缺失只记 debug（全新安装的正常状态）。
+    表里个别非法条目只忽略并记 warning，不影响整体状态
+    （与旧 load_roles 一致）。
+    """
     resolved = _resolve_path(path)
     try:
         with open(resolved, "r", encoding="utf-8") as handle:
             data = json.load(handle)
     except FileNotFoundError:
-        return {}
+        logger.debug("IAM 角色表不存在（%s）：从未初始化", resolved)
+        return {}, ROLES_STATUS_MISSING
     except (OSError, ValueError) as exc:
-        logger.warning("IAM 角色表读取失败（%s：%s），按空表处理",
-                       resolved, exc)
-        return {}
-    roles = {}
-    raw = data.get("roles") if isinstance(data, dict) else None
+        logger.error("IAM 角色表读取失败（%s：%s），按损坏处理："
+                     "写操作一律拒绝", resolved, exc)
+        return {}, ROLES_STATUS_CORRUPT
+    if not isinstance(data, dict):
+        logger.error("IAM 角色表格式非法（%s：顶层不是对象），"
+                     "按损坏处理：写操作一律拒绝", resolved)
+        return {}, ROLES_STATUS_CORRUPT
+    raw = data.get("roles")
     if not isinstance(raw, dict):
-        return {}
+        logger.error("IAM 角色表格式非法（%s：roles 不是对象），"
+                     "按损坏处理：写操作一律拒绝", resolved)
+        return {}, ROLES_STATUS_CORRUPT
+    roles = {}
     for ocid, role in raw.items():
         if (isinstance(ocid, str) and ocid.startswith("ocid1.user.")
                 and role in ROLES):
@@ -112,7 +146,34 @@ def load_roles(path=None):
         else:
             logger.warning("IAM 角色表里有非法条目，已忽略：…%s",
                            str(ocid)[-4:])
+    return roles, ROLES_STATUS_PRESENT
+
+
+def load_roles(path=None):
+    """读角色表（{OCID: 角色}）；文件不存在/损坏时返回空 dict。
+
+    注意（F2，v2.29.1）：这个返回值无法区分“从未初始化”与
+    “文件损坏”，绝不能单独作为写盘的依据——set_role /
+    remove_role 写盘前一律走 load_roles_with_status()，文件
+    损坏时拒绝写盘（否则一次损坏文件读出的空表就会把全表登记
+    覆盖清空）。读路径（resolve_actor_role）用它没有问题：
+    损坏时按空表解析，调用方默认只读，是 fail-closed。
+    """
+    roles, _status = load_roles_with_status(path)
     return roles
+
+
+def _refuse_if_corrupt(path=None):
+    """角色表文件存在但损坏时抛 ValueError（拒绝写盘）。
+
+    缺失时放行（首次登记会新建文件）；完好时放行。
+    """
+    _roles, status = load_roles_with_status(path)
+    if status == ROLES_STATUS_CORRUPT:
+        raise ValueError(
+            "IAM 角色表文件已损坏，拒绝写入新角色（直接改写会把"
+            "全表登记清空）；请检查服务端角色表文件、修复或恢复"
+            "备份后再重试。")
 
 
 def save_roles(roles, path=None):
@@ -165,19 +226,30 @@ def save_roles(roles, path=None):
 
 
 def set_role(ocid, role, path=None):
-    """给一个 OCID 登记/修改角色（幂等），返回新角色表。"""
+    """给一个 OCID 登记/修改角色（幂等），返回新角色表。
+
+    F2（v2.29.1）：角色表文件存在但损坏时拒绝写盘（ValueError），
+    绝不拿损坏文件读出的空表覆盖掉原来的登记；文件缺失时正常
+    新建（首次登记）。
+    """
     if not (isinstance(ocid, str) and ocid.startswith("ocid1.user.")):
         raise ValueError("只接受 OCI 用户 OCID（ocid1.user.… 形态）")
     if role not in ROLES:
         raise ValueError("未知角色：%s（只允许 %s）"
                          % (role, ", ".join(ROLES)))
+    _refuse_if_corrupt(path)
     roles = load_roles(path)
     roles[ocid.strip()] = role
     return save_roles(roles, path)
 
 
 def remove_role(ocid, path=None):
-    """删掉一个 OCID 的角色登记（不存在时幂等），返回新角色表。"""
+    """删掉一个 OCID 的角色登记（不存在时幂等），返回新角色表。
+
+    F2（v2.29.1）：与 set_role 同款——角色表文件存在但损坏时
+    拒绝写盘（ValueError），不拿空表覆盖全表。
+    """
+    _refuse_if_corrupt(path)
     roles = load_roles(path)
     roles.pop((ocid or "").strip(), None)
     return save_roles(roles, path)

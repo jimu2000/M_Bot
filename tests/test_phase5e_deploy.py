@@ -66,8 +66,11 @@ class DeployScriptTest(unittest.TestCase):
             content = f.read()
         self.assertIn(
             'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.0}"', content)
+        # H-01（v2.29.1）：MBOT_PINNED_COMMIT 已填 v2.29.0 的真实 head
+        # 138aac6e（2026-11-30 经 git ls-remote 核对），不再留空。
         self.assertIn(
-            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"', content)
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'
+            '138aac6ed13d12317642f0ddd2470b83dd4a2a6b}"', content)
         self.assertIn("verify_pinned_head() {", content)
         verify_fn = content.split("verify_pinned_head() {")[1].split(
             "\n}\n")[0]
@@ -96,8 +99,20 @@ class DeployScriptTest(unittest.TestCase):
         self.assertIn("requirements.lock", upgrade_fn)
         # pip：钉死自身版本，走 --require-hashes + lockfile；不再有
         # --upgrade pip 与无哈希的 requirements.txt 安装。
-        self.assertIn('"pip==$MBOT_PINNED_PIP"', content)
-        self.assertIn("--require-hashes -r requirements.lock", content)
+        # M1（v2.29.1）：旧契约的无哈希 `"pip==$MBOT_PINNED_PIP"` 安装
+        # 已废弃，改走带哈希的 requirements-pip.lock（-r 需求文件；
+        # 实测：pip 没有 --hash 命令行选项，约束文件里的哈希不生效）；
+        # 安装与升级都在装依赖 lockfile 之前先装 pip lockfile，且升级
+        # 会同步新版的 requirements-pip.lock（备份 / 移动 / 回滚列表
+        # 里都有它）。
+        self.assertIn('MBOT_PINNED_PIP="26.3"', content)
+        self.assertNotIn('"pip==$MBOT_PINNED_PIP"', content)
+        self.assertNotIn('install "pip==', content)
+        self.assertIn("--require-hashes -r requirements-pip.lock", content)
+        self.assertIn(
+            '--require-hashes -r "$INSTALL_DIR/requirements-pip.lock"',
+            content)
+        self.assertIn("requirements-pip.lock", upgrade_fn)
         self.assertIn(
             '--require-hashes -r "$INSTALL_DIR/requirements.lock"',
             content)

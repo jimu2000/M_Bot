@@ -229,17 +229,27 @@ is_known_good_text() {
 # 只有全部新增行都匹配，check_persistence 才自动采纳进基线；否则只
 # 记日志并通知，不采纳。模板用整行锚定，不做子串匹配；路径限定在
 # /usr/local/bin、/usr/local/sbin、/root、/opt、/etc（/tmp、/dev/shm
-# 下同名脚本不认）。
+# 下同名脚本不认）。另：模板尾部原先 `([[:space:]].*)?` 会放过
+# `--参数; 恶意命令` 这种追加注入（Gemini 批 5 低危），所以模板匹
+# 配后还要过一道尾部元字符检查：先去掉我方合法的 `>>` 与 `2>&1`
+# （自家 cron 行确实用它们重定向日志），再拒 `; & | 反引号 $( < >`
+# 任一残留；单 `>` 覆盖重定向也不认，只认 `>>` 追加。
 is_known_good_line() {
     local line="$1"
     line=$(printf '%s' "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
     [ -z "$line" ] && return 0
     case "$line" in \#*) return 0 ;; esac
     # cron 行：5 段时间 + 可选用户 + 我们的脚本/工具
-    printf '%s' "$line" | grep -qE '^[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+(root[[:space:]]+)?(python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/[^[:space:]]*(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' && return 0
-    # 裸命令（systemd ExecStart 去掉前缀后）：我们的脚本/工具
-    printf '%s' "$line" | grep -qE '^(python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/[^[:space:]]*(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' && return 0
-    return 1
+    printf '%s' "$line" | grep -qE '^[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+(root[[:space:]]+)?(python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/[^[:space:]]*(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || {
+        # 裸命令（systemd ExecStart 去掉前缀后）：我们的脚本/工具
+        printf '%s' "$line" | grep -qE '^(python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/[^[:space:]]*(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || return 1
+    }
+    local _clean
+    _clean=$(printf '%s' "$line" | sed 's/>>//g; s/2>&1//g')
+    case "$_clean" in
+        *';'*|*'&'*|*'|'*|*'`'*|*'$('*|*'<'*|*'>'*) return 1 ;;
+    esac
+    return 0
 }
 
 # 可疑特征：返回 0=可疑，1=无可疑特征

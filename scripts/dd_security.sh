@@ -23,6 +23,28 @@ set -e
 exec > >(tee -a /var/log/dd-security.log) 2>&1
 echo "===== DD 安全加固开始 $(date '+%F %T') ====="
 
+# ---------- 发行版门禁（L2） ----------
+# 本脚本只支持 apt 系（Debian/Ubuntu）：包名、apt 配置路径、systemd
+# timer 名都是按这两家写的；非 apt 系（如 RHEL/Fedora/Arch）跑到
+# 这里会在 apt-get 上失败，报错还难定位。门禁以前只在调用链上游
+# （oci/dd_init.py 的 _is_debian13），直接拿本脚本当初始化脚本传到
+# 别的发行版上就会静默跑偏——所以脚本顶部自己再卡一次，非 apt 系
+# 明确报错退出，后面的 apt-get 一步都不跑。
+check_distro_gate() {
+    local id=""
+    [ -f /etc/os-release ] \
+        || { echo "错误：找不到 /etc/os-release，无法确认发行版，退出。"; return 1; }
+    id="$(. /etc/os-release && echo "${ID:-}")"
+    case "$id" in
+        debian|ubuntu) return 0 ;;
+        *)
+            echo "错误：不支持的发行版 ID=${id:-未知}，本脚本只支持 Debian/Ubuntu（apt 系），退出。"
+            return 1
+            ;;
+    esac
+}
+check_distro_gate || exit 1
+
 # ---------- SSH 端口自动识别 ----------
 # SSH port auto-detection: the actual sshd listening port wins, then
 # sshd_config, then 22. fail2ban 与流量看门狗都用这个端口，不写死。

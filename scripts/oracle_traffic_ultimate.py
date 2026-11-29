@@ -16,6 +16,9 @@ vnstat / ip -s link 双保险统计 + 公网IP与全球地理位置解析 +
     同款规则，先发 Bark 再下 DROP，熔断链显式放行 api.day.app:443；
     is_circuit_broken 改查链尾特征规则 + 状态文件；vnstat 无当月
     数据时告警并保守回落，status 报告数据源健康与 v6 熔断状态。
+  - 阻断模式只认 iptables：无 iptables 时熔断拒绝生效（fail-closed）；
+    启动时（check/test）明确要求 iptables，缺失时写清告警并记日志
+    （warn_if_no_iptables，L5）；nft 原生后端暂无。
 """
 
 import sys
@@ -277,6 +280,30 @@ def get_monthly_tx_bytes() -> int:
     log_msg("告警：vnstat 无当月数据（可能数据库未初始化），已回落 ip 计数统计")
     return get_ip_tx_bytes()
 
+def firewall_backend():
+    """熔断后端：iptables 可用返回 "iptables"，否则返回 None。
+
+    只做存在性判断（status 展示与启动检查用）；真正能不能下规则以
+    ensure_chain/ensure_chain6 的返回码为准。
+    """
+    return "iptables" if shutil.which("iptables") else None
+
+
+def warn_if_no_iptables():
+    """启动时明确要求 iptables（L5）：熔断后端只有 iptables，没有
+    nft 原生后端（补 nft 后端工作量大，本次不做）；缺失时写清告警并
+    记日志（fail-closed：超限时不会断网，只记日志）。返回 iptables
+    是否可用。check_traffic（每 10 分钟 cron）与 test（DD 安装后
+    的自检）入口都先调它。
+    """
+    if firewall_backend() is not None:
+        return True
+    log_msg("警告：未找到 iptables，熔断后端不可用（fail-closed：超限"
+            "时不会断网，只记日志）；请安装 iptables（Debian/Ubuntu："
+            "apt-get install -y iptables），nft 原生后端暂无。")
+    return False
+
+
 def ensure_chain():
     """建 TRAFFIC_GUARD 链并挂到 OUTPUT，返回链是否可用。
 
@@ -420,8 +447,11 @@ def trip_circuit_breaker(reason: str):
     return True
 
 def check_traffic():
-    # v4 链不可用时不触发 trip（trip 里也会拒绝，但这里先拦，避免
-    # 每 10 分钟重复记“已超限”却无动作；v6 链失败不拦，v4 照常熔断）。
+    # 启动时先明确要求 iptables（L5）：缺失时写清告警并记日志，见
+    # warn_if_no_iptables；v4 链不可用时不触发 trip（trip 里也会拒绝，
+    # 但这里先拦，避免每 10 分钟重复记“已超限”却无动作；v6 链失败不拦，
+    # v4 照常熔断）。
+    warn_if_no_iptables()
     chain_ok = ensure_chain()
     ensure_chain6()
     monthly_tx_bytes = get_monthly_tx_bytes()
@@ -480,6 +510,7 @@ if __name__ == "__main__":
         print(f"IPv6 熔断状态: {'🚨 已熔断断网' if is_circuit_broken_v6() else '✅ 正常畅通'}")
         print(f"数据源健康: {'正常' if VNSTAT_HEALTH['ok'] else '异常（' + VNSTAT_HEALTH['detail'] + '）'}")
     elif action == "test":
+        warn_if_no_iptables()
         print("正在获取 IP 与地理位置并发送测试推送...")
         ip_info, geo_result = get_ip_and_geo()
         current_flow = get_monthly_tx_bytes() / (1024**3)
