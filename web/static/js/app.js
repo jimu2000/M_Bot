@@ -433,6 +433,60 @@
     });
   }
 
+  /* ---------- 主机密钥指纹确认（TOFU，v2.31.1） ---------- */
+  // Shared host-key fingerprint confirmation (trust on first use): the
+  // backend refuses unknown/changed host keys with 409 (code
+  // unknown_host_key / host_key_changed, with host/port/fingerprint)
+  // and never auto-trusts them. This helper shows the fingerprint for
+  // the user to verify, posts it to /api/ssh/known-hosts/confirm, and
+  // returns true when the key is confirmed (the caller then retries the
+  // connect once). Returns false when the error is not a host-key
+  // error, the fingerprint is missing, the user cancels, or the confirm
+  // call fails. 共享的主机密钥指纹确认（首次信任）：后端对未知/变更的
+  // 主机密钥返回 409（code 为 unknown_host_key / host_key_changed，带
+  // host/port/指纹），绝不自动信任。本函数弹框让用户核对指纹，确认后
+  // 调 /api/ssh/known-hosts/confirm 入库，返回 true（调用方再重连一
+  // 次）；不是主机密钥错误、没有指纹、用户取消或确认失败时返回 false。
+  async function confirmHostKey(errData) {
+    if (!errData || !errData.fingerprint ||
+        (errData.code !== "unknown_host_key" &&
+         errData.code !== "host_key_changed")) return false;
+    var changed = errData.code === "host_key_changed";
+    var host = errData.host || "";
+    var port = errData.port || 22;
+    var bodyHtml =
+      "<p>" + escapeHtml(t(changed ? "app.host_key_changed_hint" : "app.host_key_unknown_hint",
+        changed ? "该主机的密钥与已保存的不一致。重装系统或更换主机会导致密钥变化；如果不是你自己操作的，请不要确认。"
+                : "首次连接到该主机，密钥尚未保存。请核对下面的指纹，确认是你自己的主机后再继续。")) + "</p>" +
+      "<p>" + escapeHtml(t("app.host_key_host", "主机：{host}:{port}", { host: host, port: port })) + "<br>" +
+      escapeHtml(t("app.host_key_type", "类型：{keyType}", { keyType: errData.key_type || "" })) + "<br>" +
+      escapeHtml(t("app.host_key_fingerprint", "指纹：{fingerprint}", { fingerprint: errData.fingerprint })) +
+      (changed && errData.expected_fingerprint ?
+        "<br>" + escapeHtml(t("app.host_key_expected", "原指纹：{fingerprint}", { fingerprint: errData.expected_fingerprint })) : "") +
+      "</p>";
+    var ok = await confirmDialog(
+      t(changed ? "app.host_key_changed_title" : "app.host_key_unknown_title",
+        changed ? "主机密钥已变更" : "确认主机密钥"),
+      bodyHtml,
+      t("app.host_key_confirm", "确认并连接"),
+      changed);
+    if (!ok) return false;
+    try {
+      await api("/api/ssh/known-hosts/confirm", {
+        method: "POST",
+        body: {
+          host: host, port: port,
+          fingerprint: errData.fingerprint,
+          force: changed,
+        },
+      });
+      return true;
+    } catch (e) {
+      toast(t("app.host_key_confirm_failed", "确认主机密钥失败：{error}", { error: e.message }), "error");
+      return false;
+    }
+  }
+
   /* ---------- 创建备份确认框（实例详情与启动盘页共用） ---------- */
   // Shared create-backup dialog (instance detail + volumes page): name input (empty = the server generates "<volume>-backup-YYYYMMDD-HHMM") + type select (FULL / INCREMENTAL); resolves {name, type} on confirm, null on cancel / close / overlay click. 创建备份确认框（实例详情与启动盘页共用）：名字输入（留空后端自动生成）+ 类型选择（FULL/增量）；确认返回 {name, type}，取消/关闭/点遮罩返回 null。
   function createBackupDialog(defaultName) {
@@ -687,6 +741,7 @@
     openModal: openModal,
     closeModal: closeModal,
     confirmDialog: confirmDialog,
+    confirmHostKey: confirmHostKey,
     createBackupDialog: createBackupDialog,
     defaultBackupName: defaultBackupName,
     backupBootVolume: backupBootVolume,

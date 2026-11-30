@@ -24,7 +24,7 @@
   var bootswapSelected = null;
   var bootBackupDelTarget = null;
   var detailLoadSeq = 0;  // Detail-load sequence: guards against out-of-order responses when the user opens another instance's detail while one is still loading. 详情加载序号：用户快速连点两个实例时，旧请求的回包不再覆盖新弹窗。
-  // S2（2026-01-06 审计）：详情/卡片不再持有明文密码——GET 密码接口只返回
+  // S2（2026-11-29 审计）：详情/卡片不再持有明文密码——GET 密码接口只返回
   // has_root_password 布尔；密码只在创建当次显示一次，之后靠服务端凭据库直连。
   var cardPasswords = {};  // Has-root-password by instance id (true = saved, null = none saved, absent = not yet fetched). 卡片密码是否已存（true = 已存，null = 未存，没有这项 = 还没查）。密码明文绝不进前端内存。
   var pwEditing = {};  // Card password edit mode by instance id (true while the cell shows an input instead of ••••••••/未保存). 卡片密码编辑态（true 时格子显示输入框而不是 ••••••••/未保存）。
@@ -1595,35 +1595,54 @@
       if (btn.disabled) return;
       btn.disabled = true;
       var label = tr("instances.console", "串行控制台") + (consoleTarget ? (isEn() ? ": " : "：") + norm(consoleTarget).name : "");
-      try {
-        var res = await MBot.api("/api/ssh/connect-console", {
-          method: "POST",
-          // noRedirect: a 401 here means console key auth failed, not a
-          // login failure — show the error instead of bouncing to /login.
-          // noRedirect：这里的 401 是控制台密钥认证失败，不是没登录，
-          // 要显示报错而不是跳回登录页。
-          noRedirect: true,
-          body: { connection_string: consoleCommand, label: label },
-        });
-        MBot.closeModal("console-modal");
-        // Pass the instance OCID so the terminal page can auto-login with
-        // the saved boot root password (see terminal.js consoleAutoLogin).
-        // Use console_instance (not instance: ?instance= already means
-        // one-click SSH auto-connect on the terminal page). 把实例 OCID
-        // 传给终端页，让它能用保存的开机 root 密码自动登录（见
-        // terminal.js 的 consoleAutoLogin）。用 console_instance（不用
-        // instance：终端页上 ?instance= 已是一键 SSH 自动连接的意思）。
-        var instParam = "";
-        if (consoleTarget) {
-          var instId = consoleTarget.id || norm(consoleTarget).id;
-          if (instId) instParam = "&console_instance=" + encodeURIComponent(instId);
+      // Host-key errors (409 unknown_host_key / host_key_changed) show
+      // the fingerprint for the user to confirm (MBot.confirmHostKey)
+      // and retry. The console connect has two host keys (gateway +
+      // instance), so allow up to 3 attempts: each 409 is confirmed
+      // once and retried. 主机密钥错误（409）时弹指纹确认、确认后重
+      // 连；控制台直连涉及网关与实例两把主机密钥，最多试 3 次，每次
+      // 409 确认一次再重连。
+      var res = null;
+      var lastErr = null;
+      for (var attempt = 0; attempt < 3; attempt++) {
+        try {
+          res = await MBot.api("/api/ssh/connect-console", {
+            method: "POST",
+            // noRedirect: a 401 here means console key auth failed, not a
+            // login failure — show the error instead of bouncing to /login.
+            // noRedirect：这里的 401 是控制台密钥认证失败，不是没登录，
+            // 要显示报错而不是跳回登录页。
+            noRedirect: true,
+            body: { connection_string: consoleCommand, label: label },
+          });
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (err.data && MBot.confirmHostKey && await MBot.confirmHostKey(err.data)) continue;
+          break;
         }
-        window.location.href = "/terminal?session=" + encodeURIComponent(res.session_id) +
-          "&label=" + encodeURIComponent(label) + instParam;
-      } catch (err) {
-        btn.disabled = false;
-        MBot.toast(tr("instances.console_connect_failed", "串行控制台直连失败：" + err.message, { error: err.message }), "error");
       }
+      if (lastErr) {
+        btn.disabled = false;
+        MBot.toast(tr("instances.console_connect_failed", "串行控制台直连失败：" + lastErr.message, { error: lastErr.message }), "error");
+        return;
+      }
+      MBot.closeModal("console-modal");
+      // Pass the instance OCID so the terminal page can auto-login with
+      // the saved boot root password (see terminal.js consoleAutoLogin).
+      // Use console_instance (not instance: ?instance= already means
+      // one-click SSH auto-connect on the terminal page). 把实例 OCID
+      // 传给终端页，让它能用保存的开机 root 密码自动登录（见
+      // terminal.js 的 consoleAutoLogin）。用 console_instance（不用
+      // instance：终端页上 ?instance= 已是一键 SSH 自动连接的意思）。
+      var instParam = "";
+      if (consoleTarget) {
+        var instId = consoleTarget.id || norm(consoleTarget).id;
+        if (instId) instParam = "&console_instance=" + encodeURIComponent(instId);
+      }
+      window.location.href = "/terminal?session=" + encodeURIComponent(res.session_id) +
+        "&label=" + encodeURIComponent(label) + instParam;
     });
   });
 })();

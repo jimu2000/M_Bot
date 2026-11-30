@@ -65,12 +65,12 @@ function confirmPaste(lineCount) {
 // ---------- 串行控制台自动登录 ----------
 // Auto-login for the serial console: the flow watches the serial output
 // for the getty prompts and types them ("login:" -> "root", "Password:" ->
-// password). S2 (2026-01-06 audit): the boot password is never returned
+// password). S2 (2026-11-29 audit): the boot password is never returned
 // to the browser any more (GET /password only returns has_root_password),
 // so the saved-password auto-login is disabled and the console asks for
 // the password / leaves manual typing (setupConsoleAutoLogin already
 // handles a null password that way). 串行控制台自动登录：盯串口输出的
-// getty 提示自动输入。S2（2026-01-06 审计）之后密码不再返回给浏览器
+// getty 提示自动输入。S2（2026-11-29 审计）之后密码不再返回给浏览器
 // （GET /password 只返回 has_root_password），保存密码自动登录已停用，
 // 由控制台问密码/手动输入（setupConsoleAutoLogin 本来就处理 null 密码）。
 async function fetchSavedRootPassword(instanceId) {
@@ -446,8 +446,18 @@ class TerminalManager {
       headers: Object.assign({ 'Content-Type': 'application/json' }, await _csrfHeaders()),
       body: JSON.stringify(body),
     });
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data.detail || t("terminal.connect_failed"));
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      // The 409 host-key body carries {code, host, port, fingerprint}
+      // (not `detail`): keep it on the error so the caller can offer
+      // fingerprint confirmation and retry. 409 主机密钥错误的响应体
+      // 是 {code, host, port, fingerprint}（没有 detail），挂在 Error
+      // 上，调用方据此弹指纹确认、确认后重连。
+      const err = new Error(data.detail || data.error || t("terminal.connect_failed"));
+      err.data = data;
+      err.status = resp.status;
+      throw err;
+    }
     this.openTab(data.session_id, `${data.username}@${data.host}`);
     return data;
   }
@@ -1220,7 +1230,7 @@ let favPanel = null;
 // ---------- 实例卡片 SSH 一键直连 ----------
 // Instance card SSH one-click login: POST /api/ssh/connect-instance auto-logs in as root (fixed password first, else the per-instance password saved at creation); on failure, fall back to the manual connect form (host prefilled when known). 实例卡片 SSH 一键直连：调 /api/ssh/connect-instance 自动登录 root（固定密码优先，没有时用开机时按实例存的那份）；失败回落手动连接表单（知道主机就预填）。
 async function autoConnectInstance(mgr, { instanceId, profile, region, host }) {
-  try {
+  const attempt = async () => {
     const resp = await fetch('/api/ssh/connect-instance', {
       method: 'POST',
       headers: Object.assign({ 'Content-Type': 'application/json' }, await _csrfHeaders()),
@@ -1229,9 +1239,28 @@ async function autoConnectInstance(mgr, { instanceId, profile, region, host }) {
       }),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.detail || t("terminal.direct_connect_failed"));
+    if (!resp.ok) {
+      const err = new Error(data.detail || data.error || t("terminal.direct_connect_failed"));
+      err.data = data;
+      err.status = resp.status;
+      throw err;
+    }
+    return data;
+  };
+  try {
+    const data = await attempt();
     mgr.openTab(data.session_id, `${data.username}@${data.host}`);
   } catch (err) {
+    // Unknown/changed host key: show the fingerprint, confirm, retry once. 未知/变更的主机密钥：弹指纹确认，确认后重连一次。
+    if (err.data && window.MBot && window.MBot.confirmHostKey && await window.MBot.confirmHostKey(err.data)) {
+      try {
+        const data = await attempt();
+        mgr.openTab(data.session_id, `${data.username}@${data.host}`);
+        return;
+      } catch (err2) {
+        err = err2;
+      }
+    }
     showToast(t("terminal.auto_login_failed", {error: err.message}));
     if (host) $('conn-host').value = host;
     if (!$('conn-port').value) $('conn-port').value = '14422';
@@ -1280,18 +1309,34 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     const errEl = $('connect-error');
     errEl.classList.add('hidden');
-    try {
-      await mgr.createConnection({
-        hostId: $('conn-host-select').value || null,
-        host: $('conn-host').value.trim(),
-        port: parseInt($('conn-port').value, 10) || 22,
-        username: $('conn-username').value.trim(),
-        password: $('conn-password').value || null,
-        keyPath: $('conn-key-path').value.trim() || null,
-      });
+    const form = {
+      hostId: $('conn-host-select').value || null,
+      host: $('conn-host').value.trim(),
+      port: parseInt($('conn-port').value, 10) || 22,
+      username: $('conn-username').value.trim(),
+      password: $('conn-password').value || null,
+      keyPath: $('conn-key-path').value.trim() || null,
+    };
+    const finish = () => {
       $('connect-modal').classList.add('hidden');
       $('conn-password').value = '';  // Passwords are never left in the form. 密码不留在表单里。
+    };
+    try {
+      await mgr.createConnection(form);
+      finish();
     } catch (err) {
+      // Unknown/changed host key: show the fingerprint, confirm, retry once. 未知/变更的主机密钥：弹指纹确认，确认后重连一次。
+      if (err.data && window.MBot && window.MBot.confirmHostKey && await window.MBot.confirmHostKey(err.data)) {
+        try {
+          await mgr.createConnection(form);
+          finish();
+          return;
+        } catch (err2) {
+          errEl.textContent = err2.message;
+          errEl.classList.remove('hidden');
+          return;
+        }
+      }
       errEl.textContent = err.message;
       errEl.classList.remove('hidden');
     }

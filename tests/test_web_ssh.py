@@ -31,11 +31,12 @@ from starlette.websockets import WebSocketDisconnect
 
 import web.ssh as ssh_module
 from web.ssh import (OUTPUT_BUFFER_LINES, SSHSession, SSHSessionManager,
-                     WS_TICKET_PROTOCOL_PREFIX, UnknownHostKeyError,
+                     WS_TICKET_PROTOCOL_PREFIX, HostKeyChangedError,
+                     UnknownHostKeyError,
                      _FallbackSessionStore, _ws_auth, build_banner,
                      confirm_host_key, consume_ws_ticket, create_ws_ticket,
                      get_host, load_hosts, parse_console_connection_string,
-                     router, _write_known_host)
+                     router, _record_pending_host_key, _write_known_host)
 
 # Test hosts (documentation range / loopback, not real IPs). 测试用主机（文档段 / 回环，不是真实 IP）。
 TEST_HOST = "203.0.113.10"
@@ -629,6 +630,25 @@ class TestConnectInstance(_AuthPatchedTestCase):
         self.mock_manager.create_session.assert_called_once_with(
             TEST_HOST, 14422, "root", password="fixed-pw-test", creator="tester")
 
+    def test_unknown_host_key_409(self):
+        # First connect to a new host: 409 with code/fingerprint for the
+        # frontend confirm dialog (v2.31.1). 首次连新主机：409，带 code
+        # 与指纹，供前端弹指纹确认框。
+        self._mock_oci()
+        self.mock_manager.create_session.side_effect = \
+            UnknownHostKeyError(TEST_HOST, 14422,
+                                "SHA256:fakefp", "ecdsa-sha2-nistp256")
+        with patch.dict(os.environ,
+                        {"MBOT_FIXED_ROOT_PASSWORD": "fixed-pw-test"}):
+            resp = self._post()
+        self.assertEqual(resp.status_code, 409)
+        body = resp.json()
+        self.assertEqual(body["code"], "unknown_host_key")
+        self.assertEqual(body["host"], TEST_HOST)
+        self.assertEqual(body["port"], 14422)
+        self.assertEqual(body["fingerprint"], "SHA256:fakefp")
+        self.assertEqual(body["key_type"], "ecdsa-sha2-nistp256")
+
 
 # Serial console direct connect (POST /api/ssh/connect-console). 串行控制台直连。
 FAKE_CONSOLE_STRING = (
@@ -663,7 +683,7 @@ class TestParseConsoleConnectionString(unittest.TestCase):
         self.assertEqual(instance_id, "ocid1.instance.oc1..consoletest")
 
     def test_proxycommand_form_with_regional_ocid(self):
-        # Regression (smoke test 2026-01-05): real OCI instance OCIDs
+        # Regression (smoke test 2026-11-28): real OCI instance OCIDs
         # carry a region (ocid1.instance.oc1.ap-singapore-1.<id>); the
         # parser must extract it, not reject the string with a 400.
         host, port, username, instance_id = \
@@ -694,7 +714,7 @@ class TestParseConsoleConnectionString(unittest.TestCase):
 
 
 class TestConsoleKeyDefault(unittest.TestCase):
-    """串行控制台密钥默认值三处一致（回归 2026-01-06 的 401）：
+    """串行控制台密钥默认值三处一致（回归 2026-11-29 的 401）：
 
     注册连接用的公钥（oci/instance.py get_serial_console）、建连接
     时校验的公钥（oci/console.py resolve_console_key_file）、连接时
@@ -809,6 +829,82 @@ class TestConnectConsole(_AuthPatchedTestCase):
                             {"MBOT_CONSOLE_SSH_KEY_FILE": pub}):
                 self.assertEqual(ssh_module._console_private_key_path(),
                                  priv)
+
+    def test_unknown_host_key_409(self):
+        # First console connect to a new instance: the inner host key is
+        # unknown -> 409 with code/fingerprint for the frontend confirm
+        # dialog (v2.31.1: the frontend finally handles it). 首次连新
+        # 实例的串行控制台：内层主机密钥未知 -> 409，带 code 与指纹，
+        # 供前端弹指纹确认框（v2.31.1 之前前端只显示报错、没法确认）。
+        self.mock_manager.create_console_session.side_effect = \
+            UnknownHostKeyError("ocid1.instance.oc1..consoletest", 22,
+                                "SHA256:fakefp", "ecdsa-sha2-nistp256")
+        with patch("web.ssh._console_private_key_path",
+                   return_value=None):
+            resp = self._post()
+        self.assertEqual(resp.status_code, 409)
+        body = resp.json()
+        self.assertEqual(body["code"], "unknown_host_key")
+        self.assertEqual(body["host"], "ocid1.instance.oc1..consoletest")
+        self.assertEqual(body["port"], 22)
+        self.assertEqual(body["fingerprint"], "SHA256:fakefp")
+        self.assertEqual(body["key_type"], "ecdsa-sha2-nistp256")
+
+    def test_host_key_changed_409(self):
+        # Saved key changed (reinstall / MITM): 409 host_key_changed
+        # with the expected (old) fingerprint. 已存密钥变了：409
+        # host_key_changed，带原指纹。
+        self.mock_manager.create_console_session.side_effect = \
+            HostKeyChangedError("ocid1.instance.oc1..consoletest", 22,
+                                "SHA256:newfp", "ecdsa-sha2-nistp256",
+                                expected_fingerprint="SHA256:oldfp")
+        with patch("web.ssh._console_private_key_path",
+                   return_value=None):
+            resp = self._post()
+        self.assertEqual(resp.status_code, 409)
+        body = resp.json()
+        self.assertEqual(body["code"], "host_key_changed")
+        self.assertEqual(body["fingerprint"], "SHA256:newfp")
+        self.assertEqual(body["expected_fingerprint"], "SHA256:oldfp")
+
+    def test_confirm_then_retry_succeeds(self):
+        # Full frontend flow at the HTTP layer: 409 -> confirm the
+        # pending fingerprint -> retry connects. 前端完整流程：409 ->
+        # 确认待确认指纹 -> 重连成功。临时 DATA_DIR / known_hosts，
+        # 不污染仓库的真实文件。
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            with patch("web.ssh.DATA_DIR", tmp_path), \
+                    patch("web.ssh.KNOWN_HOSTS_PATH",
+                          tmp_path / "known_hosts"):
+                key = paramiko.RSAKey.generate(1024)
+                fingerprint = _record_pending_host_key(
+                    "ocid1.instance.oc1..consoletest", 22, key)
+                # Wrong fingerprint is refused. 指纹不对拒绝确认。
+                resp = self.client.post(
+                    "/api/ssh/known-hosts/confirm",
+                    json={"host": "ocid1.instance.oc1..consoletest",
+                          "port": 22, "fingerprint": "SHA256:wrong"},
+                    cookies=self._auth_cookies())
+                self.assertEqual(resp.status_code, 404)
+                # Right fingerprint confirms and writes known_hosts.
+                # 指纹对了确认入库。
+                resp = self.client.post(
+                    "/api/ssh/known-hosts/confirm",
+                    json={"host": "ocid1.instance.oc1..consoletest",
+                          "port": 22, "fingerprint": fingerprint},
+                    cookies=self._auth_cookies())
+                self.assertEqual(resp.status_code, 200)
+                self.assertTrue(resp.json()["ok"])
+                self.assertTrue((tmp_path / "known_hosts").exists())
+                # Retry now connects. 重连成功。
+                self.mock_manager.create_console_session.return_value = \
+                    "sid-10"
+                with patch("web.ssh._console_private_key_path",
+                           return_value=None):
+                    resp = self._post()
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(resp.json()["session_id"], "sid-10")
 
 
 CONSOLE_HOST = "instance-console.ap-singapore-1.oci.oraclecloud.com"
@@ -1005,7 +1101,7 @@ class TestWebSocket(_AuthPatchedTestCase):
 
 
 # ================= 创建者绑定 / WS Origin / 手动主机内网限制 =================
-# 2026-01-06 审计跟进（第四份审计）。
+# 2026-11-29 审计跟进（第四份审计）。
 
 class TestCreatorBindingAndOrigin(_AuthPatchedTestCase):
     def _entry_owned_by(self, creator):
@@ -1319,7 +1415,7 @@ class _FakeKnownHostKey:
 
 
 class TestWriteKnownHost(unittest.TestCase):
-    """L1（2026-01-07 审计）：known_hosts 写盘用 mkstemp（随机名、0600），
+    """L1（2026-11-30 审计）：known_hosts 写盘用 mkstemp（随机名、0600），
     chmod 在 replace 之前、失败抛错不静默吞。"""
 
     def setUp(self):
@@ -1367,7 +1463,7 @@ class TestWriteKnownHost(unittest.TestCase):
 
 
 class TestWsTicketSubprotocol(_AuthPatchedTestCase):
-    """L4（2026-01-07 审计）：WebSocket 一次性票据改走
+    """L4（2026-11-30 审计）：WebSocket 一次性票据改走
     Sec-WebSocket-Protocol 子协议（mbot-ticket-<票据>），不再走 URL。"""
 
     def _mock_entry(self, recv_side_effect=None):

@@ -31,6 +31,7 @@ const scenario = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const ROOT = path.resolve(__dirname, "..");
 const store = Object.assign({}, scenario.seedStorage || {});
 const fetchCalls = [];
+const fetchSeq = {};  // __sequence responses served per fetch key. __sequence 响应按 key 计数发放。
 const wsSends = [];  // Every WebSocket send (so a scenario can assert what the terminal sent, e.g. the console "\r" poke). 每次 WS 发送（场景可断言终端发了什么，如控制台的回车唤醒）。
 const wsSockets = [];  // Created WebSocket stubs (wsReceive delivers a message to the latest one). 已建的 WebSocket 桩（wsReceive 往最新一个投消息）。
 const errors = [];
@@ -256,7 +257,15 @@ global.fetch = async function (url, options) {
   let status = 200;
   let payload = { ok: true };
   if (key != null) {
-    const v = fetchMap[key];
+    let v = fetchMap[key];
+    // __sequence: serve a different response per call (first call gets
+    // [0], second [1], ...; the last repeats). __sequence：每次调用返回
+    // 不同的响应（第一次取 [0]、第二次取 [1]……；用完后重复最后一个）。
+    if (v && typeof v === "object" && Array.isArray(v.__sequence)) {
+      const n = fetchSeq[key] || 0;
+      v = v.__sequence[Math.min(n, v.__sequence.length - 1)];
+      fetchSeq[key] = n + 1;
+    }
     if (v && typeof v === "object") {
       // __delay (ms): hold this response back so a scenario can observe
       // intermediate UI states (e.g. a detail modal already open while the

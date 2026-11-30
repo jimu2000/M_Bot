@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M_Bot 面板 7 个 UI bug 修复的回归测试（2026-01-05 卸盘救机时浏览器实测发现）。
+"""M_Bot 面板 7 个 UI bug 修复的回归测试（2026-11-28 卸盘救机时浏览器实测发现）。
 
 用 tests/dom_harness.js 跑真实的 i18n.js + app.js + 页面脚本（stub
 DOM / fetch），覆盖 bug 1（停止按钮与状态码文案）、bug 2（详情立即
@@ -50,11 +50,11 @@ INSTANCES = [
     {"id": RUNNING_ID, "display-name": "TEST-AMD-01",
      "shape": "VM.Standard.E2.1.Micro", "lifecycle-state": "RUNNING",
      "shape-config": {"ocpus": 1, "memory-in-gbs": 1},
-     "time-created": "2026-01-05T00:00:00.000Z"},
+     "time-created": "2026-11-28T00:00:00.000Z"},
     {"id": STOPPED_ID, "display-name": "TEST-ARM-01",
      "shape": "VM.Standard.A1.Flex", "lifecycle-state": "STOPPED",
      "shape-config": {"ocpus": 1, "memory-in-gbs": 6},
-     "time-created": "2026-01-05T01:00:00.000Z"},
+     "time-created": "2026-11-28T01:00:00.000Z"},
 ]
 
 # The volume record carries ONLY volumeId (no dual-written id): that is
@@ -69,7 +69,7 @@ VOLUME = {"volumeId": VOLUME_ID, "displayName": "TEST-VOL-01",
 BACKUP = {"backupId": BACKUP_ID, "displayName": "TEST-BACKUP-01",
           "bootVolumeId": VOLUME_ID, "sizeInGBs": 50,
           "lifecycleState": "AVAILABLE", "type": "FULL",
-          "timeCreated": "2026-01-05T04:00:00.000Z"}
+          "timeCreated": "2026-11-28T04:00:00.000Z"}
 
 INSTANCE_DETAIL = {
     "instance": {"id": RUNNING_ID, "display-name": "TEST-AMD-01",
@@ -77,7 +77,7 @@ INSTANCE_DETAIL = {
                  "lifecycle-state": "RUNNING",
                  "shape-config": {"ocpus": 1, "memory-in-gbs": 1},
                  "availability-domain": "AD-1",
-                 "time-created": "2026-01-05T00:00:00.000Z"},
+                 "time-created": "2026-11-28T00:00:00.000Z"},
     "cpu_model": None,
     "public_ip": "203.0.113.10",
     "private_ip": "10.0.0.5",
@@ -260,7 +260,7 @@ class TestDetailRootPassword(unittest.TestCase):
                 {"op": "errors"}]
 
     def test_detail_shows_masked_password_no_copy(self):
-        # S2（2026-01-06 审计）：详情只显示掩码，密码永不进浏览器，
+        # S2（2026-11-29 审计）：详情只显示掩码，密码永不进浏览器，
         # 点击不再复制（无可复制的密码）。
         run = run_scenario({
             "page": "instances",
@@ -360,7 +360,7 @@ class TestCardRootPassword(unittest.TestCase):
         return fetch
 
     def test_card_shows_masked_password_and_edit_button(self):
-        # S2（2026-01-06 审计）：密码只在创建当次显示一次，之后前端只拿
+        # S2（2026-11-29 审计）：密码只在创建当次显示一次，之后前端只拿
         # has_root_password 布尔，不再有复制按钮、密码永不进浏览器。
         run = run_scenario({
             "page": "instances",
@@ -807,12 +807,12 @@ class TestNormKeepsCpuModel(unittest.TestCase):
                 {"id": RUNNING_ID, "name": "TEST-AMD-7551",
                  "shape": "VM.Standard.E2.1.Micro", "state": "RUNNING",
                  "ocpus": 1, "memoryInGBs": 1, "publicIp": "203.0.113.10",
-                 "timeCreated": "2026-01-05T00:00:00.000Z",
+                 "timeCreated": "2026-11-28T00:00:00.000Z",
                  "cpuModel": "AMD EPYC 7551"},
                 {"id": STOPPED_ID, "name": "TEST-AMD-UNKNOWN",
                  "shape": "VM.Standard.E2.1.Micro", "state": "STOPPED",
                  "ocpus": 1, "memoryInGBs": 1, "publicIp": None,
-                 "timeCreated": "2026-01-05T01:00:00.000Z"},
+                 "timeCreated": "2026-11-28T01:00:00.000Z"},
             ]},
             "GET /api/volumes": {"volumes": []},
         }
@@ -959,6 +959,129 @@ class TestConsoleDirectConnectDoubleClick(unittest.TestCase):
         self.assertEqual(op_value(run, "errors"), [])
 
 
+class TestConsoleHostKeyConfirm(unittest.TestCase):
+    """串行控制台直连首次连接 409 unknown_host_key（v2.31.1）：前端须弹
+    指纹确认框，确认后调 /api/ssh/known-hosts/confirm 再重连一次；
+    点取消则只报一次错、不重连。之前前端只 toast 报错，没有任何确认
+    入口，首次连新实例的控制台永远走不通。"""
+
+    def _fetch(self, connect_console):
+        fetch = dict(INSTANCES_FETCH)
+        fetch["GET /api/instances/" + RUNNING_ID + "/console"] = {
+            "ok": True, "instance_id": RUNNING_ID,
+            "console": {"connection-string": CONSOLE_CONNECTION_STRING,
+                        "lifecycle-state": "ACTIVE",
+                        "fingerprint": "SHA256:test"},
+        }
+        fetch["POST /api/ssh/connect-console"] = connect_console
+        return fetch
+
+    def test_confirm_and_retry(self):
+        fetch = self._fetch({
+            "__sequence": [
+                {"__status": 409, "__body": {
+                    "ok": False,
+                    "error": "未知主机密钥：ocid1.instance.oc1..testrunning:22（ecdsa-sha2-nistp256 SHA256:fakefp），请核对指纹后确认",
+                    "code": "unknown_host_key",
+                    "host": "ocid1.instance.oc1..testrunning",
+                    "port": 22,
+                    "fingerprint": "SHA256:fakefp",
+                    "key_type": "ecdsa-sha2-nistp256"}},
+                {"session_id": "sid-9",
+                 "host": "instance-console.ap-singapore-1.oci.oraclecloud.com",
+                 "username": "ocid1.instanceconsoleconnection.oc1..testconn",
+                 "port": 443, "instance_id": RUNNING_ID},
+            ],
+        })
+        run = run_scenario({
+            "page": "instances",
+            "fetch": fetch,
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 100},
+                      {"op": "tbodyClick", "tbody": "instance-grid",
+                       "act": "console", "rowId": RUNNING_ID,
+                       "rowAttr": "data-instance-id"},
+                      {"op": "wait", "ms": 150},
+                      {"op": "fireClick", "id": "btn-connect-console"},
+                      {"op": "wait", "ms": 150},
+                      {"op": "modalState"},
+                      {"op": "modalClick", "act": "ok"},
+                      {"op": "wait", "ms": 200},
+                      {"op": "fetchCalls"},
+                      {"op": "nav"},
+                      {"op": "errors"}],
+        })
+        modal = op_results(run, "modalState")[0]
+        self.assertEqual(modal["open"], 1)
+        self.assertIn("SHA256:fakefp", modal["body"])
+        self.assertIn("ocid1.instance.oc1..testrunning", modal["body"])
+        calls = op_value(run, "fetchCalls")
+        connects = [c for c in calls
+                    if c["method"] == "POST"
+                    and "/api/ssh/connect-console" in c["url"]]
+        self.assertEqual(len(connects), 2)
+        confirms = [c for c in calls
+                    if c["method"] == "POST"
+                    and "/api/ssh/known-hosts/confirm" in c["url"]]
+        self.assertEqual(len(confirms), 1)
+        self.assertEqual(confirms[0]["body"], {
+            "host": "ocid1.instance.oc1..testrunning", "port": 22,
+            "fingerprint": "SHA256:fakefp", "force": False})
+        nav = op_results(run, "nav")[0]
+        self.assertIn("/terminal?session=sid-9", nav["href"])
+        self.assertEqual(op_value(run, "errors"), [])
+
+    def test_cancel_shows_error_once(self):
+        fetch = self._fetch({
+            "__status": 409, "__body": {
+                "ok": False,
+                "error": "未知主机密钥：ocid1.instance.oc1..testrunning:22（ecdsa-sha2-nistp256 SHA256:fakefp），请核对指纹后确认",
+                "code": "unknown_host_key",
+                "host": "ocid1.instance.oc1..testrunning",
+                "port": 22,
+                "fingerprint": "SHA256:fakefp",
+                "key_type": "ecdsa-sha2-nistp256"},
+        })
+        run = run_scenario({
+            "page": "instances",
+            "fetch": fetch,
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 100},
+                      {"op": "tbodyClick", "tbody": "instance-grid",
+                       "act": "console", "rowId": RUNNING_ID,
+                       "rowAttr": "data-instance-id"},
+                      {"op": "wait", "ms": 150},
+                      {"op": "fireClick", "id": "btn-connect-console"},
+                      {"op": "wait", "ms": 150},
+                      {"op": "modalState"},
+                      {"op": "modalClick", "act": "cancel"},
+                      {"op": "wait", "ms": 150},
+                      {"op": "fetchCalls"},
+                      {"op": "toasts"},
+                      {"op": "read", "id": "btn-connect-console",
+                       "prop": "disabled"},
+                      {"op": "errors"}],
+        })
+        modal = op_results(run, "modalState")[0]
+        self.assertEqual(modal["open"], 1)
+        self.assertIn("SHA256:fakefp", modal["body"])
+        calls = op_value(run, "fetchCalls")
+        connects = [c for c in calls
+                    if c["method"] == "POST"
+                    and "/api/ssh/connect-console" in c["url"]]
+        self.assertEqual(len(connects), 1)
+        confirms = [c for c in calls
+                    if c["method"] == "POST"
+                    and "/api/ssh/known-hosts/confirm" in c["url"]]
+        self.assertEqual(len(confirms), 0)
+        toasts = op_value(run, "toasts")
+        self.assertTrue(any("串行控制台直连失败" in t["text"]
+                            for t in toasts))
+        reads = op_results(run, "read")
+        self.assertFalse(reads[0]["value"])  # 按钮恢复可用
+        self.assertEqual(op_value(run, "errors"), [])
+
+
 class TestConsoleLoginPromptPoke(unittest.TestCase):
     """串行控制台登录提示（Bug 2）：经 ?session= 打开控制台标签时，首次
     WS 连上后自动发一个回车唤出 login 提示，不用用户先按回车。"""
@@ -997,7 +1120,7 @@ class TestConsoleAutoLogin(unittest.TestCase):
         })
 
     def test_auto_login_disabled_no_root_or_password(self):
-        # S2（2026-01-06 审计）：密码创建后不再发给浏览器，串行控制台
+        # S2（2026-11-29 审计）：密码创建后不再发给浏览器，串行控制台
         # 自动登录已停用；即使已存密码，也只发唤醒回车，不自动输 root/密码。
         fetch = {
             "GET /api/instances/" + RUNNING_ID + "/password": {
@@ -1084,7 +1207,7 @@ class TestProfileRegionSwitch(unittest.TestCase):
         return {"id": inst_id, "name": name, "shape": "VM.Standard.A1.Flex",
                 "state": "RUNNING", "ocpus": 1, "memoryInGBs": 6,
                 "publicIp": "203.0.113.10", "region": region,
-                "timeCreated": "2026-01-05T00:00:00.000Z"}
+                "timeCreated": "2026-11-28T00:00:00.000Z"}
 
     def test_switch_profile_reloads_list(self):
         sj = self._inst("ocid1.instance.oc1..sjtest", "SJ-TEST-01",

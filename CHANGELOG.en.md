@@ -9,6 +9,12 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [Unreleased]
 
+## [2.31.1] - 2026-11-30
+
+Patch release (patch +1, no new features): implements the missing frontend host-key fingerprint confirmation flow, so a first serial console connection no longer dead-ends on "unknown host key".
+
+- **Serial console first connect failed with "unknown host key" (user report 2026-11-30, 1admin-ARM)**: clicking "Connect" got a by-design 409 unknown_host_key from the backend (with host, port, fingerprint), but the frontend never implemented the confirmation flow — `POST /api/ssh/known-hosts/confirm` existed all along and the docs said "the frontend shows the fingerprint for the user to verify", yet all three direct-connect paths (serial console, terminal manual connect, instance-card one-click connect) only showed an error toast with no way to confirm, so a first connection to a new host could never succeed. Fix: shared `MBot.confirmHostKey` in `web/static/js/app.js` (fingerprint confirm dialog: host, port, key type, fingerprint; a changed key additionally shows the saved fingerprint with a red warning; confirming posts to the confirm endpoint, then the caller retries); the serial console retries up to 3 times (gateway + instance keys can each be confirmed in one click), the terminal manual and one-click connects retry once after confirming. No bot change needed (it already directs users to confirm in the panel, which now actually works). Regression: `tests/test_web_ssh.py` adds 409-shape tests (one-click connect, console unknown/changed) and a confirm-then-retry end-to-end test (wrong fingerprint 404, right fingerprint stored, retry succeeds); `tests/test_panel_ui_fixes.py` adds `TestConsoleHostKeyConfirm` (real JS + DOM stubs: dialog shows the fingerprint after a 409, confirming posts confirm and retries into the terminal page, cancelling shows the error once without retrying); `tests/dom_harness.js` fetch stub gains `__sequence` (a different response per call, for "first 409, then success" scenarios).
+
 ## [2.31.0] - 2026-11-30
 
 This is a feature release (minor +1): newly added accounts auto-discover their deploy values, so the create form no longer needs a hand edit of region_plans.json.
