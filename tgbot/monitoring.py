@@ -362,7 +362,20 @@ def fetch_city_for_ip(ip, timeout=3):
     try:
         url = f"http://ip-api.com/json/{ip}?lang=zh-CN"
         req = urllib.request.Request(url, headers={"User-Agent": "M-Bot"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        # L7（v2.29.2）：禁跟随重定向——URL 固定为 ip-api.com + OCI
+        # 实例 IP，只解析返回的城市名、无服务端副作用；重定向到的
+        # 任意地址都不应被跟随解析。urllib 默认跟随重定向，这里用
+        # 拒绝重定向的 opener，重定向即抛错、由外层 except 接住
+        # 返回“未知地区”。
+        class _NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers,
+                                 newurl):
+                raise urllib.error.HTTPError(
+                    newurl, code, "重定向已被拒绝（监控外联不跟随重定向）",
+                    headers, fp)
+
+        opener = urllib.request.build_opener(_NoRedirect())
+        with opener.open(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except Exception:  # noqa: BLE001 - 查城市失败不影响流量显示
         return "未知地区"

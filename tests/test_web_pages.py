@@ -297,11 +297,14 @@ class TestRealBackendIntegration(unittest.TestCase):
 
         from web import config
 
+        # CSP 收紧（v2.29.2）：Clarity 内联代码已外联到
+        # clarity-loader.js，页面只带 loader 标签与 data-clarity-id，
+        # 标签 URL（clarity.ms/tag/）在 loader 文件里。
         with patch.object(config, "CLARITY_ID", "claritytest1"):
             resp = self.client.get("/login")
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("clarity.ms/tag/", resp.text)
-        self.assertIn('"claritytest1"', resp.text)
+        self.assertIn("clarity-loader.js", resp.text)
+        self.assertIn('data-clarity-id="claritytest1"', resp.text)
         self.assertNotIn("getclicky.com", resp.text)
 
     def test_login_page_no_clarity_when_unconfigured(self):
@@ -320,16 +323,23 @@ class TestRealBackendIntegration(unittest.TestCase):
 
         from web import config
 
+        # CSP 收紧（v2.29.2）：Matomo 内联代码已外联到
+        # matomo-loader.js，页面只带 loader 标签与 data-* 属性，
+        # 拼接逻辑（matomo.js / matomo.php / setSiteId）在 loader 文件里。
         with patch.object(config, "MATOMO_URL",
                           "https://matomo.example.com/"), \
                 patch.object(config, "MATOMO_SITE_ID", "7"):
             resp = self.client.get("/login")
         self.assertEqual(resp.status_code, 200)
-        # URL 由 JS 拼接（g.src=u+'matomo.js'），断言基地址与拼接形式。
-        self.assertIn('var u="https://matomo.example.com/";', resp.text)
-        self.assertIn("g.src=u+'matomo.js'", resp.text)
-        self.assertIn("setSiteId', '7'", resp.text)
-        self.assertIn("matomo.php", resp.text)
+        self.assertIn("matomo-loader.js", resp.text)
+        self.assertIn('data-matomo-url="https://matomo.example.com/"',
+                      resp.text)
+        self.assertIn('data-matomo-site-id="7"', resp.text)
+        loader = self.client.get("/static/js/matomo-loader.js")
+        self.assertEqual(loader.status_code, 200)
+        self.assertIn("matomo.js", loader.text)
+        self.assertIn("matomo.php", loader.text)
+        self.assertIn("setSiteId", loader.text)
 
     def test_login_page_no_matomo_when_unconfigured(self):
         from unittest.mock import patch

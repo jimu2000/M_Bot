@@ -210,8 +210,9 @@ def reload_profiles():
     OCIClient（旧账号的客户端不能再用）。
     """
     global DEFAULT_PROFILE
+    fresh = dict(_build_profiles())
     PROFILES.clear()
-    PROFILES.update(_build_profiles())
+    PROFILES.update(fresh)
     DEFAULT_PROFILE = effective_default_profile(PROFILES)
     clear_oci_client_cache()
 

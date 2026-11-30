@@ -17,6 +17,14 @@ idx 查 user_data——攻击者/误操作只要伪造一个回调就能删掉�
   - 未迁移的确认点（只带 idx、无目标尾码）执行时按旧行为放行，
     见文末 UNMIGRATED_CONFIRM_ACTIONS；新迁移的 action 见
     NONCE_REQUIRED_ACTIONS，缺记录/尾码不符/超 TTL 一律拒绝。
+  - v2.29.2（M-1）：只验尾码不够——尾码只有末 8 位，且门 4 消费
+    后记录即被 pop，执行分支若只按 idx 查列表，列表漂移仍可能
+    删错目标。所以门 4 消费时用 validate_pending_confirm_with_target
+    把完整 target_id 一并返回，执行分支解析出目标 OCID / 指纹后
+    与它按完整值再对一次，不一致直接拒绝。
+  - v2.29.2（M-2）：terminate / delvol / delpubip / delbucket /
+    batchterminate / delbb / delbbsel / delibbsel 已迁入
+    NONCE_REQUIRED_ACTIONS；其余仍在 UNMIGRATED_CONFIRM_ACTIONS。
 
 M2 二次认证（step-up）：L15 三类删除（删组/删 Policy/移出组）
 在确认后、执行前还要过面板管理员密码（复用 web.auth 的
@@ -41,8 +49,14 @@ REAUTH_MAX_ATTEMPTS = 3
 
 # 必须带 nonce 才能执行的确认 action（已迁移；缺记录/尾码不符/
 # 超 TTL 一律拒绝，不再按旧行为放行）。
+# v2.29.2（Bot 组）：按风险排序又迁了 terminate（删实例）、delvol
+# （删启动盘）、delpubip（删保留 IP）、delbucket（删 Bucket）、
+# batchterminate（批量删实例）、delbb / delbbsel / delibbsel
+# （删启动卷备份，单选与多选）。
 NONCE_REQUIRED_ACTIONS = frozenset({
     "delgroup", "delpolicy", "rmgroup", "deluser", "delapikey",
+    "terminate", "delvol", "delpubip", "delbucket", "batchterminate",
+    "delbb", "delbbsel", "delibbsel",
 })
 # 二次认证（面板管理员密码）适用的 action：L15 三类删除。
 REAUTH_REQUIRED_ACTIONS = frozenset({
@@ -56,13 +70,13 @@ REAUTH_REQUIRED_ACTIONS = frozenset({
 # 建用户/密钥、改用户描述/邮箱、重装/恢复/换盘、删抢机计划、
 # 服务重启与升级等均在此列。
 UNMIGRATED_CONFIRM_ACTIONS = frozenset({
-    "start", "stop", "restart", "terminate",
+    "start", "stop", "restart",
     "changeip", "resize", "reinstall", "restorebb", "bootswap",
-    "delvol", "delbb", "delbbsel", "delibbsel", "deloldestbb",
-    "delpubip", "delipv6", "delbucket", "delobj", "delplan",
+    "deloldestbb",
+    "delipv6", "delobj", "delplan",
     "delmfa", "addadmin", "addiamuser", "addlowpriv", "createbotuser",
     "createapikey", "resetpwd", "userdesc", "useremail",
-    "batchstart", "batchstop", "batchrestart", "batchterminate",
+    "batchstart", "batchstop", "batchrestart",
     "createsender", "openport", "restartsvc", "restartbot", "upgrade",
     "rename",
 })
@@ -108,6 +122,41 @@ def register_pending_confirm(context, action, idx, target_id,
     return record
 
 
+def validate_pending_confirm_with_target(context, action, idx, tail,
+                                         consume=True):
+    """校验一次确认：返回 (ok, error_text, target_id)。
+
+    与 validate_pending_confirm 同一套校验（记录存在、未超 TTL、
+    尾码与记录里的完整目标末 8 位一致），区别是校验通过时把记录
+    里的完整 target_id 一并返回，供执行分支把解析出的目标 OCID /
+    指纹与“当初确认的那个目标”再对一次（M-1，v2.29.2）：只靠尾码
+    + idx 时，确认发出后列表漂移仍可能删错目标；执行分支拿到完整
+    target_id 后按完整值比对，不一致直接拒绝。
+    校验失败时 target_id 为 None；consume=True 时通过后删除记录
+    （单次消费）。
+    """
+    pending = context.user_data.get("pending_confirms") or {}
+    key = _pending_key(action, idx)
+    record = pending.get(key)
+    if record is None:
+        return False, ("确认已过期或不存在，请重新打开列表再点一次删除"
+                       "（确认只在发起后 10 分钟内有效，且只能用一次）。"), None
+    created_at = record.get("created_at") or 0
+    if time.time() - created_at > CONFIRM_TTL_SECONDS:
+        pending.pop(key, None)
+        return False, "确认已超时（超过 10 分钟），请重新打开列表再点一次删除。", None
+    target_id = record.get("target_id") or ""
+    if not target_id:
+        return False, "确认记录缺少目标，请重新打开列表再点一次删除。", None
+    expected = confirm_target_tail(target_id)
+    if not tail or tail != expected:
+        return False, ("确认目标与发起时不一致（列表可能已变化），"
+                       "已拒绝执行；请重新打开列表再点一次删除。"), None
+    if consume:
+        pending.pop(key, None)
+    return True, None, target_id
+
+
 def validate_pending_confirm(context, action, idx, tail, consume=True):
     """校验一次确认：返回 (ok, error_text)。
 
@@ -119,27 +168,12 @@ def validate_pending_confirm(context, action, idx, tail, consume=True):
     记录在失败时一并清理）。
     校验项：记录存在、未超 CONFIRM_TTL_SECONDS、尾码与记录里的
     完整目标末 8 位一致（记录无目标视为登记错误，直接拒绝）。
+    需要执行分支再比对完整目标时，用
+    validate_pending_confirm_with_target（M-1）。
     """
-    pending = context.user_data.get("pending_confirms") or {}
-    key = _pending_key(action, idx)
-    record = pending.get(key)
-    if record is None:
-        return False, ("确认已过期或不存在，请重新打开列表再点一次删除"
-                       "（确认只在发起后 10 分钟内有效，且只能用一次）。")
-    created_at = record.get("created_at") or 0
-    if time.time() - created_at > CONFIRM_TTL_SECONDS:
-        pending.pop(key, None)
-        return False, "确认已超时（超过 10 分钟），请重新打开列表再点一次删除。"
-    target_id = record.get("target_id") or ""
-    if not target_id:
-        return False, "确认记录缺少目标，请重新打开列表再点一次删除。"
-    expected = confirm_target_tail(target_id)
-    if not tail or tail != expected:
-        return False, ("确认目标与发起时不一致（列表可能已变化），"
-                       "已拒绝执行；请重新打开列表再点一次删除。")
-    if consume:
-        pending.pop(key, None)
-    return True, None
+    ok, error, _target = validate_pending_confirm_with_target(
+        context, action, idx, tail, consume=consume)
+    return ok, error
 
 
 def is_reauth_valid(context, now=None):

@@ -95,6 +95,10 @@ def _detect_sysctl(run_command):
 
     返回 sysctl 命令（"/sbin/sysctl" 或 "sysctl"），没有时返回 None
     （调用方走 /proc 回退）。
+    小加固（v2.29.2）：远端 `command -v` 的输出只接受这两个精确值，
+    其他任何格式（绝对路径变体、带参数/拼接符、相对路径）一律拒绝——
+    输出是远端 shell 的原样返回，直接拼进后续命令执行，不能当命令
+    路径无条件信任。
     """
     try:
         exit_code, out, _err = run_command(SYSCTL_DETECT_COMMAND)
@@ -102,10 +106,10 @@ def _detect_sysctl(run_command):
         return None
     if exit_code != 0:
         return None
-    path = (out or "").strip().splitlines()
-    if not path or not path[0].strip():
+    path = (out or "").strip()
+    if path not in ("/sbin/sysctl", "sysctl"):
         return None
-    return path[0].strip()
+    return path
 
 
 def _set_disable_ipv6_command(run_command, value):

@@ -22,6 +22,7 @@
 
 import logging
 import os
+import re
 import subprocess
 import sys
 
@@ -52,17 +53,16 @@ SSH_TIMEOUT = 30
 # 钉死版本（与 install.sh / scripts/deploy.sh 同值）：Telegram 一键
 # 升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个
 # commit），绝不 git pull 跟当前分支。
-# MBOT_PINNED_COMMIT is the real commit of the v2.29.0 tag (main head
-# 138aac6ed13d12317642f0ddd2470b83dd4a2a6b, verified via git ls-remote
-# 2026-11-30; H-01). MBOT_PINNED_COMMIT 已填 v2.29.0 tag 的真实 commit。
-# NOTE (H-01): TAG stays v2.29.0 even though the version bumps to
-# 2.29.1 — TAG and COMMIT must move together (see install.sh for the
-# full note); move both only after the v2.29.1 tag is cut.
-# WARNING (H-01): no v2.29.0 tag exists on GitHub yet, so upgrades fail
-# closed until someone creates it pointing at this commit.
-PINNED_TAG = os.environ.get("MBOT_PINNED_TAG", "v2.29.0")
+# MBOT_PINNED_COMMIT is the real commit of the v2.29.1 tag (main head
+# 65a64c3c4f68398174e75f7ed637c04b5aa175ac, verified via git ls-remote
+# 2026-11-30; H-01). MBOT_PINNED_COMMIT 已填 v2.29.1 tag 的真实 commit。
+# NOTE (H-01): TAG and COMMIT moved together to v2.29.1 on 2026-11-30
+# (v2.29.1 tag cut on GitHub, verified via git ls-remote pointing at
+# 65a64c3c4f68398174e75f7ed637c04b5aa175ac); never move one without the
+# other (see install.sh for the full note).
+PINNED_TAG = os.environ.get("MBOT_PINNED_TAG", "v2.29.1")
 PINNED_COMMIT = os.environ.get(
-    "MBOT_PINNED_COMMIT", "138aac6ed13d12317642f0ddd2470b83dd4a2a6b")
+    "MBOT_PINNED_COMMIT", "65a64c3c4f68398174e75f7ed637c04b5aa175ac")
 # Pinned pip itself (M1, same pin as install.sh / scripts/deploy.sh):
 # pip is hash-anchored in requirements-pip.lock (pip-compile emits no
 # pip entry, so it cannot live in requirements.lock); upgrade_client
@@ -339,6 +339,21 @@ def upgrade_client(path=None, pinned_tag=None, pinned_commit=None):
         raise RuntimeError(
             "升级拒绝：缺 requirements-pip.lock（带哈希的 pip 钉死文件），"
             "不回落到无哈希的 pip 安装，未重启服务")
+    # L-2（v2.29.2）：升级前核对 pip 钉死版本（与 install.sh /
+    # scripts/deploy.sh 的 grep 检查同款 Python 实现；lockfile 里
+    # 的 pip 不是 PINNED_PIP 时拒绝，不装任何依赖、不重启服务）。
+    try:
+        with open(pip_lockfile, encoding="utf-8") as _pip_file:
+            _pip_lock_text = _pip_file.read()
+    except OSError as exc:
+        raise RuntimeError(
+            "升级拒绝：读不到 requirements-pip.lock，"
+            "未安装任何依赖、未重启服务") from exc
+    if not re.search(r"^pip==%s[ \t]" % re.escape(PINNED_PIP),
+                     _pip_lock_text, re.MULTILINE):
+        raise RuntimeError(
+            "升级拒绝：requirements-pip.lock 里的 pip 版本不是钉死的 "
+            f"{PINNED_PIP}，未安装任何依赖、未重启服务")
     lockfile = os.path.join(path, "requirements.lock")
     if not os.path.isfile(lockfile):
         raise RuntimeError(

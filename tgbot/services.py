@@ -70,37 +70,59 @@ def get_current_profile(context):
     return context.user_data.get("profile", bot_config.DEFAULT_PROFILE)
 
 
-def _profile_is_admin(profile):
-    """该 profile 的 API 用户是不是管理员（受保护名单或 super_admin 角色）。
+def _profile_admin_status(profile):
+    """该 profile 的 API 用户是不是管理员：返回 (status, reason)。
 
-    查不到用户 OCID（配置文件里没 user 字段）或名单/角色表读失败时
-    返回 False（无法定性时不拦，避免把低权账号误伤；管理员身份
-    的判定仍以名单与角色表为准，见 docs/bot-security-boundaries.md）。
+    status："admin"（在受保护名单里或角色为 super_admin）、
+    "not_admin"（能定性为非管理员）、"unknown"（无法定性——
+    受保护名单或角色表读失败，v2.29.2 L-1 改为 fail-closed：
+    无法定性时调用方拒绝切换，不再当成“不是管理员”放行；
+    只有“查不到 API 用户 OCID”（配置文件里没 user 字段）仍算
+    not_admin——没有身份可查时无法把任何账号定性为管理员，
+    且 M4 的本意是防低权账号被误伤，见
+    docs/bot-security-boundaries.md §1）。
+    reason：unknown 时说明哪一步读失败，供调用方写进拒绝文案。
     """
     try:
         from oci.iam import get_profile_user_id
         from oci.iam_roles import ROLE_SUPER_ADMIN, load_roles
         from oci.protected_admins import is_protected_admin
-    except Exception as exc:  # noqa: BLE001 - 依赖不可用时不定性为管理员
-        logger.warning("管理员 profile 判定不可用：%s", exc)
-        return False
+    except Exception as exc:  # noqa: BLE001 - 依赖不可用时无法定性
+        logger.error("管理员 profile 判定不可用：%s", exc)
+        return "unknown", f"管理员判定依赖不可用（{exc}）"
     try:
         user_ocid = get_profile_user_id(profile)
     except Exception as exc:  # noqa: BLE001 - 读不到身份时不定性
         logger.warning("读 profile %s 的 API 用户失败：%s", profile, exc)
-        return False
+        return "not_admin", ""
     if not user_ocid:
-        return False
+        return "not_admin", ""
     try:
         if is_protected_admin(user_ocid):
-            return True
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("受保护名单读取失败：%s", exc)
+            return "admin", ""
+    except Exception as exc:  # noqa: BLE001 - 名单读失败 = 无法定性
+        logger.error("受保护名单读取失败：%s", exc)
+        return "unknown", f"受保护名单读取失败（{exc}）"
     try:
-        return load_roles().get(user_ocid) == ROLE_SUPER_ADMIN
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("角色表读取失败：%s", exc)
-        return False
+        if load_roles().get(user_ocid) == ROLE_SUPER_ADMIN:
+            return "admin", ""
+    except Exception as exc:  # noqa: BLE001 - 角色表读失败 = 无法定性
+        logger.error("角色表读取失败：%s", exc)
+        return "unknown", f"角色表读取失败（{exc}）"
+    return "not_admin", ""
+
+
+def _profile_is_admin(profile):
+    """该 profile 的 API 用户是不是管理员（受保护名单或 super_admin 角色）。
+
+    兼容包装：只在“能定性为管理员”时返回 True；无法定性
+    （名单/角色表读失败）时返回 False——调用方如需 fail-closed，
+    请用 _profile_admin_status 区分 "unknown" 与 "not_admin"
+    （set_current_profile 即如此；直接调本函数会把 unknown 当成
+    not_admin，属于 fail-open，仅供无需强校验的调用方使用）。
+    """
+    status, _reason = _profile_admin_status(profile)
+    return status == "admin"
 
 
 def set_current_profile(context, profile):
@@ -123,11 +145,20 @@ def set_current_profile(context, profile):
     if allowlist is not None and profile not in allowlist:
         raise ValueError(
             "账号 %s 不在服务端允许的账号白名单内，无法切换" % profile)
-    if allowlist is None and _profile_is_admin(profile):
-        raise ValueError(
-            "账号 %s 是管理员账号：未设 MBOT_IAM_PROFILE_ALLOWLIST 时"
-            "机器人不允许切换到管理员账号，请管理员在 allowlist 里"
-            "显式放行该账号后再切换" % profile)
+    if allowlist is None:
+        # M4 + L-1（v2.29.2）：无法定性（名单/角色表读失败）时拒绝
+        # 切换并明说原因（fail-closed），不再当成“不是管理员”放行。
+        admin_status, admin_reason = _profile_admin_status(profile)
+        if admin_status == "unknown":
+            raise ValueError(
+                "账号 %s 无法判定是否为管理员账号（%s），"
+                "已拒绝切换；请检查受保护名单与角色表文件后重试"
+                % (profile, admin_reason))
+        if admin_status == "admin":
+            raise ValueError(
+                "账号 %s 是管理员账号：未设 MBOT_IAM_PROFILE_ALLOWLIST 时"
+                "机器人不允许切换到管理员账号，请管理员在 allowlist 里"
+                "显式放行该账号后再切换" % profile)
     cfg = bot_config.get_profile_config(profile)
     if cfg.get("compartment_id") == bot_config.PLACEHOLDER_COMPARTMENT_ID:
         raise ValueError(
@@ -160,15 +191,64 @@ def set_current_region(context, region):
     context.user_data["region"] = region
 
 
+def validate_current_profile(context):
+    """校验当前选中的 profile 是否还在磁盘账号表里（H-1，v2.29.2）。
+
+    Web 删账号只改 env 文件 + 清 Web 侧缓存，Bot 进程内内存里的
+    PROFILES 与 _OCI_CLIENTS 缓存（私钥已在内存 signer 里）不会
+    自动失效；只靠 set_current_profile 的切换时重算是挡不住的——
+    已选中的账号无需重切即可继续用。所以每次取客户端前按磁盘
+    最新状态（oci_config + env 文件）重算一次：当前 profile 不在
+    磁盘表里时，刷新全局账号表并清掉缓存的 OCIClient、清掉
+    user_data 里的已选账号/区域，返回中文拒绝文案；还在时返回
+    None。磁盘重算本身失败时记 warning 并返回 None（不断操作，
+    避免一次读盘抖动把正常账号挡掉；重算失败不等于账号已删）。
+    """
+    profile = get_current_profile(context)
+    try:
+        fresh = bot_config._build_profiles()
+    except Exception as exc:  # noqa: BLE001 - 重算失败时不拦操作
+        logger.warning("校验当前账号时重算账号表失败：%s", exc)
+        return None
+    if profile in fresh:
+        return None
+    try:
+        bot_config.reload_profiles()
+    except Exception as exc:  # noqa: BLE001 - 刷新失败仍要清客户端缓存
+        logger.warning("账号 %s 已删，刷新账号表失败：%s", profile, exc)
+        bot_config.clear_oci_client_cache()
+    context.user_data.pop("profile", None)
+    context.user_data.pop("region", None)
+    logger.warning("当前账号 %s 已被删除（或未配置），已拒绝操作并清掉"
+                   "缓存的客户端", profile)
+    return (f"账号 {profile} 已被删除（或未配置），无法继续操作；"
+            "请重新选择账号，或重启机器人。")
+
+
 def get_cli(context):
-    """当前 profile + 当前工作区域的 OCIClient。"""
+    """当前 profile + 当前工作区域的 OCIClient。
+
+    取之前先按磁盘重算校验当前 profile（H-1）：已被 Web 删掉的
+    账号即使还在内存快照与 _OCI_CLIENTS 缓存里，也会在这里被
+    拦住并清缓存，抛 ValueError（调用方按错误提示回复用户）。
+    """
+    error = validate_current_profile(context)
+    if error is not None:
+        raise ValueError(error)
     profile = get_current_profile(context)
     return bot_config.get_oci_client(profile=profile,
                                      region=get_current_region(context))
 
 
 def get_compartment(context):
-    """当前 profile 的 compartment OCID。"""
+    """当前 profile 的 compartment OCID。
+
+    与 get_cli 同款：先按磁盘重算校验当前 profile，已删账号直接
+    抛 ValueError（H-1）。
+    """
+    error = validate_current_profile(context)
+    if error is not None:
+        raise ValueError(error)
     return bot_config.get_compartment_id(get_current_profile(context))
 
 

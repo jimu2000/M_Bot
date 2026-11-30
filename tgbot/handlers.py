@@ -40,6 +40,10 @@ from tgbot.cpu_model import (cached_cpu_model, delete_cpu_model,
 from tgbot.os_version import cached_os_version, get_os_version
 from tgbot.instance_credentials import delete_credential, get_root_password
 from tgbot.handlers_client import run_remote_command
+from tgbot.confirm import (
+    register_pending_confirm,
+    validate_pending_confirm_with_target,
+)
 from tgbot.i18n import lang_of, set_lang_context, toggle_user_lang
 from tgbot.keyboards import (ORACLE_MENU_ITEMS, back_to_oracle_keyboard,
                              confirm_keyboard,
@@ -50,7 +54,7 @@ from tgbot.services import (fmt_error, fmt_instance_detail,
                             fmt_instance_list, get_cli, get_compartment,
                             get_current_profile, get_current_region,
                             require_allowed, resolve_instance, run_sync,
-                            store_instances)
+                            store_instances, validate_current_profile)
 
 logger = logging.getLogger(__name__)
 
@@ -721,9 +725,15 @@ async def instance_action_callback(update: Update,
         text = bot_i18n.t(
             lang, "instances.confirm_terminate",
             name=html.escape(name, quote=False))
-        await menu_tracker.safe_edit(query, 
+        # M2（v2.29.2）：终止实例迁入 nonce 确认——登记完整目标
+        # （实例 OCID）+ 存入时间，确认按钮带目标尾码；执行时校验
+        # 尾码、TTL 与完整目标（单次消费）。
+        register_pending_confirm(context, "terminate", idx,
+                                 inst.get("id"), name)
+        await menu_tracker.safe_edit(query,
             text, parse_mode="HTML",
-            reply_markup=confirm_keyboard(action, idx, lang=lang))
+            reply_markup=confirm_keyboard(action, idx, lang=lang,
+                                          target_id=inst.get("id")))
         return
 
     await menu_tracker.safe_edit(query, 
@@ -773,6 +783,32 @@ async def confirm_callback(update: Update,
         return
     name = inst.get("display-name") or inst.get("id", "?")[-4:]
     verb = _action_verb(action, lang)
+
+    # H-1：当前账号已被 Web 删掉时直接拒绝（不走到任何 OCI 调用）。
+    profile_error = validate_current_profile(context)
+    if profile_error is not None:
+        await menu_tracker.safe_edit(
+            query, f"❌ {profile_error}",
+            reply_markup=back_to_oracle_keyboard(lang=lang))
+        return
+    if action == "terminate":
+        # M-2/M-1：终止实例须带有效 nonce——校验尾码与 TTL（单次
+        # 消费），并把解析出的实例 OCID 与登记的完整目标再对一次；
+        # 列表漂移 / 过期 / 重放一律拒绝。
+        ok, error, confirmed_target = (
+            validate_pending_confirm_with_target(
+                context, "terminate", idx, tail))
+        if not ok:
+            await menu_tracker.safe_edit(
+                query, f"❌ {error}",
+                reply_markup=back_to_oracle_keyboard(lang=lang))
+            return
+        if (inst.get("id") or "") != (confirmed_target or ""):
+            await menu_tracker.safe_edit(
+                query, "❌ 确认目标与发起时不一致（列表可能已变化），"
+                       "已拒绝执行；请重新打开实例列表再点一次删除。",
+                reply_markup=back_to_oracle_keyboard(lang=lang))
+            return
 
     try:
         cli = get_cli(context)

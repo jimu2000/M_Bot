@@ -822,9 +822,28 @@ class TestConsoleTwoStageFlow(unittest.TestCase):
     控制台端点不接受直接的 "session" channel（旧代码的 bug），这里断言
     代理 Transport 上永远只开 direct-tcpip 通道。"""
 
+    def setUp(self):
+        # P3（v2.29.2）：网关主机密钥校验要求网关密钥已在 known_hosts
+        # 里——测试用临时 known_hosts + 待确认文件目录，并把一把真实
+        # RSA 网关密钥预先入库；不污染仓库的真实 known_hosts。
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self._kh_patch = patch(
+            "web.ssh.KNOWN_HOSTS_PATH",
+            Path(self._tmp.name) / "known_hosts")
+        self._kh_patch.start()
+        self.addCleanup(self._kh_patch.stop)
+        self._data_patch = patch("web.ssh.DATA_DIR",
+                                 Path(self._tmp.name))
+        self._data_patch.start()
+        self.addCleanup(self._data_patch.stop)
+        self._gateway_key = paramiko.RSAKey.generate(1024)
+        _write_known_host(CONSOLE_HOST, 443, self._gateway_key)
+
     def _mocks(self):
         proxy = MagicMock()
         proxy.is_active.return_value = True
+        proxy.get_remote_server_key.return_value = self._gateway_key
         forward = MagicMock()
         forward.closed = False
         proxy.open_channel.return_value = forward
@@ -1230,7 +1249,13 @@ class TestLoopbackSSH(unittest.TestCase):
     def test_loopback_connect_banner_and_echo(self):
         with tempfile.TemporaryDirectory() as tmp:
             known_hosts = Path(tmp) / "known_hosts"
-            with patch("web.ssh.KNOWN_HOSTS_PATH", known_hosts):
+            # DATA_DIR 也指到临时目录：首次连接记的待确认记录（含真实
+            # 主机密钥指纹）不能落进仓库的 web/data/——否则下一轮全量
+            # 的脱敏扫描会扫到上轮残留的指纹（v2.29.2 全量 2 个失败
+            # 就是这么来的：2292 轮 loopback 测试在 confirm 前报错，
+            # pending 记录滞留真实 web/data/，2292b 轮脱敏先跑就命中）。
+            with patch("web.ssh.KNOWN_HOSTS_PATH", known_hosts), \
+                    patch("web.ssh.DATA_DIR", Path(tmp)):
                 session = SSHSession()
                 # First connect must refuse the unknown host key and report
                 # its fingerprint; only after confirming does it connect.
@@ -1261,7 +1286,10 @@ class TestLoopbackSSH(unittest.TestCase):
 
     def test_loopback_wrong_password(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch("web.ssh.KNOWN_HOSTS_PATH", Path(tmp) / "known_hosts"):
+            # DATA_DIR 同样指到临时目录（理由同上一个测试：待确认记录
+            # 含真实主机密钥指纹，不得落进仓库的 web/data/）。
+            with patch("web.ssh.KNOWN_HOSTS_PATH", Path(tmp) / "known_hosts"), \
+                    patch("web.ssh.DATA_DIR", Path(tmp)):
                 session = SSHSession()
                 # Confirm the host key first so the test exercises auth,
                 # not the unknown-host-key refusal. 先确认主机密钥，

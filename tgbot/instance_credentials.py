@@ -79,8 +79,9 @@ def _lock_path():
 def _locked():
     """跨进程写锁：进程内线程锁 + fcntl.flock，读-改-写全程持锁。
 
-    锁文件以 0600 建（与数据文件同权限）；chmod 失败只记 warning，
-    不阻断写盘（锁文件本身不含数据，权限是纵深防御）。
+    锁文件以 0600 建（与数据文件同权限）；chmod 失败直接抛 OSError
+    （L3，v2.29.2：与 web/security.py atomic_write_json 看齐，
+    不再只记 warning——锁文件权限收紧失败调用方必须知道）。
     调用方须用 _load_unlocked / _save_unlocked（不自己再拿锁），
     否则同线程重入线程锁会死锁。
     """
@@ -91,10 +92,7 @@ def _locked():
             ensure_dir_mode(parent)
         lock_file = open(_lock_path(), "a+", encoding="utf-8")
         try:
-            try:
-                os.chmod(_lock_path(), 0o600)
-            except OSError as exc:
-                logger.warning("凭据锁文件权限收紧失败：%s", exc)
+            os.chmod(_lock_path(), 0o600)
             fcntl.flock(lock_file, fcntl.LOCK_EX)
             try:
                 yield

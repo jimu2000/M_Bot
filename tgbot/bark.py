@@ -20,9 +20,13 @@ bark 节如还在用，同步改掉，免得下次 bootstrap 用旧值覆盖；
 """
 
 import base64
+import http.client
+import ipaddress
 import json
 import os
 import secrets
+import socket
+import ssl
 import string
 import urllib.error
 import urllib.parse
@@ -127,10 +131,38 @@ def load_bark_config(path=None):
     return cfg
 
 
+def _validate_bark_url(url):
+    """保存前校验 Bark 地址（第 5 批审计 P2：校验下沉到保存层）。
+
+    空地址不校验（未配置）；非空地址必须 http(s) 开头且不在内网段，
+    域名解析失败即拒绝（fail_closed，与 Web 配置路由同款规则）。
+    校验失败抛 ValueError，调用方按 400 / 用户提示处理。
+    这样 Web 的只提交 Key / toggle / generate-key、Bot 的提交 Key /
+    toggle / 生成 Key / 提交地址，全部共用同一道校验——以前只有
+    Web 新 URL 路由校验，Bot 提交地址时只查了协议头。
+    """
+    url = (url or "").strip()
+    if not url:
+        return
+    if not (url.startswith("http://") or url.startswith("https://")):
+        raise ValueError("地址格式不正确：请以 http:// 或 https:// 开头。")
+    try:
+        from web.security import is_blocked_private_url
+
+        blocked, reason = is_blocked_private_url(url, fail_closed=True)
+    except Exception:  # noqa: BLE001 - web 包不可用时用内联校验兜底
+        blocked, reason = _check_bark_url(url, fail_closed=True)
+    if blocked:
+        raise ValueError(f"Bark 地址被拒绝：{reason}")
+
+
 def save_bark_config(cfg, path=None):
     """写 Bark 配置（0600 权限，只存 url/key/enabled/chat_id 四个字段）。
 
     原子写盘（mkstemp + os.replace）；chmod 失败抛错，不静默吞。
+    保存前校验最终 URL（见 _validate_bark_url）：地址非法时抛
+    ValueError，拒绝落盘——所有保存入口（Web 三路 + Bot 四路）
+    共用这一道校验，不再只靠新 URL 路由那一处。
     """
     path = path or BARK_CONFIG_FILE
     parent = os.path.dirname(path)
@@ -142,6 +174,7 @@ def save_bark_config(cfg, path=None):
         "enabled": bool((cfg or {}).get("enabled")),
         "chat_id": (cfg or {}).get("chat_id"),
     }
+    _validate_bark_url(data["url"])
     atomic_write_json(path, data, mode=0o600)
     return data
 
@@ -166,7 +199,7 @@ def mask_bark_url(url):
         return "…"
 
 
-def _check_bark_url(url):
+def _check_bark_url(url, fail_closed=False):
     """发送前复核 Bark 地址（M13，2026-11-30 第五份审计）。
 
     配置时只校验一次不够：DNS 可能之后解析到内网（重绑定），
@@ -174,6 +207,8 @@ def _check_bark_url(url):
     指向内网段直接拒绝发送。DNS 解析失败时不拦（本次发送本就
     会因解析失败而失败，不产生请求；配置时的 fail-closed 已在
     web/routes/bark.py 把解析失败的域名挡在保存之外）。
+    fail_closed=True 时 DNS 解析失败也拒绝：供保存层（_validate_bark_url）
+    的内联兜底用，与 web.security 的 fail_closed 同款。
     返回 (blocked, reason)，与 web.security.is_blocked_private_url
     同款。web.security 只在需要时才惰性 import（tgbot 侧独立跑
     时 web 包不一定可用，import 失败则退回本模块的内联校验）。
@@ -204,6 +239,10 @@ def _check_bark_url(url):
     )
     try:
         addr = ipaddress.ip_address(host)
+        # IPv4-mapped IPv6 解回 IPv4 再判（与 web.security._ip_is_blocked
+        # 同款：第 5 批审计 P2，[::ffff:127.0.0.1] 之类不能放行）。
+        if addr.version == 6 and addr.ipv4_mapped is not None:
+            addr = addr.ipv4_mapped
         if any(addr in net for net in blocked_nets):
             return True, f"主机 {host} 属于内网段，禁止访问"
         return False, ""
@@ -214,31 +253,159 @@ def _check_bark_url(url):
     try:
         infos = socket.getaddrinfo(host, None)
     except (socket.gaierror, UnicodeError):
+        if fail_closed:
+            return True, f"域名 {host} 解析失败，无法确认目标不是内网地址"
         return False, ""
     for info in infos:
         try:
             addr = ipaddress.ip_address(info[4][0])
         except ValueError:
             continue
+        # IPv4-mapped IPv6 解回 IPv4 再判（第 5 批审计 P2）。
+        if addr.version == 6 and addr.ipv4_mapped is not None:
+            addr = addr.ipv4_mapped
         if any(addr in net for net in blocked_nets):
             return True, f"主机 {host} 解析到内网地址 {info[4][0]}，禁止访问"
     return False, ""
 
 
-class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """禁跟随重定向的处理器（M13）：Bark 服务端正常不重定向，
-    公网 URL 302 到 169.254.169.254（OCI 元数据）是典型 SSRF
-    利用，重定向一律当错误拒绝，不再请求重定向目标。"""
+class _PinnedResponse:
+    """钉死连接的响应包装：read() + 上下文管理器（与 urllib 响应
+    同款用法），关闭时同时关底层连接。"""
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise urllib.error.HTTPError(
-            newurl, code, "Bark 推送不跟随重定向", headers, fp)
+    def __init__(self, resp, conn):
+        self._resp = resp
+        self._conn = conn
+
+    def read(self, *args, **kwargs):
+        return self._resp.read(*args, **kwargs)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+    def close(self):
+        try:
+            self._resp.close()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self._conn.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _resolve_validated_ips_fallback(host):
+    """web.security 不可用时的内联解析兜底（与 _check_bark_url 的
+    内联校验同款网段表）：解析一次，任一结果落内网段或解析失败时
+    抛 ValueError。"""
+    blocked_nets = (
+        ipaddress.ip_network("10.0.0.0/8"),
+        ipaddress.ip_network("172.16.0.0/12"),
+        ipaddress.ip_network("192.168.0.0/16"),
+        ipaddress.ip_network("169.254.0.0/16"),
+        ipaddress.ip_network("127.0.0.0/8"),
+        ipaddress.ip_network("0.0.0.0/8"),
+        ipaddress.ip_network("100.64.0.0/10"),
+        ipaddress.ip_network("::1/128"),
+        ipaddress.ip_network("fe80::/10"),
+        ipaddress.ip_network("fc00::/7"),
+    )
+    try:
+        addr = ipaddress.ip_address(host)
+        # IPv4-mapped IPv6 解回 IPv4 再判（第 5 批审计 P2）。
+        if addr.version == 6 and addr.ipv4_mapped is not None:
+            addr = addr.ipv4_mapped
+        if any(addr in net for net in blocked_nets):
+            raise ValueError(f"主机 {host} 属于内网段，禁止访问")
+        return [host]
+    except ValueError as exc:
+        # ip_address 抛 ValueError 既可能是“不是 IP 字面量”，也
+        # 可能是上面主动抛的内网拒绝：内网拒绝原样抛出，其余继续走 DNS。
+        if "属于内网段" in str(exc):
+            raise
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError(f"域名 {host} 解析失败，无法确认目标不是内网地址") from exc
+    ips = []
+    for info in infos:
+        try:
+            addr = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            continue
+        # IPv4-mapped IPv6 解回 IPv4 再判（第 5 批审计 P2）。
+        if addr.version == 6 and addr.ipv4_mapped is not None:
+            addr = addr.ipv4_mapped
+        if any(addr in net for net in blocked_nets):
+            raise ValueError(
+                f"主机 {host} 解析到内网地址 {info[4][0]}，禁止访问")
+        if info[4][0] not in ips:
+            ips.append(info[4][0])
+    if not ips:
+        raise ValueError(f"域名 {host} 未解析到任何地址")
+    return ips
 
 
 def _open_no_redirect(req, timeout=15):
-    """用禁重定向 opener 发一次请求（供测试 patch 的落点）。"""
-    opener = urllib.request.build_opener(_NoRedirectHandler())
-    return opener.open(req, timeout=timeout)
+    """用钉死 IP 的连接发一次请求（M-5，v2.29.2），不跟随重定向。
+
+    域名只解析一次（web.security.resolve_validated_ips：全部结果
+    都须通过内网校验），连接直接打到解析出的第一个 IP；HTTPS 时
+    SNI 与证书校验仍用原域名（server_hostname），Host 头也保留原
+    域名。重定向（3xx）一律当错误拒绝，不再请求重定向目标。
+    发送前的 _check_bark_url 仍保留（早期拒绝字面量内网地址）；
+    真正的安全边界是这里的一次解析 + 钉死建连：复核与取数之间再
+    无第二次解析，DNS 重绑定翻转不到连接目标。
+    供测试 patch 的落点：send_bark 的 HTTP 层经此函数发出。
+    """
+    url = req.full_url
+    parsed = urllib.parse.urlparse(url)
+    scheme = (parsed.scheme or "").lower()
+    host = parsed.hostname or ""
+    if scheme not in ("http", "https") or not host:
+        raise urllib.error.URLError("Bark 地址协议或主机非法")
+    try:
+        from web.security import resolve_validated_ips
+
+        ips = resolve_validated_ips(host)
+    except ImportError:
+        ips = _resolve_validated_ips_fallback(host)
+    except ValueError as exc:
+        raise urllib.error.URLError(str(exc)) from exc
+    ip = ips[0]
+    port = parsed.port or (443 if scheme == "https" else 80)
+    path = parsed.path or "/"
+    if parsed.query:
+        path += "?" + parsed.query
+    host_header = host if port in (80, 443) else f"{host}:{port}"
+    headers = {"Host": host_header,
+               "Content-Type": "application/x-www-form-urlencoded"}
+    if scheme == "https":
+        context = ssl.create_default_context()
+        conn = http.client.HTTPSConnection(
+            ip, port, timeout=timeout, context=context,
+            server_hostname=host)
+    else:
+        conn = http.client.HTTPConnection(ip, port, timeout=timeout)
+    try:
+        conn.request(req.get_method(), path, body=req.data,
+                     headers=headers)
+        resp = conn.getresponse()
+        if resp.status in (301, 302, 303, 307, 308):
+            resp.read()
+            conn.close()
+            raise urllib.error.HTTPError(
+                url, resp.status, "Bark 推送不跟随重定向", resp.msg, None)
+        return _PinnedResponse(resp, conn)
+    except urllib.error.HTTPError:
+        raise
+    except Exception:
+        conn.close()
+        raise
 
 
 def send_bark(title, body, group=BARK_GROUP, url=None, config=None):
@@ -250,6 +417,9 @@ def send_bark(title, body, group=BARK_GROUP, url=None, config=None):
     直接打开该链接）；不传时 payload 里不含 url 键。
     M13（2026-11-30 第五份审计）：发送前复核目标地址（防 DNS
     重绑定与配置文件被改），且不跟随重定向到内网。
+    M-5（v2.29.2）：取数连接用 _open_no_redirect 的钉死 IP 建连
+    （一次解析 + 字面量 IP + 原域名 SNI/Host），复核与取数之间不
+    再有第二次解析可供重绑定翻转。
     """
     cfg = config if config is not None else load_bark_config()
     if not cfg.get("enabled"):

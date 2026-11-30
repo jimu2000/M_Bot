@@ -395,6 +395,26 @@ def build_application():
     return application
 
 
+def check_startup_oci_proxy():
+    """Bot 启动时对当前生效的 OCI 代理跑一次 SSRF 校验（L4 遗留，v2.29.2）。
+
+    与 Web 的 _lifespan 启动校验同款（oci/client.py 的
+    validate_effective_oci_proxy）：非法代理由该函数记 error 日志
+    并记进 _REJECTED_PROXIES（之后 get_oci_proxy 不再返回它），
+    本函数只返回 (ok, proxy, reason) 供调用方与测试判断；校验
+    不通过也不阻塞启动。校验本身抛错时记 warning 并当成“无代理”
+    继续启动（fail-open 只针对校验调用本身，代理本身仍由
+    get_oci_proxy 的使用时复核挡住）。
+    """
+    try:
+        from oci.client import validate_effective_oci_proxy
+        return validate_effective_oci_proxy()
+    except Exception as exc:  # noqa: BLE001 - 校验失败不阻塞启动
+        logging.getLogger(__name__).warning(
+            "启动代理校验失败（%s），按无代理继续启动", exc)
+        return True, None, ""
+
+
 def main():
     """启动机器人（polling）。"""
     _setup_logging()
@@ -405,6 +425,9 @@ def main():
     # 统一 JSON 配置：启动时再加载一次（停机期间改的配置能生效），
     # 并从 JSON 重生成 OCI INI。幂等；import 时已引导过一次。
     mbot_config.bootstrap()
+    # L4 遗留（v2.29.2）：Bot 启动时同样校验一次生效的 OCI 代理；
+    # 非法代理记 error 并拒绝使用，不阻塞启动。
+    check_startup_oci_proxy()
     application = build_application()
     # Startup hygiene (audit fixes): remove stale temp files in DATA_DIR
     # and self-check the instance credential file mode (warn + tighten
