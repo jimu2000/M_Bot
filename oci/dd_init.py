@@ -40,7 +40,7 @@ DD_INSTALLNET_URL = ("https://raw.githubusercontent.com/leitbogioro/"
 # DD 脚本下载后先验 hash 再执行，hash 对不上拒绝执行（上游被投毒或
 # 中间人替换时 DD 不会跑恶意脚本）。上游更新文件后此值会失效，DD 会
 # 拒绝并提示更新常量。
-# 环境变量覆盖已删除（2026-11-30 审计 M15）：MBOT_INSTALLNET_SHA256
+# 环境变量覆盖已删除（2026-01-07 审计 M15）：MBOT_INSTALLNET_SHA256
 # 曾优先于常量，任何能改进程环境变量的人都能悄悄把预期哈希换成
 # 恶意脚本的哈希、绕过整道校验；现在只认下面钉死的常量，更新哈希
 # 必须改代码（走版本发布），不再留静默替换的口子。
@@ -594,7 +594,7 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     "init_failed" / "dd_timeout" / "init_timeout"。返回 True（初始化
     成功）或 False。
     expected_fingerprint：DD 后新系统的预期 SSH host key 指纹
-    （2026-11-30 审计 M15）：传了则全程只接受该指纹，指纹不符立即
+    （2026-01-07 审计 M15）：传了则全程只接受该指纹，指纹不符立即
     停轮询；不传时仍用首次连接钉住（TOFU），但先记一条告警日志并
     发 "dd_host_key_unpinned" 事件，明确告诉用户这次 DD 没有 pin、
     请核对任务日志里的首次连接——而不是静默 TOFU。注意：OCI 没有

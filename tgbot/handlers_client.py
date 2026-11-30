@@ -64,7 +64,7 @@ from telegram.ext import ContextTypes
 from oci.client import (OCI_CONFIG_LEGACY_PATH, OCI_CONFIG_ROOT_PATH,
                         OCI_CONFIG_SDK_PATH)
 
-# 主机密钥确认（2026-11-30 审计 H5）：复用 web/ssh.py 的
+# 主机密钥确认（2026-01-07 审计 H5）：复用 web/ssh.py 的
 # ConfirmingHostKeyPolicy + 待确认流程（与面板同一套 known_hosts、
 # 同一个待确认记录语义）。机器人端以前是 AutoAddPolicy：首次连接
 # 无条件信任主机密钥、连上后直接 save_host_keys 入库，中间人换了
@@ -427,7 +427,7 @@ def _new_ssh_client(host, port=22):
 
     每次连接尝试都用新的 client：失败的连接可能留下半开的
     Transport，复用同一个 client 重试可能直接报错。
-    主机密钥策略（2026-11-30 审计 H5）：ConfirmingHostKeyPolicy，
+    主机密钥策略（2026-01-07 审计 H5）：ConfirmingHostKeyPolicy，
     与面板 web/ssh.py 同款——未知密钥记待确认并抛
     UnknownHostKeyError（不自动入库），已存密钥变了时 paramiko 抛
     BadHostKeyException（_connect_host 里转 HostKeyChangedError 语义

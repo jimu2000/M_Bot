@@ -163,7 +163,7 @@ class TestDeleteAndPrune(_PatchedFileTestCase):
         self.assertIsNone(ic.get_credential(FAKE_OCID_3))
 
 class TestCrossProcessLock(_PatchedFileTestCase):
-    """M11（2026-11-30 审计）：凭据库读-改-写改持 fcntl.flock 跨进程锁，
+    """M11（2026-01-07 审计）：凭据库读-改-写改持 fcntl.flock 跨进程锁，
     bot 与 web 两进程同时写不再互相丢条目。"""
 
     def test_concurrent_thread_saves_lose_nothing(self):

@@ -460,7 +460,7 @@ def demo_instances_payload(profile=None, region=None, show_all=False):
 def demo_cpu_models():
     """GET /api/instances/cpu-models 的演示响应：{演示实例 OCID: CPU 型号}。
 
-    L3（2026-11-30 第五份审计）：旧接口无 demo 分支，直接返回
+    L3（2026-01-07 第五份审计）：旧接口无 demo 分支，直接返回
     真实 CPU 型号缓存文件里的全部 {真实实例 OCID: CPU 型号}。
     演示模式只返回模拟实例的型号（Ampere Altra / AMD EPYC 7J13，
     与 DEMO_INSTANCES 一致），不读真实缓存文件。

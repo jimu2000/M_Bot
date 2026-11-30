@@ -287,7 +287,7 @@ def login(body: LoginBody, request: Request):
         LOGIN_GUARD.record_failure(body.username, get_client_ip(request))
         return error_response("用户名或密码错误", status_code=401)
     LOGIN_GUARD.record_success(body.username)
-    # L5（2026-11-30 第五份审计）：旧 100k 次哈希仍可验证，登录
+    # L5（2026-01-07 第五份审计）：旧 100k 次哈希仍可验证，登录
     # 成功时若迭代数低于当前强度（600k），用 hash_password 重算
     # 并更新存储（env 文件 + 内存里的 config），登录本身不受影响；
     # 写盘失败只记日志、不让登录失败（下次登录再试一次）。
@@ -357,7 +357,7 @@ def telegram_send_code(request: Request):
             content={"ok": False,
                      "error": f"发送太频繁，请 {remaining} 秒后再试",
                      "retry_after_seconds": remaining})
-    # M14（2026-11-30 第五份审计）：60 秒冷却之外再加每小时/每天
+    # M14（2026-01-07 第五份审计）：60 秒冷却之外再加每小时/每天
     # 上限，超限返回 429 且不发任何 Telegram/Bark 消息（防未登录
     # 者用发码轰炸白名单用户的 Telegram 与 Bark）。
     allowed, retry_after, _scope = TELEGRAM_CODES.check_send_limit(
@@ -456,7 +456,7 @@ def reauthenticate(body: ReauthBody, request: Request,
     敏感 IAM 操作入口（web/deps.py require_recent_auth，IAM 组
     在 web/routes/iam.py 里接线）只放行刚认证过的会话，超时后
     须重新输入密码。
-    M10（2026-11-30 第五份审计）：密码错误计入二次认证锁定
+    M10（2026-01-07 第五份审计）：密码错误计入二次认证锁定
     （REAUTH_GUARD，用户维 + IP 维，与登录口分开计数）；连续
     失败达阈值后锁定该入口，返回 429 + 剩余秒数。已登录态的
     暴力猜测面虽比登录口小，但无锁定时仍可无限试密码。
@@ -490,7 +490,7 @@ def change_password(body: ChangePasswordBody, request: Request,
     注意：运行中的面板进程读的是启动时加载的旧哈希，改密码后
     必须重启 Web 面板服务新密码才生效（响应里明确提示这一点），
     重启后请用新密码重新登录。
-    M10（2026-11-30 第五份审计）：旧密码校验失败同样计入二次
+    M10（2026-01-07 第五份审计）：旧密码校验失败同样计入二次
     认证锁定（REAUTH_GUARD，与登录口分开计数），连续失败达阈值
     后锁定该入口，返回 429。
     """

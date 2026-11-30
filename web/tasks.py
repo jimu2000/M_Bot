@@ -99,7 +99,7 @@ logger = logging.getLogger(__name__)
 # 镜像/子网 OCID 与抢机参数，任何能写 tasks.json 的一方改了它，面板
 # 重启后就会按篡改后的规格建机。所以写盘时 HMAC-SHA256 签名，启动/
 # 恢复时验签，验签失败拒绝执行并记告警日志，绝不静默执行。
-# L1（2026-11-30 审计修补）：本模块不再维护本地实现，直接复用
+# L1（2026-01-07 审计修补）：本模块不再维护本地实现，直接复用
 # tgbot.task_store 的 sign_grab_spec / verify_grab_spec（同一份
 # 密钥文件 DATA_DIR/.grab_spec_key，0600）；密钥写失败时抛错，
 # 不再退回进程内临时密钥（旧行为会让当次签出的规格重启后验签失败，
@@ -113,7 +113,7 @@ from tgbot.task_store import (
 _GRAB_SPEC_KEY_FILE = ".grab_spec_key"
 
 
-# ---------------- grabber_plans.json HMAC 签名（M9，2026-11-30 审计） ----------------
+# ---------------- grabber_plans.json HMAC 签名（M9，2026-01-07 审计） ----------------
 # grabber_plans.json 是调度器建机的依据：能写它的一方改了 shape /
 # ocpus / subnet，调度器就会按篡改后的规格建机。所以与 tasks.json
 # 的 grab_spec 同款：写盘时 HMAC-SHA256 签名，加载/触发时验签，
@@ -127,7 +127,7 @@ _GRAB_SPEC_KEY_FILE = ".grab_spec_key"
 _PLAN_FILE_VERSION = 1
 _PLAN_SIGNATURE_FIELD = "signature"
 # 无签名旧文件的迁移（L1，v2.29.2 收紧）：只有文件 mtime 早于
-# HMAC 签名功能上线时间（M9，2026-11-30 审计，2026-11-30 00:00 UTC）
+# HMAC 签名功能上线时间（M9，2026-01-07 审计，2026-01-07 00:00 UTC）
 # 的裸 list 才算“签名功能上线前写下的合法旧文件”，首次加载时只
 # 告警一次并自动重签后继续用；上线之后才出现的裸 list 一律按
 # tampered 拒绝——否则能写该文件的一方把信封改写成裸 list 就能让
@@ -136,7 +136,7 @@ _PLAN_SIGNATURE_FIELD = "signature"
 # 降级，不替代签名本身；真正的安全边界仍是 HMAC 签名 + 触发时
 # _validate_plan_runtime 的 shape/范围/OCID 前缀/ssh_keys_file 重校验。
 _LEGACY_PLANS_WARNED = False
-# HMAC 签名功能（M9）上线时刻：2026-11-30 00:00（用户时区 CST，
+# HMAC 签名功能（M9）上线时刻：2026-01-07 00:00（用户时区 CST，
 # 即 2026-01-06 16:00 UTC）。审计日期按用户时区记；用 UTC 午夜会
 # 把上线当天 CST 白天写下的旧文件也算成“上线后”，切分错误。
 _PLAN_SIGNING_CUTOFF = 1795968000
@@ -1156,7 +1156,7 @@ class GrabberPlanRegistry:
             if mtime is None or mtime >= _PLAN_SIGNING_CUTOFF:
                 logger.warning(
                     "grabber_plans.json 是无签名的裸 list，且文件修改"
-                    "时间不在签名功能上线（2026-11-30）之前，按篡改"
+                    "时间不在签名功能上线（2026-01-07）之前，按篡改"
                     "处理，已拒绝加载全部计划。")
                 return [], "tampered"
             plans = [p for p in data if isinstance(p, dict)]
@@ -1325,7 +1325,7 @@ def _plan_grab_params(plan):
 
 
 def _validate_plan_runtime(plan, profile, params):
-    """计划触发时的重校验（S3，2026-01-06 审计；M9，2026-11-30 审计）：
+    """计划触发时的重校验（S3，2026-01-06 审计；M9，2026-01-07 审计）：
 
       - profile 必须属于已配置账号（config.PROFILES）；
       - image_id / subnet_id 必须是非占位符的有效 OCID 形状

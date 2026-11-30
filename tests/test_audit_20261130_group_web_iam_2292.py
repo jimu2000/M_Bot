@@ -8,7 +8,7 @@ fail-open、remove_user_from_group 自我移出依赖 caller_ocid 显式传入�
 _write_known_host 读取失败按空文件处理（P3）、_detect_sysctl
 输出白名单；第 5 批：SSRF 漏 IPv4-mapped IPv6（P2）、图形验证码
 无全局上限/过期清理（P2）、Bark URL 校验下沉到保存层（P2）；
-哨兵黑盒侦察 bot.136137.xyz（2026-11-30）：响应头去重、 CSP
+哨兵黑盒侦察 bot.136137.xyz（2026-01-07）：响应头去重、 CSP
 script-src 去 'unsafe-inline'、robots.txt、favicon.ico。
 
 运行：python3 -m unittest tests.test_audit_20261130_group_web_iam_2292 -v
@@ -1300,11 +1300,11 @@ class TestBarkSaveValidationWeb(unittest.TestCase):
         self.assertEqual(resp.status_code, 400, resp.text)
 
 
-# ================= 哨兵侦察（2026-11-30）：响应头去重 + CSP 收紧
+# ================= 哨兵侦察（2026-01-07）：响应头去重 + CSP 收紧
 # ================= + robots.txt + favicon =================
 
 class TestSentinelHeadersAndAssets(unittest.TestCase):
-    """哨兵黑盒侦察 bot.136137.xyz（2026-11-30 06:17）：同一响应里
+    """哨兵黑盒侦察 bot.136137.xyz（2026-01-07 06:17）：同一响应里
     X-Frame-Options 同时有 DENY 与 SAMEORIGIN、nosniff 重复；
     CSP script-src 含 'unsafe-inline'；robots.txt 与 favicon.ico 404。"""
 

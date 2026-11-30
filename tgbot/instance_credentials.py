@@ -56,7 +56,7 @@ FIXED_ROOT_PASSWORD_FORBIDDEN = ("`", "\\")
 
 
 # Cache file read/write lock: the bot and the web panel both write this file (each creation saves one entry), so load-modify-write must be serialized, or two instances created at once would overwrite each other's entries. 读写锁：机器人与网页端都会写这个文件（每次开机存一条），load-modify-write 必须串行，否则同时开两台会互相覆盖。
-# 线程锁只在进程内有效（2026-11-30 审计 M11）：bot 与 web 是两个
+# 线程锁只在进程内有效（2026-01-07 审计 M11）：bot 与 web 是两个
 # 进程，都会调 save_credential，两个进程同时读-改-写会互相丢条目。
 # 所以读-改-写全程改持跨进程文件锁（fcntl.flock，与
 # tgbot/task_store.py 的 _locked 同款模式）：锁文件是

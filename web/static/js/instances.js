@@ -147,6 +147,7 @@
   }
 
   function render() {
+    var esc = MBot.escapeHtml;
     var grid = document.getElementById("instance-grid");
     var empty = document.getElementById("instance-empty");
     if (loading) {
@@ -320,7 +321,7 @@
       if (profileAtStart !== currentProfile || regionAtStart !== currentRegion) return;
       loading = false;
       document.getElementById("instance-grid").innerHTML =
-        '<p class="instance-error">' + esc(tr("instances.load_failed", "加载失败：")) +
+        '<p class="instance-error">' + MBot.escapeHtml(tr("instances.load_failed", "加载失败：")) +
         MBot.escapeHtml(err.message) + "</p>";
       document.getElementById("instance-empty").hidden = true;
     }

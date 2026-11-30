@@ -126,7 +126,7 @@ _CLI_BOOL_FLAGS = frozenset({
     "--json", "--no-block", "--no-retry",
     "--raw-output", "--renew", "--version",
 })
-# --no-check-certificate 已从白名单删除（2026-11-30 审计 M16）：
+# --no-check-certificate 已从白名单删除（2026-01-07 审计 M16）：
 # 它会关闭 OCI CLI 的 TLS 证书校验，中间人可直接顶替 API 端点。
 # 确有调试需要时走下面的显式环境变量开关，默认关闭。
 

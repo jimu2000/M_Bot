@@ -2115,7 +2115,7 @@ class _FakeBotPKey:
 
 
 class TestBotHostKeyConfirmation(unittest.TestCase):
-    """H5（2026-11-30 审计）：机器人端 SSH 复用 web/ssh.py 的
+    """H5（2026-01-07 审计）：机器人端 SSH 复用 web/ssh.py 的
     ConfirmingHostKeyPolicy——未知密钥拒绝、已知密钥通过、密钥变更
     拒绝；首次连接不再自动入库，不再 save_host_keys。"""
 

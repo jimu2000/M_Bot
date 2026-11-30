@@ -939,5 +939,100 @@ class TestConsoleAutoLogin(unittest.TestCase):
         self.assertEqual(op_value(run, "errors"), [])
 
 
+class TestProfileRegionSwitch(unittest.TestCase):
+    """v2.29.3：切账号/区域时列表不再卡住。
+
+    回归：instances.js 的 render() 在 loading 分支里用了未定义的 esc
+    （esc 只在卡片 map 回调里局部定义），切账号/区域时先 render() 再
+    loadInstances()，render() 一抛错整个 handler 中断、请求根本没发出，
+    列表永远停在旧账号上；loadInstances() 的 catch 里也是裸 esc，加载
+    失败时同样抛错、连报错都显示不出来。修法：render() 开头定义 esc，
+    catch 里改用 MBot.escapeHtml。"""
+
+    PROFILES_3 = {
+        "profiles": [
+            {"name": "API_USER_CHI", "displayName": "芝加哥",
+             "region": "us-chicago-1",
+             "regions": [{"code": "us-chicago-1", "label": "芝加哥",
+                          "isHome": True}]},
+            {"name": "API_USER_SG", "displayName": "新加坡（3 个区）",
+             "region": "ap-singapore-1",
+             "regions": [{"code": "ap-singapore-1", "label": "新加坡",
+                          "isHome": True},
+                         {"code": "ap-seoul-1", "label": "首尔",
+                          "isHome": False},
+                         {"code": "us-sanjose-1", "label": "圣何塞",
+                          "isHome": False}]},
+            {"name": "API_USER_SJ", "displayName": "圣何塞",
+             "region": "us-sanjose-1",
+             "regions": [{"code": "us-sanjose-1", "label": "圣何塞",
+                          "isHome": True}]},
+        ],
+        "default": "API_USER_SG",
+    }
+
+    def _inst(self, inst_id, name, region):
+        return {"id": inst_id, "name": name, "shape": "VM.Standard.A1.Flex",
+                "state": "RUNNING", "ocpus": 1, "memoryInGBs": 6,
+                "publicIp": "203.0.113.10", "region": region,
+                "timeCreated": "2026-01-05T00:00:00.000Z"}
+
+    def test_switch_profile_reloads_list(self):
+        sj = self._inst("ocid1.instance.oc1..sjtest", "SJ-TEST-01",
+                        "us-sanjose-1")
+        sg = self._inst("ocid1.instance.oc1..sgtest", "SG-TEST-01",
+                        "ap-singapore-1")
+        run = run_scenario({
+            "page": "instances",
+            "seedStorage": {"cloud_active_profile": "API_USER_SJ"},
+            "fetch": {
+                "GET /api/profiles": self.PROFILES_3,
+                "GET /api/instances?profile=API_USER_SJ": {
+                    "ok": True, "profile": "API_USER_SJ",
+                    "region": "us-sanjose-1", "instances": [sj]},
+                "GET /api/instances?profile=API_USER_SG": {
+                    "ok": True, "profile": "API_USER_SG",
+                    "region": "ap-singapore-1", "instances": [sg]},
+                "GET /api/instances?profile=API_USER_SG&region=ap-seoul-1": {
+                    "ok": True, "profile": "API_USER_SG",
+                    "region": "ap-seoul-1", "instances": []},
+                "GET /api/instances": {"ok": True, "instances": []},
+                "GET /api/volumes": {"volumes": []},
+                "GET /api/instances/cpu-models": {"cpu_models": {}},
+            },
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 150},
+                      {"op": "read", "id": "instance-grid",
+                       "prop": "innerHTML"},
+                      {"op": "setSelect", "id": "profile-select",
+                       "value": "API_USER_SG"},
+                      {"op": "wait", "ms": 150},
+                      {"op": "read", "id": "instance-grid",
+                       "prop": "innerHTML"},
+                      {"op": "setSelect", "id": "region-select",
+                       "value": "ap-seoul-1"},
+                      {"op": "wait", "ms": 150},
+                      {"op": "read", "id": "instance-grid",
+                       "prop": "innerHTML"},
+                      {"op": "fetchCalls"},
+                      {"op": "errors"}],
+        })
+        reads = op_results(run, "read")
+        # 初始在圣何塞账号上，显示 SJ 的实例。
+        self.assertIn("SJ-TEST-01", reads[0]["value"])
+        # 切到新加坡账号：发新请求、列表换成 SG 的实例。
+        self.assertIn("SG-TEST-01", reads[1]["value"])
+        self.assertNotIn("SJ-TEST-01", reads[1]["value"])
+        # 再切到首尔区：该区没有实例，列表为空。
+        self.assertNotIn("SG-TEST-01", reads[2]["value"])
+        self.assertNotIn("SJ-TEST-01", reads[2]["value"])
+        urls = [c["url"] for c in fetch_calls(run)]
+        self.assertTrue(any("profile=API_USER_SG&region=ap-singapore-1"
+                            in u for u in urls))
+        self.assertTrue(any("profile=API_USER_SG&region=ap-seoul-1"
+                            in u for u in urls))
+        self.assertEqual(op_value(run, "errors"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

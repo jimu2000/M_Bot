@@ -32,7 +32,7 @@ WebSocket 认证（2026-01-06 审计）：REST 只认 HttpOnly Cookie，
 会进浏览器历史、反代与服务端访问日志）：只认 HttpOnly Cookie、
 Sec-WebSocket-Protocol 子协议里的会话 token、一次性票据
 （POST /api/ssh/ticket 发，60 秒有效、一次有效）。
-票据也不走 URL（2026-11-30 审计 L4）：票据同样会进浏览器历史、
+票据也不走 URL（2026-01-07 审计 L4）：票据同样会进浏览器历史、
 反代与服务端访问日志，改走 Sec-WebSocket-Protocol 子协议
 （形如 mbot-ticket-<票据>，服务端回选该子协议）；?ticket= 已删除。
 前端（terminal.js）不走票据、只走 Cookie，不受影响。
@@ -244,7 +244,7 @@ def _ws_origin_allowed(websocket):
 
     浏览器连 WebSocket 会自动带 Origin；跨站网页（恶意站点）即使用
     户已登录面板也连不上终端（2026-01-06 审计跟进，第四份审计）。
-    不带 Origin 的客户端放行并记一条告警日志（L7，2026-11-30
+    不带 Origin 的客户端放行并记一条告警日志（L7，2026-01-07
     第五份审计的纵深改进）：一次性票据（POST /api/ssh/ticket 发）
     本来就是给不能带 Cookie 的非浏览器终端客户端用的，那些客户端
     不带 Origin、直接拒绝会误伤它们；且它们不自动带浏览器 cookie，
@@ -297,7 +297,7 @@ def require_auth(request: Request):
 # ---------------- WebSocket 一次性票据 ----------------
 # POST /api/ssh/ticket 发的短效票据（60 秒、一次有效）：给不能带
 # Cookie 的 WebSocket 客户端（如非浏览器终端）用；用完即焚。
-# 票据走 Sec-WebSocket-Protocol 子协议（2026-11-30 审计 L4），不走
+# 票据走 Sec-WebSocket-Protocol 子协议（2026-01-07 审计 L4），不走
 # URL：票据值进 URL 会进浏览器历史、反代与服务端访问日志。
 # 客户端连法：new WebSocket(url, "mbot-ticket-<票据>")，服务端接受时
 # 回选该子协议；?ticket= 已删除（带票据的 URL 一律 4401）。
@@ -336,7 +336,7 @@ def _ws_auth(websocket: WebSocket):
 
     优先级：HttpOnly Cookie > Sec-WebSocket-Protocol 子协议里的
     会话 token > 子协议里的一次性票据（mbot-ticket-<票据>）。
-    ?token= 与 ?ticket= 已彻底删除（2026-01-06 / 2026-11-30 审计：
+    ?token= 与 ?ticket= 已彻底删除（2026-01-06 / 2026-01-07 审计：
     token/票据不走 URL，URL 会进浏览器历史、反代与服务端访问日志；
     旧客户端请改用 Cookie、子协议或票据子协议）。
     回选的子协议须在 accept 时原样 echo 回去，否则提了子协议的
@@ -410,7 +410,7 @@ def host_key_fingerprint(key):
 _PENDING_HOST_KEYS = {}
 _PENDING_HOST_KEYS_LOCK = threading.Lock()
 
-# 待确认主机密钥的共享文件（M3，2026-11-30 审计修补）：之前只存在
+# 待确认主机密钥的共享文件（M3，2026-01-07 审计修补）：之前只存在
 # 各进程内存 dict 里，bot 进程记的面板看不到、面板记的 bot 看不到，
 # 兜底策略连记录都不调。现落盘到 DATA_DIR/pending_host_keys.json
 # （0600，带 TTL），bot 与 web 共用读写；文件是权威状态，内存
@@ -593,7 +593,7 @@ def _write_known_host(host, port, key, replace=False):
 
     replace=false 时已存在同主机条目则不写；replace=true 时先删掉
     该主机的全部旧条目再追加（密钥变更确认用）。
-    写盘（2026-11-30 审计 L1）：不用固定 .tmp 名（同目录可预测、
+    写盘（2026-01-07 审计 L1）：不用固定 .tmp 名（同目录可预测、
     旧 open() 默认权限 0644），改 tempfile.mkstemp（随机名、建出来
     就是 0600）；chmod 在 os.replace 之前做，chmod 失败抛错、不静默
     吞掉——失败时临时文件删掉、原 known_hosts 原样不动。

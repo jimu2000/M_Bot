@@ -85,7 +85,7 @@ def bark_set_config(body: BarkConfigBody,
     if url:
         # SSRF（2026-01-06 审计）：Bark 地址由面板服务端请求，指向
         # 内网段（169.254/10/172.16/192.168/::1）等于把面板当跳板。
-        # M13（2026-11-30 第五份审计）：配置时域名解析失败即拒绝
+        # M13（2026-01-07 第五份审计）：配置时域名解析失败即拒绝
         # 保存（fail_closed=True）——解析失败的域名之后解析到内网
         # 也不再有校验机会；发送时还会再复核一次（见 tgbot/bark.py）。
         blocked, reason = is_blocked_private_url(url, fail_closed=True)

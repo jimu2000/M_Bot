@@ -620,7 +620,7 @@ class TestAddSshKeys(unittest.TestCase):
         self.assertEqual(len(client.commands), 2)
 
 class TestInstallnetHashOverrideRemoved(unittest.TestCase):
-    """M15（2026-11-30 审计）：MBOT_INSTALLNET_SHA256 环境变量覆盖已删除，
+    """M15（2026-01-07 审计）：MBOT_INSTALLNET_SHA256 环境变量覆盖已删除，
     只认钉死的常量——环境变量再也换不掉预期哈希。"""
 
     def test_env_override_no_longer_applies(self):
@@ -635,7 +635,7 @@ class TestInstallnetHashOverrideRemoved(unittest.TestCase):
 
 
 class TestDdExpectedFingerprint(unittest.TestCase):
-    """M15（2026-11-30 审计）：run_dd_init 接受 expected_fingerprint，
+    """M15（2026-01-07 审计）：run_dd_init 接受 expected_fingerprint，
     全程只接受该指纹；不传时明确发 dd_host_key_unpinned 告警事件，
     而不是静默 TOFU。"""
 
@@ -649,7 +649,7 @@ class TestDdExpectedFingerprint(unittest.TestCase):
                 mock.patch("oci.dd_init.verify_password_login",
                            return_value=(True, "ok")):
             result = run_dd_init("203.0.113.4", "pw", "#!/bin/bash\necho x\n",
-                                 instance_name="AMD_2026-11-30", **kwargs)
+                                 instance_name="AMD_2026-01-07", **kwargs)
         return result, events, fake_wait
 
     def test_expected_fingerprint_threaded_to_wait(self):

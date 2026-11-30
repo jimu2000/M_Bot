@@ -57,7 +57,7 @@ def hash_password(password, iterations=HASH_ITERATIONS):
 def hash_iterations(stored_hash):
     """从哈希串里读出迭代数；格式不对返回 None。
 
-    L5（2026-11-30 第五份审计）：登录成功时凭它判断旧哈希
+    L5（2026-01-07 第五份审计）：登录成功时凭它判断旧哈希
     （100000 次）是否需要透明升级到 600000 次。
     """
     if not stored_hash:
@@ -344,7 +344,7 @@ class SessionStore:
 
 TELEGRAM_CODE_EXPIRE_SECONDS = 5 * 60
 TELEGRAM_CODE_COOLDOWN_SECONDS = 60
-# Telegram 验证码错几次才烧码（M14，2026-11-30 第五份审计）：
+# Telegram 验证码错几次才烧码（M14，2026-01-07 第五份审计）：
 # 旧行为是错一次即删码，未登录者可反复发码+试错把别人的登录码
 # 烧掉（登录 DoS + 消息轰炸）；现改为连续错 5 次才作废，5 次
 # 以内错码不影响正确码登录。
@@ -366,7 +366,7 @@ class TelegramCodeStore:
     code_id -> {code, expires}：验证码 5 分钟过期，verify() 成功
     或过期时删除该条（一次性，防重放与暴力猜测）；错码只计失败
     次数，连续错 TELEGRAM_CODE_MAX_FAILURES 次才作废（M14，
-    2026-11-30 第五份审计：错一次即删会被未登录者用来烧掉别人
+    2026-01-07 第五份审计：错一次即删会被未登录者用来烧掉别人
     的登录码）。
     client_key -> 上次发码时间：同一客户端 60 秒内只能发一次码。
     verify() 的“查-删”在同一个 BEGIN IMMEDIATE 事务里做，两个
@@ -423,7 +423,7 @@ class TelegramCodeStore:
     def verify(self, code_id, code):
         """校验验证码：成功返回 True，否则 False。
 
-        M14（2026-11-30 第五份审计）：错码不再一次烧掉整条码——
+        M14（2026-01-07 第五份审计）：错码不再一次烧掉整条码——
         按 codeId 计失败次数，连续错 TELEGRAM_CODE_MAX_FAILURES
         次（默认 5 次）才作废；5 次以内错了码还在，正确码仍能登录。
         成功与过期仍立即删码（一次性，防重放）。验证码绝不写日志。

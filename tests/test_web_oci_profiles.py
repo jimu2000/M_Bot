@@ -582,7 +582,7 @@ class WebOciProfilesTestCase(unittest.TestCase):
         self.assertTrue(os.path.exists(shared))
 
     def test_delete_default_allowed_when_others_remain(self):
-        """2026-11-30 修：DEFAULT 也能删（以前被接口拦住，导致
+        """2026-01-07 修：DEFAULT 也能删（以前被接口拦住，导致
         删了管理员账号也去不掉面板里那个无凭据的死 DEFAULT）。
         删完默认账号回落到剩下的账号。"""
         self._setup_profiles_for_delete([

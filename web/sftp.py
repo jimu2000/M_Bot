@@ -19,7 +19,7 @@ paramiko.SFTPClient.from_transport(transport) 开 SFTP 会话，每个 SSH
 
 认证复用 web.ssh.require_auth（与面板登录共用 SESSIONS 单例）。
 
-残留 TOCTOU 窗口（2026-11-30 第五份审计 L8）：上面的“检查再使用”
+残留 TOCTOU 窗口（2026-01-07 第五份审计 L8）：上面的“检查再使用”
 （normalize 解析真实路径 → 再 open/stat/remove）两次远端操作之间
 仍有窗口——能写远端文件系统的攻击者可在检查后把路径换成指向
 家目录外的符号链接。SFTP 协议没有 O_NOFOLLOW / openat 语义，

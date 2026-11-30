@@ -705,7 +705,7 @@ def delete_user(cli, user_id, protected_ocids=None, caller_ocid=None,
     不可逆：删除用户会同时删除它的全部 API 密钥与 MFA 设备。
     调用方必须先二次确认，并禁止删除机器人当前正在用的 API 用户。
 
-    删前核实（M1，2026-11-30 审计跟进）：本函数自己做，不再只
+    删前核实（M1，2026-01-07 审计跟进）：本函数自己做，不再只
     靠调用方——
       - tenancy_id 没传时按 profile 解析（get_profile_tenancy_id）；
         两者都没有、解析不到时直接拒绝删除（fail-closed：没有租户
@@ -757,7 +757,7 @@ def list_api_keys(cli, user_id, caller_ocid=None, protected_ocids=None,
     保护账号时可以看。
     第二道校验（P0）：一律先走 authorize_iam_action
     （动作 list_api_keys），Bot API 角色连列表都不许看。
-    M2（2026-11-30 审计跟进）：caller_ocid=None 时直接拒绝
+    M2（2026-01-07 审计跟进）：caller_ocid=None 时直接拒绝
     （PermissionError，记告警），不再跳过全部校验读任意用户的
     Key——其他核心函数对未知调用方 fail-closed，这里是唯一例外，
     现与它们一致。调用方必须传身份（Web / Bot 入口都传）。
@@ -1316,7 +1316,7 @@ def _ensure_low_priv_group(cli, tenancy_id, group_name):
 
 
 def _check_policy_statements_forbidden(statements, context="Policy"):
-    """校验一批 Policy 语句不含提权片段（M3，2026-11-30 审计跟进）。
+    """校验一批 Policy 语句不含提权片段（M3，2026-01-07 审计跟进）。
 
     新语句与已存在策略的旧语句都要过同一关：命中禁令片段时
     拒绝并记告警（ValueError），不静默删、不悄悄继承。无害的旧

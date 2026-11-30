@@ -160,7 +160,7 @@ class TestDictionary(unittest.TestCase):
                 self.assertTrue(entry["en"].strip(), f"{key} 英文为空")
 
     def test_boot_root_password_rotate_tells_user_to_delete_message(self):
-        """L6（2026-11-30 第五份审计）：开机密码文案须提示记下后立即
+        """L6（2026-01-07 第五份审计）：开机密码文案须提示记下后立即
         删除本条消息（只改文案，不改展示行为——密码仍只显示这一次）。"""
         entry = bot_i18n.STRINGS["boot.root_password_rotate"]
         self.assertIn("删除本条消息", entry["zh"])

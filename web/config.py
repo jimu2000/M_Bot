@@ -66,7 +66,7 @@ LOCKOUT_BASE_MINUTES = 1
 # Lockout duration cap (minutes, 30 minutes max). 锁定时长上限（分钟，30 分钟封顶）。
 LOCKOUT_MAX_MINUTES = 30
 
-# CSRF 严格模式开关（L7，2026-11-30 第五份审计）：默认关闭——
+# CSRF 严格模式开关（L7，2026-01-07 第五份审计）：默认关闭——
 # 无 Origin/Referer 的 /api/* 写请求只记告警日志、仍放行
 # （curl / API 客户端 / 单元测试都不带 Origin，直接拦截会误伤）；
 # 设 MBOT_CSRF_REQUIRE_ORIGIN=1 后，无 Origin/Referer 的写请求
@@ -231,7 +231,7 @@ def effective_default_profile(profiles):
     （ap-singapore-1）的账号；都没有时取名字排序第一的；一个没有
     时返回空串。
 
-    2026-11-30 修：DEFAULT 删掉后不再留一个无凭据的死账号占位，
+    2026-01-07 修：DEFAULT 删掉后不再留一个无凭据的死账号占位，
     默认账号要回落到真实存在的账号上。
     """
     if not profiles:

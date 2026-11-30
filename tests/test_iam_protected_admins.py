@@ -1116,7 +1116,7 @@ class ProtectedIamBotTestCase(unittest.IsolatedAsyncioTestCase):
         text = _reply_text_of(update)
         # 用户名只在按钮上（fmt_user_list 正文只有人数），断言按钮文本。
         self.assertIn("1 个用户", text)
-        # L12（2026-11-30 第五份审计）：非管理员看到的隐藏提示不带
+        # L12（2026-01-07 第五份审计）：非管理员看到的隐藏提示不带
         # 数字，不泄露受保护账号的数量。
         self.assertIn("部分高级管理员账号已隐藏", text)
         self.assertNotIn("1 个高级管理员账号已隐藏", text)

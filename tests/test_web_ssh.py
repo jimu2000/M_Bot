@@ -1319,7 +1319,7 @@ class _FakeKnownHostKey:
 
 
 class TestWriteKnownHost(unittest.TestCase):
-    """L1（2026-11-30 审计）：known_hosts 写盘用 mkstemp（随机名、0600），
+    """L1（2026-01-07 审计）：known_hosts 写盘用 mkstemp（随机名、0600），
     chmod 在 replace 之前、失败抛错不静默吞。"""
 
     def setUp(self):
@@ -1367,7 +1367,7 @@ class TestWriteKnownHost(unittest.TestCase):
 
 
 class TestWsTicketSubprotocol(_AuthPatchedTestCase):
-    """L4（2026-11-30 审计）：WebSocket 一次性票据改走
+    """L4（2026-01-07 审计）：WebSocket 一次性票据改走
     Sec-WebSocket-Protocol 子协议（mbot-ticket-<票据>），不再走 URL。"""
 
     def _mock_entry(self, recv_side_effect=None):

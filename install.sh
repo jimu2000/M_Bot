@@ -126,8 +126,8 @@ LEGO_SHA256_ARM64="e160829c92883a198adefc055b317b2200f5e11cd2ab8ec3e44aa9d6e12c9
 # nginx.org signing key fingerprints (all three keys in nginx_signing.key, verified with gpg 2026-01-06; abort the repo setup if none matches). nginx.org 签名密钥指纹（nginx_signing.key 里的三把，2026-01-06 已用 gpg 核对；无一匹配时中止加仓库）。
 NGINX_KEY_FINGERPRINTS="573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 8540A6F18833A80E9C1653A42FD21310B49F6B46 9E9BE90EACBCDE69FE9B204CBCDCD8A38D88A2B3"
 # Pinned release: install / upgrade / auto-upgrade only ever check out this published tag (and, when set, this exact commit); verification failure aborts. 钉死版本：安装 / 升级 / 自动升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个 commit）；校验失败中止。
-# MBOT_PINNED_COMMIT is the real commit of the v2.29.1 tag (main head 65a64c3c4f68398174e75f7ed637c04b5aa175ac, verified via git ls-remote 2026-11-30; H-01): a moved tag can no longer pass verification (verify_pinned_head requires tag == pinned commit). MBOT_PINNED_COMMIT 已填 v2.29.1 tag 的真实 commit（main head 65a64c3c，2026-11-30 經 git ls-remote 核对；H-01），移动过的 tag 通不过。
-# NOTE (H-01): TAG and COMMIT moved together to v2.29.1 on 2026-11-30 (v2.29.1 tag cut on GitHub, verified via git ls-remote pointing at 65a64c3c4f68398174e75f7ed637c04b5aa175ac). Never move one without the other. 注意（H-01）：2026-11-30 TAG 与 COMMIT 已一起挪到 v2.29.1（v2.29.1 tag 已在 GitHub 建好，git ls-remote 核对指向 65a64c3c）；TAG 与 COMMIT 必须一起改，绝不能只改一个。
+# MBOT_PINNED_COMMIT is the real commit of the v2.29.1 tag (main head 65a64c3c4f68398174e75f7ed637c04b5aa175ac, verified via git ls-remote 2026-01-07; H-01): a moved tag can no longer pass verification (verify_pinned_head requires tag == pinned commit). MBOT_PINNED_COMMIT 已填 v2.29.1 tag 的真实 commit（main head 65a64c3c，2026-01-07 經 git ls-remote 核对；H-01），移动过的 tag 通不过。
+# NOTE (H-01): TAG and COMMIT moved together to v2.29.1 on 2026-01-07 (v2.29.1 tag cut on GitHub, verified via git ls-remote pointing at 65a64c3c4f68398174e75f7ed637c04b5aa175ac). Never move one without the other. 注意（H-01）：2026-01-07 TAG 与 COMMIT 已一起挪到 v2.29.1（v2.29.1 tag 已在 GitHub 建好，git ls-remote 核对指向 65a64c3c）；TAG 与 COMMIT 必须一起改，绝不能只改一个。
 # GPG signature verification of tags is follow-up (tags are not signed yet, no GPG key infrastructure in the repo); verify_pinned_head does a best-effort `git tag -v` and warns when the tag is unsigned, but does not yet fail on it. GPG 签名校验列为后续（tag 尚未签名，仓库暂无 GPG 密钥基础设施）；verify_pinned_head 会尽力跑 `git tag -v`，tag 未签名时只告警、暂不因此失败。
 MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.1}"
 MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-65a64c3c4f68398174e75f7ed637c04b5aa175ac}"
@@ -857,12 +857,12 @@ EOF
 # deliberately NOT duplicated here: the app itself sets them
 # (web/app.py _security_headers, DENY + nosniff + no-referrer). Adding
 # them in nginx too made one response carry both DENY and SAMEORIGIN
-# (conflicting) and nosniff twice (Sentinel recon 2026-11-30). nginx
+# (conflicting) and nosniff twice (Sentinel recon 2026-01-07). nginx
 # only adds the two headers the app does not set (HSTS, Permissions-Policy).
 # 注意：X-Frame-Options / X-Content-Type-Options / Referrer-Policy
 # 故意不在这里重复加——应用层自己会设（web/app.py _security_headers，
 # DENY + nosniff + no-referrer）。nginx 再加一次会让同一响应同时带
-# DENY 与 SAMEORIGIN（冲突）以及重复的 nosniff（2026-11-30 哨兵侦察）。
+# DENY 与 SAMEORIGIN（冲突）以及重复的 nosniff（2026-01-07 哨兵侦察）。
 # nginx 只补应用层不设的两项（HSTS、Permissions-Policy）。
 NGINX_SECURITY_HEADERS='    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
     add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;'

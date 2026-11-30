@@ -66,7 +66,7 @@ def atomic_write_json(path, data):
 # 注意：故意不用 ipaddress.is_private()——它还含 198.18/15（CGNAT）
 # 与 192.0.2/24、203.0.113/24 等文档段；本沙箱的 DNS 会把公网域名
 # 解析到 198.18.x.x 的出口地址，用 is_private 会误杀正常公网 URL。
-# 2026-11-30 第五份审计 M13 补：fc00::/7（IPv6 ULA）、0.0.0.0/8、
+# 2026-01-07 第五份审计 M13 补：fc00::/7（IPv6 ULA）、0.0.0.0/8、
 # 100.64.0.0/10（CGNAT 共享地址段）此前漏禁，一并补进。
 _BLOCKED_NETWORKS = (
     ipaddress.ip_network("10.0.0.0/8"),
@@ -115,7 +115,7 @@ def is_blocked_private_url(url, allow_loopback=False, fail_closed=False):
       - 主机是域名：DNS 解析，任一解析结果落禁用段即禁；
         解析失败时默认放行并记 warning（DNS 临时故障不应把正常
         配置锁死；字面量 IP 与已解析的内网结果仍严格拦截），
-        fail_closed=True 时则拒绝（2026-11-30 第五份审计 M13：
+        fail_closed=True 时则拒绝（2026-01-07 第五份审计 M13：
         Bark 这类服务端主动外联场景，配置时解析失败即拒绝保存——
         解析失败的域名之后解析到内网也不再有校验机会）。
       - 无主机 / 协议不是 http(s)/socks5 时也视为禁用（调用方按

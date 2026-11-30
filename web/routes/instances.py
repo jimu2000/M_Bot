@@ -590,7 +590,7 @@ def cpu_models(username: str = Depends(get_current_user)):
     （原来带 refresh=1 的全量重拉要再跑一遍 OCI 查询，3–5 秒）。
     返回 {instance_id: model}，无缓存的实例不在其中，前端按
     “未检测”显示。缓存是按实例 OCID 存的全局文件，与账号无关。
-    L3（2026-11-30 第五份审计）：演示模式返回模拟数据，不读
+    L3（2026-01-07 第五份审计）：演示模式返回模拟数据，不读
     真实缓存文件（否则泄露真实实例 OCID 与 CPU 型号）。
     """
     if demo_data.is_demo():

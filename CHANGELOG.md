@@ -9,6 +9,12 @@
 
 ## [Unreleased]
 
+## [2.29.3] - 2026-11-30
+
+本版是纯修补版（修订号 +1，无新功能）：修复实例管理页切换账号/区域失效的问题。
+
+- **实例页切换账号/区域失效（用户 2026-11-30 报告）**：在实例管理页把 Profile 从圣何塞切到新加坡（或切二级区域）时，列表一直停在旧账号上，刷新按钮也不起作用。根因：`web/static/js/instances.js` 的 `render()` 在加载中分支里用了未定义的 `esc`（`esc` 只在卡片 map 回调里局部定义过），切换 handler 先调 `render()` 显示“加载中…”就抛 `ReferenceError: esc is not defined`，后面的 `loadInstances()` 根本没跑、请求没发出；`loadInstances()` 的 catch 里也是裸 `esc`，加载失败时连报错都显示不出来。服务端核实无问题：`/api/instances` 对圣何塞/新加坡/首尔/芝加哥四个组合都返回了正确列表。修法：`render()` 开头定义 `var esc = MBot.escapeHtml;`，catch 里改用 `MBot.escapeHtml`（与其他页面 render() 开头的定义方式一致）。回归：`tests/test_panel_ui_fixes.py` 新增 `TestProfileRegionSwitch`（DOM 桩跑真实 app.js + instances.js：圣何塞进页 → 切新加坡 → 切首尔，断言请求与列表都跟着换、无 JS 报错）；已验证该测试在旧代码上失败、在新代码上通过。注意：刷新按钮走同一条 `render()` 加载分支，之前同样失效，本次一并修好。
+
 ## [2.29.2] - 2026-11-30
 
 本版是纯修补版（修订号 +1，无新功能）：第八份审计（基于 GitHub v2.29.1，head 65a64c3c）与 ChatGPT 外部审计全 6 批（审 GitHub v2.29.0，用户贴回，Parent 逐项对本地 v2.29.1 代码核对后转交）的发现修补，另含钉死锚点挪到 v2.29.1 与哨兵黑盒侦察 bot.136137.xyz 的响应头问题。本轮按用户 06:48 指示“继续修，继续共同审计，共出方案修”：每项发现的报告里都写了修法方案（根因、选的修法、为什么不选别的、残余风险），供与 ChatGPT/Gemini 的修法方向逐项对照；本版随后会重新打包分批发给 ChatGPT 与 Gemini 做回归审计，新发现进下一轮。
