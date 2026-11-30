@@ -9,6 +9,116 @@
 
 ## [Unreleased]
 
+## [2.29.2] - 2026-11-30
+
+本版是纯修补版（修订号 +1，无新功能）：第八份审计（基于 GitHub v2.29.1，head 65a64c3c）与 ChatGPT 外部审计全 6 批（审 GitHub v2.29.0，用户贴回，Parent 逐项对本地 v2.29.1 代码核对后转交）的发现修补，另含钉死锚点挪到 v2.29.1 与哨兵黑盒侦察 bot.136137.xyz 的响应头问题。本轮按用户 06:48 指示“继续修，继续共同审计，共出方案修”：每项发现的报告里都写了修法方案（根因、选的修法、为什么不选别的、残余风险），供与 ChatGPT/Gemini 的修法方向逐项对照；本版随后会重新打包分批发给 ChatGPT 与 Gemini 做回归审计，新发现进下一轮。
+
+### 第八份审计发现与修补（基于 GitHub v2.29.1，head 65a64c3c）
+审计分三组进行（Web 面板、Telegram 机器人 + 配置/密钥存储、仓库泄露 + 安装/脚本/OCI 供应链），另复核上一轮残留 L7/M12/M13 与 v2.29.1 各修补的回归。核实通过、无需改动的有：L7（SameSite=lax 兜底成立，维持现状）、M12（lego 锚点是经官方 tarball 哈希校验后解出的二进制哈希，链条完整；钉死的两个 tarball SHA256 未能与上游独立比对，记为未核实）、M13 已做缓解（Bark 与代理保存时 fail-closed、发送前复核、禁跟随重定向，残留 TOCTOU 见供应链 M-5）、v2.28.0 抽查均仍在；GPG 仍为 warn-only（按要求不当成发现）；流量看门狗缺 iptables 时明确告警并记日志（不是静默失败）。
+
+**Web 面板 + IAM 核心：**
+- **H1（高）**：跨进程删锁只锁住了 Web，Bot 进程完全在锁外。v2.29.1 的 F5 锁只在 Web 路由内生效，Bot 三路删除直接调核心函数从不持锁，两个最后管理员可被并发删光（删用户无 OCI 服务端兜底）。修法：锁抽成 Web 与 Bot 共用的 `oci/delete_lock.py`（`CrossProcessDeleteLock`，进程内 threading.Lock + fcntl.flock，锁文件 `<DATA_DIR>/iam_delete.lock`，0600、永久保留，拿不到锁 fail-closed），Web 四路改用该模块；没选“核心层 `delete_user` 内持锁”（Web 四路会重复持锁，须做可重入处理，且 Bot 接线后易双重加锁死锁）。
+- **H2（高）+ L2（低）**：角色表 `set_role`/`remove_role` 无文件锁，并发写会丢更新（审计员模拟第 0 次迭代即复现，极端情况下降级可被悄悄撤销）；`oci/protected_admins.py` 的增删是同款无锁读-改-写。修法：两处各加与 `tgbot/instance_credentials.py` 同款的 `_locked()`（threading.Lock + flock，锁文件在数据文件同目录、0600、永不删除），“查损坏 → 读表 → 写盘”全程持锁、单次读表定状态，L2 的两次读 TOCTOU 一并消除；没选“改数据库/加版本号乐观锁”（小 JSON 文件，文件锁改动最小且与原子写盘正交）。
+- **M1（中）**：`_resolve_group_name` 无 tenancy 时直接信任传入的 `group_name`。修法：无 `tenancy_id` 时返回 `None` 不再返回 claimed；`add_user_to_group` 在 `resolved_name is None` 时一律拒绝，删掉“名单为空（bootstrap）时放行”分支；三个内部调用方补传已有的 `tenancy_id`。没选“仅在 Administrators 目标时拒绝”（仍留非管理员组的谎报空间，且与移组的严格分支不一致）。
+- **L1（低）**：`grabber_plans.json` 的 HMAC 可被“裸 list”格式降级绕过（裸 list 只告警一次就自动重签）。修法：裸 list 只在 mtime 早于签名功能上线时间（2026-11-30 00:00 CST）时才自动重签，更新的裸 list 一律按 `tampered` 拒绝；没选“直接删 legacy 分支”（现存合法旧计划文件仍需一次迁移）。
+- **L3（低）**：删锁、角色表、受保护名单与凭据锁的 chmod 0600 失败只记 warning。修法：四处统一抛 `OSError`，与 `web/security.py:atomic_write_json` 看齐。
+- **L4（低）**：环境变量代理 `MBOT_OCI_PROXY` 绕过 SSRF 校验。修法：`oci/client.py` 新增 `validate_effective_oci_proxy()`，`web/app.py::_lifespan` 启动时对生效代理（无论环境变量还是配置文件）校验一次，非法时记 error、拒绝使用代理，不阻塞启动；没选“非法时拒绝启动”（代理非法不应让整个面板起不来）。Bot 进程启动校验由 Bot 组补（见下）。
+- **L5（低）**：WebSSH `require_auth` 的 demo 检查 fail-open 于异常（`except Exception: pass`）。修法：demo 模块 import 失败 → 拒绝（REST 503 / WS 关闭 4403）；demo 比较移到 try 外，比较异常按 500 传播，永不放行。
+- **L6（低）**：演示模式下 `POST /api/auth/reauth` 未被拦截。修法：加进 `DEMO_BLOCKED_PREFIXES`，与 change-password 同款。
+- **L7（低）**：监控的城市查询 `urlopen` 默认跟随重定向。修法：改走拒绝重定向的 opener（3xx 一律当错误）；Bark 的 DNS 重绑定钉死已由供应链组以 M-5 落地。
+
+**Telegram 机器人 + 配置/密钥存储：**
+- **H-1（高）**：Web 删账号后，Bot 进程内已删账号仍可继续使用（H2 修补不完整：`reload_profiles()` 无调用方，内存快照与 signer 缓存无失效路径）。修法：`tgbot/services.py` 新增 `validate_current_profile()`，每次取客户端前按磁盘重算校验当前 profile，已删即刷新全局表、清 `_OCI_CLIENTS` 缓存、清 `user_data` 里的已选账号/区域并拒绝；账号切换菜单打开前先 `reload_profiles()`。没选“信号/控制文件/重启 Bot 通知”（多一个跨进程通知通道就多一个失效模式与误触面，且 Bot 重启会打断抢机等长任务）。残余：磁盘重算本身失败时记 warning 不拦；只读展示仍可能短暂显示已删账号。
+- **H1（高）**：删锁 Bot 侧接线。修法：删用户/删组/删 Policy/移出组全部收进共享锁，新增 `_locked_delete_user` 等四个包装（锁内最后一次预查 + 删除），经 `run_sync(...)` 在线程池里执行。关键约束：锁不可重入，在事件循环线程里拿锁再 `await run_sync` 会阻塞整个事件循环、另一回调等锁即死锁，所以唯一稳妥做法是把“持锁 + 重查 + 删除”整个放进线程池任务；并发测试实测验证（两个线程并发删同一最后管理员只有 1 次 `delete_user` 调用）。核心层 `oci/iam.py` 未改、未再持锁。
+- **M-1（中）**：Nonce 只绑定“回调↔记录”，执行时未把解析出的目标与记录的 `target_id` 再对一次（列表漂移后 idx 可指向另一目标，删错组/Policy/用户/API Key）。修法：门 4 消费时返回完整 `target_id`，执行分支解析目标后完整值比对，不一致直接拒绝；没选“把记录保留到执行完再消费”（重放窗口拖到执行分支之后，且需改 nonce 生命周期）。
+- **M-2（中）**：36 个确认点仍未迁移 nonce。修法：按风险排序先迁最危险的 8 个（terminate、delvol、delpubip、delbucket、batchterminate、delbb、delbbsel、delibbsel），发起处调 `register_pending_confirm` 传完整目标，执行走门 2/4（TTL 10 分钟、单次消费）+ M-1 完整目标比对；没选“一次全迁”（剩余多为低危或带额外输入态，全迁一轮的回归面大）。残余：未迁移的 28 个仍可重放，其中 restartbot/upgrade 与 resetpwd/createapikey 风险相对较高，下一轮按同款模式迁移。
+- **M-3（中）**：`/command` 在演示模式下完全不受限，且声称记载该边界的文档文件在仓库里不存在。修法：核查发现 `docs/bot-security-boundaries.md` 在本地树里已存在（v2.29.1 本地 Bot 组工作产物，GitHub v2.29.1 head 里没有），三处引用均有效，措辞补强为“演示模式白名单用户仍可经 `/command` 拿到已保存主机的 root shell，演示部署不得把白名单给不可信用户”；未给 `/command` 加 DEMO_MODE 拒绝（产品决策未定）。
+- **L-1（低）**：`_profile_is_admin` 在名单/角色表读失败时返回 False，M4 拒绝静默失效。修法：新增 `_profile_admin_status()` 返回 `("admin"|"not_admin"|"unknown", reason)`，读失败时返回 `"unknown"` 并记 error 日志，`set_current_profile` 在 allowlist 未设时遇 unknown 抛错拒绝；仍保持“查不到 API 用户 OCID 时不定性为管理员（不拦）”。
+- **L-2（低）**：Reauth 10 分钟窗口不绑定具体 action，三类 L15 删除共用一个标志。**接受现状，未改代码**：文档所述“同类删除”设计而非实现错误；收紧到 (action, target) 绑定会让连续删多个组/策略时反复输密码，可用性代价大于收益。
+- **L-3（低）**：`text_input_callback` 无 `@require_allowed`。修法：补装饰器，与其他 handler 对齐（实际不可旁路，`pending_input` 只能由已加白名单的 handler 设定）。
+- **L-4（低）**：`handlers_client.py` 的 web.ssh 导入失败兜底写 pending 记录时无 flock、无过期清理。修法：兜底也走同一文件锁 + 读时过期过滤。
+- **L-5（低）**：`web/ssh.py` 兜底 `DATA_DIR` 是仓库根 `data/`，与注释不一致。修法：改成与 `web/config.py` 一致的默认路径（`MBOT_WEB_DATA_DIR` 优先、否则 `~/workspace/rbot-clone/web/data`）。
+- **L4 遗留（低）**：Bot 进程启动代理校验未覆盖。修法：`tgbot/bot.py` 新增 `check_startup_oci_proxy()`，`main()` 在 `bootstrap()` 后调用，非法代理记 error 并拒绝使用，不阻塞启动。
+
+**仓库泄露 + 安装/脚本/OCI 供应链：**
+- **钉死锚点挪到 v2.29.1**：Parent 通过 GitHub 网页 Releases 建好两个 tag（`git ls-remote` 核实：v2.29.0 → 138aac6e、v2.29.1 → 65a64c3c），`install.sh`、`scripts/deploy.sh`、`tgbot/client_ops.py` 三处 `MBOT_PINNED_TAG` v2.29.0→**v2.29.1**、`MBOT_PINNED_COMMIT` 138aac6e→**65a64c3c**，成对改；`client_ops.py` 的过时注释（"no v2.29.0 tag exists"）已更新。验证：干净 clone（v2.29.1/65a64c3c）三路 `verify_pinned_head` 全部通过（仅 GPG 未签名 warning）；tag 被临时移到另一 commit 后三路全部拒绝。GPG 仍保持 warn-only（无签名密钥基础设施，收紧会断掉所有安装/升级）。
+- **H-1（高）**：真实 Bark 设备 Key 残留在公开 GitHub 历史中（v2.25.0 引入、v2.26.0 删除）。**只调查，不改历史**：哈希比对确认该 Key 已于 2026-11-29 轮换失效，残留风险低；历史重写（git filter-repo + 强制推送）需协调所有克隆方，且旧 Key 已失效，重写收益低而协调成本与断链风险高，**留给用户定，不执行**。
+- **H-2（高）**：`scripts/deploy.sh` 的 `cmd_install` 在安装目录已有 `.git` 时跳过全部钉死校验。修法：else 分支改为 `git fetch origin --tags` → 签出钉死 tag → `verify_pinned_head`，不符 `exit 1`（与 install.sh update_code 同款）；没选“只校验不签出”（现有签出若在别的 commit 上，校验会拒绝、但用户重跑 install 的合理诉求是修回钉死版，签出后校验两者兼得）。
+- **M-1（中）**：`deploy.sh cmd_upgrade` pip 失败后服务停在原地，无自动回滚。修法：新增 `restore_backup()` 与 `rollback_after_failure()`，接在 pip 钉死不一致、两次 pip 安装失败、健康检查失败四处，失败即自动从 `$BACKUP_DIR` 恢复并重启旧版；没选“只 `systemctl start` 旧服务”（新代码 + 旧依赖仍可能起不来）或“只提示手动 rollback”（无人值守时服务就停在原地）。
+- **M-2（中）**：`install.sh cmd_auto_upgrade` mbot 分支升级前不备份、无回滚。修法：进子 shell 前先 `backup_install_dir`（路径经临时文件传回父 shell，备份失败则跳过本次升级）；pip/健康检查失败时恢复备份，失败 Bark 里附备份路径与手动恢复命令。
+- **M-3（中）**：`install.sh` 自带的 `upgrade_nginx()` 绕过了 `nginx-auto-update.sh` 的全部安全措施。修法：优先调用 `$INSTALL_DIR/scripts/nginx-auto-update.sh`（可执行时）；fallback 路径保留旧 apt 流程，但加 `coraza_module_installed()` 门——已装 Coraza 而无候选包时拒绝单独升级，有候选包时 Coraza 包一起升；没选“把逻辑抽成共用函数”（改动面大，两处实现易再漂移；委托保证单点维护）。
+- **M-4（中）**：`nginx-auto-update.sh` 的 Coraza“无候选包时只升 nginx”在模块已装时可能把 nginx 弄宕，且回滚也救不回来。修法：决定只升 nginx 前先查模块是否已装，已装而无候选包时记 ERROR、剪备份、`exit 1`，不动 nginx；没选“降级 nginx 二进制”或“卸载 Coraza 模块后升级”（前者需指定旧版本号且源里未必有，后者会静默丢掉 WAF）。
+- **M-5（中）**：M13 SSRF DNS 重绑定 TOCTOU 残留——校验与取数是两次独立 DNS 解析。修法：`web/security.py` 新增 `resolve_validated_ips()`（单次 `getaddrinfo`，全部结果校验，任一落禁用段或解析失败抛错）；`tgbot/bark.py` 的 `_open_no_redirect` 改为按校验通过的第一个 IP 字面量建连（`http.client`，`server_hostname`=原域名保 SNI/证书，`Host` 头保留原域名），3xx 抛错不跟随重定向；`oci/client.py` 代理在使用时复核（`_proxy_use_time_ok`，每代理 60 秒缓存）。没选“换 httpx 自定义 transport”（引入新依赖与新 transport 层，改动面大）。
+- **M-6（中）**：`check_desensitize.sh --git-history` 的邮箱误报噪声会埋掉真实命中。修法：`EMAIL_RE` 要求本地部分以字母数字开头；`scan_git_history` 先剥行首 diff 标记再匹配。重跑 `--git-history`：恰好 2 处命中（均为 H-1 Bark Key），邮箱噪声 0。
+- **M-7（中）**：`vps_security_guard.sh` 的可疑标记仍以前置 `is_known_good_text` 子串匹配为门（已知残留，实测确认分级被压低）。修法：门从“整段文本任一子串命中”改为“逐行判定”——仅当每一行都通过 `is_known_good_line` 才跳过可疑检查，`check_persistence` 与 `check_new_service` 两处都改；没选“只把门改成行首匹配”（行尾注释仍可绕过）或“删掉良性豁免”（自家正常行会误报）。
+- **L-1（低）**：`is_known_good_line` 模板不认自家看门狗 cron 行的 `/usr/bin/python3` 写法。修法：模板 `(python3 )?` 改为 `((/usr/bin/)?python3 )?`（改模板才能覆盖已部署机器上的存量 cron 行，比改 `dd_security.sh` 用裸 python3 更彻底）。
+- **L-2（低）**：pip 版本一致性运行时检查只在两处有，另四处缺失。修法：四处补齐（`deploy.sh` cmd_upgrade、`install.sh` auto-upgrade 子 shell 与 cmd_upgrade、`client_ops.py` upgrade_client 用 Python 等价实现）。
+- **L-3（低）**：机器人手动升级提示词跳过了 pip 钉死与 commit 校验。修法：提示词补上先装 `requirements-pip.lock`、签出后 `git rev-parse HEAD` 与钉死 commit 核对两步。
+- **L-4（低）**：`install.sh cmd_upgrade` 健康检查失败仍打印“升级完成”。修法：失败时 warn（附备份路径与手动恢复命令）+ 返回非零，不打印 ok。
+- **L-5（低）**：`nginx-auto-update.sh` 的几处小毛病。修法：失败分支也调 `prune_backups`；备份/恢复 `cp -r`→`cp -a`；`apt-get update` 失败记 ERROR 行并 `exit 1`；`rollback_nginx` 回滚后重启失败返回 1。
+- **L-6（低）**：元字符剥离放过 `2>>`。修法：剥离时先把 `2>>` 折成 `2>` 再剥 `>>`/`2>&1`，残留 `>` 即被拒。
+
+### ChatGPT 外部审计第 1 批（L15，审 GitHub v2.29.0）
+- **group_name 伪造绕过（高）——已修，不用再做**：ChatGPT 审的是 v2.29.0，报的是 F1 的原样；v2.29.1 已修（按 group_id 向 OCI 查真实组名），这项只证明 ChatGPT 的审计是准的、也证明 F1 的修补有必要。
+- **`is_last_admin` / `delete_group` 的 `or []` fail-open（高，新增）**：本地 v2.29.1 的 `oci/iam.py:198` 与 `:560` 都有 `members = cli.sdk_list_group_users(...) or []`。SDK 返回 None 时被转成 `[]`，后面的 `isinstance(members, list)` 检查成了死代码：`is_last_admin` 返回 False 放行删除；`delete_group` 认为组为空继续删。修法：去掉 `or []`，None/非列表一律抛 `RuntimeError` 拒绝；只有 OCI 明确返回空列表才认定无成员；两处都要改。补 Mock 测试（None → 拒绝、字典 → 拒绝、异常 → 拒绝、空列表 → 正常、单成员 → 最后管理员）。
+- **自己移出 Administrators 的保护依赖 `caller_ocid` 显式传入（中，新增）**：`remove_user_from_group` 里 `if caller_ocid and user_id == caller_ocid:`，`caller_ocid` 为 None 时自己移出检查直接跳过。修法：在核心函数内统一解析真实调用者 OCID（显式 `caller_ocid` 优先，否则 `get_profile_user_id(profile)`）；仍解析不出时，对 Administrators 组移除直接抛错拒绝；Web/Bot/直接调用走同一保护。没选“仅在 `caller_ocid is None` 时拒绝所有移组”（会误伤非管理员组的合法调用）或“改所有调用方强制传参”（直接调用核心函数的第三方仍会漏传，防线应落在核心层）。
+
+### ChatGPT 外部审计第 2 批（RBAC + demo，审 GitHub v2.29.0）
+- **P2（中）受保护名单 `ocids` 字段类型未校验**：本地 `oci/protected_admins.py:234` 的 `raw = data.get("ocids") or []`。ocids 是字符串时 `for item in raw` 逐字符遍历，非法条目只记 warning 忽略，最终返回空集 + `LIST_STATUS_PRESENT`；bootstrap 开关为 1 时允许 bootstrap → 调用方解析为 super_admin。修法：dict 形式要求 `"ocids"` 存在且为 list，否则 `LIST_STATUS_CORRUPT`；任一非法 OCID 条目即整文件判 CORRUPT（不静默忽略）；bootstrap 只允许“文件缺失”或“格式完全合法且 `ocids: []`”。没选“非法条目静默跳过但非空时才判 PRESENT”（仍让类型错误的文件产出空名单，与 fail-closed 设计相悖）。
+- **`resolve_data_profile()` 接口风险核查**：AST 扫描 `oci/`、`web/`、`tgbot/`、`mcp_server.py`，生产调用方仅一处（`web/routes/iam.py:243`，以 `set(config.PROFILES)` 传 `configured_profiles`）；`configured_profiles=None` 且无 allowlist 时默认放行的分支在生产上不可达。选了“核查 + 回归测试（AST 扫描断言所有调用点都传参），不改默认值”——默认放行可能是其他合法调用的兜底，贸然收紧会误伤未发现的调用方。
+- 其余核实干净，不用修：服务端绑定调用方身份（MCP 路径已证实不能冒用）、角色表缺失/损坏 fail-closed、bind-domain 演示双重拦截、MCP 6 工具全只读——与我方审计结论一致。
+
+### ChatGPT 外部审计第 3 批（IPv6 开关 + SSH/SFTP，审 GitHub v2.29.0）
+- **P3（低）串行控制台内层 Transport 未校验网关主机密钥**：`web/ssh.py` 的 `connect_console` 内层用裸 paramiko.Transport 连 OCI 控制台端点，再开 direct-tcpip 通道；内层没有加载 known_hosts、没有指纹校验。修法：新增 `_verify_console_gateway_key()`，`proxy.start_client()` 后、`auth_publickey()` 前取 `get_remote_server_key()` 与 known_hosts 中 `[host]:443` 的记录比对；匹配放行；已存但不同 → 记 pending + 抛 `HostKeyChangedError`；无记录/known_hosts 不可读 → 记 pending + 抛 `UnknownHostKeyError`；失败时经已有 except 块关闭 proxy，绝不向未验证网关发认证。没选“自动信任首次网关密钥（TOFU 静默）”（静默信任等于没验）或“把网关指纹写死进配置”（区域端点密钥会轮换，写死会频繁误拦）。
+- **P3（低）`known_hosts` 读取失败按空文件处理，可能覆盖原有信任记录**：`web/ssh.py` 的 `_write_known_host` 里 `except OSError: existing = []`，之后仍 os.replace 原子写盘。修法：读取失败（含解码错误）直接抛 `OSError` 禁止覆盖；只有文件不存在才从空列表开始。
+- **小加固**：`_detect_sysctl()` 只接受 `"/sbin/sysctl"` 或 `"sysctl"`，其他路径、带参、多行输出一律返回 `None` 走 `/proc` 兜底。
+- 干净的部分，不用修：IPv6 开关无注入（命令模板固定值）、普通 SSH 首次连接不是自动信任、SFTP 无直接路径穿越、新建 SSH/SFTP 会话已绑创建者；SFTP 的 TOCTOU 残余竞态是已知残余。
+
+### ChatGPT 外部审计第 4a 批（install.sh 前半，审 GitHub v2.29.0）
+- **P1（MBOT_PINNED_COMMIT 为空 + GPG 只警告）——在本地树里已不存在，不用再修**：本地三处已是 v2.29.1/65a64c3c，GitHub 上两个 tag 也已存在且指向正确；ChatGPT 审的是 v2.29.0 源码，看到的是旧状态。GPG 仍保持 warn-only，不要收紧。
+- **lego 二进制哈希记录写入 `|| true` 静默吞错（已修）**：`install.sh` 的 `install_lego()` 记录步骤改为 `_lego_record_ok` 跟踪，任一步失败明确 warn（点名记录文件），仍返回 0。核查确认失败时不会留下不完整/不可信状态：二进制本身已验过 tarball SHA256、装好的 lego 可用；记录缺失或为空时下次运行会重新下载校验安装（fail-safe）。没选“失败即返回 1 降级到自签证书”（记录只是下次重验的缓存，降级证书是过度惩罚）。
+- **pip 自身“固定版本但无哈希校验”——已覆盖，不用动**：`requirements-pip.lock` 钉 `pip==26.3` 并附两条官方 PyPI SHA256，`install.sh:605`（及 deploy.sh、client_ops）用 `--require-hashes` 安装。
+- 其余核实干净：lego 压缩包 SHA256 + 二进制复验完整、nginx 密钥指纹核对、依赖 lock + `--require-hashes`、无 curl|bash。
+
+### ChatGPT 外部审计第 4b 批（install.sh 后半 + deploy.sh + DD + CF/DNS，审 GitHub v2.29.0）
+- **P1（deploy.sh 钉死不完整）——已不存在，不用修**：与 4a 批同根，本地已移好 v2.29.1/65a64c3c；GPG 仍 warn-only。
+- **P2（deploy.sh 升级切换不是整体原子）——部分已修，残余记为已知项**：pip/健康检查失败已接 `rollback_after_failure`（M-1），“失败只提示手动 rollback”在当前树里已不成立。残余结构性问题：切换本身是逐条目 `rm -rf` + `mv`，进程被杀/断电正好卡在循环中间时，线上目录新旧混杂，且没人来触发回滚。**本轮选 (b)：记为已知残余，不做 (a)**——(a) 版本目录 + `current` 软链 + 原子 rename 是布局重设计（版本化发布目录、venv/env/端口/数据落点、systemd 单元路径全都假设 `INSTALL_DIR` 就是 live 树），改动大且无升级/回滚/健康检查全路径回归测试 harness 兜底，回归风险高；(b) deploy.sh 由管理员交互执行，中断属于操作/机器故障而非常态，窗口是同一文件系统上每条目毫秒级，现实可触发的失败（pip/健康检查）已自动回滚，备份在手可手动 rollback。
+- **DNS 角色级授权待确认——已核查，无代码改动**：`web/routes/dns.py` 各路由只有 `Depends(get_current_user)`，无角色判断；但没有只读面板身份可供拦截：面板登录只认 `admin`（密码哈希）与演示模式的 `demo`/`demo`；`demo` 已被全局演示中间件拦在全部 `/api/dns` 之外（读与写都 403）；`readonly`/`iam_admin` 等是 OCI API 用户的角色，与不走 OCI、只用 Cloudflare 凭据的 DNS 路径无关；用默认 OCI profile 的角色去 gate DNS 会直接弄坏生产（面板跑在低权 `api_user` 上）。DNS 与 bark/gfw/hosts/settings 等面板全局路由一致：登录即管理边界。补角色门禁需要先有一个面板级角色体系，造一个只为 DNS 服务的角色字段是削足适履。
+- **小项：lego 原始输出日志权限与脱敏（已修）**：新增 `scrub_lego_log()`——用 python 从 `$LEGO_DIR/env` 里读 `CF_DNS_API_TOKEN`/`CF_API_KEY` 的确切值（不走 argv、不进进程列表），把日志里的出现处替换为 `[REDACTED]`，随后 `chmod 600`；python3 缺失时只 chmod；成功与失败两条路径都调 scrub。
+- 干净的部分：DD 无 `--no-check-certificate`、InstallNET 固定 SHA256、CF 凭据无主动写日志、DNS 无匿名入口。
+
+### ChatGPT 外部审计第 5 批（运维脚本 + 认证/SSRF，审 GitHub v2.29.0）
+- **P2（中）SSRF 黑名单漏 IPv4-mapped IPv6**：本地实测确认，`http://[::ffff:127.0.0.1]/`、`http://[::ffff:10.0.0.1]/`、`http://[::ffff:169.254.169.254]/` 全部返回未拦截，而明文 127.0.0.1 与 ::1 均被拦。修法：`web/security.py:_ip_is_blocked` 开头用 `ipv4_mapped` 把 `::ffff:<IPv4>` 解回 IPv4 再走黑名单；`tgbot/bark.py` 的两处内联兜底同款处理。没选“在黑名单里加 `::ffff:0:0/96` 等映射网段”（要逐段枚举且 DNS 返回的映射地址仍可能漏；入口解包后字面量、DNS 解析、`is_blocked_private_host`、`resolve_validated_ips` 四条路径一次全修）。
+- **P2（中）安全守护基线模板可被伪装脚本名绕过**：`scripts/vps_security_guard.sh:247、:249` 的模板在脚本名前用了 `[^[:space:]]*` 前缀，`/usr/local/bin/evil-vps_security_guard.sh` 这类带任意前缀的名字也能匹配白名单后缀；v2.29.1 只修了同一处的行尾注入，没修这处前缀。修法：白名单改精确绝对路径锚定（不允许任意前缀/后缀），自动采纳前核验目标文件存在且是常规文件（非符号链接）；不能证明可信时只报警、不更新基线。利用仍需 root 写 cron + 写脚本文件的权限（与 Gemini 那项同理），但修法成本低，值得做。
+- **P2（中）图形验证码无全局上限、无过期清理**：`web/captcha.py:133-220`、`web/routes/auth.py:211-230`，`CaptchaStore.create()` 只插不封顶、过期记录只在 verify() 时删、captcha_rate 也无清理；验证码默认关闭（`MBOT_CAPTCHA_ENABLED=1` 才开），风险有条件。修法：`CAPTCHA_MAX_STORED = 1000`；`create()` 先批量删过期、再计数，仍满抛 `CaptchaStoreFullError`；`CaptchaRateLimiter.check()` 每次顺带批量删已过窗口的记录；两类各加 `cleanup_expired()`；取码接口存满时返回 503（不是 500）。没选“后台定时任务清理”（面板无常驻清理任务，借每次操作顺带清理零新增调度）。
+- **Bark URL 校验下沉到 `save_bark_config()`（已修）**：Bark 新 URL 路由层 fail-closed 已确认，但只提交 Key / toggle / generate-key 时不重新校验已有 URL。修法：`tgbot/bark.py` 新增 `_validate_bark_url()`，`save_bark_config()` 保存前校验最终 URL、非法抛 `ValueError` 拒绝落盘；Web 三路与 Bot 四路全部接住 `ValueError` 返回 400/回复用户。没选“给每个入口各补一份校验”（七个入口各写一份迟早漂移，保存层是唯一汇合点）。
+- **nginx-auto-update 只查 libnginx-mod-http-coraza 的候选、没单独查 libcoraza1（已修）**：改成两个包都查（`CORAZA_MISSING` 列出缺失包名）；缺任一时明确区分——模块已装 → ERROR“拒绝单独升级 nginx”+ `exit 1`（跳过升级）；模块未装 → WARNING“允许只升级 nginx”并点名缺失包；升级后核查：模块已装或本次同步升级了 Coraza 时，`nginx -T` 必须还能看到 `load_module …coraza`，否则回滚 + `exit 1`。没选“缺任一包一律中止”（未装模块的机器如 Ubuntu noble 根本无 Coraza 包，一律中止会让 nginx 永远升不上去）。
+- 确认不用修的两点：nginx Coraza 缺包回退有明确 WARNING、不是静默失败（与 Gemini 结论一致）；登录锁定双维度（用户名+IP、5 次、1→30 分钟封顶）设计合理无绕过。
+
+### 哨兵黑盒侦察 bot.136137.xyz（2026-11-30 06:17）
+- **X-Frame-Options 同时有 DENY 与 SAMEORIGIN、nosniff 重复（已修）**：根因是应用层与 nginx 模板各加一次，响应里出现 DENY + SAMEORIGIN 冲突值与重复 nosniff（Referrer-Policy 也重复，一并收敛）。修法：`install.sh` 的 `NGINX_SECURITY_HEADERS` 删掉 `X-Frame-Options` / `X-Content-Type-Options` / `Referrer-Policy` 三行，只保留 HSTS 与 Permissions-Policy；应用层（`web/app.py:_security_headers`）继续独家负责这三项（DENY + nosniff + no-referrer）。没选“nginx 独家、应用层去掉”（面板可直连 9527 访问，去掉应用层会让直连访问丢头）。**注意：.160 生产 nginx 仍带旧三行**——本地只改了 install.sh 模板，部署时须同步删掉 .160 live vhost 里的这三行（或重跑 install.sh 的 nginx 段）。
+- **CSP 的 `script-src` 含 `'unsafe-inline'`（已修，去掉了）**：核查确认全站只有 5 处内联 `<script>`（base.html：主题初始化、Clarity、Matomo；login.html：Clarity、Matomo），无内联事件处理器、无 `javascript:`、无 `eval`。修法：全部外联（新建 `web/static/js/theme-init.js`、`clarity-loader.js`、`matomo-loader.js`，服务端值改走 script 标签的 `data-*` 属性传入）；`web/app.py` 的 CSP `script-src` 去掉 `'unsafe-inline'`。没选“改用 nonce”（nonce 需每响应生成并注入模板，改动面比外联大，且外联后静态文件可缓存）。残余：`style-src` 仍有 `'unsafe-inline'`（页面大量行内 style 属性，收紧需前端重构，不在本批）。
+- **robots.txt 404（已修）**：`web/app.py` 加 `GET /robots.txt`：`User-agent: *\nDisallow: /\n`，不写任何路径，不暴露接口前缀。
+- **favicon.ico 404（已修）**：新建 `web/static/favicon.png`（32×32，蓝底白 M，与顶栏 logo-mark 同款）；`web/app.py` 加 `GET /favicon.ico` 返回该文件；base.html 与 login.html 的 `<head>` 加 `<link rel="icon">`。
+
+### 未改 / 接受现状（已写入本版记录）
+- GPG 仍为 warn-only（无签名 tag、无密钥基础设施，收紧会让所有安装/升级失败；密钥由谁持有、公钥如何分发，等用户定）。
+- deploy.sh 升级切换的逐条目 mv 中断窗口记为已知残余（选了 (b)，见 4b 批 P2）。
+- M-2 仍有 28 个确认点未迁移 nonce（start/stop/restart、changeip、resize、reinstall、restorebb、bootswap、deloldestbb、delipv6、delobj、delplan、delmfa、建用户/密钥类、改用户描述/邮箱、batchstart/stop/restart、createsender、openport、restartsvc、restartbot、upgrade、rename），其中 restartbot/upgrade 与 resetpwd/createapikey 风险相对较高，下一轮按同款模式迁移。
+- L-2：二次认证 10 分钟内同类删除共用，接受现状不收紧。
+- `/command` 未加 DEMO_MODE 拒绝（产品决策未定）；`docs/bot-security-boundaries.md` 已补并写明边界。
+- `style-src` 仍含 `'unsafe-inline'`（行内 style 属性多，收紧需前端重构）。
+- `resolve_data_profile` 默认放行分支仍在（已有 AST 回归测试锁住现有调用点，未来新增调用方忘传参会被测试拦住）。
+- H-1 公开历史中的 Bark 设备 Key 已轮换失效，历史重写（git filter-repo + 强制推送）留待用户决定。
+- M13 残留：Bark 侧解析钉死已落地；OCI 代理使用时复核有 60 秒缓存窗口（窗口内 DNS 翻转理论上仍可能）。
+- L6（Bot 在创建时把 root 密码明文发一次到 Telegram 私聊）仍是产品设计选择，只改了措辞，未改行为。
+- zjg.136137.xyz 的 HSTS max-age=0 未在本轮查（根因待查，另行分派）。
+
+### 测试
+- 新增 189 个测试：Web + IAM 核心组 87 个（`tests/test_audit_20261130_group_web_iam_2292.py`）、供应链组 57 个（`tests/test_audit_20261130_supply_chain_2292.py`）、Bot 组 45 个（`tests/test_audit_20261130_group_bot_2292.py`）。
+- .160 测试副本全量：Ran 4374 tests，OK（日志 `/tmp/full-run-2292c.log`；4372 + 2 = 4374）。
+- 全量失败修复（发布后补修，未改版本号）：首轮全量 27 失败（4 FAIL + 23 ERROR）已全修——根因是审计测试在进程内 `importlib.reload` 重载共享模块（新建类对象，致其他模块 `from ... import` 的旧类失效），L-4/L-5 改为子进程隔离验证并加 L-6 防重载哨兵；Bark 重定向测试改测新 `_open_no_redirect`；主题测试改测外联 `theme-init.js`；loopback 测试补 `DATA_DIR` 隔离（防待确认指纹残留触发脱敏扫描）。修复时新增 2 个测试（Bark 200 直通、L-6 哨兵），故总数 4372 → 4374。
+
 ## [2.29.1] - 2026-11-30
 
 本版是纯修补版（修订号 +1，无新功能）：第七份审计（基于 GitHub v2.29.0，head 138aac6e）与第 6 轮外部审计（用户贴回）的发现修补，另含 H-01 钉死锚点修补、一项补推（Bot 端死 DEFAULT）与 Gemini 外部审计第 5 批的 2 项低危。

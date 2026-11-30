@@ -121,7 +121,12 @@ except Exception:  # noqa: BLE001 - web.ssh 不可用时本地 fail-closed 兜�
         # web.ssh 不可用时的兜底：同样写共享文件
         # DATA_DIR/pending_host_keys.json（与 web/ssh.py 同格式、
         # 同 TTL），而不是只算指纹不记录——否则 bot 记的记录面板
-        # 看不到（M3）。写盘失败时只记指纹、不抛错（不断开 SSH 流程）。
+        # 看不到（M3）。L-4（v2.29.2）：与 web/ssh.py 的
+        # _pending_host_keys_locked 同款——读-改-写全程持 flock
+        # （pending_host_keys.json.lock，同一把锁文件），读时丢弃
+        # 过期条目；写盘失败时只记指纹、不抛错（不断开 SSH 流程）。
+        import fcntl as _fcntl
+
         fingerprint, md5 = host_key_fingerprint(key)
         try:
             import time as _time
@@ -130,35 +135,50 @@ except Exception:  # noqa: BLE001 - web.ssh 不可用时本地 fail-closed 兜�
                 "~/workspace/rbot-clone/web/data"))
             os.makedirs(data_dir, exist_ok=True)
             path = os.path.join(data_dir, "pending_host_keys.json")
-            records = {}
-            try:
-                with open(path, encoding="utf-8") as handle:
-                    records = json.load(handle)
-            except (OSError, ValueError):
-                records = {}
-            if not isinstance(records, dict):
-                records = {}
-            records[f"{host}:{port}"] = {
-                "host": host, "port": port,
-                "key_b64": _b64.b64encode(key.asbytes()).decode("ascii"),
-                "key_type": key.get_name(),
-                "fingerprint": fingerprint, "md5_fingerprint": md5,
-                "expires": _time.time() + 600,
-            }
-            fd, tmp_path = tempfile.mkstemp(
-                dir=data_dir, prefix=".pending-host-keys-")
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                    json.dump(records, handle, ensure_ascii=False)
-                os.chmod(tmp_path, 0o600)
-                os.replace(tmp_path, path)
-            except BaseException:
+            lock_path = path + ".lock"
+            with open(lock_path, "a+", encoding="utf-8") as lock_file:
+                _fcntl.flock(lock_file, _fcntl.LOCK_EX)
                 try:
-                    os.unlink(tmp_path)
-                except OSError:
-                    pass
-                raise
-            os.chmod(path, 0o600)
+                    records = {}
+                    try:
+                        with open(path, encoding="utf-8") as handle:
+                            records = json.load(handle)
+                    except (OSError, ValueError):
+                        records = {}
+                    if not isinstance(records, dict):
+                        records = {}
+                    now = _time.time()
+                    records = {
+                        k: rec for k, rec in records.items()
+                        if isinstance(rec, dict)
+                        and isinstance(rec.get("expires"), (int, float))
+                        and rec["expires"] > now
+                    }
+                    records[f"{host}:{port}"] = {
+                        "host": host, "port": port,
+                        "key_b64": _b64.b64encode(
+                            key.asbytes()).decode("ascii"),
+                        "key_type": key.get_name(),
+                        "fingerprint": fingerprint,
+                        "md5_fingerprint": md5,
+                        "expires": now + 600,
+                    }
+                    fd, tmp_path = tempfile.mkstemp(
+                        dir=data_dir, prefix=".pending-host-keys-")
+                    try:
+                        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                            json.dump(records, handle, ensure_ascii=False)
+                        os.chmod(tmp_path, 0o600)
+                        os.replace(tmp_path, path)
+                    except BaseException:
+                        try:
+                            os.unlink(tmp_path)
+                        except OSError:
+                            pass
+                        raise
+                    os.chmod(path, 0o600)
+                finally:
+                    _fcntl.flock(lock_file, _fcntl.LOCK_UN)
         except Exception:  # noqa: BLE001 - 兜底记录失败不阻塞报错本身
             pass
         return fingerprint

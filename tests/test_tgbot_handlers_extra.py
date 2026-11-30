@@ -1252,15 +1252,20 @@ class TestHandleConfirm(HandlersExtraTestCase):
         self.cli.run.assert_not_called()
 
     async def test_confirm_delvol(self):
+        # v2.29.2 M-2：删启动盘须先登记 nonce 并带目标尾码确认。
         update = make_update(callback_data="c:delvol:0")
         context = make_context()
         context.user_data["volumes"] = [
             {"id": "ocid1.bootvolume.oc1..vvv1", "display-name": "boot-vol",
              "size-in-gbs": 50, "lifecycle-state": "AVAILABLE"}]
+        register_pending_confirm(context, "delvol", "0",
+                                 "ocid1.bootvolume.oc1..vvv1", "boot-vol")
         with patch.object(he, "delete_boot_volume",
                           return_value=None) as mock_delete:
-            handled = await he.handle_confirm("delvol", "0",
-                                              update, context)
+            handled = await he.handle_confirm(
+                "delvol", "0", update, context,
+                confirm_tail=confirm_target_tail(
+                    "ocid1.bootvolume.oc1..vvv1"))
         self.assertTrue(handled)
         mock_delete.assert_called_once()
         self.assertIn("已删除", reply_text_of(update))
@@ -1815,7 +1820,8 @@ class TestIpIpv6ResumeResizeVolumes(HandlersExtraTestCase):
         keyboard = kwargs.get("reply_markup")
         callbacks = [b.callback_data for row in keyboard.inline_keyboard
                      for b in row]
-        self.assertIn("c:delvol:0", callbacks)
+        # v2.29.2 M-2：删启动盘确认按钮带目标尾码。
+        self.assertTrue(any(c.startswith("c:delvol:0:") for c in callbacks))
 
 
 class TestIpv6Buttons(HandlersExtraTestCase):
@@ -2023,7 +2029,10 @@ class TestIpManagementButtons(HandlersExtraTestCase):
         text = reply_text_of(update)
         self.assertIn("203.0.113.1", text)
         self.assertIn("确认删除", text)
-        self.assertIn("c:delpubip:0", reply_callback_data_of(update))
+        # v2.29.2 M-2：删保留 IP 确认按钮带目标尾码。
+        self.assertTrue(any(
+            c.startswith("c:delpubip:0:")
+            for c in reply_callback_data_of(update)))
 
     async def test_ip_delete_callback_expired(self):
         update = make_update(callback_data="ip_delete:0")
@@ -2032,14 +2041,19 @@ class TestIpManagementButtons(HandlersExtraTestCase):
         self.assertIn("已过期", reply_text_of(update))
 
     async def test_confirm_delpubip(self):
+        # v2.29.2 M-2：删保留 IP 须先登记 nonce 并带目标尾码确认。
         update = make_update(callback_data="c:delpubip:0")
         context = make_context()
         context.user_data["ip_reserved"] = [
             {"id": "ocid1.publicip.oc1..p1", "ip": "203.0.113.1"}]
+        register_pending_confirm(context, "delpubip", "0",
+                                 "ocid1.publicip.oc1..p1", "203.0.113.1")
         with patch.object(he, "delete_public_ip",
                           return_value=None) as mock_delete:
-            handled = await he.handle_confirm("delpubip", "0",
-                                              update, context)
+            handled = await he.handle_confirm(
+                "delpubip", "0", update, context,
+                confirm_tail=confirm_target_tail(
+                    "ocid1.publicip.oc1..p1"))
         self.assertTrue(handled)
         mock_delete.assert_called_once()
         self.assertEqual(mock_delete.call_args[0][1],

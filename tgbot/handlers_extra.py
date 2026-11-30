@@ -76,6 +76,7 @@ from tgbot.confirm import (
     mark_reauth_valid,
     register_pending_confirm,
     validate_pending_confirm,
+    validate_pending_confirm_with_target,
     verify_admin_password,
 )
 from tgbot.rescue import handle_rescue
@@ -249,6 +250,7 @@ from tgbot.services import (
     store_instances,
     store_volumes,
     sort_volumes_by_group,
+    validate_current_profile,
     volume_group_title,
     VOLUME_GROUP_ORDER,
     VOLUME_GROUP_TITLES,
@@ -273,6 +275,7 @@ from oci.boot_swap import (
     swap_boot_volume,
 )
 from oci.client import OCIClient, QuotaExceededError
+from oci.delete_lock import iam_delete_lock
 from oci.dd_init import DD_SSH_PORT, start_dd_init
 from oci.email import create_sender, is_valid_email
 from oci.grabber import TARGET_CPU, Grabber, GrabCancelledError, GrabResult
@@ -392,6 +395,7 @@ from oci.volume import (
 )
 from tgbot.client_ops import (
     BOT_SERVICE,
+    PINNED_COMMIT,
     PINNED_TAG,
     PROJECT_ROOT,
     SERVICES,
@@ -2986,7 +2990,16 @@ async def task_cancel_callback(update, context):
 
 @require_allowed
 async def handle_profiles(update, context):
-    """账号切换键盘（列表按钮用“、N 个区”格式，单区账号不加后缀）。"""
+    """账号切换键盘（列表按钮用“、N 个区”格式，单区账号不加后缀）。
+
+    开列表前先按磁盘重算刷新账号表（H-1，v2.29.2）：Web 删掉的
+    账号不再出现在列表里；刷新失败时记日志、用内存快照继续
+    （点选时 set_current_profile 仍会按磁盘重算拒绝）。
+    """
+    try:
+        bot_config.reload_profiles()
+    except Exception as exc:  # noqa: BLE001 - 刷新失败不阻塞开列表
+        logger.warning("打开账号列表时刷新账号表失败：%s", exc)
     current = get_current_profile(context)
     counts = await run_sync(get_profile_region_counts)
     labels = {name: bot_config.profile_display_name_list(
@@ -3244,7 +3257,12 @@ async def ip_delete_callback(update, context):
                  f"🗑️ 确认删除保留 IP {entry['ip']}？\n\n"
                  "删除后该 IP 立即释放，无法找回。",
                  reply_markup=confirm_keyboard("delpubip", idx,
-                                               "🗑️ 确认删除"))
+                                               "🗑️ 确认删除",
+                                               target_id=entry.get("id")))
+    # M2（v2.29.2）：登记完整目标（保留 IP OCID）+ 存入时间，执行
+    # 时校验尾码、TTL 与完整目标（单次消费）。
+    register_pending_confirm(context, "delpubip", idx,
+                             entry.get("id"), entry.get("ip"))
 
 
 # ---- 4. ipv6 管理 ----
@@ -3708,7 +3726,11 @@ async def volume_delete_callback(update, context):
         f"⚠️ 即将删除启动盘 {name}（{vol.get('size-in-gbs')}GB）！\n"
         "删除后数据永久丢失，无法恢复。\n"
         "挂在实例上的盘删不掉，必须先终止实例（或先分离）。",
-        reply_markup=confirm_keyboard("delvol", idx, "🗑️ 确认删除"))
+        reply_markup=confirm_keyboard("delvol", idx, "🗑️ 确认删除",
+                                      target_id=vol.get("id")))
+    # M2（v2.29.2）：登记完整目标（启动盘 OCID）+ 存入时间。
+    register_pending_confirm(context, "delvol", idx,
+                             vol.get("id"), name)
 
 
 # ---- 7b. 启动卷备份与恢复（M_Bot 独有） ----
@@ -3885,7 +3907,11 @@ async def boot_backup_delete_callback(update, context):
         update, context,
         f"⚠️ 即将删除备份 {name}（{backup.get('size-in-gbs')}GB）！\n"
         "删除后无法再用它恢复实例，不可恢复。",
-        reply_markup=confirm_keyboard("delbb", idx, "🗑️ 确认删除备份"))
+        reply_markup=confirm_keyboard("delbb", idx, "🗑️ 确认删除备份",
+                                      target_id=backup.get("id")))
+    # M2（v2.29.2）：登记完整目标（备份 OCID）+ 存入时间。
+    register_pending_confirm(context, "delbb", idx,
+                             backup.get("id"), name)
 
 
 # ---------------- 实例详情：引导卷备份与删除历史备份 ----------------
@@ -4043,13 +4069,21 @@ async def instance_boot_backup_msdelete_callback(update, context):
         await _reply(update, context, "所选备份已过期，请重新打开列表。")
         return
     idx_arg = ",".join(str(i) for i in sorted(selected))
+    # M2（v2.29.2）：多选删除登记完整目标串（所选备份 OCID，逗号
+    # 分隔）+ 存入时间；执行时按完整串比对，列表漂移直接拒绝。
+    selected_ids = ",".join(
+        str(backups[i].get("id")) for i in sorted(selected)
+        if 0 <= i < len(backups) and backups[i].get("id"))
+    register_pending_confirm(context, "delibbsel", idx_arg,
+                             selected_ids, f"{len(names)} 个备份")
     await _reply(
         update, context,
         f"⚠️ 即将删除 {len(names)} 个备份：\n"
         + "\n".join(f"• {n}" for n in names)
         + "\n删除后无法再用它们恢复实例，不可恢复。",
         reply_markup=confirm_keyboard(
-            "delibbsel", idx_arg, f"🗑️ 确认删除 {len(names)} 个备份"))
+            "delibbsel", idx_arg, f"🗑️ 确认删除 {len(names)} 个备份",
+            target_id=selected_ids))
 
 
 @require_allowed
@@ -4311,13 +4345,21 @@ async def boot_backup_msdelete_callback(update, context):
         await _reply(update, context, "所选备份已过期，请重新打开列表。")
         return
     idx_arg = ",".join(str(i) for i in sorted(selected))
+    # M2（v2.29.2）：多选删除登记完整目标串（所选备份 OCID，逗号
+    # 分隔）+ 存入时间；执行时按完整串比对，列表漂移直接拒绝。
+    selected_ids = ",".join(
+        str(backups[i].get("id")) for i in sorted(selected)
+        if 0 <= i < len(backups) and backups[i].get("id"))
+    register_pending_confirm(context, "delbbsel", idx_arg,
+                             selected_ids, f"{len(names)} 个备份")
     await _reply(
         update, context,
         f"⚠️ 即将删除 {len(names)} 个备份：\n"
         + "\n".join(f"• {n}" for n in names)
         + "\n删除后无法再用它们恢复实例，不可恢复。",
         reply_markup=confirm_keyboard(
-            "delbbsel", idx_arg, f"🗑️ 确认删除 {len(names)} 个备份"))
+            "delbbsel", idx_arg, f"🗑️ 确认删除 {len(names)} 个备份",
+            target_id=selected_ids))
 
 
 @require_allowed
@@ -4330,7 +4372,15 @@ async def boot_backup_mscancel_callback(update, context):
 # ---- 8. 云账户管理 / 30. 批量查询邮箱 ----
 
 def _get_iam_cli(context):
-    """IAM 是租户级服务，固定使用当前 profile 配置的主区域。"""
+    """IAM 是租户级服务，固定使用当前 profile 配置的主区域。
+
+    先按磁盘重算校验当前 profile（H-1，v2.29.2）：已被 Web 删掉
+    的账号即使还在内存快照里，也在这里被拦住（抛 ValueError），
+    不会拿到缓存的 OCIClient 去继续读写已删账号。
+    """
+    error = validate_current_profile(context)
+    if error is not None:
+        raise ValueError(error)
     profile = get_current_profile(context)
     return bot_config.get_oci_client(
         profile=profile, region=bot_config.get_region(profile))
@@ -5910,7 +5960,16 @@ async def bark_callback(update, context):
             cfg["key"] = new_key
             if update.effective_chat is not None:
                 cfg["chat_id"] = update.effective_chat.id
-            save_bark_config(cfg)
+            try:
+                save_bark_config(cfg)
+            except ValueError as exc:
+                # 保存层校验（第 5 批审计 P2）：已有 Bark 地址非法时
+                # 拒绝落盘，先让用户修地址。
+                await _reply(update, context,
+                             f"❌ 保存失败：{exc}\n请先设置一个合法的 "
+                             "Bark 地址再生成 Key。",
+                             reply_markup=bark_keyboard(False, False))
+                return
             # Audit: Bark Key rotation is logged (user + time only;
             # the Key value itself never enters the log, and the Key
             # is only shown once in the reply below). 审计：Bark Key
@@ -5983,7 +6042,16 @@ async def bark_callback(update, context):
         cfg["enabled"] = not cfg.get("enabled")
         if update.effective_chat is not None:
             cfg["chat_id"] = update.effective_chat.id
-        save_bark_config(cfg)
+        try:
+            save_bark_config(cfg)
+        except ValueError as exc:
+            # 保存层校验（第 5 批审计 P2）：已有 Bark 地址非法时拒绝
+            # 落盘，先让用户修地址。
+            await _reply(update, context,
+                         f"❌ 保存失败：{exc}\n请先设置一个合法的 "
+                         "Bark 地址再开关推送。",
+                         reply_markup=bark_keyboard(False, False))
+            return
         await handle_bark(update, context)
         return
 
@@ -6000,7 +6068,14 @@ async def _handle_bark_url_input(update, context, text):
     cfg["url"] = text
     if update.effective_chat is not None:
         cfg["chat_id"] = update.effective_chat.id
-    save_bark_config(cfg)
+    try:
+        save_bark_config(cfg)
+    except ValueError as exc:
+        # 保存层校验（第 5 批审计 P2）：内网/解析失败的地址拒绝落盘。
+        await _reply(update, context,
+                     f"❌ {exc}\n请重新点“🔗 设置 Bark 地址”再试。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
     await _reply(update, context,
                  f"✅ Bark 地址已保存：{mask_bark_url(text)}",
                  reply_markup=bark_keyboard(cfg.get("enabled"),
@@ -6022,7 +6097,15 @@ async def _handle_bark_key_input(update, context, text):
     cfg["key"] = text
     if update.effective_chat is not None:
         cfg["chat_id"] = update.effective_chat.id
-    save_bark_config(cfg)
+    try:
+        save_bark_config(cfg)
+    except ValueError as exc:
+        # 保存层校验（第 5 批审计 P2）：已有 Bark 地址非法时拒绝落盘。
+        await _reply(update, context,
+                     f"❌ 保存失败：{exc}\n请先设置一个合法的 "
+                     "Bark 地址再保存 Key。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
     await _reply(update, context,
                  "✅ 加密 Key 已保存（32 位）。",
                  reply_markup=bark_keyboard(cfg.get("enabled"),
@@ -6397,13 +6480,22 @@ async def batch_action_callback(update, context):
                       for inst in instances)
     verb = _BATCH_ACTION_TEXT[action]
     if action == "terminate":
+        # M2（v2.29.2）：批量删除登记完整目标串（所选实例 OCID，
+        # 排序后逗号分隔）+ 存入时间；执行时按完整串比对。
+        selected_ids = ",".join(sorted(
+            str(inst.get("id")) for inst in instances
+            if inst.get("id")))
+        register_pending_confirm(context, "batchterminate", 0,
+                                 selected_ids,
+                                 f"{len(instances)} 台实例")
         await _reply(
             update, context,
             f"⚠️ 确认批量删除以下 {len(instances)} 台实例？\n\n{names}\n\n"
             "<b>删除后将永久删除各实例的引导卷，数据无法恢复！</b>",
             parse_mode="HTML",
             reply_markup=confirm_keyboard("batchterminate", 0,
-                                          "🗑️ 确认批量删除"))
+                                          "🗑️ 确认批量删除",
+                                          target_id=selected_ids))
         return
     await _reply(update, context,
                  f"确认批量{verb}以下 {len(instances)} 台实例？\n\n{names}",
@@ -6574,6 +6666,7 @@ async def _handle_reauth_password(update, context, password):
         f"（还剩 {REAUTH_MAX_ATTEMPTS - attempts} 次机会）。")
 
 
+@require_allowed
 async def text_input_callback(update, context):
     """处理用户回复的纯文字输入（改名 / 重装确认 / SSL 添加域名 /
     Email 发件人 / 用户改描述 / 用户改邮箱 / 用户删除确认 /
@@ -6999,18 +7092,21 @@ def fmt_a1_health(result, profile):
 
 # ================= 二次确认执行（"c:<action>:<idx>"） =================
 
-async def _fresh_delete_precheck(context, user):
-    """删除用户前从 OCI 重查目标状态（L13）：通过返回 None，否则返回
-    要直接回复的错误文本（调用方 _reply 它并拒绝删除）。
+def _fresh_delete_precheck_sync(cli, tenancy_id, user,
+                               is_current_api_user,
+                               profile_display_name):
+    """删除用户前从 OCI 重查目标状态的同步核心（L13）。
 
-    重查项：目标仍在 OCI 里、未被新加进受保护名单、不是机器人当前
-    正在用的 API 用户、不是租户最后一名管理员。任一查询失败都
-    fail-closed（拒绝删除）。文案与旧版内联检查逐字一致。
+    通过返回 None，否则返回要直接回复的错误文本。重查项：目标仍
+    在 OCI 里、未被新加进受保护名单、不是机器人当前正在用的 API
+    用户、不是租户最后一名管理员。任一查询失败都 fail-closed
+    （拒绝删除）。文案与旧版内联检查逐字一致。
+    本函数是阻塞的同步 OCI 调用，只能在 run_sync 的线程池里跑，
+    绝不能在事件循环线程里直接调；删用户时由 _locked_delete_user
+    在持删锁的线程池任务里调（锁内最后一次重查）。
     """
     try:
-        fresh_users = await run_sync(
-            list_users, _get_iam_cli(context),
-            _get_iam_tenancy_id(context))
+        fresh_users = list_users(cli, tenancy_id)
     except Exception:  # noqa: BLE001 - fail-closed：查不到目标状态时拒绝
         return ("❌ 无法从 OCI 重新确认目标用户（查询失败），"
                 "已拒绝删除；请稍后重试，或在 OCI 控制台操作。")
@@ -7021,14 +7117,12 @@ async def _fresh_delete_precheck(context, user):
                 "已取消删除；请重新打开云账户管理。")
     if _is_protected_target(fresh.get("id")):
         return _protected_blocked_text(fresh.get("name", "?"))
-    if _is_current_api_user(context, user.get("id")):
+    if is_current_api_user:
         return (f"❌ 不能删除用户「{user.get('name', '?')}」：它是机器人"
-                f"当前账号（{get_cached_profile_display_name(get_current_profile(context))}）"
+                f"当前账号（{profile_display_name}）"
                 "正在使用的 API 用户，删了机器人会立刻失联。")
     try:
-        last_admin = await run_sync(
-            is_last_admin, _get_iam_cli(context),
-            _get_iam_tenancy_id(context), user.get("id"))
+        last_admin = is_last_admin(cli, tenancy_id, user.get("id"))
     except Exception:  # noqa: BLE001 - fail-closed：查不到管理员状态时拒绝
         return (f"❌ 无法确认用户「{user.get('name', '?')}」是否为租户"
                 "最后一名管理员（查询 Administrators 组成员失败），"
@@ -7038,6 +7132,89 @@ async def _fresh_delete_precheck(context, user):
                 "最后一个管理员（Administrators 组只剩它一人），"
                 "删了整个租户就没人能管了。请先把另一个用户加进 "
                 "Administrators 组，再删除它。")
+    return None
+
+
+async def _fresh_delete_precheck(context, user):
+    """删除用户前从 OCI 重查目标状态（L13）：通过返回 None，否则返回
+    要直接回复的错误文本（调用方 _reply 它并拒绝删除）。
+
+    同步核心见 _fresh_delete_precheck_sync；这里只在事件循环线程
+    里算好“是不是当前 API 用户”等上下文信息，再把阻塞调用丢进
+    run_sync（线程池）。
+    """
+    return await run_sync(
+        _fresh_delete_precheck_sync, _get_iam_cli(context),
+        _get_iam_tenancy_id(context), user,
+        _is_current_api_user(context, user.get("id")),
+        get_cached_profile_display_name(get_current_profile(context)))
+
+
+def _locked_delete_user(cli, tenancy_id, user, is_current_api_user,
+                        profile_display_name, caller_ocid):
+    """线程池内执行：持删锁 + 锁内最后一次重查 + 删除用户（H1）。
+
+    整个函数必须经 run_sync 在线程池里跑：删锁是 threading.Lock +
+    flock、不可重入，在事件循环线程里拿锁再 await 会阻塞整个事件
+    循环——另一回调若也在等同一把锁，持有者永远等不到 run_sync
+    回来，即死锁。放进线程池任务后，锁只阻塞工作线程，事件循环
+    不受影响；两个并发删除在锁外排队，后进锁的那个重查会看到
+    先删完的结果（目标已不存在 / 不再是最后管理员），从而拒绝。
+    返回 (error_text_or_None, deleted_bool)：重查不通过时不删。
+    """
+    with iam_delete_lock():
+        error = _fresh_delete_precheck_sync(
+            cli, tenancy_id, user, is_current_api_user,
+            profile_display_name)
+        if error is not None:
+            return error, False
+        delete_user(cli, user["id"], caller_ocid=caller_ocid,
+                    tenancy_id=tenancy_id)
+        return None, True
+
+
+def _locked_delete_group(cli, tenancy_id, group_id, caller_ocid):
+    """线程池内执行：持删锁 + 删除组（H1；与 _locked_delete_user 同款，
+    锁在线程池线程里拿，不阻塞事件循环）。核心函数内部仍有
+    Administrators / 非空组 fail-closed 检查。"""
+    with iam_delete_lock():
+        delete_group(cli, tenancy_id, group_id, caller_ocid=caller_ocid)
+
+
+def _locked_delete_policy(cli, tenancy_id, policy_id, caller_ocid):
+    """线程池内执行：持删锁 + 删除 Policy（H1；同款）。核心函数
+    内部仍有 super_admin 授权与存在性检查。"""
+    with iam_delete_lock():
+        delete_policy(cli, tenancy_id, policy_id, caller_ocid=caller_ocid)
+
+
+def _locked_remove_user_from_group(cli, user_id, group_id, group_name,
+                                   tenancy_id, caller_ocid):
+    """线程池内执行：持删锁 + 把用户移出组（H1；同款）。核心函数
+    内部仍有最后管理员检查与授权。"""
+    with iam_delete_lock():
+        remove_user_from_group(cli, user_id, group_id,
+                               group_name=group_name or None,
+                               tenancy_id=tenancy_id,
+                               caller_ocid=caller_ocid)
+
+
+def _confirmed_target_error(resolved_target_id, confirmed_target_id):
+    """M-1：执行分支解析出的目标与门 4 消费的 nonce 记录里的完整
+    目标按完整值比对（只验尾码挡不住列表漂移：尾码只有末 8 位，
+    且确认发出后列表可能已变、idx 已指向另一个目标）。
+
+    一致返回 None；confirmed_target_id 取不到（门 4 未消费成功）
+    或两者不一致时返回拒绝文案（调用方 _reply 它并拒绝执行）。
+    多目标操作（delbbsel / delibbsel / batchterminate）传拼好的
+    完整目标串（如逗号分隔的 OCID 列表），同样按完整串比对。
+    """
+    if not confirmed_target_id:
+        return ("确认记录已失效（未能取回确认目标），"
+                "请重新打开列表再点一次删除。")
+    if (resolved_target_id or "") != confirmed_target_id:
+        return ("确认目标与发起时不一致（列表可能已变化），"
+                "已拒绝执行；请重新打开列表再点一次删除。")
     return None
 
 
@@ -7074,13 +7251,17 @@ async def _handle_confirm_inner(action, idx, update, context,
     本函数参数顺序与 handler 不同，不加 @require_allowed）。
     返回 True 表示已处理，False 表示未知 action。
     前置门（按顺序，任一不通过即回复并返回 True，不执行）：
+      0. H-1 当前账号校验：按磁盘重算当前 profile，已被 Web 删掉
+         的账号直接拒绝（不走到任何 OCI 调用）；
       1. L4 演示模式：危险写操作直接拒绝；
       2. M1 nonce 预检（只检查不消费）：绑定无效直接拒绝，不让
          用户白输一遍密码；
       3. M2 二次认证：L15 三类删除须先过面板管理员密码（未通过时
          记下待删除请求并提示输密码，本次不执行；密码通过后由
          text_input_callback 重新分发进来）；
-      4. M1 nonce 消费：执行前最后一次校验，单次消费（重放拒绝）。
+      4. M1 nonce 消费：执行前最后一次校验，单次消费（重放拒绝），
+         同时取回记录里的完整 target_id；执行分支解析出目标后与
+         它按完整值再对一次（M-1：只验尾码挡不住列表漂移）。
     confirm_tail 是确认按钮带的目标尾码；旧格式回调为 None。
 
     action：
@@ -7139,6 +7320,16 @@ async def _handle_confirm_inner(action, idx, update, context,
       - createapikey：为已有 IAM 用户生成并上传 API Key。
       - createbotuser：创建专用 Bot IAM 用户、组、策略并生成 API Key。
     """
+    # ---- 前置门 0：H-1 当前账号校验（Web 删账号后 Bot 侧拒绝）----
+    # 已删账号即使还在内存快照与 _OCI_CLIENTS 缓存里，也在这里被
+    # 拦住：validate_current_profile 顺带清缓存、清已选账号。
+    profile_error = validate_current_profile(context)
+    if profile_error is not None:
+        await _reply(update, context, f"❌ {profile_error}")
+        return True
+    # 门 4 消费 nonce 时取回的完整目标（M-1）：执行分支解析出目标
+    # OCID / 指纹后与它按完整值比对；未迁移的 action 保持 None。
+    confirmed_target_id = None
     # ---- 前置门 1：L4 演示模式，危险写操作直接拒绝 ----
     blocked = bot_config.demo_write_blocked(action)
     if blocked is not None:
@@ -7167,9 +7358,13 @@ async def _handle_confirm_inner(action, idx, update, context,
             "3 次输错取消本次删除。）")
         return True
     # ---- 前置门 4：M1 nonce 消费（执行前最后一次校验，单次消费）----
+    # 同时取回记录里的完整 target_id（M-1），供执行分支按完整值
+    # 再对一次目标；取不到时 confirmed_target_id 为 None，执行分支
+    # 一律拒绝（fail-closed）。
     if action in NONCE_REQUIRED_ACTIONS:
-        ok, error = validate_pending_confirm(context, action, idx,
-                                             confirm_tail)
+        ok, error, confirmed_target_id = (
+            validate_pending_confirm_with_target(
+                context, action, idx, confirm_tail))
         if not ok:
             await _reply(update, context, f"❌ {error}")
             return True
@@ -7231,6 +7426,11 @@ async def _handle_confirm_inner(action, idx, update, context,
         if vol is None:
             await _reply(update, context, "磁盘不存在或已过期，请重新打开磁盘列表。")
             return True
+        target_error = _confirmed_target_error(
+            vol.get("id"), confirmed_target_id)
+        if target_error is not None:
+            await _reply(update, context, f"❌ {target_error}")
+            return True
         try:
             await run_sync(delete_boot_volume, get_cli(context), vol["id"])
         except Exception as exc:  # noqa: BLE001
@@ -7244,6 +7444,11 @@ async def _handle_confirm_inner(action, idx, update, context,
         backup = resolve_boot_backup(context, idx)
         if backup is None:
             await _reply(update, context, "备份不存在或已过期，请重新打开启动卷备份列表。")
+            return True
+        target_error = _confirmed_target_error(
+            backup.get("id"), confirmed_target_id)
+        if target_error is not None:
+            await _reply(update, context, f"❌ {target_error}")
             return True
         try:
             await run_sync(delete_boot_volume_backup, get_cli(context),
@@ -7264,6 +7469,17 @@ async def _handle_confirm_inner(action, idx, update, context,
             return True
         backups = context.user_data.get("boot_backups") or []
         context.user_data.pop("bb_ms_selected", None)
+        # M-1：多选删除按完整目标串比对（发起时登记的备份 OCID 串）：
+        # 列表漂移导致下标指向别的备份时，整个多选删除直接拒绝，
+        # 不逐个删“碰巧还在下标上”的备份。
+        selected_ids = ",".join(
+            str(backups[i].get("id")) for i in indices
+            if 0 <= i < len(backups) and backups[i].get("id"))
+        target_error = _confirmed_target_error(
+            selected_ids, confirmed_target_id)
+        if target_error is not None:
+            await _reply(update, context, f"❌ {target_error}")
+            return True
         deleted, failed = [], []
         for i in indices:
             if not 0 <= i < len(backups):
@@ -7295,6 +7511,15 @@ async def _handle_confirm_inner(action, idx, update, context,
             return True
         backups = context.user_data.get("ib_backups") or []
         context.user_data.pop("ib_ms_selected", None)
+        # M-1：与 delbbsel 同款，按发起时登记的备份 OCID 串完整比对。
+        selected_ids = ",".join(
+            str(backups[i].get("id")) for i in indices
+            if 0 <= i < len(backups) and backups[i].get("id"))
+        target_error = _confirmed_target_error(
+            selected_ids, confirmed_target_id)
+        if target_error is not None:
+            await _reply(update, context, f"❌ {target_error}")
+            return True
         deleted, failed = [], []
         for i in indices:
             if not 0 <= i < len(backups):
@@ -7563,6 +7788,17 @@ async def _handle_confirm_inner(action, idx, update, context,
         if not instances:
             await _reply(update, context, "选中的实例已过期，请重新打开批量操作。")
             return True
+        if action == "batchterminate":
+            # M-1：批量删除按发起时登记的实例 OCID 串（排序后拼接）
+            # 完整比对；选中集合漂移（增删/换位）时直接拒绝。
+            selected_ids = ",".join(sorted(
+                str(inst.get("id")) for inst in instances
+                if inst.get("id")))
+            target_error = _confirmed_target_error(
+                selected_ids, confirmed_target_id)
+            if target_error is not None:
+                await _reply(update, context, f"❌ {target_error}")
+                return True
         ids = [inst["id"] for inst in instances]
         names = {inst["id"]: (inst.get("display-name") or "?")
                  for inst in instances}
@@ -7595,6 +7831,11 @@ async def _handle_confirm_inner(action, idx, update, context,
             await _reply(update, context, "Bucket 不存在或已过期，请重新打开对象存储列表。")
             return True
         name = bucket.get("name") or "?"
+        target_error = _confirmed_target_error(
+            name, confirmed_target_id)
+        if target_error is not None:
+            await _reply(update, context, f"❌ {target_error}")
+            return True
         try:
             await run_sync(delete_bucket, get_cli(context), name)
         except Exception as exc:  # noqa: BLE001
@@ -7707,9 +7948,12 @@ async def _handle_confirm_inner(action, idx, update, context,
             await _reply(
                 update, context,
                 "⚠️ 当前目录不是 git 仓库，无法自动升级，请手动升级：\n"
-                f"git fetch origin --tags && git checkout {PINNED_TAG} "
-                "&& pip install --require-hashes -r requirements.lock，"
-                "然后重启 rbot-clone-web 与 rbot-clone-bot 两个服务。")
+                f"pip install --require-hashes -r requirements-pip.lock "
+                "&& git fetch origin --tags && git checkout "
+                f"{PINNED_TAG} && git rev-parse HEAD 应等于钉死的 commit "
+                f"{PINNED_COMMIT}（不符不要继续）"
+                "，然后 pip install --require-hashes -r requirements.lock，"
+                "最后重启 rbot-clone-web 与 rbot-clone-bot 两个服务。")
             return True
         # The upgrade restarts the bot at the end (killing the current process): send the message before executing. 升级最后会重启机器人（杀掉当前进程）：先把消息发出去再执行。
         await _reply(update, context,
@@ -7753,6 +7997,11 @@ async def _handle_confirm_inner(action, idx, update, context,
             await _reply(update, context, "目标已过期，请重新打开 IP 管理。")
             return True
         entry = entries[idx_int]
+        target_error = _confirmed_target_error(
+            entry.get("id"), confirmed_target_id)
+        if target_error is not None:
+            await _reply(update, context, f"❌ {target_error}")
+            return True
         try:
             await run_sync(delete_public_ip, get_cli(context), entry["id"])
         except Exception as exc:  # noqa: BLE001
@@ -7831,6 +8080,11 @@ async def _handle_confirm_inner(action, idx, update, context,
             await _reply(update, context, "密钥不存在或已过期，请重新打开 API 密钥列表。")
             return True
         key = keys[idx_int]
+        target_error = _confirmed_target_error(
+            key.get("fingerprint"), confirmed_target_id)
+        if target_error is not None:
+            await _reply(update, context, f"❌ {target_error}")
+            return True
         if _is_protected_target(owner.get("id")):
             await _reply(update, context,
                          _protected_blocked_text(owner.get("name", "?")))
@@ -7862,6 +8116,11 @@ async def _handle_confirm_inner(action, idx, update, context,
         if user is None:
             await _reply(update, context, "用户不存在或已过期，请重新打开云账户管理。")
             return True
+        target_error = _confirmed_target_error(
+            user.get("id"), confirmed_target_id)
+        if target_error is not None:
+            await _reply(update, context, f"❌ {target_error}")
+            return True
         if _is_protected_target(user.get("id")):
             await _reply(update, context,
                          _protected_blocked_text(user.get("name", "?")))
@@ -7878,22 +8137,24 @@ async def _handle_confirm_inner(action, idx, update, context,
         if precheck_error is not None:
             await _reply(update, context, precheck_error)
             return True
-        # L13：删除前最后一次原子重查，并以该结果为准——上一次重查
-        # 与 delete_user 调用之间仍有窗口（目标可能在这期间被加进
-        # 受保护名单 / Administrators 组、或变成当前 API 用户），所以
-        # 紧贴删除再查一次。OCI 没有“条件删除”（delete-if-unchanged）
-        # 语义，残留窗口无法彻底消除，只能压到最小；查询失败仍
-        # fail-closed（拒绝删除）。
-        final_error = await _fresh_delete_precheck(context, user)
-        if final_error is not None:
-            await _reply(update, context, final_error)
-            return True
+        # H1：最后一次重查 + 删除收进同一把删锁，在 run_sync 的线程
+        # 池任务里一次跑完（锁在线程池线程里拿，不阻塞事件循环）：
+        # 锁内重查看到的才是与删除同一临界区的状态，两个并发删除
+        # 最后一个管理员时，后进锁的那个重查必失败。锁外再做一次
+        # 预查只是提前拦错，不作数——锁内这次才是准的。
         try:
-            await run_sync(delete_user, _get_iam_cli(context), user["id"],
-                           caller_ocid=_caller_ocid(context),
-                           tenancy_id=_get_iam_tenancy_id(context))
+            locked_error, _deleted = await run_sync(
+                _locked_delete_user, _get_iam_cli(context),
+                _get_iam_tenancy_id(context), user,
+                _is_current_api_user(context, user.get("id")),
+                get_cached_profile_display_name(
+                    get_current_profile(context)),
+                _caller_ocid(context))
         except Exception as exc:  # noqa: BLE001
             await _reply(update, context, fmt_error(exc))
+            return True
+        if locked_error is not None:
+            await _reply(update, context, locked_error)
             return True
         await _reply(update, context,
                      f"✅ 用户「{user.get('name', '?')}」已删除。")
@@ -7923,6 +8184,11 @@ async def _handle_confirm_inner(action, idx, update, context,
         group = groups[gidx]
         group_name = group.get("name") or ""
         user_id = target["id"]
+        target_error = _confirmed_target_error(
+            group.get("id"), confirmed_target_id)
+        if target_error is not None:
+            await _reply(update, context, f"❌ {target_error}")
+            return True
         if _is_protected_target(user_id):
             await _reply(update, context,
                          _protected_blocked_text(target.get("name") or "?"))
@@ -7941,7 +8207,10 @@ async def _handle_confirm_inner(action, idx, update, context,
                          "Administrators 组，移出后机器人会立刻失联。")
             return True
         try:
-            await run_sync(remove_user_from_group, _get_iam_cli(context),
+            # H1：移出组收进删锁（与 Web 删用户/删组互斥），在 run_sync
+            # 的线程池任务里持锁执行，不阻塞事件循环。
+            await run_sync(_locked_remove_user_from_group,
+                           _get_iam_cli(context),
                            user_id, group.get("id"),
                            group_name=group_name or None,
                            tenancy_id=_get_iam_tenancy_id(context),
@@ -7975,6 +8244,11 @@ async def _handle_confirm_inner(action, idx, update, context,
                          "组不存在或已过期，请重新打开组管理。")
             return True
         group = groups[gidx]
+        target_error = _confirmed_target_error(
+            group.get("id"), confirmed_target_id)
+        if target_error is not None:
+            await _reply(update, context, f"❌ {target_error}")
+            return True
         denied = _authorize_iam(context, ACTION_DELETE_GROUP)
         if denied is not None:
             await _reply(update, context, f"❌ {denied}")
@@ -7989,7 +8263,9 @@ async def _handle_confirm_inner(action, idx, update, context,
             await _reply(update, context, f"❌ {denied_text}")
             return True
         try:
-            await run_sync(delete_group, _get_iam_cli(context),
+            # H1：删组收进删锁（与 Web / Bot 其他删除互斥），在
+            # run_sync 的线程池任务里持锁执行，不阻塞事件循环。
+            await run_sync(_locked_delete_group, _get_iam_cli(context),
                            _get_iam_tenancy_id(context), group.get("id"),
                            caller_ocid=_caller_ocid(context))
         except Exception as exc:  # noqa: BLE001
@@ -8020,6 +8296,11 @@ async def _handle_confirm_inner(action, idx, update, context,
                          "策略不存在或已过期，请重新打开策略管理。")
             return True
         policy = policies[pidx]
+        target_error = _confirmed_target_error(
+            policy.get("id"), confirmed_target_id)
+        if target_error is not None:
+            await _reply(update, context, f"❌ {target_error}")
+            return True
         denied = _authorize_iam(context, ACTION_DELETE_POLICY)
         if denied is not None:
             await _reply(update, context, f"❌ {denied}")
@@ -8029,7 +8310,9 @@ async def _handle_confirm_inner(action, idx, update, context,
             await _reply(update, context, f"❌ {denied_text}")
             return True
         try:
-            await run_sync(delete_policy, _get_iam_cli(context),
+            # H1：删 Policy 收进删锁（与 Web / Bot 其他删除互斥），
+            # 在 run_sync 的线程池任务里持锁执行，不阻塞事件循环。
+            await run_sync(_locked_delete_policy, _get_iam_cli(context),
                            _get_iam_tenancy_id(context), policy.get("id"),
                            caller_ocid=_caller_ocid(context))
         except Exception as exc:  # noqa: BLE001
@@ -9572,7 +9855,11 @@ async def objectstorage_callback(update, context):
             "删除后无法恢复；Bucket 里还有对象时删除会失败，"
             "请先清空对象（或到 Web 面板勾选“同时删除全部对象”）。",
             reply_markup=confirm_keyboard("delbucket", idx,
-                                          "🗑️ 确认删除 Bucket"))
+                                          "🗑️ 确认删除 Bucket",
+                                          target_id=bucket_name))
+        # M2（v2.29.2）：登记完整目标（Bucket 名）+ 存入时间。
+        register_pending_confirm(context, "delbucket", idx,
+                                 bucket_name, bucket_name)
         return
     await _reply(update, context, "未知操作，请重新打开对象存储列表。")
 

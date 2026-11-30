@@ -126,12 +126,11 @@ LEGO_SHA256_ARM64="e160829c92883a198adefc055b317b2200f5e11cd2ab8ec3e44aa9d6e12c9
 # nginx.org signing key fingerprints (all three keys in nginx_signing.key, verified with gpg 2026-01-06; abort the repo setup if none matches). nginx.org 签名密钥指纹（nginx_signing.key 里的三把，2026-01-06 已用 gpg 核对；无一匹配时中止加仓库）。
 NGINX_KEY_FINGERPRINTS="573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 8540A6F18833A80E9C1653A42FD21310B49F6B46 9E9BE90EACBCDE69FE9B204CBCDCD8A38D88A2B3"
 # Pinned release: install / upgrade / auto-upgrade only ever check out this published tag (and, when set, this exact commit); verification failure aborts. 钉死版本：安装 / 升级 / 自动升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个 commit）；校验失败中止。
-# MBOT_PINNED_COMMIT is the real commit of the v2.29.0 tag (main head 138aac6ed13d12317642f0ddd2470b83dd4a2a6b, verified via git ls-remote 2026-11-30; H-01): a moved tag can no longer pass verification (verify_pinned_head requires tag == pinned commit). MBOT_PINNED_COMMIT 已填 v2.29.0 tag 的真实 commit（main head 138aac6e，2026-11-30 經 git ls-remote 核对；H-01），移动过的 tag 通不过。
-# NOTE (H-01): TAG stays v2.29.0 even though the version bumps to 2.29.1 — TAG and COMMIT must move together. Bumping TAG to v2.29.1 while COMMIT still points at the v2.29.0 head would break the pair (no v2.29.1 tag exists yet, and when cut it will point at a new commit). Move both together only after the v2.29.1 tag is cut. 注意（H-01）：版本升到 2.29.1 时 TAG 仍保持 v2.29.0 不动——TAG 与 COMMIT 必须一起动；只升 TAG 会破坏配对（现在根本没有 v2.29.1 tag，打好后它指向的也是新 commit）。等 v2.29.1 的 tag 打好后再同步改。
-# WARNING (H-01): no v2.29.0 tag exists on GitHub yet (git ls-remote --tags is empty, 2026-11-30). Until someone creates it pointing at this commit, fresh installs (`git clone --branch v2.29.0`) and upgrades fail closed. 警告（H-01）：GitHub 上现在还没有 v2.29.0 tag（git ls-remote --tags 为空）；在有人把它建好并指向这个 commit 之前，新装与升级都会 fail-closed 失败中止。
+# MBOT_PINNED_COMMIT is the real commit of the v2.29.1 tag (main head 65a64c3c4f68398174e75f7ed637c04b5aa175ac, verified via git ls-remote 2026-11-30; H-01): a moved tag can no longer pass verification (verify_pinned_head requires tag == pinned commit). MBOT_PINNED_COMMIT 已填 v2.29.1 tag 的真实 commit（main head 65a64c3c，2026-11-30 經 git ls-remote 核对；H-01），移动过的 tag 通不过。
+# NOTE (H-01): TAG and COMMIT moved together to v2.29.1 on 2026-11-30 (v2.29.1 tag cut on GitHub, verified via git ls-remote pointing at 65a64c3c4f68398174e75f7ed637c04b5aa175ac). Never move one without the other. 注意（H-01）：2026-11-30 TAG 与 COMMIT 已一起挪到 v2.29.1（v2.29.1 tag 已在 GitHub 建好，git ls-remote 核对指向 65a64c3c）；TAG 与 COMMIT 必须一起改，绝不能只改一个。
 # GPG signature verification of tags is follow-up (tags are not signed yet, no GPG key infrastructure in the repo); verify_pinned_head does a best-effort `git tag -v` and warns when the tag is unsigned, but does not yet fail on it. GPG 签名校验列为后续（tag 尚未签名，仓库暂无 GPG 密钥基础设施）；verify_pinned_head 会尽力跑 `git tag -v`，tag 未签名时只告警、暂不因此失败。
-MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.0}"
-MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-138aac6ed13d12317642f0ddd2470b83dd4a2a6b}"
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.1}"
+MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-65a64c3c4f68398174e75f7ed637c04b5aa175ac}"
 # pip itself is pinned too, hash-anchored in requirements-pip.lock
 # (requirements.lock has no pip entry: pip-compile --allow-unsafe
 # only emits setuptools). pip 自身也钉死，哈希钉在
@@ -854,10 +853,18 @@ EOF
 # Adds the missing security response headers (vuln test L-1) and blocks scanner crawlers. 修 ARM 漏洞测试 L-1（安全响应头全缺）并挡扫描器爬虫。
 # NGINX_CONF is a vhost file under conf.d, included by nginx.conf's http block, so the map directives at the top of the file are in http context and legal. NGINX_CONF 是 conf.d 下的 vhost 文件，由 nginx.conf 的 http 块 include，所以文件顶部的 map 指令在 http 上下文，合法。
 # Single-quoted definition: $ inside stays literal nginx variables when written to the config file. 单引号定义：内容里的 $ 是 nginx 变量，保持原样写进配置文件。
+# NB: X-Frame-Options / X-Content-Type-Options / Referrer-Policy are
+# deliberately NOT duplicated here: the app itself sets them
+# (web/app.py _security_headers, DENY + nosniff + no-referrer). Adding
+# them in nginx too made one response carry both DENY and SAMEORIGIN
+# (conflicting) and nosniff twice (Sentinel recon 2026-11-30). nginx
+# only adds the two headers the app does not set (HSTS, Permissions-Policy).
+# 注意：X-Frame-Options / X-Content-Type-Options / Referrer-Policy
+# 故意不在这里重复加——应用层自己会设（web/app.py _security_headers，
+# DENY + nosniff + no-referrer）。nginx 再加一次会让同一响应同时带
+# DENY 与 SAMEORIGIN（冲突）以及重复的 nosniff（2026-11-30 哨兵侦察）。
+# nginx 只补应用层不设的两项（HSTS、Permissions-Policy）。
 NGINX_SECURITY_HEADERS='    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
-    add_header X-Frame-Options "SAMEORIGIN" always;
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header Referrer-Policy "no-referrer" always;
     add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;'
 NGINX_HTTP_MAPS='    # map 哈希桶：正则较长，默认 64 字节桶会溢出报错。
     map_hash_bucket_size 128;
@@ -1228,10 +1235,21 @@ install_lego() {
         # re-verify the installed binary instead of trusting --version.
         # 记录刚装好的二进制哈希（来自上面已验 tarball 哈希的包），供
         # 以后每次重验已装二进制，不再只信 --version。
-        mkdir -p "$LEGO_DIR" 2>/dev/null
-        chmod 700 "$LEGO_DIR" 2>/dev/null || true
-        sha256sum "$LEGO_BIN" 2>/dev/null | awk '{print $1}' > "$LEGO_SHA_FILE" 2>/dev/null || true
-        chmod 600 "$LEGO_SHA_FILE" 2>/dev/null || true
+        # 4a 审计建议（v2.29.2）：记录写入失败要明确报错，不能再
+        # || true 静默吞掉。失败时不会留下不完整/不可信的安装状态：
+        # 二进制本身已验过 tarball 哈希、装好的 lego 可用；记录缺失
+        # 或为空时下次运行会重新下载校验安装（fail-safe，见函数开头
+        # 的重验分支）。所以失败时明确 warn、仍返回 0，不因记录写
+        # 失败就降级到自签证书；只要求记录文件最终非空才算写成功。
+        local _lego_record_ok=1
+        mkdir -p "$LEGO_DIR" 2>/dev/null || _lego_record_ok=0
+        chmod 700 "$LEGO_DIR" 2>/dev/null || _lego_record_ok=0
+        sha256sum "$LEGO_BIN" 2>/dev/null | awk '{print $1}' > "$LEGO_SHA_FILE" 2>/dev/null || _lego_record_ok=0
+        [ -s "$LEGO_SHA_FILE" ] 2>/dev/null || _lego_record_ok=0
+        chmod 600 "$LEGO_SHA_FILE" 2>/dev/null || _lego_record_ok=0
+        if [ "$_lego_record_ok" != "1" ]; then
+            warn "$(L "lego 二进制哈希记录写入失败（$LEGO_SHA_FILE）：下次运行将重新下载校验安装；本次安装的 lego 仍可用（tarball 哈希已验过）。" "Failed to write the lego binary hash record ($LEGO_SHA_FILE): the next run will re-download and re-verify lego; the lego installed this time is still usable (its tarball hash was verified).")"
+        fi
         ok "$(L "lego 已安装：$("$LEGO_BIN" --version 2>/dev/null | head -n 1)" "lego installed: $("$LEGO_BIN" --version 2>/dev/null | head -n 1)")"
         return 0
     fi
@@ -1500,6 +1518,45 @@ request_ip_cert() {
     return 1
 }
 
+# Scrub + lock down lego's raw output log (4b, v2.29.2): the log is
+# created by shell redirection, so it inherits the umask (typically
+# 644); the parent /etc/lego is 700, but the file itself is now also
+# forced to 600. lego does not echo credentials (the Cloudflare token
+# / key only travel via env), but its error output can contain API
+# error bodies, so the exact credential values are scrubbed out of
+# the log before it is left on disk. Values are read from
+# $LEGO_DIR/env inside python (never passed via argv, so they never
+# appear in a process listing); python3 missing → only chmod, no scrub.
+scrub_lego_log() {
+    local log="$1"
+    [ -f "$log" ] || return 0
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$log" "$LEGO_DIR/env" <<'PYEOF' || true
+import sys
+log_path, env_path = sys.argv[1], sys.argv[2]
+vals = []
+try:
+    with open(env_path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            for key in ("CF_DNS_API_TOKEN=", "CF_API_KEY="):
+                if line.startswith(key):
+                    vals.append(line.split("=", 1)[1].strip().strip("'\""))
+except OSError:
+    pass
+vals = [v for v in vals if len(v) >= 8]
+if vals:
+    with open(log_path, encoding="utf-8", errors="ignore") as f:
+        text = f.read()
+    for v in vals:
+        text = text.replace(v, "[REDACTED]")
+    with open(log_path, "w", encoding="utf-8") as f:
+        f.write(text)
+PYEOF
+    fi
+    chmod 600 "$log" 2>/dev/null || true
+}
+
 request_domain_cert_cfdns() {
     local domain="$1"
     validate_domain "$domain" \
@@ -1514,6 +1571,7 @@ request_domain_cert_cfdns() {
     local lego_log="$LEGO_DIR/lego-last.log"
     if ( [ -f "$LEGO_DIR/env" ] && set -a && . "$LEGO_DIR/env" && set +a || true; \
          "$LEGO_BIN" run --path "$LEGO_DIR" --accept-tos "${args[@]}" >"$lego_log" 2>&1 ); then
+        scrub_lego_log "$lego_log"
         write_renew_script "${args[@]}"
         if write_nginx_lego_domain "$domain"; then
             CERT_OK=1
@@ -1522,6 +1580,7 @@ request_domain_cert_cfdns() {
             return 0
         fi
     fi
+    scrub_lego_log "$lego_log"
     warn "$(L "Cloudflare DNS 验证失败（可能是 DNS 传播未完成、Token 权限不对或域名不在该账号下），详见 $lego_log，回落自签证书。" "Cloudflare DNS validation failed (DNS may not have propagated, the Token may lack permission, or the domain may not be under this account); see $lego_log. Falling back to a self-signed cert.")"
     return 1
 }
@@ -2298,8 +2357,42 @@ nginx_update_available() {
     dpkg --compare-versions "$candidate" gt "$installed" 2>/dev/null
 }
 
+# Coraza 模块是否已装（M-3 门禁）：dpkg 已装，或 nginx 配置里已
+# load_module coraza。任一成立即算已装。
+coraza_module_installed() {
+    dpkg-query -W libnginx-mod-http-coraza >/dev/null 2>&1 && return 0
+    nginx -T 2>/dev/null | grep -q 'load_module.*coraza'
+}
+
 # Upgrade nginx to the apt candidate version (config kept: --force-confold, same as install_deps), then validate and reload. Returns 0 on success, 1 on failure. 把 nginx 升到 apt 候选版（--force-confold 保留现有配置，与 install_deps 一致），校验通过后重载；成功返回 0，失败返回 1。
 upgrade_nginx() {
+    # M-3（v2.29.2）：优先走 scripts/nginx-auto-update.sh——它带备份/
+    # 回滚/Coraza 同步升级/健康检查，与独立的 nginx 自动升级同款；
+    # 以前这里是第二条安全等级不同的升级路径（只升 nginx、无备份无
+    # 回滚，装了 Coraza 的机器上可能把模块弄断）。脚本不在安装目录
+    # 里时才走下面的旧路径（仍带 Coraza 门禁）。
+    if [ -x "$INSTALL_DIR/scripts/nginx-auto-update.sh" ]; then
+        "$INSTALL_DIR/scripts/nginx-auto-update.sh"
+        return $?
+    fi
+    # 旧路径门禁（M-3）：Coraza 已装而源里无候选包时，单升 nginx 会
+    # 让新二进制 + 旧模块 .so ABI 不兼容，nginx -t 失败、之后重启
+    # 也失败——直接拒绝升级，不动 nginx。
+    if coraza_module_installed; then
+        local coraza_cand
+        coraza_cand=$(apt-cache policy libnginx-mod-http-coraza 2>/dev/null | awk '/Candidate:/ {print $2; exit}')
+        if [ -z "$coraza_cand" ] || [ "$coraza_cand" = "(none)" ]; then
+            warn "$(L "Coraza 模块已装但源里无候选包，拒绝单独升级 nginx（会弄断模块），请先恢复 myguard 源再升级。" "Coraza module is installed but no candidate package is available; refusing to upgrade nginx alone (it would break the module). Restore the myguard source first.")"
+            return 1
+        fi
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get install -y -qq -o Dpkg::Options::="--force-confdef" \
+            -o Dpkg::Options::="--force-confold" \
+            --only-upgrade nginx libnginx-mod-http-coraza libcoraza1 >/dev/null 2>&1 || return 1
+        nginx -t >/dev/null 2>&1 || return 1
+        systemctl reload nginx 2>/dev/null || systemctl restart nginx 2>/dev/null || return 1
+        return 0
+    fi
     export DEBIAN_FRONTEND=noninteractive
     apt-get install -y -qq -o Dpkg::Options::="--force-confdef" \
         -o Dpkg::Options::="--force-confold" \
@@ -2354,10 +2447,32 @@ cmd_auto_upgrade() {
     fi
     if [ "$mbot_update" = "1" ]; then
         info "$(L "发现 mbot 新版，开始升级…" "New mbot version found; upgrading...")"
+        # M-2（v2.29.2）：升级前先备份（手动 cmd_upgrade 同款；以前
+        # 自动升级全程没备份，update_code 成功后 pip 一失败，磁盘上
+        # 已是新代码、依赖还是旧的，下次重启可能起不来且无备份可恢
+        # 复）。backup_install_dir 失败时 die 只退出子 shell，备份路
+        # 径经临时文件传回父 shell；备份失败则跳过本次 mbot 升级。
+        # （用 && 链：backup_install_dir 里用了 die，失败时整个子
+        # shell 直接退出，链式写法下 _mbot_backup_ok 保持 0 即表示
+        # 备份失败。）
+        _mbot_backup_path_file="$(mktemp)"
+        _mbot_backup_ok=0
+        ( backup_install_dir; printf '%s' "$MBOT_LAST_BACKUP" >"$_mbot_backup_path_file" ) 2>/dev/null \
+            && MBOT_LAST_BACKUP="$(cat "$_mbot_backup_path_file")" \
+            && _mbot_backup_ok=1
+        rm -f "$_mbot_backup_path_file"
+        if [ "$_mbot_backup_ok" != "1" ]; then
+            warn "$(L "mbot 自动升级前备份失败，跳过本次 mbot 升级，旧版未动，见日志 $UPGRADE_LOG。" "Pre-upgrade backup failed; skipping this mbot auto-upgrade, old version untouched, see $UPGRADE_LOG.")"
+            failed="mbot"
         # Run the upgrade steps in a subshell: if update_code fails, die exits only the subshell and the outer layer can catch the failure and send a Bark notification; do not use local inside the subshell. 升级步骤放子 shell 里跑：update_code 失败时 die 只退出子 shell，外层能捕获失败并 Bark 通知；子 shell 里不要用 local。
-        if (
+        elif (
             set -e
             update_code
+            # L-2（v2.29.2）：自动升级路径也要先核对 pip 钉死版本（与
+            # setup_venv 同款检查；不符时子 shell 退出、走失败分支回滚）。
+            grep -q "^pip==$MBOT_PINNED_PIP[[:space:]]" \
+                "$INSTALL_DIR/requirements-pip.lock" \
+                || die "$(L "pip 钉死版本不一致：requirements-pip.lock 里的 pip 版本不是 $MBOT_PINNED_PIP，请检查。" "pip pin mismatch: requirements-pip.lock does not pin pip $MBOT_PINNED_PIP.")"
             # pip 自身先钉死（带哈希的 requirements-pip.lock），再装依赖
             # lockfile：升级路径也不能留无哈希的 pip。pip itself is
             # pinned first (hashed requirements-pip.lock), then the
@@ -2374,8 +2489,15 @@ cmd_auto_upgrade() {
         ); then
             ok "$(L "mbot 自动升级完成（版本 v$(installed_version)）。" "mbot auto-upgrade complete (version v$(installed_version)).")"
         else
-            warn "$(L "mbot 自动升级失败，服务保持原状，见日志 $UPGRADE_LOG。" "mbot auto-upgrade failed; services left as-is, see $UPGRADE_LOG.")"
-            failed="mbot"
+            # M-2：失败时从备份恢复磁盘上的旧版代码（服务内存里还跑
+            # 着旧代码，恢复后下次重启加载的仍是旧版 + 旧依赖，不会
+            # 起不来）；恢复失败也明说备份路径与手动恢复命令。
+            if restore_install_dir; then
+                warn "$(L "mbot 自动升级失败，已从备份 $MBOT_LAST_BACKUP 恢复旧版代码，服务保持原状，见日志 $UPGRADE_LOG。" "mbot auto-upgrade failed; restored old code from backup $MBOT_LAST_BACKUP, services left as-is, see $UPGRADE_LOG.")"
+            else
+                warn "$(L "mbot 自动升级失败，且自动恢复备份失败！备份在 $MBOT_LAST_BACKUP，手动恢复：tar -xzf $MBOT_LAST_BACKUP -C $(dirname "$INSTALL_DIR")，见日志 $UPGRADE_LOG。" "mbot auto-upgrade failed and automatic restore from backup failed! Backup: $MBOT_LAST_BACKUP; restore manually with: tar -xzf $MBOT_LAST_BACKUP -C $(dirname "$INSTALL_DIR"), see $UPGRADE_LOG.")"
+            fi
+            failed="mbot（备份：$MBOT_LAST_BACKUP）"
         fi
     fi
     if [ "$nginx_update" = "1" ]; then
@@ -2420,6 +2542,21 @@ backup_install_dir() {
     info "$(L "已备份当前版本 v$old_version 到 $backup_file。" "Backed up current version v$old_version to $backup_file.")"
 }
 
+# 从 MBOT_LAST_BACKUP 的 tar.gz 恢复安装目录（M-2，v2.29.2，供自动
+# 升级失败时调用）：先删已知的代码条目（新版可能新增了旧版没有的文
+# 件，tar 解包不会删它们），再解包；venv 不在备份里，不动它（服务
+# 内存里还跑着旧代码，恢复后下次重启加载的仍是旧版 + 旧依赖）。
+# 备份缺失/损坏时返回 1，调用方必须明说备份路径与手动恢复命令。
+restore_install_dir() {
+    [ -n "$MBOT_LAST_BACKUP" ] && [ -f "$MBOT_LAST_BACKUP" ] || return 1
+    local entry
+    for entry in web oci tgbot clouds mcp_server.py requirements.txt requirements.lock requirements-pip.lock VERSION; do
+        rm -rf "$INSTALL_DIR/$entry"
+    done
+    tar -xzf "$MBOT_LAST_BACKUP" -C "$(dirname "$INSTALL_DIR")" || return 1
+    return 0
+}
+
 cmd_upgrade() {
     require_root
     choose_language
@@ -2441,6 +2578,11 @@ cmd_upgrade() {
     fi
     # pip 自身先钉死（带哈希的 requirements-pip.lock），再装依赖
     # lockfile（与自动升级路径同款；见 setup_venv 的注释）。
+    # L-2（v2.29.2）：手动升级路径也要先核对 pip 钉死版本（与
+    # setup_venv 同款检查；不符时直接中止，不装任何依赖）。
+    grep -q "^pip==$MBOT_PINNED_PIP[[:space:]]" \
+        "$INSTALL_DIR/requirements-pip.lock" \
+        || die "$(L "pip 钉死版本不一致：requirements-pip.lock 里的 pip 版本不是 $MBOT_PINNED_PIP，请检查。" "pip pin mismatch: requirements-pip.lock does not pin pip $MBOT_PINNED_PIP.")"
     "$VENV_DIR/bin/pip" install --quiet --require-hashes -r "$INSTALL_DIR/requirements-pip.lock"
     "$VENV_DIR/bin/pip" install --quiet --require-hashes -r "$INSTALL_DIR/requirements.lock"
     local to_restart
@@ -2449,8 +2591,15 @@ cmd_upgrade() {
         # shellcheck disable=SC2086
         systemctl restart $to_restart
     fi
-    health_check || warn "$(L "健康检查有告警，见上面日志。" "Health check reported warnings; see the logs above.")"
-    ok "$(L "升级完成（版本 v$(installed_version)）。" "Upgrade complete (version v$(installed_version)).")"
+    # L-4（v2.29.2）：健康检查失败时不再打印“升级完成”——以前 warn
+    # 行之后无条件 ok，容易让人以为升级成功；现在失败返回非零并明
+    # 说备份路径与手动恢复命令。
+    if health_check; then
+        ok "$(L "升级完成（版本 v$(installed_version)）。" "Upgrade complete (version v$(installed_version)).")"
+    else
+        warn "$(L "健康检查失败，升级未完成（服务可能未起或端口未监听），见上面日志；备份在 $MBOT_LAST_BACKUP，手动恢复：tar -xzf $MBOT_LAST_BACKUP -C $(dirname "$INSTALL_DIR")。" "Health check failed; upgrade did not complete (a service may be down or the port not listening), see the logs above; backup: $MBOT_LAST_BACKUP, restore manually with: tar -xzf $MBOT_LAST_BACKUP -C $(dirname "$INSTALL_DIR").")"
+        return 1
+    fi
 }
 
 cmd_uninstall() {
