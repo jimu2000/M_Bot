@@ -42,10 +42,13 @@ web 与 bot 同机共用）；环境变量 MBOT_IAM_ROLES_FILE 可覆盖路径�
 完整 OCID 只存在服务端文件里，绝不进响应/日志（日志只留末 4 位）。
 """
 
+import fcntl
 import json
 import logging
 import os
 import tempfile
+import threading
+from contextlib import contextmanager
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +102,52 @@ def default_iam_roles_path():
 
 def _resolve_path(path=None):
     return os.path.expanduser(path) if path else default_iam_roles_path()
+
+
+# ---------------- 跨进程写锁（H2，v2.29.2） ----------------
+# set_role / remove_role 原先是无锁“读整表 → 改一条 → 原子写回”，
+# 两个并发写互相覆盖：管理员把 X 从 super_admin 降为 readonly 的
+# 同时另一条登记写后落盘，降级被整表覆盖、X 的 super_admin 被悄悄
+# 保留（撤销失效，审计模拟脚本第 0 次迭代即复现）。现与
+# tgbot/instance_credentials.py 的 _locked 同款：进程内线程锁 +
+# fcntl.flock 跨进程锁，锁文件放角色表同目录（<角色表>.lock，
+# 0600，永不删除），“查损坏 → 读表 → 写盘”全程持锁，锁内只读一次
+# 表定状态（L2 的两次独立读 TOCTOU 微窗口随之消除）。
+# chmod 0600 失败直接抛 OSError（L3，与 web/security.py
+# atomic_write_json 看齐，不静默吞掉）。
+_ROLES_LOCK = threading.Lock()
+
+
+def _lock_path(path=None):
+    """flock 锁文件路径（随角色表路径走，测试 patch 生效）。"""
+    return _resolve_path(path) + ".lock"
+
+
+@contextmanager
+def _locked(path=None):
+    """跨进程写锁：进程内线程锁 + fcntl.flock，读-改-写全程持锁。
+
+    调用方须用锁内的 load_roles_with_status / save_roles（不自己
+    再拿锁），否则同线程重入线程锁会死锁。
+    """
+    _ROLES_LOCK.acquire()
+    try:
+        lock_path = _lock_path(path)
+        parent = os.path.dirname(lock_path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        lock_file = open(lock_path, "a+", encoding="utf-8")
+        try:
+            os.chmod(lock_path, IAM_ROLES_FILE_MODE)
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file, fcntl.LOCK_UN)
+        finally:
+            lock_file.close()
+    finally:
+        _ROLES_LOCK.release()
 
 
 def _short(ocid):
@@ -218,10 +267,10 @@ def save_roles(roles, path=None):
         except OSError:
             pass
         raise
-    try:
-        os.chmod(resolved, IAM_ROLES_FILE_MODE)
-    except OSError:
-        pass
+    # L3：chmod 0600 失败直接抛 OSError（与 atomic_write_json 看齐），
+    # 不静默吞掉——权限没收拢的角色表一旦被别的进程读到就是泄露，
+    # 调用方必须知道。
+    os.chmod(resolved, IAM_ROLES_FILE_MODE)
     return dict(cleaned)
 
 
@@ -231,16 +280,25 @@ def set_role(ocid, role, path=None):
     F2（v2.29.1）：角色表文件存在但损坏时拒绝写盘（ValueError），
     绝不拿损坏文件读出的空表覆盖掉原来的登记；文件缺失时正常
     新建（首次登记）。
+    H2（v2.29.2）：全程持 _locked() 跨进程锁，锁内只读一次表定
+    状态（L2：旧的“_refuse_if_corrupt 查损坏 → load_roles 再读”
+    是两次独立读，存在微窗口；现一次读表定状态，写盘也在锁内，
+    并发写不再互相覆盖丢更新）。
     """
     if not (isinstance(ocid, str) and ocid.startswith("ocid1.user.")):
         raise ValueError("只接受 OCI 用户 OCID（ocid1.user.… 形态）")
     if role not in ROLES:
         raise ValueError("未知角色：%s（只允许 %s）"
                          % (role, ", ".join(ROLES)))
-    _refuse_if_corrupt(path)
-    roles = load_roles(path)
-    roles[ocid.strip()] = role
-    return save_roles(roles, path)
+    with _locked(path):
+        roles, status = load_roles_with_status(path)
+        if status == ROLES_STATUS_CORRUPT:
+            raise ValueError(
+                "IAM 角色表文件已损坏，拒绝写入新角色（直接改写会把"
+                "全表登记清空）；请检查服务端角色表文件、修复或恢复"
+                "备份后再重试。")
+        roles[ocid.strip()] = role
+        return save_roles(roles, path)
 
 
 def remove_role(ocid, path=None):
@@ -248,11 +306,17 @@ def remove_role(ocid, path=None):
 
     F2（v2.29.1）：与 set_role 同款——角色表文件存在但损坏时
     拒绝写盘（ValueError），不拿空表覆盖全表。
+    H2（v2.29.2）：全程持 _locked() 跨进程锁，锁内一次读表定状态。
     """
-    _refuse_if_corrupt(path)
-    roles = load_roles(path)
-    roles.pop((ocid or "").strip(), None)
-    return save_roles(roles, path)
+    with _locked(path):
+        roles, status = load_roles_with_status(path)
+        if status == ROLES_STATUS_CORRUPT:
+            raise ValueError(
+                "IAM 角色表文件已损坏，拒绝写入新角色（直接改写会把"
+                "全表登记清空）；请检查服务端角色表文件、修复或恢复"
+                "备份后再重试。")
+        roles.pop((ocid or "").strip(), None)
+        return save_roles(roles, path)
 
 
 def resolve_actor_role(actor_ocid, protected_ocids=None, roles=None,

@@ -66,10 +66,13 @@ OCI Policy 的边界（见本文件末尾的模板函数注释）：
     Administrators 组自我提权）。
 """
 
+import fcntl
 import json
 import logging
 import os
 import tempfile
+import threading
+from contextlib import contextmanager
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +130,49 @@ def _resolve_path(path=None):
     return os.path.expanduser(path) if path else default_protected_admins_path()
 
 
+# ---------------- 跨进程写锁（H2，v2.29.2） ----------------
+# add/remove_protected_admin_ocid 原先是与 iam_roles.set_role 同款
+# 无锁读-改-写，并发写互相覆盖丢更新。现与 iam_roles._locked、
+# tgbot/instance_credentials.py 的 _locked 同款：进程内线程锁 +
+# fcntl.flock 跨进程锁，锁文件放名单同目录（<名单>.lock，0600，
+# 永不删除），读-改-写全程持锁。chmod 0600 失败直接抛 OSError
+# （L3，与 web/security.py atomic_write_json 看齐）。
+_PROTECTED_ADMINS_LOCK = threading.Lock()
+
+
+def _lock_path(path=None):
+    """flock 锁文件路径（随名单路径走，测试 patch 生效）。"""
+    return _resolve_path(path) + ".lock"
+
+
+@contextmanager
+def _locked(path=None):
+    """跨进程写锁：进程内线程锁 + fcntl.flock，读-改-写全程持锁。
+
+    调用方须用锁内的 load_protected_admins_with_status /
+    save_protected_admin_ocids（不自己再拿锁），否则同线程重入
+    线程锁会死锁。
+    """
+    _PROTECTED_ADMINS_LOCK.acquire()
+    try:
+        lock_path = _lock_path(path)
+        parent = os.path.dirname(lock_path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        lock_file = open(lock_path, "a+", encoding="utf-8")
+        try:
+            os.chmod(lock_path, PROTECTED_ADMINS_FILE_MODE)
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file, fcntl.LOCK_UN)
+        finally:
+            lock_file.close()
+    finally:
+        _PROTECTED_ADMINS_LOCK.release()
+
+
 def is_valid_user_ocid(ocid):
     """粗格式校验：是不是像 OCI 用户 OCID（ocid1.user.…）。
 
@@ -170,6 +216,13 @@ def load_protected_admins_with_status(path=None):
     损坏时记 error 日志（不再是 warning：损坏的名单是安全事件，
     管理员授权层据此 fail-closed）；缺失只记 debug（全新安装
     的正常状态，是否放行由 bootstrap 开关决定）。
+    P2（v2.29.2）：ocids 字段必须存在且为 list，列表里任一条目
+    必须是通过 is_valid_user_ocid 的 OCID——字段缺失 / 类型错误
+    （如字符串，逐字符遍历会静默丢成空集）/ 含非法条目时一律判
+    CORRUPT，不再静默忽略后留一张 PRESENT 的空名单（空名单 +
+    bootstrap 开关会把调用方解析成 super_admin，是 fail-closed
+    设计的洞）。bootstrap 只允许“文件缺失”或“格式完全合法且
+    ocids: []”两种状态。
     """
     resolved = _resolve_path(path)
     try:
@@ -183,21 +236,35 @@ def load_protected_admins_with_status(path=None):
         logger.error("受保护管理员名单读取失败（%s：%s），按损坏处理："
                      "管理员操作一律拒绝", resolved, exc)
         return frozenset(), LIST_STATUS_CORRUPT
-    ocids = set()
     if isinstance(data, dict):
-        raw = data.get("ocids") or []
+        # P2：ocids 必须存在且为 list。旧代码 `data.get("ocids") or []`
+        # 会把字符串当成可遍历序列逐字符处理、非法字符静默忽略后
+        # 返回 PRESENT 的空集，bootstrap 开关一开就等于放行。
+        if "ocids" not in data or not isinstance(data.get("ocids"), list):
+            logger.error("受保护管理员名单格式非法（%s：ocids 字段缺失"
+                         "或不是列表），按损坏处理：管理员操作一律拒绝",
+                         resolved)
+            return frozenset(), LIST_STATUS_CORRUPT
+        raw = data["ocids"]
     elif isinstance(data, list):  # 兼容旧格式：顶层直接是 OCID 列表
         raw = data
     else:
         logger.error("受保护管理员名单格式非法（%s：顶层不是对象/列表），"
                      "按损坏处理：管理员操作一律拒绝", resolved)
         return frozenset(), LIST_STATUS_CORRUPT
+    ocids = set()
     for item in raw:
-        if is_valid_user_ocid(item):
-            ocids.add(item.strip())
-        elif isinstance(item, str) and item.strip():
-            logger.warning("受保护名单里有非法 OCID，已忽略：…%s",
-                           item.strip()[-4:])
+        # P2：任一非法条目即判整表损坏，不再静默忽略——静默忽略会
+        # 把“名单里有一条坏数据”洗成“名单为空”，再经 bootstrap
+        # 开关放行成 super_admin。
+        if not is_valid_user_ocid(item):
+            logger.error(
+                "受保护管理员名单格式非法（%s：含非法 OCID 条目 …%s），"
+                "按损坏处理：管理员操作一律拒绝", resolved,
+                item.strip()[-4:] if isinstance(item, str) and item.strip()
+                else "????")
+            return frozenset(), LIST_STATUS_CORRUPT
+        ocids.add(item.strip())
     return frozenset(ocids), LIST_STATUS_PRESENT
 
 
@@ -208,6 +275,10 @@ def is_protected_list_bootstrap_allowed(path=None):
       1. 环境变量 MBOT_PROTECTED_ADMINS_BOOTSTRAP=1；
       2. 名单文件缺失（从未初始化），或存在但 ocids 为空；
       3. 名单文件不损坏（损坏时开关无效，fail-closed）。
+    P2（v2.29.2）：第 2 条的“存在但为空”只认格式完全合法且
+    ocids: [] 的文件——ocids 字段缺失/类型错误/含非法条目时
+    load_protected_admins_with_status 已判 CORRUPT，第 3 条拦住，
+    不会走到这里放行。
     名单文件一旦存在且非空，bootstrap 自动关闭（首次登记后即关）。
     本函数本身不记日志；调用它的授权函数在每次 bootstrap 判定
     时记一条审计日志（允许/拒绝都记）。
@@ -264,27 +335,50 @@ def save_protected_admin_ocids(ocids, path=None):
         except OSError:
             pass
         raise
-    try:
-        os.chmod(resolved, PROTECTED_ADMINS_FILE_MODE)
-    except OSError:
-        pass  # 文件已由 mkstemp+replace 落盘，chmod 失败只记不抛
+    # L3：chmod 0600 失败直接抛 OSError（与 atomic_write_json 看齐），
+    # 不静默吞掉——权限没收拢的名单一旦被别的进程读到就是泄露，
+    # 调用方必须知道。
+    os.chmod(resolved, PROTECTED_ADMINS_FILE_MODE)
     return frozenset(cleaned)
 
 
 def add_protected_admin_ocid(ocid, path=None):
-    """把一个 OCID 加进受保护名单（已存在时幂等），返回新名单。"""
+    """把一个 OCID 加进受保护名单（已存在时幂等），返回新名单。
+
+    H2（v2.29.2）：全程持 _locked() 跨进程锁，锁内一次读表定状态
+    （名单损坏时拒绝写盘，不拿损坏文件读出的空集覆盖全表——与
+    iam_roles.set_role 的 F2 同款 fail-closed）。
+    """
     if not is_valid_user_ocid(ocid):
         raise ValueError("只接受 OCI 用户 OCID（ocid1.user.… 形态）")
-    current = set(load_protected_admin_ocids(path))
-    current.add(ocid.strip())
-    return save_protected_admin_ocids(current, path)
+    with _locked(path):
+        current, status = load_protected_admins_with_status(path)
+        if status == LIST_STATUS_CORRUPT:
+            raise ValueError(
+                "受保护管理员名单文件已损坏，拒绝写入（直接改写会把"
+                "全表登记清空）；请检查服务端名单文件、修复或恢复"
+                "备份后再重试。")
+        current = set(current)
+        current.add(ocid.strip())
+        return save_protected_admin_ocids(current, path)
 
 
 def remove_protected_admin_ocid(ocid, path=None):
-    """把一个 OCID 移出受保护名单（不存在时幂等），返回新名单。"""
-    current = set(load_protected_admin_ocids(path))
-    current.discard((ocid or "").strip())
-    return save_protected_admin_ocids(current, path)
+    """把一个 OCID 移出受保护名单（不存在时幂等），返回新名单。
+
+    H2（v2.29.2）：全程持 _locked() 跨进程锁，锁内一次读表定状态；
+    名单损坏时拒绝写盘（同 add_protected_admin_ocid）。
+    """
+    with _locked(path):
+        current, status = load_protected_admins_with_status(path)
+        if status == LIST_STATUS_CORRUPT:
+            raise ValueError(
+                "受保护管理员名单文件已损坏，拒绝写入（直接改写会把"
+                "全表登记清空）；请检查服务端名单文件、修复或恢复"
+                "备份后再重试。")
+        current = set(current)
+        current.discard((ocid or "").strip())
+        return save_protected_admin_ocids(current, path)
 
 
 def is_protected_admin(ocid, protected_ocids=None, path=None):

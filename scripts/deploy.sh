@@ -62,16 +62,15 @@ REPO_URL="https://github.com/jimu2000/M_Bot.git"
 # or any dependency installed. 钉死版本（与 install.sh 同值）：安装 /
 # 升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个
 # commit）；tag 被移动或未钉死时拒绝，代码未运行、依赖未安装。
-# MBOT_PINNED_COMMIT is the real commit of the v2.29.0 tag (main head
-# 138aac6ed13d12317642f0ddd2470b83dd4a2a6b, verified via git ls-remote
-# 2026-11-30; H-01). MBOT_PINNED_COMMIT 已填 v2.29.0 tag 的真实 commit。
-# NOTE (H-01): TAG stays v2.29.0 even though the version bumps to
-# 2.29.1 — TAG and COMMIT must move together (see install.sh for the
-# full note); move both only after the v2.29.1 tag is cut.
-# WARNING (H-01): no v2.29.0 tag exists on GitHub yet, so installs and
-# upgrades fail closed until someone creates it pointing at this commit.
-MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.0}"
-MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-138aac6ed13d12317642f0ddd2470b83dd4a2a6b}"
+# MBOT_PINNED_COMMIT is the real commit of the v2.29.1 tag (main head
+# 65a64c3c4f68398174e75f7ed637c04b5aa175ac, verified via git ls-remote
+# 2026-11-30; H-01). MBOT_PINNED_COMMIT 已填 v2.29.1 tag 的真实 commit。
+# NOTE (H-01): TAG and COMMIT moved together to v2.29.1 on 2026-11-30
+# (v2.29.1 tag cut on GitHub, verified via git ls-remote pointing at
+# 65a64c3c4f68398174e75f7ed637c04b5aa175ac); never move one without the
+# other (see install.sh for the full note).
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.1}"
+MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-65a64c3c4f68398174e75f7ed637c04b5aa175ac}"
 # pip itself is pinned too (requirements.lock has no pip entry) and
 # hash-anchored in requirements-pip.lock (M1): install pip from that
 # file with --require-hashes before the dependency lockfile, never an
@@ -217,6 +216,16 @@ cmd_install() {
         (cd "$INSTALL_DIR" && git fetch origin --tags --quiet \
             && verify_pinned_head "$INSTALL_DIR") \
             || { echo "安装失败：签出的代码不是钉死的已发布版本 $MBOT_PINNED_TAG，已停止。"; exit 1; }
+    else
+        # H-2（v2.29.2）：安装目录已有 .git 时同样要校验——先拉 tags、
+        # 签出钉死的 tag 再校验，不符直接退出。以前这里整个分支被跳
+        # 过：预置一个 .git 目录（或重跑 install）就能让任意 commit
+        # 的代码上线，钉死完全失效。与 install.sh 的 install_code /
+        # update_code 同款做法。
+        (cd "$INSTALL_DIR" && git fetch origin --tags --quiet \
+            && git checkout -q "$MBOT_PINNED_TAG" \
+            && verify_pinned_head "$INSTALL_DIR") \
+            || { echo "安装失败：现有签出不是钉死的已发布版本 $MBOT_PINNED_TAG（tag/commit 校验不过），已停止。"; exit 1; }
     fi
     cd "$INSTALL_DIR"
     [ -f requirements.lock ] \
@@ -258,6 +267,36 @@ cmd_install() {
 }
 
 # ---------- 原子升级 ----------
+# Restore the pre-upgrade backup over the install dir (M-1, v2.29.2):
+# used by cmd_upgrade when pip install or the health check fails, and
+# by cmd_rollback. Only entries that exist in the backup are restored.
+# 从升级前备份恢复安装目录（M-1）：cmd_upgrade 里 pip 安装或健康检查
+# 失败时调用，cmd_rollback 也复用它；只恢复备份里有的条目。
+restore_backup() {
+    for entry in web oci tgbot clouds mcp_server.py requirements.txt requirements.lock requirements-pip.lock; do
+        if [ -e "$BACKUP_DIR/$entry" ]; then
+            rm -rf "$INSTALL_DIR/$entry"
+            cp -a "$BACKUP_DIR/$entry" "$INSTALL_DIR/$entry"
+        fi
+    done
+}
+
+# Roll back to the backup and restart the old version after a failed
+# upgrade step (M-1): restore files, start the service, report whether
+# the old version is back up. 升级某步失败后的回滚：恢复备份文件、启
+# 动旧版服务，并报告旧版是否已恢复。
+rollback_after_failure() {
+    local stage="$1"
+    echo "升级失败（$stage），正在从备份 $BACKUP_DIR 恢复旧版…"
+    restore_backup
+    systemctl start "$SERVICE_NAME" || true
+    sleep 3
+    if health_check; then
+        echo "已回滚到旧版并重启成功（备份：$BACKUP_DIR）。"
+    else
+        echo "ERROR：回滚后旧版健康检查仍失败，请人工检查（journalctl -u $SERVICE_NAME），备份在 $BACKUP_DIR。"
+    fi
+}
 # Atomic upgrade: download into a temp dir inside the install dir (same filesystem as the target, so mv is atomic and /tmp size limits are avoided) -> verify -> mv over; the upgrade lock prevents concurrency. 原子升级：下载到安装目录内的临时目录（与目标同文件系统，mv 才原子，避开 /tmp 空间不足）-> 校验 -> mv 覆盖；升级锁防并发。
 cmd_upgrade() {
     # Upgrade lock: failing to get the lock means another upgrade is running, so exit directly (flock is non-blocking). 升级锁：拿不到锁说明已有升级在进行，直接退出（flock 非阻塞）。
@@ -303,17 +342,35 @@ cmd_upgrade() {
         rm -rf "$INSTALL_DIR/$entry"
         mv "$tmp_dir/new/$entry" "$INSTALL_DIR/$entry"
     done
+    # L-2（v2.29.2）：升级路径也要先核对 pip 钉死版本（与 cmd_install
+    # 同款检查；新版 lockfile 里的 pip 不是 MBOT_PINNED_PIP 时停下、
+    # 回滚，不装任何依赖）。
+    if ! grep -q "^pip==$MBOT_PINNED_PIP[[:space:]]" "$INSTALL_DIR/requirements-pip.lock"; then
+        echo "升级失败：新版 requirements-pip.lock 里的 pip 版本不是 $MBOT_PINNED_PIP。"
+        rollback_after_failure "pip 钉死版本不一致"
+        exit 1
+    fi
     # pip itself first, hash-anchored (M1), then the dependency lockfile.
     # pip 自身先钉死（带哈希，M1），再装依赖 lockfile。
-    "$VENV_DIR/bin/pip" install --require-hashes -r "$INSTALL_DIR/requirements-pip.lock"
-    "$VENV_DIR/bin/pip" install --require-hashes -r "$INSTALL_DIR/requirements.lock"
+    # M-1（v2.29.2）：pip 安装失败时自动从备份恢复旧版并重启，不再
+    # 把服务停在原地等人手动 rollback（以前 set -e 下 pip 一失败脚
+    # 本直接退出：新代码已上盘、旧依赖未更新、服务停着）。
+    if ! "$VENV_DIR/bin/pip" install --require-hashes -r "$INSTALL_DIR/requirements-pip.lock"; then
+        rollback_after_failure "pip 钉死安装失败"
+        exit 1
+    fi
+    if ! "$VENV_DIR/bin/pip" install --require-hashes -r "$INSTALL_DIR/requirements.lock"; then
+        rollback_after_failure "pip 依赖安装失败"
+        exit 1
+    fi
     systemctl start "$SERVICE_NAME"
     sleep 3
     if health_check; then
         echo "升级成功。"
     else
-        echo "升级后健康检查失败，请检查日志（journalctl -u $SERVICE_NAME）"
-        echo "或执行 ./deploy.sh rollback 回滚。"
+        echo "升级后健康检查失败，正在自动回滚到旧版…"
+        systemctl stop "$SERVICE_NAME" || true
+        rollback_after_failure "升级后健康检查失败"
         exit 1
     fi
 }
@@ -326,10 +383,7 @@ cmd_rollback() {
     fi
     echo "回滚到备份版本（$BACKUP_DIR）…"
     systemctl stop "$SERVICE_NAME" || true
-    for entry in web oci tgbot clouds mcp_server.py requirements.txt requirements.lock requirements-pip.lock; do
-        rm -rf "$INSTALL_DIR/$entry"
-        cp -a "$BACKUP_DIR/$entry" "$INSTALL_DIR/$entry"
-    done
+    restore_backup
     systemctl start "$SERVICE_NAME"
     sleep 3
     health_check

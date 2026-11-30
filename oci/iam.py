@@ -195,7 +195,12 @@ def is_last_admin(cli, tenancy_id, user_id):
             "Administrators 组，已拒绝删除；请在 OCI 控制台核查组是否"
             "存在后再操作。")
     try:
-        members = cli.sdk_list_group_users(tenancy_id, group_id) or []
+        # ChatGPT 审计第 1 批（v2.29.2）：去掉 `or []`——SDK 返回 None
+        # 时绝不能转成空列表，否则下面的 isinstance 检查成死代码、
+        # 本函数会返回 False（不是最后管理员）放行删除。None / 非列表
+        # 一律由下面的 isinstance 分支抛 RuntimeError 拒绝；只有 OCI
+        # 明确返回空列表才认定无成员。
+        members = cli.sdk_list_group_users(tenancy_id, group_id)
     except Exception as exc:  # noqa: BLE001 - 查询失败即拒绝删除
         raise RuntimeError(
             "无法确认目标用户是否为最后一名管理员：查询 "
@@ -292,13 +297,13 @@ def add_user_to_group(cli, user_id, group_id, group_name=None,
 
     保护（P0）：
       - 目标用户是受保护账号时拒绝（任何组都不行）；
-      - 先按组 OCID 向 OCI 解析真实组名再授权（F1，v2.29.1）：
-        传入的 group_name 只作比对，与 OCI 真实组名不一致时直接
-        拒绝；授权与管理员组守卫一律用解析出的真实组名，不用传入名
-        （否则谎报 group_name 就能把 Administrators 组伪装成普通组
-        绕过 super_admin 限制）。没传 group_name 且给了 tenancy_id
-        时同样按组 OCID 查名字；两者都没给且名单非空时无法确认
-        目标组，为安全拒绝。
+      - 先按组 OCID 向 OCI 解析真实组名再授权（F1，v2.29.1；M1，
+        v2.29.2）：传入的 group_name 只作比对，与 OCI 真实组名不
+        一致时直接拒绝；授权与管理员组守卫一律用解析出的真实组名，
+        不用传入名（否则谎报 group_name 就能把 Administrators 组
+        伪装成普通组绕过 super_admin 限制）。tenancy_id 与 profile
+        都解析不出租户时组名确认不了，一律拒绝（不再退回传入名、
+        不再因保护名单为空就放行，与移出组同款 fail-closed）。
       - 统一授权 authorize_iam_action（动作 add_to_group）：
         只读与 Bot API 角色不能加组（任何组都不行）；目标组是
         Administrators 时只有超级管理员可以加人（防自我提权）。
@@ -306,7 +311,8 @@ def add_user_to_group(cli, user_id, group_id, group_name=None,
     # 组名必须先确认再授权：tenancy_id 可用时一律向 OCI 查真实组名，
     # 传入名只作比对（不一致时 _resolve_group_name 直接拒绝）；
     # tenancy_id 没给时按 profile 试着解析租户再查；仍查不到时
-    # 退回传入名（旧行为，调用方没给 tenancy 就没法核对）。
+    # 直接拒绝（M1，v2.29.2：不再退回传入名，调用方没给 tenancy
+    # 就没法核对，fail-closed）。
     resolved_name = _resolve_group_name(cli, tenancy_id, group_id,
                                         group_name)
     resolved_tenancy = tenancy_id
@@ -322,6 +328,15 @@ def add_user_to_group(cli, user_id, group_id, group_name=None,
         raise ValueError(
             "无法确认目标组（租户下找不到该组，或组列表查询失败），"
             "已拒绝加组。")
+    if resolved_name is None:
+        # M1（v2.29.2）：tenancy 与 profile 都解析不到、组名确认
+        # 不了时一律拒绝——删掉旧的“保护名单为空（bootstrap 态）时
+        # 直接放行调 OCI 加组”分支，与 remove_user_from_group 的
+        # 严格分支对齐。不知道目标组是不是 Administrators，就没法
+        # 在授权里卡 super_admin 限制。
+        raise ValueError(
+            "无法确认目标组（请传入 tenancy_id，或传入能解析出租户"
+            "的 profile），已拒绝加组。")
     _authorize_core(caller_ocid, ACTION_ADD_TO_GROUP, user_id, profile,
                     group_name=resolved_name,
                     is_admin_group=(resolved_name == ADMIN_GROUP_NAME),
@@ -348,15 +363,18 @@ def _resolve_group_name(cli, tenancy_id, group_id, group_name=None):
     （ValueError），绝不静默覆盖、也不拿传入名去做授权判定
     （否则传 group_id=Administrators OCID + group_name="Developers"
     就能把管理员组伪装成普通组，绕过 super_admin 限制）。
-    tenancy_id 不可用时无法向 OCI 核对，退回旧行为（用传入名；
-    没传则返回 None，由调用方 fail-closed）；组查不到 / 查询失败
-    时返回 None。
+    tenancy_id 不可用时无法向 OCI 核对，返回 None、由调用方
+    fail-closed（M1，v2.29.2：不再退回旧行为用传入名；传入的
+    group_name 绝不能作为授权判定的依据——谎报
+    group_name="Developers" + group_id=Administrators 的 OCID
+    就能把管理员组伪装成普通组，绕过 super_admin 限制）。
+    组查不到 / 查询失败时返回 None。
     """
     claimed = (group_name.strip()
                if isinstance(group_name, str) and group_name.strip()
                else None)
     if not tenancy_id:
-        return claimed
+        return None
     try:
         groups = cli.sdk_list_groups(tenancy_id) or []
     except Exception:  # noqa: BLE001 - 查不到组名时返回 None，调用方 fail-closed
@@ -467,7 +485,25 @@ def remove_user_from_group(cli, user_id, group_id, group_name=None,
                     protected_ocids=protected_ocids, roles=roles)
     _guard_target_not_protected(user_id, protected_ocids)
     if resolved_name == ADMIN_GROUP_NAME:
-        if caller_ocid and user_id == caller_ocid:
+        # ChatGPT 审计第 1 批（v2.29.2）：自己移出 Administrators
+        # 的保护不能依赖 caller_ocid 显式传入——旧代码
+        # `if caller_ocid and user_id == caller_ocid` 在
+        # caller_ocid=None 时直接跳过自查。核心层在这里统一解析
+        # 真实调用者 OCID（显式传入优先，否则按 profile 读 OCI
+        # 配置文件）；解析不到时直接拒绝移出（fail-closed），
+        # Web / Bot / 直接调用走同一保护。
+        effective_caller = (
+            caller_ocid.strip()
+            if isinstance(caller_ocid, str) and caller_ocid.strip()
+            else None)
+        if not effective_caller and profile:
+            effective_caller = get_profile_user_id(profile)
+        if not effective_caller:
+            raise ValueError(
+                "无法确认调用方身份，已拒绝把用户移出 Administrators "
+                "组：请传入 caller_ocid，或传入能解析出调用方身份的 "
+                "profile，否则无法确认是不是在移出自己。")
+        if user_id == effective_caller:
             raise ValueError(
                 "不能把自己移出 Administrators 组（移出后当前账号立刻"
                 "失去管理员权限）；请去 OCI 控制台操作，或换一个管理员"
@@ -557,7 +593,12 @@ def delete_group(cli, tenancy_id, group_id, caller_ocid=None,
             "Administrators 组不能在 M_Bot 里删除（它是租户的内置管理"
             "员组）；请去 OCI 控制台操作。")
     try:
-        members = cli.sdk_list_group_users(tenancy_id, group_id) or []
+        # ChatGPT 审计第 1 批（v2.29.2）：同 is_last_admin，去掉
+        # `or []`——SDK 返回 None 时绝不能转成空列表，否则下面的
+        # isinstance 检查成死代码、本函数会认为组为空继续删。
+        # None / 非列表一律由下面的 isinstance 分支抛 RuntimeError
+        # 拒绝；只有 OCI 明确返回空列表才认定组为空。
+        members = cli.sdk_list_group_users(tenancy_id, group_id)
     except Exception as exc:  # noqa: BLE001 - 查不到成员时拒绝删除
         raise RuntimeError(
             "无法确认该组是否还有成员（查询组成员失败），已拒绝删除；"
@@ -607,6 +648,7 @@ def create_user_in_admin_group(cli, tenancy_id, name, email,
         else:
             add_user_to_group(cli, user_id, group_id,
                               group_name=ADMIN_GROUP_NAME,
+                              tenancy_id=tenancy_id,
                               caller_ocid=caller_ocid,
                               protected_ocids=protected_ocids)
     except Exception as exc:  # noqa: BLE001 - 加组失败不回滚用户
@@ -1141,6 +1183,7 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
         # group_name 已在函数入口处拒绝过 Administrators，这里透传
         # 组名，让 add_user_to_group 的管理员组守卫能直接判定。
         add_user_to_group(cli, user_id, group_id, group_name=group_name,
+                          tenancy_id=tenancy_id,
                           caller_ocid=caller_ocid,
                           protected_ocids=protected_ocids)
         membership_added = True
@@ -1408,6 +1451,7 @@ def create_low_privilege_user(cli, tenancy_id, name, email,
                          "created": created, "statements": statements})
         add_user_to_group(cli, user_id, group_id,
                           group_name=billing_group_name,
+                          tenancy_id=tenancy_id,
                           caller_ocid=caller_ocid,
                           protected_ocids=protected_ocids)
     if allow_manage_users:
@@ -1422,6 +1466,7 @@ def create_low_privilege_user(cli, tenancy_id, name, email,
                          "created": created, "statements": statements})
         add_user_to_group(cli, user_id, group_id,
                           group_name=user_manager_group_name,
+                          tenancy_id=tenancy_id,
                           caller_ocid=caller_ocid,
                           protected_ocids=protected_ocids)
     # 顺手登记角色：管用户 -> iam_admin；只读账单 -> readonly。

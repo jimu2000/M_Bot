@@ -61,7 +61,11 @@ OCID_RE = re.compile(r"ocid1\.[A-Za-z0-9]+\.[A-Za-z0-9._-]{10,}")
 OCID_FAKE_WORDS = ("demo", "test", "example", "xxxx", "custom", "fake",
                    "sample", "placeholder", "going")
 IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
-EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+EMAIL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# 邮箱本地部分必须以字母数字开头（M-6，v2.29.2）：以前本地部分
+# 允许以 + 开头，--git-history 的 diff 行 "+@router.post(...)"
+# 里 "+" 被当成本地部分、"router.post" 被当成域名，装饰器行全被
+# 报成邮箱（数百行噪声，埋掉了真实命中）。
 # 邮箱占位域名 / 非真实收件域名。
 EMAIL_FAKE_DOMAINS = ("example.com", "example.org", "example.net",
                       "openssh.com")
@@ -270,7 +274,17 @@ def scan_git_history(root):
         if line.startswith("COMMIT:"):
             commit = line.split(":", 1)[1][:12]
             continue
-        for kind, value in check_line(line):
+        # M-6（v2.29.2）：历史扫描先去掉 diff 行首标记再匹配——
+        # diff 元数据行（diff/index/---/+++/@@）直接跳过，内容行的
+        # 行首 + / - 剥掉一个再扫（否则 "+" 会被邮箱正则的本地部分
+        # 吃掉，@router.post、@contextlib.contextmanager 这类装饰器
+        # 行全被报成邮箱）。剥掉标记不影响真实命中：真邮箱/真凭据
+        # 本身不含行首标记。
+        if line.startswith(("diff --git ", "index ", "--- ", "+++ ",
+                            "@@ ")):
+            continue
+        scan_line = line[1:] if line[:1] in ("+", "-") else line
+        for kind, value in check_line(scan_line):
             if kind == "私钥头" and not check_key_body(lines, i - 1):
                 continue  # 只有头、没有真密钥体的测试夹具/代码字符串
             print(f"git-history:{commit}:{i}: [{kind}] {value}")

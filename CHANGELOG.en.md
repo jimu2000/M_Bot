@@ -114,6 +114,9 @@ Three audit groups (Web panel, Telegram bot + config/secret storage, repo leakag
 - L6 (the bot sends the root password once in plaintext in the Telegram private chat at creation) remains a product-design choice; only the wording was changed.
 - zjg.136137.xyz's HSTS max-age=0 was not investigated in this round (root cause pending, to be dispatched separately).
 
+### Task page fix (reported by the user, found before pushing)
+- **Task page failed to load (fixed)**: rendering a non-empty task list threw `t is not a function` and the whole task page failed to load. Root cause: in `web/static/js/tasks.js` `render()`, the `tasks.map(function (t) {...})` callback parameter `t` shadowed the outer i18n function `t()`, so `t("common.cancel")` / `t("tasks.delete")` called the task object as a function. Fix: renamed the callback parameter to `task` and the property accesses with it; an empty list never reached that code, which is why the page looked fine before.
+
 ### Tests
 - 189 new tests: Web + IAM core group 87 (`tests/test_audit_20261130_group_web_iam_2292.py`), supply-chain group 57 (`tests/test_audit_20261130_supply_chain_2292.py`), bot group 45 (`tests/test_audit_20261130_group_bot_2292.py`).
 - Full suite on the .160 test copy: Ran 4374 tests, OK (log `/tmp/full-run-2292c.log`; 4372 + 2 = 4374).

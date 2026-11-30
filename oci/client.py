@@ -29,6 +29,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
@@ -329,6 +330,39 @@ def read_oci_config_profiles(path=None):
     return profiles
 
 
+# 使用时复核缓存（M-5，v2.29.2）：代理地址 -> (是否通过, 下次复核时间)。
+# 复核要查 DNS，get_oci_proxy 每次 OCI 调用都走这里，不能每次都查；
+# 同一地址 60 秒内只复核一次——配置文件被改（地址串变了）立即复核，
+# 同一地址的 DNS 慢速翻转也在 60 秒窗口内被下一次复核抓到。
+_PROXY_RECHECK_CACHE = {}
+_PROXY_RECHECK_TTL = 60.0
+
+
+def _proxy_use_time_ok(proxy):
+    """使用时复核代理地址（M-5，v2.29.2）：与保存时同款规则
+    （allow_loopback=True——本机代理是合法用法，fail_closed=True——
+    解析失败即拒绝）。以前代理只在保存时和面板启动时校验一次：
+    配置文件启动后被改、或域名之后解析到内网时，使用时无人复核
+    （OCI 代理一旦生效会替面板访问 OCI，与 Bark 的发送前复核不
+    对称）。同一地址 60 秒内只复核一次（见 _PROXY_RECHECK_CACHE），
+    其余时间走缓存，不给每次 OCI 调用加 DNS 查询。web.security
+    不可用时退回 True（只做结构校验；保存时与启动时的校验仍在）。
+    """
+    now = time.monotonic()
+    cached = _PROXY_RECHECK_CACHE.get(proxy)
+    if cached is not None and cached[1] > now:
+        return cached[0]
+    try:
+        from web.security import is_blocked_private_url
+    except Exception:  # noqa: BLE001 - web 包不可用时退回结构校验
+        return True
+    blocked, _reason = is_blocked_private_url(
+        proxy, allow_loopback=True, fail_closed=True)
+    ok = not blocked
+    _PROXY_RECHECK_CACHE[proxy] = (ok, now + _PROXY_RECHECK_TTL)
+    return ok
+
+
 def get_oci_proxy(proxy_file=None):
     """解析当前生效的 OCI 代理地址；未配置返回 None。
 
@@ -336,6 +370,52 @@ def get_oci_proxy(proxy_file=None):
     配置文件不存在 / 损坏 / proxy 为空时返回 None（不代理）。
     地址不带允许的协议前缀、host/port 结构非法、或携带 userinfo
     （账号密码）时返回 None（不把非法值传给子进程）。
+    启动校验拒绝过的代理（validate_effective_oci_proxy 记进
+    _REJECTED_PROXIES，L4，v2.29.2）也返回 None / 回落到文件代理，
+    每次使用时还会经 _proxy_use_time_ok 复核（M-5，v2.29.2；同一
+    地址 60 秒内只复核一次，其余时间走缓存）。
+    绝不把已判定指向内网段的代理再传给子进程。
+    """
+    proxy = (os.environ.get("MBOT_OCI_PROXY") or "").strip()
+    if proxy:
+        ok, _reason = validate_proxy_url(proxy)
+        if not ok:
+            return None
+        if proxy not in _REJECTED_PROXIES and _proxy_use_time_ok(proxy):
+            return proxy
+        # 环境变量里的代理已被启动校验拒绝：当作未设置，回落到文件代理。
+    path = proxy_file or PROXY_FILE
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    proxy = (data.get("proxy") or "").strip()
+    if not proxy:
+        return None
+    ok, _reason = validate_proxy_url(proxy)
+    if not ok or proxy in _REJECTED_PROXIES \
+            or not _proxy_use_time_ok(proxy):
+        return None
+    return proxy
+
+
+# 启动校验拒绝过的代理地址（精确字符串，L4，v2.29.2）：get_oci_proxy
+# 遇见即跳过，绝不再把该代理传给 OCI CLI 子进程。
+_REJECTED_PROXIES = set()
+
+
+def _raw_effective_proxy(proxy_file=None):
+    """读当前生效的代理地址（原始值，不过滤）。
+
+    与 get_oci_proxy 同样的优先级（环境变量 > 配置文件）与结构
+    校验，但不经过 _REJECTED_PROXIES 与 _proxy_use_time_ok——供
+    启动校验 validate_effective_oci_proxy 用：启动校验要看到“被
+    拒绝的那个代理是谁”才能记 error 日志；直接调 get_oci_proxy
+    的话，被 M-5 使用时复核挡掉的代理根本不会出现，启动校验就
+    成了空操作。
     """
     proxy = (os.environ.get("MBOT_OCI_PROXY") or "").strip()
     if proxy:
@@ -356,6 +436,42 @@ def get_oci_proxy(proxy_file=None):
     return proxy if ok else None
 
 
+def validate_effective_oci_proxy(proxy_file=None):
+    """启动时对当前生效的代理跑一次 SSRF 校验（L4，v2.29.2）。
+
+    面板保存的代理会校验（web/routes/settings.set_proxy，
+    fail_closed=True），但环境变量里的代理优先级更高且从不校验、
+    可指向内网段。本函数在面板启动时（web/app._lifespan）调一次，
+    对生效代理（无论环境变量还是配置文件来源）跑同样的校验：
+    规则与保存时一致（is_blocked_private_url，allow_loopback=True
+    ——本机回环代理是合法用法，fail_closed=True——域名解析失败
+    即拒绝）。
+
+    返回 (ok, proxy, reason)：未配置代理时 ok=True、proxy=None。
+    校验不通过时记 error 日志，并把该代理地址记进 _REJECTED_PROXIES，
+    之后 get_oci_proxy / proxy_env 一律不再返回它（拒绝使用代理，
+    面板继续以无代理/文件代理运行，不拒绝启动）。
+    注意：本函数只在启动时跑一次——每次解析都做 DNS 查询太贵，
+    且启动后改配置文件的保存路径本来就有校验；每次使用时的复核
+    由 M-5 的 _proxy_use_time_ok 做（60 秒缓存）。启动校验的意义
+    是早报错（error 日志）+ 永久记录拒绝（_REJECTED_PROXIES，
+    之后 get_oci_proxy 连复核都不用再跑就直接跳过该代理）。
+    """
+    from web.security import is_blocked_private_url
+
+    proxy = _raw_effective_proxy(proxy_file=proxy_file)
+    if not proxy:
+        return True, None, ""
+    blocked, reason = is_blocked_private_url(
+        proxy, allow_loopback=True, fail_closed=True)
+    if blocked:
+        logger.error("启动代理校验：生效的 OCI 代理 %s 被拒绝（%s），"
+                     "已拒绝使用该代理", proxy, reason)
+        _REJECTED_PROXIES.add(proxy)
+        return False, proxy, reason
+    return True, proxy, ""
+
+
 def proxy_env(proxy=None, proxy_file=None):
     """返回 OCI CLI 子进程要追加的代理环境变量 dict（未配置时为空）。
 
@@ -369,7 +485,7 @@ def proxy_env(proxy=None, proxy_file=None):
         proxy = get_oci_proxy(proxy_file=proxy_file)
     elif proxy:
         ok, _reason = validate_proxy_url(proxy)
-        if not ok:
+        if not ok or not _proxy_use_time_ok(proxy):
             return {}
     if not proxy:
         return {}

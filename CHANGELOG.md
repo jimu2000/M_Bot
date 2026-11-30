@@ -114,6 +114,9 @@
 - L6（Bot 在创建时把 root 密码明文发一次到 Telegram 私聊）仍是产品设计选择，只改了措辞，未改行为。
 - zjg.136137.xyz 的 HSTS max-age=0 未在本轮查（根因待查，另行分派）。
 
+### 任务管理页修复（用户上报，推送前发现）
+- **任务管理页加载失败（已修）**：任务列表非空时渲染报 `t is not a function`，整个任务管理页加载失败。根因是 `web/static/js/tasks.js` 的 `render()` 里 `tasks.map(function (t) {...})` 的回调参数 `t` 遮住了外层的翻译函数 `t()`，行里调 `t("common.cancel")` / `t("tasks.delete")` 时把任务对象当函数调。修法：回调参数改名 `task`，相关属性访问同步改名；空列表时走不到这段，所以之前看着正常。
+
 ### 测试
 - 新增 189 个测试：Web + IAM 核心组 87 个（`tests/test_audit_20261130_group_web_iam_2292.py`）、供应链组 57 个（`tests/test_audit_20261130_supply_chain_2292.py`）、Bot 组 45 个（`tests/test_audit_20261130_group_bot_2292.py`）。
 - .160 测试副本全量：Ran 4374 tests，OK（日志 `/tmp/full-run-2292c.log`；4372 + 2 = 4374）。
