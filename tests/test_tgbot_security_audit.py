@@ -719,8 +719,12 @@ class TestPresetsSeparation(unittest.TestCase):
         import json as _json
 
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(root, "tgbot",
-                              "presets.json")) as f:
+        presets_path = os.path.join(root, "tgbot", "presets.json")
+        if not os.path.exists(presets_path):
+            # presets.json 是部署数据（.gitignore，不进仓库）：
+            # fresh clone 里没有，跳过而不是报错。
+            self.skipTest("tgbot/presets.json 不存在（部署数据，未进仓库）")
+        with open(presets_path) as f:
             prod = _json.load(f)
         # The 4 production entries (deduped 2026-01-06) must be present;
         # no entry may carry a root password. (Other test files may

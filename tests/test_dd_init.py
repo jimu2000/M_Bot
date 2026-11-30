@@ -547,7 +547,7 @@ class TestRunDdInit(unittest.TestCase):
                 "203.0.113.4", "pw", "#!/bin/bash\necho x\n",
                 instance_name="AMD_2026-01-03",
                 ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                          "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                          "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                           " test-key-1"],
                 on_event=lambda t, m: (events.append(t),
                                        messages.append(m)))
@@ -563,7 +563,7 @@ class TestAddSshKeys(unittest.TestCase):
     """add_ssh_keys：DD 后把公钥补回 authorized_keys。"""
 
     KEY1 = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-            "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa test-key-1")
+            "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa test-key-1")
     KEY2 = ("ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCtestkeydata"
             "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa test-key-2")
 

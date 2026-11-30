@@ -9,6 +9,32 @@
 
 ## [Unreleased]
 
+## [2.31.2] - 2026-11-30
+
+本版是纯修补版（修订号 +1，无新功能）：ChatGPT 与 Gemini 两轮外部审计（审 v2.30.0）的已核实发现修补。
+
+- **C-14（高）DNS 删除接口 record_id=".." 可穿越成删除整个 Cloudflare Zone**：路由层与 CloudflareClient 的 _request 层双重校验，ID 只认 32 位小写十六进制，全部路径拼接收敛到 _safe_path；回归覆盖 ..、../..、%2e%2e、%252e%252e、斜杠、反斜杠。
+- **C-20（高，条件性）Telegram 一键登录链接 Host 劫持**：删掉 request.base_url 回落，PANEL_URL 为空或非 https 时拒绝发码（503），启动时空 PANEL_URL 打醒目告警；链接改 URL fragment（/login#token=...），token 不再进查询串与 nginx access_log；install.sh 加 default_server，未知 Host 直接 return 444。生产已确认安全（.160 的 MBOT_PANEL_URL 仍在），本次是代码侧加固。
+- **C-07（中）SFTP 上传目标符号链接绕过**：直接上传与分块完成在 open 前 lstat 目标文件，符号链接拒绝写入。
+- **C-08（低）超限上传删旧文件**：打开前预判总大小，超限直接 413、不 open，旧文件不被截断。
+- **C-13（中）XFF 首条目信任致 IP 伪造**：应用层取 XFF 最后一条；install.sh 三个面板 vhost 的 XFF/X-Real-IP 改只发 $remote_addr，并加 real_ip（Cloudflare 官方网段 + CF-Connecting-IP），删掉原样抄 CF-Connecting-IP 的 map。
+- **C-11（中）install.sh cf_api() 凭据进 curl 命令行**：改 0600 临时 --config 文件传 header，用完即删。
+- **C-16（中）+ G-02（低）add_ssh_keys**：严格公钥格式校验 + shlex.quote 代 repr() + grep -Fq 修 marker 误判；_validate_plan_ssh_keys_file 改逐行校验。
+- **C-21（中）Telegram 发码限流竞态**：原子化 reserve_send()（查+预留同一 BEGIN IMMEDIATE 事务），发送失败释放预留。
+- **C-22（中）rkhunter 有警告仍更新基线**：有警告/失败时跳过 --propupd，需 MBOT_RKHUNTER_FORCE_PROPUPD=1 显式确认。
+- **C-02（中，部分属实）低权 Policy 黑名单**：补 manage identity-providers / api-keys / auth-tokens / customer-secret-keys，检查前空白归一化；旧语句合并改白名单制（只保留预期语句与 read/inspect 类动词，另保留 manage usage-budgets 账单合法扩展）；manage users 只在账单策略上下文禁，用户管理策略的预期授予保留（是否继续创建带 manage-users 的低权用户仍待用户定夺）。
+- **C-15（高条件性，部分属实）DD 首次连接 TOFU**：pin 下的指纹写进 DD 完成通知供事后比对，不暂停自动化。
+- **C-18（低）dd_init 被吞的传输异常记 warning 日志**。
+- **C-23（低）TelegramCodeStore / MagicLoginStore 加 MAX_STORED 上限与过期清理**（仿照 captcha）。
+- **C-24（低）vps_security_guard 基线扩展到 unit 文件 + drop-in 哈希与 ExecStart/ExecStartPre**；顺带修好 check_persistence 的前置 bug（diff 取 unit 名用了 $1 恒为 ">"，新增服务从未被真正检查）。
+- **C-01 / C-19 / C-25（低）三处原始异常回显改固定文案 + 服务端日志**（另含 tgbot/cf_config.py 的 SSH 失败原文与机器人端同一外泄口）。
+- **C-05 / C-06 / C-04（低）MCP 加固**：method 类型校验、_redact 补 IPv6 正则、非字典返回拒绝。
+- **C-09（低）known_hosts 读—改—写加 flock；C-10（低）WS 票据惰性清理过期条目**。
+- **C-12 / G-01 pin 仍为 v2.29.1（未动）**：GitHub 上 v2.30.0/v2.31.0/v2.31.1 的 tag 均不存在（git ls-remote 只见 v2.29.0/v2.29.1），建 tag 需用户另行批准，本次不移动 pin。
+- 删掉仓库根目录误提交的 test_v200_web.py 旧副本（与 tests/ 下的重复，且会破坏 fresh clone 的 unittest discover）。
+- 补上从未推送到 GitHub 的 docs/bot-security-boundaries.md 与 web/static/favicon.png；修好脱敏同步打坏的 3 处日期断言（test_boot_form / test_sdk_reads / test_boot_backup，输入用 2026-01-01 使同步成为 no-op）；创建默认值测试不再用共享的 /nonexistent/plans.json（活发现会把真实配置写进去污染断言），改走各测试临时目录并打掉自动识别；presets.json 缺失时跳过（部署数据，不进仓库）。
+- 误报 C-03、C-17 与有意设计 C-27、观察项 C-26 不修。
+
 ## [2.31.1] - 2026-11-30
 
 本版是纯修补版（修订号 +1，无新功能）：补上前端缺失的主机密钥指纹确认流程，串行控制台首次连接不再死在“未知主机密钥”上。

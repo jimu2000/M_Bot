@@ -32,6 +32,7 @@ Cloudflare 客户端约定（clouds/cloudflare.py，另一工人并行编写）�
 
 from typing import Literal, Optional
 import logging
+import re
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -114,6 +115,26 @@ _CF_MESSAGE = {
     "not_found": "DNS 记录或 Zone 不存在",
     "rate_limit": "Cloudflare 请求过于频繁，请稍后再试",
 }
+
+
+# Cloudflare ID format (C-14): Zone / DNS record IDs are 32 lowercase
+# hex chars. The route layer rejects anything else with 400 before the
+# client is even called; the client (clouds/cloudflare.py) validates
+# again via _safe_path + the _request path allowlist. Cloudflare ID
+# 格式（C-14）：Zone / DNS 记录 ID 均为 32 位小写十六进制，路由层先
+# 拦一道（400），客户端 _safe_path 与 _request 路径白名单再拦一道。
+_CF_ID_RE = re.compile(r"^[0-9a-f]{32}$")
+
+
+def _is_valid_cf_id(value):
+    """True only for a 32-char lowercase hex Cloudflare ID."""
+    return isinstance(value, str) and bool(_CF_ID_RE.fullmatch(value))
+
+
+def _invalid_cf_id_response():
+    """Fixed 400 for a malformed Zone / record ID (never echoes the
+    offending value — it may carry traversal / encoded payloads)."""
+    return error_response("无效的 Zone 或记录 ID", status_code=400)
 
 
 class DnsRecordBody(BaseModel):
@@ -275,8 +296,9 @@ def extract_credentials(body: ExtractBody,
     try:
         cli = get_oci_client(body.profile, body.region)
         public_ip = get_public_ip(cli, body.instance_id)
-    except Exception as exc:  # noqa: BLE001 - OCI 异常统一转 502
-        return error_response(f"查不到该实例的公网 IP：{exc}",
+    except Exception:  # noqa: BLE001 - OCI 异常统一转 502，原文只记日志
+        logger.exception("提取凭据：查询实例公网 IP 失败")
+        return error_response("查不到该实例的公网 IP，请稍后再试",
                               status_code=502)
     if not public_ip:
         return error_response("该实例没有公网 IP", status_code=400)
@@ -286,7 +308,10 @@ def extract_credentials(body: ExtractBody,
                               status_code=502)
     api_key, email, error = extract_cf_from_host(host)
     if error:
-        return error_response(f"提取失败：{error}", status_code=502)
+        # extract_cf_from_host 的 error 文本可能含 SSH 主机/端口等
+        # paramiko 原始细节，只记服务端日志，不返回给前端（C-19）。
+        logger.warning("提取凭据失败：%s", error)
+        return error_response("提取凭据失败，请稍后再试", status_code=502)
     ok, zones_total, _err = validate_and_save("", api_key, email)
     if not ok:
         return error_response("提取到的凭据校验没通过（可能已失效），没有保存",
@@ -311,9 +336,13 @@ def list_records(zone_id: str,
                  name: Optional[str] = Query(default=None),
                  username: str = Depends(get_current_user)):
     """某 Zone 的 DNS 记录列表（可选按 type / name 过滤）。"""
+    if not _is_valid_cf_id(zone_id):
+        return _invalid_cf_id_response()
     try:
         records = _get_client().list_dns_records(zone_id, type=type,
                                                  name=name)
+    except ValueError:
+        return _invalid_cf_id_response()
     except CloudflareError as exc:
         return _cf_error_response(exc)
     ip_to_instance = _bound_instance_by_ip()
@@ -333,10 +362,14 @@ def create_record(zone_id: str,
                   body: DnsRecordBody,
                   username: str = Depends(get_current_user)):
     """创建一条 DNS 记录。"""
+    if not _is_valid_cf_id(zone_id):
+        return _invalid_cf_id_response()
     try:
         record = _get_client().create_dns_record(
             zone_id, body.type, body.name, body.content,
             proxied=body.proxied, ttl=body.ttl)
+    except ValueError:
+        return _invalid_cf_id_response()
     except CloudflareError as exc:
         return _cf_error_response(exc)
     return {"ok": True, "zone_id": zone_id, "record": record}
@@ -348,10 +381,14 @@ def update_record(zone_id: str,
                   body: DnsRecordBody,
                   username: str = Depends(get_current_user)):
     """更新一条 DNS 记录。"""
+    if not _is_valid_cf_id(zone_id) or not _is_valid_cf_id(record_id):
+        return _invalid_cf_id_response()
     try:
         record = _get_client().update_dns_record(
             zone_id, record_id, body.type, body.name, body.content,
             proxied=body.proxied, ttl=body.ttl)
+    except ValueError:
+        return _invalid_cf_id_response()
     except CloudflareError as exc:
         return _cf_error_response(exc)
     return {"ok": True, "zone_id": zone_id, "record": record}
@@ -362,8 +399,12 @@ def delete_record(zone_id: str,
                   record_id: str,
                   username: str = Depends(get_current_user)):
     """删除一条 DNS 记录。"""
+    if not _is_valid_cf_id(zone_id) or not _is_valid_cf_id(record_id):
+        return _invalid_cf_id_response()
     try:
         _get_client().delete_dns_record(zone_id, record_id)
+    except ValueError:
+        return _invalid_cf_id_response()
     except CloudflareError as exc:
         return _cf_error_response(exc)
     return {"ok": True, "zone_id": zone_id, "record_id": record_id,
@@ -376,8 +417,12 @@ def set_proxied(zone_id: str,
                 body: ProxiedBody,
                 username: str = Depends(get_current_user)):
     """切换一条记录的 Cloudflare 代理状态。"""
+    if not _is_valid_cf_id(zone_id) or not _is_valid_cf_id(record_id):
+        return _invalid_cf_id_response()
     try:
         record = _get_client().set_proxied(zone_id, record_id, body.proxied)
+    except ValueError:
+        return _invalid_cf_id_response()
     except CloudflareError as exc:
         return _cf_error_response(exc)
     return {"ok": True, "zone_id": zone_id, "record": record}

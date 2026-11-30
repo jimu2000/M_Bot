@@ -24,8 +24,8 @@ from clouds.cloudflare import (API_BASE_URL, CloudflareClient,
 FAKE_TOKEN = "fake-token-xxxxxxxx"
 FAKE_KEY = "fake-key-xxxxxxxx"
 FAKE_EMAIL = "user@example.com"
-FAKE_ZONE_ID = "zone-id-123"
-FAKE_RECORD_ID = "record-id-456"
+FAKE_ZONE_ID = "0123456789abcdef0123456789abcdef"
+FAKE_RECORD_ID = "fedcba9876543210fedcba9876543210"
 
 
 def _ok(result, total_pages=1, page=1):
@@ -165,7 +165,7 @@ class TestAuth(unittest.TestCase):
 class TestListZones(unittest.TestCase):
     def test_success_parse(self):
         def handler(request):
-            return httpx.Response(200, json=_ok([_zone(), _zone("zone-id-789",
+            return httpx.Response(200, json=_ok([_zone(), _zone("abcdef0123456789abcdef0123456789",
                                                                 "example.org")]))
 
         zones = _make_client(handler).list_zones()
@@ -187,7 +187,7 @@ class TestListZones(unittest.TestCase):
             if page == 1:
                 return httpx.Response(200, json=_ok([_zone()], total_pages=2,
                                                     page=1))
-            return httpx.Response(200, json=_ok([_zone("zone-id-789",
+            return httpx.Response(200, json=_ok([_zone("abcdef0123456789abcdef0123456789",
                                                        "example.org")],
                                                 total_pages=2, page=2))
 
@@ -247,7 +247,7 @@ class TestListDnsRecords(unittest.TestCase):
                 return httpx.Response(200, json=_ok([_record()], total_pages=2,
                                                     page=1))
             return httpx.Response(
-                200, json=_ok([_record("record-id-789", "api.example.com",
+                200, json=_ok([_record("00112233445566778899aabbccddeeff", "api.example.com",
                                        "203.0.113.20")],
                               total_pages=2, page=2))
 

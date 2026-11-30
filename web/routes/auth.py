@@ -7,7 +7,12 @@
   - GET /api/auth/captcha：取图形验证码（未开启时返回 {enabled: false}）。
   - POST /api/auth/telegram/send-code：发 Telegram 登录验证码
     （60 秒冷却，同一 IP 冷却期内返回 429）。消息里同时带一条
-    一键登录链接（/login?token=...，点开即登录，一次性、5 分钟过期）。
+    一键登录链接（/login#token=...，点开即登录，一次性、5 分钟
+    过期；token 放 URL fragment，不进查询串、不进 nginx access
+    log）。链接地址只用配置的 MBOT_PANEL_URL（须为 https）：
+    未配置或不是合法 https 地址时直接拒绝发码，不回落到请求
+    Host（C-20a）。发码前先原子化预留冷却与频控额度（C-21），
+    发送失败释放预留。
     Bark 已配置且开启时，验证码与链接同步推一条加密 Bark（双通道，
     Bark 失败不影响登录）。
   - POST /api/auth/telegram/verify：验 Telegram 验证码，正确则建立会话。
@@ -26,8 +31,10 @@
 验证码（图形 / Telegram）一律一次性、5 分钟过期，绝不写日志。
 """
 
+import logging
 import os
 import tempfile
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
@@ -56,6 +63,8 @@ from web.telegram_notify import send_to_allowed_users
 from tgbot.bark import send_bark
 
 router = APIRouter()
+
+logger = logging.getLogger(__name__)
 
 # New password strength: at least 8 chars, containing both letters and digits. 新密码强度要求：至少 8 位，且同时包含字母与数字。
 MIN_PASSWORD_LENGTH = 8
@@ -320,6 +329,23 @@ def _client_key(request):
     return get_client_ip(request)
 
 
+def _configured_panel_base_url():
+    """一键登录链接用的面板公网地址（C-20a）。
+
+    只认配置的 MBOT_PANEL_URL，且须为合法 https 地址；返回去掉
+    末尾斜杠的地址，未配置或不合法返回 None。绝不回落到请求
+    Host——请求 Host 是调用方完全可控的，用它拼登录链接等于把
+    一次性登录 token 送到攻击者手里。
+    """
+    raw = (config.PANEL_URL or "").strip().rstrip("/")
+    if not raw:
+        return None
+    parsed = urlparse(raw)
+    if parsed.scheme != "https" or not parsed.netloc:
+        return None
+    return raw
+
+
 def _push_bark_login_code(code, base_url, magic_token):
     """登录码同步推一条加密 Bark（双通道，尽力而为）。
 
@@ -329,8 +355,9 @@ def _push_bark_login_code(code, base_url, magic_token):
     点通知直接打开一键登录链接（Bark 的 url 字段）。iOS 的
     验证码自动填充能从 Bark 通知里抓码（实测键盘显示"来自 Bark"），
     但时灵时不灵，点通知登录是最稳的零输入路径。
+    C-20c：链接用 /login#token=...（fragment），token 不进查询串。
     """
-    login_url = f"{base_url}/login?token={magic_token}"
+    login_url = f"{base_url}/login#token={magic_token}"
     try:
         send_bark(
             "M_Bot 面板登录",
@@ -345,47 +372,70 @@ def _push_bark_login_code(code, base_url, magic_token):
 def telegram_send_code(request: Request):
     """发 Telegram 登录验证码：6 位数字码经 Bot API 发给白名单用户。
 
-    同一客户端 60 秒内只能发一次（冷却期内返回 429 +
-    retry_after_seconds）。机器人未配置（无 Token 或白名单为空）时
-    返回 503。验证码本身绝不返回给前端、不写日志。
+    C-20a：链接地址只用配置的 MBOT_PANEL_URL（合法 https）；未
+    配置或不合法时直接拒绝发码（503），不发码、不发 Telegram
+    消息、不生成验证码与 token，绝不回落到请求 Host。
+    C-21：发码前先原子化预留（reserve_send，在同一个 BEGIN
+    IMMEDIATE 事务里查冷却 + 查小时/日限流 + 预留），同一客户端
+    60 秒内只能发一次（冷却期内返回 429 + retry_after_seconds），
+    小时/日超限同样 429。机器人未配置（无 Token 或白名单为空）
+    时返回 503。验证码本身绝不返回给前端、不写日志。
+    发送失败（发给 0 人或发送调用抛异常）时作废本次验证码与
+    token 并释放预留（不进冷却、不占额度，用户可立即重试）。
     """
     client_key = _client_key(request)
-    can_send, remaining = TELEGRAM_CODES.can_send(client_key)
-    if not can_send:
+    # C-20a：PANEL_URL 是唯一可信的链接地址；未配置/不合法时拒绝，
+    # 且放在预留之前——拒绝不消耗任何冷却与频控额度。
+    base_url = _configured_panel_base_url()
+    if base_url is None:
+        return error_response(
+            "一键登录链接未配置：请在面板服务器上配置 "
+            "MBOT_PANEL_URL（https 地址）后再发码",
+            status_code=503)
+    # C-21：先原子化预留，再生成码、再发送；查与记之间不再隔着
+    # 一次 Telegram API 调用，并发请求无法同时读到旧状态。
+    reserved, remaining, scope = TELEGRAM_CODES.reserve_send(client_key)
+    if not reserved:
+        if scope == "cooldown":
+            return JSONResponse(
+                status_code=429,
+                content={"ok": False,
+                         "error": f"发送太频繁，请 {remaining} 秒后再试",
+                         "retry_after_seconds": remaining})
+        # M14（2026-01-07 第五份审计）：60 秒冷却之外再加每小时/每天
+        # 上限，超限返回 429 且不发任何 Telegram/Bark 消息（防未登录
+        # 者用发码轰炸白名单用户的 Telegram 与 Bark）。
         return JSONResponse(
             status_code=429,
             content={"ok": False,
-                     "error": f"发送太频繁，请 {remaining} 秒后再试",
+                     "error": f"今日发送次数已达上限，请 {remaining} 秒后再试",
                      "retry_after_seconds": remaining})
-    # M14（2026-01-07 第五份审计）：60 秒冷却之外再加每小时/每天
-    # 上限，超限返回 429 且不发任何 Telegram/Bark 消息（防未登录
-    # 者用发码轰炸白名单用户的 Telegram 与 Bark）。
-    allowed, retry_after, _scope = TELEGRAM_CODES.check_send_limit(
-        client_key)
-    if not allowed:
-        return JSONResponse(
-            status_code=429,
-            content={"ok": False,
-                     "error": f"今日发送次数已达上限，请 {retry_after} 秒后再试",
-                     "retry_after_seconds": retry_after})
     code_id, code = TELEGRAM_CODES.create()
     magic_token = MAGIC_LOGIN_TOKENS.create()
-    # One-click login link address: prefer the configured public address, otherwise build it from the request's own Host (a reverse proxy must pass Host through; opening the link logs in, with the same force as the code). 一键登录链接地址：优先用配置的公网地址，否则用请求自身的 Host 拼（反代需透传 Host；链接点开即登录，与验证码同等效力）。
-    base_url = config.PANEL_URL or str(request.base_url).rstrip("/")
-    sent = send_to_allowed_users(
-        f"【M_Bot 面板登录】验证码：{code}，5 分钟内有效，"
-        f"请勿告诉他人。如非本人操作请忽略。\n"
-        f"点这里直接登录：{base_url}/login?token={magic_token}")
-    if sent <= 0:
-        # Send failure: void this code and link (no cooldown; the user can retry immediately). 发送失败：作废这条码与链接（不进冷却，用户可立即重试）。
+    try:
+        sent = send_to_allowed_users(
+            f"【M_Bot 面板登录】验证码：{code}，5 分钟内有效，"
+            f"请勿告诉他人。如非本人操作请忽略。\n"
+            f"点这里直接登录：{base_url}/login#token={magic_token}")
+    except Exception:
+        # 发送调用本身抛异常：同样作废本次码与链接、释放预留，
+        # 再原样上抛（与旧行为一致，返回 500）。
         TELEGRAM_CODES.revoke(code_id)
         MAGIC_LOGIN_TOKENS.revoke(magic_token)
+        TELEGRAM_CODES.release_send(client_key)
+        raise
+    if sent <= 0:
+        # Send failure: void this code and link and release the
+        # reservation (no cooldown, no quota consumed; the user can
+        # retry immediately). 发送失败：作废这条码与链接并释放预留
+        # （不进冷却、不占额度，用户可立即重试）。
+        TELEGRAM_CODES.revoke(code_id)
+        MAGIC_LOGIN_TOKENS.revoke(magic_token)
+        TELEGRAM_CODES.release_send(client_key)
         return error_response(
             "Telegram 机器人未配置或发送失败：请检查面板服务器的 "
             "MBOT_TELEGRAM_TOKEN 与 MBOT_ALLOWED_USERS",
             status_code=503)
-    TELEGRAM_CODES.mark_sent(client_key)
-    TELEGRAM_CODES.record_send(client_key)
     # Dual channel: when Bark is configured and enabled, push one message in sync (with the code and the one-click login link). 双通道：Bark 已配置且开启时同步推一条（含验证码与一键登录链接）。
     _push_bark_login_code(code, base_url, magic_token)
     return {"ok": True, "codeId": code_id,
@@ -515,8 +565,12 @@ def change_password(body: ChangePasswordBody, request: Request,
     new_hash = hash_password(body.new_password)
     try:
         update_password_hash_in_env_file(new_hash)
-    except OSError as exc:
-        return error_response(f"写入 env 文件失败：{exc}", status_code=500)
+    except OSError:
+        # C-25：异常原文只进服务端日志，不返回给前端（原文可含
+        # env 文件路径与权限细节）。
+        logger.exception("改密码写入 env 文件失败")
+        return error_response("写入 env 文件失败，请检查面板服务器"
+                              "权限与磁盘空间", status_code=500)
     SESSIONS.bump_password_version()
     SESSIONS.revoke_user(username)
     REAUTH.clear(request.cookies.get(config.SESSION_COOKIE)

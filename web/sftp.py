@@ -154,6 +154,69 @@ def _recheck_real_path(sftp: paramiko.SFTPClient, home: str,
     return _resolve_real_path(sftp, home, safe_path)
 
 
+def _reject_target_symlink(sftp: paramiko.SFTPClient, home: str,
+                           safe_path: str) -> None:
+    """C-07：上传前检查目标文件本身是不是符号链接。
+
+    _resolve_parent / _recheck_real_path 只校验父目录，目标本身是
+    指向家目录外的符号链接时 sftp.open(..., "wb") 会跟随链接写到
+    家目录外。lstat 不跟随链接：目标是符号链接就直接拒绝写入
+    （PermissionError，调用方转 403），不论链接指向家目录内外——
+    写路径上宁可偏严，家目录内的链接目标仍可通过下载/读取访问；
+    目标不存在（errno 2）时放行（新建文件）。其余 OSError 原样上抛。
+    紧贴 open 前调用，把检查与使用之间的窗口压到最小（残留窗口
+    与 _recheck_real_path 相同，见模块 docstring）。
+    """
+    try:
+        attr = sftp.lstat(safe_path)
+    except OSError as exc:
+        if exc.errno in (2, None):
+            # Target does not exist yet: a new file, nothing to reject.
+            # errno None: paramiko raises bare OSError("Failure") when the
+            # server answers generic SSH_FX_FAILURE instead of NO_SUCH_FILE
+            # (the loopback test server does this); proceeding to open is
+            # safe there — open reports the real error if the file truly
+            # cannot be created. 目标不存在：新建文件，放行。
+            return
+        raise
+    mode = getattr(attr, "st_mode", None)
+    if isinstance(mode, int) and stat.S_ISLNK(mode):
+        raise PermissionError("目标文件是符号链接，拒绝写入")
+
+
+def _seekable_upload_size(upload_file: UploadFile) -> Optional[int]:
+    """返回上传流的总字节数；流不可 seek 时返回 None。
+
+    Starlette 把 UploadFile.file 存为 SpooledTemporaryFile（可 seek），
+    正常上传都能预判大小；返回 None 时调用方走原有的流式超限分支。
+    无论成功与否都把流指针复位到开头，不影响后续读取。
+    """
+    stream = getattr(upload_file, "file", None)
+    if stream is None:
+        return None
+    try:
+        stream.seek(0, os.SEEK_END)
+        size = stream.tell()
+        stream.seek(0)
+    except Exception:
+        try:
+            stream.seek(0)
+        except Exception:
+            pass
+        return None
+    return size
+
+
+def _remote_exists(sftp: paramiko.SFTPClient, safe_path: str) -> bool:
+    """目标远端文件是否存在（stat 跟随链接；调用前目标符号链接
+    已由 _reject_target_symlink 排除，这里只区分存在与不存在）。"""
+    try:
+        sftp.stat(safe_path)
+    except (OSError, paramiko.SSHException):
+        return False
+    return True
+
+
 def _is_text_file(filename: str) -> bool:
     """按扩展名判断是否可在线编辑：无扩展名或在白名单里。"""
     _, ext = posixpath.splitext(filename)
@@ -418,6 +481,7 @@ def api_sftp_upload(session_id: str, path: Optional[str] = None,
     safe_path = posixpath.join(safe_dir, filename)
     if not _is_within(home, safe_path):
         raise HTTPException(status_code=400, detail="路径超出家目录范围")
+    existed = False  # C-08：目标事前是否存在（流式超限兜底分支只删新建文件）。
     try:
         # The target directory itself may be a symlink escaping home; resolve the real path and re-check. 目标目录本身可能是跳出 home 的符号链接，解析真实路径复核。
         safe_path = _resolve_parent(sftp, home, safe_path)
@@ -425,7 +489,18 @@ def api_sftp_upload(session_id: str, path: Optional[str] = None,
         safe_path = posixpath.join(
             _recheck_real_path(sftp, home, posixpath.dirname(safe_path)),
             posixpath.basename(safe_path))
+        # C-07：目标文件本身也可能是跳出 home 的符号链接，open 前 lstat 拒写。
+        _reject_target_symlink(sftp, home, safe_path)
+        # C-08：先预判总大小再 open——超限直接 413，绝不截断事前已存在的原文件。
+        upload_size = _seekable_upload_size(file)
+        if upload_size is not None and upload_size > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"文件超过上传上限（{MAX_UPLOAD_BYTES // 1024 // 1024}MB）")
+        existed = _remote_exists(sftp, safe_path)
         remote_file = sftp.open(safe_path, "wb")
+    except HTTPException:
+        raise
     except (OSError, paramiko.SSHException, PermissionError) as exc:
         raise _sftp_error(exc, "上传")
     written = 0
@@ -441,15 +516,17 @@ def api_sftp_upload(session_id: str, path: Optional[str] = None,
                     detail=f"文件超过上传上限（{MAX_UPLOAD_BYTES // 1024 // 1024}MB）")
             remote_file.write(chunk)
     except HTTPException:
-        # Over the limit: delete the half-written remote file, leaving no residue. 超限：删掉已写了一半的远端文件，不留残留。
+        # Over the limit on a non-seekable stream (the pre-check above could not run):
+        # only delete a file this upload created; a pre-existing file must survive. 流不可 seek、预判没跑起来时的兜底：只删本次新建的文件，事前已存在的文件不删。
         try:
             remote_file.close()
         except Exception:
             pass
-        try:
-            sftp.remove(safe_path)
-        except Exception:
-            pass
+        if not existed:
+            try:
+                sftp.remove(safe_path)
+            except Exception:
+                pass
         raise
     except (OSError, paramiko.SSHException) as exc:
         try:
@@ -885,6 +962,8 @@ def api_sftp_upload_complete(session_id: str,
         safe_path = posixpath.join(
             _recheck_real_path(sftp, home, posixpath.dirname(safe_path)),
             posixpath.basename(safe_path))
+        # C-07：目标文件本身也可能是跳出 home 的符号链接，open 前 lstat 拒写。
+        _reject_target_symlink(sftp, home, safe_path)
         remote_file = sftp.open(safe_path, "wb")
     except (OSError, paramiko.SSHException, PermissionError) as exc:
         raise _sftp_error(exc, "上传")

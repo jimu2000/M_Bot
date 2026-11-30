@@ -246,10 +246,13 @@ def sanitize_error_text(text):
 def get_client_ip(request, trusted_proxies=None):
     """取客户端真实 IP。
 
-    只有直连 IP 在可信反代列表里时才信 X-Forwarded-For 的首个值，
-    否则一律用 request.client.host（默认只信本机反代 127.0.0.1/::1，
-    见 web/config.py TRUSTED_PROXIES）。XFF 可被任意客户端伪造，
-    不加限制地信任等于让调用方自己报 IP。
+    只有直连 IP 在可信反代列表里时才信 X-Forwarded-For，否则一律
+    用 request.client.host（默认只信本机反代 127.0.0.1/::1，见
+    web/config.py TRUSTED_PROXIES）。取 XFF 的最后一条，而不是首条：
+    首条是客户端自己填的，任意客户端都能伪造；最后一条是由最近的
+    可信反代追加的、即它看到的上一跳地址，伪造的首条目不再被采信
+    （C-13）。nginx 层已把 XFF 改写为仅 $remote_addr（见 install.sh
+    的 real_ip 配置），正常情况下 XFF 只有一条，本处是纵深防御。
     """
     if trusted_proxies is None:
         try:
@@ -265,9 +268,10 @@ def get_client_ip(request, trusted_proxies=None):
         forwarded = ""
         if request is not None:
             forwarded = (request.headers.get("x-forwarded-for") or "")
-        first = forwarded.split(",")[0].strip()
-        if first:
-            return first
+        parts = [part.strip() for part in forwarded.split(",")]
+        parts = [part for part in parts if part]
+        if parts:
+            return parts[-1]
     return direct
 
 

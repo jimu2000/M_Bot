@@ -870,10 +870,45 @@ NGINX_HTTP_MAPS='    # map 哈希桶：正则较长，默认 64 字节桶会溢�
     map_hash_bucket_size 128;
     map_hash_max_size 512;
 
-    map $http_cf_connecting_ip $clientRealIp {
-        ""      $remote_addr;
-        default $http_cf_connecting_ip;
-    }
+    # Real client IP (C-13): only a Cloudflare edge IP may vouch for the
+    # client address, and only through the real_ip module. CF-Connecting-IP
+    # is sent by Cloudflare, but a client talking to us directly can send
+    # any CF-Connecting-IP value it likes, so the raw header must NEVER be
+    # copied into X-Forwarded-For / X-Real-IP (the old map here did exactly
+    # that, and the app then trusted the forged first XFF entry). The
+    # ranges below are the published Cloudflare edge ranges
+    # (https://www.cloudflare.com/ips-v4 and /ips-v6, verified 2026-01-07;
+    # they change very rarely): behind CF, $remote_addr becomes the real
+    # client IP; on a direct connection $remote_addr stays the direct peer
+    # (production is DNS-only, no CF proxy in front). The proxy locations
+    # then forward exactly $remote_addr, so a forged XFF entry never
+    # reaches the app. 真实客户端 IP（C-13）：只有 Cloudflare 边缘节点
+    # 才能证明客户端地址，且只能走 real_ip 模块。直连客户端也能伪造
+    # CF-Connecting-IP 头，所以绝不能把该头原样抄进 XFF / X-Real-IP
+    #（旧 map 就是这么做的）。下面是 Cloudflare 官方公布的边缘网段。
+    set_real_ip_from 173.245.48.0/20;
+    set_real_ip_from 103.21.244.0/22;
+    set_real_ip_from 103.22.200.0/22;
+    set_real_ip_from 103.31.4.0/22;
+    set_real_ip_from 141.101.64.0/18;
+    set_real_ip_from 108.162.192.0/18;
+    set_real_ip_from 190.93.240.0/20;
+    set_real_ip_from 188.114.96.0/20;
+    set_real_ip_from 197.234.240.0/22;
+    set_real_ip_from 198.41.128.0/17;
+    set_real_ip_from 162.158.0.0/15;
+    set_real_ip_from 104.16.0.0/13;
+    set_real_ip_from 104.24.0.0/14;
+    set_real_ip_from 172.64.0.0/13;
+    set_real_ip_from 131.0.72.0/22;
+    set_real_ip_from 2400:cb00::/32;
+    set_real_ip_from 2606:4700::/32;
+    set_real_ip_from 2803:f800::/32;
+    set_real_ip_from 2405:b500::/32;
+    set_real_ip_from 2405:8100::/32;
+    set_real_ip_from 2a06:98c0::/29;
+    set_real_ip_from 2c0f:f248::/32;
+    real_ip_header CF-Connecting-IP;
 
     # Malicious-crawler filter (scanners only; generic library UAs like python/libwww/java are NOT blocked, so user scripts calling the panel API keep working). 恶意爬虫甄别（只拦扫描器；python/libwww/java 等通用库 UA 不拦，以免挡住用户用脚本调面板 API）。
     map $http_user_agent $is_bad_bot {
@@ -900,6 +935,49 @@ pick_panel_port() {
     else
         echo "$PANEL_PORT"
     fi
+}
+
+# Default server: drop requests whose Host matches no panel vhost (C-20b).
+# Without an explicit default, nginx routes any unknown Host to the panel
+# server and the app builds Telegram login links from the attacker-supplied
+# Host (C-20). Callers must emit this block FIRST in $NGINX_CONF (before
+# the panel server) so nginx picks it as the default for the port.
+# $1 = panel HTTPS port, $2 = cert fullchain, $3 = cert key. An ssl
+# listener needs a cert even just to return 444. With no arguments only
+# the port-80 block is emitted (ACME-only config, no HTTPS server).
+# NOTE: the self-signed vhost deliberately gets NO default block here:
+# its server_name _ accepts any Host by design (IP access has no known
+# hostname), so an ssl default would drop every request including legit
+# IP access; and it must not add a port-80 listener either, because the
+# self-signed path is also the fallback when port 80 is held by another
+# service (binding 80 would fail nginx startup).
+# NOTE for the live config: if another conf file already defines a
+# default_server on the same port, nginx fails to start with "duplicate
+# default server" — remove the other one first.
+nginx_default_server_block() {
+    local https_port="${1:-}" crt="${2:-}" key="${3:-}"
+    if [ -n "$https_port" ]; then
+        cat <<EOF
+# Default server (C-20b): unknown Host -> drop the connection (444).
+server {
+    listen ${https_port} ssl default_server;
+    listen [::]:${https_port} ssl default_server;
+    server_name _;
+    ssl_certificate ${crt};
+    ssl_certificate_key ${key};
+    ssl_protocols TLSv1.2 TLSv1.3;
+    return 444;
+}
+EOF
+    fi
+    cat <<EOF
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    return 444;
+}
+EOF
 }
 
 write_nginx_selfsigned() {
@@ -937,8 +1015,8 @@ ${NGINX_BAD_BOT_GUARD}
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$clientRealIp;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$remote_addr;
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
@@ -1082,20 +1160,42 @@ load_cf_credentials() {
 # Failure only returns 1; the caller warns and continues (cert issuance then fails and falls back to self-signed; install is not interrupted). 失败只返回 1，调用方警告后继续（发证会失败并回落自签，不中断安装）。
 cf_api() {
     # $1 method, $2 path, $3 JSON body (optional). Prints the response body on success. $1 方法，$2 路径，$3 JSON body（可空）。成功打印 response body。
+    # Credentials NEVER go on the curl command line (C-11): argv is visible
+    # to every local user via /proc/<pid>/cmdline while curl runs. They go
+    # into an unpredictable 0600 temp --config file instead, which is
+    # removed on every exit path (success, curl failure, mktemp failure).
+    # 凭据绝不上 curl 命令行（C-11）：curl 运行期间，任何本地用户都
+    # 能从 /proc/<pid>/cmdline 读到命令行参数。改走不可预测路径的
+    # 0600 临时 --config 文件，成功、curl 失败、建文件失败都会删掉。
     local method="$1" path="$2" body="${3:-}"
-    local auth=()
+    local cfg
+    cfg="$(mktemp)" || return 1
+    chmod 600 "$cfg" || { rm -f "$cfg"; return 1; }
+    # A quote or newline in a credential would break out of the config
+    # line and inject another curl directive: refuse instead of writing
+    # it. Real CF tokens/keys/emails never contain those characters.
+    # 凭据里带引号或换行会跳出 config 行、注入别的 curl 指令：直接
+    # 拒绝写入。真实的 CF Token/Key/邮箱不会含这些字符。
+    case "${CF_API_TOKEN:-}${CF_EMAIL:-}${CF_API_KEY:-}" in
+        *\"* | *$'\n'*) rm -f "$cfg"; return 1 ;;
+    esac
     if [ -n "${CF_API_TOKEN:-}" ]; then
-        auth=(-H "Authorization: Bearer $CF_API_TOKEN")
+        printf 'header = "Authorization: Bearer %s"\n' "$CF_API_TOKEN" > "$cfg"
     else
-        auth=(-H "X-Auth-Email: $CF_EMAIL" -H "X-Auth-Key: $CF_API_KEY")
+        printf 'header = "X-Auth-Email: %s"\nheader = "X-Auth-Key: %s"\n' \
+            "$CF_EMAIL" "$CF_API_KEY" > "$cfg"
     fi
+    local resp
     if [ -n "$body" ]; then
-        curl -s -m 20 -X "$method" "https://api.cloudflare.com/client/v4$path" \
-            "${auth[@]}" -H "Content-Type: application/json" -d "$body" 2>/dev/null
+        resp="$(curl -s -m 20 -X "$method" --config "$cfg" \
+            "https://api.cloudflare.com/client/v4$path" \
+            -H "Content-Type: application/json" -d "$body" 2>/dev/null)"
     else
-        curl -s -m 20 -X "$method" "https://api.cloudflare.com/client/v4$path" \
-            "${auth[@]}" 2>/dev/null
+        resp="$(curl -s -m 20 -X "$method" --config "$cfg" \
+            "https://api.cloudflare.com/client/v4$path" 2>/dev/null)"
     fi
+    rm -f "$cfg"
+    printf '%s' "$resp"
 }
 
 public_ip() {
@@ -1323,6 +1423,7 @@ write_nginx_acme_vhost() {
     mkdir -p "$ACME_WEBROOT/.well-known/acme-challenge"
     cat > "$NGINX_CONF" <<EOF
 # M_Bot panel reverse proxy (generated by install.sh, ACME validation in progress). M_Bot 面板反代（install.sh 生成，ACME 验证中）。
+$(nginx_default_server_block)
 server {
     listen 80;
     listen [::]:80;
@@ -1353,6 +1454,7 @@ write_nginx_lego_ip() {
     cat > "$NGINX_CONF" <<EOF
 # M_Bot panel reverse proxy (generated by install.sh, Let's Encrypt IP cert, ${ip}). M_Bot 面板反代（install.sh 生成，Let's Encrypt IP 证书，${ip}）。
 ${NGINX_HTTP_MAPS}
+$(nginx_default_server_block "$port" "$crt" "$key")
 server {
     listen 80;
     listen [::]:80;
@@ -1387,8 +1489,8 @@ ${NGINX_BAD_BOT_GUARD}
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$clientRealIp;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$remote_addr;
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
@@ -1428,6 +1530,7 @@ write_nginx_domain_https() {
     cat > "$NGINX_CONF" <<EOF
 # M_Bot panel reverse proxy (generated by install.sh, Let's Encrypt, domain ${domain}). M_Bot 面板反代（install.sh 生成，Let's Encrypt，域名 ${domain}）。
 ${NGINX_HTTP_MAPS}
+$(nginx_default_server_block "$port" "$crt" "$key")
 server {
     listen ${port} ssl;
     listen [::]:${port} ssl;
@@ -1448,8 +1551,8 @@ ${NGINX_BAD_BOT_GUARD}
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$clientRealIp;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$remote_addr;
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;

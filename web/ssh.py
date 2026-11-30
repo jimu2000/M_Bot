@@ -308,12 +308,21 @@ _WS_TICKETS_LOCK = threading.Lock()
 
 
 def create_ws_ticket(username):
-    """发一张 WebSocket 一次性票据，返回票据字符串。"""
+    """发一张 WebSocket 一次性票据，返回票据字符串。
+
+    C-10（2026-01-07 审计跟进）：发新票据时顺手惰性清理已过期条目，
+    否则过期未消费的票据会在 _WS_TICKETS 里无限堆积。
+    """
     ticket = secrets.token_urlsafe(24)
+    now = time.time()
     with _WS_TICKETS_LOCK:
+        expired = [t for t, rec in _WS_TICKETS.items()
+                   if rec.get("expires", 0) <= now]
+        for t in expired:
+            del _WS_TICKETS[t]
         _WS_TICKETS[ticket] = {
             "username": username,
-            "expires": time.time() + WS_TICKET_TTL_SECONDS,
+            "expires": now + WS_TICKET_TTL_SECONDS,
         }
     return ticket
 
@@ -588,6 +597,29 @@ def _known_host_key_name(host, port):
     return host if port == 22 else f"[{host}]:{port}"
 
 
+def _known_hosts_lock_path():
+    """known_hosts 的跨进程锁文件（与 known_hosts 同目录）。"""
+    return KNOWN_HOSTS_PATH.parent / "known_hosts.lock"
+
+
+@contextmanager
+def _known_hosts_locked():
+    """跨进程文件锁（flock）：保护 known_hosts 的读-改-写。
+
+    C-09（2026-01-07 审计跟进）：与 _pending_host_keys_locked 同一
+    模式；两 worker 同时确认两个不同主机时，后写者不再覆盖前写者
+    的追加（此前无锁会丢信任记录）。
+    """
+    lock_path = _known_hosts_lock_path()
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "a+", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+
 def _write_known_host(host, port, key, replace=False):
     """把一条主机密钥写进 known_hosts（原子写盘，0600）。
 
@@ -597,47 +629,50 @@ def _write_known_host(host, port, key, replace=False):
     旧 open() 默认权限 0644），改 tempfile.mkstemp（随机名、建出来
     就是 0600）；chmod 在 os.replace 之前做，chmod 失败抛错、不静默
     吞掉——失败时临时文件删掉、原 known_hosts 原样不动。
+    C-09：读—改—写全程包进 flock（_known_hosts_locked），跨进程
+    并发确认不再丢记录。
     """
     name = _known_host_key_name(host, port)
     line = (f"{name} {key.get_name()} "
             f"{base64.b64encode(key.asbytes()).decode('ascii')}\n")
     KNOWN_HOSTS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    existing = []
-    if KNOWN_HOSTS_PATH.exists():
-        # P3（v2.29.2）：读取失败直接抛错、禁止覆盖——旧代码 except
-        # OSError 后按空列表继续写盘，确认一台新主机密钥会把其他
-        # 主机的信任记录整个覆盖（只丢信任记录、不自动信任新主机，
-        # 之后连旧主机要重新走首次确认）。只有文件不存在才从空列表
-        # 开始；解码失败（ValueError）同样抛错。
+    with _known_hosts_locked():
+        existing = []
+        if KNOWN_HOSTS_PATH.exists():
+            # P3（v2.29.2）：读取失败直接抛错、禁止覆盖——旧代码 except
+            # OSError 后按空列表继续写盘，确认一台新主机密钥会把其他
+            # 主机的信任记录整个覆盖（只丢信任记录、不自动信任新主机，
+            # 之后连旧主机要重新走首次确认）。只有文件不存在才从空列表
+            # 开始；解码失败（ValueError）同样抛错。
+            try:
+                existing = KNOWN_HOSTS_PATH.read_text(
+                    encoding="utf-8").splitlines(keepends=True)
+            except (OSError, ValueError) as exc:
+                raise OSError(
+                    "known_hosts 读取失败，已拒绝写盘（避免覆盖原有信任"
+                    f"记录）：{exc}") from exc
+        if any(l.split(" ", 1)[0] == name for l in existing if l.strip()):
+            if not replace:
+                return False
+            existing = [l for l in existing
+                        if not (l.strip() and l.split(" ", 1)[0] == name)]
+        existing.append(line)
+        fd, tmp_path = tempfile.mkstemp(dir=str(KNOWN_HOSTS_PATH.parent),
+                                        prefix=".known-hosts-")
         try:
-            existing = KNOWN_HOSTS_PATH.read_text(
-                encoding="utf-8").splitlines(keepends=True)
-        except (OSError, ValueError) as exc:
-            raise OSError(
-                "known_hosts 读取失败，已拒绝写盘（避免覆盖原有信任"
-                f"记录）：{exc}") from exc
-    if any(l.split(" ", 1)[0] == name for l in existing if l.strip()):
-        if not replace:
-            return False
-        existing = [l for l in existing
-                    if not (l.strip() and l.split(" ", 1)[0] == name)]
-    existing.append(line)
-    fd, tmp_path = tempfile.mkstemp(dir=str(KNOWN_HOSTS_PATH.parent),
-                                    prefix=".known-hosts-")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.writelines(existing)
-        # chmod 在 replace 之前：临时文件即使已是 0600 也显式再收一次，
-        # 失败直接抛错（调用方不得静默吞掉）；成功后才原子替换。
-        os.chmod(tmp_path, 0o600)
-        os.replace(tmp_path, str(KNOWN_HOSTS_PATH))
-    except BaseException:
-        try:
-            os.unlink(tmp_path)
-        except OSError:
-            pass
-        raise
-    os.chmod(KNOWN_HOSTS_PATH, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.writelines(existing)
+            # chmod 在 replace 之前：临时文件即使已是 0600 也显式再收一次，
+            # 失败直接抛错（调用方不得静默吞掉）；成功后才原子替换。
+            os.chmod(tmp_path, 0o600)
+            os.replace(tmp_path, str(KNOWN_HOSTS_PATH))
+        except BaseException:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
+        os.chmod(KNOWN_HOSTS_PATH, 0o600)
     return True
 
 

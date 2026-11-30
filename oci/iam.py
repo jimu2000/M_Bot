@@ -22,6 +22,7 @@ import datetime
 import logging
 import os
 import json
+import re
 import subprocess
 import tempfile
 
@@ -1256,14 +1257,54 @@ LOW_PRIV_USER_MANAGER_GROUP_NAME = "MBOT_User_Managers"
 LOW_PRIV_BILLING_POLICY_NAME = "MBOT_Billing_Read_Policy"
 LOW_PRIV_USER_MANAGER_POLICY_NAME = "MBOT_User_Manager_Policy"
 # 低权 Policy 里绝不允许出现的语句片段（提权向量），建组/建策略时校验。
+# C-02（2026-01-07 审计跟进）：补 manage identity-providers（可加 IdP
+# 并映射到 Administrators，等于接管租户）与 manage api-keys /
+# auth-tokens / customer-secret-keys（凭据创建原语，拿 API Key 就能
+# 直接调 OCI API 冒充他人）及其中划线/空格两种写法。
+# 注意 "manage users" 不在这里：它是用户管理策略的预期授予（见
+# user_manager_policy_statements），只在账单策略上下文里才禁
+# （BILLING_POLICY_EXTRA_FORBIDDEN_FRAGMENTS）。
 FORBIDDEN_LOW_PRIV_STATEMENT_FRAGMENTS = (
     "manage all-resources",
     "manage policies",
     "manage groups",
     "manage dynamic-groups",
     "manage compartments",
+    "manage identity-providers",
+    "manage identity providers",
+    "manage api-keys",
+    "manage api keys",
+    "manage auth-tokens",
+    "manage auth tokens",
+    "manage customer-secret-keys",
+    "manage customer secret keys",
     "Administrators",
 )
+
+# 账单策略（MBOT_Billing_Read_Policy）里额外禁用的片段：该策略本意
+# 只有 read usage-report，若旧语句里被人预先写入 manage users，
+# 合并后低权账单用户会获得用户管理权。只在账单策略上下文生效，
+# 用户管理策略自身的预期语句不受影响。
+BILLING_POLICY_EXTRA_FORBIDDEN_FRAGMENTS = (
+    "manage users",
+)
+
+# 低权 Policy 白名单制合并（C-02，2026-01-07 审计跟进）：旧语句只保留
+# 预期语句与 read/inspect 类动词；其余一律丢弃并告警（不静默继承）。
+# 例外：manage usage-budgets 是本模块 docstring 明确记载的账单策略
+# 合法手工扩展（预算告警，账单范畴、无提权），同样保留。
+_LOW_PRIV_READ_INSPECT_RE = re.compile(
+    r"^allow\s+group\s+\S+\s+to\s+(read|inspect)\b")
+_LOW_PRIV_USAGE_BUDGETS_RE = re.compile(
+    r"^allow\s+group\s+\S+\s+to\s+manage\s+usage-budgets\b")
+
+
+def _normalize_policy_statement(statement):
+    """Policy 语句归一化：小写 + 连续空白（含多空格/制表符）压成一格。
+
+    不归一化时 "manage   groups"、"manage\\tgroups" 会绕过子串匹配。
+    """
+    return re.sub(r"\s+", " ", statement.lower())
 
 
 def billing_read_policy_statements(group_name):
@@ -1315,20 +1356,26 @@ def _ensure_low_priv_group(cli, tenancy_id, group_name):
     return group_id, True
 
 
-def _check_policy_statements_forbidden(statements, context="Policy"):
+def _check_policy_statements_forbidden(statements, context="Policy",
+                                       extra_fragments=()):
     """校验一批 Policy 语句不含提权片段（M3，2026-01-07 审计跟进）。
 
     新语句与已存在策略的旧语句都要过同一关：命中禁令片段时
     拒绝并记告警（ValueError），不静默删、不悄悄继承。无害的旧
     语句（如用户在控制台合法加的读账单语句）不在禁令里，不受
     影响，原样保留合并。
+    C-02：检查前先做空白归一化，"manage   groups"、"manage\\tgroups"
+    不再绕过；extra_fragments 是上下文相关的附加禁令（如账单策略
+    里的 "manage users"，用户管理策略自身的预期授予不受影响）。
     """
+    forbidden = tuple(FORBIDDEN_LOW_PRIV_STATEMENT_FRAGMENTS) + tuple(
+        extra_fragments or ())
     for statement in statements or []:
         if not isinstance(statement, str):
             continue
-        lowered = statement.lower()
-        for fragment in FORBIDDEN_LOW_PRIV_STATEMENT_FRAGMENTS:
-            if fragment.lower() in lowered:
+        normalized = _normalize_policy_statement(statement)
+        for fragment in forbidden:
+            if fragment.lower() in normalized:
                 logger.warning(
                     "拒绝复用/写入含提权语句的 Policy（%s）：命中禁令片段 %s",
                     context, fragment)
@@ -1336,13 +1383,48 @@ def _check_policy_statements_forbidden(statements, context="Policy"):
                     "%s 不允许包含提权语句：%s" % (context, fragment))
 
 
-def _ensure_low_priv_policy(cli, tenancy_id, policy_name, statements):
+def _filter_low_priv_old_statements(old_statements, expected_statements):
+    """白名单制过滤低权 Policy 的旧语句（C-02，2026-01-07 审计跟进）。
+
+    只保留预期语句与 read/inspect 类动词（另加 docstring 记载的
+    合法手工扩展 manage usage-budgets），其余旧语句一律丢弃并记
+    告警——黑名单漏掉的权限不再原样继承。返回保留下来的旧语句。
+    """
+    expected = set(expected_statements or [])
+    kept, dropped = [], []
+    for statement in old_statements or []:
+        if not isinstance(statement, str):
+            dropped.append(statement)
+            continue
+        normalized = _normalize_policy_statement(statement.strip())
+        if (statement in expected
+                or _LOW_PRIV_READ_INSPECT_RE.match(normalized)
+                or _LOW_PRIV_USAGE_BUDGETS_RE.match(normalized)):
+            kept.append(statement)
+        else:
+            dropped.append(statement)
+    if dropped:
+        logger.warning(
+            "低权 Policy 合并：丢弃 %d 条不在白名单内的旧语句：%s",
+            len(dropped), dropped)
+    return kept
+
+
+def _ensure_low_priv_policy(cli, tenancy_id, policy_name, statements,
+                            forbid_manage_users=False):
     """策略不存在就创建，存在就只补齐缺失语句；返回 (created, merged)。
 
     M3：已存在策略的旧语句合并前同样校验禁令片段，命中时拒绝
     并告警（不把投毒策略复用继承进来）；无害旧语句原样保留。
+    C-02：账单策略（默认名 MBOT_Billing_Read_Policy，或调用方显式
+    forbid_manage_users=True）里 manage users 同样拒绝；其余旧语句
+    走白名单制过滤，只保留预期语句与 read/inspect 类动词。
     """
-    _check_policy_statements_forbidden(statements, "低权 Policy")
+    forbid_users = (forbid_manage_users
+                    or policy_name == LOW_PRIV_BILLING_POLICY_NAME)
+    extra = BILLING_POLICY_EXTRA_FORBIDDEN_FRAGMENTS if forbid_users else ()
+    _check_policy_statements_forbidden(statements, "低权 Policy",
+                                       extra_fragments=extra)
     policies = _extract_list(cli.run([
         "iam", "policy", "list", "--compartment-id", tenancy_id, "--all"]))
     policy = next((item for item in policies
@@ -1362,9 +1444,11 @@ def _ensure_low_priv_policy(cli, tenancy_id, policy_name, statements):
         raise RuntimeError("同名 IAM Policy 已存在，但 statements 返回格式"
                            "异常，无法核查旧语句，已拒绝复用。")
     # M3：合并前先校验已存在策略的旧语句，命中禁令片段时拒绝，
-    # 不把投毒策略复用继承进来；无害旧语句原样保留合并。
-    _check_policy_statements_forbidden(old_statements, "低权 Policy")
-    merged = list(old_statements)
+    # 不把投毒策略复用继承进来；C-02：其余旧语句走白名单制过滤，
+    # 不在白名单内的（如 manage instances）丢弃并告警，不继承。
+    _check_policy_statements_forbidden(old_statements, "低权 Policy",
+                                       extra_fragments=extra)
+    merged = _filter_low_priv_old_statements(old_statements, statements)
     for statement in statements:
         if statement not in merged:
             merged.append(statement)
@@ -1445,7 +1529,8 @@ def create_low_privilege_user(cli, tenancy_id, name, email,
                                              billing_group_name)
         created, _ = _ensure_low_priv_policy(cli, tenancy_id,
                                              billing_policy_name,
-                                             statements)
+                                             statements,
+                                             forbid_manage_users=True)
         groups.append({"name": billing_group_name, "id": group_id})
         policies.append({"name": billing_policy_name,
                          "created": created, "statements": statements})

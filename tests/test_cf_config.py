@@ -349,6 +349,8 @@ class TestExtractFromHost(unittest.TestCase):
         _key, _email, error = cf_config.extract_cf_from_host(
             {"host": "203.0.113.10"}, run_remote_command=runner)
         self.assertIn("SSH 连接失败", error)
+        # C-19：原始异常文本只进服务端日志，不外泄给调用方。
+        self.assertNotIn("connection refused", error)
 
 
 class TestValidate(unittest.TestCase):

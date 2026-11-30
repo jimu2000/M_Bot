@@ -347,11 +347,71 @@ EOF
     return 1
 }
 
+# systemd 基线内容（C-24，v2.31.2）：v1 只记 list-unit-files 的服务名 +
+# enabled 状态，已有服务的 ExecStart 被改成恶意命令时输出不变、完全
+# 检测不到。v2 在 v1 内容后追加每个 enabled 服务的：
+#   "<unit> FragmentPath=<路径> sha256=<哈希>"
+#   "<unit> DropIn:<路径> sha256=<哈希>"（每个 drop-in 一行）
+#   "<unit> ExecStart=<systemctl show 原文>"
+#   "<unit> ExecStartPre=<systemctl show 原文>"
+# 行首仍是 unit 名，所以 check_persistence 里按行首取 unit 名的判定
+# （新增/删除、check_new_service、自动采纳）不用改就能覆盖“已有服务
+# 启动命令被改”的情况：变化的行 diff 出来，unit 名进 new_units，
+# check_new_service 再看当前 ExecStart 是否可疑。
+systemd_baseline_content() {
+    local units unit show frag drops drop _hash _line
+    units=$(systemctl list-unit-files --type=service --state=enabled --no-legend --no-pager 2>/dev/null | sort)
+    printf '# systemd-baseline-v2\n'
+    printf '%s\n' "$units"
+    while IFS= read -r _line; do
+        unit="${_line%% *}"
+        [ -z "$unit" ] && continue
+        show=$(systemctl show "$unit" -p FragmentPath,DropInPaths,ExecStart,ExecStartPre 2>/dev/null)
+        frag=$(printf '%s\n' "$show" | sed -n 's/^FragmentPath=//p' | head -1)
+        if [ -n "$frag" ]; then
+            if [ -f "$frag" ]; then
+                _hash=$(sha256sum "$frag" 2>/dev/null | cut -d' ' -f1)
+                printf '%s FragmentPath=%s sha256=%s\n' "$unit" "$frag" "${_hash:-missing}"
+            else
+                printf '%s FragmentPath=%s sha256=missing\n' "$unit" "$frag"
+            fi
+        fi
+        drops=$(printf '%s\n' "$show" | sed -n 's/^DropInPaths=//p' | head -1)
+        for drop in $drops; do
+            if [ -f "$drop" ]; then
+                _hash=$(sha256sum "$drop" 2>/dev/null | cut -d' ' -f1)
+                printf '%s DropIn:%s sha256=%s\n' "$unit" "$drop" "${_hash:-missing}"
+            else
+                printf '%s DropIn:%s sha256=missing\n' "$unit" "$drop"
+            fi
+        done
+        printf '%s\n' "$show" | grep '^ExecStart' | while IFS= read -r _line; do
+            printf '%s %s\n' "$unit" "$_line"
+        done
+    done <<EOF
+$units
+EOF
+}
+
+# systemd 基线 v1 → v2 一次性迁移（C-24，v2.31.2）：旧基线无版本标记
+# （首行不是 "# systemd-baseline-v2"），只记服务名、无法证明旧
+# ExecStart 未被改过，所以直接用当前内容重建——与首次创建基线同等
+# 信任级别，只记一行日志，不报警，避免升级后全量误报。调用方须在
+# 调用前把新内容放进 $systemd_content。
+_migrate_systemd_baseline() {
+    local f="$BASELINE_DIR/systemd.txt"
+    [ -f "$f" ] || return 0
+    head -n 1 "$f" 2>/dev/null | grep -q '^# systemd-baseline-v2$' && return 0
+    printf '%s\n' "$systemd_content" > "$f"
+    log "systemd 基线已迁移到 v2（新增 unit 文件 + drop-in 哈希与 ExecStart/ExecStartPre 记录）"
+}
+
 check_persistence() {
     local changed="" rc sig sig_file
     local cron_content crond_content systemd_content auth_content
     local added="" removed="" detail="" suspicious=0
     local f new_units unit adoptable detail_short _line _exec _all_good
+    local changed_units
 
     cron_content=$(crontab -l 2>/dev/null || echo "(no crontab)")
     baseline_check "crontab.txt" "$cron_content"; rc=$?
@@ -359,7 +419,8 @@ check_persistence() {
     crond_content=$(find /etc/cron.d -type f -exec sha256sum {} \; 2>/dev/null | sort)
     baseline_check "cron_d.txt" "$crond_content"; rc=$?
     [ "$rc" -eq 1 ] && changed="$changed cron.d"
-    systemd_content=$(systemctl list-unit-files --type=service --state=enabled --no-legend --no-pager 2>/dev/null | sort)
+    systemd_content=$(systemd_baseline_content)
+    _migrate_systemd_baseline
     baseline_check "systemd.txt" "$systemd_content"; rc=$?
     [ "$rc" -eq 1 ] && changed="$changed systemd"
     auth_content=$(cat /root/.ssh/authorized_keys 2>/dev/null || echo "(no authorized_keys)")
@@ -389,11 +450,27 @@ check_persistence() {
     esac
     case "$changed" in
         *systemd*)
+            # C-24 附带修：diff 行是 "> <内容>"，unit 名在 $2 不在 $1——
+            # 以前 awk 取 $1 永远得到 ">"，check_new_service 实际查的是
+            # ">" 这个不存在的服务（恒良性），新增/变化的服务直接被
+            # 自动采纳，等于没检查。改 $2 后才真正按 unit 名判定。
             new_units=$(printf '%s\n' "$systemd_content" \
-                | diff "$BASELINE_DIR/systemd.txt" - 2>/dev/null | grep '^> ' | awk '{print $1}')
+                | diff "$BASELINE_DIR/systemd.txt" - 2>/dev/null | grep '^> ' | awk '{print $2}')
             removed="$removed $(printf '%s\n' "$systemd_content" \
-                | diff "$BASELINE_DIR/systemd.txt" - 2>/dev/null | grep '^< ' | awk '{print $1}')"
+                | diff "$BASELINE_DIR/systemd.txt" - 2>/dev/null | grep '^< ' | awk '{print $2}')"
             detail="$detail[systemd 新增] $new_units "
+            # C-24（v2.31.2）：v2 基线里已有服务的 ExecStart / unit 文件
+            # 变化也会落在 diff 的 '>' 行（行首仍是 unit 名），须与全新
+            # 服务区分开：名字已在旧基线里的不是新增、是已有服务被改动，
+            # 单独标出来，否则“启动命令被改”会被误写成“新增服务”。
+            changed_units=""
+            for unit in $new_units; do
+                if awk -v u="$unit" '$1 == u { found = 1 } END { exit !found }' \
+                        "$BASELINE_DIR/systemd.txt" 2>/dev/null; then
+                    changed_units="$changed_units $unit"
+                fi
+            done
+            [ -n "$changed_units" ] && detail="$detail[systemd 已有服务变化] $changed_units "
             for unit in $new_units; do
                 if check_new_service "$unit"; then
                     suspicious=1

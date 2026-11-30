@@ -358,6 +358,11 @@ TELEGRAM_SEND_HOURLY_LIMIT = 10
 TELEGRAM_SEND_DAILY_LIMIT = 30
 # One-click login link lifetime (seconds): same as the code, 5 minutes. 一键登录链接有效期（秒）：与验证码一致，5 分钟。
 MAGIC_LOGIN_EXPIRE_SECONDS = 5 * 60
+# C-23（2026-01-07 ChatGPT 审计）：验证码 / Magic Token 全局上限，
+# 仿照 web/captcha.py 的 CAPTCHA_MAX_STORED=1000；create() 时先清
+# 过期、超限时删最旧的，存储条数恒受控。
+TELEGRAM_CODE_MAX_STORED = 1000
+MAGIC_TOKEN_MAX_STORED = 1000
 
 
 class TelegramCodeStore:
@@ -375,10 +380,36 @@ class TelegramCodeStore:
 
     def __init__(self, expire_seconds=TELEGRAM_CODE_EXPIRE_SECONDS,
                  cooldown_seconds=TELEGRAM_CODE_COOLDOWN_SECONDS,
-                 db_path=None):
+                 db_path=None, max_stored=TELEGRAM_CODE_MAX_STORED):
         self.expire_seconds = expire_seconds
         self.cooldown_seconds = cooldown_seconds
+        self.max_stored = max_stored
         self._db = AuthDB(db_path)
+
+    def cleanup_expired(self):
+        """批量删过期验证码，返回删掉的条数（C-23：与 captcha 的
+        purge_expired() 同一模式；create() 里顺带调用）。"""
+        with self._db.transaction(immediate=True) as conn:
+            cur = conn.execute(
+                "DELETE FROM telegram_codes WHERE expires <= ?",
+                (time.time(),))
+            return cur.rowcount
+
+    def _purge_and_enforce_cap(self, conn):
+        """清过期验证码；清完仍达上限时删最旧的（按 expires 升序），
+        保证 INSERT 后条数不超过 max_stored。调用方须在同一个
+        BEGIN IMMEDIATE 事务里调本方法。"""
+        conn.execute("DELETE FROM telegram_codes WHERE expires <= ?",
+                     (time.time(),))
+        count = conn.execute(
+            "SELECT COUNT(*) FROM telegram_codes").fetchone()[0]
+        if count >= self.max_stored:
+            excess = count - self.max_stored + 1
+            conn.execute(
+                "DELETE FROM telegram_codes WHERE code_id IN ("
+                "SELECT code_id FROM telegram_codes "
+                "ORDER BY expires ASC LIMIT ?)",
+                (excess,))
 
     def can_send(self, client_key):
         """该客户端现在能不能发码；返回 (能/不能, 剩余冷却秒数)。"""
@@ -400,12 +431,14 @@ class TelegramCodeStore:
         code 不传时随机生成 6 位数字；传了则用指定值（测试用）。
         注意：本方法不记发码时间——发送成功后调用方调 mark_sent()
         记冷却（发送失败时不进冷却，用户可立即重试）。
+        C-23：创建时顺手清过期条目并执行全局上限（超限删最旧的）。
         """
         if code is None:
             code = f"{secrets.randbelow(900000) + 100000:06d}"
         code_id = secrets.token_urlsafe(16)
         expires = time.time() + self.expire_seconds
         with self._db.transaction(immediate=True) as conn:
+            self._purge_and_enforce_cap(conn)
             conn.execute(
                 "INSERT INTO telegram_codes (code_id, code, expires) "
                 "VALUES (?,?,?)",
@@ -513,6 +546,96 @@ class TelegramCodeStore:
                 (client_key or "", hour_window, hour_count + 1,
                  day_window, day_count + 1))
 
+    def reserve_send(self, client_key):
+        """原子化发码预留（C-21，2026-01-07 ChatGPT 审计）。
+
+        在同一个 BEGIN IMMEDIATE 事务里完成“查冷却 + 查小时/日
+        限流 + 预留（写冷却时间、小时/日计数各 +1）”。旧流程是
+        查（can_send/check_send_limit，只读）与记（mark_sent/
+        record_send，发送成功后）分开、中间隔一次 Telegram API
+        调用，多 worker 并发时 N 个请求可同时读到旧状态、全部
+        通过、全部发送；改成先预留再发送后，并发请求里只有一个
+        能拿到预留，其余在同一事务里读到已更新的状态而被拒绝。
+        返回 (能/不能, 剩余秒数, 维度)，维度为 ""/"cooldown"/
+        "hourly"/"daily"。预留成功后调用方必须发送；发送失败时
+        调 release_send() 释放预留（冷却与计数都回滚），发送成功
+        则什么都不用再做（冷却与计数已在预留时记好）。
+        旧的 can_send()/check_send_limit()/mark_sent()/record_send()
+        保留不动（兼容已有调用与测试），路由改走本方法。
+        """
+        key = client_key or ""
+        now = time.time()
+        hour_window = int(now // 3600)
+        day_window = int(now // 86400)
+        with self._db.transaction(immediate=True) as conn:
+            row = conn.execute(
+                "SELECT last_sent FROM telegram_cooldowns "
+                "WHERE client_key=?",
+                (key,)).fetchone()
+            if row is not None:
+                remaining = int(self.cooldown_seconds - (now - row[0]))
+                if remaining > 0:
+                    return False, remaining, "cooldown"
+            row = conn.execute(
+                "SELECT hour_window, hour_count, day_window, day_count "
+                "FROM telegram_send_limits WHERE client_key=?",
+                (key,)).fetchone()
+            hour_count = day_count = 0
+            if row is not None:
+                if row[0] == hour_window:
+                    hour_count = int(row[1] or 0)
+                if row[2] == day_window:
+                    day_count = int(row[3] or 0)
+            if hour_count >= TELEGRAM_SEND_HOURLY_LIMIT:
+                retry = int((hour_window + 1) * 3600 - now) + 1
+                return False, max(retry, 1), "hourly"
+            if day_count >= TELEGRAM_SEND_DAILY_LIMIT:
+                retry = int((day_window + 1) * 86400 - now) + 1
+                return False, max(retry, 1), "daily"
+            conn.execute(
+                "INSERT OR REPLACE INTO telegram_cooldowns "
+                "(client_key, last_sent) VALUES (?,?)",
+                (key, now))
+            conn.execute(
+                "INSERT OR REPLACE INTO telegram_send_limits "
+                "(client_key, hour_window, hour_count, "
+                " day_window, day_count) VALUES (?,?,?,?,?)",
+                (key, hour_window, hour_count + 1,
+                 day_window, day_count + 1))
+            return True, 0, ""
+
+    def release_send(self, client_key):
+        """释放一次发码预留（C-21）：发送失败时调用。
+
+        删掉预留时写的冷却行、把本窗口的小时/日计数各 -1（不
+        低于 0），让用户能立即重试、且失败不占发码额度。预留时
+        要么无冷却行、要么冷却行已过期，所以直接删整行是安全的；
+        计数只减属于当前窗口的那一份，过窗的旧计数不碰。
+        """
+        key = client_key or ""
+        now = time.time()
+        hour_window = int(now // 3600)
+        day_window = int(now // 86400)
+        with self._db.transaction(immediate=True) as conn:
+            conn.execute("DELETE FROM telegram_cooldowns WHERE client_key=?",
+                         (key,))
+            row = conn.execute(
+                "SELECT hour_window, hour_count, day_window, day_count "
+                "FROM telegram_send_limits WHERE client_key=?",
+                (key,)).fetchone()
+            if row is None:
+                return
+            hour_count = (max(int(row[1] or 0) - 1, 0)
+                          if row[0] == hour_window else 0)
+            day_count = (max(int(row[3] or 0) - 1, 0)
+                         if row[2] == day_window else 0)
+            conn.execute(
+                "INSERT OR REPLACE INTO telegram_send_limits "
+                "(client_key, hour_window, hour_count, "
+                " day_window, day_count) VALUES (?,?,?,?,?)",
+                (key, hour_window, hour_count,
+                 day_window, day_count))
+
     def revoke(self, code_id):
         """作废一条验证码（发送失败时调用，不进冷却）。"""
         if code_id:
@@ -532,7 +655,8 @@ class MagicLoginStore:
     """Telegram 一键登录链接的 token 存储（SQLite，多 worker 共享）。
 
     token -> expires：发码时随验证码一起生成，链接形如
-    /login?token=...，点开即登录。token 32 字节随机（比 6 位
+    /login#token=...（C-20c：token 放 URL fragment，不进查询串、
+    不进 nginx access_log），点开即登录。token 32 字节随机（比 6 位
     数字码强得多），5 分钟过期，consume() 无论成功失败都删除
     该条（一次性，防重放）。token 值绝不写日志。
     consume() 的“查-删”在同一个 BEGIN IMMEDIATE 事务里做，防
@@ -540,15 +664,40 @@ class MagicLoginStore:
     """
 
     def __init__(self, expire_seconds=MAGIC_LOGIN_EXPIRE_SECONDS,
-                 db_path=None):
+                 db_path=None, max_stored=MAGIC_TOKEN_MAX_STORED):
         self.expire_seconds = expire_seconds
+        self.max_stored = max_stored
         self._db = AuthDB(db_path)
 
+    def cleanup_expired(self):
+        """批量删过期 token，返回删掉的条数（C-23：与 captcha 的
+        purge_expired() 同一模式；create() 里顺带调用）。"""
+        with self._db.transaction(immediate=True) as conn:
+            cur = conn.execute(
+                "DELETE FROM magic_tokens WHERE expires <= ?",
+                (time.time(),))
+            return cur.rowcount
+
     def create(self):
-        """生成一个一键登录 token，返回 token 字符串。"""
+        """生成一个一键登录 token，返回 token 字符串。
+
+        C-23：创建时顺手清过期 token；清完仍达全局上限时删最旧的，
+        保证条数恒受控，有效 token 不受影响。
+        """
         token = secrets.token_urlsafe(32)
         expires = time.time() + self.expire_seconds
         with self._db.transaction(immediate=True) as conn:
+            conn.execute("DELETE FROM magic_tokens WHERE expires <= ?",
+                         (time.time(),))
+            count = conn.execute(
+                "SELECT COUNT(*) FROM magic_tokens").fetchone()[0]
+            if count >= self.max_stored:
+                excess = count - self.max_stored + 1
+                conn.execute(
+                    "DELETE FROM magic_tokens WHERE token IN ("
+                    "SELECT token FROM magic_tokens "
+                    "ORDER BY expires ASC LIMIT ?)",
+                    (excess,))
             conn.execute(
                 "INSERT INTO magic_tokens (token, expires) VALUES (?,?)",
                 (token, expires))

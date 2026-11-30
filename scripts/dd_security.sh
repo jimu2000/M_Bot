@@ -241,9 +241,24 @@ if [ -f /usr/local/bin/vps_security_guard.sh ]; then
     # --propupd 前先跑一次 --check 并记录结果：propupd 会把当前文件
     # 状态记为基线，检查都不跑就直接更新基线，等于把可能已被改过的文件
     # 洗白。先检查、留记录，再更新基线。
-    rkhunter --check --skip-keypress --report-warnings-only > /var/log/rkhunter-pre-propupd.log 2>&1 || true
-    echo "rkhunter 预检查结果已记入 /var/log/rkhunter-pre-propupd.log（propupd 前）"
-    rkhunter --propupd 2>&1 | tail -2 || true
+    # C-22（v2.31.2）：检查有警告/失败时拒绝 --propupd——无条件更新会把
+    # 被改动的文件状态洗白进可信基线。--check 退出码非 0（1=警告、
+    # 2=发现问题）或日志里出现 rkhunter 的 "Warning:" 行时跳过
+    # --propupd，只告警并写明日志位置；需管理员显式确认才更新：确认无
+    # 问题后手动执行 rkhunter --propupd，或下次以
+    # MBOT_RKHUNTER_FORCE_PROPUPD=1 重新运行本脚本。注意 set -e：
+    # --check 失败时用 || 接住退出码，不能让脚本在这里直接退出。
+    _rkhunter_rc=0
+    rkhunter --check --skip-keypress --report-warnings-only > /var/log/rkhunter-pre-propupd.log 2>&1 || _rkhunter_rc=$?
+    echo "rkhunter 预检查结果已记入 /var/log/rkhunter-pre-propupd.log（propupd 前），退出码 $_rkhunter_rc"
+    if [ "${MBOT_RKHUNTER_FORCE_PROPUPD:-0}" = "1" ]; then
+        echo "管理员已显式确认更新基线（MBOT_RKHUNTER_FORCE_PROPUPD=1），执行 --propupd。"
+        rkhunter --propupd 2>&1 | tail -2 || true
+    elif [ "$_rkhunter_rc" -ne 0 ] || grep -q "Warning:" /var/log/rkhunter-pre-propupd.log 2>/dev/null; then
+        echo "⚠️ rkhunter 预检查发现警告/失败（退出码 $_rkhunter_rc），已跳过 --propupd，未把当前文件状态更新进基线；请检查 /var/log/rkhunter-pre-propupd.log，确认无问题后手动执行 rkhunter --propupd，或以 MBOT_RKHUNTER_FORCE_PROPUPD=1 重新运行本脚本。"
+    else
+        rkhunter --propupd 2>&1 | tail -2 || true
+    fi
     (crontab -l 2>/dev/null | grep -v "vps_security_guard"; echo '*/10 * * * * /usr/local/bin/vps_security_guard.sh >> /var/log/vps_security_guard.log 2>&1'; echo '0 3 * * 0 /usr/local/bin/vps_security_guard.sh --rkhunter >> /var/log/vps_security_guard_rkhunter.log 2>&1') | crontab -
 else
     echo "安全守护文件未传上来，跳过"

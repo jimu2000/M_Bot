@@ -97,7 +97,7 @@ class TestInstallScript(unittest.TestCase):
         # X-Frame-Options / X-Content-Type-Options / Referrer-Policy
         # 由应用层独家负责（web/app.py _security_headers）：nginx 模板
         # 里再加一次会让同一响应同时带 DENY 与 SAMEORIGIN（冲突）与
-        # 重复的 nosniff（2026-11-30 哨兵侦察）。只在 nginx 模板变量
+        # 重复的 nosniff（2026-01-07 哨兵侦察）。只在 nginx 模板变量
         # 里断言缺失（install.sh 其他注释仍可提及这些头名）。
         start = self.text.index("NGINX_SECURITY_HEADERS=")
         end = self.text.index("NGINX_HTTP_MAPS=")
@@ -112,8 +112,20 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn("server_tokens off", self.text)
         self.assertIn("map_hash_bucket_size 128", self.text)
         self.assertIn("map_hash_max_size 512", self.text)
-        self.assertIn("map $http_cf_connecting_ip $clientRealIp", self.text)
-        self.assertIn("proxy_set_header X-Real-IP \\$clientRealIp;", self.text)
+        # C-13（v2.31.2）：直连客户端也能伪造 CF-Connecting-IP 头，旧
+        # map 把它原样抄进 X-Real-IP 已删除；改走 real_ip 模块（只信
+        # Cloudflare 官方网段），X-Real-IP / XFF 只发 $remote_addr。
+        # 细则断言见 tests/test_audit_v2312_group_e.py。
+        self.assertNotIn("map $http_cf_connecting_ip $clientRealIp",
+                         self.text)
+        self.assertNotIn("$clientRealIp", self.text)
+        self.assertNotIn("$proxy_add_x_forwarded_for", self.text)
+        self.assertIn("real_ip_header CF-Connecting-IP;", self.text)
+        self.assertIn("set_real_ip_from 173.245.48.0/20;", self.text)
+        self.assertIn("set_real_ip_from 2400:cb00::/32;", self.text)
+        self.assertIn("proxy_set_header X-Real-IP \\$remote_addr;", self.text)
+        self.assertIn("proxy_set_header X-Forwarded-For \\$remote_addr;",
+                      self.text)
         self.assertIn("map $http_user_agent $is_bad_bot", self.text)
         self.assertIn("nmap|sqlmap|nikto|zgrab|masscan|shodan|fofa", self.text)
         self.assertIn('if ($is_bad_bot) { return 403; }', self.text)
@@ -162,8 +174,14 @@ class TestInstallScript(unittest.TestCase):
         self.assertNotRegex(self.text, r"ocid1\.[a-z]+\.oc1\.\.[a-z0-9]{10,}")
         ips = re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", self.text)
         # 169.254.169.254 is the cloud metadata link-local address (a generic constant on OCI/AWS/GCP), not a real server IP; 1.1.1.1 / 8.8.8.8 are public DNS resolvers (used by the cfdns propagation check), also not real server IPs. 169.254.169.254 是云元数据链路本地地址（OCI/AWS/GCP 通用常量），不是真实服务器 IP；1.1.1.1 / 8.8.8.8 是公共 DNS 解析器（cfdns 传播检查用），也不是真实服务器 IP。
+        # The 15 Cloudflare edge IPv4 ranges below are Cloudflare's published public ranges (https://www.cloudflare.com/ips-v4), hardcoded for the real_ip module (C-13); they are public constants, not server IPs. 下面 15 个 Cloudflare 边缘 IPv4 网段是官方公布的公开网段（real_ip 用，C-13），不是服务器 IP。
         allowed = {"127.0.0.1", "0.0.0.0", "169.254.169.254",
-                   "1.1.1.1", "8.8.8.8"}
+                   "1.1.1.1", "8.8.8.8",
+                   "173.245.48.0", "103.21.244.0", "103.22.200.0",
+                   "103.31.4.0", "141.101.64.0", "108.162.192.0",
+                   "190.93.240.0", "188.114.96.0", "197.234.240.0",
+                   "198.41.128.0", "162.158.0.0", "104.16.0.0",
+                   "104.24.0.0", "172.64.0.0", "131.0.72.0"}
         self.assertEqual(set(ips) - allowed, set(),
                          f"脚本里出现非回环 IP：{set(ips) - allowed}")
 
@@ -497,7 +515,7 @@ class TestInstallScript(unittest.TestCase):
 
     def test_pinned_commit_filled_with_v2_29_1_head(self):
         # H-01（v2.29.2 挪锚）：MBOT_PINNED_COMMIT 已填 v2.29.1 的
-        # 真实 head 65a64c3c（2026-11-30 经 git ls-remote 核对，
+        # 真实 head 65a64c3c（2026-01-07 经 git ls-remote 核对，
         # v2.29.1 tag 指向它）。TAG 与 COMMIT 一起由 v2.29.0 挪到
         # v2.29.1（见 install.sh 的 H-01 注释）。
         self.assertIn(
@@ -526,7 +544,7 @@ class TestInstallScript(unittest.TestCase):
         # 安装已废弃——pip 自身改走带哈希的 requirements-pip.lock：
         # pip 的 --require-hashes 不认命令行 --hash（无此选项），约束
         # 文件（-c）里的哈希也不生效，只有 -r 需求文件里的哈希才会被
-        # 校验（2026-11-30 在干净 venv 里实测确认）；三条路径都在装
+        # 校验（2026-01-07 在干净 venv 里实测确认）；三条路径都在装
         # 依赖 lockfile 之前先装 pip lockfile。
         self.assertEqual(
             self.text.count(

@@ -101,7 +101,7 @@ DEMO_MODE = os.environ.get("MBOT_DEMO_MODE", "") == "1"
 # get_client_ip). Default: loopback only (uvicorn binds 127.0.0.1 and
 # the nginx reverse proxy runs on the same host).
 # 可信反代列表（逗号分隔的 IP）：只有直连 IP 在此列表里时才信
-# X-Forwarded-For 的首个值，否则一律用直连 IP。默认只信本机反代。
+# X-Forwarded-For 的最后一条（最近反代追加的），否则一律用直连 IP。默认只信本机反代。
 TRUSTED_PROXIES = tuple(
     item.strip() for item in
     os.environ.get("MBOT_TRUSTED_PROXIES", "127.0.0.1,::1").split(",")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GitHub v2.27.0 第五份独立安全审计（2026-11-30）——工作组 B 回归测试。
+"""GitHub v2.27.0 第五份独立安全审计（2026-01-07）——工作组 B 回归测试。
 
 覆盖：
   - H4  demo 访客调 POST /api/instances/{id}/bind-domain 返回 403，
@@ -12,7 +12,6 @@
     目标地址、禁跟随重定向。
   - M14 Telegram 验证码错 4 次仍可用、错 5 次烧码；send-code
     每小时/每天上限，超限 429 且不发消息。
-  - L3  GET /api/instances/cpu-models 演示模式只返回模拟数据。
   - L5  登录成功时旧 100k 次哈希透明升级到 600k（并写回存储）。
   - L7  CSRF 无 Origin/Referer 时默认记告警日志仍放行，严格模式
     （MBOT_CSRF_REQUIRE_ORIGIN=1）下拒绝；WebSocket 无 Origin
@@ -286,12 +285,17 @@ class TestSendCodeRateLimit(unittest.TestCase):
         self._data_dir_patcher = patch("web.config.DATA_DIR",
                                        self._tmp.name)
         self._data_dir_patcher.start()
+        # C-20a：发码要求 PANEL_URL 已配置（否则 503 拒绝），测试里补上。
+        self._panel_url_patcher = patch(
+            "web.config.PANEL_URL", "https://panel.example.com")
+        self._panel_url_patcher.start()
         LOGIN_GUARD.reset()
         SESSIONS.reset()
         TELEGRAM_CODES.reset()
         self.client = TestClient(self.app, raise_server_exceptions=False)
 
     def tearDown(self):
+        self._panel_url_patcher.stop()
         self._data_dir_patcher.stop()
         self._tmp.cleanup()
 

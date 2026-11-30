@@ -32,7 +32,7 @@ from starlette.websockets import WebSocketDisconnect
 import web.ssh as ssh_module
 from web.ssh import (OUTPUT_BUFFER_LINES, SSHSession, SSHSessionManager,
                      WS_TICKET_PROTOCOL_PREFIX, HostKeyChangedError,
-                     UnknownHostKeyError,
+                     UnknownHostKeyError, _WS_TICKETS,
                      _FallbackSessionStore, _ws_auth, build_banner,
                      confirm_host_key, consume_ws_ticket, create_ws_ticket,
                      get_host, load_hosts, parse_console_connection_string,
@@ -683,7 +683,7 @@ class TestParseConsoleConnectionString(unittest.TestCase):
         self.assertEqual(instance_id, "ocid1.instance.oc1..consoletest")
 
     def test_proxycommand_form_with_regional_ocid(self):
-        # Regression (smoke test 2026-11-28): real OCI instance OCIDs
+        # Regression (smoke test 2026-01-05): real OCI instance OCIDs
         # carry a region (ocid1.instance.oc1.ap-singapore-1.<id>); the
         # parser must extract it, not reject the string with a 400.
         host, port, username, instance_id = \
@@ -714,7 +714,7 @@ class TestParseConsoleConnectionString(unittest.TestCase):
 
 
 class TestConsoleKeyDefault(unittest.TestCase):
-    """串行控制台密钥默认值三处一致（回归 2026-11-29 的 401）：
+    """串行控制台密钥默认值三处一致（回归 2026-01-06 的 401）：
 
     注册连接用的公钥（oci/instance.py get_serial_console）、建连接
     时校验的公钥（oci/console.py resolve_console_key_file）、连接时
@@ -1101,7 +1101,7 @@ class TestWebSocket(_AuthPatchedTestCase):
 
 
 # ================= 创建者绑定 / WS Origin / 手动主机内网限制 =================
-# 2026-11-29 审计跟进（第四份审计）。
+# 2026-01-06 审计跟进（第四份审计）。
 
 class TestCreatorBindingAndOrigin(_AuthPatchedTestCase):
     def _entry_owned_by(self, creator):
@@ -1415,7 +1415,7 @@ class _FakeKnownHostKey:
 
 
 class TestWriteKnownHost(unittest.TestCase):
-    """L1（2026-11-30 审计）：known_hosts 写盘用 mkstemp（随机名、0600），
+    """L1（2026-01-07 审计）：known_hosts 写盘用 mkstemp（随机名、0600），
     chmod 在 replace 之前、失败抛错不静默吞。"""
 
     def setUp(self):
@@ -1462,8 +1462,81 @@ class TestWriteKnownHost(unittest.TestCase):
         self.assertEqual(leftovers, [])
 
 
+class TestWriteKnownHostConcurrent(unittest.TestCase):
+    """C-09（2026-01-07 审计跟进）：known_hosts 读—改—写全程 flock，
+    并发确认两个主机不再丢记录。"""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._kh = Path(self._tmp.name) / "known_hosts"
+        self._patch = patch("web.ssh.KNOWN_HOSTS_PATH", self._kh)
+        self._patch.start()
+        self.addCleanup(self._tmp.cleanup)
+        self.addCleanup(self._patch.stop)
+
+    def test_concurrent_confirms_keep_both_records(self):
+        errors = []
+        rounds = 10
+
+        def _write(barrier, round_no, side):
+            try:
+                barrier.wait(timeout=10)
+                _write_known_host(
+                    f"203.0.113.{100 + round_no * 2 + side}", 22,
+                    _FakeKnownHostKey(bytes([round_no, side])))
+            except Exception as exc:  # noqa: BLE001 - 汇总到主线程断言
+                errors.append(exc)
+
+        for round_no in range(rounds):
+            barrier = threading.Barrier(2)
+            workers = [
+                threading.Thread(target=_write,
+                                 args=(barrier, round_no, 0)),
+                threading.Thread(target=_write,
+                                 args=(barrier, round_no, 1)),
+            ]
+            for worker in workers:
+                worker.start()
+            for worker in workers:
+                worker.join(timeout=10)
+        self.assertEqual(errors, [])
+        lines = self._kh.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(lines), rounds * 2)
+        hosts = {line.split(" ", 1)[0] for line in lines}
+        self.assertEqual(len(hosts), rounds * 2)
+
+
+class TestWsTicketExpiryCleanup(unittest.TestCase):
+    """C-10（2026-01-07 审计跟进）：create_ws_ticket() 惰性清理过期票据。"""
+
+    def setUp(self):
+        _WS_TICKETS.clear()
+        self.addCleanup(_WS_TICKETS.clear)
+
+    def test_expired_ticket_cleaned_on_next_create(self):
+        with patch("web.ssh.WS_TICKET_TTL_SECONDS", 0.05):
+            old = create_ws_ticket("old-user")
+            time.sleep(0.12)
+            new = create_ws_ticket("new-user")
+        self.assertNotIn(old, _WS_TICKETS)
+        self.assertIn(new, _WS_TICKETS)
+        self.assertEqual(_WS_TICKETS[new]["username"], "new-user")
+
+    def test_unexpired_tickets_survive_next_create(self):
+        first = create_ws_ticket("user-a")
+        second = create_ws_ticket("user-b")
+        self.assertIn(first, _WS_TICKETS)
+        self.assertIn(second, _WS_TICKETS)
+
+    def test_manually_expired_entry_cleaned_on_next_create(self):
+        old = create_ws_ticket("old-user")
+        _WS_TICKETS[old]["expires"] = time.time() - 1
+        create_ws_ticket("new-user")
+        self.assertNotIn(old, _WS_TICKETS)
+
+
 class TestWsTicketSubprotocol(_AuthPatchedTestCase):
-    """L4（2026-11-30 审计）：WebSocket 一次性票据改走
+    """L4（2026-01-07 审计）：WebSocket 一次性票据改走
     Sec-WebSocket-Protocol 子协议（mbot-ticket-<票据>），不再走 URL。"""
 
     def _mock_entry(self, recv_side_effect=None):

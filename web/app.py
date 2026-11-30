@@ -251,6 +251,16 @@ async def _lifespan(app):
     except Exception as exc:  # noqa: BLE001 - 启动代理校验失败不拦启动
         logger.warning("启动代理校验异常（已跳过校验）：%s", exc)
 
+    # C-20a：MBOT_PANEL_URL 未配置时 Telegram 一键登录链接无法生成
+    # （telegram_send_code 会直接拒绝发码），只打一条醒目 warning，
+    # 绝不拒绝启动——IP 安装等场景下 env 里本来就没有它，面板必须
+    # 照常启动。
+    if not config.PANEL_URL:
+        logger.warning(
+            "MBOT_PANEL_URL 未配置：Telegram 一键登录不可用，"
+            "发码接口将返回 503；如需一键登录请在 env 里设置 "
+            "MBOT_PANEL_URL=https://<面板域名>")
+
     from web.tasks import TASKS, resume_interrupted_grabs
 
     # Unified JSON config: (re)load it at startup so a config change

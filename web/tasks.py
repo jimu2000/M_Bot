@@ -27,7 +27,7 @@ from datetime import datetime
 
 from oci.boot_swap import BootSwapError, swap_boot_volume
 from oci.client import OCIClient, QuotaExceededError
-from oci.dd_init import DD_SSH_PORT, start_dd_init
+from oci.dd_init import DD_SSH_PORT, start_dd_init, validate_ssh_public_key
 from oci.grabber import GrabCancelledError, Grabber
 from oci.network import get_public_ip, wait_for_public_ip
 from tgbot import config as bot_config
@@ -218,14 +218,27 @@ def _validate_plan_ssh_keys_file(path, *, require_exists=True):
     try:
         with open(resolved, "r", encoding="utf-8",
                   errors="ignore") as handle:
-            first_line = handle.readline().strip()
+            lines = handle.read().splitlines()
     except OSError as exc:
         raise ValueError(
             "抢机计划的 ssh_keys_file 无法读取：%r" % path) from exc
-    if not first_line.startswith(_PLAN_SSH_KEY_LINE_PREFIXES):
+    # C-16（v2.31.2）：逐行校验——以前只检查首行，第二行起的恶意内容
+    # 可混进 authorized_keys（再由 add_ssh_keys 拼进 shell 命令）。
+    # 空行跳过；每行都必须是严格格式的 SSH 公钥（见
+    # oci.dd_init.validate_ssh_public_key，与 add_ssh_keys 同款校验）。
+    if not any(line.strip() for line in lines):
         raise ValueError(
             "抢机计划的 ssh_keys_file 内容不是有效的 SSH 公钥"
-            "（首行应以 ssh-rsa / ssh-ed25519 等开头）")
+            "（文件为空）")
+    for lineno, line in enumerate(lines, start=1):
+        if not line.strip():
+            continue
+        try:
+            validate_ssh_public_key(line.strip())
+        except ValueError as exc:
+            raise ValueError(
+                "抢机计划的 ssh_keys_file 第 %d 行不是有效的 SSH 公钥：%s"
+                % (lineno, exc)) from exc
 
 
 class TaskRegistry:

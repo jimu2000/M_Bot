@@ -64,7 +64,7 @@ class TestListBackups(unittest.TestCase):
         # SDK 读方法返回解包后的列表（不包 {"data": ...}）。
         cli.sdk_list_boot_volume_backups.return_value = [
             _backup("ocid1.bootvolumebackup.oc1..new", "new",
-                    "2026-01-01T10:00:00+00:00"),
+                    "2026-11-21T10:00:00+00:00"),
             _backup("ocid1.bootvolumebackup.oc1..old", "old",
                     "2026-11-20T10:00:00+00:00"),
         ]

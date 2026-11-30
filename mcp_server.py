@@ -152,12 +152,29 @@ def _unwrap(data):
 
 
 def _redact(text):
-    """错误信息脱敏：OCID 只留后 4 位，IPv4 与 Token/密码键值打码。"""
+    """错误信息脱敏：OCID 只留后 4 位，IPv4 / IPv6 与 Token/密码键值打码。
+
+    IPv6 覆盖完整 8 组形式与含 :: 的压缩形式（C-06，2026-01-07 审计
+    跟进）。压缩形式要求含 ::，不匹配 "12:34:56" 这类时间写法。
+    """
     if not text:
         return text
     text = re.sub(r"ocid1\.[A-Za-z0-9._\-]+",
                   lambda m: "ocid1.…%s" % m.group(0)[-4:], text)
     text = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "203.0.113.x", text)
+    # IPv6：完整 8 组形式与含 :: 的压缩形式写进同一条 alternation
+    # 正则、一次替换——占位符 2001:db8::x 自身也含 ::，分开写多条
+    # re.sub 会把刚换上的占位符再匹配一次。压缩形式要求含 ::，
+    # 不匹配 "12:34:56" 这类时间写法；:: 前后至少要有一组十六进制，
+    # 单独的 "::" 不匹配。
+    text = re.sub(
+        r"(?<![0-9A-Fa-f:])(?:"
+        r"(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}"
+        r"|(?:[0-9A-Fa-f]{1,4}:)*[0-9A-Fa-f]{0,4}"
+        r"::(?:[0-9A-Fa-f]{1,4}:)*[0-9A-Fa-f]{1,4}"
+        r"|(?:[0-9A-Fa-f]{1,4}:)+:"
+        r")(?![0-9A-Fa-f:])",
+        "2001:db8::x", text)
     text = re.sub(
         r"((?:token|api[_-]?key|password|passwd|secret|bearer)"
         r"\s*[:=]\s*[\"']?)([^\s\"',}\]]+)",
@@ -238,7 +255,10 @@ def oci_instance_detail(instance_id, profile=""):
         detail = oci_instance.get_instance(cli, instance_id)
         data = _unwrap(detail)
         if not isinstance(data, dict):
-            return {"ok": True, "data": data}
+            # C-04（2026-01-07 审计跟进）：非字典时不再原样返回（会绕过
+            # 字段白名单），直接拒绝并返回固定错误。
+            return _error_result(
+                ValueError("实例详情返回格式异常：上游返回非字典"))
         return {"ok": True, "data": {
             key: data[key] for key in INSTANCE_DETAIL_ALLOWED_FIELDS
             if key in data}}
@@ -513,6 +533,11 @@ def handle_request(request):
         return _error_response(None, -32600, "Invalid Request")
     method = request.get("method", "")
     request_id = request.get("id")
+    # C-05（2026-01-07 审计跟进）：method 不是字符串时 startswith 会抛
+    # AttributeError，一路冒出 serve_stdio 杀死整个 MCP 进程；先校验
+    # 类型，非法时按 -32600 Invalid Request 返回，不退出服务。
+    if not isinstance(method, str):
+        return _error_response(request_id, -32600, "Invalid Request")
     # Notifications (notifications/*) get no response. 通知（notifications/*）不回响应。
     if method.startswith("notifications/"):
         return None

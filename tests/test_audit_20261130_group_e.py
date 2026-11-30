@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GitHub v2.27.0 第五份审计（2026-11-30）E 组回归测试。
+"""GitHub v2.27.0 第五份审计（2026-01-07）E 组回归测试。
 
 覆盖：M1 delete_user() 核心函数内做删前核实与最后管理员检查、
 M2 list_api_keys() 未知调用方直接拒绝、M3 已存在 Policy 的旧语句
@@ -288,6 +288,129 @@ class TestM3ExistingPolicyStatementsChecked(unittest.TestCase):
                              for c in cli.run_calls))
 
 
+class TestC02LowPrivBlacklistComplete(unittest.TestCase):
+    """C-02（2026-01-07 审计跟进）：低权 Policy 黑名单补全 + 空白归一化
+    + 白名单制合并。"""
+
+    def _cli_with_old(self, policy_name, old_statements):
+        cli = _FakeCli()
+        cli.policies = [{
+            "id": FAKE_POLICY, "name": policy_name,
+            "version-date": "2026-01-01",
+            "statements": list(old_statements),
+        }]
+        return cli
+
+    def test_refuses_manage_identity_providers_old(self):
+        cli = self._cli_with_old("MBOT_Billing_Read_Policy", [
+            "Allow group MBOT_Billing_Readers to manage identity-providers "
+            "in tenancy",
+        ])
+        with self.assertRaises(ValueError) as ctx:
+            _ensure_low_priv_policy(
+                cli, FAKE_TENANCY, "MBOT_Billing_Read_Policy",
+                ["Allow group MBOT_Billing_Readers to read usage-report "
+                 "in tenancy"])
+        self.assertIn("manage identity-providers", str(ctx.exception))
+        self.assertFalse(any(c[:3] == ["iam", "policy", "update"]
+                             for c in cli.run_calls))
+
+    def test_refuses_multispace_and_tab_manage_groups_old(self):
+        for variant in (
+                "Allow group MBOT_Billing_Readers to manage   groups "
+                "in tenancy",
+                "Allow group MBOT_Billing_Readers to manage\tgroups "
+                "in tenancy"):
+            cli = self._cli_with_old("MBOT_Billing_Read_Policy", [variant])
+            with self.assertRaises(ValueError) as ctx:
+                _ensure_low_priv_policy(
+                    cli, FAKE_TENANCY, "MBOT_Billing_Read_Policy",
+                    ["Allow group MBOT_Billing_Readers to read usage-report "
+                     "in tenancy"])
+            self.assertIn("manage groups", str(ctx.exception))
+            self.assertFalse(any(c[:3] == ["iam", "policy", "update"]
+                                 for c in cli.run_calls))
+
+    def test_refuses_manage_api_keys_old(self):
+        cli = self._cli_with_old("MBOT_Billing_Read_Policy", [
+            "Allow group MBOT_Billing_Readers to manage api-keys "
+            "in tenancy",
+        ])
+        with self.assertRaises(ValueError) as ctx:
+            _ensure_low_priv_policy(
+                cli, FAKE_TENANCY, "MBOT_Billing_Read_Policy",
+                ["Allow group MBOT_Billing_Readers to read usage-report "
+                 "in tenancy"])
+        self.assertIn("manage api-keys", str(ctx.exception))
+
+    def test_billing_policy_refuses_manage_users_old(self):
+        # manage users 只在账单策略上下文里禁：账单策略本意只有
+        # read usage-report，旧语句里混入 manage users 必须拒绝。
+        cli = self._cli_with_old("MBOT_Billing_Read_Policy", [
+            "Allow group MBOT_Billing_Readers to manage users in tenancy",
+        ])
+        with self.assertRaises(ValueError) as ctx:
+            _ensure_low_priv_policy(
+                cli, FAKE_TENANCY, "MBOT_Billing_Read_Policy",
+                ["Allow group MBOT_Billing_Readers to read usage-report "
+                 "in tenancy"])
+        self.assertIn("manage users", str(ctx.exception))
+        self.assertFalse(any(c[:3] == ["iam", "policy", "update"]
+                             for c in cli.run_calls))
+
+    def test_user_manager_policy_still_accepts_manage_users(self):
+        # 反向保证：manage users 是用户管理策略自身的预期授予，
+        # 正常建低权用户流程不受影响（旧语句原样保留、新语句照常补）。
+        expected = ("Allow group MBOT_User_Managers to manage users "
+                    "in tenancy")
+        cli = self._cli_with_old("MBOT_User_Manager_Policy", [expected])
+        created, merged = _ensure_low_priv_policy(
+            cli, FAKE_TENANCY, "MBOT_User_Manager_Policy", [expected])
+        self.assertFalse(created)
+        self.assertEqual(merged, [expected])
+        self.assertFalse(any(c[:3] == ["iam", "policy", "update"]
+                             for c in cli.run_calls))
+
+    def test_whitelist_drops_unrelated_old_statements(self):
+        # 白名单制：不在黑名单里但也不在白名单里的旧语句（如
+        # manage instances）不再原样继承，丢弃并告警；read 语句保留。
+        read_stmt = ("Allow group MBOT_Billing_Readers to read "
+                     "usage-report in tenancy")
+        cli = self._cli_with_old("MBOT_Billing_Read_Policy", [
+            read_stmt,
+            "Allow group MBOT_Billing_Readers to manage instances "
+            "in tenancy",
+            "Allow group MBOT_Billing_Readers to use virtual-network-family "
+            "in tenancy",
+        ])
+        with self.assertLogs("oci.iam", level="WARNING") as logs:
+            created, merged = _ensure_low_priv_policy(
+                cli, FAKE_TENANCY, "MBOT_Billing_Read_Policy", [read_stmt])
+        self.assertFalse(created)
+        self.assertEqual(merged, [read_stmt])
+        self.assertTrue(any("丢弃" in line for line in logs.output))
+        update = next(c for c in cli.run_calls
+                      if c[:3] == ["iam", "policy", "update"])
+        written = json.loads(update[update.index("--statements") + 1])
+        self.assertEqual(written, [read_stmt])
+
+    def test_whitelist_keeps_inspect_and_usage_budgets(self):
+        # inspect 动词与 docstring 记载的合法手工扩展
+        # manage usage-budgets 同样保留。
+        inspect_stmt = ("Allow group MBOT_Billing_Readers to inspect "
+                        "compartments in tenancy")
+        budgets_stmt = ("Allow group MBOT_Billing_Readers to manage "
+                        "usage-budgets in tenancy")
+        read_stmt = ("Allow group MBOT_Billing_Readers to read "
+                     "usage-report in tenancy")
+        cli = self._cli_with_old("MBOT_Billing_Read_Policy",
+                                 [inspect_stmt, budgets_stmt])
+        created, merged = _ensure_low_priv_policy(
+            cli, FAKE_TENANCY, "MBOT_Billing_Read_Policy", [read_stmt])
+        self.assertFalse(created)
+        self.assertEqual(merged, [inspect_stmt, budgets_stmt, read_stmt])
+
+
 class TestM6RoleRegistrationWarning(unittest.TestCase):
     """M6：角色登记失败重试 1 次，仍失败把警告带回返回值。"""
 
@@ -410,7 +533,7 @@ class TestM9PlanSigning(_PlansTempDir):
 
     def test_legacy_unsigned_file_migrated_and_resigned(self):
         # L1（v2.29.2）改预期并注明原因：裸 list 只有文件 mtime 早于
-        # 签名功能上线（2026-11-30）时才算合法旧文件、自动重签；新写
+        # 签名功能上线（2026-01-07）时才算合法旧文件、自动重签；新写
         # 的裸 list 一律按 tampered 拒绝（见下个测试）。这里把文件
         # mtime 拨回签名上线前，仍走 legacy 迁移。
         legacy = [self._valid_plan()]

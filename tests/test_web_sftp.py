@@ -332,8 +332,11 @@ class TestUpload(_SFTPTestCase):
                 files={"file": ("big.bin", b"0123456789")},
                 cookies=self._auth_cookies())
         self.assertEqual(resp.status_code, 413)
-        # After exceeding the limit, delete the half-written remote file. 超限后删除已写一半的远端文件。
-        self.sftp.remove.assert_called_once_with("/home/testuser/big.bin")
+        # C-08: the size is pre-checked before open, so the target is never
+        # truncated and there is nothing to clean up (no open, no remove).
+        # C-08：先预判大小再 open，目标从未被截断，也无需清理（既不开也不删）。
+        self.sftp.open.assert_not_called()
+        self.sftp.remove.assert_not_called()
 
     def test_upload_filename_traversal_sanitized(self):
         # ../ in a filename is stripped by basename, so it cannot escape the target directory. 文件名里的 ../ 被 basename 剥掉，不会跳出目标目录。
@@ -984,7 +987,7 @@ class TestLoopbackSFTP(unittest.TestCase):
 
 
 class TestRecheckTocTou(_SFTPTestCase):
-    """L8（2026-11-30 第五份审计）：检查后、操作前路径被换成跳出
+    """L8（2026-01-07 第五份审计）：检查后、操作前路径被换成跳出
     home 的符号链接时，紧贴操作的二次复核须拦住（403），且真正
     的写/删操作不得执行。"""
 

@@ -19,8 +19,10 @@
 SSH 用 Paramiko 密码认证（DD 阶段只有密码可用）。
 """
 
+import base64
 import logging
 import os
+import re
 import shlex
 import threading
 import time
@@ -128,6 +130,60 @@ def validate_dd_password(root_password):
     if any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in root_password):
         raise ValueError("DD root 密码不得含控制字符")
     return root_password
+
+
+# SSH 公钥类型白名单（C-16）：与 tgbot/handlers_client.py 的
+# SSH_KEY_TYPES 同款，另加 sk- 两类（与 web/tasks.py 的
+# _PLAN_SSH_KEY_LINE_PREFIXES 一致）。本模块不依赖 tgbot / web，
+# 所以这里自备一份校验，不从那边 import。
+_SSH_KEY_TYPES = (
+    "ssh-rsa", "ssh-ed25519",
+    "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
+    "sk-ssh-ed25519@openssh.com", "sk-ecdsa-sha2-nistp256@openssh.com",
+)
+_SSH_KEY_RE = re.compile(
+    r"^(ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp256|ecdsa-sha2-nistp384"
+    r"|ecdsa-sha2-nistp521|sk-ssh-ed25519@openssh\.com"
+    r"|sk-ecdsa-sha2-nistp256@openssh\.com)"
+    r"[ \t]+([A-Za-z0-9+/]{16,}={0,2})"
+    r"(?:[ \t]+([^\x00-\x1f\x7f]+))?$")
+
+
+def validate_ssh_public_key(key):
+    """严格校验单行 SSH 公钥（C-16，v2.31.2）。
+
+    要求：类型在白名单里 + base64 体（标准字母表，可严格解码，
+    补齐 padding 后至少解出 4 字节）+ 可选注释；拒绝换行与任何
+    控制字符。含 ' + $(...) 或换行的伪造 key 在这里就被拦下，
+    绝不拼进远程 shell 命令（见 add_ssh_keys）。
+    合规返回 strip 后的 key，不合规抛 ValueError。
+    """
+    if not isinstance(key, str):
+        raise ValueError("SSH 公钥不是字符串")
+    key = key.strip()
+    if not key:
+        raise ValueError("SSH 公钥为空")
+    match = _SSH_KEY_RE.match(key)
+    if match is None:
+        raise ValueError(
+            "SSH 公钥格式无效（应为：类型 base64 体 [注释]，"
+            "类型须为 ssh-rsa / ssh-ed25519 / ecdsa-sha2-... 等，"
+            "不得含换行或控制字符）")
+    blob = match.group(2)
+    try:
+        decoded = base64.b64decode(
+            blob + "=" * (-len(blob) % 4), validate=True)
+    except Exception as exc:  # noqa: BLE001 - 解码失败即格式无效
+        raise ValueError("SSH 公钥 base64 体无效，不是合法的公钥") from exc
+    if len(decoded) < 4:
+        raise ValueError("SSH 公钥太短，看起来不完整")
+    return key
+
+
+def _format_fingerprint(fp):
+    """指纹显示格式（C-15）：归一化 hex 每两字符一组、冒号分隔。"""
+    fp = _normalize_fingerprint(fp)
+    return ":".join(fp[i:i + 2] for i in range(0, len(fp), 2))
 
 # 实例上的初始化脚本落盘路径与日志/完成标记。Paths on the instance.
 INIT_SCRIPT_PATH = "/root/mbot-init.sh"
@@ -247,8 +303,17 @@ def _ssh_connect(public_ip, port, password, timeout=SSH_CONNECT_TIMEOUT,
         except Exception:  # noqa: BLE001 - 关闭失败忽略
             pass
         raise
-    except Exception:  # noqa: BLE001 - 读不到指纹按未钉住处理，不阻断
-        pass
+    except Exception as exc:
+        # C-18（v2.31.2）：读不到指纹记一条 warning 再关连接重抛，
+        # 不能静默吞掉——否则调用方拿着未核验的连接继续跑，排障也
+        # 无据可查。HostKeyChangedError 已在上面单独捕获重抛，不走这里。
+        logger.warning("SSH 连接 %s:%s 后读取远端 host key 指纹失败：%s",
+                       public_ip, port, exc)
+        try:
+            client.close()
+        except Exception:  # noqa: BLE001 - 关闭失败忽略
+            pass
+        raise
     return client
 
 
@@ -370,10 +435,24 @@ def add_ssh_keys(public_ip, password, keys, port=DD_SSH_PORT,
     keys 是公钥字符串列表（用户 keys + guard 公钥）。
     expected_fingerprint：预期 host key 指纹（见 run_dd_init），传了
     只接受该指纹。
+
+    安全（C-16 + G-02，v2.31.2）：
+      - 先逐条严格校验公钥格式（validate_ssh_public_key：类型 +
+        base64 体 + 可选注释，拒绝换行/控制字符），含 ' + $(...) 或
+        换行的伪造 key 在连 SSH 之前就被拒绝，绝不拼进远程命令；
+      - 校验过的 key 用 shlex.quote() 引用，不用 repr()——repr() 在
+        含 ' 时改用双引号包裹，$(...) 会被远程 shell 执行；
+      - 去重用 grep -Fq 字面匹配——marker 是 base64 体前 40 字符，
+        含 + 时旧 grep -q 会把它当正则量词误判已存在、导致公钥漏加。
     """
     keys = [k.strip() for k in (keys or []) if k and k.strip()]
     if not keys:
         return 0, None
+    for index, key in enumerate(keys, start=1):
+        try:
+            validate_ssh_public_key(key)
+        except ValueError as exc:
+            return 0, f"第 {index} 条 SSH 公钥格式无效，已拒绝：{exc}"
     try:
         client = _ssh_connect(public_ip, port, password, timeout=timeout,
                              host_key_store=host_key_store,
@@ -384,18 +463,18 @@ def add_ssh_keys(public_ip, password, keys, port=DD_SSH_PORT,
         added = 0
         for key in keys:
             parts = key.split()
-            marker = parts[1][:40] if len(parts) > 1 else key[:40]
+            marker = parts[1][:40]
             # Single-quoted marker is safe (base64 has no quote); the key
-            # itself goes through repr() so any quote in it is escaped.
-            # marker 是 base64 无引号；key 本身用 repr() 转义后写进命令。
+            # itself goes through shlex.quote() so any quote in it is escaped.
+            # marker 是 base64 无引号；key 本身用 shlex.quote() 转义后写进命令。
             # The shell prints ADDED only when it actually appends.
             # 只有真正追加时才打印 ADDED，已存在时打印 EXISTS。
             cmd = (
                 "mkdir -p /root/.ssh && chmod 700 /root/.ssh && "
                 "touch /root/.ssh/authorized_keys && "
                 "chmod 600 /root/.ssh/authorized_keys && "
-                f"if grep -q '{marker}' /root/.ssh/authorized_keys; then "
-                f"echo EXISTS; else echo {key!r} >> /root/.ssh/authorized_keys && echo ADDED; fi"
+                f"if grep -Fq '{marker}' /root/.ssh/authorized_keys; then "
+                f"echo EXISTS; else echo {shlex.quote(key)} >> /root/.ssh/authorized_keys && echo ADDED; fi"
             )
             try:
                 out, _err = _run_ssh_command(client, cmd, timeout=30)
@@ -643,6 +722,24 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
         _emit("dd_timeout", f"实例 {instance_name}（{public_ip}）DD 等待"
                             "超时（30 分钟），未检测到 Debian 13。")
         return False
+    # C-15（v2.31.2）：把钉住的首次连接指纹写进 DD 完成通知，供用户事后
+    # 比对（DD 流程不暂停；OCI 不提供 DD 后主机密钥指纹查询接口，
+    # expected_fingerprint=None 是文档写明的取舍，见本函数 docstring）。
+    # 指纹本身是公开可比对的值，不是凭据，可进通知。传了预期指纹时
+    # 写“与预期一致”，否则写首次连接钉住的值。两路调用方
+    # （web/tasks.py、tgbot/handlers_extra.py）都原样转发这里的
+    # message，所以指纹只在这里拼一次，两边通知都有。
+    _pinned_fp = host_key_store.get(public_ip) or expected_fingerprint or ""
+    if expected_fingerprint is not None and _pinned_fp:
+        fp_note = (f"SSH host key 指纹（与预期一致）："
+                   f"{_format_fingerprint(_pinned_fp)}，"
+                   "请与实例实际指纹比对，确认无中间人。")
+    elif _pinned_fp:
+        fp_note = (f"SSH host key 指纹（首次连接钉住，未提供预期指纹）："
+                   f"{_format_fingerprint(_pinned_fp)}，"
+                   "请与实例实际指纹比对，确认无中间人。")
+    else:
+        fp_note = ""
     # DD done: re-add SSH public keys (DD wiped the boot-time authorized_keys, leaving only password login). DD 完成：把公钥补回 authorized_keys（DD 抹掉了开机时塞的公钥，只剩密码能登）；补失败不阻断初始化，只提醒。
     keys_note = ""
     if ssh_keys:
@@ -672,20 +769,20 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
         # 运行中），同样发完成通知。No init script: DD is done; verify
         # the system is ready and notify.
         _emit("dd_done", f"实例 {instance_name}（{public_ip}）DD 完成，"
-                         "Debian 13 已就绪，无初始化脚本。")
+                         f"Debian 13 已就绪，无初始化脚本。{fp_note}")
         verified, detail = verify_password_login(
             public_ip, password, port=port, require_dropin=False,
             host_key_store=host_key_store,
             expected_fingerprint=expected_fingerprint)
         if verified:
             _emit("init_done", f"实例 {instance_name}（{public_ip}）DD 完成，"
-                               f"无初始化脚本。{detail}{keys_note}")
+                               f"无初始化脚本。{detail}{keys_note}{fp_note}")
         else:
             _emit("init_done", f"实例 {instance_name}（{public_ip}）DD 完成，"
-                               f"无初始化脚本，但密码登录验证失败：{detail}{keys_note}")
+                               f"无初始化脚本，但密码登录验证失败：{detail}{keys_note}{fp_note}")
         return True
     _emit("dd_done", f"实例 {instance_name}（{public_ip}）DD 完成，"
-                     "Debian 13 已就绪，开始执行初始化脚本。")
+                     f"Debian 13 已就绪，开始执行初始化脚本。{fp_note}")
     ok, code, log_tail = run_init_script(
         public_ip, password, init_script, port=port, stop_event=stop_event,
         host_key_store=host_key_store,
@@ -700,10 +797,10 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
             expected_fingerprint=expected_fingerprint)
         if verified:
             _emit("init_done", f"实例 {instance_name}（{public_ip}）初始化"
-                               f"脚本执行完成。{detail}{keys_note}")
+                               f"脚本执行完成。{detail}{keys_note}{fp_note}")
         else:
             _emit("init_done", f"实例 {instance_name}（{public_ip}）初始化"
-                               f"脚本执行完成，但密码登录验证失败：{detail}{keys_note}")
+                               f"脚本执行完成，但密码登录验证失败：{detail}{keys_note}{fp_note}")
         return True
     if code is None:
         _emit("init_timeout", f"实例 {instance_name}（{public_ip}）初始化"

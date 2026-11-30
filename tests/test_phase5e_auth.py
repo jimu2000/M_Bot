@@ -7,9 +7,12 @@
   - Telegram 验证码：TelegramCodeStore 一次性/过期/60 秒冷却、
     send-code（冷却 429、机器人未配置 503）、verify（正确建会话、
     错码/过期/重用 401）。
-  - Telegram 一键登录（v1.25.0）：发码消息里带 /login?token=... 链接，
+  - Telegram 一键登录（v1.25.0）：发码消息里带 /login#token=... 链接，
     magic-login（正确建会话、错 token/过期/重用 401），发码失败时
     token 随验证码一起作废。
+  - C-20a（v2.31.2）：链接地址只用配置的 MBOT_PANEL_URL（https），
+    未配置时发码直接拒绝；本文件全部发码测试默认把 PANEL_URL
+    补丁为 https://panel.example.com。C-20c：token 放 URL fragment。
   - Telegram 发送全部 mock，不真发消息；验证码绝不出现在响应里。
 """
 
@@ -143,7 +146,7 @@ class TelegramCodeStoreTest(unittest.TestCase):
         self.assertFalse(store.verify(code_id, code))
 
     def test_verify_wrong_does_not_consume_until_five_failures(self):
-        # M14（2026-11-30 第五份审计，改预期）：错码不再一次烧掉
+        # M14（2026-01-07 第五份审计，改预期）：错码不再一次烧掉
         # 整条码——连续错 5 次才作废；4 次以内错了，正确码仍能登录。
         # 旧测试 test_verify_wrong_consumes 断言“错一次即删码”，与
         # 新安全契约直接冲突，按任务要求改预期并注明原因。
@@ -212,6 +215,11 @@ class Phase5eAuthTestCase(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self._data_dir_patcher = patch("web.config.DATA_DIR", self._tmp.name)
         self._data_dir_patcher.start()
+        # C-20a：发码测试默认配好 PANEL_URL（否则路由直接拒绝发码）；
+        # PANEL_URL 为空的拒绝行为由 tests/test_audit_20261130_group_c.py 覆盖。
+        self._panel_url_patcher = patch(
+            "web.config.PANEL_URL", "https://panel.example.com")
+        self._panel_url_patcher.start()
         LOGIN_GUARD.reset()
         SESSIONS.reset()
         CAPTCHAS.reset()
@@ -221,6 +229,7 @@ class Phase5eAuthTestCase(unittest.TestCase):
 
     def tearDown(self):
         self._data_dir_patcher.stop()
+        self._panel_url_patcher.stop()
         self._tmp.cleanup()
 
 
@@ -344,7 +353,7 @@ class TestTelegramLoginApi(Phase5eAuthTestCase):
         mock_bark.assert_called_once()
         # The link in the Telegram message and the Bark url must be the same one. Telegram 消息里的链接与 Bark 的 url 必须是同一个。
         tg_text = mock_send.call_args[0][0]
-        link = re.search(r"https?://\S+/login\?token=\S+",
+        link = re.search(r"https?://\S+/login#token=\S+",
                          tg_text).group(0)
         self.assertEqual(mock_bark.call_args.kwargs["url"], link)
         self.assertIn(link, mock_bark.call_args[0][1])
@@ -357,7 +366,7 @@ class TestTelegramLoginApi(Phase5eAuthTestCase):
         auth_routes._push_bark_login_code(
             "123456", "https://panel.example.com", token)
         mock_bark.assert_called_once()
-        expected = "https://panel.example.com/login?token=" + token
+        expected = "https://panel.example.com/login#token=" + token
         self.assertEqual(mock_bark.call_args.kwargs["url"], expected)
 
     @patch("web.routes.auth.send_bark", return_value=(True, ""))
@@ -430,10 +439,11 @@ class TestMagicLoginApi(Phase5eAuthTestCase):
         self.assertEqual(r.status_code, 200)
         text = mock_send.call_args[0][0]
         self.assertIn("验证码", text)
-        self.assertIn("/login?token=", text)
+        self.assertIn("/login#token=", text)
+        self.assertNotIn("/login?token=", text)
         self.assertIn("直接登录", text)
         # Pull the token out of the message and log in through the full magic-login flow. 从消息里抠出 token，走 magic-login 全链路登录成功。
-        match = re.search(r"/login\?token=([A-Za-z0-9_-]+)", text)
+        match = re.search(r"/login#token=([A-Za-z0-9_-]+)", text)
         self.assertIsNotNone(match)
         r = self.client.post("/api/auth/telegram/magic-login",
                              json={"token": match.group(1)})
@@ -450,7 +460,7 @@ class TestMagicLoginApi(Phase5eAuthTestCase):
             r = self.client.post("/api/auth/telegram/send-code", json={})
         self.assertEqual(r.status_code, 200)
         text = mock_send.call_args[0][0]
-        self.assertIn("https://panel.example.com/login?token=", text)
+        self.assertIn("https://panel.example.com/login#token=", text)
 
     @patch("web.routes.auth.send_to_allowed_users", return_value=0)
     def test_send_code_failure_revokes_token(self, mock_send):
@@ -505,7 +515,7 @@ class TestSendCodeBarkChannel(Phase5eAuthTestCase):
         title, body = mock_bark.call_args[0][0], mock_bark.call_args[0][1]
         self.assertEqual(title, "M_Bot 面板登录")
         self.assertIn("验证码", body)
-        self.assertIn("/login?token=", body)
+        self.assertIn("/login#token=", body)
 
     @patch("web.routes.auth.send_bark", return_value=(False, "boom"))
     @patch("web.routes.auth.send_to_allowed_users", return_value=1)
@@ -531,9 +541,9 @@ class TestSendCodeBarkChannel(Phase5eAuthTestCase):
         self.assertEqual(r.status_code, 200)
         tg_text = mock_send.call_args[0][0]
         bark_body = mock_bark.call_args[0][1]
-        tg_token = re.search(r"/login\?token=([A-Za-z0-9_-]+)",
+        tg_token = re.search(r"/login#token=([A-Za-z0-9_-]+)",
                              tg_text).group(1)
-        bark_token = re.search(r"/login\?token=([A-Za-z0-9_-]+)",
+        bark_token = re.search(r"/login#token=([A-Za-z0-9_-]+)",
                                bark_body).group(1)
         self.assertEqual(tg_token, bark_token)
         # That token can log in (and only once). 该 token 能登录（且只能用一次）。

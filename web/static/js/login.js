@@ -115,10 +115,12 @@
     hideError();
   }
 
-  // One-click login link: the link in the /login?token=... message; opening it logs in directly. 一键登录链接：/login?token=... 消息里带的链接，点开即登录。
+  // One-click login link: the link in the /login#token=... message; opening it logs in directly. 一键登录链接：/login#token=... 消息里带的链接，点开即登录。
+  // C-20c: the token rides in the URL fragment, so it is never sent to the server in a request line and never lands in the nginx access_log; the frontend reads it from location.hash and consumes it with a POST. token 放 URL fragment，请求行里不带它、nginx access_log 里不记它；前端从 location.hash 读出来再 POST 消费。
   // First wipe the token from the address bar with replaceState (so it never enters browser history), then consume it. 先用 replaceState 把 token 从地址栏抹掉（不进浏览器历史），再消费。
   async function tryMagicLogin() {
-    var params = new URLSearchParams(window.location.search);
+    var hash = window.location.hash || "";
+    var params = new URLSearchParams(hash.charAt(0) === "#" ? hash.slice(1) : hash);
     var token = params.get("token");
     if (!token) return;
     window.history.replaceState(null, "", window.location.pathname);

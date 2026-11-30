@@ -17,8 +17,8 @@ from unittest.mock import MagicMock, patch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import mcp_server
-from mcp_server import (cf_list_dns_records, cf_list_zones, get_tools,
-                        handle_request, oci_free_tier_summary,
+from mcp_server import (_redact, cf_list_dns_records, cf_list_zones,
+                        get_tools, handle_request, oci_free_tier_summary,
                         oci_instance_detail, oci_list_instances, oci_quota,
                         serve_stdio)
 from oci.client import NotFoundError, OCIError
@@ -175,6 +175,35 @@ class _OciToolTestBase(_McpAuthMixin, unittest.TestCase):
         self.mock_client = self.mock_client_cls.return_value
 
 
+class TestRedactIpv6(unittest.TestCase):
+    """C-06（2026-01-07 审计跟进）：_redact() 脱敏 IPv6（完整与压缩形式）。"""
+
+    def test_full_form_redacted(self):
+        text = _redact("connect 2001:0db8:85a3:0000:0000:8a2e:0370:7334 "
+                       "failed")
+        self.assertNotIn("2001:0db8:85a3:0000:0000:8a2e:0370:7334", text)
+        self.assertIn("2001:db8::x", text)
+
+    def test_compressed_forms_redacted(self):
+        for addr in ("2001:db8:85a3::8a2e:370:7334", "::1",
+                     "fe80::1ff:fe23:4567:890a", "fe80::",
+                     "2001:db8::1"):
+            with self.subTest(addr=addr):
+                text = _redact(f"host {addr} unreachable")
+                self.assertNotIn(addr, text)
+                self.assertIn("2001:db8::x", text)
+
+    def test_time_and_timestamp_not_redacted(self):
+        # "12:34:56" 与 ISO 时间戳不是 IPv6，不得误脱敏。
+        self.assertEqual(_redact("at 12:34:56 task ran"),
+                         "at 12:34:56 task ran")
+        self.assertEqual(_redact("created 2026-11-23T00:00:00Z ok"),
+                         "created 2026-11-23T00:00:00Z ok")
+
+    def test_ipv4_still_redacted(self):
+        self.assertIn("203.0.113.x", _redact("from 192.0.2.55 denied"))
+
+
 class TestOciListInstances(_OciToolTestBase):
 
     @patch("mcp_server.oci_instance.list_instances",
@@ -255,6 +284,28 @@ class TestOciInstanceDetail(_OciToolTestBase):
         result = oci_instance_detail(FAKE_INSTANCE)
         self.assertFalse(result["ok"])
         self.assertIn("not found", result["error"])
+
+    @patch("mcp_server.oci_instance.get_instance",
+           return_value=["secret-list-value"])
+    def test_non_dict_list_response_rejected(self, mock_get):
+        # C-04：非字典返回不再原样透出（绕过字段白名单），直接拒绝。
+        result = oci_instance_detail(FAKE_INSTANCE)
+        self.assertFalse(result["ok"])
+        self.assertNotIn("secret-list-value", json.dumps(result))
+
+    @patch("mcp_server.oci_instance.get_instance",
+           return_value="secret-string-value")
+    def test_non_dict_string_response_rejected(self, mock_get):
+        result = oci_instance_detail(FAKE_INSTANCE)
+        self.assertFalse(result["ok"])
+        self.assertNotIn("secret-string-value", json.dumps(result))
+
+    @patch("mcp_server.oci_instance.get_instance",
+           return_value={"data": ["secret-wrapped-list"]})
+    def test_non_dict_wrapped_response_rejected(self, mock_get):
+        result = oci_instance_detail(FAKE_INSTANCE)
+        self.assertFalse(result["ok"])
+        self.assertNotIn("secret-wrapped-list", json.dumps(result))
 
 
 class TestOciQuota(_OciToolTestBase):
@@ -513,6 +564,20 @@ class TestJsonRpc(_McpAuthMixin, unittest.TestCase):
         response = handle_request(["not", "a", "dict"])
         self.assertEqual(response["error"]["code"], -32600)
 
+    def test_non_string_method_returns_invalid_request(self):
+        # C-05：method 为 123 / None / 列表时不再抛 AttributeError
+        # 杀死进程，返回 -32600 Invalid Request。
+        for bad_method in (123, None, ["tools/list"], {"x": 1}, True):
+            with self.subTest(method=bad_method):
+                response = handle_request({
+                    "jsonrpc": "2.0", "id": 10, "method": bad_method})
+                self.assertEqual(response["error"]["code"], -32600)
+                self.assertEqual(response["id"], 10)
+        # 服务没退出：随后正常请求仍能处理。
+        response = handle_request({
+            "jsonrpc": "2.0", "id": 11, "method": "tools/list"})
+        self.assertNotIn("error", response)
+
 
 class TestServeStdio(_McpAuthMixin, unittest.TestCase):
     """stdio 循环：用 StringIO 模拟 stdin/stdout 做端到端 round-trip。"""
@@ -562,6 +627,24 @@ class TestServeStdio(_McpAuthMixin, unittest.TestCase):
         self.assertEqual(responses[0]["error"]["code"], -32700)
         self.assertEqual(responses[1]["id"], 9)
         self.assertIn("tools", responses[1]["result"])
+
+    def test_non_string_method_then_continue(self):
+        # C-05：stdio 循环里收到 {"method": 123} 也不杀死进程，
+        # 回 -32600 后继续处理下一行。
+        lines = [
+            json.dumps({"jsonrpc": "2.0", "id": 21, "method": 123}),
+            json.dumps({"jsonrpc": "2.0", "id": 22, "method": None}),
+            json.dumps({"jsonrpc": "2.0", "id": 23, "method": "tools/list"}),
+        ]
+        out = io.StringIO()
+        serve_stdio(io.StringIO("\n".join(lines) + "\n"), out)
+        responses = [json.loads(line) for line in
+                     out.getvalue().strip().split("\n")]
+        self.assertEqual(len(responses), 3)
+        self.assertEqual(responses[0]["error"]["code"], -32600)
+        self.assertEqual(responses[1]["error"]["code"], -32600)
+        self.assertEqual(responses[2]["id"], 23)
+        self.assertIn("tools", responses[2]["result"])
 
 
 if __name__ == "__main__":

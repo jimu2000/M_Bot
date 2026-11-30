@@ -18,6 +18,7 @@
 """
 
 import os
+import re
 import socket
 import ssl
 from datetime import datetime, timezone
@@ -41,6 +42,60 @@ ENV_API_TOKEN = "CF_API_TOKEN"
 ENV_API_KEY = "CF_API_KEY"
 ENV_EMAIL = "CF_EMAIL"
 # =====================================================
+
+# Cloudflare ID format: every Zone / DNS record ID is 32 lowercase hex
+# chars. Anything else must never be spliced into a request path:
+# record_id=".." used to normalise "/zones/{zone}/dns_records/.."
+# into "/zones/{zone}", i.e. DELETE would delete the whole Zone
+# (C-14). Cloudflare ID 格式：Zone / DNS 记录 ID 均为 32 位小写十六进制，
+# 其他任何值都绝不能拼进请求路径：record_id=".." 时
+# "/zones/{zone}/dns_records/.." 会被规范化成 "/zones/{zone}"，
+# DELETE 就变成删整个 Zone（C-14）。
+CF_ID_RE = re.compile(r"^[0-9a-f]{32}$")
+# Allowlist for every API path this client may request: /zones,
+# /zones/<id>, /zones/<id>/dns_records, /zones/<id>/dns_records/<id>.
+# _request / _list_paged re-check each path against it (second layer).
+# 本客户端允许请求的 API 路径白名单：_request / _list_paged
+# 每次发请求前再按它复核一遍（第二层校验）。
+_API_PATH_RE = re.compile(
+    r"^/zones(?:/[0-9a-f]{32}(?:/dns_records(?:/[0-9a-f]{32})?)?)?$")
+
+
+def _validate_cf_id(value, label="ID"):
+    """Reject anything that is not a 32-char lowercase hex Cloudflare ID.
+
+    Raises ValueError with a fixed message (the offending value is
+    never echoed — it may contain traversal / encoded payloads).
+    """
+    if not isinstance(value, str) or not CF_ID_RE.fullmatch(value):
+        raise ValueError(f"无效的 Cloudflare {label}：须为 32 位十六进制")
+    return value
+
+
+def _safe_path(template, **ids):
+    """Build an API path from a template, validating every ID first.
+
+    The single choke point for path construction: all client methods
+    build their paths through here, so no ID ever reaches an f-string
+    unvalidated. Example: _safe_path("/zones/{zone_id}/dns_records/"
+    "{record_id}", zone_id=zone_id, record_id=record_id).
+    """
+    for label, value in ids.items():
+        _validate_cf_id(value, label)
+    return template.format(**ids)
+
+
+def _validate_api_path(path):
+    """Second-layer check on the final path before any HTTP request.
+
+    Catches hand-built paths that bypass _safe_path (now or in future
+    methods): anything outside the allowlist raises ValueError and
+    no request is issued.
+    """
+    if not isinstance(path, str) or not _API_PATH_RE.fullmatch(path):
+        raise ValueError("无效的 Cloudflare API 路径")
+    return path
+
 
 # DNS record types allowed by create_dns_record / update_dns_record. create_dns_record / update_dns_record 允许的 DNS 记录类型。
 ALLOWED_RECORD_TYPES = {"A", "AAAA", "CNAME", "TXT", "MX", "NS", "SRV", "CAA"}
@@ -117,6 +172,7 @@ class CloudflareClient:
 
         返回 Cloudflare 响应的 result 字段（dict 或 list）。
         """
+        _validate_api_path(path)
         try:
             response = self._get_http_client().request(
                 method, API_BASE_URL + path, **kwargs)
@@ -169,6 +225,7 @@ class CloudflareClient:
 
     def _list_paged(self, path, params=None):
         """翻页取全：per_page=50，按 result_info.total_pages 翻完所有页。"""
+        _validate_api_path(path)
         all_items = []
         page = 1
         while True:
@@ -217,7 +274,8 @@ class CloudflareClient:
 
     def get_zone(self, zone_id):
         """取单个 Zone 详情。返回原样 result（id/name/status/paused 等）。"""
-        return self._request("GET", f"/zones/{zone_id}")
+        return self._request("GET", _safe_path("/zones/{zone_id}",
+                                               zone_id=zone_id))
 
     # ---------- DNS 记录 ----------
 
@@ -232,8 +290,9 @@ class CloudflareClient:
             params["type"] = type
         if name is not None:
             params["name"] = name
-        records = self._list_paged(f"/zones/{zone_id}/dns_records",
-                                   params=params)
+        records = self._list_paged(_safe_path(
+            "/zones/{zone_id}/dns_records", zone_id=zone_id),
+            params=params)
         return [
             {
                 "id": r.get("id"),
@@ -256,7 +315,8 @@ class CloudflareClient:
         """
         self._validate_record_fields(type, name, content)
         return self._request(
-            "POST", f"/zones/{zone_id}/dns_records",
+            "POST", _safe_path("/zones/{zone_id}/dns_records",
+                               zone_id=zone_id),
             json={"type": type, "name": name, "content": content,
                   "proxied": proxied, "ttl": ttl},
         )
@@ -266,22 +326,26 @@ class CloudflareClient:
         """全量更新 DNS 记录（PUT）。校验同 create_dns_record。"""
         self._validate_record_fields(type, name, content)
         return self._request(
-            "PUT", f"/zones/{zone_id}/dns_records/{record_id}",
+            "PUT", _safe_path("/zones/{zone_id}/dns_records/{record_id}",
+                              zone_id=zone_id, record_id=record_id),
             json={"type": type, "name": name, "content": content,
                   "proxied": proxied, "ttl": ttl},
         )
 
     def delete_dns_record(self, zone_id, record_id):
         """删除 DNS 记录，成功返回 True。"""
-        self._request("DELETE", f"/zones/{zone_id}/dns_records/{record_id}")
+        self._request("DELETE", _safe_path(
+            "/zones/{zone_id}/dns_records/{record_id}",
+            zone_id=zone_id, record_id=record_id))
         return True
 
     def set_proxied(self, zone_id, record_id, proxied):
         """只改 proxied 字段：先 GET 读出现有记录，再 PUT 只改 proxied。"""
-        existing = self._request(
-            "GET", f"/zones/{zone_id}/dns_records/{record_id}")
+        path = _safe_path("/zones/{zone_id}/dns_records/{record_id}",
+                          zone_id=zone_id, record_id=record_id)
+        existing = self._request("GET", path)
         return self._request(
-            "PUT", f"/zones/{zone_id}/dns_records/{record_id}",
+            "PUT", path,
             json={
                 "type": existing.get("type"),
                 "name": existing.get("name"),

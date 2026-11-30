@@ -336,7 +336,9 @@ class TestModelToDict(unittest.TestCase):
             shape_config=sdk.core.models.InstanceShapeConfig(
                 ocpus=1, memory_in_gbs=6),
             time_created=datetime.datetime(
-                2026, 11, 24, 10, 0, 0,
+                # 用 2026-01-01（脱敏后日期）：见 test_boot_form 的
+                # 注释，datetime(...) 分段整数脱敏同步替换不到。
+                2026, 1, 1, 10, 0, 0,
                 tzinfo=datetime.timezone.utc),
         )
         d = _model_to_dict(model)

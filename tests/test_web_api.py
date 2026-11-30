@@ -146,13 +146,21 @@ class WebApiTestCase(unittest.TestCase):
         # patching them to [] makes tests that forget to mock cached_raw_*
         # pass on a host with no OCI config (e.g. clean HOME on .160),
         # where sdk.config.from_file would raise ConfigFileNotFound.
+        # The last three are the ones discover_region_plan uses
+        # (auto region-plan discovery, v2.31.0): without them a live
+        # discovery could overwrite env deploy defaults mid-test.
         # 主机无关：Web 测试里绝不真的调 OCI SDK。cached_raw_* 会调
-        # 这三个 SDK 列表方法；把它们打成 []，漏 mock cached_raw_* 的
+        # 这几个 SDK 列表方法；把它们打成 []，漏 mock cached_raw_* 的
         # 测试在没有 OCI 配置的主机上也不会炸 ConfigFileNotFound。
+        # 后三个是 discover_region_plan 用的（自动识别区域配置，
+        # v2.31.0）：不打掉，活发现可能在测试中途覆盖环境变量默认值。
         for _target in (
                 "oci.client.OCIClient.sdk_list_instances",
                 "oci.client.OCIClient.sdk_list_boot_volumes",
-                "oci.client.OCIClient.sdk_list_vnic_attachments"):
+                "oci.client.OCIClient.sdk_list_vnic_attachments",
+                "oci.client.OCIClient.sdk_list_subnets",
+                "oci.client.OCIClient.sdk_list_availability_domains",
+                "oci.client.OCIClient.sdk_list_images"):
             _p = patch(_target, return_value=[])
             _p.start()
             self.addCleanup(_p.stop)
@@ -1430,6 +1438,21 @@ class TestCreateDefaultsApi(WebApiTestCase):
         self._key_file = os.path.join(self._tmp.name, "keys.pub")
         with open(self._key_file, "w", encoding="utf-8") as handle:
             handle.write("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHRlc3QtdGVzdA== test-key\n")
+        # 区域配置与自动识别一律隔离到本测试的临时目录：不要用
+        # /nonexistent/plans.json——那是共享绝对路径，别的测试跑
+        # 活发现（get_discovered_region_plan 成功）时会把真实配置
+        # 写进去，之后读到的就是真实子网而不是环境变量假值
+        #（2026-01-07 干净树全量曾因此 fail）；发现本身也直接打
+        # 成空，环境变量断言与主机/历史无关。
+        self._plans_patcher = patch(
+            "tgbot.config.REGION_PLANS_FILE",
+            os.path.join(self._tmp.name, "region_plans.json"))
+        self._plans_patcher.start()
+        self.addCleanup(self._plans_patcher.stop)
+        self._discovered_patcher = patch(
+            "tgbot.config.get_discovered_region_plan", return_value={})
+        self._discovered_patcher.start()
+        self.addCleanup(self._discovered_patcher.stop)
 
     def _env(self, **overrides):
         env = {
@@ -1440,7 +1463,6 @@ class TestCreateDefaultsApi(WebApiTestCase):
         env.update(overrides)
         return env
 
-    @patch("tgbot.config.REGION_PLANS_FILE", "/nonexistent/plans.json")
     def test_defaults_returns_env_values(self):
         """环境变量里的部署值原样返回，存在的密钥文件带路径。"""
         with patch.dict(os.environ, self._env()):
@@ -1456,7 +1478,6 @@ class TestCreateDefaultsApi(WebApiTestCase):
         self.assertEqual(body["ssh_keys_file"], self._key_file)
         self.assertTrue(body["ssh_keys_file_exists"])
 
-    @patch("tgbot.config.REGION_PLANS_FILE", "/nonexistent/plans.json")
     def test_defaults_missing_ssh_key_file_empty(self):
         """密钥文件不存在时 ssh_keys_file 返回空串（不填），其余照常。"""
         with patch.dict(os.environ, self._env(
@@ -1470,7 +1491,6 @@ class TestCreateDefaultsApi(WebApiTestCase):
                          "test:AP-SINGAPORE-1-AD-1")
         self.assertEqual(body["subnet_id"], FAKE_SUBNET)
 
-    @patch("tgbot.config.REGION_PLANS_FILE", "/nonexistent/plans.json")
     def test_defaults_unconfigured_empty(self):
         """未配置部署值时三项都返回空串（占位符不外露）。"""
         with patch.dict(os.environ, {
@@ -1525,7 +1545,6 @@ class TestCreateDefaultsApi(WebApiTestCase):
                          "seoul:AP-SEOUL-1-AD-1")
         self.assertEqual(body["subnet_id"], "ocid1.subnet.oc1..seoulxxxx")
 
-    @patch("tgbot.config.REGION_PLANS_FILE", "/nonexistent/plans.json")
     def test_defaults_other_region_env_fallback_blank(self):
         """所选账号的区域不是部署默认值所属的区域时，可用域/子网留空
         （不把主区的配置填到别的账号），密钥文件照常返回。"""

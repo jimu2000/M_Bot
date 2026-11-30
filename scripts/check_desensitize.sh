@@ -19,6 +19,7 @@
 #     占位符（演示数据里的 demoinstance0001、testxxxx 这类短夹具不算）
 #   - 公网 IPv4：排除 RFC1918 内网、127/8 回环、169.254/16 链路本地、
 #     文档网段 192.0.2/24、198.51.100/24、203.0.113/24（占位符）、
+#     Cloudflare 公开边缘网段（官方公布的基础设施 IP，非用户服务器）、
 #     0.0.0.0、255.255.255.255，以及 8.8.8.8 / 1.1.1.1 这类公开 DNS 示例
 #   - 邮箱：排除 example.com / noemail@example.com 这类占位符域名、
 #     openssh.com（SSH 密钥注释）与 .test/.invalid/.localhost 等假 TLD
@@ -52,6 +53,7 @@ else
 fi
 
 MBOT_SCAN_GIT_HISTORY="$GIT_HISTORY" python3 - "${ROOTS[@]}" <<'PYEOF'
+import ipaddress
 import os
 import re
 import sys
@@ -97,6 +99,18 @@ SKIP_EXTS = (".pyc", ".db", ".sqlite", ".sqlite3", ".png", ".jpg",
 EXAMPLE_IPS = ("1.2.3.4", "1.2.3.5", "2.2.2.2", "3.3.3.3", "4.4.4.4",
                "5.6.7.8", "9.9.9.9")
 
+# Cloudflare 公开边缘网段（https://www.cloudflare.com/ips-v4，
+# 2026-11-30 核实）：官方公布的基础设施 IP，不是用户服务器，与
+# 8.8.8.8 这类公开示例同类，扫描时排除。install.sh 的 real_ip
+# 配置与测试里引用同一份网段。
+CLOUDFLARE_IPV4 = tuple(ipaddress.ip_network(c) for c in (
+    "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22",
+    "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18",
+    "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22",
+    "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+    "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+))
+
 
 def is_public_ip(ip):
     if ip in EXAMPLE_IPS:
@@ -119,10 +133,12 @@ def is_public_ip(ip):
         return False
     if a == 100 and 64 <= b <= 127:
         return False  # CGNAT 100.64.0.0/10（RFC 6598，共享地址空间，非公网）
-    if (a, b) in ((192, 0), (198, 51), (203, 0)) and nums[2] in (2, 51, 113):
+    if (a, b, nums[2]) in ((192, 0, 2), (198, 51, 100), (203, 0, 113)):
         return False  # 文档网段 192.0.2/24、198.51.100/24、203.0.113/24
     if ip in ("8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1"):
         return False  # 公开 DNS 示例
+    if any(ipaddress.ip_address(ip) in net for net in CLOUDFLARE_IPV4):
+        return False  # Cloudflare 公开边缘网段
     return True
 
 

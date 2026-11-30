@@ -390,7 +390,8 @@ def extract_cf_from_host(host, run_remote_command=None):
     try:
         _code, out, _err = run_remote_command(host, command)
     except Exception as exc:  # noqa: BLE001 - 连接/认证/超时都转中文
-        return None, None, f"SSH 连接失败：{exc}"
+        logger.exception("从主机提取 CF 凭据失败（SSH）")
+        return None, None, "SSH 连接失败，请稍后再试"
     api_key, email = extract_cf_from_script(out or "")
     if not api_key and not email:
         return None, None, "该服务器上没有找到 1.sh，或里面没有 CF 凭据"

@@ -706,8 +706,11 @@ def save_instance_root_password(instance_id: str, body: RootPasswordBody,
         return error_response("密码不能为空", status_code=400)
     try:
         save_credential(instance_id, password)
-    except OSError as exc:
-        return error_response(f"保存密码失败：{exc}", status_code=500)
+    except OSError:
+        # C-01：异常原文只进服务端日志，不返回给前端（原文可含
+        # 凭据库文件路径与系统错误细节）。
+        logger.exception("保存实例密码失败：instance_id=%s", instance_id)
+        return error_response("保存密码失败，请稍后再试", status_code=500)
     return {"ok": True, "message": "初始开机密码已保存"}
 
 
@@ -727,8 +730,10 @@ def delete_instance_root_password(instance_id: str,
                               status_code=400)
     try:
         delete_credential(instance_id)
-    except OSError as exc:
-        return error_response(f"删除密码失败：{exc}", status_code=500)
+    except OSError:
+        # C-01：异常原文只进服务端日志，不返回给前端。
+        logger.exception("删除实例密码失败：instance_id=%s", instance_id)
+        return error_response("删除密码失败，请稍后再试", status_code=500)
     return {"ok": True, "message": "初始开机密码已删除"}
 
 

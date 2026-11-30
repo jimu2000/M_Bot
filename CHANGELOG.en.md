@@ -9,6 +9,32 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [Unreleased]
 
+## [2.31.2] - 2026-11-30
+
+Patch release (patch +1, no new features): fixes for the verified findings from the two external audits of v2.30.0 (ChatGPT and Gemini).
+
+- **C-14 (high) DNS record delete `record_id=".."` could traverse into deleting the whole Cloudflare Zone**: double validation at the route layer and in `CloudflareClient._request`; IDs must match 32 lowercase hex chars, all path building converges on `_safe_path`; regression tests cover `..`, `../..`, `%2e%2e`, `%252e%252e`, slashes and backslashes.
+- **C-20 (high, conditional) Telegram one-click login link Host-header hijack**: removed the `request.base_url` fallback; send-code is refused (503) when `PANEL_URL` is empty or not https, and startup logs a loud warning when it is empty; links now use a URL fragment (`/login#token=...`) so the token never enters the query string or nginx access logs; install.sh adds a `default_server` returning 444 for unknown Hosts. Production was already safe (.160 still has `MBOT_PANEL_URL` set); this is code-side hardening.
+- **C-07 (medium) SFTP upload symlink bypass**: direct upload and chunked-upload completion `lstat` the target before `open` and refuse symlinks.
+- **C-08 (low) oversized upload deleted the pre-existing file**: total size is pre-checked before opening; oversize returns 413 without truncating.
+- **C-13 (medium) XFF first-entry trust allowed IP spoofing**: the app now takes the last XFF entry; install.sh panel vhosts forward only `$remote_addr` for XFF/X-Real-IP, with `real_ip` (published Cloudflare ranges + `CF-Connecting-IP`); the map that copied `CF-Connecting-IP` verbatim is removed.
+- **C-11 (medium) install.sh `cf_api()` put Cloudflare credentials on the curl command line**: switched to a 0600 temporary `--config` file, deleted right after use.
+- **C-16 (medium) + G-02 (low) `add_ssh_keys`**: strict public-key format validation + `shlex.quote` instead of `repr()` + `grep -Fq` for the marker check; `_validate_plan_ssh_keys_file` now validates every line.
+- **C-21 (medium) Telegram send-code rate-limit race**: atomic `reserve_send()` (check + reserve in one `BEGIN IMMEDIATE` transaction), released on send failure.
+- **C-22 (medium) rkhunter updated the baseline despite warnings**: `--propupd` is skipped on warnings/failure unless `MBOT_RKHUNTER_FORCE_PROPUPD=1` explicitly confirms.
+- **C-02 (medium, partially true) low-privilege Policy blacklist**: added `manage identity-providers` / `api-keys` / `auth-tokens` / `customer-secret-keys`, with whitespace normalization before matching; merging old statements is now allowlist-based (only expected statements and `read`/`inspect` verbs, plus the documented `manage usage-budgets` billing extension); `manage users` is only forbidden in the billing-policy context — the user-manager policy keeps its intended grant (whether to keep creating `manage-users` low-privilege users is still the user's call).
+- **C-15 (high, conditional, partially true) DD first-connection TOFU**: the pinned fingerprint is included in the DD completion notification for later comparison; automation is not paused.
+- **C-18 (low)** swallowed transport exceptions in `dd_init` now log a warning.
+- **C-23 (low)** `TelegramCodeStore` / `MagicLoginStore` gain a `MAX_STORED` cap and expired-entry cleanup (same pattern as captcha).
+- **C-24 (low)** `vps_security_guard` baseline now covers unit files + drop-in hashes and `ExecStart`/`ExecStartPre`; also fixed a pre-existing bug in `check_persistence` (it took `$1` from diff output, which is always `">"`, so new services were never actually checked).
+- **C-01 / C-19 / C-25 (low)** three raw-exception echoes changed to fixed wording + server-side logging (plus the same leak in `tgbot/cf_config.py` and the bot side).
+- **C-05 / C-06 / C-04 (low)** MCP hardening: `method` type check, IPv6 redaction in `_redact`, non-dict detail responses rejected.
+- **C-09 (low)** `known_hosts` read-modify-write now holds `flock`; **C-10 (low)** WS tickets lazily clean up expired entries.
+- **C-12 / G-01 pin still v2.29.1 (unchanged)**: tags v2.30.0/v2.31.0/v2.31.1 do not exist on GitHub (`git ls-remote` shows only v2.29.0/v2.29.1); creating tags needs separate user approval, so the pin is not moved.
+- Removed the stray `test_v200_web.py` copy mistakenly committed at the repo root (duplicate of the one under `tests/`, and it broke `unittest discover` in a fresh clone).
+- Added the never-pushed `docs/bot-security-boundaries.md` and `web/static/favicon.png`; fixed three date assertions broken by the desensitization sync (`test_boot_form` / `test_sdk_reads` / `test_boot_backup`, inputs now use 2026-01-01 so the sync is a no-op); the create-defaults tests no longer use the shared `/nonexistent/plans.json` (a live discovery could write real config into it and poison the assertions) and now use per-test temp dirs with discovery stubbed; the presets test skips when `presets.json` is absent (deployment data, not in the repo).
+- False positives C-03, C-17, by-design C-27 and observation C-26 are not changed.
+
 ## [2.31.1] - 2026-11-30
 
 Patch release (patch +1, no new features): implements the missing frontend host-key fingerprint confirmation flow, so a first serial console connection no longer dead-ends on "unknown host key".

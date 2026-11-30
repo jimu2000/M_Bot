@@ -506,7 +506,11 @@ class TestBuildPreset(unittest.TestCase):
 
     def test_display_name_format(self):
         # Free instance: type + Beijing-time date (17:00 UTC is already 01:00 next day). 免费实例：类型 + 北京时间日期（UTC 17:00 已是次日凌晨 1 点）。
-        now = datetime(2026, 11, 24, 17, 0, tzinfo=timezone.utc)
+        # 输入日期用 2026-01-01（脱敏后日期）：脱敏同步只替换字面
+        # "2026-11-24" 串，datetime(2026, 11, 24, ...) 里的分段
+        # 整数替换不到，会把期望值改成 2026-01-02 而输入仍是 11 月，
+        # 测试在公开版里永远失败；用 1 月日期则同步是 no-op。
+        now = datetime(2026, 1, 1, 17, 0, tzinfo=timezone.utc)
         name = bf.generate_display_name("VM.Standard.A1.Flex", 1, 6, now=now)
         self.assertEqual(name, "ARM_2026-01-02")
         name = bf.generate_display_name("VM.Standard.E2.1.Micro", 1, 1, now=now)

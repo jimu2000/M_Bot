@@ -26,9 +26,9 @@ from web.routes.dns import CloudflareError
 
 TEST_PASSWORD = "test-password"
 
-FAKE_ZONE_ID = "zoneid000000000000000000000001"
-FAKE_ZONE_ID_2 = "zoneid000000000000000000000002"
-FAKE_RECORD_ID = "recid000000000000000000000001"
+FAKE_ZONE_ID = "0123456789abcdef0123456789abcdef"
+FAKE_ZONE_ID_2 = "abcdef0123456789abcdef0123456789"
+FAKE_RECORD_ID = "fedcba9876543210fedcba9876543210"
 
 FAKE_ZONES = [
     {"id": FAKE_ZONE_ID, "name": "example.com", "status": "active",
@@ -41,12 +41,12 @@ FAKE_RECORDS = [
     {"id": FAKE_RECORD_ID, "type": "A", "name": "www.example.com",
      "content": "203.0.113.10", "proxied": True, "ttl": 1,
      "zone_id": FAKE_ZONE_ID, "zone_name": "example.com"},
-    {"id": "recid000000000000000000000002", "type": "TXT",
+    {"id": "00112233445566778899aabbccddeeff", "type": "TXT",
      "name": "example.com", "content": "v=spf1 -all", "proxied": False,
      "ttl": 3600, "zone_id": FAKE_ZONE_ID, "zone_name": "example.com"},
 ]
 
-FAKE_CREATED = {"id": "recid000000000000000000000003", "type": "A",
+FAKE_CREATED = {"id": "ffeeddccbbaa99887766554433221100", "type": "A",
                 "name": "api.example.com", "content": "203.0.113.20",
                 "proxied": False, "ttl": 1,
                 "zone_id": FAKE_ZONE_ID, "zone_name": "example.com"}
@@ -189,7 +189,7 @@ class TestDnsRecords(DnsApiTestCase):
 
     def test_records_not_found_404(self):
         self.cf.list_dns_records.side_effect = _cf_error("not_found")
-        r = self.client.get("/api/dns/zones/nonexistent-zone/records")
+        r = self.client.get("/api/dns/zones/99999999999999999999999999999999/records")
         self.assertEqual(r.status_code, 404)
         self.assertFalse(r.json()["ok"])
 
@@ -262,7 +262,7 @@ class TestDnsRecords(DnsApiTestCase):
         body = {"type": "A", "name": "api.example.com",
                 "content": "203.0.113.21"}
         r = self.client.put(
-            f"/api/dns/zones/{FAKE_ZONE_ID}/records/nonexistent",
+            f"/api/dns/zones/{FAKE_ZONE_ID}/records/00112233445566778899aabbccddeeff",
             json=body)
         self.assertEqual(r.status_code, 404)
 
@@ -303,11 +303,11 @@ class TestDnsRecordsBound(DnsApiTestCase):
 
     FAKE_INSTANCES = [
         {"id": "ocid1.instance.oc1..fake0001",
-         "display-name": "ARM_2026-11-25", "shape": "VM.Standard.A1.Flex",
-         "lifecycle-state": "RUNNING", "time-created": "2026-11-25T00:00:00Z"},
+         "display-name": "ARM_2026-01-02", "shape": "VM.Standard.A1.Flex",
+         "lifecycle-state": "RUNNING", "time-created": "2026-01-02T00:00:00Z"},
         {"id": "ocid1.instance.oc1..fake0002",
-         "display-name": "AMD_2026-11-24", "shape": "VM.Standard.E2.1.Micro",
-         "lifecycle-state": "RUNNING", "time-created": "2026-11-24T00:00:00Z"},
+         "display-name": "AMD_2026-01-01", "shape": "VM.Standard.E2.1.Micro",
+         "lifecycle-state": "RUNNING", "time-created": "2026-01-01T00:00:00Z"},
     ]
     FAKE_INSTANCE_IPS = {
         "ocid1.instance.oc1..fake0001": "203.0.113.10",
@@ -342,17 +342,17 @@ class TestDnsRecordsBound(DnsApiTestCase):
         self.cf.list_dns_records.return_value = [
             {"id": FAKE_RECORD_ID, "type": "A", "name": "www.example.com",
              "content": "203.0.113.10", "proxied": True, "ttl": 1},
-            {"id": "recid000000000000000000000002", "type": "A",
+            {"id": "00112233445566778899aabbccddeeff", "type": "A",
              "name": "api.example.com", "content": "203.0.113.20",
              "proxied": False, "ttl": 1},
-            {"id": "recid000000000000000000000003", "type": "TXT",
+            {"id": "ffeeddccbbaa99887766554433221100", "type": "TXT",
              "name": "example.com", "content": "v=spf1 -all",
              "proxied": False, "ttl": 3600},
         ]
         r = self.client.get(f"/api/dns/zones/{FAKE_ZONE_ID}/records")
         self.assertEqual(r.status_code, 200)
         records = r.json()["records"]
-        self.assertEqual(records[0]["bound_instance"], "ARM_2026-11-25")
+        self.assertEqual(records[0]["bound_instance"], "ARM_2026-01-02")
         self.assertIsNone(records[1]["bound_instance"])
         self.assertIsNone(records[2]["bound_instance"])
 
@@ -361,7 +361,7 @@ class TestDnsRecordsBound(DnsApiTestCase):
         self.cf.list_dns_records.return_value = [
             {"id": FAKE_RECORD_ID, "type": "TXT", "name": "example.com",
              "content": "203.0.113.10", "proxied": False, "ttl": 3600},
-            {"id": "recid000000000000000000000002", "type": "AAAA",
+            {"id": "00112233445566778899aabbccddeeff", "type": "AAAA",
              "name": "v6.example.com", "content": "203.0.113.10",
              "proxied": False, "ttl": 1},
         ]
@@ -628,7 +628,9 @@ class TestDnsCredentials(DnsApiTestCase):
                                  json={"instance_id":
                                        "ocid1.instance.oc1..fake"})
         self.assertEqual(r.status_code, 502)
-        self.assertIn("提取失败", r.json()["error"])
+        # C-19: fixed message only; the raw extract error (which may
+        # carry SSH host/port details) must not leak to the frontend.
+        self.assertEqual(r.json()["error"], "提取凭据失败，请稍后再试")
 
     def test_extract_validate_failure_502(self):
         with patch.object(dns_routes, "get_oci_client",
