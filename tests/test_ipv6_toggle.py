@@ -275,22 +275,6 @@ class TestIpv6ToggleApi(InstanceOpsTestCase):
         return self.client.post(
             f"/api/instances/{FAKE_INSTANCE}/ipv6/{action}")
 
-    @patch("web.routes.instances.demo_data.is_demo", return_value=True)
-    def test_disable_demo_fake_success(self, _mock_demo):
-        r = self._post("disable")
-        self.assertEqual(r.status_code, 200)
-        body = r.json()
-        self.assertTrue(body["ok"])
-        self.assertTrue(body["disabled"])
-
-    @patch("web.routes.instances.demo_data.is_demo", return_value=True)
-    def test_enable_demo_fake_success(self, _mock_demo):
-        r = self._post("enable")
-        self.assertEqual(r.status_code, 200)
-        body = r.json()
-        self.assertTrue(body["ok"])
-        self.assertEqual(body["ipv6"], "2001:db8::99")
-
     @patch("web.routes.instances.get_public_ip", return_value=FAKE_OLD_IP)
     @patch("web.routes.instances.resolve_profile",
            return_value=(MagicMock(), "ocid1.compartment.oc1..testxxxx"))

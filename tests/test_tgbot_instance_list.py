@@ -35,7 +35,7 @@ def _inst(name, state, ip=None, shape="VM.Standard.A1.Flex"):
         "display-name": name,
         "shape": shape,
         "lifecycle-state": state,
-        "time-created": "2026-11-20T00:00:00Z",
+        "time-created": "2025-12-28T00:00:00Z",
     }
     if ip is not None:
         inst["public-ip"] = ip
@@ -270,7 +270,7 @@ class TestFmtInstanceDetail(unittest.TestCase):
             "shape": "VM.Standard.E2.1.Micro",
             "lifecycle-state": "RUNNING",
             "availability-domain": "AD-1",
-            "time-created": "2026-11-14T14:19:44.000Z",
+            "time-created": "2025-12-22T14:19:44.000Z",
             "shape-config": {"ocpus": 1, "memory-in-gbs": 1},
         }
 
@@ -296,13 +296,13 @@ class TestFmtInstanceDetail(unittest.TestCase):
     def test_root_password_shows_saved_not_plaintext(self):
         text = fmt_instance_detail(self._detail(), FAKE_IP, "AMD EPYC 7J13",
                                    root_password="pw-test-123")
-        self.assertIn("初始开机密码：已保存", text)
+        self.assertIn("SSH连接密码：已保存", text)
         self.assertNotIn("pw-test-123", text)
         self.assertNotIn("<code>pw-test-123</code>", text)
 
     def test_root_password_missing_shows_not_saved(self):
         text = fmt_instance_detail(self._detail(), FAKE_IP, "AMD EPYC 7J13")
-        self.assertIn("初始开机密码：未保存", text)
+        self.assertIn("SSH连接密码：未保存", text)
 
     def test_name_with_html_chars_escaped(self):
         # Instance names are user-chosen; with parse_mode="HTML" they must

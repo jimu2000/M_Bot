@@ -24,7 +24,7 @@
   var bootswapSelected = null;
   var bootBackupDelTarget = null;
   var detailLoadSeq = 0;  // Detail-load sequence: guards against out-of-order responses when the user opens another instance's detail while one is still loading. 详情加载序号：用户快速连点两个实例时，旧请求的回包不再覆盖新弹窗。
-  // S2（2026-11-29 审计）：详情/卡片不再持有明文密码——GET 密码接口只返回
+  // S2（2026-01-06 审计）：详情/卡片不再持有明文密码——GET 密码接口只返回
   // has_root_password 布尔；密码只在创建当次显示一次，之后靠服务端凭据库直连。
   var cardPasswords = {};  // Has-root-password by instance id (true = saved, null = none saved, absent = not yet fetched). 卡片密码是否已存（true = 已存，null = 未存，没有这项 = 还没查）。密码明文绝不进前端内存。
   var pwEditing = {};  // Card password edit mode by instance id (true while the cell shows an input instead of ••••••••/未保存). 卡片密码编辑态（true 时格子显示输入框而不是 ••••••••/未保存）。
@@ -202,7 +202,7 @@
         // value 里都不能出现）。已存密码时占位提示输新密码，未存时提示补填。
         var pwPlaceholder = (pwState === true)
           ? tr("instances.password_new_placeholder", "输入新密码")
-          : tr("instances.password_placeholder", "输入初始开机密码");
+          : tr("instances.password_placeholder", "输入SSH连接密码");
         pwCell = '<input type="password" class="pw-input" data-password-input="' + esc(inst.id) + '" value="' + esc(pwDraftText) + '" placeholder="' + esc(pwPlaceholder) + '" autocomplete="off">' +
           '<button type="button" class="btn btn-sm btn-primary" data-act="save-password">' + esc(tr("instances.save_password", "保存")) + '</button>' +
           // Cancel only when editing a saved password (there is a display to
@@ -263,7 +263,7 @@
           "</div>" +
           '<div class="instance-meta">' +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_public_ip", "公网 IP")) + '</span><span class="instance-meta-value">' + ipCell + "</span></div>" +
-            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_root_password", "初始开机密码")) + '</span><span class="instance-meta-value">' + pwCell + '</span></div>' +
+            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_root_password", "SSH连接密码")) + '</span><span class="instance-meta-value">' + pwCell + '</span></div>' +
             '<div class="instance-meta-row"><span class="instance-meta-label">Shape</span><span class="instance-meta-value mono">' + esc(fmtShape(inst.shape)) + "</span></div>" +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_cpu", "CPU 型号")) + '</span><span class="instance-meta-value mono" data-cpu-model="1">' + esc(cpuModelLabel(inst.cpuModel, inst.shape)) + "</span></div>" +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_os", "系统版本")) + '</span><span class="instance-meta-value mono">' + esc(inst.osVersion || tr("instances.not_detected", "未检测")) + "</span></div>" +
@@ -368,23 +368,25 @@
     }
   }
 
-  // Card passwords: the list API never carries the initial boot password
+  // Card passwords: the list API never carries the SSH password
   // (it lives only in the server-side per-instance credential store), so
   // after the list renders, fetch it per visible instance from
   // GET /api/instances/{id}/password. A 404 means no password was saved
   // for that instance (booted before v2.23.0) and the card shows "未保存";
-  // any other failure leaves the cell as "—". Passwords stay in
-  // cardPasswords (memory only, never in the DOM); the card cell shows
-  // •••••••• and the copy button copies from there. After all fetches
+  // any other failure leaves the cell as "—". cardPasswords holds only a
+  // boolean per instance (true = saved, null = not saved); the password
+  // itself never reaches the browser (S2), the cell only shows ••••••••
+  // and there is no copy button. After all fetches
   // settle, render() once so the cells show the fetched state (in-place
   // cell updates would not survive a later re-render, and the stub DOM in
   // tests cannot do them). Stale results (profile/region switched
   // mid-flight) are discarded.
-  // 卡片密码：列表接口不带初始开机密码（只在服务端凭据库），列表渲染后为
+  // 卡片密码：列表接口不带SSH连接密码（只在服务端凭据库），列表渲染后为
   // 每台可见实例调 GET /api/instances/{id}/password 单独拉一次。404 表示
   // 这台没存过密码（v2.23.0 之前开的），卡片显示“未保存”；其他失败保持
-  // “—”。密码只放 cardPasswords（内存，不进 DOM），格子只显示 ••••••••，
-  // 复制按钮从这里取。全部拉完后 render() 一次，让格子显示查到的状态
+  // “—”。cardPasswords 只存布尔（true=已存、null=未存），密码本身不进
+  // 浏览器（S2），格子只显示 ••••••••，没有复制按钮。全部拉完后 render()
+  // 一次，让格子显示查到的状态
   // （就地改格子撑不过下一次重绘，测试桩 DOM 也做不了）。切账号/区域
   // 期间旧回包直接丢弃。
   async function refreshCardPasswords() {
@@ -439,7 +441,7 @@
       cardPasswords[id] = true;
       delete pwEditing[id];
       delete pwDraft[id];
-      MBot.toast(tr("instances.password_saved", "初始开机密码已保存"), "success");
+      MBot.toast(tr("instances.password_saved", "SSH连接密码已保存"), "success");
       render();
     } catch (err) {
       MBot.toast(tr("instances.password_save_failed", "保存密码失败：" + err.message, { error: err.message }), "error");
@@ -456,7 +458,7 @@
   // SSH 与救机要重新填密码才行。
   async function deleteCardPassword(id) {
     var ok = await MBot.confirmDialog(
-      tr("instances.delete_password_title", "删除初始开机密码"),
+      tr("instances.delete_password_title", "删除SSH连接密码"),
       tr("instances.delete_password_confirm", "只删除面板和机器人里存的这份密码，VPS 上的 root 密码不会变，这台机器也不动。删后一键 SSH 与救机需要重新补填密码。"),
       tr("instances.confirm_delete", "确认删除"), true);
     if (!ok) return;
@@ -471,7 +473,7 @@
       cardPasswords[id] = null;
       delete pwEditing[id];
       delete pwDraft[id];
-      MBot.toast(tr("instances.password_deleted", "初始开机密码已删除"), "success");
+      MBot.toast(tr("instances.password_deleted", "SSH连接密码已删除"), "success");
       render();
     } catch (err) {
       MBot.toast(tr("instances.password_delete_failed", "删除密码失败：" + err.message, { error: err.message }), "error");
@@ -560,7 +562,7 @@
       document.getElementById("detail-watchdog-btn").hidden = true;
       // CPU re-detection is only available for RUNNING instances. CPU 重新检测也只对运行中的实例可用。
       document.getElementById("detail-cpu-btn").hidden = !watchdogOn;
-      // Initial boot password is fetched separately for this one instance (the list/detail APIs never include it). 初始开机密码单独为这一台拉一次（列表与详情接口都不带密码）。
+      // SSH password is fetched separately for this one instance (the list/detail APIs never include it). SSH连接密码单独为这一台拉一次（列表与详情接口都不带密码）。
       loadDetailRootPassword(instId, seq);
       if (watchdogOn) refreshWatchdog();
     } catch (err) {
@@ -570,7 +572,7 @@
     }
   }
 
-  // Instance detail: whether an initial boot password is saved (S2: the
+  // Instance detail: whether an SSH password is saved (S2: the
   // endpoint only returns has_root_password; the password itself is never
   // shown again after creation).
   // No password saved: the cell shows an input + Save directly (same as the
@@ -578,7 +580,7 @@
   // password enables one-click SSH and rescue. 没存密码时格子里直接显示
   // 输入框 + 保存（跟卡片一样），不用先点别的；填了密码才能直连 SSH 和救机。
   function renderDetailPasswordInput(cell, instId) {
-    cell.innerHTML = '<input type="password" class="pw-input" id="detail-password-input" data-detail-password-input placeholder="' + MBot.escapeHtml(tr("instances.password_placeholder", "输入初始开机密码")) + '" autocomplete="off">' +
+    cell.innerHTML = '<input type="password" class="pw-input" id="detail-password-input" data-detail-password-input placeholder="' + MBot.escapeHtml(tr("instances.password_placeholder", "输入SSH连接密码")) + '" autocomplete="off">' +
       '<button type="button" class="btn btn-sm btn-primary" id="detail-save-password-btn" data-act="save-detail-password">' + MBot.escapeHtml(tr("instances.save_password", "保存")) + '</button>';
     cell.title = "";
     cell.style.cursor = "";
@@ -612,7 +614,7 @@
         body: { root_password: newPw },
       });
       cardPasswords[String(instId)] = true;
-      MBot.toast(tr("instances.password_saved", "初始开机密码已保存"), "success");
+      MBot.toast(tr("instances.password_saved", "SSH连接密码已保存"), "success");
       cell.textContent = "已保存";
       cell.title = "";
       cell.style.cursor = "";
@@ -1286,7 +1288,7 @@
               consoleCommand || tr("instances.no_console_command", "未返回连接命令");
             document.getElementById("console-fingerprint").textContent =
               conn.fingerprint ? tr("instances.fingerprint", "指纹：" + conn.fingerprint, { fp: conn.fingerprint }) : "";
-            // Direct connect needs a real connection command (demo mode has none). 直接连接要有真实连接命令（演示模式没有）。
+            // Direct connect needs a connection command (button disabled when none is returned). 直接连接要有连接命令（没有时禁用按钮）。
             document.getElementById("btn-connect-console").disabled = !consoleCommand;
             MBot.openModal("console-modal");
           } catch (err) {

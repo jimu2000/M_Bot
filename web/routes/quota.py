@@ -22,7 +22,6 @@ from oci.quota import (
     get_free_tier_summary,
 )
 from web import config
-from web import demo_data
 from web.oci_cache import cached_raw_boot_volumes, cached_raw_instances
 from web.deps import (
     error_response,
@@ -101,13 +100,6 @@ def quota_summary(profile: str = Query(default=None),
 
     refresh=true：绕过服务端缓存，强制重新查询（前端刷新按钮用）。
     """
-    if demo_data.is_demo():
-        # Demo mode: simulated quota, computed from the demo data.
-        # 演示模式：模拟配额，按模拟数据算出。
-        try:
-            return demo_data.demo_quota_summary(profile, region)
-        except ValueError as exc:
-            return error_response(str(exc), status_code=400)
     try:
         cli, compartment_id = resolve_profile(profile, region)
         profile_name = profile or config.DEFAULT_PROFILE
@@ -177,13 +169,6 @@ def a1_quota(profile: str = Query(default=None),
 
     refresh=true：绕过服务端缓存，强制重新查询（前端刷新按钮用）。
     """
-    if demo_data.is_demo():
-        # Demo mode: simulated A1 usage, computed from the demo data.
-        # 演示模式：模拟 A1 用量，按模拟数据算出。
-        try:
-            return demo_data.demo_a1_quota(profile, region)
-        except ValueError as exc:
-            return error_response(str(exc), status_code=400)
     try:
         cli, compartment_id = resolve_profile(profile, region)
         profile_name = profile or config.DEFAULT_PROFILE
@@ -215,13 +200,6 @@ def a1_health(profile: str = Query(default=None),
 
     refresh=true：绕过服务端缓存，强制重新查询（前端刷新按钮用）。
     """
-    if demo_data.is_demo():
-        # Demo mode: simulated health check, computed from the demo data.
-        # 演示模式：模拟体检，按模拟数据算出。
-        try:
-            return demo_data.demo_a1_health(profile, region)
-        except ValueError as exc:
-            return error_response(str(exc), status_code=400)
     try:
         cli, compartment_id = resolve_profile(profile, region)
         profile_name = profile or config.DEFAULT_PROFILE
@@ -251,16 +229,6 @@ def can_launch_endpoint(body: CanLaunchBody,
 
     refresh=true：绕过服务端缓存，强制重新查询（前端刷新按钮用）。
     """
-    if demo_data.is_demo():
-        # Demo mode: same launch rules, evaluated against the demo data.
-        # 演示模式：同一套能否开机规则，按模拟数据判断。
-        try:
-            ok, reason = demo_data.demo_can_launch(
-                profile, region, body.shape,
-                ocpus=body.ocpus, memory_gb=body.memory_gb)
-        except ValueError as exc:
-            return error_response(str(exc), status_code=400)
-        return {"ok": True, "can_launch": ok, "reason": reason}
     try:
         cli, compartment_id = resolve_profile(profile, region)
         profile_name = profile or config.DEFAULT_PROFILE

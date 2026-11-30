@@ -59,7 +59,6 @@ from oci.quota import (
 )
 from tgbot.paid_profiles import is_paid_profile, set_paid_profile
 from web import config
-from web import demo_data
 from web.security import sanitize_error_text
 from web.deps import (
     error_response,
@@ -232,13 +231,6 @@ def quota(profile: str = Query(default=None),
     付费账号不限 5 个：paid=true、limit=null、full=false。
     refresh=true：绕过服务端缓存，强制重新查询（前端刷新按钮用）。
     """
-    if demo_data.is_demo():
-        # Demo mode: simulated backup quota (free account, limit 5).
-        # 演示模式：模拟备份额度（免费账号，上限 5 个）。
-        try:
-            return demo_data.demo_backup_quota(profile, region)
-        except ValueError as exc:
-            return error_response(str(exc), status_code=400)
     try:
         cli, compartment_id = resolve_profile(profile, region)
         prof = profile or config.DEFAULT_PROFILE
@@ -278,13 +270,6 @@ def set_paid(body: PaidBody,
              region: str = Query(default=None),
              username: str = Depends(get_current_user)):
     """设置当前账号的付费/免费标记（与机器人端共用同一份配置）。"""
-    if demo_data.is_demo():
-        # Demo mode: fake success, do not touch the real paid-profile config.
-        # 演示模式：假成功，不动真实的付费标记配置。
-        return demo_data.fake_success(
-            "设置付费标记",
-            profile=profile or demo_data.DEFAULT_DEMO_PROFILE,
-            paid=body.paid)
     prof = profile or config.DEFAULT_PROFILE
     try:
         resolve_profile(profile, region)
@@ -304,12 +289,6 @@ def delete_batch(body: DeleteBatchBody,
     """批量删除备份：逐个删除，单个失败不影响其他，返回成功/失败清单。"""
     if not body.backup_ids:
         return error_response("未选择要删除的备份", status_code=400)
-    if demo_data.is_demo():
-        # Demo mode: fake success, no OCI call, no state change.
-        # 演示模式：假成功，不调 OCI、不改状态。
-        return demo_data.fake_success(
-            "批量删除备份",
-            deleted=list(body.backup_ids), failed=[])
     try:
         cli, _compartment_id = resolve_profile(profile, region)
     except ValueError as exc:
@@ -337,13 +316,6 @@ def list_all(profile: str = Query(default=None),
 
     refresh=true：绕过服务端缓存，强制重新查询（前端刷新按钮用）。
     """
-    if demo_data.is_demo():
-        # Demo mode: simulated backups, no OCI call.
-        # 演示模式：模拟备份，不调 OCI。
-        try:
-            return demo_data.demo_backups_payload(profile, region)
-        except ValueError as exc:
-            return error_response(str(exc), status_code=400)
     try:
         cli, compartment_id = resolve_profile(profile, region)
         profile_name = profile or config.DEFAULT_PROFILE
@@ -385,29 +357,6 @@ def create(body: CreateBackupBody,
         backup_type = validate_backup_type(body.type)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
-    if demo_data.is_demo():
-        # Demo mode: fake success with a fake backup record.
-        # 演示模式：假成功，返回一条假备份记录。
-        fake_backup = {
-            "backupId": "ocid1.bootvolumebackup.oc1..demobackup0099",
-            "displayName": body.display_name or "DEMO-backup-20261125-1200",
-            "bootVolumeId": body.boot_volume_id,
-            "sizeInGBs": 47,
-            "lifecycleState": "CREATING",
-            "sourceType": "MANUAL",
-            "type": backup_type,
-            "timeCreated": "2026-01-02T12:00:00.000000+00:00",
-            "imageId": None,
-            "id": "ocid1.bootvolumebackup.oc1..demobackup0099",
-            "display-name": body.display_name or "DEMO-backup-20261125-1200",
-            "boot-volume-id": body.boot_volume_id,
-            "size-in-gbs": 47,
-            "lifecycle-state": "CREATING",
-            "source-type": "MANUAL",
-            "time-created": "2026-01-02T12:00:00.000000+00:00",
-            "image-id": None,
-        }
-        return demo_data.fake_success("创建备份", backup=fake_backup)
     try:
         cli, compartment_id = resolve_profile(profile, region)
         prof = profile or config.DEFAULT_PROFILE
@@ -478,10 +427,6 @@ def delete(backup_id: str,
             "（query 参数 ?confirm=true，或 DELETE 请求体 "
             '{"confirm": true}）',
             status_code=400)
-    if demo_data.is_demo():
-        # Demo mode: fake success, no OCI call, no state change.
-        # 演示模式：假成功，不调 OCI、不改状态。
-        return demo_data.fake_success("删除备份", backup_id=backup_id)
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         delete_boot_volume_backup(cli, backup_id)
@@ -508,16 +453,6 @@ def restore(backup_id: str,
     if not body.confirm:
         return error_response("从备份恢复需要确认：请求体须含 confirm=true",
                               status_code=400)
-    if demo_data.is_demo():
-        # Demo mode: fake success with fake new instance/boot volume ids.
-        # 演示模式：假成功，返回假的新实例与启动盘 id。
-        return demo_data.fake_success(
-            "从备份恢复实例",
-            instance_id="ocid1.instance.oc1..demoinstance0099",
-            boot_volume_id="ocid1.bootvolume.oc1..demovolume0099",
-            shape=body.shape or "VM.Standard.A1.Flex",
-            ocpus=body.ocpus or 1,
-            memory_gb=body.memory_gb or 1)
     try:
         cli, compartment_id = resolve_profile(profile, region)
         backup = get_boot_volume_backup(cli, backup_id)

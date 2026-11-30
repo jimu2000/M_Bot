@@ -9,9 +9,17 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [Unreleased]
 
+## [2.32.0] - 2026-11-30
+
+Feature-removal release (minor +1): demo mode is removed entirely (the demo site demo.youu.eu.org was taken offline on 2026-11-30, and the demo-mode code is deleted with it), plus the instance card rename.
+
+- **Instance card rename**: "Initial boot password" is renamed to "SSH password" on instance cards and in the detail view, on both the web panel and the bot; no copy button is added — the password is still shown only once at creation and never reaches the browser afterwards (the S2 rule is unchanged).
+
+- **Demo mode fully removed**: `web/demo_data.py` (the simulated-data module, 918 lines) is deleted, together with every `DEMO_MODE` / `demo_data` / `is_demo` switch and branch — on the web side (`web/config.py`, `web/deps.py`, `web/ssh.py`, `web/app.py`, and the instances/volumes/create/quota/cloudreport/auth/profiles/boot_backups/pages/bind_domain/system routes) and on the bot side (`tgbot/config.py`, `tgbot/handlers.py`, `tgbot/handlers_extra.py` demo write-operation blocks and confirm gates); the login-page demo hint, the top-bar demo badge and related i18n strings are removed as well; `/api/auth/me` no longer returns a `demoMode` field. The demo account, demo login and demo write blocking are all gone — the panel and the bot now only run in real mode. Demo-mode tests (`tests/test_demo_mode.py` and the demo cases in the audit-group tests) are deleted in step, and the full test suite still passes.
+
 ## [2.31.2] - 2026-11-30
 
-Patch release (patch +1, no new features): fixes for the verified findings from the two external audits of v2.30.0 (ChatGPT and Gemini).
+Patch release (patch +1, no new features): fixes for the verified findings from the two external audits of v2.30.0 (ChatGPT and Gemini). Also includes the v2.31.1 frontend host-key confirmation fix (that version was never pushed, so it ships here too).
 
 - **C-14 (high) DNS record delete `record_id=".."` could traverse into deleting the whole Cloudflare Zone**: double validation at the route layer and in `CloudflareClient._request`; IDs must match 32 lowercase hex chars, all path building converges on `_safe_path`; regression tests cover `..`, `../..`, `%2e%2e`, `%252e%252e`, slashes and backslashes.
 - **C-20 (high, conditional) Telegram one-click login link Host-header hijack**: removed the `request.base_url` fallback; send-code is refused (503) when `PANEL_URL` is empty or not https, and startup logs a loud warning when it is empty; links now use a URL fragment (`/login#token=...`) so the token never enters the query string or nginx access logs; install.sh adds a `default_server` returning 444 for unknown Hosts. Production was already safe (.160 still has `MBOT_PANEL_URL` set); this is code-side hardening.
@@ -31,8 +39,6 @@ Patch release (patch +1, no new features): fixes for the verified findings from 
 - **C-05 / C-06 / C-04 (low)** MCP hardening: `method` type check, IPv6 redaction in `_redact`, non-dict detail responses rejected.
 - **C-09 (low)** `known_hosts` read-modify-write now holds `flock`; **C-10 (low)** WS tickets lazily clean up expired entries.
 - **C-12 / G-01 pin still v2.29.1 (unchanged)**: tags v2.30.0/v2.31.0/v2.31.1 do not exist on GitHub (`git ls-remote` shows only v2.29.0/v2.29.1); creating tags needs separate user approval, so the pin is not moved.
-- Removed the stray `test_v200_web.py` copy mistakenly committed at the repo root (duplicate of the one under `tests/`, and it broke `unittest discover` in a fresh clone).
-- Added the never-pushed `docs/bot-security-boundaries.md` and `web/static/favicon.png`; fixed three date assertions broken by the desensitization sync (`test_boot_form` / `test_sdk_reads` / `test_boot_backup`, inputs now use 2026-01-01 so the sync is a no-op); the create-defaults tests no longer use the shared `/nonexistent/plans.json` (a live discovery could write real config into it and poison the assertions) and now use per-test temp dirs with discovery stubbed; the presets test skips when `presets.json` is absent (deployment data, not in the repo).
 - False positives C-03, C-17, by-design C-27 and observation C-26 are not changed.
 
 ## [2.31.1] - 2026-11-30

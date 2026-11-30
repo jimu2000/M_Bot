@@ -61,20 +61,12 @@ class PanelRestartTestCase(unittest.TestCase):
 
 
 class TestRestartEndpoint(PanelRestartTestCase):
-    """POST /api/system/restart：权限、演示模式、服务探测。"""
+    """POST /api/system/restart：权限、服务探测。"""
 
     def test_anon_gets_401(self):
         r = self.anon.post("/api/system/restart", json={})
         self.assertEqual(r.status_code, 401)
         self.assertFalse(r.json()["ok"])
-
-    def test_demo_mode_refuses(self):
-        with patch.object(config, "DEMO_MODE", True):
-            with patch.object(system_routes, "_restart_later") as later:
-                r = self.client.post("/api/system/restart", json={})
-        self.assertEqual(r.status_code, 400)
-        self.assertFalse(r.json()["ok"])
-        later.assert_not_called()
 
     def test_no_service_found(self):
         unit_dir = self._unit_dir_with()

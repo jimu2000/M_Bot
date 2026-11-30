@@ -64,30 +64,6 @@ def get_client_ip(request: Request):
     return _get_client_ip(request)
 
 
-def is_demo_user(username):
-    """该用户是不是演示用户（演示模式的 demo/demo 登录）。"""
-    try:
-        from web import demo_data
-
-        return config.DEMO_MODE and username == demo_data.DEMO_USERNAME
-    except Exception:  # noqa: BLE001 - demo 模块不可用时按非演示处理
-        return False
-
-
-def require_non_demo_user(username: str):
-    """演示用户禁用的操作：演示模式下 demo 用户调用即 403。
-
-    演示模式只读（模拟数据）：写接口与非模拟路由（SSH/SFTP 等）
-    不对 demo 用户开放；真实管理员在演示模式下仍可用（与登录
-    行为一致）。路由层在 get_current_user 之后调它。
-    """
-    if is_demo_user(username):
-        raise HTTPException(
-            status_code=403,
-            detail="演示模式为只读：演示用户不能执行该操作")
-    return username
-
-
 def require_recent_auth(request: Request, max_age_seconds=600):
     """敏感操作依赖：只放行 10 分钟内重新认证过的会话。
 

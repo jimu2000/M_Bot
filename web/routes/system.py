@@ -19,7 +19,6 @@ import time
 
 from fastapi import APIRouter, Depends
 
-from web import config
 from web.deps import error_response, get_current_user
 
 router = APIRouter()
@@ -274,11 +273,8 @@ def restart_panel(username: str = Depends(get_current_user)):
     """重启面板：安装时也装了机器人（bot 服务存在）则 web 与 bot
     一起重启，只装了面板则只重启 web。
 
-    演示模式拒绝（演示站不重启真实服务）；非 systemd 安装
-    （找不到面板服务单元）也拒绝，让用户手动重启。
+    非 systemd 安装（找不到面板服务单元）也拒绝，让用户手动重启。
     """
-    if config.DEMO_MODE:
-        return error_response("演示模式不支持重启面板", status_code=400)
     web_service, bot_service = _detect_services()
     if web_service is None:
         return error_response("找不到面板服务（非 systemd 安装），请手动重启",

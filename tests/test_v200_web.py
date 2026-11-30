@@ -557,11 +557,11 @@ class TestVersion200(unittest.TestCase):
     """A4：版本号 2.10。"""
 
     def test_version_file(self):
-        self.assertEqual(read("VERSION").strip(), "2.31.2")
+        self.assertEqual(read("VERSION").strip(), "2.32.0")
 
     def test_readme_top_version(self):
         readme = read("README.md")
-        self.assertIn("**当前版本：v2.31.2**", readme)
+        self.assertIn("**当前版本：v2.32.0**", readme)
 
     def test_static_assets_carry_version_query(self):
         """静态资源链接带 ?v= 版本号（发版后浏览器拉新 CSS，不再用缓存的旧样式把顶栏滚走）。"""
@@ -571,7 +571,7 @@ class TestVersion200(unittest.TestCase):
         self.assertIn('/static/js/app.js?v={{ app_version }}', base)
 
     def test_instance_meta_label_fits_password(self):
-        """实例卡片标签列够宽（84px + 不换行），“初始开机密码”六个字不折行。"""
+        """实例卡片标签列够宽（84px + 不换行），“SSH连接密码”七个字不折行。"""
         css = read("web/static/css/base.css")
         self.assertIn("width: 84px; white-space: nowrap;", css)
 

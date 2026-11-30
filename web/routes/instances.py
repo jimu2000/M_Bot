@@ -12,7 +12,7 @@
     另含 cpu_model，无缓存且运行中时同步 SSH 检测一次）。
   - POST /api/instances/{id}/cpu-model：强制重新检测 CPU 型号。
   - GET /api/instances/{id}/console：串行控制台连接信息。
-  - GET /api/instances/{id}/password：该实例是否保存了初始开机密码
+  - GET /api/instances/{id}/password：该实例是否保存了SSH连接密码
     （只返回 has_root_password 布尔，绝不返回明文；创建当次除外）。
   - POST /api/instances/batch：批量开机/关机/重启/删除
     （body {action, instance_ids, confirm}，删除必须 confirm=true）。
@@ -140,7 +140,6 @@ from tgbot.watchdog import (
     probe_command,
 )
 from web import config
-from web import demo_data
 from web.oci_cache import (
     cached_raw_instances,
     cached_raw_vnic_attachments,
@@ -275,7 +274,7 @@ class RenameBody(BaseModel):
 
 
 class RootPasswordBody(BaseModel):
-    """保存初始开机密码请求体（卡片密码格填写/修改用）。"""
+    """保存SSH连接密码请求体（卡片密码格填写/修改用）。"""
 
     root_password: str
 
@@ -448,14 +447,6 @@ def list_all(profile: str = Query(default=None),
     refresh=true：绕过服务端缓存，强制重新查询（前端刷新按钮用）。
     """
     show_all = (state or "").lower() == "all"
-    if demo_data.is_demo():
-        # Demo mode: return simulated instances, no OCI calls, no cache.
-        # 演示模式：返回模拟实例，不调 OCI，不走缓存。
-        try:
-            return demo_data.demo_instances_payload(profile, region,
-                                                    show_all)
-        except ValueError as exc:
-            return error_response(str(exc), status_code=400)
     try:
         cli, compartment_id = resolve_profile(profile, region)
         profile_name = profile or config.DEFAULT_PROFILE
@@ -545,15 +536,6 @@ def batch(body: BatchBody,
     if body.action == "terminate" and not body.confirm:
         return error_response("批量删除需要确认：请求体须含 confirm=true",
                               status_code=400)
-    if demo_data.is_demo():
-        # Demo mode: fake success, no OCI call, no state change.
-        # 演示模式：假成功，不调 OCI、不改状态。
-        return demo_data.fake_success(
-            {"start": "批量启动", "stop": "批量停止",
-             "restart": "批量重启", "terminate": "批量删除"}.get(
-                body.action, body.action),
-            action=body.action, succeeded=list(body.instance_ids),
-            failed=[])
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         # Call the module-level imported function directly (do not pre-build a dict), so tests can patch it. 直接调模块级导入的函数（不要预建成 dict），测试才能 patch。
@@ -590,11 +572,7 @@ def cpu_models(username: str = Depends(get_current_user)):
     （原来带 refresh=1 的全量重拉要再跑一遍 OCI 查询，3–5 秒）。
     返回 {instance_id: model}，无缓存的实例不在其中，前端按
     “未检测”显示。缓存是按实例 OCID 存的全局文件，与账号无关。
-    L3（2026-01-07 第五份审计）：演示模式返回模拟数据，不读
-    真实缓存文件（否则泄露真实实例 OCID 与 CPU 型号）。
     """
-    if demo_data.is_demo():
-        return {"ok": True, "cpu_models": demo_data.demo_cpu_models()}
     models = load_cpu_models()
     return {"ok": True,
             "cpu_models": {iid: (entry or {}).get("model")
@@ -612,14 +590,6 @@ def detail(instance_id: str,
     另含 cpu_model 与 os_version：缓存的 CPU 型号与系统版本；无缓存
     且实例运行中时同步 SSH 检测一次（约 2-4 秒），检测失败为 None。
     """
-    if demo_data.is_demo():
-        # Demo mode: simulated instance detail, no OCI/SSH calls.
-        # 演示模式：模拟实例详情，不调 OCI、不 SSH。
-        detail = demo_data.demo_instance_detail(instance_id)
-        if detail is None:
-            return error_response(f"找不到实例：{instance_id}",
-                                  status_code=404)
-        return detail
     try:
         cli, compartment_id = resolve_profile(profile, region)
         data = get_instance(cli, instance_id)
@@ -672,7 +642,7 @@ def detail(instance_id: str,
 @router.get("/api/instances/{instance_id}/password")
 def instance_root_password(instance_id: str,
                            username: str = Depends(get_current_user)):
-    """查一台实例是否保存了初始开机密码（只返回布尔，不返明文）。
+    """查一台实例是否保存了SSH连接密码（只返回布尔，不返明文）。
 
     2026-01-06 审计（S2）：旧接口直接返回明文密码，任何能调接口的
     会话都能批量拉走全部实例密码；现只返回 has_root_password。
@@ -680,10 +650,8 @@ def instance_root_password(instance_id: str,
     之后一律不经网络回显；一键 SSH 与 DD 登录直接读服务端凭据库。
     没存密码时 has_root_password=false（前端显示“未保存”）。
     固定密码 MBOT_FIXED_ROOT_PASSWORD 不在这里返回（只返回按实例
-    存的那份）。演示模式无真实凭据，一律 false。
+    存的那份）。
     """
-    if demo_data.is_demo():
-        return {"ok": True, "has_root_password": False}
     return {"ok": True,
             "has_root_password": bool(get_root_password(instance_id))}
 
@@ -691,16 +659,13 @@ def instance_root_password(instance_id: str,
 @router.post("/api/instances/{instance_id}/password")
 def save_instance_root_password(instance_id: str, body: RootPasswordBody,
                                 username: str = Depends(get_current_user)):
-    """保存一台实例的初始开机密码（卡片密码格填写/修改用）。
+    """保存一台实例的SSH连接密码（卡片密码格填写/修改用）。
 
     写进服务端凭据库（tgbot/instance_credentials.py，文件 0600），
     之后一键 SSH（/api/ssh/connect-instance）与 DD 步骤就能用它直连。
     v2.23.0 之前开机、无存密码的老机器靠这个补密码实现 SSH 救机。
-    空密码拒绝；演示模式无真实凭据，拒绝写入。
+    空密码拒绝。
     """
-    if demo_data.is_demo():
-        return error_response("演示模式不支持保存实例密码",
-                              status_code=400)
     password = (body.root_password or "").strip()
     if not password:
         return error_response("密码不能为空", status_code=400)
@@ -711,42 +676,31 @@ def save_instance_root_password(instance_id: str, body: RootPasswordBody,
         # 凭据库文件路径与系统错误细节）。
         logger.exception("保存实例密码失败：instance_id=%s", instance_id)
         return error_response("保存密码失败，请稍后再试", status_code=500)
-    return {"ok": True, "message": "初始开机密码已保存"}
+    return {"ok": True, "message": "SSH连接密码已保存"}
 
 
 @router.delete("/api/instances/{instance_id}/password")
 def delete_instance_root_password(instance_id: str,
                                   username: str = Depends(get_current_user)):
-    """删除一台实例保存的初始开机密码（卡片密码格删除按钮用）。
+    """删除一台实例保存的SSH连接密码（卡片密码格删除按钮用）。
 
     只删服务端凭据库（tgbot/instance_credentials.py，文件 0600，
     Web 与机器人共用同一份）里的条目；VPS 上的 root 密码不动，
     实例本身也不动。删后一键 SSH 与救机不再有密码可用，需重新
     补填（默认仍保存密码：新机开机照旧自动存，只删手动点的这一条）。
-    条目本来就不存在时也返回成功（幂等）；演示模式拒绝。
+    条目本来就不存在时也返回成功（幂等）。
     """
-    if demo_data.is_demo():
-        return error_response("演示模式不支持删除实例密码",
-                              status_code=400)
     try:
         delete_credential(instance_id)
     except OSError:
         # C-01：异常原文只进服务端日志，不返回给前端。
         logger.exception("删除实例密码失败：instance_id=%s", instance_id)
         return error_response("删除密码失败，请稍后再试", status_code=500)
-    return {"ok": True, "message": "初始开机密码已删除"}
+    return {"ok": True, "message": "SSH连接密码已删除"}
 
 
 def _action(instance_id, profile, func, action_name, region=None):
     """启动/停止/重启的公共逻辑。"""
-    if demo_data.is_demo():
-        # Demo mode: fake success, no OCI call, no state change.
-        # 演示模式：假成功，不调 OCI、不改状态。
-        return demo_data.fake_success(
-            {"start": "启动实例", "stop": "停止实例",
-             "restart": "重启实例", "terminate": "终止实例"}.get(
-                action_name, action_name),
-            instance_id=instance_id, action=action_name)
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         func(cli, instance_id)
@@ -800,12 +754,6 @@ def console(instance_id: str,
             region: str = Query(default=None),
             username: str = Depends(get_current_user)):
     """获取串行控制台连接信息（含 ssh 连接命令与指纹）。"""
-    if demo_data.is_demo():
-        # Demo mode: no real serial console.
-        # 演示模式：无真实串行控制台。
-        return {"ok": True, "instance_id": instance_id,
-                "console": {"demo": True,
-                            "message": "演示模式：无真实串行控制台"}}
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         connection = get_serial_console(cli, instance_id,
@@ -826,14 +774,6 @@ def rename(instance_id: str,
     """更改实例显示名（新名字不能为空，见 rename_instance 的校验）。"""
     if not (body.name or "").strip():
         return error_response("新实例名不能为空", status_code=400)
-    if demo_data.is_demo():
-        # Demo mode: fake success, no OCI call, no state change.
-        # 演示模式：假成功，不调 OCI、不改状态。
-        return demo_data.fake_success(
-            "改名",
-            instance_id=instance_id,
-            instance={"id": instance_id,
-                      "display-name": body.name.strip()})
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         detail = rename_instance(cli, instance_id, body.name)
@@ -859,15 +799,6 @@ def reinstall(instance_id: str,
     if not body.confirm:
         return error_response("重装系统需要确认：请求体须含 confirm=true",
                               status_code=400)
-    if demo_data.is_demo():
-        # Demo mode: fake success (skip the confirm-name check: the demo
-        # detail is simulated, so the check would be meaningless).
-        # 演示模式：假成功（跳过确认名校验：演示详情是模拟的，校验无意义）。
-        detail = demo_data.demo_instance_detail(instance_id)
-        return demo_data.fake_success(
-            "重装系统",
-            instance_id=instance_id,
-            instance=(detail or {}).get("instance"))
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         current = get_instance(cli, instance_id)
@@ -908,13 +839,6 @@ def terminate(instance_id: str,
     if not body.confirm:
         return error_response("终止实例需要确认：请求体须含 confirm=true",
                               status_code=400)
-    if demo_data.is_demo():
-        # Demo mode: fake success, no OCI call, no state change.
-        # 演示模式：假成功，不调 OCI、不改状态。
-        return demo_data.fake_success(
-            "终止实例",
-            instance_id=instance_id, action="terminate",
-            preserve_boot_volume=body.preserve_boot_volume)
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         # Default preserve_boot_volume=False: terminating permanently deletes the boot volume. 默认 preserve_boot_volume=False：终止时永久删除引导卷。
@@ -950,15 +874,6 @@ def change_ip(instance_id: str,
     if not body.confirm:
         return error_response("换 IP 需要确认：请求体须含 confirm=true",
                               status_code=400)
-    if demo_data.is_demo():
-        # Demo mode: fake success with a fake new TEST-NET IP.
-        # 演示模式：假成功，返回一个假的新 TEST-NET IP。
-        detail = demo_data.demo_instance_detail(instance_id)
-        old_ip = (detail or {}).get("public_ip")
-        return demo_data.fake_success(
-            "换 IP",
-            instance_id=instance_id,
-            old_ip=old_ip, new_ip="203.0.113.99")
     try:
         cli, compartment_id = resolve_profile(profile, region)
         old_ip = _safe_public_ip(cli, instance_id)
@@ -1079,12 +994,6 @@ def add_ipv6(instance_id: str,
              region: str = Query(default=None),
              username: str = Depends(get_current_user)):
     """给实例主 VNIC 附加一个 IPv6，返回新地址。"""
-    if demo_data.is_demo():
-        # Demo mode: fake success with a fake documentation-range IPv6.
-        # 演示模式：假成功，返回一个假的文档段 IPv6。
-        return demo_data.fake_success(
-            "添加 IPv6",
-            instance_id=instance_id, ipv6="2001:db8::99")
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         vnic = get_primary_vnic(cli, instance_id)
@@ -1107,19 +1016,6 @@ def delete_all_ipv6(instance_id: str,
 
     无 IPv6 时返回 ok + 提示，不报错。本接口一次删全部（与面板“删除 IPv6”按钮语义一致）。
     """
-    if demo_data.is_demo():
-        # Demo mode: fake success, report the demo IPv6 addresses as deleted.
-        # 演示模式：假成功，把演示 IPv6 当作已删除返回。
-        detail = demo_data.demo_instance_detail(instance_id)
-        deleted = (detail or {}).get("ipv6_addresses") or []
-        if not deleted:
-            return demo_data.fake_success(
-                "删除 IPv6",
-                instance_id=instance_id, deleted=[],
-                message="演示模式：该实例没有 IPv6，无需删除")
-        return demo_data.fake_success(
-            "删除 IPv6",
-            instance_id=instance_id, deleted=deleted)
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         vnic = get_primary_vnic(cli, instance_id)
@@ -1152,12 +1048,6 @@ def disable_instance_ipv6(instance_id: str,
     原样保留。没存 root 密码时 400；SSH 连不上时 502 返回原因，
     不透堆栈。
     """
-    if demo_data.is_demo():
-        # Demo mode: fake success, nothing really disabled.
-        # 演示模式：假成功，不真实执行。
-        return demo_data.fake_success(
-            "暂时关闭 IPv6",
-            instance_id=instance_id, disabled=True)
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         public_ip = _safe_public_ip(cli, instance_id)
@@ -1193,12 +1083,6 @@ def enable_instance_ipv6(instance_id: str,
     轮询等待 global 地址出现后返回地址。超时未出现时 502 如实返回，
     不重启任何发行版的网络服务。
     """
-    if demo_data.is_demo():
-        # Demo mode: fake success with a fake documentation-range IPv6.
-        # 演示模式：假成功，返回一个假的文档段 IPv6。
-        return demo_data.fake_success(
-            "开启 IPv6",
-            instance_id=instance_id, ipv6="2001:db8::99")
     try:
         cli, compartment_id = resolve_profile(profile, region)
         public_ip = _safe_public_ip(cli, instance_id)
@@ -1244,29 +1128,6 @@ def resize(instance_id: str,
                               status_code=400)
     if body.ocpus < 1 or body.memory_gb < 1:
         return error_response("OCPU 与内存都必须大于 0", status_code=400)
-    if demo_data.is_demo():
-        # Demo mode: validate the shape against the demo data (same rules
-        # as the real path), then fake success without calling OCI.
-        # 演示模式：按演示数据做同样的形状校验，通过后假成功，不调 OCI。
-        detail = demo_data.demo_instance_detail(instance_id)
-        shape = ((detail or {}).get("instance") or {}).get("shape") or ""
-        if shape == SHAPE_E2_MICRO:
-            return error_response(
-                "E2.1.Micro 是固定规格（1 核 / 1GB），不支持升/降配",
-                status_code=400)
-        if shape != SHAPE_A1_FLEX:
-            return error_response(
-                f"规格 {shape} 不支持升/降配，只支持 A1.Flex",
-                status_code=400)
-        cap_error = check_a1_single_instance_cap(body.ocpus,
-                                                 body.memory_gb)
-        if cap_error:
-            return error_response(cap_error, status_code=400)
-        return demo_data.fake_success(
-            "升/降配",
-            instance_id=instance_id,
-            ocpus=body.ocpus, memory_gb=body.memory_gb,
-            message="演示模式：改规格未真实执行")
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         detail_data = _unwrap_instance(get_instance(cli, instance_id))
@@ -1306,19 +1167,6 @@ def repair(instance_id: str,
     返回修复报告 {state, public_ip, repaired, new_ip, checks}；
     公网 IP 正常时不做任何改动。
     """
-    if demo_data.is_demo():
-        # Demo mode: fake report from the simulated instance, no repair.
-        # 演示模式：按模拟实例返回假报告，不做任何修复。
-        detail = demo_data.demo_instance_detail(instance_id)
-        state = ((detail or {}).get("instance") or {}).get(
-            "lifecycle-state") or ""
-        return demo_data.fake_success(
-            "尝试修复",
-            instance_id=instance_id,
-            report={"state": state,
-                    "public_ip": (detail or {}).get("public_ip"),
-                    "repaired": False, "new_ip": None,
-                    "checks": ["演示模式：未检查真实实例"]})
     try:
         cli, compartment_id = resolve_profile(profile, region)
         report = repair_instance_ip(cli, compartment_id, instance_id)
@@ -1346,34 +1194,6 @@ def boot_backups(instance_id: str,
     默认模式下 backups 为空时另含 other_available_count（账号里其他
     启动盘的可用备份数，供前端提示用：删盘不会删备份，旧备份还在）。
     """
-    if demo_data.is_demo():
-        # Demo mode: simulated backups of the instance's boot volume.
-        # 演示模式：模拟该实例启动盘的备份。
-        detail = demo_data.demo_instance_detail(instance_id)
-        if detail is None:
-            return error_response(f"找不到实例：{instance_id}",
-                                  status_code=404)
-        boot_volume_id = detail.get("boot_volume_id")
-        try:
-            name, _region, _comp = demo_data.resolve_demo_profile(
-                profile, region)
-        except ValueError as exc:
-            return error_response(str(exc), status_code=400)
-        payload = demo_data.demo_backups_payload(
-            name, boot_volume_id=boot_volume_id)
-        backups = payload["backups"]
-        if not include_all:
-            backups = [b for b in backups
-                       if (b.get("lifecycle-state") or "").upper()
-                       == "AVAILABLE"]
-        result = {"ok": True, "boot_volume_id": boot_volume_id,
-                  "backups": backups}
-        if not include_all and not backups:
-            all_backups = demo_data.demo_backups_payload(name)["backups"]
-            result["other_available_count"] = sum(
-                1 for b in all_backups
-                if (b.get("lifecycle-state") or "").upper() == "AVAILABLE")
-        return result
     try:
         cli, compartment_id = resolve_profile(profile, region)
         attachment = get_boot_volume_attachment(cli, compartment_id,
@@ -1426,36 +1246,6 @@ def create_boot_backup(instance_id: str,
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
     display_name = (body.display_name if body else None) or None
-    if demo_data.is_demo():
-        # Demo mode: fake success with a fake backup record.
-        # 演示模式：假成功，返回一条假备份记录。
-        detail = demo_data.demo_instance_detail(instance_id)
-        if detail is None:
-            return error_response(f"找不到实例：{instance_id}",
-                                  status_code=404)
-        fake_name = display_name or "DEMO-backup-20261125-1200"
-        fake_backup = {
-            "backupId": "ocid1.bootvolumebackup.oc1..demobackup0099",
-            "displayName": fake_name,
-            "bootVolumeId": detail.get("boot_volume_id"),
-            "sizeInGBs": detail.get("boot_volume_size_gbs"),
-            "lifecycleState": "CREATING",
-            "sourceType": "MANUAL",
-            "type": backup_type,
-            "timeCreated": "2026-01-02T12:00:00.000000+00:00",
-            "imageId": None,
-            "id": "ocid1.bootvolumebackup.oc1..demobackup0099",
-            "display-name": fake_name,
-            "boot-volume-id": detail.get("boot_volume_id"),
-            "size-in-gbs": detail.get("boot_volume_size_gbs"),
-            "lifecycle-state": "CREATING",
-            "source-type": "MANUAL",
-            "time-created": "2026-01-02T12:00:00.000000+00:00",
-            "image-id": None,
-        }
-        return demo_data.fake_success(
-            "创建备份",
-            backup=fake_backup, count=3, limit=5)
     try:
         cli, compartment_id = resolve_profile(profile, region)
         prof = profile or config.DEFAULT_PROFILE
@@ -1521,13 +1311,6 @@ def restore_boot_volume(instance_id: str,
                               status_code=400)
     if not (body.backup_id or "").strip():
         return error_response("backup_id 不能为空", status_code=400)
-    if demo_data.is_demo():
-        # Demo mode: fake success with a fake task id.
-        # 演示模式：假成功，返回一个假任务 id。
-        return demo_data.fake_success(
-            "恢复引导卷",
-            instance_id=instance_id, task_id="demo-restore-1",
-            message="演示模式：引导卷恢复未真实执行，进度请在任务页查看")
     try:
         cli, compartment_id = resolve_profile(profile, region)
         detail = get_instance(cli, instance_id)
@@ -1605,11 +1388,6 @@ def watchdog_status(instance_id: str,
     limited}, label}；SSH 连不上或未配密钥时返回 ok + watchdog=None
     与原因，不报错（前端只展示）。
     """
-    if demo_data.is_demo():
-        # Demo mode: no watchdog on simulated instances.
-        # 演示模式：模拟实例上没有看门狗。
-        return {"ok": True, "watchdog": None,
-                "label": "演示模式：看门狗未安装"}
     try:
         cli, _compartment_id = resolve_profile(profile, region)
     except ValueError as exc:
@@ -1641,16 +1419,6 @@ def refresh_cpu_model(instance_id: str,
     并附原因（不报错，前端只展示）。检测成功后清列表缓存，
     下次打开列表即显示新型号。
     """
-    if demo_data.is_demo():
-        # Demo mode: return the simulated CPU model, no SSH detection.
-        # 演示模式：返回模拟 CPU 型号，不 SSH 检测。
-        detail = demo_data.demo_instance_detail(instance_id)
-        model = (detail or {}).get("cpu_model")
-        if model is None:
-            return {"ok": True, "cpu_model": None,
-                    "message": "演示模式：找不到该实例"}
-        return {"ok": True, "cpu_model": model,
-                "message": f"演示模式：CPU 型号：{model}"}
     try:
         cli, _compartment_id = resolve_profile(profile, region)
     except ValueError as exc:
@@ -1683,15 +1451,6 @@ def watchdog_toggle(instance_id: str,
     测试推送）；false：摘 cron + 解除熔断/限速。安装可能耗时几分钟
     （新机要装 vnstat），前端请显示等待提示。
     """
-    if demo_data.is_demo():
-        # Demo mode: fake success, no SSH, no script install.
-        # 演示模式：假成功，不 SSH、不装脚本。
-        return demo_data.fake_success(
-            "开启看门狗" if body.enabled else "关闭看门狗",
-            instance_id=instance_id,
-            action="enabled" if body.enabled else "disabled",
-            message=("演示模式：看门狗已开启（假动作）"
-                     if body.enabled else "演示模式：看门狗已关闭（假动作）"))
     try:
         cli, _compartment_id = resolve_profile(profile, region)
     except ValueError as exc:

@@ -30,10 +30,6 @@
     </div>
     <h1 class="login-title" data-i18n="login.title">M_Bot Oracle开源管理面板</h1>
     <p class="login-subtitle" data-i18n="login.subtitle">登录到你的账号</p>
-    {% if demo_mode %}
-    {# Demo mode hint: the demo login account is shown only when MBOT_DEMO_MODE=1. 演示模式提示：仅 MBOT_DEMO_MODE=1 时显示演示登录账号。 #}
-    <p style="margin: 12px 0 0; padding: 10px 12px; border: 1px dashed rgba(255,255,255,0.4); border-radius: 8px; font-size: 14px; text-align: left; color: #fff; background: rgba(255,255,255,0.08);"><span data-i18n="login.demo_hint">演示模式：数据为模拟数据，不连接真实云账号。</span><br><span data-i18n="login.demo_account">演示账号：</span><b>demo</b> / <b>demo</b><span data-i18n="login.demo_admin">（管理员账号仍可用）</span></p>
-    {% endif %}
 
     <div class="login-tabs" role="tablist">
       <button type="button" class="login-tab active" id="tab-password" role="tab" aria-selected="true" data-i18n="login.tab_password">密码登录</button>

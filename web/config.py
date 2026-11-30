@@ -79,22 +79,6 @@ CSRF_REQUIRE_ORIGIN = os.environ.get(
 # To enable: set env var MBOT_CAPTCHA_ENABLED=1; the login page shows a captcha, and POST /api/auth/login needs captchaId + captchaAnswer. 开启：设环境变量 MBOT_CAPTCHA_ENABLED=1，登录页显示图形验证码，POST /api/auth/login 需带 captchaId + captchaAnswer。
 CAPTCHA_ENABLED = os.environ.get("MBOT_CAPTCHA_ENABLED", "") == "1"
 
-# Demo mode: set env var MBOT_DEMO_MODE=1 to serve simulated data. 演示模式开关：设环境变量 MBOT_DEMO_MODE=1 后面板返回模拟数据。
-# In demo mode: demo/demo logs in (the real admin login still works), all
-# data endpoints return demo tenants/instances/volumes/quota/backups/tasks,
-# and write operations return a fake success without calling OCI or changing
-# any real state. Non-demo behavior is unchanged. 演示模式下：demo/demo 可登录
-# （真实管理员登录仍可用），全部数据接口返回演示租户/实例/启动盘/配额/
-# 备份/任务，写操作只返回假成功，不调 OCI、不改真实状态。非演示模式不受影响。
-# Security (2026-01-06 audit): demo mode is read-only for the demo user —
-# the demo auto-login middleware only serves simulated data, and write
-# endpoints on sensitive routes return 403 for the demo user (see
-# web/app.py DEMO_WRITE_BLOCKED_PREFIXES). Production default is off.
-# 安全（2026-01-06 审计）：演示模式对 demo 用户只读——自动登录中间件
-# 只挂模拟数据，敏感路由的写接口对 demo 用户返回 403（见 web/app.py
-# 的 DEMO_WRITE_BLOCKED_PREFIXES）。生产默认关闭。
-DEMO_MODE = os.environ.get("MBOT_DEMO_MODE", "") == "1"
-
 # Trusted reverse proxies for X-Forwarded-For (comma-separated IPs).
 # Only a direct peer in this list may vouch for the client IP via XFF;
 # anyone else's XFF header is ignored (see web/security.py

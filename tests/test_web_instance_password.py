@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""实例初始开机密码接口（GET /api/instances/{id}/password）的测试。
+"""实例SSH连接密码接口（GET /api/instances/{id}/password）的测试。
 
 密码只对单台实例显式请求才返回（管理员登录后可用）；列表与详情接口
 都不带密码。测试用临时凭据库，不碰真实数据目录。
@@ -175,16 +175,6 @@ class TestSaveInstancePasswordApi(PasswordApiTestCase):
             json={"root_password": "pw-x"})
         self.assertEqual(r.status_code, 401)
 
-    def test_demo_mode_refuses(self):
-        with patch("web.routes.instances.demo_data.is_demo",
-                   return_value=True):
-            r = self.client.post(
-                f"/api/instances/{FAKE_INSTANCE}/password",
-                json={"root_password": "pw-x"})
-        self.assertEqual(r.status_code, 400)
-        self.assertFalse(r.json()["ok"])
-
-
 class TestDeleteInstancePasswordApi(PasswordApiTestCase):
     """DELETE /api/instances/{id}/password：卡片密码格删除按钮。
 
@@ -214,15 +204,6 @@ class TestDeleteInstancePasswordApi(PasswordApiTestCase):
     def test_requires_admin_auth(self):
         r = self.anon.delete(f"/api/instances/{FAKE_INSTANCE}/password")
         self.assertEqual(r.status_code, 401)
-
-    def test_demo_mode_refuses(self):
-        with patch("web.routes.instances.demo_data.is_demo",
-                   return_value=True):
-            r = self.client.delete(
-                f"/api/instances/{FAKE_INSTANCE}/password")
-        self.assertEqual(r.status_code, 400)
-        self.assertFalse(r.json()["ok"])
-
 
 if __name__ == "__main__":
     unittest.main()

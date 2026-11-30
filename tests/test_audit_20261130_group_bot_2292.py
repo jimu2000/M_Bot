@@ -13,8 +13,6 @@
 - M-2：terminate / delvol / delpubip / delbucket / batchterminate /
   delbb / delbbsel / delibbsel 迁入 nonce（过期拒绝、重放拒绝、
   列表漂移拒绝）；其余未迁移的仍在 UNMIGRATED_CONFIRM_ACTIONS。
-- M-3：docs/bot-security-boundaries.md 存在并写明 /command 演示
-  边界；三处引用指向该文档；/command 不加 DEMO_MODE 拒绝。
 - L-1：名单/角色表读失败时 _profile_admin_status 返回 unknown，
   set_current_profile 拒绝切换并明说原因（fail-closed）。
 - L-2：接受现状——文档注明三类删除共用 10 分钟二次认证标志。
@@ -729,43 +727,6 @@ class M2OtherActionsTestCase(unittest.IsolatedAsyncioTestCase):
         await self.he.objectstorage_callback(update, context)
         record = context.user_data["pending_confirms"]["delbucket:0"]
         self.assertEqual(record["target_id"], "bucket-a")
-
-
-# ================= M-3：边界文档 =================
-
-class M3BoundaryDocTestCase(unittest.TestCase):
-    """M-3：边界文档存在、写明 /command 演示边界；三处引用有效。"""
-
-    @property
-    def _doc(self):
-        root = Path(__file__).resolve().parent.parent
-        return (root / "docs" / "bot-security-boundaries.md").read_text(
-            encoding="utf-8")
-
-    def test_doc_exists_and_states_command_boundary(self):
-        text = self._doc
-        self.assertIn("演示模式白名单用户仍可经 /command 拿到", text)
-        self.assertIn("已保存主机", text)
-        self.assertIn("root shell", text)
-        self.assertIn("演示部署不得把白名单给不可信用户", text)
-
-    def test_three_references_point_to_doc(self):
-        root = Path(__file__).resolve().parent.parent
-        for rel in ("tgbot/config.py", "tgbot/services.py",
-                    "CHANGELOG.md"):
-            content = (root / rel).read_text(encoding="utf-8")
-            self.assertIn("docs/bot-security-boundaries.md", content,
-                          f"{rel} 未引用边界文档")
-
-    def test_command_entries_have_no_demo_rejection(self):
-        """不给 /command 加 DEMO_MODE 拒绝（产品决策未定）：三处入口
-        均无 DEMO 检查。"""
-        import tgbot.handlers_client as hc
-        for fn in (hc.command_command, hc.command_host_callback,
-                   hc._handle_command_text):
-            source = inspect.getsource(fn)
-            self.assertNotIn("DEMO_MODE", source)
-            self.assertNotIn("demo_write_blocked", source)
 
 
 # ================= L-1：名单/角色表读失败 fail-closed =================

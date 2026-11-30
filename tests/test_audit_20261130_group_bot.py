@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v2.29.1 Telegram 机器人组修补回归测试（2026-11-30 审计）。
+"""v2.29.1 Telegram 机器人组修补回归测试（2026-01-07 审计）。
 
 覆盖：
 - H1：无凭据时 DEFAULT 不进列表、空账号保留占位、默认回落主区。
@@ -691,61 +691,6 @@ class L3Pbkdf2CommentTestCase(unittest.TestCase):
         source = inspect.getsource(handlers_menu.reset_admin_password)
         self.assertIn("600000", source)
         self.assertNotIn("100000", source)
-
-
-# ================= L4：Bot 演示模式 =================
-
-class L4DemoModeTestCase(unittest.TestCase):
-    """L4：演示模式下 Bot 危险写操作直接拒绝。"""
-
-    def test_demo_write_blocked(self):
-        with patch.object(bot_config, "DEMO_MODE", True):
-            self.assertIsNotNone(
-                bot_config.demo_write_blocked("terminate"))
-            self.assertIsNotNone(
-                bot_config.demo_write_blocked("delgroup"))
-            self.assertIsNotNone(
-                bot_config.demo_write_blocked("deluser"))
-        with patch.object(bot_config, "DEMO_MODE", False):
-            self.assertIsNone(bot_config.demo_write_blocked("terminate"))
-
-
-class L4DemoModeAsyncTestCase(unittest.IsolatedAsyncioTestCase):
-    """L4：演示模式下 handle_confirm 与开机确认均拒绝执行。"""
-
-    def setUp(self):
-        import tgbot.handlers_extra as he
-        self.he = he
-        self._allowed_patch = patch.object(
-            bot_config, "ALLOWED_USER_IDS", {TEST_USER_ID})
-        self._allowed_patch.start()
-        self.addCleanup(self._allowed_patch.stop)
-        self._demo_patch = patch.object(bot_config, "DEMO_MODE", True)
-        self._demo_patch.start()
-        self.addCleanup(self._demo_patch.stop)
-
-    async def test_handle_confirm_delgroup_blocked_in_demo(self):
-        update = _make_update(callback_data="c:delgroup:0")
-        context = _make_context()
-        context.user_data["iam_groups"] = [
-            {"id": GROUP_ID, "name": "g1"}]
-        with patch.object(self.he, "delete_group",
-                          return_value=None) as mock_delete:
-            handled = await self.he.handle_confirm(
-                "delgroup", "0", update, context)
-        self.assertTrue(handled)
-        mock_delete.assert_not_called()
-        self.assertIn("演示模式", _reply_text_of(update) or "")
-
-    async def test_boot_go_blocked_in_demo(self):
-        update = _make_update(callback_data="b:go")
-        context = _make_context()
-        context.user_data["pending_boot"] = {
-            "display_name": "AMD_2026-11-30", "shape": "VM.Standard.A1.Flex"}
-        with patch.object(self.he, "TASKS") as mock_tasks:
-            await self.he.boot_go_callback(update, context)
-        mock_tasks.register.assert_not_called()
-        self.assertIn("演示模式", _reply_text_of(update) or "")
 
 
 if __name__ == "__main__":

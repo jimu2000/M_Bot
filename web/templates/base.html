@@ -36,10 +36,6 @@
     <span class="logo-sub" data-i18n="app.subtitle">Oracle管理面板</span>
     {% if app_version %}<span class="logo-version">v{{ app_version }}</span>{% endif %}
   </div>
-  {% if demo_mode %}
-  {# Demo mode badge: shown in the top bar when MBOT_DEMO_MODE=1, so visitors know the data is simulated. 演示模式角标：MBOT_DEMO_MODE=1 时顶栏显示，提示数据是模拟的。 #}
-  <span class="badge badge-amber" style="margin-left: 8px;" data-i18n="app.demo_mode">演示模式</span>
-  {% endif %}
   <div class="topbar-spacer"></div>
   {# Language switch: Simplified Chinese / English / follow browser language, see static/js/i18n.js; the choice is stored in localStorage (mbot-lang), survives refresh, and the whole site's text follows it. 语言切换：简体中文 / English / 跟随浏览器语言，见 static/js/i18n.js；选择存 localStorage（mbot-lang），刷新不丢；整站文案跟着变。 #}
   <select id="lang-select" data-i18n-title="app.language" data-i18n-aria="app.language" title="语言" aria-label="语言">

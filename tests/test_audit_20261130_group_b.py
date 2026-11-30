@@ -2,9 +2,6 @@
 """GitHub v2.27.0 第五份独立安全审计（2026-01-07）——工作组 B 回归测试。
 
 覆盖：
-  - H4  demo 访客调 POST /api/instances/{id}/bind-domain 返回 403，
-    409 不对 demo 用户回显已有记录内容；中间件后缀规则不误伤
-    /api/instances 下其他读接口。
   - M10 reauth / change-password 旧密码失败计入二次认证锁定
     （与登录口分开计数），5 次失败后 429；登录本身不受影响。
   - M13 SSRF：fc00::/7、0.0.0.0/8、100.64.0.0/10 补进黑名单；
@@ -42,8 +39,7 @@ from fastapi.testclient import TestClient
 
 from tgbot import bark as bark_mod
 from web import config as web_config
-from web import demo_data
-from web.app import _csrf_check, _is_demo_blocked_path, create_app
+from web.app import _csrf_check, create_app
 from web.auth import (
     LOGIN_GUARD,
     REAUTH,
@@ -494,141 +490,6 @@ class TestBarkSendTimeCheck(unittest.TestCase):
         self.assertTrue(ok, err)
         self.assertEqual(captured["url"],
                          "https://api.day.app/AbCdEfGh12345678/")
-
-
-# ---------------- H4：bind-domain demo 隔离 ----------------
-
-class TestBindDomainDemoBlocked(unittest.TestCase):
-    """demo 访客调 bind-domain 返回 403；409 不回显真实 IP。"""
-
-    def test_middleware_suffix_rule(self):
-        self.assertTrue(_is_demo_blocked_path(
-            "/api/instances/ocid1.instance.oc1..x/bind-domain", "POST"))
-        # 不误伤 /api/instances 下其他读接口与写接口。
-        self.assertFalse(_is_demo_blocked_path("/api/instances", "GET"))
-        self.assertFalse(_is_demo_blocked_path(
-            "/api/instances/ocid1.instance.oc1..x", "GET"))
-        self.assertFalse(_is_demo_blocked_path(
-            "/api/instances/ocid1.instance.oc1..x/start", "POST"))
-
-    def test_route_rejects_demo_before_any_backend_call(self):
-        body = web_bd.BindDomainBody(zone_id="zone1", subdomain="www")
-        with patch("web.config.DEMO_MODE", True):
-            with patch.object(
-                    web_bd, "resolve_profile",
-                    side_effect=AssertionError("must not be called")):
-                resp = web_bd.bind_domain("ocid1.instance.oc1..x", body,
-                                          username="demo")
-        self.assertEqual(resp.status_code, 403)
-
-    def test_conflict_response_masks_content_for_demo(self):
-        record = {"id": "rec1", "name": "www.example.com", "type": "A",
-                  "content": "203.0.113.99"}
-        with patch("web.config.DEMO_MODE", True):
-            resp = web_bd._conflict_response("www.example.com", record,
-                                             "example.com")
-        self.assertEqual(resp.status_code, 409)
-        body = json.loads(resp.body.decode("utf-8"))
-        self.assertNotIn("203.0.113.99", resp.body.decode("utf-8"))
-        self.assertNotIn("content", body.get("existing", {}))
-        with patch("web.config.DEMO_MODE", False):
-            resp = web_bd._conflict_response("www.example.com", record,
-                                             "example.com")
-        body = json.loads(resp.body.decode("utf-8"))
-        self.assertIn("203.0.113.99", body["error"])
-        self.assertEqual(body["existing"]["content"], "203.0.113.99")
-
-
-class TestBindDomainDemoHttp(unittest.TestCase):
-    """经整站 app：demo 会话调 bind-domain 返回 403。"""
-
-    @classmethod
-    def setUpClass(cls):
-        cls._demo_patcher = patch("web.config.DEMO_MODE", True)
-        cls._demo_patcher.start()
-        cls._hash_patcher = patch("web.config.ADMIN_PASSWORD_HASH",
-                                  hash_password(TEST_PASSWORD))
-        cls._hash_patcher.start()
-        cls.app = create_app()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls._hash_patcher.stop()
-        cls._demo_patcher.stop()
-
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self._data_dir_patcher = patch("web.config.DATA_DIR",
-                                       self._tmp.name)
-        self._data_dir_patcher.start()
-        LOGIN_GUARD.reset()
-        SESSIONS.reset()
-        self.client = TestClient(self.app, raise_server_exceptions=False)
-
-    def tearDown(self):
-        self._data_dir_patcher.stop()
-        self._tmp.cleanup()
-
-    def test_demo_bind_domain_403_via_app(self):
-        with patch.object(
-                web_bd, "get_public_ip",
-                side_effect=AssertionError("must not call OCI")), \
-                patch.object(
-                    web_bd, "get_configured_cf_client",
-                    side_effect=AssertionError("must not call CF")):
-            r = self.client.post(
-                "/api/instances/ocid1.instance.oc1..x/bind-domain",
-                json={"zone_id": "zone1", "subdomain": "www"})
-        self.assertEqual(r.status_code, 403, r.text)
-        self.assertEqual(r.json().get("code"), "demo_read_only")
-
-
-# ---------------- L3：cpu-models demo 分支 ----------------
-
-class TestCpuModelsDemo(unittest.TestCase):
-    """演示模式下 cpu-models 只返回模拟实例，不读真实缓存。"""
-
-    @classmethod
-    def setUpClass(cls):
-        cls._demo_patcher = patch("web.config.DEMO_MODE", True)
-        cls._demo_patcher.start()
-        cls._hash_patcher = patch("web.config.ADMIN_PASSWORD_HASH",
-                                  hash_password(TEST_PASSWORD))
-        cls._hash_patcher.start()
-        cls.app = create_app()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls._hash_patcher.stop()
-        cls._demo_patcher.stop()
-
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self._data_dir_patcher = patch("web.config.DATA_DIR",
-                                       self._tmp.name)
-        self._data_dir_patcher.start()
-        LOGIN_GUARD.reset()
-        SESSIONS.reset()
-        self.client = TestClient(self.app, raise_server_exceptions=False)
-
-    def tearDown(self):
-        self._data_dir_patcher.stop()
-        self._tmp.cleanup()
-
-    def test_demo_cpu_models_only(self):
-        fake_real = {"ocid1.instance.oc1..real00000000000000000001":
-                     {"model": "AMD EPYC 7J13"}}
-        with patch("web.routes.instances.load_cpu_models",
-                   return_value=fake_real):
-            r = self.client.get("/api/instances/cpu-models")
-        self.assertEqual(r.status_code, 200, r.text)
-        models = r.json()["cpu_models"]
-        self.assertNotIn("ocid1.instance.oc1..real00000000000000000001",
-                         models)
-        self.assertTrue(models)
-        for instance_id in models:
-            self.assertIn("demo", instance_id)
-        self.assertEqual(models, demo_data.demo_cpu_models())
 
 
 # ---------------- L7：CSRF / WebSocket 无 Origin 处理 ----------------

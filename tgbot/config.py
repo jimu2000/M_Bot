@@ -222,43 +222,6 @@ def reload_profiles():
     clear_oci_client_cache()
 
 
-# 演示模式（与 web/config.py 的 DEMO_MODE 同款开关）：
-# MBOT_DEMO_MODE=1 时机器人拒绝一切危险写操作（建/删实例、建/删
-# 用户、L15 删除、删组/删 Policy 等），只读查询不受影响。
-# Web 侧演示隔离只覆盖面板；此前 Bot 全仓无 DEMO 检查（L4），
-# 演示模式下机器人仍会动真实资源，现与 Web 对齐。
-# 演示隔离范围（见 docs/bot-security-boundaries.md）：被拒绝的
-# 是 confirm/开机确认入口的写操作；/command 本质上等同目标主机
-# 的 root shell，不在演示隔离范围内——演示部署不要把机器人白名
-# 单给不可信用户。
-DEMO_MODE = os.environ.get("MBOT_DEMO_MODE", "") == "1"
-
-# 演示模式下拒绝的二次确认 action（handle_confirm 入口 + 实例
-# 启停入口共用；只读类确认不在此列）。
-DEMO_BLOCKED_CONFIRM_ACTIONS = frozenset({
-    "start", "stop", "restart", "terminate",
-    "changeip", "resize", "reinstall", "restorebb", "bootswap",
-    "delvol", "delbb", "delbbsel", "delibbsel", "deloldestbb",
-    "delpubip", "delipv6", "delbucket", "delobj", "delplan",
-    "delapikey", "deluser", "rmgroup", "delgroup", "delpolicy",
-    "delmfa", "addadmin", "addiamuser", "addlowpriv", "createbotuser",
-    "createapikey", "resetpwd", "userdesc", "useremail",
-    "batchstart", "batchstop", "batchrestart", "batchterminate",
-    "createsender", "openport", "restartsvc", "restartbot", "upgrade",
-    "rename",
-})
-
-
-def demo_write_blocked(action):
-    """演示模式下该写操作是否被拒绝；拒绝时返回中文理由，否则 None。"""
-    if not DEMO_MODE:
-        return None
-    if action in DEMO_BLOCKED_CONFIRM_ACTIONS:
-        return ("演示模式下不允许执行该写操作（只读演示，不动真实资源）。"
-                "请在非演示模式下操作。")
-    return None
-
-
 def _quote_env_value(value):
     """env 文件里的值：含空格或 shell 特殊字符时用单引号包起来。"""
     text = str(value)

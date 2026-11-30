@@ -1,6 +1,6 @@
 # M_Bot Oracle Cloud Open-Source Management Panel
 
-> **Current version: v2.31.2** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
+> **Current version: v2.32.0** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
 
 [简体中文](../../README.md) | English
 
@@ -202,8 +202,6 @@ rewrites it to `/root/<PROFILE>.pem` — put the file where it tells you.
 Send `/oracle` to the bot; if it lists your accounts and instances, it works. The install command is in "🚀 One-command install" above.
 
 ## Screenshots
-
-Live demo (no login, simulated data): https://demo.youu.eu.org
 
 ![Overview / cloud report](../../docs/screenshots/overview-en.png)
 ![Instance list](../../docs/screenshots/instances-en.png)

@@ -26,14 +26,14 @@ FAKE_INSTANCES = [
         "display-name": "instance-a1",
         "shape": "VM.Standard.A1.Flex",
         "lifecycle-state": "RUNNING",
-        "time-created": "2026-11-11T10:00:00.000Z",
+        "time-created": "2025-12-19T10:00:00.000Z",
     },
     {
         "id": "ocid1.instance.oc1..bbbb",
         "display-name": "instance-e2",
         "shape": "VM.Standard.E2.1.Micro",
         "lifecycle-state": "STOPPED",
-        "time-created": "2026-11-12T10:00:00.000Z",
+        "time-created": "2025-12-20T10:00:00.000Z",
     },
 ]
 FAKE_DETAIL = {
@@ -43,7 +43,7 @@ FAKE_DETAIL = {
         "shape": "VM.Standard.A1.Flex",
         "lifecycle-state": "RUNNING",
         "availability-domain": "AD-1",
-        "time-created": "2026-11-11T10:00:00.000Z",
+        "time-created": "2025-12-19T10:00:00.000Z",
         "shape-config": {"ocpus": 1, "memory-in-gbs": 6},
     }
 }
@@ -460,7 +460,7 @@ class TestInstanceDetailCallback(HandlersTestCase):
             await handlers.instance_detail_callback(
                 update, self._context_with_instances())
         text = update.callback_query.edit_message_text.call_args.args[0]
-        self.assertIn("初始开机密码：已保存", text)
+        self.assertIn("SSH连接密码：已保存", text)
         self.assertNotIn("pw-test-123", text)
         kwargs = update.callback_query.edit_message_text.call_args.kwargs
         self.assertEqual(kwargs.get("parse_mode"), "HTML")
@@ -477,7 +477,7 @@ class TestInstanceDetailCallback(HandlersTestCase):
             await handlers.instance_detail_callback(
                 update, self._context_with_instances())
         text = update.callback_query.edit_message_text.call_args.args[0]
-        self.assertIn("初始开机密码：未保存", text)
+        self.assertIn("SSH连接密码：未保存", text)
 
     async def test_detail_invalid_idx(self):
         update = make_callback_update("i:detail:99")

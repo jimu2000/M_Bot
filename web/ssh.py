@@ -265,32 +265,11 @@ def _ws_origin_allowed(websocket):
 def require_auth(request: Request):
     """REST 端点的登录校验（FastAPI Depends）。
 
-    只认 HttpOnly Cookie；演示用户（demo/demo）不能用 Web SSH/SFTP
-    （这些路由没有模拟数据分支，S1 演示隔离）。
+    只认 HttpOnly Cookie。
     """
     session = session_store.get(_token_from_request(request))
     if session is None:
         raise HTTPException(status_code=401, detail="未登录")
-    username = _session_username(session)
-    # L5（v2.29.2）：demo 检查 fail-closed。旧代码把整个检查包在
-    # try 里、except Exception: pass——try 块里任何异常（不只是
-    # import 失败）都会让 demo 用户放行进 WebSSH/SFTP，而这两处
-    # 恰是 demo 隔离在 WebSocket 上的唯一防线（HTTP 中间件拦不到
-    # WS）。现只有 import 失败时才拒绝（503），比较逻辑在 try 外：
-    # 比较本身再抛异常会直接 500，绝不放行。
-    try:
-        from web import config as _web_config
-        from web import demo_data
-    except Exception as exc:  # noqa: BLE001 - demo 模块不可用时拒绝
-        raise HTTPException(
-            status_code=503,
-            detail="演示隔离检查不可用，已拒绝 Web SSH/SFTP：%s"
-                   % type(exc).__name__)
-    if (_web_config.DEMO_MODE
-            and username == demo_data.DEMO_USERNAME):
-        raise HTTPException(
-            status_code=403,
-            detail="演示模式为只读：演示用户不能使用 Web SSH/SFTP")
     return session
 
 
@@ -1744,20 +1723,6 @@ async def ssh_websocket(websocket: WebSocket, session_id: str):
     session, subprotocol = _ws_auth(websocket)
     if session is None:
         await websocket.close(code=4401)
-        return
-    # S1 演示隔离：演示用户不能用 Web SSH（没有模拟数据分支）。
-    # L5（v2.29.2）：与 REST 的 require_auth 同款 fail-closed——
-    # demo 模块 import 失败时直接关连接（4403），比较逻辑在 try 外，
-    # 比较异常同样关连接、绝不放行。
-    try:
-        from web import config as _web_config
-        from web import demo_data
-    except Exception:  # noqa: BLE001 - demo 模块不可用时拒绝
-        await websocket.close(code=4403)
-        return
-    if (_web_config.DEMO_MODE
-            and _session_username(session) == demo_data.DEMO_USERNAME):
-        await websocket.close(code=4403)
         return
     # Origin 校验：带 Origin 的跨站页面连不上终端（见 _ws_origin_allowed）。
     if not _ws_origin_allowed(websocket):

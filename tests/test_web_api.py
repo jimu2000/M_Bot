@@ -56,10 +56,10 @@ TEST_PASSWORD = "test-password"
 FAKE_INSTANCES = [
     {"id": FAKE_INSTANCE, "display-name": "instance-a1",
      "shape": "VM.Standard.A1.Flex", "lifecycle-state": "RUNNING",
-     "time-created": "2026-11-11T10:00:00.000Z"},
+     "time-created": "2025-12-19T10:00:00.000Z"},
     {"id": FAKE_INSTANCE_2, "display-name": "instance-e2",
      "shape": "VM.Standard.E2.1.Micro", "lifecycle-state": "STOPPED",
-     "time-created": "2026-11-12T10:00:00.000Z"},
+     "time-created": "2025-12-20T10:00:00.000Z"},
 ]
 
 FAKE_VOLUMES = [
@@ -213,8 +213,7 @@ class TestAuthApi(WebApiTestCase):
         self._login()
         r = self.client.get("/api/auth/me")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json(), {"ok": True, "username": "admin",
-                                    "demoMode": False})
+        self.assertEqual(r.json(), {"ok": True, "username": "admin"})
 
     def test_login_wrong_password(self):
         r = self._login(password="wrong-password")
@@ -331,7 +330,7 @@ class TestInstancesApi(WebApiTestCase):
         self.assertEqual(inst["shape"], "VM.Standard.A1.Flex")
         self.assertEqual(inst["state"], "RUNNING")
         self.assertEqual(inst["region"], "ap-singapore-1")
-        self.assertEqual(inst["timeCreated"], "2026-11-11T10:00:00.000Z")
+        self.assertEqual(inst["timeCreated"], "2025-12-19T10:00:00.000Z")
         self.assertIsNone(inst["ocpus"])
         self.assertIsNone(inst["memoryInGBs"])
         self.assertEqual(inst["public-ip"], FAKE_IP)

@@ -41,7 +41,6 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from web import config
-from web import demo_data
 from web.auth import (
     LOGIN_GUARD,
     MAGIC_LOGIN_TOKENS,
@@ -115,8 +114,7 @@ class ReauthBody(BaseModel):
 def _password_matches_login(username, password):
     """密码是否与登录口令一致（与 login() 同一套判定）。
 
-    管理员走 ADMIN_PASSWORD_HASH；演示模式下 demo 用户走
-    demo/demo。返回 True/False，不抛异常。
+    管理员走 ADMIN_PASSWORD_HASH。返回 True/False，不抛异常。
     """
     if not password:
         return False
@@ -124,9 +122,6 @@ def _password_matches_login(username, password):
             and config.ADMIN_PASSWORD_HASH
             and verify_password(password, config.ADMIN_PASSWORD_HASH)):
         return True
-    if demo_data.is_demo():
-        return (username == demo_data.DEMO_USERNAME
-                and password == demo_data.DEMO_PASSWORD)
     return False
 
 
@@ -285,13 +280,6 @@ def login(body: LoginBody, request: Request):
     ok = (body.username == config.ADMIN_USERNAME
           and config.ADMIN_PASSWORD_HASH
           and verify_password(body.password, config.ADMIN_PASSWORD_HASH))
-    if not ok and demo_data.is_demo():
-        # Demo login: demo/demo works in demo mode without depending on the
-        # real admin password hash; the real admin login still works too.
-        # 演示登录：演示模式下 demo/demo 可登录，不依赖真实管理员密码哈希；
-        # 真实管理员登录在演示模式下仍可用。
-        ok = (body.username == demo_data.DEMO_USERNAME
-              and body.password == demo_data.DEMO_PASSWORD)
     if not ok:
         LOGIN_GUARD.record_failure(body.username, get_client_ip(request))
         return error_response("用户名或密码错误", status_code=401)
@@ -300,7 +288,6 @@ def login(body: LoginBody, request: Request):
     # 成功时若迭代数低于当前强度（600k），用 hash_password 重算
     # 并更新存储（env 文件 + 内存里的 config），登录本身不受影响；
     # 写盘失败只记日志、不让登录失败（下次登录再试一次）。
-    # 演示登录（demo/demo）不走这条：demo 账号没有持久化哈希。
     if (body.username == config.ADMIN_USERNAME
             and config.ADMIN_PASSWORD_HASH
             and needs_rehash(config.ADMIN_PASSWORD_HASH)):
@@ -315,13 +302,12 @@ def login(body: LoginBody, request: Request):
                 "登录哈希升级失败（下次登录重试）：旧哈希仍可用",
                 exc_info=True)
     return _set_session_cookie(
-        JSONResponse({"ok": True, "username": body.username,
-                      "demoMode": config.DEMO_MODE}),
+        JSONResponse({"ok": True, "username": body.username}),
         body.username, remember=body.remember, request=request)
 
 
 def _client_key(request):
-    """发码冷却的客户端标识：可信反代时取 XFF 首个 IP，否则直连 IP。
+    """发码冷却的客户端标识：可信反代时取 XFF 最后一条 IP，否则直连 IP。
 
     XFF 只信可信反代（见 web/security.py get_client_ip），不加限制
     地信任等于让调用方自己报 IP、绕过冷却与限流。
@@ -492,8 +478,7 @@ def logout(request: Request, body: LogoutBody = None):
 @router.get("/api/auth/me")
 def me(username: str = Depends(get_current_user)):
     """返回当前登录用户。"""
-    return {"ok": True, "username": username,
-            "demoMode": config.DEMO_MODE}
+    return {"ok": True, "username": username}
 
 
 @router.post("/api/auth/reauth")

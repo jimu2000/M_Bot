@@ -9,9 +9,17 @@
 
 ## [Unreleased]
 
+## [2.32.0] - 2026-11-30
+
+本版是功能移除版（次版本 +1）：彻底移除演示模式（demo.youu.eu.org 演示站已于 2026-11-30 下线，演示模式代码随之删除），并包含实例卡片改名。
+
+- **实例卡片改名**：卡片与详情里的“初始开机密码”改名为“SSH连接密码”（英文 "SSH password"），网页版与机器人端同步；不加复制按钮，密码仍只在创建时显示一次、创建后不再进浏览器（S2 规则不变）。
+
+- **演示模式彻底移除**：删除 `web/demo_data.py`（模拟数据模块，918 行）及全部 `DEMO_MODE` / `demo_data` / `is_demo` 开关与分支——Web 端（`web/config.py`、`web/deps.py`、`web/ssh.py`、`web/app.py`、instances/volumes/create/quota/cloudreport/auth/profiles/boot_backups/pages/bind_domain/system 路由）与机器人端（`tgbot/config.py`、`tgbot/handlers.py`、`tgbot/handlers_extra.py` 的演示写操作拦截与确认门）同步删除；登录页演示提示、顶栏演示徽标与相关 i18n 文案一并移除；`/api/auth/me` 响应不再含 `demoMode` 字段。演示账号、演示登录与演示写拦截全部失效，面板与机器人只剩真实模式。演示模式相关测试（`tests/test_demo_mode.py` 及各审计组测试中的演示用例）同步删除，全量测试保持通过。
+
 ## [2.31.2] - 2026-11-30
 
-本版是纯修补版（修订号 +1，无新功能）：ChatGPT 与 Gemini 两轮外部审计（审 v2.30.0）的已核实发现修补。
+本版是纯修补版（修订号 +1，无新功能）：ChatGPT 与 Gemini 两轮外部审计（审 v2.30.0）的已核实发现修补。另含 v2.31.1 的主机密钥确认前端修复（该版未推，本次一并推送）。
 
 - **C-14（高）DNS 删除接口 record_id=".." 可穿越成删除整个 Cloudflare Zone**：路由层与 CloudflareClient 的 _request 层双重校验，ID 只认 32 位小写十六进制，全部路径拼接收敛到 _safe_path；回归覆盖 ..、../..、%2e%2e、%252e%252e、斜杠、反斜杠。
 - **C-20（高，条件性）Telegram 一键登录链接 Host 劫持**：删掉 request.base_url 回落，PANEL_URL 为空或非 https 时拒绝发码（503），启动时空 PANEL_URL 打醒目告警；链接改 URL fragment（/login#token=...），token 不再进查询串与 nginx access_log；install.sh 加 default_server，未知 Host 直接 return 444。生产已确认安全（.160 的 MBOT_PANEL_URL 仍在），本次是代码侧加固。
@@ -31,8 +39,6 @@
 - **C-05 / C-06 / C-04（低）MCP 加固**：method 类型校验、_redact 补 IPv6 正则、非字典返回拒绝。
 - **C-09（低）known_hosts 读—改—写加 flock；C-10（低）WS 票据惰性清理过期条目**。
 - **C-12 / G-01 pin 仍为 v2.29.1（未动）**：GitHub 上 v2.30.0/v2.31.0/v2.31.1 的 tag 均不存在（git ls-remote 只见 v2.29.0/v2.29.1），建 tag 需用户另行批准，本次不移动 pin。
-- 删掉仓库根目录误提交的 test_v200_web.py 旧副本（与 tests/ 下的重复，且会破坏 fresh clone 的 unittest discover）。
-- 补上从未推送到 GitHub 的 docs/bot-security-boundaries.md 与 web/static/favicon.png；修好脱敏同步打坏的 3 处日期断言（test_boot_form / test_sdk_reads / test_boot_backup，输入用 2026-01-01 使同步成为 no-op）；创建默认值测试不再用共享的 /nonexistent/plans.json（活发现会把真实配置写进去污染断言），改走各测试临时目录并打掉自动识别；presets.json 缺失时跳过（部署数据，不进仓库）。
 - 误报 C-03、C-17 与有意设计 C-27、观察项 C-26 不修。
 
 ## [2.31.1] - 2026-11-30

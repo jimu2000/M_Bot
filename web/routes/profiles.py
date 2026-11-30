@@ -56,7 +56,6 @@ from tgbot.handlers_client import (
     remove_oci_profile,
 )
 from web import config
-from web import demo_data
 from web.deps import (
     clear_oci_client_cache,
     error_response,
@@ -116,17 +115,6 @@ class PendingProfileStore:
 PENDING_PROFILES = PendingProfileStore()
 
 
-def _demo_blocked():
-    """演示模式下禁止修改账号配置：返回 400 响应，否则返回 None。
-
-    账号增删与私钥补传改的是服务器真实的 OCI 配置文件，不是演示
-    数据，所以演示模式下直接拒绝（而不是假成功，避免前端误以为
-    真删了账号）。
-    """
-    if demo_data.is_demo():
-        return error_response("演示模式：演示租户不能修改",
-                              status_code=400)
-    return None
 
 
 def _is_private_key_pem(data):
@@ -213,11 +201,6 @@ def list_profiles(username: str = Depends(get_current_user)):
     内存账号表可能过期（删账号只更新了当次 worker），不重读会
     把已删账号又显示出来。
     """
-    if demo_data.is_demo():
-        # Demo mode: simulated tenants, no OCI calls (no region-subscription
-        # lookup, no key_file check). 演示模式：模拟租户，不调 OCI
-        # （不查订阅区域、不查私钥）。
-        return demo_data.demo_profile_list()
     config.reload_profiles()
     counts = get_region_counts()
     regions = get_profile_regions()
@@ -250,12 +233,7 @@ def profile_role(profile: str, username: str = Depends(get_current_user)):
     后端同样在写接口上拒绝（见 web/deps.py require_privileged_profile
     / require_admin_profile）。角色判定在 oci/iam_roles.py（IAM 组），
     这里只调用、不自己实现。响应不含 OCID，只含角色名与中文标签。
-    演示模式返回演示占位（role=demo，is_low_priv=true）。
     """
-    if demo_data.is_demo():
-        return {"ok": True, "profile": profile, "role": "demo",
-                "role_label": "演示账号", "is_low_priv": True,
-                "actor_known": False}
     if profile not in config.PROFILES:
         return error_response(f"未知账号：{profile}", status_code=400)
     info = get_profile_actor_role(profile)
@@ -271,9 +249,6 @@ def refresh_profiles(username: str = Depends(get_current_user)):
     本进程的账号表、清掉 OCIClient 缓存。机器人是独立进程，账号
     有变化时仍需重启 bot 才生效（响应里 bot_restart_needed）。
     """
-    blocked = _demo_blocked()
-    if blocked is not None:
-        return blocked
     if config.mbot_config is None:
         return error_response("统一配置加载失败，无法刷新",
                               status_code=500)
@@ -306,9 +281,6 @@ async def upload_profile_key(profile: str,
     权限 600）。内容必须是私钥文件，否则什么都不写。响应不回显
     私钥内容。多账号共用同一 key_file 时，传一次就全好了。
     """
-    blocked = _demo_blocked()
-    if blocked is not None:
-        return blocked
     if profile not in config.PROFILES:
         return error_response(f"没有这个账号：{profile}", status_code=404)
     target = _configured_key_files().get(profile, "")
@@ -362,9 +334,6 @@ def delete_profile(profile: str,
     账号回落到现存账号（主区优先）。面板列表立即更新（本进程重读
     账号表），机器人是独立进程、需重启后生效。
     """
-    blocked = _demo_blocked()
-    if blocked is not None:
-        return blocked
     if profile not in config.PROFILES:
         return error_response(f"没有这个账号：{profile}", status_code=404)
     if len(config.PROFILES) <= 1:
@@ -405,9 +374,6 @@ async def parse_profiles(config_text: str = Form(default=""),
     自动过滤已存在的 profile（与机器人 /uploadapi 一致）；返回待确认
     列表与 pending_id。响应里不回显 OCID、指纹与凭据值。
     """
-    blocked = _demo_blocked()
-    if blocked is not None:
-        return blocked
     text = (config_text or "").strip()
     if config_file is not None and config_file.filename:
         raw = await config_file.read(MAX_CONFIG_BYTES + 1)
@@ -476,9 +442,6 @@ async def commit_profiles(request: Request,
     顺序：先校验全部 pem 内容（失败则什么都不写）→ 写配置 → 写 pem
     文件（600）→ 保存 [cloudflare] 段 → 补 compartment 环境变量。
     """
-    blocked = _demo_blocked()
-    if blocked is not None:
-        return blocked
     form = await request.form()
     pending = PENDING_PROFILES.consume(form.get("pending_id"))
     if pending is None:

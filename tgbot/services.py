@@ -468,7 +468,7 @@ def fmt_instance_detail(inst, public_ip=None, cpu_model=None, lang="zh",
     cpu_model 是缓存/检测到的 CPU 型号（如 "AMD EPYC 7J13"），
     未检测到时该行显示“未知”。os_version 是缓存/检测到的系统版本
     （如 "Debian 13.8"），未检测到时该行显示“未知”。
-    root_password 是凭据库里存的初始开机密码（调用方传
+    root_password 是凭据库里存的SSH连接密码（调用方传
     get_root_password(instance_id) 的结果）；这里只用它判断
     “已保存 / 未保存”，绝不把密码值写进详情（旧版曾以 <code>
     块明文展示，已按审计 S2 去掉；密码只在创建当次一次性展示，

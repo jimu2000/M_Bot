@@ -77,9 +77,6 @@ def _render(request, name, title, context=None):
         "username": _current_username(request),
         # 当前版本号（顶栏 logo 后显示，见 base.html 的 logo-version）。
         "app_version": APP_VERSION,
-        # Demo mode flag: templates show a "演示模式" badge when on.
-        # 演示模式标记：开启时模板显示“演示模式”角标。
-        "demo_mode": config.DEMO_MODE,
         # Microsoft Clarity project ID (empty = do not load): every page
         # rendered here carries it, so the stats snippet in base.html
         # loads on inner pages too, not only on the login page.
@@ -114,13 +111,7 @@ def index(request: Request):
 
 @router.get("/login")
 def login_page(request: Request):
-    """登录页（不需要登录）。Clicky 只在配置了站点 ID 时加载。
-
-    演示模式下没有登录页：直接进面板首页（自动按 demo 用户建会话，
-    见 app.py 的演示自动登录中间件）。
-    """
-    if config.DEMO_MODE:
-        return RedirectResponse("/overview", status_code=302)
+    """登录页（不需要登录）。Clicky 只在配置了站点 ID 时加载。"""
     return _render(request, "login.html", "登录",
                    {"clarity_id": config.CLARITY_ID,
                     "matomo_url": config.MATOMO_URL,

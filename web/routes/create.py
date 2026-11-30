@@ -46,7 +46,6 @@ from tgbot.boot_form import (
     get_deploy_defaults,
 )
 from web import config
-from web import demo_data
 from web.deps import (
     effective_region,
     error_response,
@@ -257,13 +256,6 @@ def create_defaults(profile: str = None, region: str = None,
     AD 与所选区域对不上——此时可用域/子网留空，避免把主区的子网
     填到别的区域导致创建失败。
     """
-    if demo_data.is_demo():
-        # Demo mode: simulated deploy defaults, no real config read.
-        # 演示模式：模拟部署默认值，不读真实配置。
-        try:
-            return demo_data.demo_create_defaults(profile, region)
-        except ValueError as exc:
-            return error_response(str(exc), status_code=400)
     try:
         profile_name = profile or config.DEFAULT_PROFILE
         eff_region = effective_region(profile_name, region)
@@ -307,29 +299,9 @@ def create_instance(body: CreateBody,
                                                  body.memory_gb)
         if cap_error:
             return error_response(cap_error, status_code=400)
-    if demo_data.is_demo():
-        # Demo mode: validate the quota against the demo data, then fake
-        # success with a fake task id and a fake root password (no Grabber
-        # thread, no OCI call, no state change).
-        # 演示模式：按模拟数据做配额预检，通过后假成功，返回假任务 id
-        # 与假 root 密码（不起抢机线程，不调 OCI，不改状态）。
-        try:
-            ok, reason = demo_data.demo_can_launch(
-                body.profile, body.region, body.shape,
-                ocpus=body.ocpus, memory_gb=body.memory_gb)
-        except ValueError as exc:
-            return error_response(str(exc), status_code=400)
-        if not ok:
-            return error_response(f"配额预检不通过：{reason}",
-                                  status_code=400)
-        return demo_data.fake_success(
-            "创建实例",
-            task_id="demo-grab-1",
-            root_password="DEMO-0000-0000-0000")
     # 低权账号守卫（2026-01-06 审计新增约束）：只读 / Bot API 账号
     # 没有创建实例的权限，直接 403 中文报错，不等 OCI 报错再转述；
-    # 演示分支在上面已返回，这里只拦真实创建。iam_admin 不拦
-    # （计算权限由 OCI Policy 另定，OCI 调用失败时走脱敏错误）。
+    # iam_admin 不拦（计算权限由 OCI Policy 另定，OCI 调用失败时走脱敏错误）。
     try:
         require_privileged_profile(body.profile)
     except HTTPException as exc:
@@ -422,23 +394,12 @@ def create_instance(body: CreateBody,
 @router.get("/api/tasks")
 def list_tasks(username: str = Depends(get_current_user)):
     """任务列表。"""
-    if demo_data.is_demo():
-        # Demo mode: simulated task list, no real task file read.
-        # 演示模式：模拟任务列表，不读真实任务文件。
-        return {"ok": True, "tasks": demo_data.demo_tasks()}
     return {"ok": True, "tasks": TASKS.list()}
 
 
 @router.get("/api/tasks/{task_id}")
 def get_task(task_id: str, username: str = Depends(get_current_user)):
     """单个任务详情（含日志与结果）。"""
-    if demo_data.is_demo():
-        # Demo mode: simulated task detail.
-        # 演示模式：模拟任务详情。
-        task = demo_data.demo_task(task_id)
-        if task is None:
-            return error_response(f"任务不存在：{task_id}", status_code=404)
-        return {"ok": True, "task": task}
     task = TASKS.get(task_id)
     if task is None:
         return error_response(f"任务不存在：{task_id}", status_code=404)
@@ -448,15 +409,6 @@ def get_task(task_id: str, username: str = Depends(get_current_user)):
 @router.post("/api/tasks/{task_id}/cancel")
 def cancel_task(task_id: str, username: str = Depends(get_current_user)):
     """取消任务（只对 pending/running 的任务有效）。"""
-    if demo_data.is_demo():
-        # Demo mode: fake success for a simulated running task.
-        # 演示模式：模拟运行中任务假取消成功。
-        task = demo_data.demo_task(task_id)
-        if task is None:
-            return error_response(f"任务不存在：{task_id}", status_code=404)
-        if task.get("status") not in ("pending", "running"):
-            return error_response("任务已结束，无法取消", status_code=400)
-        return demo_data.fake_success("取消任务", task_id=task_id)
     if TASKS.get(task_id) is None:
         return error_response(f"任务不存在：{task_id}", status_code=404)
     if not TASKS.cancel(task_id):
@@ -467,15 +419,6 @@ def cancel_task(task_id: str, username: str = Depends(get_current_user)):
 @router.delete("/api/tasks/{task_id}")
 def delete_task(task_id: str, username: str = Depends(get_current_user)):
     """删除任务（只对已结束的任务有效；运行中的任务须先取消）。"""
-    if demo_data.is_demo():
-        # Demo mode: fake success for a simulated finished task.
-        # 演示模式：模拟已结束任务假删除成功。
-        task = demo_data.demo_task(task_id)
-        if task is None:
-            return error_response(f"任务不存在：{task_id}", status_code=404)
-        if task.get("status") in ("pending", "running"):
-            return error_response("任务还在运行中，请先取消", status_code=400)
-        return demo_data.fake_success("删除任务", task_id=task_id)
     if TASKS.get(task_id) is None:
         return error_response(f"任务不存在：{task_id}", status_code=404)
     if not TASKS.delete(task_id):
@@ -493,10 +436,8 @@ async def upload_ssh_keys(key_file: UploadFile = File(...),
     DD 开时 _dd_security_payload 会读这个文件，DD 完成后用
     add_ssh_keys 把里面的公钥补回新系统的 authorized_keys。
     只接受合法公钥行，私钥与超大文件直接拒绝；响应只回路径与条
-    数，不回显公钥内容。演示模式拒绝（改的是服务器真实文件）。
+    数，不回显公钥内容。
     """
-    if demo_data.is_demo():
-        return error_response("演示模式：演示租户不能修改", status_code=400)
     raw = await key_file.read(MAX_SSH_KEY_BYTES + 1)
     await key_file.close()
     if len(raw) > MAX_SSH_KEY_BYTES:

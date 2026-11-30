@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M_Bot 面板 7 个 UI bug 修复的回归测试（2026-11-28 卸盘救机时浏览器实测发现）。
+"""M_Bot 面板 7 个 UI bug 修复的回归测试（2026-01-05 卸盘救机时浏览器实测发现）。
 
 用 tests/dom_harness.js 跑真实的 i18n.js + app.js + 页面脚本（stub
 DOM / fetch），覆盖 bug 1（停止按钮与状态码文案）、bug 2（详情立即
@@ -50,11 +50,11 @@ INSTANCES = [
     {"id": RUNNING_ID, "display-name": "TEST-AMD-01",
      "shape": "VM.Standard.E2.1.Micro", "lifecycle-state": "RUNNING",
      "shape-config": {"ocpus": 1, "memory-in-gbs": 1},
-     "time-created": "2026-11-28T00:00:00.000Z"},
+     "time-created": "2026-01-05T00:00:00.000Z"},
     {"id": STOPPED_ID, "display-name": "TEST-ARM-01",
      "shape": "VM.Standard.A1.Flex", "lifecycle-state": "STOPPED",
      "shape-config": {"ocpus": 1, "memory-in-gbs": 6},
-     "time-created": "2026-11-28T01:00:00.000Z"},
+     "time-created": "2026-01-05T01:00:00.000Z"},
 ]
 
 # The volume record carries ONLY volumeId (no dual-written id): that is
@@ -69,7 +69,7 @@ VOLUME = {"volumeId": VOLUME_ID, "displayName": "TEST-VOL-01",
 BACKUP = {"backupId": BACKUP_ID, "displayName": "TEST-BACKUP-01",
           "bootVolumeId": VOLUME_ID, "sizeInGBs": 50,
           "lifecycleState": "AVAILABLE", "type": "FULL",
-          "timeCreated": "2026-11-28T04:00:00.000Z"}
+          "timeCreated": "2026-01-05T04:00:00.000Z"}
 
 INSTANCE_DETAIL = {
     "instance": {"id": RUNNING_ID, "display-name": "TEST-AMD-01",
@@ -77,7 +77,7 @@ INSTANCE_DETAIL = {
                  "lifecycle-state": "RUNNING",
                  "shape-config": {"ocpus": 1, "memory-in-gbs": 1},
                  "availability-domain": "AD-1",
-                 "time-created": "2026-11-28T00:00:00.000Z"},
+                 "time-created": "2026-01-05T00:00:00.000Z"},
     "cpu_model": None,
     "public_ip": "203.0.113.10",
     "private_ip": "10.0.0.5",
@@ -235,7 +235,7 @@ class TestBug2DetailOpensImmediately(unittest.TestCase):
 
 
 class TestDetailRootPassword(unittest.TestCase):
-    """v2.24.0：实例详情“初始开机密码”行——默认隐藏、点击复制；没存密码时显示“填写密码可以直连SSH”。"""
+    """v2.24.0：实例详情“SSH连接密码”行——默认隐藏、点击复制；没存密码时显示“填写密码可以直连SSH”。"""
 
     def _fetch(self, password_response):
         fetch = dict(INSTANCES_FETCH)
@@ -260,7 +260,7 @@ class TestDetailRootPassword(unittest.TestCase):
                 {"op": "errors"}]
 
     def test_detail_shows_masked_password_no_copy(self):
-        # S2（2026-11-29 审计）：详情只显示掩码，密码永不进浏览器，
+        # S2（2026-01-06 审计）：详情只显示掩码，密码永不进浏览器，
         # 点击不再复制（无可复制的密码）。
         run = run_scenario({
             "page": "instances",
@@ -351,7 +351,7 @@ class TestDetailRootPassword(unittest.TestCase):
 
 
 class TestCardRootPassword(unittest.TestCase):
-    """卡片“初始开机密码”行（公网 IP 下一行）：默认隐藏、带复制按钮；没存密码时直接显示输入框 + 保存；实例名后有“（查看实例详情）”。"""
+    """卡片“SSH连接密码”行（公网 IP 下一行）：默认隐藏、带复制按钮；没存密码时直接显示输入框 + 保存；实例名后有“（查看实例详情）”。"""
 
     def _fetch(self, password_response):
         fetch = dict(INSTANCES_FETCH)
@@ -360,7 +360,7 @@ class TestCardRootPassword(unittest.TestCase):
         return fetch
 
     def test_card_shows_masked_password_and_edit_button(self):
-        # S2（2026-11-29 审计）：密码只在创建当次显示一次，之后前端只拿
+        # S2（2026-01-06 审计）：密码只在创建当次显示一次，之后前端只拿
         # has_root_password 布尔，不再有复制按钮、密码永不进浏览器。
         run = run_scenario({
             "page": "instances",
@@ -376,7 +376,7 @@ class TestCardRootPassword(unittest.TestCase):
         grid = op_value(run, "read")
         # Password row is on the card, below the public IP row, masked.
         # 密码行在卡片上（公网 IP 下一行），默认只显示掩码。
-        self.assertIn("初始开机密码", grid)
+        self.assertIn("SSH连接密码", grid)
         self.assertIn("••••••••", grid)
         # No copy button any more: the saved password never leaves the
         # server after creation. 不再有复制按钮：密码创建后不再离开服务端。
@@ -407,7 +407,7 @@ class TestCardRootPassword(unittest.TestCase):
                       {"op": "errors"}],
         })
         grid = op_value(run, "read")
-        self.assertIn("初始开机密码", grid)
+        self.assertIn("SSH连接密码", grid)
         self.assertIn('data-password-input="ocid1.instance.oc1..testrunning"',
                       grid)
         self.assertIn("保存", grid)
@@ -578,7 +578,7 @@ class TestCardRootPassword(unittest.TestCase):
         })
         modal = op_results(run, "modalState")[0]
         self.assertEqual(modal["open"], 1)
-        self.assertIn("删除初始开机密码", modal["body"])
+        self.assertIn("删除SSH连接密码", modal["body"])
         self.assertIn("VPS", modal["body"])
         self.assertIn("不会变", modal["body"])
         # Confirm sends the DELETE and the card goes back to the fill-in
@@ -807,12 +807,12 @@ class TestNormKeepsCpuModel(unittest.TestCase):
                 {"id": RUNNING_ID, "name": "TEST-AMD-7551",
                  "shape": "VM.Standard.E2.1.Micro", "state": "RUNNING",
                  "ocpus": 1, "memoryInGBs": 1, "publicIp": "203.0.113.10",
-                 "timeCreated": "2026-11-28T00:00:00.000Z",
+                 "timeCreated": "2026-01-05T00:00:00.000Z",
                  "cpuModel": "AMD EPYC 7551"},
                 {"id": STOPPED_ID, "name": "TEST-AMD-UNKNOWN",
                  "shape": "VM.Standard.E2.1.Micro", "state": "STOPPED",
                  "ocpus": 1, "memoryInGBs": 1, "publicIp": None,
-                 "timeCreated": "2026-11-28T01:00:00.000Z"},
+                 "timeCreated": "2026-01-05T01:00:00.000Z"},
             ]},
             "GET /api/volumes": {"volumes": []},
         }
@@ -1120,7 +1120,7 @@ class TestConsoleAutoLogin(unittest.TestCase):
         })
 
     def test_auto_login_disabled_no_root_or_password(self):
-        # S2（2026-11-29 审计）：密码创建后不再发给浏览器，串行控制台
+        # S2（2026-01-06 审计）：密码创建后不再发给浏览器，串行控制台
         # 自动登录已停用；即使已存密码，也只发唤醒回车，不自动输 root/密码。
         fetch = {
             "GET /api/instances/" + RUNNING_ID + "/password": {
@@ -1207,7 +1207,7 @@ class TestProfileRegionSwitch(unittest.TestCase):
         return {"id": inst_id, "name": name, "shape": "VM.Standard.A1.Flex",
                 "state": "RUNNING", "ocpus": 1, "memoryInGBs": 6,
                 "publicIp": "203.0.113.10", "region": region,
-                "timeCreated": "2026-11-28T00:00:00.000Z"}
+                "timeCreated": "2026-01-05T00:00:00.000Z"}
 
     def test_switch_profile_reloads_list(self):
         sj = self._inst("ocid1.instance.oc1..sjtest", "SJ-TEST-01",

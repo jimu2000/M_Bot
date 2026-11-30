@@ -767,14 +767,6 @@ async def confirm_callback(update: Update,
                 reply_markup=back_to_oracle_keyboard(lang=lang))
         return
 
-    # L4：演示模式下实例启停/终止直接拒绝（不调 OCI、不改真实状态）。
-    from tgbot import config as bot_config
-    blocked = bot_config.demo_write_blocked(action)
-    if blocked is not None:
-        await menu_tracker.safe_edit(
-            query, blocked,
-            reply_markup=back_to_oracle_keyboard(lang=lang))
-        return
     inst = resolve_instance(context, idx)
     if inst is None:
         await menu_tracker.safe_edit(query, 

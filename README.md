@@ -1,6 +1,6 @@
 # M_Bot 甲骨文云开源管理面板
 
-> **当前版本：v2.31.2** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
+> **当前版本：v2.32.0** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
 
 简体中文 | [English](md/en/README.md)
 
@@ -181,8 +181,6 @@ key_file 如果已经在 `/root` 下，机器人保留原路径；否则自动�
 机器人里发 `/oracle`，能列出账号和实例就是通了。安装命令见上面「🚀 一条命令安装」。
 
 ## 界面预览
-
-在线演示（免登录，模拟数据）：https://demo.youu.eu.org
 
 ![总览 / 云报告](docs/screenshots/overview.png)
 ![实例列表](docs/screenshots/instances.png)

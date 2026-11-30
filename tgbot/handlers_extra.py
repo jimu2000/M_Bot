@@ -818,7 +818,7 @@ def usage_time_window(months=USAGE_MONTHS):
 
     开始 = 今天往前推 months*30 天的 00:00；结束 = 今天 00:00。
     注意：用量 API 要求日期精度到天（时/分/秒必须为 0），
-    否则报 InvalidParameter（2026-11-23 真实 API 实测）。
+    否则报 InvalidParameter（2025-12-31 真实 API 实测）。
     """
     end = datetime.now(timezone.utc).replace(
         hour=0, minute=0, second=0, microsecond=0)
@@ -833,7 +833,7 @@ def fetch_usage_summary(cli, compartment_id, granularity,
     service / time-usage-started / computed-quantity）。
 
     granularity：DAILY / HOURLY / MONTHLY（用量 API 只认这三个；
-    没有 TOTAL——2026-11-23 真实 API 实测报 "Unknown Granularity"）。
+    没有 TOTAL——2025-12-31 真实 API 实测报 "Unknown Granularity"）。
     费用汇总也用 MONTHLY，再由 fmt_usage_total 求和。
     注意 tenant-id 传的是 tenancy OCID（根 compartment 即 tenancy）。
     """
@@ -2421,13 +2421,6 @@ async def boot_go_callback(update, context):
     if not preset:
         await _reply(update, context, bot_i18n.tr(
             update, context, "boot.need_form"))
-        return
-    # L4：演示模式下不开机（建实例是危险写操作；开机走 b:go 回调
-    # 而非 c: 确认，不在 DEMO_BLOCKED_CONFIRM_ACTIONS 表里，单独判断）。
-    if bot_config.DEMO_MODE:
-        await _reply(update, context,
-                     "❌ 演示模式下不允许新建实例（只读演示，不动真实资源）。"
-                     "请在非演示模式下操作。")
         return
     # Last line of defense: after the confirm page appears the user may have switched account/region, but pending_boot still holds the old region's deploy values; booting directly would fail with CannotParseRequest, so block it here. 最后一道防线：确认页出来后用户可能切了账号/区域，pending_boot 里还是旧区的部署值，直接开机会报 CannotParseRequest，这里拦住。
     mismatch = deploy_region_mismatch(
@@ -7200,11 +7193,11 @@ def _locked_remove_user_from_group(cli, user_id, group_id, group_name,
 
 
 def _confirmed_target_error(resolved_target_id, confirmed_target_id):
-    """M-1：执行分支解析出的目标与门 4 消费的 nonce 记录里的完整
+    """M-1：执行分支解析出的目标与门 3 消费的 nonce 记录里的完整
     目标按完整值比对（只验尾码挡不住列表漂移：尾码只有末 8 位，
     且确认发出后列表可能已变、idx 已指向另一个目标）。
 
-    一致返回 None；confirmed_target_id 取不到（门 4 未消费成功）
+    一致返回 None；confirmed_target_id 取不到（门 3 未消费成功）
     或两者不一致时返回拒绝文案（调用方 _reply 它并拒绝执行）。
     多目标操作（delbbsel / delibbsel / batchterminate）传拼好的
     完整目标串（如逗号分隔的 OCID 列表），同样按完整串比对。
@@ -7253,13 +7246,12 @@ async def _handle_confirm_inner(action, idx, update, context,
     前置门（按顺序，任一不通过即回复并返回 True，不执行）：
       0. H-1 当前账号校验：按磁盘重算当前 profile，已被 Web 删掉
          的账号直接拒绝（不走到任何 OCI 调用）；
-      1. L4 演示模式：危险写操作直接拒绝；
-      2. M1 nonce 预检（只检查不消费）：绑定无效直接拒绝，不让
+      1. M1 nonce 预检（只检查不消费）：绑定无效直接拒绝，不让
          用户白输一遍密码；
-      3. M2 二次认证：L15 三类删除须先过面板管理员密码（未通过时
+      2. M2 二次认证：L15 三类删除须先过面板管理员密码（未通过时
          记下待删除请求并提示输密码，本次不执行；密码通过后由
          text_input_callback 重新分发进来）；
-      4. M1 nonce 消费：执行前最后一次校验，单次消费（重放拒绝），
+      3. M1 nonce 消费：执行前最后一次校验，单次消费（重放拒绝），
          同时取回记录里的完整 target_id；执行分支解析出目标后与
          它按完整值再对一次（M-1：只验尾码挡不住列表漂移）。
     confirm_tail 是确认按钮带的目标尾码；旧格式回调为 None。
@@ -7327,24 +7319,19 @@ async def _handle_confirm_inner(action, idx, update, context,
     if profile_error is not None:
         await _reply(update, context, f"❌ {profile_error}")
         return True
-    # 门 4 消费 nonce 时取回的完整目标（M-1）：执行分支解析出目标
+    # 门 3 消费 nonce 时取回的完整目标（M-1）：执行分支解析出目标
     # OCID / 指纹后与它按完整值比对；未迁移的 action 保持 None。
     confirmed_target_id = None
-    # ---- 前置门 1：L4 演示模式，危险写操作直接拒绝 ----
-    blocked = bot_config.demo_write_blocked(action)
-    if blocked is not None:
-        await _reply(update, context, f"❌ {blocked}")
-        return True
-    # ---- 前置门 2：M1 nonce 预检（只检查不消费）----
+    # ---- 前置门 1：M1 nonce 预检（只检查不消费）----
     # 先确认绑定有效再问密码：绑定无效时直接拒绝，不让用户白输一遍
-    # 密码；真正执行前再消费一次（门 4）。
+    # 密码；真正执行前再消费一次（门 3）。
     if action in NONCE_REQUIRED_ACTIONS:
         ok, error = validate_pending_confirm(context, action, idx,
                                              confirm_tail, consume=False)
         if not ok:
             await _reply(update, context, f"❌ {error}")
             return True
-    # ---- 前置门 3：M2 二次认证（L15 三类删除）----
+    # ---- 前置门 2：M2 二次认证（L15 三类删除）----
     if action in REAUTH_REQUIRED_ACTIONS and not is_reauth_valid(context):
         context.user_data["pending_reauth"] = {
             "action": action, "idx": idx, "tail": confirm_tail,
@@ -7357,7 +7344,7 @@ async def _handle_confirm_inner(action, idx, update, context,
             "（密码只用于本次校验，不保存、不回显；10 分钟内有效，"
             "3 次输错取消本次删除。）")
         return True
-    # ---- 前置门 4：M1 nonce 消费（执行前最后一次校验，单次消费）----
+    # ---- 前置门 3：M1 nonce 消费（执行前最后一次校验，单次消费）----
     # 同时取回记录里的完整 target_id（M-1），供执行分支按完整值
     # 再对一次目标；取不到时 confirmed_target_id 为 None，执行分支
     # 一律拒绝（fail-closed）。
