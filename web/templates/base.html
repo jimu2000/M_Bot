@@ -7,42 +7,18 @@
 <title>{% block title %}M_Bot Oracle开源管理面板{% endblock %}</title>
 <link rel="stylesheet" href="/static/css/themes.css?v={{ app_version }}">
 <link rel="stylesheet" href="/static/css/base.css?v={{ app_version }}">
-{# Apply the saved theme as early as possible to avoid a page flash. 尽早应用已保存的主题，避免页面闪烁。 #}
-<script>
-(function () {
-  try {
-    var t = localStorage.getItem("mbot-theme") || "classic";
-    var m = localStorage.getItem("mbot-mode") || "light";
-    var fixed = { starry: "dark", forest: "dark", ocean: "dark", obsidian: "dark", sunset: "light", sakura: "light", mint: "light", ice: "light", desert: "light" };
-    document.documentElement.setAttribute("data-theme", t);
-    document.documentElement.setAttribute("data-mode", fixed[t] || m);
-  } catch (e) { /* 隐私模式下 localStorage 不可用时用默认主题 */ }
-})();
-</script>
+<link rel="icon" href="/static/favicon.png?v={{ app_version }}">
+{# Apply the saved theme as early as possible to avoid a page flash.
+   外联脚本（CSP script-src 已去掉 'unsafe-inline'；head 里同步加载，
+   与内联块同样阻塞解析，首屏仍能看到正确主题）。 #}
+<script src="/static/js/theme-init.js?v={{ app_version }}"></script>
 {% if clarity_id %}
 {# Microsoft Clarity stats: only loaded when MBOT_CLARITY_ID is configured (site-wide stats, same snippet as the login page). Microsoft Clarity 统计：仅配置了 MBOT_CLARITY_ID 时加载（全站统计，与登录页同一段代码）。 #}
-<script type="text/javascript">
-    (function(c,l,a,r,i,t,y){
-        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-    })(window, document, "clarity", "script", "{{ clarity_id }}");
-</script>
+<script src="/static/js/clarity-loader.js?v={{ app_version }}" data-clarity-id="{{ clarity_id }}"></script>
 {% endif %}
 {% if matomo_url and matomo_site_id %}
 {# Matomo stats (self-hosted): only loaded when MBOT_MATOMO_URL and MBOT_MATOMO_SITE_ID are both configured. Matomo 统计（自建）：MBOT_MATOMO_URL 与 MBOT_MATOMO_SITE_ID 都配了才加载。 #}
-<script>
-  var _paq = window._paq = window._paq || [];
-  _paq.push(['trackPageView']);
-  _paq.push(['enableLinkTracking']);
-  (function() {
-    var u="{{ matomo_url }}";
-    _paq.push(['setTrackerUrl', u+'matomo.php']);
-    _paq.push(['setSiteId', '{{ matomo_site_id }}']);
-    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
-    g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
-  })();
-</script>
+<script src="/static/js/matomo-loader.js?v={{ app_version }}" data-matomo-url="{{ matomo_url }}" data-matomo-site-id="{{ matomo_site_id }}"></script>
 {% endif %}
 {% block extra_head %}{% endblock %}
 </head>
