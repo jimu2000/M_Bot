@@ -212,17 +212,22 @@
           (pwEditingNow ? '<button type="button" class="btn btn-sm" data-act="cancel-password">' + esc(tr("instances.cancel", "取消")) + '</button>' : '');
       } else {
         var pwText = (pwState === true) ? "••••••••" : "—";
-        // Edit button: show once the password was fetched (string = modify
-        // the saved one); hide while not yet fetched. No-password machines
-        // already show the input above, so they need no edit button.
-        // 编辑按钮：查到已存密码后显示（修改）；还没查到时隐藏。没存密码
-        // 的机器上面已经直接显示输入框，不需要编辑按钮。
-        var pwEditHidden = (pwState === undefined);
+        // Edit / delete buttons: show once the password was fetched
+        // (saved = modify or delete the stored copy); hide while not yet
+        // fetched. No-password machines already show the input above, so
+        // they need no buttons here. The value row is flex-wrap, so the
+        // two buttons sit after the mask on wide cards and wrap to the
+        // next line on narrow ones.
+        // 编辑/删除按钮：查到已存密码后显示（改或删存的那份）；还没查到时
+        // 隐藏。没存密码的机器上面已经直接显示输入框，这里不需要按钮。
+        // 密码格是 flex-wrap，宽卡按钮跟在掩码后面、窄卡自动换行。
+        var pwBtnHidden = (pwState === undefined);
         // No copy button: the password is shown only once, at creation
         // (S2); the saved state is only a mask here.
         // 没有复制按钮：密码只在创建时显示一次（S2），这里只有掩码。
         pwCell = '<span class="mono">' + pwText + '</span>' +
-          '<button type="button" class="copy-btn" data-act="edit-password" title="' + esc(tr("instances.edit_password", "填写/修改密码")) + '"' + (pwEditHidden ? " hidden" : "") + '>✎</button>';
+          '<button type="button" class="btn btn-sm" data-act="edit-password"' + (pwBtnHidden ? " hidden" : "") + '>' + esc(tr("instances.edit_password_btn", "编辑密码")) + '</button>' +
+          '<button type="button" class="btn btn-sm btn-danger" data-act="delete-password"' + (pwBtnHidden ? " hidden" : "") + '>' + esc(tr("instances.delete_password", "删除密码")) + '</button>';
       }
       var spec = (inst.ocpus != null && inst.memory_gb != null)
         ? inst.ocpus + " OCPU / " + inst.memory_gb + " GB" : "—";
@@ -438,6 +443,38 @@
       render();
     } catch (err) {
       MBot.toast(tr("instances.password_save_failed", "保存密码失败：" + err.message, { error: err.message }), "error");
+    }
+  }
+
+  // Delete a card password: confirm first. The delete only removes the
+  // saved copy from the panel + bot credential store (they share one
+  // file); the root password on the VPS itself is untouched and the
+  // instance keeps running. After the delete the card goes back to the
+  // fill-in input, and one-click SSH / rescue need the password again.
+  // 删卡片密码：先确认。只删面板与机器人共用凭据库里的那份，VPS 上
+  // 的 root 密码不动，机器本身也不动。删完卡片回到补填输入框，一键
+  // SSH 与救机要重新填密码才行。
+  async function deleteCardPassword(id) {
+    var ok = await MBot.confirmDialog(
+      tr("instances.delete_password_title", "删除初始开机密码"),
+      tr("instances.delete_password_confirm", "只删除面板和机器人里存的这份密码，VPS 上的 root 密码不会变，这台机器也不动。删后一键 SSH 与救机需要重新补填密码。"),
+      tr("instances.confirm_delete", "确认删除"), true);
+    if (!ok) return;
+    try {
+      await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(id) + "/password", currentProfile, currentRegion), {
+        method: "DELETE",
+      });
+      // null = checked, no password saved: render() shows the fill-in
+      // input again (delete the key and the cell would show "—" instead).
+      // 设 null = 查过、没存密码：render() 显示补填输入框（直接删 key
+      // 的话格子会显示“—”）。
+      cardPasswords[id] = null;
+      delete pwEditing[id];
+      delete pwDraft[id];
+      MBot.toast(tr("instances.password_deleted", "初始开机密码已删除"), "success");
+      render();
+    } catch (err) {
+      MBot.toast(tr("instances.password_delete_failed", "删除密码失败：" + err.message, { error: err.message }), "error");
     }
   }
 
@@ -1193,6 +1230,9 @@
           return;
         }
         saveCardPassword(instId, newPw);
+      }
+      else if (act === "delete-password") {
+        deleteCardPassword(instId);
       }
       else if (act === "ssh") {
         // Instance card SSH one-click login: the terminal page auto-connects as root (fixed password first, else the per-instance password saved at creation; see /api/ssh/connect-instance); on failure it falls back to the manual form with the host prefilled. 实例卡片 SSH 一键直连：终端页自动登录 root（固定密码优先，没有时用开机时按实例存的那份，见 /api/ssh/connect-instance），失败回落手动表单（预填主机）。

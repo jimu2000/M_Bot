@@ -185,5 +185,44 @@ class TestSaveInstancePasswordApi(PasswordApiTestCase):
         self.assertFalse(r.json()["ok"])
 
 
+class TestDeleteInstancePasswordApi(PasswordApiTestCase):
+    """DELETE /api/instances/{id}/password：卡片密码格删除按钮。
+
+    只删面板与机器人共用凭据库里的条目；VPS 上的 root 密码不动，
+    实例本身也不动（后端只删文件条目，不调任何 OCI 接口）。
+    默认仍保存密码：新机开机照旧自动存，只删手动点的这一条。
+    """
+
+    def test_delete_removes_stored_password(self):
+        save_credential(FAKE_INSTANCE, "pw-test-123",
+                        instance_name="AMD_2026-01-02")
+        r = self.client.delete(
+            f"/api/instances/{FAKE_INSTANCE}/password")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["ok"])
+        r = self.client.get(f"/api/instances/{FAKE_INSTANCE}/password")
+        self.assertFalse(r.json()["has_root_password"])
+
+    def test_delete_when_nothing_saved_is_ok(self):
+        # Idempotent: deleting a password that was never saved is fine.
+        # 幂等：本来就没存过，删也返回成功。
+        r = self.client.delete(
+            f"/api/instances/{FAKE_INSTANCE}/password")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["ok"])
+
+    def test_requires_admin_auth(self):
+        r = self.anon.delete(f"/api/instances/{FAKE_INSTANCE}/password")
+        self.assertEqual(r.status_code, 401)
+
+    def test_demo_mode_refuses(self):
+        with patch("web.routes.instances.demo_data.is_demo",
+                   return_value=True):
+            r = self.client.delete(
+                f"/api/instances/{FAKE_INSTANCE}/password")
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(r.json()["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()

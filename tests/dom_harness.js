@@ -434,7 +434,11 @@ async function run() {
         // State of the shared create-backup dialog (a fresh overlay inside
         // #modal-root): how many overlays are open, the pre-filled backup
         // name, and whether the FULL / INCREMENTAL options are present.
-        // 共用创建备份确认框的状态（#modal-root 里的新弹窗）：开了几个弹窗、预填的备份名、FULL/增量选项在不在。
+        // `body` is the last overlay's raw innerHTML, so a scenario can
+        // assert a confirm dialog's warning text (e.g. the delete-password
+        // dialog's "VPS password is untouched" note).
+        // 共用创建备份确认框的状态（#modal-root 里的新弹窗）：开了几个弹窗、预填的备份名、FULL/增量选项在不在。body 是最后那个弹窗的原始
+        // innerHTML，场景可断言确认框的提示文字（如删密码弹窗里“VPS 密码不动”的说明）。
         const root = elements["modal-root"];
         const open = root ? root._children.filter(function (c) { return !c._removed; }) : [];
         const last = open[open.length - 1];
@@ -447,7 +451,7 @@ async function run() {
           hasFull = (last.innerHTML || "").indexOf('value="FULL"') !== -1;
           hasIncr = (last.innerHTML || "").indexOf('value="INCREMENTAL"') !== -1;
         }
-        results.push({ op: step.op, open: open.length, nameValue: nameValue, hasFull: hasFull, hasIncr: hasIncr });
+        results.push({ op: step.op, open: open.length, nameValue: nameValue, hasFull: hasFull, hasIncr: hasIncr, body: last ? (last.innerHTML || "") : "" });
         break;
       }
       case "modalInput": {

@@ -16,7 +16,8 @@ from unittest.mock import MagicMock, patch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from oci.client import (OCIClient, OCIError, OutOfCapacityError,
-                        QuotaExceededError, RateLimitError)
+                        QuotaExceededError, RateLimitError,
+                        _validate_cli_args)
 from oci.grabber import (BACKOFF_INITIAL, CREATE_INTERVAL, CREATE_JITTER,
                          Grabber)
 
@@ -242,7 +243,7 @@ class TestRun(unittest.TestCase):
 
 
 class TestQuotaVerification(unittest.TestCase):
-    """LimitExceeded 先核实再停抢（2026-11-28 新加坡 E2 误报实测：
+    """LimitExceeded 先核实再停抢（2026-01-05 新加坡 E2 误报实测：
     launch 报 standard-e2-micro-core-count 超限，但 Limits API 当时
     显示可用 2、已用 0，一次误报不应停掉整轮抢机）。"""
 
@@ -672,6 +673,17 @@ class TestLaunchOptions(unittest.TestCase):
         self.assertIn("--assign-ipv6-ip", args)
         self.assertEqual(args[args.index("--assign-ipv6-ip") + 1], "true")
         self.assertNotIn("--assign-ipv6", args)
+
+    def test_full_launch_args_pass_cli_validation(self):
+        # 2026-01-07 回归：S6 白名单漏了 --assign-public-ip 与
+        # --assign-ipv6-ip，抢机每次都在 _validate_cli_args 里抛
+        # ValueError、一次也没真正发到 OCI。Grabber 拼出的参数必须
+        # 原样过白名单校验（全选项都开时也一样）。
+        _, args = _launch_once_with(
+            shape="VM.Standard.A1.Flex", ocpus=4, memory_gb=24,
+            assign_public_ip=True, assign_ipv6=True,
+            boot_volume_size_gbs=100)
+        _validate_cli_args(args)  # 不抛错即通过
 
     def test_assign_ipv6_default_false(self):
         _, args = _launch_once_with()

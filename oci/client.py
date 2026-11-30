@@ -97,7 +97,8 @@ PROXY_SCHEMES = ("http://", "https://", "socks5://")
 # them as new flags (option injection). Values following value-taking
 # flags must not start with "-" either.
 _CLI_VALUE_FLAGS = frozenset({
-    "--action", "--auth", "--availability-domain",
+    "--action", "--assign-ipv6-ip", "--assign-public-ip", "--auth",
+    "--availability-domain",
     "--boot-volume-attachment-id", "--boot-volume-backup-id",
     "--boot-volume-id", "--boot-volume-size-in-gbs", "--bucket-name",
     "--compartment-id", "--config-file", "--content-type",

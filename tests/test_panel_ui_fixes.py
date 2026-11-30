@@ -514,6 +514,115 @@ class TestCardRootPassword(unittest.TestCase):
         self.assertEqual(fetch_calls(run, "POST", "/password"), [])
         self.assertEqual(op_value(run, "errors"), [])
 
+    def test_card_shows_delete_button_only_when_saved(self):
+        # v2.30.0：已存密码的卡片在掩码后面显示“编辑密码”“删除密码”两
+        # 个按钮；没存密码时两个都不显示（输入框已经直接在那里）。
+        # 密码格是 flex-wrap，宽卡按钮跟在掩码后面、窄卡自动换行，
+        # 不用缩写成“编辑/删除”。
+        run = run_scenario({
+            "page": "instances",
+            "fetch": self._fetch({"ok": True,
+                                  "has_root_password": True}),
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 600},
+                      {"op": "read", "id": "instance-grid",
+                       "prop": "innerHTML"},
+                      {"op": "errors"}],
+        })
+        grid = op_value(run, "read")
+        self.assertIn("••••••••", grid)
+        self.assertIn('data-act="edit-password"', grid)
+        self.assertIn("编辑密码", grid)
+        self.assertIn('data-act="delete-password"', grid)
+        self.assertIn("删除密码", grid)
+        self.assertEqual(op_value(run, "errors"), [])
+
+        run = run_scenario({
+            "page": "instances",
+            "fetch": self._fetch({"ok": True,
+                                  "has_root_password": False}),
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 600},
+                      {"op": "read", "id": "instance-grid",
+                       "prop": "innerHTML"},
+                      {"op": "errors"}],
+        })
+        grid = op_value(run, "read")
+        self.assertNotIn('data-act="edit-password"', grid)
+        self.assertNotIn('data-act="delete-password"', grid)
+        self.assertEqual(op_value(run, "errors"), [])
+
+    def test_card_delete_confirms_then_deletes(self):
+        # 点删除先弹确认框（提示只删面板/机器人里存的那份，VPS 密码不动），
+        # 点确认才发 DELETE，删完卡片回到补填输入框。
+        fetch = self._fetch({"ok": True, "has_root_password": True})
+        fetch["DELETE /api/instances/" + RUNNING_ID + "/password"] = \
+            {"ok": True}
+        run = run_scenario({
+            "page": "instances",
+            "fetch": fetch,
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 600},
+                      {"op": "tbodyClick", "tbody": "instance-grid",
+                       "act": "delete-password", "rowId": RUNNING_ID,
+                       "rowAttr": "data-instance-id"},
+                      {"op": "wait", "ms": 50},
+                      {"op": "modalState"},
+                      {"op": "modalClick", "act": "ok"},
+                      {"op": "wait", "ms": 100},
+                      {"op": "read", "id": "instance-grid",
+                       "prop": "innerHTML"},
+                      {"op": "toasts"},
+                      {"op": "fetchCalls"},
+                      {"op": "errors"}],
+        })
+        modal = op_results(run, "modalState")[0]
+        self.assertEqual(modal["open"], 1)
+        self.assertIn("删除初始开机密码", modal["body"])
+        self.assertIn("VPS", modal["body"])
+        self.assertIn("不会变", modal["body"])
+        # Confirm sends the DELETE and the card goes back to the fill-in
+        # input (no mask, no delete button any more).
+        # 点确认发 DELETE，卡片回到补填输入框（无掩码、无删除按钮）。
+        self.assertTrue(fetch_calls(run, "DELETE", "/password"))
+        grid = op_value(run, "read")
+        self.assertIn('data-password-input="ocid1.instance.oc1..testrunning"',
+                      grid)
+        self.assertNotIn("••••••••", grid)
+        self.assertNotIn('data-act="delete-password"', grid)
+        toasts = op_value(run, "toasts")
+        self.assertTrue(any("已删除" in (t.get("text") or "")
+                            for t in toasts),
+                        toasts)
+        self.assertEqual(op_value(run, "errors"), [])
+
+    def test_card_delete_cancel_keeps_password(self):
+        # 点删除后在确认框点取消：不发 DELETE，卡片仍显示掩码与按钮。
+        fetch = self._fetch({"ok": True, "has_root_password": True})
+        fetch["DELETE /api/instances/" + RUNNING_ID + "/password"] = \
+            {"ok": True}
+        run = run_scenario({
+            "page": "instances",
+            "fetch": fetch,
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 600},
+                      {"op": "tbodyClick", "tbody": "instance-grid",
+                       "act": "delete-password", "rowId": RUNNING_ID,
+                       "rowAttr": "data-instance-id"},
+                      {"op": "wait", "ms": 50},
+                      {"op": "modalClick", "act": "cancel"},
+                      {"op": "wait", "ms": 100},
+                      {"op": "read", "id": "instance-grid",
+                       "prop": "innerHTML"},
+                      {"op": "fetchCalls"},
+                      {"op": "errors"}],
+        })
+        self.assertEqual(fetch_calls(run, "DELETE", "/password"), [])
+        grid = op_value(run, "read")
+        self.assertIn("••••••••", grid)
+        self.assertIn('data-act="delete-password"', grid)
+        self.assertEqual(op_value(run, "errors"), [])
+
 
 class TestBug4BackupButton(unittest.TestCase):
     """Bug 4：启动卷“备份”按钮点了没反应（findVolume 只认 id，不认 volumeId）。"""

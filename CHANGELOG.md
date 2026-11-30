@@ -9,6 +9,13 @@
 
 ## [Unreleased]
 
+## [2.30.0] - 2026-11-30
+
+本版是功能版（次版本 +1）：实例卡片密码格加编辑/删除按钮；修复抢机报“不允许的 OCI CLI 参数”。
+
+- **卡片密码格加编辑/删除按钮（用户 2026-11-30 要求）**：已存密码的卡片在掩码 •••••••• 后面显示“编辑密码”“删除密码”两个按钮（密码格是 flex-wrap，宽卡跟在掩码后面一行、窄卡自动换行，不用缩写）。点删除先弹确认框，说明只删除面板和机器人里存的那份密码、VPS 上的 root 密码不会变、机器本身也不动；点确认后调新增的 `DELETE /api/instances/{id}/password` 接口删凭据库条目，卡片回到补填输入框；点取消则什么都不做。默认仍保存密码：新机开机照旧自动存，只删手动点的这一条。回归：`tests/test_web_instance_password.py` 新增 `TestDeleteInstancePasswordApi`（删后 GET 变 false、幂等、未登录 401、演示模式拒绝）；`tests/test_panel_ui_fixes.py` 新增三项卡片删除 DOM 测试（确认框文案含 VPS 不变、确认后发 DELETE 且卡片回补填态、取消不发请求）。
+- **抢机报“不允许的 OCI CLI 参数：'--assign-public-ip'”（用户 2026-11-30 报告，E2.1.Micro 新加坡 amd_2026-11-30 任务）**：S6 审计加的 OCI CLI 参数白名单漏了抢机/建机/启动盘恢复都在用的 `--assign-public-ip`（值型，true/false），还漏了 `--assign-ipv6-ip`，抢机每次都在校验这一步抛 ValueError、命令根本没发到 OCI。修法：白名单补上这两个参数；全仓库扫了一遍，其余在用的 CLI 参数都在白名单里（git/pip 的 `--tags` 等不是 OCI 参数，不用加）。回归：`TestCliArgValidation` 新增完整 launch 参数过校验；`TestLaunchOptions` 新增 Grabber 拼出的参数原样过校验（这次漏网就是因为以前只测通用参数、没测真实 launch 参数）。
+
 ## [2.29.3] - 2026-11-30
 
 本版是纯修补版（修订号 +1，无新功能）：修复实例管理页切换账号/区域失效的问题。

@@ -711,6 +711,27 @@ def save_instance_root_password(instance_id: str, body: RootPasswordBody,
     return {"ok": True, "message": "初始开机密码已保存"}
 
 
+@router.delete("/api/instances/{instance_id}/password")
+def delete_instance_root_password(instance_id: str,
+                                  username: str = Depends(get_current_user)):
+    """删除一台实例保存的初始开机密码（卡片密码格删除按钮用）。
+
+    只删服务端凭据库（tgbot/instance_credentials.py，文件 0600，
+    Web 与机器人共用同一份）里的条目；VPS 上的 root 密码不动，
+    实例本身也不动。删后一键 SSH 与救机不再有密码可用，需重新
+    补填（默认仍保存密码：新机开机照旧自动存，只删手动点的这一条）。
+    条目本来就不存在时也返回成功（幂等）；演示模式拒绝。
+    """
+    if demo_data.is_demo():
+        return error_response("演示模式不支持删除实例密码",
+                              status_code=400)
+    try:
+        delete_credential(instance_id)
+    except OSError as exc:
+        return error_response(f"删除密码失败：{exc}", status_code=500)
+    return {"ok": True, "message": "初始开机密码已删除"}
+
+
 def _action(instance_id, profile, func, action_name, region=None):
     """启动/停止/重启的公共逻辑。"""
     if demo_data.is_demo():

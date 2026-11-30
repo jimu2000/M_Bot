@@ -9,6 +9,13 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [Unreleased]
 
+## [2.30.0] - 2026-11-30
+
+Feature release (minor +1): edit/delete password buttons on the instance card; fixes the grabber failing with "disallowed OCI CLI parameter".
+
+- **Edit/delete password buttons on the card (requested by the user 2026-11-30)**: a card with a saved password now shows "Edit password" and "Delete password" buttons after the •••••••• mask (the value cell is flex-wrap, so on wide cards the buttons sit on the same line after the mask and wrap to the next line on narrow cards — no need to shorten the labels). Delete opens a confirmation dialog first, explaining it only deletes the copy stored in the panel and the bot, the root password on the VPS stays unchanged, and the instance itself is untouched; confirming calls the new `DELETE /api/instances/{id}/password` endpoint to remove the credential-store entry and the card goes back to the fill-in input, while cancelling does nothing. Saving passwords by default is unchanged: new instances still store their boot password automatically; delete only removes the one entry the user picked. Regression: `TestDeleteInstancePasswordApi` added to `tests/test_web_instance_password.py` (GET flips to false after delete, idempotent, 401 without login, demo mode refused); three card-delete DOM tests added to `tests/test_panel_ui_fixes.py` (confirm text mentions the VPS is untouched, confirming sends DELETE and the card returns to the fill-in state, cancelling sends nothing).
+- **Grabber failed with "disallowed OCI CLI parameter: '--assign-public-ip'" (reported by the user 2026-11-30, E2.1.Micro Singapore amd_2026-11-30 task)**: the S6 audit's OCI CLI parameter allowlist was missing `--assign-public-ip` (a value flag, true/false), used by the grabber, instance creation, and boot-volume restore, and it was also missing `--assign-ipv6-ip`, so every grabber attempt threw a ValueError at validation and the command never reached OCI. Fix: both flags added to the allowlist; the whole repo was swept once and every other CLI flag in use is already listed (git/pip flags such as `--tags` are not OCI parameters and need no entry). Regression: `TestCliArgValidation` gains a full launch-argument validation test, and `TestLaunchOptions` gains a test that the arguments the Grabber builds pass validation unchanged (the miss happened because earlier tests only covered generic arguments, never the real launch arguments).
+
 ## [2.29.3] - 2026-11-30
 
 Patch release (patch +1, no new features): fixes the instance page where switching account/region did nothing.

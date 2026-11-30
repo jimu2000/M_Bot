@@ -264,6 +264,30 @@ class TestCliArgValidation(unittest.TestCase):
         cmd = mock_run.call_args[0][0]
         self.assertIn("--compartment-id", cmd)
 
+    def test_launch_args_pass(self):
+        # 2026-01-07 回归：S6 白名单漏了抢机/建机/启动盘恢复都在用的
+        # --assign-public-ip（值型，true/false）与 --assign-ipv6-ip，
+        # 导致抢机每次都报“不允许的 OCI CLI 参数”直接失败。完整
+        # launch 参数列表必须过校验。
+        cli = OCIClient(profile="DEFAULT", region="ap-singapore-1")
+        with patch("oci.client.subprocess.run") as mock_run:
+            mock_run.return_value = _completed(stdout="{}")
+            cli.run(["compute", "instance", "launch",
+                     "--compartment-id", FAKE_COMPARTMENT,
+                     "--availability-domain", "xxxx:AP-SINGAPORE-1-AD-1",
+                     "--shape", "VM.Standard.A1.Flex",
+                     "--image-id", "ocid1.image.oc1..test",
+                     "--subnet-id", "ocid1.subnet.oc1..test",
+                     "--assign-public-ip", "true",
+                     "--display-name", "test-instance",
+                     "--ssh-authorized-keys-file", "/tmp/fake_keys.pub",
+                     "--shape-config", '{"ocpus": 4, "memoryInGBs": 24}',
+                     "--boot-volume-size-in-gbs", "100",
+                     "--assign-ipv6-ip", "true",
+                     "--user-data-file", "/tmp/fake_user_data.sh",
+                     "--no-retry", "--query", "data.id", "--raw-output"])
+            mock_run.assert_called_once()
+
     def test_value_starting_with_dash_rejected(self):
         cli = OCIClient(profile="DEFAULT", region="ap-singapore-1")
         with patch("oci.client.subprocess.run") as mock_run:
@@ -293,7 +317,7 @@ class TestCliArgValidation(unittest.TestCase):
             cli.run_raw([])
 
     def test_no_check_certificate_removed_from_allowlist(self):
-        # M16（2026-11-30 审计）：--no-check-certificate 已从 CLI 白名单
+        # M16（2026-01-07 审计）：--no-check-certificate 已从 CLI 白名单
         # 删除，默认传它直接拒绝（测试本身与旧安全契约冲突，改预期：
         # 旧断言只说 DD 脚本里没有它，现补白名单层面的拒绝断言）。
         cli = OCIClient(profile="DEFAULT", region="ap-singapore-1")
