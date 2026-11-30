@@ -954,6 +954,26 @@ class OCIClient:
                               lambda: client.get_image(image_id))
         return _model_to_dict(resp.data)
 
+    def sdk_list_images(self, compartment_id, operating_system=None,
+                        operating_system_version=None, region=None):
+        """列出 compartment 下的系统镜像（SDK 直调），按创建时间倒序。
+
+        返回 CLI 兼容的 dict 列表（kebab-case）。operating_system /
+        operating_system_version 传了才进过滤（如 "Canonical Ubuntu" /
+        "24.04"）；不传列全部。调用方按 display-name 推断架构
+        （见 oci/instance.image_arch_from_name），取每架构最新的一条。
+        """
+        client = self._sdk_service_client("compute", region)
+        kwargs = {"sort_by": "TIMECREATED", "sort_order": "DESC"}
+        if operating_system:
+            kwargs["operating_system"] = operating_system
+        if operating_system_version:
+            kwargs["operating_system_version"] = operating_system_version
+        items = self._sdk_paginate("compute image list",
+                                   client.list_images,
+                                   compartment_id, **kwargs)
+        return [_model_to_dict(item) for item in items]
+
     def sdk_list_boot_volumes(self, compartment_id, region=None):
         """列出 compartment 下的启动盘（SDK 直调）。"""
         client = self._sdk_service_client("blockstorage", region)
@@ -1177,6 +1197,19 @@ class OCIClient:
         items = self._sdk_paginate("network subnet list",
                                    client.list_subnets,
                                    compartment_id, **kwargs)
+        return [_model_to_dict(item) for item in items]
+
+    def sdk_list_availability_domains(self, compartment_id, region=None):
+        """列出租户在该区域的可用域（SDK 直调，identity 服务）。
+
+        返回 CLI 兼容的 dict 列表（kebab-case），每项含 "name"
+        （如 "xxxx:US-SANJOSE-1-AD-1"）。新账号自动识别部署值时用：
+        无子网可选时取第一个可用域。
+        """
+        client = self._sdk_service_client("identity", region)
+        items = self._sdk_paginate(
+            "iam availability-domain list",
+            client.list_availability_domains, compartment_id)
         return [_model_to_dict(item) for item in items]
 
     def sdk_list_internet_gateways(self, compartment_id, vcn_id=None,

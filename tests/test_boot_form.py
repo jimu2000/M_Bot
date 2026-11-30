@@ -821,6 +821,8 @@ class TestRegionDeployDefaults(unittest.TestCase):
     def test_region_without_plan_falls_back_to_env(self):
         _patched_images(self)
         with patch("tgbot.config.get_region_plan", return_value={}), \
+                patch("tgbot.config.get_discovered_region_plan",
+                      return_value={}), \
                 patch.dict("os.environ", {
                     "MBOT_PLAN_AD": "wgwP:AP-SINGAPORE-1-AD-1",
                     "MBOT_PLAN_SUBNET_ID": "ocid1.subnet.oc1.ap-singapore-1.s",

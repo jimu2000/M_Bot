@@ -157,12 +157,24 @@ def get_deploy_defaults(region=None, profile=None):
         "ol_x86_64": OL_IMAGE_IDS.get("x86_64") or IMAGE_PLACEHOLDER,
     }
     if region and profile:
-        from tgbot.config import get_region_plan
+        from tgbot.config import get_discovered_region_plan, get_region_plan
         plan = get_region_plan(profile, region)
         for key in ("availability_domain", "subnet_id", "image_aarch64",
                     "image_x86_64", "ol_aarch64", "ol_x86_64"):
             if plan.get(key):
                 defaults[key] = plan[key]
+        # 新账号自动识别（2026-01-07）：静态配置里缺的键现向 OCI
+        # 发现一次（可用域/子网/镜像），发现失败时静默回退环境变量
+        # 默认值，绝不阻塞表单；发现的值已回写进 region_plans.json。
+        missing = [key for key in ("availability_domain", "subnet_id",
+                                   "image_aarch64", "image_x86_64",
+                                   "ol_aarch64", "ol_x86_64")
+                   if not plan.get(key)]
+        if missing:
+            discovered = get_discovered_region_plan(profile, region)
+            for key in missing:
+                if discovered.get(key):
+                    defaults[key] = discovered[key]
     return defaults
 
 

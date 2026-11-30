@@ -16,13 +16,18 @@
 """
 
 import json
+import logging
 import os
 import sys
 import tempfile
 import threading
+import time
 
-from tgbot._secure_io import (cleanup_stale_temp_files as _cleanup_tmp,
+from tgbot._secure_io import (atomic_write_json,
+                              cleanup_stale_temp_files as _cleanup_tmp,
                               ensure_dir_mode)
+
+logger = logging.getLogger(__name__)
 
 # ================= 配置区（改这里） =================
 # Telegram bot Token: read from an env var, never hardcode it. Telegram 机器人 Token：从环境变量读，不要硬编码。
@@ -114,7 +119,7 @@ def effective_default_profile(profiles):
     （ap-singapore-1）的账号；都没有时取名字排序第一的；一个没有
     时返回空串。
 
-    2026-11-30 修：DEFAULT 删掉后不再留一个无凭据的死账号占位，
+    2026-01-07 修：DEFAULT 删掉后不再留一个无凭据的死账号占位，
     默认账号要回落到真实存在的账号上。
     """
     if not profiles:
@@ -478,6 +483,172 @@ def get_region_plan(profile, region):
         return {}
     plan = by_region.get(region)
     return dict(plan) if isinstance(plan, dict) else {}
+
+
+# ---------------- 新账号自动识别（2026-01-07） ----------------
+# region_plans.json 是按 (profile, region) 双键的手工配置：账号改名
+# （如低权迁移 DEFAULT -> API_USER_SG）或新加账号时，键名对不上就
+# 查不到，创建表单的可用域/子网只能回退主区默认值、再因区域对不上
+# 被清空（2026-01-07 圣何塞/芝加哥报“请填写此字段”就是这么来的）。
+# 现在静态配置缺失时现向 OCI 发现一次：可用域 + 子网 + 镜像
+# （Canonical Ubuntu 24.04 与 Oracle Linux 各架构最新版），发现
+# 的值回写进 region_plans.json（只补缺失的键，不覆盖手工值），
+# 下次直接走静态配置。发现失败一律静默返回 {}，调用方按旧回退
+# 逻辑走，表单永不因此阻塞。
+_DISCOVERY_CACHE_TTL_OK = 3600     # 发现成功：缓存 1 小时
+_DISCOVERY_CACHE_TTL_EMPTY = 300   # 发现为空/失败：只缓存 5 分钟
+_discovered_plans = {}
+
+
+def _pick_subnet(subnets):
+    """从子网列表里挑一个当默认子网（只返回一个，不猜）。
+
+    只考虑 lifecycle-state 为 AVAILABLE 的；名字里带 public 的优先
+    （默认 VCN 向导建的公有子网）；没有 public 标记时，有且仅有
+    一个可用子网才用它；多个且分不出公有子网时返回 None（不猜，
+    留空让用户手选，错填私有子网建出的实例连不上更糟）。
+    """
+    available = [s for s in (subnets or [])
+                 if isinstance(s, dict)
+                 and s.get("lifecycle-state") == "AVAILABLE"]
+    if not available:
+        return None
+    public = [s for s in available
+              if "public" in (s.get("display-name") or "").lower()]
+    if public:
+        return public[0]
+    if len(available) == 1:
+        return available[0]
+    return None
+
+
+def discover_region_plan(profile, region):
+    """现向 OCI 发现某账号某区域的开机配置（可用域/子网/镜像）。
+
+    只读调用，不建任何资源。任一步失败只记日志、返回已发现的部分
+    （或 {}），绝不抛异常——调用方 get_deploy_defaults 永远有
+    环境变量默认值可回退。
+    """
+    plan = {}
+    try:
+        cli = get_oci_client(profile, region)
+        compartment_id = get_compartment_id(profile)
+    except Exception as exc:  # noqa: BLE001 - 发现失败不是致命错误
+        logger.warning("自动识别部署值失败（%s/%s）：%s",
+                       profile, region, type(exc).__name__)
+        return {}
+    ad_names = []
+    try:
+        ads = cli.sdk_list_availability_domains(
+            compartment_id, region=region) or []
+        ad_names = [a.get("name") for a in ads
+                    if isinstance(a, dict) and a.get("name")]
+    except Exception as exc:  # noqa: BLE001 - 单步失败不影响其他项
+        logger.warning("自动识别可用域失败（%s/%s）：%s",
+                       profile, region, type(exc).__name__)
+    subnet = None
+    try:
+        subnets = cli.sdk_list_subnets(
+            compartment_id, region=region) or []
+        subnet = _pick_subnet(subnets)
+    except Exception as exc:  # noqa: BLE001 - 单步失败不影响其他项
+        logger.warning("自动识别子网失败（%s/%s）：%s",
+                       profile, region, type(exc).__name__)
+    if subnet is not None:
+        if subnet.get("availability-domain"):
+            plan["availability_domain"] = subnet["availability-domain"]
+        if subnet.get("id"):
+            plan["subnet_id"] = subnet["id"]
+    elif ad_names:
+        # 没挑到子网时至少把可用域填上（第一个，通常是 AD-1），
+        # 子网留空让用户手填或建好 VCN 后下次再识别。
+        plan["availability_domain"] = ad_names[0]
+    try:
+        from oci.instance import image_arch_from_name
+        for os_name, os_version, keys in (
+                ("Canonical Ubuntu", "24.04",
+                 ("image_aarch64", "image_x86_64")),
+                ("Oracle Linux", None,
+                 ("ol_aarch64", "ol_x86_64"))):
+            images = cli.sdk_list_images(
+                compartment_id, operating_system=os_name,
+                operating_system_version=os_version,
+                region=region) or []
+            found = {}
+            for image in images:
+                if not isinstance(image, dict):
+                    continue
+                arch = image_arch_from_name(image.get("display-name"))
+                # 列表已按创建时间倒序，每架构第一条即最新版。
+                if (arch in ("aarch64", "x86_64")
+                        and arch not in found and image.get("id")):
+                    found[arch] = image["id"]
+            for arch, key in (("aarch64", keys[0]),
+                              ("x86_64", keys[1])):
+                if found.get(arch):
+                    plan[key] = found[arch]
+    except Exception as exc:  # noqa: BLE001 - 镜像发现失败不阻塞 AD/子网
+        logger.warning("自动识别镜像失败（%s/%s）：%s",
+                       profile, region, type(exc).__name__)
+    return plan
+
+
+def save_region_plan(profile, region, plan):
+    """把发现的配置合并写进 region_plans.json（只补缺失的键）。
+
+    已有的手工值绝不覆盖；文件不存在/损坏时从空表重建。写盘失败
+    抛异常，由调用方决定是否静默（自动识别路径静默，手工调用可报错）。
+    返回合并后的该 (profile, region) 配置 dict。
+    """
+    if not plan:
+        return dict(get_region_plan(profile, region))
+    try:
+        with open(REGION_PLANS_FILE, encoding="utf-8") as handle:
+            plans = json.load(handle)
+    except (OSError, ValueError):
+        plans = {}
+    if not isinstance(plans, dict):
+        plans = {}
+    by_region = plans.get(profile)
+    if not isinstance(by_region, dict):
+        by_region = {}
+        plans[profile] = by_region
+    current = by_region.get(region)
+    if not isinstance(current, dict):
+        current = {}
+    merged = dict(current)
+    for key, value in plan.items():
+        if value and not merged.get(key):
+            merged[key] = value
+    by_region[region] = merged
+    atomic_write_json(REGION_PLANS_FILE, plans)
+    return dict(merged)
+
+
+def get_discovered_region_plan(profile, region):
+    """带缓存的自动识别：先读缓存，过期再现向 OCI 发现并回写文件。
+
+    发现成功缓存 1 小时；发现为空/失败只缓存 5 分钟（用户刚建好
+    VCN/子网时下次加载就能识别到，不用等 1 小时）。
+    """
+    key = (profile, region)
+    now = time.time()
+    entry = _discovered_plans.get(key)
+    if entry is not None:
+        plan, at, ttl = entry
+        if now - at < ttl:
+            return dict(plan)
+    plan = discover_region_plan(profile, region)
+    ttl = (_DISCOVERY_CACHE_TTL_OK if plan
+           else _DISCOVERY_CACHE_TTL_EMPTY)
+    _discovered_plans[key] = (dict(plan), now, ttl)
+    if plan:
+        try:
+            save_region_plan(profile, region, plan)
+        except Exception as exc:  # noqa: BLE001 - 回写失败不影响本次使用
+            logger.warning("自动识别结果回写 %s 失败：%s",
+                           REGION_PLANS_FILE, type(exc).__name__)
+    return dict(plan)
 
 
 def get_token():

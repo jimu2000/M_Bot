@@ -9,6 +9,12 @@
 
 ## [Unreleased]
 
+## [2.31.0] - 2026-11-30
+
+本版是功能版（次版本 +1）：新账号自动识别部署值，创建表单不再需要手工改 region_plans.json。
+
+- **新账号自动识别（用户 2026-11-30 要求“如果新添加账号也要自动识别”）**：创建表单（网页与机器人共用 `tgbot/boot_form.py` 的 `get_deploy_defaults`）取不到静态配置时，现向 OCI 发现一次——可用域（identity 列表）、子网（`sdk_list_subnets`，只认 AVAILABLE；名字带 public 的优先，没有 public 标记时有且仅有一个可用子网才用，多个分不出时宁可空着让手选）、镜像（Canonical Ubuntu 24.04 与 Oracle Linux 各架构最新版，按创建时间倒序取每架构第一条）。发现的值自动填上，并回写进 `region_plans.json`（只补缺失的键，手工值绝不覆盖；原子写盘 0600），下次直接走静态配置。发现结果缓存 1 小时、空结果只缓存 5 分钟；任一步失败只记日志、静默回退环境变量默认值，表单永不因此阻塞。新增 `oci/client.py` 的 `sdk_list_availability_domains` / `sdk_list_images` 与 `tgbot/config.py` 的 `discover_region_plan` / `save_region_plan` / `get_discovered_region_plan`。回归：`tests/test_region_plan_discovery.py` 新增 14 项（单子网、public 优先、多子网不猜、无子网只填可用域、已终止子网忽略、OCI 失败回退、回写不覆盖手工值、保留其他账号、缓存与短 TTL、静态配置优先且跳过发现、发现失败回退环境变量）；`tests/test_boot_form.py` 的无 plan 回退测试改为同时关掉发现，保持纯回退语义。
+
 ## [2.30.0] - 2026-11-30
 
 本版是功能版（次版本 +1）：实例卡片密码格加编辑/删除按钮；修复抢机报“不允许的 OCI CLI 参数”。

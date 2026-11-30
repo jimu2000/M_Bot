@@ -9,6 +9,12 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [Unreleased]
 
+## [2.31.0] - 2026-11-30
+
+This is a feature release (minor +1): newly added accounts auto-discover their deploy values, so the create form no longer needs a hand edit of region_plans.json.
+
+- **Auto-discovery for new accounts (user request 2026-11-30: "newly added accounts should also be auto-recognized")**: when the create form (web and bot share `tgbot/boot_form.py` `get_deploy_defaults`) finds no static config, it now discovers once from OCI — availability domains (identity list), subnets (`sdk_list_subnets`, AVAILABLE only; a name containing "public" wins, and with no public marker only a single available subnet is used — multiple ambiguous subnets are left empty for manual choice), and images (latest Canonical Ubuntu 24.04 and Oracle Linux per architecture, first per arch in TIMECREATED DESC order). Discovered values are filled in and written back to `region_plans.json` (only missing keys are filled; manual values are never overwritten; atomic write, 0600), so the next load uses the static config. Results are cached for 1 hour (empty results 5 minutes); any step failing only logs and silently falls back to the env-var defaults, so the form is never blocked. New: `oci/client.py` `sdk_list_availability_domains` / `sdk_list_images` and `tgbot/config.py` `discover_region_plan` / `save_region_plan` / `get_discovered_region_plan`. Regression: `tests/test_region_plan_discovery.py` adds 14 tests (single subnet, public preferred, ambiguous subnets not guessed, AD-only when no subnets, terminated subnets ignored, OCI failure fallback, write-back never overwrites manual values, other accounts preserved, cache and short TTL, static config wins and skips discovery, discovery failure falls back to env defaults); the no-plan fallback test in `tests/test_boot_form.py` now also stubs discovery off to keep its pure-fallback semantics.
+
 ## [2.30.0] - 2026-11-30
 
 Feature release (minor +1): edit/delete password buttons on the instance card; fixes the grabber failing with "disallowed OCI CLI parameter".
