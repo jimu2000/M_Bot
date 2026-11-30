@@ -9,7 +9,7 @@ import os
 import subprocess
 import sys
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, mock_open, patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -247,10 +247,12 @@ class TestVerifyPinnedHead(unittest.TestCase):
             verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.28.0",
                                pinned_commit="")
 
-    def test_default_pinned_tag_is_v2_29_0(self):
-        # 默认钉死 v2.29.0（与 install.sh / scripts/deploy.sh 同值）；
-        # 环境变量 MBOT_PINNED_TAG 未设置时生效。
-        self.assertEqual(PINNED_TAG, "v2.29.0")
+    def test_default_pinned_tag_is_v2_29_1(self):
+        # 默认钉死 v2.29.1（与 install.sh / scripts/deploy.sh 同值；
+        # v2.29.2 供应链修补时由 v2.29.0/138aac6e 一起挪到
+        # v2.29.1/65a64c3c，TAG 与 COMMIT 配对改）；环境变量
+        # MBOT_PINNED_TAG 未设置时生效。
+        self.assertEqual(PINNED_TAG, "v2.29.1")
 
 
 class TestUpgradeClient(unittest.TestCase):
@@ -272,6 +274,7 @@ class TestUpgradeClient(unittest.TestCase):
 
     @patch("os.path.isfile", return_value=True)
     @patch.object(client_ops, "restart_service")
+    @patch("builtins.open", new=mock_open(read_data="pip==26.3 --hash=sha256:00\n"))
     @patch.object(client_ops, "_run")
     def test_success_flow_order(self, mock_run, mock_restart, _mock_isfile):
         """成功流程：fetch tags -> checkout 钉死的 tag -> 校验 HEAD ->
@@ -313,6 +316,7 @@ class TestUpgradeClient(unittest.TestCase):
 
     @patch("os.path.isfile", return_value=True)
     @patch.object(client_ops, "restart_service")
+    @patch("builtins.open", new=mock_open(read_data="pip==26.3 --hash=sha256:00\n"))
     @patch.object(client_ops, "_run")
     def test_pinned_commit_match_allows(self, mock_run, mock_restart,
                                         _mock_isfile):
@@ -427,6 +431,7 @@ class TestUpgradeClient(unittest.TestCase):
 
     @patch("os.path.isfile")
     @patch.object(client_ops, "restart_service")
+    @patch("builtins.open", new=mock_open(read_data="pip==26.3 --hash=sha256:00\n"))
     @patch.object(client_ops, "_run")
     def test_missing_lockfile_refuses_before_pip(self, mock_run,
                                                  mock_restart,
@@ -481,6 +486,7 @@ class TestUpgradeClient(unittest.TestCase):
 
     @patch("os.path.isfile", return_value=True)
     @patch.object(client_ops, "restart_service")
+    @patch("builtins.open", new=mock_open(read_data="pip==26.3 --hash=sha256:00\n"))
     @patch.object(client_ops, "_run")
     def test_pip_failure_aborts(self, mock_run, mock_restart, _mock_isfile):
         """pip 失败时抛错，不重启服务。"""
@@ -495,6 +501,7 @@ class TestUpgradeClient(unittest.TestCase):
 
     @patch("os.path.isfile", return_value=True)
     @patch.object(client_ops, "restart_service")
+    @patch("builtins.open", new=mock_open(read_data="pip==26.3 --hash=sha256:00\n"))
     @patch.object(client_ops, "_run")
     def test_pip_pin_failure_aborts(self, mock_run, mock_restart,
                                     _mock_isfile):

@@ -81,6 +81,11 @@ class _FakeCli:
             return {"data": {"id": NEW_USER,
                              "name": args[args.index("--name") + 1]}}
         if cmd == ["iam", "group", "create"]:
+            # M1（v2.29.2）：建组后新组要出现在后续的组列表里（生产上
+            # SDK list_groups 分页返回全部组，含刚建好的 ACTIVE 组），
+            # 否则 add_user_to_group 按组 OCID 解析不到名字会拒绝。
+            name = args[args.index("--name") + 1]
+            self.groups.append({"id": BOT_GROUP, "name": name})
             return {"data": {"id": BOT_GROUP}}
         if cmd == ["iam", "policy", "list"]:
             return {"data": list(self.policies)}
@@ -404,9 +409,14 @@ class TestM9PlanSigning(_PlansTempDir):
         self.assertEqual(plans, [])
 
     def test_legacy_unsigned_file_migrated_and_resigned(self):
+        # L1（v2.29.2）改预期并注明原因：裸 list 只有文件 mtime 早于
+        # 签名功能上线（2026-11-30）时才算合法旧文件、自动重签；新写
+        # 的裸 list 一律按 tampered 拒绝（见下个测试）。这里把文件
+        # mtime 拨回签名上线前，仍走 legacy 迁移。
         legacy = [self._valid_plan()]
         with open(self._plans_path(), "w", encoding="utf-8") as f:
             json.dump(legacy, f)
+        os.utime(self._plans_path(), (1767225600, 1767225600))  # 2026-01-01
         plans, status = PLANS._load_with_status()
         self.assertEqual(status, "legacy")
         self.assertEqual(len(plans), 1)
@@ -417,6 +427,21 @@ class TestM9PlanSigning(_PlansTempDir):
         plans2, status2 = PLANS._load_with_status()
         self.assertEqual(status2, "ok")
         self.assertEqual(len(plans2), 1)
+
+    def test_fresh_bare_list_is_tampered_not_legacy(self):
+        # L1（v2.29.2）：签名上线后才出现的裸 list 是降级篡改——
+        # 能写文件的一方把信封改写成裸 list 就能让篡改计划被信任
+        # 并重新签上名；现一律按 tampered 拒绝、不重签、不执行。
+        legacy = [self._valid_plan()]
+        with open(self._plans_path(), "w", encoding="utf-8") as f:
+            json.dump(legacy, f)
+        plans, status = PLANS._load_with_status()
+        self.assertEqual(status, "tampered")
+        self.assertEqual(plans, [])
+        self.assertEqual(PLANS.list(), [])
+        with open(self._plans_path(), encoding="utf-8") as f:
+            stored = json.load(f)
+        self.assertIsInstance(stored, list)  # 未被重签成信封
 
     def test_runtime_rejects_tampered_shape(self):
         plan = self._valid_plan(shape="VM.Standard.E5.Flex")

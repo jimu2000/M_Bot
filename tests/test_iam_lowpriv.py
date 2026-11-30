@@ -440,15 +440,21 @@ class CoreSecondLayerTestCase(unittest.TestCase):
 
     def test_add_to_admin_group_super_only(self):
         from oci.iam import add_user_to_group
+        # M1（v2.29.2）改预期：无 tenancy 时不再信任传入的组名，
+        # 调用方必须传 tenancy_id，且组须在租户组列表里。
         cli = _FakeCli()
+        cli.groups = [{"id": FAKE_ADMIN_GROUP, "name": "Administrators"}]
         with self.assertRaises(IamAuthorizationError):
             add_user_to_group(cli, ORDINARY, FAKE_ADMIN_GROUP,
                               group_name="Administrators",
+                              tenancy_id=FAKE_TENANCY,
                               caller_ocid=IAM_ADMIN,
                               protected_ocids=frozenset({PROTECTED}))
         cli2 = _FakeCli()
+        cli2.groups = [{"id": FAKE_ADMIN_GROUP, "name": "Administrators"}]
         add_user_to_group(cli2, ORDINARY, FAKE_ADMIN_GROUP,
                           group_name="Administrators",
+                          tenancy_id=FAKE_TENANCY,
                           caller_ocid=PROTECTED,
                           protected_ocids=frozenset({PROTECTED}))
         self.assertEqual(len(cli2.run_calls), 1)

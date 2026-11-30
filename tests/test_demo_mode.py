@@ -707,11 +707,14 @@ class NonDemoModeTestCase(unittest.TestCase):
         # The login page still exists in non-demo mode, and its Clarity
         # stats code still loads when an ID is configured. 非演示模式
         # 登录页仍在，配了 Clarity ID 时统计代码仍加载。
+        # CSP 收紧（v2.29.2）：Clarity 内联代码已外联到
+        # clarity-loader.js，页面只带 loader 标签与 data-clarity-id，
+        # 标签 URL（clarity.ms/tag/）在 loader 文件里。
         with patch("web.config.CLARITY_ID", "test-clarity-0000"):
             resp = self.client.get("/login")
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("clarity.ms/tag/", resp.text)
-        self.assertIn("test-clarity-0000", resp.text)
+        self.assertIn("clarity-loader.js", resp.text)
+        self.assertIn('data-clarity-id="test-clarity-0000"', resp.text)
 
 
 class TestDemoNoLogin(DemoModeTestCase):
@@ -759,18 +762,22 @@ class TestClaritySitewide(DemoModeTestCase):
     """Clarity 统计代码在全站页面加载（配了 ID 时），不只登录页。"""
 
     def test_inner_pages_include_clarity_when_configured(self):
+        # CSP 收紧（v2.29.2）：同上，页面只带 loader 标签与
+        # data-clarity-id，标签 URL 在 loader 文件里。
         with patch("web.config.CLARITY_ID", "test-clarity-0000"):
             for url in ("/overview", "/instances", "/quota"):
                 resp = self.client.get(url)
                 self.assertEqual(resp.status_code, 200, url)
-                self.assertIn("clarity.ms/tag/", resp.text, url)
-                self.assertIn("test-clarity-0000", resp.text, url)
+                self.assertIn("clarity-loader.js", resp.text, url)
+                self.assertIn('data-clarity-id="test-clarity-0000"',
+                              resp.text, url)
 
     def test_inner_pages_exclude_clarity_when_not_configured(self):
         with patch("web.config.CLARITY_ID", ""):
             resp = self.client.get("/overview")
         self.assertEqual(resp.status_code, 200, resp.text)
         self.assertNotIn("clarity.ms/tag/", resp.text)
+        self.assertNotIn("clarity-loader.js", resp.text)
 
 
 class TestDemoReadIsolation(DemoModeTestCase):

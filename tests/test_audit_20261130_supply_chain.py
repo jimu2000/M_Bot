@@ -140,9 +140,15 @@ class TestM1PipPinnedWithHash(unittest.TestCase):
                         upgrade_fn.index(dep_line),
                         "cmd_upgrade：必须先装 pip 再装依赖")
         # 升级同步新版 pip lockfile：备份 / 移动 / 回滚列表里都有它。
-        for fn_name in ("cmd_upgrade", "cmd_rollback"):
-            self.assertIn("requirements-pip.lock",
-                          _extract_fn(text, fn_name), fn_name)
+        # v2.29.2（M-1）：cmd_rollback 改为复用 restore_backup()，条目
+        # 列表只在 restore_backup 里维护一处；cmd_upgrade 与
+        # restore_backup 里仍须有它，cmd_rollback 里须调 restore_backup。
+        self.assertIn("requirements-pip.lock",
+                      _extract_fn(text, "cmd_upgrade"), "cmd_upgrade")
+        self.assertIn("requirements-pip.lock",
+                      _extract_fn(text, "restore_backup"), "restore_backup")
+        self.assertIn("restore_backup",
+                      _extract_fn(text, "cmd_rollback"), "cmd_rollback")
         self.assertNotIn('"pip==$MBOT_PINNED_PIP"', text)
 
     def test_client_ops_pins_pip_first(self):
@@ -301,7 +307,11 @@ class TestM3NginxAutoUpdate(unittest.TestCase):
         self.assertIn("CORAZA_NOTE=\"已同步升级\"", self.text)
         self.assertIn("upgraded to ${CANDIDATE_VER} (Coraza: ${CORAZA_NOTE})",
                       self.text)
-        self.assertIn("WARNING: 源里没有 libnginx-mod-http-coraza", self.text)
+        # 批 5（v2.29.2）改了 WARNING 措辞：现在明确区分“模块未装、
+        # 允许只升 nginx”与“模块已装、跳过升级”，并点名缺了哪个包；
+        # 旧的“源里没有 libnginx-mod-http-coraza”一句已不再逐字出现。
+        self.assertIn("WARNING: Coraza 模块未装，允许只升级 nginx", self.text)
+        self.assertIn("源里没有候选包：", self.text)
 
     def test_nginx_healthy_probes_ports(self):
         fn = _extract_fn(self.text, "nginx_healthy")
@@ -331,7 +341,7 @@ class TestM3NginxAutoUpdate(unittest.TestCase):
             with open(calls, encoding="utf-8") as f:
                 calls_text = f.read()
             self.assertIn("rm -rf /etc/nginx", calls_text)
-            self.assertIn(f"cp -r {backup} /etc/nginx", calls_text)
+            self.assertIn(f"cp -a {backup} /etc/nginx", calls_text)
             self.assertIn("systemctl restart nginx", calls_text)
             with open(log, encoding="utf-8") as f:
                 log_text = f.read()
@@ -357,7 +367,9 @@ class TestM3NginxAutoUpdate(unittest.TestCase):
 
 class TestM5PinnedTagCommit(unittest.TestCase):
     """M5/H-01：钉死 tag/commit 三处一致；GPG 只 warn 不阻止（预期内，
-    待用户定）；COMMIT 已填 v2.29.0 head，TAG 保持 v2.29.0。"""
+    待用户定）；COMMIT 已填 v2.29.1 head，TAG 为 v2.29.1（v2.29.2 供应
+    链修补时 TAG 与 COMMIT 由 v2.29.0/138aac6e 一起挪到 v2.29.1/65a64c3c，
+    tag 已在 GitHub 建好并经 git ls-remote 核对）。"""
 
     def _pins(self, text):
         tag = re.search(r'MBOT_PINNED_TAG="\$\{MBOT_PINNED_TAG:-([^}]+)\}"',
@@ -378,15 +390,13 @@ class TestM5PinnedTagCommit(unittest.TestCase):
             r'"MBOT_PINNED_COMMIT", "([0-9a-f]{40})"',
             client_ops).group(1)
         self.assertEqual((install_tag, deploy_tag, py_tag),
-                         ("v2.29.0", "v2.29.0", "v2.29.0"))
-        # H-01（v2.29.1）：MBOT_PINNED_COMMIT 已填 v2.29.0 的真实 head
-        # 138aac6e（2026-11-30 经 git ls-remote 核对 main 就是它），
-        # 三处同步。TAG 仍保持 v2.29.0（TAG 与 COMMIT 必须一起动，等
-        # v2.29.1 的 tag 打好后再同步改）。剩余风险窗口：GitHub 上现在
-        # 还没有 v2.29.0 tag（git ls-remote --tags 为空），在有人把它
-        # 建好并指向这个 commit 之前，新装与升级都会 fail-closed 失败
-        # 中止——这是待用户定的事项，不是代码能修的。
-        head = "138aac6ed13d12317642f0ddd2470b83dd4a2a6b"
+                         ("v2.29.1", "v2.29.1", "v2.29.1"))
+        # H-01（v2.29.2 挪锚）：MBOT_PINNED_COMMIT 已填 v2.29.1 的真实
+        # head 65a64c3c（2026-11-30 经 git ls-remote 核对，v2.29.1 tag
+        # 指向它），三处同步。TAG 与 COMMIT 一起由 v2.29.0 挪到 v2.29.1；
+        # 以前 TAG 保持 v2.29.0 是因为当时 GitHub 上还没有 v2.29.1 tag，
+        # 现在 tag 已建好，配对已挪完。
+        head = "65a64c3c4f68398174e75f7ed637c04b5aa175ac"
         self.assertEqual((install_commit, deploy_commit, py_commit),
                          (head, head, head))
 
@@ -409,14 +419,14 @@ class TestM5PinnedTagCommit(unittest.TestCase):
 
 
 class TestH01PinnedCommitFilled(unittest.TestCase):
-    """H-01：COMMIT 已填 v2.29.0 head；TAG 保持 v2.29.0（配对一起动）；
-    tag 不存在时新装/升级 fail-closed（无兜底、无回落）。"""
+    """H-01：COMMIT 已填 v2.29.1 head；TAG 为 v2.29.1（配对一起动，
+    v2.29.2 挪锚）；tag 不存在时新装/升级 fail-closed（无兜底、无回落）。"""
 
-    HEAD = "138aac6ed13d12317642f0ddd2470b83dd4a2a6b"
+    HEAD = "65a64c3c4f68398174e75f7ed637c04b5aa175ac"
 
-    def test_module_default_commit_is_v2_29_0_head(self):
+    def test_module_default_commit_is_v2_29_1_head(self):
         from tgbot.client_ops import PINNED_COMMIT, PINNED_TAG
-        self.assertEqual(PINNED_TAG, "v2.29.0")
+        self.assertEqual(PINNED_TAG, "v2.29.1")
         self.assertEqual(PINNED_COMMIT, self.HEAD)
 
     @patch("tgbot.client_ops._run")
@@ -429,7 +439,7 @@ class TestH01PinnedCommitFilled(unittest.TestCase):
             _completed(0, "gpg: Good signature\n"),
         ]
         self.assertEqual(
-            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.29.0",
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.29.1",
                                pinned_commit=None),
             self.HEAD)
 
@@ -444,22 +454,21 @@ class TestH01PinnedCommitFilled(unittest.TestCase):
             _completed(0, "deadbee\n"),
         ]
         with self.assertRaises(RuntimeError) as ctx:
-            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.29.0",
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.29.1",
                                pinned_commit=None)
         self.assertIn("MBOT_PINNED_COMMIT", str(ctx.exception))
 
     @patch("tgbot.client_ops._run")
     def test_verify_with_default_commit_rejects_missing_tag(
             self, mock_run):
-        # tag 不存在（GitHub 上还没有 v2.29.0 tag 时就是这个状态）：
-        # 拒绝，不回落、不告警放行。
+        # tag 不存在时拒绝，不回落、不告警放行。
         from tgbot.client_ops import verify_pinned_head
         mock_run.side_effect = [
             _completed(0, self.HEAD + "\n"),
             _completed(1, "", "unknown revision"),
         ]
         with self.assertRaises(RuntimeError) as ctx:
-            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.29.0",
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.29.1",
                                pinned_commit=None)
         self.assertIn("升级拒绝", str(ctx.exception))
 
@@ -477,24 +486,29 @@ class TestH01PinnedCommitFilled(unittest.TestCase):
             _completed(0, "deadbee\n"),
         ]
         with self.assertRaises(RuntimeError) as ctx:
-            upgrade_client("/opt/rbot-clone", pinned_tag="v2.29.0")
+            upgrade_client("/opt/rbot-clone", pinned_tag="v2.29.1")
         self.assertIn("MBOT_PINNED_COMMIT", str(ctx.exception))
         commands = [call[0][0] for call in mock_run.call_args_list]
         self.assertFalse(any("checkout" in cmd for cmd in commands))
         self.assertFalse(any("pip" in cmd for cmd in commands))
         mock_restart.assert_not_called()
 
-    def test_tag_stays_v2_29_0_while_commit_is_v2_29_0_head(self):
-        # TAG 与 COMMIT 必须配对：TAG 升到 v2.29.1 但 COMMIT 仍是
-        # v2.29.0 的 head 时，tag 校验必然失败（v2.29.1 tag 指向新
-        # commit）。所以本轮 TAG 不动，等 v2.29.1 tag 打好后再一起改。
+    def test_tag_and_commit_moved_together_to_v2_29_1(self):
+        # TAG 与 COMMIT 必须配对：v2.29.2 挪锚时两者一起由 v2.29.0
+        # 挪到 v2.29.1（只升 TAG 不升 COMMIT 时 tag 校验必然失败，
+        # 因为 v2.29.1 tag 指向新 commit）。三处都必须是新配对。
         for rel in ("install.sh", "scripts/deploy.sh"):
             text = _read(rel)
             self.assertIn(
-                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.0}"', text)
+                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.1}"', text)
             self.assertIn(
                 'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-' + self.HEAD
                 + '}"', text)
+        # 旧配对不得残留。
+        for rel in ("install.sh", "scripts/deploy.sh",
+                    "tgbot/client_ops.py"):
+            self.assertNotIn("138aac6ed13d12317642f0ddd2470b83dd4a2a6b",
+                             _read(rel))
 
 
 class TestL1NginxKeyCurl(unittest.TestCase):

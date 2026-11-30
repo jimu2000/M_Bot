@@ -225,7 +225,15 @@ class _FakeCli(MagicMock):
         if cmd == ["iam", "user", "create"]:
             return {"data": {"id": NEW_USER, "name": args[args.index("--name") + 1]}}
         if cmd == ["iam", "group", "create"]:
-            return {"data": {"id": FAKE_GROUP}}
+            # M1（v2.29.2）：建组后新组要出现在后续的组列表里（生产上
+            # SDK list_groups 分页返回全部组，含刚建好的 ACTIVE 组），
+            # 否则 add_user_to_group 按组 OCID 解析不到名字会拒绝。
+            # 不同组名给不同 OCID（生产上每组各有唯一 OCID；旧的固定
+            # FAKE_GROUP 会让两个组撞同一个 id，解析时名字对不上）。
+            name = args[args.index("--name") + 1]
+            gid = "ocid1.group.oc1..testgroup-%s" % name
+            self.groups.append({"id": gid, "name": name})
+            return {"data": {"id": gid}}
         if cmd == ["iam", "policy", "list"]:
             return {"data": list(self.policies)}
         if cmd == ["iam", "policy", "create"]:
@@ -366,49 +374,66 @@ class IamCoreGuardTestCase(unittest.TestCase):
         # 低权调用方把别人加进 Administrators 组 -> 拒绝（防自我提权；
         # 角色拒绝统一抛 IamAuthorizationError，目标保护才抛
         # ProtectedAdminError）。
+        # M1（v2.29.2）改预期：无 tenancy 时不再信任传入的组名，
+        # 各分支一律传 tenancy_id，且组须在租户组列表里（生产上
+        # SDK 分页返回全部组）。
         cli = self._cli()
+        cli.groups = [{"id": FAKE_ADMIN_GROUP, "name": "Administrators"}]
         with self.assertRaises(IamAuthorizationError):
             add_user_to_group(cli, ORDINARY, FAKE_ADMIN_GROUP,
                               group_name="Administrators",
+                              tenancy_id=FAKE_TENANCY,
                               caller_ocid=LOW_PRIV,
                               protected_ocids=self.protected)
         self.assertEqual(cli.run_calls, [])
         # 受保护调用方可以加。
         cli2 = self._cli()
+        cli2.groups = [{"id": FAKE_ADMIN_GROUP, "name": "Administrators"}]
         add_user_to_group(cli2, ORDINARY, FAKE_ADMIN_GROUP,
                           group_name="Administrators",
+                          tenancy_id=FAKE_TENANCY,
                           caller_ocid=PROTECTED,
                           protected_ocids=self.protected)
         self.assertEqual(len(cli2.run_calls), 1)
         # v2.27.0：非管理员组也不是“谁都可以加”——只读角色没有任何
         # IAM 写操作，加组同样拒绝（统一授权 add_to_group）。
         cli3 = self._cli()
+        cli3.groups = [{"id": FAKE_GROUP, "name": "MBOT_Billing_Readers"}]
         with self.assertRaises(IamAuthorizationError):
             add_user_to_group(cli3, ORDINARY, FAKE_GROUP,
                               group_name="MBOT_Billing_Readers",
+                              tenancy_id=FAKE_TENANCY,
                               caller_ocid=LOW_PRIV,
                               protected_ocids=self.protected,
                               roles={LOW_PRIV: "readonly"})
         self.assertEqual(cli3.run_calls, [])
         # IAM 低权管理员可以把普通用户加进非管理员组。
         cli3b = self._cli()
+        cli3b.groups = [{"id": FAKE_GROUP, "name": "MBOT_Billing_Readers"}]
         add_user_to_group(cli3b, ORDINARY, FAKE_GROUP,
                           group_name="MBOT_Billing_Readers",
+                          tenancy_id=FAKE_TENANCY,
                           caller_ocid=LOW_PRIV,
                           protected_ocids=self.protected,
                           roles={LOW_PRIV: "iam_admin"})
         self.assertEqual(len(cli3b.run_calls), 1)
         # 目标是受保护账号时，任何组都不行。
         cli4 = self._cli()
+        cli4.groups = [{"id": FAKE_GROUP, "name": "MBOT_Billing_Readers"}]
         with self.assertRaises(ProtectedAdminError):
             add_user_to_group(cli4, PROTECTED, FAKE_GROUP,
                               group_name="MBOT_Billing_Readers",
+                              tenancy_id=FAKE_TENANCY,
                               caller_ocid=PROTECTED,
                               protected_ocids=self.protected)
         # 名单非空但给不出组名时 fail closed（用 iam_admin 调用方，
         # 让授权先通过，走到“无法确认目标组”分支）。
+        # M1（v2.29.2）改预期：拒绝点从旧的“名单非空时 ProtectedAdminError”
+        # 提前到组名解析一步——tenancy 与 group_name 都没给就无法确认
+        # 目标组是不是 Administrators，直接抛 ValueError 拒绝，
+        # 仍是 fail-closed，只是异常类型变了（都是 400）。
         cli5 = self._cli()
-        with self.assertRaises(ProtectedAdminError):
+        with self.assertRaises(ValueError):
             add_user_to_group(cli5, ORDINARY, FAKE_GROUP,
                               caller_ocid=LOW_PRIV,
                               protected_ocids=self.protected,

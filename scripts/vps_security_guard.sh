@@ -239,17 +239,56 @@ is_known_good_line() {
     line=$(printf '%s' "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
     [ -z "$line" ] && return 0
     case "$line" in \#*) return 0 ;; esac
+    # P2（ChatGPT 批 5，v2.29.2）：白名单改精确绝对路径锚定——以前
+    # 目录与脚本名之间有 [^[:space:]]* 前缀，/usr/local/bin/evil-
+    # vps_security_guard.sh 这类带任意前缀的伪装名也能匹配白名单
+    # 后缀（v2.29.1 只修了同一处的行尾注入，没修这处前缀）。现在
+    # 脚本名必须紧跟目录斜杠，子目录/前缀一律不认；自家真实部署
+    # 的 cron 行全是 /usr/local/bin/<工具名> 这类精确路径（见
+    # dd_security.sh），不受影响。
     # cron 行：5 段时间 + 可选用户 + 我们的脚本/工具
-    printf '%s' "$line" | grep -qE '^[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+(root[[:space:]]+)?(python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/[^[:space:]]*(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || {
+    # L-1（v2.29.2）：python3 前允许 /usr/bin/ 前缀（dd_security.sh
+    # 写的是 /usr/bin/python3 /usr/local/bin/oracle_traffic_ultimate.py
+    # check；以前模板只认裸 python3，该行判 NOT-GOOD，基线后重加会
+    # 永久“待确认”且永不自动采纳）。
+    printf '%s' "$line" | grep -qE '^[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+(root[[:space:]]+)?((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || {
         # 裸命令（systemd ExecStart 去掉前缀后）：我们的脚本/工具
-        printf '%s' "$line" | grep -qE '^(python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/[^[:space:]]*(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || return 1
+        printf '%s' "$line" | grep -qE '^((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || return 1
     }
     local _clean
-    _clean=$(printf '%s' "$line" | sed 's/>>//g; s/2>&1//g')
+    # L-6（v2.29.2）：先把 2>> 折成 2> 再剥离——以前直接剥 ">>"
+    # 时 "2>>/var/log/e.log" 里的 ">>" 被剥掉、只剩 "2/..."，元字
+    # 符检查看不到 ">"，整行放行。2>> 不在我方白名单里（只认 ">>"
+    # 与 "2>&1"），折成 2> 后残留 ">" 即被拒。
+    _clean=$(printf '%s' "$line" | sed 's/2>>/2>/g; s/>>//g; s/2>&1//g')
     case "$_clean" in
         *';'*|*'&'*|*'|'*|*'`'*|*'$('*|*'<'*|*'>'*) return 1 ;;
     esac
     return 0
+}
+
+# 新增行是否完全匹配已知模板 *且* 目标文件可信（P2，ChatGPT 批 5，
+# v2.29.2）：is_known_good_line 只认模板文本，自动采纳前还要核验
+# 目标文件存在且是常规文件（非符号链接）——模板再精确也只能证明
+# “路径名像自家的”，不能证明磁盘上的文件真是自家的。取行里第一个
+# 绝对路径 token（跳过 cron 时间字段、root、python3 解释器本身；
+# /usr/bin/python3 常是符号链接，不能拿它当目标验）；注释/空行无
+# 可执行目标，直接算通过（它们进不了基线的可执行内容判定，是否
+# 采纳仍由其余行决定）。核验不过时返回 1，调用方只报警、不更新基线。
+is_known_good_line_verified() {
+    local line="$1" _trimmed="" _tok="" _path=""
+    is_known_good_line "$line" || return 1
+    _trimmed=$(printf '%s' "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+    [ -z "$_trimmed" ] && return 0
+    case "$_trimmed" in \#*) return 0 ;; esac
+    for _tok in $_trimmed; do
+        case "$_tok" in
+            python3|/usr/bin/python3) continue ;;
+            /*) _path="$_tok"; break ;;
+        esac
+    done
+    [ -n "$_path" ] || return 1
+    [ -f "$_path" ] && [ ! -L "$_path" ]
 }
 
 # 可疑特征：返回 0=可疑，1=无可疑特征
@@ -286,15 +325,33 @@ check_new_service() {
         *) [ -n "$unit_file" ] && return 0 ;;
     esac
     [ -z "$exec_line" ] && return 1
-    is_known_good_text "$exec_line" && return 1
-    is_suspicious_text "$exec_line"
+    # M-7（v2.29.2）：可疑特征优先于良性豁免。以前 is_known_good_text
+    # 先跑：ExecStart 文本里任一处提到我方工具名（如行尾注释），整
+    # 段就跳过可疑检查，恶意行 + 工具名行拼在一起也被抑制（报警级
+    # 从 alarm 被压到 minuet）。现在先查可疑：可疑时只有每一行（去
+    # 掉 ExecStart=/ExecStartPre= 前缀后）都匹配已知良性模板才算良
+    # 性，否则判可疑；无可疑特征时仍算良性。
+    if is_suspicious_text "$exec_line"; then
+        local _all_good=1 _line _stripped
+        while IFS= read -r _line; do
+            [ -z "$_line" ] && continue
+            _stripped="${_line#ExecStart=}"
+            _stripped="${_stripped#ExecStartPre=}"
+            is_known_good_line "$_stripped" || _all_good=0
+        done <<EOF
+$exec_line
+EOF
+        [ "$_all_good" = "1" ] && return 1
+        return 0
+    fi
+    return 1
 }
 
 check_persistence() {
     local changed="" rc sig sig_file
     local cron_content crond_content systemd_content auth_content
     local added="" removed="" detail="" suspicious=0
-    local f new_units unit adoptable detail_short _line _exec
+    local f new_units unit adoptable detail_short _line _exec _all_good
 
     cron_content=$(crontab -l 2>/dev/null || echo "(no crontab)")
     baseline_check "crontab.txt" "$cron_content"; rc=$?
@@ -354,10 +411,21 @@ check_persistence() {
             detail="$detail[authorized_keys 变化] 请核对新增公钥 "
             ;;
     esac
-    # 新增的 cron 内容：先过白名单，再查可疑特征
+    # 新增的 cron 内容：可疑特征优先于良性豁免（M-7，v2.29.2）——
+    # 先查可疑，可疑时只有新增的每一行都匹配已知良性模板才不算可
+    # 疑。以前整段文本任一子串提到我方工具名（如行尾注释
+    # # oracle_traffic_ultimate.py）就整段跳过可疑检查，恶意行 +
+    # 工具名行拼在一起时 suspicious 被抑制、报警级从 alarm 压到 minuet。
     if [ -n "$added" ]; then
-        if ! is_known_good_text "$added" && is_suspicious_text "$added"; then
-            suspicious=1
+        if is_suspicious_text "$added"; then
+            _all_good=1
+            while IFS= read -r _line; do
+                [ -z "$_line" ] && continue
+                is_known_good_line "$_line" || _all_good=0
+            done <<EOF
+$added
+EOF
+            [ "$_all_good" = "1" ] || suspicious=1
         fi
     fi
     # 被删除的 cron 里有安全监控脚本 = 有人在关监控
@@ -382,19 +450,22 @@ check_persistence() {
             log "持久化可疑变化与上次相同，不重复报警:$changed"
         fi
     else
-        # 是否可自动采纳：新增的每一行都必须完全匹配已知模板。
+        # 是否可自动采纳：新增的每一行都必须完全匹配已知模板 *且*
+        # 目标文件可信（P2，ChatGPT 批 5：is_known_good_line_verified
+        # 额外核验文件存在且是常规文件、非符号链接；不能证明可信时
+        # 只报警、不更新基线）。
         adoptable=1
         case "$changed" in *authorized_keys*) adoptable=0 ;; esac
         printf '%s' "$removed" | grep -qiE 'crowdsec|fail2ban|ufw|security_guard|rkhunter' && adoptable=0
         while IFS= read -r _line; do
             [ -z "$_line" ] && continue
-            is_known_good_line "$_line" || adoptable=0
+            is_known_good_line_verified "$_line" || adoptable=0
         done <<EOF
 $added
 EOF
         for unit in $new_units; do
             _exec=$(systemctl show "$unit" -p ExecStart 2>/dev/null | sed 's/^ExecStart=//' | head -1)
-            [ -n "$_exec" ] && { is_known_good_line "$_exec" || adoptable=0; }
+            [ -n "$_exec" ] && { is_known_good_line_verified "$_exec" || adoptable=0; }
         done
         if [ "$adoptable" -eq 1 ]; then
             printf '%s\n' "$cron_content" > "$BASELINE_DIR/crontab.txt"

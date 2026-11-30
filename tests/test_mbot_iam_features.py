@@ -80,6 +80,11 @@ class FakeOCI:
         if cmd == ["iam", "user", "ui-password"]:
             return {"data": {"password": "one-time-password"}}
         if cmd == ["iam", "group", "create"]:
+            # M1（v2.29.2）：建组后新组要出现在后续的组列表里（生产上
+            # SDK list_groups 分页返回全部组，含刚建好的 ACTIVE 组），
+            # 否则 add_user_to_group 按组 OCID 解析不到名字会拒绝。
+            name = args[args.index("--name") + 1]
+            self.groups.append({"id": "group-ocid", "name": name})
             return {"data": {"id": "group-ocid"}}
         if cmd == ["iam", "user", "create"]:
             assert "--description" in args

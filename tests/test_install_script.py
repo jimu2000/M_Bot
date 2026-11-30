@@ -88,14 +88,26 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn("nginx -t", self.text)
 
     def test_nginx_security_hardening(self):
+        # HSTS 与 Permissions-Policy 仍由 nginx 补（应用层不设这两项）。
         for header in (
             "Strict-Transport-Security",
-            "X-Frame-Options",
-            "X-Content-Type-Options",
-            "Referrer-Policy",
             "Permissions-Policy",
         ):
             self.assertIn(header, self.text)
+        # X-Frame-Options / X-Content-Type-Options / Referrer-Policy
+        # 由应用层独家负责（web/app.py _security_headers）：nginx 模板
+        # 里再加一次会让同一响应同时带 DENY 与 SAMEORIGIN（冲突）与
+        # 重复的 nosniff（2026-11-30 哨兵侦察）。只在 nginx 模板变量
+        # 里断言缺失（install.sh 其他注释仍可提及这些头名）。
+        start = self.text.index("NGINX_SECURITY_HEADERS=")
+        end = self.text.index("NGINX_HTTP_MAPS=")
+        headers_block = self.text[start:end]
+        for header in (
+            "X-Frame-Options",
+            "X-Content-Type-Options",
+            "Referrer-Policy",
+        ):
+            self.assertNotIn(header, headers_block)
         self.assertIn("NGINX_SECURITY_HEADERS=", self.text)
         self.assertIn("server_tokens off", self.text)
         self.assertIn("map_hash_bucket_size 128", self.text)
@@ -476,22 +488,21 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn("MBOT_PINNED_COMMIT", verify_fn)
         self.assertIn("GPG", self.text)
 
-    def test_pinned_tag_is_v2_29_0(self):
-        # M7：默认钉死 tag 从 v2.28.0 升到本次发布 v2.29.0。
+    def test_pinned_tag_is_v2_29_1(self):
+        # M7：默认钉死 tag 为本次发布 v2.29.1（v2.29.2 供应链修补时
+        # TAG 与 COMMIT 由 v2.29.0 一起挪到 v2.29.1）。
         self.assertIn(
-            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.0}"', self.text)
+            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.1}"', self.text)
         self.assertNotIn("v2.26.3", self.text)
 
-    def test_pinned_commit_filled_with_v2_29_0_head(self):
-        # H-01（v2.29.1）：MBOT_PINNED_COMMIT 不再留空——已填 v2.29.0
-        # 的真实 head 138aac6e（2026-11-30 经 git ls-remote 核对 main
-        # 就是它）。旧名 test_pinned_commit_empty_pending_push 的“留空
-        # 等打 tag”契约已废弃：空 commit 时 tag 被移动也能通过 HEAD==
-        # tag 的单向校验，现在双向锚死。TAG 仍保持 v2.29.0（TAG 与
-        # COMMIT 必须一起动，见 install.sh 的 H-01 注释）。
+    def test_pinned_commit_filled_with_v2_29_1_head(self):
+        # H-01（v2.29.2 挪锚）：MBOT_PINNED_COMMIT 已填 v2.29.1 的
+        # 真实 head 65a64c3c（2026-11-30 经 git ls-remote 核对，
+        # v2.29.1 tag 指向它）。TAG 与 COMMIT 一起由 v2.29.0 挪到
+        # v2.29.1（见 install.sh 的 H-01 注释）。
         self.assertIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'
-            '138aac6ed13d12317642f0ddd2470b83dd4a2a6b}"',
+            '65a64c3c4f68398174e75f7ed637c04b5aa175ac}"',
             self.text)
         self.assertNotIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"', self.text)

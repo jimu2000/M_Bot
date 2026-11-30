@@ -22,6 +22,7 @@
 测试密码与 token 全是临时值，不碰真实配置与网络。
 """
 
+import http.client
 import json
 import logging
 import os
@@ -30,6 +31,8 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+import urllib.error
+import urllib.request
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -430,14 +433,46 @@ class TestBarkSendTimeCheck(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("被拒绝", err)
 
+    def _fake_conn(self, status):
+        conn = MagicMock()
+        resp = MagicMock()
+        resp.status = status
+        resp.msg = {}
+        resp.read.return_value = b'{"code": 200, "message": "success"}'
+        conn.getresponse.return_value = resp
+        return conn
+
     def test_redirect_handler_refuses(self):
-        handler = bark_mod._NoRedirectHandler()
-        with self.assertRaises(Exception) as ctx:
-            handler.redirect_request(
-                MagicMock(), MagicMock(), 302, "Found", {},
-                "http://169.254.169.254/")
+        # M-5（v2.29.2）：urllib _NoRedirectHandler 已删除，Bark 发送
+        # 改走 http.client 的 _open_no_redirect——3xx 直接抛错、不
+        # 跟随重定向。本测试改测新实现：302 抛 HTTPError 且只发一次
+        # 请求（绝不请求重定向目标）。
+        conn = self._fake_conn(302)
+        req = urllib.request.Request(
+            "http://public.example.com/hook", data=b"a=b", method="POST")
+        with patch("web.security.resolve_validated_ips",
+                   return_value=["192.0.2.1"]), \
+                patch.object(http.client, "HTTPConnection",
+                             return_value=conn):
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                bark_mod._open_no_redirect(req)
         self.assertEqual(ctx.exception.code, 302)
         self.assertIn("不跟随重定向", str(ctx.exception))
+        self.assertEqual(conn.request.call_count, 1)
+
+    def test_open_no_redirect_passes_200_through(self):
+        # 非 3xx 正常返回：_PinnedResponse 可读，不抛错。
+        conn = self._fake_conn(200)
+        req = urllib.request.Request(
+            "http://public.example.com/hook", data=b"a=b", method="POST")
+        with patch("web.security.resolve_validated_ips",
+                   return_value=["192.0.2.1"]), \
+                patch.object(http.client, "HTTPConnection",
+                             return_value=conn):
+            resp = bark_mod._open_no_redirect(req)
+        self.assertEqual(
+            resp.read(), b'{"code": 200, "message": "success"}')
+        self.assertEqual(conn.request.call_count, 1)
 
     def test_send_uses_no_redirect_opener(self):
         captured = {}

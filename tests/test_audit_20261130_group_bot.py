@@ -573,8 +573,8 @@ class M4AdminProfileDefaultDenyTestCase(unittest.TestCase):
         context = SimpleNamespace(user_data={})
         with patch.dict(os.environ, {}, clear=True), \
                 patch.object(bot_config, "PROFILES", profiles), \
-                patch("tgbot.services._profile_is_admin",
-                      return_value=True):
+                patch("tgbot.services._profile_admin_status",
+                      return_value=("admin", "")):
             with self.assertRaises(ValueError) as ctx:
                 set_current_profile(context, "ADMINP")
             self.assertIn("allowlist", str(ctx.exception))
@@ -591,8 +591,8 @@ class M4AdminProfileDefaultDenyTestCase(unittest.TestCase):
                 patch.object(bot_config, "PROFILES", profiles), \
                 patch.object(bot_config, "_build_profiles",
                              return_value=dict(profiles)), \
-                patch("tgbot.services._profile_is_admin",
-                      return_value=False):
+                patch("tgbot.services._profile_admin_status",
+                      return_value=("not_admin", "")):
             set_current_profile(context, "LOWP")
             self.assertEqual(context.user_data["profile"], "LOWP")
 

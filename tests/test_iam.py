@@ -370,8 +370,16 @@ class TestGroupHelpers(unittest.TestCase):
             cli, "ocid1.tenancy.oc1..xxxx", "Administrators"))
 
     def test_add_user_to_group(self):
+        # M1（v2.29.2）改预期：无 tenancy 时不再信任传入的组名，
+        # 调用方必须传 tenancy_id（或能解析出租户的 profile），
+        # 且组须在租户组列表里（生产上 SDK 分页返回全部组）。
         cli = _mock_cli({})
+        cli.sdk_list_groups.return_value = [
+            {"id": "ocid1.group.oc1..bbbb", "name": "Developers"},
+        ]
         add_user_to_group(cli, FAKE_USER, "ocid1.group.oc1..bbbb",
+                          group_name="Developers",
+                          tenancy_id="ocid1.tenancy.oc1..xxxx",
                           caller_ocid=FAKE_USER,
                           protected_ocids=frozenset())
         cli.run.assert_called_once_with(
