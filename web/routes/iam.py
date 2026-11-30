@@ -66,15 +66,15 @@ OCI 配置文件读（get_profile_tenancy_id），读不到时回落 compartment
 下载/复制，页面刷新即失效。
 """
 
-import fcntl
 import json
 import logging
 import os
-import threading
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
+from oci.delete_lock import DELETE_LOCK as _DELETE_USER_LOCK
+from oci.delete_lock import CrossProcessDeleteLock as _CrossProcessDeleteLock  # noqa: F401 - 兼容旧名（测试/外部引用）
 from oci.iam import (
     add_user_to_group,
     build_oci_config,
@@ -168,70 +168,16 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# 删除临界区锁（v2.27.2 L13 TOCTOU，v2.29.1 F5 改为跨进程锁）：
+# 删除临界区锁（v2.27.2 L13 TOCTOU，v2.29.1 F5 改为跨进程锁，
+# v2.29.2 H1 抽成 Web 与 Bot 共用模块 oci/delete_lock.py）：
 # Web 删除的“受保护重查 / is_last_admin / 实际删除”三步收进同一把
 # 锁，删除前在锁内最后一次原子重查并以该结果为准，重查与删除之间
-# 不再有窗口可被本进程的并发请求利用。
-#
-# F5：旧的 threading.Lock 只在进程内有效，面板以多 worker 运行，
-# 跨进程仍有残留窗口（另一 worker 的并发删除不受这把锁约束）。
-# 现改为进程内线程锁 + 跨进程 fcntl.flock 组合锁（与
-# tgbot/instance_credentials.py 的 _locked、web/security.py 的
-# atomic_write_json 同款模式）：锁文件为 <DATA_DIR>/iam_delete.lock
-# （0600，永久保留不删除——删锁文件会破坏其他进程正持有的 flock；
-# 锁文件本身不含任何数据）。顺序：先拿进程内线程锁（避免同一进程
-# 内 flock 重入的语义坑），再拿 flock；释放时反向。锁文件打不开 /
-# 加锁失败时直接抛错（fail-closed：拿不到锁就不删，调用方按失败处理）。
+# 不再有窗口可被本进程的并发请求利用。锁文件为
+# <DATA_DIR>/iam_delete.lock（0600，永久保留不删除）；拿不到锁 /
+# chmod 0600 失败时直接抛错（fail-closed）。Bot 三路删除由 Bot 组
+# 按 oci/delete_lock.py 的接线说明接同一把锁（本文件只保留
+# _DELETE_USER_LOCK 这个别名，旧的本地类已删除）。
 # 最后一道防线仍是 oci/iam.delete_user() 核心函数内部的再检查。
-class _CrossProcessDeleteLock:
-    """删除临界区跨进程锁：threading.Lock + fcntl.flock。"""
-
-    def __init__(self, filename="iam_delete.lock"):
-        self._thread_lock = threading.Lock()
-        self._filename = filename
-        self._lock_file = None
-
-    def _lock_path(self):
-        """flock 锁文件路径（随 config.DATA_DIR 走，测试 patch 生效）。"""
-        return os.path.join(config.DATA_DIR, self._filename)
-
-    def __enter__(self):
-        self._thread_lock.acquire()
-        try:
-            path = self._lock_path()
-            parent = os.path.dirname(path)
-            if parent:
-                os.makedirs(parent, exist_ok=True)
-            lock_file = open(path, "a+", encoding="utf-8")
-            try:
-                try:
-                    os.chmod(path, 0o600)
-                except OSError as exc:
-                    logger.warning("删除锁文件权限收紧失败：%s", exc)
-                fcntl.flock(lock_file, fcntl.LOCK_EX)
-            except BaseException:
-                lock_file.close()
-                raise
-            self._lock_file = lock_file
-        except BaseException:
-            self._thread_lock.release()
-            raise
-        return self
-
-    def __exit__(self, *exc_info):
-        try:
-            if self._lock_file is not None:
-                try:
-                    fcntl.flock(self._lock_file, fcntl.LOCK_UN)
-                finally:
-                    self._lock_file.close()
-                    self._lock_file = None
-        finally:
-            self._thread_lock.release()
-        return False
-
-
-_DELETE_USER_LOCK = _CrossProcessDeleteLock()
 
 
 def _translate_oci_message(code, msg):

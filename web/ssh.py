@@ -80,7 +80,13 @@ CLEANUP_INTERVAL_SECONDS = 60  # Idle-cleanup background thread check interval (
 WS_OUTPUT_POLL_SECONDS = 0.02  # Output pump polling interval for the channel (seconds). 输出泵轮询 channel 的间隔（秒）。
 INSTANCE_SSH_PORTS = (14422, 22)  # Instance one-click login tries these ports in order: 14422 (DD / hardening script) first, then 22 (OCI default). 实例一键登录按顺序试这些端口：先 14422（DD / 加固脚本改的端口），再 22（OCI 默认）。
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+# 兜底默认值与 web/config.py 的 DATA_DIR 默认一致（L-5，v2.29.2）：
+# MBOT_WEB_DATA_DIR 环境变量优先，否则
+# ~/workspace/rbot-clone/web/data。旧值是“仓库根 data/”，与上面
+# “hosts.json 在 web.config.DATA_DIR 下”的注释不一致；仅 web.config
+# 导入失败时生效，生产两进程都走 MBOT_WEB_DATA_DIR。
+DATA_DIR = Path(os.path.expanduser(os.environ.get(
+    "MBOT_WEB_DATA_DIR", "~/workspace/rbot-clone/web/data")))
 KNOWN_HOSTS_PATH = DATA_DIR / "known_hosts"  # Host keys confirmed by the user (ConfirmingHostKeyPolicy). 用户确认入库的 host key。
 HOSTS_FILE = DATA_DIR / "hosts.json"  # Saved host list (for host_id lookups). 已保存主机列表（host_id 查询用）。
 SESSION_COOKIE = "mbot_session"  # Login session cookie name. 登录会话 cookie 名。
@@ -266,19 +272,25 @@ def require_auth(request: Request):
     if session is None:
         raise HTTPException(status_code=401, detail="未登录")
     username = _session_username(session)
+    # L5（v2.29.2）：demo 检查 fail-closed。旧代码把整个检查包在
+    # try 里、except Exception: pass——try 块里任何异常（不只是
+    # import 失败）都会让 demo 用户放行进 WebSSH/SFTP，而这两处
+    # 恰是 demo 隔离在 WebSocket 上的唯一防线（HTTP 中间件拦不到
+    # WS）。现只有 import 失败时才拒绝（503），比较逻辑在 try 外：
+    # 比较本身再抛异常会直接 500，绝不放行。
     try:
         from web import config as _web_config
         from web import demo_data
-
-        if (_web_config.DEMO_MODE
-                and username == demo_data.DEMO_USERNAME):
-            raise HTTPException(
-                status_code=403,
-                detail="演示模式为只读：演示用户不能使用 Web SSH/SFTP")
-    except HTTPException:
-        raise
-    except Exception:  # noqa: BLE001 - demo 模块不可用时不拦
-        pass
+    except Exception as exc:  # noqa: BLE001 - demo 模块不可用时拒绝
+        raise HTTPException(
+            status_code=503,
+            detail="演示隔离检查不可用，已拒绝 Web SSH/SFTP：%s"
+                   % type(exc).__name__)
+    if (_web_config.DEMO_MODE
+            and username == demo_data.DEMO_USERNAME):
+        raise HTTPException(
+            status_code=403,
+            detail="演示模式为只读：演示用户不能使用 Web SSH/SFTP")
     return session
 
 
@@ -592,11 +604,18 @@ def _write_known_host(host, port, key, replace=False):
     KNOWN_HOSTS_PATH.parent.mkdir(parents=True, exist_ok=True)
     existing = []
     if KNOWN_HOSTS_PATH.exists():
+        # P3（v2.29.2）：读取失败直接抛错、禁止覆盖——旧代码 except
+        # OSError 后按空列表继续写盘，确认一台新主机密钥会把其他
+        # 主机的信任记录整个覆盖（只丢信任记录、不自动信任新主机，
+        # 之后连旧主机要重新走首次确认）。只有文件不存在才从空列表
+        # 开始；解码失败（ValueError）同样抛错。
         try:
             existing = KNOWN_HOSTS_PATH.read_text(
                 encoding="utf-8").splitlines(keepends=True)
-        except OSError:
-            existing = []
+        except (OSError, ValueError) as exc:
+            raise OSError(
+                "known_hosts 读取失败，已拒绝写盘（避免覆盖原有信任"
+                f"记录）：{exc}") from exc
     if any(l.split(" ", 1)[0] == name for l in existing if l.strip()):
         if not replace:
             return False
@@ -635,6 +654,51 @@ def confirm_host_key(host, port, fingerprint, force=False):
     logger.info("主机密钥已确认入库：%s:%s（%s）", host, port,
                 record["fingerprint"])
     return True
+
+
+def _verify_console_gateway_key(host, port, key):
+    """校验串行控制台网关（内层 Transport）的主机密钥（P3，v2.29.2）。
+
+    外层实例 SSH 走 ConfirmingHostKeyPolicy，但内层 Transport 连
+    OCI 控制台端点（instance-console.<region>.oci.oraclecloud.com:443）
+    时此前是裸连、不验网关身份。本函数在 proxy.start_client() 之后、
+    proxy.auth_publickey() 之前调：取 get_remote_server_key() 的密钥，
+    与 known_hosts 里该网关主机名+端口的条目比对——
+      - 有条目且密钥一致 -> 通过（返回 None）；
+      - 有条目但密钥不同 -> 记待确认并抛 HostKeyChangedError；
+      - 无条目 -> 记待确认并抛 UnknownHostKeyError（用户在前端核对
+        指纹、confirm_host_key 入库后重试，与外层同一套确认流程）。
+    known_hosts 读不到时按“无条目”处理（未知密钥拒绝，不自动信任）。
+    校验失败一律在认证之前拒绝，绝不把连接 OCID 的认证发给未验明
+    身份的网关。
+    """
+    fingerprint, _md5 = host_key_fingerprint(key)
+    name = _known_host_key_name(host, port)
+    stored = {}
+    if KNOWN_HOSTS_PATH.exists():
+        try:
+            stored = paramiko.HostKeys(str(KNOWN_HOSTS_PATH)).lookup(name) \
+                or {}
+        except Exception as exc:  # noqa: BLE001 - 读不到按无条目处理
+            logger.warning("控制台网关密钥校验：known_hosts 读取失败：%s",
+                           exc)
+            stored = {}
+    for stored_key in (stored or {}).values():
+        if (stored_key.get_name() == key.get_name()
+                and stored_key.asbytes() == key.asbytes()):
+            return None
+    if stored:
+        _record_pending_host_key(host, port, key)
+        expected_fp = None
+        try:
+            first = next(iter(stored.values()))
+            expected_fp, _ = host_key_fingerprint(first)
+        except Exception:  # noqa: BLE001 - 指纹取不到就不展示
+            expected_fp = None
+        raise HostKeyChangedError(host, port, fingerprint, key.get_name(),
+                                  expected_fingerprint=expected_fp)
+    _record_pending_host_key(host, port, key)
+    raise UnknownHostKeyError(host, port, fingerprint, key.get_name())
 
 
 class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):
@@ -802,6 +866,12 @@ class SSHSession:
         client = None
         try:
             proxy.start_client(timeout=SSH_CONNECT_TIMEOUT)
+            # P3（v2.29.2）：先验网关主机密钥，再认证——内层 Transport
+            # 此前裸连控制台端点、不验身份；未知/变更的网关密钥记待确认
+            # 并拒绝连接（与外层同一套确认流程），绝不把连接 OCID 的
+            # 认证发给未验明身份的网关。
+            _verify_console_gateway_key(
+                host, port, proxy.get_remote_server_key())
             proxy.auth_publickey(connection_ocid, pkey)
             # direct-tcpip forwarding channel to the instance's serial console. 转发通道：目的地是实例 OCID:22（控制台服务据此把流量接到该实例的串口）。
             forward = proxy.open_channel(
@@ -1641,17 +1711,19 @@ async def ssh_websocket(websocket: WebSocket, session_id: str):
         await websocket.close(code=4401)
         return
     # S1 演示隔离：演示用户不能用 Web SSH（没有模拟数据分支）。
+    # L5（v2.29.2）：与 REST 的 require_auth 同款 fail-closed——
+    # demo 模块 import 失败时直接关连接（4403），比较逻辑在 try 外，
+    # 比较异常同样关连接、绝不放行。
     try:
         from web import config as _web_config
         from web import demo_data
-
-        if (_web_config.DEMO_MODE
-                and _session_username(session)
-                == demo_data.DEMO_USERNAME):
-            await websocket.close(code=4403)
-            return
-    except Exception:  # noqa: BLE001 - demo 模块不可用时不拦
-        pass
+    except Exception:  # noqa: BLE001 - demo 模块不可用时拒绝
+        await websocket.close(code=4403)
+        return
+    if (_web_config.DEMO_MODE
+            and _session_username(session) == demo_data.DEMO_USERNAME):
+        await websocket.close(code=4403)
+        return
     # Origin 校验：带 Origin 的跨站页面连不上终端（见 _ws_origin_allowed）。
     if not _ws_origin_allowed(websocket):
         await websocket.close(code=4403)

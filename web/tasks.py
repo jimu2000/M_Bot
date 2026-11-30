@@ -126,10 +126,20 @@ _GRAB_SPEC_KEY_FILE = ".grab_spec_key"
 # 密钥并不能多挡一层。
 _PLAN_FILE_VERSION = 1
 _PLAN_SIGNATURE_FIELD = "signature"
-# 无签名旧文件的迁移：首次加载时只告警一次并自动重签后继续用
-# （本机此前版本写的、Bot 侧直接写盘的旧文件都是合法来源，拒绝
-# 执行会误伤；重签后即纳入签名保护）。
+# 无签名旧文件的迁移（L1，v2.29.2 收紧）：只有文件 mtime 早于
+# HMAC 签名功能上线时间（M9，2026-11-30 审计，2026-11-30 00:00 UTC）
+# 的裸 list 才算“签名功能上线前写下的合法旧文件”，首次加载时只
+# 告警一次并自动重签后继续用；上线之后才出现的裸 list 一律按
+# tampered 拒绝——否则能写该文件的一方把信封改写成裸 list 就能让
+# 篡改的计划被信任并重新签上名（降级绕过）。注意 mtime 可被写文件
+# 方伪造（touch），这道门只防“改写成裸 list 即自动信任”的无条件
+# 降级，不替代签名本身；真正的安全边界仍是 HMAC 签名 + 触发时
+# _validate_plan_runtime 的 shape/范围/OCID 前缀/ssh_keys_file 重校验。
 _LEGACY_PLANS_WARNED = False
+# HMAC 签名功能（M9）上线时刻：2026-11-30 00:00（用户时区 CST，
+# 即 2026-01-06 16:00 UTC）。审计日期按用户时区记；用 UTC 午夜会
+# 把上线当天 CST 白天写下的旧文件也算成“上线后”，切分错误。
+_PLAN_SIGNING_CUTOFF = 1795968000
 
 
 def _plans_signature(plans):
@@ -1119,9 +1129,10 @@ class GrabberPlanRegistry:
     def _load_with_status(self):
         """读计划文件，返回 (plans, status)。
 
-        status：ok（验签通过）/ legacy（无签名的旧文件，已告警一次
-        并自动重签）/ tampered（信封缺失或验签失败，拒绝加载）/
-        corrupt（JSON 损坏或结构异常）/ missing（文件不存在）。
+        status：ok（验签通过）/ legacy（签名上线前写下的无签名旧文件，
+        已告警一次并自动重签）/ tampered（信封缺失或验签失败，或签名
+        上线后出现的裸 list，拒绝加载）/ corrupt（JSON 损坏或结构异常）/
+        missing（文件不存在）。
         篡改与损坏时返回 []（fail-closed：调度器不执行来路不明的计划）。
         """
         global _LEGACY_PLANS_WARNED
@@ -1135,8 +1146,19 @@ class GrabberPlanRegistry:
                            "已拒绝加载全部计划。")
             return [], "corrupt"
         if isinstance(data, list):
-            # 无签名的旧文件（本机此前版本 / Bot 侧直接写盘）：只告警
-            # 一次并自动重签后继续用，不误伤合法旧计划。
+            # L1（v2.29.2）：裸 list 只在文件 mtime 早于签名功能上线
+            # 时间时才算合法旧文件、告警一次并自动重签；签名上线后
+            # 才出现的裸 list 是降级篡改，按 tampered 拒绝、不重签。
+            try:
+                mtime = os.path.getmtime(self._persist_path())
+            except OSError:
+                mtime = None
+            if mtime is None or mtime >= _PLAN_SIGNING_CUTOFF:
+                logger.warning(
+                    "grabber_plans.json 是无签名的裸 list，且文件修改"
+                    "时间不在签名功能上线（2026-11-30）之前，按篡改"
+                    "处理，已拒绝加载全部计划。")
+                return [], "tampered"
             plans = [p for p in data if isinstance(p, dict)]
             if not _LEGACY_PLANS_WARNED:
                 _LEGACY_PLANS_WARNED = True

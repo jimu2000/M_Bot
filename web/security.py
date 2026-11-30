@@ -96,6 +96,12 @@ def _ip_is_blocked(ip, allow_loopback=False):
         addr = ipaddress.ip_address(ip)
     except ValueError:
         return False
+    # IPv4-mapped IPv6（::ffff:127.0.0.1）本质上就是 IPv4：先解回
+    # IPv4 再走 IPv4 黑名单，否则映射地址能绕过全部 IPv4 段检查
+    # （第 5 批审计 P2：[::ffff:127.0.0.1]、[::ffff:10.0.0.1]、
+    # [::ffff:169.254.169.254] 原先全部放行）。
+    if addr.version == 6 and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
     if allow_loopback and addr in _LOOPBACK_V4:
         return False
     return any(addr in net for net in _BLOCKED_NETWORKS)
@@ -179,6 +185,39 @@ def is_blocked_private_host(host, allow_loopback=True, fail_closed=False):
         if _ip_is_blocked(ip, allow_loopback):
             return True, f"主机 {host} 解析到内网地址 {ip}，禁止访问"
     return False, ""
+
+
+def resolve_validated_ips(host, allow_loopback=False):
+    """解析一次并校验全部结果，返回去重后的 IP 列表（M-5，v2.29.2）。
+
+    DNS 钉死的解析端：调用方必须用这次返回的 IP 字面量建连，不
+    得再解析一次——复核与取数各解析一次时，攻击者控制目标域名的
+    DNS 可在复核时返回公网 IP、取数时返回内网 IP（TTL 0 交替应
+    答）。任一解析结果落禁用段、或解析失败时抛 ValueError（调用
+    方按拒绝处理，不发请求）。
+    """
+    if not host or not isinstance(host, str):
+        raise ValueError("主机为空")
+    host = host.strip()
+    if not host:
+        raise ValueError("主机为空")
+    if _ip_is_blocked(host, allow_loopback):
+        raise ValueError(f"主机 {host} 属于内网段，禁止访问")
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except (socket.gaierror, UnicodeError) as exc:
+        raise ValueError(
+            f"域名 {host} 解析失败，无法确认目标不是内网地址") from exc
+    ips = []
+    for info in infos:
+        ip = info[4][0]
+        if _ip_is_blocked(ip, allow_loopback):
+            raise ValueError(f"主机 {host} 解析到内网地址 {ip}，禁止访问")
+        if ip not in ips:
+            ips.append(ip)
+    if not ips:
+        raise ValueError(f"域名 {host} 未解析到任何地址")
+    return ips
 
 
 # ---------------- 对外错误脱敏 ----------------

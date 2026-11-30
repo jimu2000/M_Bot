@@ -47,7 +47,8 @@ from web.auth import (
     needs_rehash,
     verify_password,
 )
-from web.captcha import CAPTCHA_RATE_LIMITER, CAPTCHAS, generate_captcha
+from web.captcha import (CAPTCHA_RATE_LIMITER, CAPTCHAS,
+                         CaptchaStoreFullError, generate_captcha)
 from web.deps import error_response, get_client_ip, get_current_user
 from web.security import csrf_token_for_session
 from web.telegram_notify import send_to_allowed_users
@@ -223,7 +224,14 @@ def get_captcha(request: Request):
             content={"ok": False,
                      "error": f"取验证码太频繁，请 {retry_after} 秒后再试",
                      "retry_after_seconds": retry_after})
-    captcha_id, data_url = generate_captcha()
+    try:
+        captcha_id, data_url = generate_captcha()
+    except CaptchaStoreFullError:
+        # 存储已满（第 5 批审计 P2）：503 而不是 500，提示稍后再试。
+        return JSONResponse(
+            status_code=503,
+            content={"ok": False,
+                     "error": "验证码服务繁忙，请稍后再试"})
     return {"ok": True, "enabled": True,
             "captchaId": captcha_id, "image": data_url}
 

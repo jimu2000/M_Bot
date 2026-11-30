@@ -21,7 +21,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import MutableHeaders
 
@@ -49,6 +49,11 @@ DEMO_BLOCKED_PREFIXES = (
     "/api/cert", "/api/inspect-schedules", "/api/inspect-reports",
     "/api/plans", "/api/term-favorites",
     "/api/system", "/api/auth/telegram", "/api/auth/change-password",
+    # L6（v2.29.2）：POST /api/auth/reauth——demo 密码是公开的
+    # demo/demo，任何人都能给 demo 会话做 reauth 标记；敏感路由虽
+    # 都已被拦住、标记本身换不到操作，但标记就是“已二次确认”的
+    # 凭证，不应让公开密码的会话拿到。
+    "/api/auth/reauth",
 )
 # 演示模式下 demo 用户禁止写操作（POST/PUT/PATCH/DELETE）的路由前缀。
 # 只剩 /api/profiles：它的 GET 列表有模拟数据分支（演示站要展示
@@ -94,13 +99,21 @@ def _is_demo_blocked_path(path, method):
 def _security_headers(response):
     """安全响应头（CSP 等）。
 
-    CSP 以 default-src 'self' 打底；'unsafe-inline' 是现有页面内联
-    脚本的过渡保留（全站页面大量内联 <script>，收紧需前端重构，
-    不在本批做）；cdn.jsdelivr.net 只放行终端页的 xterm.js；
-    Clarity（www.clarity.ms / *.clarity.ms）与 Matomo 只在配置了
-    对应 ID/地址时才放行（见 config.CLARITY_ID / MATOMO_URL）。
+    CSP 以 default-src 'self' 打底；script-src 不再含 'unsafe-inline'
+    （2026-11-30 哨兵侦察跟进：原来 5 处内联 <script>——主题初始化、
+    Clarity、Matomo 各一处，登录页另有 Clarity/Matomo 两处——已全部
+    外联到 /static/js/theme-init.js、clarity-loader.js、matomo-loader.js，
+    服务端值改走 script 标签的 data-* 属性传入）；cdn.jsdelivr.net
+    只放行终端页的 xterm.js；Clarity（www.clarity.ms / *.clarity.ms）
+    与 Matomo 只在配置了对应 ID/地址时才放行（见 config.CLARITY_ID /
+    MATOMO_URL）。style-src 仍保留 'unsafe-inline'：页面大量行内
+    style 属性（如登录页的卡片样式），收紧需前端重构，不在本批做。
+    X-Frame-Options / X-Content-Type-Options / Referrer-Policy 由
+    应用层独家负责：nginx 模板不再重复加这三项，否则同一响应会
+    出现 DENY + SAMEORIGIN 冲突值与重复的 nosniff（2026-11-30
+    哨兵侦察：同一响应里 X-Frame-Options 同时有 DENY 与 SAMEORIGIN）。
     """
-    script_src = ["'self'", "'unsafe-inline'",
+    script_src = ["'self'",
                   "https://cdn.jsdelivr.net",
                   "https://www.clarity.ms", "https://*.clarity.ms"]
     connect_src = ["'self'"]
@@ -227,6 +240,17 @@ async def _lifespan(app):
     """
     # Startup recovery: grab tasks from this source that are still running resume from their grab_spec; other unfinished tasks are marked interrupted (bot-side tasks are untouched). 启动恢复：本来源还在跑的抢机任务按 grab_spec 恢复重跑，其余未结束任务标为已中断（机器人端的任务不动）。
     # Demo mode has no real tasks (the task list is simulated), so skip the recovery entirely. 演示模式没有真实任务（任务列表是模拟的），跳过启动恢复。
+    # L4（v2.29.2）：启动时对当前生效的 OCI 代理（环境变量优先，
+    # 其次配置文件）跑一次 SSRF 校验；指向内网段的代理记 error 并
+    # 拒绝使用（之后 get_oci_proxy 不再返回它），面板继续启动。
+    # 校验本身绝不能拖垮启动：异常时只记日志。
+    try:
+        from oci.client import validate_effective_oci_proxy
+
+        validate_effective_oci_proxy()
+    except Exception as exc:  # noqa: BLE001 - 启动代理校验失败不拦启动
+        logger.warning("启动代理校验异常（已跳过校验）：%s", exc)
+
     from web.tasks import TASKS, resume_interrupted_grabs
 
     # Unified JSON config: (re)load it at startup so a config change
@@ -328,6 +352,21 @@ def create_app():
                   name="static")
     else:
         print(f"警告：静态文件目录不存在，跳过 /static 挂载：{static_dir}")
+
+    # robots.txt + favicon（2026-11-30 哨兵侦察：两者都 404）。
+    # robots.txt：面板是私有管理后台，不应被任何爬虫索引——全站禁爬，
+    # 不写任何路径，不暴露接口前缀。favicon：/static/favicon.png 的
+    # 同一文件（浏览器默认请求 /favicon.ico）。
+    @app.get("/robots.txt", include_in_schema=False)
+    async def _robots_txt():
+        return PlainTextResponse("User-agent: *\nDisallow: /\n")
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def _favicon_ico():
+        favicon = os.path.join(static_dir, "favicon.png")
+        if os.path.isfile(favicon):
+            return FileResponse(favicon, media_type="image/png")
+        return PlainTextResponse("not found", status_code=404)
 
     # Demo mode: no login required — visitors enter the panel directly.
     # Requests without a valid session get a demo session auto-created

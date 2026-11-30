@@ -40,10 +40,19 @@ CAPTCHA_EXPIRE_SECONDS = 5 * 60
 # 每个 IP 每窗口最多取这么多次（防刷图床/暴力猜测）。
 CAPTCHA_RATE_LIMIT = 20
 CAPTCHA_RATE_WINDOW_SECONDS = 60
+# Max stored captchas (global cap, v2.29.2 batch 5 P2): create() 先清
+# 过期、仍满则拒绝，避免未校验的过期记录无限堆积把 SQLite 撑大。
+# 正常流量下 5 分钟有效期 × 人工取码根本到不了这个数；1000 是
+# 防滥用的硬顶，不是配额。
+CAPTCHA_MAX_STORED = 1000
 # Image size (pixels). 图片尺寸（像素）。
 CAPTCHA_WIDTH = 160
 CAPTCHA_HEIGHT = 60
 # =====================================================
+
+
+class CaptchaStoreFullError(RuntimeError):
+    """验证码存储已满（清掉过期后仍达上限）：调用方按 503 处理。"""
 
 try:
     from PIL import Image, ImageDraw, ImageFont
@@ -139,19 +148,37 @@ class CaptchaStore:
     """
 
     def __init__(self, expire_seconds=CAPTCHA_EXPIRE_SECONDS,
-                 db_path=None):
+                 db_path=None, max_stored=CAPTCHA_MAX_STORED):
         self.expire_seconds = expire_seconds
+        self.max_stored = max_stored
         self._db = AuthDB(db_path)
+
+    def cleanup_expired(self):
+        """批量删过期记录，返回删掉的条数（create 时顺带调用）。"""
+        with self._db.transaction(immediate=True) as conn:
+            cur = conn.execute(
+                "DELETE FROM captchas WHERE expires <= ?",
+                (time.time(),))
+            return cur.rowcount
 
     def create(self, answer=None):
         """生成一条验证码，返回 (captcha_id, answer)。
 
         answer 不传时随机生成；传了则用指定答案（测试用）。
+        先批量清过期记录；清完仍达全局上限则抛 CaptchaStoreFullError
+        拒绝生成（不让未校验的过期记录无限堆积）。
         """
         captcha_id = secrets.token_urlsafe(16)
         answer = answer if answer is not None else _random_answer()
         expires = time.time() + self.expire_seconds
         with self._db.transaction(immediate=True) as conn:
+            conn.execute("DELETE FROM captchas WHERE expires <= ?",
+                         (time.time(),))
+            count = conn.execute(
+                "SELECT COUNT(*) FROM captchas").fetchone()[0]
+            if count >= self.max_stored:
+                raise CaptchaStoreFullError(
+                    f"验证码存储已满（{count} 条），请稍后再试")
             conn.execute(
                 "INSERT INTO captchas (captcha_id, answer, expires) "
                 "VALUES (?,?,?)",
@@ -204,10 +231,17 @@ class CaptchaRateLimiter:
         self._db = AuthDB(db_path)
 
     def check(self, client_key):
-        """该 IP 现在能不能取码；返回 (能/不能, 剩余冷却秒数)。"""
+        """该 IP 现在能不能取码；返回 (能/不能, 剩余冷却秒数)。
+
+        每次 check 顺带批量删已过窗口的限流记录（captcha_rate
+        无过期清理会无限堆积：每个新 IP 留一条，窗口外不再复用）。
+        """
         key = client_key or ""
         now = time.time()
         with self._db.transaction(immediate=True) as conn:
+            conn.execute(
+                "DELETE FROM captcha_rate WHERE window_start <= ?",
+                (now - self.window_seconds,))
             row = conn.execute(
                 "SELECT window_start, count FROM captcha_rate "
                 "WHERE client_key=?",
@@ -225,6 +259,14 @@ class CaptchaRateLimiter:
                 "UPDATE captcha_rate SET count=? WHERE client_key=?",
                 (count + 1, key))
             return True, 0
+
+    def cleanup_expired(self):
+        """批量删已过窗口的限流记录，返回删掉的条数。"""
+        with self._db.transaction(immediate=True) as conn:
+            cur = conn.execute(
+                "DELETE FROM captcha_rate WHERE window_start <= ?",
+                (time.time() - self.window_seconds,))
+            return cur.rowcount
 
     def reset(self):
         """清空全部限流记录（测试用）。"""

@@ -101,7 +101,12 @@ def bark_set_config(body: BarkConfigBody,
         cfg["url"] = url
     if key:
         cfg["key"] = key
-    save_bark_config(cfg)
+    try:
+        save_bark_config(cfg)
+    except ValueError as exc:
+        # 保存层校验（第 5 批审计 P2）：只提交 Key 时已有地址非法
+        # 同样拒绝落盘（上面只校验了新传的 url）。
+        return error_response(str(exc), status_code=400)
     return _status_payload(cfg)
 
 
@@ -115,7 +120,11 @@ def bark_toggle(body: BarkToggleBody,
             "还没配齐：请先设置 Bark 地址和 32 位加密 Key。",
             status_code=400)
     cfg["enabled"] = bool(body.enabled)
-    save_bark_config(cfg)
+    try:
+        save_bark_config(cfg)
+    except ValueError as exc:
+        # 保存层校验（第 5 批审计 P2）：已有地址非法时开关也拒绝落盘。
+        return error_response(str(exc), status_code=400)
     return _status_payload(cfg)
 
 
@@ -133,7 +142,11 @@ def bark_generate_key(user: str = Depends(get_current_user)):
     cfg = load_bark_config()
     key = generate_bark_key()
     cfg["key"] = key
-    save_bark_config(cfg)
+    try:
+        save_bark_config(cfg)
+    except ValueError as exc:
+        # 保存层校验（第 5 批审计 P2）：已有地址非法时生成 Key 也拒绝。
+        return error_response(str(exc), status_code=400)
     audit_log("bark_generate_key", username=user,
               detail="Bark 加密 Key 已重新生成（仅本次响应显示一次）")
     qr_png = make_key_qr_png(key)
