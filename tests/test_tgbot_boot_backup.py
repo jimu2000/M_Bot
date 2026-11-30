@@ -19,6 +19,7 @@ from unittest.mock import ANY, AsyncMock, MagicMock, call, patch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tgbot import config as bot_config
+from tgbot.confirm import confirm_target_tail, register_pending_confirm
 import tgbot.handlers_extra as he
 
 TEST_USER_ID = 123456
@@ -365,7 +366,8 @@ class TestBootBackupRestoreDeleteCallbacks(BootBackupBotTestCase):
         self.assertIn("old-backup", text)
         self.assertIn("不可恢复", text)
         datas = callback_datas(reply_markup_of(update))
-        self.assertIn("c:delbb:0", datas)
+        # v2.29.2 M-2：删备份确认按钮带目标尾码。
+        self.assertTrue(any(d.startswith("c:delbb:0:") for d in datas))
 
 
 class TestHandleConfirmBackup(BootBackupBotTestCase):
@@ -373,10 +375,15 @@ class TestHandleConfirmBackup(BootBackupBotTestCase):
 
     @patch.object(he, "delete_boot_volume_backup")
     async def test_delbb(self, mock_delete):
+        # v2.29.2 M-2：删备份须先登记 nonce 并带目标尾码确认。
         update = make_update()
         context = make_context()
         context.user_data["boot_backups"] = FAKE_BACKUPS
-        result = await he.handle_confirm("delbb", "0", update, context)
+        register_pending_confirm(context, "delbb", "0",
+                                 FAKE_OLD_BACKUP, "old-backup")
+        result = await he.handle_confirm(
+            "delbb", "0", update, context,
+            confirm_tail=confirm_target_tail(FAKE_OLD_BACKUP))
         self.assertTrue(result)
         mock_delete.assert_called_once()
         self.assertEqual(mock_delete.call_args[0][1], FAKE_OLD_BACKUP)
@@ -623,8 +630,10 @@ class TestBootBackupMultiselect(BootBackupBotTestCase):
         self.assertIn("删除 2 个备份", text)
         self.assertIn("old-backup", text)
         self.assertIn("new-backup", text)
-        self.assertIn("c:delbbsel:0,1",
-                      callback_datas(reply_markup_of(update)))
+        # v2.29.2 M-2：多选删备份确认按钮带目标尾码。
+        self.assertTrue(any(
+            d.startswith("c:delbbsel:0,1:")
+            for d in callback_datas(reply_markup_of(update))))
 
     async def test_msdelete_nothing_selected(self):
         update = make_update("bb:msdel")
@@ -653,11 +662,17 @@ class TestBootBackupMultiselect(BootBackupBotTestCase):
 
     @patch.object(he, "delete_boot_volume_backup")
     async def test_delbbsel_deletes_all(self, mock_delete):
+        # v2.29.2 M-2：多选删备份须先登记 nonce（完整目标串）并带尾码。
         update = make_update()
         context = make_context()
         context.user_data["boot_backups"] = FAKE_BACKUPS
         context.user_data["bb_ms_selected"] = {0, 1}
-        result = await he.handle_confirm("delbbsel", "0,1", update, context)
+        target_ids = ",".join([FAKE_OLD_BACKUP, FAKE_BACKUP])
+        register_pending_confirm(context, "delbbsel", "0,1",
+                                 target_ids, "2 个备份")
+        result = await he.handle_confirm(
+            "delbbsel", "0,1", update, context,
+            confirm_tail=confirm_target_tail(target_ids))
         self.assertTrue(result)
         self.assertEqual(mock_delete.call_count, 2)
         self.assertNotIn("bb_ms_selected", context.user_data)
@@ -669,10 +684,16 @@ class TestBootBackupMultiselect(BootBackupBotTestCase):
     @patch.object(he, "delete_boot_volume_backup",
                   side_effect=[None, RuntimeError("boom")])
     async def test_delbbsel_partial_failure(self, mock_delete):
+        # v2.29.2 M-2：同 test_delbbsel_deletes_all，先登记 nonce。
         update = make_update()
         context = make_context()
         context.user_data["boot_backups"] = FAKE_BACKUPS
-        result = await he.handle_confirm("delbbsel", "0,1", update, context)
+        target_ids = ",".join([FAKE_OLD_BACKUP, FAKE_BACKUP])
+        register_pending_confirm(context, "delbbsel", "0,1",
+                                 target_ids, "2 个备份")
+        result = await he.handle_confirm(
+            "delbbsel", "0,1", update, context,
+            confirm_tail=confirm_target_tail(target_ids))
         self.assertTrue(result)
         text = reply_text_of(update)
         self.assertIn("已删除 1 个备份", text)

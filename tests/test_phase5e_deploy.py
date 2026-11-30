@@ -60,17 +60,19 @@ class DeployScriptTest(unittest.TestCase):
 
     def test_deploy_pinned_release(self):
         """H6b/M7/M8：deploy.sh 安装与升级只签出钉死的已发布 tag
-        （v2.29.0），升级前先校验 tag/commit，依赖走带哈希的
+        （v2.29.1），升级前先校验 tag/commit，依赖走带哈希的
         lockfile，pip 自身钉死；绝不无 pin 克隆、不装无哈希依赖。"""
         with open(DEPLOY_SH, encoding="utf-8") as f:
             content = f.read()
+        # v2.29.2 挪锚：TAG 与 COMMIT 由 v2.29.0/138aac6e 一起挪到
+        # v2.29.1/65a64c3c（GitHub tag 已建好，git ls-remote 核对过）。
         self.assertIn(
-            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.0}"', content)
-        # H-01（v2.29.1）：MBOT_PINNED_COMMIT 已填 v2.29.0 的真实 head
-        # 138aac6e（2026-11-30 经 git ls-remote 核对），不再留空。
+            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.1}"', content)
+        # H-01（v2.29.1）：MBOT_PINNED_COMMIT 已填 v2.29.1 的真实 head
+        # 65a64c3c（2026-11-30 经 git ls-remote 核对），不再留空。
         self.assertIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'
-            '138aac6ed13d12317642f0ddd2470b83dd4a2a6b}"', content)
+            '65a64c3c4f68398174e75f7ed637c04b5aa175ac}"', content)
         self.assertIn("verify_pinned_head() {", content)
         verify_fn = content.split("verify_pinned_head() {")[1].split(
             "\n}\n")[0]

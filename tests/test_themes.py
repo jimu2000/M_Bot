@@ -118,9 +118,26 @@ class TestThemeSelector(unittest.TestCase):
             self.assertIn(f'<option value="{theme}"', html, f"主题选择器缺少 {theme} 选项")
 
     def test_early_apply_script_handles_fixed_themes(self):
-        """防闪烁的早期应用脚本认识固定明暗主题。"""
+        """防闪烁的早期应用脚本认识固定明暗主题。
+
+        回归说明（v2.29.2）：CSP 去掉 unsafe-inline 后脚本已外联到
+        web/static/js/theme-init.js，模板 head 里只剩同步加载该文件
+        的 <script src>（外联经典脚本同样阻塞解析，首屏仍能看到正
+        确主题）。本测试改测外联文件里的 fixed 映射与早期应用逻辑，
+        不再要求映射以内联形式出现在模板里；行为本身不变。
+        """
         html = _read("templates/base.html")
-        self.assertIn('fixed = { starry: "dark", forest: "dark", ocean: "dark", obsidian: "dark", sunset: "light", sakura: "light", mint: "light", ice: "light", desert: "light" }', html)
+        # head 里同步加载外联脚本（无 async/defer，与内联块同样阻塞解析）。
+        self.assertIn(
+            '<script src="/static/js/theme-init.js?v={{ app_version }}"></script>',
+            html)
+        js = _read("static/js/theme-init.js")
+        self.assertIn('fixed = { starry: "dark", forest: "dark", ocean: "dark", obsidian: "dark", sunset: "light", sakura: "light", mint: "light", ice: "light", desert: "light" }', js)
+        self.assertIn('document.documentElement.setAttribute("data-theme", t)',
+                      js)
+        self.assertIn(
+            'document.documentElement.setAttribute("data-mode", fixed[t] || m)',
+            js)
 
 
 class TestThemeJs(unittest.TestCase):

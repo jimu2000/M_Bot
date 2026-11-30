@@ -22,6 +22,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tgbot import config as bot_config
+from tgbot.confirm import confirm_target_tail, register_pending_confirm
 from tgbot.keyboards import (
     ORACLE_MENU_ITEMS,
     batch_action_keyboard,
@@ -253,7 +254,9 @@ class TestBatchFlow(Phase5TgbotTestCase):
         markup = reply_markup_of(update)
         callbacks = [b.callback_data for row in markup.inline_keyboard
                      for b in row]
-        self.assertIn("c:batchterminate:0", callbacks)
+        # v2.29.2 M-2：批量终止确认按钮带目标尾码。
+        self.assertTrue(any(c.startswith("c:batchterminate:0:")
+                            for c in callbacks))
 
     async def test_action_start_shows_confirm(self):
         update = make_update(callback_data="ba:action:start")
@@ -303,16 +306,21 @@ class TestBatchFlow(Phase5TgbotTestCase):
         self.assertNotIn("batch_selected", context.user_data)
 
     async def test_confirm_batchterminate_calls_terminate(self):
+        # v2.29.2 M-2：批量终止须先登记 nonce（完整目标串）并带尾码。
         update = make_update(callback_data="c:batchterminate:0")
         context = make_context()
         context.user_data["instances"] = FAKE_INSTANCES
         context.user_data["batch_selected"] = {0}
+        register_pending_confirm(context, "batchterminate", "0",
+                                 FAKE_INSTANCES[0]["id"], "1 台实例")
         with patch.object(
                 he, "batch_terminate",
                 return_value={"succeeded": [FAKE_INSTANCES[0]["id"]],
                               "failed": []}) as mock_batch:
             handled = await he.handle_confirm(
-                "batchterminate", "0", update, context)
+                "batchterminate", "0", update, context,
+                confirm_tail=confirm_target_tail(
+                    FAKE_INSTANCES[0]["id"]))
         self.assertTrue(handled)
         mock_batch.assert_called_once()
 

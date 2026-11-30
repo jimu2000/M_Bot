@@ -649,27 +649,34 @@ class TestTrafficGuardCommands(MonitoringBotTestCase):
             b'{"status": "success", "city": "\\u65b0\\u52a0\\u5761"}')
         resp.__enter__.return_value = resp
         resp.__exit__.return_value = False
-        with patch.object(mon.urllib.request, "urlopen",
-                          return_value=resp) as urlopen_mock:
+        opener = MagicMock()
+        opener.open.return_value = resp
+        # L7（v2.29.2）：fetch_city_for_ip 改走拒绝重定向的 opener
+        # （build_opener + opener.open），不再直接调 urlopen；
+        # mock 点随之从 urlopen 改成 build_opener。
+        with patch.object(mon.urllib.request, "build_opener",
+                          return_value=opener):
             self.assertEqual(mon.fetch_city_for_ip("203.0.113.11"),
                              "新加坡")
-        url = urlopen_mock.call_args[0][0].full_url
-        self.assertIn("ip-api.com/json/203.0.113.11", url)
-        self.assertIn("lang=zh-CN", url)
+        req = opener.open.call_args[0][0]
+        self.assertIn("ip-api.com/json/203.0.113.11", req.full_url)
+        self.assertIn("lang=zh-CN", req.full_url)
 
     def test_fetch_city_for_ip_failures(self):
         self.assertEqual(mon.fetch_city_for_ip(None), "未知地区")
         self.assertEqual(mon.fetch_city_for_ip(""), "未知地区")
-        with patch.object(mon.urllib.request, "urlopen",
+        with patch.object(mon.urllib.request, "build_opener",
                           side_effect=RuntimeError("timeout")):
-            self.assertEqual(mon.fetch_city_for_ip("1.2.3.4"), "未知地区")
+            self.assertEqual(mon.fetch_city_for_ip("203.0.113.4"), "未知地区")
         resp = MagicMock()
         resp.read.return_value = b'{"status": "fail"}'
         resp.__enter__.return_value = resp
         resp.__exit__.return_value = False
-        with patch.object(mon.urllib.request, "urlopen",
-                          return_value=resp):
-            self.assertEqual(mon.fetch_city_for_ip("1.2.3.4"), "未知地区")
+        opener = MagicMock()
+        opener.open.return_value = resp
+        with patch.object(mon.urllib.request, "build_opener",
+                          return_value=opener):
+            self.assertEqual(mon.fetch_city_for_ip("203.0.113.4"), "未知地区")
 
 
 class TestGuardFetch(MonitoringBotTestCase):

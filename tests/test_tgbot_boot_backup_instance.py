@@ -19,6 +19,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tgbot import config as bot_config
+from tgbot.confirm import confirm_target_tail, register_pending_confirm
 import tgbot.handlers_extra as he
 from tgbot.keyboards import (
     MENU_PAGE_SIZE,
@@ -168,7 +169,7 @@ class TestBootBackupKeyboard(unittest.TestCase):
 
 
 class TestMenuPageSize(unittest.TestCase):
-    """菜单每页 22 项（用户要求 2026-11-24：每页加两行，第一页到 23 号）。"""
+    """菜单每页 22 项（用户要求 2026-01-01：每页加两行，第一页到 23 号）。"""
 
     def test_page_size_is_22(self):
         self.assertEqual(MENU_PAGE_SIZE, 22)
@@ -341,7 +342,9 @@ class TestInstanceBootBackupDelete(BootBackupInstanceTestCase):
         text = reply_text_of(update)
         self.assertIn("即将删除 2 个备份", text)
         datas = callback_datas(reply_markup_of(update))
-        self.assertIn("c:delibbsel:0,1", datas)
+        # v2.29.2 M-2：多选删备份确认按钮带目标尾码。
+        self.assertTrue(any(d.startswith("c:delibbsel:0,1:")
+                            for d in datas))
 
     async def test_mscancel_back_to_detail(self):
         context = make_context()
@@ -357,13 +360,18 @@ class TestInstanceBootBackupDelete(BootBackupInstanceTestCase):
         self.assertIn("i:detail:0", callback_datas(markup))
 
     async def test_confirm_delibbsel(self):
+        # v2.29.2 M-2：多选删备份须先登记 nonce（完整目标串）并带尾码。
         context = make_context()
         context.user_data["ib_backups"] = list(FAKE_BACKUPS)
         context.user_data["ib_ms_selected"] = {0, 1}
         update = make_update()
+        target_ids = ",".join([FAKE_OLD_BACKUP, FAKE_BACKUP])
+        register_pending_confirm(context, "delibbsel", "0,1",
+                                 target_ids, "2 个备份")
         with patch.object(he, "delete_boot_volume_backup") as delete:
-            handled = await he.handle_confirm("delibbsel", "0,1",
-                                              update, context)
+            handled = await he.handle_confirm(
+                "delibbsel", "0,1", update, context,
+                confirm_tail=confirm_target_tail(target_ids))
         self.assertTrue(handled)
         self.assertEqual(delete.call_count, 2)
         self.assertNotIn("ib_ms_selected", context.user_data)

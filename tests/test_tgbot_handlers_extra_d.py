@@ -18,6 +18,7 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from tgbot import config as bot_config
+from tgbot.confirm import confirm_target_tail, register_pending_confirm
 from tgbot.services import TaskRegistry
 import tgbot.handlers_extra as he
 from web.tasks import PLANS
@@ -277,8 +278,10 @@ class TestObjectStorageHandlers(PackageDTestCase):
         text = reply_text_of(update)
         self.assertIn("backup-bucket", text)
         self.assertIn("无法恢复", text)
-        self.assertIn("c:delbucket:1",
-                      all_callback_data(reply_markup_of(update)))
+        # v2.29.2 M-2：删 Bucket 确认按钮带目标尾码。
+        self.assertTrue(any(
+            c.startswith("c:delbucket:1:")
+            for c in all_callback_data(reply_markup_of(update))))
 
     async def test_delobj_callback_prompts_confirm(self):
         update = make_update(callback_data="os:delobj:0")
@@ -301,17 +304,22 @@ class TestObjectStorageHandlers(PackageDTestCase):
             self.assertIn("test-bucket", reply_text_of(update))
 
     async def test_confirm_delbucket(self):
+        # v2.29.2 M-2：删 Bucket 须先登记 nonce 并带目标尾码确认。
         with patch.object(he, "delete_bucket") as mock_delete:
             update = make_update(callback_data="c:delbucket:0")
             context = make_context()
             context.user_data["os_buckets"] = list(FAKE_BUCKETS)
-            handled = await he.handle_confirm("delbucket", "0",
-                                              update, context)
+            register_pending_confirm(context, "delbucket", "0",
+                                     "test-bucket", "test-bucket")
+            handled = await he.handle_confirm(
+                "delbucket", "0", update, context,
+                confirm_tail=confirm_target_tail("test-bucket"))
             self.assertTrue(handled)
             mock_delete.assert_called_once_with(self.cli, "test-bucket")
             self.assertIn("已删除", reply_text_of(update))
 
     async def test_confirm_delbucket_expired(self):
+        # v2.29.2 M-2：无 nonce 记录时门 4 直接拒绝（确认已过期或不存在）。
         with patch.object(he, "delete_bucket") as mock_delete:
             update = make_update()
             context = make_context()
@@ -319,7 +327,7 @@ class TestObjectStorageHandlers(PackageDTestCase):
                                               update, context)
             self.assertTrue(handled)
             mock_delete.assert_not_called()
-            self.assertIn("不存在或已过期", reply_text_of(update))
+            self.assertIn("已过期或不存在", reply_text_of(update))
 
     async def test_confirm_delobj(self):
         with patch.object(he, "delete_object") as mock_delete:

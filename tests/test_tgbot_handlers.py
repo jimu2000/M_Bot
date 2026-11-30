@@ -15,6 +15,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from oci.client import OCIError  # noqa: E402
 from tgbot import config as bot_config  # noqa: E402
 from tgbot import handlers  # noqa: E402
+from tgbot.confirm import (confirm_target_tail,  # noqa: E402
+                           register_pending_confirm)
 
 # Placeholders (no real OCID / IP in tests; 203.0.113.0/24 is the documentation range). 占位符（测试里不出现真实 OCID / IP；203.0.113.0/24 是文档专用网段）。
 FAKE_COMPARTMENT = "ocid1.tenancy.oc1..xxxxxxxx"
@@ -545,7 +547,10 @@ class TestInstanceActionCallback(HandlersTestCase):
         self.assertIn("将永久删除引导卷", call.args[0])
         self.assertEqual(call.kwargs.get("parse_mode"), "HTML")
         keyboard = call.kwargs["reply_markup"]
-        self.assertIn("c:terminate:0", _all_callback_data(keyboard))
+        # v2.29.2 M-2：终止实例迁入 nonce 确认，按钮带目标尾码。
+        self.assertTrue(any(
+            c.startswith("c:terminate:0:")
+            for c in _all_callback_data(keyboard)))
 
     async def test_terminate_confirm_escapes_html_in_name(self):
         # An instance name may contain <>&, so the confirmation box with parse_mode="HTML" must escape it, or Telegram fails to parse it or gets an injected tag. 实例名可能含 <>&，parse_mode="HTML" 的确认框必须转义，否则 Telegram 解析失败或被注入标签。
@@ -635,10 +640,15 @@ class TestConfirmCallback(HandlersTestCase):
         self.assertIn("已重启", text)
 
     async def test_confirm_terminate_success(self):
-        update = make_callback_update("c:terminate:0")
+        # v2.29.2 M-2：终止实例须先登记 nonce 并带目标尾码确认。
+        context = self._context_with_instances()
+        register_pending_confirm(context, "terminate", "0",
+                                 "ocid1.instance.oc1..aaaa", "instance-a1")
+        update = make_callback_update(
+            "c:terminate:0:"
+            + confirm_target_tail("ocid1.instance.oc1..aaaa"))
         with patch("tgbot.handlers.terminate_instance") as mock_term:
-            await handlers.confirm_callback(
-                update, self._context_with_instances())
+            await handlers.confirm_callback(update, context)
         # Only (cli, id) is passed; terminate_instance's default deletes the boot volume. 只传 (cli, id)，靠 terminate_instance 默认值删引导卷。
         mock_term.assert_called_once_with(self.cli, "ocid1.instance.oc1..aaaa")
         text = update.callback_query.edit_message_text.call_args.args[0]

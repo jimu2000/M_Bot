@@ -40,13 +40,68 @@ class ProfilesTestMixin:
                       return_value=file_profiles or {}):
             return self.module._build_profiles()
 
-    def test_default_always_present(self):
+    def test_default_present_when_configured(self):
         profiles = self._build({}, FAKE_FILE_PROFILES)
         self.assertIn("DEFAULT", profiles)
         self.assertEqual(profiles["DEFAULT"]["region"], "ap-singapore-1")
         # When env is unset, derive the compartment from the config file's tenancy. env 没配时从配置文件 tenancy 推导 compartment。
         self.assertEqual(profiles["DEFAULT"]["compartment_id"],
                          "ocid1.tenancy.oc1..fake-default")
+
+    def test_default_absent_without_credentials(self):
+        """2026-11-30 修：配置文件里没有 [DEFAULT] 段、env 也没配
+        MBOT_COMPARTMENT_DEFAULT 时，DEFAULT 不再合成进列表（以前
+        会留一个无凭据的死账号占位，点开就报错）。"""
+        file_profiles = {k: v for k, v in FAKE_FILE_PROFILES.items()
+                         if k != "DEFAULT"}
+        with patch.dict(os.environ, {}, clear=True), \
+                patch("oci.client.read_oci_config_profiles",
+                      return_value=file_profiles), \
+                patch.object(self.module, "_env_file_compartments",
+                             return_value={}, create=True):
+            profiles = self.module._build_profiles()
+        self.assertNotIn("DEFAULT", profiles)
+        self.assertIn("ACCOUNT2", profiles)
+
+    def test_default_placeholder_when_no_accounts(self):
+        """一个账号都没有时仍保留占位 DEFAULT（全新安装状态），
+        否则大量默认走 DEFAULT 的代码会直接抛错而不是报配置错误。"""
+        with patch.dict(os.environ, {}, clear=True), \
+                patch("oci.client.read_oci_config_profiles",
+                      return_value={}), \
+                patch.object(self.module, "_env_file_compartments",
+                             return_value={}, create=True):
+            profiles = self.module._build_profiles()
+        self.assertEqual(list(profiles), ["DEFAULT"])
+        self.assertEqual(profiles["DEFAULT"]["region"], "ap-singapore-1")
+
+    def test_effective_default_is_default_when_present(self):
+        self.assertEqual(
+            self.module.effective_default_profile(
+                {"DEFAULT": {"region": "ap-singapore-1"},
+                 "SECOND": {"region": "us-chicago-1"}}),
+            "DEFAULT")
+
+    def test_effective_default_prefers_home_region(self):
+        """DEFAULT 不在时，默认账号回落到主区（新加坡）的账号。"""
+        profiles = {
+            "ACCOUNT2": {"region": "us-sanjose-1"},
+            "SG1": {"region": "ap-singapore-1"},
+        }
+        self.assertEqual(
+            self.module.effective_default_profile(profiles), "SG1")
+
+    def test_effective_default_falls_back_to_first_sorted(self):
+        """没有主区账号时，默认账号取名字排序第一的。"""
+        profiles = {
+            "ZULU": {"region": "us-chicago-1"},
+            "ALPHA": {"region": "us-sanjose-1"},
+        }
+        self.assertEqual(
+            self.module.effective_default_profile(profiles), "ALPHA")
+
+    def test_effective_default_empty(self):
+        self.assertEqual(self.module.effective_default_profile({}), "")
 
     def test_legacy_accounts_from_env(self):
         profiles = self._build(
