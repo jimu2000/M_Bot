@@ -717,6 +717,8 @@ class TestPresetsSeparation(unittest.TestCase):
 
     def test_production_presets_deduped_no_password(self):
         import json as _json
+        import re as _re
+        from datetime import datetime as _datetime
 
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         presets_path = os.path.join(root, "tgbot", "presets.json")
@@ -726,20 +728,30 @@ class TestPresetsSeparation(unittest.TestCase):
             self.skipTest("tgbot/presets.json 不存在（部署数据，未进仓库）")
         with open(presets_path) as f:
             prod = _json.load(f)
-        # The 4 production entries (deduped 2026-01-06) must be present;
-        # no entry may carry a root password. (Other test files may
-        # append entries to this file during a run — see
-        # tests/test_web_grab_cpu.py — so no exact-count assertion here.)
-        names = {(p.get("display_name"), p.get("saved_at")) for p in prod}
-        for expected in (("ARM_2026-01-04",
-                          "2026-01-04T11:33:26.653964+00:00"),
-                         ("e2-micro", "2026-01-04T11:34:37.134949+00:00"),
-                         ("ARM_2026-01-05",
-                          "2026-01-04T17:00:37.830541+00:00"),
-                         ("ARM_2026-01-06",
-                          "2026-01-05T18:26:31.049711+00:00")):
-            self.assertIn(expected, names)
+        # No entry may carry a root password.
         self.assertTrue(all("root_password" not in p for p in prod))
+        # Dedup: no duplicate (display_name, saved_at) pairs.
+        pairs = [(p.get("display_name"), p.get("saved_at")) for p in prod]
+        self.assertEqual(len(pairs), len(set(pairs)))
+        # The production entries must be present — by shape, not by
+        # literal dates: the desensitization sync rewrites literal
+        # 2026-11-* dates in test files, so pinning the exact
+        # (name, saved_at) pairs breaks this test in the public repo
+        # while the real presets.json keeps real dates. (Other test
+        # files may append entries during a run — see
+        # tests/test_web_grab_cpu.py — so no exact-count assertion.)
+        names = [p.get("display_name") for p in prod]
+        self.assertIn("e2-micro", names)
+        arm = [n for n in names if isinstance(n, str)
+               and _re.fullmatch(r"ARM_\d{4}-\d{2}-\d{2}", n)]
+        self.assertGreaterEqual(len(arm), 3)
+        for p in prod:
+            name = p.get("display_name")
+            if name == "e2-micro" or (
+                    isinstance(name, str)
+                    and _re.fullmatch(r"ARM_\d{4}-\d{2}-\d{2}", name)):
+                # saved_at must be a valid ISO-8601 timestamp.
+                _datetime.fromisoformat(p["saved_at"].replace("Z", "+00:00"))
         with open(os.path.join(
                 root, "tests", "fixtures",
                 "presets_test_data.json")) as f:
