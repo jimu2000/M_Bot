@@ -88,15 +88,30 @@
     return shape;
   }
 
-  // CPU model display: A1 always shows the free-tier label (the chip is Ampere Altra on every A1, so the quota note is what matters); any other shape shows the measured model, and "未检测" when not yet measured. Never assume a model: an unverified E2 may be 7742/7551 (the grabber keeps unverified machines instead of releasing them), so a hardcoded "AMD EPYC 7J13" fallback would display a wrong model. CPU 型号显示：A1 一律显示免费额度标注（A1 的芯片都是 Ampere Altra，重要的是配额信息）；其他形状显示实测型号，没测到显示“未检测”。绝不假设型号：没验明的 E2 可能是 7742/7551（抢机时查不到型号会暂留而不是释放），写死回落 “AMD EPYC 7J13” 会显示错误的型号。
+  // CPU model display: A1 always shows the free-tier label (the chip is Ampere Altra on every A1, so the quota note is what matters); any other shape shows the measured model, and "未检测" when not yet measured. Never assume a model: an unverified E2 may be 7742/7551 (the grabber keeps unverified machines instead of releasing them), so a hardcoded "AMD EPYC 7J13" fallback would display a wrong model. CPU 型号显示：A1 一律显示免费额度标注（A1 的芯片都是 Ampere Altra，重要的是配额信息）；其他形状显示实测型号，没测到显示“未检测”。绝不假设型号：没验明的 E2 可能是 7742/7551（抢机时查不到型号会暂留而不是释放），写死回落 “AMD EPYC 7J13” 会显示错误的型号。A1 形状用精确匹配（VM.STANDARD.A1 或裸 "A1"），不含 "A1" 子串的形状不算 A1；型号先过 normalizeCpuModel，脏数据（空白、Unknown、N/A 等）一律按未检测处理。
+  function normalizeCpuModel(model) {
+    if (typeof model !== "string") return null;
+    var value = model.trim();
+    if (!value) return null;
+    var invalid = ["unknown", "n/a", "na", "none", "null", "undefined",
+                   "not detected", "未检测"];
+    if (invalid.indexOf(value.toLowerCase()) !== -1) return null;
+    return value;
+  }
+
+  function isA1Shape(shape) {
+    var s = String(shape || "").trim().toUpperCase();
+    return s === "A1" || /^VM\.STANDARD\.A1(?:\.|$)/.test(s);
+  }
+
   function cpuModelLabel(model, shape) {
-    var s = shape || "";
-    if (s.indexOf("A1") !== -1) {
+    if (isA1Shape(shape)) {
       return window.MBotI18n
         ? window.MBotI18n.t("instances.cpu_a1_free")
         : "A1配额内免费";
     }
-    if (model) return model;
+    var normalized = normalizeCpuModel(model);
+    if (normalized) return normalized;
     return tr("instances.not_detected", "未检测");
   }
 

@@ -9,6 +9,15 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [Unreleased]
 
+## [2.32.2] - 2026-12-03
+
+Patch release (patch +1, no new features): CPU model display gains data normalization and precise A1 shape matching (the must-fix items from ChatGPT's review of v2.32.1).
+
+- **CPU model display gains normalize cleanup**: `cpuModelLabel()` now runs through `normalizeCpuModel()` first — non-strings, empty strings, whitespace-only strings, and (case-insensitive) "Unknown", "N/A", "None", "null", "undefined", "not detected", "未检测" all fall back to not detected instead of being displayed as dirty data; measured models (7742, 7J13, etc.) pass through unchanged. No strict whitelist (Oracle may add new CPU models later).
+- **Precise A1 shape matching**: `isA1Shape()` only matches `VM.STANDARD.A1` (followed by "." or end of string) and the bare "A1"; a shape that merely contains "A1" as a substring (e.g. XA1) is no longer misclassified as A1. The A1 display text is unchanged, still "A1配额内免费" (a deliberate product decision).
+- **CPU cache verified, no change needed**: the cache is keyed by instance OCID; a failed SSH detection does not overwrite an existing valid cached model (writes happen only on successful detection); a corrupt cache file falls back safely to empty (treated as unmeasured). All three already hold, so no cache code is touched in this release.
+- **Tests extended**: new `test_normalize_cpu_model_and_a1_shape` covers E2+null/empty/whitespace/Unknown/N/A → not detected, measured 7742/7J13 shown as-is, a real A1 still showing the free-tier label, and XA1 not counting as A1; card, detail and refresh all share `cpuModelLabel()`, and a global grep confirms there is no second hardcoded 7J13 display path.
+
 ## [2.32.1] - 2026-12-03
 
 Patch release (patch +1, no new features): instance-card CPU model is no longer guessed.

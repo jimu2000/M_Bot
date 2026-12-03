@@ -832,6 +832,108 @@ class TestNormKeepsCpuModel(unittest.TestCase):
         self.assertIn("未检测", grid)
         self.assertEqual(op_value(run, "errors"), [])
 
+    def test_normalize_cpu_model_and_a1_shape(self):
+        # normalizeCpuModel：实测型号原样显示；脏数据（null/空串/空白/
+        # Unknown/N/A）一律显示“未检测”。isA1Shape：只有真正的 A1
+        # 形状（VM.STANDARD.A1 或裸 "A1"）才显示免费额度标签，形状里
+        # 只是含有 "A1" 子串（如 XA1）不算 A1。每个实例都带 osVersion，
+        # 这样“未检测”只来自 CPU 型号那一行（系统版本那行缺值时也
+        # 会显示“未检测”，会干扰计数）。
+        fetch = {
+            "GET /api/profiles": PROFILES,
+            "GET /api/instances": {"instances": [
+                {"id": "ocid1.instance.oc1..test7742",
+                 "name": "T-7742", "shape": "VM.Standard.E2.1.Micro",
+                 "state": "RUNNING", "ocpus": 1, "memoryInGBs": 1,
+                 "publicIp": "203.0.113.11", "osVersion": "Debian 13",
+                 "timeCreated": "2026-11-28T00:00:00.000Z",
+                 "cpuModel": "AMD EPYC 7742"},
+                {"id": "ocid1.instance.oc1..test7j13",
+                 "name": "T-7J13", "shape": "VM.Standard.E2.1.Micro",
+                 "state": "RUNNING", "ocpus": 1, "memoryInGBs": 1,
+                 "publicIp": "203.0.113.12", "osVersion": "Debian 13",
+                 "timeCreated": "2026-11-28T00:00:00.000Z",
+                 "cpuModel": "AMD EPYC 7J13"},
+                {"id": "ocid1.instance.oc1..testnull",
+                 "name": "T-NULL", "shape": "VM.Standard.E2.1.Micro",
+                 "state": "STOPPED", "ocpus": 1, "memoryInGBs": 1,
+                 "publicIp": None, "osVersion": "Debian 13",
+                 "timeCreated": "2026-11-28T01:00:00.000Z",
+                 "cpuModel": None},
+                {"id": "ocid1.instance.oc1..testempty",
+                 "name": "T-EMPTY", "shape": "VM.Standard.E2.1.Micro",
+                 "state": "STOPPED", "ocpus": 1, "memoryInGBs": 1,
+                 "publicIp": None, "osVersion": "Debian 13",
+                 "timeCreated": "2026-11-28T01:00:00.000Z",
+                 "cpuModel": ""},
+                {"id": "ocid1.instance.oc1..testspace",
+                 "name": "T-SPACE", "shape": "VM.Standard.E2.1.Micro",
+                 "state": "STOPPED", "ocpus": 1, "memoryInGBs": 1,
+                 "publicIp": None, "osVersion": "Debian 13",
+                 "timeCreated": "2026-11-28T01:00:00.000Z",
+                 "cpuModel": " "},
+                {"id": "ocid1.instance.oc1..testunknown",
+                 "name": "T-UNKNOWN", "shape": "VM.Standard.E2.1.Micro",
+                 "state": "STOPPED", "ocpus": 1, "memoryInGBs": 1,
+                 "publicIp": None, "osVersion": "Debian 13",
+                 "timeCreated": "2026-11-28T01:00:00.000Z",
+                 "cpuModel": "Unknown"},
+                {"id": "ocid1.instance.oc1..testna",
+                 "name": "T-NA", "shape": "VM.Standard.E2.1.Micro",
+                 "state": "STOPPED", "ocpus": 1, "memoryInGBs": 1,
+                 "publicIp": None, "osVersion": "Debian 13",
+                 "timeCreated": "2026-11-28T01:00:00.000Z",
+                 "cpuModel": "N/A"},
+                {"id": "ocid1.instance.oc1..testa1",
+                 "name": "T-A1", "shape": "VM.Standard.A1.Flex",
+                 "state": "STOPPED", "ocpus": 1, "memoryInGBs": 6,
+                 "publicIp": None, "osVersion": "Debian 13",
+                 "timeCreated": "2026-11-28T02:00:00.000Z"},
+                {"id": "ocid1.instance.oc1..testxa1",
+                 "name": "T-XA1", "shape": "VM.Standard.XA1.Flex",
+                 "state": "STOPPED", "ocpus": 1, "memoryInGBs": 1,
+                 "publicIp": None, "osVersion": "Debian 13",
+                 "timeCreated": "2026-11-28T03:00:00.000Z"},
+            ]},
+            "GET /api/volumes": {"volumes": []},
+        }
+        run = run_scenario({
+            "page": "instances",
+            "fetch": fetch,
+            "steps": [{"op": "domContentLoaded"},
+                      {"op": "wait", "ms": 100},
+                      {"op": "read", "id": "instance-grid",
+                       "prop": "innerHTML"},
+                      {"op": "errors"}],
+        })
+        grid = op_value(run, "read")
+        # Count CPU labels via the data-cpu-model="1" marker, not a plain
+        # "未检测" count: the card's OS row also shows 未检测 for every
+        # instance (norm() does not pass osVersion through — a separate,
+        # out-of-scope display bug), so a plain count mixes the two rows.
+        # 用 data-cpu-model="1" 定位只数 CPU 型号那一行：卡片的系统版本
+        # 那行也会显示“未检测”（norm() 没把 osVersion 传过去，是另外
+        # 一个不在本次范围的显示问题），直接数“未检测”会把两行混在一起。
+        # Real measured models pass through unchanged. 实测型号原样显示。
+        self.assertEqual(
+            grid.count('data-cpu-model="1">AMD EPYC 7742</span>'), 1)
+        # The only 7J13 in the grid is the truly measured one; no
+        # unmeasured instance gets a guessed 7J13. 唯一的 7J13 是实测
+        # 的那台，未检测的实例绝不猜成 7J13。
+        self.assertEqual(
+            grid.count('data-cpu-model="1">AMD EPYC 7J13</span>'), 1)
+        self.assertEqual(grid.count("AMD EPYC 7J13"), 1)
+        # Dirty/missing models (null/""/" "/Unknown/N/A) plus the
+        # non-A1 XA1 shape all show 未检测. 脏数据与未检测、以及非 A1
+        # 的 XA1 形状，一律显示“未检测”。
+        self.assertEqual(
+            grid.count('data-cpu-model="1">未检测</span>'), 6)
+        # Only the real A1 shape gets the free-tier label. 只有真 A1
+        # 才显示免费额度标签。
+        self.assertEqual(
+            grid.count('data-cpu-model="1">A1配额内免费</span>'), 1)
+        self.assertEqual(op_value(run, "errors"), [])
+
 
 class TestTerminalCloseButton(unittest.TestCase):
     """终端页“关闭此SSH窗口”：关当前会话并离开终端页；没有会话时也要离开。"""
