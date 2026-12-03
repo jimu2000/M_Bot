@@ -24,7 +24,7 @@
   var bootswapSelected = null;
   var bootBackupDelTarget = null;
   var detailLoadSeq = 0;  // Detail-load sequence: guards against out-of-order responses when the user opens another instance's detail while one is still loading. 详情加载序号：用户快速连点两个实例时，旧请求的回包不再覆盖新弹窗。
-  // S2（2026-01-06 审计）：详情/卡片不再持有明文密码——GET 密码接口只返回
+  // S2（2026-11-29 审计）：详情/卡片不再持有明文密码——GET 密码接口只返回
   // has_root_password 布尔；密码只在创建当次显示一次，之后靠服务端凭据库直连。
   var cardPasswords = {};  // Has-root-password by instance id (true = saved, null = none saved, absent = not yet fetched). 卡片密码是否已存（true = 已存，null = 未存，没有这项 = 还没查）。密码明文绝不进前端内存。
   var pwEditing = {};  // Card password edit mode by instance id (true while the cell shows an input instead of ••••••••/未保存). 卡片密码编辑态（true 时格子显示输入框而不是 ••••••••/未保存）。
@@ -88,7 +88,7 @@
     return shape;
   }
 
-  // CPU model display: A1 always shows the free-tier label (the chip is Ampere Altra on every A1, so the quota note is what matters); E2 shows the detected model, and falls back to the full "AMD EPYC 7J13" (M_Bot only keeps 7J13 E2s, so a bare "AMD" never appears). Unknown shapes show "未检测". CPU 型号显示：A1 一律显示免费额度标注（A1 的芯片都是 Ampere Altra，重要的是配额信息）；E2 显示检测到的型号，未检测到时回落到完整型号 "AMD EPYC 7J13"（M_Bot 只留 7J13 的 E2，不再出现光秃秃的 "AMD"）。未知形状显示“未检测”。
+  // CPU model display: A1 always shows the free-tier label (the chip is Ampere Altra on every A1, so the quota note is what matters); any other shape shows the measured model, and "未检测" when not yet measured. Never assume a model: an unverified E2 may be 7742/7551 (the grabber keeps unverified machines instead of releasing them), so a hardcoded "AMD EPYC 7J13" fallback would display a wrong model. CPU 型号显示：A1 一律显示免费额度标注（A1 的芯片都是 Ampere Altra，重要的是配额信息）；其他形状显示实测型号，没测到显示“未检测”。绝不假设型号：没验明的 E2 可能是 7742/7551（抢机时查不到型号会暂留而不是释放），写死回落 “AMD EPYC 7J13” 会显示错误的型号。
   function cpuModelLabel(model, shape) {
     var s = shape || "";
     if (s.indexOf("A1") !== -1) {
@@ -97,7 +97,6 @@
         : "A1配额内免费";
     }
     if (model) return model;
-    if (s.indexOf("E2") !== -1) return "AMD EPYC 7J13";
     return tr("instances.not_detected", "未检测");
   }
 

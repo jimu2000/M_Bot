@@ -9,6 +9,12 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [Unreleased]
 
+## [2.32.1] - 2026-12-03
+
+Patch release (patch +1, no new features): instance-card CPU model is no longer guessed.
+
+- **Instance-card CPU model no longer falls back to 7J13**: an unmeasured E2 instance used to show "AMD EPYC 7J13" on its card — a hardcoded assumption, not a measurement. When the grabber cannot verify a CPU it keeps the instance instead of releasing it, so an unverified E2 may be a 7742/7551; one live instance (AMD_2026-12-01) was labelled 7J13 on its card while lscpu over SSH reports 7742. Unmeasured E2 instances now show "未检测" (not detected) and only measured models are displayed; the bot already showed only measured values and needs no change. Tests updated in step: an E2 without a model asserts "未检测" and no 7J13.
+
 ## [2.32.0] - 2026-11-30
 
 Feature-removal release (minor +1): demo mode is removed entirely (the demo site demo.youu.eu.org was taken offline on 2026-11-30, and the demo-mode code is deleted with it), plus the instance card rename.

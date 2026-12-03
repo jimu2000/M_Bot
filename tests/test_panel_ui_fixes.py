@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M_Bot 面板 7 个 UI bug 修复的回归测试（2026-01-05 卸盘救机时浏览器实测发现）。
+"""M_Bot 面板 7 个 UI bug 修复的回归测试（2026-11-28 卸盘救机时浏览器实测发现）。
 
 用 tests/dom_harness.js 跑真实的 i18n.js + app.js + 页面脚本（stub
 DOM / fetch），覆盖 bug 1（停止按钮与状态码文案）、bug 2（详情立即
@@ -50,11 +50,11 @@ INSTANCES = [
     {"id": RUNNING_ID, "display-name": "TEST-AMD-01",
      "shape": "VM.Standard.E2.1.Micro", "lifecycle-state": "RUNNING",
      "shape-config": {"ocpus": 1, "memory-in-gbs": 1},
-     "time-created": "2026-01-05T00:00:00.000Z"},
+     "time-created": "2026-11-28T00:00:00.000Z"},
     {"id": STOPPED_ID, "display-name": "TEST-ARM-01",
      "shape": "VM.Standard.A1.Flex", "lifecycle-state": "STOPPED",
      "shape-config": {"ocpus": 1, "memory-in-gbs": 6},
-     "time-created": "2026-01-05T01:00:00.000Z"},
+     "time-created": "2026-11-28T01:00:00.000Z"},
 ]
 
 # The volume record carries ONLY volumeId (no dual-written id): that is
@@ -69,7 +69,7 @@ VOLUME = {"volumeId": VOLUME_ID, "displayName": "TEST-VOL-01",
 BACKUP = {"backupId": BACKUP_ID, "displayName": "TEST-BACKUP-01",
           "bootVolumeId": VOLUME_ID, "sizeInGBs": 50,
           "lifecycleState": "AVAILABLE", "type": "FULL",
-          "timeCreated": "2026-01-05T04:00:00.000Z"}
+          "timeCreated": "2026-11-28T04:00:00.000Z"}
 
 INSTANCE_DETAIL = {
     "instance": {"id": RUNNING_ID, "display-name": "TEST-AMD-01",
@@ -77,7 +77,7 @@ INSTANCE_DETAIL = {
                  "lifecycle-state": "RUNNING",
                  "shape-config": {"ocpus": 1, "memory-in-gbs": 1},
                  "availability-domain": "AD-1",
-                 "time-created": "2026-01-05T00:00:00.000Z"},
+                 "time-created": "2026-11-28T00:00:00.000Z"},
     "cpu_model": None,
     "public_ip": "203.0.113.10",
     "private_ip": "10.0.0.5",
@@ -260,7 +260,7 @@ class TestDetailRootPassword(unittest.TestCase):
                 {"op": "errors"}]
 
     def test_detail_shows_masked_password_no_copy(self):
-        # S2（2026-01-06 审计）：详情只显示掩码，密码永不进浏览器，
+        # S2（2026-11-29 审计）：详情只显示掩码，密码永不进浏览器，
         # 点击不再复制（无可复制的密码）。
         run = run_scenario({
             "page": "instances",
@@ -360,7 +360,7 @@ class TestCardRootPassword(unittest.TestCase):
         return fetch
 
     def test_card_shows_masked_password_and_edit_button(self):
-        # S2（2026-01-06 审计）：密码只在创建当次显示一次，之后前端只拿
+        # S2（2026-11-29 审计）：密码只在创建当次显示一次，之后前端只拿
         # has_root_password 布尔，不再有复制按钮、密码永不进浏览器。
         run = run_scenario({
             "page": "instances",
@@ -798,21 +798,21 @@ class TestBug7LoadingSpeed(unittest.TestCase):
 
 
 class TestNormKeepsCpuModel(unittest.TestCase):
-    """norm() 必须保留 cpuModel：API 返回真实型号时卡片显示它，而不是 E2 回落的 7J13。"""
+    """norm() 必须保留 cpuModel：API 返回真实型号时卡片显示它；没型号的 E2 显示“未检测”，绝不回落成 7J13（没验明的 E2 可能是 7742/7551，抢机时查不到型号会暂留）。"""
 
-    def test_card_shows_real_model_and_fallback_once(self):
+    def test_card_shows_real_model_and_unknown_when_unmeasured(self):
         fetch = {
             "GET /api/profiles": PROFILES,
             "GET /api/instances": {"instances": [
                 {"id": RUNNING_ID, "name": "TEST-AMD-7551",
                  "shape": "VM.Standard.E2.1.Micro", "state": "RUNNING",
                  "ocpus": 1, "memoryInGBs": 1, "publicIp": "203.0.113.10",
-                 "timeCreated": "2026-01-05T00:00:00.000Z",
+                 "timeCreated": "2026-11-28T00:00:00.000Z",
                  "cpuModel": "AMD EPYC 7551"},
                 {"id": STOPPED_ID, "name": "TEST-AMD-UNKNOWN",
                  "shape": "VM.Standard.E2.1.Micro", "state": "STOPPED",
                  "ocpus": 1, "memoryInGBs": 1, "publicIp": None,
-                 "timeCreated": "2026-01-05T01:00:00.000Z"},
+                 "timeCreated": "2026-11-28T01:00:00.000Z"},
             ]},
             "GET /api/volumes": {"volumes": []},
         }
@@ -827,8 +827,9 @@ class TestNormKeepsCpuModel(unittest.TestCase):
         })
         grid = op_value(run, "read")
         self.assertIn("AMD EPYC 7551", grid)
-        # Only the instance without cpuModel falls back to 7J13. 没型号的那台才回落 7J13。
-        self.assertEqual(grid.count("AMD EPYC 7J13"), 1)
+        # The instance without cpuModel shows 未检测, never a guessed 7J13. 没型号的那台显示“未检测”，绝不猜成 7J13。
+        self.assertEqual(grid.count("AMD EPYC 7J13"), 0)
+        self.assertIn("未检测", grid)
         self.assertEqual(op_value(run, "errors"), [])
 
 
@@ -1120,7 +1121,7 @@ class TestConsoleAutoLogin(unittest.TestCase):
         })
 
     def test_auto_login_disabled_no_root_or_password(self):
-        # S2（2026-01-06 审计）：密码创建后不再发给浏览器，串行控制台
+        # S2（2026-11-29 审计）：密码创建后不再发给浏览器，串行控制台
         # 自动登录已停用；即使已存密码，也只发唤醒回车，不自动输 root/密码。
         fetch = {
             "GET /api/instances/" + RUNNING_ID + "/password": {
@@ -1207,7 +1208,7 @@ class TestProfileRegionSwitch(unittest.TestCase):
         return {"id": inst_id, "name": name, "shape": "VM.Standard.A1.Flex",
                 "state": "RUNNING", "ocpus": 1, "memoryInGBs": 6,
                 "publicIp": "203.0.113.10", "region": region,
-                "timeCreated": "2026-01-05T00:00:00.000Z"}
+                "timeCreated": "2026-11-28T00:00:00.000Z"}
 
     def test_switch_profile_reloads_list(self):
         sj = self._inst("ocid1.instance.oc1..sjtest", "SJ-TEST-01",
