@@ -94,12 +94,12 @@ PLAN_SYNC_INTERVAL_SECONDS = 60
 logger = logging.getLogger(__name__)
 
 
-# ---------------- grab_spec HMAC 验签（S3，2026-01-06 审计） ----------------
+# ---------------- grab_spec HMAC 验签（S3，2026-11-29 审计） ----------------
 # tasks.json 里的 grab_spec 是重启后恢复抢机的唯一依据：它含 root 密码、
 # 镜像/子网 OCID 与抢机参数，任何能写 tasks.json 的一方改了它，面板
 # 重启后就会按篡改后的规格建机。所以写盘时 HMAC-SHA256 签名，启动/
 # 恢复时验签，验签失败拒绝执行并记告警日志，绝不静默执行。
-# L1（2026-01-07 审计修补）：本模块不再维护本地实现，直接复用
+# L1（2026-11-30 审计修补）：本模块不再维护本地实现，直接复用
 # tgbot.task_store 的 sign_grab_spec / verify_grab_spec（同一份
 # 密钥文件 DATA_DIR/.grab_spec_key，0600）；密钥写失败时抛错，
 # 不再退回进程内临时密钥（旧行为会让当次签出的规格重启后验签失败，
@@ -113,7 +113,7 @@ from tgbot.task_store import (
 _GRAB_SPEC_KEY_FILE = ".grab_spec_key"
 
 
-# ---------------- grabber_plans.json HMAC 签名（M9，2026-01-07 审计） ----------------
+# ---------------- grabber_plans.json HMAC 签名（M9，2026-11-30 审计） ----------------
 # grabber_plans.json 是调度器建机的依据：能写它的一方改了 shape /
 # ocpus / subnet，调度器就会按篡改后的规格建机。所以与 tasks.json
 # 的 grab_spec 同款：写盘时 HMAC-SHA256 签名，加载/触发时验签，
@@ -127,7 +127,7 @@ _GRAB_SPEC_KEY_FILE = ".grab_spec_key"
 _PLAN_FILE_VERSION = 1
 _PLAN_SIGNATURE_FIELD = "signature"
 # 无签名旧文件的迁移（L1，v2.29.2 收紧）：只有文件 mtime 早于
-# HMAC 签名功能上线时间（M9，2026-01-07 审计，2026-01-07 00:00 UTC）
+# HMAC 签名功能上线时间（M9，2026-11-30 审计，2026-11-30 00:00 UTC）
 # 的裸 list 才算“签名功能上线前写下的合法旧文件”，首次加载时只
 # 告警一次并自动重签后继续用；上线之后才出现的裸 list 一律按
 # tampered 拒绝——否则能写该文件的一方把信封改写成裸 list 就能让
@@ -136,8 +136,8 @@ _PLAN_SIGNATURE_FIELD = "signature"
 # 降级，不替代签名本身；真正的安全边界仍是 HMAC 签名 + 触发时
 # _validate_plan_runtime 的 shape/范围/OCID 前缀/ssh_keys_file 重校验。
 _LEGACY_PLANS_WARNED = False
-# HMAC 签名功能（M9）上线时刻：2026-01-07 00:00（用户时区 CST，
-# 即 2026-01-06 16:00 UTC）。审计日期按用户时区记；用 UTC 午夜会
+# HMAC 签名功能（M9）上线时刻：2026-11-30 00:00（用户时区 CST，
+# 即 2026-11-29 16:00 UTC）。审计日期按用户时区记；用 UTC 午夜会
 # 把上线当天 CST 白天写下的旧文件也算成“上线后”，切分错误。
 _PLAN_SIGNING_CUTOFF = 1795968000
 
@@ -272,7 +272,7 @@ class TaskRegistry:
         """注册一个任务，返回 ID（如抢机任务 "web-g1"）。初始状态 pending。
 
         label 是显示用的任务说明（如 "E2.1.Micro（新加坡）·
-        AMD_2026-01-01"），任务页用它当第一列，不再直接暴露
+        AMD_2026-11-24"），任务页用它当第一列，不再直接暴露
         grab 这类内部类型；旧任务没有 label 时前端退回 kind。
         """
         with self._lock:
@@ -401,7 +401,7 @@ def _dd_security_payload(user_init_script, ssh_keys_file):
     """DD 后安全加固的传文件清单 + 合并后的初始化脚本。
 
     DD 开时，DD 完成后除了跑用户自己的初始化脚本，还要自动跑安全
-    加固（DD 后执行安全脚本，用户 2026-01-05 定）。安全脚本
+    加固（DD 后执行安全脚本，用户 2026-11-28 定）。安全脚本
     scripts/dd_security.sh 先跑（fail2ban 自动识别 SSH 端口、
     unattended-upgrades、流量看门狗、安全守护、自动升级），再跑用户
     自己的脚本。传文件清单里是安全脚本要用的文件（流量看门狗、
@@ -476,6 +476,43 @@ def _dd_security_payload(user_init_script, ssh_keys_file):
     return files, combined, keys
 
 
+def image_region(image_id):
+    """从镜像 OCID 里解析区域代码。
+
+    ocid1.image.oc1.<region>.<unique> -> <region>（如 us-sanjose-1）。
+    占位符（ocid1.image.oc1..xxxxxxxx）或格式不对时返回 None——
+    调用方不按区域拦（占位符另有校验），只拦能明确解析出的跨区镜像。
+    """
+    if not isinstance(image_id, str):
+        return None
+    parts = image_id.split(".")
+    if (len(parts) >= 4 and parts[0] == "ocid1"
+            and parts[1] == "image" and parts[2] == "oc1"):
+        region = parts[3]
+        return region.lower() if region else None
+    return None
+
+
+def validate_image_region(image_id, region):
+    """镜像区域与任务区域一致性校验（v2.32.3）。
+
+    OCI 镜像是区域性的：新加坡的镜像 OCID 在圣何塞 launch 会报
+    ResourceNotFound（“资源不存在”），抢机白白失败。镜像 OCID 里带
+    的区域与任务区域不一致时抛 ValueError（调用方转 400 / 记失败），
+    文案里点明镜像是哪个区、任务要哪个区。
+    占位符或解析不出的 OCID 不拦（占位符另有校验）。
+    """
+    img_region = image_region(image_id)
+    if img_region is None:
+        return
+    expected = (region or "").lower()
+    if expected and img_region != expected:
+        raise ValueError(
+            f"镜像是 {img_region} 区的，与所选区域 {expected} 不一致："
+            f"请用 {expected} 区的镜像 OCID，或切到 {img_region} 区的"
+            "账号/区域再创建。")
+
+
 def _notify_grab_success(registry, task_id, cli, params, result, notify):
     """抢机成功后的双通道推送（与机器人端 _notify_boot_success 同逻辑）。
 
@@ -522,7 +559,7 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
             shape, ocpus, memory_gb,
             params.get("boot_volume_size_gbs"),
             instances,
-            # S2（2026-01-06 审计）：开机成功通知里绝不带 root 密码明文
+            # S2（2026-11-29 审计）：开机成功通知里绝不带 root 密码明文
             # （Telegram/Bark 都是第三方通道，密码一旦发出即不可收回）。
             # 密码只存服务端凭据库（上面 save_credential），一键 SSH 与
             # DD 登录直接读库，不靠通知回传。
@@ -592,6 +629,39 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
             registry.append_log(task_id, "DD 已开但缺 root 密码或公网 IP，未起 DD 初始化。")
     except Exception as exc:  # noqa: BLE001 - 通知绝不拖垮任务
         registry.append_log(task_id, f"开机成功通知失败：{exc}")
+
+
+def _notify_grab_failure(registry, task_id, params, notify, reason):
+    """抢机失败后的双通道推送（TG + Bark），与成功通知对称（v2.32.3）。
+
+    只在任务标 failed 时发一次（不在每次抢机尝试时发，避免刷屏；
+    CPU 不符释放等中间事件本来就不单独通知）。notify 为空
+    （抢机计划等内部触发）时不通知，与成功通知一致。
+    绝不抛异常，通知失败只记进任务日志，不影响任务本身。
+    """
+    if not notify:
+        return
+    try:
+        token = notify.get("token")
+        chat_id = notify.get("chat_id")
+        label = params.get("display_name") or "?"
+        shape = params.get("shape") or "?"
+        region_label = (notify.get("region_label")
+                        or notify.get("region_code") or "?")
+        profile_label = notify.get("profile_label") or "?"
+        body = (f"实例 {label}（{shape}）\n"
+                f"账号 {profile_label} / {region_label}\n"
+                f"原因：{reason}")
+        outcome = notify_dual(token, chat_id, "❌ 抢机失败", body,
+                              group="m-bot")
+        if outcome.get("errors"):
+            registry.append_log(
+                task_id,
+                "抢机失败通知部分失败：" + "; ".join(outcome["errors"]))
+        else:
+            registry.append_log(task_id, fmt_notify_outcome(outcome))
+    except Exception as exc:  # noqa: BLE001 - 通知绝不拖垮任务
+        registry.append_log(task_id, f"抢机失败通知失败：{exc}")
 
 
 def _run_grabber(registry, task_id, cli, compartment_id, params,
@@ -721,10 +791,13 @@ def _run_grabber(registry, task_id, cli, compartment_id, params,
     except QuotaExceededError as exc:
         registry.set_status(task_id, "failed")
         registry.append_log(task_id, f"配额不足，停止抢机：{exc}")
+        _notify_grab_failure(registry, task_id, params, notify,
+                             f"配额不足：{exc}")
         return
     except Exception as exc:  # noqa: BLE001 - 线程里任何异常都要落到任务状态
         registry.set_status(task_id, "failed")
         registry.append_log(task_id, f"抢机失败：{exc}")
+        _notify_grab_failure(registry, task_id, params, notify, str(exc))
         return
     # Check the cancel flag once more after run() returns normally (a grab cancelled at the exact moment of success does not count as success). run() 正常返回后也检查一次取消标志（抢到瞬间被取消时不算成功）。
     stop_event = registry.stop_event(task_id)
@@ -767,7 +840,14 @@ def start_grab_task(registry, cli, compartment_id, params,
     供触发去重时识别同一计划的在跑任务；为空时不加前缀）。
     notify：双通道通知信息（见 _notify_grab_success），抢机成功后发
     开机成功通知；为 None 时不通知（抢机计划等内部触发不传）。
+    失败时同样双通道通知一次（见 _notify_grab_failure）。
     """
+    # v2.32.3：镜像区域与任务区域一致性校验（镜像是区域性的，跨区
+    # 镜像 launch 会报 ResourceNotFound）。cli.region 即任务区域；
+    # 不通过抛 ValueError（网页创建转 400，计划触发记日志不启动）。
+    # 这里是网页创建与计划触发共用的入口，守住它两边都拦得住。
+    validate_image_region(params.get("image_id"),
+                          getattr(cli, "region", None))
     detail = (f"抢机：{params.get('display_name', '?')}"
               f"（{params.get('shape', '?')}）")
     if detail_prefix:
@@ -1085,7 +1165,7 @@ def validate_cron(expr):
     （带 APScheduler 的原始报错原因）。
     APScheduler 未安装时直接抛 ValueError 提示安装依赖。
 
-    间隔下限（2026-01-06 审计）：两次触发间隔 < 5 分钟直接拒绝。
+    间隔下限（2026-11-29 审计）：两次触发间隔 < 5 分钟直接拒绝。
     每分钟抢机等于对 OCI 做高频轮询，既容易撞上 OCI 限流，也会让
     误配的计划在后台不停建机；5 分钟是抢机场景的合理下限。
     """
@@ -1169,7 +1249,7 @@ class GrabberPlanRegistry:
             if mtime is None or mtime >= _PLAN_SIGNING_CUTOFF:
                 logger.warning(
                     "grabber_plans.json 是无签名的裸 list，且文件修改"
-                    "时间不在签名功能上线（2026-01-07）之前，按篡改"
+                    "时间不在签名功能上线（2026-11-30）之前，按篡改"
                     "处理，已拒绝加载全部计划。")
                 return [], "tampered"
             plans = [p for p in data if isinstance(p, dict)]
@@ -1338,7 +1418,7 @@ def _plan_grab_params(plan):
 
 
 def _validate_plan_runtime(plan, profile, params):
-    """计划触发时的重校验（S3，2026-01-06 审计；M9，2026-01-07 审计）：
+    """计划触发时的重校验（S3，2026-11-29 审计；M9，2026-11-30 审计）：
 
       - profile 必须属于已配置账号（config.PROFILES）；
       - image_id / subnet_id 必须是非占位符的有效 OCID 形状
@@ -1367,6 +1447,10 @@ def _validate_plan_runtime(plan, profile, params):
         if value.endswith("xxxxxxxx") or "xxxxxxxx" in value:
             raise ValueError(
                 f"抢机计划的 {field} 还是部署占位符，未配置真实值")
+    # v2.32.3：镜像区域与任务区域一致性校验（镜像是区域性的，跨区
+    # 镜像 launch 会报 ResourceNotFound）。计划的区域取 profile 的主区。
+    validate_image_region(params.get("image_id"),
+                          config.get_profile_config(profile)["region"])
     if plan.get("shape") not in PLAN_SHAPES:
         raise ValueError(
             f"抢机计划的 shape 无效：{plan.get('shape')!r}"

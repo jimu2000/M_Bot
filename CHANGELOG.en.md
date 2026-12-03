@@ -9,6 +9,14 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [Unreleased]
 
+## [2.32.3] - 2026-12-03
+
+Patch release (patch +1, no new features): grab image-region validation and grab-failure notification.
+
+- **Grab image-region validation**: OCI images are regional — the web grab tasks web-g22/g23/g24 (San Jose, AMD_2026-12-03) used a Singapore image OCID, so launch failed with ResourceNotFound ("resource does not exist") three times. Task creation now validates that the region embedded in the image OCID matches the task region and rejects a mismatch outright (HTTP 400 on the web, naming both the image's region and the task's region) instead of failing at launch. Guarded at the shared entry `start_grab_task` (covers web creation and plan triggers), the web create endpoint (`/api/create`, rejected at submit time), and plan-trigger validation (`_validate_plan_runtime`); placeholders and unparseable OCIDs are not blocked by this check (placeholders have their own validation).
+- **Grab-failure dual-channel notification**: previously only grab success sent Telegram + Bark, so failures were silent (the three failed web-g22/23/24 tasks were only visible on the panel). A task marked failed now sends one dual-channel notification (task name, shape, account/region, failure reason), symmetric with the success notification; exactly one per failed task (not per grab attempt), and quota-exhaustion failures notify too; no notification when notify is empty (plan-triggered and other internal grabs); a notification failure is only logged and never breaks the task.
+- **Tests extended**: new `test_grab_image_region.py` (image-region parsing, Singapore image + San Jose task rejected with both regions named, matching region passes, placeholders not blocked, `start_grab_task` refusing to create a task for a cross-region image) and `TestNotifyGrabFailure` (failure notification sent once with task name and reason, nothing sent without notify, quota failure notifies, notification failure does not break the task).
+
 ## [2.32.2] - 2026-12-03
 
 Patch release (patch +1, no new features): CPU model display gains data normalization and precise A1 shape matching (the must-fix items from ChatGPT's review of v2.32.1).

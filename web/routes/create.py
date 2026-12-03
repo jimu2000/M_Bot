@@ -54,7 +54,8 @@ from web.deps import (
     resolve_profile,
     require_privileged_profile,
 )
-from web.tasks import PLAN_DEFAULTS, TASKS, start_grab_task
+from web.tasks import (PLAN_DEFAULTS, TASKS, start_grab_task,
+                       validate_image_region)
 
 router = APIRouter()
 
@@ -299,7 +300,7 @@ def create_instance(body: CreateBody,
                                                  body.memory_gb)
         if cap_error:
             return error_response(cap_error, status_code=400)
-    # 低权账号守卫（2026-01-06 审计新增约束）：只读 / Bot API 账号
+    # 低权账号守卫（2026-11-29 审计新增约束）：只读 / Bot API 账号
     # 没有创建实例的权限，直接 403 中文报错，不等 OCI 报错再转述；
     # iam_admin 不拦（计算权限由 OCI Policy 另定，OCI 调用失败时走脱敏错误）。
     try:
@@ -322,6 +323,14 @@ def create_instance(body: CreateBody,
         if not ok:
             return error_response(f"配额预检不通过：{reason}", status_code=400)
         image_id = resolve_image_id(body.image_id)
+        # Image region vs task region check (v2.32.3): OCI images are
+        # regional — a Singapore image OCID launched in San Jose fails
+        # with ResourceNotFound. Same idea as the AD check above:
+        # reject at submit time instead of failing the grab.
+        # 镜像区域与任务区域一致性校验（v2.32.3）：OCI 镜像是区域性的，
+        # 新加坡镜像在圣何塞 launch 会报 ResourceNotFound；与可用域
+        # 校验同理，提交前拦住（start_grab_task 里还有同一道关）。
+        validate_image_region(image_id, region)
         # Image arch vs shape pre-check: the placeholder's arch comes from its suffix (no OCI call); a real OCID is looked up via image get and inferred from its display name. 镜像架构与形状事前校验：占位符的架构取自后缀（不调 OCI），真实 OCID 查 image get 从显示名推断。
         placeholder_arch = None
         for suffix, arch in _IMAGE_PLACEHOLDER_SUFFIX.items():
@@ -382,7 +391,7 @@ def create_instance(body: CreateBody,
         return error_response(str(exc), status_code=400)
     except OCIError as exc:
         return oci_error_response(exc)
-    # The root password is returned with the response once (shown once in the frontend modal); the server also keeps it in the per-instance credential store for later SSH / DD logins (tgbot/instance_credentials.py). It is NEVER sent in the boot-success Telegram/Bark notification (2026-01-06 audit S2) and NEVER returned again by any later API (GET /api/instances/{id}/password only reports has_root_password). root 密码随响应返回一次（前端弹窗展示一次，并注明只显示一次）；服务端还会把它按实例存进凭据库，供之后 SSH / DD 登录用。开机成功通知（Telegram/Bark）里不再带密码（2026-01-06 审计 S2），之后任何接口也不再返回它（GET 密码接口只返回是否已保存）。
+    # The root password is returned with the response once (shown once in the frontend modal); the server also keeps it in the per-instance credential store for later SSH / DD logins (tgbot/instance_credentials.py). It is NEVER sent in the boot-success Telegram/Bark notification (2026-11-29 audit S2) and NEVER returned again by any later API (GET /api/instances/{id}/password only reports has_root_password). root 密码随响应返回一次（前端弹窗展示一次，并注明只显示一次）；服务端还会把它按实例存进凭据库，供之后 SSH / DD 登录用。开机成功通知（Telegram/Bark）里不再带密码（2026-11-29 审计 S2），之后任何接口也不再返回它（GET 密码接口只返回是否已保存）。
     return {"ok": True, "task_id": task_id,
             "root_password": root_password,
             "one_time": True,

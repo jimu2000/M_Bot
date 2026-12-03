@@ -124,5 +124,122 @@ class TestNotifyGrabSuccess(unittest.TestCase):
                             for line in logs))
 
 
+class TestNotifyGrabFailure(unittest.TestCase):
+    """抢机失败通知（v2.32.3）：任务标 failed 时双通道推送一次。
+
+    以前只有成功才通知，web-g22/g23/g24 三次失败全静默，用户只
+    能自己去面板看。失败通知与成功通知对称：TG + Bark，含任务名与
+    失败原因；每个失败任务只发一次（不在每次抢机尝试时发）。
+    """
+
+    def setUp(self):
+        self._cred_tmp = tempfile.TemporaryDirectory()
+        self._cred_patch = patch(
+            "tgbot.instance_credentials.CREDENTIALS_FILE",
+            os.path.join(self._cred_tmp.name,
+                         "instance_credentials.json"))
+        self._cred_patch.start()
+        self.addCleanup(self._cred_patch.stop)
+        self.addCleanup(self._cred_tmp.cleanup)
+        self.params = {"display_name": "AMD_2026-12-03",
+                       "shape": "VM.Standard.E2.1.Micro",
+                       "availability_domain": "amiO:US-SANJOSE-1-AD-1",
+                       "image_id": "ocid1.image.oc1.us-sanjose-1.aaa",
+                       "subnet_id": "ocid1.subnet.oc1.us-sanjose-1.aaa",
+                       "ocpus": 1, "memory_gb": 1,
+                       "target_cpu": "7J13",
+                       "ssh_keys_file": "/tmp/user_keys.pub"}
+        self.notify = {"token": "T", "chat_id": 654321,
+                       "profile_label": "圣何塞", "region_label": "圣何塞",
+                       "region_code": "us-sanjose-1"}
+        self.registry = MagicMock()
+        self.registry.tasks_file = None
+        self.stop_event = MagicMock()
+        self.stop_event.is_set.return_value = False
+        self.registry.stop_event.return_value = self.stop_event
+
+    def _combined_keys(self, guard_included=True):
+        from tgbot.cpu_policy import BootKeys
+        cm = MagicMock()
+        cm.return_value.__enter__.return_value = BootKeys(
+            path="/tmp/combined.pub", guard_included=guard_included)
+        return cm
+
+    def _run_failing(self, error, notify=None):
+        """Grabber.run() 抛错，跑完 _run_grabber，返回 notify_dual mock。"""
+        fake = MagicMock()
+        fake.run.side_effect = error
+        with patch.object(web_tasks, "Grabber",
+                          return_value=fake), \
+                patch.object(web_tasks, "combined_boot_keys",
+                             self._combined_keys(True)), \
+                patch.object(web_tasks, "get_allowed_cpu_models",
+                             return_value=["7J13"]), \
+                patch.object(web_tasks, "make_cpu_check_hook",
+                             return_value=MagicMock()), \
+                patch.object(web_tasks, "notify_dual",
+                             return_value={"telegram": True, "bark": True,
+                                           "errors": []}) as mock_dual:
+            web_tasks._run_grabber(self.registry, "t1", MagicMock(),
+                                   "comp", self.params,
+                                   notify=notify)
+        return mock_dual
+
+    def test_failed_grab_notifies_once_with_label_and_reason(self):
+        # ResourceNotFound 式失败（web-g22/23/24 的报错）：任务标 failed，
+        # 双通道通知发一次，标题与正文含任务名与失败原因。
+        reason = ("oci compute instance launch... 失败：资源不存在。")
+        mock_dual = self._run_failing(RuntimeError(reason),
+                                      notify=self.notify)
+        self.registry.set_status.assert_any_call("t1", "failed")
+        mock_dual.assert_called_once()
+        args = mock_dual.call_args[0]
+        self.assertEqual(args[0], "T")
+        self.assertEqual(args[1], 654321)
+        self.assertEqual(args[2], "❌ 抢机失败")
+        self.assertIn("AMD_2026-12-03", args[3])
+        self.assertIn("资源不存在", args[3])
+        logs = [c.args[1] for c in self.registry.append_log.call_args_list]
+        self.assertTrue(any("通知：Telegram 已发送，Bark 已发送" in line
+                            for line in logs))
+
+    def test_failed_grab_without_notify_sends_nothing(self):
+        # notify 为空（抢机计划等内部触发）：不通知，与成功通知一致。
+        mock_dual = self._run_failing(RuntimeError("boom"), notify=None)
+        mock_dual.assert_not_called()
+        self.registry.set_status.assert_any_call("t1", "failed")
+
+    def test_quota_failure_notifies_with_quota_reason(self):
+        # 配额不足失败：同样通知一次，原因写明配额不足。
+        from oci.client import QuotaExceededError
+        mock_dual = self._run_failing(
+            QuotaExceededError("LimitExceeded"), notify=self.notify)
+        self.registry.set_status.assert_any_call("t1", "failed")
+        mock_dual.assert_called_once()
+        body = mock_dual.call_args[0][3]
+        self.assertIn("配额不足", body)
+
+    def test_notify_failure_does_not_break_task(self):
+        # 通知本身抛错：只记日志，任务仍标 failed，不崩线程。
+        fake = MagicMock()
+        fake.run.side_effect = RuntimeError("boom")
+        with patch.object(web_tasks, "Grabber",
+                          return_value=fake), \
+                patch.object(web_tasks, "combined_boot_keys",
+                             self._combined_keys(True)), \
+                patch.object(web_tasks, "get_allowed_cpu_models",
+                             return_value=["7J13"]), \
+                patch.object(web_tasks, "make_cpu_check_hook",
+                             return_value=MagicMock()), \
+                patch.object(web_tasks, "notify_dual",
+                             side_effect=RuntimeError("tg down")):
+            web_tasks._run_grabber(self.registry, "t1", MagicMock(),
+                                   "comp", self.params,
+                                   notify=self.notify)
+        self.registry.set_status.assert_any_call("t1", "failed")
+        logs = [c.args[1] for c in self.registry.append_log.call_args_list]
+        self.assertTrue(any("抢机失败通知失败" in line for line in logs))
+
+
 if __name__ == "__main__":
     unittest.main()
