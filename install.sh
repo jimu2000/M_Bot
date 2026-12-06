@@ -120,14 +120,14 @@ SELFSIGN_DIR="/etc/nginx/ssl/mbot-selfsigned"
 # lego (ACME client for IP certs and Cloudflare DNS-01; single-file Go binary from GitHub releases, supports --profile shortlived and IP certs). lego（ACME 客户端，IP 证书与 Cloudflare DNS-01 用；单文件 Go 二进制，从 GitHub releases 下，支持 --profile shortlived 与 IP 证书）。
 # Version pinned: verify a new version's CLI has not changed on a test machine before upgrading. 版本钉死：升级前先在测试机上验过新版的命令行没变。
 LEGO_VERSION="v5.7.0"
-# lego v5.7.0 official SHA256 (lego_*_linux_*.tar.gz, from the GitHub release checksums, verified 2026-01-06; verify the hash before extracting, abort to self-signed on mismatch). lego v5.7.0 官方 SHA256（GitHub release 的 checksums，2026-01-06 已核对；解压前先验 hash，不符中止并回落自签证书）。
+# lego v5.7.0 official SHA256 (lego_*_linux_*.tar.gz, from the GitHub release checksums, verified 2026-11-29; verify the hash before extracting, abort to self-signed on mismatch). lego v5.7.0 官方 SHA256（GitHub release 的 checksums，2026-11-29 已核对；解压前先验 hash，不符中止并回落自签证书）。
 LEGO_SHA256_AMD64="ffc7f0d75810a70affffb10fc20a8db4d6dd4917f8f88cda9b54fb08c82a1967"
 LEGO_SHA256_ARM64="e160829c92883a198adefc055b317b2200f5e11cd2ab8ec3e44aa9d6e12c9186"
-# nginx.org signing key fingerprints (all three keys in nginx_signing.key, verified with gpg 2026-01-06; abort the repo setup if none matches). nginx.org 签名密钥指纹（nginx_signing.key 里的三把，2026-01-06 已用 gpg 核对；无一匹配时中止加仓库）。
+# nginx.org signing key fingerprints (all three keys in nginx_signing.key, verified with gpg 2026-11-29; abort the repo setup if none matches). nginx.org 签名密钥指纹（nginx_signing.key 里的三把，2026-11-29 已用 gpg 核对；无一匹配时中止加仓库）。
 NGINX_KEY_FINGERPRINTS="573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 8540A6F18833A80E9C1653A42FD21310B49F6B46 9E9BE90EACBCDE69FE9B204CBCDCD8A38D88A2B3"
 # Pinned release: install / upgrade / auto-upgrade only ever check out this published tag (and, when set, this exact commit); verification failure aborts. 钉死版本：安装 / 升级 / 自动升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个 commit）；校验失败中止。
-# MBOT_PINNED_COMMIT is the real commit of the v2.29.1 tag (main head 65a64c3c4f68398174e75f7ed637c04b5aa175ac, verified via git ls-remote 2026-01-07; H-01): a moved tag can no longer pass verification (verify_pinned_head requires tag == pinned commit). MBOT_PINNED_COMMIT 已填 v2.29.1 tag 的真实 commit（main head 65a64c3c，2026-01-07 經 git ls-remote 核对；H-01），移动过的 tag 通不过。
-# NOTE (H-01): TAG and COMMIT moved together to v2.29.1 on 2026-01-07 (v2.29.1 tag cut on GitHub, verified via git ls-remote pointing at 65a64c3c4f68398174e75f7ed637c04b5aa175ac). Never move one without the other. 注意（H-01）：2026-01-07 TAG 与 COMMIT 已一起挪到 v2.29.1（v2.29.1 tag 已在 GitHub 建好，git ls-remote 核对指向 65a64c3c）；TAG 与 COMMIT 必须一起改，绝不能只改一个。
+# MBOT_PINNED_COMMIT is the real commit of the v2.29.1 tag (main head 65a64c3c4f68398174e75f7ed637c04b5aa175ac, verified via git ls-remote 2026-11-30; H-01): a moved tag can no longer pass verification (verify_pinned_head requires tag == pinned commit). MBOT_PINNED_COMMIT 已填 v2.29.1 tag 的真实 commit（main head 65a64c3c，2026-11-30 經 git ls-remote 核对；H-01），移动过的 tag 通不过。
+# NOTE (H-01): TAG and COMMIT moved together to v2.29.1 on 2026-11-30 (v2.29.1 tag cut on GitHub, verified via git ls-remote pointing at 65a64c3c4f68398174e75f7ed637c04b5aa175ac). Never move one without the other. 注意（H-01）：2026-11-30 TAG 与 COMMIT 已一起挪到 v2.29.1（v2.29.1 tag 已在 GitHub 建好，git ls-remote 核对指向 65a64c3c）；TAG 与 COMMIT 必须一起改，绝不能只改一个。
 # GPG signature verification of tags is follow-up (tags are not signed yet, no GPG key infrastructure in the repo); verify_pinned_head does a best-effort `git tag -v` and warns when the tag is unsigned, but does not yet fail on it. GPG 签名校验列为后续（tag 尚未签名，仓库暂无 GPG 密钥基础设施）；verify_pinned_head 会尽力跑 `git tag -v`，tag 未签名时只告警、暂不因此失败。
 MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.1}"
 MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-65a64c3c4f68398174e75f7ed637c04b5aa175ac}"
@@ -789,7 +789,7 @@ EnvironmentFile=${ENV_FILE}
 # The panel and bot both read/write the env file through web/config.py's ENV_FILE (which defaults to the install dir); the installer env lives at $INSTALL_DIR/.mbot.env and must be pointed at explicitly, or account add/remove writes land in a stray file. 面板与机器人读写 env 文件都走 web/config.py 的 ENV_FILE（它默认指向安装目录）；安装版 env 在 $INSTALL_DIR/.mbot.env，必须显式指过去，否则删账号 env_removed:false、加账号写进 stray 文件。
 Environment="MBOT_WEB_ENV_FILE=${ENV_FILE}"
 Environment="MBOT_CONFIG_FILE=${CONFIG_FILE}"
-ExecStart=${VENV_DIR}/bin/uvicorn web.app:app --host 127.0.0.1 --port ${INTERNAL_PORT}
+ExecStart=${INSTALL_DIR}/scripts/mbot-web-start.sh ${INTERNAL_PORT}
 Restart=always
 RestartSec=5
 StandardOutput=journal
@@ -857,12 +857,12 @@ EOF
 # deliberately NOT duplicated here: the app itself sets them
 # (web/app.py _security_headers, DENY + nosniff + no-referrer). Adding
 # them in nginx too made one response carry both DENY and SAMEORIGIN
-# (conflicting) and nosniff twice (Sentinel recon 2026-01-07). nginx
+# (conflicting) and nosniff twice (Sentinel recon 2026-11-30). nginx
 # only adds the two headers the app does not set (HSTS, Permissions-Policy).
 # 注意：X-Frame-Options / X-Content-Type-Options / Referrer-Policy
 # 故意不在这里重复加——应用层自己会设（web/app.py _security_headers，
 # DENY + nosniff + no-referrer）。nginx 再加一次会让同一响应同时带
-# DENY 与 SAMEORIGIN（冲突）以及重复的 nosniff（2026-01-07 哨兵侦察）。
+# DENY 与 SAMEORIGIN（冲突）以及重复的 nosniff（2026-11-30 哨兵侦察）。
 # nginx 只补应用层不设的两项（HSTS、Permissions-Policy）。
 NGINX_SECURITY_HEADERS='    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
     add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;'
@@ -877,7 +877,7 @@ NGINX_HTTP_MAPS='    # map 哈希桶：正则较长，默认 64 字节桶会溢�
     # copied into X-Forwarded-For / X-Real-IP (the old map here did exactly
     # that, and the app then trusted the forged first XFF entry). The
     # ranges below are the published Cloudflare edge ranges
-    # (https://www.cloudflare.com/ips-v4 and /ips-v6, verified 2026-01-07;
+    # (https://www.cloudflare.com/ips-v4 and /ips-v6, verified 2026-11-30;
     # they change very rarely): behind CF, $remote_addr becomes the real
     # client IP; on a direct connection $remote_addr stays the direct peer
     # (production is DNS-only, no CF proxy in front). The proxy locations
@@ -1887,7 +1887,7 @@ _firewall_iptables() {
 }
 
 # ---------- 网络优化（TCP 缓冲 + BBR） ----------
-# 2026-01-04 实测：跨太平洋 166ms 延迟下单流只有 120–140 Mbps，根因是 TCP 窗口太小
+# 2026-11-27 实测：跨太平洋 166ms 延迟下单流只有 120–140 Mbps，根因是 TCP 窗口太小
 # （跑满 1Gbps 需约 20MB 窗口，系统默认最大仅约 6MB）。调大缓冲后单流 iperf3 从 141 → 832 Mbps。
 # BBR：有 tcp_bbr 模块时切到 BBR + fq；模块不存在时保持 cubic（缓冲优化仍生效，
 # 实测 BBR 与 cubic + 大缓冲在裸链路上基本相同，约 825 Mbps）。

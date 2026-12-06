@@ -6,7 +6,7 @@ Netboot 向导 / 前置检查 / 控制台连接管理。
 Web 与 Bot 两端共用。所有函数都接受一个 oci.client.OCIClient
 对象作为第一个参数，真实 OCI 调用走 mock 友好的 cli.run()。
 
-ARM 实测结论（2026-01-02，ARM 测试机），本模块按实测写：
+ARM 实测结论（2026-11-25，ARM 测试机），本模块按实测写：
   - 安全恢复（先建后删）通：备份 → 恢复盘 → 原生换盘 → 删旧盘。
   - 无盘实例原地救回没有路：直接启动 409、从镜像建盘无此 API、
     恢复盘/克隆盘 attach 一律 409、无盘时原生换盘 400。
@@ -17,6 +17,7 @@ ARM 实测结论（2026-01-02，ARM 测试机），本模块按实测写：
   - 控制台连接须用 RSA 密钥，ed25519 会被 OCI 拒绝（见 oci/console.py）。
 """
 
+import ipaddress
 import os
 
 from oci.boot_backup import (
@@ -51,22 +52,64 @@ DEFAULT_COMPARTMENT_ID = "ocid1.tenancy.oc1..xxxxxxxx"
 
 PREFLIGHT_ACTIONS = ("start", "restore", "delete_volume", "terminate",
                      "rebuild_from_backup")
-# Netboot guide TFTP nodes: pick the nearest. Your own node goes in the MBOT_TFTP_NODE environment variable (never hard-code a real IP here: this repo is public); without it the example placeholder below is shown. Netboot 向导的 TFTP 节点：就近选择；自己的节点填环境变量 MBOT_TFTP_NODE（不要把真实 IP 写进代码：本仓库是公开的），不填时显示下面的示例占位地址。
-_TFTP_NODE = os.environ.get("MBOT_TFTP_NODE", "").strip()
-NETBOOT_TFTP_NODES = [
-    {"label": "新加坡（自备节点）", "host": _TFTP_NODE or "203.0.113.10"},
-    {"label": "netboot.xyz 官方演示节点", "host": "boot.netboot.xyz"},
-]
+# Netboot guide TFTP nodes (v2.37.0): there is NO default public node.
+# All public TFTP nodes tested on 2026-12-06 timed out on RRQ, and the
+# EFI Shell `tftp` command takes an IP literal, not a hostname, so a
+# domain name can never work as a node address. The list is therefore
+# empty by default; only a node the operator configures themselves via
+# MBOT_TFTP_NODE is used, and only if it is a plain IP literal
+# (IPv4/IPv6) — anything else (hostname, URL, empty) is ignored.
+# Netboot 向导的 TFTP 节点（v2.37.0）：默认没有公共节点。2026-12-06
+# 实测全部公共节点请求超时；且 EFI Shell 的 tftp 命令要的是 IP 地址
+# 不是域名，域名根本下不了。所以默认列表为空；只有部署者自己在
+# MBOT_TFTP_NODE 里填了真实可用的节点 IP 时才用，且只接受 IP 字面量
+#（IPv4/IPv6），域名、URL、空值一律忽略。
+def _parse_tftp_node(raw):
+    """MBOT_TFTP_NODE 只接受 IP 字面量：EFI Shell 的 tftp 命令要的是
+    IP 地址，域名解析不了；返回合法 IP 字符串，否则返回 None。"""
+    host = (raw or "").strip()
+    if not host:
+        return None
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return None
+    return host
+
+
+_TFTP_NODE = _parse_tftp_node(os.environ.get("MBOT_TFTP_NODE", ""))
+NETBOOT_TFTP_NODES = (
+    [{"label": "自备节点", "host": _TFTP_NODE}] if _TFTP_NODE else []
+)
+# netboot.xyz boot files per architecture (EFI Shell `tftp` downloads
+# the file, then run it from the shell). 按架构分的 netboot.xyz 启动
+# 文件（EFI Shell 里 tftp 下载下来，再直接运行该 .efi 文件）。
+NETBOOT_EFI_FILES = {
+    "amd": "netboot.xyz.efi",
+    "arm": "netboot.xyz-arm64.efi",
+}
+# Placeholder for the TFTP node IP inside EFI commands: never hard-code
+# a real node IP here (this repo is public, and there is no working
+# default node). The guide substitutes the configured node, if any.
+# EFI 命令里的 TFTP 节点占位符：不要在这里写死真实节点 IP（仓库公开，
+# 且目前没有可用的默认节点），向导在有配置节点时再替换。
+TFTP_SERVER_PLACEHOLDER = "<TFTP节点IP>"
 # Rescue commands for the EFI Shell (in execution order). EFI Shell 里救机用的命令（按执行顺序）。
 NETBOOT_EFI_COMMANDS = [
     "FS0:",
     "ls",
     "ifconfig -s eth0 dhcp",
     "ping 8.8.8.8",
+    "tftp <TFTP节点IP> netboot.xyz.efi",
+    "netboot.xyz.efi",
+    "tftp <TFTP节点IP> netboot.xyz-arm64.efi",
+    "netboot.xyz-arm64.efi",
 ]
 # netboot.xyz menu guide (the arrow-key steps to walk through after entering the EFI Shell). netboot.xyz 菜单指引（进 EFI Shell 后手动走的方向键步骤）。
 NETBOOT_MENU_STEPS = [
-    "在 EFI Shell 里用 tftp 从 TFTP 节点下载 netboot.xyz 启动文件并执行",
+    "先按上面的 EFI 命令用 tftp 下载对应架构的 netboot.xyz 启动文件并执行"
+    "（AMD：netboot.xyz.efi；ARM：netboot.xyz-arm64.efi），执行后进入"
+    " netboot.xyz 菜单",
     "进入 netboot.xyz 菜单后选 Linux Network Installs",
     "选 Alpine Linux（轻量临时系统，启动快）",
     "进 Alpine 后确认网络通（ping 网关 / ping 8.8.8.8），再跑 DD 脚本重装",
@@ -196,10 +239,10 @@ def plan_diskless_rescue(cli, compartment_id, instance_id):
     name = detail.get("display-name") or instance_id
     # No in-place rescue path exists for a diskless instance: attach of a
     # restored/cloned boot volume is always rejected with 409 and the native
-    # swap API returns 400 without a mounted volume (ARM test 2026-01-02).
+    # swap API returns 400 without a mounted volume (ARM test 2026-11-25).
     # The only way out is to rebuild a new instance from a backup.
     # 无盘实例没有原地救回的路：恢复盘/克隆盘 attach 一律 409，原生换盘
-    # 在无盘时 400（2026-01-02 ARM 实测），唯一出路是从备份新建实例。
+    # 在无盘时 400（2026-11-25 ARM 实测），唯一出路是从备份新建实例。
     if has_boot_volume:
         message = (f"实例「{name}」当前挂着启动盘，不需要无盘救机。"
                    "系统砖了请走 Netboot 向导；要恢复系统请走安全恢复。")
@@ -313,24 +356,94 @@ def total_rescue_orphan_gb(orphans):
 
 # ================= 4. Netboot 救机向导 =================
 
-def netboot_guide(instance_id, region=None, tftp_server=None):
+def _infer_arch(arch=None, shape=None):
+    """从参数或实例形状推断架构：返回 "amd" / "arm" / None。
+
+    shape 含 A1（如 VM.Standard.A1.Flex）是 ARM，其余 E2/E3/E4 等
+    x86 形状是 AMD；推断不出返回 None（向导两条都给，用户二选一）。
+    """
+    value = (arch or "").strip().lower()
+    if value in ("amd", "x86_64", "x86-64", "amd64"):
+        return "amd"
+    if value in ("arm", "arm64", "aarch64"):
+        return "arm"
+    shape_value = (shape or "").strip()
+    if "A1" in shape_value:
+        return "arm"
+    if shape_value.startswith("VM.Standard.E"):
+        return "amd"
+    return None
+
+
+def _efi_commands(arch=None, shape=None, tftp_server=None):
+    """按架构给出 EFI 命令：能推断时只给对应架构的一条 tftp 下载 +
+    执行命令；推断不出时两条都给（调用方另附二选一说明）。
+    有可用 TFTP 节点时把 <TFTP节点IP> 占位符换成真实节点 IP，否则
+    保留占位符。"""
+    resolved = _infer_arch(arch, shape)
+    commands = ["FS0:", "ls", "ifconfig -s eth0 dhcp", "ping 8.8.8.8"]
+    files = ([NETBOOT_EFI_FILES[resolved]] if resolved
+             else [NETBOOT_EFI_FILES["amd"], NETBOOT_EFI_FILES["arm"]])
+    server = tftp_server or TFTP_SERVER_PLACEHOLDER
+    for name in files:
+        commands.append(f"tftp {server} {name}")
+        commands.append(name)
+    return commands
+
+
+def netboot_guide(instance_id, region=None, tftp_server=None,
+                  arch=None, shape=None):
     """Netboot 救机向导（针对“盘在、系统砖了”）。
 
     返回结构化步骤：先决条件 / 控制台连接说明 / EFI 命令 /
     TFTP 节点 / 菜单指引 / DD 步骤。抢 ESC、菜单方向键是手动步骤，
     标记 manual=true；创建控制台连接可自动化（走控制台连接管理）。
+
+    没有可用 TFTP 节点时（默认即如此：公共节点已全部实测超时，
+    默认列表为空）tftp_server 为 None、tftp_available 为 False，
+    tftp_note 写明向导暂不可用、请走 SFTP 或安全恢复；有节点时
+    tftp_available 为 True、tftp_server 为该节点 IP。
+    arch/shape 能推断出架构时 efi_commands 只给对应架构的一条
+    tftp 下载 + 执行命令，推断不出时两条都给并附 efi_arch_note
+    （按架构二选一）。
     """
-    server = tftp_server or NETBOOT_TFTP_NODES[0]["host"]
+    server = _parse_tftp_node(tftp_server)
+    if server is None and NETBOOT_TFTP_NODES:
+        server = NETBOOT_TFTP_NODES[0]["host"]
+    available = server is not None
+    if available:
+        tftp_note = f"TFTP 节点：{server}（TFTP node: {server}）"
+        prerequisites = [
+            "实例当前挂着启动盘（前置检查确认）",
+            "一把 RSA 公钥（串行控制台只接受 RSA，ed25519 会被拒）",
+            f"一个就近的 TFTP 节点（当前节点：{server}）",
+        ]
+    else:
+        tftp_note = ("当前无可用 TFTP 节点，Netboot 向导暂不可用："
+                     "公共节点已全部实测超时，请用 SFTP 下载启动文件"
+                     "或安全恢复（No TFTP node available, the Netboot "
+                     "guide is unavailable for now: all public nodes "
+                     "timed out in testing — use SFTP to fetch the boot "
+                     "files or use safe restore instead.）")
+        prerequisites = [
+            "实例当前挂着启动盘（前置检查确认）",
+            "一把 RSA 公钥（串行控制台只接受 RSA，ed25519 会被拒）",
+            "当前无可用 TFTP 节点：Netboot 向导暂不可用，请用 SFTP "
+            "下载启动文件或走安全恢复",
+        ]
+    resolved_arch = _infer_arch(arch, shape)
+    efi_arch_note = ""
+    if resolved_arch is None:
+        efi_arch_note = ("上面两条 tftp 下载命令按实例架构二选一：AMD 用 "
+                         "netboot.xyz.efi，ARM 用 netboot.xyz-arm64.efi"
+                         "（Choose one by instance architecture: AMD → "
+                         "netboot.xyz.efi, ARM → netboot.xyz-arm64.efi.）")
     return {
         "instance_id": instance_id,
         "region": region,
         "applies_when": "实例有启动盘但系统砖了（无法启动/无法 SSH），"
                         "无盘实例不适用（先走无盘救机）。",
-        "prerequisites": [
-            "实例当前挂着启动盘（前置检查确认）",
-            "一把 RSA 公钥（串行控制台只接受 RSA，ed25519 会被拒）",
-            "一个就近的 TFTP 节点（默认新加坡节点）",
-        ],
+        "prerequisites": prerequisites,
         "console_steps": [
             {"text": "创建串行控制台连接（面板/机器人一键创建，约 11 秒 ACTIVE）",
              "manual": False},
@@ -340,8 +453,11 @@ def netboot_guide(instance_id, region=None, tftp_server=None):
                      "多试几次）", "manual": True},
             {"text": "在启动菜单里选进入 EFI Shell", "manual": True},
         ],
-        "efi_commands": NETBOOT_EFI_COMMANDS,
+        "efi_commands": _efi_commands(arch, shape, server),
+        "efi_arch_note": efi_arch_note,
         "tftp_server": server,
+        "tftp_available": available,
+        "tftp_note": tftp_note,
         "tftp_nodes": NETBOOT_TFTP_NODES,
         "menu_steps": [{"text": step, "manual": True}
                        for step in NETBOOT_MENU_STEPS],

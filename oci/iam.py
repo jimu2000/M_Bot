@@ -706,7 +706,7 @@ def delete_user(cli, user_id, protected_ocids=None, caller_ocid=None,
     不可逆：删除用户会同时删除它的全部 API 密钥与 MFA 设备。
     调用方必须先二次确认，并禁止删除机器人当前正在用的 API 用户。
 
-    删前核实（M1，2026-01-07 审计跟进）：本函数自己做，不再只
+    删前核实（M1，2026-11-30 审计跟进）：本函数自己做，不再只
     靠调用方——
       - tenancy_id 没传时按 profile 解析（get_profile_tenancy_id）；
         两者都没有、解析不到时直接拒绝删除（fail-closed：没有租户
@@ -758,7 +758,7 @@ def list_api_keys(cli, user_id, caller_ocid=None, protected_ocids=None,
     保护账号时可以看。
     第二道校验（P0）：一律先走 authorize_iam_action
     （动作 list_api_keys），Bot API 角色连列表都不许看。
-    M2（2026-01-07 审计跟进）：caller_ocid=None 时直接拒绝
+    M2（2026-11-30 审计跟进）：caller_ocid=None 时直接拒绝
     （PermissionError，记告警），不再跳过全部校验读任意用户的
     Key——其他核心函数对未知调用方 fail-closed，这里是唯一例外，
     现与它们一致。调用方必须传身份（Web / Bot 入口都传）。
@@ -1069,7 +1069,8 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
                                protected_ocids=None):
     """幂等创建专用 Bot IAM 用户、组和策略，并将用户加入该组。
 
-    策略只授予实例族、卷族、虚拟网络族管理权限，与用户提供的脚本一致。
+    策略只授予实例族、卷族、虚拟网络族管理权限（另显式写出安全列表
+    与网络安全组管理，2026-12-06 用户定），与用户提供的脚本一致。
     已存在的策略只补齐缺失语句，不覆盖原有语句。
     保护（P0）：group_name 绝不能是 Administrators——Bot 用户是
     低权用户，绝不能通过这个入口进管理员组（防自我提权）；入口
@@ -1129,7 +1130,14 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
         f"Allow group {group_name} to manage instance-family in tenancy",
         f"Allow group {group_name} to manage volume-family in tenancy",
         f"Allow group {group_name} to manage virtual-network-family in tenancy",
-        # 注意（2026-01-04 用户决定）：这里故意不加
+        # 2026-12-06 用户定：显式加上安全列表与网络安全组管理权限。
+        # 技术上 manage virtual-network-family 已含安全列表/NSG，
+        # 但用户要求明着写出来、有保障。仍不给 manage users /
+        # manage all-resources / manage groups / manage policies
+        # 等任何提权语句（见 FORBIDDEN_LOW_PRIV_STATEMENT_FRAGMENTS）。
+        f"Allow group {group_name} to manage security-lists in tenancy",
+        f"Allow group {group_name} to manage network-security-groups in tenancy",
+        # 注意（2026-11-27 用户决定）：这里故意不加
         # `Allow group <组名> to manage users in tenancy`。
         # manage users 会让 Bot 用户能改别人密码（CreateOrResetUIPassword）、
         # 删用户、管 API Key，属于租户级高权限；Bot 用户只做实例/卷/网络
@@ -1257,7 +1265,7 @@ LOW_PRIV_USER_MANAGER_GROUP_NAME = "MBOT_User_Managers"
 LOW_PRIV_BILLING_POLICY_NAME = "MBOT_Billing_Read_Policy"
 LOW_PRIV_USER_MANAGER_POLICY_NAME = "MBOT_User_Manager_Policy"
 # 低权 Policy 里绝不允许出现的语句片段（提权向量），建组/建策略时校验。
-# C-02（2026-01-07 审计跟进）：补 manage identity-providers（可加 IdP
+# C-02（2026-11-30 审计跟进）：补 manage identity-providers（可加 IdP
 # 并映射到 Administrators，等于接管租户）与 manage api-keys /
 # auth-tokens / customer-secret-keys（凭据创建原语，拿 API Key 就能
 # 直接调 OCI API 冒充他人）及其中划线/空格两种写法。
@@ -1289,7 +1297,7 @@ BILLING_POLICY_EXTRA_FORBIDDEN_FRAGMENTS = (
     "manage users",
 )
 
-# 低权 Policy 白名单制合并（C-02，2026-01-07 审计跟进）：旧语句只保留
+# 低权 Policy 白名单制合并（C-02，2026-11-30 审计跟进）：旧语句只保留
 # 预期语句与 read/inspect 类动词；其余一律丢弃并告警（不静默继承）。
 # 例外：manage usage-budgets 是本模块 docstring 明确记载的账单策略
 # 合法手工扩展（预算告警，账单范畴、无提权），同样保留。
@@ -1358,7 +1366,7 @@ def _ensure_low_priv_group(cli, tenancy_id, group_name):
 
 def _check_policy_statements_forbidden(statements, context="Policy",
                                        extra_fragments=()):
-    """校验一批 Policy 语句不含提权片段（M3，2026-01-07 审计跟进）。
+    """校验一批 Policy 语句不含提权片段（M3，2026-11-30 审计跟进）。
 
     新语句与已存在策略的旧语句都要过同一关：命中禁令片段时
     拒绝并记告警（ValueError），不静默删、不悄悄继承。无害的旧
@@ -1384,7 +1392,7 @@ def _check_policy_statements_forbidden(statements, context="Policy",
 
 
 def _filter_low_priv_old_statements(old_statements, expected_statements):
-    """白名单制过滤低权 Policy 的旧语句（C-02，2026-01-07 审计跟进）。
+    """白名单制过滤低权 Policy 的旧语句（C-02，2026-11-30 审计跟进）。
 
     只保留预期语句与 read/inspect 类动词（另加 docstring 记载的
     合法手工扩展 manage usage-budgets），其余旧语句一律丢弃并记

@@ -9,6 +9,156 @@
 
 ## [Unreleased]
 
+## [2.38.1] - 2026-12-07
+
+本版是修 Bug 版（修订号 +1）：修救机页缩容教程点开报 HTTP 403。
+
+- **根因**：教程引用的两条 OCI 报错原文里有逐字短语 “must be greater than or equal to”，正好是 Coraza CRS `php-errors.data` 第 2046 行，规则 953100（PHP 信息泄露，severity error = 异常分 4）在响应体里命中，出站阈值是 4，959100 直接拦截——浏览器点开教程得 403，而直连 127.0.0.1:9527 的 curl 是 200（不走 nginx/Coraza）。面板应用本身没问题，文件也在、权限也对。
+- **修法**：两版教程片段里引用的两条 OCI 报错改用 “≥” 简写（`must be ≥ …` / `should be ≥ 50GB`），含义不变，触发短语不再出现；教程源文档 TUTORIAL_CN.md / TUTORIAL_EN.md 同步改。未动鉴权、未把教程改成公开路径，仍走登录后的面板内访问。
+- **测试补齐**：tests/test_shrink_tutorial.py 新增回归测试，片段里一旦出现 “greater than or equal to” 就失败，防止短语以后被改回来。
+
+## [2.38.0] - 2026-12-07
+
+本版是功能版（次版本 +1）：救机页新增启动盘缩容教程。
+
+- **救机页新增缩容教程（中英两版）**：救机页在 Netboot 救机向导后面新增“启动盘缩容教程（50GB → 47GB，实测）”卡片，与救机其他卡片放在一起。点“查看教程”展开全文，再点收起；教程跟随面板语言切换（中文/英文/跟随浏览器），切换语言时自动重载对应版本。
+- **教程内容**：2026-12-06 第 6 次重试实测全记录，17 节加附录：结论、缩容原理、四项额度检查、前置条件、建备份、建 47GB 新盘（四条死路和一条活路）、预缩文件系统到 44G（最关键的一步）、面板三步操作、五步全程与实测耗时（dd 37 分 30 秒）、验证、清理、费用小结、测试中修掉的 bug、已知待改点、常见问题、命令速查附录。
+- **内容已打码**：全文无任何真实域名、IP、OCID、租户 ID、邮箱、实例名，一律用占位符；静态片段与测试均做泄漏扫描。
+- **实现方式**：教程 Markdown 转成 HTML 静态片段（`web/static/docs/shrink-tutorial-zh.html` / `shrink-tutorial-en.html`），`rescue.js` 按当前语言 fetch 加载；卡片文案走 `i18n.js` 的 `rescue.shrink_*` 键；表格沿用面板 `table.data` 样式，手机上横向滚动。
+- **测试补齐**：新增 tests/test_shrink_tutorial.py（7 个）：两版片段齐全（18 个 h2 小节）、无真实值泄漏、表格样式、救机页卡片接线、i18n 中英键齐全、rescue.js 按语言加载与语言切换重载。
+
+## [2.37.3] - 2026-12-06
+
+本版是功能版（次版本 +1）：菜单新增“本月消费”，机器人端与网页版同步。
+
+- **“本月消费”菜单（47 号）**：/oracle 菜单新增“47. 本月消费”，1-34 号不重排。点开一次查全部已配置账号的本月至今费用：账号名、本月费用、币种、预算 SGD 1.00、是否超预算、各订阅区域；费用为 0 也正常显示，不是失败；单账号查失败时该账号单独标“查询失败”，不影响其他账号；最后附全部账号合计（按币种分别合计）。数据来源与每日账单预警同源：tgbot/billing.py 的 `fetch_mtd_cost`（用量 API，MONTHLY 粒度）+ `list_subscribed_regions`，只读调用；注意这里不走 `check_account_billing`，那会停付费实例。
+- **网页版同步**：导航栏“配额”后面新增“本月消费”菜单，点开是独立页面（/monthly-cost），同款按账号费用表 + 合计 + 刷新按钮；后端新增 `GET /api/monthly-cost`（30 秒服务端缓存，refresh=1 强制刷新），走面板已有的 OCI 连接，不新建账号、不改权限。
+- **中英文同步**：菜单名中文“本月消费”/英文“This Month's Cost”，机器人端 `tgbot/i18n.py` 与网页端 `web/static/js/i18n.js` 的文案同步加。
+- **测试补齐**：新增 tests/test_monthly_cost.py（12 个）：多 item 累加、币种空白回退 SGD、超预算判断、费用为 0 正常显示、单账号失败不影响其他账号、订阅区域、中英文文案、47 号菜单接线、Web 接口与页面；tests/test_phase5_tgbot.py 与 tests/test_tgbot_boot_backup_instance.py 的菜单总数断言 45→46。
+
+## [2.37.2] - 2026-12-06
+
+本版是纯修补版（修订号 +1，无新功能）：DD 命令与最后的 reboot 连成一条命令。
+
+- **DD 命令与 reboot 连成一条命令（根因：DD 卡住就是没重启成功）**：圣何塞 3 核测试机 ARM_2026-12-06 的 DD 在 14:26 开始后一直卡住、再无日志，面板从未探测到系统版本；InstallNET.sh 上游结尾只打印让手动输 reboot 就 exit 1，不会自动重启。`oci/dd_init.py` 的 `build_dd_script()` 生成的最后一行现在是 `bash InstallNET.sh -debian 13 -port "14422" -pwd ... -swap "1024"; sleep 5; reboot`——DD 命令和最后的 reboot 用分号连成一条命令。必须用 `;` 不能用 `&&`：InstallNET.sh 正常走完也 exit 1，用 `&&` 链永远跑不到 reboot。SHA256 校验失败分支仍是单独的 `sleep 5; reboot; exit 1`，不受影响。
+- **测试同步**：tests/test_dd_init.py 的 test_dd_script_reboots_unconditionally 改成断言同一行含 `; sleep 5; reboot` 且不含 `&& reboot`。
+
+## [2.37.1] - 2026-12-06
+
+本版是纯修补版（修订号 +1，无新功能）：修 v2.37.0 面板实测暴露的两个 bug。
+
+- **SFTP 按钮点不通（根因：前端把 body 编码了两次）**：rescue.js 里四个 `MBot.api` 调用（SFTP 启动、安全恢复、串行控制台、删孤儿盘）都先 `JSON.stringify(body)`，而 `MBot.api`（app.js）里又 `JSON.stringify` 一次，服务端收到的 body 是 JSON 字符串而不是对象，Pydantic 在 handler 执行前就以 422 拒收（“Input should be a valid dictionary or object to extract fields from”）。修三层：rescue.js 四处改传原始对象；app.js 的 `api()` 收到字符串 body 时原样发送，不再重复编码；后端 `POST /api/rescue/sftp-start` 改手动解析 body，双重编码的 JSON 字符串再解一层、空体当 `{}`，真正不是对象的 body 仍报 422。顺手扫到同类问题：gfw.js（监控开关、保存密钥）与 instances.js（看门狗开关）也在 `MBot.api` 里预先 `JSON.stringify`，一并改传原始对象。
+- **圣何塞建机失败（根因：可用域没带租户前缀）**：面板实测提交的可用域是裸的 `US-SANJOSE-1-AD-1`，而 OCI 的可用域名必须是 `<前缀>:<区域>-AD-<N>` 形式，圣何塞租户唯一合法值是 `amiO:US-SANJOSE-1-AD-1`（OCI `iam availability-domain list` 实测确认）。镜像、子网、SSH 公钥、额度全部核实无问题，OCI 原始错误是 `launch_instance` 的 `CannotParseRequest`（“Incorrectly formatted request.”，opc-request-id `9B5F0DC2…/…/CA319975…`）。以前 `_ad_region` 对不带冒号的可用域返回 None，一致性校验直接放行，裸可用域一路进任务才失败。修：`_ad_region`（网页端）与 `region_of_availability_domain`（机器人端）都能解析裸可用域；网页创建提交前按 region plan 把裸可用域补全成完整可用域，补不上在提交前就报 400；机器人端校验里裸可用域直接报错。任务日志与失败通知现在会带上 OCI 错误码（如 `OCI 错误码：CannotParseRequest`），下次失败面板上就能看到根因，不用再翻服务端 journal。
+- **测试补齐**：新增 tests/test_v2371_panel_fixes.py（19 个）。
+
+## [2.37.0] - 2026-12-06
+
+本版是功能版（次版本 +1）：救机清单四件——SFTP 一键下载启动文件、api_user 防火墙权限、镜像按区域修复、死 TFTP 节点下线。
+
+- **SFTP 下载按钮**：救机页串口救机旁边新增“一键启动 SFTP 下载启动文件”。点一下从 GitHub Release netboot-efi-v1 拉 AMD（netboot.xyz.efi）与 ARM（netboot.xyz-arm64.efi）两个启动文件到 .121 的 /root/sftp-rescue，SHA256 复核，已存在且一致时跳过重传；自动识别架构（ARM 用 arm64、AMD 用 .efi）；自动识别防火墙：系统层（UFW/firewalld/iptables/nftables）与 OCI 层（子网安全列表/NSG，按实例所在子网/VNIC）都要查，缺规则时只开 14422/tcp，权限不够时明确报错不静默跳过；成功后显示连接信息并把 SFTP 地址复制到剪贴板。机器人端同步加了同一入口。关闭 SFTP 按钮这次不做，留待以后加。
+- **api_user 加防火墙权限**：创建 M_Bot API 用户的流程（oci/iam.py）显式加上 `manage security-lists` 与 `manage network-security-groups` 两条语句（现有 `manage virtual-network-family` 技术上已含，但用户要求明着写）；三个租户的 api_user 策略随部署后、下次在面板创建/补齐时生效（新建直接 5 条，已存在走 update 合并补齐）。
+- **镜像按区域修复**：新建 oci/images.py，建机时按所选区域走面板自己的 OCI 连接拉该区域镜像、用对应 OCID，不再只用一套新加坡镜像；圣何塞建 3c18g ARM 时“镜像区域不匹配”的报错不再出现（已用 mock 流程验到镜像校验通过，未实际建机）。机器人端同步改。
+- **F-1 死 TFTP 节点下线**：默认 TFTP 节点清空（默认的公共新加坡节点与 netboot.xyz 演示节点均已死，2026-12-06 实测 15 个公共节点全部超时）；无可用节点时向导明确显示暂不可用并指引到 SFTP/安全恢复；EFI 命令补上 tftp 下载与执行 .efi 两条（按架构二选一）。
+- **测试补齐**：新增 tests/test_v237_sftp_rescue.py（26 个）、tests/test_v237_image_region.py（22 个）、tests/test_v237_tftp_nodes.py（15 个）；tests/test_mbot_iam_features.py 同步更新。
+
+## [2.36.0] - 2026-12-06
+
+本版是功能版（次版本 +1）：面板 CSS 全面自适应屏幕尺寸（响应式重构）。
+
+- **统一断点**：1200 / 900 / 640 / 480 四档；原 560px 档并进 640px，不再单独存在；≤1200px 宽屏收紧（侧边栏与内容区收窄），≤900px 侧边栏收进抽屉（已有），≤640px 手机档，≤480px 小屏手机最紧凑档。
+- **流式布局**：顶栏字号/间距、logo、页头标题、正文与内容区内边距用 `clamp()` 流式缩放；版本号、图标、退出按钮在任何宽度都不隐藏。
+- **资源栏不再藏东西**：仪表盘 + 刷新 + 用户名用 `flex-wrap` 自动换行，窄屏换到第二行，不横向滚动、不藏网速（2.35.3 藏网速的做法已撤销）。
+- **网格自动增减列数**：实例/创建/预设/主机四组网格全改 `auto-fit` + `minmax`（`min(…, 100%)` 防超宽），列数随宽度自动增减；≤900px 创建表单仍一列，≤480px 实例操作按钮改两列。
+- **表格横向滚动**：数据表在窄屏定最小宽、由 `.table-wrap` 横向滚动，不把页面撑宽。
+- **表单/弹窗全宽堆叠**：≤640px 提交按钮满宽、弹窗满宽、弹窗底部按钮换行，输入框不溢出。
+- **测试补齐**：`tests/test_v200_web.py` 新增 `TestResponsiveBreakpoints2360`（断点集合、关键元素不隐藏、网格 auto-fit、clamp 流式、资源栏换行、480px 档）；`test_mobile_topbar_and_resourcebar_fit` 改断言 640px 档；`test_v214_menu_iam_ui.py` 的窄屏断言同步改 640px。
+
+## [2.35.4] - 2026-12-06
+
+本版是纯修补版（修订号 +1，无新功能）：手机端顶栏版本号留着。
+
+- **手机端顶栏版本号留着**：用户要求版本号不要在窄屏隐藏（2.35.3 里 560px 以下藏掉了），本版改回显示；为给版本号腾地方，560px 以下时顶栏间距收紧（8px→4px）、图标按钮收小（34px→30px）、logo 收小（30px→26px）、退出按钮收小，汉堡 + logo + 版本号 + 图标 + 退出都放得下。
+- **测试补齐**：`test_mobile_topbar_and_resourcebar_fit` 改断言版本号不在窄屏隐藏，并断言收紧顶栏的各条规则。
+
+## [2.35.3] - 2026-12-06
+
+本版是纯修补版（修订号 +1，无新功能）：全局刷新按钮固定在用户名前面 + 手机端菜单栏修复。
+
+- **全局刷新按钮**：资源栏右上角新增“↻ 刷新”按钮，固定在用户名（admin）前面，全站每个页面都有，点一下重载当前页（`window.location.reload()`）。
+- **手机端顶栏不再被挤出屏幕**：560px 以下时语言/主题两个下拉由 `app.js`（`placeTopbarSelects`）移进设置齿轮菜单（点齿轮展开就能改，宽屏时移回顶栏），版本号隐藏，汉堡 + logo + 图标 + 退出都放得下；之前两个下拉在窄屏上被挤成只剩上下箭头的小框，设置齿轮和退出按钮直接被顶出屏幕。
+- **手机端资源栏不再横向滚动**：560px 以下时网速文字隐藏（CPU/内存/硬盘仪表盘保留）、仪表盘间距收紧、全局刷新按钮收小（30px 高）、用户名保留，右端不再被藏进横向滚动里。
+- **手机端页头刷新按钮不再被挤出**：560px 以下时账号/区域下拉限宽 150px，刷新按钮不被挤出右边缘。
+- **测试补齐**：`tests/test_v200_web.py` 新增 `TestGlobalRefreshAndMobileTopbar`（刷新按钮位置与重载接线、字典键、设置菜单插槽、560px 菜单栏规则）。
+
+## [2.35.2] - 2026-12-06
+
+本版是纯修补版（修订号 +1，无新功能）：缩容第 ④ 步换盘回读校验 + 第 ⑤ 步 SSH 端口探测（第 5 次缩容重试实测发现的两个真 bug）。
+
+- **缩容换盘回读校验**：第 ④ 步 `set_boot_volume` 成功返回后，立即独立回读实例的 boot volume attachment（`_verify_boot_volume_attached`），确认新盘 OCID 已 ATTACHED；仍是旧盘（或回读失败、无挂载）时该步直接报错失败，不许进入第 ⑤ 步，错误信息写清“换盘未生效：当前启动盘仍是 <旧盘 OCID>”。2026-12-06 第 5 次缩容面板日志称第 ④ 步成功，事后 OCI 实查旧盘仍挂着、新盘未挂接，面板却继续跑第 ⑤ 步白等 300 秒。
+- **缩容 SSH 验证不再只探 22 端口**：`wait_for_ssh_port` 默认只探 22，而 DD 加固过的实例 SSH 在 14422 上，就算正常开机这步也会超时。现在不传端口时按 14422→22 顺序探测（与 `web/ssh.py` 的 `INSTANCE_SSH_PORTS` 一致），任一端口通即通过；调用方知道端口时可经 `shrink_boot_volume(ssh_port=…)` 指定（优先实例记录里存的端口）。实例记录里不存 SSH 端口（凭据库只有 ip/root 密码/时间/实例名），所以默认走顺序探测。
+- **测试补齐**：`tests/test_boot_shrink.py` 新增 11 个（回读校验 4 个、全流程第 ④ 步拦截 1 个、ssh_port 透传 1 个、端口顺序探测 5 个）。
+
+## [2.35.1] - 2026-12-06
+
+本版是纯修补版（修订号 +1，无新功能）：缩容第 ① 步旧盘识别误匹配修掉（实跑发现）。
+
+- **缩容旧盘识别误匹配**：`_matches_size` 按 GiB 与十进制 GB 两种口径各放 2% + 1GiB 下限匹配；47GiB 的盘约等于 50.5 十进制 GB，与 50 相差仅 0.93%，十进制口径也放过，于是 50GB→47GB 缩容时第 ① 步把 47GB 新盘也算成旧盘候选，报“找不到唯一的旧盘（50GB，未挂载）：候选 /dev/sdb, /dev/sdc”。现在十进制口径只放 0.1% 且不设下限（只认真正的十进制盘），GiB 口径保持 2% + 1GiB 下限（46.6G 显示 47GB 的情况仍能匹配）。报错时同时打印每个候选的实际字节数，便于排查。
+- **回滚测试过时已修正**：`test_replace_failure_rolls_back` 仍按旧的“回滚盲换盘”行为断言（两次 replace、回滚也失败）；现在的回滚先查实时挂载关系，换盘干净失败时旧盘本来就挂着，跳过无意义的换回、如实报 rolled_back=True。测试已按现行设计改写。
+- **测试补齐**：`tests/test_boot_shrink.py` 新增回归测试 2 个（47GiB 不匹配 50、50GB/47GB 实测布局唯一识别）。
+
+## [2.35.0] - 2026-12-06
+
+本版是功能版（次版本 +1）：DD 处加选项，可选是否安装 VPS 安全加固脚本。
+
+- **DD 加“安装 VPS 安全加固脚本”开关**：此前 DD 选中后总是自动装加固脚本（`_dd_security_payload` 无条件传 `dd_security.sh`）。现在网页版创建页 DD 区域加一个复选框（默认勾选，保持现有行为；DD 关着时隐藏、不起作用），机器人端开机表单同步加一行（默认装）。关掉后 DD 完成只跑用户自己的初始化脚本，不传、不跑 `dd_security.sh`；SSH 公钥照常补回（DD 会清空 authorized_keys）。后端 `_dd_security_payload` 加 `install_security` 参数（默认 True），调用处与机器人端 `_start_dd_init` 同步传选项。
+- **机器人端 DD 补同步**：此前机器人开 DD 只传用户脚本、从不装加固脚本（`handlers_extra._start_dd_init` 没走 `_dd_security_payload`），与网页版不同步。本次机器人端也走 `_dd_security_payload`（传加固文件、合并脚本、补 SSH 公钥），并把 `install_security` 存进抢机规格白名单（重启恢复后仍生效）。
+- **测试补齐**：`tests/test_dd_init.py` 新增 3 个（开关开/关/关且无用户脚本）；`tests/test_web_api.py` 新增 1 个（API 关掉开关时不装加固）+ 默认值断言 1 个；`tests/test_boot_form.py` 新增 1 组（表单默认装、点选切换、预设透传、旧预设兜底、摘要行），键盘行数 17→18。
+
+## [2.34.0] - 2026-12-06
+
+本版是功能版（次版本 +1）：面板按内存自适应 worker 数，1 核 1GB 的机器不再被卡死。
+
+- **面板按内存自适应 worker 数**：uvicorn `--workers 4` 时 4 个 worker 各吃 ~190MB，合计 ~800MB；在 1 核 1GB（E2.1.Micro）的机器上会把内存吃光、系统卡死。R-Bot 新版用 Rust 重构核心才轻量；M_Bot 是 Python，省内存最直接的办法就是 worker 数跟内存走。新增 `scripts/mbot-web-start.sh` 启动包装：内存 ≤1.5GB → 1 worker；≤3GB → 2 workers；>3GB → min(4, CPU 数)。install.sh 与 systemd 单元改走这个包装（端口作参数传）。单用户管理面板 1 个 worker 就够用。实测 .160（24GB）仍 4 workers 不变；1c1g 机器上 web 内存从 ~800MB 降到 ~190MB。（2026-12-06 实测：.160 上 web 4 workers 共 ~765MB + bot ~100MB，合计 ~900MB。）
+
+## [2.33.3] - 2026-12-05
+
+本版是纯修补版（修订号 +1，无新功能）：缩容拆盘用的 OCI 参数补进白名单（实跑发现）。
+
+- **缩容拆盘参数补白名单**：实跑缩容 web-b2 在第 ③ 步“从 helper 拆下旧盘与新盘”失败，`_validate_cli_args` 拒了 `--volume-attachment-id`——S6 白名单里只有 `--boot-volume-attachment-id`，漏了数据盘 detach 用的 `--volume-attachment-id`。现在补进 `_CLI_VALUE_FLAGS`。此前的假 CLI 测试没走真校验，所以没抓到；本版补了回归测试：detach 拼出的参数原样过真白名单校验。（2026-12-05 实测：dd 拷盘已完成才在拆盘失败，40 分钟白费。）
+- **测试补齐**：`tests/test_boot_shrink.py` 新增 1 个（detach 参数过真白名单校验）。
+
+## [2.33.2] - 2026-12-05
+
+本版是纯修补版（修订号 +1，无新功能）：缩容 SSH 主机密钥变更时报错明说（实机验证中发现）。
+
+- **主机密钥变更报错明说**：辅助机重装/换过主机密钥后，面板 known_hosts 里还是旧密钥，paramiko 在认证前抛 `BadHostKeyException`，旧代码把它当普通连接失败、还被 22 端口不通的报错盖掉，误导去查端口。现在单独捕获：记待确认并报“主机密钥已变更（新指纹 …），请先在面板 Web SSH 里核对指纹并确认替换后再试”。（2026-12-05 实测：.35 的主机密钥已换，面板 known_hosts 里是旧密钥，正是这个报错。）
+- **测试补齐**：`tests/test_web_boot_shrink.py` 新增 1 个（主机密钥变更时报明说、记待确认、只连一次）。
+
+## [2.33.1] - 2026-12-05
+
+本版是纯修补版（修订号 +1，无新功能）：缩容 SSH 支持密钥认证（实机验证中发现）。
+
+- **缩容 SSH 支持密钥认证**：v2.33.0 的缩容只走密码 SSH，但加固过的辅助机（如 .35，`PasswordAuthentication no`）只允许密钥登录，缩容任务在第 ① 步“确认 helper 磁盘”就失败。现在 `_ssh_exec_password` 接受可选的守护密钥（`MBOT_GUARD_SSH_KEY`，默认 `/root/.ssh/rbot_guard`），先试密钥、再试密码；缩容路由没存密码但有守护密钥时也能启动。另修了一个报错掩盖问题：14422 上认证失败后，22 端口 TCP 不通的报错会盖掉真正的认证失败，现认证失败优先展示。
+- **测试补齐**：`tests/test_web_boot_shrink.py` 新增 6 个（密钥先试、密钥被拒回落密码、认证失败不被 22 端口拒连掩盖、无密码无密钥直接报错、路由传守护密钥给 runner、无密码有密钥时可启动）。
+
+## [2.33.0] - 2026-12-05
+
+本版是功能版（次版本 +1）：新增启动盘缩容（把启动盘从大盘换成小盘）。
+
+- **启动盘缩容**：OCI 启动盘只能扩不能缩，误扩（如 .66 从 47GB 误扩到 100GB）以前只能停机换盘手工处理。现在面板与机器人都有“缩容”入口：选目标大小（默认 47GB，即镜像默认）、辅助机、新盘、备份，两步确认后后台任务自动跑完——在辅助机上按磁盘大小定位两盘、把旧盘文件系统原样拷到新盘（整盘 dd，源盘数据在目标盘容量内；分区超长时改走分区级复制）、fsck 与挂载比对校验、拆下两盘、用 OCI 原生换盘接口把新盘设为实例启动盘（停机无盘的实例也能换）、开机后校验公网 IP 不变与 SSH 端口可达，验证通过后按选择删旧盘与备份。旧盘是安全网，验证不通过不删；换盘失败自动尝试换回旧盘。
+- **关键修补（集成时发现）**：路由曾把辅助机的公网 IP 当成目标实例的期望 IP 传给后端，开机校验必定 mismatch、还会误触发回滚；已改成传目标实例的 IP（查不到时传空，后端自己再取），并补回归测试。
+- **面板**：启动盘列表每行有“缩容”按钮，弹窗两步确认（第一步只拉取只读方案、不发任何修改请求；第二步才提交），方案里写明实例、旧→新容量、辅助机、备份名/大小、删旧盘与删备份的选择、新加坡缩容后总量；提交后轮询任务进度、显示实时日志。
+- **机器人**：备份列表菜单新增“📉 引导卷缩容”，选停机实例、辅助机、新盘、备份，看方案、两步确认，后台跑完双通道通知结果；与面板调同一个后端函数。
+- **测试补齐**：新增 `tests/test_boot_shrink.py`（54 个，后端：拷盘、换盘、回滚、删盘/删备份组合）、`tests/test_web_boot_shrink.py`（21 个，路由校验、方案预检、任务状态与锁）、`tests/test_tgbot_boot_shrink.py`（27 个，机器人选盘链、方案文案、确认、执行）与 `tests/test_panel_shrink_ui.py`（8 个，两步确认、方案展示、409 处理）。
+- **占位 OCID 写法修正（审计发现）**：缩容弹窗里新启动盘 OCID 输入框的 placeholder 曾写成 `ocid1.bootvolume.oc1.…`（省略号），而“渲染后的 HTML 不含真实机密”测试只认 `ocid1.<类型>.oc1..xxxxxxxx` 形态的占位符——省略号不匹配，测试误报为真实 OCID；已改成标准占位形态 `ocid1.bootvolume.oc1..xxxxxxxx`。只是输入框提示文本，不影响功能。
+
+## [2.32.4] - 2026-12-05
+
+本版是纯修补版（修订号 +1，无新功能）：修复 Bark 推送全部失败。
+
+- **Bark 推送 TypeError 修复**：v2.29.2 为 M-5 审计修复引入的 `_open_no_redirect` 把 `server_hostname` 传给了 `http.client.HTTPSConnection` 构造器，但标准库构造器不接受该参数——机器人每一次 Bark 发送都在构造连接时抛 `TypeError`，自 v2.29.2 起全部 Bark 通知（账单、抢机、开机成功等）都是坏的，调用方只拿到失败返回值、日志里无痕。本版改成构造时只传钉死的 IP，新增 `_PinnedHTTPSConnection` 重写 `connect()`：先按基类方式打到钉死的 IP，再用 `context.wrap_socket(sock, server_hostname=原域名)` 做 TLS，SNI 与证书校验仍用原域名（与 clouds/cloudflare 的 `check_ssl_expiry` 同款做法），钉死 IP 防 DNS 重绑定的安全边界不变。
+- **测试补齐**：新增 `TestOpenNoRedirectHttps`（标准库构造器确实拒收 `server_hostname`；钉死连接 TCP 走 IP、TLS SNI 走域名；`_open_no_redirect` 的 https 全程端到端；https 分支同样不跟随重定向），并把 `TestM5PinnedBark` 两处旧测试的落点改到 `_PinnedHTTPSConnection`（旧落点 `http.client.HTTPSConnection` 已不再接收 `server_hostname`，且标准库 `HTTPSConnection.__init__` 里的显式 `super(HTTPSConnection, self)` 在该名被 patch 时会直接炸掉）。
+
 ## [2.32.3] - 2026-12-03
 
 本版是纯修补版（修订号 +1，无新功能）：抢机镜像区域校验 + 抢机失败通知。

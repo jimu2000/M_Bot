@@ -38,16 +38,16 @@ DD_SSH_PORT = 14422
 DD_SWAP_MB = 1024
 DD_INSTALLNET_URL = ("https://raw.githubusercontent.com/leitbogioro/"
                      "Tools/master/Linux_reinstall/InstallNET.sh")
-# InstallNET.sh 的 SHA256（2026-01-06 从官方 raw 地址现取现算）。
+# InstallNET.sh 的 SHA256（2026-11-29 从官方 raw 地址现取现算）。
 # DD 脚本下载后先验 hash 再执行，hash 对不上拒绝执行（上游被投毒或
 # 中间人替换时 DD 不会跑恶意脚本）。上游更新文件后此值会失效，DD 会
 # 拒绝并提示更新常量。
-# 环境变量覆盖已删除（2026-01-07 审计 M15）：MBOT_INSTALLNET_SHA256
+# 环境变量覆盖已删除（2026-11-30 审计 M15）：MBOT_INSTALLNET_SHA256
 # 曾优先于常量，任何能改进程环境变量的人都能悄悄把预期哈希换成
 # 恶意脚本的哈希、绕过整道校验；现在只认下面钉死的常量，更新哈希
 # 必须改代码（走版本发布），不再留静默替换的口子。
 # SHA256 of InstallNET.sh (fetched from the official raw URL and hashed
-# on 2026-01-06). The DD script verifies the hash after download and
+# on 2026-11-29). The DD script verifies the hash after download and
 # refuses to run on mismatch. Update this constant when upstream ships
 # a new file; there is deliberately no environment-variable override.
 DD_INSTALLNET_SHA256 = (
@@ -211,8 +211,9 @@ def build_dd_script(root_password):
     另外在最后无条件 sleep 5 再 reboot：InstallNET.sh 上游结尾
     只打印 "Input 'reboot' ..." 就 exit 1，不会自动重启（上游把
     sleep 5 && reboot 注释掉了），不加这句 DD 会一直等不到新系统
-    而 30 分钟超时。reboot 必须另起一行，不能接在 && 链里
-    （InstallNET.sh 正常走完也 exit 1，接链里永远跑不到）；
+    而 30 分钟超时。DD 命令和最后的 reboot 连成一条命令，用分号
+    链起来（InstallNET.sh 正常走完也 exit 1，用 && 链永远跑不到
+    reboot，所以必须用 ;，不能用 &&）；
     装失败时 reboot 只是原地重启回原系统，不会丢机器。
     返回带 #!/bin/bash 头的脚本字符串。
 
@@ -247,9 +248,7 @@ def build_dd_script(root_password):
         "chmod a+x InstallNET.sh\n"
         f"bash InstallNET.sh -{DD_OS} {DD_VERSION}"
         f' -port "{DD_SSH_PORT}" -pwd {quoted_password}'
-        f' -swap "{DD_SWAP_MB}"\n'
-        "sleep 5\n"
-        "reboot\n"
+        f' -swap "{DD_SWAP_MB}"; sleep 5; reboot\n'
     )
 
 
@@ -673,7 +672,7 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     "init_failed" / "dd_timeout" / "init_timeout"。返回 True（初始化
     成功）或 False。
     expected_fingerprint：DD 后新系统的预期 SSH host key 指纹
-    （2026-01-07 审计 M15）：传了则全程只接受该指纹，指纹不符立即
+    （2026-11-30 审计 M15）：传了则全程只接受该指纹，指纹不符立即
     停轮询；不传时仍用首次连接钉住（TOFU），但先记一条告警日志并
     发 "dd_host_key_unpinned" 事件，明确告诉用户这次 DD 没有 pin、
     请核对任务日志里的首次连接——而不是静默 TOFU。注意：OCI 没有

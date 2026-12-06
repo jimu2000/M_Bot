@@ -9,6 +9,156 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [Unreleased]
 
+## [2.38.1] - 2026-12-07
+
+Patch release (patch +1): fix the shrink tutorial on the rescue page returning HTTP 403.
+
+- **Root cause**: two OCI error messages quoted verbatim in the tutorial contain the exact phrase "must be greater than or equal to", which is line 2046 of the Coraza CRS `php-errors.data` list. Rule 953100 (PHP Information Leakage, severity error = anomaly score 4) matched the response body, and with the outbound threshold at 4, rule 959100 blocked it — the browser got HTTP 403 when opening the tutorial, while a curl straight to 127.0.0.1:9527 returned 200 (bypassing nginx/Coraza). The panel app itself was fine, and the files were present with correct permissions.
+- **Fix**: the two quoted OCI errors in both tutorial fragments now use "≥" instead (`must be ≥ …` / `should be ≥ 50GB`); the meaning is unchanged and the trigger phrase is gone. The tutorial source docs TUTORIAL_CN.md / TUTORIAL_EN.md were updated the same way. No auth change, and the tutorial was not moved to a public path — it is still accessed from inside the logged-in panel.
+- **Tests added**: a regression test in tests/test_shrink_tutorial.py fails if "greater than or equal to" ever reappears in a fragment, so the phrase cannot come back unnoticed.
+
+## [2.38.0] - 2026-12-07
+
+Minor release (minor +1): a boot volume shrink tutorial on the rescue page.
+
+- **Shrink tutorial on the rescue page (Chinese + English)**: a new "Boot Volume Shrink Tutorial (50 GB → 47 GB, tested)" card on the rescue page, right after the Netboot rescue guide and alongside the other rescue cards. "View tutorial" expands the full text; tap again to hide. It follows the panel language switch (Chinese / English / follow browser) and reloads the matching version when the language changes.
+- **Tutorial contents**: the full test record of the 6th retry on 2026-12-06, 17 sections plus an appendix: bottom line, what shrink does, the four quota checks, prerequisites, creating a backup, creating the 47 GB disk (four dead ends and one way that works), pre-shrinking the filesystem to 44 GiB (the critical step), the three panel steps, the five steps with measured timings (dd took 37 minutes 30 seconds), verification, cleanup, cost summary, bugs fixed during testing, known improvement items, FAQ, and a command cheat-sheet appendix.
+- **Fully redacted**: no real domains, IP addresses, OCIDs, tenancy IDs, email addresses or instance names anywhere in the text — placeholders only; both the static fragments and the tests are leak-scanned.
+- **Implementation**: the tutorial Markdown is converted to HTML static fragments (`web/static/docs/shrink-tutorial-zh.html` / `shrink-tutorial-en.html`) that `rescue.js` fetches for the current language; card copy goes through the `rescue.shrink_*` keys in `i18n.js`; tables reuse the panel's `table.data` style and scroll horizontally on phones.
+- **Tests added**: new tests/test_shrink_tutorial.py (7 tests): both fragments complete (18 h2 sections each), no real values leaked, table styling, rescue-page card wiring, Chinese/English i18n keys present, and rescue.js loading by language with reload on language switch.
+
+## [2.37.3] - 2026-12-06
+
+Minor release (minor +1): a new "This Month's Cost" menu entry, bot and web in sync.
+
+- **"This Month's Cost" menu (item 47)**: a new "47. This Month's Cost" entry in the /oracle menu; items 1-34 are not renumbered. One tap checks the month-to-date cost of every configured account: account name, cost this month, currency, budget (SGD 1.00), over-budget flag, and subscribed regions. A zero cost is shown normally, not as a failure; an account whose lookup fails is marked "Lookup failed" on its own and does not affect the others; a grand total per currency is shown at the end. The data source is the same as the daily billing alert: `fetch_mtd_cost` in tgbot/billing.py (Usage API, MONTHLY granularity) plus `list_subscribed_regions`, read-only. Note it does not go through `check_account_billing`, which would stop paid instances.
+- **Web in sync**: a new "This Month's Cost" entry in the nav bar right after "Quota" opens a dedicated page (/monthly-cost) with the same per-account cost table, grand total and a refresh button; the backend adds `GET /api/monthly-cost` (30-second server cache, refresh=1 forces a re-check) over the panel's existing OCI connections — no new accounts, no permission changes.
+- **Bilingual copy in sync**: the menu name is "本月消费" / "This Month's Cost", with matching strings added to the bot (`tgbot/i18n.py`) and the web (`web/static/js/i18n.js`).
+- **Tests added**: new tests/test_monthly_cost.py (12 tests): multi-item summing, blank-currency fallback to SGD, over-budget check, zero cost shown normally, one failed account not blocking the others, subscribed regions, Chinese/English copy, item-47 menu wiring, and the web API + page; the menu-count assertions in tests/test_phase5_tgbot.py and tests/test_tgbot_boot_backup_instance.py move from 45 to 46.
+
+## [2.37.2] - 2026-12-06
+
+Patch release (patch +1, no new features): the DD command and the final reboot are now chained into a single command.
+
+- **DD command chained with the final reboot (root cause: the stuck DD never rebooted)**: the San Jose 3-core test instance ARM_2026-12-06 started its DD at 14:26 and then stalled with no further logs, and the panel never detected its OS version; InstallNET.sh only prints a prompt to type `reboot` and then exits 1 — it never reboots by itself. The last line generated by `build_dd_script()` in `oci/dd_init.py` is now `bash InstallNET.sh -debian 13 -port "14422" -pwd ... -swap "1024"; sleep 5; reboot` — the DD command and the final reboot joined into one command with a semicolon. It must be `;`, not `&&`: InstallNET.sh exits 1 even on success, so an `&&` chain would never reach the reboot. The SHA256-mismatch branch keeps its own separate `sleep 5; reboot; exit 1` and is unaffected.
+- **Tests in sync**: `test_dd_script_reboots_unconditionally` in tests/test_dd_init.py now asserts the same line contains `; sleep 5; reboot` and contains no `&& reboot`.
+
+## [2.37.1] - 2026-12-06
+
+Patch release (patch +1, no new features): fixes the two bugs exposed by the v2.37.0 panel test.
+
+- **SFTP button never worked (root cause: the body was encoded twice)**: four `MBot.api` calls in rescue.js (SFTP start, safe restore, serial console, delete orphan volume) pre-stringified the body with `JSON.stringify`, and `MBot.api` (app.js) stringified it again, so the server received a JSON string instead of an object and Pydantic rejected it with 422 before the handler ran ("Input should be a valid dictionary or object to extract fields from"). Fixed on three layers: rescue.js now passes plain objects in all four places; `api()` in app.js sends an already-string body as-is instead of re-encoding it; and the backend `POST /api/rescue/sftp-start` now parses the body manually, unwrapping one level of double-encoded JSON strings and treating an empty body as `{}`, while a genuinely non-object body still gets a 422. The same double-encoding was also found in gfw.js (monitor toggle, save key) and instances.js (watchdog toggle) and fixed the same way.
+- **San Jose launch failed (root cause: availability domain without tenancy prefix)**: the panel test submitted a bare `US-SANJOSE-1-AD-1`, but OCI availability domain names must be `<prefix>:<region>-AD-<N>` — the only valid value for the San Jose tenancy is `amiO:US-SANJOSE-1-AD-1` (confirmed with a live `iam availability-domain list`). Image, subnet, SSH key and quota were all verified fine; the raw OCI error was `CannotParseRequest` ("Incorrectly formatted request.") from `launch_instance`. Previously `_ad_region` returned None for a colon-less domain, so the consistency check let it through and it only failed inside the task. Fixed: `_ad_region` (web) and `region_of_availability_domain` (bot) now parse bare domains; the web create endpoint completes a bare domain from the region plan before submitting, or rejects it with a 400 up front; the bot validator rejects a bare domain outright. Task logs and failure notifications now carry the OCI error code (e.g. `OCI 错误码：CannotParseRequest`), so the root cause is visible in the panel next time instead of only in the server journal.
+- **Tests added**: new tests/test_v2371_panel_fixes.py (19 tests).
+
+## [2.37.0] - 2026-12-06
+
+Minor release (minor +1): four rescue-list items — one-click SFTP boot-file download, api_user firewall permissions, per-region image fix, dead TFTP node removal.
+
+- **SFTP download button**: a new "Start SFTP boot file download" button on the rescue page, next to the serial console button. One click pulls both boot files (AMD netboot.xyz.efi and ARM netboot.xyz-arm64.efi) from GitHub Release netboot-efi-v1 to /root/sftp-rescue on .121, verifies SHA256, and skips re-upload when the file already exists and matches; it picks the right file by architecture (ARM uses arm64, AMD uses .efi); it auto-detects the firewall on both layers — the host layer (UFW/firewalld/iptables/nftables) and the OCI layer (subnet security lists / NSGs, by the instance's subnet/VNIC) — opening only 14422/tcp when missing, and failing loudly on insufficient permissions instead of silently skipping; on success it shows the connection info and copies the SFTP address to the clipboard. The Telegram bot gets the same entry. The close-SFTP button is deferred to a later release.
+- **api_user firewall permissions**: the M_Bot API-user creation flow (oci/iam.py) now explicitly adds `manage security-lists` and `manage network-security-groups` (the existing `manage virtual-network-family` technically already covers them, but the user asked for them to be written out explicitly); the three tenants' api_user policies pick them up on the next create/top-up in the panel after deployment (5 statements on create, merged in via update when the policy already exists).
+- **Per-region image fix**: new oci/images.py resolves the image for the selected region through the panel's own OCI connection, using that region's image OCID, instead of always using the single Singapore image set; the "image region mismatch" error when creating a 3c18g ARM instance in San Jose no longer occurs (verified with a mocked flow up to image validation, without actually launching an instance). The bot side is updated in sync.
+- **F-1 dead TFTP node removal**: the default TFTP nodes are removed (the default public Singapore node and the netboot.xyz demo node are both dead — all 15 public nodes timed out in testing on 2026-12-06); with no node available the guide now clearly says it is unavailable and points to SFTP / safe restore; the EFI commands now include the tftp download and run .efi steps (one per architecture).
+- **Tests added**: new tests/test_v237_sftp_rescue.py (26 tests), tests/test_v237_image_region.py (22 tests), tests/test_v237_tftp_nodes.py (15 tests); tests/test_mbot_iam_features.py updated in sync.
+
+## [2.36.0] - 2026-12-06
+
+Minor release (minor +1): the panel CSS is now fully responsive (responsive refactor).
+
+- **Unified breakpoints**: 1200 / 900 / 640 / 480; the old 560px tier is merged into 640px and no longer exists on its own; ≤1200px tightens the wide screen (narrower sidebar and content), ≤900px collapses the sidebar into a drawer (already existed), ≤640px is the phone tier, ≤480px the smallest-phone tier.
+- **Fluid layout**: top-bar font sizes/spacing, logo, page-head titles, body text and content padding all scale with `clamp()`; the version tag, icons and logout button are never hidden at any width.
+- **Resource bar hides nothing any more**: gauges + refresh + username wrap to a second line with `flex-wrap` on narrow screens — no horizontal scrolling, no hiding the network speeds (reverts the 2.35.3 approach of hiding them).
+- **Grids auto-adjust their column count**: instance / create / preset / host grids all use `auto-fit` + `minmax` (with `min(…, 100%)` to prevent overflow), so columns grow and shrink with width; the create form still goes single-column at ≤900px, and instance action buttons go two-column at ≤480px.
+- **Tables scroll horizontally**: data tables get a minimum width on narrow screens and scroll inside `.table-wrap` instead of stretching the page.
+- **Forms and modals stack full-width**: at ≤640px the submit button is full-width, modals are full-width, modal footer buttons wrap, and inputs never overflow.
+- **Tests added**: new `TestResponsiveBreakpoints2360` in `tests/test_v200_web.py` (breakpoint set, key elements never hidden, grids use auto-fit, clamp() fluid type, resource-bar wrapping, 480px tier); `test_mobile_topbar_and_resourcebar_fit` now asserts the 640px tier; the narrow-screen assertion in `test_v214_menu_iam_ui.py` is updated to 640px.
+
+## [2.35.4] - 2026-12-06
+
+Patch release (patch +1, no new features): keep the version tag visible on mobile.
+
+- **Mobile top bar keeps the version tag**: the user asked the version number to stay visible on narrow screens (2.35.3 hid it below 560px), so it is shown again; to make room, below 560px the top-bar gap tightens (8px to 4px), icon buttons shrink (34px to 30px), the logo shrinks (30px to 26px), and the logout button shrinks, so the hamburger + logo + version + icons + logout all fit.
+- **Tests updated**: `test_mobile_topbar_and_resourcebar_fit` now asserts the version tag is not hidden on narrow screens, and asserts the compact top-bar rules.
+
+## [2.35.3] - 2026-12-06
+
+Patch release (patch +1, no new features): global refresh button pinned before the username + mobile menu bar fixes.
+
+- **Global refresh button**: a "↻ Refresh" button is now pinned in the resource bar's top-right corner, right before the username (admin), on every page; clicking it reloads the current page (`window.location.reload()`).
+- **Mobile top bar no longer overflows**: below 560px the language/theme dropdowns are moved into the settings gear menu by `app.js` (`placeTopbarSelects` — open the gear to change them; they move back to the top bar on wider screens), and the version tag is hidden, so the hamburger + logo + icons + logout all fit. Before, the two dropdowns were squeezed into tiny chevron-only boxes on narrow screens and the settings gear and logout button were pushed off-screen.
+- **Mobile resource bar no longer scrolls horizontally**: below 560px the network speed text is hidden (CPU/memory/disk gauges stay), gauge gaps tighten, the global refresh button shrinks (30px tall), and the username stays visible — nothing is hidden in horizontal scroll at the right edge any more.
+- **Mobile page-head refresh button no longer pushed off**: below 560px the profile/region dropdowns are capped at 150px wide, so the refresh button is not pushed past the right edge.
+- **Tests added**: `TestGlobalRefreshAndMobileTopbar` in `tests/test_v200_web.py` (refresh button placement and reload wiring, dictionary keys, settings menu slots, 560px menu bar rules).
+
+## [2.35.2] - 2026-12-06
+
+Patch release (patch +1, no new features): shrink step 4 swap read-back verification + step 5 SSH port probing (two real bugs found during the 5th live shrink retry).
+
+- **Shrink swap read-back verification**: after step 4 `set_boot_volume` returns successfully, the code now independently reads back the instance's boot volume attachment (`_verify_boot_volume_attached`) and confirms the new disk OCID is ATTACHED. If the old disk is still attached (or the read-back fails, or nothing is attached), step 4 fails outright and step 5 never runs; the error states "swap did not take effect: the current boot volume is still <old disk OCID>". On 2026-12-06 the 5th shrink retry logged step 4 as successful, but a later OCI check showed the old disk still attached and the new disk unattached — and the panel still ran step 5 and waited 300s for nothing.
+- **Shrink SSH check no longer probes only port 22**: `wait_for_ssh_port` defaulted to port 22, while DD-hardened instances listen on 14422, so the check would time out even after a healthy boot. With no port given it now probes 14422 then 22 in order (same order as `web/ssh.py` `INSTANCE_SSH_PORTS`); any answering port passes. Callers that know the port can pin it via `shrink_boot_volume(ssh_port=…)` (a stored per-instance port wins when available). No per-instance SSH port is stored anywhere (the credentials file only keeps ip/root password/updated_at/instance name), so the default is the probe order.
+- **Tests added**: 11 new tests in `tests/test_boot_shrink.py` (4 read-back verification, 1 full-flow step 4 block, 1 ssh_port pass-through, 5 port probe order).
+
+## [2.35.1] - 2026-12-06
+
+Patch release (patch +1, no new features): shrink step 1 misidentifies the old disk (found during a live run).
+
+- **Shrink old-disk misidentification fixed**: `_matches_size` matched against both GiB and decimal GB with a 2% tolerance plus a 1 GiB floor. A 47 GiB disk is ~50.5 decimal GB, only 0.93% away from 50, so the decimal leg accepted it too — shrinking 50GB → 47GB failed at step 1 with "cannot find a unique old disk (50GB, unmounted): candidates /dev/sdb, /dev/sdc". The decimal leg now allows only 0.1% with no floor (only true decimal-sized disks match); the GiB leg keeps 2% + 1 GiB floor (a disk showing 46.6G still matches 47GB). Failure messages now also print each candidate's actual byte size for debugging.
+- **Stale rollback test fixed**: `test_replace_failure_rolls_back` still asserted the old "rollback blindly replaces" behavior (two replace calls, rollback failing too). Rollback now checks the live attachment first; when the replace failed cleanly the old disk is already attached, so it skips the pointless replace-back and honestly reports rolled_back=True. The test is updated to the current design.
+- **Tests added**: 2 new regression tests in `tests/test_boot_shrink.py` (47 GiB does not match 50; 50GB/47GB live layout resolves uniquely).
+
+## [2.35.0] - 2026-12-06
+
+Feature release (minor +1): a DD option to choose whether to install the VPS security hardening script.
+
+- **DD "install VPS security hardening script" switch**: DD previously always installed the hardening script (`_dd_security_payload` unconditionally shipped `dd_security.sh`). The web create page now has a checkbox in the DD section (checked by default, keeping the current behavior; hidden and inert when DD is off), and the Telegram boot form has a matching row (default on). When unchecked, DD only runs the user's own init script — `dd_security.sh` is neither uploaded nor run; SSH public keys are still re-added (DD wipes authorized_keys). The backend `_dd_security_payload` takes an `install_security` parameter (default True), and its callers plus the bot's `_start_dd_init` pass the option through.
+- **Bot DD brought back in sync**: the bot's DD previously only ran the user's script and never installed the hardening script (`handlers_extra._start_dd_init` bypassed `_dd_security_payload`), diverging from the web panel. The bot now goes through `_dd_security_payload` too (hardening files, merged script, SSH keys), and `install_security` is stored in the grab-spec allowlist so it survives a restart/resume.
+- **Tests added**: 3 new in `tests/test_dd_init.py` (switch on / off / off with no user script); 1 new in `tests/test_web_api.py` (API with the switch off skips hardening) + 1 default-value assertion; 1 new group in `tests/test_boot_form.py` (form default on, toggle, preset pass-through, old-preset fallback, summary line); keyboard rows 17→18.
+
+## [2.34.0] - 2026-12-06
+
+Feature release (minor +1): the panel adapts its worker count to available memory, so a 1-core 1GB machine no longer freezes.
+
+- **Panel adapts worker count to memory**: with uvicorn `--workers 4`, four workers each take ~190MB, ~800MB in total — enough to exhaust a 1-core 1GB (E2.1.Micro) machine and freeze it. R-Bot's new release rewrote its core in Rust to stay light; M_Bot is Python, so the direct way to save memory is to scale workers with RAM. New `scripts/mbot-web-start.sh` start wrapper: RAM ≤1.5GB → 1 worker; ≤3GB → 2 workers; >3GB → min(4, CPU count). install.sh and the systemd unit now start through this wrapper (port passed as an argument). One worker is plenty for a single-user admin panel. Verified on .160 (24GB) — still 4 workers, unchanged; on a 1c1g machine web memory drops from ~800MB to ~190MB. (Measured 2026-12-06: on .160, web 4 workers ~765MB + bot ~100MB, ~900MB total.)
+
+## [2.33.3] - 2026-12-05
+
+Patch release (patch +1, no new features): the OCI flag used by shrink detach is added to the allowlist (found during a live run).
+
+- **Shrink detach flag added to the allowlist**: the live shrink run web-b2 failed at step ③ "detach the old and new disks from the helper" — `_validate_cli_args` rejected `--volume-attachment-id`, because the S6 allowlist only had `--boot-volume-attachment-id` and was missing the `--volume-attachment-id` used by data-disk detach. It is now added to `_CLI_VALUE_FLAGS`. The earlier fake-CLI tests never ran the real validator, so they missed it; this release adds a regression test that runs the detach arguments through the real allowlist validator. (Live finding on 2026-12-05: the dd copy had already finished when detach failed, wasting 40 minutes.)
+- **Tests added**: 1 new test in `tests/test_boot_shrink.py` (detach arguments pass the real allowlist validation).
+
+## [2.33.2] - 2026-12-05
+
+Patch release (patch +1, no new features): shrink SSH reports a changed host key clearly (found during live verification).
+
+- **Changed host key reported clearly**: after a helper instance is reinstalled or rekeys, the panel's known_hosts still holds the old key and paramiko raises `BadHostKeyException` before authentication; the old code treated it as a generic connection failure, then hid it behind the port-22 refusal, misleadingly pointing at the port. It is now caught separately: the new key is recorded as pending and the error says "host key changed (new fingerprint …), please verify the fingerprint in the panel Web SSH and confirm the replacement first". (Live finding on 2026-12-05: .35's host key had changed while the panel's known_hosts still held the old one — exactly this error.)
+- **Tests added**: 1 new test in `tests/test_web_boot_shrink.py` (changed host key reported clearly, recorded as pending, only one connection attempt).
+
+## [2.33.1] - 2026-12-05
+
+Patch release (patch +1, no new features): shrink SSH supports key authentication (found during live verification).
+
+- **Shrink SSH now supports key authentication**: v2.33.0's shrink used password-only SSH, but hardened helpers (e.g. .35, `PasswordAuthentication no`) only allow key login, so the shrink task failed at step ① "confirm helper disks". `_ssh_exec_password` now accepts an optional guard key (`MBOT_GUARD_SSH_KEY`, default `/root/.ssh/rbot_guard`), trying key auth first and password second; the shrink route can also start when no password is stored but a guard key exists. Also fixed an error-masking issue: an auth failure on 14422 used to be hidden by the port-22 TCP refusal that followed — auth failures are now reported in preference.
+- **Tests added**: 6 new tests in `tests/test_web_boot_shrink.py` (key tried first, key rejection falls back to password, auth failure not masked by port-22 refusal, no key and no password errors immediately, route passes the guard key to the runner, no password but guard key can start).
+
+## [2.33.0] - 2026-12-05
+
+Feature release (minor +1): boot-volume shrink (replace a boot volume with a smaller one).
+
+- **Boot-volume shrink**: OCI boot volumes can only grow, never shrink, so an accidentally enlarged disk (e.g. .66 from 47 GB to 100 GB) previously needed a manual stop-and-swap. The panel and the bot now both have a Shrink entry: pick the target size (default 47 GB, the image default), a helper instance, the new volume and a backup, confirm in two steps, and a background task runs the whole flow — locate both disks on the helper by size, copy the old filesystem onto the new disk as-is (whole-disk dd while the source data fits the target; partition-level copy if a partition overflows), verify with fsck and a mounted comparison, detach both disks, set the new disk as the instance's boot volume via OCI's native replace API (works even on a stopped instance with no boot volume), then verify the public IP is unchanged and the SSH port answers after boot, and delete the old volume and the backup only if verification passed. The old volume is the safety net and is never deleted when verification fails; a failed swap tries to switch back to the old volume.
+- **Key fix found during integration**: the route passed the helper instance's public IP as the target's expected IP, which would always fail the post-boot IP check and could trigger a false rollback. It now passes the target instance's IP (or nothing when it cannot be resolved, in which case the backend fetches it itself), with a regression test.
+- **Panel**: every boot-volume row with a mounted instance has a Shrink button; the dialog confirms in two steps (step one only fetches the read-only plan, no mutating request; step two submits), showing the instance, old → new size, helper, backup name/size, old-volume and backup deletion choices, and the Singapore total after the shrink; after submitting it polls task progress and shows live logs.
+- **Bot**: the backup-list menu gains a "📉 引导卷缩容" entry — pick a stopped instance, helper, new volume and backup, review the plan, confirm in two steps, and the task runs in the background with dual-channel notification of the result; it calls the same backend function as the panel route.
+- **Tests added**: `tests/test_boot_shrink.py` (54, backend: copy, swap, rollback, delete-volume/backup combinations), `tests/test_web_boot_shrink.py` (21, route validation, plan pre-check, task status and locks), `tests/test_tgbot_boot_shrink.py` (27, bot pick chain, plan text, confirm, execution) and `tests/test_panel_shrink_ui.py` (8, two-step confirmation, plan display, 409 handling).
+- **Placeholder OCID wording fixed (found in audit)**: the shrink dialog's new boot-volume OCID input once used `ocid1.bootvolume.oc1.…` (ellipsis) as its placeholder, but the "rendered HTML contains no real secrets" test only accepts placeholders shaped `ocid1.<type>.oc1..xxxxxxxx` — the ellipsis did not match, so the test flagged the string as a real OCID. It is now the standard placeholder shape `ocid1.bootvolume.oc1..xxxxxxxx`. Placeholder text only, no functional change.
+
+## [2.32.4] - 2026-12-05
+
+Patch release (patch +1, no new features): fix all Bark notifications failing.
+
+- **Bark notification TypeError fixed**: `_open_no_redirect` (introduced in v2.29.2 for the M-5 audit fix) passed `server_hostname` to the `http.client.HTTPSConnection` constructor, which does not accept that keyword — every Bark send from the bot raised `TypeError` while constructing the connection, so all Bark notifications (billing, grabber, boot success, etc.) have been broken since v2.29.2, failing silently with only a failure return value and no trace in the logs. The constructor now receives only the pinned IP; a new `_PinnedHTTPSConnection` overrides `connect()` to dial the pinned IP the same way the base class does, then wraps the socket with `context.wrap_socket(sock, server_hostname=<original hostname>)` for TLS, so SNI and certificate validation still use the original hostname (same pattern as `check_ssl_expiry` in clouds/cloudflare), and the pinned-IP defense against DNS rebinding is unchanged.
+- **Tests extended**: new `TestOpenNoRedirectHttps` (the stdlib constructor really does reject `server_hostname`; the pinned connection dials the IP for TCP and uses the domain for TLS SNI; end-to-end `_open_no_redirect` over https; the https branch still refuses redirects), and the two `TestM5PinnedBark` tests now patch `_PinnedHTTPSConnection` (the old `http.client.HTTPSConnection` patch point no longer receives `server_hostname`, and the stdlib's explicit `super(HTTPSConnection, self)` inside `HTTPSConnection.__init__` breaks outright when that name is patched).
+
 ## [2.32.3] - 2026-12-03
 
 Patch release (patch +1, no new features): grab image-region validation and grab-failure notification.

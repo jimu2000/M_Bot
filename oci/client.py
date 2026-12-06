@@ -112,14 +112,16 @@ _CLI_VALUE_FLAGS = frozenset({
     "--nsg-id", "--operating-system", "--operating-system-version",
     "--output", "--policy-id", "--port", "--preserve-boot-volume",
     "--private-ip-id", "--profile", "--public-ip-id", "--query",
-    "--region", "--scope", "--security-list-id", "--sender-id",
+    "--region", "--scope", "--security-list-id", "--security-rules",
+    "--sender-id",
     "--shape", "--shape-config", "--size-in-gbs",
     "--source-boot-volume-id", "--source-details",
     "--source-details-boot-volume-id", "--ssh-authorized-keys-file",
     "--ssh-public-key-file", "--statements", "--subnet-id",
     "--tenant-id", "--tenancy-id", "--time-usage-ended",
     "--time-usage-started", "--type", "--user-data-file", "--user-id",
-    "--version-date", "--vnic-id", "--vpus-per-gb",
+    "--version-date", "--vnic-id", "--volume-attachment-id",
+    "--vpus-per-gb",
     "--wait-for-state", "--wait-interval-seconds",
 })
 _CLI_BOOL_FLAGS = frozenset({
@@ -127,7 +129,7 @@ _CLI_BOOL_FLAGS = frozenset({
     "--json", "--no-block", "--no-retry",
     "--raw-output", "--renew", "--version",
 })
-# --no-check-certificate 已从白名单删除（2026-01-07 审计 M16）：
+# --no-check-certificate 已从白名单删除（2026-11-30 审计 M16）：
 # 它会关闭 OCI CLI 的 TLS 证书校验，中间人可直接顶替 API 端点。
 # 确有调试需要时走下面的显式环境变量开关，默认关闭。
 
@@ -935,7 +937,7 @@ class OCIClient:
 
         返回 {"available": X, "used": Y}（小数配额时为 float）。
         用途：抢机遇到 LimitExceeded 时核实配额是否真用完——OCI 侧
-        配额计数偶有同步延迟（2026-01-05 新加坡 E2 实测：launch 报
+        配额计数偶有同步延迟（2026-11-28 新加坡 E2 实测：launch 报
         standard-e2-micro-core-count 超限，但 Limits API 当时显示
         available=2、used=0），一次误报不应直接停掉整轮抢机。
         """

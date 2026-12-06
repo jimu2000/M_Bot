@@ -1,0 +1,945 @@
+#!/usr/bin/env python3
+"""SFTP 救机启动文件投递（v2.37.0）：一键把 netboot 启动文件备到 .121，
+确认 SFTP 可用，并自动识别系统层 + OCI 层防火墙是否放行 14422/tcp。
+
+流程（start_sftp_rescue）：
+  1. 按架构选文件（instance_id 给了按实例形状识别，没给备两个）；
+  2. 从 GitHub Release 下载缺失的 .efi，校验 SHA256 与大小；
+  3. 经 SFTP 传到 .121 的 /root/sftp-rescue（已存在且 SHA256 一致就跳过），
+     传完在 .121 上 sha256sum 复核；
+  4. 查 SFTP 连通 + 列出目录；
+  5. 查 .121 系统层防火墙（UFW / firewalld / iptables / nftables），
+     缺 14422/tcp 就尝试补一条只放行该端口的规则；
+  6. 查 .121 实例所在子网的安全列表 / NSG，缺 14422/tcp 就尝试补，
+     权限不够时返回明确警告（不静默跳过）。
+
+安全说明：
+  - 本模块不含任何密码、私钥、Token；SSH 只走密钥文件
+    （MBOT_GUARD_SSH_KEY 环境变量，或 /root/.ssh/rbot_guard，
+    再没有就走 paramiko 默认密钥查找）。返回值里只有公开的
+    SFTP 地址文本，没有任何凭据。
+  - Host key 不自动信任：RejectPolicy + 系统 known_hosts，
+    未知主机直接报错（与 oci/dd_init.py 同款做法）。
+  - 防火墙补规则只开 14422/tcp 一个端口；安全列表 / NSG 是子网级
+    共享规则，补之前先读出现有规则再追加，绝不覆盖原有规则。
+  - 关闭 SFTP 待以后加（本次不做）：见 start_sftp_rescue 末尾注释。
+
+可测试性：download_boot_files / ensure_files_on_121 /
+check_sftp / check_firewall_system / check_firewall_oci 都接受注入
+（downloader / ssh_client_factory / conn / run），单元测试用 mock，
+不碰真实网络与真实 API。
+"""
+
+import hashlib
+import json
+import logging
+import os
+import re
+import tempfile
+import urllib.request
+
+from oci.client import AuthError, OCIError
+
+logger = logging.getLogger(__name__)
+
+# ================= 常量（任务给定的公开部署信息） =================
+# SFTP 目标机 .121（芝加哥，Debian 13 arm64）：SSH 14422，root 密钥登录。
+# 真实主机 IP 不写进代码（本仓库公开，脱敏扫描会拦）：部署时用环境变量
+# MBOT_SFTP_HOST 填真实值（.160 的 .rbot-clone.env 里配）；未配置时用
+# TEST-NET-3 占位地址，只作默认值占位、不要当真去连。
+SFTP_HOST = os.environ.get("MBOT_SFTP_HOST", "").strip() or "203.0.113.10"
+SFTP_PORT = 14422
+SFTP_USER = "root"
+SFTP_REMOTE_DIR = "/root/sftp-rescue"
+
+GITHUB_RELEASE_TAG = "netboot-efi-v1"
+GITHUB_RELEASE_URL = (
+    "https://github.com/jimu2000/M_Bot/releases/tag/netboot-efi-v1")
+GITHUB_RELEASE_BASE = (
+    "https://github.com/jimu2000/M_Bot/releases/download/netboot-efi-v1")
+
+# 两个启动文件：SHA256 与大小均经实测核对（2026-12-06）。
+BOOT_FILES = (
+    {
+        "name": "netboot.xyz.efi",
+        "arch": "amd64",
+        "size": 1197056,
+        "sha256": ("41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc"
+                   "05695450b8ac1d"),
+    },
+    {
+        "name": "netboot.xyz-arm64.efi",
+        "arch": "arm64",
+        "size": 1198080,
+        "sha256": ("d1a3e05303a05bca1cee67f8ca1feb4fd2141245580785b9eb"
+                   "a43b034a37e8ed"),
+    },
+)
+_BOOT_FILE_BY_ARCH = {f["arch"]: f for f in BOOT_FILES}
+
+# 防火墙要放行的端口（SFTP 走 SSH 端口）。
+FIREWALL_PORT = 14422
+
+# SSH / 下载超时（秒）。
+SSH_CONNECT_TIMEOUT = 30
+DOWNLOAD_TIMEOUT = 120
+
+# 默认守护密钥候选（与 web/routes/boot_shrink.py、tgbot/config.py 一致）。
+DEFAULT_GUARD_KEY = "/root/.ssh/rbot_guard"
+
+
+def sftp_address_text(host=SFTP_HOST, port=SFTP_PORT,
+                      remote_dir=SFTP_REMOTE_DIR):
+    """可直接粘进 SFTP 客户端的地址文本（不含任何凭据）。"""
+    return f"sftp://{SFTP_USER}@{host}:{port}{remote_dir}"
+
+
+# ================= 架构识别 =================
+
+def arch_file(arch_or_shape):
+    """按架构或实例形状返回对应的启动文件 spec（dict 副本），识别不出返回 None。
+
+    接受："arm64" / "aarch64" / "amd64" / "x86_64" / "x64" 等架构名，
+    以及实例形状如 "VM.Standard.A1.Flex"（ARM）、"VM.Standard.E2.1.Micro"
+    （AMD）。None / 空串返回 None（调用方备两个文件）。
+    """
+    if not arch_or_shape:
+        return None
+    key = str(arch_or_shape).strip().lower()
+    if key in ("arm64", "aarch64", "arm"):
+        return dict(_BOOT_FILE_BY_ARCH["arm64"])
+    if key in ("amd64", "x86_64", "x86-64", "x64", "x86", "amd"):
+        return dict(_BOOT_FILE_BY_ARCH["amd64"])
+    upper = str(arch_or_shape).strip().upper()
+    if "A1" in upper:
+        # A1.Flex 是 ARM 形状（圣何塞 / 新加坡的 ARM 实例都长这样）。
+        return dict(_BOOT_FILE_BY_ARCH["arm64"])
+    if re.search(r"\b(E2|E3|E4|E5|OPTIMIZED\d*)\b", upper):
+        return dict(_BOOT_FILE_BY_ARCH["amd64"])
+    return None
+
+
+def _shape_arch(shape):
+    """实例形状 → "arm64" / "amd64"，识别不出返回 None。"""
+    spec = arch_file(shape)
+    return spec["arch"] if spec else None
+
+
+# ================= 下载与校验 =================
+
+def sha256_file(path):
+    """文件 SHA256（hex 小写）。"""
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _verify_file(path, spec):
+    """校验文件大小与 SHA256；不符抛 ValueError（带文件名与期望值）。"""
+    actual_size = os.path.getsize(path)
+    if actual_size != spec["size"]:
+        raise ValueError(
+            f"{spec['name']} 大小不符：实测 {actual_size} 字节，"
+            f"期望 {spec['size']} 字节（文件可能未下全或被篡改）")
+    actual_sha = sha256_file(path)
+    if actual_sha != spec["sha256"]:
+        raise ValueError(
+            f"{spec['name']} SHA256 不符：实测 {actual_sha}，"
+            f"期望 {spec['sha256']}（文件可能被篡改，拒绝使用）")
+
+
+def _default_downloader(url, dest_path):
+    """默认下载器：urllib 拉到 dest_path（写临时文件再换名，不留半截文件）。"""
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "M-Bot/2.37.2 (sftp-rescue)"})
+    tmp_path = dest_path + ".part"
+    try:
+        with urllib.request.urlopen(request,
+                                    timeout=DOWNLOAD_TIMEOUT) as resp, \
+                open(tmp_path, "wb") as f:
+            while True:
+                chunk = resp.read(1024 * 1024)
+                if not chunk:
+                    break
+                f.write(chunk)
+        os.replace(tmp_path, dest_path)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def download_boot_files(dest_dir, specs=None, downloader=None):
+    """从 GitHub Release 下载启动文件到 dest_dir，逐个校验 SHA256 与大小。
+
+    已存在且校验通过的文件不重下。失败抛 ValueError / OSError。
+    返回 [{name, sha256, size, arch, path}]（path 是本地路径）。
+    downloader 可注入：callable(url, dest_path)，供单元测试 mock。
+    """
+    specs = list(specs) if specs else list(BOOT_FILES)
+    download = downloader or _default_downloader
+    os.makedirs(dest_dir, exist_ok=True)
+    results = []
+    for spec in specs:
+        dest_path = os.path.join(dest_dir, spec["name"])
+        need_download = True
+        if os.path.exists(dest_path):
+            try:
+                _verify_file(dest_path, spec)
+                need_download = False
+            except ValueError:
+                logger.warning("%s 本地副本校验失败，重新下载",
+                               spec["name"])
+        if need_download:
+            url = f"{GITHUB_RELEASE_BASE}/{spec['name']}"
+            try:
+                download(url, dest_path)
+            except Exception as exc:  # noqa: BLE001 - 下载失败转中文报错
+                raise ValueError(
+                    f"下载 {spec['name']} 失败：{exc}") from exc
+            _verify_file(dest_path, spec)
+        results.append({
+            "name": spec["name"],
+            "sha256": spec["sha256"],
+            "size": spec["size"],
+            "arch": spec["arch"],
+            "path": dest_path,
+        })
+    return results
+
+
+# ================= SSH / SFTP 连接 =================
+# 连接对象协议（duck-typed，测试可注入假对象）：
+#   run(cmd) -> (rc, stdout, stderr)；sftp_listdir(path) -> [名字]；
+#   remote_sha256(path) -> hex 或 None（不存在时）；
+#   sftp_put(local, remote)；close()。
+
+def default_ssh_key_file():
+    """守护密钥路径：环境变量优先，其次 /root/.ssh/rbot_guard，
+    都没有返回 None（paramiko 走默认密钥查找）。"""
+    env_key = (os.environ.get("MBOT_GUARD_SSH_KEY") or "").strip()
+    if env_key:
+        return env_key
+    if os.path.exists(DEFAULT_GUARD_KEY):
+        return DEFAULT_GUARD_KEY
+    return None
+
+
+def _load_paramiko():
+    """延迟导入 Paramiko（模块被无 Paramiko 环境 import 时不炸）。"""
+    import paramiko  # noqa: PLC0415 - 延迟导入，与 oci/dd_init.py 一致
+    return paramiko
+
+
+class _ParamikoConnection:
+    """paramiko 实现的连接对象（见上面协议）。"""
+
+    def __init__(self, host, port, user, key_file=None,
+                 timeout=SSH_CONNECT_TIMEOUT):
+        paramiko = _load_paramiko()
+        client = paramiko.SSHClient()
+        client.load_system_host_keys()
+        # 不自动信任未知主机：不在 known_hosts 里直接报错，不静默接受。
+        client.set_missing_host_key_policy(paramiko.RejectPolicy())
+        kwargs = {
+            "hostname": host,
+            "port": port,
+            "username": user,
+            "timeout": timeout,
+            "banner_timeout": timeout,
+            "auth_timeout": timeout,
+            "allow_agent": False,
+        }
+        if key_file:
+            kwargs["key_filename"] = key_file
+            kwargs["look_for_keys"] = False
+        try:
+            client.connect(**kwargs)
+        except Exception as exc:  # noqa: BLE001 - 统一转中文报错
+            raise ValueError(
+                f"SSH 连接 {user}@{host}:{port} 失败：{exc}") from exc
+        self._client = client
+        self._sftp = None
+
+    def _get_sftp(self):
+        if self._sftp is None:
+            try:
+                self._sftp = self._client.open_sftp()
+            except Exception as exc:  # noqa: BLE001 - SFTP 打不开转中文报错
+                raise ValueError(f"SFTP 打开失败：{exc}") from exc
+        return self._sftp
+
+    def run(self, cmd):
+        """跑一条命令，返回 (rc, stdout, stderr)。"""
+        _stdin, stdout, stderr = self._client.exec_command(cmd)
+        channel = stdout.channel
+        rc = channel.recv_exit_status()
+        return (rc,
+                stdout.read().decode("utf-8", "replace"),
+                stderr.read().decode("utf-8", "replace"))
+
+    def sftp_listdir(self, path):
+        return sorted(self._get_sftp().listdir(path))
+
+    def remote_sha256(self, path):
+        rc, out, _err = self.run(f"sha256sum {path}")
+        if rc != 0:
+            return None
+        parts = out.split()
+        return parts[0] if parts else None
+
+    def sftp_put(self, local, remote):
+        self._get_sftp().put(local, remote)
+
+    def close(self):
+        try:
+            if self._sftp is not None:
+                self._sftp.close()
+        except Exception:  # noqa: BLE001 - 关闭失败忽略
+            pass
+        try:
+            self._client.close()
+        except Exception:  # noqa: BLE001 - 关闭失败忽略
+            pass
+
+
+def default_ssh_client_factory(host, port, user, key_file=None):
+    """默认 SSH 连接工厂（供注入点替换）。"""
+    return _ParamikoConnection(host, port, user, key_file=key_file)
+
+
+def _get_connection(host, port, user, key_file, ssh_client_factory, conn):
+    """取连接：conn 给了直接用（调用方负责 close），否则建一个。"""
+    if conn is not None:
+        return conn, False
+    factory = ssh_client_factory or default_ssh_client_factory
+    return factory(host, port, user, key_file), True
+
+
+# ================= SFTP 检查与投递 =================
+
+def check_sftp(host=SFTP_HOST, port=SFTP_PORT, user=SFTP_USER,
+               remote_dir=SFTP_REMOTE_DIR, ssh_key_file=None,
+               ssh_client_factory=None, conn=None):
+    """SFTP 连通 + 列出目录。返回 dict；连不上时 reachable=False，不抛异常。
+
+    conn 给了用 conn（不 close），没给自己建一个并 close。
+    """
+    connection, owned = _get_connection(
+        host, port, user, ssh_key_file, ssh_client_factory, conn)
+    try:
+        names = connection.sftp_listdir(remote_dir)
+        return {
+            "reachable": True,
+            "host": host,
+            "port": port,
+            "user": user,
+            "path": remote_dir,
+            "files": names,
+        }
+    except Exception as exc:  # noqa: BLE001 - 连通检查失败记结果不抛
+        return {
+            "reachable": False,
+            "host": host,
+            "port": port,
+            "user": user,
+            "path": remote_dir,
+            "files": [],
+            "error": str(exc),
+        }
+    finally:
+        if owned:
+            connection.close()
+
+
+def ensure_files_on_121(local_dir=None, specs=None, downloader=None,
+                        ssh_key_file=None, ssh_client_factory=None,
+                        conn=None, host=SFTP_HOST, port=SFTP_PORT,
+                        user=SFTP_USER, remote_dir=SFTP_REMOTE_DIR):
+    """把启动文件备到 .121 的 /root/sftp-rescue。
+
+    已存在且 SHA256 一致就跳过不重传；缺失/损坏才传，传完在 .121 上
+    sha256sum 复核，复核不过抛 ValueError。返回
+    {"files": [{name, sha256, size, arch, status}],
+     "uploaded": [名字], "skipped": [名字]}。
+    """
+    specs = list(specs) if specs else list(BOOT_FILES)
+    staging = local_dir or tempfile.mkdtemp(prefix="sftp-rescue-")
+    downloaded = download_boot_files(staging, specs=specs,
+                                     downloader=downloader)
+    connection, owned = _get_connection(
+        host, port, user, ssh_key_file, ssh_client_factory, conn)
+    try:
+        rc, _out, err = connection.run(f"mkdir -p {remote_dir}")
+        if rc != 0:
+            raise ValueError(f"创建 {remote_dir} 失败：{err.strip()}")
+        uploaded, skipped, files = [], [], []
+        for item in downloaded:
+            remote_path = f"{remote_dir}/{item['name']}"
+            remote_sha = connection.remote_sha256(remote_path)
+            if remote_sha == item["sha256"]:
+                skipped.append(item["name"])
+                status = "skipped"
+            else:
+                try:
+                    connection.sftp_put(item["path"], remote_path)
+                except Exception as exc:  # noqa: BLE001 - 传文件失败转中文报错
+                    raise ValueError(
+                        f"传 {item['name']} 到 {host} 失败：{exc}") from exc
+                after_sha = connection.remote_sha256(remote_path)
+                if after_sha != item["sha256"]:
+                    raise ValueError(
+                        f"{item['name']} 传完复核失败：.121 上的 SHA256 "
+                        f"{after_sha} 与期望 {item['sha256']} 不符")
+                uploaded.append(item["name"])
+                status = "uploaded"
+            files.append({
+                "name": item["name"],
+                "sha256": item["sha256"],
+                "size": item["size"],
+                "arch": item["arch"],
+                "status": status,
+            })
+        return {"files": files, "uploaded": uploaded, "skipped": skipped}
+    finally:
+        if owned:
+            connection.close()
+
+
+# ================= 系统层防火墙 =================
+
+def _parse_ufw_status(out):
+    """解析 `ufw status`：返回 (active, port_allowed)。"""
+    active = "Status: active" in out
+    allowed = False
+    for line in out.splitlines():
+        if "14422/tcp" in line and "ALLOW" in line.upper():
+            allowed = True
+    return active, allowed
+
+
+def _check_system_firewall(run):
+    """用 run(cmd)->(rc,out,err) 识别系统层防火墙与 14422/tcp 是否放行。
+
+    识别顺序：UFW → firewalld → nftables → iptables。
+    注意：UFW 不是常驻服务，绝不用 `systemctl is-active ufw` 判断，
+    只看 `ufw status` 的 "Status: active"。
+    返回 (manager, allowed, detail)。
+    """
+    rc, out, _err = run("ufw status")
+    if rc == 0:
+        active, allowed = _parse_ufw_status(out)
+        if active:
+            return ("ufw", allowed,
+                    "UFW 已启用，14422/tcp "
+                    + ("已放行" if allowed else "未放行"))
+        # UFW 已装但未启用：它不拦流量，继续看下面几层。
+    rc, out, _err = run("firewall-cmd --state")
+    if rc == 0 and out.strip() == "running":
+        rc2, _out2, _err2 = run(
+            "firewall-cmd --query-port=14422/tcp")
+        allowed = rc2 == 0
+        return ("firewalld", allowed,
+                "firewalld 运行中，14422/tcp "
+                + ("已放行" if allowed else "未放行"))
+    rc, out, _err = run("nft list ruleset")
+    if rc == 0 and out.strip():
+        allowed = "14422" in out and "accept" in out.lower()
+        return ("nftables", allowed,
+                "nftables 有规则，14422/tcp "
+                + ("已放行" if allowed else "未放行"))
+    rc, out, _err = run("iptables -S INPUT")
+    if rc == 0 and out.strip():
+        allowed = any("--dport 14422" in line and "ACCEPT" in line
+                      for line in out.splitlines())
+        return ("iptables", allowed,
+                "iptables 有规则，14422/tcp "
+                + ("已放行" if allowed else "未放行"))
+    return ("none", True,
+            "未检测到系统层防火墙（UFW / firewalld / iptables / "
+            "nftables 均无生效规则），14422/tcp 默认放行")
+
+
+_FIREWALL_FIX_COMMANDS = {
+    "ufw": "ufw allow 14422/tcp",
+    # firewalld：--permanent 写配置 + reload 生效。
+    "firewalld": ("firewall-cmd --permanent --add-port=14422/tcp "
+                  "&& firewall-cmd --reload"),
+    # iptables：只改运行态，重启后失效（调用方在 warning 里说明）。
+    "iptables": "iptables -I INPUT -p tcp --dport 14422 -j ACCEPT",
+    # nftables：规则挂在哪张表/哪条链因机器而异，不自动猜，直接报警告。
+}
+
+
+def check_firewall_system(host=SFTP_HOST, port=SFTP_PORT,
+                          ssh_key_file=None, ssh_client_factory=None,
+                          conn=None, run=None, allow_fix=True):
+    """在目标机上自动识别系统层防火墙，确认 14422/tcp 是否放行。
+
+    run 可注入：callable(cmd)->(rc, stdout, stderr)，供单元测试 mock；
+    不给则经 SSH 在 host 上执行。缺了就尝试补一条只放行 14422/tcp
+    的规则（只在能确认是 .121 且规则确实缺失时动手，补完复核；
+    补不上返回明确警告，不静默跳过）。
+    返回 {"manager", "port", "allowed", "fixed", "detail", "warning"}。
+    """
+    if run is None:
+        connection, owned = _get_connection(
+            host, port, SFTP_USER, ssh_key_file, ssh_client_factory, conn)
+        run = connection.run
+    else:
+        connection, owned = None, False
+    try:
+        manager, allowed, detail = _check_system_firewall(run)
+        warning = None
+        fixed = False
+        if manager == "none":
+            warning = ("未检测到系统层防火墙，14422/tcp 按默认放行处理；"
+                       "若 .121 另有上层防火墙拦截，请以实际连通测试为准。")
+        elif not allowed:
+            if host != SFTP_HOST:
+                warning = (f"目标机 {host} 不是已知的 SFTP 主机 "
+                           f"{SFTP_HOST}，系统层防火墙缺 14422/tcp，"
+                           "未自动补规则，请人工确认后再放行。")
+            elif not allow_fix:
+                warning = (f"系统层防火墙（{manager}）未放行 14422/tcp，"
+                           "未尝试自动补规则。")
+            elif manager not in _FIREWALL_FIX_COMMANDS:
+                warning = (f"系统层防火墙（{manager}）未放行 14422/tcp，"
+                           "无法安全自动补规则（规则位置因机器而异），"
+                           "请人工放行 14422/tcp。")
+            else:
+                fix_cmd = _FIREWALL_FIX_COMMANDS[manager]
+                rc, _out, err = run(fix_cmd)
+                if rc != 0:
+                    warning = (f"尝试补系统层防火墙规则失败（{manager}："
+                               f"{fix_cmd}）：{err.strip() or '未知错误'}，"
+                               "14422/tcp 仍未放行，请人工处理。")
+                else:
+                    _m2, allowed2, detail2 = _check_system_firewall(run)
+                    if allowed2:
+                        allowed = True
+                        fixed = True
+                        detail = detail2 + "（已自动补规则）"
+                        if manager == "iptables":
+                            warning = ("iptables 规则只在运行态生效，重启后"
+                                       "失效；建议改用 UFW / firewalld 做"
+                                       "持久放行。")
+                    else:
+                        warning = (f"已执行补规则命令（{manager}），复核仍"
+                                   "未见 14422/tcp 放行，请人工检查。")
+        return {
+            "manager": manager,
+            "port": FIREWALL_PORT,
+            "allowed": allowed,
+            "fixed": fixed,
+            "detail": detail,
+            "warning": warning,
+        }
+    finally:
+        if owned and connection is not None:
+            connection.close()
+
+
+# ================= OCI 层防火墙 =================
+
+def _missing_ingress_rule():
+    """缺失时应补的入方向规则（只开 14422/tcp，安全列表 / NSG 通用形状）。"""
+    return {
+        "protocol": "6",
+        "source": "0.0.0.0/0",
+        "source-type": "CIDR_BLOCK",
+        "tcp-options": {"destination-port-range": {"min": FIREWALL_PORT,
+                                                   "max": FIREWALL_PORT}},
+        "description": "M_Bot SFTP rescue: allow 14422/tcp",
+    }
+
+
+def _port_range_covers(rule, port):
+    """规则的 tcp-options 目的端口范围是否覆盖 port；无端口限制视为全覆盖。"""
+    tcp_opts = rule.get("tcp-options") or {}
+    port_range = tcp_opts.get("destination-port-range")
+    if not port_range:
+        return True
+    try:
+        return int(port_range.get("min", 0)) <= port <= int(
+            port_range.get("max", 65535))
+    except (TypeError, ValueError):
+        return False
+
+
+def _rule_allows_port(rule, port):
+    """一条入方向规则是否放行 port（TCP 协议 + 来源 0.0.0.0/0 + 端口覆盖）。"""
+    if str(rule.get("protocol")) not in ("6", "all"):
+        return False
+    if (rule.get("source") or "") not in ("0.0.0.0/0", "0.0.0.0"):
+        return False
+    return _port_range_covers(rule, port)
+
+
+def _unwrap(result):
+    """OCI CLI get/list 返回的 {"data": ...} 取 data 字段（与 oci/network.py 同款）。"""
+    if isinstance(result, dict) and "data" in result:
+        return result["data"]
+    return result
+
+
+def _is_permission_error(exc):
+    """是否是权限不足（低权 api_user 无权改网络规则）。"""
+    if isinstance(exc, AuthError):
+        return True
+    text = getattr(exc, "raw_output", "") or str(exc)
+    return "NotAuthorized" in text or "NotAuthenticated" in text
+
+
+def check_firewall_oci(cli, compartment_id, instance_id=None,
+                       subnet_id=None, region=None, allow_fix=True):
+    """查 SFTP 主机实例主 VNIC 所在子网的安全列表 / NSG，
+    看入方向是否放行 14422/tcp。
+
+    instance_id（.121 实例）或 subnet_id 二选一；都不给返回 skipped
+    （明确说明未检查，不静默成功）。缺了就尝试补（只开 14422/tcp）；
+    权限不够时返回明确的缺失规则 + 权限不足警告，不静默跳过、不改其他端口。
+    返回 {"checked", "status", "allowed", "security_lists", "nsgs",
+          "fixed", "missing_rule", "warning"}。
+    """
+    if not subnet_id and not instance_id:
+        return {
+            "checked": False,
+            "status": "skipped",
+            "allowed": None,
+            "security_lists": [],
+            "nsgs": [],
+            "fixed": False,
+            "missing_rule": None,
+            "warning": ("未指定 SFTP 主机实例或子网，OCI 层防火墙未检查；"
+                        "请在芝加哥账号下重试（.121 在该账号下），或直接"
+                        "传 subnet_id。"),
+        }
+    try:
+        nsg_ids = []
+        if not subnet_id:
+            vnics = cli.sdk_list_vnics(instance_id, compartment_id) or []
+            primary = next((v for v in vnics if v.get("is-primary")),
+                           vnics[0] if vnics else None)
+            if not primary:
+                return {
+                    "checked": False,
+                    "status": "error",
+                    "allowed": None,
+                    "security_lists": [],
+                    "nsgs": [],
+                    "fixed": False,
+                    "missing_rule": None,
+                    "warning": "实例没有 VNIC，无法确定所在子网，OCI 层未检查。",
+                }
+            subnet_id = primary.get("subnet-id")
+            nsg_ids = list(primary.get("nsg-ids") or [])
+        subnet = cli.sdk_get_subnet(subnet_id, region=region) or {}
+        sl_ids = list(subnet.get("security-list-ids") or [])
+        if not nsg_ids:
+            nsg_ids = list(subnet.get("nsg-ids") or [])
+
+        sl_results, nsg_results = [], []
+        sl_allowed = None
+        for sl_id in sl_ids:
+            sl = _unwrap(cli.run([
+                "network", "security-list", "get",
+                "--security-list-id", sl_id])) or {}
+            rules = sl.get("ingress-security-rules") or []
+            allowed = any(_rule_allows_port(r, FIREWALL_PORT)
+                          for r in rules)
+            sl_results.append({
+                "id": sl_id,
+                "allowed": allowed,
+                "rule_count": len(rules),
+                "rules": rules,
+            })
+            sl_allowed = True if sl_allowed or allowed else False
+        nsg_allowed = None
+        for nsg_id in nsg_ids:
+            rules = _unwrap(cli.run([
+                "network", "nsg", "rules", "list",
+                "--nsg-id", nsg_id])) or []
+            allowed = any(
+                (r.get("direction") or "INGRESS") == "INGRESS"
+                and _rule_allows_port(r, FIREWALL_PORT) for r in rules)
+            nsg_results.append({
+                "id": nsg_id,
+                "allowed": allowed,
+                "rule_count": len(rules),
+            })
+            nsg_allowed = True if nsg_allowed or allowed else False
+
+        # 流量要同时过安全列表与 NSG（挂了 NSG 才算 NSG 这层）。
+        if sl_allowed is None and nsg_allowed is None:
+            allowed = None
+        elif nsg_allowed is None:
+            allowed = sl_allowed
+        elif sl_allowed is None:
+            allowed = nsg_allowed
+        else:
+            allowed = bool(sl_allowed and nsg_allowed)
+        if allowed:
+            return {
+                "checked": True,
+                "status": "allowed",
+                "allowed": True,
+                "security_lists": sl_results,
+                "nsgs": nsg_results,
+                "fixed": False,
+                "missing_rule": None,
+                "warning": None,
+            }
+
+        missing_rule = _missing_ingress_rule()
+        if not allow_fix:
+            return {
+                "checked": True,
+                "status": "missing",
+                "allowed": False,
+                "security_lists": sl_results,
+                "nsgs": nsg_results,
+                "fixed": False,
+                "missing_rule": missing_rule,
+                "warning": ("OCI 层未放行 14422/tcp（安全列表 / NSG 缺入方"
+                            "向规则），未尝试自动补规则；请手动添加："
+                            f"{json.dumps(missing_rule)}"),
+            }
+        # 尝试补：先补安全列表（子网级标准层），再补 NSG（挂了才补）。
+        fix_error = None
+        fixed_any = False
+        try:
+            if sl_results and not sl_allowed:
+                target = sl_results[0]
+                new_rules = list(target["rules"]) + [missing_rule]
+                cli.run([
+                    "network", "security-list", "update",
+                    "--security-list-id", target["id"],
+                    "--ingress-security-rules", json.dumps(new_rules)])
+                verify = _unwrap(cli.run([
+                    "network", "security-list", "get",
+                    "--security-list-id", target["id"]])) or {}
+                verify_rules = verify.get("ingress-security-rules") or []
+                if any(_rule_allows_port(r, FIREWALL_PORT)
+                       for r in verify_rules):
+                    target["allowed"] = True
+                    sl_allowed = True
+                    fixed_any = True
+            if nsg_results and not nsg_allowed:
+                target = nsg_results[0]
+                cli.run([
+                    "network", "nsg", "rules", "add",
+                    "--nsg-id", target["id"],
+                    "--security-rules",
+                    json.dumps([dict(missing_rule,
+                                     direction="INGRESS")])])
+                target["allowed"] = True
+                nsg_allowed = True
+                fixed_any = True
+        except Exception as exc:  # noqa: BLE001 - 补规则失败转警告，不抛
+            fix_error = exc
+        # 补完重算：流量要同时过安全列表与 NSG（挂了 NSG 才算 NSG 这层）。
+        if sl_allowed is None and nsg_allowed is None:
+            allowed = None
+        elif nsg_allowed is None:
+            allowed = sl_allowed
+        elif sl_allowed is None:
+            allowed = nsg_allowed
+        else:
+            allowed = bool(sl_allowed and nsg_allowed)
+        if allowed:
+            return {
+                "checked": True,
+                "status": "fixed",
+                "allowed": True,
+                "security_lists": sl_results,
+                "nsgs": nsg_results,
+                "fixed": fixed_any,
+                "missing_rule": None,
+                "warning": None,
+            }
+        if fix_error is not None and _is_permission_error(fix_error):
+            return {
+                "checked": True,
+                "status": "missing_permission_denied",
+                "allowed": False,
+                "security_lists": sl_results,
+                "nsgs": nsg_results,
+                "fixed": False,
+                "missing_rule": missing_rule,
+                "warning": ("OCI 层未放行 14422/tcp，且当前 OCI 账号权限不"
+                            "足以补规则（低权 api_user 无权改安全列表 / "
+                            "NSG）。请用有网络管理权限的账号手动添加下面"
+                            "的入方向规则（只开 14422/tcp）："
+                            f"{json.dumps(missing_rule)}"),
+            }
+        return {
+            "checked": True,
+            "status": "missing_fix_failed",
+            "allowed": False,
+            "security_lists": sl_results,
+            "nsgs": nsg_results,
+            "fixed": False,
+            "missing_rule": missing_rule,
+            "warning": ("OCI 层未放行 14422/tcp，尝试自动补规则失败"
+                        f"（{fix_error or '未知错误'}）；请手动添加："
+                        f"{json.dumps(missing_rule)}"),
+        }
+    except OCIError as exc:
+        return {
+            "checked": False,
+            "status": "error",
+            "allowed": None,
+            "security_lists": [],
+            "nsgs": [],
+            "fixed": False,
+            "missing_rule": _missing_ingress_rule(),
+            "warning": f"OCI 层防火墙检查失败：{exc}，请人工确认 14422/tcp 是否放行。",
+        }
+
+
+def _find_sftp_host_instance(cli, compartment_id, region=None):
+    """在当前账号 / 区域里按公网 IP 找 .121 实例（best-effort）。
+
+    找不到（.121 不在当前账号 / 区域下）或查询失败返回 None，
+    调用方按 skipped 处理，不抛异常。
+    """
+    try:
+        instances = cli.sdk_list_instances(compartment_id) or []
+    except Exception:  # noqa: BLE001 - 查不到就当没找到
+        return None
+    for inst in instances:
+        if (inst.get("lifecycle-state") or "").upper() != "RUNNING":
+            continue
+        try:
+            vnics = cli.sdk_list_vnics(inst.get("id"), compartment_id) or []
+        except Exception:  # noqa: BLE001 - 单台查不到跳过
+            continue
+        for vnic in vnics:
+            if vnic.get("public-ip") == SFTP_HOST:
+                return inst.get("id")
+    return None
+
+
+# ================= 顶层串联 =================
+
+def start_sftp_rescue(cli=None, compartment_id=None, instance_id=None,
+                      subnet_id=None, sftp_host_instance_id=None,
+                      arch=None, ssh_key_file=None, downloader=None,
+                      ssh_client_factory=None, allow_firewall_fix=True,
+                      local_dir=None, region=None):
+    """一键启动 SFTP 下载启动文件（Web 与 Bot 共用同一份核心逻辑）。
+
+    instance_id：待救实例（只用于按形状识别用哪个文件，不用于防火墙）；
+    sftp_host_instance_id / subnet_id：.121 实例或其子网（用于 OCI 层
+    防火墙检查；都不给时按公网 IP 在当前账号下找 .121，找不到则 OCI 层
+    记 skipped）；arch：直接指定架构（"arm64"/"amd64"，优先于形状识别）；
+    cli 不给时 OCI 层记 skipped。
+    返回 {"files": [{name, sha256, size, arch}],
+          "transfer": {"uploaded": [...], "skipped": [...]},
+          "sftp": {"host", "port", "user", "path", "sftp_url",
+                   "address_text"},
+          "firewall": {"system": {...}, "oci": {...}, "warnings": [...]}}。
+    任何一步失败抛 ValueError（调用方转错误响应）。
+    """
+    # 1. 选文件：arch 参数优先，其次实例形状，没给就备两个。
+    wanted = None
+    if arch:
+        wanted = arch_file(arch)
+        if wanted is None:
+            raise ValueError(f"未知架构：{arch}（可选 arm64 / amd64）")
+    elif instance_id and cli is not None:
+        try:
+            instance = cli.sdk_get_instance(instance_id, region=region) or {}
+            wanted = arch_file(instance.get("shape"))
+        except OCIError:
+            wanted = None
+        if wanted is None:
+            logger.warning("实例 %s 形状识别不出架构，备两个文件",
+                           instance_id)
+    specs = [wanted] if wanted else list(BOOT_FILES)
+
+    key_file = (ssh_key_file if ssh_key_file is not None
+                else default_ssh_key_file())
+    factory = ssh_client_factory or default_ssh_client_factory
+    connection = factory(SFTP_HOST, SFTP_PORT, SFTP_USER, key_file)
+    try:
+        # 2+3. 下载并传到 .121（缺失/损坏才传，传完 sha256sum 复核）。
+        ensured = ensure_files_on_121(
+            local_dir=local_dir, specs=specs, downloader=downloader,
+            conn=connection)
+        # 4. SFTP 连通 + 列出目录。
+        sftp_info = check_sftp(conn=connection)
+        if not sftp_info.get("reachable"):
+            raise ValueError(
+                "SFTP 连通检查失败："
+                + str(sftp_info.get("error") or "未知错误"))
+        # 5. 系统层防火墙。
+        firewall_system = check_firewall_system(conn=connection)
+    finally:
+        connection.close()
+
+    # 6. OCI 层防火墙（只读/补规则经 cli；cli 不给或找不到 .121 就 skipped）。
+    if cli is None:
+        firewall_oci = {
+            "checked": False,
+            "status": "skipped",
+            "allowed": None,
+            "security_lists": [],
+            "nsgs": [],
+            "fixed": False,
+            "missing_rule": None,
+            "warning": "未传 OCI 客户端，OCI 层防火墙未检查。",
+        }
+    else:
+        host_instance = sftp_host_instance_id
+        if not host_instance and not subnet_id:
+            host_instance = _find_sftp_host_instance(
+                cli, compartment_id, region=region)
+        firewall_oci = check_firewall_oci(
+            cli, compartment_id, instance_id=host_instance,
+            subnet_id=subnet_id, region=region,
+            allow_fix=allow_firewall_fix)
+
+    warnings = []
+    for layer in (firewall_system, firewall_oci):
+        warning = layer.get("warning")
+        if warning:
+            warnings.append(warning)
+
+    files = [{
+        "name": f["name"],
+        "sha256": f["sha256"],
+        "size": f["size"],
+        "arch": f["arch"],
+    } for f in ensured["files"]]
+    address = sftp_address_text()
+    return {
+        "files": files,
+        "transfer": {
+            "uploaded": ensured["uploaded"],
+            "skipped": ensured["skipped"],
+        },
+        "sftp": {
+            "host": SFTP_HOST,
+            "port": SFTP_PORT,
+            "user": SFTP_USER,
+            "path": SFTP_REMOTE_DIR,
+            "sftp_url": address,
+            "address_text": address,
+        },
+        "firewall": {
+            "system": firewall_system,
+            "oci": firewall_oci,
+            "warnings": warnings,
+        },
+    }
+
+
+# 关闭 SFTP 待以后加：本次只做“一键启动”，不实现关闭入口。
+# （关闭要删 /root/sftp-rescue 下的文件并收回 14422/tcp 放行规则，
+#  涉及删文件与改防火墙，需另立任务做两步确认。）
