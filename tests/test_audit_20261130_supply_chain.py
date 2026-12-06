@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# pip 26.3 官方 PyPI 哈希（2026-01-07 直接下载核对过；64 位 hex
+# pip 26.3 官方 PyPI 哈希（2026-11-30 直接下载核对过；64 位 hex
 # 字面量本身不会被脱敏扫描命中——扫描只认 37 位 CF Key / 32 位 Bark
 # hex，且都需要词边界，64 位串里没有内部边界）。
 PIP_WHEEL_SHA256 = ("f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a79"
@@ -325,7 +325,7 @@ class TestM3NginxAutoUpdate(unittest.TestCase):
     def test_rollback_restores_backup_and_restarts(self):
         fn = _extract_fn(self.text, "rollback_nginx")
         with tempfile.TemporaryDirectory() as tmp:
-            backup = os.path.join(tmp, "nginx.bak.2026-01-07_000000")
+            backup = os.path.join(tmp, "nginx.bak.2026-11-30_000000")
             os.mkdir(backup)
             log = os.path.join(tmp, "test.log")
             calls = os.path.join(tmp, "calls.txt")
@@ -392,7 +392,7 @@ class TestM5PinnedTagCommit(unittest.TestCase):
         self.assertEqual((install_tag, deploy_tag, py_tag),
                          ("v2.29.1", "v2.29.1", "v2.29.1"))
         # H-01（v2.29.2 挪锚）：MBOT_PINNED_COMMIT 已填 v2.29.1 的真实
-        # head 65a64c3c（2026-01-07 经 git ls-remote 核对，v2.29.1 tag
+        # head 65a64c3c（2026-11-30 经 git ls-remote 核对，v2.29.1 tag
         # 指向它），三处同步。TAG 与 COMMIT 一起由 v2.29.0 挪到 v2.29.1；
         # 以前 TAG 保持 v2.29.0 是因为当时 GitHub 上还没有 v2.29.1 tag，
         # 现在 tag 已建好，配对已挪完。
@@ -613,7 +613,7 @@ class TestL3Debian13Detection(unittest.TestCase):
                    return_value=MagicMock()), \
                 patch("oci.dd_init._run_ssh_command",
                       return_value=(out, "")):
-            ok, detail = self._verify("203.0.113.4", "pw")
+            ok, detail = self._verify("1.2.3.4", "pw")
         self.assertTrue(ok, detail)
 
     def test_verify_still_accepts_quoted_version(self):
@@ -623,7 +623,7 @@ class TestL3Debian13Detection(unittest.TestCase):
                    return_value=MagicMock()), \
                 patch("oci.dd_init._run_ssh_command",
                       return_value=(out, "")):
-            ok, detail = self._verify("203.0.113.4", "pw")
+            ok, detail = self._verify("1.2.3.4", "pw")
         self.assertTrue(ok, detail)
 
 

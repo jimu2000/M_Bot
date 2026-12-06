@@ -182,7 +182,7 @@ class TestAddSshKeysC16G02(unittest.TestCase):
     def test_quote_and_dollar_paren_key_rejected_before_ssh(self):
         bad = ("ssh-ed25519 %s'$(touch /tmp/pwn_c16)'" % KEY_BODY)
         with mock.patch("oci.dd_init._ssh_connect") as connect:
-            added, err = add_ssh_keys("203.0.113.4", "pw", [bad])
+            added, err = add_ssh_keys("1.2.3.4", "pw", [bad])
         self.assertEqual(added, 0)
         self.assertIn("格式无效", err)
         connect.assert_not_called()
@@ -190,7 +190,7 @@ class TestAddSshKeysC16G02(unittest.TestCase):
     def test_newline_key_rejected_before_ssh(self):
         bad = KEY1 + "\n" + KEY2
         with mock.patch("oci.dd_init._ssh_connect") as connect:
-            added, err = add_ssh_keys("203.0.113.4", "pw", [bad])
+            added, err = add_ssh_keys("1.2.3.4", "pw", [bad])
         self.assertEqual(added, 0)
         self.assertIn("格式无效", err)
         connect.assert_not_called()
@@ -199,7 +199,7 @@ class TestAddSshKeysC16G02(unittest.TestCase):
         client = _FakeSSHClient({"mkdir -p /root/.ssh": ("ADDED\n", "")})
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            added, err = add_ssh_keys("203.0.113.4", "pw", [KEY1])
+            added, err = add_ssh_keys("1.2.3.4", "pw", [KEY1])
         self.assertIsNone(err)
         self.assertEqual(added, 1)
         cmd = client.commands[0]
@@ -214,7 +214,7 @@ class TestAddSshKeysC16G02(unittest.TestCase):
         client = _GrepSimClient()
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            added, err = add_ssh_keys("203.0.113.4", "pw", [evil_comment])
+            added, err = add_ssh_keys("1.2.3.4", "pw", [evil_comment])
         self.assertIsNone(err)
         self.assertEqual(added, 1)
         self.assertEqual(client.authorized, [evil_comment])
@@ -243,7 +243,7 @@ class TestAddSshKeysC16G02(unittest.TestCase):
         client = _GrepSimClient(existing=[existing])
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            added, err = add_ssh_keys("203.0.113.4", "pw", [key])
+            added, err = add_ssh_keys("1.2.3.4", "pw", [key])
         self.assertIsNone(err)
         self.assertEqual(added, 1)
         self.assertIn(key, client.authorized)
@@ -255,9 +255,9 @@ class TestAddSshKeysC16G02(unittest.TestCase):
         client = _GrepSimClient()
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            added, err = add_ssh_keys("203.0.113.4", "pw", [KEY1])
+            added, err = add_ssh_keys("1.2.3.4", "pw", [KEY1])
             self.assertEqual((added, err), (1, None))
-            added, err = add_ssh_keys("203.0.113.4", "pw", [KEY1])
+            added, err = add_ssh_keys("1.2.3.4", "pw", [KEY1])
             self.assertEqual((added, err), (0, None))
         self.assertEqual(client.authorized, [KEY1])
 
@@ -324,7 +324,7 @@ class TestSshConnectFingerprintReadError(unittest.TestCase):
                         return_value=_fake_paramiko(client)):
             with self.assertLogs("oci.dd_init", level="WARNING") as logs:
                 with self.assertRaises(RuntimeError):
-                    _ssh_connect("203.0.113.4", 14422, "pw",
+                    _ssh_connect("1.2.3.4", 14422, "pw",
                                  host_key_store={})
         self.assertTrue(client.closed)
         self.assertTrue(any("读取远端 host key 指纹失败" in m
@@ -333,7 +333,7 @@ class TestSshConnectFingerprintReadError(unittest.TestCase):
     def test_host_key_changed_path_untouched(self):
         # HostKeyChangedError 仍是单独捕获、关连接、重抛，且不经过
         # 通用的“读取指纹失败”warning（关键路径语义不变）。
-        store = {"203.0.113.4": "010203"}
+        store = {"1.2.3.4": "010203"}
         client = _FakeConnectClient(
             transport=_FakeTransport(key=_FakePKey(b"\x09\x09\x09")))
         records = []
@@ -345,7 +345,7 @@ class TestSshConnectFingerprintReadError(unittest.TestCase):
             with mock.patch("oci.dd_init._load_paramiko",
                             return_value=_fake_paramiko(client)):
                 with self.assertRaises(HostKeyChangedError):
-                    _ssh_connect("203.0.113.4", 14422, "pw",
+                    _ssh_connect("1.2.3.4", 14422, "pw",
                                  host_key_store=store)
         finally:
             logger.removeHandler(handler)
@@ -359,10 +359,10 @@ class TestSshConnectFingerprintReadError(unittest.TestCase):
             transport=_FakeTransport(key=_FakePKey(b"\x01\x02\x03")))
         with mock.patch("oci.dd_init._load_paramiko",
                         return_value=_fake_paramiko(client)):
-            got = _ssh_connect("203.0.113.4", 14422, "pw", host_key_store=store)
+            got = _ssh_connect("1.2.3.4", 14422, "pw", host_key_store=store)
         self.assertIs(got, client)
         self.assertFalse(client.closed)
-        self.assertEqual(store, {"203.0.113.4": "010203"})
+        self.assertEqual(store, {"1.2.3.4": "010203"})
 
 
 class TestDdFingerprintInNotification(unittest.TestCase):
@@ -379,7 +379,7 @@ class TestDdFingerprintInNotification(unittest.TestCase):
             lambda t, m: (events.append(t), messages.setdefault(t, []).append(m)))
 
         def fake_wait(public_ip, password, **wait_kwargs):
-            wait_kwargs["host_key_store"]["203.0.113.4"] = self.FP_HEX
+            wait_kwargs["host_key_store"]["1.2.3.4"] = self.FP_HEX
             return True
 
         with mock.patch("oci.dd_init.wait_for_dd",
@@ -388,8 +388,8 @@ class TestDdFingerprintInNotification(unittest.TestCase):
                            return_value=(True, 0, "ok")), \
                 mock.patch("oci.dd_init.verify_password_login",
                            return_value=(True, "ok")):
-            result = run_dd_init("203.0.113.4", "pw", "#!/bin/bash\necho x\n",
-                                 instance_name="AMD_2026-01-07", **kwargs)
+            result = run_dd_init("1.2.3.4", "pw", "#!/bin/bash\necho x\n",
+                                 instance_name="AMD_2026-11-30", **kwargs)
         return result, events, messages, fake_wait_mock
 
     def test_unpinned_emits_event_pins_and_notifies_fingerprint(self):
@@ -398,7 +398,7 @@ class TestDdFingerprintInNotification(unittest.TestCase):
         self.assertIn("dd_host_key_unpinned", events)
         # 指纹被 pin 进 wait_for_dd 收到的 store。
         store = fake_wait.call_args.kwargs["host_key_store"]
-        self.assertEqual(store.get("203.0.113.4"), self.FP_HEX)
+        self.assertEqual(store.get("1.2.3.4"), self.FP_HEX)
         # dd_done 与 init_done 通知都含首次连接钉住的指纹。
         self.assertIn("dd_done", events)
         self.assertIn("init_done", events)
@@ -418,8 +418,8 @@ class TestDdFingerprintInNotification(unittest.TestCase):
                 mock.patch("oci.dd_init.verify_password_login",
                            return_value=(True, "ok")):
             result = run_dd_init(
-                "203.0.113.4", "pw", "#!/bin/bash\necho x\n",
-                instance_name="AMD_2026-01-07",
+                "1.2.3.4", "pw", "#!/bin/bash\necho x\n",
+                instance_name="AMD_2026-11-30",
                 expected_fingerprint=fp,
                 on_event=lambda t, m: (events.append(t),
                                        messages.setdefault(t, []).append(m)))
@@ -439,8 +439,8 @@ class TestDdFingerprintInNotification(unittest.TestCase):
         with mock.patch("oci.dd_init.wait_for_dd",
                         side_effect=fake_wait):
             result = run_dd_init(
-                "203.0.113.4", "pw", "#!/bin/bash\necho x\n",
-                instance_name="AMD_2026-01-07",
+                "1.2.3.4", "pw", "#!/bin/bash\necho x\n",
+                instance_name="AMD_2026-11-30",
                 on_event=lambda t, m: events.append(t))
         self.assertFalse(result)
         self.assertIn("dd_host_key_changed", events)

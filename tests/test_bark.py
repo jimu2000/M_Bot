@@ -7,14 +7,18 @@ send_bark 的 HTTP 层全部 mock；设置菜单的配置读写 patch
 """
 
 import base64
+import io
 import json
 import os
+import socket
+import ssl
 import stat
 import string
 import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.request
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from tgbot import bark as bark_mod
@@ -295,6 +299,127 @@ class TestSendBark(unittest.TestCase):
             config={"url": "", "key": "", "enabled": False})
         self.assertFalse(ok)
         self.assertIn("未配置", err)
+
+
+class _FakeSocket:
+    """http.client 可用的假 socket：记下发出的字节，makefile 吐出
+    预设的 HTTP 响应（v2.32.4 回归测试用，不做真实网络）。"""
+
+    def __init__(self, response_bytes):
+        self._response_bytes = response_bytes
+        self.sent = b""
+
+    def makefile(self, mode, *args, **kwargs):
+        return io.BytesIO(self._response_bytes)
+
+    def sendall(self, data):
+        self.sent += data
+
+    def setsockopt(self, *args):
+        pass
+
+    def settimeout(self, *args):
+        pass
+
+    def close(self):
+        pass
+
+
+class TestOpenNoRedirectHttps(unittest.TestCase):
+    """v2.32.4 回归测试：HTTPS 分支必须真的构造出连接。
+
+    v2.29.2 的 bug：server_hostname 传给了 HTTPSConnection 构造器，
+    构造器不接受该参数，每次 Bark 发送都在构造时抛 TypeError。
+    旧测试没抓到——TestSendBark 全程 patch 掉 _open_no_redirect，
+    test_audit_20261130_group_b 只测了 http 分支（MagicMock 假连接）。
+    本组测试走真实 _PinnedHTTPSConnection + 真实 http.client 的
+    request/getresponse，只在 socket/TLS 层用假对象。
+    """
+
+    def test_https_connection_constructor_rejects_server_hostname(self):
+        """先立规矩：标准库 HTTPSConnection 构造器确实不接受
+        server_hostname（这就是 v2.29.2 的 bug 根源）。"""
+        with self.assertRaises(TypeError):
+            import http.client
+            http.client.HTTPSConnection(
+                "192.0.2.1", 443, timeout=5,
+                context=ssl.create_default_context(),
+                server_hostname="api.day.app")
+
+    def test_pinned_connection_tcp_to_ip_tls_sni_to_domain(self):
+        """_PinnedHTTPSConnection：TCP 打钉死的 IP，TLS SNI 用原域名。"""
+        mock_context = MagicMock()
+        wrapped = MagicMock()
+        mock_context.wrap_socket.return_value = wrapped
+        raw_sock = MagicMock()
+        with patch("tgbot.bark.socket.create_connection",
+                   return_value=raw_sock) as mock_create:
+            conn = bark_mod._PinnedHTTPSConnection(
+                "192.0.2.1", 443, timeout=5, context=mock_context,
+                server_hostname="api.day.app")
+            conn.connect()
+        # TCP 连的是钉死的 IP，不是域名（DNS 重绑定翻转不到连接目标）。
+        mock_create.assert_called_once_with(("192.0.2.1", 443), 5, None)
+        # TLS 握手的 SNI/证书校验用原域名。
+        mock_context.wrap_socket.assert_called_once_with(
+            raw_sock, server_hostname="api.day.app")
+        self.assertIs(conn.sock, wrapped)
+
+    def test_open_no_redirect_https_end_to_end(self):
+        """_open_no_redirect 的 https 全程：构造成功、请求发出、
+        响应读回；且 TCP 走 IP、SNI 走域名、Host 头走域名。"""
+        body = (b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                b"Connection: close\r\n\r\n"
+                b'{"code": 200, "message": "success"}')
+        raw_sock = _FakeSocket(body)
+        tls_sock = _FakeSocket(body)
+        mock_context = MagicMock()
+        mock_context.wrap_socket.return_value = tls_sock
+        req = urllib.request.Request(
+            "https://api.day.app/AbCdEfGh12345678/",
+            data=b"ciphertext=xx&iv=yy", method="POST")
+        with patch("web.security.resolve_validated_ips",
+                   return_value=["192.0.2.1"]), \
+                patch("tgbot.bark.socket.create_connection",
+                      return_value=raw_sock) as mock_create, \
+                patch("tgbot.bark.ssl.create_default_context",
+                      return_value=mock_context):
+            resp = bark_mod._open_no_redirect(req)
+            result = resp.read()
+            resp.close()
+        mock_create.assert_called_once_with(("192.0.2.1", 443), 15, None)
+        mock_context.wrap_socket.assert_called_once_with(
+            raw_sock, server_hostname="api.day.app")
+        self.assertEqual(
+            result, b'{"code": 200, "message": "success"}')
+        sent = tls_sock.sent.decode("ascii")
+        self.assertIn("POST /AbCdEfGh12345678/ HTTP/1.1", sent)
+        self.assertIn("Host: api.day.app", sent)
+        self.assertIn("ciphertext=xx&iv=yy", sent)
+
+    def test_open_no_redirect_https_redirect_refused(self):
+        """https 分支同样不跟随重定向（3xx 抛 HTTPError）。"""
+        body = (b"HTTP/1.1 302 Found\r\nLocation: https://evil.example.com/"
+                b"\r\nConnection: close\r\n\r\n")
+        raw_sock = _FakeSocket(body)
+        tls_sock = _FakeSocket(body)
+        mock_context = MagicMock()
+        mock_context.wrap_socket.return_value = tls_sock
+        req = urllib.request.Request(
+            "https://api.day.app/AbCdEfGh12345678/",
+            data=b"a=b", method="POST")
+        with patch("web.security.resolve_validated_ips",
+                   return_value=["192.0.2.1"]), \
+                patch("tgbot.bark.socket.create_connection",
+                      return_value=raw_sock), \
+                patch("tgbot.bark.ssl.create_default_context",
+                      return_value=mock_context):
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                bark_mod._open_no_redirect(req)
+        self.assertEqual(ctx.exception.code, 302)
+        self.assertIn("不跟随重定向", str(ctx.exception))
+        # 只发了一次请求，绝不请求重定向目标。
+        self.assertEqual(tls_sock.sent.count(b"POST "), 1)
 
 
 class TestFmtBarkSettings(unittest.TestCase):

@@ -80,7 +80,7 @@ class TestDesensitizeScan(unittest.TestCase):
                         "mail: user@example.com\n"
                         "key: aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99\n"
                         "demo: ocid1.instance.oc1..demoinstance0001\n"
-                        "test ip: 203.0.113.4\n")
+                        "test ip: 1.2.3.4\n")
             r = _run_scan(tmp)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 

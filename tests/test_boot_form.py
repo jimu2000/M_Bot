@@ -82,7 +82,7 @@ class TestNewForm(unittest.TestCase):
         self.assertIsNone(form["script"])
 
     def test_user_form_defaults(self):
-        """用户偏好默认值（2026-01-05 定）：交互式开机表单与一键开机
+        """用户偏好默认值（2026-11-28 定）：交互式开机表单与一键开机
         用 new_user_form()，延迟 20 秒、IPv6 开、DD 重装开；new_form()
         本身保持中性，不影响预设与抢机。"""
         form = bf.new_user_form()
@@ -519,6 +519,63 @@ class TestBuildPreset(unittest.TestCase):
         self.assertRegex(name, r"^bot-e3-flex-2c16g-\d{8}-\d{6}$")
 
 
+class TestInstallSecurity(unittest.TestCase):
+    """DD 后是否安装 VPS 安全加固脚本（v2.35.0 开关，默认装）。
+
+    表单、预设、摘要三处同步：新表单默认装；点选切换生效；旧预设
+    没有这项时兜底 True（保持现有行为）。
+    """
+
+    def test_new_form_defaults_install_security_on(self):
+        self.assertTrue(bf.new_form()["install_security"])
+
+    def test_toggle_sec_row(self):
+        form = bf.new_form()
+        changed, _notice = bf.toggle_option(form, "sec", "off")
+        self.assertTrue(changed)
+        self.assertFalse(form["install_security"])
+        changed, _notice = bf.toggle_option(form, "sec", "on")
+        self.assertTrue(changed)
+        self.assertTrue(form["install_security"])
+
+    def test_build_preset_defaults_on_and_honors_off(self):
+        preset = bf.build_preset(
+            _filled_form(dd=True, root_login=True), FAKE_DEPLOY)
+        self.assertTrue(preset["install_security"])
+        preset = bf.build_preset(
+            _filled_form(dd=True, root_login=True,
+                         install_security=False), FAKE_DEPLOY)
+        self.assertFalse(preset["install_security"])
+
+    def test_form_from_preset_old_preset_defaults_on(self):
+        preset = bf.build_preset(
+            _filled_form(dd=True, root_login=True), FAKE_DEPLOY)
+        del preset["install_security"]
+        form = bf.form_from_preset(preset)
+        self.assertTrue(form["install_security"])
+        preset["install_security"] = False
+        form = bf.form_from_preset(preset)
+        self.assertFalse(form["install_security"])
+
+    def test_fmt_summary_sec_line(self):
+        base = {
+            "shape": "VM.Standard.A1.Flex", "ocpus": 1, "memory_gb": 6,
+            "display_name": "ARM_2026-12-06",
+            "image_id": FAKE_IMAGE_AARCH64, "count": 1,
+            "ssh_keys_file": "/opt/x/keys.pub", "root_login": True,
+            "assign_public_ip": True, "assign_ipv6": True,
+            "dd": True, "install_security": True,
+        }
+        text = bf.fmt_boot_form_summary(dict(base), True, "可以创建")
+        self.assertIn("安全加固：安装 VPS 安全加固脚本", text)
+        base["install_security"] = False
+        text = bf.fmt_boot_form_summary(dict(base), True, "可以创建")
+        self.assertIn("安全加固：不安装", text)
+        base["dd"] = False
+        text = bf.fmt_boot_form_summary(dict(base), True, "可以创建")
+        self.assertNotIn("安全加固", text)
+
+
 class TestRootPassword(unittest.TestCase):
     def test_uuid_hex_format(self):
         password = bf.generate_root_password()
@@ -692,7 +749,7 @@ class TestFmtAndKeyboard(unittest.TestCase):
         form = _filled_form()
         kb = bf.boot_form_keyboard(form)
         rows = kb.inline_keyboard
-        self.assertEqual(len(rows), 17)
+        self.assertEqual(len(rows), 18)
         self.assertEqual(rows[0][0].callback_data, "bf:oneclick:amd")
         callbacks = [b.callback_data for row in rows for b in row]
         self.assertIn("bf:oneclick:amd", callbacks)
@@ -701,6 +758,8 @@ class TestFmtAndKeyboard(unittest.TestCase):
         self.assertIn("bf:delay:200", callbacks)
         self.assertIn("bf:dd:off", callbacks)
         self.assertIn("bf:dd:on", callbacks)
+        self.assertIn("bf:sec:off", callbacks)
+        self.assertIn("bf:sec:on", callbacks)
         self.assertIn("bf:confirm", callbacks)
         self.assertIn("bf:save", callbacks)
         self.assertIn("o:menu", callbacks)
@@ -745,7 +804,7 @@ class TestFmtAndKeyboard(unittest.TestCase):
     def test_fmt_summary_shows_password_when_present(self):
         preset = {
             "shape": "VM.Standard.A1.Flex", "ocpus": 1, "memory_gb": 6,
-            "display_name": "ARM_2026-01-01",
+            "display_name": "ARM_2026-11-24",
             "image_id": FAKE_IMAGE_AARCH64, "count": 1,
             "ssh_keys_file": "/opt/x/keys.pub", "root_login": True,
             "root_password": "0123456789abcdef0123456789abcdef",
@@ -754,7 +813,7 @@ class TestFmtAndKeyboard(unittest.TestCase):
         text = bf.fmt_boot_form_summary(preset, True, "可以创建")
         self.assertIn("root登录：开启", text)
         self.assertIn("root密码：", text)
-        # S2（2026-01-06 审计）：确认页不再明文显示 root 密码，只写“已生成”。
+        # S2（2026-11-29 审计）：确认页不再明文显示 root 密码，只写“已生成”。
         self.assertNotIn("0123456789abcdef0123456789abcdef", text)
         self.assertIn("已生成", text)
         self.assertIn("点“确定开机”后只显示一次", text)

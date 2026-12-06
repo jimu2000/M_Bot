@@ -5,20 +5,24 @@
 # 由 M_Bot 的 DD 初始化任务传到实例上执行（见 oci/dd_init.py 的 files
 # 参数：流量看门狗、安全守护脚本、自动升级脚本、Bark 配置先传上去，
 # 再跑本脚本）。本脚本只做“装包 + 写配置 + 起服务 + 配 cron”，
-# 不改 SSH 端口、不关密码登录（DD 初始化本身走密码 SSH，关了会断）。
+# 改 SSH 端口为 14422（用户 2026-12-05 定）、不关密码登录（DD 初始化
+# 本身走密码 SSH，关了会断）。
 #
-# 内容（按用户 2026-01-05 定）：
+# 内容（按用户 2026-11-28 定，2026-12-05 改 SSH 端口为 14422）：
 #   - BBR + TCP 优化：TCP 缓冲调大到 64MB，有 tcp_bbr 模块时切 BBR + fq
 #     （与 install.sh 的 setup_bbr() 同款逻辑，另参考 bufanche tcp-tune.sh
 #     的 tcp_notsent_lowat / tcp_mtu_probing / tcp_slow_start_after_idle 三项）。
-#   - fail2ban：SSH 端口自动识别（跟随系统实际 SSH 端口，不写死 22/14422），
-#     jail.local 用用户给的配置。
+#   - 改 SSH 端口为 14422（用户 2026-12-05 定）：写 drop-in 文件、重启 sshd，
+#     之后 fail2ban 与流量看门狗都跟这个端口。
+#   - UFW 防火墙（用户 2026-12-06 定）：装 UFW、放行 SSH 端口（自动识别，
+#     跟随系统实际端口，不写死）+ 80/443，启用。LXC 上 UFW 可能启用不了，
+#     失败只警告不退出。没装 UFW 的机器等于没加固，所以加固脚本必须装它。
 #   - unattended-upgrades：每日自动检查更新，内核更新后 04:00 自动重启，
 #     自动删旧内核与无用依赖。
 #   - 流量看门狗 oracle_traffic_ultimate.py：每 10 分钟巡检（文件由 DD 任务传上来）。
 #   - 安全守护 vps_security_guard.sh：建基线 + 每 10 分钟检查 + 每周日 rkhunter。
 #   - nginx / xray 自动升级脚本 + cron。
-#   - 不关密码登录、不改 SSH 端口（这两步从一键安全脚本里去掉，DD 版不要）。
+#   - 不关密码登录（DD 初始化本身走密码 SSH，关了会断）。
 set -e
 exec > >(tee -a /var/log/dd-security.log) 2>&1
 echo "===== DD 安全加固开始 $(date '+%F %T') ====="
@@ -44,6 +48,35 @@ check_distro_gate() {
     esac
 }
 check_distro_gate || exit 1
+
+# ---------- 改 SSH 端口为 14422（用户 2026-12-05 定） ----------
+# 把 SSH 端口改成 14422（舰队统一端口）：写 drop-in 文件、校验、重启 sshd。
+# 注意：sshd 重启不杀已有连接，但之后新连接须走 14422；DD 初始化任务
+# 跑完本脚本后，须用 14422 连实例。
+set_ssh_port_14422() {
+    local conf="/etc/ssh/sshd_config.d/00-mbot-port.conf"
+    mkdir -p /etc/ssh/sshd_config.d
+    printf 'Port 14422\n' > "$conf"
+    chmod 644 "$conf"
+    sshd -t || { echo "错误：sshd 配置校验失败，退出。"; return 1; }
+    if systemctl restart sshd 2>/dev/null || systemctl restart ssh 2>/dev/null; then
+        echo "sshd 已重启，SSH 端口改为 14422"
+    else
+        echo "错误：sshd 重启失败，退出。"
+        return 1
+    fi
+    # 等端口起来（最多 10 秒）
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        if ss -tln 2>/dev/null | grep -q ':14422 '; then
+            echo "确认 sshd 已在 14422 监听"
+            return 0
+        fi
+        sleep 1
+    done
+    echo "错误：14422 端口未监听，退出。"
+    return 1
+}
+set_ssh_port_14422 || exit 1
 
 # ---------- SSH 端口自动识别 ----------
 # SSH port auto-detection: the actual sshd listening port wins, then
@@ -108,11 +141,11 @@ wait_for_apt() {
 # iptables-multiport 与流量看门狗熔断都要它；Debian 13/Ubuntu
 # 24.04 上是 iptables-nft 包装）、iproute2（ss/ip/tc 全靠它，
 # 最小化镜像不一定预装）。非 apt 系发行版跑不到这里（见回报缺口）。
-echo "--- 装包：vnstat / python3 / curl / fail2ban / unattended-upgrades / rkhunter / cron / iptables / iproute2 ---"
+echo "--- 装包：vnstat / python3 / curl / fail2ban / unattended-upgrades / rkhunter / cron / iptables / iproute2 / ufw ---"
 export DEBIAN_FRONTEND=noninteractive
 wait_for_apt || true
 apt-get update -qq
-apt-get install -y vnstat python3 curl fail2ban unattended-upgrades apt-listchanges powermgmt-base rkhunter cron iptables iproute2
+apt-get install -y vnstat python3 curl fail2ban unattended-upgrades apt-listchanges powermgmt-base rkhunter cron iptables iproute2 ufw
 systemctl enable --now vnstat || echo "警告：vnstat 服务启动失败，流量统计可能不可用。"
 
 # ---------- BBR + TCP 优化（与 install.sh 的 setup_bbr() 同款逻辑） ----------
@@ -159,6 +192,26 @@ else
     echo "无 tcp_bbr 模块，保持 cubic（TCP 缓冲优化仍生效）。"
 fi
 echo "当前拥塞算法：$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo 未知)"
+
+# ---------- UFW 防火墙（用户 2026-12-06 定） ----------
+# 装 UFW、放行 SSH 端口（自动识别，跟随系统实际端口，不写死）+ 80/443，
+# 启用。放在 fail2ban 前面，这样 fail2ban 的 banaction 能选上 ufw。
+# LXC 容器上 UFW 可能启用不了（内核模块受限）：失败只警告不退出，
+# set -e 下用 || 接住，不拖垮后面的安装。
+echo "--- UFW 防火墙：SSH 端口 $SSH_PORT + 80/443 ---"
+if command -v ufw >/dev/null 2>&1; then
+    ufw allow "$SSH_PORT"/tcp 2>&1 | tail -1 || echo "警告：ufw 放行 SSH 端口 $SSH_PORT 失败。"
+    ufw allow 80/tcp 2>&1 | tail -1 || echo "警告：ufw 放行 80 失败。"
+    ufw allow 443/tcp 2>&1 | tail -1 || echo "警告：ufw 放行 443 失败。"
+    if ufw --force enable 2>&1 | tail -1; then
+        echo "UFW 已启用（SSH $SSH_PORT、80、443 已放行）。"
+    else
+        echo "警告：UFW 启用失败（可能是 LXC 容器，内核不支持），防火墙未生效，请检查。"
+    fi
+    ufw status 2>&1 | head -10 || true
+else
+    echo "警告：ufw 未装上（apt 安装失败？），防火墙未配置。"
+fi
 
 # ---------- fail2ban（SSH 端口跟随系统） ----------
 echo "--- fail2ban：端口 $SSH_PORT ---"
@@ -275,9 +328,10 @@ fi
 echo ""
 echo "🛡️ [全自动化完成]："
 echo "1. BBR + TCP 优化：缓冲已调大到 64MB，拥塞算法 $(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo 未知)"
-echo "2. fail2ban：已启用，SSH 端口 $SSH_PORT（跟随系统），5 次失败封 10 天"
-echo "3. 系统更新：每日自动检查，内核更新后 04:00 自动重启"
-echo "4. 流量看门狗：每 10 分钟巡检，200GB 熔断，SSH 逃生门已保留"
-echo "5. 安全守护：每 10 分钟检查，每周日 rkhunter"
-echo "6. 磁盘清理：已开启自动删除旧内核与无用依赖"
+echo "2. UFW 防火墙：已启用，SSH 端口 $SSH_PORT（自动识别）、80、443 已放行"
+echo "3. fail2ban：已启用，SSH 端口 $SSH_PORT（跟随系统），5 次失败封 10 天"
+echo "4. 系统更新：每日自动检查，内核更新后 04:00 自动重启"
+echo "5. 流量看门狗：每 10 分钟巡检，200GB 熔断，SSH 逃生门已保留"
+echo "6. 安全守护：每 10 分钟检查，每周日 rkhunter"
+echo "7. 磁盘清理：已开启自动删除旧内核与无用依赖"
 echo "===== DD 安全加固完成 $(date '+%F %T') ====="

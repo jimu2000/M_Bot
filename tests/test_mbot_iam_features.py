@@ -5,6 +5,7 @@ so it runs under the normal test discovery. The placeholder email
 api@example.com stands in for the operator's real address.
 """
 import datetime
+import json
 import os
 import tempfile
 import unittest
@@ -175,12 +176,20 @@ class TestIamFeatures(unittest.TestCase):
         policy_call = next(c for c in cli.calls
                            if c[:3] == ["iam", "policy", "create"])
         policy_json = policy_call[policy_call.index("--statements") + 1]
-        # 2026-01-04 用户决定：Bot 用户不给 manage users（能改别人密码），
+        # 2026-11-27 用户决定：Bot 用户不给 manage users（能改别人密码），
         # 只给实例/卷/网络三项。
+        # 2026-12-06 用户定：再显式写出安全列表与 NSG 两条（共 5 条；
+        # 技术上 virtual-network-family 已含这两项，明着写是有保障）。
         self.assertNotIn("manage users in tenancy", policy_json)
+        self.assertNotIn("manage all-resources", policy_json)
+        self.assertNotIn("manage groups", policy_json)
+        self.assertNotIn("manage policies", policy_json)
         self.assertIn("manage instance-family", policy_json)
         self.assertIn("manage volume-family", policy_json)
         self.assertIn("manage virtual-network-family", policy_json)
+        self.assertIn("manage security-lists", policy_json)
+        self.assertIn("manage network-security-groups", policy_json)
+        self.assertEqual(len(json.loads(policy_json)), 5)
 
     def test_existing_policy_is_extended_without_losing_old_statements(self):
         cli = FakeOCI()
@@ -200,8 +209,14 @@ class TestIamFeatures(unittest.TestCase):
                            if c[:3] == ["iam", "policy", "update"])
         statements = update_call[update_call.index("--statements") + 1]
         self.assertNotIn("manage users in tenancy", statements)
+        self.assertNotIn("manage all-resources", statements)
+        self.assertNotIn("manage groups", statements)
+        self.assertNotIn("manage policies", statements)
         self.assertIn("manage instance-family", statements)
         self.assertIn("manage virtual-network-family", statements)
+        # 2026-12-06 用户定：合并时也要把安全列表与 NSG 两条补进去。
+        self.assertIn("manage security-lists", statements)
+        self.assertIn("manage network-security-groups", statements)
         self.assertIn("--force", update_call)
         # OCI 要求改 statements 时必须同时传 --version-date，
         # 只传其一会报 "both parameters must be specified"。
@@ -210,8 +225,42 @@ class TestIamFeatures(unittest.TestCase):
             update_call[update_call.index("--version-date") + 1],
             "2026-01-01")
 
+    def test_existing_policy_with_old_three_statements_gets_firewall_two(self):
+        # 2026-12-06 用户定：已存在同名 Policy 且只有旧三条时，
+        # 合并分支必须把 security-lists / network-security-groups
+        # 两条补进去（共 5 条），旧语句原样保留、不丢。
+        cli = FakeOCI()
+        cli.policies = [{
+            "id": "policy-ocid", "name": "Api_User_Policy",
+            "version-date": "2026-01-01",
+            "statements": [
+                "Allow group Group_for_Api_used to manage instance-family in tenancy",
+                "Allow group Group_for_Api_used to manage volume-family in tenancy",
+                "Allow group Group_for_Api_used to manage virtual-network-family in tenancy",
+            ],
+        }]
+        create_bot_permission_user(
+            cli, "tenancy-ocid", "Group_for_Api_used", "api_user",
+            "api@example.com", "Api_User_Policy",
+            caller_ocid=_FAKE_ADMIN, protected_ocids=frozenset())
+        update_call = next(c for c in cli.calls
+                           if c[:3] == ["iam", "policy", "update"])
+        merged = json.loads(
+            update_call[update_call.index("--statements") + 1])
+        self.assertEqual(len(merged), 5)
+        self.assertIn("Allow group Group_for_Api_used to manage "
+                      "security-lists in tenancy", merged)
+        self.assertIn("Allow group Group_for_Api_used to manage "
+                      "network-security-groups in tenancy", merged)
+        # 旧三条原样保留在前，新增两条追加在后。
+        self.assertEqual(merged[:3], cli.policies[0]["statements"])
+        for forbidden in ("manage users in tenancy",
+                          "manage all-resources",
+                          "manage groups", "manage policies"):
+            self.assertNotIn(forbidden, " ".join(merged))
+
     def test_policy_update_without_version_date_uses_today(self):
-        # 2026-01-04 真机：Api_User_Policy 的 version-date 是 null，
+        # 2026-11-27 真机：Api_User_Policy 的 version-date 是 null，
         # 旧代码只传 --statements，OCI 直接拒绝整个更新。
         cli = FakeOCI()
         cli.policies = [{

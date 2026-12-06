@@ -235,13 +235,13 @@ class TestBuildDdScript(unittest.TestCase):
         永远等不到新系统而 30 分钟超时。"""
         pwd = "d" * 32
         script = build_dd_script(pwd)
-        # reboot 另起一行，不在 && 链里（InstallNET.sh 正常走完
-        # 也 exit 1，接链里永远跑不到）。
-        self.assertIn("\nreboot\n", script)
+        # DD 命令和最后的 reboot 连成一条命令，用分号链起来
+        #（InstallNET.sh 正常走完也 exit 1，用 && 链永远跑不到
+        # reboot，所以必须用 ;，不能用 &&）。
         installnet_pos = script.index("bash InstallNET.sh")
-        reboot_pos = script.index("\nreboot\n")
-        self.assertGreater(reboot_pos, installnet_pos)
-        self.assertNotIn("&& reboot", script[installnet_pos:reboot_pos])
+        installnet_line = script[installnet_pos:].split("\n")[0]
+        self.assertIn("; sleep 5; reboot", installnet_line)
+        self.assertNotIn("&& reboot", installnet_line)
 
 
 class TestBuildUserDataDd(unittest.TestCase):
@@ -303,7 +303,7 @@ class TestWaitForDd(unittest.TestCase):
             {"cat /etc/os-release": (DEBIAN13_OS_RELEASE, "")})
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            self.assertTrue(wait_for_dd("203.0.113.4", "pw",
+            self.assertTrue(wait_for_dd("1.2.3.4", "pw",
                                         sleep=lambda s: None))
 
     def test_ubuntu_not_counted_as_dd_done(self):
@@ -311,14 +311,14 @@ class TestWaitForDd(unittest.TestCase):
             {"cat /etc/os-release": (UBUNTU_OS_RELEASE, "")})
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            self.assertFalse(wait_for_dd("203.0.113.4", "pw", timeout=0.05,
+            self.assertFalse(wait_for_dd("1.2.3.4", "pw", timeout=0.05,
                                          poll_interval=0.01,
                                          sleep=lambda s: None))
 
     def test_ssh_unreachable_times_out(self):
         with mock.patch("oci.dd_init._ssh_connect",
                         side_effect=Exception("no route")):
-            self.assertFalse(wait_for_dd("203.0.113.4", "pw", timeout=0.05,
+            self.assertFalse(wait_for_dd("1.2.3.4", "pw", timeout=0.05,
                                          poll_interval=0.01,
                                          sleep=lambda s: None))
 
@@ -333,7 +333,7 @@ class TestRunInitScript(unittest.TestCase):
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
             ok, code, log = run_init_script(
-                "203.0.113.4", "pw", "#!/bin/bash\necho init\n",
+                "1.2.3.4", "pw", "#!/bin/bash\necho init\n",
                 sleep=lambda s: None)
         self.assertTrue(ok)
         self.assertEqual(code, 0)
@@ -355,7 +355,7 @@ class TestRunInitScript(unittest.TestCase):
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
             ok, code, log = run_init_script(
-                "203.0.113.4", "pw", "#!/bin/bash\necho init\n",
+                "1.2.3.4", "pw", "#!/bin/bash\necho init\n",
                 sleep=lambda s: None)
         self.assertTrue(ok)
         self.assertEqual(code, 0)
@@ -373,7 +373,7 @@ class TestRunInitScript(unittest.TestCase):
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
             ok, code, log = run_init_script(
-                "203.0.113.4", "pw", "#!/bin/bash\nexit 3\n",
+                "1.2.3.4", "pw", "#!/bin/bash\nexit 3\n",
                 sleep=lambda s: None)
         self.assertFalse(ok)
         self.assertEqual(code, 3)
@@ -385,7 +385,7 @@ class TestRunInitScript(unittest.TestCase):
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
             ok, code, log = run_init_script(
-                "203.0.113.4", "pw", "#!/bin/bash\necho x\n",
+                "1.2.3.4", "pw", "#!/bin/bash\necho x\n",
                 timeout=0.05, poll_interval=0.01,
                 sleep=lambda s: None)
         self.assertFalse(ok)
@@ -400,14 +400,14 @@ class TestVerifyPasswordLogin(unittest.TestCase):
         })
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            ok, detail = verify_password_login("203.0.113.4", "pw")
+            ok, detail = verify_password_login("1.2.3.4", "pw")
         self.assertTrue(ok)
         self.assertIn("已验证可用", detail)
 
     def test_verify_ssh_login_fails(self):
         with mock.patch("oci.dd_init._ssh_connect",
                         side_effect=Exception("no route")):
-            ok, detail = verify_password_login("203.0.113.4", "pw")
+            ok, detail = verify_password_login("1.2.3.4", "pw")
         self.assertFalse(ok)
         self.assertIn("登录失败", detail)
 
@@ -418,7 +418,7 @@ class TestVerifyPasswordLogin(unittest.TestCase):
         })
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            ok, detail = verify_password_login("203.0.113.4", "pw")
+            ok, detail = verify_password_login("1.2.3.4", "pw")
         self.assertFalse(ok)
         self.assertIn("状态不符", detail)
 
@@ -431,7 +431,7 @@ class TestVerifyPasswordLogin(unittest.TestCase):
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
             ok, detail = verify_password_login(
-                "203.0.113.4", "pw", require_dropin=False)
+                "1.2.3.4", "pw", require_dropin=False)
         self.assertTrue(ok)
         self.assertIn("已验证可用", detail)
 
@@ -446,8 +446,8 @@ class TestRunDdInit(unittest.TestCase):
                 mock.patch("oci.dd_init.verify_password_login",
                            return_value=(True, "root 密码登录已验证可用，"
                                                "sshd 运行中。")):
-            result = run_dd_init("203.0.113.4", "pw", "#!/bin/bash\necho x\n",
-                                 instance_name="AMD_2026-01-03",
+            result = run_dd_init("1.2.3.4", "pw", "#!/bin/bash\necho x\n",
+                                 instance_name="AMD_2026-11-26",
                                  on_event=lambda t, m: events.append(t))
         self.assertTrue(result)
         self.assertIn("dd_done", events)
@@ -463,8 +463,8 @@ class TestRunDdInit(unittest.TestCase):
                            return_value=(True, 0, "ok")), \
                 mock.patch("oci.dd_init.verify_password_login",
                            return_value=(False, "密码 SSH 登录失败：no route")):
-            result = run_dd_init("203.0.113.4", "pw", "#!/bin/bash\necho x\n",
-                                 instance_name="AMD_2026-01-03",
+            result = run_dd_init("1.2.3.4", "pw", "#!/bin/bash\necho x\n",
+                                 instance_name="AMD_2026-11-26",
                                  on_event=lambda t, m: (events.append(t),
                                                         messages.append(m)))
         self.assertTrue(result)
@@ -475,14 +475,14 @@ class TestRunDdInit(unittest.TestCase):
         events = []
         with mock.patch("oci.dd_init.wait_for_dd",
                         return_value=False):
-            result = run_dd_init("203.0.113.4", "pw", "#!/bin/bash\necho x\n",
-                                 instance_name="AMD_2026-01-03",
+            result = run_dd_init("1.2.3.4", "pw", "#!/bin/bash\necho x\n",
+                                 instance_name="AMD_2026-11-26",
                                  on_event=lambda t, m: events.append(t))
         self.assertFalse(result)
         self.assertIn("dd_timeout", events)
 
     def test_no_script_still_tracks_dd_and_notifies(self):
-        # 没初始化脚本也要跟踪 DD 完成并通知（2026-01-05 用户要求）：
+        # 没初始化脚本也要跟踪 DD 完成并通知（2026-11-28 用户要求）：
         # DD 完成后不跑脚本，只验证系统就绪，同样发 dd_done 与 init_done。
         events = []
         messages = []
@@ -492,8 +492,8 @@ class TestRunDdInit(unittest.TestCase):
                 mock.patch("oci.dd_init.verify_password_login",
                            return_value=(True, "root 密码登录已验证可用，"
                                                "sshd 运行中。")):
-            result = run_dd_init("203.0.113.4", "pw", None,
-                                 instance_name="ARM_2026-01-05",
+            result = run_dd_init("1.2.3.4", "pw", None,
+                                 instance_name="ARM_2026-11-28",
                                  on_event=lambda t, m: (events.append(t),
                                                         messages.append(m)))
         self.assertTrue(result)
@@ -511,8 +511,8 @@ class TestRunDdInit(unittest.TestCase):
                            return_value=(True, 0, "ok")), \
                 mock.patch("oci.dd_init.verify_password_login",
                            return_value=(True, "ok")):
-            run_dd_init("203.0.113.4", "pw", "#!/bin/bash\necho x\n",
-                        instance_name="AMD_2026-01-03",
+            run_dd_init("1.2.3.4", "pw", "#!/bin/bash\necho x\n",
+                        instance_name="AMD_2026-11-26",
                         on_event=lambda t, m: messages.append(m))
         self.assertIn("开始执行初始化脚本", " ".join(messages))
         messages.clear()
@@ -520,8 +520,8 @@ class TestRunDdInit(unittest.TestCase):
                         return_value=True), \
                 mock.patch("oci.dd_init.verify_password_login",
                            return_value=(True, "ok")):
-            run_dd_init("203.0.113.4", "pw", "",
-                        instance_name="ARM_2026-01-05",
+            run_dd_init("1.2.3.4", "pw", "",
+                        instance_name="ARM_2026-11-28",
                         on_event=lambda t, m: messages.append(m))
         self.assertIn("无初始化脚本", " ".join(messages))
         self.assertNotIn("开始执行初始化脚本", " ".join(messages))
@@ -544,8 +544,8 @@ class TestRunDdInit(unittest.TestCase):
                 mock.patch("oci.dd_init._ssh_connect",
                            return_value=client):
             result = run_dd_init(
-                "203.0.113.4", "pw", "#!/bin/bash\necho x\n",
-                instance_name="AMD_2026-01-03",
+                "1.2.3.4", "pw", "#!/bin/bash\necho x\n",
+                instance_name="AMD_2026-11-26",
                 ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
                           "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                           " test-key-1"],
@@ -570,8 +570,8 @@ class TestAddSshKeys(unittest.TestCase):
     def test_empty_keys_no_ssh(self):
         # 空 / None keys 直接返回，不连 SSH。
         with mock.patch("oci.dd_init._ssh_connect") as connect:
-            self.assertEqual(add_ssh_keys("203.0.113.4", "pw", []), (0, None))
-            self.assertEqual(add_ssh_keys("203.0.113.4", "pw", None), (0, None))
+            self.assertEqual(add_ssh_keys("1.2.3.4", "pw", []), (0, None))
+            self.assertEqual(add_ssh_keys("1.2.3.4", "pw", None), (0, None))
         connect.assert_not_called()
 
     def test_new_key_appended(self):
@@ -579,7 +579,7 @@ class TestAddSshKeys(unittest.TestCase):
             {"mkdir -p /root/.ssh": ("ADDED\n", "")})
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            added, err = add_ssh_keys("203.0.113.4", "pw", [self.KEY1])
+            added, err = add_ssh_keys("1.2.3.4", "pw", [self.KEY1])
         self.assertIsNone(err)
         self.assertEqual(added, 1)
         self.assertEqual(len(client.commands), 1)
@@ -593,7 +593,7 @@ class TestAddSshKeys(unittest.TestCase):
             {"mkdir -p /root/.ssh": ("EXISTS\n", "")})
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            added, err = add_ssh_keys("203.0.113.4", "pw", [self.KEY1])
+            added, err = add_ssh_keys("1.2.3.4", "pw", [self.KEY1])
         self.assertIsNone(err)
         self.assertEqual(added, 0)
         self.assertIn("EXISTS", client.commands[0])
@@ -613,14 +613,14 @@ class TestAddSshKeys(unittest.TestCase):
         client = _MixedClient()
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            added, err = add_ssh_keys("203.0.113.4", "pw",
+            added, err = add_ssh_keys("1.2.3.4", "pw",
                                       [self.KEY1, self.KEY2])
         self.assertIsNone(err)
         self.assertEqual(added, 1)
         self.assertEqual(len(client.commands), 2)
 
 class TestInstallnetHashOverrideRemoved(unittest.TestCase):
-    """M15（2026-01-07 审计）：MBOT_INSTALLNET_SHA256 环境变量覆盖已删除，
+    """M15（2026-11-30 审计）：MBOT_INSTALLNET_SHA256 环境变量覆盖已删除，
     只认钉死的常量——环境变量再也换不掉预期哈希。"""
 
     def test_env_override_no_longer_applies(self):
@@ -635,7 +635,7 @@ class TestInstallnetHashOverrideRemoved(unittest.TestCase):
 
 
 class TestDdExpectedFingerprint(unittest.TestCase):
-    """M15（2026-01-07 审计）：run_dd_init 接受 expected_fingerprint，
+    """M15（2026-11-30 审计）：run_dd_init 接受 expected_fingerprint，
     全程只接受该指纹；不传时明确发 dd_host_key_unpinned 告警事件，
     而不是静默 TOFU。"""
 
@@ -648,8 +648,8 @@ class TestDdExpectedFingerprint(unittest.TestCase):
                            return_value=(True, 0, "ok")), \
                 mock.patch("oci.dd_init.verify_password_login",
                            return_value=(True, "ok")):
-            result = run_dd_init("203.0.113.4", "pw", "#!/bin/bash\necho x\n",
-                                 instance_name="AMD_2026-01-07", **kwargs)
+            result = run_dd_init("1.2.3.4", "pw", "#!/bin/bash\necho x\n",
+                                 instance_name="AMD_2026-11-30", **kwargs)
         return result, events, fake_wait
 
     def test_expected_fingerprint_threaded_to_wait(self):
@@ -679,6 +679,44 @@ class TestDdExpectedFingerprint(unittest.TestCase):
         self.assertEqual(
             fake_connect.call_args.kwargs.get("expected_fingerprint"),
             "aabbcc")
+
+
+class TestDdSecurityPayload(unittest.TestCase):
+    """_dd_security_payload 的 install_security 开关（v2.35.0）。
+
+    默认装：传加固文件、合并脚本先跑 dd_security.sh 再跑用户脚本；
+    关掉时不传加固文件、不跑 dd_security.sh，只跑用户自己的脚本；
+    SSH 公钥两种情况都照常补回（DD 会清空 authorized_keys）。
+    """
+
+    def test_default_installs_security(self):
+        from web.tasks import _dd_security_payload
+        files, combined, _keys = _dd_security_payload(
+            "#!/bin/bash\necho hi\n", None)
+        remotes = [f["remote"] for f in files]
+        self.assertIn("/usr/local/bin/oracle_traffic_ultimate.py", remotes)
+        self.assertIn("/usr/local/bin/vps_security_guard.sh", remotes)
+        self.assertIn("DD 安全加固", combined)
+        self.assertIn("#!/bin/bash\necho hi", combined)
+        # Security hardening runs first, then the user's script. 先跑
+        # 加固，再跑用户脚本。
+        self.assertLess(combined.index("DD 安全加固"),
+                        combined.index("#!/bin/bash\necho hi"))
+
+    def test_install_security_false_skips_hardening(self):
+        from web.tasks import _dd_security_payload
+        files, combined, _keys = _dd_security_payload(
+            "#!/bin/bash\necho hi\n", None, install_security=False)
+        self.assertEqual(files, [])
+        self.assertNotIn("DD 安全加固", combined)
+        self.assertEqual(combined, "#!/bin/bash\necho hi")
+
+    def test_install_security_false_no_user_script(self):
+        from web.tasks import _dd_security_payload
+        files, combined, _keys = _dd_security_payload(
+            None, None, install_security=False)
+        self.assertEqual(files, [])
+        self.assertEqual(combined, "")
 
 
 if __name__ == "__main__":

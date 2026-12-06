@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v2.29.2 Telegram 机器人组修补回归测试（2026-01-07 审计，Bot 组）。
+"""v2.29.2 Telegram 机器人组修补回归测试（2026-11-30 审计，Bot 组）。
 
 覆盖：
 - H-1：Web 删账号后 Bot 侧已选账号拒绝操作（get_cli / _get_iam_cli /
@@ -680,10 +680,10 @@ class M2OtherActionsTestCase(unittest.IsolatedAsyncioTestCase):
     async def test_delpubip_replay_rejected(self):
         context = _make_context()
         context.user_data["ip_reserved"] = [
-            {"id": "ocid1.publicip.oc1..testip0001", "ip": "203.0.113.4"}]
+            {"id": "ocid1.publicip.oc1..testip0001", "ip": "1.2.3.4"}]
         register_pending_confirm(
             context, "delpubip", 0, "ocid1.publicip.oc1..testip0001",
-            "203.0.113.4")
+            "1.2.3.4")
         tail = confirm_target_tail("ocid1.publicip.oc1..testip0001")
         update = _make_update(callback_data=f"c:delpubip:0:{tail}")
         with patch.object(self.he, "delete_public_ip",

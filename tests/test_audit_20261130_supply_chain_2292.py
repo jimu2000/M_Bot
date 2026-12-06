@@ -538,11 +538,13 @@ class TestM5PinnedBark(unittest.TestCase):
             def close(self):
                 pass
 
+        # v2.32.4：构造落点改成 bark._PinnedHTTPSConnection（标准库
+        # HTTPSConnection 构造器不接受 server_hostname，旧落点已失效）。
         cfg = {"url": "https://push.example.invalid/test",
                "key": "ab" * 16, "enabled": True}
         with patch.object(_socket, "getaddrinfo",
                           side_effect=fake_getaddrinfo), \
-                patch("http.client.HTTPSConnection", FakeConn):
+                patch.object(bark_mod, "_PinnedHTTPSConnection", FakeConn):
             ok, err = bark_mod.send_bark("t", "b", config=cfg)
         self.assertTrue(ok, err)
         self.assertEqual(calls["n"], 2, "只应解析两次：复核一次、钉死一次")
@@ -586,7 +588,7 @@ class TestM5PinnedBark(unittest.TestCase):
         with patch.object(
                 _socket, "getaddrinfo",
                 return_value=[(2, 1, 6, "", ("203.0.113.10", 0))]), \
-                patch("http.client.HTTPSConnection", FakeConn):
+                patch.object(bark_mod, "_PinnedHTTPSConnection", FakeConn):
             ok, err = bark_mod.send_bark("t", "b", config=cfg)
         self.assertFalse(ok)
         self.assertIn("重定向", err)

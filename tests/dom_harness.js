@@ -350,6 +350,16 @@ async function run() {
         results.push({ op: step.op, id: step.id, value: step.value });
         break;
       }
+      case "setChecked": {
+        // Set a checkbox's checked state by element id (e.g. the
+        // shrink form's "delete this backup after verification" box).
+        // 按元素 id 给复选框设 checked（如缩容表单里“验证通过后删备份”）。
+        const el = getEl(step.id);
+        el.checked = !!step.value;
+        el._fire("change", { target: el });
+        results.push({ op: step.op, id: step.id, value: !!step.value });
+        break;
+      }
       case "fireClick": {
         const el = getEl(step.id);
         el._fire("click", { target: el });

@@ -97,7 +97,7 @@ class TestInstallScript(unittest.TestCase):
         # X-Frame-Options / X-Content-Type-Options / Referrer-Policy
         # 由应用层独家负责（web/app.py _security_headers）：nginx 模板
         # 里再加一次会让同一响应同时带 DENY 与 SAMEORIGIN（冲突）与
-        # 重复的 nosniff（2026-01-07 哨兵侦察）。只在 nginx 模板变量
+        # 重复的 nosniff（2026-11-30 哨兵侦察）。只在 nginx 模板变量
         # 里断言缺失（install.sh 其他注释仍可提及这些头名）。
         start = self.text.index("NGINX_SECURITY_HEADERS=")
         end = self.text.index("NGINX_HTTP_MAPS=")
@@ -186,7 +186,16 @@ class TestInstallScript(unittest.TestCase):
                          f"脚本里出现非回环 IP：{set(ips) - allowed}")
 
     def test_panel_binds_loopback_only(self):
-        self.assertIn("--host 127.0.0.1 --port ${INTERNAL_PORT}", self.text)
+        # v2.34.0 起面板经 scripts/mbot-web-start.sh 启动（按内存自适应
+        # worker 数），uvicorn 的 --host 127.0.0.1 在包装脚本里，不在
+        # install.sh 里；install.sh 的单元必须走这个包装，不能绕过。
+        self.assertIn(
+            "ExecStart=${INSTALL_DIR}/scripts/mbot-web-start.sh "
+            "${INTERNAL_PORT}", self.text)
+        wrapper = os.path.join(ROOT, "scripts", "mbot-web-start.sh")
+        with open(wrapper, encoding="utf-8") as f:
+            wrapper_text = f.read()
+        self.assertIn("--host 127.0.0.1 --port", wrapper_text)
 
     def test_internal_port_differs_from_panel_port(self):
         m_panel = re.search(r"PANEL_PORT=(\d+)", self.text)
@@ -515,7 +524,7 @@ class TestInstallScript(unittest.TestCase):
 
     def test_pinned_commit_filled_with_v2_29_1_head(self):
         # H-01（v2.29.2 挪锚）：MBOT_PINNED_COMMIT 已填 v2.29.1 的
-        # 真实 head 65a64c3c（2026-01-07 经 git ls-remote 核对，
+        # 真实 head 65a64c3c（2026-11-30 经 git ls-remote 核对，
         # v2.29.1 tag 指向它）。TAG 与 COMMIT 一起由 v2.29.0 挪到
         # v2.29.1（见 install.sh 的 H-01 注释）。
         self.assertIn(
@@ -544,7 +553,7 @@ class TestInstallScript(unittest.TestCase):
         # 安装已废弃——pip 自身改走带哈希的 requirements-pip.lock：
         # pip 的 --require-hashes 不认命令行 --hash（无此选项），约束
         # 文件（-c）里的哈希也不生效，只有 -r 需求文件里的哈希才会被
-        # 校验（2026-01-07 在干净 venv 里实测确认）；三条路径都在装
+        # 校验（2026-11-30 在干净 venv 里实测确认）；三条路径都在装
         # 依赖 lockfile 之前先装 pip lockfile。
         self.assertEqual(
             self.text.count(
