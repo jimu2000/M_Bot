@@ -81,8 +81,18 @@
     <select id="netboot-instance" style="width: auto;" aria-label="选择实例" data-i18n-aria="rescue.select_instance_aria"></select>
     <button type="button" class="btn" id="btn-netboot" data-i18n="rescue.view_guide">查看向导</button>
     <button type="button" class="btn" id="btn-netboot-console" data-i18n="rescue.create_console">创建控制台连接</button>
+    <button type="button" class="btn" id="btn-sftp-start" data-i18n="rescue.sftp_start">一键启动 SFTP 下载启动文件</button>
   </div>
   <div id="netboot-result" style="margin-top: 12px; white-space: pre-wrap;"></div>
+</div>
+
+<div class="card" style="margin-top: 16px;">
+  <h2 style="font-size: 16px; margin: 0 0 12px;" data-i18n="rescue.shrink_title">启动盘缩容教程（50GB → 47GB，实测）</h2>
+  <p style="color: var(--text-muted);" data-i18n="rescue.shrink_note">2026-12-06 实测全记录：50GB 启动盘缩到 47GB。全文已打码，域名、IP、OCID、租户 ID、邮箱、实例名一律用占位符。</p>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <button type="button" class="btn" id="btn-shrink-tutorial" data-i18n="rescue.shrink_show">查看教程</button>
+  </div>
+  <div id="shrink-tutorial" style="margin-top: 12px;" hidden></div>
 </div>
 
 <div class="card" style="margin-top: 16px;">

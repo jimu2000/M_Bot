@@ -207,6 +207,73 @@
   </div>
 </div>
 
+{# Shrink modal: two-step in-page confirmation (see the destructive_action_confirmation skill). Step 1 fills the form (target size, helper, new volume, backup, delete-old, delete-backup-after-verify) and only fetches the read-only plan; step 2 shows the exact plan and only then submits. No request is sent on the first click, and cancel/back resets the armed state. 缩容弹窗：页内两步确认（见 destructive_action_confirmation skill）。第一步填表（目标大小、辅助实例、新盘、备份、删旧盘、验证通过后删备份），只拉取只读的缩容方案；第二步展示确切方案后才提交。第一步不发任何写请求，取消/返回时重置已确认状态。 #}
+<div class="modal-overlay" id="shrink-modal" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <span data-i18n="volumes.shrink_title">缩容启动盘</span>
+      <button type="button" class="modal-close" data-close-modal="shrink-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
+    </div>
+    <div id="shrink-step-form">
+      <div class="modal-body">
+        <p id="shrink-intro"></p>
+        <div class="form-group">
+          <label for="shrink-target-size" data-i18n="volumes.shrink_target_size">目标大小 (GB)</label>
+          <input type="number" id="shrink-target-size" min="1" step="1" value="47" required>
+          <p class="hint" data-i18n="volumes.shrink_target_hint">目标大小必须小于当前大小；选了新盘后会自动填入新盘大小。</p>
+        </div>
+        <div class="form-group">
+          <label for="shrink-helper" data-i18n="volumes.shrink_helper">辅助实例</label>
+          <select id="shrink-helper"></select>
+          <p class="hint" data-i18n="volumes.shrink_helper_hint">运行中的实例，用于挂载新旧启动盘做数据复制；不能是目标实例本身。</p>
+        </div>
+        <div class="form-group">
+          <label for="shrink-new-volume" data-i18n="volumes.shrink_new_volume">新启动盘</label>
+          <select id="shrink-new-volume"></select>
+          <input type="text" id="shrink-new-volume-ocid" hidden data-i18n-placeholder="volumes.shrink_new_volume_ocid_placeholder" placeholder="ocid1.bootvolume.oc1..xxxxxxxx">
+          <p class="hint" data-i18n="volumes.shrink_new_volume_hint">已创建好的目标大小空盘（AVAILABLE，未挂载）；也可以粘贴 OCID。</p>
+        </div>
+        <div class="form-group">
+          <label for="shrink-backup" data-i18n="volumes.shrink_backup">备份（安全网）</label>
+          <select id="shrink-backup"></select>
+          <p class="hint" data-i18n="volumes.shrink_backup_hint">缩容前先确认备份可用；备份是安全网，失败时可从备份恢复。</p>
+        </div>
+        <div class="form-group">
+          <label><input type="checkbox" id="shrink-delete-old" checked> <span data-i18n="volumes.shrink_delete_old">缩容成功后删除旧启动盘</span></label>
+        </div>
+        <div class="form-group">
+          <label><input type="checkbox" id="shrink-delete-backup"> <span data-i18n="volumes.shrink_delete_backup">验证通过后删除该备份</span></label>
+          <p class="hint" data-i18n="volumes.shrink_delete_backup_hint">默认保留备份；勾选后，只有开机且服务验证通过，才删除备份。备份是安全网。</p>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close-modal="shrink-modal" data-i18n="common.cancel">取消</button>
+        <button type="button" class="btn btn-primary" id="btn-shrink-plan" data-i18n="volumes.shrink_next">下一步：查看缩容方案</button>
+      </div>
+    </div>
+    <div id="shrink-step-plan" hidden>
+      <div class="modal-body">
+        <div id="shrink-plan-body"></div>
+        <p class="hint" data-i18n="volumes.shrink_safety_note">备份是安全网：只有开机且服务验证通过后，才会按你的选择删除备份；验证不通过时备份一定保留。</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="btn-shrink-back" data-i18n="volumes.shrink_back">返回修改</button>
+        <button type="button" class="btn btn-danger" id="btn-shrink-confirm" data-i18n="volumes.shrink_confirm">确认缩容</button>
+      </div>
+    </div>
+    <div id="shrink-step-progress" hidden>
+      <div class="modal-body">
+        <p><span data-i18n="volumes.shrink_task">任务</span> <b id="shrink-task-id" class="mono"></b></p>
+        <pre class="task-logs" id="shrink-task-logs"></pre>
+        <p id="shrink-task-result"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close-modal="shrink-modal" data-i18n="common.close">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="delete-backup-modal" hidden>
   <div class="modal-box">
     <div class="modal-head">
