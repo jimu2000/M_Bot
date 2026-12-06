@@ -1,0 +1,394 @@
+<!-- M_Bot boot-volume shrink tutorial (en). Source: shrink-test-20261206/TUTORIAL_EN.md (redacted, placeholders only). Fragment only, no <html>/<head>/<body>. -->
+<div class="shrink-tutorial">
+<h1>M_Bot Boot Volume Shrink Tutorial: 50 GB → 47 GB (Full Test Record)</h1>
+<blockquote>
+<p>Test date: 2026-12-06 · Panel version v2.37.3 (shrink-related fixes in v2.35.1 and v2.35.2) · Test instance: A1.Flex, 1 OCPU / 6 GB, Debian 13 (reinstalled by DD from an Ubuntu 24.04 image)</p>
+<p><strong>Privacy note (public release)</strong>: This document is fully redacted. Domains, IP addresses, OCIDs, tenancy IDs, email addresses, and instance names are all replaced with placeholders; no real values appear in the text. A video version will be produced separately, redacted the same way.</p>
+<p><strong>Test basis</strong>: the 6th retry (2026-12-06, 21:07–22:07). The backup and the filesystem pre-shrink carried over from the morning's work (50 GB backup available, root filesystem already shrunk to 44 GiB); the 47 GB disk had to be rebuilt because it was deleted during an afternoon cleanup. All other steps (stop, attach, the five panel steps, verification, cleanup) were rerun from scratch.</p>
+</blockquote>
+<h2>0. Bottom Line</h2>
+<ul>
+<li><strong>Shrink works</strong>: a 50 GB boot volume was successfully shrunk to 47 GB. The instance boots normally, the public IP is unchanged, SSH works, and all data is intact.</li>
+<li><strong>The critical step is pre-shrinking the filesystem</strong>: unless the root filesystem is shrunk to fit the target disk first, no target smaller than 50 GB can pass.</li>
+<li><strong>The panel's dd is slow</strong>: 37 minutes 30 seconds in this test; a manual large-block dd takes about 5 minutes. Speeding up the panel dd (bs=4M) is a confirmed improvement item.</li>
+<li><strong>Cleanup is done</strong>: the old 50 GB disk and the 50 GB backup were deleted after user confirmation. Total boot volume usage in Singapore fell from 238 GB to 188 GB, back inside the 200 GB free quota.</li>
+</ul>
+<h2>1. What Shrink Does</h2>
+<p>Oracle Cloud only lets you expand a boot volume, never shrink it. M_Bot implements shrink itself: stop the target instance, attach the old disk and the new disk to another instance in the same availability domain (the helper), dd-copy the old disk's contents onto the new disk partition-aware and verify, swap the new disk in as the instance's boot volume, then boot and verify.</p>
+<p>Shrink only replaces the boot volume. It does not change the instance shape, the IP address, or the contents of the system. The shrunk disk still holds the same system and data.</p>
+<h2>2. Before You Start: Check Four Quotas</h2>
+<p>A standing rule: check quotas before and after every test, and report any overage instead of pushing ahead quietly.</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr>
+<th>Item</th>
+<th>Limit</th>
+<th>This test: before</th>
+<th>After creating the new disk (temporary)</th>
+<th>After cleanup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Total boot volume (Singapore tenancy)</td>
+<td>200 GB</td>
+<td>191 GB</td>
+<td>238 GB (38 GB over, planned temporary overage)</td>
+<td>188 GB</td>
+</tr>
+<tr>
+<td>A1.Flex (Singapore)</td>
+<td>4 OCPUs / 24 GB</td>
+<td>4 OCPUs / 19 GB (OCPUs full)</td>
+<td>Unchanged</td>
+<td>Unchanged</td>
+</tr>
+<tr>
+<td>E2.1.Micro (all tenancies)</td>
+<td>2 instances</td>
+<td>2 instances (full)</td>
+<td>Unchanged</td>
+<td>Unchanged</td>
+</tr>
+<tr>
+<td>Monthly budget (current month)</td>
+<td>SGD 1.00</td>
+<td>SGD 0.2366, within budget</td>
+<td>Unchanged</td>
+<td>Unchanged</td>
+</tr>
+</tbody>
+</table></div>
+<p>This test created no new instance and touched no E2 instance, so the A1, E2, and budget figures did not change when the disk was created. The boot volume overage only existed between creating the new disk and deleting the old one, and fell back after deletion.</p>
+<h2>3. Prerequisites (All Four Are Required)</h2>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr>
+<th>Prerequisite</th>
+<th>Requirement</th>
+<th>How to check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Backup</td>
+<td>A boot volume backup belonging to this instance, state AVAILABLE</td>
+<td>Boot volume page / backup list shows "available"</td>
+</tr>
+<tr>
+<td>New boot volume</td>
+<td>Size exactly equal to the target (47 GB), smaller than the old disk, state AVAILABLE, unattached</td>
+<td>Boot volume page shows "available / unattached"</td>
+</tr>
+<tr>
+<td>Helper instance</td>
+<td>Another RUNNING instance in the same availability domain</td>
+<td>Instance page shows RUNNING</td>
+</tr>
+<tr>
+<td>Target instance</td>
+<td>Must be STOPPED when you submit the shrink</td>
+<td>Instance page shows STOPPED</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Known panel gap (confirmed, pending fix)</strong>: the shrink dialog has no way to create an empty disk and no way to create a backup inside the dialog. If the two dropdowns are empty, you are stuck — "New boot volume" shows "no available free boot volume" and "Backup" shows "no available backup for this boot volume". Prepare them outside the panel first (Sections 4 and 5).</p>
+<h2>4. Preparation 1: Create a Backup</h2>
+<pre><code class="language-bash">export SUPPRESS_LABEL_WARNING=True
+oci bv boot-volume-backup create \
+  --boot-volume-id &lt;old boot volume OCID&gt; \
+  --display-name &quot;&lt;backup display name&gt;&quot; \
+  --wait-for-state AVAILABLE --profile &lt;your OCI profile name&gt;
+</code></pre>
+<ul>
+<li>A 50 GB disk's backup is incremental and only takes 6 GB.</li>
+<li>Creating a backup does not require stopping the instance; it takes about 5 minutes. Once the state is AVAILABLE, note down the backup OCID — you will need it in the dialog.</li>
+<li>The backup is the safety net for the filesystem pre-shrink (Section 6): with a backup in hand, you can recover if the shrink goes wrong.</li>
+</ul>
+<h2>5. Preparation 2: Create the 47 GB Disk — Four Dead Ends and One Way That Works</h2>
+<p>Intuitively, "create an empty 47 GB disk from an image" is the obvious path, but testing proves that path does not exist on OCI.</p>
+<h3>Dead end 1: The CLI has no image-source parameter</h3>
+<p><code>oci bv boot-volume create</code> has no <code>--source-details</code> parameter, only <code>--source-boot-volume-id</code> / <code>--source-volume-backup-id</code> and similar options.</p>
+<h3>Dead end 2: The API rejects sourceType=image</h3>
+<p>Calling the create-boot-volume API directly with <code>"sourceDetails": {"sourceType": "image", ...}</code> returns 400: <code>Invalid sourceDetails type</code>. The official documentation confirms sourceDetails <code>type</code> only allows four values — <code>bootVolume</code>, <code>bootVolumeBackup</code>, <code>bootVolumeBackupDelta</code>, <code>bootVolumeReplica</code>. <strong>OCI does not support creating a boot volume from an image.</strong></p>
+<h3>Dead end 3: Cloning / restoring from backup cannot shrink</h3>
+<ul>
+<li>Cloning the 50 GB old disk into 47 GB: <code>Requested new volume size 47 GB must be ≥ existing volume size 50 GB</code>.</li>
+<li>Restoring the 50 GB backup into 47 GB: rejected the same way.</li>
+</ul>
+<h3>Dead end 4: A temporary instance cannot leave a 47 GB disk either</h3>
+<p>Creating a temporary A1 instance with a 47 GB boot volume is rejected outright: <code>Requested volume size 47GB is not in the allowed range. Boot volume should be ≥ 50GB</code>. The current Ubuntu 24.04 aarch64 image requires a minimum 50 GB boot volume — which also explains why the test instance was created with 50 GB instead of 47 GB. On top of that, Singapore's free A1 OCPUs were already full (4 OCPUs), so a temporary instance would have taken one more OCPU.</p>
+<h3>The way that works: clone an existing 47 GB disk</h3>
+<pre><code class="language-bash">oci bv boot-volume create \
+  --availability-domain &lt;availability domain full name&gt; \
+  --compartment-id &lt;tenancy OCID&gt; \
+  --source-boot-volume-id &lt;existing 47 GB boot volume OCID&gt; \
+  --size-in-gbs 47 --display-name &quot;&lt;new disk display name&gt;&quot; \
+  --wait-for-state AVAILABLE --profile &lt;your OCI profile name&gt;
+</code></pre>
+<ul>
+<li>This is a read-only copy; the source disk is completely unaffected and does not need to be stopped. The first time it took about 6 minutes to reach AVAILABLE; the rebuild in this test returned in about 16 seconds (go by the AVAILABLE state).</li>
+<li>Whatever system is on the cloned source disk does not matter: the dd step overwrites the new disk's contents entirely.</li>
+<li>The catch: you need an existing 47 GB disk to clone from (in this test, the helper's own boot volume). If you have no 47 GB disk at all, there is currently no way to create one out of thin air — that is a problem for the panel to solve later (see Section 15, item 1).</li>
+</ul>
+<h2>6. Preparation 3: Pre-Shrink the Filesystem to 44 GiB (The Most Important Step)</h2>
+<h3>Why pre-shrinking is required</h3>
+<p>The 50 GB disk built from Oracle's Ubuntu image has its partition table spread across the whole disk, and the root filesystem is 48.5 GiB — larger than the 47 GiB target disk. dd copies byte by byte; a filesystem that does not fit the target disk would be truncated, and the panel's step ① space check blocks it outright.</p>
+<p>Measured figures from this test:</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Old disk root filesystem (true size)</td>
+<td>48.5 GiB (52,072,284,160 bytes)</td>
+</tr>
+<tr>
+<td>Filesystem size by the panel's df reading</td>
+<td>50,932,023,296 bytes</td>
+</tr>
+<tr>
+<td>Target disk, 47 GB</td>
+<td>50,465,865,728 bytes</td>
+</tr>
+<tr>
+<td>Shrunk target partition (upper bound the filesystem must fit)</td>
+<td>48,851,058,688 bytes</td>
+</tr>
+<tr>
+<td>Conclusion</td>
+<td>48.5 GiB &gt; 47 GiB — <strong>it always fails without pre-shrinking</strong>; 48 GB and 49 GB targets fail the same way</td>
+</tr>
+</tbody>
+</table></div>
+<h3>How to do it (on the helper, with both disks unmounted)</h3>
+<pre><code class="language-bash">e2fsck -f -y /dev/&lt;old disk root partition, e.g. sdb3&gt;
+resize2fs /dev/&lt;old disk root partition&gt; 44G
+dumpe2fs -h /dev/&lt;old disk root partition&gt;   # check: block count × 4096 = true filesystem size
+</code></pre>
+<ul>
+<li>Run <code>e2fsck -f -y</code> first: in this test it was clean, 0 errors.</li>
+<li><code>resize2fs 44G</code> shrinks the filesystem to 44 GiB (11,534,336 blocks × 4096 = 47,244,480,512 bytes).</li>
+<li>Verify: after a read-only mount, <code>df</code> shows 46,180,225,024 bytes &lt; target disk 50,465,865,728 bytes; used data is unchanged at 1,217,482,752 bytes (nothing lost); true size 47,244,480,512 &lt; shrunk partition 48,851,058,688, so the copy fits.</li>
+<li>Note: the partition itself is still 48.5 GiB (only the filesystem was shrunk, not the partition table). The copy step is partition-aware: it copies only the filesystem's actual bytes and then expands to the shrunk partition, which matches the flow's design.</li>
+<li>These commands are for ext4 filesystems; use the matching check and resize tools for other filesystem types.</li>
+</ul>
+<p><strong>Current status</strong>: this step was done manually in the test; the panel does not auto pre-shrink yet (improvement item, Section 15 item 4, pending a user decision). The confirmation page also does not show the "source filesystem size" hard constraint in advance — you only find out after submitting.</p>
+<h2>7. Panel Step 1: Stop the Instance</h2>
+<p>Stop the target instance from the panel's instance page and wait for the state to become STOPPED (about 1 minute in this test).</p>
+<p>Note: if an instance with the same name exists in more than one region (in this test, one in Singapore and one in San Jose), check the region and the public IP so you stop the right machine.</p>
+<h2>8. Panel Step 2: Attach Both Disks to the Helper (Manual in the Current Version)</h2>
+<p>The panel's step ① requires the old and new disks to <strong>already be attached to the helper as data volumes and unmounted</strong>, proven only by the helper's disk list; but the panel has no "attach a boot volume to the helper" entry, and the confirmation page does not list this prerequisite. This is where the test first got stuck, and manual attachment is required in the current version.</p>
+<pre><code class="language-bash"># Detach the old boot volume from the target instance
+# (boot-volume-attachment has detach only — there is no delete subcommand)
+oci compute boot-volume-attachment detach \
+  --boot-volume-attachment-id &lt;instance OCID&gt; --force
+
+# Attach both disks to the helper as data volumes (paravirtualized)
+oci compute volume-attachment attach --instance-id &lt;helper instance OCID&gt; \
+  --volume-id &lt;old boot volume OCID&gt; --type paravirtualized \
+  --display-name &quot;&lt;display name&gt;&quot; --wait-for-state ATTACHED
+oci compute volume-attachment attach --instance-id &lt;helper instance OCID&gt; \
+  --volume-id &lt;new boot volume OCID&gt; --type paravirtualized \
+  --display-name &quot;&lt;display name&gt;&quot; --wait-for-state ATTACHED
+</code></pre>
+<p>After attaching, check with <code>lsblk</code> on the helper (device letters vary — identify disks by size):</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr>
+<th>Device</th>
+<th>Size</th>
+<th>Identity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sda</td>
+<td>46.6G</td>
+<td>The helper's own boot volume (mounted /, /boot/efi, swap) — do not touch</td>
+</tr>
+<tr>
+<td>sdb</td>
+<td>50G</td>
+<td>Old disk, partitions present, <strong>unmounted</strong></td>
+</tr>
+<tr>
+<td>sdc</td>
+<td>47G</td>
+<td>New disk, partitions present, <strong>unmounted</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The new disk has the same partition UUIDs as the helper's own disk (it is a clone of the helper's disk); since it is unmounted, there is no conflict.</p>
+<p><strong>Note</strong>: the CLI above is the testing exception. Day-to-day use should go through the panel; auto-attaching the disks is a confirmed improvement item (Section 15, item 3) — once the panel does it, no manual attachment is needed. The panel's boot volume list currently does not show data-volume attachment state on the helper, so you cannot check this prerequisite in the panel before retrying.</p>
+<h2>9. Panel Step 3: Submit the Shrink</h2>
+<p>On the panel's boot volume page, find the target instance's 50 GB boot volume and open the shrink dialog:</p>
+<ul>
+<li><strong>New boot volume</strong>: pick the prepared 47 GB disk; <strong>Backup</strong>: pick the prepared backup; <strong>Target size</strong>: 47 GB; <strong>Helper instance</strong>: pick the RUNNING helper.</li>
+<li><strong>"Delete old boot volume after successful shrink"</strong>: checked by default. In this test it was unchecked at submit (old disk kept, cleaned up manually afterwards — see Section 12). Decide according to your needs.</li>
+<li><strong>Delete backup</strong>: unchecked by default; the backup is kept.</li>
+</ul>
+<p>The confirmation page shows: instance STOPPED, 50 GB → 47 GB, helper, backup AVAILABLE, old-disk / backup handling, and the Singapore total boot volume. Check everything, then click "Next / Confirm shrink" to submit.</p>
+<p><strong>Known confirmation-page issues (pending fix)</strong>:</p>
+<ul>
+<li>The confirmation page does not show the new disk's name / OCID, so you cannot verify you picked the right disk.</li>
+<li>On retry, the helper selection is not kept — it starts empty and must be picked again.</li>
+<li>No warning is shown when the Singapore total exceeds the 200 GB free quota.</li>
+<li>After clicking confirm, the button greys out with no loading text; it takes 20–30 seconds before the page moves on. Do not assume the click failed and click again.</li>
+<li>A first shrink may fail at step ① with "host key not confirmed": connect to the helper once in the panel's Web SSH, verify the fingerprint, click confirm, then retry.</li>
+</ul>
+<h2>10. The Five Steps and Measured Timings</h2>
+<p>The panel shrink task (task name: bootshrink) runs in five steps. In this test it started at 21:24:31 and reported "shrink successful" at 22:05:20 — about 41 minutes in total.</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr>
+<th>Step</th>
+<th>What it does</th>
+<th>Time in this test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>①</td>
+<td>Confirm helper disks and check used space</td>
+<td>~2 s to pass (~18 s to block when the filesystem is too large)</td>
+</tr>
+<tr>
+<td>②</td>
+<td>Copy boot volume contents to the new disk and verify (dd)</td>
+<td><strong>37 min 30 s</strong></td>
+</tr>
+<tr>
+<td>③</td>
+<td>Detach the old and new disks from the helper</td>
+<td>~1 min</td>
+</tr>
+<tr>
+<td>④</td>
+<td>Set the new disk as the instance boot volume (native OCI swap)</td>
+<td>~1 min</td>
+</tr>
+<tr>
+<td>⑤</td>
+<td>Start the instance and verify (public IP, SSH port)</td>
+<td>~30 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>Task log (panel display time, which differs from the panel clock by a timezone offset — durations are computed from the time differences):</p>
+<pre><code>[07:24:34] ① Confirm helper disks and check used space
+[07:24:52] ② Copy boot volume contents to the new disk and verify
+[08:02:22] ③ Detach the old and new disks from the helper
+[08:03:37] ④ Set the new disk as the instance boot volume (native OCI swap)
+[08:04:50] ⑤ Start the instance and verify (public IP, SSH port)
+[08:05:20] Shrink successful: new disk … (47 GB), old disk … (detached, auto-delete failed, please delete manually)
+</code></pre>
+<h3>Why dd is so slow</h3>
+<p>The panel code uses <code>bs=1M conv=fsync status=none</code>. <code>conv=fsync</code> forces a physical sync after every block, which is very slow on OCI network-attached disks; a manual large-block dd (bs=4M or larger) finishes the same 44 GiB copy in about 5 minutes. The 5th retry's dd with bs=1M also completed (it reached step ④), so bs=1M works — it is just slow.</p>
+<p><strong>Improvement item</strong>: change the panel dd to a large block size (bs=4M or larger) and drop / relax <code>conv=fsync</code>, then measure the speedup. This is a confirmed change for the next panel release.</p>
+<h2>11. Verify Success</h2>
+<p>Check each item — the shrink only counts as a success when all of them pass:</p>
+<ul>
+<li>[ ] Instance page: state RUNNING.</li>
+<li>[ ] Boot volume page: the new 47 GB disk shows attached to the target instance; the instance page shows the boot volume as 47 GB · VPU10, available, attached.</li>
+<li>[ ] SSH into the instance: <code>lsblk</code> shows sda 47G with sda3 45.5G mounted on /; <code>df -h /</code> shows 45G, 1.2G used, 42G available.</li>
+<li>[ ] Public IP unchanged (still the same as before submitting).</li>
+<li>[ ] Hostname unchanged; <code>uptime</code> shows a fresh boot.</li>
+<li>[ ] The new disk's OCID matches the one you specified at submit.</li>
+</ul>
+<p>In this test, all of the above passed. Step ⑤ boot verification passed within about 30 seconds; a real connection through the panel's SSH terminal confirmed <code>hostname</code> / <code>uptime</code> / <code>lsblk</code> / <code>df</code> / <code>ip</code> all worked normally.</p>
+<h2>12. Cleanup: Old Disk and Backup</h2>
+<p>After a successful shrink, the old 50 GB disk becomes an unattached orphan disk, and the backup remains. Delete or keep — your call:</p>
+<ul>
+<li><strong>Old disk</strong>: the panel's "delete old boot volume after successful shrink" is checked by default. In this test it was unchecked at submit, so the panel log said "auto-delete failed, please delete manually". Afterwards, after user confirmation, it was deleted manually; its state is TERMINATED.</li>
+<li><strong>Backup</strong>: the panel does not delete it by default. In this test it was deleted as well after user confirmation; its state is TERMINATED.</li>
+<li><strong>After deletion</strong>: Singapore total boot volume went from 238 GB to <strong>188 GB</strong>, back inside the 200 GB quota; the instance stayed RUNNING, SSH stayed normal, and the disk stayed 47 GB.</li>
+<li><strong>Before deleting, verify three things</strong>: the instance's current boot volume is the new 47 GB disk (the only attachment record), the old disk has no attachment record at all, and the backup state is normal. Deleting the wrong disk cannot be undone. Deleting a disk in the panel uses two-step confirmation — do not skip the checks.</li>
+</ul>
+<h2>13. Cost Summary</h2>
+<ul>
+<li>The backup is incremental and only takes 6 GB — negligible.</li>
+<li>After the new 47 GB disk was created, Singapore total boot volume reached 238 GB, 38 GB over the 200 GB free quota; at about $0.0255/GB/month, a few hours of testing cost about $0.01. After deleting the old disk it fell back to 188 GB.</li>
+<li>The temporary-instance plan was never executed (blocked by the 50 GB minimum), so there was no A1 overage cost.</li>
+<li>Actual monthly usage in this test: SGD 0.2366 for December, within the SGD 1.00 budget.</li>
+</ul>
+<h2>14. Bugs Fixed During Testing</h2>
+<h3>v2.35.1: Disk-size matching false positive (found in the 3rd retry)</h3>
+<p>The panel matched disk sizes with two tolerances — GiB and decimal GB, each 2% plus a 1 GiB floor. A 47 GiB disk is about 50.5 decimal GB, only 0.93% away from 50, so the decimal tolerance also accepted it, and the new disk was counted as a 50 GB old-disk candidate, failing with "candidates /dev/sdb, /dev/sdc". Fix: decimal tolerance is now 0.1% with no floor; errors now print each candidate's actual byte size.</p>
+<h3>v2.35.2, bug 1: Step ④ swap did not take effect (found in the 5th retry)</h3>
+<p>The panel log claimed the swap succeeded, but a later OCI check showed the old disk still ATTACHED and the new disk unattached. Fix: after step ④ returns success, the panel now independently reads back the boot volume attachment and verifies the new disk OCID is ATTACHED; if it is still the old disk, has no attachment, or the read-back fails, it errors and rolls back (restores the old disk, stays stopped) instead of entering step ⑤. The read-back verification passed in this 6th retry.</p>
+<h3>v2.35.2, bug 2: Step ⑤ probed only port 22 (found in the 5th retry)</h3>
+<p>Boot verification only probed port 22 by default, but a DD-hardened instance listens for SSH on 14422 — even a healthy boot would time out at this step. Fix: probe in the order 14422 → 22, and pass as soon as either port answers. In this test step ⑤ passed in about 30 seconds.</p>
+<p>One more note: the 5th retry's boot failure (sshd / network did not come up that once) was a one-off startup problem, fixed by a restart. It was not a disk problem — do not doubt the shrink result because of it.</p>
+<h2>15. Known Improvement Items (As of This Test)</h2>
+<ol>
+<li>The shrink dialog should auto-create the target-size disk and the backup, instead of making the user prepare them outside the panel.</li>
+<li>Missing prerequisites should be reported all at once, not just as "no available free boot volume".</li>
+<li>The flow should automatically attach the old and new disks to the helper, instead of failing in SSH checks with "no candidates".</li>
+<li>The flow should auto pre-shrink the filesystem (pending a user decision): when the old disk is unmounted on the helper, run e2fsck + resize2fs to shrink the root filesystem to fit the target disk — otherwise 50 → 47 GB can never work for a fresh instance.</li>
+<li>Speed up dd: bs=4M or larger, drop / relax <code>conv=fsync</code> (37 min 30 s → target ~5 min).</li>
+<li>The confirmation page should show the source filesystem size and reject infeasible shrinks in advance; it should also show the new disk name / OCID and an over-quota warning.</li>
+<li>Keep the helper selection across retries; fix the new-disk dropdown listing the same disk twice.</li>
+<li>Improve the first-shrink host-key confirmation flow: the Web SSH confirmation box is covered by the "new SSH connection" box, the new-connection host address is not auto-filled, and the displayed port is inconsistent.</li>
+<li>Make task log times match the panel clock (timezone).</li>
+<li>Show data-volume attachment state on the helper in the boot volume list, so prerequisites can be checked in the panel before retrying.</li>
+<li>Add loading text to the submit button; fix the DD task status disagreeing with the last log line.</li>
+</ol>
+<h2>16. FAQ</h2>
+<p><strong>Q: Submit failed with "source filesystem itself is larger than the target disk". What now?</strong>
+A: Do the Section 6 pre-shrink first: on the helper, with the old disk unmounted, run <code>e2fsck -f -y</code> + <code>resize2fs 44G</code>, confirm the filesystem's true size is smaller than the shrunk target partition, then retry. Do not work around it by changing the target size — 48 GB and 49 GB targets cannot fit a 48.5 GiB filesystem either.</p>
+<p><strong>Q: How long does dd take?</strong>
+A: About 37 minutes 30 seconds in the current panel version (44 GiB). Just wait for the task — do not submit again. After the dd speedup (bs=4M), the target is about 5 minutes.</p>
+<p><strong>Q: Must the instance be stopped?</strong>
+A: Yes. The instance must be STOPPED when you submit; the panel checks this. Before stopping, confirm the region and public IP so you do not stop a same-named instance elsewhere.</p>
+<p><strong>Q: Does the public IP change after shrinking?</strong>
+A: No. In this test the IP, hostname, system, and data were all unchanged.</p>
+<p><strong>Q: Can a fresh instance go straight from 50 GB to 47 GB?</strong>
+A: No. A 50 GB disk built from the Ubuntu image has a 48.5 GiB root filesystem; it must first be pre-shrunk to around 44 GiB (Section 6).</p>
+<p><strong>Q: What happens if step ④ fails?</strong>
+A: The panel rolls back: it restores the old disk and leaves the instance stopped. The old disk and backup are untouched. Read the error text in the task log and handle it from there — do not swap disks by hand.</p>
+<p><strong>Q: First shrink failed with "host key not confirmed"?</strong>
+A: Connect to the helper once in the panel's Web SSH, verify the fingerprint, click confirm, then retry. The same helper does not need confirming again afterwards.</p>
+<p><strong>Q: What does the helper instance need to be?</strong>
+A: Another RUNNING instance in the same availability domain. The helper's own disk is untouched — it only lends its machine to hold the two disks during the copy. Do not use the main exit / panel host as the helper.</p>
+<h2>Appendix: CLI Quick Reference (Testing and Emergencies Only)</h2>
+<p>Day-to-day use goes through the panel. Use the commands below only for testing, troubleshooting, or when a panel entry is missing. Check every OCID before running; disk deletion cannot be undone.</p>
+<pre><code class="language-bash"># Create a backup
+oci bv boot-volume-backup create --boot-volume-id &lt;old boot volume OCID&gt; \
+  --display-name &quot;&lt;backup display name&gt;&quot; --wait-for-state AVAILABLE --profile &lt;your OCI profile name&gt;
+
+# Clone an existing 47 GB disk to create the new disk
+oci bv boot-volume create --availability-domain &lt;availability domain full name&gt; \
+  --compartment-id &lt;tenancy OCID&gt; \
+  --source-boot-volume-id &lt;existing 47 GB boot volume OCID&gt; \
+  --size-in-gbs 47 --display-name &quot;&lt;new disk display name&gt;&quot; \
+  --wait-for-state AVAILABLE --profile &lt;your OCI profile name&gt;
+
+# Detach the old disk from the instance
+# (boot-volume-attachment has detach only — there is no delete subcommand)
+oci compute boot-volume-attachment detach \
+  --boot-volume-attachment-id &lt;instance OCID&gt; --force
+
+# Attach both disks to the helper as data volumes
+oci compute volume-attachment attach --instance-id &lt;helper instance OCID&gt; \
+  --volume-id &lt;old boot volume OCID&gt; --type paravirtualized --wait-for-state ATTACHED
+oci compute volume-attachment attach --instance-id &lt;helper instance OCID&gt; \
+  --volume-id &lt;new boot volume OCID&gt; --type paravirtualized --wait-for-state ATTACHED
+
+# On the helper, check device names and pre-shrink the filesystem (both disks unmounted)
+lsblk
+e2fsck -f -y /dev/&lt;old disk root partition&gt;
+resize2fs /dev/&lt;old disk root partition&gt; 44G
+dumpe2fs -h /dev/&lt;old disk root partition&gt;
+
+# Cleanup: delete the old disk and the backup (triple-check first — see Section 12)
+oci bv boot-volume delete --boot-volume-id &lt;old boot volume OCID&gt; --force
+oci bv boot-volume-backup delete --boot-volume-backup-id &lt;backup OCID&gt; --force
+</code></pre>
+<hr />
+<p><em>Based on the 6th retry on 2026-12-06; panel version v2.37.3. Later panel versions may change steps and timings — go by what the panel actually shows. The unredacted working record is kept in the internal process log.</em></p>
+</div>

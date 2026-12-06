@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{# Monthly cost page: month-to-date cost per account (Usage API, budget SGD 1.00); data comes from GET /api/monthly-cost. 本月消费页：各账号本月至今费用（用量 API，预算 1.00 SGD），数据来自 GET /api/monthly-cost。 #}
+{% block title %}本月消费 · M_Bot Oracle开源管理面板{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1 data-i18n="monthly_cost.title">本月消费</h1>
+  <div class="spacer"></div>
+  <button type="button" class="btn" id="btn-refresh-monthly-cost" data-i18n="monthly_cost.refresh">↻ 刷新</button>
+</div>
+
+<p style="color: var(--text-muted); margin-top: -8px;">
+  <span data-i18n="monthly_cost.intro">各账号本月至今费用（用量 API，预算 1.00 SGD）。</span>
+  <span id="monthly-cost-month"></span>
+</p>
+
+<div id="monthly-cost-loading" class="card" style="text-align: center; color: var(--text-muted);" data-i18n="monthly_cost.loading">
+  加载中…
+</div>
+
+<div id="monthly-cost-error" class="card" hidden>
+  <p id="monthly-cost-error-text" style="color: var(--danger);"></p>
+</div>
+
+<div id="monthly-cost-cards" hidden>
+  <div class="card">
+    <h2 data-i18n="monthly_cost.total_title">合计</h2>
+    <p id="monthly-cost-total" style="font-size: 1.2em; font-weight: bold;"></p>
+  </div>
+  <div id="monthly-cost-list"></div>
+</div>
+
+<style>
+.monthly-cost-row { display: flex; align-items: baseline; gap: 12px; margin: 8px 0; flex-wrap: wrap; }
+.monthly-cost-amount { font-size: 1.15em; font-weight: bold; }
+.monthly-cost-status-ok { color: var(--success, #22c55e); }
+.monthly-cost-status-over { color: var(--danger); font-weight: bold; }
+.monthly-cost-meta { color: var(--text-muted); font-size: 0.9em; }
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/monthly_cost.js?v={{ app_version }}"></script>
+{% endblock %}

@@ -2,8 +2,8 @@
 """HTML 页面路由（Jinja2 模板，目录 web/templates）。
 
   - GET / → 重定向 /overview。
-  - GET /login、/overview、/instances、/create、/quota、/volumes、/tasks、
-    /dns、/terminal、/objectstorage、/email、/cert、/inspect。
+  - GET /login、/overview、/instances、/create、/quota、/monthly-cost、
+    /volumes、/tasks、/dns、/terminal、/objectstorage、/email、/cert、/inspect。
   - 除 /login 外，未登录时全部重定向到 /login。
 
 模板文件由前端子代理负责；模板缺失时 _render() 返回最小占位 HTML，
@@ -87,6 +87,9 @@ def _render(request, name, title, context=None):
         # Matomo 追踪地址与站点 ID（都为空 = 不加载）。
         "matomo_url": config.MATOMO_URL,
         "matomo_site_id": config.MATOMO_SITE_ID,
+        # Minilytics site ID (empty = do not load).
+        # Minilytics 站点 ID（为空 = 不加载）。
+        "minilytics_site_id": config.MINILYTICS_SITE_ID,
     }
     ctx.update(context or {})
     try:
@@ -115,7 +118,8 @@ def login_page(request: Request):
     return _render(request, "login.html", "登录",
                    {"clarity_id": config.CLARITY_ID,
                     "matomo_url": config.MATOMO_URL,
-                    "matomo_site_id": config.MATOMO_SITE_ID})
+                    "matomo_site_id": config.MATOMO_SITE_ID,
+                    "minilytics_site_id": config.MINILYTICS_SITE_ID})
 
 
 @router.get("/overview")
@@ -144,6 +148,13 @@ def quota_page(request: Request):
     """配额页（免费额度汇总）。"""
     redirect = _require_login(request)
     return redirect or _render(request, "quota.html", "配额")
+
+
+@router.get("/monthly-cost")
+def monthly_cost_page(request: Request):
+    """本月消费页（各账号本月至今费用汇总）。"""
+    redirect = _require_login(request)
+    return redirect or _render(request, "monthly_cost.html", "本月消费")
 
 
 @router.get("/volumes")

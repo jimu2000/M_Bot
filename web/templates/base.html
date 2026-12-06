@@ -20,6 +20,10 @@
 {# Matomo stats (self-hosted): only loaded when MBOT_MATOMO_URL and MBOT_MATOMO_SITE_ID are both configured. Matomo 统计（自建）：MBOT_MATOMO_URL 与 MBOT_MATOMO_SITE_ID 都配了才加载。 #}
 <script src="/static/js/matomo-loader.js?v={{ app_version }}" data-matomo-url="{{ matomo_url }}" data-matomo-site-id="{{ matomo_site_id }}"></script>
 {% endif %}
+{% if minilytics_site_id %}
+{# Minilytics stats (self-hosted on Cloudflare Workers): only loaded when MBOT_MINILYTICS_SITE_ID is configured. Minilytics 统计（自建 Cloudflare Workers）：MBOT_MINILYTICS_SITE_ID 配了才加载。 #}
+<script defer data-website-id="{{ minilytics_site_id }}" src="https://iooc.eu.org/js/script.js"></script>
+{% endif %}
 {% block extra_head %}{% endblock %}
 </head>
 <body class="has-topbar">
@@ -72,6 +76,18 @@
   <div class="settings-menu" id="settings-menu" hidden>
     <button type="button" data-settings-action="change-password" data-i18n="settings.change_password">修改面板密码</button>
     <button type="button" data-settings-action="restart-panel" data-i18n="settings.restart_panel">重启面板</button>
+    {# 窄屏时语言/主题下拉由 app.js 移到这里（见 placeTopbarSelects），
+       顶栏才放得下；宽屏时它们回顶栏，这里是空的、保持 hidden。 #}
+    <div class="settings-selects" id="settings-selects" hidden>
+      <div class="settings-select-row">
+        <span data-i18n="app.language">语言</span>
+        <span class="settings-select-slot" id="slot-lang-select"></span>
+      </div>
+      <div class="settings-select-row">
+        <span data-i18n="app.theme">主题</span>
+        <span class="settings-select-slot" id="slot-theme-select"></span>
+      </div>
+    </div>
   </div>
   </div>
   <button type="button" class="btn btn-sm" id="logout-btn" data-i18n="app.logout">退出</button>
@@ -102,6 +118,8 @@
     </span>
     <span class="res-net"><span data-i18n="res.network">网络</span> ↓ <b id="net-down">--</b> ↑ <b id="net-up">--</b></span>
   </div>
+  {# 全局刷新：固定在用户名前面（右上角），点一下重载当前页；放 base.html 里所以每个页面都有。 #}
+  <button type="button" class="btn btn-sm" id="global-refresh-btn" data-i18n="app.refresh" data-i18n-title="app.refresh_title" title="刷新当前页面">↻ 刷新</button>
   <span class="res-user" id="res-username">{{ username or "" }}</span>
 </div>
 
@@ -132,6 +150,10 @@
       <a href="/quota" data-page="quota" class="{% if current_page == 'quota' %}active{% endif %}" data-i18n="nav.quota">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
         配额
+      </a>
+      <a href="/monthly-cost" data-page="monthly-cost" class="{% if current_page == 'monthly-cost' %}active{% endif %}" data-i18n="nav.monthly_cost">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg>
+        本月消费
       </a>
       <a href="/tasks" data-page="tasks" class="{% if current_page == 'tasks' %}active{% endif %}" data-i18n="nav.tasks">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>

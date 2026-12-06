@@ -86,7 +86,7 @@
     var isE2 = shape === SHAPE_E2;
     var name = $("display-name").value.trim();
     if (!name) {
-      // When the instance name is left empty, it is auto-generated: free instances use type + date (same rule as the bot, e.g. AMD_2026-01-01 / ARM_2026-01-01); other shapes keep the timestamp format. 实例名留空时自动生成：免费实例按类型 + 日期（与机器人同规则，如 AMD_2026-01-01 / ARM_2026-01-01）；其他形状沿用时间戳格式。
+      // When the instance name is left empty, it is auto-generated: free instances use type + date (same rule as the bot, e.g. AMD_2026-11-24 / ARM_2026-11-24); other shapes keep the timestamp format. 实例名留空时自动生成：免费实例按类型 + 日期（与机器人同规则，如 AMD_2026-11-24 / ARM_2026-11-24）；其他形状沿用时间戳格式。
       var d = new Date();
       if (shape === SHAPE_E2 || shape === SHAPE_A1) {
         var prefix = shape === SHAPE_E2 ? "AMD" : "ARM";
@@ -124,6 +124,8 @@
       user_data: $("startup-script").value,
       // DD reinstall: on, the instance is reinstalled to Debian 13 and the startup script runs after DD as the init script; off, the script runs as a cloud-init boot script. DD 重装：开时实例重装为 Debian 13，启动脚本在 DD 后作初始化脚本执行；关时脚本作 cloud-init 开机脚本。
       dd: $("dd").checked,
+      // Install the VPS security hardening script after DD (v2.35.0 switch; default on). DD 后是否安装 VPS 安全加固脚本（v2.35.0 开关，默认勾选）；DD 关着时不起作用。
+      install_security: $("install-security").checked,
       // Root login: on by default; the frontend prefills a UUID password, and the backend generates one when left empty. root 登录：默认开启；密码前端预填 UUID，留空由后端生成。
       root_login: $("root-login").checked,
       root_password: $("root-login").checked
@@ -271,6 +273,14 @@
     });
     $("shape").addEventListener("change", onShapeChange);
     onShapeChange();
+    // The security-hardening checkbox only applies when DD is on; hide it when DD is off (same pattern as onRootLoginChange). 安全加固复选框只在 DD 开着时才起作用，DD 关时隐藏（与 onRootLoginChange 同款写法）。
+    function onDdChange() {
+      var show = $("dd").checked;
+      $("install-security-row").hidden = !show;
+      $("install-security-hint").hidden = !show;
+    }
+    $("dd").addEventListener("change", onDdChange);
+    onDdChange();
     // The root password is prefilled with a random UUID by default; the input is disabled when root login is turned off. root 密码默认预填一个随机 UUID；关掉 root 登录时禁用输入框。
     $("root-password").value = generateUuidPassword();
     $("root-login").addEventListener("change", onRootLoginChange);

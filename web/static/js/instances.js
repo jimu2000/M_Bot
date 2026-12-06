@@ -695,7 +695,7 @@
         "/api/instances/" + encodeURIComponent(detailTarget.id) + "/watchdog",
         currentProfile, currentRegion), {
         method: "POST",
-        body: JSON.stringify({ enabled: enable }),
+        body: { enabled: enable },
       });
       MBot.toast(res.message || tr("instances.op_done", "操作完成"), "success");
       await refreshWatchdog();

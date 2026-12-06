@@ -66,7 +66,7 @@ LOCKOUT_BASE_MINUTES = 1
 # Lockout duration cap (minutes, 30 minutes max). 锁定时长上限（分钟，30 分钟封顶）。
 LOCKOUT_MAX_MINUTES = 30
 
-# CSRF 严格模式开关（L7，2026-01-07 第五份审计）：默认关闭——
+# CSRF 严格模式开关（L7，2026-11-30 第五份审计）：默认关闭——
 # 无 Origin/Referer 的 /api/* 写请求只记告警日志、仍放行
 # （curl / API 客户端 / 单元测试都不带 Origin，直接拦截会误伤）；
 # 设 MBOT_CSRF_REQUIRE_ORIGIN=1 后，无 Origin/Referer 的写请求
@@ -103,6 +103,13 @@ CLARITY_ID = os.environ.get("MBOT_CLARITY_ID", "")
 _MATOMO_URL = os.environ.get("MBOT_MATOMO_URL", "").rstrip("/")
 MATOMO_URL = (_MATOMO_URL + "/") if _MATOMO_URL else ""
 MATOMO_SITE_ID = os.environ.get("MBOT_MATOMO_SITE_ID", "")
+
+# Minilytics (self-hosted analytics on Cloudflare Workers) site ID for the
+# panel (bot.136137.xyz). Empty string = do not load Minilytics.
+# Minilytics（自建统计，Cloudflare Workers）面板站点 ID：为空 = 不加载。
+# Put it in env var MBOT_MINILYTICS_SITE_ID; never hardcode any site ID in
+# the public repo. 在环境变量 MBOT_MINILYTICS_SITE_ID 里填；公开仓库里不硬编码任何站点 ID。
+MINILYTICS_SITE_ID = os.environ.get("MBOT_MINILYTICS_SITE_ID", "")
 
 # Panel public URL (e.g. https://panel.example.com): used to build the Telegram one-click login link. 面板公网地址（如 https://panel.example.com）：Telegram 一键登录链接用它拼地址。
 # When empty, build from the request's own Host (the reverse proxy must forward Host and X-Forwarded-Proto correctly, or the link may come out http or an internal address). 为空时用请求自身的 Host 拼（反代需正确透传 Host 与 X-Forwarded-Proto，否则链接可能是 http 或内网地址）。
@@ -215,7 +222,7 @@ def effective_default_profile(profiles):
     （ap-singapore-1）的账号；都没有时取名字排序第一的；一个没有
     时返回空串。
 
-    2026-01-07 修：DEFAULT 删掉后不再留一个无凭据的死账号占位，
+    2026-11-30 修：DEFAULT 删掉后不再留一个无凭据的死账号占位，
     默认账号要回落到真实存在的账号上。
     """
     if not profiles:
@@ -384,7 +391,7 @@ def profile_display_name(name, region_count=None):
     """账号（profile）的显示名：主区中文名；订阅了多个区域时后缀（N 个区）。
 
     与 tgbot/config.py 的同名函数保持一致（机器人切换菜单与面板
-    下拉用同一套显示名；用户要求 2026-01-01：bot 改完的网页版也要
+    下拉用同一套显示名；用户要求 2026-11-24：bot 改完的网页版也要
     相应调整）。region_count 为 None 或 <=1 时不加后缀。
     同主区有多个账号时，非第一个加“·profile”后缀区分（如“新加坡·sg1”）。
     """

@@ -8,7 +8,9 @@ body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  font-size: 14px;
+  /* Fluid body text: 13px on the smallest phones, 14px from tablets up.
+     流式正文字号：最小屏 13px，平板起 14px。 */
+  font-size: clamp(13px, 0.35vw + 12px, 14px);
   line-height: 1.55;
   background: var(--bg);
   color: var(--text);
@@ -28,9 +30,11 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 .topbar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  /* Fluid gaps and side padding: tighter on phones, roomier on desktop.
+     流式间距与侧边距：手机收紧、桌面放宽。 */
+  gap: clamp(6px, 1.5vw, 12px);
   height: 54px;
-  padding: 0 16px;
+  padding: 0 clamp(10px, 2vw, 16px);
   background: var(--topbar-bg);
   border-bottom: 1px solid var(--border);
   position: fixed;
@@ -49,15 +53,15 @@ body.has-topbar { padding-top: 54px; }
   background: linear-gradient(135deg, var(--accent), #7c3aed);
   color: #fff; font-weight: 700; font-size: 18px;
 }
-.logo-text { font-size: 19px; font-weight: 700; letter-spacing: 0.5px; }
+.logo-text { font-size: clamp(16px, 2.5vw, 19px); font-weight: 700; letter-spacing: 0.5px; }
 .logo-sub {
   font-size: 11px; color: var(--text-muted); font-weight: 400;
   border: 1px solid var(--border); border-radius: 999px; padding: 1px 7px;
   white-space: nowrap;
 }
-/* Top-bar version label, right after the logo subtitle (v2.24.0+). 顶栏版本号，紧跟 logo 副标题。 */
+/* Top-bar version label, right after the logo subtitle (v2.24.0+). Never hidden at any width (user asked 2026-12-06); it shrinks fluidly instead. 顶栏版本号，紧跟 logo 副标题。任何宽度都不隐藏（用户 2026-12-06 要求），靠流式缩小腾地方。 */
 .logo-version {
-  font-size: 11px; color: var(--text-muted); font-weight: 400;
+  font-size: clamp(10px, 1.5vw, 11px); color: var(--text-muted); font-weight: 400;
   white-space: nowrap;
 }
 
@@ -118,6 +122,15 @@ body.has-topbar { padding-top: 54px; }
   cursor: pointer;
 }
 .settings-menu button:hover { background: var(--surface-hover); }
+/* Settings menu language/theme rows (only used on narrow screens: app.js
+   moves the top-bar #lang-select / #theme-select here so the top bar fits;
+   on desktop this container stays empty and hidden). 设置菜单里的语言/
+   主题两行（只在窄屏用：app.js 把顶栏两个下拉移过来，顶栏才放得下；
+   桌面端这里是空的、保持 hidden）。 */
+.settings-selects { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
+.settings-select-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; font-size: 14px; color: var(--text); }
+.settings-select-row .settings-select-slot { display: inline-flex; }
+.settings-select-row .settings-select-slot select { max-width: 130px; }
 /* GitHub top-bar icon: never squeezed out or hidden by other top-bar elements; also visible on phones (<=900px), see the .topbar rules in the media query below. GitHub 顶栏图标：永不被顶栏其他元素挤掉或隐藏，手机端（≤900px）同样可见，见下面媒体查询里的 .topbar 规则。 */
 .topbar .github-link { flex-shrink: 0; }
 
@@ -126,7 +139,11 @@ body.has-topbar { padding-top: 54px; }
   display: flex;
   align-items: center;
   gap: 16px;
-  height: 46px;
+  /* Fluid height with wrapping: one line on desktop, wraps to a second line
+     on narrow screens instead of hiding items or scrolling sideways.
+     流式高度 + 自动换行：桌面单行，窄屏换到第二行，不藏元素、不横向滚动。 */
+  min-height: 46px;
+  flex-wrap: wrap;
   padding: 0 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -135,7 +152,7 @@ body.has-topbar { padding-top: 54px; }
   z-index: 40;
 }
 .res-nav { display: flex; gap: 8px; }
-.res-stats { display: flex; align-items: center; gap: 22px; margin: 0 auto; }
+.res-stats { display: flex; align-items: center; gap: clamp(8px, 2vw, 22px); margin: 0 auto; }
 .res-item { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
 .res-label { color: var(--text-muted); font-size: 12px; }
 
@@ -196,7 +213,7 @@ body.has-topbar { padding-top: 54px; }
 .nav-toggle { display: none; }
 .sidebar-backdrop { display: none; }
 
-.content { flex: 1; min-width: 0; padding: 20px 24px 40px; }
+.content { flex: 1; min-width: 0; padding: clamp(12px, 2vw, 20px) clamp(10px, 2.5vw, 24px) clamp(28px, 4vw, 40px); }
 
 /* ================= 页头 / 通用组件 ================= */
 .page-head {
@@ -204,7 +221,7 @@ body.has-topbar { padding-top: 54px; }
   flex-wrap: wrap;
   margin-bottom: 18px;
 }
-.page-head h1 { font-size: 20px; margin: 0; display: flex; align-items: center; gap: 8px; }
+.page-head h1 { font-size: clamp(18px, 2.5vw, 20px); margin: 0; display: flex; align-items: center; gap: 8px; }
 .count-badge {
   font-size: 12px; font-weight: 600;
   background: var(--accent-soft); color: var(--accent-soft-text);
@@ -349,7 +366,7 @@ textarea { resize: vertical; min-height: 74px; }
 /* ================= 主机卡片 ================= */
 .host-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 16px;
 }
 .host-card { padding: 16px 18px; display: flex; flex-direction: column; gap: 9px; }
@@ -398,7 +415,7 @@ textarea { resize: vertical; min-height: 74px; }
 }
 .instance-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
   gap: 16px;
 }
 .instance-loading, .instance-error {
@@ -442,15 +459,14 @@ textarea { resize: vertical; min-height: 74px; }
 .instance-ssh { width: 100%; justify-content: center; }
 .instance-actions {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100px, 100%), 1fr));
   gap: 8px;
 }
 .instance-actions .btn { justify-content: center; width: 100%; }
 .ip-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-@media (max-width: 480px) {
-  .instance-grid { grid-template-columns: 1fr; }
-  .instance-actions { grid-template-columns: repeat(2, 1fr); }
-}
+/* Small-phone instance actions (2 columns) now live in the 480px tier at
+   the end of this file, so the narrowest rules win. 小屏实例操作按钮
+   （两列）已移到文末 480px 档，保证最窄的规则最后生效。 */
 
 .empty-state {
   text-align: center;
@@ -465,13 +481,13 @@ textarea { resize: vertical; min-height: 74px; }
 /* ================= 创建实例 ================= */
 .create-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 16px;
   margin-bottom: 16px;
 }
 .preset-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
   gap: 12px;
 }
 .preset-card {
@@ -692,6 +708,17 @@ tr.task-row.expanded { background: var(--surface-hover); }
 .login-github a:hover { color: #e5e7eb; text-decoration: underline; }
 
 /* ================= 响应式 ================= */
+/* Unified breakpoints (v2.36.0): 1200 / 900 / 640 / 480. Card grids use
+   auto-fit + minmax, so their column count drops on its own as the screen
+   narrows — no per-breakpoint column overrides needed. 统一断点
+   （v2.36.0）：1200 / 900 / 640 / 480。卡片网格用 auto-fit + minmax，
+   列数随宽度自动减，不用每档单独写列数。 */
+@media (max-width: 1200px) {
+  /* Wide-screen tighten: narrower sidebar and content padding. 宽屏收紧：
+     侧边栏与内容区收窄。 */
+  .sidebar { width: 190px; }
+  .content { padding: 18px 20px 36px; }
+}
 @media (max-width: 900px) {
   /* Mobile top bar: when space is tight, first collapse the logo subtitle, shrink spacing and padding, and cap the language/theme dropdown widths; the GitHub icon (.github-link) is always kept, never squeezed out or hidden. 手机端顶栏：空间紧张时先收 logo 副标题、缩间距与内边距，语言/主题下拉限宽，GitHub 图标（.github-link）始终保留、不被挤掉或隐藏。 */
   .topbar { gap: 8px; padding: 0 10px; }
@@ -764,11 +791,36 @@ select:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent-s
   .topbar { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
   .resourcebar { overflow-x: auto; padding: 0 12px; }
 }
-@media (max-width: 560px) {
-  body { font-size: 14px; }
+@media (max-width: 640px) {
+  /* Phones (v2.36.0: the old 560px tier merged here). 手机档（v2.36.0：
+     原 560px 档并进这里）。 */
   .topbar { height: 52px; }
+  /* Narrow top bar: keep the version tag visible (user asked 2026-12-06),
+     so shrink the gaps, icon buttons, logo and logout button instead to
+     make room; the selects already move into the settings menu via app.js.
+     窄屏顶栏：版本号留着（用户 2026-12-06 要求），改收间距、图标按钮、
+     logo 与退出按钮来腾地方；两个下拉已由 app.js 移进设置菜单。 */
+  .topbar { gap: 4px; }
+  .topbar .icon-btn { width: 30px; height: 30px; }
+  .topbar .icon-btn svg { width: 15px; height: 15px; }
+  .topbar .logo { gap: 6px; }
+  .topbar .logo-mark { width: 26px; height: 26px; font-size: 16px; }
+  .topbar .logo-version { font-size: 10px; }
+  .topbar #logout-btn { padding: 4px 8px; min-height: 30px; }
   body.has-topbar { padding-top: 52px; }
-  .resourcebar { top: 52px; height: 42px; }
+  .resourcebar { top: 52px; min-height: 42px; overflow-x: visible; }
+  /* Narrow resource bar: gauges + refresh + username wrap to a second line
+     instead of hiding the network speeds or scrolling sideways; the global
+     refresh button stays compact and the username stays visible. 窄屏资源
+     栏：仪表盘 + 刷新 + 用户名换到第二行，不藏网速、不横向滚动；全局刷
+     新按钮收小、用户名保留。 */
+  .res-stats { gap: 8px; }
+  #global-refresh-btn { min-height: 30px; padding: 4px 8px; font-size: 12px; flex-shrink: 0; }
+  .res-user { flex-shrink: 0; }
+  /* Narrow page heads: cap the profile/region dropdown widths so the
+     refresh button is not pushed off the right edge. 窄屏页头：账号/区域
+     下拉限宽，刷新按钮不被挤出右边缘。 */
+  .page-head select { max-width: 150px; }
   .shell { min-height: calc(100dvh - 94px); }
   .content { padding: 12px 10px 28px; }
   .page-head { margin-bottom: 12px; }
@@ -781,6 +833,47 @@ select:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent-s
   .row-actions { gap: 5px; }
   .row-actions .btn { min-height: 36px; padding: 5px 9px; }
   input, select, textarea { max-width: 100%; }
+  /* Narrow forms and modals: stack full-width, submit button full width,
+     modal footer buttons wrap. 窄屏表单与弹窗：全宽堆叠，提交按钮满宽，
+     弹窗底部按钮换行。 */
+  .submit-row .btn { width: 100%; padding: 10px 16px; }
+  .modal-overlay { padding: 10px; }
+  .modal-box { max-width: 100%; }
+  .modal-foot { flex-wrap: wrap; }
+  .modal-foot .btn { flex: 1 1 120px; }
+  /* Narrow tables: keep a minimum width and scroll inside .table-wrap
+     instead of stretching the page. 窄屏表格：定个最小宽、由 .table-wrap
+     横向滚动，不把页面撑宽。 */
+  .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table.data { min-width: 560px; }
+  /* IAM create row: stack the fields full width on phones. IAM 新建行：
+     手机上字段全宽堆叠。 */
+  .iam-create-row { display: grid !important; grid-template-columns: 1fr; gap: 10px !important; }
+  .iam-create-row label, .iam-create-row input { width: 100% !important; min-width: 0; }
+  .iam-create-row .btn { width: 100%; justify-content: center; }
+  #iam-users table { min-width: 620px; }
+  /* One-time IAM credentials card: tighter padding, copy buttons two
+     across. IAM 一次性凭据卡片：内边距收紧，复制按钮两列排。 */
+  #iam-once:not([hidden]) { padding: 10px; border-radius: 15px; }
+  .iam-secret-item { padding: 10px; border-radius: 12px; }
+  .iam-secret-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .iam-secret-actions .btn { width: 100%; min-width: 0; padding: 9px 8px; font-size: 13px; }
+}
+@media (max-width: 480px) {
+  /* Smallest phones: the most compact top bar / resource bar; nothing is
+     hidden — gaps and buttons shrink instead, and instance actions drop to
+     two columns for bigger touch targets. 小屏手机：顶栏/资源栏最紧凑
+     档；什么都不藏，靠收间距与按钮腾地方，实例操作按钮改两列、更好点。 */
+  .topbar { gap: 3px; padding: 0 8px; }
+  .topbar .logo-text { font-size: 16px; }
+  .topbar .logo-mark { width: 24px; height: 24px; font-size: 15px; }
+  .topbar .icon-btn { width: 28px; height: 28px; }
+  .topbar .icon-btn svg { width: 14px; height: 14px; }
+  .topbar #logout-btn { padding: 4px 6px; }
+  .resourcebar { gap: 8px; padding: 0 8px; }
+  .res-stats { gap: 6px; }
+  .content { padding: 10px 8px 24px; }
+  .instance-actions { grid-template-columns: repeat(2, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
@@ -788,7 +881,6 @@ select:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent-s
 
 .iam-create-row label { display: flex; flex-direction: column; gap: 5px; min-width: 140px; }
 .iam-create-row input { min-height: 40px; padding: 8px 11px; border: 1px solid var(--border); background: var(--input-bg); }
-@media (max-width: 560px) { .iam-create-row { display: grid !important; grid-template-columns: 1fr; gap: 10px !important; } .iam-create-row label, .iam-create-row input { width: 100% !important; min-width: 0; } .iam-create-row .btn { width: 100%; justify-content: center; } #iam-users table { min-width: 620px; } }
 
 /* IAM user management: responsive cards instead of a squeezed wide table. */
 .iam-user-list { display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 14px; }
@@ -828,9 +920,15 @@ select:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent-s
 .iam-secret-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .iam-secret-actions .btn { min-height: 42px; border-radius: 12px; }
 .iam-secret-hide { justify-self: start; min-height: 40px; border-radius: 12px; }
-@media (max-width: 640px) {
-  #iam-once:not([hidden]) { padding: 10px; border-radius: 15px; }
-  .iam-secret-item { padding: 10px; border-radius: 12px; }
-  .iam-secret-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .iam-secret-actions .btn { width: 100%; min-width: 0; padding: 9px 8px; font-size: 13px; }
-}
+/* (The 640px rules for #iam-once live in the 640px tier above, with the
+   other phone rules. #iam-once 的 640px 规则已并进上面 640px 档。) */
+
+/* Rescue page: shrink tutorial fragment (static HTML, zh/en). 救机页缩容教程片段（静态 HTML，中英两版）。 */
+.shrink-tutorial { line-height: 1.7; font-size: 14px; }
+.shrink-tutorial h1 { font-size: 18px; margin: 0 0 12px; }
+.shrink-tutorial h2 { font-size: 16px; margin: 20px 0 8px; }
+.shrink-tutorial h3 { font-size: 14.5px; margin: 16px 0 6px; }
+.shrink-tutorial blockquote { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--border); color: var(--text-muted); }
+.shrink-tutorial pre { overflow-x: auto; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-hover); font-size: 12.5px; line-height: 1.6; }
+.shrink-tutorial code { overflow-wrap: anywhere; }
+.shrink-tutorial hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }

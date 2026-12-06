@@ -112,14 +112,14 @@
     });
     MBot.api("/api/gfw/toggle", {
       method: "POST",
-      body: JSON.stringify({
+      body: {
         instance_id: instanceId,
         enabled: enable,
         profile: currentProfile,
         region: currentRegion,
         name: inst ? inst["display-name"] : "",
         ip: inst ? inst["public-ip"] : ""
-      })
+      }
     }).then(function () {
       MBot.toast(enable ? t("gfw.monitor_enabled") : t("gfw.monitor_disabled"), "success");
       loadAll(true);
@@ -163,7 +163,7 @@
       }
       MBot.api("/api/gfw/key", {
         method: "POST",
-        body: JSON.stringify({ key: key })
+        body: { key: key }
       }).then(function (res) {
         input.value = "";
         MBot.toast(t("gfw.key_saved", { key: res.key_masked }), "success");

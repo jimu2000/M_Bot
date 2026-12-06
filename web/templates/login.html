@@ -16,6 +16,10 @@
 {# Matomo stats (self-hosted): only loaded when MBOT_MATOMO_URL and MBOT_MATOMO_SITE_ID are both configured. Matomo 统计（自建）：MBOT_MATOMO_URL 与 MBOT_MATOMO_SITE_ID 都配了才加载。 #}
 <script src="/static/js/matomo-loader.js?v={{ app_version }}" data-matomo-url="{{ matomo_url }}" data-matomo-site-id="{{ matomo_site_id }}"></script>
 {% endif %}
+{% if minilytics_site_id %}
+{# Minilytics stats (self-hosted on Cloudflare Workers): only loaded when MBOT_MINILYTICS_SITE_ID is configured. Minilytics 统计（自建 Cloudflare Workers）：MBOT_MINILYTICS_SITE_ID 配了才加载。 #}
+<script defer data-website-id="{{ minilytics_site_id }}" src="https://iooc.eu.org/js/script.js"></script>
+{% endif %}
 </head>
 <body>
 <div class="login-page">

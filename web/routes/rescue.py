@@ -23,8 +23,10 @@ Netboot 向导 / 控制台连接管理。
 必须定义在 /{volume_id} / /{instance_id} 参数路由之前。
 """
 
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+import json
+
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ValidationError
 
 from oci.boot_backup import get_boot_volume_backup
 from oci.client import OCIError
@@ -49,6 +51,7 @@ from oci.rescue import (
 from oci.rescue import (
     list_consoles as rescue_list_consoles,
 )
+from oci.sftp_rescue import start_sftp_rescue
 from web import config
 from web.deps import (
     error_response,
@@ -123,6 +126,13 @@ class CreateConsoleBody(BaseModel):
     instance_id: str
     ssh_public_key_file: str = None
     confirm: bool = False
+
+
+class SftpStartBody(BaseModel):
+    """一键启动 SFTP 下载启动文件请求体。"""
+
+    instance_id: str = None
+    arch: str = None
 
 
 @router.get("/api/rescue/preflight")
@@ -346,6 +356,56 @@ def netboot_guide_endpoint(instance_id: str = Query(default=None),
     return {"ok": True,
             **netboot_guide(instance_id, region=region,
                             tftp_server=tftp_server)}
+
+
+@router.post("/api/rescue/sftp-start")
+async def sftp_start_endpoint(request: Request,
+                              profile: str = Query(default=None),
+                              region: str = Query(default=None),
+                              username: str = Depends(get_current_user)):
+    """一键启动 SFTP 下载启动文件：把 netboot 启动文件备到 .121 的
+    /root/sftp-rescue，确认 SFTP 可用，并检查系统层 + OCI 层防火墙
+    是否放行 14422/tcp，返回 SFTP 地址与文件清单。
+
+    body 可含 instance_id（待救实例，按形状识别用哪个文件；没给备两个）
+    与 arch（直接指定架构，优先于形状识别）。
+    关闭 SFTP 待以后加（本次不做）。
+
+    v2.37.1：body 在这里手动解析，不再用 Pydantic 直接接 body
+    参数——v2.37.0 的 rescue.js 把 body 预先 JSON.stringify 后
+    又经 MBot.api 再 stringify 一次，服务端收到的是 JSON 字符串
+    而不是对象，Pydantic 在 handler 执行前就以 422 拒收（“Input
+    should be a valid dictionary or object”），按钮永远点不通。
+    这里把双重编码的 JSON 字符串再解一层，空体当 {} 处理；真正
+    不是对象的 body 仍报 422。前端（rescue.js 不再预先 stringify、
+    app.js 的 api() 不再重复编码）与后端两边都修了。
+    """
+    try:
+        raw = await request.body()
+        parsed = json.loads(raw) if raw.strip() else {}
+        if isinstance(parsed, str):
+            parsed = json.loads(parsed) if parsed.strip() else {}
+        if not isinstance(parsed, dict):
+            return error_response("请求参数错误：body 须为对象",
+                                  status_code=422)
+        body = SftpStartBody(**parsed)
+    except (json.JSONDecodeError, ValidationError) as exc:
+        return error_response(f"请求参数错误：body: {exc}",
+                              status_code=422)
+    try:
+        cli, compartment_id = resolve_profile(profile, region)
+        result = start_sftp_rescue(
+            cli, compartment_id,
+            instance_id=body.instance_id,
+            arch=body.arch,
+            region=region)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    except OCIError as exc:
+        return oci_error_response(exc)
+    except Exception as exc:  # noqa: BLE001 - 其余异常转 502，不暴露原文细节
+        return error_response(f"SFTP 启动失败：{exc}", status_code=502)
+    return {"ok": True, **result}
 
 
 @router.get("/api/rescue/console")

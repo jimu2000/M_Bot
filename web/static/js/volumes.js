@@ -15,6 +15,17 @@
   var vpusTarget = null;
   var restoreTarget = null;
   var deleteBackupTarget = null;
+  // Shrink state: the old volume row (with its mounted instance), the
+  // armed plan returned by the read-only plan endpoint (null until step 1
+  // fetches it), the dropdown lookup tables, and the task poll timer.
+  // 缩容状态：旧盘行（含挂载实例）、已确认的方案（第一步拉取只读方案
+  // 前为 null）、下拉查找表与任务轮询定时器。
+  var shrinkTarget = null;
+  var shrinkPlan = null;
+  var shrinkHelpers = [];
+  var shrinkNewVolumes = [];
+  var shrinkBackups = [];
+  var shrinkPollTimer = null;
   var selectedBackups = {};  // Multi-select delete: selected backup id -> true. 多选删除：已选备份 id -> true。
   var backupPaid = false;  // Whether the current account is paid (backups are not capped at 5). 当前账号是否付费（备份不限 5 个）。
 
@@ -65,6 +76,13 @@
           '<button type="button" class="btn btn-sm" data-act="resize">' + t("volumes.act_resize") + "</button>" +
           '<button type="button" class="btn btn-sm" data-act="vpus">' + t("volumes.act_vpus") + "</button>" +
           '<button type="button" class="btn btn-sm" data-act="backup">' + t("volumes.act_backup") + "</button>" +
+          // Shrink only makes sense for a volume mounted on an instance
+          // (the instance is the shrink target; orphan volumes have no
+          // instance to shrink). 只给挂载了实例的盘加缩容（缩容目标就是
+          // 该实例；孤儿盘没有实例可缩）。
+          (v.instance_id
+            ? '<button type="button" class="btn btn-sm" data-act="shrink">' + t("volumes.act_shrink") + "</button>"
+            : "") +
           '<button type="button" class="btn btn-sm btn-danger" data-act="delete">' + t("volumes.act_delete") + "</button>" +
         "</div></td>";
     return (
@@ -309,6 +327,353 @@
     return backups.find(function (b) { return String(b.backupId || b.id) === id; });
   }
 
+  /* ---------- 引导卷缩容（两步确认） ---------- */
+  // Step 1 (arm): fill the form and open the modal; the only request
+  // this step sends is the read-only plan fetch, and only after the user
+  // clicks "Next". Step 2 shows the exact plan; only the second,
+  // distinct confirm button submits the shrink. Cancel / back / close
+  // resets the armed state (plan discarded, polling stopped).
+  // 第一步（确认）：填表并打开弹窗；这一步唯一可能发的请求是点“下一步”
+  // 后的只读方案查询。第二步展示确切方案，只有第二个独立的确认按钮
+  // 才提交缩容。取消 / 返回 / 关闭都重置已确认状态（方案作废、轮询停止）。
+  function showShrinkStep(name) {
+    document.getElementById("shrink-step-form").hidden = name !== "form";
+    document.getElementById("shrink-step-plan").hidden = name !== "plan";
+    document.getElementById("shrink-step-progress").hidden = name !== "progress";
+  }
+
+  function resetShrinkState() {
+    if (shrinkPollTimer) { clearTimeout(shrinkPollTimer); shrinkPollTimer = null; }
+    shrinkPlan = null;
+    document.getElementById("shrink-plan-body").innerHTML = "";
+    document.getElementById("shrink-task-logs").textContent = "";
+    document.getElementById("shrink-task-result").textContent = "";
+    document.getElementById("shrink-task-id").textContent = "";
+    showShrinkStep("form");
+  }
+
+  function shrinkHelperName(id) {
+    for (var i = 0; i < shrinkHelpers.length; i++) {
+      if (shrinkHelpers[i].id === id) return shrinkHelpers[i].name;
+    }
+    return id;
+  }
+
+  function shrinkFormValues() {
+    var newVolSel = document.getElementById("shrink-new-volume");
+    var newVolumeId = newVolSel.value;
+    var newVolume = null;
+    if (newVolumeId === "__custom__") {
+      newVolumeId = document.getElementById("shrink-new-volume-ocid").value.trim();
+    } else {
+      for (var i = 0; i < shrinkNewVolumes.length; i++) {
+        if (shrinkNewVolumes[i].id === newVolumeId) newVolume = shrinkNewVolumes[i];
+      }
+    }
+    var backupId = document.getElementById("shrink-backup").value;
+    var backup = null;
+    for (var j = 0; j < shrinkBackups.length; j++) {
+      if (shrinkBackups[j].id === backupId) backup = shrinkBackups[j];
+    }
+    return {
+      target_size_gb: parseInt(document.getElementById("shrink-target-size").value, 10),
+      helper_instance_id: document.getElementById("shrink-helper").value,
+      new_boot_volume_id: newVolumeId,
+      new_volume: newVolume,
+      backup_id: backupId,
+      backup: backup,
+      delete_old_volume: !!document.getElementById("shrink-delete-old").checked,
+      // delete_backup only takes effect when the old volume is also
+      // deleted (the backend deletes the backup only after the old
+      // volume is deleted, as its ordering anchor); the checkbox is
+      // disabled when delete-old is unchecked, this is a second guard.
+      // 删备份只在同时删旧盘时生效（后端以删旧盘为顺序锚点，删完旧盘
+      // 才删备份）；删旧盘取消勾选时删备份复选框会被禁用，这里是第二道防线。
+      delete_backup: !!document.getElementById("shrink-delete-backup").checked &&
+        !!document.getElementById("shrink-delete-old").checked,
+    };
+  }
+
+  function openShrinkForm(vol) {
+    resetShrinkState();
+    shrinkTarget = vol;
+    document.getElementById("shrink-intro").textContent = t("volumes.shrink_intro", {
+      instance: vol.instance_name || vol.instance_id,
+      volume: vol.name,
+      size: vol.size,
+    });
+    document.getElementById("shrink-target-size").value =
+      Math.max(1, Math.min(47, (vol.size || 48) - 1));
+    document.getElementById("shrink-delete-old").checked = true;
+    document.getElementById("shrink-delete-backup").checked = false;
+    document.getElementById("shrink-delete-backup").disabled = false;
+    var ocidInput = document.getElementById("shrink-new-volume-ocid");
+    ocidInput.hidden = true;
+    ocidInput.value = "";
+    var helperSel = document.getElementById("shrink-helper");
+    var newVolSel = document.getElementById("shrink-new-volume");
+    var backupSel = document.getElementById("shrink-backup");
+    helperSel.innerHTML = "";
+    newVolSel.innerHTML = "";
+    backupSel.innerHTML = "";
+    MBot.openModal("shrink-modal");
+    // New volume dropdown: AVAILABLE unattached boot volumes (from the
+    // already-loaded volume + orphan lists), plus a "paste OCID" entry.
+    // 新盘下拉：已加载的卷 + 孤儿盘里 AVAILABLE 且未挂载的盘，再加一个
+    // “粘贴 OCID”项。
+    shrinkNewVolumes = volumes.concat(orphans).map(norm).filter(function (v) {
+      return (v.state || "").toUpperCase() === "AVAILABLE" && !v.instance_id;
+    });
+    if (shrinkNewVolumes.length === 0) {
+      newVolSel.innerHTML = '<option value="">' + MBot.escapeHtml(t("volumes.shrink_new_volume_none")) + "</option>";
+    } else {
+      newVolSel.innerHTML = shrinkNewVolumes.map(function (v) {
+        return '<option value="' + MBot.escapeHtml(v.id) + '">' +
+          MBot.escapeHtml(v.name) + " (" + MBot.escapeHtml(v.size) + " GB)</option>";
+      }).join("") + '<option value="__custom__">' + MBot.escapeHtml(t("volumes.shrink_new_volume_custom")) + "</option>";
+    }
+    // Backup dropdown: AVAILABLE backups of this old volume.
+    // 备份下拉：该旧盘的 AVAILABLE 备份。
+    shrinkBackups = backups.map(normBackup).filter(function (b) {
+      return b.boot_volume_id === vol.id && (b.state || "").toUpperCase() === "AVAILABLE";
+    });
+    if (shrinkBackups.length === 0) {
+      backupSel.innerHTML = '<option value="">' + MBot.escapeHtml(t("volumes.shrink_backup_none")) + "</option>";
+    } else {
+      backupSel.innerHTML = shrinkBackups.map(function (b) {
+        return '<option value="' + MBot.escapeHtml(b.id) + '">' +
+          MBot.escapeHtml(b.name) + " (" + MBot.escapeHtml(b.size) + " GB)</option>";
+      }).join("");
+    }
+    // Helpers load async (RUNNING instances except the target itself);
+    // the form stays usable while they load, and "Next" validates that
+    // one is picked. 辅助实例异步拉（运行中、除目标本身）；加载期间
+    // 表单仍可用，点“下一步”时校验已选。
+    MBot.cachedApi("inst:shrink-helper:" + (currentProfile || "DEFAULT") + ":" + (currentRegion || ""),
+      MBot.withProfile("/api/instances", currentProfile, currentRegion))
+      .then(function (data) {
+        if (!shrinkTarget || shrinkTarget.id !== vol.id) return;
+        shrinkHelpers = (data.instances || []).filter(function (inst) {
+          var state = (inst.state || inst["lifecycle-state"] || "").toUpperCase();
+          return state === "RUNNING" && inst.id !== vol.instance_id;
+        }).map(function (inst) {
+          return { id: inst.id, name: inst.name || inst["display-name"] || inst.id };
+        });
+        if (shrinkHelpers.length === 0) {
+          helperSel.innerHTML = '<option value="">' + MBot.escapeHtml(t("volumes.shrink_helper_none")) + "</option>";
+        } else {
+          helperSel.innerHTML = shrinkHelpers.map(function (h) {
+            return '<option value="' + MBot.escapeHtml(h.id) + '">' + MBot.escapeHtml(h.name) + "</option>";
+          }).join("");
+        }
+      })
+      .catch(function () {
+        if (!shrinkTarget || shrinkTarget.id !== vol.id) return;
+        helperSel.innerHTML = '<option value="">' + MBot.escapeHtml(t("volumes.shrink_helper_none")) + "</option>";
+      });
+  }
+
+  function shrinkPlanRow(label, valueHtml) {
+    return '<p><span style="color: var(--text-muted);">' + MBot.escapeHtml(label) + "：</span> " + valueHtml + "</p>";
+  }
+
+  function renderShrinkPlan(plan) {
+    var esc = MBot.escapeHtml;
+    var html = "";
+    html += shrinkPlanRow(t("volumes.shrink_plan_instance"),
+      "<b>" + esc(plan.instance_name) + "</b>" +
+      (plan.instance_state ? " (" + esc(plan.instance_state) + ")" : ""));
+    html += shrinkPlanRow(t("volumes.shrink_plan_size"),
+      "<b>" + esc(plan.old_size_gb) + " GB → " + esc(plan.new_size_gb) + " GB</b>");
+    html += shrinkPlanRow(t("volumes.shrink_plan_helper"), esc(plan.helper_name));
+    html += shrinkPlanRow(t("volumes.shrink_plan_backup"),
+      "<b>" + esc(plan.backup_name) + "</b>" +
+      (plan.backup_size_gb != null
+        ? " (" + esc(plan.backup_size_gb) + " GB" +
+          (plan.backup_state ? "，" + esc(plan.backup_state) : "") + ")"
+        : (plan.backup_state ? " (" + esc(plan.backup_state) + ")" : "")));
+    html += shrinkPlanRow(t("volumes.shrink_plan_delete_old"),
+      esc(plan.delete_old_volume
+        ? t("volumes.shrink_plan_delete_old_yes")
+        : t("volumes.shrink_plan_delete_old_no")));
+    html += shrinkPlanRow(t("volumes.shrink_plan_delete_backup"),
+      esc(plan.delete_backup
+        ? t("volumes.shrink_plan_delete_backup_yes")
+        : t("volumes.shrink_plan_delete_backup_no")));
+    if (plan.singapore_total_after_gb != null) {
+      html += shrinkPlanRow(t("volumes.shrink_plan_total_after"),
+        "<b>" + esc(plan.singapore_total_after_gb) + " GB</b>");
+    }
+    if (plan.backup_note) {
+      html += '<p class="hint">' + esc(plan.backup_note) + "</p>";
+    }
+    // The backend only shrinks STOPPED instances (the plan endpoint
+    // returns the state without blocking); a running instance cannot
+    // be submitted from here. 后端只缩已停止的实例（方案接口只返回
+    // 状态、不拦截）；运行中的实例在这里无法提交。
+    if (!plan.executable) {
+      html += '<p class="danger-text">' + esc(t("volumes.shrink_need_stopped")) + "</p>";
+    }
+    document.getElementById("shrink-plan-body").innerHTML = html;
+    document.getElementById("btn-shrink-confirm").disabled = !plan.executable;
+  }
+
+  // Step 1 -> arm: validate the form, then fetch the read-only plan.
+  // No request that changes anything is sent on this step.
+  // 第一步 -> 确认：校验表单，然后拉取只读方案；这一步不发任何写请求。
+  async function fetchShrinkPlan() {
+    if (!shrinkTarget) return;
+    var v = shrinkFormValues();
+    if (!v.target_size_gb || v.target_size_gb >= shrinkTarget.size) {
+      MBot.toast(t("volumes.shrink_invalid_target", {size: shrinkTarget.size}), "error");
+      return;
+    }
+    if (!v.helper_instance_id) {
+      MBot.toast(t("volumes.shrink_need_helper"), "error");
+      return;
+    }
+    if (!v.new_boot_volume_id) {
+      MBot.toast(t("volumes.shrink_need_new_volume"), "error");
+      return;
+    }
+    if (!v.backup_id) {
+      MBot.toast(t("volumes.shrink_need_backup"), "error");
+      return;
+    }
+    var btn = document.getElementById("btn-shrink-plan");
+    btn.disabled = true;
+    try {
+      var url = MBot.withProfile("/api/instances/" + encodeURIComponent(shrinkTarget.instance_id) + "/shrink-boot-volume/plan", currentProfile, currentRegion);
+      url += (url.indexOf("?") === -1 ? "?" : "&") +
+        "new_boot_volume_id=" + encodeURIComponent(v.new_boot_volume_id) +
+        "&old_boot_volume_id=" + encodeURIComponent(shrinkTarget.id) +
+        "&backup_id=" + encodeURIComponent(v.backup_id) +
+        "&helper_instance_id=" + encodeURIComponent(v.helper_instance_id) +
+        "&target_size_gb=" + encodeURIComponent(v.target_size_gb) +
+        "&delete_old_volume=" + (v.delete_old_volume ? "true" : "false") +
+        "&delete_backup=" + (v.delete_backup ? "true" : "false");
+      var plan = await MBot.api(url);
+      shrinkPlan = {
+        instance_name: plan.instance_name || shrinkTarget.instance_name,
+        instance_state: plan.instance_state || "",
+        old_size_gb: plan.old_size_gb != null ? plan.old_size_gb : shrinkTarget.size,
+        new_size_gb: plan.new_size_gb != null ? plan.new_size_gb : v.target_size_gb,
+        helper_name: plan.helper_name || shrinkHelperName(v.helper_instance_id),
+        backup_name: plan.backup_name || (v.backup && v.backup.name) || v.backup_id,
+        backup_size_gb: plan.backup_size_gb != null ? plan.backup_size_gb : (v.backup && v.backup.size),
+        backup_state: plan.backup_state || (v.backup && v.backup.state) || "",
+        delete_old_volume: plan.delete_old_volume != null ? plan.delete_old_volume : v.delete_old_volume,
+        // delete_backup / delete_old_volume are pure inputs echoed back
+        // by the plan endpoint (it has no independent source for them),
+        // so the form values are the source of truth here.
+        // 删旧盘 / 删备份只是原样回显的输入项（方案接口没有独立来源），
+        // 以表单值为准。
+        delete_backup: v.delete_backup,
+        backup_note: plan.backup_note || "",
+        singapore_total_after_gb: plan.singapore_total_after_gb,
+        // Only a STOPPED instance can be submitted (the backend rejects
+        // anything else); the plan endpoint returns the state without
+        // blocking, so the gate lives here. 只有已停止的实例能提交
+        // （后端会拒绝其他状态）；方案接口只返回状态、不拦截，所以
+        // 这道关卡放在这里。
+        executable: (plan.instance_state || "").toUpperCase() === "STOPPED",
+        values: v,
+      };
+      renderShrinkPlan(shrinkPlan);
+      showShrinkStep("plan");
+    } catch (err) {
+      MBot.toast(t("volumes.shrink_plan_failed", {error: err.message}), "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // Step 2 -> execute: the second, distinct confirm button submits the
+  // shrink with confirm=true, then polls the task for live progress.
+  // 第二步 -> 执行：第二个独立的确认按钮带 confirm=true 提交缩容，
+  // 然后轮询任务看实时进度。
+  async function submitShrink() {
+    if (!shrinkTarget || !shrinkPlan) return;
+    // Re-check here too (the confirm button is disabled for a running
+    // instance, but never trust the button state alone).
+    // 这里再拦一次（运行中实例的确认按钮已禁用，但不能只信按钮状态）。
+    if (!shrinkPlan.executable) return;
+    var v = shrinkPlan.values;
+    var btn = document.getElementById("btn-shrink-confirm");
+    btn.disabled = true;
+    try {
+      var res = await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(shrinkTarget.instance_id) + "/shrink-boot-volume", currentProfile, currentRegion), {
+        method: "POST",
+        body: {
+          new_boot_volume_id: v.new_boot_volume_id,
+          old_boot_volume_id: shrinkTarget.id,
+          backup_id: v.backup_id,
+          helper_instance_id: v.helper_instance_id,
+          target_size_gb: v.target_size_gb,
+          delete_old_volume: v.delete_old_volume,
+          delete_backup: v.delete_backup,
+          confirm: true,
+        },
+      });
+      var taskId = res.task_id || res.taskId;
+      document.getElementById("shrink-task-id").textContent = taskId || "";
+      document.getElementById("shrink-task-logs").textContent = t("volumes.shrink_task_logs_loading");
+      document.getElementById("shrink-task-result").textContent = "";
+      showShrinkStep("progress");
+      MBot.toast(t("volumes.shrink_started", {id: taskId || ""}), "success");
+      if (taskId) pollShrinkTask(taskId);
+    } catch (err) {
+      if (err.status === 409) {
+        MBot.toast(t("volumes.shrink_already_running"), "error");
+      } else {
+        MBot.toast(t("volumes.shrink_failed", {error: err.message}), "error");
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function shrinkTaskLogsText(task) {
+    var logs = task.logs || task.log_lines || [];
+    if (typeof logs === "string") return logs;
+    if (Array.isArray(logs) && logs.length) {
+      return logs.map(function (line) {
+        return typeof line === "string" ? line : JSON.stringify(line);
+      }).join("\n");
+    }
+    return task.message || "";
+  }
+
+  async function pollShrinkTask(taskId) {
+    if (!shrinkTarget) return; // Modal was reset/closed; stop polling. 弹窗已重置/关闭，停止轮询。
+    try {
+      var data = await MBot.api("/api/tasks/" + encodeURIComponent(taskId));
+      var task = data.task || data;
+      if (!shrinkTarget) return;
+      var text = shrinkTaskLogsText(task);
+      if (text) document.getElementById("shrink-task-logs").textContent = text;
+      var status = (task.status || "").toLowerCase();
+      if (status === "done" || status === "failed" || status === "cancelled" || status === "error") {
+        if (status === "done") {
+          document.getElementById("shrink-task-result").textContent = t("volumes.shrink_task_done");
+          MBot.toast(t("volumes.shrink_task_done"), "success");
+          MBot.cacheClear("vol:");
+          loadAll();
+        } else {
+          document.getElementById("shrink-task-result").textContent = t("volumes.shrink_task_failed");
+          MBot.toast(t("volumes.shrink_task_failed"), "error");
+        }
+        return;
+      }
+      shrinkPollTimer = setTimeout(function () { pollShrinkTask(taskId); }, 3000);
+    } catch (err) {
+      if (!shrinkTarget) return;
+      document.getElementById("shrink-task-result").textContent =
+        t("volumes.shrink_task_poll_failed", {error: err.message});
+      shrinkPollTimer = setTimeout(function () { pollShrinkTask(taskId); }, 5000);
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     // Fill the profile dropdown first (restoring the last choice), then the region dropdown (only for multi-region accounts), then load the list for the current account + region; when the profiles API fails, still load with the default account so the page is never blank. 先填 profile 下拉（恢复上次选择），再填区域下拉（多区账号才显示），最后按当前账号 + 区域加载列表；profiles 接口失败时仍按默认账号加载，不让页面空白。
     var profileSelect = document.getElementById("profile-select");
@@ -389,6 +754,11 @@
               if (created) loadBackups(true);
             });
           });
+        } else if (act === "shrink") {
+          // Open the shrink form (step 1 of the two-step confirmation);
+          // nothing is submitted yet. 打开缩容表单（两步确认的第一步），
+          // 此时不提交任何请求。
+          openShrinkForm(norm(vol));
         } else if (act === "delete") {
           deleteTarget = norm(vol);
           document.getElementById("delete-volume-name").textContent = deleteTarget.name;
@@ -594,6 +964,52 @@
       } catch (err) {
         MBot.toast(t("volumes.delete_failed", {error: err.message}), "error");
       }
+    });
+
+    // Shrink (two-step): step 1 fetches the read-only plan, step 2
+    // submits; back discards the armed plan. Picking a new volume fills
+    // the target size with that volume's size; "Other" reveals the OCID
+    // input. 缩容（两步）：第一步拉只读方案，第二步提交；返回时已确认的
+    // 方案作废。选新盘时目标大小自动填新盘大小；选“其他”时显示 OCID 输入框。
+    document.getElementById("btn-shrink-plan").addEventListener("click", fetchShrinkPlan);
+    document.getElementById("btn-shrink-confirm").addEventListener("click", submitShrink);
+    document.getElementById("btn-shrink-back").addEventListener("click", function () {
+      shrinkPlan = null;
+      showShrinkStep("form");
+    });
+    document.getElementById("shrink-new-volume").addEventListener("change", function (e) {
+      var val = e.target.value;
+      var ocidInput = document.getElementById("shrink-new-volume-ocid");
+      ocidInput.hidden = val !== "__custom__";
+      if (val !== "__custom__") {
+        for (var i = 0; i < shrinkNewVolumes.length; i++) {
+          if (shrinkNewVolumes[i].id === val && shrinkNewVolumes[i].size != null) {
+            document.getElementById("shrink-target-size").value = shrinkNewVolumes[i].size;
+          }
+        }
+      }
+    });
+    // The backend only deletes the backup after the old volume is
+    // deleted (its ordering anchor), so unchecking delete-old disables
+    // and unchecks delete-backup. 后端只在删完旧盘后才删备份（以删
+    // 旧盘为顺序锚点），所以取消删旧盘时禁用并取消删备份。
+    document.getElementById("shrink-delete-old").addEventListener("change", function (e) {
+      var delBackup = document.getElementById("shrink-delete-backup");
+      delBackup.disabled = !e.target.checked;
+      if (!e.target.checked) delBackup.checked = false;
+    });
+    // Cancel / close / overlay-click / Escape resets the armed state:
+    // the plan is discarded and polling stops, so reopening starts over.
+    // 取消 / 关闭 / 点遮罩 / Esc 都重置已确认状态：方案作废、轮询停止，
+    // 下次打开重新开始。
+    document.getElementById("shrink-modal").addEventListener("click", function (e) {
+      if (e.target === document.getElementById("shrink-modal")) resetShrinkState();
+    });
+    document.querySelectorAll("#shrink-modal [data-close-modal]").forEach(function (btn) {
+      btn.addEventListener("click", resetShrinkState);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !document.getElementById("shrink-modal").hidden) resetShrinkState();
     });
   });
 })();

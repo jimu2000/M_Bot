@@ -22,8 +22,9 @@ ssh_keys_file 是可选项：为空时 Grabber 不传 --ssh-authorized-keys-file
 
 镜像解析：前端创建表单下拉传的是架构占位符
 （ocid1.image.oc1..xxxxxxxx-aarch64 / -x86），resolve_image_id()
-按 web/config.py 的 IMAGE_IDS 表解析成真实镜像 OCID；部署时必须
-把 IMAGE_IDS 填成真实值，否则创建会报 400 提示配置镜像。
+先看 config.IMAGE_IDS 表里有没有所选区域的镜像，没有时按区域
+现查（oci/images.py，v2.37.0）；部署时必须把 IMAGE_IDS 填成真实值，
+否则创建会报 400 提示配置镜像。
 """
 
 import os
@@ -33,6 +34,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from oci.client import OCIError
+from oci.images import resolve_region_image_id
 from oci.instance import get_image_arch
 from oci.quota import can_launch, check_a1_single_instance_cap
 from tgbot import config as bot_config
@@ -54,8 +56,8 @@ from web.deps import (
     resolve_profile,
     require_privileged_profile,
 )
-from web.tasks import (PLAN_DEFAULTS, TASKS, start_grab_task,
-                       validate_image_region)
+from web.tasks import (PLAN_DEFAULTS, TASKS, image_region,
+                       start_grab_task, validate_image_region)
 
 router = APIRouter()
 
@@ -153,16 +155,54 @@ def check_image_shape_match(shape, image_arch):
         f"{_ARCH_SHAPE[image_arch]}。")
 
 
-def resolve_image_id(image_id):
+def resolve_image_id(image_id, region=None, cli=None,
+                     compartment_id=None):
     """把前端传来的镜像值解析成真实镜像 OCID。
 
-    - 架构占位符（如 ocid1.image.oc1..xxxxxxxx-aarch64）：按
-      config.IMAGE_IDS 查表；表里仍是占位符时抛 ValueError 提示配置。
-    - 其他值（部署时直接传的真实 OCID）：原样返回。
+    - 架构占位符（如 ocid1.image.oc1..xxxxxxxx-aarch64）：v2.37.0
+      起区域感知。region 没传时保持旧行为（查 config.IMAGE_IDS）；
+      传了 region 时：
+        * 表里已有同区域的真实镜像：直接用它（不调 OCI）；
+        * 表里的镜像是另一区的真实 OCID（本次 bug 的场景：表里只有
+          新加坡镜像，却要在圣何塞建机）：按所选区域走
+          oci/images.py 的 resolve_region_image_id() 现查该区域
+          镜像，绝不把新加坡镜像拿去圣何塞建；
+        * 表里未配置（占位符）且 cli 可用时：同样现查该区域镜像，
+          查不到时抛错（文案保留 IMAGE_IDS 关键字）；
+        * cli 不可用（测试替身等）时：保持旧行为（返回表值或旧报错），
+          下游的 validate_image_region 再拦跨区镜像。
+    - 其他值（部署时直接传的真实 OCID）：原样返回，下游
+      validate_image_region 校验区域。
     """
     for suffix, arch in _IMAGE_PLACEHOLDER_SUFFIX.items():
         if image_id.endswith(suffix):
-            real_id = config.IMAGE_IDS.get(arch, "")
+            table_id = config.IMAGE_IDS.get(arch, "")
+            if region:
+                wanted = region.lower()
+                table_region = image_region(table_id)
+                if table_region == wanted:
+                    return table_id
+                usable_cli = (cli is not None and compartment_id
+                              and callable(
+                                  getattr(cli, "sdk_list_images", None)))
+                if table_region is not None and table_region != wanted:
+                    # 表里是另一区的真实镜像：现查所选区域的镜像。
+                    if usable_cli:
+                        return resolve_region_image_id(
+                            cli, compartment_id, wanted, arch,
+                            fallback_image_id=table_id)
+                    return table_id
+                if (not table_id or "xxxxxxxx" in table_id) \
+                        and usable_cli:
+                    # 表里未配置：现查所选区域的镜像。
+                    try:
+                        return resolve_region_image_id(
+                            cli, compartment_id, wanted, arch)
+                    except ValueError as exc:
+                        raise ValueError(
+                            f"{exc}请在 web/config.py 的 IMAGE_IDS 里"
+                            "填入真实值后再创建。") from exc
+            real_id = table_id
             if not real_id or "xxxxxxxx" in real_id:
                 raise ValueError(
                     f"未配置 {arch} 架构的真实镜像 OCID：请在 "
@@ -218,6 +258,9 @@ class CreateBody(BaseModel):
     # DD 重装：开时 user-data 是 DD 命令脚本（Debian 13），user_data
     # 原文改作 DD 完成后的初始化脚本（经 SSH 执行，不进 user-data）。
     dd: bool = False
+    # DD 后是否安装 VPS 安全加固脚本（v2.35.0 开关，默认装）：
+    # 关时 DD 完成后只跑用户自己的初始化脚本，不传、不跑 dd_security.sh。
+    install_security: bool = True
 
 
 def _notify_chat_id():
@@ -230,15 +273,47 @@ def _notify_chat_id():
 
 def _ad_region(availability_domain):
     """从可用域字符串里解析区域代码（如 wgwP:AP-SINGAPORE-1-AD-1 ->
-    ap-singapore-1）；格式不对时返回 None（调用方不过滤）。"""
-    parts = availability_domain.split(":")
-    if len(parts) < 2:
+    ap-singapore-1）；格式不对时返回 None（调用方不过滤）。
+    v2.37.1：不带租户前缀的 US-SANJOSE-1-AD-1 也能解析（以前
+    split(":") 要求至少两段，裸可用域返回 None，一致性校验直接
+    放行，任务里 OCI 才报 CannotParseRequest）。"""
+    if not availability_domain:
         return None
-    middle = parts[1]
+    middle = availability_domain.split(":")[-1]
     idx = middle.rfind("-AD-")
     if idx <= 0:
         return None
     return middle[:idx].lower()
+
+
+def _normalize_availability_domain(availability_domain, profile, region):
+    """可用域补全租户前缀：OCI 的可用域名是 <前缀>:<区域>-AD-<N>
+    形式（如 amiO:US-SANJOSE-1-AD-1），不带前缀的
+    US-SANJOSE-1-AD-1 不是合法可用域，launch 会报
+    CannotParseRequest（v2.37.0 面板实测：表单手填了不带前缀的
+    可用域，一致性校验因 _ad_region 返回 None 而放行，任务里
+    OCI 报 CannotParseRequest，任务日志却只剩“OCI 调用失败”）。
+    有 region plan 时按 plan 的完整可用域补全（后缀须一致）；
+    补不上时抛 ValueError，提交前就报清楚，不要进任务再失败。"""
+    ad = (availability_domain or "").strip()
+    if not ad or ":" in ad:
+        return ad
+    # 只有形如 <区域>-AD-<N> 的裸可用域才走补全/拒绝逻辑；"AD-1"
+    # 这类不含区域信息的值（旧测试与历史配置里有）保持原样透传，
+    # 不要在这里硬拦——以前就是这么透传的，OCI 真不对时下游会报错。
+    if _ad_region(ad) is None:
+        return ad
+    try:
+        deploy = get_deploy_defaults(region=region, profile=profile)
+    except Exception:  # noqa: BLE001 - 部署值读不到时按补不上处理
+        deploy = {}
+    planned = ((deploy or {}).get("availability_domain") or "").strip()
+    if planned and planned.split(":")[-1].upper() == ad.upper():
+        return planned
+    raise ValueError(
+        f"可用域 {ad} 缺少租户前缀，OCI 不接受：请填完整可用域"
+        f"（如 {planned or 'amiO:US-SANJOSE-1-AD-1'}），面板创建页"
+        "的默认值里有；或先在 region_plans.json 里配好该区域。")
 
 
 @router.get("/api/create/defaults")
@@ -312,6 +387,10 @@ def create_instance(body: CreateBody,
         # Availability-domain / region consistency check: the deploy values are for the home region, so without a region plan for another region the form may carry the home region's AD, and the task would then fail in Oracle with CannotParseRequest (the bot has the same problem, see tgbot/boot_form.py's deploy_region_mismatch). 可用域与所选区域一致性校验：部署值是主区的，别的区没配 region plan 时表单可能填进主区的 AD，提交后任务里 Oracle 会报 CannotParseRequest（机器人端同类问题，见 tgbot/boot_form.py 的 deploy_region_mismatch）。
         profile_name = body.profile or config.DEFAULT_PROFILE
         region = effective_region(profile_name, body.region)
+        # v2.37.1：裸可用域（不带租户前缀）先补全，补不上在提交前
+        # 就报 400，不要放进任务再让 OCI 报 CannotParseRequest。
+        body.availability_domain = _normalize_availability_domain(
+            body.availability_domain, profile_name, region)
         ad_region = _ad_region(body.availability_domain)
         if ad_region is not None and ad_region != region:
             raise ValueError(
@@ -322,7 +401,9 @@ def create_instance(body: CreateBody,
                                 ocpus=body.ocpus, memory_gb=body.memory_gb)
         if not ok:
             return error_response(f"配额预检不通过：{reason}", status_code=400)
-        image_id = resolve_image_id(body.image_id)
+        image_id = resolve_image_id(body.image_id, region=region,
+                                    cli=cli,
+                                    compartment_id=compartment_id)
         # Image region vs task region check (v2.32.3): OCI images are
         # regional — a Singapore image OCID launched in San Jose fails
         # with ResourceNotFound. Same idea as the AD check above:
@@ -374,6 +455,7 @@ def create_instance(body: CreateBody,
             "user_data": user_data,
             # DD 重装：初始化脚本原文与开关透传给抢机成功后的 DD 任务。
             "dd": bool(body.dd),
+            "install_security": bool(body.install_security),
             "init_script": script,
         }
         # Dual-channel notification info (passed in memory to the thread; the password is saved to the per-instance credential store when the instance boots successfully, for later SSH / DD logins). 双通道通知信息（内存里传给线程；开机成功后密码会按实例存进凭据库，供之后 SSH / DD 登录用）。

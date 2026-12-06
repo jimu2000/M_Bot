@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""本月消费路由：各账号本月至今（MTD）费用汇总。
+
+  - GET /api/monthly-cost：一次查全部已配置账号，每账号返回
+    本月费用、币种、预算（SGD 1.00）、是否超预算、订阅区域；
+    单账号失败时该账号记 error，不影响其他账号；费用为 0 也正常
+    返回，不是失败。合计按币种分别算（币种不同不硬加）。
+  - 数据来源与机器人端菜单 47 同源：tgbot/billing.py 的
+    fetch_mtd_cost（用量 API，MONTHLY 粒度）与
+    list_subscribed_regions；只读调用，不停机、不写状态。
+    走面板已有的 OCI 连接（web/deps.get_oci_client），不新建账号、
+    不改权限。
+"""
+
+import threading
+import time
+
+from fastapi import APIRouter, Depends, Query
+
+from tgbot.billing import (
+    BUDGET_SGD,
+    collect_monthly_costs,
+)
+from web import config
+from web.deps import (
+    error_response,
+    get_current_user,
+    get_oci_client,
+    get_region_counts,
+    oci_error_response,
+)
+from oci.client import OCIError
+
+router = APIRouter()
+
+# Monthly-cost server cache TTL (seconds): each call runs one Usage API
+# call per account, several seconds serially; repeat visits within 30s
+# return the cache, and a manual refresh (refresh=1) bypasses it
+# (same rule as the quota cache in web/routes/quota.py).
+# 本月消费服务端缓存 TTL（秒）：每次查询每个账号跑一次用量 API，
+# 串行几秒；30 秒内重复访问直接返回缓存，手动刷新（refresh=1）绕过
+# 缓存（与 web/routes/quota.py 的配额缓存同规则）。
+MONTHLY_COST_CACHE_TTL = 30
+
+_MONTHLY_COST_CACHE = {}
+_MONTHLY_COST_CACHE_LOCK = threading.Lock()
+
+
+def clear_monthly_cost_cache():
+    """清本月消费缓存（费用只读查询，一般不用清；留给测试与手动刷新）。"""
+    with _MONTHLY_COST_CACHE_LOCK:
+        _MONTHLY_COST_CACHE.clear()
+
+
+def _web_client_factory(profile):
+    """collect_monthly_costs 的 client 工厂：走面板已有的 OCI 连接。"""
+    cli = get_oci_client(profile)
+    tenancy_id = config.get_profile_config(profile)["compartment_id"]
+    return cli, tenancy_id
+
+
+@router.get("/api/monthly-cost")
+def monthly_cost(refresh: bool = Query(default=False),
+                 username: str = Depends(get_current_user)):
+    """全部账号本月至今费用汇总。
+
+    refresh=true：绕过服务端缓存，强制重新查询（前端刷新按钮用）。
+    """
+    cache_key = "all"
+    if not refresh:
+        with _MONTHLY_COST_CACHE_LOCK:
+            entry = _MONTHLY_COST_CACHE.get(cache_key)
+        if entry and time.monotonic() < entry["expires"]:
+            return entry["payload"]
+    try:
+        counts = get_region_counts()
+        labels = {name: config.profile_display_name(name, counts.get(name))
+                  for name in config.PROFILES}
+        accounts = collect_monthly_costs(
+            profiles=list(config.PROFILES), labels=labels,
+            client_factory=_web_client_factory)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    except OCIError as exc:
+        return oci_error_response(exc)
+    totals = {}
+    month = ""
+    for entry in accounts:
+        if entry.get("month"):
+            month = entry["month"]
+        if entry.get("error"):
+            continue
+        currency = entry.get("currency") or "SGD"
+        totals[currency] = totals.get(currency, 0.0) + \
+            float(entry.get("mtd_cost") or 0)
+    payload = {"ok": True,
+               "month": month,
+               "budget": BUDGET_SGD,
+               "accounts": accounts,
+               "totals": {cur: round(total, 4)
+                          for cur, total in totals.items()}}
+    with _MONTHLY_COST_CACHE_LOCK:
+        _MONTHLY_COST_CACHE[cache_key] = {
+            "expires": time.monotonic() + MONTHLY_COST_CACHE_TTL,
+            "payload": payload,
+        }
+    return payload

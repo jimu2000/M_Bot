@@ -1,0 +1,392 @@
+<!-- M_Bot boot-volume shrink tutorial (zh). Source: shrink-test-20261206/TUTORIAL_CN.md (redacted, placeholders only). Fragment only, no <html>/<head>/<body>. -->
+<div class="shrink-tutorial">
+<h1>M_Bot 启动盘缩容教程：50GB → 47GB（实测全记录）</h1>
+<blockquote>
+<p>测试日期 2026-12-06 · 面板版本 v2.37.3（缩容相关修复 v2.35.1、v2.35.2）· 测试实例 A1.Flex 1 核/6GB，Debian 13（由 Ubuntu 24.04 镜像 DD 而来）</p>
+<p><strong>隐私说明（对外发布版）</strong>：本文全文已打码。域名、IP、OCID、租户 ID、邮箱、实例名一律用占位符，正文不含任何真实值。视频版另行制作，同样打码。</p>
+<p><strong>实测基础</strong>：第 6 次重试（2026-12-06 21:07–22:07）。备份与文件系统预缩容沿用上午的成果（备份 50GB 可用、根文件系统已缩到 44GiB），47GB 新盘因下午清理时被误删而重建；其余步骤（停机、挂盘、面板提交五步、验证、清理）全部从零重跑。</p>
+</blockquote>
+<h2>0. 结论先行</h2>
+<ul>
+<li><strong>缩容走得通</strong>：50GB 启动盘成功缩到 47GB，实例正常启动，公网 IP 不变，SSH 正常，数据完好。</li>
+<li><strong>最关键的一步是预缩文件系统</strong>：不先把根文件系统缩到放得进目标盘，任何小于 50GB 的目标盘都过不去。</li>
+<li><strong>面板 dd 很慢</strong>：本次实测 37 分 30 秒；手动大块 dd 约 5 分钟。面板 dd 提速（bs=4M）是已确认的待改点。</li>
+<li><strong>清理已完成</strong>：旧 50GB 盘与 50GB 备份经用户确认后删除，新加坡启动盘总量 238GB → 188GB，回到 200GB 额度内。</li>
+</ul>
+<h2>1. 缩容是什么</h2>
+<p>Oracle Cloud 只允许启动盘扩容，不允许缩小。M_Bot 的缩容是自己实现的流程：把目标实例停机，旧盘与新盘同时挂到同一可用性域的另一台辅助机上，在辅助机上把旧盘内容按分区 dd 复制到新盘并校验，再把新盘换成实例的启动盘，最后开机验证。</p>
+<p>缩容只换启动盘，不改实例规格、不改 IP、不改系统内容。缩完的盘里还是原来的系统和数据。</p>
+<h2>2. 开始前：先查四项额度</h2>
+<p>用户定下的规矩：平时测试前后都要查额度，超了要报出来，不能闷头继续。</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr>
+<th>检查项</th>
+<th>上限</th>
+<th>本次实测：测试前</th>
+<th>建新盘后（临时）</th>
+<th>清理后</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>启动盘总量（新加坡租户）</td>
+<td>200GB</td>
+<td>191GB</td>
+<td>238GB（超 38GB，计划内临时超限）</td>
+<td>188GB</td>
+</tr>
+<tr>
+<td>A1.Flex（新加坡）</td>
+<td>4 核 / 24GB</td>
+<td>4 核 / 19GB（核数已满）</td>
+<td>不变</td>
+<td>不变</td>
+</tr>
+<tr>
+<td>E2.1.Micro（全部租户）</td>
+<td>2 台</td>
+<td>2 台（已满）</td>
+<td>不变</td>
+<td>不变</td>
+</tr>
+<tr>
+<td>月预算（当月）</td>
+<td>SGD 1.00</td>
+<td>0.2366 SGD，未超</td>
+<td>不变</td>
+<td>不变</td>
+</tr>
+</tbody>
+</table></div>
+<p>本次测试不新建实例、不碰 E2，A1、E2、预算三项建盘前后不变。启动盘超限只在建新盘到删旧盘之间存在，删旧盘后即回落。</p>
+<h2>3. 前置条件（四样缺一不可）</h2>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr>
+<th>前置条件</th>
+<th>要求</th>
+<th>怎么核对</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>备份</td>
+<td>属于这台实例的引导卷备份，状态 AVAILABLE</td>
+<td>启动盘页面 / 备份列表里状态为可用</td>
+</tr>
+<tr>
+<td>新启动盘</td>
+<td>大小正好等于目标（47GB），比旧盘小，状态 AVAILABLE，未挂载</td>
+<td>启动盘页面显示“可用 / 未挂载”</td>
+</tr>
+<tr>
+<td>辅助机</td>
+<td>同一可用性域、RUNNING 的另一台实例</td>
+<td>实例页面状态 RUNNING</td>
+</tr>
+<tr>
+<td>实例本身</td>
+<td>提交缩容时必须 STOPPED</td>
+<td>实例页面状态 STOPPED</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>面板的缺口（已确认，待改）</strong>：缩容对话框里没有新建空盘、没有对话框内建备份的入口。两个下拉框空着就只能干瞪眼——“新启动盘”显示“没有可用的空闲启动盘”，“备份”显示“该启动盘没有可用备份”。准备工作目前要在面板外先做好（第 4、5 节）。</p>
+<h2>4. 准备一：建备份</h2>
+<pre><code class="language-bash">export SUPPRESS_LABEL_WARNING=True
+oci bv boot-volume-backup create \
+  --boot-volume-id &lt;旧启动盘 OCID&gt; \
+  --display-name &quot;&lt;备份显示名&gt;&quot; \
+  --wait-for-state AVAILABLE --profile &lt;你的 OCI profile 名&gt;
+</code></pre>
+<ul>
+<li>50GB 的盘，备份是增量的，实际只占 6GB。</li>
+<li>建备份不用停机，约 5 分钟，状态到 AVAILABLE 后记下备份 OCID，后面填对话框要用。</li>
+<li>备份是预缩文件系统（第 6 节）的安全底气：有备份在手，万一缩坏了可以恢复。</li>
+</ul>
+<h2>5. 准备二：建 47GB 新盘——四条死路和一条活路</h2>
+<p>直觉上“从镜像建一块 47GB 空盘”是最顺的路，但实测证明这条路在 OCI 上根本不存在。</p>
+<h3>死路 1：CLI 没有从镜像建盘的参数</h3>
+<p><code>oci bv boot-volume create</code> 没有 <code>--source-details</code> 参数，只有 <code>--source-boot-volume-id</code> / <code>--source-volume-backup-id</code> 这类参数。</p>
+<h3>死路 2：API 直接拒绝 sourceType=image</h3>
+<p>直接调创建启动盘的 API，传 <code>"sourceDetails": {"sourceType": "image", ...}</code>，返回 400：<code>Invalid sourceDetails type</code>。官方文档核实：sourceDetails 的 type 只允许四种——<code>bootVolume</code>、<code>bootVolumeBackup</code>、<code>bootVolumeBackupDelta</code>、<code>bootVolumeReplica</code>。<strong>OCI 不支持从镜像新建启动盘。</strong></p>
+<h3>死路 3：克隆 / 备份恢复不允许缩小</h3>
+<ul>
+<li>从 50GB 旧盘克隆成 47GB：<code>Requested new volume size 47 GB must be ≥ existing volume size 50 GB</code>。</li>
+<li>从 50GB 备份恢复成 47GB：同样拒绝。</li>
+</ul>
+<h3>死路 4：临时建机留盘也建不出 47GB</h3>
+<p>临时建一台 A1 实例、启动盘指定 47GB，建机直接被拒：<code>Requested volume size 47GB is not in the allowed range. Boot volume should be ≥ 50GB</code>。当前 Ubuntu 24.04 aarch64 最新镜像要求启动盘最小 50GB——这也解释了为什么测试实例建出来是 50GB 而不是 47GB。另外新加坡 A1 免费核数已满（4 核），临时建机还会再占 1 核。</p>
+<h3>活路：克隆已有的 47GB 盘</h3>
+<pre><code class="language-bash">oci bv boot-volume create \
+  --availability-domain &lt;可用性域全名&gt; \
+  --compartment-id &lt;租户 OCID&gt; \
+  --source-boot-volume-id &lt;已有 47GB 启动盘 OCID&gt; \
+  --size-in-gbs 47 --display-name &quot;&lt;新盘显示名&gt;&quot; \
+  --wait-for-state AVAILABLE --profile &lt;你的 OCI profile 名&gt;
+</code></pre>
+<ul>
+<li>只读复制，源盘完全不受影响，源盘不用停机。首次约 6 分钟到 AVAILABLE；本次重建时等待命令约 16 秒即返回（以 AVAILABLE 状态为准）。</li>
+<li>克隆盘里原来装什么系统不重要：缩容时 dd 会把旧盘内容整个覆盖过去。</li>
+<li>前提是你手头已经有一块 47GB 的盘可供克隆（本次用的是辅助机自己的启动盘）。如果手头一块 47GB 的盘都没有，目前没有办法凭空建出来——这是面板将来要解决的问题（见第 15 节第 1 条）。</li>
+</ul>
+<h2>6. 准备三：预缩文件系统到 44G（最关键的一步）</h2>
+<h3>为什么必须预缩</h3>
+<p>甲骨文 Ubuntu 镜像建的 50GB 盘，分区表铺满整盘，根文件系统 48.5GiB，比 47GiB 的目标盘还大。dd 是按字节复制，文件系统本身放不进目标盘，复制会截断，面板第 ① 步的空间检查会直接拦截。</p>
+<p>实测数字（本次）：</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr>
+<th>项目</th>
+<th>数值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>旧盘根文件系统（真实大小）</td>
+<td>48.5GiB（52,072,284,160 字节）</td>
+</tr>
+<tr>
+<td>面板 df 口径的文件系统大小</td>
+<td>50,932,023,296 字节</td>
+</tr>
+<tr>
+<td>目标盘 47GB</td>
+<td>50,465,865,728 字节</td>
+</tr>
+<tr>
+<td>目标盘缩后分区（放得下文件系统的上限）</td>
+<td>48,851,058,688 字节</td>
+</tr>
+<tr>
+<td>结论</td>
+<td>48.5GiB &gt; 47GiB，<strong>不预缩一定失败</strong>；48GB、49GB 目标盘也一样过不去</td>
+</tr>
+</tbody>
+</table></div>
+<h3>怎么做（在辅助机上，两块盘均未挂载时操作）</h3>
+<pre><code class="language-bash">e2fsck -f -y /dev/&lt;旧盘根分区，如 sdb3&gt;
+resize2fs /dev/&lt;旧盘根分区&gt; 44G
+dumpe2fs -h /dev/&lt;旧盘根分区&gt;   # 核对：块数 × 4096 = 文件系统实际大小
+</code></pre>
+<ul>
+<li><code>e2fsck -f -y</code> 先检查：本次干净，0 错误。</li>
+<li><code>resize2fs 44G</code> 把文件系统缩到 44GiB（11,534,336 块 × 4096 = 47,244,480,512 字节）。</li>
+<li>验证：只读挂载后 <code>df</code> 显示 46,180,225,024 字节 &lt; 目标盘 50,465,865,728 字节；已用数据 1,217,482,752 字节不变（没丢数据）；真实大小 47,244,480,512 &lt; 缩后分区 48,851,058,688，符合复制要求。</li>
+<li>注意：分区本身仍是 48.5GiB（只缩了文件系统，未动分区表），复制那步按分区感知模式只拷文件系统实际字节，再扩到缩后分区，符合流程设计。</li>
+<li>本命令针对 ext4 文件系统；其他文件系统类型用对应的检查与缩容工具。</li>
+</ul>
+<p><strong>现状</strong>：这一步本次是手动做的，面板还不会自动预缩（待改点，见第 15 节第 4 条，需用户拍板是否做）。确认页也不提前显示“源文件系统大小”这一硬约束，用户要等提交后才知道行不行。</p>
+<h2>7. 面板操作一：停机</h2>
+<p>在面板实例页面停止目标实例，等状态变为 STOPPED（本次约 1 分钟）。</p>
+<p>注意：如果同名实例在多个区域都有（本次新加坡与圣何塞各有一台同名实例），认准区域与公网 IP，别停错机器。</p>
+<h2>8. 面板操作二：把两块盘挂到辅助机（当前版本须手动）</h2>
+<p>面板第 ① 步要求旧盘与新盘<strong>已经作为数据盘挂在辅助机上且未挂载</strong>，只靠辅助机上的磁盘列表匹配来证明；但面板没有任何“把启动盘附加到辅助机”的入口，确认页也不列这一前置。这是本次测试卡住的第一步，当前版本须手动挂盘。</p>
+<pre><code class="language-bash"># 从目标实例拆下旧启动盘（boot-volume-attachment 没有 delete，只有 detach）
+oci compute boot-volume-attachment detach \
+  --boot-volume-attachment-id &lt;实例 OCID&gt; --force
+
+# 两块盘以数据盘挂到辅助机（paravirtualized）
+oci compute volume-attachment attach --instance-id &lt;辅助机 OCID&gt; \
+  --volume-id &lt;旧启动盘 OCID&gt; --type paravirtualized \
+  --display-name &quot;&lt;显示名&gt;&quot; --wait-for-state ATTACHED
+oci compute volume-attachment attach --instance-id &lt;辅助机 OCID&gt; \
+  --volume-id &lt;新启动盘 OCID&gt; --type paravirtualized \
+  --display-name &quot;&lt;显示名&gt;&quot; --wait-for-state ATTACHED
+</code></pre>
+<p>挂好后在辅助机上用 <code>lsblk</code> 核对（盘符以实际为准，按大小认盘）：</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr>
+<th>盘符</th>
+<th>大小</th>
+<th>身份</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sda</td>
+<td>46.6G</td>
+<td>辅助机自己的启动盘（已挂载 /、/boot/efi、swap），不要动</td>
+</tr>
+<tr>
+<td>sdb</td>
+<td>50G</td>
+<td>旧盘，分区都在，<strong>未挂载</strong></td>
+</tr>
+<tr>
+<td>sdc</td>
+<td>47G</td>
+<td>新盘，分区都在，<strong>未挂载</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>新盘与辅助机自身盘的分区 UUID 相同（它是辅助机盘的克隆），未挂载所以没有冲突。</p>
+<p><strong>说明</strong>：上面这段 CLI 是测试里的例外操作。日常使用应当走面板；流程自动挂盘是已确认的待改点（见第 15 节第 3 条），等面板加上后就不需要手动挂了。面板启动盘列表目前不显示数据卷挂到辅助机的状态，重试前无法在面板核对前置是否就绪。</p>
+<h2>9. 面板操作三：提交缩容</h2>
+<p>在面板启动盘页面找到目标实例的 50GB 启动盘，打开缩容对话框：</p>
+<ul>
+<li><strong>新启动盘</strong>：选准备好的 47GB 新盘；<strong>备份</strong>：选准备好的备份；<strong>目标大小</strong>：47GB；<strong>辅助机</strong>：选 RUNNING 的辅助机。</li>
+<li><strong>“缩容成功后删除旧启动盘”</strong>：默认勾选。本次测试提交时取消了勾选（旧盘保留，事后手动清理，见第 12 节）。按你的需要决定。</li>
+<li><strong>备份删除</strong>：默认不勾选，保留备份。</li>
+</ul>
+<p>确认页会显示：实例 STOPPED、50GB → 47GB、辅助机、备份 AVAILABLE、旧盘/备份处理方式、新加坡启动盘总量。核对无误后点“下一步 / 确认缩容”提交。</p>
+<p><strong>已知的确认页问题（待改）</strong>：</p>
+<ul>
+<li>确认页不显示新盘名称 / OCID，无法核对选对了没有。</li>
+<li>重试时辅助机选择不保留，初始为空，需重选。</li>
+<li>新加坡总量超过 200GB 免费额度时，确认页不警告。</li>
+<li>点确认后按钮变灰但没有 loading 文案，需等 20–30 秒才跳转，容易误判点击无效，别重复点。</li>
+<li>首次缩容可能在第 ① 步报“主机密钥未确认”：先在面板 Web SSH 里连一次辅助机，核对指纹后点确认，再重试。</li>
+</ul>
+<h2>10. 五步全程与实测耗时</h2>
+<p>面板缩容任务分五步（任务名 bootshrink）。本次任务 21:24:31 开始，22:05:20 显示“缩容成功”，全程约 41 分钟。</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr>
+<th>步骤</th>
+<th>内容</th>
+<th>本次耗时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>①</td>
+<td>确认辅助机磁盘并检查已用空间</td>
+<td>约 2 秒通过（文件系统过大时约 18 秒后拦截）</td>
+</tr>
+<tr>
+<td>②</td>
+<td>复制启动盘内容到新盘并校验（dd）</td>
+<td><strong>37 分 30 秒</strong></td>
+</tr>
+<tr>
+<td>③</td>
+<td>从辅助机拆下旧盘与新盘</td>
+<td>约 1 分钟</td>
+</tr>
+<tr>
+<td>④</td>
+<td>设置新盘为实例启动盘（OCI 原生换盘）</td>
+<td>约 1 分钟</td>
+</tr>
+<tr>
+<td>⑤</td>
+<td>启动实例并验证（公网 IP、SSH 端口）</td>
+<td>约 30 秒</td>
+</tr>
+</tbody>
+</table></div>
+<p>任务日志示例（面板显示时间，与面板时间有时区差，耗时按时间差计算）：</p>
+<pre><code>[07:24:34] ① 确认 helper 磁盘并检查已用空间
+[07:24:52] ② 复制启动盘内容到新盘并校验
+[08:02:22] ③ 从 helper 拆下旧盘与新盘
+[08:03:37] ④ 设置新盘为实例启动盘（OCI 原生换盘）
+[08:04:50] ⑤ 启动实例并验证（公网 IP、SSH 端口）
+[08:05:20] 缩容成功：新盘 …（47GB），旧盘 …（已拆下，自动删除失败，请手动删除）
+</code></pre>
+<h3>dd 为什么这么慢</h3>
+<p>面板代码用的是 <code>bs=1M conv=fsync status=none</code>。<code>conv=fsync</code> 要求每写一块就同步刷盘，在 OCI 网络盘上很慢；手动大块 dd（bs=4M 或更大）约 5 分钟就能完成同样 44GiB 的复制。第 5 次重试的 dd 用 bs=1M 也跑完了，说明 bs=1M 能跑、只是慢。</p>
+<p><strong>待改点</strong>：面板 dd 改大块（bs=4M 或更大）并去掉 / 放宽 conv=fsync，实测提速。这是本次测试确认的改动，排在下次改版。</p>
+<h2>11. 验证成功</h2>
+<p>按下面逐项核对，全部通过才算成功：</p>
+<ul>
+<li>[ ] 实例页面：状态 RUNNING。</li>
+<li>[ ] 启动盘页面：新盘 47GB 显示已附加到目标实例；实例页面启动盘显示 47GB · VPU10、可用、已附加。</li>
+<li>[ ] SSH 进实例：<code>lsblk</code> 显示 sda 47G，sda3 45.5G 挂载 /；<code>df -h /</code> 显示 45G、已用 1.2G、可用 42G。</li>
+<li>[ ] 公网 IP 不变（仍为提交前的 IP）。</li>
+<li>[ ] 主机名与原来一致；<code>uptime</code> 显示刚重启。</li>
+<li>[ ] 新盘 OCID 与提交时指定的一致。</li>
+</ul>
+<p>本次实测：以上全部通过。第 ⑤ 步开机验证约 30 秒内通过；另用面板 SSH 终端实际连上实例，<code>hostname</code> / <code>uptime</code> / <code>lsblk</code> / <code>df</code> / <code>ip</code> 均正常。</p>
+<h2>12. 清理：旧盘与备份</h2>
+<p>缩容成功后，旧 50GB 盘变成未挂载的孤儿盘，备份还在。删与留由你定：</p>
+<ul>
+<li><strong>旧盘</strong>：面板默认“缩容成功后删除旧启动盘”是勾选的。本次提交时取消了勾选，所以面板日志写“自动删除失败，请手动删除”。事后经用户确认，手动删除，状态 TERMINATED。</li>
+<li><strong>备份</strong>：面板默认不删。本次经用户确认后一并删除，状态 TERMINATED。</li>
+<li><strong>删后核实</strong>：新加坡启动盘总量 238GB → <strong>188GB</strong>，回到 200GB 额度内；实例仍 RUNNING，SSH 正常，磁盘仍是 47G。</li>
+<li><strong>删盘前务必核实</strong>：实例当前启动盘是新 47GB 盘（唯一挂载记录）、旧盘无任何挂载记录、备份状态正常。删错盘无法恢复。面板内删盘走两步确认，不要跳过核对。</li>
+</ul>
+<h2>13. 费用小结</h2>
+<ul>
+<li>备份是增量的，只占 6GB，可忽略。</li>
+<li>新 47GB 盘建好后，新加坡启动盘总量一度到 238GB，超出 200GB 免费额度 38GB；按块存储约 $0.0255/GB/月，测试期间（数小时）约 $0.01。缩容完成删旧盘后回落到 188GB。</li>
+<li>临时建机方案未实际执行（被 50GB 下限拦住），无 A1 超额费用。</li>
+<li>本月用量实测：12 月合计 0.2366 SGD，未超 SGD 1.00 预算。</li>
+</ul>
+<h2>14. 测试中修掉的 bug</h2>
+<h3>v2.35.1：认盘误匹配（第 3 次重试发现）</h3>
+<p>面板按 GiB 与十进制 GB 两种口径各放 2% + 1GiB 下限认盘。47GiB 的盘约等于 50.5 十进制 GB，与 50 相差仅 0.93%，十进制口径也放过，于是新盘也被算成 50GB 旧盘候选，报错“候选 /dev/sdb, /dev/sdc”。修法：十进制口径只放 0.1% 且不设下限；报错时附候选盘实际字节数。</p>
+<h3>v2.35.2 bug 1：第 ④ 步换盘未生效（第 5 次重试发现）</h3>
+<p>面板日志称换盘成功，但事后 OCI 实查旧盘仍 ATTACHED、新盘未挂接。修法：第 ④ 步换盘成功返回后立即独立回读挂载记录，确认新盘 OCID 已 ATTACHED；仍是旧盘 / 无挂载 / 回读失败时报错并走回滚（换回旧盘、恢复停机），不进入第 ⑤ 步。本次第 6 次重试回读校验通过。</p>
+<h3>v2.35.2 bug 2：第 ⑤ 步只探 22 端口（第 5 次重试发现）</h3>
+<p>开机验证默认只探 22 端口，但 DD 加固过的实例 SSH 在 14422 上，就算正常开机这步也会超时。修法：按 14422 → 22 顺序探测，任一端口通即通过。本次第 ⑤ 步约 30 秒通过。</p>
+<p>另外：第 5 次重试那次开机失败（sshd / 网络没起来）是一次性启动问题，重启后恢复，不是盘坏了，不要因此怀疑缩容结果。</p>
+<h2>15. 已知待改点（截至本次测试）</h2>
+<ol>
+<li>缩容对话框应能自动创建目标大小的新盘和备份，而不是让用户先在外面准备好。</li>
+<li>两个前置缺失要一次性明确提示，不要只显示“没有可用的空闲启动盘”。</li>
+<li>流程应自动把旧盘与新盘挂到辅助机，而不是 SSH 检查后直接报“候选无”。</li>
+<li>流程应自动预缩文件系统（待用户拍板是否做）：辅助机上旧盘未挂载时可跑 e2fsck + resize2fs 把根文件系统缩到放得进目标盘，否则 50→47GB 对全新实例永远走不通。</li>
+<li>dd 提速：bs=4M 或更大，去掉 / 放宽 conv=fsync（37 分 30 秒 → 目标 5 分钟）。</li>
+<li>确认页显示源文件系统大小，并提前判不可行；同时显示新盘名称 / OCID、超额度警告。</li>
+<li>辅助机选择持久化；新盘下拉同一盘重复出现两次的问题去重。</li>
+<li>首次缩容主机密钥确认流程优化：Web SSH 确认框被“新建 SSH 连接”框遮挡、新建连接主机地址未自动填充、端口显示不一致。</li>
+<li>任务日志时间与面板时间一致（时区）。</li>
+<li>启动盘列表显示数据卷挂到辅助机的状态，重试前能在面板核对前置是否就绪。</li>
+<li>提交按钮加 loading 文案；DD 任务状态与日志末行不一致的问题。</li>
+</ol>
+<h2>16. 常见问题</h2>
+<p><strong>Q：提交后报“源文件系统本身大于目标盘，无法缩容”怎么办？</strong>
+A：先做第 6 节的预缩：辅助机上对未挂载的旧盘跑 <code>e2fsck -f -y</code> + <code>resize2fs 44G</code>，确认文件系统实际大小小于目标盘缩后分区，再重试。不要改目标盘大小绕过去——48GB、49GB 也一样放不下 48.5GiB 的文件系统。</p>
+<p><strong>Q：dd 要跑多久？</strong>
+A：当前面板版本约 37 分 30 秒（44GiB），等就是了，任务在跑不要重复提交。改版提速（bs=4M）后目标是 5 分钟左右。</p>
+<p><strong>Q：实例一定要停机吗？</strong>
+A：是。提交缩容时实例必须 STOPPED，面板会校验。停机前确认区域与公网 IP，别停错同名实例。</p>
+<p><strong>Q：缩容后公网 IP 会变吗？</strong>
+A：不会。本次实测 IP 不变，主机名、系统、数据都不变。</p>
+<p><strong>Q：全新实例能直接 50→47GB 吗？</strong>
+A：不能。Ubuntu 镜像建的 50GB 盘根文件系统 48.5GiB，必须先预缩到 44GiB 左右（第 6 节）。</p>
+<p><strong>Q：第 ④ 步失败了怎么办？</strong>
+A：面板会走回滚：换回旧盘、恢复停机，旧盘与备份都不动。查任务日志看报错原文，再按报错处理，不要手动换盘。</p>
+<p><strong>Q：第一次缩容报“主机密钥未确认”？</strong>
+A：先在面板 Web SSH 里连一次辅助机，核对指纹后点确认，再重试。以后同一台辅助机不用再确认。</p>
+<p><strong>Q：辅助机有什么要求？</strong>
+A：同一可用性域、RUNNING 的另一台实例。辅助机自己的盘不动，只借它挂两块盘做复制。主出口 / 面板所在实例不要拿来当辅助机。</p>
+<h2>附录：命令速查（CLI，仅测试与应急）</h2>
+<p>日常使用走面板。下面命令只在测试、排障或面板入口缺失时用，操作前先核对 OCID，删盘类操作不可逆。</p>
+<pre><code class="language-bash"># 建备份
+oci bv boot-volume-backup create --boot-volume-id &lt;旧启动盘 OCID&gt; \
+  --display-name &quot;&lt;备份显示名&gt;&quot; --wait-for-state AVAILABLE --profile &lt;你的 OCI profile 名&gt;
+
+# 克隆已有 47GB 盘建新盘
+oci bv boot-volume create --availability-domain &lt;可用性域全名&gt; \
+  --compartment-id &lt;租户 OCID&gt; \
+  --source-boot-volume-id &lt;已有 47GB 启动盘 OCID&gt; \
+  --size-in-gbs 47 --display-name &quot;&lt;新盘显示名&gt;&quot; \
+  --wait-for-state AVAILABLE --profile &lt;你的 OCI profile 名&gt;
+
+# 从实例拆旧盘（boot-volume-attachment 只有 detach，没有 delete）
+oci compute boot-volume-attachment detach \
+  --boot-volume-attachment-id &lt;实例 OCID&gt; --force
+
+# 两盘以数据盘挂到辅助机
+oci compute volume-attachment attach --instance-id &lt;辅助机 OCID&gt; \
+  --volume-id &lt;旧启动盘 OCID&gt; --type paravirtualized --wait-for-state ATTACHED
+oci compute volume-attachment attach --instance-id &lt;辅助机 OCID&gt; \
+  --volume-id &lt;新启动盘 OCID&gt; --type paravirtualized --wait-for-state ATTACHED
+
+# 辅助机上核对盘符与预缩文件系统（两盘均未挂载时）
+lsblk
+e2fsck -f -y /dev/&lt;旧盘根分区&gt;
+resize2fs /dev/&lt;旧盘根分区&gt; 44G
+dumpe2fs -h /dev/&lt;旧盘根分区&gt;
+
+# 清理：删旧盘与备份（删前三重核对，见第 12 节）
+oci bv boot-volume delete --boot-volume-id &lt;旧启动盘 OCID&gt; --force
+oci bv boot-volume-backup delete --boot-volume-backup-id &lt;备份 OCID&gt; --force
+</code></pre>
+<hr />
+<p><em>本文基于 2026-12-06 第 6 次重试实测；面板版本 v2.37.3。后续版本改动后，步骤与耗时可能变化，以面板实际显示为准。过程原始记录见内部工作稿。</em></p>
+</div>

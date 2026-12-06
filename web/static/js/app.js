@@ -65,11 +65,23 @@
       var token = await csrfToken();
       if (token) headers["X-CSRF-Token"] = token;
     }
+    // Body is normally a plain object (stringified once here). A caller
+    // that already stringified it passes a string: send it as-is instead
+    // of stringifying again, or the server receives a JSON string rather
+    // than an object and Pydantic rejects the body (v2.37.0 rescue.js
+    // did exactly this on the SFTP / console / safe-restore buttons).
+    // Body 通常是普通对象（这里一次性 stringify）。已经 stringify 过
+    // 的调用方传进来的是字符串：直接原样发送，不要再包一层，否则服务
+    // 端收到的是 JSON 字符串而不是对象，Pydantic 会拒收（v2.37.0 的
+    // rescue.js 在 SFTP / 控制台 / 安全恢复按钮上就是这么坏的）。
+    var requestBody = options.body == null ? undefined :
+      (typeof options.body === "string" ? options.body :
+        JSON.stringify(options.body));
     var res = await fetch(url, {
       method: method,
       headers: headers,
       credentials: "same-origin",
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      body: requestBody,
     });
     if (res.status === 403 && method !== "GET") {
       // Token may have rotated (re-login in another tab): refetch once and retry.
@@ -84,7 +96,7 @@
               method: method,
               headers: headers,
               credentials: "same-origin",
-              body: options.body ? JSON.stringify(options.body) : undefined,
+              body: requestBody,
             });
           }
         }
@@ -673,9 +685,46 @@
         applyTheme(currentTheme(), currentMode() === "dark" ? "light" : "dark");
       });
     }
+    // Narrow screens: move the language/theme dropdowns into the settings
+    // menu so the top bar fits (hamburger + logo + icons + logout); move
+    // them back to the top bar on wider screens. The change handlers stay
+    // attached to the select elements themselves, so moving the nodes is
+    // enough. 窄屏时语言/主题下拉移进设置菜单，让顶栏放得下；宽屏时移回
+    // 顶栏。切换监听挂在 select 元素本身上，移动节点不影响。
+    var langSel = document.getElementById("lang-select");
+    var settingsSelects = document.getElementById("settings-selects");
+    var slotLang = document.getElementById("slot-lang-select");
+    var slotTheme = document.getElementById("slot-theme-select");
+    function placeTopbarSelects() {
+      if (!langSel || !themeSel || !settingsSelects) return;
+      // matchMedia is missing in the JS test harness (and very old browsers);
+      // fall back to innerWidth so the page never throws here. 测试用的
+      // JS 沙箱没有 matchMedia（极老浏览器也没有），用 innerWidth 兜底，
+      // 这里绝不能抛错。
+      var narrow = (typeof window.matchMedia === "function")
+        ? window.matchMedia("(max-width: 640px)").matches
+        : (typeof window.innerWidth === "number" && window.innerWidth <= 640);
+      if (narrow) {
+        if (slotLang && langSel.parentNode !== slotLang) slotLang.appendChild(langSel);
+        if (slotTheme && themeSel.parentNode !== slotTheme) slotTheme.appendChild(themeSel);
+        settingsSelects.hidden = false;
+      } else {
+        if (modeBtn && langSel.parentNode !== modeBtn.parentNode) {
+          modeBtn.parentNode.insertBefore(langSel, modeBtn);
+          modeBtn.parentNode.insertBefore(themeSel, modeBtn);
+        }
+        settingsSelects.hidden = true;
+      }
+    }
+    placeTopbarSelects();
+    window.addEventListener("resize", placeTopbarSelects);
     // The settings gear menu (change password / restart panel) lives in settings.js. 设置齿轮下拉菜单（改密码 / 重启面板）在 settings.js 里。
     var logoutBtn = document.getElementById("logout-btn");
     if (logoutBtn) logoutBtn.addEventListener("click", logout);
+
+    // Global refresh button (pinned in the resourcebar, right before the username): reloads the current page. 全局刷新按钮（资源栏固定在用户名前面）：重载当前页。
+    var refreshBtn = document.getElementById("global-refresh-btn");
+    if (refreshBtn) refreshBtn.addEventListener("click", function () { window.location.reload(); });
 
     // Mobile nav drawer: the hamburger button toggles the sidebar; tapping the backdrop or a nav link closes it (on desktop .nav-toggle is display: none and unreachable, so this does nothing). 手机端导航抽屉：汉堡按钮开关侧边栏，点遮罩或导航链接关闭（桌面端 .nav-toggle 是 display: none，点不到，这段不生效）。
     var navToggle = document.getElementById("nav-toggle");

@@ -9,6 +9,8 @@
   var backups = [];
   var currentProfile = null;
   var currentRegion = null;
+  var shrinkOpen = false;
+  var shrinkLoadedLang = null;
 
   function qs(id) { return document.getElementById(id); }
 
@@ -104,6 +106,43 @@
       .catch(function (err) { MBot.toast(t("rescue.load_failed", { error: err.message })); });
   }
 
+  /* 缩容教程：只读静态片段，按当前语言加载（zh/en），跟随语言切换重载。
+     Shrink tutorial: read-only static fragment, loaded for the current
+     language and reloaded on language switch. */
+  function shrinkLang() {
+    return (I18n && I18n.getLang && I18n.getLang() === "en") ? "en" : "zh";
+  }
+
+  function loadShrinkTutorial() {
+    var box = qs("shrink-tutorial");
+    if (!box) return;
+    var lang = shrinkLang();
+    if (shrinkLoadedLang === lang) return;
+    if (typeof window.fetch !== "function") {
+      box.textContent = t("rescue.shrink_load_failed", { error: "fetch" });
+      return;
+    }
+    box.textContent = t("rescue.loading");
+    window.fetch("/static/docs/shrink-tutorial-" + lang + ".html").then(function (resp) {
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return resp.text();
+    }).then(function (html) {
+      box.innerHTML = html;
+      shrinkLoadedLang = lang;
+    }).catch(function (err) {
+      box.textContent = t("rescue.shrink_load_failed", { error: err.message });
+    });
+  }
+
+  function setShrinkOpen(open) {
+    shrinkOpen = open;
+    var box = qs("shrink-tutorial");
+    var btn = qs("btn-shrink-tutorial");
+    if (box) box.hidden = !open;
+    if (btn) btn.textContent = t(open ? "rescue.shrink_hide" : "rescue.shrink_show");
+    if (open) loadShrinkTutorial();
+  }
+
   function selectedInstance(selectId) {
     var sel = qs(selectId);
     if (!sel || !instances.length) return null;
@@ -121,7 +160,10 @@
       loadAll();
     });
     // Re-render dynamic text after a language switch (selects, orphan table, console list go through the i18n dictionary). 语言切换后重渲染动态文案（下拉、孤儿盘表、控制台列表走 i18n 字典）。
-    window.addEventListener("mbot-lang-change", function () { loadAll(); });
+    window.addEventListener("mbot-lang-change", function () {
+      loadAll();
+      if (shrinkOpen) setShrinkOpen(true);
+    });
     profileSelect.addEventListener("change", function (e) {
       currentProfile = e.target.value;
       MBot.setProfile(currentProfile);
@@ -136,6 +178,9 @@
     });
 
     qs("btn-refresh-rescue").addEventListener("click", loadAll);
+
+    var shrinkBtn = qs("btn-shrink-tutorial");
+    if (shrinkBtn) shrinkBtn.addEventListener("click", function () { setShrinkOpen(!shrinkOpen); });
 
     qs("btn-preflight").addEventListener("click", function () {
       var inst = selectedInstance("preflight-instance");
@@ -168,9 +213,9 @@
       qs("restore-result").textContent = t("rescue.restoring");
       MBot.api(withProfile("/api/rescue/safe-restore"), {
         method: "POST",
-        body: JSON.stringify({
+        body: {
           instance_id: inst.id, backup_id: backup.id, confirm: true,
-        }),
+        },
       }).then(function (r) {
         var lines = [t("rescue.restore_done", { id: r.new_boot_volume_id || "?" })];
         lines.push(r.old_volume_deleted ? t("rescue.old_deleted_yes") : t("rescue.old_deleted_no"));
@@ -214,7 +259,12 @@
           });
           lines.push("", t("rescue.netboot_efi"));
           (r.efi_commands || []).forEach(function (c) { lines.push("  " + c); });
-          lines.push("", t("rescue.netboot_tftp", { server: r.tftp_server }));
+          if (r.efi_arch_note) { lines.push("  " + r.efi_arch_note); }
+          if (r.tftp_available && r.tftp_server) {
+            lines.push("", t("rescue.netboot_tftp", { server: r.tftp_server }));
+          } else {
+            lines.push("", t("rescue.netboot_tftp_unavailable"));
+          }
           lines.push("", t("rescue.netboot_menu"));
           (r.menu_steps || []).forEach(function (s, i) {
             lines.push((i + 1) + ". " + s.text + t("rescue.manual"));
@@ -235,7 +285,7 @@
       if (!window.confirm(t("rescue.console_confirm"))) return;
       MBot.api(withProfile("/api/rescue/console"), {
         method: "POST",
-        body: JSON.stringify({ instance_id: inst.id, confirm: true }),
+        body: { instance_id: inst.id, confirm: true },
       }).then(function (r) {
         qs("netboot-result").textContent =
           t("rescue.console_created", {
@@ -248,6 +298,40 @@
       });
     });
 
+    qs("btn-sftp-start").addEventListener("click", function () {
+      var inst = selectedInstance("netboot-instance");
+      qs("netboot-result").textContent = t("rescue.sftp_starting");
+      var body = {};
+      if (inst) body.instance_id = inst.id;
+      MBot.api(withProfile("/api/rescue/sftp-start"), {
+        method: "POST",
+        body: body,
+      }).then(function (r) {
+        var lines = [t("rescue.sftp_ready"), "", t("rescue.sftp_address")];
+        var addr = (r.sftp && (r.sftp.address_text || r.sftp.sftp_url)) || "";
+        lines.push(addr);
+        lines.push("", t("rescue.sftp_files"));
+        (r.files || []).forEach(function (f) {
+          lines.push("• " + f.name + "（" + f.arch + "，" + f.size + " 字节）");
+        });
+        var warnings = (r.firewall && r.firewall.warnings) || [];
+        if (warnings.length) {
+          lines.push("", t("rescue.sftp_firewall_warnings"));
+          warnings.forEach(function (w) { lines.push("⚠️ " + w); });
+        }
+        qs("netboot-result").textContent = lines.join("\n");
+        if (addr && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(addr).then(function () {
+            MBot.toast(t("rescue.sftp_copied"));
+          }).catch(function () {
+            MBot.toast(t("rescue.sftp_copy_manual"));
+          });
+        }
+      }).catch(function (err) {
+        qs("netboot-result").textContent = t("rescue.sftp_failed", { error: err.message });
+      });
+    });
+
     qs("orphan-tbody").addEventListener("click", function (ev) {
       var btn = ev.target.closest("[data-orphan]");
       if (!btn) return;
@@ -256,7 +340,7 @@
       MBot.api(withProfile("/api/rescue/orphans/" + encodeURIComponent(volumeId) +
         "/delete"), {
         method: "POST",
-        body: JSON.stringify({ confirm: true }),
+        body: { confirm: true },
       }).then(function () {
         MBot.toast(t("rescue.orphan_deleted"));
         loadOrphans();

@@ -44,7 +44,7 @@ def _security_headers(response):
     """安全响应头（CSP 等）。
 
     CSP 以 default-src 'self' 打底；script-src 不再含 'unsafe-inline'
-    （2026-01-07 哨兵侦察跟进：原来 5 处内联 <script>——主题初始化、
+    （2026-11-30 哨兵侦察跟进：原来 5 处内联 <script>——主题初始化、
     Clarity、Matomo 各一处，登录页另有 Clarity/Matomo 两处——已全部
     外联到 /static/js/theme-init.js、clarity-loader.js、matomo-loader.js，
     服务端值改走 script 标签的 data-* 属性传入）；cdn.jsdelivr.net
@@ -54,13 +54,14 @@ def _security_headers(response):
     style 属性（如登录页的卡片样式），收紧需前端重构，不在本批做。
     X-Frame-Options / X-Content-Type-Options / Referrer-Policy 由
     应用层独家负责：nginx 模板不再重复加这三项，否则同一响应会
-    出现 DENY + SAMEORIGIN 冲突值与重复的 nosniff（2026-01-07
+    出现 DENY + SAMEORIGIN 冲突值与重复的 nosniff（2026-11-30
     哨兵侦察：同一响应里 X-Frame-Options 同时有 DENY 与 SAMEORIGIN）。
     """
     script_src = ["'self'",
                   "https://cdn.jsdelivr.net",
+                  "https://iooc.eu.org",
                   "https://www.clarity.ms", "https://*.clarity.ms"]
-    connect_src = ["'self'"]
+    connect_src = ["'self'", "https://iooc.eu.org"]
     if config.MATOMO_URL:
         matomo_host = config.MATOMO_URL.rstrip("/")
         script_src.append(matomo_host)
@@ -83,7 +84,7 @@ def _security_headers(response):
 def _csrf_check(request):
     """CSRF 校验：返回 None 表示通过，否则返回错误响应体（dict）。
 
-    规则（2026-01-06 审计，2026-01-07 第五份审计 L7 收紧）：
+    规则（2026-11-29 审计，2026-11-30 第五份审计 L7 收紧）：
       - 只对 /api/* 的写方法校验；登录/Telegram 登录豁免（无会话可绑）。
       - 带 Origin/Referer 的请求（浏览器）：跨站直接 403；同站须带
         与会话绑定的 X-CSRF-Token（一次性含义：token 随会话走，会话
@@ -138,6 +139,7 @@ def _csrf_check(request):
 from web.routes import auth as auth_routes
 from web.routes import batch as batch_routes
 from web.routes import boot_backups as boot_backups_routes
+from web.routes import boot_shrink as boot_shrink_routes
 from web.routes import bark as bark_routes
 from web.routes import cert as cert_routes
 from web.routes import cloudreport as cloudreport_routes
@@ -152,6 +154,7 @@ from web.routes import iam as iam_routes
 from web.routes import inspect as inspect_routes
 from web.routes import instances as instances_routes
 from web.routes import monitor as monitor_routes
+from web.routes import monthly_cost as monthly_cost_routes
 from web.routes import objectstorage as objectstorage_routes
 from web.routes import pages as pages_routes
 from web.routes import plans as plans_routes
@@ -289,7 +292,7 @@ def create_app():
     else:
         print(f"警告：静态文件目录不存在，跳过 /static 挂载：{static_dir}")
 
-    # robots.txt + favicon（2026-01-07 哨兵侦察：两者都 404）。
+    # robots.txt + favicon（2026-11-30 哨兵侦察：两者都 404）。
     # robots.txt：面板是私有管理后台，不应被任何爬虫索引——全站禁爬，
     # 不写任何路径，不暴露接口前缀。favicon：/static/favicon.png 的
     # 同一文件（浏览器默认请求 /favicon.ico）。
@@ -320,10 +323,12 @@ def create_app():
     app.include_router(instances_routes.router)
     app.include_router(volumes_routes.router)
     app.include_router(boot_backups_routes.router)
+    app.include_router(boot_shrink_routes.router)
     app.include_router(rescue_routes.router)
     app.include_router(gfw_routes.router)
     app.include_router(bark_routes.router)
     app.include_router(quota_routes.router)
+    app.include_router(monthly_cost_routes.router)
     app.include_router(dns_routes.router)
     app.include_router(bind_domain_routes.router)
     app.include_router(create_routes.router)

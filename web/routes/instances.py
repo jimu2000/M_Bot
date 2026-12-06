@@ -644,7 +644,7 @@ def instance_root_password(instance_id: str,
                            username: str = Depends(get_current_user)):
     """查一台实例是否保存了SSH连接密码（只返回布尔，不返明文）。
 
-    2026-01-06 审计（S2）：旧接口直接返回明文密码，任何能调接口的
+    2026-11-29 审计（S2）：旧接口直接返回明文密码，任何能调接口的
     会话都能批量拉走全部实例密码；现只返回 has_root_password。
     密码只在创建当次随创建响应返回一次（见 web/routes/create.py），
     之后一律不经网络回显；一键 SSH 与 DD 登录直接读服务端凭据库。
@@ -907,14 +907,20 @@ def _instance_root_password(instance_id):
     return password
 
 
-def _ssh_exec_password(host, password, command, timeout=30):
-    """用 root 密码 SSH 进实例执行一条命令，返回 (exit_code, stdout, stderr)。
+def _ssh_exec_password(host, password, command, timeout=30,
+                       key_filename=None):
+    """用 root 密码或密钥 SSH 进实例执行一条命令，返回 (exit_code, stdout, stderr)。
 
     主机密钥用 web/ssh.py 的 ConfirmingHostKeyPolicy（未知密钥不自动
     信任，抛错让用户先在 Web SSH 里确认指纹；绝不用 AutoAddPolicy）。
     端口先试 14422（DD / 加固脚本改的端口），再试 22（OCI 默认），
     与一键 SSH（/api/ssh/connect-instance）同款顺序。失败抛
     IPv6ToggleError（原因可直接返回前端，不含堆栈、不含密码）。
+
+    认证顺序：key_filename 给了且文件存在时先试密钥（很多加固过的
+    实例只允许密钥登录、禁了密码，如 .35），再试密码。TCP 层失败
+    （端口不通）时同端口的另一认证方式也会一样失败，直接换下一端口；
+    认证失败（方法不被允许/密码不对）时换下一认证方式再试。
     """
     import paramiko
 
@@ -926,64 +932,112 @@ def _ssh_exec_password(host, password, command, timeout=30):
     from web.ssh import INSTANCE_SSH_PORTS
     from web.security import sanitize_error_text
 
+    attempts = []
+    if key_filename and os.path.exists(key_filename):
+        attempts.append(("密钥", {"key_filename": key_filename,
+                                  "look_for_keys": False,
+                                  "allow_agent": False}))
+    if password:
+        attempts.append(("密码", {"password": password,
+                                  "look_for_keys": False,
+                                  "allow_agent": False}))
+    if not attempts:
+        raise IPv6ToggleError("SSH 认证失败：未提供密码或密钥")
+
     last_error = None
+    last_auth_error = None
     auth_failed = False
     for port in INSTANCE_SSH_PORTS:
-        client = paramiko.SSHClient()
-        try:
+        for label, auth_kwargs in attempts:
+            client = paramiko.SSHClient()
             try:
-                from web.ssh import KNOWN_HOSTS_PATH
-                if KNOWN_HOSTS_PATH.exists():
-                    client.load_host_keys(str(KNOWN_HOSTS_PATH))
-            except Exception:
-                pass
-            client.set_missing_host_key_policy(
-                ConfirmingHostKeyPolicy(host, port))
-            client.connect(hostname=host, port=port, username="root",
-                           password=password, timeout=timeout,
-                           banner_timeout=timeout, look_for_keys=False,
-                           allow_agent=False)
-            try:
-                _stdin, stdout, stderr = client.exec_command(
-                    command, timeout=timeout)
                 try:
-                    exit_code = stdout.channel.recv_exit_status()
+                    from web.ssh import KNOWN_HOSTS_PATH
+                    if KNOWN_HOSTS_PATH.exists():
+                        client.load_host_keys(str(KNOWN_HOSTS_PATH))
                 except Exception:
-                    exit_code = 0
-                out = stdout.read()
-                err = stderr.read()
-                return (exit_code,
-                        out.decode("utf-8", errors="replace")
-                        if isinstance(out, bytes) else str(out),
-                        err.decode("utf-8", errors="replace")
-                        if isinstance(err, bytes) else str(err))
+                    pass
+                client.set_missing_host_key_policy(
+                    ConfirmingHostKeyPolicy(host, port))
+                client.connect(hostname=host, port=port, username="root",
+                               timeout=timeout, banner_timeout=timeout,
+                               **auth_kwargs)
+                try:
+                    _stdin, stdout, stderr = client.exec_command(
+                        command, timeout=timeout)
+                    try:
+                        exit_code = stdout.channel.recv_exit_status()
+                    except Exception:
+                        exit_code = 0
+                    out = stdout.read()
+                    err = stderr.read()
+                    return (exit_code,
+                            out.decode("utf-8", errors="replace")
+                            if isinstance(out, bytes) else str(out),
+                            err.decode("utf-8", errors="replace")
+                            if isinstance(err, bytes) else str(err))
+                finally:
+                    try:
+                        client.close()
+                    except Exception:
+                        pass
+            except (UnknownHostKeyError, HostKeyChangedError) as exc:
+                raise IPv6ToggleError(
+                    f"主机密钥未确认（{sanitize_error_text(str(exc))}），"
+                    "请先在 Web SSH 里确认该实例的主机密钥指纹后再试")
+            except paramiko.AuthenticationException:
+                # 认证失败是真问题（方法不被允许/密码不对），优先于
+                # 之后端口的 TCP 失败展示，不让“22 端口不通”掩盖它。
+                auth_failed = True
+                last_auth_error = f"SSH 认证失败：{label}认证未通过"
+                last_error = last_auth_error
+            except paramiko.BadHostKeyException as exc:
+                # 已存主机密钥变了（辅助机重装/换过主机密钥，如 .35）：
+                # paramiko 在认证前就抛，绝不能当成普通连接失败
+                # （否则会误导去查 22 端口）。记待确认并明说新指纹，
+                # 让用户在面板 Web SSH 里核对确认后再试。
+                got_key = exc.args[1] if len(exc.args) > 1 else None
+                fingerprint = ""
+                if got_key is not None:
+                    try:
+                        from web.ssh import (
+                            _record_pending_host_key,
+                            host_key_fingerprint,
+                        )
+                        fingerprint, _md5 = host_key_fingerprint(got_key)
+                        _record_pending_host_key(host, port, got_key)
+                    except Exception:
+                        fingerprint = ""
+                raise IPv6ToggleError(
+                    f"主机密钥已变更（{host}:{port}，"
+                    f"新指纹 {fingerprint}），请先在面板 Web SSH 里"
+                    "核对指纹并确认替换后再试")
+            except (paramiko.SSHException, OSError) as exc:
+                last_error = (f"SSH 连接失败："
+                              f"{sanitize_error_text(str(exc))}")
+                # TCP 层失败：同端口的另一认证方式也会一样失败，
+                # 直接换下一端口。
+                break
             finally:
                 try:
                     client.close()
                 except Exception:
                     pass
-        except (UnknownHostKeyError, HostKeyChangedError) as exc:
-            raise IPv6ToggleError(
-                f"主机密钥未确认（{sanitize_error_text(str(exc))}），"
-                "请先在 Web SSH 里确认该实例的主机密钥指纹后再试")
-        except paramiko.AuthenticationException:
-            auth_failed = True
-            last_error = "SSH 认证失败：root 密码不正确"
-        except (paramiko.SSHException, OSError) as exc:
-            last_error = f"SSH 连接失败：{sanitize_error_text(str(exc))}"
-        finally:
-            try:
-                client.close()
-            except Exception:
-                pass
     if auth_failed:
-        raise IPv6ToggleError(last_error or "SSH 认证失败")
+        raise IPv6ToggleError(last_auth_error or last_error
+                              or "SSH 认证失败")
     raise IPv6ToggleError(last_error or "SSH 连接失败")
 
 
-def _instance_ssh_runner(public_ip, password):
-    """给 tgbot.ipv6_toggle 用的命令执行器：run_command(cmd) 闭包。"""
+def _instance_ssh_runner(public_ip, password, key_filename=None):
+    """给 tgbot.ipv6_toggle 用的命令执行器：run_command(cmd) 闭包。
+
+    key_filename 只在给了时才传下去（保持旧调用的签名兼容，
+    旧 mock 只认 (host, password, command) 时不会炸）。"""
     def _run(command):
+        if key_filename:
+            return _ssh_exec_password(public_ip, password, command,
+                                      key_filename=key_filename)
         return _ssh_exec_password(public_ip, password, command)
     return _run
 
@@ -1350,7 +1404,7 @@ def restore_boot_volume(instance_id: str,
             notify=notify)
     except ValueError as exc:
         message = str(exc)
-        if "正在换盘" in message:
+        if "正在换盘" in message or "正在缩容" in message:
             return error_response(message, status_code=409)
         return error_response(message, status_code=400)
     except OCIError as exc:

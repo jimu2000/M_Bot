@@ -21,12 +21,42 @@ import hmac
 import json
 import logging
 import os
+import re
 import threading
 import time
 from datetime import datetime
 
 from oci.boot_swap import BootSwapError, swap_boot_volume
+
+try:
+    # Boot-volume shrink backend (delivered by a parallel task): import
+    # it when present; until it lands, keep placeholders so the web
+    # layer still loads and its tests can run (the runner refuses
+    # to start when shrink_boot_volume is None, see _run_bootshrink).
+    # 启动盘缩容后端（并行任务交付）：有就导入；没到货时先占位，
+    # Web 层照常加载、测试照常跑（shrink_boot_volume 为 None 时
+    # _run_bootshrink 拒绝启动，见该函数）。
+    from oci.boot_shrink import BootShrinkError, shrink_boot_volume
+except ImportError:  # pragma: no cover - 后端模块未就绪时的占位分支
+    class BootShrinkError(Exception):
+        """占位异常：oci.boot_shrink 未就绪时用，真实实现见该模块。
+
+        属性与真实版一致（rolled_back / old_boot_volume_id /
+        new_boot_volume_id / stage），调用方按同款处理。
+        """
+
+        def __init__(self, message, rolled_back=False,
+                     old_boot_volume_id=None, new_boot_volume_id=None,
+                     stage=None):
+            super().__init__(message)
+            self.rolled_back = rolled_back
+            self.old_boot_volume_id = old_boot_volume_id
+            self.new_boot_volume_id = new_boot_volume_id
+            self.stage = stage
+
+    shrink_boot_volume = None
 from oci.client import OCIClient, QuotaExceededError
+from oci.images import resolve_region_image_id
 from oci.dd_init import DD_SSH_PORT, start_dd_init, validate_ssh_public_key
 from oci.grabber import GrabCancelledError, Grabber
 from oci.network import get_public_ip, wait_for_public_ip
@@ -397,7 +427,8 @@ TASKS = TaskRegistry()
 
 # ---------------- 抢机任务 ----------------
 
-def _dd_security_payload(user_init_script, ssh_keys_file):
+def _dd_security_payload(user_init_script, ssh_keys_file,
+                         install_security=True):
     """DD 后安全加固的传文件清单 + 合并后的初始化脚本。
 
     DD 开时，DD 完成后除了跑用户自己的初始化脚本，还要自动跑安全
@@ -407,6 +438,9 @@ def _dd_security_payload(user_init_script, ssh_keys_file):
     自己的脚本。传文件清单里是安全脚本要用的文件（流量看门狗、
     安全守护、自动升级脚本）与 Bark 配置（/root/.traffic_guard_bark，
     从 M_bot_config.conf 的 [bark] 节取 url/key，供看门狗推送用）。
+    install_security=False 时（v2.35.0 开关）不传加固文件、不跑
+    dd_security.sh，只跑用户自己的初始化脚本；SSH 公钥照常补回
+    （DD 会清空 authorized_keys，补公钥是恢复登录能力，不是加固）。
     返回 (files, combined_script, ssh_keys)：files 是 upload_files
     要的列表；combined_script 是 DD 初始化脚本；ssh_keys 是要补回
     authorized_keys 的公钥列表（用户 keys + guard 公钥）。
@@ -414,30 +448,31 @@ def _dd_security_payload(user_init_script, ssh_keys_file):
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     scripts_dir = os.path.join(repo_root, "scripts")
     files = []
-    for name, remote, mode in (
-            ("oracle_traffic_ultimate.py",
-             "/usr/local/bin/oracle_traffic_ultimate.py", 0o755),
-            ("vps_security_guard.sh",
-             "/usr/local/bin/vps_security_guard.sh", 0o755),
-            ("nginx-auto-update.sh",
-             "/usr/local/bin/nginx-auto-update.sh", 0o700),
-            ("xray-auto-update.sh",
-             "/usr/local/bin/xray-auto-update.sh", 0o700)):
-        local = os.path.join(scripts_dir, name)
-        if os.path.isfile(local):
-            files.append({"local": local, "remote": remote, "mode": mode})
-    # Bark config for the on-instance scripts (traffic watchdog reads it).
-    # 实例上脚本用的 Bark 配置（流量看门狗读它）。
-    try:
-        bark = load_bark_config()
-    except Exception:  # noqa: BLE001 - 读不到就跳过，不阻断
-        bark = {}
-    if bark.get("key"):
-        files.append({
-            "content": json.dumps(
-                {"url": bark.get("url") or "", "key": bark.get("key")},
-                ensure_ascii=False),
-            "remote": "/root/.traffic_guard_bark", "mode": 0o600})
+    if install_security:
+        for name, remote, mode in (
+                ("oracle_traffic_ultimate.py",
+                 "/usr/local/bin/oracle_traffic_ultimate.py", 0o755),
+                ("vps_security_guard.sh",
+                 "/usr/local/bin/vps_security_guard.sh", 0o755),
+                ("nginx-auto-update.sh",
+                 "/usr/local/bin/nginx-auto-update.sh", 0o700),
+                ("xray-auto-update.sh",
+                 "/usr/local/bin/xray-auto-update.sh", 0o700)):
+            local = os.path.join(scripts_dir, name)
+            if os.path.isfile(local):
+                files.append({"local": local, "remote": remote, "mode": mode})
+        # Bark config for the on-instance scripts (traffic watchdog reads it).
+        # 实例上脚本用的 Bark 配置（流量看门狗读它）。
+        try:
+            bark = load_bark_config()
+        except Exception:  # noqa: BLE001 - 读不到就跳过，不阻断
+            bark = {}
+        if bark.get("key"):
+            files.append({
+                "content": json.dumps(
+                    {"url": bark.get("url") or "", "key": bark.get("key")},
+                    ensure_ascii=False),
+                "remote": "/root/.traffic_guard_bark", "mode": 0o600})
     # SSH keys to re-add after DD (DD wipes authorized_keys).
     # DD 后要补回的公钥（用户 keys + guard 公钥）。
     keys = []
@@ -460,13 +495,15 @@ def _dd_security_payload(user_init_script, ssh_keys_file):
     keys = [k for k in dict.fromkeys(k for k in keys if k and k.strip())]
     # Combined init script: security hardening first, then the user's own
     # script (if any). 合并后的初始化脚本：先跑安全加固，再跑用户自己的脚本。
+    # install_security=False 时不读 dd_security.sh，只拼用户自己的脚本。
     security_script = ""
-    sec_path = os.path.join(scripts_dir, "dd_security.sh")
-    try:
-        with open(sec_path, encoding="utf-8") as f:
-            security_script = f.read()
-    except OSError:
-        security_script = ""
+    if install_security:
+        sec_path = os.path.join(scripts_dir, "dd_security.sh")
+        try:
+            with open(sec_path, encoding="utf-8") as f:
+                security_script = f.read()
+        except OSError:
+            security_script = ""
     parts = []
     if security_script.strip():
         parts.append(security_script.rstrip("\n"))
@@ -511,6 +548,48 @@ def validate_image_region(image_id, region):
             f"镜像是 {img_region} 区的，与所选区域 {expected} 不一致："
             f"请用 {expected} 区的镜像 OCID，或切到 {img_region} 区的"
             "账号/区域再创建。")
+
+
+# 架构占位符后缀 -> 架构（与 web/routes/create.py 的
+# _IMAGE_PLACEHOLDER_SUFFIX 同表；抢机入口收到占位符时同样要
+# 按区域解析，见 _resolve_grab_image_id）。
+_IMAGE_PLACEHOLDER_SUFFIX = {
+    "-aarch64": "aarch64",
+    "-x86": "x86_64",
+}
+
+
+def _resolve_grab_image_id(cli, compartment_id, image_id):
+    """抢机入口的镜像区域解析（v2.37.0）。
+
+    image_id 是架构占位符（-aarch64 / -x86）时，按 cli.region
+    所指的任务区域解析真实镜像 OCID：表里已有同区域镜像直接用，
+    表里是另一区镜像或未配置时走 oci/images.py 现查该区域镜像，
+    查不到抛 ValueError（不静默回落到异区镜像）。
+    不是占位符时返回 None（调用方保留原值，仍由
+    validate_image_region 校验真实 OCID 的区域）。
+    cli 没有可用的 sdk_list_images（如测试替身）时返回 None，
+    保持旧行为。
+    """
+    if not isinstance(image_id, str):
+        return None
+    arch = None
+    for suffix, candidate in _IMAGE_PLACEHOLDER_SUFFIX.items():
+        if image_id.endswith(suffix):
+            arch = candidate
+            break
+    if arch is None:
+        return None
+    region = (getattr(cli, "region", None) or "").lower()
+    if not region or not compartment_id:
+        return None
+    if not callable(getattr(cli, "sdk_list_images", None)):
+        return None
+    table_id = config.IMAGE_IDS.get(arch, "")
+    if image_region(table_id) == region:
+        return table_id
+    return resolve_region_image_id(cli, compartment_id, region, arch,
+                                   fallback_image_id=table_id)
 
 
 def _notify_grab_success(registry, task_id, cli, params, result, notify):
@@ -600,8 +679,10 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
             # DD 后安全加固：传安全文件、补 SSH 公钥、安全脚本 + 用户脚本
             # 一起跑（见 _dd_security_payload）。DD security hardening:
             # upload files, re-add SSH keys, run security + user script.
+            # install_security=False（v2.35.0 开关）时只跑用户自己的脚本。
             dd_files, dd_script, dd_keys = _dd_security_payload(
-                params.get("init_script"), params.get("ssh_keys_file"))
+                params.get("init_script"), params.get("ssh_keys_file"),
+                install_security=params.get("install_security", True))
 
             def _on_event(event_type, message, _name=name, _ip=public_ip):
                 if event_type == "dd_done":
@@ -662,6 +743,17 @@ def _notify_grab_failure(registry, task_id, params, notify, reason):
             registry.append_log(task_id, fmt_notify_outcome(outcome))
     except Exception as exc:  # noqa: BLE001 - 通知绝不拖垮任务
         registry.append_log(task_id, f"抢机失败通知失败：{exc}")
+
+
+def _oci_error_code(exc):
+    """从 OCI 异常的 raw_output（已脱敏，见 oci/client.py）里提取
+    OCI 错误码（如 CannotParseRequest），供任务日志展示。
+    v2.37.1：以前任务日志只剩分类文案“OCI 调用失败”，真实错误码
+    只在服务端 journal 里，面板上查不到原因；现在把错误码拼进
+    任务日志与失败通知，下次失败一眼就能看到根因。"""
+    raw = getattr(exc, "raw_output", "") or ""
+    match = re.search(r'"code"\s*:\s*"([^"]+)"', raw)
+    return match.group(1) if match else None
 
 
 def _run_grabber(registry, task_id, cli, compartment_id, params,
@@ -796,8 +888,12 @@ def _run_grabber(registry, task_id, cli, compartment_id, params,
         return
     except Exception as exc:  # noqa: BLE001 - 线程里任何异常都要落到任务状态
         registry.set_status(task_id, "failed")
-        registry.append_log(task_id, f"抢机失败：{exc}")
-        _notify_grab_failure(registry, task_id, params, notify, str(exc))
+        reason = str(exc)
+        code = _oci_error_code(exc)
+        if code:
+            reason += f"（OCI 错误码：{code}）"
+        registry.append_log(task_id, f"抢机失败：{reason}")
+        _notify_grab_failure(registry, task_id, params, notify, reason)
         return
     # Check the cancel flag once more after run() returns normally (a grab cancelled at the exact moment of success does not count as success). run() 正常返回后也检查一次取消标志（抢到瞬间被取消时不算成功）。
     stop_event = registry.stop_event(task_id)
@@ -846,6 +942,14 @@ def start_grab_task(registry, cli, compartment_id, params,
     # 镜像 launch 会报 ResourceNotFound）。cli.region 即任务区域；
     # 不通过抛 ValueError（网页创建转 400，计划触发记日志不启动）。
     # 这里是网页创建与计划触发共用的入口，守住它两边都拦得住。
+    # v2.37.0：params 里还是架构占位符时，先按任务区域解析成该区
+    # 的真实镜像（不要留一条只用新加坡镜像的老路）；解析不到抛错，
+    # 不静默回落到异区镜像。
+    resolved_image = _resolve_grab_image_id(
+        cli, compartment_id, params.get("image_id"))
+    if resolved_image is not None:
+        params = dict(params)
+        params["image_id"] = resolved_image
     validate_image_region(params.get("image_id"),
                           getattr(cli, "region", None))
     detail = (f"抢机：{params.get('display_name', '?')}"
@@ -1137,12 +1241,14 @@ def start_bootswap_task(registry, cli, compartment_id, instance_id,
                         notify=None):
     """注册换盘任务并开 daemon 线程跑，返回任务 ID。
 
-    同一实例已有换盘任务在跑时抛 ValueError（调用方应转 409）。
+    同一实例已有换盘或缩容任务在跑时抛 ValueError（调用方应转 409）。
     notify：双通道通知信息 {"token", "chat_id"}，为 None 时不通知。
     """
     with _BOOTSWAP_LOCK:
         if instance_id in _BOOTSWAP_RUNNING:
             raise ValueError("这台实例正在换盘，请等它完成后再试。")
+        if instance_id in _BOOTSHRINK_RUNNING:
+            raise ValueError("这台实例正在缩容，请等它完成后再试。")
         _BOOTSWAP_RUNNING.add(instance_id)
     task_id = registry.create(
         "bootswap", detail=f"引导卷恢复：{instance_name}")
@@ -1150,6 +1256,149 @@ def start_bootswap_task(registry, cli, compartment_id, instance_id,
         target=_run_bootswap,
         args=(registry, task_id, cli, compartment_id, instance_id,
               instance_name, backup_id, backup_name, notify),
+        daemon=True)
+    thread.start()
+    return task_id
+
+
+# ---------------- 启动盘缩容（停机换小盘，原地缩容） ----------------
+
+# Set of instance OCIDs currently being boot-shrunk (only one shrink
+# task per instance at a time; same cross-process caveat as
+# _BOOTSWAP_RUNNING: the bot process has its own lock, so shrinking
+# the same machine from both processes at once is the user's
+# responsibility to avoid). 正在缩容的实例 OCID 集合（同一实例同时
+# 只允许一个缩容任务；与 _BOOTSWAP_RUNNING 同款跨进程说明）。
+_BOOTSHRINK_RUNNING = set()
+_BOOTSHRINK_LOCK = threading.Lock()
+
+
+def _run_bootshrink(registry, task_id, cli, compartment_id, instance_id,
+                    instance_name, params, ssh_runner, notify):
+    """缩容任务的线程体：跑 shrink，进度进任务日志，结果双通道通知。
+
+    params：{new_boot_volume_id, old_boot_volume_id, backup_id,
+    helper_instance_id, target_size_gb, delete_old_volume,
+    delete_backup, expected_public_ip, ssh_port}。delete_backup=True 时后端只
+    在开机验证通过后才删备份（验证没通过不删，备份是安全网）。
+    ssh_port：第 ⑤ 步 SSH 探测端口（可选；不传时后端按 14422→22 顺序探测）。
+    线程里任何异常都要落到任务状态，不能静默消失。
+    """
+    registry.set_status(task_id, "running")
+
+    def on_step(text):
+        registry.append_log(task_id, text)
+
+    try:
+        if shrink_boot_volume is None:
+            raise RuntimeError(
+                "后端模块 oci.boot_shrink 未就绪，无法缩容")
+        result = shrink_boot_volume(
+            cli, compartment_id, instance_id,
+            params["new_boot_volume_id"], params["old_boot_volume_id"],
+            params["backup_id"], params["helper_instance_id"],
+            ssh_runner, params["target_size_gb"],
+            on_step=on_step,
+            delete_old_volume=params.get("delete_old_volume", True),
+            delete_backup=params.get("delete_backup", False),
+            expected_public_ip=params.get("expected_public_ip"),
+            ssh_port=params.get("ssh_port"))
+    except BootShrinkError as exc:
+        registry.set_status(task_id, "failed")
+        registry.append_log(task_id, f"缩容失败：{exc}")
+        if notify:
+            body = (f"❌ 实例「{instance_name}」启动盘缩容失败：{exc}\n"
+                    + ("已换回旧盘。" if getattr(exc, "rolled_back", False)
+                       else "回滚未完成，请在控制台手动处理。"))
+            try:
+                notify_dual(notify.get("token"), notify.get("chat_id"),
+                            "💾 启动盘缩容失败", body, group="bootshrink")
+            except Exception as notify_exc:  # noqa: BLE001 - 通知失败只记日志
+                registry.append_log(task_id, f"通知发送失败：{notify_exc}")
+        return
+    except Exception as exc:  # noqa: BLE001 - 线程里任何异常都要落到任务状态
+        registry.set_status(task_id, "failed")
+        registry.append_log(task_id, f"缩容失败：{exc}")
+        if notify:
+            try:
+                notify_dual(notify.get("token"), notify.get("chat_id"),
+                            "💾 启动盘缩容失败",
+                            f"❌ 实例「{instance_name}」启动盘缩容失败：{exc}",
+                            group="bootshrink")
+            except Exception as notify_exc:  # noqa: BLE001 - 通知失败只记日志
+                registry.append_log(task_id, f"通知发送失败：{notify_exc}")
+        return
+    finally:
+        with _BOOTSHRINK_LOCK:
+            _BOOTSHRINK_RUNNING.discard(instance_id)
+    result = result or {}
+    registry.set_result(task_id, {
+        "instance_id": instance_id,
+        "old_boot_volume_id": result.get("old_boot_volume_id"),
+        "new_boot_volume_id": result.get("new_boot_volume_id"),
+        "rolled_back": result.get("rolled_back"),
+        "old_volume_deleted": result.get("old_volume_deleted"),
+        "public_ip": result.get("public_ip"),
+        "target_size_gb": result.get("target_size_gb"),
+    })
+    old_tail = (result.get("old_boot_volume_id") or "")[-4:]
+    new_tail = (result.get("new_boot_volume_id") or "")[-4:]
+    target_gb = result.get("target_size_gb") or params.get("target_size_gb")
+    old_note = ("已删除，额度已释放" if result.get("old_volume_deleted")
+                else "已拆下，自动删除失败，请手动删除")
+    registry.append_log(
+        task_id,
+        f"缩容成功：新盘 …{new_tail}（{target_gb}GB），"
+        f"旧盘 …{old_tail}（{old_note}）。")
+    registry.set_status(task_id, "done")
+    clear_cloud_report_cache()
+    clear_quota_cache()
+    if notify:
+        body = (
+            f"✅ 实例「{instance_name}」启动盘缩容成功。\n"
+            f"新启动盘：…{new_tail}（{target_gb}GB）\n"
+            f"旧启动盘：…{old_tail}（{old_note}）")
+        if result.get("public_ip"):
+            body += f"\n公网 IP：{result['public_ip']}"
+        if params.get("delete_backup"):
+            body += "\n备份：已按设置在开机验证通过后删除。"
+        else:
+            body += "\n备份：已保留。"
+        try:
+            notify_dual(notify.get("token"), notify.get("chat_id"),
+                        "💾 启动盘缩容成功", body, group="bootshrink")
+        except Exception as notify_exc:  # noqa: BLE001 - 通知失败只记日志
+            registry.append_log(task_id, f"通知发送失败：{notify_exc}")
+
+
+def start_bootshrink_task(registry, cli, compartment_id, instance_id,
+                          instance_name, params, ssh_runner, notify=None):
+    """注册缩容任务并开 daemon 线程跑，返回任务 ID。
+
+    params：{new_boot_volume_id, old_boot_volume_id, backup_id,
+    helper_instance_id, target_size_gb, delete_old_volume,
+    delete_backup, expected_public_ip}；delete_backup 默认 False
+    （备份是安全网，只在开机验证通过后才删）。
+    同一实例已有缩容或换盘任务在跑时抛 ValueError（调用方应转 409）。
+    notify：双通道通知信息 {"token", "chat_id"}，为 None 时不通知。
+    """
+    with _BOOTSHRINK_LOCK:
+        if instance_id in _BOOTSHRINK_RUNNING:
+            raise ValueError("这台实例正在缩容，请等它完成后再试。")
+        if instance_id in _BOOTSWAP_RUNNING:
+            raise ValueError("这台实例正在换盘，请等它完成后再试。")
+        _BOOTSHRINK_RUNNING.add(instance_id)
+    try:
+        task_id = registry.create(
+            "bootshrink", detail=f"启动盘缩容：{instance_name}")
+    except Exception:
+        with _BOOTSHRINK_LOCK:
+            _BOOTSHRINK_RUNNING.discard(instance_id)
+        raise
+    thread = threading.Thread(
+        target=_run_bootshrink,
+        args=(registry, task_id, cli, compartment_id, instance_id,
+              instance_name, params, ssh_runner, notify),
         daemon=True)
     thread.start()
     return task_id
@@ -1417,6 +1666,39 @@ def _plan_grab_params(plan):
     return params
 
 
+# 形状 -> 镜像架构（计划触发时 PLAN_DEFAULTS 跨区解析用；与
+# web/routes/create.py 的 _SHAPE_ARCH 同表）。
+_PLAN_SHAPE_ARCH = {
+    "VM.Standard.A1.Flex": "aarch64",
+    "VM.Standard.E2.1.Micro": "x86_64",
+}
+
+
+def _resolve_plan_image(cli, compartment_id, plan, params, plan_region):
+    """计划触发时的镜像区域解析（v2.37.0）。
+
+    计划没填 image_id 时 params 里的镜像来自 PLAN_DEFAULTS（主区
+    默认值）：若它是另一区的真实 OCID，按计划区域现查该区域镜像
+    （oci/images.py），查不到抛 ValueError（触发失败，不启动抢机，
+    不静默回落到异区镜像）。计划显式填了 image_id 时不动它，
+    仍由 _validate_plan_runtime 的 validate_image_region 校验；
+    PLAN_DEFAULTS 还是占位符（未配置）时也不动，仍由
+    _validate_plan_runtime 按占位符拒绝。
+    """
+    if plan.get("image_id"):
+        return
+    default_image = PLAN_DEFAULTS.get("image_id") or ""
+    default_region = image_region(default_image)
+    if default_region is None or default_region == (plan_region or ""):
+        return
+    arch = _PLAN_SHAPE_ARCH.get(plan.get("shape"))
+    if arch is None:
+        return
+    params["image_id"] = resolve_region_image_id(
+        cli, compartment_id, plan_region, arch,
+        fallback_image_id=default_image)
+
+
 def _validate_plan_runtime(plan, profile, params):
     """计划触发时的重校验（S3，2026-11-29 审计；M9，2026-11-30 审计）：
 
@@ -1527,6 +1809,10 @@ def _run_plan_job(plan_id):
         cfg = config.get_profile_config(profile)
         cli = OCIClient(profile=profile, region=cfg["region"])
         params = _plan_grab_params(plan)
+        # v2.37.0：PLAN_DEFAULTS 的镜像是主区默认值，计划区域与之
+        # 不符时按计划区域现查镜像（不要留一条只用新加坡镜像的老路）。
+        _resolve_plan_image(cli, cfg["compartment_id"], plan, params,
+                            cfg["region"])
         _validate_plan_runtime(plan, profile, params)
         # The detail prefix carries the plan id, so the dedup check above can recognize a running task of the same plan. detail 前缀带计划 id，供上面的去重判断识别同一计划的在跑任务。
         start_grab_task(TASKS, cli, cfg["compartment_id"], params,
