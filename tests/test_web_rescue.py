@@ -332,7 +332,11 @@ class TestNetbootGuideApi(RescueWebTestCase):
         body = r.json()
         self.assertTrue(body["ok"])
         self.assertIn("FS0:", body["efi_commands"])
-        self.assertEqual(body["tftp_server"], "203.0.113.10")
+        self.assertIn("tftp <TFTP节点IP> netboot.xyz.efi",
+                      body["efi_commands"])
+        self.assertIsNone(body["tftp_server"])
+        self.assertFalse(body["tftp_available"])
+        self.assertIn("当前无可用 TFTP 节点", body["tftp_note"])
         self.assertTrue(any("Alpine" in s["text"]
                             for s in body["menu_steps"]))
 

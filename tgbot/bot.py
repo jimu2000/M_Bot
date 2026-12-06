@@ -245,6 +245,23 @@ def build_application():
     application.add_handler(CallbackQueryHandler(
         handlers_extra.boot_backup_delete_callback, pattern=r"^bb:delete:"))
     application.add_handler(CallbackQueryHandler(
+        handlers_extra.boot_shrink_start_callback, pattern=r"^bb:shrink$"))
+    application.add_handler(CallbackQueryHandler(
+        handlers_extra.boot_shrink_pick_instance_callback,
+        pattern=r"^sh:inst:"))
+    application.add_handler(CallbackQueryHandler(
+        handlers_extra.boot_shrink_pick_helper_callback,
+        pattern=r"^sh:helper:"))
+    application.add_handler(CallbackQueryHandler(
+        handlers_extra.boot_shrink_pick_new_volume_callback,
+        pattern=r"^sh:newvol:"))
+    application.add_handler(CallbackQueryHandler(
+        handlers_extra.boot_shrink_pick_backup_callback,
+        pattern=r"^sh:backup:"))
+    application.add_handler(CallbackQueryHandler(
+        handlers_extra.boot_shrink_toggle_delete_backup_callback,
+        pattern=r"^sh:toggle-delbackup$"))
+    application.add_handler(CallbackQueryHandler(
         handlers_extra.bootswap_callback, pattern=r"^bs:"))
     application.add_handler(CallbackQueryHandler(
         handlers_extra.watchdog_callback, pattern=r"^wd:"))

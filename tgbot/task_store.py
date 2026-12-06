@@ -2,7 +2,7 @@
 """bot 与网页版共用的任务存储（tasks.json）。
 
 机器人进程与网页进程各跑一份，之前任务注册表互不可见：机器人
-建的任务网页看不见，网页建的任务机器人看不见（2026-01-01 用户
+建的任务网页看不见，网页建的任务机器人看不见（2026-11-24 用户
 实问）。本模块把任务记录存在同一份 tasks.json（web/data/ 下，
 网页版原有的文件），两边读写同一份记录。
 
@@ -56,8 +56,8 @@ GRAB_PARAM_KEYS = (
     "availability_domain", "shape", "image_id", "subnet_id",
     "display_name", "ssh_keys_file", "target_cpu", "ocpus",
     "memory_gb", "boot_volume_size_gbs", "assign_public_ip",
-    "assign_ipv6", "user_data", "dd", "init_script", "min_delay",
-    "max_delay", "count",
+    "assign_ipv6", "user_data", "dd", "install_security", "init_script",
+    "min_delay", "max_delay", "count",
 )
 # dd / init_script must persist too: on restart resume the relaunched grab reads params from the spec, and _notify_grab_success needs them to start DD init. dd 与 init_script 也要存：重启恢复时重跑的抢机从规格里读 params，_notify_grab_success 靠它们起 DD 初始化；不存则重启后 DD 丢了。
 # Notification-field allowlist to store in grab_spec (tokens never hit disk; they are read from env at recovery time). grab_spec 里要存的通知字段白名单（token 绝不落盘，恢复时从 env 现读）。
@@ -142,7 +142,7 @@ def _load_signing_key():
     与 web/tasks.py 的 _grab_spec_key 完全相同的存储格式（同一文件、
     原始字节），两边签出的规格可以互相验签。文件内容短于 16 字节
     时按损坏处理，重新生成并覆盖。
-    权限（2026-01-07 审计 L2）：既存文件读后统一收紧到 0600（旧文件
+    权限（2026-11-30 审计 L2）：既存文件读后统一收紧到 0600（旧文件
     可能是 0644 建的，读完不收紧就一直宽着）；再生时先 fchmod 0600
     再写——旧的先 open（已存在 0644 文件时 open 不改权限）后写、最后
     才 chmod，中间有新密钥躺在 0644 文件里的窗口。

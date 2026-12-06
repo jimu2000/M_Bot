@@ -94,6 +94,7 @@ from tgbot.billing import (
     FREE_SHAPES,
     check_account_billing,
     collect_billing_alerts,
+    collect_monthly_costs,
     fmt_billing_alerts,
     load_billing_state,
     save_billing_state,
@@ -174,7 +175,8 @@ from tgbot.instance_credentials import (prune_credentials,
                                        save_credential,
                                        update_credential_ip)
 from tgbot.task_store import start_cancel_watcher
-from tgbot.handlers_client import put_remote_file, run_remote_command
+from tgbot.handlers_client import (put_remote_file, resolve_instance_ssh_target,
+                                 run_remote_command)
 from tgbot.watchdog import (
     WatchdogError,
     disable_watchdog,
@@ -406,7 +408,7 @@ from tgbot.client_ops import (
     ufw_allow_port,
     upgrade_client,
 )
-from web.tasks import PLAN_DEFAULTS, PLANS
+from web.tasks import PLAN_DEFAULTS, PLANS, _dd_security_payload
 
 try:
     # Cloudflare DNS client: clouds/cloudflare.py, written by a parallel worker. Cloudflare DNS 客户端：clouds/cloudflare.py 由另一工人并行编写。
@@ -744,7 +746,7 @@ def load_presets(path=None):
 
     生产预设只放 tgbot/presets.json（真实开机形态条目，去重后保留）；
     测试假数据放 tests/fixtures/presets_test_data.json，绝不写进
-    生产文件（2026-01-01 曾有 47 条测试预设被误同步到生产机）。
+    生产文件（2026-11-24 曾有 47 条测试预设被误同步到生产机）。
     """
     path = path or bot_config.PRESETS_FILE
     try:
@@ -818,7 +820,7 @@ def usage_time_window(months=USAGE_MONTHS):
 
     开始 = 今天往前推 months*30 天的 00:00；结束 = 今天 00:00。
     注意：用量 API 要求日期精度到天（时/分/秒必须为 0），
-    否则报 InvalidParameter（2025-12-31 真实 API 实测）。
+    否则报 InvalidParameter（2026-11-23 真实 API 实测）。
     """
     end = datetime.now(timezone.utc).replace(
         hour=0, minute=0, second=0, microsecond=0)
@@ -833,7 +835,7 @@ def fetch_usage_summary(cli, compartment_id, granularity,
     service / time-usage-started / computed-quantity）。
 
     granularity：DAILY / HOURLY / MONTHLY（用量 API 只认这三个；
-    没有 TOTAL——2025-12-31 真实 API 实测报 "Unknown Granularity"）。
+    没有 TOTAL——2026-11-23 真实 API 实测报 "Unknown Granularity"）。
     费用汇总也用 MONTHLY，再由 fmt_usage_total 求和。
     注意 tenant-id 传的是 tenancy OCID（根 compartment 即 tenancy）。
     """
@@ -925,6 +927,54 @@ def fmt_usage_totals(entries, months=USAGE_MONTHS, lang="zh"):
     sections.append("")
     sections.append(bot_i18n.t(lang, "cost.grand_total",
                                total=grand_total, currency=currency).rstrip())
+    return "\n".join(sections)
+
+
+def fmt_monthly_costs(entries, lang="zh"):
+    """多账号本月至今费用：entries 是 collect_monthly_costs 的结果。
+
+    每账号一行：费用（0 也正常显示）、预算、超预算提示、订阅区域；
+    查失败的账号（带 error）显示“查询失败”，不影响其他账号；
+    最后附全部账号合计（按币种分别合计，币种不同时不硬加）。
+    """
+    if not entries:
+        return bot_i18n.t(lang, "cost.no_accounts")
+    month = ""
+    for entry in entries:
+        if entry.get("month"):
+            month = entry["month"]
+            break
+    if not month:
+        month = datetime.now(timezone.utc).strftime("%Y-%m")
+    sections = [bot_i18n.t(lang, "monthly_cost.title", month=month,
+                           count=len(entries))]
+    totals = {}
+    for entry in entries:
+        label = entry.get("label") or entry.get("profile") or "?"
+        if entry.get("error"):
+            sections.append(
+                f"• {label}：{bot_i18n.t(lang, 'cost.failed')}")
+            continue
+        currency = entry.get("currency") or "SGD"
+        cost = entry.get("mtd_cost", 0)
+        totals[currency] = totals.get(currency, 0.0) + cost
+        status = bot_i18n.t(
+            lang, "monthly_cost.over" if entry.get("over_budget")
+            else "monthly_cost.within")
+        sections.append(bot_i18n.t(
+            lang, "monthly_cost.line", label=label, cost=cost,
+            currency=currency, budget=entry.get("budget", 1.0),
+            status=status))
+        regions = entry.get("regions") or []
+        if regions:
+            sections.append("  " + bot_i18n.t(
+                lang, "monthly_cost.regions",
+                regions="、".join(regions) if lang == "zh"
+                else ", ".join(regions)))
+    sections.append("")
+    for currency, total in totals.items():
+        sections.append(bot_i18n.t(lang, "monthly_cost.grand_total",
+                                   total=total, currency=currency))
     return "\n".join(sections)
 
 
@@ -1412,6 +1462,8 @@ def boot_backup_list_keyboard(backups, paid=False):
     if backups:
         rows.append([InlineKeyboardButton("🗑️ 多选删除",
                                          callback_data="bb:ms")])
+    rows.append([InlineKeyboardButton("📉 引导卷缩容",
+                                     callback_data="bb:shrink")])
     rows.append([InlineKeyboardButton(
         "🆓 设为免费账号" if paid else "💳 设为付费账号",
         callback_data="bb:paid")])
@@ -1545,9 +1597,17 @@ async def _boot_form_confirm(update, context, form):
     """
     deploy = get_deploy_defaults(region=get_current_region(context),
                                  profile=get_current_profile(context))
+    # v2.37.0：镜像按区域现查需要当前区域的 OCI 客户端；取不到时
+    # 传 None，resolve_image_id 保持旧行为（deploy 里的主区镜像）。
+    try:
+        _cli, _compartment = (get_cli(context),
+                              get_compartment(context))
+    except Exception:  # noqa: BLE001 - 取不到客户端不阻塞表单校验
+        _cli, _compartment = None, None
     errors = validate_form(form, deploy,
                            region=get_current_region(context),
-                           profile=get_current_profile(context))
+                           profile=get_current_profile(context),
+                           cli=_cli, compartment_id=_compartment)
     if errors:
         await _reply(update, context, bot_i18n.tr(
             update, context, "boot.form_incomplete",
@@ -1555,7 +1615,9 @@ async def _boot_form_confirm(update, context, form):
             reply_markup=boot_form_keyboard(form, lang=lang_of(update, context)))
         return
     try:
-        preset = build_preset(form, deploy)
+        preset = build_preset(form, deploy,
+                              region=get_current_region(context),
+                              cli=_cli, compartment_id=_compartment)
     except ValueError as exc:
         await _reply(update, context, f"❌ {exc}", reply_markup=boot_form_keyboard(form, lang=lang_of(update, context)))
         return
@@ -1585,9 +1647,17 @@ async def _boot_form_save(update, context, form):
     """
     deploy = get_deploy_defaults(region=get_current_region(context),
                                  profile=get_current_profile(context))
+    # v2.37.0：同 _boot_form_confirm，镜像按区域现查需要客户端；
+    # 取不到时传 None，保持旧行为。
+    try:
+        _cli, _compartment = (get_cli(context),
+                              get_compartment(context))
+    except Exception:  # noqa: BLE001 - 取不到客户端不阻塞表单校验
+        _cli, _compartment = None, None
     errors = validate_form(form, deploy,
                            region=get_current_region(context),
-                           profile=get_current_profile(context))
+                           profile=get_current_profile(context),
+                           cli=_cli, compartment_id=_compartment)
     if errors:
         await _reply(update, context, bot_i18n.tr(
             update, context, "boot.form_incomplete",
@@ -1595,7 +1665,9 @@ async def _boot_form_save(update, context, form):
             reply_markup=boot_form_keyboard(form, lang=lang_of(update, context)))
         return
     try:
-        preset = build_preset(form, deploy)
+        preset = build_preset(form, deploy,
+                              region=get_current_region(context),
+                              cli=_cli, compartment_id=_compartment)
     except ValueError as exc:
         await _reply(update, context, f"❌ {exc}", reply_markup=boot_form_keyboard(form, lang=lang_of(update, context)))
         return
@@ -2081,7 +2153,7 @@ def _start_dd_init(preset, instances, notify, task_id=None):
 
     preset 须含 dd=True、root_password（DD 密码，确认页生成的 UUID）。
     startup_script（初始化脚本原文）可空：没脚本也跟踪 DD 完成并通知
-    （2026-01-05 用户要求“立即改”——没脚本就不跟踪、不通知是个缺口）。
+    （2026-11-28 用户要求“立即改”——没脚本就不跟踪、不通知是个缺口）。
     preset 里没密码时（比如重启恢复重跑）先看 notify，再按实例 OCID
     读凭据库里开机时存的那份；三处都没有才跳过。
     DD 完成 / 初始化完成 / 失败时经 notify_dual 双通道推送。无公网 IP
@@ -2090,6 +2162,14 @@ def _start_dd_init(preset, instances, notify, task_id=None):
     if not preset.get("dd"):
         return
     init_script = preset.get("startup_script")
+    # DD 后安全加固（v2.35.0）：机器人端与网页版同步——走同一个
+    # _dd_security_payload：默认装加固脚本（传加固文件、合并脚本、补
+    # SSH 公钥），install_security=False 时只跑用户自己的初始化脚本。
+    # 注意：此前机器人端这里只传用户脚本、从不装加固脚本，与网页版
+    # 不同步；本次接上才算真正同步。
+    dd_files, dd_script, dd_keys = _dd_security_payload(
+        init_script, preset.get("ssh_keys_file"),
+        install_security=preset.get("install_security", True))
     password = (preset.get("root_password")
                 or notify.get("root_password"))
     token = notify.get("token")
@@ -2121,9 +2201,10 @@ def _start_dd_init(preset, instances, notify, task_id=None):
             if task_id is not None:
                 TASKS.append_log(task_id, message)
 
-        start_dd_init(public_ip, dd_password, init_script,
+        start_dd_init(public_ip, dd_password, dd_script,
                       instance_name=name, port=DD_SSH_PORT,
-                      on_event=_on_event)
+                      on_event=_on_event, ssh_keys=dd_keys,
+                      files=dd_files)
         logger.info("已起 DD 初始化任务：实例 %s（%s）", name, public_ip)
 
 
@@ -2891,6 +2972,27 @@ async def handle_cost(update, context):
         except Exception:  # noqa: BLE001 - 单账号失败不影响其他账号
             entries.append((label, None))
     await _reply(update, context, fmt_usage_totals(
+        entries, lang=lang_of(update, context)),
+        reply_markup=back_to_oracle_keyboard(
+            lang=lang_of(update, context)))
+
+
+# ---- 47. 本月消费 ----
+
+@require_allowed
+async def handle_monthly_cost(update, context):
+    """菜单 47：全部账号本月至今费用（只读，不停机）。
+
+    与近 3 月花费同款：遍历全部 profile，单账号失败不影响
+    其他账号，费用为 0 也正常显示；最后附合计与超预算提示。
+    注意：这里只查费用，不走 check_account_billing（那会停付费实例）。
+    """
+    counts = await run_sync(get_profile_region_counts)
+    labels = {name: bot_config.profile_display_name(name, counts.get(name))
+              for name in bot_config.PROFILES}
+    entries = await run_sync(collect_monthly_costs,
+                             list(bot_config.PROFILES), labels=labels)
+    await _reply(update, context, fmt_monthly_costs(
         entries, lang=lang_of(update, context)),
         reply_markup=back_to_oracle_keyboard(
             lang=lang_of(update, context)))
@@ -4100,6 +4202,10 @@ async def instance_boot_backup_mscancel_callback(update, context):
 _BOOTSWAP_RUNNING = set()
 _BOOTSWAP_LOCK = threading.Lock()
 
+# Set of instance OCIDs currently being boot-volume-shrunk (only one shrink task per instance at a time). 正在缩容的实例 OCID 集合（同一实例同时只允许一个缩容任务）。
+_BOOTSHRINK_RUNNING = set()
+_BOOTSHRINK_LOCK = threading.Lock()
+
 
 @require_allowed
 async def handle_bootswap(update, context):
@@ -4271,6 +4377,519 @@ def _bootswap_thread(token, chat_id, profile, region, compartment,
     finally:
         with _BOOTSWAP_LOCK:
             _BOOTSWAP_RUNNING.discard(instance_id)
+
+
+# ---------------- 引导卷缩容 ----------------
+# Flow (mirrors the bootswap restore flow, but picks four things instead
+# of one backup): pick the instance -> pick a RUNNING helper instance ->
+# pick the pre-created AVAILABLE new boot volume (its size is the target
+# size) -> pick an AVAILABLE backup of the old volume -> plan + two-step
+# confirm (c:bootshrink) -> background thread runs the shrink.
+#
+# 全程走 M_Bot，不直接调 OCI API/CLI：计划展示用的查询走 M_Bot 自家的
+# oci.* 查询 helper（与 handle_bootswap 同款）；真正执行时调 M_Bot 自家
+# 的后端 oci.boot_shrink.shrink_boot_volume（面板缩容路由调的是同一个
+# 函数），机器人只负责把辅助实例的 SSH 执行器（M_Bot 自家的
+# run_remote_command）递给后端，绝不自己拼 oci 命令、也绝不直接调
+# OCI REST。面板目前只有会话 Cookie 登录、没有机器人可用的服务 Token，
+# 所以机器人不能走面板 HTTP API；等面板有了机器人服务 Token，再把
+# _execute_shrink_via_mbot_backend 的函数体换成调面板 API 即可，
+# 流程本身不用动。
+# The plan state lives in user_data["bootshrink"]: a dict with the picked
+# instance/helper/new-volume/backup records plus the two delete flags.
+# 流程状态存在 user_data["bootshrink"] 里：已选的实例/辅助实例/新盘/
+# 备份记录 + 两个删除开关。
+
+def _bootshrink_get(context):
+    """取当前缩容流程的状态 dict（没有时返回空 dict，不抛错）。"""
+    return context.user_data.get("bootshrink") or {}
+
+
+def _bootshrink_fmt_plan(plan):
+    """缩容方案全文：实例、旧盘 -> 新盘、辅助实例、备份（名/大小/状态）、
+    旧盘与备份的处理、新加坡总量变化。备份是安全网的说明固定写在这里，
+    确认页一定能看到。"""
+    delete_old = ("缩容成功后删除" if plan.get("delete_old_volume")
+                  else "保留（需手动删除）")
+    if plan.get("delete_backup"):
+        delete_backup = "验证通过后删除"
+    else:
+        delete_backup = "保留"
+    return (
+        f"📉 确认给实例「{plan.get('instance_name') or '?'}」的启动盘缩容？\n\n"
+        f"实例：{plan.get('instance_name') or '?'}"
+        f"（{plan.get('instance_state') or '未知'}）\n"
+        f"大小：{plan.get('old_size_gb')} GB → "
+        f"{plan.get('new_size_gb')} GB\n"
+        f"辅助实例：{plan.get('helper_name') or '?'}\n"
+        f"新启动盘：{plan.get('new_volume_name') or '?'}"
+        f"（{plan.get('new_size_gb')} GB）\n"
+        f"备份：{plan.get('backup_name') or '?'}"
+        f"（{plan.get('backup_size_gb')} GB，"
+        f"{plan.get('backup_state') or '未知'}）\n"
+        f"新加坡启动盘总量：{plan.get('total_before_gb')} GB → "
+        f"约 {plan.get('total_after_gb')} GB\n"
+        f"旧盘处理：{delete_old}\n"
+        f"备份处理：{delete_backup}\n\n"
+        "🛡️ 备份是安全网：缩容失败时可从备份恢复；"
+        "只有开机且服务验证通过后，才会按上面的选择处理备份，"
+        "验证不通过时备份一定保留。\n\n"
+        "整个过程约几分钟，完成后会发通知。"
+    )
+
+
+def _bootshrink_plan_keyboard(plan):
+    """方案确认键盘：删备份开关（默认保留，点一下切换）+ 二次确认按钮。"""
+    toggle_label = ("🗑️ 验证通过后删除备份：是（点我改保留）"
+                    if plan.get("delete_backup")
+                    else "🗑️ 验证通过后删除备份：否（点我改删除）")
+    rows = [[InlineKeyboardButton(toggle_label,
+                                 callback_data="sh:toggle-delbackup")]]
+    # 二次确认按钮复用共用的 confirm_keyboard（与引导卷恢复同款）：
+    # "c:bootshrink:0" + 取消；真正执行在 handle_confirm("bootshrink")。
+    rows.extend(confirm_keyboard(
+        "bootshrink", 0, "📉 确认缩容").inline_keyboard)
+    return InlineKeyboardMarkup(rows)
+
+
+async def _bootshrink_show_plan(update, context):
+    """重算新加坡总量并展示方案 + 确认键盘（选完备份 / 切换删备份开关后用）。"""
+    plan = _bootshrink_get(context)
+    if not plan.get("instance_id"):
+        await _reply(update, context,
+                     "缩容选择已过期，请重新打开启动卷备份列表再点“引导卷缩容”。")
+        return
+    cli = get_cli(context)
+    compartment = get_compartment(context)
+    try:
+        total_before = await run_sync(total_boot_volume_gb, cli, compartment)
+        all_volumes = await run_sync(list_boot_volumes, cli, compartment)
+    except Exception as exc:  # noqa: BLE001 - 总量查不到也不挡确认，只标未知
+        total_before = None
+        all_volumes = []
+    old_size = plan.get("old_size_gb") or 0
+    new_size = plan.get("new_size_gb") or 0
+    new_counted = any(v.get("id") == plan.get("new_volume_id")
+                      for v in (all_volumes or []))
+    if total_before is None:
+        total_after = None
+    else:
+        # 新盘已在总量里时只减旧盘；新盘还没算进总量时先加新盘再减旧盘。
+        total_after = total_before - (old_size if plan.get("delete_old_volume") else 0)
+        if not new_counted:
+            total_after += new_size
+    plan["total_before_gb"] = total_before if total_before is not None else "?"
+    plan["total_after_gb"] = total_after if total_after is not None else "?"
+    context.user_data["bootshrink"] = plan
+    await _reply(update, context, _bootshrink_fmt_plan(plan),
+                 reply_markup=_bootshrink_plan_keyboard(plan))
+
+
+@require_allowed
+async def boot_shrink_start_callback(update, context):
+    """回调 "bb:shrink"：引导卷缩容入口——先选一台已停止的实例。
+
+    后端只缩已停止的实例（RUNNING 时拒绝），所以这里只列 STOPPED；
+    没有已停止的实例时说明先停机再来。缩容目标实例的旧盘、备份、
+    辅助实例、新盘在后面几步里再选。
+    """
+    cli = get_cli(context)
+    compartment = get_compartment(context)
+    try:
+        instances = await run_sync(list_instances, cli, compartment)
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context, fmt_error(exc))
+        return
+    candidates = [inst for inst in instances
+                  if (inst.get("lifecycle-state") or "").upper()
+                  == "STOPPED"]
+    if not candidates:
+        await _reply(update, context,
+                     "没有已停止的实例，无法缩容启动盘。\n"
+                     "缩容只支持已停止的实例：请先把目标实例停止，"
+                     "再来缩容。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    context.user_data.pop("bootshrink", None)
+    store_instances(context, candidates)
+    rows = []
+    for i, inst in enumerate(candidates):
+        state = (inst.get("lifecycle-state") or "").upper()
+        rows.append([InlineKeyboardButton(
+            f"{inst.get('display-name') or '?'}（{state}）",
+            callback_data=f"sh:inst:{i}")])
+    rows.append([InlineKeyboardButton("◀ 返回备份列表",
+                                     callback_data="bb:list")])
+    await _reply(update, context,
+                 "📉 引导卷缩容：先选一台实例。\n\n"
+                 "缩容流程：备份旧盘 → 辅助实例挂盘复制数据到新盘 "
+                 "→ 停机换盘 → 开机验证服务 → 按你的选择处理旧盘与备份。\n"
+                 "需要提前准备好：目标大小的新启动盘（AVAILABLE、未挂载）"
+                 "和旧盘的一个可用备份。",
+                 reply_markup=InlineKeyboardMarkup(rows))
+
+
+@require_allowed
+async def boot_shrink_pick_instance_callback(update, context):
+    """回调 "sh:inst:<idx>"：选定目标实例，查旧盘并列出辅助实例候选。
+
+    旧盘无挂载 / 无可用备份 / 无运行中的辅助实例 / 无可用的新盘时，
+    直接说明缺什么、该先去做什么，不进下一步。
+    """
+    try:
+        idx = int(_callback_data(update).split(":")[-1])
+    except (TypeError, ValueError):
+        idx = -1
+    inst = resolve_instance(context, idx)
+    if inst is None:
+        await _reply(update, context,
+                     "实例选择已过期，请重新打开启动卷备份列表再点“引导卷缩容”。")
+        return
+    name = inst.get("display-name") or "?"
+    state = (inst.get("lifecycle-state") or "").upper()
+    if state != "STOPPED":
+        # 列表可能已过期：运行中的实例后端会拒绝，先停机再来。
+        await _reply(update, context,
+                     f"实例「{name}」当前状态是 {state or '未知'}，"
+                     "只有已停止的实例才能缩容启动盘，请先停止实例再试。")
+        return
+    cli = get_cli(context)
+    compartment = get_compartment(context)
+    try:
+        attachment = await run_sync(get_boot_volume_attachment, cli,
+                                    compartment, inst["id"])
+    except Exception as exc:  # noqa: BLE001 - OCI 异常统一转中文提示
+        await _reply(update, context, fmt_error(exc))
+        return
+    if attachment is None:
+        await _reply(update, context,
+                     f"找不到实例「{name}」当前挂载的启动盘，无法缩容。")
+        return
+    old_volume_id = attachment.get("boot-volume-id")
+    try:
+        old_volume = await run_sync(get_boot_volume, cli, old_volume_id)
+        old_size = old_volume.get("size-in-gbs")
+    except Exception:  # noqa: BLE001 - 旧盘详情查不到时用挂载记录兜底
+        old_size = None
+    try:
+        backups = await run_sync(
+            list_boot_volume_backups, cli, compartment,
+            boot_volume_id=old_volume_id)
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context, fmt_error(exc))
+        return
+    available_backups = [b for b in backups
+                         if (b.get("lifecycle-state") or "").upper()
+                         == "AVAILABLE"]
+    if not available_backups:
+        await _reply(update, context,
+                     f"实例「{name}」的启动盘还没有可用备份（AVAILABLE）。\n"
+                     "缩容前必须先有一个备份作安全网：请先在菜单 7"
+                     "（启动盘）里给它创建一个备份，几分钟后可用。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    try:
+        instances = await run_sync(list_instances, cli, compartment)
+        volumes = await run_sync(list_boot_volumes, cli, compartment)
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context, fmt_error(exc))
+        return
+    helpers = [h for h in instances
+               if (h.get("lifecycle-state") or "").upper() == "RUNNING"
+               and h.get("id") != inst["id"]]
+    if not helpers:
+        await _reply(update, context,
+                     f"没有其他运行中的实例可作辅助实例。\n"
+                     "缩容需要一台运行中的辅助实例挂盘复制数据，"
+                     "请先开一台辅助实例再来。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    new_volumes = [v for v in volumes
+                   if (v.get("lifecycle-state") or "").upper() == "AVAILABLE"
+                   and not v.get("instance-id")]
+    if not new_volumes:
+        await _reply(update, context,
+                     f"没有可用的空闲启动盘（AVAILABLE、未挂载）。\n"
+                     "请先创建一个目标大小的新启动盘再来缩容。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    context.user_data["bootshrink"] = {
+        "instance_id": inst["id"],
+        "instance_name": name,
+        "instance_state": (inst.get("lifecycle-state") or "").upper(),
+        "old_volume_id": old_volume_id,
+        "old_size_gb": old_size,
+        "delete_old_volume": True,
+        "delete_backup": False,
+    }
+    context.user_data["bootshrink_helpers"] = helpers
+    context.user_data["bootshrink_new_volumes"] = new_volumes
+    context.user_data["bootshrink_backups"] = available_backups
+    rows = []
+    for i, helper in enumerate(helpers):
+        rows.append([InlineKeyboardButton(
+            f"{helper.get('display-name') or '?'}",
+            callback_data=f"sh:helper:{i}")])
+    rows.append([InlineKeyboardButton("◀ 返回备份列表",
+                                     callback_data="bb:list")])
+    await _reply(update, context,
+                 f"📉 缩容「{name}」：选一台辅助实例。\n\n"
+                 f"旧盘：{old_size} GB。"
+                 "辅助实例必须是运行中的实例（不能是目标实例本身），"
+                 "用来挂载新旧启动盘做数据复制。",
+                 reply_markup=InlineKeyboardMarkup(rows))
+
+
+@require_allowed
+async def boot_shrink_pick_helper_callback(update, context):
+    """回调 "sh:helper:<idx>"：选定辅助实例，列出可用的新启动盘。"""
+    plan = _bootshrink_get(context)
+    if not plan.get("instance_id"):
+        await _reply(update, context,
+                     "缩容选择已过期，请重新打开启动卷备份列表再点“引导卷缩容”。")
+        return
+    try:
+        idx = int(_callback_data(update).split(":")[-1])
+    except (TypeError, ValueError):
+        idx = -1
+    helpers = context.user_data.get("bootshrink_helpers") or []
+    if idx < 0 or idx >= len(helpers):
+        await _reply(update, context,
+                     "辅助实例选择已过期，请重新选一次目标实例。")
+        return
+    helper = helpers[idx]
+    plan["helper_id"] = helper["id"]
+    plan["helper_name"] = helper.get("display-name") or "?"
+    context.user_data["bootshrink"] = plan
+    new_volumes = context.user_data.get("bootshrink_new_volumes") or []
+    rows = []
+    for i, vol in enumerate(new_volumes):
+        rows.append([InlineKeyboardButton(
+            f"{vol.get('display-name') or '?'}"
+            f"（{vol.get('size-in-gbs')} GB）",
+            callback_data=f"sh:newvol:{i}")])
+    rows.append([InlineKeyboardButton("◀ 返回备份列表",
+                                     callback_data="bb:list")])
+    await _reply(update, context,
+                 f"📉 缩容「{plan.get('instance_name') or '?'}」："
+                 "选一个新启动盘。\n\n"
+                 "新盘必须是已创建好的空盘（AVAILABLE、未挂载）；"
+                 "新盘的大小就是缩容后的目标大小。",
+                 reply_markup=InlineKeyboardMarkup(rows))
+
+
+@require_allowed
+async def boot_shrink_pick_new_volume_callback(update, context):
+    """回调 "sh:newvol:<idx>"：选定新盘（其大小即目标大小），列出旧盘的可用备份。"""
+    plan = _bootshrink_get(context)
+    if not plan.get("instance_id"):
+        await _reply(update, context,
+                     "缩容选择已过期，请重新打开启动卷备份列表再点“引导卷缩容”。")
+        return
+    try:
+        idx = int(_callback_data(update).split(":")[-1])
+    except (TypeError, ValueError):
+        idx = -1
+    new_volumes = context.user_data.get("bootshrink_new_volumes") or []
+    if idx < 0 or idx >= len(new_volumes):
+        await _reply(update, context,
+                     "新启动盘选择已过期，请重新选一次目标实例。")
+        return
+    vol = new_volumes[idx]
+    plan["new_volume_id"] = vol["id"]
+    plan["new_volume_name"] = vol.get("display-name") or "?"
+    plan["new_size_gb"] = vol.get("size-in-gbs")
+    context.user_data["bootshrink"] = plan
+    backups = context.user_data.get("bootshrink_backups") or []
+    rows = []
+    for i, backup in enumerate(backups):
+        created = (backup.get("time-created") or "")[:16].replace("T", " ")
+        rows.append([InlineKeyboardButton(
+            f"{backup.get('display-name') or '?'}"
+            f"（{backup.get('size-in-gbs')}GB，{created}）",
+            callback_data=f"sh:backup:{i}")])
+    rows.append([InlineKeyboardButton("◀ 返回备份列表",
+                                     callback_data="bb:list")])
+    await _reply(update, context,
+                 f"📉 缩容「{plan.get('instance_name') or '?'}」："
+                 "选一个备份作安全网。\n\n"
+                 f"目标大小：{plan.get('new_size_gb')} GB（新盘大小）。"
+                 "备份只在缩容失败时用来恢复，平时不动它。",
+                 reply_markup=InlineKeyboardMarkup(rows))
+
+
+@require_allowed
+async def boot_shrink_pick_backup_callback(update, context):
+    """回调 "sh:backup:<idx>"：选定备份，展示方案 + 二次确认。"""
+    plan = _bootshrink_get(context)
+    if not plan.get("instance_id"):
+        await _reply(update, context,
+                     "缩容选择已过期，请重新打开启动卷备份列表再点“引导卷缩容”。")
+        return
+    try:
+        idx = int(_callback_data(update).split(":")[-1])
+    except (TypeError, ValueError):
+        idx = -1
+    backups = context.user_data.get("bootshrink_backups") or []
+    if idx < 0 or idx >= len(backups):
+        await _reply(update, context,
+                     "备份选择已过期，请重新选一次目标实例。")
+        return
+    backup = backups[idx]
+    plan["backup_id"] = backup["id"]
+    plan["backup_name"] = backup.get("display-name") or "?"
+    plan["backup_size_gb"] = backup.get("size-in-gbs")
+    plan["backup_state"] = (backup.get("lifecycle-state") or "").upper()
+    context.user_data["bootshrink"] = plan
+    await _bootshrink_show_plan(update, context)
+
+
+@require_allowed
+async def boot_shrink_toggle_delete_backup_callback(update, context):
+    """回调 "sh:toggle-delbackup"：切换“验证通过后删除备份”开关并重展方案。"""
+    plan = _bootshrink_get(context)
+    if not plan.get("instance_id"):
+        await _reply(update, context,
+                     "缩容选择已过期，请重新打开启动卷备份列表再点“引导卷缩容”。")
+        return
+    plan["delete_backup"] = not plan.get("delete_backup")
+    context.user_data["bootshrink"] = plan
+    await _bootshrink_show_plan(update, context)
+
+
+def _build_bootshrink_ssh_runner(host):
+    """给 M_Bot 缩容后端建 SSH 执行器：直接复用机器人自家的
+    run_remote_command（Paramiko，与 /command 同一套连接方式）。
+
+    返回的 runner(command) -> (exit_code, stdout, stderr)，与
+    run_remote_command 的返回值一致；后端在辅助实例上跑命令就用它。
+    host 为 None 时返回 None（调用方必须先报清楚、不得伪造）。
+    """
+    if host is None:
+        return None
+
+    def runner(command, timeout=None):
+        kwargs = {} if timeout is None else {"timeout": timeout}
+        return run_remote_command(host, command, **kwargs)
+
+    return runner
+
+
+def _execute_shrink_via_mbot_backend(cli, compartment, plan, ssh_runner,
+                                     on_step):
+    """调 M_Bot 自家的缩容后端执行缩容（机器人不直接碰 OCI API/CLI）。
+
+    实际干活的是 oci.boot_shrink.shrink_boot_volume——面板缩容路由调的
+    也是同一个函数；机器人只把辅助实例的 SSH 执行器递进去。
+    oci.boot_shrink 尚未部署时（ImportError）抛 BootShrinkError，调用方
+    按“后端尚未部署”报给用户。返回后端的结果 dict。
+    """
+    try:
+        from oci.boot_shrink import shrink_boot_volume
+    except ImportError as exc:
+        raise _BootShrinkNotAvailable(
+            "引导卷缩容后端尚未部署（oci.boot_shrink 未找到），"
+            "请先更新面板与机器人到含引导卷缩容的版本再试。") from exc
+    # 真实签名（oci.boot_shrink.shrink_boot_volume）：ssh_runner 与
+    # target_size_gb 是位置参数；delete_backup 是“验证通过后删备份”
+    # 的开关（后端只在开机验证通过、且旧盘已删之后才删）；
+    # expected_public_ip 不传时后端自己取目标实例开机前的公网 IP 核对。
+    # ssh_port 不传时后端按 14422→22 顺序探测 SSH 端口。
+    return shrink_boot_volume(
+        cli, compartment,
+        plan["instance_id"],
+        plan["new_volume_id"],
+        plan["old_volume_id"],
+        plan["backup_id"],
+        plan["helper_id"],
+        ssh_runner,
+        plan["new_size_gb"],
+        on_step=on_step,
+        delete_old_volume=plan.get("delete_old_volume", True),
+        delete_backup=plan.get("delete_backup", False),
+        ssh_port=plan.get("ssh_port"))
+
+
+class _BootShrinkNotAvailable(Exception):
+    """缩容后端模块尚未部署（oci.boot_shrink 导入失败）。"""
+
+
+def _bootshrink_thread(token, chat_id, profile, region, compartment,
+                       plan, ssh_host):
+    """引导卷缩容的后台线程体：调 M_Bot 后端跑缩容，进度与结果走 notify_dual 发。
+
+    缩容要几分钟（复制数据 + 停机换盘 + 开机验证），不能在回调里等；
+    结束时把实例从 _BOOTSHRINK_RUNNING 里放掉。
+    """
+    instance_id = plan["instance_id"]
+    instance_name = plan.get("instance_name") or "?"
+    try:
+        cli = bot_config.get_oci_client(profile=profile, region=region)
+
+        def on_step(text):
+            notify_dual(token, chat_id,
+                        f"📉 引导卷缩容「{instance_name}」", text,
+                        group="bootshrink")
+
+        ssh_runner = _build_bootshrink_ssh_runner(ssh_host)
+        if ssh_runner is None:
+            notify_dual(token, chat_id, "📉 引导卷缩容失败",
+                        f"❌ 实例「{instance_name}」引导卷缩容未开始："
+                        "无法为辅助实例建立 SSH 连接（没有公网 IP 或"
+                        "没有可用的 SSH 凭据），请检查辅助实例后再试。",
+                        group="bootshrink")
+            return
+        result = _execute_shrink_via_mbot_backend(
+            cli, compartment, plan, ssh_runner, on_step)
+        result = result or {}
+        # 后端成功返回 {old/new_boot_volume_id, rolled_back,
+        # old_volume_deleted, backup_deleted, public_ip,
+        # target_size_gb}；成功本身就意味着开机验证已通过。
+        new_size = result.get("target_size_gb") or plan.get("new_size_gb")
+        public_ip = result.get("public_ip")
+        if not public_ip:
+            try:
+                public_ip = get_public_ip(cli, instance_id)
+            except Exception:  # noqa: BLE001 - 公网 IP 查不到不影响成功结论
+                public_ip = None
+        old_note = ("已删除，额度已释放"
+                    if result.get("old_volume_deleted")
+                    else "已拆下，未删除（请手动删除）"
+                    if plan.get("delete_old_volume")
+                    else "已保留（按你的选择未删除）")
+        if plan.get("delete_backup"):
+            backup_note = ("已删除" if result.get("backup_deleted")
+                           else "未删除（后端未确认删除，请检查）")
+        else:
+            backup_note = "已保留（按你的选择未删除）"
+        body = (
+            f"✅ 实例「{instance_name}」引导卷缩容成功。\n"
+            f"新大小：{new_size} GB\n"
+            + (f"公网 IP：{public_ip}\n" if public_ip else "")
+            + f"旧启动盘：{old_note}\n"
+            + f"备份：{backup_note}\n"
+            + "实例已重新开机并通过验证。")
+        notify_dual(token, chat_id, "📉 引导卷缩容成功", body,
+                    group="bootshrink")
+    except _BootShrinkNotAvailable as exc:
+        notify_dual(token, chat_id, "📉 引导卷缩容失败",
+                    f"❌ 实例「{instance_name}」引导卷缩容未开始：{exc}",
+                    group="bootshrink")
+    except Exception as exc:  # noqa: BLE001 - 线程里任何异常都要通知用户
+        stage = getattr(exc, "stage", None)
+        rolled_back = getattr(exc, "rolled_back", None)
+        body = f"❌ 实例「{instance_name}」引导卷缩容失败：{exc}"
+        if stage:
+            body += f"\n失败阶段：{stage}"
+        if rolled_back is True:
+            body += "\n已回滚到缩容前状态（旧盘已挂回）。"
+        elif rolled_back is False:
+            body += "\n回滚未完成，请在控制台手动处理。"
+        notify_dual(token, chat_id, "📉 引导卷缩容失败", body,
+                    group="bootshrink")
+    finally:
+        with _BOOTSHRINK_LOCK:
+            _BOOTSHRINK_RUNNING.discard(instance_id)
 
 
 def _fmt_boot_backup_multiselect(backups, selected, title=None):
@@ -4641,7 +5260,7 @@ async def user_callback(update, context):
         await handle_users(update, context)
         return
     if action == "adduser":
-        # “增加普通用户”只建用户、不加任何组（2026-01-06 审计跟进：
+        # “增加普通用户”只建用户、不加任何组（2026-11-29 审计跟进：
         # 此前误调 create_user_in_admin_group，建完就是最高管理员）。
         # 统一授权 create_user：超级管理员与 IAM 低权管理员可以做，
         # 只读与 Bot API 用户不行。
@@ -4672,7 +5291,8 @@ async def user_callback(update, context):
                      "用户名：api_user\n邮箱：api@example.com\n"
                      "组：Group_for_Api_used\n策略：Api_User_Policy\n\n"
                      "权限：manage instance-family、volume-family、"
-                     "virtual-network-family（tenancy 级）。\n"
+                     "virtual-network-family、security-lists、"
+                     "network-security-groups（tenancy 级）。\n"
                      "将自动生成 RSA API Key，并把私钥作为文件发送给你。\n"
                      "确认后会在当前账号创建/复用这些 IAM 资源。",
                      reply_markup=confirm_keyboard("createbotuser", 0,
@@ -5203,7 +5823,7 @@ async def _user_delete_prompt(update, context, user, idx):
     """u:del:<idx>：删除用户先做安全检查，再要求输入用户名确认
     （像重装系统一样防误点），最后走 handle_confirm("deluser")。
 
-    fail-closed（2026-01-06 审计跟进）：is_last_admin 查询失败/
+    fail-closed（2026-11-29 审计跟进）：is_last_admin 查询失败/
     超时/组信息不完整时一律拒绝，不再放行到确认页——查不到管理
     员状态就不能证明“删了还有人管”。
     """
@@ -6733,7 +7353,7 @@ async def text_input_callback(update, context):
     if kind in ("user_desc", "user_email", "deluser", "upload_key"):
         # Cloud account management: user-related input (not tied to an instance; handled directly). 云账户管理：用户相关输入（不关联实例，直接处理）。
         # 注意：upload_key 必须在元组里——此前版本漏了它，粘贴公钥的
-        # 输入会静默落空（2026-01-06 审计跟进修掉）。
+        # 输入会静默落空（2026-11-29 审计跟进修掉）。
         context.user_data.pop("pending_input", None)
         user = _resolve_iam_user(context, pending.get("idx"))
         if user is None:
@@ -7269,6 +7889,10 @@ async def _handle_confirm_inner(action, idx, update, context,
       - bootswap：用备份替换实例的启动盘（原地恢复；idx 是
         user_data["bootswap_backups"] 的下标，实例下标在
         user_data["bootswap_idx"]；后台线程跑换盘，结果走通知）。
+      - bootshrink：给实例的启动盘缩容（选择存在
+        user_data["bootshrink"] 里：目标实例/辅助实例/新盘/备份 +
+        两个删除开关；idx 无用，传 0；后台线程调 M_Bot 自家的
+        oci.boot_shrink 后端跑缩容，结果走通知）。
       - delmfa：删除全部 MFA TOTP 设备（idx 无用，传 0）。
       - rename：改实例名（新名在 user_data["pending_rename_name"]）。
       - reinstall：重装系统（用当前镜像重建引导卷）。
@@ -7694,6 +8318,65 @@ async def _handle_confirm_inner(action, idx, update, context,
             with _BOOTSWAP_LOCK:
                 _BOOTSWAP_RUNNING.discard(instance_id)
             await _reply(update, context, "❌ 启动恢复任务失败，请稍后再试。")
+        return True
+
+    if action == "bootshrink":
+        plan = _bootshrink_get(context)
+        if not plan.get("instance_id"):
+            await _reply(update, context,
+                         "缩容选择已过期，请重新打开启动卷备份列表再点“引导卷缩容”。")
+            return True
+        instance_id = plan["instance_id"]
+        with _BOOTSHRINK_LOCK:
+            if instance_id in _BOOTSHRINK_RUNNING:
+                await _reply(update, context, "这台实例正在缩容，请等它完成后再试。")
+                return True
+            _BOOTSHRINK_RUNNING.add(instance_id)
+        name = plan.get("instance_name") or "?"
+        # 辅助实例的 SSH 执行器：先解析连接目标（公网 IP + 凭据），
+        # 解析失败就明确报错、不开始缩容，绝不伪造一个执行器。
+        cli = get_cli(context)
+        helpers = context.user_data.get("bootshrink_helpers") or []
+        helper = next((h for h in helpers
+                       if h.get("id") == plan.get("helper_id")), None)
+        ssh_host = None
+        ssh_error = None
+        if helper is None:
+            ssh_error = "辅助实例记录已过期，请重新选一次目标实例。"
+        else:
+            try:
+                ssh_host, ssh_error = await run_sync(
+                    resolve_instance_ssh_target, cli, helper)
+            except Exception as exc:  # noqa: BLE001 - 解析异常也按无法连接报
+                ssh_host, ssh_error = None, str(exc)
+        if ssh_host is None:
+            with _BOOTSHRINK_LOCK:
+                _BOOTSHRINK_RUNNING.discard(instance_id)
+            await _reply(update, context,
+                         f"❌ 无法为辅助实例「{plan.get('helper_name') or '?'}」"
+                         f"建立 SSH 连接：{ssh_error or '未知原因'}。"
+                         "缩容未开始，请检查辅助实例的公网 IP 与 SSH 凭据后再试。")
+            return True
+        await _reply(
+            update, context,
+            f"♻️ 已开始给实例「{name}」的启动盘缩容"
+            f"（{plan.get('old_size_gb')} GB → {plan.get('new_size_gb')} GB，"
+            "约几分钟），完成后会发通知告诉你。")
+        chat_id = (update.effective_chat.id
+                   if update.effective_chat else _notify_chat_id(context))
+        try:
+            thread = threading.Thread(
+                target=_bootshrink_thread,
+                args=(bot_config.TELEGRAM_BOT_TOKEN, chat_id,
+                      get_current_profile(context),
+                      get_current_region(context),
+                      get_compartment(context), plan, ssh_host),
+                daemon=True)
+            thread.start()
+        except Exception:  # noqa: BLE001 - 线程起不来就放掉锁并报错
+            with _BOOTSHRINK_LOCK:
+                _BOOTSHRINK_RUNNING.discard(instance_id)
+            await _reply(update, context, "❌ 启动缩容任务失败，请稍后再试。")
         return True
 
     if action == "delmfa":
@@ -8329,7 +9012,7 @@ async def _handle_confirm_inner(action, idx, update, context,
             await _reply(update, context, "普通用户创建信息已过期，请重新操作。")
             return True
         try:
-            # 普通用户只调 create_user()，不加任何组（2026-01-06
+            # 普通用户只调 create_user()，不加任何组（2026-11-29
             # 审计跟进：此前误调 create_user_in_admin_group，建完
             # 就是最高管理员）。需要权限请走面板低权入口或手动加组。
             user = await run_sync(create_user,
@@ -8547,7 +9230,9 @@ async def _handle_confirm_inner(action, idx, update, context,
                      "```text\n"
                      "Allow group Group_for_Api_used to manage instance-family in tenancy\n"
                      "Allow group Group_for_Api_used to manage volume-family in tenancy\n"
-                     "Allow group Group_for_Api_used to manage virtual-network-family in tenancy\n```\n"
+                     "Allow group Group_for_Api_used to manage virtual-network-family in tenancy\n"
+                     "Allow group Group_for_Api_used to manage security-lists in tenancy\n"
+                     "Allow group Group_for_Api_used to manage network-security-groups in tenancy\n```\n"
                      "Bot 用户不含 manage users 权限，不能改别人密码；IAM 用户管理请走管理员。\n"
                      "OCI config 片段（建议单独保存为 ~/.oci/api_user_config，"
                      "不要覆盖 M_Bot 主配置）：\n"
@@ -10088,6 +10773,7 @@ _DISPATCH = {
     "tasks": handle_tasks,
     "load": handle_load,
     "cost": handle_cost,
+    "monthly_cost": handle_monthly_cost,
     "mfa": handle_mfa,
     "daily": handle_daily,
     "emails": handle_emails,

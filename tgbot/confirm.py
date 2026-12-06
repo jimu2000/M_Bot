@@ -72,6 +72,7 @@ REAUTH_REQUIRED_ACTIONS = frozenset({
 UNMIGRATED_CONFIRM_ACTIONS = frozenset({
     "start", "stop", "restart",
     "changeip", "resize", "reinstall", "restorebb", "bootswap",
+    "bootshrink",
     "deloldestbb",
     "delipv6", "delobj", "delplan",
     "delmfa", "addadmin", "addiamuser", "addlowpriv", "createbotuser",

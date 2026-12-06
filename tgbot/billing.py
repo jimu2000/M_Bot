@@ -103,6 +103,59 @@ def fetch_mtd_cost(cli, tenancy_id, now=None):
     return total, currency
 
 
+def monthly_cost_entry(profile, label, cli, tenancy_id, now=None):
+    """只读查某账号本月至今费用（菜单“本月消费”用）。
+
+    只调用量 API 与区域订阅列表，不列实例、不停机、不写任何状态，
+    与会停付费实例的 check_account_billing 不同。区域列表失败时
+    regions 记空列表，不影响费用本身。费用为 0 也正常返回，不是失败。
+    """
+    mtd_cost, currency = fetch_mtd_cost(cli, tenancy_id, now)
+    try:
+        regions = list_subscribed_regions(cli, tenancy_id)
+    except Exception:  # noqa: BLE001 - 区域列表失败不影响费用
+        regions = []
+    start, _end = month_bounds(now)
+    return {
+        "profile": profile,
+        "label": label,
+        "month": start.strftime("%Y-%m"),
+        "mtd_cost": round(mtd_cost, 4),
+        "currency": currency,
+        "budget": BUDGET_SGD,
+        "over_budget": mtd_cost > BUDGET_SGD,
+        "regions": regions,
+    }
+
+
+def collect_monthly_costs(profiles=None, labels=None, now=None,
+                          client_factory=None):
+    """遍历账号查本月至今费用；单账号失败只记 error，不影响其他账号。
+
+    profiles 默认全部已配置账号；labels 可按账号给显示名（不给时用
+    profile_display_name）；client_factory(profile) -> (cli, tenancy_id)
+    默认走 bot_config（网页端传自己的工厂，用面板已有的 OCI 连接）。
+    """
+    results = []
+    for profile in (profiles if profiles is not None
+                    else list(bot_config.PROFILES)):
+        label = (labels or {}).get(profile) or \
+            bot_config.profile_display_name(profile)
+        try:
+            if client_factory is None:
+                cfg = bot_config.get_profile_config(profile)
+                cli = bot_config.get_oci_client(profile=profile)
+                tenancy_id = cfg["compartment_id"]
+            else:
+                cli, tenancy_id = client_factory(profile)
+            results.append(monthly_cost_entry(profile, label, cli,
+                                              tenancy_id, now))
+        except Exception as exc:  # noqa: BLE001 - 单账号失败不影响其他
+            results.append({"profile": profile, "label": label,
+                            "error": str(exc)})
+    return results
+
+
 def list_subscribed_regions(cli, tenancy_id):
     """查某租户已订阅且 READY 的区域代码列表。"""
     result = cli.run(["iam", "region-subscription", "list",

@@ -28,6 +28,7 @@ from oci.rescue import (
     safe_restore,
     total_rescue_orphan_gb,
 )
+from oci.sftp_rescue import start_sftp_rescue
 from tgbot import menu_tracker
 from tgbot.keyboards import back_to_oracle_keyboard
 from tgbot.services import (
@@ -67,6 +68,8 @@ def rescue_menu_keyboard():
          InlineKeyboardButton("🧹 孤儿盘清理", callback_data="rs:orphans")],
         [InlineKeyboardButton("🌐 Netboot 向导", callback_data="rs:netboot"),
          InlineKeyboardButton("🖥️ 控制台连接", callback_data="rs:console")],
+        [InlineKeyboardButton("📥 一键启动 SFTP 下载启动文件",
+                              callback_data="rs:sftp")],
         [InlineKeyboardButton("📋 控制台列表", callback_data="rs:conlist")],
         [InlineKeyboardButton("⬅️ 回 Oracle 菜单", callback_data="o:menu")],
     ])
@@ -135,8 +138,14 @@ def format_netboot_text(guide):
     lines.append("EFI Shell 命令：")
     for cmd in guide.get("efi_commands") or []:
         lines.append(f"  {cmd}")
+    if guide.get("efi_arch_note"):
+        lines.append(f"  {guide['efi_arch_note']}")
     lines.append("")
-    lines.append(f"TFTP 节点：{guide.get('tftp_server')}")
+    if guide.get("tftp_available") and guide.get("tftp_server"):
+        lines.append(f"TFTP 节点：{guide.get('tftp_server')}")
+    else:
+        lines.append(guide.get("tftp_note")
+                     or "当前无可用 TFTP 节点，Netboot 向导暂不可用。")
     lines.append("")
     lines.append("netboot.xyz 菜单指引：")
     for idx, step in enumerate(guide.get("menu_steps") or []):
@@ -161,6 +170,30 @@ def format_console_text(name, console):
         lines.append(f"指纹：{fingerprint}")
     lines.append("")
     lines.append("用实例的 SSH 密钥连接；首次连接需接受主机密钥。")
+    return "\n".join(lines)
+
+
+def format_sftp_rescue_text(result):
+    """SFTP 启动文件结果全文（地址文本单独成行，方便复制；不含任何凭据）。"""
+    lines = ["📥 一键启动 SFTP 下载启动文件", "", "✅ SFTP 已就绪", "",
+             "SFTP 地址（粘进 SFTP 客户端即可下载）："]
+    sftp = result.get("sftp") or {}
+    lines.append(sftp.get("address_text") or sftp.get("sftp_url") or "？")
+    lines.append("")
+    lines.append("启动文件：")
+    for f in result.get("files") or []:
+        lines.append(f"• {f.get('name')}（{f.get('arch')}，"
+                     f"{f.get('size')} 字节）")
+    transfer = result.get("transfer") or {}
+    if transfer.get("skipped"):
+        lines.append("已在 .121 上（跳过重传）："
+                     + "、".join(transfer["skipped"]))
+    warnings = (result.get("firewall") or {}).get("warnings") or []
+    if warnings:
+        lines.append("")
+        lines.append("防火墙提醒：")
+        for warning in warnings:
+            lines.append(f"⚠️ {warning}")
     return "\n".join(lines)
 
 
@@ -625,6 +658,28 @@ async def rescue_callback(update: Update,
         await menu_tracker.safe_edit(query, 
             "请先在“控制台连接”里选一台实例。",
             reply_markup=_back_keyboard())
+        return
+
+    if action == "sftp":
+        # 一键启动 SFTP：SFTP 主机固定是 .121，不用选实例；与 Web 端
+        # 共用同一份 oci/sftp_rescue.start_sftp_rescue。
+        # 关闭 SFTP 待以后加（本次不做）。
+        await menu_tracker.safe_edit(
+            query, "📥 正在准备 SFTP 启动文件（下载并校验启动文件，"
+                   "约需半分钟）…")
+        try:
+            result = await run_sync(
+                start_sftp_rescue, get_cli(context),
+                get_compartment(context))
+        except Exception as exc:  # noqa: BLE001 - OCI 异常统一转中文提示
+            logger.warning("SFTP 启动文件失败：%s", exc)
+            await menu_tracker.safe_edit(
+                query, f"❌ 启动 SFTP 失败：{fmt_error(exc)}",
+                reply_markup=_back_keyboard())
+            return
+        await menu_tracker.safe_edit(query,
+                                      format_sftp_rescue_text(result),
+                                      reply_markup=_back_keyboard())
         return
 
     if action == "conlist":

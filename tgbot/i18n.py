@@ -239,6 +239,8 @@ STRINGS = {
                         "en": "45. Oracle Global Region Speed Test"},
     "menu.cfip": {"zh": "46. Cloudflare 优选 IP",
                   "en": "46. Cloudflare Preferred IP"},
+    "menu.monthly_cost": {"zh": "47. 本月消费",
+                          "en": "47. This Month's Cost"},
     # ---- 实例列表 / 详情 ----
     "instances.list_title": {"zh": "[{profile}] 实例列表（{count} 台）：",
                              "en": "[{profile}] Instances ({count}):"},
@@ -450,6 +452,13 @@ STRINGS = {
     "boot.label_dd": {"zh": "DD重装", "en": "DD reinstall"},
     "boot.dd_on": {"zh": "开 Debian13", "en": "On Debian13"},
     "boot.dd_off": {"zh": "不开", "en": "Off"},
+    "boot.label_sec": {"zh": "安全加固", "en": "Hardening"},
+    "boot.sec_on": {"zh": "安装加固脚本", "en": "Install hardening"},
+    "boot.sec_off": {"zh": "不安装", "en": "Skip"},
+    "boot.sec_summary_on": {"zh": "安全加固：安装 VPS 安全加固脚本",
+                            "en": "Hardening: install VPS hardening script"},
+    "boot.sec_summary_off": {"zh": "安全加固：不安装（只跑初始化脚本）",
+                             "en": "Hardening: skip (only init script runs)"},
     "boot.dd_summary": {"zh": "DD重装：开（Debian13，SSH 14422，装完跑初始化脚本）",
                         "en": "DD reinstall: on (Debian13, SSH 14422, "
                               "then run init script)"},
@@ -683,6 +692,20 @@ STRINGS = {
                          "en": "Grand total: {total:.2f} {currency}"},
     "cost.no_accounts": {"zh": "没有配置任何账号。",
                          "en": "No accounts configured."},
+    "monthly_cost.title": {"zh": "💰 本月消费（{month}，{count} 个账号）：",
+                          "en": "💰 This month's cost ({month}, "
+                                "{count} accounts):"},
+    "monthly_cost.line": {"zh": "• {label}：{cost:.2f} {currency}"
+                                "（预算 {budget:.2f} {currency}）{status}",
+                         "en": "• {label}: {cost:.2f} {currency} "
+                               "(budget {budget:.2f} {currency}){status}"},
+    "monthly_cost.over": {"zh": " ⚠️ 已超预算", "en": " ⚠️ Over budget"},
+    "monthly_cost.within": {"zh": " ✅ 未超预算",
+                           "en": " ✅ Within budget"},
+    "monthly_cost.regions": {"zh": "订阅区域：{regions}",
+                            "en": "Subscribed regions: {regions}"},
+    "monthly_cost.grand_total": {"zh": "合计：{total:.2f} {currency}",
+                                "en": "Grand total: {total:.2f} {currency}"},
     "subscription.title_count": {"zh": "📄 订阅信息（{count} 个账号）：",
                                  "en": "📄 Subscriptions ({count} accounts):"},
     "subscription.failed": {"zh": "查询失败。", "en": "Lookup failed."},

@@ -350,6 +350,32 @@ def _resolve_validated_ips_fallback(host):
     return ips
 
 
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPS 连接：TCP 打到钉死的 IP，TLS SNI/证书校验用原域名。
+
+    http.client.HTTPSConnection 的构造器不接受 server_hostname
+    （v2.29.2 误传导致每次 Bark 发送都抛 TypeError，v2.32.4 修复）；
+    正确做法是构造时只传 IP，重写 connect()：先按基类方式打到
+    钉死的 IP，再用 context.wrap_socket(sock, server_hostname=原域名)
+    做 TLS（SNI 与证书校验仍用原域名，与 clouds/cloudflare 的
+    check_ssl_expiry 同款做法）。
+    """
+
+    def __init__(self, host, port=None, timeout=socket._GLOBAL_DEFAULT_TIMEOUT,
+                 source_address=None, *, context=None, server_hostname=None,
+                 **kwargs):
+        super().__init__(host, port, timeout=timeout,
+                         source_address=source_address, context=context,
+                         **kwargs)
+        self._pinned_server_hostname = server_hostname or host
+
+    def connect(self):
+        http.client.HTTPConnection.connect(self)
+        if self._context:
+            self.sock = self._context.wrap_socket(
+                self.sock, server_hostname=self._pinned_server_hostname)
+
+
 def _open_no_redirect(req, timeout=15):
     """用钉死 IP 的连接发一次请求（M-5，v2.29.2），不跟随重定向。
 
@@ -360,6 +386,9 @@ def _open_no_redirect(req, timeout=15):
     发送前的 _check_bark_url 仍保留（早期拒绝字面量内网地址）；
     真正的安全边界是这里的一次解析 + 钉死建连：复核与取数之间再
     无第二次解析，DNS 重绑定翻转不到连接目标。
+    v2.32.4：server_hostname 不再传给 HTTPSConnection 构造器
+    （构造器不接受该参数，v2.29.2 起每次发送都 TypeError），改由
+    _PinnedHTTPSConnection.connect() 传给 wrap_socket。
     供测试 patch 的落点：send_bark 的 HTTP 层经此函数发出。
     """
     url = req.full_url
@@ -386,7 +415,7 @@ def _open_no_redirect(req, timeout=15):
                "Content-Type": "application/x-www-form-urlencoded"}
     if scheme == "https":
         context = ssl.create_default_context()
-        conn = http.client.HTTPSConnection(
+        conn = _PinnedHTTPSConnection(
             ip, port, timeout=timeout, context=context,
             server_hostname=host)
     else:

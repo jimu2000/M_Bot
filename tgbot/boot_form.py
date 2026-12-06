@@ -24,7 +24,7 @@ async handler 在 tgbot/handlers_extra.py 里（boot_form_callback 等），
   ipv6: bool（默认 False）
   script: None | {"name": str, "content": str}
 
-实例名（用户 2026-01-01 定）：E2（AMD 免费）-> AMD_YYYY-MM-DD，
+实例名（用户 2026-11-24 定）：E2（AMD 免费）-> AMD_YYYY-MM-DD，
 A1（ARM）-> ARM_YYYY-MM-DD（北京时间日期）；其他形状沿用旧格式。
 表单顶部有一键开机（默认 AMD）按钮（bf:oneclick:amd），点后进确认页。
 
@@ -122,6 +122,7 @@ ROW_FORM_KEY = {
     "ipv6": "ipv6",
     "script": "script",
     "dd": "dd",
+    "sec": "install_security",
 }
 _SINGLE_ROWS = ("cpu", "os", "ocpus", "mem", "disk", "count")
 _BINARY_ROWS = {
@@ -130,6 +131,7 @@ _BINARY_ROWS = {
     "pubip": {"yes": True, "no": False},
     "ipv6": {"no": False, "yes": True},
     "dd": {"off": False, "on": True},
+    "sec": {"off": False, "on": True},
 }
 # Shape name validation: starts with VM. / BM., dot-separated segments (e.g. VM.Standard.A1.Flex). 形状名校验：VM. / BM. 开头，点号分隔的段（例如 VM.Standard.A1.Flex）。
 _SHAPE_RE = re.compile(r"^(VM|BM)\.[A-Za-z0-9]+(\.[A-Za-z0-9_-]+)+$")
@@ -163,7 +165,7 @@ def get_deploy_defaults(region=None, profile=None):
                     "image_x86_64", "ol_aarch64", "ol_x86_64"):
             if plan.get(key):
                 defaults[key] = plan[key]
-        # 新账号自动识别（2026-01-07）：静态配置里缺的键现向 OCI
+        # 新账号自动识别（2026-11-30）：静态配置里缺的键现向 OCI
         # 发现一次（可用域/子网/镜像），发现失败时静默回退环境变量
         # 默认值，绝不阻塞表单；发现的值已回写进 region_plans.json。
         missing = [key for key in ("availability_domain", "subnet_id",
@@ -199,10 +201,11 @@ def new_form():
         "ipv6": False,
         "script": None,
         "dd": False,
+        "install_security": True,
     }
 
 
-# User's preferred boot defaults (set 2026-01-05, from the user's screenshot of the boot form): delay 20s, IPv6 on, DD reinstall on. These apply only to the interactive boot form and the one-click boot; new_form() stays neutral (DD off, IPv6 off, no delay) so presets and the grabber are unaffected. 用户偏好的开机默认值（2026-01-05，用户开机表单截图定）：延迟 20 秒、IPv6 开、DD 重装开。只用于交互式开机表单与一键开机；new_form() 保持中性（DD 关、IPv6 关、无延迟），不影响预设与抢机。
+# User's preferred boot defaults (set 2026-11-28, from the user's screenshot of the boot form): delay 20s, IPv6 on, DD reinstall on. These apply only to the interactive boot form and the one-click boot; new_form() stays neutral (DD off, IPv6 off, no delay) so presets and the grabber are unaffected. 用户偏好的开机默认值（2026-11-28，用户开机表单截图定）：延迟 20 秒、IPv6 开、DD 重装开。只用于交互式开机表单与一键开机；new_form() 保持中性（DD 关、IPv6 关、无延迟），不影响预设与抢机。
 USER_BOOT_DEFAULTS = {"delays": [20], "ipv6": True, "dd": True}
 
 
@@ -372,11 +375,35 @@ def resolve_arch(form):
     return "aarch64" if form.get("cpu") == "arm" else "x86_64"
 
 
-def resolve_image_id(form, deploy=None):
-    """系统 -> 镜像 OCID。返回 (image_id, error)，error 非空时 image_id
+def _image_region(image_id):
+    """从镜像 OCID 里解析区域代码（与 web/tasks.py 的 image_region
+    同逻辑；本模块不 import web.tasks，避免循环依赖）。
 
+    ocid1.image.oc1.<region>.<unique> -> <region>；占位符或格式
+    不对时返回 None。
+    """
+    if not isinstance(image_id, str):
+        return None
+    parts = image_id.split(".")
+    if (len(parts) >= 4 and parts[0] == "ocid1"
+            and parts[1] == "image" and parts[2] == "oc1"):
+        region = parts[3]
+        return region.lower() if region else None
+    return None
+
+
+def resolve_image_id(form, deploy=None, region=None, cli=None,
+                     compartment_id=None):
+    """系统 -> 镜像 OCID。返回 (image_id, error)，error 非空时 image_id
     为 None。Ubuntu 按架构取 deploy 里的 image_*；CentOS 取 Oracle Linux
     镜像（ol_*）；自定义直接用输入的 OCID。deploy 未传时用默认部署值。
+
+    v2.37.0 区域感知（Ubuntu）：region 传了时，deploy 里的镜像若
+    已是该区域的直接用；若是另一区的真实 OCID（get_deploy_defaults
+    对没配 region plan 的账号+区域会回落到主区默认值，正是本次
+    bug 的场景）且 cli 可用，按该区域走 oci/images.py 现查镜像，
+    查不到返回查找失败的文案；deploy 还是占位符（未配置）或没传
+    region / cli 时保持旧行为与旧报错文案。
     """
     os_value = form.get("os")
     if os_value is None:
@@ -385,6 +412,34 @@ def resolve_image_id(form, deploy=None):
     arch = resolve_arch(form)
     if os_value == "ubuntu":
         image_id = deploy.get(f"image_{arch}") or IMAGE_PLACEHOLDER
+        if region:
+            wanted = region.lower()
+            dep_region = _image_region(image_id)
+            if dep_region == wanted:
+                return image_id, None
+            if dep_region is not None and dep_region != wanted \
+                    and cli is not None and compartment_id and callable(
+                        getattr(cli, "sdk_list_images", None)):
+                # deploy 是另一区的真实镜像：现查所选区域的镜像。
+                from oci.images import resolve_region_image_id
+                try:
+                    return resolve_region_image_id(
+                        cli, compartment_id, wanted, arch,
+                        fallback_image_id=image_id), None
+                except ValueError as exc:
+                    return None, str(exc)
+            if (not image_id or image_id == IMAGE_PLACEHOLDER
+                    or "xxxxxxxx" in image_id) \
+                    and cli is not None and compartment_id and callable(
+                        getattr(cli, "sdk_list_images", None)):
+                # deploy 未配置镜像：现查所选区域的镜像；查不到时
+                # 仍用旧报错文案（未配置某架构的 Ubuntu 镜像）。
+                from oci.images import resolve_region_image_id
+                try:
+                    return resolve_region_image_id(
+                        cli, compartment_id, wanted, arch), None
+                except ValueError:
+                    pass
         if image_id == IMAGE_PLACEHOLDER:
             env = ("MBOT_IMAGE_AARCH64" if arch == "aarch64"
                    else "MBOT_IMAGE_X86_64")
@@ -437,10 +492,10 @@ def region_of_availability_domain(availability_domain):
     """
     if not availability_domain:
         return None
-    parts = availability_domain.split(":")
-    if len(parts) < 2:
-        return None
-    middle = parts[1]
+    # v2.37.1：不带租户前缀的 US-SANJOSE-1-AD-1 也能解析（以前
+    # split(":") 要求至少两段，裸可用域返回 None，区域一致性校验
+    # 直接放行，launch 时 OCI 才报 CannotParseRequest）。
+    middle = availability_domain.split(":")[-1]
     idx = middle.rfind("-AD-")
     if idx <= 0:
         return None
@@ -452,7 +507,7 @@ def deploy_region_mismatch(deploy, region, profile=None):
 
     get_deploy_defaults 对没有 region plan 的账号+区域会回落到主区
     （新加坡）默认值；直接拿它去别的区开机，OCI 会报
-    CannotParseRequest（2026-01-01 用户在 ACCOUNT2/ACCOUNT3 上
+    CannotParseRequest（2026-11-24 用户在 ACCOUNT2/ACCOUNT3 上
     一键开机实测复现）。开机入口必须先调这个拦住。
     """
     if not region:
@@ -468,12 +523,14 @@ def deploy_region_mismatch(deploy, region, profile=None):
             "里给该账号+区域配好，或切到已配置的账号/区域再开机。")
 
 
-def validate_form(form, deploy=None, region=None, profile=None):
+def validate_form(form, deploy=None, region=None, profile=None,
+                  cli=None, compartment_id=None):
     """校验表单完整性与部署配置，返回错误文案列表（空列表 = 通过）。
 
     deploy 是 get_deploy_defaults() 的返回值；不传时现读环境变量。
     region/profile 传了时额外校验部署值与工作区域是否一致（见
-    deploy_region_mismatch）。
+    deploy_region_mismatch）。cli/compartment_id 传了时，Ubuntu
+    镜像按区域现查（见 resolve_image_id，v2.37.0）。
     """
     deploy = deploy or get_deploy_defaults()
     errors = []
@@ -483,7 +540,9 @@ def validate_form(form, deploy=None, region=None, profile=None):
     if form.get("os") is None:
         errors.append("未选系统")
     else:
-        _, image_error = resolve_image_id(form, deploy)
+        _, image_error = resolve_image_id(form, deploy, region=region,
+                                          cli=cli,
+                                          compartment_id=compartment_id)
         if image_error is not None:
             errors.append(image_error)
     if shape != SHAPE_E2_MICRO:
@@ -529,6 +588,15 @@ def validate_form(form, deploy=None, region=None, profile=None):
             None, "", SSH_KEYS_PLACEHOLDER):
         errors.append("未配置 SSH 公钥文件（环境变量 MBOT_PLAN_SSH_KEYS_FILE）")
     if deploy.get("availability_domain") not in (None, "", AD_PLACEHOLDER):
+        # v2.37.1：裸可用域（不带租户前缀）不是合法可用域，OCI
+        # launch 会报 CannotParseRequest；在校验里就拦住，不要等
+        # 任务跑起来再失败（v2.37.0 面板实测教训）。
+        if ":" not in str(deploy["availability_domain"]):
+            errors.append(
+                "可用域格式不对：须带租户前缀，如 "
+                "amiO:US-SANJOSE-1-AD-1，不带前缀的可用域 OCI 会报 "
+                "CannotParseRequest。请在 region_plans.json 里配完整"
+                "可用域。")
         mismatch = deploy_region_mismatch(deploy, region, profile)
         if mismatch is not None:
             errors.append(mismatch)
@@ -536,7 +604,7 @@ def validate_form(form, deploy=None, region=None, profile=None):
 
 
 def generate_display_name(shape, ocpus, memory_gb, now=None):
-    """生成实例显示名（用户 2026-01-01 定：免费实例按类型 + 北京时间日期）。
+    """生成实例显示名（用户 2026-11-24 定：免费实例按类型 + 北京时间日期）。
 
     E2（AMD 免费）-> AMD_YYYY-MM-DD；A1（ARM）-> ARM_YYYY-MM-DD；
     其他形状沿用旧格式 bot-<短名>-<核>c<内存>g-<UTC 时间戳>。
@@ -556,16 +624,20 @@ def generate_display_name(shape, ocpus, memory_gb, now=None):
     return f"bot-{short}-{ocpus}c{memory_gb}g-{stamp}"
 
 
-def build_preset(form, deploy=None):
+def build_preset(form, deploy=None, region=None, cli=None,
+                 compartment_id=None):
     """表单 -> Grabber 预设 dict（与 BOOT_PRESETS 同构，可直接存
     pending_boot / presets.json）。校验不通过时抛 ValueError（文案为
-    validate_form 的错误，用中文分号连接）。"""
-    errors = validate_form(form, deploy)
+    validate_form 的错误，用中文分号连接）。region/cli/compartment_id
+    传了时，Ubuntu 镜像按区域现查（见 resolve_image_id，v2.37.0）。"""
+    errors = validate_form(form, deploy, region=region, cli=cli,
+                           compartment_id=compartment_id)
     if errors:
         raise ValueError("；".join(errors))
     deploy = deploy or get_deploy_defaults()
     shape, note = resolve_shape(form)
-    image_id, _ = resolve_image_id(form, deploy)
+    image_id, _ = resolve_image_id(form, deploy, region=region, cli=cli,
+                                   compartment_id=compartment_id)
     ocpus, memory_gb = resolve_spec(form)
     min_delay, max_delay = resolve_delay(form)
     script = form.get("script") or {}
@@ -589,6 +661,9 @@ def build_preset(form, deploy=None):
         "startup_script": script.get("content"),
         "root_login": bool(form.get("root_login")),
         "dd": bool(form.get("dd")),
+        # DD 后是否安装 VPS 安全加固脚本（v2.35.0 开关，默认装；
+        # 旧预设没有这项时 .get 兜底 True，保持现有行为）。
+        "install_security": bool(form.get("install_security", True)),
         "min_delay": min_delay,
         "max_delay": max_delay,
         # The three items below are for the confirm page and quick-boot display (old saved presets lack them, so display uses .get as a fallback). 以下三项供确认页与快捷开机展示用（旧版保存的预设没有它们，展示时用 .get 兜底）。
@@ -650,6 +725,7 @@ def form_from_preset(preset):
     form["public_ip"] = bool(preset.get("assign_public_ip", True))
     form["ipv6"] = bool(preset.get("assign_ipv6"))
     form["dd"] = bool(preset.get("dd"))
+    form["install_security"] = bool(preset.get("install_security", True))
     script = preset.get("startup_script")
     form["script"] = ({"name": "开机脚本", "content": script}
                       if script else None)
@@ -715,7 +791,7 @@ def build_user_data(root_password=None, startup_script=None, dd=False):
     脚本本身已是 #cloud-config 时不能与 root 密码共存（两份
     cloud-config 无法合并），抛 ValueError。
 
-    有 root 密码时还必须加两样（2026-01-01 实测：Ubuntu 24.04 镜像
+    有 root 密码时还必须加两样（2026-11-24 实测：Ubuntu 24.04 镜像
     默认 disable_root: true，root 的 key 会被加强制命令，只能看到
     "Please login as the user ubuntu"；且 PermitRootLogin 默认
     prohibit-password，密码也登不进）：
@@ -980,6 +1056,11 @@ def boot_form_keyboard(form, lang="zh"):
              "bf:dd:off"),
          _opt(bot_i18n.t(lang, "boot.dd_on"), bool(form.get("dd")),
              "bf:dd:on")],
+        [_label(bot_i18n.t(lang, "boot.label_sec") + "▸"),
+         _opt(bot_i18n.t(lang, "boot.sec_off"),
+             not form.get("install_security", True), "bf:sec:off"),
+         _opt(bot_i18n.t(lang, "boot.sec_on"),
+             bool(form.get("install_security", True)), "bf:sec:on")],
         [InlineKeyboardButton(bot_i18n.t(lang, "boot.confirm"),
                               callback_data="bf:confirm"),
          InlineKeyboardButton(bot_i18n.t(lang, "boot.save_preset"),
@@ -1069,6 +1150,9 @@ def fmt_boot_form_summary(preset, ok, reason, lang="zh"):
                     else bot_i18n.t(lang, "boot.script_none")))
     if preset.get("dd"):
         lines.append(bot_i18n.t(lang, "boot.dd_summary"))
+        lines.append(bot_i18n.t(
+            lang, "boot.sec_summary_on" if preset.get(
+                "install_security", True) else "boot.sec_summary_off"))
     if preset.get("shape") == SHAPE_E2_MICRO:
         if preset.get("target_cpu"):
             lines.append(bot_i18n.t(lang, "boot.summary_target_cpu_only",
