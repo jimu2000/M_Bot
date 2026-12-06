@@ -667,7 +667,7 @@ class TestTrafficGuardCommands(MonitoringBotTestCase):
         self.assertEqual(mon.fetch_city_for_ip(""), "未知地区")
         with patch.object(mon.urllib.request, "build_opener",
                           side_effect=RuntimeError("timeout")):
-            self.assertEqual(mon.fetch_city_for_ip("203.0.113.4"), "未知地区")
+            self.assertEqual(mon.fetch_city_for_ip("1.2.3.4"), "未知地区")
         resp = MagicMock()
         resp.read.return_value = b'{"status": "fail"}'
         resp.__enter__.return_value = resp
@@ -676,7 +676,7 @@ class TestTrafficGuardCommands(MonitoringBotTestCase):
         opener.open.return_value = resp
         with patch.object(mon.urllib.request, "build_opener",
                           return_value=opener):
-            self.assertEqual(mon.fetch_city_for_ip("203.0.113.4"), "未知地区")
+            self.assertEqual(mon.fetch_city_for_ip("1.2.3.4"), "未知地区")
 
 
 class TestGuardFetch(MonitoringBotTestCase):

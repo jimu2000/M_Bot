@@ -76,7 +76,7 @@ def _backup(backup_id=FAKE_BACKUP, volume_id=FAKE_BV_OLD, state="AVAILABLE",
             "lifecycle-state": state,
             "source-type": "MANUAL",
             "type": "FULL",
-            "time-created": "2026-01-01T10:00:00+00:00"}
+            "time-created": "2026-11-24T10:00:00+00:00"}
 
 
 def _volume(volume_id, size=47, ad=FAKE_AD):
@@ -441,9 +441,23 @@ class TestNetbootGuide(unittest.TestCase):
         guide = netboot_guide(FAKE_INSTANCE, region="ap-singapore-1")
         self.assertIn("FS0:", guide["efi_commands"])
         self.assertIn("ifconfig -s eth0 dhcp", guide["efi_commands"])
-        self.assertEqual(guide["tftp_server"], "203.0.113.10")
-        self.assertTrue(any(node["host"] == "203.0.113.10"
-                            for node in guide["tftp_nodes"]))
+        # 默认无可用 TFTP 节点：不展示任何死节点地址。
+        self.assertEqual(guide["tftp_nodes"], [])
+        self.assertIsNone(guide["tftp_server"])
+        self.assertFalse(guide["tftp_available"])
+        self.assertIn("当前无可用 TFTP 节点", guide["tftp_note"])
+        self.assertIn("SFTP", guide["tftp_note"])
+        # EFI 命令含两条 tftp 下载 + 执行 .efi（AMD 与 ARM 各一条），
+        # 架构推断不出时附二选一说明。
+        self.assertIn("tftp <TFTP节点IP> netboot.xyz.efi",
+                      guide["efi_commands"])
+        self.assertIn("netboot.xyz.efi", guide["efi_commands"])
+        self.assertIn("tftp <TFTP节点IP> netboot.xyz-arm64.efi",
+                      guide["efi_commands"])
+        self.assertIn("netboot.xyz-arm64.efi", guide["efi_commands"])
+        self.assertIn("二选一", guide["efi_arch_note"])
+        self.assertIn("先按上面的 EFI 命令用 tftp 下载",
+                      guide["menu_steps"][0]["text"])
         manual = [s for s in guide["console_steps"] if s["manual"]]
         self.assertTrue(any("ESC" in s["text"] for s in manual))
         self.assertTrue(any("Alpine" in s["text"]
@@ -563,7 +577,7 @@ class TestConsoleConnections(unittest.TestCase):
                     "instance-id": FAKE_INSTANCE,
                     "connection-string": "ssh ...",
                     "lifecycle-state": "ACTIVE",
-                    "time-created": "2026-01-02T00:00:00+00:00"}]
+                    "time-created": "2026-11-25T00:00:00+00:00"}]
 
         cli = _Cli()
         connections = list_console_connections(cli, FAKE_COMPARTMENT,

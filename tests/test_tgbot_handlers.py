@@ -26,14 +26,14 @@ FAKE_INSTANCES = [
         "display-name": "instance-a1",
         "shape": "VM.Standard.A1.Flex",
         "lifecycle-state": "RUNNING",
-        "time-created": "2025-12-19T10:00:00.000Z",
+        "time-created": "2026-11-11T10:00:00.000Z",
     },
     {
         "id": "ocid1.instance.oc1..bbbb",
         "display-name": "instance-e2",
         "shape": "VM.Standard.E2.1.Micro",
         "lifecycle-state": "STOPPED",
-        "time-created": "2025-12-20T10:00:00.000Z",
+        "time-created": "2026-11-12T10:00:00.000Z",
     },
 ]
 FAKE_DETAIL = {
@@ -43,7 +43,7 @@ FAKE_DETAIL = {
         "shape": "VM.Standard.A1.Flex",
         "lifecycle-state": "RUNNING",
         "availability-domain": "AD-1",
-        "time-created": "2025-12-19T10:00:00.000Z",
+        "time-created": "2026-11-11T10:00:00.000Z",
         "shape-config": {"ocpus": 1, "memory-in-gbs": 6},
     }
 }

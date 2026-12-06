@@ -56,10 +56,10 @@ TEST_PASSWORD = "test-password"
 FAKE_INSTANCES = [
     {"id": FAKE_INSTANCE, "display-name": "instance-a1",
      "shape": "VM.Standard.A1.Flex", "lifecycle-state": "RUNNING",
-     "time-created": "2025-12-19T10:00:00.000Z"},
+     "time-created": "2026-11-11T10:00:00.000Z"},
     {"id": FAKE_INSTANCE_2, "display-name": "instance-e2",
      "shape": "VM.Standard.E2.1.Micro", "lifecycle-state": "STOPPED",
-     "time-created": "2025-12-20T10:00:00.000Z"},
+     "time-created": "2026-11-12T10:00:00.000Z"},
 ]
 
 FAKE_VOLUMES = [
@@ -330,7 +330,7 @@ class TestInstancesApi(WebApiTestCase):
         self.assertEqual(inst["shape"], "VM.Standard.A1.Flex")
         self.assertEqual(inst["state"], "RUNNING")
         self.assertEqual(inst["region"], "ap-singapore-1")
-        self.assertEqual(inst["timeCreated"], "2025-12-19T10:00:00.000Z")
+        self.assertEqual(inst["timeCreated"], "2026-11-11T10:00:00.000Z")
         self.assertIsNone(inst["ocpus"])
         self.assertIsNone(inst["memoryInGBs"])
         self.assertEqual(inst["public-ip"], FAKE_IP)
@@ -619,10 +619,10 @@ class TestCpuModelApi(WebApiTestCase):
     @patch("web.routes.instances._refresh_cpu_models_background")
     @patch("web.routes.instances.load_os_versions",
            return_value={FAKE_INSTANCE: {"version": "Debian 13.7",
-                                         "checked_at": "2026-01-05T00:00:00+00:00"}})
+                                         "checked_at": "2026-11-28T00:00:00+00:00"}})
     @patch("web.routes.instances.load_cpu_models",
            return_value={FAKE_INSTANCE: {"model": "AMD EPYC 7J13",
-                                         "checked_at": "2026-01-01T00:00:00+00:00"}})
+                                         "checked_at": "2026-11-24T00:00:00+00:00"}})
     @patch("web.routes.instances.attach_public_ips_bulk", return_value=[FAKE_IP])
     @patch("web.routes.instances.cached_raw_instances", return_value=FAKE_INSTANCES)
     def test_list_includes_os_version(self, mock_list, mock_ip,
@@ -635,7 +635,7 @@ class TestCpuModelApi(WebApiTestCase):
     @patch("web.routes.instances._refresh_cpu_models_background")
     @patch("web.routes.instances.load_cpu_models",
            return_value={FAKE_INSTANCE: {"model": "AMD EPYC 7J13",
-                                         "checked_at": "2026-01-01T00:00:00+00:00"}})
+                                         "checked_at": "2026-11-24T00:00:00+00:00"}})
     @patch("web.routes.instances.attach_public_ips_bulk", return_value=[FAKE_IP])
     @patch("web.routes.instances.cached_raw_instances", return_value=FAKE_INSTANCES)
     def test_list_includes_cpu_model(self, mock_list, mock_ip,
@@ -765,7 +765,7 @@ class TestCpuModelApi(WebApiTestCase):
 
     @patch("web.routes.instances.load_cpu_models",
            return_value={FAKE_INSTANCE: {"model": "AMD EPYC 7J13",
-                                         "checked_at": "2026-01-05T00:00:00+00:00"},
+                                         "checked_at": "2026-11-28T00:00:00+00:00"},
                          FAKE_INSTANCE_2: {"model": None},
                          "ocid1.instance.oc1..testzzzz": {}})
     def test_cpu_models_endpoint_reads_cache_only(self, mock_load):
@@ -1120,6 +1120,10 @@ class TestCreateAndTasksApi(WebApiTestCase):
         params = spec.get("params") or {}
         self.assertTrue(params.get("dd"))
         self.assertEqual(params.get("init_script"), "#!/bin/bash\necho hi\n")
+        # install_security defaults to True when the frontend does not
+        # send it (v2.35.0 switch): DD still installs the hardening
+        # script. 前端没传时默认装（v2.35.0 开关）。
+        self.assertTrue(params.get("install_security"))
         # The Grabber gets the DD (InstallNET) user-data, not the raw script. Grabber 拿到的是 DD（InstallNET）user-data，不是脚本原文。
         kwargs = mock_grabber_cls.call_args.kwargs
         self.assertIn("InstallNET.sh", kwargs["user_data"])
@@ -1145,6 +1149,48 @@ class TestCreateAndTasksApi(WebApiTestCase):
         # DD init SSH logs in with the same form password. DD 初始化
         # SSH 登录用的也是同一份表单密码。
         self.assertEqual(mock_dd_init.call_args.args[1], form_password)
+
+    @patch("web.tasks.start_dd_init")
+    @patch("web.tasks.notify_boot_success",
+            return_value={"telegram": True, "bark": False, "errors": []})
+    @patch("web.tasks.wait_for_public_ip", return_value="203.0.113.10")
+    @patch("web.tasks.Grabber")
+    @patch("web.routes.create.can_launch", return_value=(True, "可以创建"))
+    def test_create_dd_install_security_false_skips_hardening(
+            self, mock_can, mock_grabber_cls, mock_ip, mock_notify,
+            mock_dd_init):
+        """v2.35.0：DD 开但 install_security=False 时不装加固脚本。
+
+        任务规格里存 install_security=False；DD 初始化只传用户自己的
+        脚本（不含“DD 安全加固”），也不传加固文件。
+        """
+        mock_grabber_cls.return_value.run.return_value = GrabResult(
+            instance_id=FAKE_INSTANCE, attempts=1, releases=0,
+            elapsed_seconds=5.0)
+        form_password = "0123456789abcdef" * 2
+        body = dict(CREATE_BODY)
+        body.update({
+            "dd": True,
+            "install_security": False,
+            "user_data": "#!/bin/bash\necho hi\n",
+            "root_password": form_password,
+        })
+        r = self.client.post("/api/create", json=body)
+        self.assertEqual(r.status_code, 200)
+        task_id = r.json()["task_id"]
+        self._wait_task_status(task_id, ("done", "failed"))
+        record = task_store.get_record(TASKS.tasks_file, task_id)
+        params = (record.get("grab_spec") or {}).get("params") or {}
+        self.assertTrue(params.get("dd"))
+        self.assertFalse(params.get("install_security"))
+        deadline = time.time() + 2.0
+        while not mock_dd_init.called and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(mock_dd_init.called, "DD 开时应起 DD 初始化")
+        combined = mock_dd_init.call_args.args[2]
+        self.assertIn("#!/bin/bash\necho hi", combined)
+        self.assertNotIn("DD 安全加固", combined)
+        self.assertEqual(mock_dd_init.call_args.kwargs.get("files"), [])
 
     @patch("web.tasks.notify_boot_success",
             return_value={"telegram": True, "bark": False, "errors": []})
@@ -1685,7 +1731,7 @@ class TestNotifyGrabSuccess(unittest.TestCase):
         self.addCleanup(self._cred_tmp.cleanup)
         self.registry = MagicMock()
         self.params = {
-            "display_name": "ARM_2026-01-01",
+            "display_name": "ARM_2026-11-24",
             "shape": "VM.Standard.A1.Flex",
             "ocpus": 1, "memory_gb": 6,
             "boot_volume_size_gbs": 47,
@@ -1717,7 +1763,7 @@ class TestNotifyGrabSuccess(unittest.TestCase):
         self.assertEqual(args[3], "首尔")
         self.assertEqual(args[4], "VM.Standard.A1.Flex")
         self.assertEqual(args[7], 47)
-        self.assertEqual(args[8][0]["name"], "ARM_2026-01-01")
+        self.assertEqual(args[8][0]["name"], "ARM_2026-11-24")
         self.assertEqual(args[8][0]["public_ip"], FAKE_IP)
         self.assertEqual(args[8][0]["attempts"], 2)
         # S2: the boot-success notification must NOT carry the root
@@ -1767,7 +1813,7 @@ class TestNotifyGrabSuccess(unittest.TestCase):
         self.assertIsNone(notify_fn.call_args[0][8][0]["public_ip"])
         followup.assert_called_once()
         args = followup.call_args[0]
-        self.assertEqual(args[1], "ARM_2026-01-01")
+        self.assertEqual(args[1], "ARM_2026-11-24")
         self.assertEqual(args[2], "T")
         self.assertEqual(args[3], 654321)
         with patch.object(tasks_mod, "get_public_ip",

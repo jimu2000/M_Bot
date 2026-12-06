@@ -35,7 +35,7 @@ def _inst(name, state, ip=None, shape="VM.Standard.A1.Flex"):
         "display-name": name,
         "shape": shape,
         "lifecycle-state": state,
-        "time-created": "2025-12-28T00:00:00Z",
+        "time-created": "2026-11-20T00:00:00Z",
     }
     if ip is not None:
         inst["public-ip"] = ip
@@ -270,7 +270,7 @@ class TestFmtInstanceDetail(unittest.TestCase):
             "shape": "VM.Standard.E2.1.Micro",
             "lifecycle-state": "RUNNING",
             "availability-domain": "AD-1",
-            "time-created": "2025-12-22T14:19:44.000Z",
+            "time-created": "2026-11-14T14:19:44.000Z",
             "shape-config": {"ocpus": 1, "memory-in-gbs": 1},
         }
 

@@ -132,7 +132,10 @@ class TestRescueTextBuilders(unittest.TestCase):
     def test_netboot_text_has_efi_and_tftp(self):
         text = format_netboot_text(netboot_guide(FAKE_INSTANCE))
         self.assertIn("FS0:", text)
-        self.assertIn("203.0.113.10", text)
+        self.assertIn("tftp <TFTP节点IP> netboot.xyz.efi", text)
+        self.assertIn("netboot.xyz-arm64.efi", text)
+        self.assertIn("当前无可用 TFTP 节点", text)
+        self.assertNotIn("203.0.113.10", text)
         self.assertIn("Alpine", text)
         self.assertIn("ESC", text)
 
@@ -160,7 +163,7 @@ class TestRescueWiring(unittest.TestCase):
     def test_oracle_menu_has_rescue_44(self):
         labels = dict(ORACLE_MENU_ITEMS)
         self.assertEqual(labels["rescue"], "44. 救机")
-        self.assertEqual(len(ORACLE_MENU_ITEMS), 45)
+        self.assertEqual(len(ORACLE_MENU_ITEMS), 46)
 
     def test_dispatch_has_rescue(self):
         self.assertIn("rescue", he._DISPATCH)

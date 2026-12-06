@@ -557,11 +557,11 @@ class TestVersion200(unittest.TestCase):
     """A4：版本号 2.10。"""
 
     def test_version_file(self):
-        self.assertEqual(read("VERSION").strip(), "2.32.3")
+        self.assertEqual(read("VERSION").strip(), "2.38.1")
 
     def test_readme_top_version(self):
         readme = read("README.md")
-        self.assertIn("**当前版本：v2.32.3**", readme)
+        self.assertIn("**当前版本：v2.38.1**", readme)
 
     def test_static_assets_carry_version_query(self):
         """静态资源链接带 ?v= 版本号（发版后浏览器拉新 CSS，不再用缓存的旧样式把顶栏滚走）。"""
@@ -598,6 +598,128 @@ class TestVersion200(unittest.TestCase):
         resp = TestClient(app).get("/static/js/i18n.js")
         self.assertEqual(resp.status_code, 200)
         self.assertIn("MBotI18n", resp.text)
+
+
+class TestGlobalRefreshAndMobileTopbar(unittest.TestCase):
+    """2.35.3：全局刷新按钮固定在用户名前面 + 手机端菜单栏修复。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.base = read("web/templates/base.html")
+        cls.css = read("web/static/css/base.css")
+        cls.app_js = read("web/static/js/app.js")
+        cls.dict = parse_i18n_dict(read("web/static/js/i18n.js"))
+
+    def test_global_refresh_button_before_username(self):
+        """全局刷新按钮在资源栏、用户名（admin）前面，点一下重载当前页。"""
+        m = re.search(r'<button[^>]*id="global-refresh-btn"[^>]*>', self.base)
+        self.assertIsNotNone(m, "base.html 应有 #global-refresh-btn")
+        self.assertLess(self.base.index('id="global-refresh-btn"'),
+                        self.base.index('id="res-username"'),
+                        "刷新按钮应在 #res-username 前面")
+        self.assertIn('data-i18n="app.refresh"', m.group(0))
+        self.assertIn('data-i18n-title="app.refresh_title"', m.group(0))
+        self.assertIn("global-refresh-btn", self.app_js)
+        self.assertIn("window.location.reload()", self.app_js)
+
+    def test_refresh_i18n_keys(self):
+        """app.refresh / app.refresh_title 中英文文案都有。"""
+        for key in ("app.refresh", "app.refresh_title"):
+            self.assertIn(key, self.dict, f"字典缺 {key}")
+            zh, en = self.dict[key]
+            self.assertTrue(zh.strip() and en.strip(), f"{key} 文案为空")
+
+    def test_settings_menu_has_mobile_select_slots(self):
+        """设置菜单里有窄屏用的语言/主题插槽（宽屏时保持 hidden）。"""
+        self.assertIn('id="settings-selects"', self.base)
+        self.assertIn('id="slot-lang-select"', self.base)
+        self.assertIn('id="slot-theme-select"', self.base)
+        self.assertIn("placeTopbarSelects", self.app_js)
+        self.assertIn("(max-width: 640px)", self.app_js)
+
+    def test_matchmedia_guarded_for_js_test_harness(self):
+        """placeTopbarSelects 的 matchMedia 调用有 typeof 守卫 + innerWidth
+        兜底：JS 测试沙箱没有 matchMedia，没守卫会在 DOMContentLoaded
+        抛错、连带拖垮全部面板 UI 测试（40 个）。"""
+        self.assertIn('typeof window.matchMedia === "function"', self.app_js)
+        self.assertIn("window.innerWidth <= 640", self.app_js)
+
+    def test_mobile_topbar_and_resourcebar_fit(self):
+        """640px 以下（v2.36.0：原 560px 档并进 640px）：版本号留着、网速不藏、
+        刷新按钮收小、页头下拉限宽，资源栏换行不横向滚动，菜单栏不再被藏起来。"""
+        m = re.search(r"@media \(max-width: 640px\) \{(.*?)\n\}", self.css, re.S)
+        self.assertIsNotNone(m, "base.css 应有 640px 媒体查询")
+        block = m.group(1)
+        self.assertNotIn(".topbar .logo-version { display: none; }", block,
+                         "版本号不能在窄屏隐藏（用户要求留着）")
+        self.assertIn(".topbar .logo-version { font-size: 10px; }", block)
+        self.assertIn(".topbar { gap: 4px; }", block)
+        self.assertIn(".topbar .icon-btn { width: 30px; height: 30px; }", block)
+        self.assertIn(".topbar .logo-mark { width: 26px; height: 26px;", block)
+        self.assertIn(".topbar #logout-btn { padding: 4px 8px;", block)
+        self.assertNotIn(".res-net { display: none; }", block,
+                         "网速不能在窄屏隐藏（v2.36.0：资源栏改换行腾地方）")
+        self.assertIn(".res-stats { gap: 8px; }", block)
+        self.assertIn("#global-refresh-btn { min-height: 30px;", block)
+        self.assertIn(".page-head select { max-width: 150px; }", block)
+        self.assertIn(".resourcebar { top: 52px; min-height: 42px;", block)
+        self.assertIn(".submit-row .btn { width: 100%;", block)
+        self.assertIn(".modal-box { max-width: 100%; }", block)
+        self.assertIn("table.data { min-width: 560px; }", block)
+class TestResponsiveBreakpoints2360(unittest.TestCase):
+    """2.36.0：面板 CSS 全面自适应——统一断点 1200/900/640/480，流式布局，
+    不再靠藏元素腾地方。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.css = read("web/static/css/base.css")
+
+    def test_breakpoint_set_unified(self):
+        """断点只有 1200 / 900 / 640 / 480 四档，560px 不再单独存在。"""
+        for bp in ("1200", "900", "640", "480"):
+            self.assertIn(f"@media (max-width: {bp}px)", self.css,
+                          f"base.css 应有 {bp}px 断点")
+        self.assertNotIn("@media (max-width: 560px)", self.css,
+                         "560px 断点已并进 640px，不应再单独存在")
+
+    def test_key_elements_never_hidden(self):
+        """版本号、网速、GitHub 图标、退出按钮在任何宽度都不隐藏。"""
+        self.assertNotIn(".logo-version { display: none", self.css)
+        self.assertNotIn(".res-net { display: none", self.css)
+        self.assertNotIn(".github-link { display: none", self.css)
+        self.assertNotIn("#logout-btn { display: none", self.css)
+
+    def test_grids_use_auto_fit(self):
+        """实例/创建/预设/主机四组网格全用 auto-fit + minmax，列数随宽度自动增减。"""
+        for selector in (".instance-grid", ".create-grid",
+                         ".preset-grid", ".host-grid"):
+            m = re.search(re.escape(selector) + r" \{(.*?)\}", self.css, re.S)
+            self.assertIsNotNone(m, f"base.css 应有 {selector} 规则")
+            self.assertIn("auto-fit", m.group(1), f"{selector} 应使用 auto-fit")
+            self.assertIn("minmax(", m.group(1), f"{selector} 应使用 minmax")
+        self.assertNotIn("auto-fill", self.css, "网格不应再用 auto-fill")
+
+    def test_fluid_type_and_spacing(self):
+        """字号/间距用 clamp() 流式缩放。"""
+        self.assertIn("clamp(", self.css)
+        self.assertIn(".logo-text { font-size: clamp(", self.css)
+        self.assertIn(".page-head h1 { font-size: clamp(", self.css)
+        self.assertIn("gap: clamp(", self.css)
+
+    def test_resourcebar_wraps_instead_of_scrolling(self):
+        """资源栏用 flex-wrap 自动换行，不横向滚动。"""
+        m = re.search(r"\.resourcebar \{(.*?)\}", self.css, re.S)
+        self.assertIsNotNone(m, "base.css 应有 .resourcebar 规则")
+        self.assertIn("flex-wrap: wrap", m.group(1))
+        self.assertIn("min-height: 46px", m.group(1))
+
+    def test_smallest_phone_tier_exists(self):
+        """480px 最紧凑档存在，实例操作按钮改两列。"""
+        m = re.search(r"@media \(max-width: 480px\) \{(.*?)\n\}", self.css, re.S)
+        self.assertIsNotNone(m, "base.css 应有 480px 媒体查询")
+        block = m.group(1)
+        self.assertIn(".instance-actions { grid-template-columns: repeat(2, 1fr); }", block)
+        self.assertIn(".topbar { gap: 3px;", block)
 
 
 if __name__ == "__main__":

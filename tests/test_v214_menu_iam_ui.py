@@ -32,6 +32,7 @@ def test_new_telegram_tools_are_registered_in_menu_and_dispatch():
 
 def test_mobile_ui_polish_rules_exist():
     css = (ROOT / "web/static/css/base.css").read_text(encoding="utf-8")
-    assert "@media (max-width: 560px)" in css
+    # v2.36.0：560px 断点已并进 640px，窄屏样式仍在。
+    assert "@media (max-width: 640px)" in css
     assert "prefers-reduced-motion" in css
     assert ".iam-create-row" in css
