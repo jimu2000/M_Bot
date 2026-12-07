@@ -79,7 +79,7 @@ IDLE_TIMEOUT_MINUTES = 30  # Session idle timeout (minutes); idle sessions are c
 SESSION_GRACE_MINUTES = 5  # How long a session is kept after its WebSocket disconnects (minutes), for reconnects. WebSocket 断开后会话保留时长（分钟），供重连。
 CLEANUP_INTERVAL_SECONDS = 60  # Idle-cleanup background thread check interval (seconds). 空闲清理后台线程的检查间隔（秒）。
 WS_OUTPUT_POLL_SECONDS = 0.02  # Output pump polling interval for the channel (seconds). 输出泵轮询 channel 的间隔（秒）。
-INSTANCE_SSH_PORTS = (DD_SSH_PORT, 22)  # Instance one-click login tries these ports in order: DD_SSH_PORT (DD / hardening script) first, then 22 (OCI default). 实例一键登录按顺序试这些端口：先默认端口（DD / 加固脚本改的端口），再 22（OCI 默认）。
+INSTANCE_SSH_PORTS = (DD_SSH_PORT, 22)  # Instance one-click login tries these ports in order: DD_SSH_PORT (DD / hardening script) first, then 22 (OCI default). 实例一键登录按顺序试这些端口：先默认端口（DD / 加固脚本改的端口），再 22（OCI 默认）；实例记录里存了端口时先试记的端口（见 api_ssh_connect_instance）。
 
 # 兜底默认值与 web/config.py 的 DATA_DIR 默认一致（L-5，v2.29.2）：
 # MBOT_WEB_DATA_DIR 环境变量优先，否则
@@ -1455,7 +1455,7 @@ def api_ssh_connect_instance(body: ConnectInstanceRequest,
     没设时回落到开机时按实例存进凭据库的那份。密码只在服务端内存里
     用，绝不返回给前端、不记日志。两种密码都没有、实例无公网 IP、
     或自动登录失败时返回明确错误，前端回落到手动连接表单（预填主机）。
-    端口先试默认端口（DD / 加固脚本改的端口），再试 22（OCI 默认）。
+    端口先试实例记录里存的端口（记了才试），再试默认端口（DD / 加固脚本改的端口），最后试 22（OCI 默认）。
     """
     password = os.environ.get("MBOT_FIXED_ROOT_PASSWORD", "").strip()
     if not password:
@@ -1492,7 +1492,18 @@ def api_ssh_connect_instance(body: ConnectInstanceRequest,
         raise HTTPException(status_code=502, detail="实例暂无公网 IP，无法直连")
     auth_failed = False
     last_error = None
-    for port in INSTANCE_SSH_PORTS:
+    # 试端口顺序：实例记录里存的端口 → 默认端口 → 22。记了端口的实例
+    #（例如舰队里仍在 14422 上的老实例）先试记的端口，否则一键直连
+    # 永远连不上；没记端口时就是默认顺序（默认端口 → 22）。
+    try:
+        from tgbot.instance_credentials import get_ssh_port
+        recorded_port = get_ssh_port(body.instance_id)
+    except Exception:
+        recorded_port = None
+    ports = list(INSTANCE_SSH_PORTS)
+    if recorded_port is not None and recorded_port not in ports:
+        ports.insert(0, recorded_port)
+    for port in ports:
         try:
             session_id = manager.create_session(
                 host, port, "root", password=password,

@@ -47,9 +47,28 @@ logger = logging.getLogger(__name__)
 # SFTP 目标机 .121（芝加哥，Debian 13 arm64）：SSH 默认端口，root 密钥登录。
 # 真实主机 IP 不写进代码（本仓库公开，脱敏扫描会拦）：部署时用环境变量
 # MBOT_SFTP_HOST 填真实值（.160 的 .rbot-clone.env 里配）；未配置时用
-# TEST-NET-3 占位地址，只作默认值占位、不要当真去连。
+# TEST-NET-3 占位地址，只作默认值占位、不要当真去连。端口同理用环境变量
+# MBOT_SFTP_PORT（未配置或非法时用公开版默认端口 DD_SSH_PORT）：舰队
+# 救援机仍在 14422 上时，在 .rbot-clone.env 里配 MBOT_SFTP_PORT=14422。
 SFTP_HOST = os.environ.get("MBOT_SFTP_HOST", "").strip() or "203.0.113.10"
-SFTP_PORT = DD_SSH_PORT
+
+
+def _sftp_port():
+    """SFTP 目标机的 SSH 端口：MBOT_SFTP_PORT 优先，非法或未配时用默认端口。"""
+    raw = (os.environ.get("MBOT_SFTP_PORT", "") or "").strip()
+    if raw:
+        try:
+            port = int(raw)
+        except ValueError:
+            port = None
+        if port is not None and 1 <= port <= 65535:
+            return port
+        logger.warning("MBOT_SFTP_PORT 非法：%r，改用默认端口 %s",
+                       raw, DD_SSH_PORT)
+    return DD_SSH_PORT
+
+
+SFTP_PORT = _sftp_port()
 SFTP_USER = "root"
 SFTP_REMOTE_DIR = "/root/sftp-rescue"
 
@@ -78,8 +97,8 @@ BOOT_FILES = (
 )
 _BOOT_FILE_BY_ARCH = {f["arch"]: f for f in BOOT_FILES}
 
-# 防火墙要放行的端口（SFTP 走 SSH 端口）。
-FIREWALL_PORT = DD_SSH_PORT
+# 防火墙要放行的端口（SFTP 走 SSH 端口，与 SFTP_PORT 一致）。
+FIREWALL_PORT = SFTP_PORT
 
 # SSH / 下载超时（秒）。
 SSH_CONNECT_TIMEOUT = 30

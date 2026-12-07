@@ -320,6 +320,14 @@ def shrink_boot_volume(instance_id: str,
                                               key_filename=key_filename)
         else:
             ssh_runner = _instance_ssh_runner(helper_ip, password)
+        # 缩容后开机验证的 SSH 探测端口：实例记录里存的端口优先
+        #（舰队老实例仍在 14422 上时只探记的端口，不走默认顺序）；
+        # 没记时传 None，后端按默认端口 → 22 顺序探测。
+        try:
+            from tgbot.instance_credentials import get_ssh_port
+            recorded_ssh_port = get_ssh_port(instance_id)
+        except Exception:
+            recorded_ssh_port = None
         params = {
             "new_boot_volume_id": body.new_boot_volume_id.strip(),
             "old_boot_volume_id": body.old_boot_volume_id.strip(),
@@ -329,6 +337,7 @@ def shrink_boot_volume(instance_id: str,
             "delete_old_volume": body.delete_old_volume,
             "delete_backup": body.delete_backup,
             "expected_public_ip": target_ip,
+            "ssh_port": recorded_ssh_port,
         }
         notify = {"token": bot_config.TELEGRAM_BOT_TOKEN,
                   "chat_id": _notify_chat_id()}

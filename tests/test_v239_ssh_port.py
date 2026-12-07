@@ -62,6 +62,39 @@ class TestDefaultPortConstant(unittest.TestCase):
         self.assertEqual(bot_config.GUARD_SSH_PORT, DD_SSH_PORT)
 
 
+class TestSftpPortEnvOverride(unittest.TestCase):
+    """MBOT_SFTP_PORT：救援 SFTP 目标机的端口可配（舰队救援机仍在 14422 上）。"""
+
+    def _reload_sftp_rescue(self):
+        import oci.sftp_rescue as sr
+        importlib.reload(sr)
+        return sr
+
+    def tearDown(self):
+        os.environ.pop("MBOT_SFTP_PORT", None)
+        self._reload_sftp_rescue()
+        super().tearDown()
+
+    def test_default_is_dd_ssh_port(self):
+        import oci.sftp_rescue as sr
+        self.assertEqual(sr.SFTP_PORT, DD_SSH_PORT)
+        self.assertEqual(sr.FIREWALL_PORT, DD_SSH_PORT)
+
+    def test_env_override_14422(self):
+        os.environ["MBOT_SFTP_PORT"] = "14422"
+        sr = self._reload_sftp_rescue()
+        self.assertEqual(sr.SFTP_PORT, 14422)
+        self.assertEqual(sr.FIREWALL_PORT, 14422)
+
+    def test_env_invalid_falls_back(self):
+        for bad in ("notaport", "0", "65536", "-1", ""):
+            with self.subTest(bad=bad):
+                os.environ["MBOT_SFTP_PORT"] = bad
+                sr = self._reload_sftp_rescue()
+                self.assertEqual(sr.SFTP_PORT, DD_SSH_PORT)
+                self.assertEqual(sr.FIREWALL_PORT, DD_SSH_PORT)
+
+
 class TestBuildDdScriptPort(unittest.TestCase):
     """build_dd_script：DD 命令里的 -port 跟调用方选的端口走。"""
 

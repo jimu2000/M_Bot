@@ -564,6 +564,52 @@ class TestConnectInstance(_AuthPatchedTestCase):
         calls = self.mock_manager.create_session.call_args_list
         self.assertEqual([c.args[1] for c in calls], [DD_SSH_PORT, 22])
 
+    def test_recorded_port_tried_first(self):
+        # 实例记录里存了端口（如舰队老实例的 14422）时先试记的端口，
+        # 再试默认端口与 22；记的端口不通才继续往下试。
+        self._mock_oci()
+        self.mock_manager.create_session.side_effect = [
+            paramiko.SSHException("refused"), "sid-9"]
+        with patch("tgbot.instance_credentials.get_ssh_port",
+                   return_value=14422), \
+                patch.dict(os.environ,
+                           {"MBOT_FIXED_ROOT_PASSWORD": "fixed-pw-test"}):
+            resp = self._post()
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["port"], DD_SSH_PORT)
+        calls = self.mock_manager.create_session.call_args_list
+        self.assertEqual([c.args[1] for c in calls], [14422, DD_SSH_PORT])
+
+    def test_recorded_port_success(self):
+        self._mock_oci()
+        self.mock_manager.create_session.return_value = "sid-9"
+        with patch("tgbot.instance_credentials.get_ssh_port",
+                   return_value=14422), \
+                patch.dict(os.environ,
+                           {"MBOT_FIXED_ROOT_PASSWORD": "fixed-pw-test"}):
+            resp = self._post()
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["port"], 14422)
+        self.mock_manager.create_session.assert_called_once_with(
+            TEST_HOST, 14422, "root", password="fixed-pw-test",
+            creator="tester")
+
+    def test_recorded_port_equals_default_no_duplicate(self):
+        # 记的端口就是默认端口时不重复试：默认端口与 22 各一次。
+        self._mock_oci()
+        self.mock_manager.create_session.side_effect = \
+            paramiko.AuthenticationException("nope")
+        with patch("tgbot.instance_credentials.get_ssh_port",
+                   return_value=DD_SSH_PORT), \
+                patch.dict(os.environ,
+                           {"MBOT_FIXED_ROOT_PASSWORD": "fixed-pw-test"}):
+            resp = self._post()
+        self.assertEqual(resp.status_code, 401)
+        self.assertEqual(
+            self.mock_manager.create_session.call_count, 2)
+        calls = self.mock_manager.create_session.call_args_list
+        self.assertEqual([c.args[1] for c in calls], [DD_SSH_PORT, 22])
+
     def test_no_fixed_password(self):
         self._mock_oci()
         with patch.dict(os.environ, {"MBOT_FIXED_ROOT_PASSWORD": ""}):

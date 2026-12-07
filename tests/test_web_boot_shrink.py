@@ -259,6 +259,8 @@ class TestShrinkBootVolumeApi(BootShrinkWebTestCase):
         self.assertEqual(r.status_code, 409)
         self.assertIn("正在缩容", r.json()["error"])
 
+    @patch("tgbot.instance_credentials.get_ssh_port",
+           return_value=14422)
     @patch("web.routes.boot_shrink.start_bootshrink_task",
            return_value="b1")
     @patch("web.routes.boot_shrink._instance_ssh_runner",
@@ -277,7 +279,8 @@ class TestShrinkBootVolumeApi(BootShrinkWebTestCase):
            return_value=(MagicMock(), "ocid1.compartment.oc1..testxxxx"))
     def test_success_starts_task(self, _mock_resolve, _mock_get,
                                  _mock_backup, _mock_vol, _mock_ip,
-                                 _mock_pw, _mock_runner, mock_start):
+                                 _mock_pw, _mock_runner, mock_start,
+                                 _mock_port):
         r = self.client.post(self._url(),
                              json=_good_body(delete_backup=True))
         self.assertEqual(r.status_code, 200)
@@ -303,10 +306,41 @@ class TestShrinkBootVolumeApi(BootShrinkWebTestCase):
         # 辅助机的 IP（否则后端开机校验 mismatch、误触发回滚）。
         self.assertEqual(params["expected_public_ip"], FAKE_TARGET_IP)
         self.assertNotEqual(params["expected_public_ip"], FAKE_HELPER_IP)
+        # 缩容后开机验证的 SSH 探测端口：实例记录里存的端口优先。
+        self.assertEqual(params["ssh_port"], 14422)
         # SSH runner 仍连辅助机（用辅助机的 IP）。
         _mock_runner.assert_called_once_with(FAKE_HELPER_IP,
                                              "fake-password")
         self.assertTrue(callable(args[6]))
+
+    @patch("tgbot.instance_credentials.get_ssh_port",
+           return_value=None)
+    @patch("web.routes.boot_shrink.start_bootshrink_task",
+           return_value="b1")
+    @patch("web.routes.boot_shrink._instance_ssh_runner",
+           return_value=MagicMock())
+    @patch("web.routes.boot_shrink._instance_root_password",
+           return_value="fake-password")
+    @patch("web.routes.boot_shrink.get_public_ip",
+           side_effect=_fake_get_public_ip)
+    @patch("web.routes.boot_shrink.get_boot_volume",
+           side_effect=[FAKE_OLD_VOLUME, FAKE_NEW_VOLUME])
+    @patch("web.routes.boot_shrink.get_boot_volume_backup",
+           return_value=FAKE_BACKUP_DATA)
+    @patch("web.routes.boot_shrink.get_instance",
+           side_effect=[FAKE_TARGET_DETAIL, FAKE_HELPER_DETAIL])
+    @patch("web.routes.boot_shrink.resolve_profile",
+           return_value=(MagicMock(), "ocid1.compartment.oc1..testxxxx"))
+    def test_success_no_recorded_port_passes_none(
+            self, _mock_resolve, _mock_get,
+            _mock_backup, _mock_vol, _mock_ip,
+            _mock_pw, _mock_runner, mock_start, _mock_port):
+        # 实例没记端口时 ssh_port 传 None，后端按默认端口 → 22 顺序探测。
+        r = self.client.post(self._url(),
+                             json=_good_body(delete_backup=True))
+        self.assertEqual(r.status_code, 200)
+        params = mock_start.call_args.args[5]
+        self.assertIsNone(params["ssh_port"])
 
 
 class TestShrinkPlanApi(BootShrinkWebTestCase):
