@@ -251,7 +251,7 @@ class TestWebNotifyPassesNewParams(_TempCredFile):
                              return_value=([], "", [])), \
                 patch.object(web_tasks, "sync_ssh_port_firewall_for_dd",
                              return_value=None), \
-                patch.object(web_tasks, "start_dd_init",
+                patch.object(web_tasks, "start_dd_trigger_and_init",
                              return_value=None):
             web_tasks._notify_grab_success(
                 MagicMock(), "t1", MagicMock(),
@@ -357,7 +357,7 @@ class TestBotDdDonePassesPasswordPort(_TempCredFile):
                           return_value=([], dd_script, [])), \
                 patch.object(he, "sync_ssh_port_firewall_for_dd",
                              return_value=None), \
-                patch.object(he, "start_dd_init",
+                patch.object(he, "start_dd_trigger_and_init",
                              return_value=None) as mock_dd, \
                 patch.object(he, "notify_dd_done",
                              return_value={"telegram": True, "bark": True,
@@ -421,7 +421,7 @@ class TestWebDdDonePassesPasswordPort(_TempCredFile):
                              return_value=None), \
                 patch.object(web_tasks, "delete_os_version",
                              return_value=None), \
-                patch.object(web_tasks, "start_dd_init",
+                patch.object(web_tasks, "start_dd_trigger_and_init",
                              return_value=None) as mock_dd, \
                 patch.object(web_tasks, "notify_dd_done",
                              return_value={"telegram": True, "bark": True,

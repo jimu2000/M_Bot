@@ -59,8 +59,9 @@ except ImportError:  # pragma: no cover - 后端模块未就绪时的占位分�
     shrink_boot_volume = None
 from oci.client import OCIClient, QuotaExceededError
 from oci.images import resolve_region_image_id
-from oci.dd_init import (DD_SSH_PORT, normalize_ssh_port, start_dd_init,
-                        validate_ssh_public_key)
+from oci.dd_init import (DD_SSH_PORT, normalize_ssh_port,
+                         start_dd_trigger_and_init,
+                         validate_ssh_public_key)
 from oci.grabber import GrabCancelledError, Grabber
 from oci.network import get_public_ip, wait_for_public_ip
 from tgbot import config as bot_config
@@ -756,8 +757,9 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                 registry.append_log(
                     task_id,
                     "付费实例提醒部分失败：" + "; ".join(paid["errors"]))
-        # DD 重装开时：开机成功通知已发，接着起 DD 初始化后台任务
-        # （等 DD 完成再经 SSH 跑初始化脚本；没脚本也跟踪 DD 完成并通知）。
+        # DD 重装开时：开机成功通知已发，接着起 DD 触发 + 初始化后台任务
+        # （先等 Ubuntu 的 SSH 22 通、传 DD 脚本触发 DD，再等 DD 完成
+        # 经 SSH 跑初始化脚本；没脚本也跟踪 DD 完成并通知）。
         # 密码先用通知里那份，没有时按实例 OCID 读凭据库里开机时存的那份。
         _dd_password = notify.get("root_password") or \
             resolve_root_password(result.instance_id)
@@ -805,7 +807,7 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                     # 直接发双通道通知（Telegram + Bark）。
                     notify_dual(token, chat_id, "✅ 初始化完成", message)
                 elif event_type in ("dd_timeout", "init_timeout",
-                                    "init_failed"):
+                                    "init_failed", "dd_trigger_failed"):
                     notify_dual(token, chat_id, "❌ DD 初始化失败",
                                 f"实例 {_name}（{_ip}）{message}")
                 registry.append_log(task_id, message)
@@ -816,10 +818,13 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
             sync_ssh_port_firewall_for_dd(
                 cli, result.instance_id, _effective_ssh_port(params),
                 log=lambda m: registry.append_log(task_id, m))
-            start_dd_init(public_ip, _dd_password,
-                          dd_script, instance_name=name,
-                          port=_effective_ssh_port(params), on_event=_on_event,
-                          ssh_keys=dd_keys, files=dd_files)
+            # v2.41.0：DD 不再靠 user-data 首启触发，先 SSH 触发（等
+            # Ubuntu 的 22 通、传 DD 脚本后台跑），成功后再起 watcher。
+            start_dd_trigger_and_init(public_ip, _dd_password,
+                                      dd_script, instance_name=name,
+                                      port=_effective_ssh_port(params),
+                                      on_event=_on_event,
+                                      ssh_keys=dd_keys, files=dd_files)
             registry.append_log(task_id, f"已起 DD 初始化任务：{name}（{public_ip}）")
         elif params.get("dd"):
             registry.append_log(task_id, "DD 已开但缺 root 密码或公网 IP，未起 DD 初始化。")

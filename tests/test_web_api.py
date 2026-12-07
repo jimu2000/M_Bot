@@ -1079,7 +1079,7 @@ class TestCreateAndTasksApi(WebApiTestCase):
         self.assertEqual(args[3], "VM.Standard.A1.Flex")
         self.assertEqual(args[7], "/tmp/combined.pub")
 
-    @patch("web.tasks.start_dd_init")
+    @patch("web.tasks.start_dd_trigger_and_init")
     @patch("web.tasks.notify_boot_success",
             return_value={"telegram": True, "bark": False, "errors": []})
     @patch("web.tasks.wait_for_public_ip", return_value="203.0.113.10")
@@ -1088,11 +1088,12 @@ class TestCreateAndTasksApi(WebApiTestCase):
     def test_create_dd_true_persists_dd_and_init_script(
             self, mock_can, mock_grabber_cls, mock_ip, mock_notify,
             mock_dd_init):
-        """DD 开时任务规格里存 dd 与 init_script，Grabber 拿到 DD 脚本。
+        """DD 开时任务规格里存 dd 与 init_script，Grabber 拿到密码
+        cloud-config（v2.41.0：不再是 InstallNET user-data，实例先正常
+        启动到 Ubuntu，DD 改由 SSH 触发）。
 
-        前端 DD 开关默认勾选（与机器人端一致）：dd=true 时 user-data
-        是 InstallNET 重装脚本，启动脚本原文改作 DD 后的初始化脚本，
-        两者都写进 grab_spec，服务重启恢复后仍能继续 DD。
+        前端 DD 开关默认勾选（与机器人端一致）：启动脚本原文改作 DD 后的
+        初始化脚本，两者都写进 grab_spec，服务重启恢复后仍能继续 DD。
         """
         mock_grabber_cls.return_value.run.return_value = GrabResult(
             instance_id=FAKE_INSTANCE, attempts=1, releases=0,
@@ -1124,21 +1125,16 @@ class TestCreateAndTasksApi(WebApiTestCase):
         # send it (v2.35.0 switch): DD still installs the hardening
         # script. 前端没传时默认装（v2.35.0 开关）。
         self.assertTrue(params.get("install_security"))
-        # The Grabber gets the DD (InstallNET) user-data, not the raw script. Grabber 拿到的是 DD（InstallNET）user-data，不是脚本原文。
+        # The Grabber gets the password cloud-config, not the DD script (v2.41.0: DD is triggered over SSH after the instance boots to Ubuntu). Grabber 拿到的是密码 cloud-config，不是 DD 脚本（v2.41.0：实例先正常启动到 Ubuntu，DD 改由 SSH 触发）；脚本原文不进 user-data，改作 DD 后的初始化脚本。
         kwargs = mock_grabber_cls.call_args.kwargs
-        self.assertIn("InstallNET.sh", kwargs["user_data"])
+        self.assertIn("chpasswd", kwargs["user_data"])
+        self.assertIn(form_password, kwargs["user_data"])
+        self.assertNotIn("InstallNET.sh", kwargs["user_data"])
         self.assertNotIn("echo hi", kwargs["user_data"])
-        # The DD reinstall script embeds the SAME password the form set
-        # (InstallNET -pwd), so the DD-reinstalled system logs in with
-        # the password the user saw. DD 重装脚本里嵌的是同一份表单密码
-        # （InstallNET -pwd），DD 后的系统就用这个密码登录。
-        import shlex
-        self.assertIn("-pwd " + shlex.quote(form_password),
-                      kwargs["user_data"])
         # DD init is started with the combined script (security hardening
-        # first, then the user's own script; mocked: no real SSH wait
-        # thread). DD 初始化被启动，传的是合并后的脚本（先安全加固、再用
-        # 户自己的脚本；已 mock，不起真等 DD 的线程）。
+        # first, then the user's own script; mocked: no real SSH trigger
+        # thread). DD 触发 + 初始化被启动，传的是合并后的脚本（先安全加固、
+        # 再用户自己的脚本；已 mock，不起真触发线程）。
         deadline = time.time() + 2.0
         while not mock_dd_init.called and time.time() < deadline:
             time.sleep(0.05)
@@ -1150,7 +1146,7 @@ class TestCreateAndTasksApi(WebApiTestCase):
         # SSH 登录用的也是同一份表单密码。
         self.assertEqual(mock_dd_init.call_args.args[1], form_password)
 
-    @patch("web.tasks.start_dd_init")
+    @patch("web.tasks.start_dd_trigger_and_init")
     @patch("web.tasks.notify_boot_success",
             return_value={"telegram": True, "bark": False, "errors": []})
     @patch("web.tasks.wait_for_public_ip", return_value="203.0.113.10")

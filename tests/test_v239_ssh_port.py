@@ -118,21 +118,23 @@ class TestBuildDdScriptPort(unittest.TestCase):
 
 
 class TestBuildUserDataPort(unittest.TestCase):
-    """build_user_data：DD 时 user-data 就是 DD 命令脚本，端口同样透传。"""
+    """build_user_data（v2.41.0）：DD 时 user-data 是纯密码 cloud-config，
+    ssh_port 不再进 user-data（触发时才由 trigger_dd_via_ssh 传给
+    build_dd_script）。"""
 
-    def test_dd_custom_port(self):
+    def test_dd_returns_password_cloud_config_not_dd_script(self):
         data = bf.build_user_data(PWD, None, dd=True, ssh_port=2222)
-        self.assertIn('-port "2222"', data)
-        self.assertIn("InstallNET.sh", data)
+        self.assertTrue(data.startswith("#cloud-config"))
+        self.assertIn(f"root:{PWD}", data)
+        self.assertNotIn("InstallNET.sh", data)
+        self.assertNotIn("-port", data)
 
-    def test_dd_default_port_when_blank(self):
-        for blank in (None, ""):
-            data = bf.build_user_data(PWD, None, dd=True, ssh_port=blank)
-            self.assertIn(f'-port "{DD_SSH_PORT}"', data)
-
-    def test_dd_invalid_port_raises(self):
-        with self.assertRaises(ValueError):
-            bf.build_user_data(PWD, None, dd=True, ssh_port="abc")
+    def test_dd_ignores_ssh_port_value(self):
+        # 端口值（包括非法值）不再影响 user-data：校验移到触发时。
+        for port in (2222, None, "", "abc"):
+            data = bf.build_user_data(PWD, None, dd=True, ssh_port=port)
+            self.assertTrue(data.startswith("#cloud-config"))
+            self.assertNotIn("InstallNET.sh", data)
 
     def test_dd_off_ignores_ssh_port(self):
         # DD 关时 user-data 是 cloud-config，不含 InstallNET，自然也没有 -port。
@@ -404,7 +406,7 @@ class TestNotifyGrabSuccessFirewallSync(unittest.TestCase):
                       return_value={"telegram": True, "bark": True,
                                     "errors": []}) as mock_dd_done, \
                 patch("web.tasks.delete_os_version") as mock_delete, \
-                patch("web.tasks.start_dd_init") as mock_start, \
+                patch("web.tasks.start_dd_trigger_and_init") as mock_start, \
                 patch("oci.ssh_firewall.sync_ssh_port_firewall",
                       side_effect=fake_sync):
             wt._notify_grab_success(registry, "task-1", cli, params,
@@ -485,7 +487,7 @@ class TestStartDdInitFirewallSync(unittest.TestCase):
         notify = {"token": "tok", "chat_id": 1}
         with patch.object(he, "sync_ssh_port_firewall_for_dd",
                           side_effect=fake_sync), \
-                patch.object(he, "start_dd_init",
+                patch.object(he, "start_dd_trigger_and_init",
                              side_effect=fake_start), \
                 patch.object(he, "_dd_security_payload",
                              return_value=([], "script", [])), \

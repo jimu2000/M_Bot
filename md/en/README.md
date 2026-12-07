@@ -1,6 +1,6 @@
 # M_Bot Oracle Cloud Open-Source Management Panel
 
-> **Current version: v2.39.0** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
+> **Current version: v2.41.0** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
 
 [简体中文](../../README.md) | English
 
@@ -288,6 +288,9 @@ Send `/oracle` to the bot; if it lists your accounts and instances, it works. Th
 **MCP server (`mcp_server.py`, stdlib JSON-RPC over stdio, zero new dependencies)**
 - 6 tools: list instances, instance detail, quota, free-tier summary,
   list zones, list DNS records
+
+**DD on new instances is now triggered over SSH (v2.41.0)**
+- When DD reinstall is checked on a new instance, user-data no longer carries the DD script — the instance boots normally to Ubuntu first; M_Bot waits for SSH 22, uploads the DD script and runs it in the background, then waits for Debian 13 and runs the init script. A trigger failure sends a "DD trigger failed" notice on both channels and never enters the watcher.
 
 **Other clouds**: `clouds/` has an abstract interface plus stubs for
 AWS / GCP / Azure / DigitalOcean / SolusVM (not implemented yet — real

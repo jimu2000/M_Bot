@@ -269,8 +269,10 @@ class CreateBody(BaseModel):
     user_data: str = ""
     root_login: bool = True
     root_password: str = ""
-    # DD 重装：开时 user-data 是 DD 命令脚本（Debian 13），user_data
-    # 原文改作 DD 完成后的初始化脚本（经 SSH 执行，不进 user-data）。
+    # DD 重装（v2.41.0）：开时 user-data 是纯密码 cloud-config，实例先
+    # 正常启动到 Ubuntu，DD 改由 SSH 触发（见 oci/dd_init.
+    # trigger_dd_via_ssh）；user_data 原文改作 DD 完成后的初始化脚本
+    # （经 SSH 执行，不进 user-data）。
     dd: bool = False
     # DD 后是否安装 VPS 安全加固脚本（v2.35.0 开关，默认装）：
     # 关时 DD 完成后只跑用户自己的初始化脚本，不传、不跑 dd_security.sh。
@@ -451,7 +453,7 @@ def create_instance(body: CreateBody,
             script = None
         user_data = None
         if root_password or body.dd:
-            # The password and the script are combined into one cloud-init (a script that is itself #cloud-config conflicts, so build_user_data raises ValueError -> 400). 密码与脚本拼进同一份 cloud-init（脚本本身是 #cloud-config 时冲突，build_user_data 抛 ValueError -> 400）。DD 开时 user-data 是 DD 命令脚本，脚本原文改作 DD 后的初始化脚本。
+            # The password and the script are combined into one cloud-init (a script that is itself #cloud-config conflicts, so build_user_data raises ValueError -> 400). 密码与脚本拼进同一份 cloud-init（脚本本身是 #cloud-config 时冲突，build_user_data 抛 ValueError -> 400）。DD 开时 user-data 是纯密码 cloud-config（v2.41.0：不再是 DD 命令脚本，实例先正常启动到 Ubuntu，DD 改由 SSH 触发，见 oci/dd_init.trigger_dd_via_ssh），脚本原文改作 DD 后的初始化脚本。
             user_data = build_user_data(root_password, script,
                                         dd=bool(body.dd),
                                         ssh_port=body.ssh_port)

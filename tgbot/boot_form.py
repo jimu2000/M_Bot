@@ -860,17 +860,41 @@ def _normalize_script(script):
     return "#!/bin/bash\n" + text
 
 
+def _password_cloud_config(root_password):
+    """只含 root 密码的 #cloud-config（build_user_data 的“只有 root
+    密码”分支与 dd=True 分支共用同一份内容：chpasswd 设 root 密码 +
+    ssh_pwauth + disable_root: false + drop-in 放行 root 密码登录）。"""
+    return ("#cloud-config\n"
+            "disable_root: false\n"
+            "chpasswd:\n"
+            "  list: |\n"
+            f"    root:{root_password}\n"
+            "  expire: false\n"
+            "ssh_pwauth: true\n"
+            "write_files:\n"
+            "  - path: /etc/ssh/sshd_config.d/60-mbot-root-login.conf\n"
+            '    permissions: "0644"\n'
+            "    content: |\n"
+            "      PermitRootLogin yes\n"
+            "runcmd:\n"
+            "  - systemctl reload ssh || systemctl reload sshd || true\n")
+
+
 def build_user_data(root_password=None, startup_script=None, dd=False,
                     ssh_port=None):
     """生成传给 Grabber 的 user-data（cloud-init 内容）。
 
-    dd=True（DD 重装开）时：user-data 就是 DD 命令脚本（InstallNET.sh
-    重装 Debian 13，见 oci/dd_init.build_dd_script），开机脚本不拼进
-    user-data——DD 后的新系统不会再跑 cloud-init，脚本改由 DD 完成
-    后经 SSH 执行（见 oci/dd_init.run_dd_init）。此时 root 密码必填
-    （DD 后的 SSH 靠它登录），否则抛 ValueError。
-    ssh_port：DD 时 InstallNET 设的 SSH 端口（默认 DD_SSH_PORT）；不传
-    即默认。dd=False 时该参数无用（原系统 SSH 仍在 22）。
+    dd=True（DD 重装开）时：user-data 是纯密码 cloud-config（与“只有
+    root 密码”分支同样内容），实例先正常启动到 Ubuntu；DD 不再靠
+    user-data 首启触发——cloud-init 跑 DD 脚本不可靠（2026-12-07 实测
+    实例 30 多分钟无响应），改由 oci/dd_init.trigger_dd_via_ssh 在
+    SSH 22 通后把 DD 脚本传上去后台跑（见 oci/dd_init.build_dd_script）。
+    开机脚本不拼进 user-data——DD 后的新系统不会再跑 cloud-init，
+    脚本改由 DD 完成后再经 SSH 执行（见 oci/dd_init.run_dd_init）。
+    此时 root 密码必填（DD 触发与 DD 后的 SSH 都靠它登录），否则抛
+    ValueError。ssh_port：DD 时 InstallNET 设的 SSH 端口（默认
+    DD_SSH_PORT）；user-data 里不再含它，触发时由 trigger_dd_via_ssh
+    传给 build_dd_script。dd=False 时该参数无用（原系统 SSH 仍在 22）。
 
     dd=False 时沿用旧逻辑：
     - 只有 root 密码：#cloud-config，chpasswd 设 root 密码 + ssh_pwauth。
@@ -893,34 +917,21 @@ def build_user_data(root_password=None, startup_script=None, dd=False,
     """
     script = _normalize_script(startup_script)
     if dd:
-        # DD 重装：user-data 就是 DD 命令脚本；开机脚本不拼进来，
-        # DD 完成后再由 oci/dd_init 经 SSH 执行。root 密码必填
-        # （DD 后的 SSH 靠它登录）。
+        # DD 重装（v2.41.0）：user-data 不再是 DD 命令脚本，只放纯密码
+        # cloud-config，实例先正常启动到 Ubuntu，DD 改由 SSH 触发；
+        # 开机脚本不拼进来，DD 完成后再由 oci/dd_init 经 SSH 执行。
+        # root 密码必填（DD 触发与 DD 后的 SSH 都靠它登录）。
         if not root_password:
-            raise ValueError("开 DD 重装时必须开 root 登录（DD 后的 SSH "
-                             "靠 root 密码进）。")
-        from oci.dd_init import build_dd_script  # noqa: PLC0415 - 避免循环导入
-        return build_dd_script(root_password, ssh_port=ssh_port)
+            raise ValueError("开 DD 重装时必须开 root 登录（DD 触发与 DD "
+                             "后的 SSH 都靠 root 密码进）。")
+        return _password_cloud_config(root_password)
     if root_password and script.startswith("#cloud-config"):
         raise ValueError("开机脚本已是 #cloud-config 格式时不能同时开 "
                          "root 密码登录，请二选一。")
     if not root_password and not script:
         return None
     if root_password and not script:
-        return ("#cloud-config\n"
-                "disable_root: false\n"
-                "chpasswd:\n"
-                "  list: |\n"
-                f"    root:{root_password}\n"
-                "  expire: false\n"
-                "ssh_pwauth: true\n"
-                "write_files:\n"
-                "  - path: /etc/ssh/sshd_config.d/60-mbot-root-login.conf\n"
-                '    permissions: "0644"\n'
-                "    content: |\n"
-                "      PermitRootLogin yes\n"
-                "runcmd:\n"
-                "  - systemctl reload ssh || systemctl reload sshd || true\n")
+        return _password_cloud_config(root_password)
     if script and not root_password:
         return script
     lines = [

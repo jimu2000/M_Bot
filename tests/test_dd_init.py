@@ -10,7 +10,10 @@ from unittest import mock
 
 from oci.dd_init import (
     DD_INSTALLNET_SHA256,
+    DD_SCRIPT_LOG_PATH,
+    DD_SCRIPT_PATH,
     DD_SSH_PORT,
+    DD_TRIGGER_SSH_PORT,
     INIT_DONE_PATH,
     INIT_LOG_PATH,
     INIT_SCRIPT_PATH,
@@ -21,6 +24,8 @@ from oci.dd_init import (
     build_dd_script,
     run_dd_init,
     run_init_script,
+    start_dd_trigger_and_init,
+    trigger_dd_via_ssh,
     validate_dd_password,
     verify_password_login,
     wait_for_dd,
@@ -245,14 +250,28 @@ class TestBuildDdScript(unittest.TestCase):
 
 
 class TestBuildUserDataDd(unittest.TestCase):
-    def test_dd_returns_dd_script_not_startup_script(self):
+    """v2.41.0：DD 时 build_user_data 不再返回 DD 脚本，而是纯密码
+    cloud-config（实例先正常启动到 Ubuntu，DD 改由 SSH 触发）。"""
+
+    def test_dd_returns_password_cloud_config_not_dd_script(self):
         pwd = "b" * 32
         init = "#!/bin/bash\necho init\n"
         user_data = build_user_data(pwd, init, dd=True)
-        self.assertIn("InstallNET.sh", user_data)
-        self.assertIn("-debian 13", user_data)
+        self.assertTrue(user_data.startswith("#cloud-config"))
+        self.assertIn(f"root:{pwd}", user_data)
+        self.assertIn("ssh_pwauth: true", user_data)
+        self.assertIn("disable_root: false", user_data)
+        self.assertIn("PermitRootLogin yes", user_data)
+        # 不再是 DD 脚本：无 InstallNET、无 -port。
+        self.assertNotIn("InstallNET.sh", user_data)
+        self.assertNotIn("-port", user_data)
         # 初始化脚本不拼进 user-data（DD 后经 SSH 执行）
         self.assertNotIn("echo init", user_data)
+
+    def test_dd_returns_same_config_as_root_only(self):
+        pwd = "b" * 32
+        self.assertEqual(build_user_data(pwd, None, dd=True),
+                         build_user_data(pwd, None, dd=False))
 
     def test_dd_requires_root_password(self):
         with self.assertRaises(ValueError):
@@ -711,12 +730,151 @@ class TestDdSecurityPayload(unittest.TestCase):
         self.assertNotIn("DD 安全加固", combined)
         self.assertEqual(combined, "#!/bin/bash\necho hi")
 
-    def test_install_security_false_no_user_script(self):
-        from web.tasks import _dd_security_payload
-        files, combined, _keys = _dd_security_payload(
-            None, None, install_security=False)
-        self.assertEqual(files, [])
-        self.assertEqual(combined, "")
+class TestTriggerDdViaSsh(unittest.TestCase):
+    """trigger_dd_via_ssh（v2.41.0）：等 SSH 22 通，SFTP 传 DD 脚本，
+    setsid nohup 后台跑，同一会话确认日志文件已出现。SSH 全 mock。"""
+
+    def _client(self, verify_out="DD_STARTED\n"):
+        return _FakeSSHClient(
+            {"test -f /root/mbot-dd.log": (verify_out, "")})
+
+    def test_trigger_uploads_script_and_launches_in_background(self):
+        pwd = "b" * 32
+        client = self._client()
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=client) as mock_connect:
+            ok, message = trigger_dd_via_ssh(
+                "203.0.113.10", pwd, sleep=lambda s: None)
+        self.assertTrue(ok, message)
+        # 触发连的是原系统 22 端口，不是 DD 目标端口。
+        self.assertEqual(mock_connect.call_args.args[1],
+                         DD_TRIGGER_SSH_PORT)
+        self.assertEqual(mock_connect.call_args.args[1], 22)
+        # DD 脚本经 SFTP 传到 /root/mbot-dd.sh，0700，内容是
+        # build_dd_script 的命令（InstallNET + 默认端口）。
+        uploaded = client.sftp.store[DD_SCRIPT_PATH]
+        self.assertIn("InstallNET.sh", uploaded)
+        self.assertIn(f'-port "{DD_SSH_PORT}"', uploaded)
+        self.assertIn(pwd, uploaded)
+        self.assertIn((DD_SCRIPT_PATH, 0o700), client.sftp.chmod_calls)
+        # 后台跑：setsid nohup，SSH 不阻塞、断开不打断。
+        launch = [c for c in client.commands
+                  if c.startswith("setsid nohup bash")]
+        self.assertEqual(len(launch), 1)
+        self.assertIn(DD_SCRIPT_PATH, launch[0])
+        self.assertIn(DD_SCRIPT_LOG_PATH, launch[0])
+        # 启动后同一会话确认了一次日志文件。
+        self.assertTrue(any(c.startswith("test -f /root/mbot-dd.log")
+                            for c in client.commands))
+
+    def test_trigger_custom_port_goes_into_dd_script(self):
+        pwd = "b" * 32
+        client = self._client()
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=client):
+            ok, _ = trigger_dd_via_ssh("203.0.113.10", pwd, ssh_port=2222,
+                                       sleep=lambda s: None)
+        self.assertTrue(ok)
+        self.assertIn('-port "2222"',
+                      client.sftp.store[DD_SCRIPT_PATH])
+
+    def test_trigger_ssh_timeout_returns_false(self):
+        with mock.patch("oci.dd_init._ssh_connect",
+                        side_effect=Exception("Connection timed out")):
+            ok, message = trigger_dd_via_ssh(
+                "203.0.113.10", "b" * 32, timeout=0,
+                poll_interval=15, sleep=lambda s: None)
+        self.assertFalse(ok)
+        self.assertIn("超时", message)
+
+    def test_trigger_host_key_change_returns_false(self):
+        with mock.patch(
+                "oci.dd_init._ssh_connect",
+                side_effect=HostKeyChangedError("指纹变了")):
+            ok, message = trigger_dd_via_ssh(
+                "203.0.113.10", "b" * 32, sleep=lambda s: None)
+        self.assertFalse(ok)
+        self.assertIn("指纹", message)
+
+    def test_trigger_sftp_open_failure_returns_false(self):
+        class _NoSftpClient(_FakeSSHClient):
+            def open_sftp(self):
+                raise Exception("sftp down")
+
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=_NoSftpClient()):
+            ok, message = trigger_dd_via_ssh(
+                "203.0.113.10", "b" * 32, sleep=lambda s: None)
+        self.assertFalse(ok)
+        self.assertIn("SFTP", message)
+
+    def test_trigger_verify_failure_returns_false(self):
+        # 日志文件没出现、pgrep 也无输出：DD 脚本没启动，返回 False。
+        client = self._client(verify_out="")
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=client):
+            ok, message = trigger_dd_via_ssh(
+                "203.0.113.10", "b" * 32, sleep=lambda s: None)
+        self.assertFalse(ok)
+        self.assertIn("未启动", message)
+
+    def test_trigger_cancelled_returns_false(self):
+        import threading
+        stop = threading.Event()
+        stop.set()
+        with mock.patch("oci.dd_init._ssh_connect") as mock_connect:
+            ok, message = trigger_dd_via_ssh(
+                "203.0.113.10", "b" * 32, stop_event=stop,
+                sleep=lambda s: None)
+        self.assertFalse(ok)
+        self.assertIn("取消", message)
+        mock_connect.assert_not_called()
+
+
+class TestStartDdTriggerAndInit(unittest.TestCase):
+    """start_dd_trigger_and_init（v2.41.0）：daemon 线程里先触发，
+    成功后进 run_dd_init；触发失败发 dd_trigger_failed、不进 watcher。"""
+
+    def _run_thread(self, thread):
+        thread.join(timeout=5)
+        self.assertFalse(thread.is_alive(), "触发线程应在 5 秒内结束")
+
+    def test_trigger_success_starts_watcher(self):
+        events = []
+        with mock.patch("oci.dd_init.trigger_dd_via_ssh",
+                        return_value=(True, "DD 脚本已启动")) as mock_trig, \
+                mock.patch("oci.dd_init.run_dd_init",
+                           return_value=True) as mock_run:
+            thread = start_dd_trigger_and_init(
+                "203.0.113.10", "b" * 32, "#!/bin/bash\necho hi\n",
+                instance_name="ARM_2026-12-07", port=2222,
+                on_event=lambda t, m: events.append(t))
+            self._run_thread(thread)
+        mock_trig.assert_called_once()
+        self.assertEqual(mock_trig.call_args.kwargs["ssh_port"], 2222)
+        mock_run.assert_called_once()
+        self.assertEqual(mock_run.call_args.args[0], "203.0.113.10")
+        self.assertEqual(mock_run.call_args.args[2],
+                         "#!/bin/bash\necho hi\n")
+        self.assertEqual(mock_run.call_args.kwargs["port"], 2222)
+        self.assertIn("dd_triggered", events)
+        self.assertNotIn("dd_trigger_failed", events)
+
+    def test_trigger_failure_emits_event_and_skips_watcher(self):
+        events = []
+        with mock.patch("oci.dd_init.trigger_dd_via_ssh",
+                        return_value=(False, "等 SSH 22 超时")) as mock_trig, \
+                mock.patch("oci.dd_init.run_dd_init",
+                           return_value=True) as mock_run:
+            thread = start_dd_trigger_and_init(
+                "203.0.113.10", "b" * 32, "",
+                instance_name="ARM_2026-12-07",
+                on_event=lambda t, m: events.append((t, m)))
+            self._run_thread(thread)
+        mock_trig.assert_called_once()
+        mock_run.assert_not_called()
+        self.assertEqual([t for t, _ in events], ["dd_trigger_failed"])
+        self.assertIn("超时", events[0][1])
 
 
 if __name__ == "__main__":

@@ -9,6 +9,18 @@
 
 ## [Unreleased]
 
+## [2.41.0] - 2026-12-07
+
+本版是功能版（次版本 +1）：新机 DD 从 cloud-init user-data 触发改成 SSH 触发。
+
+- **背景**：2026-12-07 用户用网页版创建圣何塞 ARM_2026-12-07（A1.Flex 3 核 12GB），勾了 DD，结果 DD 失败：30 多分钟机器完全没反应（ping/22/16789/串口全不通），SOFTRESET 也救不回来。已核实 user-data 确实挂上了（OCI 元数据 476 字节就是 DD 脚本）、脚本本身没错（bash 语法过、InstallNET.sh SHA256 对得上、参数都对、ARM 自动识别）。结论是 cloud-init 在首启过程中跑 DD 脚本这个触发方式不可靠；用户手动 DD（先 SSH 进已启动好的 Ubuntu 再跑 InstallNET）一直是好的。DD 命令本身不变，只改触发方式。
+- **新流程**：user-data 不再放 DD 脚本，改放正常 cloud-config（root 密码 + ssh_pwauth + PermitRootLogin），实例先正常启动到 Ubuntu，SSH 22 可用；抢机成功后 M_Bot 先等 SSH 22 通，再 SSH 进去把 DD 脚本传上去后台跑（脚本自己 reboot 进安装器）；之后沿用现有 DD watcher 等 Debian 在新端口（默认 16789）起来、跑初始化脚本、发通知。
+- **SSH 触发（`oci/dd_init.py` 新增 `trigger_dd_via_ssh`）**：等 SSH 22（Ubuntu）能用 root+密码登录，轮询超时 10 分钟（每 15 秒试一次），用 TOFU 钉住 host key（独立 store，DD 后指纹会变，watcher 另有自己的 store）；把 `build_dd_script` 生成的 DD 脚本经 SFTP 传到 `/root/mbot-dd.sh`（0700），以 `setsid nohup bash /root/mbot-dd.sh >/root/mbot-dd.log 2>&1 </dev/null &` 后台跑，SSH 不阻塞、断开不打断；启动后同一会话确认一次进程/日志文件已存在，确认失败返回 False；不等 DD 完成（watcher 负责）。`start_dd_trigger_and_init` 在 daemon 线程里先触发、成功后在同一线程调现有 `run_dd_init`（等 Debian 13 + 跑初始化脚本），失败发 `dd_trigger_failed` 事件。
+- **调用方同步（机器人端与网页版）**：`web/tasks.py` 与 `tgbot/handlers_extra.py` 的 DD 分支改成“先 SSH 触发、再起 watcher”；失败分支加上 `dd_trigger_failed`，走现有 `notify_dual` 发“DD 触发失败”通知（与 dd_timeout / init_timeout / init_failed 同一分支样式）。DD 前先放行新端口、DD 完成清旧端口（old_port=22）的逻辑不动；v2.40.0 的 `notify_dd_done` / `notify_dual` 调用一律不动。
+- **user-data 改动（`tgbot/boot_form.py` 的 `build_user_data`）**：dd=True 时不再返回 DD 脚本，改为返回纯密码 cloud-config（与现有“只有 root 密码”分支同样内容）；dd=True 时忽略 startup_script（用户初始化脚本仍走 DD 后的 run_dd_init，不在 DD 前的 Ubuntu 上跑）；无 root 密码时仍抛 ValueError。`web/routes/create.py` 调 `build_user_data` 传 dd=True 处调用本身不变，注释已改。
+- **不动的部分**：已开机实例的重装流程、notify.py 与任何通知逻辑、DD 超时口径（`DD_WAIT_TIMEOUT_SECONDS = 30*60` 不动）、`run_dd_init` / `start_dd_init` / `wait_for_dd` 的等待与初始化逻辑一律不动。
+- **测试补齐**：`tests/test_dd_init.py` 新增触发测试（等 22、SFTP 上传、nohup 后台跑、确认、超时/指纹变化/SFTP 失败/取消路径）与包装测试（触发成功进 watcher、触发失败发事件不进 watcher），DD 的 `build_user_data` 测试改成断言返回密码 cloud-config；`tests/test_v239_ssh_port.py`、`tests/test_v240_boot_notice.py`、`tests/test_web_api.py` 的 DD 调用点改 patch 新包装函数，Grabber 拿到的 user-data 断言改成密码 cloud-config。
+
 ## [2.40.0] - 2026-12-07
 
 本版是功能版（次版本 +1）：开机成功通知里带 root 密码、SSH 端口与 DD 状态。

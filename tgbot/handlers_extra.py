@@ -281,7 +281,8 @@ from oci.boot_swap import (
 )
 from oci.client import OCIClient, QuotaExceededError
 from oci.delete_lock import iam_delete_lock
-from oci.dd_init import DD_SSH_PORT, normalize_ssh_port, start_dd_init
+from oci.dd_init import (DD_SSH_PORT, normalize_ssh_port,
+                         start_dd_trigger_and_init)
 from oci.email import create_sender, is_valid_email
 from oci.grabber import TARGET_CPU, Grabber, GrabCancelledError, GrabResult
 from oci.iam import (
@@ -2222,7 +2223,12 @@ def _run_grabber_thread(task_id, cli, compartment_id, preset, notify=None,
 
 def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                    previous_ports=None):
-    """DD 重装开时，为每台有公网 IP 的实例起 DD 初始化后台任务。
+    """DD 重装开时，为每台有公网 IP 的实例起 DD 触发 + 初始化后台任务。
+
+    v2.41.0：DD 不再靠 user-data 首启触发，先等 Ubuntu 的 SSH 22 通、
+    把 DD 脚本传上去后台跑（oci/dd_init.trigger_dd_via_ssh），成功后
+    再进原有的 DD 等待 + 初始化（run_dd_init）；触发失败发
+    dd_trigger_failed 事件并双通道通知，不进 watcher。
 
     preset 须含 dd=True、root_password（DD 密码，确认页生成的 UUID）。
     startup_script（初始化脚本原文）可空：没脚本也跟踪 DD 完成并通知
@@ -2296,7 +2302,8 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                 # init_done 的 message 已含验证结果（密码登录可用与否），
                 # 直接发双通道通知（Telegram + Bark）。
                 notify_dual(token, chat_id, "✅ 初始化完成", message)
-            elif event_type in ("dd_timeout", "init_timeout", "init_failed"):
+            elif event_type in ("dd_timeout", "init_timeout", "init_failed",
+                                "dd_trigger_failed"):
                 notify_dual(token, chat_id, "❌ DD 初始化失败",
                             f"实例 {_name}（{_ip}）{message}")
             if task_id is not None:
@@ -2310,11 +2317,13 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
             normalize_ssh_port(preset.get("ssh_port")),
             log=((lambda m: TASKS.append_log(task_id, m))
                  if task_id is not None else None))
-        start_dd_init(public_ip, dd_password, dd_script,
-                      instance_name=name,
-                      port=normalize_ssh_port(preset.get("ssh_port")),
-                      on_event=_on_event, ssh_keys=dd_keys,
-                      files=dd_files)
+        # v2.41.0：DD 不再靠 user-data 首启触发，先 SSH 触发（等 Ubuntu
+        # 的 22 通、传 DD 脚本后台跑），成功后再起 watcher。
+        start_dd_trigger_and_init(public_ip, dd_password, dd_script,
+                                  instance_name=name,
+                                  port=normalize_ssh_port(preset.get("ssh_port")),
+                                  on_event=_on_event, ssh_keys=dd_keys,
+                                  files=dd_files)
         logger.info("已起 DD 初始化任务：实例 %s（%s）", name, public_ip)
 
 

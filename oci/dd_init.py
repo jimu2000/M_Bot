@@ -2,17 +2,21 @@
 """DD 重装后的初始化执行器（新建实例两阶段流程的第二阶段）。
 
 流程（见 tgbot/boot_form.py 的 DD 开关）：
-  阶段一（创建时）：user-data 是 DD 命令脚本（InstallNET.sh），实例
-    首启即重装为 Debian 13（SSH 端口为调用方选的端口，默认见
-    DD_SSH_PORT，root 密码为开机时生成的 UUID）。cloud-init 只在原系统跑一次，DD 后的新系统不会再跑它，
-    所以初始化脚本不能放 user-data，必须由本模块在 DD 完成后经 SSH
-    传上去执行。
-  阶段二（本模块）：等 DD 完成（目标端口能用 DD 密码 SSH 登录且
-    /etc/os-release 是 Debian 13；目标端口不通时回落试 22），再把初始化脚本传到实例上后台
-    执行，轮询完成标记，回调通知调用方。脚本跑完后强制把密码登录
-    开回来（公开版人人都要用 root 密码登录），再用密码 SSH 进去
-    验证状态（密码登录可用、sshd 运行中），验证结果随 init_done
-    回调交给调用方发双通道通知。
+  阶段一（创建时）：user-data 是纯密码 cloud-config（v2.41.0 起不再是
+    DD 命令脚本——cloud-init 首启跑 DD 脚本不可靠，2026-12-07 实测
+    实例 30 多分钟无响应、SOFTRESET 也救不回来；手动进已启动的
+    Ubuntu 再跑 InstallNET 一直是好的），实例先正常启动到 Ubuntu
+    （SSH 22 可用，root 密码为开机时生成的 UUID）。
+  阶段一后半（本模块 trigger_dd_via_ssh）：等 SSH 22 能用 root 密码
+    登录，把 DD 命令脚本经 SFTP 传上去后台跑，脚本自己 reboot 进
+    安装器、重装为 Debian 13（SSH 端口为调用方选的端口，默认见
+    DD_SSH_PORT）。
+  阶段二（本模块 run_dd_init）：等 DD 完成（目标端口能用 DD 密码 SSH
+    登录且 /etc/os-release 是 Debian 13；目标端口不通时回落试 22），
+    再把初始化脚本传到实例上后台执行，轮询完成标记，回调通知调用方。
+    脚本跑完后强制把密码登录开回来（公开版人人都要用 root 密码登录），
+    再用密码 SSH 进去验证状态（密码登录可用、sshd 运行中），验证结果
+    随 init_done 回调交给调用方发双通道通知。
 
 本模块不依赖 tgbot / web：进度与结果经 on_event 回调交给调用方
 （Telegram / Bark 通知由调用方发），模块本身只做 SSH 与等待。
@@ -230,6 +234,13 @@ def _format_fingerprint(fp):
 INIT_SCRIPT_PATH = "/root/mbot-init.sh"
 INIT_LOG_PATH = "/root/mbot-init.log"
 INIT_DONE_PATH = "/root/mbot-init.done"
+# SSH 触发 DD 时 DD 脚本的落盘路径与日志。DD script path/log for the
+# SSH trigger (trigger_dd_via_ssh).
+DD_SCRIPT_PATH = "/root/mbot-dd.sh"
+DD_SCRIPT_LOG_PATH = "/root/mbot-dd.log"
+# SSH 触发 DD 时连的是 DD 前的原系统（Ubuntu，22 端口），不是 DD 后的
+# 目标端口。Port the SSH trigger connects to (pre-DD Ubuntu, port 22).
+DD_TRIGGER_SSH_PORT = 22
 # root 登录的 sshd drop-in（与 build_user_data 用的同一路径）：
 # 初始化脚本跑完后强制写回这里，把密码登录开回来。
 ROOT_LOGIN_CONF = "/etc/ssh/sshd_config.d/60-mbot-root-login.conf"
@@ -241,11 +252,17 @@ DD_WAIT_POLL_SECONDS = 30
 INIT_RUN_TIMEOUT_SECONDS = 60 * 60
 INIT_RUN_POLL_SECONDS = 30
 SSH_CONNECT_TIMEOUT = 15
+# SSH 触发 DD 的等待参数：等原系统 SSH 22 通最长 10 分钟（正常启动
+# 1-2 分钟即通），每 15 秒试一次。DD trigger wait: at most 10 minutes
+# for the pre-DD Ubuntu SSH (port 22) to accept root password login.
+DD_TRIGGER_WAIT_SECONDS = 10 * 60
+DD_TRIGGER_POLL_SECONDS = 15
 # =====================================================================
 
 
 def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
-    """生成 DD 命令脚本（user-data 首启脚本）。
+    """生成 DD 命令脚本（经 SSH 传到已启动的原系统上执行，见
+    trigger_dd_via_ssh；v2.41.0 起不再放进 user-data 里首启触发）。
 
     与用户给的命令一致：下载 InstallNET.sh，重装 Debian 13，
     SSH 端口为调用方选的端口（默认 DD_SSH_PORT），swap 1024MB，root 密码用调用方生成的 UUID。
@@ -875,5 +892,137 @@ def start_dd_init(public_ip, password, init_script, instance_name="",
                 "files": files, "expected_fingerprint": expected_fingerprint},
         daemon=True,
         name=f"dd-init-{instance_name or public_ip}")
+    thread.start()
+    return thread
+
+
+def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
+                       timeout=DD_TRIGGER_WAIT_SECONDS,
+                       poll_interval=DD_TRIGGER_POLL_SECONDS,
+                       sleep=time.sleep, stop_event=None):
+    """等原系统 SSH 22 通，再把 DD 脚本传上去后台跑，触发 DD 重装。
+
+    v2.41.0：DD 不再靠 cloud-init user-data 首启触发（2026-12-07 实测：
+    cloud-init 跑 DD 脚本不可靠，实例 30 多分钟无响应、SOFTRESET 也
+    救不回来；手动进已启动的 Ubuntu 再跑 InstallNET 一直是好的）。
+    新流程：user-data 只放密码 cloud-config（见 build_user_data 的
+    dd 分支），实例先正常启动到 Ubuntu；这里等 SSH 22 能用 root 密码
+    登录，把 build_dd_script 生成的 DD 脚本经 SFTP 传到
+    /root/mbot-dd.sh（0700），setsid nohup 后台跑，脚本自己 sleep 5
+    再 reboot 进安装器。启动后在同一 SSH 会话里确认一次日志文件已
+    出现（test -f /root/mbot-dd.log，失败时再 pgrep 锚定匹配后台进程），
+    确认失败返回 False。
+    返回 (ok, message)：ok 为 True 表示 DD 脚本已在实例上跑起来；
+    这里不等 DD 完成（watcher 即 run_dd_init / wait_for_dd 负责）。
+    host key 用独立的 TOFU store 钉住：DD 会重装系统、指纹会变，
+    watcher（run_dd_init）另有自己的 store，不共用。
+    ssh_port：DD 脚本里 InstallNET 设的目标 SSH 端口（默认
+    DD_SSH_PORT）；触发本身始终连原系统的 22 端口。
+    """
+    script = build_dd_script(password, ssh_port=ssh_port)
+    host_key_store = {}
+    deadline = time.monotonic() + timeout
+    while True:
+        if stop_event is not None and stop_event.is_set():
+            return False, "DD 触发已取消"
+        try:
+            client = _ssh_connect(public_ip, DD_TRIGGER_SSH_PORT, password,
+                                  host_key_store=host_key_store)
+        except HostKeyChangedError as exc:
+            logger.warning("DD 触发中止：主机 %s host key 指纹变化：%s",
+                           public_ip, exc)
+            return False, f"DD 触发中止：SSH host key 指纹变化（{exc}）"
+        except Exception as exc:  # noqa: BLE001 - 连不上就是还没好
+            logger.debug("DD 触发等待 SSH 22 未通 %s：%s", public_ip, exc)
+            if time.monotonic() >= deadline:
+                return False, (f"等 SSH 22 超时（{int(timeout // 60)} 分钟），"
+                               f"DD 未触发：{exc}")
+            sleep(poll_interval)
+            continue
+        try:
+            try:
+                sftp = client.open_sftp()
+            except Exception as exc:  # noqa: BLE001 - SFTP 打不开即失败
+                return False, f"DD 触发失败：SFTP 打不开：{exc}"
+            try:
+                with sftp.file(DD_SCRIPT_PATH, "w") as f:
+                    f.write(script)
+                sftp.chmod(DD_SCRIPT_PATH, 0o700)
+            except Exception as exc:  # noqa: BLE001 - 传脚本失败即失败
+                return False, f"DD 触发失败：传 DD 脚本失败：{exc}"
+            finally:
+                try:
+                    sftp.close()
+                except Exception:  # noqa: BLE001 - 关闭失败忽略
+                    pass
+            # 后台跑：setsid 脱离 SSH 会话，SSH 断开不打断；脚本自己
+            # reboot 是预期的。nohup + setsid 双保险。
+            try:
+                _run_ssh_command(
+                    client,
+                    f"setsid nohup bash {DD_SCRIPT_PATH} "
+                    f">{DD_SCRIPT_LOG_PATH} 2>&1 </dev/null &")
+            except Exception as exc:  # noqa: BLE001 - 启动失败即失败
+                return False, f"DD 触发失败：启动 DD 脚本失败：{exc}"
+            # 确认：nohup 重定向建日志文件在后台进程 fork 时即发生，
+            # 启动命令返回后日志文件应已存在；没有时再用 pgrep 锚定
+            # 匹配后台进程（^bash /root/mbot-dd.sh$，避免匹配到当前
+            # 这条验证命令自己的 shell）。
+            try:
+                out, _ = _run_ssh_command(
+                    client,
+                    f"test -f {DD_SCRIPT_LOG_PATH} && echo DD_STARTED "
+                    f"|| pgrep -f '^bash {DD_SCRIPT_PATH}$'")
+            except Exception as exc:  # noqa: BLE001 - 确认失败即失败
+                return False, f"DD 触发失败：确认 DD 是否启动失败：{exc}"
+            if "DD_STARTED" in out or out.strip():
+                return True, (f"DD 脚本已在 {public_ip} 上后台启动，"
+                              "等待 Debian 13 就绪……")
+            return False, "DD 触发失败：DD 脚本未启动（无日志文件、无进程）"
+        finally:
+            try:
+                client.close()
+            except Exception:  # noqa: BLE001 - 关闭失败忽略
+                pass
+
+
+def start_dd_trigger_and_init(public_ip, password, init_script,
+                              instance_name="", port=DD_SSH_PORT,
+                              on_event=None, stop_event=None, ssh_keys=None,
+                              files=None, expected_fingerprint=None):
+    """开 daemon 线程：先 SSH 触发 DD，再起 DD 等待 + 初始化（run_dd_init）。
+
+    v2.41.0 新流程：DD 不再靠 user-data 首启触发，抢机成功后先等
+    Ubuntu 的 SSH 22 通、把 DD 脚本传上去后台跑（trigger_dd_via_ssh），
+    成功后再进原有的 run_dd_init（等 Debian 13 + 跑初始化脚本）。
+    触发失败时发 "dd_trigger_failed" 事件（调用方按失败通知），不进
+    watcher。触发成功时先发 "dd_triggered" 事件（只进任务日志，不通知）。
+    立即返回线程对象。run_dd_init / start_dd_init / wait_for_dd 的
+    等待与初始化逻辑一律不动。
+    """
+    def _emit(event_type, message):
+        if on_event is not None:
+            try:
+                on_event(event_type, message)
+            except Exception as exc:  # noqa: BLE001 - 回调失败不拖垮流程
+                logger.warning("DD 回调失败：%s", exc)
+
+    def _run():
+        ok, message = trigger_dd_via_ssh(
+            public_ip, password, ssh_port=port, stop_event=stop_event)
+        if not ok:
+            _emit("dd_trigger_failed",
+                  f"实例 {instance_name}（{public_ip}）DD 触发失败：{message}")
+            return
+        _emit("dd_triggered",
+              f"实例 {instance_name}（{public_ip}）DD 已触发：{message}")
+        run_dd_init(public_ip, password, init_script, instance_name,
+                    port=port, on_event=on_event, stop_event=stop_event,
+                    ssh_keys=ssh_keys, files=files,
+                    expected_fingerprint=expected_fingerprint)
+
+    thread = threading.Thread(
+        target=_run, daemon=True,
+        name=f"dd-trigger-{instance_name or public_ip}")
     thread.start()
     return thread
