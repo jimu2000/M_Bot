@@ -18,7 +18,9 @@ async handler 在 tgbot/handlers_extra.py 里（boot_form_callback 等），
   disk_gb: None（默认）| int
   count: int | None（默认 1）
   delays: list[int]（0–2 个）
-  ssh_key: "use"（默认）| "none"
+  ssh_key: "none"（默认：不用公钥，只走 root 密码登录）| "use"（使用机器人
+    公钥）| "paste"（粘贴的公钥）| "generate"（自动生成的公钥）
+  ssh_public_key: None | 单行公钥字符串（ssh_key 为 paste/generate 时有值）
   root_login: bool（默认 True：用户要求建完实例一定能 root 登录）
   public_ip: bool（默认 True）
   ipv6: bool（默认 False）
@@ -53,6 +55,7 @@ from datetime import datetime, timedelta, timezone
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
+from oci.dd_init import DD_SSH_PORT
 from oci.grabber import TARGET_CPU
 from tgbot import i18n as bot_i18n
 from tgbot.cpu_policy import get_allowed_cpu_models
@@ -123,6 +126,7 @@ ROW_FORM_KEY = {
     "script": "script",
     "dd": "dd",
     "sec": "install_security",
+    "sshport": "ssh_port",
 }
 _SINGLE_ROWS = ("cpu", "os", "ocpus", "mem", "disk", "count")
 _BINARY_ROWS = {
@@ -185,8 +189,10 @@ def get_deploy_defaults(region=None, profile=None):
 def new_form():
     """新建一个空表单（带 M_Bot 风格的默认值：公网 IP 有、IPv6 无、
 
-    脚本无、公钥用机器人公钥、root 默认开启（用户要求建完实例一定能
-    root 登录）、数量 1 台）。"""
+    脚本无、公钥默认不用（留空即不用公钥，只走 root 密码登录；三种
+    填法——粘贴、自动生成、机器人公钥——全是可选的，绝不默认生成
+    或默认填）、root 默认开启（用户要求建完实例一定能 root 登录）、
+    数量 1 台）。"""
     return {
         "cpu": None,
         "os": None,
@@ -195,13 +201,15 @@ def new_form():
         "disk_gb": None,
         "count": 1,
         "delays": [],
-        "ssh_key": "use",
+        "ssh_key": "none",
+        "ssh_public_key": None,
         "root_login": True,
         "public_ip": True,
         "ipv6": False,
         "script": None,
         "dd": False,
         "install_security": True,
+        "ssh_port": None,
     }
 
 
@@ -272,6 +280,12 @@ def toggle_option(form, row, raw):
         form["script"] = None
         return True, None
 
+    if row == "key" and raw in ("paste", "generate"):
+        # paste / generate 是动作回调（粘贴走 pending_input 等用户输入，
+        # 生成走 tgbot.ssh_keygen），不在这里改表单状态，由
+        # handlers_extra 的 boot_form_callback 接线；返回不变也不报错。
+        return False, None
+
     if row in _BINARY_ROWS:
         choices = _BINARY_ROWS[row]
         if raw not in choices:
@@ -279,6 +293,10 @@ def toggle_option(form, row, raw):
         if form[key] == choices[raw]:
             return False, None
         form[key] = choices[raw]
+        if row == "key":
+            # 切到 use/none 时丢弃已粘贴/生成的公钥内容，避免残留公钥
+            # 被 build_preset 带进预设。
+            form["ssh_public_key"] = None
         return True, None
 
     # Single-choice row: tapping the selected value deselects it. 单选行：点已选值 = 取消选择。
@@ -288,6 +306,11 @@ def toggle_option(form, row, raw):
             return False, "无效的选项"
         value = raw
     elif row == "disk" and raw == "default":
+        if form[key] is None:
+            return False, None
+        form[key] = None
+        return True, None
+    elif row == "sshport" and raw == "default":
         if form[key] is None:
             return False, None
         form[key] = None
@@ -334,6 +357,7 @@ def set_custom(form, row, text):
         "mem": (MEMORY_MIN_GB, MEMORY_MAX_GB, "内存（GB）"),
         "disk": (DISK_MIN_GB, DISK_MAX_GB, "硬盘（GB）"),
         "count": (COUNT_MIN, COUNT_MAX, "数量"),
+        "sshport": (1, 65535, "SSH 端口"),
     }
     if row not in ranges:
         return False, "未知的表单行"
@@ -348,6 +372,27 @@ def set_custom(form, row, text):
 def set_script(form, content, name=None):
     """设置开机脚本（粘贴文本或上传文件的内容）。"""
     form["script"] = {"name": name or "开机脚本", "content": content}
+
+
+def set_ssh_public_key(form, text):
+    """粘贴公钥：严格校验后写入表单。返回 (ok, error)，ok 为 False 时
+    error 是中文错误文案，表单不变。合法时 form["ssh_public_key"] 为
+    校验后的单行公钥，form["ssh_key"] 置为 "paste"。多行文本、含
+    PRIVATE KEY 的私钥内容、类型不在白名单里的，一律拒绝（校验见
+    oci.dd_init.validate_ssh_public_key，函数内懒导入避循环导入，
+    与 build_user_data 的用法一致）。"""
+    from oci.dd_init import validate_ssh_public_key  # noqa: PLC0415 - 避免循环导入
+    text = (text or "").strip()
+    if "PRIVATE KEY" in text:
+        return False, ("这是私钥，不是公钥：请只粘贴公钥内容（以 ssh-rsa / "
+                       "ssh-ed25519 等开头的一行），不要把私钥发给机器人。")
+    try:
+        key = validate_ssh_public_key(text)
+    except ValueError as exc:
+        return False, str(exc)
+    form["ssh_public_key"] = key
+    form["ssh_key"] = "paste"
+    return True, None
 
 
 # ---------------- 映射解析 ----------------
@@ -580,6 +625,15 @@ def validate_form(form, deploy=None, region=None, profile=None,
     if form.get("dd") and not form.get("root_login"):
         errors.append("开 DD 重装时必须开 root 登录（DD 后的 SSH 靠 "
                       "root 密码进）。")
+    ssh_port = form.get("ssh_port")
+    if ssh_port is not None:
+        try:
+            value = int(ssh_port)
+        except (TypeError, ValueError):
+            errors.append("SSH 端口应为 1–65535 的整数")
+            value = None
+        if value is not None and not 1 <= value <= 65535:
+            errors.append("SSH 端口应为 1–65535 的整数")
     if deploy.get("availability_domain") in (None, "", AD_PLACEHOLDER):
         errors.append("未配置可用域（环境变量 MBOT_PLAN_AD）")
     if deploy.get("subnet_id") in (None, "", SUBNET_PLACEHOLDER):
@@ -587,6 +641,17 @@ def validate_form(form, deploy=None, region=None, profile=None,
     if form.get("ssh_key") == "use" and deploy.get("ssh_keys_file") in (
             None, "", SSH_KEYS_PLACEHOLDER):
         errors.append("未配置 SSH 公钥文件（环境变量 MBOT_PLAN_SSH_KEYS_FILE）")
+    if form.get("ssh_key") in ("paste", "generate"):
+        # 粘贴/自动生成的公钥：必须已有合法的公钥内容，否则拦住。
+        public_key = form.get("ssh_public_key")
+        if not public_key:
+            errors.append("已选粘贴/自动生成公钥，但还未设置公钥内容")
+        else:
+            from oci.dd_init import validate_ssh_public_key  # noqa: PLC0415 - 避免循环导入
+            try:
+                validate_ssh_public_key(public_key)
+            except ValueError as exc:
+                errors.append(str(exc))
     if deploy.get("availability_domain") not in (None, "", AD_PLACEHOLDER):
         # v2.37.1：裸可用域（不带租户前缀）不是合法可用域，OCI
         # launch 会报 CannotParseRequest；在校验里就拦住，不要等
@@ -652,8 +717,15 @@ def build_preset(form, deploy=None, region=None, cli=None,
         "subnet_id": deploy["subnet_id"],
         "availability_domain": deploy["availability_domain"],
         # Without a public key, ssh_keys_file is None and the Grabber does not pass --ssh-authorized-keys-file (root password login is used instead). 不用公钥时 ssh_keys_file 为 None，Grabber 不传 --ssh-authorized-keys-file（配合 root 密码登录）。
-        "ssh_keys_file": (None if form.get("ssh_key") == "none"
-                          else deploy["ssh_keys_file"]),
+        # ssh_keys_file 只在用户明确选了“使用机器人公钥”时才带（默认
+        # 不用公钥，见 new_form）；paste/generate 带 ssh_public_key
+        # 内容（内容优先于文件，底下 plumbing 由 web/tasks.py 接）；
+        # none 时两者都不带，只走 root 密码登录。
+        "ssh_keys_file": (deploy["ssh_keys_file"]
+                          if form.get("ssh_key") == "use" else None),
+        "ssh_public_key": (form.get("ssh_public_key")
+                           if form.get("ssh_key") in ("paste", "generate")
+                           else None),
         "count": form.get("count") or 1,
         "boot_volume_size_gbs": form.get("disk_gb"),
         "assign_public_ip": bool(form.get("public_ip", True)),
@@ -664,6 +736,10 @@ def build_preset(form, deploy=None, region=None, cli=None,
         # DD 后是否安装 VPS 安全加固脚本（v2.35.0 开关，默认装；
         # 旧预设没有这项时 .get 兜底 True，保持现有行为）。
         "install_security": bool(form.get("install_security", True)),
+        # SSH 端口（开机/DD 表单选的端口；不填即 None，调用方按默认
+        # DD_SSH_PORT 处理）。DD 开时 InstallNET 与加固脚本设成该端口；
+        # DD 关时实例留在 22，该值只作连机时的优先试探。
+        "ssh_port": form.get("ssh_port"),
         "min_delay": min_delay,
         "max_delay": max_delay,
         # The three items below are for the confirm page and quick-boot display (old saved presets lack them, so display uses .get as a fallback). 以下三项供确认页与快捷开机展示用（旧版保存的预设没有它们，展示时用 .get 兜底）。
@@ -720,12 +796,23 @@ def form_from_preset(preset):
         form["delays"] = [min_delay]
     else:
         form["delays"] = [min_delay, max_delay]
-    form["ssh_key"] = "none" if preset.get("ssh_keys_file") is None else "use"
+    public_key = preset.get("ssh_public_key")
+    if public_key:
+        # 粘贴或自动生成的公钥：内容在即视为已设置（generate 生成的
+        # 也按此还原，预设里不区分 paste/generate）。
+        form["ssh_public_key"] = public_key
+        form["ssh_key"] = "paste"
+    elif preset.get("ssh_keys_file"):
+        form["ssh_key"] = "use"
+    else:
+        # 预设无公钥信息（旧预设 / 明确不用）：默认不用公钥。
+        form["ssh_key"] = "none"
     form["root_login"] = bool(preset.get("root_login"))
     form["public_ip"] = bool(preset.get("assign_public_ip", True))
     form["ipv6"] = bool(preset.get("assign_ipv6"))
     form["dd"] = bool(preset.get("dd"))
     form["install_security"] = bool(preset.get("install_security", True))
+    form["ssh_port"] = preset.get("ssh_port")
     script = preset.get("startup_script")
     form["script"] = ({"name": "开机脚本", "content": script}
                       if script else None)
@@ -773,7 +860,8 @@ def _normalize_script(script):
     return "#!/bin/bash\n" + text
 
 
-def build_user_data(root_password=None, startup_script=None, dd=False):
+def build_user_data(root_password=None, startup_script=None, dd=False,
+                    ssh_port=None):
     """生成传给 Grabber 的 user-data（cloud-init 内容）。
 
     dd=True（DD 重装开）时：user-data 就是 DD 命令脚本（InstallNET.sh
@@ -781,6 +869,8 @@ def build_user_data(root_password=None, startup_script=None, dd=False):
     user-data——DD 后的新系统不会再跑 cloud-init，脚本改由 DD 完成
     后经 SSH 执行（见 oci/dd_init.run_dd_init）。此时 root 密码必填
     （DD 后的 SSH 靠它登录），否则抛 ValueError。
+    ssh_port：DD 时 InstallNET 设的 SSH 端口（默认 DD_SSH_PORT）；不传
+    即默认。dd=False 时该参数无用（原系统 SSH 仍在 22）。
 
     dd=False 时沿用旧逻辑：
     - 只有 root 密码：#cloud-config，chpasswd 设 root 密码 + ssh_pwauth。
@@ -810,7 +900,7 @@ def build_user_data(root_password=None, startup_script=None, dd=False):
             raise ValueError("开 DD 重装时必须开 root 登录（DD 后的 SSH "
                              "靠 root 密码进）。")
         from oci.dd_init import build_dd_script  # noqa: PLC0415 - 避免循环导入
-        return build_dd_script(root_password)
+        return build_dd_script(root_password, ssh_port=ssh_port)
     if root_password and script.startswith("#cloud-config"):
         raise ValueError("开机脚本已是 #cloud-config 格式时不能同时开 "
                          "root 密码登录，请二选一。")
@@ -885,6 +975,19 @@ def _os_label(form, lang="zh"):
                       tail=os_value[-4:])
 
 
+def _ssh_key_display(public_key, use_bot_key, lang="zh"):
+    """公钥行展示文字：粘贴/生成的公钥只显示类型与 base64 体末 4 位，
+    绝不把整行公钥印进表单消息或确认页；机器人公钥 / 不用公钥按旧文案。"""
+    if public_key:
+        parts = str(public_key).split()
+        keytype = parts[0] if parts else "?"
+        tail = parts[1][-4:] if len(parts) > 1 else ""
+        return bot_i18n.t(lang, "boot.key_set", keytype=keytype, tail=tail)
+    if use_bot_key:
+        return bot_i18n.t(lang, "boot.use_bot_key")
+    return bot_i18n.t(lang, "boot.no_key")
+
+
 def _delay_label(form, lang="zh"):
     """延迟行的当前值展示文字。"""
     delays = sorted(form.get("delays") or [])
@@ -923,6 +1026,10 @@ def fmt_form_text(form, lang="zh"):
     script_text = (bot_i18n.t(lang, "boot.script_none") if script is None
                    else bot_i18n.t(lang, "boot.script_uploaded",
                                    chars=len(script.get("content") or "")))
+    ssh_port = form.get("ssh_port")
+    ssh_port_text = (bot_i18n.t(lang, "boot.ssh_port_default",
+                                port=DD_SSH_PORT)
+                     if ssh_port is None else str(ssh_port))
     lines = [
         bot_i18n.t(lang, "boot.form_title"),
         "",
@@ -934,7 +1041,7 @@ def fmt_form_text(form, lang="zh"):
         f"{bot_i18n.t(lang, 'boot.label_delay')}："
         f"{_delay_label(form, lang=lang)}",
         f"{bot_i18n.t(lang, 'boot.label_ssh_key')}："
-        f"{bot_i18n.t(lang, 'boot.use_bot_key') if form.get('ssh_key') == 'use' else bot_i18n.t(lang, 'boot.no_key')}",
+        f"{_ssh_key_display(form.get('ssh_public_key'), form.get('ssh_key') == 'use', lang)}",
         f"{bot_i18n.t(lang, 'boot.label_root')}："
         f"{bot_i18n.t(lang, 'boot.root_on') if form.get('root_login') else bot_i18n.t(lang, 'boot.root_off')}",
         f"{bot_i18n.t(lang, 'boot.label_pubip')}："
@@ -942,10 +1049,13 @@ def fmt_form_text(form, lang="zh"):
         f"{bot_i18n.t(lang, 'boot.label_ipv6')}："
         f"{bot_i18n.t(lang, 'boot.has') if form.get('ipv6') else bot_i18n.t(lang, 'boot.has_not')}",
         f"{bot_i18n.t(lang, 'boot.label_script')}：{script_text}",
+        f"{bot_i18n.t(lang, 'boot.label_ssh_port')}：{ssh_port_text}",
         "",
         bot_i18n.t(lang, "boot.hint_toggle"),
         bot_i18n.t(lang, "boot.hint_key_root"),
+        bot_i18n.t(lang, "boot.ssh_key_hint"),
         bot_i18n.t(lang, "boot.hint_centos"),
+        bot_i18n.t(lang, "boot.ssh_port_hint", port=DD_SSH_PORT),
     ]
     return "\n".join(lines)
 
@@ -1027,9 +1137,14 @@ def boot_form_keyboard(form, lang="zh"):
         ] + [_opt(custom, any(d not in DELAY_OPTIONS for d in delays),
                   "bf:delay:custom")],
         [_label(bot_i18n.t(lang, "boot.label_ssh_key") + "▸"),
-         _opt(bot_i18n.t(lang, "boot.use_bot_key"),
+         _opt(bot_i18n.t(lang, "boot.key_paste"),
+             form.get("ssh_key") == "paste", "bf:key:paste"),
+         _opt(bot_i18n.t(lang, "boot.key_generate"),
+             form.get("ssh_key") == "generate", "bf:key:generate")],
+        [_label(bot_i18n.t(lang, "boot.label_ssh_key") + "▸"),
+         _opt(bot_i18n.t(lang, "boot.key_use"),
              form.get("ssh_key") == "use", "bf:key:use"),
-         _opt(bot_i18n.t(lang, "boot.no_key"),
+         _opt(bot_i18n.t(lang, "boot.key_none"),
              form.get("ssh_key") == "none", "bf:key:none")],
         [_label(bot_i18n.t(lang, "boot.label_root") + "▸"),
          _opt(bot_i18n.t(lang, "boot.root_off"), not form.get("root_login"),
@@ -1051,6 +1166,11 @@ def boot_form_keyboard(form, lang="zh"):
              form.get("script") is None, "bf:script:none"),
          _opt(bot_i18n.t(lang, "boot.upload"),
              form.get("script") is not None, "bf:script:upload")],
+        [_label(bot_i18n.t(lang, "boot.label_ssh_port") + "▸"),
+         _opt(bot_i18n.t(lang, "boot.default"),
+             form.get("ssh_port") is None, "bf:sshport:default"),
+         _opt(custom, _is_custom_selected(
+             form, "ssh_port", [None]), "bf:sshport:custom")],
         [_label(bot_i18n.t(lang, "boot.label_dd") + "▸"),
          _opt(bot_i18n.t(lang, "boot.dd_off"), not form.get("dd"),
              "bf:dd:off"),
@@ -1120,9 +1240,8 @@ def fmt_boot_form_summary(preset, ok, reason, lang="zh"):
         delay_text = bot_i18n.t(lang, "boot.delay_default")
     lines.append(f"{bot_i18n.t(lang, 'boot.label_delay')}：{delay_text}")
     lines.append(bot_i18n.t(lang, "boot.label_ssh_key") + "："
-                 + (bot_i18n.t(lang, "boot.use_bot_key")
-                    if preset.get("ssh_keys_file")
-                    else bot_i18n.t(lang, "boot.no_key")))
+                 + _ssh_key_display(preset.get("ssh_public_key"),
+                                    bool(preset.get("ssh_keys_file")), lang))
     if preset.get("root_login"):
         lines.append(bot_i18n.t(lang, "boot.label_root") + "："
                      + bot_i18n.t(lang, "common.on"))
@@ -1148,8 +1267,17 @@ def fmt_boot_form_summary(preset, ok, reason, lang="zh"):
                  + (bot_i18n.t(lang, "boot.script_uploaded",
                                chars=len(script)) if script
                     else bot_i18n.t(lang, "boot.script_none")))
+    ssh_port = preset.get("ssh_port")
+    lines.append(bot_i18n.t(lang, "boot.label_ssh_port") + "："
+                 + (bot_i18n.t(lang, "boot.ssh_port_default",
+                               port=DD_SSH_PORT)
+                    if ssh_port is None else str(ssh_port)))
+    lines.append(bot_i18n.t(lang, "boot.ssh_port_hint", port=DD_SSH_PORT))
     if preset.get("dd"):
-        lines.append(bot_i18n.t(lang, "boot.dd_summary"))
+        from oci.dd_init import normalize_ssh_port
+        lines.append(bot_i18n.t(
+            lang, "boot.dd_summary",
+            port=normalize_ssh_port(ssh_port)))
         lines.append(bot_i18n.t(
             lang, "boot.sec_summary_on" if preset.get(
                 "install_security", True) else "boot.sec_summary_off"))

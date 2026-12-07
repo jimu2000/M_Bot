@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """SFTP 救机启动文件投递（v2.37.0）：一键把 netboot 启动文件备到 .121，
-确认 SFTP 可用，并自动识别系统层 + OCI 层防火墙是否放行 14422/tcp。
+确认 SFTP 可用，并自动识别系统层 + OCI 层防火墙是否放行 SSH 端口。
 
 流程（start_sftp_rescue）：
   1. 按架构选文件（instance_id 给了按实例形状识别，没给备两个）；
@@ -9,8 +9,8 @@
      传完在 .121 上 sha256sum 复核；
   4. 查 SFTP 连通 + 列出目录；
   5. 查 .121 系统层防火墙（UFW / firewalld / iptables / nftables），
-     缺 14422/tcp 就尝试补一条只放行该端口的规则；
-  6. 查 .121 实例所在子网的安全列表 / NSG，缺 14422/tcp 就尝试补，
+     缺 SSH 端口就尝试补一条只放行该端口的规则；
+  6. 查 .121 实例所在子网的安全列表 / NSG，缺 SSH 端口就尝试补，
      权限不够时返回明确警告（不静默跳过）。
 
 安全说明：
@@ -20,7 +20,7 @@
     SFTP 地址文本，没有任何凭据。
   - Host key 不自动信任：RejectPolicy + 系统 known_hosts，
     未知主机直接报错（与 oci/dd_init.py 同款做法）。
-  - 防火墙补规则只开 14422/tcp 一个端口；安全列表 / NSG 是子网级
+  - 防火墙补规则只开 SSH 端口一个端口；安全列表 / NSG 是子网级
     共享规则，补之前先读出现有规则再追加，绝不覆盖原有规则。
   - 关闭 SFTP 待以后加（本次不做）：见 start_sftp_rescue 末尾注释。
 
@@ -39,16 +39,17 @@ import tempfile
 import urllib.request
 
 from oci.client import AuthError, OCIError
+from oci.dd_init import DD_SSH_PORT
 
 logger = logging.getLogger(__name__)
 
 # ================= 常量（任务给定的公开部署信息） =================
-# SFTP 目标机 .121（芝加哥，Debian 13 arm64）：SSH 14422，root 密钥登录。
+# SFTP 目标机 .121（芝加哥，Debian 13 arm64）：SSH 默认端口，root 密钥登录。
 # 真实主机 IP 不写进代码（本仓库公开，脱敏扫描会拦）：部署时用环境变量
 # MBOT_SFTP_HOST 填真实值（.160 的 .rbot-clone.env 里配）；未配置时用
 # TEST-NET-3 占位地址，只作默认值占位、不要当真去连。
 SFTP_HOST = os.environ.get("MBOT_SFTP_HOST", "").strip() or "203.0.113.10"
-SFTP_PORT = 14422
+SFTP_PORT = DD_SSH_PORT
 SFTP_USER = "root"
 SFTP_REMOTE_DIR = "/root/sftp-rescue"
 
@@ -78,7 +79,7 @@ BOOT_FILES = (
 _BOOT_FILE_BY_ARCH = {f["arch"]: f for f in BOOT_FILES}
 
 # 防火墙要放行的端口（SFTP 走 SSH 端口）。
-FIREWALL_PORT = 14422
+FIREWALL_PORT = DD_SSH_PORT
 
 # SSH / 下载超时（秒）。
 SSH_CONNECT_TIMEOUT = 30
@@ -417,13 +418,13 @@ def _parse_ufw_status(out):
     active = "Status: active" in out
     allowed = False
     for line in out.splitlines():
-        if "14422/tcp" in line and "ALLOW" in line.upper():
+        if f"{FIREWALL_PORT}/tcp" in line and "ALLOW" in line.upper():
             allowed = True
     return active, allowed
 
 
 def _check_system_firewall(run):
-    """用 run(cmd)->(rc,out,err) 识别系统层防火墙与 14422/tcp 是否放行。
+    """用 run(cmd)->(rc,out,err) 识别系统层防火墙与 SSH 端口是否放行。
 
     识别顺序：UFW → firewalld → nftables → iptables。
     注意：UFW 不是常驻服务，绝不用 `systemctl is-active ufw` 判断，
@@ -435,42 +436,43 @@ def _check_system_firewall(run):
         active, allowed = _parse_ufw_status(out)
         if active:
             return ("ufw", allowed,
-                    "UFW 已启用，14422/tcp "
+                    f"UFW 已启用，{FIREWALL_PORT}/tcp "
                     + ("已放行" if allowed else "未放行"))
         # UFW 已装但未启用：它不拦流量，继续看下面几层。
     rc, out, _err = run("firewall-cmd --state")
     if rc == 0 and out.strip() == "running":
         rc2, _out2, _err2 = run(
-            "firewall-cmd --query-port=14422/tcp")
+            f"firewall-cmd --query-port={FIREWALL_PORT}/tcp")
         allowed = rc2 == 0
         return ("firewalld", allowed,
-                "firewalld 运行中，14422/tcp "
+                f"firewalld 运行中，{FIREWALL_PORT}/tcp "
                 + ("已放行" if allowed else "未放行"))
     rc, out, _err = run("nft list ruleset")
     if rc == 0 and out.strip():
-        allowed = "14422" in out and "accept" in out.lower()
+        allowed = str(FIREWALL_PORT) in out and "accept" in out.lower()
         return ("nftables", allowed,
-                "nftables 有规则，14422/tcp "
+                f"nftables 有规则，{FIREWALL_PORT}/tcp "
                 + ("已放行" if allowed else "未放行"))
     rc, out, _err = run("iptables -S INPUT")
     if rc == 0 and out.strip():
-        allowed = any("--dport 14422" in line and "ACCEPT" in line
+        allowed = any(f"--dport {FIREWALL_PORT}" in line and "ACCEPT" in line
                       for line in out.splitlines())
         return ("iptables", allowed,
-                "iptables 有规则，14422/tcp "
+                f"iptables 有规则，{FIREWALL_PORT}/tcp "
                 + ("已放行" if allowed else "未放行"))
     return ("none", True,
             "未检测到系统层防火墙（UFW / firewalld / iptables / "
-            "nftables 均无生效规则），14422/tcp 默认放行")
+            f"nftables 均无生效规则），{FIREWALL_PORT}/tcp 默认放行")
 
 
 _FIREWALL_FIX_COMMANDS = {
-    "ufw": "ufw allow 14422/tcp",
+    "ufw": f"ufw allow {FIREWALL_PORT}/tcp",
     # firewalld：--permanent 写配置 + reload 生效。
-    "firewalld": ("firewall-cmd --permanent --add-port=14422/tcp "
+    "firewalld": (f"firewall-cmd --permanent --add-port={FIREWALL_PORT}/tcp "
                   "&& firewall-cmd --reload"),
     # iptables：只改运行态，重启后失效（调用方在 warning 里说明）。
-    "iptables": "iptables -I INPUT -p tcp --dport 14422 -j ACCEPT",
+    "iptables": (f"iptables -I INPUT -p tcp --dport {FIREWALL_PORT} "
+                 "-j ACCEPT"),
     # nftables：规则挂在哪张表/哪条链因机器而异，不自动猜，直接报警告。
 }
 
@@ -478,10 +480,10 @@ _FIREWALL_FIX_COMMANDS = {
 def check_firewall_system(host=SFTP_HOST, port=SFTP_PORT,
                           ssh_key_file=None, ssh_client_factory=None,
                           conn=None, run=None, allow_fix=True):
-    """在目标机上自动识别系统层防火墙，确认 14422/tcp 是否放行。
+    """在目标机上自动识别系统层防火墙，确认 SSH 端口是否放行。
 
     run 可注入：callable(cmd)->(rc, stdout, stderr)，供单元测试 mock；
-    不给则经 SSH 在 host 上执行。缺了就尝试补一条只放行 14422/tcp
+    不给则经 SSH 在 host 上执行。缺了就尝试补一条只放行 SSH 端口
     的规则（只在能确认是 .121 且规则确实缺失时动手，补完复核；
     补不上返回明确警告，不静默跳过）。
     返回 {"manager", "port", "allowed", "fixed", "detail", "warning"}。
@@ -497,27 +499,27 @@ def check_firewall_system(host=SFTP_HOST, port=SFTP_PORT,
         warning = None
         fixed = False
         if manager == "none":
-            warning = ("未检测到系统层防火墙，14422/tcp 按默认放行处理；"
+            warning = (f"未检测到系统层防火墙，{FIREWALL_PORT}/tcp 按默认放行处理；"
                        "若 .121 另有上层防火墙拦截，请以实际连通测试为准。")
         elif not allowed:
             if host != SFTP_HOST:
                 warning = (f"目标机 {host} 不是已知的 SFTP 主机 "
-                           f"{SFTP_HOST}，系统层防火墙缺 14422/tcp，"
+                           f"{SFTP_HOST}，系统层防火墙缺 {FIREWALL_PORT}/tcp，"
                            "未自动补规则，请人工确认后再放行。")
             elif not allow_fix:
-                warning = (f"系统层防火墙（{manager}）未放行 14422/tcp，"
+                warning = (f"系统层防火墙（{manager}）未放行 {FIREWALL_PORT}/tcp，"
                            "未尝试自动补规则。")
             elif manager not in _FIREWALL_FIX_COMMANDS:
-                warning = (f"系统层防火墙（{manager}）未放行 14422/tcp，"
+                warning = (f"系统层防火墙（{manager}）未放行 {FIREWALL_PORT}/tcp，"
                            "无法安全自动补规则（规则位置因机器而异），"
-                           "请人工放行 14422/tcp。")
+                           f"请人工放行 {FIREWALL_PORT}/tcp。")
             else:
                 fix_cmd = _FIREWALL_FIX_COMMANDS[manager]
                 rc, _out, err = run(fix_cmd)
                 if rc != 0:
                     warning = (f"尝试补系统层防火墙规则失败（{manager}："
                                f"{fix_cmd}）：{err.strip() or '未知错误'}，"
-                               "14422/tcp 仍未放行，请人工处理。")
+                               f"{FIREWALL_PORT}/tcp 仍未放行，请人工处理。")
                 else:
                     _m2, allowed2, detail2 = _check_system_firewall(run)
                     if allowed2:
@@ -530,7 +532,7 @@ def check_firewall_system(host=SFTP_HOST, port=SFTP_PORT,
                                        "持久放行。")
                     else:
                         warning = (f"已执行补规则命令（{manager}），复核仍"
-                                   "未见 14422/tcp 放行，请人工检查。")
+                                   f"未见 {FIREWALL_PORT}/tcp 放行，请人工检查。")
         return {
             "manager": manager,
             "port": FIREWALL_PORT,
@@ -547,14 +549,14 @@ def check_firewall_system(host=SFTP_HOST, port=SFTP_PORT,
 # ================= OCI 层防火墙 =================
 
 def _missing_ingress_rule():
-    """缺失时应补的入方向规则（只开 14422/tcp，安全列表 / NSG 通用形状）。"""
+    """缺失时应补的入方向规则（只开 SSH 端口，安全列表 / NSG 通用形状）。"""
     return {
         "protocol": "6",
         "source": "0.0.0.0/0",
         "source-type": "CIDR_BLOCK",
         "tcp-options": {"destination-port-range": {"min": FIREWALL_PORT,
                                                    "max": FIREWALL_PORT}},
-        "description": "M_Bot SFTP rescue: allow 14422/tcp",
+        "description": f"M_Bot SFTP rescue: allow {FIREWALL_PORT}/tcp",
     }
 
 
@@ -598,10 +600,10 @@ def _is_permission_error(exc):
 def check_firewall_oci(cli, compartment_id, instance_id=None,
                        subnet_id=None, region=None, allow_fix=True):
     """查 SFTP 主机实例主 VNIC 所在子网的安全列表 / NSG，
-    看入方向是否放行 14422/tcp。
+    看入方向是否放行 SSH 端口。
 
     instance_id（.121 实例）或 subnet_id 二选一；都不给返回 skipped
-    （明确说明未检查，不静默成功）。缺了就尝试补（只开 14422/tcp）；
+    （明确说明未检查，不静默成功）。缺了就尝试补（只开 SSH 端口）；
     权限不够时返回明确的缺失规则 + 权限不足警告，不静默跳过、不改其他端口。
     返回 {"checked", "status", "allowed", "security_lists", "nsgs",
           "fixed", "missing_rule", "warning"}。
@@ -705,7 +707,7 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
                 "nsgs": nsg_results,
                 "fixed": False,
                 "missing_rule": missing_rule,
-                "warning": ("OCI 层未放行 14422/tcp（安全列表 / NSG 缺入方"
+                "warning": (f"OCI 层未放行 {FIREWALL_PORT}/tcp（安全列表 / NSG 缺入方"
                             "向规则），未尝试自动补规则；请手动添加："
                             f"{json.dumps(missing_rule)}"),
             }
@@ -771,10 +773,10 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
                 "nsgs": nsg_results,
                 "fixed": False,
                 "missing_rule": missing_rule,
-                "warning": ("OCI 层未放行 14422/tcp，且当前 OCI 账号权限不"
+                "warning": (f"OCI 层未放行 {FIREWALL_PORT}/tcp，且当前 OCI 账号权限不"
                             "足以补规则（低权 api_user 无权改安全列表 / "
                             "NSG）。请用有网络管理权限的账号手动添加下面"
-                            "的入方向规则（只开 14422/tcp）："
+                            f"的入方向规则（只开 {FIREWALL_PORT}/tcp）："
                             f"{json.dumps(missing_rule)}"),
             }
         return {
@@ -785,7 +787,7 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
             "nsgs": nsg_results,
             "fixed": False,
             "missing_rule": missing_rule,
-            "warning": ("OCI 层未放行 14422/tcp，尝试自动补规则失败"
+            "warning": (f"OCI 层未放行 {FIREWALL_PORT}/tcp，尝试自动补规则失败"
                         f"（{fix_error or '未知错误'}）；请手动添加："
                         f"{json.dumps(missing_rule)}"),
         }
@@ -798,7 +800,7 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
             "nsgs": [],
             "fixed": False,
             "missing_rule": _missing_ingress_rule(),
-            "warning": f"OCI 层防火墙检查失败：{exc}，请人工确认 14422/tcp 是否放行。",
+            "warning": f"OCI 层防火墙检查失败：{exc}，请人工确认 {FIREWALL_PORT}/tcp 是否放行。",
         }
 
 
@@ -941,5 +943,5 @@ def start_sftp_rescue(cli=None, compartment_id=None, instance_id=None,
 
 
 # 关闭 SFTP 待以后加：本次只做“一键启动”，不实现关闭入口。
-# （关闭要删 /root/sftp-rescue 下的文件并收回 14422/tcp 放行规则，
+# （关闭要删 /root/sftp-rescue 下的文件并收回 SSH 端口放行规则，
 #  涉及删文件与改防火墙，需另立任务做两步确认。）

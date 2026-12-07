@@ -623,25 +623,129 @@ def list_private_ips(cli, vnic_id):
     } for ip in ips]
 
 
+def ip_matches_prefix(ip, prefix):
+    """判断 IP 是否命中目标网段前缀（换 IP 撞段用）。
+
+    prefix 为 None 或空字符串时不过滤，返回 True。
+    含 "/" 时按 CIDR 网段判断（ipaddress.ip_network，strict=False）；
+    否则按点分十进制前缀判断：去掉末尾 "." 后 split，最多 4 段、
+    每段 0–255 的整数，IP 的前 N 段须相等（如 "129.150" 命中
+    129.150.*.*，"129.150.48" 命中 129.150.48.*）。
+    前缀格式非法时抛 ValueError（带明文原因）。
+    """
+    if prefix is None:
+        return True
+    if not isinstance(prefix, str):
+        raise ValueError(
+            f"网段前缀须为字符串，收到 {type(prefix).__name__}")
+    prefix = prefix.strip()
+    if not prefix:
+        return True
+    if "/" in prefix:
+        try:
+            network = ipaddress.ip_network(prefix, strict=False)
+        except ValueError as exc:
+            raise ValueError(
+                f"网段前缀格式非法：{prefix!r} 不是有效 CIDR（{exc}）"
+            ) from exc
+        try:
+            addr = ipaddress.ip_address(ip)
+        except ValueError as exc:
+            raise ValueError(f"IP 地址格式非法：{ip!r}（{exc}）") from exc
+        return addr in network
+    text = prefix[:-1] if prefix.endswith(".") else prefix
+    parts = text.split(".")
+    if not 1 <= len(parts) <= 4:
+        raise ValueError(
+            f"网段前缀格式非法：{prefix!r} 须为 1–4 段点分十进制")
+    octets = []
+    for part in parts:
+        if not part.isdigit():
+            raise ValueError(
+                f"网段前缀格式非法：{prefix!r} 每段须为 0–255 的数字")
+        value = int(part)
+        if not 0 <= value <= 255:
+            raise ValueError(
+                f"网段前缀格式非法：{prefix!r} 每段须在 0–255 之间")
+        octets.append(value)
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError as exc:
+        raise ValueError(f"IP 地址格式非法：{ip!r}（{exc}）") from exc
+    if addr.version != 4:
+        return False
+    return addr.packed[:len(octets)] == bytes(octets)
+
+
+def _delete_bound_public_ip(cli, compartment_id, private_ip_id, ad):
+    """删掉已绑到指定内网 IP 的公网 IP（保留 IP 与临时 IP 都查）。
+
+    REGION 作用域列保留 IP、AD 作用域列临时 IP；assigned-entity 等于
+    private_ip_id 的删掉（正常情况下至多一个）。找不到时什么都不做。
+    返回删掉的数量。供 change_public_ip 每轮换 IP 前调用：首轮删旧 IP，
+    后面几轮删上一轮刚绑的保留 IP，全程只保留一个保留 IP。
+    """
+    deleted = 0
+    scopes = [None]  # REGION 作用域：保留 IP。REGION scope: reserved IPs.
+    if ad:
+        scopes.append(ad)  # AD 作用域：临时 IP。AD scope: ephemeral IPs.
+    for scope in scopes:
+        for pub in list_public_ips(cli, compartment_id,
+                                   availability_domain=scope):
+            if pub.get("assigned-entity") == private_ip_id:
+                delete_public_ip(cli, pub["id"])
+                deleted += 1
+    return deleted
+
+
 def change_public_ip(cli, compartment_id, instance_id,
-                     display_name=DEFAULT_CHANGED_IP_NAME):
-    """换 IP 的完整流程（“换 IP”功能）。
+                     display_name=DEFAULT_CHANGED_IP_NAME,
+                     prefix=None, max_retries=10):
+    """换 IP 的完整流程（“换 IP”功能），可选按目标网段重试撞段。
 
     步骤：
       1. 查实例主 VNIC 及其主内网 IP；
-      2. 查该内网 IP 上已绑的临时公网 IP，有则先删除（实测 2026-11-23：
-         OCI 拒绝给已绑公网 IP 的内网 IP 再绑一个新 IP，报 409 Conflict，
-         必须先删旧的；旧版代码假设“绑定后旧 IP 自动释放”是错的）；
+      2. 每轮先删当前已绑的公网 IP（REGION 作用域的保留 IP 与 AD 作用域
+         的临时 IP 都查；实测 2026-11-23：OCI 拒绝给已绑公网 IP 的内网
+         IP 再绑一个新 IP，报 409 Conflict，必须先删旧的）；
       3. 创建一个新的保留公网 IP；
       4. 把新 IP 绑到该内网 IP 上；
-      5. 返回新 IP 地址。
+      5. 新 IP 命中 prefix 即停；不命中且未用完 max_retries 时回到
+         第 2 步再换一轮（上一轮刚绑的保留 IP 会在下一轮开头删掉，
+         全程同时只存在一个保留 IP，不堆积）。
+
+    参数：
+      prefix：目标网段，可空；空表示不过滤、只换一次。支持 CIDR
+        （如 "129.150.48.0/24"）或点分十进制前缀（如 "129.150.48."、
+        "129.150"）；格式非法抛 ValueError。
+      max_retries：总尝试次数，默认 10，须为 1–50 的整数，超范围
+        抛 ValueError。
+
+    返回 dict：{"new_ip", "attempts", "matched", "tried_ips"}。
+    prefix 为空时只换一次（attempts=1，matched=True，保持旧行为）。
+    撞段耗尽 max_retries 仍未命中时不抛错：返回最后一次的新 IP，
+    matched=False，attempts=max_retries。
 
     注意：
       - 换 IP 后旧 IP 立即释放，无法找回；指向旧 IP 的 DNS 记录
         （A 记录、反代、客户端配置等）必须同步更新，否则服务不可达。
-      - 换 IP 瞬间会断开所有基于旧 IP 的连接（SSH、代理、网站访问）。
+      - 每次换 IP 都会短暂断网（所有基于旧 IP 的连接都会断开）；
+        撞段重试多次会断多次。
       - 保留 IP 本身是计费资源；若之后不再需要，应及时删除。
     """
+    if max_retries is None:
+        max_retries = 10
+    if (isinstance(max_retries, bool)
+            or not isinstance(max_retries, int)
+            or not 1 <= max_retries <= 50):
+        raise ValueError("max_retries 须为 1–50 的整数")
+    if isinstance(prefix, str):
+        prefix = prefix.strip() or None
+    if prefix is not None:
+        # 先校验格式（哑地址只触发前缀本身的格式检查），格式非法
+        # 在碰任何 OCI 资源前就报错。
+        ip_matches_prefix("0.0.0.0", prefix)
+
     vnics = list_vnics(cli, instance_id, compartment_id=compartment_id)
     primary_vnic = next((v for v in vnics if v.get("is-primary")), None)
     if primary_vnic is None:
@@ -653,16 +757,25 @@ def change_public_ip(cli, compartment_id, instance_id,
     if primary_private is None:
         raise ValueError(f"VNIC {primary_vnic['id']} 没有主内网 IP，无法换 IP")
 
-    # Delete the old public IP first (an ephemeral IP is availability-domain-scoped and must be listed with the AD scope). 先删已绑的旧公网 IP（临时 IP 是可用区级的，需用 AD 作用域列出）。
     inst = cli.sdk_get_instance(instance_id) or {}
     ad = inst.get("availability-domain")
-    if ad:
-        for pub in list_public_ips(cli, compartment_id,
-                                   availability_domain=ad):
-            if pub.get("assigned-entity") == primary_private["id"]:
-                delete_public_ip(cli, pub["id"])
 
-    new_ip_id, new_ip_address = create_reserved_ip(
-        cli, compartment_id, display_name)
-    assign_public_ip(cli, new_ip_id, primary_private["id"])
-    return new_ip_address
+    tried_ips = []
+    new_ip_address = None
+    matched = False
+    attempts = 0
+    for _ in range(max_retries):
+        # 每轮先删当前已绑的 IP：首轮是旧临时/保留 IP，后面几轮是
+        # 上一轮刚绑的保留 IP（循环中任何时刻只保留一个保留 IP）。
+        _delete_bound_public_ip(cli, compartment_id,
+                                primary_private["id"], ad)
+        new_ip_id, new_ip_address = create_reserved_ip(
+            cli, compartment_id, display_name)
+        assign_public_ip(cli, new_ip_id, primary_private["id"])
+        attempts += 1
+        tried_ips.append(new_ip_address)
+        if prefix is None or ip_matches_prefix(new_ip_address, prefix):
+            matched = True
+            break
+    return {"new_ip": new_ip_address, "attempts": attempts,
+            "matched": matched, "tried_ips": tried_ips}

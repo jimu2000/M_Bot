@@ -153,6 +153,19 @@
     <div class="modal-body">
       <p><span data-i18n="instances.change_ip_prefix">确定要给实例</span> <b id="change-ip-name"></b> <span data-i18n="instances.change_ip_suffix">换一个新的公网 IP 吗？</span></p>
       <p class="danger-text" data-i18n="instances.change_ip_warning">换 IP 后旧 IP 立即失效，无法找回；所有基于旧 IP 的连接（SSH、代理、网站访问）会立即断开，DNS 记录与客户端配置需同步更新。</p>
+      <div class="form-group" id="change-ip-segment-group" hidden>
+        <label for="change-ip-segment" data-i18n="instances.change_ip_segment_label">目标网段（从 Oracle 官方清单自动读取）</label>
+        <select id="change-ip-segment"></select>
+      </div>
+      <div class="form-group">
+        <label for="change-ip-prefix" data-i18n="instances.change_ip_prefix_label">目标网段（可选，手动输入更细的段）</label>
+        <input type="text" id="change-ip-prefix" data-i18n-placeholder="instances.change_ip_prefix_ph" placeholder="129.150.48. 或 129.150.48.0/24" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label for="change-ip-max-retries" data-i18n="instances.change_ip_retries_label">最多换几次</label>
+        <input type="number" id="change-ip-max-retries" value="10" min="1" max="50">
+      </div>
+      <p class="hint" data-i18n="instances.change_ip_retry_hint">每次换 IP 都会短暂断网，重试多次会断多次；不填目标网段就是只换一次。</p>
     </div>
     <div class="modal-foot">
       <button type="button" class="btn" data-close-modal="change-ip-modal" data-i18n="common.cancel">取消</button>

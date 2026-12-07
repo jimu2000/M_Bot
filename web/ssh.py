@@ -64,6 +64,7 @@ from fastapi import WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from oci.dd_init import DD_SSH_PORT
 from web.security import is_blocked_private_host
 from web.security import sanitize_error_text
 
@@ -78,7 +79,7 @@ IDLE_TIMEOUT_MINUTES = 30  # Session idle timeout (minutes); idle sessions are c
 SESSION_GRACE_MINUTES = 5  # How long a session is kept after its WebSocket disconnects (minutes), for reconnects. WebSocket 断开后会话保留时长（分钟），供重连。
 CLEANUP_INTERVAL_SECONDS = 60  # Idle-cleanup background thread check interval (seconds). 空闲清理后台线程的检查间隔（秒）。
 WS_OUTPUT_POLL_SECONDS = 0.02  # Output pump polling interval for the channel (seconds). 输出泵轮询 channel 的间隔（秒）。
-INSTANCE_SSH_PORTS = (14422, 22)  # Instance one-click login tries these ports in order: 14422 (DD / hardening script) first, then 22 (OCI default). 实例一键登录按顺序试这些端口：先 14422（DD / 加固脚本改的端口），再 22（OCI 默认）。
+INSTANCE_SSH_PORTS = (DD_SSH_PORT, 22)  # Instance one-click login tries these ports in order: DD_SSH_PORT (DD / hardening script) first, then 22 (OCI default). 实例一键登录按顺序试这些端口：先默认端口（DD / 加固脚本改的端口），再 22（OCI 默认）。
 
 # 兜底默认值与 web/config.py 的 DATA_DIR 默认一致（L-5，v2.29.2）：
 # MBOT_WEB_DATA_DIR 环境变量优先，否则
@@ -1454,7 +1455,7 @@ def api_ssh_connect_instance(body: ConnectInstanceRequest,
     没设时回落到开机时按实例存进凭据库的那份。密码只在服务端内存里
     用，绝不返回给前端、不记日志。两种密码都没有、实例无公网 IP、
     或自动登录失败时返回明确错误，前端回落到手动连接表单（预填主机）。
-    端口先试 14422（DD / 加固脚本改的端口），再试 22（OCI 默认）。
+    端口先试默认端口（DD / 加固脚本改的端口），再试 22（OCI 默认）。
     """
     password = os.environ.get("MBOT_FIXED_ROOT_PASSWORD", "").strip()
     if not password:

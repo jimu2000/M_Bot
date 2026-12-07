@@ -8,7 +8,7 @@ vnstat / ip -s link 双保险统计 + 公网IP与全球地理位置解析 +
   - Bark Key 不再写死在代码里：从 /root/.traffic_guard_bark
     （JSON，含 url/key，DD 初始化时由 M_Bot 从 M_bot_config.conf
     的 [bark] 节写入）读，读不到就不推送。
-  - SSH 端口不再写死 14422：先查 sshd 实际监听端口，再读
+  - SSH 端口不再写死：先查 sshd 实际监听端口，再读
     sshd_config，最后默认 22（与 M_Bot 的 SSH 端口自动识别一致）。
   - S6 安全修复：全程参数数组、无 shell=True；地理接口走 HTTPS
     （api.ip.sb/geoip，ip-api.com 免费端点不支持 HTTPS）；Bark 改
@@ -123,6 +123,8 @@ def _detect_ssh_port():
     return 22
 
 
+# 每次运行现查：本脚本是 cron 每 10 分钟拉起的一次性进程（无常驻
+# 循环），模块导入即本次运行的检测，端口变了下次运行自动用新端口。
 SSH_PORT = _detect_ssh_port()
 
 

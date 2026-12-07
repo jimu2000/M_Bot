@@ -365,7 +365,7 @@ async def sftp_start_endpoint(request: Request,
                               username: str = Depends(get_current_user)):
     """一键启动 SFTP 下载启动文件：把 netboot 启动文件备到 .121 的
     /root/sftp-rescue，确认 SFTP 可用，并检查系统层 + OCI 层防火墙
-    是否放行 14422/tcp，返回 SFTP 地址与文件清单。
+    是否放行 SSH 端口，返回 SFTP 地址与文件清单。
 
     body 可含 instance_id（待救实例，按形状识别用哪个文件；没给备两个）
     与 arch（直接指定架构，优先于形状识别）。

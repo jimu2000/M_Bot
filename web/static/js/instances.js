@@ -1415,8 +1415,15 @@
       if (!ipTarget) return;
       changeIpTarget = ipTarget;
       document.getElementById("change-ip-name").textContent = norm(ipTarget).name;
+      var prefixEl = document.getElementById("change-ip-prefix");
+      if (prefixEl) prefixEl.value = "";
+      var retriesEl = document.getElementById("change-ip-max-retries");
+      if (retriesEl) retriesEl.value = "10";
+      var segSelect = document.getElementById("change-ip-segment");
+      if (segSelect) segSelect.innerHTML = "";
       MBot.closeModal("ip-modal");
       MBot.openModal("change-ip-modal");
+      loadChangeIpSegments();
     });
     document.getElementById("btn-ip-add-ipv6").addEventListener("click", function () {
       if (!ipTarget) return;
@@ -1490,15 +1497,87 @@
       }
     });
 
+    // Load the Oracle public-IP segments for the current profile/region and fill the change-IP dropdown; on failure or an empty list the dropdown stays hidden and only manual input remains. 按当前 profile/region 拉 Oracle 公网 IP 段填换 IP 下拉框；取不到就隐藏下拉框，只留手动输入。
+    async function loadChangeIpSegments() {
+      var group = document.getElementById("change-ip-segment-group");
+      var select = document.getElementById("change-ip-segment");
+      if (!group || !select) return;
+      select.innerHTML = "";
+      group.hidden = true;
+      try {
+        var res = await MBot.api(MBot.withProfile("/api/ip-ranges", currentProfile, currentRegion));
+        var segments = (res && res.segments) || [];
+        if (!segments.length) return;
+        var manual = document.createElement("option");
+        manual.value = "";
+        manual.textContent = tr("instances.change_ip_segment_manual", "手动输入（不选段）");
+        select.appendChild(manual);
+        segments.forEach(function (seg) {
+          var opt = document.createElement("option");
+          opt.value = seg;
+          opt.textContent = seg;
+          select.appendChild(opt);
+        });
+        group.hidden = false;
+      } catch (err) {
+        // 取不到段列表不报错，只留手动输入。
+      }
+    }
+
+    // Picking a segment fills the prefix input (the user can still narrow it by hand, or pick manual input to clear it). 选一段就填进前缀输入框（仍可手改得更细，或选“手动输入”清空后手填）。
+    document.getElementById("change-ip-segment").addEventListener("change", function () {
+      var prefixEl = document.getElementById("change-ip-prefix");
+      if (prefixEl) prefixEl.value = this.value;
+    });
+
+    // Light prefix validation (backend validates again strictly): dotted 1-4 segments or CIDR. 前缀轻量校验（后端再严格校验一次）：点分 1–4 段或 CIDR。
+    function isValidIpPrefix(p) {
+      if (!p) return true;
+      if (p.indexOf("/") !== -1) {
+        var parts = p.split("/");
+        if (parts.length !== 2) return false;
+        var base = parts[0].split(".");
+        if (base.length !== 4) return false;
+        if (!base.every(function (s) { return /^\d+$/.test(s) && +s >= 0 && +s <= 255; })) return false;
+        return /^\d+$/.test(parts[1]) && +parts[1] >= 0 && +parts[1] <= 32;
+      }
+      var text = p.charAt(p.length - 1) === "." ? p.slice(0, -1) : p;
+      var segs = text.split(".");
+      if (segs.length < 1 || segs.length > 4) return false;
+      return segs.every(function (s) { return /^\d+$/.test(s) && +s >= 0 && +s <= 255; });
+    }
+
     document.getElementById("btn-confirm-change-ip").addEventListener("click", async function () {
       if (!changeIpTarget) return;
       var inst = changeIpTarget;
+      var prefixEl = document.getElementById("change-ip-prefix");
+      var retriesEl = document.getElementById("change-ip-max-retries");
+      var prefix = prefixEl ? prefixEl.value.trim() : "";
+      var retriesRaw = retriesEl ? retriesEl.value.trim() : "";
+      var retries = 10;
+      if (retriesRaw !== "") {
+        retries = parseInt(retriesRaw, 10);
+        if (String(retries) !== retriesRaw || retries < 1 || retries > 50) {
+          MBot.toast(tr("instances.change_ip_retries_invalid", "重试次数须为 1–50 的整数"), "error");
+          return;
+        }
+      }
+      if (!isValidIpPrefix(prefix)) {
+        MBot.toast(tr("instances.change_ip_prefix_invalid", "目标网段格式不对：如 129.150.48. 或 129.150.48.0/24"), "error");
+        return;
+      }
       try {
         var res = await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id) + "/change-ip", currentProfile, currentRegion), {
           method: "POST",
-          body: { confirm: true },
+          body: { confirm: true, prefix: prefix || null, max_retries: retries },
         });
-        MBot.toast(tr("instances.ip_changed", "换 IP 成功：" + (res.old_ip || "—") + " → " + (res.new_ip || "—"), { old: res.old_ip || "—", new: res.new_ip || "—" }), "success");
+        if (res.matched === false) {
+          MBot.toast(tr("instances.ip_changed_prefix_miss", "已换 " + (res.attempts || 1) + " 次，未撞中目标段，当前 IP 是 " + (res.new_ip || "—"), { count: res.attempts || 1, ip: res.new_ip || "—" }), "info");
+        } else if (res.prefix) {
+          MBot.toast(tr("instances.ip_changed_prefix_hit", "已换 " + (res.attempts || 1) + " 次，撞中目标段：" + (res.old_ip || "—") + " → " + (res.new_ip || "—"), { count: res.attempts || 1, old: res.old_ip || "—", new: res.new_ip || "—" }), "success");
+        } else {
+          MBot.toast(tr("instances.ip_changed", "换 IP 成功：" + (res.old_ip || "—") + " → " + (res.new_ip || "—"), { old: res.old_ip || "—", new: res.new_ip || "—" }), "success");
+        }
         MBot.closeModal("change-ip-modal");
         MBot.cacheClear("inst:");
         await loadInstances();

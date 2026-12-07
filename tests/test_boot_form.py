@@ -75,7 +75,8 @@ class TestNewForm(unittest.TestCase):
         self.assertIsNone(form["disk_gb"])
         self.assertEqual(form["count"], 1)
         self.assertEqual(form["delays"], [])
-        self.assertEqual(form["ssh_key"], "use")
+        self.assertEqual(form["ssh_key"], "none")  # 默认不用公钥（留空即不用，只走 root 密码登录）。
+        self.assertIsNone(form["ssh_public_key"])
         self.assertTrue(form["root_login"])  # On by default: a built instance must always allow root login. 默认开：建完实例一定能 root 登录。
         self.assertTrue(form["public_ip"])
         self.assertFalse(form["ipv6"])
@@ -91,7 +92,7 @@ class TestNewForm(unittest.TestCase):
         self.assertTrue(form["dd"])
         self.assertTrue(form["root_login"])
         self.assertTrue(form["public_ip"])
-        self.assertEqual(form["ssh_key"], "use")
+        self.assertEqual(form["ssh_key"], "none")  # 用户偏好默认值不含公钥，默认不用。
         self.assertIsNone(form["script"])
         # Neutral base is unchanged: presets built from new_form() still default DD off. 中性底子不变：new_form() 建的预设 DD 仍默认关。
         self.assertFalse(bf.new_form()["dd"])
@@ -137,11 +138,23 @@ class TestToggleOption(unittest.TestCase):
 
     def test_binary_rows(self):
         form = bf.new_form()
+        changed, _ = bf.toggle_option(form, "key", "none")
+        self.assertFalse(changed)
+        changed, _ = bf.toggle_option(form, "key", "use")
+        self.assertTrue(changed)
+        self.assertEqual(form["ssh_key"], "use")
         changed, _ = bf.toggle_option(form, "key", "use")
         self.assertFalse(changed)
         changed, _ = bf.toggle_option(form, "key", "none")
         self.assertTrue(changed)
         self.assertEqual(form["ssh_key"], "none")
+        # paste / generate 是动作回调，不走切换、不改状态、不报错。
+        changed, notice = bf.toggle_option(form, "key", "paste")
+        self.assertFalse(changed)
+        self.assertIsNone(notice)
+        changed, notice = bf.toggle_option(form, "key", "generate")
+        self.assertFalse(changed)
+        self.assertIsNone(notice)
         changed, _ = bf.toggle_option(form, "root", "on")
         self.assertFalse(changed)
         changed, _ = bf.toggle_option(form, "root", "off")
@@ -749,12 +762,16 @@ class TestFmtAndKeyboard(unittest.TestCase):
         form = _filled_form()
         kb = bf.boot_form_keyboard(form)
         rows = kb.inline_keyboard
-        self.assertEqual(len(rows), 18)
+        self.assertEqual(len(rows), 20)  # key 行拆成两行（粘贴/生成 + 机器人公钥/不使用）。
         self.assertEqual(rows[0][0].callback_data, "bf:oneclick:amd")
         callbacks = [b.callback_data for row in rows for b in row]
         self.assertIn("bf:oneclick:amd", callbacks)
         self.assertIn("bf:cpu:arm", callbacks)
         self.assertIn("bf:os:ubuntu", callbacks)
+        self.assertIn("bf:key:paste", callbacks)
+        self.assertIn("bf:key:generate", callbacks)
+        self.assertIn("bf:key:use", callbacks)
+        self.assertIn("bf:key:none", callbacks)
         self.assertIn("bf:delay:200", callbacks)
         self.assertIn("bf:dd:off", callbacks)
         self.assertIn("bf:dd:on", callbacks)
@@ -840,7 +857,7 @@ class TestDefaultAmdForm(unittest.TestCase):
         self.assertEqual(form["os"], "ubuntu")
         self.assertEqual(form["count"], 1)
         self.assertIsNone(form["disk_gb"])
-        self.assertEqual(form["ssh_key"], "use")
+        self.assertEqual(form["ssh_key"], "none")  # 一键开机不强制公钥，默认不用。
         self.assertTrue(form["root_login"])
         self.assertTrue(form["public_ip"])
         self.assertTrue(form["ipv6"])

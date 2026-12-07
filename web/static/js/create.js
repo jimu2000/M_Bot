@@ -3,14 +3,18 @@
  * 注意（与后端 API 的对应关系，以后端实际实现为准）：
  * - 后端 POST /api/create 要求 subnet_id / availability_domain 必填，
  *   ssh_keys_file 是可选项（为空时不传公钥，只靠 root 密码登录）；
- * - 可用域 / 子网 / SSH 公钥文件由 GET /api/create/defaults 按当前
- *   账号与工作区域自动填充（与机器人开机表单同一套部署配置）；SSH
- *   公钥文件只在服务器上真实存在时才填，没有就留空；多区订阅的
- *   账号有二级区域下拉，切换区域后重新填充；
- * - ssh_keys_file 必须是面板服务器上的公钥文件路径（后端直传 OCI CLI
- *   --ssh-authorized-keys-file），不支持粘贴公钥内容；点“上传 .pub”
- *   可把本地公钥传到服务器（POST /api/ssh-keys/upload，追加去重），
- *   上传完路径自动填入表单；
+ * - 可用域 / 子网由 GET /api/create/defaults 按当前账号与工作区域
+ *   自动填充（与机器人开机表单同一套部署配置）；多区订阅的账号有
+ *   二级区域下拉，切换区域后重新填充；SSH 公钥文件路径不再自动填
+ *   （v2.39.0：留空即不用公钥，默认值接口不再返回 keys 路径）；
+ * - SSH 公钥三种方式任选其一（v2.39.0）：(a) 粘贴公钥内容进
+ *   #ssh-public-key（提交前按与后端同款严格度校验）；(b) 点“自动
+ *   生成密钥对”调 POST /api/ssh-keys/generate，公钥填进 textarea，
+ *   私钥只显示一次、供下载，服务端不保存；(c) 填面板服务器上的公钥
+ *   文件路径，或点“上传 .pub”把本地公钥传到服务器（POST
+ *   /api/ssh-keys/upload，追加去重），上传完路径自动填入表单；
+ *   粘贴/生成的内容优先于文件路径；三种全留空就是不用公钥——后端
+ *   不回退到部署配置的 keys 文件；
  * - A1 的 ocpus/memory_gb 以 --shape-config 传给 launch（E2 是固定规格，
  *   不传 shape-config），boot_volume_size_gbs / assign_public_ip /
  *   assign_ipv6 / min_delay / max_delay / user_data 全部已接入后端，
@@ -35,6 +39,37 @@
     el.scrollIntoView({ behavior: "smooth", block: "center" });
   }
   function hideError() { $("create-error").hidden = true; }
+
+  // Validate a pasted SSH public key with the same strictness as the
+  // backend (oci/dd_init.py validate_ssh_public_key): one line, a
+  // whitelisted type prefix, a base64 body that decodes to >= 4 bytes.
+  // Multi-line input or anything containing a private key is rejected
+  // outright. The backend re-validates, so this is only the first gate.
+  // 与后端同款严格度校验粘贴的 SSH 公钥（见 oci/dd_init.py
+  // validate_ssh_public_key）：单行、白名单类型前缀、base64 体可解
+  // 出至少 4 字节；多行或含私钥直接拒绝。后端还会再校验一次。
+  var SSH_KEY_TYPES = [
+    "ssh-rsa", "ssh-dss", "ssh-ed25519",
+    "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
+    "sk-ssh-ed25519@openssh.com", "<redacted>@openssh.com"
+  ];
+  function isValidSshPublicKey(value) {
+    if (typeof value !== "string") return false;
+    var key = value.trim();
+    if (!key) return false;
+    if (key.indexOf("\n") !== -1 || key.indexOf("\r") !== -1) return false;
+    if (key.indexOf("PRIVATE KEY") !== -1) return false;
+    var parts = key.split(/\s+/);
+    if (parts.length < 2) return false;
+    if (SSH_KEY_TYPES.indexOf(parts[0]) === -1) return false;
+    var b64 = parts[1];
+    if (!/^[A-Za-z0-9+/]{16,}={0,2}$/.test(b64)) return false;
+    try {
+      // atob throws on characters outside the base64 alphabet.
+      if (window.atob(b64).length < 4) return false;
+    } catch (e) { return false; }
+    return true;
+  }
 
   // E2 is a fixed shape (1 OCPU / 1 GB); selecting it locks the OCPU/memory inputs. E2 是固定规格（1 OCPU / 1 GB），选中时锁定 OCPU/内存输入。
   function onShapeChange() {
@@ -110,6 +145,13 @@
       // Two required backend fields (collected in card 3) + an optional SSH public key file (empty means root password only). 后端必填两项（卡 3 收集）+ 可选 SSH 公钥文件（为空时只靠 root 密码）。
       subnet_id: $("subnet-id").value.trim(),
       availability_domain: $("availability-domain").value.trim(),
+      // SSH public key content (pasted or generated, v2.39.0): sent
+      // as ssh_public_key and takes priority over ssh_keys_file on
+      // the backend; empty means no pasted key (the file path below
+      // is used instead, or no key at all when both are empty).
+      // SSH 公钥内容（粘贴/生成，v2.39.0）：以后端优先于文件路径；
+      // 为空时用下面的文件路径，两者都空就是不用公钥。
+      ssh_public_key: $("ssh-public-key").value.trim(),
       ssh_keys_file: $("ssh-keys-file").value.trim(),
       // Disk: 47 or empty = the image default (send null; the backend omits the parameter); an explicit size must be at least 50 GB (an explicit 47 is rejected by OCI). 硬盘：47 或留空 = 镜像默认（发 null，后端不传该参数）；显式指定最少 50GB（显式传 47 会被 OCI 拒绝）。
       boot_volume_size_gbs: (function () {
@@ -124,6 +166,13 @@
       user_data: $("startup-script").value,
       // DD reinstall: on, the instance is reinstalled to Debian 13 and the startup script runs after DD as the init script; off, the script runs as a cloud-init boot script. DD 重装：开时实例重装为 Debian 13，启动脚本在 DD 后作初始化脚本执行；关时脚本作 cloud-init 开机脚本。
       dd: $("dd").checked,
+      // SSH port: empty = backend default (send null); a filled value must be an integer 1-65535 (checked in submitCreate before sending). SSH 端口：留空由后端默认（发 null）；填了必须是 1–65535 的整数（提交前在 submitCreate 里校验）。
+      ssh_port: (function () {
+        var raw = $("ssh-port").value.trim();
+        if (!raw) return null;
+        var port = Number(raw);
+        return Number.isInteger(port) ? port : NaN;
+      })(),
       // Install the VPS security hardening script after DD (v2.35.0 switch; default on). DD 后是否安装 VPS 安全加固脚本（v2.35.0 开关，默认勾选）；DD 关着时不起作用。
       install_security: $("install-security").checked,
       // Root login: on by default; the frontend prefills a UUID password, and the backend generates one when left empty. root 登录：默认开启；密码前端预填 UUID，留空由后端生成。
@@ -173,6 +222,17 @@
       showError(t("create.need_ad_subnet"));
       return;
     }
+    // Pasted public key (v2.39.0): reject invalid content before
+    // sending (the backend validates again and returns 400).
+    // 粘贴的公钥内容（v2.39.0）：非法时提交前拦住（后端还会再校验）。
+    if (payload.ssh_public_key && !isValidSshPublicKey(payload.ssh_public_key)) {
+      showError(t("create.ssh_key_invalid"));
+      return;
+    }
+    if (payload.ssh_port !== null && (isNaN(payload.ssh_port) || payload.ssh_port < 1 || payload.ssh_port > 65535)) {
+      showError(t("create.ssh_port_error"));
+      return;
+    }
     var btn = $("btn-create");
     btn.disabled = true;
     btn.textContent = t("create.checking_quota");
@@ -213,7 +273,57 @@
     $("btn-regen-password").disabled = !on;
   }
 
-  // Load the create defaults (availability domain / subnet / SSH public key file): the backend picks them from the deploy config for the current account and working region; the SSH public key file path is only returned when it really exists on the server, otherwise left empty. Reload when switching account or region. 加载创建默认值（可用域 / 子网 / SSH 公钥文件）：后端按当前账号与工作区域从部署配置里取；SSH 公钥文件只在服务器上真实存在时才返回路径，没有就不填。切换账号或区域时重新加载。
+  // Generate a key pair on the server (POST /api/ssh-keys/generate,
+  // only when the user clicks the button — never on page load). The
+  // public key goes into the paste textarea; the private key is shown
+  // once in a readonly textarea for the user to download and save.
+  // The private key is never stored anywhere (no localStorage, no
+  // second request) and the server does not keep it either.
+  // 服务端生成密钥对（POST /api/ssh-keys/generate，只在用户点了按钮
+  // 后才跑，页面加载时绝不自动生成）。公钥填进粘贴框，私钥只显示
+  // 一次供用户下载保存；私钥不存任何地方（不进 localStorage，不再
+  // 发往别处），服务端也不保存。
+  async function generateSshKeypair() {
+    var btn = $("btn-generate-ssh-key");
+    btn.disabled = true;
+    try {
+      var data = await MBot.api("/api/ssh-keys/generate",
+                                { method: "POST", body: {} });
+      if (!data.public_key || !data.private_key) {
+        throw new Error(t("create.ssh_key_generate_failed"));
+      }
+      $("ssh-public-key").value = data.public_key;
+      $("ssh-private-key").value = data.private_key;
+      $("ssh-private-key-wrap").hidden = false;
+    } catch (err) {
+      showError(t("create.ssh_key_generate_failed") + "：" +
+                (err.message || err));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // Download the shown-once private key as id_ed25519 (Blob download;
+  // the key text never leaves the page except into this file).
+  // 把只显示一次的私钥下载为 id_ed25519 文件（Blob 下载，私钥不
+  // 离开本页，只进这个文件）。
+  function downloadPrivateKey() {
+    var key = $("ssh-private-key").value;
+    if (!key) return;
+    var blob = new Blob([key.endsWith("\n") ? key : key + "\n"],
+                        { type: "text/plain" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "id_ed25519";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 0);
+  }
+
+  // Load the create defaults (availability domain / subnet): the backend picks them from the deploy config for the current account and working region. The SSH public key file path is deliberately NOT auto-filled (v2.39.0: empty means no key; the defaults endpoint no longer returns a keys path). Reload when switching account or region. 加载创建默认值（可用域 / 子网）：后端按当前账号与工作区域从部署配置里取；SSH 公钥文件路径不再自动填（v2.39.0：留空即不用公钥，默认值接口不再返回 keys 路径）。切换账号或区域时重新加载。
   async function loadDefaults() {
     try {
       var profile = $("profile").value || null;
@@ -221,7 +331,6 @@
       var data = await MBot.api(MBot.withProfile("/api/create/defaults", profile, region));
       if (data.availability_domain) $("availability-domain").value = data.availability_domain;
       if (data.subnet_id) $("subnet-id").value = data.subnet_id;
-      if (data.ssh_keys_file) $("ssh-keys-file").value = data.ssh_keys_file;
     } catch (err) {
       // A failed defaults load does not block the form (the user can fill it in by hand). 默认值加载失败不阻塞表单（用户手填即可）。
     }
@@ -291,6 +400,8 @@
     $("btn-upload-ssh-key").addEventListener("click", function () {
       $("ssh-key-file-input").click();
     });
+    $("btn-generate-ssh-key").addEventListener("click", generateSshKeypair);
+    $("btn-download-ssh-private").addEventListener("click", downloadPrivateKey);
     $("ssh-key-file-input").addEventListener("change", function (e) {
       var file = e.target.files && e.target.files[0];
       e.target.value = "";
