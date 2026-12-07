@@ -10,8 +10,8 @@
   4. 调 OCI 原生换盘接口（update-instance-source-via-boot-volume-details）
      把新盘设为实例的启动盘；成功返回后独立回读挂载关系确认新盘已
      ATTACHED，不符直接报错、不进第 ⑤ 步（v2.35.2）；
-  5. 启动实例，验证公网 IP 不变、SSH 端口可达（端口按 14422→22
-     顺序探测，DD 加固过的实例用 14422，未加固的用 22，v2.35.2）；
+  5. 启动实例，验证公网 IP 不变、SSH 端口可达（端口按默认端口→22
+     顺序探测，DD 加固过的实例用默认端口，未加固的用 22，v2.35.2）；
   6. 验证通过后删除旧启动盘（可选：再删除作为安全网的引导卷备份）。
 
 为什么不用手动 detach + attach：从备份恢复的启动盘调 attach 会报
@@ -82,6 +82,7 @@ from oci.boot_backup import (
     delete_boot_volume_backup,
     get_boot_volume_backup,
 )
+from oci.dd_init import DD_SSH_PORT
 from oci.boot_swap import (
     attach_boot_volume,
     get_boot_volume_attachment,
@@ -107,20 +108,20 @@ SHRINK_POLL_INTERVAL_SECONDS = 10
 SSH_PORT_WAIT_MAX_SECONDS = 300
 SSH_PORT_WAIT_INTERVAL_SECONDS = 5
 # SSH port probe order for the post-boot check (same order as
-# web/ssh.py INSTANCE_SSH_PORTS): 14422 first (DD / hardening script),
+# web/ssh.py INSTANCE_SSH_PORTS): DD_SSH_PORT first (DD / hardening script),
 # then 22 (OCI default). No per-instance SSH port is stored anywhere
 # (the credentials file only keeps ip/root_password/updated_at/
 # instance_name), so the check probes in this order instead of assuming
 # one port. 2026-12-06 ground truth: wait_for_ssh_port defaulted to
-# port 22, so a DD-hardened instance (SSH on 14422) would always time
+# port 22, so a DD-hardened instance (SSH on the default port) would always time
 # out the 300s check even after a healthy boot (v2.35.2 fix).
 # 开机后 SSH 端口探测顺序（与 web/ssh.py 的 INSTANCE_SSH_PORTS 一致）：
-# 先 14422（DD / 加固脚本改的端口），再 22（OCI 默认）。实例记录里不存
+# 先默认端口（DD / 加固脚本改的端口），再 22（OCI 默认）。实例记录里不存
 # SSH 端口（凭据库只有 ip/root 密码/时间/实例名），所以探测按这个顺序
 # 逐个试，而不是假定某一个端口。2026-12-06 实测：wait_for_ssh_port
-# 默认只探 22，DD 加固过的实例（SSH 在 14422）即使正常开机也会 300 秒
+# 默认只探 22，DD 加固过的实例（SSH 在默认端口）即使正常开机也会 300 秒
 # 超时（v2.35.2 修掉）。
-SHRINK_SSH_PORTS = (14422, 22)
+SHRINK_SSH_PORTS = (DD_SSH_PORT, 22)
 # Max time (seconds) to wait for the public IP to appear after start. 开机后等公网 IP 出现的最长等待（秒）。
 SHRINK_IP_WAIT_MAX_SECONDS = 180
 # Temp mount points on the helper for read-only verification mounts. helper 上只读校验挂载用的临时挂载点。
@@ -969,8 +970,8 @@ def wait_for_ssh_port(host, port=None,
     """等主机的 SSH 端口 TCP 可连通（开机验证用）。
 
     port：指定端口时只探该端口；不传（None）时按 SHRINK_SSH_PORTS
-    顺序逐个探测（先 14422 再 22），任一端口通即返回 True。实例
-    记录里不存 SSH 端口，DD 加固过的实例用 14422、未加固的用 22，
+    顺序逐个探测（先默认端口再 22），任一端口通即返回 True。实例
+    记录里不存 SSH 端口，DD 加固过的实例用默认端口、未加固的用 22，
     顺序探测同时覆盖两种情况，不再把 22 写死（v2.35.2）。
     成功返回 True；超时抛 BootShrinkError（stage=verify-ssh）。
     这是普通 TCP 连接探测，不是 OCI API/CLI。
@@ -1049,7 +1050,7 @@ def shrink_boot_volume(cli, compartment_id, instance_id, new_boot_volume_id,
     开机后取到 IP 返回，由调用方核对。
     ssh_port：第 ⑤ 步 SSH 探测端口；传了只探该端口（优先实例记录里
     存的端口，调用方知道时传）；不传时按 SHRINK_SSH_PORTS 顺序探测
-    （先 14422 再 22）——DD 加固过的实例 SSH 在 14422，未加固的
+    （先默认端口再 22）——DD 加固过的实例 SSH 在默认端口，未加固的
     在 22，顺序探测同时覆盖两种情况（v2.35.2，不再把 22 写死）。
     delete_backup=True 时，在开机验证通过、且旧盘已删（或已尝试删）
     之后才删备份（备份是安全网，验证没通过之前绝对不能删）；删备份

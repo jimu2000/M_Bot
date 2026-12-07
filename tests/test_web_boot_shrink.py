@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fastapi.testclient import TestClient
 
+from oci.dd_init import DD_SSH_PORT
 from web import config
 from web.app import create_app
 from web.auth import LOGIN_GUARD, SESSIONS, hash_password
@@ -585,7 +586,7 @@ class TestSshExecKeyAuth(unittest.TestCase):
 
         fake = _FakeSSHClient(script)
         with patch("paramiko.SSHClient", return_value=fake), \
-                patch("web.ssh.INSTANCE_SSH_PORTS", [14422, 22]):
+                patch("web.ssh.INSTANCE_SSH_PORTS", [DD_SSH_PORT, 22]):
             try:
                 result = _ssh_exec_password(
                     "203.0.113.35", password, "echo hi",
@@ -601,7 +602,7 @@ class TestSshExecKeyAuth(unittest.TestCase):
         self.assertEqual(result[0], 0)
         self.assertEqual(len(fake.connect_calls), 1)
         call = fake.connect_calls[0]
-        self.assertEqual(call["port"], 14422)
+        self.assertEqual(call["port"], DD_SSH_PORT)
         self.assertEqual(call.get("key_filename"), self.key_path)
         self.assertNotIn("password", call)
 
@@ -621,7 +622,7 @@ class TestSshExecKeyAuth(unittest.TestCase):
         self.assertEqual(fake.connect_calls[1].get("password"), "pw")
 
     def test_auth_failure_not_masked_by_port22_refusal(self):
-        """14422 上认证失败（两种方式都被拒）后，22 端口 TCP 不通
+        """默认端口上认证失败（两种方式都被拒）后，22 端口 TCP 不通
         也不应掩盖认证失败：报错应是认证失败，不是连接失败。"""
         import paramiko
 

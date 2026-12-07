@@ -26,6 +26,8 @@ import re
 import subprocess
 import sys
 
+from oci.dd_init import DD_SSH_PORT
+
 logger = logging.getLogger(__name__)
 
 # ================= 配置区（改这里） =================
@@ -75,8 +77,8 @@ PINNED_COMMIT = os.environ.get(
 # requirements-pip.lock 里，升级时先从该文件带哈希装 pip，再装依赖
 # lockfile；版本必须与另两处及 lockfile 里的版本一致（测试强制三方一致）。
 PINNED_PIP = os.environ.get("MBOT_PINNED_PIP", "26.3")
-# SSH port and user for the UFW allow rule to the remote panel server. UFW 放行到远程面板服务器时的 SSH 端口与用户。
-SSH_PORT = 14422
+# SSH port and user for the UFW allow rule to the remote panel server. UFW 放行到远程面板服务器时的 SSH 端口与用户。端口不写死：默认就是公开版 DD 默认端口（DD_SSH_PORT，唯一事实来源见 oci/dd_init.py）；连不上时 ufw_allow_port 再按探测顺序回退。
+SSH_PORT = DD_SSH_PORT
 SSH_USER = "root"
 # =====================================================
 
@@ -377,7 +379,9 @@ def ufw_allow_port(port, host=None, ssh_port=SSH_PORT, ssh_user=SSH_USER):
 
     host 为空时在本机执行 `ufw allow <端口>/tcp`（面板服务器就是本机
     的情况）；host 不为空时 ssh 到该主机执行（密钥登录，BatchMode，
-    不交互问密码）。
+    不交互问密码）。ssh 端口按探测顺序试：调用方给的端口（常是凭据里
+    记的）→ 默认端口（DD_SSH_PORT）→ 22；只有连不上（ssh 超时或
+    255）才换端口，ssh 连上后 ufw 本身报错直接抛，不换端口重试。
 
     成功返回 None；失败抛 RuntimeError。端口范围 1-65535，否则 ValueError。
     """
@@ -388,13 +392,48 @@ def ufw_allow_port(port, host=None, ssh_port=SSH_PORT, ssh_user=SSH_USER):
     if not 1 <= port <= 65535:
         raise ValueError(f"端口必须在 1-65535 之间，收到 {port}")
     if host:
-        cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-               "-p", str(ssh_port), f"{ssh_user}@{host}",
-               "ufw", "allow", f"{port}/tcp"]
+        try:
+            ssh_port = int(ssh_port)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f"SSH 端口必须是 1-65535 的整数，收到 {ssh_port!r}") from exc
+        if not 1 <= ssh_port <= 65535:
+            raise ValueError(f"SSH 端口必须在 1-65535 之间，收到 {ssh_port}")
+        try_ports = []
+        for candidate in (ssh_port, DD_SSH_PORT, 22):
+            if candidate not in try_ports:
+                try_ports.append(candidate)
         timeout = SSH_TIMEOUT
-    else:
-        cmd = ["ufw", "allow", f"{port}/tcp"]
-        timeout = UFW_TIMEOUT
+        last_error = None
+        for try_port in try_ports:
+            cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+                   "-p", str(try_port), f"{ssh_user}@{host}",
+                   "ufw", "allow", f"{port}/tcp"]
+            try:
+                result = _run(cmd, timeout=timeout)
+            except subprocess.TimeoutExpired:
+                last_error = RuntimeError(
+                    f"UFW 放行 {port}/tcp 超时（{timeout} 秒）")
+                logger.warning("SSH 连接 %s:%s 超时，尝试备用端口",
+                               host, try_port)
+                continue
+            except OSError as exc:
+                raise RuntimeError(
+                    f"UFW 放行 {port}/tcp 失败：无法执行命令（{exc}）") from exc
+            if result.returncode == 0:
+                return None
+            detail = (result.stderr or result.stdout or "").strip()
+            if result.returncode == 255:
+                # ssh 本身没连上（端口不对 / 主机不可达）：换下一个端口试。
+                last_error = RuntimeError(
+                    f"UFW 放行 {port}/tcp 失败：{detail[:300]}")
+                logger.warning("SSH 连接 %s:%s 失败，尝试备用端口",
+                               host, try_port)
+                continue
+            raise RuntimeError(f"UFW 放行 {port}/tcp 失败：{detail[:300]}")
+        raise last_error
+    cmd = ["ufw", "allow", f"{port}/tcp"]
+    timeout = UFW_TIMEOUT
     try:
         result = _run(cmd, timeout=timeout)
     except subprocess.TimeoutExpired as exc:

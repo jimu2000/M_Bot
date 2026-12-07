@@ -22,6 +22,7 @@ from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from oci.dd_init import DD_SSH_PORT
 from oci.boot_shrink import (
     SHRINK_SSH_PORTS,
     BootShrinkError,
@@ -924,24 +925,24 @@ class TestWaitForSshPort(unittest.TestCase):
 
         return calls, _connect
 
-    def test_default_probes_14422_first(self):
-        # DD 加固过的实例 SSH 在 14422：默认不传端口时先探 14422，通了
+    def test_default_probes_default_port_first(self):
+        # DD 加固过的实例 SSH 在默认端口：默认不传端口时先探默认端口，通了
         # 立刻返回，不再探 22（v2.35.2：以前默认只探 22，DD 实例即使
         # 正常开机也会 300 秒超时）。
-        calls, fake = self._fake_connector({14422})
+        calls, fake = self._fake_connector({DD_SSH_PORT})
         with patch("oci.boot_shrink.socket.create_connection", fake):
             self.assertTrue(wait_for_ssh_port(
                 FAKE_IP, timeout_seconds=5, interval_seconds=0.1))
-        self.assertEqual(calls, [(FAKE_IP, 14422)])
+        self.assertEqual(calls, [(FAKE_IP, DD_SSH_PORT)])
 
     def test_default_falls_back_to_22(self):
-        # 14422 不通、22 通（未加固的实例）：先探 14422 再探 22，通了
+        # 默认端口不通、22 通（未加固的实例）：先探默认端口再探 22，通了
         # 即返回。
         calls, fake = self._fake_connector({22})
         with patch("oci.boot_shrink.socket.create_connection", fake):
             self.assertTrue(wait_for_ssh_port(
                 FAKE_IP, timeout_seconds=5, interval_seconds=0.1))
-        self.assertEqual(calls, [(FAKE_IP, 14422), (FAKE_IP, 22)])
+        self.assertEqual(calls, [(FAKE_IP, DD_SSH_PORT), (FAKE_IP, 22)])
 
     def test_default_both_closed_times_out(self):
         calls, fake = self._fake_connector(set())
@@ -950,10 +951,10 @@ class TestWaitForSshPort(unittest.TestCase):
                 wait_for_ssh_port(FAKE_IP, timeout_seconds=1,
                                   interval_seconds=0.1)
         self.assertEqual(ctx.exception.stage, "verify-ssh")
-        self.assertIn("14422/22", str(ctx.exception))
-        self.assertTrue(all(port in (14422, 22)
+        self.assertIn(f"{DD_SSH_PORT}/22", str(ctx.exception))
+        self.assertTrue(all(port in (DD_SSH_PORT, 22)
                             for _host, port in calls))
-        self.assertIn((FAKE_IP, 14422), calls)
+        self.assertIn((FAKE_IP, DD_SSH_PORT), calls)
         self.assertIn((FAKE_IP, 22), calls)
 
     def test_explicit_port_only(self):
@@ -966,8 +967,8 @@ class TestWaitForSshPort(unittest.TestCase):
         self.assertEqual(calls, [(FAKE_IP, 2222)])
 
     def test_probe_order_constant(self):
-        # 探测顺序与 web/ssh.py 的 INSTANCE_SSH_PORTS 一致：先 14422 再 22。
-        self.assertEqual(SHRINK_SSH_PORTS, (14422, 22))
+        # 探测顺序与 web/ssh.py 的 INSTANCE_SSH_PORTS 一致：先默认端口再 22。
+        self.assertEqual(SHRINK_SSH_PORTS, (DD_SSH_PORT, 22))
 
 
 def _run_shrink(cli, ssh, **kwargs):
@@ -1273,8 +1274,8 @@ class TestShrinkSwapVerify(unittest.TestCase):
         # 存的端口）。
         cli = _ShrinkCli()
         ssh = FakeSSH()
-        _result, mock_port = _run_shrink(cli, ssh, ssh_port=14422)
-        mock_port.assert_called_once_with(FAKE_IP, port=14422)
+        _result, mock_port = _run_shrink(cli, ssh, ssh_port=2222)
+        mock_port.assert_called_once_with(FAKE_IP, port=2222)
         self.assertEqual(cli.attached_boot_volume_id, FAKE_BV_NEW)
         self.assertEqual(cli.instance_state, "RUNNING")
 

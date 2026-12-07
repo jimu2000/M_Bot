@@ -1509,7 +1509,8 @@ class TestCreateDefaultsApi(WebApiTestCase):
         return env
 
     def test_defaults_returns_env_values(self):
-        """环境变量里的部署值原样返回，存在的密钥文件带路径。"""
+        """环境变量里的部署值原样返回；v2.39.0：留空即不用公钥——即使
+        密钥文件存在也不返回路径，表单开机时公钥栏留空。"""
         with patch.dict(os.environ, self._env()):
             r = self.client.get("/api/create/defaults")
         self.assertEqual(r.status_code, 200)
@@ -1520,8 +1521,8 @@ class TestCreateDefaultsApi(WebApiTestCase):
         self.assertEqual(body["availability_domain"],
                          "test:AP-SINGAPORE-1-AD-1")
         self.assertEqual(body["subnet_id"], FAKE_SUBNET)
-        self.assertEqual(body["ssh_keys_file"], self._key_file)
-        self.assertTrue(body["ssh_keys_file_exists"])
+        self.assertEqual(body["ssh_keys_file"], "")
+        self.assertFalse(body["ssh_keys_file_exists"])
 
     def test_defaults_missing_ssh_key_file_empty(self):
         """密钥文件不存在时 ssh_keys_file 返回空串（不填），其余照常。"""
@@ -1552,7 +1553,7 @@ class TestCreateDefaultsApi(WebApiTestCase):
 
     def test_defaults_region_plan_override(self):
         """region_plans.json 里有该 (profile, region) 时用该区域的
-        可用域/子网（密钥文件仍按环境变量的，不随区域变）。"""
+        可用域/子网；密钥文件 v2.39.0 起不再返回（留空即不用公钥）。"""
         plans_path = os.path.join(self._tmp.name, "region_plans.json")
         with open(plans_path, "w", encoding="utf-8") as handle:
             json.dump({"DEFAULT": {"ap-singapore-1": {
@@ -1566,7 +1567,7 @@ class TestCreateDefaultsApi(WebApiTestCase):
         self.assertEqual(body["availability_domain"],
                          "plan:AP-SINGAPORE-1-AD-1")
         self.assertEqual(body["subnet_id"], "ocid1.subnet.oc1..planxxxx")
-        self.assertEqual(body["ssh_keys_file"], self._key_file)
+        self.assertEqual(body["ssh_keys_file"], "")
 
     def test_defaults_unknown_profile_400(self):
         r = self.client.get("/api/create/defaults?profile=NOPE")
@@ -1592,7 +1593,7 @@ class TestCreateDefaultsApi(WebApiTestCase):
 
     def test_defaults_other_region_env_fallback_blank(self):
         """所选账号的区域不是部署默认值所属的区域时，可用域/子网留空
-        （不把主区的配置填到别的账号），密钥文件照常返回。"""
+        （不把主区的配置填到别的账号），密钥文件 v2.39.0 起也不返回。"""
         profiles = {
             "DEFAULT": {"region": "ap-singapore-1",
                         "compartment_id": "ocid1.tenancy.oc1..testxxxx"},
@@ -1607,8 +1608,8 @@ class TestCreateDefaultsApi(WebApiTestCase):
         self.assertEqual(body["region"], "us-sanjose-1")
         self.assertEqual(body["availability_domain"], "")
         self.assertEqual(body["subnet_id"], "")
-        self.assertEqual(body["ssh_keys_file"], self._key_file)
-        self.assertTrue(body["ssh_keys_file_exists"])
+        self.assertEqual(body["ssh_keys_file"], "")
+        self.assertFalse(body["ssh_keys_file_exists"])
 
     def test_defaults_requires_login(self):
         r = self.anon.get("/api/create/defaults")
@@ -1853,7 +1854,7 @@ class TestHostsApi(WebApiTestCase):
         r = self.client.get("/api/hosts")
         self.assertEqual(r.json()["hosts"], [])
         r = self.client.post("/api/hosts", json={
-            "name": "sg-139", "host": FAKE_IP, "port": 14422,
+            "name": "sg-139", "host": FAKE_IP, "port": 16789,
             "username": "root", "auth_type": "password",
             "password": "s3cret-pw-12345", "tags": ["sg"],
             "notes": "测试主机"})

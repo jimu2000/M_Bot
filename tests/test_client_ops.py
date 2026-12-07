@@ -13,6 +13,7 @@ from unittest.mock import MagicMock, mock_open, patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from oci.dd_init import DD_SSH_PORT
 from tgbot import client_ops
 from tgbot.client_ops import (
     BOT_SERVICE,
@@ -530,7 +531,7 @@ class TestUfwAllowPort(unittest.TestCase):
         self.assertIsNone(ufw_allow_port(9527, host="203.0.113.10"))
         mock_run.assert_called_once_with(
             ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-             "-p", "14422", "root@203.0.113.10",
+             "-p", str(DD_SSH_PORT), "root@203.0.113.10",
              "ufw", "allow", "9527/tcp"],
             timeout=client_ops.SSH_TIMEOUT)
 
