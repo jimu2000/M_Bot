@@ -3,12 +3,12 @@
 
 流程（见 tgbot/boot_form.py 的 DD 开关）：
   阶段一（创建时）：user-data 是 DD 命令脚本（InstallNET.sh），实例
-    首启即重装为 Debian 13（SSH 端口 14422、root 密码为开机时生成的
-    UUID）。cloud-init 只在原系统跑一次，DD 后的新系统不会再跑它，
+    首启即重装为 Debian 13（SSH 端口为调用方选的端口，默认见
+    DD_SSH_PORT，root 密码为开机时生成的 UUID）。cloud-init 只在原系统跑一次，DD 后的新系统不会再跑它，
     所以初始化脚本不能放 user-data，必须由本模块在 DD 完成后经 SSH
     传上去执行。
-  阶段二（本模块）：等 DD 完成（14422 能用 DD 密码 SSH 登录且
-    /etc/os-release 是 Debian 13），再把初始化脚本传到实例上后台
+  阶段二（本模块）：等 DD 完成（目标端口能用 DD 密码 SSH 登录且
+    /etc/os-release 是 Debian 13；目标端口不通时回落试 22），再把初始化脚本传到实例上后台
     执行，轮询完成标记，回调通知调用方。脚本跑完后强制把密码登录
     开回来（公开版人人都要用 root 密码登录），再用密码 SSH 进去
     验证状态（密码登录可用、sshd 运行中），验证结果随 init_done
@@ -32,9 +32,13 @@ logger = logging.getLogger(__name__)
 # ==================== 配置区（放文件顶端，方便修改）====================
 # DD 目标系统与参数（与用户给的 DD 命令一致；密码由调用方传生成好的 UUID，
 # 绝不在这里写死）。DD target system and parameters.
+# DD_SSH_PORT 是公开版默认 SSH 端口（Python 侧唯一写死该数字的地方）：
+# 开机/DD 表单默认用它；dd_security.sh 的目标端口默认值与它一致。
+# 其余所有地方一律自动识别/探测，不写死端口（原则：SSH 端口是单一事实
+# 来源，改一处，全跟着变）。
 DD_OS = "debian"
 DD_VERSION = "13"
-DD_SSH_PORT = 14422
+DD_SSH_PORT = 16789
 DD_SWAP_MB = 1024
 DD_INSTALLNET_URL = ("https://raw.githubusercontent.com/leitbogioro/"
                      "Tools/master/Linux_reinstall/InstallNET.sh")
@@ -57,6 +61,43 @@ DD_INSTALLNET_SHA256 = (
 def _installnet_sha256():
     """InstallNET.sh 的预期 SHA256：只认钉死的常量，无环境变量覆盖。"""
     return DD_INSTALLNET_SHA256
+
+
+def validate_ssh_port(port):
+    """校验 SSH 端口：必须是 1-65535 的整数，否则抛 ValueError。
+
+    表单/调用方传进来的端口（字符串或整数）都先过这里；DD 与连机
+    只用校验过的端口拼命令/连 SSH，不直接用原始输入。
+    """
+    if isinstance(port, bool):
+        raise ValueError(f"SSH 端口无效：{port!r}")
+    try:
+        value = int(str(port).strip())
+    except (TypeError, ValueError):
+        raise ValueError(f"SSH 端口无效：{port!r}") from None
+    if value < 1 or value > 65535:
+        raise ValueError(f"SSH 端口超出范围 1-65535：{port!r}")
+    return value
+
+
+def normalize_ssh_port(port):
+    """归一化 SSH 端口：空值（None/空串）返回默认端口 DD_SSH_PORT，
+    否则走 validate_ssh_port() 校验后返回。表单留空即默认端口。"""
+    if port is None or (isinstance(port, str) and not port.strip()):
+        return DD_SSH_PORT
+    return validate_ssh_port(port)
+
+
+def _ssh_ports_to_try(port):
+    """连机/等待时要试的端口顺序：首选给定端口，再回落 22。
+
+    给定端口本身就是 22 时只试 22，不重复。调用方不知道端口时
+    传 DD_SSH_PORT，得到默认顺序（默认端口 → 22）。
+    """
+    port = validate_ssh_port(port)
+    if port == 22:
+        return (22,)
+    return (port, 22)
 
 
 class HostKeyChangedError(ValueError):
@@ -203,11 +244,11 @@ SSH_CONNECT_TIMEOUT = 15
 # =====================================================================
 
 
-def build_dd_script(root_password):
+def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
     """生成 DD 命令脚本（user-data 首启脚本）。
 
     与用户给的命令一致：下载 InstallNET.sh，重装 Debian 13，
-    SSH 端口 14422，swap 1024MB，root 密码用调用方生成的 UUID。
+    SSH 端口为调用方选的端口（默认 DD_SSH_PORT），swap 1024MB，root 密码用调用方生成的 UUID。
     另外在最后无条件 sleep 5 再 reboot：InstallNET.sh 上游结尾
     只打印 "Input 'reboot' ..." 就 exit 1，不会自动重启（上游把
     sleep 5 && reboot 注释掉了），不加这句 DD 会一直等不到新系统
@@ -235,6 +276,7 @@ def build_dd_script(root_password):
         以这里的 _DD_PASSWORD_FORBIDDEN 为准。
     """
     validate_dd_password(root_password)
+    ssh_port = normalize_ssh_port(ssh_port)
     expected_hash = _installnet_sha256()
     quoted_password = shlex.quote(root_password)
     return (
@@ -247,7 +289,7 @@ def build_dd_script(root_password):
         "sleep 5; reboot; exit 1; fi\n"
         "chmod a+x InstallNET.sh\n"
         f"bash InstallNET.sh -{DD_OS} {DD_VERSION}"
-        f' -port "{DD_SSH_PORT}" -pwd {quoted_password}'
+        f' -port "{ssh_port}" -pwd {quoted_password}'
         f' -swap "{DD_SWAP_MB}"; sleep 5; reboot\n'
     )
 
@@ -495,10 +537,12 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
                 sleep=time.sleep, stop_event=None,
                 host_key_store=None, on_host_key_mismatch=None,
                 expected_fingerprint=None):
-    """等 DD 完成：14422 能用 DD 密码 SSH 登录且系统是 Debian 13。
+    """等 DD 完成：目标端口能用 DD 密码 SSH 登录且系统是 Debian 13。
 
-    返回 True（DD 完成）或 False（超时/被取消）。期间不抛异常，
-    连接失败都按“还没好”处理继续轮询。
+    每轮按（目标端口 → 22）顺序试：目标端口是 DD 时 InstallNET 与
+    加固脚本设的端口；回落 22 是兜底（DD 还没改端口、或端口被改回
+    默认时仍能等到）。返回 True（DD 完成）或 False（超时/被取消）。
+    期间不抛异常，连接失败都按“还没好”处理继续轮询。
     host_key_store 传了则每次连接都钉住/比对 host key 指纹：指纹变了
     立即停轮询（可能中间人），调 on_host_key_mismatch(public_ip) 告警
     后返回 False（不等超时）。
@@ -506,31 +550,33 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
     的首次钉住，见 run_dd_init）。
     """
     store = host_key_store if host_key_store is not None else {}
+    ports = _ssh_ports_to_try(port)
     deadline = time.monotonic() + timeout
     while True:
         if stop_event is not None and stop_event.is_set():
             return False
-        try:
-            client = _ssh_connect(public_ip, port, password,
-                                  host_key_store=store,
-                                  expected_fingerprint=expected_fingerprint)
+        for try_port in ports:
             try:
-                if _is_debian13(client):
-                    return True
-            finally:
-                client.close()
-        except HostKeyChangedError as exc:
-            logger.warning("DD 等待中止：主机 %s host key 指纹变化：%s",
-                           public_ip, exc)
-            if on_host_key_mismatch is not None:
+                client = _ssh_connect(public_ip, try_port, password,
+                                      host_key_store=store,
+                                      expected_fingerprint=expected_fingerprint)
                 try:
-                    on_host_key_mismatch(public_ip)
-                except Exception:  # noqa: BLE001 - 告警回调失败不拖垮流程
-                    pass
-            return False
-        except Exception as exc:  # noqa: BLE001 - 连不上就是还没好
-            logger.debug("DD 等待中 SSH 未通 %s:%s：%s",
-                         public_ip, port, exc)
+                    if _is_debian13(client):
+                        return True
+                finally:
+                    client.close()
+            except HostKeyChangedError as exc:
+                logger.warning("DD 等待中止：主机 %s host key 指纹变化：%s",
+                               public_ip, exc)
+                if on_host_key_mismatch is not None:
+                    try:
+                        on_host_key_mismatch(public_ip)
+                    except Exception:  # noqa: BLE001 - 告警回调失败不拖垮流程
+                        pass
+                return False
+            except Exception as exc:  # noqa: BLE001 - 连不上就是还没好
+                logger.debug("DD 等待中 SSH 未通 %s:%s：%s",
+                             public_ip, try_port, exc)
         if time.monotonic() >= deadline:
             return False
         sleep(poll_interval)
@@ -547,9 +593,12 @@ def run_init_script(public_ip, password, script_content,
     返回 (ok, exit_code, log_tail)：ok 为 True 表示脚本跑完且退出码
     为 0；exit_code 为 None 表示超时/被取消。脚本以 nohup 后台跑，
     日志写 INIT_LOG_PATH，跑完写 INIT_DONE_PATH（内容为退出码）。
+    初始化脚本收到端口当第 1 个参数（$1）：dd_security.sh 用它当
+    目标端口（不传时脚本自己默认）；用户自己的脚本忽略 $1 即可。
     expected_fingerprint：预期 host key 指纹（见 run_dd_init），传了
     只接受该指纹。
     """
+    port = validate_ssh_port(port)
     paramiko = _load_paramiko()
     client = _ssh_connect(public_ip, port, password,
                         host_key_store=host_key_store,
@@ -569,7 +618,7 @@ def run_init_script(public_ip, password, script_content,
         # （PermitRootLogin yes + PasswordAuthentication yes，reload
         # sshd），退出码仍取用户脚本的，失败上报不受影响。
         inner = (
-            f"bash {INIT_SCRIPT_PATH} > {INIT_LOG_PATH} 2>&1; "
+            f"bash {INIT_SCRIPT_PATH} {port} > {INIT_LOG_PATH} 2>&1; "
             "CODE=$?; "
             "printf \"PermitRootLogin yes\\nPasswordAuthentication yes\\n\" "
             f"> {ROOT_LOGIN_CONF}; "

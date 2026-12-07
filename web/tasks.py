@@ -22,8 +22,10 @@ import json
 import logging
 import os
 import re
+import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from datetime import datetime
 
 from oci.boot_swap import BootSwapError, swap_boot_volume
@@ -57,7 +59,8 @@ except ImportError:  # pragma: no cover - 后端模块未就绪时的占位分�
     shrink_boot_volume = None
 from oci.client import OCIClient, QuotaExceededError
 from oci.images import resolve_region_image_id
-from oci.dd_init import DD_SSH_PORT, start_dd_init, validate_ssh_public_key
+from oci.dd_init import (DD_SSH_PORT, normalize_ssh_port, start_dd_init,
+                        validate_ssh_public_key)
 from oci.grabber import GrabCancelledError, Grabber
 from oci.network import get_public_ip, wait_for_public_ip
 from tgbot import config as bot_config
@@ -67,7 +70,8 @@ from tgbot.billing import FREE_SHAPES
 from tgbot.cpu_policy import (combined_boot_keys, get_guard_public_key,
                               get_allowed_cpu_models, make_cpu_check_hook)
 from tgbot.handlers_client import run_remote_command
-from tgbot.instance_credentials import (resolve_root_password,
+from tgbot.instance_credentials import (get_ssh_port,
+                                       resolve_root_password,
                                        save_credential,
                                        update_credential_ip)
 from tgbot.os_version import delete_os_version
@@ -428,7 +432,7 @@ TASKS = TaskRegistry()
 # ---------------- 抢机任务 ----------------
 
 def _dd_security_payload(user_init_script, ssh_keys_file,
-                         install_security=True):
+                         install_security=True, ssh_public_keys=None):
     """DD 后安全加固的传文件清单 + 合并后的初始化脚本。
 
     DD 开时，DD 完成后除了跑用户自己的初始化脚本，还要自动跑安全
@@ -441,9 +445,13 @@ def _dd_security_payload(user_init_script, ssh_keys_file,
     install_security=False 时（v2.35.0 开关）不传加固文件、不跑
     dd_security.sh，只跑用户自己的初始化脚本；SSH 公钥照常补回
     （DD 会清空 authorized_keys，补公钥是恢复登录能力，不是加固）。
+    ssh_public_keys：粘贴 / 生成的公钥内容列表（v2.39.0），与文件
+    里的 keys、guard 公钥合并去重后 DD 后补回；每条都用
+    validate_ssh_public_key 严格校验，非法行跳过（提交时路由已
+    校验过，这里是 DD 路径上的第二道关，不阻断 DD）。
     返回 (files, combined_script, ssh_keys)：files 是 upload_files
     要的列表；combined_script 是 DD 初始化脚本；ssh_keys 是要补回
-    authorized_keys 的公钥列表（用户 keys + guard 公钥）。
+    authorized_keys 的公钥列表（内容公钥 + 用户 keys 文件 + guard 公钥）。
     """
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     scripts_dir = os.path.join(repo_root, "scripts")
@@ -492,6 +500,14 @@ def _dd_security_payload(user_init_script, ssh_keys_file,
                         keys.append(line)
         except OSError:
             pass
+    # 粘贴 / 生成的公钥内容（v2.39.0）：逐条严格校验后并入，与文件
+    # 里的 keys、guard 公钥合并去重；无内容时这段不产生任何 key，
+    # 原有文件流程一字不动。
+    for raw in (ssh_public_keys or []):
+        try:
+            keys.append(validate_ssh_public_key(raw))
+        except ValueError:
+            continue
     keys = [k for k in dict.fromkeys(k for k in keys if k and k.strip())]
     # Combined init script: security hardening first, then the user's own
     # script (if any). 合并后的初始化脚本：先跑安全加固，再跑用户自己的脚本。
@@ -592,6 +608,60 @@ def _resolve_grab_image_id(cli, compartment_id, image_id):
                                    fallback_image_id=table_id)
 
 
+def _effective_ssh_port(params):
+    """开机/DD 的有效 SSH 端口：DD 开时用表单选的端口（默认 DD_SSH_PORT），
+    DD 关时实例留在 OCI 默认 22。非法值回落到默认值，不阻断开机。
+    该端口会记进实例凭据（连机时优先试它，再回落 22）。"""
+    if not params.get("dd"):
+        return 22
+    try:
+        return normalize_ssh_port(params.get("ssh_port"))
+    except ValueError:
+        return DD_SSH_PORT
+
+
+def sync_ssh_port_firewall_for_dd(cli, instance_id, new_port,
+                                  old_port=None, log=None):
+    """DD 前后同步 OCI 防火墙的 SSH 端口（v2.39.0）。
+
+    SSH 端口是单一事实来源，改一处，全跟着变——OCI 安全列表 / NSG
+    也要跟着变。调用两次：DD 开始前（old_port=None，只加新端口
+    不清理，新端口须在 DD 完成、初始化 SSH 连进来之前生效）；DD
+    完成 dd_done 后（old_port=DD 前的旧端口，清理旧规则、只留当前
+    端口，避免越开越多）。先判全放通（模块内已有，全放通时跳过）、
+    权限不足只返回 warning；任何一步失败都不抛异常、不阻断 DD。
+    log 非空时把一行结果写进去（调用方的任务日志）。返回 sync 的
+    结果 dict；cli 或实例缺失、同步异常时返回 None。
+    """
+    if cli is None or not instance_id:
+        return None
+    try:
+        # 懒导入：测试可 patch oci.ssh_firewall.sync_ssh_port_firewall。
+        from oci.ssh_firewall import sync_ssh_port_firewall  # noqa: PLC0415
+        result = sync_ssh_port_firewall(
+            cli, instance_id=instance_id, new_port=new_port,
+            old_port=old_port, region=getattr(cli, "region", None))
+    except Exception as exc:  # noqa: BLE001 - 防火墙同步绝不阻断 DD
+        logger.warning("OCI 防火墙同步异常：%s", exc)
+        return None
+    status = result.get("status")
+    removed = result.get("removed_old") or 0
+    skipped = result.get("skipped_all_open") or []
+    line = (f"OCI 防火墙 SSH 端口同步：目标 {new_port}，状态 {status}，"
+            f"清理旧规则 {removed} 条")
+    if skipped:
+        line += f"，{len(skipped)} 层已全放通、跳过"
+    if result.get("warning"):
+        line += f"；{result['warning']}"
+    logger.info("%s", line)
+    if log is not None:
+        try:
+            log(line)
+        except Exception:  # noqa: BLE001 - 日志失败不影响同步结果
+            pass
+    return result
+
+
 def _notify_grab_success(registry, task_id, cli, params, result, notify):
     """抢机成功后的双通道推送（与机器人端 _notify_boot_success 同逻辑）。
 
@@ -609,6 +679,15 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                 notify.get("token"), notify.get("chat_id"),
                 on_ip=lambda ip: update_credential_ip(
                     result.instance_id, ip))
+        # DD 前的旧 SSH 端口（凭据库里记的；新实例没有记录时 DD 前是
+        # 22）：DD 完成后再调防火墙同步清理旧端口规则时用。注意：下面
+        # 的 save_credential 会把端口写成新端口，须先记下来。
+        previous_ssh_port = None
+        if result.instance_id:
+            try:
+                previous_ssh_port = get_ssh_port(result.instance_id)
+            except Exception:  # noqa: BLE001 - 读不到就当新实例处理
+                previous_ssh_port = None
         # 开机成功先把 root 密码按实例存进凭据库（之后 SSH、DD 后登录、
         # DD 后追加 SSH 公钥都靠它；用通知里那份密码，不另生成）。
         # 存失败只记任务日志，不拖垮通知。
@@ -617,7 +696,8 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                 save_credential(
                     result.instance_id, notify["root_password"],
                     ip=public_ip,
-                    instance_name=params.get("display_name"))
+                    instance_name=params.get("display_name"),
+                    ssh_port=_effective_ssh_port(params))
             except Exception as exc:  # noqa: BLE001 - 存失败不拖垮通知
                 registry.append_log(task_id, f"root 密码保存失败：{exc}")
         shape = params.get("shape") or ""
@@ -644,7 +724,8 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
             # DD 登录直接读库，不靠通知回传。
             root_password=None,
             region_code=notify.get("region_code"),
-            ssh_key_set=bool(params.get("ssh_keys_file")),
+            ssh_key_set=bool(params.get("ssh_keys_file")
+                             or params.get("ssh_public_key")),
             cpu_unverified=notify.get("cpu_unverified", False),
             cpu_model=getattr(result, "cpu_model", None))
         if outcome.get("errors"):
@@ -682,13 +763,24 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
             # install_security=False（v2.35.0 开关）时只跑用户自己的脚本。
             dd_files, dd_script, dd_keys = _dd_security_payload(
                 params.get("init_script"), params.get("ssh_keys_file"),
-                install_security=params.get("install_security", True))
+                install_security=params.get("install_security", True),
+                ssh_public_keys=(
+                    [params.get("ssh_public_key")]
+                    if params.get("ssh_public_key") else []))
 
             def _on_event(event_type, message, _name=name, _ip=public_ip):
                 if event_type == "dd_done":
                     # DD 换了系统：清掉缓存的系统版本，下次打开详情时重新检测。
                     # DD changed the OS: drop the cached OS version so the next detail open re-detects it.
                     delete_os_version(result.instance_id)
+                    # DD 完成、新端口已确认可用：清理旧端口的防火墙规则，
+                    # 只留当前端口（新实例 DD 前是 22；重装则用凭据库里
+                    # 之前记的端口）。
+                    sync_ssh_port_firewall_for_dd(
+                        cli, result.instance_id,
+                        _effective_ssh_port(params),
+                        old_port=(previous_ssh_port or 22),
+                        log=lambda m: registry.append_log(task_id, m))
                     # dd_done 的 message 已含“有/无初始化脚本”的说明，直接发。
                     notify_dual(token, chat_id, "🔄 DD 完成", message)
                 elif event_type == "init_done":
@@ -701,9 +793,15 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                                 f"实例 {_name}（{_ip}）{message}")
                 registry.append_log(task_id, message)
 
+            # DD 开始前先放行新端口（只加不清理）：DD 完成后初始化要经
+            # 新端口 SSH，规则须在那之前生效；旧端口规则等 DD 完成
+            # （dd_done）确认新端口可用后再清理。
+            sync_ssh_port_firewall_for_dd(
+                cli, result.instance_id, _effective_ssh_port(params),
+                log=lambda m: registry.append_log(task_id, m))
             start_dd_init(public_ip, _dd_password,
                           dd_script, instance_name=name,
-                          port=DD_SSH_PORT, on_event=_on_event,
+                          port=_effective_ssh_port(params), on_event=_on_event,
                           ssh_keys=dd_keys, files=dd_files)
             registry.append_log(task_id, f"已起 DD 初始化任务：{name}（{public_ip}）")
         elif params.get("dd"):
@@ -754,6 +852,37 @@ def _oci_error_code(exc):
     raw = getattr(exc, "raw_output", "") or ""
     match = re.search(r'"code"\s*:\s*"([^"]+)"', raw)
     return match.group(1) if match else None
+
+
+@contextmanager
+def _pasted_ssh_keys_file(ssh_public_key):
+    """粘贴 / 生成的公钥内容写进本次任务的临时 .pub 文件（v2.39.0）。
+
+    生命周期：只在 Grabber 启动读 keys 期间存在——combined_boot_keys
+    读完、Grabber 拿到路径后，退出上下文立即删除（0o600，系统临时
+    目录），绝不留在面板服务器上。内容已由路由层
+    validate_ssh_public_key 校验过，这里再严校验一次（计划/恢复等
+    内部调用不走路由时也拦得住）；非法时抛 ValueError，任务直接失
+    败，不静默回落到文件或无钥匙。无内容时 yield None，调用方沿用
+    原来的 ssh_keys_file。
+    """
+    pasted = (ssh_public_key or "").strip()
+    if not pasted:
+        yield None
+        return
+    validated = validate_ssh_public_key(pasted)
+    fd, temp_path = tempfile.mkstemp(prefix="mbot-pasted-keys-",
+                                     suffix=".pub")
+    try:
+        os.chmod(temp_path, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(validated + "\n")
+        yield temp_path
+    finally:
+        try:
+            os.unlink(temp_path)
+        except OSError:
+            pass
 
 
 def _run_grabber(registry, task_id, cli, compartment_id, params,
@@ -830,8 +959,16 @@ def _run_grabber(registry, task_id, cli, compartment_id, params,
 
     filtering = bool(params.get("target_cpu"))
     try:
-        with combined_boot_keys(params.get("ssh_keys_file"),
-                                include_guard=filtering) as boot_keys:
+        # 粘贴 / 生成的公钥内容优先于文件路径（v2.39.0）：有内容时先
+        # 写进本次任务的临时 .pub 文件（_pasted_ssh_keys_file，
+        # Grabber 读完即删），再把该路径交给 combined_boot_keys；
+        # 无内容时沿用原来的 ssh_keys_file；两者都空就是不用公钥，
+        # Grabber 不传 --ssh-authorized-keys-file（只靠 root 密码）。
+        with _pasted_ssh_keys_file(
+                params.get("ssh_public_key")) as pasted_keys_file, \
+                combined_boot_keys(
+                    pasted_keys_file or params.get("ssh_keys_file"),
+                    include_guard=filtering) as boot_keys:
             if filtering and not boot_keys.guard_included:
                 on_event("cpu_filter_unavailable",
                          "未配置 guard 密钥，CPU 筛选未生效，抢到即留。")
@@ -928,7 +1065,10 @@ def start_grab_task(registry, cli, compartment_id, params,
     """注册抢机任务并开 daemon 线程跑 Grabber，返回任务 ID。
 
     params 需含：availability_domain / shape / image_id / subnet_id /
-    display_name / ssh_keys_file；可选：target_cpu / ocpus / memory_gb /
+    display_name / ssh_keys_file；可选：ssh_public_key（粘贴 / 生成
+    的公钥内容，v2.39.0，非空时优先于 ssh_keys_file，写进本次任务
+    的临时 .pub 文件供 Grabber 用，读完即删；两者都空就是不用公钥，
+    后端不回退到部署配置）/ target_cpu / ocpus / memory_gb /
     boot_volume_size_gbs / assign_public_ip / assign_ipv6 / min_delay /
     max_delay / user_data（缺了就用 Grabber 的默认值；ocpus / memory_gb /
     min_delay / max_delay 为 0 时按未填处理）。
@@ -1281,7 +1421,8 @@ def _run_bootshrink(registry, task_id, cli, compartment_id, instance_id,
     helper_instance_id, target_size_gb, delete_old_volume,
     delete_backup, expected_public_ip, ssh_port}。delete_backup=True 时后端只
     在开机验证通过后才删备份（验证没通过不删，备份是安全网）。
-    ssh_port：第 ⑤ 步 SSH 探测端口（可选；不传时后端按 14422→22 顺序探测）。
+    ssh_port：第 ⑤ 步 SSH 探测端口（可选；不传时后端按默认端口 → 22 顺序探测，
+    默认端口见 oci.dd_init.DD_SSH_PORT；实例记了端口时优先用记的端口）。
     线程里任何异常都要落到任务状态，不能静默消失。
     """
     registry.set_status(task_id, "running")

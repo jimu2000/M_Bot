@@ -5,15 +5,15 @@
 # 由 M_Bot 的 DD 初始化任务传到实例上执行（见 oci/dd_init.py 的 files
 # 参数：流量看门狗、安全守护脚本、自动升级脚本、Bark 配置先传上去，
 # 再跑本脚本）。本脚本只做“装包 + 写配置 + 起服务 + 配 cron”，
-# 改 SSH 端口为 14422（用户 2026-12-05 定）、不关密码登录（DD 初始化
+# 改 SSH 端口为配置区的目标端口、不关密码登录（DD 初始化
 # 本身走密码 SSH，关了会断）。
 #
-# 内容（按用户 2026-11-28 定，2026-12-05 改 SSH 端口为 14422）：
+# 内容（按用户 2026-11-28 定，改 SSH 端口为配置区的目标端口）：
 #   - BBR + TCP 优化：TCP 缓冲调大到 64MB，有 tcp_bbr 模块时切 BBR + fq
 #     （与 install.sh 的 setup_bbr() 同款逻辑，另参考 bufanche tcp-tune.sh
 #     的 tcp_notsent_lowat / tcp_mtu_probing / tcp_slow_start_after_idle 三项）。
-#   - 改 SSH 端口为 14422（用户 2026-12-05 定）：写 drop-in 文件、重启 sshd，
-#     之后 fail2ban 与流量看门狗都跟这个端口。
+#   - 改 SSH 端口为配置区的目标端口：写 drop-in 文件、重启 sshd，
+#     之后 fail2ban 与流量看门狗都跟这个端口（自动识别，不写死）。
 #   - UFW 防火墙（用户 2026-12-06 定）：装 UFW、放行 SSH 端口（自动识别，
 #     跟随系统实际端口，不写死）+ 80/443，启用。LXC 上 UFW 可能启用不了，
 #     失败只警告不退出。没装 UFW 的机器等于没加固，所以加固脚本必须装它。
@@ -26,6 +26,22 @@
 set -e
 exec > >(tee -a /var/log/dd-security.log) 2>&1
 echo "===== DD 安全加固开始 $(date '+%F %T') ====="
+
+# ---------- 配置区（文件顶端，方便修改） ----------
+# 目标 SSH 端口：本脚本唯一写死端口数字的地方。
+# DD 时由调用方把用户选的端口当第 1 个参数传进来（$1）；不传时用下行的默认值。
+# 手动跑时也可用环境变量 SSH_TARGET_PORT 覆盖。改端口的函数只读这个
+# 变量，不把数字写在函数体里；其余所有地方（UFW、fail2ban、看门狗、
+# 结尾总结）一律用下面的 detect_ssh_port() 识别系统实际监听的端口。
+# 原则：SSH 端口是单一事实来源，改一处，全跟着变。
+SSH_TARGET_PORT="${1:-${SSH_TARGET_PORT:-16789}}"
+case "$SSH_TARGET_PORT" in
+    ''|*[!0-9]*)
+        echo "错误：目标 SSH 端口不是有效数字：$SSH_TARGET_PORT"; exit 1 ;;
+esac
+if [ "$SSH_TARGET_PORT" -lt 1 ] || [ "$SSH_TARGET_PORT" -gt 65535 ]; then
+    echo "错误：目标 SSH 端口超出范围 1-65535：$SSH_TARGET_PORT"; exit 1
+fi
 
 # ---------- 发行版门禁（L2） ----------
 # 本脚本只支持 apt 系（Debian/Ubuntu）：包名、apt 配置路径、systemd
@@ -49,34 +65,35 @@ check_distro_gate() {
 }
 check_distro_gate || exit 1
 
-# ---------- 改 SSH 端口为 14422（用户 2026-12-05 定） ----------
-# 把 SSH 端口改成 14422（舰队统一端口）：写 drop-in 文件、校验、重启 sshd。
-# 注意：sshd 重启不杀已有连接，但之后新连接须走 14422；DD 初始化任务
-# 跑完本脚本后，须用 14422 连实例。
-set_ssh_port_14422() {
+# ---------- 改 SSH 端口为目标端口 ----------
+# 把 SSH 端口改成配置区的目标端口（见 SSH_TARGET_PORT）：写 drop-in 文件、
+# 校验、重启 sshd。函数体里不写死端口数字，只读配置变量。
+# 注意：sshd 重启不杀已有连接，但之后新连接须走目标端口；DD 初始化任务
+# 跑完本脚本后，须用目标端口连实例。
+set_ssh_port() {
     local conf="/etc/ssh/sshd_config.d/00-mbot-port.conf"
     mkdir -p /etc/ssh/sshd_config.d
-    printf 'Port 14422\n' > "$conf"
+    printf 'Port %s\n' "$SSH_TARGET_PORT" > "$conf"
     chmod 644 "$conf"
     sshd -t || { echo "错误：sshd 配置校验失败，退出。"; return 1; }
     if systemctl restart sshd 2>/dev/null || systemctl restart ssh 2>/dev/null; then
-        echo "sshd 已重启，SSH 端口改为 14422"
+        echo "sshd 已重启，SSH 端口改为 $SSH_TARGET_PORT"
     else
         echo "错误：sshd 重启失败，退出。"
         return 1
     fi
     # 等端口起来（最多 10 秒）
     for _ in 1 2 3 4 5 6 7 8 9 10; do
-        if ss -tln 2>/dev/null | grep -q ':14422 '; then
-            echo "确认 sshd 已在 14422 监听"
+        if ss -tln 2>/dev/null | grep -q ":${SSH_TARGET_PORT} "; then
+            echo "确认 sshd 已在 $SSH_TARGET_PORT 监听"
             return 0
         fi
         sleep 1
     done
-    echo "错误：14422 端口未监听，退出。"
+    echo "错误：$SSH_TARGET_PORT 端口未监听，退出。"
     return 1
 }
-set_ssh_port_14422 || exit 1
+set_ssh_port || exit 1
 
 # ---------- SSH 端口自动识别 ----------
 # SSH port auto-detection: the actual sshd listening port wins, then

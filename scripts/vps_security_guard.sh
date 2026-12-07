@@ -4,12 +4,15 @@
 #   vps_security_guard.sh            常规检查（CPU/挖矿连接/持久化），供 cron 每 10 分钟调用
 #   vps_security_guard.sh --test     发送一条测试报警
 #   vps_security_guard.sh --rkhunter 跑 rkhunter 检查并报警（供 cron 每周调用）
+#   vps_security_guard.sh --sync-ssh-port  只跑 SSH 端口同步（UFW + fail2ban 跟随当前端口）
 # 报警走加密 Bark 推送（AES-256-CBC，每次随机 IV）。
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-STATE_DIR="/root/.security_guard"
-BASELINE_DIR="/root/.security_baseline"
-ENC_KEY_FILE="/root/.bark_enc_key"
+# 路径可用环境变量覆盖（仅供测试隔离；生产默认值不变）。
+STATE_DIR="${SECURITY_GUARD_STATE_DIR:-/root/.security_guard}"
+BASELINE_DIR="${SECURITY_GUARD_BASELINE_DIR:-/root/.security_baseline}"
+ENC_KEY_FILE="${SECURITY_GUARD_BARK_KEY_FILE:-/root/.bark_enc_key}"
+JAIL_LOCAL="${SECURITY_GUARD_JAIL_LOCAL:-/etc/fail2ban/jail.local}"
 HOST_ID="$(hostname 2>/dev/null || echo unknown)"
 HOST_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 [ -z "$HOST_IP" ] && HOST_IP="?"
@@ -76,6 +79,124 @@ mark_alerted() { touch "$STATE_DIR/$1"; }
 clear_alerted() { rm -f "$STATE_DIR/$1"; }
 
 log() { echo "$(date '+%F %T') $*"; }
+
+# ---------- SSH 端口自动识别 + 持续同步（v2.39.0） ----------
+# 原则：SSH 端口是单一事实来源，改一处，全跟着变；本函数每次运行
+# 都重新识别，端口任何时候变了，下次运行（10 分钟内）自动跟上。
+# detect_ssh_port() 照搬 dd_security.sh 的同名函数：ss 监听端口
+# 优先，其次 sshd -T，再读配置文件，最后默认 22。
+detect_ssh_port() {
+    local port=""
+    # 1. Actual listening port. 实际监听端口。
+    # 不用 grep -P（PCRE 只在 GNU grep 上有，BusyBox/Alpine 等没有；且
+    # Debian/Ubuntu 之外的 systemd 发行版未必装 GNU grep）：awk 切分
+    # 第 4 列（Local Address:Port）的最后一段，IPv4/IPv6 通用。
+    port=$(ss -tlnp 2>/dev/null | awk '/sshd/ {n=split($4, a, ":"); if (n>0) {print a[n]; exit}}' || true)
+    case "$port" in ''|*[!0-9]*) port="" ;; esac
+    if [ -n "$port" ]; then echo "$port"; return; fi
+    # 2. sshd -T (authoritative over the raw file). sshd -T（比直接读文件准）。
+    port=$(sshd -T 2>/dev/null | grep -i '^port ' | head -n1 | awk '{print $2}' || true)
+    if [ -n "$port" ]; then echo "$port"; return; fi
+    # 3. Raw sshd_config + drop-ins. 直接读 sshd_config 与 drop-in。
+    # Debian/Ubuntu 的主配置顶部 Include sshd_config.d/*.conf，先出现
+    # 的 Port 生效，所以 drop-in 优先；主文件常把 Port 注释掉，只读它
+    # 会漏。glob 无匹配时按字面传给 grep，报错已重定向，不影响。
+    port=$(grep -hiE '^[[:space:]]*Port[[:space:]]' /etc/ssh/sshd_config.d/*.conf /etc/ssh/sshd_config 2>/dev/null | head -n1 | awk '{print $2}' || true)
+    if [ -n "$port" ]; then echo "$port"; return; fi
+    echo "22"
+}
+
+# 读 jail.local 里 [sshd] 节的 port；文件不存在或无该行时返回空。
+_jail_sshd_port() {
+    [ -f "$JAIL_LOCAL" ] || return 1
+    awk '/^\[/ { in_sshd = ($0 == "[sshd]") } in_sshd && $1 == "port" { print $3; exit }' "$JAIL_LOCAL" 2>/dev/null
+}
+
+# SSH 端口持续同步：每次常规检查开头都跑一次（cron 每 10 分钟），
+# 也可单独跑 vps_security_guard.sh --sync-ssh-port。
+#   - UFW：当前端口没放行就 ufw allow；状态文件 $STATE_DIR/ssh_port
+#     记上次同步的端口，上次端口与当前不同、且旧规则还在，就删掉旧
+#     端口的 allow 规则（只删状态文件里记的上次端口，绝不删用户自己
+#     加的其他规则；首次运行无状态文件时只加不删）。
+#   - fail2ban：jail.local 里 [sshd] 的 port 与当前不同就改写并
+#     fail2ban-client reload（只在变了时 reload）。
+#   - 端口变化时用 bark_enc + should_alert/mark_alerted 发一次 Bark
+#     通知（冷却复用现有机制，变了才报一次，不每 10 分钟刷屏）。
+#   - 全部命令先判存在（ufw/fail2ban 未装、jail.local 不存在、LXC
+#     等情况跳过不报错）；同步失败只记日志，绝不让整个 guard 退出
+#     （函数恒返回 0，调用处再加 || log 兜底）。
+sync_ssh_port() {
+    local current_port="" last_port="" jail_port="" changed=0
+    current_port=$(detect_ssh_port 2>/dev/null || echo "")
+    case "$current_port" in ''|*[!0-9]*)
+        log "SSH 端口同步：无法识别当前 SSH 端口，跳过"
+        return 0
+        ;;
+    esac
+
+    # ---- UFW ----
+    if command -v ufw >/dev/null 2>&1; then
+        if ufw status 2>/dev/null | grep -qE "^${current_port}/tcp[[:space:]]+ALLOW"; then
+            : # 当前端口已放行
+        elif ufw allow "$current_port"/tcp >/dev/null 2>&1; then
+            log "SSH 端口同步：UFW 已放行 $current_port/tcp"
+            changed=1
+        else
+            log "SSH 端口同步：UFW 放行 $current_port/tcp 失败（可能为 LXC 容器），跳过"
+        fi
+        last_port=$(cat "$STATE_DIR/ssh_port" 2>/dev/null || echo "")
+        case "$last_port" in ''|*[!0-9]*) last_port="" ;; esac
+        if [ -n "$last_port" ] && [ "$last_port" != "$current_port" ]; then
+            if ufw status 2>/dev/null | grep -qE "^${last_port}/tcp[[:space:]]+ALLOW"; then
+                if ufw --force delete allow "$last_port"/tcp >/dev/null 2>&1; then
+                    log "SSH 端口同步：UFW 已删除旧端口 $last_port/tcp 放行规则"
+                    changed=1
+                else
+                    log "SSH 端口同步：UFW 删除旧端口 $last_port/tcp 失败"
+                fi
+            fi
+        fi
+        # 状态文件只在 UFW 同步跑过时更新：记的是“已与 UFW 同步过的端口”。
+        printf '%s\n' "$current_port" > "$STATE_DIR/ssh_port" 2>/dev/null || true
+    else
+        log "SSH 端口同步：ufw 未安装，跳过 UFW 同步"
+    fi
+
+    # ---- fail2ban ----
+    if command -v fail2ban-client >/dev/null 2>&1 && [ -f "$JAIL_LOCAL" ]; then
+        jail_port=$(_jail_sshd_port || true)
+        if [ -n "$jail_port" ] && [ "$jail_port" != "$current_port" ]; then
+            if awk -v port="$current_port" '
+                    /^\[/ { in_sshd = ($0 == "[sshd]") }
+                    in_sshd && $1 == "port" { $0 = "port = " port; in_sshd = 0 }
+                    { print }
+                ' "$JAIL_LOCAL" > "$JAIL_LOCAL.tmp" 2>/dev/null \
+                && mv "$JAIL_LOCAL.tmp" "$JAIL_LOCAL" 2>/dev/null; then
+                if fail2ban-client reload >/dev/null 2>&1; then
+                    log "SSH 端口同步：fail2ban [sshd] port 已由 $jail_port 改为 $current_port 并 reload"
+                    changed=1
+                else
+                    log "SSH 端口同步：fail2ban reload 失败（$JAIL_LOCAL 已改为 $current_port）"
+                fi
+            else
+                rm -f "$JAIL_LOCAL.tmp" 2>/dev/null
+                log "SSH 端口同步：改写 $JAIL_LOCAL 失败"
+            fi
+        fi
+    else
+        log "SSH 端口同步：fail2ban 未安装或 $JAIL_LOCAL 不存在，跳过 fail2ban 同步"
+    fi
+
+    # ---- 端口变化通知（只报一次，冷却复用 should_alert） ----
+    if [ "$changed" = "1" ]; then
+        if should_alert "ssh_port_alerted" 86400; then
+            bark_enc "SSH 端口已变化，防护已自动跟上" "主机 $HOST_ID ($HOST_IP)：SSH 端口变为 $current_port，UFW 与 fail2ban 已自动同步。" "minuet"
+            mark_alerted "ssh_port_alerted"
+        fi
+        log "SSH 端口同步：端口变化已同步（当前端口 $current_port）"
+    fi
+    return 0
+}
 
 # ---------- 检查 1：CPU / 进程异常（防挖矿） ----------
 # 白名单判定：守护进程名精确匹配；内核线程用锚定正则（必须带 /数字，
@@ -608,7 +729,11 @@ case "${1:-}" in
     --rkhunter)
         run_rkhunter
         ;;
+    --sync-ssh-port)
+        sync_ssh_port
+        ;;
     *)
+        sync_ssh_port || log "SSH 端口同步失败（已跳过，继续常规检查）"
         check_cpu
         check_mining
         check_persistence

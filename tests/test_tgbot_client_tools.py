@@ -30,6 +30,7 @@ import paramiko  # noqa: E402
 
 from tgbot import config as bot_config  # noqa: E402
 import tgbot.handlers_client as hc  # noqa: E402
+from oci.dd_init import DD_SSH_PORT  # noqa: E402
 from tgbot.handlers_client import (  # noqa: E402
     CommandTimeoutError,
     RemoteCommandError,
@@ -50,7 +51,7 @@ FAKE_INSTANCES = [
      "time-created": "2026-11-21T00:00:00Z"},
 ]
 FAKE_HOSTS = [
-    {"id": "hostkey1", "name": "sg-a1", "host": FAKE_IP, "port": 14422,
+    {"id": "hostkey1", "name": "sg-a1", "host": FAKE_IP, "port": DD_SSH_PORT,
      "username": "root", "auth_type": "key",
      "key_path": "/home/user/.ssh/fake-key"},
     {"id": "hostpwd1", "name": "pwd-host", "host": "203.0.113.20",
@@ -1054,7 +1055,7 @@ class TestRunRemoteCommand(unittest.TestCase):
             os.path.join(self._tmp.name, "known_hosts"))
         self._known_hosts.start()
         self.addCleanup(self._known_hosts.stop)
-        self.host = {"host": FAKE_IP, "port": 14422, "username": "root"}
+        self.host = {"host": FAKE_IP, "port": DD_SSH_PORT, "username": "root"}
 
     def test_success_returns_output(self):
         client = _mock_ssh_client(b"hello\n", b"", 0)
@@ -1064,7 +1065,7 @@ class TestRunRemoteCommand(unittest.TestCase):
         client.connect.assert_called_once()
         kwargs = client.connect.call_args.kwargs
         self.assertEqual(kwargs["hostname"], FAKE_IP)
-        self.assertEqual(kwargs["port"], 14422)
+        self.assertEqual(kwargs["port"], DD_SSH_PORT)
         client.exec_command.assert_called_once_with(
             "echo hello", timeout=hc.COMMAND_TIMEOUT_SECONDS)
         client.close.assert_called_once()
@@ -1125,8 +1126,8 @@ class TestRunRemoteCommand(unittest.TestCase):
         self.assertEqual(kwargs["key_filename"], key_path)
         self.assertFalse(kwargs["look_for_keys"])
 
-    def test_port_fallback_22_to_14422(self):
-        """主端口 22 被拒时重试 14422，成功后返回输出。"""
+    def test_port_fallback_22_to_default_port(self):
+        """主端口 22 被拒时重试默认端口，成功后返回输出。"""
         host = dict(self.host, port=22)
         client = _mock_ssh_client(b"ok\n", b"", 0)
         client.connect.side_effect = [
@@ -1136,10 +1137,10 @@ class TestRunRemoteCommand(unittest.TestCase):
         self.assertEqual((code, out), (0, "ok\n"))
         self.assertEqual(client.connect.call_count, 2)
         ports = [c.kwargs["port"] for c in client.connect.call_args_list]
-        self.assertEqual(ports, [22, 14422])
+        self.assertEqual(ports, [22, DD_SSH_PORT])
 
-    def test_port_fallback_14422_to_22(self):
-        """主端口 14422 超时时重试 22，成功后返回输出。"""
+    def test_port_fallback_default_port_to_22(self):
+        """主端口默认端口超时时重试 22，成功后返回输出。"""
         client = _mock_ssh_client(b"ok\n", b"", 0)
         client.connect.side_effect = [socket.timeout("timed out"), None]
         with patch("paramiko.SSHClient", return_value=client):
@@ -1147,7 +1148,7 @@ class TestRunRemoteCommand(unittest.TestCase):
         self.assertEqual((code, out), (0, "ok\n"))
         self.assertEqual(client.connect.call_count, 2)
         ports = [c.kwargs["port"] for c in client.connect.call_args_list]
-        self.assertEqual(ports, [14422, 22])
+        self.assertEqual(ports, [DD_SSH_PORT, 22])
 
     def test_port_fallback_no_valid_connections(self):
         """NoValidConnectionsError 也触发端口回退。"""
@@ -1182,15 +1183,17 @@ class TestRunRemoteCommand(unittest.TestCase):
         self.assertIn("认证失败", str(ctx.exception))
         self.assertEqual(client.connect.call_count, 1)
 
-    def test_custom_port_no_fallback(self):
-        """非 22/14422 的端口不回退：失败一次即报错。"""
+    def test_custom_port_falls_back_to_default_then_22(self):
+        """自定义端口也回退：2222 不通时依次试默认端口、22，三次都失败才报错。"""
         host = dict(self.host, port=2222)
         client = MagicMock()
         client.connect.side_effect = ConnectionRefusedError("refused")
         with patch("paramiko.SSHClient", return_value=client):
             with self.assertRaises(RemoteCommandError):
                 hc.run_remote_command(host, "ls")
-        self.assertEqual(client.connect.call_count, 1)
+        self.assertEqual(client.connect.call_count, 3)
+        ports = [c.kwargs["port"] for c in client.connect.call_args_list]
+        self.assertEqual(ports, [2222, DD_SSH_PORT, 22])
 
 
 class TestPutRemoteFile(unittest.TestCase):
@@ -1204,7 +1207,7 @@ class TestPutRemoteFile(unittest.TestCase):
             os.path.join(self._tmp.name, "known_hosts"))
         self._known_hosts.start()
         self.addCleanup(self._known_hosts.stop)
-        self.host = {"host": FAKE_IP, "port": 14422, "username": "root"}
+        self.host = {"host": FAKE_IP, "port": DD_SSH_PORT, "username": "root"}
 
     def test_uploads_content_and_sets_mode(self):
         client = _mock_ssh_client()
@@ -1267,10 +1270,10 @@ class TestMemhogEnvOverrides(unittest.TestCase):
     def test_env_overrides(self):
         env = self._base_env()
         env["MBOT_MEMHOG_SSH_KEY"] = "/opt/rbot-clone/web/data/bot_ssh_key"
-        env["MBOT_MEMHOG_SSH_PORT"] = "14422"
+        env["MBOT_MEMHOG_SSH_PORT"] = "2222"
         key, port = self._read_constants(env)
         self.assertEqual(key, "/opt/rbot-clone/web/data/bot_ssh_key")
-        self.assertEqual(port, 14422)
+        self.assertEqual(port, 2222)
 
     def test_defaults_without_env(self):
         key, port = self._read_constants(self._base_env())
@@ -1371,7 +1374,7 @@ class TestResolveSshTarget(unittest.TestCase):
                 self.cli, self.instance, hosts=FAKE_HOSTS)
         self.assertIsNone(error)
         self.assertEqual(target["host"], FAKE_IP)
-        self.assertEqual(target["port"], 14422)
+        self.assertEqual(target["port"], DD_SSH_PORT)
         self.assertEqual(target["username"], "root")
         self.assertEqual(target["key_path"], "/home/user/.ssh/fake-key")
 
@@ -2231,7 +2234,7 @@ class TestBotHostKeyConfirmation(unittest.TestCase):
             result = hc._connect_host(self._host)
         self.assertIs(result, second)
         self.assertEqual(first.connect.call_args.kwargs["port"], 22)
-        self.assertEqual(second.connect.call_args.kwargs["port"], 14422)
+        self.assertEqual(second.connect.call_args.kwargs["port"], DD_SSH_PORT)
         for client in (first, second):
             policy = client.set_missing_host_key_policy.call_args[0][0]
             self.assertIsInstance(policy, ConfirmingHostKeyPolicy)

@@ -18,12 +18,13 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from oci.dd_init import DD_SSH_PORT  # noqa: E402
 from tgbot import cpu_model as cm  # noqa: E402
 
 # Placeholders (no real OCID / IP in tests). 占位符（测试里不出现真实 OCID / IP）。
 FAKE_OCID = "ocid1.instance.oc1..cputest1"
 FAKE_OCID_2 = "ocid1.instance.oc1..cputest2"
-FAKE_HOST = {"host": "203.0.113.10", "port": 14422, "username": "root",
+FAKE_HOST = {"host": "203.0.113.10", "port": DD_SSH_PORT, "username": "root",
              "key_path": "/root/.ssh/rbot_guard"}
 
 
@@ -146,7 +147,7 @@ class TestHostForIp(unittest.TestCase):
         with patch("tgbot.config.GUARD_SSH_KEY", "/root/.ssh/rbot_guard"):
             host = cm.host_for_ip("203.0.113.10")
         self.assertEqual(host["host"], "203.0.113.10")
-        self.assertEqual(host["port"], 14422)
+        self.assertEqual(host["port"], DD_SSH_PORT)
         self.assertEqual(host["username"], "root")
 
     def test_no_key_returns_none(self):

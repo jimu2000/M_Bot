@@ -449,6 +449,10 @@ STRINGS = {
     "boot.label_pubip": {"zh": "公网IP", "en": "Public IP"},
     "boot.label_ipv6": {"zh": "IPv6", "en": "IPv6"},
     "boot.label_script": {"zh": "开机脚本", "en": "Startup script"},
+    "boot.label_ssh_port": {"zh": "SSH 端口", "en": "SSH port"},
+    "boot.ssh_port_hint": {"zh": "默认 {port}，不填就是 {port}；改了端口后防火墙、fail2ban、看门狗、安全守护会自动跟着变，不用手动改。",
+                           "en": "Default {port}; leave blank for {port}. After changing the port, the firewall, fail2ban, watchdog and security guard follow automatically — no manual change needed."},
+    "boot.ssh_port_default": {"zh": "默认 {port}", "en": "Default {port}"},
     "boot.label_dd": {"zh": "DD重装", "en": "DD reinstall"},
     "boot.dd_on": {"zh": "开 Debian13", "en": "On Debian13"},
     "boot.dd_off": {"zh": "不开", "en": "Off"},
@@ -459,8 +463,8 @@ STRINGS = {
                             "en": "Hardening: install VPS hardening script"},
     "boot.sec_summary_off": {"zh": "安全加固：不安装（只跑初始化脚本）",
                              "en": "Hardening: skip (only init script runs)"},
-    "boot.dd_summary": {"zh": "DD重装：开（Debian13，SSH 14422，装完跑初始化脚本）",
-                        "en": "DD reinstall: on (Debian13, SSH 14422, "
+    "boot.dd_summary": {"zh": "DD重装：开（Debian13，SSH {port}，装完跑初始化脚本）",
+                        "en": "DD reinstall: on (Debian13, SSH {port}, "
                               "then run init script)"},
     "boot.dd_requires_root": {"zh": "开 DD 重装时必须开 root 登录（DD 后的 "
                                "SSH 靠 root 密码进）",
@@ -484,6 +488,36 @@ STRINGS = {
                              "en": "Uploaded ({chars} chars)"},
     "boot.use_bot_key": {"zh": "使用机器人公钥", "en": "Use bot SSH key"},
     "boot.no_key": {"zh": "不用公钥", "en": "No SSH key"},
+    "boot.key_paste": {"zh": "粘贴公钥", "en": "Paste public key"},
+    "boot.key_generate": {"zh": "自动生成", "en": "Auto-generate"},
+    "boot.key_use": {"zh": "机器人公钥", "en": "Bot SSH key"},
+    "boot.key_none": {"zh": "不使用", "en": "No key"},
+    "boot.ssh_key_hint": {"zh": "公钥三种方式：粘贴已有公钥、自动生成一对密钥"
+                                "（私钥只发一次，请保存好）、使用机器人公钥；"
+                                "全部留空即不用公钥，只用 root 密码登录。",
+                          "en": "Three ways to set an SSH key: paste your own "
+                                "public key, auto-generate a key pair (the "
+                                "private key is sent only once — save it), or "
+                                "use the bot's key. Leave all blank to skip "
+                                "the key and log in with the root password only."},
+    "boot.ssh_key_invalid": {"zh": "公钥格式无效：应为单行“类型 base64 体 [注释]”"
+                                   "（如 ssh-ed25519 AAAA…），不要粘贴私钥，"
+                                   "也不要带换行。",
+                             "en": "Invalid public key: it must be a single "
+                                   "line “type base64-body [comment]” (e.g. "
+                                   "ssh-ed25519 AAAA…); do not paste a private "
+                                   "key and do not include line breaks."},
+    "boot.keygen_private_warning": {"zh": "⚠️ 私钥只发这一次，请立即保存好；"
+                                          "机器人不保存私钥，丢了就找不回来，"
+                                          "只能重建实例后换新密钥。",
+                                    "en": "⚠️ This private key is sent only "
+                                          "once — save it now. The bot does not "
+                                          "store private keys; if you lose it, "
+                                          "it cannot be recovered and the "
+                                          "instance can only get a new key "
+                                          "after a rebuild."},
+    "boot.key_set": {"zh": "已设置（{keytype}，…{tail}）",
+                     "en": "Set ({keytype}, …{tail})"},
     "boot.root_on": {"zh": "开启（密码随机）", "en": "On (random password)"},
     "boot.root_off": {"zh": "不开启", "en": "Off"},
     "boot.has": {"zh": "有", "en": "Yes"},
@@ -738,6 +772,99 @@ STRINGS = {
                                       "client configs."},
     "changeip.confirm_button": {"zh": "🔁 确认换 IP",
                                 "en": "🔁 Confirm IP Change"},
+    "changeip.prefix_prompt": {"zh": "💡 也可以撞段换 IP：直接回复目标段前缀"
+                                      "（如 129.150.48. 或 129.150.48.0/24），"
+                                      "随后会再问最多换几次；直接点“🔁 确认换 IP”"
+                                      "只换一次，不撞段。回复 - 或“跳过”回到只换一次。",
+                               "en": "💡 You can also hunt a subnet: just reply "
+                                     "with the target prefix (e.g. 129.150.48. "
+                                     "or 129.150.48.0/24); you'll then be asked "
+                                     "how many tries at most. Tapping "
+                                     "“🔁 Confirm IP Change” changes it once "
+                                     "without hunting. Reply - or “skip” to go "
+                                     "back to a single change."},
+    "changeip.retries_prompt": {"zh": "目标段：{prefix}\n"
+                                      "最多换几次？直接回复 1–50 的整数"
+                                      "（默认 10；回复 - 或空用默认）。"
+                                      "每次换 IP 都会短暂断网，未撞中也会停在"
+                                      "最后一次换到的 IP 上。",
+                                "en": "Target prefix: {prefix}\n"
+                                      "How many tries at most? Reply an integer "
+                                      "from 1 to 50 (default 10; reply - or "
+                                      "leave empty for the default). Each change "
+                                      "briefly disconnects the network, and if "
+                                      "no match is found it stops at the last "
+                                      "IP obtained."},
+    "changeip.prefix_invalid": {"zh": "❌ 段前缀格式不对：{prefix}\n"
+                                      "请回复段前缀（如 129.150.48.）或 CIDR"
+                                      "（如 129.150.48.0/24），或回复 - 回到只换一次。",
+                                 "en": "❌ Bad prefix format: {prefix}\n"
+                                       "Please reply with a subnet prefix "
+                                       "(e.g. 129.150.48.) or CIDR "
+                                       "(e.g. 129.150.48.0/24), or reply - to go "
+                                       "back to a single change."},
+    "changeip.retries_invalid": {"zh": "❌ 请回复 1–50 的整数"
+                                       "（默认 10；回复 - 或空用默认）。",
+                                 "en": "❌ Please reply with an integer from 1 "
+                                       "to 50 (default 10; reply - or leave "
+                                       "empty for the default)."},
+    "changeip.confirm_prefix": {"zh": "🎯 确认给实例 {name} 撞段换 IP？\n\n"
+                                      "当前 IP：{ip}\n"
+                                      "目标段：{prefix}\n"
+                                      "最多换：{retries} 次\n"
+                                      "⚠️ 每次换 IP 都会短暂断网；旧 IP 每次换完"
+                                      "立即释放，无法找回；请同步更新 DNS 记录、"
+                                      "反代与客户端配置。",
+                                "en": "🎯 Hunt a new IP in {prefix} for instance "
+                                      "{name}?\n\n"
+                                      "Current IP: {ip}\n"
+                                      "Target prefix: {prefix}\n"
+                                      "Max tries: {retries}\n"
+                                      "⚠️ Each change briefly disconnects the "
+                                      "network; the old IP is released "
+                                      "immediately after each change and cannot "
+                                      "be recovered; please update DNS records, "
+                                      "reverse proxies, and client configs."},
+    "changeip.done_prefix_hit": {"zh": "✅ {name} 已撞中目标段，换了 {attempts} 次，"
+                                       "新公网 IP：{ip}\n"
+                                       "⚠️ 旧 IP 已释放，无法找回；"
+                                       "请同步更新 DNS 记录、反代与客户端配置。",
+                                 "en": "✅ {name} hit the target prefix after "
+                                       "{attempts} change(s); new public IP: "
+                                       "{ip}\n"
+                                       "⚠️ The old IP has been released and "
+                                       "cannot be recovered; please update DNS "
+                                       "records, reverse proxies, and client "
+                                       "configs."},
+    "changeip.done_prefix_miss": {"zh": "⚠️ {name} 已换 {attempts} 次，仍未撞中"
+                                        "目标段 {prefix}，当前公网 IP：{ip}\n"
+                                        "可以再点“换 IP”继续撞段。旧 IP 已释放，"
+                                        "无法找回；请同步更新 DNS 记录、反代与"
+                                        "客户端配置。",
+                                  "en": "⚠️ {name} changed IP {attempts} time(s) "
+                                        "but still missed the target prefix "
+                                        "{prefix}; current public IP: {ip}\n"
+                                        "You can tap “Change IP” again to keep "
+                                        "hunting. The old IP has been released "
+                                        "and cannot be recovered; please update "
+                                        "DNS records, reverse proxies, and "
+                                        "client configs."},
+    "changeip.starting": {"zh": "⏳ 正在换 IP（撞段，最多 {retries} 次，"
+                                "每次短暂断网）…",
+                          "en": "⏳ Changing IP (hunting a prefix, up to "
+                                "{retries} tries; each change briefly "
+                                "disconnects)…"},
+    "changeip.segments_hint": {"zh": "📍 本区域（{region}）的 Oracle 公网段，"
+                                     "可直接点选当撞段目标（只列前 10 个，"
+                                     "其余请手动输入）：",
+                               "en": "📍 Oracle public ranges in this region "
+                                     "({region}) — tap one to use it as the "
+                                     "hunt target (showing the first 10; type "
+                                     "any other prefix manually):"},
+    "changeip.segment_expired": {"zh": "该段选择已过期，请重新点“换 IP”再选。",
+                                 "en": "That range selection has expired. "
+                                       "Please tap “Change IP” again to pick "
+                                       "one."},
     "ip.create_button": {"zh": "➕ 创建保留 IP",
                          "en": "➕ Create Reserved IP"},
     "ip.delete_button": {"zh": "🗑 删除 {ip}", "en": "🗑 Delete {ip}"},

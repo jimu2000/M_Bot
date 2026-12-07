@@ -23,7 +23,7 @@ from tgbot import os_version as ov  # noqa: E402
 # Placeholders (no real OCID / IP in tests). 占位符（测试里不出现真实 OCID / IP）。
 FAKE_OCID = "ocid1.instance.oc1..ostest1"
 FAKE_OCID_2 = "ocid1.instance.oc1..ostest2"
-FAKE_HOST = {"host": "203.0.113.10", "port": 14422, "username": "root",
+FAKE_HOST = {"host": "203.0.113.10", "port": 16789, "username": "root",
              "key_path": "/root/.ssh/rbot_guard"}
 
 DEBIAN_OS_RELEASE = """PRETTY_NAME="Debian GNU/Linux 13 (trixie)"

@@ -114,13 +114,27 @@
           <p class="hint" data-i18n="create.subnet_hint">可用域与子网按所选账号自动填充（来自部署配置），也可以手动修改。</p>
         </div>
         <div class="form-group">
-          <label for="ssh-keys-file" data-i18n="create.ssh_keys">SSH 公钥文件路径（面板服务器上的路径，可选）</label>
-          <div style="display: flex; gap: 8px;">
-            <input type="text" id="ssh-keys-file" placeholder="留空表示不用 SSH 公钥" data-i18n-placeholder="create.ssh_keys_ph" style="flex: 1;">
-            <button type="button" id="btn-upload-ssh-key" class="btn btn-secondary" data-i18n="create.ssh_keys_upload">上传 .pub</button>
-            <input type="file" id="ssh-key-file-input" accept=".pub" hidden>
+          <label data-i18n="create.ssh_key_title">SSH 公钥（可选）</label>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <label for="ssh-public-key" data-i18n="create.ssh_key_paste_label">粘贴公钥内容</label>
+            <textarea id="ssh-public-key" rows="2" placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... user@example" data-i18n-placeholder="create.ssh_key_paste_ph" spellcheck="false"></textarea>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" id="btn-generate-ssh-key" class="btn btn-secondary" data-i18n="create.ssh_key_generate">自动生成密钥对</button>
+            </div>
+            <div id="ssh-private-key-wrap" hidden>
+              <label for="ssh-private-key" data-i18n="create.ssh_key_private_title">私钥（只显示一次）</label>
+              <textarea id="ssh-private-key" rows="4" readonly spellcheck="false"></textarea>
+              <p class="hint" style="color: var(--text-danger, #c0392b); font-size: 12px;" data-i18n="create.ssh_key_private_warning">私钥只显示一次，请立即下载保存。服务器不保存私钥，刷新或离开页面后就再也找不回来了。</p>
+              <button type="button" id="btn-download-ssh-private" class="btn btn-secondary" data-i18n="create.ssh_key_download_private">下载私钥</button>
+            </div>
+            <label for="ssh-keys-file" data-i18n="create.ssh_keys">SSH 公钥文件路径（面板服务器上的路径，可选）</label>
+            <div style="display: flex; gap: 8px;">
+              <input type="text" id="ssh-keys-file" placeholder="留空表示不用 SSH 公钥" data-i18n-placeholder="create.ssh_keys_ph" style="flex: 1;">
+              <button type="button" id="btn-upload-ssh-key" class="btn btn-secondary" data-i18n="create.ssh_keys_upload">上传 .pub</button>
+              <input type="file" id="ssh-key-file-input" accept=".pub" hidden>
+            </div>
           </div>
-          <p class="hint" data-i18n="create.ssh_keys_hint">服务器上已有公钥文件时自动填入；没有时留空即可（root 密码登录已默认开启）。后端直接把该文件传给 OCI CLI（--ssh-authorized-keys-file），不要粘贴公钥内容。也可以点“上传 .pub”把本地公钥传到服务器，DD 开时 DD 完成后会自动把公钥补回新系统。</p>
+          <p class="hint" data-i18n="create.ssh_key_hint">三种方式任选其一：粘贴公钥内容、点“自动生成密钥对”、或填服务器上的公钥文件路径（可点“上传 .pub”把本地公钥传到服务器）。粘贴/生成的内容优先于文件路径。全部留空就是不用公钥，只用 root 密码登录。DD 开时，公钥会在 DD 完成后自动补回新系统。</p>
         </div>
         <div class="form-row" style="margin-bottom: 14px;">
           <label class="switch" data-i18n="create.root_login">
@@ -172,6 +186,11 @@
           </label>
         </div>
         <p class="hint" data-i18n="create.dd_hint">开启后实例重装为 Debian 13，装完执行上方启动脚本（DD 初始化脚本）；关闭时启动脚本作 cloud-init 开机脚本。</p>
+        <div class="form-group">
+          <label for="ssh-port">SSH 端口</label>
+          <input type="number" id="ssh-port" name="ssh_port" placeholder="默认 16789" data-i18n-placeholder="create.ssh_port_ph" min="1" max="65535" step="1">
+          <p class="hint" data-i18n="create.ssh_port_hint">默认 16789，不填就是 16789；改了端口后防火墙、fail2ban、看门狗、安全守护会自动跟着变，不用手动改。</p>
+        </div>
         <div class="form-row" id="install-security-row" style="margin-bottom: 14px;">
           <label class="switch" data-i18n="create.install_security">
             <input type="checkbox" id="install-security" checked>

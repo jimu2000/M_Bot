@@ -54,7 +54,7 @@
 | 配额 DEFAULT：A1 4/4 核、18/24GB | 通过 |
 | 配额 ACCOUNT2：A1 4/4 核、24/24GB | 通过 |
 | 配额 ACCOUNT3：A1 2/4 核、10/24GB | 通过 |
-| Web SSH connect 成功（127.0.0.1:14422，临时密钥） | 通过 |
+| Web SSH connect 成功（127.0.0.1:16789，临时密钥） | 通过 |
 | Web SSH 回环 `echo RBOT_SSH_OK` 收到回显 | 通过 |
 | Web SSH 会话关闭 | 通过 |
 | 临时密钥已清理（authorized_keys 无残留、密钥文件已删） | 通过 |
@@ -85,6 +85,6 @@
 - 部署期间本机 VM 发生一次替换（uptime 显示重启，约 09:28 UTC），
   E2 抢机编排器随之被杀；看门狗 cron 于 09:36 自动按断点重启续跑
   （stage=create，attempts=172 → 173），部署工作未受影响。
-- 面板访问方式（给用户）：`ssh -p 14422 -L 9527:127.0.0.1:9527 root@<部署服务器IP>`
+- 面板访问方式（给用户）：`ssh -p 16789 -L 9527:127.0.0.1:9527 root@<部署服务器IP>`
   后浏览器打开 `http://127.0.0.1:9527/login`，用户名 admin，
   密码在服务器 `/root/.rbot-clone-admin-password` 里看。

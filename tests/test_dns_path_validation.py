@@ -400,7 +400,7 @@ class TestExtractEndpointNoLeak(DnsRouteValidationTestCase):
     """C-19：提取接口失败时响应只含固定文案，不含主机/端口/路径细节。"""
 
     def test_oci_lookup_failure_leaks_nothing(self):
-        detail = ("SSH connect failed 203.0.113.10:14422 "
+        detail = ("SSH connect failed 203.0.113.10:16789 "
                   "[Errno 111] Connection refused /root/1.sh")
         with patch.object(dns_routes, "get_oci_client",
                           return_value=MagicMock()), \
@@ -412,7 +412,7 @@ class TestExtractEndpointNoLeak(DnsRouteValidationTestCase):
         self.assertEqual(r.status_code, 502)
         self.assertEqual(r.json()["error"],
                          "查不到该实例的公网 IP，请稍后再试")
-        for leaked in ("203.0.113.10", "14422", "/root", "Errno",
+        for leaked in ("203.0.113.10", "16789", "/root", "Errno",
                        "Connection refused", "SSH"):
             self.assertNotIn(leaked, r.text)
 
@@ -420,7 +420,7 @@ class TestExtractEndpointNoLeak(DnsRouteValidationTestCase):
         # tgbot/cf_config.py 的 extract_cf_from_host 会把 paramiko
         # 原始异常拼进 error 文本；经此端点时原文只进服务端日志。
         raw_error = ("SSH 连接失败：[Errno 111] Connection refused "
-                     "203.0.113.10:14422 /usr/local/etc/xray/1.sh")
+                     "203.0.113.10:16789 /usr/local/etc/xray/1.sh")
         with patch.object(dns_routes, "get_oci_client",
                           return_value=MagicMock()), \
                 patch.object(dns_routes, "get_public_ip",
@@ -434,7 +434,7 @@ class TestExtractEndpointNoLeak(DnsRouteValidationTestCase):
                                        "ocid1.instance.oc1..fake"})
         self.assertEqual(r.status_code, 502)
         self.assertEqual(r.json()["error"], "提取凭据失败，请稍后再试")
-        for leaked in ("203.0.113.10", "14422", "/usr/local/etc/xray",
+        for leaked in ("203.0.113.10", "16789", "/usr/local/etc/xray",
                        "Errno", "Connection refused", "SSH 连接失败"):
             self.assertNotIn(leaked, r.text)
 

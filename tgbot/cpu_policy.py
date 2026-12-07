@@ -126,14 +126,16 @@ def get_guard_public_key():
 
 
 @contextlib.contextmanager
-def combined_boot_keys(user_keys_file, include_guard=True):
+def combined_boot_keys(user_keys_file, include_guard=True,
+                       user_keys_text=None):
     """开机用的 SSH 公钥文件（上下文管理器）。
 
+    user_keys_text：粘贴 / 生成的公钥内容（v2.39.0，单行或多行），
+    与文件里的 keys 合并后一并写进临时文件（内容优先于文件，见
+    handlers_extra / web 任务）；无内容时行为与原来完全一致。
     include_guard 时把 guard 公钥拼进启动 keys（新实例里 guard
     密钥能登录，CPU 检查才能 SSH 进去）；guard 公钥已在用户 keys
-    里时不拼临时文件，直接用原文件。include_guard 为 False 或
-    guard 公钥读不到时直接用原文件（guard_included=False）。
-    临时文件在退出时删除；原文件绝不改动。
+    里时不重复拼。临时文件在退出时删除；原文件绝不改动。
     """
     guard_pubkey = get_guard_public_key() if include_guard else None
     user_text = ""
@@ -143,12 +145,18 @@ def combined_boot_keys(user_keys_file, include_guard=True):
                 user_text = f.read()
         except OSError:
             user_text = ""
-    if not guard_pubkey or guard_pubkey in user_text:
+    if user_keys_text:
+        user_text = ((user_text.rstrip("\n") + "\n")
+                     if user_text.strip() else "")
+        user_text += user_keys_text.strip() + "\n"
+    if not user_keys_text and (not guard_pubkey
+                              or guard_pubkey in user_text):
         yield BootKeys(path=user_keys_file,
                        guard_included=bool(guard_pubkey))
         return
     combined = (user_text.rstrip("\n") + "\n" if user_text.strip() else "")
-    combined += guard_pubkey + "\n"
+    if guard_pubkey and guard_pubkey not in user_text:
+        combined += guard_pubkey + "\n"
     fd, temp_path = tempfile.mkstemp(prefix="mbot-boot-keys-",
                                      suffix=".pub")
     try:
@@ -171,8 +179,8 @@ def make_cpu_check_hook(cli, run_command,
     签名 hook(instance_id, public_ip) -> str | None：查到返回型号
     （如 "AMD EPYC 7J13"，同时写进 CPU 型号缓存）；IP 等不到或
     SSH 一直查不到返回 None（Grabber 收到 None 时暂留实例）。
-    新实例 SSH 端口是 22（14422 是用户初始化脚本改的，刚开的机器
-    还没有）；run_remote_command 自带 22/14422 回退。
+    新实例 SSH 端口是 22（默认端口是用户初始化脚本改的，刚开的机器
+    还没有）；run_remote_command 自带端口回退（记录的端口 → 默认端口 → 22）。
     """
     def hook(instance_id, public_ip):
         ip = public_ip
