@@ -1493,7 +1493,7 @@ def api_ssh_connect_instance(body: ConnectInstanceRequest,
     auth_failed = False
     last_error = None
     # 试端口顺序：实例记录里存的端口 → 默认端口 → 22。记了端口的实例
-    #（例如舰队里仍在 14422 上的老实例）先试记的端口，否则一键直连
+    #（例如记了非默认端口的老实例）先试记的端口，否则一键直连
     # 永远连不上；没记端口时就是默认顺序（默认端口 → 22）。
     try:
         from tgbot.instance_credentials import get_ssh_port

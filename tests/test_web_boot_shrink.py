@@ -260,7 +260,7 @@ class TestShrinkBootVolumeApi(BootShrinkWebTestCase):
         self.assertIn("正在缩容", r.json()["error"])
 
     @patch("tgbot.instance_credentials.get_ssh_port",
-           return_value=14422)
+           return_value=2222)
     @patch("web.routes.boot_shrink.start_bootshrink_task",
            return_value="b1")
     @patch("web.routes.boot_shrink._instance_ssh_runner",
@@ -307,7 +307,7 @@ class TestShrinkBootVolumeApi(BootShrinkWebTestCase):
         self.assertEqual(params["expected_public_ip"], FAKE_TARGET_IP)
         self.assertNotEqual(params["expected_public_ip"], FAKE_HELPER_IP)
         # 缩容后开机验证的 SSH 探测端口：实例记录里存的端口优先。
-        self.assertEqual(params["ssh_port"], 14422)
+        self.assertEqual(params["ssh_port"], 2222)
         # SSH runner 仍连辅助机（用辅助机的 IP）。
         _mock_runner.assert_called_once_with(FAKE_HELPER_IP,
                                              "fake-password")

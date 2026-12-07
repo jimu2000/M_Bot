@@ -63,7 +63,7 @@ class TestDefaultPortConstant(unittest.TestCase):
 
 
 class TestSftpPortEnvOverride(unittest.TestCase):
-    """MBOT_SFTP_PORT：救援 SFTP 目标机的端口可配（舰队救援机仍在 14422 上）。"""
+    """MBOT_SFTP_PORT：救援 SFTP 目标机的端口可配（救援机不是默认端口时用）。"""
 
     def _reload_sftp_rescue(self):
         import oci.sftp_rescue as sr
@@ -80,11 +80,11 @@ class TestSftpPortEnvOverride(unittest.TestCase):
         self.assertEqual(sr.SFTP_PORT, DD_SSH_PORT)
         self.assertEqual(sr.FIREWALL_PORT, DD_SSH_PORT)
 
-    def test_env_override_14422(self):
-        os.environ["MBOT_SFTP_PORT"] = "14422"
+    def test_env_override_custom_port(self):
+        os.environ["MBOT_SFTP_PORT"] = "2222"
         sr = self._reload_sftp_rescue()
-        self.assertEqual(sr.SFTP_PORT, 14422)
-        self.assertEqual(sr.FIREWALL_PORT, 14422)
+        self.assertEqual(sr.SFTP_PORT, 2222)
+        self.assertEqual(sr.FIREWALL_PORT, 2222)
 
     def test_env_invalid_falls_back(self):
         for bad in ("notaport", "0", "65536", "-1", ""):

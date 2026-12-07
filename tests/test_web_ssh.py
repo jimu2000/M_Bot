@@ -565,33 +565,33 @@ class TestConnectInstance(_AuthPatchedTestCase):
         self.assertEqual([c.args[1] for c in calls], [DD_SSH_PORT, 22])
 
     def test_recorded_port_tried_first(self):
-        # 实例记录里存了端口（如舰队老实例的 14422）时先试记的端口，
+        # 实例记录里存了端口（如老实例记的 2222）时先试记的端口，
         # 再试默认端口与 22；记的端口不通才继续往下试。
         self._mock_oci()
         self.mock_manager.create_session.side_effect = [
             paramiko.SSHException("refused"), "sid-9"]
         with patch("tgbot.instance_credentials.get_ssh_port",
-                   return_value=14422), \
+                   return_value=2222), \
                 patch.dict(os.environ,
                            {"MBOT_FIXED_ROOT_PASSWORD": "fixed-pw-test"}):
             resp = self._post()
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["port"], DD_SSH_PORT)
         calls = self.mock_manager.create_session.call_args_list
-        self.assertEqual([c.args[1] for c in calls], [14422, DD_SSH_PORT])
+        self.assertEqual([c.args[1] for c in calls], [2222, DD_SSH_PORT])
 
     def test_recorded_port_success(self):
         self._mock_oci()
         self.mock_manager.create_session.return_value = "sid-9"
         with patch("tgbot.instance_credentials.get_ssh_port",
-                   return_value=14422), \
+                   return_value=2222), \
                 patch.dict(os.environ,
                            {"MBOT_FIXED_ROOT_PASSWORD": "fixed-pw-test"}):
             resp = self._post()
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json()["port"], 14422)
+        self.assertEqual(resp.json()["port"], 2222)
         self.mock_manager.create_session.assert_called_once_with(
-            TEST_HOST, 14422, "root", password="fixed-pw-test",
+            TEST_HOST, 2222, "root", password="fixed-pw-test",
             creator="tester")
 
     def test_recorded_port_equals_default_no_duplicate(self):

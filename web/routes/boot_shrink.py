@@ -321,7 +321,7 @@ def shrink_boot_volume(instance_id: str,
         else:
             ssh_runner = _instance_ssh_runner(helper_ip, password)
         # 缩容后开机验证的 SSH 探测端口：实例记录里存的端口优先
-        #（舰队老实例仍在 14422 上时只探记的端口，不走默认顺序）；
+        #（老实例记了非默认端口时只探记的端口，不走默认顺序）；
         # 没记时传 None，后端按默认端口 → 22 顺序探测。
         try:
             from tgbot.instance_credentials import get_ssh_port

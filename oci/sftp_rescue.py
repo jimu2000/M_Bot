@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 # MBOT_SFTP_HOST 填真实值（.160 的 .rbot-clone.env 里配）；未配置时用
 # TEST-NET-3 占位地址，只作默认值占位、不要当真去连。端口同理用环境变量
 # MBOT_SFTP_PORT（未配置或非法时用公开版默认端口 DD_SSH_PORT）：舰队
-# 救援机仍在 14422 上时，在 .rbot-clone.env 里配 MBOT_SFTP_PORT=14422。
+# 救援机用的不是默认端口时，在 .rbot-clone.env 里配 MBOT_SFTP_PORT=<端口>。
 SFTP_HOST = os.environ.get("MBOT_SFTP_HOST", "").strip() or "203.0.113.10"
 
 
