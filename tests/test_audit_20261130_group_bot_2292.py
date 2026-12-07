@@ -877,7 +877,7 @@ class _FakeKey:
 
 mode = sys.argv[1]
 if mode == "single":
-    hc._record_pending_host_key("new.example", 14422, _FakeKey())
+    hc._record_pending_host_key("new.example", 16789, _FakeKey())
     print("RECORDED")
 elif mode == "concurrent":
     import threading
@@ -949,8 +949,8 @@ class L4FallbackPendingKeyTestCase(unittest.TestCase):
         records = json.loads(path.read_text(encoding="utf-8"))
         self.assertNotIn("old.example:22", records)
         self.assertIn("keep.example:22", records)
-        self.assertIn("new.example:14422", records)
-        self.assertEqual(records["new.example:14422"]["port"], 14422)
+        self.assertIn("new.example:16789", records)
+        self.assertEqual(records["new.example:16789"]["port"], 16789)
 
     def test_fallback_concurrent_writes_no_loss(self):
         path = Path(self._tmp.name) / "pending_host_keys.json"

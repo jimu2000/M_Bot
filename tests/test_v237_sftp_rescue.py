@@ -273,14 +273,14 @@ class FirewallSystemTest(unittest.TestCase):
     """系统层防火墙：UFW 已放行 / 缺失补规则两种解析。"""
 
     def test_ufw_already_allowed(self):
-        """UFW 启用且 14422/tcp 已 ALLOW → allowed，不补规则。"""
+        """UFW 启用且默认端口/tcp 已 ALLOW → allowed，不补规则。"""
         calls = []
 
         def run(cmd):
             calls.append(cmd)
             if cmd == "ufw status":
                 return (0, "Status: active\n\n"
-                           "14422/tcp                  ALLOW       Anywhere\n",
+                           f"{SFTP_PORT}/tcp                  ALLOW       Anywhere\n",
                         "")
             return (0, "", "")
 
@@ -299,12 +299,12 @@ class FirewallSystemTest(unittest.TestCase):
             if cmd == "ufw status":
                 if state["allowed"]:
                     return (0, "Status: active\n\n"
-                               "14422/tcp                  ALLOW       Anywhere\n",
+                               f"{SFTP_PORT}/tcp                  ALLOW       Anywhere\n",
                             "")
                 return (0, "Status: active\n\n"
                            "22/tcp                   ALLOW       Anywhere\n",
                         "")
-            if cmd == "ufw allow 14422/tcp":
+            if cmd == f"ufw allow {SFTP_PORT}/tcp":
                 state["allowed"] = True
                 return (0, "", "")
             return (0, "", "")
@@ -320,7 +320,7 @@ class FirewallSystemTest(unittest.TestCase):
         def run(cmd):
             if cmd == "ufw status":
                 return (0, "Status: active\n", "")
-            if cmd == "ufw allow 14422/tcp":
+            if cmd == f"ufw allow {SFTP_PORT}/tcp":
                 return (1, "", "ERROR: problem running ufw")
             return (0, "", "")
 
@@ -328,7 +328,7 @@ class FirewallSystemTest(unittest.TestCase):
         self.assertFalse(result["allowed"])
         self.assertFalse(result["fixed"])
         self.assertIsNotNone(result["warning"])
-        self.assertIn("14422", result["warning"])
+        self.assertIn(str(SFTP_PORT), result["warning"])
 
     def test_no_firewall_detected_defaults_allow(self):
         """四层都没规则 → 默认放行，带提示性警告。"""
@@ -350,7 +350,7 @@ class FirewallSystemTest(unittest.TestCase):
 
         def run(cmd):
             seen.append(cmd)
-            return (0, "Status: active\n14422/tcp ALLOW Anywhere\n", "")
+            return (0, f"Status: active\n{SFTP_PORT}/tcp ALLOW Anywhere\n", "")
 
         check_firewall_system(run=run)
         self.assertTrue(all("systemctl" not in c for c in seen))
@@ -394,7 +394,7 @@ class FirewallOciTest(unittest.TestCase):
         return cli
 
     def test_missing_rule_permission_denied_warns(self):
-        """缺 14422 规则、补规则报 NotAuthorized → 明确警告 + 缺失规则，
+        """缺默认端口规则、补规则报 NotAuthorized → 明确警告 + 缺失规则，
         不静默成功。"""
         cli = self._cli_missing_rule(
             update_error=AuthError("NotAuthorized: not authorized"))
@@ -408,10 +408,10 @@ class FirewallOciTest(unittest.TestCase):
         self.assertEqual(result["missing_rule"]["tcp-options"]
                          ["destination-port-range"]["min"], FIREWALL_PORT)
         self.assertIn("权限不", result["warning"])
-        self.assertIn("14422", result["warning"])
+        self.assertIn(str(FIREWALL_PORT), result["warning"])
 
     def test_allowed_rule_ok(self):
-        """安全列表已有 14422/tcp 入方向规则 → allowed，无警告。"""
+        """安全列表已有默认端口/tcp 入方向规则 → allowed，无警告。"""
         cli = MagicMock()
         cli.sdk_list_vnics.return_value = [{
             "id": "ocid1.vnic.oc1..xxxxxxxx",
@@ -423,7 +423,8 @@ class FirewallOciTest(unittest.TestCase):
             "security-list-ids": [FAKE_SL]}
         rules = [{"protocol": "6", "source": "0.0.0.0/0",
                   "tcp-options": {"destination-port-range":
-                                  {"min": 14422, "max": 14422}}}]
+                                  {"min": FIREWALL_PORT,
+                                  "max": FIREWALL_PORT}}}]
         cli.run.return_value = _sl_get_response(rules)
         result = check_firewall_oci(cli, FAKE_COMPARTMENT,
                                     instance_id=FAKE_INSTANCE)

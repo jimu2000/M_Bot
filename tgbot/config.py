@@ -420,8 +420,7 @@ REGION_PLANS_FILE = os.path.expanduser(os.environ.get(
 # Deploy example: MBOT_GUARD_SSH_KEY=/root/.ssh/rbot_guard. 部署示例：MBOT_GUARD_SSH_KEY=/root/.ssh/rbot_guard
 GUARD_SSH_KEY = os.path.expanduser(os.environ.get(
     "MBOT_GUARD_SSH_KEY", "")) if os.environ.get("MBOT_GUARD_SSH_KEY") else ""
-# Traffic guard SSH port and username (standard instance setup: root + 14422). 流量守护 SSH 端口与用户名（实例标准配置：root + 14422）。
-GUARD_SSH_PORT = 14422
+# Traffic guard SSH username (standard instance setup: root; port is the default SSH port, see GUARD_SSH_PORT below). 流量守护 SSH 用户名（实例标准配置：root；端口是默认 SSH 端口，见下面的 GUARD_SSH_PORT）。
 GUARD_SSH_USER = "root"
 # =====================================================
 
@@ -429,6 +428,11 @@ GUARD_SSH_USER = "root"
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _PROJECT_ROOT not in sys.path:
     sys.path.insert(0, _PROJECT_ROOT)
+
+from oci.dd_init import DD_SSH_PORT
+
+# Traffic guard SSH port: the default SSH port (single source of truth: oci/dd_init.DD_SSH_PORT). 流量守护 SSH 端口：默认 SSH 端口（唯一事实来源见 oci/dd_init.DD_SSH_PORT）。主机记录里的 port 只是优先试探的端口，连机时按记录的端口 → 默认端口 → 22 试探（见 handlers_client._connect_host）。
+GUARD_SSH_PORT = DD_SSH_PORT
 
 
 def get_region_plan(profile, region):

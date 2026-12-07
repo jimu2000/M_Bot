@@ -30,6 +30,8 @@ from unittest.mock import MagicMock, patch
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+from oci.dd_init import DD_SSH_PORT
+
 DD_SECURITY = os.path.join(ROOT, "scripts", "dd_security.sh")
 NGINX_UPD = os.path.join(ROOT, "scripts", "nginx-auto-update.sh")
 XRAY_UPD = os.path.join(ROOT, "scripts", "xray-auto-update.sh")
@@ -90,7 +92,7 @@ class TestDdSecurityScript(unittest.TestCase):
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", stub]))
         with open(os.path.join(stub, "ss"), "w") as f:
             f.write("#!/bin/sh\n"
-                    "echo 'LISTEN 0 128 0.0.0.0:14422 0.0.0.0:* "
+                    f"echo 'LISTEN 0 128 0.0.0.0:{DD_SSH_PORT} 0.0.0.0:* "
                     "users:((\"sshd\",pid=1,fd=3))'\n")
         with open(os.path.join(stub, "sshd"), "w") as f:
             f.write("#!/bin/sh\necho 'port 2222'\n")
@@ -101,7 +103,7 @@ class TestDdSecurityScript(unittest.TestCase):
         out = subprocess.run(
             ["bash", "-c", fn + "\ndetect_ssh_port"],
             capture_output=True, text=True, env=env)
-        self.assertEqual(out.stdout.strip(), "14422")
+        self.assertEqual(out.stdout.strip(), str(DD_SSH_PORT))
         # 2. ss 无输出时 sshd -T 接管。
         with open(os.path.join(stub, "ss"), "w") as f:
             f.write("#!/bin/sh\nexit 0\n")
@@ -313,7 +315,7 @@ class TestGuardFailClosed(unittest.TestCase):
 
         with patch.object(self.mod, "run_cmd_argv", side_effect=fake_run), \
                 patch.object(self.mod, "detect_ssh_port",
-                             return_value=14422), \
+                             return_value=DD_SSH_PORT), \
                 patch.object(self.mod, "get_ip_and_geo",
                              return_value=("203.0.113.10", "新加坡")), \
                 patch.object(self.mod, "get_monthly_rx_tx_gb",

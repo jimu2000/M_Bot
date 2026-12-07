@@ -16,6 +16,9 @@ callback_data 规范（Telegram 限制 64 字节，OCID 约 100 字节放不下�
     batchterminate/delbucket/delobj/createsender/delplan/restartsvc/
     restartbot/openport/upgrade；批量操作与 createsender/restartbot/
     openport/upgrade 时 idx 无用，传 0；delplan 时 idx 是计划 id）
+  - "cip:<n>"       换 IP 撞段：点选本区域某 OCI 公网段当目标段
+    （n 是 user_data["pending_changeip_segments"] 的下标；只定
+    prefix，不执行换 IP）
   - "ba:toggle:<idx>" 批量操作：切换选中某台实例
   - "ba:next"         批量操作：选好实例，进入选动作
   - "ba:action:<act>" 批量操作：选动作（start/stop/restart/terminate）

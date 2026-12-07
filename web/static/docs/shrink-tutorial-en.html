@@ -322,7 +322,7 @@ oci compute volume-attachment attach --instance-id &lt;helper instance OCID&gt; 
 <h3>v2.35.2, bug 1: Step ④ swap did not take effect (found in the 5th retry)</h3>
 <p>The panel log claimed the swap succeeded, but a later OCI check showed the old disk still ATTACHED and the new disk unattached. Fix: after step ④ returns success, the panel now independently reads back the boot volume attachment and verifies the new disk OCID is ATTACHED; if it is still the old disk, has no attachment, or the read-back fails, it errors and rolls back (restores the old disk, stays stopped) instead of entering step ⑤. The read-back verification passed in this 6th retry.</p>
 <h3>v2.35.2, bug 2: Step ⑤ probed only port 22 (found in the 5th retry)</h3>
-<p>Boot verification only probed port 22 by default, but a DD-hardened instance listens for SSH on 14422 — even a healthy boot would time out at this step. Fix: probe in the order 14422 → 22, and pass as soon as either port answers. In this test step ⑤ passed in about 30 seconds.</p>
+<p>Boot verification only probed port 22 by default, but a DD-hardened instance listens for SSH on the default port — even a healthy boot would time out at this step. Fix: probe in the order default port → 22, and pass as soon as either port answers. In this test step ⑤ passed in about 30 seconds.</p>
 <p>One more note: the 5th retry's boot failure (sshd / network did not come up that once) was a one-off startup problem, fixed by a restart. It was not a disk problem — do not doubt the shrink result because of it.</p>
 <h2>15. Known Improvement Items (As of This Test)</h2>
 <ol>

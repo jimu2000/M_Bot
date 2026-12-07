@@ -56,7 +56,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from oci.boot_backup import (
     check_backup_quota,
@@ -94,10 +94,12 @@ from oci.network import (
     ensure_ipv6_for_instance,
     get_primary_vnic,
     get_public_ip,
+    ip_matches_prefix,
     list_ipv6_for_vnic,
     list_vnics,
     repair_instance_ip,
 )
+from oci.public_ip_ranges import get_oci_segments_with_status
 from oci.quota import SHAPE_A1_FLEX, SHAPE_E2_MICRO, check_a1_single_instance_cap
 from oci.volume import get_boot_volume, list_boot_volume_attachments
 from tgbot import config as bot_config
@@ -317,9 +319,14 @@ def _notify_chat_id():
 
 
 class ChangeIpBody(BaseModel):
-    """换 IP 请求体：必须显式确认（旧 IP 立即释放，无法找回）。"""
+    """换 IP 请求体：必须显式确认（旧 IP 立即释放，无法找回）。
+
+    prefix：目标网段（可选），撞段用；max_retries：总尝试次数。
+    """
 
     confirm: bool = False
+    prefix: str | None = None
+    max_retries: int = Field(default=10, ge=1, le=50)
 
 
 class ResizeBody(BaseModel):
@@ -867,24 +874,75 @@ def change_ip(instance_id: str,
               username: str = Depends(get_current_user)):
     """换公网 IP（必须 confirm=true；旧 IP 立即释放，无法找回）。
 
-    复用 oci/network.py 的 change_public_ip：先删旧临时 IP 再创建并
-    绑定新保留 IP（OCI 拒绝给已绑公网 IP 的内网 IP 再绑一个，409）。
-    返回 {old_ip, new_ip}；换 IP 后指向旧 IP 的 DNS/反代需同步更新。
+    复用 oci/network.py 的 change_public_ip：每轮先删已绑的旧公网 IP
+    （保留 IP 与临时 IP 都查）再创建并绑定新保留 IP（OCI 拒绝给已绑
+    公网 IP 的内网 IP 再绑一个，409）。prefix 给了就按目标网段重试撞段
+    （最多 max_retries 次总尝试）；耗尽未命中也不报错，返回最后一次的
+    新 IP（matched=False）。返回 {old_ip, new_ip, attempts, matched,
+    prefix}；换 IP 后指向旧 IP 的 DNS/反代需同步更新。
     """
     if not body.confirm:
         return error_response("换 IP 需要确认：请求体须含 confirm=true",
                               status_code=400)
+    prefix = (body.prefix or "").strip() or None
+    if prefix:
+        try:
+            # 哑地址只触发前缀本身的格式检查，非法报 400。
+            ip_matches_prefix("0.0.0.0", prefix)
+        except ValueError as exc:
+            return error_response(str(exc), status_code=400)
     try:
         cli, compartment_id = resolve_profile(profile, region)
         old_ip = _safe_public_ip(cli, instance_id)
-        new_ip = change_public_ip(cli, compartment_id, instance_id)
+        # 默认值不传参（保持旧调用形状）；给了 prefix / 改了次数才传。
+        change_kwargs = {}
+        if prefix:
+            change_kwargs["prefix"] = prefix
+        if body.max_retries != 10:
+            change_kwargs["max_retries"] = body.max_retries
+        result = change_public_ip(cli, compartment_id, instance_id,
+                                  **change_kwargs)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
     except OCIError as exc:
         return oci_error_response(exc)
+    if isinstance(result, dict):
+        new_ip = result.get("new_ip")
+        attempts = result.get("attempts", 1)
+        matched = result.get("matched", True)
+    else:  # 旧版/假实现返回字符串时兼容。
+        new_ip, attempts, matched = result, 1, True
     clear_instance_list_cache(profile or config.DEFAULT_PROFILE)
     return {"ok": True, "instance_id": instance_id,
-            "old_ip": old_ip, "new_ip": new_ip}
+            "old_ip": old_ip, "new_ip": new_ip,
+            "attempts": attempts, "matched": matched,
+            "prefix": prefix}
+
+
+@router.get("/api/ip-ranges")
+def list_ip_ranges(profile: str = Query(default=None),
+                   region: str = Query(default=None),
+                   username: str = Depends(get_current_user)):
+    """Oracle 公网 IP 段清单（换 IP 撞段下拉框用）。
+
+    按请求的 profile/region（或账号的区域）过滤，只返回该区域 tags 含
+    "OCI" 的 IPv4 CIDR。区域名运行时传入、从官方清单的 regions 数组里
+    动态读，不写死任何区域清单；清单里没有该区域时 segments 为 []，
+    前端回落手动输入。返回 {ok, region, segments, source, updated_at}；
+    segments 为空或拉取失败也不报错（source 说明情况）。
+    """
+    try:
+        cli, _compartment_id = resolve_profile(profile, region)
+        region_name = region or getattr(cli, "region", None)
+        if not region_name:
+            region_name = config.get_region(profile)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    cache_path = os.path.join(config.DATA_DIR, "oci_ip_ranges.json")
+    result = get_oci_segments_with_status(cache_path, region_name)
+    return {"ok": True, "region": region_name,
+            "segments": result["segments"], "source": result["source"],
+            "updated_at": result["updated_at"]}
 
 
 # ================= IPv6 系统内开关（暂时关闭 / 开启） =================
@@ -913,7 +971,7 @@ def _ssh_exec_password(host, password, command, timeout=30,
 
     主机密钥用 web/ssh.py 的 ConfirmingHostKeyPolicy（未知密钥不自动
     信任，抛错让用户先在 Web SSH 里确认指纹；绝不用 AutoAddPolicy）。
-    端口先试 14422（DD / 加固脚本改的端口），再试 22（OCI 默认），
+    端口先试默认端口（DD / 加固脚本改的端口），再试 22（OCI 默认），
     与一键 SSH（/api/ssh/connect-instance）同款顺序。失败抛
     IPv6ToggleError（原因可直接返回前端，不含堆栈、不含密码）。
 

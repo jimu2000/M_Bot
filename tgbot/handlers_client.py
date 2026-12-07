@@ -63,6 +63,7 @@ from telegram.ext import ContextTypes
 
 from oci.client import (OCI_CONFIG_LEGACY_PATH, OCI_CONFIG_ROOT_PATH,
                         OCI_CONFIG_SDK_PATH)
+from oci.dd_init import DD_SSH_PORT
 
 # 主机密钥确认（2026-01-07 审计 H5）：复用 web/ssh.py 的
 # ConfirmingHostKeyPolicy + 待确认流程（与面板同一套 known_hosts、
@@ -310,7 +311,7 @@ MEMHOG_SLEEP_SECONDS = 10 ** 9
 MEMHOG_LOG_PATH = "/tmp/mbot_memhog.log"
 # Instance SSH defaults (used when hosts.json has no saved host matching the IP): 实例 SSH 默认值（hosts.json 里按 IP 匹配不到已保存主机时用）：
 # username / port / key (the default key on the panel server, which must already be added to the instance). 用户名 / 端口 / 密钥（面板服务器上的默认密钥，需已加到实例上）。
-# Port and key can be overridden by env vars: MBOT_MEMHOG_SSH_PORT (default 22; production instances use 14422), MBOT_MEMHOG_SSH_KEY (default ~/.ssh/id_ed25519; must be set to the deploy key when the panel server has no such private key). 端口与密钥可由环境变量覆盖：MBOT_MEMHOG_SSH_PORT（默认 22，生产实例用 14422）、MBOT_MEMHOG_SSH_KEY（默认 ~/.ssh/id_ed25519；面板服务器上没有该私钥时必须设，指向部署用的专用密钥）。
+# Port and key can be overridden by env vars: MBOT_MEMHOG_SSH_PORT (default 22; on production instances that went through DD, use the default DD SSH port), MBOT_MEMHOG_SSH_KEY (default ~/.ssh/id_ed25519; must be set to the deploy key when the panel server has no such private key). 端口与密钥可由环境变量覆盖：MBOT_MEMHOG_SSH_PORT（默认 22，已做 DD 的生产实例用默认 SSH 端口）、MBOT_MEMHOG_SSH_KEY（默认 ~/.ssh/id_ed25519；面板服务器上没有该私钥时必须设，指向部署用的专用密钥）。
 MEMHOG_SSH_USER = "root"
 try:
     MEMHOG_SSH_PORT = int(os.environ.get("MBOT_MEMHOG_SSH_PORT", "22"))
@@ -445,7 +446,7 @@ def _new_ssh_client(host, port=22):
 
 
 def _connect_host(host):
-    """按 host 记录连 SSH（密钥认证，22 与 14422 之间端口回退）。
+    """按 host 记录连 SSH（密钥认证，端口试探顺序：记录的端口 → 默认端口 → 22）。
 
     返回已连接的 paramiko.SSHClient（调用方负责 close）。
     连接/认证失败抛 RemoteCommandError。run_remote_command 与
@@ -476,9 +477,9 @@ def _connect_host(host):
         kwargs["key_filename"] = key_path
         kwargs["look_for_keys"] = False
     ports = [port]
-    if port == 22:
-        ports.append(14422)
-    elif port == 14422:
+    if port != DD_SSH_PORT:
+        ports.append(DD_SSH_PORT)
+    if port != 22:
         ports.append(22)
     for attempt, try_port in enumerate(ports):
         attempt_client = _new_ssh_client(hostname, try_port)
@@ -575,9 +576,8 @@ def run_remote_command(host, command, timeout=COMMAND_TIMEOUT_SECONDS):
     核对指纹确认入库，首次连接不再自动入库）；key_path 存在时用密钥
     认证，否则走 agent / 默认密钥查找（密码不存文件，故不支持密码
     认证）。端口回退：主端口连接失败（超时 / 拒绝 / 无可用连接）时，
-    在 22 与 14422 之间重试一次（新实例默认 22，生产实例用
-    14422；其他端口不回退），每次重试都过同一套密钥校验。认证失败
-    与主机密钥问题不重试，直接报错。
+    按记录的端口 → 默认端口（DD_SSH_PORT）→ 22 的顺序重试，每次重试
+    都过同一套密钥校验。认证失败与主机密钥问题不重试，直接报错。
     连接/认证失败抛 RemoteCommandError；命令执行超时抛 CommandTimeoutError。
     连接逻辑在 _connect_host 里（put_remote_file 共用）。
     """

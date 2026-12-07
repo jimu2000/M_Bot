@@ -1263,7 +1263,8 @@ async function autoConnectInstance(mgr, { instanceId, profile, region, host }) {
     }
     showToast(t("terminal.auto_login_failed", {error: err.message}));
     if (host) $('conn-host').value = host;
-    if (!$('conn-port').value) $('conn-port').value = '14422';
+    // Public build default SSH port (DD / hardening script port). 公开版默认 SSH 端口（DD / 加固脚本改的端口）。
+    if (!$('conn-port').value) $('conn-port').value = '16789';
     $('connect-error').classList.add('hidden');
     $('connect-modal').classList.remove('hidden');
     $('conn-password').focus();

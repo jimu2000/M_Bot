@@ -324,7 +324,7 @@ class TestSshConnectFingerprintReadError(unittest.TestCase):
                         return_value=_fake_paramiko(client)):
             with self.assertLogs("oci.dd_init", level="WARNING") as logs:
                 with self.assertRaises(RuntimeError):
-                    _ssh_connect("1.2.3.4", 14422, "pw",
+                    _ssh_connect("1.2.3.4", 16789, "pw",
                                  host_key_store={})
         self.assertTrue(client.closed)
         self.assertTrue(any("读取远端 host key 指纹失败" in m
@@ -345,7 +345,7 @@ class TestSshConnectFingerprintReadError(unittest.TestCase):
             with mock.patch("oci.dd_init._load_paramiko",
                             return_value=_fake_paramiko(client)):
                 with self.assertRaises(HostKeyChangedError):
-                    _ssh_connect("1.2.3.4", 14422, "pw",
+                    _ssh_connect("1.2.3.4", 16789, "pw",
                                  host_key_store=store)
         finally:
             logger.removeHandler(handler)
@@ -359,7 +359,7 @@ class TestSshConnectFingerprintReadError(unittest.TestCase):
             transport=_FakeTransport(key=_FakePKey(b"\x01\x02\x03")))
         with mock.patch("oci.dd_init._load_paramiko",
                         return_value=_fake_paramiko(client)):
-            got = _ssh_connect("1.2.3.4", 14422, "pw", host_key_store=store)
+            got = _ssh_connect("1.2.3.4", 16789, "pw", host_key_store=store)
         self.assertIs(got, client)
         self.assertFalse(client.closed)
         self.assertEqual(store, {"1.2.3.4": "010203"})
