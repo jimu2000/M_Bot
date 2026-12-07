@@ -262,16 +262,22 @@ class TestInstanceCredentialsSecurity(unittest.TestCase):
 
 class TestNotifySecurity(unittest.TestCase):
 
-    def test_boot_notice_never_contains_password(self):
+    def test_boot_notice_contains_password_and_port(self):
+        # v2.40.0：用户 2026-12-07 明确要求开机成功通知里带 root 密码
+        # 明文与 SSH 端口（方便收到通知直接登录），推翻 2026-11-29
+        # 审计 S2“通知绝不含密码明文”的旧规则。旧断言（密码不在通知里）
+        # 已随规则作废，改断言新行为。
         from tgbot import notify as notify_mod
 
         text = notify_mod.fmt_boot_success(
             "新加坡", "新加坡", "VM.Standard.A1.Flex", 1, 6, 47,
             [{"name": "ARM_2026-01-06", "public_ip": "203.0.113.10",
               "attempts": 1, "elapsed_seconds": 3.0}],
-            root_password="pw-test-123")
-        self.assertNotIn("pw-test-123", text)
-        self.assertIn("已保存到凭据库", text)
+            root_password="pw-test-123", ssh_port=16789, dd=True)
+        self.assertIn("pw-test-123", text)
+        self.assertIn("root密码：pw-test-123", text)
+        self.assertIn("SSH端口：16789", text)
+        self.assertIn("正在 DD", text)
 
     def test_chat_id_outside_allowlist_refused(self):
         from tgbot import notify as notify_mod
@@ -284,21 +290,26 @@ class TestNotifySecurity(unittest.TestCase):
         self.assertIn("不在白名单", err)
         urlopen.assert_not_called()
 
-    def test_notify_boot_success_text_has_no_password(self):
+    def test_notify_boot_success_text_has_password_and_port(self):
+        # 同上：v2.40.0 起 TG/Bark 双通道通知正文都带密码与端口。
         from tgbot import notify as notify_mod
 
         with patch.object(notify_mod, "ALLOWED_USER_IDS", {1}), \
                 patch.object(notify_mod, "send_telegram_message",
                              return_value=(True, "")) as tg, \
                 patch.object(notify_mod, "send_bark",
-                             return_value=(True, "")):
+                             return_value=(True, "")) as bark:
             notify_mod.notify_boot_success(
                 "T", 1, "新加坡", "新加坡", "VM.Standard.A1.Flex",
                 1, 6, 47,
                 [{"name": "ARM_2026-01-06", "public_ip": "203.0.113.10",
                   "attempts": 1, "elapsed_seconds": 3.0}],
-                root_password="pw-test-123")
-        self.assertNotIn("pw-test-123", tg.call_args[0][2])
+                root_password="pw-test-123", ssh_port=22, dd=False)
+        self.assertIn("pw-test-123", tg.call_args[0][2])
+        self.assertIn("root密码：pw-test-123", tg.call_args[0][2])
+        self.assertIn("SSH端口：22", tg.call_args[0][2])
+        self.assertIn("可以正常登录了", tg.call_args[0][2])
+        self.assertIn("pw-test-123", bark.call_args[0][1])
 
 
 class TestBootFormSummary(unittest.TestCase):

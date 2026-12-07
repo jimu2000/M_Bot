@@ -400,6 +400,9 @@ class TestNotifyGrabSuccessFirewallSync(unittest.TestCase):
                 patch("web.tasks.resolve_root_password",
                       return_value="pw"), \
                 patch("web.tasks.notify_dual") as mock_dual, \
+                patch("web.tasks.notify_dd_done",
+                      return_value={"telegram": True, "bark": True,
+                                    "errors": []}) as mock_dd_done, \
                 patch("web.tasks.delete_os_version") as mock_delete, \
                 patch("web.tasks.start_dd_init") as mock_start, \
                 patch("oci.ssh_firewall.sync_ssh_port_firewall",
@@ -416,6 +419,7 @@ class TestNotifyGrabSuccessFirewallSync(unittest.TestCase):
                 "registry": registry, "sync_before": sync_before,
                 "sync_after": list(sync_calls),
                 "mock_save": mock_save, "mock_dual": mock_dual,
+                "mock_dd_done": mock_dd_done,
                 "mock_delete": mock_delete, "mock_start": mock_start,
             }
 
@@ -441,9 +445,14 @@ class TestNotifyGrabSuccessFirewallSync(unittest.TestCase):
         self.assertEqual(kwargs["new_port"], 2222)
         self.assertEqual(kwargs["old_port"], 22)
         out["mock_delete"].assert_called_once_with(FAKE_INSTANCE)
-        self.assertTrue(any(
-            c.args[2] == "🔄 DD 完成"
-            for c in out["mock_dual"].call_args_list))
+        # v2.40.0：dd_done 不再走 notify_dual“🔄 DD 完成”，改走
+        # notify_dd_done（与开机通知同一口径，含 root 密码与 SSH 端口）。
+        out["mock_dd_done"].assert_called_once()
+        _args, kwargs = out["mock_dd_done"].call_args
+        self.assertEqual(kwargs["root_password"], "pw")
+        self.assertEqual(kwargs["ssh_port"], 2222)
+        self.assertTrue(kwargs["has_init_script"])
+        self.assertEqual(kwargs["lang"], "zh")
 
     def test_default_port_sync_before_and_after_dd(self):
         params = {"dd": True, "display_name": "test-1",
@@ -482,7 +491,10 @@ class TestStartDdInitFirewallSync(unittest.TestCase):
                              return_value=([], "script", [])), \
                 patch.object(he, "resolve_root_password",
                              return_value="pw"), \
-                patch.object(he, "notify_dual") as mock_dual:
+                patch.object(he, "notify_dual") as mock_dual, \
+                patch.object(he, "notify_dd_done",
+                             return_value={"telegram": True, "bark": True,
+                                           "errors": []}) as mock_dd_done:
             he._start_dd_init(preset, instances, notify, task_id=None,
                               cli=MagicMock(), previous_ports=previous_ports)
             # 见 web 侧同款注释：dd_done 回调要在 patch 上下文内触发。
@@ -491,7 +503,8 @@ class TestStartDdInitFirewallSync(unittest.TestCase):
             on_event("dd_done", "DD 完成")
             return {"sync_before": sync_before,
                     "sync_after": list(sync_calls),
-                    "start_calls": start_calls, "mock_dual": mock_dual}
+                    "start_calls": start_calls, "mock_dual": mock_dual,
+                    "mock_dd_done": mock_dd_done}
 
     def test_custom_port_sync_before_and_after_dd(self):
         preset = {"dd": True, "root_password": "pw-uuid",
@@ -509,9 +522,14 @@ class TestStartDdInitFirewallSync(unittest.TestCase):
         args, kwargs = out["sync_after"][1]
         self.assertEqual(args[2], 2222)
         self.assertEqual(kwargs["old_port"], 22)
-        self.assertTrue(any(
-            c.args[2] == "🔄 DD 完成"
-            for c in out["mock_dual"].call_args_list))
+        # v2.40.0：dd_done 不再走 notify_dual“🔄 DD 完成”，改走
+        # notify_dd_done（与开机通知同一口径，含 root 密码与 SSH 端口）。
+        out["mock_dd_done"].assert_called_once()
+        _args, kwargs = out["mock_dd_done"].call_args
+        self.assertEqual(kwargs["root_password"], "pw-uuid")
+        self.assertEqual(kwargs["ssh_port"], 2222)
+        self.assertTrue(kwargs["has_init_script"])
+        self.assertEqual(kwargs["lang"], "zh")
 
     def test_default_port_and_no_previous_ports(self):
         preset = {"dd": True, "root_password": "pw-uuid",

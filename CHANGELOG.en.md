@@ -9,6 +9,15 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [Unreleased]
 
+## [2.40.0] - 2026-12-07
+
+Minor release (minor +1): the boot-success notification now includes the root password, the SSH port, and the DD status.
+
+- **Boot-success notification includes the root password and SSH port**: the boot-success notification (Telegram + Bark) now shows the root password in plain text and the SSH port, so you can log in straight from the notification without digging the password out of the credential store; the port is the one chosen on the form when DD is on, or 22 when DD is off. The password is still saved to the credential store, and one-click SSH and DD logins keep working as before. This overrides the 2026-11-29 audit rule S2 ("notifications must never contain the password in plain text") at the user's explicit request on 2026-12-07; notifications only go to allowlisted users (Telegram DM + encrypted Bark) — don't forward them to anyone else.
+- **DD status in the notification**: if DD reinstall was selected, the notification says "DD in progress, you'll be notified when it's done" (a separate notice follows when DD and initialization finish); if DD was not selected, it says "You can log in now".
+- **Bilingual notification text**: the notification renders in the recipient's language (bot: the user's language preference; web: the language stored for the Telegram user receiving the notification), using the notify.boot_* keys in tgbot/i18n.py; bot and web are in sync.
+- **DD-done notification also includes the root password and SSH port**: the DD-done notification already existed (both the bot and web dd_done branches sent \"🔄 DD completed\" via notify_dual); this release only swaps its body for notify_dd_done (notify.dd_done_* copy, bilingual), which carries the root password in plain text and the SSH port, same as the boot notice: instance name/IP, DD completed, you can log in now, plus the root password and SSH port, so you can log in straight after DD finishes. When an init script follows, it adds a line \"The init script is now running; you'll be notified when it finishes\", and a separate init-done notice follows later.
+
 ## [2.39.0] - 2026-12-07
 
 Minor release (minor +1): the public build's default SSH port is now 16789, and the fleet's real port no longer appears anywhere in the public repository.

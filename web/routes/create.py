@@ -47,6 +47,7 @@ from oci.instance import get_image_arch
 from oci.quota import can_launch, check_a1_single_instance_cap
 from tgbot import config as bot_config
 from tgbot.bark import load_bark_config
+from tgbot.i18n import get_user_lang
 from tgbot.boot_form import (
     AD_PLACEHOLDER,
     SSH_KEYS_PLACEHOLDER,
@@ -492,13 +493,17 @@ def create_instance(body: CreateBody,
             "init_script": script,
         }
         # Dual-channel notification info (passed in memory to the thread; the password is saved to the per-instance credential store when the instance boots successfully, for later SSH / DD logins). 双通道通知信息（内存里传给线程；开机成功后密码会按实例存进凭据库，供之后 SSH / DD 登录用）。
+        _notify_cid = _notify_chat_id()
         notify = {
             "token": bot_config.TELEGRAM_BOT_TOKEN,
-            "chat_id": _notify_chat_id(),
+            "chat_id": _notify_cid,
             "profile_label": bot_config.profile_display_name(profile_name),
             "region_label": bot_config.get_region_label(region),
             "region_code": region,
             "root_password": root_password,
+            # v2.40.0：通知语言随收通知的 Telegram 用户（机器人端存的
+            # 语言偏好，读不到时默认中文）。
+            "lang": get_user_lang(_notify_cid),
         }
         task_id = start_grab_task(TASKS, cli, compartment_id, params,
                                   notify=notify)
@@ -506,13 +511,13 @@ def create_instance(body: CreateBody,
         return error_response(str(exc), status_code=400)
     except OCIError as exc:
         return oci_error_response(exc)
-    # The root password is returned with the response once (shown once in the frontend modal); the server also keeps it in the per-instance credential store for later SSH / DD logins (tgbot/instance_credentials.py). It is NEVER sent in the boot-success Telegram/Bark notification (2026-11-29 audit S2) and NEVER returned again by any later API (GET /api/instances/{id}/password only reports has_root_password). root 密码随响应返回一次（前端弹窗展示一次，并注明只显示一次）；服务端还会把它按实例存进凭据库，供之后 SSH / DD 登录用。开机成功通知（Telegram/Bark）里不再带密码（2026-11-29 审计 S2），之后任何接口也不再返回它（GET 密码接口只返回是否已保存）。
+    # The root password is returned with the response once (shown once in the frontend modal); the server also keeps it in the per-instance credential store for later SSH / DD logins (tgbot/instance_credentials.py). It is also included in the boot-success Telegram/Bark notification together with the SSH port (v2.40.0, user explicitly requested on 2026-12-07; this overrides the 2026-11-29 audit S2 rule that kept it out of notifications). It is NEVER returned again by any later API (GET /api/instances/{id}/password only reports has_root_password). root 密码随响应返回一次（前端弹窗展示一次，并注明只显示一次）；服务端还会把它按实例存进凭据库，供之后 SSH / DD 登录用。开机成功通知（Telegram/Bark）里也会带密码和 SSH 端口（v2.40.0，用户 2026-12-07 明确要求，推翻 2026-11-29 审计 S2 的旧规则），之后任何接口也不再返回它（GET 密码接口只返回是否已保存）。
     return {"ok": True, "task_id": task_id,
             "root_password": root_password,
             "one_time": True,
             "notice": "root 密码只显示一次，请立即记下；"
                       "之后任何接口都不会再返回它，"
-                      "开机成功通知里也不会再带密码。"}
+                      "开机成功通知里会带密码和 SSH 端口。"}
 
 
 @router.get("/api/tasks")

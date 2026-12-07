@@ -80,16 +80,20 @@ class TestFmtBootSuccess(unittest.TestCase):
             [{"name": "ARM_2026-11-24", "public_ip": "203.0.113.10",
               "attempts": 1, "elapsed_seconds": 3.9}],
             root_password="pw123", region_code="ap-seoul-1",
-            ssh_key_set=True)
+            ssh_key_set=True, ssh_port=16789, dd=False)
         self.assertIn("🎉 恭喜，开机成功！", text)
         self.assertIn("账号：新加坡", text)
         self.assertIn("cpu类型：ARM", text)
         self.assertIn("cpu数量：1 核", text)
         self.assertIn("内存大小：6 GB", text)
         self.assertIn("硬盘选择：47 GB", text)
-        # S2: 通知只写“密码已保存到凭据库”，绝不含密码明文。
-        self.assertIn("root密码：已保存到凭据库", text)
-        self.assertNotIn("pw123", text)
+        # v2.40.0（用户 2026-12-07 明确要求，推翻 2026-11-29 审计 S2）：
+        # 通知里直接带 root 密码明文与 SSH 端口，方便收到通知直接登录。
+        self.assertIn("root密码：pw123", text)
+        self.assertIn("SSH端口：16789", text)
+        # 没选 DD：通知写“可以正常登录了”。
+        self.assertIn("可以正常登录了", text)
+        self.assertNotIn("正在 DD", text)
         self.assertIn("公钥：已设置", text)
         self.assertIn("开机数量：第 1/1 个", text)
         self.assertIn("实例：ARM_2026-11-24", text)
@@ -97,8 +101,8 @@ class TestFmtBootSuccess(unittest.TestCase):
         self.assertIn("花费时间：4 秒", text)
         self.assertIn("开机地区：ap-seoul-1（首尔）", text)
         self.assertIn("ip：203.0.113.10", text)
-        self.assertIn("注意📢：root密码机器人已保存到凭据库，之后 SSH（开机后、DD 后）"
-                      "会用它登录；登录后请立即修改密码", text)
+        self.assertIn("注意📢：root密码已在上面给出并已保存到凭据库；"
+                      "登录后请立即修改密码", text)
 
     def test_no_password_no_line(self):
         text = notify_mod.fmt_boot_success(

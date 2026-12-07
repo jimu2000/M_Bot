@@ -190,7 +190,7 @@ from tgbot.watchdog import (
 )
 from tgbot.notify import (DEFAULT_BOOT_DISK_GB, fmt_notify_outcome,
                           fmt_paid_instance_alert, notify_boot_success,
-                          notify_dual, start_ip_followup)
+                          notify_dd_done, notify_dual, start_ip_followup)
 from tgbot.backup_watch import start_backup_watch
 from tgbot.paid_profiles import is_paid_profile, set_paid_profile
 from tgbot.cpu_model import host_for_ip
@@ -2081,8 +2081,9 @@ def _run_grabber_thread(task_id, cli, compartment_id, preset, notify=None,
     不符释放（永删引导卷）继续抢；guard 密钥未配置时筛不了，
     任务详情里写明并抢到即留。
     notify（可选）：{"token", "chat_id", "profile_label", "region_label",
-    "root_password"}，成功后双通道推送开机成功通知（TG + Bark，
-    Bark 未开启时只推 TG；root_password 为空时不带密码行）。
+    "root_password", "lang"}，成功后双通道推送开机成功通知（TG + Bark，
+    Bark 未开启时只推 TG；root_password 为空时不带密码行；通知里含
+    root 密码明文与 SSH 端口，另有 DD 状态行——v2.40.0 用户明确要求）。
     通知失败不影响任务状态，只记日志（密码绝不进日志）。
     持久化：启动时把完整抢机规格写进共享任务记录（grab_spec），
     每抢到一台就更新已抢列表；服务重启后 resume_interrupted_grabs
@@ -2228,7 +2229,8 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
     （2026-11-28 用户要求“立即改”——没脚本就不跟踪、不通知是个缺口）。
     preset 里没密码时（比如重启恢复重跑）先看 notify，再按实例 OCID
     读凭据库里开机时存的那份；三处都没有才跳过。
-    DD 完成 / 初始化完成 / 失败时经 notify_dual 双通道推送。无公网 IP
+    DD 完成经 notify_dd_done 双通道推送（含密码与端口，与开机通知
+    同一口径）；初始化完成 / 失败时经 notify_dual 双通道推送。无公网 IP
     的实例起不了任务（SSH 没地址可连），记日志提示人工处理。
     cli：OCI 客户端（传了才同步 OCI 防火墙；不传只跑 DD 初始化）。
     previous_ports：{instance_id: DD 前的旧 SSH 端口}（调用方在
@@ -2279,8 +2281,17 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                     cli, _iid, normalize_ssh_port(preset.get("ssh_port")),
                     old_port=((previous_ports or {}).get(_iid) or 22),
                     log=_log)
-                # dd_done 的 message 已含“有/无初始化脚本”的说明，直接发。
-                notify_dual(token, chat_id, "🔄 DD 完成", message)
+                # v2.40.0：DD 完成通知与开机成功通知同一口径，含 root
+                # 密码明文与 SSH 端口（用户 2026-12-07 明确要求，DD 完成
+                # 后直接登录）。message 里“有/无初始化脚本”的说明由
+                # has_init_script 接着传（dd_script 是合并后的脚本：
+                # 装加固或用户脚本时非空，与 run_dd_init 的判断一致）。
+                notify_dd_done(token, chat_id, _name, _ip,
+                               root_password=dd_password,
+                               ssh_port=normalize_ssh_port(
+                                   preset.get("ssh_port")),
+                               has_init_script=bool(dd_script),
+                               lang=notify.get("lang") or "zh")
             elif event_type == "init_done":
                 # init_done 的 message 已含验证结果（密码登录可用与否），
                 # 直接发双通道通知（Telegram + Bark）。
@@ -2380,12 +2391,19 @@ def _notify_boot_success(cli, preset, successes, notify, task_id=None):
             shape, ocpus, memory_gb,
             preset.get("boot_volume_size_gbs") or DEFAULT_BOOT_DISK_GB,
             instances,
-            root_password=notify.get("root_password"),
+            # 通知里带的密码用 _password（与上面存进凭据库的是同一份）。
+            root_password=_password,
             region_code=notify.get("region_code"),
             ssh_key_set=bool(preset.get("ssh_keys_file")
                              or preset.get("ssh_public_key")),
             cpu_unverified=notify.get("cpu_unverified", False),
-            cpu_model=cpu_model)
+            cpu_model=cpu_model,
+            # v2.40.0：通知里带 root 密码与 SSH 端口（DD 开时是表单选的
+            # 端口，DD 关时是 22），再加 DD 状态行（选了 DD 写“正在 DD”，
+            # 没选写“可以正常登录了”）；语言随用户。
+            ssh_port=_effective_ssh_port(preset),
+            dd=bool(preset.get("dd")),
+            lang=notify.get("lang") or "zh")
         if result.get("errors"):
             line = "开机成功通知部分失败：" + "; ".join(result["errors"])
             logger.warning("%s", line)
@@ -2662,6 +2680,8 @@ async def boot_go_callback(update, context):
         "region_label": region_label,
         "region_code": get_current_region(context),
         "root_password": root_password,
+        # v2.40.0：通知语言随用户（开机成功通知按这个语言渲染中英双语）。
+        "lang": lang_of(update, context),
     }
     thread = threading.Thread(
         target=_run_grabber_thread,

@@ -79,6 +79,7 @@ from tgbot.notify import (
     fmt_notify_outcome,
     fmt_paid_instance_alert,
     notify_boot_success,
+    notify_dd_done,
     notify_dual,
     start_ip_followup,
 )
@@ -718,16 +719,23 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
             shape, ocpus, memory_gb,
             params.get("boot_volume_size_gbs"),
             instances,
-            # S2（2026-11-29 审计）：开机成功通知里绝不带 root 密码明文
-            # （Telegram/Bark 都是第三方通道，密码一旦发出即不可收回）。
-            # 密码只存服务端凭据库（上面 save_credential），一键 SSH 与
-            # DD 登录直接读库，不靠通知回传。
-            root_password=None,
+            # v2.40.0：开机成功通知里带 root 密码明文与 SSH 端口
+            # （用户 2026-12-07 明确要求，方便收到通知直接登录；
+            # 推翻 2026-11-29 审计 S2“通知绝不带密码明文”的旧规则，
+            # 此前这里特意传 None 不带密码）。
+            # 密码同时仍存服务端凭据库（上面 save_credential），
+            # 一键 SSH 与 DD 登录直接读库。
+            root_password=notify.get("root_password"),
             region_code=notify.get("region_code"),
             ssh_key_set=bool(params.get("ssh_keys_file")
                              or params.get("ssh_public_key")),
             cpu_unverified=notify.get("cpu_unverified", False),
-            cpu_model=getattr(result, "cpu_model", None))
+            cpu_model=getattr(result, "cpu_model", None),
+            # DD 开时是表单选的端口，DD 关时是 22；DD 状态行：选了 DD
+            # 写“正在 DD”，没选写“可以正常登录了”；语言随用户。
+            ssh_port=_effective_ssh_port(params),
+            dd=bool(params.get("dd")),
+            lang=notify.get("lang") or "zh")
         if outcome.get("errors"):
             registry.append_log(
                 task_id,
@@ -781,8 +789,17 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                         _effective_ssh_port(params),
                         old_port=(previous_ssh_port or 22),
                         log=lambda m: registry.append_log(task_id, m))
-                    # dd_done 的 message 已含“有/无初始化脚本”的说明，直接发。
-                    notify_dual(token, chat_id, "🔄 DD 完成", message)
+                    # v2.40.0：DD 完成通知与开机成功通知同一口径，含
+                    # root 密码明文与 SSH 端口（用户 2026-12-07 明确要求，
+                    # DD 完成后直接登录）。message 里“有/无初始化脚本”
+                    # 的说明由 has_init_script 接着传（dd_script 是合并
+                    # 后的脚本：装加固或用户脚本时非空，与 run_dd_init
+                    # 的判断一致）。
+                    notify_dd_done(token, chat_id, _name, _ip,
+                                   root_password=_dd_password,
+                                   ssh_port=_effective_ssh_port(params),
+                                   has_init_script=bool(dd_script),
+                                   lang=notify.get("lang") or "zh")
                 elif event_type == "init_done":
                     # init_done 的 message 已含验证结果（密码登录可用与否），
                     # 直接发双通道通知（Telegram + Bark）。

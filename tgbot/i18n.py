@@ -620,6 +620,58 @@ STRINGS = {
                                 "up, public IP: {ip}"},
     "boot.grab_failed": {"zh": "❌ 抢机失败：{label}\n{reason}",
                          "en": "❌ Grab failed: {label}\n{reason}"},
+    # ---- 开机成功通知（v2.40.0：通知里含 root 密码明文与 SSH 端口，
+    # 用户 2026-12-07 明确要求；另加 DD 状态行） ----
+    "notify.boot_title": {"zh": "🎉 恭喜，开机成功！",
+                          "en": "🎉 Congratulations, boot successful!"},
+    "notify.boot_account": {"zh": "账号：{label}", "en": "Account: {label}"},
+    "notify.boot_cpu_type": {"zh": "cpu类型：{cpu}", "en": "CPU type: {cpu}"},
+    "notify.boot_cpu_count": {"zh": "cpu数量：{count} 核",
+                              "en": "CPU count: {count} cores"},
+    "notify.boot_memory": {"zh": "内存大小：{size} GB",
+                           "en": "Memory: {size} GB"},
+    "notify.boot_disk": {"zh": "硬盘选择：{disk}", "en": "Disk: {disk}"},
+    "notify.boot_disk_default": {"zh": "默认", "en": "Default"},
+    "notify.boot_root_password": {"zh": "root密码：{password}",
+                                  "en": "Root password: {password}"},
+    "notify.boot_ssh_port": {"zh": "SSH端口：{port}", "en": "SSH port: {port}"},
+    "notify.boot_ssh_key": {"zh": "公钥：{status}", "en": "SSH key: {status}"},
+    "notify.boot_ssh_key_set": {"zh": "已设置", "en": "Set"},
+    "notify.boot_ssh_key_unset": {"zh": "未设置", "en": "Not set"},
+    "notify.boot_count": {"zh": "开机数量：第 1/1 个", "en": "Instances: 1/1"},
+    "notify.boot_instance": {"zh": "实例：{name}", "en": "Instance: {name}"},
+    "notify.boot_elapsed": {"zh": "花费时间：{seconds} 秒",
+                            "en": "Time elapsed: {seconds}s"},
+    "notify.boot_attempts": {"zh": "抢机次数：{count} 次",
+                             "en": "Grab attempts: {count}"},
+    "notify.boot_region": {"zh": "开机地区：{region}", "en": "Region: {region}"},
+    "notify.boot_ip": {"zh": "ip：{ip}", "en": "IP: {ip}"},
+    "notify.boot_ip_pending": {"zh": "获取中，稍后在实例列表查看",
+                               "en": "Assigning, check the instance list later"},
+    "notify.boot_item": {"zh": "第 {i}/{total} 个：{name}",
+                         "en": "No. {i}/{total}: {name}"},
+    "notify.boot_cpu_unverified": {"zh": "⚠️ CPU 未验明，请人工核对",
+                                   "en": "⚠️ CPU not verified, please check "
+                                         "manually"},
+    "notify.boot_dd_running": {"zh": "正在 DD，完成后会再通知",
+                               "en": "DD in progress, you'll be notified "
+                                     "when it's done"},
+    "notify.boot_ready": {"zh": "可以正常登录了", "en": "You can log in now"},
+    "notify.boot_password_note": {
+        "zh": "注意📢：root密码已在上面给出并已保存到凭据库；登录后请立即修改密码",
+        "en": "Note 📢: the root password is shown above and saved to the "
+              "credential store; please change it immediately after "
+              "logging in"},
+    # ---- DD 完成通知（v2.40.0：与开机成功通知同一口径，含 root 密码
+    # 明文与 SSH 端口，用户 2026-12-07 明确要求；密码/端口/“可以登录”
+    # 三行复用开机通知的 notify.boot_* 文案） ----
+    "notify.dd_done_title": {"zh": "🔄 DD 完成！", "en": "🔄 DD completed!"},
+    "notify.dd_done_instance": {"zh": "实例：{name}", "en": "Instance: {name}"},
+    "notify.dd_done_ip": {"zh": "IP：{ip}", "en": "IP: {ip}"},
+    "notify.dd_done_init_running": {
+        "zh": "初始化脚本开始执行，完成后会再通知",
+        "en": "The init script is now running; you'll be notified when "
+              "it finishes"},
     # ---- 配额 / 流量 / 花费 / 任务 ----
     "quota.title": {"zh": "[{profile}] 免费额度（{status}）：",
                     "en": "[{profile}] Free tier ({status}):"},

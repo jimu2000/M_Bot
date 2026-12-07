@@ -1201,7 +1201,8 @@ class TestCreateAndTasksApi(WebApiTestCase):
             self, mock_can, mock_grabber_cls, mock_ip, mock_notify):
         """v1.11.0：默认 root 登录开启时后端生成 UUID 密码，响应带回，
         Grabber 收到含 chpasswd 的 cloud-init，抢机成功后调双通道通知。
-        S2：通知里不再带密码明文（密码只存服务端凭据库）。"""
+        v2.40.0：通知里带 root 密码明文与 SSH 端口（用户 2026-12-07
+        明确要求，推翻 S2 旧规则）；DD 没选时端口 22、DD 状态为可登录。"""
         mock_grabber_cls.return_value.run.return_value = GrabResult(
             instance_id=FAKE_INSTANCE, attempts=1, releases=0,
             elapsed_seconds=5.0)
@@ -1226,9 +1227,14 @@ class TestCreateAndTasksApi(WebApiTestCase):
         args, kwargs = mock_notify.call_args
         self.assertEqual(args[8][0]["name"], "test-instance")
         self.assertEqual(args[8][0]["public_ip"], "203.0.113.10")
-        # S2: the notification must NOT carry the root password any more.
-        # S2：通知里绝不能再带 root 密码明文。
-        self.assertIsNone(kwargs["root_password"])
+        # v2.40.0: the notification carries the root password in plain
+        # text plus the SSH port (user explicitly requested on 2026-12-07,
+        # overriding audit S2). DD is off here, so the port is 22.
+        # v2.40.0：通知里带 root 密码明文与 SSH 端口；DD 没选，端口 22。
+        self.assertEqual(kwargs["root_password"], password)
+        self.assertEqual(kwargs["ssh_port"], 22)
+        self.assertFalse(kwargs["dd"])
+        self.assertIn(kwargs["lang"], ("zh", "en"))
         self.assertTrue(kwargs["ssh_key_set"])
 
     @patch("web.tasks.notify_boot_success",
@@ -1767,10 +1773,17 @@ class TestNotifyGrabSuccess(unittest.TestCase):
         self.assertEqual(args[8][0]["name"], "ARM_2026-11-24")
         self.assertEqual(args[8][0]["public_ip"], FAKE_IP)
         self.assertEqual(args[8][0]["attempts"], 2)
-        # S2: the boot-success notification must NOT carry the root
-        # password (it is only saved to the server-side credential store).
-        # S2：开机成功通知里绝不能带 root 密码明文（只存服务端凭据库）。
-        self.assertIsNone(kwargs["root_password"])
+        # v2.40.0: the boot-success notification carries the root
+        # password in plain text plus the SSH port (user explicitly
+        # requested on 2026-12-07, overriding audit S2). The password
+        # is still saved to the server-side credential store as well.
+        # v2.40.0：开机成功通知里带 root 密码明文与 SSH 端口；DD 没选，
+        # 端口 22、状态为可登录。
+        self.assertEqual(kwargs["root_password"],
+                         "0123456789abcdef0123456789abcdef")
+        self.assertEqual(kwargs["ssh_port"], 22)
+        self.assertFalse(kwargs["dd"])
+        self.assertEqual(kwargs["lang"], "zh")
         self.assertEqual(kwargs["region_code"], "ap-seoul-1")
         self.assertTrue(kwargs["ssh_key_set"])
         dual.assert_not_called()

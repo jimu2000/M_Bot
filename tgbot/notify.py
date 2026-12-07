@@ -4,13 +4,18 @@ Telegram 不走 python-telegram-bot 的事件循环，直接 HTTP 调
 Bot API（sendMessage），所以抢机线程里也能发；Bark 走
 tgbot.bark.send_bark（AES-256-CBC 加密推送）。
 通知函数绝不抛异常（失败只返回错误，调用方线程不能因此死掉），
-Token / Key / 密码绝不记日志、不出现在返回值里。
-通知正文绝不含 root 密码明文：开机成功通知只写“密码已保存到
-凭据库”，密码本身只在创建当次由开机流程一次性展示（见
-handlers_extra.boot_go_callback），之后一律从凭据库取。
+Token / Key 绝不记日志、不出现在返回值里。
+开机成功通知含 root 密码明文与 SSH 端口号：用户 2026-12-07 明确
+要求（v2.40.0），方便收到通知直接登录；这推翻了 2026-11-29
+审计 S2“通知绝不含密码明文”的规则。密码同时仍存进凭据库
+（调用方在发通知前存好），通知只发给白名单用户（Telegram 私聊
++ 加密 Bark），不要转发给别人。DD 完成通知（notify_dd_done）
+与开机成功通知同一口径：同样含 root 密码明文与 SSH 端口号。
 发送入口统一校验 chat_id 在白名单（ALLOWED_USER_IDS）里：
 白名单外的 chat_id 直接拒绝发送（web/telegram_notify.py 的
 发送入口需 Web 组同步做同样校验）。
+通知正文走 tgbot/i18n.py 的 notify.boot_* 文案，按用户语言
+（lang 参数，默认中文）渲染中英双语。
 """
 
 import json
@@ -22,6 +27,7 @@ import urllib.request
 
 from tgbot.bark import send_bark
 from tgbot.config import ALLOWED_USER_IDS
+from tgbot.i18n import t as _t
 
 logger = logging.getLogger(__name__)
 
@@ -179,15 +185,19 @@ def cpu_type_label(shape):
 def fmt_boot_success(profile_label, region_label, shape, ocpus,
                      memory_gb, disk_gb, instances, root_password=None,
                      region_code=None, ssh_key_set=False,
-                     cpu_unverified=False, cpu_model=None):
+                     cpu_unverified=False, cpu_model=None,
+                     ssh_port=None, dd=False, lang="zh"):
     """开机成功通知全文（照 R 探长成功消息的字段结构）。
 
     instances：每台 {"name", "public_ip", "attempts", "elapsed_seconds"}。
-    root_password 只作“是否设了密码”的标志：有值时只写一行
-    “root密码：已保存到凭据库”，绝不把密码值写进正文（Telegram
-    与 Bark 通知都不含明文；密码只在创建当次由开机流程一次性
-    展示，之后从凭据库取）。
-    disk_gb 为 None 时硬盘行显示"默认"（镜像默认大小）。
+    root_password 有值时直接写进正文（v2.40.0，用户 2026-12-07 明确
+    要求，方便收到通知直接登录；推翻 2026-11-29 审计 S2 的旧规则）。
+    ssh_port 有值时写一行 SSH 端口（DD 开时是表单选的端口，DD 关时
+    是 22，由调用方按 _effective_ssh_port 算好传进来）。
+    dd 为 True 时末尾写“正在 DD”（DD 进行中，完成后会再通知）；
+    为 False 时写“可以正常登录了”。
+    lang：通知语言（"zh"/"en"），文案走 tgbot/i18n.py 的 notify.boot_*
+    键；默认中文。disk_gb 为 None 时硬盘行显示"默认"（镜像默认大小）。
     region_code 是区域代码（如 ap-seoul-1），有则与中文名一起显示。
     cpu_unverified 为 True 时追加一行 CPU 未验明提醒（抢机时 SSH
     查不到 CPU 型号，实例暂留未释放）。
@@ -196,44 +206,65 @@ def fmt_boot_success(profile_label, region_label, shape, ocpus,
     cpu_model 有值时 cpu 类型行显示具体型号（如 "AMD EPYC 7J13"），
     否则回落到 cpu_type_label(shape) 的 AMD/ARM。
     """
-    lines = ["🎉 恭喜，开机成功！"]
-    lines.append(f"账号：{profile_label}")
-    lines.append(f"cpu类型：{cpu_model or cpu_type_label(shape)}")
-    lines.append(f"cpu数量：{ocpus} 核")
-    lines.append(f"内存大小：{memory_gb} GB")
-    disk_text = "默认" if disk_gb is None else f"{disk_gb} GB"
-    lines.append(f"硬盘选择：{disk_text}")
+    lines = [_t(lang, "notify.boot_title")]
+    lines.append(_t(lang, "notify.boot_account", label=profile_label))
+    lines.append(_t(lang, "notify.boot_cpu_type",
+                    cpu=cpu_model or cpu_type_label(shape)))
+    lines.append(_t(lang, "notify.boot_cpu_count", count=ocpus))
+    lines.append(_t(lang, "notify.boot_memory", size=memory_gb))
+    disk_text = (_t(lang, "notify.boot_disk_default")
+                 if disk_gb is None else f"{disk_gb} GB")
+    lines.append(_t(lang, "notify.boot_disk", disk=disk_text))
     if root_password:
-        lines.append("root密码：已保存到凭据库")
-    lines.append(f"公钥：{'已设置' if ssh_key_set else '未设置'}")
+        lines.append(_t(lang, "notify.boot_root_password",
+                        password=root_password))
+    if ssh_port is not None:
+        lines.append(_t(lang, "notify.boot_ssh_port", port=ssh_port))
+    lines.append(_t(lang, "notify.boot_ssh_key",
+                    status=_t(lang, "notify.boot_ssh_key_set")
+                    if ssh_key_set
+                    else _t(lang, "notify.boot_ssh_key_unset")))
     if region_code and region_label and region_code != region_label:
-        region_text = f"{region_code}（{region_label}）"
+        # 括号随语言：中文用全角（），英文用半角 ()。
+        region_text = (f"{region_code}（{region_label}）"
+                       if lang == "zh"
+                       else f"{region_code} ({region_label})")
     else:
         region_text = region_code or region_label
     total = len(instances)
     if total == 1:
         inst = instances[0]
-        lines.append(f"开机数量：第 1/1 个")
-        lines.append(f"实例：{inst['name']}")
-        lines.append(f"花费时间：{inst['elapsed_seconds']:.0f} 秒")
-        lines.append(f"抢机次数：{inst['attempts']} 次")
-        lines.append(f"开机地区：{region_text}")
-        lines.append(
-            f"ip：{inst.get('public_ip') or '获取中，稍后在实例列表查看'}")
+        lines.append(_t(lang, "notify.boot_count"))
+        lines.append(_t(lang, "notify.boot_instance", name=inst["name"]))
+        lines.append(_t(lang, "notify.boot_elapsed",
+                        seconds=f"{inst['elapsed_seconds']:.0f}"))
+        lines.append(_t(lang, "notify.boot_attempts",
+                        count=inst["attempts"]))
+        lines.append(_t(lang, "notify.boot_region", region=region_text))
+        lines.append(_t(lang, "notify.boot_ip",
+                        ip=inst.get("public_ip")
+                        or _t(lang, "notify.boot_ip_pending")))
     else:
-        lines.append(f"开机地区：{region_text}")
+        lines.append(_t(lang, "notify.boot_region", region=region_text))
         for i, inst in enumerate(instances, start=1):
             lines.append("")
-            lines.append(f"第 {i}/{total} 个：{inst['name']}")
-            lines.append(
-                f"ip：{inst.get('public_ip') or '获取中，稍后在实例列表查看'}")
-            lines.append(f"花费时间：{inst['elapsed_seconds']:.0f} 秒")
-            lines.append(f"抢机次数：{inst['attempts']} 次")
+            lines.append(_t(lang, "notify.boot_item", i=i, total=total,
+                            name=inst["name"]))
+            lines.append(_t(lang, "notify.boot_ip",
+                            ip=inst.get("public_ip")
+                            or _t(lang, "notify.boot_ip_pending")))
+            lines.append(_t(lang, "notify.boot_elapsed",
+                            seconds=f"{inst['elapsed_seconds']:.0f}"))
+            lines.append(_t(lang, "notify.boot_attempts",
+                            count=inst["attempts"]))
+    # DD 状态：选了 DD 的写“正在 DD”（DD 进行中，完成后会再通知）；
+    # 没选 DD 的写“可以正常登录了”。
+    lines.append(_t(lang, "notify.boot_dd_running")
+                 if dd else _t(lang, "notify.boot_ready"))
     if cpu_unverified:
-        lines.append("⚠️ CPU 未验明，请人工核对")
+        lines.append(_t(lang, "notify.boot_cpu_unverified"))
     if root_password:
-        lines.append("注意📢：root密码机器人已保存到凭据库，之后 SSH"
-                     "（开机后、DD 后）会用它登录；登录后请立即修改密码")
+        lines.append(_t(lang, "notify.boot_password_note"))
     return "\n".join(lines)
 
 
@@ -278,12 +309,15 @@ def notify_boot_success(token, chat_id, profile_label, region_label,
                         shape, ocpus, memory_gb, disk_gb, instances,
                         root_password=None, region_code=None,
                         ssh_key_set=False, cpu_unverified=False,
-                        cpu_model=None):
+                        cpu_model=None, ssh_port=None, dd=False,
+                        lang="zh"):
     """开机成功双通道推送：Telegram + Bark。
 
     任一通道未配置时只跳过该通道（不记错误），两通道都未配置时静默
     跳过；只把真实发送失败记进 errors。返回
     {"telegram": bool, "bark": bool, "errors": [str]}。绝不抛异常。
+    root_password / ssh_port / dd 直接写进通知正文（v2.40.0，用户
+    明确要求）；lang 决定通知语言（"zh"/"en"，默认中文）。
     """
     text = fmt_boot_success(profile_label, region_label, shape, ocpus,
                             memory_gb, disk_gb, instances,
@@ -291,7 +325,8 @@ def notify_boot_success(token, chat_id, profile_label, region_label,
                             region_code=region_code,
                             ssh_key_set=ssh_key_set,
                             cpu_unverified=cpu_unverified,
-                            cpu_model=cpu_model)
+                            cpu_model=cpu_model,
+                            ssh_port=ssh_port, dd=dd, lang=lang)
     result = {"telegram": False, "bark": False, "errors": []}
     try:
         ok, err = send_telegram_message(token, chat_id, text)
@@ -303,7 +338,71 @@ def notify_boot_success(token, chat_id, profile_label, region_label,
     except Exception as exc:  # noqa: BLE001
         result["errors"].append(f"Telegram：{exc}")
     try:
-        ok, err = send_bark("🎉 恭喜，开机成功！", text)
+        ok, err = send_bark(_t(lang, "notify.boot_title"), text)
+        result["bark"] = ok
+        # Bark not enabled / not configured is a normal state, not an error. Bark 未开启/未配置是正常状态，不记为错误。
+        if not ok and not _is_not_configured(err):
+            result["errors"].append(f"Bark：{err}")
+    except Exception as exc:  # noqa: BLE001
+        result["errors"].append(f"Bark：{exc}")
+    return result
+
+
+def fmt_dd_done(instance_name, public_ip, root_password=None,
+                ssh_port=None, has_init_script=False, lang="zh"):
+    """DD 完成通知全文（v2.40.0：与开机成功通知同一口径）。
+
+    实例名/IP、DD 已完成、可以登录了，附 root 密码明文与 SSH 端口号
+    （用户 2026-12-07 明确要求，DD 完成后直接登录；推翻 2026-11-29
+    审计 S2“通知绝不含密码明文”的旧规则，与开机通知同一天改）。
+    密码/端口/“可以登录”三行复用开机通知的 notify.boot_* 文案。
+    has_init_script 为 True 时多一行“初始化脚本开始执行，完成后会
+    再通知”（DD 完成时初始化脚本才刚开始跑，之后还有一条初始化完成
+    通知；没脚本时只有“可以正常登录了”一行）。lang：通知语言
+    （"zh"/"en"），默认中文。public_ip 为空时写“获取中”。
+    """
+    lines = [_t(lang, "notify.dd_done_title")]
+    lines.append(_t(lang, "notify.dd_done_instance",
+                    name=instance_name or "?"))
+    lines.append(_t(lang, "notify.dd_done_ip",
+                    ip=public_ip or _t(lang, "notify.boot_ip_pending")))
+    if root_password:
+        lines.append(_t(lang, "notify.boot_root_password",
+                        password=root_password))
+    if ssh_port is not None:
+        lines.append(_t(lang, "notify.boot_ssh_port", port=ssh_port))
+    lines.append(_t(lang, "notify.boot_ready"))
+    if has_init_script:
+        lines.append(_t(lang, "notify.dd_done_init_running"))
+    return "\n".join(lines)
+
+
+def notify_dd_done(token, chat_id, instance_name, public_ip,
+                   root_password=None, ssh_port=None,
+                   has_init_script=False, lang="zh"):
+    """DD 完成双通道推送：Telegram + Bark（与 notify_boot_success 同逻辑）。
+
+    任一通道未配置时只跳过该通道（不记错误），两通道都未配置时静默
+    跳过；只把真实发送失败记进 errors。返回
+    {"telegram": bool, "bark": bool, "errors": [str]}。绝不抛异常。
+    root_password / ssh_port 直接写进通知正文（v2.40.0，用户明确要求）；
+    lang 决定通知语言（"zh"/"en"，默认中文）。
+    """
+    text = fmt_dd_done(instance_name, public_ip,
+                       root_password=root_password, ssh_port=ssh_port,
+                       has_init_script=has_init_script, lang=lang)
+    result = {"telegram": False, "bark": False, "errors": []}
+    try:
+        ok, err = send_telegram_message(token, chat_id, text)
+        result["telegram"] = ok
+        # Telegram 未配置（token/chat_id 缺失）是正常状态，不记为错误；
+        # 只把真实发送失败记进 errors（与 Bark 同一套规则）。
+        if not ok and not _is_not_configured(err):
+            result["errors"].append(f"Telegram：{err}")
+    except Exception as exc:  # noqa: BLE001
+        result["errors"].append(f"Telegram：{exc}")
+    try:
+        ok, err = send_bark(_t(lang, "notify.dd_done_title"), text)
         result["bark"] = ok
         # Bark not enabled / not configured is a normal state, not an error. Bark 未开启/未配置是正常状态，不记为错误。
         if not ok and not _is_not_configured(err):

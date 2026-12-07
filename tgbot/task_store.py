@@ -63,7 +63,7 @@ GRAB_PARAM_KEYS = (
 # Notification-field allowlist to store in grab_spec (tokens never hit disk; they are read from env at recovery time). grab_spec 里要存的通知字段白名单（token 绝不落盘，恢复时从 env 现读）。
 GRAB_NOTIFY_KEYS = (
     "chat_id", "profile_label", "region_label", "region_code",
-    "root_password",
+    "root_password", "lang",
 )
 # update_record(fields=...) 的字段白名单：白名单外的键直接丢弃
 # （不写盘、不报错，只记 warning），防止调用方误写敏感/内部字段。
