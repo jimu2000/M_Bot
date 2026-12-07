@@ -1,6 +1,6 @@
 # M_Bot 甲骨文云开源管理面板
 
-> **当前版本：v2.41.1** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
+> **当前版本：v2.42.0** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
 
 简体中文 | [English](md/en/README.md)
 
@@ -259,6 +259,10 @@ key_file 如果已经在 `/root` 下，机器人保留原路径；否则自动�
 **DD host key 误报修复（v2.41.1）**
 - DD 等待时 host key 改按 (IP, 端口) 钉住：22（旧系统）与 DD 端口（新系统）指纹不同是重装的正常结果，不再误判中间人而停掉 DD；同一端点指纹变了仍立即停并告警。host key 变化停等待时也双通道推“DD 初始化失败”通知。
 - 开机通知延迟修复：7J13 CPU 筛选只对 E2 形状生效，A1 ARM 不再白等约 3 分钟才发开机通知，抢到即通知。
+
+**DD 可靠性修复（v2.42.0）**
+- InstallNET 会把安装器菜单项设成持久默认启动项，安装器一旦起不来、重启也救不回来；现在 DD 脚本在 InstallNET 跑完后把 GRUB 默认启动项恢复回原 Ubuntu 入口（只保留一次性启动：首次重启仍进安装器，失败时下次重启自动回原系统）。
+- DD 脚本每步写带时间戳的进度行（/root/mbot-dd.log），触发后 30 秒内读回最后一行记进任务日志；安装器文件（/boot/vmlinuz、/boot/initrd.img）校验失败时不进安装器，直接重启回原系统并快速报“DD 初始化失败”，不再等 30 分钟超时。
 
 **其他云**：`clouds/` 下有 AWS / GCP / Azure / DigitalOcean / SolusVM 的
 抽象接口与 stub（待实现，需对应云账号才能真实验证）。

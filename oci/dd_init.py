@@ -252,6 +252,14 @@ INIT_DONE_PATH = "/root/mbot-init.done"
 # SSH trigger (trigger_dd_via_ssh).
 DD_SCRIPT_PATH = "/root/mbot-dd.sh"
 DD_SCRIPT_LOG_PATH = "/root/mbot-dd.log"
+# DD 失败标记（v2.42.0 P1）：DD 脚本在安装器文件校验失败（或
+# InstallNET.sh 下载/校验失败、GRUB 菜单项未写进 grub.cfg）时写下
+# 该文件（首行以 "DD_FAILED:" 开头）再重启回原系统；watcher 在 22
+# 端口连上旧系统时读到它即按失败处理，不必等 30 分钟超时。
+# DD failure marker (written by the DD script before rebooting back
+# to the original system; the watcher fast-fails on it).
+DD_FAILED_MARKER_PATH = "/root/mbot-dd-failed"
+DD_FAILED_MARKER_PREFIX = "DD_FAILED:"
 # SSH 触发 DD 时连的是 DD 前的原系统（Ubuntu，22 端口），不是 DD 后的
 # 目标端口。Port the SSH trigger connects to (pre-DD Ubuntu, port 22).
 DD_TRIGGER_SSH_PORT = 22
@@ -310,19 +318,199 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
     ssh_port = normalize_ssh_port(ssh_port)
     expected_hash = _installnet_sha256()
     quoted_password = shlex.quote(root_password)
-    return (
-        "#!/bin/bash\n"
-        "curl -fsSL --proto '=https' --tlsv1.2 -o InstallNET.sh "
-        f"'{DD_INSTALLNET_URL}'\n"
+    # v2.42.0：DD 脚本在 InstallNET 跑完后、reboot 之前多做三件事
+    # （2026-12-07 web-g35 实测：触发成功、但 InstallNET 改完 GRUB
+    # 重启后实例卡在安装器起不来的阶段，且安装器被钉成持久默认启动
+    # 项，SOFTRESET 也救不回来）：
+    #   P0：把 GRUB 持久默认启动项恢复回原来的 Ubuntu 入口（只保留
+    #     InstallNET 设的一次性 grub2-reboot：首次重启仍进安装器；
+    #     安装器失败时下次重启自动回原系统）。恢复分三层（任一步失败
+    #     都不阻断 reboot）：saved_entry、/etc/default/grub 的
+    #     GRUB_DEFAULT、grub.cfg 里已烘焙的数字默认项（只碰数字行，
+    #     ${next_entry} 的一次性启动行不动）。
+    #   P1：每步写带时间戳的进度行（stdout → /root/mbot-dd.log，
+    #     触发侧在 reboot 前读回最后一行）。
+    #   P1：校验安装器文件（/boot/vmlinuz 与 /boot/initrd.img 存在
+    #     且非空，且与 /tmp 下载件一致）与 grub.cfg 里的安装器菜单项；
+    #     不合格不进安装器，写 /root/mbot-dd-failed 标记、清掉一次性
+    #     启动项，直接 reboot 回原系统，watcher 读到标记即按失败处理。
+    # DD 命令本身（-debian 13、端口、密码、swap）与“InstallNET 正常
+    # 走完也 exit 1，所以用 ; 链 sleep 5; reboot、不能用 &&”一律不动。
+    lines = [
+        "#!/bin/bash",
+        "# mbot-dd.sh：经 SSH 触发的 DD 脚本（见 oci/dd_init.py "
+        "build_dd_script）。",
+        "# 进度行写进 stdout（触发侧 nohup 重定向到 "
+        "/root/mbot-dd.log）。",
+        "_dd_log() { echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] $1\"; }",
+        "# 上次失败残留的标记先清掉（watcher 只认本次运行写的标记）。",
+        f"rm -f {DD_FAILED_MARKER_PATH}",
+        "_dd_log \"DD start: downloading InstallNET.sh\"",
+        "# v2.42.0 P0：InstallNET 会把安装器菜单项设成持久默认启动项",
+        "# （改 /etc/default/grub 的 GRUB_DEFAULT + grub2-set-default），",
+        "# 安装器一旦起不来，每次重启都会反复进同一个坏启动项、救不回来。",
+        "# 先记下原默认启动项，InstallNET 跑完后恢复；只保留它设的一次性",
+        "# grub2-reboot，首次重启仍进安装器，失败时下次重启自动回原系统。",
+        "DD_ORIG_DEFAULT=\"$(grep -E '^GRUB_DEFAULT=' /etc/default/grub "
+        "2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\"' | tr -d \"'\")\"",
+        "[ -z \"$DD_ORIG_DEFAULT\" ] && DD_ORIG_DEFAULT=\"0\"",
+        "DD_ORIG_SAVED=\"\"",
+        "for _dd_env in grub2-editenv grub-editenv; do",
+        "  if command -v \"$_dd_env\" >/dev/null 2>&1; then",
+        "    DD_ORIG_SAVED=\"$(\"$_dd_env\" list 2>/dev/null "
+        "| sed -n 's/^saved_entry=//p')\"",
+        "    [ -n \"$DD_ORIG_SAVED\" ] && break",
+        "  fi",
+        "done",
+        "_dd_log \"saved original GRUB default: $DD_ORIG_DEFAULT\"",
+        "if curl -fsSL --proto '=https' --tlsv1.2 -o InstallNET.sh "
+        f"'{DD_INSTALLNET_URL}'; then",
+        "  _dd_log \"curl InstallNET.sh ok\"",
+        "else",
+        "  _dd_log \"curl InstallNET.sh FAILED\"",
+        "fi",
         "if ! echo '" + expected_hash + "  InstallNET.sh'"
         " | sha256sum -c -; then "
         "echo 'InstallNET.sh SHA256 校验失败，拒绝执行'; "
-        "sleep 5; reboot; exit 1; fi\n"
-        "chmod a+x InstallNET.sh\n"
+        f"echo '{DD_FAILED_MARKER_PREFIX} InstallNET.sh SHA256 mismatch' "
+        f"> {DD_FAILED_MARKER_PATH}; "
+        "_dd_log \"InstallNET.sh SHA256 FAILED, rebooting back to "
+        "original system\"; "
+        "sleep 5; reboot; exit 1; fi",
+        "_dd_log \"InstallNET.sh SHA256 ok\"",
+        "chmod a+x InstallNET.sh",
         f"bash InstallNET.sh -{DD_OS} {DD_VERSION}"
         f' -port "{ssh_port}" -pwd {quoted_password}'
-        f' -swap "{DD_SWAP_MB}"; sleep 5; reboot\n'
-    )
+        f' -swap "{DD_SWAP_MB}"',
+        "DD_INSTALLNET_RC=$?",
+        "_dd_log \"InstallNET exit code: $DD_INSTALLNET_RC\"",
+        "# ---- P0：恢复 GRUB 持久默认启动项（任一步失败都不阻断 reboot）----",
+        "_dd_restore_grub_default() {",
+        "  if [ -n \"$DD_ORIG_SAVED\" ]; then",
+        "    for _dd_cmd in grub2-set-default grub-set-default; do",
+        "      if command -v \"$_dd_cmd\" >/dev/null 2>&1; then",
+        "        \"$_dd_cmd\" \"$DD_ORIG_SAVED\" >/dev/null 2>&1 && break",
+        "      fi",
+        "    done",
+        "  fi",
+        "  if [ -f /etc/default/grub ]; then",
+        "    case \"$DD_ORIG_DEFAULT\" in",
+        "      saved) _dd_line=\"GRUB_DEFAULT=saved\" ;;",
+        "      *[!0-9]*) _dd_line=\"GRUB_DEFAULT=\\\"$DD_ORIG_DEFAULT\\\"\" ;;",
+        "      *) _dd_line=\"GRUB_DEFAULT=$DD_ORIG_DEFAULT\" ;;",
+        "    esac",
+        "    _dd_tmp=\"$(mktemp)\"",
+        "    if grep -v '^GRUB_DEFAULT=' /etc/default/grub "
+        "> \"$_dd_tmp\" 2>/dev/null; then",
+        "      printf '%s\\n' \"$_dd_line\" >> \"$_dd_tmp\"",
+        "      cat \"$_dd_tmp\" > /etc/default/grub 2>/dev/null || true",
+        "    fi",
+        "    rm -f \"$_dd_tmp\"",
+        "  fi",
+        "  for _dd_cfg in /boot/grub/grub.cfg /boot/grub2/grub.cfg; do",
+        "    [ -f \"$_dd_cfg\" ] || continue",
+        "    if [ \"$DD_ORIG_DEFAULT\" = \"saved\" ]; then",
+        "      sed -i 's|^[[:space:]]*set default=\"[0-9][0-9]*\"|   "
+        "set default=\"${saved_entry}\"|' \"$_dd_cfg\" 2>/dev/null || true",
+        "    else",
+        "      case \"$DD_ORIG_DEFAULT\" in",
+        "        *[!0-9]*|\"\") : ;;",
+        "        *) sed -i \"s|^[[:space:]]*set default=\\\"[0-9][0-9]*\\\"|"
+        "   set default=\\\"$DD_ORIG_DEFAULT\\\"|\" \"$_dd_cfg\" "
+        "2>/dev/null || true ;;",
+        "      esac",
+        "    fi",
+        "  done",
+        "}",
+        "_dd_restore_grub_default",
+        "_dd_log \"GRUB default restored to: $DD_ORIG_DEFAULT "
+        "(one-time installer boot kept)\"",
+        "# ---- P1：安装器文件与菜单项校验（不合格不进安装器）----",
+        "_dd_installer_files_ok() {",
+        "  [ -s /boot/vmlinuz ] || return 1",
+        "  [ -s /boot/initrd.img ] || return 1",
+        "  if [ -s /tmp/vmlinuz ] && [ -s /tmp/initrd.img ]; then",
+        "    cmp -s /boot/vmlinuz /tmp/vmlinuz || return 1",
+        "    cmp -s /boot/initrd.img /tmp/initrd.img || return 1",
+        "  fi",
+        "  return 0",
+        "}",
+        "_dd_menuentry_missing=0",
+        "_dd_cfg_found=0",
+        "for _dd_cfg in /boot/grub/grub.cfg /boot/grub2/grub.cfg; do",
+        "  [ -f \"$_dd_cfg\" ] || continue",
+        "  _dd_cfg_found=1",
+        "  grep -q \"menuentry 'Install \" \"$_dd_cfg\" 2>/dev/null "
+        "|| _dd_menuentry_missing=1",
+        "done",
+        "if _dd_installer_files_ok && "
+        "[ \"$_dd_cfg_found\" = \"0\" -o \"$_dd_menuentry_missing\" = \"0\" ]; then",
+        "  _dd_log \"installer files ok, rebooting into installer\"",
+        "  sleep 5; reboot",
+        "else",
+        "  if [ \"$_dd_menuentry_missing\" = \"1\" ]; then",
+        "    DD_FAIL_REASON=\"installer menuentry missing from grub.cfg\"",
+        "  else",
+        "    DD_FAIL_REASON=\"installer files missing, empty or mismatched "
+        "(/boot/vmlinuz /boot/initrd.img)\"",
+        "  fi",
+        "  _dd_log \"installer check FAILED ($DD_FAIL_REASON), aborting DD\"",
+        f"  echo '{DD_FAILED_MARKER_PREFIX} '\"$DD_FAIL_REASON\" "
+        f"> {DD_FAILED_MARKER_PATH}",
+        "  for _dd_cmd in grub2-editenv grub-editenv; do",
+        "    if command -v \"$_dd_cmd\" >/dev/null 2>&1; then",
+        "      \"$_dd_cmd\" unset next_entry >/dev/null 2>&1 && break",
+        "    fi",
+        "  done",
+        "  _dd_log \"rebooting back to original system\"",
+        "  sleep 5; reboot",
+        "fi",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def _read_dd_failed_marker(client):
+    """读 DD 失败标记（v2.42.0 P1）：DD 脚本在安装器文件校验失败
+    （或 InstallNET.sh 下载/校验失败、GRUB 菜单项未写进 grub.cfg）
+    时写 /root/mbot-dd-failed 并重启回原系统；watcher 在 22 端口
+    连上旧系统时读到它即知 DD 已失败，不必等 30 分钟超时。
+    标记首行必须以 "DD_FAILED:" 开头才认（其它内容一律按无标记处理，
+    避免把别的命令输出误认成标记）。返回标记内容，无标记/读失败
+    返回 None。"""
+    try:
+        out, _ = _run_ssh_command(
+            client,
+            f"test -f {DD_FAILED_MARKER_PATH} && cat {DD_FAILED_MARKER_PATH}")
+    except Exception:  # noqa: BLE001 - 读不到按无标记处理
+        return None
+    text = out.strip()
+    if text.startswith(DD_FAILED_MARKER_PREFIX):
+        return text
+    return None
+
+
+def _read_dd_progress(client, sleep=time.sleep, attempts=6, interval=5):
+    """触发后、实例重启前读回 DD 脚本已产生的进度行（v2.42.0 P1）。
+
+    DD 脚本把带时间戳的进度行写进 /root/mbot-dd.log；触发返回后实例
+    很快就 reboot，趁这个窗口读最后一行回来（至少知道死在哪一步）。
+    最多等 attempts*interval 秒（默认 30 秒）：看到 "SHA256 ok"
+    （下载 + 校验完成）就提前收；读不到/读失败返回 ""，绝不阻断触发。
+    """
+    last = ""
+    for _ in range(attempts):
+        try:
+            out, _ = _run_ssh_command(
+                client, f"tail -n 5 {DD_SCRIPT_LOG_PATH}", timeout=15)
+        except Exception:  # noqa: BLE001 - 读进度失败不阻断触发
+            return last
+        lines = [line.strip() for line in out.splitlines() if line.strip()]
+        if lines:
+            last = lines[-1]
+            if "SHA256 ok" in last:
+                return last
+        sleep(interval)
+    return last
 
 
 def _load_paramiko():
@@ -572,7 +760,7 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
                 poll_interval=DD_WAIT_POLL_SECONDS,
                 sleep=time.sleep, stop_event=None,
                 host_key_store=None, on_host_key_mismatch=None,
-                expected_fingerprint=None):
+                expected_fingerprint=None, on_dd_failed=None):
     """等 DD 完成：目标端口能用 DD 密码 SSH 登录且系统是 Debian 13。
 
     每轮按（目标端口 → 22）顺序试：目标端口是 DD 时 InstallNET 与
@@ -586,6 +774,10 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
     新系统，指纹不同是重装的正常结果，不会误报。
     expected_fingerprint 传了则只接受该指纹（优先于 host_key_store
     的首次钉住，见 run_dd_init）。
+    on_dd_failed(public_ip, reason)（v2.42.0 P1）：22 端口连上旧系统
+    且读到 DD 失败标记（/root/mbot-dd-failed，DD 脚本在安装器文件
+    校验失败时写下并重启回原系统）时调一次，随即返回 False——
+    DD 已明确失败，不必等 30 分钟超时。
     """
     store = host_key_store if host_key_store is not None else {}
     ports = _ssh_ports_to_try(port)
@@ -601,6 +793,18 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
                 try:
                     if _is_debian13(client):
                         return True
+                    # 22 端口是原系统：连上了却不是 Debian 13 时，看
+                    # DD 脚本是否留下了失败标记（安装器文件校验失败、
+                    # 已重启回原系统）。标记只认 "DD_FAILED:" 开头。
+                    if try_port == DD_TRIGGER_SSH_PORT:
+                        reason = _read_dd_failed_marker(client)
+                        if reason is not None:
+                            if on_dd_failed is not None:
+                                try:
+                                    on_dd_failed(public_ip, reason)
+                                except Exception:  # noqa: BLE001 - 回调失败不拖垮流程
+                                    pass
+                            return False
                 finally:
                     client.close()
             except HostKeyChangedError as exc:
@@ -793,6 +997,16 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     # 端口（新系统），两端指纹不同是重装的正常结果，分开钉才不会误报。
     host_key_store = {}
     host_key_changed = []
+    # v2.42.0 P1：DD 脚本安装器文件校验失败时写失败标记、重启回原系统，
+    # watcher 读到标记即发 dd_trigger_failed（调用方已按失败双通道通知，
+    # 复用该事件，不新增事件类型），不再等 30 分钟超时。
+    dd_failed = []
+
+    def _on_dd_failed(_ip, reason):
+        dd_failed.append(reason)
+        _emit("dd_trigger_failed",
+              f"实例 {instance_name}（{public_ip}）DD 失败：{reason}，"
+              "已重启回原系统，未进安装器。")
 
     def _on_host_key_mismatch(_ip):
         host_key_changed.append(True)
@@ -804,7 +1018,10 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
                        stop_event=stop_event,
                        host_key_store=host_key_store,
                        on_host_key_mismatch=_on_host_key_mismatch,
-                       expected_fingerprint=expected_fingerprint):
+                       expected_fingerprint=expected_fingerprint,
+                       on_dd_failed=_on_dd_failed):
+        if dd_failed:
+            return False
         if host_key_changed:
             return False
         _emit("dd_timeout", f"实例 {instance_name}（{public_ip}）DD 等待"
@@ -946,6 +1163,12 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
     watcher（run_dd_init）另有自己的 store，不共用。
     ssh_port：DD 脚本里 InstallNET 设的目标 SSH 端口（默认
     DD_SSH_PORT）；触发本身始终连原系统的 22 端口。
+    v2.42.0 P1：启动脚本前先清掉上次失败残留的 DD 失败标记
+    （/root/mbot-dd-failed，DD 脚本开头也会再清一次，双保险；
+    watcher 只认本次运行写的标记）；启动确认成功后、实例重启前，
+    读回 DD 脚本已产生的进度行（最多等 30 秒，见 _read_dd_progress），
+    拼进返回的 message（调用方记进任务日志，下次再黑立刻知道死在
+    哪一步）。读进度失败不阻断触发。
     """
     script = build_dd_script(password, ssh_port=ssh_port)
     host_key_store = {}
@@ -983,6 +1206,14 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
                     sftp.close()
                 except Exception:  # noqa: BLE001 - 关闭失败忽略
                     pass
+            # v2.42.0：启动前先清掉上次失败残留的 DD 失败标记（watcher
+            # 只认本次运行写的标记；DD 脚本开头也会再清一次，双保险）。
+            # 清理失败不阻断触发（后续启动/确认失败时自然返回 False）。
+            try:
+                _run_ssh_command(
+                    client, f"rm -f {DD_FAILED_MARKER_PATH}", timeout=15)
+            except Exception:  # noqa: BLE001 - 清理失败忽略
+                pass
             # 后台跑：setsid 脱离 SSH 会话，SSH 断开不打断；脚本自己
             # reboot 是预期的。nohup + setsid 双保险。
             try:
@@ -1004,8 +1235,14 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
             except Exception as exc:  # noqa: BLE001 - 确认失败即失败
                 return False, f"DD 触发失败：确认 DD 是否启动失败：{exc}"
             if "DD_STARTED" in out or out.strip():
-                return True, (f"DD 脚本已在 {public_ip} 上后台启动，"
-                              "等待 Debian 13 就绪……")
+                # v2.42.0：趁实例重启前读回 DD 脚本已产生的进度行
+                # （最多等 30 秒，读不到也不阻断触发）。
+                progress = _read_dd_progress(client, sleep=sleep)
+                message = (f"DD 脚本已在 {public_ip} 上后台启动，"
+                           "等待 Debian 13 就绪……")
+                if progress:
+                    message += f"DD 进度：{progress}"
+                return True, message
             return False, "DD 触发失败：DD 脚本未启动（无日志文件、无进程）"
         finally:
             try:

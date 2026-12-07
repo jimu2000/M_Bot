@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from oci.dd_init import (
+    DD_FAILED_MARKER_PATH,
     DD_INSTALLNET_SHA256,
     DD_SCRIPT_LOG_PATH,
     DD_SCRIPT_PATH,
@@ -21,6 +22,8 @@ from oci.dd_init import (
     ROOT_LOGIN_CONF,
     HostKeyChangedError,
     _pin_host_key,
+    _read_dd_failed_marker,
+    _read_dd_progress,
     add_ssh_keys,
     build_dd_script,
     run_dd_init,
@@ -354,16 +357,30 @@ class TestBuildDdScript(unittest.TestCase):
     def test_dd_script_reboots_unconditionally(self):
         """InstallNET.sh 上游结尾只打印让手动输 reboot 就 exit 1，
         不自动重启；生成的脚本必须在它后面无条件 reboot，否则 DD
-        永远等不到新系统而 30 分钟超时。"""
+        永远等不到新系统而 30 分钟超时。v2.42.0：reboot 不再紧跟在
+        InstallNET 命令同一行（中间多了 GRUB 默认恢复与安装器文件
+        校验），但成功路径与校验失败路径都必须以 sleep 5; reboot
+        结束，且不能用 && 链（InstallNET 正常走完也 exit 1）。"""
         pwd = "d" * 32
         script = build_dd_script(pwd)
-        # DD 命令和最后的 reboot 连成一条命令，用分号链起来
-        #（InstallNET.sh 正常走完也 exit 1，用 && 链永远跑不到
-        # reboot，所以必须用 ;，不能用 &&）。
-        installnet_pos = script.index("bash InstallNET.sh")
-        installnet_line = script[installnet_pos:].split("\n")[0]
-        self.assertIn("; sleep 5; reboot", installnet_line)
-        self.assertNotIn("&& reboot", installnet_line)
+        # DD 命令和最后的 reboot 用分号链起来（InstallNET.sh 正常走完
+        # 也 exit 1，用 && 链永远跑不到 reboot，所以必须用 ;，不能用 &&）。
+        self.assertNotIn("&& reboot", script)
+        self.assertIn("sleep 5; reboot", script)
+        # 顺序：InstallNET → GRUB 默认恢复 → 文件校验 → 进安装器的 reboot。
+        # 注意第一个 "sleep 5; reboot" 在 SHA 校验失败分支（InstallNET
+        # 之前，失败即回原系统），所以这里用最后一个 reboot 断言。
+        self.assertLess(script.index("bash InstallNET.sh"),
+                        script.index("_dd_restore_grub_default"))
+        self.assertLess(script.index("_dd_restore_grub_default"),
+                        script.index("_dd_installer_files_ok"))
+        self.assertLess(script.index("_dd_installer_files_ok"),
+                        script.index("installer files ok, rebooting"))
+        self.assertLess(script.index("installer files ok, rebooting"),
+                        script.rindex("sleep 5; reboot"))
+        # 三处 sleep 5; reboot：SHA 校验失败路径、成功进安装器路径、
+        # 安装器校验失败回原系统路径。
+        self.assertEqual(script.count("sleep 5; reboot"), 3)
 
 
 class TestBuildUserDataDd(unittest.TestCase):
@@ -992,6 +1009,234 @@ class TestStartDdTriggerAndInit(unittest.TestCase):
         mock_run.assert_not_called()
         self.assertEqual([t for t, _ in events], ["dd_trigger_failed"])
         self.assertIn("超时", events[0][1])
+
+
+class TestDdReliabilityV2420(unittest.TestCase):
+    """v2.42.0 DD 可靠性修复（2026-12-07 web-g35 根因）：
+    P0 GRUB 持久默认恢复、P1 进度上报、P1 安装器文件校验与失败快报。
+    SSH 全 mock，脚本生成只做文本断言 + bash -n 语法校验。"""
+
+    def test_grub_default_captured_before_installnet(self):
+        # 事前记下原默认项：GRUB_DEFAULT 与 saved_entry 的读取必须在
+        # InstallNET 命令之前，恢复逻辑在它之后。
+        script = build_dd_script("a" * 32)
+        self.assertLess(script.index("GRUB_DEFAULT="),
+                        script.index("bash InstallNET.sh"))
+        self.assertLess(script.index("bash InstallNET.sh"),
+                        script.index("_dd_restore_grub_default"))
+        self.assertIn("saved_entry=", script)
+
+    def test_grub_restore_covers_saved_default_and_grub_cfg(self):
+        # 恢复分三层：saved_entry（grub2-set-default，grub-* 兜底）、
+        # /etc/default/grub 的 GRUB_DEFAULT、grub.cfg 里已烘焙的数字
+        # 默认项（只碰数字行，${next_entry} 的一次性启动行不动）。
+        script = build_dd_script("a" * 32)
+        self.assertIn("grub2-set-default", script)
+        self.assertIn("grub-set-default", script)
+        self.assertIn("/etc/default/grub", script)
+        self.assertIn('set default="${saved_entry}"', script)
+        self.assertIn('/boot/grub/grub.cfg', script)
+        # 恢复失败不阻断 reboot：恢复块里不出现会退出的写法。
+        restore = script[script.index("_dd_restore_grub_default() {"):
+                         script.index("_dd_restore_grub_default\n")]
+        self.assertNotIn("exit 1", restore)
+        self.assertNotIn("set -e", restore)
+
+    def test_grub_restore_keeps_one_time_boot(self):
+        # 只保留一次性 grub2-reboot：恢复逻辑里绝不能清 next_entry；
+        # 清 next_entry 只允许在安装器校验失败回原系统的分支里。
+        script = build_dd_script("a" * 32)
+        self.assertEqual(script.count("unset next_entry"), 1)
+        abort = script.index("installer check FAILED")
+        self.assertLess(abort, script.index("unset next_entry"))
+        restore = script[script.index("_dd_restore_grub_default() {"):
+                         script.index("_dd_restore_grub_default\n")]
+        self.assertNotIn("unset next_entry", restore)
+
+    def test_progress_lines_at_each_key_step(self):
+        # 每个关键步骤后都有带时间戳的进度行（写进 /root/mbot-dd.log）。
+        script = build_dd_script("a" * 32)
+        for step in ("curl InstallNET.sh ok", "InstallNET.sh SHA256 ok",
+                     "InstallNET exit code:", "GRUB default restored to:",
+                     "installer files ok, rebooting into installer"):
+            self.assertIn(step, script)
+        self.assertIn("_dd_log()", script)
+
+    def test_installer_files_checked_before_reboot(self):
+        # reboot 之前校验 /boot/vmlinuz 与 /boot/initrd.img 存在且非空，
+        # 且与 /tmp 下载件一致（cmp）；不合格写 DD_FAILED 标记。
+        script = build_dd_script("a" * 32)
+        self.assertIn("[ -s /boot/vmlinuz ]", script)
+        self.assertIn("[ -s /boot/initrd.img ]", script)
+        self.assertIn("cmp -s /boot/vmlinuz /tmp/vmlinuz", script)
+        self.assertIn("cmp -s /boot/initrd.img /tmp/initrd.img", script)
+        self.assertIn(DD_FAILED_MARKER_PATH, script)
+        self.assertIn("DD_FAILED:", script)
+        # 校验在 reboot 之前：文件校验函数定义在最后一个 reboot 之前，
+        # 且“进安装器”的 reboot 在校验通过的分支里。
+        self.assertLess(script.index("_dd_installer_files_ok() {"),
+                        script.index("installer files ok, rebooting"))
+        # 安装器菜单项缺失也算失败（InstallNET 的 GRUB 步骤未完成）。
+        self.assertIn("menuentry 'Install ", script)
+
+    def test_stale_failed_marker_cleared_at_start(self):
+        # 脚本开头先清上次失败残留的标记（watcher 只认本次运行写的标记）。
+        script = build_dd_script("a" * 32)
+        self.assertLess(script.index("rm -f " + DD_FAILED_MARKER_PATH),
+                        script.index("bash InstallNET.sh"))
+
+    def test_generated_script_is_valid_bash(self):
+        # 生成的脚本必须过 bash -n（语法错误会直接让整台机器 DD 失败）。
+        import subprocess
+        import tempfile
+        script = build_dd_script("a" * 32)
+        with tempfile.NamedTemporaryFile("w", suffix=".sh",
+                                        delete=False) as f:
+            f.write(script)
+            path = f.name
+        try:
+            result = subprocess.run(["bash", "-n", path],
+                                    capture_output=True, text=True)
+        finally:
+            import os
+            os.unlink(path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_trigger_reads_progress_before_reboot(self):
+        # 触发成功后、实例重启前读回进度行，拼进返回的 message。
+        pwd = "b" * 32
+        client = _FakeSSHClient({
+            "test -f /root/mbot-dd.log": ("DD_STARTED\n", ""),
+            "tail -n 5 /root/mbot-dd.log": (
+                "[2026-12-07T11:00:00Z] InstallNET.sh SHA256 ok\n", ""),
+        })
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=client):
+            ok, message = trigger_dd_via_ssh(
+                "203.0.113.10", pwd, sleep=lambda s: None)
+        self.assertTrue(ok, message)
+        self.assertIn("DD 进度：", message)
+        self.assertIn("SHA256 ok", message)
+
+    def test_trigger_without_progress_still_ok(self):
+        # 读不到进度行也不阻断触发（message 里没有 DD 进度后缀）。
+        pwd = "b" * 32
+        client = _FakeSSHClient({"test -f /root/mbot-dd.log":
+                                 ("DD_STARTED\n", "")})
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=client):
+            ok, message = trigger_dd_via_ssh(
+                "203.0.113.10", pwd, sleep=lambda s: None)
+        self.assertTrue(ok, message)
+        self.assertNotIn("DD 进度", message)
+
+    def test_trigger_clears_stale_marker_before_launch(self):
+        # 启动脚本前先清掉上次失败残留的标记，且在 setsid 启动之前。
+        pwd = "b" * 32
+        client = _FakeSSHClient({"test -f /root/mbot-dd.log":
+                                 ("DD_STARTED\n", "")})
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=client):
+            ok, _ = trigger_dd_via_ssh(
+                "203.0.113.10", pwd, sleep=lambda s: None)
+        self.assertTrue(ok)
+        clear = [i for i, c in enumerate(client.commands)
+                 if c == f"rm -f {DD_FAILED_MARKER_PATH}"]
+        launch = [i for i, c in enumerate(client.commands)
+                  if c.startswith("setsid nohup bash")]
+        self.assertEqual(len(clear), 1)
+        self.assertEqual(len(launch), 1)
+        self.assertLess(clear[0], launch[0])
+
+    def test_read_dd_failed_marker_requires_prefix(self):
+        # 标记只认 "DD_FAILED:" 开头；别的输出（例如 os-release 文本）
+        # 一律按无标记处理，避免把别的命令输出误认成标记。
+        class _MarkerClient:
+            def __init__(self, out):
+                self.out = out
+
+            def exec_command(self, command, timeout=None):
+                return None, _FakeStdout(self.out), _FakeStdout("")
+
+        self.assertEqual(
+            _read_dd_failed_marker(
+                _MarkerClient("DD_FAILED: installer files missing\n")),
+            "DD_FAILED: installer files missing")
+        self.assertIsNone(
+            _read_dd_failed_marker(_MarkerClient(UBUNTU_OS_RELEASE)))
+        self.assertIsNone(_read_dd_failed_marker(_MarkerClient("")))
+
+    def test_read_dd_progress_returns_last_line(self):
+        # 读进度返回最后一行非空行；读失败返回已读到的最后一行。
+        class _LogClient:
+            def __init__(self, out):
+                self.out = out
+
+            def exec_command(self, command, timeout=None):
+                return None, _FakeStdout(self.out), _FakeStdout("")
+
+        self.assertEqual(
+            _read_dd_progress(
+                _LogClient("[t] curl ok\n[t] InstallNET.sh SHA256 ok\n"),
+                sleep=lambda s: None),
+            "[t] InstallNET.sh SHA256 ok")
+        self.assertEqual(
+            _read_dd_progress(_LogClient(""), sleep=lambda s: None), "")
+
+    def test_wait_for_dd_fast_fails_on_marker(self):
+        # 22 端口连上旧系统（Ubuntu）且读到 DD 失败标记：立即调
+        # on_dd_failed 并返回 False，不等 30 分钟超时。
+        failed = []
+
+        class _MarkerClient:
+            def close(self):
+                pass
+
+        def _fake_run_ssh(client, command, timeout=30):
+            if "mbot-dd-failed" in command:
+                return "DD_FAILED: installer files missing\n", ""
+            return UBUNTU_OS_RELEASE, ""
+
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=_MarkerClient()), \
+                mock.patch("oci.dd_init._run_ssh_command",
+                           side_effect=_fake_run_ssh):
+            ok = wait_for_dd("203.0.113.10", "pw", timeout=60,
+                             poll_interval=0.01,
+                             on_dd_failed=lambda ip, r: failed.append(r))
+        self.assertFalse(ok)
+        self.assertEqual(failed, ["DD_FAILED: installer files missing"])
+
+    def test_wait_for_dd_no_marker_keeps_waiting(self):
+        # 无标记时连不上仍按“还没好”继续等，直到超时才返回 False，
+        # on_dd_failed 一次也不调。
+        failed = []
+        with mock.patch(
+                "oci.dd_init._ssh_connect",
+                side_effect=ConnectionRefusedError("22 down")):
+            ok = wait_for_dd("203.0.113.10", "pw", timeout=0.05,
+                             poll_interval=0.01,
+                             on_dd_failed=lambda ip, r: failed.append(r))
+        self.assertFalse(ok)
+        self.assertEqual(failed, [])
+
+    def test_run_dd_init_emits_trigger_failed_not_timeout_on_marker(self):
+        # watcher 读到标记：发 dd_trigger_failed（调用方按失败双通道
+        # 通知），不发 dd_timeout。
+        events = []
+
+        def fake_wait(public_ip, password, **kwargs):
+            kwargs["on_dd_failed"](public_ip, "DD_FAILED: installer files")
+            return False
+
+        with mock.patch("oci.dd_init.wait_for_dd",
+                        side_effect=fake_wait):
+            ok = run_dd_init("203.0.113.10", "pw", "",
+                             instance_name="test-1",
+                             on_event=lambda t, m: events.append(t))
+        self.assertFalse(ok)
+        self.assertIn("dd_trigger_failed", events)
+        self.assertNotIn("dd_timeout", events)
 
 
 if __name__ == "__main__":

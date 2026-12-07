@@ -9,6 +9,17 @@
 
 ## [Unreleased]
 
+## [2.42.0] - 2026-12-07
+
+本版是功能版（次版本 +1）：DD 可靠性修复——DD 失败后可恢复、进度可见、安装器文件校验失败快速报错。
+
+- **根因（2026-12-07 web-g35 实测）**：DD 触发是成功的，死在触发之后。InstallNET 改完 GRUB 并重启后，实例卡在 netboot 安装器内核起不来的阶段；且 InstallNET 把安装器菜单项同时设成了持久默认启动项（改 /etc/default/grub 的 GRUB_DEFAULT + grub2-set-default），所以 SOFTRESET/重启只会反复进同一个起不来的启动项，实例一直全黑、救不回来。证据：同流程的 web-g34 触发后 4 分 42 秒就连上了 16789 的新 Debian；web-g35 触发成功但 23+11 分钟无任何进展、没有任何 :16789 的 host key 记录；上游 InstallNET.sh SHA256 与代码钉死值一致；user-data 与 SSH 两种触发方式同死法，说明故障在触发下游。另：DD 脚本日志锁死在黑掉的实例里，面板侧没有任何副本，触发之后实例内部发生了什么是黑盒。
+- **P0 GRUB 持久默认恢复（`oci/dd_init.py` 的 `build_dd_script`）**：DD 脚本在 InstallNET 跑之前先记下原默认启动项（/etc/default/grub 的 GRUB_DEFAULT + grubenv 的 saved_entry），跑完后恢复回原来的 Ubuntu 入口，分三层：saved_entry（grub2-set-default，grub-set-default 兜底）、/etc/default/grub 的 GRUB_DEFAULT、grub.cfg 里已烘焙的数字默认项（只碰数字行，${next_entry} 的一次性启动行不动）。只保留 InstallNET 设的一次性 grub2-reboot：首次重启仍进安装器；安装器失败时下次重启自动回原系统，而不是反复进坏安装器。恢复任一步失败都不阻断 reboot。跨发行版：grub2-* 与 grub-* 双命令名都试，grub.cfg 按 /boot/grub/grub.cfg 与 /boot/grub2/grub.cfg 都找。DD 命令本身（-debian 13、端口、密码、swap）与 30 分钟 DD 超时口径不动。
+- **P1 DD 脚本进度上报（同上）**：mbot-dd.sh 在每个关键步骤后写带时间戳的进度行（curl 完成、SHA 通过、InstallNET 退出码、GRUB 改写完成、即将 reboot），落到 /root/mbot-dd.log；触发侧（trigger_dd_via_ssh）在启动脚本后、实例重启前读回已产生的进度行（最多等 30 秒），拼进触发成功的任务日志，下次再黑立刻知道死在哪一步。
+- **P1 安装器文件校验（同上）**：bash InstallNET.sh 跑完后、reboot 之前，校验 /boot/vmlinuz 与 /boot/initrd.img 存在且非空、且与 /tmp 下载件内容一致（cmp），同时校验 grub.cfg 里有安装器菜单项；不合格不进安装器，写 /root/mbot-dd-failed 标记、清掉一次性启动项（unset next_entry），直接 reboot 回原 Ubuntu。watcher（wait_for_dd）在 22 端口连上旧系统时读到标记即发 dd_trigger_failed（复用已有事件，机器人端与网页端已按失败双通道通知），不再等 30 分钟超时。触发前与脚本开头都先清掉上次失败残留的标记，watcher 只认本次运行写的标记。
+- **测试补齐**：`tests/test_dd_init.py` 新增 `TestDdReliabilityV2420`（GRUB 默认事前记录与三层恢复、一次性启动保留、进度行、文件校验缺失时不进安装器、触发读进度、watcher 读标记快速失败）；`test_dd_script_reboots_unconditionally` 按新脚本结构更新（reboot 不再紧跟 InstallNET 命令同一行，成功与失败路径各有 sleep 5; reboot）。另用桩命令在假根目录里实跑生成的 DD 脚本验证：正常场景 GRUB 默认恢复、一次性启动保留、进安装器；内核截断场景写 DD_FAILED 标记、清 next_entry、重启回原系统。
+- **遗留**：DD 等待跨部署持久化未做——部署重启仍会杀掉正在等的 DD watcher（daemon 线程随 web 进程死亡）。要持久化需把 DD 参数（IP、密码、初始化脚本、公钥、文件、通知信息）写进任务记录并在 web/bot 启动时恢复，改动较大、风险高，本版先不做；部署前须确认无正在等的 DD 任务。
+
 ## [2.41.1] - 2026-12-07
 
 本版是修订版（修订号 +1）：修 v2.41.0 SSH 触发 DD 的 host key 误报，导致 DD 完成通知与初始化脚本全丢。
