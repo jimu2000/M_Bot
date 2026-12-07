@@ -1,6 +1,6 @@
 # M_Bot Oracle Cloud Open-Source Management Panel
 
-> **Current version: v2.41.0** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
+> **Current version: v2.41.1** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
 
 [简体中文](../../README.md) | English
 
@@ -291,6 +291,10 @@ Send `/oracle` to the bot; if it lists your accounts and instances, it works. Th
 
 **DD on new instances is now triggered over SSH (v2.41.0)**
 - When DD reinstall is checked on a new instance, user-data no longer carries the DD script — the instance boots normally to Ubuntu first; M_Bot waits for SSH 22, uploads the DD script and runs it in the background, then waits for Debian 13 and runs the init script. A trigger failure sends a "DD trigger failed" notice on both channels and never enters the watcher.
+
+**DD host key false-alarm fix (v2.41.1)**
+- While waiting for DD, host keys are now pinned per (IP, port): the 22 (old system) vs DD port (new system) fingerprint difference is the normal result of a reinstall and no longer misfires as a man-in-the-middle stop; a fingerprint change on the same endpoint still stops and alarms immediately. A host key stop also pushes a "DD init failed" notice on both channels.
+- Boot notification delay fix: the 7J13 CPU filter now applies only to E2 shapes, so A1 ARM grabs no longer wait about 3 minutes before the boot notification — they notify as soon as the instance is grabbed.
 
 **Other clouds**: `clouds/` has an abstract interface plus stubs for
 AWS / GCP / Azure / DigitalOcean / SolusVM (not implemented yet — real

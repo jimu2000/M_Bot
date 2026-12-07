@@ -70,6 +70,19 @@ def get_allowed_cpu_models():
     return load_cpu_policy()["allowed_cpu_models"]
 
 
+def cpu_filter_applies(shape):
+    """7J13 筛选是否对该形状生效：只对 E2 形状生效。
+
+    7J13 是 E2（AMD EPYC）的型号；A1 ARM 等其他形状的 CPU 永远
+    匹配不上。对它们跑检查只会白等约 3 分钟（等公网 IP 60 秒 +
+    SSH 轮询 10 次 × 15 秒），SSH 一旦通了还会把刚抢到的好机器
+    当“CPU 不符”释放掉。2026-12-07 实测：圣何塞两台 A1.Flex
+    ARM_2026-12-07（web-g34、web-g35）都因这道检查各多等 193 秒，
+    开机通知才发出去，用户反馈“有点晚”。
+    """
+    return str(shape or "").startswith("VM.Standard.E2.")
+
+
 def save_cpu_policy(models):
     """保存允许的 CPU 型号列表（0600）；models 为空或非法时返回 False。"""
     if not isinstance(models, list):

@@ -32,7 +32,7 @@ import tgbot.handlers_extra as he
 from web import tasks as web_tasks
 
 
-def _inst(name="ARM_2026-12-07", ip="146.235.239.173"):
+def _inst(name="ARM_2026-12-07", ip="203.0.113.10"):
     return [{"name": name, "public_ip": ip,
              "attempts": 1, "elapsed_seconds": 162.4}]
 
@@ -161,7 +161,7 @@ class TestBotNotifyPassesNewParams(_TempCredFile):
             instance_id="ocid1.instance.oc1..aaa1", releases=0,
             attempts=1, elapsed_seconds=162.4)]
         with patch.object(he, "wait_for_public_ip",
-                          return_value="146.235.239.173"), \
+                          return_value="203.0.113.10"), \
                 patch.object(he, "notify_boot_success",
                              return_value={"telegram": True, "bark": True,
                                            "errors": []}) as notify_fn, \
@@ -225,7 +225,7 @@ class TestWebNotifyPassesNewParams(_TempCredFile):
             instance_id="ocid1.instance.oc1..aaa1", attempts=1,
             elapsed_seconds=162.4, cpu_model=None)
         with patch.object(web_tasks, "wait_for_public_ip",
-                          return_value="146.235.239.173"), \
+                          return_value="203.0.113.10"), \
                 patch.object(web_tasks, "notify_boot_success",
                              return_value={"telegram": True, "bark": True,
                                            "errors": []}) as notify_fn:
@@ -243,7 +243,7 @@ class TestWebNotifyPassesNewParams(_TempCredFile):
             instance_id="ocid1.instance.oc1..aaa1", attempts=1,
             elapsed_seconds=162.4, cpu_model=None)
         with patch.object(web_tasks, "wait_for_public_ip",
-                          return_value="146.235.239.173"), \
+                          return_value="203.0.113.10"), \
                 patch.object(web_tasks, "notify_boot_success",
                              return_value={"telegram": True, "bark": True,
                                            "errors": []}) as notify_fn, \
@@ -268,12 +268,12 @@ class TestFmtDdDoneV240(unittest.TestCase):
 
     def test_zh_with_init_script(self):
         text = notify_mod.fmt_dd_done(
-            "ARM_2026-12-07", "146.235.239.173",
+            "ARM_2026-12-07", "203.0.113.10",
             root_password="pw-test-123", ssh_port=16789,
             has_init_script=True)
         self.assertIn("🔄 DD 完成！", text)
         self.assertIn("实例：ARM_2026-12-07", text)
-        self.assertIn("IP：146.235.239.173", text)
+        self.assertIn("IP：203.0.113.10", text)
         self.assertIn("root密码：pw-test-123", text)
         self.assertIn("SSH端口：16789", text)
         self.assertIn("可以正常登录了", text)
@@ -281,7 +281,7 @@ class TestFmtDdDoneV240(unittest.TestCase):
 
     def test_zh_no_init_script(self):
         text = notify_mod.fmt_dd_done(
-            "ARM_2026-12-07", "146.235.239.173",
+            "ARM_2026-12-07", "203.0.113.10",
             root_password="pw-test-123", ssh_port=16789,
             has_init_script=False)
         self.assertIn("🔄 DD 完成！", text)
@@ -292,12 +292,12 @@ class TestFmtDdDoneV240(unittest.TestCase):
 
     def test_en_with_init_script(self):
         text = notify_mod.fmt_dd_done(
-            "ARM_2026-12-07", "146.235.239.173",
+            "ARM_2026-12-07", "203.0.113.10",
             root_password="pw-test-123", ssh_port=16789,
             has_init_script=True, lang="en")
         self.assertIn("🔄 DD completed!", text)
         self.assertIn("Instance: ARM_2026-12-07", text)
-        self.assertIn("IP: 146.235.239.173", text)
+        self.assertIn("IP: 203.0.113.10", text)
         self.assertIn("Root password: pw-test-123", text)
         self.assertIn("SSH port: 16789", text)
         self.assertIn("You can log in now", text)
@@ -306,7 +306,7 @@ class TestFmtDdDoneV240(unittest.TestCase):
     def test_no_password_no_password_line_but_port_shown(self):
         # 没设密码时不写密码行；端口行只要传了就显示（密钥登录也要端口）。
         text = notify_mod.fmt_dd_done(
-            "ARM_2026-12-07", "146.235.239.173",
+            "ARM_2026-12-07", "203.0.113.10",
             root_password=None, ssh_port=22, has_init_script=False)
         self.assertNotIn("root密码", text)
         self.assertIn("SSH端口：22", text)
@@ -322,7 +322,7 @@ class TestNotifyDdDoneV240(unittest.TestCase):
                 patch.object(notify_mod, "send_bark",
                              return_value=(True, "")) as bark:
             result = notify_mod.notify_dd_done(
-                "T", 1, "ARM_2026-12-07", "146.235.239.173",
+                "T", 1, "ARM_2026-12-07", "203.0.113.10",
                 root_password="pw-test-123", ssh_port=16789,
                 has_init_script=True, lang="en")
         self.assertTrue(result["telegram"])
@@ -351,7 +351,7 @@ class TestBotDdDonePassesPasswordPort(_TempCredFile):
         if ssh_port is not None:
             preset["ssh_port"] = ssh_port
         instances = [{"name": "ARM_2026-12-07",
-                      "public_ip": "146.235.239.173",
+                      "public_ip": "203.0.113.10",
                       "instance_id": "ocid1.instance.oc1..aaa1"}]
         with patch.object(he, "_dd_security_payload",
                           return_value=([], dd_script, [])), \
@@ -366,7 +366,7 @@ class TestBotDdDonePassesPasswordPort(_TempCredFile):
                               task_id=None, cli=MagicMock())
             on_event = mock_dd.call_args.kwargs["on_event"]
             on_event("dd_done",
-                     "实例 ARM_2026-12-07（146.235.239.173）DD 完成，"
+                     "实例 ARM_2026-12-07（203.0.113.10）DD 完成，"
                      "Debian 13 已就绪，开始执行初始化脚本。")
         return dd_done_fn
 
@@ -377,7 +377,7 @@ class TestBotDdDonePassesPasswordPort(_TempCredFile):
         dd_done_fn.assert_called_once()
         args, kwargs = dd_done_fn.call_args
         self.assertEqual(args, ("T", 1, "ARM_2026-12-07",
-                                "146.235.239.173"))
+                                "203.0.113.10"))
         self.assertEqual(kwargs["root_password"], "pw-test-123")
         self.assertEqual(kwargs["ssh_port"], 16789)
         self.assertTrue(kwargs["has_init_script"])
@@ -411,7 +411,7 @@ class TestWebDdDonePassesPasswordPort(_TempCredFile):
             instance_id="ocid1.instance.oc1..aaa1", attempts=1,
             elapsed_seconds=162.4, cpu_model=None)
         with patch.object(web_tasks, "wait_for_public_ip",
-                          return_value="146.235.239.173"), \
+                          return_value="203.0.113.10"), \
                 patch.object(web_tasks, "notify_boot_success",
                              return_value={"telegram": True, "bark": True,
                                            "errors": []}), \
@@ -430,7 +430,7 @@ class TestWebDdDonePassesPasswordPort(_TempCredFile):
                 MagicMock(), "t1", MagicMock(), params, result, notify)
             on_event = mock_dd.call_args.kwargs["on_event"]
             on_event("dd_done",
-                     "实例 ARM_2026-12-07（146.235.239.173）DD 完成，"
+                     "实例 ARM_2026-12-07（203.0.113.10）DD 完成，"
                      "Debian 13 已就绪，开始执行初始化脚本。")
         return dd_done_fn
 
@@ -444,7 +444,7 @@ class TestWebDdDonePassesPasswordPort(_TempCredFile):
         dd_done_fn.assert_called_once()
         args, kwargs = dd_done_fn.call_args
         self.assertEqual(args, ("T", 1, "ARM_2026-12-07",
-                                "146.235.239.173"))
+                                "203.0.113.10"))
         self.assertEqual(kwargs["root_password"], "pw-test-123")
         self.assertEqual(kwargs["ssh_port"], 16789)
         self.assertTrue(kwargs["has_init_script"])
@@ -464,6 +464,97 @@ class TestWebDdDonePassesPasswordPort(_TempCredFile):
         self.assertEqual(kwargs["ssh_port"], 16789)
         self.assertFalse(kwargs["has_init_script"])
         self.assertEqual(kwargs["lang"], "zh")
+
+
+class TestDdHostKeyChangedNotifiesFailure(_TempCredFile):
+    """v2.41.1：host key 变化停掉 DD 等待时也要推失败通知。之前两边
+    的 _on_event 都只记任务日志、不推送；web-g34 就是只记了日志，
+    用户收不到提醒。"""
+
+    def _bot_on_event(self, notify):
+        preset = {"display_name": "ARM_2026-12-07",
+                  "shape": "VM.Standard.A1.Flex", "ocpus": 3,
+                  "memory_gb": 12, "boot_volume_size_gbs": 47,
+                  "root_password": "pw-test-123",
+                  "dd": True, "count": 1,
+                  "startup_script": "#!/bin/bash\necho hi\n"}
+        instances = [{"name": "ARM_2026-12-07",
+                      "public_ip": "203.0.113.10",
+                      "instance_id": "ocid1.instance.oc1..aaa1"}]
+        with patch.object(he, "_dd_security_payload",
+                          return_value=([], "#!/bin/bash\necho init\n", [])), \
+                patch.object(he, "sync_ssh_port_firewall_for_dd",
+                             return_value=None), \
+                patch.object(he, "start_dd_trigger_and_init",
+                             return_value=None) as mock_dd, \
+                patch.object(he, "notify_dual",
+                             return_value={"telegram": True, "bark": True,
+                                           "errors": []}) as dual_fn:
+            he._start_dd_init(preset, instances, notify,
+                              task_id=None, cli=MagicMock())
+            on_event = mock_dd.call_args.kwargs["on_event"]
+            # 事件必须在 patch 生效期间触发（出了 with 块 mock 就撤了）。
+            on_event("dd_host_key_changed",
+                     "实例 ARM_2026-12-07（203.0.113.10）SSH host key 指纹变化"
+                     "（可能中间人攻击），已停止 DD 等待，请人工核查后再试。")
+        return dual_fn
+
+    def test_bot_host_key_changed_sends_failure_notice(self):
+        notify = {"token": "T", "chat_id": 1,
+                  "root_password": "pw-test-123", "lang": "zh"}
+        dual_fn = self._bot_on_event(notify)
+        dual_fn.assert_called_once()
+        args, _kwargs = dual_fn.call_args
+        self.assertEqual(args[0], "T")
+        self.assertEqual(args[1], 1)
+        self.assertEqual(args[2], "❌ DD 初始化失败")
+        self.assertIn("host key", args[3])
+
+    def _web_on_event(self, notify):
+        params = {"display_name": "ARM_2026-12-07",
+                  "shape": "VM.Standard.A1.Flex", "ocpus": 3,
+                  "memory_gb": 12, "boot_volume_size_gbs": 47,
+                  "dd": True, "install_security": True}
+        result = SimpleNamespace(
+            instance_id="ocid1.instance.oc1..aaa1", attempts=1,
+            elapsed_seconds=162.4, cpu_model=None)
+        with patch.object(web_tasks, "wait_for_public_ip",
+                          return_value="203.0.113.10"), \
+                patch.object(web_tasks, "notify_boot_success",
+                             return_value={"telegram": True, "bark": True,
+                                           "errors": []}), \
+                patch.object(web_tasks, "_dd_security_payload",
+                             return_value=([], "#!/bin/bash\necho init\n", [])), \
+                patch.object(web_tasks, "sync_ssh_port_firewall_for_dd",
+                             return_value=None), \
+                patch.object(web_tasks, "delete_os_version",
+                             return_value=None), \
+                patch.object(web_tasks, "start_dd_trigger_and_init",
+                             return_value=None) as mock_dd, \
+                patch.object(web_tasks, "notify_dual",
+                             return_value={"telegram": True, "bark": True,
+                                           "errors": []}) as dual_fn:
+            web_tasks._notify_grab_success(
+                MagicMock(), "t1", MagicMock(), params, result, notify)
+            on_event = mock_dd.call_args.kwargs["on_event"]
+            # 事件必须在 patch 生效期间触发（出了 with 块 mock 就撤了）。
+            on_event("dd_host_key_changed",
+                     "实例 ARM_2026-12-07（203.0.113.10）SSH host key 指纹变化"
+                     "（可能中间人攻击），已停止 DD 等待，请人工核查后再试。")
+        return dual_fn
+
+    def test_web_host_key_changed_sends_failure_notice(self):
+        notify = {"token": "T", "chat_id": 1,
+                  "profile_label": "圣何塞", "region_label": "圣何塞",
+                  "region_code": "us-sanjose-1",
+                  "root_password": "pw-test-123", "lang": "zh"}
+        dual_fn = self._web_on_event(notify)
+        dual_fn.assert_called_once()
+        args, _kwargs = dual_fn.call_args
+        self.assertEqual(args[0], "T")
+        self.assertEqual(args[1], 1)
+        self.assertEqual(args[2], "❌ DD 初始化失败")
+        self.assertIn("host key", args[3])
 
 
 if __name__ == "__main__":

@@ -9,6 +9,16 @@
 
 ## [Unreleased]
 
+## [2.41.1] - 2026-12-07
+
+本版是修订版（修订号 +1）：修 v2.41.0 SSH 触发 DD 的 host key 误报，导致 DD 完成通知与初始化脚本全丢。
+
+- **根因**：`wait_for_dd` 每轮按（目标端口 → 22）顺序试连，共用一个只按 IP 钉住 host key 的表。v2.41.0 改成 SSH 触发后，watcher 在触发刚返回时就启动，此时 Ubuntu 还在 22 上（InstallNET 还在下载/准备，没重启），watcher 先连上 22 钉住了旧系统指纹；Debian 装好上到目标端口（默认 16789）时指纹是新生成的，与钉住的旧指纹一比就误判“可能中间人攻击”，停掉 DD 等待。实例本身 DD 是成功的（Debian 13.8 已起来），但 M_Bot 没发 DD 完成通知、没跑初始化脚本、没补公钥。2026-12-07 17:45:59 创建的圣何塞 ARM_2026-12-07（新实例，IP 203.0.113.x）就是这么丢的：任务日志 03:49:14 钉住 TOFU、03:53:56 指纹变化停等待；开机成功通知当时已正常发出（Telegram 与 Bark 均已发送），缺的是 DD 完成那条。
+- **修法（`oci/dd_init.py`）**：host key 钉住表改按 (IP, 端口) 钉住——同一 IP 的不同端口是不同端点，分开钉；22（旧系统）与 DD 端口（新系统）指纹不同是重装的正常结果，不再误报；同一端点指纹变了仍立即停轮询并告警（防中间人逻辑不动）。`_pinned_fp`（DD 完成通知里的指纹）优先取 DD 目标端口那把，回落 22。
+- **失败通知补齐（`web/tasks.py` 与 `tgbot/handlers_extra.py` 同步）**：两边 `_on_event` 的失败分支都加上 `dd_host_key_changed`，host key 变化停等待时也双通道推“❌ DD 初始化失败”（之前只记任务日志，用户收不到提醒）。
+- **开机通知延迟修复（`tgbot/cpu_policy.py`、`web/tasks.py`、`tgbot/handlers_extra.py` 同步）**：7J13 CPU 筛选只对 E2 形状生效。表单默认“只抢 7J13”，A1 ARM 开机也跑这道检查：等公网 IP 60 秒 + SSH 轮询 10 次 × 15 秒，白等约 3 分钟才发开机通知（2026-12-07 圣何塞两台 ARM_2026-12-07 web-g34、web-g35 各多等 193 秒，用户反馈“有点晚”）；SSH 一旦通了还会把刚抢到的好机器当“CPU 不符”释放掉。gate 后 A1 抢到即通知，任务日志写明“目标 CPU 筛选只对 E2 形状生效……抢到即留”。E2 抢机不受影响（仍筛 7J13，默认补全与 any 选项不动）。
+- **测试补齐**：`tests/test_dd_init.py` 新增 `TestWaitForDdPortScopedPinning`（复现 web-g34：先连 22 再连目标端口必须完成；同一端点指纹变了仍必须停）；`tests/test_v240_boot_notice.py` 新增机器人端与网页端 `dd_host_key_changed` 回调都推失败通知的测试；`tests/test_audit_v2312_group_d.py` 的 store 种子键改成 (IP, 端口)。
+
 ## [2.41.0] - 2026-12-07
 
 本版是功能版（次版本 +1）：新机 DD 从 cloud-init user-data 触发改成 SSH 触发。

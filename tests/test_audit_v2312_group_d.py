@@ -333,7 +333,8 @@ class TestSshConnectFingerprintReadError(unittest.TestCase):
     def test_host_key_changed_path_untouched(self):
         # HostKeyChangedError 仍是单独捕获、关连接、重抛，且不经过
         # 通用的“读取指纹失败”warning（关键路径语义不变）。
-        store = {"1.2.3.4": "010203"}
+        # v2.41.1：store 按 (IP, 端口) 钉住，种子键改成元组。
+        store = {("1.2.3.4", 16789): "010203"}
         client = _FakeConnectClient(
             transport=_FakeTransport(key=_FakePKey(b"\x09\x09\x09")))
         records = []
@@ -362,7 +363,8 @@ class TestSshConnectFingerprintReadError(unittest.TestCase):
             got = _ssh_connect("1.2.3.4", 16789, "pw", host_key_store=store)
         self.assertIs(got, client)
         self.assertFalse(client.closed)
-        self.assertEqual(store, {"1.2.3.4": "010203"})
+        # v2.41.1：store 按 (IP, 端口) 钉住。
+        self.assertEqual(store, {("1.2.3.4", 16789): "010203"})
 
 
 class TestDdFingerprintInNotification(unittest.TestCase):
@@ -379,7 +381,9 @@ class TestDdFingerprintInNotification(unittest.TestCase):
             lambda t, m: (events.append(t), messages.setdefault(t, []).append(m)))
 
         def fake_wait(public_ip, password, **wait_kwargs):
-            wait_kwargs["host_key_store"]["1.2.3.4"] = self.FP_HEX
+            # v2.41.1：store 按 (IP, 端口) 钉住，种子键用 wait 实际用的端口。
+            wait_kwargs["host_key_store"][
+                (public_ip, wait_kwargs.get("port", 16789))] = self.FP_HEX
             return True
 
         with mock.patch("oci.dd_init.wait_for_dd",
@@ -396,9 +400,9 @@ class TestDdFingerprintInNotification(unittest.TestCase):
         result, events, messages, fake_wait = self._run()
         self.assertTrue(result)
         self.assertIn("dd_host_key_unpinned", events)
-        # 指纹被 pin 进 wait_for_dd 收到的 store。
+        # 指纹被 pin 进 wait_for_dd 收到的 store（v2.41.1：键是 (IP, 端口)）。
         store = fake_wait.call_args.kwargs["host_key_store"]
-        self.assertEqual(store.get("1.2.3.4"), self.FP_HEX)
+        self.assertEqual(store.get(("1.2.3.4", 16789)), self.FP_HEX)
         # dd_done 与 init_done 通知都含首次连接钉住的指纹。
         self.assertIn("dd_done", events)
         self.assertIn("init_done", events)

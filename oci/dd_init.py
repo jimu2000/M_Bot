@@ -117,20 +117,34 @@ def _normalize_fingerprint(fp):
     return str(fp).replace(":", "").replace(" ", "").lower()
 
 
+def _host_key_label(hostname):
+    """store 键的显示形式：(host, port) 元组显示为 host:port。"""
+    if isinstance(hostname, tuple) and len(hostname) == 2:
+        return f"{hostname[0]}:{hostname[1]}"
+    return str(hostname)
+
+
 def _pin_host_key(store, hostname, key, expected=None):
     """钉住/比对 host key 指纹。
 
+    hostname 是 store 的键：调用方传 (host, port) 元组（见
+    _ssh_connect），同一 IP 的不同端口是不同的端点、分开钉住——
+    DD 会重装系统，22 端口（旧系统）与 DD 端口（新系统）的指纹本就
+    不同，按端口分开钉才不会把重装误报成中间人（v2.41.1：web-g34
+    实测，watcher 先连上 22 钉住旧系统指纹，Debian 上来后指纹一变
+    就误停 DD 等待，DD 完成通知与初始化全丢）。
     key 是 paramiko 的 PKey（get_fingerprint() 返回指纹 bytes）。
     expected 传了就以它为准；否则 store 里已有就比对、没有就首次钉住。
     指纹不一致时抛 HostKeyChangedError（调用方必须停轮询并告警）。
     """
+    label = _host_key_label(hostname)
     fp = _normalize_fingerprint(key.get_fingerprint())
     if not fp:
-        raise HostKeyChangedError(f"主机 {hostname} 未返回 host key 指纹")
+        raise HostKeyChangedError(f"主机 {label} 未返回 host key 指纹")
     if expected is not None:
         if fp != _normalize_fingerprint(expected):
             raise HostKeyChangedError(
-                f"主机 {hostname} 的 host key 指纹与预期不一致 "
+                f"主机 {label} 的 host key 指纹与预期不一致 "
                 f"（可能中间人攻击），已拒绝连接")
         return fp
     if store is None:
@@ -139,11 +153,11 @@ def _pin_host_key(store, hostname, key, expected=None):
     if pinned is None:
         store[hostname] = fp
         logger.info("已钉住主机 %s 的 SSH host key 指纹：%s",
-                    hostname, fp[:16] + "…")
+                    label, fp[:16] + "…")
         return fp
     if _normalize_fingerprint(pinned) != fp:
         raise HostKeyChangedError(
-            f"主机 {hostname} 的 host key 指纹变了（已钉住 "
+            f"主机 {label} 的 host key 指纹变了（已钉住 "
             f"{str(pinned)[:16]}…，现为 {fp[:16]}…），"
             "可能中间人攻击，已停止轮询")
     return fp
@@ -325,18 +339,23 @@ def _ssh_connect(public_ip, port, password, timeout=SSH_CONNECT_TIMEOUT,
 
     Host key 钉住（S6）：不再用 AutoAddPolicy（任何 host key 都接受，
     中间人可顶替）。
-      - host_key_store 传了（{ip: 指纹}）：首次连接钉住指纹，之后每次
-        比对，指纹变了抛 HostKeyChangedError；
+      - host_key_store 传了（{(ip, port): 指纹}）：按 (主机, 端口) 首次
+        连接钉住指纹，之后每次比对，指纹变了抛 HostKeyChangedError；
+        同一 IP 的不同端口是不同端点（DD 时 22 是旧系统、DD 端口是
+        新系统，指纹本就不同，分开钉才不会误报中间人）；
       - expected_fingerprint 传了：只接受该指纹；
       - 都不传：RejectPolicy + 系统 known_hosts（只接受已知主机）。
     连接成功后还会再读一次 transport 的远端 key 指纹比对（key 已在
     known_hosts 里时 policy 不触发，比对不能只靠 policy 回调）。
     """
     paramiko = _load_paramiko()
+    # store 键是 (主机, 端口)：policy 回调里 paramiko 只给 hostname，
+    # 用闭包的 port 拼出同一把键，两处钉住/比对才一致。
+    store_key = (public_ip, port)
 
     class _PinningPolicy(paramiko.MissingHostKeyPolicy):
         def missing_host_key(self, client, hostname, key):
-            _pin_host_key(host_key_store, hostname, key,
+            _pin_host_key(host_key_store, store_key, key,
                           expected=expected_fingerprint)
 
     client = paramiko.SSHClient()
@@ -353,7 +372,7 @@ def _ssh_connect(public_ip, port, password, timeout=SSH_CONNECT_TIMEOUT,
         transport = client.get_transport()
         key = transport.get_remote_server_key() if transport else None
         if key is not None:
-            _pin_host_key(host_key_store, public_ip, key,
+            _pin_host_key(host_key_store, store_key, key,
                           expected=expected_fingerprint)
     except HostKeyChangedError:
         try:
@@ -560,9 +579,11 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
     加固脚本设的端口；回落 22 是兜底（DD 还没改端口、或端口被改回
     默认时仍能等到）。返回 True（DD 完成）或 False（超时/被取消）。
     期间不抛异常，连接失败都按“还没好”处理继续轮询。
-    host_key_store 传了则每次连接都钉住/比对 host key 指纹：指纹变了
-    立即停轮询（可能中间人），调 on_host_key_mismatch(public_ip) 告警
-    后返回 False（不等超时）。
+    host_key_store 传了则每次连接都按 (主机, 端口) 钉住/比对 host key
+    指纹：同一端点指纹变了立即停轮询（可能中间人），调
+    on_host_key_mismatch(public_ip) 告警后返回 False（不等超时）。
+    目标端口与 22 回落端口分开钉——DD 时 22 是旧系统、目标端口是
+    新系统，指纹不同是重装的正常结果，不会误报。
     expected_fingerprint 传了则只接受该指纹（优先于 host_key_store
     的首次钉住，见 run_dd_init）。
     """
@@ -768,6 +789,8 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
               "首次连接的 host key 指纹，确认无中间人。")
     # 整条 DD 流程共用一个 host key 钉住表：wait_for_dd 首次连上即钉住
     # 指纹，后续补公钥/传文件/跑脚本/验证全程比对，指纹变了立即停。
+    # 表按 (IP, 端口) 钉住：等 DD 时会先连上 22（旧系统）再连上目标
+    # 端口（新系统），两端指纹不同是重装的正常结果，分开钉才不会误报。
     host_key_store = {}
     host_key_changed = []
 
@@ -794,7 +817,12 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     # 写“与预期一致”，否则写首次连接钉住的值。两路调用方
     # （web/tasks.py、tgbot/handlers_extra.py）都原样转发这里的
     # message，所以指纹只在这里拼一次，两边通知都有。
-    _pinned_fp = host_key_store.get(public_ip) or expected_fingerprint or ""
+    # 钉住的指纹按 (IP, 端口) 取：优先取 DD 目标端口那把（wait_for_dd
+    # 在该端口连上 Debian 时钉住），回落 22 的那把只在目标端口没钉住
+    # 时用（DD 没改端口、仍走 22 的兜底情形）。
+    _pinned_fp = (host_key_store.get((public_ip, port))
+                  or host_key_store.get((public_ip, 22))
+                  or expected_fingerprint or "")
     if expected_fingerprint is not None and _pinned_fp:
         fp_note = (f"SSH host key 指纹（与预期一致）："
                    f"{_format_fingerprint(_pinned_fp)}，"

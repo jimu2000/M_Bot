@@ -1,6 +1,6 @@
 # M_Bot 甲骨文云开源管理面板
 
-> **当前版本：v2.41.0** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
+> **当前版本：v2.41.1** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
 
 简体中文 | [English](md/en/README.md)
 
@@ -255,6 +255,10 @@ key_file 如果已经在 `/root` 下，机器人保留原路径；否则自动�
 
 **新机 DD 改为 SSH 触发（v2.41.0）**
 - 新机勾选 DD 重装时，user-data 不再放 DD 脚本，实例先正常启动到 Ubuntu；M_Bot 等 SSH 22 通后把 DD 脚本传上去后台跑，再等 Debian 13 就绪跑初始化脚本。触发失败会双通道通知“DD 触发失败”，不进 watcher。
+
+**DD host key 误报修复（v2.41.1）**
+- DD 等待时 host key 改按 (IP, 端口) 钉住：22（旧系统）与 DD 端口（新系统）指纹不同是重装的正常结果，不再误判中间人而停掉 DD；同一端点指纹变了仍立即停并告警。host key 变化停等待时也双通道推“DD 初始化失败”通知。
+- 开机通知延迟修复：7J13 CPU 筛选只对 E2 形状生效，A1 ARM 不再白等约 3 分钟才发开机通知，抢到即通知。
 
 **其他云**：`clouds/` 下有 AWS / GCP / Azure / DigitalOcean / SolusVM 的
 抽象接口与 stub（待实现，需对应云账号才能真实验证）。

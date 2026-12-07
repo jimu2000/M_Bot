@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from oci.grabber import GrabResult, Grabber
 from tgbot import task_store
+from tgbot.cpu_policy import BootKeys
 from tgbot.notify import fmt_notify_outcome
 from tgbot.services import TaskRegistry as BotRegistry
 from web import tasks as web_tasks
@@ -559,6 +560,59 @@ class TestUserDataFileRecreated(unittest.TestCase):
             self.assertEqual(f.read(), "#!/bin/bash\necho hello")
         grabber.cleanup()
         self.assertFalse(os.path.exists(second))
+
+
+class TestBotCpuFilterShapeGate(_TempTasksFile):
+    """机器人端 _run_grabber_thread：A1 + target_cpu 7J13 同样跳过筛选。
+
+    与网页版 _run_grabber 同逻辑（见 tests/test_web_grab_cpu.py 的
+    test_a1_with_target_cpu_skips_filter）：7J13 只对 E2 生效。
+    """
+
+    def test_a1_with_target_cpu_skips_filter(self):
+        tasks = BotRegistry(tasks_file=self.path)
+        with patch.object(he, "TASKS", tasks):
+            task_id = tasks.register("grab", detail="抢机测试")
+            preset = {"display_name": "ARM_2026-12-07",
+                      "shape": "VM.Standard.A1.Flex",
+                      "availability_domain": "AD-1", "image_id": "img",
+                      "subnet_id": "subnet", "ocpus": 3, "memory_gb": 12,
+                      "count": 1, "target_cpu": "7J13",
+                      "ssh_keys_file": "/tmp/user_keys.pub"}
+            notify = {"token": "T", "chat_id": 654321,
+                      "profile_label": "圣何塞", "region_label": "圣何塞",
+                      "root_password": "pw" + "123"}
+            result = GrabResult(instance_id="ocid1.instance.oc1..aaa1",
+                                releases=0, attempts=1, elapsed_seconds=3.0)
+            grabber = MagicMock()
+            grabber.run.return_value = result
+            keys_cm = MagicMock()
+            keys_cm.return_value.__enter__.return_value = BootKeys(
+                path="/tmp/user_keys.pub", guard_included=False)
+            with patch.object(he, "Grabber",
+                              return_value=grabber) as mock_grabber_cls, \
+                    patch.object(he, "combined_boot_keys",
+                                 keys_cm) as mock_keys, \
+                    patch.object(he, "get_allowed_cpu_models",
+                                 return_value=["7J13"]) as mock_allowed, \
+                    patch.object(he, "make_cpu_check_hook") as mock_hook_fn, \
+                    patch.object(he, "save_preset"), \
+                    patch.object(he, "wait_for_public_ip",
+                                 return_value="203.0.113.10"), \
+                    patch.object(he, "notify_boot_success",
+                                 return_value={"telegram": True,
+                                               "bark": False,
+                                               "errors": []}):
+                he._run_grabber_thread(task_id, _cli_stub(), "comp",
+                                       preset, notify=notify)
+        self.assertIsNone(mock_grabber_cls.call_args[1]["target_cpu"])
+        mock_hook_fn.assert_not_called()
+        mock_allowed.assert_not_called()
+        self.assertFalse(mock_keys.call_args[1]["include_guard"])
+        record = task_store.get_record(self.path, task_id)
+        self.assertEqual(record["status"], "done")
+        logs = "\n".join(record.get("logs", []))
+        self.assertIn("只对 E2 形状生效", logs)
 
 
 if __name__ == "__main__":

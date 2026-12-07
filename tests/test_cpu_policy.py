@@ -17,9 +17,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tgbot import cpu_policy
 from tgbot.cpu_policy import (
-    BootKeys, combined_boot_keys, cpu_matches, get_allowed_cpu_models,
-    get_guard_public_key, load_cpu_policy, make_cpu_check_hook,
-    save_cpu_policy,
+    BootKeys, combined_boot_keys, cpu_filter_applies, cpu_matches,
+    get_allowed_cpu_models, get_guard_public_key, load_cpu_policy,
+    make_cpu_check_hook, save_cpu_policy,
 )
 
 FAKE_GUARD_PUB = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFAKEGUARDKEY "
@@ -269,6 +269,27 @@ class TestMakeCpuCheckHook(unittest.TestCase):
         hook = self._hook()
         self.assertIsNone(hook("ocid1.instance.oc1..aaa1", "203.0.113.10"))
         self.assertEqual(self.mock_get_model.call_count, 3)
+
+
+class TestCpuFilterApplies(unittest.TestCase):
+    """cpu_filter_applies：7J13 筛选只对 E2 形状生效。
+
+    2026-12-07 实测：圣何塞两台 A1.Flex ARM_2026-12-07（web-g34、
+    web-g35）都因这道检查各多等 193 秒，开机通知才发出去。
+    """
+
+    def test_e2_micro_applies(self):
+        self.assertTrue(cpu_filter_applies("VM.Standard.E2.1.Micro"))
+
+    def test_a1_flex_does_not_apply(self):
+        self.assertFalse(cpu_filter_applies("VM.Standard.A1.Flex"))
+
+    def test_e3_flex_does_not_apply(self):
+        self.assertFalse(cpu_filter_applies("VM.Standard.E3.Flex"))
+
+    def test_empty_or_none_does_not_apply(self):
+        self.assertFalse(cpu_filter_applies(None))
+        self.assertFalse(cpu_filter_applies(""))
 
 
 if __name__ == "__main__":

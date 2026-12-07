@@ -99,6 +99,36 @@ class TestRunGrabberCpuFilter(unittest.TestCase):
         logs = [c.args[1] for c in self.registry.append_log.call_args_list]
         self.assertTrue(any("未配置 guard 密钥" in m for m in logs))
 
+    def test_a1_with_target_cpu_skips_filter(self):
+        # 复现 web-g34 / web-g35（2026-12-07）：A1.Flex + target_cpu
+        # 7J13——表单默认就是“只抢 7J13”，形状却是 ARM。7J13 筛选只对
+        # E2 生效，A1 跑这道检查只会白等约 3 分钟（等公网 IP 60 秒 +
+        # SSH 轮询 10 次 × 15 秒），开机通知被拖到抢机完成 193 秒后
+        # 才发，用户反馈“有点晚”；SSH 一旦通了还会把好机器当
+        # “CPU 不符”释放掉。gate 后 A1 直接跳过筛选、不注入 hook、
+        # 不拼 guard 密钥，抢到即通知。
+        params = dict(self.params)
+        params["shape"] = "VM.Standard.A1.Flex"
+        params["target_cpu"] = "7J13"
+        fake = self._fake_grabber()
+        with patch.object(web_tasks, "Grabber",
+                          return_value=fake) as mock_grabber_cls, \
+                patch.object(web_tasks, "combined_boot_keys",
+                             self._combined_keys("/tmp/user_keys.pub",
+                                                 False)) as mock_keys, \
+                patch.object(web_tasks, "get_allowed_cpu_models",
+                             return_value=["7J13"]) as mock_allowed, \
+                patch.object(web_tasks, "make_cpu_check_hook") as mock_hook_fn:
+            web_tasks._run_grabber(self.registry, "t1", MagicMock(),
+                                   "comp", params)
+        self.assertIsNone(mock_grabber_cls.call_args[1]["target_cpu"])
+        mock_hook_fn.assert_not_called()
+        mock_allowed.assert_not_called()
+        self.assertFalse(mock_keys.call_args[1]["include_guard"])
+        logs = [c.args[1] for c in self.registry.append_log.call_args_list]
+        self.assertTrue(any("只对 E2 形状生效" in m for m in logs))
+        self.registry.set_status.assert_any_call("t1", "done")
+
     def test_filter_off_no_hook(self):
         # A1 不筛 CPU：target_cpu 为空时不注入 hook、不拼 guard 密钥。
         # E2 留空会默认补上 7J13 筛选（见 test_e2_defaults_to_cpu_filter），

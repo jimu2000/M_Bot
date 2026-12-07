@@ -6,6 +6,7 @@ SSH 全 mock，不连真实机器。密码只用测试用的假值，绝不出�
 
 import io
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 from oci.dd_init import (
@@ -209,6 +210,122 @@ class TestHostKeyPinning(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("dd_host_key_changed", events)
         self.assertNotIn("dd_timeout", events)
+
+
+class _PortKeyFakeClient:
+    """模拟一台正在 DD 的实例：22 是旧系统（Ubuntu 指纹），目标端口是
+    新系统（Debian 指纹）；目标端口在旧系统被连上后才通（复现 web-g34：
+    watcher 先连上 22，Debian 上来后才连上目标端口）。"""
+
+    UBUNTU_FP = b"\x01\x02\x03"
+    DEBIAN_FP = b"\x09\x09\x09"
+
+    def __init__(self):
+        self.port = None
+        self.saw_ubuntu = False
+        self.closed = False
+
+    def load_system_host_keys(self):
+        pass
+
+    def set_missing_host_key_policy(self, policy):
+        pass
+
+    def connect(self, hostname, port, username, password, timeout=None,
+                banner_timeout=None, auth_timeout=None, look_for_keys=False,
+                allow_agent=False):
+        if port == DD_SSH_PORT and not self.saw_ubuntu:
+            raise ConnectionRefusedError("16789 not up yet")
+        self.port = port
+        if port == 22:
+            self.saw_ubuntu = True
+
+    def get_transport(self):
+        fp = self.UBUNTU_FP if self.port == 22 else self.DEBIAN_FP
+        return SimpleNamespace(
+            get_remote_server_key=lambda: _FakePKey(fp))
+
+    def close(self):
+        self.closed = True
+
+
+class _ChangingKeyFakeClient:
+    """目标端口指纹在两次连接间变了（真中间人情形），22 始终不通。"""
+
+    def __init__(self):
+        self.port = None
+        self.connects_dd_port = 0
+        self.closed = False
+
+    def load_system_host_keys(self):
+        pass
+
+    def set_missing_host_key_policy(self, policy):
+        pass
+
+    def connect(self, hostname, port, username, password, timeout=None,
+                banner_timeout=None, auth_timeout=None, look_for_keys=False,
+                allow_agent=False):
+        if port == 22:
+            raise ConnectionRefusedError("22 down")
+        self.port = port
+        self.connects_dd_port += 1
+
+    def get_transport(self):
+        fp = (b"\x09\x09\x09" if self.connects_dd_port == 1
+              else b"\x08\x08\x08")
+        return SimpleNamespace(
+            get_remote_server_key=lambda: _FakePKey(fp))
+
+    def close(self):
+        self.closed = True
+
+
+def _fake_paramiko_for_dd(client):
+    return SimpleNamespace(
+        MissingHostKeyPolicy=object,
+        RejectPolicy=object,
+        SSHClient=lambda: client)
+
+
+class TestWaitForDdPortScopedPinning(unittest.TestCase):
+    """v2.41.1：host key 按 (IP, 端口) 钉住。web-g34 实测：watcher 先
+    连上 22（旧系统 Ubuntu 指纹），Debian 上来后连上目标端口（新指纹）
+    ——两端指纹不同是重装的正常结果，必须放行；同一端点指纹变了才
+    是中间人，必须停。"""
+
+    def test_ubuntu_then_debian_completes(self):
+        client = _PortKeyFakeClient()
+        store = {}
+
+        def _run_ssh_command(client, command, timeout=30):
+            if client.port == 22:
+                return UBUNTU_OS_RELEASE, ""
+            return DEBIAN13_OS_RELEASE, ""
+
+        with mock.patch("oci.dd_init._load_paramiko",
+                        return_value=_fake_paramiko_for_dd(client)), \
+                mock.patch("oci.dd_init._run_ssh_command",
+                           side_effect=_run_ssh_command):
+            ok = wait_for_dd("203.0.113.10", "pw", timeout=60,
+                             poll_interval=0.01, host_key_store=store)
+        self.assertTrue(ok)
+        # 两端各钉各的指纹，键是 (IP, 端口)。
+        self.assertEqual(store.get(("203.0.113.10", 22)), "010203")
+        self.assertEqual(store.get(("203.0.113.10", DD_SSH_PORT)), "090909")
+
+    def test_same_port_key_change_still_stops(self):
+        client = _ChangingKeyFakeClient()
+        events = []
+        with mock.patch("oci.dd_init._load_paramiko",
+                        return_value=_fake_paramiko_for_dd(client)), \
+                mock.patch("oci.dd_init._run_ssh_command",
+                           return_value=(UBUNTU_OS_RELEASE, "")):
+            ok = wait_for_dd("203.0.113.10", "pw", timeout=60,
+                             poll_interval=0.01, host_key_store={},
+                             on_host_key_mismatch=lambda ip: events.append(ip))
+        self.assertFalse(ok)
+        self.assertEqual(events, ["203.0.113.10"])
 
 
 class TestBuildDdScript(unittest.TestCase):

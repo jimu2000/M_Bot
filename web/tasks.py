@@ -68,8 +68,9 @@ from tgbot import config as bot_config
 from tgbot import task_store
 from tgbot.bark import load_bark_config
 from tgbot.billing import FREE_SHAPES
-from tgbot.cpu_policy import (combined_boot_keys, get_guard_public_key,
-                              get_allowed_cpu_models, make_cpu_check_hook)
+from tgbot.cpu_policy import (combined_boot_keys, cpu_filter_applies,
+                              get_allowed_cpu_models, get_guard_public_key,
+                              make_cpu_check_hook)
 from tgbot.handlers_client import run_remote_command
 from tgbot.instance_credentials import (get_ssh_port,
                                        resolve_root_password,
@@ -807,7 +808,11 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                     # 直接发双通道通知（Telegram + Bark）。
                     notify_dual(token, chat_id, "✅ 初始化完成", message)
                 elif event_type in ("dd_timeout", "init_timeout",
-                                    "init_failed", "dd_trigger_failed"):
+                                    "init_failed", "dd_trigger_failed",
+                                    # v2.41.1：host key 变化停掉 DD 等待时也要
+                                    # 推失败通知（之前只记任务日志，用户收不到
+                                    # 提醒；web-g34 就是只记了日志没推送）。
+                                    "dd_host_key_changed"):
                     notify_dual(token, chat_id, "❌ DD 初始化失败",
                                 f"实例 {_name}（{_ip}）{message}")
                 registry.append_log(task_id, message)
@@ -980,6 +985,14 @@ def _run_grabber(registry, task_id, cli, compartment_id, params,
                                     registry.stop_event(task_id))
 
     filtering = bool(params.get("target_cpu"))
+    if filtering and not cpu_filter_applies(params.get("shape")):
+        # 7J13 筛选只对 E2 生效：A1 ARM 等形状跑这道检查只会白等
+        # 约 3 分钟（等公网 IP 60 秒 + SSH 轮询 10 次 × 15 秒），
+        # SSH 一旦通了还会把好机器当“CPU 不符”释放掉。
+        on_event("cpu_filter_skipped",
+                 f"目标 CPU 筛选只对 E2 形状生效，当前形状 "
+                 f"{params.get('shape')} 不做 CPU 核对，抢到即留。")
+        filtering = False
     try:
         # 粘贴 / 生成的公钥内容优先于文件路径（v2.39.0）：有内容时先
         # 写进本次任务的临时 .pub 文件（_pasted_ssh_keys_file，

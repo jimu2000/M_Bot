@@ -169,7 +169,7 @@ from tgbot.gfw import (
     set_api_key,
     set_instance_enabled,
 )
-from tgbot.cpu_policy import (combined_boot_keys,
+from tgbot.cpu_policy import (combined_boot_keys, cpu_filter_applies,
                               get_allowed_cpu_models, make_cpu_check_hook)
 from tgbot import task_store
 from tgbot.instance_credentials import (get_ssh_port,
@@ -2128,6 +2128,14 @@ def _run_grabber_thread(task_id, cli, compartment_id, preset, notify=None,
     total_releases = sum(r.releases for r in successes)
     total_elapsed = sum(r.elapsed_seconds for r in successes)
     filtering = bool(preset.get("target_cpu"))
+    if filtering and not cpu_filter_applies(preset.get("shape")):
+        # 7J13 筛选只对 E2 生效：A1 ARM 等形状跑这道检查只会白等
+        # 约 3 分钟（等公网 IP 60 秒 + SSH 轮询 10 次 × 15 秒），
+        # SSH 一旦通了还会把好机器当“CPU 不符”释放掉。
+        on_event("cpu_filter_skipped",
+                 f"目标 CPU 筛选只对 E2 形状生效，当前形状 "
+                 f"{preset.get('shape')} 不做 CPU 核对，抢到即留。")
+        filtering = False
     try:
         with combined_boot_keys(preset.get("ssh_keys_file"),
                                 include_guard=filtering,
@@ -2303,7 +2311,10 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                 # 直接发双通道通知（Telegram + Bark）。
                 notify_dual(token, chat_id, "✅ 初始化完成", message)
             elif event_type in ("dd_timeout", "init_timeout", "init_failed",
-                                "dd_trigger_failed"):
+                                # v2.41.1：host key 变化停掉 DD 等待时也要
+                                # 推失败通知（之前只记任务日志，用户收不到
+                                # 提醒；与网页版同步，见 web/tasks.py）。
+                                "dd_trigger_failed", "dd_host_key_changed"):
                 notify_dual(token, chat_id, "❌ DD 初始化失败",
                             f"实例 {_name}（{_ip}）{message}")
             if task_id is not None:
