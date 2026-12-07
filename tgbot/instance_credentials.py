@@ -166,7 +166,9 @@ def _tail(instance_id):
 
 
 def load_credentials():
-    """读凭据文件，返回 {实例 OCID: {ip, root_password, updated_at, instance_name}}。
+    """读凭据文件，返回 {实例 OCID: {ip, root_password, updated_at, instance_name, ssh_port}}。
+
+    ssh_port 是开机/DD 表单选的 SSH 端口（旧条目没有该字段时为 None）。
 
     文件不存在或损坏时返回空 dict（不抛异常，调用方按无凭据处理）。
     首次调用时跑一次权限自检（audit_credentials_file）。
@@ -211,24 +213,75 @@ def resolve_root_password(instance_id):
 
 
 def save_credential(instance_id, root_password, ip=None,
-                    instance_name=None):
+                    instance_name=None, ssh_port=None):
     """把一台实例的 root 密码写入凭据库（文件 0600）。
 
     instance_id 与 root_password 为空时不写；已存在条目时覆盖
     （密码与 IP 都以最新一次开机为准）。绝不记密码、不记 IP。
+    ssh_port：该实例的 SSH 端口（开机/DD 表单选的端口；不传即 None，
+    连机时走默认探测顺序）。旧条目没有该字段时读出来为 None。
     """
     if not instance_id or not root_password:
         return
     with _locked():
         data = _load_unlocked()
+        port_value = None
+        if ssh_port is not None:
+            try:
+                port_value = int(ssh_port)
+            except (TypeError, ValueError):
+                port_value = None
+            if port_value is not None and not 1 <= port_value <= 65535:
+                port_value = None
         data[instance_id] = {
             "ip": ip or None,
             "root_password": root_password,
             "updated_at": datetime.now(timezone.utc).isoformat(),
             "instance_name": instance_name or None,
+            "ssh_port": port_value,
         }
         _save_unlocked(data)
     logger.debug("已保存实例 …%s 的 root 密码", _tail(instance_id))
+
+
+def get_ssh_port(instance_id):
+    """取一台实例保存的 SSH 端口；无条目或未记端口返回 None。
+
+    调用方拿不到端口时走默认探测顺序（默认端口 → 22），不要假定
+    某一个端口。"""
+    entry = get_credential(instance_id)
+    if not entry:
+        return None
+    port = entry.get("ssh_port")
+    if port is None:
+        return None
+    try:
+        value = int(port)
+    except (TypeError, ValueError):
+        return None
+    return value if 1 <= value <= 65535 else None
+
+
+def update_credential_ssh_port(instance_id, ssh_port):
+    """只更新一条凭据的 SSH 端口（端口变了之后补记），无条目时不做任何事。"""
+    if not instance_id or ssh_port is None:
+        return
+    try:
+        value = int(ssh_port)
+    except (TypeError, ValueError):
+        return
+    if not 1 <= value <= 65535:
+        return
+    with _locked():
+        data = _load_unlocked()
+        if not isinstance(data, dict) or instance_id not in data:
+            return
+        entry = data[instance_id]
+        if not isinstance(entry, dict):
+            return
+        entry["ssh_port"] = value
+        entry["updated_at"] = datetime.now(timezone.utc).isoformat()
+        _save_unlocked(data)
 
 
 def update_credential_ip(instance_id, ip):

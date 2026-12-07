@@ -548,7 +548,7 @@ class TestInstanceFlowsEn(HandlersI18nTestCase):
         update = make_callback_update("i:detail:0")
         context = make_context(lang="en")
         context.user_data["instances"] = list(FAKE_INSTANCES)
-        fake_host = {"host": FAKE_IP, "port": 14422, "username": "root",
+        fake_host = {"host": FAKE_IP, "port": 16789, "username": "root",
                      "key_path": "/root/.ssh/rbot_guard"}
         with patch("tgbot.handlers.get_instance",
                    return_value=dict(FAKE_DETAIL)), \
@@ -654,7 +654,8 @@ class TestBootFormEn(unittest.TestCase):
         self.assertIn("Custom", texts)
         self.assertIn("✅ Confirm Boot", texts)
         self.assertIn("💾 Save as Quick Boot", texts)
-        self.assertIn("✅ Use bot SSH key", texts)
+        self.assertIn("Bot SSH key", texts)
+        self.assertIn("✅ No key", texts)
         self.assertNotIn("自定义", texts)
         self.assertNotIn("确定开机", texts)
 

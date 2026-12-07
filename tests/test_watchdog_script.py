@@ -17,6 +17,9 @@ from unittest.mock import MagicMock, patch
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT_PATH = os.path.join(ROOT, "scripts", "oracle_traffic_guard.py")
 
+sys.path.insert(0, ROOT)
+from oci.dd_init import DD_SSH_PORT  # noqa: E402 - fake ss 输出里的默认端口
+
 
 def _load_script():
     spec = importlib.util.spec_from_file_location(
@@ -45,7 +48,7 @@ class TestTemplateHasNoSecrets(unittest.TestCase):
 
     def test_no_hardcoded_ssh_port(self):
         self.assertNotRegex(self.text, r"^SSH_PORT\s*=")
-        # A comment may mention 14422 ("不要写死 22/14422"), but it must not be an assignment. 注释里可以提 14422（“不要写死 22/14422”），但不能是赋值。
+        # 注释里可以提端口号，但不能是赋值（A comment may mention a port number, but it must not be an assignment）。
         self.assertNotRegex(self.text, r"SSH_PORT\s*=\s*\d+")
 
     def test_has_auto_detect_marker(self):
@@ -66,11 +69,11 @@ class TestDetectSshPort(unittest.TestCase):
         self.mod = _load_script()
 
     def test_ss_listening_port_wins(self):
-        ss_out = ("LISTEN 0 128 0.0.0.0:14422 0.0.0.0:* "
+        ss_out = (f"LISTEN 0 128 0.0.0.0:{DD_SSH_PORT} 0.0.0.0:* "
                   "users:((\"sshd\",pid=123,fd=3))\n")
         with patch.object(self.mod, "run_cmd_argv",
                           return_value=(0, ss_out, "")):
-            self.assertEqual(self.mod.detect_ssh_port(), 14422)
+            self.assertEqual(self.mod.detect_ssh_port(), DD_SSH_PORT)
 
     def test_ss_ipv6_line(self):
         ss_out = ("LISTEN 0 128 [::]:2222 [::]:* "
@@ -83,10 +86,10 @@ class TestDetectSshPort(unittest.TestCase):
         # The run_cmd_argv mock must stay active while detect_ssh_port() runs:
         # it used to be scoped to the temp-file creation block only, so
         # the real `ss` ran on hosts with a live sshd (e.g. .160 on
-        # 14422) and its port overrode the fake config's 2222.
+        # its default port) and its port overrode the fake config's 2222.
         # run_cmd_argv 的 mock 必须在 detect_ssh_port() 执行期间保持生效：
         # 原先它只包在创建临时文件的 with 块里，真正调用时已失效，
-        # 有真实 sshd 的机器（如 .160 的 14422）上真实 ss 结果会盖掉
+        # 有真实 sshd 的机器（如 .160）上真实 ss 结果会盖掉
         # 假配置里的 2222。
         real_open = open
         with tempfile.NamedTemporaryFile(
@@ -180,7 +183,7 @@ class TestTripUsesDetectedPort(unittest.TestCase):
             return 0, "", ""
 
         with patch.object(self.mod, "run_cmd_argv", side_effect=fake_run), \
-                patch.object(self.mod, "detect_ssh_port", return_value=14422), \
+                patch.object(self.mod, "detect_ssh_port", return_value=DD_SSH_PORT), \
                 patch.object(self.mod, "get_ip_and_geo",
                              return_value=("203.0.113.10", "新加坡")), \
                 patch.object(self.mod, "get_monthly_rx_tx_gb",
@@ -192,11 +195,11 @@ class TestTripUsesDetectedPort(unittest.TestCase):
                        if c and c[0] == "iptables" and "--sport" in c]
         self.assertEqual(len(sport_rules), 1)
         self.assertEqual(sport_rules[0][sport_rules[0].index("--sport") + 1],
-                         "14422")
+                         str(DD_SSH_PORT))
         self.assertTrue(any(c[-2:] == ["-j", "DROP"] for c in commands))
         # S6：v6 同款规则（lo/ESTABLISHED/SSH sport/ULA/链路本地/DROP）。
         v6 = [c for c in commands if c and c[0] == "ip6tables"]
-        self.assertTrue(any("--sport" in c and "14422" in c for c in v6))
+        self.assertTrue(any("--sport" in c and str(DD_SSH_PORT) in c for c in v6))
         self.assertTrue(any("fc00::/7" in c for c in v6))
         self.assertTrue(any("fe80::/10" in c for c in v6))
         self.assertTrue(any(c[-2:] == ["-j", "DROP"] for c in v6))

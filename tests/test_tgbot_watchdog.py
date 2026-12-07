@@ -19,7 +19,7 @@ from tgbot.watchdog import (
     render_bark_config,
 )
 
-FAKE_HOST = {"host": "203.0.113.10", "port": 14422, "username": "root",
+FAKE_HOST = {"host": "203.0.113.10", "port": 16789, "username": "root",
              "key_path": "/root/.ssh/rbot_guard"}
 BARK_CFG = {"url": "https://api.day.app/devicekey22charsxx/",
             "key": "a" * 32, "enabled": True}

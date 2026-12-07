@@ -18,7 +18,11 @@
 boot_volume_size_gbs / assign_public_ip / assign_ipv6 / min_delay /
 max_delay / user_data 也全部透传给 Grabber（见 oci/grabber.py）。
 ssh_keys_file 是可选项：为空时 Grabber 不传 --ssh-authorized-keys-file
-（root 密码登录默认开启，建完实例仍能 root 登录）。
+（root 密码登录默认开启，建完实例仍能 root 登录）。v2.39.0 起公钥
+有三种填法（粘贴内容 ssh_public_key / 自动生成 / 上传 .pub 到服务
+器 keys 文件），任选其一；内容非空时优先于文件路径。三种全留空
+就是不用公钥——后端绝不回退到部署配置的 keys 文件，默认值接口
+也不再返回 keys 路径，表单开机时公钥栏留空。
 
 镜像解析：前端创建表单下拉传的是架构占位符
 （ocid1.image.oc1..xxxxxxxx-aarch64 / -x86），resolve_image_id()
@@ -28,12 +32,16 @@ ssh_keys_file 是可选项：为空时 Grabber 不传 --ssh-authorized-keys-file
 """
 
 import os
+import shutil
+import subprocess
+import tempfile
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from oci.client import OCIError
+from oci.dd_init import validate_ssh_public_key
 from oci.images import resolve_region_image_id
 from oci.instance import get_image_arch
 from oci.quota import can_launch, check_a1_single_instance_cap
@@ -229,6 +237,10 @@ class CreateBody(BaseModel):
         脚本本身是 #cloud-config 时与密码冲突，返回 400。
     ssh_keys_file: SSH 公钥文件路径（可选项，默认空）：为空时 Grabber
         不传 --ssh-authorized-keys-file，实例只靠 root 密码登录。
+    ssh_public_key: 粘贴 / 自动生成的 SSH 公钥内容（可选项，默认空，
+        v2.39.0）：单行公钥，非空时用 validate_ssh_public_key 严格
+        校验（非法报 400）；内容优先于 ssh_keys_file。两者都空就是
+        不用公钥，后端绝不回退到部署配置的 keys 文件。
     region: 工作区域（可选项）：不传时用该 profile 的主区；传了则在
         该订阅区域创建（须是该账号的订阅区域，否则 400）。
     """
@@ -243,6 +255,7 @@ class CreateBody(BaseModel):
     availability_domain: str
     display_name: str
     ssh_keys_file: str = ""
+    ssh_public_key: str = ""
     target_cpu: str = None
     # Disk: None means the image default (47 GB); an explicit size must be at least 50 GB — an explicit 47 is rejected by OCI (InvalidParameter). 硬盘：None 表示用镜像默认（47GB）；显式指定最少 50GB——显式传 47 会被 OCI 拒绝（InvalidParameter）。
     # The frontend form treats 47 as the default and converts it to null when sending the request (see create.js). 前端表单 47 即默认，发请求时转成 null（见 create.js）。
@@ -261,6 +274,10 @@ class CreateBody(BaseModel):
     # DD 后是否安装 VPS 安全加固脚本（v2.35.0 开关，默认装）：
     # 关时 DD 完成后只跑用户自己的初始化脚本，不传、不跑 dd_security.sh。
     install_security: bool = True
+    # SSH 端口（开机/DD 表单，默认 DD_SSH_PORT）：DD 开时 InstallNET 与
+    # 加固脚本把 SSH 改成这个端口；DD 关时实例留在 22，该值只作记录
+    # （连机时优先试它，再回落 22）。不填/空即默认；非法值报 400。
+    ssh_port: int | None = Field(default=None, ge=1, le=65535)
 
 
 def _notify_chat_id():
@@ -324,9 +341,10 @@ def create_defaults(profile: str = None, region: str = None,
     与机器人开机表单用同一套部署值（get_deploy_defaults）：环境变量
     MBOT_PLAN_* 是主区默认值，region_plans.json 里有该 (profile,
     region) 配置时用该区域的。region 不传时用该 profile 的主区。
-    SSH 公钥文件只在服务器上真实存在时才返回路径（用户要求：有上传
-    的密钥就填，没有就不填）；可用域 / 子网未配置时返回空串，前端
-    留空让用户手填。
+    v2.39.0：留空即不用公钥——SSH 公钥文件路径不再作为默认值返回
+    （哪怕服务器上已有 keys 文件），表单开机时公钥栏留空；提交时
+    空就是不用公钥，后端不回退到部署配置（见 POST /api/create）。
+    可用域 / 子网未配置时返回空串，前端留空让用户手填。
     环境变量的默认部署值属于主区：所选区域与之不符且
     region_plans.json 里又没有该 (profile, region) 配置时，返回的
     AD 与所选区域对不上——此时可用域/子网留空，避免把主区的子网
@@ -348,17 +366,18 @@ def create_defaults(profile: str = None, region: str = None,
     if ad_region is not None and ad_region != eff_region:
         ad = ""
         subnet = ""
-    ssh_file = deploy.get("ssh_keys_file") or ""
-    if ssh_file == SSH_KEYS_PLACEHOLDER or not os.path.isfile(ssh_file):
-        ssh_file = ""
+    # v2.39.0：留空即不用公钥——默认值不再返回 keys 路径（哪怕服务器
+    # 上已有 keys 文件），表单开机时公钥文件路径输入框留空；提交时
+    # 空就是不用公钥，后端不回退到部署配置。字段名保留，前端按空串
+    # 处理，不填。
     return {
         "ok": True,
         "profile": profile_name,
         "region": eff_region,
         "availability_domain": ad,
         "subnet_id": subnet,
-        "ssh_keys_file": ssh_file,
-        "ssh_keys_file_exists": bool(ssh_file),
+        "ssh_keys_file": "",
+        "ssh_keys_file_exists": False,
     }
 
 
@@ -433,10 +452,22 @@ def create_instance(body: CreateBody,
         if root_password or body.dd:
             # The password and the script are combined into one cloud-init (a script that is itself #cloud-config conflicts, so build_user_data raises ValueError -> 400). 密码与脚本拼进同一份 cloud-init（脚本本身是 #cloud-config 时冲突，build_user_data 抛 ValueError -> 400）。DD 开时 user-data 是 DD 命令脚本，脚本原文改作 DD 后的初始化脚本。
             user_data = build_user_data(root_password, script,
-                                        dd=bool(body.dd))
+                                        dd=bool(body.dd),
+                                        ssh_port=body.ssh_port)
         else:
             # Without a root password, the script goes straight through to the Grabber (old behavior, no normalization). 不设 root 密码时脚本原文直通 Grabber（旧行为，不做归一化）。
             user_data = script
+        # SSH 公钥内容（粘贴 / 生成，v2.39.0）：非空时严格校验，非法
+        # 报 400；内容优先于 ssh_keys_file（见 web/tasks.py）。两者
+        # 都空就是不用公钥，只靠 root 密码登录——后端绝不回退到部署
+        # 配置的 keys 文件。
+        ssh_public_key = (body.ssh_public_key or "").strip()
+        if ssh_public_key:
+            try:
+                ssh_public_key = validate_ssh_public_key(ssh_public_key)
+            except ValueError as exc:
+                return error_response(
+                    f"SSH 公钥内容无效：{exc}", status_code=400)
         params = {
             "availability_domain": body.availability_domain,
             "shape": body.shape,
@@ -446,6 +477,7 @@ def create_instance(body: CreateBody,
             "subnet_id": body.subnet_id,
             "display_name": body.display_name,
             "ssh_keys_file": body.ssh_keys_file,
+            "ssh_public_key": ssh_public_key,
             "target_cpu": body.target_cpu,
             "boot_volume_size_gbs": body.boot_volume_size_gbs,
             "assign_public_ip": body.assign_public_ip,
@@ -456,6 +488,7 @@ def create_instance(body: CreateBody,
             # DD 重装：初始化脚本原文与开关透传给抢机成功后的 DD 任务。
             "dd": bool(body.dd),
             "install_security": bool(body.install_security),
+            "ssh_port": body.ssh_port,
             "init_script": script,
         }
         # Dual-channel notification info (passed in memory to the thread; the password is saved to the per-instance credential store when the instance boots successfully, for later SSH / DD logins). 双通道通知信息（内存里传给线程；开机成功后密码会按实例存进凭据库，供之后 SSH / DD 登录用）。
@@ -515,6 +548,50 @@ def delete_task(task_id: str, username: str = Depends(get_current_user)):
     if not TASKS.delete(task_id):
         return error_response("任务还在运行中，请先取消", status_code=400)
     return {"ok": True, "task_id": task_id}
+
+
+@router.post("/api/ssh-keys/generate")
+def generate_ssh_keypair(username: str = Depends(get_current_user)):
+    """自动生成一对 ed25519 SSH 密钥（v2.39.0，须登录）。
+
+    只在用户点了“自动生成密钥对”后才跑，页面加载时绝不自动生成。
+    用 ssh-keygen（不用 shell、加 timeout）在临时目录里生成，读出
+    公钥与私钥后立即删掉整个临时目录；私钥只随本次响应返回一次，
+    服务端不保存、不记日志，前端也不得存 localStorage（只显示一次
+    供用户下载保存）。ssh-keygen 不存在报 500 明文。
+    返回 {ok, public_key, private_key}。
+    """
+    if shutil.which("ssh-keygen") is None:
+        return error_response(
+            "服务器上没有 ssh-keygen，无法生成密钥对", status_code=500)
+    tmpdir = tempfile.mkdtemp(prefix="mbot-ssh-keygen-")
+    try:
+        key_path = os.path.join(tmpdir, "id_ed25519")
+        proc = subprocess.run(
+            ["ssh-keygen", "-t", "ed25519", "-N", "", "-f", key_path],
+            capture_output=True, text=True, timeout=30)
+        if proc.returncode != 0:
+            return error_response("生成密钥对失败：ssh-keygen 未成功",
+                                  status_code=500)
+        with open(key_path + ".pub", encoding="utf-8") as f:
+            public_key = f.read().strip()
+        with open(key_path, encoding="utf-8") as f:
+            private_key = f.read()
+        try:
+            public_key = validate_ssh_public_key(public_key)
+        except ValueError:
+            return error_response("生成的公钥校验失败",
+                                  status_code=500)
+        if not private_key.startswith("-----BEGIN OPENSSH PRIVATE KEY-----"):
+            return error_response("生成的私钥格式异常",
+                                  status_code=500)
+        return {"ok": True, "public_key": public_key,
+                "private_key": private_key}
+    except subprocess.TimeoutExpired:
+        return error_response("生成密钥对超时", status_code=500)
+    finally:
+        # 临时目录（含私钥）立即删掉，不留盘；私钥绝不记日志。
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 @router.post("/api/ssh-keys/upload")

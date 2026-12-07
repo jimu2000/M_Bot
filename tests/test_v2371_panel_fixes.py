@@ -36,12 +36,13 @@ from web.routes.create import (
     _ad_region,
     _normalize_availability_domain,
 )
+from oci.sftp_rescue import SFTP_PORT
 from web.tasks import TASKS, _oci_error_code
 
 TEST_PASSWORD = "test-password-2371"
 FAKE_INSTANCE = "ocid1.instance.oc1..testxxxx"
 FAKE_SFTP_RESULT = {
-    "sftp": {"address_text": "sftp://root@203.0.113.1:14422/root/sftp-rescue"},
+    "sftp": {"address_text": f"sftp://root@203.0.113.1:{SFTP_PORT}/root/sftp-rescue"},
     "files": [{"name": "netboot.xyz.efi", "arch": "amd64", "size": 1197056}],
     "firewall": {"warnings": []},
 }

@@ -234,13 +234,18 @@ class TestChangePublicIp(unittest.TestCase):
         # 3. instance get: fetch the AD. 3. instance get：取 AD。
         self.cli.sdk_get_instance.return_value = {
             "id": FAKE_INSTANCE, "availability-domain": "AD-1"}
-        # 4. list public-ip (AD-scoped): the old ephemeral IP already attached. 4. list public-ip（AD 作用域）：已绑的旧临时 IP。
-        self.cli.sdk_list_public_ips.return_value = [
-            {"id": "ocid1.publicip.oc1..oldip",
-             "ip-address": "203.0.113.1", "lifetime": "EPHEMERAL",
-             "lifecycle-state": "ASSIGNED",
-             "assigned-entity-id": FAKE_PRIVATE_IP}
-        ] if old_ip_present else []
+        # 4. list public-ip（双作用域）：REGION 作用域（保留 IP）无已绑 IP，
+        #    AD 作用域（临时 IP）有已绑的旧临时 IP。新流程每轮换 IP 前两个
+        #    作用域都查（REGION 先、AD 后），所以用 side_effect 按顺序返回。
+        self.cli.sdk_list_public_ips.side_effect = [
+            [],  # REGION 作用域：保留 IP。
+            [
+                {"id": "ocid1.publicip.oc1..oldip",
+                 "ip-address": "203.0.113.1", "lifetime": "EPHEMERAL",
+                 "lifecycle-state": "ASSIGNED",
+                 "assigned-entity-id": FAKE_PRIVATE_IP}
+            ] if old_ip_present else [],
+        ]
 
     def _setup_writes(self, old_ip_present=True):
         """换 IP 全流程的写接口返回值（cli.run，按顺序）。"""
@@ -262,7 +267,8 @@ class TestChangePublicIp(unittest.TestCase):
         self._setup_reads()
         self._setup_writes()
         result = change_public_ip(self.cli, FAKE_COMPARTMENT, FAKE_INSTANCE)
-        self.assertEqual(result, FAKE_IP)
+        self.assertEqual(result, {"new_ip": FAKE_IP, "attempts": 1,
+                                  "matched": True, "tried_ips": [FAKE_IP]})
         # 写接口的调用顺序与参数（先删旧 IP 再绑新 IP）。
         self.assertEqual(self.cli.run.call_args_list, [
             call(["network", "public-ip", "delete",
@@ -281,19 +287,27 @@ class TestChangePublicIp(unittest.TestCase):
             FAKE_INSTANCE, compartment_id=FAKE_COMPARTMENT)
         self.cli.sdk_list_private_ips.assert_called_once_with(FAKE_VNIC)
         self.cli.sdk_get_instance.assert_called_once_with(FAKE_INSTANCE)
-        self.cli.sdk_list_public_ips.assert_called_once_with(
-            FAKE_COMPARTMENT, availability_domain="AD-1")
+        # 每轮换 IP 前 REGION（保留 IP）与 AD（临时 IP）两个作用域都查，
+        # REGION 先、AD 后。
+        self.cli.sdk_list_public_ips.assert_has_calls([
+            call(FAKE_COMPARTMENT, availability_domain=None),
+            call(FAKE_COMPARTMENT, availability_domain="AD-1"),
+        ])
+        self.assertEqual(self.cli.sdk_list_public_ips.call_count, 2)
 
     def test_no_old_ip_skips_delete(self):
         """内网 IP 上没有已绑公网 IP 时，不调 delete，直接建新 IP。"""
         self._setup_reads(old_ip_present=False)
         self._setup_writes(old_ip_present=False)
         result = change_public_ip(self.cli, FAKE_COMPARTMENT, FAKE_INSTANCE)
-        self.assertEqual(result, FAKE_IP)
+        self.assertEqual(result, {"new_ip": FAKE_IP, "attempts": 1,
+                                  "matched": True, "tried_ips": [FAKE_IP]})
         delete_calls = [c for c in self.cli.run.call_args_list
                         if c[0][0][:3] == ["network", "public-ip", "delete"]]
         self.assertEqual(delete_calls, [])
         self.assertEqual(self.cli.run.call_count, 2)
+        # 两个作用域都查过（都为空才跳过删除）。
+        self.assertEqual(self.cli.sdk_list_public_ips.call_count, 2)
 
     def test_custom_display_name(self):
         self._setup_reads()

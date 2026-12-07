@@ -384,7 +384,11 @@ def run_instance_cycle(cli, compartment_id, instance, api_key, notify,
                     "ip": current_ip, "detail": res.get("detail") or ""}
         old_ip = current_ip
         try:
-            new_ip = changer(cli, compartment_id, instance["id"])
+            changed = changer(cli, compartment_id, instance["id"])
+            # change_public_ip 返回 dict（new_ip/attempts/matched），
+            # 注入的假 changer 可能仍返回字符串，两种都兼容。
+            new_ip = (changed.get("new_ip") if isinstance(changed, dict)
+                      else changed)
         except Exception as exc:  # noqa: BLE001 - 换 IP 失败要通知用户
             logger.warning("GFW 换 IP 失败（%s）：%s", name, exc)
             notify("⚠️ GFW 换 IP 失败",
