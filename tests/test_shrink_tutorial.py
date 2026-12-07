@@ -70,7 +70,7 @@ class TestShrinkTutorialFragments(unittest.TestCase):
                               f"{rx.pattern!r} -> {m.group(0)!r}")
 
     def test_fragments_avoid_coraza_trigger_phrase(self):
-        # v2.38.1 回归：教程引用 OCI 报错原文时，逐字短语 "must be greater
+        # 旧版回归：教程引用 OCI 报错原文时，逐字短语 "must be greater
         # than or equal to" 正好是 CRS php-errors.data 第 2046 行，
         # Coraza 规则 953100（PHP 信息泄露，severity error = 异常分 4）
         # 在响应体里命中，959100 按出站阈值 4 直接拦截——浏览器点开教程

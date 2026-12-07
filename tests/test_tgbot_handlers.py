@@ -831,7 +831,7 @@ class TestInstanceDetailCpuModel(HandlersTestCase):
         """缓存未命中且配了守护密钥：先显示“检测中”，并起后台任务。"""
         update = make_callback_update("i:detail:0")
         context = self._context_with_instances()
-        fake_host = {"host": FAKE_IP, "port": 14422, "username": "root",
+        fake_host = {"host": FAKE_IP, "port": 16789, "username": "root",
                      "key_path": "/root/.ssh/rbot_guard"}
         with patch("tgbot.handlers.get_instance",
                    return_value=dict(FAKE_DETAIL)), \

@@ -463,7 +463,7 @@ def netboot_guide(instance_id, region=None, tftp_server=None,
                        for step in NETBOOT_MENU_STEPS],
         "dd_steps": [
             "进 Alpine 临时系统后，先确认网络通（ping 网关 / ping 8.8.8.8）",
-            "跑 DD 脚本重装目标系统（InstallNET.sh，Debian 13，SSH 端口 14422）",
+            "跑 DD 脚本重装目标系统（InstallNET.sh，Debian 13）",
             "DD 完成后等机器重启，用新系统 SSH 登录验证",
         ],
     }

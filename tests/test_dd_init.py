@@ -213,7 +213,7 @@ class TestBuildDdScript(unittest.TestCase):
         self.assertTrue(script.startswith("#!/bin/bash"))
         self.assertIn("InstallNET.sh", script)
         self.assertIn("-debian 13", script)
-        self.assertIn('-port "14422"', script)
+        self.assertIn(f'-port "{DD_SSH_PORT}"', script)
         # S6：密码经 shlex.quote() 引用（安全字符原样返回，不再手写单引号）。
         import shlex
         self.assertIn("-pwd %s" % shlex.quote(pwd), script)

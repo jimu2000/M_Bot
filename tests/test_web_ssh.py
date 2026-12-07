@@ -29,6 +29,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from oci.dd_init import DD_SSH_PORT
 import web.ssh as ssh_module
 from web.ssh import (OUTPUT_BUFFER_LINES, SSHSession, SSHSessionManager,
                      WS_TICKET_PROTOCOL_PREFIX, HostKeyChangedError,
@@ -545,11 +546,11 @@ class TestConnectInstance(_AuthPatchedTestCase):
             resp = self._post()
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["session_id"], "sid-9")
-        self.assertEqual(resp.json()["port"], 14422)
+        self.assertEqual(resp.json()["port"], DD_SSH_PORT)
         # 密码只在服务端用，绝不返回给前端。
         self.assertNotIn("fixed-pw-test", resp.text)
         self.mock_manager.create_session.assert_called_once_with(
-            TEST_HOST, 14422, "root", password="fixed-pw-test", creator="tester")
+            TEST_HOST, DD_SSH_PORT, "root", password="fixed-pw-test", creator="tester")
 
     def test_fallback_to_port_22(self):
         self._mock_oci()
@@ -561,7 +562,7 @@ class TestConnectInstance(_AuthPatchedTestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["port"], 22)
         calls = self.mock_manager.create_session.call_args_list
-        self.assertEqual([c.args[1] for c in calls], [14422, 22])
+        self.assertEqual([c.args[1] for c in calls], [DD_SSH_PORT, 22])
 
     def test_no_fixed_password(self):
         self._mock_oci()
@@ -596,7 +597,7 @@ class TestConnectInstance(_AuthPatchedTestCase):
             resp = self._post()
         self.assertEqual(resp.status_code, 401)
         self.assertEqual(
-            self.mock_manager.create_session.call_count, 2)  # 14422 与 22 都试过
+            self.mock_manager.create_session.call_count, 2)  # 默认端口与 22 都试过
 
     def test_stored_password_fallback(self):
         # No fixed password, but the instance has a stored password:
@@ -613,7 +614,7 @@ class TestConnectInstance(_AuthPatchedTestCase):
         self.assertEqual(resp.json()["session_id"], "sid-9")
         self.assertNotIn("stored-pw-test", resp.text)
         self.mock_manager.create_session.assert_called_once_with(
-            TEST_HOST, 14422, "root", password="stored-pw-test", creator="tester")
+            TEST_HOST, DD_SSH_PORT, "root", password="stored-pw-test", creator="tester")
 
     def test_fixed_password_wins_over_stored(self):
         # Fixed password set: it wins, the stored one is never consulted.
@@ -628,7 +629,7 @@ class TestConnectInstance(_AuthPatchedTestCase):
         self.assertEqual(resp.status_code, 200)
         mock_get.assert_not_called()
         self.mock_manager.create_session.assert_called_once_with(
-            TEST_HOST, 14422, "root", password="fixed-pw-test", creator="tester")
+            TEST_HOST, DD_SSH_PORT, "root", password="fixed-pw-test", creator="tester")
 
     def test_unknown_host_key_409(self):
         # First connect to a new host: 409 with code/fingerprint for the
@@ -636,7 +637,7 @@ class TestConnectInstance(_AuthPatchedTestCase):
         # 与指纹，供前端弹指纹确认框。
         self._mock_oci()
         self.mock_manager.create_session.side_effect = \
-            UnknownHostKeyError(TEST_HOST, 14422,
+            UnknownHostKeyError(TEST_HOST, DD_SSH_PORT,
                                 "SHA256:fakefp", "ecdsa-sha2-nistp256")
         with patch.dict(os.environ,
                         {"MBOT_FIXED_ROOT_PASSWORD": "fixed-pw-test"}):
@@ -645,7 +646,7 @@ class TestConnectInstance(_AuthPatchedTestCase):
         body = resp.json()
         self.assertEqual(body["code"], "unknown_host_key")
         self.assertEqual(body["host"], TEST_HOST)
-        self.assertEqual(body["port"], 14422)
+        self.assertEqual(body["port"], DD_SSH_PORT)
         self.assertEqual(body["fingerprint"], "SHA256:fakefp")
         self.assertEqual(body["key_type"], "ecdsa-sha2-nistp256")
 

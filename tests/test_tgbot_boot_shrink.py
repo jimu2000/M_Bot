@@ -64,7 +64,7 @@ FAKE_BACKUPS = [
      "lifecycle-state": "AVAILABLE", "source-type": "MANUAL",
      "type": "FULL", "time-created": "2026-12-05T09:00:00+00:00"},
 ]
-FAKE_SSH_HOST = {"host": "203.0.113.20", "port": 14422,
+FAKE_SSH_HOST = {"host": "203.0.113.20", "port": 16789,
                  "username": "root", "key_path": "/root/.ssh/id_ed25519"}
 
 

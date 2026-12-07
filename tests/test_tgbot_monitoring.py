@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 import tempfile
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from oci.dd_init import DD_SSH_PORT
 from tgbot import config as bot_config
 from tgbot import handlers as core_handlers
 from tgbot import monitoring as mon
@@ -462,7 +463,7 @@ class TestTrafficGuardStep(MonitoringBotTestCase):
         mock_run.assert_called_once()
         host, command = mock_run.call_args.args
         self.assertEqual(host["host"], "203.0.113.10")
-        self.assertEqual(host["port"], 14422)
+        self.assertEqual(host["port"], DD_SSH_PORT)
         self.assertIn("TRAFFIC_GUARD", command)
         self.assertIn("--sport", command)
         texts = sent_texts(context)

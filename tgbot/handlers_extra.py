@@ -72,6 +72,7 @@ from tgbot.confirm import (
     REAUTH_REQUIRED_ACTIONS,
     NONCE_REQUIRED_ACTIONS,
     admin_password_hash_configured,
+    build_confirm_callback,
     is_reauth_valid,
     mark_reauth_valid,
     register_pending_confirm,
@@ -115,6 +116,7 @@ from tgbot.boot_form import (
     new_user_form,
     set_custom,
     set_script,
+    set_ssh_public_key,
     toggle_option,
     validate_form,
 )
@@ -170,7 +172,8 @@ from tgbot.gfw import (
 from tgbot.cpu_policy import (combined_boot_keys,
                               get_allowed_cpu_models, make_cpu_check_hook)
 from tgbot import task_store
-from tgbot.instance_credentials import (prune_credentials,
+from tgbot.instance_credentials import (get_ssh_port,
+                                       prune_credentials,
                                        resolve_root_password,
                                        save_credential,
                                        update_credential_ip)
@@ -278,7 +281,7 @@ from oci.boot_swap import (
 )
 from oci.client import OCIClient, QuotaExceededError
 from oci.delete_lock import iam_delete_lock
-from oci.dd_init import DD_SSH_PORT, start_dd_init
+from oci.dd_init import DD_SSH_PORT, normalize_ssh_port, start_dd_init
 from oci.email import create_sender, is_valid_email
 from oci.grabber import TARGET_CPU, Grabber, GrabCancelledError, GrabResult
 from oci.iam import (
@@ -408,7 +411,8 @@ from tgbot.client_ops import (
     ufw_allow_port,
     upgrade_client,
 )
-from web.tasks import PLAN_DEFAULTS, PLANS, _dd_security_payload
+from web.tasks import (PLAN_DEFAULTS, PLANS, _dd_security_payload,
+                       _effective_ssh_port, sync_ssh_port_firewall_for_dd)
 
 try:
     # Cloudflare DNS client: clouds/cloudflare.py, written by a parallel worker. Cloudflare DNS 客户端：clouds/cloudflare.py 由另一工人并行编写。
@@ -562,7 +566,7 @@ def _get_panel_cli():
         if cfg.get("region") == region:
             return bot_config.get_oci_client(profile=name, region=region)
     return None
-# Panel server SSH address (for UFW allow): empty string = the panel runs on this machine (bot and panel on the same server, the current deploy setup), so run ufw directly; otherwise ssh to that host (port 14422, root key login, see client_ops). 面板服务器 SSH 地址（UFW 放行用）：空字符串 = 面板就在本机（机器人与面板跑在同一台服务器上，部署现状如此），直接执行 ufw；否则 ssh 到该主机执行（端口 14422，root 密钥登录，见 client_ops）。
+# Panel server SSH address (for UFW allow): empty string = the panel runs on this machine (bot and panel on the same server, the current deploy setup), so run ufw directly; otherwise ssh to that host (SSH port is the default DD port, see DD_SSH_PORT; root key login, see client_ops). 面板服务器 SSH 地址（UFW 放行用）：空字符串 = 面板就在本机（机器人与面板跑在同一台服务器上，部署现状如此），直接执行 ufw；否则 ssh 到该主机执行（SSH 端口见 DD_SSH_PORT，root 密钥登录，见 client_ops）。
 PANEL_SSH_HOST = ""
 # ---- 开机表单矩阵（菜单 1，tgbot/boot_form.py） ----
 # Prompt text shown after tapping "Custom" (kind is the pending_input kind). 点“自定义”后提示用户回复的文字（kind 是 pending_input 的 kind）。
@@ -574,6 +578,9 @@ _BOOT_CUSTOM_PROMPTS = {
     "boot_disk": "请输入硬盘 GB 数（47–200 的整数）：",
     "boot_count": "请输入要创建的台数（1–10 的整数）：",
     "boot_delay": "请输入延迟秒数（1–3600 的整数）：",
+    "boot_sshport": f"请输入 SSH 端口（1–65535 的整数，不填/默认 {DD_SSH_PORT}）：",
+    "boot_sshkey": ("请粘贴 SSH 公钥内容（单行，以 ssh-rsa / ssh-ed25519 / "
+                    "ecdsa-sha2-… 开头；不要发私钥，私钥不会被保存）："),
     "boot_script": ("请直接粘贴开机脚本内容，或发送 .sh/.txt 文件"
                     f"（{SCRIPT_MAX_CHARS // 1024}KB 以内）。\n"
                     "脚本以 #! 开头会被当作 Shell 脚本执行；以 #cloud-config "
@@ -1750,6 +1757,49 @@ async def boot_form_callback(update, context):
                          InlineKeyboardButton("❌ 取消",
                                               callback_data="bf:cancel_input")]]))
         return
+    if action == "key" and len(parts) >= 3 and parts[2] == "paste":
+        # 粘贴公钥：设 pending_input 等用户粘贴单行公钥（走
+        # _handle_boot_form_input 的 boot_sshkey 分支校验）。
+        context.user_data["pending_input"] = {"kind": "boot_sshkey"}
+        await _reply(update, context, _BOOT_CUSTOM_PROMPTS["boot_sshkey"],
+                     reply_markup=InlineKeyboardMarkup([[
+                         InlineKeyboardButton("❌ 取消",
+                                              callback_data="bf:cancel_input")]]))
+        return
+    if action == "key" and len(parts) >= 3 and parts[2] == "generate":
+        # 自动生成密钥对（v2.39.0）：只在用户点了生成后才调，绝不默
+        # 认生成。私钥当文档发给用户一次（机器人不保存私钥），公钥
+        # 写进表单；生成失败不改表单状态。
+        lang = lang_of(update, context)
+        try:
+            from tgbot.ssh_keygen import (  # noqa: PLC0415 - 懒导入
+                SSHKeygenUnavailable, generate_keypair)
+            public_key, private_key = generate_keypair()
+        except SSHKeygenUnavailable as exc:
+            await _reply(update, context,
+                         f"❌ 生成密钥失败：{exc}",
+                         reply_markup=boot_form_keyboard(form, lang=lang))
+            return
+        except Exception as exc:  # noqa: BLE001 - 生成失败不阻断表单
+            await _reply(update, context,
+                         f"❌ 生成密钥失败：{exc}",
+                         reply_markup=boot_form_keyboard(form, lang=lang))
+            return
+        form["ssh_public_key"] = public_key
+        form["ssh_key"] = "generate"
+        try:
+            doc = BytesIO(private_key.encode("utf-8"))
+            doc.name = "id_ed25519"
+            await context.bot.send_document(
+                chat_id=update.effective_chat.id, document=doc,
+                filename="id_ed25519",
+                caption=bot_i18n.t(lang, "boot.keygen_private_warning"))
+        except Exception:  # noqa: BLE001 - 私钥发送失败也要留住公钥
+            logger.warning("SSH 私钥发送失败", exc_info=True)
+        await _reply(update, context,
+                     fmt_form_text(form, lang=lang),
+                     reply_markup=boot_form_keyboard(form, lang=lang))
+        return
     if len(parts) >= 3 and parts[2] == "custom":
         kind = f"boot_{action}"
         prompt = _BOOT_CUSTOM_PROMPTS.get(kind)
@@ -1899,8 +1949,10 @@ async def _handle_boot_form_input(update, context, kind, text):
     """开机表单的自定义值输入（text_input_callback 转发来）。
 
     kind 是 boot_cpu / boot_os / boot_ocpus / boot_mem / boot_disk /
-    boot_count / boot_delay / boot_script。校验通过后更新表单并
-    重新发送表单消息；失败时提示并同样重发表单（可重新点"自定义"）。
+    boot_count / boot_delay / boot_sshport / boot_sshkey / boot_script。
+    校验通过后更新表单并重新发送表单消息；失败时提示并同样重发表单
+    （可重新点"自定义"）。boot_sshkey 失败时保持等待输入（调用方已
+    清掉 pending_input，这里重新设回去），让用户重新粘贴。
     """
     form = context.user_data.get("boot_form")
     if form is None:
@@ -1919,6 +1971,23 @@ async def _handle_boot_form_input(update, context, kind, text):
                          reply_markup=boot_form_keyboard(form, lang=lang_of(update, context)))
             return
         set_script(form, text, name="粘贴的脚本")
+        await _reply(update, context, fmt_form_text(form, lang=lang_of(update, context)),
+                     reply_markup=boot_form_keyboard(form, lang=lang_of(update, context)))
+        return
+    if kind == "boot_sshkey":
+        ok, error = set_ssh_public_key(form, text)
+        if not ok:
+            # 校验失败：保持等待输入（text_input_callback 已清掉
+            # pending_input，这里重新设回去），用户可重新粘贴。
+            context.user_data["pending_input"] = {"kind": "boot_sshkey"}
+            await _reply(update, context,
+                         f"❌ {error}\n请重新粘贴公钥（单行公钥，不要发私钥），"
+                         "或点“❌ 取消”返回表单。",
+                         reply_markup=InlineKeyboardMarkup([[
+                             InlineKeyboardButton(
+                                 "❌ 取消",
+                                 callback_data="bf:cancel_input")]]))
+            return
         await _reply(update, context, fmt_form_text(form, lang=lang_of(update, context)),
                      reply_markup=boot_form_keyboard(form, lang=lang_of(update, context)))
         return
@@ -2059,7 +2128,9 @@ def _run_grabber_thread(task_id, cli, compartment_id, preset, notify=None,
     filtering = bool(preset.get("target_cpu"))
     try:
         with combined_boot_keys(preset.get("ssh_keys_file"),
-                                include_guard=filtering) as boot_keys:
+                                include_guard=filtering,
+                                user_keys_text=preset.get(
+                                    "ssh_public_key")) as boot_keys:
             if filtering and not boot_keys.guard_included:
                 filter_warning = "未配置 guard 密钥，CPU 筛选未生效"
                 on_event("cpu_filter_unavailable",
@@ -2148,7 +2219,8 @@ def _run_grabber_thread(task_id, cli, compartment_id, preset, notify=None,
                              task_id=task_id)
 
 
-def _start_dd_init(preset, instances, notify, task_id=None):
+def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
+                   previous_ports=None):
     """DD 重装开时，为每台有公网 IP 的实例起 DD 初始化后台任务。
 
     preset 须含 dd=True、root_password（DD 密码，确认页生成的 UUID）。
@@ -2158,6 +2230,9 @@ def _start_dd_init(preset, instances, notify, task_id=None):
     读凭据库里开机时存的那份；三处都没有才跳过。
     DD 完成 / 初始化完成 / 失败时经 notify_dual 双通道推送。无公网 IP
     的实例起不了任务（SSH 没地址可连），记日志提示人工处理。
+    cli：OCI 客户端（传了才同步 OCI 防火墙；不传只跑 DD 初始化）。
+    previous_ports：{instance_id: DD 前的旧 SSH 端口}（调用方在
+    save_credential 覆盖端口前记下来；DD 完成后再清理旧端口规则时用）。
     """
     if not preset.get("dd"):
         return
@@ -2169,11 +2244,18 @@ def _start_dd_init(preset, instances, notify, task_id=None):
     # 不同步；本次接上才算真正同步。
     dd_files, dd_script, dd_keys = _dd_security_payload(
         init_script, preset.get("ssh_keys_file"),
-        install_security=preset.get("install_security", True))
+        install_security=preset.get("install_security", True),
+        ssh_public_keys=([preset["ssh_public_key"]]
+                         if preset.get("ssh_public_key") else None))
     password = (preset.get("root_password")
                 or notify.get("root_password"))
     token = notify.get("token")
     chat_id = notify.get("chat_id")
+
+    def _log(message):
+        if task_id is not None:
+            TASKS.append_log(task_id, message)
+
     for inst in instances:
         name = inst.get("name") or "?"
         public_ip = inst.get("public_ip")
@@ -2186,9 +2268,17 @@ def _start_dd_init(preset, instances, notify, task_id=None):
             logger.warning("实例 %s 缺 root 密码，未起 DD 初始化。", name)
             continue
 
-        def _on_event(event_type, message, _name=name, _ip=public_ip):
+        def _on_event(event_type, message, _name=name, _ip=public_ip,
+                      _iid=inst.get("instance_id")):
             # 只在关键节点双通道推送；等待过程不刷屏。
             if event_type == "dd_done":
+                # DD 完成、新端口已确认可用：清理旧端口的防火墙规则，
+                # 只留当前端口（新实例 DD 前是 22；重装则用调用方在
+                # save_credential 覆盖前记下的旧端口）。
+                sync_ssh_port_firewall_for_dd(
+                    cli, _iid, normalize_ssh_port(preset.get("ssh_port")),
+                    old_port=((previous_ports or {}).get(_iid) or 22),
+                    log=_log)
                 # dd_done 的 message 已含“有/无初始化脚本”的说明，直接发。
                 notify_dual(token, chat_id, "🔄 DD 完成", message)
             elif event_type == "init_done":
@@ -2201,8 +2291,17 @@ def _start_dd_init(preset, instances, notify, task_id=None):
             if task_id is not None:
                 TASKS.append_log(task_id, message)
 
+        # DD 开始前先放行新端口（只加不清理）：DD 完成后初始化要经
+        # 新端口 SSH，规则须在那之前生效；旧端口规则等 DD 完成
+        # （dd_done）确认新端口可用后再清理。
+        sync_ssh_port_firewall_for_dd(
+            cli, inst.get("instance_id"),
+            normalize_ssh_port(preset.get("ssh_port")),
+            log=((lambda m: TASKS.append_log(task_id, m))
+                 if task_id is not None else None))
         start_dd_init(public_ip, dd_password, dd_script,
-                      instance_name=name, port=DD_SSH_PORT,
+                      instance_name=name,
+                      port=normalize_ssh_port(preset.get("ssh_port")),
                       on_event=_on_event, ssh_keys=dd_keys,
                       files=dd_files)
         logger.info("已起 DD 初始化任务：实例 %s（%s）", name, public_ip)
@@ -2239,6 +2338,16 @@ def _notify_boot_success(cli, preset, successes, notify, task_id=None):
                 "attempts": result.attempts,
                 "elapsed_seconds": result.elapsed_seconds,
             })
+        # DD 前各实例的旧 SSH 端口（凭据库里记的；新实例没有记录时
+        # DD 前是 22）：DD 完成后再调防火墙同步清理旧端口规则时用。
+        # 注意：下面的 save_credential 会把端口写成新端口，须先记下来。
+        previous_ports = {}
+        for _inst in instances:
+            try:
+                previous_ports[_inst.get("instance_id")] = get_ssh_port(
+                    _inst.get("instance_id"))
+            except Exception:  # noqa: BLE001 - 读不到就当新实例处理
+                previous_ports[_inst.get("instance_id")] = None
         # 开机成功先把 root 密码按实例存进凭据库（之后 SSH、DD 后登录、
         # DD 后追加 SSH 公钥都靠它；用通知里那份密码，不另生成）。
         # 存失败只记日志，不拖垮通知。
@@ -2249,7 +2358,8 @@ def _notify_boot_success(cli, preset, successes, notify, task_id=None):
                     save_credential(
                         _inst.get("instance_id"), _password,
                         ip=_inst.get("public_ip"),
-                        instance_name=_inst.get("name"))
+                        instance_name=_inst.get("name"),
+                        ssh_port=_effective_ssh_port(preset))
                 except Exception as exc:  # noqa: BLE001 - 存失败不拖垮通知
                     logger.warning("实例 %s 的 root 密码保存失败：%s",
                                    _inst.get("name") or "?", exc)
@@ -2272,7 +2382,8 @@ def _notify_boot_success(cli, preset, successes, notify, task_id=None):
             instances,
             root_password=notify.get("root_password"),
             region_code=notify.get("region_code"),
-            ssh_key_set=bool(preset.get("ssh_keys_file")),
+            ssh_key_set=bool(preset.get("ssh_keys_file")
+                             or preset.get("ssh_public_key")),
             cpu_unverified=notify.get("cpu_unverified", False),
             cpu_model=cpu_model)
         if result.get("errors"):
@@ -2285,7 +2396,8 @@ def _notify_boot_success(cli, preset, successes, notify, task_id=None):
             TASKS.append_log(task_id, line)
         # DD 重装开时：开机成功通知已发，接着为每台有公网 IP 的实例
         # 起 DD 初始化后台任务（等 DD 完成再经 SSH 跑初始化脚本）。
-        _start_dd_init(preset, instances, notify, task_id=task_id)
+        _start_dd_init(preset, instances, notify, task_id=task_id,
+                       cli=cli, previous_ports=previous_ports)
         # Paid-shape instance: send an extra pinned reminder + Bark. Free shapes (A1.Flex / E2.1.Micro) do not get one. 付费规格实例：额外发一条置顶提醒 + Bark。免费形状（A1.Flex / E2.1.Micro）不发。
         if shape not in FREE_SHAPES:
             paid = notify_dual(
@@ -2519,7 +2631,8 @@ async def boot_go_callback(update, context):
     if root_password or script or preset.get("dd"):
         try:
             preset["user_data"] = build_user_data(
-                root_password, script, dd=bool(preset.get("dd")))
+                root_password, script, dd=bool(preset.get("dd")),
+                ssh_port=preset.get("ssh_port"))
         except ValueError as exc:
             await _reply(update, context, f"❌ {exc}")
             return
@@ -3238,6 +3351,105 @@ async def profile_region_callback(update, context):
 
 # ---- 2. ip 管理 ----
 
+# 撞段换 IP 的默认 / 上限重试次数（changeip_prefix → changeip_retries
+# 流程用；确认执行时从 user_data["pending_changeip"] 取）。
+DEFAULT_CHANGEIP_RETRIES = 10
+MAX_CHANGEIP_RETRIES = 50
+# 撞段快捷段：一次最多挂的按钮数（该区域段很多，全列太长，剩下的走
+# 手动输入）。段列表存在 user_data["pending_changeip_segments"]。
+MAX_CHANGEIP_SEGMENT_BUTTONS = 10
+
+
+def _oci_ip_ranges_cache_path():
+    """OCI 公网段清单的本地缓存路径（面板与机器人共用同一份）。
+
+    默认 <仓库根>/web/data/oci_ip_ranges.json。
+    """
+    return os.path.join(PROJECT_ROOT, "web", "data", "oci_ip_ranges.json")
+
+
+async def _get_oci_segments(context):
+    """取当前区域的 OCI 公网段，返回 (region, segments)。
+
+    region 一律运行时取 get_cli(context).region，segments 是该区域
+    已排序的 IPv4 CIDR 列表；共享模块从清单 JSON 的 "regions" 数组
+    动态读区域——代码里不写任何区域名清单、不做区域校验，新开区
+    下次刷新清单后自动识别，只管把 region 参数传过去。
+    共享模块 oci.public_ip_ranges 尚未落地 / 拉取失败 / 该区域无段
+    时返回 (region, [])，调用方只走手动输入，不报错、不堵流程。
+    """
+    try:
+        region = get_cli(context).region
+    except Exception:  # noqa: BLE001 - 取不到区域就当无段处理
+        return None, []
+    try:
+        from oci.public_ip_ranges import get_oci_segments
+    except ImportError:
+        return region, []
+    try:
+        segments = await run_sync(get_oci_segments,
+                                  _oci_ip_ranges_cache_path(), region)
+        return region, sorted(segments or [])
+    except Exception:  # noqa: BLE001 - 拉取失败回落手动输入
+        return region, []
+
+
+def _changeip_keyboard(idx, segments, lang="zh"):
+    """换 IP 确认键盘：确认单换按钮 + 可选的段快捷按钮 + 取消。
+
+    segments 为空时与 confirm_keyboard("changeip", ...) 完全一致；
+    有段时每段一行按钮（callback_data "cip:<n>"，n 是
+    user_data["pending_changeip_segments"] 的下标），点段只定 prefix、
+    不执行换 IP。
+    """
+    rows = [[InlineKeyboardButton(
+        bot_i18n.t(lang, "changeip.confirm_button"),
+        callback_data=build_confirm_callback("changeip", idx))]]
+    for n, segment in enumerate(segments or []):
+        rows.append([InlineKeyboardButton(
+            f"🎯 {segment}", callback_data=f"cip:{n}")])
+    rows.append([InlineKeyboardButton(
+        bot_i18n.t(lang, "common.cancel_button"), callback_data="x")])
+    return InlineKeyboardMarkup(rows)
+
+
+def _is_valid_ip_prefix(prefix):
+    """校验撞段用的目标段前缀格式。
+
+    接受两种写法（与核心 oci.network.ip_matches_prefix 的语义一致）：
+    点分前缀（"129.150.48."、"129.150.48"、"129.150"，1–4 段数字，
+    末尾的点可带可不带）或 CIDR（"129.150.48.0/24"，仅 IPv4）。
+    先用 ipaddress 本地校验两种写法的格式；oci.network.ip_matches_prefix
+    落地后（已落地）再拿哑地址过一遍它的校验——它拒掉的写法这里也
+    拒掉，机器人端不依赖核心改动的落地顺序。
+    """
+    text = (prefix or "").strip()
+    if not text:
+        return False
+    if "/" in text:
+        try:
+            network = ipaddress.ip_network(text, strict=False)
+        except ValueError:
+            return False
+        if network.version != 4:
+            return False
+    elif re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){0,3}\.?", text):
+        if not all(0 <= int(part) <= 255
+                   for part in text.rstrip(".").split(".")):
+            return False
+    else:
+        return False
+    try:
+        from oci.network import ip_matches_prefix
+    except ImportError:
+        return True
+    try:
+        ip_matches_prefix("0.0.0.0", text)
+    except Exception:  # noqa: BLE001 - 核心拒掉的写法即非法
+        return False
+    return True
+
+
 @require_allowed
 async def handle_changeip_prompt(update, context):
     """实例操作“换 IP”的确认提示（dispatch 项 "changeip"）。
@@ -3245,6 +3457,12 @@ async def handle_changeip_prompt(update, context):
     由 handlers.py 的 "i:ip:<idx>" 回调转发（pending_idx 已写入）。
     显示当前公网 IP + 警告，点确认后走 handle_confirm("changeip")。
     注意与菜单 2 的 handle_ip（IP 总览）不同：总览里不挂换 IP 按钮。
+
+    同一提示里两种选择（v2.39.0 撞段）：
+      - 点“🔁 确认换 IP”：只换一次，不撞段（行为与原来完全一致）；
+      - 直接回复段前缀（如 129.150.48. 或 129.150.48.0/24）：走
+        撞段流程，文字输入由 text_input_callback 的 changeip_prefix
+        / changeip_retries 分支接手，参数存 user_data["pending_changeip"]。
     """
     idx = context.user_data.get("pending_idx")
     inst = resolve_instance(context, idx)
@@ -3264,12 +3482,57 @@ async def handle_changeip_prompt(update, context):
                        name=name,
                        ip=current_ip or bot_i18n.tr(
                            update, context, "instances.no_public_ip"))
+    # 撞段入口：说明两种选择，并挂起文字输入等用户回复段前缀。
+    # pending_changeip 每次重进提示都重置（只留 idx），防上一次
+    # 撞段残留的参数带到这一次单换里。
+    text = (f"{text}\n\n"
+            f"{bot_i18n.tr(update, context, 'changeip.prefix_prompt')}")
+    context.user_data["pending_changeip"] = {"idx": idx}
+    context.user_data["pending_input"] = {"kind": "changeip_prefix",
+                                          "idx": idx}
+    # 段快捷按钮：当前区域的 OCI 公网段（最多 10 个，按字符串排序），
+    # 点段 = 选中该段当 prefix；列表为空时不挂按钮，只走手动输入。
+    region, segments = await _get_oci_segments(context)
+    segments = segments[:MAX_CHANGEIP_SEGMENT_BUTTONS]
+    if segments:
+        context.user_data["pending_changeip_segments"] = segments
+        text = (f"{text}\n\n"
+                f"{bot_i18n.tr(update, context, 'changeip.segments_hint', region=region or '?')}")
+    else:
+        context.user_data.pop("pending_changeip_segments", None)
     await _reply(update, context, text,
-                 reply_markup=confirm_keyboard(
-                     "changeip", idx,
-                     bot_i18n.tr(update, context,
-                                 "changeip.confirm_button"),
-                     lang=lang_of(update, context)))
+                 reply_markup=_changeip_keyboard(
+                     idx, segments, lang_of(update, context)))
+
+
+@require_allowed
+async def changeip_segment_callback(update, context):
+    """回调 "cip:<n>"：点选本区域某 OCI 公网段当撞段目标。
+
+    与亲手输入该段完全等效：prefix 存进
+    user_data["pending_changeip"]，pending_input 置为
+    changeip_retries 并问最大重试次数；点按钮只定 prefix、不执行
+    换 IP，后续重试次数→确认→执行流程一字不动。段列表过期或下标
+    无效时提示重新点“换 IP”。
+    """
+    parts = _callback_data(update).split(":")
+    try:
+        n = int(parts[1]) if len(parts) == 2 else -1
+    except ValueError:
+        n = -1
+    segments = context.user_data.get("pending_changeip_segments") or []
+    if not 0 <= n < len(segments):
+        await _reply(update, context, bot_i18n.tr(
+            update, context, "changeip.segment_expired"))
+        return
+    prefix = segments[n]
+    draft = context.user_data.get("pending_changeip") or {}
+    draft["prefix"] = prefix
+    context.user_data["pending_changeip"] = draft
+    context.user_data["pending_input"] = {
+        "kind": "changeip_retries", "idx": draft.get("idx")}
+    await _reply_prompt(update, context, bot_i18n.tr(
+        update, context, "changeip.retries_prompt", prefix=prefix))
 
 
 @require_allowed
@@ -4794,7 +5057,7 @@ def _execute_shrink_via_mbot_backend(cli, compartment, plan, ssh_runner,
     # target_size_gb 是位置参数；delete_backup 是“验证通过后删备份”
     # 的开关（后端只在开机验证通过、且旧盘已删之后才删）；
     # expected_public_ip 不传时后端自己取目标实例开机前的公网 IP 核对。
-    # ssh_port 不传时后端按 14422→22 顺序探测 SSH 端口。
+    # ssh_port 不传时后端按默认端口（DD_SSH_PORT）→22 顺序探测 SSH 端口。
     return shrink_boot_volume(
         cli, compartment,
         plan["instance_id"],
@@ -7641,6 +7904,68 @@ async def text_input_callback(update, context):
                 update, context, "common.instance_gone_short"))
         return
     name = inst.get("display-name") or "?"
+    if kind == "changeip_prefix":
+        # 撞段第 1 步：收目标段前缀（handle_changeip_prompt 挂起）。
+        # 空 / "-" / "跳过" / "skip" 回到单换确认页；格式非法保持
+        # 等待（pending_input 不清，提示重输）；合法进第 2 步问次数。
+        if text.lower() in ("", "-", "跳过", "skip"):
+            context.user_data.pop("pending_input", None)
+            await handle_changeip_prompt(update, context)
+            return
+        if not _is_valid_ip_prefix(text):
+            context.user_data["pending_input"] = {
+                "kind": "changeip_prefix", "idx": pending.get("idx")}
+            await _reply(update, context, bot_i18n.tr(
+                update, context, "changeip.prefix_invalid", prefix=text))
+            return
+        draft = context.user_data.get("pending_changeip") or {}
+        draft["idx"] = pending.get("idx")
+        draft["prefix"] = text
+        context.user_data["pending_changeip"] = draft
+        context.user_data["pending_input"] = {
+            "kind": "changeip_retries", "idx": pending.get("idx")}
+        await _reply_prompt(update, context, bot_i18n.tr(
+            update, context, "changeip.retries_prompt", prefix=text))
+        return
+    if kind == "changeip_retries":
+        # 撞段第 2 步：最大重试次数。空 / "-" 用默认 10；非法或越界
+        # （1–50 以外）保持等待提示重输；合法后弹带参数的确认——
+        # 仍用 confirm_keyboard("changeip") 走同一条 c:changeip 确认，
+        # 不另造确认流程，参数存在 user_data["pending_changeip"]。
+        if text in ("", "-"):
+            retries = DEFAULT_CHANGEIP_RETRIES
+        else:
+            try:
+                retries = int(text)
+            except ValueError:
+                retries = None
+            if retries is None or not 1 <= retries <= MAX_CHANGEIP_RETRIES:
+                context.user_data["pending_input"] = {
+                    "kind": "changeip_retries",
+                    "idx": pending.get("idx")}
+                await _reply(update, context, bot_i18n.tr(
+                    update, context, "changeip.retries_invalid"))
+                return
+        context.user_data.pop("pending_input", None)
+        draft = context.user_data.get("pending_changeip") or {}
+        draft["idx"] = pending.get("idx")
+        draft["max_retries"] = retries
+        context.user_data["pending_changeip"] = draft
+        try:
+            current_ip = await run_sync(get_public_ip, get_cli(context),
+                                        inst["id"])
+        except Exception:  # noqa: BLE001 - 查不到当前 IP 也不阻塞确认
+            current_ip = None
+        await _reply(update, context, bot_i18n.tr(
+            update, context, "changeip.confirm_prefix", name=name,
+            ip=current_ip or bot_i18n.tr(
+                update, context, "instances.no_public_ip"),
+            prefix=draft.get("prefix"), retries=retries),
+            reply_markup=confirm_keyboard(
+                "changeip", idx,
+                bot_i18n.tr(update, context, "changeip.confirm_button"),
+                lang=lang_of(update, context)))
+        return
     if kind == "rename":
         context.user_data.pop("pending_input", None)
         if not text:
@@ -7985,19 +8310,53 @@ async def _handle_confirm_inner(action, idx, update, context,
             await _reply(update, context, bot_i18n.tr(
                 update, context, "common.instance_gone_short"))
             return True
+        # 撞段参数存在 user_data["pending_changeip"]（撞段流程第 1/2 步
+        # 写入；直接点确认单换时只有 idx、没有 prefix）。执行完无论
+        # 成败都清掉，防残留参数带到下一次换 IP。
+        draft = context.user_data.get("pending_changeip") or {}
+        prefix = draft.get("prefix")
         try:
-            new_ip = await run_sync(
+            max_retries = int(draft.get("max_retries")
+                              or DEFAULT_CHANGEIP_RETRIES)
+        except (TypeError, ValueError):
+            max_retries = DEFAULT_CHANGEIP_RETRIES
+        if prefix:
+            await _reply(update, context, bot_i18n.tr(
+                update, context, "changeip.starting",
+                retries=max_retries))
+        try:
+            result = await run_sync(
                 change_public_ip, get_cli(context),
-                get_compartment(context), inst["id"])
+                get_compartment(context), inst["id"],
+                prefix=prefix, max_retries=max_retries)
         except Exception as exc:  # noqa: BLE001
             await _reply(update, context, fmt_error(
                 exc, lang=lang_of(update, context)))
             return True
+        finally:
+            context.user_data.pop("pending_changeip", None)
         name = inst.get("display-name") or "?"
-        await _reply(
-            update, context,
-            bot_i18n.tr(update, context, "changeip.done", name=name,
-                        ip=new_ip))
+        if isinstance(result, dict):
+            # 新版核心返回 dict：{"new_ip", "attempts", "matched", ...}。
+            new_ip = result.get("new_ip") or "?"
+            attempts = result.get("attempts") or 1
+            matched = result.get("matched", True)
+            if prefix and not matched:
+                text = bot_i18n.tr(
+                    update, context, "changeip.done_prefix_miss", name=name,
+                    ip=new_ip, attempts=attempts, prefix=prefix)
+            elif prefix:
+                text = bot_i18n.tr(
+                    update, context, "changeip.done_prefix_hit", name=name,
+                    ip=new_ip, attempts=attempts)
+            else:
+                text = bot_i18n.tr(update, context, "changeip.done",
+                                   name=name, ip=new_ip)
+        else:
+            # 旧版核心返回纯字符串：当单换结果兼容。
+            text = bot_i18n.tr(update, context, "changeip.done", name=name,
+                               ip=result)
+        await _reply(update, context, text)
         return True
 
     if action == "resize":
