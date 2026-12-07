@@ -4,13 +4,21 @@
 SSH 全 mock，不连真实机器。密码只用测试用的假值，绝不出现真实凭据。
 """
 
+import gzip
+import hashlib
 import io
+import os
+import random
+import subprocess
+import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest import mock
 
 from oci.dd_init import (
     DD_FAILED_MARKER_PATH,
+    DD_INSTALLER_MIN_INITRD_BYTES,
+    DD_INSTALLER_MIN_KERNEL_BYTES,
     DD_INSTALLNET_SHA256,
     DD_SCRIPT_LOG_PATH,
     DD_SCRIPT_PATH,
@@ -89,6 +97,13 @@ class _FakeSFTP:
     def file(self, path, mode):
         return _FakeSFTPFile(self.store, path)
 
+    def stat(self, path):
+        # v2.42.1：触发侧上传后用 sftp.stat 比大小；替身按已存内容算大小。
+        if path not in self.store:
+            raise IOError(f"no such file: {path}")
+        return SimpleNamespace(
+            st_size=len(self.store[path].encode("utf-8")))
+
     def chmod(self, path, mode):
         self.chmod_calls.append((path, mode))
 
@@ -111,6 +126,14 @@ class _FakeSSHClient:
         for prefix, (out, err) in self.outputs.items():
             if command.startswith(prefix):
                 return None, _FakeStdout(out), _FakeStdout(err)
+        if command.startswith("sha256sum "):
+            # v2.42.1：触发侧上传后用远端 sha256sum 核对内容；替身对已存
+            # 内容算真哈希（outputs 里预设了该前缀时以上面的预设为准，
+            # 可用错哈希模拟上传损坏）。
+            path = command.split(None, 1)[1].strip()
+            content = self.sftp.store.get(path, "")
+            digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+            return None, _FakeStdout(f"{digest}  {path}\n"), _FakeStdout("")
         return None, _FakeStdout(""), _FakeStdout("")
 
     def open_sftp(self):
@@ -118,6 +141,40 @@ class _FakeSSHClient:
 
     def close(self):
         self.closed = True
+
+
+class _TruncatingSFTPFile:
+    """只存一半内容的 SFTP 文件替身：模拟上传中途截断。"""
+
+    def __init__(self, store, path):
+        self._store = store
+        self._path = path
+        self._buf = io.StringIO()
+
+    def write(self, data):
+        self._buf.write(data[:len(data) // 2])
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self._store[self._path] = self._buf.getvalue()
+        return False
+
+
+class _TruncatingSFTP(_FakeSFTP):
+    """上传截断的 SFTP 替身：stat 读到的大小只有实际一半。"""
+
+    def file(self, path, mode):
+        return _TruncatingSFTPFile(self.store, path)
+
+
+class _TruncatingClient(_FakeSSHClient):
+    """上传截断的 SSH 替身（v2.42.1 上传校验测试用）。"""
+
+    def __init__(self):
+        super().__init__({"test -f /root/mbot-dd.log": ("DD_STARTED\n", "")})
+        self.sftp = _TruncatingSFTP(self.sftp.store)
 
 
 class TestBuildDdScriptSecurity(unittest.TestCase):
@@ -1042,10 +1099,16 @@ class TestDdReliabilityV2420(unittest.TestCase):
         self.assertNotIn("exit 1", restore)
         self.assertNotIn("set -e", restore)
 
-    def test_grub_restore_keeps_one_time_boot(self):
-        # 只保留一次性 grub2-reboot：恢复逻辑里绝不能清 next_entry；
-        # 清 next_entry 只允许在安装器校验失败回原系统的分支里。
+    def test_grub_restore_does_not_clear_next_entry(self):
+        # v2.42.1 修正的前提（审计 §1.5）：Ubuntu 上 InstallNET 走 Debian
+        # isGrub1 分支，不调 grub-reboot，根本不存在“一次性 grub2-reboot”
+        # 可保留；安装器能启动只因菜单项插到第 0 项且烘焙默认就是 0，
+        # P0 恢复在该状态下是无操作。生成脚本里不得再声称保留了一次性
+        # 启动。结构上仍要求：恢复函数绝不碰 next_entry（只在安装器
+        # 校验失败回原系统的分支里清一次），防止恢复逻辑误删状态。
         script = build_dd_script("a" * 32)
+        self.assertNotIn("grub2-reboot", script)
+        self.assertNotIn("one-time installer boot kept", script)
         self.assertEqual(script.count("unset next_entry"), 1)
         abort = script.index("installer check FAILED")
         self.assertLess(abort, script.index("unset next_entry"))
@@ -1237,6 +1300,260 @@ class TestDdReliabilityV2420(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("dd_trigger_failed", events)
         self.assertNotIn("dd_timeout", events)
+
+
+class TestDdReliabilityV2421(unittest.TestCase):
+    """v2.42.1 DD 可靠性修复：P1 真实校验（magic/大小/grub 语法）、
+    P0 前提修正、触发侧上传校验与旧日志清理。校验函数与 grub 检查块
+    从生成的脚本里抽出、在假根目录实跑（不只做文本断言）；触发侧
+    SSH 全 mock。"""
+
+    @staticmethod
+    def _extract_installer_check(script, root):
+        start = script.index("_dd_installer_files_ok() {")
+        end = script.index("\n}\n", start) + 3
+        fn = script[start:end]
+        # 路径重定向到假根目录：先换 /tmp/ 再换 /boot/（顺序反了会把
+        # 已换好的 <root>/tmp/ 再换一遍）。
+        return fn.replace("/tmp/", root + "/tmp/").replace(
+            "/boot/", root + "/boot/")
+
+    def _run_installer_check(self, vmlinuz, initrd, tmp_vmlinuz=None,
+                             tmp_initrd=None):
+        """在假根目录实跑抽出的 _dd_installer_files_ok，返回 (ok, reason)。"""
+        script = build_dd_script("a" * 32)
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "boot"))
+            os.makedirs(os.path.join(root, "tmp"))
+            with open(os.path.join(root, "boot", "vmlinuz"), "wb") as f:
+                f.write(vmlinuz)
+            with open(os.path.join(root, "boot", "initrd.img"), "wb") as f:
+                f.write(initrd)
+            if tmp_vmlinuz is not None:
+                with open(os.path.join(root, "tmp", "vmlinuz"), "wb") as f:
+                    f.write(tmp_vmlinuz)
+            if tmp_initrd is not None:
+                with open(os.path.join(root, "tmp", "initrd.img"),
+                          "wb") as f:
+                    f.write(tmp_initrd)
+            fn = self._extract_installer_check(script, root)
+            harness = (fn + "\nif _dd_installer_files_ok; then echo OK;"
+                       " else echo \"FAIL:$_dd_files_reason\"; fi\n")
+            result = subprocess.run(["/bin/bash", "-c", harness],
+                                    capture_output=True, text=True,
+                                    timeout=60)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            out = result.stdout.strip()
+            if out == "OK":
+                return True, ""
+            self.assertTrue(out.startswith("FAIL:"),
+                            f"unexpected harness output: {out!r}")
+            return False, out[len("FAIL:"):]
+
+    @staticmethod
+    def _arm64_kernel(size):
+        data = bytearray(random.randbytes(size))
+        data[56:60] = b"ARMd"
+        return bytes(data)
+
+    @staticmethod
+    def _gzip_bytes(data):
+        return gzip.compress(data, compresslevel=1)
+
+    def test_installer_files_valid_kernel_and_initrd_pass(self):
+        kernel = self._arm64_kernel(11 * 1024 * 1024)
+        initrd = self._gzip_bytes(random.randbytes(11 * 1024 * 1024))
+        ok, reason = self._run_installer_check(kernel, initrd, kernel,
+                                               initrd)
+        self.assertTrue(ok, reason)
+        # /tmp 下载件缺失时 cmp 跳过，仍只凭 magic/大小放行。
+        ok, reason = self._run_installer_check(kernel, initrd)
+        self.assertTrue(ok, reason)
+
+    def test_installer_files_bad_kernel_magic_fails(self):
+        bad = bytearray(random.randbytes(11 * 1024 * 1024))
+        bad[0:2] = b"\x00\x00"
+        bad[56:60] = b"\x00\x00\x00\x00"
+        initrd = self._gzip_bytes(random.randbytes(11 * 1024 * 1024))
+        ok, reason = self._run_installer_check(bytes(bad), initrd)
+        self.assertFalse(ok)
+        self.assertIn("bad magic", reason)
+
+    def test_installer_files_small_kernel_fails(self):
+        # magic 对、但只有 1KB：大小下限必须拦住（错误页/截断下载）。
+        kernel = self._arm64_kernel(1024)
+        initrd = self._gzip_bytes(random.randbytes(11 * 1024 * 1024))
+        ok, reason = self._run_installer_check(kernel, initrd)
+        self.assertFalse(ok)
+        self.assertIn("too small", reason)
+
+    def test_installer_files_gzip_wrapped_kernel_passes(self):
+        # Debian 内核也可能是 gzip 包裹的 Image：解压后 magic 对即放行。
+        kernel = self._gzip_bytes(self._arm64_kernel(11 * 1024 * 1024))
+        initrd = self._gzip_bytes(random.randbytes(11 * 1024 * 1024))
+        ok, reason = self._run_installer_check(kernel, initrd, kernel,
+                                               initrd)
+        self.assertTrue(ok, reason)
+
+    def test_installer_files_initrd_not_gzip_fails(self):
+        kernel = self._arm64_kernel(11 * 1024 * 1024)
+        initrd = random.randbytes(11 * 1024 * 1024)
+        ok, reason = self._run_installer_check(kernel, initrd)
+        self.assertFalse(ok)
+        self.assertIn("not gzip", reason)
+
+    def test_installer_files_truncated_initrd_fails(self):
+        # 大小仍过下限的截断 gzip：magic 对，gzip -t 必须拦住。
+        kernel = self._arm64_kernel(11 * 1024 * 1024)
+        full = self._gzip_bytes(random.randbytes(25 * 1024 * 1024))
+        initrd = full[:15 * 1024 * 1024]
+        ok, reason = self._run_installer_check(kernel, initrd)
+        self.assertFalse(ok)
+        self.assertIn("gzip integrity", reason)
+
+    def test_installer_files_cmp_still_enforced(self):
+        # magic/大小都对，但 /boot 与 /tmp 事后分叉：保留的 cmp 仍拦住。
+        kernel = self._arm64_kernel(11 * 1024 * 1024)
+        initrd = self._gzip_bytes(random.randbytes(11 * 1024 * 1024))
+        other = self._arm64_kernel(11 * 1024 * 1024)
+        ok, reason = self._run_installer_check(kernel, initrd, other,
+                                               initrd)
+        self.assertFalse(ok)
+        self.assertIn("differs", reason)
+
+    def test_installer_size_bounds_match_constants(self):
+        script = build_dd_script("a" * 32)
+        self.assertEqual(DD_INSTALLER_MIN_KERNEL_BYTES, 10 * 1024 * 1024)
+        self.assertEqual(DD_INSTALLER_MIN_INITRD_BYTES, 10 * 1024 * 1024)
+        self.assertIn(str(DD_INSTALLER_MIN_KERNEL_BYTES), script)
+        self.assertIn(str(DD_INSTALLER_MIN_INITRD_BYTES), script)
+
+    @staticmethod
+    def _extract_grub_check(script, root):
+        start = script.index("_dd_grub_check_ok=1")
+        end = script.index("if _dd_installer_files_ok", start)
+        block = script[start:end]
+        return block.replace("/boot/", root + "/boot/")
+
+    def _run_grub_check(self, grub_cfg, fake_check=None):
+        """实跑抽出的 grub 语法校验块，返回 _dd_grub_check_ok 的值。
+
+        fake_check：None 表示 PATH 里没有 grub-script-check（跳过）；
+        0/1 表示用假命令代替它（通过/失败）。假命令只验证接线（调了、
+        失败翻标志），不验证 grub 自身的语法解析。"""
+        script = build_dd_script("a" * 32)
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "boot", "grub"))
+            with open(os.path.join(root, "boot", "grub", "grub.cfg"),
+                      "w") as f:
+                f.write(grub_cfg)
+            bindir = os.path.join(root, "bin")
+            os.makedirs(bindir)
+            env = dict(os.environ)
+            if fake_check is None:
+                env["PATH"] = bindir
+            else:
+                with open(os.path.join(bindir, "grub-script-check"),
+                          "w") as f:
+                    f.write("#!/bin/sh\nexit %d\n" % fake_check)
+                os.chmod(os.path.join(bindir, "grub-script-check"), 0o755)
+                env["PATH"] = bindir + ":/usr/bin:/bin"
+            block = self._extract_grub_check(script, root)
+            harness = block + "\necho \"CHECK_OK=$_dd_grub_check_ok\"\n"
+            result = subprocess.run(["/bin/bash", "-c", harness],
+                                    capture_output=True, text=True,
+                                    timeout=60, env=env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for line in result.stdout.splitlines():
+                if line.startswith("CHECK_OK="):
+                    return line[len("CHECK_OK="):]
+            self.fail(f"no CHECK_OK in output: {result.stdout!r}")
+
+    def test_grub_check_passes_when_script_check_ok(self):
+        self.assertEqual(
+            self._run_grub_check("menuentry 'Install OS' {\n}\n",
+                                 fake_check=0), "1")
+
+    def test_grub_check_fails_when_script_check_fails(self):
+        self.assertEqual(
+            self._run_grub_check("menuentry 'Install OS' {\n}\n",
+                                 fake_check=1), "0")
+
+    def test_grub_check_skipped_without_command(self):
+        # 没有 grub-script-check 的系统：跳过，不阻断（仍为 1）。
+        self.assertEqual(
+            self._run_grub_check("menuentry 'Install OS' {\n}\n",
+                                 fake_check=None), "1")
+
+    def test_grub_check_gates_reboot(self):
+        # 成功分支必须要求语法校验通过；失败原因文案进失败分支。
+        script = build_dd_script("a" * 32)
+        self.assertIn("grub-script-check", script)
+        self.assertIn("command -v grub-script-check", script)
+        self.assertIn('[ "$_dd_grub_check_ok" = "1" ]', script)
+        self.assertIn("grub.cfg failed grub-script-check", script)
+
+    def test_trigger_upload_size_mismatch_returns_false(self):
+        # 上传截断（远端只有一半）：大小校验失败，不启动、不进确认。
+        client = _TruncatingClient()
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=client):
+            ok, message = trigger_dd_via_ssh(
+                "203.0.113.10", "b" * 32, sleep=lambda s: None)
+        self.assertFalse(ok)
+        self.assertIn("校验失败", message)
+        self.assertFalse(any(c.startswith("setsid nohup bash")
+                             for c in client.commands))
+
+    def test_trigger_upload_sha256_mismatch_returns_false(self):
+        # 大小对、内容错：SHA256 校验失败，不启动。
+        client = _FakeSSHClient({
+            "sha256sum /root/mbot-dd.sh":
+                ("0" * 64 + "  /root/mbot-dd.sh\n", ""),
+            "test -f /root/mbot-dd.log": ("DD_STARTED\n", ""),
+        })
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=client):
+            ok, message = trigger_dd_via_ssh(
+                "203.0.113.10", "b" * 32, sleep=lambda s: None)
+        self.assertFalse(ok)
+        self.assertIn("SHA256", message)
+        self.assertFalse(any(c.startswith("setsid nohup bash")
+                             for c in client.commands))
+
+    def test_trigger_upload_verified_before_launch(self):
+        # 正常上传：SHA256 核对过才启动（校验命令在启动之前）。
+        client = _FakeSSHClient({"test -f /root/mbot-dd.log":
+                                 ("DD_STARTED\n", "")})
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=client):
+            ok, message = trigger_dd_via_ssh(
+                "203.0.113.10", "b" * 32, sleep=lambda s: None)
+        self.assertTrue(ok, message)
+        check = [i for i, c in enumerate(client.commands)
+                 if c.startswith("sha256sum ")]
+        launch = [i for i, c in enumerate(client.commands)
+                  if c.startswith("setsid nohup bash")]
+        self.assertEqual(len(check), 1)
+        self.assertEqual(len(launch), 1)
+        self.assertLess(check[0], launch[0])
+
+    def test_trigger_clears_stale_log_before_launch(self):
+        # 启动前删旧日志：上一轮残留的日志不再让 test -f 确认误报。
+        client = _FakeSSHClient({"test -f /root/mbot-dd.log":
+                                 ("DD_STARTED\n", "")})
+        with mock.patch("oci.dd_init._ssh_connect",
+                        return_value=client):
+            ok, _ = trigger_dd_via_ssh(
+                "203.0.113.10", "b" * 32, sleep=lambda s: None)
+        self.assertTrue(ok)
+        clear = [i for i, c in enumerate(client.commands)
+                 if c == f"rm -f {DD_SCRIPT_LOG_PATH}"]
+        launch = [i for i, c in enumerate(client.commands)
+                  if c.startswith("setsid nohup bash")]
+        self.assertEqual(len(clear), 1)
+        self.assertEqual(len(launch), 1)
+        self.assertLess(clear[0], launch[0])
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ SSH 用 Paramiko 密码认证（DD 阶段只有密码可用）。
 """
 
 import base64
+import hashlib
 import logging
 import os
 import re
@@ -260,6 +261,12 @@ DD_SCRIPT_LOG_PATH = "/root/mbot-dd.log"
 # to the original system; the watcher fast-fails on it).
 DD_FAILED_MARKER_PATH = "/root/mbot-dd-failed"
 DD_FAILED_MARKER_PREFIX = "DD_FAILED:"
+# P1 安装器文件校验的大小下限（v2.42.1）：实测 Debian trixie arm64
+# 安装器内核约 30–37MB、initrd 约 42–43MB；10MiB 下限只拦错误页 /
+# 截断下载，远低于真实文件，不会误拦正常下载。生成脚本里嵌的是同一
+# 数值（见 build_dd_script 的 _dd_installer_files_ok）。
+DD_INSTALLER_MIN_KERNEL_BYTES = 10 * 1024 * 1024
+DD_INSTALLER_MIN_INITRD_BYTES = 10 * 1024 * 1024
 # SSH 触发 DD 时连的是 DD 前的原系统（Ubuntu，22 端口），不是 DD 后的
 # 目标端口。Port the SSH trigger connects to (pre-DD Ubuntu, port 22).
 DD_TRIGGER_SSH_PORT = 22
@@ -319,21 +326,28 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
     expected_hash = _installnet_sha256()
     quoted_password = shlex.quote(root_password)
     # v2.42.0：DD 脚本在 InstallNET 跑完后、reboot 之前多做三件事
-    # （2026-12-07 web-g35 实测：触发成功、但 InstallNET 改完 GRUB
-    # 重启后实例卡在安装器起不来的阶段，且安装器被钉成持久默认启动
-    # 项，SOFTRESET 也救不回来）：
-    #   P0：把 GRUB 持久默认启动项恢复回原来的 Ubuntu 入口（只保留
-    #     InstallNET 设的一次性 grub2-reboot：首次重启仍进安装器；
-    #     安装器失败时下次重启自动回原系统）。恢复分三层（任一步失败
-    #     都不阻断 reboot）：saved_entry、/etc/default/grub 的
-    #     GRUB_DEFAULT、grub.cfg 里已烘焙的数字默认项（只碰数字行，
-    #     ${next_entry} 的一次性启动行不动）。
+    # （2026-12-07 web-g35 实测：触发成功、但实例重启后卡在安装器
+    # 起不来的阶段，SOFTRESET 也救不回来）：
+    #   P0：把 GRUB 持久默认启动项恢复回原来的 Ubuntu 入口。恢复分
+    #     三层（任一步失败都不阻断 reboot）：saved_entry、
+    #     /etc/default/grub 的 GRUB_DEFAULT、grub.cfg 里已烘焙的数字
+    #     默认项（只碰数字行，${next_entry} 行不动）。
     #   P1：每步写带时间戳的进度行（stdout → /root/mbot-dd.log，
     #     触发侧在 reboot 前读回最后一行）。
     #   P1：校验安装器文件（/boot/vmlinuz 与 /boot/initrd.img 存在
     #     且非空，且与 /tmp 下载件一致）与 grub.cfg 里的安装器菜单项；
     #     不合格不进安装器，写 /root/mbot-dd-failed 标记、清掉一次性
     #     启动项，直接 reboot 回原系统，watcher 读到标记即按失败处理。
+    # v2.42.1 修正 P0 的设计前提（2026-12-07 审计 + 真机复现结论，
+    #   见 ~/workspace/dd-p0p1-audit.md）：旧注释称 InstallNET“改
+    #   GRUB_DEFAULT + grub2-set-default + 一次性 grub2-reboot”是错的——
+    #   Ubuntu 实际走 InstallNET 的 Debian isGrub1 分支：它只把安装器
+    #   菜单项插到 grub.cfg 第 0 项，不改 /etc/default/grub、不调
+    #   grub-set-default、不调 grub-reboot；安装器能启动只因菜单项是
+    #   第 0 项且烘焙默认本来就是 0。实测状态下 P0 恢复是无操作
+    #   （GRUB_DEFAULT 0→0，grub.cfg 只多一个前导空格）；P0 只在
+    #   RedHat 式路径（InstallNET 真改了数字默认项）下才有事可做，
+    #   在此保留作无害的安全网，运行时行为一律不动。
     # DD 命令本身（-debian 13、端口、密码、swap）与“InstallNET 正常
     # 走完也 exit 1，所以用 ; 链 sleep 5; reboot、不能用 &&”一律不动。
     lines = [
@@ -346,11 +360,13 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
         "# 上次失败残留的标记先清掉（watcher 只认本次运行写的标记）。",
         f"rm -f {DD_FAILED_MARKER_PATH}",
         "_dd_log \"DD start: downloading InstallNET.sh\"",
-        "# v2.42.0 P0：InstallNET 会把安装器菜单项设成持久默认启动项",
-        "# （改 /etc/default/grub 的 GRUB_DEFAULT + grub2-set-default），",
-        "# 安装器一旦起不来，每次重启都会反复进同一个坏启动项、救不回来。",
-        "# 先记下原默认启动项，InstallNET 跑完后恢复；只保留它设的一次性",
-        "# grub2-reboot，首次重启仍进安装器，失败时下次重启自动回原系统。",
+        "# v2.42.1 P0 前提修正：Ubuntu 上 InstallNET 走 Debian isGrub1",
+        "# 分支，只把安装器菜单项插到 grub.cfg 第 0 项，不改 GRUB_DEFAULT、",
+        "# 不调 grub-set-default、不调 grub-reboot；安装器能启动只因菜单项",
+        "# 是第 0 项且烘焙默认本来就是 0。先记下原默认启动项，InstallNET",
+        "# 跑完后恢复；在该状态下恢复是无操作（GRUB_DEFAULT 0→0），只在",
+        "# RedHat 式路径（InstallNET 真改了默认项）下才起作用，保留作",
+        "# 无害的安全网，运行时行为不动。",
         "DD_ORIG_DEFAULT=\"$(grep -E '^GRUB_DEFAULT=' /etc/default/grub "
         "2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\"' | tr -d \"'\")\"",
         "[ -z \"$DD_ORIG_DEFAULT\" ] && DD_ORIG_DEFAULT=\"0\"",
@@ -423,15 +439,56 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
         "  done",
         "}",
         "_dd_restore_grub_default",
-        "_dd_log \"GRUB default restored to: $DD_ORIG_DEFAULT "
-        "(one-time installer boot kept)\"",
+        "_dd_log \"GRUB default restored to: $DD_ORIG_DEFAULT\"",
         "# ---- P1：安装器文件与菜单项校验（不合格不进安装器）----",
+        "# v2.42.1 真实校验：只看存在/非空不够——下载本身坏了（错误页、",
+        "# 截断、错内容）时 /boot 与 /tmp 两边一起坏，同源 cmp 照样通过",
+        "# （2026-12-07 web-g36 黑屏最可信的解释）。所以另加文件头",
+        "# magic 与大小下限校验：vmlinuz 须是 Linux kernel ARM64",
+        "# （Image 头偏移 56 处 magic \"ARMd\"，原始或 gzip 包裹均认）、",
+        "# initrd.img 须是 gzip（头两字节 1f 8b）且 gzip -t 完整；两者",
+        "# 均须大于下限（实测内核 30–37MB、initrd 42–43MB）。原有的",
+        "# 存在/非空/cmp 仍保留作附加检查。跨发行版：只用 od/gzip/stat/",
+        "# cmp 等通用工具，不硬编码只适用于 Debian 的路径。不合格时",
+        "# _dd_files_reason 记下具体原因，供失败分支写进标记与日志。",
         "_dd_installer_files_ok() {",
-        "  [ -s /boot/vmlinuz ] || return 1",
-        "  [ -s /boot/initrd.img ] || return 1",
+        "  _dd_files_reason=\"\"",
+        "  [ -s /boot/vmlinuz ] || "
+        "{ _dd_files_reason=\"vmlinuz missing or empty\"; return 1; }",
+        "  [ -s /boot/initrd.img ] || "
+        "{ _dd_files_reason=\"initrd.img missing or empty\"; return 1; }",
+        "  _dd_size=\"$(stat -c%s /boot/vmlinuz 2>/dev/null || echo 0)\"",
+        "  [ \"$_dd_size\" -ge " + str(DD_INSTALLER_MIN_KERNEL_BYTES) +
+        " ] || { _dd_files_reason=\"vmlinuz too small\"; return 1; }",
+        "  _dd_size=\"$(stat -c%s /boot/initrd.img 2>/dev/null || echo 0)\"",
+        "  [ \"$_dd_size\" -ge " + str(DD_INSTALLER_MIN_INITRD_BYTES) +
+        " ] || { _dd_files_reason=\"initrd.img too small\"; return 1; }",
+        "  _dd_magic=\"$(od -An -tx1 -j 56 -N 4 /boot/vmlinuz 2>/dev/null "
+        "| tr -d ' \\n')\"",
+        "  if [ \"$_dd_magic\" != \"41524d64\" ]; then",
+        "    if [ \"$(od -An -tx1 -N 2 /boot/vmlinuz 2>/dev/null "
+        "| tr -d ' \\n')\" = \"1f8b\" ]; then",
+        "      _dd_magic=\"$(gzip -dc /boot/vmlinuz 2>/dev/null "
+        "| od -An -tx1 -j 56 -N 4 | tr -d ' \\n')\"",
+        "    fi",
+        "    [ \"$_dd_magic\" = \"41524d64\" ] || "
+        "{ _dd_files_reason=\"vmlinuz is not a Linux kernel ARM64 Image "
+        "(bad magic)\"; return 1; }",
+        "  fi",
+        "  [ \"$(od -An -tx1 -N 2 /boot/initrd.img 2>/dev/null "
+        "| tr -d ' \\n')\" = \"1f8b\" ] || "
+        "{ _dd_files_reason=\"initrd.img is not gzip (bad magic)\"; "
+        "return 1; }",
+        "  gzip -t /boot/initrd.img 2>/dev/null || "
+        "{ _dd_files_reason=\"initrd.img gzip integrity check failed\"; "
+        "return 1; }",
         "  if [ -s /tmp/vmlinuz ] && [ -s /tmp/initrd.img ]; then",
-        "    cmp -s /boot/vmlinuz /tmp/vmlinuz || return 1",
-        "    cmp -s /boot/initrd.img /tmp/initrd.img || return 1",
+        "    cmp -s /boot/vmlinuz /tmp/vmlinuz || "
+        "{ _dd_files_reason=\"vmlinuz differs from downloaded copy\"; "
+        "return 1; }",
+        "    cmp -s /boot/initrd.img /tmp/initrd.img || "
+        "{ _dd_files_reason=\"initrd.img differs from downloaded copy\"; "
+        "return 1; }",
         "  fi",
         "  return 0",
         "}",
@@ -443,13 +500,30 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
         "  grep -q \"menuentry 'Install \" \"$_dd_cfg\" 2>/dev/null "
         "|| _dd_menuentry_missing=1",
         "done",
+        "# v2.42.1：grub.cfg 语法校验——菜单项存在不等于 grub.cfg 可引导，",
+        "# 只 grep 字符串会放行写坏的 grub.cfg（括号失配、插入错位）。",
+        "# 系统有 grub-script-check 就跑它做语法校验，不通过即判失败；",
+        "# 没有该命令的系统跳过（不阻断），只靠菜单项 grep。",
+        "_dd_grub_check_ok=1",
+        "for _dd_cfg in /boot/grub/grub.cfg /boot/grub2/grub.cfg; do",
+        "  [ -f \"$_dd_cfg\" ] || continue",
+        "  if command -v grub-script-check >/dev/null 2>&1; then",
+        "    grub-script-check \"$_dd_cfg\" 2>/dev/null "
+        "|| _dd_grub_check_ok=0",
+        "  fi",
+        "done",
         "if _dd_installer_files_ok && "
-        "[ \"$_dd_cfg_found\" = \"0\" -o \"$_dd_menuentry_missing\" = \"0\" ]; then",
+        "[ \"$_dd_cfg_found\" = \"0\" -o \"$_dd_menuentry_missing\" = \"0\" ] "
+        "&& [ \"$_dd_grub_check_ok\" = \"1\" ]; then",
         "  _dd_log \"installer files ok, rebooting into installer\"",
         "  sleep 5; reboot",
         "else",
-        "  if [ \"$_dd_menuentry_missing\" = \"1\" ]; then",
+        "  if [ -n \"$_dd_files_reason\" ]; then",
+        "    DD_FAIL_REASON=\"installer files invalid: $_dd_files_reason\"",
+        "  elif [ \"$_dd_menuentry_missing\" = \"1\" ]; then",
         "    DD_FAIL_REASON=\"installer menuentry missing from grub.cfg\"",
+        "  elif [ \"$_dd_grub_check_ok\" = \"0\" ]; then",
+        "    DD_FAIL_REASON=\"grub.cfg failed grub-script-check\"",
         "  else",
         "    DD_FAIL_REASON=\"installer files missing, empty or mismatched "
         "(/boot/vmlinuz /boot/initrd.img)\"",
@@ -1169,6 +1243,9 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
     读回 DD 脚本已产生的进度行（最多等 30 秒，见 _read_dd_progress），
     拼进返回的 message（调用方记进任务日志，下次再黑立刻知道死在
     哪一步）。读进度失败不阻断触发。
+    v2.42.1：上传后校验（SFTP stat 比大小 + 远端 sha256sum 比内容，
+    不一致即触发失败，不启动可能截断/损坏的脚本）；启动前先删旧日志
+    （/root/mbot-dd.log，上一轮残留会让 test -f 确认误报已启动）。
     """
     script = build_dd_script(password, ssh_port=ssh_port)
     host_key_store = {}
@@ -1199,6 +1276,21 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
                 with sftp.file(DD_SCRIPT_PATH, "w") as f:
                     f.write(script)
                 sftp.chmod(DD_SCRIPT_PATH, 0o700)
+                # v2.42.1：上传后校验大小——静默截断/损坏的脚本绝不启动
+                # （审计 §4.1：旧版只靠 Paramiko close() 抛错，静默损坏
+                # 发现不了）。远端大小与生成脚本不一致即触发失败。
+                try:
+                    remote_size = sftp.stat(DD_SCRIPT_PATH).st_size
+                except Exception as exc:  # noqa: BLE001 - 读不到即失败
+                    return False, (
+                        "DD 触发失败：传 DD 脚本后校验失败"
+                        f"（读不到远端文件大小）：{exc}")
+                local_size = len(script.encode("utf-8"))
+                if remote_size != local_size:
+                    return False, (
+                        "DD 触发失败：传 DD 脚本后校验失败"
+                        f"（远端大小 {remote_size} 与本地 {local_size} "
+                        "不一致，上传可能截断）")
             except Exception as exc:  # noqa: BLE001 - 传脚本失败即失败
                 return False, f"DD 触发失败：传 DD 脚本失败：{exc}"
             finally:
@@ -1206,12 +1298,33 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
                     sftp.close()
                 except Exception:  # noqa: BLE001 - 关闭失败忽略
                     pass
+            # v2.42.1：再用 SHA256 核对上传内容（大小一致仍可能内容损坏；
+            # DD 脚本本身也用 sha256sum 验 InstallNET，目标机必有该命令）。
+            local_sha256 = hashlib.sha256(
+                script.encode("utf-8")).hexdigest()
+            try:
+                out, _ = _run_ssh_command(
+                    client, f"sha256sum {DD_SCRIPT_PATH}", timeout=15)
+            except Exception as exc:  # noqa: BLE001 - 校验失败即失败
+                return False, f"DD 触发失败：传 DD 脚本后 SHA256 校验失败：{exc}"
+            if not out.split() or out.split()[0] != local_sha256:
+                return False, ("DD 触发失败：传 DD 脚本后 SHA256 校验不一致"
+                               "（上传内容损坏）")
             # v2.42.0：启动前先清掉上次失败残留的 DD 失败标记（watcher
             # 只认本次运行写的标记；DD 脚本开头也会再清一次，双保险）。
             # 清理失败不阻断触发（后续启动/确认失败时自然返回 False）。
             try:
                 _run_ssh_command(
                     client, f"rm -f {DD_FAILED_MARKER_PATH}", timeout=15)
+            except Exception:  # noqa: BLE001 - 清理失败忽略
+                pass
+            # v2.42.1：启动前先删旧日志（审计 §4.2 弱点 2）：上一轮残留的
+            # /root/mbot-dd.log 会让启动确认的 test -f 直接通过、误报已
+            # 启动。删掉后，确认只认本次运行新建的日志。清理失败不阻断
+            # 触发（后续启动/确认失败时自然返回 False）。
+            try:
+                _run_ssh_command(
+                    client, f"rm -f {DD_SCRIPT_LOG_PATH}", timeout=15)
             except Exception:  # noqa: BLE001 - 清理失败忽略
                 pass
             # 后台跑：setsid 脱离 SSH 会话，SSH 断开不打断；脚本自己

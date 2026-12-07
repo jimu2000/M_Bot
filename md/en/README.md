@@ -1,6 +1,6 @@
 # M_Bot Oracle Cloud Open-Source Management Panel
 
-> **Current version: v2.42.0** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
+> **Current version: v2.42.1** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
 
 [简体中文](../../README.md) | English
 
@@ -297,8 +297,11 @@ Send `/oracle` to the bot; if it lists your accounts and instances, it works. Th
 - Boot notification delay fix: the 7J13 CPU filter now applies only to E2 shapes, so A1 ARM grabs no longer wait about 3 minutes before the boot notification — they notify as soon as the instance is grabbed.
 
 **DD reliability fixes (v2.42.0)**
-- InstallNET made the installer menu entry the persistent default boot entry, so a failed installer could never be escaped by rebooting; the DD script now restores the GRUB default back to the original Ubuntu entry after InstallNET runs (keeping only the one-time boot: the first reboot still enters the installer, and a failure falls back to the original system on the next reboot).
+- The DD script restores the GRUB default back to the original Ubuntu entry after InstallNET runs (measured: on Ubuntu InstallNET only inserts the installer menu entry at position 0 and calls no grub commands, so the restore is a no-op in that state and only matters on paths where InstallNET really changes the default).
 - The DD script writes a timestamped progress line at each step (/root/mbot-dd.log), and the trigger reads the last line back within 30 seconds into the task log; if the installer files (/boot/vmlinuz, /boot/initrd.img) fail validation, the instance reboots straight back to the original system and reports "DD init failed" quickly instead of waiting out the 30-minute timeout.
+
+**DD installer files now really validated (v2.42.1)**
+- Real-hardware reproduction: v2.42.0 succeeds first try when the download is intact (Debian 13 up in about 3 minutes); the web-g36 blackout was most likely a bad download let through by the same-origin cmp. Validation is now real: vmlinuz must be a Linux kernel ARM64 image (header magic `"ARMd"`) and larger than 10 MiB, initrd.img must be gzip with `gzip -t` intact and larger than 10 MiB; grub.cfg gets a `grub-script-check` syntax check when that command exists (skipped otherwise). The trigger verifies the upload by size and SHA256 before launching, and deletes the stale log first so the start confirmation cannot false-positive.
 
 **Other clouds**: `clouds/` has an abstract interface plus stubs for
 AWS / GCP / Azure / DigitalOcean / SolusVM (not implemented yet — real

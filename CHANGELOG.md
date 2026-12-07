@@ -9,6 +9,17 @@
 
 ## [Unreleased]
 
+## [2.42.1] - 2026-12-07
+
+本版是修订版（修订号 +1）：DD 安装器文件校验改成真实校验、P0 前提修正、触发侧上传校验。
+
+- **复现结论（2026-12-07 真机复现，报告见 ~/workspace/dd-repro/REPORT.md）**：v2.42.0 在下载完好的情况下一次成功——同规格机（圣何塞 ARM 3 核/12GB）上当前 staging 的 `build_dd_script` 跑完约 3 分钟 Debian 13 在 16789 上起来，SSH 通。g35 / web-g36 的 30 分钟黑屏在当前版代码上没有重现。**web-g36 黑屏最可信的解释**：那次 InstallNET 下载坏了（网络抖动），P1 的同源 cmp 没拦住（坏下载两边一起坏、一起通过），装了坏的安装器文件导致黑屏；g35 跑的则是 v2.41.1 旧脚本（无 P0/P1），安装器被钉成持久默认、失败后反复进坏启动项。
+- **P1 安装器文件真实校验（`oci/dd_init.py` 的 `build_dd_script`）**：只看“存在且非空”+ 同源 cmp 不够，下载本身坏了检不出来。现在另加文件头 magic 与大小下限校验：`/boot/vmlinuz` 须是 Linux kernel ARM64（Image 头偏移 56 处 magic `"ARMd"`，原始或 gzip 包裹均认）且大于 10MiB（实测内核 30–37MB）；`/boot/initrd.img` 须是 gzip（头两字节 `1f 8b`）且 `gzip -t` 完整（拦截断）且大于 10MiB（实测 initrd 42–43MB）。原有的存在/非空/cmp 仍保留作附加检查。`grub.cfg` 校验在 grep 菜单项之外再加语法校验：系统有 `grub-script-check` 就跑它，不通过即判失败；没有该命令的系统跳过（不阻断）。不合格仍走原有失败路径（写 `/root/mbot-dd-failed` 标记、清一次性启动项、`sleep 5; reboot` 回原系统），失败原因现在写具体是哪一项不合格（magic/大小/截断/不一致/语法），不再只有笼统的“missing, empty or mismatched”。校验只用 od/gzip/stat/cmp 等通用工具，跨发行版，不硬编码只适用于 Debian 的路径。
+- **P0 前提修正（同上，不改运行时行为）**：v2.42.0 的注释称 InstallNET“改 GRUB_DEFAULT + grub2-set-default + 一次性 grub2-reboot”是错的——2026-12-07 审计（报告见 ~/workspace/dd-p0p1-audit.md）核实上游 InstallNET 后确认：Ubuntu 实际走 Debian `isGrub1` 分支，只把安装器菜单项插到 grub.cfg 第 0 项，不改 `/etc/default/grub`、不调 `grub-set-default`、不调 `grub-reboot`；安装器能启动只因菜单项是第 0 项且烘焙默认本来就是 0。实测状态下 P0 恢复是无操作（GRUB_DEFAULT 0→0，grub.cfg 只多一个前导空格）；P0 只在 RedHat 式路径（InstallNET 真改了数字默认项）下才有事可做，在此保留作无害的安全网。注释（Python 注释与生成脚本内的注释）已改成实测相符的描述；日志里“(one-time installer boot kept)”的误导文案已去掉（只改文案，不改逻辑）；`tests/test_dd_init.py` 里按错误模型断言的用例（“恢复必须保留一次性启动”）已按修正后的模型重写。
+- **Trigger 上传校验（同上，`trigger_dd_via_ssh`）**：上传后校验——SFTP `stat` 比大小、远端 `sha256sum` 比内容，不一致即返回触发失败，不启动可能截断/损坏的脚本（旧版只靠 Paramiko `close()` 抛错，静默损坏发现不了）。启动确认防陈旧日志误报：启动前先删旧 `/root/mbot-dd.log`（上一轮残留会让 `test -f` 确认误报已启动），确认只认本次运行新建的日志。只改触发侧，DD 命令本身（-debian 13、端口、密码、swap）与 30 分钟超时口径不动。
+- **测试补齐**：`tests/test_dd_init.py` 新增 `TestDdReliabilityV2421`（16 个测试）：P1 的 magic/大小校验从生成的脚本里抽出函数、在假根目录实跑（有效内核/initrd 通过、坏 magic/过小/非 gzip/截断 gzip/`cmp` 分叉均失败并报具体原因，gzip 包裹的内核也通过）；grub.cfg 语法校验接线实跑（假 `grub-script-check` 通过/失败/不存在三种情形）；触发侧上传大小不一致、SHA256 不一致均返回失败且不启动、正常上传先校验后启动、启动前删旧日志。相关测试（`tests/test_dd_init.py` 90 个、`tests/test_v200_web.py` 53 个，含随升版更新的版本断言）0 失败；全量 4961 个测试、4 个失败、1 个跳过，4 个失败均为基线已有（脱敏扫描 2 个、`/instances` 渲染含保留 IP 1 个、创建接口 `target_cpu` 断言 1 个，均已逐一核实与本次改动无关——其中 `target_cpu` 一项在换回 .160 的 v2.42.0 原版 `dd_init.py` 后仍同样失败）。
+- **不动的部分**：v2.41.1 的通知逻辑（host key 按 IP+端口钉、CPU 筛选 gate）不动；DD 命令本身与 30 分钟超时口径不动；不重发旧通知。
+
 ## [2.42.0] - 2026-12-07
 
 本版是功能版（次版本 +1）：DD 可靠性修复——DD 失败后可恢复、进度可见、安装器文件校验失败快速报错。
