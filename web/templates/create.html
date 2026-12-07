@@ -179,19 +179,27 @@
           <label for="startup-script" data-i18n="create.startup_script">启动脚本</label>
           <textarea id="startup-script" rows="4" placeholder="可选：实例首次启动时执行的 cloud-init 脚本（bash）" data-i18n-placeholder="create.startup_script_ph"></textarea>
         </div>
-        <div class="form-row" style="margin-bottom: 14px;">
+        {# v2.42.2：DD 全局禁用时勾选框不显示（行 hidden + 框 disabled + 不勾选）。
+           元素保留在 DOM 里：create.js 读 $("dd").checked 不会报空，后端收到 dd=false；
+           dd_enabled 未传时按关处理（fail-closed）。 #}
+        <div class="form-row" style="margin-bottom: 14px;"{% if not dd_enabled %} hidden{% endif %}>
           <label class="switch" data-i18n="create.dd">
-            <input type="checkbox" id="dd" checked>
+            <input type="checkbox" id="dd"{% if dd_enabled %} checked{% else %} disabled{% endif %}>
             <span class="switch-track"></span> DD重装（开 Debian13）
           </label>
         </div>
+        {% if dd_enabled %}
         <p class="hint" data-i18n="create.dd_hint">开启后实例重装为 Debian 13，装完执行上方启动脚本（DD 初始化脚本）；关闭时启动脚本作 cloud-init 开机脚本。</p>
+        {% else %}
+        <p class="hint">DD 重装已暂停维护，暂时不可用。</p>
+        {% endif %}
         <div class="form-group">
           <label for="ssh-port">SSH 端口</label>
           <input type="number" id="ssh-port" name="ssh_port" placeholder="默认 16789" data-i18n-placeholder="create.ssh_port_ph" min="1" max="65535" step="1">
           <p class="hint" data-i18n="create.ssh_port_hint">默认 16789，不填就是 16789；改了端口后防火墙、fail2ban、看门狗、安全守护会自动跟着变，不用手动改。</p>
         </div>
-        <div class="form-row" id="install-security-row" style="margin-bottom: 14px;">
+        {# v2.42.2：安装加固只在 DD 后跑，DD 禁用时这行也隐藏。 #}
+        <div class="form-row" id="install-security-row" style="margin-bottom: 14px;"{% if not dd_enabled %} hidden{% endif %}>
           <label class="switch" data-i18n="create.install_security">
             <input type="checkbox" id="install-security" checked>
             <span class="switch-track"></span> 安装 VPS 安全加固脚本

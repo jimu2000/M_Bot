@@ -96,7 +96,18 @@ class TestSftpPortEnvOverride(unittest.TestCase):
 
 
 class TestBuildDdScriptPort(unittest.TestCase):
-    """build_dd_script：DD 命令里的 -port 跟调用方选的端口走。"""
+    """build_dd_script：DD 命令里的 -port 跟调用方选的端口走。
+
+    v2.42.2：DD 全局禁用后 build_dd_script 默认抛错；这里测的是
+    DD 开时的端口拼接，测试里把开关临时打开。
+    """
+
+    def setUp(self):
+        self._dd_patch = patch("oci.dd_init.DD_ENABLED", True)
+        self._dd_patch.start()
+
+    def tearDown(self):
+        self._dd_patch.stop()
 
     def test_default_port(self):
         script = build_dd_script(PWD)
@@ -389,8 +400,9 @@ class TestNotifyGrabSuccessFirewallSync(unittest.TestCase):
             sync_calls.append((args, kwargs))
             return {"status": "ok", "removed_old": 0, "skipped_all_open": []}
 
-        with patch("web.tasks.wait_for_public_ip",
-                   return_value=FAKE_IP), \
+        with patch("web.tasks.DD_ENABLED", True), \
+                patch("web.tasks.wait_for_public_ip",
+                      return_value=FAKE_IP), \
                 patch("web.tasks.get_ssh_port",
                       return_value=previous_port), \
                 patch("web.tasks.save_credential") as mock_save, \
@@ -485,8 +497,9 @@ class TestStartDdInitFirewallSync(unittest.TestCase):
         instances = [{"name": "t1", "public_ip": FAKE_IP,
                       "instance_id": FAKE_INSTANCE}]
         notify = {"token": "tok", "chat_id": 1}
-        with patch.object(he, "sync_ssh_port_firewall_for_dd",
-                          side_effect=fake_sync), \
+        with patch.object(he, "DD_ENABLED", True), \
+                patch.object(he, "sync_ssh_port_firewall_for_dd",
+                             side_effect=fake_sync), \
                 patch.object(he, "start_dd_trigger_and_init",
                              side_effect=fake_start), \
                 patch.object(he, "_dd_security_payload",

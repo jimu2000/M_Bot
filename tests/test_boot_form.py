@@ -85,11 +85,14 @@ class TestNewForm(unittest.TestCase):
     def test_user_form_defaults(self):
         """用户偏好默认值（2026-11-28 定）：交互式开机表单与一键开机
         用 new_user_form()，延迟 20 秒、IPv6 开、DD 重装开；new_form()
-        本身保持中性，不影响预设与抢机。"""
+        本身保持中性，不影响预设与抢机。
+        v2.42.2：DD 全局禁用时新表单默认 dd=False（USER_BOOT_DEFAULTS
+        里的 True 只在开关开时生效）；开关开时仍默认 True。
+        """
         form = bf.new_user_form()
         self.assertEqual(form["delays"], [20])
         self.assertTrue(form["ipv6"])
-        self.assertTrue(form["dd"])
+        self.assertFalse(form["dd"])  # v2.42.2：DD 禁用，默认关
         self.assertTrue(form["root_login"])
         self.assertTrue(form["public_ip"])
         self.assertEqual(form["ssh_key"], "none")  # 用户偏好默认值不含公钥，默认不用。
@@ -98,6 +101,9 @@ class TestNewForm(unittest.TestCase):
         self.assertFalse(bf.new_form()["dd"])
         self.assertFalse(bf.new_form()["ipv6"])
         self.assertEqual(bf.new_form()["delays"], [])
+        # 开关开时用户偏好默认值仍是 DD 开。
+        with patch.object(bf, "DD_ENABLED", True):
+            self.assertTrue(bf.new_user_form()["dd"])
 
 
 class TestToggleOption(unittest.TestCase):
@@ -762,7 +768,8 @@ class TestFmtAndKeyboard(unittest.TestCase):
         form = _filled_form()
         kb = bf.boot_form_keyboard(form)
         rows = kb.inline_keyboard
-        self.assertEqual(len(rows), 20)  # key 行拆成两行（粘贴/生成 + 机器人公钥/不使用）。
+        # v2.42.2：DD 禁用时少 DD 行（19 行）；开关开时 20 行。
+        self.assertEqual(len(rows), 19)  # key 行拆成两行（粘贴/生成 + 机器人公钥/不使用）。
         self.assertEqual(rows[0][0].callback_data, "bf:oneclick:amd")
         callbacks = [b.callback_data for row in rows for b in row]
         self.assertIn("bf:oneclick:amd", callbacks)
@@ -773,12 +780,20 @@ class TestFmtAndKeyboard(unittest.TestCase):
         self.assertIn("bf:key:use", callbacks)
         self.assertIn("bf:key:none", callbacks)
         self.assertIn("bf:delay:200", callbacks)
-        self.assertIn("bf:dd:off", callbacks)
-        self.assertIn("bf:dd:on", callbacks)
+        self.assertNotIn("bf:dd:off", callbacks)
+        self.assertNotIn("bf:dd:on", callbacks)
         self.assertIn("bf:sec:off", callbacks)
         self.assertIn("bf:sec:on", callbacks)
         self.assertIn("bf:confirm", callbacks)
         self.assertIn("bf:save", callbacks)
+        with patch.object(bf, "DD_ENABLED", True):
+            kb_on = bf.boot_form_keyboard(form)
+            rows_on = kb_on.inline_keyboard
+            self.assertEqual(len(rows_on), 20)
+            callbacks_on = [b.callback_data for row in rows_on
+                            for b in row]
+            self.assertIn("bf:dd:off", callbacks_on)
+            self.assertIn("bf:dd:on", callbacks_on)
         self.assertIn("o:menu", callbacks)
         for cb in callbacks:
             self.assertLessEqual(len(cb.encode("utf-8")), 64)
@@ -861,7 +876,10 @@ class TestDefaultAmdForm(unittest.TestCase):
         self.assertTrue(form["root_login"])
         self.assertTrue(form["public_ip"])
         self.assertTrue(form["ipv6"])
-        self.assertTrue(form["dd"])
+        # v2.42.2：DD 禁用时一键开机默认也不开 DD；开关开时仍默认开。
+        self.assertFalse(form["dd"])
+        with patch.object(bf, "DD_ENABLED", True):
+            self.assertTrue(bf.default_amd_form()["dd"])
         self.assertEqual(form["delays"], [20])
 
     def test_oneclick_amd_builds_valid_preset(self):

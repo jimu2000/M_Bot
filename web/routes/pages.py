@@ -16,6 +16,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+from oci.dd_init import DD_ENABLED
 from web import config
 from web.auth import SESSIONS
 
@@ -140,7 +141,9 @@ def instances_page(request: Request):
 def create_page(request: Request):
     """创建实例页。"""
     redirect = _require_login(request)
-    return redirect or _render(request, "create.html", "创建实例")
+    # v2.42.2：DD 全局开关传给模板——关时创建页不显示 DD 勾选框。
+    return redirect or _render(request, "create.html", "创建实例",
+                               {"dd_enabled": DD_ENABLED})
 
 
 @router.get("/quota")

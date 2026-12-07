@@ -55,7 +55,7 @@ from datetime import datetime, timedelta, timezone
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
-from oci.dd_init import DD_SSH_PORT
+from oci.dd_init import DD_DISABLED_MESSAGE, DD_ENABLED, DD_SSH_PORT
 from oci.grabber import TARGET_CPU
 from tgbot import i18n as bot_i18n
 from tgbot.cpu_policy import get_allowed_cpu_models
@@ -221,6 +221,10 @@ def new_user_form():
     """新建一个带用户偏好默认值的表单（交互式开机表单与一键开机用）。"""
     form = new_form()
     form.update(USER_BOOT_DEFAULTS)
+    # v2.42.2：DD 全局禁用时默认也不开 DD（USER_BOOT_DEFAULTS 里 dd
+    # 是 True，只在这里覆盖，不改默认值本身，恢复时不用再改回去）。
+    if not DD_ENABLED:
+        form["dd"] = False
     return form
 
 
@@ -256,6 +260,11 @@ def toggle_option(form, row, raw):
     if row not in ROW_FORM_KEY:
         return False, "未知的表单行"
     key = ROW_FORM_KEY[row]
+
+    # v2.42.2：DD 全局禁用时不允许把 DD 点开（旧消息残留按钮也能拦住）；
+    # 点“关”放行（本来就是关）。
+    if row == "dd" and raw == "on" and not DD_ENABLED:
+        return False, DD_DISABLED_MESSAGE
 
     if row == "delay":
         value, error = _parse_int(raw, "延迟")
@@ -1182,11 +1191,13 @@ def boot_form_keyboard(form, lang="zh"):
              form.get("ssh_port") is None, "bf:sshport:default"),
          _opt(custom, _is_custom_selected(
              form, "ssh_port", [None]), "bf:sshport:custom")],
-        [_label(bot_i18n.t(lang, "boot.label_dd") + "▸"),
-         _opt(bot_i18n.t(lang, "boot.dd_off"), not form.get("dd"),
-             "bf:dd:off"),
-         _opt(bot_i18n.t(lang, "boot.dd_on"), bool(form.get("dd")),
-             "bf:dd:on")],
+        # v2.42.2：DD 全局禁用时不显示 DD 行（旧消息里的残留按钮点
+        # “开”时由 toggle_option 拦回，见下）。
+        *([[_label(bot_i18n.t(lang, "boot.label_dd") + "▸"),
+            _opt(bot_i18n.t(lang, "boot.dd_off"), not form.get("dd"),
+                "bf:dd:off"),
+            _opt(bot_i18n.t(lang, "boot.dd_on"), bool(form.get("dd")),
+                "bf:dd:on")]] if DD_ENABLED else []),
         [_label(bot_i18n.t(lang, "boot.label_sec") + "▸"),
          _opt(bot_i18n.t(lang, "boot.sec_off"),
              not form.get("install_security", True), "bf:sec:off"),

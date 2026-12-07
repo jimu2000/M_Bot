@@ -15,7 +15,9 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
+import oci.dd_init as dd_init
 from oci.dd_init import (
+    DD_DISABLED_MESSAGE,
     DD_FAILED_MARKER_PATH,
     DD_INSTALLER_MIN_INITRD_BYTES,
     DD_INSTALLER_MIN_KERNEL_BYTES,
@@ -62,6 +64,57 @@ UBUNTU_OS_RELEASE = (
     'VERSION_ID="24.04"\n'
     'ID=ubuntu\n'
 )
+
+# v2.42.2：DD 全局禁用开关——本模块既有测试直接调 build_dd_script /
+# trigger_dd_via_ssh / run_dd_init 等入口，默认关会全挂；setUpModule
+# 里先开 DD，TestDDDisabled 类内再单独关掉测拒绝行为。
+_ORIG_DD_ENABLED = None
+
+
+def setUpModule():
+    global _ORIG_DD_ENABLED
+    _ORIG_DD_ENABLED = dd_init.DD_ENABLED
+    dd_init.DD_ENABLED = True
+
+
+def tearDownModule():
+    dd_init.DD_ENABLED = _ORIG_DD_ENABLED
+
+
+class TestDDDisabled(unittest.TestCase):
+    """v2.42.2：DD 全局禁用时所有 DD 入口一律拒绝，绝不生成/上传脚本。"""
+
+    def setUp(self):
+        self._orig = dd_init.DD_ENABLED
+        dd_init.DD_ENABLED = False
+
+    def tearDown(self):
+        dd_init.DD_ENABLED = self._orig
+
+    def test_disabled_message(self):
+        self.assertEqual(DD_DISABLED_MESSAGE, "DD 已暂停维护，请勿使用")
+        self.assertFalse(dd_init.DD_ENABLED)
+
+    def test_build_dd_script_refuses(self):
+        with self.assertRaisesRegex(RuntimeError, "DD 已暂停维护"):
+            build_dd_script("a" * 32)
+
+    def test_trigger_returns_disabled_without_ssh(self):
+        # 拒绝在任何 SSH 之前返回：不连真实机器、不传脚本。
+        with mock.patch("oci.dd_init._ssh_connect") as connect:
+            ok, message = trigger_dd_via_ssh(
+                "203.0.113.10", "b" * 32, sleep=lambda s: None)
+        connect.assert_not_called()
+        self.assertFalse(ok)
+        self.assertIn("DD 已暂停维护", message)
+
+    def test_start_dd_trigger_and_init_refuses(self):
+        with self.assertRaisesRegex(RuntimeError, "DD 已暂停维护"):
+            start_dd_trigger_and_init("203.0.113.10", "c" * 32, "")
+
+    def test_run_dd_init_refuses(self):
+        with self.assertRaisesRegex(RuntimeError, "DD 已暂停维护"):
+            run_dd_init("203.0.113.10", "d" * 32, "")
 
 
 class _FakeStdout:

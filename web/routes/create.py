@@ -41,7 +41,8 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from oci.client import OCIError
-from oci.dd_init import validate_ssh_public_key
+from oci.dd_init import (DD_DISABLED_MESSAGE, DD_ENABLED,
+                         validate_ssh_public_key)
 from oci.images import resolve_region_image_id
 from oci.instance import get_image_arch
 from oci.quota import can_launch, check_a1_single_instance_cap
@@ -388,6 +389,10 @@ def create_defaults(profile: str = None, region: str = None,
 def create_instance(body: CreateBody,
                     username: str = Depends(get_current_user)):
     """创建实例（抢机）：配额预检通过后在后台线程跑 Grabber。"""
+    # v2.42.2：DD 全局禁用——DD 开时直接 400 拒绝，不进配额预检、
+    # 不建任务，绝不走到 DD 触发。
+    if body.dd and not DD_ENABLED:
+        return error_response(DD_DISABLED_MESSAGE, status_code=400)
     if body.max_delay < body.min_delay:
         return error_response(
             f"最大延迟（{body.max_delay} 秒）不能小于最小延迟"

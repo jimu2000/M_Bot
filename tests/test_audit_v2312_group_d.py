@@ -386,8 +386,11 @@ class TestDdFingerprintInNotification(unittest.TestCase):
                 (public_ip, wait_kwargs.get("port", 16789))] = self.FP_HEX
             return True
 
-        with mock.patch("oci.dd_init.wait_for_dd",
-                        side_effect=fake_wait) as fake_wait_mock, \
+        # v2.42.2：DD 全局禁用后 run_dd_init 默认抛错；这里测的是
+        # DD 开时的指纹通知，测试里把开关临时打开。
+        with mock.patch("oci.dd_init.DD_ENABLED", True), \
+                mock.patch("oci.dd_init.wait_for_dd",
+                           side_effect=fake_wait) as fake_wait_mock, \
                 mock.patch("oci.dd_init.run_init_script",
                            return_value=(True, 0, "ok")), \
                 mock.patch("oci.dd_init.verify_password_login",
@@ -415,8 +418,9 @@ class TestDdFingerprintInNotification(unittest.TestCase):
         fp = "aabbccddeeff00112233445566778899"
         events = []
         messages = {}
-        with mock.patch("oci.dd_init.wait_for_dd",
-                        return_value=True), \
+        with mock.patch("oci.dd_init.DD_ENABLED", True), \
+                mock.patch("oci.dd_init.wait_for_dd",
+                           return_value=True), \
                 mock.patch("oci.dd_init.run_init_script",
                            return_value=(True, 0, "ok")), \
                 mock.patch("oci.dd_init.verify_password_login",
@@ -440,8 +444,9 @@ class TestDdFingerprintInNotification(unittest.TestCase):
             kwargs["on_host_key_mismatch"](public_ip)
             return False
 
-        with mock.patch("oci.dd_init.wait_for_dd",
-                        side_effect=fake_wait):
+        with mock.patch("oci.dd_init.DD_ENABLED", True), \
+                mock.patch("oci.dd_init.wait_for_dd",
+                           side_effect=fake_wait):
             result = run_dd_init(
                 "1.2.3.4", "pw", "#!/bin/bash\necho x\n",
                 instance_name="AMD_2026-11-30",

@@ -9,6 +9,16 @@
 
 ## [Unreleased]
 
+## [2.42.2] - 2026-12-07
+
+本版是修订版（修订号 +1）：DD 全局禁用——DD 触发后黑屏，暂停使用防误用。
+
+- **DD 全局禁用开关（`oci/dd_init.py` 的 `DD_ENABLED = False`，配置区顶端）**：2026-12-07 面板开的 ARM_2026-12-07-ddtest3（圣何塞 ARM 1 核/6GB）DD 触发后黑屏——SSH 22/16789 全不通，SOFTRESET 后仍不通，串口控制台输出为空；v2.42.1 的校验加固没能阻止黑屏。根因未明前 DD 全系统暂停，防止误用。恢复方法：确认黑屏根因已修复后把开关改回 True，再发布新版本。
+- **四层拦截（开关关时）**：① `build_dd_script` / `run_dd_init` / `start_dd_trigger_and_init` 开头调 `ensure_dd_enabled()`，关时抛 RuntimeError“DD 已暂停维护，请勿使用”；② `trigger_dd_via_ssh` 开头直接返回 `(False, "DD 已暂停维护，请勿使用")`，不连 SSH、不传脚本；③ 面板创建 API（`POST /api/create`）dd=True 时直接 400 拒绝，不进配额预检、不建任务；④ 机器人端 `_start_dd_init` 记日志 + 双通道提示后返回。恢复的老任务里 dd=True 也不起 DD（`web/tasks.py` 同样拦截并记日志）。
+- **前端隐藏（开关关时）**：面板创建页 DD 勾选框不显示（行 hidden + 框 disabled + 不勾选），只显示“DD 重装已暂停维护，暂时不可用。”；安装加固行（只在 DD 后跑）也隐藏。元素保留在 DOM 里，`create.js` 读 `$("dd").checked` 不会报空，后端收到 dd=false。`dd_enabled` 未传时按关处理（fail-closed）。机器人端开机表单不显示 DD 行，点旧消息残留按钮开 DD 时由 `toggle_option` 拦回并提示；新建表单默认 dd=False（一键开机同理）。
+- **测试**：`tests/test_dd_init.py` 新增 `TestDDDisabled`（5 个测试）：禁用时 `build_dd_script` / `run_dd_init` / `start_dd_trigger_and_init` 抛错、`trigger_dd_via_ssh` 返回失败且不连 SSH；既有测试在 `setUpModule` 里先开 DD 再跑。`tests/test_v200_web.py` 的 DD 开关测试改按新行为断言（模板含 `{% if dd_enabled %}` 门控与暂停提示、创建页传开关、创建 API 拒 DD）。
+- **不动的部分**：不开 DD 的正常开机流程不动（创建、抢机、通知、IPv6 均不受影响）；IPv6 分配竞态 bug（创建后 2 秒分 IPv6、主网卡未挂上就失败且不重试）是另一个问题，本版不动；ddtest3 已诊断完（DD 实际成功，SSH 不通是 IPv6 问题），30 轮 IPv6 测试跑完就删实例连盘一起清掉。
+
 ## [2.42.1] - 2026-12-07
 
 本版是修订版（修订号 +1）：DD 安装器文件校验改成真实校验、P0 前提修正、触发侧上传校验。

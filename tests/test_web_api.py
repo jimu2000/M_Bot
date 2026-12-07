@@ -1079,6 +1079,10 @@ class TestCreateAndTasksApi(WebApiTestCase):
         self.assertEqual(args[3], "VM.Standard.A1.Flex")
         self.assertEqual(args[7], "/tmp/combined.pub")
 
+    # v2.42.2：DD 全局禁用后 /api/create 默认拒 dd=True；这里测的是
+    # DD 开时的创建流程，测试里把 create 路由与 tasks 的开关都临时打开。
+    @patch("web.tasks.DD_ENABLED", True)
+    @patch("web.routes.create.DD_ENABLED", True)
     @patch("web.tasks.start_dd_trigger_and_init")
     @patch("web.tasks.notify_boot_success",
             return_value={"telegram": True, "bark": False, "errors": []})
@@ -1146,6 +1150,10 @@ class TestCreateAndTasksApi(WebApiTestCase):
         # SSH 登录用的也是同一份表单密码。
         self.assertEqual(mock_dd_init.call_args.args[1], form_password)
 
+    # v2.42.2：DD 全局禁用后 /api/create 默认拒 dd=True；这里测的是
+    # DD 开时的创建流程，测试里把 create 路由与 tasks 的开关都临时打开。
+    @patch("web.tasks.DD_ENABLED", True)
+    @patch("web.routes.create.DD_ENABLED", True)
     @patch("web.tasks.start_dd_trigger_and_init")
     @patch("web.tasks.notify_boot_success",
             return_value={"telegram": True, "bark": False, "errors": []})

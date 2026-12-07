@@ -62,6 +62,34 @@ DD_INSTALLNET_URL = ("https://raw.githubusercontent.com/leitbogioro/"
 DD_INSTALLNET_SHA256 = (
     "423779ae6bbc3410fe5c3b32ae1aeaf079531e9bd00572b391095d442899c1ce")
 
+# ==================== DD 全局开关（v2.42.2 安全修复）====================
+# DD_ENABLED = False：DD 全局禁用（默认关闭）。
+# 原因：2026-12-07 实测 DD 触发后实例黑屏——ARM_2026-12-07-ddtest3
+# DD 后 SSH 22/16789 全不通，SOFTRESET 后仍不通，串口控制台输出
+# 为空；v2.42.1 的校验加固没能阻止黑屏。为防止误用，DD 全系统暂停：
+# 面板创建页不显示 DD 勾选框、机器人端不显示 DD 选项、后端任何
+# DD 触发入口（build_dd_script / trigger_dd_via_ssh /
+# start_dd_trigger_and_init / run_dd_init）一律拒绝并返回
+# DD_DISABLED_MESSAGE，绝不生成或上传 DD 脚本。
+# 恢复：确认 DD 黑屏根因已修复后，把下面改回 True，再发布新版本。
+# DD_ENABLED = False: DD globally disabled (default off). DD kept
+# black-screening instances on 2026-12-07, so the whole DD flow is
+# paused to prevent accidental use. Set back to True only after the
+# black-screen root cause is fixed, then ship a new release.
+DD_ENABLED = False
+DD_DISABLED_MESSAGE = "DD 已暂停维护，请勿使用"
+
+
+def ensure_dd_enabled():
+    """DD 全局开关检查：关闭时抛 RuntimeError，调用方按失败处理。
+
+    DD 脚本生成类入口（build_dd_script / run_dd_init /
+    start_dd_trigger_and_init）在开头调本函数；trigger_dd_via_ssh
+    另有 (ok, message) 返回约定，见其开头的直接返回。
+    """
+    if not DD_ENABLED:
+        raise RuntimeError(DD_DISABLED_MESSAGE)
+
 
 def _installnet_sha256():
     """InstallNET.sh 的预期 SHA256：只认钉死的常量，无环境变量覆盖。"""
@@ -321,6 +349,7 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
         （长度、字符集提示）由 tgbot/boot_form.py 侧实现，两边字符集
         以这里的 _DD_PASSWORD_FORBIDDEN 为准。
     """
+    ensure_dd_enabled()
     validate_dd_password(root_password)
     ssh_port = normalize_ssh_port(ssh_port)
     expected_hash = _installnet_sha256()
@@ -1047,6 +1076,7 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     传 None；等以后有可信的指纹来源（例如从 DD 镜像元数据或首次连接
     后人工核对入库）时再由调用方传入。
     """
+    ensure_dd_enabled()
     def _emit(event_type, message):
         if on_event is not None:
             try:
@@ -1247,6 +1277,8 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
     不一致即触发失败，不启动可能截断/损坏的脚本）；启动前先删旧日志
     （/root/mbot-dd.log，上一轮残留会让 test -f 确认误报已启动）。
     """
+    if not DD_ENABLED:
+        return False, DD_DISABLED_MESSAGE
     script = build_dd_script(password, ssh_port=ssh_port)
     host_key_store = {}
     deadline = time.monotonic() + timeout
@@ -1378,6 +1410,7 @@ def start_dd_trigger_and_init(public_ip, password, init_script,
     立即返回线程对象。run_dd_init / start_dd_init / wait_for_dd 的
     等待与初始化逻辑一律不动。
     """
+    ensure_dd_enabled()
     def _emit(event_type, message):
         if on_event is not None:
             try:

@@ -281,8 +281,8 @@ from oci.boot_swap import (
 )
 from oci.client import OCIClient, QuotaExceededError
 from oci.delete_lock import iam_delete_lock
-from oci.dd_init import (DD_SSH_PORT, normalize_ssh_port,
-                         start_dd_trigger_and_init)
+from oci.dd_init import (DD_DISABLED_MESSAGE, DD_ENABLED, DD_SSH_PORT,
+                         normalize_ssh_port, start_dd_trigger_and_init)
 from oci.email import create_sender, is_valid_email
 from oci.grabber import TARGET_CPU, Grabber, GrabCancelledError, GrabResult
 from oci.iam import (
@@ -2252,6 +2252,15 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
     """
     if not preset.get("dd"):
         return
+    # v2.42.2：DD 全局禁用——预设里 dd=True（旧预设 / 恢复重跑）也不起
+    # DD：记日志 + 双通道提示后直接返回，绝不走到 DD 触发。
+    if not DD_ENABLED:
+        logger.warning("DD 已暂停维护，拒绝为预设起 DD 初始化。")
+        if task_id is not None:
+            TASKS.append_log(task_id, DD_DISABLED_MESSAGE)
+        notify_dual(notify.get("token"), notify.get("chat_id"),
+                    "❌ DD 已暂停", DD_DISABLED_MESSAGE)
+        return
     init_script = preset.get("startup_script")
     # DD 后安全加固（v2.35.0）：机器人端与网页版同步——走同一个
     # _dd_security_payload：默认装加固脚本（传加固文件、合并脚本、补
@@ -3457,8 +3466,8 @@ def _is_valid_ip_prefix(prefix):
     """校验撞段用的目标段前缀格式。
 
     接受两种写法（与核心 oci.network.ip_matches_prefix 的语义一致）：
-    点分前缀（"129.150.48."、"129.150.48"、"129.150"，1–4 段数字，
-    末尾的点可带可不带）或 CIDR（"129.150.48.0/24"，仅 IPv4）。
+    点分前缀（"203.0.113."、"203.0.113"、"203.0"，1–4 段数字，
+    末尾的点可带可不带）或 CIDR（"203.0.113.0/24"，仅 IPv4）。
     先用 ipaddress 本地校验两种写法的格式；oci.network.ip_matches_prefix
     落地后（已落地）再拿哑地址过一遍它的校验——它拒掉的写法这里也
     拒掉，机器人端不依赖核心改动的落地顺序。
@@ -3500,7 +3509,7 @@ async def handle_changeip_prompt(update, context):
 
     同一提示里两种选择（v2.39.0 撞段）：
       - 点“🔁 确认换 IP”：只换一次，不撞段（行为与原来完全一致）；
-      - 直接回复段前缀（如 129.150.48. 或 129.150.48.0/24）：走
+      - 直接回复段前缀（如 203.0.113. 或 203.0.113.0/24）：走
         撞段流程，文字输入由 text_input_callback 的 changeip_prefix
         / changeip_retries 分支接手，参数存 user_data["pending_changeip"]。
     """

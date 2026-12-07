@@ -9,6 +9,16 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [Unreleased]
 
+## [2.42.2] - 2026-12-07
+
+Patch release (patch +1): DD globally disabled — DD black-screens instances, paused to prevent accidental use.
+
+- **DD global kill-switch (`DD_ENABLED = False` in `oci/dd_init.py`, top of the config section)**: on 2026-12-07 a panel-created ARM_2026-12-07-ddtest3 (San Jose ARM, 1 OCPU / 6 GB) went black after the DD trigger — SSH on 22 and 16789 both dead, still dead after SOFTRESET, serial console output empty; the v2.42.1 validation hardening did not prevent it. Until the black-screen root cause is found, DD is paused system-wide. To restore: set the switch back to True only after the root cause is fixed, then ship a new release.
+- **Four layers of blocking (switch off)**: (1) `build_dd_script` / `run_dd_init` / `start_dd_trigger_and_init` call `ensure_dd_enabled()` first and raise RuntimeError "DD 已暂停维护，请勿使用" when off; (2) `trigger_dd_via_ssh` returns `(False, "DD 已暂停维护，请勿使用")` up front — no SSH, no script upload; (3) the panel create API (`POST /api/create`) rejects dd=true with 400 before quota pre-check or task creation; (4) the bot-side `_start_dd_init` logs and dual-notifies, then returns. Resumed old tasks with dd=true are blocked the same way (`web/tasks.py` logs and skips).
+- **Frontend hiding (switch off)**: the panel create page hides the DD checkbox (row hidden + box disabled + unchecked) and shows "DD 重装已暂停维护，暂时不可用。" instead; the install-hardening row (DD-only) is hidden too. The element stays in the DOM so `create.js` reading `$("dd").checked` never throws and the backend receives dd=false. An unset `dd_enabled` is treated as off (fail-closed). The bot boot form hides the DD row; tapping a stale "DD on" button in an old message is refused by `toggle_option` with the same message; new forms default dd to False (one-click boot included).
+- **Tests**: new `TestDDDisabled` in `tests/test_dd_init.py` (5 tests): when disabled, `build_dd_script` / `run_dd_init` / `start_dd_trigger_and_init` raise and `trigger_dd_via_ssh` fails without touching SSH; the existing tests enable DD in `setUpModule` first. The DD-toggle test in `tests/test_v200_web.py` now asserts the new behaviour (template `{% if dd_enabled %}` gating and the paused note, the create page passing the switch, the create API refusing DD).
+- **Unchanged**: the normal no-DD boot flow is untouched (create, grab, notify, IPv6); the IPv6 assignment race (assigning IPv6 2 seconds after creation, before the primary VNIC attaches, failing without retry) is a separate issue and is not touched in this release; ddtest3 has been diagnosed (DD actually succeeded; the SSH failure was an IPv6 issue) and will be deleted together with its boot volume after the 30-round IPv6 test.
+
 ## [2.42.1] - 2026-12-07
 
 Patch release (patch +1): the DD installer-file check becomes a real validation, the P0 premise is corrected, and the trigger verifies its upload.

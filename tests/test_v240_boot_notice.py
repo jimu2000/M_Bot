@@ -353,8 +353,11 @@ class TestBotDdDonePassesPasswordPort(_TempCredFile):
         instances = [{"name": "ARM_2026-12-07",
                       "public_ip": "203.0.113.10",
                       "instance_id": "ocid1.instance.oc1..aaa1"}]
-        with patch.object(he, "_dd_security_payload",
-                          return_value=([], dd_script, [])), \
+        # v2.42.2：DD 全局禁用后 _start_dd_init 默认拒 DD；这里测的是
+        # DD 开时的 dd_done 回调，测试里把开关临时打开。
+        with patch.object(he, "DD_ENABLED", True), \
+                patch.object(he, "_dd_security_payload",
+                             return_value=([], dd_script, [])), \
                 patch.object(he, "sync_ssh_port_firewall_for_dd",
                              return_value=None), \
                 patch.object(he, "start_dd_trigger_and_init",
@@ -410,8 +413,11 @@ class TestWebDdDonePassesPasswordPort(_TempCredFile):
         result = SimpleNamespace(
             instance_id="ocid1.instance.oc1..aaa1", attempts=1,
             elapsed_seconds=162.4, cpu_model=None)
-        with patch.object(web_tasks, "wait_for_public_ip",
-                          return_value="203.0.113.10"), \
+        # v2.42.2：DD 全局禁用后 _notify_grab_success 默认不走 DD 分支；
+        # 这里测的是 DD 开时的 dd_done 回调，测试里把开关临时打开。
+        with patch.object(web_tasks, "DD_ENABLED", True), \
+                patch.object(web_tasks, "wait_for_public_ip",
+                             return_value="203.0.113.10"), \
                 patch.object(web_tasks, "notify_boot_success",
                              return_value={"telegram": True, "bark": True,
                                            "errors": []}), \
@@ -481,8 +487,9 @@ class TestDdHostKeyChangedNotifiesFailure(_TempCredFile):
         instances = [{"name": "ARM_2026-12-07",
                       "public_ip": "203.0.113.10",
                       "instance_id": "ocid1.instance.oc1..aaa1"}]
-        with patch.object(he, "_dd_security_payload",
-                          return_value=([], "#!/bin/bash\necho init\n", [])), \
+        with patch.object(he, "DD_ENABLED", True), \
+                patch.object(he, "_dd_security_payload",
+                             return_value=([], "#!/bin/bash\necho init\n", [])), \
                 patch.object(he, "sync_ssh_port_firewall_for_dd",
                              return_value=None), \
                 patch.object(he, "start_dd_trigger_and_init",
@@ -518,8 +525,9 @@ class TestDdHostKeyChangedNotifiesFailure(_TempCredFile):
         result = SimpleNamespace(
             instance_id="ocid1.instance.oc1..aaa1", attempts=1,
             elapsed_seconds=162.4, cpu_model=None)
-        with patch.object(web_tasks, "wait_for_public_ip",
-                          return_value="203.0.113.10"), \
+        with patch.object(web_tasks, "DD_ENABLED", True), \
+                patch.object(web_tasks, "wait_for_public_ip",
+                             return_value="203.0.113.10"), \
                 patch.object(web_tasks, "notify_boot_success",
                              return_value={"telegram": True, "bark": True,
                                            "errors": []}), \

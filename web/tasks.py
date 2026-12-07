@@ -59,8 +59,8 @@ except ImportError:  # pragma: no cover - 后端模块未就绪时的占位分�
     shrink_boot_volume = None
 from oci.client import OCIClient, QuotaExceededError
 from oci.images import resolve_region_image_id
-from oci.dd_init import (DD_SSH_PORT, normalize_ssh_port,
-                         start_dd_trigger_and_init,
+from oci.dd_init import (DD_DISABLED_MESSAGE, DD_ENABLED, DD_SSH_PORT,
+                         normalize_ssh_port, start_dd_trigger_and_init,
                          validate_ssh_public_key)
 from oci.grabber import GrabCancelledError, Grabber
 from oci.network import get_public_ip, wait_for_public_ip
@@ -764,7 +764,7 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
         # 密码先用通知里那份，没有时按实例 OCID 读凭据库里开机时存的那份。
         _dd_password = notify.get("root_password") or \
             resolve_root_password(result.instance_id)
-        if params.get("dd") and _dd_password and public_ip:
+        if params.get("dd") and _dd_password and public_ip and DD_ENABLED:
             name = params.get("display_name") or "?"
             token = notify.get("token")
             chat_id = notify.get("chat_id")
@@ -831,6 +831,10 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                                       on_event=_on_event,
                                       ssh_keys=dd_keys, files=dd_files)
             registry.append_log(task_id, f"已起 DD 初始化任务：{name}（{public_ip}）")
+        elif params.get("dd") and not DD_ENABLED:
+            # v2.42.2：DD 全局禁用——恢复的老任务里 dd=True 也不起 DD。
+            registry.append_log(
+                task_id, f"{DD_DISABLED_MESSAGE}，未起 DD 初始化。")
         elif params.get("dd"):
             registry.append_log(task_id, "DD 已开但缺 root 密码或公网 IP，未起 DD 初始化。")
     except Exception as exc:  # noqa: BLE001 - 通知绝不拖垮任务

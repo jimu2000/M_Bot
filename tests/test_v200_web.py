@@ -160,11 +160,18 @@ class TestCloudReportChineseStates(unittest.TestCase):
         开关默认勾选（用户偏好 DD 默认开）；collectPayload 把开关
         状态发给后端（dd 字段）；开关标签与说明进中英文字典
         （字典覆盖测试会校验模板里每个 data-i18n 键都在字典里）。
+        v2.42.2：DD 全局禁用时开关按 dd_enabled 条件渲染——开时
+        勾选显示，关时行 hidden + 框 disabled + 不勾选，并显示
+        “DD 重装已暂停维护”提示；元素保留在 DOM 里，create.js 读
+        $("dd").checked 不会报空；dd_enabled 未传时按关处理。
         """
         html = read("web/templates/create.html")
         self.assertIn('id="dd"', html)
         self.assertIn('data-i18n="create.dd"', html)
         self.assertIn('data-i18n="create.dd_hint"', html)
+        self.assertIn("{% if dd_enabled %}", html)
+        self.assertIn("{% if not dd_enabled %} hidden{% endif %}", html)
+        self.assertIn("DD 重装已暂停维护，暂时不可用。", html)
         create_js = read("web/static/js/create.js")
         self.assertIn('dd: $("dd").checked', create_js)
         i18n = read("web/static/js/i18n.js")
@@ -178,6 +185,13 @@ class TestCloudReportChineseStates(unittest.TestCase):
                       'and the startup script above runs after DD '
                       '(DD init script); when off, the script runs as a '
                       'cloud-init boot script." }', i18n)
+        # v2.42.2：创建页把 DD 开关传给模板；创建 API 在 DD 禁用时
+        # dd=True 直接 400 拒绝，不进抢机。
+        pages = read("web/routes/pages.py")
+        self.assertIn('{"dd_enabled": DD_ENABLED}', pages)
+        create_py = read("web/routes/create.py")
+        self.assertIn("if body.dd and not DD_ENABLED:", create_py)
+        self.assertIn("DD_DISABLED_MESSAGE", create_py)
 
 
 
@@ -557,11 +571,11 @@ class TestVersion200(unittest.TestCase):
     """A4：版本号 2.10。"""
 
     def test_version_file(self):
-        self.assertEqual(read("VERSION").strip(), "2.42.1")
+        self.assertEqual(read("VERSION").strip(), "2.42.2")
 
     def test_readme_top_version(self):
         readme = read("README.md")
-        self.assertIn("**当前版本：v2.42.1**", readme)
+        self.assertIn("**当前版本：v2.42.2**", readme)
 
     def test_static_assets_carry_version_query(self):
         """静态资源链接带 ?v= 版本号（发版后浏览器拉新 CSS，不再用缓存的旧样式把顶栏滚走）。"""
