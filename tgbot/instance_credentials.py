@@ -20,16 +20,34 @@ SSH 进去追加上传的 SSH 公钥那一步）。旧规则“密码绝不落�
 安全红线：本模块的任何函数都不记密码、不记 IP 到日志（只记实例
 ID 后 4 位）；没有任何接口把本库内容返回给前端（任务记录的公开
 视图本来就不含密码；本库也不进任务记录）。
+
+P0-10（v2.43.2）：root 密码 at-rest 加密——
+  - 落盘的 root_password 一律用 Fernet（AES-128-CBC + HMAC-SHA256，
+    cryptography 库）加密，格式 `enc:v1:<token>`；密钥来源按顺序：
+    环境变量 MBOT_CREDENTIAL_KEY → env 文件同名项 → 数据目录下
+    自动生成的 .credential_key 文件（0600，首次使用时生成）。
+    密钥未配置时自动生成密钥文件，不锁死既有部署；加密不可用
+    （cryptography 未安装 / 密钥损坏）时退回明文落盘并记 warning，
+    既有凭据仍可读——宁可分步，不要硬切。
+  - 读盘时发现旧明文条目就地迁移：加密后写回并记日志（只记条数）。
+  - 抢机未出实例前的密码另存“待取回凭据”（键 `pending:<ref>`，
+    同样加密）：grab_spec 里只存引用，不存明文（见
+    tgbot/task_store.build_grab_spec）；抢机成功、密码按实例存好
+    后删除待取回条目；过期（7 天）未取回的由新待取回凭据创建时
+    顺带清理；prune_credentials 永不删待取回条目。
 """
 
+import base64
+import binascii
 import fcntl
 import json
 import logging
 import os
 import re
+import secrets
 import threading
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from tgbot import config as bot_config
 from tgbot._secure_io import (atomic_write_json, audit_file_mode,
@@ -52,6 +70,29 @@ FIXED_ROOT_PASSWORD_MIN_LENGTH = 12
 # 可打印 ASCII（33-126），但排除反引号（0x60）与反斜杠（0x5C）。
 FIXED_ROOT_PASSWORD_RE = re.compile(r"^[!-~]+$")
 FIXED_ROOT_PASSWORD_FORBIDDEN = ("`", "\\")
+# ================= at-rest 加密（P0-10，v2.43.2） =================
+# Credential encryption key: env var first, then the same name in the
+# env file, then an auto-generated key file next to the credentials
+# file (0600, created on first use). 凭据加密密钥：环境变量优先，
+# 其次 env 文件同名项，最后是凭据文件同目录自动生成的密钥文件
+# （0600，首次使用时生成）。
+CREDENTIAL_KEY_ENV_VAR = "MBOT_CREDENTIAL_KEY"
+CREDENTIAL_KEY_FILENAME = ".credential_key"
+# Encrypted password format: "enc:v1:<Fernet token>". Anything else
+# in root_password is treated as legacy plaintext and migrated on
+# load. 加密后格式：`enc:v1:<Fernet token>`；其余值视为旧明文，读盘
+# 时迁移。
+ENCRYPTED_PASSWORD_PREFIX = "enc:v1:"
+# Pending (not-yet-created-instance) credential key prefix and TTL:
+# grab_spec only stores the reference, never the password itself.
+# 待取回凭据的键前缀与有效期：grab_spec 只存引用，不存密码本身。
+PENDING_KEY_PREFIX = "pending:"
+PENDING_REF_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+PENDING_CREDENTIAL_TTL_SECONDS = 7 * 24 * 3600
+# Whether the "encryption unavailable, storing plaintext" warning has
+# been logged in this process (log once, don't spam). “加密不可用，
+# 退回明文”警告是否已在本进程记过一次（只记一次）。
+_CRYPTO_UNAVAILABLE_WARNED = False
 # =====================================================
 
 
@@ -104,6 +145,216 @@ def _locked():
         _CREDENTIALS_LOCK.release()
 
 
+def _credential_key_file():
+    """自动生成的密钥文件路径（随 CREDENTIALS_FILE 走，测试 patch 生效）。"""
+    return os.path.join(os.path.dirname(CREDENTIALS_FILE),
+                        CREDENTIAL_KEY_FILENAME)
+
+
+def _read_env_file_value(name):
+    """从 env 文件读一项（与 tgbot/confirm.py 的哈希读取同款做法）。
+
+    env 变量优先由调用方处理；这里只读文件。文件不存在/读不到
+    返回 ""。
+    """
+    try:
+        from web import config as web_config
+        env_file = web_config.ENV_FILE
+    except Exception:  # noqa: BLE001 - web.config 不可用时回退默认路径
+        env_file = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            ".rbot-clone.env")
+    try:
+        with open(env_file, encoding="utf-8") as handle:
+            for raw in handle:
+                line = raw.strip()
+                if line.startswith(name + "="):
+                    return line.split("=", 1)[1].strip().strip("\"'")
+    except OSError:
+        return ""
+    return ""
+
+
+def _load_or_create_key_file(path):
+    """读密钥文件（Fernet key，base64 文本）；不存在时生成并以 0600 写盘。
+
+    生成全程持 <path>.lock 的 flock（与 task_store 的签名密钥同款），
+    两进程同时首次生成时不再各写一把不同的密钥。既存文件内容不是
+    合法 Fernet key 时返回 None（不擅自覆盖——覆盖会让已加密的条目
+    永远解不开；调用方退回明文并告警）。
+    """
+    parent = os.path.dirname(path)
+    if parent:
+        ensure_dir_mode(parent)
+    lock_path = path + ".lock"
+    with open(lock_path, "a+", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        try:
+            try:
+                with open(path, "rb") as f:
+                    key = f.read().strip()
+            except OSError:
+                key = b""
+            if key:
+                try:
+                    _validate_fernet_key(key)
+                except ValueError:
+                    # 既存文件内容非法：绝不擅自覆盖重写——覆盖会让已
+                    # 加密的条目永远解不开；返回 None，调用方退回明文
+                    # 并告警，等管理员处理密钥文件。
+                    logger.error("凭据密钥文件内容非法（不是合法 Fernet "
+                                 "key），不覆盖；请检查 %s", path)
+                    return None
+                try:
+                    os.chmod(path, 0o600)
+                except OSError as exc:
+                    logger.warning("凭据密钥文件权限收紧失败：%s：%s",
+                                   path, exc)
+                return key
+            from cryptography.fernet import Fernet
+            key = Fernet.generate_key()
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+                         0o600)
+            try:
+                os.fchmod(fd, 0o600)
+                os.write(fd, key)
+            finally:
+                os.close(fd)
+            os.chmod(path, 0o600)
+            return key
+        finally:
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+
+def _validate_fernet_key(key):
+    """校验一段 key 是不是合法 Fernet key（不合法抛 ValueError）。"""
+    from cryptography.fernet import Fernet
+    Fernet(key)
+
+
+def _load_credential_key():
+    """取凭据加密密钥（bytes），来源：环境变量 → env 文件 → 自动密钥文件。
+
+    环境变量 / env 文件的值非法时记 error 并回退到自动密钥文件
+    （同时告警：用该密钥加密过的旧条目将解不开）；三处都拿不到时
+    返回 None（调用方退回明文落盘，不锁死既有凭据）。
+    """
+    candidate = os.environ.get(CREDENTIAL_KEY_ENV_VAR, "").strip()
+    if candidate:
+        try:
+            _validate_fernet_key(candidate.encode("utf-8"))
+            return candidate.encode("utf-8")
+        except (ValueError, binascii.Error) as exc:
+            logger.error("MBOT_CREDENTIAL_KEY 非法（%s），回退到自动密钥"
+                         "文件；用该密钥加密过的旧条目将无法解密",
+                         exc)
+    candidate = _read_env_file_value(CREDENTIAL_KEY_ENV_VAR).strip()
+    if candidate:
+        try:
+            _validate_fernet_key(candidate.encode("utf-8"))
+            return candidate.encode("utf-8")
+        except (ValueError, binascii.Error) as exc:
+            logger.error("env 文件里的 MBOT_CREDENTIAL_KEY 非法（%s），"
+                         "回退到自动密钥文件；用该密钥加密过的旧条目"
+                         "将无法解密", exc)
+    try:
+        return _load_or_create_key_file(_credential_key_file())
+    except (OSError, ValueError) as exc:
+        logger.warning("凭据密钥文件不可用（%s），本次退回明文落盘", exc)
+        return None
+
+
+def _get_fernet():
+    """取 Fernet 实例；cryptography 未安装或密钥拿不到时返回 None。"""
+    try:
+        from cryptography.fernet import Fernet
+    except ImportError:
+        return None
+    key = _load_credential_key()
+    if not key:
+        return None
+    try:
+        return Fernet(key)
+    except (ValueError, binascii.Error) as exc:
+        logger.warning("凭据加密密钥非法（%s），本次退回明文落盘", exc)
+        return None
+
+
+def _is_encrypted(value):
+    """值是不是已加密格式（enc:v1: 开头）。"""
+    return isinstance(value, str) and value.startswith(
+        ENCRYPTED_PASSWORD_PREFIX)
+
+
+def _encrypt_password(password):
+    """加密一段明文密码；加密不可用时原样返回明文（调用方不得因此丢凭据）。
+
+    已加密的值原样返回（幂等）。加密不可用时每个进程只记一次 warning。
+    """
+    global _CRYPTO_UNAVAILABLE_WARNED
+    if not isinstance(password, str) or not password:
+        return password
+    if _is_encrypted(password):
+        return password
+    fernet = _get_fernet()
+    if fernet is None:
+        if not _CRYPTO_UNAVAILABLE_WARNED:
+            _CRYPTO_UNAVAILABLE_WARNED = True
+            logger.warning("凭据 at-rest 加密不可用（cryptography 未安装"
+                           "或密钥拿不到），root 密码本次明文落盘；请检查"
+                           " MBOT_CREDENTIAL_KEY 或密钥文件")
+        return password
+    token = fernet.encrypt(password.encode("utf-8")).decode("ascii")
+    return ENCRYPTED_PASSWORD_PREFIX + token
+
+
+def _decrypt_password(value):
+    """解密一段凭据库里的密码值。
+
+    明文旧值原样返回（迁移逻辑负责加密）；已加密的值解密失败时
+    记 warning（只记实例尾码，不记密码）并返回 None——解不开的凭据
+    按“无密码”处理，绝不把密文当密码拿去登录。
+    """
+    if not isinstance(value, str) or not value:
+        return None
+    if not _is_encrypted(value):
+        return value
+    fernet = _get_fernet()
+    if fernet is None:
+        logger.warning("凭据库里有已加密条目，但本进程拿不到解密密钥，"
+                       "该条目本次按无密码处理")
+        return None
+    try:
+        return fernet.decrypt(
+            value[len(ENCRYPTED_PASSWORD_PREFIX):].encode("ascii")
+        ).decode("utf-8")
+    except Exception:  # noqa: BLE001 - token 损坏/密钥不对都按解不开处理
+        logger.warning("凭据条目解密失败（密钥不对或数据损坏），"
+                       "该条目本次按无密码处理")
+        return None
+
+
+def _encrypt_entry_passwords_unlocked(data):
+    """把 dict 里全部明文 root_password 就地加密，返回加密的条数。
+
+    已加密 / 非字符串 / 为空的值不动。加密不可用时返回 0（不改数据）。
+    """
+    if not isinstance(data, dict):
+        return 0
+    count = 0
+    for entry in data.values():
+        if not isinstance(entry, dict):
+            continue
+        password = entry.get("root_password")
+        if isinstance(password, str) and password \
+                and not _is_encrypted(password):
+            encrypted = _encrypt_password(password)
+            if encrypted != password:
+                entry["root_password"] = encrypted
+                count += 1
+    return count
+
+
 def validate_root_password_strength(password):
     """校验固定 root 密码强度，返回 (ok, reason)。
 
@@ -138,25 +389,42 @@ def audit_credentials_file():
 
 
 def _load_unlocked():
-    """锁内读凭据文件（文件不存在/损坏返回 {}）。"""
+    """锁内读凭据文件（文件不存在/损坏返回 {}）。
+
+    P0-10 迁移：读到旧明文 root_password 时就地加密并写回（只记
+    迁移条数，不记密码）；加密不可用时本次不迁移，下次读盘再试。
+    """
     audit_credentials_file()
     try:
         with open(CREDENTIALS_FILE, encoding="utf-8") as f:
             data = json.load(f)
     except (OSError, ValueError):
         return {}
-    return data if isinstance(data, dict) else {}
+    if not isinstance(data, dict):
+        return {}
+    migrated = _encrypt_entry_passwords_unlocked(data)
+    if migrated:
+        try:
+            _save_unlocked(data)
+        except OSError as exc:
+            logger.warning("凭据库明文迁移写盘失败（%s），下次读盘再试",
+                           exc)
+        else:
+            logger.info("凭据库迁移：%d 条旧明文密码已加密落盘", migrated)
+    return data
 
 
 def _save_unlocked(data):
     """锁内原子写盘（mkstemp + os.replace，0600；chmod 失败抛错）。
 
-    目录不存在时先以 0700 建好；写盘失败（包括 chmod 失败）直接
-    抛 OSError，调用方不得静默吞掉。
+    写盘前把全部明文 root_password 加密（幂等：已加密的值不动），
+    磁盘上永远不留明文密码。目录不存在时先以 0700 建好；写盘失败
+    （包括 chmod 失败）直接抛 OSError，调用方不得静默吞掉。
     """
     parent = os.path.dirname(CREDENTIALS_FILE)
     if parent:
         ensure_dir_mode(parent)
+    _encrypt_entry_passwords_unlocked(data)
     atomic_write_json(CREDENTIALS_FILE, data, mode=0o600)
 
 
@@ -165,16 +433,39 @@ def _tail(instance_id):
     return (instance_id or "?")[-4:]
 
 
+def _decrypted_entry(entry):
+    """返回一条凭据的解密副本（不改动原 dict）。
+
+    root_password 是已加密格式时解密；解不开返回 None（不把密文
+    当密码用）。明文旧值原样返回（读盘迁移负责加密）。
+    """
+    if not isinstance(entry, dict):
+        return None
+    copy = dict(entry)
+    password = copy.get("root_password")
+    if isinstance(password, str) and password:
+        copy["root_password"] = _decrypt_password(password)
+    return copy
+
+
 def load_credentials():
     """读凭据文件，返回 {实例 OCID: {ip, root_password, updated_at, instance_name, ssh_port}}。
 
-    ssh_port 是开机/DD 表单选的 SSH 端口（旧条目没有该字段时为 None）。
+    返回的 root_password 已解密（内存里是明文，磁盘上是密文）；
+    解不开的条目密码为 None。ssh_port 是开机/DD 表单选的 SSH 端口
+    （旧条目没有该字段时为 None）。
 
     文件不存在或损坏时返回空 dict（不抛异常，调用方按无凭据处理）。
     首次调用时跑一次权限自检（audit_credentials_file）。
     """
     with _locked():
-        return _load_unlocked()
+        data = _load_unlocked()
+    decrypted = {}
+    for key, entry in data.items():
+        copy = _decrypted_entry(entry)
+        if copy is not None:
+            decrypted[key] = copy
+    return decrypted
 
 
 def get_credential(instance_id):
@@ -316,17 +607,139 @@ def delete_credential(instance_id):
 def prune_credentials(keep_ids):
     """删掉不在 keep_ids 里的凭据条目（实例已终止后的清理）。
 
-    只有实际删掉条目时才写文件；返回删掉的条数。
+    只有实际删掉条目时才写文件；返回删掉的条数。待取回凭据
+    （pending_grab 标记，见 new_pending_credential）永不删——它
+    不对应任何已终止实例，删了恢复抢机就取不回密码了；过期清理
+    走 prune_expired_pending_credentials。
     """
     keep = set(keep_ids or [])
     with _locked():
         data = _load_unlocked()
         if not isinstance(data, dict):
             return 0
-        stale = [key for key in data if key not in keep]
+        stale = [key for key, entry in data.items()
+                 if key not in keep
+                 and not (isinstance(entry, dict)
+                          and entry.get("pending_grab"))]
         if not stale:
             return 0
         for key in stale:
             del data[key]
         _save_unlocked(data)
     return len(stale)
+
+
+# ================= 待取回凭据（P0-10，v2.43.2） =================
+# 抢机还没抢到实例时，root 密码还没有实例 OCID 可挂：先以
+# "pending:<ref>" 为键存在本库（同样加密），grab_spec 里只存 ref。
+# 抢机成功、密码按实例存好后由通知路径删掉本条目；过期未取回的
+# 由新条目创建时顺带清理（7 天）。
+
+
+def _pending_key(ref):
+    return PENDING_KEY_PREFIX + ref
+
+
+def _pending_entry_is_expired(entry, max_age_seconds=None):
+    """待取回条目是否过期（按 updated_at 算；时间解析不出按未过期处理）。"""
+    if not isinstance(entry, dict):
+        return False
+    max_age = (PENDING_CREDENTIAL_TTL_SECONDS if max_age_seconds is None
+               else max_age_seconds)
+    updated_at = entry.get("updated_at")
+    if not isinstance(updated_at, str) or not updated_at:
+        return False
+    try:
+        created = datetime.fromisoformat(updated_at)
+    except ValueError:
+        return False
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - created).total_seconds() > max_age
+
+
+def _prune_expired_pending_unlocked(data, max_age_seconds=None):
+    """锁内删掉过期待取回条目，返回删掉的条数（调用方需已持锁）。"""
+    if not isinstance(data, dict):
+        return 0
+    stale = [key for key, entry in data.items()
+             if key.startswith(PENDING_KEY_PREFIX)
+             and _pending_entry_is_expired(entry, max_age_seconds)]
+    for key in stale:
+        del data[key]
+    return len(stale)
+
+
+def prune_expired_pending_credentials(max_age_seconds=None):
+    """删掉过期的待取回凭据条目，返回删掉的条数。"""
+    with _locked():
+        data = _load_unlocked()
+        if not isinstance(data, dict):
+            return 0
+        removed = _prune_expired_pending_unlocked(data, max_age_seconds)
+        if removed:
+            _save_unlocked(data)
+    if removed:
+        logger.info("凭据库清理：已删 %d 条过期待取回凭据", removed)
+    return removed
+
+
+def new_pending_credential(root_password, task_id=None):
+    """存一条待取回凭据，返回引用 ref（grab_spec 里只存这个 ref）。
+
+    root_password 为空返回 None。存盘失败抛 OSError（调用方
+    build_grab_spec 按“规格写盘失败”处理，抢机本身不受影响，
+    但该任务重启后无法恢复密码）。创建时顺带清理过期的待取回条目。
+    """
+    if not root_password:
+        return None
+    ref = secrets.token_hex(8)
+    with _locked():
+        data = _load_unlocked()
+        _prune_expired_pending_unlocked(data)
+        data[_pending_key(ref)] = {
+            "ip": None,
+            "root_password": root_password,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "instance_name": None,
+            "ssh_port": None,
+            "pending_grab": True,
+            "task_id": task_id or None,
+        }
+        _save_unlocked(data)
+    logger.debug("已保存待取回凭据（ref …%s）", ref[-4:])
+    return ref
+
+
+def get_pending_credential(ref):
+    """按 ref 取待取回凭据的 root 密码；不存在/过期/非法 ref 返回 None。
+
+    过期条目取回时一并删除（不再留着）。
+    """
+    if not ref or not isinstance(ref, str) \
+            or not PENDING_REF_RE.match(ref):
+        return None
+    entry = get_credential(_pending_key(ref))
+    if not entry or not entry.get("pending_grab"):
+        return None
+    if _pending_entry_is_expired(entry):
+        delete_pending_credential(ref)
+        logger.warning("待取回凭据 ref …%s 已过期，取回失败", ref[-4:])
+        return None
+    password = entry.get("root_password")
+    return password if isinstance(password, str) and password else None
+
+
+def delete_pending_credential(ref):
+    """删掉一条待取回凭据；删掉了返回 True，不存在返回 False。"""
+    if not ref or not isinstance(ref, str):
+        return False
+    key = _pending_key(ref)
+    with _locked():
+        data = _load_unlocked()
+        if not isinstance(data, dict) or key not in data:
+            return False
+        del data[key]
+        _save_unlocked(data)
+    logger.debug("已删除待取回凭据（ref …%s）", ref[-4:])
+    return True

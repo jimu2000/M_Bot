@@ -172,7 +172,8 @@ from tgbot.gfw import (
 from tgbot.cpu_policy import (combined_boot_keys, cpu_filter_applies,
                               get_allowed_cpu_models, make_cpu_check_hook)
 from tgbot import task_store
-from tgbot.instance_credentials import (get_ssh_port,
+from tgbot.instance_credentials import (delete_pending_credential,
+                                       get_ssh_port,
                                        prune_credentials,
                                        resolve_root_password,
                                        save_credential,
@@ -364,6 +365,7 @@ from oci.instance import (
     stop_instance,
 )
 from oci.network import (
+    PUBLIC_IP_MODE_RESERVED_EXISTING,
     attach_public_ips,
     change_public_ip,
     create_ipv6,
@@ -371,9 +373,11 @@ from oci.network import (
     delete_ipv6,
     delete_public_ip,
     ensure_ipv6_for_instance,
+    get_instance_ipv6,
     get_public_ip,
     list_ipv6_for_vnic,
     list_public_ips,
+    list_unbound_reserved_ips,
     list_vnics,
     wait_for_public_ip,
 )
@@ -1705,6 +1709,80 @@ async def _boot_form_save(update, context, form):
                  reply_markup=back_to_oracle_keyboard())
 
 
+async def _boot_reserved_ip_picker(update, context, form):
+    """“已有保留 IP”选择器：列当前账号/区域未绑定的保留 IP 供点选。
+
+    点选后进 _boot_reserved_ip_pick 写进表单；没有可用的保留 IP
+    时提示用户改选“新建保留 IP”或“临时 IP”，表单本身不动。
+    选中的列表暂存 context.user_data["boot_reserved_ips"]，按下标
+    取回（与 IP 管理菜单的 user_data["ip_reserved"] 同款做法）。
+    """
+    lang = lang_of(update, context)
+    try:
+        ips = await run_sync(list_unbound_reserved_ips,
+                             get_cli(context), get_compartment(context))
+    except Exception as exc:  # noqa: BLE001 - 查失败也要让用户看到
+        await _reply(update, context, f"❌ 查保留 IP 失败：{exc}",
+                     reply_markup=boot_form_keyboard(form, lang=lang))
+        return
+    if not ips:
+        await _reply(update, context,
+                     bot_i18n.t(lang, "boot.resip_none"),
+                     reply_markup=boot_form_keyboard(form, lang=lang))
+        return
+    context.user_data["boot_reserved_ips"] = ips
+    region = get_current_region(context)
+    lines = [bot_i18n.t(lang, "boot.resip_pick", region=region or "?")]
+    buttons = []
+    for idx, ip in enumerate(ips):
+        label = ip.get("ip-address") or ip.get("id") or "?"
+        name = ip.get("display-name")
+        lines.append(f"{idx + 1}. {label}"
+                     + (f"（{name}）" if name else ""))
+        buttons.append([InlineKeyboardButton(
+            label, callback_data=f"bf:resip:{idx}")])
+    buttons.append([InlineKeyboardButton(
+        bot_i18n.t(lang, "common.back"),
+        callback_data="bf:resip:back")])
+    await _reply(update, context, "\n".join(lines),
+                 reply_markup=InlineKeyboardMarkup(buttons))
+
+
+async def _boot_reserved_ip_pick(update, context, form, parts):
+    """选择器里的点选 / 返回。
+
+    点选：把选中的保留 IP 写进表单（public_ip_mode /
+    reserved_ip_id / reserved_ip_address / reserved_ip_name），
+    回到表单。返回：表单不动，回到表单。下标越界（列表已过期、
+    IP 刚被占用或删除）时提示重选。
+    """
+    lang = lang_of(update, context)
+    if len(parts) >= 3 and parts[2] == "back":
+        context.user_data.pop("boot_reserved_ips", None)
+        await _reply(update, context, fmt_form_text(form, lang=lang),
+                     reply_markup=boot_form_keyboard(form, lang=lang))
+        return
+    ips = context.user_data.get("boot_reserved_ips") or []
+    try:
+        idx = int(parts[2]) if len(parts) >= 3 else -1
+    except ValueError:
+        idx = -1
+    if idx < 0 or idx >= len(ips):
+        await _reply(update, context,
+                     bot_i18n.t(lang, "boot.resip_gone"),
+                     reply_markup=boot_form_keyboard(form, lang=lang))
+        return
+    chosen = ips[idx]
+    context.user_data.pop("boot_reserved_ips", None)
+    form["public_ip_mode"] = PUBLIC_IP_MODE_RESERVED_EXISTING
+    form["reserved_ip_id"] = chosen.get("id")
+    form["reserved_ip_address"] = chosen.get("ip-address")
+    form["reserved_ip_name"] = chosen.get("display-name")
+    form["public_ip"] = True
+    await _reply(update, context, fmt_form_text(form, lang=lang),
+                 reply_markup=boot_form_keyboard(form, lang=lang))
+
+
 @require_allowed
 async def boot_form_callback(update, context):
     """回调 "bf:..."：开机表单矩阵点选 / 自定义输入 / 确认 / 保存。
@@ -1800,6 +1878,15 @@ async def boot_form_callback(update, context):
         await _reply(update, context,
                      fmt_form_text(form, lang=lang),
                      reply_markup=boot_form_keyboard(form, lang=lang))
+        return
+    if action == "pubip" and len(parts) >= 3 and parts[2] == "reserved":
+        # “已有保留 IP”：弹出选择器列未绑定的保留 IP（见
+        # _boot_reserved_ip_picker），点选后才写进表单。
+        await _boot_reserved_ip_picker(update, context, form)
+        return
+    if action == "resip":
+        # 选择器里的点选 / 返回（见 _boot_reserved_ip_pick）。
+        await _boot_reserved_ip_pick(update, context, form, parts)
         return
     if len(parts) >= 3 and parts[2] == "custom":
         kind = f"boot_{action}"
@@ -2170,7 +2257,12 @@ def _run_grabber_thread(task_id, cli, compartment_id, preset, notify=None,
                     assign_ipv6=preset.get("assign_ipv6", False),
                     user_data=preset.get("user_data"),
                     min_delay=preset.get("min_delay"),
-                    max_delay=preset.get("max_delay"))
+                    max_delay=preset.get("max_delay"),
+                    # 保留 IP（表单里选了才有）：Grabber 收到后建机不分
+                    # 临时 IP，RUNNING 后立即绑定；绑定失败任务直接失败。
+                    reserved_ip_id=preset.get("reserved_ip_id"),
+                    reserved_ip_create=preset.get("reserved_ip_create",
+                                                  False))
                 if hook is not None:
                     grabber.cpu_check_hook = hook
                 result = grabber.run()
@@ -2267,7 +2359,7 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
     # SSH 公钥），install_security=False 时只跑用户自己的初始化脚本。
     # 注意：此前机器人端这里只传用户脚本、从不装加固脚本，与网页版
     # 不同步；本次接上才算真正同步。
-    dd_files, dd_script, dd_keys = _dd_security_payload(
+    dd_files, dd_script, dd_keys, dd_user_keys = _dd_security_payload(
         init_script, preset.get("ssh_keys_file"),
         install_security=preset.get("install_security", True),
         ssh_public_keys=([preset["ssh_public_key"]]
@@ -2319,13 +2411,24 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                 # init_done 的 message 已含验证结果（密码登录可用与否），
                 # 直接发双通道通知（Telegram + Bark）。
                 notify_dual(token, chat_id, "✅ 初始化完成", message)
+            elif event_type == "ipv6_enabled":
+                # 勾选 IPv6 时 DD + 初始化成功后的延时开启已完成。
+                notify_dual(token, chat_id, "✅ IPv6 已开启", message)
+            elif event_type == "ipv6_enable_failed":
+                # 延时开启失败：DD 与初始化已成功，只 IPv6 没开起来，
+                # 明确报错，不静默留关。message 本身已以“实例 {名}（{IP}）”
+                # 开头（oci/dd_init.py 各事件消息），直接传，不再拼一遍
+                # 实例前缀（之前拼了会让实例行出现两次）。
+                notify_dual(token, chat_id, "❌ IPv6 开启失败", message)
             elif event_type in ("dd_timeout", "init_timeout", "init_failed",
                                 # v2.41.1：host key 变化停掉 DD 等待时也要
                                 # 推失败通知（之前只记任务日志，用户收不到
                                 # 提醒；与网页版同步，见 web/tasks.py）。
                                 "dd_trigger_failed", "dd_host_key_changed"):
-                notify_dual(token, chat_id, "❌ DD 初始化失败",
-                            f"实例 {_name}（{_ip}）{message}")
+                # message 本身已以“实例 {名}（{IP}）”开头（oci/dd_init.py
+                # 各事件消息），直接传，不再拼一遍实例前缀（之前拼了会让
+                # 实例行出现两次，用户在 Bark 历史里看到的第三条就是这样）。
+                notify_dual(token, chat_id, "❌ DD 初始化失败", message)
             if task_id is not None:
                 TASKS.append_log(task_id, message)
 
@@ -2339,11 +2442,27 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                  if task_id is not None else None))
         # v2.41.0：DD 不再靠 user-data 首启触发，先 SSH 触发（等 Ubuntu
         # 的 22 通、传 DD 脚本后台跑），成功后再起 watcher。
+        # 勾选 IPv6 时：DD 完成后延时开启，拿 VNIC 上已分配的 IPv6 当
+        # 预期地址核对；cli 没传或读不到时传 None（开启后只核对任一
+        # global 地址，不静默当作已对上）。
+        _expected_ipv6 = None
+        if preset.get("assign_ipv6") and cli is not None:
+            _expected_ipv6 = get_instance_ipv6(cli, inst.get("instance_id"))
+            if not _expected_ipv6:
+                _log("VNIC 上未读到已分配的 IPv6，延时开启时只核对任一 "
+                     "global 地址。")
         start_dd_trigger_and_init(public_ip, dd_password, dd_script,
                                   instance_name=name,
                                   port=normalize_ssh_port(preset.get("ssh_port")),
                                   on_event=_on_event, ssh_keys=dd_keys,
-                                  files=dd_files)
+                                  user_ssh_keys=dd_user_keys,
+                                  files=dd_files,
+                                  enable_ipv6=bool(preset.get("assign_ipv6")),
+                                  expected_ipv6=_expected_ipv6,
+                                  disable_password_login=bool(
+                                      preset.get("disable_password_login",
+                                                 True)),
+                                  region=notify.get("region_code"))
         logger.info("已起 DD 初始化任务：实例 %s（%s）", name, public_ip)
 
 
@@ -2393,6 +2512,7 @@ def _notify_boot_success(cli, preset, successes, notify, task_id=None):
         # 存失败只记日志，不拖垮通知。
         _password = notify.get("root_password") or preset.get("root_password")
         if _password:
+            _all_saved = True
             for _inst in instances:
                 try:
                     save_credential(
@@ -2401,8 +2521,16 @@ def _notify_boot_success(cli, preset, successes, notify, task_id=None):
                         instance_name=_inst.get("name"),
                         ssh_port=_effective_ssh_port(preset))
                 except Exception as exc:  # noqa: BLE001 - 存失败不拖垮通知
+                    _all_saved = False
                     logger.warning("实例 %s 的 root 密码保存失败：%s",
                                    _inst.get("name") or "?", exc)
+            if _all_saved:
+                # Per-instance credentials saved: the pending entry the
+                # spec referenced is no longer needed. 密码已按实例存
+                # 好，待取回条目可以删了（P0-10）。
+                ref = notify.get("credential_ref")
+                if ref:
+                    delete_pending_credential(ref)
         shape = preset.get("shape") or ""
         ocpus = preset.get("ocpus")
         memory_gb = preset.get("memory_gb")
@@ -2463,16 +2591,37 @@ def _notify_boot_success(cli, preset, successes, notify, task_id=None):
 
 
 def _resume_notify(spec):
-    """恢复用的 notify 字典：规格里存的字段 + 现读的 token。"""
-    notify = dict(spec.get("notify") or {})
+    """恢复用的 notify 字典：规格里存的字段 + 现读的 token。
+
+    root 密码从凭据引用现取（task_store.resolve_grab_spec_credentials）；
+    取不回时不带密码（通知与 DD 会走凭据库兜底），并记 warning——
+    恢复重跑的入口（_relaunch_grab）会在取不回时直接拒绝拉起。
+    """
+    try:
+        _params, notify = task_store.resolve_grab_spec_credentials(spec)
+    except ValueError as exc:
+        logger.warning("恢复抢机：取回 root 密码失败：%s", exc)
+        notify = dict(spec.get("notify") or {})
     notify["token"] = bot_config.TELEGRAM_BOT_TOKEN
     return notify
 
 
 def _relaunch_grab(record, spec):
-    """按规格重新拉起一个抢机线程（启动恢复用）。"""
+    """按规格重新拉起一个抢机线程（启动恢复用）。
+
+    P0-10：拉起前先把规格里的密码占位符换回真密码（凭据库现取）；
+    取不回时任务直接标失败，绝不拿占位符 / 无密码去建机。
+    """
     task_id = record["id"]
-    params = spec["params"]
+    try:
+        params, notify = task_store.resolve_grab_spec_credentials(spec)
+    except ValueError as exc:
+        logger.warning("恢复抢机 %s：%s", task_id, exc)
+        if TASKS.attach(task_id):
+            TASKS.update(task_id, status="failed",
+                         detail=f"重启后恢复抢机失败：{exc}")
+        return
+    notify["token"] = bot_config.TELEGRAM_BOT_TOKEN
     preset = dict(params)
     try:
         cli = OCIClient(profile=spec.get("profile") or "DEFAULT",
@@ -2492,7 +2641,7 @@ def _relaunch_grab(record, spec):
     thread = threading.Thread(
         target=_run_grabber_thread,
         args=(task_id, cli, spec.get("compartment_id"), preset,
-              _resume_notify(spec)),
+              notify),
         kwargs={"resume_spec": spec},
         daemon=True)
     thread.start()
@@ -2559,6 +2708,12 @@ def resume_interrupted_grabs():
     if not path:
         TASKS.recover()
         return
+    # P0-10：先把 tasks.json 里残留明文密码的 grab_spec 迁移成凭据
+    # 引用格式；迁移失败不阻塞恢复（未迁移的规格恢复时仍兼容旧格式）。
+    try:
+        task_store.migrate_stored_grab_specs(path)
+    except Exception as exc:  # noqa: BLE001 - 迁移失败不阻塞恢复
+        logger.warning("grab_spec 明文迁移失败：%s", exc)
     records = task_store.load_records(path)
     resumable = []
     for record in records:
@@ -8286,6 +8441,9 @@ async def _handle_confirm_inner(action, idx, update, context,
       - upgrade：升级客户端（idx 无用，传 0；签出钉死的已发布 tag +
         pip --require-hashes 装 lockfile + 重启两个服务；
         不是 git 仓库时提示手动升级）。
+      - resetadminpw：重置面板管理员密码（/raninfo；目标是管理员帐号，
+        idx 传 0；写盘 → TG 通知（不含密码）→ 通知成功后才重启面板，
+        见 handlers_menu.execute_reset_admin_password）。
       - delipv6：删除 IPv6（idx 是 user_data["ipv6_entries"] 的下标）。
       - delpubip：删除保留 IP（idx 是 user_data["ip_reserved"] 的下标）。
       - userdesc：改用户描述（新描述在 user_data["pending_user_desc"]，
@@ -8353,6 +8511,13 @@ async def _handle_confirm_inner(action, idx, update, context,
         if not ok:
             await _reply(update, context, f"❌ {error}")
             return True
+    if action == "resetadminpw":
+        # P0-11（v2.43.2）：/raninfo 重置面板管理员密码——nonce 前置门
+        # 已校验并单次消费；执行走 handlers_menu（lazy import，避免
+        # 循环导入）：写盘 → TG 通知（不含密码）→ 通知成功后才重启面板。
+        from tgbot import handlers_menu
+        await handlers_menu.execute_reset_admin_password(update, context)
+        return True
     if action == "changeip":
         inst = resolve_instance(context, idx)
         if inst is None:

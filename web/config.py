@@ -4,8 +4,10 @@
 配置区在文件顶端，方便修改。真实 OCID / 密码一律不写进代码：
   - 管理员密码哈希从环境变量 MBOT_WEB_PASSWORD_HASH 读
     （用 `python3 -m web.auth` 生成；未设置时面板拒绝启动）。
-  - 会话密钥从环境变量 MBOT_WEB_SECRET 读；未设置时启动时随机生成
-    （重启后旧会话全部失效，生产部署请固定这个值）。
+  - 会话密钥从环境变量 MBOT_WEB_SECRET 读；未设置时启动时生成一个
+    随机强密钥并写进 env 文件（只生成一次、以后复用，重启后会话不
+    再失效；v2.43.3）。env 文件不存在或写不进时回落到启动时随机生
+    成（重启后旧会话全部失效，生产部署请固定这个值）。
   - OCI 的 profile / region / compartment 在下面 PROFILES 里配，
     真实 OCID 用占位符，部署时改成真实值。
 
@@ -20,6 +22,7 @@
 import os
 import secrets
 import sys
+import tempfile
 import warnings
 
 # 统一配置文件（家目录下的 M_bot_config.conf，纯文本；root 安装时在 /root）：启动时先
@@ -44,14 +47,6 @@ except Exception:  # noqa: BLE001 - 配置加载失败时面板仍可用环境�
 HOST = "127.0.0.1"
 PORT = 9527
 
-# Session key: read from an env var; when unset, a random one is generated at startup with a warning. 会话密钥：从环境变量读；未设置时启动时随机生成并警告。
-SESSION_SECRET = os.environ.get("MBOT_WEB_SECRET", "")
-if not SESSION_SECRET:
-    SESSION_SECRET = secrets.token_hex(32)
-    warnings.warn(
-        "未设置环境变量 MBOT_WEB_SECRET，会话密钥为随机值，"
-        "重启面板后所有已登录会话失效。生产部署请固定该值。")
-
 # Admin username: read from an env var, default admin. 管理员用户名：从环境变量读，默认 admin。
 ADMIN_USERNAME = os.environ.get("MBOT_WEB_USER", "admin")
 # Admin password hash: read from an env var; empty by default = unset. 管理员密码哈希：从环境变量读，默认空 = 未设置。
@@ -66,14 +61,14 @@ LOCKOUT_BASE_MINUTES = 1
 # Lockout duration cap (minutes, 30 minutes max). 锁定时长上限（分钟，30 分钟封顶）。
 LOCKOUT_MAX_MINUTES = 30
 
-# CSRF 严格模式开关（L7，2026-11-30 第五份审计）：默认关闭——
-# 无 Origin/Referer 的 /api/* 写请求只记告警日志、仍放行
-# （curl / API 客户端 / 单元测试都不带 Origin，直接拦截会误伤）；
-# 设 MBOT_CSRF_REQUIRE_ORIGIN=1 后，无 Origin/Referer 的写请求
-# 直接 403。Telegram Bot 回调不走浏览器、不调面板 /api/* 写接口，
-# 不受此开关影响。确认环境里没有非浏览器调用后再开。
+# CSRF 严格模式开关（L7，2026-11-30 第五份审计；P1-14 默认开启）：
+# 默认开启——无 Origin/Referer 的 /api/* 写请求直接 403（见
+# web/app.py _csrf_check）；只有显式设 MBOT_CSRF_REQUIRE_ORIGIN=0
+# 才回到旧行为（无 Origin/Referer 只记告警日志、仍放行），供确认有
+# 非浏览器调用（curl / API 客户端）的环境临时关闭。Telegram Bot
+# 回调不走浏览器、不调面板 /api/* 写接口，不受此开关影响。
 CSRF_REQUIRE_ORIGIN = os.environ.get(
-    "MBOT_CSRF_REQUIRE_ORIGIN", "") == "1"
+    "MBOT_CSRF_REQUIRE_ORIGIN", "1") != "0"
 
 # Login captcha switch: off by default, login flow unchanged. 登录图形验证码开关：默认关闭，登录流程不变。
 # To enable: set env var MBOT_CAPTCHA_ENABLED=1; the login page shows a captcha, and POST /api/auth/login needs captchaId + captchaAnswer. 开启：设环境变量 MBOT_CAPTCHA_ENABLED=1，登录页显示图形验证码，POST /api/auth/login 需带 captchaId + captchaAnswer。
@@ -146,6 +141,101 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # 不取代这个文件。
 ENV_FILE = os.environ.get(
     "MBOT_WEB_ENV_FILE", os.path.join(PROJECT_ROOT, ".rbot-clone.env"))
+
+
+def _read_secret_from_env_file():
+    """从 env 文件读 MBOT_WEB_SECRET 的非空值；没有/读不到返回 ""。
+
+    env 文件里有值、但进程环境变量里没有时（比如不用 systemd 直接
+    跑），用文件里的值——它是已持久化的稳定密钥。
+    """
+    try:
+        with open(ENV_FILE, encoding="utf-8") as handle:
+            lines = handle.readlines()
+    except OSError:
+        return ""
+    for raw in lines:
+        line = raw.strip()
+        if not line.startswith("MBOT_WEB_SECRET="):
+            continue
+        value = line.split("=", 1)[1].strip().strip("\"'")
+        if value:
+            return value
+    return ""
+
+
+def _persist_session_secret(secret):
+    """把 MBOT_WEB_SECRET 写进 env 文件（v2.43.3，启动时自动补齐）。
+
+    只在未设时生成一次、以后复用：文件里已有非空值时返回 False（不
+    覆盖）；只有空值行时替换它；没有该行时追加一行；文件不存在时不
+    新建、返回 False（调用方回落到内存随机密钥 + 原警告）。写操作是
+    原子的（先写临时文件再替换），写完权限 600。成功返回 True，失败
+    返回 False（不抛异常、不影响面板启动）。
+    """
+    try:
+        if not os.path.exists(ENV_FILE):
+            return False
+        with open(ENV_FILE, encoding="utf-8") as handle:
+            lines = handle.readlines()
+    except OSError:
+        return False
+    new_line = f"MBOT_WEB_SECRET={secret}\n"
+    found = False
+    output = []
+    for line in lines:
+        if line.startswith("MBOT_WEB_SECRET="):
+            value = line.split("=", 1)[1].strip().strip("\"'")
+            if value:
+                return False
+            if found:
+                continue
+            output.append(new_line)
+            found = True
+        else:
+            output.append(line)
+    if not found:
+        output.append(new_line)
+    parent = os.path.dirname(ENV_FILE)
+    try:
+        fd, tmp_path = tempfile.mkstemp(dir=parent or ".",
+                                        prefix=".mbot-env-")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.writelines(output)
+            os.replace(tmp_path, ENV_FILE)
+        except BaseException:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+            raise
+        os.chmod(ENV_FILE, 0o600)
+    except OSError:
+        return False
+    return True
+
+
+# Session key: read from an env var; when unset, fall back to the value
+# already persisted in the env file, else generate a random one at
+# startup and persist it (v2.43.3: generated once, reused afterwards,
+# sessions survive restarts). When the env file is missing or not
+# writable, fall back to an in-memory random key with a warning.
+# 会话密钥：先读环境变量；没有时读 env 文件里已持久化的值；都没有时
+# 启动时生成一个随机强密钥并写进 env 文件（v2.43.3：只生成一次、以
+# 后复用，重启后会话不再失效）。env 文件不存在或写不进时回落到内存
+# 随机密钥并警告。
+SESSION_SECRET = os.environ.get("MBOT_WEB_SECRET", "")
+if not SESSION_SECRET:
+    SESSION_SECRET = _read_secret_from_env_file()
+if not SESSION_SECRET:
+    SESSION_SECRET = secrets.token_hex(32)
+    if _persist_session_secret(SESSION_SECRET):
+        warnings.warn(
+            "未设置环境变量 MBOT_WEB_SECRET，已生成随机密钥并写入 env "
+            "文件；本次重启前登录的会话会失效一次，之后重启不再失效。")
+    else:
+        warnings.warn(
+            "未设置环境变量 MBOT_WEB_SECRET，会话密钥为随机值，"
+            "重启面板后所有已登录会话失效。生产部署请固定该值。")
 
 # Grabber-plan scheduler switch: set MBOT_ENABLE_PLAN_SCHEDULER=1 to start APScheduler when the panel starts (runs grabber plans from grabber_plans.json on schedule). 抢机计划调度器开关：设 MBOT_ENABLE_PLAN_SCHEDULER=1 才在面板启动时启动 APScheduler（按 grabber_plans.json 里的计划定时抢机）。
 # Off by default (tests and deploys without scheduled grabbing are unaffected). 默认关闭（测试与不需要定时抢机的部署不受影响）。

@@ -447,6 +447,27 @@ STRINGS = {
     "boot.label_ssh_key": {"zh": "公钥", "en": "SSH key"},
     "boot.label_root": {"zh": "root登录", "en": "Root login"},
     "boot.label_pubip": {"zh": "公网IP", "en": "Public IP"},
+    "boot.pubip_ephemeral": {"zh": "临时 IP", "en": "Ephemeral IP"},
+    "boot.pubip_reserved": {"zh": "已有保留 IP", "en": "Existing reserved IP"},
+    "boot.pubip_new": {"zh": "新建保留 IP", "en": "New reserved IP"},
+    "boot.pubip_mode_ephemeral": {"zh": "临时 IP（自动分配）",
+                                  "en": "Ephemeral IP (auto-assigned)"},
+    "boot.pubip_mode_reserved": {"zh": "保留 IP {ip}",
+                                 "en": "Reserved IP {ip}"},
+    "boot.pubip_mode_new": {"zh": "新建保留 IP",
+                            "en": "Create a new reserved IP"},
+    "boot.resip_pick": {"zh": "选一个保留 IP（{region}）：",
+                        "en": "Pick a reserved IP ({region}):"},
+    "boot.resip_none": {"zh": "该账号/区域没有未绑定的保留 IP，"
+                        "请选“新建保留 IP”或“临时 IP”。",
+                        "en": "No unbound reserved IP in this "
+                        "account / region; pick “New reserved IP” "
+                        "or “Ephemeral IP” instead."},
+    "boot.resip_gone": {"zh": "这个保留 IP 已不在列表里（刚被占用或删除），"
+                        "请重新打开选择器再选一个。",
+                        "en": "That reserved IP is no longer in the "
+                        "list (just taken or deleted); reopen the "
+                        "picker and choose another."},
     "boot.label_ipv6": {"zh": "IPv6", "en": "IPv6"},
     "boot.label_script": {"zh": "开机脚本", "en": "Startup script"},
     "boot.label_ssh_port": {"zh": "SSH 端口", "en": "SSH port"},
@@ -463,6 +484,13 @@ STRINGS = {
                             "en": "Hardening: install VPS hardening script"},
     "boot.sec_summary_off": {"zh": "安全加固：不安装（只跑初始化脚本）",
                              "en": "Hardening: skip (only init script runs)"},
+    "boot.label_dpl": {"zh": "DD 后关密码登录", "en": "Password login after DD"},
+    "boot.dpl_on": {"zh": "关密码（只留密钥）", "en": "Off (keys only)"},
+    "boot.dpl_off": {"zh": "保留密码登录", "en": "Keep password login"},
+    "boot.dpl_summary_on": {"zh": "DD 后密码登录：关闭（只留 SSH 密钥；未补回公钥时为防锁死自动保留）",
+                            "en": "Password login after DD: off (SSH keys only; kept automatically if no key was re-added, to avoid lockout)"},
+    "boot.dpl_summary_off": {"zh": "DD 后密码登录：保留开启",
+                             "en": "Password login after DD: kept on"},
     "boot.dd_summary": {"zh": "DD重装：开（Debian13，SSH {port}，装完跑初始化脚本）",
                         "en": "DD reinstall: on (Debian13, SSH {port}, "
                               "then run init script)"},

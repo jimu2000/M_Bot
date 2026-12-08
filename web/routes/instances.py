@@ -17,17 +17,21 @@
   - POST /api/instances/batch：批量开机/关机/重启/删除
     （body {action, instance_ids, confirm}，删除必须 confirm=true）。
   - POST /api/instances/{id}/start|stop|restart。
-  - POST /api/instances/{id}/terminate：body 必须含 confirm=true，
-    终止时默认永久删除引导卷（terminate_instance 的默认值，不要改）；
-    传 preserve_boot_volume=true 时保留引导卷（前端“删除（保留启动
-    盘）”用，引导卷会占用 200GB 免费额度，之后可在启动盘页面删除）。
+  - POST /api/instances/{id}/terminate：body 必须含 confirm=true 且
+    confirm_name 等于实例当前显示名（与重装同款，防误点），另要求
+    10 分钟内重新认证过（require_recent_auth）；终止时默认永久删除
+    引导卷（terminate_instance 的默认值，不要改）；传
+    preserve_boot_volume=true 时保留引导卷（前端“删除（保留启动盘）”
+    用，引导卷会占用 200GB 免费额度，之后可在启动盘页面删除）。
   - POST /api/instances/{id}/rename：body {name}，更改实例显示名。
   - POST /api/instances/{id}/reinstall：body 必须含 confirm=true 且
-    confirm_name 等于实例当前显示名（防误点）；重装清空系统盘，
-    实例 OCID 与 IP 保留不变。
+    confirm_name 等于实例当前显示名（防误点），另要求 10 分钟内重新
+    认证过（require_recent_auth）；重装清空系统盘，实例 OCID 与 IP
+    保留不变。
   - POST /api/instances/{id}/change-ip：换公网 IP（body 须含
-    confirm=true；先删旧临时 IP 再绑新保留 IP，见 change_public_ip；
-    返回 {old_ip, new_ip}）。
+    confirm=true，另要求 10 分钟内重新认证过；先建新保留 IP，旧 IP
+    是保留 IP 时先解绑、绑上新 IP 后再删旧对象，见 change_public_ip；
+    返回 {old_ip, new_ip, old_ip_released, task_id}）。
   - POST /api/instances/{id}/ipv6：给主 VNIC 附加一个 IPv6，返回新地址。
   - DELETE /api/instances/{id}/ipv6：删除该实例主 VNIC 的全部 IPv6；
     无 IPv6 时返回 ok + 提示，不报错。
@@ -154,6 +158,7 @@ from web.deps import (
     error_response,
     get_current_user,
     oci_error_response,
+    require_recent_auth,
     resolve_profile,
 )
 from web.tasks import TASKS, start_bootswap_task
@@ -255,9 +260,11 @@ class TerminateBody(BaseModel):
 
     preserve_boot_volume 默认 False（永久删除引导卷，保持原有行为）；
     传 True 时保留引导卷（前端“删除（保留启动盘）”用）。
+    confirm_name 必须等于实例当前显示名（与重装同款，防误点）。
     """
 
     confirm: bool = False
+    confirm_name: str = ""
     preserve_boot_volume: bool = False
 
 
@@ -797,7 +804,8 @@ def reinstall(instance_id: str,
               body: ReinstallBody,
               profile: str = Query(default=None),
               region: str = Query(default=None),
-              username: str = Depends(get_current_user)):
+              username: str = Depends(get_current_user),
+              _reauth: str = Depends(require_recent_auth)):
     """重装系统：必须 confirm=true 且 confirm_name 等于实例当前显示名。
 
     重装会清空系统盘数据，实例 OCID 与 IP 保留不变；
@@ -836,18 +844,28 @@ def terminate(instance_id: str,
               body: TerminateBody,
               profile: str = Query(default=None),
               region: str = Query(default=None),
-              username: str = Depends(get_current_user)):
-    """终止实例（必须 confirm=true；默认永久删除引导卷，不留着扣钱）。
+              username: str = Depends(get_current_user),
+              _reauth: str = Depends(require_recent_auth)):
+    """终止实例（必须 confirm=true 且 confirm_name 等于实例当前显示名，
+    与重装同款确认；另要求 10 分钟内重新认证过）。
 
-    preserve_boot_volume=true 时保留引导卷（前端“删除（保留启动盘）”
-    用）：引导卷会变成孤儿盘，占用 200GB 免费额度，之后可在启动盘
-    页面删除。
+    默认永久删除引导卷，不留着扣钱；preserve_boot_volume=true 时
+    保留引导卷（前端“删除（保留启动盘）”用）：引导卷会变成孤儿盘，
+    占用 200GB 免费额度，之后可在启动盘页面删除。
     """
     if not body.confirm:
         return error_response("终止实例需要确认：请求体须含 confirm=true",
                               status_code=400)
     try:
         cli, _compartment_id = resolve_profile(profile, region)
+        current = get_instance(cli, instance_id)
+        detail = (current.get("data") if isinstance(current, dict)
+                  and "data" in current else current) or {}
+        current_name = detail.get("display-name")
+        if body.confirm_name != current_name:
+            return error_response(
+                "确认名与实例当前名不符，请完整输入实例名再确认",
+                status_code=400)
         # Default preserve_boot_volume=False: terminating permanently deletes the boot volume. 默认 preserve_boot_volume=False：终止时永久删除引导卷。
         terminate_instance(cli, instance_id,
                            preserve_boot_volume=body.preserve_boot_volume)
@@ -871,15 +889,19 @@ def change_ip(instance_id: str,
               body: ChangeIpBody,
               profile: str = Query(default=None),
               region: str = Query(default=None),
-              username: str = Depends(get_current_user)):
-    """换公网 IP（必须 confirm=true；旧 IP 立即释放，无法找回）。
+              username: str = Depends(get_current_user),
+              _reauth: str = Depends(require_recent_auth)):
+    """换公网 IP（必须 confirm=true；另要求 10 分钟内重新认证过）。
 
-    复用 oci/network.py 的 change_public_ip：每轮先删已绑的旧公网 IP
-    （保留 IP 与临时 IP 都查）再创建并绑定新保留 IP（OCI 拒绝给已绑
-    公网 IP 的内网 IP 再绑一个，409）。prefix 给了就按目标网段重试撞段
+    复用 oci/network.py 的 change_public_ip：先建新保留 IP，旧 IP
+    是保留 IP 时先解绑回池、绑上新 IP 成功后再删旧对象（绑失败可
+    绑回旧 IP），是临时 IP 时只能先删再绑（OCI 不提供临时 IP 解绑）。
+    删旧 IP 之前先把旧 IP 的 OCID/地址写进持久任务记录（tasks.json，
+    见本路由建的 change-ip 任务）。prefix 给了就按目标网段重试撞段
     （最多 max_retries 次总尝试）；耗尽未命中也不报错，返回最后一次的
-    新 IP（matched=False）。返回 {old_ip, new_ip, attempts, matched,
-    prefix}；换 IP 后指向旧 IP 的 DNS/反代需同步更新。
+    新 IP（matched=False）；old_ip_released 只在旧 IP 对象确实已被
+    删掉时才为 True。返回 {old_ip, new_ip, attempts, matched, prefix,
+    old_ip_released, task_id}；换 IP 后指向旧 IP 的 DNS/反代需同步更新。
     """
     if not body.confirm:
         return error_response("换 IP 需要确认：请求体须含 confirm=true",
@@ -891,11 +913,25 @@ def change_ip(instance_id: str,
             ip_matches_prefix("0.0.0.0", prefix)
         except ValueError as exc:
             return error_response(str(exc), status_code=400)
+    # 持久任务记录：删旧 IP 之前，旧 IP 的 OCID/地址先写进这条任务
+    # 的日志（tasks.json，任务页可见），供失败回查与手动恢复。
+    task_id = TASKS.create(
+        "change-ip", detail=f"实例 {instance_id} 换公网 IP",
+        label=f"换 IP · {instance_id}")
+    TASKS.set_status(task_id, "running")
+
+    def _record_old_ip(info):
+        TASKS.append_log(
+            task_id,
+            f"换 IP 前旧公网 IP：{info.get('ip_address')}（OCID："
+            f"{info.get('public_ip_id')}，{info.get('lifetime')}），"
+            "删前已记录")
+
     try:
         cli, compartment_id = resolve_profile(profile, region)
         old_ip = _safe_public_ip(cli, instance_id)
         # 默认值不传参（保持旧调用形状）；给了 prefix / 改了次数才传。
-        change_kwargs = {}
+        change_kwargs = {"on_old_ip_record": _record_old_ip}
         if prefix:
             change_kwargs["prefix"] = prefix
         if body.max_retries != 10:
@@ -903,20 +939,42 @@ def change_ip(instance_id: str,
         result = change_public_ip(cli, compartment_id, instance_id,
                                   **change_kwargs)
     except ValueError as exc:
+        TASKS.set_status(task_id, "failed")
+        TASKS.append_log(task_id, f"换 IP 失败：{exc}")
         return error_response(str(exc), status_code=400)
     except OCIError as exc:
+        TASKS.set_status(task_id, "failed")
+        TASKS.append_log(task_id, f"换 IP 失败：{exc}")
         return oci_error_response(exc)
+    except RuntimeError as exc:
+        TASKS.set_status(task_id, "failed")
+        TASKS.append_log(task_id, f"换 IP 失败：{exc}")
+        return error_response(str(exc), status_code=502)
     if isinstance(result, dict):
         new_ip = result.get("new_ip")
         attempts = result.get("attempts", 1)
         matched = result.get("matched", True)
+        old_ip_released = bool(result.get("old_ip_released"))
+        old_ip_note = result.get("old_ip_released_note") or ""
     else:  # 旧版/假实现返回字符串时兼容。
         new_ip, attempts, matched = result, 1, True
+        old_ip_released, old_ip_note = False, ""
+    TASKS.append_log(
+        task_id,
+        f"换 IP 完成：{old_ip} -> {new_ip}（{attempts} 次尝试，"
+        f"命中目标网段：{matched}；旧 IP 已释放：{old_ip_released}"
+        + (f"；{old_ip_note}" if old_ip_note else ""))
+    TASKS.set_status(task_id, "done")
+    TASKS.set_result(task_id, {"instance_id": instance_id,
+                               "old_ip": old_ip, "new_ip": new_ip,
+                               "attempts": attempts, "matched": matched,
+                               "old_ip_released": old_ip_released})
     clear_instance_list_cache(profile or config.DEFAULT_PROFILE)
     return {"ok": True, "instance_id": instance_id,
             "old_ip": old_ip, "new_ip": new_ip,
             "attempts": attempts, "matched": matched,
-            "prefix": prefix}
+            "prefix": prefix, "old_ip_released": old_ip_released,
+            "task_id": task_id}
 
 
 @router.get("/api/ip-ranges")

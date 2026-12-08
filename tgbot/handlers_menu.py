@@ -6,7 +6,7 @@
     已配且模块支持时列实例；各云模块目前都是 stub，列表接口待实现）
   - /oci：上传 OCI 配置（或 Azure 配置）文件
   - /clearlock：清除面板登录失败锁定（重启面板服务）
-  - /raninfo：重置面板管理员密码（随机新密码只发一次）
+  - /raninfo：重置面板管理员密码（二次确认后重置，新密码不进 Telegram，到服务器密码文件取回）
   - /me：我的信息（TG 身份 / 面板版本 / OCI 账号与实例数）
   - /admin：管理员菜单（面板状态 / 重启服务 / 版本）
 
@@ -23,9 +23,9 @@ getflash /qb /qs（闪电付费、客服专线）。/lang 在 v2.01 启用
   - 全部 handler 都加 @require_allowed，只允许白名单用户。
   - /oci 只接受 config 文本；私钥文件（key_file 指向的 .pem）绝不经过
     Telegram，用户自行 scp 到服务器对应路径。
-  - /raninfo 生成的新密码只在回复里出现一次；哈希用 web.auth 的
-    pbkdf2_sha256（与面板 verify_password 配套），明文只写进
-    ADMIN_PASSWORD_FILE（600 权限）。
+  - /raninfo 生成的新密码绝不发进 Telegram 聊天（P0-11，v2.43.2）：
+    只写进服务器上的密码文件（600 权限），管理员 SSH 上去取回；
+    文件 24 小时后过期自动删，取回后点“已取回”立即删（阅后即焚）。
   - 本文件不含真实 Token / 密码 / OCID / IP。
 """
 
@@ -44,6 +44,7 @@ from clouds import (AWSProvider, AzureProvider, DOProvider, GCPProvider,
 from oci.instance import list_instances
 from tgbot import config as bot_config
 from tgbot import menu_tracker
+from tgbot.confirm import build_confirm_callback, register_pending_confirm
 from tgbot.client_ops import (BOT_SERVICE, WEB_SERVICE, restart_service,
                               service_status)
 from tgbot.config import update_env_file_vars
@@ -69,6 +70,16 @@ ADMIN_PASSWORD_FILE = os.environ.get(
     os.path.join(PROJECT_ROOT, ".rbot-clone-admin-password"))
 # Length of the new password /raninfo generates (letters + digits, meeting the panel password strength requirement). /raninfo 生成的新密码长度（字母+数字，满足面板密码强度要求）。
 RANINFO_PASSWORD_LENGTH = 20
+# Admin password file TTL (seconds): an unretrieved password file
+# expires 24h after the reset and is deleted (burn-after-reading
+# backstop; the durable enforcement points are the next /raninfo and
+# the "retrieved" button, since job-queue timers don't survive a bot
+# restart). 密码文件有效期（秒）：重置后 24 小时未取回即过期删除。
+ADMIN_PASSWORD_FILE_TTL_SECONDS = 24 * 3600
+# Confirm action name for the /raninfo reset (see
+# tgbot/confirm.py NONCE_REQUIRED_ACTIONS). /raninfo 重置的确认
+# action 名（见 tgbot/confirm.py 的 NONCE_REQUIRED_ACTIONS）。
+RESET_ADMIN_PASSWORD_ACTION = "resetadminpw"
 # =====================================================
 
 # ---------------- 命令菜单 ----------------
@@ -563,16 +574,18 @@ def generate_admin_password(length=RANINFO_PASSWORD_LENGTH):
 
 
 def reset_admin_password(env_file=None, password_file=None):
-    """重置面板管理员密码，返回新密码明文。
+    """重置面板管理员密码：写哈希 + 写密码文件，不重启、不返回明文。
 
-    步骤：
+    步骤（P0-11，v2.43.2）：
       1. 生成 20 位随机密码；
       2. 用 web.auth.hash_password 算哈希（pbkdf2_sha256，600000 次，
          与面板 verify_password 配套），写进 env 文件的
          MBOT_WEB_PASSWORD_HASH（复用 web/routes/auth.py 的原子写）；
-      3. 明文写进密码文件（原子写，600 权限）；
-      4. 重启面板服务生效。
-    调用方只把返回的明文发给白名单用户一次，不要记日志。
+      3. 明文只写进密码文件（原子写，600 权限），绝不返回给调用方、
+         绝不发进 Telegram 聊天——管理员 SSH 上服务器取回。
+    返回 {"password_file": 密码文件路径, "admin_username": 管理员帐号}。
+    不重启服务：重启由确认回调在“写盘成功 + 通知成功”后才做
+    （见 execute_reset_admin_password）；写盘失败抛 OSError。
     """
     # Deferred import: web.routes.auth depends on FastAPI and other web deps, which the bot may not need at startup; import only when actually resetting. 延迟 import：web.routes.auth 依赖 fastapi 等 Web 依赖，机器人启动时不一定需要；真正重置时再 import。
     from web.auth import hash_password
@@ -595,28 +608,223 @@ def reset_admin_password(env_file=None, password_file=None):
             os.unlink(tmp_path)
         raise
     os.chmod(path, 0o600)
-    restart_service(WEB_SERVICE)
-    return new_password
+    return {"password_file": path,
+            "admin_username": web_config.ADMIN_USERNAME}
+
+
+def admin_password_file_expired(password_file=None, ttl_seconds=None):
+    """密码文件是否已过期（不存在即视为过期）。
+
+    按文件 mtime 算：超过 TTL 未取回即过期。调用方用
+    prune_expired_admin_password_file 删掉过期文件。
+    """
+    path = password_file or ADMIN_PASSWORD_FILE
+    ttl = (ADMIN_PASSWORD_FILE_TTL_SECONDS if ttl_seconds is None
+           else ttl_seconds)
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        return True
+    return (time.time() - mtime) > ttl
+
+
+def prune_expired_admin_password_file(password_file=None, ttl_seconds=None):
+    """过期则删除密码文件，返回是否删了（不存在/未过期返回 False）。"""
+    path = password_file or ADMIN_PASSWORD_FILE
+    if not admin_password_file_expired(path, ttl_seconds):
+        return False
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        logger.warning("过期密码文件删除失败：%s：%s", path, exc)
+        return False
+    logger.info("raninfo 密码文件已过期自动删除")
+    return True
+
+
+def discard_admin_password_file(password_file=None):
+    """删除密码文件（管理员点“已取回”时调用，阅后即焚）。
+
+    返回文件是否存在过（已删返回 True，不存在返回 False）。
+    """
+    path = password_file or ADMIN_PASSWORD_FILE
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        logger.warning("密码文件删除失败：%s：%s", path, exc)
+        return False
+    logger.info("raninfo 密码文件已取回删除")
+    return True
+
+
+def read_admin_password_once(password_file=None):
+    """阅后即焚读密码文件：读出后立即删除，返回密码明文。
+
+    供服务器端取回用（SSH 上服务器跑一次即删）。文件不存在或
+    已过期返回 None（过期文件一并删除）。调用方拿到明文后自行
+    负责用完即丢，绝不记日志、不发进聊天。
+    """
+    path = password_file or ADMIN_PASSWORD_FILE
+    if admin_password_file_expired(path):
+        prune_expired_admin_password_file(path)
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            password = f.read().strip()
+    except OSError:
+        return None
+    discard_admin_password_file(path)
+    return password or None
+
+
+async def _expire_admin_password_file_job(context):
+    """定时任务：密码文件到期后删除（job_queue 的 run_once 回调）。
+
+    只删“还是这次重置写的那份文件”（按 mtime 与 job 里记的
+    created_at 比对，容差 5 秒）：期间若又重置过，文件是新写的那份，
+    这次任务不删，等新那份自己的定时任务处理。bot 重启会丢定时
+    任务，兜底是下次 /raninfo 时的 prune（见 raninfo_command）。
+    """
+    job = getattr(context, "job", None)
+    data = (job.data or {}) if job is not None else {}
+    path = data.get("password_file") if isinstance(data, dict) else None
+    created_at = data.get("created_at") if isinstance(data, dict) else None
+    if not path:
+        return
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        return
+    if isinstance(created_at, (int, float)) and abs(mtime - created_at) > 5:
+        return
+    try:
+        os.unlink(path)
+        logger.info("raninfo 密码文件已过期自动删除")
+    except OSError as exc:
+        logger.warning("过期密码文件删除失败：%s：%s", path, exc)
 
 
 @require_allowed
 async def raninfo_command(update: Update,
                           context: ContextTypes.DEFAULT_TYPE):
-    """处理 /raninfo：重置面板管理员密码，新密码只发一次。"""
-    await _reply(update, context, "正在重置面板管理员密码…")
-    try:
-        new_password = await run_sync(reset_admin_password)
-    except (OSError, RuntimeError) as exc:
-        await _reply(update, context, f"❌ 重置失败：{exc}")
-        return
+    """处理 /raninfo：先二次确认，再重置面板管理员密码。
+
+    P0-11（v2.43.2）：点一次不再直接重置——先出确认键盘（nonce
+    二次确认，见 tgbot/confirm.py），确认后才执行；新密码绝不发进
+    Telegram 聊天，改写服务器上的密码文件，管理员 SSH 上去取回。
+    进来时先清掉上次残留的过期密码文件。
+    """
+    prune_expired_admin_password_file()
+    target = web_config.ADMIN_USERNAME or "admin"
+    register_pending_confirm(context, RESET_ADMIN_PASSWORD_ACTION, "0",
+                             target)
     await _reply(
         update, context,
-        "✅ 面板管理员密码已重置，面板服务已重启。\n\n"
-        f"帐号：{web_config.ADMIN_USERNAME}\n"
-        "密码：\n"
-        f"```\n{new_password}\n```\n\n"
-        "⚠️ 请立即保存，新密码只显示这一次。",
-        parse_mode="Markdown")
+        "⚠️ 确定要重置面板管理员密码吗？\n\n"
+        "重置后所有已登录的面板会话都会失效，须用新密码重新登录。\n"
+        "新密码不会发到 Telegram：重置后请 SSH 上服务器，"
+        "用 cat 查看密码文件取回。\n"
+        "密码文件 24 小时后过期自动删除，取回后请点“已取回”"
+        "立即删除。",
+        reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton(
+                "✅ 确认重置",
+                callback_data=build_confirm_callback(
+                    RESET_ADMIN_PASSWORD_ACTION, "0", target))],
+            [InlineKeyboardButton("❌ 取消", callback_data="x")]]))
+
+
+async def execute_reset_admin_password(update, context):
+    """确认回调里执行重置（由 handlers_extra.handle_confirm 转发）。
+
+    顺序（P0-11）：
+      1. 写盘：哈希进 env 文件 + 明文进密码文件（600）；
+      2. TG 通知：只告诉管理员去服务器文件取回，绝不含密码——
+         通知发送失败时不重启服务、明确报错（密码文件仍在，可
+         SSH 取回后手动重启）；
+      3. 重启面板服务：通知成功后才做；重启失败同样明确报错。
+    nonce 已由 handle_confirm 的前置门校验并单次消费，这里不再验。
+    """
+    try:
+        info = await run_sync(reset_admin_password)
+    except (OSError, RuntimeError) as exc:
+        await _reply(update, context,
+                     f"❌ 重置失败：{exc}\n旧密码仍可用，未重启服务。")
+        return
+    path = info["password_file"]
+    # Best-effort TTL sweep: delete the file 24h later if it is still
+    # the same file (mtime check inside the job guards against a newer
+    # reset). 顺手挂一个 24 小时后删文件的定时任务（job 里按 mtime
+    # 认还是不是这次写的那份；bot 重启会丢定时任务，兜底是下次
+    # /raninfo 的 prune）。
+    job_queue = getattr(context, "job_queue", None)
+    if job_queue is not None:
+        try:
+            job_queue.run_once(
+                _expire_admin_password_file_job,
+                when=ADMIN_PASSWORD_FILE_TTL_SECONDS,
+                data={"password_file": path, "created_at": time.time()},
+                name="raninfo-expire-password-file")
+        except Exception as exc:  # noqa: BLE001 - 定时任务挂不上不阻塞重置
+            logger.warning("raninfo 密码过期定时任务注册失败：%s", exc)
+    try:
+        await _reply(
+            update, context,
+            "✅ 面板管理员密码已重置，哈希已写盘。\n\n"
+            f"帐号：{info['admin_username']}\n"
+            "新密码在服务器文件里（0600）：\n"
+            f"`{path}`\n\n"
+            "取回方法：SSH 上服务器后 cat 该文件。\n"
+            "⚠️ 新密码不会发到 Telegram；文件 24 小时后过期自动删除，"
+            "取回后请点下方“已取回”立即删除。",
+            parse_mode="Markdown",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton(
+                    "✅ 已取回，删除密码文件",
+                    callback_data="raninfo:retrieved")]]))
+    except Exception as exc:  # noqa: BLE001 - 通知失败不重启，明确报错
+        logger.error("重置密码通知发送失败（未重启服务）：%s", exc)
+        try:
+            await _reply(
+                update, context,
+                "⚠️ 密码已写盘，但通知发送失败，未重启面板服务。\n"
+                "请 SSH 上服务器 cat 密码文件取回新密码，确认无误后"
+                "手动重启面板服务。")
+        except Exception:  # noqa: BLE001 - 兜底通知也发不出去时只记日志
+            logger.error("重置密码兜底通知也发送失败")
+        return
+    try:
+        await run_sync(restart_service, WEB_SERVICE)
+    except RuntimeError as exc:
+        await _reply(
+            update, context,
+            f"⚠️ 密码已重置并已通知，但面板重启失败：{exc}\n"
+            "新密码已写进 env 文件，手动重启面板服务后生效；"
+            "密码文件仍在服务器上，请按上面方法取回。")
+        return
+    await _reply(update, context, "✅ 面板服务已重启，新密码已生效。")
+
+
+@require_allowed
+async def raninfo_callback(update: Update,
+                           context: ContextTypes.DEFAULT_TYPE):
+    """回调 raninfo:retrieved：管理员已取回密码，删除密码文件（阅后即焚）。"""
+    query = update.callback_query
+    if query is not None:
+        await query.answer()
+    if discard_admin_password_file():
+        text = "✅ 密码文件已删除（阅后即焚），新密码只留在你手里了。"
+    else:
+        text = ("ℹ️ 密码文件已不存在（可能已过期自动删除、已被删除，"
+                "或本次重置未写盘）。")
+    if query is not None:
+        await menu_tracker.safe_edit(query, text)
+    else:
+        await _reply(update, context, text)
 
 
 # ================= /me：我的信息 =================

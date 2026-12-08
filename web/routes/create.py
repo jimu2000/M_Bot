@@ -45,6 +45,10 @@ from oci.dd_init import (DD_DISABLED_MESSAGE, DD_ENABLED,
                          validate_ssh_public_key)
 from oci.images import resolve_region_image_id
 from oci.instance import get_image_arch
+from oci.network import (PUBLIC_IP_MODE_EPHEMERAL,
+                         PUBLIC_IP_MODE_RESERVED_EXISTING,
+                         PUBLIC_IP_MODE_RESERVED_NEW, PUBLIC_IP_MODES,
+                         list_unbound_reserved_ips)
 from oci.quota import can_launch, check_a1_single_instance_cap
 from tgbot import config as bot_config
 from tgbot.bark import load_bark_config
@@ -264,7 +268,18 @@ class CreateBody(BaseModel):
     boot_volume_size_gbs: Optional[int] = Field(default=None, ge=50,
                                                 le=200)
     assign_public_ip: bool = True
-    assign_ipv6: bool = True
+    # IPv6 默认关闭（2026-12-08 用户定：默认不开，勾选则延时开——安装时
+    # IPv6 一律关，DD 完成后再由面板经 SSH 延时开启，见
+    # oci/dd_init.enable_ipv6_delayed；勾选时建机仍分配 VNIC IPv6，
+    # 只不开客机侧）。
+    assign_ipv6: bool = False
+    # 公网 IP 三选一（见 oci/network.py 的 PUBLIC_IP_MODE_*）：
+    # ephemeral = 自动分配临时 IP（默认）；reserved_existing = 用一个
+    # 已有的保留 IP（reserved_ip_id 必填）；reserved_new = 新建一个
+    # 保留 IP 并使用。后两种建机时不分配临时 IP，实例 RUNNING 后立
+    # 即绑定保留 IP，绑定失败任务直接报错（见 oci/grabber.py）。
+    public_ip_mode: str = PUBLIC_IP_MODE_EPHEMERAL
+    reserved_ip_id: Optional[str] = None
     min_delay: int = Field(default=0, ge=0)
     max_delay: int = Field(default=0, ge=0)
     user_data: str = ""
@@ -278,6 +293,14 @@ class CreateBody(BaseModel):
     # DD 后是否安装 VPS 安全加固脚本（v2.35.0 开关，默认装）：
     # 关时 DD 完成后只跑用户自己的初始化脚本，不传、不跑 dd_security.sh。
     install_security: bool = True
+    # DD 完成后是否关闭密码登录（P0-16，默认关密码、只留 SSH 密钥）：
+    # 只在 DD 启用时生效；DD 关时实例留在 Ubuntu，密码登录保持原样。
+    # 关密码须同时满足两条（用户定规则 2026-12-08）：(1) 用户提供了
+    # 自己的 SSH 公钥（粘贴/生成或 ssh_keys_file 里有），(2) 本复选框
+    # 勾上。选密码（没提供自己的 key）时哪怕勾上也不关；guard 公钥
+    # （面板管理 key）永远不计入。用户 key 已在表里也算满足 (1)。
+    # run_dd_init 里以后端判断为准（fail-closed）。
+    disable_password_login: bool = True
     # SSH 端口（开机/DD 表单，默认 DD_SSH_PORT）：DD 开时 InstallNET 与
     # 加固脚本把 SSH 改成这个端口；DD 关时实例留在 22，该值只作记录
     # （连机时优先试它，再回落 22）。不填/空即默认；非法值报 400。
@@ -385,6 +408,25 @@ def create_defaults(profile: str = None, region: str = None,
     }
 
 
+@router.get("/api/reserved-ips")
+def list_reserved_ips(profile: str = None, region: str = None,
+                      username: str = Depends(get_current_user)):
+    """未绑定的保留 IP 列表（创建页“使用已有保留 IP”下拉的数据源）。
+
+    按 profile + region 解析账号与区域，返回该区域下未绑定的保留
+    IP（lifetime=RESERVED 且未分配，见 oci/network.py 的
+    list_unbound_reserved_ips）。region 不传时用该 profile 的主区。
+    """
+    try:
+        cli, compartment_id = resolve_profile(profile, region)
+        ips = list_unbound_reserved_ips(cli, compartment_id)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    except OCIError as exc:
+        return oci_error_response(exc)
+    return {"ok": True, "reserved_ips": ips}
+
+
 @router.post("/api/create")
 def create_instance(body: CreateBody,
                     username: str = Depends(get_current_user)):
@@ -397,6 +439,17 @@ def create_instance(body: CreateBody,
         return error_response(
             f"最大延迟（{body.max_delay} 秒）不能小于最小延迟"
             f"（{body.min_delay} 秒）", status_code=400)
+    # 公网 IP 选项校验（提交前拦住，不进配额预检、不建任务）：
+    # 模式非法、或选了“已有保留 IP”却没给 OCID，都直接 400。
+    if body.public_ip_mode not in PUBLIC_IP_MODES:
+        return error_response(
+            f"公网 IP 选项无效：{body.public_ip_mode}（应为 "
+            f"{' / '.join(PUBLIC_IP_MODES)}）", status_code=400)
+    if (body.public_ip_mode == PUBLIC_IP_MODE_RESERVED_EXISTING
+            and not (body.reserved_ip_id or "").strip()):
+        return error_response(
+            "已选“使用已有保留 IP”，但没有指定保留 IP",
+            status_code=400)
     if body.shape == "VM.Standard.A1.Flex":
         cap_error = check_a1_single_instance_cap(body.ocpus,
                                                  body.memory_gb)
@@ -488,7 +541,19 @@ def create_instance(body: CreateBody,
             "ssh_public_key": ssh_public_key,
             "target_cpu": body.target_cpu,
             "boot_volume_size_gbs": body.boot_volume_size_gbs,
-            "assign_public_ip": body.assign_public_ip,
+            # 公网 IP：临时 IP 时按表单值（默认 True）；选了保留 IP
+            # 时强制 False（不产生临时 IP），保留 IP 选择透传给
+            # Grabber（RUNNING 后绑定，见 oci/grabber.py）。
+            "assign_public_ip": (
+                body.assign_public_ip
+                if body.public_ip_mode == PUBLIC_IP_MODE_EPHEMERAL
+                else False),
+            "reserved_ip_id": (
+                body.reserved_ip_id.strip()
+                if body.public_ip_mode == PUBLIC_IP_MODE_RESERVED_EXISTING
+                and body.reserved_ip_id else None),
+            "reserved_ip_create": (
+                body.public_ip_mode == PUBLIC_IP_MODE_RESERVED_NEW),
             "assign_ipv6": body.assign_ipv6,
             "min_delay": body.min_delay,
             "max_delay": body.max_delay,
@@ -496,6 +561,7 @@ def create_instance(body: CreateBody,
             # DD 重装：初始化脚本原文与开关透传给抢机成功后的 DD 任务。
             "dd": bool(body.dd),
             "install_security": bool(body.install_security),
+            "disable_password_login": bool(body.disable_password_login),
             "ssh_port": body.ssh_port,
             "init_script": script,
         }

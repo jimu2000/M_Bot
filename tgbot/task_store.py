@@ -18,6 +18,16 @@ grab_spec 写盘前用 HMAC-SHA256 签名（sign_grab_spec），密钥只存
 .grab_spec_key，与 web/tasks.py 共用同一份），签名覆盖全部字段；恢复时 verify_grab_spec
 验签，验签失败拒绝恢复并告警（见 handlers_extra /
 web/tasks 的恢复路径）。update_record 只接受字段白名单里的键。
+P0-10（v2.43.2）：grab_spec 里不再存 root 密码明文——
+  - notify 只存凭据引用 credential_ref（密码本身存在凭据库的
+    待取回条目里，见 tgbot/instance_credentials.new_pending_credential），
+    恢复时从凭据库现取；
+  - params.user_data 里若含密码，写盘前把密码替换成占位符
+    __MBOT_ROOT_PASSWORD__，恢复时再用取回的密码换回来；
+  - 旧格式规格（notify 里有明文 root_password）由
+    migrate_stored_grab_specs / sanitize_grab_spec 就地迁移成引用
+    格式并重签；resolve_grab_spec_credentials 恢复时仍兼容旧格式
+    （读到明文直接用，不写回磁盘）。
 MBOT_TASKS_FILE 只允许指向受信目录（DATA_DIR 或
 MBOT_TASKS_ALLOWED_DIRS 白名单）下的文件，其余路径直接拒绝。
 任务 ID 带来源前缀（bot-g1 / web-g1），两边计数器互不冲突；
@@ -40,6 +50,7 @@ from datetime import datetime
 
 from tgbot._secure_io import (atomic_write_json, ensure_dir_mode,
                               redact_sensitive_text)
+from tgbot import instance_credentials
 from web import config as web_config
 
 logger = logging.getLogger(__name__)
@@ -57,14 +68,27 @@ GRAB_PARAM_KEYS = (
     "display_name", "ssh_keys_file", "target_cpu", "ocpus",
     "memory_gb", "boot_volume_size_gbs", "assign_public_ip",
     "assign_ipv6", "user_data", "dd", "install_security", "init_script",
+    "disable_password_login",
     "min_delay", "max_delay", "count",
+    # 保留 IP 选择也要存：重启恢复时重跑的抢机从规格里读 params，
+    # 不存则重启后保留 IP 选择丢了、实例会按临时 IP 建。
+    "reserved_ip_id", "reserved_ip_create",
 )
 # dd / init_script must persist too: on restart resume the relaunched grab reads params from the spec, and _notify_grab_success needs them to start DD init. dd 与 init_script 也要存：重启恢复时重跑的抢机从规格里读 params，_notify_grab_success 靠它们起 DD 初始化；不存则重启后 DD 丢了。
 # Notification-field allowlist to store in grab_spec (tokens never hit disk; they are read from env at recovery time). grab_spec 里要存的通知字段白名单（token 绝不落盘，恢复时从 env 现读）。
+# P0-10（v2.43.2）：root_password 不再进白名单——密码只以凭据引用
+# credential_ref 的形式存（见 build_grab_spec）；旧规格里的明文
+# root_password 由 migrate_stored_grab_specs 迁移。
 GRAB_NOTIFY_KEYS = (
     "chat_id", "profile_label", "region_label", "region_code",
-    "root_password", "lang",
+    "credential_ref", "lang",
 )
+# Placeholder that replaces the root password inside stored user_data
+# (cloud-init chpasswd line); swapped back to the real password from
+# the credential store at recovery time. 写盘的 user_data 里替代 root
+# 密码的占位符（cloud-init chpasswd 行）；恢复时用凭据库里取回的
+# 密码换回来。
+GRAB_PASSWORD_PLACEHOLDER = "__MBOT_ROOT_PASSWORD__"
 # update_record(fields=...) 的字段白名单：白名单外的键直接丢弃
 # （不写盘、不报错，只记 warning），防止调用方误写敏感/内部字段。
 UPDATE_ALLOWED_FIELDS = ("grab_spec", "label", "cancel_requested",
@@ -462,10 +486,21 @@ def delete_record(path, task_id):
 def build_grab_spec(profile, region, compartment_id, params, notify=None):
     """拼一条抢机规格（写进任务记录的 grab_spec，重启恢复用）。
 
-    params 只按 GRAB_PARAM_KEYS 白名单取（root_password 不在这里，
-    在 notify 里）；notify 只按 GRAB_NOTIFY_KEYS 白名单取，token
-    绝不落盘（恢复时从环境变量现读）。successes 是已抢到的台数，
-    抢机线程每抢到一台就更新一次，恢复时剩余台数 = count - 已抢到。
+    params 只按 GRAB_PARAM_KEYS 白名单取；notify 只按 GRAB_NOTIFY_KEYS
+    白名单取，token 绝不落盘（恢复时从环境变量现读）。successes 是
+    已抢到的台数，抢机线程每抢到一台就更新一次，恢复时剩余台数 =
+    count - 已抢到。
+    P0-10（v2.43.2）：规格里绝不存 root 密码明文——
+      - notify 里的 root_password 先存进凭据库的待取回条目
+        （instance_credentials.new_pending_credential），规格里只留
+        引用 credential_ref；同时把该引用写回调用方传进来的 notify
+        dict（内存里那份），供抢机成功后删除待取回条目用；
+      - params.user_data 里若含该密码，写盘前替换成占位符
+        __MBOT_ROOT_PASSWORD__（调用方内存里的 params 不动），
+        恢复时 resolve_grab_spec_credentials 再换回来。
+    待取回凭据存盘失败时抛 RuntimeError（调用方按“规格写盘失败”
+    处理：抢机本身继续跑在内存里，但该任务重启后无法恢复密码，
+    绝不退回明文落盘）。
     返回的 spec 已用 sign_grab_spec 签名（供恢复时 verify_grab_spec
     校验）；调用方直接把返回值写进 update_record(fields=...) 即可。
     """
@@ -475,6 +510,26 @@ def build_grab_spec(profile, region, compartment_id, params, notify=None):
         if value is not None:
             spec_params[key] = value
     spec_params["count"] = (params.get("count", 1) or 1) if params else 1
+    credential_ref = None
+    password = (notify or {}).get("root_password")
+    if password:
+        try:
+            credential_ref = instance_credentials.new_pending_credential(
+                password)
+        except Exception as exc:  # noqa: BLE001 - 存不下就 fail-closed
+            raise RuntimeError(
+                "grab_spec 待取回凭据保存失败，拒绝写明文规格："
+                f"{exc}") from exc
+        if credential_ref:
+            # Tell the live run (in-memory notify) which pending entry
+            # holds the password, so the success path can delete it
+            # once the per-instance credential is saved. 把引用写回
+            # 内存里的 notify，供成功后删除待取回条目用。
+            notify["credential_ref"] = credential_ref
+            user_data = spec_params.get("user_data")
+            if isinstance(user_data, str) and password in user_data:
+                spec_params["user_data"] = user_data.replace(
+                    password, GRAB_PASSWORD_PLACEHOLDER)
     spec_notify = {}
     for key in GRAB_NOTIFY_KEYS:
         value = notify.get(key) if notify else None
@@ -488,6 +543,110 @@ def build_grab_spec(profile, region, compartment_id, params, notify=None):
         "notify": spec_notify,
         "successes": [],
     })
+
+
+def resolve_grab_spec_credentials(spec):
+    """把存盘的 grab_spec 还原成可直接用的 (params, notify)。
+
+    - params：user_data 里的密码占位符换回凭据库里取回的真密码；
+    - notify：root_password 从凭据引用 credential_ref 现取（内存里
+      用，不写回磁盘）；token 不在这里补，调用方自己加。
+    旧格式规格（notify 里仍有明文 root_password）直接沿用那份密码。
+    取不回密码时抛 ValueError（fail-closed：调用方绝不能拿占位符
+    或无密码去建机——建出来的实例会是未知密码）。
+    无密码的规格（没开 root 登录）原样返回，不抛错。
+    """
+    params = dict(spec.get("params") or {})
+    notify = dict(spec.get("notify") or {})
+    password = notify.get("root_password")
+    if not password:
+        ref = notify.get("credential_ref")
+        if ref:
+            password = instance_credentials.get_pending_credential(ref)
+            if not password:
+                raise ValueError(
+                    "grab_spec 的待取回凭据已丢失"
+                    f"（引用 …{str(ref)[-4:]}），无法恢复 root 密码，"
+                    "拒绝重跑抢机")
+        elif GRAB_PASSWORD_PLACEHOLDER in (params.get("user_data") or ""):
+            # 无引用但 user_data 里有占位符：固定密码部署时可从环境
+            # 变量取回（generate_root_password 用固定密码时即如此）；
+            # 否则同样拒绝重跑。
+            fixed = os.environ.get("MBOT_FIXED_ROOT_PASSWORD", "").strip()
+            if fixed:
+                password = fixed
+            else:
+                raise ValueError(
+                    "grab_spec 的 user_data 含密码占位符，但凭据库里"
+                    "没有对应的待取回凭据，无法恢复 root 密码，"
+                    "拒绝重跑抢机")
+    if password:
+        user_data = params.get("user_data")
+        if isinstance(user_data, str) \
+                and GRAB_PASSWORD_PLACEHOLDER in user_data:
+            params["user_data"] = user_data.replace(
+                GRAB_PASSWORD_PLACEHOLDER, password)
+        notify["root_password"] = password
+    return params, notify
+
+
+def sanitize_grab_spec(spec):
+    """把一条旧格式 grab_spec 就地迁移成引用格式，返回是否改动过。
+
+    旧格式：notify 里有明文 root_password（user_data 里可能也含它）。
+    迁移：密码存进凭据库待取回条目 → notify 只留 credential_ref →
+    user_data 里的密码换成占位符。待取回凭据存盘失败返回 False
+    （不改 spec，调用方按未迁移处理）。
+    """
+    if not isinstance(spec, dict):
+        return False
+    notify = spec.get("notify")
+    if not isinstance(notify, dict):
+        return False
+    password = notify.get("root_password")
+    if not password:
+        return False
+    try:
+        ref = instance_credentials.new_pending_credential(password)
+    except Exception as exc:  # noqa: BLE001 - 存不下就不迁移
+        logger.warning("grab_spec 迁移失败（待取回凭据保存失败）：%s", exc)
+        return False
+    if not ref:
+        return False
+    notify["credential_ref"] = ref
+    del notify["root_password"]
+    params = spec.get("params")
+    if isinstance(params, dict):
+        user_data = params.get("user_data")
+        if isinstance(user_data, str) and password in user_data:
+            params["user_data"] = user_data.replace(
+                password, GRAB_PASSWORD_PLACEHOLDER)
+    return True
+
+
+def migrate_stored_grab_specs(path):
+    """清理动作：扫描 tasks.json，把残留明文密码的 grab_spec 全改成引用格式。
+
+    每条改过的规格重签后写回；返回迁移的规格条数。迁移失败的规格
+    保持原样（下次再试），不阻塞调用方。供启动恢复入口调用，也可
+    单独调。
+    """
+    with _locked(path):
+        records = _read_records_unlocked(path)
+        migrated = 0
+        for record in records:
+            spec = record.get("grab_spec")
+            if not isinstance(spec, dict):
+                continue
+            if sanitize_grab_spec(spec):
+                record["grab_spec"] = sign_grab_spec(spec)
+                migrated += 1
+        if migrated:
+            _write_records_unlocked(path, records)
+    if migrated:
+        logger.info("grab_spec 迁移：%d 条残留明文密码已改成凭据引用",
+                    migrated)
+    return migrated
 
 
 def grab_success_to_dict(result):

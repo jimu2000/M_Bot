@@ -437,6 +437,24 @@ def _open_no_redirect(req, timeout=15):
         raise
 
 
+def _strip_duplicate_title(title, body):
+    """Bark 的 title 与 body 是分开的两个字段：body 首行恰等于 title
+    时，Bark 历史会把标题显示两次（2026-12-08 用户在 Bark 历史里
+    看到开机成功、DD 完成两条都重复：notify_boot_success /
+    notify_dd_done 传给 Bark 的正文首行就是同一个标题）。去掉 body
+    首行那个标题，只留 title 字段里的一次；Telegram 不走这里，
+    正文全文不受影响。
+    只去掉“首行恰等于 title 且后面还有内容”的情况：body 与 title
+    完全相等时不动（不留空正文）；首行不是 title 时原样不动
+    （登录码、测试推送、notify_dual 各调用处的 body 都不受影响）。"""
+    if not title or not isinstance(body, str):
+        return body
+    prefix = title + "\n"
+    if body.startswith(prefix):
+        return body[len(prefix):]
+    return body
+
+
 def send_bark(title, body, group=BARK_GROUP, url=None, config=None):
     """发一条加密 Bark 推送，返回 (ok, error)。
 
@@ -458,6 +476,7 @@ def send_bark(title, body, group=BARK_GROUP, url=None, config=None):
     blocked, reason = _check_bark_url(cfg["url"])
     if blocked:
         return False, f"Bark 地址被拒绝：{reason}"
+    body = _strip_duplicate_title(title, body)
     data = {"title": title, "body": body, "level": "active", "group": group}
     if url:
         data["url"] = url

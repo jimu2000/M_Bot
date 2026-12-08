@@ -22,7 +22,10 @@ async handler 在 tgbot/handlers_extra.py 里（boot_form_callback 等），
     公钥）| "paste"（粘贴的公钥）| "generate"（自动生成的公钥）
   ssh_public_key: None | 单行公钥字符串（ssh_key 为 paste/generate 时有值）
   root_login: bool（默认 True：用户要求建完实例一定能 root 登录）
-  public_ip: bool（默认 True）
+  public_ip_mode: \"ephemeral\"（默认：自动分配临时 IP）|
+    \"reserved_existing\"（用已有的保留 IP，reserved_ip_id/address/name
+    记选中的那个）| \"reserved_new\"（新建保留 IP 并使用）
+  public_ip: bool（默认 True：三种模式都有公网 IP，仅作兼容保留）
   ipv6: bool（默认 False）
   script: None | {"name": str, "content": str}
 
@@ -57,6 +60,9 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 from oci.dd_init import DD_DISABLED_MESSAGE, DD_ENABLED, DD_SSH_PORT
 from oci.grabber import TARGET_CPU
+from oci.network import (PUBLIC_IP_MODE_EPHEMERAL,
+                         PUBLIC_IP_MODE_RESERVED_EXISTING,
+                         PUBLIC_IP_MODE_RESERVED_NEW, PUBLIC_IP_MODES)
 from tgbot import i18n as bot_i18n
 from tgbot.cpu_policy import get_allowed_cpu_models
 from web.config import IMAGE_IDS
@@ -121,21 +127,22 @@ ROW_FORM_KEY = {
     "delay": "delays",
     "key": "ssh_key",
     "root": "root_login",
-    "pubip": "public_ip",
+    "pubip": "public_ip_mode",
     "ipv6": "ipv6",
     "script": "script",
     "dd": "dd",
     "sec": "install_security",
+    "dpl": "disable_password_login",
     "sshport": "ssh_port",
 }
 _SINGLE_ROWS = ("cpu", "os", "ocpus", "mem", "disk", "count")
 _BINARY_ROWS = {
     "key": {"use": "use", "none": "none"},
     "root": {"off": False, "on": True},
-    "pubip": {"yes": True, "no": False},
     "ipv6": {"no": False, "yes": True},
     "dd": {"off": False, "on": True},
     "sec": {"off": False, "on": True},
+    "dpl": {"off": False, "on": True},
 }
 # Shape name validation: starts with VM. / BM., dot-separated segments (e.g. VM.Standard.A1.Flex). 形状名校验：VM. / BM. 开头，点号分隔的段（例如 VM.Standard.A1.Flex）。
 _SHAPE_RE = re.compile(r"^(VM|BM)\.[A-Za-z0-9]+(\.[A-Za-z0-9_-]+)+$")
@@ -204,17 +211,28 @@ def new_form():
         "ssh_key": "none",
         "ssh_public_key": None,
         "root_login": True,
+        # 公网 IP 三选一（默认临时 IP）：已有保留 IP 时 reserved_ip_id /
+        # reserved_ip_address / reserved_ip_name 记选中的那个；新建保
+        # 留 IP 时三者都为空。public_ip 仅作兼容保留（三种模式都有
+        # 公网 IP，恒为 True）。
+        "public_ip_mode": PUBLIC_IP_MODE_EPHEMERAL,
+        "reserved_ip_id": None,
+        "reserved_ip_address": None,
+        "reserved_ip_name": None,
         "public_ip": True,
         "ipv6": False,
         "script": None,
         "dd": False,
         "install_security": True,
+        # DD 完成后是否关闭密码登录（P0-16，默认关密码、只留密钥）：
+        # 只在 DD 启用时生效；没补回公钥时 run_dd_init 为防锁死跳过关闭。
+        "disable_password_login": True,
         "ssh_port": None,
     }
 
 
-# User's preferred boot defaults (set 2026-11-28, from the user's screenshot of the boot form): delay 20s, IPv6 on, DD reinstall on. These apply only to the interactive boot form and the one-click boot; new_form() stays neutral (DD off, IPv6 off, no delay) so presets and the grabber are unaffected. 用户偏好的开机默认值（2026-11-28，用户开机表单截图定）：延迟 20 秒、IPv6 开、DD 重装开。只用于交互式开机表单与一键开机；new_form() 保持中性（DD 关、IPv6 关、无延迟），不影响预设与抢机。
-USER_BOOT_DEFAULTS = {"delays": [20], "ipv6": True, "dd": True}
+# User's preferred boot defaults (set 2026-11-28, from the user's screenshot of the boot form): delay 20s, IPv6 off, DD reinstall on. These apply only to the interactive boot form and the one-click boot; new_form() stays neutral (DD off, IPv6 off, no delay) so presets and the grabber are unaffected. 用户偏好的开机默认值（2026-11-28，用户开机表单截图定；2026-12-08 用户改 IPv6 默认关）：延迟 20 秒、IPv6 关、DD 重装开。只用于交互式开机表单与一键开机；new_form() 保持中性（DD 关、IPv6 关、无延迟），不影响预设与抢机。
+USER_BOOT_DEFAULTS = {"delays": [20], "ipv6": False, "dd": True}
 
 
 def new_user_form():
@@ -231,7 +249,7 @@ def new_user_form():
 def default_amd_form():
     """一键开机（默认 AMD）的预填表单：E2.1.Micro + Ubuntu + 1 台 +
 
-    镜像默认盘（47GB）+ 公钥 + root 登录开 + 公网 IP 有 + IPv6 开 +
+    镜像默认盘（47GB）+ 公钥 + root 登录开 + 公网 IP 有 + IPv6 关 +
     延迟 20 秒 + DD 重装开（用户偏好默认值）。
     名字由 build_preset 按规则生成（AMD_YYYY-MM-DD）。
     """
@@ -294,6 +312,28 @@ def toggle_option(form, row, raw):
         # 生成走 tgbot.ssh_keygen），不在这里改表单状态，由
         # handlers_extra 的 boot_form_callback 接线；返回不变也不报错。
         return False, None
+
+    if row == "pubip":
+        # 公网 IP 三选一：ephemeral（自动分配临时 IP）/ new（新建保留
+        # IP）/ reserved（已有保留 IP，走选择器，不进这里）。
+        # 旧消息残留按钮：yes 按临时 IP 算（兼容），no 已取消（无公网
+        # IP 的选项不再提供，点它提示无效）。
+        if raw == "yes":
+            raw = "ephemeral"
+        if raw == "reserved":
+            return False, "请在选择器里选一个保留 IP"
+        if raw not in ("ephemeral", "new"):
+            return False, "无效的选项"
+        mode = (PUBLIC_IP_MODE_RESERVED_NEW if raw == "new"
+                else PUBLIC_IP_MODE_EPHEMERAL)
+        if form.get("public_ip_mode") == mode:
+            return False, None
+        form["public_ip_mode"] = mode
+        form["reserved_ip_id"] = None
+        form["reserved_ip_address"] = None
+        form["reserved_ip_name"] = None
+        form["public_ip"] = True
+        return True, None
 
     if row in _BINARY_ROWS:
         choices = _BINARY_ROWS[row]
@@ -619,6 +659,9 @@ def validate_form(form, deploy=None, region=None, profile=None,
         errors.append("未选数量")
     elif not (COUNT_MIN <= count <= COUNT_MAX):
         errors.append(f"数量应为 {COUNT_MIN}–{COUNT_MAX} 台")
+    if (form.get("public_ip_mode") == PUBLIC_IP_MODE_RESERVED_EXISTING
+            and not form.get("reserved_ip_id")):
+        errors.append("已选使用已有保留 IP，但还没选是哪一个")
     for delay in form.get("delays") or []:
         if not (DELAY_MIN_SECONDS <= delay <= DELAY_MAX_SECONDS):
             errors.append(f"延迟 {delay} 秒超出范围 "
@@ -737,7 +780,26 @@ def build_preset(form, deploy=None, region=None, cli=None,
                            else None),
         "count": form.get("count") or 1,
         "boot_volume_size_gbs": form.get("disk_gb"),
-        "assign_public_ip": bool(form.get("public_ip", True)),
+        # 公网 IP 三选一：临时 IP 时 launch 分配临时 IP；已有保留 IP
+        # 时建机不分临时 IP、RUNNING 后绑选中的那个；新建保留 IP 时
+        # 同样不分临时 IP、RUNNING 后新建并绑定（见 oci/grabber.py）。
+        # 旧表单没有 public_ip_mode 时按旧 public_ip 兜底（True 即
+        # 临时 IP；False 在新版里没有无公网 IP 的选项，也按临时 IP）。
+        "assign_public_ip": (
+            (form.get("public_ip_mode") or PUBLIC_IP_MODE_EPHEMERAL)
+            == PUBLIC_IP_MODE_EPHEMERAL),
+        "public_ip_mode": (form.get("public_ip_mode")
+                           or PUBLIC_IP_MODE_EPHEMERAL),
+        "reserved_ip_id": (
+            form.get("reserved_ip_id")
+            if form.get("public_ip_mode")
+            == PUBLIC_IP_MODE_RESERVED_EXISTING else None),
+        "reserved_ip_create": (
+            form.get("public_ip_mode") == PUBLIC_IP_MODE_RESERVED_NEW),
+        "reserved_ip_address": (
+            form.get("reserved_ip_address")
+            if form.get("public_ip_mode")
+            == PUBLIC_IP_MODE_RESERVED_EXISTING else None),
         "assign_ipv6": bool(form.get("ipv6")),
         "startup_script": script.get("content"),
         "root_login": bool(form.get("root_login")),
@@ -745,6 +807,10 @@ def build_preset(form, deploy=None, region=None, cli=None,
         # DD 后是否安装 VPS 安全加固脚本（v2.35.0 开关，默认装；
         # 旧预设没有这项时 .get 兜底 True，保持现有行为）。
         "install_security": bool(form.get("install_security", True)),
+        # DD 完成后是否关闭密码登录（P0-16，默认关；旧预设没有这项
+        # 时 .get 兜底 True，保持现有行为）。
+        "disable_password_login": bool(
+            form.get("disable_password_login", True)),
         # SSH 端口（开机/DD 表单选的端口；不填即 None，调用方按默认
         # DD_SSH_PORT 处理）。DD 开时 InstallNET 与加固脚本设成该端口；
         # DD 关时实例留在 22，该值只作连机时的优先试探。
@@ -817,10 +883,22 @@ def form_from_preset(preset):
         # 预设无公钥信息（旧预设 / 明确不用）：默认不用公钥。
         form["ssh_key"] = "none"
     form["root_login"] = bool(preset.get("root_login"))
-    form["public_ip"] = bool(preset.get("assign_public_ip", True))
+    # 公网 IP 三选一：旧预设没有 public_ip_mode 时按 assign_public_ip
+    # 兜底（True 即临时 IP；False 在新版里没有无公网 IP 的选项，也按
+    # 临时 IP）。三种模式都有公网 IP，public_ip 恒为 True。
+    mode = preset.get("public_ip_mode")
+    if mode not in PUBLIC_IP_MODES:
+        mode = PUBLIC_IP_MODE_EPHEMERAL
+    form["public_ip_mode"] = mode
+    form["reserved_ip_id"] = preset.get("reserved_ip_id")
+    form["reserved_ip_address"] = preset.get("reserved_ip_address")
+    form["reserved_ip_name"] = preset.get("reserved_ip_name")
+    form["public_ip"] = True
     form["ipv6"] = bool(preset.get("assign_ipv6"))
     form["dd"] = bool(preset.get("dd"))
     form["install_security"] = bool(preset.get("install_security", True))
+    form["disable_password_login"] = bool(
+        preset.get("disable_password_login", True))
     form["ssh_port"] = preset.get("ssh_port")
     script = preset.get("startup_script")
     form["script"] = ({"name": "开机脚本", "content": script}
@@ -1019,6 +1097,27 @@ def _delay_label(form, lang="zh"):
                       high=delays[-1])
 
 
+def pubip_display(form_or_preset, lang="zh"):
+    """公网 IP 选项的展示文案（表单正文与确认页摘要共用）。
+
+    已有保留 IP 时显示选中的地址（没有地址时显示 OCID 尾段）；
+    新建保留 IP 显示“新建保留 IP”；临时 IP 显示“临时 IP（自动分
+    配）”。旧表单/旧预设没有 public_ip_mode 时按 public_ip /
+    assign_public_ip 兜底（False 即“无”，新版已不再提供该选项）。
+    """
+    mode = form_or_preset.get("public_ip_mode")
+    if mode == PUBLIC_IP_MODE_RESERVED_EXISTING:
+        address = (form_or_preset.get("reserved_ip_address")
+                   or form_or_preset.get("reserved_ip_id") or "?")
+        return bot_i18n.t(lang, "boot.pubip_mode_reserved", ip=address)
+    if mode == PUBLIC_IP_MODE_RESERVED_NEW:
+        return bot_i18n.t(lang, "boot.pubip_mode_new")
+    if mode is None and not form_or_preset.get(
+            "public_ip", form_or_preset.get("assign_public_ip", True)):
+        return bot_i18n.t(lang, "boot.has_not")
+    return bot_i18n.t(lang, "boot.pubip_mode_ephemeral")
+
+
 def fmt_form_text(form, lang="zh"):
     """表单消息正文：当前各行选择 + 操作提示。"""
     cpu = _cpu_label(form) or bot_i18n.t(lang, "boot.not_selected")
@@ -1065,7 +1164,7 @@ def fmt_form_text(form, lang="zh"):
         f"{bot_i18n.t(lang, 'boot.label_root')}："
         f"{bot_i18n.t(lang, 'boot.root_on') if form.get('root_login') else bot_i18n.t(lang, 'boot.root_off')}",
         f"{bot_i18n.t(lang, 'boot.label_pubip')}："
-        f"{bot_i18n.t(lang, 'boot.has') if form.get('public_ip') else bot_i18n.t(lang, 'boot.has_not')}",
+        f"{pubip_display(form, lang=lang)}",
         f"{bot_i18n.t(lang, 'boot.label_ipv6')}："
         f"{bot_i18n.t(lang, 'boot.has') if form.get('ipv6') else bot_i18n.t(lang, 'boot.has_not')}",
         f"{bot_i18n.t(lang, 'boot.label_script')}：{script_text}",
@@ -1172,10 +1271,17 @@ def boot_form_keyboard(form, lang="zh"):
          _opt(bot_i18n.t(lang, "boot.root_on"), bool(form.get("root_login")),
              "bf:root:on")],
         [_label(bot_i18n.t(lang, "boot.label_pubip") + "▸"),
-         _opt(bot_i18n.t(lang, "boot.has"), bool(form.get("public_ip")),
-             "bf:pubip:yes"),
-         _opt(bot_i18n.t(lang, "boot.has_not"), not form.get("public_ip"),
-             "bf:pubip:no")],
+         _opt(bot_i18n.t(lang, "boot.pubip_ephemeral"),
+             (form.get("public_ip_mode") or PUBLIC_IP_MODE_EPHEMERAL)
+             == PUBLIC_IP_MODE_EPHEMERAL,
+             "bf:pubip:ephemeral"),
+         _opt(bot_i18n.t(lang, "boot.pubip_reserved"),
+             form.get("public_ip_mode")
+             == PUBLIC_IP_MODE_RESERVED_EXISTING,
+             "bf:pubip:reserved"),
+         _opt(bot_i18n.t(lang, "boot.pubip_new"),
+             form.get("public_ip_mode") == PUBLIC_IP_MODE_RESERVED_NEW,
+             "bf:pubip:new")],
         [_label(bot_i18n.t(lang, "boot.label_ipv6") + "▸"),
          _opt(bot_i18n.t(lang, "boot.has_not"), not form.get("ipv6"),
              "bf:ipv6:no"),
@@ -1203,6 +1309,11 @@ def boot_form_keyboard(form, lang="zh"):
              not form.get("install_security", True), "bf:sec:off"),
          _opt(bot_i18n.t(lang, "boot.sec_on"),
              bool(form.get("install_security", True)), "bf:sec:on")],
+        [_label(bot_i18n.t(lang, "boot.label_dpl") + "▸"),
+         _opt(bot_i18n.t(lang, "boot.dpl_off"),
+             not form.get("disable_password_login", True), "bf:dpl:off"),
+         _opt(bot_i18n.t(lang, "boot.dpl_on"),
+             bool(form.get("disable_password_login", True)), "bf:dpl:on")],
         [InlineKeyboardButton(bot_i18n.t(lang, "boot.confirm"),
                               callback_data="bf:confirm"),
          InlineKeyboardButton(bot_i18n.t(lang, "boot.save_preset"),
@@ -1277,9 +1388,7 @@ def fmt_boot_form_summary(preset, ok, reason, lang="zh"):
         lines.append(bot_i18n.t(lang, "boot.label_root") + "："
                      + bot_i18n.t(lang, "common.off"))
     lines.append(bot_i18n.t(lang, "boot.label_pubip") + "："
-                 + (bot_i18n.t(lang, "boot.has")
-                    if preset.get("assign_public_ip", True)
-                    else bot_i18n.t(lang, "boot.has_not")))
+                 + pubip_display(preset, lang=lang))
     lines.append(bot_i18n.t(lang, "boot.label_ipv6") + "："
                  + (bot_i18n.t(lang, "boot.has")
                     if preset.get("assign_ipv6")
@@ -1303,6 +1412,10 @@ def fmt_boot_form_summary(preset, ok, reason, lang="zh"):
         lines.append(bot_i18n.t(
             lang, "boot.sec_summary_on" if preset.get(
                 "install_security", True) else "boot.sec_summary_off"))
+        lines.append(bot_i18n.t(
+            lang, "boot.dpl_summary_on" if preset.get(
+                "disable_password_login", True)
+            else "boot.dpl_summary_off"))
     if preset.get("shape") == SHAPE_E2_MICRO:
         if preset.get("target_cpu"):
             lines.append(bot_i18n.t(lang, "boot.summary_target_cpu_only",

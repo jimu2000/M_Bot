@@ -46,7 +46,17 @@ PROC_DISABLE_COMMAND = (
     "echo 1 > /proc/sys/net/ipv6/conf/default/disable_ipv6")
 PROC_ENABLE_COMMAND = (
     "echo 0 > /proc/sys/net/ipv6/conf/all/disable_ipv6; "
-    "echo 0 > /proc/sys/net/ipv6/conf/default/disable_ipv6")
+    "echo 0 > /proc/sys/net/ipv6/conf/default/disable_ipv6; "
+    "for f in /proc/sys/net/ipv6/conf/*/disable_ipv6; do "
+    "echo 0 > \"$f\"; done")
+# 开启时只写 all/default 不够：Linux 里 all.disable_ipv6=1 会把各网卡
+# 自己的 disable_ipv6 也置 1，之后只把 all/default 写回 0，已置 1 的
+# 网卡仍是禁用，地址永远等不来。开启必须把每个网卡的 disable_ipv6
+# 也写回 0（上面 /proc 回退的 for 循环；sysctl 分支见
+# ENABLE_IPV6_SYSCTL_TEMPLATE 的配套循环命令）。
+PROC_ENABLE_IFACES_COMMAND = (
+    "for f in /proc/sys/net/ipv6/conf/*/disable_ipv6; do "
+    "echo 0 > \"$f\"; done")
 PROC_READ_DISABLED_COMMAND = "cat /proc/sys/net/ipv6/conf/all/disable_ipv6"
 
 # Check for a global IPv6 address (iproute2, present on Debian/Ubuntu).
@@ -188,6 +198,12 @@ def enable_ipv6(run_command, wait_seconds=ENABLE_WAIT_SECONDS,
     成功返回检测到的 global IPv6 地址；超时未出现时抛 IPv6ToggleError
     （如实返回“地址未自动恢复，请检查实例网络配置”，不重启任何发行版
     的网络服务）。wait_seconds=0 时只查一次，不等待。
+
+    只写 all/default 不够：之前 disable 时 all=1 会把各网卡自己的
+    disable_ipv6 也置 1，之后只把 all/default 写回 0，已置 1 的网卡
+    仍是禁用，地址永远等不来。所以开启时还要把每个网卡的
+    disable_ipv6 也写回 0（PROC_ENABLE_IFACES_COMMAND 的 for 循环，
+    /proc 内核接口，与发行版无关）。
     """
     command = _set_disable_ipv6_command(run_command, "0")
     exit_code, _out, err = run_command(command)
@@ -195,6 +211,11 @@ def enable_ipv6(run_command, wait_seconds=ENABLE_WAIT_SECONDS,
         raise IPv6ToggleError(
             f"开启 IPv6 失败（命令返回 {exit_code}）"
             + (f"：{err.strip()}" if (err or "").strip() else ""))
+    # all/default 写回 0 后，还要把各网卡自己的 disable_ipv6 写回 0，
+    # 否则之前被 all=1 连带置 1 的网卡仍是禁用，地址等不来。
+    # /proc 回退分支的命令里已经含了这个循环，sysctl 分支要单独补一次。
+    if "sysctl" in command:
+        _exit, _out, _err = run_command(PROC_ENABLE_IFACES_COMMAND)
     deadline = time.monotonic() + max(0, wait_seconds)
     while True:
         _exit, out, _err = run_command(IP_GLOBAL_ADDR_COMMAND)

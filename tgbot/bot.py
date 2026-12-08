@@ -187,6 +187,8 @@ def build_application():
     application.add_handler(CallbackQueryHandler(
         handlers.confirm_callback, pattern=r"^c:"))
     application.add_handler(CallbackQueryHandler(
+        handlers_menu.raninfo_callback, pattern=r"^raninfo:"))
+    application.add_handler(CallbackQueryHandler(
         handlers_extra.changeip_segment_callback, pattern=r"^cip:"))
     application.add_handler(CallbackQueryHandler(
         handlers.cancel_callback, pattern=r"^x$"))

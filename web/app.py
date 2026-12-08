@@ -84,17 +84,19 @@ def _security_headers(response):
 def _csrf_check(request):
     """CSRF 校验：返回 None 表示通过，否则返回错误响应体（dict）。
 
-    规则（2026-11-29 审计，2026-11-30 第五份审计 L7 收紧）：
+    规则（2026-11-29 审计，2026-11-30 第五份审计 L7 收紧，
+    P1-14 起默认开启严格模式）：
       - 只对 /api/* 的写方法校验；登录/Telegram 登录豁免（无会话可绑）。
       - 带 Origin/Referer 的请求（浏览器）：跨站直接 403；同站须带
         与会话绑定的 X-CSRF-Token（一次性含义：token 随会话走，会话
         吊销/改密即失效；前端 MBot.api 自动附带，见 static/js/app.js）。
-      - 不带 Origin/Referer 的请求：默认记一条告警日志后仍放行——
-        curl / API 客户端 / 单元测试都不带 Origin，且不带浏览器自动
-        附带的 cookie，CSRF 攻击面不存在；直接拦截会误伤这些合法
-        调用（全量测试的写接口调用全是这种形态）。严格模式
-        （MBOT_CSRF_REQUIRE_ORIGIN=1，见 web/config.py）下改为
-        直接 403，适合确认无非浏览器调用的环境再开。
+      - 不带 Origin/Referer 的请求：默认直接 403（严格模式）；
+        只有显式设 MBOT_CSRF_REQUIRE_ORIGIN=0 才回到旧行为——
+        记一条告警日志后仍放行，供确认有非浏览器调用的环境临时用。
+      - 同站 Origin/Referer 但请求完全没有会话 cookie 时跳过
+        token 校验：没有可伪造的会话，CSRF 无从谈起，交给路由
+        自身的 get_current_user 返回 401（否则未登录的写请求会
+        被 403 掩盖成 CSRF 失败）。
     """
     path = request.url.path
     if not path.startswith("/api/"):
@@ -114,7 +116,7 @@ def _csrf_check(request):
                                 "code": "csrf_origin"}}
         logger.warning(
             "CSRF：%s %s 无 Origin/Referer，放行（非浏览器调用；"
-            "严格模式 MBOT_CSRF_REQUIRE_ORIGIN=1 下会拒绝）",
+            "严格模式默认开启，MBOT_CSRF_REQUIRE_ORIGIN=0 才关闭）",
             request.method, path)
         return None
     from urllib.parse import urlparse
@@ -129,6 +131,9 @@ def _csrf_check(request):
                                 "error": "跨站请求已拒绝",
                                 "code": "csrf_origin"}}
     session_token = request.cookies.get(config.SESSION_COOKIE)
+    if not session_token:
+        # 无会话 cookie：没有可伪造的会话，放行给路由鉴权（401）。
+        return None
     csrf_token = request.headers.get("x-csrf-token") or ""
     if not verify_csrf_token(session_token, csrf_token):
         return {"status_code": 403,

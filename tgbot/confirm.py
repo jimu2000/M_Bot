@@ -53,10 +53,13 @@ REAUTH_MAX_ATTEMPTS = 3
 # （删启动盘）、delpubip（删保留 IP）、delbucket（删 Bucket）、
 # batchterminate（批量删实例）、delbb / delbbsel / delibbsel
 # （删启动卷备份，单选与多选）。
+# v2.43.2（P0-11）：resetadminpw（/raninfo 重置面板管理员密码）
+# 也迁入——无二次确认误触一次即全员掉线，且新密码不再进 Telegram。
 NONCE_REQUIRED_ACTIONS = frozenset({
     "delgroup", "delpolicy", "rmgroup", "deluser", "delapikey",
     "terminate", "delvol", "delpubip", "delbucket", "batchterminate",
     "delbb", "delbbsel", "delibbsel",
+    "resetadminpw",
 })
 # 二次认证（面板管理员密码）适用的 action：L15 三类删除。
 REAUTH_REQUIRED_ACTIONS = frozenset({

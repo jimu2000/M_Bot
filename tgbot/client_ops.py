@@ -55,16 +55,13 @@ SSH_TIMEOUT = 30
 # 钉死版本（与 install.sh / scripts/deploy.sh 同值）：Telegram 一键
 # 升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个
 # commit），绝不 git pull 跟当前分支。
-# MBOT_PINNED_COMMIT is the real commit of the v2.29.1 tag (main head
-# 65a64c3c4f68398174e75f7ed637c04b5aa175ac, verified via git ls-remote
-# 2026-11-30; H-01). MBOT_PINNED_COMMIT 已填 v2.29.1 tag 的真实 commit。
-# NOTE (H-01): TAG and COMMIT moved together to v2.29.1 on 2026-11-30
-# (v2.29.1 tag cut on GitHub, verified via git ls-remote pointing at
-# 65a64c3c4f68398174e75f7ed637c04b5aa175ac); never move one without the
-# other (see install.sh for the full note).
-PINNED_TAG = os.environ.get("MBOT_PINNED_TAG", "v2.29.1")
-PINNED_COMMIT = os.environ.get(
-    "MBOT_PINNED_COMMIT", "65a64c3c4f68398174e75f7ed637c04b5aa175ac")
+# TODO (P0-1, v2.43.3 发版推送后补，见 install.sh)：MBOT_PINNED_COMMIT
+# 目前留空——v2.43.3 tag 尚未推送到 GitHub，还没有真实 commit 可填；
+# COMMIT 为空时 verify_pinned_head 只校验 tag，移动过的 tag 暂时拦不
+# 住。tag 打好并推送后立即用 `git ls-remote` 查真实 commit 填到这里，
+# 三处一起改回“已填”。绝不能把旧版 commit 填回来。
+PINNED_TAG = os.environ.get("MBOT_PINNED_TAG", "v2.43.3")
+PINNED_COMMIT = os.environ.get("MBOT_PINNED_COMMIT", "")
 # Pinned pip itself (M1, same pin as install.sh / scripts/deploy.sh):
 # pip is hash-anchored in requirements-pip.lock (pip-compile emits no
 # pip entry, so it cannot live in requirements.lock); upgrade_client
