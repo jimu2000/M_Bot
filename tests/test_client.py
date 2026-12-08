@@ -18,8 +18,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from oci.client import (AuthError, NotFoundError, OCIClient, OCIError,
                         OutOfCapacityError, QuotaExceededError,
-                        RateLimitError, classify_error,
-                        read_oci_config_profiles, resolve_oci_config_path)
+                        RateLimitError, _proxy_use_time_ok,
+                        _safe_oci_config_path, classify_error,
+                        read_oci_config_profiles, resolve_oci_config_path,
+                        validate_oci_cli_path)
 import oci.client as oci_client_mod
 
 # Placeholders (no real OCID in tests). 占位符（测试里不出现真实 OCID）。
@@ -226,6 +228,17 @@ class TestResolveOciConfigPath(unittest.TestCase):
     def test_neither_exists_returns_root_path(self):
         self.assertEqual(resolve_oci_config_path(), self.root)
 
+    def test_explicit_config_directory_rejected(self):
+        with patch.dict(os.environ,
+                        {oci_client_mod.OCI_CONFIG_ENV_VAR: self._tmp.name}):
+            with self.assertRaises(ValueError):
+                resolve_oci_config_path()
+
+    def test_safe_config_path_accepts_missing_regular_file(self):
+        self.assertEqual(
+            _safe_oci_config_path("/tmp/missing-oci-config"),
+            "/tmp/missing-oci-config")
+
 
 class TestReadOciConfigProfiles(unittest.TestCase):
 
@@ -388,6 +401,26 @@ class TestProxyUrlValidation(unittest.TestCase):
             from oci.client import get_oci_proxy
             self.assertIsNone(get_oci_proxy(proxy_file="/nonexistent/x"))
 
+    def test_proxy_default_file_uses_current_deploy_tree(self):
+        self.assertTrue(
+            oci_client_mod.PROXY_FILE.endswith(
+                os.path.join("web", "data", "oci_proxy.json")))
+        self.assertEqual(oci_client_mod._PROXY_RECHECK_TTL, 15.0)
+
+    def test_proxy_security_import_failure_is_fail_closed(self):
+        real_import = __import__
+
+        def fake_import(name, globals=None, locals=None, fromlist=(),
+                         level=0):
+            if name == "web.security":
+                raise RuntimeError("blocked for test")
+            return real_import(name, globals, locals, fromlist, level)
+
+        with patch.object(oci_client_mod, "_PROXY_RECHECK_CACHE", {}), \
+             patch("builtins.__import__", side_effect=fake_import):
+            self.assertFalse(
+                _proxy_use_time_ok("http://127.0.0.1:7890"))
+
 
 class TestErrorSanitization(unittest.TestCase):
     """S6：run/run_text 对外只给分类文案，原始错误脱敏后进日志/raw_output。"""
@@ -441,18 +474,43 @@ class TestOciCliPathValidation(unittest.TestCase):
                 validate_oci_cli_path(fake)
 
     def test_valid_path_passes(self):
-        from oci.client import validate_oci_cli_path
         with tempfile.TemporaryDirectory() as d:
             fake = os.path.join(d, "oci")
             with open(fake, "w") as f:
                 f.write("#!/bin/sh\n")
             os.chmod(fake, 0o755)
-            self.assertEqual(validate_oci_cli_path(fake), fake)
+            self.assertEqual(validate_oci_cli_path(fake),
+                             os.path.realpath(fake))
+
+    def test_group_or_other_writable_cli_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = os.path.join(d, "oci")
+            with open(fake, "w") as f:
+                f.write("#!/bin/sh\n")
+            os.chmod(fake, 0o775)
+            with self.assertRaises(ValueError):
+                validate_oci_cli_path(fake)
 
     def test_explicit_env_missing_cli_fails_fast(self):
         with patch.dict(os.environ, {"MBOT_OCI_CLI": "/nonexistent/oci"}):
             with self.assertRaises(ValueError):
                 OCIClient(profile="DEFAULT", region="ap-singapore-1")
+
+
+class TestSdkLoaderRetry(unittest.TestCase):
+    def setUp(self):
+        oci_client_mod._SDK = None
+        oci_client_mod._SDK_LOAD_ERROR = None
+        self.addCleanup(setattr, oci_client_mod, "_SDK", None)
+        self.addCleanup(setattr, oci_client_mod, "_SDK_LOAD_ERROR", None)
+
+    def test_import_error_is_not_cached_permanently(self):
+        fake_sdk = MagicMock()
+        with patch.object(oci_client_mod, "_import_real_sdk",
+                          side_effect=[ImportError("missing"), fake_sdk]):
+            with self.assertRaises(ImportError):
+                oci_client_mod._load_sdk()
+            self.assertIs(oci_client_mod._load_sdk(), fake_sdk)
 
 
 if __name__ == "__main__":

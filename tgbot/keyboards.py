@@ -94,7 +94,9 @@ from tgbot.monitoring import (TRAFFIC_GUARD_THRESHOLD_PRESETS,
                               fmt_threshold_gb,
                               traffic_guard_action_label)
 from tgbot.services import (
+    filter_tasks,
     instance_group_title,
+    normalize_task_filter,
     short_shape,
     sort_instances_by_group,
 )
@@ -126,7 +128,7 @@ ORACLE_MENU_ITEMS = [
     ("subscription", "18. 订阅信息"),
     ("traffic", "19. 本月流量"),
     ("quota", "20. 查询配额"),
-    ("tasks", "21. 查看运行中的任务"),
+    ("tasks", "21. 任务管理"),
     ("load", "22. 查看客户端负载"),
     ("memballoon", "23. 占用25%内存"),
     ("memclear", "24. 清除缓存和占用"),
@@ -467,22 +469,31 @@ def boot_confirm_keyboard(preset=None, lang="zh"):
     return InlineKeyboardMarkup(rows)
 
 
-def task_list_keyboard(tasks, lang="zh"):
-    """任务列表键盘：每条运行中任务一个取消按钮。
+def task_list_keyboard(tasks, lang="zh", task_filter="running"):
+    """任务列表键盘：顶部四档筛选，运行中任务挂取消按钮。
 
     tasks 是 TaskRegistry.list_all() 返回的列表，每项含 id/kind/status。
     按钮文字用任务的 label（在抢什么机器），没有 label 的旧任务
     退回短 ID；callback_data 始终是短 ID。
     """
+    task_filter = normalize_task_filter(task_filter)
+    filtered = filter_tasks(tasks, task_filter)
     rows = []
-    for task in tasks:
+    filter_row = []
+    for key in ("running", "failed", "success", "all"):
+        mark = "✅ " if key == task_filter else ""
+        filter_row.append(InlineKeyboardButton(
+            mark + bot_i18n.t(lang, f"tasks.filter_{key}"),
+            callback_data=f"t:filter:{key}"))
+    rows.append(filter_row)
+    for task in filtered:
         if task.get("status") in ("running", "pending"):
             label = task.get("label") or task.get("id")
             rows.append([InlineKeyboardButton(
                 bot_i18n.t(lang, "tasks.cancel", label=label),
                 callback_data=f"t:cancel:{task.get('id')}")])
     rows.append([InlineKeyboardButton(bot_i18n.t(lang, "common.refresh"),
-                                      callback_data="o:tasks"),
+                                      callback_data=f"o:tasks:{task_filter}"),
                  InlineKeyboardButton(bot_i18n.t(lang, "common.back_oracle"),
                                       callback_data="o:menu")])
     return InlineKeyboardMarkup(rows)

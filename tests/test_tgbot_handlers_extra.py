@@ -801,6 +801,26 @@ class TestHealthTasksProfiles(HandlersExtraTestCase):
         self.assertNotIn("已失败任务", text)
         self.assertNotIn("已取消任务", text)
 
+    async def test_tasks_filter_callback_switches_bucket(self):
+        running_id = self.tasks.register("grab", detail="运行中", label="运行任务")
+        failed_id = self.tasks.register("grab", detail="失败", label="失败任务")
+        success_id = self.tasks.register("grab", detail="成功", label="成功任务")
+        self.tasks.update(failed_id, status="failed")
+        self.tasks.update(success_id, status="done")
+
+        update = make_update(callback_data="t:filter:failed")
+        await he.task_filter_callback(update, make_context())
+        text = reply_text_of(update)
+        self.assertIn("失败任务", text)
+        self.assertNotIn("运行任务", text)
+        self.assertNotIn("成功任务", text)
+
+        update2 = make_update(callback_data="t:filter:success")
+        await he.task_filter_callback(update2, make_context())
+        text2 = reply_text_of(update2)
+        self.assertIn("成功任务", text2)
+        self.assertNotIn("失败任务", text2)
+
     async def test_profile_switch(self):
         profiles = {
             "DEFAULT": {"region": "ap-singapore-1",

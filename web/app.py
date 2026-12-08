@@ -267,8 +267,13 @@ def create_app():
     # Unified error envelope: HTTPException / validation failures also return {"ok": false, "error": "..."}, matching the manual error responses in each route. 统一错误信封：HTTPException / 参数校验失败也返回 {"ok": false, "error": "..."}，与各路由的手动错误响应一致。
     @app.exception_handler(HTTPException)
     async def http_exception_handler(request: Request, exc: HTTPException):
-        return JSONResponse(status_code=exc.status_code,
-                            content={"ok": False, "error": exc.detail})
+        content = {"ok": False, "error": exc.detail}
+        # 带 code 的异常（如 ReauthRequiredError 的 reauth_required）
+        # 把 code 一并返给前端识别；其他异常响应形状不变。
+        code = getattr(exc, "code", None)
+        if code:
+            content["code"] = code
+        return JSONResponse(status_code=exc.status_code, content=content)
 
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(request: Request,

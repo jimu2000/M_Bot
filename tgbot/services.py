@@ -738,14 +738,26 @@ class TaskRegistry:
     def list_all(self):
         """全部任务列表（按注册顺序；共享模式下含对方进程的任务）。"""
         with self._lock:
-            tasks = []
-            for task in self._tasks.values():
-                self._sync_cancel_flag(task)
-                tasks.append(dict(task))
+            local_tasks = list(self._tasks.values())
             if not self.tasks_file:
-                return tasks
-            seen = {t["id"] for t in tasks}
-            for record in task_store.load_records(self.tasks_file):
+                return [dict(task) for task in local_tasks]
+
+            # Load the shared file once instead of reading it again for every
+            # local task while synchronizing cancel_requested.
+            records = {
+                record["id"]: record
+                for record in task_store.load_records(self.tasks_file)
+            }
+            tasks = []
+            seen = set()
+            for task in local_tasks:
+                record = records.get(task["id"])
+                if record is not None:
+                    task["cancel_requested"] = record.get(
+                        "cancel_requested", False)
+                seen.add(task["id"])
+                tasks.append(dict(task))
+            for record in records.values():
                 if record["id"] not in seen:
                     tasks.append(self._record_to_task(record))
             return tasks
@@ -786,8 +798,44 @@ class TaskRegistry:
 # Global task registry (shared inside the bot process; task records are shared with the web panel via tasks.json). 全局任务注册表（机器人进程内共享；任务记录与网页版共用 tasks.json）。
 TASKS = TaskRegistry(tasks_file=task_store.tasks_path())
 
+TASK_FILTERS = ("running", "failed", "success", "all")
+TASK_RUNNING_STATUSES = ("pending", "running")
+TASK_TITLE_KEYS = {
+    "running": "tasks.title",
+    "failed": "tasks.title_failed",
+    "success": "tasks.title_success",
+    "all": "tasks.title_all",
+}
+TASK_EMPTY_KEYS = {
+    "running": "tasks.none",
+    "failed": "tasks.none_failed",
+    "success": "tasks.none_success",
+    "all": "tasks.none_all",
+}
 
-def fmt_task_list(tasks, lang="zh"):
+
+def normalize_task_filter(value):
+    """Return a valid task filter; unknown values fall back to running."""
+    return value if value in TASK_FILTERS else "running"
+
+
+def filter_tasks(tasks, task_filter="running"):
+    """Split tasks into the shared running / failed / success / all buckets.
+
+    The running bucket follows the web panel: pending + running. Cancelled
+    and unknown statuses appear only in the all bucket.
+    """
+    task_filter = normalize_task_filter(task_filter)
+    if task_filter == "all":
+        return list(tasks)
+    if task_filter == "failed":
+        return [t for t in tasks if t.get("status") == "failed"]
+    if task_filter == "success":
+        return [t for t in tasks if t.get("status") == "done"]
+    return [t for t in tasks if t.get("status") in TASK_RUNNING_STATUSES]
+
+
+def fmt_task_list(tasks, lang="zh", task_filter="running"):
     """任务列表全文：一行一个任务，只显示 label。
 
     不再显示 g1（grab, running, …）这种内部编号与英文类型，
@@ -795,9 +843,10 @@ def fmt_task_list(tasks, lang="zh"):
     一行一个、简单明了）。label 由注册方传入；没有 label 的
     旧任务退回“任务 <id>”。
     """
+    task_filter = normalize_task_filter(task_filter)
     if not tasks:
-        return bot_i18n.t(lang, "tasks.none")
-    lines = [bot_i18n.t(lang, "tasks.title") + "：", ""]
+        return bot_i18n.t(lang, TASK_EMPTY_KEYS[task_filter])
+    lines = [bot_i18n.t(lang, TASK_TITLE_KEYS[task_filter]) + "：", ""]
     for task in tasks:
         label = task.get("label") or bot_i18n.t(
             lang, "tasks.old_label", task_id=task['id'])

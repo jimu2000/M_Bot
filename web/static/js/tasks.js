@@ -9,11 +9,41 @@
   var I18n = window.MBotI18n;
   function t(key, params) { return I18n ? I18n.t(key, params) : key; }
   var tasks = [];
+  var currentFilter = "running";
   var expandedId = null;
   var pollTimer = null;
+  var filterButtons = null;
+  var lastRenderKey = "";
+  var TASK_FILTERS = ["running", "failed", "success", "all"];
+
+  function normalizeTaskFilter(value) {
+    return TASK_FILTERS.indexOf(value) >= 0 ? value : "running";
+  }
+
+  function backendStatus(t) {
+    return (t.status || t.state || "").toLowerCase();
+  }
+
+  function filterTasks(list, taskFilter) {
+    taskFilter = normalizeTaskFilter(taskFilter);
+    if (taskFilter === "all") return list;
+    if (taskFilter === "failed") {
+      return list.filter(function (task) { return backendStatus(task) === "failed"; });
+    }
+    if (taskFilter === "success") {
+      return list.filter(function (task) { return backendStatus(task) === "done"; });
+    }
+    return list.filter(function (task) {
+      var status = backendStatus(task);
+      return status === "pending" || status === "running";
+    });
+  }
 
   function taskStatus(t) {
     return (t.status || t.state || "UNKNOWN").toUpperCase();
+  }
+  function isRunningStatus(status) {
+    return status === "RUNNING" || status === "PENDING" || status === "IN_PROGRESS";
   }
   function taskMessage(t) {
     if (t.message) return t.message;
@@ -23,36 +53,69 @@
     return "—";
   }
   function isRunning(t) {
-    var s = taskStatus(t);
-    return s === "RUNNING" || s === "PENDING" || s === "IN_PROGRESS";
+    return isRunningStatus(taskStatus(t));
   }
 
-  function statusBadge(t) {
-    var s = taskStatus(t);
+  function statusBadge(t, s) {
     var label = window.MBotI18n ? window.MBotI18n.taskStatusLabel(s) : s;
-    if (isRunning(t)) return '<span class="badge badge-blue">' + MBot.escapeHtml(label) + "</span>";
+    if (isRunningStatus(s)) return '<span class="badge badge-blue">' + MBot.escapeHtml(label) + "</span>";
     if (s === "SUCCESS" || s === "COMPLETED" || s === "DONE") return '<span class="badge badge-green">' + MBot.escapeHtml(label) + "</span>";
     if (s === "FAILED" || s === "ERROR") return '<span class="badge badge-red">' + MBot.escapeHtml(label) + "</span>";
     if (s === "CANCELLED" || s === "CANCELED") return '<span class="badge badge-gray">' + MBot.escapeHtml(label) + "</span>";
     return '<span class="badge badge-gray">' + MBot.escapeHtml(label) + "</span>";
   }
 
+  function getFilterButtons() {
+    if (!filterButtons) {
+      filterButtons = Array.prototype.slice.call(
+        document.querySelectorAll("#task-filters [data-filter]"));
+    }
+    return filterButtons;
+  }
+
+  function renderFilterButtons() {
+    Array.prototype.forEach.call(getFilterButtons(), function (button) {
+      button.classList.toggle("btn-primary",
+        button.getAttribute("data-filter") === currentFilter);
+    });
+  }
+
+  function renderKey() {
+    var langMode = I18n && I18n.getMode ? I18n.getMode() : "";
+    return currentFilter + "\n" + expandedId + "\n" + langMode + "\n" +
+      JSON.stringify(tasks);
+  }
+
+  function renderEmptyTitle() {
+    var title = document.getElementById("task-empty-title");
+    if (title) title.textContent = t("tasks.empty_" + currentFilter);
+  }
+
   function render() {
+    var key = renderKey();
+    if (key === lastRenderKey) return;
+    lastRenderKey = key;
+
     var tbody = document.getElementById("task-tbody");
     var empty = document.getElementById("task-empty");
-    empty.hidden = tasks.length !== 0;
-    if (tasks.length === 0) {
+    var visible = filterTasks(tasks, currentFilter);
+    empty.hidden = visible.length !== 0;
+    renderFilterButtons();
+    renderEmptyTitle();
+    if (visible.length === 0) {
       tbody.innerHTML = "";
       return;
     }
-    tbody.innerHTML = tasks.map(function (task) {
+    tbody.innerHTML = visible.map(function (task) {
       var esc = MBot.escapeHtml;
       var id = String(task.id);
       var expanded = expandedId === id;
-      var cancelBtn = isRunning(task)
+      var status = taskStatus(task);
+      var running = isRunningStatus(status);
+      var cancelBtn = running
         ? '<button type="button" class="btn btn-sm btn-danger" data-act="cancel">' + t("common.cancel") + "</button>"
         : "";
-      var deleteBtn = isRunning(task)
+      var deleteBtn = running
         ? ""
         : '<button type="button" class="btn btn-sm btn-danger" data-act="delete">' + t("tasks.delete") + "</button>";
       // Backend task fields: label (display text, e.g. "抢机：xxx" or shape + instance name) / kind (type; falls back to this when an old task has no label) / detail (description) / status (pending/running/done/failed/cancelled) / created_at (second-level timestamp). 后端任务字段：label（显示说明，如“抢机：xxx”或规格·实例名）/ kind（类型，旧任务无 label 时退回它）/ detail（说明）/ status（pending/running/done/failed/cancelled）/ created_at（秒级时间戳）。
@@ -61,7 +124,7 @@
         '<tr class="task-row' + (expanded ? " expanded" : "") + '" data-task-id="' + esc(id) + '">' +
           "<td><b>" + esc(task.label || task.type || task.kind || "—") + "</b>" +
             (sub ? "<br><span style=\"color: var(--text-muted); font-size: 12px;\">" + esc(sub) + "</span>" : "") + "</td>" +
-          "<td>" + statusBadge(task) + "</td>" +
+          "<td>" + statusBadge(task, status) + "</td>" +
           "<td>" + esc(MBot.formatTime(task.started_at || task.created_at)) + "</td>" +
           "<td>" + esc(taskMessage(task)) + "</td>" +
           '<td><div class="row-actions">' + cancelBtn + deleteBtn + "</div></td>" +
@@ -230,6 +293,12 @@
     document.getElementById("btn-refresh-tasks").addEventListener("click", function () {
       loadTasks();
       loadPlans();
+    });
+    document.getElementById("task-filters").addEventListener("click", function (e) {
+      var button = e.target.closest("[data-filter]");
+      if (!button) return;
+      currentFilter = normalizeTaskFilter(button.getAttribute("data-filter"));
+      render();
     });
 
     // Re-render dynamic text after a language switch (task rows, plan rows and toasts go through the i18n dictionary). 语言切换后重渲染动态文案（任务行、计划行走 i18n 字典）。

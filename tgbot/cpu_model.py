@@ -21,6 +21,7 @@ tgbot.handlers_client.run_remote_command，测试用假函数）。
 import json
 import os
 import threading
+import time
 from datetime import datetime, timezone
 
 from tgbot import config as bot_config
@@ -41,8 +42,12 @@ UNKNOWN_MODEL_MAX_LEN = 40
 # =====================================================
 
 
-# Cache file read/write lock: the web panel's background detection is multi-threaded, so load-modify-write must be serialized, or two instances detected at once would overwrite each other's cache entries. 缓存文件读写锁：网页端后台检测是多线程，load-modify-write 必须串行，否则两个实例同时检测会互相覆盖对方的缓存条目。
-_CACHE_LOCK = threading.Lock()
+# Cache file read/write lock: the web panel's background detection is multi-threaded, so load-modify-write must be serialized, or two instances detected at once would overwrite each other's cache entries. RLock (not Lock): _invalidate_cpu_mem_cache() is called while the lock is already held by save/delete/prune — a plain Lock would deadlock on re-entry (v2.43.4 fix: the 5-second mem-cache patch deadlocked the full suite here). 缓存文件读写锁：网页端后台检测是多线程，load-modify-write 必须串行，否则两个实例同时检测会互相覆盖对方的缓存条目。用 RLock 而非 Lock：_invalidate_cpu_mem_cache() 在 save/delete/prune 已持锁时调用，普通 Lock 重入会死锁（v2.43.4 修复：5 秒短读缓存补丁曾在此死锁全量测试）。
+_CACHE_LOCK = threading.RLock()
+# Short in-memory read cache for repeated list/detail reads. Writes invalidate
+# it immediately, so this only avoids repeated JSON file parsing between writes.
+_MODEL_MEM_TTL = 5.0
+_MEM_CACHE = {"at": 0.0, "data": {}, "path": None}
 
 
 def parse_cpu_model(text):
@@ -78,18 +83,35 @@ def parse_cpu_model(text):
     return value[:UNKNOWN_MODEL_MAX_LEN]
 
 
+def _invalidate_cpu_mem_cache():
+    """清空进程内短读缓存；写文件成功后调用。"""
+    with _CACHE_LOCK:
+        _MEM_CACHE["at"] = 0.0
+        _MEM_CACHE["data"] = {}
+        _MEM_CACHE["path"] = None
+
+
 def load_cpu_models():
     """读缓存文件，返回 {实例 OCID: {"model": str, "checked_at": str}}。
 
     文件不存在或损坏时返回空 dict（不抛异常，调用方按未检测处理）。
     """
+    now = time.monotonic()
     with _CACHE_LOCK:
+        if (_MEM_CACHE["data"]
+                and _MEM_CACHE["path"] == CPU_MODELS_FILE
+                and now - _MEM_CACHE["at"] < _MODEL_MEM_TTL):
+            return _MEM_CACHE["data"]
         try:
             with open(CPU_MODELS_FILE, encoding="utf-8") as f:
                 data = json.load(f)
         except (OSError, ValueError):
-            return {}
-    return data if isinstance(data, dict) else {}
+            data = {}
+        data = data if isinstance(data, dict) else {}
+        _MEM_CACHE["at"] = now
+        _MEM_CACHE["data"] = data
+        _MEM_CACHE["path"] = CPU_MODELS_FILE
+    return data
 
 
 def cached_cpu_model(instance_id):
@@ -117,6 +139,7 @@ def save_cpu_model(instance_id, model):
             "checked_at": datetime.now(timezone.utc).isoformat(),
         }
         atomic_write_json(CPU_MODELS_FILE, data)
+        _invalidate_cpu_mem_cache()
 
 
 def delete_cpu_model(instance_id):
@@ -133,6 +156,7 @@ def delete_cpu_model(instance_id):
             return
         del data[instance_id]
         atomic_write_json(CPU_MODELS_FILE, data)
+        _invalidate_cpu_mem_cache()
 
 
 def prune_cpu_models(keep_ids):
@@ -155,6 +179,7 @@ def prune_cpu_models(keep_ids):
         for key in stale:
             del data[key]
         atomic_write_json(CPU_MODELS_FILE, data)
+        _invalidate_cpu_mem_cache()
     return len(stale)
 
 

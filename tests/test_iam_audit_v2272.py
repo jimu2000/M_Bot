@@ -538,10 +538,15 @@ class McpFixedProfileTestCase(unittest.TestCase):
         self.mock_client = self.mock_client_cls.return_value
 
     def test_caller_profile_argument_is_ignored(self):
-        with patch.object(self.mcp_server.oci_instance, "list_instances",
-                          return_value=[]):
-            result = self.mcp_server.oci_list_instances(
-                profile="ACCOUNT2", region="us-sanjose-1")
+        # v2.43.4：MCP 区域白名单未配置时只许默认区域；本用例传
+        # us-sanjose-1 验 profile 被忽略，须先把该区域放进白名单，
+        # 否则区域校验先拒掉、用例测不到 profile 忽略这一层。
+        with patch.dict(os.environ, {"MBOT_OCI_REGION_ALLOWLIST":
+                                     "ap-singapore-1,us-sanjose-1"}):
+            with patch.object(self.mcp_server.oci_instance, "list_instances",
+                              return_value=[]):
+                result = self.mcp_server.oci_list_instances(
+                    profile="ACCOUNT2", region="us-sanjose-1")
         self.assertTrue(result["ok"])
         # 调用方传 ACCOUNT2，实际建客户端仍用服务端固定 profile。
         self.mock_client_cls.assert_called_once_with(

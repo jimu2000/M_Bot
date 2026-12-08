@@ -29,6 +29,11 @@ import time
 
 logger = logging.getLogger(__name__)
 
+# One reused pool for public-IP lookup parallelism. Creating a ThreadPoolExecutor
+# per list refresh paid thread startup/teardown overhead for mostly I/O-bound OCI
+# calls; the idle threads here stay below the existing five-way lookup width.
+_IP_POOL = ThreadPoolExecutor(max_workers=5, thread_name_prefix="public-ip")
+
 # ================= 配置区（改这里） =================
 # Default display name when change_public_ip() creates a reserved IP. change_public_ip() 创建保留 IP 时的默认显示名。
 DEFAULT_CHANGED_IP_NAME = "changed-ip"
@@ -165,8 +170,7 @@ def attach_public_ips(cli, instances, max_workers=5):
         except Exception:  # noqa: BLE001 - 单台失败记 None，不拖垮列表
             return None
 
-    with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        ips = list(pool.map(_fetch, todo))
+    ips = list(_IP_POOL.map(_fetch, todo))
     for idx, ip in zip(todo, ips):
         instances[idx]["public-ip"] = ip
     return instances
@@ -218,8 +222,7 @@ def attach_public_ips_bulk(cli, instances, compartment_id, max_workers=5,
         try:
             attachments = cli.sdk_list_vnic_attachments(compartment_id) or []
         except Exception:  # noqa: BLE001 - 批量列表失败，回退逐台查
-            with ThreadPoolExecutor(max_workers=max_workers) as pool:
-                ips = list(pool.map(_fetch_one, todo))
+            ips = list(_IP_POOL.map(_fetch_one, todo))
             for idx, ip in zip(todo, ips):
                 results[idx] = ip
             return results
@@ -256,8 +259,7 @@ def attach_public_ips_bulk(cli, instances, compartment_id, max_workers=5,
         except Exception:  # noqa: BLE001 - 单台失败记 None，不拖垮列表
             return None
 
-    with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        ips = list(pool.map(_fetch_bulk, todo))
+    ips = list(_IP_POOL.map(_fetch_bulk, todo))
     for idx, ip in zip(todo, ips):
         results[idx] = ip
     return results
@@ -1022,9 +1024,9 @@ def change_public_ip(cli, compartment_id, instance_id,
 
     参数：
       prefix：目标网段，可空；空表示不过滤、只换一次。支持 CIDR
-        （如 "129.150.48.0/24"）或点分十进制前缀（如 "129.150.48."、
+        （如 "203.0.113.105/24"）或点分十进制前缀（如 "129.150.48."、
         "129.150"）；格式非法抛 ValueError。
-      max_retries：总尝试次数，默认 10，须为 1–50 的整数，超范围
+      max_retries：总尝试次数，默认 10，须为 1–200 的整数，超范围
         抛 ValueError。
       on_old_ip_record：可选回调，每轮删旧 IP 前调一次，参数是
         {"instance_id", "public_ip_id", "ip_address", "lifetime"}；
@@ -1050,8 +1052,8 @@ def change_public_ip(cli, compartment_id, instance_id,
         max_retries = 10
     if (isinstance(max_retries, bool)
             or not isinstance(max_retries, int)
-            or not 1 <= max_retries <= 50):
-        raise ValueError("max_retries 须为 1–50 的整数")
+            or not 1 <= max_retries <= 200):
+        raise ValueError("max_retries 须为 1–200 的整数")
     if isinstance(prefix, str):
         prefix = prefix.strip() or None
     if prefix is not None:

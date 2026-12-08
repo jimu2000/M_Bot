@@ -421,7 +421,7 @@ class TestStartHelpOracle(HandlersI18nTestCase):
         texts = button_texts(reply_markup_of(update))
         self.assertIn("1. Boot (Grab)", texts)
         self.assertIn("20. Check Quota", texts)
-        self.assertIn("21. Running Tasks", texts)
+        self.assertIn("21. Task Manager", texts)
         self.assertIn("🌐 Language: 中文", texts)
         self.assertIn("o:lang", button_data(reply_markup_of(update)))
         page2 = kb.oracle_menu_keyboard(1, lang="en")

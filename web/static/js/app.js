@@ -499,6 +499,105 @@
     }
   }
 
+  /* ---------- 重新认证弹框（v2.43.7，敏感操作二次确认） ---------- */
+  // Shared password prompt (same modal-root pattern as confirmHostKey):
+  // resolves the password string on confirm, null on cancel / close /
+  // overlay click / Esc; Enter confirms. The password lives only in
+  // memory for the reauth call — never logged, never written anywhere
+  // else. 共享密码输入框（与 confirmHostKey 同款 modal-root 弹框）：
+  // 确认返回密码字符串，取消/关闭/点遮罩/Esc 返回 null，回车确认。
+  // 密码只放内存传重新认证接口，不记日志、不写别处。
+  function promptPassword(title, bodyHtml, confirmText) {
+    return new Promise(function (resolve) {
+      var root = document.getElementById("modal-root");
+      var overlay = document.createElement("div");
+      overlay.className = "modal-overlay";
+      overlay.innerHTML =
+        '<div class="modal-box">' +
+          '<div class="modal-head"><span>' + escapeHtml(title) + '</span>' +
+          '<button type="button" class="modal-close" aria-label="' + escapeHtml(t("app.close", "关闭")) + '">×</button></div>' +
+          '<div class="modal-body">' + bodyHtml +
+            '<div class="form-group"><input type="password" class="reauth-password-input" autocomplete="current-password" placeholder="' +
+            escapeHtml(t("app.reauth_password_ph", "登录密码")) + '"></div>' +
+          '</div>' +
+          '<div class="modal-foot">' +
+            '<button type="button" class="btn" data-act="cancel">' + escapeHtml(t("app.cancel", "取消")) + '</button>' +
+            '<button type="button" class="btn btn-primary" data-act="ok">' +
+              escapeHtml(confirmText || t("app.reauth_confirm", "确认")) + '</button>' +
+          '</div></div>';
+      root.appendChild(overlay);
+      var input = overlay.querySelector(".reauth-password-input");
+      function done(value) { overlay.remove(); resolve(value); }
+      function confirm() {
+        done(input ? input.value : "");
+      }
+      overlay.querySelector('[data-act="cancel"]').addEventListener("click", function () { done(null); });
+      overlay.querySelector('[data-act="ok"]').addEventListener("click", confirm);
+      overlay.querySelector(".modal-close").addEventListener("click", function () { done(null); });
+      overlay.addEventListener("click", function (e) { if (e.target === overlay) done(null); });
+      overlay.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); confirm(); }
+        else if (e.key === "Escape") { e.preventDefault(); done(null); }
+      });
+      if (input) input.focus();
+    });
+  }
+
+  // Re-authenticate the current session: prompt for the login password
+  // and POST /api/auth/reauth. Returns true on success, false on
+  // cancel / wrong password / lockout (the backend's error text is
+  // toasted verbatim, never swallowed silently). noRedirect:true is
+  // required — a wrong password returns 401 and must not bounce the
+  // user to /login. 重新认证当前会话：弹密码框，调
+  // POST /api/auth/reauth。成功返回 true；取消/密码错/锁定返回
+  // false（后端返回的 error 原文 toast 出来，不静默吞掉）。
+  // 必须带 noRedirect:true——密码错返 401，不带会跳登录页。
+  async function reauthenticate() {
+    var password = await promptPassword(
+      t("app.reauth_title", "重新认证"),
+      "<p>" + escapeHtml(t("app.reauth_hint", "该操作比较敏感，请重新输入登录密码确认身份。")) + "</p>",
+      t("app.reauth_confirm", "确认"));
+    if (password === null) return false;
+    if (!password) {
+      toast(t("app.reauth_empty", "请输入登录密码"), "error");
+      return false;
+    }
+    try {
+      await api("/api/auth/reauth", {
+        method: "POST",
+        body: { password: password },
+        noRedirect: true,
+      });
+      return true;
+    } catch (e) {
+      toast(t("app.reauth_failed", "重新认证失败：{error}", { error: e.message }), "error");
+      return false;
+    }
+  }
+
+  // Run a sensitive call, retrying once after re-authentication when
+  // the backend demands it (403 + code=reauth_required; a 403 whose
+  // error text mentions re-authentication is also accepted, for
+  // backends predating the code). Anything else, or a cancelled /
+  // failed re-authentication, rethrows the original error.
+  // 跑一次敏感调用：后端要求重新认证时（403 + code=reauth_required；
+  // 403 且 error 文本含“重新认证”也认，防后端旧版）弹密码框认证，
+  // 成功后重试一次；其他错误、或用户取消/认证失败时抛原错。
+  async function withReauth(fn) {
+    try {
+      return await fn();
+    } catch (err) {
+      var data = (err && err.data) || null;
+      var isReauth = err && err.status === 403 &&
+        ((data && data.code === "reauth_required") ||
+         (err.message && err.message.indexOf("重新认证") !== -1));
+      if (!isReauth) throw err;
+      var ok = await reauthenticate();
+      if (!ok) throw err;
+      return await fn();
+    }
+  }
+
   /* ---------- 创建备份确认框（实例详情与启动盘页共用） ---------- */
   // Shared create-backup dialog (instance detail + volumes page): name input (empty = the server generates "<volume>-backup-YYYYMMDD-HHMM") + type select (FULL / INCREMENTAL); resolves {name, type} on confirm, null on cancel / close / overlay click. 创建备份确认框（实例详情与启动盘页共用）：名字输入（留空后端自动生成）+ 类型选择（FULL/增量）；确认返回 {name, type}，取消/关闭/点遮罩返回 null。
   function createBackupDialog(defaultName) {
@@ -791,6 +890,9 @@
     closeModal: closeModal,
     confirmDialog: confirmDialog,
     confirmHostKey: confirmHostKey,
+    promptPassword: promptPassword,
+    reauthenticate: reauthenticate,
+    withReauth: withReauth,
     createBackupDialog: createBackupDialog,
     defaultBackupName: defaultBackupName,
     backupBootVolume: backupBootVolume,

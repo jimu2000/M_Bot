@@ -124,6 +124,28 @@ class TestOsVersionCache(unittest.TestCase):
         self.assertEqual(ov.cached_os_version(FAKE_OCID), "Debian 13.7")
         self.assertIsNone(ov.cached_os_version(FAKE_OCID_2))
 
+    def test_save_delete_prune_no_deadlock_and_path_switch_fresh(self):
+        # 回归（v2.43.4）：与 tgbot/cpu_model.py 同款——
+        # _invalidate_os_mem_cache 在持锁时重入普通 Lock 会死锁
+        # （现为 RLock），换缓存文件路径后不得读到旧路径脏数据。
+        ov.save_os_version(FAKE_OCID, "Debian 13.7")
+        ov.save_os_version(FAKE_OCID_2, "Ubuntu 22.04")
+        ov.delete_os_version(FAKE_OCID)
+        self.assertIsNone(ov.cached_os_version(FAKE_OCID))
+        self.assertEqual(ov.cached_os_version(FAKE_OCID_2), "Ubuntu 22.04")
+        ov.prune_os_versions([FAKE_OCID_2])
+        self.assertEqual(ov.cached_os_version(FAKE_OCID_2), "Ubuntu 22.04")
+        fd, other = tempfile.mkstemp(suffix=".json")
+        os.close(fd)
+        os.unlink(other)
+        try:
+            with patch.object(ov, "OS_VERSIONS_FILE", other):
+                self.assertEqual(ov.load_os_versions(), {})
+                self.assertIsNone(ov.cached_os_version(FAKE_OCID_2))
+        finally:
+            if os.path.exists(other):
+                os.unlink(other)
+
     def test_load_corrupt_file_returns_empty(self):
         with open(self.path, "w", encoding="utf-8") as f:
             f.write("{not json")

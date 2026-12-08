@@ -144,6 +144,19 @@ class BootShrinkWebTestCase(unittest.TestCase):
         return r
 
 
+_REAL_EXISTS = os.path.exists
+
+
+def _exists_no_guard_key(path, *args, **kwargs):
+    # 主机隔离（v2.43.6）：.160 上 /root/.ssh/rbot_guard 真实存在，
+    # 路由会优先用守护密钥、_instance_ssh_runner 多传 key_filename，
+    # 只测密码路径的用例会因此失败；本用例里当作守护密钥不存在，
+    # 其余路径委托真实 exists。
+    if path == "/root/.ssh/rbot_guard":
+        return False
+    return _REAL_EXISTS(path, *args, **kwargs)
+
+
 class TestShrinkBootVolumeApi(BootShrinkWebTestCase):
     """POST /api/instances/{id}/shrink-boot-volume。"""
 
@@ -266,6 +279,8 @@ class TestShrinkBootVolumeApi(BootShrinkWebTestCase):
         self.assertEqual(r.status_code, 409)
         self.assertIn("正在缩容", r.json()["error"])
 
+    @patch("web.routes.boot_shrink.os.path.exists",
+           side_effect=_exists_no_guard_key)
     @patch("tgbot.instance_credentials.get_ssh_port",
            return_value=2222)
     @patch("web.routes.boot_shrink.start_bootshrink_task",
@@ -287,7 +302,7 @@ class TestShrinkBootVolumeApi(BootShrinkWebTestCase):
     def test_success_starts_task(self, _mock_resolve, _mock_get,
                                  _mock_backup, _mock_vol, _mock_ip,
                                  _mock_pw, _mock_runner, mock_start,
-                                 _mock_port):
+                                 _mock_port, _mock_exists):
         r = self.client.post(self._url(),
                              json=_good_body(delete_backup=True))
         self.assertEqual(r.status_code, 200)

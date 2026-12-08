@@ -42,9 +42,16 @@ def _mock_tls(cert):
 
 class TestCheckSslExpiry(unittest.TestCase):
 
+    def _public_resolver(self, address="93.184.216.34"):
+        return MagicMock(return_value=[
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "",
+             (address, 0))])
+
     def _run(self, cert, domain="example.com", port=443):
         mock_create, mock_create_context = _mock_tls(cert)
-        with patch("clouds.cloudflare.socket.create_connection",
+        mock_resolve = self._public_resolver()
+        with patch("clouds.cloudflare.socket.getaddrinfo", mock_resolve), \
+             patch("clouds.cloudflare.socket.create_connection",
                    mock_create), \
              patch("clouds.cloudflare.ssl.create_default_context",
                    mock_create_context):
@@ -89,7 +96,9 @@ class TestCheckSslExpiry(unittest.TestCase):
     def test_connection_failure_raises_network_error_with_domain(self):
         mock_create, mock_create_context = _mock_tls(None)
         mock_create.side_effect = OSError("unreachable")
-        with patch("clouds.cloudflare.socket.create_connection",
+        mock_resolve = self._public_resolver()
+        with patch("clouds.cloudflare.socket.getaddrinfo", mock_resolve), \
+             patch("clouds.cloudflare.socket.create_connection",
                    mock_create), \
              patch("clouds.cloudflare.ssl.create_default_context",
                    mock_create_context):
@@ -104,7 +113,9 @@ class TestCheckSslExpiry(unittest.TestCase):
     def test_ssl_error_raises_network_error(self):
         mock_create, mock_create_context = _mock_tls(None)
         mock_create.side_effect = ssl.SSLError("bad handshake")
-        with patch("clouds.cloudflare.socket.create_connection",
+        mock_resolve = self._public_resolver()
+        with patch("clouds.cloudflare.socket.getaddrinfo", mock_resolve), \
+             patch("clouds.cloudflare.socket.create_connection",
                    mock_create), \
              patch("clouds.cloudflare.ssl.create_default_context",
                    mock_create_context):
@@ -131,6 +142,26 @@ class TestCheckSslExpiry(unittest.TestCase):
             self._run({"notAfter": "not-a-date"})
         self.assertEqual(ctx.exception.kind, "api")
         self.assertIn("example.com", str(ctx.exception))
+
+    def test_private_and_metadata_addresses_rejected(self):
+        for address in ("127.0.0.1", "10.0.0.5", "169.254.169.254"):
+            mock_resolve = MagicMock(return_value=[
+                (socket.AF_INET, socket.SOCK_STREAM, 6, "",
+                 (address, 0))])
+            mock_create = MagicMock()
+            with patch("clouds.cloudflare.socket.getaddrinfo",
+                       mock_resolve), \
+                 patch("clouds.cloudflare.socket.create_connection",
+                       mock_create):
+                with self.assertRaises(CloudflareError) as ctx:
+                    check_ssl_expiry("example.com")
+            self.assertEqual(ctx.exception.kind, "network")
+            mock_create.assert_not_called()
+
+    def test_invalid_port_rejected(self):
+        with self.assertRaises(CloudflareError) as ctx:
+            check_ssl_expiry("example.com", 70000)
+        self.assertEqual(ctx.exception.kind, "api")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,8 @@
   var currentRegion = null;
   var shrinkOpen = false;
   var shrinkLoadedLang = null;
+  var sshlockOpen = false;
+  var sshlockLoadedLang = null;
 
   function qs(id) { return document.getElementById(id); }
 
@@ -143,6 +145,41 @@
     if (open) loadShrinkTutorial();
   }
 
+  /* 锁定后恢复 SSH 教程：与缩容教程同款只读静态片段，按当前语言加载
+     （zh/en），跟随语言切换重载；正文中文，标题中英双语。
+     SSH-lockout tutorial: same read-only static-fragment pattern as the
+     shrink tutorial, loaded for the current language and reloaded on
+     language switch; body in Chinese, title bilingual. */
+  function loadSshlockTutorial() {
+    var box = qs("sshlock-tutorial");
+    if (!box) return;
+    var lang = shrinkLang();
+    if (sshlockLoadedLang === lang) return;
+    if (typeof window.fetch !== "function") {
+      box.textContent = t("rescue.sshlock_load_failed", { error: "fetch" });
+      return;
+    }
+    box.textContent = t("rescue.loading");
+    window.fetch("/static/docs/ssh-lockout-tutorial-" + lang + ".html").then(function (resp) {
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return resp.text();
+    }).then(function (html) {
+      box.innerHTML = html;
+      sshlockLoadedLang = lang;
+    }).catch(function (err) {
+      box.textContent = t("rescue.sshlock_load_failed", { error: err.message });
+    });
+  }
+
+  function setSshlockOpen(open) {
+    sshlockOpen = open;
+    var box = qs("sshlock-tutorial");
+    var btn = qs("btn-sshlock-tutorial");
+    if (box) box.hidden = !open;
+    if (btn) btn.textContent = t(open ? "rescue.sshlock_hide" : "rescue.sshlock_show");
+    if (open) loadSshlockTutorial();
+  }
+
   function selectedInstance(selectId) {
     var sel = qs(selectId);
     if (!sel || !instances.length) return null;
@@ -163,6 +200,7 @@
     window.addEventListener("mbot-lang-change", function () {
       loadAll();
       if (shrinkOpen) setShrinkOpen(true);
+      if (sshlockOpen) setSshlockOpen(true);
     });
     profileSelect.addEventListener("change", function (e) {
       currentProfile = e.target.value;
@@ -181,6 +219,9 @@
 
     var shrinkBtn = qs("btn-shrink-tutorial");
     if (shrinkBtn) shrinkBtn.addEventListener("click", function () { setShrinkOpen(!shrinkOpen); });
+
+    var sshlockBtn = qs("btn-sshlock-tutorial");
+    if (sshlockBtn) sshlockBtn.addEventListener("click", function () { setSshlockOpen(!sshlockOpen); });
 
     qs("btn-preflight").addEventListener("click", function () {
       var inst = selectedInstance("preflight-instance");

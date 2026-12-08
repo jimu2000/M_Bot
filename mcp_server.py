@@ -112,6 +112,23 @@ def _server_actor_ocid():
     return get_profile_user_id(_server_profile())
 
 
+def _allowlist(env_name, default_value):
+    """读取逗号分隔白名单；未配置时只允许服务端默认值。"""
+    raw = os.environ.get(env_name)
+    if not raw:
+        return {default_value}
+    return {item.strip() for item in raw.split(",") if item.strip()}
+
+
+def _validate_allowed(value, allowed, label):
+    value = (value or "").strip()
+    if not value:
+        return None
+    if value not in allowed:
+        raise ValueError(f"{label} 不在 MCP 服务端白名单内：{value}")
+    return value
+
+
 def _authorize_mcp_resource_read():
     """实例查询类工具的角色校验（v2.27.2 M4）：调用方身份必须
     能确认（绑定 profile 解析得出 API 用户 OCID），且角色解析
@@ -134,14 +151,21 @@ def _authorize_mcp_resource_read():
 def _make_client(profile="", region=""):
     """构造 OCIClient：profile 一律用服务端固定值（调用方传的
     profile 参数直接忽略，见 _server_profile）；region 为空时
-    用配置区默认值。"""
-    return OCIClient(profile=_server_profile(),
-                     region=region or DEFAULT_REGION)
+    用配置区默认值，非默认 region 必须命中服务端白名单。"""
+    allowed_regions = _allowlist("MBOT_OCI_REGION_ALLOWLIST", DEFAULT_REGION)
+    selected_region = _validate_allowed(
+        region or DEFAULT_REGION, allowed_regions, "OCI 区域") or DEFAULT_REGION
+    return OCIClient(profile=_server_profile(), region=selected_region)
 
 
 def _resolve_compartment(compartment_id=""):
-    """空 compartment_id 用配置区默认值。"""
-    return compartment_id or DEFAULT_COMPARTMENT_ID
+    """空 compartment_id 用配置区默认值；非默认 compartment 必须命中白名单。"""
+    allowed_compartments = _allowlist(
+        "MBOT_OCI_COMPARTMENT_ALLOWLIST", DEFAULT_COMPARTMENT_ID)
+    selected = _validate_allowed(
+        compartment_id or DEFAULT_COMPARTMENT_ID,
+        allowed_compartments, "compartment")
+    return selected or DEFAULT_COMPARTMENT_ID
 
 
 def _unwrap(data):

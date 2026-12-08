@@ -17,6 +17,7 @@
     records = client.list_dns_records("zone-id-123")
 """
 
+import ipaddress
 import os
 import re
 import socket
@@ -384,6 +385,38 @@ def get_client():
 
 # ---------- SSL 证书到期检查（不走 Cloudflare API，直连 443） ----------
 
+def _public_endpoint_addresses(domain):
+    """解析域名并返回允许直连的公网 IP 列表。
+
+    内网、回环、链路本地、多播、保留段和未指定地址一律拒绝；云元数据
+    地址落在链路本地段，随 link-local 规则一起拦截。
+    """
+    if not isinstance(domain, str) or not domain.strip():
+        raise CloudflareError("SSL 检查域名不能为空", kind="api")
+    host = domain.strip()
+    if "/" in host or "@" in host or host.startswith("-"):
+        raise CloudflareError("SSL 检查域名格式不合法", kind="api")
+    try:
+        infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+    except socket.gaierror as exc:
+        raise CloudflareError(
+            f"无法解析 {host} 的 SSL 检查主机地址",
+            kind="network") from exc
+    addresses = [info[4][0] for info in infos]
+    if not addresses:
+        raise CloudflareError(
+            f"无法解析 {host} 的 SSL 检查主机地址", kind="network")
+    for address in addresses:
+        parsed = ipaddress.ip_address(address)
+        if (parsed.is_loopback or parsed.is_private
+                or parsed.is_link_local or parsed.is_multicast
+                or parsed.is_reserved or parsed.is_unspecified):
+            raise CloudflareError(
+                f"SSL 检查目标 {host} 解析到内网或保留地址，已拒绝",
+                kind="network")
+    return addresses
+
+
 def check_ssl_expiry(domain, port=443):
     """直连 domain:port 取 TLS 证书到期日（标准库 ssl，不需要凭据）。
 
@@ -392,6 +425,9 @@ def check_ssl_expiry(domain, port=443):
     连接失败 / 证书无到期日时抛 CloudflareError（kind="network"/"api"），
     错误信息只带域名，不裸露 socket 细节。
     """
+    if not isinstance(port, int) or not 1 <= port <= 65535:
+        raise CloudflareError("SSL 检查端口必须在 1-65535 之间", kind="api")
+    _public_endpoint_addresses(domain)
     context = ssl.create_default_context()
     try:
         with socket.create_connection((domain, port),

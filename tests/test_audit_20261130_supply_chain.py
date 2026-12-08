@@ -367,9 +367,8 @@ class TestM3NginxAutoUpdate(unittest.TestCase):
 
 class TestM5PinnedTagCommit(unittest.TestCase):
     """M5/H-01：钉死 tag/commit 三处一致；GPG 只 warn 不阻止（预期内，
-    待用户定）；TAG 为 v2.43.3，COMMIT 暂时留空（v2.43.3 tag 尚未推送
-    到 GitHub，见 install.sh 的 TODO；发版推送后填真实 commit 并把
-    下面的空 COMMIT 断言改回“已填”）。"""
+    待用户定）；TAG 为 v2.43.7，COMMIT 待填（v2.43.7 tag 尚未推送到
+    GitHub，尚无真实 commit，留空）。"""
 
     def _pins(self, text):
         tag = re.search(r'MBOT_PINNED_TAG="\$\{MBOT_PINNED_TAG:-([^}]+)\}"',
@@ -390,13 +389,11 @@ class TestM5PinnedTagCommit(unittest.TestCase):
             r'"MBOT_PINNED_COMMIT", "([^"]*)"',
             client_ops).group(1)
         self.assertEqual((install_tag, deploy_tag, py_tag),
-                         ("v2.43.3", "v2.43.3", "v2.43.3"))
-        # P0-1（v2.43.3）：COMMIT 暂时留空——v2.43.3 tag 尚未推送到
-        # GitHub，还没有真实 commit 可填（旧版 commit 绝不能填回来，
-        # 否则新 tag 永远校验失败）。三处同步留空；tag 打好并推送后，
-        # 用 `git ls-remote` 查真实 commit 填到三处，并把本断言改回
-        # 三处等于该 commit。留空期间三路 verify_pinned_head 只校验
-        # tag（HEAD 必须等于 tag 的 commit），移动过的 tag 暂时拦不住。
+                         ("v2.43.7", "v2.43.7", "v2.43.7"))
+        # P0-1（v2.43.7）：COMMIT 待填——v2.43.7 tag 尚未推送到 GitHub，
+        # 尚无真实 commit，三处都留空（推送后用 `git ls-remote` 查
+        # 真实 commit 填入；旧版 commit 绝不能填回来，否则新 tag
+        # 永远校验失败）。
         self.assertEqual((install_commit, deploy_commit, py_commit),
                          ("", "", ""))
 
@@ -432,27 +429,28 @@ class TestM5PinnedTagCommit(unittest.TestCase):
 
 
 class TestH01PinnedCommitPending(unittest.TestCase):
-    """H-01：COMMIT 暂时留空（v2.43.3 tag 尚未推送到 GitHub）；TAG 为
-    v2.43.3（与 VERSION 一致，见 TestM5 的 test_pinned_tag_matches_
-    version）。留空期间默认走 tag-only 校验（HEAD 必须等于 tag 的
-    commit），移动过的 tag 暂时拦不住——下面的用例把“显式传 COMMIT
+    """H-01：COMMIT 待填（v2.43.7 tag 尚未推送到 GitHub，尚无真实
+    commit，留空；推送后用 `git ls-remote` 查真实 commit 填入三处）；
+    TAG 为 v2.43.7（与 VERSION 一致，见 TestM5 的
+    test_pinned_tag_matches_version）。默认只校验 tag（HEAD 必须
+    等于 tag 的 commit），移动过的 tag 在 COMMIT 为空时会被放行
+    （已知缺口，填好 COMMIT 后关闭）——下面的用例把“显式传 COMMIT
     时仍拒绝移动 tag”与“默认空 COMMIT 时接受移动 tag（已知缺口）”
-    分开断言；v2.43.3 tag 推送后填真实 commit，并把本类改回“已填”
-    状态。"""
+    分开断言，空 COMMIT 的用例是显式传空值测代码路径，不是测默认值。"""
 
     HEAD = "65a64c3c4f68398174e75f7ed637c04b5aa175ac"
 
-    def test_module_defaults_are_v2_43_3_tag_only(self):
-        # 默认钉死 v2.43.3（与 install.sh / scripts/deploy.sh 同值）；
-        # COMMIT 留空待发版推送后填（见 install.sh 的 TODO）。
+    def test_module_defaults_are_v2_43_7_tag_and_empty_commit(self):
+        # 默认钉死 v2.43.7（与 install.sh / scripts/deploy.sh 同值）；
+        # COMMIT 待填（v2.43.7 tag 尚未推送，尚无真实 commit，留空）。
         from tgbot.client_ops import PINNED_COMMIT, PINNED_TAG
-        self.assertEqual(PINNED_TAG, "v2.43.3")
+        self.assertEqual(PINNED_TAG, "v2.43.7")
         self.assertEqual(PINNED_COMMIT, "")
 
     @patch("tgbot.client_ops._run")
     def test_verify_with_empty_default_commit_accepts_matching_tag(
             self, mock_run):
-        # COMMIT 为空时只校验 tag：HEAD == tag commit 即通过。
+        # COMMIT 为空时默认只校验 tag：HEAD == tag 即通过。
         from tgbot.client_ops import verify_pinned_head
         mock_run.side_effect = [
             _completed(0, self.HEAD + "\n"),
@@ -460,7 +458,7 @@ class TestH01PinnedCommitPending(unittest.TestCase):
             _completed(0, "gpg: Good signature\n"),
         ]
         self.assertEqual(
-            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.43.3",
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.43.7",
                                pinned_commit=None),
             self.HEAD)
 
@@ -482,18 +480,18 @@ class TestH01PinnedCommitPending(unittest.TestCase):
     @patch("tgbot.client_ops._run")
     def test_verify_with_empty_default_commit_accepts_moved_tag(
             self, mock_run):
-        # 已知缺口（COMMIT 留空期间）：默认空 COMMIT 时 tag 被移动到
-        # 别的 commit 也会放行（HEAD==tag 仍成立，commit 校验不执行）。
-        # 这是 v2.43.3 发版前暂时的削弱，tag 推送后填 COMMIT 即恢复
-        # 拒绝；本用例把它钉死，防止缺口被当成“一直如此”而无人补。
+        # 已知缺口（COMMIT 为空时）：默认 COMMIT 为空，tag 被移动到
+        # 别的 commit 时只校验 HEAD == tag，照样放行。这是 v2.43.7
+        # tag 推送填 COMMIT 后要关闭的缺口；填好后默认走 tag + commit
+        # 双重校验，移动过的 tag 必须拒绝。
         from tgbot.client_ops import verify_pinned_head
         mock_run.side_effect = [
             _completed(0, "deadbee\n"),
             _completed(0, "deadbee\n"),
-            _completed(1, "", "error: no signature found"),
+            _completed(0, "gpg: Good signature\n"),
         ]
         self.assertEqual(
-            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.43.3",
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.43.7",
                                pinned_commit=None),
             "deadbee")
 
@@ -507,7 +505,7 @@ class TestH01PinnedCommitPending(unittest.TestCase):
             _completed(1, "", "unknown revision"),
         ]
         with self.assertRaises(RuntimeError) as ctx:
-            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.43.3",
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.43.7",
                                pinned_commit=None)
         self.assertIn("升级拒绝", str(ctx.exception))
 
@@ -533,14 +531,15 @@ class TestH01PinnedCommitPending(unittest.TestCase):
         self.assertFalse(any("pip" in cmd for cmd in commands))
         mock_restart.assert_not_called()
 
-    def test_tag_and_commit_moved_together_to_v2_43_3(self):
-        # TAG 与 COMMIT 必须配对：v2.43.3 挪锚时 TAG 升到 v2.43.3，
-        # COMMIT 暂时留空（tag 未推送，见 install.sh 的 TODO）。
+    def test_tag_and_commit_moved_together_to_v2_43_6(self):
+        # TAG 与 COMMIT 必须配对：v2.43.7 挪锚时 TAG 升到 v2.43.7，
+        # COMMIT 待填（tag 尚未推送，尚无真实 commit，留空；推送后
+        # 用 `git ls-remote` 查真实 commit 填入）。
         # 旧配对的 commit 不得残留（旧值填回来会让新 tag 永远校验失败）。
         for rel in ("install.sh", "scripts/deploy.sh"):
             text = _read(rel)
             self.assertIn(
-                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.3}"', text)
+                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.7}"', text)
             self.assertIn(
                 'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"', text)
         for rel in ("install.sh", "scripts/deploy.sh",

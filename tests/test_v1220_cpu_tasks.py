@@ -33,7 +33,8 @@ from tgbot.keyboards import (  # noqa: E402
     boot_confirm_keyboard,
     task_list_keyboard,
 )
-from tgbot.services import TaskRegistry, fmt_task_list  # noqa: E402
+from tgbot.services import (TaskRegistry, filter_tasks, fmt_task_list,
+                           normalize_task_filter)  # noqa: E402
 import tgbot.handlers_extra as he  # noqa: E402
 from web import tasks as web_tasks  # noqa: E402
 
@@ -280,9 +281,68 @@ class TestTaskLabel(unittest.TestCase):
                           label="E2.1.Micro（新加坡）· AMD_2026-11-24")
         registry.register("grab", detail="准备中…")
         rows = _rows(task_list_keyboard(registry.list_all()))
-        self.assertEqual(rows[0], [("❌ 取消 E2.1.Micro（新加坡）· AMD_2026-11-24",
+        self.assertEqual([item[1] for item in rows[0]],
+                         ["t:filter:running", "t:filter:failed",
+                          "t:filter:success", "t:filter:all"])
+        self.assertEqual(rows[1], [("❌ 取消 E2.1.Micro（新加坡）· AMD_2026-11-24",
                                     "t:cancel:g1")])
-        self.assertEqual(rows[1], [("❌ 取消 g2", "t:cancel:g2")])
+        self.assertEqual(rows[2], [("❌ 取消 g2", "t:cancel:g2")])
+
+    def test_task_filter_buckets(self):
+        registry = TaskRegistry()
+        running_id = registry.register("grab", detail="运行中")
+        failed_id = registry.register("grab", detail="失败")
+        success_id = registry.register("grab", detail="成功")
+        cancelled_id = registry.register("grab", detail="取消")
+        registry.update(failed_id, status="failed")
+        registry.update(success_id, status="done")
+        registry.update(cancelled_id, status="cancelled")
+        by_id = {t["id"]: t for t in registry.list_all()}
+
+        running = filter_tasks(registry.list_all(), "running")
+        failed = filter_tasks(registry.list_all(), "failed")
+        success = filter_tasks(registry.list_all(), "success")
+        all_tasks = filter_tasks(registry.list_all(), "all")
+
+        self.assertEqual([t["id"] for t in running], [running_id])
+        self.assertEqual([t["id"] for t in failed], [failed_id])
+        self.assertEqual([t["id"] for t in success], [success_id])
+        self.assertEqual({t["id"] for t in all_tasks},
+                         {running_id, failed_id, success_id, cancelled_id})
+        unknown_id = registry.register("grab", detail="未知状态")
+        registry.update(unknown_id, status="weird")
+        by_id[unknown_id] = registry.get(unknown_id)
+        all_tasks = filter_tasks(registry.list_all(), "all")
+
+        self.assertEqual(normalize_task_filter("bad"), "running")
+        self.assertIn(by_id[cancelled_id], all_tasks)
+        self.assertIn(by_id[unknown_id], all_tasks)
+        self.assertNotIn(by_id[cancelled_id], running)
+        self.assertNotIn(by_id[unknown_id], running)
+
+    def test_task_filter_keyboard_marks_selection_and_refresh_filter(self):
+        registry = TaskRegistry()
+        registry.register("grab", detail="运行中")
+        rows = _rows(task_list_keyboard(registry.list_all(),
+                                        task_filter="failed"))
+        filter_row = rows[0]
+        self.assertEqual([item[1] for item in filter_row],
+                         ["t:filter:running", "t:filter:failed",
+                          "t:filter:success", "t:filter:all"])
+        self.assertTrue(filter_row[1][0].startswith("✅ "))
+        self.assertFalse(filter_row[0][0].startswith("✅ "))
+        self.assertEqual(rows[-1][0][1], "o:tasks:failed")
+
+    def test_fmt_task_list_filter_titles(self):
+        registry = TaskRegistry()
+        success_id = registry.register("grab", detail="成功", label="成功任务")
+        registry.update(success_id, status="done")
+        text = fmt_task_list(filter_tasks(registry.list_all(), "success"),
+                             task_filter="success")
+        self.assertIn("成功的任务", text)
+        self.assertIn("• 成功任务", text)
+        self.assertEqual(fmt_task_list([], task_filter="failed"),
+                         "当前没有失败的任务。")
 
 
 class TestWebTaskLabel(unittest.TestCase):

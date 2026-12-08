@@ -436,7 +436,7 @@ class TestChangePublicIpPrefix(unittest.TestCase):
 
     def test_max_retries_validation(self):
         cli = FakeCli(["198.51.100.10"], old_ip=dict(OLD_EPHEMERAL))
-        for bad in (0, 51, -1, "10", True):
+        for bad in (0, 201, -1, "10", True):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 change_public_ip(cli, FAKE_COMPARTMENT, FAKE_INSTANCE,
                                  max_retries=bad)
@@ -457,7 +457,7 @@ class TestChangeIpBody(unittest.TestCase):
         self.assertEqual(body.max_retries, 10)
 
     def test_max_retries_out_of_range(self):
-        for bad in (0, 51):
+        for bad in (0, 201):
             with self.assertRaises(ValidationError, msg=str(bad)):
                 ChangeIpBody(confirm=True, max_retries=bad)
 
@@ -593,7 +593,7 @@ class TestChangeIpEndpoint(ChangeIpWebTestCase):
     def test_max_retries_out_of_range_422(self):
         self._mock_resolve()
         r = self.client.post(f"/api/instances/{FAKE_INSTANCE}/change-ip",
-                             json={"confirm": True, "max_retries": 51})
+                             json={"confirm": True, "max_retries": 201})
         self.assertEqual(r.status_code, 422)
 
 

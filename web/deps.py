@@ -64,6 +64,24 @@ def get_client_ip(request: Request):
     return _get_client_ip(request)
 
 
+class ReauthRequiredError(HTTPException):
+    """重新认证未通过的 403：带 code=reauth_required 供前端识别。
+
+    前端收到 403 + code=reauth_required 时弹密码确认框，调
+    POST /api/auth/reauth 后重试（见 web/static/js/app.js
+    withReauth）。普通 HTTPException 走 web/app.py 的统一错误信封
+    只返 {ok, error}、没有 code，前端无法区分“要重新认证”与
+    其他 403，所以这里单独成类、由 handler 把 code 带出去。
+    """
+
+    code = "reauth_required"
+
+    def __init__(self):
+        super().__init__(
+            status_code=403,
+            detail="敏感操作需要重新认证：请重新输入登录密码确认身份")
+
+
 def require_recent_auth(request: Request, max_age_seconds=600):
     """敏感操作依赖：只放行 10 分钟内重新认证过的会话。
 
@@ -80,9 +98,7 @@ def require_recent_auth(request: Request, max_age_seconds=600):
     if not username:
         raise HTTPException(status_code=401, detail="未登录，请先登录")
     if not REAUTH.is_fresh(token, max_age_seconds=max_age_seconds):
-        raise HTTPException(
-            status_code=403,
-            detail="敏感操作需要重新认证：请重新输入登录密码确认身份")
+        raise ReauthRequiredError()
     return username
 
 

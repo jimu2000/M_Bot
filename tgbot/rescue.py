@@ -58,6 +58,42 @@ PREFLIGHT_ACTIONS = [
     ("rebuild_from_backup", "无盘救机"),
 ]
 
+# 锁定后恢复 SSH 教程（2026-12-09 启动盘手术实测，v2.43.6 新增）：
+# 不用选实例的纯文本教程，点按钮即看全文；完整版见面板救机区。
+# 全文只用占位符，不含任何真实值。
+SSH_LOCKOUT_TUTORIAL_TEXT = (
+    "🔑 锁定后恢复 SSH（加用户密钥、密码默认关）\n\n"
+    "适用：SSH 连不上（端口超时、密码登录被拒、密钥不在 authorized_keys 里），"
+    "但实例与启动盘都还在。方法：停机 → 拆启动盘 → 挂到同一可用性域的另一台"
+    "辅助机上改盘内文件 → 装回 → 开机。不动实例规格、不换公网 IP、不重装系统。\n\n"
+    "1. 停机：面板停止目标实例，等 STOPPED。\n"
+    "2. 拆启动盘：oci compute boot-volume-attachment detach "
+    "--boot-volume-attachment-id <实例 OCID> --force（挂载记录 ID 即实例 OCID），"
+    "等 DETACHED。\n"
+    "3. 挂到辅助机：oci compute volume-attachment attach --instance-id <辅助机 OCID> "
+    "--volume-id <启动盘 OCID> --type paravirtualized --wait-for-state ATTACHED；"
+    "辅助机上 lsblk 定位新盘（按大小认盘，根分区一般是第 3 分区）。\n"
+    "4. 挂载核对：mount /dev/<根分区> /mnt/<挂载点>，先核对 /etc/hostname 与 "
+    "/etc/os-release（系统版本以磁盘为准，面板显示可能有误），再看 "
+    "/root/.ssh/authorized_keys——你的公钥指纹已在就不用重复加，不在才追加一行"
+    "（.ssh 目录 700，authorized_keys 文件 600）；别删盘里已有的 guard 等管理密钥。\n"
+    "5. 关密码：sshd_config 里 PasswordAuthentication yes 改成 no，"
+    "并确认 sshd_config.d/ 里没有覆盖项。chroot 里跑 sshd -t 报 Exec format error "
+    "是预期的（辅助机与目标盘架构不同，盘里二进制跑不起来），单行改动无语法风险。\n"
+    "6. 装回：umount 后从辅助机拆盘——注意 volume-attachment detach 的 "
+    "--wait-for-state 只接受 work-request 状态（SUCCEEDED 等），不能传 DETACHED，"
+    "传 SUCCEEDED 等待后再轮询确认 DETACHED；再 boot-volume-attachment attach 装回"
+    "（核对是同一块盘），面板开机等 RUNNING。\n"
+    "7. 验证：你的密钥能连上（hostname 与第 4 步一致）；密码登录报 "
+    "Permission denied (publickey) 即已关；known_hosts 里旧 host key 先清掉再重连。\n\n"
+    "注意：面板 CPU / 系统检测走全局默认 SSH 端口，不用实例记录端口，"
+    "检测失败是既有问题，与本次恢复无关；UFW 只放行 SSH 端口与 443 是既有配置。\n"
+    "密码重置是已实施的串行控制台兜底：随机强密码已设好、只存面板里该实例的"
+    "凭据记录（串行控制台登录用，串行登录不走 sshd_config）；sshd 仍是 "
+    "PasswordAuthentication no，SSH 只走密钥。\n"
+    "完整版（含命令速查）见面板救机区。"
+)
+
 
 def rescue_menu_keyboard():
     """救机主菜单键盘。"""
@@ -70,6 +106,8 @@ def rescue_menu_keyboard():
          InlineKeyboardButton("🖥️ 控制台连接", callback_data="rs:console")],
         [InlineKeyboardButton("📥 一键启动 SFTP 下载启动文件",
                               callback_data="rs:sftp")],
+        [InlineKeyboardButton("🔑 锁定后恢复 SSH",
+                              callback_data="rs:sshlock")],
         [InlineKeyboardButton("📋 控制台列表", callback_data="rs:conlist")],
         [InlineKeyboardButton("⬅️ 回 Oracle 菜单", callback_data="o:menu")],
     ])
@@ -292,6 +330,12 @@ async def rescue_callback(update: Update,
 
     if action == "menu":
         await _show_menu(update, context, edit=True)
+        return
+
+    if action == "sshlock":
+        # 锁定后恢复 SSH 教程：纯文本，不用选实例。
+        await menu_tracker.safe_edit(query, SSH_LOCKOUT_TUTORIAL_TEXT,
+                                     reply_markup=_back_keyboard())
         return
 
     if action in ("preflight", "safe", "diskless", "netboot", "console"):

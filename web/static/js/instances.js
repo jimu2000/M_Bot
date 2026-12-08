@@ -1085,9 +1085,11 @@
     var ids = selectedIds();
     if (ids.length === 0) return;
     try {
-      var res = await MBot.api(MBot.withProfile("/api/instances/batch", currentProfile, currentRegion), {
-        method: "POST",
-        body: { action: action, instance_ids: ids, confirm: !!confirm },
+      var res = await MBot.withReauth(function () {
+        return MBot.api(MBot.withProfile("/api/instances/batch", currentProfile, currentRegion), {
+          method: "POST",
+          body: { action: action, instance_ids: ids, confirm: !!confirm },
+        });
       });
       var ok = (res.succeeded || []).length;
       var bad = (res.failed || []).length;
@@ -1335,9 +1337,11 @@
         return;
       }
       try {
-        await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id) + "/terminate", currentProfile, currentRegion), {
-          method: "POST",
-          body: { confirm: true, confirm_name: confirmName, preserve_boot_volume: preserve },
+        await MBot.withReauth(function () {
+          return MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id) + "/terminate", currentProfile, currentRegion), {
+            method: "POST",
+            body: { confirm: true, confirm_name: confirmName, preserve_boot_volume: preserve },
+          });
         });
         MBot.toast(preserve
           ? tr("instances.terminated_kept", "实例已终止，引导卷已保留（可在启动盘页面删除）")
@@ -1564,8 +1568,8 @@
       var retries = 10;
       if (retriesRaw !== "") {
         retries = parseInt(retriesRaw, 10);
-        if (String(retries) !== retriesRaw || retries < 1 || retries > 50) {
-          MBot.toast(tr("instances.change_ip_retries_invalid", "重试次数须为 1–50 的整数"), "error");
+        if (String(retries) !== retriesRaw || retries < 1 || retries > 200) {
+          MBot.toast(tr("instances.change_ip_retries_invalid", "重试次数须为 1–200 的整数"), "error");
           return;
         }
       }
@@ -1574,9 +1578,11 @@
         return;
       }
       try {
-        var res = await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id) + "/change-ip", currentProfile, currentRegion), {
-          method: "POST",
-          body: { confirm: true, prefix: prefix || null, max_retries: retries },
+        var res = await MBot.withReauth(function () {
+          return MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id) + "/change-ip", currentProfile, currentRegion), {
+            method: "POST",
+            body: { confirm: true, prefix: prefix || null, max_retries: retries },
+          });
         });
         if (res.matched === false) {
           MBot.toast(tr("instances.ip_changed_prefix_miss", "已换 " + (res.attempts || 1) + " 次，未撞中目标段，当前 IP 是 " + (res.new_ip || "—"), { count: res.attempts || 1, ip: res.new_ip || "—" }), "info");
@@ -1658,9 +1664,11 @@
         return;
       }
       try {
-        await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(reinstallTarget.id) + "/reinstall", currentProfile, currentRegion), {
-          method: "POST",
-          body: { confirm: true, confirm_name: confirmName },
+        await MBot.withReauth(function () {
+          return MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(reinstallTarget.id) + "/reinstall", currentProfile, currentRegion), {
+            method: "POST",
+            body: { confirm: true, confirm_name: confirmName },
+          });
         });
         MBot.toast(tr("instances.reinstall_submitted", "重装已提交，系统盘正在重建"), "success");
         MBot.closeModal("reinstall-modal");

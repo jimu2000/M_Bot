@@ -1,0 +1,171 @@
+<!-- M_Bot SSH lockout recovery tutorial (zh). Source: 2026-12-09 .129 boot-volume surgery, real steps, placeholders only. Fragment only, no <html>/<head>/<body>. -->
+<div class="shrink-tutorial">
+<h1>锁定后恢复 SSH（加用户密钥、密码默认关）</h1>
+<blockquote>
+<p>实测日期 2026-12-09 · 面板版本 v2.43.6 · 适用场景：SSH 连不上（端口超时、密码登录被拒、密钥不在 authorized_keys 里），但实例与启动盘都还在</p>
+<p><strong>方法</strong>：把实例停机，拆下启动盘，以数据盘挂到同一可用性域的另一台辅助机上，直接改盘里的 authorized_keys 与 sshd_config，再装回、开机。不动实例规格、不换公网 IP、不重装系统。</p>
+<p><strong>隐私说明</strong>：本文全文已打码。域名、IP、OCID、租户 ID、邮箱、实例名、主机名、密钥指纹一律用占位符，正文不含任何真实值。</p>
+</blockquote>
+<h2>0. 结论先行</h2>
+<ul>
+<li><strong>SSH 锁死不用重装</strong>：启动盘拆下来改两个文件就能救回，2026-12-09 实测全程走通，恢复后用户密钥与面板 guard 密钥都能连上，密码登录已关。</li>
+<li><strong>先核对密钥再改配置</strong>：挂载后先看 <code>/root/.ssh/authorized_keys</code> 里有没有你的公钥——实测那次用户的公钥本来就在，第一行，不用重复加；只改了 <code>sshd_config</code> 一行就恢复了。</li>
+<li><strong>密码默认关</strong>：恢复方式是加用户自己的 SSH 公钥 + 关密码登录（<code>PasswordAuthentication no</code>），SSH 只走密钥。密码重置与加密钥并列实施：随机强密码已设好、只存面板里该实例的凭据记录，<strong>只给串行控制台登录用</strong>（串行登录不走 sshd_config）；密码值不写进任何文件、不贴进聊天、不报值。</li>
+<li><strong>系统版本以磁盘为准</strong>：磁盘里 <code>/etc/os-release</code> 说了算，面板显示的系统版本可能有误（实测那次面板显示 Ubuntu 24.04，磁盘里实际是 Debian 13）。</li>
+</ul>
+<h2>1. 前置条件（三样缺一不可）</h2>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr>
+<th>前置条件</th>
+<th>要求</th>
+<th>怎么核对</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>辅助机</td>
+<td>同一可用性域、RUNNING 的另一台实例</td>
+<td>实例页面状态 RUNNING</td>
+</tr>
+<tr>
+<td>目标实例</td>
+<td>拆盘前必须 STOPPED</td>
+<td>实例页面状态 STOPPED</td>
+</tr>
+<tr>
+<td>你的 SSH 公钥</td>
+<td>公钥内容或指纹在手（粘贴或文件均可）</td>
+<td><code>ssh-keygen -lf &lt;你的公钥文件&gt;</code> 能打出指纹</td>
+</tr>
+</tbody>
+</table></div>
+<p>辅助机只借它挂一块盘改文件，辅助机自己的盘不动。主出口 / 面板所在实例不要拿来当辅助机。</p>
+<h2>2. 停机并拆启动盘</h2>
+<p>在面板实例页面停止目标实例，等状态变为 STOPPED。再拆启动盘：</p>
+<pre><code class="language-bash">export SUPPRESS_LABEL_WARNING=True
+oci compute boot-volume-attachment detach \
+  --boot-volume-attachment-id &lt;实例 OCID&gt; --force
+</code></pre>
+<ul>
+<li>启动盘挂载记录的 ID 就是实例 OCID（OCI 如此规定），不用另查。</li>
+<li>等挂载记录状态到 DETACHED 再往下走；没拆干净就挂盘会报错。</li>
+</ul>
+<h2>3. 启动盘挂到辅助机</h2>
+<pre><code class="language-bash">oci compute volume-attachment attach --instance-id &lt;辅助机 OCID&gt; \
+  --volume-id &lt;启动盘 OCID&gt; --type paravirtualized \
+  --display-name "&lt;显示名&gt;" --wait-for-state ATTACHED
+</code></pre>
+<p>挂好后在辅助机上用 <code>lsblk</code> 定位新盘（盘符以实际为准，按大小认盘）：</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr>
+<th>盘符（实测示例）</th>
+<th>身份</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sda</td>
+<td>辅助机自己的启动盘（已挂载 /、/boot/efi、swap），不要动</td>
+</tr>
+<tr>
+<td>sdb</td>
+<td>目标实例的启动盘：sdb1 EFI，sdb2 swap，sdb3 ext4 根分区</td>
+</tr>
+</tbody>
+</table></div>
+<p>认盘只看大小与分区结构，不要只看盘符——盘符每次挂载可能变。</p>
+<h2>4. 挂载并核对密钥（关键一步）</h2>
+<pre><code class="language-bash">mount /dev/&lt;根分区，如 sdb3&gt; /mnt/&lt;挂载点&gt;
+hostname=$(cat /mnt/&lt;挂载点&gt;/etc/hostname)   # 核对主机名，与串行控制台一致
+cat /mnt/&lt;挂载点&gt;/etc/os-release            # 系统版本以磁盘为准
+cat /mnt/&lt;挂载点&gt;/root/.ssh/authorized_keys
+ssh-keygen -lf /mnt/&lt;挂载点&gt;/root/.ssh/authorized_keys
+</code></pre>
+<ul>
+<li><strong>先核对主机名</strong>：确认挂上来的确实是目标实例的盘，再往下改。主机名与串行控制台显示的一致才算对上。</li>
+<li><strong>你的公钥已在就不用加</strong>：逐行比对指纹，你的公钥指纹已在 authorized_keys 里就不要重复追加——重复行无害但没必要。</li>
+<li><strong>不在才追加</strong>：把你的公钥内容追加成新的一行（一行一个密钥，不要断行），再核对权限：<code>.ssh</code> 目录 700，<code>authorized_keys</code> 文件 600，属主 root。</li>
+<li><strong>别删别人的行</strong>：盘里可能还有面板 guard 密钥等管理密钥，那是看门狗与一键 SSH 用的，留着。</li>
+</ul>
+<h2>5. 关密码登录</h2>
+<pre><code class="language-bash">grep -n "PasswordAuthentication" /mnt/&lt;挂载点&gt;/etc/ssh/sshd_config
+# 把 PasswordAuthentication yes 改成 no（只改这一行）
+grep -rn "PasswordAuthentication" /mnt/&lt;挂载点&gt;/etc/ssh/sshd_config.d/  # 确认 conf.d 里没有覆盖项
+</code></pre>
+<ul>
+<li>只改 <code>sshd_config</code> 里的一行 <code>yes</code> → <code>no</code>；改完再 grep 一遍，确认全盘只有这一处是 <code>no</code>、没有别的 <code>yes</code> 顶掉它。</li>
+<li><code>conf.d</code> 目录下如有 <code>PasswordAuthentication yes</code> 的覆盖文件，必须一并改掉或删掉，否则主配置改了也不生效。</li>
+<li><strong>预期报错，不用慌</strong>：在辅助机上 chroot 进目标盘跑 <code>sshd -t</code> 会报 <code>Exec format error</code>——辅助机与目标盘架构不同时（例如 ARM 辅助机 + x86 磁盘），盘里的 sshd 二进制根本跑不起来，这是预期的，改动只是单行 <code>yes</code> → <code>no</code>，没有语法风险。不要因此回滚。</li>
+<li>顺带核对：<code>sshd_config</code> 里的 SSH 监听端口与 UFW 放行端口一致（实测那次监听端口与放行端口一致，端口本身没问题，锁死只是密钥与密码配置问题）。</li>
+</ul>
+<h2>6. 拆盘、装回、开机</h2>
+<pre><code class="language-bash">umount /mnt/&lt;挂载点&gt;
+
+# 从辅助机拆下启动盘（注意 --wait-for-state 的坑，见下）
+oci compute volume-attachment detach \
+  --volume-attachment-id &lt;挂载记录 OCID&gt; --force \
+  --wait-for-state SUCCEEDED
+
+# 启动盘装回目标实例
+oci compute boot-volume-attachment attach \
+  --instance-id &lt;实例 OCID&gt; \
+  --boot-volume-id &lt;启动盘 OCID&gt; --wait-for-state ATTACHED
+</code></pre>
+<ul>
+<li><strong><code>--wait-for-state</code> 的坑</strong>：<code>volume-attachment detach</code> 的 <code>--wait-for-state</code> 只接受 work-request 状态（ACCEPTED / IN_PROGRESS / FAILED / SUCCEEDED），不能传 DETACHED；传 DETACHED 会直接报错。正确做法是传 SUCCEEDED 等待，再轮询挂载记录确认已到 DETACHED。</li>
+<li>装回时核对启动盘 OCID 与拆下来的是同一块，装错盘开不了机。</li>
+<li>装回后在面板开机，等实例状态回到 RUNNING。</li>
+</ul>
+<h2>7. 验证（四项全过才算成功）</h2>
+<ul>
+<li>[ ] 你的 SSH 密钥能连上：<code>ssh -p &lt;SSH 端口&gt; root@&lt;实例公网 IP&gt;</code>，登录后 <code>hostname</code> 与第 4 节核对的一致。</li>
+<li>[ ] 面板 guard 密钥也能连上（面板一键 SSH / Web SSH 走实例记录端口，不受影响）。</li>
+<li>[ ] 密码登录已关：密码登录报 <code>Permission denied (publickey)</code>——只接受密钥，这就是关掉的证明。</li>
+<li>[ ] 主机密钥变了要清缓存：如果之前连过这台实例，本地 <code>known_hosts</code> 里可能存着旧 host key，先清掉再重连（<code>ssh-keygen -R &lt;实例公网 IP&gt;</code>，按提示核对新指纹后确认），否则会报 host key 不匹配。</li>
+</ul>
+<h2>8. 注意（实测发现，不必修）</h2>
+<ul>
+<li><strong>面板显示的系统版本可能有误</strong>：实测那次面板显示 Ubuntu 24.04，磁盘里 <code>/etc/os-release</code> 实际是 Debian 13。救机时以磁盘为准，不要按面板显示的系统版本去套命令。</li>
+<li><strong>面板 CPU / 系统检测可能仍失败</strong>：面板检测走全局默认 SSH 端口，不用实例记录的端口；如果实例监听的不是默认端口，检测连不上、CPU 与系统版本显示为空或旧缓存，这是检测端口的既有问题，与本次密钥恢复无关，另行修。面板一键 SSH / Web SSH 走记录端口，不受影响。</li>
+<li><strong>防火墙只放行 SSH 与 443 是既有配置</strong>：实测那次 UFW 只放行 SSH 端口与 443，不放行 80，nginx 本地 80 端口本身返回正常。这是既有配置，不要顺手改。</li>
+<li><strong>不要在恢复后顺手开密码登录</strong>：密码默认关是本次恢复的定稿状态；设好的随机密码只给串行控制台登录用，SSH 仍只走密钥。SSH 的密码登录保持关闭，不要因为设了密码就把它打开。</li>
+</ul>
+<h2>9. 兜底：密码重置（串行控制台登录用，已实施）</h2>
+<p>密码重置与加用户密钥并列实施，在同一轮手术里做：挂载好的根分区里用 chroot 设一个随机强密码（<code>chroot /mnt/&lt;挂载点&gt; passwd root</code>），<code>sshd_config</code> 的 <code>PasswordAuthentication</code> 仍保持 <code>no</code> 不动。</p>
+<ul>
+<li><strong>密码只给串行控制台登录用</strong>：串行控制台登录不走 sshd_config，所以设了密码也不会让 SSH 的密码登录重新打开；SSH 仍只接受密钥，密码登录保持关闭。</li>
+<li><strong>密码只存面板凭据</strong>：随机密码生成后只写面板里该实例的凭据记录，不写进任何文件、不贴进聊天、不报值；用完即换。</li>
+<li>密钥还是优先：日常登录走密钥，密码只在密钥彻底不可用、连串行控制台都要救时才拿出来。</li>
+</ul>
+<h2>附录：命令速查（CLI，仅测试与应急）</h2>
+<p>日常使用走面板。下面命令只在测试、排障或面板入口缺失时用，操作前先核对 OCID，删盘类操作不可逆。</p>
+<pre><code class="language-bash"># 停机（面板操作，等 STOPPED）
+# 拆启动盘（挂载记录 ID = 实例 OCID）
+oci compute boot-volume-attachment detach \
+  --boot-volume-attachment-id &lt;实例 OCID&gt; --force
+
+# 启动盘以数据盘挂到辅助机
+oci compute volume-attachment attach --instance-id &lt;辅助机 OCID&gt; \
+  --volume-id &lt;启动盘 OCID&gt; --type paravirtualized --wait-for-state ATTACHED
+
+# 辅助机上定位与挂载
+lsblk
+mount /dev/&lt;根分区&gt; /mnt/&lt;挂载点&gt;
+cat /mnt/&lt;挂载点&gt;/root/.ssh/authorized_keys
+ssh-keygen -lf /mnt/&lt;挂载点&gt;/root/.ssh/authorized_keys
+
+# 改完卸载、拆盘（--wait-for-state 只接受 SUCCEEDED 这类 work-request 状态）
+umount /mnt/&lt;挂载点&gt;
+oci compute volume-attachment detach \
+  --volume-attachment-id &lt;挂载记录 OCID&gt; --force --wait-for-state SUCCEEDED
+
+# 装回并开机
+oci compute boot-volume-attachment attach --instance-id &lt;实例 OCID&gt; \
+  --boot-volume-id &lt;启动盘 OCID&gt; --wait-for-state ATTACHED
+# 面板开机，等 RUNNING；验证见第 7 节
+</code></pre>
+<hr />
+<p><em>本文基于 2026-12-09 启动盘手术实测；面板版本 v2.43.6。后续版本改动后，步骤可能变化，以面板实际显示为准。过程原始记录见内部工作稿。</em></p>
+</div>

@@ -249,11 +249,11 @@ class TestVerifyPinnedHead(unittest.TestCase):
             verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.28.0",
                                pinned_commit="")
 
-    def test_default_pinned_tag_is_v2_43_3(self):
-        # 默认钉死 v2.43.3（与 install.sh / scripts/deploy.sh 同值，
-        # P0-1 挪锚）；COMMIT 暂时留空（v2.43.3 tag 未推送，见
-        # install.sh 的 TODO）；环境变量 MBOT_PINNED_TAG 未设置时生效。
-        self.assertEqual(PINNED_TAG, "v2.43.3")
+    def test_default_pinned_tag_is_v2_43_6(self):
+        # 默认钉死 v2.43.7（与 install.sh / scripts/deploy.sh 同值，
+        # P0-1 挪锚）；COMMIT 待填（v2.43.7 tag 尚未推送，尚无真实
+        # commit，留空）；环境变量 MBOT_PINNED_TAG 未设置时生效。
+        self.assertEqual(PINNED_TAG, "v2.43.7")
         self.assertEqual(PINNED_COMMIT, "")
 
 

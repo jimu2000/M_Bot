@@ -100,6 +100,12 @@ class TestDetectSshPort(unittest.TestCase):
             def fake_open(path, **kw):
                 if path == "/etc/ssh/sshd_config":
                     return real_open(conf, **kw)
+                if path.startswith("/etc/ssh/sshd_config.d/"):
+                    # 主机隔离（v2.43.6）：.160 的 drop-in
+                    # 00-mbot-port.conf 里有真实 Port 14422，
+                    # _read_sshd_port_files 读 drop-in 优先，会盖掉
+                    # 假主配置的 2222；测试里当作没有 drop-in。
+                    raise OSError("no drop-in in test")
                 return real_open(path, **kw)
 
             with patch.object(self.mod, "run_cmd_argv",

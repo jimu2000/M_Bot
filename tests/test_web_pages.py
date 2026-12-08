@@ -226,8 +226,14 @@ class TestWebPages(unittest.TestCase):
         ])
 
     def test_tasks_page(self):
-        """任务管理页：任务表格、刷新按钮。"""
+        """任务管理页：筛选按钮、任务表格、刷新按钮。"""
         self._assert_page_ok("/tasks", [
+            'id="task-filters"',
+            'data-filter="running"',
+            'data-filter="failed"',
+            'data-filter="success"',
+            'data-filter="all"',
+            'id="task-empty-title"',
             'id="task-table"',
             'id="task-tbody"',
             'id="btn-refresh-tasks"',

@@ -139,6 +139,29 @@ class TestCache(CpuModelCacheTestCase):
         cm.save_cpu_model(FAKE_OCID, "AMD EPYC 7J13")
         self.assertEqual(cm.prune_cpu_models([FAKE_OCID]), 0)
 
+    def test_save_delete_prune_no_deadlock_and_path_switch_fresh(self):
+        # 回归（v2.43.4）：5 秒短读缓存补丁曾让 _invalidate_cpu_mem_cache
+        # 在持锁时重入普通 Lock 而死锁（现为 RLock），且换缓存文件路径
+        # 后不得读到旧路径的脏数据（短读缓存按路径区分）。
+        cm.save_cpu_model(FAKE_OCID, "AMD EPYC 7J13")
+        cm.save_cpu_model(FAKE_OCID_2, "Ampere Altra")
+        cm.delete_cpu_model(FAKE_OCID)
+        self.assertIsNone(cm.cached_cpu_model(FAKE_OCID))
+        self.assertEqual(cm.cached_cpu_model(FAKE_OCID_2), "Ampere Altra")
+        cm.prune_cpu_models([FAKE_OCID_2])
+        self.assertEqual(cm.cached_cpu_model(FAKE_OCID_2), "Ampere Altra")
+        # 换一个空文件路径：不得读到旧路径的缓存。
+        fd, other = tempfile.mkstemp(suffix=".json")
+        os.close(fd)
+        os.unlink(other)
+        try:
+            with patch.object(cm, "CPU_MODELS_FILE", other):
+                self.assertEqual(cm.load_cpu_models(), {})
+                self.assertIsNone(cm.cached_cpu_model(FAKE_OCID_2))
+        finally:
+            if os.path.exists(other):
+                os.unlink(other)
+
 
 class TestHostForIp(unittest.TestCase):
     """host_for_ip：有密钥+公网 IP 才建成，否则 None。"""

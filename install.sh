@@ -126,24 +126,15 @@ LEGO_SHA256_ARM64="e160829c92883a198adefc055b317b2200f5e11cd2ab8ec3e44aa9d6e12c9
 # nginx.org signing key fingerprints (all three keys in nginx_signing.key, verified with gpg 2026-11-29; abort the repo setup if none matches). nginx.org 签名密钥指纹（nginx_signing.key 里的三把，2026-11-29 已用 gpg 核对；无一匹配时中止加仓库）。
 NGINX_KEY_FINGERPRINTS="573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 8540A6F18833A80E9C1653A42FD21310B49F6B46 9E9BE90EACBCDE69FE9B204CBCDCD8A38D88A2B3"
 # Pinned release: install / upgrade / auto-upgrade only ever check out this published tag (and, when set, this exact commit); verification failure aborts. 钉死版本：安装 / 升级 / 自动升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个 commit）；校验失败中止。
-# TODO (P0-1, v2.43.3 发版推送后补)：MBOT_PINNED_COMMIT 目前留空——v2.43.3
-# tag 尚未推送到 GitHub，还没有真实 commit 可填，绝不能把旧版 commit 填
-# 回来。COMMIT 为空时 verify_pinned_head 只校验 tag（HEAD 必须等于 tag
-# 的 commit），移动过的 tag 暂时拦不住；v2.43.3 tag 打好并推送后，立即
-# 用 `git ls-remote` 查它指向的真实 commit 填到这里，并把三处（install.sh /
-# scripts/deploy.sh / tgbot/client_ops.py）与测试里的待填断言一起改回
-# “已填”。TAG 与 COMMIT 必须一起改，绝不能只改一个。
-# TODO (P0-1, fill in once v2.43.3 is pushed): MBOT_PINNED_COMMIT is empty
-# for now — the v2.43.3 tag has not been pushed to GitHub yet, so there is
-# no real commit to pin; never refill the old version's commit. With COMMIT
-# empty, verify_pinned_head only verifies the tag (HEAD must equal the tag's
-# commit); a moved tag is temporarily not rejected. Once the v2.43.3 tag is
-# cut and pushed, fill in its real commit here (verified via `git ls-remote`)
-# in all three places (install.sh / scripts/deploy.sh / tgbot/client_ops.py)
-# and flip the pending-fill test assertions back to "filled". TAG and COMMIT
+# TODO（P0-1）：MBOT_PINNED_COMMIT 待填——v2.43.7 tag 尚未推送到 GitHub，
+# 尚无真实 commit；留空时只校验 tag，推送后用 `git ls-remote` 查真实
+# commit 填入三处；TAG 与 COMMIT 必须一起改，绝不能只改一个。
+# TODO (P0-1): MBOT_PINNED_COMMIT pending — the v2.43.7 tag is not pushed
+# yet, so there is no real commit; with it empty only the tag is verified,
+# fill in the real commit from `git ls-remote` after pushing. TAG and COMMIT
 # must always move together, never one without the other.
 # GPG signature verification of tags is follow-up (tags are not signed yet, no GPG key infrastructure in the repo); verify_pinned_head does a best-effort `git tag -v` and warns when the tag is unsigned, but does not yet fail on it. GPG 签名校验列为后续（tag 尚未签名，仓库暂无 GPG 密钥基础设施）；verify_pinned_head 会尽力跑 `git tag -v`，tag 未签名时只告警、暂不因此失败。
-MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.3}"
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.7}"
 MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"
 # pip itself is pinned too, hash-anchored in requirements-pip.lock
 # (requirements.lock has no pip entry: pip-compile --allow-unsafe

@@ -145,7 +145,11 @@ def _mcp_auth_env():
     set_role(MCP_ACTOR, "readonly", path=roles_path)
     env_patch = patch.dict(os.environ, {
         "MBOT_PROTECTED_ADMINS_FILE": list_path,
-        "MBOT_IAM_ROLES_FILE": roles_path})
+        "MBOT_IAM_ROLES_FILE": roles_path,
+        "MBOT_OCI_REGION_ALLOWLIST":
+            f"{mcp_server.DEFAULT_REGION},us-sanjose-1",
+        "MBOT_OCI_COMPARTMENT_ALLOWLIST":
+            f"{mcp_server.DEFAULT_COMPARTMENT_ID},{FAKE_COMPARTMENT}"})
     return tmp, env_patch
 
 

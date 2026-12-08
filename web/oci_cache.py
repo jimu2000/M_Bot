@@ -71,6 +71,11 @@ _prewarm_lock = threading.Lock()
 _INFLIGHT = {}
 _INFLIGHT_LOCK = threading.Lock()
 
+# Reuse one small pool for VNIC IP expansion instead of creating and shutting
+# down a ThreadPoolExecutor on every cached list refresh.
+_VNIC_POOL = ThreadPoolExecutor(
+    max_workers=VNIC_IP_MAP_WORKERS, thread_name_prefix="vnic-ip")
+
 
 def _singleflight(key, loader):
     """单飞加载：同 key 并发冷请求只调一次 loader，其余等同一个结果。
@@ -213,9 +218,8 @@ def _load_vnic_public_ips(cli, compartment_id):
             return vid, {"is-primary": False, "public-ip": None}
 
     mapping = {}
-    with ThreadPoolExecutor(max_workers=VNIC_IP_MAP_WORKERS) as pool:
-        for vid, info in pool.map(_fetch, vnic_ids):
-            mapping[vid] = info
+    for vid, info in _VNIC_POOL.map(_fetch, vnic_ids):
+        mapping[vid] = info
     return mapping
 
 

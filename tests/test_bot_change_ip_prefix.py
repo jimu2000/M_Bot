@@ -4,7 +4,7 @@
 覆盖（v2.39.0 撞段，机器人端与面板同步）：
   - 前缀输入解析：合法 CIDR / 段前缀通过、非法保持等待、空 / "-"
     / "跳过" 回到单换确认页；
-  - 重试次数解析：默认 10、非法保持等待、越界（1–50 以外）拒绝；
+  - 重试次数解析：默认 10、非法保持等待、越界（1–200 以外）拒绝；
   - 段快捷按钮：有段列表时按钮出现（最多 10 个、已排序），点段按钮
     后 prefix 被置上并进入重试步骤；空列表 / 模块未落地 / 拉取失败
     时无按钮、手动输入照常；
@@ -393,10 +393,18 @@ class TestChangeipRetriesInput(ChangeipTestCase):
             self.context.user_data["pending_changeip"]["max_retries"], 5)
         self.assertIn("5", _last_text(self.reply_mock))
 
+    async def test_explicit_150_within_new_limit(self):
+        # 上限 50→200（v2.43.7）：150 在新上限内须接受，旧上限下会被拒。
+        self._set_prefix_state()
+        await self._send_text("150", "changeip_retries")
+        self.assertEqual(
+            self.context.user_data["pending_changeip"]["max_retries"], 150)
+        self.assertNotIn("pending_input", self.context.user_data)
+
     async def test_invalid_stays_waiting(self):
         self._set_prefix_state()
         await self._send_text("abc", "changeip_retries")
-        self.assertIn("1–50", _last_text(self.reply_mock))
+        self.assertIn("1–200", _last_text(self.reply_mock))
         self.assertEqual(self.context.user_data["pending_input"],
                          {"kind": "changeip_retries", "idx": "0"})
         self.assertNotIn("max_retries",
@@ -410,7 +418,7 @@ class TestChangeipRetriesInput(ChangeipTestCase):
 
     async def test_out_of_range_high(self):
         self._set_prefix_state()
-        await self._send_text("51", "changeip_retries")
+        await self._send_text("201", "changeip_retries")
         self.assertEqual(self.context.user_data["pending_input"]["kind"],
                          "changeip_retries")
 

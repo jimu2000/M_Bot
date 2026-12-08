@@ -522,20 +522,20 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn("MBOT_PINNED_COMMIT", verify_fn)
         self.assertIn("GPG", self.text)
 
-    def test_pinned_tag_is_v2_43_3(self):
-        # M7：默认钉死 tag 为本次发布 v2.43.3（P0-1 挪锚，与 VERSION
+    def test_pinned_tag_is_v2_43_6(self):
+        # M7：默认钉死 tag 为本次发布 v2.43.7（P0-1 挪锚，与 VERSION
         # 一致，见 test_audit_20261130_supply_chain.py 的
         # test_pinned_tag_matches_version）。
         self.assertIn(
-            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.3}"', self.text)
+            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.7}"', self.text)
         self.assertNotIn("v2.26.3", self.text)
 
-    def test_pinned_commit_empty_pending_v2_43_3_push(self):
-        # H-01（P0-1，v2.43.3 挪锚）：MBOT_PINNED_COMMIT 暂时留空——
-        # v2.43.3 tag 尚未推送到 GitHub，还没有真实 commit 可填（旧版
-        # commit 绝不能填回来）。留空期间 verify_pinned_head 只校验
-        # tag；tag 打好并推送后用 `git ls-remote` 查真实 commit 填回，
-        # 并把本断言改回“已填该 commit”。
+    def test_pinned_commit_empty_pending_v2_43_6_push(self):
+        # H-01（P0-1，v2.43.7 挪锚）：MBOT_PINNED_COMMIT 待填——
+        # v2.43.7 tag 尚未推送到 GitHub，尚无真实 commit，留空；
+        # 推送后用 `git ls-remote` 查真实 commit 填入三处
+        # （旧版 commit 绝不能填回来）。留空时 verify_pinned_head
+        # 只校验 tag；移动过的 tag 要等 COMMIT 填好后才拦住。
         self.assertIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"',
             self.text)

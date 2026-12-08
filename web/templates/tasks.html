@@ -14,6 +14,12 @@
 </p>
 
 <div class="card">
+  <div class="filter-row" id="task-filters" style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
+    <button type="button" class="btn btn-sm btn-primary" data-filter="running" data-i18n="tasks.filter_running">正在运行</button>
+    <button type="button" class="btn btn-sm" data-filter="failed" data-i18n="tasks.filter_failed">失败</button>
+    <button type="button" class="btn btn-sm" data-filter="success" data-i18n="tasks.filter_success">成功</button>
+    <button type="button" class="btn btn-sm" data-filter="all" data-i18n="tasks.filter_all">全部任务</button>
+  </div>
   <div class="table-wrap">
     <table class="data" id="task-table">
       <thead>
@@ -34,7 +40,7 @@
 
 <div class="empty-state" id="task-empty" hidden>
   <div class="big">📋</div>
-  <p data-i18n="tasks.empty_title">暂无任务</p>
+  <p id="task-empty-title"></p>
   <p data-i18n="tasks.empty_hint">在「创建实例」提交后，抢机进度会显示在这里。</p>
   <a class="btn btn-primary" href="/create" data-i18n="tasks.create_instance">创建实例</a>
 </div>

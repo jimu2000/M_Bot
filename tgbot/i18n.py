@@ -182,7 +182,7 @@ STRINGS = {
     "menu.main_instances": {"zh": "🖥️ 实例列表", "en": "🖥️ Instances"},
     "menu.main_quota": {"zh": "📊 查询配额", "en": "📊 Quota"},
     "menu.main_traffic": {"zh": "📈 本月流量", "en": "📈 This Month's Traffic"},
-    "menu.main_tasks": {"zh": "📋 运行中的任务", "en": "📋 Running Tasks"},
+    "menu.main_tasks": {"zh": "📋 任务管理", "en": "📋 Task Manager"},
     "menu.main_github": {"zh": "GitHub 免费开源项目",
                          "en": "GitHub Free Open Source Project"},
     # ---- /oracle 菜单项（编号与 keyboards.ORACLE_MENU_ITEMS 一致） ----
@@ -207,7 +207,7 @@ STRINGS = {
     "menu.subscription": {"zh": "18. 订阅信息", "en": "18. Subscription Info"},
     "menu.traffic": {"zh": "19. 本月流量", "en": "19. This Month's Traffic"},
     "menu.quota": {"zh": "20. 查询配额", "en": "20. Check Quota"},
-    "menu.tasks": {"zh": "21. 查看运行中的任务", "en": "21. Running Tasks"},
+    "menu.tasks": {"zh": "21. 任务管理", "en": "21. Task Manager"},
     "menu.load": {"zh": "22. 查看客户端负载", "en": "22. Client Load"},
     "menu.memballoon": {"zh": "23. 占用25%内存", "en": "23. Use 25% Memory"},
     "menu.memclear": {"zh": "24. 清除缓存和占用",
@@ -719,6 +719,18 @@ STRINGS = {
     "tasks.title": {"zh": "📋 运行中的任务", "en": "📋 Running Tasks"},
     "tasks.none": {"zh": "当前没有运行中的任务。",
                    "en": "No tasks running right now."},
+    "tasks.filter_running": {"zh": "▶️ 正在运行", "en": "▶️ Running"},
+    "tasks.filter_failed": {"zh": "❌ 失败", "en": "❌ Failed"},
+    "tasks.filter_success": {"zh": "✅ 成功", "en": "✅ Succeeded"},
+    "tasks.filter_all": {"zh": "📋 全部任务", "en": "📋 All Tasks"},
+    "tasks.title_failed": {"zh": "📋 失败的任务", "en": "📋 Failed Tasks"},
+    "tasks.title_success": {"zh": "📋 成功的任务", "en": "📋 Successful Tasks"},
+    "tasks.title_all": {"zh": "📋 全部任务", "en": "📋 All Tasks"},
+    "tasks.none_failed": {"zh": "当前没有失败的任务。",
+                         "en": "No failed tasks right now."},
+    "tasks.none_success": {"zh": "当前没有成功的任务。",
+                           "en": "No successful tasks right now."},
+    "tasks.none_all": {"zh": "暂无任务。", "en": "No tasks yet."},
     "tasks.old_label": {"zh": "任务 {task_id}", "en": "Task {task_id}"},
     "tasks.cancelled": {"zh": "✅ 已取消：{label}。",
                         "en": "✅ Cancelled: {label}."},
@@ -864,13 +876,13 @@ STRINGS = {
                                      "without hunting. Reply - or “skip” to go "
                                      "back to a single change."},
     "changeip.retries_prompt": {"zh": "目标段：{prefix}\n"
-                                      "最多换几次？直接回复 1–50 的整数"
+                                      "最多换几次？直接回复 1–200 的整数"
                                       "（默认 10；回复 - 或空用默认）。"
                                       "每次换 IP 都会短暂断网，未撞中也会停在"
                                       "最后一次换到的 IP 上。",
                                 "en": "Target prefix: {prefix}\n"
                                       "How many tries at most? Reply an integer "
-                                      "from 1 to 50 (default 10; reply - or "
+                                      "from 1 to 200 (default 10; reply - or "
                                       "leave empty for the default). Each change "
                                       "briefly disconnects the network, and if "
                                       "no match is found it stops at the last "
@@ -883,10 +895,10 @@ STRINGS = {
                                        "(e.g. 129.150.48.) or CIDR "
                                        "(e.g. 129.150.48.0/24), or reply - to go "
                                        "back to a single change."},
-    "changeip.retries_invalid": {"zh": "❌ 请回复 1–50 的整数"
+    "changeip.retries_invalid": {"zh": "❌ 请回复 1–200 的整数"
                                        "（默认 10；回复 - 或空用默认）。",
                                  "en": "❌ Please reply with an integer from 1 "
-                                       "to 50 (default 10; reply - or leave "
+                                       "to 200 (default 10; reply - or leave "
                                        "empty for the default)."},
     "changeip.confirm_prefix": {"zh": "🎯 确认给实例 {name} 撞段换 IP？\n\n"
                                       "当前 IP：{ip}\n"

@@ -235,6 +235,7 @@ from tgbot.monitoring import (
 )
 from tgbot.services import (
     TASKS,
+    filter_tasks,
     fmt_duration,
     fmt_shape_spec,
     fmt_error,
@@ -245,6 +246,7 @@ from tgbot.services import (
     get_compartment,
     get_current_profile,
     get_current_region,
+    normalize_task_filter,
     require_allowed,
     resolve_boot_backup,
     resolve_instance,
@@ -3367,20 +3369,41 @@ async def handle_health(update, context):
                  reply_markup=back_to_oracle_keyboard(lang=lang))
 
 
-# ---- 21. 查看运行中的任务 ----
+# ---- 21. 任务管理：运行中 / 失败 / 成功 / 全部 ----
+
+def _task_filter_from_callback(data):
+    parts = (data or "").split(":")
+    return normalize_task_filter(parts[2] if len(parts) >= 3 else "running")
+
 
 @require_allowed
-async def handle_tasks(update, context):
-    """菜单 21：只列运行中的任务 + 取消按钮。
-
-    标题写的是“运行中的任务”，所以只取 TASKS.running()，
-    不再用 list_all() 把已结束（done/failed/cancelled）的
-    历史任务也列出来（之前列表又长又乱就是这个原因）。
-    """
-    tasks = TASKS.running()
+async def handle_tasks(update, context, task_filter="running"):
+    """菜单 21：按四档筛选任务；默认只列 pending + running。"""
+    task_filter = normalize_task_filter(task_filter)
+    query = update.callback_query
+    if query is not None and query.data:
+        task_filter = _task_filter_from_callback(query.data)
+    all_tasks = TASKS.list_all()
+    tasks = filter_tasks(all_tasks, task_filter)
     lang = lang_of(update, context)
-    await _reply(update, context, fmt_task_list(tasks, lang=lang),
-                 reply_markup=task_list_keyboard(tasks, lang=lang))
+    await _reply(update, context,
+                 fmt_task_list(tasks, lang=lang, task_filter=task_filter),
+                 reply_markup=task_list_keyboard(
+                     all_tasks, lang=lang, task_filter=task_filter))
+
+
+@require_allowed
+async def task_filter_callback(update, context):
+    """回调 "t:filter:<running|failed|success|all>"：原地切换任务档位。"""
+    query = update.callback_query
+    data = _callback_data(update)
+    task_filter = _task_filter_from_callback(data)
+    if query is not None:
+        try:
+            await query.answer()
+        except Exception:
+            pass
+    await handle_tasks(update, context, task_filter=task_filter)
 
 
 @require_allowed
@@ -3558,7 +3581,7 @@ async def profile_region_callback(update, context):
 # 撞段换 IP 的默认 / 上限重试次数（changeip_prefix → changeip_retries
 # 流程用；确认执行时从 user_data["pending_changeip"] 取）。
 DEFAULT_CHANGEIP_RETRIES = 10
-MAX_CHANGEIP_RETRIES = 50
+MAX_CHANGEIP_RETRIES = 200
 # 撞段快捷段：一次最多挂的按钮数（该区域段很多，全列太长，剩下的走
 # 手动输入）。段列表存在 user_data["pending_changeip_segments"]。
 MAX_CHANGEIP_SEGMENT_BUTTONS = 10

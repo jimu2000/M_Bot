@@ -27,6 +27,7 @@ import json
 import os
 import re
 import threading
+import time
 from datetime import datetime, timezone
 
 from tgbot import config as bot_config
@@ -52,8 +53,11 @@ UNKNOWN_VERSION_MAX_LEN = 40
 # =====================================================
 
 
-# Cache file read/write lock: the web panel's background detection is multi-threaded, so load-modify-write must be serialized. 缓存文件读写锁：网页端后台检测是多线程，load-modify-write 必须串行。
-_CACHE_LOCK = threading.Lock()
+# Cache file read/write lock: the web panel's background detection is multi-threaded, so load-modify-write must be serialized. RLock (not Lock): _invalidate_os_mem_cache() is called while the lock is already held by save/delete/prune — a plain Lock would deadlock on re-entry (v2.43.4 fix: the 5-second mem-cache patch deadlocked the full suite here). 缓存文件读写锁：网页端后台检测是多线程，load-modify-write 必须串行。用 RLock 而非 Lock：_invalidate_os_mem_cache() 在 save/delete/prune 已持锁时调用，普通 Lock 重入会死锁（v2.43.4 修复：5 秒短读缓存补丁曾在此死锁全量测试）。
+_CACHE_LOCK = threading.RLock()
+# Short in-memory read cache avoids repeated JSON parsing between cache writes.
+_OS_MEM_TTL = 5.0
+_MEM_CACHE = {"at": 0.0, "data": {}, "path": None}
 
 
 def _short_distro_name(name, distro_id):
@@ -154,18 +158,35 @@ def parse_os_version(text):
     return result[:UNKNOWN_VERSION_MAX_LEN]
 
 
+def _invalidate_os_mem_cache():
+    """清空进程内短读缓存；写文件成功后调用。"""
+    with _CACHE_LOCK:
+        _MEM_CACHE["at"] = 0.0
+        _MEM_CACHE["data"] = {}
+        _MEM_CACHE["path"] = None
+
+
 def load_os_versions():
     """读缓存文件，返回 {实例 OCID: {"version": str, "checked_at": str}}。
 
     文件不存在或损坏时返回空 dict（不抛异常，调用方按未检测处理）。
     """
+    now = time.monotonic()
     with _CACHE_LOCK:
+        if (_MEM_CACHE["data"]
+                and _MEM_CACHE["path"] == OS_VERSIONS_FILE
+                and now - _MEM_CACHE["at"] < _OS_MEM_TTL):
+            return _MEM_CACHE["data"]
         try:
             with open(OS_VERSIONS_FILE, encoding="utf-8") as f:
                 data = json.load(f)
         except (OSError, ValueError):
-            return {}
-    return data if isinstance(data, dict) else {}
+            data = {}
+        data = data if isinstance(data, dict) else {}
+        _MEM_CACHE["at"] = now
+        _MEM_CACHE["data"] = data
+        _MEM_CACHE["path"] = OS_VERSIONS_FILE
+    return data
 
 
 def cached_os_version(instance_id):
@@ -193,6 +214,7 @@ def save_os_version(instance_id, version):
             "checked_at": datetime.now(timezone.utc).isoformat(),
         }
         atomic_write_json(OS_VERSIONS_FILE, data)
+        _invalidate_os_mem_cache()
 
 
 def delete_os_version(instance_id):
@@ -209,6 +231,7 @@ def delete_os_version(instance_id):
             return
         del data[instance_id]
         atomic_write_json(OS_VERSIONS_FILE, data)
+        _invalidate_os_mem_cache()
 
 
 def prune_os_versions(known_ids):
@@ -228,6 +251,7 @@ def prune_os_versions(known_ids):
         if len(pruned) == len(data):
             return
         atomic_write_json(OS_VERSIONS_FILE, pruned)
+        _invalidate_os_mem_cache()
 
 
 def fetch_os_version(host, run_command, timeout=OS_FETCH_TIMEOUT):

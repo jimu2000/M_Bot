@@ -29,7 +29,8 @@
     认证过（require_recent_auth）；重装清空系统盘，实例 OCID 与 IP
     保留不变。
   - POST /api/instances/{id}/change-ip：换公网 IP（body 须含
-    confirm=true，另要求 10 分钟内重新认证过；先建新保留 IP，旧 IP
+    confirm=true；**不要求重新认证**：换 IP 只是断网换地址、可再换
+    回来、可逆操作，2026-12-09 用户定免掉；先建新保留 IP，旧 IP
     是保留 IP 时先解绑、绑上新 IP 后再删旧对象，见 change_public_ip；
     返回 {old_ip, new_ip, old_ip_released, task_id}）。
   - POST /api/instances/{id}/ipv6：给主 VNIC 附加一个 IPv6，返回新地址。
@@ -180,6 +181,10 @@ _LIST_CACHE_LOCK = threading.Lock()
 # In-flight set for background CPU-model detection: at most one detection thread per instance at a time. CPU 型号后台检测的在途集合：同一台实例同时只跑一个检测线程。
 _CPU_FETCH_IN_FLIGHT = set()
 _CPU_FETCH_LOCK = threading.Lock()
+# Reused two-worker pool for raw instance/VNIC list parallelism; avoids pool
+# thread startup and shutdown on every cached list refresh.
+_LIST_POOL = ThreadPoolExecutor(max_workers=2,
+                                 thread_name_prefix="instance-list")
 # Cap on concurrent CPU-model SSH detections (round 7): each detection
 # is a Paramiko SSH handshake (crypto-heavy); without a cap, a list
 # with N uncached instances fires N handshakes at once, right on top
@@ -269,11 +274,12 @@ class TerminateBody(BaseModel):
 
 
 class BatchBody(BaseModel):
-    """批量操作请求体：terminate 必须 confirm=true。"""
+    """批量操作请求体：terminate 必须 confirm=true 且名称匹配。"""
 
     action: str
     instance_ids: list = []
     confirm: bool = False
+    confirm_names: dict[str, str] = Field(default_factory=dict)
 
 
 class RenameBody(BaseModel):
@@ -333,7 +339,7 @@ class ChangeIpBody(BaseModel):
 
     confirm: bool = False
     prefix: str | None = None
-    max_retries: int = Field(default=10, ge=1, le=50)
+    max_retries: int = Field(default=10, ge=1, le=200)
 
 
 class ResizeBody(BaseModel):
@@ -476,14 +482,13 @@ def list_all(profile: str = Query(default=None),
         # 都走单飞缓存；任一失败时异常按原样抛给外层 OCIError 处理。
         # 注意：无运行中实例时也会多取一次挂载列表（结果进 30 秒
         # 共享缓存，下次复用），换一次并行省下的墙钟。
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            fut_raw = pool.submit(cached_raw_instances,
-                                  cli, compartment_id, refresh=refresh)
-            fut_att = pool.submit(cached_raw_vnic_attachments,
-                                  cli, compartment_id, refresh=refresh)
-            raw = slim_instances(fut_raw.result(),
-                                 include_shape_config=True)
-            attachments = fut_att.result()
+        fut_raw = _LIST_POOL.submit(cached_raw_instances,
+                                    cli, compartment_id, refresh=refresh)
+        fut_att = _LIST_POOL.submit(cached_raw_vnic_attachments,
+                                    cli, compartment_id, refresh=refresh)
+        raw = slim_instances(fut_raw.result(),
+                             include_shape_config=True)
+        attachments = fut_att.result()
         filtered = []
         for inst in raw:
             inst_state = inst.get("lifecycle-state") or ""
@@ -534,7 +539,8 @@ def list_all(profile: str = Query(default=None),
 def batch(body: BatchBody,
           profile: str = Query(default=None),
           region: str = Query(default=None),
-          username: str = Depends(get_current_user)):
+          username: str = Depends(get_current_user),
+          _recent: str = Depends(require_recent_auth)):
     """批量操作：action 为 start/stop/restart/terminate 之一。
 
     terminate 必须 confirm=true，默认永久删除各实例的引导卷。
@@ -552,6 +558,14 @@ def batch(body: BatchBody,
                               status_code=400)
     try:
         cli, _compartment_id = resolve_profile(profile, region)
+        if body.action == "terminate":
+            for instance_id in body.instance_ids:
+                current = _unwrap_instance(get_instance(cli, instance_id))
+                current_name = current.get("display-name") or ""
+                if body.confirm_names.get(instance_id, "") != current_name:
+                    return error_response(
+                        "批量删除：实例名称确认不匹配，请刷新后重试",
+                        status_code=400)
         # Call the module-level imported function directly (do not pre-build a dict), so tests can patch it. 直接调模块级导入的函数（不要预建成 dict），测试才能 patch。
         if body.action == "start":
             result = batch_start(cli, body.instance_ids)
@@ -889,9 +903,13 @@ def change_ip(instance_id: str,
               body: ChangeIpBody,
               profile: str = Query(default=None),
               region: str = Query(default=None),
-              username: str = Depends(get_current_user),
-              _reauth: str = Depends(require_recent_auth)):
-    """换公网 IP（必须 confirm=true；另要求 10 分钟内重新认证过）。
+              username: str = Depends(get_current_user)):
+    """换公网 IP（必须 confirm=true；不要求重新认证）。
+
+    2026-12-09 用户定：换 IP 免重新认证——换 IP 只是断网换地址、
+    可再换回来，不像删机删盘不可逆；面板唯一管理员要顺手。
+    批量终止 / 重装 / 单台终止仍要求 10 分钟内重新认证过
+    （require_recent_auth，见 batch / reinstall / terminate）。
 
     复用 oci/network.py 的 change_public_ip：先建新保留 IP，旧 IP
     是保留 IP 时先解绑回池、绑上新 IP 成功后再删旧对象（绑失败可

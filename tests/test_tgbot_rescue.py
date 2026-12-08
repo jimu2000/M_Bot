@@ -22,6 +22,7 @@ from tgbot.keyboards import ORACLE_MENU_ITEMS
 import tgbot.handlers_extra as he
 from tgbot.rescue import (
     RESCUE_MENU_TEXT,
+    SSH_LOCKOUT_TUTORIAL_TEXT,
     format_console_text,
     format_diskless_plan_text,
     format_netboot_text,
@@ -153,8 +154,18 @@ class TestRescueTextBuilders(unittest.TestCase):
                      for b in row]
         for expected in ("rs:preflight", "rs:safe", "rs:diskless",
                          "rs:orphans", "rs:netboot", "rs:console",
-                         "rs:conlist"):
+                         "rs:conlist", "rs:sshlock"):
             self.assertIn(expected, callbacks)
+
+    async def test_sshlock_callback_shows_tutorial(self):
+        # v2.43.6：锁定后恢复 SSH 教程（纯文本，不用选实例）。
+        update = make_update("rs:sshlock")
+        context = make_context()
+        await rescue_callback(update, context)
+        update.callback_query.answer.assert_awaited_once()
+        text = (update.callback_query.edit_message_text
+                .call_args.args[0])
+        self.assertEqual(text, SSH_LOCKOUT_TUTORIAL_TEXT)
 
 
 class TestRescueWiring(unittest.TestCase):

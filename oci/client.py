@@ -80,7 +80,7 @@ DEFAULT_TIMEOUT = 120
 # The file path can be overridden with env var MBOT_OCI_PROXY_FILE (for tests). 文件路径可用环境变量 MBOT_OCI_PROXY_FILE 覆盖（测试用）。
 PROXY_FILE = os.environ.get(
     "MBOT_OCI_PROXY_FILE",
-    os.path.expanduser("~/workspace/rbot-clone/web/data/oci_proxy.json"))
+    os.path.join(_PROJECT_ROOT, "web", "data", "oci_proxy.json"))
 # Allowed protocol prefixes for the proxy address (same as the bot's PROXY_SCHEMES). 代理地址允许的协议前缀（与 tgbot 机器人代理 PROXY_SCHEMES 一致）。
 PROXY_SCHEMES = ("http://", "https://", "socks5://")
 # =====================================================
@@ -260,27 +260,50 @@ def validate_proxy_url(proxy):
 def validate_oci_cli_path(path):
     """校验 OCI CLI 可执行文件路径（MBOT_OCI_CLI 启动校验）。
 
-    要求：文件存在、是可执行文件、所在目录不是全局可写（全局可写目录
-    里的二进制可能被他人替换，执行即提权）。不合规时抛 ValueError。
-    返回原路径（校验通过）。
+    要求：解析符号链接后仍是普通文件、可执行；属主只能是 root 或
+    当前进程用户；文件不能被组/其他用户写；所在目录不能全局可写。
+    不合规时抛 ValueError。返回解析后的真实路径（校验通过）。
     """
     if not path:
         raise ValueError("未配置 OCI CLI 路径")
-    if not os.path.isfile(path):
+    real_path = os.path.realpath(path)
+    if not os.path.isfile(real_path):
         raise ValueError(f"OCI CLI 不存在：{path}")
-    if not os.access(path, os.X_OK):
+    if not os.access(real_path, os.X_OK):
         raise ValueError(f"OCI CLI 不可执行：{path}")
-    parent = os.path.dirname(os.path.abspath(path))
+    try:
+        file_stat = os.stat(real_path)
+    except OSError as exc:
+        raise ValueError(f"OCI CLI 无法检查权限：{path}：{exc}")
+    current_uid = os.getuid() if hasattr(os, "getuid") else None
+    if current_uid is not None and file_stat.st_uid not in (0, current_uid):
+        raise ValueError(
+            f"OCI CLI 属主不受信任（uid={file_stat.st_uid}）：{path}")
+    if file_stat.st_mode & 0o022:
+        raise ValueError(f"OCI CLI 权限过宽（组/其他可写）：{path}")
+    parent = os.path.dirname(real_path)
     try:
         mode = os.stat(parent).st_mode
     except OSError as exc:
         raise ValueError(f"OCI CLI 所在目录无法检查：{parent}：{exc}")
     if mode & 0o002:
         raise ValueError(f"OCI CLI 所在目录全局可写，拒绝执行：{parent}")
-    return path
+    return real_path
 
 
 # =====================================================
+
+
+def _safe_oci_config_path(raw):
+    """规范化显式指定的 OCI 配置路径，并做基础文件类型校验。
+
+    相对路径会按进程当前工作目录解析；已存在的路径必须是普通文件，
+    避免环境变量指向目录、设备文件或其他非配置目标。
+    """
+    path = os.path.abspath(os.path.expanduser(raw))
+    if os.path.exists(path) and not os.path.isfile(path):
+        raise ValueError(f"OCI 配置路径不是普通文件：{path}")
+    return path
 
 
 def resolve_oci_config_path():
@@ -293,10 +316,10 @@ def resolve_oci_config_path():
     """
     explicit = (os.environ.get(OCI_CONFIG_ENV_VAR) or "").strip()
     if explicit:
-        return os.path.expanduser(explicit)
+        return _safe_oci_config_path(explicit)
     official = (os.environ.get("OCI_CLI_CONFIG_FILE") or "").strip()
     if official:
-        return os.path.expanduser(official)
+        return _safe_oci_config_path(official)
     if os.path.exists(OCI_CONFIG_ROOT_PATH):
         return OCI_CONFIG_ROOT_PATH
     if os.path.exists(OCI_CONFIG_LEGACY_PATH):
@@ -338,7 +361,7 @@ def read_oci_config_profiles(path=None):
 # 同一地址 60 秒内只复核一次——配置文件被改（地址串变了）立即复核，
 # 同一地址的 DNS 慢速翻转也在 60 秒窗口内被下一次复核抓到。
 _PROXY_RECHECK_CACHE = {}
-_PROXY_RECHECK_TTL = 60.0
+_PROXY_RECHECK_TTL = 15.0
 
 
 def _proxy_use_time_ok(proxy):
@@ -347,9 +370,10 @@ def _proxy_use_time_ok(proxy):
     解析失败即拒绝）。以前代理只在保存时和面板启动时校验一次：
     配置文件启动后被改、或域名之后解析到内网时，使用时无人复核
     （OCI 代理一旦生效会替面板访问 OCI，与 Bark 的发送前复核不
-    对称）。同一地址 60 秒内只复核一次（见 _PROXY_RECHECK_CACHE），
+    对称）。同一地址 15 秒内只复核一次（见 _PROXY_RECHECK_CACHE），
     其余时间走缓存，不给每次 OCI 调用加 DNS 查询。web.security
-    不可用时退回 True（只做结构校验；保存时与启动时的校验仍在）。
+    不可用时 fail-closed：拒绝启用代理，避免校验模块缺失时静默
+    放行内网代理。
     """
     now = time.monotonic()
     cached = _PROXY_RECHECK_CACHE.get(proxy)
@@ -357,8 +381,10 @@ def _proxy_use_time_ok(proxy):
         return cached[0]
     try:
         from web.security import is_blocked_private_url
-    except Exception:  # noqa: BLE001 - web 包不可用时退回结构校验
-        return True
+    except Exception as exc:  # noqa: BLE001 - 校验缺失时拒绝代理
+        logger.error("OCI 代理 SSRF 校验模块不可用，拒绝启用代理：%s", exc)
+        _PROXY_RECHECK_CACHE[proxy] = (False, now + _PROXY_RECHECK_TTL)
+        return False
     blocked, _reason = is_blocked_private_url(
         proxy, allow_loopback=True, fail_closed=True)
     ok = not blocked
@@ -614,26 +640,24 @@ def _import_real_sdk():
 def _load_sdk():
     """Return the real OCI Python SDK module (cached, thread-safe).
 
+    The import swap runs inside _SDK_LOCK so concurrent callers do not
+    observe a half-restored sys.modules/sys.path state. A failed import
+    is not cached for the process lifetime: the next call retries, which
+    covers SDK installation or a transient import failure after startup.
     Raises ImportError with a clear message when the SDK is not
     installed (pip install oci, or see requirements.txt).
     """
     global _SDK, _SDK_LOAD_ERROR
-    if _SDK is not None:
-        return _SDK
-    if _SDK_LOAD_ERROR is not None:
-        raise _SDK_LOAD_ERROR
     with _SDK_LOCK:
         if _SDK is not None:
             return _SDK
-        if _SDK_LOAD_ERROR is not None:
-            raise _SDK_LOAD_ERROR
         try:
             _SDK = _import_real_sdk()
         except ImportError as exc:
-            _SDK_LOAD_ERROR = ImportError(
+            _SDK_LOAD_ERROR = None
+            raise ImportError(
                 "OCI Python SDK 未安装，读接口需要它（pip install oci）。"
-                f"原始错误：{exc}")
-            raise _SDK_LOAD_ERROR
+                f"原始错误：{exc}") from exc
         return _SDK
 
 
@@ -703,9 +727,9 @@ class OCIClient:
         # the same way when it exists, and tolerated when absent (the
         # CLI may be installed later; the call itself then fails loudly).
         if os.environ.get("MBOT_OCI_CLI"):
-            validate_oci_cli_path(oci_cli)
+            oci_cli = validate_oci_cli_path(oci_cli)
         elif oci_cli and os.path.exists(oci_cli):
-            validate_oci_cli_path(oci_cli)
+            oci_cli = validate_oci_cli_path(oci_cli)
         self.oci_cli = oci_cli
         self.timeout = timeout
         # proxy: an explicitly passed proxy address; None means resolve on every call (env var MBOT_OCI_PROXY or oci_proxy.json) and take effect immediately after being set. proxy：显式传入的代理地址；None 表示每次调用时自动解析（环境变量 MBOT_OCI_PROXY 或 oci_proxy.json），设置后立即生效。

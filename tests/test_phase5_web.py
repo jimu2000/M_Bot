@@ -135,16 +135,33 @@ class TestBatchApi(Phase5WebTestCase):
             self.assertEqual(r.status_code, 400)
         mock_batch.assert_not_called()
 
+    @patch("web.routes.instances.get_instance",
+           return_value={"display-name": "test-instance"})
     @patch("web.routes.instances.batch_terminate",
            return_value={"succeeded": [FAKE_INSTANCE], "failed": []})
-    def test_batch_terminate_with_confirm(self, mock_batch):
+    def test_batch_terminate_with_confirm(self, mock_batch, mock_get):
         r = self.client.post("/api/instances/batch",
                              json={"action": "terminate",
                                    "instance_ids": [FAKE_INSTANCE],
-                                   "confirm": True})
+                                   "confirm": True,
+                                   "confirm_names": {
+                                       FAKE_INSTANCE: "test-instance"}})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["action"], "terminate")
         mock_batch.assert_called_once_with(ANY, [FAKE_INSTANCE])
+
+    @patch("web.routes.instances.get_instance",
+           return_value={"display-name": "test-instance"})
+    @patch("web.routes.instances.batch_terminate")
+    def test_batch_terminate_name_mismatch_400(self, mock_batch, mock_get):
+        r = self.client.post("/api/instances/batch",
+                             json={"action": "terminate",
+                                   "instance_ids": [FAKE_INSTANCE],
+                                   "confirm": True,
+                                   "confirm_names": {
+                                       FAKE_INSTANCE: "wrong-name"}})
+        self.assertEqual(r.status_code, 400)
+        mock_batch.assert_not_called()
 
     def test_batch_unknown_action_400(self):
         r = self.client.post("/api/instances/batch",

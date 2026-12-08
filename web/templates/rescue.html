@@ -96,6 +96,15 @@
 </div>
 
 <div class="card" style="margin-top: 16px;">
+  <h2 style="font-size: 16px; margin: 0 0 12px;" data-i18n="rescue.sshlock_title">锁定后恢复 SSH（加用户密钥、密码默认关）</h2>
+  <p style="color: var(--text-muted);" data-i18n="rescue.sshlock_note">2026-12-09 实测全记录：SSH 连不上时，停机、拆启动盘、挂到辅助机上改 authorized_keys 与 sshd_config、装回开机。全文已打码，域名、IP、OCID、租户 ID、邮箱、实例名、主机名、密钥指纹一律用占位符。</p>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <button type="button" class="btn" id="btn-sshlock-tutorial" data-i18n="rescue.sshlock_show">查看教程</button>
+  </div>
+  <div id="sshlock-tutorial" style="margin-top: 12px;" hidden></div>
+</div>
+
+<div class="card" style="margin-top: 16px;">
   <h2 style="font-size: 16px; margin: 0 0 12px;" data-i18n="rescue.consoles_title">控制台连接</h2>
   <p style="color: var(--text-muted);" data-i18n="rescue.console_note">串行控制台只接受 RSA 密钥，ed25519 会被 OCI 拒绝。</p>
   <div id="console-list" style="white-space: pre-wrap;" data-i18n="rescue.loading">加载中…</div>
