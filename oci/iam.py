@@ -97,7 +97,7 @@ def _extract_list(result):
 
 def _authorize_core(caller_ocid, action, target_user_id=None, profile=None,
                     group_name=None, is_admin_group=False,
-                    protected_ocids=None, roles=None):
+                    protected_ocids=None, allow_empty_bootstrap=False, roles=None):
     """核心函数第二道校验：统一走 authorize_iam_action。
 
     入口层（Web / Bot / MCP）必须传调用方身份（caller_ocid 或
@@ -109,11 +109,11 @@ def _authorize_core(caller_ocid, action, target_user_id=None, profile=None,
     return authorize_iam_action(
         caller_ocid, action, target_user_id, profile=profile,
         group_name=group_name, is_admin_group=is_admin_group,
-        protected_ocids=protected_ocids, roles=roles)
+        protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
 
 
 def create_user(cli, compartment_id, name, email, description=None,
-                caller_ocid=None, profile=None, protected_ocids=None,
+                caller_ocid=None, profile=None, protected_ocids=None, allow_empty_bootstrap=False,
                 roles=None):
     """创建 IAM 用户。
 
@@ -131,7 +131,7 @@ def create_user(cli, compartment_id, name, email, description=None,
     不加任何组——建高级管理员走 create_user_in_admin_group()。
     """
     _authorize_core(caller_ocid, ACTION_CREATE_USER, None, profile,
-                    protected_ocids=protected_ocids, roles=roles)
+                    protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
     args = ["iam", "user", "create",
             "--compartment-id", compartment_id,
             "--name", name]
@@ -254,7 +254,7 @@ def verify_user_exists_for_delete(cli, tenancy_id, user_id):
     return target
 
 
-def _guard_target_not_protected(user_id, protected_ocids=None):
+def _guard_target_not_protected(user_id, protected_ocids=None, allow_empty_bootstrap=False):
     """删/改/建凭据前统一校验目标：受保护的高级管理员一律拒绝。
 
     只按目标用户 OCID 判断（不看名字，防重命名/同名绕过），不看
@@ -270,7 +270,7 @@ def _guard_target_not_protected(user_id, protected_ocids=None):
 
 
 def _guard_admin_group_destination(group_name, caller_ocid=None,
-                                   protected_ocids=None, roles=None):
+                                   protected_ocids=None, allow_empty_bootstrap=False, roles=None):
     """目标组是 Administrators 时，只有超级管理员可以加人。
 
     统一走 oci/iam_authz.py 的 authorize_iam_action（动作
@@ -285,12 +285,12 @@ def _guard_admin_group_destination(group_name, caller_ocid=None,
         return
     authorize_iam_action(caller_ocid, ACTION_ADD_TO_GROUP, None,
                          group_name=group_name, is_admin_group=True,
-                         protected_ocids=protected_ocids, roles=roles)
+                         protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
 
 
 def add_user_to_group(cli, user_id, group_id, group_name=None,
                       tenancy_id=None, caller_ocid=None,
-                      protected_ocids=None, roles=None, profile=None):
+                      protected_ocids=None, allow_empty_bootstrap=False, roles=None, profile=None):
     """把 IAM 用户加进组。
 
     对应命令：oci iam group add-user --user-id <用户 OCID>
@@ -341,7 +341,7 @@ def add_user_to_group(cli, user_id, group_id, group_name=None,
     _authorize_core(caller_ocid, ACTION_ADD_TO_GROUP, user_id, profile,
                     group_name=resolved_name,
                     is_admin_group=(resolved_name == ADMIN_GROUP_NAME),
-                    protected_ocids=protected_ocids, roles=roles)
+                    protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
     _guard_target_not_protected(user_id, protected_ocids)
     ocids = (protected_ocids if protected_ocids is not None
              else load_protected_admin_ocids())
@@ -392,7 +392,7 @@ def _resolve_group_name(cli, tenancy_id, group_id, group_name=None):
     return real_name
 
 
-def list_groups(cli, tenancy_id, caller_ocid=None, protected_ocids=None,
+def list_groups(cli, tenancy_id, caller_ocid=None, protected_ocids=None, allow_empty_bootstrap=False,
                 roles=None, profile=None):
     """列出租户下的 IAM 组（SDK 直调，供删组/移出组界面选目标）。
 
@@ -405,7 +405,7 @@ def list_groups(cli, tenancy_id, caller_ocid=None, protected_ocids=None,
     return cli.sdk_list_groups(tenancy_id) or []
 
 
-def list_policies(cli, tenancy_id, caller_ocid=None, protected_ocids=None,
+def list_policies(cli, tenancy_id, caller_ocid=None, protected_ocids=None, allow_empty_bootstrap=False,
                   roles=None, profile=None):
     """列出租户下的 IAM Policy（CLI list，供删 Policy 界面选目标）。
 
@@ -418,7 +418,7 @@ def list_policies(cli, tenancy_id, caller_ocid=None, protected_ocids=None,
         "iam", "policy", "list", "--compartment-id", tenancy_id, "--all"]))
 
 
-def list_user_groups(cli, user_id, caller_ocid=None, protected_ocids=None,
+def list_user_groups(cli, user_id, caller_ocid=None, protected_ocids=None, allow_empty_bootstrap=False,
                      roles=None, profile=None):
     """列出某用户所在的 IAM 组（供移出组界面选目标）。
 
@@ -435,7 +435,7 @@ def list_user_groups(cli, user_id, caller_ocid=None, protected_ocids=None,
 
 def remove_user_from_group(cli, user_id, group_id, group_name=None,
                            tenancy_id=None, caller_ocid=None,
-                           protected_ocids=None, roles=None, profile=None):
+                           protected_ocids=None, allow_empty_bootstrap=False, roles=None, profile=None):
     """把 IAM 用户移出组（L15，v2.29.0 新增）。
 
     对应命令：oci iam user remove-from-group --user-id <用户 OCID>
@@ -483,7 +483,7 @@ def remove_user_from_group(cli, user_id, group_id, group_name=None,
     _authorize_core(caller_ocid, ACTION_REMOVE_FROM_GROUP, user_id, profile,
                     group_name=resolved_name,
                     is_admin_group=(resolved_name == ADMIN_GROUP_NAME),
-                    protected_ocids=protected_ocids, roles=roles)
+                    protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
     _guard_target_not_protected(user_id, protected_ocids)
     if resolved_name == ADMIN_GROUP_NAME:
         # ChatGPT 审计第 1 批（v2.29.2）：自己移出 Administrators
@@ -527,7 +527,7 @@ def remove_user_from_group(cli, user_id, group_id, group_name=None,
 
 
 def delete_policy(cli, tenancy_id, policy_id, caller_ocid=None,
-                  protected_ocids=None, roles=None, profile=None):
+                  protected_ocids=None, allow_empty_bootstrap=False, roles=None, profile=None):
     """删除 IAM Policy（L15，v2.29.0 新增）。
 
     对应命令：oci iam policy delete --policy-id <OCID> --force。
@@ -542,7 +542,7 @@ def delete_policy(cli, tenancy_id, policy_id, caller_ocid=None,
     if not tenancy_id or not isinstance(tenancy_id, str):
         raise ValueError("tenancy_id 不能为空")
     _authorize_core(caller_ocid, ACTION_DELETE_POLICY, None, profile,
-                    protected_ocids=protected_ocids, roles=roles)
+                    protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
     policies = _extract_list(cli.run([
         "iam", "policy", "list", "--compartment-id", tenancy_id, "--all"]))
     policy = next((item for item in policies
@@ -557,7 +557,7 @@ def delete_policy(cli, tenancy_id, policy_id, caller_ocid=None,
 
 
 def delete_group(cli, tenancy_id, group_id, caller_ocid=None,
-                 protected_ocids=None, roles=None, profile=None):
+                 protected_ocids=None, allow_empty_bootstrap=False, roles=None, profile=None):
     """删除 IAM 组（L15，v2.29.0 新增）。
 
     对应命令：oci iam group delete --group-id <OCID> --force。
@@ -584,7 +584,7 @@ def delete_group(cli, tenancy_id, group_id, caller_ocid=None,
     if not tenancy_id or not isinstance(tenancy_id, str):
         raise ValueError("tenancy_id 不能为空")
     _authorize_core(caller_ocid, ACTION_DELETE_GROUP, None, profile,
-                    protected_ocids=protected_ocids, roles=roles)
+                    protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
     groups = cli.sdk_list_groups(tenancy_id) or []
     group = next((g for g in groups if g.get("id") == group_id), None)
     if group is None:
@@ -620,7 +620,7 @@ def delete_group(cli, tenancy_id, group_id, caller_ocid=None,
 
 def create_user_in_admin_group(cli, tenancy_id, name, email,
                                description=None, caller_ocid=None,
-                               protected_ocids=None):
+                               protected_ocids=None, allow_empty_bootstrap=False):
     """创建用户并加进 Administrators 组（最高管理权限）。
 
     保护（P0）：新建高级管理员走统一授权 authorize_iam_action
@@ -635,10 +635,10 @@ def create_user_in_admin_group(cli, tenancy_id, name, email,
     回滚删用户。
     """
     authorize_iam_action(caller_ocid, ACTION_CREATE_ADMIN, None,
-                         protected_ocids=protected_ocids)
+                         protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap)
     user = create_user(cli, tenancy_id, name, email, description,
                        caller_ocid=caller_ocid,
-                       protected_ocids=protected_ocids)
+                       protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap)
     user_id = (user or {}).get("id") or ""
     group_id = None
     group_error = None
@@ -651,7 +651,7 @@ def create_user_in_admin_group(cli, tenancy_id, name, email,
                               group_name=ADMIN_GROUP_NAME,
                               tenancy_id=tenancy_id,
                               caller_ocid=caller_ocid,
-                              protected_ocids=protected_ocids)
+                              protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap)
     except Exception as exc:  # noqa: BLE001 - 加组失败不回滚用户
         group_id = None
         group_error = str(exc)
@@ -660,7 +660,7 @@ def create_user_in_admin_group(cli, tenancy_id, name, email,
 
 
 def update_user(cli, user_id, description=None, email=None,
-                protected_ocids=None, caller_ocid=None, profile=None,
+                protected_ocids=None, allow_empty_bootstrap=False, caller_ocid=None, profile=None,
                 roles=None):
     """更新 IAM 用户的描述 / 邮箱。
 
@@ -684,7 +684,7 @@ def update_user(cli, user_id, description=None, email=None,
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
     _authorize_core(caller_ocid, ACTION_UPDATE_USER, user_id, profile,
-                    protected_ocids=protected_ocids, roles=roles)
+                    protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
     _guard_target_not_protected(user_id, protected_ocids)
     if description is None and email is None:
         raise ValueError("description 与 email 至少要传一个")
@@ -699,7 +699,7 @@ def update_user(cli, user_id, description=None, email=None,
     return _extract_data(cli.run(args))
 
 
-def delete_user(cli, user_id, protected_ocids=None, caller_ocid=None,
+def delete_user(cli, user_id, protected_ocids=None, allow_empty_bootstrap=False, caller_ocid=None,
                 profile=None, roles=None, tenancy_id=None):
     """删除 IAM 用户（oci iam user delete --user-id <OCID> --force）。
 
@@ -727,7 +727,7 @@ def delete_user(cli, user_id, protected_ocids=None, caller_ocid=None,
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
     _authorize_core(caller_ocid, ACTION_DELETE_USER, user_id, profile,
-                    protected_ocids=protected_ocids, roles=roles)
+                    protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
     _guard_target_not_protected(user_id, protected_ocids)
     resolved_tenancy = tenancy_id
     if not resolved_tenancy and profile:
@@ -747,7 +747,7 @@ def delete_user(cli, user_id, protected_ocids=None, caller_ocid=None,
                     "--user-id", user_id, "--force"])
 
 
-def list_api_keys(cli, user_id, caller_ocid=None, protected_ocids=None,
+def list_api_keys(cli, user_id, caller_ocid=None, protected_ocids=None, allow_empty_bootstrap=False,
                   profile=None, roles=None):
     """列出某用户的 API 密钥（SDK 直调）。
 
@@ -772,7 +772,7 @@ def list_api_keys(cli, user_id, caller_ocid=None, protected_ocids=None,
             "列出 API Key 必须提供调用方身份（caller_ocid），"
             "未知调用方一律拒绝。")
     _authorize_core(caller_ocid, ACTION_LIST_API_KEYS, user_id,
-                    profile, protected_ocids=protected_ocids,
+                    profile, protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap,
                     roles=roles)
     ocids = (protected_ocids if protected_ocids is not None
              else load_protected_admin_ocids())
@@ -790,7 +790,7 @@ def list_api_keys(cli, user_id, caller_ocid=None, protected_ocids=None,
     } for item in items]
 
 
-def delete_api_key(cli, user_id, fingerprint, protected_ocids=None,
+def delete_api_key(cli, user_id, fingerprint, protected_ocids=None, allow_empty_bootstrap=False,
                    caller_ocid=None, profile=None, roles=None):
     """删除某用户的 API 密钥。
 
@@ -809,7 +809,7 @@ def delete_api_key(cli, user_id, fingerprint, protected_ocids=None,
     if not fingerprint or not isinstance(fingerprint, str):
         raise ValueError("fingerprint 不能为空")
     _authorize_core(caller_ocid, ACTION_DELETE_API_KEY, user_id, profile,
-                    protected_ocids=protected_ocids, roles=roles)
+                    protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
     _guard_target_not_protected(user_id, protected_ocids)
     return cli.run(["iam", "user", "api-key", "delete",
                     "--user-id", user_id,
@@ -852,7 +852,7 @@ def get_profile_user_id(profile="DEFAULT", config_path=None):
         return None
     return user_id.strip() or None
 
-def create_or_reset_ui_password(cli, user_id, protected_ocids=None,
+def create_or_reset_ui_password(cli, user_id, protected_ocids=None, allow_empty_bootstrap=False,
                                 caller_ocid=None, profile=None,
                                 roles=None):
     """为 IAM 用户生成/重置 OCI 控制台临时密码。只返回密码，不记录日志。
@@ -872,7 +872,7 @@ def create_or_reset_ui_password(cli, user_id, protected_ocids=None,
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
     _authorize_core(caller_ocid, ACTION_RESET_PASSWORD, user_id, profile,
-                    protected_ocids=protected_ocids, roles=roles)
+                    protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
     _guard_target_not_protected(user_id, protected_ocids)
     # OCI CLI 的真实命令路径为 iam user ui-password create-or-reset。
     try:
@@ -935,7 +935,7 @@ def build_oci_config(profile_name, user_id, fingerprint, tenancy_id,
     return "\n".join(lines) + "\n"
 
 
-def create_api_key(cli, user_id, bits=2048, protected_ocids=None,
+def create_api_key(cli, user_id, bits=2048, protected_ocids=None, allow_empty_bootstrap=False,
                    caller_ocid=None, profile=None, roles=None):
     """本机临时生成 RSA 私钥，上传公钥并返回 fingerprint + 私钥字节。
 
@@ -950,7 +950,7 @@ def create_api_key(cli, user_id, bits=2048, protected_ocids=None,
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
     _authorize_core(caller_ocid, ACTION_CREATE_API_KEY, user_id, profile,
-                    protected_ocids=protected_ocids, roles=roles)
+                    protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
     _guard_target_not_protected(user_id, protected_ocids)
     existing_keys = cli.sdk_list_api_keys(user_id) or []
     if len(existing_keys) >= 3:
@@ -988,7 +988,7 @@ def create_api_key(cli, user_id, bits=2048, protected_ocids=None,
             "lifecycle_state": lifecycle_state}
 
 
-def upload_api_key(cli, user_id, public_key_pem, protected_ocids=None,
+def upload_api_key(cli, user_id, public_key_pem, protected_ocids=None, allow_empty_bootstrap=False,
                    caller_ocid=None, profile=None, roles=None):
     """上传已有的 RSA 公钥作为 API Key（对应控制台“粘贴公共密钥 /
     选择公共密钥文件”）。
@@ -1003,7 +1003,7 @@ def upload_api_key(cli, user_id, public_key_pem, protected_ocids=None,
     if not user_id or not isinstance(user_id, str):
         raise ValueError("user_id 不能为空")
     _authorize_core(caller_ocid, ACTION_UPLOAD_API_KEY, user_id, profile,
-                    protected_ocids=protected_ocids, roles=roles)
+                    protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
     _guard_target_not_protected(user_id, protected_ocids)
     pem = (public_key_pem or "").strip()
     if not pem.startswith("-----BEGIN PUBLIC KEY-----"):
@@ -1066,7 +1066,7 @@ def _register_role_best_effort(user_id, role):
 
 def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
                                user_email, policy_name, caller_ocid=None,
-                               protected_ocids=None):
+                               protected_ocids=None, allow_empty_bootstrap=False):
     """幂等创建专用 Bot IAM 用户、组和策略，并将用户加入该组。
 
     策略只授予实例族、卷族、虚拟网络族管理权限（另显式写出安全列表
@@ -1080,7 +1080,7 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
     _register_role_best_effort，不影响创建）。
     """
     authorize_iam_action(caller_ocid, ACTION_CREATE_BOT_USER, None,
-                         protected_ocids=protected_ocids)
+                         protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap)
     for value, label in ((tenancy_id, "tenancy_id"),
                          (group_name, "group_name"),
                          (user_name, "user_name"),
@@ -1116,7 +1116,7 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
         user = create_user(cli, tenancy_id, user_name, user_email,
                            "API user for automation",
                            caller_ocid=caller_ocid,
-                           protected_ocids=protected_ocids)
+                           protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap)
         user_created = True
     elif user.get("email") and user.get("email").lower() != user_email.lower():
         raise ValueError(
@@ -1194,7 +1194,7 @@ def create_bot_permission_user(cli, tenancy_id, group_name, user_name,
         add_user_to_group(cli, user_id, group_id, group_name=group_name,
                           tenancy_id=tenancy_id,
                           caller_ocid=caller_ocid,
-                          protected_ocids=protected_ocids)
+                          protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap)
         membership_added = True
 
     # 顺手登记角色：Bot API 用户只做实例/卷/网络，不许管 IAM。
@@ -1479,7 +1479,7 @@ def create_low_privilege_user(cli, tenancy_id, name, email,
                               user_manager_group_name=LOW_PRIV_USER_MANAGER_GROUP_NAME,
                               billing_policy_name=LOW_PRIV_BILLING_POLICY_NAME,
                               user_manager_policy_name=LOW_PRIV_USER_MANAGER_POLICY_NAME,
-                              protected_ocids=None, caller_ocid=None):
+                              protected_ocids=None, allow_empty_bootstrap=False, caller_ocid=None):
     """创建低权 OCI 用户：能读账单 / 按授权管普通用户，绝不能碰高级管理员。
 
     参数：
@@ -1507,7 +1507,7 @@ def create_low_privilege_user(cli, tenancy_id, name, email,
     if not allow_billing_read and not allow_manage_users:
         raise ValueError("低权用户至少要开一种授权：读账单或管理普通用户")
     authorize_iam_action(caller_ocid, ACTION_CREATE_LOW_PRIV_USER, None,
-                         protected_ocids=protected_ocids)
+                         protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap)
     for group_name in (billing_group_name, user_manager_group_name):
         if (isinstance(group_name, str)
                 and group_name.strip().lower() == ADMIN_GROUP_NAME.lower()):
@@ -1525,7 +1525,7 @@ def create_low_privilege_user(cli, tenancy_id, name, email,
     else:
         user = create_user(cli, tenancy_id, name, email, description,
                            caller_ocid=caller_ocid,
-                           protected_ocids=protected_ocids)
+                           protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap)
     user_id = (user or {}).get("id") or ""
     if not user_id:
         raise RuntimeError("IAM 用户创建结果缺少用户 OCID。")
@@ -1546,7 +1546,7 @@ def create_low_privilege_user(cli, tenancy_id, name, email,
                           group_name=billing_group_name,
                           tenancy_id=tenancy_id,
                           caller_ocid=caller_ocid,
-                          protected_ocids=protected_ocids)
+                          protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap)
     if allow_manage_users:
         statements = user_manager_policy_statements(user_manager_group_name)
         group_id, _ = _ensure_low_priv_group(cli, tenancy_id,
@@ -1561,7 +1561,7 @@ def create_low_privilege_user(cli, tenancy_id, name, email,
                           group_name=user_manager_group_name,
                           tenancy_id=tenancy_id,
                           caller_ocid=caller_ocid,
-                          protected_ocids=protected_ocids)
+                          protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap)
     # 顺手登记角色：管用户 -> iam_admin；只读账单 -> readonly。
     # 登记失败重试 1 次，仍失败把警告带回返回值（M6），不影响
     # 用户创建本身；调用方须把警告展示给用户。
@@ -1577,7 +1577,7 @@ def create_low_privilege_user(cli, tenancy_id, name, email,
 
 def update_policy_statements(cli, tenancy_id, policy_id, statements,
                              caller_ocid=None, profile=None,
-                             protected_ocids=None, roles=None):
+                             protected_ocids=None, allow_empty_bootstrap=False, roles=None):
     """改 IAM Policy 的语句（整组替换）。
 
     对应命令：oci iam policy update --policy-id <OCID>
@@ -1595,7 +1595,7 @@ def update_policy_statements(cli, tenancy_id, policy_id, statements,
     返回更新后的语句列表。
     """
     _authorize_core(caller_ocid, ACTION_MANAGE_POLICY, None, profile,
-                    protected_ocids=protected_ocids, roles=roles)
+                    protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
     if not policy_id or not isinstance(policy_id, str):
         raise ValueError("policy_id 不能为空")
     if (not isinstance(statements, list) or not statements
@@ -1616,7 +1616,7 @@ def update_policy_statements(cli, tenancy_id, policy_id, statements,
             "version_date": version_date}
 
 
-def delete_mfa_device(cli, user_id, device_id, protected_ocids=None,
+def delete_mfa_device(cli, user_id, device_id, protected_ocids=None, allow_empty_bootstrap=False,
                       caller_ocid=None, profile=None, roles=None):
     """删除一个 MFA TOTP 设备（--force 跳过交互确认）。
 
@@ -1635,7 +1635,7 @@ def delete_mfa_device(cli, user_id, device_id, protected_ocids=None,
     if not device_id or not isinstance(device_id, str):
         raise ValueError("device_id 不能为空")
     _authorize_core(caller_ocid, ACTION_DELETE_MFA, user_id, profile,
-                    protected_ocids=protected_ocids, roles=roles)
+                    protected_ocids=protected_ocids, allow_empty_bootstrap=allow_empty_bootstrap, roles=roles)
     require_not_protected_admin(user_id, protected_ocids)
     return cli.run(["iam", "mfa-totp-device", "delete",
                     "--user-id", user_id,

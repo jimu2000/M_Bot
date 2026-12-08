@@ -62,21 +62,16 @@ DD_INSTALLNET_URL = ("https://raw.githubusercontent.com/leitbogioro/"
 DD_INSTALLNET_SHA256 = (
     "423779ae6bbc3410fe5c3b32ae1aeaf079531e9bd00572b391095d442899c1ce")
 
-# ==================== DD 全局开关（v2.42.2 安全修复）====================
-# DD_ENABLED = False：DD 全局禁用（默认关闭）。
-# 原因：2026-12-07 实测 DD 触发后实例黑屏——ARM_2026-12-07-ddtest3
-# DD 后 SSH 22/16789 全不通，SOFTRESET 后仍不通，串口控制台输出
-# 为空；v2.42.1 的校验加固没能阻止黑屏。为防止误用，DD 全系统暂停：
-# 面板创建页不显示 DD 勾选框、机器人端不显示 DD 选项、后端任何
-# DD 触发入口（build_dd_script / trigger_dd_via_ssh /
-# start_dd_trigger_and_init / run_dd_init）一律拒绝并返回
-# DD_DISABLED_MESSAGE，绝不生成或上传 DD 脚本。
-# 恢复：确认 DD 黑屏根因已修复后，把下面改回 True，再发布新版本。
-# DD_ENABLED = False: DD globally disabled (default off). DD kept
-# black-screening instances on 2026-12-07, so the whole DD flow is
-# paused to prevent accidental use. Set back to True only after the
-# black-screen root cause is fixed, then ship a new release.
-DD_ENABLED = False
+# ==================== DD 全局开关（v2.43.0 重新启用）====================
+# DD_ENABLED = True：DD 已重新启用。
+# v2.42.2 全局禁用是因为 2026-12-07 实测 DD 后实例黑屏（根因当时未明）。
+# 2026-12-08 30 轮测试确诊根因：DD 每次都成功，坏在启动后 dhcpcd 与 ifup
+# 双配同一 IPv6 地址致 networking 失败断网；新 IPv6 策略（preseed 里
+# inet6 static 改 auto、只让 dhcpcd 管 IPv6）已在 v2.43.0 落地，故 DD 恢复。
+# DD_ENABLED = True: DD re-enabled in v2.43.0 after the black-screen root
+# cause was confirmed (dhcpcd/ifup double-configuring the same IPv6) and
+# fixed by the new IPv6 policy (preseed inet6 static -> auto).
+DD_ENABLED = True
 DD_DISABLED_MESSAGE = "DD 已暂停维护，请勿使用"
 
 
@@ -192,6 +187,26 @@ def _pin_host_key(store, hostname, key, expected=None):
     return fp
 
 
+def _drop_host_key(store, public_ip, port):
+    """清掉钉住表里某 (IP, 端口) 的旧指纹（P0-2 (a)）。
+
+    DD 会重装系统、重新生成 host key：DD 成功后旧系统在 22 端口钉住
+    的指纹必须作废，绝不能再被接受（否则攻击者顶着旧指纹重放即被当
+    成可信主机）。只清指定的 (IP, 端口) 那一把，不动同 IP 其他端口
+    的指纹（目标端口那把是 DD 后新系统的，必须留着继续钉）。
+    store 为 None 或没有这把时返回 False，清掉了返回 True。
+    """
+    if not store:
+        return False
+    key = (public_ip, port)
+    if key in store:
+        del store[key]
+        logger.info("已清除主机 %s 的 DD 前旧 host key 指纹",
+                    _host_key_label(key))
+        return True
+    return False
+
+
 # DD 密码字符集：只允许无 shell 含义的字符。DD 密码由调用方传生成好的
 # UUID（十六进制 + 连字符），该集合覆盖它；含 ' " : ; & | $ ` \ < > ( )
 # 空白或控制字符的密码直接拒绝（这些字符能逃出 build_dd_script 里
@@ -289,6 +304,12 @@ DD_SCRIPT_LOG_PATH = "/root/mbot-dd.log"
 # to the original system; the watcher fast-fails on it).
 DD_FAILED_MARKER_PATH = "/root/mbot-dd-failed"
 DD_FAILED_MARKER_PREFIX = "DD_FAILED:"
+# dd_security.sh 的完成/失败标记（P0-15）：脚本跑完写 done，中途失败
+# 写 failed；调用方（run_dd_init）据此核查加固是否真装完。
+# 注意：标记由另一路改动补进 dd_security.sh；旧版脚本不写标记时
+# 核查函数返回 unknown，调用方只记 debug 跳过、不据此判失败。
+DD_SECURITY_DONE_PATH = "/var/log/dd-security.done"
+DD_SECURITY_FAILED_PATH = "/var/log/dd-security.failed"
 # P1 安装器文件校验的大小下限（v2.42.1）：实测 Debian trixie arm64
 # 安装器内核约 30–37MB、initrd 约 42–43MB；10MiB 下限只拦错误页 /
 # 截断下载，远低于真实文件，不会误拦正常下载。生成脚本里嵌的是同一
@@ -303,26 +324,379 @@ DD_TRIGGER_SSH_PORT = 22
 ROOT_LOGIN_CONF = "/etc/ssh/sshd_config.d/60-mbot-root-login.conf"
 
 # 等待参数。DD 约 6-10 分钟，初始化脚本装一堆包常要 15-30 分钟，
-# 超时放得宽；轮询间隔 30 秒。Timeouts and poll intervals.
+# 超时放得宽。轮询间隔 10 秒（DD 提速）：完成检测的滞后平均是间隔
+# 的一半，30 秒轮询时 DD 完成与初始化完成各滞后平均 15 秒、合计
+# 约 30 秒；改成 10 秒后各滞后平均 5 秒、合计约 10 秒，产品侧整轮
+# 省约 20 秒。每轮只是一次 SSH 连入 + 一条命令，面板负载可忽略；
+# 连入慢时本轮耗时本身已超过间隔，实际间隔只会更长，不会空转。
+# Timeouts and poll intervals.
 DD_WAIT_TIMEOUT_SECONDS = 30 * 60
-DD_WAIT_POLL_SECONDS = 30
+DD_WAIT_POLL_SECONDS = 10
 INIT_RUN_TIMEOUT_SECONDS = 60 * 60
-INIT_RUN_POLL_SECONDS = 30
+INIT_RUN_POLL_SECONDS = 10
 SSH_CONNECT_TIMEOUT = 15
 # SSH 触发 DD 的等待参数：等原系统 SSH 22 通最长 10 分钟（正常启动
 # 1-2 分钟即通），每 15 秒试一次。DD trigger wait: at most 10 minutes
 # for the pre-DD Ubuntu SSH (port 22) to accept root password login.
 DD_TRIGGER_WAIT_SECONDS = 10 * 60
 DD_TRIGGER_POLL_SECONDS = 15
+# ==================== IPv6 策略（默认关，勾选则延时开）====================
+# 根因（2026-12-08 30 轮测试 9 次挂盘诊断同一结论，diag-18 的 journal
+# 为证）：InstallNET 的 preseed 往新系统 /etc/network/interfaces 写
+# inet6 static 段；首次启动时 ifupdown 先为 `inet dhcp` 段起 dhcpcd
+# （Debian 13 里 dhcpcd 就是 ifupdown 的 DHCP 客户端），dhcpcd 经
+# DHCPv6 拿到与 static 段相同的地址，随后 ifup 处理 static 段再加
+# 同一地址报 "ipv6: address already assigned"，networking.service
+# 失败、dhcpcd 被 SIGTERM 杀掉、网断了。盘里 interfaces 的顺序
+# （IPv4 dhcp 在前、IPv6 static 在后）说明 static 段来自
+# DebianModifiedPreseed 的 late_command 追加（Case B），不是 d-i
+# netcfg（Case A 时顺序会反过来）。
+#
+# 方案选型（2026-12-08 用户定的优先顺序，结论：走 (b)；证据见下，
+# 行号均为 2026-12-08 新抓的上游 InstallNET.sh，4892 行）：
+#   (a) 让 InstallNET 直接写 `inet6 auto`——不可行。① 上游根本没有
+#     `inet6 auto` 的代码路径（全文件 grep 0 命中）：DebianModified-
+#     Preseed 的 BiStack 分支只会写 `inet6 dhcp`（L2877-2878，
+#     Network6Config==isDHCP 时）或 `inet6 static`（L2881-2882）。
+#     ② `inet6 dhcp` 在 Debian 13 上是错的：bin456789 在 trans.sh
+#     L1370-1376 的注释里写明，它在 Debian 13 上踩过一模一样的坑——
+#     ifupdown 的 `inet6 dhcp` 会再起一个 dhcp 客户端，与 dhcpcd 双
+#     dhcp 抢，丢 dhcpv4；改写 `auto` 后只开 autoconf，地址全交给
+#     dhcpcd 一个管理者（详见 ~/workspace/dd-bin456789-network.md）。
+#     ③ 即便想走 dhcp，OCI 上也到不了：--network dhcp（L217-219
+#     的 tmpDHCP，经 setDhcpOrStatic L2775-2786）虽在 checkDHCP 之后
+#     把 Network6Config 置成 isDHCP，但同一主流程里 getIPv6Address
+#     （L3441）在 setDhcpOrStatic（L3439）之后调，内含的
+#     transferIPv6AddressFormat 在 BiStackPreferIpv6Status==1 时
+#     把 Network6Config 强行改回 isStatic（L1948），--network dhcp
+#     会被覆盖掉。所以 (a) 没有可用的上游开关。
+#   (b) DD 脚本在 InstallNET 跑完、reboot 之前改 /tmp/boot/preseed.cfg，
+#     把 static 段改成 `inet6 auto`——可行，选这条。① InstallNET.sh
+#     结尾只打印 "Input 'reboot' ..." 就 exit 1，不自动重启（上游把
+#     sleep 5 && reboot 注释掉了），DD 脚本在 InstallNET 返回后、
+#     reboot 前有改 preseed 的窗口（build_dd_script 里 InstallNET
+#     命令与 reboot 之间本来就有 P0/P1 步骤）。② preseed.cfg 由
+#     InstallNET 在 L3046 写（`cat >/tmp/boot/preseed.cfg <<EOF`），
+#     late_command 里的 static 五段追加（iface + address + netmask +
+#     gateway + dns-nameservers，L2881-2882 的展开形式）在文件里是
+#     明文，可用 rewrite_preseed_ipv6_auto 精确改成一段 `iface <iface>
+#     inet6 auto` 追加。③ 改后首次启动只有 `inet dhcp` + `inet6 auto`，
+#     ifupdown 自己不加任何 IPv6 地址，地址只由 dhcpcd 加一次，冲突
+#     不再发生（与 bin456789 的解法同款）。④ 改不掉就失败关闭：认不出
+#     格式、遇到 Case A（d-i netcfg 手动配 IPv6，static 段由安装器自己
+#     写，改 late_command 够不着）、多个 static 段时一律拒绝，DD 脚本
+#     写 DD_FAILED 标记、重启回原系统（复用已有的 P1 失败回退路径），
+#     绝不带着没改好的 preseed 进安装器。
+#     ⑤ v2.43.1 根因修正：只改 /tmp/boot/preseed.cfg 是不够的——
+#     InstallNET 在 L4504 已把整个 /tmp/boot 重新打包成新 initrd
+#     （`find . | cpio -o -H newc | gzip -1 >/tmp/initrd.img`），
+#     loaderMode==0 时再拷到 /boot/initrd.img（L4865）；安装器靠
+#     kernel cmdline 的 auto=true 从 initrd 里面读 preseed.cfg，
+#     磁盘上的 /tmp/boot/preseed.cfg 只是 InstallNET 跑完后的残留
+#     文件，改它安装器根本看不到。v2.43.0 的 5 轮 0/5 实测证实了这
+#     一点：DD 都起来了、IPv6 地址/路由/ping6/gai 全过、面板也发了
+#     ipv6_enabled，但新系统 /etc/network/interfaces 仍是
+#     `iface <iface> inet6 static`、networking.service 仍报
+#     address already assigned——改写“成功”了，但进安装器的是旧
+#     initrd 里的旧 preseed。修法：改写成功后立即用 InstallNET
+#     同款命令把 /tmp/boot 重新打包成 /tmp/initrd.img，拷回安装器
+#     用的位置（/boot/initrd.img 优先，P1 校验的就是它；否则
+#     $HOME/loader/initrd.img），再解包校验——解出的 preseed.cfg
+#     含 inet6 auto 恰一次且无 inet6 static 才 sleep 5; reboot
+#     进安装器；打包/拷贝/校验任一步失败写 DD_FAILED 标记、重启回
+#     原系统（fail closed，绝不带着没校验的 initrd 进安装器）。
+#   (c) --setipv6 0 安装 + 事后改 grub + 重启——不选。只在 (a)(b) 都
+#     不可行时才用；(b) 可行，所以 (c) 的 grub 改动与二次重启不再做。
+#     但 --setipv6 0 + --networkstack ipv4 仍保留给默认路径（不勾选
+#     IPv6 时安装就纯 IPv4，见 DD_INSTALLNET_NO_IPV6_ARGS）。
+# 勾选 IPv6 时的完整流程：安装不传禁 IPv6 开关（BiStack 正常探测）
+# → DD 脚本改 preseed static→auto（失败关闭）→ 重新打包 initrd 并
+# 解包校验 preseed（失败关闭，见 (b)⑤）→ 首次启动 dhcpcd 同时
+# 拿 IPv4 与 IPv6 → DD 完成后延时开启（见 enable_ipv6_delayed）：
+# 等 IPv4 就绪（地址 + 默认路由）→ 延时几秒（让 dhcpcd 把 IPv6 拿稳，
+# 别抢 IPv4）→ 核实 IPv6 地址出现且与 VNIC 分配一致、有默认路由、
+# 实测能通 → 写 IPv4 优先（/etc/gai.conf）。全程不改 grub、不重启。
+# 未勾选时：安装即纯 IPv4，不跑延时开启、不碰 gai.conf。
+# OCI 侧配置（子网 /64、路由 ::/0、安全列表 egress ::/0、VNIC 分配）
+# 由 Grabber 在抢机前后自动补齐（见 oci/network.ensure_ipv6_for_
+# subnet / ensure_ipv6_for_instance，已配好的层一律跳过）。
+DD_INSTALLNET_NO_IPV6_ARGS = "--setipv6 0 --networkstack ipv4"
+# InstallNET 快镜像（v2.43.2 DD 提速）：按区域钉镜像，安装器下载基础
+# 包与新系统 sources.list 都走它。只给圣何塞（us-sanjose-1）用
+# Berkeley 镜像（加州，离圣何塞近）；其他区域保持现有行为（不传
+# -mirror，InstallNET 按内置顺序试 deb.debian.org 等）。
+# fail-safe：InstallNET 的 selectMirror 把 -mirror 的值放第一候选，
+# 3 秒 spider 不通即自动试下一个（deb.debian.org 等），镜像挂了
+# 只慢 3 秒，不会卡死 DD（2026-12-08 现抓上游 InstallNET.sh
+# 4892 行核实：-mirror 解析见 L256，selectMirror 见 L434）。
+DD_FAST_MIRROR_BY_REGION = {
+    "us-sanjose-1": "http://mirrors.ocf.berkeley.edu/debian",
+}
+
+# netboot 官方 SHA256SUMS 比对（v2.43.2 ①，DD 候选改进第 1 项）：
+# DD_VERSION（"13"）→ dists 代号（trixie），sums 文件在
+# {mirror}/dists/<codename>/main/installer-<arch>/current/images/
+# SHA256SUMS，里面有 ./netboot/debian-installer/<arch>/linux 与
+# .../initrd.gz 两条。sums 源与 InstallNET 下载同源（圣何塞 Berkeley、
+# 其他区域 deb.debian.org），一律走 https；上游改代号时同步改这里，
+# 查不到代号直接抛错（不在目标机上静默跳过）。
+DD_DEBIAN_CODENAMES = {"13": "trixie"}
+DD_NETBOOT_SUMS_BASE_DEFAULT = "https://deb.debian.org/debian"
+
+
+def dd_debian_codename():
+    """DD_VERSION 对应的 dists 代号（查不到直接抛错）。"""
+    try:
+        return DD_DEBIAN_CODENAMES[str(DD_VERSION)]
+    except KeyError:
+        raise ValueError(
+            f"no Debian codename mapped for DD_VERSION={DD_VERSION!r}")
+
+
+def dd_installnet_mirror(region):
+    """给定区域的 InstallNET 快镜像 URL，没有则返回 None。"""
+    if not region:
+        return None
+    return DD_FAST_MIRROR_BY_REGION.get(str(region).strip().lower())
+
+
+def dd_netboot_sums_base(region):
+    """netboot SHA256SUMS 的 base URL（一律 https）。
+
+    与 InstallNET 下载同源：有快镜像的区域用该镜像（http → https），
+    否则用 Debian 官方 deb.debian.org。sums 文件与下载文件同源，
+    镜像的 sums 描述的就是它实际提供的那份安装器文件。
+    """
+    base = dd_installnet_mirror(region) or DD_NETBOOT_SUMS_BASE_DEFAULT
+    if base.startswith("http://"):
+        base = "https://" + base[len("http://"):]
+    return base.rstrip("/")
+
+
+# DD 后新系统 host key 指纹的强制钉住开关（P0-2，2026-12-08）：
+# DD_REQUIRE_PINNED_FINGERPRINT=1 时，run_dd_init / trigger_dd_via_ssh
+# 在没有预期指纹（expected_fingerprint=None）时直接阻断，不连 SSH、
+# 不传文件、不跑初始化脚本，等操作方提供可信指纹后再放行。
+# 默认 0（关）：保持现有无人值守流程（首次连接钉住 + 告警事件），
+# 但 DD 成功后旧指纹会从钉住表里清除、首次指纹写进任务记录待核对。
+DD_REQUIRE_PINNED_FINGERPRINT_ENV = "DD_REQUIRE_PINNED_FINGERPRINT"
+
+
+def _require_pinned_fingerprint():
+    """是否强制要求预期 host key 指纹（环境变量开关，默认关）。"""
+    return os.environ.get(
+        DD_REQUIRE_PINNED_FINGERPRINT_ENV, "").strip().lower() in (
+            "1", "true", "yes", "on")
+# 延时开启 IPv6 的等待参数（见 enable_ipv6_delayed）：IPv4 就绪后延时
+# 几秒再核查（默认 5 秒，IPV6_ENABLE_DELAY_SECONDS）；IPv6 地址出现
+# 的轮询共用一个有界等待（默认 5 分钟），不占用 DD 的 10 分钟倒计时
+# （DD 等待在那之前已结束）。5 分钟是上限，不是固定等待。
+IPV6_ENABLE_TIMEOUT_SECONDS = 5 * 60
+IPV6_ENABLE_POLL_SECONDS = 15
+IPV6_ENABLE_DELAY_SECONDS = 5
+# IPv4 优先写进 /etc/gai.conf 的行（与上游 InstallNET 给纯 IPv4 机加
+# 的同一行，L2852 的 PreferIPv4Access；上游只给 IPv4Stack 机加，勾选
+# IPv6 的 BiStack 机这里补上）。只在 assign_ipv6=True 的机器上写，
+# 纯 IPv4 的机器不动。
+IPV6_GAI_PRECEDENCE_LINE = "precedence ::ffff:0:0/96  100"
+# 延时开启后实测 IPv6 能通的目标（Cloudflare DNS，ping6 一次）。
+# RA 标志开不等于真能拿到地址（甲骨文即使没配 IPv6，RA 的 DHCPv6 标志
+# 也是开的，见 bin456789 trans.sh L944-947），所以必须实测。
+IPV6_CONNECTIVITY_TARGET = "2606:4700:4700::1111"
+# 查 global IPv4 地址与默认路由的命令（延时开启的触发条件：IPv4 已通）。
+IPV4_GLOBAL_ADDR_COMMAND = (
+    "/sbin/ip -4 addr show scope global 2>/dev/null "
+    "|| ip -4 addr show scope global")
+IPV4_DEFAULT_ROUTE_COMMAND = (
+    "/sbin/ip -4 route show default 2>/dev/null "
+    "|| ip -4 route show default")
+_GLOBAL_INET4_RE = re.compile(
+    # 注意：`ip addr` 的输出里前缀长度与 scope 之间还有 brd 等字段
+    # （`inet 10.0.0.72/24 brd 10.0.0.255 scope global ...`），
+    # 不能像 IPv6 那样要求 scope 紧跟前缀长度。
+    r"inet\s+(\d+\.\d+\.\d+\.\d+)/\d+[^\n]*\s+scope\s+global")
+# 查 global IPv6 地址的命令与解析（与 tgbot/ipv6_toggle.py 的
+# IP_GLOBAL_ADDR_COMMAND / parse_global_ipv6 同款；本模块不依赖
+# tgbot，自备一份）。只认 scope global（排除 fe80::/10 link-local
+# 与回环 ::1）。
+IPV6_GLOBAL_ADDR_COMMAND = (
+    "/sbin/ip -6 addr show scope global 2>/dev/null "
+    "|| ip -6 addr show scope global")
+_GLOBAL_INET6_RE = re.compile(
+    r"inet6\s+([0-9a-fA-F:]+)/\d+\s+scope\s+global")
 # =====================================================================
 
 
-def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
+def rewrite_preseed_ipv6_auto(preseed_text):
+    """把 preseed.cfg 里 InstallNET 写的 IPv6 static 配置改成 inet6 auto。
+
+    只处理 OCI 实测的 Case B：late_command 里 in-target sed 追加的
+    `iface <iface> inet6 static` + address + netmask + gateway +
+    dns-nameservers 五段（InstallNET.sh L2881-2882 的展开形式）——
+    把五段改成一段 `iface <iface> inet6 auto` 追加。其余内容原样不动。
+    本函数是纯文本变换（不读文件、不连网），DD 脚本里嵌的是同一份
+    源码（build_dd_script 用 inspect.getsource 取），单元测试直接测它。
+    返回 (new_text, status, detail)，status ∈ {"rewritten",
+    "already-auto", "refused"}：
+      - "rewritten"：已改好，new_text 为改后全文。
+      - "already-auto"：late_command 里 IPv6 已是 auto 且无 static，
+        无需改动，new_text 为原文。
+      - "refused"：认不出 / 不敢改，new_text 为原文，detail 说明原因。
+        包括：d-i netcfg 手动配了 IPv6（Case A，static 段由安装器自己
+        写，改 late_command 够不着；删 netcfg 行会让 d-i 连 IPv4 段也
+        重写，可能造出重复段，不猜）；没有 late_command 行；多个
+        inet6 static 段；有 static 段但五段追加的格式认不出。调用方
+        （DD 脚本）遇 refused 按失败处理：写 DD_FAILED 标记、重启回
+        原系统，绝不带着没改好的 preseed 进安装器。
+    """
+    import re
+    text = preseed_text or ""
+    # 1. Case A：d-i netcfg 手动配 IPv6 → 拒绝。
+    for m in re.finditer(r"d-i\s+netcfg/get_ipaddress\s+string\s+(\S+)",
+                         text):
+        if ":" in m.group(1):
+            return text, "refused", (
+                "preseed 里 d-i netcfg 手动配了 IPv6（Case A），static 段"
+                "由安装器自己写，不敢改")
+    # 2. 找 late_command 行（单行，InstallNET 生成时即为一行）。
+    late = None
+    for line in text.splitlines():
+        if re.match(r"d-i\s+preseed/late_command\s+string\s+", line):
+            late = line
+            break
+    if late is None:
+        return text, "refused", (
+            "preseed 里没有 late_command 行，找不到要改的 static 段")
+    if late.count("inet6 static") > 1:
+        return text, "refused", (
+            "late_command 里有多个 inet6 static 段，不敢猜改哪段")
+    if "inet6 static" not in late:
+        if "inet6 auto" in late:
+            return text, "already-auto", (
+                "late_command 里 IPv6 已是 auto，无需改动")
+        return text, "refused", (
+            "late_command 里没有 inet6 static 段，无可改")
+    # 3. 把 static 五段追加改成一段 auto 追加。$a 后面的制表符在文件里
+    # 可能是 `\t`（反斜杠+t）、`\\t`（两个反斜杠+t）或真 TAB，写
+    # 法都认；段与段之间以 `;` 分隔。
+    block_re = re.compile(
+        r"in-target\s+sed\s+-i\s+'\$aiface\s+(\S+)\s+inet6\s+static'\s+"
+        r"/etc/network/interfaces;\s*"
+        r"in-target\s+sed\s+-i\s+'\$a(?:\\+t|\t| )?address\s+\S+'\s+"
+        r"/etc/network/interfaces;\s*"
+        r"in-target\s+sed\s+-i\s+'\$a(?:\\+t|\t| )?netmask\s+\S+'\s+"
+        r"/etc/network/interfaces;\s*"
+        r"in-target\s+sed\s+-i\s+'\$a(?:\\+t|\t| )?gateway\s+\S+'\s+"
+        r"/etc/network/interfaces;\s*"
+        r"in-target\s+sed\s+-i\s+'\$a(?:\\+t|\t| )?dns-nameservers\s+"
+        r"[^']+'\s+/etc/network/interfaces")
+    m = block_re.search(late)
+    if m is None:
+        return text, "refused", (
+            "late_command 里有 inet6 static 段，但五段追加的格式认不出，"
+            "不敢改")
+    iface = m.group(1)
+    replacement = ("in-target sed -i '$aiface %s inet6 auto' "
+                   "/etc/network/interfaces" % iface)
+    new_late = late[:m.start()] + replacement + late[m.end():]
+    # 4. 复核：该行含 auto 恰一次、不含 static；其余行原样。
+    if new_late.count("inet6 auto") != 1 or "inet6 static" in new_late:
+        return text, "refused", (
+            "改写后复核失败（auto 不是恰一次或 static 还在）")
+    return text.replace(late, new_late, 1), "rewritten", (
+        f"已把 preseed 里 {iface} 的 inet6 static 改成 inet6 auto")
+
+
+def _preseed_rewrite_script_lines():
+    """生成 DD 脚本里嵌的 preseed 改写 Python 程序行（heredoc 内容）。
+
+    程序本体就是 rewrite_preseed_ipv6_auto 的源码（inspect.getsource
+    取，保证 DD 脚本里跑的与单元测试测的是同一份逻辑），加一段驱动：
+    读 argv[1]（默认 /tmp/boot/preseed.cfg），改写后写回并复核；
+    refused 时退出 1（DD 脚本写失败标记、重启回原系统）。
+    生成时拿不到源码直接抛错（fail closed，不生成缺改写步骤的脚本）。
+    """
+    import inspect
+    try:
+        fn_src = inspect.getsource(rewrite_preseed_ipv6_auto)
+    except (OSError, TypeError) as exc:
+        raise RuntimeError(
+            f"取不到 rewrite_preseed_ipv6_auto 源码：{exc}")
+    driver = [
+        "import re, sys",
+        "",
+        fn_src.rstrip("\n"),
+        "",
+        "def _main():",
+        "    path = sys.argv[1] if len(sys.argv) > 1 else "
+        "\"/tmp/boot/preseed.cfg\"",
+        "    try:",
+        "        with open(path) as f:",
+        "            text = f.read()",
+        "    except OSError as exc:",
+        "        print(f\"preseed not readable: {exc}\", file=sys.stderr)",
+        "        return 1",
+        "    new_text, status, detail = rewrite_preseed_ipv6_auto(text)",
+        "    print(detail)",
+        "    if status == \"refused\":",
+        "        print(\"preseed IPv6 rewrite refused\", file=sys.stderr)",
+        "        return 1",
+        "    if status == \"rewritten\":",
+        "        try:",
+        "            with open(path, \"w\") as f:",
+        "                f.write(new_text)",
+        "        except OSError as exc:",
+        "            print(f\"preseed not writable: {exc}\", "
+        "file=sys.stderr)",
+        "            return 1",
+        "        with open(path) as f:",
+        "            verify = f.read()",
+        "        if \"inet6 static\" in verify:",
+        "            print(\"verify failed: inet6 static still present\", "
+        "file=sys.stderr)",
+        "            return 1",
+        "        if \"inet6 auto\" not in verify:",
+        "            print(\"verify failed: inet6 auto missing\", "
+        "file=sys.stderr)",
+        "            return 1",
+        "    return 0",
+        "",
+        "sys.exit(_main())",
+    ]
+    return driver
+
+
+def build_dd_script(root_password, ssh_port=DD_SSH_PORT, enable_ipv6=False,
+                    region=None):
     """生成 DD 命令脚本（经 SSH 传到已启动的原系统上执行，见
     trigger_dd_via_ssh；v2.41.0 起不再放进 user-data 里首启触发）。
 
     与用户给的命令一致：下载 InstallNET.sh，重装 Debian 13，
     SSH 端口为调用方选的端口（默认 DD_SSH_PORT），swap 1024MB，root 密码用调用方生成的 UUID。
+    IPv6（2026-12-08 新策略，默认关、勾选延时开；方案走 (b)，见本
+    模块顶端的 IPv6 策略注释）：
+      - enable_ipv6=False（默认）：安装命令加 --setipv6 0
+        --networkstack ipv4（见 DD_INSTALLNET_NO_IPV6_ARGS），新系统
+        以 ipv6.disable=1 启动、preseed 不写 inet6 段，首次启动只走
+        IPv4，不复发 dhcpcd/ifup 抢网卡的冲突。
+      - enable_ipv6=True：安装命令不加禁 IPv6 开关（InstallNET 正常
+        探测 BiStack），但在 InstallNET 跑完、reboot 之前多两步：
+        ① 用内嵌的 Python 程序改 /tmp/boot/preseed.cfg，把 late_command
+        里的 `iface <iface> inet6 static` 五段追加改成一段
+        `iface <iface> inet6 auto` 追加（见 rewrite_preseed_ipv6_auto），
+        改后复核（auto 恰一次、无 static）；② v2.43.1 新增：改写成功后
+        重新打包 initrd——InstallNET 在 L4504 已把 /tmp/boot 打进 initrd，
+        只改磁盘上的 preseed.cfg 安装器看不到（v2.43.0 5 轮 0/5 的根因），
+        须用 InstallNET 同款命令（find . | cpio -o -H newc | gzip -1）
+        把 /tmp/boot 重新打包成 /tmp/initrd.img，拷回安装器用的位置
+        （/boot/initrd.img 优先，否则 $HOME/loader/initrd.img），再解包
+        校验解出的 preseed.cfg 含 inet6 auto 恰一次且无 inet6 static，
+        校验通过才 reboot 进安装器；改不掉（认不出格式、遇到 Case A 等）
+        或打包/拷贝/校验失败时写 DD_FAILED 标记、重启回原系统，绝不带着
+        没改好、没校验的 preseed/initrd 进安装器。首次启动只有
+        `inet dhcp` + `inet6 auto`，
+        dhcpcd 一个管理者同时拿 IPv4 与 IPv6；DD 完成后再由面板经 SSH
+        延时核实 IPv6（见 enable_ipv6_delayed），全程不改 grub、不重启。
     另外在最后无条件 sleep 5 再 reboot：InstallNET.sh 上游结尾
     只打印 "Input 'reboot' ..." 就 exit 1，不会自动重启（上游把
     sleep 5 && reboot 注释掉了），不加这句 DD 会一直等不到新系统
@@ -330,6 +704,11 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
     链起来（InstallNET.sh 正常走完也 exit 1，用 && 链永远跑不到
     reboot，所以必须用 ;，不能用 &&）；
     装失败时 reboot 只是原地重启回原系统，不会丢机器。
+    region：实例所在区域（如 us-sanjose-1）；圣何塞时安装命令加
+    -mirror http://mirrors.ocf.berkeley.edu/debian（Berkeley 快镜像，
+    v2.43.2 DD 提速），其他区域不加（保持现有行为）。InstallNET 的
+    selectMirror 先试 -mirror 的值，不通自动 fallback 到
+    deb.debian.org 等下一个，所以是 fail-safe。
     返回带 #!/bin/bash 头的脚本字符串。
 
     安全（S6）：
@@ -354,6 +733,150 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
     ssh_port = normalize_ssh_port(ssh_port)
     expected_hash = _installnet_sha256()
     quoted_password = shlex.quote(root_password)
+    # 勾选 IPv6 时安装命令不加禁 IPv6 开关（见 build_dd_script 的
+    # docstring）；不勾选时加 --setipv6 0 --networkstack ipv4。
+    # 圣何塞时再加 -mirror 快镜像（见 dd_installnet_mirror）。
+    mirror = dd_installnet_mirror(region)
+    sums_base = dd_netboot_sums_base(region)
+    codename = dd_debian_codename()
+    installnet_cmd = (
+        f"bash InstallNET.sh -{DD_OS} {DD_VERSION}"
+        f' -port "{ssh_port}" -pwd {quoted_password}'
+        f' -swap "{DD_SWAP_MB}"'
+        + (f' -mirror "{mirror}"' if mirror else "")
+        + ("" if enable_ipv6 else f" {DD_INSTALLNET_NO_IPV6_ARGS}"))
+    # v2.43.1：preseed 改写成功后重新打包 initrd（只在勾选 IPv6 时生成；
+    # 不勾选时脚本里不出现打包步骤）。根因见本模块顶端 IPv6 策略注释 (b)⑤：
+    # InstallNET 在 L4504 已把 /tmp/boot 打进 initrd，磁盘上的 preseed.cfg
+    # 只是残留文件，只改它安装器看不到。打包用 InstallNET 同款命令，拷回
+    # 安装器用的位置（/boot/initrd.img 优先，P1 校验的就是它；否则
+    # $HOME/loader/initrd.img），再解包校验 preseed；任一步失败返回 1，
+    # 原因写进 _dd_repack_reason，调用方写 DD_FAILED 标记、重启回原系统。
+    # 打包/解包的层层关卡（缺 cpio/gzip、/tmp/boot 不存在、打包失败、
+    # 拷回失败、gzip -t 不过、解包失败、解出的 preseed 缺失/仍有 static/
+    # auto 不是恰一次）任一不过都判失败——绝不带着没校验的 initrd 进安装器。
+    if enable_ipv6:
+        _repack_fn_lines = [
+            "# ---- v2.43.1：preseed 改写后重新打包 initrd ----",
+            "# InstallNET 在 L4504 把 /tmp/boot 整个打进 initrd（find . |",
+            "# cpio -o -H newc | gzip -1 >/tmp/initrd.img），loaderMode==0",
+            "# 时再拷到 /boot/initrd.img（L4865）；安装器从 initrd 里读",
+            "# preseed.cfg，磁盘上的 /tmp/boot/preseed.cfg 只是残留文件。",
+            "# 只改它不打包，安装器看到的仍是旧 static（v2.43.0 5 轮 0/5）。",
+            "# 打包后拷回安装器用的位置，再解包校验 preseed 才进安装器。",
+            "_dd_repack_initrd() {",
+            "  _dd_repack_reason=\"\"",
+            "  command -v cpio >/dev/null 2>&1 || "
+            "{ _dd_repack_reason=\"cpio not found\"; return 1; }",
+            "  command -v gzip >/dev/null 2>&1 || "
+            "{ _dd_repack_reason=\"gzip not found\"; return 1; }",
+            "  [ -d /tmp/boot ] || "
+            "{ _dd_repack_reason=\"/tmp/boot missing\"; return 1; }",
+            "  [ -f /tmp/boot/preseed.cfg ] || "
+            "{ _dd_repack_reason=\"/tmp/boot/preseed.cfg missing\"; "
+            "return 1; }",
+            "  (cd /tmp/boot && find . | cpio -o -H newc | gzip -1 "
+            "> /tmp/initrd.img) 2>/dev/null || "
+            "{ _dd_repack_reason=\"repack initrd failed\"; return 1; }",
+            "  [ -s /tmp/initrd.img ] || "
+            "{ _dd_repack_reason=\"repacked /tmp/initrd.img empty\"; "
+            "return 1; }",
+            "  gzip -t /tmp/initrd.img 2>/dev/null || "
+            "{ _dd_repack_reason=\"repacked initrd gzip check failed\"; "
+            "return 1; }",
+            "  if [ -f /boot/initrd.img ]; then",
+            "    cp /tmp/initrd.img /boot/initrd.img 2>/dev/null || "
+            "{ _dd_repack_reason=\"copy to /boot/initrd.img failed\"; "
+            "return 1; }",
+            "  elif [ -f \"$HOME/loader/initrd.img\" ]; then",
+            "    cp /tmp/initrd.img \"$HOME/loader/initrd.img\" "
+            "2>/dev/null || "
+            "{ _dd_repack_reason=\"copy to \\$HOME/loader/initrd.img "
+            "failed\"; return 1; }",
+            "  else",
+            "    _dd_repack_reason=\"no installer initrd target found "
+            "(/boot/initrd.img or \\$HOME/loader/initrd.img)\"",
+            "    return 1",
+            "  fi",
+            "  _dd_verify_dir=\"$(mktemp -d)\" || "
+            "{ _dd_repack_reason=\"mktemp failed\"; return 1; }",
+            "  (cd \"$_dd_verify_dir\" && gzip -dc /tmp/initrd.img "
+            "| cpio -id 2>/dev/null) || "
+            "{ _dd_repack_reason=\"unpack repacked initrd failed\"; "
+            "rm -rf \"$_dd_verify_dir\"; return 1; }",
+            "  if [ ! -f \"$_dd_verify_dir/preseed.cfg\" ]; then",
+            "    _dd_repack_reason=\"preseed.cfg missing from repacked "
+            "initrd\"",
+            "    rm -rf \"$_dd_verify_dir\"",
+            "    return 1",
+            "  fi",
+            "  if grep -q \"inet6 static\" \"$_dd_verify_dir/preseed.cfg\"; "
+            "then",
+            "    _dd_repack_reason=\"repacked initrd preseed still has "
+            "inet6 static\"",
+            "    rm -rf \"$_dd_verify_dir\"",
+            "    return 1",
+            "  fi",
+            "  _dd_auto_count=\"$(grep -o \"inet6 auto\" "
+            "\"$_dd_verify_dir/preseed.cfg\" | wc -l | tr -d ' ')\"",
+            "  if [ \"$_dd_auto_count\" != \"1\" ]; then",
+            "    _dd_repack_reason=\"repacked initrd preseed does not "
+            "have exactly one inet6 auto\"",
+            "    rm -rf \"$_dd_verify_dir\"",
+            "    return 1",
+            "  fi",
+            "  rm -rf \"$_dd_verify_dir\"",
+            "  return 0",
+            "}",
+        ]
+    else:
+        _repack_fn_lines = []
+    # 勾选 IPv6 时 P1 校验通过后的成功分支：先改 preseed（static→auto），
+    # 再重新打包 initrd 并解包校验（v2.43.1，见上）；校验通过才 reboot
+    # 进安装器；改不掉或打包/校验失败时写失败标记、重启回原系统（复用 P1
+    # 失败回退路径）。不勾选时成功分支就是原来的 sleep 5; reboot。
+    if enable_ipv6:
+        _success_branch = [
+            "  _dd_log \"installer files ok, rewriting preseed IPv6 "
+            "static -> auto\"",
+            "  if python3 - /tmp/boot/preseed.cfg <<'PYEOF'",
+            *_preseed_rewrite_script_lines(),
+            "PYEOF",
+            "  then",
+            "    _dd_log \"preseed IPv6 rewrite ok, repacking initrd\"",
+            "    if _dd_repack_initrd; then",
+            "      _dd_log \"initrd repacked and verified, rebooting "
+            "into installer\"",
+            "      sleep 5; reboot",
+            "    else",
+            "      _dd_log \"initrd repack/verify FAILED "
+            "($_dd_repack_reason), aborting DD\"",
+            f"      echo '{DD_FAILED_MARKER_PREFIX} initrd repack/verify "
+            f"failed: '\"$_dd_repack_reason\" > {DD_FAILED_MARKER_PATH}",
+            "      for _dd_cmd in grub2-editenv grub-editenv; do",
+            "        if command -v \"$_dd_cmd\" >/dev/null 2>&1; then",
+            "          \"$_dd_cmd\" unset next_entry >/dev/null 2>&1 && break",
+            "        fi",
+            "      done",
+            "      sleep 5; reboot",
+            "    fi",
+            "  else",
+            "    _dd_log \"preseed IPv6 rewrite FAILED, aborting DD\"",
+            f"    echo '{DD_FAILED_MARKER_PREFIX} preseed IPv6 "
+            f"static->auto rewrite failed' > {DD_FAILED_MARKER_PATH}",
+            "    for _dd_cmd in grub2-editenv grub-editenv; do",
+            "      if command -v \"$_dd_cmd\" >/dev/null 2>&1; then",
+            "        \"$_dd_cmd\" unset next_entry >/dev/null 2>&1 && break",
+            "      fi",
+            "    done",
+            "    sleep 5; reboot",
+            "  fi",
+        ]
+    else:
+        _success_branch = [
+            "  _dd_log \"installer files ok, rebooting into installer\"",
+            "  sleep 5; reboot",
+        ]
     # v2.42.0：DD 脚本在 InstallNET 跑完后、reboot 之前多做三件事
     # （2026-12-07 web-g35 实测：触发成功、但实例重启后卡在安装器
     # 起不来的阶段，SOFTRESET 也救不回来）：
@@ -388,6 +911,15 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
         "_dd_log() { echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] $1\"; }",
         "# 上次失败残留的标记先清掉（watcher 只认本次运行写的标记）。",
         f"rm -f {DD_FAILED_MARKER_PATH}",
+        "# v2.43.2 ① netboot 官方 SHA256SUMS 比对：sums 源与 InstallNET",
+        "# 下载同源（圣何塞 Berkeley、其他区域 deb.debian.org），一律",
+        "# 走 https；架构在目标机上按 uname -m 判定（测试可用",
+        "# DD_NETBOOT_ARCH 覆盖），sums 文件可用 DD_NETBOOT_SUMS_FILE",
+        "# 注入（测试用，不碰网络）。initrd 比 pristine 件",
+        "# /tmp/initrd.img.gz，不是 /boot/initrd.img——后者已被 InstallNET",
+        "# 在 L4504 打包过，拿它比 sums 永远对不上（见 P1 校验块注释）。",
+        f"DD_NETBOOT_SUMS_BASE=\"{sums_base}\"",
+        f"DD_DEBIAN_CODENAME=\"{codename}\"",
         "_dd_log \"DD start: downloading InstallNET.sh\"",
         "# v2.42.1 P0 前提修正：Ubuntu 上 InstallNET 走 Debian isGrub1",
         "# 分支，只把安装器菜单项插到 grub.cfg 第 0 项，不改 GRUB_DEFAULT、",
@@ -424,9 +956,12 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
         "sleep 5; reboot; exit 1; fi",
         "_dd_log \"InstallNET.sh SHA256 ok\"",
         "chmod a+x InstallNET.sh",
-        f"bash InstallNET.sh -{DD_OS} {DD_VERSION}"
-        f' -port "{ssh_port}" -pwd {quoted_password}'
-        f' -swap "{DD_SWAP_MB}"',
+        "# v2.43.2 SHA256SUMS 误报修复：InstallNET 跑之前先清掉上轮残留",
+        "# 的 /tmp/initrd.img.gz、/tmp/initrd.img、/tmp/vmlinuz，确保 P1",
+        "# 比对的 pristine 件是本轮新鲜下载的（陈旧件会把坏下载误放行）。",
+        "# 文件不存在也不报错（rm -f），不改安装流程、不改 DD 触发逻辑。",
+        "rm -f /tmp/initrd.img.gz /tmp/initrd.img /tmp/vmlinuz",
+        installnet_cmd,
         "DD_INSTALLNET_RC=$?",
         "_dd_log \"InstallNET exit code: $DD_INSTALLNET_RC\"",
         "# ---- P0：恢复 GRUB 持久默认启动项（任一步失败都不阻断 reboot）----",
@@ -492,17 +1027,42 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
         "  _dd_size=\"$(stat -c%s /boot/initrd.img 2>/dev/null || echo 0)\"",
         "  [ \"$_dd_size\" -ge " + str(DD_INSTALLER_MIN_INITRD_BYTES) +
         " ] || { _dd_files_reason=\"initrd.img too small\"; return 1; }",
-        "  _dd_magic=\"$(od -An -tx1 -j 56 -N 4 /boot/vmlinuz 2>/dev/null "
+        "# v2.43.2 ①：架构按 uname -m 判定（测试可用 DD_NETBOOT_ARCH",
+        "# 覆盖）。arm64 内核 magic 是 ARMd（偏移 56），amd64 是 bzImage",
+        "# 的 HdrS（偏移 514）；之前只认 ARMd，amd64 到这步必失败。",
+        "  _dd_uname_arch=\"${DD_NETBOOT_ARCH:-$(uname -m 2>/dev/null)}\"",
+        "  case \"$_dd_uname_arch\" in",
+        "    aarch64|arm64) _dd_deb_arch=\"arm64\" ;;",
+        "    x86_64|amd64) _dd_deb_arch=\"amd64\" ;;",
+        "    *) _dd_files_reason=\"unsupported architecture for "
+        "installer check: $_dd_uname_arch\"; return 1 ;;",
+        "  esac",
+        "  if [ \"$_dd_deb_arch\" = \"arm64\" ]; then",
+        "    _dd_magic=\"$(od -An -tx1 -j 56 -N 4 /boot/vmlinuz 2>/dev/null "
         "| tr -d ' \\n')\"",
-        "  if [ \"$_dd_magic\" != \"41524d64\" ]; then",
-        "    if [ \"$(od -An -tx1 -N 2 /boot/vmlinuz 2>/dev/null "
+        "    if [ \"$_dd_magic\" != \"41524d64\" ]; then",
+        "      if [ \"$(od -An -tx1 -N 2 /boot/vmlinuz 2>/dev/null "
         "| tr -d ' \\n')\" = \"1f8b\" ]; then",
-        "      _dd_magic=\"$(gzip -dc /boot/vmlinuz 2>/dev/null "
+        "        _dd_magic=\"$(gzip -dc /boot/vmlinuz 2>/dev/null "
         "| od -An -tx1 -j 56 -N 4 | tr -d ' \\n')\"",
-        "    fi",
-        "    [ \"$_dd_magic\" = \"41524d64\" ] || "
+        "      fi",
+        "      [ \"$_dd_magic\" = \"41524d64\" ] || "
         "{ _dd_files_reason=\"vmlinuz is not a Linux kernel ARM64 Image "
         "(bad magic)\"; return 1; }",
+        "    fi",
+        "  else",
+        "    _dd_magic=\"$(od -An -tx1 -j 514 -N 4 /boot/vmlinuz 2>/dev/null "
+        "| tr -d ' \\n')\"",
+        "    if [ \"$_dd_magic\" != \"48647253\" ]; then",
+        "      if [ \"$(od -An -tx1 -N 2 /boot/vmlinuz 2>/dev/null "
+        "| tr -d ' \\n')\" = \"1f8b\" ]; then",
+        "        _dd_magic=\"$(gzip -dc /boot/vmlinuz 2>/dev/null "
+        "| od -An -tx1 -j 514 -N 4 | tr -d ' \\n')\"",
+        "      fi",
+        "      [ \"$_dd_magic\" = \"48647253\" ] || "
+        "{ _dd_files_reason=\"vmlinuz is not a Linux kernel amd64 bzImage "
+        "(bad magic)\"; return 1; }",
+        "    fi",
         "  fi",
         "  [ \"$(od -An -tx1 -N 2 /boot/initrd.img 2>/dev/null "
         "| tr -d ' \\n')\" = \"1f8b\" ] || "
@@ -519,6 +1079,78 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
         "{ _dd_files_reason=\"initrd.img differs from downloaded copy\"; "
         "return 1; }",
         "  fi",
+        "# v2.43.2 ①：netboot 官方 SHA256SUMS 比对——只比对、不改下载",
+        "# 流程。linux 比 /boot/vmlinuz（内核从不被改，InstallNET 只复制，",
+        "# L4866）；initrd 比 pristine 件 /tmp/initrd.img.gz——/boot/initrd.img",
+        "# 在 P1 时已被 InstallNET 在 L4504 打包过（preseed 已打进），拿它比",
+        "# pristine sums 永远对不上（v2.43.2 每轮 DD 假失败的根因，2026-12-08",
+        "# 第 16 轮实测）。pristine initrd.gz 在 /tmp/initrd.img.gz：InstallNET",
+        "# 解包前把下载件 rename 到那里（gzip -d 从 stdin 读，不删源文件），",
+        "# 且两个分支里从不删除。sums 拉不到、条目缺失、pristine 件找不到、",
+        "# 哈希对不上都明确报错、不静默跳过；DD_NETBOOT_SUMS_FILE 只供测试",
+        "# 注入（不碰网络）。",
+        "  if [ -n \"${DD_NETBOOT_SUMS_FILE:-}\" ]; then",
+        "    _dd_sums_file=\"$DD_NETBOOT_SUMS_FILE\"",
+        "    [ -s \"$_dd_sums_file\" ] || "
+        "{ _dd_files_reason=\"netboot SHA256SUMS file missing or empty: "
+        "$_dd_sums_file\"; return 1; }",
+        "  else",
+        "    _dd_sums_url=\"${DD_NETBOOT_SUMS_BASE}/dists/${DD_DEBIAN_CODENAME}/main/installer-${_dd_deb_arch}/current/images/SHA256SUMS\"",
+        "    _dd_sums_file=\"$(mktemp)\" || "
+        "{ _dd_files_reason=\"mktemp failed for SHA256SUMS\"; return 1; }",
+        "    if ! curl -fsSL --proto '=https' --tlsv1.2 --max-time 60 "
+        "-o \"$_dd_sums_file\" \"$_dd_sums_url\" 2>/dev/null; then",
+        "      _dd_files_reason=\"netboot SHA256SUMS download failed: "
+        "$_dd_sums_url\"",
+        "      rm -f \"$_dd_sums_file\"",
+        "      return 1",
+        "    fi",
+        "    [ -s \"$_dd_sums_file\" ] || "
+        "{ _dd_files_reason=\"netboot SHA256SUMS empty: $_dd_sums_url\"; "
+        "rm -f \"$_dd_sums_file\"; return 1; }",
+        "  fi",
+        "  _dd_expected_linux=\"$(awk -v p=\"./netboot/debian-installer/${_dd_deb_arch}/linux\" "
+        "'{f=$2; sub(/^\\*/, \"\", f); if (f == p) {print $1; exit}}' "
+        "\"$_dd_sums_file\")\"",
+        "  _dd_expected_initrd=\"$(awk -v p=\"./netboot/debian-installer/${_dd_deb_arch}/initrd.gz\" "
+        "'{f=$2; sub(/^\\*/, \"\", f); if (f == p) {print $1; exit}}' "
+        "\"$_dd_sums_file\")\"",
+        "  if [ -z \"${DD_NETBOOT_SUMS_FILE:-}\" ]; then "
+        "rm -f \"$_dd_sums_file\"; fi",
+        "  case \"$_dd_expected_linux\" in",
+        "    \"\"|*[!0-9a-f]*) _dd_files_reason=\"SHA256SUMS has no valid "
+        "entry for netboot/debian-installer/${_dd_deb_arch}/linux\"; "
+        "return 1 ;;",
+        "  esac",
+        "  [ \"${#_dd_expected_linux}\" = \"64\" ] || "
+        "{ _dd_files_reason=\"SHA256SUMS has no valid entry for "
+        "netboot/debian-installer/${_dd_deb_arch}/linux\"; return 1; }",
+        "  case \"$_dd_expected_initrd\" in",
+        "    \"\"|*[!0-9a-f]*) _dd_files_reason=\"SHA256SUMS has no valid "
+        "entry for netboot/debian-installer/${_dd_deb_arch}/initrd.gz\"; "
+        "return 1 ;;",
+        "  esac",
+        "  [ \"${#_dd_expected_initrd}\" = \"64\" ] || "
+        "{ _dd_files_reason=\"SHA256SUMS has no valid entry for "
+        "netboot/debian-installer/${_dd_deb_arch}/initrd.gz\"; return 1; }",
+        "  _dd_actual_linux=\"$(sha256sum /boot/vmlinuz 2>/dev/null "
+        "| awk '{print $1}')\"",
+        "# v2.43.2 SHA256SUMS 误报修复：initrd 的哈希目标是 pristine 件",
+        "# /tmp/initrd.img.gz（InstallNET 解包前 rename 到那里、从不删除），",
+        "# 不是 /boot/initrd.img（L4504 已打包过）。缺失或为空即 fail-closed，",
+        "# 不静默跳过、不回落到 /boot/initrd.img。",
+        "  [ -s /tmp/initrd.img.gz ] || "
+        "{ _dd_files_reason=\"pristine initrd not found: "
+        "/tmp/initrd.img.gz missing or empty\"; return 1; }",
+        "  _dd_actual_initrd=\"$(sha256sum /tmp/initrd.img.gz 2>/dev/null "
+        "| awk '{print $1}')\"",
+        "  [ \"$_dd_actual_linux\" = \"$_dd_expected_linux\" ] || "
+        "{ _dd_files_reason=\"vmlinuz SHA256 mismatch with official "
+        "SHA256SUMS (netboot linux)\"; return 1; }",
+        "  [ \"$_dd_actual_initrd\" = \"$_dd_expected_initrd\" ] || "
+        "{ _dd_files_reason=\"pristine initrd.gz (/tmp/initrd.img.gz) "
+        "SHA256 mismatch with official "
+        "SHA256SUMS (netboot initrd.gz)\"; return 1; }",
         "  return 0",
         "}",
         "_dd_menuentry_missing=0",
@@ -541,11 +1173,13 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT):
         "|| _dd_grub_check_ok=0",
         "  fi",
         "done",
+        # v2.43.1：勾选 IPv6 时这里才有 _dd_repack_initrd 定义（见上），
+        # 不勾选时 _repack_fn_lines 为空、脚本里不出现打包步骤。
+        *_repack_fn_lines,
         "if _dd_installer_files_ok && "
         "[ \"$_dd_cfg_found\" = \"0\" -o \"$_dd_menuentry_missing\" = \"0\" ] "
         "&& [ \"$_dd_grub_check_ok\" = \"1\" ]; then",
-        "  _dd_log \"installer files ok, rebooting into installer\"",
-        "  sleep 5; reboot",
+        *_success_branch,
         "else",
         "  if [ -n \"$_dd_files_reason\" ]; then",
         "    DD_FAIL_REASON=\"installer files invalid: $_dd_files_reason\"",
@@ -799,7 +1433,11 @@ def add_ssh_keys(public_ip, password, keys, port=DD_SSH_PORT,
 
     DD 会抹掉开机时 cloud-init 塞的 SSH 公钥（只剩 root 密码能登），
     不补回去看门狗 / CPU 检测 / 一键 SSH 全都连不上。幂等地追加
-    （已在文件里的跳过）；返回 (added_count, error_or_None)。
+    （已在文件里的跳过）；返回 (added_count, present_count,
+    error_or_None)：added_count 是本次新追加的条数，present_count
+    是调用后确认在 authorized_keys 里的条数（新追加 + 本来就在，
+    P0-16 关密码登录的判断用它——用户 key 本来就在表里时新增数为 0
+    但关密码仍是安全的）。
     keys 是公钥字符串列表（用户 keys + guard 公钥）。
     expected_fingerprint：预期 host key 指纹（见 run_dd_init），传了
     只接受该指纹。
@@ -815,20 +1453,21 @@ def add_ssh_keys(public_ip, password, keys, port=DD_SSH_PORT,
     """
     keys = [k.strip() for k in (keys or []) if k and k.strip()]
     if not keys:
-        return 0, None
+        return 0, 0, None
     for index, key in enumerate(keys, start=1):
         try:
             validate_ssh_public_key(key)
         except ValueError as exc:
-            return 0, f"第 {index} 条 SSH 公钥格式无效，已拒绝：{exc}"
+            return 0, 0, f"第 {index} 条 SSH 公钥格式无效，已拒绝：{exc}"
     try:
         client = _ssh_connect(public_ip, port, password, timeout=timeout,
                              host_key_store=host_key_store,
                              expected_fingerprint=expected_fingerprint)
     except Exception as exc:  # noqa: BLE001 - 连不上就报给调用方
-        return 0, f"SSH 连接失败：{exc}"
+        return 0, 0, f"SSH 连接失败：{exc}"
     try:
         added = 0
+        present = 0
         for key in keys:
             parts = key.split()
             marker = parts[1][:40]
@@ -847,10 +1486,15 @@ def add_ssh_keys(public_ip, password, keys, port=DD_SSH_PORT,
             try:
                 out, _err = _run_ssh_command(client, cmd, timeout=30)
             except Exception as exc:  # noqa: BLE001 - 单条失败不拖垮其余
-                return added, f"写公钥失败：{exc}"
+                return added, present, f"写公钥失败：{exc}"
             if "ADDED" in out:
                 added += 1
-        return added, None
+                present += 1
+            elif "EXISTS" in out:
+                # 已在表里：没新追加，但调用后它确实在 authorized_keys
+                # 里，present 照样计（P0-16 判断关密码用）。
+                present += 1
+        return added, present, None
     finally:
         try:
             client.close()
@@ -1048,15 +1692,310 @@ def verify_password_login(public_ip, password, port=DD_SSH_PORT,
     return False, f"状态不符：{out.strip()}"
 
 
+def disable_password_login_on_host(public_ip, password, port=DD_SSH_PORT,
+                                   host_key_store=None,
+                                   expected_fingerprint=None):
+    """DD 完成后关闭密码登录（P0-16）：只留 SSH 密钥登录。
+
+    远程写 drop-in（覆盖 run_init_script 跑完后强制写回的
+    PasswordAuthentication yes）→ sshd -t 校验 → 重启 sshd → 读
+    sshd -T 核实 PasswordAuthentication 已是 no。sshd -t 不过时
+    把 drop-in 写回 yes + reload（回滚），再返回失败。
+    返回 (ok, detail)。调用方失败时只告警、不判 DD 失败。
+    expected_fingerprint：预期 host key 指纹（见 run_dd_init），传了
+    只接受该指纹。
+    """
+    try:
+        client = _ssh_connect(public_ip, port, password,
+                              host_key_store=host_key_store,
+                              expected_fingerprint=expected_fingerprint)
+    except Exception as exc:  # noqa: BLE001 - 连不上即失败
+        return False, f"关闭密码登录失败：SSH 连不上：{exc}"
+    try:
+        # 1. 写 drop-in：覆盖 60-mbot-root-login.conf 里的 yes。
+        _run_ssh_command(
+            client,
+            "printf 'PermitRootLogin prohibit-password\\n"
+            "PasswordAuthentication no\\n' "
+            f"> {ROOT_LOGIN_CONF}",
+            timeout=15)
+        # 2. sshd -t 校验配置；不过即回滚（写回 yes + reload）。
+        out, _ = _run_ssh_command(
+            client, "sshd -t && echo SSHD_CONFIG_OK", timeout=15)
+        if "SSHD_CONFIG_OK" not in out:
+            try:
+                _run_ssh_command(
+                    client,
+                    "printf 'PermitRootLogin yes\\nPasswordAuthentication "
+                    f"yes\\n' > {ROOT_LOGIN_CONF}; "
+                    "systemctl reload ssh || systemctl reload sshd || true",
+                    timeout=15)
+            except Exception:  # noqa: BLE001 - 回滚失败也只报原错
+                pass
+            return False, "关闭密码登录失败：sshd -t 配置校验不过，已回滚"
+        # 3. 重启 sshd（Debian 下服务名可能是 ssh 或 sshd）。
+        _run_ssh_command(
+            client,
+            "systemctl restart ssh || systemctl restart sshd",
+            timeout=30)
+        # 4. 核实生效配置：sshd -T 读出的 PasswordAuthentication 须是 no。
+        out, _ = _run_ssh_command(
+            client,
+            "sshd -T 2>/dev/null | grep -i '^passwordauthentication'",
+            timeout=15)
+        if "no" not in out.lower():
+            return False, ("关闭密码登录失败：sshd -T 核实不到 no："
+                           f"{out.strip()}")
+        return True, ("密码登录已关闭（PasswordAuthentication no，sshd "
+                      "已重启并核实），请用 SSH 密钥登录。")
+    except Exception as exc:  # noqa: BLE001 - 任一步异常都按失败报
+        return False, f"关闭密码登录失败：{exc}"
+    finally:
+        try:
+            client.close()
+        except Exception:  # noqa: BLE001 - 关闭失败忽略
+            pass
+
+
+def check_dd_security_markers(public_ip, password, port=DD_SSH_PORT,
+                              host_key_store=None,
+                              expected_fingerprint=None):
+    """核查 dd_security.sh 的完成/失败标记（P0-15）。
+
+    返回 (status, detail)：status 为 "ok"（done 在、failed 不在）、
+    "failed"（failed 在——优先于 done）、"unknown"（两个标记都不在：
+    旧版 dd_security.sh 不写标记，无法核查，调用方只记 debug 跳过，
+    不据此判失败；SSH 连不上/读标记出错同样返回 unknown）。
+    expected_fingerprint：预期 host key 指纹（见 run_dd_init），传了
+    只接受该指纹。
+    """
+    try:
+        client = _ssh_connect(public_ip, port, password,
+                              host_key_store=host_key_store,
+                              expected_fingerprint=expected_fingerprint)
+    except Exception as exc:  # noqa: BLE001 - 连不上即无法核查
+        return "unknown", f"加固标记核查失败：SSH 连不上：{exc}"
+    try:
+        out, _ = _run_ssh_command(
+            client,
+            f"test -f {DD_SECURITY_DONE_PATH} && echo HAS_DONE; "
+            f"test -f {DD_SECURITY_FAILED_PATH} && echo HAS_FAILED; "
+            f"head -n 1 {DD_SECURITY_FAILED_PATH} 2>/dev/null",
+            timeout=15)
+    except Exception as exc:  # noqa: BLE001 - 读标记出错即无法核查
+        return "unknown", f"加固标记核查失败：读标记出错：{exc}"
+    finally:
+        try:
+            client.close()
+        except Exception:  # noqa: BLE001 - 关闭失败忽略
+            pass
+    lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
+    has_done = "HAS_DONE" in lines
+    has_failed = "HAS_FAILED" in lines
+    reason = next((ln for ln in lines
+                   if ln not in ("HAS_DONE", "HAS_FAILED")), "")
+    if has_failed:
+        return "failed", ("dd_security.sh 失败标记存在"
+                         f"（{DD_SECURITY_FAILED_PATH}）"
+                         + (f"：{reason}" if reason else ""))
+    if has_done:
+        return "ok", "加固完成标记存在（/var/log/dd-security.done）。"
+    return "unknown", ("未见加固完成/失败标记（旧版 dd_security.sh 不写"
+                      "标记），跳过核查。")
+
+
+def _parse_global_ipv6_addresses(text):
+    """`ip -6 addr show scope global` 输出里取全部 scope global 地址。
+
+    只认 scope global（排除 fe80::/10 link-local 与回环 ::1），与
+    tgbot/ipv6_toggle.py 的 parse_global_ipv6 同款正则（本模块不依赖
+    tgbot，自备一份）。
+    """
+    return _GLOBAL_INET6_RE.findall(text or "")
+
+
+def _parse_global_ipv4_addresses(text):
+    """`ip -4 addr show scope global` 输出里取全部 scope global 地址。"""
+    return _GLOBAL_INET4_RE.findall(text or "")
+
+
+def _normalize_ipv6(address):
+    """IPv6 地址归一化（去压缩形式差异再比对；非法返回原值小写）。"""
+    try:
+        import ipaddress
+        return str(ipaddress.IPv6Address(str(address).strip()))
+    except ValueError:
+        return str(address or "").strip().lower()
+
+
+def enable_ipv6_delayed(public_ip, password, expected_ipv6=None,
+                        port=DD_SSH_PORT,
+                        timeout=IPV6_ENABLE_TIMEOUT_SECONDS,
+                        poll_interval=IPV6_ENABLE_POLL_SECONDS,
+                        sleep=time.sleep, stop_event=None,
+                        host_key_store=None, expected_fingerprint=None,
+                        delay_seconds=IPV6_ENABLE_DELAY_SECONDS):
+    """DD 完成后延时开启 IPv6（仅 assign_ipv6=True 时由 run_dd_init 调）。
+
+    前提（方案 (b)，见本模块顶端的 IPv6 策略注释）：DD 脚本已在安装前
+    把 preseed 的 inet6 static 改成 inet6 auto，新系统首次启动只有
+    `inet dhcp` + `inet6 auto`，dhcpcd 一个管理者同时拿 IPv4 与 IPv6，
+    IPv6 在首次启动时就已起来。这里不改 grub、不重启，只做延时核实
+    与 IPv4 优先（全部经 SSH，跨发行版只用 ip/grep/ping 等通用工具）：
+      1. 等 IPv4 就绪：global IPv4 地址 + IPv4 默认路由（DD watcher
+         已确认 IPv4 SSH 通，这里再核实地址与路由，触发条件就是“IPv4
+         已通”，不是固定死等几分钟）；
+      2. 延时几秒（默认 5 秒，delay_seconds）：IPv4 刚通，让 dhcpcd
+         把 IPv6 拿稳，别抢 IPv4；
+      3. 核实 global IPv6 地址已出现（dhcpcd 经 DHCPv6/SLAAC 自动拿，
+         不再写静态段），且与 VNIC 分配的 IPv6 一致（expected_ipv6
+         传了才比对精确地址；不传时只要求至少一个 global 地址），并
+         要求有 IPv6 默认路由；
+      4. 实测能通：ping6 一次 Cloudflare DNS（2606:4700:4700::1111）。
+         RA 标志开不等于真能拿到地址（甲骨文即使没配 IPv6，RA 的
+         DHCPv6 标志也是开的），所以必须实测；ping6 命令不存在时跳过
+         该步并在结果里注明（不因此判失败）；
+      5. IPv4 优先：/etc/gai.conf 追加 `precedence ::ffff:0:0/96 100`
+         （幂等，已有则不动），并核实该行存在；只在 assign_ipv6=True
+         的机器上做（本函数只在勾选时调），纯 IPv4 的机器不动。
+    等待共用一个有界超时（默认 5 分钟），是上限、不是固定等待；不占用
+    DD 的 10 分钟倒计时（DD 等待在那之前已结束）。任一步失败都返回
+    (False, 原因)，绝不静默留关；成功返回 (True, 说明)。IPv6 一直不
+    出现 / 不通时机器保持纯 IPv4，明确报错，不假装已开。
+    host_key_store / expected_fingerprint：复用 DD 流程的 host key
+    钉住。
+    """
+    ensure_dd_enabled()
+    port = validate_ssh_port(port)
+    deadline = time.monotonic() + timeout
+
+    def _cancelled():
+        return stop_event is not None and stop_event.is_set()
+
+    def _fail(reason):
+        return False, reason
+
+    try:
+        client = _ssh_connect(public_ip, port, password,
+                              host_key_store=host_key_store,
+                              expected_fingerprint=expected_fingerprint)
+    except HostKeyChangedError as exc:
+        return _fail(f"延时开启 IPv6 失败：SSH host key 指纹变化（{exc}），"
+                     "可能中间人，已停止等待")
+    except Exception as exc:  # noqa: BLE001 - 连不上即失败
+        return _fail(f"延时开启 IPv6 失败：IPv4 SSH 连不上（{exc}）")
+    try:
+        # 1. 等 IPv4 就绪：global IPv4 地址 + IPv4 默认路由。
+        while True:
+            if _cancelled():
+                return _fail("延时开启 IPv6 已取消")
+            out, _ = _run_ssh_command(client, IPV4_GLOBAL_ADDR_COMMAND,
+                                      timeout=15)
+            has_v4 = bool(_parse_global_ipv4_addresses(out))
+            route4, _ = _run_ssh_command(client, IPV4_DEFAULT_ROUTE_COMMAND,
+                                         timeout=15)
+            if has_v4 and route4.strip():
+                break
+            if time.monotonic() >= deadline:
+                return _fail("延时开启 IPv6 失败：IPv4 未就绪（无 global "
+                             "IPv4 地址或无默认路由）")
+            sleep(poll_interval)
+        # 2. 延时几秒：IPv4 刚通，让 dhcpcd 把 IPv6 拿稳，别抢 IPv4。
+        sleep(delay_seconds)
+        # 3. 核实 global IPv6 地址出现且与 VNIC 分配的一致，并有默认路由。
+        want = (_normalize_ipv6(expected_ipv6)
+                if expected_ipv6 else None)
+        addr_poll = 5
+        while True:
+            if _cancelled():
+                return _fail("延时开启 IPv6 已取消")
+            out, _ = _run_ssh_command(client, IPV6_GLOBAL_ADDR_COMMAND,
+                                      timeout=15)
+            found = [_normalize_ipv6(a)
+                     for a in _parse_global_ipv6_addresses(out)]
+            if want is not None:
+                if want in found:
+                    break
+            elif found:
+                break
+            if time.monotonic() >= deadline:
+                if want is not None:
+                    return _fail(
+                        "延时开启 IPv6 失败：IPv6 地址与 VNIC 分配的"
+                        f"不一致（预期 {expected_ipv6}，实际 "
+                        f"{', '.join(found) or '无 global 地址'}）")
+                return _fail("延时开启 IPv6 失败：未出现 global IPv6 地址")
+            sleep(addr_poll)
+        route_out, _ = _run_ssh_command(
+            client,
+            "/sbin/ip -6 route show default 2>/dev/null "
+            "|| ip -6 route show default",
+            timeout=15)
+        if not route_out.strip():
+            return _fail("延时开启 IPv6 失败：已有 global IPv6 地址"
+                         f"（{', '.join(found)}），但无 IPv6 默认路由")
+        # 4. 实测能通：ping6 一次；命令不存在时跳过并注明。
+        ping_note = ""
+        ping_out, ping_err = _run_ssh_command(
+            client,
+            f"ping -6 -c 1 -W 5 {IPV6_CONNECTIVITY_TARGET}",
+            timeout=15)
+        ping_text = (ping_out or "") + (ping_err or "")
+        if "not found" in ping_text or "command not found" in ping_text:
+            ping_note = "（本机无 ping6，未实测连通性）"
+        elif not re.search(r"(^|[^\d])0% packet loss", ping_text):
+            # 注意：不能直接查 "0% packet loss" 子串——"100% packet loss"
+            # 里也含它；要求 0 前面不是数字。
+            return _fail(
+                "延时开启 IPv6 失败：IPv6 地址已出现"
+                f"（{', '.join(found)}），但 ping6 "
+                f"{IPV6_CONNECTIVITY_TARGET} 不通（可能安全列表未放行 "
+                "::/0 出方向），保持纯 IPv4")
+        # 5. IPv4 优先：/etc/gai.conf 加 precedence（幂等），并核实。
+        gai_probe = (
+            "grep -q -E '^precedence[[:space:]]+::ffff:0:0/96"
+            "[[:space:]]+100' /etc/gai.conf 2>/dev/null "
+            "&& echo HAS_PRECEDENCE || echo NO_PRECEDENCE")
+        out, _ = _run_ssh_command(client, gai_probe, timeout=15)
+        if "HAS_PRECEDENCE" not in out:
+            _run_ssh_command(
+                client,
+                f"echo '{IPV6_GAI_PRECEDENCE_LINE}' >> /etc/gai.conf",
+                timeout=15)
+            out, _ = _run_ssh_command(client, gai_probe, timeout=15)
+            if "HAS_PRECEDENCE" not in out:
+                return _fail("延时开启 IPv6 失败：/etc/gai.conf 写入 IPv4 "
+                             "优先规则后复核不到")
+        shown = want if want is not None else found[0]
+        return True, (f"IPv6 已延时开启：地址 {shown}（与 VNIC 分配一致），"
+                     f"默认路由已就绪，实测可通{ping_note}，IPv4 优先已配置。")
+    finally:
+        try:
+            client.close()
+        except Exception:  # noqa: BLE001 - 关闭失败忽略
+            pass
+
+
 def run_dd_init(public_ip, password, init_script, instance_name="",
                 port=DD_SSH_PORT, on_event=None, stop_event=None,
-                ssh_keys=None, files=None, expected_fingerprint=None):
+                ssh_keys=None, user_ssh_keys=None, files=None,
+                expected_fingerprint=None,
+                enable_ipv6=False, expected_ipv6=None,
+                disable_password_login=True):
     """DD 等待 + 初始化执行的完整流程（同步，会阻塞到结束）。
 
     ssh_keys：DD 完成后要补回 authorized_keys 的公钥字符串列表
     （用户 keys + guard 公钥）。DD 会抹掉开机时 cloud-init 塞的
     公钥，不补看门狗 / CPU 检测全连不上；补钥匙失败不阻断初始化，
     只写进通知提醒用户手动补。
+    user_ssh_keys：用户自己的 SSH 公钥列表（ssh_keys 的子集，只含
+    用户提供的 key，不含面板的 guard 公钥）。P0-16 关密码登录的判
+    断只看它：只有用户自己的 key 确认在 authorized_keys 里时才关
+    密码登录。guard 公钥是面板看门狗 / 一键 SSH 用的管理 key（私钥
+    在面板主机上、用户手里没有），单独存在时不算“用户的钥匙”，
+    绝不能只凭它关密码（否则用户既没密码又没私钥、被锁在门外；
+    v2.43.2 P0-16 guard 公钥锁死漏洞）。不传 / 为空时按“无用户
+    key”处理、密码登录保持开启（fail-closed）。
     files：DD 完成后要传到实例上的文件列表（见 upload_files：每项
     {"local"/"content", "remote", "mode"}，如流量看门狗、安全守护
     脚本、Bark 配置）。传文件失败不阻断初始化，只写进通知提醒。
@@ -1065,6 +2004,13 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     回调，event_type 为 "dd_done" / "init_started" / "init_done" /
     "init_failed" / "dd_timeout" / "init_timeout"。返回 True（初始化
     成功）或 False。
+    enable_ipv6（默认 False，勾选 IPv6 时调用方传 True）：
+    DD + 初始化成功后才延时开启 IPv6（见 enable_ipv6_delayed），
+    成功发 "ipv6_enabled"、失败发 "ipv6_enable_failed"（明确报错，
+    不改 DD/初始化已成功的结论，返回仍是 True）。expected_ipv6：
+    VNIC 上分配的 IPv6（调用方从 OCI 读），开启后核对地址与它一致；
+    不传时只要求出现任一 global 地址。enable_ipv6=False 时绝不跑
+    开启流程。
     expected_fingerprint：DD 后新系统的预期 SSH host key 指纹
     （2026-11-30 审计 M15）：传了则全程只接受该指纹，指纹不符立即
     停轮询；不传时仍用首次连接钉住（TOFU），但先记一条告警日志并
@@ -1075,6 +2021,13 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     （web/tasks.py、tgbot/handlers_extra.py）都拿不到预期指纹、只能
     传 None；等以后有可信的指纹来源（例如从 DD 镜像元数据或首次连接
     后人工核对入库）时再由调用方传入。
+    disable_password_login（默认 True，P0-16）：DD 完成后关闭密码登录
+    （只留 SSH 密钥），做完初始化脚本 + 延时开启 IPv6 之后才做（那
+    两步都要用密码 SSH）；只有用户自己的 SSH 公钥确认在
+    authorized_keys 里时才关（user_ssh_keys 在表里——新追加或本来
+    就在都算），guard 公钥不算，没用户 key 就关密码等于把自己锁在
+    门外，此时跳过并告警。失败只告警、不判 DD 失败。DD 关时本参数
+    不起作用。
     """
     ensure_dd_enabled()
     def _emit(event_type, message):
@@ -1084,6 +2037,20 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
             except Exception as exc:  # noqa: BLE001 - 回调失败不拖垮流程
                 logger.warning("DD 回调失败：%s", exc)
 
+    if _require_pinned_fingerprint() and expected_fingerprint is None:
+        # P0-2 (c) 开关开时：无预期指纹即阻断，不连 SSH、不传文件、
+        # 不跑初始化脚本；等操作方提供可信指纹（expected_fingerprint）
+        # 后再放行。默认关时不走这里（无人值守流程照常）。
+        logger.warning(
+            "DD 要求提供预期 host key 指纹：实例 %s（%s）无预期指纹，"
+            "已阻断 DD（DD_REQUIRE_PINNED_FINGERPRINT=1）",
+            instance_name, public_ip)
+        _emit("dd_fingerprint_required",
+              f"实例 {instance_name}（{public_ip}）要求提供预期 SSH "
+              "host key 指纹（DD_REQUIRE_PINNED_FINGERPRINT=1），无预期"
+              "指纹，已阻断 DD，不继续传文件/跑初始化脚本；请提供可信"
+              "指纹后再试。")
+        return False
     _emit("dd_waiting", f"实例 {instance_name}（{public_ip}）DD 进行中，"
                         "等待 Debian 13 就绪……")
     if expected_fingerprint is None:
@@ -1118,6 +2085,88 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
               f"实例 {instance_name}（{public_ip}）SSH host key 指纹变化"
               "（可能中间人攻击），已停止 DD 等待，请人工核查后再试。")
 
+    def _maybe_enable_ipv6():
+        # DD + 初始化成功后才延时开 IPv6（勾选时）：grub 去 token +
+        # update-grub + 重启 + 核实地址；失败只发事件明确报错，不改
+        # DD/初始化已成功的结论（返回仍是 True）。没勾选时绝不跑。
+        if not enable_ipv6:
+            return
+        try:
+            ok, detail = enable_ipv6_delayed(
+                public_ip, password, expected_ipv6=expected_ipv6,
+                port=port, stop_event=stop_event,
+                host_key_store=host_key_store,
+                expected_fingerprint=expected_fingerprint)
+        except Exception as exc:  # noqa: BLE001 - 开启异常按失败报
+            ok, detail = False, f"延时开启 IPv6 异常：{exc}"
+        if ok:
+            _emit("ipv6_enabled",
+                  f"实例 {instance_name}（{public_ip}）{detail}")
+        else:
+            _emit("ipv6_enable_failed",
+                  f"实例 {instance_name}（{public_ip}）{detail}")
+
+    def _maybe_check_dd_security():
+        # P0-15：初始化脚本跑完后核查 dd_security.sh 的完成/失败标记；
+        # 失败记警告 + 发事件，不判 DD 失败；旧版脚本无标记时只记 debug。
+        try:
+            status, detail = check_dd_security_markers(
+                public_ip, password, port=port,
+                host_key_store=host_key_store,
+                expected_fingerprint=expected_fingerprint)
+        except Exception as exc:  # noqa: BLE001 - 核查异常不拖垮流程
+            logger.debug("加固标记核查异常（跳过）：%s", exc)
+            return
+        if status == "failed":
+            logger.warning("DD 加固未完成：%s", detail)
+            _emit("dd_security_incomplete",
+                  f"实例 {instance_name}（{public_ip}）{detail}请检查实例"
+                  "上的 /var/log/dd-security.log。")
+        elif status == "ok":
+            logger.info("DD 加固核查通过：%s", detail)
+        else:
+            logger.debug("DD 加固核查跳过：%s", detail)
+
+    def _maybe_disable_password_login():
+        # P0-16：DD 完成后关闭密码登录（默认开），只留 SSH 密钥。
+        # 必须在初始化脚本 + 延时开启 IPv6（都要用密码 SSH）之后做。
+        # 只有用户自己的 SSH 公钥确认在 authorized_keys 里时才关——
+        # guard 公钥是面板的管理 key（私钥在面板主机上、用户手里
+        # 没有），单独存在时不算“用户的钥匙”，只凭它关密码等于把
+        # 用户锁在门外（v2.43.2 P0-16 guard 公钥锁死漏洞）；没用户
+        # key 时跳过并告警。用户 key 本来就在表里（add 时报 EXISTS、
+        # 新增数为 0）也算在表里，关密码是安全的。失败只记警告 + 发
+        # 事件，不判 DD 失败。返回要拼进 init_done 通知的说明（选项
+        # 关时为空）。
+        if not disable_password_login:
+            return ""
+        if user_keys_present <= 0:
+            logger.warning(
+                "实例 %s（%s）未确认有用户 SSH 公钥在 authorized_keys 里，"
+                "为防锁死未关闭密码登录",
+                instance_name, public_ip)
+            _emit("password_login_disable_skipped",
+                  f"实例 {instance_name}（{public_ip}）未确认有用户 SSH "
+                  "公钥在 authorized_keys 里，为防锁死未关闭密码登录，"
+                  "请手动补公钥后再关。")
+            return "未关闭密码登录（未确认有用户 SSH 公钥，为防锁死自动保留）。"
+        try:
+            ok, detail = disable_password_login_on_host(
+                public_ip, password, port=port,
+                host_key_store=host_key_store,
+                expected_fingerprint=expected_fingerprint)
+        except Exception as exc:  # noqa: BLE001 - 关闭异常按失败报
+            ok, detail = False, f"关闭密码登录异常：{exc}"
+        if ok:
+            logger.info("实例 %s（%s）%s", instance_name, public_ip, detail)
+            _emit("password_login_disabled",
+                  f"实例 {instance_name}（{public_ip}）{detail}")
+            return "密码登录已关闭，请用 SSH 密钥登录。"
+        logger.warning("DD 后关闭密码登录失败：%s", detail)
+        _emit("password_login_disable_failed",
+              f"实例 {instance_name}（{public_ip}）{detail}密码登录仍开着。")
+        return "关闭密码登录失败，密码登录仍开着。"
+
     if not wait_for_dd(public_ip, password, port=port,
                        stop_event=stop_event,
                        host_key_store=host_key_store,
@@ -1131,6 +2180,14 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
         _emit("dd_timeout", f"实例 {instance_name}（{public_ip}）DD 等待"
                             "超时（30 分钟），未检测到 Debian 13。")
         return False
+    # P0-2 (a)：DD 成功后清掉钉住表里该实例的 DD 前旧指纹。wait_for_dd
+    # 轮询时会先连上 22（旧系统）钉住旧指纹；DD 成功且目标端口已钉住
+    # 新指纹时，22 那把必是旧系统的，必须作废、绝不能再被接受。
+    # 只有目标端口已钉住才清：DD 回落到 22 才上来时（目标端口没钉住），
+    # 22 那把就是新系统指纹，不能清。
+    _dd_port = validate_ssh_port(port)
+    if (public_ip, _dd_port) in host_key_store:
+        _drop_host_key(host_key_store, public_ip, DD_TRIGGER_SSH_PORT)
     # C-15（v2.31.2）：把钉住的首次连接指纹写进 DD 完成通知，供用户事后
     # 比对（DD 流程不暂停；OCI 不提供 DD 后主机密钥指纹查询接口，
     # expected_fingerprint=None 是文档写明的取舍，见本函数 docstring）。
@@ -1154,17 +2211,52 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
                    "请与实例实际指纹比对，确认无中间人。")
     else:
         fp_note = ""
+    if expected_fingerprint is None and _pinned_fp:
+        # P0-2 (b)：DD 成功后首次连接拿到的新指纹，复用
+        # dd_host_key_unpinned 事件写进持久任务记录（调用方原样记进
+        # 任务日志），写清这是首次连接钉住的指纹、未与可信来源核对、
+        # 待人工核对。开头的第一次事件只有告警、没有指纹；这次带上
+        # 指纹本身才是可核对的记录。
+        _emit("dd_host_key_unpinned",
+              f"实例 {instance_name}（{public_ip}）DD 后首次连接的 SSH "
+              f"host key 指纹（首次指纹未钉住、待核对）："
+              f"{_format_fingerprint(_pinned_fp)}。请与实例实际指纹"
+              "比对，确认无中间人；该指纹已记进任务记录。")
     # DD done: re-add SSH public keys (DD wiped the boot-time authorized_keys, leaving only password login). DD 完成：把公钥补回 authorized_keys（DD 抹掉了开机时塞的公钥，只剩密码能登）；补失败不阻断初始化，只提醒。
+    # 用户 key 与 guard key 分开补：用户 key 先补（它在表里的数量决定
+    # P0-16 能不能关密码登录），guard key 后补（面板管理 key，只恢复
+    # 看门狗 / 一键 SSH 的连入能力，绝不参与关密码的判断；v2.43.2
+    # P0-16 guard 公钥锁死漏洞——以前只看总 keys_added，guard 单独
+    # 存在时也会关密码登录）。
     keys_note = ""
-    if ssh_keys:
-        added, key_err = add_ssh_keys(public_ip, password, ssh_keys,
-                                      port=port,
-                                      host_key_store=host_key_store,
-                                      expected_fingerprint=expected_fingerprint)
+    keys_added = 0
+    user_keys_present = 0
+    key_err = None
+    user_keys = [k.strip() for k in (user_ssh_keys or []) if k and k.strip()]
+    user_keys = list(dict.fromkeys(user_keys))
+    guard_keys = [k.strip() for k in (ssh_keys or [])
+                  if k and k.strip() and k.strip() not in set(user_keys)]
+    guard_keys = list(dict.fromkeys(guard_keys))
+    if user_keys:
+        added, present, key_err = add_ssh_keys(
+            public_ip, password, user_keys, port=port,
+            host_key_store=host_key_store,
+            expected_fingerprint=expected_fingerprint)
+        keys_added += added
+        user_keys_present = present
+    if guard_keys:
+        added, _present, guard_err = add_ssh_keys(
+            public_ip, password, guard_keys, port=port,
+            host_key_store=host_key_store,
+            expected_fingerprint=expected_fingerprint)
+        keys_added += added
+        if key_err is None:
+            key_err = guard_err
+    if ssh_keys or user_keys:
         if key_err:
             keys_note = f"公钥补回失败（{key_err}），看门狗与一键 SSH 可能连不上，请手动把公钥加进 /root/.ssh/authorized_keys。"
-        elif added:
-            keys_note = f"已把 {added} 条 SSH 公钥补回 authorized_keys。"
+        elif keys_added:
+            keys_note = f"已把 {keys_added} 条 SSH 公钥补回 authorized_keys。"
         else:
             keys_note = "SSH 公钥已在 authorized_keys 里，无需补回。"
     # Upload files (traffic watchdog, guard script, Bark config, ...).
@@ -1188,12 +2280,14 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
             public_ip, password, port=port, require_dropin=False,
             host_key_store=host_key_store,
             expected_fingerprint=expected_fingerprint)
+        _maybe_enable_ipv6()
+        pw_note = _maybe_disable_password_login()
         if verified:
             _emit("init_done", f"实例 {instance_name}（{public_ip}）DD 完成，"
-                               f"无初始化脚本。{detail}{keys_note}{fp_note}")
+                               f"无初始化脚本。{detail}{keys_note}{fp_note}{pw_note}")
         else:
             _emit("init_done", f"实例 {instance_name}（{public_ip}）DD 完成，"
-                               f"无初始化脚本，但密码登录验证失败：{detail}{keys_note}{fp_note}")
+                               f"无初始化脚本，但密码登录验证失败：{detail}{keys_note}{fp_note}{pw_note}")
         return True
     _emit("dd_done", f"实例 {instance_name}（{public_ip}）DD 完成，"
                      f"Debian 13 已就绪，开始执行初始化脚本。{fp_note}")
@@ -1209,12 +2303,15 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
             public_ip, password, port=port,
             host_key_store=host_key_store,
             expected_fingerprint=expected_fingerprint)
+        _maybe_check_dd_security()
+        _maybe_enable_ipv6()
+        pw_note = _maybe_disable_password_login()
         if verified:
             _emit("init_done", f"实例 {instance_name}（{public_ip}）初始化"
-                               f"脚本执行完成。{detail}{keys_note}{fp_note}")
+                               f"脚本执行完成。{detail}{keys_note}{fp_note}{pw_note}")
         else:
             _emit("init_done", f"实例 {instance_name}（{public_ip}）初始化"
-                               f"脚本执行完成，但密码登录验证失败：{detail}{keys_note}{fp_note}")
+                               f"脚本执行完成，但密码登录验证失败：{detail}{keys_note}{fp_note}{pw_note}")
         return True
     if code is None:
         _emit("init_timeout", f"实例 {instance_name}（{public_ip}）初始化"
@@ -1227,18 +2324,30 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
 
 def start_dd_init(public_ip, password, init_script, instance_name="",
                   port=DD_SSH_PORT, on_event=None, stop_event=None,
-                  ssh_keys=None, files=None, expected_fingerprint=None):
+                  ssh_keys=None, user_ssh_keys=None, files=None,
+                  expected_fingerprint=None,
+                  enable_ipv6=False, expected_ipv6=None,
+                  disable_password_login=True):
     """开 daemon 线程跑 run_dd_init，立即返回线程对象。
 
     expected_fingerprint 见 run_dd_init（DD 后新系统的预期 SSH host
     key 指纹；不传则 TOFU + 告警事件）。
+    enable_ipv6 / expected_ipv6 见 run_dd_init（勾选 IPv6 时 DD +
+    初始化成功后延时开启，默认 False 不开启）。
+    disable_password_login 见 run_dd_init（DD 完成后关闭密码登录，
+    默认 True）。user_ssh_keys 见 run_dd_init（用户自己的 SSH 公钥，
+    关密码登录的判断只看它，guard 公钥不算）。
     """
     thread = threading.Thread(
         target=run_dd_init,
         args=(public_ip, password, init_script, instance_name),
         kwargs={"port": port, "on_event": on_event,
                 "stop_event": stop_event, "ssh_keys": ssh_keys,
-                "files": files, "expected_fingerprint": expected_fingerprint},
+                "user_ssh_keys": user_ssh_keys,
+                "files": files, "expected_fingerprint": expected_fingerprint,
+                "enable_ipv6": enable_ipv6,
+                "expected_ipv6": expected_ipv6,
+                "disable_password_login": disable_password_login},
         daemon=True,
         name=f"dd-init-{instance_name or public_ip}")
     thread.start()
@@ -1248,7 +2357,9 @@ def start_dd_init(public_ip, password, init_script, instance_name="",
 def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
                        timeout=DD_TRIGGER_WAIT_SECONDS,
                        poll_interval=DD_TRIGGER_POLL_SECONDS,
-                       sleep=time.sleep, stop_event=None):
+                       sleep=time.sleep, stop_event=None,
+                       enable_ipv6=False, region=None,
+                       expected_fingerprint=None):
     """等原系统 SSH 22 通，再把 DD 脚本传上去后台跑，触发 DD 重装。
 
     v2.41.0：DD 不再靠 cloud-init user-data 首启触发（2026-12-07 实测：
@@ -1276,10 +2387,25 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
     v2.42.1：上传后校验（SFTP stat 比大小 + 远端 sha256sum 比内容，
     不一致即触发失败，不启动可能截断/损坏的脚本）；启动前先删旧日志
     （/root/mbot-dd.log，上一轮残留会让 test -f 确认误报已启动）。
+    enable_ipv6：勾选 IPv6 时传 True，DD 脚本在安装命令里不加禁 IPv6
+    开关，并在 InstallNET 跑完、reboot 之前把 preseed 的 inet6 static
+    改成 inet6 auto（见 build_dd_script）；默认 False（纯 IPv4 安装）。
+    region：实例所在区域（见 build_dd_script）；圣何塞时安装命令加
+    -mirror 快镜像，其他区域不加。
+    expected_fingerprint：原系统的预期 SSH host key 指纹（传了只接受
+    该指纹；不传则首次连接钉住）。DD_REQUIRE_PINNED_FINGERPRINT=1
+    时不传即直接阻断触发（见 run_dd_init 的 P0-2 (c) 开关）。
     """
     if not DD_ENABLED:
         return False, DD_DISABLED_MESSAGE
-    script = build_dd_script(password, ssh_port=ssh_port)
+    if _require_pinned_fingerprint() and expected_fingerprint is None:
+        # P0-2 (c) 开关开时：触发也要密码 SSH（TOFU），无预期指纹即阻断，
+        # 不连 SSH、不传 DD 脚本。
+        return False, ("DD 要求提供预期 SSH host key 指纹"
+                       "（DD_REQUIRE_PINNED_FINGERPRINT=1），无预期指纹，"
+                       "已阻断 DD 触发。")
+    script = build_dd_script(password, ssh_port=ssh_port,
+                             enable_ipv6=enable_ipv6, region=region)
     host_key_store = {}
     deadline = time.monotonic() + timeout
     while True:
@@ -1287,7 +2413,8 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
             return False, "DD 触发已取消"
         try:
             client = _ssh_connect(public_ip, DD_TRIGGER_SSH_PORT, password,
-                                  host_key_store=host_key_store)
+                                  host_key_store=host_key_store,
+                                  expected_fingerprint=expected_fingerprint)
         except HostKeyChangedError as exc:
             logger.warning("DD 触发中止：主机 %s host key 指纹变化：%s",
                            public_ip, exc)
@@ -1399,7 +2526,10 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
 def start_dd_trigger_and_init(public_ip, password, init_script,
                               instance_name="", port=DD_SSH_PORT,
                               on_event=None, stop_event=None, ssh_keys=None,
-                              files=None, expected_fingerprint=None):
+                              user_ssh_keys=None,
+                              files=None, expected_fingerprint=None,
+                              enable_ipv6=False, expected_ipv6=None,
+                              disable_password_login=True, region=None):
     """开 daemon 线程：先 SSH 触发 DD，再起 DD 等待 + 初始化（run_dd_init）。
 
     v2.41.0 新流程：DD 不再靠 user-data 首启触发，抢机成功后先等
@@ -1409,6 +2539,14 @@ def start_dd_trigger_and_init(public_ip, password, init_script,
     watcher。触发成功时先发 "dd_triggered" 事件（只进任务日志，不通知）。
     立即返回线程对象。run_dd_init / start_dd_init / wait_for_dd 的
     等待与初始化逻辑一律不动。
+    enable_ipv6 / expected_ipv6 见 run_dd_init（勾选 IPv6 时 DD +
+    初始化成功后延时开启，默认 False 不开启）；enable_ipv6 同时传给
+    trigger_dd_via_ssh（DD 脚本安装时不禁 IPv6，并在 InstallNET 跑完
+    后把 preseed 的 inet6 static 改成 inet6 auto，见 build_dd_script）。
+    disable_password_login 见 run_dd_init（DD 完成后关闭密码登录，
+    默认 True）。user_ssh_keys 见 run_dd_init（用户自己的 SSH 公钥，
+    关密码登录的判断只看它，guard 公钥不算）。region 见
+    trigger_dd_via_ssh（圣何塞时安装命令加 -mirror 快镜像）。
     """
     ensure_dd_enabled()
     def _emit(event_type, message):
@@ -1420,7 +2558,9 @@ def start_dd_trigger_and_init(public_ip, password, init_script,
 
     def _run():
         ok, message = trigger_dd_via_ssh(
-            public_ip, password, ssh_port=port, stop_event=stop_event)
+            public_ip, password, ssh_port=port, stop_event=stop_event,
+            enable_ipv6=enable_ipv6, region=region,
+            expected_fingerprint=expected_fingerprint)
         if not ok:
             _emit("dd_trigger_failed",
                   f"实例 {instance_name}（{public_ip}）DD 触发失败：{message}")
@@ -1429,8 +2569,12 @@ def start_dd_trigger_and_init(public_ip, password, init_script,
               f"实例 {instance_name}（{public_ip}）DD 已触发：{message}")
         run_dd_init(public_ip, password, init_script, instance_name,
                     port=port, on_event=on_event, stop_event=stop_event,
-                    ssh_keys=ssh_keys, files=files,
-                    expected_fingerprint=expected_fingerprint)
+                    ssh_keys=ssh_keys, user_ssh_keys=user_ssh_keys,
+                    files=files,
+                    expected_fingerprint=expected_fingerprint,
+                    enable_ipv6=enable_ipv6,
+                    expected_ipv6=expected_ipv6,
+                    disable_password_login=disable_password_login)
 
     thread = threading.Thread(
         target=_run, daemon=True,

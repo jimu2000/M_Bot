@@ -320,15 +320,18 @@ def remove_role(ocid, path=None):
 
 
 def resolve_actor_role(actor_ocid, protected_ocids=None, roles=None,
-                       path=None, protected_path=None):
+                       path=None, protected_path=None,
+                       allow_empty_bootstrap=False):
     """按调用方 OCID 解析角色（fail closed，默认只读）。
 
     protected_ocids / roles 传 None 时现读磁盘；测试可传显式值。
-    protected_ocids 显式传入时沿用旧语义（空名单 = 引导期放行，
-    调用方自己对这个状态负责）；为 None 时走状态感知路径：
-    名单损坏 -> readonly（fail-closed）；名单缺失/为空时只有
-    显式 bootstrap 开关（MBOT_PROTECTED_ADMINS_BOOTSTRAP=1）
-    才视为 super_admin，每次判定都记审计日志。
+    显式传入空名单时默认按损坏名单同等 fail-closed（只读），不再
+    视为引导期放行；只有显式传 allow_empty_bootstrap=True（测试
+    注入专用哨兵，生产调用绝不传）时才沿用旧语义返回 super_admin。
+    为 None 时走状态感知路径：名单损坏 -> readonly（fail-closed）；
+    名单缺失/为空时只有显式 bootstrap 开关
+    （MBOT_PROTECTED_ADMINS_BOOTSTRAP=1）才视为 super_admin，
+    每次判定都记审计日志。
     path 是角色表路径；protected_path 是受保护名单路径（默认
     按环境变量解析，与 protected_admins 共用同一默认值）。
     """
@@ -341,8 +344,22 @@ def resolve_actor_role(actor_ocid, protected_ocids=None, roles=None,
     if protected_ocids is not None:
         ocids = protected_ocids
         if not ocids:
-            # 显式注入的空名单：调用方已声明“引导期”，沿用旧语义。
-            return ROLE_SUPER_ADMIN
+            if allow_empty_bootstrap:
+                # 测试注入专用：调用方显式声明“引导期”，沿用旧语义。
+                # 生产路径绝不传此哨兵。
+                logger.warning(
+                    "角色解析：测试注入的空名单按引导期放行"
+                    "（allow_empty_bootstrap=True），调用方 …%s 暂按"
+                    "超级管理员处理",
+                    _short(actor_ocid) if actor_ocid else "…????")
+                return ROLE_SUPER_ADMIN
+            # 显式空集 = 损坏名单同等 fail-closed：拒绝放行。
+            logger.error(
+                "角色解析：显式传入的受保护名单为空，调用方 …%s 按只读"
+                "处理（fail-closed；测试注入须显式传"
+                " allow_empty_bootstrap=True）",
+                _short(actor_ocid) if actor_ocid else "…????")
+            return ROLE_READONLY
     else:
         ocids, status = load_protected_admins_with_status(protected_path)
         if status == LIST_STATUS_CORRUPT:

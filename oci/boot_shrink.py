@@ -43,6 +43,19 @@ Conflict（2026-11-24 首尔真机验证实测），OCI 只支持用原生换盘
     GiB 与十进制 GB 两种口径各放 2% 容差，并排除已挂载的盘（否则
     helper 自身的启动盘会与新盘撞大小）。
 
+认盘核对（P0-9，v2.43.2）：只按容量 + 未挂载认盘不够——helper 上
+  若恰好各有一块同容量的其他闲置盘（旧数据盘、残留恢复盘），会被
+  误认为新旧启动盘，随后 dd 覆盖目标盘（不可逆）。所以第 ① 步改走
+  resolve_helper_devices_verified：先在 OCI 侧查 helper 的
+  volume-attachment 记录，取新旧盘 OCID 对应的 device（如
+  /dev/oracleoci/oraclevdb），再在 helper 上 readlink -f 解析成
+  /dev/sdX，最后用 lsblk 复核该盘确实存在、容量与 OCI 记录一致、
+  且无分区已挂载；任一步对不上就拒绝执行、绝不继续 dd。调用方也
+  可以显式传 source_dev/target_dev（两者必须同时传），此时仍用
+  lsblk 复核容量与挂载状态，且 OCI 侧有 device 记录时必须与显式
+  路径一致，否则同样拒绝。旧的 resolve_helper_devices（纯按容量）
+  保留作底层工具与回归对照，不再是缩容主流程的认盘依据。
+
 M_Bot 内跑（用户硬性要求）：本模块与 boot_swap.py 一样，在 M_Bot
 进程内跑、用 M_Bot 自家的 oci.* 模块与 OCIClient（SDK 直调读操作、
 CLI 子进程写操作由 OCIClient.run 封装），绝不直接调 oci 二进制或
@@ -292,6 +305,215 @@ def resolve_helper_devices(ssh_run, old_size_gb, new_size_gb):
             stage="resolve-devices")
     return (f"/dev/{old_candidates[0]['name']}",
             f"/dev/{new_candidates[0]['name']}")
+
+
+def list_helper_volume_attachments(cli, compartment_id,
+                                   availability_domain,
+                                   helper_instance_id):
+    """列 helper 实例上的数据盘挂载记录（volume-attachment）。
+
+    当数据盘挂载的启动盘在 OCI 里是 volume-attachment 记录（不是
+    boot-volume-attachment 记录），每条记录含 volume-id、
+    lifecycle-state 与 device（如 /dev/oracleoci/oraclevdb）。
+    对应命令：oci compute volume-attachment list --instance-id ...
+    调用失败时原样抛异常，由调用方按自己的 stage 包装。
+    """
+    return _unwrap(cli.run(
+        ["compute", "volume-attachment", "list",
+         "--compartment-id", compartment_id,
+         "--availability-domain", availability_domain,
+         "--instance-id", helper_instance_id])) or []
+
+
+def _attachment_device_map(cli, compartment_id, availability_domain,
+                           helper_instance_id):
+    """helper 上 volume-id -> device 的映射（只认 ATTACHED /
+    ATTACHING 的记录）。
+
+    值是 device 路径字符串；记录存在但没有 device 字段时值为 None
+    （调用方按“有记录、无设备路径”拒绝，而不是按“没挂盘”处理）。
+    """
+    mapping = {}
+    for att in list_helper_volume_attachments(
+            cli, compartment_id, availability_domain, helper_instance_id):
+        if not isinstance(att, dict):
+            continue
+        volume_id = att.get("volume-id")
+        if not volume_id:
+            continue
+        if att.get("lifecycle-state") not in ("ATTACHED", "ATTACHING"):
+            continue
+        device = (att.get("device") or "").strip()
+        if volume_id not in mapping:
+            mapping[volume_id] = device or None
+        elif device and not mapping[volume_id]:
+            mapping[volume_id] = device
+    return mapping
+
+
+def _readlink_device(ssh_run, device_path, role_label):
+    """在 helper 上把 OCI 的 device 路径解析成真实设备路径。
+
+    如 /dev/oracleoci/oraclevdb -> /dev/sdb。device_path 来自 OCI
+    API，先做格式校验（只允许 /dev/ 下的路径字符），防止异常值进
+    shell；解析结果同样只接受 /dev/<设备名> 的形式。
+    解析失败或结果不合法时抛 BootShrinkError（stage=resolve-devices）。
+    """
+    if not re.fullmatch(r"/dev/[A-Za-z0-9_.\-/]+", device_path or ""):
+        raise BootShrinkError(
+            f"OCI 挂载记录里的{role_label}设备路径不合法："
+            f"{device_path!r}，无法定位磁盘，拒绝执行。",
+            stage="resolve-devices")
+    out, _ = _run_ssh(ssh_run, f"readlink -f {device_path}",
+                      "resolve-devices")
+    canonical = (out or "").strip().split()[0] if (out or "").strip() \
+        else ""
+    if not re.fullmatch(r"/dev/[A-Za-z0-9_.\-]+", canonical):
+        raise BootShrinkError(
+            f"helper 上解析{role_label}设备路径 {device_path} 失败"
+            f"（得到 {canonical!r}），无法定位磁盘，拒绝执行。",
+            stage="resolve-devices")
+    return canonical
+
+
+def _verify_disk_on_helper(entries, dev, size_gb, role_label):
+    """用一张 lsblk 表复核一块盘：必须是磁盘、容量与 OCI 记录一致、
+    且没有任何分区已挂载。任一项不符抛 BootShrinkError
+    （stage=resolve-devices）。"""
+    name = dev[len("/dev/"):]
+    disk = next((e for e in entries
+                 if e["type"] == "disk" and e["name"] == name), None)
+    if disk is None:
+        raise BootShrinkError(
+            f"{role_label}设备 {dev} 在 helper 上不是一块磁盘，"
+            "无法确认它是缩容目标盘，拒绝执行。",
+            stage="resolve-devices")
+    if not _matches_size(disk["size_bytes"], size_gb):
+        raise BootShrinkError(
+            f"{role_label}设备 {dev} 在 helper 上是 "
+            f"{disk['size_bytes']} 字节，与 OCI 记录的 {size_gb}GB "
+            "不一致，可能是别的盘，拒绝执行。",
+            stage="resolve-devices")
+    if any(e["mountpoint"] and e["name"].startswith(name)
+           for e in entries):
+        raise BootShrinkError(
+            f"{role_label}设备 {dev} 在 helper 上已有分区挂载，"
+            "不是闲置的数据盘，拒绝执行。",
+            stage="resolve-devices")
+
+
+def resolve_helper_devices_verified(cli, compartment_id,
+                                    availability_domain, helper_instance_id,
+                                    ssh_run, old_volume_id, new_volume_id,
+                                    old_size_gb, new_size_gb,
+                                    source_dev=None, target_dev=None):
+    """在 helper 上核对新旧启动盘的设备路径（P0-9 认盘核对）。
+
+    只按容量认盘会在 helper 上有同容量闲置盘时认错盘，随后 dd 会
+    不可逆地覆盖错盘，所以这里做三重交叉核对：
+      1. OCI 侧：查 helper 的 volume-attachment 记录，取新旧盘
+         OCID 对应的 device（如 /dev/oracleoci/oraclevdb）；任一
+         OCID 无挂载记录、或记录无 device 字段时直接拒绝。
+      2. helper 侧：readlink -f 把 device 解析成 /dev/sdX；两盘
+         解析结果必须不同。
+      3. helper 侧：用一张 lsblk 表复核解析出的两块盘确实存在、
+         容量与 OCI 记录一致、且无分区已挂载。
+    调用方也可显式传 source_dev/target_dev（两者必须同时传）：
+    此时仍做第 3 步复核，且 OCI 侧有 device 记录时必须与显式路径
+    一致，否则拒绝；OCI 侧查挂载关系失败时不阻塞显式路径（调用方
+    自担认盘责任）。
+    任一步不符都抛 BootShrinkError（stage=resolve-devices），绝不
+    返回存疑的设备路径。返回 (source_dev, target_dev)。
+    """
+    if old_size_gb == new_size_gb:
+        raise BootShrinkError(
+            f"新旧盘容量相同（{old_size_gb}GB），无法按磁盘大小区分，"
+            "请用不同容量的目标盘或人工指定设备路径。",
+            stage="resolve-devices")
+    if (source_dev is None) != (target_dev is None):
+        raise BootShrinkError(
+            "显式设备路径必须同时传源盘与目标盘（source_dev 与 "
+            "target_dev），只传一个无法核对。",
+            stage="resolve-devices")
+    explicit = source_dev is not None
+    if explicit:
+        for dev in (source_dev, target_dev):
+            if not re.fullmatch(r"/dev/[A-Za-z0-9_.\-]+", dev or ""):
+                raise BootShrinkError(
+                    f"显式设备路径不合法：{dev!r}，拒绝执行。",
+                    stage="resolve-devices")
+        if source_dev == target_dev:
+            raise BootShrinkError(
+                "显式源盘与目标盘是同一设备，拒绝执行。",
+                stage="resolve-devices")
+    try:
+        mapping = _attachment_device_map(
+            cli, compartment_id, availability_domain, helper_instance_id)
+        mapping_error = None
+    except Exception as exc:  # noqa: BLE001 - 映射查不到时按路径分流处理
+        mapping = None
+        mapping_error = exc
+    if not explicit:
+        if mapping_error is not None:
+            raise BootShrinkError(
+                "查 helper 的 OCI 挂载记录失败，无法核对新旧盘是"
+                f"否挂在 helper 上：{mapping_error}，拒绝执行。",
+                stage="resolve-devices") from mapping_error
+        old_device = mapping.get(old_volume_id)
+        new_device = mapping.get(new_volume_id)
+        for volume_id, device, role in (
+                (old_volume_id, old_device, "旧盘"),
+                (new_volume_id, new_device, "新盘")):
+            if volume_id not in mapping:
+                raise BootShrinkError(
+                    f"OCI 侧查不到{role} …{volume_id[-4:]} 挂在 "
+                    "helper 上的记录，请确认该盘已作为数据盘挂到 "
+                    "helper 上，拒绝执行。",
+                    stage="resolve-devices")
+            if not device:
+                raise BootShrinkError(
+                    f"OCI 侧{role} …{volume_id[-4:]} 的挂载记录没有 "
+                    "device 字段，无法定位它在 helper 上的设备，"
+                    "请确认该盘以 paravirtualized 方式挂载，"
+                    "拒绝执行。",
+                    stage="resolve-devices")
+        if old_device == new_device:
+            raise BootShrinkError(
+                f"OCI 侧新旧盘挂载记录指向同一设备 {old_device}，"
+                "无法区分，拒绝执行。",
+                stage="resolve-devices")
+        source_dev = _readlink_device(ssh_run, old_device, "旧盘")
+        target_dev = _readlink_device(ssh_run, new_device, "新盘")
+        if source_dev == target_dev:
+            raise BootShrinkError(
+                f"OCI 侧新旧盘在 helper 上解析到同一设备 "
+                f"{source_dev}，无法区分，拒绝执行。",
+                stage="resolve-devices")
+    elif mapping is not None:
+        # Explicit paths: cross-check against the OCI mapping when it
+        # is available; a mismatch means the caller's path is not the
+        # volume it claims to be. 显式路径：OCI 映射可查时必须一致，
+        # 不一致说明调用方给的路径不是它声称的那块盘。
+        for volume_id, dev, role in (
+                (old_volume_id, source_dev, "旧盘"),
+                (new_volume_id, target_dev, "新盘")):
+            mapped = mapping.get(volume_id)
+            if mapped:
+                canonical = _readlink_device(ssh_run, mapped, role)
+                if canonical != dev:
+                    raise BootShrinkError(
+                        f"显式{role}设备 {dev} 与 OCI 挂载记录不一致"
+                        f"（OCI 记录 {mapped} 对应 {canonical}），"
+                        "拒绝执行。",
+                        stage="resolve-devices")
+    out, _ = _run_ssh(
+        ssh_run,
+        "lsblk -b -n -l -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT",
+        "resolve-devices")
+    entries = _parse_lsblk(out)
+    _verify_disk_on_helper(entries, source_dev, old_size_gb, "旧盘")
+    _verify_disk_on_helper(entries, target_dev, new_size_gb, "新盘")
+    return source_dev, target_dev
 
 
 def _disk_bytes(ssh_run, dev):
@@ -929,18 +1151,15 @@ def detach_data_volume(cli, compartment_id, availability_domain,
     找不到挂载记录或拆卸调用失败时抛 BootShrinkError（stage=detach）。
     """
     try:
-        result = _unwrap(cli.run(
-            ["compute", "volume-attachment", "list",
-             "--compartment-id", compartment_id,
-             "--availability-domain", availability_domain,
-             "--instance-id", instance_id])) or []
+        attachments = list_helper_volume_attachments(
+            cli, compartment_id, availability_domain, instance_id)
     except Exception as exc:  # noqa: BLE001 - 查不到挂载关系按拆盘失败报告
         raise BootShrinkError(
             f"查 helper 上启动盘 …{volume_id[-4:]} 的数据盘挂载记录"
             f"失败：{exc}",
             stage="detach") from exc
     attachment_id = None
-    for att in result:
+    for att in attachments:
         if (att.get("volume-id") == volume_id
                 and att.get("lifecycle-state") in ("ATTACHED",
                                                    "ATTACHING")):
@@ -1039,7 +1258,8 @@ def shrink_boot_volume(cli, compartment_id, instance_id, new_boot_volume_id,
                        old_boot_volume_id, backup_id, helper_instance_id,
                        ssh_runner, target_size_gb, on_step=None,
                        delete_old_volume=True, delete_backup=False,
-                       expected_public_ip=None, ssh_port=None):
+                       expected_public_ip=None, ssh_port=None,
+                       source_dev=None, target_dev=None):
     """把实例的启动盘从旧大盘缩到新小盘（完整流程，见模块 docstring）。
 
     on_step：可选回调，每步开始时调 on_step(中文进度文本)。
@@ -1052,6 +1272,11 @@ def shrink_boot_volume(cli, compartment_id, instance_id, new_boot_volume_id,
     存的端口，调用方知道时传）；不传时按 SHRINK_SSH_PORTS 顺序探测
     （先默认端口再 22）——DD 加固过的实例 SSH 在默认端口，未加固的
     在 22，顺序探测同时覆盖两种情况（v2.35.2，不再把 22 写死）。
+    source_dev / target_dev：调用方已知 helper 上新旧盘设备路径时
+    可显式传入（两者必须同时传）；此时第 ① 步仍用 lsblk 复核容量
+    与挂载状态，且 OCI 侧有 device 记录时必须与显式路径一致，否
+    则拒绝。不传时第 ① 步按 OCI 挂载记录的 device 映射核对认盘
+    （见 resolve_helper_devices_verified），映射对不上绝不继续 dd。
     delete_backup=True 时，在开机验证通过、且旧盘已删（或已尝试删）
     之后才删备份（备份是安全网，验证没通过之前绝对不能删）；删备份
     失败只警告，不影响缩容成功。旧盘删除步骤没跑（delete_old_volume
@@ -1119,10 +1344,12 @@ def shrink_boot_volume(cli, compartment_id, instance_id, new_boot_volume_id,
         except Exception:  # noqa: BLE001 - 停机实例可能查不到 IP，不阻塞
             public_ip_before = None
 
-    # Step 1: resolve the two disks on the helper via lsblk and check the source filesystem's used space fits the target disk. This lsblk match IS the proof that both volumes are attached to the helper: list_boot_volume_attachments must not be used here (a boot volume attached as a data disk has no boot-volume-attachment record; the panel shows attached=false for the same reason). 第 1 步：在 helper 上按 lsblk 确认两盘并检查源文件系统已用空间放得进目标盘（lsblk 匹配就是“两盘挂在 helper 上”的证明，不能用 list_boot_volume_attachments——当数据盘挂的启动盘没有 boot-volume-attachment 记录，面板也因此显示 attached=false）。
-    step("① 确认 helper 磁盘并检查已用空间…")
-    source_dev, target_dev = resolve_helper_devices(
-        ssh_runner, old_size, new_size)
+    # Step 1: resolve the two disks on the helper via the OCI volume-attachment device mapping (OCID -> device -> /dev/sdX), cross-checked against lsblk size and mount state; then check the source filesystem's used space fits the target disk. The lsblk match alone is NOT the proof that both volumes are attached to the helper (a same-size idle disk would match too, see P0-9): the proof is the OCI attachment record for each volume OCID. list_boot_volume_attachments must not be used here (a boot volume attached as a data disk has no boot-volume-attachment record; the panel shows attached=false for the same reason). 第 1 步：按 OCI 挂载记录的 device 映射核对 helper 上两盘（OCID → device → /dev/sdX），再用 lsblk 复核容量与挂载状态，并检查源文件系统已用空间放得进目标盘。单靠 lsblk 容量匹配不能证明“两盘挂在 helper 上”（同容量的闲置盘也会匹配，见 P0-9），证明是每块盘 OCID 对应的 OCI 挂载记录；不能用 list_boot_volume_attachments——当数据盘挂的启动盘没有 boot-volume-attachment 记录，面板也因此显示 attached=false。
+    step("① 按 OCI 挂载记录核对 helper 磁盘并检查已用空间…")
+    source_dev, target_dev = resolve_helper_devices_verified(
+        cli, compartment_id, helper_ad, helper_instance_id, ssh_runner,
+        old_boot_volume_id, new_boot_volume_id, old_size, new_size,
+        source_dev=source_dev, target_dev=target_dev)
     target_bytes = _disk_bytes(ssh_runner, target_dev)
     source_root = _root_partition(ssh_runner, source_dev)
     if source_root is None:

@@ -408,13 +408,15 @@ def require_not_protected_admin(ocid, protected_ocids=None, path=None):
             "受保护名单。" % short_ocid(ocid)[1:])
 
 
-def caller_may_manage_admins(caller_ocid, protected_ocids=None, path=None):
+def caller_may_manage_admins(caller_ocid, protected_ocids=None, path=None,
+                             allow_empty_bootstrap=False):
     """调用方能不能做管理员级操作（新建管理员 / 加进 Administrators 组）。
 
     v2.27.2 H1（fail-closed）：
-      - protected_ocids 显式传入时（调用方已自行决定名单状态，
-        如测试注入或“一次请求只读一次盘”）：沿用旧语义，空名单
-        放行——调用方自己对这个状态负责。
+      - protected_ocids 显式传入且为空时默认按损坏名单同等
+        fail-closed（返回 False）；只有显式传
+        allow_empty_bootstrap=True（测试注入专用哨兵，生产调用
+        绝不传）时才沿用旧语义放行。
       - protected_ocids 为 None（现读磁盘，生产路径）：
         名单损坏 -> False（error 日志已在读盘时记）；
         名单非空 -> 只有调用方自己也在名单里才 True；
@@ -424,7 +426,16 @@ def caller_may_manage_admins(caller_ocid, protected_ocids=None, path=None):
     if protected_ocids is not None:
         ocids = protected_ocids
         if not ocids:
-            return True
+            if allow_empty_bootstrap:
+                logger.warning(
+                    "管理员操作判定：测试注入的空名单按引导期放行"
+                    "（allow_empty_bootstrap=True）")
+                return True
+            logger.error(
+                "拒绝管理员操作：显式传入的受保护名单为空"
+                "（fail-closed；测试注入须显式传"
+                " allow_empty_bootstrap=True）")
+            return False
         if not isinstance(caller_ocid, str) or not caller_ocid.strip():
             return False
         return caller_ocid.strip() in ocids
@@ -453,9 +464,10 @@ def caller_may_manage_admins(caller_ocid, protected_ocids=None, path=None):
 
 
 def require_caller_may_manage_admins(caller_ocid, protected_ocids=None,
-                                     path=None):
+                                     path=None, allow_empty_bootstrap=False):
     """调用方无权做管理员级操作时抛 ProtectedAdminError。"""
-    if caller_may_manage_admins(caller_ocid, protected_ocids, path):
+    if caller_may_manage_admins(caller_ocid, protected_ocids, path,
+                                allow_empty_bootstrap):
         return
     raise ProtectedAdminError(
         "只有受保护的高级管理员可以新建管理员账号或把用户加进 "

@@ -237,7 +237,7 @@ def _probe_caller_groups(cli, tenancy_id, caller_ocid):
 
 def detect_profile_capability(cli, tenancy_id, caller_ocid=None,
                               profile=None, protected_ocids=None,
-                              roles=None):
+                              roles=None, allow_empty_bootstrap=False):
     """识别某 OCI profile 的能力（按 OCI 返回的权限/组成员判断）。
 
     参数：
@@ -248,7 +248,9 @@ def detect_profile_capability(cli, tenancy_id, caller_ocid=None,
       caller_ocid：调用方 API 用户 OCID；不传时按 profile 从 OCI
         配置文件解析；仍解析不到 -> 低权快照（fail-closed）。
       protected_ocids / roles：测试或“一次请求只读一次盘”的调用方
-        可传显式值；None 时现读磁盘。
+        可传显式值；None 时现读磁盘。显式传空名单时默认
+        fail-closed（不再视为引导期）；测试注入须显式传
+        allow_empty_bootstrap=True，生产调用绝不传。
     返回 ProfileCapability。绝不抛异常：探测里任何一步失败都
     落到低权快照（fail-closed），调用方据此拒绝管理员操作。
     """
@@ -257,10 +259,14 @@ def detect_profile_capability(cli, tenancy_id, caller_ocid=None,
         actor = resolve_actor_ocid(profile)
     actor = actor.strip() if isinstance(actor, str) else None
     if protected_ocids is not None:
-        # 调用方显式传入名单状态：沿用旧语义（空名单 = 引导期）。
+        # 调用方显式传入名单状态：显式空集默认 fail-closed（与
+        # 损坏名单同等），只有测试注入哨兵才沿用旧语义（空名单 =
+        # 引导期）。
         ocids = protected_ocids
-        role = resolve_actor_role(actor, ocids, roles)
-        bootstrap_allowed = not ocids
+        role = resolve_actor_role(
+            actor, ocids, roles,
+            allow_empty_bootstrap=allow_empty_bootstrap)
+        bootstrap_allowed = not ocids and allow_empty_bootstrap
         list_corrupt = False
     else:
         from oci.protected_admins import (

@@ -23,6 +23,13 @@
     查 CPU 型号；型号不在列表里就终止实例（--preserve-boot-volume
     false 永久删引导卷）+ 通知 + 继续抢；查不到型号（hook 返回
     None 或抛异常）时暂留实例不释放，通知里写明请人工核对。
+  - run() 默认有总时长上限（RUN_MAX_TOTAL_SECONDS，12 小时）与最多
+    尝试次数上限（RUN_MAX_ATTEMPTS，1440 次），到限即停并记 timeout
+    事件；两者都可在 run() 调用时覆盖，传 float("inf") 关闭某项上限。
+  - 实例已建但后续步骤（保留 IP 绑定、取公网 IP、CPU 不符释放）失败
+    时，先尝试终止该实例（终止失败发 orphan_cleanup_failed 事件告警），
+    随后抛 GrabOrphanedInstanceError：消息里只写 OCID 末 4 位，完整
+    OCID 在异常的 .instance_id 上，供调用方写入任务记录。
   - Flex 形状（如 VM.Standard.A1.Flex）可用 ocpus/memory_gb 指定核数内存，
     以 --shape-config '{"ocpus":N,"memoryInGBs":M}' 传给 launch；固定规格形状
     （如 VM.Standard.E2.1.Micro）永远不传 shape-config。
@@ -91,7 +98,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from oci.client import OCIError, OutOfCapacityError, QuotaExceededError, RateLimitError
-from oci.network import ensure_ipv6_for_instance, ensure_ipv6_for_subnet
+from oci.network import (bind_reserved_ip, ensure_ipv6_for_instance,
+                         ensure_ipv6_for_subnet)
 from oci.quota import get_boot_volume_usage
 
 # ================= 配置区（改这里） =================
@@ -127,6 +135,12 @@ SHAPE_COMPUTE_QUOTA_LIMITS = {
 }
 # Max consecutive transient LimitExceeded errors (quota check still shows room) before giving up. 连续几次“核实有余量但仍报超限”后放弃（防无限循环）。
 QUOTA_TRANSIENT_MAX = 3
+# New reserved IP created at boot time gets this suffix on the instance display name (e.g. ARM_2026-12-08-ip), so the IP is traceable to its instance in the OCI console. 开机时新建保留 IP 的显示名后缀（实例名 + 该后缀，如 ARM_2026-12-08-ip），控制台里能一眼看出这个 IP 属于哪台实例。
+RESERVED_IP_DISPLAY_NAME_SUFFIX = "-ip"
+# Default total time cap (seconds) for one run() call: 12 hours. A grab loop with no cap can run for days behind 429 backoff (up to 600s each); the cap stops it with a clear "timeout" event. Pass max_total_seconds=float("inf") to run() to disable it. 单次 run() 的默认总时长上限（秒）：12 小时。没有上限的抢机循环会在 429 退避（单次最长 600 秒）下跑数天；到限即停并记 timeout 事件。run() 传 max_total_seconds=float("inf") 可关闭。
+RUN_MAX_TOTAL_SECONDS = 12 * 3600
+# Default max attempts for one run() call: 1440 (about 12 hours at the ~30s minimum round time). Second guard next to the time cap. 单次 run() 的默认最多尝试次数：1440（按每轮最短约 30 秒算，约 12 小时），总时长上限之外的第二道防线。
+RUN_MAX_ATTEMPTS = 1440
 # =====================================================
 
 
@@ -145,6 +159,22 @@ class GrabCancelledError(RuntimeError):
     """抢机被用户取消（stop_event 置位）。"""
 
 
+class GrabOrphanedInstanceError(RuntimeError):
+    """实例已创建、但后续步骤失败：异常本身带完整 OCID。
+
+    str(exc) 里只写 OCID 末 4 位（日志/通知脱敏）；完整 OCID 存在
+    .instance_id 上，供调用方写入任务记录（任务记录存完整 OCID，
+    日志里仍只留末 4 位）。cleanup_attempted 表示终止清理是否已经
+    尝试过——尝试过就不再自动重试，避免一次失败拖出第二个 10 分钟
+    等待窗口。
+    """
+
+    def __init__(self, message, instance_id, cleanup_attempted=False):
+        super().__init__(message)
+        self.instance_id = instance_id
+        self.cleanup_attempted = cleanup_attempted
+
+
 class Grabber:
     """抢机循环：反复 launch，直到抢到符合要求的实例。"""
 
@@ -153,7 +183,8 @@ class Grabber:
                  target_cpu=None, on_event=None, stop_event=None,
                  ocpus=None, memory_gb=None, boot_volume_size_gbs=None,
                  assign_public_ip=True, assign_ipv6=False, user_data=None,
-                 min_delay=None, max_delay=None):
+                 min_delay=None, max_delay=None,
+                 reserved_ip_id=None, reserved_ip_create=False):
         """参数：
         cli: OCIClient 实例（认证由 OCI CLI 自己处理）。
         compartment_id / availability_domain / shape / image_id / subnet_id:
@@ -191,6 +222,15 @@ class Grabber:
             interval=(min+max)/2、jitter=(max-min)/2；否则用模块常量
             CREATE_INTERVAL / CREATE_JITTER（默认 25 +/- 5 秒）。
             min > max 时抛 ValueError。
+        reserved_ip_id: 用已有的保留 IP 的 OCID（创建时“使用已有保留
+            IP”）。传了时建机不分配临时 IP（assign_public_ip 强制为
+            False），实例 RUNNING 后立即把该保留 IP 绑到主 VNIC（见
+            _bind_reserved_ip）；绑定失败时 run() 直接抛错，绝不静默
+            回落到临时 IP。
+        reserved_ip_create: 新建一个保留 IP 并使用（创建时“新建保留
+            IP”）。True 时同样不分配临时 IP、RUNNING 后新建并绑定；
+            显示名为实例名 + RESERVED_IP_DISPLAY_NAME_SUFFIX。
+            与 reserved_ip_id 二选一，同时传时 reserved_ip_id 优先。
         """
         self.cli = cli
         self.compartment_id = compartment_id
@@ -211,7 +251,15 @@ class Grabber:
         self.ocpus = ocpus
         self.memory_gb = memory_gb
         self.boot_volume_size_gbs = boot_volume_size_gbs
-        self.assign_public_ip = assign_public_ip
+        # 选了保留 IP 时建机一定不分配临时 IP：不管调用方传的
+        # assign_public_ip 是什么，这里都强制为 False（临时 IP 一旦
+        # 分配就占一个免费公网 IP 额度，还会让通知/DD 拿到错的 IP）。
+        self.reserved_ip_id = reserved_ip_id
+        self.reserved_ip_create = bool(reserved_ip_create)
+        if self.reserved_ip_id or self.reserved_ip_create:
+            self.assign_public_ip = False
+        else:
+            self.assign_public_ip = assign_public_ip
         self.assign_ipv6 = assign_ipv6
         self.user_data = user_data
         # Grab delay range: used only when both values are given and > 0; otherwise the module-constant defaults apply. 抢机延迟区间：都传且都 > 0 时按区间算，否则用模块常量默认值。
@@ -280,6 +328,31 @@ class Grabber:
         if report.get("created"):
             self._emit("ipv6_setup",
                        f"已给实例分配 IPv6：{report.get('ipv6_address')}")
+
+    def _bind_reserved_ip(self, instance_id):
+        """抢到后把保留 IP 绑到实例主 VNIC（创建时选了保留 IP 才调）。
+
+        reserved_ip_id 传了：绑那个已有的保留 IP；reserved_ip_create
+        为 True：新建一个（显示名 = 实例名 + 后缀）再绑。绑定失败时
+        发 reserved_ip_bind_failed 事件并抛 RuntimeError，run() 直接
+        失败——绝不静默回落到临时 IP（用户以为用了保留 IP、实际却是
+        临时 IP 是最坏的结果）。成功时发 reserved_ip_bound 事件并
+        返回绑上的 IP 地址。
+        """
+        try:
+            address = bind_reserved_ip(
+                self.cli, self.compartment_id, instance_id,
+                reserved_ip_id=self.reserved_ip_id,
+                display_name=(f"{self.display_name}"
+                              f"{RESERVED_IP_DISPLAY_NAME_SUFFIX}"
+                              if self.reserved_ip_create else None))
+        except Exception as exc:  # noqa: BLE001 - 绑定失败即任务失败
+            self._emit("reserved_ip_bind_failed",
+                       f"保留 IP 绑定失败：{exc}")
+            raise RuntimeError(f"保留 IP 绑定失败：{exc}") from exc
+        self._emit("reserved_ip_bound",
+                   f"保留 IP {address} 已绑定到实例。")
+        return address
 
     def _next_interval(self):
         """下一次重试前的等待秒数：实例的 interval +/- jitter。
@@ -389,7 +462,8 @@ class Grabber:
         return None
 
     def get_public_ip(self, instance_id):
-        """轮询取实例的公网 IP（刚创建时可能还没分配），超时抛 RuntimeError。
+        """轮询取实例的公网 IP（刚创建时可能还没分配），超时抛
+        GrabOrphanedInstanceError（带完整 OCID，供调用方记录与清理）。
 
         取消（stop_event 置位）时抛 GrabCancelledError。
         """
@@ -401,8 +475,9 @@ class Grabber:
                     return vnic["public-ip"]
             if self._sleep(PUBLIC_IP_POLL_INTERVAL):
                 raise GrabCancelledError("等公网 IP 时抢机被取消")
-        raise RuntimeError(f"实例已创建但 {PUBLIC_IP_MAX_POLLS * PUBLIC_IP_POLL_INTERVAL // 60} "
-                           f"分钟未取到公网 IP：{instance_id[-4:]}")
+        raise GrabOrphanedInstanceError(
+            f"实例已创建但 {PUBLIC_IP_MAX_POLLS * PUBLIC_IP_POLL_INTERVAL // 60} "
+            f"分钟未取到公网 IP：…{instance_id[-4:]}", instance_id)
 
     def get_instance_state(self, instance_id):
         """查实例生命周期状态（如 RUNNING / TERMINATED），查不到返回 ""。"""
@@ -481,32 +556,75 @@ class Grabber:
         """终止实例并永久删除引导卷（--preserve-boot-volume false），等到 TERMINATED。
 
         注意：引导卷永久删除，不留着扣钱；删除后无法恢复。
+        终止调用失败或等不到 TERMINATED 时抛
+        GrabOrphanedInstanceError（带完整 OCID，供调用方记录与告警）；
+        等不到 TERMINATED 说明终止已下发并等满整个窗口，cleanup_attempted
+        为 True（调用方不应立即再等一个窗口重试）。
         """
-        self.cli.run(
-            ["compute", "instance", "terminate", "--instance-id", instance_id,
-             "--preserve-boot-volume", "false", "--force"])
+        try:
+            self.cli.run(
+                ["compute", "instance", "terminate", "--instance-id", instance_id,
+                 "--preserve-boot-volume", "false", "--force"])
+        except Exception as exc:  # noqa: BLE001 - 终止调用失败也要带 OCID 上报
+            raise GrabOrphanedInstanceError(
+                f"终止实例 …{instance_id[-4:]} 调用失败：{exc}",
+                instance_id) from exc
         for _ in range(TERMINATE_MAX_POLLS):
             if self.get_instance_state(instance_id) in ("TERMINATED", ""):
                 return
             time.sleep(TERMINATE_POLL_INTERVAL)
-        raise RuntimeError(f"终止实例后 {TERMINATE_MAX_POLLS * TERMINATE_POLL_INTERVAL // 60} "
-                           f"分钟未到 TERMINATED 状态：{instance_id[-4:]}")
+        raise GrabOrphanedInstanceError(
+            f"终止实例后 {TERMINATE_MAX_POLLS * TERMINATE_POLL_INTERVAL // 60} "
+            f"分钟未到 TERMINATED 状态：…{instance_id[-4:]}",
+            instance_id, cleanup_attempted=True)
+
+    def _cleanup_orphan(self, instance_id, reason):
+        """实例已建但后续步骤失败时的兜底：尝试终止它，避免留孤儿机。
+
+        终止成功发 orphan_released 事件；终止失败发
+        orphan_cleanup_failed 事件并返回 False（调用方随后抛出的异常
+        里带完整 OCID，供任务记录）。事件消息里只写 OCID 末 4 位。
+        """
+        try:
+            self.terminate_instance(instance_id)
+        except Exception as exc:  # noqa: BLE001 - 清理失败只告警，不掩盖原始异常
+            self._emit("orphan_cleanup_failed",
+                       f"实例 …{instance_id[-4:]}（{reason}）尝试终止失败："
+                       f"{exc}，实例可能仍在 RUNNING，请人工处理"
+                       "（完整 OCID 见抛出的异常记录）。")
+            return False
+        self._emit("orphan_released",
+                   f"实例 …{instance_id[-4:]}（{reason}）已尝试终止。")
+        return True
 
     # ---------------- 主循环 ----------------
 
-    def run(self, max_attempts=None):
+    def run(self, max_attempts=None, max_total_seconds=None):
         """抢机主循环，直到抢到符合要求的实例，返回 GrabResult（含统计）。
 
-        max_attempts: 最多尝试次数（None 表示无限抢，直到抢到或配额不足停下）。
+        max_attempts: 最多尝试次数（None 表示用默认上限
+            RUN_MAX_ATTEMPTS；float("inf") 表示不设次数上限）。
+        max_total_seconds: 总时长上限（秒，None 表示用默认上限
+            RUN_MAX_TOTAL_SECONDS，即 12 小时；float("inf") 表示不设
+            时长上限）。到限即停并记 timeout 事件、抛 RuntimeError。
         达到 max_attempts 仍没抢到时抛 RuntimeError。
+        实例已建但后续步骤（保留 IP 绑定、取公网 IP、CPU 不符释放）
+        失败时，run() 先尝试终止该实例（终止失败发
+        orphan_cleanup_failed 事件告警），随后抛
+        GrabOrphanedInstanceError：消息里只写 OCID 末 4 位，完整
+        OCID 在异常的 .instance_id 上，供调用方写入任务记录。
         配额不足时先按形状核实三项额度（A1 核数+内存 / E2 核数 +
         启动盘硬盘）：三项都有余量视为 OCI 侧同步延迟误报，继续抢
         （连续误报达 QUOTA_TRANSIENT_MAX 次才停）；任一项真用完或
         核实失败时调 on_event("quota") 后抛 QuotaExceededError 停下。
         无论正常返回还是抛异常，结束时都删除启动脚本临时文件（cleanup）。
         """
+        if max_attempts is None:
+            max_attempts = RUN_MAX_ATTEMPTS
+        if max_total_seconds is None:
+            max_total_seconds = RUN_MAX_TOTAL_SECONDS
         try:
-            return self._run_loop(max_attempts)
+            return self._run_loop(max_attempts, max_total_seconds)
         finally:
             self.cleanup()
 
@@ -573,7 +691,7 @@ class Grabber:
                 return False, "；".join(lines) + f"；{limit_name} 已用完"
         return True, "；".join(lines)
 
-    def _run_loop(self, max_attempts):
+    def _run_loop(self, max_attempts, max_total_seconds):
         """run() 的循环体（抽出来以便 run() 用 try/finally 做清理）。"""
         if self.assign_ipv6:
             # IPv6 开时先把子网的 IPv6 补齐（VCN /56 → 子网 /64 →
@@ -582,12 +700,22 @@ class Grabber:
             # 补不齐只记事件、不停抢机（实例照常建，只是可能没 IPv6）。
             self._ensure_ipv6_subnet()
         started = time.monotonic()
+        deadline = (None if max_total_seconds is None else
+                    started + max_total_seconds)
         attempts = 0
         releases = 0
         backoff = BACKOFF_INITIAL
         quota_transient = 0
         while True:
             self._check_cancelled()
+            if deadline is not None and time.monotonic() >= deadline:
+                self._emit(
+                    "timeout",
+                    f"抢机总时长已达上限 {max_total_seconds / 3600:.1f} 小时"
+                    f"（共尝试 {attempts} 次），停止抢机。")
+                raise RuntimeError(
+                    f"抢机总时长已达上限 {max_total_seconds / 3600:.1f} 小时"
+                    f"（共尝试 {attempts} 次），停止抢机")
             if max_attempts is not None and attempts >= max_attempts:
                 raise RuntimeError(
                     f"达到最大尝试次数 {max_attempts}，仍未抢到 {self.shape} 实例")
@@ -626,34 +754,69 @@ class Grabber:
                 self._sleep(wait)
                 continue
             self._emit("launched", f"抢到了！实例 {instance_id[-4:]}")
-            cpu_model = None
-            if self.target_cpus and self.cpu_check_hook is not None:
-                public_ip = self.get_public_ip(instance_id)
-                try:
-                    cpu = self.cpu_check_hook(instance_id, public_ip)
-                    check_error = None
-                except Exception as exc:  # noqa: BLE001 - 检查本身失败不杀抢机
-                    cpu = None
-                    check_error = str(exc)
-                if cpu is None:
-                    # CPU model unknowable: do not release an unverified machine; keep it for now and flag it for manual review. 查不到型号：不释放没验明的机器，暂留并提醒人工核对。
-                    reason = (f"检查出错（{check_error}）" if check_error
-                              else "查不到型号")
-                    self._emit("cpu_check_failed",
-                               f"CPU {reason}，暂留实例，请人工核对。")
-                elif not any(t in cpu for t in self.target_cpus):
-                    self._emit("wrong_cpu",
-                               f"CPU 是 {cpu}（不在 "
-                               f"{'、'.join(self.target_cpus)} 里），"
-                               f"释放实例并永久删除引导卷，继续抢。")
-                    self.terminate_instance(instance_id)
-                    releases += 1
-                    continue
-                cpu_model = cpu
-            if self.assign_ipv6:
-                # CPU 已验明、实例要留：主 VNIC 还没 IPv6 时补一个
-                #（launch 的 --assign-ipv6-ip 正常已分到，补齐只是兜底）。
-                self._ensure_ipv6_instance(instance_id)
+            try:
+                if self.reserved_ip_id or self.reserved_ip_create:
+                    # 保留 IP 绑定必须放在 CPU 检查之前：CPU 检查要调
+                    # get_public_ip() 取 IP 再 SSH，绑完这里取到的就是
+                    # 保留 IP；绑在检查之后，检查会等一个永远不会来的
+                    # 临时 IP（10 分钟后超时）或拿到错的 IP。绑定失败
+                    # 直接抛错（见 _bind_reserved_ip），任务失败，不回落。
+                    self._bind_reserved_ip(instance_id)
+                cpu_model = None
+                if self.target_cpus and self.cpu_check_hook is not None:
+                    public_ip = self.get_public_ip(instance_id)
+                    try:
+                        cpu = self.cpu_check_hook(instance_id, public_ip)
+                        check_error = None
+                    except Exception as exc:  # noqa: BLE001 - 检查本身失败不杀抢机
+                        cpu = None
+                        check_error = str(exc)
+                    if cpu is None:
+                        # CPU model unknowable: do not release an unverified machine; keep it for now and flag it for manual review. 查不到型号：不释放没验明的机器，暂留并提醒人工核对。
+                        reason = (f"检查出错（{check_error}）" if check_error
+                                  else "查不到型号")
+                        self._emit("cpu_check_failed",
+                                   f"CPU {reason}，暂留实例，请人工核对。")
+                    elif not any(t in cpu for t in self.target_cpus):
+                        self._emit("wrong_cpu",
+                                   f"CPU 是 {cpu}（不在 "
+                                   f"{'、'.join(self.target_cpus)} 里），"
+                                   f"释放实例并永久删除引导卷，继续抢。")
+                        try:
+                            self.terminate_instance(instance_id)
+                        except Exception as exc:  # noqa: BLE001 - 释放失败即孤儿机，带 OCID 上报
+                            self._emit(
+                                "terminate_failed",
+                                f"CPU 不符的实例 …{instance_id[-4:]} "
+                                f"终止失败：{exc}，实例可能仍在 RUNNING，"
+                                "请人工处理（完整 OCID 见异常记录）。")
+                            raise GrabOrphanedInstanceError(
+                                f"CPU 不符的实例 …{instance_id[-4:]} "
+                                f"终止失败，实例可能仍在 RUNNING：{exc}",
+                                instance_id,
+                                cleanup_attempted=True) from exc
+                        releases += 1
+                        continue
+                    cpu_model = cpu
+                if self.assign_ipv6:
+                    # CPU 已验明、实例要留：主 VNIC 还没 IPv6 时补一个
+                    #（launch 的 --assign-ipv6-ip 正常已分到，补齐只是兜底）。
+                    self._ensure_ipv6_instance(instance_id)
+            except GrabCancelledError:
+                raise
+            except GrabOrphanedInstanceError as exc:
+                # The instance was already created; try to terminate it
+                # before giving up, unless a terminate was already
+                # attempted for it. 实例已建：先尝试终止再放弃；
+                # 已尝试过终止的不再重试（避免再等一个窗口）。
+                if not exc.cleanup_attempted:
+                    self._cleanup_orphan(instance_id, "后续步骤失败")
+                raise
+            except Exception as exc:  # noqa: BLE001 - 后续步骤失败先清孤儿机再上报
+                self._cleanup_orphan(instance_id, "后续步骤失败")
+                raise GrabOrphanedInstanceError(
+                    f"实例 …{instance_id[-4:]} 已创建但后续步骤失败：{exc}",
+                    instance_id, cleanup_attempted=True) from exc
             elapsed = time.monotonic() - started
             done = (f"抢机完成：实例 {instance_id[-4:]}，共尝试 {attempts} 次，"
                     f"累计释放 {releases} 台 CPU 不符，总耗时 {elapsed:.0f} 秒。")

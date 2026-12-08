@@ -23,18 +23,57 @@
 
 from concurrent.futures import ThreadPoolExecutor
 import ipaddress
+import json
+import logging
 import time
+
+logger = logging.getLogger(__name__)
 
 # ================= 配置区（改这里） =================
 # Default display name when change_public_ip() creates a reserved IP. change_public_ip() 创建保留 IP 时的默认显示名。
 DEFAULT_CHANGED_IP_NAME = "changed-ip"
 # lifetime when creating a reserved IP: RESERVED (a reserved IP survives instance termination); EPHEMERAL is an ephemeral IP that is released with the instance — do not use it for IP changes. 创建保留 IP 时的 lifetime：RESERVED（保留 IP，实例释放后仍保留）；EPHEMERAL 是临时 IP，随实例释放而释放，换 IP 场景不要用。
 RESERVED_LIFETIME = "RESERVED"
+EPHEMERAL_LIFETIME = "EPHEMERAL"
+# change_public_ip() 里 create / unassign / delete / assign 单步失败时
+# 的重试次数与退避基数（秒）：OCI 瞬时失败常见，重试后仍失败即报错，
+# 不无限重试。旧 IP 只在新 IP 绑成功后才删对象（保留 IP 先解绑回池，
+# 绑失败可绑回去），重试耗尽仍失败时报错里写明旧 IP 状态。
+CHANGE_IP_STEP_RETRIES = 3
+CHANGE_IP_STEP_RETRY_DELAY_SECONDS = 0.3
 # wait_for_public_ip() waits for a just-launched instance to get a public IP: the VNIC may have no IP yet right after creation, so check every 3s for up to 60s (waiting only 9s after a grab often missed the IP, and the notice would say "获取中" and never be re-sent). wait_for_public_ip() 等刚开出的实例分配公网 IP：VNIC 刚建好时可能还没 IP，3 秒查一次、最多等 60 秒（实测：抢机后只等 9 秒经常拿不到 IP，通知里写“获取中”后就再也不补发）。
 BOOT_IP_WAIT_TIMEOUT_SECONDS = 60
 BOOT_IP_WAIT_INTERVAL_SECONDS = 5
 # ensure_ipv6_for_subnet() 在 VCN 没有 Internet Gateway 时新建一个所用的显示名。Display name for the Internet Gateway created by ensure_ipv6_for_subnet() when the VCN has none.
 IPV6_INTERNET_GATEWAY_NAME = "igw-ipv6"
+# ensure_ipv6_for_instance() 等主 VNIC 挂上的超时与轮询间隔：实例刚建好
+# 时主 VNIC 可能还没挂上（ddtest3 实测：创建后 2 秒去查就报“没有主
+# VNIC”然后放弃，实例最后一直没拿到 IPv6）。IPv6 不能跑在 IPv4 前面、
+# 不能比网卡先到：先等网卡，每 5 秒查一次、最多等 60 秒，等不到再报
+# 错。IPv6 is slower than the VNIC: wait for the primary VNIC to appear
+# (poll every 5s, up to 60s) instead of failing on the first check.
+IPV6_VNIC_WAIT_TIMEOUT_SECONDS = 60
+IPV6_VNIC_WAIT_INTERVAL_SECONDS = 5
+# 创建实例时“公网 IP”三选一（网页创建页与机器人开机表单共用，见
+# oci/grabber.py 与 web/routes/create.py）：ephemeral = 自动分配临
+# 时 IP（默认，现有行为）；reserved_existing = 用一个已有的保留 IP；
+# reserved_new = 新建一个保留 IP 并使用。后两种建机时不分配临时 IP
+# （launch 传 --assign-public-ip false），实例 RUNNING 后立即把保留
+# IP 绑到主 VNIC 的主内网 IP 上（见 bind_reserved_ip）。
+PUBLIC_IP_MODE_EPHEMERAL = "ephemeral"
+PUBLIC_IP_MODE_RESERVED_EXISTING = "reserved_existing"
+PUBLIC_IP_MODE_RESERVED_NEW = "reserved_new"
+PUBLIC_IP_MODES = (PUBLIC_IP_MODE_EPHEMERAL,
+                   PUBLIC_IP_MODE_RESERVED_EXISTING,
+                   PUBLIC_IP_MODE_RESERVED_NEW)
+# bind_reserved_ip() 等主 VNIC 与主内网 IP 出现的最长等待（秒）与轮询
+# 间隔（秒）：与 IPv6 的等网卡逻辑同款（实例刚建好时主 VNIC 可能还没
+# 挂上，第一下查不到不能直接报错，要轮询等）。
+RESERVED_IP_VNIC_WAIT_TIMEOUT_SECONDS = 60
+RESERVED_IP_VNIC_WAIT_INTERVAL_SECONDS = 5
+# bind_reserved_ip() 新建保留 IP 时的默认显示名（调用方没传时用；
+# Grabber 传实例名 + "-ip"，见 oci/grabber.py）。
+NEW_RESERVED_IP_DISPLAY_NAME = "mbot-reserved-ip"
 # =====================================================
 
 
@@ -251,14 +290,29 @@ def list_public_ips(cli, compartment_id, availability_domain=None):
         "lifetime": ip.get("lifetime"),
         "lifecycle-state": ip.get("lifecycle-state"),
         "assigned-entity": ip.get("assigned-entity-id"),
+        "display-name": ip.get("display-name"),
     } for ip in ips]
+
+
+def list_unbound_reserved_ips(cli, compartment_id):
+    """列该区域/账号下未绑定的保留 IP（创建页“使用已有保留 IP”下拉用）。
+
+    REGION 作用域（不传 availability_domain）只返回保留 IP；再筛
+    lifetime=RESERVED 且未分配（assigned-entity 为空）。返回每项含
+    id、ip-address、display-name。临时 IP 是可用区级的，不会出现在
+    REGION 结果里，不用再过滤 lifetime。
+    """
+    return [ip for ip in list_public_ips(cli, compartment_id)
+            if ip.get("lifetime") == RESERVED_LIFETIME
+            and not ip.get("assigned-entity")]
 
 
 def create_reserved_ip(cli, compartment_id, display_name):
     """创建保留公网 IP（oci network public-ip create --lifetime RESERVED）。
 
     返回 (新 IP 的 OCID, IP 地址) 二元组。
-    注意：保留 IP 是计费资源（免费额度外），不用了要及时删除。
+    注意：保留 IP 每租户有 2 个免费额度（绑在运行中的实例上免费）；
+    超出额度或长期不绑实例的才收费，不用了及时删除。
     """
     result = cli.run(["network", "public-ip", "create",
                       "--compartment-id", compartment_id,
@@ -272,13 +326,125 @@ def assign_public_ip(cli, public_ip_id, private_ip_id):
     """把保留 IP 绑到指定内网 IP 上（oci network public-ip update）。
 
     注意：该内网 IP 上不能已有公网 IP，否则 OCI 报 409 Conflict；
-    换 IP 时必须先删旧的（见 change_public_ip）。
+    换 IP 时须先把旧 IP 解绑/删除（见 change_public_ip：保留 IP
+    先解绑回池、绑上新 IP 后再删旧对象；临时 IP 只能先删）。
     返回更新后的公网 IP 详情字典。
     """
     result = cli.run(["network", "public-ip", "update",
                       "--public-ip-id", public_ip_id,
                       "--private-ip-id", private_ip_id])
     return _data(result)
+
+
+def unassign_public_ip(cli, public_ip_id):
+    """把一个保留 IP 从它当前绑定的内网 IP 上解绑（不删除对象）。
+
+    OCI CLI 的正式解绑写法（见 OCI CLI 文档 network public-ip
+    update）：--private-ip-id 传空字符串即解绑，解绑后该保留 IP
+    回到池里（lifecycle-state 变 AVAILABLE），之后可重新绑定或
+    删除；临时 IP 不能解绑（只能删除，见 change_public_ip）。
+    返回更新后的公网 IP 详情字典。
+    """
+    result = cli.run(["network", "public-ip", "update",
+                      "--public-ip-id", public_ip_id,
+                      "--private-ip-id", ""])
+    return _data(result)
+
+
+def bind_reserved_ip(cli, compartment_id, instance_id, reserved_ip_id=None,
+                     display_name=None):
+    """把一个保留 IP 绑到实例主 VNIC 的主内网 IP 上（创建时选保留 IP 用）。
+
+    调用方（oci/grabber.py）建机时传 --assign-public-ip false，实例
+    RUNNING 后立即调本函数；IPv6 分配不受影响（另走 ensure_ipv6）。
+
+    reserved_ip_id 传了：用已有的保留 IP。先核实它存在且未绑定：
+    不存在/已删时抛 ValueError（请重新选择）；已被别的实例占用时也
+    抛 ValueError（竞态：用户选完后被别人先绑走了，绝不静默回落到
+    临时 IP）。已绑到本实例主内网 IP 时视为成功（幂等：同一轮抢机
+    因响应丢失复用了同名实例时，重复绑定不再报错）。
+    reserved_ip_id 不传：新建一个保留 IP 再绑（display_name 不传时
+    用配置区默认值）；新建后绑定失败时顺手删掉刚建的 IP，不留孤儿
+    保留 IP（用户自己选的已有 IP 绝不删）。
+
+    主 VNIC 不是创建瞬间就挂上的：先轮询等主 VNIC 与主内网 IP 出现
+    （默认最多 60 秒、每 5 秒查一次，与 IPv6 的等网卡逻辑同款），
+    等不到抛 RuntimeError。绑定失败（OCI 报错，如 409）抛
+    ValueError，文案写明原因，调用方据此让任务直接失败。
+    返回绑上的保留 IP 地址字符串。
+    """
+    created_here = False
+    if reserved_ip_id is None:
+        reserved_ip_id, address = create_reserved_ip(
+            cli, compartment_id,
+            display_name or NEW_RESERVED_IP_DISPLAY_NAME)
+        if not reserved_ip_id:
+            raise RuntimeError("新建保留 IP 后未返回 OCID")
+        created_here = True
+    else:
+        known = {ip.get("id"): ip for ip in
+                 list_public_ips(cli, compartment_id)}
+        target = known.get(reserved_ip_id)
+        if target is None:
+            raise ValueError(
+                f"保留 IP {reserved_ip_id} 不存在或已被删除，"
+                "请重新选择一个未绑定的保留 IP")
+        address = target.get("ip-address")
+        if target.get("lifetime") != RESERVED_LIFETIME:
+            raise ValueError(
+                f"保留 IP {address or reserved_ip_id} 不是保留 IP"
+                "（lifetime 不是 RESERVED），请重新选择")
+    try:
+        deadline = (time.monotonic()
+                    + RESERVED_IP_VNIC_WAIT_TIMEOUT_SECONDS)
+        primary_vnic = None
+        primary_private = None
+        while True:
+            try:
+                primary_vnic = get_primary_vnic(
+                    cli, instance_id, compartment_id=compartment_id)
+                primary_private = get_primary_private_ip(
+                    cli, primary_vnic["id"])
+                break
+            except ValueError:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(
+                        f"实例 {instance_id} 在 "
+                        f"{RESERVED_IP_VNIC_WAIT_TIMEOUT_SECONDS} 秒内"
+                        "一直没有主 VNIC / 主内网 IP，"
+                        "无法绑定保留 IP")
+                time.sleep(RESERVED_IP_VNIC_WAIT_INTERVAL_SECONDS)
+        if not created_here and address is not None:
+            # 已绑到本实例时直接成功（幂等）；绑到别处时明确报错。
+            # 新建的 IP 不可能已被绑定，跳过这次查询。
+            bound = next(
+                (ip for ip in list_public_ips(cli, compartment_id)
+                 if ip.get("id") == reserved_ip_id), None)
+            if bound is not None and bound.get("assigned-entity"):
+                if bound["assigned-entity"] == primary_private["id"]:
+                    return address
+                raise ValueError(
+                    f"保留 IP {address} 已被绑定到其他实例，"
+                    "请重新选择一个未绑定的保留 IP")
+        try:
+            updated = assign_public_ip(cli, reserved_ip_id,
+                                       primary_private["id"])
+        except Exception as exc:
+            raise ValueError(
+                f"保留 IP {address or reserved_ip_id} 绑定失败：{exc}"
+                "（可能刚被别人占用，请重新选择）") from exc
+        bound_address = (updated or {}).get("ip-address") or address
+        if not bound_address:
+            raise ValueError(
+                f"保留 IP {reserved_ip_id} 绑定后未返回地址")
+        return bound_address
+    except Exception:
+        if created_here:
+            try:
+                delete_public_ip(cli, reserved_ip_id)
+            except Exception:  # noqa: BLE001 - 清理失败不掩盖原错
+                pass
+        raise
 
 
 def delete_public_ip(cli, public_ip_id):
@@ -312,6 +478,26 @@ def get_primary_private_ip(cli, vnic_id):
 def list_ipv6_for_vnic(cli, vnic_id):
     """查某 VNIC 上的 IPv6 列表（SDK 直调）。"""
     return cli.sdk_list_ipv6s(vnic_id) or []
+
+
+def get_instance_ipv6(cli, instance_id, compartment_id=None):
+    """读实例主 VNIC 上已分配的 IPv6 地址（只读，不分配）。
+
+    延时开启 IPv6 时用：DD 完成后拿它当预期地址，核对客机里出现的
+    global IPv6 与它一致。主 VNIC 还没挂上、或 VNIC 上没有 IPv6 时
+    返回 None（调用方按“预期地址未知”处理，只核对任一 global 地址，
+    不静默当作已对上）。
+    """
+    try:
+        primary = get_primary_vnic(cli, instance_id,
+                                   compartment_id=compartment_id)
+        for item in list_ipv6_for_vnic(cli, primary.get("id")):
+            address = (item or {}).get("ip-address")
+            if address:
+                return address
+    except Exception:  # noqa: BLE001 - 读不到按无地址处理
+        return None
+    return None
 
 
 def create_ipv6(cli, vnic_id, ip_address=None, region=None):
@@ -380,9 +566,30 @@ def _has_ipv6_default_route(route_rules):
     return False
 
 
+# 子网安全列表的 IPv6 出方向放行规则：只做 egress ::/0（出方向），不做
+# ingress（面板 SSH 全走 IPv4，加 IPv6 SSH 入方向会扩大暴露面、无用例）。
+# 2026-12-08 IPv6 新策略第 4 层：没有这条规则，实例的 IPv6 地址即使拿
+# 到了也出不去（ping6 不通）；见 ensure_ipv6_for_subnet。
+_IPV6_EGRESS_RULE = {
+    "destination": "::/0",
+    "destination-type": "CIDR_BLOCK",
+    "protocol": "all",
+    "is-stateless": False,
+}
+
+
+def _has_ipv6_egress_rule(egress_rules):
+    """安全列表的 egress 规则里是否已有 destination ::/0 + protocol all。"""
+    for rule in egress_rules or []:
+        if ((rule.get("destination") == "::/0")
+                and (rule.get("protocol") in ("all", "0", 0))):
+            return True
+    return False
+
+
 def ensure_ipv6_for_subnet(cli, subnet_id, compartment_id=None,
                            region=None):
-    """补齐子网的 IPv6 支持（VCN /56 → 子网 /64 → 路由表 ::/0）。
+    """补齐子网的 IPv6 支持（VCN /56 → 子网 /64 → 路由表 ::/0 → 安全列表 egress ::/0）。
 
     创建表单的 IPv6 开关只在 launch 时加 --assign-ipv6-ip true，
     子网本身不支持 IPv6 时等于摆设；本函数在开机前把缺的层补齐，
@@ -393,13 +600,18 @@ def ensure_ipv6_for_subnet(cli, subnet_id, compartment_id=None,
          占用的 /64 设上；
       3. 子网所挂路由表无 ::/0 规则 → 找该 VCN 的 Internet Gateway
          （没有则新建一个），追加一条经 IGW 到 ::/0 的路由规则，
-         原有规则原样保留。
+         原有规则原样保留；
+      4. 子网的每个安全列表无 egress ::/0（protocol all）规则 →
+         追加一条，入方向规则原样保留。只做 egress，不做 ingress
+         （面板 SSH 全走 IPv4，加 IPv6 SSH 入方向会扩大暴露面、无
+         用例）；NSG 不处理（M_Bot 建机不挂 NSG）。子网未关联安全
+         列表时记 note 跳过（可能走 NSG，人工检查）。
 
     返回报告 dict：
     {ok, subnet_id, vcn_id, ipv6_cidr_block（子网的 /64）,
      vcn_ipv6_cidr_block（VCN 的 /56）, changed（改了哪几层：
-     "vcn-ipv6" / "subnet-ipv6" / "route-ipv6" / "internet-gateway"）,
-     notes（中文说明）, error（成功为 None）}。
+     "vcn-ipv6" / "subnet-ipv6" / "route-ipv6" / "internet-gateway" /
+     "security-list-ipv6"）, notes（中文说明）, error（成功为 None）}。
     中途失败时 ok=False，changed / notes 保留已完成的部分，
     error 说明卡在哪一层；调用方不要因此抛未分类异常。
     """
@@ -503,6 +715,42 @@ def ensure_ipv6_for_subnet(cli, subnet_id, compartment_id=None,
             report["changed"].append("route-ipv6")
             report["notes"].append(
                 "路由表已追加 ::/0 默认路由（经 Internet Gateway）")
+
+        # 第 4 层：安全列表 egress ::/0。Layer 4: security-list egress ::/0.
+        # 没有这条规则，实例的 IPv6 地址即使拿到了也出不去（ping6 不通）。
+        # 每个安全列表单独处理：已有规则跳过，没有才追加并写后复核。
+        sl_ids = list(subnet.get("security-list-ids") or [])
+        if not sl_ids:
+            report["notes"].append(
+                "子网未关联安全列表，跳过 IPv6 出方向规则检查"
+                "（可能走 NSG，请人工检查）")
+        for sl_id in sl_ids:
+            sl = _data(cli.run([
+                "network", "security-list", "get",
+                "--security-list-id", sl_id])) or {}
+            egress = list(sl.get("egress-security-rules") or [])
+            if _has_ipv6_egress_rule(egress):
+                report["notes"].append(
+                    f"安全列表 {sl_id} 已有 IPv6 出方向规则，跳过")
+                continue
+            desired = egress + [dict(_IPV6_EGRESS_RULE)]
+            cli.run([
+                "network", "security-list", "update",
+                "--security-list-id", sl_id,
+                "--egress-security-rules", json.dumps(desired),
+                "--force"])
+            verify = _data(cli.run([
+                "network", "security-list", "get",
+                "--security-list-id", sl_id])) or {}
+            if not _has_ipv6_egress_rule(
+                    verify.get("egress-security-rules") or []):
+                report["error"] = (
+                    f"安全列表 {sl_id} 更新后复核失败："
+                    "IPv6 出方向规则未生效")
+                return report
+            report["changed"].append("security-list-ipv6")
+            report["notes"].append(
+                f"安全列表 {sl_id} 已追加 IPv6 出方向规则（::/0）")
         report["ok"] = True
         return report
     except Exception as exc:  # noqa: BLE001 - 失败进报告，不抛给调用方
@@ -511,24 +759,43 @@ def ensure_ipv6_for_subnet(cli, subnet_id, compartment_id=None,
 
 
 def ensure_ipv6_for_instance(cli, instance_id, compartment_id=None,
-                             region=None):
+                             region=None, timeout_seconds=None,
+                             interval_seconds=None):
     """给实例主 VNIC 分配 IPv6（已有则直接返回，不重复分配）。
 
     第 4 层：查主 VNIC 上已有的 IPv6，有就返回现有的；没有则
     create_ipv6 分一个。返回报告 dict：
     {ok, instance_id, vnic_id, ipv6_address, created（是否新建）,
      error（成功为 None）}。失败时 ok=False 并给出中文错误。
+
+    主 VNIC 不是创建瞬间就挂上的：实例刚建好时查 VNIC 列表可能还
+    是空的（ddtest3 实测创建后 2 秒就报“没有主 VNIC”然后放弃，
+    实例最后一直没拿到 IPv6）。所以先轮询等主 VNIC 出现（默认
+    最多 60 秒、每 5 秒查一次），等不到才报错；IPv6 不能跑在网
+    卡前面。
     """
+    timeout = (IPV6_VNIC_WAIT_TIMEOUT_SECONDS if timeout_seconds is None
+               else timeout_seconds)
+    interval = (IPV6_VNIC_WAIT_INTERVAL_SECONDS if interval_seconds is None
+                else interval_seconds)
     report = {"ok": False, "instance_id": instance_id, "vnic_id": None,
               "ipv6_address": None, "created": False, "error": None}
     try:
-        vnics = cli.sdk_list_vnics(instance_id,
-                                   compartment_id=compartment_id,
-                                   region=region) or []
-        primary = next((v for v in vnics if v.get("is-primary")), None)
-        if primary is None:
-            report["error"] = f"实例 {instance_id} 没有主 VNIC"
-            return report
+        primary = None
+        deadline = time.monotonic() + timeout
+        while True:
+            vnics = cli.sdk_list_vnics(instance_id,
+                                       compartment_id=compartment_id,
+                                       region=region) or []
+            primary = next((v for v in vnics if v.get("is-primary")), None)
+            if primary is not None:
+                break
+            if time.monotonic() >= deadline:
+                report["error"] = (
+                    f"实例 {instance_id} 在 {timeout} 秒内一直没有主 VNIC，"
+                    f"无法分配 IPv6")
+                return report
+            time.sleep(interval)
         vnic_id = primary.get("id")
         report["vnic_id"] = vnic_id
         existing = cli.sdk_list_ipv6s(vnic_id, region=region) or []
@@ -677,15 +944,12 @@ def ip_matches_prefix(ip, prefix):
     return addr.packed[:len(octets)] == bytes(octets)
 
 
-def _delete_bound_public_ip(cli, compartment_id, private_ip_id, ad):
-    """删掉已绑到指定内网 IP 的公网 IP（保留 IP 与临时 IP 都查）。
+def _find_bound_public_ip(cli, compartment_id, private_ip_id, ad):
+    """查当前绑到指定内网 IP 的公网 IP（保留 IP 与临时 IP 都查）。
 
-    REGION 作用域列保留 IP、AD 作用域列临时 IP；assigned-entity 等于
-    private_ip_id 的删掉（正常情况下至多一个）。找不到时什么都不做。
-    返回删掉的数量。供 change_public_ip 每轮换 IP 前调用：首轮删旧 IP，
-    后面几轮删上一轮刚绑的保留 IP，全程只保留一个保留 IP。
+    REGION 作用域列保留 IP、AD 作用域列临时 IP；正常情况下至多
+    一个。找不到时返回 None。供 change_public_ip 每轮换 IP 前调用。
     """
-    deleted = 0
     scopes = [None]  # REGION 作用域：保留 IP。REGION scope: reserved IPs.
     if ad:
         scopes.append(ad)  # AD 作用域：临时 IP。AD scope: ephemeral IPs.
@@ -693,26 +957,68 @@ def _delete_bound_public_ip(cli, compartment_id, private_ip_id, ad):
         for pub in list_public_ips(cli, compartment_id,
                                    availability_domain=scope):
             if pub.get("assigned-entity") == private_ip_id:
-                delete_public_ip(cli, pub["id"])
-                deleted += 1
-    return deleted
+                return pub
+    return None
+
+
+def _call_with_retries(fn, what, attempts=CHANGE_IP_STEP_RETRIES):
+    """调一次 OCI 写操作，失败时有限重试（指数退避）。
+
+    attempts 次都失败时抛最后一次异常（调用方按步骤决定是回滚
+    还是直接报错）。重试间隔很小，单元测试的假客户端不受影响。
+    """
+    last_exc = None
+    for attempt in range(1, attempts + 1):
+        try:
+            return fn()
+        except Exception as exc:  # noqa: BLE001 - 任何失败都重试
+            last_exc = exc
+            if attempt < attempts:
+                time.sleep(CHANGE_IP_STEP_RETRY_DELAY_SECONDS * attempt)
+    raise last_exc
+
+
+def _delete_public_ip_best_effort(cli, public_ip_id):
+    """尽力删一个公网 IP 对象：失败只记 warning，不抛异常。
+
+    供换 IP 失败路径的清理用（新 IP 建出来后旧 IP 解绑/删除失败，
+    实例仍在旧 IP 上，新 IP 留着只会占保留 IP 额度）。
+    """
+    try:
+        delete_public_ip(cli, public_ip_id)
+    except Exception as exc:  # noqa: BLE001 - 清理失败不掩盖主错误
+        logger.warning("换 IP 清理：删除多余的保留 IP %s 失败（%s），"
+                       "请手动删除（否则占 1 个保留 IP 额度）",
+                       public_ip_id, exc)
 
 
 def change_public_ip(cli, compartment_id, instance_id,
                      display_name=DEFAULT_CHANGED_IP_NAME,
-                     prefix=None, max_retries=10):
+                     prefix=None, max_retries=10,
+                     on_old_ip_record=None):
     """换 IP 的完整流程（“换 IP”功能），可选按目标网段重试撞段。
 
-    步骤：
+    先建后删（P0-8）：每轮先建新保留 IP 并绑成功，再删旧 IP 对象；
+    建/绑失败时旧 IP 保留、明确报错。
       1. 查实例主 VNIC 及其主内网 IP；
-      2. 每轮先删当前已绑的公网 IP（REGION 作用域的保留 IP 与 AD 作用域
-         的临时 IP 都查；实测 2026-11-23：OCI 拒绝给已绑公网 IP 的内网
-         IP 再绑一个新 IP，报 409 Conflict，必须先删旧的）；
-      3. 创建一个新的保留公网 IP；
-      4. 把新 IP 绑到该内网 IP 上；
-      5. 新 IP 命中 prefix 即停；不命中且未用完 max_retries 时回到
-         第 2 步再换一轮（上一轮刚绑的保留 IP 会在下一轮开头删掉，
-         全程同时只存在一个保留 IP，不堆积）。
+      2. 查当前已绑的公网 IP（保留 IP 与临时 IP 都查）；
+      3. 创建一个新的保留公网 IP（有限重试；建失败时旧 IP 完全
+         未动，直接报错——旧流程先删旧 IP 再建，建失败即失联）；
+      4. 删旧 IP 之前，先把旧 IP 的 OCID/地址交给 on_old_ip_record
+         回调（调用方写入持久任务记录；回调抛错即中止，绝不在没
+         记下来时删 IP；不传回调时跳过记录）；
+      5. 解绑旧 IP：
+         - 旧 IP 是保留 IP：用 update --private-ip-id "" 解绑（对
+           象回池，不删），绑上新 IP 成功后再删旧对象；绑新 IP 失
+           败时把旧 IP 重新绑回去（回滚），回滚也失败时报错里写明
+           两个 IP 的 OCID（都还在池里未绑定，可手动绑回）；
+         - 旧 IP 是临时 IP：OCI 不提供解绑，只能先删除再绑新 IP；
+           绑失败时旧 IP 已无法找回，报错里写明旧 IP 的地址与
+           OCID，并留下已创建的新保留 IP 供手动绑定；
+      6. 把新 IP 绑到该内网 IP 上（有限重试）；
+      7. 新 IP 命中 prefix 即停；不命中且未用完 max_retries 时再
+         换一轮（上一轮刚绑的保留 IP 会在下一轮按第 5 步解绑后删掉，
+         全程同时只存在一个已绑 IP，不堆积）。
 
     参数：
       prefix：目标网段，可空；空表示不过滤、只换一次。支持 CIDR
@@ -720,15 +1026,22 @@ def change_public_ip(cli, compartment_id, instance_id,
         "129.150"）；格式非法抛 ValueError。
       max_retries：总尝试次数，默认 10，须为 1–50 的整数，超范围
         抛 ValueError。
+      on_old_ip_record：可选回调，每轮删旧 IP 前调一次，参数是
+        {"instance_id", "public_ip_id", "ip_address", "lifetime"}；
+        调用方在里面把旧 IP 写进持久任务记录。
 
-    返回 dict：{"new_ip", "attempts", "matched", "tried_ips"}。
+    返回 dict：{"new_ip", "attempts", "matched", "tried_ips",
+    "old_ip", "old_ip_id", "old_ip_released",
+    "old_ip_released_note"}。
     prefix 为空时只换一次（attempts=1，matched=True，保持旧行为）。
     撞段耗尽 max_retries 仍未命中时不抛错：返回最后一次的新 IP，
-    matched=False，attempts=max_retries。
+    matched=False，attempts=max_retries；old_ip_released 只在原始
+    旧 IP 的对象确实已被删掉时才为 True（没删掉时为 False，调用方
+    据此决定是否向用户标注“旧 IP 已释放”）。
 
     注意：
-      - 换 IP 后旧 IP 立即释放，无法找回；指向旧 IP 的 DNS 记录
-        （A 记录、反代、客户端配置等）必须同步更新，否则服务不可达。
+      - 换 IP 后指向旧 IP 的 DNS 记录（A 记录、反代、客户端配置等）
+        必须同步更新，否则服务不可达。
       - 每次换 IP 都会短暂断网（所有基于旧 IP 的连接都会断开）；
         撞段重试多次会断多次。
       - 保留 IP 本身是计费资源；若之后不再需要，应及时删除。
@@ -759,23 +1072,141 @@ def change_public_ip(cli, compartment_id, instance_id,
 
     inst = cli.sdk_get_instance(instance_id) or {}
     ad = inst.get("availability-domain")
+    private_ip_id = primary_private["id"]
+
+    # 原始旧 IP（第 1 轮绑定的那个）：第 1 轮直接复用这次查询结果，
+    # 避免重复列 IP；old_ip_released 只在它的对象确实被删掉后才置 True。
+    original_old = _find_bound_public_ip(cli, compartment_id,
+                                         private_ip_id, ad)
+    original_old_id = (original_old or {}).get("id")
+    original_old_ip = (original_old or {}).get("ip-address")
+    old_ip_released = False
+    old_ip_released_note = ""
 
     tried_ips = []
     new_ip_address = None
     matched = False
     attempts = 0
     for _ in range(max_retries):
-        # 每轮先删当前已绑的 IP：首轮是旧临时/保留 IP，后面几轮是
-        # 上一轮刚绑的保留 IP（循环中任何时刻只保留一个保留 IP）。
-        _delete_bound_public_ip(cli, compartment_id,
-                                primary_private["id"], ad)
-        new_ip_id, new_ip_address = create_reserved_ip(
-            cli, compartment_id, display_name)
-        assign_public_ip(cli, new_ip_id, primary_private["id"])
+        bound = (original_old if attempts == 0 else
+                 _find_bound_public_ip(cli, compartment_id,
+                                       private_ip_id, ad))
+        # 第 3 步：先建新保留 IP（有限重试）。建失败时旧 IP 完全未动。
+        try:
+            new_ip_id, new_ip_address = _call_with_retries(
+                lambda: create_reserved_ip(cli, compartment_id,
+                                           display_name),
+                "创建新保留 IP")
+        except Exception as exc:  # noqa: BLE001 - 任何失败都按建失败处理
+            raise RuntimeError(
+                f"换 IP 失败：创建新保留 IP 多次重试后仍失败（{exc}）；"
+                f"旧 IP {bound.get('ip-address') if bound else '无'}未动，"
+                "实例仍可通过旧 IP 访问") from exc
+        if not new_ip_id or not new_ip_address:
+            raise RuntimeError(
+                "换 IP 失败：创建新保留 IP 后未返回 OCID/地址；"
+                f"旧 IP {bound.get('ip-address') if bound else '无'}未动，"
+                "实例仍可通过旧 IP 访问")
+        # 第 4 步：删旧 IP 之前，先把旧 IP 的 OCID/地址记下来。
+        if bound:
+            record = {"instance_id": instance_id,
+                      "public_ip_id": bound.get("id"),
+                      "ip_address": bound.get("ip-address"),
+                      "lifetime": bound.get("lifetime")}
+            if on_old_ip_record is not None:
+                on_old_ip_record(record)
+        # 第 5 步：解绑旧 IP。
+        old_unassigned_only = False  # 旧保留 IP 是否只解绑、对象还在
+        if bound:
+            if bound.get("lifetime") == RESERVED_LIFETIME:
+                try:
+                    _call_with_retries(
+                        lambda: unassign_public_ip(cli, bound["id"]),
+                        "解绑旧保留 IP")
+                except Exception as exc:  # noqa: BLE001 - 解绑失败即中止
+                    _delete_public_ip_best_effort(cli, new_ip_id)
+                    raise RuntimeError(
+                        f"换 IP 失败：解绑旧保留 IP "
+                        f"{bound.get('ip-address')} 多次重试后仍失败"
+                        f"（{exc}）；旧 IP 仍绑定，实例未断网；刚创建的新"
+                        f"保留 IP {new_ip_address} 已尽力删除") from exc
+                old_unassigned_only = True
+            else:
+                try:
+                    _call_with_retries(
+                        lambda: delete_public_ip(cli, bound["id"]),
+                        "删除旧临时 IP")
+                except Exception as exc:  # noqa: BLE001 - 删除失败即中止
+                    _delete_public_ip_best_effort(cli, new_ip_id)
+                    raise RuntimeError(
+                        f"换 IP 失败：删除旧临时 IP "
+                        f"{bound.get('ip-address')} 多次重试后仍失败"
+                        f"（{exc}）；旧 IP 仍绑定，实例未断网；刚创建的新"
+                        f"保留 IP {new_ip_address} 已尽力删除") from exc
+                if bound.get("id") == original_old_id:
+                    old_ip_released = True
+        # 第 6 步：绑新 IP（有限重试）。
+        try:
+            _call_with_retries(
+                lambda: assign_public_ip(cli, new_ip_id, private_ip_id),
+                "绑定新保留 IP")
+        except Exception as exc:  # noqa: BLE001 - 绑失败按旧 IP 类型回滚/报错
+            if old_unassigned_only:
+                # 旧保留 IP 对象还在池里：尽力绑回去（回滚）。
+                rollback_error = None
+                try:
+                    _call_with_retries(
+                        lambda: assign_public_ip(cli, bound["id"],
+                                                 private_ip_id),
+                        "回滚：重新绑定旧保留 IP")
+                except Exception as rollback_exc:  # noqa: BLE001 - 回滚失败另报
+                    rollback_error = rollback_exc
+                if rollback_error is None:
+                    _delete_public_ip_best_effort(cli, new_ip_id)
+                    raise RuntimeError(
+                        f"换 IP 失败：绑定新 IP {new_ip_address} 多次重试"
+                        f"后仍失败（{exc}）；已把旧 IP "
+                        f"{bound.get('ip-address')} 重新绑回，实例仍可"
+                        "通过旧 IP 访问；新保留 IP 已尽力删除") from exc
+                raise RuntimeError(
+                    f"换 IP 失败：绑定新 IP {new_ip_address} 失败（{exc}），"
+                    f"且回滚旧 IP {bound.get('ip-address')} 也失败"
+                    f"（{rollback_error}）；旧保留 IP {bound.get('id')} 与"
+                    f"新保留 IP {new_ip_id} 都还在池里未绑定，请手动把"
+                    "其中一个绑回该实例") from exc
+            # 临时旧 IP 已删：无法回滚，明确报错，并留下新 IP 供手动绑定。
+            raise RuntimeError(
+                f"换 IP 失败：绑定新 IP {new_ip_address} 多次重试后仍失败"
+                f"（{exc}）；旧 IP "
+                f"{bound.get('ip-address') if bound else '无'} 已释放无法"
+                f"找回（旧 IP OCID：{bound.get('id') if bound else '无'}）；"
+                f"新保留 IP {new_ip_id}（{new_ip_address}）已创建但未绑定，"
+                "请手动绑到该实例的主内网 IP 上") from exc
+        # 第 5 步收尾：新 IP 已绑上，旧保留 IP 对象现在可以删了。
+        if old_unassigned_only:
+            try:
+                _call_with_retries(
+                    lambda: delete_public_ip(cli, bound["id"]),
+                    "删除已解绑的旧保留 IP")
+            except Exception as exc:  # noqa: BLE001 - 删旧对象失败只告警
+                logger.warning(
+                    "换 IP：新 IP %s 已绑上，但删除已解绑的旧保留 IP %s "
+                    "失败（%s），旧 IP 对象仍留在池里未绑定，请手动删除"
+                    "（否则占 1 个保留 IP 额度）",
+                    new_ip_address, bound.get("ip-address"), exc)
+                old_ip_released_note = (
+                    f"旧保留 IP {bound.get('ip-address')} 已解绑但对象"
+                    "删除失败，仍在池里未绑定")
+            else:
+                if bound.get("id") == original_old_id:
+                    old_ip_released = True
         attempts += 1
         tried_ips.append(new_ip_address)
         if prefix is None or ip_matches_prefix(new_ip_address, prefix):
             matched = True
             break
     return {"new_ip": new_ip_address, "attempts": attempts,
-            "matched": matched, "tried_ips": tried_ips}
+            "matched": matched, "tried_ips": tried_ips,
+            "old_ip": original_old_ip, "old_ip_id": original_old_id,
+            "old_ip_released": old_ip_released,
+            "old_ip_released_note": old_ip_released_note}

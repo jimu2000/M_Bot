@@ -171,7 +171,7 @@ class IamAuthorizationError(ValueError):
 
 
 def authorize_billing_read(actor, profile=None, protected_ocids=None,
-                         roles=None):
+                         roles=None, allow_empty_bootstrap=False):
     """账单读授权（与 IAM 管权限分开授权，任务 7）。
 
     允许：super_admin / iam_admin / readonly；拒绝：bot_api 与
@@ -183,12 +183,14 @@ def authorize_billing_read(actor, profile=None, protected_ocids=None,
     return authorize_iam_action(actor, ACTION_READ_BILLING, None,
                                 profile=profile,
                                 protected_ocids=protected_ocids,
-                                roles=roles)
+                                roles=roles,
+                                allow_empty_bootstrap=allow_empty_bootstrap)
 
 
 def authorize_iam_action(actor, action, target_user_id=None, profile=None,
                          group_name=None, is_admin_group=False,
-                         protected_ocids=None, roles=None):
+                         protected_ocids=None, roles=None,
+                         allow_empty_bootstrap=False):
     """IAM 统一授权：允许时返回调用方角色，拒绝时抛异常。
 
     参数：
@@ -199,13 +201,16 @@ def authorize_iam_action(actor, action, target_user_id=None, profile=None,
       group_name / is_admin_group：add_to_group 时的目标组信息；
         目标组是 Administrators 时只有 super_admin 可以加人。
       protected_ocids / roles：测试或“一次请求只读一次盘”的调用方
-        可传显式值；None 时现读磁盘。
+        可传显式值；None 时现读磁盘。显式传空名单时默认
+        fail-closed（见 resolve_actor_role）；测试注入须显式传
+        allow_empty_bootstrap=True，生产调用绝不传。
     """
     if action not in ACTIONS:
         raise IamAuthorizationError("未知 IAM 动作：%s，已拒绝" % (action,))
     if protected_ocids is not None:
         # 调用方显式传入名单状态：目标保护用这份名单，角色解析
-        # 也用它（显式注入语义，见 resolve_actor_role）。
+        # 也用它；显式空集默认 fail-closed（见 resolve_actor_role），
+        # 只有 allow_empty_bootstrap=True（测试注入专用）才放行。
         ocids = protected_ocids
         role_ocids = protected_ocids
     else:
@@ -220,7 +225,8 @@ def authorize_iam_action(actor, action, target_user_id=None, profile=None,
     if (not isinstance(actor_ocid, str)) or not actor_ocid.strip():
         actor_ocid = resolve_actor_ocid(profile)
     actor_ocid = actor_ocid.strip() if isinstance(actor_ocid, str) else None
-    role = resolve_actor_role(actor_ocid, role_ocids, roles)
+    role = resolve_actor_role(actor_ocid, role_ocids, roles,
+                              allow_empty_bootstrap=allow_empty_bootstrap)
     label = _ACTION_LABELS.get(action, action)
 
     # 目标保护（绝对）：写操作不许碰受保护账号；读操作只有
