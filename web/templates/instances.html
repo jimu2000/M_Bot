@@ -50,6 +50,11 @@
     <div class="modal-body">
       <p><span data-i18n="instances.terminate_confirm_prefix">确定要终止实例</span> <b id="terminate-name"></b><span data-i18n="instances.terminate_confirm_suffix">吗？</span></p>
       <p class="danger-text" id="terminate-warning" data-i18n="instances.terminate_warning">此操作不可撤销，将永久删除引导卷，实例上的数据会全部丢失。</p>
+      <div class="form-group">
+        <label for="terminate-confirm-name" data-i18n="instances.terminate_confirm_label">完整输入实例名确认终止</label>
+        <input type="text" id="terminate-confirm-name" required autocomplete="off">
+        <p class="hint" data-i18n="instances.reinstall_hint">输入必须与实例名完全一致，否则无法提交。</p>
+      </div>
     </div>
     <div class="modal-foot">
       <button type="button" class="btn" data-close-modal="terminate-modal" data-i18n="common.cancel">取消</button>

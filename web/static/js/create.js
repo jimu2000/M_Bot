@@ -158,7 +158,20 @@
         var disk = parseInt($("disk-gb").value, 10);
         return (isNaN(disk) || disk <= 47) ? null : disk;
       })(),
-      assign_public_ip: $("public-ip").checked,
+      assign_public_ip: publicIpMode() === "ephemeral",
+      // Reserved IP choice (public_ip_mode + reserved_ip_id): ephemeral
+      // (default) allocates an ephemeral IP; reserved_existing binds the
+      // selected unbound reserved IP after the instance is RUNNING;
+      // reserved_new creates one and binds it. The backend forces
+      // assign_public_ip=false for the two reserved modes and fails the
+      // task outright if the bind fails (never falls back to an
+      // ephemeral IP silently). 公网 IP 三选一：临时 IP（默认）自动
+      // 分配；已有保留 IP 选下拉里的；新建保留 IP 由后端新建并绑定。
+      // 后两种后端强制不分临时 IP，绑定失败任务直接报错，绝不静默回
+      // 落到临时 IP。
+      public_ip_mode: publicIpMode(),
+      reserved_ip_id: publicIpMode() === "reserved_existing"
+        ? ($("reserved-ip-id").value || null) : null,
       assign_ipv6: $("ipv6").checked,
       min_delay: parseInt($("min-delay").value, 10) || 0,
       max_delay: parseInt($("max-delay").value, 10) || 0,
@@ -175,6 +188,8 @@
       })(),
       // Install the VPS security hardening script after DD (v2.35.0 switch; default on). DD 后是否安装 VPS 安全加固脚本（v2.35.0 开关，默认勾选）；DD 关着时不起作用。
       install_security: $("install-security").checked,
+      // Close password login after DD (P0-16; default on). Only takes effect when DD is on; run_dd_init skips it when no SSH key was re-added (anti-lockout). DD 完成后关闭密码登录（P0-16，默认勾选）；只在 DD 开时生效，未补回公钥时为防锁死自动保留密码登录。
+      disable_password_login: $("disable-password-login").checked,
       // Root login: on by default; the frontend prefills a UUID password, and the backend generates one when left empty. root 登录：默认开启；密码前端预填 UUID，留空由后端生成。
       root_login: $("root-login").checked,
       root_password: $("root-login").checked
@@ -220,6 +235,13 @@
     }
     if (!payload.availability_domain || !payload.subnet_id) {
       showError(t("create.need_ad_subnet"));
+      return;
+    }
+    // Reserved IP: "use an existing reserved IP" needs a selected IP
+    // (the backend validates again and returns 400). 选了“使用已有
+    // 保留 IP”却没选 IP 时提交前拦住（后端还会再校验一次）。
+    if (payload.public_ip_mode === "reserved_existing" && !payload.reserved_ip_id) {
+      showError(t("create.reserved_ip_required"));
       return;
     }
     // Pasted public key (v2.39.0): reject invalid content before
@@ -334,6 +356,80 @@
     } catch (err) {
       // A failed defaults load does not block the form (the user can fill it in by hand). 默认值加载失败不阻塞表单（用户手填即可）。
     }
+    // Refresh the unbound reserved IP list for the current account +
+    // region (same failure tolerance: a failed load only affects the
+    // "use an existing reserved IP" option). 按当前账号 + 区域刷新
+    // 未绑定的保留 IP 列表（同样失败不阻塞表单，只影响“使用已有保留
+    // IP”这个选项）。
+    loadReservedIps();
+  }
+
+  function publicIpMode() {
+    var checked = document.querySelector(
+      "input[name=\"public-ip-mode\"]:checked");
+    return checked ? checked.value : "ephemeral";
+  }
+
+  function onPublicIpModeChange() {
+    // Only the "use an existing reserved IP" option needs the picker;
+    // the other two hide it. 只有“使用已有保留 IP”才需要下拉选 IP，
+    // 另外两项隐藏选择器。
+    $("reserved-ip-picker").hidden =
+      publicIpMode() !== "reserved_existing";
+    if (publicIpMode() === "reserved_existing") loadReservedIps();
+  }
+
+  async function loadReservedIps() {
+    // GET /api/reserved-ips?profile=&region=: unbound reserved IPs
+    // for the current account + region, for the "use an existing
+    // reserved IP" dropdown. An empty list is a normal state (no
+    // unbound reserved IP yet) — the select keeps a disabled
+    // placeholder and the hint tells the user to create one instead.
+    // 加载未绑定的保留 IP 列表（当前账号 + 区域），供“使用已有保留
+    // IP”下拉用。空列表是正常状态（暂无未绑定的保留 IP），下拉留一
+    // 个不可选的占位项，提示文字告诉用户改选“新建保留 IP”。
+    var select = $("reserved-ip-id");
+    var hint = $("reserved-ip-hint");
+    try {
+      var profile = $("profile").value || null;
+      var region = $("region-select").value || null;
+      var data = await MBot.api(
+        MBot.withProfile("/api/reserved-ips", profile, region));
+      var ips = (data && data.reserved_ips) || [];
+      var prev = select.value;
+      select.innerHTML = "";
+      if (!ips.length) {
+        var none = document.createElement("option");
+        none.value = "";
+        none.textContent = t("create.reserved_ip_none");
+        none.disabled = true;
+        none.selected = true;
+        select.appendChild(none);
+        hint.textContent = t("create.reserved_ip_none_hint");
+        return;
+      }
+      hint.textContent = t("create.reserved_ip_hint");
+      ips.forEach(function (ip) {
+        var opt = document.createElement("option");
+        opt.value = ip.id;
+        opt.textContent = ip["ip-address"] +
+          (ip["display-name"] ? "（" + ip["display-name"] + "）" : "");
+        select.appendChild(opt);
+      });
+      if (prev) select.value = prev;
+    } catch (err) {
+      // A failed load does not block the form; the user can still
+      // submit with the ephemeral / new-reserved-IP options, and the
+      // backend re-validates the choice. 加载失败不阻塞表单，用户仍
+      // 可选临时 IP 或新建保留 IP 提交，后端还会再校验一次。
+      select.innerHTML = "";
+      var failed = document.createElement("option");
+      failed.value = "";
+      failed.textContent = t("create.reserved_ip_load_failed");
+      failed.disabled = true;
+      failed.selected = true;
+      select.appendChild(failed);
+    }
   }
 
   // Upload a local .pub file to the panel server's keys file (POST /api/ssh-keys/upload, multipart). On success the returned path is filled into the SSH keys path input. 上传本地 .pub 到面板服务器的 keys 文件（POST /api/ssh-keys/upload，multipart），成功后把返回路径填进 SSH 公钥路径输入框。
@@ -382,6 +478,14 @@
     });
     $("shape").addEventListener("change", onShapeChange);
     onShapeChange();
+    // Public IP mode radio: show the reserved-IP picker only for
+    // "use an existing reserved IP". 公网 IP 三选一：只有选“使用已
+    // 有保留 IP”时才显示保留 IP 下拉。
+    document.querySelectorAll("input[name=\"public-ip-mode\"]")
+      .forEach(function (radio) {
+        radio.addEventListener("change", onPublicIpModeChange);
+      });
+    onPublicIpModeChange();
     // The security-hardening checkbox only applies when DD is on; hide it when DD is off (same pattern as onRootLoginChange). 安全加固复选框只在 DD 开着时才起作用，DD 关时隐藏（与 onRootLoginChange 同款写法）。
     function onDdChange() {
       var show = $("dd").checked;

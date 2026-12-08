@@ -1066,6 +1066,7 @@
     terminateTarget = inst;
     terminatePreserve = !!preserve;
     document.getElementById("terminate-name").textContent = norm(inst).name;
+    document.getElementById("terminate-confirm-name").value = "";
     if (preserve) {
       document.getElementById("terminate-title").textContent = tr("instances.terminate_preserve", "终止实例（保留启动盘）");
       document.getElementById("terminate-warning").textContent =
@@ -1327,10 +1328,16 @@
       if (!terminateTarget) return;
       var inst = terminateTarget;
       var preserve = terminatePreserve;
+      // 与重装同款：输入名必须与实例名完全一致才提交（服务端同样校验）。
+      var confirmName = document.getElementById("terminate-confirm-name").value;
+      if (confirmName !== norm(inst).name) {
+        MBot.toast(tr("instances.reinstall_name_mismatch", "输入的实例名与实际不符，请完整输入实例名"), "error");
+        return;
+      }
       try {
         await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id) + "/terminate", currentProfile, currentRegion), {
           method: "POST",
-          body: { confirm: true, preserve_boot_volume: preserve },
+          body: { confirm: true, confirm_name: confirmName, preserve_boot_volume: preserve },
         });
         MBot.toast(preserve
           ? tr("instances.terminated_kept", "实例已终止，引导卷已保留（可在启动盘页面删除）")

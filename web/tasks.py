@@ -63,7 +63,7 @@ from oci.dd_init import (DD_DISABLED_MESSAGE, DD_ENABLED, DD_SSH_PORT,
                          normalize_ssh_port, start_dd_trigger_and_init,
                          validate_ssh_public_key)
 from oci.grabber import GrabCancelledError, Grabber
-from oci.network import get_public_ip, wait_for_public_ip
+from oci.network import get_instance_ipv6, get_public_ip, wait_for_public_ip
 from tgbot import config as bot_config
 from tgbot import task_store
 from tgbot.bark import load_bark_config
@@ -72,7 +72,8 @@ from tgbot.cpu_policy import (combined_boot_keys, cpu_filter_applies,
                               get_allowed_cpu_models, get_guard_public_key,
                               make_cpu_check_hook)
 from tgbot.handlers_client import run_remote_command
-from tgbot.instance_credentials import (get_ssh_port,
+from tgbot.instance_credentials import (delete_pending_credential,
+                                       get_ssh_port,
                                        resolve_root_password,
                                        save_credential,
                                        update_credential_ip)
@@ -452,17 +453,21 @@ def _dd_security_payload(user_init_script, ssh_keys_file,
     里的 keys、guard 公钥合并去重后 DD 后补回；每条都用
     validate_ssh_public_key 严格校验，非法行跳过（提交时路由已
     校验过，这里是 DD 路径上的第二道关，不阻断 DD）。
-    返回 (files, combined_script, ssh_keys)：files 是 upload_files
+    返回 (files, combined_script, ssh_keys, user_keys)：files 是 upload_files
     要的列表；combined_script 是 DD 初始化脚本；ssh_keys 是要补回
-    authorized_keys 的公钥列表（内容公钥 + 用户 keys 文件 + guard 公钥）。
+    authorized_keys 的公钥列表（内容公钥 + 用户 keys 文件 + guard 公钥）；
+    user_keys 是其中用户自己的公钥列表（不含 guard 公钥），P0-16 关密码
+    登录的判断只看它——guard 公钥是面板管理 key（私钥在面板主机上、
+    用户手里没有），单独存在时绝不能凭它关密码（v2.43.2 P0-16 guard
+    公钥锁死漏洞）。
     """
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     scripts_dir = os.path.join(repo_root, "scripts")
     files = []
     if install_security:
         for name, remote, mode in (
-                ("oracle_traffic_ultimate.py",
-                 "/usr/local/bin/oracle_traffic_ultimate.py", 0o755),
+                ("oracle_traffic_guard.py",
+                 "/usr/local/bin/oracle_traffic_guard.py", 0o755),
                 ("vps_security_guard.sh",
                  "/usr/local/bin/vps_security_guard.sh", 0o755),
                 ("nginx-auto-update.sh",
@@ -485,8 +490,13 @@ def _dd_security_payload(user_init_script, ssh_keys_file,
                     ensure_ascii=False),
                 "remote": "/root/.traffic_guard_bark", "mode": 0o600})
     # SSH keys to re-add after DD (DD wipes authorized_keys).
-    # DD 后要补回的公钥（用户 keys + guard 公钥）。
+    # DD 后要补回的公钥（用户 keys + guard 公钥）。用户 key 与 guard
+    # 公钥分开跟踪：user_keys 只含用户提供的 key（keys 文件 + 粘贴/
+    # 生成），guard 公钥单独放 keys 头部；P0-16 关密码登录的判断只看
+    # user_keys（v2.43.2 guard 公钥锁死漏洞——以前只看总数，guard
+    # 单独存在时也会关密码登录，把没提供 key 的用户锁在门外）。
     keys = []
+    user_keys = []
     guard_pub = None
     try:
         guard_pub = get_guard_public_key()
@@ -500,7 +510,7 @@ def _dd_security_payload(user_init_script, ssh_keys_file,
                 for line in f:
                     line = line.strip()
                     if line.startswith("ssh-"):
-                        keys.append(line)
+                        user_keys.append(line)
         except OSError:
             pass
     # 粘贴 / 生成的公钥内容（v2.39.0）：逐条严格校验后并入，与文件
@@ -508,9 +518,12 @@ def _dd_security_payload(user_init_script, ssh_keys_file,
     # 原有文件流程一字不动。
     for raw in (ssh_public_keys or []):
         try:
-            keys.append(validate_ssh_public_key(raw))
+            user_keys.append(validate_ssh_public_key(raw))
         except ValueError:
             continue
+    user_keys = [k for k in dict.fromkeys(k for k in user_keys
+                                          if k and k.strip())]
+    keys.extend(user_keys)
     keys = [k for k in dict.fromkeys(k for k in keys if k and k.strip())]
     # Combined init script: security hardening first, then the user's own
     # script (if any). 合并后的初始化脚本：先跑安全加固，再跑用户自己的脚本。
@@ -529,7 +542,7 @@ def _dd_security_payload(user_init_script, ssh_keys_file,
     if user_init_script and user_init_script.strip():
         parts.append(user_init_script.rstrip("\n"))
     combined = "\n\n".join(parts) if parts else ""
-    return files, combined, keys
+    return files, combined, keys, user_keys
 
 
 def image_region(image_id):
@@ -703,6 +716,13 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                     ssh_port=_effective_ssh_port(params))
             except Exception as exc:  # noqa: BLE001 - 存失败不拖垮通知
                 registry.append_log(task_id, f"root 密码保存失败：{exc}")
+            else:
+                # Per-instance credential saved: the pending entry the
+                # spec referenced is no longer needed. 密码已按实例存
+                # 好，待取回条目可以删了（P0-10）。
+                ref = notify.get("credential_ref")
+                if ref:
+                    delete_pending_credential(ref)
         shape = params.get("shape") or ""
         ocpus = params.get("ocpus") or 1
         memory_gb = params.get("memory_gb")
@@ -772,7 +792,7 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
             # 一起跑（见 _dd_security_payload）。DD security hardening:
             # upload files, re-add SSH keys, run security + user script.
             # install_security=False（v2.35.0 开关）时只跑用户自己的脚本。
-            dd_files, dd_script, dd_keys = _dd_security_payload(
+            dd_files, dd_script, dd_keys, dd_user_keys = _dd_security_payload(
                 params.get("init_script"), params.get("ssh_keys_file"),
                 install_security=params.get("install_security", True),
                 ssh_public_keys=(
@@ -807,14 +827,25 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                     # init_done 的 message 已含验证结果（密码登录可用与否），
                     # 直接发双通道通知（Telegram + Bark）。
                     notify_dual(token, chat_id, "✅ 初始化完成", message)
+                elif event_type == "ipv6_enabled":
+                    # 勾选 IPv6 时 DD + 初始化成功后的延时开启已完成。
+                    notify_dual(token, chat_id, "✅ IPv6 已开启", message)
+                elif event_type == "ipv6_enable_failed":
+                    # 延时开启失败：DD 与初始化已成功，只 IPv6 没开起来，
+                    # 明确报错，不静默留关。message 本身已以“实例 {名}（{IP}）”
+                    # 开头（oci/dd_init.py 各事件消息），直接传，不再拼一遍
+                    # 实例前缀（之前拼了会让实例行出现两次）。
+                    notify_dual(token, chat_id, "❌ IPv6 开启失败", message)
                 elif event_type in ("dd_timeout", "init_timeout",
                                     "init_failed", "dd_trigger_failed",
                                     # v2.41.1：host key 变化停掉 DD 等待时也要
                                     # 推失败通知（之前只记任务日志，用户收不到
                                     # 提醒；web-g34 就是只记了日志没推送）。
                                     "dd_host_key_changed"):
-                    notify_dual(token, chat_id, "❌ DD 初始化失败",
-                                f"实例 {_name}（{_ip}）{message}")
+                    # message 本身已以“实例 {名}（{IP}）”开头（oci/dd_init.py
+                    # 各事件消息），直接传，不再拼一遍实例前缀（之前拼了会让
+                    # 实例行出现两次，用户在 Bark 历史里看到的第三条就是这样）。
+                    notify_dual(token, chat_id, "❌ DD 初始化失败", message)
                 registry.append_log(task_id, message)
 
             # DD 开始前先放行新端口（只加不清理）：DD 完成后初始化要经
@@ -825,11 +856,28 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                 log=lambda m: registry.append_log(task_id, m))
             # v2.41.0：DD 不再靠 user-data 首启触发，先 SSH 触发（等
             # Ubuntu 的 22 通、传 DD 脚本后台跑），成功后再起 watcher。
+            # 勾选 IPv6 时：DD 完成后延时开启，拿 VNIC 上已分配的 IPv6
+            # 当预期地址核对；读不到时传 None（开启后只核对任一 global
+            # 地址，不静默当作已对上）。
+            _expected_ipv6 = None
+            if params.get("assign_ipv6"):
+                _expected_ipv6 = get_instance_ipv6(cli, result.instance_id)
+                if not _expected_ipv6:
+                    registry.append_log(
+                        task_id, "VNIC 上未读到已分配的 IPv6，延时开启时只"
+                                "核对任一 global 地址。")
             start_dd_trigger_and_init(public_ip, _dd_password,
                                       dd_script, instance_name=name,
                                       port=_effective_ssh_port(params),
                                       on_event=_on_event,
-                                      ssh_keys=dd_keys, files=dd_files)
+                                      ssh_keys=dd_keys,
+                                      user_ssh_keys=dd_user_keys,
+                                      files=dd_files,
+                                      enable_ipv6=bool(params.get("assign_ipv6")),
+                                      expected_ipv6=_expected_ipv6,
+                                      disable_password_login=params.get(
+                                          "disable_password_login", True),
+                                      region=notify.get("region_code"))
             registry.append_log(task_id, f"已起 DD 初始化任务：{name}（{public_ip}）")
         elif params.get("dd") and not DD_ENABLED:
             # v2.42.2：DD 全局禁用——恢复的老任务里 dd=True 也不起 DD。
@@ -1035,7 +1083,12 @@ def _run_grabber(registry, task_id, cli, compartment_id, params,
                 assign_ipv6=params.get("assign_ipv6", False),
                 user_data=params.get("user_data") or None,
                 min_delay=params.get("min_delay") or None,
-                max_delay=params.get("max_delay") or None)
+                max_delay=params.get("max_delay") or None,
+                # 保留 IP（创建时选了才有）：Grabber 收到后建机不分
+                # 临时 IP，RUNNING 后立即绑定；绑定失败任务直接失败。
+                reserved_ip_id=params.get("reserved_ip_id"),
+                reserved_ip_create=params.get("reserved_ip_create",
+                                              False))
             if hook is not None:
                 grabber.cpu_check_hook = hook
             result = grabber.run()
@@ -1154,8 +1207,17 @@ def start_grab_task(registry, cli, compartment_id, params,
 # ---------------- 抢机任务启动恢复 ----------------
 
 def _resume_notify(spec):
-    """恢复用的 notify 字典：规格里存的字段 + 现读的 token。"""
-    notify = dict(spec.get("notify") or {})
+    """恢复用的 notify 字典：规格里存的字段 + 现读的 token。
+
+    root 密码从凭据引用现取（task_store.resolve_grab_spec_credentials）；
+    取不回时不带密码（通知与 DD 会走凭据库兜底），并记 warning——
+    恢复重跑的入口（_relaunch_grab）会在取不回时直接拒绝拉起。
+    """
+    try:
+        _params, notify = task_store.resolve_grab_spec_credentials(spec)
+    except ValueError as exc:
+        logger.warning("恢复抢机：取回 root 密码失败：%s", exc)
+        notify = dict(spec.get("notify") or {})
     notify["token"] = bot_config.TELEGRAM_BOT_TOKEN
     return notify
 
@@ -1165,6 +1227,8 @@ def _relaunch_grab(registry, record, spec):
 
     验签失败时不拉起（调用方 resume_interrupted_grabs 已先验过，
     这里再验一次是纵深防御——直接调本函数时也不执行未验签的规格）。
+    P0-10：拉起前先把规格里的密码占位符换回真密码（凭据库现取）；
+    取不回时任务直接标失败，绝不拿占位符 / 无密码去建机。
     """
     task_id = record["id"]
     if not verify_grab_spec(spec):
@@ -1176,7 +1240,15 @@ def _relaunch_grab(registry, record, spec):
         registry.append_log(
             task_id, "重启后恢复抢机失败：抢机规格验签失败，已拒绝执行。")
         return
-    params = spec["params"]
+    try:
+        params, notify = task_store.resolve_grab_spec_credentials(spec)
+    except ValueError as exc:
+        logger.warning("恢复抢机 %s：%s", task_id, exc)
+        registry.attach(task_id)
+        registry.set_status(task_id, "failed")
+        registry.append_log(task_id, f"重启后恢复抢机失败：{exc}")
+        return
+    notify["token"] = bot_config.TELEGRAM_BOT_TOKEN
     try:
         cli = OCIClient(profile=spec.get("profile") or "DEFAULT",
                         region=spec.get("region") or "ap-singapore-1")
@@ -1193,7 +1265,7 @@ def _relaunch_grab(registry, record, spec):
     thread = threading.Thread(
         target=_run_grabber,
         args=(registry, task_id, cli, spec.get("compartment_id"),
-              dict(params), _resume_notify(spec)),
+              dict(params), notify),
         kwargs={"resume_spec": spec},
         daemon=True)
     thread.start()
@@ -1297,6 +1369,12 @@ def resume_interrupted_grabs(registry=None):
     if not _acquire_grab_resume_lock(path):
         logger.info("抢机启动恢复：另一 worker 已在恢复，本进程跳过。")
         return
+    # P0-10：先把 tasks.json 里残留明文密码的 grab_spec 迁移成凭据
+    # 引用格式；迁移失败不阻塞恢复（未迁移的规格恢复时仍兼容旧格式）。
+    try:
+        task_store.migrate_stored_grab_specs(path)
+    except Exception as exc:  # noqa: BLE001 - 迁移失败不阻塞恢复
+        logger.warning("grab_spec 明文迁移失败：%s", exc)
     records = task_store.load_records(path)
     resumable = []
     for record in records:

@@ -94,13 +94,21 @@
     <section class="card">
       <h2 class="card-title" data-i18n="create.network">🛡️ 网络与安全</h2>
       <div class="card-body">
+        <div class="form-group">
+          <label data-i18n="create.public_ip">公网 IP</label>
+          <div id="public-ip-mode" style="display: flex; flex-direction: column; gap: 8px;">
+            <label><input type="radio" name="public-ip-mode" value="ephemeral" checked> <span data-i18n="create.public_ip_ephemeral">自动分配临时 IP</span></label>
+            <label><input type="radio" name="public-ip-mode" value="reserved_existing"> <span data-i18n="create.public_ip_reserved_existing">使用已有保留 IP</span></label>
+            <label><input type="radio" name="public-ip-mode" value="reserved_new"> <span data-i18n="create.public_ip_reserved_new">新建保留 IP 并使用</span></label>
+          </div>
+          <div id="reserved-ip-picker" hidden style="margin-top: 8px;">
+            <select id="reserved-ip-id" style="width: 100%;"></select>
+            <p class="hint" id="reserved-ip-hint" data-i18n="create.reserved_ip_hint">未绑定的保留 IP（同账号同区域）；没有时请选“新建保留 IP”。</p>
+          </div>
+        </div>
         <div class="form-row" style="margin-bottom: 14px;">
-          <label class="switch" data-i18n="create.public_ip">
-            <input type="checkbox" id="public-ip" checked>
-            <span class="switch-track"></span> 公网 IP
-          </label>
           <label class="switch" data-i18n="create.ipv6">
-            <input type="checkbox" id="ipv6" checked>
+            <input type="checkbox" id="ipv6">
             <span class="switch-track"></span> IPv6
           </label>
         </div>
@@ -206,6 +214,14 @@
           </label>
         </div>
         <p class="hint" id="install-security-hint" data-i18n="create.install_security_hint">DD 完成后自动安装安全加固脚本（fail2ban、自动更新、流量看门狗、安全守护）；不勾选时只跑上方启动脚本。</p>
+        {# P0-16：DD 完成后关闭密码登录（默认勾选），只在 DD 开启时生效。 #}
+        <div class="form-row" id="disable-password-login-row" style="margin-bottom: 14px;"{% if not dd_enabled %} hidden{% endif %}>
+          <label class="switch" data-i18n="create.disable_password_login">
+            <input type="checkbox" id="disable-password-login" checked>
+            <span class="switch-track"></span> DD 完成后关闭密码登录（只留 SSH 密钥）
+          </label>
+        </div>
+        <p class="hint" id="disable-password-login-hint" data-i18n="create.disable_password_login_hint">DD 完成后自动关闭 root 密码登录，只留 SSH 密钥；未补回任何公钥时为防锁死会自动保留密码登录。只在 DD 开启时生效。</p>
       </div>
     </section>
   </div>
