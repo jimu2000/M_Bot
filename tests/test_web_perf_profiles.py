@@ -131,6 +131,11 @@ class _Base(unittest.TestCase):
         SESSIONS.reset()
         self.client = TestClient(self.app)
         self.anon = TestClient(self.app)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin；匿名
+        # 客户端也带 Origin（无会话时跳过 token 校验、由路由返回 401，
+        # 否则未登录的写请求先被 CSRF 403 拦住、测不到 401）。
+        self.client.headers.update({"Origin": "http://testserver"})
+        self.anon.headers.update({"Origin": "http://testserver"})
         self._login()
 
     def tearDown(self):
@@ -142,6 +147,10 @@ class _Base(unittest.TestCase):
                                 json={"username": "admin",
                                       "password": TEST_PASSWORD})
         self.assertEqual(resp.status_code, 200, resp.text)
+        # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上。
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
 
 
 class TestProfilesApi(_Base):

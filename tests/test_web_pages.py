@@ -193,7 +193,7 @@ class TestWebPages(unittest.TestCase):
             "ocid1.image.oc1..xxxxxxxx",
             'id="disk-gb"',
             'id="count"',
-            'id="public-ip"',
+            'id="public-ip-mode"',
             'id="ipv6"',
             'id="availability-domain"',
             'id="subnet-id"',

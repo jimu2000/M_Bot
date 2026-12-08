@@ -107,6 +107,13 @@ class TestGrabSpecSigning(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.path = os.path.join(self._tmp.name, "tasks.json")
         _tmp_key_env(self)
+        # P0-10（v2.43.2）：build_grab_spec 会把 notify 里的密码存进
+        # 凭据库待取回条目；凭据文件也指到临时路径，不碰真实数据目录。
+        self._cred_patch = patch(
+            "tgbot.instance_credentials.CREDENTIALS_FILE",
+            os.path.join(self._tmp.name, "instance_credentials.json"))
+        self._cred_patch.start()
+        self.addCleanup(self._cred_patch.stop)
 
     def _spec(self):
         return task_store.build_grab_spec(
@@ -224,9 +231,14 @@ class TestInstanceCredentialsSecurity(unittest.TestCase):
         # M11：跨进程锁文件 instance_credentials.json.lock 是有意
         # 永久保留的（删锁文件会破坏他人正持有的 flock），本身不含
         # 数据；除它之外不得有临时文件残留。
+        # P0-10（v2.43.2）：自动生成的凭据密钥文件 .credential_key
+        # 及其锁文件同样是合法常驻文件（0600，不含密码本身）。
         self.assertEqual(sorted(os.listdir(self._tmp.name)),
-                         ["instance_credentials.json",
+                         [".credential_key", ".credential_key.lock",
+                          "instance_credentials.json",
                           "instance_credentials.json.lock"])
+        key_path = os.path.join(self._tmp.name, ".credential_key")
+        self.assertEqual(stat.S_IMODE(os.stat(key_path).st_mode), 0o600)
         self.assertEqual(
             self.ic.get_root_password("ocid1.instance.oc1..aaa1"),
             "pw-test-123")

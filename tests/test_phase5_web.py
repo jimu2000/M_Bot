@@ -62,16 +62,29 @@ class Phase5WebTestCase(unittest.TestCase):
         SESSIONS.reset()
         self.client = TestClient(self.app)
         self.anon = TestClient(self.app)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin。
+        self.client.headers.update({"Origin": "http://testserver"})
+        self.anon.headers.update({"Origin": "http://testserver"})
         self._login()
+        # 重装是敏感操作（P1-18），须 10 分钟内重新认证过。
+        self.client.post("/api/auth/reauth",
+                         json={"password": TEST_PASSWORD})
 
     def tearDown(self):
         self._data_dir_patcher.stop()
         self._tmp.cleanup()
 
     def _login(self, username="admin", password=TEST_PASSWORD):
-        return self.client.post("/api/auth/login",
-                                json={"username": username,
-                                      "password": password})
+        r = self.client.post("/api/auth/login",
+                             json={"username": username,
+                                   "password": password})
+        if r.status_code == 200:
+            # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上
+            #（P1-14：CSRF 严格模式默认开启）。
+            _csrf = self.client.get("/api/auth/csrf-token").json()
+            if _csrf.get("csrfToken"):
+                self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
+        return r
 
 
 class TestBatchApi(Phase5WebTestCase):
@@ -245,6 +258,22 @@ class TestReinstallApi(Phase5WebTestCase):
                              json={"confirm": True,
                                    "confirm_name": "web-server"})
         self.assertEqual(r.status_code, 404)
+
+    @patch("web.routes.instances.reinstall_instance")
+    def test_reinstall_without_reauth_403(self, mock_reinstall):
+        """登录了但 10 分钟内没重新认证过时，重装返回 403。"""
+        fresh = TestClient(self.app)
+        fresh.headers.update({"Origin": "http://testserver"})
+        fresh.post("/api/auth/login",
+                   json={"username": "admin", "password": TEST_PASSWORD})
+        _csrf = fresh.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            fresh.headers["x-csrf-token"] = _csrf["csrfToken"]
+        r = fresh.post(f"/api/instances/{FAKE_INSTANCE}/reinstall",
+                       json={"confirm": True,
+                             "confirm_name": "web-server"})
+        self.assertEqual(r.status_code, 403)
+        mock_reinstall.assert_not_called()
 
 
 class TestConsoleApi(Phase5WebTestCase):

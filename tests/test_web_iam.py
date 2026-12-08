@@ -76,6 +76,9 @@ class IamApiTestCase(unittest.TestCase):
         SESSIONS.reset()
         self.client = TestClient(self.app)
         self.anon = TestClient(self.app)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin。
+        self.client.headers.update({"Origin": "http://testserver"})
+        self.anon.headers.update({"Origin": "http://testserver"})
         self._login()
         # 敏感 IAM 写入口要求 10 分钟内重新认证过；基类登录后直接做一次，
         # 否则全部写测试都会被 require_recent_auth 以 403 拦下。
@@ -127,9 +130,16 @@ class IamApiTestCase(unittest.TestCase):
     def _login(self, username="admin", password=None):
         if password is None:
             password = TEST_PASSWORD
-        return self.client.post("/api/auth/login",
-                                json={"username": username,
-                                      "password": password})
+        r = self.client.post("/api/auth/login",
+                             json={"username": username,
+                                   "password": password})
+        if r.status_code == 200:
+            # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上
+            #（P1-14：CSRF 严格模式默认开启）。
+            _csrf = self.client.get("/api/auth/csrf-token").json()
+            if _csrf.get("csrfToken"):
+                self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
+        return r
 
 
 class TestListUsers(IamApiTestCase):

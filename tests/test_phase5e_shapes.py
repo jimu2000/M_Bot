@@ -115,15 +115,25 @@ class Phase5eShapesTestCase(unittest.TestCase):
             self.addCleanup(_p.stop)
         self.client = TestClient(self.app)
         self.anon = TestClient(self.app)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin；匿名
+        # 客户端也带 Origin（无会话时跳过 token 校验、由路由返回 401，
+        # 否则未登录的写请求先被 CSRF 403 拦住、测不到 401）。
+        self.client.headers.update({"Origin": "http://testserver"})
+        self.anon.headers.update({"Origin": "http://testserver"})
 
     def tearDown(self):
         self._data_dir_patcher.stop()
         self._tmp.cleanup()
 
     def _login(self):
-        return self.client.post("/api/auth/login",
-                                json={"username": "admin",
-                                      "password": TEST_PASSWORD})
+        r = self.client.post("/api/auth/login",
+                             json={"username": "admin",
+                                   "password": TEST_PASSWORD})
+        # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上。
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
+        return r
 
 
 class TestInstanceShape(Phase5eShapesTestCase):

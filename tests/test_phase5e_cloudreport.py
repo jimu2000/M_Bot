@@ -67,9 +67,18 @@ class CloudReportTestCase(unittest.TestCase):
         SESSIONS.reset()
         self.client = TestClient(self.app)
         self.anon = TestClient(self.app)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin；匿名
+        # 客户端也带 Origin（无会话时跳过 token 校验、由路由返回 401，
+        # 否则未登录的写请求先被 CSRF 403 拦住、测不到 401）。
+        self.client.headers.update({"Origin": "http://testserver"})
+        self.anon.headers.update({"Origin": "http://testserver"})
         self.client.post("/api/auth/login",
                          json={"username": "admin",
                                "password": TEST_PASSWORD})
+        # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上。
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
 
     def tearDown(self):
         self._profiles_patcher.stop()
@@ -179,12 +188,19 @@ class TestCloudReport(CloudReportTestCase):
         mock_insts.return_value = [
             {"id": FAKE_INSTANCE, "lifecycle-state": "RUNNING"},
         ]
+        # 终止是敏感操作（P1-18），须 10 分钟内重新认证过；之前
+        # CSRF 403 把这层盖住了（请求根本到不了 reauth 检查）。
+        self.client.post("/api/auth/reauth",
+                         json={"password": TEST_PASSWORD})
         with patch("web.routes.instances.resolve_profile",
                    return_value=(MagicMock(), "compartment")), \
+                patch("web.routes.instances.get_instance",
+                      return_value={"data": {"id": FAKE_INSTANCE_2,
+                                            "display-name": "instance-a1"}}), \
                 patch("web.routes.instances.terminate_instance"):
             r = self.client.post(
                 f"/api/instances/{FAKE_INSTANCE_2}/terminate",
-                json={"confirm": True})
+                json={"confirm": True, "confirm_name": "instance-a1"})
         self.assertEqual(r.status_code, 200)
         r = self.client.get("/api/cloud-report/summary")
         self.assertEqual(r.json()["groups"][0]["volumes"],

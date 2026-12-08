@@ -99,6 +99,8 @@ class BootBackupTestCase(unittest.TestCase):
         SESSIONS.reset()
         TASKS.reset()
         self.client = TestClient(self.app)
+        # CSRF 严格模式默认开启，写请求须带同站 Origin。
+        self.client.headers.update({"Origin": "http://testserver"})
         self._login()
 
     def tearDown(self):
@@ -106,9 +108,14 @@ class BootBackupTestCase(unittest.TestCase):
         self._tmp.cleanup()
 
     def _login(self, username="admin", password=None):
-        return self.client.post("/api/auth/login",
-                                json={"username": username,
-                                      "password": password or TEST_PASSWORD})
+        r = self.client.post("/api/auth/login",
+                             json={"username": username,
+                                   "password": password or TEST_PASSWORD})
+        # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上。
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
+        return r
 
 
 class TestQuotaApi(BootBackupTestCase):

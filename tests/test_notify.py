@@ -891,5 +891,107 @@ class TestIpFollowup(unittest.TestCase):
         get_ip.assert_not_called()
 
 
+class TestNotifyBarkDedup(unittest.TestCase):
+    """通知标题去重（2026-12-08）：Bark 收到的 body 首行不再是标题，
+    Telegram 文本仍含标题一次。真跑验证：走真实 notify_* + 真实
+    send_bark，只桩 Bark 的加密/HTTP 层与配置，分开核对 title 与 body。"""
+
+    _BARK_URL = "https://api.day.app/AbCdEfGh12345678/"
+    _BARK_KEY = "K" * 32
+
+    def _ok_response(self):
+        resp = MagicMock()
+        resp.read.return_value = b'{"code": 200, "message": "success"}'
+        resp.__enter__.return_value = resp
+        resp.__exit__.return_value = False
+        return resp
+
+    def _bark_payload(self, mock_enc):
+        return json.loads(mock_enc.call_args[0][0].decode("utf-8"))
+
+    def test_boot_success_bark_body_drops_title_telegram_keeps_it(self):
+        from tgbot import bark as bark_mod
+        with patch.object(notify_mod, "send_telegram_message",
+                          return_value=(True, "")) as tg, \
+                patch.object(bark_mod, "load_bark_config",
+                             return_value={"url": self._BARK_URL,
+                                         "key": self._BARK_KEY,
+                                         "enabled": True}), \
+                patch.object(bark_mod, "encrypt_payload",
+                             return_value=("ct", "iv")) as mock_enc, \
+                patch.object(bark_mod, "_open_no_redirect",
+                             return_value=self._ok_response()):
+            result = notify_mod.notify_boot_success(
+                "T", 1, "圣何塞", "圣何塞", "VM.Standard.A1.Flex",
+                1, 6, 47,
+                [{"name": "ARM_2026-12-07", "public_ip": "203.0.113.10",
+                  "attempts": 1, "elapsed_seconds": 7.0}],
+                root_password="pw-test-123", ssh_port=16789, dd=True)
+        self.assertTrue(result["telegram"])
+        self.assertTrue(result["bark"])
+        tg_text = tg.call_args[0][2]
+        self.assertEqual(tg_text.count("🎉 恭喜，开机成功！"), 1)
+        payload = self._bark_payload(mock_enc)
+        self.assertEqual(payload["title"], "🎉 恭喜，开机成功！")
+        self.assertFalse(
+            payload["body"].startswith("🎉 恭喜，开机成功！"))
+        self.assertEqual(payload["body"].split("\n")[0], "账号：圣何塞")
+
+    def test_dd_done_bark_body_drops_title_telegram_keeps_it(self):
+        from tgbot import bark as bark_mod
+        with patch.object(notify_mod, "send_telegram_message",
+                          return_value=(True, "")) as tg, \
+                patch.object(bark_mod, "load_bark_config",
+                             return_value={"url": self._BARK_URL,
+                                         "key": self._BARK_KEY,
+                                         "enabled": True}), \
+                patch.object(bark_mod, "encrypt_payload",
+                             return_value=("ct", "iv")) as mock_enc, \
+                patch.object(bark_mod, "_open_no_redirect",
+                             return_value=self._ok_response()):
+            result = notify_mod.notify_dd_done(
+                "T", 1, "ARM_2026-12-07", "203.0.113.10",
+                root_password="pw-test-123", ssh_port=16789,
+                has_init_script=True)
+        self.assertTrue(result["telegram"])
+        self.assertTrue(result["bark"])
+        tg_text = tg.call_args[0][2]
+        self.assertEqual(tg_text.count("🔄 DD 完成！"), 1)
+        payload = self._bark_payload(mock_enc)
+        self.assertEqual(payload["title"], "🔄 DD 完成！")
+        self.assertFalse(payload["body"].startswith("🔄 DD 完成！"))
+        self.assertEqual(payload["body"].split("\n")[0],
+                         "实例：ARM_2026-12-07")
+
+    def test_notify_dual_init_failed_body_has_instance_prefix_once(self):
+        # 失败通知走 notify_dual：事件 message 本身已以“实例 …”开头，
+        # 调用方不再拼一遍前缀；Bark body 里实例前缀恰一次，TG 文本里
+        # 标题也恰一次。
+        from tgbot import bark as bark_mod
+        message = ("实例 ARM_2026-12-07（203.0.113.10）"
+                   "初始化脚本退出码 1。")
+        with patch.object(notify_mod, "send_telegram_message_full",
+                          return_value=(True, "", 123)) as tg, \
+                patch.object(bark_mod, "load_bark_config",
+                             return_value={"url": self._BARK_URL,
+                                         "key": self._BARK_KEY,
+                                         "enabled": True}), \
+                patch.object(bark_mod, "encrypt_payload",
+                             return_value=("ct", "iv")) as mock_enc, \
+                patch.object(bark_mod, "_open_no_redirect",
+                             return_value=self._ok_response()):
+            result = notify_mod.notify_dual(
+                "T", 1, "❌ DD 初始化失败", message)
+        self.assertTrue(result["telegram"])
+        self.assertTrue(result["bark"])
+        tg_text = tg.call_args[0][2]
+        self.assertEqual(tg_text.count("❌ DD 初始化失败"), 1)
+        self.assertEqual(tg_text.count("实例 ARM_2026-12-07"), 1)
+        payload = self._bark_payload(mock_enc)
+        self.assertEqual(payload["title"], "❌ DD 初始化失败")
+        self.assertEqual(payload["body"], message)
+        self.assertEqual(payload["body"].count("实例 ARM_2026-12-07"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

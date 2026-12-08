@@ -46,9 +46,15 @@ class BarkWebTestCase(unittest.TestCase):
         LOGIN_GUARD.reset()
         SESSIONS.reset()
         self.client = TestClient(self.app)
+        self.client.headers.update({"Origin": "http://testserver"})
         self.client.post("/api/auth/login",
                          json={"username": "admin",
                                "password": TEST_PASSWORD})
+        # CSRF: fetch the session-bound token like a browser (login itself
+        # is CSRF-exempt; writes need Origin + token).
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
 
     def tearDown(self):
         self._cfg_patcher.stop()
@@ -83,6 +89,7 @@ class TestBarkStatusApi(BarkWebTestCase):
 
     def test_status_requires_login(self):
         anon = TestClient(self.app)
+        anon.headers.update({"Origin": "http://testserver"})
         r = anon.get("/api/bark/status")
         self.assertEqual(r.status_code, 401)
 
@@ -190,6 +197,7 @@ class TestBarkGenerateKeyApi(BarkWebTestCase):
 
     def test_generate_requires_login(self):
         anon = TestClient(self.app)
+        anon.headers.update({"Origin": "http://testserver"})
         r = anon.post("/api/bark/generate-key", json={})
         self.assertEqual(r.status_code, 401)
 
@@ -205,6 +213,7 @@ class TestBarkPage(BarkWebTestCase):
 
     def test_bark_page_requires_login(self):
         anon = TestClient(self.app)
+        anon.headers.update({"Origin": "http://testserver"})
         r = anon.get("/bark", follow_redirects=False)
         self.assertIn(r.status_code, (302, 303, 307))
 

@@ -248,7 +248,7 @@ class TestWebNotifyPassesNewParams(_TempCredFile):
                              return_value={"telegram": True, "bark": True,
                                            "errors": []}) as notify_fn, \
                 patch.object(web_tasks, "_dd_security_payload",
-                             return_value=([], "", [])), \
+                             return_value=([], "", [], [])), \
                 patch.object(web_tasks, "sync_ssh_port_firewall_for_dd",
                              return_value=None), \
                 patch.object(web_tasks, "start_dd_trigger_and_init",
@@ -357,7 +357,7 @@ class TestBotDdDonePassesPasswordPort(_TempCredFile):
         # DD 开时的 dd_done 回调，测试里把开关临时打开。
         with patch.object(he, "DD_ENABLED", True), \
                 patch.object(he, "_dd_security_payload",
-                             return_value=([], dd_script, [])), \
+                             return_value=([], dd_script, [], [])), \
                 patch.object(he, "sync_ssh_port_firewall_for_dd",
                              return_value=None), \
                 patch.object(he, "start_dd_trigger_and_init",
@@ -422,7 +422,7 @@ class TestWebDdDonePassesPasswordPort(_TempCredFile):
                              return_value={"telegram": True, "bark": True,
                                            "errors": []}), \
                 patch.object(web_tasks, "_dd_security_payload",
-                             return_value=([], dd_script, [])), \
+                             return_value=([], dd_script, [], [])), \
                 patch.object(web_tasks, "sync_ssh_port_firewall_for_dd",
                              return_value=None), \
                 patch.object(web_tasks, "delete_os_version",
@@ -489,7 +489,7 @@ class TestDdHostKeyChangedNotifiesFailure(_TempCredFile):
                       "instance_id": "ocid1.instance.oc1..aaa1"}]
         with patch.object(he, "DD_ENABLED", True), \
                 patch.object(he, "_dd_security_payload",
-                             return_value=([], "#!/bin/bash\necho init\n", [])), \
+                             return_value=([], "#!/bin/bash\necho init\n", [], [])), \
                 patch.object(he, "sync_ssh_port_firewall_for_dd",
                              return_value=None), \
                 patch.object(he, "start_dd_trigger_and_init",
@@ -532,7 +532,7 @@ class TestDdHostKeyChangedNotifiesFailure(_TempCredFile):
                              return_value={"telegram": True, "bark": True,
                                            "errors": []}), \
                 patch.object(web_tasks, "_dd_security_payload",
-                             return_value=([], "#!/bin/bash\necho init\n", [])), \
+                             return_value=([], "#!/bin/bash\necho init\n", [], [])), \
                 patch.object(web_tasks, "sync_ssh_port_firewall_for_dd",
                              return_value=None), \
                 patch.object(web_tasks, "delete_os_version",
@@ -563,6 +563,123 @@ class TestDdHostKeyChangedNotifiesFailure(_TempCredFile):
         self.assertEqual(args[1], 1)
         self.assertEqual(args[2], "❌ DD 初始化失败")
         self.assertIn("host key", args[3])
+
+
+class TestFailureNoticeNoDoubleInstancePrefix(_TempCredFile):
+    """失败通知不再拼两遍实例前缀（2026-12-08）：oci/dd_init.py 的
+    各事件 message 本身已以“实例 {名}（{IP}）”开头，_on_event 再拼
+    一遍会让实例行出现两次（用户在 Bark 历史里看到的第三条就是
+    这样）。现在直接传 message，实例前缀恰一次。"""
+
+    _MSG_FAILED = ("实例 ARM_2026-12-07（203.0.113.10）"
+                   "初始化脚本退出码 1。\n[log tail]")
+    _MSG_IPV6 = ("实例 ARM_2026-12-07（203.0.113.10）"
+                 "延时开启 IPv6 失败：无默认路由。")
+
+    def _bot_on_event(self, notify, event_type, message):
+        preset = {"display_name": "ARM_2026-12-07",
+                  "shape": "VM.Standard.A1.Flex", "ocpus": 3,
+                  "memory_gb": 12, "boot_volume_size_gbs": 47,
+                  "root_password": "pw-test-123",
+                  "dd": True, "count": 1,
+                  "startup_script": "#!/bin/bash\necho hi\n"}
+        instances = [{"name": "ARM_2026-12-07",
+                      "public_ip": "203.0.113.10",
+                      "instance_id": "ocid1.instance.oc1..aaa1"}]
+        with patch.object(he, "DD_ENABLED", True), \
+                patch.object(he, "_dd_security_payload",
+                             return_value=([], "#!/bin/bash\necho init\n", [], [])), \
+                patch.object(he, "sync_ssh_port_firewall_for_dd",
+                             return_value=None), \
+                patch.object(he, "start_dd_trigger_and_init",
+                             return_value=None) as mock_dd, \
+                patch.object(he, "notify_dual",
+                             return_value={"telegram": True, "bark": True,
+                                           "errors": []}) as dual_fn:
+            he._start_dd_init(preset, instances, notify,
+                              task_id=None, cli=MagicMock())
+            on_event = mock_dd.call_args.kwargs["on_event"]
+            on_event(event_type, message)
+        return dual_fn
+
+    def _web_on_event(self, notify, event_type, message):
+        params = {"display_name": "ARM_2026-12-07",
+                  "shape": "VM.Standard.A1.Flex", "ocpus": 3,
+                  "memory_gb": 12, "boot_volume_size_gbs": 47,
+                  "dd": True, "install_security": True}
+        result = SimpleNamespace(
+            instance_id="ocid1.instance.oc1..aaa1", attempts=1,
+            elapsed_seconds=162.4, cpu_model=None)
+        with patch.object(web_tasks, "DD_ENABLED", True), \
+                patch.object(web_tasks, "wait_for_public_ip",
+                             return_value="203.0.113.10"), \
+                patch.object(web_tasks, "notify_boot_success",
+                             return_value={"telegram": True, "bark": True,
+                                           "errors": []}), \
+                patch.object(web_tasks, "_dd_security_payload",
+                             return_value=([], "#!/bin/bash\necho init\n", [], [])), \
+                patch.object(web_tasks, "sync_ssh_port_firewall_for_dd",
+                             return_value=None), \
+                patch.object(web_tasks, "delete_os_version",
+                             return_value=None), \
+                patch.object(web_tasks, "start_dd_trigger_and_init",
+                             return_value=None) as mock_dd, \
+                patch.object(web_tasks, "notify_dual",
+                             return_value={"telegram": True, "bark": True,
+                                           "errors": []}) as dual_fn:
+            web_tasks._notify_grab_success(
+                MagicMock(), "t1", MagicMock(), params, result, notify)
+            on_event = mock_dd.call_args.kwargs["on_event"]
+            on_event(event_type, message)
+        return dual_fn
+
+    def test_bot_init_failed_body_is_message_itself(self):
+        notify = {"token": "T", "chat_id": 1,
+                  "root_password": "pw-test-123", "lang": "zh"}
+        dual_fn = self._bot_on_event(notify, "init_failed",
+                                     self._MSG_FAILED)
+        dual_fn.assert_called_once()
+        args, _kwargs = dual_fn.call_args
+        self.assertEqual(args[2], "❌ DD 初始化失败")
+        self.assertEqual(args[3], self._MSG_FAILED)
+        self.assertEqual(args[3].count("实例 ARM_2026-12-07"), 1)
+
+    def test_bot_ipv6_enable_failed_body_is_message_itself(self):
+        notify = {"token": "T", "chat_id": 1,
+                  "root_password": "pw-test-123", "lang": "zh"}
+        dual_fn = self._bot_on_event(notify, "ipv6_enable_failed",
+                                     self._MSG_IPV6)
+        dual_fn.assert_called_once()
+        args, _kwargs = dual_fn.call_args
+        self.assertEqual(args[2], "❌ IPv6 开启失败")
+        self.assertEqual(args[3], self._MSG_IPV6)
+        self.assertEqual(args[3].count("实例 ARM_2026-12-07"), 1)
+
+    def test_web_init_failed_body_is_message_itself(self):
+        notify = {"token": "T", "chat_id": 1,
+                  "profile_label": "圣何塞", "region_label": "圣何塞",
+                  "region_code": "us-sanjose-1",
+                  "root_password": "pw-test-123", "lang": "zh"}
+        dual_fn = self._web_on_event(notify, "init_failed",
+                                     self._MSG_FAILED)
+        dual_fn.assert_called_once()
+        args, _kwargs = dual_fn.call_args
+        self.assertEqual(args[2], "❌ DD 初始化失败")
+        self.assertEqual(args[3], self._MSG_FAILED)
+        self.assertEqual(args[3].count("实例 ARM_2026-12-07"), 1)
+
+    def test_web_ipv6_enable_failed_body_is_message_itself(self):
+        notify = {"token": "T", "chat_id": 1,
+                  "profile_label": "圣何塞", "region_label": "圣何塞",
+                  "region_code": "us-sanjose-1",
+                  "root_password": "pw-test-123", "lang": "zh"}
+        dual_fn = self._web_on_event(notify, "ipv6_enable_failed",
+                                     self._MSG_IPV6)
+        dual_fn.assert_called_once()
+        args, _kwargs = dual_fn.call_args
+        self.assertEqual(args[2], "❌ IPv6 开启失败")
+        self.assertEqual(args[3], self._MSG_IPV6)
+        self.assertEqual(args[3].count("实例 ARM_2026-12-07"), 1)
 
 
 if __name__ == "__main__":

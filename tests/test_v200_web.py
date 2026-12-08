@@ -193,6 +193,47 @@ class TestCloudReportChineseStates(unittest.TestCase):
         self.assertIn("if body.dd and not DD_ENABLED:", create_py)
         self.assertIn("DD_DISABLED_MESSAGE", create_py)
 
+    def test_create_form_has_reserved_ip_option(self):
+        """创建表单有“公网 IP”三选一（与机器人开机表单同步）。
+
+        临时 IP（默认）/ 使用已有保留 IP（下拉列未绑定的保留 IP）/
+        新建保留 IP 并使用；collectPayload 把 public_ip_mode 与
+        reserved_ip_id 发给后端（后两种不分临时 IP）；选项标签与提
+        示进中英文字典（字典覆盖测试会校验模板里每个 data-i18n 键
+        都在字典里）；保留 IP 下拉数据走 GET /api/reserved-ips。
+        """
+        html = read("web/templates/create.html")
+        self.assertIn('name="public-ip-mode" value="ephemeral"', html)
+        self.assertIn('name="public-ip-mode" value="reserved_existing"',
+                      html)
+        self.assertIn('name="public-ip-mode" value="reserved_new"', html)
+        self.assertIn('id="reserved-ip-id"', html)
+        self.assertIn('data-i18n="create.public_ip"', html)
+        self.assertIn('data-i18n="create.public_ip_ephemeral"', html)
+        self.assertIn('data-i18n="create.public_ip_reserved_existing"',
+                      html)
+        self.assertIn('data-i18n="create.public_ip_reserved_new"', html)
+        self.assertIn('data-i18n="create.reserved_ip_hint"', html)
+        create_js = read("web/static/js/create.js")
+        self.assertIn('public_ip_mode: publicIpMode()', create_js)
+        self.assertIn('reserved_ip_id: publicIpMode()', create_js)
+        self.assertIn('"/api/reserved-ips"', create_js)
+        self.assertIn('t("create.reserved_ip_required")', create_js)
+        i18n = read("web/static/js/i18n.js")
+        self.assertIn('"create.public_ip_ephemeral": { zh: "自动分配临时 IP",',
+                      i18n)
+        self.assertIn('"create.public_ip_reserved_existing": '
+                      '{ zh: "使用已有保留 IP",', i18n)
+        self.assertIn('"create.public_ip_reserved_new": '
+                      '{ zh: "新建保留 IP 并使用",', i18n)
+        self.assertIn('"create.reserved_ip_required": { zh: "已选“使用已有保留 IP”，',
+                      i18n)
+        create_py = read("web/routes/create.py")
+        self.assertIn("public_ip_mode", create_py)
+        self.assertIn("reserved_ip_id", create_py)
+        self.assertIn('"/api/reserved-ips"', create_py)
+        self.assertIn("list_unbound_reserved_ips", create_py)
+
 
 
 class TestI18nSwitch(unittest.TestCase):
@@ -571,11 +612,11 @@ class TestVersion200(unittest.TestCase):
     """A4：版本号 2.10。"""
 
     def test_version_file(self):
-        self.assertEqual(read("VERSION").strip(), "2.42.2")
+        self.assertEqual(read("VERSION").strip(), "2.43.3")
 
     def test_readme_top_version(self):
         readme = read("README.md")
-        self.assertIn("**当前版本：v2.42.2**", readme)
+        self.assertIn("**当前版本：v2.43.3**", readme)
 
     def test_static_assets_carry_version_query(self):
         """静态资源链接带 ?v= 版本号（发版后浏览器拉新 CSS，不再用缓存的旧样式把顶栏滚走）。"""

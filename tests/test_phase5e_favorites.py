@@ -46,9 +46,17 @@ class FavoritesTestCase(unittest.TestCase):
         SESSIONS.reset()
         self.client = TestClient(self.app)
         self.anon = TestClient(self.app)
+        # CSRF strict mode: TestClient sends no Origin by default, so
+        # every /api/* write would 403; give both clients a same-site
+        # Origin like a browser.
+        self.client.headers.update({"Origin": "http://testserver"})
+        self.anon.headers.update({"Origin": "http://testserver"})
         self.client.post("/api/auth/login",
                          json={"username": "admin",
                                "password": TEST_PASSWORD})
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
 
     def tearDown(self):
         self._data_dir_patcher.stop()

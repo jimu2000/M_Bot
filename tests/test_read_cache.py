@@ -137,6 +137,7 @@ class ReadCacheTestCase(unittest.TestCase):
             _p.start()
             self.addCleanup(_p.stop)
         self.client = TestClient(self.app)
+        self.client.headers.update({"Origin": "http://testserver"})
         self._login()
 
     def tearDown(self):
@@ -144,9 +145,15 @@ class ReadCacheTestCase(unittest.TestCase):
         self._tmp.cleanup()
 
     def _login(self, username="admin", password=None):
-        return self.client.post("/api/auth/login",
-                                json={"username": username,
-                                      "password": password or TEST_PASSWORD})
+        r = self.client.post("/api/auth/login",
+                             json={"username": username,
+                                   "password": password or TEST_PASSWORD})
+        # CSRF: fetch the session-bound token like a browser (login itself
+        # is CSRF-exempt; writes need Origin + token).
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
+        return r
 
 
 class TestQuotaCache(ReadCacheTestCase):
@@ -264,10 +271,21 @@ class TestQuotaCache(ReadCacheTestCase):
         # Quota cached, then instance terminate clears it.
         # 配额已缓存，终止实例清掉它，下次读配额要重新调 OCI。
         self.client.get("/api/quota")
-        with patch("web.routes.instances.terminate_instance"):
+        # 终止是敏感操作（P1-18），须 10 分钟内重新认证过；且须
+        # confirm_name 等于实例当前显示名（P0-12）。之前 CSRF 403
+        # 把这两层都盖住了（请求根本到不了路由）。
+        self.client.post("/api/auth/reauth",
+                         json={"password": TEST_PASSWORD})
+        with patch("web.routes.instances.resolve_profile",
+                   return_value=(MagicMock(), "compartment")), \
+                patch("web.routes.instances.get_instance",
+                      return_value={"data": {"id": FAKE_VOLUME,
+                                            "display-name": "instance-a1"}}), \
+                patch("web.routes.instances.terminate_instance"):
             r = self.client.post(
                 f"/api/instances/{FAKE_VOLUME}/terminate",
-                json={"confirm": True, "preserve_boot_volume": True})
+                json={"confirm": True, "confirm_name": "instance-a1",
+                      "preserve_boot_volume": True})
         self.assertEqual(r.status_code, 200)
         self.client.get("/api/quota")
         self.assertEqual(mock_summary.call_count, 2)

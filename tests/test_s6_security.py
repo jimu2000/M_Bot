@@ -143,11 +143,58 @@ class TestVpsSecurityGuard(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_bark_key_in_post_body_not_url(self):
-        self.assertIn("https://api.day.app/push", self.text)
+        # Bark 服务端默认官方地址，推送走 ${BARK_SERVER%/}/push。
+        self.assertIn('BARK_SERVER="https://api.day.app"', self.text)
+        self.assertIn('"${BARK_SERVER%/}/push"', self.text)
         self.assertIn('\\"device_key\\":\\"$BARK_KEY\\"', self.text)
         self.assertIn("--data @-", self.text)
         self.assertNotIn("api.day.app/$BARK_KEY", self.text)
         self.assertNotIn("--data-urlencode", self.text)
+
+    def test_bark_key_from_shared_guard_config(self):
+        # P2-21：Bark Key 只读流量看门狗的同一份配置
+        # /root/.traffic_guard_bark，不再从别的脚本文件里 grep 抠。
+        self.assertIn('/root/.traffic_guard_bark', self.text)
+        self.assertIn("'^BARK_KEY='", self.text)
+        self.assertNotIn("auto_limit.sh", self.text)
+        self.assertNotIn("oracle_traffic_ultimate", self.text)
+        self.assertNotIn("grep -m1 -o 'BARK_KEY", self.text)
+        # 找不到即明确告警。
+        self.assertIn("Bark 设备 Key 未配置", self.text)
+
+    def test_bark_key_read_live_from_config_file(self):
+        # 真跑 Bark Key 读取段：配了文件的读到 Key，没配的明确告警。
+        import tempfile as _tf
+        head = self.text.split("# ---------- 工具函数 ----------")[0]
+        with _tf.TemporaryDirectory() as tmp:
+            conf = os.path.join(tmp, "bark.conf")
+            with open(conf, "w", encoding="utf-8") as f:
+                f.write("BARK_KEY=test-device-key\n"
+                        "BARK_SERVER=https://bark.example.com\n")
+            env = dict(os.environ,
+                       SECURITY_GUARD_BARK_CONFIG_FILE=conf,
+                       SECURITY_GUARD_STATE_DIR=os.path.join(tmp, "state"),
+                       SECURITY_GUARD_BASELINE_DIR=os.path.join(
+                           tmp, "baseline"))
+            out = subprocess.run(
+                ["bash", "-c",
+                 head + '\necho "KEY=$BARK_KEY SERVER=$BARK_SERVER"\n'],
+                capture_output=True, text=True, cwd=REPO, env=env)
+            self.assertIn("KEY=test-device-key", out.stdout, out.stderr)
+            self.assertIn("SERVER=https://bark.example.com", out.stdout)
+            # 无配置文件：Key 为空且有明确告警。
+            env = dict(os.environ,
+                       SECURITY_GUARD_BARK_CONFIG_FILE=os.path.join(
+                           tmp, "no-such.conf"),
+                       SECURITY_GUARD_STATE_DIR=os.path.join(tmp, "state"),
+                       SECURITY_GUARD_BASELINE_DIR=os.path.join(
+                           tmp, "baseline"))
+            out = subprocess.run(
+                ["bash", "-c",
+                 head + '\necho "KEY=$BARK_KEY"\n'],
+                capture_output=True, text=True, cwd=REPO, env=env)
+            self.assertIn("KEY=", out.stdout)
+            self.assertIn("Bark 设备 Key 未配置", out.stderr)
 
     def test_cpu_whitelist_anchored(self):
         self.assertIn("is_whitelisted_comm()", self.text)
@@ -270,44 +317,6 @@ class TestDependabotAndSecurityMd(unittest.TestCase):
         self.assertIn("Reporting a Vulnerability", text)
         self.assertIn("MBOT_PINNED_TAG", text)
         self.assertIn("SHA256", text)
-
-
-class TestTrafficUltimateNoShell(unittest.TestCase):
-    def setUp(self):
-        self.text = read("scripts/oracle_traffic_ultimate.py")
-        self.mod = load_py("scripts/oracle_traffic_ultimate.py", "s6_ult")
-
-    def test_no_shell_true_in_code(self):
-        # 只允许模块 docstring 里提一句“无 shell=True”；代码里不得出现。
-        body = self.text.split('"""', 2)[2]
-        self.assertNotIn("shell=True", body)
-        self.assertIn("def run_cmd(argv):", self.text)
-
-    def test_geo_https_and_bark_push(self):
-        self.assertIn("https://api.ip.sb/geoip/", self.text)
-        self.assertIn("https://ipwho.is/", self.text)
-        self.assertIn("https://api.day.app/push", self.text)
-        # 注释/docstring 里可提及旧接口，但代码里不得再有它的 URL 字面量。
-        self.assertIsNone(re.search(r"""["']http://ip-api\.com""",
-                                    self.text))
-        # Bark Key 不得写死在代码里（只能从配置文件/环境变量读）。
-        self.assertIsNone(re.search(r"BARK_KEY\s*=\s*[\"'][^\"']+[\"']",
-                                    self.text))
-
-    def test_v6_and_feature_rule(self):
-        self.assertIn("def is_circuit_broken_v6", self.text)
-        self.assertIn("def ensure_chain6", self.text)
-        self.assertIn("ip6tables", self.text)
-        self.assertIn("fc00::/7", self.text)
-
-    def test_run_cmd_argv_no_shell(self):
-        with patch("subprocess.run") as mr:
-            mr.return_value = MagicMock(returncode=0, stdout="x",
-                                        stderr="")
-            rc, out, _ = self.mod.run_cmd(["echo", "hi; rm -rf /"])
-        argv = mr.call_args.args[0]
-        self.assertEqual(argv, ["echo", "hi; rm -rf /"])
-        self.assertNotIn("shell", mr.call_args.kwargs)
 
 
 class TestTrafficGuardBarkPush(unittest.TestCase):

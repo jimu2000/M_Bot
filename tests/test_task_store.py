@@ -386,5 +386,125 @@ class TestSigningKeyPermissions(unittest.TestCase):
             self.assertEqual(mode, 0o600)
 
 
+class TestGrabSpecNoPlaintextPassword(TaskStoreTestCase):
+    """P0-10（v2.43.2）：grab_spec 里不再存 root 密码明文。"""
+
+    def setUp(self):
+        super().setUp()
+        # build_grab_spec 会把密码存进凭据库待取回条目；凭据文件与
+        # 签名密钥都指到临时目录，不碰真实数据目录。
+        self._cred_patch = patch(
+            "tgbot.instance_credentials.CREDENTIALS_FILE",
+            os.path.join(self._tmp.name, "instance_credentials.json"))
+        self._cred_patch.start()
+        self.addCleanup(self._cred_patch.stop)
+        self._key_patch = patch.dict(
+            os.environ,
+            {"MBOT_TASK_SIGNING_KEY_FILE": os.path.join(
+                self._tmp.name, "task_signing.key")})
+        self._key_patch.start()
+        self.addCleanup(self._key_patch.stop)
+
+    def _spec_with_password(self, password="pw-test-123456"):
+        user_data = ("#cloud-config\ndisable_root: false\nchpasswd:\n"
+                     "  list: |\n    root:" + password + "\n"
+                     "  expire: false\n")
+        return task_store.build_grab_spec(
+            "DEFAULT", "ap-singapore-1", "comp",
+            {"display_name": "AMD_2026-01-02",
+             "shape": "VM.Standard.E2.1.Micro", "user_data": user_data,
+             "count": 1},
+            {"chat_id": 654321, "root_password": password}), password
+
+    def test_spec_has_reference_not_plaintext(self):
+        spec, password = self._spec_with_password()
+        self.assertNotIn("root_password", spec["notify"])
+        self.assertNotIn(password, str(spec))
+        ref = spec["notify"].get("credential_ref")
+        self.assertTrue(ref)
+        # Stored user_data has the placeholder, not the password. 落盘的
+        # user_data 里是占位符，不是密码。
+        self.assertIn(task_store.GRAB_PASSWORD_PLACEHOLDER,
+                      spec["params"]["user_data"])
+        self.assertNotIn(password, spec["params"]["user_data"])
+        self.assertTrue(task_store.verify_grab_spec(spec))
+
+    def test_resolve_roundtrip(self):
+        """旧明文读入 → 迁移 → 新格式读出：resolve 还原出原密码与 user_data。"""
+        spec, password = self._spec_with_password()
+        params, notify = task_store.resolve_grab_spec_credentials(spec)
+        self.assertEqual(notify["root_password"], password)
+        self.assertIn("root:" + password, params["user_data"])
+        self.assertNotIn(task_store.GRAB_PASSWORD_PLACEHOLDER,
+                         params["user_data"])
+
+    def test_resolve_missing_pending_fails_closed(self):
+        """待取回凭据丢了：resolve 抛错，绝不拿占位符去建机。"""
+        spec, _password = self._spec_with_password()
+        from tgbot.instance_credentials import delete_pending_credential
+        delete_pending_credential(spec["notify"]["credential_ref"])
+        with self.assertRaises(ValueError):
+            task_store.resolve_grab_spec_credentials(spec)
+
+    def test_spec_without_password_resolves(self):
+        spec = task_store.build_grab_spec(
+            "DEFAULT", "ap-singapore-1", "comp",
+            {"display_name": "AMD_2026-01-02",
+             "shape": "VM.Standard.E2.1.Micro",
+             "user_data": "#!/bin/bash\necho hi", "count": 1},
+            {"chat_id": 654321})
+        params, notify = task_store.resolve_grab_spec_credentials(spec)
+        self.assertEqual(params["user_data"], "#!/bin/bash\necho hi")
+        self.assertNotIn("root_password", notify)
+
+    def test_legacy_spec_sanitizes(self):
+        """旧格式规格（notify 明文）就地迁移成引用格式并可 resolve。"""
+        user_data = ("#cloud-config\nchpasswd:\n  list: |\n"
+                     "    root:pw-test-123456\n")
+        spec = {
+            "profile": "DEFAULT", "region": "ap-singapore-1",
+            "compartment_id": "comp",
+            "params": {"display_name": "AMD_2026-01-02", "count": 1,
+                       "user_data": user_data},
+            "notify": {"chat_id": 654321,
+                       "root_password": "pw-test-123456"},
+            "successes": [],
+        }
+        self.assertTrue(task_store.sanitize_grab_spec(spec))
+        self.assertNotIn("root_password", spec["notify"])
+        self.assertTrue(spec["notify"].get("credential_ref"))
+        self.assertNotIn("pw-test-123456", spec["params"]["user_data"])
+        params, notify = task_store.resolve_grab_spec_credentials(spec)
+        self.assertEqual(notify["root_password"], "pw-test-123456")
+        self.assertIn("root:pw-test-123456", params["user_data"])
+
+    def test_migrate_stored_specs(self):
+        """清理动作：tasks.json 里残留的明文 grab_spec 改成引用。"""
+        record = task_store.create_record(
+            self.path, "bot", "grab", detail="抢机测试", status="running")
+        spec = {
+            "profile": "DEFAULT", "region": "ap-singapore-1",
+            "compartment_id": "comp",
+            "params": {"display_name": "AMD_2026-01-02", "count": 1,
+                       "user_data": "#cloud-config\n    root:pw-old-123456\n"},
+            "notify": {"chat_id": 654321,
+                       "root_password": "pw-old-123456"},
+            "successes": [],
+        }
+        task_store.sign_grab_spec(spec)
+        task_store.update_record(self.path, record["id"],
+                                 fields={"grab_spec": spec})
+        migrated = task_store.migrate_stored_grab_specs(self.path)
+        self.assertEqual(migrated, 1)
+        stored = task_store.get_record(self.path, record["id"])["grab_spec"]
+        self.assertNotIn("root_password", stored["notify"])
+        self.assertNotIn("pw-old-123456", str(stored))
+        self.assertTrue(task_store.verify_grab_spec(stored))
+        params, notify = task_store.resolve_grab_spec_credentials(stored)
+        self.assertEqual(notify["root_password"], "pw-old-123456")
+        # Second run finds nothing to migrate. 第二遍无事可做。
+        self.assertEqual(task_store.migrate_stored_grab_specs(self.path), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

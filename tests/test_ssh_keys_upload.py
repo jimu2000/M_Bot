@@ -66,9 +66,14 @@ class SshKeysUploadTestCase(unittest.TestCase):
         TASKS.reset()
         self.client = TestClient(self.app)
         self.anon = TestClient(self.app)
+        self.client.headers.update({"Origin": "http://testserver"})
+        self.anon.headers.update({"Origin": "http://testserver"})
         self.client.post("/api/auth/login",
                          json={"username": "admin",
                                "password": TEST_PASSWORD})
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
 
     def tearDown(self):
         for patcher in reversed(self._patchers):

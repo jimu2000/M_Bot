@@ -83,6 +83,7 @@ class BootBackupInstanceWebTestCase(unittest.TestCase):
         SESSIONS.reset()
         TASKS.reset()
         self.client = TestClient(self.app)
+        self.client.headers.update({"Origin": "http://testserver"})
         self._login()
 
     def tearDown(self):
@@ -90,9 +91,13 @@ class BootBackupInstanceWebTestCase(unittest.TestCase):
         self._tmp.cleanup()
 
     def _login(self, username="admin", password=None):
-        return self.client.post("/api/auth/login",
-                                json={"username": username,
-                                      "password": password or TEST_PASSWORD})
+        r = self.client.post("/api/auth/login",
+                             json={"username": username,
+                                   "password": password or TEST_PASSWORD})
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
+        return r
 
 
 class TestBootBackupsIncludeAll(BootBackupInstanceWebTestCase):

@@ -45,11 +45,16 @@ class PanelRestartTestCase(unittest.TestCase):
 
     def setUp(self):
         self.client = TestClient(self.app)
+        self.client.headers.update({"Origin": "http://testserver"})
         r = self.client.post("/api/auth/login",
                              json={"username": "admin",
                                    "password": TEST_PASSWORD})
         self.assertEqual(r.status_code, 200, r.text)
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
         self.anon = TestClient(self.app)
+        self.anon.headers.update({"Origin": "http://testserver"})
 
     def _unit_dir_with(self, *names):
         """建一个临时 systemd 单元目录，里面放给定的 .service 空文件。"""

@@ -49,14 +49,29 @@ class GfwWebTestCase(unittest.TestCase):
         self._data_dir_patcher = patch.object(bot_config, "DATA_DIR",
                                               self._tmp.name)
         self._data_dir_patcher.start()
+        # Same isolation for the web auth DB (web.config.DATA_DIR): it
+        # defaults to a shared on-disk SQLite file, and a test process
+        # running in parallel can wipe this client's session mid-test
+        # (intermittent 401s on write requests).
+        self._web_data_dir_patcher = patch("web.config.DATA_DIR",
+                                           self._tmp.name)
+        self._web_data_dir_patcher.start()
         LOGIN_GUARD.reset()
         SESSIONS.reset()
         self.client = TestClient(self.app)
+        # CSRF strict mode: TestClient sends no Origin by default, so
+        # every /api/* write would 403; give the client a same-site
+        # Origin like a browser.
+        self.client.headers.update({"Origin": "http://testserver"})
         self.client.post("/api/auth/login",
                          json={"username": "admin",
                                "password": TEST_PASSWORD})
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
 
     def tearDown(self):
+        self._web_data_dir_patcher.stop()
         self._data_dir_patcher.stop()
         self._tmp.cleanup()
 

@@ -116,6 +116,8 @@ class InstanceOpsTestCase(unittest.TestCase):
             _p.start()
             self.addCleanup(_p.stop)
         self.client = TestClient(self.app)
+        # CSRF 严格模式默认开启，写请求须带同站 Origin。
+        self.client.headers.update({"Origin": "http://testserver"})
         self._login()
 
     def tearDown(self):
@@ -123,13 +125,25 @@ class InstanceOpsTestCase(unittest.TestCase):
         self._tmp.cleanup()
 
     def _login(self, username="admin", password=None):
-        return self.client.post("/api/auth/login",
-                                json={"username": username,
-                                      "password": password or TEST_PASSWORD})
+        r = self.client.post("/api/auth/login",
+                             json={"username": username,
+                                   "password": password or TEST_PASSWORD})
+        # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上。
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
+        return r
 
 
 class TestChangeIpApi(InstanceOpsTestCase):
     """POST /api/instances/{id}/change-ip。"""
+
+    def setUp(self):
+        super().setUp()
+        # 换 IP 是敏感操作（P1-18），须 10 分钟内重新认证过；之前
+        # CSRF 403 把这层盖住了（请求根本到不了 reauth 检查）。
+        self.client.post("/api/auth/reauth",
+                         json={"password": TEST_PASSWORD})
 
     @patch("web.routes.instances.change_public_ip",
            return_value=FAKE_NEW_IP)
@@ -142,7 +156,10 @@ class TestChangeIpApi(InstanceOpsTestCase):
         self.assertTrue(body["ok"])
         self.assertEqual(body["old_ip"], FAKE_OLD_IP)
         self.assertEqual(body["new_ip"], FAKE_NEW_IP)
-        mock_change.assert_called_once_with(ANY, ANY, FAKE_INSTANCE)
+        # P0-8：换 IP 先建后删，删旧 IP 前经 on_old_ip_record 回调把
+        # 旧 IP 写进持久任务记录；断言须含这个新增的回调参数。
+        mock_change.assert_called_once_with(
+            ANY, ANY, FAKE_INSTANCE, on_old_ip_record=ANY)
 
     @patch("web.routes.instances.change_public_ip")
     def test_change_ip_without_confirm_400(self, mock_change):

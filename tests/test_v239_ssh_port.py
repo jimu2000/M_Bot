@@ -38,7 +38,6 @@ import tgbot.handlers_extra as he  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GUARD_PATH = os.path.join(ROOT, "scripts", "oracle_traffic_guard.py")
-ULTIMATE_PATH = os.path.join(ROOT, "scripts", "oracle_traffic_ultimate.py")
 
 FAKE_IP = "203.0.113.10"
 FAKE_INSTANCE = "ocid1.instance.oc1..v239test"
@@ -307,8 +306,6 @@ class TestWatchdogDetectNewPort(unittest.TestCase):
 
     模拟的是“DD/加固后 sshd 已监听新端口”的机器：ss 输出里 sshd
     在 DD_SSH_PORT 上，detect 必须返回 DD_SSH_PORT 而不是写死的旧端口。
-    Shell 版 oracle_traffic_ultimate.py 的同款识别由
-    test_cross_distro_instance_scripts 覆盖（桩 ss/sshd 真跑 detect）。
     """
 
     def test_guard_script_reads_ss_listening_port(self):
@@ -341,36 +338,6 @@ class TestWatchdogDetectNewPort(unittest.TestCase):
 
         with patch.object(mod, "run_cmd_argv", side_effect=fake_run):
             self.assertEqual(mod.detect_ssh_port(), DD_SSH_PORT)
-
-    def test_ultimate_script_module_port_is_detected(self):
-        # oracle_traffic_ultimate.py 是 cron 每 10 分钟拉起的一次性进程，
-        # 模块导入即本次运行的检测：桩 ss 报新端口时 SSH_PORT 就是新端口。
-        spec, mod = _load_script(ULTIMATE_PATH, "ultimate_tpl_v239")
-
-        def fake_run(argv, **kwargs):
-            result = MagicMock()
-            if argv[:1] == ["ss"]:
-                result.returncode = 0
-                result.stdout = (
-                    f"LISTEN 0 128 0.0.0.0:{DD_SSH_PORT} 0.0.0.0:* "
-                    "users:((\"sshd\",pid=123,fd=3))\n")
-                result.stderr = ""
-            elif argv[:1] == ["ip"]:
-                result.returncode = 0
-                result.stdout = "default via 10.0.0.1 dev eth0\n"
-                result.stderr = ""
-            else:
-                result.returncode = 1
-                result.stdout = ""
-                result.stderr = ""
-            return result
-
-        with patch("subprocess.run", side_effect=fake_run):
-            spec.loader.exec_module(mod)
-            detected = mod._detect_ssh_port()
-        self.assertEqual(mod.SSH_PORT, DD_SSH_PORT)
-        self.assertEqual(detected, DD_SSH_PORT)
-
 
 class _FakeRegistry:
     """web.tasks._notify_grab_success 要的 registry（只记 append_log）。"""
@@ -410,7 +377,7 @@ class TestNotifyGrabSuccessFirewallSync(unittest.TestCase):
                       return_value={"telegram": True, "bark": True,
                                     "errors": []}), \
                 patch("web.tasks._dd_security_payload",
-                      return_value=([], "#!/bin/bash\necho hi\n", [])), \
+                      return_value=([], "#!/bin/bash\necho hi\n", [], [])), \
                 patch("web.tasks.resolve_root_password",
                       return_value="pw"), \
                 patch("web.tasks.notify_dual") as mock_dual, \
@@ -503,7 +470,7 @@ class TestStartDdInitFirewallSync(unittest.TestCase):
                 patch.object(he, "start_dd_trigger_and_init",
                              side_effect=fake_start), \
                 patch.object(he, "_dd_security_payload",
-                             return_value=([], "script", [])), \
+                             return_value=([], "script", [], [])), \
                 patch.object(he, "resolve_root_password",
                              return_value="pw"), \
                 patch.object(he, "notify_dual") as mock_dual, \

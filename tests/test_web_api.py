@@ -50,6 +50,7 @@ FAKE_VOLUME = "ocid1.bootvolume.oc1..testxxxx"
 FAKE_IMAGE = "ocid1.image.oc1..testxxxx"
 FAKE_SUBNET = "ocid1.subnet.oc1..testxxxx"
 FAKE_IP = "203.0.113.10"
+FAKE_PUBLIC_IP = "ocid1.publicip.oc1..testxxxx"
 
 TEST_PASSWORD = "test-password"
 
@@ -166,6 +167,11 @@ class WebApiTestCase(unittest.TestCase):
             self.addCleanup(_p.stop)
         self.client = TestClient(self.app)
         self.anon = TestClient(self.app)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin；
+        # 像浏览器一样补 Origin 头（anon 也补，未登录写请求仍由
+        # 路由鉴权返回 401，见 web/app.py _csrf_check）。
+        self.client.headers.update({"Origin": "http://testserver"})
+        self.anon.headers.update({"Origin": "http://testserver"})
 
     def tearDown(self):
         # 等后台抢机线程收尾再删临时目录：_run_grabber 在任务结束后
@@ -182,9 +188,16 @@ class WebApiTestCase(unittest.TestCase):
 
     def _login(self, username="admin", password=TEST_PASSWORD):
         """登录并返回响应（成功时 TestClient 自动保存 cookie）。"""
-        return self.client.post("/api/auth/login",
-                                json={"username": username,
-                                      "password": password})
+        r = self.client.post("/api/auth/login",
+                             json={"username": username,
+                                   "password": password})
+        if r.status_code == 200:
+            # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上
+            #（P1-14：CSRF 严格模式默认开启）。
+            _csrf = self.client.get("/api/auth/csrf-token").json()
+            if _csrf.get("csrfToken"):
+                self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
+        return r
 
     def _wait_task_status(self, task_id, statuses, timeout=5.0):
         """轮询任务直到状态进入 statuses，返回任务字典。"""
@@ -282,6 +295,9 @@ class TestInstancesApi(WebApiTestCase):
         self.addCleanup(self._vnic_atts_patcher.stop)
         self.addCleanup(self._vnic_ips_patcher.stop)
         self._login()
+        # 终止/重装/换 IP 是敏感操作（P1-18），须 10 分钟内重新认证过。
+        self.client.post("/api/auth/reauth",
+                         json={"password": TEST_PASSWORD})
 
     @patch("web.routes.instances.attach_public_ips_bulk", return_value=[FAKE_IP])
     @patch("web.routes.instances.cached_raw_instances", return_value=FAKE_INSTANCES)
@@ -461,11 +477,15 @@ class TestInstancesApi(WebApiTestCase):
         mock_terminate.assert_not_called()
 
     @patch("web.routes.instances.terminate_instance")
-    def test_terminate_with_confirm(self, mock_terminate):
-        """confirm=true 时终止（不传 preserve_boot_volume，用默认 False
-        永久删引导卷）。"""
+    @patch("web.routes.instances.get_instance",
+           return_value={"data": {"id": FAKE_INSTANCE,
+                                  "display-name": "instance-a1"}})
+    def test_terminate_with_confirm(self, mock_get, mock_terminate):
+        """confirm=true 且 confirm_name 等于实例名时终止（不传
+        preserve_boot_volume，用默认 False 永久删引导卷）。"""
         r = self.client.post(f"/api/instances/{FAKE_INSTANCE}/terminate",
-                             json={"confirm": True})
+                             json={"confirm": True,
+                                   "confirm_name": "instance-a1"})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["action"], "terminate")
         self.assertFalse(r.json()["preserve_boot_volume"])
@@ -473,17 +493,50 @@ class TestInstancesApi(WebApiTestCase):
             ANY, FAKE_INSTANCE, preserve_boot_volume=False)
 
     @patch("web.routes.instances.terminate_instance")
-    def test_terminate_preserve_boot_volume(self, mock_terminate):
+    @patch("web.routes.instances.get_instance",
+           return_value={"data": {"id": FAKE_INSTANCE,
+                                  "display-name": "instance-a1"}})
+    def test_terminate_preserve_boot_volume(self, mock_get, mock_terminate):
         """preserve_boot_volume=true 时终止并保留引导卷
         （前端“删除（保留启动盘）”用）。"""
         r = self.client.post(f"/api/instances/{FAKE_INSTANCE}/terminate",
                              json={"confirm": True,
+                                   "confirm_name": "instance-a1",
                                    "preserve_boot_volume": True})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["action"], "terminate")
         self.assertTrue(r.json()["preserve_boot_volume"])
         mock_terminate.assert_called_once_with(
             ANY, FAKE_INSTANCE, preserve_boot_volume=True)
+
+    @patch("web.routes.instances.terminate_instance")
+    @patch("web.routes.instances.get_instance",
+           return_value={"data": {"id": FAKE_INSTANCE,
+                                  "display-name": "instance-a1"}})
+    def test_terminate_wrong_confirm_name_400(self, mock_get,
+                                              mock_terminate):
+        """确认名与实例名不符时返回 400，不执行终止（与重装同款）。"""
+        r = self.client.post(f"/api/instances/{FAKE_INSTANCE}/terminate",
+                             json={"confirm": True,
+                                   "confirm_name": "wrong-name"})
+        self.assertEqual(r.status_code, 400)
+        mock_terminate.assert_not_called()
+
+    @patch("web.routes.instances.terminate_instance")
+    def test_terminate_without_reauth_403(self, mock_terminate):
+        """登录了但 10 分钟内没重新认证过时，终止返回 403。"""
+        fresh = TestClient(self.app)
+        fresh.headers.update({"Origin": "http://testserver"})
+        fresh.post("/api/auth/login",
+                   json={"username": "admin", "password": TEST_PASSWORD})
+        _csrf = fresh.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            fresh.headers["x-csrf-token"] = _csrf["csrfToken"]
+        r = fresh.post(f"/api/instances/{FAKE_INSTANCE}/terminate",
+                       json={"confirm": True,
+                             "confirm_name": "instance-a1"})
+        self.assertEqual(r.status_code, 403)
+        mock_terminate.assert_not_called()
 
     @patch("web.routes.instances.terminate_instance")
     def test_terminate_preserve_without_confirm_400(self, mock_terminate):
@@ -495,9 +548,13 @@ class TestInstancesApi(WebApiTestCase):
 
     @patch("web.routes.instances.terminate_instance",
            side_effect=NotFoundError("not found"))
-    def test_terminate_not_found_404(self, mock_terminate):
+    @patch("web.routes.instances.get_instance",
+           return_value={"data": {"id": FAKE_INSTANCE,
+                                  "display-name": "instance-a1"}})
+    def test_terminate_not_found_404(self, mock_get, mock_terminate):
         r = self.client.post(f"/api/instances/{FAKE_INSTANCE}/terminate",
-                             json={"confirm": True})
+                             json={"confirm": True,
+                                   "confirm_name": "instance-a1"})
         self.assertEqual(r.status_code, 404)
 
 
@@ -950,6 +1007,22 @@ class TestCreateAndTasksApi(WebApiTestCase):
         r = self.client.post(f"/api/tasks/{task_id}/cancel")
         self.assertEqual(r.status_code, 400)
 
+    @patch("web.routes.create.start_grab_task",
+           return_value="task-disable-pw")
+    @patch("web.routes.create.can_launch", return_value=(True, "可以创建"))
+    def test_create_passes_disable_password_login(
+            self, mock_can, mock_start):
+        """DD 完成后关闭密码登录选项透传给抢机任务（默认 True）。"""
+        r = self.client.post("/api/create", json=CREATE_BODY)
+        self.assertEqual(r.status_code, 200)
+        params = mock_start.call_args.args[3]
+        self.assertTrue(params["disable_password_login"])
+        body = dict(CREATE_BODY, disable_password_login=False)
+        r = self.client.post("/api/create", json=body)
+        self.assertEqual(r.status_code, 200)
+        params = mock_start.call_args.args[3]
+        self.assertFalse(params["disable_password_login"])
+
     @patch("web.tasks.Grabber")
     @patch("web.routes.create.can_launch",
            return_value=(False, "E2 已满（2/2）"))
@@ -959,6 +1032,92 @@ class TestCreateAndTasksApi(WebApiTestCase):
         self.assertEqual(r.status_code, 400)
         self.assertIn("E2 已满", r.json()["error"])
         mock_grabber_cls.assert_not_called()
+
+    @patch("web.tasks.notify_boot_success",
+            return_value={"telegram": True, "bark": False, "errors": []})
+    @patch("web.tasks.wait_for_public_ip", return_value=FAKE_IP)
+    @patch("web.tasks.Grabber")
+    @patch("web.routes.create.can_launch", return_value=(True, "可以创建"))
+    def test_create_reserved_existing_passes_params(
+            self, mock_can, mock_grabber_cls, mock_ip, mock_notify):
+        """选“使用已有保留 IP”：Grabber 收到 reserved_ip_id 且不分临时 IP。"""
+        mock_grabber_cls.return_value.run.return_value = GrabResult(
+            instance_id=FAKE_INSTANCE, attempts=1, releases=0,
+            elapsed_seconds=60.0)
+        body = dict(CREATE_BODY, public_ip_mode="reserved_existing",
+                    reserved_ip_id=FAKE_PUBLIC_IP)
+        r = self.client.post("/api/create", json=body)
+        self.assertEqual(r.status_code, 200)
+        task = self._wait_task_status(r.json()["task_id"],
+                                      ("done", "failed"))
+        self.assertEqual(task["status"], "done")
+        kwargs = mock_grabber_cls.call_args.kwargs
+        self.assertFalse(kwargs["assign_public_ip"])
+        self.assertEqual(kwargs["reserved_ip_id"], FAKE_PUBLIC_IP)
+        self.assertFalse(kwargs["reserved_ip_create"])
+
+    @patch("web.tasks.notify_boot_success",
+            return_value={"telegram": True, "bark": False, "errors": []})
+    @patch("web.tasks.wait_for_public_ip", return_value=FAKE_IP)
+    @patch("web.tasks.Grabber")
+    @patch("web.routes.create.can_launch", return_value=(True, "可以创建"))
+    def test_create_reserved_new_passes_params(
+            self, mock_can, mock_grabber_cls, mock_ip, mock_notify):
+        """选“新建保留 IP”：Grabber 收到 reserved_ip_create 且不分临时 IP。"""
+        mock_grabber_cls.return_value.run.return_value = GrabResult(
+            instance_id=FAKE_INSTANCE, attempts=1, releases=0,
+            elapsed_seconds=60.0)
+        body = dict(CREATE_BODY, public_ip_mode="reserved_new")
+        r = self.client.post("/api/create", json=body)
+        self.assertEqual(r.status_code, 200)
+        task = self._wait_task_status(r.json()["task_id"],
+                                      ("done", "failed"))
+        self.assertEqual(task["status"], "done")
+        kwargs = mock_grabber_cls.call_args.kwargs
+        self.assertFalse(kwargs["assign_public_ip"])
+        self.assertIsNone(kwargs["reserved_ip_id"])
+        self.assertTrue(kwargs["reserved_ip_create"])
+
+    @patch("web.tasks.Grabber")
+    @patch("web.routes.create.can_launch", return_value=(True, "可以创建"))
+    def test_create_reserved_existing_without_id_400(
+            self, mock_can, mock_grabber_cls):
+        """选“使用已有保留 IP”却没给 OCID：400，不启动 Grabber。"""
+        body = dict(CREATE_BODY, public_ip_mode="reserved_existing")
+        r = self.client.post("/api/create", json=body)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("没有指定保留 IP", r.json()["error"])
+        mock_grabber_cls.assert_not_called()
+
+    @patch("web.tasks.Grabber")
+    @patch("web.routes.create.can_launch", return_value=(True, "可以创建"))
+    def test_create_invalid_public_ip_mode_400(
+            self, mock_can, mock_grabber_cls):
+        """公网 IP 选项非法：400，不启动 Grabber。"""
+        body = dict(CREATE_BODY, public_ip_mode="bogus")
+        r = self.client.post("/api/create", json=body)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("公网 IP 选项无效", r.json()["error"])
+        mock_grabber_cls.assert_not_called()
+
+    @patch("web.routes.create.list_unbound_reserved_ips",
+           return_value=[{"id": FAKE_PUBLIC_IP, "ip-address": FAKE_IP,
+                          "lifetime": "RESERVED",
+                          "lifecycle-state": "AVAILABLE",
+                          "assigned-entity": None,
+                          "display-name": "my-ip"}])
+    @patch("web.routes.create.resolve_profile")
+    def test_list_reserved_ips(self, mock_resolve, mock_list):
+        """GET /api/reserved-ips：返回未绑定的保留 IP 列表。"""
+        mock_resolve.return_value = (MagicMock(), "ocid1.tenancy.oc1..x")
+        r = self.client.get("/api/reserved-ips")
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertTrue(body["ok"])
+        self.assertEqual(len(body["reserved_ips"]), 1)
+        self.assertEqual(body["reserved_ips"][0]["ip-address"], FAKE_IP)
+        mock_resolve.assert_called_once_with(None, None)
+        mock_list.assert_called_once()
 
     @patch("web.tasks.Grabber")
     @patch("web.routes.create.get_image_arch", return_value="aarch64")
@@ -1039,8 +1198,10 @@ class TestCreateAndTasksApi(WebApiTestCase):
                                                   mock_keys):
         """带全字段创建时，全部新字段透传给 Grabber（阶段 3b 接入）。
 
-        target_cpu 非空时按 CPU 规则翻译成配置里的型号列表
-        （默认 7J13），启动 keys 用拼进 guard 公钥的合并文件。
+        A1 形状不做 CPU 筛选（cpu_filter_applies 只对 E2 形状生效，
+        2026-12-07 落地），故 Grabber 收到 target_cpu=None；E2 形状
+        时才按 CPU 规则翻译成配置里的型号列表（默认 7J13）。启动
+        keys 用拼进 guard 公钥的合并文件。
         """
         mock_keys.return_value.__enter__.return_value = BootKeys(
             path="/tmp/combined.pub", guard_included=True)
@@ -1074,10 +1235,38 @@ class TestCreateAndTasksApi(WebApiTestCase):
         self.assertEqual(kwargs["min_delay"], 20)
         self.assertEqual(kwargs["max_delay"], 50)
         self.assertEqual(kwargs["user_data"], "#!/bin/bash\necho hi\n")
-        self.assertEqual(kwargs["target_cpu"], ["7J13", "7745"])
+        self.assertIsNone(kwargs["target_cpu"])  # A1 不做 CPU 筛选
         args = mock_grabber_cls.call_args.args
         self.assertEqual(args[3], "VM.Standard.A1.Flex")
         self.assertEqual(args[7], "/tmp/combined.pub")
+
+    @patch("web.tasks.combined_boot_keys")
+    @patch("web.tasks.get_allowed_cpu_models",
+            return_value=["7J13", "7745"])
+    @patch("web.tasks.make_cpu_check_hook", return_value=MagicMock())
+    @patch("web.tasks.notify_boot_success",
+            return_value={"telegram": True, "bark": False, "errors": []})
+    @patch("web.tasks.wait_for_public_ip", return_value="203.0.113.10")
+    @patch("web.tasks.Grabber")
+    @patch("web.routes.create.can_launch", return_value=(True, "可以创建"))
+    def test_create_assign_ipv6_defaults_false(self, mock_can,
+                                               mock_grabber_cls,
+                                               mock_ip, mock_notify,
+                                               mock_hook_fn, mock_allowed,
+                                               mock_keys):
+        """IPv6 默认关闭（2026-12-08 用户定）：创建 body 不带
+        assign_ipv6 时，Grabber 收到 False（不再默认分配 IPv6）。"""
+        mock_keys.return_value.__enter__.return_value = BootKeys(
+            path="/tmp/combined.pub", guard_included=True)
+        mock_grabber_cls.return_value.run.return_value = GrabResult(
+            instance_id=FAKE_INSTANCE, attempts=1, releases=0,
+            elapsed_seconds=5.0)
+        r = self.client.post("/api/create", json=dict(CREATE_BODY))
+        self.assertEqual(r.status_code, 200)
+        task_id = r.json()["task_id"]
+        self._wait_task_status(task_id, ("done", "failed"))
+        mock_grabber_cls.assert_called_once()
+        self.assertFalse(mock_grabber_cls.call_args.kwargs["assign_ipv6"])
 
     # v2.42.2：DD 全局禁用后 /api/create 默认拒 dd=True；这里测的是
     # DD 开时的创建流程，测试里把 create 路由与 tasks 的开关都临时打开。
@@ -1149,6 +1338,77 @@ class TestCreateAndTasksApi(WebApiTestCase):
         # DD init SSH logs in with the same form password. DD 初始化
         # SSH 登录用的也是同一份表单密码。
         self.assertEqual(mock_dd_init.call_args.args[1], form_password)
+        # IPv6 默认关：body 没带 assign_ipv6 时 DD 触发不延时开 IPv6；
+        # 预期地址也不取（get_instance_ipv6 不应被调到——这里 DD
+        # 触发本身已被 mock，只看透传的 enable_ipv6 标志）。
+        self.assertFalse(
+            mock_dd_init.call_args.kwargs.get("enable_ipv6", False))
+        self.assertIsNone(
+            mock_dd_init.call_args.kwargs.get("expected_ipv6"))
+
+    # v2.42.2：DD 全局禁用后 /api/create 默认拒 dd=True；这里测的是
+    # DD 开时的创建流程，测试里把 create 路由与 tasks 的开关都临时打开。
+    @patch("web.tasks.DD_ENABLED", True)
+    @patch("web.routes.create.DD_ENABLED", True)
+    @patch("web.tasks.start_dd_trigger_and_init")
+    @patch("web.tasks.notify_boot_success",
+            return_value={"telegram": True, "bark": False, "errors": []})
+    @patch("web.tasks.wait_for_public_ip", return_value="203.0.113.10")
+    @patch("web.tasks.Grabber")
+    @patch("web.routes.create.can_launch", return_value=(True, "可以创建"))
+    def test_create_dd_with_ipv6_passes_enable_flag(self, mock_can,
+                                                    mock_grabber_cls,
+                                                    mock_ip, mock_notify,
+                                                    mock_dd_init):
+        """DD 开且勾选 IPv6 时：start_dd_trigger_and_init 收到
+        enable_ipv6=True（DD + 初始化成功后由面板经 SSH 延时开启）；
+        预期地址取自 VNIC（这里 get_instance_ipv6 被 mock，返回占位
+        地址，断言它被原样透传）。"""
+        mock_grabber_cls.return_value.run.return_value = GrabResult(
+            instance_id=FAKE_INSTANCE, attempts=1, releases=0,
+            elapsed_seconds=5.0)
+        form_password = "0123456789abcdef" * 2
+        body = dict(CREATE_BODY)
+        body.update({
+            "dd": True,
+            "assign_ipv6": True,
+            "user_data": "#!/bin/bash\necho hi\n",
+            "root_password": form_password,
+        })
+        with patch("web.tasks.get_instance_ipv6",
+                   return_value="2603:c024:c021:1d01::1") as mock_v6:
+            r = self.client.post("/api/create", json=body)
+            self.assertEqual(r.status_code, 200)
+            task_id = r.json()["task_id"]
+            self._wait_task_status(task_id, ("done", "failed"))
+            # 任务先标 done、再在 _notify_grab_success 里起 DD（见
+            # web/tasks.py），所以等 done 后还要等 DD 块跑完：轮询任务
+            # 日志里的“已起 DD 初始化任务”（start_dd_trigger_and_init
+            # 返回后才记，get_instance_ipv6 在它之前调），10 秒上限；
+            # 直接轮询 mock_v6.called 在机器忙时 2 秒不够，会抖动
+            # （全量跑时曾 0 次调用失败、单跑又通过）。
+            deadline = time.time() + 10.0
+            started = False
+            while time.time() < deadline:
+                record = task_store.get_record(TASKS.tasks_file, task_id)
+                if record and (
+                        "已起 DD 初始化任务" in (record.get("detail") or "")
+                        or any("已起 DD 初始化任务" in (line or "")
+                               for line in (record.get("logs") or []))):
+                    started = True
+                    break
+                time.sleep(0.05)
+            self.assertTrue(started, "DD 初始化任务应在 10 秒内起动")
+            mock_v6.assert_called_once()
+            self.assertEqual(mock_v6.call_args.args[1], FAKE_INSTANCE)
+        deadline = time.time() + 2.0
+        while not mock_dd_init.called and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(mock_dd_init.called, "DD 开时应起 DD 初始化")
+        self.assertTrue(mock_dd_init.call_args.kwargs["enable_ipv6"])
+        self.assertEqual(
+            mock_dd_init.call_args.kwargs["expected_ipv6"],
+            "2603:c024:c021:1d01::1")
 
     # v2.42.2：DD 全局禁用后 /api/create 默认拒 dd=True；这里测的是
     # DD 开时的创建流程，测试里把 create 路由与 tasks 的开关都临时打开。

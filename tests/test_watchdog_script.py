@@ -203,6 +203,50 @@ class TestTripUsesDetectedPort(unittest.TestCase):
         self.assertTrue(any("fc00::/7" in c for c in v6))
         self.assertTrue(any("fe80::/10" in c for c in v6))
         self.assertTrue(any(c[-2:] == ["-j", "DROP"] for c in v6))
+        # P1-28：熔断链放行 DNS（udp 53 到 8.8.8.8/1.1.1.1），v6 同款。
+        dns_rules = [c for c in commands if c and c[0] == "iptables"
+                     and "-p" in c and "udp" in c
+                     and "--dport" in c and "53" in c]
+        self.assertTrue(any("8.8.8.8" in c for c in dns_rules))
+        self.assertTrue(any("1.1.1.1" in c for c in dns_rules))
+        v6_dns = [c for c in v6 if "-p" in c and "udp" in c
+                  and "--dport" in c and "53" in c]
+        self.assertTrue(any("2001:4860:4860::8888" in c for c in v6_dns))
+        self.assertTrue(any("2606:4700:4700::1111" in c for c in v6_dns))
+
+    def test_trip_allows_all_bark_api_ips(self):
+        # P1-28：api.day.app 解析到的全部地址都放行（每次 trip 前重新解析）。
+        import socket as _socket
+        fake_info = [
+            (_socket.AF_INET, _socket.SOCK_STREAM, 6, "",
+             ("203.0.113.1", 443)),
+            (_socket.AF_INET, _socket.SOCK_STREAM, 6, "",
+             ("203.0.113.2", 443)),
+            (_socket.AF_INET6, _socket.SOCK_STREAM, 6, "",
+             ("2001:db8::1", 443, 0, 0)),
+        ]
+        commands = []
+
+        def fake_run(argv):
+            commands.append(argv)
+            return 0, "", ""
+
+        with patch.object(self.mod, "run_cmd_argv", side_effect=fake_run), \
+                patch.object(self.mod, "detect_ssh_port", return_value=22), \
+                patch.object(self.mod, "get_ip_and_geo",
+                             return_value=("203.0.113.10", "新加坡")), \
+                patch.object(self.mod, "get_monthly_rx_tx_gb",
+                             return_value=(1.0, 2.0)), \
+                patch.object(self.mod, "send_bark_notification"), \
+                patch("socket.getaddrinfo", return_value=fake_info):
+            self.mod.trip_circuit_breaker("测试")
+        bark_rules = [c for c in commands if c and c[0] == "iptables"
+                      and "--dport" in c and "443" in c]
+        self.assertTrue(any("203.0.113.1" in c for c in bark_rules))
+        self.assertTrue(any("203.0.113.2" in c for c in bark_rules))
+        v6_bark = [c for c in commands if c and c[0] == "ip6tables"
+                   and "--dport" in c and "443" in c]
+        self.assertTrue(any("2001:db8::1" in c for c in v6_bark))
 
     def test_trip_rule_uses_port_22_when_detected(self):
         commands = []
@@ -316,7 +360,7 @@ class TestTripBarkFirst(unittest.TestCase):
                     patch.object(self.mod, "send_bark_notification",
                                  side_effect=fake_bark), \
                     patch.object(self.mod, "_bark_api_ips",
-                                 return_value=(None, None)):
+                                 return_value=([], [])):
                 self.mod.trip_circuit_breaker("测试")
         bark_idx = next(i for i, e in enumerate(events) if e[0] == "bark")
         drop_idx = next(i for i, e in enumerate(events)
@@ -359,11 +403,44 @@ class TestCircuitBrokenFeatureRule(unittest.TestCase):
             mock_os.path.exists.return_value = False
             self.assertTrue(self.mod.is_circuit_broken())
 
-    def test_state_file_counts_as_broken(self):
-        with patch.object(self.mod, "os") as mock_os:
+    def test_state_file_alone_is_not_broken(self):
+        # P1-26：状态文件与链尾规则同时成立才算熔断；只有状态文件
+        #（如重启后链已消失）不算熔断，并记告警。
+        listing = ("-A TRAFFIC_GUARD -o lo -j ACCEPT\n"
+                   "-A TRAFFIC_GUARD -j RETURN\n")
+        with patch.object(self.mod, "run_cmd_argv",
+                          side_effect=self._run_with_listing(listing)), \
+                patch.object(self.mod, "IFACE", "eth0"), \
+                patch.object(self.mod, "os") as mock_os, \
+                patch.object(self.mod, "log_msg") as mock_log:
+            mock_os.path.exists.return_value = True
+            self.assertFalse(self.mod.is_circuit_broken())
+            self.assertTrue(mock_log.called)
+
+    def test_state_file_and_rule_together_is_broken(self):
+        listing = ("-A TRAFFIC_GUARD -o lo -j ACCEPT\n"
+                   "-A TRAFFIC_GUARD -o eth0 -j DROP\n")
+        with patch.object(self.mod, "run_cmd_argv",
+                          side_effect=self._run_with_listing(listing)), \
+                patch.object(self.mod, "IFACE", "eth0"), \
+                patch.object(self.mod, "os") as mock_os, \
+                patch.object(self.mod, "log_msg") as mock_log:
             mock_os.path.exists.return_value = True
             self.assertTrue(self.mod.is_circuit_broken())
-            self.assertTrue(self.mod.is_circuit_broken_v6())
+            mock_log.assert_not_called()
+
+    def test_rule_alone_is_broken_with_warning(self):
+        # 规则在、状态文件丢了：仍算熔断（以规则为准），但记告警。
+        listing = ("-A TRAFFIC_GUARD -o lo -j ACCEPT\n"
+                   "-A TRAFFIC_GUARD -o eth0 -j DROP\n")
+        with patch.object(self.mod, "run_cmd_argv",
+                          side_effect=self._run_with_listing(listing)), \
+                patch.object(self.mod, "IFACE", "eth0"), \
+                patch.object(self.mod, "os") as mock_os, \
+                patch.object(self.mod, "log_msg") as mock_log:
+            mock_os.path.exists.return_value = False
+            self.assertTrue(self.mod.is_circuit_broken())
+            self.assertTrue(mock_log.called)
 
 
 class TestGeoHttpsAndBarkPush(unittest.TestCase):
@@ -435,11 +512,12 @@ class TestVnstatHealth(unittest.TestCase):
     def setUp(self):
         self.mod = _load_script()
 
-    def test_no_month_row_falls_back_and_marks_unhealthy(self):
+    def test_no_month_row_returns_zero_and_marks_unhealthy(self):
         import json as _json
-        now = self.mod.datetime.now()
+        calls = []
 
         def fake_run(argv):
+            calls.append(argv)
             if argv and argv[0] == "vnstat":
                 data = {"interfaces": [{"name": self.mod.IFACE,
                                         "traffic": {"month": []}}]}
@@ -450,8 +528,13 @@ class TestVnstatHealth(unittest.TestCase):
 
         with patch.object(self.mod, "run_cmd_argv", side_effect=fake_run):
             tx = self.mod.get_monthly_tx_bytes()
-        self.assertEqual(tx, 123456)
+        # P0-13：无当月数据返回 0、不熔断；绝不用网卡累计 TX 回落
+        #（累计值早已超过 200GB 的机器上，回落等于第一次 check 就误熔断）。
+        self.assertEqual(tx, 0)
         self.assertFalse(self.mod.VNSTAT_HEALTH["ok"])
+        self.assertFalse(any(argv[:3] == ["ip", "-s", "link"]
+                            for argv in calls),
+                         "无数据时不得用 ip 累计 TX 回落")
 
     def test_month_row_ok(self):
         import json as _json
@@ -470,6 +553,207 @@ class TestVnstatHealth(unittest.TestCase):
             rx, tx = self.mod.get_monthly_rx_tx_gb()
             self.assertAlmostEqual(tx, 2000 / (1024 ** 3))
         self.assertTrue(self.mod.VNSTAT_HEALTH["ok"])
+
+
+class TestVnstatNoDataSkipsTrip(unittest.TestCase):
+    """P0-13：vnstat 无当月数据时只告警、不熔断（不回落累计 TX）。"""
+
+    def setUp(self):
+        self.mod = _load_script()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.state_file = os.path.join(self._tmp.name, "state.json")
+        self._state_patch = patch.object(
+            self.mod, "STATE_FILE", self.state_file)
+        self._state_patch.start()
+        self.addCleanup(self._state_patch.stop)
+        self._dir_patch = patch.object(
+            self.mod, "STATE_DIR", self._tmp.name)
+        self._dir_patch.start()
+        self.addCleanup(self._dir_patch.stop)
+
+    def _run_check_unhealthy(self, tx_gb=250.0, prestate=None):
+        import json as _json
+        if prestate is not None:
+            with open(self.state_file, "w", encoding="utf-8") as f:
+                _json.dump(prestate, f)
+        with patch.object(self.mod, "get_monthly_tx_bytes",
+                          return_value=int(tx_gb * (1024 ** 3))), \
+                patch.object(self.mod, "VNSTAT_HEALTH",
+                             {"ok": False,
+                              "detail": "vnstat 无当月数据，未用累计 TX 回落"}), \
+                patch.object(self.mod, "OVER_LIMIT_MODE", 0), \
+                patch.object(self.mod, "ensure_chain"), \
+                patch.object(self.mod, "get_ip_and_geo",
+                             return_value=("203.0.113.10", "新加坡")), \
+                patch.object(self.mod, "get_monthly_rx_tx_gb",
+                             return_value=(1.0, tx_gb)), \
+                patch.object(self.mod, "send_bark_notification") as bark, \
+                patch.object(self.mod, "trip_circuit_breaker") as trip, \
+                patch.object(self.mod, "apply_rate_limit") as limit, \
+                patch.object(self.mod, "is_circuit_broken",
+                             return_value=False), \
+                patch.object(self.mod, "is_circuit_broken_v6",
+                             return_value=False), \
+                patch.object(self.mod, "is_rate_limited",
+                             return_value=False):
+            self.mod.check_traffic()
+            return bark, trip, limit
+
+    def _read_state(self):
+        import json as _json
+        with open(self.state_file, encoding="utf-8") as f:
+            return _json.load(f)
+
+    def test_unhealthy_skips_trip_even_over_limit(self):
+        # 即使当月值（被 mock 成）250GB 已超限，数据源不健康时也不熔断、
+        # 不限速，只发 Bark 告警（mock 的 250GB 还会触发一条阶梯预警，
+        # 所以按标题断言，不按总次数）；计数记 1。
+        bark, trip, limit = self._run_check_unhealthy(250.0)
+        trip.assert_not_called()
+        limit.assert_not_called()
+        titles = [c.args[0] for c in bark.call_args_list]
+        self.assertIn("VPS 流量数据源异常：vnstat 无数据", titles)
+        self.assertEqual(self._read_state()["vnstat_no_data_streak"], 1)
+
+    def test_streak_escalates_after_six(self):
+        # 连续第 6 次仍无数据：升级告警（标题含“持续异常”）。
+        month = self.mod.datetime.now().strftime("%Y-%m")
+        bark, trip, _limit = self._run_check_unhealthy(
+            250.0, prestate={"last_month": month,
+                             "notified_stages": [],
+                             "vnstat_no_data_streak": 5})
+        trip.assert_not_called()
+        titles = [c.args[0] for c in bark.call_args_list]
+        self.assertIn("VPS 流量数据源持续异常", titles)
+        self.assertEqual(self._read_state()["vnstat_no_data_streak"], 6)
+
+    def test_streak_resets_when_healthy_again(self):
+        # 数据恢复后计数清零（下次无数据从 1 重新计）。
+        import json as _json
+        month = self.mod.datetime.now().strftime("%Y-%m")
+        with open(self.state_file, "w", encoding="utf-8") as f:
+            _json.dump({"last_month": month, "notified_stages": [],
+                        "vnstat_no_data_streak": 5}, f)
+        with patch.object(self.mod, "get_monthly_tx_bytes",
+                          return_value=int(3.0 * (1024 ** 3))), \
+                patch.object(self.mod, "VNSTAT_HEALTH",
+                             {"ok": True, "detail": "正常"}), \
+                patch.object(self.mod, "OVER_LIMIT_MODE", 0), \
+                patch.object(self.mod, "ensure_chain"), \
+                patch.object(self.mod, "get_ip_and_geo",
+                             return_value=("203.0.113.10", "新加坡")), \
+                patch.object(self.mod, "get_monthly_rx_tx_gb",
+                             return_value=(1.0, 3.0)), \
+                patch.object(self.mod, "send_bark_notification"), \
+                patch.object(self.mod, "trip_circuit_breaker"), \
+                patch.object(self.mod, "apply_rate_limit"), \
+                patch.object(self.mod, "is_circuit_broken",
+                             return_value=False), \
+                patch.object(self.mod, "is_circuit_broken_v6",
+                             return_value=False), \
+                patch.object(self.mod, "is_rate_limited",
+                             return_value=False):
+            self.mod.check_traffic()
+        self.assertEqual(self._read_state()["vnstat_no_data_streak"], 0)
+
+
+class TestTripPersistence(unittest.TestCase):
+    """P1-26：熔断/解除后 netfilter-persistent save 落盘。"""
+
+    def setUp(self):
+        self.mod = _load_script()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self._dir_patch = patch.object(
+            self.mod, "STATE_DIR", self._tmp.name)
+        self._dir_patch.start()
+        self.addCleanup(self._dir_patch.stop)
+        self._state_patch = patch.object(
+            self.mod, "CIRCUIT_STATE_FILE",
+            os.path.join(self._tmp.name, "circuit_broken"))
+        self._state_patch.start()
+        self.addCleanup(self._state_patch.stop)
+
+    def _trip(self, which):
+        commands = []
+
+        def fake_run(argv):
+            commands.append(argv)
+            return 0, "", ""
+
+        with patch.object(self.mod, "run_cmd_argv", side_effect=fake_run), \
+                patch.object(self.mod, "detect_ssh_port", return_value=22), \
+                patch.object(self.mod, "get_ip_and_geo",
+                             return_value=("203.0.113.10", "新加坡")), \
+                patch.object(self.mod, "get_monthly_rx_tx_gb",
+                             return_value=(1.0, 2.0)), \
+                patch.object(self.mod, "send_bark_notification"), \
+                patch("shutil.which", return_value=which):
+            self.assertTrue(self.mod.trip_circuit_breaker("测试"))
+        return commands
+
+    def test_trip_saves_rules_when_tool_present(self):
+        commands = self._trip("/usr/sbin/netfilter-persistent")
+        self.assertIn(["netfilter-persistent", "save"], commands)
+
+    def test_trip_warns_when_tool_missing(self):
+        with patch.object(self.mod, "log_msg") as mock_log, \
+                patch.object(self.mod, "run_cmd_argv",
+                             return_value=(0, "", "")), \
+                patch.object(self.mod, "detect_ssh_port", return_value=22), \
+                patch.object(self.mod, "get_ip_and_geo",
+                             return_value=("203.0.113.10", "新加坡")), \
+                patch.object(self.mod, "get_monthly_rx_tx_gb",
+                             return_value=(1.0, 2.0)), \
+                patch.object(self.mod, "send_bark_notification"), \
+                patch("shutil.which", return_value=None):
+            self.assertTrue(self.mod.trip_circuit_breaker("测试"))
+        logged = " ".join(c[0][0] for c in mock_log.call_args_list)
+        self.assertIn("netfilter-persistent", logged)
+
+    def test_reset_saves_rules_too(self):
+        commands = []
+
+        def fake_run(argv):
+            commands.append(argv)
+            return 0, "", ""
+
+        with patch.object(self.mod, "run_cmd_argv", side_effect=fake_run), \
+                patch("shutil.which",
+                      return_value="/usr/sbin/netfilter-persistent"):
+            self.mod.reset_circuit_breaker()
+        self.assertIn(["netfilter-persistent", "save"], commands)
+
+
+class TestNoUltimateReferences(unittest.TestCase):
+    """P0-14：ultimate.py 已删，生产代码里不得再有对它的引用。
+
+    CHANGELOG.md / CHANGELOG.en.md 是历史记录（删文件前的版本里它
+    确实存在），不列入；tests/ 也不列入——那里的出现是 assertNotIn
+    这类“确认已删”的断言本身。
+    """
+
+    def test_no_ultimate_references_anywhere(self):
+        hits = []
+        for dirpath, dirnames, filenames in os.walk(ROOT):
+            dirnames[:] = [d for d in dirnames
+                           if d not in (".git", "__pycache__", "tests")]
+            for name in filenames:
+                if name in ("CHANGELOG.md", "CHANGELOG.en.md"):
+                    continue
+                path = os.path.join(dirpath, name)
+                try:
+                    with open(path, encoding="utf-8",
+                              errors="strict") as f:
+                        text = f.read()
+                except (UnicodeDecodeError, OSError):
+                    continue
+                if "oracle_traffic_ultimate" in text:
+                    hits.append(os.path.relpath(path, ROOT))
+        self.assertEqual(hits, [])
+        self.assertFalse(os.path.exists(
+            os.path.join(ROOT, "scripts", "oracle_traffic_ultimate.py")))
 
 
 if __name__ == "__main__":

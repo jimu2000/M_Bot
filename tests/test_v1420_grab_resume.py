@@ -274,7 +274,12 @@ class TestGrabSpecWritten(_TempTasksFile):
         self.assertEqual(spec["params"]["display_name"], "ARM_2026-01-01")
         self.assertEqual(spec["params"]["shape"], "VM.Standard.A1.Flex")
         self.assertEqual(spec["notify"]["chat_id"], 654321)
-        self.assertEqual(spec["notify"]["root_password"], "pw" + "123")
+        # P0-10（v2.43.2）：规格里不再存 root 密码明文——只有凭据引用，
+        # 密码本身在凭据库待取回条目里（抢机成功、按实例存好后已删）。
+        self.assertNotIn("root_password", spec["notify"])
+        self.assertNotIn("pw" + "123", str(spec))
+        ref = spec["notify"].get("credential_ref")
+        self.assertTrue(ref)
         self.assertNotIn("token", spec["notify"])
         self.assertEqual(len(spec["successes"]), 1)
         self.assertEqual(spec["successes"][0]["instance_id"],
@@ -282,6 +287,13 @@ class TestGrabSpecWritten(_TempTasksFile):
         self.assertEqual(spec["successes"][0]["attempts"], 2)
         mode = stat.S_IMODE(os.stat(self.path).st_mode)
         self.assertEqual(mode, 0o600)
+        # Per-instance credential saved; the pending entry is gone. 密码
+        # 已按实例存好，待取回条目已删。
+        from tgbot.instance_credentials import (
+            get_pending_credential, get_root_password)
+        self.assertEqual(
+            get_root_password("ocid1.instance.oc1..aaa1"), "pw" + "123")
+        self.assertIsNone(get_pending_credential(ref))
 
     def test_web_thread_writes_spec(self):
         registry = WebRegistry(tasks_file=self.path)
@@ -315,6 +327,10 @@ class TestGrabSpecWritten(_TempTasksFile):
         self.assertEqual(spec["profile"], "ACCOUNT2")
         self.assertEqual(spec["region"], "us-sanjose-1")
         self.assertNotIn("token", spec["notify"])
+        # P0-10（v2.43.2）：规格里不再存 root 密码明文，只有凭据引用。
+        self.assertNotIn("root_password", spec["notify"])
+        self.assertNotIn("pw" + "123", str(spec))
+        self.assertTrue(spec["notify"].get("credential_ref"))
         self.assertEqual(len(spec["successes"]), 1)
         self.assertEqual(spec["successes"][0]["instance_id"],
                          "ocid1.instance.oc1..aaa1")

@@ -24,6 +24,7 @@ import os
 import stat
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -585,7 +586,11 @@ class TestRaninfoPassword(unittest.TestCase):
             self.assertTrue(any(c.isdigit() for c in password))
 
     def test_reset_writes_hash_and_password_file(self):
-        """reset：哈希写进 env 文件、明文写进密码文件、重启面板服务。"""
+        """reset：哈希写进 env 文件、明文只写进密码文件、不重启、不返回明文。
+
+        P0-11（v2.43.2）：reset 不再返回新密码明文、也不重启服务——
+        重启由确认回调在“写盘成功 + 通知成功”后才做。
+        """
         from web.auth import verify_password
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -594,9 +599,15 @@ class TestRaninfoPassword(unittest.TestCase):
             with open(env_file, "w", encoding="utf-8") as f:
                 f.write("KEEP_ME=yes\n")
             with patch("tgbot.handlers_menu.restart_service") as mock_restart:
-                new_password = hm.reset_admin_password(
+                info = hm.reset_admin_password(
                     env_file=env_file, password_file=pw_file)
-            mock_restart.assert_called_once_with("rbot-clone-web")
+            mock_restart.assert_not_called()
+            self.assertEqual(info["password_file"], pw_file)
+            # Password file: its plaintext is the new password, mode 600. 密码文件：明文就是新密码，权限 600。
+            with open(pw_file, encoding="utf-8") as f:
+                new_password = f.read().strip()
+            mode = stat.S_IMODE(os.stat(pw_file).st_mode)
+            self.assertEqual(mode, 0o600)
             # env file: old lines kept + a hash line (pbkdf2_sha256 format). env 文件：旧行保留 + 哈希行（pbkdf2_sha256 格式）。
             with open(env_file, encoding="utf-8") as f:
                 env_content = f.read()
@@ -609,48 +620,266 @@ class TestRaninfoPassword(unittest.TestCase):
             self.assertTrue(verify_password(new_password, stored_hash))
             self.assertFalse(verify_password("wrong-password-1",
                                              stored_hash))
-            # Password file: its plaintext is the new password, mode 600. 密码文件：明文就是新密码，权限 600。
-            with open(pw_file, encoding="utf-8") as f:
-                self.assertEqual(f.read().strip(), new_password)
-            mode = stat.S_IMODE(os.stat(pw_file).st_mode)
-            self.assertEqual(mode, 0o600)
+
+
+class TestRaninfoPasswordFile(unittest.TestCase):
+    """密码文件阅后即焚：取回删、过期删。"""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.pw_file = os.path.join(self._tmp.name,
+                                    ".rbot-clone-admin-password")
+        self._patch = patch.object(hm, "ADMIN_PASSWORD_FILE", self.pw_file)
+        self._patch.start()
+        self.addCleanup(self._patch.stop)
+
+    def _write_file(self, password="Abc1234567890Xyz98765"):
+        with open(self.pw_file, "w", encoding="utf-8") as f:
+            f.write(password + "\n")
+        os.chmod(self.pw_file, 0o600)
+        return password
+
+    def test_read_once_deletes_file(self):
+        password = self._write_file()
+        self.assertEqual(hm.read_admin_password_once(), password)
+        self.assertFalse(os.path.exists(self.pw_file))
+        self.assertIsNone(hm.read_admin_password_once())
+
+    def test_expired_file_pruned(self):
+        self._write_file()
+        old = time.time() - 25 * 3600
+        os.utime(self.pw_file, (old, old))
+        self.assertTrue(hm.admin_password_file_expired())
+        self.assertTrue(hm.prune_expired_admin_password_file())
+        self.assertFalse(os.path.exists(self.pw_file))
+        self.assertIsNone(hm.read_admin_password_once())
+
+    def test_unexpired_file_kept(self):
+        self._write_file()
+        self.assertFalse(hm.admin_password_file_expired())
+        self.assertFalse(hm.prune_expired_admin_password_file())
+        self.assertTrue(os.path.exists(self.pw_file))
+
+    def test_discard_returns_whether_existed(self):
+        self.assertFalse(hm.discard_admin_password_file())
+        self._write_file()
+        self.assertTrue(hm.discard_admin_password_file())
+        self.assertFalse(os.path.exists(self.pw_file))
 
 
 class TestRaninfoCommand(AllowedUserTestCase):
 
-    async def test_command_success_sends_password_once(self):
-        """/raninfo 成功：新密码只在回复里出现一次，并提醒保存。"""
+    async def test_command_asks_for_confirmation(self):
+        """/raninfo：先出二次确认，不直接重置、不发密码。"""
         update = make_message_update()
-        with patch("tgbot.handlers_menu.reset_admin_password",
-                   return_value="Abc1234567890Xyz98765"):
-            await hm.raninfo_command(update, make_context())
+        context = make_context()
+        context.job_queue = None
+        await hm.raninfo_command(update, context)
         texts = reply_texts(update)
-        self.assertEqual(len(texts), 2)
-        self.assertIn("正在重置", texts[0])
-        self.assertIn("Abc1234567890Xyz98765", texts[1])
-        self.assertIn("只显示这一次", texts[1])
-        self.assertEqual("".join(texts).count("Abc1234567890Xyz98765"), 1)
-        # 密码放代码块里（Telegram 给复制按钮，拷到的就是纯密码、
-        # 后面不带空格）；行内反引号长按选中会把后面的空格也带上。
-        self.assertIn("```\nAbc1234567890Xyz98765\n```", texts[1])
-        # 帐号显示在密码上面。
-        self.assertIn("帐号：", texts[1])
-        self.assertLess(texts[1].index("帐号："),
-                        texts[1].index("Abc1234567890Xyz98765"))
-
-    async def test_command_failure(self):
-        """重置失败时，回复失败原因，不发密码。"""
-        update = make_message_update()
-        with patch("tgbot.handlers_menu.reset_admin_password",
-                   side_effect=OSError("disk full")):
-            await hm.raninfo_command(update, make_context())
-        self.assertIn("失败", reply_texts(update)[1])
+        self.assertEqual(len(texts), 1)
+        self.assertIn("确定要重置", texts[0])
+        self.assertIn("不会发到 Telegram", texts[0])
+        # Nonce registered: the confirm button carries the target tail. 已登记 nonce：确认按钮带目标尾码。
+        pending = context.user_data.get("pending_confirms") or {}
+        self.assertIn("resetadminpw:0", pending)
+        markup = update.effective_message.reply_text.call_args_list[0] \
+            .kwargs["reply_markup"]
+        callbacks = [b.callback_data for row in markup.inline_keyboard
+                     for b in row]
+        self.assertTrue(any(c.startswith("c:resetadminpw:0:")
+                            for c in callbacks))
+        self.assertIn("x", callbacks)
 
     async def test_rejects_non_whitelisted_user(self):
         """白名单外用户不能重置密码。"""
         update = make_message_update(user_id=DENIED_USER)
         await hm.raninfo_command(update, make_context())
         self.assertIn("未授权", reply_texts(update)[0])
+
+
+class TestRaninfoExecute(AllowedUserTestCase):
+    """确认回调里执行重置：写盘 → 通知 → 通知成功后才重启。"""
+
+    def _execute_context(self):
+        context = make_context()
+        context.job_queue = None
+        return context
+
+    async def test_execute_success_notifies_then_restarts(self):
+        update = make_message_update()
+        info = {"password_file": "/tmp/.rbot-clone-admin-password",
+                "admin_username": "admin"}
+        with patch("tgbot.handlers_menu.reset_admin_password",
+                   return_value=info), \
+                patch("tgbot.handlers_menu.restart_service") \
+                as mock_restart:
+            await hm.execute_reset_admin_password(
+                update, self._execute_context())
+        mock_restart.assert_called_once_with("rbot-clone-web")
+        texts = reply_texts(update)
+        self.assertEqual(len(texts), 2)
+        # Notification names the server file, never the password. 通知只给服务器文件路径，绝不含密码。
+        self.assertIn("已重置", texts[0])
+        self.assertIn("/tmp/.rbot-clone-admin-password", texts[0])
+        self.assertIn("不会发到 Telegram", texts[0])
+        self.assertIn("已取回", texts[0])
+        self.assertIn("已重启", texts[1])
+        markup = update.effective_message.reply_text.call_args_list[0] \
+            .kwargs["reply_markup"]
+        callbacks = [b.callback_data for row in markup.inline_keyboard
+                     for b in row]
+        self.assertIn("raninfo:retrieved", callbacks)
+
+    async def test_execute_reset_failure_no_restart(self):
+        update = make_message_update()
+        with patch("tgbot.handlers_menu.reset_admin_password",
+                   side_effect=OSError("disk full")), \
+                patch("tgbot.handlers_menu.restart_service") \
+                as mock_restart:
+            await hm.execute_reset_admin_password(
+                update, self._execute_context())
+        mock_restart.assert_not_called()
+        self.assertIn("失败", reply_texts(update)[0])
+        self.assertIn("旧密码仍可用", reply_texts(update)[0])
+
+    async def test_execute_notify_failure_does_not_restart(self):
+        """TG 通知发不出去时不重启服务、明确报错。"""
+        update = make_message_update()
+        info = {"password_file": "/tmp/.rbot-clone-admin-password",
+                "admin_username": "admin"}
+        with patch("tgbot.handlers_menu.reset_admin_password",
+                   return_value=info), \
+                patch("tgbot.handlers_menu.restart_service") \
+                as mock_restart, \
+                patch("tgbot.handlers_menu._reply",
+                      side_effect=[Exception("tg down"), None]) \
+                as mock_reply:
+            await hm.execute_reset_admin_password(
+                update, self._execute_context())
+        mock_restart.assert_not_called()
+        self.assertEqual(mock_reply.call_count, 2)
+        self.assertIn("未重启", mock_reply.call_args_list[1].args[2])
+
+    async def test_execute_restart_failure_reported(self):
+        update = make_message_update()
+        info = {"password_file": "/tmp/.rbot-clone-admin-password",
+                "admin_username": "admin"}
+        with patch("tgbot.handlers_menu.reset_admin_password",
+                   return_value=info), \
+                patch("tgbot.handlers_menu.restart_service",
+                      side_effect=RuntimeError("systemctl boom")):
+            await hm.execute_reset_admin_password(
+                update, self._execute_context())
+        texts = reply_texts(update)
+        self.assertIn("已重置", texts[0])
+        self.assertIn("重启失败", texts[1])
+        self.assertIn("手动重启", texts[1])
+
+
+class TestRaninfoCallback(AllowedUserTestCase):
+    """raninfo:retrieved：已取回即删密码文件。"""
+
+    async def test_retrieved_deletes_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pw_file = os.path.join(tmp, ".rbot-clone-admin-password")
+            with open(pw_file, "w", encoding="utf-8") as f:
+                f.write("Abc1234567890Xyz98765\n")
+            update = make_callback_update("raninfo:retrieved")
+            with patch.object(hm, "ADMIN_PASSWORD_FILE", pw_file):
+                await hm.raninfo_callback(update, make_context())
+            self.assertFalse(os.path.exists(pw_file))
+            query = update.callback_query
+            text = query.edit_message_text.call_args.args[0]
+            self.assertIn("已删除", text)
+
+    async def test_retrieved_when_file_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pw_file = os.path.join(tmp, ".rbot-clone-admin-password")
+            update = make_callback_update("raninfo:retrieved")
+            with patch.object(hm, "ADMIN_PASSWORD_FILE", pw_file):
+                await hm.raninfo_callback(update, make_context())
+            text = update.callback_query.edit_message_text.call_args.args[0]
+            self.assertIn("已不存在", text)
+
+
+class TestRaninfoConfirmFlow(AllowedUserTestCase):
+    """c:resetadminpw 确认回调：nonce 校验通过才执行重置。"""
+
+    async def test_confirm_executes_reset(self):
+        import tgbot.handlers_extra as he
+        from tgbot.confirm import (confirm_target_tail,
+                                   register_pending_confirm)
+
+        update = make_callback_update("c:resetadminpw:0:admin")
+        context = make_context()
+        context.job_queue = None
+        register_pending_confirm(context, "resetadminpw", "0", "admin")
+        info = {"password_file": "/tmp/.rbot-clone-admin-password",
+                "admin_username": "admin"}
+        with patch("tgbot.handlers_menu.reset_admin_password",
+                   return_value=info), \
+                patch("tgbot.handlers_menu.restart_service") \
+                as mock_restart, \
+                patch("tgbot.handlers_extra.validate_current_profile",
+                      return_value=None):
+            handled = await he.handle_confirm(
+                "resetadminpw", "0", update, context,
+                confirm_tail=confirm_target_tail("admin"))
+        self.assertTrue(handled)
+        mock_restart.assert_called_once_with("rbot-clone-web")
+        texts = reply_texts(update)
+        self.assertTrue(any("已重置" in t for t in texts))
+
+    async def test_confirm_without_nonce_rejected(self):
+        """无 nonce 记录时拒绝执行，不碰重置、不重启。"""
+        import tgbot.handlers_extra as he
+
+        update = make_callback_update("c:resetadminpw:0:admin")
+        context = make_context()
+        context.job_queue = None
+        with patch("tgbot.handlers_menu.reset_admin_password") \
+                as mock_reset, \
+                patch("tgbot.handlers_menu.restart_service") \
+                as mock_restart, \
+                patch("tgbot.handlers_extra.validate_current_profile",
+                      return_value=None):
+            handled = await he.handle_confirm(
+                "resetadminpw", "0", update, context,
+                confirm_tail="admin")
+        self.assertTrue(handled)
+        mock_reset.assert_not_called()
+        mock_restart.assert_not_called()
+        self.assertTrue(any("确认已过期" in t or "不存在" in t
+                            for t in reply_texts(update)))
+
+    async def test_confirm_replay_rejected(self):
+        """同一确认只能用一次：重放直接拒绝，不会再重置。"""
+        import tgbot.handlers_extra as he
+        from tgbot.confirm import (confirm_target_tail,
+                                   register_pending_confirm)
+
+        context = make_context()
+        context.job_queue = None
+        register_pending_confirm(context, "resetadminpw", "0", "admin")
+        info = {"password_file": "/tmp/.rbot-clone-admin-password",
+                "admin_username": "admin"}
+        with patch("tgbot.handlers_menu.reset_admin_password",
+                   return_value=info) as mock_reset, \
+                patch("tgbot.handlers_menu.restart_service"), \
+                patch("tgbot.handlers_extra.validate_current_profile",
+                      return_value=None):
+            await he.handle_confirm(
+                "resetadminpw", "0",
+                make_callback_update("c:resetadminpw:0:admin"), context,
+                confirm_tail=confirm_target_tail("admin"))
+            second = await he.handle_confirm(
+                "resetadminpw", "0",
+                make_callback_update("c:resetadminpw:0:admin"), context,
+                confirm_tail=confirm_target_tail("admin"))
+        self.assertTrue(second)
+        # Only the first confirmation ran the reset. 只有第一次确认执行了重置。
+        mock_reset.assert_called_once()
 
 
 # ================= /me =================

@@ -151,9 +151,16 @@ class TestProfileRoleEndpoint(unittest.TestCase):
         SESSIONS.reset()
         TASKS.reset()
         self.client = TestClient(self.app, raise_server_exceptions=False)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin，否则
+        # 未到路由的权限检查就先被 CSRF 403 拦住。
+        self.client.headers.update({"Origin": "http://testserver"})
         self.client.post(
             "/api/auth/login",
             json={"username": "admin", "password": TEST_PASSWORD})
+        # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上。
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
 
     def tearDown(self):
         for patcher in reversed(self._patchers):

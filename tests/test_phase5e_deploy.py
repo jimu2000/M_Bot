@@ -48,6 +48,19 @@ class DeployScriptTest(unittest.TestCase):
         self.assertIn("BACKUP_DIR", content)
         self.assertIn("health_check", content)
 
+    def test_ensure_web_secret(self):
+        # v2.43.3：env 文件缺 MBOT_WEB_SECRET 时生成并持久化（只生成
+        # 一次、以后复用）；cmd_install 与 cmd_upgrade 在重启服务前都
+        # 要调。
+        with open(DEPLOY_SH, encoding="utf-8") as f:
+            content = f.read()
+        self.assertIn("ensure_web_secret() {", content)
+        install_body = content[content.index("cmd_install() {"):
+                               content.index("cmd_upgrade() {")]
+        self.assertIn("ensure_web_secret", install_body)
+        upgrade_body = content[content.index("cmd_upgrade() {"):]
+        self.assertIn("ensure_web_secret", upgrade_body)
+
     def test_no_real_secrets(self):
         """模板里不含真实 IP / 密码 / Token（只有占位符）。"""
         with open(DEPLOY_SH, encoding="utf-8") as f:
@@ -60,17 +73,18 @@ class DeployScriptTest(unittest.TestCase):
 
     def test_deploy_pinned_release(self):
         """H6b/M7/M8：deploy.sh 安装与升级只签出钉死的已发布 tag
-        （v2.29.1），升级前先校验 tag/commit，依赖走带哈希的
+        （v2.43.3），升级前先校验 tag/commit，依赖走带哈希的
         lockfile，pip 自身钉死；绝不无 pin 克隆、不装无哈希依赖。"""
         with open(DEPLOY_SH, encoding="utf-8") as f:
             content = f.read()
-        # v2.29.2 挪锚：TAG 与 COMMIT 由 v2.29.0/138aac6e 一起挪到
-        # v2.29.1/65a64c3c（GitHub tag 已建好，git ls-remote 核对过）。
+        # P0-1 挪锚：TAG 升到 v2.43.3；COMMIT 暂时留空（v2.43.3 tag
+        # 尚未推送到 GitHub，见 install.sh 的 TODO；推送后填真实
+        # commit，见 test_audit_20261130_supply_chain.py）。
         self.assertIn(
-            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.1}"', content)
-        # H-01（v2.29.1）：MBOT_PINNED_COMMIT 已填 v2.29.1 的真实 head
-        # 65a64c3c（2026-11-30 经 git ls-remote 核对），不再留空。
+            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.3}"', content)
         self.assertIn(
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"', content)
+        self.assertNotIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'
             '65a64c3c4f68398174e75f7ed637c04b5aa175ac}"', content)
         self.assertIn("verify_pinned_head() {", content)
