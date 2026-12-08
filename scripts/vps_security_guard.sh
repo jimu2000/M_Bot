@@ -32,14 +32,24 @@ elif command -v systemd-detect-virt >/dev/null 2>&1; then
     esac
 fi
 
-# ---------- Bark 设备 Key：优先从现有脚本读取，找不到则留空不推送 ----------
+# ---------- Bark 设备 Key：只读流量看门狗的同一份配置 ----------
+# 与 scripts/oracle_traffic_guard.py 共用 /root/.traffic_guard_bark
+#（KEY=value 行，600 权限；BARK_KEY 是设备 Key，BARK_SERVER 是自建
+# Bark 服务端地址，默认官方 api.day.app）。找不到即明确告警，不再从别的
+# 脚本文件里 grep 抠 Key（P2-21：旧回落从两个非契约文件的内容格式里抠
+# Key，任一文件改写格式即静默失联）。
+BARK_CONFIG_FILE="${SECURITY_GUARD_BARK_CONFIG_FILE:-/root/.traffic_guard_bark}"
 BARK_KEY=""
-if [ -f /root/auto_limit.sh ]; then
-    BARK_KEY=$(grep -m1 -o 'BARK_KEY="[^"]*"' /root/auto_limit.sh 2>/dev/null | cut -d'"' -f2)
-    [ -z "$BARK_KEY" ] && BARK_KEY=$(grep -m1 '^BARK_KEY=' /root/auto_limit.sh 2>/dev/null | cut -d= -f2 | tr -d '"'"'"'')
+BARK_SERVER="https://api.day.app"
+if [ -f "$BARK_CONFIG_FILE" ]; then
+    _bk=$(grep -m1 '^BARK_KEY=' "$BARK_CONFIG_FILE" 2>/dev/null | cut -d= -f2- | tr -d '"'"'"'')
+    [ -n "$_bk" ] && BARK_KEY="$_bk"
+    _bs=$(grep -m1 '^BARK_SERVER=' "$BARK_CONFIG_FILE" 2>/dev/null | cut -d= -f2- | tr -d '"'"'"'')
+    [ -n "$_bs" ] && BARK_SERVER="$_bs"
+    unset _bk _bs
 fi
-if [ -z "$BARK_KEY" ] && [ -f /usr/local/bin/oracle_traffic_ultimate.py ]; then
-    BARK_KEY=$(grep -m1 -o 'BARK_KEY[^"]*"[^"]*"' /usr/local/bin/oracle_traffic_ultimate.py 2>/dev/null | sed 's/.*"\([^"]*\)"/\1/')
+if [ -z "$BARK_KEY" ]; then
+    echo "警告：Bark 设备 Key 未配置（未找到 $BARK_CONFIG_FILE 里的 BARK_KEY），推送将跳过；请检查流量看门狗的 Bark 配置。" >&2
 fi
 # 找不到 Key 时 BARK_KEY 保持为空，bark_enc 会跳过推送（绝不写死默认值）。
 
@@ -62,7 +72,7 @@ bark_enc() {
     # S6：Key 放 POST JSON body 经 stdin 传（--data @-），不在 URL/argv 里。
     # title/body 已过 json_safe（去引号/反斜杠），ciphertext/iv 是 base64，
     # BARK_KEY 是设备 Key（字母数字），printf 拼 JSON 安全。
-    resp=$(printf '%s' "$json" | curl -s --max-time 15 -X POST "https://api.day.app/push" -H "Content-Type: application/json" --data @- 2>&1)
+    resp=$(printf '%s' "$json" | curl -s --max-time 15 -X POST "${BARK_SERVER%/}/push" -H "Content-Type: application/json" --data @- 2>&1)
     echo "$resp"
     case "$resp" in *'"code":200'*) return 0;; *) return 1;; esac
 }
@@ -329,7 +339,7 @@ is_known_good_text() {
     local text="$1"
     printf '%s' "$text" | grep -qiE \
         -e 'acme\.sh' \
-        -e 'oracle_traffic_(guard|ultimate)\.py' \
+        -e 'oracle_traffic_guard\.py' \
         -e 'auto_limit\.sh' \
         -e 'vps_security_guard\.sh' \
         -e 'mail_forwarder\.py' \
@@ -369,12 +379,12 @@ is_known_good_line() {
     # dd_security.sh），不受影响。
     # cron 行：5 段时间 + 可选用户 + 我们的脚本/工具
     # L-1（v2.29.2）：python3 前允许 /usr/bin/ 前缀（dd_security.sh
-    # 写的是 /usr/bin/python3 /usr/local/bin/oracle_traffic_ultimate.py
+    # 写的是 /usr/bin/python3 /usr/local/bin/oracle_traffic_guard.py
     # check；以前模板只认裸 python3，该行判 NOT-GOOD，基线后重加会
     # 永久“待确认”且永不自动采纳）。
-    printf '%s' "$line" | grep -qE '^[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+(root[[:space:]]+)?((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || {
+    printf '%s' "$line" | grep -qE '^[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+(root[[:space:]]+)?((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_guard\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || {
         # 裸命令（systemd ExecStart 去掉前缀后）：我们的脚本/工具
-        printf '%s' "$line" | grep -qE '^((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || return 1
+        printf '%s' "$line" | grep -qE '^((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_guard\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || return 1
     }
     local _clean
     # L-6（v2.29.2）：先把 2>> 折成 2> 再剥离——以前直接剥 ">>"
@@ -612,7 +622,7 @@ check_persistence() {
     # 新增的 cron 内容：可疑特征优先于良性豁免（M-7，v2.29.2）——
     # 先查可疑，可疑时只有新增的每一行都匹配已知良性模板才不算可
     # 疑。以前整段文本任一子串提到我方工具名（如行尾注释
-    # # oracle_traffic_ultimate.py）就整段跳过可疑检查，恶意行 +
+    # # oracle_traffic_guard.py）就整段跳过可疑检查，恶意行 +
     # 工具名行拼在一起时 suspicious 被抑制、报警级从 alarm 压到 minuet。
     if [ -n "$added" ]; then
         if is_suspicious_text "$added"; then

@@ -561,10 +561,16 @@ class LowPrivWebTestCase(unittest.TestCase):
         LOGIN_GUARD.reset()
         SESSIONS.reset()
         self.client = self.TestClient(self.app)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin。
+        self.client.headers.update({"Origin": "http://testserver"})
         resp = self.client.post(
             "/api/auth/login",
             json={"username": "admin", "password": WEB_TEST_PASSWORD})
         self.assertEqual(resp.status_code, 200, resp.text)
+        # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上。
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
         # 敏感 IAM 写入口要求 10 分钟内重新认证过；登录后直接做一次。
         resp = self.client.post(
             "/api/auth/reauth",

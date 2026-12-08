@@ -51,7 +51,7 @@ class TestUpdateUser(unittest.TestCase):
         cli = _mock_cli({"data": {"id": FAKE_USER, "description": "new"}})
         result = update_user(cli, FAKE_USER, description="new",
                              caller_ocid=FAKE_USER,
-                             protected_ocids=frozenset())
+                             protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertEqual(result["description"], "new")
         cli.run.assert_called_once_with(
             ["iam", "user", "update", "--user-id", FAKE_USER,
@@ -61,7 +61,7 @@ class TestUpdateUser(unittest.TestCase):
         cli = _mock_cli({"data": {"id": FAKE_USER,
                                   "email": "a@example.com"}})
         update_user(cli, FAKE_USER, email="a@example.com",
-                    caller_ocid=FAKE_USER, protected_ocids=frozenset())
+                    caller_ocid=FAKE_USER, protected_ocids=frozenset(), allow_empty_bootstrap=True)
         cli.run.assert_called_once_with(
             ["iam", "user", "update", "--user-id", FAKE_USER,
              "--email", "a@example.com", "--force"])
@@ -70,7 +70,7 @@ class TestUpdateUser(unittest.TestCase):
         cli = _mock_cli({"data": {}})
         update_user(cli, FAKE_USER, description="d",
                     email="a@example.com", caller_ocid=FAKE_USER,
-                    protected_ocids=frozenset())
+                    protected_ocids=frozenset(), allow_empty_bootstrap=True)
         cli.run.assert_called_once_with(
             ["iam", "user", "update", "--user-id", FAKE_USER,
              "--description", "d", "--email", "a@example.com", "--force"])
@@ -110,7 +110,7 @@ class TestDeleteUser(unittest.TestCase):
             {"user-id": FAKE_USER}, {"user-id": FAKE_USER2}]
         self.assertIsNone(delete_user(
             cli, FAKE_USER, caller_ocid=FAKE_USER,
-            protected_ocids=frozenset(),
+            protected_ocids=frozenset(), allow_empty_bootstrap=True,
             tenancy_id="ocid1.tenancy.oc1..test"))
         cli.run.assert_called_once_with(
             ["iam", "user", "delete", "--user-id", FAKE_USER, "--force"])
@@ -168,7 +168,7 @@ class TestDeleteApiKey(unittest.TestCase):
         cli = _mock_cli(None)
         self.assertIsNone(delete_api_key(cli, FAKE_USER, FAKE_FP,
                                          caller_ocid=FAKE_USER,
-                                         protected_ocids=frozenset()))
+                                         protected_ocids=frozenset(), allow_empty_bootstrap=True))
         cli.run.assert_called_once_with(
             ["iam", "user", "api-key", "delete", "--user-id", FAKE_USER,
              "--fingerprint", FAKE_FP, "--force"])
@@ -193,7 +193,7 @@ class TestUploadApiKey(unittest.TestCase):
             mock_subprocess.run.return_value = MagicMock(returncode=0)
             result = upload_api_key(cli, FAKE_USER, FAKE_PUBLIC_PEM,
                                     caller_ocid=FAKE_USER,
-                                    protected_ocids=frozenset())
+                                    protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertEqual(result["fingerprint"], FAKE_FP)
         self.assertEqual(result["lifecycle_state"], "ACTIVE")
         cli.sdk_list_api_keys.assert_called_once_with(FAKE_USER)
@@ -250,7 +250,7 @@ class TestUploadApiKey(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 upload_api_key(cli, FAKE_USER, FAKE_PUBLIC_PEM,
                                caller_ocid=FAKE_USER,
-                               protected_ocids=frozenset())
+                               protected_ocids=frozenset(), allow_empty_bootstrap=True)
 
     def test_empty_user_id_rejected(self):
         cli = self._mock_cli_ok()
@@ -308,7 +308,7 @@ class TestCreateUser(unittest.TestCase):
         result = create_user(cli, "ocid1.tenancy.oc1..xxxx", "newadmin",
                              "a@example.com", description="admin user",
                              caller_ocid=FAKE_USER,
-                             protected_ocids=frozenset())
+                             protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertEqual(result["name"], "newadmin")
         cli.run.assert_called_once_with(
             ["iam", "user", "create",
@@ -324,7 +324,7 @@ class TestCreateUser(unittest.TestCase):
         cli = _mock_cli({"data": {"id": FAKE_USER}})
         create_user(cli, "ocid1.tenancy.oc1..xxxx", "newadmin",
                     "a@example.com", caller_ocid=FAKE_USER,
-                    protected_ocids=frozenset())
+                    protected_ocids=frozenset(), allow_empty_bootstrap=True)
         # 备注为空时不再传空字符串（服务端拒绝空描述），
         # 改用默认描述 Managed by M_Bot: <用户名>（v2.14.3）。
         cli.run.assert_called_once_with(
@@ -381,7 +381,7 @@ class TestGroupHelpers(unittest.TestCase):
                           group_name="Developers",
                           tenancy_id="ocid1.tenancy.oc1..xxxx",
                           caller_ocid=FAKE_USER,
-                          protected_ocids=frozenset())
+                          protected_ocids=frozenset(), allow_empty_bootstrap=True)
         cli.run.assert_called_once_with(
             ["iam", "group", "add-user", "--user-id", FAKE_USER,
              "--group-id", "ocid1.group.oc1..bbbb"])
@@ -408,7 +408,7 @@ class TestCreateUserInAdminGroup(unittest.TestCase):
         ]
         result = create_user_in_admin_group(
             cli, "ocid1.tenancy.oc1..xxxx", "alice", "alice@example.com",
-            caller_ocid=FAKE_USER, protected_ocids=frozenset())
+            caller_ocid=FAKE_USER, protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertEqual(result["user"]["name"], "alice")
         self.assertEqual(result["group_id"], "ocid1.group.oc1..bbbb")
         self.assertIsNone(result["group_error"])
@@ -426,7 +426,7 @@ class TestCreateUserInAdminGroup(unittest.TestCase):
         ])
         result = create_user_in_admin_group(
             cli, "ocid1.tenancy.oc1..xxxx", "alice", "alice@example.com",
-            caller_ocid=FAKE_USER, protected_ocids=frozenset())
+            caller_ocid=FAKE_USER, protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertEqual(result["user"]["name"], "alice")
         self.assertIsNone(result["group_id"])
         self.assertIn("Administrators", result["group_error"])
@@ -444,7 +444,7 @@ class TestCreateUserInAdminGroup(unittest.TestCase):
         ]
         result = create_user_in_admin_group(
             cli, "ocid1.tenancy.oc1..xxxx", "alice", "alice@example.com",
-            caller_ocid=FAKE_USER, protected_ocids=frozenset())
+            caller_ocid=FAKE_USER, protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertEqual(result["user"]["name"], "alice")
         self.assertIsNone(result["group_id"])
         self.assertIn("group add failed", result["group_error"])
@@ -459,7 +459,7 @@ class TestResetConsolePassword(unittest.TestCase):
         cli = _mock_cli({"data": {"password": "TempPass123!"}})
         self.assertEqual(create_or_reset_ui_password(
             cli, FAKE_USER, caller_ocid=FAKE_USER,
-            protected_ocids=frozenset()), "TempPass123!")
+            protected_ocids=frozenset(), allow_empty_bootstrap=True), "TempPass123!")
         cli.run.assert_called_once_with([
             "iam", "user", "ui-password", "create-or-reset",
             "--user-id", FAKE_USER])
@@ -472,7 +472,7 @@ class TestResetConsolePassword(unittest.TestCase):
         with self.assertRaises(RuntimeError) as caught:
             create_or_reset_ui_password(cli, FAKE_USER,
                                         caller_ocid=FAKE_USER,
-                                        protected_ocids=frozenset())
+                                        protected_ocids=frozenset(), allow_empty_bootstrap=True)
         message = str(caught.exception)
         self.assertIn("Administrators", message)
         self.assertIn("Identity Domains", message)

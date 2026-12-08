@@ -54,7 +54,7 @@ class TestIamRegressions(unittest.TestCase):
         create_user(cli, "ocid1.tenancy.test", "alice",
                     "alice@example.com", "",
                     caller_ocid="ocid1.user.oc1..testadmin",
-                    protected_ocids=frozenset())
+                    protected_ocids=frozenset(), allow_empty_bootstrap=True)
         args = cli.run.call_args.args[0]
         desc = args[args.index("--description") + 1]
         self.assertEqual(desc, "Managed by M_Bot: alice")
@@ -66,7 +66,7 @@ class TestIamRegressions(unittest.TestCase):
         create_user(cli, "ocid1.tenancy.test", "bob",
                     "bob@example.com", None,
                     caller_ocid="ocid1.user.oc1..testadmin",
-                    protected_ocids=frozenset())
+                    protected_ocids=frozenset(), allow_empty_bootstrap=True)
         args = cli.run.call_args.args[0]
         self.assertEqual(args[args.index("--description") + 1],
                          "Managed by M_Bot: bob")

@@ -19,7 +19,8 @@ from oci.client import (OCIClient, OCIError, OutOfCapacityError,
                         QuotaExceededError, RateLimitError,
                         _validate_cli_args)
 from oci.grabber import (BACKOFF_INITIAL, CREATE_INTERVAL, CREATE_JITTER,
-                         Grabber)
+                         GrabOrphanedInstanceError, Grabber,
+                         RUN_MAX_ATTEMPTS, RUN_MAX_TOTAL_SECONDS)
 
 # Placeholders (no real OCIDs appear in tests). 占位符（测试里不出现真实 OCID）。
 FAKE_COMPARTMENT = "ocid1.tenancy.oc1..xxxxxxxx"
@@ -553,6 +554,201 @@ class TestQuotaVerification(unittest.TestCase):
         self.assertEqual(len(launch_calls), 3)
 
 
+class TestTotalTimeoutAndOrphan(unittest.TestCase):
+    """P0-7：run() 总时长/总次数上限；实例已建但后续步骤失败时带完整
+    OCID 上报并尝试终止（消息与事件里只留末 4 位）。"""
+
+    def _launch_calls(self, cli):
+        return [c for c in cli.run_text.call_args_list
+                if "launch" in c.args[0]]
+
+    def test_default_caps(self):
+        # 默认值：总时长 12 小时，最多 1440 次（约 12 小时）。
+        self.assertEqual(RUN_MAX_TOTAL_SECONDS, 12 * 3600)
+        self.assertEqual(RUN_MAX_ATTEMPTS, 1440)
+
+    @patch("oci.grabber.time.sleep")
+    def test_total_timeout_stops_before_first_attempt(self, mock_sleep):
+        # max_total_seconds=0：第一次循环检查即到限，launch 一次都没调。
+        cli = _mock_launch_cli(launch_results=[FAKE_INSTANCE_A])
+        events = []
+        grabber = _make_grabber(
+            cli=cli, on_event=lambda e, m: events.append(e))
+        with self.assertRaises(RuntimeError) as ctx:
+            grabber.run(max_total_seconds=0)
+        self.assertIn("总时长", str(ctx.exception))
+        self.assertIn("timeout", events)
+        self.assertEqual(self._launch_calls(cli), [])
+
+    @patch("oci.grabber.time.sleep")
+    def test_total_timeout_mid_run(self, mock_sleep):
+        # 时钟走过 deadline：第一轮无容量后，第二轮检查即停，不再 launch。
+        cli = _mock_launch_cli(
+            launch_results=[OutOfCapacityError("no capacity"),
+                            FAKE_INSTANCE_A])
+        events = []
+        grabber = _make_grabber(
+            cli=cli, on_event=lambda e, m: events.append(e))
+        state = {"now": 1000.0}
+
+        def _sleep_and_advance(seconds):
+            state["now"] += 3600
+            return False
+
+        grabber._sleep = _sleep_and_advance
+        with patch("oci.grabber.time.monotonic",
+                   side_effect=lambda: state["now"]):
+            with self.assertRaises(RuntimeError) as ctx:
+                grabber.run(max_total_seconds=60)
+        self.assertIn("总时长", str(ctx.exception))
+        self.assertIn("timeout", events)
+        self.assertEqual(len(self._launch_calls(cli)), 1)
+
+    @patch("oci.grabber.time.sleep")
+    def test_default_attempts_cap_applies(self, mock_sleep):
+        # 默认次数上限：不传 max_attempts 也按 RUN_MAX_ATTEMPTS 停。
+        cli = _mock_launch_cli(
+            launch_results=[OutOfCapacityError("no capacity")] * 5)
+        grabber = _make_grabber(cli=cli)
+        with patch("oci.grabber.RUN_MAX_ATTEMPTS", 2):
+            with self.assertRaises(RuntimeError) as ctx:
+                grabber.run()
+        self.assertIn("最大尝试次数 2", str(ctx.exception))
+        self.assertEqual(len(self._launch_calls(cli)), 2)
+
+    @patch("oci.grabber.time.sleep")
+    def test_explicit_inf_disables_caps(self, mock_sleep):
+        # 传 float("inf") 可关闭上限：3 次后抢到，不受默认上限影响。
+        cli = _mock_launch_cli(
+            launch_results=[OutOfCapacityError("no capacity"),
+                            OutOfCapacityError("no capacity"),
+                            FAKE_INSTANCE_A])
+        grabber = _make_grabber(cli=cli)
+        result = grabber.run(max_attempts=float("inf"),
+                             max_total_seconds=float("inf"))
+        self.assertEqual(result.instance_id, FAKE_INSTANCE_A)
+        self.assertEqual(result.attempts, 3)
+
+    def test_get_public_ip_timeout_carries_full_ocid(self):
+        # get_public_ip 超时抛 GrabOrphanedInstanceError：完整 OCID 在
+        # .instance_id 上，消息里只有末 4 位。
+        cli = _mock_launch_cli(launch_results=[FAKE_INSTANCE_A])
+        grabber = _make_grabber(cli=cli)
+        with patch("oci.grabber.PUBLIC_IP_MAX_POLLS", 2), \
+                patch("oci.grabber.time.sleep"):
+            with self.assertRaises(GrabOrphanedInstanceError) as ctx:
+                grabber.get_public_ip(FAKE_INSTANCE_A)
+        err = ctx.exception
+        self.assertEqual(err.instance_id, FAKE_INSTANCE_A)
+        self.assertNotIn(FAKE_INSTANCE_A, str(err))
+        self.assertIn(FAKE_INSTANCE_A[-4:], str(err))
+
+    def test_terminate_timeout_carries_full_ocid(self):
+        # terminate 等不到 TERMINATED：同样带完整 OCID，且
+        # cleanup_attempted 为 True（终止已下发并等满窗口，不应重试）。
+        cli = _mock_launch_cli(launch_results=[FAKE_INSTANCE_A],
+                               instance_state="RUNNING")
+        grabber = _make_grabber(cli=cli)
+        with patch("oci.grabber.TERMINATE_MAX_POLLS", 2), \
+                patch("oci.grabber.time.sleep"):
+            with self.assertRaises(GrabOrphanedInstanceError) as ctx:
+                grabber.terminate_instance(FAKE_INSTANCE_A)
+        err = ctx.exception
+        self.assertEqual(err.instance_id, FAKE_INSTANCE_A)
+        self.assertTrue(err.cleanup_attempted)
+        self.assertNotIn(FAKE_INSTANCE_A, str(err))
+
+    @patch("oci.grabber.time.sleep")
+    def test_public_ip_timeout_terminates_orphan(self, mock_sleep):
+        # run() 里取不到公网 IP：尝试终止该实例，异常带完整 OCID。
+        cli = _mock_launch_cli(launch_results=[FAKE_INSTANCE_A])
+        cli.run.return_value = None
+        events = []
+        grabber = _make_grabber(
+            cli=cli, target_cpu="7J13",
+            on_event=lambda e, m: events.append((e, m)))
+        grabber.cpu_check_hook = MagicMock(return_value="AMD EPYC 7J13")
+        with patch.object(
+                Grabber, "get_public_ip",
+                side_effect=GrabOrphanedInstanceError(
+                    "no ip", FAKE_INSTANCE_A)):
+            with self.assertRaises(GrabOrphanedInstanceError) as ctx:
+                grabber.run()
+        err = ctx.exception
+        self.assertEqual(err.instance_id, FAKE_INSTANCE_A)
+        self.assertNotIn(FAKE_INSTANCE_A, str(err))
+        terminate_calls = [c for c in cli.run.call_args_list
+                           if "terminate" in c.args[0]]
+        self.assertEqual(len(terminate_calls), 1)
+        self.assertIn(FAKE_INSTANCE_A, terminate_calls[0].args[0])
+        self.assertIn("orphan_released", [e for e, _ in events])
+        for _e, m in events:
+            self.assertNotIn(FAKE_INSTANCE_A, m)
+
+    @patch("oci.grabber.time.sleep")
+    def test_orphan_cleanup_failure_alerts(self, mock_sleep):
+        # 终止也失败：发 orphan_cleanup_failed 事件，异常仍带完整 OCID。
+        cli = _mock_launch_cli(launch_results=[FAKE_INSTANCE_A])
+        cli.run.side_effect = OCIError("terminate boom")
+        events = []
+        grabber = _make_grabber(
+            cli=cli, target_cpu="7J13",
+            on_event=lambda e, m: events.append((e, m)))
+        grabber.cpu_check_hook = MagicMock(return_value="AMD EPYC 7J13")
+        with patch.object(
+                Grabber, "get_public_ip",
+                side_effect=GrabOrphanedInstanceError(
+                    "no ip", FAKE_INSTANCE_A)):
+            with self.assertRaises(GrabOrphanedInstanceError) as ctx:
+                grabber.run()
+        self.assertEqual(ctx.exception.instance_id, FAKE_INSTANCE_A)
+        self.assertIn("orphan_cleanup_failed", [e for e, _ in events])
+        self.assertNotIn("orphan_released", [e for e, _ in events])
+        for _e, m in events:
+            self.assertNotIn(FAKE_INSTANCE_A, m)
+
+    @patch("oci.grabber.time.sleep")
+    def test_wrong_cpu_terminate_failure_carries_ocid(self, mock_sleep):
+        # CPU 不符、释放时终止失败：发 terminate_failed 事件，异常带
+        # 完整 OCID，且不再继续抢（只 launch 了一次）。
+        cli = _mock_launch_cli(
+            launch_results=[FAKE_INSTANCE_A, FAKE_INSTANCE_B])
+        cli.run.side_effect = OCIError("terminate boom")
+        events = []
+        grabber = _make_grabber(
+            cli=cli, target_cpu="7J13",
+            on_event=lambda e, m: events.append((e, m)))
+        grabber.cpu_check_hook = MagicMock(return_value="AMD EPYC 7742")
+        with patch.object(Grabber, "get_public_ip",
+                          return_value="203.0.113.10"):
+            with self.assertRaises(GrabOrphanedInstanceError) as ctx:
+                grabber.run()
+        self.assertEqual(ctx.exception.instance_id, FAKE_INSTANCE_A)
+        self.assertIn("terminate_failed", [e for e, _ in events])
+        self.assertEqual(len(self._launch_calls(cli)), 1)
+        for _e, m in events:
+            self.assertNotIn(FAKE_INSTANCE_A, m)
+
+    @patch("oci.grabber.time.sleep")
+    def test_reserved_ip_bind_failure_terminates_orphan(self, mock_sleep):
+        # 保留 IP 绑定失败：同样尝试终止已建实例，异常带完整 OCID。
+        cli = _mock_launch_cli(launch_results=[FAKE_INSTANCE_A])
+        cli.run.return_value = None
+        events = []
+        grabber = _make_grabber(
+            cli=cli, reserved_ip_id="ocid1.publicip.oc1..xxxx",
+            on_event=lambda e, m: events.append(e))
+        with patch("oci.grabber.bind_reserved_ip",
+                   side_effect=RuntimeError("bind boom")):
+            with self.assertRaises(GrabOrphanedInstanceError) as ctx:
+                grabber.run()
+        self.assertEqual(ctx.exception.instance_id, FAKE_INSTANCE_A)
+        terminate_calls = [c for c in cli.run.call_args_list
+                           if "terminate" in c.args[0]]
+        self.assertEqual(len(terminate_calls), 1)
+        self.assertIn("orphan_released", events)
+
+
 class TestJitter(unittest.TestCase):
     def test_interval_within_range(self):
         grabber = _make_grabber()
@@ -825,6 +1021,78 @@ class TestIpv6Wiring(unittest.TestCase):
                                "created": False})
         self.assertEqual(result.instance_id, FAKE_INSTANCE_A)
         self.assertIn("ipv6_setup_failed", events)
+
+
+FAKE_PUBLIC_IP = "ocid1.publicip.oc1..xxxxxxxx"
+FAKE_RESERVED_IP = "203.0.113.10"  # TEST-NET-3, a documentation-reserved address, not a real IP. TEST-NET-3，文档保留地址，非真实 IP。
+
+
+class TestGrabberReservedIp(unittest.TestCase):
+    """创建时选保留 IP：建机不分临时 IP，RUNNING 后立即绑定。"""
+
+    def test_reserved_ip_launch_uses_no_public_ip(self):
+        # Even when the caller passes assign_public_ip=True, a
+        # reserved-IP grab forces it to False (an ephemeral IP would
+        # waste a free public-IP slot and give DD/notify the wrong IP).
+        # 选了保留 IP 时不管调用方传什么，launch 一律不分临时 IP。
+        _grabber, args = _launch_once_with(
+            reserved_ip_id=FAKE_PUBLIC_IP, assign_public_ip=True)
+        idx = args.index("--assign-public-ip")
+        self.assertEqual(args[idx + 1], "false")
+
+    def test_ephemeral_launch_still_assigns_public_ip(self):
+        _grabber, args = _launch_once_with()
+        idx = args.index("--assign-public-ip")
+        self.assertEqual(args[idx + 1], "true")
+
+    @patch("oci.grabber.bind_reserved_ip", return_value=FAKE_RESERVED_IP)
+    def test_reserved_ip_bound_after_launch(self, mock_bind):
+        cli = _mock_launch_cli(launch_results=[FAKE_INSTANCE_A])
+        events = []
+        grabber = _make_grabber(
+            cli=cli, reserved_ip_id=FAKE_PUBLIC_IP,
+            on_event=lambda event, msg: events.append(event))
+        result = grabber.run()
+        self.assertEqual(result.instance_id, FAKE_INSTANCE_A)
+        mock_bind.assert_called_once_with(
+            cli, FAKE_COMPARTMENT, FAKE_INSTANCE_A,
+            reserved_ip_id=FAKE_PUBLIC_IP, display_name=None)
+        self.assertIn("reserved_ip_bound", events)
+
+    @patch("oci.grabber.bind_reserved_ip", return_value=FAKE_RESERVED_IP)
+    def test_reserved_ip_create_passes_display_name(self, mock_bind):
+        cli = _mock_launch_cli(launch_results=[FAKE_INSTANCE_A])
+        grabber = _make_grabber(cli=cli, reserved_ip_create=True)
+        result = grabber.run()
+        self.assertEqual(result.instance_id, FAKE_INSTANCE_A)
+        mock_bind.assert_called_once_with(
+            cli, FAKE_COMPARTMENT, FAKE_INSTANCE_A,
+            reserved_ip_id=None, display_name="test-instance-ip")
+
+    @patch("oci.grabber.bind_reserved_ip",
+           side_effect=ValueError("保留 IP 203.0.113.10 已被绑定到其他实例"))
+    def test_bind_failure_fails_grab_without_fallback(self, mock_bind):
+        # Bind failure fails the task outright with a clear reason —
+        # never silently fall back to an ephemeral IP.
+        # 绑定失败任务直接报错写明原因，绝不静默回落到临时 IP。
+        cli = _mock_launch_cli(launch_results=[FAKE_INSTANCE_A])
+        events = []
+        grabber = _make_grabber(
+            cli=cli, reserved_ip_id=FAKE_PUBLIC_IP,
+            on_event=lambda event, msg: events.append(event))
+        with self.assertRaises(RuntimeError) as ctx:
+            grabber.run()
+        self.assertIn("保留 IP 绑定失败", str(ctx.exception))
+        self.assertIn("已被绑定到其他实例", str(ctx.exception))
+        self.assertIn("reserved_ip_bind_failed", events)
+
+    @patch("oci.grabber.bind_reserved_ip", return_value=FAKE_RESERVED_IP)
+    def test_ephemeral_does_not_bind(self, mock_bind):
+        cli = _mock_launch_cli(launch_results=[FAKE_INSTANCE_A])
+        grabber = _make_grabber(cli=cli)
+        result = grabber.run()
+        self.assertEqual(result.instance_id, FAKE_INSTANCE_A)
+        mock_bind.assert_not_called()
 
 
 if __name__ == "__main__":

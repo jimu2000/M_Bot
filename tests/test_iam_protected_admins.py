@@ -139,14 +139,19 @@ class ProtectedAdminsModuleTestCase(unittest.TestCase):
         require_not_protected_admin(ORDINARY, frozenset({PROTECTED}))
 
     def test_caller_may_manage_admins(self):
-        # 名单为空（引导期）时放行；非空时只有名单里的调用方可以。
-        self.assertTrue(caller_may_manage_admins(LOW_PRIV, frozenset()))
+        # 显式空名单默认 fail-closed（按损坏名单同等拒绝），不再
+        # 是引导期放行；只有测试注入哨兵 allow_empty_bootstrap=True
+        # 才沿用旧语义。非空时只有名单里的调用方可以。
+        self.assertFalse(caller_may_manage_admins(LOW_PRIV, frozenset()))
+        self.assertTrue(caller_may_manage_admins(
+            LOW_PRIV, frozenset(), allow_empty_bootstrap=True))
         self.assertTrue(caller_may_manage_admins(
             PROTECTED, frozenset({PROTECTED})))
         self.assertFalse(caller_may_manage_admins(
             LOW_PRIV, frozenset({PROTECTED})))
         self.assertFalse(caller_may_manage_admins(
             None, frozenset({PROTECTED})))
+
 
     def test_filter_protected_users(self):
         users = [
@@ -191,6 +196,60 @@ class ProtectedAdminsModuleTestCase(unittest.TestCase):
         self.assertFalse(is_valid_user_ocid("ocid1.instance.oc1..xxxx"))
         self.assertFalse(is_valid_user_ocid("senior-admin"))
         self.assertFalse(is_valid_user_ocid("ocid1.user.oc1..has space"))
+
+
+
+class ExplicitEmptyListFailClosedTestCase(unittest.TestCase):
+    """P0-3：显式传入空名单 = 损坏名单同等 fail-closed。
+
+    生产函数收到显式空集时一律拒绝，不再视为引导期放行；测试
+    注入走显式哨兵 allow_empty_bootstrap=True（独立入口语义）。
+    """
+
+    def test_resolve_actor_role_empty_is_readonly(self):
+        self.assertEqual(resolve_actor_role(LOW_PRIV, frozenset()),
+                         ROLE_READONLY)
+        self.assertEqual(
+            resolve_actor_role(LOW_PRIV, frozenset(),
+                               allow_empty_bootstrap=True),
+            ROLE_SUPER_ADMIN)
+
+    def test_caller_may_manage_admins_empty_is_false(self):
+        self.assertFalse(caller_may_manage_admins(LOW_PRIV, frozenset()))
+        self.assertTrue(caller_may_manage_admins(
+            LOW_PRIV, frozenset(), allow_empty_bootstrap=True))
+
+    def test_authorize_iam_action_empty_refuses_write(self):
+        with self.assertRaises(IamAuthorizationError):
+            authorize_iam_action(LOW_PRIV, "create_user",
+                                 protected_ocids=frozenset())
+        self.assertEqual(
+            authorize_iam_action(LOW_PRIV, "create_user",
+                                 protected_ocids=frozenset(),
+                                 allow_empty_bootstrap=True),
+            ROLE_SUPER_ADMIN)
+
+    def test_detect_profile_capability_empty_is_low_priv(self):
+        from oci.iam_auth import detect_profile_capability
+        cap = detect_profile_capability(
+            None, FAKE_TENANCY, caller_ocid=LOW_PRIV,
+            protected_ocids=frozenset())
+        self.assertFalse(cap.is_admin_profile)
+        self.assertFalse(cap.capability_known)
+        cap = detect_profile_capability(
+            None, FAKE_TENANCY, caller_ocid=LOW_PRIV,
+            protected_ocids=frozenset(), allow_empty_bootstrap=True)
+        self.assertTrue(cap.is_admin_profile)
+        self.assertEqual(cap.source, "bootstrap")
+
+    def test_iam_create_user_empty_list_refuses_without_sentinel(self):
+        from oci.iam import create_user
+        cli = MagicMock()
+        cli.run.return_value = {"data": {"id": NEW_USER}}
+        with self.assertRaises(IamAuthorizationError):
+            create_user(cli, FAKE_TENANCY, "alice", "a@example.com",
+                        caller_ocid=LOW_PRIV, protected_ocids=frozenset())
+        cli.run.assert_not_called()
 
 
 class _FakeCli(MagicMock):
@@ -481,7 +540,7 @@ class IamCoreGuardTestCase(unittest.TestCase):
         cli3.groups = [{"id": FAKE_ADMIN_GROUP, "name": "Administrators"}]
         result = create_user_in_admin_group(
             cli3, FAKE_TENANCY, "newadmin", "new@example.com",
-            protected_ocids=frozenset())
+            protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertEqual(result["user"]["id"], NEW_USER)
 
     def test_create_bot_permission_user_refuses_admin_group(self):
@@ -528,7 +587,7 @@ class IamCoreGuardTestCase(unittest.TestCase):
         result = create_low_privilege_user(
             cli, FAKE_TENANCY, "billing-reader", "br@example.com",
             allow_billing_read=True, allow_manage_users=False,
-            protected_ocids=frozenset())
+            protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertEqual(result["user_id"], NEW_USER)
         self.assertTrue(result["billing_read"])
         self.assertFalse(result["manage_users"])
@@ -545,7 +604,7 @@ class IamCoreGuardTestCase(unittest.TestCase):
         result2 = create_low_privilege_user(
             cli2, FAKE_TENANCY, "user-manager", "um@example.com",
             allow_billing_read=True, allow_manage_users=True,
-            protected_ocids=frozenset())
+            protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertEqual(len(result2["groups"]), 2)
         self.assertEqual(len(result2["policies"]), 2)
         # 两种都不开 -> 拒绝；组名写成 Administrators -> 拒绝。
@@ -553,13 +612,13 @@ class IamCoreGuardTestCase(unittest.TestCase):
             create_low_privilege_user(
                 cli2, FAKE_TENANCY, "nobody", "n@example.com",
                 allow_billing_read=False, allow_manage_users=False,
-                protected_ocids=frozenset())
+                protected_ocids=frozenset(), allow_empty_bootstrap=True)
         with self.assertRaises(ValueError):
             create_low_privilege_user(
                 cli2, FAKE_TENANCY, "sneaky", "s@example.com",
                 allow_billing_read=True, allow_manage_users=False,
                 billing_group_name="Administrators",
-                protected_ocids=frozenset())
+                protected_ocids=frozenset(), allow_empty_bootstrap=True)
         # 已存在同名用户时复用，不重建；邮箱不一致时拒绝。
         cli3 = self._cli()
         cli3.users = [{"id": ORDINARY, "name": "reuse-me",
@@ -567,7 +626,7 @@ class IamCoreGuardTestCase(unittest.TestCase):
         result3 = create_low_privilege_user(
             cli3, FAKE_TENANCY, "reuse-me", "reuse@example.com",
             allow_billing_read=True, allow_manage_users=False,
-            protected_ocids=frozenset())
+            protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertEqual(result3["user_id"], ORDINARY)
         self.assertNotIn(["iam", "user", "create"], [c[:3] for c in cli3.run_calls])
         cli4 = self._cli()
@@ -577,7 +636,7 @@ class IamCoreGuardTestCase(unittest.TestCase):
             create_low_privilege_user(
                 cli4, FAKE_TENANCY, "reuse-me", "reuse@example.com",
                 allow_billing_read=True, allow_manage_users=False,
-                protected_ocids=frozenset())
+                protected_ocids=frozenset(), allow_empty_bootstrap=True)
 
     def test_create_smtp_credential_blocked_for_protected(self):
         from oci.email import create_smtp_credential
@@ -646,10 +705,16 @@ class ProtectedIamWebTestCase(unittest.TestCase):
         self.LOGIN_GUARD.reset()
         self.SESSIONS.reset()
         self.client = self.TestClient(self.app)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin。
+        self.client.headers.update({"Origin": "http://testserver"})
         resp = self.client.post(
             "/api/auth/login",
             json={"username": "admin", "password": WEB_TEST_PASSWORD})
         self.assertEqual(resp.status_code, 200, resp.text)
+        # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上。
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
         # 敏感 IAM 写入口要求 10 分钟内重新认证过；登录后直接做一次。
         resp = self.client.post(
             "/api/auth/reauth",

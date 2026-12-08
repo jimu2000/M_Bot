@@ -113,13 +113,18 @@ def _cli_with_admin_target(target=ORDINARY, members=(ORDINARY, OTHER)):
 
 
 class TestM1DeleteUserCoreChecks(unittest.TestCase):
-    """M1：删前核实与最后管理员检查在 delete_user() 内部做。"""
+    """M1：删前核实与最后管理员检查在 delete_user() 内部做。
+
+    注意：以下调用都传 allow_empty_bootstrap=True——P0-3 起显式空
+    受保护名单默认 fail-closed（调用方按只读处理），这些用例测的
+    是删前核实/最后管理员等核心逻辑、不是授权层，须走测试注入
+    入口绕过授权（见 oci/iam_roles.py resolve_actor_role）。"""
 
     def test_success_when_not_last_admin(self):
         cli = _cli_with_admin_target()
         self.assertIsNone(delete_user(
             cli, ORDINARY, caller_ocid=ADMIN,
-            protected_ocids=EMPTY_PROTECTED, tenancy_id=FAKE_TENANCY))
+            protected_ocids=EMPTY_PROTECTED, allow_empty_bootstrap=True, tenancy_id=FAKE_TENANCY))
         self.assertIn(["iam", "user", "delete", "--user-id", ORDINARY,
                        "--force"], cli.run_calls)
 
@@ -127,7 +132,7 @@ class TestM1DeleteUserCoreChecks(unittest.TestCase):
         cli = _cli_with_admin_target(members=(ORDINARY,))
         with self.assertRaises(RuntimeError) as ctx:
             delete_user(cli, ORDINARY, caller_ocid=ADMIN,
-                        protected_ocids=EMPTY_PROTECTED,
+                        protected_ocids=EMPTY_PROTECTED, allow_empty_bootstrap=True,
                         tenancy_id=FAKE_TENANCY)
         self.assertIn("最后一个管理员", str(ctx.exception))
         self.assertEqual(cli.run_calls, [])
@@ -137,7 +142,7 @@ class TestM1DeleteUserCoreChecks(unittest.TestCase):
         with self.assertRaises(RuntimeError) as ctx:
             delete_user(cli, "ocid1.user.oc1..gone00001",
                         caller_ocid=ADMIN,
-                        protected_ocids=EMPTY_PROTECTED,
+                        protected_ocids=EMPTY_PROTECTED, allow_empty_bootstrap=True,
                         tenancy_id=FAKE_TENANCY)
         self.assertIn("已不存在", str(ctx.exception))
         self.assertEqual(cli.run_calls, [])
@@ -148,7 +153,7 @@ class TestM1DeleteUserCoreChecks(unittest.TestCase):
         cli.users = None
         with self.assertRaises(RuntimeError):
             delete_user(cli, ORDINARY, caller_ocid=ADMIN,
-                        protected_ocids=EMPTY_PROTECTED,
+                        protected_ocids=EMPTY_PROTECTED, allow_empty_bootstrap=True,
                         tenancy_id=FAKE_TENANCY)
         self.assertEqual(cli.run_calls, [])
 
@@ -156,7 +161,7 @@ class TestM1DeleteUserCoreChecks(unittest.TestCase):
         cli = _cli_with_admin_target()
         with self.assertRaises(RuntimeError) as ctx:
             delete_user(cli, ORDINARY, caller_ocid=ADMIN,
-                        protected_ocids=EMPTY_PROTECTED)
+                        protected_ocids=EMPTY_PROTECTED, allow_empty_bootstrap=True)
         self.assertIn("无法确认租户", str(ctx.exception))
         self.assertEqual(cli.run_calls, [])
 
@@ -166,7 +171,7 @@ class TestM1DeleteUserCoreChecks(unittest.TestCase):
                    return_value=FAKE_TENANCY):
             self.assertIsNone(delete_user(
                 cli, ORDINARY, caller_ocid=ADMIN,
-                protected_ocids=EMPTY_PROTECTED, profile="DEFAULT"))
+                protected_ocids=EMPTY_PROTECTED, allow_empty_bootstrap=True, profile="DEFAULT"))
         self.assertIn(["iam", "user", "delete", "--user-id", ORDINARY,
                        "--force"], cli.run_calls)
 
@@ -266,6 +271,8 @@ class TestM3ExistingPolicyStatementsChecked(unittest.TestCase):
         self.assertIn(old, update[update.index("--statements") + 1])
 
     def test_bot_user_refuses_poisoned_existing_policy(self):
+        # allow_empty_bootstrap=True：原因同 M1（P0-3 fail-closed），
+        # 否则授权层先以只读拒绝，测不到 Policy 语句校验。
         cli = _FakeCli()
         cli.groups = [{"id": BOT_GROUP, "name": "Group_for_Api_used"}]
         cli.users = [{"id": NEW_USER, "name": "api_user",
@@ -282,7 +289,7 @@ class TestM3ExistingPolicyStatementsChecked(unittest.TestCase):
             create_bot_permission_user(
                 cli, FAKE_TENANCY, "Group_for_Api_used", "api_user",
                 "api@example.com", "Api_User_Policy",
-                caller_ocid=ADMIN, protected_ocids=EMPTY_PROTECTED)
+                caller_ocid=ADMIN, protected_ocids=EMPTY_PROTECTED, allow_empty_bootstrap=True)
         self.assertIn("manage groups", str(ctx.exception))
         self.assertFalse(any(c[:3] == ["iam", "policy", "update"]
                              for c in cli.run_calls))
@@ -412,7 +419,11 @@ class TestC02LowPrivBlacklistComplete(unittest.TestCase):
 
 
 class TestM6RoleRegistrationWarning(unittest.TestCase):
-    """M6：角色登记失败重试 1 次，仍失败把警告带回返回值。"""
+    """M6：角色登记失败重试 1 次，仍失败把警告带回返回值。
+
+    注意：以下调用都传 allow_empty_bootstrap=True，原因同 M1
+    （P0-3 fail-closed，显式空名单下调用方按只读处理、建用户
+    前就被授权拦住，测不到角色登记警告）。"""
 
     def _bot_cli(self):
         cli = _FakeCli()
@@ -428,7 +439,7 @@ class TestM6RoleRegistrationWarning(unittest.TestCase):
             result = create_bot_permission_user(
                 cli, FAKE_TENANCY, "Group_for_Api_used", "api_user",
                 "api@example.com", "Api_User_Policy",
-                caller_ocid=ADMIN, protected_ocids=EMPTY_PROTECTED)
+                caller_ocid=ADMIN, protected_ocids=EMPTY_PROTECTED, allow_empty_bootstrap=True)
         # 用户照常建好，但警告必须带回调用方。
         self.assertEqual(result["user_id"], NEW_USER)
         self.assertIsNotNone(result["role_warning"])
@@ -442,7 +453,7 @@ class TestM6RoleRegistrationWarning(unittest.TestCase):
             result = create_bot_permission_user(
                 cli, FAKE_TENANCY, "Group_for_Api_used", "api_user",
                 "api@example.com", "Api_User_Policy",
-                caller_ocid=ADMIN, protected_ocids=EMPTY_PROTECTED)
+                caller_ocid=ADMIN, protected_ocids=EMPTY_PROTECTED, allow_empty_bootstrap=True)
         self.assertEqual(mock_set.call_count, 2)
         self.assertIsNone(result["role_warning"])
 
@@ -453,7 +464,7 @@ class TestM6RoleRegistrationWarning(unittest.TestCase):
             result = create_low_privilege_user(
                 cli, FAKE_TENANCY, "billing-reader", "reader@example.com",
                 allow_billing_read=True, allow_manage_users=False,
-                caller_ocid=ADMIN, protected_ocids=EMPTY_PROTECTED)
+                caller_ocid=ADMIN, protected_ocids=EMPTY_PROTECTED, allow_empty_bootstrap=True)
         self.assertEqual(result["user_id"], NEW_USER)
         self.assertIsNotNone(result["role_warning"])
         self.assertIn("角色登记失败", result["role_warning"])
@@ -464,7 +475,7 @@ class TestM6RoleRegistrationWarning(unittest.TestCase):
             result = create_bot_permission_user(
                 cli, FAKE_TENANCY, "Group_for_Api_used", "api_user",
                 "api@example.com", "Api_User_Policy",
-                caller_ocid=ADMIN, protected_ocids=EMPTY_PROTECTED)
+                caller_ocid=ADMIN, protected_ocids=EMPTY_PROTECTED, allow_empty_bootstrap=True)
         self.assertIsNone(result["role_warning"])
 
 

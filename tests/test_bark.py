@@ -274,6 +274,41 @@ class TestSendBark(unittest.TestCase):
         payload = json.loads(mock_enc.call_args[0][0].decode("utf-8"))
         self.assertNotIn("url", payload)
 
+    def test_payload_body_drops_duplicate_title_line(self):
+        """Bark payload：body 首行恰等于 title 时去掉该行（真跑验证）。
+        2026-12-08 用户在 Bark 历史里看到开机成功、DD 完成两条的
+        标题都出现两次，就是 body 首行与 title 字段重复。"""
+        title = "🎉 恭喜，开机成功！"
+        body = title + "\n账号：圣何塞\ncpu类型：ARM"
+        with patch.object(bark_mod, "encrypt_payload",
+                          return_value=("ct", "iv")) as mock_enc, \
+                patch.object(bark_mod, "_open_no_redirect",
+                             return_value=self._ok_response()):
+            ok, err = bark_mod.send_bark(
+                title, body, config={"url": TEST_URL, "key": TEST_KEY,
+                                     "enabled": True})
+        self.assertTrue(ok, err)
+        payload = json.loads(mock_enc.call_args[0][0].decode("utf-8"))
+        self.assertEqual(payload["title"], title)
+        self.assertEqual(payload["body"], "账号：圣何塞\ncpu类型：ARM")
+        self.assertNotIn(title, payload["body"])
+
+    def test_payload_body_unchanged_when_first_line_differs(self):
+        """首行不是标题时 payload 原样不动（登录码路径不受影响）。"""
+        title = "M_Bot 面板登录"
+        body = "验证码：123456，5 分钟内有效。\n点这里直接登录：https://x/"
+        with patch.object(bark_mod, "encrypt_payload",
+                          return_value=("ct", "iv")) as mock_enc, \
+                patch.object(bark_mod, "_open_no_redirect",
+                             return_value=self._ok_response()):
+            ok, err = bark_mod.send_bark(
+                title, body, config={"url": TEST_URL, "key": TEST_KEY,
+                                     "enabled": True})
+        self.assertTrue(ok, err)
+        payload = json.loads(mock_enc.call_args[0][0].decode("utf-8"))
+        self.assertEqual(payload["title"], title)
+        self.assertEqual(payload["body"], body)
+
     def test_non_200_code_returns_error(self):
         resp = MagicMock()
         resp.read.return_value = b'{"code": 400, "message": "bad key"}'
@@ -299,6 +334,41 @@ class TestSendBark(unittest.TestCase):
             config={"url": "", "key": "", "enabled": False})
         self.assertFalse(ok)
         self.assertIn("未配置", err)
+
+
+class TestStripDuplicateTitle(unittest.TestCase):
+    """_strip_duplicate_title：Bark body 首行恰等于 title 时去掉该行。"""
+
+    def test_strips_first_line_when_it_equals_title(self):
+        body = bark_mod._strip_duplicate_title(
+            "🎉 恭喜，开机成功！",
+            "🎉 恭喜，开机成功！\n账号：圣何塞\ncpu类型：ARM")
+        self.assertEqual(body, "账号：圣何塞\ncpu类型：ARM")
+
+    def test_leaves_body_alone_when_first_line_differs(self):
+        body = bark_mod._strip_duplicate_title(
+            "M_Bot 面板登录",
+            "验证码：123456，5 分钟内有效。\n点这里直接登录：https://x/")
+        self.assertEqual(
+            body, "验证码：123456，5 分钟内有效。\n点这里直接登录：https://x/")
+
+    def test_leaves_body_alone_when_body_equals_title(self):
+        # body 只有标题本身：不动，不留空正文。
+        self.assertEqual(
+            bark_mod._strip_duplicate_title("标题", "标题"), "标题")
+
+    def test_title_with_colon_not_stripped(self):
+        # 首行是标题 + 全角冒号（GFW 汇总正文的写法）：不是恰等于，不动。
+        body = bark_mod._strip_duplicate_title(
+            "🛡️ GFW 检查完成", "🛡️ GFW 检查完成：\n\n✅ 实例：正常")
+        self.assertEqual(body, "🛡️ GFW 检查完成：\n\n✅ 实例：正常")
+
+    def test_empty_title_or_non_string_body_unchanged(self):
+        self.assertEqual(
+            bark_mod._strip_duplicate_title("", "标题\n正文"),
+            "标题\n正文")
+        self.assertIsNone(
+            bark_mod._strip_duplicate_title("标题", None))
 
 
 class _FakeSocket:

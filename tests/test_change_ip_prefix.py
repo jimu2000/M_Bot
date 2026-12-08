@@ -118,16 +118,63 @@ class TestIpMatchesPrefix(unittest.TestCase):
 
 
 class FakeCli:
-    """有状态的假 OCI 客户端：跟踪保留 IP，断言同一时刻至多一个存在。"""
+    """有状态的假 OCI 客户端：跟踪保留 IP 与绑定状态，模拟 OCI 规则。
 
-    def __init__(self, ips_to_hand_out, old_ip=None, old_ip_scope="AD"):
+    状态：
+      - self.bound：当前绑到主内网 IP 的公网 IP dict（旧 IP 或某轮
+        新建的保留 IP），没有时为 None；
+      - self.created：当前存在的保留 IP [(public_ip_id, ip)]（含已绑
+        的与池里未绑的）；解绑不删对象，删对象才移除；
+      - self.deleted：删掉的公网 IP OCID 列表（按删除顺序）；
+      - self.unassigned：解绑过的公网 IP OCID 列表（按解绑顺序）。
+    模拟的 OCI 规则：
+      - 绑定（update --private-ip-id <priv>）：内网 IP 上已有别的
+        公网 IP 时报 409（RuntimeError，含 "409" 文本）；
+      - 解绑（update --private-ip-id ""）：只对保留 IP 有效，解绑
+        后对象回池；临时 IP 解绑报 400（真实 OCI 也不支持）；
+      - 删除：删对象；删已绑的临时 IP 即解绑+删除；删已绑的保留
+        IP 即解绑+删除。
+    fail_create / fail_assign / fail_unassign / fail_delete：让对应
+    写操作先失败指定次数（模拟 OCI 瞬时失败，耗尽重试后看回滚）。
+    """
+
+    def __init__(self, ips_to_hand_out, old_ip=None, old_ip_scope="AD",
+                 fail_create=0, fail_assign=0, fail_unassign=0,
+                 fail_delete=0):
         self.hand_out = list(ips_to_hand_out)
         self.created = []  # [(public_ip_id, ip)] 当前存在的保留 IP
         self.deleted = []
+        self.unassigned = []
         self.run_calls = []
         self.old_ip = old_ip  # 换 IP 前已绑的旧 IP
         self.old_ip_scope = old_ip_scope  # "AD"（临时）或 "REGION"（保留）
+        self.bound = None
+        if old_ip is not None:
+            self.bound = dict(old_ip)
+            self.bound["lifetime"] = (
+                "RESERVED" if old_ip_scope == "REGION" else "EPHEMERAL")
+            if old_ip_scope == "REGION":
+                # 旧保留 IP 本来就是池里的一个对象，解绑后回池、删
+                # 对象才消失；先放进 created 里统一跟踪。
+                self.created.append((old_ip["id"], old_ip["ip-address"]))
+        self._fail_left = {"create": fail_create, "assign": fail_assign,
+                           "unassign": fail_unassign, "delete": fail_delete}
         self._counter = 0
+
+    def _should_fail(self, kind):
+        if self._fail_left.get(kind, 0) > 0:
+            self._fail_left[kind] -= 1
+            return True
+        return False
+
+    def _reserved_by_id(self, pub_id):
+        for pid, ip in self.created:
+            if pid == pub_id:
+                return (pid, ip)
+        if (self.bound is not None and self.bound["id"] == pub_id
+                and self.bound.get("lifetime") == "RESERVED"):
+            return (pub_id, self.bound["ip-address"])
+        return None
 
     def sdk_list_vnics(self, instance_id, compartment_id=None):
         return [{"id": FAKE_VNIC, "display-name": "vnic-1",
@@ -144,19 +191,27 @@ class FakeCli:
     def sdk_list_public_ips(self, compartment_id, availability_domain=None):
         out = []
         if availability_domain is None:
-            # REGION 作用域：当前存在的保留 IP。
+            # REGION 作用域：当前存在的保留 IP（已绑的 + 池里未绑的）。
             for pub_id, ip in self.created:
+                bound_here = (self.bound is not None
+                              and self.bound["id"] == pub_id)
                 out.append({"id": pub_id, "ip-address": ip,
                             "lifetime": "RESERVED",
-                            "lifecycle-state": "ASSIGNED",
-                            "assigned-entity-id": FAKE_PRIVATE_IP})
-            if self.old_ip is not None and self.old_ip_scope == "REGION":
-                out.append(dict(self.old_ip, lifetime="RESERVED",
+                            "lifecycle-state": "ASSIGNED" if bound_here
+                            else "AVAILABLE",
+                            "assigned-entity-id": FAKE_PRIVATE_IP
+                            if bound_here else None})
+            if (self.bound is not None
+                    and self.bound.get("lifetime") == "RESERVED"
+                    and all(pid != self.bound["id"]
+                            for pid, _ip in self.created)):
+                out.append(dict(self.bound,
                                 **{"assigned-entity-id": FAKE_PRIVATE_IP}))
         else:
-            # AD 作用域：旧临时 IP（还在就列出来）。
-            if self.old_ip is not None and self.old_ip_scope == "AD":
-                out.append(dict(self.old_ip, lifetime="EPHEMERAL",
+            # AD 作用域：已绑的旧临时 IP（还在就列出来）。
+            if (self.bound is not None
+                    and self.bound.get("lifetime") == "EPHEMERAL"):
+                out.append(dict(self.bound,
                                 **{"assigned-entity-id": FAKE_PRIVATE_IP}))
         return out
 
@@ -164,26 +219,61 @@ class FakeCli:
         self.run_calls.append(list(argv))
         if argv[:3] == ["network", "public-ip", "delete"]:
             pub_id = argv[argv.index("--public-ip-id") + 1]
+            if self._should_fail("delete"):
+                raise RuntimeError("ServiceError: 500 delete failed")
             self.deleted.append(pub_id)
             self.created = [c for c in self.created if c[0] != pub_id]
-            if self.old_ip is not None and self.old_ip["id"] == pub_id:
-                self.old_ip = None
+            if self.bound is not None and self.bound["id"] == pub_id:
+                self.bound = None
             return None
         if argv[:3] == ["network", "public-ip", "create"]:
+            if self._should_fail("create"):
+                raise RuntimeError("ServiceError: 500 create failed")
             self._counter += 1
             ip = self.hand_out.pop(0)
             pub_id = "ocid1.publicip.oc1..new%02d" % self._counter
             self.created.append((pub_id, ip))
-            assert len(self.created) <= 1, (
+            # 全程同时存在的保留 IP 对象至多 2 个（上一轮刚解绑还没删
+            # 的旧保留 IP + 本轮新建的），已绑的永远只有 1 个。
+            assert len(self.created) <= 2, (
                 "同一时刻存在 %d 个保留 IP：%s"
                 % (len(self.created), self.created))
+            assert self.bound is None or sum(
+                1 for pid, _ip in self.created
+                if self.bound["id"] == pid) <= 1
             return {"data": {"id": pub_id, "ip-address": ip,
                              "lifetime": "RESERVED"}}
         if argv[:3] == ["network", "public-ip", "update"]:
-            return {"data": {
-                "id": argv[argv.index("--public-ip-id") + 1],
-                "ip-address": self.created[-1][1],
-                "lifecycle-state": "ASSIGNED"}}
+            pub_id = argv[argv.index("--public-ip-id") + 1]
+            priv_id = argv[argv.index("--private-ip-id") + 1]
+            if priv_id == "":
+                # 解绑：只对保留 IP 有效，对象回池。
+                if self._should_fail("unassign"):
+                    raise RuntimeError("ServiceError: 500 unassign failed")
+                target = self._reserved_by_id(pub_id)
+                if target is None:
+                    raise RuntimeError(
+                        "ServiceError: 404 public IP not found")
+                if self.bound is not None and self.bound["id"] == pub_id:
+                    self.bound = None
+                self.unassigned.append(pub_id)
+                return {"data": {"id": pub_id, "ip-address": target[1],
+                                 "lifecycle-state": "AVAILABLE"}}
+            # 绑定：内网 IP 上已有别的公网 IP 时 OCI 报 409。
+            if self.bound is not None and self.bound["id"] != pub_id:
+                raise RuntimeError(
+                    "ServiceError: 409 Conflict: public IP already "
+                    "assigned to this private IP")
+            if self._should_fail("assign"):
+                raise RuntimeError("ServiceError: 500 assign failed")
+            target = self._reserved_by_id(pub_id)
+            if target is None:
+                raise RuntimeError("ServiceError: 404 public IP not found")
+            self.bound = {"id": pub_id, "ip-address": target[1],
+                          "lifetime": "RESERVED",
+                          "lifecycle-state": "ASSIGNED"}
+            return {"data": {"id": pub_id, "ip-address": target[1],
+                             "lifecycle-state": "ASSIGNED"}}
         raise AssertionError("unexpected cli.run call: %r" % (argv,))
 
 
@@ -235,11 +325,13 @@ class TestChangePublicIpPrefix(unittest.TestCase):
                               if c[:3] == ["network", "public-ip",
                                            "create"]]), 1)
 
-    def test_only_one_reserved_ip_alive_at_any_time(self):
+    def test_only_one_reserved_ip_bound_at_any_time(self):
         cli = FakeCli(["198.51.100.10", "198.51.100.11",
                        "198.51.100.12", "198.51.100.13"],
                       old_ip=dict(OLD_EPHEMERAL))
-        # FakeCli.create 里的 assert 会在任何时刻保留 IP 超过 1 个时炸掉。
+        # FakeCli.create 里的 assert 会在任何时刻保留 IP 对象超过 2 个
+        # （上一轮刚解绑还没删的旧保留 IP + 本轮新建的）时炸掉；
+        # 已绑的永远只有 1 个（update 里模拟 409 兜底）。
         result = change_public_ip(cli, FAKE_COMPARTMENT, FAKE_INSTANCE,
                                   prefix="129.150.48.", max_retries=4)
         self.assertFalse(result["matched"])
@@ -247,6 +339,85 @@ class TestChangePublicIpPrefix(unittest.TestCase):
         self.assertEqual(cli.created[0][1], "198.51.100.13")
         # 删掉的：旧临时 IP + 前 3 轮的保留 IP。
         self.assertEqual(len(cli.deleted), 4)
+        # 撞段耗尽：旧 IP 确实已释放，才标 released。
+        self.assertTrue(result["old_ip_released"])
+        self.assertEqual(result["old_ip"], "203.0.113.1")
+
+    def test_create_failure_keeps_old_ip(self):
+        """P0-8：建新保留 IP 失败时旧 IP 完全未动（先建后删）。"""
+        cli = FakeCli(["198.51.100.10"], old_ip=dict(OLD_EPHEMERAL),
+                      fail_create=3)
+        with self.assertRaises(RuntimeError) as ctx:
+            change_public_ip(cli, FAKE_COMPARTMENT, FAKE_INSTANCE)
+        self.assertIn("旧 IP", str(ctx.exception))
+        self.assertIn("未动", str(ctx.exception))
+        self.assertEqual(cli.bound["ip-address"], "203.0.113.1")
+        self.assertEqual(cli.deleted, [])
+        self.assertEqual(cli.created, [])
+
+    def test_assign_failure_rolls_back_reserved_old_ip(self):
+        """P0-8：旧 IP 是保留 IP 时，绑新 IP 失败可把旧 IP 绑回去。"""
+        cli = FakeCli(["198.51.100.10"], old_ip=dict(OLD_RESERVED),
+                      old_ip_scope="REGION", fail_assign=3)
+        with self.assertRaises(RuntimeError) as ctx:
+            change_public_ip(cli, FAKE_COMPARTMENT, FAKE_INSTANCE)
+        self.assertIn("重新绑回", str(ctx.exception))
+        self.assertEqual(cli.bound["ip-address"], "203.0.113.2")
+        # 旧保留 IP 仍在池里且重新绑回，新 IP 已清理。
+        self.assertEqual(cli.created, [("ocid1.publicip.oc1..oldreserved",
+                                        "203.0.113.2")])
+        self.assertIn("ocid1.publicip.oc1..new01", cli.deleted)
+
+    def test_assign_failure_after_ephemeral_delete_reports_old_released(
+            self):
+        """P0-8：旧 IP 是临时 IP 时绑失败无法回滚，报错须写明旧 IP
+        已释放，并留下新保留 IP 供手动绑定。"""
+        cli = FakeCli(["198.51.100.10"], old_ip=dict(OLD_EPHEMERAL),
+                      fail_assign=3)
+        with self.assertRaises(RuntimeError) as ctx:
+            change_public_ip(cli, FAKE_COMPARTMENT, FAKE_INSTANCE)
+        self.assertIn("已释放", str(ctx.exception))
+        self.assertIn("203.0.113.1", str(ctx.exception))
+        self.assertIsNone(cli.bound)
+        self.assertEqual(len(cli.created), 1)  # 新 IP 还在池里未绑定
+
+    def test_unassign_used_for_reserved_old_ip(self):
+        """P0-8：旧 IP 是保留 IP 时先解绑（对象回池），绑上新 IP 后
+        再删旧对象；解绑调用在删除调用之前。"""
+        cli = FakeCli(["198.51.100.10"], old_ip=dict(OLD_RESERVED),
+                      old_ip_scope="REGION")
+        result = change_public_ip(cli, FAKE_COMPARTMENT, FAKE_INSTANCE)
+        self.assertEqual(result["new_ip"], "198.51.100.10")
+        self.assertTrue(result["old_ip_released"])
+        update_calls = [c for c in cli.run_calls
+                        if c[:3] == ["network", "public-ip", "update"]]
+        unassign = [c for c in update_calls
+                    if c[c.index("--private-ip-id") + 1] == ""]
+        self.assertEqual(len(unassign), 1)
+        self.assertEqual(
+            unassign[0][unassign[0].index("--public-ip-id") + 1],
+            "ocid1.publicip.oc1..oldreserved")
+        delete_old = [c for c in cli.run_calls
+                      if c[:3] == ["network", "public-ip", "delete"]
+                      and c[c.index("--public-ip-id") + 1]
+                      == "ocid1.publicip.oc1..oldreserved"]
+        self.assertEqual(len(delete_old), 1)
+        self.assertLess(cli.run_calls.index(unassign[0]),
+                        cli.run_calls.index(delete_old[0]))
+
+    def test_old_ip_recorded_before_detach(self):
+        """P0-8：删/解绑旧 IP 之前，先把旧 IP 的 OCID/地址交给回调。"""
+        records = []
+        cli = FakeCli(["198.51.100.10"], old_ip=dict(OLD_RESERVED),
+                      old_ip_scope="REGION")
+        result = change_public_ip(
+            cli, FAKE_COMPARTMENT, FAKE_INSTANCE,
+            on_old_ip_record=records.append)
+        self.assertEqual(records, [{
+            "instance_id": FAKE_INSTANCE,
+            "public_ip_id": "ocid1.publicip.oc1..oldreserved",
+            "ip_address": "203.0.113.2", "lifetime": "RESERVED"}])
+        self.assertTrue(result["old_ip_released"])
 
     def test_deletes_bound_ephemeral_ip(self):
         cli = FakeCli(["198.51.100.10"], old_ip=dict(OLD_EPHEMERAL),
@@ -319,9 +490,18 @@ class ChangeIpWebTestCase(unittest.TestCase):
             _p.start()
             self.addCleanup(_p.stop)
         self.client = TestClient(self.app)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin；
+        # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上。
+        self.client.headers.update({"Origin": "http://testserver"})
         self.client.post("/api/auth/login",
                          json={"username": "admin",
                                "password": TEST_PASSWORD})
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
+        # change-ip 是敏感操作（P1-18），须 10 分钟内重新认证过。
+        self.client.post("/api/auth/reauth",
+                         json={"password": TEST_PASSWORD})
 
     def tearDown(self):
         self._data_dir_patcher.stop()
@@ -370,9 +550,13 @@ class TestChangeIpEndpoint(ChangeIpWebTestCase):
         self.assertEqual(body["attempts"], 2)
         self.assertTrue(body["matched"])
         self.assertEqual(body["prefix"], "129.150.48.0/24")
+        # 旧 IP 记录回调随调用传进 change_public_ip；响应带回
+        # old_ip_released 与持久任务记录 task_id。
+        self.assertIn("task_id", body)
+        self.assertIn("old_ip_released", body)
         mock_change.assert_called_once_with(
             ANY, ANY, FAKE_INSTANCE, prefix="129.150.48.0/24",
-            max_retries=5)
+            max_retries=5, on_old_ip_record=ANY)
 
     def test_default_body_keeps_old_call_shape(self):
         self._mock_resolve()
@@ -387,7 +571,9 @@ class TestChangeIpEndpoint(ChangeIpWebTestCase):
                 json={"confirm": True})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["new_ip"], "203.0.113.99")
-        mock_change.assert_called_once_with(ANY, ANY, FAKE_INSTANCE)
+        self.assertIn("task_id", r.json())
+        mock_change.assert_called_once_with(
+            ANY, ANY, FAKE_INSTANCE, on_old_ip_record=ANY)
 
     def test_string_return_still_works(self):
         self._mock_resolve()

@@ -457,7 +457,7 @@ class TestSelfRemovalCallerResolution(unittest.TestCase):
             remove_user_from_group(
                 cli, _SUPER_BY_ROLE, _ADMIN_GROUP["id"],
                 group_name="Administrators", tenancy_id=_TENANCY,
-                caller_ocid=None, protected_ocids=frozenset(),
+                caller_ocid=None, protected_ocids=frozenset(), allow_empty_bootstrap=True,
                 roles={_SUPER_BY_ROLE: "super_admin"})
         self.assertIn("无法确认调用方身份", str(ctx.exception))
         self.assertEqual(cli.calls, [])
@@ -473,7 +473,7 @@ class TestSelfRemovalCallerResolution(unittest.TestCase):
                     cli, _SUPER_BY_ROLE, _ADMIN_GROUP["id"],
                     group_name="Administrators", tenancy_id=_TENANCY,
                     caller_ocid=None, profile="DEFAULT",
-                    protected_ocids=frozenset(),
+                    protected_ocids=frozenset(), allow_empty_bootstrap=True,
                     roles={_SUPER_BY_ROLE: "super_admin"})
         self.assertIn("不能把自己移出", str(ctx.exception))
         self.assertEqual(cli.calls, [])
@@ -487,7 +487,7 @@ class TestSelfRemovalCallerResolution(unittest.TestCase):
                 cli, _SUPER_BY_ROLE, _ADMIN_GROUP["id"],
                 group_name="Administrators", tenancy_id=_TENANCY,
                 caller_ocid=None, profile="DEFAULT",
-                protected_ocids=frozenset(),
+                protected_ocids=frozenset(), allow_empty_bootstrap=True,
                 roles={_SUPER_BY_ROLE: "super_admin"})
         self.assertEqual(len(cli.calls), 1)
 
@@ -1157,9 +1157,15 @@ class TestBarkSaveValidationWeb(unittest.TestCase):
         LOGIN_GUARD.reset()
         SESSIONS.reset()
         self.client = TestClient(self.app)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin；
+        # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上。
+        self.client.headers.update({"Origin": "http://testserver"})
         self.client.post("/api/auth/login",
                          json={"username": "admin",
                                "password": self._password})
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
 
     def tearDown(self):
         self._cfg_patcher.stop()

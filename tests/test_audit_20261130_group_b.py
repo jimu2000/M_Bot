@@ -104,6 +104,8 @@ class _AuthAppCase(unittest.TestCase):
         SESSIONS.reset()
         REAUTH.reset()
         self.client = TestClient(self.app, raise_server_exceptions=False)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin。
+        self.client.headers.update({"Origin": "http://testserver"})
 
     def tearDown(self):
         for patcher in reversed(self._patchers):
@@ -115,6 +117,10 @@ class _AuthAppCase(unittest.TestCase):
             "/api/auth/login",
             json={"username": "admin", "password": password})
         self.assertEqual(r.status_code, 200, r.text)
+        # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上。
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
         return r
 
 
@@ -385,9 +391,14 @@ class TestBarkConfigDnsFailClosed(unittest.TestCase):
         LOGIN_GUARD.reset()
         SESSIONS.reset()
         self.client = TestClient(self.app, raise_server_exceptions=False)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin。
+        self.client.headers.update({"Origin": "http://testserver"})
         self.client.post("/api/auth/login",
                          json={"username": "admin",
                                "password": TEST_PASSWORD})
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
 
     def tearDown(self):
         self._cfg_patcher.stop()
@@ -519,7 +530,8 @@ class _FakeRequest:
 
 
 class TestCsrfNoOrigin(unittest.TestCase):
-    """无 Origin/Referer：默认记告警日志仍放行；严格模式拒绝。"""
+    """无 Origin/Referer：默认（严格模式）直接拒绝；只有显式关掉
+    严格模式（MBOT_CSRF_REQUIRE_ORIGIN=0）时才记告警日志仍放行。"""
 
     def test_no_origin_passes_with_warning_by_default(self):
         req = _FakeRequest()
@@ -556,6 +568,13 @@ class TestCsrfNoOrigin(unittest.TestCase):
         result = _csrf_check(req)
         self.assertIsNotNone(result)
         self.assertEqual(result["status_code"], 403)
+
+    def test_same_site_origin_without_session_skips_token_check(self):
+        # P1-14：同站 Origin 但完全没有会话 cookie 时跳过 token
+        # 校验（没有可伪造的会话，交给路由鉴权返回 401，而不是
+        # 在这里以 CSRF 403 掩盖未登录）。
+        req = _FakeRequest(origin="http://testserver")
+        self.assertIsNone(_csrf_check(req))
 
     def test_login_exempt_in_strict_mode(self):
         req = _FakeRequest(path="/api/auth/login")

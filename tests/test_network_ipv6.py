@@ -8,6 +8,7 @@ oci/client.py 新增的 VCN/子网/路由表/IGW SDK 方法）。
 """
 
 import ipaddress
+import json
 import os
 import sys
 import unittest
@@ -28,6 +29,7 @@ FAKE_VCN = "ocid1.vcn.oc1..xxxxxxxx"
 FAKE_SUBNET = "ocid1.subnet.oc1..xxxxxxxx"
 FAKE_RT = "ocid1.routetable.oc1..xxxxxxxx"
 FAKE_IGW = "ocid1.internetgateway.oc1..xxxxxxxx"
+FAKE_SL = "ocid1.securitylist.oc1..xxxxxxxx"
 VCN_56 = "2603:c020:800:100::/56"
 VCN_56_B = "2603:c020:800:200::/56"
 SUBNET_64_0 = "2603:c020:800:100::/64"
@@ -41,10 +43,11 @@ def _mock_cli():
     return MagicMock(spec=OCIClient)
 
 
-def _subnet(ipv6_block=None):
+def _subnet(ipv6_block=None, sl_ids=(FAKE_SL,)):
     return {"id": FAKE_SUBNET, "vcn-id": FAKE_VCN,
             "compartment-id": FAKE_COMPARTMENT,
             "route-table-id": FAKE_RT,
+            "security-list-ids": list(sl_ids),
             "cidr-block": "10.0.0.0/24",
             "ipv6-cidr-block": ipv6_block,
             "display-name": "subnet-1"}
@@ -74,11 +77,31 @@ def _igw(enabled=True, state="AVAILABLE"):
             "is-enabled": enabled, "vcn-id": FAKE_VCN}
 
 
+def _security_list(egress=None, ingress=None):
+    return {"id": FAKE_SL,
+            "egress-security-rules": list(egress or []),
+            "ingress-security-rules": list(ingress or [])}
+
+
+def _ipv6_egress_rule():
+    return {"destination": "::/0", "destination-type": "CIDR_BLOCK",
+            "protocol": "all", "is-stateless": False}
+
+
 def _full_subnet_cli(vcn_blocks=(VCN_56,), subnet_ipv6=None,
-                     route_with_v6=False, igws=(_igw(),)):
-    """配好一整套读接口的 mock cli（各层状态由参数控制）。"""
+                     route_with_v6=False, igws=(_igw(),),
+                     sl_ids=(FAKE_SL,), sl_egress_with_v6=True,
+                     sl_ingress=None):
+    """配好一整套读接口的 mock cli（各层状态由参数控制）。
+
+    安全列表走 cli.run（network security-list get/update，与
+    oci/ssh_firewall.py 同款调用）：get 返回的 egress 规则由
+    sl_egress_with_v6 控制（含 ::/0 则第 4 层跳过，缺则追加）；
+    update 回显调用方传的规则（写后复核能看到新规则）。
+    默认 sl_egress_with_v6=True——既有测试只测前三层，第 4 层跳过，
+    changed 不受影响。"""
     cli = _mock_cli()
-    cli.sdk_get_subnet.return_value = _subnet(subnet_ipv6)
+    cli.sdk_get_subnet.return_value = _subnet(subnet_ipv6, sl_ids=sl_ids)
     cli.sdk_get_vcn.return_value = _vcn(vcn_blocks)
     cli.sdk_list_subnets.return_value = [_subnet(SUBNET_64_0)]
     cli.sdk_add_ipv6_vcn_cidr.return_value = _vcn([VCN_56])
@@ -87,6 +110,24 @@ def _full_subnet_cli(vcn_blocks=(VCN_56,), subnet_ipv6=None,
     cli.sdk_list_internet_gateways.return_value = list(igws)
     cli.sdk_create_internet_gateway.return_value = _igw()
     cli.sdk_update_route_table.return_value = _route_table(True)
+
+    def _run(args, **kwargs):
+        # 有状态的 mock：update 后再 get 必须看到新规则（写后复核），
+        # 否则复核恒失败。
+        if list(args[:3]) == ["network", "security-list", "get"]:
+            return {"data": _security_list(
+                egress=list(_sl_state["egress"]), ingress=sl_ingress)}
+        if list(args[:3]) == ["network", "security-list", "update"]:
+            idx = list(args).index("--egress-security-rules") + 1
+            rules = json.loads(args[idx])
+            _sl_state["egress"] = rules
+            return {"data": _security_list(
+                egress=rules, ingress=sl_ingress)}
+        raise AssertionError(f"unexpected cli.run: {args}")
+
+    _sl_state = {"egress": ([_ipv6_egress_rule()]
+                            if sl_egress_with_v6 else [])}
+    cli.run.side_effect = _run
     return cli
 
 
@@ -142,6 +183,97 @@ class TestEnsureIpv6ForSubnet(unittest.TestCase):
         cli.sdk_add_ipv6_subnet_cidr.assert_not_called()
         cli.sdk_update_route_table.assert_not_called()
         cli.sdk_create_internet_gateway.assert_not_called()
+        # 第 4 层：安全列表已有 egress ::/0 规则 → 不 update。
+        self.assertFalse(any("update" in call.args[0]
+                             for call in cli.run.call_args_list))
+
+    def test_security_list_missing_egress_gets_appended(self):
+        # 第 4 层：安全列表缺 egress ::/0 → 追加一条，写后复核通过。
+        cli = _full_subnet_cli(subnet_ipv6=SUBNET_64_0,
+                               route_with_v6=True,
+                               sl_egress_with_v6=False)
+        report = ensure_ipv6_for_subnet(cli, FAKE_SUBNET)
+        self.assertTrue(report["ok"], report["error"])
+        self.assertEqual(report["changed"], ["security-list-ipv6"])
+        updates = [call for call in cli.run.call_args_list
+                   if "update" in call.args[0]]
+        self.assertEqual(len(updates), 1)
+        args = updates[0].args[0]
+        self.assertIn("--security-list-id", args)
+        self.assertIn(FAKE_SL, args)
+        idx = args.index("--egress-security-rules") + 1
+        rules = json.loads(args[idx])
+        self.assertEqual(len(rules), 1)
+        self.assertEqual(rules[0]["destination"], "::/0")
+        self.assertEqual(rules[0]["destination-type"], "CIDR_BLOCK")
+        self.assertEqual(rules[0]["protocol"], "all")
+        self.assertFalse(rules[0]["is-stateless"])
+        # update 只动 egress，不碰 ingress。
+        self.assertNotIn("--ingress-security-rules", args)
+
+    def test_security_list_keeps_existing_rules(self):
+        # 已有 egress 规则原样保留、再追加 ::/0；已有 ingress 规则不动。
+        ingress = [{"source": "0.0.0.0/0", "protocol": "6",
+                    "tcp-options": {"destination-port-range": {
+                        "min": 16789, "max": 16789}}}]
+        cli = _full_subnet_cli(subnet_ipv6=SUBNET_64_0,
+                               route_with_v6=True,
+                               sl_egress_with_v6=False,
+                               sl_ingress=ingress)
+        report = ensure_ipv6_for_subnet(cli, FAKE_SUBNET)
+        self.assertTrue(report["ok"], report["error"])
+        self.assertEqual(report["changed"], ["security-list-ipv6"])
+        updates = [call for call in cli.run.call_args_list
+                   if "update" in call.args[0]]
+        self.assertEqual(len(updates), 1)
+        args = updates[0].args[0]
+        idx = args.index("--egress-security-rules") + 1
+        rules = json.loads(args[idx])
+        self.assertEqual(len(rules), 1)
+        self.assertEqual(rules[0]["destination"], "::/0")
+        self.assertNotIn("--ingress-security-rules", args)
+
+    def test_no_security_list_skips_with_note(self):
+        # 子网未关联安全列表：记 note 跳过（可能走 NSG），不报错。
+        cli = _full_subnet_cli(subnet_ipv6=SUBNET_64_0,
+                               route_with_v6=True, sl_ids=())
+        report = ensure_ipv6_for_subnet(cli, FAKE_SUBNET)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["changed"], [])
+        self.assertTrue(any("未关联安全列表" in n for n in report["notes"]))
+        cli.run.assert_not_called()
+
+    def test_security_list_verify_failure_returns_error(self):
+        # update 成功、但写后复核仍无 ::/0 规则：进 error，不算已改。
+        cli = _full_subnet_cli(subnet_ipv6=SUBNET_64_0,
+                               route_with_v6=True,
+                               sl_egress_with_v6=False)
+
+        def _run_stale(args, **kwargs):
+            if list(args[:3]) == ["network", "security-list", "get"]:
+                return {"data": _security_list(egress=[])}
+            if list(args[:3]) == ["network", "security-list", "update"]:
+                return {"data": _security_list(egress=[])}
+            raise AssertionError(f"unexpected cli.run: {args}")
+
+        cli.run.side_effect = _run_stale
+        report = ensure_ipv6_for_subnet(cli, FAKE_SUBNET)
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["changed"], [])
+        self.assertIn("复核失败", report["error"])
+
+    def test_has_ipv6_egress_rule(self):
+        from oci.network import _has_ipv6_egress_rule
+        self.assertTrue(_has_ipv6_egress_rule(
+            [{"destination": "::/0", "protocol": "all"}]))
+        self.assertTrue(_has_ipv6_egress_rule(
+            [{"destination": "::/0", "protocol": "0"}]))
+        self.assertFalse(_has_ipv6_egress_rule(
+            [{"destination": "0.0.0.0/0", "protocol": "all"}]))
+        self.assertFalse(_has_ipv6_egress_rule(
+            [{"destination": "::/0", "protocol": "6"}]))
+        self.assertFalse(_has_ipv6_egress_rule([]))
+        self.assertFalse(_has_ipv6_egress_rule(None))
 
     def test_vcn_missing_ipv6_gets_gua_56(self):
         cli = _full_subnet_cli(vcn_blocks=(), subnet_ipv6=SUBNET_64_0,
@@ -278,10 +410,33 @@ class TestEnsureIpv6ForInstance(unittest.TestCase):
     def test_no_primary_vnic_returns_error(self):
         cli = _mock_cli()
         cli.sdk_list_vnics.return_value = []
-        report = ensure_ipv6_for_instance(cli, FAKE_INSTANCE)
+        report = ensure_ipv6_for_instance(cli, FAKE_INSTANCE,
+                                          timeout_seconds=0,
+                                          interval_seconds=0)
         self.assertFalse(report["ok"])
         self.assertIn("没有主 VNIC", report["error"])
         cli.run.assert_not_called()
+
+    def test_waits_for_primary_vnic_then_assigns(self):
+        """主 VNIC 晚出现时轮询等待，不是一查不到就放弃（ddtest3 教训：
+        创建后 2 秒去查就报“没有主 VNIC”，实例最后一直没拿到 IPv6）。"""
+        cli = _mock_cli()
+        cli.sdk_list_vnics.side_effect = [
+            [],
+            [],
+            [{"id": FAKE_VNIC, "is-primary": True,
+              "display-name": "vnic-1"}],
+        ]
+        cli.sdk_list_ipv6s.return_value = []
+        cli.run.return_value = {"data": {"id": "ocid1.ipv6.oc1..xxxx",
+                                         "ip-address": IPV6_ADDR}}
+        report = ensure_ipv6_for_instance(cli, FAKE_INSTANCE,
+                                          timeout_seconds=30,
+                                          interval_seconds=0)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["ipv6_address"], IPV6_ADDR)
+        self.assertTrue(report["created"])
+        self.assertEqual(cli.sdk_list_vnics.call_count, 3)
 
     def test_create_failure_returns_error(self):
         cli = self._instance_cli([])
@@ -290,6 +445,43 @@ class TestEnsureIpv6ForInstance(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertIn("给实例分配 IPv6 失败", report["error"])
         self.assertIn("quota exceeded", report["error"])
+
+
+class TestGetInstanceIpv6(unittest.TestCase):
+    """get_instance_ipv6（只读）：延时开启时拿 VNIC 的 IPv6 当预期地址。"""
+
+    def _instance_cli(self, ipv6s, vnics=None):
+        cli = _mock_cli()
+        cli.sdk_list_vnics.return_value = (
+            vnics if vnics is not None else
+            [{"id": FAKE_VNIC, "is-primary": True,
+              "display-name": "vnic-1"}])
+        cli.sdk_list_ipv6s.return_value = ipv6s
+        return cli
+
+    def test_returns_first_ipv6(self):
+        from oci.network import get_instance_ipv6
+        cli = self._instance_cli(
+            [{"id": "ocid1.ipv6.oc1..xxxx", "ip-address": IPV6_ADDR,
+              "lifecycle-state": "AVAILABLE"}])
+        self.assertEqual(get_instance_ipv6(cli, FAKE_INSTANCE), IPV6_ADDR)
+
+    def test_no_ipv6_returns_none(self):
+        from oci.network import get_instance_ipv6
+        cli = self._instance_cli([])
+        self.assertIsNone(get_instance_ipv6(cli, FAKE_INSTANCE))
+
+    def test_no_primary_vnic_returns_none(self):
+        from oci.network import get_instance_ipv6
+        cli = self._instance_cli([], vnics=[])
+        self.assertIsNone(get_instance_ipv6(cli, FAKE_INSTANCE))
+
+    def test_sdk_error_returns_none(self):
+        # 读不到按无地址处理，不抛给调用方。
+        from oci.network import get_instance_ipv6
+        cli = self._instance_cli([])
+        cli.sdk_list_vnics.side_effect = OCIError("boom")
+        self.assertIsNone(get_instance_ipv6(cli, FAKE_INSTANCE))
 
 
 class TestClientIpv6SdkMethods(unittest.TestCase):

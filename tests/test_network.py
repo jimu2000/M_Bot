@@ -16,10 +16,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from oci.client import NotFoundError, OCIClient, OCIError
 from oci.network import (assign_public_ip, attach_public_ips,
-                         attach_public_ips_bulk, change_public_ip,
-                         create_reserved_ip, delete_public_ip, get_public_ip,
-                         get_vnic, list_private_ips, list_public_ips,
-                         list_vnics, wait_for_public_ip)
+                         attach_public_ips_bulk, bind_reserved_ip,
+                         change_public_ip, create_reserved_ip,
+                         delete_public_ip, get_public_ip, get_vnic,
+                         list_private_ips, list_public_ips,
+                         list_unbound_reserved_ips, list_vnics,
+                         wait_for_public_ip)
 
 # Placeholders (no real OCID / IP in tests). 占位符（测试里不出现真实 OCID / IP）。
 FAKE_COMPARTMENT = "ocid1.tenancy.oc1..xxxxxxxx"
@@ -130,7 +132,8 @@ class TestListPublicIps(unittest.TestCase):
         self.assertEqual(result[0], {
             "id": FAKE_PUBLIC_IP, "ip-address": FAKE_IP,
             "lifetime": "RESERVED", "lifecycle-state": "ASSIGNED",
-            "assigned-entity": FAKE_PRIVATE_IP})
+            "assigned-entity": FAKE_PRIVATE_IP,
+            "display-name": "my-ip"})
         self.assertEqual(result[1]["lifetime"], "EPHEMERAL")
         self.cli.sdk_list_public_ips.assert_called_once_with(
             FAKE_COMPARTMENT, availability_domain=None)
@@ -139,6 +142,169 @@ class TestListPublicIps(unittest.TestCase):
     def test_empty_returns_empty_list(self):
         self.cli.sdk_list_public_ips.return_value = []
         self.assertEqual(list_public_ips(self.cli, FAKE_COMPARTMENT), [])
+        self.cli.run.assert_not_called()
+
+
+class TestListUnboundReservedIps(unittest.TestCase):
+    def setUp(self):
+        self.cli = _mock_cli()
+
+    def _sdk_ips(self):
+        return [
+            {"id": FAKE_PUBLIC_IP, "ip-address": FAKE_IP,
+             "lifetime": "RESERVED", "lifecycle-state": "AVAILABLE",
+             "assigned-entity-id": None, "display-name": "my-ip"},
+            {"id": "ocid1.publicip.oc1..yyyyyyyy",
+             "ip-address": "203.0.113.20",
+             "lifetime": "RESERVED", "lifecycle-state": "ASSIGNED",
+             "assigned-entity-id": FAKE_PRIVATE_IP,
+             "display-name": "bound-ip"},
+            {"id": "ocid1.publicip.oc1..zzzzzzzz",
+             "ip-address": "203.0.113.30",
+             "lifetime": "EPHEMERAL", "lifecycle-state": "ASSIGNED",
+             "assigned-entity-id": None},
+        ]
+
+    def test_returns_only_unbound_reserved(self):
+        self.cli.sdk_list_public_ips.return_value = self._sdk_ips()
+        result = list_unbound_reserved_ips(self.cli, FAKE_COMPARTMENT)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0], {
+            "id": FAKE_PUBLIC_IP, "ip-address": FAKE_IP,
+            "lifetime": "RESERVED", "lifecycle-state": "AVAILABLE",
+            "assigned-entity": None, "display-name": "my-ip"})
+        # REGION scope (no availability_domain): only reserved IPs come back. REGION 作用域（不传可用域）：只返回保留 IP。
+        self.cli.sdk_list_public_ips.assert_called_once_with(
+            FAKE_COMPARTMENT, availability_domain=None)
+        self.cli.run.assert_not_called()
+
+    def test_empty_returns_empty_list(self):
+        self.cli.sdk_list_public_ips.return_value = []
+        self.assertEqual(
+            list_unbound_reserved_ips(self.cli, FAKE_COMPARTMENT), [])
+        self.cli.run.assert_not_called()
+
+
+class TestBindReservedIp(unittest.TestCase):
+    def setUp(self):
+        self.cli = _mock_cli()
+        self.cli.sdk_list_vnics.return_value = [
+            {"id": FAKE_VNIC, "public-ip": None, "private-ip": "10.0.0.5",
+             "is-primary": True}]
+        self.cli.sdk_list_private_ips.return_value = [
+            {"id": FAKE_PRIVATE_IP, "ip-address": "10.0.0.5",
+             "is-primary": True}]
+
+    def _reserved_ip(self, assigned_entity=None, lifetime="RESERVED"):
+        return {"id": FAKE_PUBLIC_IP, "ip-address": FAKE_IP,
+                "lifetime": lifetime, "lifecycle-state": "AVAILABLE",
+                "assigned-entity-id": assigned_entity,
+                "display-name": "my-ip"}
+
+    def test_binds_existing_unbound_ip(self):
+        self.cli.sdk_list_public_ips.return_value = [
+            self._reserved_ip()]
+        self.cli.run.return_value = {
+            "data": {"id": FAKE_PUBLIC_IP, "ip-address": FAKE_IP}}
+        address = bind_reserved_ip(self.cli, FAKE_COMPARTMENT,
+                                   FAKE_INSTANCE,
+                                   reserved_ip_id=FAKE_PUBLIC_IP)
+        self.assertEqual(address, FAKE_IP)
+        self.cli.run.assert_called_once_with(
+            ["network", "public-ip", "update",
+             "--public-ip-id", FAKE_PUBLIC_IP,
+             "--private-ip-id", FAKE_PRIVATE_IP])
+
+    def test_already_bound_to_this_instance_is_idempotent(self):
+        # 复用同名实例时（上轮抢机响应丢失），保留 IP 可能已经绑在
+        # 本实例上：直接成功，不重复绑定、不报错。
+        self.cli.sdk_list_public_ips.return_value = [
+            self._reserved_ip(assigned_entity=FAKE_PRIVATE_IP)]
+        address = bind_reserved_ip(self.cli, FAKE_COMPARTMENT,
+                                   FAKE_INSTANCE,
+                                   reserved_ip_id=FAKE_PUBLIC_IP)
+        self.assertEqual(address, FAKE_IP)
+        self.cli.run.assert_not_called()
+
+    def test_bound_to_another_instance_raises(self):
+        self.cli.sdk_list_public_ips.return_value = [
+            self._reserved_ip(
+                assigned_entity="ocid1.privateip.oc1..other")]
+        with self.assertRaises(ValueError) as ctx:
+            bind_reserved_ip(self.cli, FAKE_COMPARTMENT, FAKE_INSTANCE,
+                             reserved_ip_id=FAKE_PUBLIC_IP)
+        self.assertIn("已被绑定到其他实例", str(ctx.exception))
+        self.cli.run.assert_not_called()
+
+    def test_missing_reserved_ip_raises(self):
+        self.cli.sdk_list_public_ips.return_value = []
+        with self.assertRaises(ValueError) as ctx:
+            bind_reserved_ip(self.cli, FAKE_COMPARTMENT, FAKE_INSTANCE,
+                             reserved_ip_id=FAKE_PUBLIC_IP)
+        self.assertIn("不存在或已被删除", str(ctx.exception))
+        self.cli.run.assert_not_called()
+
+    def test_non_reserved_ip_rejected(self):
+        self.cli.sdk_list_public_ips.return_value = [
+            self._reserved_ip(lifetime="EPHEMERAL")]
+        with self.assertRaises(ValueError) as ctx:
+            bind_reserved_ip(self.cli, FAKE_COMPARTMENT, FAKE_INSTANCE,
+                             reserved_ip_id=FAKE_PUBLIC_IP)
+        self.assertIn("不是保留 IP", str(ctx.exception))
+        self.cli.run.assert_not_called()
+
+    def test_creates_new_ip_and_binds(self):
+        self.cli.sdk_list_public_ips.return_value = []
+        self.cli.run.side_effect = lambda args: {
+            "data": {"id": FAKE_PUBLIC_IP, "ip-address": FAKE_IP,
+                     "lifetime": "RESERVED",
+                     "lifecycle-state": "ASSIGNING"}} if "create" in args \
+            else {"data": {"id": FAKE_PUBLIC_IP, "ip-address": FAKE_IP}}
+        address = bind_reserved_ip(self.cli, FAKE_COMPARTMENT,
+                                   FAKE_INSTANCE,
+                                   display_name="ARM_2026-12-08-ip")
+        self.assertEqual(address, FAKE_IP)
+        self.assertEqual(self.cli.run.call_args_list[0].args[0], [
+            "network", "public-ip", "create",
+            "--compartment-id", FAKE_COMPARTMENT,
+            "--lifetime", "RESERVED",
+            "--display-name", "ARM_2026-12-08-ip"])
+        self.assertEqual(self.cli.run.call_args_list[1].args[0], [
+            "network", "public-ip", "update",
+            "--public-ip-id", FAKE_PUBLIC_IP,
+            "--private-ip-id", FAKE_PRIVATE_IP])
+
+    def test_create_then_bind_failure_deletes_new_ip(self):
+        self.cli.sdk_list_public_ips.return_value = []
+
+        def dispatch(args):
+            if "create" in args:
+                return {"data": {"id": FAKE_PUBLIC_IP,
+                                 "ip-address": FAKE_IP}}
+            raise OCIError("409 Conflict: private IP already has a "
+                           "public IP")
+
+        self.cli.run.side_effect = dispatch
+        with self.assertRaises(ValueError) as ctx:
+            bind_reserved_ip(self.cli, FAKE_COMPARTMENT, FAKE_INSTANCE)
+        self.assertIn("绑定失败", str(ctx.exception))
+        # The just-created IP is cleaned up (no orphan reserved IP);
+        # a user-picked existing IP is never deleted on failure.
+        self.assertEqual(self.cli.run.call_args_list[-1].args[0], [
+            "network", "public-ip", "delete",
+            "--public-ip-id", FAKE_PUBLIC_IP, "--force"])
+
+    def test_vnic_wait_timeout_raises(self):
+        self.cli.sdk_list_public_ips.return_value = [
+            self._reserved_ip()]
+        self.cli.sdk_list_vnics.return_value = []
+        with patch("oci.network.RESERVED_IP_VNIC_WAIT_TIMEOUT_SECONDS", 0), \
+                patch("oci.network.RESERVED_IP_VNIC_WAIT_INTERVAL_SECONDS",
+                      0):
+            with self.assertRaises(RuntimeError) as ctx:
+                bind_reserved_ip(self.cli, FAKE_COMPARTMENT, FAKE_INSTANCE,
+                                 reserved_ip_id=FAKE_PUBLIC_IP)
+        self.assertIn("没有主 VNIC", str(ctx.exception))
         self.cli.run.assert_not_called()
 
 
@@ -218,9 +384,11 @@ class TestChangePublicIp(unittest.TestCase):
     def _setup_reads(self, old_ip_present=True):
         """换 IP 全流程的读接口返回值（SDK 直调）。
 
-        新流程（2026-11-23 真实验证后修正）：先删旧临时 IP 再绑新 IP，
-        因为 OCI 拒绝给已绑公网 IP 的内网 IP 再绑一个（409 Conflict）。
-        读接口走 SDK，写接口（删/建/绑）仍走 cli.run。
+        新流程（P0-8 先建后删）：先建新保留 IP，再删旧临时 IP，
+        最后绑新 IP（OCI 拒绝给已绑公网 IP 的内网 IP 再绑一个，
+        409 Conflict，所以绑之前必须先把旧的删掉；但建的动作挪到
+        了删之前，建失败时旧 IP 未动）。读接口走 SDK，写接口
+        （建/删/绑）仍走 cli.run。
         """
         # 1. list-vnics: the primary VNIC. 1. list-vnics：主 VNIC。
         self.cli.sdk_list_vnics.return_value = [
@@ -249,15 +417,16 @@ class TestChangePublicIp(unittest.TestCase):
 
     def _setup_writes(self, old_ip_present=True):
         """换 IP 全流程的写接口返回值（cli.run，按顺序）。"""
-        responses = []
-        if old_ip_present:
-            # 5. delete the old ephemeral IP. 5. delete 旧临时 IP。
-            responses.append(None)
-        responses += [
-            # 6. create a reserved IP: the new IP. 6. create 保留 IP：新 IP。
+        responses = [
+            # 5. create a reserved IP: the new IP. 5. 先建新保留 IP。
             {"data": {"id": FAKE_PUBLIC_IP, "ip-address": FAKE_IP,
                       "lifetime": "RESERVED"}},
-            # 7. update to attach it. 7. update 绑定。
+        ]
+        if old_ip_present:
+            # 6. delete the old ephemeral IP. 6. 再删旧临时 IP。
+            responses.append(None)
+        responses += [
+            # 7. update to attach it. 7. 最后绑新 IP。
             {"data": {"id": FAKE_PUBLIC_IP, "ip-address": FAKE_IP,
                       "lifecycle-state": "ASSIGNED"}},
         ]
@@ -268,16 +437,20 @@ class TestChangePublicIp(unittest.TestCase):
         self._setup_writes()
         result = change_public_ip(self.cli, FAKE_COMPARTMENT, FAKE_INSTANCE)
         self.assertEqual(result, {"new_ip": FAKE_IP, "attempts": 1,
-                                  "matched": True, "tried_ips": [FAKE_IP]})
-        # 写接口的调用顺序与参数（先删旧 IP 再绑新 IP）。
+                                  "matched": True, "tried_ips": [FAKE_IP],
+                                  "old_ip": "203.0.113.1",
+                                  "old_ip_id": "ocid1.publicip.oc1..oldip",
+                                  "old_ip_released": True,
+                                  "old_ip_released_note": ""})
+        # 写接口的调用顺序与参数（先建新 IP，再删旧 IP，最后绑新 IP）。
         self.assertEqual(self.cli.run.call_args_list, [
-            call(["network", "public-ip", "delete",
-                  "--public-ip-id", "ocid1.publicip.oc1..oldip",
-                  "--force"]),
             call(["network", "public-ip", "create",
                   "--compartment-id", FAKE_COMPARTMENT,
                   "--lifetime", "RESERVED",
                   "--display-name", "changed-ip"]),
+            call(["network", "public-ip", "delete",
+                  "--public-ip-id", "ocid1.publicip.oc1..oldip",
+                  "--force"]),
             call(["network", "public-ip", "update",
                   "--public-ip-id", FAKE_PUBLIC_IP,
                   "--private-ip-id", FAKE_PRIVATE_IP]),
@@ -301,7 +474,10 @@ class TestChangePublicIp(unittest.TestCase):
         self._setup_writes(old_ip_present=False)
         result = change_public_ip(self.cli, FAKE_COMPARTMENT, FAKE_INSTANCE)
         self.assertEqual(result, {"new_ip": FAKE_IP, "attempts": 1,
-                                  "matched": True, "tried_ips": [FAKE_IP]})
+                                  "matched": True, "tried_ips": [FAKE_IP],
+                                  "old_ip": None, "old_ip_id": None,
+                                  "old_ip_released": False,
+                                  "old_ip_released_note": ""})
         delete_calls = [c for c in self.cli.run.call_args_list
                         if c[0][0][:3] == ["network", "public-ip", "delete"]]
         self.assertEqual(delete_calls, [])
@@ -314,7 +490,7 @@ class TestChangePublicIp(unittest.TestCase):
         self._setup_writes()
         change_public_ip(self.cli, FAKE_COMPARTMENT, FAKE_INSTANCE,
                          display_name="my-new-ip")
-        create_call = self.cli.run.call_args_list[1]
+        create_call = self.cli.run.call_args_list[0]
         self.assertIn("my-new-ip", create_call[0][0])
 
     def test_no_primary_vnic_raises_before_creating_ip(self):

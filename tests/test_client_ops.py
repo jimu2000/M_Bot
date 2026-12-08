@@ -17,6 +17,7 @@ from oci.dd_init import DD_SSH_PORT
 from tgbot import client_ops
 from tgbot.client_ops import (
     BOT_SERVICE,
+    PINNED_COMMIT,
     PINNED_TAG,
     WEB_SERVICE,
     is_git_repo,
@@ -248,12 +249,12 @@ class TestVerifyPinnedHead(unittest.TestCase):
             verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.28.0",
                                pinned_commit="")
 
-    def test_default_pinned_tag_is_v2_29_1(self):
-        # 默认钉死 v2.29.1（与 install.sh / scripts/deploy.sh 同值；
-        # v2.29.2 供应链修补时由 v2.29.0/138aac6e 一起挪到
-        # v2.29.1/65a64c3c，TAG 与 COMMIT 配对改）；环境变量
-        # MBOT_PINNED_TAG 未设置时生效。
-        self.assertEqual(PINNED_TAG, "v2.29.1")
+    def test_default_pinned_tag_is_v2_43_3(self):
+        # 默认钉死 v2.43.3（与 install.sh / scripts/deploy.sh 同值，
+        # P0-1 挪锚）；COMMIT 暂时留空（v2.43.3 tag 未推送，见
+        # install.sh 的 TODO）；环境变量 MBOT_PINNED_TAG 未设置时生效。
+        self.assertEqual(PINNED_TAG, "v2.43.3")
+        self.assertEqual(PINNED_COMMIT, "")
 
 
 class TestUpgradeClient(unittest.TestCase):

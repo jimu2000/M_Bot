@@ -46,6 +46,10 @@ def _filled_form(**overrides):
         "delays": [5, 20],
         "ssh_key": "use",
         "root_login": False,
+        "public_ip_mode": "ephemeral",
+        "reserved_ip_id": None,
+        "reserved_ip_address": None,
+        "reserved_ip_name": None,
         "public_ip": True,
         "ipv6": False,
         "script": None,
@@ -83,16 +87,16 @@ class TestNewForm(unittest.TestCase):
         self.assertIsNone(form["script"])
 
     def test_user_form_defaults(self):
-        """用户偏好默认值（2026-11-28 定）：交互式开机表单与一键开机
-        用 new_user_form()，延迟 20 秒、IPv6 开、DD 重装开；new_form()
-        本身保持中性，不影响预设与抢机。
+        """用户偏好默认值（2026-11-28 定，2026-12-08 IPv6 默认改关）：
+        交互式开机表单与一键开机用 new_user_form()，延迟 20 秒、
+        IPv6 关、DD 重装开；new_form() 本身保持中性，不影响预设与抢机。
         v2.42.2：DD 全局禁用时新表单默认 dd=False（USER_BOOT_DEFAULTS
         里的 True 只在开关开时生效）；开关开时仍默认 True。
         """
         form = bf.new_user_form()
         self.assertEqual(form["delays"], [20])
-        self.assertTrue(form["ipv6"])
-        self.assertFalse(form["dd"])  # v2.42.2：DD 禁用，默认关
+        self.assertFalse(form["ipv6"])  # 2026-12-08：IPv6 默认关
+        self.assertTrue(form["dd"])  # v2.43.0：DD 重新启用，默认开
         self.assertTrue(form["root_login"])
         self.assertTrue(form["public_ip"])
         self.assertEqual(form["ssh_key"], "none")  # 用户偏好默认值不含公钥，默认不用。
@@ -169,9 +173,26 @@ class TestToggleOption(unittest.TestCase):
         changed, _ = bf.toggle_option(form, "root", "on")
         self.assertTrue(changed)
         self.assertTrue(form["root_login"])
-        changed, _ = bf.toggle_option(form, "pubip", "no")
+        changed, _ = bf.toggle_option(form, "pubip", "new")
         self.assertTrue(changed)
-        self.assertFalse(form["public_ip"])
+        self.assertEqual(form["public_ip_mode"], "reserved_new")
+        self.assertTrue(form["public_ip"])
+        changed, _ = bf.toggle_option(form, "pubip", "new")
+        self.assertFalse(changed)
+        changed, _ = bf.toggle_option(form, "pubip", "ephemeral")
+        self.assertTrue(changed)
+        self.assertEqual(form["public_ip_mode"], "ephemeral")
+        # Stale buttons from old messages: "yes" still means ephemeral,
+        # "no" no longer exists (there is no no-public-IP option now).
+        changed, _ = bf.toggle_option(form, "pubip", "yes")
+        self.assertFalse(changed)
+        changed, notice = bf.toggle_option(form, "pubip", "no")
+        self.assertFalse(changed)
+        self.assertEqual(notice, "无效的选项")
+        # "reserved" goes through the picker, not the toggle.
+        changed, notice = bf.toggle_option(form, "pubip", "reserved")
+        self.assertFalse(changed)
+        self.assertEqual(notice, "请在选择器里选一个保留 IP")
         changed, _ = bf.toggle_option(form, "ipv6", "yes")
         self.assertTrue(changed)
         self.assertTrue(form["ipv6"])
@@ -217,6 +238,119 @@ class TestToggleOption(unittest.TestCase):
         self.assertIsNone(form["cpu"])
         changed, _ = bf.toggle_option(form, "ocpus", "abc")
         self.assertFalse(changed)
+
+
+class TestPublicIpMode(unittest.TestCase):
+    """公网 IP 三选一（临时 IP / 已有保留 IP / 新建保留 IP）。"""
+
+    def setUp(self):
+        _patched_images(self)
+
+    def test_new_form_defaults_ephemeral(self):
+        form = bf.new_form()
+        self.assertEqual(form["public_ip_mode"], "ephemeral")
+        self.assertIsNone(form["reserved_ip_id"])
+        self.assertIsNone(form["reserved_ip_address"])
+        self.assertIsNone(form["reserved_ip_name"])
+        self.assertTrue(form["public_ip"])
+
+    def test_toggle_clears_picked_reserved_ip(self):
+        form = bf.new_form()
+        form["public_ip_mode"] = "reserved_existing"
+        form["reserved_ip_id"] = "ocid1.publicip.oc1..xxxxxxxx"
+        form["reserved_ip_address"] = "203.0.113.10"
+        form["reserved_ip_name"] = "my-ip"
+        changed, _ = bf.toggle_option(form, "pubip", "new")
+        self.assertTrue(changed)
+        self.assertEqual(form["public_ip_mode"], "reserved_new")
+        self.assertIsNone(form["reserved_ip_id"])
+        self.assertIsNone(form["reserved_ip_address"])
+        self.assertIsNone(form["reserved_ip_name"])
+
+    def test_validate_reserved_existing_needs_pick(self):
+        form = _filled_form()
+        form["public_ip_mode"] = "reserved_existing"
+        errors = bf.validate_form(form, FAKE_DEPLOY)
+        self.assertIn("已选使用已有保留 IP，但还没选是哪一个", errors)
+        form["reserved_ip_id"] = "ocid1.publicip.oc1..xxxxxxxx"
+        self.assertEqual(bf.validate_form(form, FAKE_DEPLOY), [])
+
+    def test_build_preset_ephemeral(self):
+        preset = bf.build_preset(_filled_form(), FAKE_DEPLOY)
+        self.assertEqual(preset["public_ip_mode"], "ephemeral")
+        self.assertTrue(preset["assign_public_ip"])
+        self.assertFalse(preset["reserved_ip_create"])
+        self.assertIsNone(preset["reserved_ip_id"])
+        self.assertIsNone(preset["reserved_ip_address"])
+
+    def test_build_preset_reserved_existing(self):
+        form = _filled_form()
+        form["public_ip_mode"] = "reserved_existing"
+        form["reserved_ip_id"] = "ocid1.publicip.oc1..xxxxxxxx"
+        form["reserved_ip_address"] = "203.0.113.10"
+        form["reserved_ip_name"] = "my-ip"
+        preset = bf.build_preset(form, FAKE_DEPLOY)
+        self.assertEqual(preset["public_ip_mode"], "reserved_existing")
+        self.assertFalse(preset["assign_public_ip"])
+        self.assertFalse(preset["reserved_ip_create"])
+        self.assertEqual(preset["reserved_ip_id"],
+                         "ocid1.publicip.oc1..xxxxxxxx")
+        self.assertEqual(preset["reserved_ip_address"], "203.0.113.10")
+
+    def test_build_preset_reserved_new(self):
+        form = _filled_form()
+        form["public_ip_mode"] = "reserved_new"
+        preset = bf.build_preset(form, FAKE_DEPLOY)
+        self.assertEqual(preset["public_ip_mode"], "reserved_new")
+        self.assertFalse(preset["assign_public_ip"])
+        self.assertTrue(preset["reserved_ip_create"])
+        self.assertIsNone(preset["reserved_ip_id"])
+
+    def test_pubip_display(self):
+        self.assertEqual(bf.pubip_display({"public_ip_mode": "ephemeral"}),
+                         "临时 IP（自动分配）")
+        self.assertEqual(
+            bf.pubip_display({"public_ip_mode": "reserved_existing",
+                              "reserved_ip_address": "203.0.113.10"}),
+            "保留 IP 203.0.113.10")
+        self.assertEqual(bf.pubip_display({"public_ip_mode": "reserved_new"}),
+                         "新建保留 IP")
+        # Old form without the mode key falls back to the old flag.
+        self.assertEqual(bf.pubip_display({"public_ip": False}), "无")
+        self.assertEqual(bf.pubip_display({"assign_public_ip": True}),
+                         "临时 IP（自动分配）")
+
+    def test_keyboard_marks_selected_mode(self):
+        form = bf.new_form()
+        form["public_ip_mode"] = "reserved_new"
+        rows = bf.boot_form_keyboard(form).inline_keyboard
+        pubip_row = next(r for r in rows
+                         if any(b.callback_data.startswith("bf:pubip")
+                                for b in r))
+        texts = [b.text for b in pubip_row[1:]]
+        self.assertEqual(texts[2], "✅ 新建保留 IP")
+        self.assertNotIn("✅", texts[0])
+        self.assertNotIn("✅", texts[1])
+        callbacks = [b.callback_data for b in pubip_row[1:]]
+        self.assertEqual(callbacks, ["bf:pubip:ephemeral",
+                                     "bf:pubip:reserved",
+                                     "bf:pubip:new"])
+
+    def test_form_text_shows_reserved_ip(self):
+        form = _filled_form()
+        form["public_ip_mode"] = "reserved_existing"
+        form["reserved_ip_address"] = "203.0.113.10"
+        self.assertIn("公网IP：保留 IP 203.0.113.10",
+                      bf.fmt_form_text(form))
+
+    def test_summary_shows_reserved_new(self):
+        preset = {"shape": "VM.Standard.A1.Flex", "ocpus": 1,
+                  "memory_gb": 6, "display_name": "ARM_2026-12-08",
+                  "image_id": FAKE_IMAGE_AARCH64, "count": 1,
+                  "public_ip_mode": "reserved_new",
+                  "assign_public_ip": False}
+        self.assertIn("公网IP：新建保留 IP",
+                      bf.fmt_boot_form_summary(preset, True, "可以创建"))
 
 
 class TestSetCustom(unittest.TestCase):
@@ -595,6 +729,63 @@ class TestInstallSecurity(unittest.TestCase):
         self.assertNotIn("安全加固", text)
 
 
+class TestDisablePasswordLogin(unittest.TestCase):
+    """DD 完成后关闭密码登录（P0-16，默认关密码、只留密钥）。
+
+    表单、预设、摘要三处同步：新表单默认关；点选切换生效；旧预设
+    没有这项时兜底 True（保持现有行为）。
+    """
+
+    def test_new_form_defaults_disable_password_login_on(self):
+        self.assertTrue(bf.new_form()["disable_password_login"])
+
+    def test_toggle_dpl_row(self):
+        form = bf.new_form()
+        changed, _notice = bf.toggle_option(form, "dpl", "off")
+        self.assertTrue(changed)
+        self.assertFalse(form["disable_password_login"])
+        changed, _notice = bf.toggle_option(form, "dpl", "on")
+        self.assertTrue(changed)
+        self.assertTrue(form["disable_password_login"])
+
+    def test_build_preset_defaults_on_and_honors_off(self):
+        preset = bf.build_preset(
+            _filled_form(dd=True, root_login=True), FAKE_DEPLOY)
+        self.assertTrue(preset["disable_password_login"])
+        preset = bf.build_preset(
+            _filled_form(dd=True, root_login=True,
+                         disable_password_login=False), FAKE_DEPLOY)
+        self.assertFalse(preset["disable_password_login"])
+
+    def test_form_from_preset_old_preset_defaults_on(self):
+        preset = bf.build_preset(
+            _filled_form(dd=True, root_login=True), FAKE_DEPLOY)
+        del preset["disable_password_login"]
+        form = bf.form_from_preset(preset)
+        self.assertTrue(form["disable_password_login"])
+        preset["disable_password_login"] = False
+        form = bf.form_from_preset(preset)
+        self.assertFalse(form["disable_password_login"])
+
+    def test_fmt_summary_dpl_line(self):
+        base = {
+            "shape": "VM.Standard.A1.Flex", "ocpus": 1, "memory_gb": 6,
+            "display_name": "ARM_2026-12-06",
+            "image_id": FAKE_IMAGE_AARCH64, "count": 1,
+            "ssh_keys_file": "/opt/x/keys.pub", "root_login": True,
+            "assign_public_ip": True, "assign_ipv6": True,
+            "dd": True, "disable_password_login": True,
+        }
+        text = bf.fmt_boot_form_summary(dict(base), True, "可以创建")
+        self.assertIn("DD 后密码登录：关闭", text)
+        base["disable_password_login"] = False
+        text = bf.fmt_boot_form_summary(dict(base), True, "可以创建")
+        self.assertIn("DD 后密码登录：保留开启", text)
+        base["dd"] = False
+        text = bf.fmt_boot_form_summary(dict(base), True, "可以创建")
+        self.assertNotIn("DD 后密码登录", text)
+
+
 class TestRootPassword(unittest.TestCase):
     def test_uuid_hex_format(self):
         password = bf.generate_root_password()
@@ -690,7 +881,9 @@ class TestFormFromPreset(unittest.TestCase):
         preset = bf.build_preset(form, FAKE_DEPLOY)
         back = bf.form_from_preset(preset)
         for key in ("cpu", "os", "ocpus", "memory_gb", "disk_gb", "count",
-                    "delays", "ssh_key", "root_login", "public_ip", "ipv6"):
+                    "delays", "ssh_key", "root_login", "public_ip_mode",
+                    "reserved_ip_id", "reserved_ip_address",
+                    "reserved_ip_name", "public_ip", "ipv6"):
             self.assertEqual(back[key], form[key], key)
         self.assertIsNone(back["script"])
         self.assertEqual(bf.validate_form(back, FAKE_DEPLOY), [])
@@ -731,7 +924,11 @@ class TestFormFromPreset(unittest.TestCase):
         self.assertEqual(back["delays"], [30])
         self.assertEqual(back["ssh_key"], "none")
         self.assertTrue(back["root_login"])
-        self.assertFalse(back["public_ip"])
+        # Old presets have no public_ip_mode: the old "no public IP"
+        # (assign_public_ip=False) maps to ephemeral now, since the
+        # no-public-IP option no longer exists.
+        self.assertEqual(back["public_ip_mode"], "ephemeral")
+        self.assertTrue(back["public_ip"])
         self.assertTrue(back["ipv6"])
         self.assertEqual(back["script"]["content"], "echo hi")
 
@@ -768,8 +965,8 @@ class TestFmtAndKeyboard(unittest.TestCase):
         form = _filled_form()
         kb = bf.boot_form_keyboard(form)
         rows = kb.inline_keyboard
-        # v2.42.2：DD 禁用时少 DD 行（19 行）；开关开时 20 行。
-        self.assertEqual(len(rows), 19)  # key 行拆成两行（粘贴/生成 + 机器人公钥/不使用）。
+        # v2.43.2：加 DD 后关密码登录行，21 行（含 DD 行与 dpl 行）。
+        self.assertEqual(len(rows), 21)  # key 行拆成两行（粘贴/生成 + 机器人公钥/不使用）。
         self.assertEqual(rows[0][0].callback_data, "bf:oneclick:amd")
         callbacks = [b.callback_data for row in rows for b in row]
         self.assertIn("bf:oneclick:amd", callbacks)
@@ -780,16 +977,18 @@ class TestFmtAndKeyboard(unittest.TestCase):
         self.assertIn("bf:key:use", callbacks)
         self.assertIn("bf:key:none", callbacks)
         self.assertIn("bf:delay:200", callbacks)
-        self.assertNotIn("bf:dd:off", callbacks)
-        self.assertNotIn("bf:dd:on", callbacks)
+        self.assertIn("bf:dd:off", callbacks)  # v2.43.0：DD 重新启用，DD 行回来。
+        self.assertIn("bf:dd:on", callbacks)
         self.assertIn("bf:sec:off", callbacks)
         self.assertIn("bf:sec:on", callbacks)
+        self.assertIn("bf:dpl:off", callbacks)
+        self.assertIn("bf:dpl:on", callbacks)
         self.assertIn("bf:confirm", callbacks)
         self.assertIn("bf:save", callbacks)
         with patch.object(bf, "DD_ENABLED", True):
             kb_on = bf.boot_form_keyboard(form)
             rows_on = kb_on.inline_keyboard
-            self.assertEqual(len(rows_on), 20)
+            self.assertEqual(len(rows_on), 21)
             callbacks_on = [b.callback_data for row in rows_on
                             for b in row]
             self.assertIn("bf:dd:off", callbacks_on)
@@ -875,9 +1074,9 @@ class TestDefaultAmdForm(unittest.TestCase):
         self.assertEqual(form["ssh_key"], "none")  # 一键开机不强制公钥，默认不用。
         self.assertTrue(form["root_login"])
         self.assertTrue(form["public_ip"])
-        self.assertTrue(form["ipv6"])
-        # v2.42.2：DD 禁用时一键开机默认也不开 DD；开关开时仍默认开。
-        self.assertFalse(form["dd"])
+        self.assertFalse(form["ipv6"])  # 2026-12-08：IPv6 默认关
+        # v2.43.0：DD 重新启用，一键开机默认开 DD。
+        self.assertTrue(form["dd"])
         with patch.object(bf, "DD_ENABLED", True):
             self.assertTrue(bf.default_amd_form()["dd"])
         self.assertEqual(form["delays"], [20])

@@ -58,19 +58,20 @@ INSTALL_DIR="/opt/rbot-clone"
 REPO_URL="https://github.com/jimu2000/M_Bot.git"
 # Pinned release (same pin as install.sh): install / upgrade only ever
 # check out this published tag (and, when set, this exact commit).
-# A moved tag or an unpinned clone is refused, before any code is run
-# or any dependency installed. 钉死版本（与 install.sh 同值）：安装 /
-# 升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个
-# commit）；tag 被移动或未钉死时拒绝，代码未运行、依赖未安装。
-# MBOT_PINNED_COMMIT is the real commit of the v2.29.1 tag (main head
-# 65a64c3c4f68398174e75f7ed637c04b5aa175ac, verified via git ls-remote
-# 2026-11-30; H-01). MBOT_PINNED_COMMIT 已填 v2.29.1 tag 的真实 commit。
-# NOTE (H-01): TAG and COMMIT moved together to v2.29.1 on 2026-11-30
-# (v2.29.1 tag cut on GitHub, verified via git ls-remote pointing at
-# 65a64c3c4f68398174e75f7ed637c04b5aa175ac); never move one without the
-# other (see install.sh for the full note).
-MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.1}"
-MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-65a64c3c4f68398174e75f7ed637c04b5aa175ac}"
+# An unpinned clone is refused, before any code is run or any dependency
+# installed; a moved tag is refused only once MBOT_PINNED_COMMIT is filled
+# (see TODO below — empty until the v2.43.3 tag is pushed). 钉死版本
+# （与 install.sh 同值）：安装 / 升级只签出这个已发布 tag
+# （MBOT_PINNED_COMMIT 非空时还要是这个 commit）；未钉死的签出直接拒绝，
+# 代码未运行、依赖未安装；tag 被移动时要等 COMMIT 填好后才拦得住
+# （COMMIT 留空期间见下方 TODO）。
+# TODO (P0-1, v2.43.3 发版推送后补，见 install.sh)：MBOT_PINNED_COMMIT
+# 目前留空——v2.43.3 tag 尚未推送到 GitHub，还没有真实 commit 可填；
+# COMMIT 为空时 verify_pinned_head 只校验 tag，移动过的 tag 暂时拦不
+# 住。tag 打好并推送后立即用 `git ls-remote` 查真实 commit 填到这里，
+# 三处一起改回“已填”。绝不能把旧版 commit 填回来。
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.3}"
+MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"
 # pip itself is pinned too (requirements.lock has no pip entry) and
 # hash-anchored in requirements-pip.lock (M1): install pip from that
 # file with --require-hashes before the dependency lockfile, never an
@@ -202,6 +203,38 @@ verify_pinned_head() {
     return 0
 }
 
+# ---------- 会话密钥 ----------
+# Ensure MBOT_WEB_SECRET exists in the env file (v2.43.3): generate it
+# once when missing and persist it, reuse it afterwards; never overwrite
+# an existing value. Without it the panel generates a random session key
+# on every start and all logins are lost on restart. The panel itself
+# also backfills it at startup (web/config.py); this covers the
+# scripted install/upgrade flows.
+# 补齐 MBOT_WEB_SECRET（v2.43.3）：env 文件里没有（或为空）时生成一
+# 个随机强密钥写进去，只生成一次、以后复用；已有值时不动。没有它面
+# 板每次启动都用随机密钥、重启后所有已登录会话失效。面板启动时也会
+# 自己补（web/config.py），这里覆盖脚本化安装/升级流程。
+ensure_web_secret() {
+    if grep -q '^MBOT_WEB_SECRET=[^[:space:]]' "$ENV_FILE" 2>/dev/null; then
+        return 0
+    fi
+    local secret
+    secret="$(openssl rand -hex 32)" || {
+        echo "警告：生成 MBOT_WEB_SECRET 失败，面板重启后已登录会话仍会失效。"
+        return 0
+    }
+    if ! sed -i '/^MBOT_WEB_SECRET=/d' "$ENV_FILE" 2>/dev/null; then
+        echo "警告：写 MBOT_WEB_SECRET 到 $ENV_FILE 失败，面板重启后已登录会话仍会失效。"
+        return 0
+    fi
+    if ! printf '%s\n' "MBOT_WEB_SECRET=$secret" >> "$ENV_FILE" 2>/dev/null; then
+        echo "警告：写 MBOT_WEB_SECRET 到 $ENV_FILE 失败，面板重启后已登录会话仍会失效。"
+        return 0
+    fi
+    chmod 600 "$ENV_FILE" 2>/dev/null || true
+    echo "已生成 MBOT_WEB_SECRET 并写入 $ENV_FILE（600 权限）；重启面板后已登录会话不再失效（首次切换会失效一次）。"
+}
+
 cmd_install() {
     local port
     port="$(resolve_port "$@")"
@@ -244,10 +277,11 @@ cmd_install() {
     if [ ! -f "$ENV_FILE" ]; then
         echo "错误：环境文件 $ENV_FILE 不存在。"
         echo "请先运行 python3 -m web.auth 生成管理员密码哈希，"
-        echo "再把 MBOT_WEB_PASSWORD_HASH 与 MBOT_WEB_SECRET 写进该文件（600 权限）。"
+        echo "再把 MBOT_WEB_PASSWORD_HASH 写进该文件（600 权限）；MBOT_WEB_SECRET 缺失时安装会自动生成。"
         exit 1
     fi
     chmod 600 "$ENV_FILE"
+    ensure_web_secret
     if [ ! -f "$CONFIG_FILE" ]; then
         echo "统一配置文件 $CONFIG_FILE 不存在，新建空骨架（600 权限，带双语注释）…"
         # The skeleton (full layout with bilingual comments) comes from
@@ -363,6 +397,9 @@ cmd_upgrade() {
         rollback_after_failure "pip 依赖安装失败"
         exit 1
     fi
+    # v2.43.3: env 文件里缺 MBOT_WEB_SECRET 时补上（只生成一次、以后
+    # 复用），否则面板每次重启都换随机密钥、已登录会话全失效。
+    ensure_web_secret
     systemctl start "$SERVICE_NAME"
     sleep 3
     if health_check; then

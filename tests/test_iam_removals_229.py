@@ -340,9 +340,13 @@ class IamRemovalsApiTestCase(unittest.TestCase):
         LOGIN_GUARD.reset()
         SESSIONS.reset()
         self.client = TestClient(self.app)
+        self.client.headers.update({"Origin": "http://testserver"})
         self.client.post("/api/auth/login",
                          json={"username": "admin",
                                "password": TEST_PASSWORD})
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
         self.client.post("/api/auth/reauth",
                          json={"password": TEST_PASSWORD})
         # 调用方 FAKE_USER_2 登记进临时受保护名单（超级管理员）。

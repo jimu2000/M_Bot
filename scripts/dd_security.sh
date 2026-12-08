@@ -19,13 +19,18 @@
 #     失败只警告不退出。没装 UFW 的机器等于没加固，所以加固脚本必须装它。
 #   - unattended-upgrades：每日自动检查更新，内核更新后 04:00 自动重启，
 #     自动删旧内核与无用依赖。
-#   - 流量看门狗 oracle_traffic_ultimate.py：每 10 分钟巡检（文件由 DD 任务传上来）。
+#   - 流量看门狗 oracle_traffic_guard.py：每 10 分钟巡检（文件由 DD 任务传上来）。
 #   - 安全守护 vps_security_guard.sh：建基线 + 每 10 分钟检查 + 每周日 rkhunter。
 #   - nginx / xray 自动升级脚本 + cron。
 #   - 不关密码登录（DD 初始化本身走密码 SSH，关了会断）。
-set -e
+# 完成/失败标记（P0-15）：跑完写 /var/log/dd-security.done，apt 失败等
+# 致命错误写 /var/log/dd-security.failed 并 exit 1；调用方（DD 初始化
+# 任务）据此核查“加固是否完成”，缺标记即报“加固未完成”。
+set -euo pipefail
 exec > >(tee -a /var/log/dd-security.log) 2>&1
 echo "===== DD 安全加固开始 $(date '+%F %T') ====="
+# 清掉上次残留的标记，避免旧标记让调用方误判本次结果。
+rm -f /var/log/dd-security.done /var/log/dd-security.failed
 
 # ---------- 配置区（文件顶端，方便修改） ----------
 # 目标 SSH 端口：本脚本唯一写死端口数字的地方。
@@ -124,23 +129,57 @@ echo "检测到 SSH 端口：$SSH_PORT"
 # ---------- 等 apt 锁（与 install.sh 的 wait_for_apt 同款逻辑） ----------
 # 新装系统首次启动时 unattended-upgrades / apt-daily 会占着 apt 锁，
 # 直接 apt-get 会报 Could not get lock，set -e 下脚本当场退出。
-# fuser 在最小化镜像上可能没装（psmisc 不是必装包）：没它就直接看锁
-# 文件在不在（锁文件可能残留，最多等满 10 分钟后放弃，不会无限等）。
+# 判据必须是“真有进程占着锁”，不能只看锁文件存在：
+# /var/lib/apt/lists/lock 是常驻文件（apt 装好就有、从不删除），
+# 只看它存在会在无人占锁时也等满 10 分钟（第 17 轮实测：自动更新
+# 02:14:18 已结束、dd_security 02:14:53 才启动，仍等满 600 秒）。
+# fuser 在 InstallNET 最小镜像上没装（psmisc 不是必装包，
+# InstallNET.sh 全文无 psmisc/fuser；Debian minimal 也不带它），
+# 所以按 fuser → pgrep → /proc 扫 fd 三层递进，全部只认进程、不认
+# 锁文件存在与否。真有进程占锁时等它跑完（上限 600 秒，超时明确
+# 报错、不静默跳过）；不强杀占锁进程，免得正在写 dpkg 数据库的
+# 关键进程被杀坏数据库。
 _apt_locked() {
+    local _pid _fd _target
+    # 1. fuser（最准）：直接问谁占着锁文件。
     if command -v fuser >/dev/null 2>&1; then
         fuser /var/lib/apt/lists/lock >/dev/null 2>&1 \
             || fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1
-    else
-        [ -e /var/lib/apt/lists/lock ] \
-            || [ -e /var/lib/dpkg/lock-frontend ]
+        return $?
     fi
+    # 2. pgrep（install.sh 同款）：apt/apt-get/dpkg 任一在跑即占用。
+    # 注意不匹配 unattended-upgrade 本身——unattended-upgrade-shutdown
+    # --wait-for-signal 是常驻守护，不占 apt 锁，匹配它会永远等下去；
+    # 真在装包的 unattended-upgrades 工作进程会 fork dpkg 子进程，
+    # 会被上一行 pgrep -x dpkg 抓到。
+    if command -v pgrep >/dev/null 2>&1; then
+        pgrep -x apt >/dev/null 2>&1 \
+            || pgrep -x apt-get >/dev/null 2>&1 \
+            || pgrep -x dpkg >/dev/null 2>&1
+        return $?
+    fi
+    # 3. /proc 兜底（无 fuser、无 pgrep 时）：扫 /proc/*/fd，看有无
+    # 进程打开了锁文件。只用 shell 内建 + readlink，不依赖任何外部
+    # 工具；锁文件常驻存在不算占用，只有真被进程打开才算。
+    for _pid in /proc/[0-9]*; do
+        [ -d "$_pid/fd" ] || continue
+        for _fd in "$_pid"/fd/*; do
+            [ -e "$_fd" ] || continue
+            _target=$(readlink "$_fd" 2>/dev/null || true)
+            case "$_target" in
+                /var/lib/apt/lists/lock|/var/lib/dpkg/lock-frontend|/var/lib/dpkg/lock)
+                    return 0 ;;
+            esac
+        done
+    done
+    return 1
 }
 
 wait_for_apt() {
     local waited=0
     while _apt_locked; do
         if [ "$waited" -ge 600 ]; then
-            echo "等 apt 锁超过 10 分钟，放弃等待，继续执行（apt 步骤可能失败）。"
+            echo "错误：等 apt 锁超过 10 分钟（仍有进程占着 apt/dpkg 锁），放弃等待，继续尝试装包；若装包失败将写 /var/log/dd-security.failed 并退出。"
             return 1
         fi
         [ "$waited" = "0" ] && echo "apt 正被系统更新占用，等锁释放…"
@@ -157,12 +196,69 @@ wait_for_apt() {
 # 后面 crontab 写任务要用）、iptables（fail2ban 的
 # iptables-multiport 与流量看门狗熔断都要它；Debian 13/Ubuntu
 # 24.04 上是 iptables-nft 包装）、iproute2（ss/ip/tc 全靠它，
-# 最小化镜像不一定预装）。非 apt 系发行版跑不到这里（见回报缺口）。
+# 最小化镜像不一定预装）。不装 iptables-persistent：Debian trixie
+# 里 ufw 的 Breaks 是未加版本限定的 `Breaks: iptables-persistent,
+# netfilter-persistent`，ufw 与它不能共存（硬冲突，第 17 轮同批装
+# 3 次同一错；拆开装也救不了——后装的一方会把先装的删掉）。二选一
+# 留 ufw（用户 2026-12-06 定）；流量看门狗的熔断持久化因此不可用，
+# 但看门狗已处理（缺 netfilter-persistent 时只记警告、不谎报已持久
+# 化，重启后下次巡检若仍超限会重新熔断）。非 apt 系发行版跑不到
+# 这里（见回报缺口）。
 echo "--- 装包：vnstat / python3 / curl / fail2ban / unattended-upgrades / rkhunter / cron / iptables / iproute2 / ufw ---"
 export DEBIAN_FRONTEND=noninteractive
+# DD 提速（v2.43.2）：新装机首次启动时 unattended-upgrades / apt-daily
+# 正占着 apt 锁，wait_for_apt 最多空等 10 分钟（每 10 秒轮询）；本脚本
+# 自己也要装 unattended-upgrades，锁的持有者可以先停掉，让等待跳过或
+# 大幅缩短（实测 DD 本身 330–376 秒，但加固等锁可拖到 10 分钟，是
+# “Debian 起来 → 面板 ipv6_enabled 事件约 14 分钟”的主要慢点）。
+# 只停服务/定时器，不禁掉（后面本脚本自己会重新启用定时器、重启服务）；
+# 停失败时忽略错误，继续走下面的 wait_for_apt 兜底（锁还在就等，别删
+# 安全网）。不改变“初始化脚本跑完 → 再延时开启 → 发 ipv6_enabled”的顺序。
+echo "--- 停掉占 apt 锁的自动更新（DD 提速，后面自己会装 unattended-upgrades）---"
+systemctl stop unattended-upgrades 2>/dev/null || true
+systemctl stop apt-daily.service apt-daily-upgrade.service 2>/dev/null || true
+systemctl stop apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || true
+# P0-15：apt 一步失败即中途退出，且 SSH 端口已先改——可能留下“新端口 +
+# 无防火墙/无 fail2ban”的半加固状态。所以 apt 段加重试（3 次，间隔 10 秒），
+# 3 次都失败即写明确失败标记并 exit 1（调用方据 /var/log/dd-security.failed
+# 告警），不再静默半加固。
+apt_install_with_retry() {
+    local attempt=0
+    while [ "$attempt" -lt 3 ]; do
+        attempt=$((attempt + 1))
+        echo "apt 第 $attempt 次：刷新列表…"
+        # 每次重试前都先刷新列表，不对同一份陈旧列表重试 3 次同一错；
+        # update 不加 -qq，输出进日志（本脚本 stdout 已 tee 到
+        # dd-security.log），下次失败能看出列表到底刷没刷新。
+        if ! apt-get update; then
+            echo "apt 第 $attempt 次：apt-get update 失败，10 秒后重试…"
+            sleep 10
+            continue
+        fi
+        if apt-get install -y vnstat python3 curl fail2ban unattended-upgrades apt-listchanges powermgmt-base rkhunter cron iptables iproute2 ufw; then
+            return 0
+        fi
+        echo "apt 第 $attempt 次失败，10 秒后重试…"
+        sleep 10
+    done
+    return 1
+}
+# 等锁超时也继续往下走：装包尝试本身才是判据（锁可能在超时后刚好
+# 释放）；装包若真拿不到锁会走上面的重试、最后写 .failed 并退出，
+# 不会静默半加固。
 wait_for_apt || true
-apt-get update -qq
-apt-get install -y vnstat python3 curl fail2ban unattended-upgrades apt-listchanges powermgmt-base rkhunter cron iptables iproute2 ufw
+# 装包前先刷新列表并留档：apt-cache policy（列表新鲜度与关键包候选
+# 版本），下次失败能一次钉死是列表问题还是解析问题。输出进
+# dd-security.log。iptables-persistent / netfilter-persistent 也列
+# 出来留档（虽不装，但能证明镜像里有它们、失败不是缺包）。
+echo "--- 刷新列表并留档 ---"
+apt-get update || echo "警告：apt-get update 失败，继续尝试装包（重试里会再刷新）。"
+echo "--- 装包前留档：apt-cache policy（关键包）---"
+apt-cache policy ufw iptables iptables-persistent netfilter-persistent unattended-upgrades fail2ban vnstat 2>&1 || true
+if ! apt_install_with_retry; then
+    echo "错误：apt update/install 3 次重试均失败，加固未完成（SSH 端口已改、无防火墙/无 fail2ban 的半加固状态），退出。" | tee /var/log/dd-security.failed
+    exit 1
+fi
 systemctl enable --now vnstat || echo "警告：vnstat 服务启动失败，流量统计可能不可用。"
 
 # ---------- BBR + TCP 优化（与 install.sh 的 setup_bbr() 同款逻辑） ----------
@@ -290,12 +386,33 @@ fi
 systemctl enable --now apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || echo "警告：apt-daily 定时器启用失败，自动更新可能不跑。"
 systemctl restart unattended-upgrades 2>/dev/null || echo "警告：unattended-upgrades 服务重启失败（可能无此 unit），自动更新仍由定时器触发。"
 
+# ---------- cron 写后校验（P2-20） ----------
+# crontab 写入曾静默丢失过（crontab 命令缺失、锁冲突时管道退出码被忽略，
+# 流量看门狗/安全守护/rkhunter 周检会静默缺失）。每次写 cron 后立即核对
+# 标记在 crontab 里，缺失即写失败标记并报错退出（与 install.sh 的写后
+# 检查做法一致）。
+# 注意（第 18 轮）：新装机 root 从无 crontab，`crontab -l` 退 1、
+# `grep -v` 对空输入也退 1；set -euo pipefail 下子 shell 在 echo 前
+# 就退出，脚本无声退 1（连 verify 都跑不到）。所以下面三处写入的
+# “列出/过滤”段后都加 `|| true`——空表时 echo 一定能跑到，真正写
+# 失败（crontab - 失败、表里没标记）仍由 verify_cron_contains 兜底。
+verify_cron_contains() {
+    local marker="$1"
+    if crontab -l 2>/dev/null | grep -qF "$marker"; then
+        return 0
+    fi
+    echo "错误：cron 写入后校验失败，crontab 里找不到标记：$marker" >&2
+    echo "cron 写入后校验失败：$marker" >> /var/log/dd-security.failed
+    return 1
+}
+
 # ---------- 流量看门狗（文件由 DD 任务传上来） ----------
-if [ -f /usr/local/bin/oracle_traffic_ultimate.py ]; then
+if [ -f /usr/local/bin/oracle_traffic_guard.py ]; then
     echo "--- 流量看门狗 ---"
-    chmod +x /usr/local/bin/oracle_traffic_ultimate.py
-    (crontab -l 2>/dev/null | grep -v "oracle_traffic_ultimate.py"; echo "*/10 * * * * /usr/bin/python3 /usr/local/bin/oracle_traffic_ultimate.py check") | crontab -
-    python3 /usr/local/bin/oracle_traffic_ultimate.py test || true
+    chmod +x /usr/local/bin/oracle_traffic_guard.py
+    (crontab -l 2>/dev/null | grep -v "oracle_traffic_guard.py" || true; echo "*/10 * * * * /usr/bin/python3 /usr/local/bin/oracle_traffic_guard.py check") | crontab -
+    verify_cron_contains "oracle_traffic_guard.py" || exit 1
+    python3 /usr/local/bin/oracle_traffic_guard.py test || true
 else
     echo "流量看门狗文件未传上来，跳过"
 fi
@@ -329,7 +446,9 @@ if [ -f /usr/local/bin/vps_security_guard.sh ]; then
     else
         rkhunter --propupd 2>&1 | tail -2 || true
     fi
-    (crontab -l 2>/dev/null | grep -v "vps_security_guard"; echo '*/10 * * * * /usr/local/bin/vps_security_guard.sh >> /var/log/vps_security_guard.log 2>&1'; echo '0 3 * * 0 /usr/local/bin/vps_security_guard.sh --rkhunter >> /var/log/vps_security_guard_rkhunter.log 2>&1') | crontab -
+    (crontab -l 2>/dev/null | grep -v "vps_security_guard" || true; echo '*/10 * * * * /usr/local/bin/vps_security_guard.sh >> /var/log/vps_security_guard.log 2>&1'; echo '0 3 * * 0 /usr/local/bin/vps_security_guard.sh --rkhunter >> /var/log/vps_security_guard_rkhunter.log 2>&1') | crontab -
+    verify_cron_contains "vps_security_guard" || exit 1
+    verify_cron_contains "vps_security_guard.sh --rkhunter" || exit 1
 else
     echo "安全守护文件未传上来，跳过"
 fi
@@ -339,8 +458,13 @@ for f in /usr/local/bin/nginx-auto-update.sh /usr/local/bin/xray-auto-update.sh;
     [ -f "$f" ] && chmod 700 "$f" && bash -n "$f"
 done
 if [ -f /usr/local/bin/nginx-auto-update.sh ] || [ -f /usr/local/bin/xray-auto-update.sh ]; then
-    (crontab -l 2>/dev/null | grep -v 'nginx-auto-update' | grep -v 'xray-auto-update'; echo '30 2 * * * /usr/local/bin/xray-auto-update.sh >> /var/log/xray-auto-update.log 2>&1'; echo '30 3 * * * /usr/local/bin/nginx-auto-update.sh >> /var/log/nginx-auto-update.log 2>&1') | crontab -
+    (crontab -l 2>/dev/null | grep -v 'nginx-auto-update' | grep -v 'xray-auto-update' || true; echo '30 2 * * * /usr/local/bin/xray-auto-update.sh >> /var/log/xray-auto-update.log 2>&1'; echo '30 3 * * * /usr/local/bin/nginx-auto-update.sh >> /var/log/nginx-auto-update.log 2>&1') | crontab -
+    verify_cron_contains "xray-auto-update" || exit 1
+    verify_cron_contains "nginx-auto-update" || exit 1
 fi
+
+# P0-15：完成标记（调用方核查“加固是否完成”的依据；缺标记即报“加固未完成”）。
+echo "DD 安全加固完成 $(date '+%F %T')" > /var/log/dd-security.done
 
 echo ""
 echo "🛡️ [全自动化完成]："

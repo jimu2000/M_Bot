@@ -217,5 +217,102 @@ class TestCrossProcessLock(_PatchedFileTestCase):
             self.assertIn(ocid, data)
 
 
+class TestAtRestEncryption(_PatchedFileTestCase):
+    """P0-10（v2.43.2）：root 密码 at-rest 加密（Fernet，enc:v1:）。"""
+
+    def _raw_password(self):
+        with open(self.tmp_path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data[FAKE_OCID]["root_password"]
+
+    def test_saved_password_is_encrypted_on_disk(self):
+        ic.save_credential(FAKE_OCID, FAKE_PASSWORD, ip=FAKE_IP)
+        stored = self._raw_password()
+        self.assertTrue(stored.startswith("enc:v1:"))
+        self.assertNotIn(FAKE_PASSWORD, stored)
+        # Roundtrip: read back the same password. 读回同一份密码。
+        self.assertEqual(ic.get_root_password(FAKE_OCID), FAKE_PASSWORD)
+
+    def test_legacy_plaintext_migrates_on_load(self):
+        """旧明文读入 → 就地加密 → 新格式读出（全程可读）。"""
+        with open(self.tmp_path, "w", encoding="utf-8") as f:
+            json.dump({FAKE_OCID: {"ip": FAKE_IP,
+                                   "root_password": FAKE_PASSWORD,
+                                   "updated_at": "2026-01-05T00:00:00+00:00",
+                                   "instance_name": "X",
+                                   "ssh_port": 22}}, f)
+        self.assertEqual(ic.get_root_password(FAKE_OCID), FAKE_PASSWORD)
+        stored = self._raw_password()
+        self.assertTrue(stored.startswith("enc:v1:"))
+        self.assertNotIn(FAKE_PASSWORD, stored)
+        self.assertEqual(ic.get_root_password(FAKE_OCID), FAKE_PASSWORD)
+
+    def test_env_key_decrypts_entries(self):
+        """MBOT_CREDENTIAL_KEY 指定的密钥能解密对应条目。"""
+        from cryptography.fernet import Fernet
+        key = Fernet.generate_key().decode("ascii")
+        with patch.dict(os.environ,
+                        {"MBOT_CREDENTIAL_KEY": key}):
+            ic.save_credential(FAKE_OCID, FAKE_PASSWORD, ip=FAKE_IP)
+            self.assertTrue(self._raw_password().startswith("enc:v1:"))
+            self.assertEqual(ic.get_root_password(FAKE_OCID), FAKE_PASSWORD)
+
+    def test_wrong_key_returns_none_not_ciphertext(self):
+        """密钥换了：已加密条目解不开，返回 None（绝不把密文当密码用）。"""
+        from cryptography.fernet import Fernet
+        key1 = Fernet.generate_key().decode("ascii")
+        key2 = Fernet.generate_key().decode("ascii")
+        with patch.dict(os.environ, {"MBOT_CREDENTIAL_KEY": key1}):
+            ic.save_credential(FAKE_OCID, FAKE_PASSWORD, ip=FAKE_IP)
+        with patch.dict(os.environ, {"MBOT_CREDENTIAL_KEY": key2}):
+            self.assertIsNone(ic.get_root_password(FAKE_OCID))
+            entry = ic.get_credential(FAKE_OCID)
+            self.assertIsNone(entry["root_password"])
+
+    def test_corrupt_token_returns_none(self):
+        ic.save_credential(FAKE_OCID, FAKE_PASSWORD, ip=FAKE_IP)
+        with open(self.tmp_path, encoding="utf-8") as f:
+            data = json.load(f)
+        data[FAKE_OCID]["root_password"] = "enc:v1:corrupt-token"
+        with open(self.tmp_path, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        self.assertIsNone(ic.get_root_password(FAKE_OCID))
+
+
+class TestPendingCredentials(_PatchedFileTestCase):
+    """P0-10（v2.43.2）：待取回凭据（grab_spec 的密码引用）。"""
+
+    def test_pending_roundtrip_and_delete(self):
+        ref = ic.new_pending_credential(FAKE_PASSWORD)
+        self.assertTrue(ref)
+        self.assertEqual(ic.get_pending_credential(ref), FAKE_PASSWORD)
+        # Pending entry is encrypted on disk too. 待取回条目落盘同样加密。
+        with open(self.tmp_path, encoding="utf-8") as f:
+            raw = f.read()
+        self.assertNotIn(FAKE_PASSWORD, raw)
+        self.assertTrue(ic.delete_pending_credential(ref))
+        self.assertIsNone(ic.get_pending_credential(ref))
+        self.assertFalse(ic.delete_pending_credential(ref))
+
+    def test_prune_never_removes_pending(self):
+        ref = ic.new_pending_credential(FAKE_PASSWORD)
+        removed = ic.prune_credentials([])
+        self.assertEqual(removed, 0)
+        self.assertEqual(ic.get_pending_credential(ref), FAKE_PASSWORD)
+
+    def test_expired_pending_pruned(self):
+        ref = ic.new_pending_credential(FAKE_PASSWORD)
+        removed = ic.prune_expired_pending_credentials(
+            max_age_seconds=-1)
+        self.assertEqual(removed, 1)
+        self.assertIsNone(ic.get_pending_credential(ref))
+
+    def test_invalid_ref_returns_none(self):
+        self.assertIsNone(ic.get_pending_credential(""))
+        self.assertIsNone(ic.get_pending_credential("no-such-ref"))
+        self.assertIsNone(ic.get_pending_credential("../etc/passwd"))
+        self.assertFalse(ic.delete_pending_credential(""))
+
+
 if __name__ == "__main__":
     unittest.main()

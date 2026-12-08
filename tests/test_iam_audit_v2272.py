@@ -314,10 +314,16 @@ class IamWebAuditTestCase(unittest.TestCase):
         self.LOGIN_GUARD.reset()
         self.SESSIONS.reset()
         self.client = self.TestClient(self.app)
+        # P1-14：CSRF 严格模式默认开启，写请求须带同站 Origin。
+        self.client.headers.update({"Origin": "http://testserver"})
         resp = self.client.post(
             "/api/auth/login",
             json={"username": "admin", "password": WEB_TEST_PASSWORD})
         self.assertEqual(resp.status_code, 200, resp.text)
+        # 像浏览器一样取与会话绑定的 CSRF token，后续写请求自动带上。
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
         resp = self.client.post(
             "/api/auth/reauth",
             json={"password": WEB_TEST_PASSWORD})

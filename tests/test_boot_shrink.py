@@ -34,6 +34,7 @@ from oci.boot_shrink import (
     create_boot_volume_from_backup_with_size,
     detach_data_volume,
     resolve_helper_devices,
+    resolve_helper_devices_verified,
     set_boot_volume,
     shrink_boot_volume,
     wait_for_ssh_port,
@@ -117,7 +118,7 @@ class _ShrinkCli:
                  never_attach_new=False, fail_detach=False,
                  fail_delete_volume=False, fail_delete_backup=False,
                  fail_attach=False,
-                 no_volume_attachments=False):
+                 no_volume_attachments=False, no_device=False):
         self.instance_state = instance_state
         self.backup_state = backup_state
         self.old_size = old_size
@@ -132,6 +133,7 @@ class _ShrinkCli:
         self.fail_delete_backup = fail_delete_backup
         self.fail_attach = fail_attach
         self.no_volume_attachments = no_volume_attachments
+        self.no_device = no_device
         self.calls = []
         self.attached_boot_volume_id = None
 
@@ -176,14 +178,20 @@ class _ShrinkCli:
         if head == ["compute", "volume-attachment", "list"]:
             if self.no_volume_attachments:
                 return {"data": []}
-            return {"data": [
+            attachments = [
                 {"id": FAKE_VOL_ATT_OLD, "volume-id": FAKE_BV_OLD,
                  "instance-id": FAKE_HELPER, "lifecycle-state": "ATTACHED",
-                 "attachment-type": "paravirtualized"},
+                 "attachment-type": "paravirtualized",
+                 "device": "/dev/oracleoci/oraclevdb"},
                 {"id": FAKE_VOL_ATT_NEW, "volume-id": FAKE_BV_NEW,
                  "instance-id": FAKE_HELPER, "lifecycle-state": "ATTACHED",
-                 "attachment-type": "paravirtualized"},
-            ]}
+                 "attachment-type": "paravirtualized",
+                 "device": "/dev/oracleoci/oraclevdc"},
+            ]
+            if self.no_device:
+                for att in attachments:
+                    del att["device"]
+            return {"data": attachments}
         if head == ["compute", "volume-attachment", "detach"]:
             if self.fail_detach:
                 raise OCIError("detach failed")
@@ -300,7 +308,7 @@ class FakeSSH:
     def __init__(self, partition_aware=False, fail=None,
                  target_used=None, target_count=None,
                  missing_key_path=None, extra_47g_disk=False,
-                 source_used=None):
+                 source_used=None, readlink=None):
         self.partition_aware = partition_aware
         self.fail = fail
         self.target_used = (BYTES_USED if target_used is None
@@ -311,6 +319,14 @@ class FakeSSH:
         self.extra_47g_disk = extra_47g_disk
         self.source_used = (BYTES_USED if source_used is None
                             else source_used)
+        # OCI device path -> canonical device (readlink -f). Unknown
+        # paths echo back unchanged, like real readlink -f on a
+        # missing symlink. OCI device 路径 → 真实设备（readlink -f）；
+        # 未列出的路径原样返回（与真实 readlink -f 在链接缺失时的
+        # 行为一致）。
+        self.readlink = (readlink if readlink is not None else
+                         {"/dev/oracleoci/oraclevdb": "/dev/sdb",
+                          "/dev/oracleoci/oraclevdc": "/dev/sdc"})
         self.commands = []
         # Set once the sfdisk script rebuilds the target partition table (the rebuilt root partition is larger than its filesystem, so resize2fs must run). sfdisk 脚本重建目标盘分区表后置位（重建后的根分区比文件系统大，resize2fs 必须跑）。
         self._sdc_rebuilt = False
@@ -319,6 +335,11 @@ class FakeSSH:
 
     def __call__(self, cmd):
         self.commands.append(cmd)
+        # verified resolve: readlink -f on the OCI device path.
+        # 映射核对：readlink -f 解析 OCI device 路径。
+        if cmd.startswith("readlink -f "):
+            device = cmd[len("readlink -f "):].strip()
+            return 0, self.readlink.get(device, device) + "\n", ""
         # resolve: full lsblk table (no device argument). resolve：整张 lsblk 表（无设备参数）。
         if "MOUNTPOINT" in cmd:
             return 0, _lsblk_disks(self.extra_47g_disk), ""
@@ -530,6 +551,134 @@ class TestResolveHelperDevices(unittest.TestCase):
             lambda cmd: (0, table, ""), 50, 47)
         self.assertEqual(source, "/dev/sdb")
         self.assertEqual(target, "/dev/sdc")
+
+
+class TestResolveHelperDevicesVerified(unittest.TestCase):
+    """resolve_helper_devices_verified（P0-9）：OCID → device →
+    /dev/sdX 三重核对，任一步对不上就拒绝，绝不返回存疑的设备路径。"""
+
+    def _resolve(self, cli=None, ssh=None, **kwargs):
+        return resolve_helper_devices_verified(
+            cli if cli is not None else _ShrinkCli(),
+            FAKE_COMPARTMENT, FAKE_AD, FAKE_HELPER,
+            ssh if ssh is not None else FakeSSH(),
+            FAKE_BV_OLD, FAKE_BV_NEW, 100, 47, **kwargs)
+
+    def test_verified_happy_path(self):
+        ssh = FakeSSH()
+        source, target = self._resolve(ssh=ssh)
+        self.assertEqual(source, "/dev/sdb")
+        self.assertEqual(target, "/dev/sdc")
+        # The OCI device paths were resolved on the helper before lsblk ran. 先在 helper 上解析 OCI device 路径，再跑 lsblk 复核。
+        readlinks = [c for c in ssh.commands
+                     if c.startswith("readlink -f ")]
+        self.assertEqual(readlinks, [
+            "readlink -f /dev/oracleoci/oraclevdb",
+            "readlink -f /dev/oracleoci/oraclevdc"])
+        lsblk_i = next(i for i, c in enumerate(ssh.commands)
+                       if "MOUNTPOINT" in c)
+        self.assertLess(max(ssh.commands.index(c) for c in readlinks),
+                        lsblk_i)
+
+    def test_extra_same_size_disk_ignored(self):
+        # P0-9 核心回归：helper 上多一块同容量闲置盘 sdd，纯容量认盘
+        # 会报两个新盘候选而失败；映射核对直接定位 sdc，sdd 被忽略。
+        ssh = FakeSSH(extra_47g_disk=True)
+        self.assertEqual(self._resolve(ssh=ssh),
+                         ("/dev/sdb", "/dev/sdc"))
+
+    def test_missing_attachment_record(self):
+        cli = _ShrinkCli(no_volume_attachments=True)
+        with self.assertRaises(BootShrinkError) as ctx:
+            self._resolve(cli=cli)
+        self.assertEqual(ctx.exception.stage, "resolve-devices")
+        self.assertIn("拒绝执行", str(ctx.exception))
+
+    def test_missing_device_field(self):
+        cli = _ShrinkCli(no_device=True)
+        with self.assertRaises(BootShrinkError) as ctx:
+            self._resolve(cli=cli)
+        self.assertEqual(ctx.exception.stage, "resolve-devices")
+        self.assertIn("device", str(ctx.exception))
+
+    def test_size_mismatch_after_readlink(self):
+        # OCI device 解析到一块 47G 的盘，却声称是 100G 的旧盘：
+        # 容量与 OCI 记录不一致，拒绝。
+        ssh = FakeSSH(
+            extra_47g_disk=True,
+            readlink={"/dev/oracleoci/oraclevdb": "/dev/sdd",
+                      "/dev/oracleoci/oraclevdc": "/dev/sdc"})
+        with self.assertRaises(BootShrinkError) as ctx:
+            self._resolve(ssh=ssh)
+        self.assertEqual(ctx.exception.stage, "resolve-devices")
+        self.assertIn("不一致", str(ctx.exception))
+
+    def test_mounted_disk_rejected(self):
+        # 新盘 device 解析到 helper 自身启动盘 sda：46.6G 按容量也
+        # 匹配 47GB，但它有分区挂载 /，必须拒绝。
+        ssh = FakeSSH(readlink={"/dev/oracleoci/oraclevdb": "/dev/sdb",
+                                "/dev/oracleoci/oraclevdc": "/dev/sda"})
+        with self.assertRaises(BootShrinkError) as ctx:
+            self._resolve(ssh=ssh)
+        self.assertEqual(ctx.exception.stage, "resolve-devices")
+        self.assertIn("挂载", str(ctx.exception))
+
+    def test_same_device_rejected(self):
+        ssh = FakeSSH(readlink={"/dev/oracleoci/oraclevdb": "/dev/sdb",
+                                "/dev/oracleoci/oraclevdc": "/dev/sdb"})
+        with self.assertRaises(BootShrinkError) as ctx:
+            self._resolve(ssh=ssh)
+        self.assertEqual(ctx.exception.stage, "resolve-devices")
+
+    def test_same_size_rejected(self):
+        ssh = FakeSSH()
+        with self.assertRaises(BootShrinkError):
+            resolve_helper_devices_verified(
+                _ShrinkCli(), FAKE_COMPARTMENT, FAKE_AD, FAKE_HELPER,
+                ssh, FAKE_BV_OLD, FAKE_BV_NEW, 47, 47)
+
+    def test_explicit_paths_accepted(self):
+        ssh = FakeSSH()
+        self.assertEqual(
+            self._resolve(ssh=ssh, source_dev="/dev/sdb",
+                          target_dev="/dev/sdc"),
+            ("/dev/sdb", "/dev/sdc"))
+
+    def test_explicit_path_disagrees_with_mapping(self):
+        # 显式源盘写成 /dev/sdd，与 OCI 映射（oraclevdb → sdb）不一致：拒绝。
+        ssh = FakeSSH(extra_47g_disk=True)
+        with self.assertRaises(BootShrinkError) as ctx:
+            self._resolve(ssh=ssh, source_dev="/dev/sdd",
+                          target_dev="/dev/sdc")
+        self.assertEqual(ctx.exception.stage, "resolve-devices")
+        self.assertIn("不一致", str(ctx.exception))
+
+    def test_explicit_paths_without_mapping(self):
+        # OCI 侧查不到挂载记录时，显式路径仍可走（调用方自担认盘责任），
+        # 但仍要过容量与挂载状态复核。
+        cli = _ShrinkCli(no_volume_attachments=True)
+        ssh = FakeSSH()
+        self.assertEqual(
+            self._resolve(cli=cli, ssh=ssh, source_dev="/dev/sdb",
+                          target_dev="/dev/sdc"),
+            ("/dev/sdb", "/dev/sdc"))
+
+    def test_explicit_path_wrong_size_rejected(self):
+        # 显式路径容量与 OCI 记录不符：拒绝（这里用无映射记录的 CLI，
+        # 让流程走到 lsblk 容量复核而不是映射交叉核对）。
+        cli = _ShrinkCli(no_volume_attachments=True)
+        ssh = FakeSSH()
+        with self.assertRaises(BootShrinkError) as ctx:
+            self._resolve(cli=cli, ssh=ssh, source_dev="/dev/sdc",
+                          target_dev="/dev/sdb")
+        self.assertEqual(ctx.exception.stage, "resolve-devices")
+        self.assertIn("不一致", str(ctx.exception))
+
+    def test_only_one_explicit_path_rejected(self):
+        ssh = FakeSSH()
+        with self.assertRaises(BootShrinkError) as ctx:
+            self._resolve(ssh=ssh, source_dev="/dev/sdb")
+        self.assertEqual(ctx.exception.stage, "resolve-devices")
 
 
 class TestCreateBootVolumeFromBackupWithSize(unittest.TestCase):
@@ -971,6 +1120,24 @@ class TestWaitForSshPort(unittest.TestCase):
         self.assertEqual(SHRINK_SSH_PORTS, (DD_SSH_PORT, 22))
 
 
+def _no_mutating_calls(cli):
+    """缩容失败时“什么都没改”的断言：只读的 volume-attachment list
+    查询（第 ① 步认盘核对用）不算改动；拆盘/换盘/开机/删盘一律不许有。"""
+    mutating_heads = {
+        ("compute", "volume-attachment", "detach"),
+        ("compute", "boot-volume-attachment", "attach"),
+        ("compute", "instance", "action"),
+        ("bv", "boot-volume", "delete"),
+        ("bv", "boot-volume-backup", "delete"),
+    }
+    for call in cli.calls:
+        if tuple(call[:3]) in mutating_heads:
+            return False
+        if call[:3] == list(_ShrinkCli.REPLACE_HEAD):
+            return False
+    return True
+
+
 def _run_shrink(cli, ssh, **kwargs):
     """跑 shrink_boot_volume 全流程（SSH 端口探测默认 mock 成功）。"""
     kwargs.setdefault("delete_backup", False)
@@ -1096,13 +1263,42 @@ class TestShrinkPrechecks(unittest.TestCase):
         self.assertIn("不小于旧盘", str(ctx.exception))
 
     def test_helper_disk_not_found(self):
-        cli = _ShrinkCli()
-        ssh = FakeSSH(extra_47g_disk=True)
+        # OCI 侧查不到新旧盘挂在 helper 上的记录：第 ① 步直接拒绝，
+        # 什么都没拆、没换、没开机（只读的挂载关系查询不算改动）。
+        cli = _ShrinkCli(no_volume_attachments=True)
+        ssh = FakeSSH()
         with self.assertRaises(BootShrinkError) as ctx:
             _run_shrink(cli, ssh)
         self.assertEqual(ctx.exception.stage, "resolve-devices")
-        # Nothing was detached, replaced or started. 什么都没拆、没换、没开机。
-        self.assertEqual(cli.calls, [])
+        self.assertIn("拒绝执行", str(ctx.exception))
+        self.assertTrue(_no_mutating_calls(cli))
+        self.assertFalse(any(c.startswith("dd if=") for c in ssh.commands))
+
+    def test_extra_same_size_disk_ignored_by_mapping(self):
+        # P0-9 回归：helper 上多一块同容量（47G）的闲置盘 sdd，旧的
+        # 纯容量认盘会在新盘候选里报出 sdc 与 sdd 两个而失败；映射核对
+        # 按 OCID → device 定位，sdd 直接被忽略，全流程照常成功，
+        # dd 的源与目标仍是 sdb → sdc。
+        cli = _ShrinkCli()
+        ssh = FakeSSH(extra_47g_disk=True)
+        result, _ = _run_shrink(cli, ssh)
+        self.assertEqual(result["new_boot_volume_id"], FAKE_BV_NEW)
+        self.assertEqual(cli.attached_boot_volume_id, FAKE_BV_NEW)
+        dds = [c for c in ssh.commands if c.startswith("dd if=")]
+        self.assertEqual(len(dds), 1)
+        self.assertIn("dd if=/dev/sdb of=/dev/sdc", dds[0])
+        self.assertFalse(any("of=/dev/sdd" in c for c in ssh.commands))
+
+    def test_missing_device_field_blocks_shrink(self):
+        # 挂载记录存在但没有 device 字段：无法定位设备，拒绝执行。
+        cli = _ShrinkCli(no_device=True)
+        ssh = FakeSSH()
+        with self.assertRaises(BootShrinkError) as ctx:
+            _run_shrink(cli, ssh)
+        self.assertEqual(ctx.exception.stage, "resolve-devices")
+        self.assertIn("device", str(ctx.exception))
+        self.assertTrue(_no_mutating_calls(cli))
+        self.assertFalse(any(c.startswith("dd if=") for c in ssh.commands))
 
     def test_used_space_exceeds_target(self):
         cli = _ShrinkCli()
@@ -1111,7 +1307,7 @@ class TestShrinkPrechecks(unittest.TestCase):
             _run_shrink(cli, ssh)
         self.assertEqual(ctx.exception.stage, "precheck")
         self.assertIn("放不下", str(ctx.exception))
-        self.assertEqual(cli.calls, [])
+        self.assertTrue(_no_mutating_calls(cli))
 
 
 class TestShrinkCopyFailure(unittest.TestCase):
@@ -1128,7 +1324,7 @@ class TestShrinkCopyFailure(unittest.TestCase):
         self.assertIn("未做任何改动", str(err))
         self.assertIn("无需回滚", str(err))
         # No replace / start / delete happened. 没换盘、没开机、没删盘。
-        self.assertEqual(cli.calls, [])
+        self.assertTrue(_no_mutating_calls(cli))
         self.assertEqual(cli.instance_state, "STOPPED")
 
 

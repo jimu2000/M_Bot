@@ -79,6 +79,9 @@ CIRCUIT_STATE_FILE = os.path.join(STATE_DIR, "circuit_broken")
 BARK_API_HOST = "api.day.app"
 # vnstat 数据源健康（get_monthly_* 维护；status 与 state.json 上报）。
 VNSTAT_HEALTH = {"ok": True, "detail": "正常"}
+# vnstat 连续无数据多少次后升级告警（check 每 10 分钟跑一次，
+# 6 次 = 持续约 1 小时无数据；见 check_traffic 的 streak 计数）。
+VNSTAT_NO_DATA_ESCALATE_AFTER = 6
 
 
 def _read_bark_file(path=None):
@@ -334,6 +337,11 @@ def send_bark_notification(title: str, body: str, sound: str = "alarm"):
 
 
 def get_ip_tx_bytes() -> int:
+    """网卡自启动累计出站字节（诊断用）。
+
+    注意：这是累计值、不是当月值，绝不参与任何阈值比较（P0-13）；
+    vnstat 无当月数据时 get_monthly_tx_bytes 返回 0 而不是调它。
+    """
     rc, out, _ = run_cmd_argv(["ip", "-s", "link", "show", IFACE])
     if rc == 0 and out:
         try:
@@ -352,7 +360,7 @@ def _vnstat_month_row():
     """读 vnstat 当月行，返回 (rx_bytes, tx_bytes, found)。
 
     found=False 表示 vnstat 里没有当月数据（数据库未初始化 / 网卡名
-    对不上 / 命令失败），调用方据此告警并保守回落。
+    对不上 / 命令失败），调用方据此告警、不熔断（见 get_monthly_tx_bytes）。
     """
     rc, out, _ = run_cmd_argv(["vnstat", "-i", IFACE, "--json", "m"])
     if rc != 0 or not out:
@@ -372,16 +380,24 @@ def _vnstat_month_row():
 
 
 def get_monthly_tx_bytes() -> int:
+    """返回当月出站字节数；vnstat 无当月数据时返回 0（不熔断）。
+
+    P0-13：以前找不到当月行时回落到网卡累计 TX（get_ip_tx_bytes），
+    那是自开机以来的累计值、不是当月值——一台跑了几个月、累计出站
+    早已超过 200GB 的机器，只要 vnstat 库一丢，第一次 check 就误
+    判“已超限”并熔断断网。无数据时最保守的做法是只告警、不熔断：
+    这里返回 0 并置数据源不健康，check_traffic 据此跳过熔断判定
+    （只发 Bark 告警，连续多次无数据再升级）。累计 TX 绝不参与
+    任何阈值比较；get_ip_tx_bytes 只保留作诊断，不再被本函数调用。
+    """
     rx, tx, found = _vnstat_month_row()
     if found and tx and tx > 0:
         VNSTAT_HEALTH.update(ok=True, detail="正常")
         return tx
-    # 无当月数据：告警 + 保守处理（记日志、状态标不健康，回落 ip 计数；
-    # ip 计数是网卡累计值、不是当月值，check 里仍按它判断，避免无数据
-    # 就放任跑满；status 会报告数据源健康）。
-    VNSTAT_HEALTH.update(ok=False, detail="vnstat 无当月数据，已回落 ip 计数")
-    log_msg("告警：vnstat 无当月数据（可能数据库未初始化），已回落 ip 计数统计")
-    return get_ip_tx_bytes()
+    VNSTAT_HEALTH.update(ok=False, detail="vnstat 无当月数据，未用累计 TX 回落")
+    log_msg("告警：vnstat 无当月数据（可能数据库未初始化），当月出站按 0 计，"
+            "本次跳过熔断判定（只告警，不用网卡累计 TX 回落）")
+    return 0
 
 
 def get_monthly_rx_tx_gb() -> tuple:
@@ -461,29 +477,65 @@ def _chain_last_rule(cmd_base):
 
 
 def is_circuit_broken() -> bool:
-    """熔断是否生效：状态文件优先，再查链尾特征规则。
+    """熔断是否生效：状态文件与链尾特征规则同时成立才算熔断。
 
+    P1-26：以前状态文件存在即算熔断，机器重启后链已消失、状态文件
+    还在，就会谎报“已熔断”；反过来规则在、状态文件丢了也会漏报。
+    不一致时记告警并以链规则为准（规则是真实生效的东西）。
     不再只查链里含 DROP（RETURN 之外的任何 DROP 行都会误判；只有
     链尾是 "-o <网卡> -j DROP" 那条熔断规则才算熔断）。
     """
-    if os.path.exists(CIRCUIT_STATE_FILE):
-        return True
-    return _chain_last_rule("iptables") == f"-A TRAFFIC_GUARD -o {IFACE} -j DROP"
+    state_exists = os.path.exists(CIRCUIT_STATE_FILE)
+    rule_ok = _chain_last_rule("iptables") == f"-A TRAFFIC_GUARD -o {IFACE} -j DROP"
+    if state_exists != rule_ok:
+        log_msg(f"告警：熔断状态不一致（状态文件{'存在' if state_exists else '缺失'}，"
+                f"链尾规则{'已熔断' if rule_ok else '未熔断'}），以链规则为准。")
+    return rule_ok
 
 
 def is_circuit_broken_v6() -> bool:
-    """IPv6 熔断是否生效（同款特征规则 + 同一状态文件）。"""
-    if os.path.exists(CIRCUIT_STATE_FILE):
-        return True
-    return _chain_last_rule("ip6tables") == f"-A TRAFFIC_GUARD -o {IFACE} -j DROP"
+    """IPv6 熔断是否生效（同款：状态文件与链尾特征规则同时成立才算）。"""
+    state_exists = os.path.exists(CIRCUIT_STATE_FILE)
+    rule_ok = _chain_last_rule("ip6tables") == f"-A TRAFFIC_GUARD -o {IFACE} -j DROP"
+    if state_exists != rule_ok:
+        log_msg(f"告警：IPv6 熔断状态不一致（状态文件{'存在' if state_exists else '缺失'}，"
+                f"链尾规则{'已熔断' if rule_ok else '未熔断'}），以链规则为准。")
+    return rule_ok
+
+
+def save_netfilter_rules() -> bool:
+    """把当前 iptables 规则持久化（P1-26）。
+
+    熔断规则只存在内存里，机器重启后链消失、熔断静默解除；trip/reset
+    成功后调 netfilter-persistent save 落盘。无该工具（未装
+    iptables-persistent）时记警告、不谎报已持久化。
+    """
+    if shutil.which("netfilter-persistent") is None:
+        log_msg("警告：未找到 netfilter-persistent，熔断规则未持久化，"
+                "重启后熔断失效；请安装 iptables-persistent。")
+        return False
+    rc, _, err = run_cmd_argv(["netfilter-persistent", "save"])
+    if rc != 0:
+        log_msg(f"警告：netfilter-persistent save 失败：{err}")
+        return False
+    return True
+
+
+# 熔断时放行的 DNS 服务器（P1-28：熔断后 DNS 被 DROP 会导致任何需新
+# 解析的出站连接先卡 DNS 超时，含 Bark 的后续推送与 OCI CLI 调用；
+# 8.8.8.8 / 1.1.1.1 是公开 DNS，无已配置 DNS 时的兜底）。
+DNS_SERVERS_V4 = ("8.8.8.8", "1.1.1.1")
+DNS_SERVERS_V6 = ("2001:4860:4860::8888", "2606:4700:4700::1111")
 
 
 def _bark_api_ips():
-    """解析 api.day.app 的 v4/v6 地址（熔断时显式放行其 443）。
+    """解析 api.day.app 的全部 v4/v6 地址（熔断时逐个放行其 443）。
 
-    解析失败返回 (None, None)（Bark 已先发，熔断照常下）。
+    P1-28：以前只取第一个 v4 与第一个 v6，api.day.app 换 IP 即失联；
+    现在返回 (v4 列表, v6 列表)，trip 时每条都放行。解析失败返回
+    ([], [])（Bark 已先发，熔断照常下）。
     """
-    v4, v6 = None, None
+    v4, v6 = [], []
     try:
         for _family, _type, _proto, _canon, sockaddr in socket.getaddrinfo(
                 BARK_API_HOST, 443, proto=socket.IPPROTO_TCP):
@@ -492,10 +544,10 @@ def _bark_api_ips():
                 parsed = ipaddress.ip_address(ip)
             except ValueError:
                 continue
-            if parsed.version == 4 and v4 is None:
-                v4 = ip
-            elif parsed.version == 6 and v6 is None:
-                v6 = ip
+            if parsed.version == 4 and ip not in v4:
+                v4.append(ip)
+            elif parsed.version == 6 and ip not in v6:
+                v6.append(ip)
     except Exception as exc:
         log_msg(f"解析 {BARK_API_HOST} 失败：{exc}（熔断后 Bark 推送可能不通）")
     return v4, v6
@@ -544,8 +596,14 @@ def trip_circuit_breaker(reason: str):
         ["iptables", "-A", "TRAFFIC_GUARD", "-d", "192.168.0.0/16",
          "-j", "ACCEPT"],
     ]
-    if bark_v4:
-        cmds.append(["iptables", "-A", "TRAFFIC_GUARD", "-d", bark_v4,
+    # P1-28：熔断链放行 DNS（udp 53 到公开 DNS），否则熔断后任何需新
+    # 解析的出站连接都先卡 DNS 超时；Bark API 的全部解析地址逐个放行
+    #（每次 trip 前重新解析，api.day.app 换 IP 也不失联）。
+    for dns in DNS_SERVERS_V4:
+        cmds.append(["iptables", "-A", "TRAFFIC_GUARD", "-p", "udp",
+                     "-d", dns, "--dport", "53", "-j", "ACCEPT"])
+    for bark_ip in bark_v4:
+        cmds.append(["iptables", "-A", "TRAFFIC_GUARD", "-d", bark_ip,
                      "-p", "tcp", "--dport", "443", "-j", "ACCEPT"])
     cmds.append(["iptables", "-A", "TRAFFIC_GUARD", "-o", IFACE, "-j", "DROP"])
     for c in cmds:
@@ -562,8 +620,11 @@ def trip_circuit_breaker(reason: str):
         ["ip6tables", "-A", "TRAFFIC_GUARD", "-d", "fe80::/10",
          "-j", "ACCEPT"],
     ]
-    if bark_v6:
-        cmds6.append(["ip6tables", "-A", "TRAFFIC_GUARD", "-d", bark_v6,
+    for dns in DNS_SERVERS_V6:
+        cmds6.append(["ip6tables", "-A", "TRAFFIC_GUARD", "-p", "udp",
+                      "-d", dns, "--dport", "53", "-j", "ACCEPT"])
+    for bark_ip in bark_v6:
+        cmds6.append(["ip6tables", "-A", "TRAFFIC_GUARD", "-d", bark_ip,
                       "-p", "tcp", "--dport", "443", "-j", "ACCEPT"])
     cmds6.append(["ip6tables", "-A", "TRAFFIC_GUARD", "-o", IFACE,
                   "-j", "DROP"])
@@ -576,6 +637,9 @@ def trip_circuit_breaker(reason: str):
                        "time": datetime.now().isoformat()}, f)
     except OSError:
         pass
+    # P1-26：熔断规则落盘持久化（无 netfilter-persistent 时只记警告，
+    # 重启后熔断失效，见 save_netfilter_rules）。
+    save_netfilter_rules()
     log_msg("熔断生效：外网出站已切断（v4+v6），自定义 SSH 端口保持正常。")
     return True
 
@@ -589,6 +653,8 @@ def reset_circuit_breaker():
         os.unlink(CIRCUIT_STATE_FILE)
     except OSError:
         pass
+    # P1-26：解除后同样落盘，避免重启后旧熔断规则又回来。
+    save_netfilter_rules()
     log_msg("已解除 iptables/ip6tables 熔断。")
 
 
@@ -644,8 +710,6 @@ def check_traffic():
     warn_if_no_iptables()
     chain_ok = ensure_chain()
     ensure_chain6()
-    monthly_tx_bytes = get_monthly_tx_bytes()
-    monthly_tx_gb = monthly_tx_bytes / (1024 ** 3)
     state = {}
     if os.path.exists(STATE_FILE):
         try:
@@ -658,7 +722,35 @@ def check_traffic():
         state = {"last_month": current_month_str, "notified_stages": []}
     notified_stages = state.get("notified_stages", [])
 
-    if monthly_tx_gb >= MONTHLY_LIMIT_GB:
+    monthly_tx_bytes = get_monthly_tx_bytes()
+    monthly_tx_gb = monthly_tx_bytes / (1024 ** 3)
+
+    # P0-13：vnstat 无当月数据时只告警、不熔断。数据源不健康时
+    # monthly_tx_bytes 是 0（不再用网卡累计 TX 回落），下面显式跳过
+    # 熔断判定；另记连续无数据次数（state.json 里 vnstat_no_data_streak），
+    # 首次发 Bark 告警，持续约 1 小时（6 次）后升级告警，之后每 6 次再推
+    # 一次（避免每 10 分钟刷屏）；数据恢复后计数清零。
+    if not VNSTAT_HEALTH["ok"]:
+        streak = state.get("vnstat_no_data_streak", 0) + 1
+        state["vnstat_no_data_streak"] = streak
+        ip_info, geo_result = get_ip_and_geo()
+        if streak == 1:
+            body = (f"IP: {ip_info} ({geo_result})\n"
+                    f"vnstat 无当月数据（{VNSTAT_HEALTH['detail']}），"
+                    "当月出站按 0 计，本次跳过熔断判定；请检查 vnstat 数据库/网卡名。")
+            send_bark_notification("VPS 流量数据源异常：vnstat 无数据",
+                                   body, sound="alarm")
+        elif streak % VNSTAT_NO_DATA_ESCALATE_AFTER == 0:
+            body = (f"IP: {ip_info} ({geo_result})\n"
+                    f"vnstat 已连续 {streak} 次检查无当月数据"
+                    f"（约 {streak * 10} 分钟），流量看门狗持续只告警、不熔断；"
+                    "请检查 vnstat 数据库/网卡名。")
+            send_bark_notification("VPS 流量数据源持续异常",
+                                   body, sound="alarm")
+    else:
+        state["vnstat_no_data_streak"] = 0
+
+    if VNSTAT_HEALTH["ok"] and monthly_tx_gb >= MONTHLY_LIMIT_GB:
         if OVER_LIMIT_MODE == 0:
             if not chain_ok:
                 log_msg("流量已超限，但 iptables 链不可用，无法熔断；"

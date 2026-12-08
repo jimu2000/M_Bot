@@ -29,7 +29,7 @@ def setUpModule():
     会顺手登记 bot_api 角色（写盘），绝不能写进仓库里的 web/data/。
     v2.27.2 H1：授权层不再因“名单为空”默认放行，写操作测试须显式
     传调用方与受保护名单（见各测试里的 caller_ocid /
-    protected_ocids=frozenset()），不再依赖磁盘上的名单状态。"""
+    protected_ocids=frozenset(), allow_empty_bootstrap=True），不再依赖磁盘上的名单状态。"""
     global _TMP_DIR
     _TMP_DIR = tempfile.TemporaryDirectory()
     os.environ["MBOT_IAM_ROLES_FILE"] = os.path.join(
@@ -39,7 +39,7 @@ def setUpModule():
 
 
 # 假管理员调用方（v2.27.2 H1：写操作测试显式传调用方身份，不再
-# 靠“空名单默认放行”；protected_ocids=frozenset() 是调用方自声明
+# 靠“空名单默认放行”；protected_ocids=frozenset(), allow_empty_bootstrap=True 是调用方自声明
 # 的引导期状态，与磁盘无关）。
 _FAKE_ADMIN = "ocid1.user.oc1..testadmin0001"
 
@@ -114,7 +114,7 @@ class TestIamFeatures(unittest.TestCase):
         self.assertEqual(
             create_or_reset_ui_password(cli, "user-ocid",
                                         caller_ocid=_FAKE_ADMIN,
-                                        protected_ocids=frozenset()),
+                                        protected_ocids=frozenset(), allow_empty_bootstrap=True),
             "one-time-password")
         pwd_call = next(
             c for c in cli.calls if c[:3] == ["iam", "user", "ui-password"])
@@ -137,13 +137,13 @@ class TestIamFeatures(unittest.TestCase):
             create_or_reset_ui_password(
                 FailingOCI("ServiceError: NotAuthorizedOrNotFound"),
                 "user-ocid", caller_ocid=_FAKE_ADMIN,
-                protected_ocids=frozenset())
+                protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertIn("manage users in tenancy", str(ctx.exception))
         with self.assertRaises(RuntimeError) as ctx:
             create_or_reset_ui_password(
                 FailingOCI("ServiceError: IdcsConversionError"),
                 "user-ocid", caller_ocid=_FAKE_ADMIN,
-                protected_ocids=frozenset())
+                protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertIn("ACTIVE", str(ctx.exception))
 
     def test_build_oci_config(self):
@@ -166,7 +166,7 @@ class TestIamFeatures(unittest.TestCase):
         bot = create_bot_permission_user(
             cli, "tenancy-ocid", "Group_for_Api_used", "api_user",
             "api@example.com", "Api_User_Policy",
-            caller_ocid=_FAKE_ADMIN, protected_ocids=frozenset())
+            caller_ocid=_FAKE_ADMIN, protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertEqual(bot["user_id"], "user-ocid")
         self.assertTrue(bot["group_created"])
         self.assertTrue(bot["user_created"])
@@ -204,7 +204,7 @@ class TestIamFeatures(unittest.TestCase):
         create_bot_permission_user(
             cli, "tenancy-ocid", "Group_for_Api_used", "api_user",
             "api@example.com", "Api_User_Policy",
-            caller_ocid=_FAKE_ADMIN, protected_ocids=frozenset())
+            caller_ocid=_FAKE_ADMIN, protected_ocids=frozenset(), allow_empty_bootstrap=True)
         update_call = next(c for c in cli.calls
                            if c[:3] == ["iam", "policy", "update"])
         statements = update_call[update_call.index("--statements") + 1]
@@ -242,7 +242,7 @@ class TestIamFeatures(unittest.TestCase):
         create_bot_permission_user(
             cli, "tenancy-ocid", "Group_for_Api_used", "api_user",
             "api@example.com", "Api_User_Policy",
-            caller_ocid=_FAKE_ADMIN, protected_ocids=frozenset())
+            caller_ocid=_FAKE_ADMIN, protected_ocids=frozenset(), allow_empty_bootstrap=True)
         update_call = next(c for c in cli.calls
                            if c[:3] == ["iam", "policy", "update"])
         merged = json.loads(
@@ -273,7 +273,7 @@ class TestIamFeatures(unittest.TestCase):
         create_bot_permission_user(
             cli, "tenancy-ocid", "Group_for_Api_used", "api_user",
             "api@example.com", "Api_User_Policy",
-            caller_ocid=_FAKE_ADMIN, protected_ocids=frozenset())
+            caller_ocid=_FAKE_ADMIN, protected_ocids=frozenset(), allow_empty_bootstrap=True)
         update_call = next(c for c in cli.calls
                            if c[:3] == ["iam", "policy", "update"])
         self.assertEqual(
@@ -284,7 +284,7 @@ class TestIamFeatures(unittest.TestCase):
     def test_api_key_generation_and_limit(self):
         cli = FakeOCI()
         key = create_api_key(cli, "user-ocid", caller_ocid=_FAKE_ADMIN,
-                             protected_ocids=frozenset())
+                             protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertEqual(key["fingerprint"], "aa:bb:cc")
         self.assertTrue(key["private_key_pem"].startswith(b"-----BEGIN"))
         self.assertTrue(cli.public_key_path)
@@ -292,7 +292,7 @@ class TestIamFeatures(unittest.TestCase):
         cli.api_keys = [{"fingerprint": str(i)} for i in range(3)]
         with self.assertRaises(ValueError) as ctx:
             create_api_key(cli, "user-ocid", caller_ocid=_FAKE_ADMIN,
-                           protected_ocids=frozenset())
+                           protected_ocids=frozenset(), allow_empty_bootstrap=True)
         self.assertIn("3 个", str(ctx.exception))
 
     def test_profile_lookup_without_reading_key(self):

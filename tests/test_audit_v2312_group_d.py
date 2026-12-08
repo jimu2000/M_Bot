@@ -182,16 +182,18 @@ class TestAddSshKeysC16G02(unittest.TestCase):
     def test_quote_and_dollar_paren_key_rejected_before_ssh(self):
         bad = ("ssh-ed25519 %s'$(touch /tmp/pwn_c16)'" % KEY_BODY)
         with mock.patch("oci.dd_init._ssh_connect") as connect:
-            added, err = add_ssh_keys("1.2.3.4", "pw", [bad])
+            added, present, err = add_ssh_keys("1.2.3.4", "pw", [bad])
         self.assertEqual(added, 0)
+        self.assertEqual(present, 0)
         self.assertIn("格式无效", err)
         connect.assert_not_called()
 
     def test_newline_key_rejected_before_ssh(self):
         bad = KEY1 + "\n" + KEY2
         with mock.patch("oci.dd_init._ssh_connect") as connect:
-            added, err = add_ssh_keys("1.2.3.4", "pw", [bad])
+            added, present, err = add_ssh_keys("1.2.3.4", "pw", [bad])
         self.assertEqual(added, 0)
+        self.assertEqual(present, 0)
         self.assertIn("格式无效", err)
         connect.assert_not_called()
 
@@ -199,9 +201,10 @@ class TestAddSshKeysC16G02(unittest.TestCase):
         client = _FakeSSHClient({"mkdir -p /root/.ssh": ("ADDED\n", "")})
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            added, err = add_ssh_keys("1.2.3.4", "pw", [KEY1])
+            added, present, err = add_ssh_keys("1.2.3.4", "pw", [KEY1])
         self.assertIsNone(err)
         self.assertEqual(added, 1)
+        self.assertEqual(present, 1)
         cmd = client.commands[0]
         self.assertIn("grep -Fq", cmd)
         self.assertNotIn("grep -q '", cmd.replace("grep -Fq", ""))
@@ -214,9 +217,10 @@ class TestAddSshKeysC16G02(unittest.TestCase):
         client = _GrepSimClient()
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            added, err = add_ssh_keys("1.2.3.4", "pw", [evil_comment])
+            added, present, err = add_ssh_keys("1.2.3.4", "pw", [evil_comment])
         self.assertIsNone(err)
         self.assertEqual(added, 1)
+        self.assertEqual(present, 1)
         self.assertEqual(client.authorized, [evil_comment])
         self.assertFalse(os.path.exists("/tmp/pwn_c16"))
 
@@ -243,9 +247,10 @@ class TestAddSshKeysC16G02(unittest.TestCase):
         client = _GrepSimClient(existing=[existing])
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            added, err = add_ssh_keys("1.2.3.4", "pw", [key])
+            added, present, err = add_ssh_keys("1.2.3.4", "pw", [key])
         self.assertIsNone(err)
         self.assertEqual(added, 1)
+        self.assertEqual(present, 1)
         self.assertIn(key, client.authorized)
         # 旧语义对照：marker 当正则时确实会命中 lookalike（证明这个
         # 夹具真能复现 G-02 的误判场景）。
@@ -255,10 +260,12 @@ class TestAddSshKeysC16G02(unittest.TestCase):
         client = _GrepSimClient()
         with mock.patch("oci.dd_init._ssh_connect",
                         return_value=client):
-            added, err = add_ssh_keys("1.2.3.4", "pw", [KEY1])
-            self.assertEqual((added, err), (1, None))
-            added, err = add_ssh_keys("1.2.3.4", "pw", [KEY1])
-            self.assertEqual((added, err), (0, None))
+            added, present, err = add_ssh_keys("1.2.3.4", "pw", [KEY1])
+            self.assertEqual((added, present, err), (1, 1, None))
+            # 第二次同一条 key：已在表里（EXISTS），新增 0 条、
+            # 但 present 照样计 1（P0-16 关密码的判断用它）。
+            added, present, err = add_ssh_keys("1.2.3.4", "pw", [KEY1])
+            self.assertEqual((added, present, err), (0, 1, None))
         self.assertEqual(client.authorized, [KEY1])
 
 

@@ -18,6 +18,7 @@
 import json
 import os
 import sys
+import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -303,12 +304,28 @@ class DnsRouteValidationTestCase(unittest.TestCase):
         cls._hash_patcher.stop()
 
     def setUp(self):
+        # Isolate the SQLite auth DB: without this, LOGIN_GUARD.reset() /
+        # SESSIONS.reset() hit the shared default DATA_DIR, and a test
+        # process running in parallel can wipe this client's session
+        # mid-test (intermittent 401s on write requests).
+        self._tmp = tempfile.TemporaryDirectory()
+        self._data_dir_patcher = patch("web.config.DATA_DIR", self._tmp.name)
+        self._data_dir_patcher.start()
+        self.addCleanup(self._data_dir_patcher.stop)
+        self.addCleanup(self._tmp.cleanup)
         LOGIN_GUARD.reset()
         SESSIONS.reset()
         self.client = TestClient(self.app)
+        # CSRF strict mode: TestClient sends no Origin by default, so
+        # every /api/* write would 403; give the client a same-site
+        # Origin like a browser.
+        self.client.headers.update({"Origin": "http://testserver"})
         self.client.post("/api/auth/login",
                          json={"username": "admin",
                                "password": TEST_PASSWORD})
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
         self.cf = MagicMock()
         self.cf.delete_dns_record.return_value = True
         self.cf.list_dns_records.return_value = []

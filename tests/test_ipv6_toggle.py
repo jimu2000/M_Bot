@@ -206,6 +206,19 @@ class TestDisableEnableLogic(unittest.TestCase):
         self.assertIn(PROC_ENABLE_COMMAND, runner.commands)
         self.assertFalse(any("sysctl -w" in c for c in runner.commands))
 
+    def test_enable_also_enables_per_interface(self):
+        """开启只写 all/default 不够：之前 disable 时 all=1 会把各网卡
+        自己的 disable_ipv6 也置 1，之后只把 all/default 写回 0，已置
+        1 的网卡仍是禁用，地址永远等不来。开启必须把每个网卡的
+        disable_ipv6 也写回 0（ddtest3 教训）。"""
+        runner = FakeRunner(sysctl_present=True, ip_output=FAKE_IP_OUTPUT)
+        self.assertEqual(enable_ipv6(runner, wait_seconds=0,
+                                     poll_interval=0), FAKE_IPV6_ADDR)
+        self.assertTrue(
+            any("for f in /proc/sys/net/ipv6/conf/*/disable_ipv6" in c
+                for c in runner.commands),
+            runner.commands)
+
     def test_enable_polls_until_address_appears(self):
         """开启后地址没立刻回来时轮询等待，出现后返回。"""
         runner = FakeRunner(
@@ -270,6 +283,16 @@ def _ssh_fake_factory(read_value="1", ip_output=None):
 
 class TestIpv6ToggleApi(InstanceOpsTestCase):
     """POST /api/instances/{id}/ipv6/disable|enable。"""
+
+    def setUp(self):
+        # 父类（test_web_instance_ops.InstanceOpsTestCase）已登录；
+        # 补同站 Origin 与会话绑定的 CSRF token，否则严格模式下
+        # 写请求会被 403 csrf_origin 拦截。
+        super().setUp()
+        self.client.headers.update({"Origin": "http://testserver"})
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
 
     def _post(self, action):
         return self.client.post(

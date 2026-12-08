@@ -58,6 +58,13 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn(
             'ADMIN_PASSWORD_FILE="$INSTALL_DIR/.mbot-admin-password"',
             self.text)
+
+    def test_ensure_web_secret(self):
+        # v2.43.3：env 文件缺 MBOT_WEB_SECRET 时生成并持久化（只生成
+        # 一次、以后复用）；主安装流程与 nightly 自动升级都要调。
+        self.assertIn("ensure_web_secret() {", self.text)
+        self.assertIn("\n    ensure_web_secret\n", self.text)
+        self.assertIn("\n            ensure_web_secret\n", self.text)
         self.assertNotIn("rbot-clone", self.text,
                          "新安装脚本不应引用旧部署路径 rbot-clone")
 
@@ -515,24 +522,27 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn("MBOT_PINNED_COMMIT", verify_fn)
         self.assertIn("GPG", self.text)
 
-    def test_pinned_tag_is_v2_29_1(self):
-        # M7：默认钉死 tag 为本次发布 v2.29.1（v2.29.2 供应链修补时
-        # TAG 与 COMMIT 由 v2.29.0 一起挪到 v2.29.1）。
+    def test_pinned_tag_is_v2_43_3(self):
+        # M7：默认钉死 tag 为本次发布 v2.43.3（P0-1 挪锚，与 VERSION
+        # 一致，见 test_audit_20261130_supply_chain.py 的
+        # test_pinned_tag_matches_version）。
         self.assertIn(
-            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.1}"', self.text)
+            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.3}"', self.text)
         self.assertNotIn("v2.26.3", self.text)
 
-    def test_pinned_commit_filled_with_v2_29_1_head(self):
-        # H-01（v2.29.2 挪锚）：MBOT_PINNED_COMMIT 已填 v2.29.1 的
-        # 真实 head 65a64c3c（2026-11-30 经 git ls-remote 核对，
-        # v2.29.1 tag 指向它）。TAG 与 COMMIT 一起由 v2.29.0 挪到
-        # v2.29.1（见 install.sh 的 H-01 注释）。
+    def test_pinned_commit_empty_pending_v2_43_3_push(self):
+        # H-01（P0-1，v2.43.3 挪锚）：MBOT_PINNED_COMMIT 暂时留空——
+        # v2.43.3 tag 尚未推送到 GitHub，还没有真实 commit 可填（旧版
+        # commit 绝不能填回来）。留空期间 verify_pinned_head 只校验
+        # tag；tag 打好并推送后用 `git ls-remote` 查真实 commit 填回，
+        # 并把本断言改回“已填该 commit”。
         self.assertIn(
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"',
+            self.text)
+        self.assertNotIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'
             '65a64c3c4f68398174e75f7ed637c04b5aa175ac}"',
             self.text)
-        self.assertNotIn(
-            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"', self.text)
         verify_fn = self.text.split("verify_pinned_head() {")[1].split(
             "\n}\n")[0]
         self.assertIn('[ "$tag_head" = "$MBOT_PINNED_COMMIT" ]',

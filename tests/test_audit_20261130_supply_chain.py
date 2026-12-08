@@ -367,9 +367,9 @@ class TestM3NginxAutoUpdate(unittest.TestCase):
 
 class TestM5PinnedTagCommit(unittest.TestCase):
     """M5/H-01：钉死 tag/commit 三处一致；GPG 只 warn 不阻止（预期内，
-    待用户定）；COMMIT 已填 v2.29.1 head，TAG 为 v2.29.1（v2.29.2 供应
-    链修补时 TAG 与 COMMIT 由 v2.29.0/138aac6e 一起挪到 v2.29.1/65a64c3c，
-    tag 已在 GitHub 建好并经 git ls-remote 核对）。"""
+    待用户定）；TAG 为 v2.43.3，COMMIT 暂时留空（v2.43.3 tag 尚未推送
+    到 GitHub，见 install.sh 的 TODO；发版推送后填真实 commit 并把
+    下面的空 COMMIT 断言改回“已填”）。"""
 
     def _pins(self, text):
         tag = re.search(r'MBOT_PINNED_TAG="\$\{MBOT_PINNED_TAG:-([^}]+)\}"',
@@ -387,18 +387,31 @@ class TestM5PinnedTagCommit(unittest.TestCase):
             r'PINNED_TAG = os\.environ\.get\("MBOT_PINNED_TAG", "([^"]+)"\)',
             client_ops).group(1)
         py_commit = re.search(
-            r'"MBOT_PINNED_COMMIT", "([0-9a-f]{40})"',
+            r'"MBOT_PINNED_COMMIT", "([^"]*)"',
             client_ops).group(1)
         self.assertEqual((install_tag, deploy_tag, py_tag),
-                         ("v2.29.1", "v2.29.1", "v2.29.1"))
-        # H-01（v2.29.2 挪锚）：MBOT_PINNED_COMMIT 已填 v2.29.1 的真实
-        # head 65a64c3c（2026-11-30 经 git ls-remote 核对，v2.29.1 tag
-        # 指向它），三处同步。TAG 与 COMMIT 一起由 v2.29.0 挪到 v2.29.1；
-        # 以前 TAG 保持 v2.29.0 是因为当时 GitHub 上还没有 v2.29.1 tag，
-        # 现在 tag 已建好，配对已挪完。
-        head = "65a64c3c4f68398174e75f7ed637c04b5aa175ac"
+                         ("v2.43.3", "v2.43.3", "v2.43.3"))
+        # P0-1（v2.43.3）：COMMIT 暂时留空——v2.43.3 tag 尚未推送到
+        # GitHub，还没有真实 commit 可填（旧版 commit 绝不能填回来，
+        # 否则新 tag 永远校验失败）。三处同步留空；tag 打好并推送后，
+        # 用 `git ls-remote` 查真实 commit 填到三处，并把本断言改回
+        # 三处等于该 commit。留空期间三路 verify_pinned_head 只校验
+        # tag（HEAD 必须等于 tag 的 commit），移动过的 tag 暂时拦不住。
         self.assertEqual((install_commit, deploy_commit, py_commit),
-                         (head, head, head))
+                         ("", "", ""))
+
+    def test_pinned_tag_matches_version(self):
+        # P0-1：钉死 tag 必须等于 VERSION（发版时一起动；锚点漂移即
+        # 测试失败，不再出现“新装装回 13 个版本前的旧代码”）。
+        version = _read("VERSION").strip()
+        install_tag, _ = self._pins(_read("install.sh"))
+        deploy_tag, _ = self._pins(_read("scripts/deploy.sh"))
+        py_tag = re.search(
+            r'PINNED_TAG = os\.environ\.get\("MBOT_PINNED_TAG", "([^"]+)"\)',
+            _read("tgbot/client_ops.py")).group(1)
+        self.assertEqual(install_tag, "v" + version)
+        self.assertEqual(deploy_tag, "v" + version)
+        self.assertEqual(py_tag, "v" + version)
 
     def test_verify_pinned_head_logic_consistent(self):
         for rel in ("install.sh", "scripts/deploy.sh"):
@@ -418,20 +431,28 @@ class TestM5PinnedTagCommit(unittest.TestCase):
         self.assertIn("只告警、不阻止升级", fn)
 
 
-class TestH01PinnedCommitFilled(unittest.TestCase):
-    """H-01：COMMIT 已填 v2.29.1 head；TAG 为 v2.29.1（配对一起动，
-    v2.29.2 挪锚）；tag 不存在时新装/升级 fail-closed（无兜底、无回落）。"""
+class TestH01PinnedCommitPending(unittest.TestCase):
+    """H-01：COMMIT 暂时留空（v2.43.3 tag 尚未推送到 GitHub）；TAG 为
+    v2.43.3（与 VERSION 一致，见 TestM5 的 test_pinned_tag_matches_
+    version）。留空期间默认走 tag-only 校验（HEAD 必须等于 tag 的
+    commit），移动过的 tag 暂时拦不住——下面的用例把“显式传 COMMIT
+    时仍拒绝移动 tag”与“默认空 COMMIT 时接受移动 tag（已知缺口）”
+    分开断言；v2.43.3 tag 推送后填真实 commit，并把本类改回“已填”
+    状态。"""
 
     HEAD = "65a64c3c4f68398174e75f7ed637c04b5aa175ac"
 
-    def test_module_default_commit_is_v2_29_1_head(self):
+    def test_module_defaults_are_v2_43_3_tag_only(self):
+        # 默认钉死 v2.43.3（与 install.sh / scripts/deploy.sh 同值）；
+        # COMMIT 留空待发版推送后填（见 install.sh 的 TODO）。
         from tgbot.client_ops import PINNED_COMMIT, PINNED_TAG
-        self.assertEqual(PINNED_TAG, "v2.29.1")
-        self.assertEqual(PINNED_COMMIT, self.HEAD)
+        self.assertEqual(PINNED_TAG, "v2.43.3")
+        self.assertEqual(PINNED_COMMIT, "")
 
     @patch("tgbot.client_ops._run")
-    def test_verify_with_default_commit_accepts_matching_tag(
+    def test_verify_with_empty_default_commit_accepts_matching_tag(
             self, mock_run):
+        # COMMIT 为空时只校验 tag：HEAD == tag commit 即通过。
         from tgbot.client_ops import verify_pinned_head
         mock_run.side_effect = [
             _completed(0, self.HEAD + "\n"),
@@ -439,27 +460,45 @@ class TestH01PinnedCommitFilled(unittest.TestCase):
             _completed(0, "gpg: Good signature\n"),
         ]
         self.assertEqual(
-            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.29.1",
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.43.3",
                                pinned_commit=None),
             self.HEAD)
 
     @patch("tgbot.client_ops._run")
-    def test_verify_with_default_commit_rejects_moved_tag(
+    def test_verify_with_explicit_commit_rejects_moved_tag(
             self, mock_run):
-        # tag 被移动到别的 commit：HEAD==tag 仍成立，但 tag != 填好的
-        # COMMIT——以前 COMMIT 为空时这一步不执行、会放行；现在拒绝。
+        # 显式传 COMMIT 时 tag 被移动仍拒绝：HEAD==tag 仍成立，但
+        # tag != 钉死的 commit——commit 校验分支本身没有退化。
         from tgbot.client_ops import verify_pinned_head
         mock_run.side_effect = [
             _completed(0, "deadbee\n"),
             _completed(0, "deadbee\n"),
         ]
         with self.assertRaises(RuntimeError) as ctx:
-            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.29.1",
-                               pinned_commit=None)
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.43.3",
+                               pinned_commit=self.HEAD)
         self.assertIn("MBOT_PINNED_COMMIT", str(ctx.exception))
 
     @patch("tgbot.client_ops._run")
-    def test_verify_with_default_commit_rejects_missing_tag(
+    def test_verify_with_empty_default_commit_accepts_moved_tag(
+            self, mock_run):
+        # 已知缺口（COMMIT 留空期间）：默认空 COMMIT 时 tag 被移动到
+        # 别的 commit 也会放行（HEAD==tag 仍成立，commit 校验不执行）。
+        # 这是 v2.43.3 发版前暂时的削弱，tag 推送后填 COMMIT 即恢复
+        # 拒绝；本用例把它钉死，防止缺口被当成“一直如此”而无人补。
+        from tgbot.client_ops import verify_pinned_head
+        mock_run.side_effect = [
+            _completed(0, "deadbee\n"),
+            _completed(0, "deadbee\n"),
+            _completed(1, "", "error: no signature found"),
+        ]
+        self.assertEqual(
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.43.3",
+                               pinned_commit=None),
+            "deadbee")
+
+    @patch("tgbot.client_ops._run")
+    def test_verify_with_empty_default_commit_rejects_missing_tag(
             self, mock_run):
         # tag 不存在时拒绝，不回落、不告警放行。
         from tgbot.client_ops import verify_pinned_head
@@ -468,17 +507,17 @@ class TestH01PinnedCommitFilled(unittest.TestCase):
             _completed(1, "", "unknown revision"),
         ]
         with self.assertRaises(RuntimeError) as ctx:
-            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.29.1",
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.43.3",
                                pinned_commit=None)
         self.assertIn("升级拒绝", str(ctx.exception))
 
     @patch("os.path.isfile", return_value=True)
     @patch("tgbot.client_ops.restart_service")
     @patch("tgbot.client_ops._run")
-    def test_upgrade_with_default_commit_refuses_moved_tag(
+    def test_upgrade_with_explicit_commit_refuses_moved_tag(
             self, mock_run, mock_restart, _mock_isfile):
-        # 升级用默认 commit：tag 指向别的 commit 时在 checkout 之前
-        # 就拒绝，不装 pip、不重启。
+        # 显式传 COMMIT 时升级仍在 checkout 之前拒绝移动过的 tag，
+        # 不装 pip、不重启。
         from tgbot.client_ops import upgrade_client
         mock_run.side_effect = [
             _completed(0, "true\n"),
@@ -486,28 +525,29 @@ class TestH01PinnedCommitFilled(unittest.TestCase):
             _completed(0, "deadbee\n"),
         ]
         with self.assertRaises(RuntimeError) as ctx:
-            upgrade_client("/opt/rbot-clone", pinned_tag="v2.29.1")
+            upgrade_client("/opt/rbot-clone", pinned_tag="v2.43.3",
+                           pinned_commit=self.HEAD)
         self.assertIn("MBOT_PINNED_COMMIT", str(ctx.exception))
         commands = [call[0][0] for call in mock_run.call_args_list]
         self.assertFalse(any("checkout" in cmd for cmd in commands))
         self.assertFalse(any("pip" in cmd for cmd in commands))
         mock_restart.assert_not_called()
 
-    def test_tag_and_commit_moved_together_to_v2_29_1(self):
-        # TAG 与 COMMIT 必须配对：v2.29.2 挪锚时两者一起由 v2.29.0
-        # 挪到 v2.29.1（只升 TAG 不升 COMMIT 时 tag 校验必然失败，
-        # 因为 v2.29.1 tag 指向新 commit）。三处都必须是新配对。
+    def test_tag_and_commit_moved_together_to_v2_43_3(self):
+        # TAG 与 COMMIT 必须配对：v2.43.3 挪锚时 TAG 升到 v2.43.3，
+        # COMMIT 暂时留空（tag 未推送，见 install.sh 的 TODO）。
+        # 旧配对的 commit 不得残留（旧值填回来会让新 tag 永远校验失败）。
         for rel in ("install.sh", "scripts/deploy.sh"):
             text = _read(rel)
             self.assertIn(
-                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.29.1}"', text)
+                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.3}"', text)
             self.assertIn(
-                'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-' + self.HEAD
-                + '}"', text)
-        # 旧配对不得残留。
+                'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"', text)
         for rel in ("install.sh", "scripts/deploy.sh",
                     "tgbot/client_ops.py"):
             self.assertNotIn("138aac6ed13d12317642f0ddd2470b83dd4a2a6b",
+                             _read(rel))
+            self.assertNotIn("65a64c3c4f68398174e75f7ed637c04b5aa175ac",
                              _read(rel))
 
 
@@ -741,9 +781,9 @@ class TestL5WatchdogRequiresIptables(unittest.TestCase):
             spec.loader.exec_module(module)
         return module
 
-    def test_warn_function_exists_in_both_watchdogs(self):
-        for rel in ("scripts/oracle_traffic_guard.py",
-                    "scripts/oracle_traffic_ultimate.py"):
+    def test_warn_function_exists_in_watchdog(self):
+        # P0-14：只剩 guard.py 一个看门狗实现。
+        for rel in ("scripts/oracle_traffic_guard.py",):
             text = _read(rel)
             self.assertIn("def warn_if_no_iptables():", text, rel)
             self.assertIn("def firewall_backend():", text, rel)
@@ -754,8 +794,7 @@ class TestL5WatchdogRequiresIptables(unittest.TestCase):
 
     def test_warns_when_iptables_missing(self):
         for rel, name in (
-                ("scripts/oracle_traffic_guard.py", "guard_tpl_l5"),
-                ("scripts/oracle_traffic_ultimate.py", "ultimate_tpl_l5")):
+                ("scripts/oracle_traffic_guard.py", "guard_tpl_l5"),):
             mod = self._load(rel, name)
             with patch.object(mod, "log_msg") as mock_log, \
                     patch("shutil.which", return_value=None):
@@ -766,8 +805,7 @@ class TestL5WatchdogRequiresIptables(unittest.TestCase):
 
     def test_quiet_when_iptables_present(self):
         for rel, name in (
-                ("scripts/oracle_traffic_guard.py", "guard_tpl_l5b"),
-                ("scripts/oracle_traffic_ultimate.py", "ultimate_tpl_l5b")):
+                ("scripts/oracle_traffic_guard.py", "guard_tpl_l5b"),):
             mod = self._load(rel, name)
             with patch.object(mod, "log_msg") as mock_log, \
                     patch("shutil.which",

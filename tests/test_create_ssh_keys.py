@@ -130,9 +130,17 @@ class CreateSshKeysTestCase(unittest.TestCase):
         self.addCleanup(self._priv_patch.stop)
         self.client = TestClient(self.app)
         self.anon = TestClient(self.app)
+        # CSRF strict mode: TestClient sends no Origin by default, so
+        # every /api/* write would 403; give both clients a same-site
+        # Origin like a browser.
+        self.client.headers.update({"Origin": "http://testserver"})
+        self.anon.headers.update({"Origin": "http://testserver"})
         self.client.post("/api/auth/login",
                          json={"username": "admin",
                                "password": TEST_PASSWORD})
+        _csrf = self.client.get("/api/auth/csrf-token").json()
+        if _csrf.get("csrfToken"):
+            self.client.headers["x-csrf-token"] = _csrf["csrfToken"]
         # 文件路径方式用的 keys 文件（与粘贴的公钥不同一把）。
         self._file_keys_path = os.path.join(self._tmp.name, "keys.pub")
         with open(self._file_keys_path, "w", encoding="utf-8") as f:
@@ -328,26 +336,54 @@ class CreateSshKeysTestCase(unittest.TestCase):
 
     def test_dd_payload_includes_pasted_key(self):
         """DD payload：内容公钥 + 文件里的 keys 合并去重后补回。"""
-        _files, _combined, keys = _dd_security_payload(
+        _files, _combined, keys, user_keys = _dd_security_payload(
             "#!/bin/bash\necho hi\n", self._file_keys_path,
             ssh_public_keys=[PASTED_KEY])
         self.assertIn(PASTED_KEY, keys)
         self.assertIn(FILE_KEY, keys)
+        self.assertIn(PASTED_KEY, user_keys)
+        self.assertIn(FILE_KEY, user_keys)
         # 同一把钥匙内容与文件重复时只留一条。
-        _files, _combined, keys2 = _dd_security_payload(
+        _files, _combined, keys2, user_keys2 = _dd_security_payload(
             None, self._file_keys_path,
             ssh_public_keys=[FILE_KEY, PASTED_KEY, PASTED_KEY])
         self.assertEqual(keys2.count(FILE_KEY), 1)
         self.assertEqual(keys2.count(PASTED_KEY), 1)
+        self.assertEqual(user_keys2.count(FILE_KEY), 1)
+        self.assertEqual(user_keys2.count(PASTED_KEY), 1)
 
     def test_dd_payload_no_keys_unchanged(self):
         """无内容、无文件：DD payload 不含用户公钥（原有流程不动）。"""
-        _files, _combined, keys = _dd_security_payload(
+        _files, _combined, keys, user_keys = _dd_security_payload(
             "#!/bin/bash\necho hi\n", None, ssh_public_keys=[])
         self.assertNotIn(PASTED_KEY, keys)
         self.assertNotIn(FILE_KEY, keys)
-        _files, _combined, keys = _dd_security_payload(None, None)
+        self.assertEqual(user_keys, [])
+        _files, _combined, keys, user_keys = _dd_security_payload(None, None)
         self.assertNotIn(PASTED_KEY, keys)
+        self.assertEqual(user_keys, [])
+
+    def test_dd_payload_user_keys_exclude_guard_key(self):
+        """P0-16 guard 公钥锁死漏洞：payload 返回的 user_keys 绝不含
+        guard 公钥；只有 guard 时 user_keys 为空，关密码的判断不会
+        被 guard 带偏。"""
+        guard = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
+                 "guardkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa guard")
+        with patch("web.tasks.get_guard_public_key",
+                    return_value=guard):
+            _files, _combined, keys, user_keys = _dd_security_payload(
+                None, self._file_keys_path,
+                ssh_public_keys=[PASTED_KEY])
+            self.assertIn(guard, keys)
+            self.assertIn(PASTED_KEY, keys)
+            self.assertIn(FILE_KEY, keys)
+            self.assertNotIn(guard, user_keys)
+            self.assertIn(PASTED_KEY, user_keys)
+            self.assertIn(FILE_KEY, user_keys)
+            _files, _combined, keys, user_keys = _dd_security_payload(
+                None, None)
+            self.assertEqual(keys, [guard])
+            self.assertEqual(user_keys, [])
 
 
 if __name__ == "__main__":
