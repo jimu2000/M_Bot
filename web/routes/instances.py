@@ -25,7 +25,8 @@
     用，引导卷会占用 200GB 免费额度，之后可在启动盘页面删除）。
   - POST /api/instances/{id}/rename：body {name}，更改实例显示名。
   - POST /api/instances/{id}/dd：一键 DD（body 必须含 confirm=true 且
-    confirm_name 等于实例当前显示名，另要求 10 分钟内重新认证过）；
+    confirm_name 等于实例当前显示名；2026-12-09 用户定：只留实例名
+    确认，不再另输登录密码重新认证）；
     实例原地重装为 Debian 13，OCID 与 IP 保留不变；默认值：密码登录
     保持开启、IPv6 关闭、加 guard 公钥、装安全加固；异步执行，返回
     task_id；受保护实例（.160 / .121）返回 403，已有进行中 DD / 换
@@ -862,13 +863,12 @@ def dd(instance_id: str,
        body: DdBody,
        profile: str = Query(default=None),
        region: str = Query(default=None),
-       username: str = Depends(get_current_user),
-       _reauth: str = Depends(require_recent_auth)):
-    """一键 DD：实例原地重装为 Debian 13（InstallNET），与终止同款确认。
+       username: str = Depends(get_current_user)):
+    """一键 DD：实例原地重装为 Debian 13（InstallNET），确认只留实例名。
 
-    必须 confirm=true 且 confirm_name 等于实例当前显示名（防误点），
-    另要求 10 分钟内重新认证过（require_recent_auth，与批量
-    终止 / 单台终止同款）。默认值：Debian 13、密码登录保持开启
+    必须 confirm=true 且 confirm_name 等于实例当前显示名（防误点）；
+    2026-12-09 用户定：不再要求 10 分钟内重新认证（require_recent_auth
+    已去掉，点“确认 DD”后直接执行）。默认值：Debian 13、密码登录保持开启
     （P0-16：一键默认不提供用户公钥，绝不能关）、IPv6 关闭、加 guard
     公钥、装安全加固；实例 OCID 与公网 IP 保持不变，只清系统盘。
     异步执行：建 dd 任务后立即返回 task_id，进度在任务页看，DD 完成
@@ -979,8 +979,9 @@ def change_ip(instance_id: str,
 
     2026-12-09 用户定：换 IP 免重新认证——换 IP 只是断网换地址、
     可再换回来，不像删机删盘不可逆；面板唯一管理员要顺手。
-    批量终止 / 一键 DD / 单台终止仍要求 10 分钟内重新认证过
-    （require_recent_auth，见 batch / dd / terminate）。
+    批量终止 / 单台终止仍要求 10 分钟内重新认证过
+    （require_recent_auth，见 batch / terminate）；一键 DD 自 2026-12-09 起
+    不再要求重新认证（只留实例名确认，见 dd）。
 
     复用 oci/network.py 的 change_public_ip：先建新保留 IP，旧 IP
     是保留 IP 时先解绑回池、绑上新 IP 成功后再删旧对象（绑失败可

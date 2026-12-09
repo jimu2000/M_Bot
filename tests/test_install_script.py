@@ -522,22 +522,26 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn("MBOT_PINNED_COMMIT", verify_fn)
         self.assertIn("GPG", self.text)
 
-    def test_pinned_tag_is_v2_43_9(self):
-        # M7：默认钉死 tag 为本次发布 v2.43.9（P0-1 挪锚，与 VERSION
+    def test_pinned_tag_is_v2_43_10(self):
+        # M7：默认钉死 tag 为本次发布 v2.43.10（P0-1 挪锚，与 VERSION
         # 一致，见 test_audit_20261130_supply_chain.py 的
         # test_pinned_tag_matches_version）。
         self.assertIn(
-            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.9}"', self.text)
+            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.10}"', self.text)
         self.assertNotIn("v2.26.3", self.text)
 
-    def test_pinned_commit_filled_v2_43_8(self):
-        # H-01（P0-1，v2.43.8 挪锚）：MBOT_PINNED_COMMIT 已填——
-        # v2.43.8 tag 已推送，`git ls-remote` 查得真实 commit
-        # fa7adb19fe78f26f290e5f625c28a26d6fbb58dc 填入三处
+    def test_pinned_commit_filled_v2_43_9(self):
+        # H-01（P0-1，v2.43.9 挪锚）：MBOT_PINNED_COMMIT 已填——
+        # v2.43.9 tag 已推送，`git ls-remote` 查得真实 commit
+        # 53ba3ab31b38b8851f96a779ea341f8f238f3fae 填入三处
         # （旧版 commit 绝不能填回来）。COMMIT 填好后
         # verify_pinned_head 同时校验 tag 与 commit，移动过的 tag 会被拦住。
         self.assertIn(
-            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-fa7adb19fe78f26f290e5f625c28a26d6fbb58dc}"',
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-53ba3ab31b38b8851f96a779ea341f8f238f3fae}"',
+            self.text)
+        self.assertNotIn(
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'
+            'fa7adb19fe78f26f290e5f625c28a26d6fbb58dc}"',
             self.text)
         self.assertNotIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'

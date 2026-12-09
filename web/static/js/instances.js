@@ -1865,11 +1865,9 @@
       }
       var rootPassword = document.getElementById("dd-root-password").value;
       try {
-        await MBot.withReauth(function () {
-          return MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(ddTarget.id) + "/dd", currentProfile, currentRegion), {
-            method: "POST",
-            body: { confirm: true, confirm_name: confirmName, root_password: rootPassword },
-          });
+        await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(ddTarget.id) + "/dd", currentProfile, currentRegion), {
+          method: "POST",
+          body: { confirm: true, confirm_name: confirmName, root_password: rootPassword },
         });
         MBot.toast(tr("instances.dd_submitted", "一键 DD 已提交，正在重装为 Debian 13，完成后双通道通知"), "success");
         MBot.closeModal("dd-modal");

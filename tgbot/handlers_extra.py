@@ -7720,13 +7720,15 @@ async def _dd_start_for_bot(update, context, idx, root_password=None,
 
 @require_allowed
 async def handle_dd_prompt(update, context):
-    """实例操作“一键DD”的确认提示（dispatch 项 "dd"）。
+    """实例操作“一键DD”的确认（dispatch 项 "dd"）。
 
-    由 handlers.py 的 "i:dd:<idx>" 回调转发。用户需回复完整实例名
-    （防误点），再弹二次确认，走 handle_confirm("dd")。默认值：
-    Debian 13、密码登录保持开启、IPv6 关闭、加 guard 公钥、装安全
-    加固；凭据库里没有 root 密码时，二次确认后会再让用户回复当前
-    root 密码（触发 SSH 与 DD 后新系统共用同一份）。
+    由 handlers.py 的 "i:dd:<idx>" 回调转发。机器人本来就知道当前是
+    哪个实例（详情页上下文），不再让用户打字输实例名：直接发一条确认
+    消息（实例名、原地重装为 Debian 13、清空系统盘不可恢复、OCID 与
+    公网 IP 不变、默认值），挂“确认 DD”按钮，点一下就启动，走
+    handle_confirm("dd")。默认值：Debian 13、密码登录保持开启、IPv6
+    关闭、加 guard 公钥、装安全加固；凭据库里没有 root 密码时，点确认
+    后会再让用户回复当前 root 密码（触发 SSH 与 DD 后新系统共用同一份）。
     """
     idx = context.user_data.get("pending_idx")
     inst = resolve_instance(context, idx)
@@ -7737,9 +7739,12 @@ async def handle_dd_prompt(update, context):
                 lang=lang_of(update, context)))
         return
     name = inst.get("display-name") or "?"
-    context.user_data["pending_input"] = {"kind": "dd", "idx": idx}
-    await _reply_prompt(update, context, bot_i18n.tr(
-        update, context, "dd.prompt", name=name))
+    await _reply(update, context, bot_i18n.tr(
+        update, context, "dd.prompt", name=name),
+        reply_markup=confirm_keyboard(
+            "dd", idx,
+            bot_i18n.tr(update, context, "dd.confirm_button"),
+            lang=lang_of(update, context)))
 
 
 @require_allowed
@@ -8284,19 +8289,6 @@ async def text_input_callback(update, context):
             reply_markup=confirm_keyboard(
                 "rename", idx,
                 bot_i18n.tr(update, context, "rename.confirm_button"),
-                lang=lang_of(update, context)))
-        return
-    if kind == "dd":
-        context.user_data.pop("pending_input", None)
-        if text != name:
-            await _reply(update, context, bot_i18n.tr(
-                update, context, "dd.mismatch"))
-            return
-        await _reply(update, context, bot_i18n.tr(
-            update, context, "dd.final_confirm", name=name),
-            reply_markup=confirm_keyboard(
-                "dd", idx,
-                bot_i18n.tr(update, context, "dd.confirm_button"),
                 lang=lang_of(update, context)))
         return
     if kind == "dd_password":

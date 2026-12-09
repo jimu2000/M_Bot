@@ -367,8 +367,8 @@ class TestM3NginxAutoUpdate(unittest.TestCase):
 
 class TestM5PinnedTagCommit(unittest.TestCase):
     """M5/H-01：钉死 tag/commit 三处一致；GPG 只 warn 不阻止（预期内，
-    待用户定）；TAG 为 v2.43.9，COMMIT 仍填 v2.43.8 tag 的真实 commit
-    （v2.43.9 tag 推送后用 `git ls-remote` 查得并填入三处）。"""
+    待用户定）；TAG 为 v2.43.10，COMMIT 仍填 v2.43.9 tag 的真实 commit
+    （v2.43.10 tag 推送后用 `git ls-remote` 查得并填入三处）。"""
 
     def _pins(self, text):
         tag = re.search(r'MBOT_PINNED_TAG="\$\{MBOT_PINNED_TAG:-([^}]+)\}"',
@@ -389,12 +389,12 @@ class TestM5PinnedTagCommit(unittest.TestCase):
             r'"MBOT_PINNED_COMMIT", "([^"]*)"',
             client_ops).group(1)
         self.assertEqual((install_tag, deploy_tag, py_tag),
-                         ("v2.43.9", "v2.43.9", "v2.43.9"))
-        # P0-1（v2.43.9）：COMMIT 仍填 v2.43.8 tag 的真实 commit，
+                         ("v2.43.10", "v2.43.10", "v2.43.10"))
+        # P0-1（v2.43.10）：COMMIT 仍填 v2.43.9 tag 的真实 commit，
         # 三处一致（旧版 commit 绝不能填回来，否则新 tag
         # 永远校验失败）。
         self.assertEqual((install_commit, deploy_commit, py_commit),
-                         ("fa7adb19fe78f26f290e5f625c28a26d6fbb58dc",) * 3)
+                         ("53ba3ab31b38b8851f96a779ea341f8f238f3fae",) * 3)
 
     def test_pinned_tag_matches_version(self):
         # P0-1：钉死 tag 必须等于 VERSION（发版时一起动；锚点漂移即
@@ -428,10 +428,10 @@ class TestM5PinnedTagCommit(unittest.TestCase):
 
 
 class TestH01PinnedCommit(unittest.TestCase):
-    """H-01：COMMIT 仍填 v2.43.8 tag 的真实 commit
-    fa7adb19fe78f26f290e5f625c28a26d6fbb58dc（v2.43.9 tag 推送后用
-    `git ls-remote` 查得新 commit 并填入三处）；
-    TAG 为 v2.43.9（与 VERSION 一致，见 TestM5 的
+    """H-01：COMMIT 已填 v2.43.9 tag 的真实 commit
+    53ba3ab31b38b8851f96a779ea341f8f238f3fae（v2.43.9 tag 推送后用
+    `git ls-remote` 查得并填入三处）；
+    TAG 为 v2.43.10（与 VERSION 一致，见 TestM5 的
     test_pinned_tag_matches_version）。默认校验 tag + commit（HEAD 必须
     等于 tag 的 commit，且等于 COMMIT），移动过的 tag 会被拦住
     （COMMIT 为空时放行移动 tag 的已知缺口已随填好而关闭）——下面的用例把“显式传 COMMIT
@@ -440,19 +440,19 @@ class TestH01PinnedCommit(unittest.TestCase):
 
     HEAD = "65a64c3c4f68398174e75f7ed637c04b5aa175ac"
 
-    def test_module_defaults_are_v2_43_9_tag_and_commit(self):
-        # 默认钉死 v2.43.9（与 install.sh / scripts/deploy.sh 同值）；
-        # COMMIT 仍填 v2.43.8 tag 的真实 commit（v2.43.9 tag 推送后填入）。
+    def test_module_defaults_are_v2_43_10_tag_and_commit(self):
+        # 默认钉死 v2.43.10（与 install.sh / scripts/deploy.sh 同值）；
+        # COMMIT 仍填 v2.43.9 tag 的真实 commit（v2.43.10 tag 推送后填入）。
         from tgbot.client_ops import PINNED_COMMIT, PINNED_TAG
-        self.assertEqual(PINNED_TAG, "v2.43.9")
+        self.assertEqual(PINNED_TAG, "v2.43.10")
         self.assertEqual(
-            PINNED_COMMIT, "fa7adb19fe78f26f290e5f625c28a26d6fbb58dc")
+            PINNED_COMMIT, "53ba3ab31b38b8851f96a779ea341f8f238f3fae")
 
     @patch("tgbot.client_ops._run")
     def test_verify_with_explicit_empty_commit_accepts_matching_tag(
             self, mock_run):
         # COMMIT 显式传空时只校验 tag：HEAD == tag 即通过。
-        # （默认 COMMIT 已填 v2.43.8 真实 commit；空值只测代码路径。）
+        # （默认 COMMIT 已填 v2.43.9 真实 commit；空值只测代码路径。）
         from tgbot.client_ops import verify_pinned_head
         mock_run.side_effect = [
             _completed(0, self.HEAD + "\n"),
@@ -546,21 +546,23 @@ class TestH01PinnedCommit(unittest.TestCase):
         self.assertFalse(any("pip" in cmd for cmd in commands))
         mock_restart.assert_not_called()
 
-    def test_tag_and_commit_moved_together_to_v2_43_9(self):
-        # TAG 与 COMMIT 必须配对：v2.43.9 挪锚时 TAG 升到 v2.43.9，
-        # COMMIT 仍填 v2.43.8 tag 的真实 commit（v2.43.9 tag 推送后用
+    def test_tag_and_commit_moved_together_to_v2_43_10(self):
+        # TAG 与 COMMIT 必须配对：v2.43.10 挪锚时 TAG 升到 v2.43.10，
+        # COMMIT 仍填 v2.43.9 tag 的真实 commit（v2.43.10 tag 推送后用
         # `git ls-remote` 查得并填入）。
         # 旧配对的 commit 不得残留（旧值填回来会让新 tag 永远校验失败）。
         for rel in ("install.sh", "scripts/deploy.sh"):
             text = _read(rel)
             self.assertIn(
-                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.9}"', text)
+                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.10}"', text)
             self.assertIn(
-                'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-fa7adb19fe78f26f290e5f625c28a26d6fbb58dc}"',
+                'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-53ba3ab31b38b8851f96a779ea341f8f238f3fae}"',
                 text)
         for rel in ("install.sh", "scripts/deploy.sh",
                     "tgbot/client_ops.py"):
             self.assertNotIn("138aac6ed13d12317642f0ddd2470b83dd4a2a6b",
+                             _read(rel))
+            self.assertNotIn("fa7adb19fe78f26f290e5f625c28a26d6fbb58dc",
                              _read(rel))
             self.assertNotIn("65a64c3c4f68398174e75f7ed637c04b5aa175ac",
                              _read(rel))

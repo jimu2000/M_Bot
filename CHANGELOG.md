@@ -7,6 +7,15 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [2.43.10] - 2026-12-09
+
+本版是修订版（修订号 +1）：一键 DD 双端简化（网页端去重新认证、机器人端一次点按启动）。本次推 GitHub 主分支、打 tag v2.43.10 并部署到 .160。
+
+- **一键 DD 双端简化**：用户在 iPhone 上实测 v2.43.9 反馈一键 DD 确认太繁琐：网页要点“确认 DD”后又弹“重新认证”再输一遍登录密码；机器人要回复完整实例名再二次确认。本版只留最少的一道确认：网页端 `POST /api/instances/{id}/dd` 去掉 `require_recent_auth`，前端 DD 表单提交去掉 `MBot.withReauth` 包裹，实例名校验通过后直接调接口——只留“完整输入实例名确认”；机器人端 `handle_dd_prompt` 不再等打字输入，点详情“一键DD”直接发确认消息挂“确认 DD”按钮，点一下就启动，`dd.mismatch`、`dd.final_confirm` 两个 i18n 键已删（全树 0 残留），text_input 里 `kind == "dd"` 分支整个删掉。凭据库无密码时仍先问当前 root 密码（DD 触发与新系统共用同一份密码，功能必需，不是确认步骤）。其余一处没动：换 IP、批量终止、单台终止的重新认证仍在；实例名不符仍 400、受保护实例仍 403、已有进行中 DD/换 IP 任务仍 409、P0-16、超时、默认值、双通道通知全不动。
+- **升版到 v2.43.10**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处（install.sh / scripts/deploy.sh / tgbot/client_ops.py）同步改到 v2.43.10；MBOT_PINNED_COMMIT 仍填 v2.43.9 tag 的 commit（v2.43.10 tag 推送后填入）；版本断言同步改对。
+- **测试**：定向 `tests.test_instance_dd` + `tests.test_change_ip_reauth_v2437` 55 项全过（新增 `test_dd_no_reauth_needed`：只登录、不重新认证，DD 必须 200 建任务；机器人新流程断言确认消息含实例名/警告/默认值、挂 `c:dd:0` 按钮、不设 pending_input）；全量 5307 项，3 失败、0 错误、3 跳过——3 个失败全是已知基线（脱敏 test_repo_tree_passes ×2，命中 1222 处与基线一致；test_no_real_secrets_in_rendered_html），0 新增失败；JS 过 `node --check`，Python 过 `compileall`。脱敏：1222 处 = 基线，0 新增。
+- **部署到 .160 与真机验证**：本次推 GitHub 主分支、打 tag v2.43.10 并部署到 .160；部署后仍需真机验证 iPhone 上网页点确认 DD 不再弹重新认证、机器人点一下就启动。
+
 ## [2.43.9] - 2026-12-09
 
 本版是修订版（修订号 +1）：换 IP 弹框 CSS 修复（手机上确认按钮够得着）+ 撞中目标段时双通道通知（TG + Bark）+ 一键 DD（取代“重置镜像”，原地重装为 Debian 13）+ “重置镜像”删除。本次推 GitHub 主分支、打 tag v2.43.9 并部署到 .160。

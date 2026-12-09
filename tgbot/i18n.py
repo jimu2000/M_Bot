@@ -1071,33 +1071,18 @@ STRINGS = {
     "dd.prompt": {"zh": "⚠️ 一键 DD 将把实例「{name}」原地重装为 Debian 13："
                         "系统盘数据全部清空，不可恢复；实例 OCID 与公网 IP "
                         "保留不变。默认值：密码登录保持开启、IPv6 关闭、"
-                        "加 guard 公钥、装安全加固。\n\n"
-                        "请回复这条消息，完整输入实例名「{name}」确认 DD：",
+                        "加 guard 公钥、装安全加固。DD 约需 ARM 10 分钟 / "
+                        "AMD 20 分钟，完成后双通道通知。\n\n"
+                        "确认无误请点“确认 DD”开始：",
                   "en": "⚠️ One-click DD will reinstall instance “{name}” "
                         "in place to Debian 13: all data on the boot volume "
                         "will be wiped and cannot be recovered; the instance "
                         "OCID and public IP stay the same. Defaults: password "
                         "login stays on, IPv6 off, guard public key added, "
-                        "security hardening installed.\n\n"
-                        "Please reply to this message with the full instance "
-                        "name “{name}” to confirm the DD:"},
-    "dd.mismatch": {"zh": "输入的实例名与实际不符，一键 DD 已取消。\n"
-                          "请重新点“一键DD”再试。",
-                    "en": "The name you entered doesn't match; "
-                          "one-click DD cancelled.\n"
-                          "Please tap “One-click DD” and try again."},
-    "dd.final_confirm": {"zh": "⚠️ 最后确认：一键 DD 实例「{name}」？\n"
-                               "系统盘数据将全部清空，不可恢复；"
-                               "实例 OCID 与 IP 地址保留不变；"
-                               "DD 约需 ARM 10 分钟 / AMD 20 分钟，"
-                               "完成后双通道通知。",
-                         "en": "⚠️ Final confirmation: one-click DD "
-                               "instance “{name}”?\n"
-                               "All data on the boot volume will be wiped "
-                               "and cannot be recovered; the instance OCID "
-                               "and IP address stay the same; DD takes about "
-                               "10 min (ARM) / 20 min (AMD), and you will be "
-                               "notified on both channels when done."},
+                        "security hardening installed. DD takes about "
+                        "10 min (ARM) / 20 min (AMD), and you will be "
+                        "notified on both channels when done.\n\n"
+                        "Tap “Confirm DD” to start:"},
     "dd.confirm_button": {"zh": "⚡ 确认 DD",
                           "en": "⚡ Confirm DD"},
     "dd.started": {"zh": "✅ 实例「{name}」一键 DD 已开始（任务 {task_id}），"

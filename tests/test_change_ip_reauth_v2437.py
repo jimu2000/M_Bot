@@ -16,7 +16,8 @@
   - 前端断言：app.js 导出 reauthenticate/withReauth、含
     /api/auth/reauth 与 noRedirect、含 reauth_required 判断；
     i18n.js 新键中英齐全、change_ip_retries_invalid 为 1–200；
-    instances.js 校验为 200 且四个敏感入口包了 withReauth；
+    instances.js 校验为 200；批量 / 终止 / 换 IP 三个敏感入口仍包
+    withReauth，一键 DD 自 2026-12-09 起不再包（只留实例名确认）；
     instances.html max="200"。
 
 测试密码与 token 全是临时值，不碰真实配置；FakeCli 与假 OCID
@@ -132,7 +133,7 @@ class TestChangeIpNoReauth(ChangeIpReauthTestCase):
 
     def test_change_ip_route_has_no_reauth_dependency(self):
         """change_ip 路由源码里不再挂 require_recent_auth；
-        终止 / 重装 / 批量三处仍挂着（防顺手拆错）。"""
+        终止 / 批量两处仍挂着（防顺手拆错）。"""
         src = _read("web/routes/instances.py")
 
         def _route_block(pattern):
@@ -145,9 +146,22 @@ class TestChangeIpNoReauth(ChangeIpReauthTestCase):
         self.assertNotIn("Depends(require_recent_auth)", change_ip)
         for pattern in (
                 '@router.post("/api/instances/batch")',
-                '@router.post("/api/instances/{instance_id}/dd")',
                 '@router.post("/api/instances/{instance_id}/terminate")'):
             self.assertIn("require_recent_auth", _route_block(pattern))
+
+    def test_dd_route_has_no_reauth_dependency(self):
+        """一键 DD 路由源码里不再挂 require_recent_auth（2026-12-09 用户定：
+        只留实例名确认，不再另输登录密码）；终止 / 批量仍挂着。"""
+        src = _read("web/routes/instances.py")
+
+        def _route_block(pattern):
+            start = src.index(pattern)
+            end = src.index("@router.", start + 1)
+            return src[start:end]
+
+        dd = _route_block(
+            '@router.post("/api/instances/{instance_id}/dd")')
+        self.assertNotIn("Depends(require_recent_auth)", dd)
 
 
 class TestReauthCode(ChangeIpReauthTestCase):
@@ -249,9 +263,10 @@ class TestFrontendReauth(unittest.TestCase):
 
     def test_instances_js_wraps_sensitive_entries(self):
         src = _read("web/static/js/instances.js")
-        # 四个敏感入口都包了 withReauth。
+        # 三个敏感入口（批量、终止、换 IP）仍包 withReauth；一键 DD
+        # 自 2026-12-09 起不再包（只留实例名确认）。
         self.assertGreaterEqual(
-            src.count("MBot.withReauth(function () {"), 4)
+            src.count("MBot.withReauth(function () {"), 3)
         for url in ("/change-ip", "/terminate", "/dd",
                     "/api/instances/batch"):
             self.assertIn(url, src)

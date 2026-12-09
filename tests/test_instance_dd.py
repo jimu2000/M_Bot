@@ -13,9 +13,11 @@
   - dd_done 后存凭据、防火墙清旧端口、notify_dd_done、任务仍 running；
     init_done 后任务 done；触发失败后任务 failed + notify_dual；
   - 路由：confirm 缺失 / 名不符 400、保护 403、并发 409、成功 200 带 task_id；
+    不带重新认证也能调通（2026-12-09 用户定：只留实例名确认）；
     已删的 /reinstall 路由返回 404；
   - 触发端口：默认 22、传参走指定端口；
-  - 机器人：prompt 设 pending、名不符、二次确认、确认后启动、无密码时补问、
+  - 机器人：点一键DD 直接发确认消息挂“确认 DD”按钮（不再打字输实例名，
+    不再二次确认）、点确认后启动、无密码时补问、有密码时不问、
     保护 / 409 回复；键盘含“一键DD”且无“重装系统”；
   - 前端：模板含 #dd-modal 与字段、instances.js 含 dd 接线（一键 DD 在原来
     “重置镜像”的位置）、i18n 键齐全；重装标记（弹窗/按钮/i18n 键）已清零。
@@ -316,9 +318,8 @@ class DdApiTestCase(unittest.TestCase):
         self.client = TestClient(self.app)
         self.client.headers.update({"Origin": "http://testserver"})
         self._login()
-        # 一键 DD 是敏感操作，须 10 分钟内重新认证过。
-        self.client.post("/api/auth/reauth",
-                         json={"password": "test-admin-pass"})
+        # 2026-12-09 用户定：一键 DD 只留实例名确认，不再要求
+        # 10 分钟内重新认证——这里只登录、不调 /api/auth/reauth。
 
     def tearDown(self):
         self._data_dir_patcher.stop()
@@ -362,6 +363,20 @@ class TestDdApi(DdApiTestCase):
         self.assertEqual(kwargs["name"], "instance-a1")
         self.assertEqual(kwargs["public_ip"], FAKE_IP)
         self.assertEqual(kwargs["lifecycle_state"], "RUNNING")
+
+    @patch("web.routes.instances.start_instance_dd", return_value="task-1")
+    @patch("web.routes.instances.get_instance")
+    @patch("web.routes.instances.get_public_ip", return_value=FAKE_IP)
+    def test_dd_no_reauth_needed(self, mock_ip, mock_get, mock_start):
+        # 2026-12-09 用户定：一键 DD 只留实例名确认，不再要求重新认证。
+        # setUp 只登录、不调 /api/auth/reauth，这里直接调 DD 必须 200 建任务。
+        mock_get.return_value = self.FAKE_A1_DETAIL
+        r = self.client.post(f"/api/instances/{FAKE_INSTANCE}/dd",
+                             json=self._dd_body())
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["ok"])
+        self.assertEqual(r.json()["task_id"], "task-1")
+        mock_start.assert_called_once()
 
     @patch("web.routes.instances.start_instance_dd", return_value="task-1")
     @patch("web.routes.instances.get_instance")
@@ -577,16 +592,23 @@ class BotDdTestCase(unittest.IsolatedAsyncioTestCase):
         context.user_data["instances"] = [BOT_FAKE_INSTANCE]
         return context
 
-    async def test_handle_dd_prompt_sets_pending_input(self):
+    async def test_handle_dd_prompt_sends_confirm_with_button(self):
+        # 2026-12-09 用户定：机器人不再让打字输实例名——点一键DD 直接发
+        # 确认消息（实例名、警告、默认值）挂“确认 DD”按钮，点一下就启动。
         update = make_update(callback_data="i:dd:0")
         context = self._instances_context()
         context.user_data["pending_idx"] = "0"
         await he.handle_dd_prompt(update, context)
-        self.assertEqual(context.user_data["pending_input"],
-                         {"kind": "dd", "idx": "0"})
+        self.assertNotIn("pending_input", context.user_data)
         text = reply_text_of(update)
         self.assertIn("test-a1", text)
         self.assertIn("Debian 13", text)
+        self.assertIn("不可恢复", text)
+        self.assertIn("公网 IP", text)
+        markup = reply_markup_of(update)
+        callbacks = [b.callback_data for row in markup.inline_keyboard
+                     for b in row]
+        self.assertIn("c:dd:0", callbacks)
 
     async def test_handle_dd_prompt_no_instance(self):
         update = make_update(callback_data="i:dd:0")
@@ -595,26 +617,6 @@ class BotDdTestCase(unittest.IsolatedAsyncioTestCase):
         await he.handle_dd_prompt(update, context)
         self.assertIn("请先在实例列表里选一台实例",
                       reply_text_of(update))
-
-    async def test_text_input_dd_match_shows_final_confirm(self):
-        update = make_update(text="test-a1")
-        context = self._instances_context()
-        context.user_data["pending_input"] = {"kind": "dd", "idx": "0"}
-        await he.text_input_callback(update, context)
-        self.assertIn("最后确认", reply_text_of(update))
-        markup = reply_markup_of(update)
-        callbacks = [b.callback_data for row in markup.inline_keyboard
-                     for b in row]
-        self.assertIn("c:dd:0", callbacks)
-
-    async def test_text_input_dd_mismatch_cancels(self):
-        update = make_update(text="wrong-name")
-        context = self._instances_context()
-        context.user_data["pending_input"] = {"kind": "dd", "idx": "0"}
-        await he.text_input_callback(update, context)
-        self.assertIn("不符", reply_text_of(update))
-        self.assertIn("已取消", reply_text_of(update))
-        self.assertNotIn("pending_input", context.user_data)
 
     async def test_confirm_dd_starts(self):
         update = make_update(callback_data="c:dd:0")
@@ -728,7 +730,12 @@ class TestFrontendMarkers(unittest.TestCase):
         self.assertIn('data-act="dd"', js)
         self.assertIn("/dd", js)
         self.assertIn('getElementById("dd-form")', js)
-        self.assertIn("MBot.withReauth", js)
+        # 2026-12-09 用户定：一键 DD 提交不再包 withReauth（只留实例名
+        # 确认）；批量 / 终止 / 换 IP 仍包（见 test_change_ip_reauth_v2437）。
+        dd_submit = js[js.index('getElementById("dd-form")'):
+                       js.index('getElementById("btn-copy-console")')]
+        self.assertNotIn("withReauth", dd_submit)
+        self.assertIn("await MBot.api(MBot.withProfile(", dd_submit)
         # 一键 DD 在原来“重置镜像”的位置（修复按钮之后、IP 管理之前），
         # 重装按钮 / 分支 / 提交处理已清零。
         self.assertLess(js.index('data-act="repair"'),
@@ -756,8 +763,8 @@ class TestFrontendMarkers(unittest.TestCase):
 
     def test_bot_i18n_dd_keys_no_reinstall(self):
         i18n = self._read("tgbot/i18n.py")
-        for key in ('"dd.pick_first"', '"dd.prompt"', '"dd.mismatch"',
-                    '"dd.final_confirm"', '"dd.confirm_button"',
+        for key in ('"dd.pick_first"', '"dd.prompt"',
+                    '"dd.confirm_button"',
                     '"dd.started"', '"dd.protected"', '"dd.busy"',
                     '"dd.need_password"', '"instances.action_dd"'):
             self.assertIn(key, i18n)
