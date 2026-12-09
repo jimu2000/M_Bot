@@ -7,6 +7,18 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [2.43.8] - 2026-12-09
+
+本版是修订版（修订号 +1）：换 IP 停止能力（网页与机器人双端可停、停下保留当前 IP）+ MBOT_PINNED_COMMIT 与 9 张 PNG 随本次推送上主分支 + 升版。本次只推 GitHub 主分支并打 tag v2.43.8，不部署到 .160（部署待用户定）。
+
+- **换 IP 停止能力（网页与机器人双端）**：以前网页换 IP 同步执行，弹框无进度、无停止按钮；`change_public_ip()` 重试循环不检查停止标志；任务页取消只改记录状态，属于假取消；机器人换 IP 同步执行、不建任务记录、不能停。本版补齐两端：后端 `oci/network.py` 的 `change_public_ip()` 新增 `stop_event` 参数，每轮开头检查停止信号，停下时返回当前绑定 IP（不回滚、不中断本轮 OCI 写操作），响应带 `stopped: True, cancelled: True`，正常返回补 `stopped: False, cancelled: False`；`web/routes/instances.py` 同一实例并发换 IP 返回 409，建任务后取 `TASKS.stop_event(task_id)` 传入并起 `task_store.start_cancel_watcher`（跨进程取消监听，与抢机同一机制），停止时任务置 `cancelled`、接口返回 HTTP 200 带 `stopped`/`cancelled`，三个异常分支已 `cancelled` 的不覆盖成 `failed`。机器人端 `tgbot/handlers_extra.py` 注册与网页同格式 `change-ip` 任务、取 `stop_event`、起 watcher、透传；换 IP 开始后发进行中消息挂「⛔ 停止更换」按钮（复用 `t:cancel:<task_id>`）；停止/完成都原地编辑该消息（编辑失败回退发新消息）；`task_cancel_callback` 有进行中消息时不另发“已取消”，换 IP 任务已结束时回 `changeip.not_running`。`tgbot/i18n.py` 新增 `changeip.in_progress` / `in_progress_single` / `stop` / `stopped` / `not_running`（中英双语）。
+- **换 IP 停止前端**：`web/static/js/i18n.js` 新增 7 键（含 `change_ip_close_note`“关掉弹框不会停止换 IP，可在实例卡片或任务页停止。”）；`web/templates/instances.html` 弹框加状态行（真转圈 `.spinner`，`web/static/css/base.css` 新增 `@keyframes spin`，替代静态 ⏳）+ 关闭说明小字 + 停止按钮；`web/static/js/instances.js`：卡片运行徽章 + 停止按钮、1.5 秒轮询、只在任务真正变 `cancelled` 后 toast「已停止更换」（调完取消接口不提前报）、定位窗口期内停止按钮提示“正在定位任务”、确认处理按 v2.43.7 的 `MBot.withReauth(...)` 包裹版重写。停止只在重试轮次之间生效，不中断单轮解绑/绑定；停下后保留当前 IP、不回滚；任务标 `cancelled` 而非失败；日志与返回写明当前 IP 和尝试次数；重复停止安全返回无正在进行的换 IP；网页与机器人可互停。
+- **MBOT_PINNED_COMMIT 随本次推送上主分支**：v2.43.7 tag 推送后用 `git ls-remote` 查得真实 commit e420ed83760b4181394fb8d82e707a64e512955f 填入 staging 三处（install.sh / scripts/deploy.sh / tgbot/client_ops.py），本次随 v2.43.8 一起推上主分支。
+- **9 张 PNG 随本次推送上主分支**：`web/static/favicon.png` + `docs/screenshots/` 下 8 张截图（instances / overview / tasks / terminal 各中英），主分支上 README 引用的截图是旧版/缺失，本次一起补齐。
+- **升版到 v2.43.8**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处（install.sh / scripts/deploy.sh / tgbot/client_ops.py）同步改到 v2.43.8；MBOT_PINNED_COMMIT 仍填 v2.43.7 tag 的 commit（v2.43.8 tag 推送后填入）；版本断言同步改对。
+- **测试**：新增 9 项（`tests/test_change_ip_prefix.py` 2 项：已置位停止时零 OCI 写调用、当前 IP 保持旧 IP；第二轮开头停止时保留已换上的新 IP、不回滚；`tests/test_web_instance_ops.py` 3 项：停止保持当前 IP + 任务 `cancelled`、并发 409、已取消任务不被标 `failed`；`tests/test_bot_change_ip_prefix.py` 4 项：停止结果标 `cancelled` + 原地编辑、取消回调 3 项）。定向四组（test_network、test_change_ip_prefix、test_web_instance_ops、test_bot_change_ip_prefix）161 项全过；全量 5273 项，3 失败、0 错误——3 个失败全是已知基线（脱敏 test_repo_tree_passes ×2，命中 1222 处与基线一致；test_no_real_secrets_in_rendered_html），0 新增失败；JS 过 `node --check`，Python 过 `compileall`。脱敏：1222 处 = 基线，0 新增。修好过程中的两处：① 全量第一次跑完 5 失败，除 3 基线外机器人 `test_confirm_changeip` 与 `test_handle_confirm_deletes_confirmation_message` 断言结果在 `_reply` 文本里——改后结果走原地编辑，已修（`make_context` 加 `context.bot.edit_message_text = AsyncMock()`，两测试改断言编辑调用）；② 第二次全量 5 失败，两项 DD 测试抖动，根因是任务先标 `done`、再在 `_notify_grab_success` 里起 DD，而 DD 前的防火墙同步含一次真实 OCI 查询（约 2 秒，随网络波动），超出测试原 2 秒轮询窗口，两测试改用 10 秒轮询“已起 DD 初始化任务”的写法（只改测试，未动产品代码），第三次全量回到 3 基线。
+- **未部署、未真机验证**：本次只推 GitHub，不部署到 .160；部署后仍需真机验证网页弹框/卡片/任务页停止、机器人停止按钮、撞段中途停止、网页发起机器人停止与机器人发起网页停止的双端互通、重复停止安全性。
+
 ## [2.43.7] - 2026-12-09
 
 本版是修订版（修订号 +1）：换 IP 免重新认证（用户定）+ 重新认证弹框补齐 + “最多换几次”上限 50→200。只改 staging 树，不推 GitHub。

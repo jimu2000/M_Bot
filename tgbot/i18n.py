@@ -946,6 +946,20 @@ STRINGS = {
                           "en": "⏳ Changing IP (hunting a prefix, up to "
                                 "{retries} tries; each change briefly "
                                 "disconnects)…"},
+    "changeip.in_progress": {"zh": "🔁 正在更换 {name} 的公网 IP…"
+                                   "（目标 {prefix}，最多 {retries} 次）",
+                             "en": "🔁 Changing public IP for {name}… "
+                                   "(target {prefix}, up to {retries} tries)"},
+    "changeip.in_progress_single": {"zh": "🔁 正在更换 {name} 的公网 IP…",
+                                    "en": "🔁 Changing public IP for {name}…"},
+    "changeip.stop": {"zh": "⛔ 停止更换",
+                      "en": "⛔ Stop Changing IP"},
+    "changeip.stopped": {"zh": "已停止更换，当前 IP 是 {ip}"
+                               "（已尝试 {count} 次）。",
+                         "en": "IP change stopped. Current IP is {ip} "
+                               "(tried {count} times)."},
+    "changeip.not_running": {"zh": "没有正在进行的换 IP，无需停止。",
+                             "en": "No IP change in progress."},
     "changeip.segments_hint": {"zh": "📍 本区域（{region}）的 Oracle 公网段，"
                                      "可直接点选当撞段目标（只列前 10 个，"
                                      "其余请手动输入）：",

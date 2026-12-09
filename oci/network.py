@@ -997,7 +997,7 @@ def _delete_public_ip_best_effort(cli, public_ip_id):
 def change_public_ip(cli, compartment_id, instance_id,
                      display_name=DEFAULT_CHANGED_IP_NAME,
                      prefix=None, max_retries=10,
-                     on_old_ip_record=None):
+                     on_old_ip_record=None, stop_event=None):
     """换 IP 的完整流程（“换 IP”功能），可选按目标网段重试撞段。
 
     先建后删（P0-8）：每轮先建新保留 IP 并绑成功，再删旧 IP 对象；
@@ -1031,10 +1031,16 @@ def change_public_ip(cli, compartment_id, instance_id,
       on_old_ip_record：可选回调，每轮删旧 IP 前调一次，参数是
         {"instance_id", "public_ip_id", "ip_address", "lifetime"}；
         调用方在里面把旧 IP 写进持久任务记录。
+      stop_event：可选协作式停止信号（threading.Event）；只在两轮
+        换 IP 之间检查。信号置位后不中断本轮已开始的 OCI 写操作，
+        也不回滚当前已绑 IP；停下时返回带 stopped/cancelled 的结果。
 
     返回 dict：{"new_ip", "attempts", "matched", "tried_ips",
     "old_ip", "old_ip_id", "old_ip_released",
-    "old_ip_released_note"}。
+    "old_ip_released_note", "stopped", "cancelled"}。
+    停下时 stopped 与 cancelled 均为 True，new_ip 为停止时的当前
+    绑定 IP，matched 为 False，attempts 为已完成轮次；正常结束时
+    两者均为 False。
     prefix 为空时只换一次（attempts=1，matched=True，保持旧行为）。
     撞段耗尽 max_retries 仍未命中时不抛错：返回最后一次的新 IP，
     matched=False，attempts=max_retries；old_ip_released 只在原始
@@ -1089,7 +1095,23 @@ def change_public_ip(cli, compartment_id, instance_id,
     new_ip_address = None
     matched = False
     attempts = 0
+
+    def _stop_requested():
+        return stop_event is not None and stop_event.is_set()
+
     for _ in range(max_retries):
+        if _stop_requested():
+            # 只在轮次之间停：本轮还没开始，当前绑定 IP 保持不动。
+            current = (original_old if attempts == 0 else
+                       _find_bound_public_ip(cli, compartment_id,
+                                             private_ip_id, ad))
+            current_ip = (current or {}).get("ip-address")
+            return {"new_ip": current_ip, "attempts": attempts,
+                    "matched": False, "tried_ips": tried_ips,
+                    "old_ip": original_old_ip, "old_ip_id": original_old_id,
+                    "old_ip_released": old_ip_released,
+                    "old_ip_released_note": old_ip_released_note,
+                    "stopped": True, "cancelled": True}
         bound = (original_old if attempts == 0 else
                  _find_bound_public_ip(cli, compartment_id,
                                        private_ip_id, ad))
@@ -1211,4 +1233,5 @@ def change_public_ip(cli, compartment_id, instance_id,
             "matched": matched, "tried_ips": tried_ips,
             "old_ip": original_old_ip, "old_ip_id": original_old_id,
             "old_ip_released": old_ip_released,
-            "old_ip_released_note": old_ip_released_note}
+            "old_ip_released_note": old_ip_released_note,
+            "stopped": False, "cancelled": False}

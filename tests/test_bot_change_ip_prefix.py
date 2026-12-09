@@ -67,6 +67,7 @@ def make_context():
     context.bot = MagicMock()
     context.bot.send_message = AsyncMock()
     context.bot.delete_message = AsyncMock()
+    context.bot.edit_message_text = AsyncMock()
     return context
 
 
@@ -179,6 +180,15 @@ class ChangeipTestCase(unittest.IsolatedAsyncioTestCase):
         self._run_patch = patch.object(he, "run_sync", self.run_sync_mock)
         self._run_patch.start()
         self.addCleanup(self._run_patch.stop)
+
+        self.tasks = MagicMock()
+        self.tasks.register.return_value = "bot-change-ip-1"
+        self.tasks.stop_event.return_value = MagicMock()
+        self.tasks.tasks_file = None
+        self.tasks.get.return_value = None
+        self._tasks_patch = patch.object(he, "TASKS", self.tasks)
+        self._tasks_patch.start()
+        self.addCleanup(self._tasks_patch.stop)
 
     async def _fake_run_sync(self, func, *args, **kwargs):
         name = getattr(func, "__name__", "")
@@ -499,11 +509,25 @@ class TestChangeipConfirm(ChangeipTestCase):
         _args, kwargs = self._change_call()
         self.assertEqual(kwargs.get("prefix"), "129.150.48.0/24")
         self.assertEqual(kwargs.get("max_retries"), 5)
+        self.assertIn("stop_event", kwargs)
+        self.tasks.register.assert_called_once_with(
+            "change-ip", detail=f"实例 {FAKE_INSTANCE['id']} 换公网 IP",
+            label=f"换 IP · {FAKE_INSTANCE['id']}")
         texts = _all_texts(self.reply_mock)
-        self.assertTrue(any("正在换 IP（撞段，最多 5 次" in t for t in texts))
-        self.assertIn("已撞中目标段", texts[-1])
-        self.assertIn("129.150.48.77", texts[-1])
-        self.assertIn("3", texts[-1])
+        self.assertTrue(any("正在更换" in t and "最多 5 次" in t
+                            for t in texts))
+        # 进行中消息挂「⛔ 停止更换」按钮（复用任务取消回调）。
+        markup = _last_markup(self.reply_mock)
+        self.assertEqual(_callback_data_list(markup),
+                         ["t:cancel:bot-change-ip-1"])
+        self.assertTrue(any("停止更换" in t for t in _button_texts(markup)))
+        # 结果原地编辑进行中消息，不新发一条。
+        edit = self.context.bot.edit_message_text
+        edit.assert_awaited_once()
+        _e_args, e_kwargs = edit.await_args
+        self.assertIn("已撞中目标段", e_kwargs["text"])
+        self.assertIn("129.150.48.77", e_kwargs["text"])
+        self.assertIsNone(e_kwargs["reply_markup"])
         self.assertNotIn("pending_changeip", self.context.user_data)
 
     async def test_prefix_miss(self):
@@ -513,9 +537,33 @@ class TestChangeipConfirm(ChangeipTestCase):
                               "matched": False}
         await self._confirm()
         texts = _all_texts(self.reply_mock)
-        self.assertIn("仍未撞中", texts[-1])
-        self.assertIn("129.150.48.0/24", texts[-1])
-        self.assertIn("140.238.9.9", texts[-1])
+        self.assertTrue(any("正在更换" in t for t in texts))
+        edit = self.context.bot.edit_message_text
+        edit.assert_awaited_once()
+        _e_args, e_kwargs = edit.await_args
+        self.assertIn("仍未撞中", e_kwargs["text"])
+        self.assertIn("129.150.48.0/24", e_kwargs["text"])
+        self.assertIn("140.238.9.9", e_kwargs["text"])
+        self.assertNotIn("pending_changeip", self.context.user_data)
+
+    async def test_stopped_result_marks_cancelled(self):
+        self.context.user_data["pending_changeip"] = {
+            "idx": "0", "prefix": "203.0.113.0/24", "max_retries": 5}
+        self.change_result = {"new_ip": "1.2.3.4", "attempts": 2,
+                              "matched": False, "stopped": True,
+                              "cancelled": True}
+        await self._confirm()
+        self.tasks.update.assert_any_call(
+            "bot-change-ip-1", status="cancelled",
+            detail="换 IP 已在轮次之间停止，当前 IP 保留。")
+        # 停止结果原地编辑进行中消息（带当前 IP 与已尝试次数），
+        # 不新发一条“已停止”消息。
+        edit = self.context.bot.edit_message_text
+        edit.assert_awaited_once()
+        _e_args, e_kwargs = edit.await_args
+        self.assertIn("已停止更换", e_kwargs["text"])
+        self.assertIn("1.2.3.4", e_kwargs["text"])
+        self.assertIn("2", e_kwargs["text"])
         self.assertNotIn("pending_changeip", self.context.user_data)
 
     async def test_single_change_unchanged(self):
@@ -529,8 +577,12 @@ class TestChangeipConfirm(ChangeipTestCase):
         self.assertEqual(kwargs.get("max_retries"), 10)
         texts = _all_texts(self.reply_mock)
         self.assertEqual(len(texts), 1)
-        self.assertIn("已换 IP", texts[0])
-        self.assertIn("8.8.8.8", texts[0])
+        self.assertIn("正在更换", texts[0])
+        edit = self.context.bot.edit_message_text
+        edit.assert_awaited_once()
+        _e_args, e_kwargs = edit.await_args
+        self.assertIn("已换 IP", e_kwargs["text"])
+        self.assertIn("8.8.8.8", e_kwargs["text"])
         self.assertNotIn("pending_changeip", self.context.user_data)
 
     async def test_string_result_compat(self):
@@ -538,8 +590,11 @@ class TestChangeipConfirm(ChangeipTestCase):
         self.context.user_data.pop("pending_changeip", None)
         self.change_result = "9.9.9.9"
         await self._confirm()
-        self.assertIn("9.9.9.9", _last_text(self.reply_mock))
-        self.assertIn("已换 IP", _last_text(self.reply_mock))
+        edit = self.context.bot.edit_message_text
+        edit.assert_awaited_once()
+        _e_args, e_kwargs = edit.await_args
+        self.assertIn("9.9.9.9", e_kwargs["text"])
+        self.assertIn("已换 IP", e_kwargs["text"])
 
     async def test_failure_clears_pending(self):
         self.context.user_data["pending_changeip"] = {
@@ -548,6 +603,40 @@ class TestChangeipConfirm(ChangeipTestCase):
         await self._confirm()
         self.assertNotIn("pending_changeip", self.context.user_data)
         self.assertTrue(self.reply_mock.await_count >= 1)
+
+    async def test_cancel_callback_skips_reply_for_tracked_progress(self):
+        # 点「⛔ 停止更换」：任务取消成功且本聊天有进行中消息时，
+        # 不再另发一条“已取消”；换 IP 流程会在停下后原地编辑那条消息。
+        self.tasks.get.return_value = {
+            "kind": "change-ip", "label": "换 IP · x"}
+        self.tasks.cancel.return_value = True
+        self.context.user_data["changeip_progress"] = {
+            "task_id": "bot-change-ip-1", "chat_id": 1, "message_id": 7}
+        await he.task_cancel_callback(
+            make_update(callback_data="t:cancel:bot-change-ip-1"),
+            self.context)
+        self.tasks.cancel.assert_called_once_with("bot-change-ip-1")
+        self.reply_mock.assert_not_awaited()
+
+    async def test_cancel_callback_replies_without_progress(self):
+        # 没有进行中消息可编辑时（网页发起的换 IP），照常发一条确认。
+        self.tasks.get.return_value = {
+            "kind": "change-ip", "label": "换 IP · x"}
+        self.tasks.cancel.return_value = True
+        await he.task_cancel_callback(
+            make_update(callback_data="t:cancel:bot-change-ip-1"),
+            self.context)
+        self.assertIn("已取消", _last_text(self.reply_mock))
+
+    async def test_cancel_callback_not_running_for_changeip(self):
+        # 换 IP 任务已结束时再点停止：回“没有正在进行的换 IP”。
+        self.tasks.get.return_value = {
+            "kind": "change-ip", "label": "换 IP · x"}
+        self.tasks.cancel.return_value = False
+        await he.task_cancel_callback(
+            make_update(callback_data="t:cancel:bot-change-ip-1"),
+            self.context)
+        self.assertIn("没有正在进行的换 IP", _last_text(self.reply_mock))
 
 
 class TestSegmentToConfirmFlow(ChangeipTestCase):
@@ -581,7 +670,10 @@ class TestSegmentToConfirmFlow(ChangeipTestCase):
         _args, kwargs = self._change_call()
         self.assertEqual(kwargs.get("prefix"), "129.150.48.0/24")
         self.assertEqual(kwargs.get("max_retries"), 3)
-        self.assertIn("已撞中目标段", _last_text(self.reply_mock))
+        edit = self.context.bot.edit_message_text
+        edit.assert_awaited_once()
+        _e_args, e_kwargs = edit.await_args
+        self.assertIn("已撞中目标段", e_kwargs["text"])
         self.assertNotIn("pending_changeip", self.context.user_data)
 
 

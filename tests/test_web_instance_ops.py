@@ -159,7 +159,54 @@ class TestChangeIpApi(InstanceOpsTestCase):
         # P0-8：换 IP 先建后删，删旧 IP 前经 on_old_ip_record 回调把
         # 旧 IP 写进持久任务记录；断言须含这个新增的回调参数。
         mock_change.assert_called_once_with(
-            ANY, ANY, FAKE_INSTANCE, on_old_ip_record=ANY)
+            ANY, ANY, FAKE_INSTANCE, on_old_ip_record=ANY,
+            stop_event=ANY)
+
+    @patch("web.routes.instances.change_public_ip", return_value={
+        "new_ip": FAKE_OLD_IP, "attempts": 0, "matched": False,
+        "tried_ips": [], "old_ip": FAKE_OLD_IP, "old_ip_id": None,
+        "old_ip_released": False, "old_ip_released_note": "",
+        "stopped": True, "cancelled": True})
+    @patch("web.routes.instances.get_public_ip", return_value=FAKE_OLD_IP)
+    def test_change_ip_stopped_keeps_current_ip(self, mock_ip, mock_change):
+        r = self.client.post(f"/api/instances/{FAKE_INSTANCE}/change-ip",
+                             json={"confirm": True})
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertTrue(body["stopped"])
+        self.assertTrue(body["cancelled"])
+        self.assertEqual(body["new_ip"], FAKE_OLD_IP)
+        task = [t for t in TASKS.list()
+                if t.get("kind") == "change-ip"][0]
+        self.assertEqual(task["status"], "cancelled")
+
+    def test_change_ip_rejects_concurrent_running(self):
+        task_id = TASKS.create(
+            "change-ip", detail=f"实例 {FAKE_INSTANCE} 换公网 IP",
+            label=f"换 IP · {FAKE_INSTANCE}")
+        TASKS.set_status(task_id, "running")
+        with patch("web.routes.instances.change_public_ip") as mock_change:
+            r = self.client.post(
+                f"/api/instances/{FAKE_INSTANCE}/change-ip",
+                json={"confirm": True})
+        self.assertEqual(r.status_code, 409)
+        mock_change.assert_not_called()
+
+    @patch("web.routes.instances.change_public_ip")
+    @patch("web.routes.instances.get_public_ip", return_value=None)
+    def test_cancelled_task_not_marked_failed(self, mock_ip, mock_change):
+        def cancel_then_raise(*args, **kwargs):
+            for task in TASKS.list():
+                if task.get("kind") == "change-ip":
+                    TASKS.cancel(task["id"])
+            raise ValueError("boom")
+        mock_change.side_effect = cancel_then_raise
+        r = self.client.post(f"/api/instances/{FAKE_INSTANCE}/change-ip",
+                             json={"confirm": True})
+        self.assertEqual(r.status_code, 400)
+        task = [t for t in TASKS.list()
+                if t.get("kind") == "change-ip"][0]
+        self.assertEqual(task["status"], "cancelled")
 
     @patch("web.routes.instances.change_public_ip")
     def test_change_ip_without_confirm_400(self, mock_change):

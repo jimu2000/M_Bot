@@ -162,6 +162,7 @@ from web.deps import (
     require_recent_auth,
     resolve_profile,
 )
+from tgbot import task_store
 from web.tasks import TASKS, start_bootswap_task
 
 router = APIRouter()
@@ -898,6 +899,19 @@ def terminate(instance_id: str,
             "preserve_boot_volume": body.preserve_boot_volume}
 
 
+def _running_change_ip_task(instance_id):
+    """返回该实例正在跑的换 IP 任务 ID；同一实例不允许并发换 IP。"""
+    for task in TASKS.list():
+        if task.get("kind") != "change-ip":
+            continue
+        if task.get("status") not in ("pending", "running"):
+            continue
+        haystack = f"{task.get('detail') or ''} {task.get('label') or ''}"
+        if instance_id in haystack:
+            return task.get("id")
+    return None
+
+
 @router.post("/api/instances/{instance_id}/change-ip")
 def change_ip(instance_id: str,
               body: ChangeIpBody,
@@ -931,12 +945,22 @@ def change_ip(instance_id: str,
             ip_matches_prefix("0.0.0.0", prefix)
         except ValueError as exc:
             return error_response(str(exc), status_code=400)
+    running_task = _running_change_ip_task(instance_id)
+    if running_task:
+        return error_response(
+            "这台实例正在更换公网 IP，请等任务结束或先停止该任务。",
+            status_code=409)
     # 持久任务记录：删旧 IP 之前，旧 IP 的 OCID/地址先写进这条任务
     # 的日志（tasks.json，任务页可见），供失败回查与手动恢复。
     task_id = TASKS.create(
         "change-ip", detail=f"实例 {instance_id} 换公网 IP",
         label=f"换 IP · {instance_id}")
     TASKS.set_status(task_id, "running")
+    stop_event = TASKS.stop_event(task_id)
+    # 跨进程取消监听：机器人端点停止时，对方把 cancel_requested 写进
+    # 共享文件，这里轮询到后置 stop_event，循环在轮次边界停下
+    # （与抢机循环同一机制，见 web/tasks.py 的 _run_grabber）。
+    task_store.start_cancel_watcher(TASKS.tasks_file, task_id, stop_event)
 
     def _record_old_ip(info):
         TASKS.append_log(
@@ -949,7 +973,8 @@ def change_ip(instance_id: str,
         cli, compartment_id = resolve_profile(profile, region)
         old_ip = _safe_public_ip(cli, instance_id)
         # 默认值不传参（保持旧调用形状）；给了 prefix / 改了次数才传。
-        change_kwargs = {"on_old_ip_record": _record_old_ip}
+        change_kwargs = {"on_old_ip_record": _record_old_ip,
+                         "stop_event": stop_event}
         if prefix:
             change_kwargs["prefix"] = prefix
         if body.max_retries != 10:
@@ -957,15 +982,21 @@ def change_ip(instance_id: str,
         result = change_public_ip(cli, compartment_id, instance_id,
                                   **change_kwargs)
     except ValueError as exc:
-        TASKS.set_status(task_id, "failed")
+        record = TASKS.get(task_id)
+        if record is None or record.get("status") != "cancelled":
+            TASKS.set_status(task_id, "failed")
         TASKS.append_log(task_id, f"换 IP 失败：{exc}")
         return error_response(str(exc), status_code=400)
     except OCIError as exc:
-        TASKS.set_status(task_id, "failed")
+        record = TASKS.get(task_id)
+        if record is None or record.get("status") != "cancelled":
+            TASKS.set_status(task_id, "failed")
         TASKS.append_log(task_id, f"换 IP 失败：{exc}")
         return oci_error_response(exc)
     except RuntimeError as exc:
-        TASKS.set_status(task_id, "failed")
+        record = TASKS.get(task_id)
+        if record is None or record.get("status") != "cancelled":
+            TASKS.set_status(task_id, "failed")
         TASKS.append_log(task_id, f"换 IP 失败：{exc}")
         return error_response(str(exc), status_code=502)
     if isinstance(result, dict):
@@ -977,6 +1008,28 @@ def change_ip(instance_id: str,
     else:  # 旧版/假实现返回字符串时兼容。
         new_ip, attempts, matched = result, 1, True
         old_ip_released, old_ip_note = False, ""
+    if isinstance(result, dict) and (result.get("stopped")
+                                     or result.get("cancelled")):
+        # 停止不是失败：任务标 cancelled，接口返回成功并带 stopped /
+        # cancelled，当前 IP 保留、不回滚、不删当前绑定 IP。
+        current_ip = result.get("new_ip") or old_ip
+        TASKS.append_log(
+            task_id,
+            f"换 IP 已在轮次之间停止；保留当前 IP {current_ip}，"
+            "不回滚旧 IP，也不删除当前绑定 IP。")
+        TASKS.set_status(task_id, "cancelled")
+        TASKS.set_result(task_id, {
+            "instance_id": instance_id, "old_ip": old_ip,
+            "new_ip": current_ip, "current_ip": current_ip,
+            "attempts": attempts, "matched": False,
+            "old_ip_released": old_ip_released, "stopped": True,
+            "cancelled": True})
+        clear_instance_list_cache(profile or config.DEFAULT_PROFILE)
+        return {"ok": True, "instance_id": instance_id,
+                "task_id": task_id, "stopped": True, "cancelled": True,
+                "old_ip": old_ip, "new_ip": current_ip,
+                "attempts": attempts, "matched": False,
+                "old_ip_released": old_ip_released}
     TASKS.append_log(
         task_id,
         f"换 IP 完成：{old_ip} -> {new_ip}（{attempts} 次尝试，"
@@ -986,12 +1039,14 @@ def change_ip(instance_id: str,
     TASKS.set_result(task_id, {"instance_id": instance_id,
                                "old_ip": old_ip, "new_ip": new_ip,
                                "attempts": attempts, "matched": matched,
-                               "old_ip_released": old_ip_released})
+                               "old_ip_released": old_ip_released,
+                               "stopped": False, "cancelled": False})
     clear_instance_list_cache(profile or config.DEFAULT_PROFILE)
     return {"ok": True, "instance_id": instance_id,
             "old_ip": old_ip, "new_ip": new_ip,
             "attempts": attempts, "matched": matched,
             "prefix": prefix, "old_ip_released": old_ip_released,
+            "stopped": False, "cancelled": False,
             "task_id": task_id}
 
 

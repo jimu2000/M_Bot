@@ -102,6 +102,7 @@ def make_context():
     context.bot = MagicMock()
     context.bot.send_message = AsyncMock()
     context.bot.delete_message = AsyncMock()
+    context.bot.edit_message_text = AsyncMock()
     return context
 
 
@@ -1234,7 +1235,11 @@ class TestHandleConfirm(HandlersExtraTestCase):
                                               update, context)
         self.assertTrue(handled)
         mock_change.assert_called_once()
-        text = reply_text_of(update)
+        # 结果原地编辑进行中消息（带停止按钮的那条），不新发一条。
+        edit = context.bot.edit_message_text
+        edit.assert_awaited_once()
+        _e_args, e_kwargs = edit.await_args
+        text = e_kwargs["text"]
         self.assertIn("203.0.113.10", text)
         self.assertIn("旧 IP 已释放", text)
         self.assertIn("DNS", text)
@@ -3051,7 +3056,11 @@ class TestMessageCleanup(HandlersExtraTestCase):
             handled = await he.handle_confirm("changeip", "0",
                                               update, context)
         self.assertTrue(handled)
-        self.assertIn("203.0.113.10", reply_text_of(update))
+        # 结果原地编辑进行中消息，不新发一条。
+        edit = context.bot.edit_message_text
+        edit.assert_awaited_once()
+        _e_args, e_kwargs = edit.await_args
+        self.assertIn("203.0.113.10", e_kwargs["text"])
         deleted = [(kwargs.get("chat_id"), kwargs.get("message_id"))
                    for _a, kwargs
                    in context.bot.delete_message.await_args_list]

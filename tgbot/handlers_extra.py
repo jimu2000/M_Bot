@@ -619,6 +619,26 @@ async def _reply(update, context, text, reply_markup=None,
         parse_mode=parse_mode)
 
 
+async def _edit_changeip_progress(context, progress, text):
+    """原地编辑换 IP 进行中消息（去掉停止按钮）。
+
+    progress 是换 IP 流程发进行中消息时记下的
+    {"task_id", "chat_id", "message_id"}；编辑失败（消息已删等）
+    返回 False，调用方再发一条新消息送达结果，不阻塞主流程。
+    """
+    if not progress or not progress.get("message_id"):
+        return False
+    try:
+        await context.bot.edit_message_text(
+            chat_id=progress["chat_id"],
+            message_id=progress["message_id"], text=text,
+            reply_markup=None)
+        return True
+    except Exception:  # noqa: BLE001 - 编辑失败不阻塞结果送达
+        logger.debug("换 IP 进行中消息就地编辑失败", exc_info=True)
+        return False
+
+
 # Cleanup of in-flow messages (keep only the final result message). 流程中间消息清理（只留这一条结果信息）。
 # The text-input prompt message ID lives in user_data["pending_prompt_ids"]; 文字输入提示消息的 ID 存在 user_data["pending_prompt_ids"]；
 # once the user replies, the prompt is useless and text_input_callback deletes it on receipt; 用户回复文字后提示已无用，text_input_callback 收到文字即删；
@@ -3414,8 +3434,17 @@ async def task_cancel_callback(update, context):
     task = TASKS.get(task_id)
     label = (task or {}).get("label") or task_id
     if TASKS.cancel(task_id):
+        # 换 IP 进行中消息由换 IP 流程在停下后原地编辑，不再另发一条
+        # “已取消”刷屏；只在没有进行中消息可编辑时才发一条确认。
+        progress = (context.user_data or {}).get("changeip_progress") or {}
+        if (task or {}).get("kind") == "change-ip" \
+                and progress.get("task_id") == task_id:
+            return
         await _reply(update, context, bot_i18n.tr(
             update, context, "tasks.cancelled", label=label))
+    elif (task or {}).get("kind") == "change-ip":
+        await _reply(update, context, bot_i18n.tr(
+            update, context, "changeip.not_running"))
     else:
         await _reply(update, context, bot_i18n.tr(
             update, context, "tasks.cancel_failed", label=label))
@@ -8557,22 +8586,73 @@ async def _handle_confirm_inner(action, idx, update, context,
                               or DEFAULT_CHANGEIP_RETRIES)
         except (TypeError, ValueError):
             max_retries = DEFAULT_CHANGEIP_RETRIES
+        name = inst.get("display-name") or "?"
+        # 机器人换 IP 建一条与网页同格式的任务记录（任务页「正在运行」
+        # 档可见；网页端点取消也能停掉机器人发起的换 IP），并接上
+        # 停止信号与跨进程取消监听。
+        task_id = TASKS.register(
+            "change-ip", detail=f"实例 {inst['id']} 换公网 IP",
+            label=f"换 IP · {inst['id']}")
+        stop_event = TASKS.stop_event(task_id)
+        if TASKS.tasks_file:
+            start_cancel_watcher(TASKS.tasks_file, task_id, stop_event)
+        TASKS.append_log(task_id, "换 IP 任务已创建。")
+        # 进行中消息挂「⛔ 停止更换」按钮（复用任务取消回调
+        # t:cancel:<task_id>）；停下后原地编辑这条消息，不新发消息。
+        stop_keyboard = InlineKeyboardMarkup([[
+            InlineKeyboardButton(
+                bot_i18n.tr(update, context, "changeip.stop"),
+                callback_data=f"t:cancel:{task_id}")]])
         if prefix:
-            await _reply(update, context, bot_i18n.tr(
-                update, context, "changeip.starting",
-                retries=max_retries))
+            progress_text = bot_i18n.tr(
+                update, context, "changeip.in_progress", name=name,
+                prefix=prefix, retries=max_retries)
+        else:
+            progress_text = bot_i18n.tr(
+                update, context, "changeip.in_progress_single", name=name)
+        progress_msg = await _reply(update, context, progress_text,
+                                    reply_markup=stop_keyboard)
+        progress = None
+        if progress_msg is not None and getattr(
+                progress_msg, "message_id", None):
+            chat_id = (update.effective_chat.id
+                       if update.effective_chat else None)
+            progress = {"task_id": task_id, "chat_id": chat_id,
+                        "message_id": progress_msg.message_id}
+            context.user_data["changeip_progress"] = progress
         try:
             result = await run_sync(
                 change_public_ip, get_cli(context),
                 get_compartment(context), inst["id"],
-                prefix=prefix, max_retries=max_retries)
+                prefix=prefix, max_retries=max_retries,
+                stop_event=stop_event)
         except Exception as exc:  # noqa: BLE001
-            await _reply(update, context, fmt_error(
-                exc, lang=lang_of(update, context)))
+            record = TASKS.get(task_id)
+            if record is None or record.get("status") != "cancelled":
+                TASKS.update(task_id, status="failed",
+                             detail=f"换 IP 失败：{exc}")
+            text = fmt_error(exc, lang=lang_of(update, context))
+            if not await _edit_changeip_progress(context, progress, text):
+                await _reply(update, context, text)
             return True
         finally:
             context.user_data.pop("pending_changeip", None)
-        name = inst.get("display-name") or "?"
+            context.user_data.pop("changeip_progress", None)
+        if isinstance(result, dict) and (result.get("stopped")
+                                         or result.get("cancelled")):
+            current_ip = result.get("new_ip") or "?"
+            attempts = result.get("attempts") or 0
+            TASKS.update(
+                task_id, status="cancelled",
+                detail="换 IP 已在轮次之间停止，当前 IP 保留。")
+            text = bot_i18n.tr(update, context, "changeip.stopped",
+                               ip=current_ip, count=attempts)
+            if not await _edit_changeip_progress(context, progress, text):
+                await _reply(update, context, text)
+            return True
+        TASKS.update(
+            task_id, status="done",
+            detail=f"换 IP 完成：实例 {inst['id']}")
         if isinstance(result, dict):
             # 新版核心返回 dict：{"new_ip", "attempts", "matched", ...}。
             new_ip = result.get("new_ip") or "?"
@@ -8593,7 +8673,8 @@ async def _handle_confirm_inner(action, idx, update, context,
             # 旧版核心返回纯字符串：当单换结果兼容。
             text = bot_i18n.tr(update, context, "changeip.done", name=name,
                                ip=result)
-        await _reply(update, context, text)
+        if not await _edit_changeip_progress(context, progress, text):
+            await _reply(update, context, text)
         return True
 
     if action == "resize":

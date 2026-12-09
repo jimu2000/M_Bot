@@ -367,8 +367,8 @@ class TestM3NginxAutoUpdate(unittest.TestCase):
 
 class TestM5PinnedTagCommit(unittest.TestCase):
     """M5/H-01：钉死 tag/commit 三处一致；GPG 只 warn 不阻止（预期内，
-    待用户定）；TAG 为 v2.43.7，COMMIT 待填（v2.43.7 tag 尚未推送到
-    GitHub，尚无真实 commit，留空）。"""
+    待用户定）；TAG 为 v2.43.8，COMMIT 仍填 v2.43.7 tag 的真实 commit
+    （v2.43.8 tag 推送后用 `git ls-remote` 查得填入三处）。"""
 
     def _pins(self, text):
         tag = re.search(r'MBOT_PINNED_TAG="\$\{MBOT_PINNED_TAG:-([^}]+)\}"',
@@ -389,13 +389,12 @@ class TestM5PinnedTagCommit(unittest.TestCase):
             r'"MBOT_PINNED_COMMIT", "([^"]*)"',
             client_ops).group(1)
         self.assertEqual((install_tag, deploy_tag, py_tag),
-                         ("v2.43.7", "v2.43.7", "v2.43.7"))
-        # P0-1（v2.43.7）：COMMIT 待填——v2.43.7 tag 尚未推送到 GitHub，
-        # 尚无真实 commit，三处都留空（推送后用 `git ls-remote` 查
-        # 真实 commit 填入；旧版 commit 绝不能填回来，否则新 tag
-        # 永远校验失败）。
+                         ("v2.43.8", "v2.43.8", "v2.43.8"))
+        # P0-1（v2.43.8）：COMMIT 仍填 v2.43.7 tag 的真实 commit，
+        # 三处一致（旧版 commit 绝不能填回来，否则新 tag
+        # 永远校验失败；v2.43.8 tag 推送后 COMMIT 再挪到新 tag 的 commit）。
         self.assertEqual((install_commit, deploy_commit, py_commit),
-                         ("", "", ""))
+                         ("e420ed83760b4181394fb8d82e707a64e512955f",) * 3)
 
     def test_pinned_tag_matches_version(self):
         # P0-1：钉死 tag 必须等于 VERSION（发版时一起动；锚点漂移即
@@ -428,29 +427,32 @@ class TestM5PinnedTagCommit(unittest.TestCase):
         self.assertIn("只告警、不阻止升级", fn)
 
 
-class TestH01PinnedCommitPending(unittest.TestCase):
-    """H-01：COMMIT 待填（v2.43.7 tag 尚未推送到 GitHub，尚无真实
-    commit，留空；推送后用 `git ls-remote` 查真实 commit 填入三处）；
-    TAG 为 v2.43.7（与 VERSION 一致，见 TestM5 的
-    test_pinned_tag_matches_version）。默认只校验 tag（HEAD 必须
-    等于 tag 的 commit），移动过的 tag 在 COMMIT 为空时会被放行
-    （已知缺口，填好 COMMIT 后关闭）——下面的用例把“显式传 COMMIT
-    时仍拒绝移动 tag”与“默认空 COMMIT 时接受移动 tag（已知缺口）”
+class TestH01PinnedCommit(unittest.TestCase):
+    """H-01：COMMIT 仍填 v2.43.7 tag 的真实 commit
+    e420ed83760b4181394fb8d82e707a64e512955f（v2.43.8 tag 推送后用
+    `git ls-remote` 查得新 commit 填入三处）；
+    TAG 为 v2.43.8（与 VERSION 一致，见 TestM5 的
+    test_pinned_tag_matches_version）。默认校验 tag + commit（HEAD 必须
+    等于 tag 的 commit，且等于 COMMIT），移动过的 tag 会被拦住
+    （COMMIT 为空时放行移动 tag 的已知缺口已随填好而关闭）——下面的用例把“显式传 COMMIT
+    时仍拒绝移动 tag”与“显式传空 COMMIT 时接受移动 tag（测代码路径）”
     分开断言，空 COMMIT 的用例是显式传空值测代码路径，不是测默认值。"""
 
     HEAD = "65a64c3c4f68398174e75f7ed637c04b5aa175ac"
 
-    def test_module_defaults_are_v2_43_7_tag_and_empty_commit(self):
-        # 默认钉死 v2.43.7（与 install.sh / scripts/deploy.sh 同值）；
-        # COMMIT 待填（v2.43.7 tag 尚未推送，尚无真实 commit，留空）。
+    def test_module_defaults_are_v2_43_8_tag_and_commit(self):
+        # 默认钉死 v2.43.8（与 install.sh / scripts/deploy.sh 同值）；
+        # COMMIT 仍填 v2.43.7 tag 的真实 commit（v2.43.8 tag 推送后填入）。
         from tgbot.client_ops import PINNED_COMMIT, PINNED_TAG
-        self.assertEqual(PINNED_TAG, "v2.43.7")
-        self.assertEqual(PINNED_COMMIT, "")
+        self.assertEqual(PINNED_TAG, "v2.43.8")
+        self.assertEqual(
+            PINNED_COMMIT, "e420ed83760b4181394fb8d82e707a64e512955f")
 
     @patch("tgbot.client_ops._run")
-    def test_verify_with_empty_default_commit_accepts_matching_tag(
+    def test_verify_with_explicit_empty_commit_accepts_matching_tag(
             self, mock_run):
-        # COMMIT 为空时默认只校验 tag：HEAD == tag 即通过。
+        # COMMIT 显式传空时只校验 tag：HEAD == tag 即通过。
+        # （默认 COMMIT 已填 v2.43.7 真实 commit；空值只测代码路径。）
         from tgbot.client_ops import verify_pinned_head
         mock_run.side_effect = [
             _completed(0, self.HEAD + "\n"),
@@ -459,7 +461,7 @@ class TestH01PinnedCommitPending(unittest.TestCase):
         ]
         self.assertEqual(
             verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.43.7",
-                               pinned_commit=None),
+                               pinned_commit=""),
             self.HEAD)
 
     @patch("tgbot.client_ops._run")
@@ -478,12 +480,10 @@ class TestH01PinnedCommitPending(unittest.TestCase):
         self.assertIn("MBOT_PINNED_COMMIT", str(ctx.exception))
 
     @patch("tgbot.client_ops._run")
-    def test_verify_with_empty_default_commit_accepts_moved_tag(
+    def test_verify_with_explicit_empty_commit_accepts_moved_tag(
             self, mock_run):
-        # 已知缺口（COMMIT 为空时）：默认 COMMIT 为空，tag 被移动到
-        # 别的 commit 时只校验 HEAD == tag，照样放行。这是 v2.43.7
-        # tag 推送填 COMMIT 后要关闭的缺口；填好后默认走 tag + commit
-        # 双重校验，移动过的 tag 必须拒绝。
+        # COMMIT 显式传空时只校验 tag：tag 被移动到别的 commit 时
+        # HEAD == tag 仍放行（空 COMMIT 代码路径的行为，与默认值无关）。
         from tgbot.client_ops import verify_pinned_head
         mock_run.side_effect = [
             _completed(0, "deadbee\n"),
@@ -492,11 +492,26 @@ class TestH01PinnedCommitPending(unittest.TestCase):
         ]
         self.assertEqual(
             verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.43.7",
-                               pinned_commit=None),
+                               pinned_commit=""),
             "deadbee")
 
     @patch("tgbot.client_ops._run")
-    def test_verify_with_empty_default_commit_rejects_missing_tag(
+    def test_verify_with_filled_default_commit_rejects_moved_tag(
+            self, mock_run):
+        # 缺口已关闭：默认 COMMIT 已填 v2.43.7 真实 commit，
+        # tag 被移动到别的 commit 时必须拒绝（tag + commit 双重校验）。
+        from tgbot.client_ops import verify_pinned_head
+        mock_run.side_effect = [
+            _completed(0, "deadbee\n"),
+            _completed(0, "deadbee\n"),
+        ]
+        with self.assertRaises(RuntimeError) as ctx:
+            verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.43.7",
+                               pinned_commit=None)
+        self.assertIn("MBOT_PINNED_COMMIT", str(ctx.exception))
+
+    @patch("tgbot.client_ops._run")
+    def test_verify_with_default_commit_rejects_missing_tag(
             self, mock_run):
         # tag 不存在时拒绝，不回落、不告警放行。
         from tgbot.client_ops import verify_pinned_head
@@ -531,17 +546,18 @@ class TestH01PinnedCommitPending(unittest.TestCase):
         self.assertFalse(any("pip" in cmd for cmd in commands))
         mock_restart.assert_not_called()
 
-    def test_tag_and_commit_moved_together_to_v2_43_6(self):
-        # TAG 与 COMMIT 必须配对：v2.43.7 挪锚时 TAG 升到 v2.43.7，
-        # COMMIT 待填（tag 尚未推送，尚无真实 commit，留空；推送后
-        # 用 `git ls-remote` 查真实 commit 填入）。
+    def test_tag_and_commit_moved_together_to_v2_43_8(self):
+        # TAG 与 COMMIT 必须配对：v2.43.8 挪锚时 TAG 升到 v2.43.8，
+        # COMMIT 仍填 v2.43.7 tag 的真实 commit（v2.43.8 tag 推送后用
+        # `git ls-remote` 查得填入）。
         # 旧配对的 commit 不得残留（旧值填回来会让新 tag 永远校验失败）。
         for rel in ("install.sh", "scripts/deploy.sh"):
             text = _read(rel)
             self.assertIn(
-                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.7}"', text)
+                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.8}"', text)
             self.assertIn(
-                'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-}"', text)
+                'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-e420ed83760b4181394fb8d82e707a64e512955f}"',
+                text)
         for rel in ("install.sh", "scripts/deploy.sh",
                     "tgbot/client_ops.py"):
             self.assertNotIn("138aac6ed13d12317642f0ddd2470b83dd4a2a6b",

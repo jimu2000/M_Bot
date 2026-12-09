@@ -441,7 +441,8 @@ class TestChangePublicIp(unittest.TestCase):
                                   "old_ip": "203.0.113.1",
                                   "old_ip_id": "ocid1.publicip.oc1..oldip",
                                   "old_ip_released": True,
-                                  "old_ip_released_note": ""})
+                                  "old_ip_released_note": "",
+                                  "stopped": False, "cancelled": False})
         # 写接口的调用顺序与参数（先建新 IP，再删旧 IP，最后绑新 IP）。
         self.assertEqual(self.cli.run.call_args_list, [
             call(["network", "public-ip", "create",
@@ -477,7 +478,8 @@ class TestChangePublicIp(unittest.TestCase):
                                   "matched": True, "tried_ips": [FAKE_IP],
                                   "old_ip": None, "old_ip_id": None,
                                   "old_ip_released": False,
-                                  "old_ip_released_note": ""})
+                                  "old_ip_released_note": "",
+                                  "stopped": False, "cancelled": False})
         delete_calls = [c for c in self.cli.run.call_args_list
                         if c[0][0][:3] == ["network", "public-ip", "delete"]]
         self.assertEqual(delete_calls, [])

@@ -171,8 +171,11 @@
         <input type="number" id="change-ip-max-retries" value="10" min="1" max="200">
       </div>
       <p class="hint" data-i18n="instances.change_ip_retry_hint">每次换 IP 都会短暂断网，重试多次会断多次；不填目标网段就是只换一次。</p>
+      <p id="change-ip-status" class="hint" hidden><span class="spinner" aria-hidden="true"></span> <span data-i18n="instances.change_ip_running">正在更换…</span></p>
+      <p id="change-ip-close-note" class="hint" hidden data-i18n="instances.change_ip_close_note">关掉弹框不会停止换 IP，可在实例卡片或任务页停止。</p>
     </div>
     <div class="modal-foot">
+      <button type="button" class="btn" id="btn-stop-change-ip" hidden data-i18n="instances.change_ip_stop">停止更换</button>
       <button type="button" class="btn" data-close-modal="change-ip-modal" data-i18n="common.cancel">取消</button>
       <button type="button" class="btn btn-danger" id="btn-confirm-change-ip" data-i18n="instances.confirm_change_ip">确认换 IP</button>
     </div>

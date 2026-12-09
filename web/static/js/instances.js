@@ -32,6 +32,8 @@
   var cpuRefreshTimer = null;  // Timer for the delayed CPU-model refetch (at most one refetch per load round). CPU 型号延迟补拉的定时器（每轮只补拉一次）。
   var consoleCommand = "";
   var consoleTarget = null;
+  var changeIpTasks = {};  // instance id -> { taskId: string|null, status: "pending"|"running" } for in-card change-IP badges. 换 IP 运行态：实例 ID -> 任务 ID/状态，用于卡片徽章和停止入口。
+  var changeIpStopToasted = {};  // task id -> true：同一个 stopped 终态只 toast 一次（弹框确认流程与任务轮询都可能看到它）。
 
   // Short i18n lookup with a Chinese fallback (used for card buttons and action toasts, which are built in JS and must follow the language switch). 简短 i18n 取值（中文兜底；卡片按钮与操作提示在 JS 里拼，必须跟随语言切换）。
   function tr(key, fallback, vars) {
@@ -78,6 +80,171 @@
     if (s === "STOPPED") return '<span class="badge badge-gray">' + MBot.escapeHtml(label) + "</span>";
     if (s === "TERMINATED") return '<span class="badge badge-red">' + MBot.escapeHtml(label) + "</span>";
     return '<span class="badge badge-amber">' + MBot.escapeHtml(label || "—") + "</span>";
+  }
+
+  function changeIpInstanceId(task) {
+    var detail = String(task.detail || "");
+    var match = detail.match(/实例\s+(\S+)\s+换公网 IP/);
+    if (match) return match[1];
+    var label = String(task.label || "");
+    match = label.match(/换 IP ·\s*(\S+)/);
+    return match ? match[1] : null;
+  }
+
+  function changeIpBadge(instId) {
+    var entry = changeIpTasks[String(instId)];
+    if (!entry) return "";
+    var esc = MBot.escapeHtml;
+    var label = tr("instances.change_ip_running", "正在更换…");
+    var stopButton = entry.taskId
+      ? '<button type="button" class="btn btn-sm" data-act="stop-change-ip">' + esc(tr("instances.change_ip_stop", "停止更换")) + "</button>"
+      : "";
+    return '<span class="badge badge-amber change-ip-badge"><span class="spinner" aria-hidden="true"></span> ' + esc(label) + " " + stopButton + "</span>";
+  }
+
+  function clearChangeIp(instId) {
+    delete changeIpTasks[String(instId)];
+    render();
+  }
+
+  // "已停止更换" toast 只报一次：弹框确认流程与任务轮询都可能看到
+  // 同一个 stopped 终态，用 taskId 去重，避免重复 toast。
+  function toastStoppedOnce(taskId, ip, count) {
+    var key = String(taskId || "");
+    if (!key || changeIpStopToasted[key]) return;
+    changeIpStopToasted[key] = true;
+    MBot.toast(tr("instances.change_ip_stopped", "已停止更换，当前 IP 是 " + (ip || "—") + "（已尝试 " + (count || 0) + " 次）", { ip: ip || "—", count: count || 0 }), "info");
+  }
+
+  async function stopChangeIp(instId) {
+    var entry = changeIpTasks[String(instId)];
+    if (!entry) return;
+    if (!entry.taskId) {
+      // 任务 ID 还在定位（主请求刚发出、任务记录还没查到）：停止按钮
+      // 是摆设，明确告诉用户稍后再点，不要含糊地报“正在更换”。
+      MBot.toast(tr("instances.change_ip_locating", "正在定位换 IP 任务，请稍后再点…"), "info");
+      return;
+    }
+    try {
+      await MBot.api("/api/tasks/" + encodeURIComponent(entry.taskId) + "/cancel", { method: "POST" });
+      // 不在这里 toast：循环还没停（只置了停止信号），等任务真正
+      // 变 cancelled 后由轮询 / 确认流程统一报一次。
+    } catch (err) {
+      var msg = String((err && err.message) || "");
+      if (msg.indexOf("已结束") !== -1) {
+        MBot.toast(tr("instances.change_ip_not_running", "没有正在进行的换 IP，无需停止。"), "info");
+      } else {
+        MBot.toast(tr("instances.change_ip_stop_failed", "停止失败：" + msg, { error: msg }), "error");
+      }
+    }
+  }
+
+  async function pollChangeIpTask(instId, taskId) {
+    var entry = changeIpTasks[String(instId)];
+    if (!entry || entry.taskId !== taskId) return;
+    var task;
+    try {
+      var data = await MBot.api("/api/tasks/" + encodeURIComponent(taskId));
+      task = data.task || data;
+    } catch (err) {
+      setTimeout(function () { pollChangeIpTask(instId, taskId); }, 1500);
+      return;
+    }
+    var status = task.status;
+    entry.status = status;
+    if (status === "pending" || status === "running") {
+      setTimeout(function () { pollChangeIpTask(instId, taskId); }, 1500);
+      return;
+    }
+    clearChangeIp(instId);
+    MBot.cacheClear("inst:");
+    await loadInstances();
+    if (status === "cancelled") {
+      var result = task.result || {};
+      toastStoppedOnce(taskId, result.new_ip || result.current_ip, result.attempts);
+    } else if (status === "failed") {
+      MBot.toast(tr("instances.ip_change_failed", "换 IP 任务失败"), "error");
+    }
+  }
+
+  async function loadActiveChangeIpTasks() {
+    var data;
+    try {
+      data = await MBot.api("/api/tasks");
+    } catch (err) {
+      return;
+    }
+    var tasks = data.tasks || [];
+    var next = {};
+    tasks.forEach(function (task) {
+      if (task.kind !== "change-ip") return;
+      if (task.status !== "pending" && task.status !== "running") return;
+      var instId = changeIpInstanceId(task);
+      if (!instId) return;
+      next[String(instId)] = { taskId: task.id, status: task.status };
+      pollChangeIpTask(String(instId), task.id);
+    });
+    changeIpTasks = next;
+    render();
+  }
+
+  async function resolvePendingChangeIpTask(instId) {
+    for (var attempt = 0; attempt < 10; attempt += 1) {
+      var entry = changeIpTasks[String(instId)];
+      if (!entry || entry.taskId) return;
+      await new Promise(function (resolve) { setTimeout(resolve, 500); });
+      try {
+        var data = await MBot.api("/api/tasks");
+        var tasks = data.tasks || [];
+        var match = tasks.find(function (task) {
+          return task.kind === "change-ip"
+            && (task.status === "pending" || task.status === "running")
+            && changeIpInstanceId(task) === instId;
+        });
+        if (match) {
+          entry = changeIpTasks[String(instId)];
+          if (entry && !entry.taskId) {
+            entry.taskId = match.id;
+            render();
+            var stopBtn = document.getElementById("btn-stop-change-ip");
+            if (stopBtn && changeIpTarget && String(changeIpTarget.id) === String(instId)) stopBtn.disabled = false;
+            pollChangeIpTask(instId, match.id);
+          }
+          return;
+        }
+      } catch (err) {
+        // 任务列表暂时不可用时继续等待，直到主请求返回后清理本地态。
+      }
+    }
+  }
+
+  function resetChangeIpModal() {
+    var status = document.getElementById("change-ip-status");
+    var note = document.getElementById("change-ip-close-note");
+    var stopBtn = document.getElementById("btn-stop-change-ip");
+    var confirmBtn = document.getElementById("btn-confirm-change-ip");
+    if (status) status.hidden = true;
+    if (note) note.hidden = true;
+    if (stopBtn) { stopBtn.hidden = true; stopBtn.disabled = true; }
+    if (confirmBtn) {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = tr("instances.confirm_change_ip", "确认换 IP");
+    }
+  }
+
+  function showChangeIpRunning(instId) {
+    var status = document.getElementById("change-ip-status");
+    var note = document.getElementById("change-ip-close-note");
+    var stopBtn = document.getElementById("btn-stop-change-ip");
+    var confirmBtn = document.getElementById("btn-confirm-change-ip");
+    var entry = changeIpTasks[String(instId)];
+    if (status) status.hidden = false;
+    if (note) note.hidden = false;
+    if (stopBtn) {
+      stopBtn.hidden = false;
+      stopBtn.disabled = !(entry && entry.taskId);
+    }
+    if (confirmBtn) confirmBtn.disabled = true;
   }
 
   // E2.1.Micro is followed by "永久免费" (permanently free). E2.1.Micro 后面加“永久免费”。
@@ -274,6 +441,7 @@
             '<button type="button" class="name-btn instance-card-name" data-act="detail" title="' + esc(tr("instances.view_detail", "查看详情")) + '">' + esc(inst.name) + "</button>" +
             '<button type="button" class="instance-card-detail-link" data-act="detail" title="' + esc(tr("instances.view_detail", "查看详情")) + '">' + esc(tr("instances.view_detail_link", "(查看实例详情)")) + "</button>" +
             stateBadge(inst.state) +
+            changeIpBadge(inst.id) +
           "</div>" +
           '<div class="instance-meta">' +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_public_ip", "公网 IP")) + '</span><span class="instance-meta-value">' + ipCell + "</span></div>" +
@@ -336,6 +504,7 @@
       render();
       scheduleCpuRefresh();
       refreshCardPasswords();
+      loadActiveChangeIpTasks();
     } catch (err) {
       if (profileAtStart !== currentProfile || regionAtStart !== currentRegion) return;
       loading = false;
@@ -1206,6 +1375,7 @@
       if (act === "start") instanceAction(instId, "start", tr("instances.start", "启动"));
       else if (act === "stop") instanceAction(instId, "stop", tr("instances.stop", "停止"));
       else if (act === "restart") instanceAction(instId, "restart", tr("instances.restart", "重启"));
+      else if (act === "stop-change-ip") stopChangeIp(instId);
       else if (act === "detail") showDetail(inst);
       else if (act === "copy-password") {
         // Card password copy: the password lives only in cardPasswords
@@ -1432,6 +1602,12 @@
       if (retriesEl) retriesEl.value = "10";
       var segSelect = document.getElementById("change-ip-segment");
       if (segSelect) segSelect.innerHTML = "";
+      if (changeIpTasks[String(ipTarget.id)]) {
+        // 这台已在换 IP：恢复进行中状态（而不是复位成初始态）。
+        showChangeIpRunning(ipTarget.id);
+      } else {
+        resetChangeIpModal();
+      }
       MBot.closeModal("ip-modal");
       MBot.openModal("change-ip-modal");
       loadChangeIpSegments();
@@ -1577,6 +1753,16 @@
         MBot.toast(tr("instances.change_ip_prefix_invalid", "目标网段格式不对：如 129.150.48. 或 129.150.48.0/24"), "error");
         return;
       }
+      if (changeIpTasks[String(inst.id)]) {
+        MBot.toast(tr("instances.change_ip_busy", "这台实例正在更换公网 IP"), "info");
+        return;
+      }
+      // 先切进行中状态（显示「正在更换…」+ 转圈、禁用确认按钮、
+      // 出现「停止更换」按钮与关弹框说明），再发请求。
+      changeIpTasks[String(inst.id)] = { taskId: null, status: "running" };
+      showChangeIpRunning(inst.id);
+      render();
+      resolvePendingChangeIpTask(inst.id);
       try {
         var res = await MBot.withReauth(function () {
           return MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id) + "/change-ip", currentProfile, currentRegion), {
@@ -1584,19 +1770,31 @@
             body: { confirm: true, prefix: prefix || null, max_retries: retries },
           });
         });
-        if (res.matched === false) {
+        var stopped = !!(res.stopped || res.cancelled);
+        clearChangeIp(inst.id);
+        if (stopped) {
+          toastStoppedOnce(res.task_id || ("inst:" + inst.id), res.new_ip, res.attempts);
+        } else if (res.matched === false) {
           MBot.toast(tr("instances.ip_changed_prefix_miss", "已换 " + (res.attempts || 1) + " 次，未撞中目标段，当前 IP 是 " + (res.new_ip || "—"), { count: res.attempts || 1, ip: res.new_ip || "—" }), "info");
         } else if (res.prefix) {
           MBot.toast(tr("instances.ip_changed_prefix_hit", "已换 " + (res.attempts || 1) + " 次，撞中目标段：" + (res.old_ip || "—") + " → " + (res.new_ip || "—"), { count: res.attempts || 1, old: res.old_ip || "—", new: res.new_ip || "—" }), "success");
         } else {
           MBot.toast(tr("instances.ip_changed", "换 IP 成功：" + (res.old_ip || "—") + " → " + (res.new_ip || "—"), { old: res.old_ip || "—", new: res.new_ip || "—" }), "success");
         }
+        resetChangeIpModal();
         MBot.closeModal("change-ip-modal");
         MBot.cacheClear("inst:");
         await loadInstances();
       } catch (err) {
+        clearChangeIp(inst.id);
+        resetChangeIpModal();
         MBot.toast(tr("instances.ip_change_failed", "换 IP 失败：" + err.message, { error: err.message }), "error");
       }
+    });
+
+    document.getElementById("btn-stop-change-ip").addEventListener("click", function () {
+      if (!changeIpTarget) return;
+      stopChangeIp(changeIpTarget.id);
     });
 
     // Confirm resize: the frontend validates against the free-tier cap first; the backend validates again. 确认升/降配：前端先按免费额度上限校验，后端再校验一次。

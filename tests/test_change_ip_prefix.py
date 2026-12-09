@@ -26,6 +26,7 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
@@ -314,6 +315,49 @@ class TestChangePublicIpPrefix(unittest.TestCase):
         self.assertFalse(result["matched"])
         self.assertEqual(len(result["tried_ips"]), 3)
 
+    def test_stop_between_rounds_keeps_current_ip(self):
+        # 停止信号在第一轮开始前已置位：不调任何 OCI 写接口，当前 IP
+        # 保持原始旧 IP，返回 stopped/cancelled。
+        stop_event = threading.Event()
+        stop_event.set()
+        cli = FakeCli(["198.51.100.10"], old_ip=dict(OLD_EPHEMERAL))
+        result = change_public_ip(
+            cli, FAKE_COMPARTMENT, FAKE_INSTANCE,
+            stop_event=stop_event)
+        self.assertTrue(result["stopped"])
+        self.assertTrue(result["cancelled"])
+        self.assertFalse(result["matched"])
+        self.assertEqual(result["new_ip"], OLD_EPHEMERAL["ip-address"])
+        self.assertEqual(result["attempts"], 0)
+        self.assertEqual(cli.run_calls, [])
+        self.assertEqual(cli.bound["ip-address"],
+                         OLD_EPHEMERAL["ip-address"])
+
+    def test_stop_after_first_round_keeps_new_ip(self):
+        # 第二轮开头才置位：第一轮已换上的新 IP 保留，不回滚旧 IP。
+        stop_event = threading.Event()
+        cli = FakeCli(["198.51.100.10", "198.51.100.11"],
+                      old_ip=dict(OLD_EPHEMERAL))
+        calls = {"n": 0}
+        orig_create = cli.run
+
+        def counting_run(args, **kwargs):
+            calls["n"] += 1
+            if calls["n"] == 3:
+                # 第一轮绑新 IP 之后、第二轮开始之前置位。
+                stop_event.set()
+            return orig_create(args, **kwargs)
+
+        cli.run = counting_run
+        result = change_public_ip(
+            cli, FAKE_COMPARTMENT, FAKE_INSTANCE,
+            prefix="129.150.48.", max_retries=3,
+            stop_event=stop_event)
+        self.assertTrue(result["stopped"])
+        self.assertTrue(result["cancelled"])
+        self.assertEqual(result["new_ip"], "198.51.100.10")
+        self.assertEqual(result["attempts"], 1)
+
     def test_no_prefix_changes_once(self):
         cli = FakeCli(["198.51.100.10"], old_ip=dict(OLD_EPHEMERAL))
         result = change_public_ip(cli, FAKE_COMPARTMENT, FAKE_INSTANCE)
@@ -556,7 +600,7 @@ class TestChangeIpEndpoint(ChangeIpWebTestCase):
         self.assertIn("old_ip_released", body)
         mock_change.assert_called_once_with(
             ANY, ANY, FAKE_INSTANCE, prefix="129.150.48.0/24",
-            max_retries=5, on_old_ip_record=ANY)
+            max_retries=5, on_old_ip_record=ANY, stop_event=ANY)
 
     def test_default_body_keeps_old_call_shape(self):
         self._mock_resolve()
@@ -573,7 +617,8 @@ class TestChangeIpEndpoint(ChangeIpWebTestCase):
         self.assertEqual(r.json()["new_ip"], "203.0.113.99")
         self.assertIn("task_id", r.json())
         mock_change.assert_called_once_with(
-            ANY, ANY, FAKE_INSTANCE, on_old_ip_record=ANY)
+            ANY, ANY, FAKE_INSTANCE, on_old_ip_record=ANY,
+            stop_event=ANY)
 
     def test_string_return_still_works(self):
         self._mock_resolve()

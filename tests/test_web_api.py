@@ -1328,9 +1328,23 @@ class TestCreateAndTasksApi(WebApiTestCase):
         # first, then the user's own script; mocked: no real SSH trigger
         # thread). DD 触发 + 初始化被启动，传的是合并后的脚本（先安全加固、
         # 再用户自己的脚本；已 mock，不起真触发线程）。
-        deadline = time.time() + 2.0
-        while not mock_dd_init.called and time.time() < deadline:
+        # 任务先标 done、再在 _notify_grab_success 里起 DD（见
+        # web/tasks.py），所以等 done 后还要等 DD 块跑完：轮询任务
+        # 日志里的“已起 DD 初始化任务”，10 秒上限；直接轮询
+        # mock_dd_init.called 在机器忙时 2 秒不够，会抖动（DD 前的
+        # 防火墙同步里有一次真实 OCI 查询，耗时随网络波动）。
+        deadline = time.time() + 10.0
+        started = False
+        while time.time() < deadline:
+            record = task_store.get_record(TASKS.tasks_file, task_id)
+            if record and (
+                    "已起 DD 初始化任务" in (record.get("detail") or "")
+                    or any("已起 DD 初始化任务" in (line or "")
+                           for line in (record.get("logs") or []))):
+                started = True
+                break
             time.sleep(0.05)
+        self.assertTrue(started, "DD 初始化任务应在 10 秒内起动")
         self.assertTrue(mock_dd_init.called, "DD 开时应起 DD 初始化")
         combined = mock_dd_init.call_args.args[2]
         self.assertIn("#!/bin/bash\necho hi", combined)
@@ -1447,9 +1461,23 @@ class TestCreateAndTasksApi(WebApiTestCase):
         params = (record.get("grab_spec") or {}).get("params") or {}
         self.assertTrue(params.get("dd"))
         self.assertFalse(params.get("install_security"))
-        deadline = time.time() + 2.0
-        while not mock_dd_init.called and time.time() < deadline:
+        # 任务先标 done、再在 _notify_grab_success 里起 DD（见
+        # web/tasks.py），所以等 done 后还要等 DD 块跑完：轮询任务
+        # 日志里的“已起 DD 初始化任务”，10 秒上限；直接轮询
+        # mock_dd_init.called 在机器忙时 2 秒不够，会抖动（DD 前的
+        # 防火墙同步里有一次真实 OCI 查询，耗时随网络波动）。
+        deadline = time.time() + 10.0
+        started = False
+        while time.time() < deadline:
+            record = task_store.get_record(TASKS.tasks_file, task_id)
+            if record and (
+                    "已起 DD 初始化任务" in (record.get("detail") or "")
+                    or any("已起 DD 初始化任务" in (line or "")
+                           for line in (record.get("logs") or []))):
+                started = True
+                break
             time.sleep(0.05)
+        self.assertTrue(started, "DD 初始化任务应在 10 秒内起动")
         self.assertTrue(mock_dd_init.called, "DD 开时应起 DD 初始化")
         combined = mock_dd_init.call_args.args[2]
         self.assertIn("#!/bin/bash\necho hi", combined)
