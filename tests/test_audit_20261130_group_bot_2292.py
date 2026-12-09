@@ -513,7 +513,7 @@ class M2NonceMigrationTestCase(unittest.TestCase):
 
     def test_still_unmigrated_listed(self):
         for action in ("start", "stop", "restart", "changeip", "resize",
-                       "reinstall", "delipv6", "delobj", "delplan",
+                       "dd", "delipv6", "delobj", "delplan",
                        "delmfa", "createapikey", "resetpwd", "restartbot",
                        "upgrade"):
             self.assertIn(action, UNMIGRATED_CONFIRM_ACTIONS)

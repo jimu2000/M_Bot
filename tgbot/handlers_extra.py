@@ -5,7 +5,7 @@
 配额、流量/费用、订阅信息、一键测活、任务、profile、IP / IPv6、
 被暂停开机、升降配、磁盘、用户/邮箱、工作流、区域、本机负载、日志、
 快捷开机、监控/自启/每日报告、MFA、批量操作、A1 配置体检，
-以及实例详情操作：改名、重装系统、串行控制台。
+以及实例详情操作：改名、一键 DD、串行控制台。
 监控增强（流量守护、停机保活、SSL 监控）也在本模块，纯逻辑与
 配置持久化在 tgbot/monitoring.py 里。
 阶段 5 工作包 D 新增：对象存储、Email 发件人、抢机计划、
@@ -22,7 +22,7 @@
     由 bot.py 直接注册到本模块的对应函数，不经过 handlers.py。
     开机表单矩阵的回调（bf: 前缀）与快捷开机一键启动（b:load:）也在
     本模块，表单状态机与键盘在 tgbot/boot_form.py 里。
-  - 改名 / 重装 / SSL 添加域名 / Email 发件人 / 用户改描述 / 用户改邮箱 /
+  - 改名 / 一键 DD / SSL 添加域名 / Email 发件人 / 用户改描述 / 用户改邮箱 /
     用户删除需要用户回复文字：bot.py
     注册 text_input_callback（MessageHandler，filters.TEXT & ~filters.COMMAND），
     只在 user_data["pending_input"] 存在时处理，否则忽略。
@@ -89,6 +89,7 @@ from tgbot.bark import (
     make_key_qr_png,
     mask_bark_url,
     save_bark_config,
+    send_bark,
     send_bark_test,
 )
 from tgbot.billing import (
@@ -361,7 +362,6 @@ from oci.instance import (
     get_instance,
     get_serial_console,
     list_instances,
-    reinstall_instance,
     rename_instance,
     start_instance,
     stop_instance,
@@ -418,8 +418,10 @@ from tgbot.client_ops import (
     ufw_allow_port,
     upgrade_client,
 )
-from web.tasks import (PLAN_DEFAULTS, PLANS, _dd_security_payload,
-                       _effective_ssh_port, sync_ssh_port_firewall_for_dd)
+from web.tasks import (PLAN_DEFAULTS, PLANS, InstanceTaskConflict,
+                       ProtectedInstanceError, _dd_security_payload,
+                       _effective_ssh_port, start_instance_dd,
+                       sync_ssh_port_firewall_for_dd)
 
 try:
     # Cloudflare DNS client: clouds/cloudflare.py, written by a parallel worker. Cloudflare DNS 客户端：clouds/cloudflare.py 由另一工人并行编写。
@@ -6340,7 +6342,7 @@ async def _user_key_delete_prompt(update, context, idx):
 
 async def _user_delete_prompt(update, context, user, idx):
     """u:del:<idx>：删除用户先做安全检查，再要求输入用户名确认
-    （像重装系统一样防误点），最后走 handle_confirm("deluser")。
+    （像一键 DD 一样防误点），最后走 handle_confirm("deluser")。
 
     fail-closed（2026-11-29 审计跟进）：is_last_admin 查询失败/
     超时/组信息不完整时一律拒绝，不再放行到确认页——查不到管理
@@ -7653,7 +7655,7 @@ def fmt_batch_result(verb, result, names):
     return "\n".join(lines)
 
 
-# ---- 实例改名 / 重装系统 / 串行控制台（实例详情操作） ----
+# ---- 实例改名 / 一键 DD / 串行控制台（实例详情操作） ----
 
 @require_allowed
 async def handle_rename_prompt(update, context):
@@ -7676,25 +7678,68 @@ async def handle_rename_prompt(update, context):
         update, context, "rename.prompt", name=name))
 
 
-@require_allowed
-async def handle_reinstall_prompt(update, context):
-    """实例操作“重装系统”的确认提示（dispatch 项 "reinstall"）。
+async def _dd_start_for_bot(update, context, idx, root_password=None,
+                            token=None, chat_id=None, lang="zh"):
+    """机器人端一键 DD 的实际启动（二次确认后 / 补密码后共用）。
 
-    由 handlers.py 的 "i:reinstall:<idx>" 回调转发。用户需回复
-    完整实例名（防误点），再弹二次确认，走 handle_confirm("reinstall")。
+    调 web/tasks.py 的 start_instance_dd（与网页路由同一入口）；
+    保护 / 409 / 无密码等拒绝直接回复，不抛异常。凭据库里没有密码
+    时调用方先问用户要密码，不直接走到这里。
+    """
+    inst = resolve_instance(context, idx)
+    if inst is None:
+        await _reply(update, context, bot_i18n.tr(
+            update, context, "common.instance_gone_short"))
+        return
+    name = inst.get("display-name") or "?"
+    try:
+        task_id = await run_sync(
+            start_instance_dd, TASKS, get_cli(context),
+            inst["id"], name=name,
+            lifecycle_state=inst.get("lifecycle-state"),
+            shape=inst.get("shape") or "",
+            root_password=root_password,
+            token=bot_config.TELEGRAM_BOT_TOKEN,
+            chat_id=update.effective_chat.id,
+            lang=lang_of(update, context))
+    except ProtectedInstanceError:
+        await _reply(update, context, bot_i18n.tr(
+            update, context, "dd.protected", name=name))
+        return
+    except InstanceTaskConflict:
+        await _reply(update, context, bot_i18n.tr(
+            update, context, "dd.busy", name=name))
+        return
+    except ValueError as exc:
+        await _reply(update, context, fmt_error(
+            exc, lang=lang_of(update, context)))
+        return
+    await _reply(update, context, bot_i18n.tr(
+        update, context, "dd.started", name=name, task_id=task_id))
+
+
+@require_allowed
+async def handle_dd_prompt(update, context):
+    """实例操作“一键DD”的确认提示（dispatch 项 "dd"）。
+
+    由 handlers.py 的 "i:dd:<idx>" 回调转发。用户需回复完整实例名
+    （防误点），再弹二次确认，走 handle_confirm("dd")。默认值：
+    Debian 13、密码登录保持开启、IPv6 关闭、加 guard 公钥、装安全
+    加固；凭据库里没有 root 密码时，二次确认后会再让用户回复当前
+    root 密码（触发 SSH 与 DD 后新系统共用同一份）。
     """
     idx = context.user_data.get("pending_idx")
     inst = resolve_instance(context, idx)
     if inst is None:
         await _reply(update, context, bot_i18n.tr(
-            update, context, "reinstall.pick_first"),
+            update, context, "dd.pick_first"),
             reply_markup=back_to_oracle_keyboard(
                 lang=lang_of(update, context)))
         return
     name = inst.get("display-name") or "?"
-    context.user_data["pending_input"] = {"kind": "reinstall", "idx": idx}
+    context.user_data["pending_input"] = {"kind": "dd", "idx": idx}
     await _reply_prompt(update, context, bot_i18n.tr(
-        update, context, "reinstall.prompt", name=name))
+        update, context, "dd.prompt", name=name))
 
 
 @require_allowed
@@ -7800,13 +7845,13 @@ async def _handle_reauth_password(update, context, password):
 
 @require_allowed
 async def text_input_callback(update, context):
-    """处理用户回复的纯文字输入（改名 / 重装确认 / SSL 添加域名 /
+    """处理用户回复的纯文字输入（改名 / 一键 DD 确认 / SSL 添加域名 /
     Email 发件人 / 用户改描述 / 用户改邮箱 / 用户删除确认 /
     从备份恢复的新实例名 / 开机表单自定义值 / 开机脚本粘贴）。
 
     只在 user_data["pending_input"] 存在时处理；否则忽略
     （机器人平时不处理自由文字）。改名：校验后弹二次确认；
-    重装：输入必须与实例名完全一致，否则取消；
+    一键 DD：输入必须与实例名完全一致，否则取消；
     SSL 域名：校验格式后加入监控列表；
     Email 发件人：校验邮箱格式后弹二次确认；
     用户改描述 / 改邮箱：校验后弹二次确认；
@@ -8241,18 +8286,26 @@ async def text_input_callback(update, context):
                 bot_i18n.tr(update, context, "rename.confirm_button"),
                 lang=lang_of(update, context)))
         return
-    if kind == "reinstall":
+    if kind == "dd":
         context.user_data.pop("pending_input", None)
         if text != name:
             await _reply(update, context, bot_i18n.tr(
-                update, context, "reinstall.mismatch"))
+                update, context, "dd.mismatch"))
             return
         await _reply(update, context, bot_i18n.tr(
-            update, context, "reinstall.final_confirm", name=name),
+            update, context, "dd.final_confirm", name=name),
             reply_markup=confirm_keyboard(
-                "reinstall", idx,
-                bot_i18n.tr(update, context, "reinstall.confirm_button"),
+                "dd", idx,
+                bot_i18n.tr(update, context, "dd.confirm_button"),
                 lang=lang_of(update, context)))
+        return
+    if kind == "dd_password":
+        # 一键 DD 补密码：凭据库里没有 root 密码时，二次确认后走到
+        # 这里等用户回复当前 root 密码（触发 SSH 与 DD 后新系统共用
+        # 同一份；密码原文只传给 DD 入口，绝不记日志、不回显）。
+        context.user_data.pop("pending_input", None)
+        await _dd_start_for_bot(update, context, pending.get("idx"),
+                                root_password=text)
         return
     context.user_data.pop("pending_input", None)
 
@@ -8476,7 +8529,7 @@ async def _handle_confirm_inner(action, idx, update, context,
         oci.boot_shrink 后端跑缩容，结果走通知）。
       - delmfa：删除全部 MFA TOTP 设备（idx 无用，传 0）。
       - rename：改实例名（新名在 user_data["pending_rename_name"]）。
-      - reinstall：重装系统（用当前镜像重建引导卷）。
+      - dd：一键 DD（原地重装为 Debian 13，见 start_instance_dd）。
       - batchstart/batchstop/batchrestart/batchterminate：批量操作
         （选中实例在 user_data["batch_selected"]，idx 无用，传 0）。
       - delbucket：删除 Bucket（idx 是 user_data["os_buckets"] 的下标；
@@ -8653,11 +8706,14 @@ async def _handle_confirm_inner(action, idx, update, context,
         TASKS.update(
             task_id, status="done",
             detail=f"换 IP 完成：实例 {inst['id']}")
+        is_hit = False
         if isinstance(result, dict):
             # 新版核心返回 dict：{"new_ip", "attempts", "matched", ...}。
             new_ip = result.get("new_ip") or "?"
             attempts = result.get("attempts") or 1
             matched = result.get("matched", True)
+            old_ip = result.get("old_ip")
+            is_hit = bool(prefix and matched)
             if prefix and not matched:
                 text = bot_i18n.tr(
                     update, context, "changeip.done_prefix_miss", name=name,
@@ -8675,6 +8731,21 @@ async def _handle_confirm_inner(action, idx, update, context,
                                ip=result)
         if not await _edit_changeip_progress(context, progress, text):
             await _reply(update, context, text)
+        if is_hit:
+            # 撞中目标段：TG 已由上面进度消息的原地编辑覆盖，这里只补
+            # Bark（双通道的另一路）；未撞中、单换不发。run_sync 走
+            # 后台线程，不阻塞事件循环；失败静默，不影响换 IP 结果。
+            try:
+                lang = lang_of(update, context)
+                title = bot_i18n.t(
+                    lang, "changeip.notify_prefix_hit_title", name=name)
+                body = bot_i18n.t(
+                    lang, "changeip.notify_prefix_hit_body",
+                    old=old_ip or "—", new=new_ip, attempts=attempts,
+                    prefix=prefix)
+                await run_sync(send_bark, title, body)
+            except Exception:  # noqa: BLE001 - Bark 失败不影响换 IP
+                pass
         return True
 
     if action == "resize":
@@ -9111,21 +9182,23 @@ async def _handle_confirm_inner(action, idx, update, context,
             new_name=new_name))
         return True
 
-    if action == "reinstall":
+    if action == "dd":
         inst = resolve_instance(context, idx)
         if inst is None:
             await _reply(update, context, bot_i18n.tr(
                 update, context, "common.instance_gone_short"))
             return True
-        try:
-            await run_sync(reinstall_instance, get_cli(context), inst["id"])
-        except Exception as exc:  # noqa: BLE001
-            await _reply(update, context, fmt_error(
-                exc, lang=lang_of(update, context)))
-            return True
         name = inst.get("display-name") or "?"
-        await _reply(update, context, bot_i18n.tr(
-            update, context, "reinstall.done", name=name))
+        # 凭据库里没有 root 密码时不直接拒绝：让用户回复当前 root
+        # 密码（触发 SSH 与 DD 后新系统共用同一份），收到后走
+        # text_input_callback 的 dd_password 分支再启动。
+        if not resolve_root_password(inst["id"]):
+            context.user_data["pending_input"] = {
+                "kind": "dd_password", "idx": idx}
+            await _reply(update, context, bot_i18n.tr(
+                update, context, "dd.need_password", name=name))
+            return True
+        await _dd_start_for_bot(update, context, idx)
         return True
 
     if action in ("batchstart", "batchstop", "batchrestart", "batchterminate"):
@@ -11421,7 +11494,7 @@ async def handle_cfip(update, context):
 
 # ================= /oracle 菜单分发 =================
 
-# Menu keys implemented by this module -> handlers ("changeip"/"rename"/"reinstall"/"console"/"bootswap" are not menu items but forwards for instance actions "i:<act>:<idx>"). 本模块实现的菜单项 key -> handler（"changeip"/"rename"/"reinstall"/"console"/"bootswap" 不是菜单项，是实例操作 "i:<act>:<idx>" 的转发项）。
+# Menu keys implemented by this module -> handlers ("changeip"/"rename"/"dd"/"console"/"bootswap" are not menu items but forwards for instance actions "i:<act>:<idx>"). 本模块实现的菜单项 key -> handler（"changeip"/"rename"/"dd"/"console"/"bootswap" 不是菜单项，是实例操作 "i:<act>:<idx>" 的转发项）。
 # "console"/"bootswap" 不是菜单项，是实例操作 "i:<act>:<idx>" 的转发项）。
 # Items not listed here make dispatch return False: 未列出的项 dispatch 返回 False：
 #   - instances: core items, handled by handlers.py, not this module; - instances：核心项，由 handlers.py 处理，不在本模块；
@@ -11471,7 +11544,7 @@ _DISPATCH = {
     "oracleping": handle_oracleping,
     "cfip": handle_cfip,
     "rename": handle_rename_prompt,
-    "reinstall": handle_reinstall_prompt,
+    "dd": handle_dd_prompt,
     "console": handle_console,
     "bootswap": handle_bootswap,
     "bootbackup": instance_boot_backup_callback,

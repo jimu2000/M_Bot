@@ -70,11 +70,11 @@ REAUTH_REQUIRED_ACTIONS = frozenset({
 # NONCE_REQUIRED_ACTIONS 并在发起处调 register_pending_confirm）。
 # 实例启停/终止（handlers.py confirm_callback）、换 IP、改规格、
 # 删启动盘/备份/保留 IP/IPv6/Bucket/对象、批量操作、删 MFA、
-# 建用户/密钥、改用户描述/邮箱、重装/恢复/换盘、删抢机计划、
+# 建用户/密钥、改用户描述/邮箱、恢复/换盘、删抢机计划、
 # 服务重启与升级等均在此列。
 UNMIGRATED_CONFIRM_ACTIONS = frozenset({
     "start", "stop", "restart",
-    "changeip", "resize", "reinstall", "restorebb", "bootswap",
+    "changeip", "resize", "dd", "restorebb", "bootswap",
     "bootshrink",
     "deloldestbb",
     "delipv6", "delobj", "delplan",

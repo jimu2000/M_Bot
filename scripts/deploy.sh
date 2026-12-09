@@ -60,17 +60,17 @@ REPO_URL="https://github.com/jimu2000/M_Bot.git"
 # check out this published tag (and, when set, this exact commit).
 # An unpinned clone is refused, before any code is run or any dependency
 # installed; a moved tag is refused once MBOT_PINNED_COMMIT is filled
-# (the v2.43.7 tag is pushed and the commit is filled; TAG moved to
-# v2.43.8 for this release, COMMIT to be refilled once the v2.43.8 tag
-# is pushed). 钉死版本
+# (TAG moved to v2.43.9 for this release; COMMIT still holds the
+# v2.43.8 tag commit fa7adb19, to be filled with the v2.43.9 tag
+# commit after the tag is pushed). 钉死版本
 # （与 install.sh 同值）：安装 / 升级只签出这个已发布 tag
 # （MBOT_PINNED_COMMIT 非空时还要是这个 commit）；未钉死的签出直接拒绝，
 # 代码未运行、依赖未安装；COMMIT 已填好，tag 被移动时会拦住。
-# P0-1（见 install.sh）：MBOT_PINNED_TAG 已升到 v2.43.8（本次发版）；
-# MBOT_PINNED_COMMIT 仍填 v2.43.7 tag 的真实 commit（v2.43.8 tag 推送后
-# 用 `git ls-remote` 查得填入三处）。
-MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.8}"
-MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-e420ed83760b4181394fb8d82e707a64e512955f}"
+# P0-1（见 install.sh）：MBOT_PINNED_TAG 已升到 v2.43.9（本次发版）；
+# MBOT_PINNED_COMMIT 已填 v2.43.8 tag 的真实 commit（v2.43.8 tag 推送后
+# 用 `git ls-remote` 查得并填入三处）。
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.9}"
+MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-fa7adb19fe78f26f290e5f625c28a26d6fbb58dc}"
 # pip itself is pinned too (requirements.lock has no pip entry) and
 # hash-anchored in requirements-pip.lock (M1): install pip from that
 # file with --require-hashes before the dependency lockfile, never an

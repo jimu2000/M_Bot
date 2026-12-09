@@ -249,13 +249,13 @@ class TestVerifyPinnedHead(unittest.TestCase):
             verify_pinned_head("/opt/rbot-clone", pinned_tag="v2.28.0",
                                pinned_commit="")
 
-    def test_default_pinned_tag_is_v2_43_8(self):
-        # 默认钉死 v2.43.8（与 install.sh / scripts/deploy.sh 同值，
-        # P0-1 挪锚）；COMMIT 仍填 v2.43.7 tag 的真实 commit（v2.43.8 tag
+    def test_default_pinned_tag_is_v2_43_9(self):
+        # 默认钉死 v2.43.9（与 install.sh / scripts/deploy.sh 同值，
+        # P0-1 挪锚）；COMMIT 仍填 v2.43.8 tag 的真实 commit（v2.43.9 tag
         # 推送后用 `git ls-remote` 查得填入）；环境变量 MBOT_PINNED_TAG 未设置时生效。
-        self.assertEqual(PINNED_TAG, "v2.43.8")
+        self.assertEqual(PINNED_TAG, "v2.43.9")
         self.assertEqual(
-            PINNED_COMMIT, "e420ed83760b4181394fb8d82e707a64e512955f")
+            PINNED_COMMIT, "fa7adb19fe78f26f290e5f625c28a26d6fbb58dc")
 
 
 class TestUpgradeClient(unittest.TestCase):

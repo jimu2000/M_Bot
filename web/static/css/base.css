@@ -545,19 +545,32 @@ tr.task-row.expanded { background: var(--surface-hover); }
   border-radius: 12px;
   box-shadow: var(--shadow-lg);
   width: 100%; max-width: 480px;
-  max-height: 88vh; overflow-y: auto;
+  /* iOS 上 vh 包含浏览器 chrome 高度，88vh 会超出可视视口；
+     dvh 为主、vh 兜底。整框改为纵向 flex：标题与按钮常驻，
+     只有内容区内部滚动，确认按钮永远够得着。 */
+  max-height: 88vh; max-height: 88dvh;
+  display: flex; flex-direction: column;
+  overflow: hidden;
 }
 .modal-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 15px 18px;
   border-bottom: 1px solid var(--border);
   font-size: 15.5px; font-weight: 600;
+  flex-shrink: 0;
 }
-.modal-body { padding: 16px 18px; }
+.modal-body { padding: 16px 18px; overflow-y: auto; min-height: 0; flex: 1 1 auto; }
 .modal-foot {
   display: flex; justify-content: flex-end; gap: 10px;
   padding: 14px 18px;
   border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+/* 弹框里的嵌套容器（缩容的多步骤 div、表单里的 body/foot）：
+   同样纵向 flex、可收缩，滚动链才能传到 .modal-body。
+   [hidden] 的步骤不参与（仍按 UA 规则隐藏）。 */
+.modal-box > :not(.modal-head):not(.modal-body):not(.modal-foot):not(.modal-overlay):not([hidden]) {
+  display: flex; flex-direction: column; min-height: 0;
 }
 .modal-close { border: none; background: transparent; color: var(--text-muted); font-size: 19px; line-height: 1; }
 .modal-close:hover { color: var(--text); }

@@ -53,7 +53,7 @@
       <div class="form-group">
         <label for="terminate-confirm-name" data-i18n="instances.terminate_confirm_label">完整输入实例名确认终止</label>
         <input type="text" id="terminate-confirm-name" required autocomplete="off">
-        <p class="hint" data-i18n="instances.reinstall_hint">输入必须与实例名完全一致，否则无法提交。</p>
+        <p class="hint" data-i18n="instances.terminate_hint">输入必须与实例名完全一致，否则无法提交。</p>
       </div>
     </div>
     <div class="modal-foot">
@@ -103,29 +103,37 @@
   </div>
 </div>
 
-{# Reinstall OS modal (requires typing the instance name to confirm). 重装系统弹窗（需输入实例名确认）。 #}
-<div class="modal-overlay" id="reinstall-modal" hidden>
+{# One-click DD modal (requires typing the instance name to confirm). 一键 DD 弹窗（需输入实例名确认）。 #}
+{% if dd_enabled %}
+<div class="modal-overlay" id="dd-modal" hidden>
   <div class="modal-box">
     <div class="modal-head">
-      <span data-i18n="instances.reinstall">重装系统</span>
-      <button type="button" class="modal-close" data-close-modal="reinstall-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
+      <span data-i18n="instances.dd">一键DD</span>
+      <button type="button" class="modal-close" data-close-modal="dd-modal" data-i18n-aria="common.close" aria-label="关闭">×</button>
     </div>
-    <form id="reinstall-form">
+    <form id="dd-form">
       <div class="modal-body">
-        <p><span data-i18n="instances.reinstall_prefix">重装实例</span> <b id="reinstall-name"></b><span data-i18n="instances.reinstall_suffix">：将清空系统盘的全部数据，不可恢复；实例 OCID 与 IP 地址保留不变。</span></p>
+        <p><span data-i18n="instances.dd_prefix">一键 DD 实例</span> <b id="dd-name"></b><span data-i18n="instances.dd_suffix">：原地重装为 Debian 13，将清空系统盘的全部数据，不可恢复；实例 OCID 与公网 IP 地址保留不变。</span></p>
+        <p class="hint" data-i18n="instances.dd_defaults">默认值：密码登录保持开启、IPv6 关闭、加 guard 公钥、装安全加固；DD 约需 ARM 10 分钟 / AMD 20 分钟，完成后双通道通知。</p>
         <div class="form-group">
-          <label for="reinstall-confirm-name" data-i18n="instances.reinstall_confirm_label">完整输入实例名确认重装</label>
-          <input type="text" id="reinstall-confirm-name" required autocomplete="off">
-          <p class="hint" data-i18n="instances.reinstall_hint">输入必须与实例名完全一致，否则无法提交。</p>
+          <label for="dd-root-password" data-i18n="instances.dd_password_label">当前 root 密码（可选，留空用凭据库里的密码）</label>
+          <input type="password" id="dd-root-password" autocomplete="off">
+          <p class="hint" data-i18n="instances.dd_password_hint">触发 DD 与 DD 后新系统共用同一份密码；凭据库里没有密码时必须填写。</p>
+        </div>
+        <div class="form-group">
+          <label for="dd-confirm-name" data-i18n="instances.dd_confirm_label">完整输入实例名确认 DD</label>
+          <input type="text" id="dd-confirm-name" required autocomplete="off">
+          <p class="hint" data-i18n="instances.dd_hint">输入必须与实例名完全一致，否则无法提交。</p>
         </div>
       </div>
       <div class="modal-foot">
-        <button type="button" class="btn" data-close-modal="reinstall-modal" data-i18n="common.cancel">取消</button>
-        <button type="submit" class="btn btn-danger" data-i18n="instances.confirm_reinstall">确认重装</button>
+        <button type="button" class="btn" data-close-modal="dd-modal" data-i18n="common.cancel">取消</button>
+        <button type="submit" class="btn btn-danger" data-i18n="instances.confirm_dd">确认 DD</button>
       </div>
     </form>
   </div>
 </div>
+{% endif %}
 
 <div class="modal-overlay" id="console-modal" hidden>
   <div class="modal-box">

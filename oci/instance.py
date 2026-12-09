@@ -273,34 +273,6 @@ def resize_instance(cli, instance_id, ocpus, memory_gb):
     return _unwrap(result) or {}
 
 
-def reinstall_instance(cli, instance_id, image_id=None):
-    """重装系统：用 compute instance update --source-details 重建引导卷。
-
-    警告：重装会清空系统盘（引导卷）上的全部数据，不可恢复；
-    实例 OCID 与 IP 地址（公网/内网）保留不变。
-    image_id 不传时用实例当前镜像重装（先 get 查 source-details
-    里的 image-id，查不到时抛 ValueError）；传了则换成指定镜像重装。
-    --force 必加（同 rename_instance）。
-    返回更新后的实例详情字典（已解包 data）。
-    """
-    if image_id is None:
-        detail = _unwrap(get_instance(cli, instance_id)) or {}
-        source = detail.get("source-details") or {}
-        image_id = source.get("image-id")
-        if not image_id:
-            raise ValueError(
-                "无法获取当前实例的镜像 ID，请显式传入 image_id")
-    source_details = json.dumps({
-        "sourceType": "image",
-        "imageId": image_id,
-    })
-    result = cli.run(["compute", "instance", "update",
-                      "--instance-id", instance_id,
-                      "--source-details", source_details,
-                      "--force"])
-    return _unwrap(result) or {}
-
-
 def _console_connection_summary(connection):
     """把一个控制台连接字典精简成 get_serial_console 的返回形状。"""
     connection = connection or {}

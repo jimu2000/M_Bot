@@ -60,7 +60,8 @@ except ImportError:  # pragma: no cover - 后端模块未就绪时的占位分�
 from oci.client import OCIClient, QuotaExceededError
 from oci.images import resolve_region_image_id
 from oci.dd_init import (DD_DISABLED_MESSAGE, DD_ENABLED, DD_SSH_PORT,
-                         normalize_ssh_port, start_dd_trigger_and_init,
+                         is_protected_dd_target, normalize_ssh_port,
+                         start_dd_trigger_and_init, validate_dd_password,
                          validate_ssh_public_key)
 from oci.grabber import GrabCancelledError, Grabber
 from oci.network import get_instance_ipv6, get_public_ip, wait_for_public_ip
@@ -676,6 +677,141 @@ def sync_ssh_port_firewall_for_dd(cli, instance_id, new_port,
         except Exception:  # noqa: BLE001 - 日志失败不影响同步结果
             pass
     return result
+
+
+class ProtectedInstanceError(ValueError):
+    """一键 DD 拒绝：目标是受保护实例（面板本机 .160 / 哨兵 .121）。"""
+
+
+class InstanceTaskConflict(ValueError):
+    """实例已有进行中的 DD / 换 IP 任务，拒绝并发。"""
+
+
+def _running_blocking_task(registry, instance_id,
+                           kinds=("dd", "change-ip")):
+    """返回该实例正在跑的 DD / 换 IP 任务 (kind, id)；没有返回 None。
+
+    与 web/routes/instances.py 的 _running_change_ip_task 同款匹配：
+    任务 detail/label 里含实例 OCID 即算该实例的任务。
+    """
+    for task in registry.list():
+        if task.get("kind") not in kinds:
+            continue
+        if task.get("status") not in ("pending", "running"):
+            continue
+        haystack = f"{task.get('detail') or ''} {task.get('label') or ''}"
+        if instance_id in haystack:
+            return task.get("kind"), task.get("id")
+    return None
+
+
+def start_instance_dd(registry, cli, instance_id, *, name, public_ip=None,
+                      lifecycle_state=None, shape="", region_code=None,
+                      root_password=None, token=None, chat_id=None,
+                      lang="zh"):
+    """一键 DD：已有机子原地重装为 Debian 13（InstallNET）。
+
+    网页 POST /api/instances/{id}/dd 与机器人“一键DD”共用同一入口。
+    默认值：Debian 13、密码登录保持开启（P0-16：一键默认不提供用户
+    公钥，绝不能关密码登录）、IPv6 关闭、加 guard 公钥、装安全加固。
+    root_password 不传时用凭据库里存的那份（触发 SSH 与 DD 后新系统
+    共用同一份密码）；两处都没有时抛 ValueError，调用方让用户填写。
+    触发连原系统的当前 SSH 端口（凭据库里记的端口，没有记时 22）；
+    DD 后新系统用同一端口（没记过时默认 DD_SSH_PORT），凭据库与
+    OCI 防火墙随之同步。只起后台线程、立即返回 task_id，进度进任务
+    记录与双通道通知（dd_done 走 notify_dd_done，失败走 notify_dual）。
+    拒绝时抛：ProtectedInstanceError（受保护实例）、
+    InstanceTaskConflict（已有进行中 DD/换 IP 任务）、ValueError
+    （DD 禁用 / 无公网 IP / 未运行 / 无密码 / 密码非法）。
+    """
+    if not DD_ENABLED:
+        raise ValueError(DD_DISABLED_MESSAGE)
+    if public_ip is None and cli is not None:
+        try:
+            public_ip = get_public_ip(cli, instance_id)
+        except Exception:  # noqa: BLE001 - 取不到 IP 即按无 IP 处理
+            public_ip = None
+    if is_protected_dd_target(public_ip):
+        raise ProtectedInstanceError(
+            "该实例是受保护实例（面板本机 / 哨兵），绝不能 DD")
+    if not public_ip:
+        raise ValueError("实例暂无公网 IP，无法 DD")
+    if lifecycle_state and lifecycle_state != "RUNNING":
+        raise ValueError(f"实例未运行（{lifecycle_state}），无法 DD")
+    blocking = _running_blocking_task(registry, instance_id)
+    if blocking:
+        kind, _task_id = blocking
+        raise InstanceTaskConflict(
+            "这台实例正在跑"
+            f"{'DD' if kind == 'dd' else '换 IP'}任务，请等任务结束后再 DD")
+    dd_password = (root_password or "").strip() or resolve_root_password(
+        instance_id)
+    if not dd_password:
+        raise ValueError("凭据库里没有这台的 root 密码，请填写当前 root 密码")
+    try:
+        validate_dd_password(dd_password)
+    except ValueError as exc:
+        raise ValueError(f"root 密码不符合 DD 要求：{exc}") from exc
+    trigger_port = get_ssh_port(instance_id) or 22
+    new_port = get_ssh_port(instance_id) or DD_SSH_PORT
+    if region_code is None:
+        region_code = getattr(cli, "region", None)
+    dd_files, dd_script, dd_keys, dd_user_keys = _dd_security_payload(
+        None, None, install_security=True)
+    # P0-16：一键 DD 默认不提供用户公钥，disable_password_login 必须
+    # False——密码登录保持开启，绝不能关（guard 公钥不算用户 key，
+    # dd_user_keys 为空也一样）。
+    task_id = registry.create(
+        "dd", detail=f"实例 {name} 一键 DD 到 Debian 13",
+        label=f"DD · {instance_id}")
+    registry.set_status(task_id, "running")
+    expected = ("约 10 分钟" if shape == "VM.Standard.A1.Flex"
+                else "约 20 分钟")
+    registry.append_log(
+        task_id,
+        f"一键 DD 已开始：{name}（{public_ip}），Debian 13，密码登录"
+        f"保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 {new_port}，"
+        f"预计{expected}（ARM 约 10 分钟 / AMD 约 20 分钟）。")
+
+    def _log(message):
+        registry.append_log(task_id, message)
+
+    def _on_event(event_type, message, _name=name, _ip=public_ip):
+        if event_type == "dd_done":
+            delete_os_version(instance_id)
+            sync_ssh_port_firewall_for_dd(
+                cli, instance_id, new_port, old_port=trigger_port,
+                log=_log)
+            try:
+                save_credential(instance_id, dd_password, ip=_ip,
+                                instance_name=_name, ssh_port=new_port)
+            except Exception as exc:  # noqa: BLE001 - 存失败只记日志
+                _log(f"root 密码保存失败：{exc}")
+            notify_dd_done(token, chat_id, _name, _ip,
+                           root_password=dd_password, ssh_port=new_port,
+                           has_init_script=bool(dd_script), lang=lang)
+            registry.set_result(task_id, {
+                "instance_id": instance_id, "name": _name,
+                "public_ip": _ip, "ssh_port": new_port})
+        elif event_type == "init_done":
+            notify_dual(token, chat_id, "✅ 初始化完成", message)
+            registry.set_status(task_id, "done")
+        elif event_type in ("dd_timeout", "init_timeout",
+                            "init_failed", "dd_trigger_failed",
+                            "dd_host_key_changed"):
+            notify_dual(token, chat_id, "❌ DD 初始化失败", message)
+            registry.set_status(task_id, "failed")
+        _log(message)
+
+    sync_ssh_port_firewall_for_dd(cli, instance_id, new_port, log=_log)
+    start_dd_trigger_and_init(
+        public_ip, dd_password, dd_script, instance_name=name,
+        port=new_port, on_event=_on_event, ssh_keys=dd_keys,
+        user_ssh_keys=dd_user_keys, files=dd_files,
+        enable_ipv6=False, expected_ipv6=None,
+        disable_password_login=False, region=region_code,
+        trigger_ssh_port=trigger_port)
+    return task_id
 
 
 def _notify_grab_success(registry, task_id, cli, params, result, notify):

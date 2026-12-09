@@ -75,6 +75,30 @@ DD_ENABLED = True
 DD_DISABLED_MESSAGE = "DD 已暂停维护，请勿使用"
 
 
+# 一键 DD 受保护实例（按公网 IP 识别）：面板本机与哨兵绝不能 DD——
+# DD 会清空系统盘，面板与哨兵丢了无法自愈。命中时调用方明确拒绝、
+# 不执行。真实 IP 绝不能写进公开仓库（脱敏规则）：列表从服务端专属
+# 环境变量 MBOT_PROTECTED_DD_IPS 读（逗号分隔，写在
+# /opt/rbot-clone/.rbot-clone.env 里，该文件只在服务器上有、rsync
+# 不覆盖）；部署时必须配好，否则保护为空、DD 不拒绝任何实例。
+# 公网 IP 是面板能直接读到的稳定标识；OCID 未进仓库（已脱敏），
+# 如需再加 OCID 钉死可后续补。
+def _load_protected_dd_public_ips():
+    raw = os.environ.get("MBOT_PROTECTED_DD_IPS", "")
+    return frozenset(ip.strip() for ip in raw.split(",") if ip.strip())
+
+
+PROTECTED_DD_PUBLIC_IPS = _load_protected_dd_public_ips()
+if not PROTECTED_DD_PUBLIC_IPS:
+    logger.warning("MBOT_PROTECTED_DD_IPS 未配置：一键 DD 的受保护实例"
+                   "保护未启用，部署前必须在 .rbot-clone.env 里配好")
+
+
+def is_protected_dd_target(public_ip):
+    """该公网 IP 是否属于一键 DD 的受保护实例（面板本机 / 哨兵）。"""
+    return (public_ip or "").strip() in PROTECTED_DD_PUBLIC_IPS
+
+
 def ensure_dd_enabled():
     """DD 全局开关检查：关闭时抛 RuntimeError，调用方按失败处理。
 
@@ -2359,7 +2383,7 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
                        poll_interval=DD_TRIGGER_POLL_SECONDS,
                        sleep=time.sleep, stop_event=None,
                        enable_ipv6=False, region=None,
-                       expected_fingerprint=None):
+                       expected_fingerprint=None, trigger_port=None):
     """等原系统 SSH 22 通，再把 DD 脚本传上去后台跑，触发 DD 重装。
 
     v2.41.0：DD 不再靠 cloud-init user-data 首启触发（2026-12-07 实测：
@@ -2377,7 +2401,11 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
     host key 用独立的 TOFU store 钉住：DD 会重装系统、指纹会变，
     watcher（run_dd_init）另有自己的 store，不共用。
     ssh_port：DD 脚本里 InstallNET 设的目标 SSH 端口（默认
-    DD_SSH_PORT）；触发本身始终连原系统的 22 端口。
+    DD_SSH_PORT）；触发本身连原系统的 SSH 端口，默认 22（新机
+    Ubuntu）；已 DD 过的实例 SSH 不在 22 上，调用方须传 trigger_port
+   （凭据库里记的当前端口），否则触发等不到 SSH。
+    trigger_port：触发时连接原系统的 SSH 端口（默认 DD_TRIGGER_SSH_PORT
+    即 22）；不传时行为与旧版完全一致。
     v2.42.0 P1：启动脚本前先清掉上次失败残留的 DD 失败标记
     （/root/mbot-dd-failed，DD 脚本开头也会再清一次，双保险；
     watcher 只认本次运行写的标记）；启动确认成功后、实例重启前，
@@ -2406,13 +2434,14 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
                        "已阻断 DD 触发。")
     script = build_dd_script(password, ssh_port=ssh_port,
                              enable_ipv6=enable_ipv6, region=region)
+    trigger_port = trigger_port or DD_TRIGGER_SSH_PORT
     host_key_store = {}
     deadline = time.monotonic() + timeout
     while True:
         if stop_event is not None and stop_event.is_set():
             return False, "DD 触发已取消"
         try:
-            client = _ssh_connect(public_ip, DD_TRIGGER_SSH_PORT, password,
+            client = _ssh_connect(public_ip, trigger_port, password,
                                   host_key_store=host_key_store,
                                   expected_fingerprint=expected_fingerprint)
         except HostKeyChangedError as exc:
@@ -2420,9 +2449,11 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
                            public_ip, exc)
             return False, f"DD 触发中止：SSH host key 指纹变化（{exc}）"
         except Exception as exc:  # noqa: BLE001 - 连不上就是还没好
-            logger.debug("DD 触发等待 SSH 22 未通 %s：%s", public_ip, exc)
+            logger.debug("DD 触发等待 SSH %s 未通 %s：%s",
+                         trigger_port, public_ip, exc)
             if time.monotonic() >= deadline:
-                return False, (f"等 SSH 22 超时（{int(timeout // 60)} 分钟），"
+                return False, (f"等 SSH {trigger_port} 超时"
+                               f"（{int(timeout // 60)} 分钟），"
                                f"DD 未触发：{exc}")
             sleep(poll_interval)
             continue
@@ -2529,7 +2560,8 @@ def start_dd_trigger_and_init(public_ip, password, init_script,
                               user_ssh_keys=None,
                               files=None, expected_fingerprint=None,
                               enable_ipv6=False, expected_ipv6=None,
-                              disable_password_login=True, region=None):
+                              disable_password_login=True, region=None,
+                              trigger_ssh_port=None):
     """开 daemon 线程：先 SSH 触发 DD，再起 DD 等待 + 初始化（run_dd_init）。
 
     v2.41.0 新流程：DD 不再靠 user-data 首启触发，抢机成功后先等
@@ -2547,6 +2579,9 @@ def start_dd_trigger_and_init(public_ip, password, init_script,
     默认 True）。user_ssh_keys 见 run_dd_init（用户自己的 SSH 公钥，
     关密码登录的判断只看它，guard 公钥不算）。region 见
     trigger_dd_via_ssh（圣何塞时安装命令加 -mirror 快镜像）。
+    trigger_ssh_port 见 trigger_dd_via_ssh（触发时连原系统的 SSH
+    端口；不传默认 22，新机流程一字不动；已 DD 过的实例须传凭据库
+    里记的当前端口）。
     """
     ensure_dd_enabled()
     def _emit(event_type, message):
@@ -2560,7 +2595,8 @@ def start_dd_trigger_and_init(public_ip, password, init_script,
         ok, message = trigger_dd_via_ssh(
             public_ip, password, ssh_port=port, stop_event=stop_event,
             enable_ipv6=enable_ipv6, region=region,
-            expected_fingerprint=expected_fingerprint)
+            expected_fingerprint=expected_fingerprint,
+            trigger_port=trigger_ssh_port)
         if not ok:
             _emit("dd_trigger_failed",
                   f"实例 {instance_name}（{public_ip}）DD 触发失败：{message}")

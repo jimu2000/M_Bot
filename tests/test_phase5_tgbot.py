@@ -157,7 +157,7 @@ class TestOracleMenuItems(Phase5TgbotTestCase):
         callbacks = [b.callback_data for row in keyboard.inline_keyboard
                      for b in row]
         self.assertIn("i:rename:0", callbacks)
-        self.assertIn("i:reinstall:0", callbacks)
+        self.assertIn("i:dd:0", callbacks)
         self.assertIn("i:console:0", callbacks)
 
     def test_batch_keyboards(self):
@@ -347,7 +347,7 @@ class TestBatchFlow(Phase5TgbotTestCase):
         self.assertIn("❌ e2：boom", text)
 
 
-class TestRenameReinstallConsole(Phase5TgbotTestCase):
+class TestRenameDdConsole(Phase5TgbotTestCase):
     async def test_rename_prompt_sets_pending_input(self):
         update = make_update(callback_data="i:rename:0")
         context = make_context()
@@ -432,55 +432,8 @@ class TestRenameReinstallConsole(Phase5TgbotTestCase):
         mock_rename.assert_not_called()
         self.assertIn("已过期", reply_text_of(update))
 
-    async def test_reinstall_prompt_sets_pending_input(self):
-        update = make_update(callback_data="i:reinstall:0")
-        context = make_context()
-        context.user_data["instances"] = FAKE_INSTANCES
-        context.user_data["pending_idx"] = "0"
-        await he.handle_reinstall_prompt(update, context)
-        self.assertEqual(context.user_data["pending_input"],
-                         {"kind": "reinstall", "idx": "0"})
-        text = reply_text_of(update)
-        self.assertIn("清空", text)
-        self.assertIn("web-server", text)
-
-    async def test_text_input_reinstall_match_shows_confirm(self):
-        update = make_update(text="web-server")
-        context = make_context()
-        context.user_data["instances"] = FAKE_INSTANCES
-        context.user_data["pending_input"] = {"kind": "reinstall", "idx": "0"}
-        await he.text_input_callback(update, context)
-        self.assertIn("最后确认", reply_text_of(update))
-        markup = reply_markup_of(update)
-        callbacks = [b.callback_data for row in markup.inline_keyboard
-                     for b in row]
-        self.assertIn("c:reinstall:0", callbacks)
-
-    async def test_text_input_reinstall_mismatch_cancels(self):
-        update = make_update(text="wrong-name")
-        context = make_context()
-        context.user_data["instances"] = FAKE_INSTANCES
-        context.user_data["pending_input"] = {"kind": "reinstall", "idx": "0"}
-        await he.text_input_callback(update, context)
-        self.assertIn("不符", reply_text_of(update))
-        self.assertIn("已取消", reply_text_of(update))
-        self.assertNotIn("pending_input", context.user_data)
-
-    async def test_confirm_reinstall(self):
-        update = make_update(callback_data="c:reinstall:0")
-        context = make_context()
-        context.user_data["instances"] = FAKE_INSTANCES
-        with patch.object(he, "reinstall_instance") as mock_reinstall:
-            handled = await he.handle_confirm(
-                "reinstall", "0", update, context)
-        self.assertTrue(handled)
-        mock_reinstall.assert_called_once()
-        args = mock_reinstall.call_args[0]
-        self.assertEqual(args[1], FAKE_INSTANCES[0]["id"])
-        self.assertIn("重装已提交", reply_text_of(update))
-
-    async def test_dispatch_rename_reinstall_console(self):
-        for item in ("rename", "reinstall", "console"):
+    async def test_dispatch_rename_dd_console(self):
+        for item in ("rename", "dd", "console"):
             with self.subTest(item=item):
                 update = make_update(callback_data=f"i:{item}:0")
                 context = make_context()

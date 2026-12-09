@@ -682,7 +682,7 @@ async def instance_action_callback(update: Update,
     """处理 i:<action>:<idx> 回调。
 
     start/stop/restart/terminate：先发二次确认（terminate 加粗警告
-    将永久删除引导卷）；ip/resize/rename/reinstall/console：
+    将永久删除引导卷）；ip/resize/rename/dd/console：
     转发给扩展模块。
     """
     query = update.callback_query
@@ -700,7 +700,7 @@ async def instance_action_callback(update: Update,
         return
     name = inst.get("display-name") or inst.get("id", "?")[-4:]
 
-    if action in ("ip", "resize", "rename", "reinstall", "console",
+    if action in ("ip", "resize", "rename", "dd", "console",
                   "bootswap", "bootbackup", "bootbackup-del"):
         # The extension module uses pending_idx to get the instance index back. 扩展模块处理时用 pending_idx 取回实例下标。
         # Note: the "ip" instance action forwards as "changeip" (the change-IP confirm flow); do not forward "ip" — "ip" is the menu-2 IP overview, which has no change-IP confirm button. 注意：实例操作里的 "ip" 转发为 "changeip"（换 IP 确认流程），不要转发 "ip"——"ip" 是菜单 2 的 IP 总览，不含换 IP 确认按钮。

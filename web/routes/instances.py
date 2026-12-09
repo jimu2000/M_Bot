@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""实例路由：列表 / 详情 / 启动 / 停止 / 重启 / 终止 / 批量 / 改名 / 重装 /
+"""实例路由：列表 / 详情 / 启动 / 停止 / 重启 / 终止 / 批量 / 改名 / 一键 DD /
 串行控制台 / 换 IP / IPv6 / 升降配 / 尝试修复。
 
   - GET /api/instances：列表（面板形状，见 format_instance；只含
@@ -18,16 +18,18 @@
     （body {action, instance_ids, confirm}，删除必须 confirm=true）。
   - POST /api/instances/{id}/start|stop|restart。
   - POST /api/instances/{id}/terminate：body 必须含 confirm=true 且
-    confirm_name 等于实例当前显示名（与重装同款，防误点），另要求
+    confirm_name 等于实例当前显示名（防误点），另要求
     10 分钟内重新认证过（require_recent_auth）；终止时默认永久删除
     引导卷（terminate_instance 的默认值，不要改）；传
     preserve_boot_volume=true 时保留引导卷（前端“删除（保留启动盘）”
     用，引导卷会占用 200GB 免费额度，之后可在启动盘页面删除）。
   - POST /api/instances/{id}/rename：body {name}，更改实例显示名。
-  - POST /api/instances/{id}/reinstall：body 必须含 confirm=true 且
-    confirm_name 等于实例当前显示名（防误点），另要求 10 分钟内重新
-    认证过（require_recent_auth）；重装清空系统盘，实例 OCID 与 IP
-    保留不变。
+  - POST /api/instances/{id}/dd：一键 DD（body 必须含 confirm=true 且
+    confirm_name 等于实例当前显示名，另要求 10 分钟内重新认证过）；
+    实例原地重装为 Debian 13，OCID 与 IP 保留不变；默认值：密码登录
+    保持开启、IPv6 关闭、加 guard 公钥、装安全加固；异步执行，返回
+    task_id；受保护实例（.160 / .121）返回 403，已有进行中 DD / 换
+    IP 任务时返回 409。
   - POST /api/instances/{id}/change-ip：换公网 IP（body 须含
     confirm=true；**不要求重新认证**：换 IP 只是断网换地址、可再换
     回来、可逆操作，2026-12-09 用户定免掉；先建新保留 IP，旧 IP
@@ -82,7 +84,6 @@ from oci.instance import (
     batch_terminate,
     get_instance,
     get_serial_console,
-    reinstall_instance,
     rename_instance,
     resize_instance,
     restart_instance,
@@ -108,8 +109,10 @@ from oci.public_ip_ranges import get_oci_segments_with_status
 from oci.quota import SHAPE_A1_FLEX, SHAPE_E2_MICRO, check_a1_single_instance_cap
 from oci.volume import get_boot_volume, list_boot_volume_attachments
 from tgbot import config as bot_config
+from tgbot import i18n as bot_i18n
 from tgbot.backup_watch import start_backup_watch
 from tgbot.bark import load_bark_config
+from tgbot.notify import notify_dual
 from tgbot.cpu_model import (
     cached_cpu_model,
     delete_cpu_model,
@@ -163,7 +166,8 @@ from web.deps import (
     resolve_profile,
 )
 from tgbot import task_store
-from web.tasks import TASKS, start_bootswap_task
+from web.tasks import (TASKS, InstanceTaskConflict, ProtectedInstanceError,
+                       start_bootswap_task, start_instance_dd)
 
 router = APIRouter()
 
@@ -250,7 +254,7 @@ def _refresh_cpu_models_background(instances, ips, cpu_models):
 def clear_instance_list_cache(profile=None):
     """清实例列表缓存：指定 profile 时只清该账号，否则全清。
 
-    写操作（启停/重启/终止/批量/改名/重装）成功后调用，避免列表显示旧状态；
+    写操作（启停/重启/终止/批量/改名/一键 DD）成功后调用，避免列表显示旧状态；
     单元测试在 setUp 里调用，避免缓存跨测试串数据。
     """
     with _LIST_CACHE_LOCK:
@@ -266,7 +270,7 @@ class TerminateBody(BaseModel):
 
     preserve_boot_volume 默认 False（永久删除引导卷，保持原有行为）；
     传 True 时保留引导卷（前端“删除（保留启动盘）”用）。
-    confirm_name 必须等于实例当前显示名（与重装同款，防误点）。
+    confirm_name 必须等于实例当前显示名（防误点）。
     """
 
     confirm: bool = False
@@ -295,15 +299,17 @@ class RootPasswordBody(BaseModel):
     root_password: str
 
 
-class ReinstallBody(BaseModel):
-    """重装请求体：必须 confirm=true 且 confirm_name 等于实例当前名。
+class DdBody(BaseModel):
+    """一键 DD 请求体：必须 confirm=true 且 confirm_name 等于实例当前名。
 
-    image_id 不传时用当前镜像重装。
+    root_password 可空：空时用凭据库里存的当前 root 密码（触发 SSH
+    与 DD 后新系统共用同一份）；凭据库里也没有时必须填写，否则 400。
+    填了就用填的值（须过 validate_dd_password）。
     """
 
     confirm: bool = False
     confirm_name: str = ""
-    image_id: str = None
+    root_password: str = ""
 
 
 class RestoreBootVolumeBody(BaseModel):
@@ -330,6 +336,43 @@ def _notify_chat_id():
     if not chat_id and bot_config.ALLOWED_USER_IDS:
         chat_id = next(iter(bot_config.ALLOWED_USER_IDS))
     return chat_id
+
+
+def _notify_changeip_prefix_hit(cli, instance_id, old_ip, new_ip,
+                                attempts, prefix):
+    """撞中目标段时双通道通知（TG + Bark；网页发起的换 IP）。
+
+    只在 prefix hit 时调（调用方已判定 matched 且 prefix 非空）。
+    机器人发起的那路不走本路由（机器人直接调 change_public_ip，
+    TG 由进度消息原地编辑覆盖、只补 Bark），所以这里发 TG + Bark
+    不会与机器人端的消息重复；同一 hit 只调一次。chat_id / token
+    拿不到时静默跳过；发送失败绝不影响换 IP 接口的返回。
+    """
+    try:
+        chat_id = _notify_chat_id()
+        token = bot_config.TELEGRAM_BOT_TOKEN
+        if chat_id is None or not token:
+            return False
+        try:
+            detail = get_instance(cli, instance_id)
+            if isinstance(detail, dict):
+                detail = detail.get("data") or detail
+            inst_name = (detail or {}).get("display-name") or instance_id[-4:]
+        except Exception:  # noqa: BLE001 - 查不到实例名就用 id 尾缀
+            inst_name = instance_id[-4:]
+        try:
+            lang = bot_i18n.get_user_lang(chat_id)
+        except Exception:  # noqa: BLE001 - 语言偏好读不到就用中文
+            lang = "zh"
+        title = bot_i18n.t(lang, "changeip.notify_prefix_hit_title",
+                           name=inst_name)
+        body = bot_i18n.t(lang, "changeip.notify_prefix_hit_body",
+                          old=old_ip or "—", new=new_ip or "—",
+                          attempts=attempts, prefix=prefix)
+        result = notify_dual(token, chat_id, title, body)
+        return bool(result.get("telegram") or result.get("bark"))
+    except Exception:  # noqa: BLE001 - 通知绝不拖垮换 IP
+        return False
 
 
 class ChangeIpBody(BaseModel):
@@ -814,20 +857,27 @@ def rename(instance_id: str,
     return {"ok": True, "instance_id": instance_id, "instance": detail}
 
 
-@router.post("/api/instances/{instance_id}/reinstall")
-def reinstall(instance_id: str,
-              body: ReinstallBody,
-              profile: str = Query(default=None),
-              region: str = Query(default=None),
-              username: str = Depends(get_current_user),
-              _reauth: str = Depends(require_recent_auth)):
-    """重装系统：必须 confirm=true 且 confirm_name 等于实例当前显示名。
+@router.post("/api/instances/{instance_id}/dd")
+def dd(instance_id: str,
+       body: DdBody,
+       profile: str = Query(default=None),
+       region: str = Query(default=None),
+       username: str = Depends(get_current_user),
+       _reauth: str = Depends(require_recent_auth)):
+    """一键 DD：实例原地重装为 Debian 13（InstallNET），与终止同款确认。
 
-    重装会清空系统盘数据，实例 OCID 与 IP 保留不变；
-    image_id 不传时用当前镜像重装。
+    必须 confirm=true 且 confirm_name 等于实例当前显示名（防误点），
+    另要求 10 分钟内重新认证过（require_recent_auth，与批量
+    终止 / 单台终止同款）。默认值：Debian 13、密码登录保持开启
+    （P0-16：一键默认不提供用户公钥，绝不能关）、IPv6 关闭、加 guard
+    公钥、装安全加固；实例 OCID 与公网 IP 保持不变，只清系统盘。
+    异步执行：建 dd 任务后立即返回 task_id，进度在任务页看，DD 完成
+    与失败走双通道通知（见 web/tasks.py 的 start_instance_dd）。
+    受保护实例（面板本机 .160 / 哨兵 .121）返回 403；实例已有进行中
+    的 DD / 换 IP 任务时返回 409。
     """
     if not body.confirm:
-        return error_response("重装系统需要确认：请求体须含 confirm=true",
+        return error_response("一键 DD 需要确认：请求体须含 confirm=true",
                               status_code=400)
     try:
         cli, _compartment_id = resolve_profile(profile, region)
@@ -839,19 +889,26 @@ def reinstall(instance_id: str,
             return error_response(
                 "确认名与实例当前名不符，请完整输入实例名再确认",
                 status_code=400)
-        result = reinstall_instance(cli, instance_id,
-                                    image_id=body.image_id)
+        public_ip = _safe_public_ip(cli, instance_id)
+        task_id = start_instance_dd(
+            TASKS, cli, instance_id, name=current_name or instance_id,
+            public_ip=public_ip,
+            lifecycle_state=detail.get("lifecycle-state"),
+            shape=detail.get("shape") or "",
+            root_password=(body.root_password or None),
+            token=bot_config.TELEGRAM_BOT_TOKEN,
+            chat_id=_notify_chat_id())
+    except ProtectedInstanceError as exc:
+        return error_response(str(exc), status_code=403)
+    except InstanceTaskConflict as exc:
+        return error_response(str(exc), status_code=409)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
     except OCIError as exc:
         return oci_error_response(exc)
-    # Reinstall changes the OS: drop the cached OS version so the next
-    # detail open re-detects it (the CPU model is hardware, unchanged).
-    # 重装会换系统：清掉缓存的系统版本，下次打开详情时重新检测
-    # （CPU 型号是硬件，不变，不用清）。
-    delete_os_version(instance_id)
     clear_instance_list_cache(profile or config.DEFAULT_PROFILE)
-    return {"ok": True, "instance_id": instance_id, "instance": result}
+    return {"ok": True, "instance_id": instance_id, "task_id": task_id,
+            "action": "dd"}
 
 
 @router.post("/api/instances/{instance_id}/terminate")
@@ -862,7 +919,7 @@ def terminate(instance_id: str,
               username: str = Depends(get_current_user),
               _reauth: str = Depends(require_recent_auth)):
     """终止实例（必须 confirm=true 且 confirm_name 等于实例当前显示名，
-    与重装同款确认；另要求 10 分钟内重新认证过）。
+    与一键 DD 同款确认；另要求 10 分钟内重新认证过）。
 
     默认永久删除引导卷，不留着扣钱；preserve_boot_volume=true 时
     保留引导卷（前端“删除（保留启动盘）”用）：引导卷会变成孤儿盘，
@@ -922,8 +979,8 @@ def change_ip(instance_id: str,
 
     2026-12-09 用户定：换 IP 免重新认证——换 IP 只是断网换地址、
     可再换回来，不像删机删盘不可逆；面板唯一管理员要顺手。
-    批量终止 / 重装 / 单台终止仍要求 10 分钟内重新认证过
-    （require_recent_auth，见 batch / reinstall / terminate）。
+    批量终止 / 一键 DD / 单台终止仍要求 10 分钟内重新认证过
+    （require_recent_auth，见 batch / dd / terminate）。
 
     复用 oci/network.py 的 change_public_ip：先建新保留 IP，旧 IP
     是保留 IP 时先解绑回池、绑上新 IP 成功后再删旧对象（绑失败可
@@ -1041,6 +1098,11 @@ def change_ip(instance_id: str,
                                "attempts": attempts, "matched": matched,
                                "old_ip_released": old_ip_released,
                                "stopped": False, "cancelled": False})
+    if matched and prefix:
+        # 撞中目标段：双通道通知（TG + Bark；网页端 toast 由确认流程
+        # 发，不在这里重复）。未撞中、失败、停止不发。
+        _notify_changeip_prefix_hit(cli, instance_id, old_ip, new_ip,
+                                    attempts, prefix)
     clear_instance_list_cache(profile or config.DEFAULT_PROFILE)
     return {"ok": True, "instance_id": instance_id,
             "old_ip": old_ip, "new_ip": new_ip,

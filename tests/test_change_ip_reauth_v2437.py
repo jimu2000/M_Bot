@@ -145,7 +145,7 @@ class TestChangeIpNoReauth(ChangeIpReauthTestCase):
         self.assertNotIn("Depends(require_recent_auth)", change_ip)
         for pattern in (
                 '@router.post("/api/instances/batch")',
-                '@router.post("/api/instances/{instance_id}/reinstall")',
+                '@router.post("/api/instances/{instance_id}/dd")',
                 '@router.post("/api/instances/{instance_id}/terminate")'):
             self.assertIn("require_recent_auth", _route_block(pattern))
 
@@ -252,7 +252,7 @@ class TestFrontendReauth(unittest.TestCase):
         # 四个敏感入口都包了 withReauth。
         self.assertGreaterEqual(
             src.count("MBot.withReauth(function () {"), 4)
-        for url in ("/change-ip", "/terminate", "/reinstall",
+        for url in ("/change-ip", "/terminate", "/dd",
                     "/api/instances/batch"):
             self.assertIn(url, src)
         # 上限校验是 200，旧的 50 不再出现。

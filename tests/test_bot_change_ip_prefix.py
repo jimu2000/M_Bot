@@ -176,6 +176,8 @@ class ChangeipTestCase(unittest.IsolatedAsyncioTestCase):
         self.change_result = {"new_ip": "129.150.48.77", "attempts": 1,
                               "matched": True}
         self.change_error = None
+        # run_sync(send_bark, ...) 的调用记录（撞中 Bark 断言用）。
+        self.bark_calls = []
         self.run_sync_mock = AsyncMock(side_effect=self._fake_run_sync)
         self._run_patch = patch.object(he, "run_sync", self.run_sync_mock)
         self._run_patch.start()
@@ -196,6 +198,10 @@ class ChangeipTestCase(unittest.IsolatedAsyncioTestCase):
             return "1.2.3.4"
         if name == "get_oci_segments":
             return func(*args, **kwargs)
+        if name == "send_bark":
+            # 撞中 Bark：只记调用，不真发。
+            self.bark_calls.append((args, kwargs))
+            return (True, "")
         if name == "change_public_ip":
             if self.change_error is not None:
                 raise self.change_error
@@ -504,7 +510,8 @@ class TestChangeipConfirm(ChangeipTestCase):
         self.context.user_data["pending_changeip"] = {
             "idx": "0", "prefix": "129.150.48.0/24", "max_retries": 5}
         self.change_result = {"new_ip": "129.150.48.77", "attempts": 3,
-                              "matched": True}
+                              "matched": True,
+                              "old_ip": "203.0.113.10"}
         await self._confirm()
         _args, kwargs = self._change_call()
         self.assertEqual(kwargs.get("prefix"), "129.150.48.0/24")
@@ -529,6 +536,15 @@ class TestChangeipConfirm(ChangeipTestCase):
         self.assertIn("129.150.48.77", e_kwargs["text"])
         self.assertIsNone(e_kwargs["reply_markup"])
         self.assertNotIn("pending_changeip", self.context.user_data)
+        # 撞中：TG 由原地编辑覆盖，只补一条 Bark（双通道另一路），
+        # 同一 hit 只发一次，含实例名、旧 IP → 新 IP、尝试次数。
+        self.assertEqual(len(self.bark_calls), 1)
+        (title, body), _kw = self.bark_calls[0]
+        self.assertIn("test-a1", title)
+        self.assertIn("已撞中目标段", title)
+        self.assertIn("203.0.113.10", body)
+        self.assertIn(self.change_result["new_ip"], body)
+        self.assertIn("3", body)
 
     async def test_prefix_miss(self):
         self.context.user_data["pending_changeip"] = {
@@ -545,6 +561,8 @@ class TestChangeipConfirm(ChangeipTestCase):
         self.assertIn("129.150.48.0/24", e_kwargs["text"])
         self.assertIn("140.238.9.9", e_kwargs["text"])
         self.assertNotIn("pending_changeip", self.context.user_data)
+        # 未撞中不发 Bark。
+        self.assertEqual(self.bark_calls, [])
 
     async def test_stopped_result_marks_cancelled(self):
         self.context.user_data["pending_changeip"] = {
@@ -584,6 +602,8 @@ class TestChangeipConfirm(ChangeipTestCase):
         self.assertIn("已换 IP", e_kwargs["text"])
         self.assertIn("8.8.8.8", e_kwargs["text"])
         self.assertNotIn("pending_changeip", self.context.user_data)
+        # 单换（无目标段）不发 Bark。
+        self.assertEqual(self.bark_calls, [])
 
     async def test_string_result_compat(self):
         # 旧版核心返回纯字符串：当单换结果兼容。

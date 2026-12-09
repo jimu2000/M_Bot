@@ -23,7 +23,6 @@ from oci.instance import (
     batch_stop,
     batch_terminate,
     get_serial_console,
-    reinstall_instance,
     rename_instance,
 )
 
@@ -147,53 +146,6 @@ class TestRenameInstance(unittest.TestCase):
         rename_instance(cli, FAKE_INSTANCE_1,
                         "x" * MAX_DISPLAY_NAME_LEN)
         cli.run.assert_called_once()
-
-
-class TestReinstallInstance(unittest.TestCase):
-    def test_with_explicit_image(self):
-        cli = _mock_cli({"data": {"id": FAKE_INSTANCE_1}})
-        reinstall_instance(cli, FAKE_INSTANCE_1, image_id=FAKE_IMAGE)
-        # With an image specified, update is called only once, no get first. 指定镜像时只调一次 update，不用先 get。
-        cli.run.assert_called_once()
-        args = cli.run.call_args[0][0]
-        self.assertEqual(args[:3], ["compute", "instance", "update"])
-        self.assertIn("--source-details", args)
-        details = json.loads(args[args.index("--source-details") + 1])
-        self.assertEqual(details, {"sourceType": "image",
-                                   "imageId": FAKE_IMAGE})
-        self.assertIn("--force", args)
-
-    def test_without_image_reuses_current(self):
-        """不传 image_id 时先 get 查当前镜像，再用它重装。"""
-        cli = MagicMock()
-        cli.sdk_get_instance.return_value = {
-            "id": FAKE_INSTANCE_1,
-            "source-details": {"image-id": FAKE_IMAGE}}
-        cli.run.return_value = {"data": {"id": FAKE_INSTANCE_1}}
-        reinstall_instance(cli, FAKE_INSTANCE_1)
-        # get 走 SDK 直调，run 只调一次 update。
-        cli.run.assert_called_once()
-        update_args = cli.run.call_args[0][0]
-        details = json.loads(
-            update_args[update_args.index("--source-details") + 1])
-        self.assertEqual(details["imageId"], FAKE_IMAGE)
-
-    def test_without_image_and_no_source_details_raises(self):
-        """get 不到当前镜像时抛 ValueError，且不调 update。"""
-        cli = MagicMock()
-        cli.sdk_get_instance.return_value = {"id": FAKE_INSTANCE_1}
-        with self.assertRaises(ValueError):
-            reinstall_instance(cli, FAKE_INSTANCE_1)
-        # Only get was called (SDK); update was not. 只调了 get（SDK），没调 update。
-        cli.run.assert_not_called()
-        cli.sdk_get_instance.assert_called_once_with(FAKE_INSTANCE_1)
-
-    def test_returns_updated_detail(self):
-        cli = _mock_cli({"data": {"id": FAKE_INSTANCE_1,
-                                  "lifecycle-state": "UPDATING"}})
-        result = reinstall_instance(cli, FAKE_INSTANCE_1,
-                                    image_id=FAKE_IMAGE)
-        self.assertEqual(result["lifecycle-state"], "UPDATING")
 
 
 class TestGetSerialConsole(unittest.TestCase):

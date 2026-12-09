@@ -14,7 +14,7 @@
   var terminateTarget = null;
   var terminatePreserve = false;
   var renameTarget = null;
-  var reinstallTarget = null;
+  var ddTarget = null;
   var changeIpTarget = null;
   var ipTarget = null;
   var bootVolumeTarget = null;  // Boot-volume modal's current instance {instance, volumeId, size}. 启动盘弹窗当前实例 {instance, volumeId, size}。
@@ -427,7 +427,7 @@
         actions += '<button type="button" class="btn btn-sm" data-act="resize">' + esc(tr("instances.resize_btn", "升降级")) + "</button>";
       }
       actions += '<button type="button" class="btn btn-sm" data-act="repair">' + esc(tr("instances.repair_btn", "修复")) + "</button>";
-      actions += '<button type="button" class="btn btn-sm" data-act="reinstall">' + esc(tr("instances.reinstall_btn", "重置镜像")) + "</button>";
+      if (document.getElementById("dd-modal")) actions += '<button type="button" class="btn btn-sm" data-act="dd">' + esc(tr("instances.dd_btn", "一键DD")) + "</button>";
       actions += '<button type="button" class="btn btn-sm" data-act="ip-manage">' + esc(tr("instances.ip_manage", "IP 管理")) + "</button>";
       actions += '<button type="button" class="btn btn-sm" data-act="boot-volume">' + esc(tr("instances.boot_volume", "启动盘")) + "</button>";
       actions += '<button type="button" class="btn btn-sm btn-danger" data-act="terminate">' + esc(tr("instances.delete_btn", "删除")) + "</button>";
@@ -1450,11 +1450,12 @@
         document.getElementById("rename-current").textContent = norm(inst).name;
         document.getElementById("rename-name").value = norm(inst).name;
         MBot.openModal("rename-modal");
-      } else if (act === "reinstall") {
-        reinstallTarget = inst;
-        document.getElementById("reinstall-name").textContent = norm(inst).name;
-        document.getElementById("reinstall-confirm-name").value = "";
-        MBot.openModal("reinstall-modal");
+      } else if (act === "dd") {
+        ddTarget = inst;
+        document.getElementById("dd-name").textContent = norm(inst).name;
+        document.getElementById("dd-root-password").value = "";
+        document.getElementById("dd-confirm-name").value = "";
+        MBot.openModal("dd-modal");
       } else if (act === "console") {
         // Double-click guard: disable the card button while the console
         // connection string is being fetched (a second click would only
@@ -1500,10 +1501,10 @@
       if (!terminateTarget) return;
       var inst = terminateTarget;
       var preserve = terminatePreserve;
-      // 与重装同款：输入名必须与实例名完全一致才提交（服务端同样校验）。
+      // 输入名必须与实例名完全一致才提交（服务端同样校验）。
       var confirmName = document.getElementById("terminate-confirm-name").value;
       if (confirmName !== norm(inst).name) {
-        MBot.toast(tr("instances.reinstall_name_mismatch", "输入的实例名与实际不符，请完整输入实例名"), "error");
+        MBot.toast(tr("instances.terminate_name_mismatch", "输入的实例名与实际不符，请完整输入实例名"), "error");
         return;
       }
       try {
@@ -1852,28 +1853,30 @@
       }
     });
 
-    // Confirm reinstall: the typed name must match the instance name exactly. 确认重装：输入名必须与实例名完全一致。
-    document.getElementById("reinstall-form").addEventListener("submit", async function (e) {
+    // Confirm one-click DD: the typed name must match the instance name exactly. 确认一键 DD：输入名必须与实例名完全一致。
+    var ddForm = document.getElementById("dd-form");
+    if (ddForm) ddForm.addEventListener("submit", async function (e) {
       e.preventDefault();
-      if (!reinstallTarget) return;
-      var confirmName = document.getElementById("reinstall-confirm-name").value;
-      if (confirmName !== norm(reinstallTarget).name) {
-        MBot.toast(tr("instances.reinstall_name_mismatch", "输入的实例名与实际不符，请完整输入实例名"), "error");
+      if (!ddTarget) return;
+      var confirmName = document.getElementById("dd-confirm-name").value;
+      if (confirmName !== norm(ddTarget).name) {
+        MBot.toast(tr("instances.dd_name_mismatch", "输入的实例名与实际不符，请完整输入实例名"), "error");
         return;
       }
+      var rootPassword = document.getElementById("dd-root-password").value;
       try {
         await MBot.withReauth(function () {
-          return MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(reinstallTarget.id) + "/reinstall", currentProfile, currentRegion), {
+          return MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(ddTarget.id) + "/dd", currentProfile, currentRegion), {
             method: "POST",
-            body: { confirm: true, confirm_name: confirmName },
+            body: { confirm: true, confirm_name: confirmName, root_password: rootPassword },
           });
         });
-        MBot.toast(tr("instances.reinstall_submitted", "重装已提交，系统盘正在重建"), "success");
-        MBot.closeModal("reinstall-modal");
+        MBot.toast(tr("instances.dd_submitted", "一键 DD 已提交，正在重装为 Debian 13，完成后双通道通知"), "success");
+        MBot.closeModal("dd-modal");
         MBot.cacheClear("inst:");
         await loadInstances();
       } catch (err) {
-        MBot.toast(tr("instances.reinstall_failed", "重装失败：" + err.message, { error: err.message }), "error");
+        MBot.toast(tr("instances.dd_failed", "一键 DD 失败：" + err.message, { error: err.message }), "error");
       }
     });
 

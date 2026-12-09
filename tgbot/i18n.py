@@ -281,7 +281,7 @@ STRINGS = {
     "instances.action_change_ip": {"zh": "🔁 换 IP", "en": "🔁 Change IP"},
     "instances.action_resize": {"zh": "📐 升/降配", "en": "📐 Resize"},
     "instances.action_rename": {"zh": "✏️ 改名", "en": "✏️ Rename"},
-    "instances.action_reinstall": {"zh": "💿 重装系统", "en": "💿 Reinstall OS"},
+    "instances.action_dd": {"zh": "⚡ 一键DD", "en": "⚡ One-click DD"},
     "instances.action_boot_backup": {"zh": "💾 引导卷备份",
                                      "en": "💾 Boot Volume Backup"},
     "instances.action_boot_restore": {"zh": "💾 引导卷恢复",
@@ -928,6 +928,21 @@ STRINGS = {
                                        "cannot be recovered; please update DNS "
                                        "records, reverse proxies, and client "
                                        "configs."},
+    # 撞中目标段的双通道通知文案（TG + Bark 共用同一标题/正文）：
+    # 网页发起的 hit 由网页端调 notify_dual 发；机器人发起的 hit
+    # TG 由进度消息原地编辑覆盖、只补 Bark（同一 hit 各只发一次）。
+    "changeip.notify_prefix_hit_title": {
+        "zh": "✅ {name} 已撞中目标段",
+        "en": "✅ {name} hit the target prefix"},
+    "changeip.notify_prefix_hit_body": {
+        "zh": "换了 {attempts} 次：{old} → {new}（目标 {prefix}）\n"
+              "⚠️ 旧 IP 已释放，无法找回；"
+              "请同步更新 DNS 记录、反代与客户端配置。",
+        "en": "Changed IP {attempts} time(s): {old} → {new} "
+              "(target {prefix})\n"
+              "⚠️ The old IP has been released and cannot be "
+              "recovered; please update DNS records, reverse "
+              "proxies, and client configs."},
     "changeip.done_prefix_miss": {"zh": "⚠️ {name} 已换 {attempts} 次，仍未撞中"
                                         "目标段 {prefix}，当前公网 IP：{ip}\n"
                                         "可以再点“换 IP”继续撞段。旧 IP 已释放，"
@@ -987,10 +1002,6 @@ STRINGS = {
     "rename.pick_first": {"zh": "请先在实例列表里选一台实例，再点“改名”。",
                           "en": "Please pick an instance from the list "
                                 "first, then tap “Rename”."},
-    "reinstall.pick_first": {"zh": "请先在实例列表里选一台实例，"
-                                   "再点“重装系统”。",
-                             "en": "Please pick an instance from the list "
-                                   "first, then tap “Reinstall OS”."},
     "console.pick_first": {"zh": "请先在实例列表里选一台实例，"
                                  "再点“串行控制台”。",
                            "en": "Please pick an instance from the list "
@@ -1043,22 +1054,6 @@ STRINGS = {
     "rename.confirm": {"zh": "确认把实例「{name}」改名为「{new_name}」？",
                        "en": "Rename instance “{name}” to “{new_name}”?"},
     "rename.confirm_button": {"zh": "✅ 确认改名", "en": "✅ Confirm Rename"},
-    "reinstall.mismatch": {"zh": "输入的实例名与实际不符，重装已取消。\n"
-                                 "请重新点“重装系统”再试。",
-                            "en": "The name you entered doesn't match; "
-                                  "reinstall cancelled.\n"
-                                  "Please tap “Reinstall OS” and try again."},
-    "reinstall.final_confirm": {"zh": "⚠️ 最后确认：重装实例「{name}」？\n"
-                                      "系统盘数据将全部清空，不可恢复；"
-                                      "实例 OCID 与 IP 地址保留不变。",
-                                "en": "⚠️ Final confirmation: reinstall "
-                                      "instance “{name}”?\n"
-                                      "All data on the boot volume will be "
-                                      "wiped and cannot be recovered; the "
-                                      "instance OCID and IP address stay the "
-                                      "same."},
-    "reinstall.confirm_button": {"zh": "💿 确认重装",
-                                 "en": "💿 Confirm Reinstall"},
     "rename.prompt": {"zh": "✏️ 请回复这条消息，输入实例「{name}」的新名字：\n"
                             "（直接发文字即可，不用加任何命令）",
                       "en": "✏️ Please reply to this message with the new "
@@ -1069,22 +1064,68 @@ STRINGS = {
     "rename.expired": {"zh": "实例或新名字已过期，请重新改名。",
                        "en": "The instance or new name has expired. Please "
                              "rename again."},
-    "reinstall.done": {"zh": "✅ 实例「{name}」重装已提交，系统盘正在重建。\n"
-                            "请等待实例重启完成后再连接。",
-                       "en": "✅ Reinstall submitted for instance “{name}”; "
-                             "the boot volume is being rebuilt.\n"
-                             "Please wait for the instance to finish "
-                             "restarting before connecting."},
-    "reinstall.prompt": {"zh": "⚠️ 重装系统将清空实例「{name}」系统盘的全部数据，"
-                               "不可恢复；实例 OCID 与 IP 地址保留不变。\n\n"
-                               "请回复这条消息，完整输入实例名「{name}」确认重装：",
-                         "en": "⚠️ Reinstalling will wipe all data on "
-                               "instance “{name}”'s boot volume — this cannot "
-                               "be undone. The instance OCID and IP address "
-                               "stay the same.\n\n"
-                               "Please reply to this message with the full "
-                               "instance name “{name}” to confirm the "
-                               "reinstall:"},
+    "dd.pick_first": {"zh": "请先在实例列表里选一台实例，"
+                            "再点“一键DD”。",
+                      "en": "Please pick an instance from the list first, "
+                            "then tap “One-click DD”."},
+    "dd.prompt": {"zh": "⚠️ 一键 DD 将把实例「{name}」原地重装为 Debian 13："
+                        "系统盘数据全部清空，不可恢复；实例 OCID 与公网 IP "
+                        "保留不变。默认值：密码登录保持开启、IPv6 关闭、"
+                        "加 guard 公钥、装安全加固。\n\n"
+                        "请回复这条消息，完整输入实例名「{name}」确认 DD：",
+                  "en": "⚠️ One-click DD will reinstall instance “{name}” "
+                        "in place to Debian 13: all data on the boot volume "
+                        "will be wiped and cannot be recovered; the instance "
+                        "OCID and public IP stay the same. Defaults: password "
+                        "login stays on, IPv6 off, guard public key added, "
+                        "security hardening installed.\n\n"
+                        "Please reply to this message with the full instance "
+                        "name “{name}” to confirm the DD:"},
+    "dd.mismatch": {"zh": "输入的实例名与实际不符，一键 DD 已取消。\n"
+                          "请重新点“一键DD”再试。",
+                    "en": "The name you entered doesn't match; "
+                          "one-click DD cancelled.\n"
+                          "Please tap “One-click DD” and try again."},
+    "dd.final_confirm": {"zh": "⚠️ 最后确认：一键 DD 实例「{name}」？\n"
+                               "系统盘数据将全部清空，不可恢复；"
+                               "实例 OCID 与 IP 地址保留不变；"
+                               "DD 约需 ARM 10 分钟 / AMD 20 分钟，"
+                               "完成后双通道通知。",
+                         "en": "⚠️ Final confirmation: one-click DD "
+                               "instance “{name}”?\n"
+                               "All data on the boot volume will be wiped "
+                               "and cannot be recovered; the instance OCID "
+                               "and IP address stay the same; DD takes about "
+                               "10 min (ARM) / 20 min (AMD), and you will be "
+                               "notified on both channels when done."},
+    "dd.confirm_button": {"zh": "⚡ 确认 DD",
+                          "en": "⚡ Confirm DD"},
+    "dd.started": {"zh": "✅ 实例「{name}」一键 DD 已开始（任务 {task_id}），"
+                         "正在重装为 Debian 13；完成后双通道通知，"
+                         "进度可在任务管理里查看。",
+                   "en": "✅ One-click DD started for instance “{name}” "
+                         "(task {task_id}); reinstalling to Debian 13. "
+                         "You will be notified on both channels when done; "
+                         "progress is in Task Management."},
+    "dd.protected": {"zh": "❌ 实例「{name}」是受保护实例（面板本机 / 哨兵），"
+                           "绝不能 DD，已拒绝。",
+                     "en": "❌ Instance “{name}” is a protected instance "
+                           "(panel host / sentinel) and must never be DD'd; "
+                           "refused."},
+    "dd.busy": {"zh": "❌ 实例「{name}」正在跑 DD / 换 IP 任务，"
+                      "请等任务结束后再 DD。",
+                "en": "❌ Instance “{name}” already has a DD / change-IP "
+                      "task running; please wait for it to finish."},
+    "dd.need_password": {"zh": "凭据库里没有实例「{name}」的 root 密码。\n"
+                               "请回复这条消息，输入当前 root 密码"
+                               "（触发 DD 与 DD 后新系统共用同一份，"
+                               "密码原文不会被记录）：",
+                         "en": "No root password is stored for instance "
+                               "“{name}”.\n"
+                               "Please reply to this message with the current "
+                               "root password (used both to trigger DD and as "
+                               "the new system's password; it is never "
+                               "logged):"},
     "common.wait": {"zh": "请稍等…", "en": "Please wait…"},
     "common.loading": {"zh": "正在查询…", "en": "Loading…"},
 }

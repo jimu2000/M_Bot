@@ -134,7 +134,10 @@ def overview_page(request: Request):
 def instances_page(request: Request):
     """实例管理页。"""
     redirect = _require_login(request)
-    return redirect or _render(request, "instances.html", "实例管理")
+    # 一键 DD 开关传给模板：DD 全局禁用时不显示一键 DD 按钮与弹框
+    # （与创建页同款；后端 /dd 接口仍会再校验一次）。
+    return redirect or _render(request, "instances.html", "实例管理",
+                               {"dd_enabled": DD_ENABLED})
 
 
 @router.get("/create")

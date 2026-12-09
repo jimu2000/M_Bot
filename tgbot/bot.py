@@ -183,7 +183,7 @@ def build_application():
         handlers.instance_detail_callback, pattern=r"^i:detail:"))
     application.add_handler(CallbackQueryHandler(
         handlers.instance_action_callback,
-        pattern=r"^i:(start|stop|restart|terminate|ip|resize|rename|reinstall|console|bootswap|bootbackup-del|bootbackup):"))
+        pattern=r"^i:(start|stop|restart|terminate|ip|resize|rename|console|bootswap|bootbackup-del|bootbackup):"))
     application.add_handler(CallbackQueryHandler(
         handlers.confirm_callback, pattern=r"^c:"))
     application.add_handler(CallbackQueryHandler(

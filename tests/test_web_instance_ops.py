@@ -162,6 +162,92 @@ class TestChangeIpApi(InstanceOpsTestCase):
             ANY, ANY, FAKE_INSTANCE, on_old_ip_record=ANY,
             stop_event=ANY)
 
+    @patch("web.routes.instances.notify_dual",
+           return_value={"telegram": True, "bark": True, "errors": []})
+    @patch("web.routes.instances.bot_config.TELEGRAM_BOT_TOKEN",
+           "test-token")
+    @patch("web.routes.instances._notify_chat_id", return_value=123456789)
+    @patch("web.routes.instances.get_instance",
+           return_value=FAKE_A1_DETAIL)
+    @patch("web.routes.instances.change_public_ip", return_value={
+        "new_ip": "203.0.113.77", "attempts": 3, "matched": True,
+        "old_ip": FAKE_OLD_IP, "old_ip_id": None, "old_ip_released": True,
+        "old_ip_released_note": ""})
+    @patch("web.routes.instances.get_public_ip", return_value=FAKE_OLD_IP)
+    def test_change_ip_prefix_hit_sends_dual_notify(
+            self, mock_ip, mock_change, mock_detail, mock_chat,
+            mock_notify):
+        # 撞中目标段：双通道通知（TG + Bark）只发一次，含实例名、
+        # 旧 IP → 新 IP、尝试次数、目标段。
+        r = self.client.post(f"/api/instances/{FAKE_INSTANCE}/change-ip",
+                             json={"confirm": True,
+                                   "prefix": "203.0.113.0/24",
+                                   "max_retries": 5})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["matched"])
+        mock_notify.assert_called_once()
+        (token, chat_id, title, body), _kw = mock_notify.call_args
+        self.assertEqual(token, "test-token")
+        self.assertEqual(chat_id, 123456789)
+        self.assertIn("instance-a1", title)
+        self.assertIn(FAKE_OLD_IP, body)
+        self.assertIn("203.0.113.77", body)
+        self.assertIn("3", body)
+        self.assertIn("203.0.113.0/24", body)
+
+    @patch("web.routes.instances.notify_dual",
+           return_value={"telegram": True, "bark": True, "errors": []})
+    @patch("web.routes.instances.change_public_ip", return_value={
+        "new_ip": FAKE_NEW_IP, "attempts": 10, "matched": False,
+        "old_ip": FAKE_OLD_IP, "old_ip_id": None, "old_ip_released": True,
+        "old_ip_released_note": ""})
+    @patch("web.routes.instances.get_public_ip", return_value=FAKE_OLD_IP)
+    def test_change_ip_prefix_miss_sends_no_notify(
+            self, mock_ip, mock_change, mock_notify):
+        # 未撞中不发双通道通知。
+        r = self.client.post(f"/api/instances/{FAKE_INSTANCE}/change-ip",
+                             json={"confirm": True,
+                                   "prefix": "203.0.113.0/24",
+                                   "max_retries": 10})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(r.json()["matched"])
+        mock_notify.assert_not_called()
+
+    @patch("web.routes.instances.notify_dual",
+           return_value={"telegram": True, "bark": True, "errors": []})
+    @patch("web.routes.instances.change_public_ip",
+           return_value=FAKE_NEW_IP)
+    @patch("web.routes.instances.get_public_ip", return_value=FAKE_OLD_IP)
+    def test_change_ip_no_prefix_sends_no_notify(
+            self, mock_ip, mock_change, mock_notify):
+        # 单换（无目标段）不发双通道通知。
+        r = self.client.post(f"/api/instances/{FAKE_INSTANCE}/change-ip",
+                             json={"confirm": True})
+        self.assertEqual(r.status_code, 200)
+        mock_notify.assert_not_called()
+
+    @patch("web.routes.instances.notify_dual",
+           return_value={"telegram": True, "bark": True, "errors": []})
+    @patch("web.routes.instances.bot_config.TELEGRAM_BOT_TOKEN",
+           "test-token")
+    @patch("web.routes.instances._notify_chat_id", return_value=None)
+    @patch("web.routes.instances.change_public_ip", return_value={
+        "new_ip": "203.0.113.77", "attempts": 3, "matched": True,
+        "old_ip": FAKE_OLD_IP, "old_ip_id": None, "old_ip_released": True,
+        "old_ip_released_note": ""})
+    @patch("web.routes.instances.get_public_ip", return_value=FAKE_OLD_IP)
+    def test_change_ip_hit_notify_skipped_without_chat(
+            self, mock_ip, mock_change, mock_chat,
+            mock_notify):
+        # 撞中但拿不到 chat_id 时静默跳过，接口仍返回成功。
+        r = self.client.post(f"/api/instances/{FAKE_INSTANCE}/change-ip",
+                             json={"confirm": True,
+                                   "prefix": "203.0.113.0/24",
+                                   "max_retries": 5})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["matched"])
+        mock_notify.assert_not_called()
+
     @patch("web.routes.instances.change_public_ip", return_value={
         "new_ip": FAKE_OLD_IP, "attempts": 0, "matched": False,
         "tried_ips": [], "old_ip": FAKE_OLD_IP, "old_ip_id": None,

@@ -9,10 +9,10 @@ callback_data 规范（Telegram 限制 64 字节，OCID 约 100 字节放不下�
   - "i:detail:<idx>" 实例详情（idx 是 context.user_data["instances"] 的下标）
   - "i:noop"         实例列表的分组标题按钮：点它只应答，不做任何事
   - "i:<act>:<idx>"  实例操作：start/stop/restart/terminate/ip/resize/
-    rename（改名，需回复文字）/reinstall（重装，需输入实例名确认）/
-    console（串行控制台）
+    rename（改名，需回复文字）/
+    dd（一键 DD，需输入实例名确认）/console（串行控制台）
   - "c:<act>:<idx>"  确认执行危险操作（terminate/stop/changeip/resize/
-    rename/reinstall/delete/batchstart/batchstop/batchrestart/
+    rename/dd/delete/batchstart/batchstop/batchrestart/
     batchterminate/delbucket/delobj/createsender/delplan/restartsvc/
     restartbot/openport/upgrade；批量操作与 createsender/restartbot/
     openport/upgrade 时 idx 无用，传 0；delplan 时 idx 是计划 id）
@@ -329,8 +329,8 @@ def instance_actions_keyboard(idx, state="RUNNING", lang="zh"):
     rows.append([
         InlineKeyboardButton(bot_i18n.t(lang, "instances.action_rename"),
                              callback_data=f"i:rename:{idx}"),
-        InlineKeyboardButton(bot_i18n.t(lang, "instances.action_reinstall"),
-                             callback_data=f"i:reinstall:{idx}"),
+        InlineKeyboardButton(bot_i18n.t(lang, "instances.action_dd"),
+                             callback_data=f"i:dd:{idx}"),
     ])
     if state in ("RUNNING", "STOPPED"):
         rows.append([
