@@ -1134,7 +1134,10 @@ class TestConsoleHostKeyConfirm(unittest.TestCase):
         self.assertIn("/terminal?session=sid-9", nav["href"])
         self.assertEqual(op_value(run, "errors"), [])
 
-    def test_cancel_shows_error_once(self):
+    def test_blocking_modal_has_no_cancel_and_blocks_retry(self):
+        """v2.43.11：主机密钥确认改成阻塞式——只留一个“确认并连接”，
+        没有取消、没有 ×；点取消（桩按钮无监听）什么都不发生：弹窗
+        仍开着、不重连、不确认、不报错，下一步走不了。"""
         fetch = self._fetch({
             "__status": 409, "__body": {
                 "ok": False,
@@ -1159,15 +1162,20 @@ class TestConsoleHostKeyConfirm(unittest.TestCase):
                       {"op": "modalState"},
                       {"op": "modalClick", "act": "cancel"},
                       {"op": "wait", "ms": 150},
+                      {"op": "modalState"},
                       {"op": "fetchCalls"},
-                      {"op": "toasts"},
-                      {"op": "read", "id": "btn-connect-console",
-                       "prop": "disabled"},
                       {"op": "errors"}],
         })
         modal = op_results(run, "modalState")[0]
         self.assertEqual(modal["open"], 1)
         self.assertIn("SHA256:fakefp", modal["body"])
+        # 阻塞式：没有取消按钮、没有 ×，只有确认按钮。
+        self.assertNotIn('data-act="cancel"', modal["body"])
+        self.assertNotIn("modal-close", modal["body"])
+        self.assertIn("确认并连接", modal["body"])
+        # 点取消后弹窗仍开着（第二次 modalState 也开着）。
+        modal2 = op_results(run, "modalState")[1]
+        self.assertEqual(modal2["open"], 1)
         calls = op_value(run, "fetchCalls")
         connects = [c for c in calls
                     if c["method"] == "POST"
@@ -1177,11 +1185,6 @@ class TestConsoleHostKeyConfirm(unittest.TestCase):
                     if c["method"] == "POST"
                     and "/api/ssh/known-hosts/confirm" in c["url"]]
         self.assertEqual(len(confirms), 0)
-        toasts = op_value(run, "toasts")
-        self.assertTrue(any("串行控制台直连失败" in t["text"]
-                            for t in toasts))
-        reads = op_results(run, "read")
-        self.assertFalse(reads[0]["value"])  # 按钮恢复可用
         self.assertEqual(op_value(run, "errors"), [])
 
 

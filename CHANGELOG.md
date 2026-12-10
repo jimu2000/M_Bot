@@ -7,6 +7,18 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [2.43.11] - 2026-12-10
+
+本版是修订版（修订号 +1）：主机密钥首次连接自动比对 + 不一致弹框讲具体原因 + 面板/TG 阻塞确认。本次推 GitHub 主分支、打 tag v2.43.11 并部署到 .160。
+
+- **首次连接自动比对**：`web/ssh.py` 新增预期指纹表 `expected_host_keys.json`（0600，flock + 原子写盘，与 `pending_host_keys.json` 同目录）：`record_expected_host_key / get_expected_host_key / clear_expected_host_key`；`POST /api/ssh/known-hosts/expected` 登记、`GET /api/ssh/known-hosts/expected` 列出。`ConfirmingHostKeyPolicy` 首次连接时自动比对：指纹与预期一致直接连、不弹框（写进 known_hosts）；预期存在但不一致直接阻断，按变更处理；没有预期指纹走原来的首次确认流程。已存密钥变了（`BadHostKeyException`）但与预期一致时，自动替换 known_hosts 并重连一次。
+- **不一致弹框讲具体原因**：`classify_host_key_mismatch()` 返回三条具体原因（重装/DD/换系统致密钥重生成、公网 IP 被回收重分连到另一台机、中间人拦截冒充），`HostKeyChangedError` 带 `mismatch_reasons`，409 响应原样带 `mismatch_reasons` + `expected_fingerprint`。前端与 TG 弹框原样列出三条，并警告“没重装、没换机就不要确认”。
+- **面板阻塞确认**：`web/static/js/app.js` 的 `confirmDialog` 新增 `blocking` 参数：阻塞式只留一个“确认并连接”按钮，没有取消、没有 ×、点遮罩没用、Esc 没用；不点确认，下一步操作走不了。`confirmHostKey` 改走阻塞式，并展示 `mismatch_reasons`；`i18n.js` 新增 `app.host_key_mismatch_reasons_title` / `app.host_key_mismatch_warning`（中英）。
+- **TG 单按钮确认**：`tgbot/handlers_client.py` 新增 `HostKeyPendingError`（带指纹、原指纹、变更标志、具体原因）、`host_key_pending_text()`、`host_key_confirm_keyboard()`（只有一颗“✅ 确认并连接”按钮）、`hostkey_callback`（`hk:confirm`，指纹取自 `context.user_data` 的 `hk_pending`，再由 `confirm_host_key` 去 `pending_host_keys.json` 核对，callback_data 里不放指纹）；`_connect_host` 的未知/变更密钥改抛 `HostKeyPendingError`；`_handle_command_text` 收到它记 `hk_pending`、发单按钮消息，后续命令一律拦截重发确认消息，直到点确认（`confirm_host_key` 入库）才放行；`tgbot/bot.py` 注册 `^hk:` 回调。
+- **升版到 v2.43.11**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处（install.sh / scripts/deploy.sh / tgbot/client_ops.py）同步改到 v2.43.11；MBOT_PINNED_COMMIT 填 v2.43.10 tag 的真实 commit dcc50a82a7927b109ad45289b294e1be74c4dbde（v2.43.11 tag 推送后填入）。
+- **测试**：新增 `tests/test_host_key_auto.py` 8 项全过（指纹归一化/比对、原因三条、预期指纹登记/取/清、policy 一致自动放行、不一致阻断带原因、无预期仍抛未知、409 带原因、TG 文案含原因且确认键盘只有一颗按钮）；定向 `tests.test_web_ssh` 102 项、`tests.test_tgbot_handlers` + `tests.test_tgbot_handlers_extra` 239 项全过；JS 过 `node --check`（app.js、i18n.js）。全量本地 5315 项，3 失败、6 错误、3 跳过——3 个失败全是 v2.43.10 已知基线（脱敏 test_repo_tree_passes ×2，命中与基线一致；test_no_real_secrets_in_rendered_html），0 新增失败；6 个错误全是 `test_v237_sftp_rescue`，缺 `~/workspace/rescue-test-20261206` 真实启动文件 fixture，本机没有，无法伪造。本次还把 `install.sh` / `scripts/deploy.sh` 在 git 里改成可执行（100755），之前新 clone 出来是 644，两个可执行位测试会失败。
+- **部署到 .160 与真机验证**：本次推 GitHub 主分支、打 tag v2.43.11 并部署到 .160；部署后仍需真机验证：M_Bot 建机后首次 SSH 不弹框直接连、指纹不一致时面板弹框列三条原因且只留一个确认、TG 里不点确认后续命令不执行、点确认后命令恢复。
+
 ## [2.43.10] - 2026-12-09
 
 本版是修订版（修订号 +1）：一键 DD 双端简化（网页端去重新认证、机器人端一次点按启动）。本次推 GitHub 主分支、打 tag v2.43.10 并部署到 .160。

@@ -15,6 +15,8 @@
 
 路由（callback_data 前缀，见 bot.py 注册）：
   - "cmd:host:<idx>" / "cmd:done"  /command 选主机 / 结束会话
+  - "hk:confirm"  主机密钥确认（v2.43.11）：只留一个确认按钮，
+    不点确认，该主机的后续命令一律拦截（hk_pending）
   - "pk:add" / "pk:del:<idx>" / "pk:confirmdel:<idx>"  /pubkey
   - "px:set" / "px:clear" / "px:confirmclear"  /oproxy
   - "ua:confirm"  /uploadapi 二次确认
@@ -80,7 +82,9 @@ from oci.dd_init import DD_SSH_PORT
 try:
     from web.ssh import (ConfirmingHostKeyPolicy, HostKeyChangedError,
                          UnknownHostKeyError, _record_pending_host_key,
-                         host_key_fingerprint)
+                         classify_host_key_mismatch, confirm_host_key,
+                         host_key_fingerprint,
+                         list_pending_host_keys)
 except Exception:  # noqa: BLE001 - web.ssh 不可用时本地 fail-closed 兜底
     import base64 as _b64
     import hashlib as _hashlib
@@ -195,6 +199,27 @@ except Exception:  # noqa: BLE001 - web.ssh 不可用时本地 fail-closed 兜�
             fingerprint, _md5 = host_key_fingerprint(key)
             raise UnknownHostKeyError(self._host, self._port, fingerprint,
                                      key.get_name())
+
+    def classify_host_key_mismatch(expected_fp, actual_fp,  # noqa: F811
+                                   reinstalled=False):
+        return [
+            {"code": "reinstall",
+             "zh": "主机刚重装 / DD / 换系统，主机密钥重新生成了",
+             "en": "Host was reinstalled / DD / OS replaced"},
+            {"code": "ip_reused",
+             "zh": "公网 IP 被回收重分，连到了另一台主机",
+             "en": "Public IP was recycled to another host"},
+            {"code": "mitm",
+             "zh": "中间人拦截，正在冒充这台主机",
+             "en": "Man-in-the-middle impersonating this host"},
+        ]
+
+    def confirm_host_key(host, port, fingerprint,  # noqa: F811
+                         force=False):
+        return False
+
+    def list_pending_host_keys():  # noqa: F811
+        return []
 
 # Project root (this module lives one level under it). 项目根目录
 # （本模块在它下一层）。
@@ -423,6 +448,58 @@ class CommandTimeoutError(RemoteCommandError):
     """远程命令执行超时。"""
 
 
+class HostKeyPendingError(RemoteCommandError):
+    """主机密钥待确认（v2.43.11）：未知密钥 / 密钥变更，须点一次确认。
+
+    调用方（_handle_command_text 等）收到它不要当普通报错回文字，
+    而要发一条只带一个“✅ 确认并连接”按钮的消息；不点确认前，
+    该主机的后续命令一律拦截（见 _handle_command_text 开头的
+    hk_pending 检查）。"""
+
+    def __init__(self, host, port, fingerprint, key_type,
+                 expected_fingerprint=None, changed=False):
+        self.host = host
+        self.port = port
+        self.fingerprint = fingerprint
+        self.key_type = key_type
+        self.expected_fingerprint = expected_fingerprint
+        self.changed = changed
+        self.mismatch_reasons = (
+            classify_host_key_mismatch(expected_fingerprint, fingerprint)
+            if changed else [])
+        super().__init__(
+            f"主机密钥{'已变更' if changed else '未知'}：{host}:{port}"
+            f"（{key_type} {fingerprint}），须确认后才能连接")
+
+
+def host_key_pending_text(exc):
+    """待确认主机密钥的 TG 消息文案（含不一致的具体原因）。"""
+    lines = []
+    if exc.changed:
+        lines.append("⚠️ 主机密钥已变更，已拒绝连接。")
+        if exc.expected_fingerprint:
+            lines.append(f"原指纹：{exc.expected_fingerprint}")
+        lines.append(f"新指纹：{exc.fingerprint}")
+        lines.append("可能的原因：")
+        for reason in exc.mismatch_reasons:
+            lines.append(f"• {reason.get('zh', reason.get('code', ''))}")
+        lines.append("如果你没有重装、没有换机，不要点确认。")
+    else:
+        lines.append("🔑 首次连接到该主机，密钥尚未保存。")
+        lines.append(f"主机：{exc.host}:{exc.port}")
+        lines.append(f"类型：{exc.key_type}")
+        lines.append(f"指纹：{exc.fingerprint}")
+        lines.append("请核对指纹，确认是你自己的主机后再继续。")
+    lines.append("不点下面的确认，下一步操作走不了。")
+    return "\n".join(lines)
+
+
+def host_key_confirm_keyboard():
+    """只留一个确认按钮（没有取消）：TG 里的阻塞确认。"""
+    return InlineKeyboardMarkup([[
+        InlineKeyboardButton("✅ 确认并连接", callback_data="hk:confirm")]])
+
+
 def _new_ssh_client(host, port=22):
     """新建一个配好 host key 策略的 SSHClient。
 
@@ -486,16 +563,21 @@ def _connect_host(host):
         try:
             attempt_client.connect(**kwargs, port=try_port)
         except (UnknownHostKeyError, HostKeyChangedError) as exc:
-            # 未知密钥 / 密钥变更：不换端口重试，直接报错，让用户去面
-            # 板核对指纹确认（见模块顶部的跨进程说明）。
+            # 未知密钥 / 密钥变更：不换端口重试，抛 HostKeyPendingError，
+            # 调用方发只带一个确认按钮的消息（不点确认不执行下一步）。
+            # 注：web.ssh 的 ConfirmingHostKeyPolicy 在有预期指纹且
+            # 一致时已自动放行，能到这里说明无预期指纹或指纹不一致。
             attempt_client.close()
-            raise RemoteCommandError(
-                f"{exc}。请在面板 Web SSH 里连接一次该主机、核对指纹"
-                "后确认入库，再重新发送命令。")
+            changed = isinstance(exc, HostKeyChangedError)
+            raise HostKeyPendingError(
+                exc.host, exc.port, exc.fingerprint, exc.key_type,
+                expected_fingerprint=getattr(exc, "expected_fingerprint",
+                                             None),
+                changed=changed)
         except paramiko.BadHostKeyException as exc:
             # known_hosts 里有该主机的旧密钥、现密钥不同（paramiko 在
-            # policy 触发前就抛）：记待确认并按密钥变更报错，须用户去
-            # 面板 force 确认替换后才放行。
+            # policy 触发前就抛）：记待确认并按密钥变更报错，须用户
+            # 点一次确认替换后才放行。
             attempt_client.close()
             got_key = exc.args[1] if len(exc.args) > 1 else None
             expected_key = exc.args[2] if len(exc.args) > 2 else None
@@ -505,14 +587,9 @@ def _connect_host(host):
                 expected_fp = None
                 if expected_key is not None:
                     expected_fp, _ = host_key_fingerprint(expected_key)
-                detail = (f"主机密钥已变更：{hostname}:{try_port}"
-                          f"（{got_key.get_name()} {fingerprint}）")
-                if expected_fp:
-                    detail += f"，原指纹 {expected_fp}"
-                raise RemoteCommandError(
-                    f"{detail}，已拒绝连接（可能中间人 / 主机重装）。"
-                    "请在面板 Web SSH 里核对指纹后确认替换，再重新"
-                    "发送命令。")
+                raise HostKeyPendingError(
+                    hostname, try_port, fingerprint, got_key.get_name(),
+                    expected_fingerprint=expected_fp, changed=True)
             raise RemoteCommandError(
                 f"主机密钥与 known_hosts 里存的不符：{hostname}:{try_port}，"
                 "已拒绝连接。请在面板 Web SSH 里核对指纹后确认替换，"
@@ -695,8 +772,54 @@ async def command_host_callback(update, context):
             InlineKeyboardButton("🛑 结束会话", callback_data="cmd:done")]]))
 
 
+async def hostkey_callback(update, context):
+    """hk:confirm：点一次“确认并连接”，把待确认密钥写进 known_hosts。
+
+    只留一个按钮，没有取消；指纹取自 context.user_data 的 hk_pending
+    （callback_data 里不放指纹，64 字节放不下），confirm_host_key
+    再拿它去 pending_host_keys.json 核对，指纹对不上 / 记录过期时
+    拒绝，不自动信任。确认后清掉 hk_pending，该主机的后续命令才能
+    执行。"""
+    query = update.callback_query
+    if query is not None:
+        await query.answer()
+    pending = context.user_data.get("hk_pending") or {}
+    host = pending.get("host")
+    port = pending.get("port") or 22
+    fingerprint = pending.get("fingerprint")
+    changed = bool(pending.get("changed"))
+    if not host or not fingerprint:
+        await _reply(update, context,
+                     "待确认的主机密钥已过期或不存在，请重新发送命令再确认。")
+        return
+    ok = await run_sync(confirm_host_key, host, port, fingerprint,
+                        force=changed)
+    if not ok:
+        await _reply(update, context,
+                     "确认失败：待确认记录已过期或指纹不符，"
+                     "请重新发送命令，核对新指纹后再确认。")
+        return
+    context.user_data.pop("hk_pending", None)
+    await _reply(update, context,
+                 f"✅ 主机密钥已确认：{host}:{port}\n"
+                 "可以重新发送命令了。")
+
+
 async def _handle_command_text(update, context, text):
-    """待输入状态下的命令文本：黑名单检查 -> Paramiko 执行 -> 分段回显。"""
+    """待输入状态下的命令文本：黑名单检查 -> Paramiko 执行 -> 分段回显。
+
+    有未确认的主机密钥时（hk_pending）一律拦截，不执行命令，
+    只重发一次确认消息——不点确认，下一步走不了。"""
+    if context.user_data.get("hk_pending"):
+        pending = context.user_data["hk_pending"]
+        exc = HostKeyPendingError(
+            pending.get("host"), pending.get("port") or 22,
+            pending.get("fingerprint"), pending.get("key_type") or "",
+            expected_fingerprint=pending.get("expected_fingerprint"),
+            changed=bool(pending.get("changed")))
+        await _reply(update, context, host_key_pending_text(exc),
+                     reply_markup=host_key_confirm_keyboard())
+        return
     command = (text or "").strip()
     if not command:
         await _reply(update, context, "命令为空，请重新发送。")
@@ -727,6 +850,17 @@ async def _handle_command_text(update, context, text):
             run_remote_command, host, command)
     except CommandTimeoutError as exc:
         await _reply(update, context, f"⏰ {exc}")
+        return
+    except HostKeyPendingError as exc:
+        # 只发一个确认按钮的消息，并记下 hk_pending 拦截后续命令。
+        context.user_data["hk_pending"] = {
+            "host": exc.host, "port": exc.port,
+            "fingerprint": exc.fingerprint, "key_type": exc.key_type,
+            "expected_fingerprint": exc.expected_fingerprint,
+            "changed": exc.changed,
+        }
+        await _reply(update, context, host_key_pending_text(exc),
+                     reply_markup=host_key_confirm_keyboard())
         return
     except RemoteCommandError as exc:
         await _reply(update, context, f"❌ 执行失败：{exc}")

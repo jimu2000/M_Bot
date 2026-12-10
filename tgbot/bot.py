@@ -326,6 +326,10 @@ def build_application():
     # ---- 客户端工具回调（阶段 5 工作包 B） ----
     application.add_handler(CallbackQueryHandler(
         handlers_client.command_host_callback, pattern=r"^cmd:"))
+    # 主机密钥确认（v2.43.11）：只留一个“✅ 确认并连接”按钮，
+    # 不点确认，该主机的后续命令一律拦截。
+    application.add_handler(CallbackQueryHandler(
+        handlers_client.hostkey_callback, pattern=r"^hk:"))
     application.add_handler(CallbackQueryHandler(
         handlers_client.pubkey_callback, pattern=r"^pk:"))
     application.add_handler(CallbackQueryHandler(

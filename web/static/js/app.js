@@ -421,27 +421,40 @@
     var el = document.getElementById(id);
     if (el) el.hidden = true;
   }
-  function confirmDialog(title, bodyHtml, confirmText, danger) {
+  // blocking=true 时：阻塞式弹框，只留一个确认按钮，没有取消、
+  // 没有 ×、点遮罩没用、Esc 没用；不点确认，后面的操作一步也走不了。
+  // 主机密钥确认（v2.43.11）用阻塞式，其他确认保持原来的可取消行为。
+  function confirmDialog(title, bodyHtml, confirmText, danger, blocking) {
     return new Promise(function (resolve) {
       var root = document.getElementById("modal-root");
       var overlay = document.createElement("div");
-      overlay.className = "modal-overlay";
+      overlay.className = "modal-overlay" + (blocking ? " modal-blocking" : "");
       overlay.innerHTML =
         '<div class="modal-box">' +
           '<div class="modal-head"><span>' + escapeHtml(title) + '</span>' +
-          '<button type="button" class="modal-close" aria-label="' + escapeHtml(t("app.close", "关闭")) + '">×</button></div>' +
+          (blocking ? "" : '<button type="button" class="modal-close" aria-label="' + escapeHtml(t("app.close", "关闭")) + '">×</button>') + '</div>' +
           '<div class="modal-body">' + bodyHtml + "</div>" +
           '<div class="modal-foot">' +
-            '<button type="button" class="btn" data-act="cancel">' + escapeHtml(t("app.cancel", "取消")) + '</button>' +
+            (blocking ? "" : '<button type="button" class="btn" data-act="cancel">' + escapeHtml(t("app.cancel", "取消")) + '</button>') +
             '<button type="button" class="btn ' + (danger ? "btn-danger" : "btn-primary") + '" data-act="ok">' +
               escapeHtml(confirmText || t("app.confirm", "确认")) + "</button>" +
           "</div></div>";
       root.appendChild(overlay);
       function done(value) { overlay.remove(); resolve(value); }
-      overlay.querySelector('[data-act="cancel"]').addEventListener("click", function () { done(false); });
       overlay.querySelector('[data-act="ok"]').addEventListener("click", function () { done(true); });
-      overlay.querySelector(".modal-close").addEventListener("click", function () { done(false); });
-      overlay.addEventListener("click", function (e) { if (e.target === overlay) done(false); });
+      if (!blocking) {
+        overlay.querySelector('[data-act="cancel"]').addEventListener("click", function () { done(false); });
+        overlay.querySelector(".modal-close").addEventListener("click", function () { done(false); });
+        overlay.addEventListener("click", function (e) { if (e.target === overlay) done(false); });
+        overlay.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") { e.preventDefault(); done(false); }
+        });
+      }
+      // 阻塞式弹框：Esc / 点遮罩都不关；确认按钮聚焦，方便直接确认。
+      // focus 可能不存在（DOM 桩 / 旧浏览器），先判类型再调，否则
+      // 一次未处理异常会把整条确认链打断（v2.43.11 修）。
+      var okBtn = overlay.querySelector('[data-act="ok"]');
+      if (okBtn && typeof okBtn.focus === "function") okBtn.focus();
     });
   }
 
@@ -466,6 +479,16 @@
     var changed = errData.code === "host_key_changed";
     var host = errData.host || "";
     var port = errData.port || 22;
+    // 不一致的具体原因：后端 409 里带 mismatch_reasons，原样列出；
+    // 没有时（老版本后端）用原来的通用提示兜底。
+    var reasonsHtml = "";
+    if (changed && errData.mismatch_reasons && errData.mismatch_reasons.length) {
+      reasonsHtml = "<p>" + escapeHtml(t("app.host_key_mismatch_reasons_title", "可能的原因：")) + "</p><ul>" +
+        errData.mismatch_reasons.map(function (r) {
+          return "<li>" + escapeHtml(r.zh || r.en || r.code || "") + "</li>";
+        }).join("") + "</ul>" +
+        "<p>" + escapeHtml(t("app.host_key_mismatch_warning", "如果你没有重装、没有换机，不要点确认，直接关掉这个页面。")) + "</p>";
+    }
     var bodyHtml =
       "<p>" + escapeHtml(t(changed ? "app.host_key_changed_hint" : "app.host_key_unknown_hint",
         changed ? "该主机的密钥与已保存的不一致。重装系统或更换主机会导致密钥变化；如果不是你自己操作的，请不要确认。"
@@ -475,13 +498,16 @@
       escapeHtml(t("app.host_key_fingerprint", "指纹：{fingerprint}", { fingerprint: errData.fingerprint })) +
       (changed && errData.expected_fingerprint ?
         "<br>" + escapeHtml(t("app.host_key_expected", "原指纹：{fingerprint}", { fingerprint: errData.expected_fingerprint })) : "") +
-      "</p>";
+      "</p>" + reasonsHtml;
+    // 阻塞式：只留一个“确认并连接”，没有取消/×/点遮罩/Esc；
+    // 不点确认，下一步操作走不了（调用方收到 false 即停）。
     var ok = await confirmDialog(
       t(changed ? "app.host_key_changed_title" : "app.host_key_unknown_title",
         changed ? "主机密钥已变更" : "确认主机密钥"),
       bodyHtml,
       t("app.host_key_confirm", "确认并连接"),
-      changed);
+      changed,
+      true);
     if (!ok) return false;
     try {
       await api("/api/ssh/known-hosts/confirm", {

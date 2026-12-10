@@ -376,7 +376,7 @@ class HostKeyChangedError(Exception):
     """主机密钥与 known_hosts 里存的不符（可能中间人 / 主机重装）。"""
 
     def __init__(self, host, port, fingerprint, key_type,
-                 expected_fingerprint=None):
+                 expected_fingerprint=None, mismatch_reasons=None):
         super().__init__(
             f"主机密钥已变更：{host}:{port}（{key_type} {fingerprint}），"
             "请核对后确认是否替换")
@@ -385,6 +385,9 @@ class HostKeyChangedError(Exception):
         self.fingerprint = fingerprint
         self.key_type = key_type
         self.expected_fingerprint = expected_fingerprint
+        # mismatch_reasons: classify_host_key_mismatch() 的结果，
+        # [{"code", "zh", "en"}]，前端/TG 弹框原样展示，不只写“不匹配”。
+        self.mismatch_reasons = mismatch_reasons or []
 
 
 def host_key_fingerprint(key):
@@ -571,6 +574,159 @@ def list_pending_host_keys():
         } for _key, record in sorted(records.items())]
 
 
+# ---------------- 预期主机密钥（首次连接自动比对，v2.43.11） ----------------
+# 来源：M_Bot 自己新建实例 / 开机时登记的可信指纹，或用户手动加主机时
+# 填的可信指纹。首次 SSH 连接时自动比对：
+#   指纹一致 -> 直接连，不弹框（写进 known_hosts）；
+#   指纹不一致 -> 阻断，弹框讲具体原因（classify_host_key_mismatch）。
+# 没有预期指纹时走原来的首次确认流程（ConfirmingHostKeyPolicy）。
+# 文件与 pending_host_keys.json 同目录、同款 flock + 原子写盘 + 0600。
+EXPECTED_HOST_KEYS_FILENAME = "expected_host_keys.json"
+
+
+def _expected_host_keys_path():
+    return DATA_DIR / EXPECTED_HOST_KEYS_FILENAME
+
+
+def _expected_host_keys_lock_path():
+    return DATA_DIR / (EXPECTED_HOST_KEYS_FILENAME + ".lock")
+
+
+@contextmanager
+def _expected_host_keys_locked():
+    lock_path = _expected_host_keys_lock_path()
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "a+", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+
+def _normalize_fingerprint(fp):
+    """指纹归一化：去 SHA256: 前缀、冒号、空格，转小写，便于比对。"""
+    if fp is None:
+        return ""
+    text = str(fp).strip()
+    if text.lower().startswith("sha256:"):
+        text = text[len("SHA256:"):]
+    return text.replace(":", "").replace(" ", "").lower()
+
+
+def _fingerprints_match(a, b):
+    return bool(a and b and _normalize_fingerprint(a) == _normalize_fingerprint(b))
+
+
+def record_expected_host_key(host, port, fingerprint, source="manual",
+                             instance_id=None):
+    """登记一条预期主机密钥（建机/开机时调用；覆盖同 host:port 的旧值）。"""
+    if not host or not fingerprint:
+        raise ValueError("host 与 fingerprint 必填")
+    record = {
+        "host": host,
+        "port": int(port),
+        "fingerprint": fingerprint,
+        "source": source,
+        "instance_id": instance_id,
+        "created_at": time.time(),
+    }
+    with _expected_host_keys_locked():
+        path = _expected_host_keys_path()
+        try:
+            records = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(records, dict):
+                records = {}
+        except (OSError, ValueError):
+            records = {}
+        records[f"{host}:{port}"] = record
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_path = tempfile.mkstemp(dir=str(path.parent),
+                                        prefix=".expected-host-keys-")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(records, handle, ensure_ascii=False, indent=2)
+            os.chmod(tmp_path, 0o600)
+            os.replace(tmp_path, str(path))
+        except BaseException:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
+        os.chmod(path, 0o600)
+    return record
+
+
+def get_expected_host_key(host, port):
+    """取一条预期主机密钥，没有返回 None。"""
+    try:
+        records = json.loads(
+            _expected_host_keys_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(records, dict):
+        return None
+    return records.get(f"{host}:{port}")
+
+
+def clear_expected_host_key(host, port):
+    """清掉一条预期主机密钥（主机删除 / IP 回收时调用）。"""
+    with _expected_host_keys_locked():
+        path = _expected_host_keys_path()
+        try:
+            records = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        if not isinstance(records, dict):
+            return False
+        if f"{host}:{port}" not in records:
+            return False
+        del records[f"{host}:{port}"]
+        fd, tmp_path = tempfile.mkstemp(dir=str(path.parent),
+                                        prefix=".expected-host-keys-")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(records, handle, ensure_ascii=False, indent=2)
+            os.chmod(tmp_path, 0o600)
+            os.replace(tmp_path, str(path))
+        except BaseException:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
+        os.chmod(path, 0o600)
+    return True
+
+
+def classify_host_key_mismatch(expected_fingerprint, actual_fingerprint,
+                               reinstalled=False):
+    """指纹不一致的具体原因（弹框原样展示，不只写“不匹配”）。
+
+    返回 [{"code", "zh", "en"}]，按最常见的可能性排序：
+      reinstall - 主机刚重装 / DD / 换系统，主机密钥重新生成；
+      ip_reused - 公网 IP 被回收重分，连到了另一台主机；
+      mitm      - 中间人拦截，正在冒充这台主机。
+    reinstalled=True（调用方确定刚重装过）时 reinstall 排第一且
+    标为最可能；否则三条都列出，并警告“没改过就别确认”。
+    """
+    reasons = [
+        {"code": "reinstall",
+         "zh": "主机刚重装 / DD / 换系统，主机密钥重新生成了",
+         "en": "Host was reinstalled / DD / OS replaced, host key was regenerated"},
+        {"code": "ip_reused",
+         "zh": "公网 IP 被回收重分，连到了另一台主机",
+         "en": "Public IP was recycled and reassigned to another host"},
+        {"code": "mitm",
+         "zh": "中间人拦截，正在冒充这台主机",
+         "en": "Man-in-the-middle intercepting and impersonating this host"},
+    ]
+    if reinstalled:
+        reasons = [reasons[0], reasons[1], reasons[2]]
+    return reasons
+
+
 def _known_host_key_name(host, port):
     """known_hosts 里的主机名：22 端口用裸主机名，其余用 [host]:port
     （与 paramiko 的 server_hostkey_name 规则一致）。"""
@@ -729,6 +885,22 @@ class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):
 
     def missing_host_key(self, client, hostname, key):
         fingerprint, _md5 = host_key_fingerprint(key)
+        # 首次连接自动比对（v2.43.11）：有预期指纹且一致，直接写进
+        # known_hosts、不弹框；预期指纹存在但不一致，直接阻断并按
+        # 变更处理（带具体原因），不记待确认、不自动信任。
+        expected = get_expected_host_key(self._host, self._port)
+        if expected is not None:
+            expected_fp = expected.get("fingerprint")
+            if _fingerprints_match(expected_fp, fingerprint):
+                _write_known_host(self._host, self._port, key)
+                logger.info("主机密钥与预期指纹一致，已自动信任：%s:%s（%s）",
+                            self._host, self._port, fingerprint)
+                return
+            raise HostKeyChangedError(
+                self._host, self._port, fingerprint, key.get_name(),
+                expected_fingerprint=expected_fp,
+                mismatch_reasons=classify_host_key_mismatch(
+                    expected_fp, fingerprint))
         _record_pending_host_key(self._host, self._port, key)
         raise UnknownHostKeyError(self._host, self._port, fingerprint,
                                  key.get_name())
@@ -821,14 +993,28 @@ class SSHSession:
                 expected_key = exc.args[2] if len(exc.args) > 2 else None
                 if got_key is not None:
                     fingerprint, _md5 = host_key_fingerprint(got_key)
-                    _record_pending_host_key(host, port, got_key)
-                    expected_fp = None
-                    if expected_key is not None:
-                        expected_fp, _ = host_key_fingerprint(expected_key)
-                    raise HostKeyChangedError(
-                        host, port, fingerprint, got_key.get_name(),
-                        expected_fingerprint=expected_fp)
-                raise
+                    # 已存密钥变了，但与登记的预期指纹一致（例如重装后
+                    # 新密钥已登记）：自动替换 known_hosts 并重连一次。
+                    pinned = get_expected_host_key(host, port)
+                    pinned_fp = pinned.get("fingerprint") if pinned else None
+                    if _fingerprints_match(pinned_fp, fingerprint):
+                        _write_known_host(host, port, got_key, replace=True)
+                        logger.info("主机密钥已变更但与预期指纹一致，"
+                                    "已自动替换：%s:%s（%s）",
+                                    host, port, fingerprint)
+                        client.connect(**kwargs)
+                    else:
+                        _record_pending_host_key(host, port, got_key)
+                        expected_fp = None
+                        if expected_key is not None:
+                            expected_fp, _ = host_key_fingerprint(expected_key)
+                        raise HostKeyChangedError(
+                            host, port, fingerprint, got_key.get_name(),
+                            expected_fingerprint=expected_fp,
+                            mismatch_reasons=classify_host_key_mismatch(
+                                expected_fp, fingerprint))
+                else:
+                    raise
             # known_hosts 只读不写（确认入库走 confirm_host_key）；文件
             # 权限收成 0600。
             try:
@@ -1370,6 +1556,48 @@ def api_ssh_confirm_host_key(body: HostKeyConfirmBody,
             "fingerprint": body.fingerprint}
 
 
+class ExpectedHostKeyBody(BaseModel):
+    """POST /api/ssh/known-hosts/expected 的请求体：登记预期指纹。
+
+    source: "oci-create"（M_Bot 建机/开机时登记）或 "manual"
+    （用户手动加主机时填的可信指纹）。登记后首次连接自动比对：
+    一致直接连，不一致阻断弹框讲具体原因。
+    """
+
+    host: str
+    port: int = 22
+    fingerprint: str
+    source: str = "manual"
+    instance_id: Optional[str] = None
+
+
+@router.post("/api/ssh/known-hosts/expected")
+def api_ssh_expected_host_key(body: ExpectedHostKeyBody,
+                              _session=Depends(require_auth)):
+    """登记一条预期主机密钥（首次连接自动比对用）。"""
+    if not body.host or not body.fingerprint:
+        raise HTTPException(status_code=400, detail="host 与 fingerprint 必填")
+    record = record_expected_host_key(
+        body.host, body.port or 22, body.fingerprint,
+        source=body.source or "manual", instance_id=body.instance_id)
+    return {"ok": True, **record}
+
+
+@router.get("/api/ssh/known-hosts/expected")
+def api_ssh_list_expected_host_keys(_session=Depends(require_auth)):
+    """列出已登记的预期主机密钥（只含指纹，不含密钥本身）。"""
+    try:
+        records = json.loads(
+            _expected_host_keys_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        records = {}
+    if not isinstance(records, dict):
+        records = {}
+    return {"ok": True, "expected": sorted(records.values(),
+                                           key=lambda r: (r.get("host", ""),
+                                                          r.get("port", 0)))}
+
+
 def _host_key_error_response(exc):
     """UnknownHostKeyError / HostKeyChangedError -> 409 响应。"""
     code = ("host_key_changed" if isinstance(exc, HostKeyChangedError)
@@ -1384,6 +1612,10 @@ def _host_key_error_response(exc):
     }
     if isinstance(exc, HostKeyChangedError):
         detail["expected_fingerprint"] = exc.expected_fingerprint
+        # 不一致的具体原因，前端弹框原样展示。
+        detail["mismatch_reasons"] = exc.mismatch_reasons or \
+            classify_host_key_mismatch(exc.expected_fingerprint,
+                                       exc.fingerprint)
     return JSONResponse(status_code=409, content={"ok": False, **detail})
 
 

@@ -73,21 +73,24 @@ class DeployScriptTest(unittest.TestCase):
 
     def test_deploy_pinned_release(self):
         """H6b/M7/M8：deploy.sh 安装与升级只签出钉死的已发布 tag
-        （v2.43.10），升级前先校验 tag/commit，依赖走带哈希的
+        （v2.43.11），升级前先校验 tag/commit，依赖走带哈希的
         lockfile，pip 自身钉死；绝不无 pin 克隆、不装无哈希依赖。"""
         with open(DEPLOY_SH, encoding="utf-8") as f:
             content = f.read()
-        # P0-1 挪锚：TAG 升到 v2.43.10；COMMIT 仍填 v2.43.9 tag 的
-        # 真实 commit（v2.43.10 tag 推送后用 `git ls-remote` 查得填入三处，
+        # P0-1 挪锚：TAG 升到 v2.43.11；COMMIT 仍填 v2.43.10 tag 的
+        # 真实 commit（v2.43.11 tag 推送后用 `git ls-remote` 查得填入三处，
         # 见 test_audit_20261130_supply_chain.py）。
         self.assertIn(
-            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.10}"', content)
+            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.11}"', content)
         self.assertIn(
-            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-53ba3ab31b38b8851f96a779ea341f8f238f3fae}"',
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-dcc50a82a7927b109ad45289b294e1be74c4dbde}"',
             content)
         self.assertNotIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'
             'fa7adb19fe78f26f290e5f625c28a26d6fbb58dc}"', content)
+        self.assertNotIn(
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'
+            '53ba3ab31b38b8851f96a779ea341f8f238f3fae}"', content)
         self.assertNotIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'
             '65a64c3c4f68398174e75f7ed637c04b5aa175ac}"', content)

@@ -2168,6 +2168,8 @@ class TestBotHostKeyConfirmation(unittest.TestCase):
                         ctx.exception.fingerprint)
 
     def test_connect_unknown_key_reports_panel_confirmation(self):
+        # v2.43.11：未知密钥改抛 HostKeyPendingError，TG 端自己发
+        # 单按钮确认消息，不再让用户去面板确认。
         from web.ssh import UnknownHostKeyError
 
         client = self._mock_client(
@@ -2175,10 +2177,11 @@ class TestBotHostKeyConfirmation(unittest.TestCase):
                 FAKE_IP, 22, "SHA256:abc123", "ssh-ed25519"))
         with patch.object(hc.paramiko, "SSHClient",
                           return_value=client):
-            with self.assertRaises(RemoteCommandError) as ctx:
+            with self.assertRaises(hc.HostKeyPendingError) as ctx:
                 hc._connect_host(self._host)
         self.assertIn("SHA256:abc123", str(ctx.exception))
-        self.assertIn("面板", str(ctx.exception))
+        self.assertIn("确认", str(ctx.exception))
+        self.assertFalse(ctx.exception.changed)
         client.save_host_keys.assert_not_called()
 
     def test_connect_unknown_key_does_not_fallback_port(self):
@@ -2216,10 +2219,12 @@ class TestBotHostKeyConfirmation(unittest.TestCase):
                 FAKE_IP, got, expected))
         with patch.object(hc.paramiko, "SSHClient",
                           return_value=client) as mock_cls:
-            with self.assertRaises(RemoteCommandError) as ctx:
+            with self.assertRaises(hc.HostKeyPendingError) as ctx:
                 hc._connect_host(self._host)
         self.assertIn("已变更", str(ctx.exception))
-        self.assertIn("面板", str(ctx.exception))
+        self.assertIn("确认", str(ctx.exception))
+        self.assertTrue(ctx.exception.changed)
+        self.assertTrue(ctx.exception.mismatch_reasons)
         self.assertEqual(mock_cls.call_count, 1)
         client.save_host_keys.assert_not_called()
 
