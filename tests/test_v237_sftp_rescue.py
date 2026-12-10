@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""SFTP 救机启动文件投递测试（v2.37.0，全部 mock，不碰真实网络与 API）。
+"""SFTP 救机启动文件投递测试（v2.37.0；v2.43.12 改目标机：文件从
+GitHub 下到用户指定的待救实例，不再经过任何中转机）。
 
 运行：python3 -m unittest tests.test_v237_sftp_rescue -v
 
 覆盖：SHA256 / 大小校验失败拒绝、已存在且一致时跳过重传、
 arch 识别（ARM→arm64 / AMD→.efi / 形状识别）、系统层防火墙
 UFW 已放行 / 缺失补规则两种解析、OCI 层缺失规则且权限不足时
-返回警告而非静默成功、SFTP 地址文本格式、顶层串联结构。
+返回警告而非静默成功、SFTP 地址文本格式、顶层串联结构、
+目标机地址解析（公网 IP + 端口探测顺序）。
+除真实文件校验外全部 mock；真实文件缺失时从 GitHub 现下并缓存，
+无网时相关测试跳过。
 """
 
 import hashlib
@@ -15,26 +19,29 @@ import shutil
 import sys
 import tempfile
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from oci.client import AuthError
+from oci.dd_init import DD_SSH_PORT
 from oci.sftp_rescue import (
     BOOT_FILES,
     FIREWALL_PORT,
-    SFTP_HOST,
-    SFTP_PORT,
     SFTP_REMOTE_DIR,
+    TARGET_SSH_PORTS,
     arch_file,
     check_firewall_oci,
     check_firewall_system,
     check_sftp,
     download_boot_files,
-    ensure_files_on_121,
+    ensure_files_on_target,
+    resolve_target_ports,
     sftp_address_text,
     start_sftp_rescue,
 )
+
+FAKE_HOST = "203.0.113.10"
 
 FAKE_COMPARTMENT = "ocid1.tenancy.oc1..xxxxxxxx"
 FAKE_SUBNET = "ocid1.subnet.oc1..xxxxxxxx"
@@ -86,11 +93,37 @@ class _FakeConnection:
         self.closed = True
 
 
+def _ensure_real_files():
+    """保证本地真实文件缓存可用：缺失/损坏时从 GitHub 现下并校验。
+
+    v2.43.12：启动文件的唯一来源是 GitHub Release，不再依赖某台
+    中转机上的备份；无网/下载失败时抛异常，调用方按跳过处理。
+    """
+    from oci.sftp_rescue import _verify_file
+    os.makedirs(REAL_FILES_DIR, exist_ok=True)
+    for spec in BOOT_FILES:
+        path = os.path.join(REAL_FILES_DIR, spec["name"])
+        try:
+            _verify_file(path, spec)
+            continue
+        except Exception:
+            pass
+        download_boot_files(REAL_FILES_DIR, specs=[spec])
+
+
 def _real_downloader(url, dest_path):
-    """测试用下载器：从本地备份拷真实文件（SHA256 与大小与线上一致）。"""
+    """测试用下载器：从本地缓存拷真实文件（SHA256 与大小与线上一致）。"""
     name = os.path.basename(url)
     src = os.path.join(REAL_FILES_DIR, name)
     shutil.copyfile(src, dest_path)
+
+
+def _skip_if_no_real_files(testcase):
+    """setUp 里调：缓存备不齐（无网）就跳过需真实文件的测试。"""
+    try:
+        _ensure_real_files()
+    except Exception as exc:  # noqa: BLE001 - 无网/下载失败即跳过
+        testcase.skipTest(f"真实启动文件缓存不可用（无网？）：{exc}")
 
 
 class DownloadVerifyTest(unittest.TestCase):
@@ -98,6 +131,8 @@ class DownloadVerifyTest(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="sftp-rescue-test-")
+        if self._testMethodName == "test_real_files_verify_ok":
+            _skip_if_no_real_files(self)
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -198,6 +233,7 @@ class EnsureFilesTest(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="sftp-rescue-test-")
+        _skip_if_no_real_files(self)
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -206,8 +242,9 @@ class EnsureFilesTest(unittest.TestCase):
         """远端 SHA256 一致 → 不调 put，status=skipped。"""
         remote = {f["name"]: f["sha256"] for f in BOOT_FILES}
         conn = _FakeConnection(remote_files=remote)
-        result = ensure_files_on_121(
-            local_dir=self.tmp, downloader=_real_downloader, conn=conn)
+        result = ensure_files_on_target(
+            local_dir=self.tmp, downloader=_real_downloader, conn=conn,
+            host=FAKE_HOST, port=DD_SSH_PORT)
         self.assertEqual(result["uploaded"], [])
         self.assertEqual(sorted(result["skipped"]),
                          sorted(f["name"] for f in BOOT_FILES))
@@ -218,8 +255,9 @@ class EnsureFilesTest(unittest.TestCase):
     def test_upload_when_missing_then_verify(self):
         """远端没有 → 传，传完复核通过，status=uploaded。"""
         conn = _FakeConnection(remote_files={})
-        result = ensure_files_on_121(
-            local_dir=self.tmp, downloader=_real_downloader, conn=conn)
+        result = ensure_files_on_target(
+            local_dir=self.tmp, downloader=_real_downloader, conn=conn,
+            host=FAKE_HOST, port=DD_SSH_PORT)
         self.assertEqual(sorted(result["uploaded"]),
                          sorted(f["name"] for f in BOOT_FILES))
         self.assertEqual(len(conn.put_calls), 2)
@@ -231,8 +269,9 @@ class EnsureFilesTest(unittest.TestCase):
         remote = {"netboot.xyz.efi": BOOT_FILES[0]["sha256"],
                   "netboot.xyz-arm64.efi": "0" * 64}
         conn = _FakeConnection(remote_files=remote)
-        result = ensure_files_on_121(
-            local_dir=self.tmp, downloader=_real_downloader, conn=conn)
+        result = ensure_files_on_target(
+            local_dir=self.tmp, downloader=_real_downloader, conn=conn,
+            host=FAKE_HOST, port=DD_SSH_PORT)
         self.assertEqual(result["uploaded"], ["netboot.xyz-arm64.efi"])
         self.assertEqual(result["skipped"], ["netboot.xyz.efi"])
 
@@ -243,10 +282,10 @@ class CheckSftpTest(unittest.TestCase):
     def test_listdir_ok(self):
         conn = _FakeConnection(
             remote_files={f["name"]: f["sha256"] for f in BOOT_FILES})
-        result = check_sftp(conn=conn)
+        result = check_sftp(FAKE_HOST, DD_SSH_PORT, conn=conn)
         self.assertTrue(result["reachable"])
-        self.assertEqual(result["host"], SFTP_HOST)
-        self.assertEqual(result["port"], SFTP_PORT)
+        self.assertEqual(result["host"], FAKE_HOST)
+        self.assertEqual(result["port"], DD_SSH_PORT)
         self.assertEqual(result["path"], SFTP_REMOTE_DIR)
         self.assertEqual(result["files"],
                          ["netboot.xyz-arm64.efi", "netboot.xyz.efi"])
@@ -256,15 +295,15 @@ class CheckSftpTest(unittest.TestCase):
             def sftp_listdir(self, path):
                 raise OSError("Connection refused")
 
-        result = check_sftp(conn=_BrokenConn())
+        result = check_sftp(FAKE_HOST, DD_SSH_PORT, conn=_BrokenConn())
         self.assertFalse(result["reachable"])
         self.assertIn("Connection refused", result["error"])
 
     def test_address_text_format(self):
-        """地址文本格式：sftp://root@<ip>:<port><path>，无凭据。"""
-        text = sftp_address_text()
+        """地址文本格式：sftp://root@<目标机ip>:<port><path>，无凭据。"""
+        text = sftp_address_text(FAKE_HOST, DD_SSH_PORT)
         self.assertEqual(
-            text, f"sftp://root@{SFTP_HOST}:{SFTP_PORT}{SFTP_REMOTE_DIR}")
+            text, f"sftp://root@{FAKE_HOST}:{DD_SSH_PORT}{SFTP_REMOTE_DIR}")
         self.assertNotIn("password", text.lower())
         self.assertTrue(text.startswith("sftp://root@"))
 
@@ -280,7 +319,7 @@ class FirewallSystemTest(unittest.TestCase):
             calls.append(cmd)
             if cmd == "ufw status":
                 return (0, "Status: active\n\n"
-                           f"{SFTP_PORT}/tcp                  ALLOW       Anywhere\n",
+                           f"{FIREWALL_PORT}/tcp                  ALLOW       Anywhere\n",
                         "")
             return (0, "", "")
 
@@ -299,12 +338,12 @@ class FirewallSystemTest(unittest.TestCase):
             if cmd == "ufw status":
                 if state["allowed"]:
                     return (0, "Status: active\n\n"
-                               f"{SFTP_PORT}/tcp                  ALLOW       Anywhere\n",
+                               f"{FIREWALL_PORT}/tcp                  ALLOW       Anywhere\n",
                             "")
                 return (0, "Status: active\n\n"
                            "22/tcp                   ALLOW       Anywhere\n",
                         "")
-            if cmd == f"ufw allow {SFTP_PORT}/tcp":
+            if cmd == f"ufw allow {FIREWALL_PORT}/tcp":
                 state["allowed"] = True
                 return (0, "", "")
             return (0, "", "")
@@ -320,7 +359,7 @@ class FirewallSystemTest(unittest.TestCase):
         def run(cmd):
             if cmd == "ufw status":
                 return (0, "Status: active\n", "")
-            if cmd == f"ufw allow {SFTP_PORT}/tcp":
+            if cmd == f"ufw allow {FIREWALL_PORT}/tcp":
                 return (1, "", "ERROR: problem running ufw")
             return (0, "", "")
 
@@ -328,7 +367,7 @@ class FirewallSystemTest(unittest.TestCase):
         self.assertFalse(result["allowed"])
         self.assertFalse(result["fixed"])
         self.assertIsNotNone(result["warning"])
-        self.assertIn(str(SFTP_PORT), result["warning"])
+        self.assertIn(str(FIREWALL_PORT), result["warning"])
 
     def test_no_firewall_detected_defaults_allow(self):
         """四层都没规则 → 默认放行，带提示性警告。"""
@@ -350,7 +389,7 @@ class FirewallSystemTest(unittest.TestCase):
 
         def run(cmd):
             seen.append(cmd)
-            return (0, f"Status: active\n{SFTP_PORT}/tcp ALLOW Anywhere\n", "")
+            return (0, f"Status: active\n{FIREWALL_PORT}/tcp ALLOW Anywhere\n", "")
 
         check_firewall_system(run=run)
         self.assertTrue(all("systemctl" not in c for c in seen))
@@ -451,18 +490,67 @@ class FirewallOciTest(unittest.TestCase):
         cli.sdk_list_vnics.assert_not_called()
 
 
+class ResolveTargetTest(unittest.TestCase):
+    """目标机地址解析：端口探测顺序记录→默认→22。"""
+
+    def test_recorded_port_first(self):
+        """实例记录里存了端口 → 插到最前。"""
+        with patch("tgbot.instance_credentials.get_ssh_port",
+                   return_value=2222):
+            self.assertEqual(resolve_target_ports(FAKE_INSTANCE),
+                             [2222, DD_SSH_PORT, 22])
+
+    def test_no_recorded_port_default_order(self):
+        """没记端口 → 默认顺序（默认端口，22）。"""
+        with patch("tgbot.instance_credentials.get_ssh_port",
+                   return_value=None):
+            self.assertEqual(resolve_target_ports(FAKE_INSTANCE),
+                             [DD_SSH_PORT, 22])
+
+    def test_recorded_port_deduped(self):
+        """记录的端口就是默认端口时不重复。"""
+        with patch("tgbot.instance_credentials.get_ssh_port",
+                   return_value=DD_SSH_PORT):
+            self.assertEqual(resolve_target_ports(FAKE_INSTANCE),
+                             [DD_SSH_PORT, 22])
+
+    def test_probe_order_constants(self):
+        self.assertEqual(TARGET_SSH_PORTS, (DD_SSH_PORT, 22))
+
+
 class StartSftpRescueTest(unittest.TestCase):
     """顶层串联：返回结构化结果，Web 与 Bot 共用。"""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="sftp-rescue-test-")
+        _skip_if_no_real_files(self)
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
+    def _cli_with_target(self, shape="VM.Standard.E2.1.Micro"):
+        """mock CLI：主 VNIC 有公网 IP + 子网，安全列表已放行默认端口。"""
+        cli = MagicMock()
+        cli.sdk_get_instance.return_value = {"shape": shape}
+        cli.sdk_list_vnics.return_value = [{
+            "id": "ocid1.vnic.oc1..xxxxxxxx",
+            "is-primary": True,
+            "public-ip": FAKE_HOST,
+            "subnet-id": FAKE_SUBNET,
+            "nsg-ids": [],
+        }]
+        cli.sdk_get_subnet.return_value = {
+            "security-list-ids": [FAKE_SL]}
+        rules = [{"protocol": "6", "source": "0.0.0.0/0",
+                  "tcp-options": {"destination-port-range":
+                                  {"min": FIREWALL_PORT,
+                                   "max": FIREWALL_PORT}}}]
+        cli.run.return_value = _sl_get_response(rules)
+        return cli
+
     def test_full_flow_mocked(self):
-        """全流程 mock：文件已备、SFTP 通、系统层无防火墙、
-        OCI 层因当前账号下无 .121 而 skipped。"""
+        """全流程 mock：文件传到待救实例自己、SFTP 通、系统层无防火墙、
+        OCI 层子网已放行；返回的 SFTP 地址是目标机自己的地址。"""
         def run(cmd):
             if cmd == "ufw status":
                 return (0, "Status: inactive\n", "")
@@ -474,10 +562,11 @@ class StartSftpRescueTest(unittest.TestCase):
 
         conn = _FakeConnection(remote_files={}, run_map={})
         conn.run = run
-        cli = MagicMock()
-        cli.sdk_list_instances.return_value = []
+        # 形状识别不出架构 → 两个文件都备。
+        cli = self._cli_with_target(shape="VM.Standard.Unknown.Flex")
         result = start_sftp_rescue(
             cli=cli, compartment_id=FAKE_COMPARTMENT,
+            instance_id=FAKE_INSTANCE,
             downloader=_real_downloader,
             ssh_client_factory=lambda h, p, u, k: conn,
             local_dir=self.tmp)
@@ -487,21 +576,20 @@ class StartSftpRescueTest(unittest.TestCase):
         self.assertEqual(sorted(result["transfer"]["uploaded"]),
                          sorted(["netboot.xyz-arm64.efi",
                                  "netboot.xyz.efi"]))
-        self.assertEqual(result["sftp"]["host"], SFTP_HOST)
-        self.assertEqual(result["sftp"]["port"], SFTP_PORT)
+        # v2.43.12：SFTP 地址是待救实例自己的，不是任何中转机。
+        self.assertEqual(result["sftp"]["host"], FAKE_HOST)
+        self.assertEqual(result["sftp"]["port"], DD_SSH_PORT)
         self.assertEqual(result["sftp"]["address_text"],
-                         sftp_address_text())
+                         sftp_address_text(FAKE_HOST, DD_SSH_PORT))
         self.assertEqual(result["firewall"]["system"]["manager"], "none")
         self.assertTrue(result["firewall"]["system"]["allowed"])
-        self.assertEqual(result["firewall"]["oci"]["status"], "skipped")
+        self.assertEqual(result["firewall"]["oci"]["status"], "allowed")
         self.assertTrue(conn.closed)
 
     def test_arch_from_instance_shape(self):
         """instance_id 给了 → 按形状只备一个文件（ARM 实例只要 arm64）。"""
         conn = _FakeConnection(remote_files={})
-        cli = MagicMock()
-        cli.sdk_get_instance.return_value = {"shape": "VM.Standard.A1.Flex"}
-        cli.sdk_list_instances.return_value = []
+        cli = self._cli_with_target(shape="VM.Standard.A1.Flex")
         result = start_sftp_rescue(
             cli=cli, compartment_id=FAKE_COMPARTMENT,
             instance_id=FAKE_INSTANCE,
@@ -512,6 +600,32 @@ class StartSftpRescueTest(unittest.TestCase):
         self.assertEqual(result["files"][0]["arch"], "arm64")
         self.assertEqual(result["files"][0]["name"],
                          "netboot.xyz-arm64.efi")
+
+    def test_requires_instance_id(self):
+        """不给 instance_id → 明确报错，不再默认往某台固定机器传。"""
+        with self.assertRaises(ValueError) as ctx:
+            start_sftp_rescue(cli=MagicMock(),
+                              compartment_id=FAKE_COMPARTMENT)
+        self.assertIn("instance_id", str(ctx.exception))
+
+    def test_no_public_ip_fails(self):
+        """待救实例没有公网 IP → 明确报错。"""
+        cli = MagicMock()
+        cli.sdk_list_vnics.return_value = [{
+            "id": "ocid1.vnic.oc1..xxxxxxxx",
+            "is-primary": True,
+            "public-ip": None,
+            "subnet-id": FAKE_SUBNET,
+            "nsg-ids": [],
+        }]
+        with self.assertRaises(ValueError) as ctx:
+            start_sftp_rescue(
+                cli=cli, compartment_id=FAKE_COMPARTMENT,
+                instance_id=FAKE_INSTANCE,
+                downloader=_real_downloader,
+                ssh_client_factory=lambda h, p, u, k: _FakeConnection(),
+                local_dir=self.tmp)
+        self.assertIn("公网 IP", str(ctx.exception))
 
 
 if __name__ == "__main__":

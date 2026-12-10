@@ -44,6 +44,21 @@ class TestMonthBounds(unittest.TestCase):
         self.assertEqual(start, datetime(2026, 12, 1, tzinfo=timezone.utc))
         self.assertEqual(end, datetime(2027, 1, 1, tzinfo=timezone.utc))
 
+    def test_month_param(self):
+        start, end = bill.month_bounds(month="2026-11")
+        self.assertEqual(start, datetime(2026, 11, 1, tzinfo=timezone.utc))
+        self.assertEqual(end, datetime(2026, 12, 1, tzinfo=timezone.utc))
+
+    def test_month_param_december_rollover(self):
+        start, end = bill.month_bounds(month="2026-12")
+        self.assertEqual(start, datetime(2026, 12, 1, tzinfo=timezone.utc))
+        self.assertEqual(end, datetime(2027, 1, 1, tzinfo=timezone.utc))
+
+    def test_month_param_invalid(self):
+        for bad in ("2026-13", "2026-00", "2026-1", "abc", "2026/11"):
+            with self.assertRaises(ValueError, msg=bad):
+                bill.month_bounds(month=bad)
+
 
 class TestFetchMtdCost(unittest.TestCase):
 
@@ -82,6 +97,174 @@ class TestFetchMtdCost(unittest.TestCase):
         total, currency = bill.fetch_mtd_cost(cli, "tenancy")
         self.assertEqual(total, 0.0)
         self.assertEqual(currency, "SGD")
+
+    def test_month_param_uses_that_month_bounds(self):
+        cli = MagicMock()
+        cli.run.return_value = {"data": {"items": [
+            {"computed-amount": 2.0, "currency": "SGD"},
+        ]}}
+        total, currency = bill.fetch_mtd_cost(
+            cli, "tenancy",
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc),
+            month="2026-11")
+        self.assertAlmostEqual(total, 2.0)
+        args = cli.run.call_args[0][0]
+        self.assertIn("2026-11-01T00:00:00Z", args)
+        self.assertIn("2026-12-01T00:00:00Z", args)
+        self.assertIn("MONTHLY", args)
+
+
+class TestFetchDailyCosts(unittest.TestCase):
+
+    def test_sums_same_day_items_and_fills_zeros(self):
+        cli = MagicMock()
+        cli.run.return_value = {"data": {"items": [
+            {"computed-amount": 0.10,
+             "time-usage-started": "2026-12-02T00:00:00Z"},
+            {"computed-amount": 0.05,
+             "time-usage-started": "2026-12-02T12:00:00Z"},
+            {"computed-amount": 0.25,
+             "time-usage-started": "2026-12-05T00:00:00Z"},
+            {"computed-amount": 0.123456,
+             "time-usage-started": "2026-12-04T00:00:00Z"},
+        ]}}
+        days = bill.fetch_daily_costs(
+            cli, "ocid1.tenancy.oc1..aaa",
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc))
+        self.assertEqual([d["date"] for d in days],
+                         ["2026-12-01", "2026-12-02", "2026-12-03",
+                          "2026-12-04", "2026-12-05", "2026-12-06"])
+        amounts = {d["date"]: d["amount"] for d in days}
+        self.assertAlmostEqual(amounts["2026-12-02"], 0.15)
+        self.assertAlmostEqual(amounts["2026-12-05"], 0.25)
+        self.assertEqual(amounts["2026-12-04"], 0.1235)
+        self.assertEqual(amounts["2026-12-01"], 0.0)
+        self.assertEqual(amounts["2026-12-03"], 0.0)
+        self.assertEqual(amounts["2026-12-06"], 0.0)
+
+    def test_calls_daily_granularity_with_month_bounds(self):
+        cli = MagicMock()
+        cli.run.return_value = {"data": {"items": []}}
+        bill.fetch_daily_costs(
+            cli, "tenancy",
+            now=datetime(2026, 11, 24, tzinfo=timezone.utc))
+        args = cli.run.call_args[0][0]
+        self.assertEqual(args[:3],
+                         ["usage-api", "usage-summary",
+                          "request-summarized-usages"])
+        self.assertIn("2026-11-01T00:00:00Z", args)
+        self.assertIn("2026-12-01T00:00:00Z", args)
+        self.assertIn("DAILY", args)
+        self.assertNotIn("MONTHLY", args)
+
+    def test_items_without_date_skipped(self):
+        cli = MagicMock()
+        cli.run.return_value = {"data": {"items": [
+            {"computed-amount": 9.99},
+            {"computed-amount": 1.0, "time-usage-started": ""},
+            {"computed-amount": 0.2,
+             "time-usage-started": "2026-12-03T00:00:00Z"},
+        ]}}
+        days = bill.fetch_daily_costs(
+            cli, "tenancy",
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc))
+        amounts = {d["date"]: d["amount"] for d in days}
+        self.assertAlmostEqual(amounts["2026-12-03"], 0.2)
+        self.assertAlmostEqual(sum(amounts.values()), 0.2)
+
+    def test_empty_items_all_zero(self):
+        cli = MagicMock()
+        cli.run.return_value = {"data": {"items": []}}
+        days = bill.fetch_daily_costs(
+            cli, "tenancy",
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc))
+        self.assertEqual(len(days), 6)
+        self.assertTrue(all(d["amount"] == 0.0 for d in days))
+
+    def test_historical_month_fills_to_month_end(self):
+        cli = MagicMock()
+        cli.run.return_value = {"data": {"items": [
+            {"computed-amount": 0.3,
+             "time-usage-started": "2026-11-30T00:00:00Z"},
+        ]}}
+        days = bill.fetch_daily_costs(
+            cli, "tenancy",
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc),
+            month="2026-11")
+        self.assertEqual(len(days), 30)
+        self.assertEqual(days[0]["date"], "2026-11-01")
+        self.assertEqual(days[-1]["date"], "2026-11-30")
+        self.assertAlmostEqual(days[-1]["amount"], 0.3)
+
+    def test_current_month_param_fills_to_today(self):
+        cli = MagicMock()
+        cli.run.return_value = {"data": {"items": []}}
+        days = bill.fetch_daily_costs(
+            cli, "tenancy",
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc),
+            month="2026-12")
+        self.assertEqual(len(days), 6)
+        self.assertEqual(days[-1]["date"], "2026-12-06")
+
+
+class TestFetchInvoices(unittest.TestCase):
+
+    def _cli(self, items):
+        cli = MagicMock()
+        cli.run.return_value = {"data": {"items": items}}
+        return cli
+
+    def test_parses_and_flags_unpaid(self):
+        cli = self._cli([
+            {"invoice-number": "INV-100",
+             "time-invoice": "2026-11-15T00:00:00Z",
+             "total-amount": 0.25, "currency": "SGD", "status": "PAID",
+             "balance": 0},
+            {"invoice-number": "INV-101",
+             "time-invoice": "2026-12-05T00:00:00Z",
+             "total-amount": 0.5, "currency": "SGD", "status": "OPEN",
+             "balance": 0.5},
+            {"invoice-number": "INV-102",
+             "time-invoice": "2026-10-10T00:00:00Z",
+             "total-amount": 1.0, "currency": "SGD", "status": "PAST_DUE",
+             "balance": 1.0},
+        ])
+        invoices, available = bill.fetch_invoices(
+            cli, "tenancy",
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc))
+        self.assertTrue(available)
+        # Newest first. 按日期倒序。
+        self.assertEqual([i["invoice_number"] for i in invoices],
+                         ["INV-101", "INV-100", "INV-102"])
+        self.assertEqual(invoices[0]["date"], "2026-12-05")
+        self.assertAlmostEqual(invoices[0]["total_amount"], 0.5)
+        self.assertTrue(invoices[0]["unpaid"])   # OPEN
+        self.assertFalse(invoices[1]["unpaid"])  # PAID
+        self.assertTrue(invoices[2]["unpaid"])   # not PAID + balance > 0
+        args = cli.run.call_args[0][0]
+        self.assertEqual(args[:3], ["usage-api", "invoice", "list"])
+        self.assertIn("2026-07-01T00:00:00Z", args)
+        self.assertIn("2026-12-06T00:00:00Z", args)
+
+    def test_command_missing_returns_empty_not_available(self):
+        cli = MagicMock()
+        cli.run.side_effect = RuntimeError("No such command 'invoice'")
+        invoices, available = bill.fetch_invoices(cli, "tenancy")
+        self.assertEqual(invoices, [])
+        self.assertFalse(available)
+
+    def test_camel_case_fields_accepted(self):
+        cli = self._cli([
+            {"invoiceNumber": "INV-200",
+             "timeInvoice": "2026-11-01T00:00:00Z",
+             "totalAmount": 0.1, "currency": "SGD", "status": "PAID",
+             "balance": 0},
+        ])
+        invoices, available = bill.fetch_invoices(cli, "tenancy")
+        self.assertTrue(available)
+        self.assertEqual(invoices[0]["invoice_number"], "INV-200")
+        self.assertEqual(invoices[0]["date"], "2026-11-01")
+        self.assertFalse(invoices[0]["unpaid"])
 
 
 class TestListSubscribedRegions(unittest.TestCase):

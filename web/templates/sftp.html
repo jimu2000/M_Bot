@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{# 文件管理页：把已有的 SFTP 后端（web/sftp.py）暴露成独立页面。
+   会话来源：复用已有 SSH 会话（GET /api/ssh/sessions），或新建连接
+   （实例一键直连 / 手动连接，走 POST /api/ssh/connect-instance 与
+   /api/ssh/connect，与终端页同一套接口）。删除用页面内两步确认
+   （MBot.confirmDialog），不用原生 confirm()。 #}
+{% block title %}文件管理 · M_Bot Oracle开源管理面板{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="/static/css/terminal.css?v={{ app_version }}">
+<link rel="stylesheet" href="/static/css/sftp.css?v={{ app_version }}">
+{% endblock %}
+
+{% block content %}
+<div class="sftp-page" id="sftp-page">
+  <div class="page-head">
+    <h1 data-i18n="sftp.title">文件管理</h1>
+    <div class="spacer"></div>
+    <button type="button" class="btn" id="btn-refresh" data-i18n="sftp.refresh">↻ 刷新</button>
+  </div>
+
+  <p style="color: var(--text-muted); margin-top: -8px;" data-i18n="sftp.intro">
+    通过 SSH 会话浏览远端文件；上传、下载与在线编辑都在家目录内进行。
+  </p>
+
+  {# ---------- 会话选择 ---------- #}
+  <div class="card sftp-session-card">
+    <div class="sftp-session-bar">
+      <label for="sftp-session-select" data-i18n="sftp.session">SSH 会话</label>
+      <select id="sftp-session-select"></select>
+      <span class="sftp-session-info" id="sftp-session-info"></span>
+      <button type="button" class="btn btn-sm" id="btn-close-session" data-i18n="sftp.close_session">关闭会话</button>
+    </div>
+
+    {# 新建连接：会话下拉选“＋ 新建连接…”时展开；实例直连失败时回落到手动连接。 #}
+    <div class="sftp-connect" id="sftp-connect" hidden>
+      <div class="sftp-connect-cols">
+        <div class="sftp-connect-col" id="sftp-instance-col">
+          <h3 data-i18n="sftp.connect_instance">从实例直连</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="sftp-instance-select" data-i18n="sftp.instance">实例</label>
+              <select id="sftp-instance-select"></select>
+            </div>
+            <div class="form-group sftp-connect-btn-col">
+              <label aria-hidden="true">&nbsp;</label>
+              <button type="button" class="btn btn-primary" id="btn-connect-instance" data-i18n="sftp.connect">连接</button>
+            </div>
+          </div>
+          <p class="hint" data-i18n="sftp.connect_instance_hint">用保存的 root 密码自动登录；没有保存密码时请走手动连接。</p>
+        </div>
+        <div class="sftp-connect-col">
+          <h3 data-i18n="sftp.connect_manual">手动连接</h3>
+          <div class="form-group">
+            <label for="sftp-host-select" data-i18n="sftp.saved_host">已保存主机</label>
+            <select id="sftp-host-select">
+              <option value="" data-i18n="sftp.manual_input">手动输入…</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="sftp-host" data-i18n="sftp.host">主机地址</label>
+              <input id="sftp-host" type="text" placeholder="203.0.113.10" required>
+            </div>
+            <div class="form-group sftp-port-col">
+              <label for="sftp-port" data-i18n="sftp.port">端口</label>
+              <input id="sftp-port" type="number" value="22" min="1" max="65535">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="sftp-username" data-i18n="sftp.username">用户名</label>
+            <input id="sftp-username" type="text" value="root" required>
+          </div>
+          <div class="form-group">
+            <label for="sftp-password" data-i18n="sftp.password">密码</label>
+            <input id="sftp-password" type="password" data-i18n-placeholder="sftp.password_ph" placeholder="密码或密钥二选一" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="sftp-key-path" data-i18n="sftp.key_path">密钥路径（服务端上的私钥文件）</label>
+            <input id="sftp-key-path" type="text" placeholder="/root/.ssh/id_ed25519">
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-connect-manual" data-i18n="sftp.connect">连接</button>
+        </div>
+      </div>
+      <p class="form-error hidden" id="sftp-connect-error"></p>
+    </div>
+  </div>
+
+  {# ---------- 文件浏览器 ---------- #}
+  <div class="card sftp-browser" id="sftp-browser">
+    <div class="sftp-toolbar">
+      <button type="button" class="btn-tool" id="sftp-up" data-i18n="sftp.up" data-i18n-title="sftp.up_title" title="上级目录">↑ 上级</button>
+      <button type="button" class="btn-tool" id="sftp-refresh" data-i18n="sftp.refresh" data-i18n-title="sftp.refresh_title" title="刷新列表">刷新</button>
+      <button type="button" class="btn-tool" id="sftp-mkdir" data-i18n="sftp.mkdir" data-i18n-title="sftp.mkdir" title="新建目录">新建目录</button>
+      <button type="button" class="btn-tool" id="sftp-upload-btn" data-i18n="sftp.upload" data-i18n-title="sftp.upload_title" title="上传文件">上传</button>
+      <input type="file" id="sftp-file-input" multiple hidden>
+    </div>
+    <div class="sftp-breadcrumb" id="sftp-breadcrumb"></div>
+    {# 分块上传进度条：大文件上传时显示。 #}
+    <div class="sftp-upload-progress" id="sftp-upload-progress" hidden>
+      <div class="sftp-upload-name" id="sftp-upload-name"></div>
+      <div class="sftp-upload-bar"><div class="sftp-upload-fill" id="sftp-upload-fill"></div></div>
+      <div class="sftp-upload-row">
+        <span id="sftp-upload-text"></span>
+        <button type="button" class="btn-tool" id="sftp-upload-cancel" data-i18n="common.cancel" data-i18n-title="sftp.upload_cancel_title" title="取消上传并删除临时分块">取消</button>
+      </div>
+    </div>
+    <div class="sftp-list" id="sftp-list">
+      <div class="sftp-empty" data-i18n="sftp.need_session">请先选择或新建一个 SSH 会话</div>
+    </div>
+    <div class="sftp-drop-hint" id="sftp-drop-hint" data-i18n="sftp.drop_hint">拖拽文件到此处上传</div>
+    <div class="sftp-status" id="sftp-status"></div>
+  </div>
+</div>
+
+{# 在线编辑弹窗：双击小文本文件打开（只允许后端 TEXT_EXTENSIONS 白名单，超 1MB 只能下载）。 #}
+<div class="term-modal hidden" id="sftp-editor-modal">
+  <div class="term-modal-box term-modal-box-wide">
+    <div class="term-modal-title"><span id="sftp-editor-title">编辑文件</span>
+      <button type="button" class="term-modal-close" data-close="sftp-editor-modal">×</button>
+    </div>
+    <textarea id="sftp-editor-text" rows="20" spellcheck="false"
+              data-i18n-placeholder="sftp.editor_ph" placeholder="文件内容…"></textarea>
+    <div class="term-modal-actions">
+      <button type="button" class="term-btn-secondary" data-close="sftp-editor-modal" data-i18n="common.cancel">取消</button>
+      <button type="button" class="term-btn-primary" id="sftp-editor-save" data-i18n="sftp.editor_save">保存</button>
+    </div>
+    <p class="form-error hidden" id="sftp-editor-error"></p>
+  </div>
+</div>
+
+{# 通用文本输入弹窗：新建目录 / 重命名共用（页面内弹框，不用原生 prompt）。 #}
+<div class="term-modal hidden" id="sftp-prompt-modal">
+  <div class="term-modal-box term-modal-box-small">
+    <div class="term-modal-title"><span id="sftp-prompt-title">输入</span>
+      <button type="button" class="term-modal-close" data-close="sftp-prompt-modal">×</button>
+    </div>
+    <div class="form-group">
+      <label for="sftp-prompt-input" id="sftp-prompt-label">名称</label>
+      <input id="sftp-prompt-input" type="text" maxlength="255" autocomplete="off">
+    </div>
+    <div class="term-modal-actions">
+      <button type="button" class="term-btn-secondary" data-close="sftp-prompt-modal" data-i18n="common.cancel">取消</button>
+      <button type="button" class="term-btn-primary" id="sftp-prompt-ok" data-i18n="app.confirm">确认</button>
+    </div>
+    <p class="form-error hidden" id="sftp-prompt-error"></p>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/sftp.js?v={{ app_version }}"></script>
+{% endblock %}

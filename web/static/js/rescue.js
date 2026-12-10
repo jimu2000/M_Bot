@@ -1,4 +1,4 @@
-/* 救机页逻辑：前置检查 / 安全恢复 / 无盘救机 / 孤儿盘 / Netboot 向导 / 控制台连接 */
+/* 救机页逻辑：前置检查 / 安全恢复 / 无盘救机 / 孤儿盘 / Netboot 向导 / 控制台连接 / 半自动救砖（串行控制台终端 + 步骤机） */
 (function () {
   "use strict";
   var MBot = window.MBot;
@@ -13,6 +13,9 @@
   var shrinkLoadedLang = null;
   var sshlockOpen = false;
   var sshlockLoadedLang = null;
+  var autoRunId = null;
+  var autoRun = null;
+  var autoPollTimer = null;
 
   function qs(id) { return document.getElementById(id); }
 
@@ -22,7 +25,7 @@
 
   function fillInstanceSelects() {
     ["preflight-instance", "restore-instance", "diskless-instance",
-     "netboot-instance"].forEach(function (id) {
+     "netboot-instance", "auto-rescue-instance"].forEach(function (id) {
       var sel = qs(id);
       if (!sel) return;
       sel.innerHTML = instances.map(function (inst, i) {
@@ -178,6 +181,97 @@
     if (box) box.hidden = !open;
     if (btn) btn.textContent = t(open ? "rescue.sshlock_hide" : "rescue.sshlock_show");
     if (open) loadSshlockTutorial();
+  }
+
+  /* ---------- 半自动救砖（串行控制台终端 + 步骤机） ---------- */
+
+  function autoStepTitle(step) {
+    var key = "rescue.auto_step_" + step.id;
+    var text = t(key);
+    return text === key ? (step.title || step.id) : text;
+  }
+
+  function autoRunFinished(r) {
+    return r && (r.status === "done" || r.status === "failed" ||
+      r.status === "stopped");
+  }
+
+  function renderAutoRun(r) {
+    autoRun = r;
+    var ol = qs("auto-rescue-steps");
+    if (ol) {
+      ol.innerHTML = (r.steps || []).map(function (s) {
+        var statusText = t("rescue.auto_step_status_" + s.status);
+        var detail = s.detail ? " — " + MBot.escapeHtml(s.detail) : "";
+        return "<li><b>" + MBot.escapeHtml(autoStepTitle(s)) + "</b>： " +
+          MBot.escapeHtml(statusText === "rescue.auto_step_status_" + s.status
+            ? s.status : statusText) + detail + "</li>";
+      }).join("");
+    }
+    var statusEl = qs("auto-rescue-status");
+    if (statusEl) {
+      var statusText = t("rescue.auto_status_" + r.status);
+      statusEl.textContent = (statusText === "rescue.auto_status_" + r.status
+        ? r.status : statusText) +
+        (r.current_step ? "（" + autoStepTitle({ id: r.current_step }) + "）" : "");
+    }
+    var logEl = qs("auto-rescue-log");
+    if (logEl) logEl.textContent = (r.log || []).join("\n");
+    var actions = qs("auto-rescue-actions");
+    if (actions) actions.hidden = !r || autoRunFinished(r) && !r.terminal_url;
+    var confirmBtn = qs("btn-auto-rescue-confirm");
+    if (confirmBtn) {
+      confirmBtn.style.display =
+        r.status === "awaiting_confirm" ? "" : "none";
+    }
+    var manualBtn = qs("btn-auto-rescue-manual-done");
+    if (manualBtn) {
+      manualBtn.style.display =
+        r.status === "awaiting_manual" ? "" : "none";
+    }
+    var terminalBtn = qs("btn-auto-rescue-terminal");
+    if (terminalBtn) {
+      terminalBtn.style.display = r.terminal_url ? "" : "none";
+    }
+    var stopBtn = qs("btn-auto-rescue-stop");
+    if (stopBtn) {
+      stopBtn.style.display = autoRunFinished(r) ? "none" : "";
+    }
+  }
+
+  function pollAutoRun() {
+    if (!autoRunId) return;
+    MBot.api(withProfile("/api/rescue/console-auto/" +
+      encodeURIComponent(autoRunId))).then(function (r) {
+      renderAutoRun(r);
+      if (autoRunFinished(r)) {
+        if (autoPollTimer) { clearInterval(autoPollTimer); autoPollTimer = null; }
+      }
+    }).catch(function (err) {
+      MBot.toast(t("rescue.auto_poll_failed", { error: err.message }));
+      if (autoPollTimer) { clearInterval(autoPollTimer); autoPollTimer = null; }
+    });
+  }
+
+  function startAutoPoll() {
+    if (autoPollTimer) clearInterval(autoPollTimer);
+    autoPollTimer = setInterval(pollAutoRun, 2000);
+    pollAutoRun();
+  }
+
+  /* 打开串行控制台 Web 终端：建连接 → 接通会话 → 新标签页开 /terminal。 */
+  function openConsoleTerminal(inst) {
+    if (!inst) return;
+    if (!window.confirm(t("rescue.auto_open_confirm"))) return;
+    MBot.api(withProfile("/api/rescue/console-open"), {
+      method: "POST",
+      body: { instance_id: inst.id, confirm: true },
+    }).then(function (r) {
+      if (r.terminal_url) window.open(r.terminal_url, "_blank");
+      MBot.toast(t("rescue.auto_opened"));
+    }).catch(function (err) {
+      MBot.toast(t("rescue.auto_open_failed", { error: err.message }));
+    });
   }
 
   function selectedInstance(selectId) {
@@ -341,9 +435,14 @@
 
     qs("btn-sftp-start").addEventListener("click", function () {
       var inst = selectedInstance("netboot-instance");
+      // v2.43.12：启动文件下到选的那台待救实例上，不选实例不发请求。
+      if (!inst) {
+        qs("netboot-result").textContent =
+          t("rescue.sftp_failed", { error: t("rescue.select_instance_aria") + "：请先在上面选一台待救实例" });
+        return;
+      }
       qs("netboot-result").textContent = t("rescue.sftp_starting");
-      var body = {};
-      if (inst) body.instance_id = inst.id;
+      var body = { instance_id: inst.id };
       MBot.api(withProfile("/api/rescue/sftp-start"), {
         method: "POST",
         body: body,
@@ -370,6 +469,84 @@
         }
       }).catch(function (err) {
         qs("netboot-result").textContent = t("rescue.sftp_failed", { error: err.message });
+      });
+    });
+
+    /* ---------- 半自动救砖按钮 ---------- */
+
+    qs("btn-auto-rescue-start").addEventListener("click", function () {
+      var inst = selectedInstance("auto-rescue-instance");
+      if (!inst) return;
+      if (!window.confirm(t("rescue.auto_start_confirm"))) return;
+      MBot.api(withProfile("/api/rescue/console-auto/start"), {
+        method: "POST",
+        body: { instance_id: inst.id },
+      }).then(function (r) {
+        autoRunId = r.run_id;
+        renderAutoRun(r);
+        startAutoPoll();
+        MBot.toast(t("rescue.auto_started"));
+      }).catch(function (err) {
+        MBot.toast(t("rescue.auto_start_failed", { error: err.message }));
+      });
+    });
+
+    qs("btn-auto-rescue-open-console").addEventListener("click", function () {
+      openConsoleTerminal(selectedInstance("auto-rescue-instance"));
+    });
+
+    qs("btn-netboot-open-console").addEventListener("click", function () {
+      openConsoleTerminal(selectedInstance("netboot-instance"));
+    });
+
+    qs("btn-auto-rescue-confirm").addEventListener("click", function () {
+      if (!autoRunId || !autoRun) return;
+      var step = autoRun.current_step;
+      var msgKey = step === "boot_single_user"
+        ? "rescue.auto_confirm_boot" : "rescue.auto_confirm_reboot";
+      if (!window.confirm(t(msgKey))) return;
+      MBot.api(withProfile("/api/rescue/console-auto/" +
+        encodeURIComponent(autoRunId) + "/confirm"), {
+        method: "POST",
+        body: { step: step, confirm: true },
+      }).then(function (r) { renderAutoRun(r); })
+        .catch(function (err) {
+          MBot.toast(t("rescue.auto_confirm_failed", { error: err.message }));
+        });
+    });
+
+    qs("btn-auto-rescue-manual-done").addEventListener("click", function () {
+      if (!autoRunId || !autoRun) return;
+      MBot.api(withProfile("/api/rescue/console-auto/" +
+        encodeURIComponent(autoRunId) + "/manual-done"), {
+        method: "POST",
+        body: { step: autoRun.current_step },
+      }).then(function (r) { renderAutoRun(r); })
+        .catch(function (err) {
+          MBot.toast(t("rescue.auto_manual_failed", { error: err.message }));
+        });
+    });
+
+    qs("btn-auto-rescue-terminal").addEventListener("click", function () {
+      if (autoRun && autoRun.terminal_url) {
+        window.open(autoRun.terminal_url, "_blank");
+      } else {
+        MBot.toast(t("rescue.auto_no_terminal"));
+      }
+    });
+
+    qs("btn-auto-rescue-stop").addEventListener("click", function () {
+      if (!autoRunId) return;
+      MBot.api(withProfile("/api/rescue/console-auto/" +
+        encodeURIComponent(autoRunId) + "/stop"), {
+        method: "POST",
+        body: {},
+      }).then(function (r) {
+        renderAutoRun(r);
+        if (autoPollTimer) { clearInterval(autoPollTimer); autoPollTimer = null; }
+        MBot.toast(t("rescue.auto_stopped"));
+      }).catch(function (err) {
+        MBot.toast(t("rescue.auto_stop_failed", { error: err.message }));
       });
     });
 

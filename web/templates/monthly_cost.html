@@ -6,6 +6,7 @@
 <div class="page-head">
   <h1 data-i18n="monthly_cost.title">本月消费</h1>
   <div class="spacer"></div>
+  <input type="month" id="monthly-cost-month-input" class="monthly-cost-month-input" aria-label="月份">
   <button type="button" class="btn" id="btn-refresh-monthly-cost" data-i18n="monthly_cost.refresh">↻ 刷新</button>
 </div>
 
@@ -36,6 +37,31 @@
 .monthly-cost-status-ok { color: var(--success, #22c55e); }
 .monthly-cost-status-over { color: var(--danger); font-weight: bold; }
 .monthly-cost-meta { color: var(--text-muted); font-size: 0.9em; }
+.monthly-cost-daily-title { font-size: 0.95em; margin: 12px 0 0; }
+/* Daily bar chart: y-axis on the left (top spacer + 120px scale +
+   bottom spacer, aligned with the bar area), bars scroll horizontally
+   on narrow screens (each column min 20px). 每日明细柱状图：左侧纵轴
+   （上垫片 + 120px 刻度 + 下垫片，与柱区对齐），窄屏时柱区横向滚动。 */
+.monthly-cost-chart { display: flex; gap: 8px; margin: 4px 0; }
+.monthly-cost-yaxis { flex-shrink: 0; display: flex; flex-direction: column; }
+.monthly-cost-yaxis-top, .monthly-cost-yaxis-bottom { height: 16px; }
+.monthly-cost-yaxis-scale { display: flex; flex-direction: column; justify-content: space-between; height: 120px; font-size: 0.72em; color: var(--text-muted); text-align: right; white-space: nowrap; }
+.monthly-cost-yaxis-scale span:first-child { transform: translateY(-50%); }
+.monthly-cost-yaxis-scale span:last-child { transform: translateY(50%); }
+.monthly-cost-yaxis-zero { justify-content: flex-end; }
+.monthly-cost-yaxis-zero span { transform: translateY(50%); }
+.monthly-cost-bars-scroll { flex: 1; min-width: 0; overflow-x: auto; }
+.monthly-cost-bars { display: flex; gap: 2px; }
+.monthly-cost-bar-col { flex: 1 0 20px; min-width: 20px; display: flex; flex-direction: column; align-items: center; }
+.monthly-cost-bar-value { height: 16px; line-height: 16px; font-size: 0.72em; white-space: nowrap; text-align: center; }
+.monthly-cost-bar-area { height: 120px; width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--border); }
+.monthly-cost-bar { width: 60%; max-width: 28px; min-width: 8px; background: var(--accent, #2563eb); border-radius: 2px 2px 0 0; }
+.monthly-cost-bar-date { height: 16px; line-height: 16px; font-size: 0.72em; white-space: nowrap; text-align: center; color: var(--text-muted); }
+.monthly-cost-month-input { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.monthly-cost-invoices { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: 0.9em; }
+.monthly-cost-invoices td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--border); }
+.monthly-cost-invoices td:last-child { text-align: right; padding-right: 0; }
+.monthly-cost-invoice-unpaid { color: var(--danger); font-weight: bold; }
 </style>
 {% endblock %}
 

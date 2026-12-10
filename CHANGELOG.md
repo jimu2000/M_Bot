@@ -7,6 +7,30 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [2.43.13] - 2026-12-10
+
+本版是修订版（修订号 +1）：对照 R-Bot v11.0.0 公开功能补齐五项 Oracle 功能（串行控制台半自动救砖、云监控规则、A1 跨账号批量审计与降配、邮件域名全套、防火墙 Web 编辑器）。功能名与接口形状参考自 R-Bot v11 公开的路由与界面文案，代码全部自写（M_Bot 是 Python，R-Bot v11 是 Rust，无代码可抄、也未抄）。本次推 GitHub 主分支、打 tag v2.43.13 并部署到 .160。
+
+- **串行控制台 Web 终端 + 半自动救砖**：救机页新增“半自动救砖（串行控制台）”卡片（`oci/console_rescue.py` 步骤机 + `web/routes/console_rescue.py`，复用已有终端 websocket 与 `oci/console.py` 控制台连接）。流程 8 步：前置检查 → 建控制台连接 → 重启（确认门控）→ 拦 UEFI → 进 EFI Shell（手动辅助）→ 配网 → 下 netboot → 进单用户（确认门控 + 手动辅助）。每步状态实时可见、可随时停止（停止后不再跑下一步）；重启与改启动参数两步必须用户明确确认后才执行，拒绝确认直接停住不重启。原手动 Netboot 指南保留在同一页作兜底。
+- **云监控规则落到实处**：`GET /api/monitor/rules` 不再是空列表 stub，改为真实规则（`tgbot/monitoring.py` 的 `monitor_rules.json` 持久化存储，0600 + 原子写盘）+ 流量守护投影 + 停机保活投影，支持增删改与开关；新增 `/monitor` 页面与开关。规则三类：流量守护自动关机、停机保活自动开机、停机通知。自动关机默认关闭，开启必须勾选容量风险确认（`acknowledged_capacity_risk`），否则 400；页面横幅、开启确认框与触发通知都写明：停 A1 实例可能被 Oracle 回收容量，重开要重新抢机，触发即优雅关机、不二次确认、绝不终止实例。原有 notify/block/limit（断网/限速、不断实例）不变；规则引擎复用已有 10 分钟 `check_instances_job`，不另起调度器。
+- **A1 跨账号批量审计 + 批量降配**：`oci/a1_audit.py` + `GET /api/quota/a1-audit`（多 profile 逐个审计：配额/已用/超配数/实例清单，单个账号失败不中断汇总）与 `POST /api/quota/a1-batch-downscale`（目标总量按实例均分，只降配、绝不删除/终止实例；运行中实例降配会重启，接口与页面都明示；容量不足后台重试最多 5 次、每次 30 秒；进度走任务系统，结果报到 Telegram）。降配须 `confirm=true` 否则拒绝；配额页新增“A1 跨账号体检”卡片与批量降配确认框。审计目前只覆盖各账号 home 区域。
+- **邮件域名全套**：`oci/email.py` + `web/routes/email.py` 在原有发件人/SMTP 之上加域名管理（增删查）、DKIM（状态/新建/修复——OCI 无原地重生成，修复为删旧建新，selector 为 `mbot-<hex>`）、DKIM/SPF/DMARC 的 DNS 记录展示、测试发送（SMTP 密码只在内存里，不存不记不回显）。新建搭建向导（建域名 → 配 DKIM → DNS → 验证 → 测试发送 → 完成）：有 Cloudflare 凭据时一键建 DKIM CNAME + SPF 记录（复用 `web/routes/dns.py` 的取客户端与最长后缀匹配），无凭据时改显示记录走手动；验证要求域名与 DKIM 同时 ACTIVE 否则停住可重试。原有发件人/SMTP 接口行为不变。
+- **防火墙 Web 编辑器**：`oci/firewall.py` + `web/routes/firewall.py` + `/firewall` 页面。查实例主 VNIC → 子网，列出安全列表/NSG 与入站规则；增删规则（TCP/UDP/ICMP/all，端口/范围、来源 CIDR、描述、无状态）与一键放行（默认放行当前浏览器 IP 的 /32，单端口）。每次写操作都是两步：未带 `confirmed=true` 只返回预览（含规则摘要与共用组警告）且零写 OCI，确认后才写。页面横幅与每个确认框都写明：规则改动会影响共用该安全列表/NSG 的所有资源。无启动时自动开端口、无后台自动开端口，只读调用绝不写。
+- **升版到 v2.43.13**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处（install.sh / scripts/deploy.sh / tgbot/client_ops.py）同步改到 v2.43.13；MBOT_PINNED_COMMIT 仍填 v2.43.11 tag 的真实 commit 3786de280e7b3e890bb23d50194140f93a08c818（v2.43.13 tag 推送后填入）。历史注释里提 v2.43.12 的地方不动（那是 v2.43.12 的改动记录）。
+- **测试**：新增 5 个测试文件共 195 项全过（控制台 21、监控规则 41、A1 审计 26、邮件域名 46、防火墙 61），JS 过 `node --check`。全量本地 5515 项，约 704 秒，3 失败、0 错误、3 跳过——3 个失败全是 v2.43.10 已知基线（脱敏 `test_repo_tree_passes` ×2 与 `test_no_real_secrets_in_rendered_html`），0 新增失败。
+- **部署到 .160 与真机验证**：本次推 GitHub 主分支、打 tag v2.43.13 并部署到 .160；部署后仍需真机验证：控制台救砖在真实实例上跑一遍（EFI 菜单标记与 ping 输出格式以实机为准）、A1 超配账号跑一次批量降配、邮件域名走一遍向导（含 CF 一键 DNS）、防火墙在测试子网做一次增删规则。另注意：v2.43.11 的主机密钥建机钉死登记仍未接进建机流程（另案待定，本版未动）。
+
+## [2.43.12] - 2026-12-10
+
+本版是修订版（修订号 +1）：SFTP 救机启动文件改下到用户指定的待救实例，不再经过任何中转机。本次推 GitHub 主分支、打 tag v2.43.12 并部署到 .160。
+
+- **目标机改成待救实例**：v2.37.0 把启动文件备到一台固定中转机（.121）再让用户从那里下，公开版里所有人都会用同一台私人哨兵机——错误的选择。本版改后目标机永远是用户在面板 / 机器人里选的那台待救实例：`oci/sftp_rescue.py` 删 `SFTP_HOST` / `SFTP_PORT` / `MBOT_SFTP_HOST` / `MBOT_SFTP_PORT`，`start_sftp_rescue` 强制要求 `instance_id`，公网 IP 走 OCI 查主 VNIC（`oci/network.get_public_ip`），SSH 端口先试实例记录里存的端口（`tgbot/instance_credentials.get_ssh_port`），再试默认端口与 22（与面板一键直连同款顺序，`TARGET_SSH_PORTS = (16789, 22)`），逐个试连直到连上；文件从 GitHub Release 下到该实例自己的 `/root/sftp-rescue`，SHA256 复核，已存在且一致时跳过重传；返回的 SFTP 地址就是该实例自己的地址。系统层防火墙（UFW/firewalld/iptables/nftables）与 OCI 层防火墙（子网安全列表/NSG）都改查该实例，缺规则只开连上的那个 SSH 端口。`ensure_files_on_121` 改名 `ensure_files_on_target`，`_find_sftp_host_instance` 删除；`default_ssh_key_file()`（守护密钥）不再是默认，目标机 SSH 走默认密钥查找。
+- **面板与机器人同步**：`POST /api/rescue/sftp-start` 的 `instance_id` 改必填（缺了直接 400），前端没选实例不发请求；机器人 `rs:sftp` 先弹实例选择器（`rs:sftpi:<idx>`），再对选中的实例跑同一份核心逻辑。`rescue.sftp_*` 文案不变，地址栏现在显示目标机自己的 SFTP 地址。
+- **测试 fixture 不再依赖中转机**：`tests/test_v237_sftp_rescue.py` 的真实文件缓存缺失时从 GitHub Release 现下并校验后缓存（`_ensure_real_files`），无网时相关测试跳过，不再要求 `~/workspace/rescue-test-20261206` 事先备好；新增目标机解析测试（记录端口在最前、默认顺序、去重）与 `instance_id` 必填、无公网 IP 报错测试；`tests/test_v239_ssh_port.py` 的 `MBOT_SFTP_PORT` 环境变量测试改为断言该变量已失效（`SFTP_HOST` / `SFTP_PORT` 不再存在）。
+- **升版到 v2.43.12**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处（install.sh / scripts/deploy.sh / tgbot/client_ops.py）同步改到 v2.43.12；MBOT_PINNED_COMMIT 仍填 v2.43.11 tag 的真实 commit 3786de280e7b3e890bb23d50194140f93a08c818（v2.43.12 tag 推送后填入）。
+- **测试**：定向 `tests.test_v237_sftp_rescue` 32 项、`tests.test_v239_ssh_port` 30 项、`tests.test_v2371_panel_fixes`、`tests.test_web_ssh`、`tests.test_tgbot_handlers` + `tests.test_tgbot_handlers_extra`、`tests.test_client_ops`、`tests.test_install_script`、`tests.test_v200_web`、`tests.test_phase5e_deploy` 合计 623 项全过；JS 过 `node --check`（rescue.js）。全量本地 5320 项，约 670 秒，4 失败、0 错误、3 跳过——4 个失败里 1 个是环境问题（新 VM 上 `/var/lib/apt/lists/lock` 不存在，补上后复测通过），其余 3 个是 v2.43.10 已知基线（脱敏 `test_repo_tree_passes` ×2 与 `test_no_real_secrets_in_rendered_html`，命中全是旧文件，0 新增）；v2.43.11 的 6 个 `test_v237_sftp_rescue` 错误已消失，真实文件 fixture 缺失时自动从 GitHub 现下缓存，不再报错。
+- **部署到 .160 与真机验证**：本次推 GitHub 主分支、打 tag v2.43.12 并部署到 .160；部署后仍需真机验证：在面板选一台待救实例点“一键启动 SFTP 下载启动文件”，文件应落到该实例自己的 /root/sftp-rescue，显示的 SFTP 地址是该实例的 IP 与端口，.121 不再出现在流程里。
+
 ## [2.43.11] - 2026-12-10
 
 本版是修订版（修订号 +1）：主机密钥首次连接自动比对 + 不一致弹框讲具体原因 + 面板/TG 阻塞确认。本次推 GitHub 主分支、打 tag v2.43.11 并部署到 .160。

@@ -65,6 +65,50 @@ TRAFFIC_GUARD_FILE = "traffic_guard.json"
 KEEPALIVE_FILE = "keepalive.json"
 KEEPALIVE_STATE_FILE = "keepalive_state.json"
 SSL_WATCH_FILE = "ssl_watch.json"
+# Monitor rules file (under DATA_DIR): {"rules": [...]}. 监控规则文件
+# （DATA_DIR 下）：{"rules": [...]}。Stored rules are only the two
+# kinds the web panel manages (auto_stop / stop_notify); the
+# traffic-guard and keepalive rules shown on the panel are projections
+# of traffic_guard.json / keepalive.json above, not rows in this file.
+# 持久化规则只有面板管理的两种（auto_stop / stop_notify）；面板上
+# 的流量守护与停机保活是上面两个配置文件的投影，不是本文件的行。
+MONITOR_RULES_FILE = "monitor_rules.json"
+# Stored rule kinds (web CRUD). 持久化规则的种类（面板增删改）。
+MONITOR_RULE_KINDS = ("auto_stop", "stop_notify")
+# All rule kinds shown on the panel (stored kinds + projections).
+# 面板上展示的全部规则种类（持久化种类 + 投影）。
+MONITOR_RULE_KINDS_ALL = ("traffic_guard", "keepalive", "auto_stop",
+                           "stop_notify")
+MONITOR_RULE_KIND_LABELS = {
+    "traffic_guard": "流量守护",
+    "keepalive": "停机保活",
+    "auto_stop": "流量超限自动关机",
+    "stop_notify": "停机通知",
+}
+# Rule engine cadence (minutes): the existing check_instances_job
+# runs every MONITOR_INTERVAL_MINUTES (10) in tgbot/bot.py; rules are
+# evaluated inside that job, no new scheduler. 规则引擎节奏（分钟）：
+# 复用 tgbot/bot.py 里每 10 分钟跑一次的 check_instances_job，在该
+# job 内评估规则，不另起调度器。
+MONITOR_RULE_CHECK_INTERVAL_MINUTES = 10
+# Cooldown (hours) after an auto-stop trigger: same window as the
+# traffic guard, so one over-threshold month cannot stop the same
+# instance again and again. 自动关机触发后冷却时间（小时）：与流量
+# 守护同一窗口，同一超限月份不会反复关同一台机。
+AUTO_STOP_COOLDOWN_HOURS = TRAFFIC_GUARD_COOLDOWN_HOURS
+# Auto-stop capacity warning (shown in the API response, the web page
+# and the enable-confirm dialog; also repeated in the trigger notice).
+# The rule is OPT-IN and DEFAULT OFF: enabling it requires the user to
+# tick the acknowledgement that they read this warning.
+# 自动关机容量风险警告（API 返回、网页与开启确认框里都展示；触发通
+# 知里也会再提一次）。规则是自愿开启、默认关闭：开启时用户必须勾选
+# “已阅读本警告”确认。
+AUTO_STOP_WARNING = (
+    "⚠️ 自动关机有丢容量风险：实例关机后，A1 免费实例的容量可能被 "
+    "Oracle 回收（reclaim），之后再开机可能要重新抢机，未必能马上抢到。"
+    "触发即关机，无二次确认；关机是优雅停机（STOP），不会删除实例，"
+    "但停机期间业务会中断。如无必要，建议只用“仅通知 / 阻断断网 / "
+    "限速”——不断实例、不丢容量。")
 # =====================================================
 
 # Domain format validation: lowercase letters / digits / hyphens, at least one dot; single labels are rejected. 域名格式校验：小写字母 / 数字 / 连字符，至少一个点，单标签不接受。
@@ -599,3 +643,293 @@ def is_valid_domain(domain):
     if not domain or len(domain) > 253:
         return False
     return bool(_DOMAIN_RE.match(domain))
+
+
+# ---------------- 云监控规则 ----------------
+# Rule model (one row in monitor_rules.json):
+#   {"id": "r1", "kind": "auto_stop" | "stop_notify",
+#    "enabled": bool, "name": str,
+#    "instance_id": str | None (None = 全部实例),
+#    "threshold_gb": number | None (仅 auto_stop：本月出站流量阈值),
+#    "acknowledged_capacity_risk": bool (仅 auto_stop：开启时必须为真),
+#    "last_triggered": str | None (ISO 时间，上次触发),
+#    "created_at": str (ISO 时间)}
+# 规则模型（monitor_rules.json 里的一行）：见上。流量守护与停机保活
+# 不存在这里——它们是 traffic_guard.json / keepalive.json 的投影，
+# 面板上展示、开关时写回各自的配置文件。
+# Safety: auto_stop is OPT-IN, DEFAULT OFF. Enabling it (create with
+# enabled=true, update to enabled=true, or toggle on) requires
+# acknowledged_capacity_risk=true, otherwise ValueError; the web page
+# asks the user to tick the warning checkbox. The action itself is a
+# graceful STOP via oci/instance.py stop_instance — never terminate,
+# never delete the instance. 安全：自动关机自愿开启、默认关闭。开启
+# （新建时 enabled=true、改成开启、开关打开）必须传
+# acknowledged_capacity_risk=true，否则抛 ValueError；网页上要用户
+# 勾选警告确认框。动作本身是优雅停机（STOP），绝不终止/删除实例。
+
+def monitor_rule_kind_label(kind):
+    """规则种类的中文名（未知种类回退到种类本身）。"""
+    return MONITOR_RULE_KIND_LABELS.get(kind, str(kind))
+
+
+def _next_monitor_rule_id(rules):
+    """新规则 id：已有最大数字后缀 +1（r1, r2, …；删过的不重用）。"""
+    max_num = 0
+    for rule in rules:
+        digits = "".join(ch for ch in str(rule.get("id", ""))
+                         if ch.isdigit())
+        if digits:
+            max_num = max(max_num, int(digits))
+    return f"r{max_num + 1}"
+
+
+def _normalize_monitor_rule(raw, rule_id=None):
+    """校验并归一化一条规则；非法时抛 ValueError。
+
+    kind 只能是 auto_stop / stop_notify；auto_stop 必须有正数
+    threshold_gb；instance_id 给了就必须是 ocid1. 开头的 OCID 形状；
+    enabled 缺省 False（自动关机默认关闭）；auto_stop 开启时必须
+    acknowledged_capacity_risk 为真。
+    """
+    if not isinstance(raw, dict):
+        raise ValueError("规则必须是对象")
+    kind = raw.get("kind")
+    if kind not in MONITOR_RULE_KINDS:
+        raise ValueError(
+            f"kind 只能是 {', '.join(MONITOR_RULE_KINDS)}，收到 {kind!r}")
+    threshold = raw.get("threshold_gb")
+    if kind == "auto_stop":
+        try:
+            threshold = float(threshold)
+        except (TypeError, ValueError):
+            raise ValueError("自动关机规则必须设置流量阈值 threshold_gb") \
+                from None
+        if threshold <= 0:
+            raise ValueError("threshold_gb 必须是正数")
+        if float(threshold).is_integer():
+            threshold = int(threshold)
+    else:
+        threshold = None
+    instance_id = raw.get("instance_id")
+    if instance_id is not None:
+        instance_id = str(instance_id).strip() or None
+    if instance_id is not None and not instance_id.startswith("ocid1."):
+        raise ValueError("instance_id 必须是 OCID（ocid1. 开头）")
+    enabled = bool(raw.get("enabled", False))
+    acknowledged = bool(raw.get("acknowledged_capacity_risk", False))
+    if kind == "auto_stop" and enabled and not acknowledged:
+        raise ValueError(
+            "开启自动关机前必须确认容量风险警告"
+            "（acknowledged_capacity_risk=true）")
+    name = str(raw.get("name") or "").strip()
+    if not name:
+        scope = "全部实例" if instance_id is None else f"…{instance_id[-4:]}"
+        if kind == "auto_stop":
+            name = (f"流量超 {fmt_threshold_gb(threshold)} 自动关机"
+                    f"（{scope}）")
+        else:
+            name = f"停机通知（{scope}）"
+    rule = {
+        "id": rule_id or str(raw.get("id") or ""),
+        "kind": kind,
+        "enabled": enabled,
+        "name": name,
+        "instance_id": instance_id,
+        "threshold_gb": threshold,
+        "acknowledged_capacity_risk": acknowledged if kind == "auto_stop"
+        else False,
+        "last_triggered": raw.get("last_triggered"),
+        "created_at": raw.get("created_at"),
+    }
+    return rule
+
+
+def load_monitor_rules(path=None):
+    """读监控规则：{"rules": [...]}，文件缺失 / 损坏时返回空列表。
+
+    损坏的行直接丢弃（不让一行坏数据拖垮整张规则表）。
+    """
+    data = _load_json(path or _config_path(MONITOR_RULES_FILE), {})
+    rules = []
+    for raw in (data.get("rules") or []):
+        if not isinstance(raw, dict):
+            continue
+        try:
+            rules.append(_normalize_monitor_rule(raw))
+        except ValueError:
+            continue
+    return {"rules": rules}
+
+
+def save_monitor_rules(data, path=None):
+    """保存监控规则（归一化后写盘），返回写盘的字典。"""
+    rules = []
+    for raw in ((data or {}).get("rules") or []):
+        if not isinstance(raw, dict):
+            continue
+        try:
+            rules.append(_normalize_monitor_rule(raw))
+        except ValueError:
+            continue
+    out = {"rules": rules}
+    _save_json(path or _config_path(MONITOR_RULES_FILE), out)
+    return out
+
+
+def add_monitor_rule(fields, path=None):
+    """新增一条规则，返回完整规则字典；非法字段抛 ValueError。"""
+    data = load_monitor_rules(path=path)
+    rule = _normalize_monitor_rule(dict(fields or {}))
+    rule["id"] = _next_monitor_rule_id(data["rules"])
+    if not rule.get("created_at"):
+        rule["created_at"] = datetime.now(timezone.utc).isoformat()
+    data["rules"].append(rule)
+    save_monitor_rules(data, path=path)
+    return rule
+
+
+def update_monitor_rule(rule_id, fields, path=None):
+    """更新一条规则；不存在返回 None，非法字段抛 ValueError。
+
+    只改传了的字段；enabled 改成 True 时同样要
+    acknowledged_capacity_risk（新值或旧值任一为真即可）。
+    """
+    data = load_monitor_rules(path=path)
+    for rule in data["rules"]:
+        if rule.get("id") != rule_id:
+            continue
+        merged = dict(rule)
+        for key, value in (fields or {}).items():
+            if key in ("id", "created_at", "last_triggered"):
+                continue
+            merged[key] = value
+        updated = _normalize_monitor_rule(merged, rule_id=rule_id)
+        updated["created_at"] = rule.get("created_at")
+        updated["last_triggered"] = rule.get("last_triggered")
+        rule.clear()
+        rule.update(updated)
+        save_monitor_rules(data, path=path)
+        return rule
+    return None
+
+
+def delete_monitor_rule(rule_id, path=None):
+    """删除一条规则；不存在返回 False。"""
+    data = load_monitor_rules(path=path)
+    kept = [r for r in data["rules"] if r.get("id") != rule_id]
+    if len(kept) == len(data["rules"]):
+        return False
+    save_monitor_rules({"rules": kept}, path=path)
+    return True
+
+
+def set_monitor_rule_enabled(rule_id, enabled, path=None,
+                             acknowledged_capacity_risk=False):
+    """开关一条规则；不存在返回 None。
+
+    开启 auto_stop 规则必须 acknowledged_capacity_risk=True
+    （或规则上已有该确认），否则抛 ValueError。
+    """
+    data = load_monitor_rules(path=path)
+    for rule in data["rules"]:
+        if rule.get("id") != rule_id:
+            continue
+        merged = dict(rule)
+        merged["enabled"] = bool(enabled)
+        if bool(enabled) and rule.get("kind") == "auto_stop":
+            merged["acknowledged_capacity_risk"] = bool(
+                acknowledged_capacity_risk
+                or rule.get("acknowledged_capacity_risk"))
+        updated = _normalize_monitor_rule(merged, rule_id=rule_id)
+        updated["created_at"] = rule.get("created_at")
+        updated["last_triggered"] = rule.get("last_triggered")
+        rule.clear()
+        rule.update(updated)
+        save_monitor_rules(data, path=path)
+        return rule
+    return None
+
+
+def record_monitor_rule_trigger(rules, rule_id, now=None, path=None):
+    """记录某规则本次触发时间并保存（动作执行成功后调用）。"""
+    now = now or datetime.now(timezone.utc)
+    for rule in rules:
+        if rule.get("id") == rule_id:
+            rule["last_triggered"] = now.isoformat()
+    save_monitor_rules({"rules": rules}, path=path)
+    return rules
+
+
+def _monitor_rule_in_cooldown(rule, now):
+    """规则距上次触发未满冷却窗口（自动关机 24 小时）时返回 True。"""
+    last = _parse_time(rule.get("last_triggered"))
+    if last is None:
+        return False
+    return (now - last) < timedelta(hours=AUTO_STOP_COOLDOWN_HOURS)
+
+
+def evaluate_monitor_rules(rules, instances, prev_states, used_gb=None,
+                           now=None):
+    """评估已开启的规则，返回待执行动作列表（纯函数，不调 OCI、不写盘）。
+
+    instances：实例列表（每项含 id / display-name / lifecycle-state）；
+    prev_states：{实例 OCID: 上一轮 lifecycle-state}（停机通知只在
+    “上一轮非 STOPPED → 本轮 STOPPED”的跃迁时触发，首轮只记基线
+    不通知）；used_gb：本月出站流量（GB），None 时不评估自动关机。
+    动作：{"action": "notify_stop" | "auto_stop", "rule_id",
+    "instance_id", "name", "previous_state" | "used_gb" | "threshold_gb"}。
+    自动关机只对 RUNNING 实例、且在冷却窗口外才触发；动作本身是
+    优雅停机（STOP），调用方用 oci/instance.py stop_instance 执行，
+    绝不终止实例。
+    """
+    now = now or datetime.now(timezone.utc)
+    actions = []
+    by_id = {}
+    for inst in instances or []:
+        if isinstance(inst, dict) and inst.get("id"):
+            by_id[inst["id"]] = inst
+    for rule in rules or []:
+        if not isinstance(rule, dict) or not rule.get("enabled"):
+            continue
+        kind = rule.get("kind")
+        target = rule.get("instance_id")
+        if kind == "stop_notify":
+            for instance_id, inst in by_id.items():
+                if target is not None and instance_id != target:
+                    continue
+                if inst.get("lifecycle-state") != "STOPPED":
+                    continue
+                previous = (prev_states or {}).get(instance_id)
+                if previous is None or previous == "STOPPED":
+                    continue
+                actions.append({
+                    "action": "notify_stop",
+                    "rule_id": rule.get("id"),
+                    "instance_id": instance_id,
+                    "name": inst.get("display-name")
+                    or f"…{instance_id[-4:]}",
+                    "previous_state": previous,
+                })
+        elif kind == "auto_stop":
+            if used_gb is None:
+                continue
+            threshold = rule.get("threshold_gb") or 0
+            if used_gb < threshold:
+                continue
+            if _monitor_rule_in_cooldown(rule, now):
+                continue
+            for instance_id, inst in by_id.items():
+                if target is not None and instance_id != target:
+                    continue
+                if inst.get("lifecycle-state") != "RUNNING":
+                    continue
+                actions.append({
+                    "action": "auto_stop",
+                    "rule_id": rule.get("id"),
+                    "instance_id": instance_id,
+                    "name": inst.get("display-name")
+                    or f"…{instance_id[-4:]}",
+                    "used_gb": used_gb,
+                    "threshold_gb": threshold,
+                })
+    return actions

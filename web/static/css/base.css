@@ -415,7 +415,9 @@ textarea { resize: vertical; min-height: 74px; }
 }
 .instance-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  /* auto-fill（不是 auto-fit）：空轨道不塌掉，只有一台时卡片只占一轨，
+     和多台时一样宽；auto-fit 会让单卡拉满整行。 */
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
   gap: 16px;
 }
 .instance-loading, .instance-error {

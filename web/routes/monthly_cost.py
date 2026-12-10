@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-"""本月消费路由：各账号本月至今（MTD）费用汇总。
+"""本月消费路由：各账号指定月至今（MTD）费用汇总。
 
   - GET /api/monthly-cost：一次查全部已配置账号，每账号返回
-    本月费用、币种、预算（SGD 1.00）、是否超预算、订阅区域；
-    单账号失败时该账号记 error，不影响其他账号；费用为 0 也正常
-    返回，不是失败。合计按币种分别算（币种不同不硬加）。
+    该月费用、币种、预算（SGD 1.00）、是否超预算、订阅区域、
+    每日明细与近 6 个月发票；单账号失败时该账号记 error，不影响
+    其他账号；费用为 0 也正常返回，不是失败。合计按币种分别算
+    （币种不同不硬加）。
+  - month 参数：?month=YYYY-MM，默认当月；格式不对返回 400。
+    服务端缓存按月份分 key（别让上月数据串到本月）。
   - 数据来源与机器人端菜单 47 同源：tgbot/billing.py 的
-    fetch_mtd_cost（用量 API，MONTHLY 粒度）与
-    list_subscribed_regions；只读调用，不停机、不写状态。
-    走面板已有的 OCI 连接（web/deps.get_oci_client），不新建账号、
-    不改权限。
+    fetch_mtd_cost（用量 API，MONTHLY 粒度）、fetch_daily_costs
+    （DAILY 粒度）与 list_subscribed_regions；只读调用，不停机、
+    不写状态。走面板已有的 OCI 连接（web/deps.get_oci_client），
+    不新建账号、不改权限。
 """
 
+import re
 import threading
 import time
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Query
 
@@ -45,6 +50,8 @@ MONTHLY_COST_CACHE_TTL = 30
 _MONTHLY_COST_CACHE = {}
 _MONTHLY_COST_CACHE_LOCK = threading.Lock()
 
+_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+
 
 def clear_monthly_cost_cache():
     """清本月消费缓存（费用只读查询，一般不用清；留给测试与手动刷新）。"""
@@ -60,13 +67,21 @@ def _web_client_factory(profile):
 
 
 @router.get("/api/monthly-cost")
-def monthly_cost(refresh: bool = Query(default=False),
+def monthly_cost(month: str = Query(default=None),
+                 refresh: bool = Query(default=False),
                  username: str = Depends(get_current_user)):
-    """全部账号本月至今费用汇总。
+    """全部账号指定月至今费用汇总。
 
+    month=YYYY-MM：查该月，默认当月；格式不对返回 400。
     refresh=true：绕过服务端缓存，强制重新查询（前端刷新按钮用）。
+    缓存按月份分 key。
     """
-    cache_key = "all"
+    if month is None:
+        month = datetime.now(timezone.utc).strftime("%Y-%m")
+    if not _MONTH_RE.match(month):
+        return error_response(f"month 格式不对：{month}，应为 YYYY-MM",
+                              status_code=400)
+    cache_key = f"month:{month}"
     if not refresh:
         with _MONTHLY_COST_CACHE_LOCK:
             entry = _MONTHLY_COST_CACHE.get(cache_key)
@@ -78,16 +93,13 @@ def monthly_cost(refresh: bool = Query(default=False),
                   for name in config.PROFILES}
         accounts = collect_monthly_costs(
             profiles=list(config.PROFILES), labels=labels,
-            client_factory=_web_client_factory)
+            client_factory=_web_client_factory, month=month)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
     except OCIError as exc:
         return oci_error_response(exc)
     totals = {}
-    month = ""
     for entry in accounts:
-        if entry.get("month"):
-            month = entry["month"]
         if entry.get("error"):
             continue
         currency = entry.get("currency") or "SGD"

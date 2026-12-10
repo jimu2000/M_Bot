@@ -36,13 +36,13 @@ from web.routes.create import (
     _ad_region,
     _normalize_availability_domain,
 )
-from oci.sftp_rescue import SFTP_PORT
+from oci.dd_init import DD_SSH_PORT
 from web.tasks import TASKS, _oci_error_code
 
 TEST_PASSWORD = "test-password-2371"
 FAKE_INSTANCE = "ocid1.instance.oc1..testxxxx"
 FAKE_SFTP_RESULT = {
-    "sftp": {"address_text": f"sftp://root@203.0.113.1:{SFTP_PORT}/root/sftp-rescue"},
+    "sftp": {"address_text": f"sftp://root@203.0.113.1:{DD_SSH_PORT}/root/sftp-rescue"},
     "files": [{"name": "netboot.xyz.efi", "arch": "amd64", "size": 1197056}],
     "firewall": {"warnings": []},
 }
@@ -103,7 +103,8 @@ class SftpStartApiTestCase(unittest.TestCase):
     def test_double_encoded_body_ok(self):
         """v2.37.0 的浏览器实际发来的就是这种体：必须 200，不能 422。"""
         resolve, start = self._mocks()
-        double = json.dumps(json.dumps({"arch": "arm64"}))
+        double = json.dumps(json.dumps({"instance_id": FAKE_INSTANCE,
+                                        "arch": "arm64"}))
         with resolve, start as mock_start:
             r = self.client.post(
                 "/api/rescue/sftp-start", content=double,
@@ -112,14 +113,14 @@ class SftpStartApiTestCase(unittest.TestCase):
             self.assertTrue(r.json()["ok"])
             self.assertEqual(mock_start.call_args.kwargs["arch"], "arm64")
 
-    def test_empty_body_ok(self):
+    def test_empty_body_400_requires_instance(self):
+        """v2.43.12：instance_id 必填，空体直接 400，不调核心逻辑。"""
         resolve, start = self._mocks()
         with resolve, start as mock_start:
             r = self.client.post("/api/rescue/sftp-start", content=b"",
                                  headers={"Content-Type": "application/json"})
-            self.assertEqual(r.status_code, 200)
-            self.assertIsNone(mock_start.call_args.kwargs["instance_id"])
-            self.assertIsNone(mock_start.call_args.kwargs["arch"])
+            self.assertEqual(r.status_code, 400)
+            mock_start.assert_not_called()
 
     def test_non_object_body_422(self):
         resolve, _start = self._mocks()

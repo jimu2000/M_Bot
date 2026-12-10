@@ -219,6 +219,13 @@ def terminal_page(request: Request):
     return redirect or _render(request, "terminal.html", "SSH 终端")
 
 
+@router.get("/sftp")
+def sftp_page(request: Request):
+    """文件管理页（SFTP 后端的独立页面，复用 SSH 会话）。"""
+    redirect = _require_login(request)
+    return redirect or _render(request, "sftp.html", "文件管理")
+
+
 @router.get("/cert")
 def cert_page(request: Request):
     """证书管理页（ACME 证书状态与续期，阶段 5 工作包 E）。"""
@@ -246,3 +253,18 @@ def rescue_page(request: Request):
     前置检查 / 控制台连接）。"""
     redirect = _require_login(request)
     return redirect or _render(request, "rescue.html", "救机")
+
+
+@router.get("/monitor")
+def monitor_page(request: Request):
+    """云监控规则页（v2.43.13：流量守护 / 停机保活 / 自动关机 /
+    停机通知）。"""
+    redirect = _require_login(request)
+    return redirect or _render(request, "monitor.html", "云监控规则")
+
+
+@router.get("/firewall")
+def firewall_page(request: Request):
+    """防火墙页（v2.43.13：安全列表 / NSG 规则增删 + 一键放行）。"""
+    redirect = _require_login(request)
+    return redirect or _render(request, "firewall.html", "防火墙")

@@ -19,7 +19,7 @@ NEVER_STOP_OCIDS 是工作服务器的保护名单（按实例 OCID）：
 import json
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from tgbot import config as bot_config
 from tgbot._secure_io import atomic_write_json, ensure_dir_mode
@@ -65,23 +65,37 @@ def is_protected_instance(inst):
     return False
 
 
-def month_bounds(now=None):
-    """本月起止（UTC 午夜）：(本月 1 日 00:00, 下月 1 日 00:00)。"""
-    now = now or datetime.now(timezone.utc)
-    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    if now.month == 12:
-        end = start.replace(year=now.year + 1, month=1)
+def month_bounds(now=None, month=None):
+    """起止（UTC 午夜）：(本月 1 日 00:00, 下月 1 日 00:00)。
+
+    month 为 "YYYY-MM" 时返回该月起止；否则用 now 所在月。
+    month 格式不对时抛 ValueError。
+    """
+    if month:
+        try:
+            year, mon = int(month[:4]), int(month[5:7])
+            if len(month) != 7 or month[4] != "-" or not 1 <= mon <= 12:
+                raise ValueError
+        except (ValueError, IndexError):
+            raise ValueError(f"month 格式不对：{month}，应为 YYYY-MM")
+        start = datetime(year, mon, 1, tzinfo=timezone.utc)
     else:
-        end = start.replace(month=now.month + 1)
+        now = now or datetime.now(timezone.utc)
+        start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    if start.month == 12:
+        end = start.replace(year=start.year + 1, month=1)
+    else:
+        end = start.replace(month=start.month + 1)
     return start, end
 
 
-def fetch_mtd_cost(cli, tenancy_id, now=None):
-    """查某租户本月至今费用，返回 (总费用, 币种)。
+def fetch_mtd_cost(cli, tenancy_id, now=None, month=None):
+    """查某租户指定月至今费用，返回 (总费用, 币种)。
 
+    month 为 "YYYY-MM" 时查该月（起止用 month_bounds）；不给时查当月。
     用量 API 要求日期精度到天（时/分/秒为 0），month_bounds 已保证。
     """
-    start, end = month_bounds(now)
+    start, end = month_bounds(now, month)
     fmt = "%Y-%m-%dT%H:%M:%SZ"
     result = cli.run(["usage-api", "usage-summary",
                       "request-summarized-usages",
@@ -103,19 +117,163 @@ def fetch_mtd_cost(cli, tenancy_id, now=None):
     return total, currency
 
 
-def monthly_cost_entry(profile, label, cli, tenancy_id, now=None):
+def fetch_daily_costs(cli, tenancy_id, now=None, month=None):
+    """查某租户指定月每日费用，返回按日期升序的 [{date, amount}]。
+
+    同一用量 API，--granularity DAILY，起止用 month_bounds
+    （该月 1 日到下月 1 日，UTC 午夜）；同一天多个 item（按服务分）
+    按 time-usage-started 的日期（前 10 字符 YYYY-MM-DD）累加
+    computed-amount；没有日期的 item 跳过（月度合计里仍算）；
+    当月补到今天（UTC），历史月补到该月最后一天，缺记录的天补 0；
+    amount 保留 4 位小数。
+    """
+    now = now or datetime.now(timezone.utc)
+    start, end = month_bounds(now, month)
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    result = cli.run(["usage-api", "usage-summary",
+                      "request-summarized-usages",
+                      "--tenant-id", tenancy_id,
+                      "--time-usage-started", start.strftime(fmt),
+                      "--time-usage-ended", end.strftime(fmt),
+                      "--granularity", "DAILY"])
+    data = result.get("data") or {} if isinstance(result, dict) else {}
+    items = data.get("items") or []
+    by_day = {}
+    for item in items:
+        started = item.get("time-usage-started") or ""
+        day = started[:10]
+        if len(day) != 10:
+            continue
+        by_day[day] = by_day.get(day, 0.0) + \
+            float(item.get("computed-amount") or 0)
+    # 补全范围：当月补到今天，历史月补到月末（end 的前一天）。
+    current_start, _ = month_bounds(now)
+    if start == current_start:
+        last = now.date()
+    else:
+        last = (end - timedelta(days=1)).date()
+    days = []
+    day = start.date()
+    while day <= last:
+        key = day.isoformat()
+        days.append({"date": key,
+                     "amount": round(by_day.get(key, 0.0), 4)})
+        day += timedelta(days=1)
+    return days
+
+
+def _six_months_start(now):
+    """近 6 个月窗口的起点：5 个月前那个月的 1 日（UTC 午夜）。"""
+    year, mon = now.year, now.month - 5
+    while mon <= 0:
+        mon += 12
+        year -= 1
+    return datetime(year, mon, 1, tzinfo=timezone.utc)
+
+
+def _to_float(value):
+    """安全转 float：非数字记 0。"""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _invoice_field(item, *names):
+    """按多个可能字段名取值（CLI 输出 kebab-case，REST 为 camelCase）。"""
+    for name in names:
+        if item.get(name) is not None:
+            return item.get(name)
+    return None
+
+
+def _is_invoice_unpaid(inv):
+    """未缴：status 为 OPEN，或 status 不是 PAID 且 balance > 0。"""
+    status = (inv.get("status") or "").upper()
+    balance = _to_float(inv.get("balance"))
+    if status == "OPEN":
+        return True
+    return status != "PAID" and balance > 0
+
+
+def fetch_invoices(cli, tenancy_id, now=None):
+    """查某租户近 6 个月的发票，返回 (invoices, available)。
+
+    发票列表接口（OCI 用量 API ListInvoices）：
+    oci usage-api invoice list --tenant-id ... --time-invoice-start ...
+    --time-invoice-end ... --limit 50。
+    注意：OCI CLI 3.96.3 没有 invoice 子命令（usage-api 下无此命令，
+    SDK 也无 list_invoices），该命令不存在或账号无权限时返回 ([], False)，
+    不抛异常、不影响费用页；前端据此显示“发票接口不可用”。
+    每条发票归一化为 {invoice_number, date, total_amount, currency,
+    status, balance, unpaid}，按日期倒序；字段名按真实 API 返回的来
+    （CLI 为 kebab-case，REST 为 camelCase，两边都认）。
+    """
+    now = now or datetime.now(timezone.utc)
+    start = _six_months_start(now)
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    try:
+        result = cli.run(["usage-api", "invoice", "list",
+                          "--tenant-id", tenancy_id,
+                          "--time-invoice-start", start.strftime(fmt),
+                          "--time-invoice-end", now.strftime(fmt),
+                          "--limit", "50"])
+    except Exception:  # noqa: BLE001 - 发票接口不可用不影响费用
+        return [], False
+    data = result.get("data") or {} if isinstance(result, dict) else {}
+    items = data.get("items") or []
+    invoices = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        date_raw = _invoice_field(item, "time-invoice", "timeInvoice") or ""
+        inv = {
+            "invoice_number": _invoice_field(
+                item, "invoice-number", "invoiceNumber") or "",
+            "date": date_raw[:10],
+            "total_amount": round(
+                _to_float(_invoice_field(
+                    item, "total-amount", "totalAmount")), 4),
+            "currency": _invoice_field(item, "currency") or "SGD",
+            "status": _invoice_field(
+                item, "status", "invoice-status", "invoiceStatus") or "",
+            "balance": round(
+                _to_float(_invoice_field(
+                    item, "balance", "outstanding-balance",
+                    "balance-amount", "balanceAmount")), 4),
+        }
+        inv["unpaid"] = _is_invoice_unpaid(inv)
+        invoices.append(inv)
+    invoices.sort(key=lambda i: i["date"], reverse=True)
+    return invoices, True
+
+
+def monthly_cost_entry(profile, label, cli, tenancy_id, now=None, month=None):
     """只读查某账号本月至今费用（菜单“本月消费”用）。
 
     只调用量 API 与区域订阅列表，不列实例、不停机、不写任何状态，
     与会停付费实例的 check_account_billing 不同。区域列表失败时
     regions 记空列表，不影响费用本身。费用为 0 也正常返回，不是失败。
+    每日明细（daily）调 fetch_daily_costs，失败时记 daily=[]，
+    不影响月度合计与 regions。发票（invoices）调 fetch_invoices，
+    接口不可用时记 [] 且 invoices_available=False，不影响费用。
+    month 为 "YYYY-MM" 时查该月，否则查当月；预算与超预算判断按
+    所选月份算。
     """
-    mtd_cost, currency = fetch_mtd_cost(cli, tenancy_id, now)
+    mtd_cost, currency = fetch_mtd_cost(cli, tenancy_id, now, month)
+    try:
+        daily = fetch_daily_costs(cli, tenancy_id, now, month)
+    except Exception:  # noqa: BLE001 - 每日明细失败不影响月度合计
+        daily = []
+    try:
+        invoices, invoices_available = fetch_invoices(cli, tenancy_id, now)
+    except Exception:  # noqa: BLE001 - 发票失败不影响费用
+        invoices, invoices_available = [], False
     try:
         regions = list_subscribed_regions(cli, tenancy_id)
     except Exception:  # noqa: BLE001 - 区域列表失败不影响费用
         regions = []
-    start, _end = month_bounds(now)
+    start, _end = month_bounds(now, month)
     return {
         "profile": profile,
         "label": label,
@@ -125,16 +283,21 @@ def monthly_cost_entry(profile, label, cli, tenancy_id, now=None):
         "budget": BUDGET_SGD,
         "over_budget": mtd_cost > BUDGET_SGD,
         "regions": regions,
+        "daily": daily,
+        "invoices": invoices,
+        "has_unpaid": any(i.get("unpaid") for i in invoices),
+        "invoices_available": invoices_available,
     }
 
 
 def collect_monthly_costs(profiles=None, labels=None, now=None,
-                          client_factory=None):
-    """遍历账号查本月至今费用；单账号失败只记 error，不影响其他账号。
+                          client_factory=None, month=None):
+    """遍历账号查指定月至今费用；单账号失败只记 error，不影响其他账号。
 
     profiles 默认全部已配置账号；labels 可按账号给显示名（不给时用
     profile_display_name）；client_factory(profile) -> (cli, tenancy_id)
     默认走 bot_config（网页端传自己的工厂，用面板已有的 OCI 连接）。
+    month 为 "YYYY-MM" 时查该月，否则查当月。
     """
     results = []
     for profile in (profiles if profiles is not None
@@ -149,7 +312,7 @@ def collect_monthly_costs(profiles=None, labels=None, now=None,
             else:
                 cli, tenancy_id = client_factory(profile)
             results.append(monthly_cost_entry(profile, label, cli,
-                                              tenancy_id, now))
+                                              tenancy_id, now, month))
         except Exception as exc:  # noqa: BLE001 - 单账号失败不影响其他
             results.append({"profile": profile, "label": label,
                             "error": str(exc)})

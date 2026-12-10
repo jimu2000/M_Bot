@@ -224,7 +224,7 @@ def format_sftp_rescue_text(result):
                      f"{f.get('size')} 字节）")
     transfer = result.get("transfer") or {}
     if transfer.get("skipped"):
-        lines.append("已在 .121 上（跳过重传）："
+        lines.append("已在目标机上（跳过重传）："
                      + "、".join(transfer["skipped"]))
     warnings = (result.get("firewall") or {}).get("warnings") or []
     if warnings:
@@ -705,16 +705,35 @@ async def rescue_callback(update: Update,
         return
 
     if action == "sftp":
-        # 一键启动 SFTP：SFTP 主机固定是 .121，不用选实例；与 Web 端
-        # 共用同一份 oci/sftp_rescue.start_sftp_rescue。
-        # 关闭 SFTP 待以后加（本次不做）。
+        # v2.43.12：一键启动 SFTP 先选待救实例，启动文件从 GitHub 下到
+        # 选的那台实例自己的 /root/sftp-rescue，不再经过任何中转机。
+        instances = _load_instances(context)
+        if not instances:
+            await menu_tracker.safe_edit(
+                query, "当前账号没有实例，先开一台实例再救机。",
+                reply_markup=_back_keyboard())
+            return
+        await menu_tracker.safe_edit(
+            query, "📥 一键启动 SFTP：先选一台待救实例，启动文件会从 "
+                   "GitHub 下到这台实例自己的 /root/sftp-rescue。",
+            reply_markup=_instance_picker_keyboard("rs:sftpi", instances))
+        return
+
+    if action == "sftpi":
+        # rs:sftpi:<idx>：对选中的实例跑 start_sftp_rescue。
+        inst = _resolve_rescue_instance(context, parts[2] if len(parts) > 2
+                                        else "")
+        if inst is None:
+            await menu_tracker.safe_edit(query, "实例已失效，请回救机菜单重选。",
+                                          reply_markup=_back_keyboard())
+            return
         await menu_tracker.safe_edit(
             query, "📥 正在准备 SFTP 启动文件（下载并校验启动文件，"
                    "约需半分钟）…")
         try:
             result = await run_sync(
                 start_sftp_rescue, get_cli(context),
-                get_compartment(context))
+                get_compartment(context), inst["id"])
         except Exception as exc:  # noqa: BLE001 - OCI 异常统一转中文提示
             logger.warning("SFTP 启动文件失败：%s", exc)
             await menu_tracker.safe_edit(

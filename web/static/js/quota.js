@@ -120,6 +120,119 @@
     });
   }
 
+  // A1 cross-account audit: call GET /api/quota/a1-audit and render the summary + per-account detail; over-provisioned accounts get target inputs + a batch-downscale button (explicit confirm; downscale only, never deletes; running instances restart). A1 跨账号体检：调 GET /api/quota/a1-audit，渲染汇总 + 逐账号明细；超配账号给目标输入框 + 批量降配按钮（要点确认；只降配、不删除；运行中实例会重启）。
+  function renderA1Audit(res) {
+    var statusEl = document.getElementById("a1-audit-status");
+    var resultEl = document.getElementById("a1-audit-result");
+    var summary = res.summary || {};
+    var accounts = res.accounts || [];
+    statusEl.textContent = t("quota.audit_summary", {
+      n: summary.total_accounts || 0,
+      over: summary.over_accounts || 0,
+    });
+    resultEl.innerHTML = accounts.map(function (acct) {
+      var label = MBot.escapeHtml(acct.profileLabel || acct.profile || "?");
+      if (!acct.ok) {
+        return "<p>❌ " + label + "：" +
+          MBot.escapeHtml(acct.error || t("quota.audit_failed")) + "</p>";
+      }
+      var head = "• " + label + "（" + MBot.escapeHtml(acct.region || "") + "）：" +
+        t("quota.audit_usage", {
+          usedOcpu: acct.usedOcpu, capOcpu: acct.capOcpu,
+          usedMem: acct.usedMem, capMem: acct.capMem,
+        });
+      if (acct.over) {
+        var parts = [];
+        if (acct.overOcpu > 0) parts.push(t("quota.over_ocpu", {n: acct.overOcpu}));
+        if (acct.overMem > 0) parts.push(t("quota.over_mem", {n: acct.overMem}));
+        head += " <b style=\"color: var(--danger);\">" +
+          t("quota.audit_over", {parts: parts.join(listSep())}) + "</b>";
+      }
+      var instNames = names(acct.instances).join(listSep()) || t("quota.none");
+      var html = "<div style=\"margin: 12px 0; padding: 10px; border: 1px solid var(--hatch-widget-border, #ddd); border-radius: 8px;\">" +
+        "<p style=\"margin: 0 0 4px;\">" + head + "</p>" +
+        "<p class=\"quota-instances\" style=\"margin: 0 0 8px;\">" +
+        t("quota.instances_list", {names: MBot.escapeHtml(instNames)}) + "</p>";
+      if (acct.over) {
+        var prof = MBot.escapeHtml(acct.profile || "");
+        html += "<label>" + t("quota.audit_target_ocpu") +
+          " <input type=\"number\" min=\"1\" max=\"24\" value=\"4\" style=\"width: 64px;\" data-audit-target-ocpu=\"" + prof + "\"></label> " +
+          "<label>" + t("quota.audit_target_mem") +
+          " <input type=\"number\" min=\"1\" max=\"144\" value=\"24\" style=\"width: 64px;\" data-audit-target-mem=\"" + prof + "\"> GB</label> " +
+          "<button type=\"button\" class=\"btn\" data-audit-downscale=\"" + prof + "\">" +
+          t("quota.audit_downscale") + "</button>" +
+          "<span data-audit-task=\"" + prof + "\" style=\"color: var(--text-muted);\"></span>";
+      }
+      return html + "</div>";
+    }).join("");
+  }
+
+  function loadA1Audit(force) {
+    var statusEl = document.getElementById("a1-audit-status");
+    var resultEl = document.getElementById("a1-audit-result");
+    statusEl.textContent = t("quota.loading");
+    resultEl.innerHTML = "";
+    MBot.cachedApi("quota:a1-audit", "/api/quota/a1-audit", !!force).then(function (res) {
+      renderA1Audit(res);
+    }).catch(function (err) {
+      statusEl.textContent = t("quota.audit_load_failed", {error: err.message || err});
+    });
+  }
+
+  // Batch downscale for one account: read the target inputs, ask for explicit confirmation (live instances will restart), POST, then poll the task until it finishes. 单账号批量降配：读目标输入框，弹确认（会重启运行中实例），POST 后轮询任务直到结束。
+  function pollA1DownscaleTask(taskId, profile) {
+    var taskEl = document.querySelector("[data-audit-task=\"" + profile + "\"]");
+    if (!taskEl) return;
+    MBot.api("/api/tasks/" + encodeURIComponent(taskId)).then(function (res) {
+      var task = res.task || {};
+      var status = task.status || "";
+      taskEl.textContent = t("quota.audit_task_status", {status: status});
+      if (status === "done" || status === "failed" || status === "cancelled") {
+        var result = task.result || {};
+        taskEl.textContent = t("quota.audit_task_done", {
+          ok: result.success_count || 0,
+          fail: result.fail_count || 0,
+          skip: result.skipped_count || 0,
+        });
+        MBot.cacheClear("quota:");
+        loadA1Audit(true);
+        return;
+      }
+      setTimeout(function () { pollA1DownscaleTask(taskId, profile); }, 5000);
+    }).catch(function (err) {
+      taskEl.textContent = t("quota.audit_task_failed", {error: err.message || err});
+    });
+  }
+
+  function startA1Downscale(profile) {
+    var ocpuInput = document.querySelector("[data-audit-target-ocpu=\"" + profile + "\"]");
+    var memInput = document.querySelector("[data-audit-target-mem=\"" + profile + "\"]");
+    var taskEl = document.querySelector("[data-audit-task=\"" + profile + "\"]");
+    var targetOcpu = ocpuInput ? parseInt(ocpuInput.value, 10) : 4;
+    var targetMem = memInput ? parseInt(memInput.value, 10) : 24;
+    if (!targetOcpu || targetOcpu < 1 || !targetMem || targetMem < 1) {
+      if (taskEl) taskEl.textContent = t("quota.audit_target_invalid");
+      return;
+    }
+    if (!window.confirm(t("quota.audit_downscale_confirm", {
+      profile: profile, ocpu: targetOcpu, mem: targetMem,
+    }))) return;
+    if (taskEl) taskEl.textContent = t("quota.audit_starting");
+    MBot.api("/api/quota/a1-batch-downscale", {
+      method: "POST",
+      body: {profile: profile, target_ocpu: targetOcpu, target_memory_gb: targetMem, confirm: true},
+    }).then(function (res) {
+      if (!res.task_id) {
+        if (taskEl) taskEl.textContent = res.message || t("quota.audit_noop");
+        return;
+      }
+      if (taskEl) taskEl.textContent = res.message || t("quota.audit_started");
+      pollA1DownscaleTask(res.task_id, profile);
+    }).catch(function (err) {
+      if (taskEl) taskEl.textContent = t("quota.audit_start_failed", {error: err.message || err});
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     // Fill the profile dropdown first (restoring the last choice), then the region dropdown (only for multi-region accounts), then load the quota for the current account + region; when the profiles API fails, still load with the default account so the page is never blank. 先填 profile 下拉（恢复上次选择），再填区域下拉（多区账号才显示），最后按当前账号 + 区域加载配额；profiles 接口失败时仍按默认账号加载，不让页面空白。
     var profileSelect = document.getElementById("profile-select");
@@ -144,7 +257,12 @@
       MBot.setRegion(currentRegion);
       loadQuota();
     });
-    document.getElementById("btn-refresh-quota").addEventListener("click", function () { loadQuota(true); });
+    document.getElementById("btn-refresh-quota").addEventListener("click", function () { loadQuota(true); loadA1Audit(true); });
+    document.getElementById("btn-a1-audit").addEventListener("click", function () { loadA1Audit(true); });
+    document.getElementById("a1-audit-result").addEventListener("click", function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest("[data-audit-downscale]") : null;
+      if (btn) startA1Downscale(btn.getAttribute("data-audit-downscale"));
+    });
 
     // Re-render dynamic text after a language switch (quota bars, instance lists and health check go through the i18n dictionary; cachedApi keeps this cheap). 语言切换后重渲染动态文案（配额条、实例名单与体检走 i18n 字典；走缓存，不会多发请求）。
     window.addEventListener("mbot-lang-change", function () { loadQuota(); });

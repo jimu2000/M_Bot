@@ -1399,3 +1399,79 @@ class OCIClient:
         items = self._sdk_paginate("email sender list",
                                    client.list_senders, compartment_id)
         return [_model_to_dict(item) for item in items]
+
+    def sdk_list_email_domains(self, compartment_id, region=None):
+        """列出 Email Delivery 已批准发件人域名（SDK 直调）。"""
+        client = self._sdk_service_client("email", region)
+        items = self._sdk_paginate("email domain list",
+                                   client.list_email_domains,
+                                   compartment_id)
+        return [_model_to_dict(item) for item in items]
+
+    def sdk_get_email_domain(self, email_domain_id, region=None):
+        """查单个 Email Delivery 发件人域名详情（SDK 直调）。"""
+        client = self._sdk_service_client("email", region)
+        resp = self._sdk_wrap(
+            "email domain get",
+            lambda: client.get_email_domain(email_domain_id))
+        return _model_to_dict(resp.data)
+
+    def sdk_create_email_domain(self, compartment_id, name,
+                                description=None, region=None):
+        """创建一个 Email Delivery 发件人域名（SDK 直调）。
+
+        写操作：调用方只在用户明确要求时调用。返回新域名详情 dict。
+        """
+        sdk = _load_sdk()
+        client = self._sdk_service_client("email", region)
+        details = sdk.email.models.CreateEmailDomainDetails(
+            compartment_id=compartment_id, name=name,
+            description=description)
+        resp = self._sdk_wrap(
+            "email domain create",
+            lambda: client.create_email_domain(details))
+        return _model_to_dict(resp.data)
+
+    def sdk_delete_email_domain(self, email_domain_id, region=None):
+        """删除一个 Email Delivery 发件人域名（SDK 直调）。"""
+        client = self._sdk_service_client("email", region)
+        self._sdk_wrap(
+            "email domain delete",
+            lambda: client.delete_email_domain(email_domain_id))
+
+    def sdk_list_dkims(self, email_domain_id, region=None):
+        """列出某发件人域名下的 DKIM（SDK 直调）。"""
+        client = self._sdk_service_client("email", region)
+        items = self._sdk_paginate("email dkim list",
+                                   client.list_dkims, email_domain_id)
+        return [_model_to_dict(item) for item in items]
+
+    def sdk_get_dkim(self, dkim_id, region=None):
+        """查单个 DKIM 详情（SDK 直调）。"""
+        client = self._sdk_service_client("email", region)
+        resp = self._sdk_wrap(
+            "email dkim get",
+            lambda: client.get_dkim(dkim_id))
+        return _model_to_dict(resp.data)
+
+    def sdk_create_dkim(self, email_domain_id, name, region=None):
+        """给某发件人域名创建一个 DKIM（SDK 直调）。
+
+        写操作：调用方只在用户明确要求时调用。name 是 DKIM 选择器
+        （selector）；不传时由 OCI 生成。返回新 DKIM 详情 dict。
+        """
+        sdk = _load_sdk()
+        client = self._sdk_service_client("email", region)
+        details = sdk.email.models.CreateDkimDetails(
+            email_domain_id=email_domain_id, name=name)
+        resp = self._sdk_wrap(
+            "email dkim create",
+            lambda: client.create_dkim(details))
+        return _model_to_dict(resp.data)
+
+    def sdk_delete_dkim(self, dkim_id, region=None):
+        """删除一个 DKIM（SDK 直调）。"""
+        client = self._sdk_service_client("email", region)
+        self._sdk_wrap(
+            "email dkim delete",
+            lambda: client.delete_dkim(dkim_id))

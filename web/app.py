@@ -153,6 +153,7 @@ from web.routes import bind_domain as bind_domain_routes
 from web.routes import dns as dns_routes
 from web.routes import email as email_routes
 from web.routes import favorites as favorites_routes
+from web.routes import firewall as firewall_routes
 from web.routes import gfw as gfw_routes
 from web.routes import hosts as hosts_routes
 from web.routes import iam as iam_routes
@@ -350,6 +351,7 @@ def create_app():
     app.include_router(iam_routes.router)
     app.include_router(batch_routes.router)
     app.include_router(favorites_routes.router)
+    app.include_router(firewall_routes.router)
     app.include_router(cert_routes.router)
     app.include_router(inspect_routes.router)
     app.include_router(cloudreport_routes.router)
@@ -364,6 +366,15 @@ def create_app():
         app.include_router(ssh_router)
     except ImportError as exc:
         print(f"警告：Web SSH 模块未就绪，跳过 WebSocket 路由（{exc}）")
+
+    # Serial console web terminal + semi-auto rescue (v2.43.13): same
+    # fault-tolerant approach as the ssh router. 串行控制台 Web 终端 +
+    # 半自动救砖：与 ssh router 同样的容错方式。
+    try:
+        from web.routes.console_rescue import router as console_rescue_router
+        app.include_router(console_rescue_router)
+    except ImportError as exc:
+        print(f"警告：控制台救砖模块未就绪，跳过相关路由（{exc}）")
 
     # SFTP file-panel routes: same fault-tolerant approach as the ssh router. SFTP 文件面板路由：与 ssh router 同样的容错方式。
     try:

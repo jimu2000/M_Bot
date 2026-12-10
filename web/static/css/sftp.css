@@ -1,0 +1,99 @@
+/* File manager page styles. Row / breadcrumb / modal / upload-progress
+   visuals come from terminal.css (same sftp-* classes as the terminal
+   page's SFTP side panel); this file only lays out the full page.
+   文件管理页样式。行 / 面包屑 / 弹窗 / 上传进度条的视觉样式复用
+   terminal.css（与终端页 SFTP 侧栏同一套 sftp-* 类）；本文件只负责
+   整页布局。 */
+
+.sftp-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ---------- 会话选择 ---------- */
+.sftp-session-card {
+  padding: 14px 18px;
+}
+
+.sftp-session-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sftp-session-bar > label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sftp-session-bar select {
+  flex: 1;
+  min-width: 200px;
+}
+
+.sftp-session-info {
+  color: var(--text-muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 40%;
+}
+
+.sftp-connect {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.sftp-connect-cols {
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+}
+
+.sftp-connect-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.sftp-connect-col h3 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+
+.sftp-connect-btn-col {
+  flex: 0 0 auto !important;
+  align-self: flex-end;
+}
+
+.sftp-port-col {
+  flex: 0 0 96px !important;
+}
+
+@media (max-width: 700px) {
+  .sftp-connect-cols {
+    flex-direction: column;
+    gap: 18px;
+  }
+}
+
+/* ---------- 文件浏览器 ---------- */
+.sftp-browser {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sftp-browser .sftp-list {
+  min-height: 320px;
+  max-height: calc(100vh - 480px);
+}
+
+.sftp-browser.sftp-dragover .sftp-drop-hint {
+  border-color: var(--term-accent);
+  color: var(--term-accent);
+  background: rgba(124, 140, 255, 0.08);
+}

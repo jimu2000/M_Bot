@@ -363,11 +363,12 @@ async def sftp_start_endpoint(request: Request,
                               profile: str = Query(default=None),
                               region: str = Query(default=None),
                               username: str = Depends(get_current_user)):
-    """一键启动 SFTP 下载启动文件：把 netboot 启动文件备到 .121 的
-    /root/sftp-rescue，确认 SFTP 可用，并检查系统层 + OCI 层防火墙
-    是否放行 SSH 端口，返回 SFTP 地址与文件清单。
+    """一键启动 SFTP 下载启动文件：把 netboot 启动文件从 GitHub 下到
+    用户选的待救实例自己的 /root/sftp-rescue，确认 SFTP 可用，并检查
+    系统层 + OCI 层防火墙是否放行 SSH 端口，返回该实例的 SFTP 地址
+    与文件清单。v2.43.12：不再经过任何中转机，instance_id 必填。
 
-    body 可含 instance_id（待救实例，按形状识别用哪个文件；没给备两个）
+    body 含 instance_id（待救实例，必填；按形状识别用哪个文件）
     与 arch（直接指定架构，优先于形状识别）。
     关闭 SFTP 待以后加（本次不做）。
 
@@ -392,6 +393,9 @@ async def sftp_start_endpoint(request: Request,
     except (json.JSONDecodeError, ValidationError) as exc:
         return error_response(f"请求参数错误：body: {exc}",
                               status_code=422)
+    if not body.instance_id:
+        return error_response("请先选一台待救实例",
+                              status_code=400)
     try:
         cli, compartment_id = resolve_profile(profile, region)
         result = start_sftp_rescue(

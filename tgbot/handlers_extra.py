@@ -202,9 +202,11 @@ from tgbot.ipv6_toggle import (
     enable_ipv6,
 )
 from tgbot.monitoring import (
+    AUTO_STOP_WARNING,
     KEEPALIVE_MAX_FAILURES,
     TRAFFIC_GUARD_RATE_LIMIT,
     current_month_transfer_gb,
+    evaluate_monitor_rules,
     fetch_city_for_ip,
     fmt_threshold_gb,
     GUARD_ENSURE_INSTALL_TIMEOUT_SECONDS,
@@ -220,11 +222,13 @@ from tgbot.monitoring import (
     keepalive_reset_instance,
     load_keepalive,
     load_keepalive_state,
+    load_monitor_rules,
     load_ssl_watch,
     load_traffic_guard,
     next_traffic_guard_action,
     normalize_domain,
     parse_vnstat_monthly_gb,
+    record_monitor_rule_trigger,
     record_traffic_guard_trigger,
     save_keepalive,
     save_keepalive_state,
@@ -10703,6 +10707,7 @@ async def check_instances_job(context):
     monitor = context.bot_data.get("monitor") or {}
     instances = None
     started_ids = set()
+    changes = []
     if monitor.get("on") and monitor.get("chat_id"):
         chat_id = monitor["chat_id"]
         profile = bot_config.DEFAULT_PROFILE
@@ -10716,7 +10721,6 @@ async def check_instances_job(context):
             instances = None
         else:
             last_states = context.bot_data.setdefault("last_states", {})
-            changes = []
             for inst in instances:
                 instance_id = inst.get("id")
                 state = inst.get("lifecycle-state")
@@ -10755,6 +10759,94 @@ async def check_instances_job(context):
         await _keepalive_step(context, instances, skip_ids=started_ids)
     except Exception as exc:  # noqa: BLE001
         logger.warning("停机保活检查异常：%s", exc)
+    # Monitor rules (auto_stop / stop_notify) are evaluated in the same
+    # 10-minute job; an exception here must not affect the steps above.
+    # 云监控规则（自动关机 / 停机通知）在同一个 10 分钟 job 里评估；
+    # 这里异常不影响上面几步。
+    try:
+        await _monitor_rules_step(context, instances, changes)
+    except Exception as exc:  # noqa: BLE001 - job 内部异常只记日志
+        logger.warning("监控规则检查异常：%s", exc)
+
+
+async def _monitor_rules_step(context, instances=None, changes=None):
+    """云监控规则检查（check_instances_job 的一步）。
+
+    评估 monitor_rules.json 里已开启的规则：
+      - stop_notify：本轮刚进入 STOPPED 的实例（changes 里的跃迁）
+        发一条停机通知；
+      - auto_stop：本月出站流量超阈值时优雅停机（STOP）目标运行中
+        实例——默认关闭、须用户明确确认容量风险才可开启；动作绝不
+        终止/删除实例，触发后记 last_triggered（24 小时冷却）。
+    流量守护（notify/block/limit）与停机保活仍走各自的步骤，本函数
+    不动它们。通知 chat_id 取监控开关的 chat_id，未配则跳过。
+    """
+    stored = load_monitor_rules()
+    all_rules = stored.get("rules") or []
+    rules = [r for r in all_rules if r.get("enabled")]
+    if not rules:
+        return
+    chat_id = (context.bot_data.get("monitor") or {}).get("chat_id")
+    if not chat_id:
+        logger.warning("监控规则有开启的规则但未记录通知 chat_id，跳过本次检查")
+        return
+    needs_traffic = any(r.get("kind") == "auto_stop" for r in rules)
+    used_gb = None
+    if needs_traffic:
+        used_gb, used_note = await _fetch_guard_monthly_gb(
+            context, instances)
+        if used_gb is None:
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=f"监控规则检查失败：{used_note}，本次跳过自动关机。")
+    if instances is None:
+        try:
+            profile = bot_config.DEFAULT_PROFILE
+            cli = bot_config.get_oci_client(profile=profile)
+            compartment = bot_config.get_compartment_id(profile)
+            instances = await run_sync(list_instances, cli, compartment)
+        except Exception as exc:  # noqa: BLE001
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=f"监控规则检查失败：{fmt_error(exc)}")
+            return
+    prev_states = {}
+    for inst, previous, _state in (changes or []):
+        if isinstance(inst, dict) and inst.get("id"):
+            prev_states[inst["id"]] = previous
+    actions = evaluate_monitor_rules(rules, instances, prev_states,
+                                     used_gb=used_gb)
+    if not actions:
+        return
+    cli = bot_config.get_oci_client(profile=bot_config.DEFAULT_PROFILE)
+    for action in actions:
+        if action["action"] == "notify_stop":
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=(f"🔔 停机通知：{action['name']} 已停止"
+                      f"（{action['previous_state']} → STOPPED）。"))
+        elif action["action"] == "auto_stop":
+            try:
+                await run_sync(stop_instance, cli,
+                               action["instance_id"])
+            except Exception as exc:  # noqa: BLE001 - 单台失败不影响其他台
+                await context.bot.send_message(
+                    chat_id=chat_id,
+                    text=(f"⚠️ 自动关机失败：{action['name']}："
+                          f"{fmt_error(exc)}"))
+            else:
+                # 触发时间记在全量规则上保存（只存已开启的子集会丢掉
+                # 未开启的规则）。Record the trigger on the full list
+                # (saving only the enabled subset would drop the
+                # disabled rules from the file).
+                record_monitor_rule_trigger(all_rules, action["rule_id"])
+                await context.bot.send_message(
+                    chat_id=chat_id,
+                    text=(f"🛑 自动关机：本月出站流量 "
+                          f"{action['used_gb']:.2f}GB 已超过阈值 "
+                          f"{fmt_threshold_gb(action['threshold_gb'])}，"
+                          f"已优雅停机 {action['name']}（未删除实例）。"
+                          f"\n{AUTO_STOP_WARNING}"))
 
 
 async def _traffic_guard_step(context, instances=None):

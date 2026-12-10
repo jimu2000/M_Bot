@@ -1,25 +1,118 @@
 #!/usr/bin/env python3
-"""监控规则路由（阶段 5 工作包 E）。
+"""云监控规则路由（Oracle only）。
 
-  - GET /api/monitor/rules：返回 面板形状
-    {monitorEnabled, autoOpenEnabled, rules}。
+  - GET /api/monitor/rules：返回面板形状
+    {monitorEnabled, autoOpenEnabled, rules, autoStopWarning}。
+    rules 是三类规则的合并列表：
+      * 流量守护（traffic_guard）：tgbot/monitoring.py 的
+        traffic_guard.json 的投影，开关写回该配置；
+      * 停机保活（keepalive）：keepalive.json 的投影，每实例一条，
+        开关写回该配置（开启时清失败计数与停试标记，与 TG 菜单一致）；
+      * 持久化规则（auto_stop / stop_notify）：monitor_rules.json
+        里的行，支持增删改查与开关。
+  - POST /api/monitor/rules：新增持久化规则（201）。
+  - PUT /api/monitor/rules/{rule_id}：修改持久化规则。
+  - DELETE /api/monitor/rules/{rule_id}：删除持久化规则。
+  - POST /api/monitor/rules/{rule_id}/toggle：开关任意规则。
 
-开关复用 Telegram 机器人侧已有的监控配置（tgbot/monitoring.py）：
-  - monitorEnabled：流量守护已开启，或任一实例开了停机保活；
-  - autoOpenEnabled：任一实例开了停机保活（停机自动开机）。
-rules 暂为空列表（细粒度规则尚未实现，见 docs/phase5-todo.md）。
+自动关机（auto_stop）规则：自愿开启、默认关闭。开启必须由用户
+明确确认容量风险（acknowledged_capacity_risk=true，见
+tgbot.monitoring.AUTO_STOP_WARNING）：实例关机后 A1 免费实例的容量
+可能被 Oracle 回收，之后再开机可能要重新抢机。触发即关机，无二次
+确认；动作是优雅停机（STOP），绝不终止/删除实例。流量守护原有的
+notify / block / limit 动作保持不变（断网/限速，不断实例）。
+
+规则引擎：复用 TG 侧每 10 分钟跑一次的 check_instances_job
+（tgbot/handlers_extra.py），在该 job 内评估规则，不另起调度器。
 """
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 
-from tgbot.monitoring import load_keepalive, load_traffic_guard
-from web.deps import get_current_user
+from tgbot.monitoring import (
+    AUTO_STOP_WARNING,
+    add_monitor_rule,
+    delete_monitor_rule,
+    fmt_threshold_gb,
+    load_keepalive,
+    load_keepalive_state,
+    load_monitor_rules,
+    load_traffic_guard,
+    monitor_rule_kind_label,
+    save_keepalive,
+    save_keepalive_state,
+    save_traffic_guard,
+    set_monitor_rule_enabled,
+    traffic_guard_action_label,
+    update_monitor_rule,
+)
+from tgbot.monitoring import keepalive_reset_instance
+from web.deps import error_response, get_current_user
 
 router = APIRouter()
 
 
+def _traffic_guard_rule(guard):
+    """流量守护配置 → 面板规则（投影，id 固定为 traffic_guard）。"""
+    return {
+        "id": "traffic_guard",
+        "kind": "traffic_guard",
+        "kind_label": monitor_rule_kind_label("traffic_guard"),
+        "enabled": bool(guard.get("enabled")),
+        "name": "流量守护",
+        "instance_id": None,
+        "threshold_gb": guard.get("threshold_gb"),
+        "action": guard.get("action") or "notify",
+        "action_label": traffic_guard_action_label(guard.get("action")),
+        "last_triggered": guard.get("last_triggered"),
+        "source": "traffic_guard",
+        "warning": None,
+    }
+
+
+def _keepalive_rule(instance_id, enabled):
+    """停机保活每实例开关 → 面板规则（投影）。"""
+    return {
+        "id": f"keepalive:{instance_id}",
+        "kind": "keepalive",
+        "kind_label": monitor_rule_kind_label("keepalive"),
+        "enabled": bool(enabled),
+        "name": f"停机保活（…{instance_id[-4:]}）",
+        "instance_id": instance_id,
+        "threshold_gb": None,
+        "action": None,
+        "action_label": None,
+        "last_triggered": None,
+        "source": "keepalive",
+        "warning": None,
+    }
+
+
+def _stored_rule(rule):
+    """持久化规则 → 面板规则（带自动关机警告）。"""
+    out = {
+        "id": rule.get("id"),
+        "kind": rule.get("kind"),
+        "kind_label": monitor_rule_kind_label(rule.get("kind")),
+        "enabled": bool(rule.get("enabled")),
+        "name": rule.get("name"),
+        "instance_id": rule.get("instance_id"),
+        "threshold_gb": rule.get("threshold_gb"),
+        "action": None,
+        "action_label": None,
+        "last_triggered": rule.get("last_triggered"),
+        "source": "rules",
+        "warning": (AUTO_STOP_WARNING
+                    if rule.get("kind") == "auto_stop" else None),
+    }
+    if rule.get("kind") == "auto_stop":
+        out["action_label"] = (
+            f"流量超 {fmt_threshold_gb(rule.get('threshold_gb'))} 自动关机")
+    return out
+
+
 def get_monitor_rules():
-    """汇总监控开关（读 tgbot 侧配置，读失败时按全部关闭处理）。"""
+    """汇总监控开关与规则（读 tgbot 侧配置，读失败时按全部关闭处理）。"""
     try:
         guard = load_traffic_guard()
     except Exception:  # noqa: BLE001 - 配置损坏时降级为全关，不报错
@@ -28,20 +121,161 @@ def get_monitor_rules():
         keepalive = load_keepalive()
     except Exception:  # noqa: BLE001 - 同上
         keepalive = {}
+    try:
+        stored = load_monitor_rules()
+    except Exception:  # noqa: BLE001 - 同上
+        stored = {"rules": []}
     if not isinstance(guard, dict):
         guard = {}
     if not isinstance(keepalive, dict):
         keepalive = {}
+    if not isinstance(stored, dict):
+        stored = {"rules": []}
     auto_open = any(bool(value) for value in keepalive.values())
     monitor_enabled = bool(guard.get("enabled")) or auto_open
+    rules = [_traffic_guard_rule(guard)]
+    rules.extend(
+        _keepalive_rule(instance_id, enabled)
+        for instance_id, enabled in sorted(keepalive.items()))
+    rules.extend(_stored_rule(rule) for rule in stored.get("rules") or [])
     return {
         "monitorEnabled": monitor_enabled,
         "autoOpenEnabled": auto_open,
-        "rules": [],
+        "rules": rules,
+        "autoStopWarning": AUTO_STOP_WARNING,
     }
 
 
 @router.get("/api/monitor/rules")
 def monitor_rules(username: str = Depends(get_current_user)):
-    """返回监控规则（面板形状；rules 暂为空列表）。"""
+    """返回监控规则（面板形状；含流量守护/停机保活投影与持久化规则）。"""
     return {"ok": True, **get_monitor_rules()}
+
+
+class RuleBody(BaseModel):
+    """新增监控规则请求体。
+
+    kind：auto_stop（流量超限自动关机）或 stop_notify（停机通知）。
+    instance_id：目标实例 OCID，留空 = 全部实例。
+    threshold_gb：auto_stop 必填，本月出站流量阈值（GB）。
+    enabled：默认 False（自动关机默认关闭）；开启 auto_stop 时必须
+    同时传 acknowledged_capacity_risk=true（已阅读容量风险警告）。
+    """
+
+    kind: str
+    name: str = None
+    instance_id: str = None
+    threshold_gb: float = None
+    enabled: bool = False
+    acknowledged_capacity_risk: bool = False
+
+
+class RuleUpdateBody(BaseModel):
+    """修改监控规则请求体（只改传了的字段）。"""
+
+    name: str = None
+    instance_id: str = None
+    threshold_gb: float = None
+    enabled: bool = None
+    acknowledged_capacity_risk: bool = None
+
+
+class ToggleBody(BaseModel):
+    """开关规则请求体。
+
+    开启 auto_stop 规则时必须同时传 acknowledged_capacity_risk=true。
+    """
+
+    enabled: bool
+    acknowledged_capacity_risk: bool = False
+
+
+@router.post("/api/monitor/rules", status_code=201)
+def create_monitor_rule(body: RuleBody,
+                        username: str = Depends(get_current_user)):
+    """新增持久化监控规则（流量守护/停机保活是投影，不能在这里新建）。"""
+    fields = {
+        "kind": body.kind,
+        "name": body.name,
+        "instance_id": body.instance_id,
+        "threshold_gb": body.threshold_gb,
+        "enabled": body.enabled,
+        "acknowledged_capacity_risk": body.acknowledged_capacity_risk,
+    }
+    try:
+        rule = add_monitor_rule(fields)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    return {"ok": True, "rule": _stored_rule(rule)}
+
+
+@router.put("/api/monitor/rules/{rule_id}")
+def update_monitor_rule_api(rule_id: str, body: RuleUpdateBody,
+                            username: str = Depends(get_current_user)):
+    """修改持久化监控规则（投影规则不能改，改开关请走 toggle）。"""
+    if rule_id == "traffic_guard" or rule_id.startswith("keepalive:"):
+        return error_response("流量守护 / 停机保活是已有配置的投影，"
+                              "不能在这里修改，只能开关", status_code=400)
+    fields = {key: value for key, value in {
+        "name": body.name,
+        "instance_id": body.instance_id,
+        "threshold_gb": body.threshold_gb,
+        "enabled": body.enabled,
+        "acknowledged_capacity_risk":
+            body.acknowledged_capacity_risk,
+    }.items() if value is not None}
+    try:
+        rule = update_monitor_rule(rule_id, fields)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    if rule is None:
+        return error_response(f"监控规则不存在：{rule_id}", status_code=404)
+    return {"ok": True, "rule": _stored_rule(rule)}
+
+
+@router.delete("/api/monitor/rules/{rule_id}")
+def delete_monitor_rule_api(rule_id: str,
+                            username: str = Depends(get_current_user)):
+    """删除持久化监控规则（投影规则不能删，只能关闭）。"""
+    if rule_id == "traffic_guard" or rule_id.startswith("keepalive:"):
+        return error_response("流量守护 / 停机保活是已有配置的投影，"
+                              "不能删除，只能关闭", status_code=400)
+    if not delete_monitor_rule(rule_id):
+        return error_response(f"监控规则不存在：{rule_id}", status_code=404)
+    return {"ok": True, "rule_id": rule_id}
+
+
+@router.post("/api/monitor/rules/{rule_id}/toggle")
+def toggle_monitor_rule(rule_id: str, body: ToggleBody,
+                        username: str = Depends(get_current_user)):
+    """开关规则：持久化规则写 monitor_rules.json；投影规则写回各自配置。"""
+    if rule_id == "traffic_guard":
+        guard = load_traffic_guard()
+        guard["enabled"] = bool(body.enabled)
+        saved = save_traffic_guard(guard)
+        return {"ok": True, "rule": _traffic_guard_rule(saved)}
+    if rule_id.startswith("keepalive:"):
+        instance_id = rule_id[len("keepalive:"):]
+        keepalive = load_keepalive()
+        if instance_id not in keepalive:
+            return error_response(f"停机保活实例不存在：{instance_id}",
+                                  status_code=404)
+        keepalive[instance_id] = bool(body.enabled)
+        saved = save_keepalive(keepalive)
+        if body.enabled:
+            # 开启时清失败计数与停试标记，与 TG 菜单手动重开一致。
+            state = load_keepalive_state()
+            keepalive_reset_instance(state, instance_id)
+            save_keepalive_state(state)
+        return {"ok": True,
+                "rule": _keepalive_rule(instance_id,
+                                        saved.get(instance_id))}
+    try:
+        rule = set_monitor_rule_enabled(
+            rule_id, body.enabled,
+            acknowledged_capacity_risk=body.acknowledged_capacity_risk)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    if rule is None:
+        return error_response(f"监控规则不存在：{rule_id}", status_code=404)
+    return {"ok": True, "rule": _stored_rule(rule)}

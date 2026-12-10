@@ -1,30 +1,36 @@
 #!/usr/bin/env python3
-"""SFTP 救机启动文件投递（v2.37.0）：一键把 netboot 启动文件备到 .121，
-确认 SFTP 可用，并自动识别系统层 + OCI 层防火墙是否放行 SSH 端口。
+"""SFTP 救机启动文件投递（v2.37.0；v2.43.12 改目标机）：一键把 netboot
+启动文件从 GitHub Release 下到用户指定的待救实例上，确认 SFTP 可用，
+并自动识别系统层 + OCI 层防火墙是否放行 SSH 端口。
 
 流程（start_sftp_rescue）：
-  1. 按架构选文件（instance_id 给了按实例形状识别，没给备两个）；
+  1. 必须给 instance_id（待救实例）；按实例形状识别架构选文件；
   2. 从 GitHub Release 下载缺失的 .efi，校验 SHA256 与大小；
-  3. 经 SFTP 传到 .121 的 /root/sftp-rescue（已存在且 SHA256 一致就跳过），
-     传完在 .121 上 sha256sum 复核；
+  3. 经 SFTP 传到该实例自己的 /root/sftp-rescue（已存在且 SHA256
+     一致就跳过），传完在该实例上 sha256sum 复核；
   4. 查 SFTP 连通 + 列出目录；
-  5. 查 .121 系统层防火墙（UFW / firewalld / iptables / nftables），
+  5. 查该实例系统层防火墙（UFW / firewalld / iptables / nftables），
      缺 SSH 端口就尝试补一条只放行该端口的规则；
-  6. 查 .121 实例所在子网的安全列表 / NSG，缺 SSH 端口就尝试补，
+  6. 查该实例所在子网的安全列表 / NSG，缺 SSH 端口就尝试补，
      权限不够时返回明确警告（不静默跳过）。
+
+v2.43.12 改动原因：v2.37.0 把文件备到一台固定中转机（.121）再让
+用户从那里下，公开版里所有人都会用同一台私人哨兵机——错误的选择。
+改后目标机永远是用户在面板 / 机器人里选的那台待救实例：公网 IP
+走 OCI 查主 VNIC，SSH 端口先试实例记录里存的端口，再试默认端口与
+22；.121 不再出现在本模块的任何默认路径里。
 
 安全说明：
   - 本模块不含任何密码、私钥、Token；SSH 只走密钥文件
-    （MBOT_GUARD_SSH_KEY 环境变量，或 /root/.ssh/rbot_guard，
-    再没有就走 paramiko 默认密钥查找）。返回值里只有公开的
-    SFTP 地址文本，没有任何凭据。
+    （显式给的 ssh_key_file，或 paramiko 默认密钥查找）。返回值里
+    只有公开的 SFTP 地址文本，没有任何凭据。
   - Host key 不自动信任：RejectPolicy + 系统 known_hosts，
     未知主机直接报错（与 oci/dd_init.py 同款做法）。
   - 防火墙补规则只开 SSH 端口一个端口；安全列表 / NSG 是子网级
     共享规则，补之前先读出现有规则再追加，绝不覆盖原有规则。
   - 关闭 SFTP 待以后加（本次不做）：见 start_sftp_rescue 末尾注释。
 
-可测试性：download_boot_files / ensure_files_on_121 /
+可测试性：download_boot_files / ensure_files_on_target /
 check_sftp / check_firewall_system / check_firewall_oci 都接受注入
 （downloader / ssh_client_factory / conn / run），单元测试用 mock，
 不碰真实网络与真实 API。
@@ -43,34 +49,18 @@ from oci.dd_init import DD_SSH_PORT
 
 logger = logging.getLogger(__name__)
 
-# ================= 常量（任务给定的公开部署信息） =================
-# SFTP 目标机 .121（芝加哥，Debian 13 arm64）：SSH 默认端口，root 密钥登录。
-# 真实主机 IP 不写进代码（本仓库公开，脱敏扫描会拦）：部署时用环境变量
-# MBOT_SFTP_HOST 填真实值（.160 的 .rbot-clone.env 里配）；未配置时用
-# TEST-NET-3 占位地址，只作默认值占位、不要当真去连。端口同理用环境变量
-# MBOT_SFTP_PORT（未配置或非法时用公开版默认端口 DD_SSH_PORT）：舰队
-# 救援机用的不是默认端口时，在 .rbot-clone.env 里配 MBOT_SFTP_PORT=<端口>。
-SFTP_HOST = os.environ.get("MBOT_SFTP_HOST", "").strip() or "203.0.113.10"
-
-
-def _sftp_port():
-    """SFTP 目标机的 SSH 端口：MBOT_SFTP_PORT 优先，非法或未配时用默认端口。"""
-    raw = (os.environ.get("MBOT_SFTP_PORT", "") or "").strip()
-    if raw:
-        try:
-            port = int(raw)
-        except ValueError:
-            port = None
-        if port is not None and 1 <= port <= 65535:
-            return port
-        logger.warning("MBOT_SFTP_PORT 非法：%r，改用默认端口 %s",
-                       raw, DD_SSH_PORT)
-    return DD_SSH_PORT
-
-
-SFTP_PORT = _sftp_port()
+# ================= 常量 =================
+# 目标机永远是用户指定的待救实例（v2.43.12）：这里不再写死任何一台
+# 中转机，也不读 MBOT_SFTP_HOST / MBOT_SFTP_PORT。公网 IP 与 SSH 端口
+# 在 start_sftp_rescue 里按 instance_id 现查：IP 走 OCI 主 VNIC，
+# 端口先试实例记录里存的端口，再试默认端口与 22（与面板一键直连同款
+# 顺序，见 web/ssh.py INSTANCE_SSH_PORTS）。
 SFTP_USER = "root"
 SFTP_REMOTE_DIR = "/root/sftp-rescue"
+# 未明确端口时防火墙检查 / 补规则用的默认 SSH 端口。
+FIREWALL_PORT = DD_SSH_PORT
+# 目标机 SSH 端口探测顺序（记录的端口由 resolve_target_ports 插到最前）。
+TARGET_SSH_PORTS = (DD_SSH_PORT, 22)
 
 GITHUB_RELEASE_TAG = "netboot-efi-v1"
 GITHUB_RELEASE_URL = (
@@ -97,8 +87,8 @@ BOOT_FILES = (
 )
 _BOOT_FILE_BY_ARCH = {f["arch"]: f for f in BOOT_FILES}
 
-# 防火墙要放行的端口（SFTP 走 SSH 端口，与 SFTP_PORT 一致）。
-FIREWALL_PORT = SFTP_PORT
+# 防火墙要放行的端口就是 SFTP 走的 SSH 端口（目标机连上的实际端口；
+# 未连上时用默认端口 DD_SSH_PORT，即 FIREWALL_PORT）。
 
 # SSH / 下载超时（秒）。
 SSH_CONNECT_TIMEOUT = 30
@@ -108,10 +98,54 @@ DOWNLOAD_TIMEOUT = 120
 DEFAULT_GUARD_KEY = "/root/.ssh/rbot_guard"
 
 
-def sftp_address_text(host=SFTP_HOST, port=SFTP_PORT,
-                      remote_dir=SFTP_REMOTE_DIR):
-    """可直接粘进 SFTP 客户端的地址文本（不含任何凭据）。"""
+def sftp_address_text(host, port, remote_dir=SFTP_REMOTE_DIR):
+    """可直接粘进 SFTP 客户端的地址文本（不含任何凭据）。
+
+    host/port 是待救实例自己的公网 IP 与连上的 SSH 端口。
+    """
     return f"sftp://{SFTP_USER}@{host}:{port}{remote_dir}"
+
+
+def resolve_target_ports(instance_id):
+    """待救实例的 SSH 端口探测顺序：记录里存的端口在最前，再试
+    默认端口与 22（与面板一键直连同款顺序）。
+
+    实例凭据模块不可用 / 没记端口时返回默认顺序。"""
+    ports = list(TARGET_SSH_PORTS)
+    try:
+        from tgbot.instance_credentials import get_ssh_port
+        recorded = get_ssh_port(instance_id)
+    except Exception:  # noqa: BLE001 - 拿不到记录端口就走默认顺序
+        recorded = None
+    if recorded is not None and recorded not in ports:
+        ports.insert(0, recorded)
+    return ports
+
+
+def resolve_target_host(cli, instance_id, compartment_id=None,
+                        region=None):
+    """待救实例的公网 IPv4（OCI 主 VNIC），没有返回 None。"""
+    try:
+        from oci.network import get_public_ip
+        return get_public_ip(cli, instance_id,
+                             compartment_id=compartment_id)
+    except Exception:  # noqa: BLE001 - 查不到按无 IP 处理
+        return None
+
+
+def _connect_target(factory, host, ports, user, key_file):
+    """按端口顺序试连目标机，返回 (connection, 连上的端口)。
+
+    每个端口都失败时抛 ValueError（带最后一次错误与试过的端口）。"""
+    last_error = None
+    for port in ports:
+        try:
+            return factory(host, port, user, key_file), port
+        except Exception as exc:  # noqa: BLE001 - 换下一个端口再试
+            last_error = exc
+            logger.warning("SSH 连接 %s:%s 失败：%s", host, port, exc)
+    raise ValueError(
+        f"SSH 连不上目标机 {host}（试过端口 {ports}）：{last_error}")
 
 
 # ================= 架构识别 =================
@@ -240,7 +274,11 @@ def download_boot_files(dest_dir, specs=None, downloader=None):
 
 def default_ssh_key_file():
     """守护密钥路径：环境变量优先，其次 /root/.ssh/rbot_guard，
-    都没有返回 None（paramiko 走默认密钥查找）。"""
+    都没有返回 None（paramiko 走默认密钥查找）。
+
+    注意：v2.43.12 起 start_sftp_rescue 不再默认用这把密钥——目标机
+    是用户指定的待救实例，SSH 走默认密钥查找（与面板一键直连一致）；
+    本函数只保留给仍需守护密钥的调用方。"""
     env_key = (os.environ.get("MBOT_GUARD_SSH_KEY") or "").strip()
     if env_key:
         return env_key
@@ -342,10 +380,11 @@ def _get_connection(host, port, user, key_file, ssh_client_factory, conn):
 
 # ================= SFTP 检查与投递 =================
 
-def check_sftp(host=SFTP_HOST, port=SFTP_PORT, user=SFTP_USER,
+def check_sftp(host, port, user=SFTP_USER,
                remote_dir=SFTP_REMOTE_DIR, ssh_key_file=None,
                ssh_client_factory=None, conn=None):
-    """SFTP 连通 + 列出目录。返回 dict；连不上时 reachable=False，不抛异常。
+    """SFTP 连通 + 列出目录（host/port 是待救实例自己的地址）。
+    返回 dict；连不上时 reachable=False，不抛异常。
 
     conn 给了用 conn（不 close），没给自己建一个并 close。
     """
@@ -376,16 +415,17 @@ def check_sftp(host=SFTP_HOST, port=SFTP_PORT, user=SFTP_USER,
             connection.close()
 
 
-def ensure_files_on_121(local_dir=None, specs=None, downloader=None,
-                        ssh_key_file=None, ssh_client_factory=None,
-                        conn=None, host=SFTP_HOST, port=SFTP_PORT,
-                        user=SFTP_USER, remote_dir=SFTP_REMOTE_DIR):
-    """把启动文件备到 .121 的 /root/sftp-rescue。
+def ensure_files_on_target(local_dir=None, specs=None, downloader=None,
+                           ssh_key_file=None, ssh_client_factory=None,
+                           conn=None, host=None, port=None,
+                           user=SFTP_USER, remote_dir=SFTP_REMOTE_DIR):
+    """把启动文件备到待救实例自己的 remote_dir（默认 /root/sftp-rescue）。
 
-    已存在且 SHA256 一致就跳过不重传；缺失/损坏才传，传完在 .121 上
+    已存在且 SHA256 一致就跳过不重传；缺失/损坏才传，传完在目标机上
     sha256sum 复核，复核不过抛 ValueError。返回
     {"files": [{name, sha256, size, arch, status}],
      "uploaded": [名字], "skipped": [名字]}。
+    host/port 必须给（conn 给了也一样，用于报错文案）。
     """
     specs = list(specs) if specs else list(BOOT_FILES)
     staging = local_dir or tempfile.mkdtemp(prefix="sftp-rescue-")
@@ -413,7 +453,7 @@ def ensure_files_on_121(local_dir=None, specs=None, downloader=None,
                 after_sha = connection.remote_sha256(remote_path)
                 if after_sha != item["sha256"]:
                     raise ValueError(
-                        f"{item['name']} 传完复核失败：.121 上的 SHA256 "
+                        f"{item['name']} 传完复核失败：{host} 上的 SHA256 "
                         f"{after_sha} 与期望 {item['sha256']} 不符")
                 uploaded.append(item["name"])
                 status = "uploaded"
@@ -432,17 +472,17 @@ def ensure_files_on_121(local_dir=None, specs=None, downloader=None,
 
 # ================= 系统层防火墙 =================
 
-def _parse_ufw_status(out):
+def _parse_ufw_status(out, port=FIREWALL_PORT):
     """解析 `ufw status`：返回 (active, port_allowed)。"""
     active = "Status: active" in out
     allowed = False
     for line in out.splitlines():
-        if f"{FIREWALL_PORT}/tcp" in line and "ALLOW" in line.upper():
+        if f"{port}/tcp" in line and "ALLOW" in line.upper():
             allowed = True
     return active, allowed
 
 
-def _check_system_firewall(run):
+def _check_system_firewall(run, port=FIREWALL_PORT):
     """用 run(cmd)->(rc,out,err) 识别系统层防火墙与 SSH 端口是否放行。
 
     识别顺序：UFW → firewalld → nftables → iptables。
@@ -452,58 +492,61 @@ def _check_system_firewall(run):
     """
     rc, out, _err = run("ufw status")
     if rc == 0:
-        active, allowed = _parse_ufw_status(out)
+        active, allowed = _parse_ufw_status(out, port)
         if active:
             return ("ufw", allowed,
-                    f"UFW 已启用，{FIREWALL_PORT}/tcp "
+                    f"UFW 已启用，{port}/tcp "
                     + ("已放行" if allowed else "未放行"))
         # UFW 已装但未启用：它不拦流量，继续看下面几层。
     rc, out, _err = run("firewall-cmd --state")
     if rc == 0 and out.strip() == "running":
         rc2, _out2, _err2 = run(
-            f"firewall-cmd --query-port={FIREWALL_PORT}/tcp")
+            f"firewall-cmd --query-port={port}/tcp")
         allowed = rc2 == 0
         return ("firewalld", allowed,
-                f"firewalld 运行中，{FIREWALL_PORT}/tcp "
+                f"firewalld 运行中，{port}/tcp "
                 + ("已放行" if allowed else "未放行"))
     rc, out, _err = run("nft list ruleset")
     if rc == 0 and out.strip():
-        allowed = str(FIREWALL_PORT) in out and "accept" in out.lower()
+        allowed = str(port) in out and "accept" in out.lower()
         return ("nftables", allowed,
-                f"nftables 有规则，{FIREWALL_PORT}/tcp "
+                f"nftables 有规则，{port}/tcp "
                 + ("已放行" if allowed else "未放行"))
     rc, out, _err = run("iptables -S INPUT")
     if rc == 0 and out.strip():
-        allowed = any(f"--dport {FIREWALL_PORT}" in line and "ACCEPT" in line
+        allowed = any(f"--dport {port}" in line and "ACCEPT" in line
                       for line in out.splitlines())
         return ("iptables", allowed,
-                f"iptables 有规则，{FIREWALL_PORT}/tcp "
+                f"iptables 有规则，{port}/tcp "
                 + ("已放行" if allowed else "未放行"))
     return ("none", True,
             "未检测到系统层防火墙（UFW / firewalld / iptables / "
-            f"nftables 均无生效规则），{FIREWALL_PORT}/tcp 默认放行")
+            f"nftables 均无生效规则），{port}/tcp 默认放行")
 
 
-_FIREWALL_FIX_COMMANDS = {
-    "ufw": f"ufw allow {FIREWALL_PORT}/tcp",
-    # firewalld：--permanent 写配置 + reload 生效。
-    "firewalld": (f"firewall-cmd --permanent --add-port={FIREWALL_PORT}/tcp "
-                  "&& firewall-cmd --reload"),
-    # iptables：只改运行态，重启后失效（调用方在 warning 里说明）。
-    "iptables": (f"iptables -I INPUT -p tcp --dport {FIREWALL_PORT} "
-                 "-j ACCEPT"),
-    # nftables：规则挂在哪张表/哪条链因机器而异，不自动猜，直接报警告。
-}
+def _firewall_fix_command(manager, port=FIREWALL_PORT):
+    """给 manager 补放行 port 的命令；补不了返回 None。"""
+    commands = {
+        "ufw": f"ufw allow {port}/tcp",
+        # firewalld：--permanent 写配置 + reload 生效。
+        "firewalld": (f"firewall-cmd --permanent --add-port={port}/tcp "
+                      "&& firewall-cmd --reload"),
+        # iptables：只改运行态，重启后失效（调用方在 warning 里说明）。
+        "iptables": (f"iptables -I INPUT -p tcp --dport {port} "
+                     "-j ACCEPT"),
+        # nftables：规则挂在哪张表/哪条链因机器而异，不自动猜，直接报警告。
+    }
+    return commands.get(manager)
 
 
-def check_firewall_system(host=SFTP_HOST, port=SFTP_PORT,
+def check_firewall_system(host=None, port=FIREWALL_PORT,
                           ssh_key_file=None, ssh_client_factory=None,
                           conn=None, run=None, allow_fix=True):
-    """在目标机上自动识别系统层防火墙，确认 SSH 端口是否放行。
+    """在待救实例上自动识别系统层防火墙，确认 SSH 端口是否放行。
 
     run 可注入：callable(cmd)->(rc, stdout, stderr)，供单元测试 mock；
     不给则经 SSH 在 host 上执行。缺了就尝试补一条只放行 SSH 端口
-    的规则（只在能确认是 .121 且规则确实缺失时动手，补完复核；
+    的规则（目标机就是待救实例本身，确认缺失就动手，补完复核；
     补不上返回明确警告，不静默跳过）。
     返回 {"manager", "port", "allowed", "fixed", "detail", "warning"}。
     """
@@ -514,47 +557,44 @@ def check_firewall_system(host=SFTP_HOST, port=SFTP_PORT,
     else:
         connection, owned = None, False
     try:
-        manager, allowed, detail = _check_system_firewall(run)
+        manager, allowed, detail = _check_system_firewall(run, port)
         warning = None
         fixed = False
         if manager == "none":
-            warning = (f"未检测到系统层防火墙，{FIREWALL_PORT}/tcp 按默认放行处理；"
-                       "若 .121 另有上层防火墙拦截，请以实际连通测试为准。")
+            warning = (f"未检测到系统层防火墙，{port}/tcp 按默认放行处理；"
+                       "若目标机另有上层防火墙拦截，请以实际连通测试为准。")
         elif not allowed:
-            if host != SFTP_HOST:
-                warning = (f"目标机 {host} 不是已知的 SFTP 主机 "
-                           f"{SFTP_HOST}，系统层防火墙缺 {FIREWALL_PORT}/tcp，"
-                           "未自动补规则，请人工确认后再放行。")
-            elif not allow_fix:
-                warning = (f"系统层防火墙（{manager}）未放行 {FIREWALL_PORT}/tcp，"
+            if not allow_fix:
+                warning = (f"系统层防火墙（{manager}）未放行 {port}/tcp，"
                            "未尝试自动补规则。")
-            elif manager not in _FIREWALL_FIX_COMMANDS:
-                warning = (f"系统层防火墙（{manager}）未放行 {FIREWALL_PORT}/tcp，"
-                           "无法安全自动补规则（规则位置因机器而异），"
-                           f"请人工放行 {FIREWALL_PORT}/tcp。")
             else:
-                fix_cmd = _FIREWALL_FIX_COMMANDS[manager]
-                rc, _out, err = run(fix_cmd)
-                if rc != 0:
-                    warning = (f"尝试补系统层防火墙规则失败（{manager}："
-                               f"{fix_cmd}）：{err.strip() or '未知错误'}，"
-                               f"{FIREWALL_PORT}/tcp 仍未放行，请人工处理。")
+                fix_cmd = _firewall_fix_command(manager, port)
+                if fix_cmd is None:
+                    warning = (f"系统层防火墙（{manager}）未放行 {port}/tcp，"
+                               "无法安全自动补规则（规则位置因机器而异），"
+                               f"请人工放行 {port}/tcp。")
                 else:
-                    _m2, allowed2, detail2 = _check_system_firewall(run)
-                    if allowed2:
-                        allowed = True
-                        fixed = True
-                        detail = detail2 + "（已自动补规则）"
-                        if manager == "iptables":
-                            warning = ("iptables 规则只在运行态生效，重启后"
-                                       "失效；建议改用 UFW / firewalld 做"
-                                       "持久放行。")
+                    rc, _out, err = run(fix_cmd)
+                    if rc != 0:
+                        warning = (f"尝试补系统层防火墙规则失败（{manager}："
+                                   f"{fix_cmd}）：{err.strip() or '未知错误'}，"
+                                   f"{port}/tcp 仍未放行，请人工处理。")
                     else:
-                        warning = (f"已执行补规则命令（{manager}），复核仍"
-                                   f"未见 {FIREWALL_PORT}/tcp 放行，请人工检查。")
+                        _m2, allowed2, detail2 = _check_system_firewall(run, port)
+                        if allowed2:
+                            allowed = True
+                            fixed = True
+                            detail = detail2 + "（已自动补规则）"
+                            if manager == "iptables":
+                                warning = ("iptables 规则只在运行态生效，重启后"
+                                           "失效；建议改用 UFW / firewalld 做"
+                                           "持久放行。")
+                        else:
+                            warning = (f"已执行补规则命令（{manager}），复核仍"
+                                       f"未见 {port}/tcp 放行，请人工检查。")
         return {
             "manager": manager,
-            "port": FIREWALL_PORT,
+            "port": port,
             "allowed": allowed,
             "fixed": fixed,
             "detail": detail,
@@ -567,15 +607,15 @@ def check_firewall_system(host=SFTP_HOST, port=SFTP_PORT,
 
 # ================= OCI 层防火墙 =================
 
-def _missing_ingress_rule():
+def _missing_ingress_rule(port=FIREWALL_PORT):
     """缺失时应补的入方向规则（只开 SSH 端口，安全列表 / NSG 通用形状）。"""
     return {
         "protocol": "6",
         "source": "0.0.0.0/0",
         "source-type": "CIDR_BLOCK",
-        "tcp-options": {"destination-port-range": {"min": FIREWALL_PORT,
-                                                   "max": FIREWALL_PORT}},
-        "description": f"M_Bot SFTP rescue: allow {FIREWALL_PORT}/tcp",
+        "tcp-options": {"destination-port-range": {"min": port,
+                                                   "max": port}},
+        "description": f"M_Bot SFTP rescue: allow {port}/tcp",
     }
 
 
@@ -617,11 +657,12 @@ def _is_permission_error(exc):
 
 
 def check_firewall_oci(cli, compartment_id, instance_id=None,
-                       subnet_id=None, region=None, allow_fix=True):
-    """查 SFTP 主机实例主 VNIC 所在子网的安全列表 / NSG，
+                       subnet_id=None, region=None, allow_fix=True,
+                       port=FIREWALL_PORT):
+    """查待救实例主 VNIC 所在子网的安全列表 / NSG，
     看入方向是否放行 SSH 端口。
 
-    instance_id（.121 实例）或 subnet_id 二选一；都不给返回 skipped
+    instance_id（待救实例）或 subnet_id 二选一；都不给返回 skipped
     （明确说明未检查，不静默成功）。缺了就尝试补（只开 SSH 端口）；
     权限不够时返回明确的缺失规则 + 权限不足警告，不静默跳过、不改其他端口。
     返回 {"checked", "status", "allowed", "security_lists", "nsgs",
@@ -636,9 +677,8 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
             "nsgs": [],
             "fixed": False,
             "missing_rule": None,
-            "warning": ("未指定 SFTP 主机实例或子网，OCI 层防火墙未检查；"
-                        "请在芝加哥账号下重试（.121 在该账号下），或直接"
-                        "传 subnet_id。"),
+            "warning": ("未指定待救实例或子网，OCI 层防火墙未检查；"
+                        "请给 instance_id 或直接传 subnet_id。"),
         }
     try:
         nsg_ids = []
@@ -671,7 +711,7 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
                 "network", "security-list", "get",
                 "--security-list-id", sl_id])) or {}
             rules = sl.get("ingress-security-rules") or []
-            allowed = any(_rule_allows_port(r, FIREWALL_PORT)
+            allowed = any(_rule_allows_port(r, port)
                           for r in rules)
             sl_results.append({
                 "id": sl_id,
@@ -687,7 +727,7 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
                 "--nsg-id", nsg_id])) or []
             allowed = any(
                 (r.get("direction") or "INGRESS") == "INGRESS"
-                and _rule_allows_port(r, FIREWALL_PORT) for r in rules)
+                and _rule_allows_port(r, port) for r in rules)
             nsg_results.append({
                 "id": nsg_id,
                 "allowed": allowed,
@@ -716,7 +756,7 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
                 "warning": None,
             }
 
-        missing_rule = _missing_ingress_rule()
+        missing_rule = _missing_ingress_rule(port)
         if not allow_fix:
             return {
                 "checked": True,
@@ -726,7 +766,7 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
                 "nsgs": nsg_results,
                 "fixed": False,
                 "missing_rule": missing_rule,
-                "warning": (f"OCI 层未放行 {FIREWALL_PORT}/tcp（安全列表 / NSG 缺入方"
+                "warning": (f"OCI 层未放行 {port}/tcp（安全列表 / NSG 缺入方"
                             "向规则），未尝试自动补规则；请手动添加："
                             f"{json.dumps(missing_rule)}"),
             }
@@ -745,7 +785,7 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
                     "network", "security-list", "get",
                     "--security-list-id", target["id"]])) or {}
                 verify_rules = verify.get("ingress-security-rules") or []
-                if any(_rule_allows_port(r, FIREWALL_PORT)
+                if any(_rule_allows_port(r, port)
                        for r in verify_rules):
                     target["allowed"] = True
                     sl_allowed = True
@@ -792,10 +832,10 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
                 "nsgs": nsg_results,
                 "fixed": False,
                 "missing_rule": missing_rule,
-                "warning": (f"OCI 层未放行 {FIREWALL_PORT}/tcp，且当前 OCI 账号权限不"
+                "warning": (f"OCI 层未放行 {port}/tcp，且当前 OCI 账号权限不"
                             "足以补规则（低权 api_user 无权改安全列表 / "
                             "NSG）。请用有网络管理权限的账号手动添加下面"
-                            f"的入方向规则（只开 {FIREWALL_PORT}/tcp）："
+                            f"的入方向规则（只开 {port}/tcp）："
                             f"{json.dumps(missing_rule)}"),
             }
         return {
@@ -806,7 +846,7 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
             "nsgs": nsg_results,
             "fixed": False,
             "missing_rule": missing_rule,
-            "warning": (f"OCI 层未放行 {FIREWALL_PORT}/tcp，尝试自动补规则失败"
+            "warning": (f"OCI 层未放行 {port}/tcp，尝试自动补规则失败"
                         f"（{fix_error or '未知错误'}）；请手动添加："
                         f"{json.dumps(missing_rule)}"),
         }
@@ -818,48 +858,26 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
             "security_lists": [],
             "nsgs": [],
             "fixed": False,
-            "missing_rule": _missing_ingress_rule(),
-            "warning": f"OCI 层防火墙检查失败：{exc}，请人工确认 {FIREWALL_PORT}/tcp 是否放行。",
+            "missing_rule": _missing_ingress_rule(port),
+            "warning": f"OCI 层防火墙检查失败：{exc}，请人工确认 {port}/tcp 是否放行。",
         }
-
-
-def _find_sftp_host_instance(cli, compartment_id, region=None):
-    """在当前账号 / 区域里按公网 IP 找 .121 实例（best-effort）。
-
-    找不到（.121 不在当前账号 / 区域下）或查询失败返回 None，
-    调用方按 skipped 处理，不抛异常。
-    """
-    try:
-        instances = cli.sdk_list_instances(compartment_id) or []
-    except Exception:  # noqa: BLE001 - 查不到就当没找到
-        return None
-    for inst in instances:
-        if (inst.get("lifecycle-state") or "").upper() != "RUNNING":
-            continue
-        try:
-            vnics = cli.sdk_list_vnics(inst.get("id"), compartment_id) or []
-        except Exception:  # noqa: BLE001 - 单台查不到跳过
-            continue
-        for vnic in vnics:
-            if vnic.get("public-ip") == SFTP_HOST:
-                return inst.get("id")
-    return None
 
 
 # ================= 顶层串联 =================
 
 def start_sftp_rescue(cli=None, compartment_id=None, instance_id=None,
-                      subnet_id=None, sftp_host_instance_id=None,
-                      arch=None, ssh_key_file=None, downloader=None,
-                      ssh_client_factory=None, allow_firewall_fix=True,
-                      local_dir=None, region=None):
+                      subnet_id=None, arch=None, ssh_key_file=None,
+                      downloader=None, ssh_client_factory=None,
+                      allow_firewall_fix=True, local_dir=None, region=None,
+                      target_host=None, target_ports=None):
     """一键启动 SFTP 下载启动文件（Web 与 Bot 共用同一份核心逻辑）。
 
-    instance_id：待救实例（只用于按形状识别用哪个文件，不用于防火墙）；
-    sftp_host_instance_id / subnet_id：.121 实例或其子网（用于 OCI 层
-    防火墙检查；都不给时按公网 IP 在当前账号下找 .121，找不到则 OCI 层
-    记 skipped）；arch：直接指定架构（"arm64"/"amd64"，优先于形状识别）；
-    cli 不给时 OCI 层记 skipped。
+    instance_id：待救实例（必填）——启动文件从 GitHub 下到这台实例
+    自己的 /root/sftp-rescue，不再经过任何中转机；arch 直接指定架构
+    （"arm64"/"amd64"，优先于形状识别）；subnet_id：待救实例所在子网
+    （OCI 层防火墙检查用，不给时按 instance_id 查主 VNIC）；cli 不给
+    时 OCI 层记 skipped。target_host / target_ports 是测试注入点：
+    给了就跳过 OCI 查 IP / 端口探测，直接用给定的目标地址。
     返回 {"files": [{name, sha256, size, arch}],
           "transfer": {"uploaded": [...], "skipped": [...]},
           "sftp": {"host", "port", "user", "path", "sftp_url",
@@ -867,13 +885,27 @@ def start_sftp_rescue(cli=None, compartment_id=None, instance_id=None,
           "firewall": {"system": {...}, "oci": {...}, "warnings": [...]}}。
     任何一步失败抛 ValueError（调用方转错误响应）。
     """
+    if not instance_id:
+        raise ValueError("请先选一台待救实例（instance_id 必填）")
+    # 0. 目标机地址：公网 IP 走 OCI 主 VNIC，端口按记录→默认→22 探测。
+    host = target_host
+    if host is None:
+        if cli is None:
+            raise ValueError("查不到待救实例的公网 IP：未传 OCI 客户端")
+        host = resolve_target_host(cli, instance_id,
+                                   compartment_id=compartment_id,
+                                   region=region)
+    if not host:
+        raise ValueError(f"实例 {instance_id} 暂无公网 IP，无法投递启动文件")
+    ports = list(target_ports) if target_ports else         resolve_target_ports(instance_id)
+
     # 1. 选文件：arch 参数优先，其次实例形状，没给就备两个。
     wanted = None
     if arch:
         wanted = arch_file(arch)
         if wanted is None:
             raise ValueError(f"未知架构：{arch}（可选 arm64 / amd64）")
-    elif instance_id and cli is not None:
+    elif cli is not None:
         try:
             instance = cli.sdk_get_instance(instance_id, region=region) or {}
             wanted = arch_file(instance.get("shape"))
@@ -884,27 +916,27 @@ def start_sftp_rescue(cli=None, compartment_id=None, instance_id=None,
                            instance_id)
     specs = [wanted] if wanted else list(BOOT_FILES)
 
-    key_file = (ssh_key_file if ssh_key_file is not None
-                else default_ssh_key_file())
     factory = ssh_client_factory or default_ssh_client_factory
-    connection = factory(SFTP_HOST, SFTP_PORT, SFTP_USER, key_file)
+    connection, connected_port = _connect_target(
+        factory, host, ports, SFTP_USER, ssh_key_file)
     try:
-        # 2+3. 下载并传到 .121（缺失/损坏才传，传完 sha256sum 复核）。
-        ensured = ensure_files_on_121(
+        # 2+3. 下载并传到目标机（缺失/损坏才传，传完 sha256sum 复核）。
+        ensured = ensure_files_on_target(
             local_dir=local_dir, specs=specs, downloader=downloader,
-            conn=connection)
+            conn=connection, host=host, port=connected_port)
         # 4. SFTP 连通 + 列出目录。
-        sftp_info = check_sftp(conn=connection)
+        sftp_info = check_sftp(host, connected_port, conn=connection)
         if not sftp_info.get("reachable"):
             raise ValueError(
                 "SFTP 连通检查失败："
                 + str(sftp_info.get("error") or "未知错误"))
-        # 5. 系统层防火墙。
-        firewall_system = check_firewall_system(conn=connection)
+        # 5. 系统层防火墙（目标机上）。
+        firewall_system = check_firewall_system(
+            host, connected_port, conn=connection)
     finally:
         connection.close()
 
-    # 6. OCI 层防火墙（只读/补规则经 cli；cli 不给或找不到 .121 就 skipped）。
+    # 6. OCI 层防火墙（待救实例所在子网；cli 不给就 skipped）。
     if cli is None:
         firewall_oci = {
             "checked": False,
@@ -917,14 +949,10 @@ def start_sftp_rescue(cli=None, compartment_id=None, instance_id=None,
             "warning": "未传 OCI 客户端，OCI 层防火墙未检查。",
         }
     else:
-        host_instance = sftp_host_instance_id
-        if not host_instance and not subnet_id:
-            host_instance = _find_sftp_host_instance(
-                cli, compartment_id, region=region)
         firewall_oci = check_firewall_oci(
-            cli, compartment_id, instance_id=host_instance,
+            cli, compartment_id, instance_id=instance_id,
             subnet_id=subnet_id, region=region,
-            allow_fix=allow_firewall_fix)
+            allow_fix=allow_firewall_fix, port=connected_port)
 
     warnings = []
     for layer in (firewall_system, firewall_oci):
@@ -938,7 +966,7 @@ def start_sftp_rescue(cli=None, compartment_id=None, instance_id=None,
         "size": f["size"],
         "arch": f["arch"],
     } for f in ensured["files"]]
-    address = sftp_address_text()
+    address = sftp_address_text(host, connected_port)
     return {
         "files": files,
         "transfer": {
@@ -946,8 +974,8 @@ def start_sftp_rescue(cli=None, compartment_id=None, instance_id=None,
             "skipped": ensured["skipped"],
         },
         "sftp": {
-            "host": SFTP_HOST,
-            "port": SFTP_PORT,
+            "host": host,
+            "port": connected_port,
             "user": SFTP_USER,
             "path": SFTP_REMOTE_DIR,
             "sftp_url": address,

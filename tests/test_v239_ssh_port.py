@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from oci.dd_init import DD_SSH_PORT, build_dd_script  # noqa: E402
 from oci.boot_shrink import SHRINK_SSH_PORTS  # noqa: E402
-from oci.sftp_rescue import FIREWALL_PORT, SFTP_PORT  # noqa: E402
+from oci.sftp_rescue import FIREWALL_PORT, TARGET_SSH_PORTS  # noqa: E402
 from tgbot import boot_form as bf  # noqa: E402
 from tgbot import config as bot_config  # noqa: E402
 from tgbot import client_ops  # noqa: E402
@@ -55,43 +55,37 @@ class TestDefaultPortConstant(unittest.TestCase):
         self.assertEqual(INSTANCE_SSH_PORTS,
                          (DD_SSH_PORT, 22))
         self.assertEqual(SHRINK_SSH_PORTS, (DD_SSH_PORT, 22))
-        self.assertEqual(SFTP_PORT, DD_SSH_PORT)
+        self.assertEqual(TARGET_SSH_PORTS, (DD_SSH_PORT, 22))
         self.assertEqual(FIREWALL_PORT, DD_SSH_PORT)
         self.assertEqual(client_ops.SSH_PORT, DD_SSH_PORT)
         self.assertEqual(bot_config.GUARD_SSH_PORT, DD_SSH_PORT)
 
 
-class TestSftpPortEnvOverride(unittest.TestCase):
-    """MBOT_SFTP_PORT：救援 SFTP 目标机的端口可配（救援机不是默认端口时用）。"""
+class TestSftpTargetPorts(unittest.TestCase):
+    """v2.43.12：救援 SFTP 不再读 MBOT_SFTP_PORT，目标机端口按
+    实例记录→默认→22 探测（见 tests.test_v237_sftp_rescue
+    ResolveTargetTest）；这里只锁定常量与旧环境变量已失效。"""
 
-    def _reload_sftp_rescue(self):
+    def test_target_probe_order_constants(self):
         import oci.sftp_rescue as sr
-        importlib.reload(sr)
-        return sr
-
-    def tearDown(self):
-        os.environ.pop("MBOT_SFTP_PORT", None)
-        self._reload_sftp_rescue()
-        super().tearDown()
-
-    def test_default_is_dd_ssh_port(self):
-        import oci.sftp_rescue as sr
-        self.assertEqual(sr.SFTP_PORT, DD_SSH_PORT)
+        self.assertEqual(sr.TARGET_SSH_PORTS, (DD_SSH_PORT, 22))
         self.assertEqual(sr.FIREWALL_PORT, DD_SSH_PORT)
 
-    def test_env_override_custom_port(self):
+    def test_no_sftp_host_port_env(self):
+        """MBOT_SFTP_HOST / MBOT_SFTP_PORT 不再被模块读取：
+        设了也不影响任何常量。"""
+        import oci.sftp_rescue as sr
+        os.environ["MBOT_SFTP_HOST"] = "198.51.100.99"
         os.environ["MBOT_SFTP_PORT"] = "2222"
-        sr = self._reload_sftp_rescue()
-        self.assertEqual(sr.SFTP_PORT, 2222)
-        self.assertEqual(sr.FIREWALL_PORT, 2222)
-
-    def test_env_invalid_falls_back(self):
-        for bad in ("notaport", "0", "65536", "-1", ""):
-            with self.subTest(bad=bad):
-                os.environ["MBOT_SFTP_PORT"] = bad
-                sr = self._reload_sftp_rescue()
-                self.assertEqual(sr.SFTP_PORT, DD_SSH_PORT)
-                self.assertEqual(sr.FIREWALL_PORT, DD_SSH_PORT)
+        try:
+            importlib.reload(sr)
+            self.assertFalse(hasattr(sr, "SFTP_HOST"))
+            self.assertFalse(hasattr(sr, "SFTP_PORT"))
+            self.assertEqual(sr.TARGET_SSH_PORTS, (DD_SSH_PORT, 22))
+        finally:
+            os.environ.pop("MBOT_SFTP_HOST", None)
+            os.environ.pop("MBOT_SFTP_PORT", None)
+            importlib.reload(sr)
 
 
 class TestBuildDdScriptPort(unittest.TestCase):

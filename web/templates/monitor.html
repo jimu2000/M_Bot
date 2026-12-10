@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{# 云监控规则页：流量守护 / 停机保活 / 自动关机 / 停机通知的面板版。
+   数据来自 GET /api/monitor/rules（流量守护与停机保活是 TG 侧配置的
+   投影，自动关机与停机通知是 monitor_rules.json 里的持久化规则）。
+   自动关机默认关闭、须用户勾选“已阅读容量风险警告”才可开启：
+   实例关机后 A1 免费实例的容量可能被 Oracle 回收，再开机要重新抢机。
+   流量守护原有的仅通知 / 阻断断网 / 限速动作保持不变（断网/限速，
+   不断实例、不丢容量）。 #}
+{% block title %}云监控规则 · M_Bot Oracle开源管理面板{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1 data-i18n="monitor.title">云监控规则</h1>
+  <div class="spacer"></div>
+  <button type="button" class="btn" id="btn-refresh-monitor" data-i18n="monitor.refresh">↻ 刷新</button>
+</div>
+
+<p style="color: var(--text-muted); margin-top: -8px;" data-i18n="monitor.intro">
+  流量守护与停机保活复用 Telegram 机器人侧的配置，两边改的互相可见；
+  自动关机与停机通知是本页管理的持久化规则，每 10 分钟检查一次。
+</p>
+
+<div class="card" style="border-color: var(--danger);">
+  <h2 data-i18n="monitor.warning_title">⚠️ 自动关机有丢容量风险</h2>
+  <p id="monitor-warning-text" style="color: var(--text-muted);"></p>
+  <p style="color: var(--text-muted);" data-i18n="monitor.warning_note">
+    触发即关机，无二次确认；关机是优雅停机（STOP），不会删除实例，
+    但停机期间业务会中断。如无必要，建议只用“仅通知 / 阻断断网 /
+    限速”——不断实例、不丢容量。
+  </p>
+</div>
+
+<div id="monitor-loading" class="card" style="text-align: center; color: var(--text-muted);" data-i18n="monitor.loading">
+  加载中…
+</div>
+
+<div id="monitor-error" class="card" hidden>
+  <p id="monitor-error-text" style="color: var(--danger);"></p>
+</div>
+
+<div id="monitor-body" hidden>
+  <div class="card">
+    <h2 data-i18n="monitor.list_title">规则列表</h2>
+    <table class="table" style="width: 100%;">
+      <thead>
+        <tr>
+          <th data-i18n="monitor.col_name">规则</th>
+          <th data-i18n="monitor.col_kind">类型</th>
+          <th data-i18n="monitor.col_target">目标</th>
+          <th data-i18n="monitor.col_threshold">阈值 / 动作</th>
+          <th data-i18n="monitor.col_status">状态</th>
+          <th data-i18n="monitor.col_ops">操作</th>
+        </tr>
+      </thead>
+      <tbody id="monitor-rules-body"></tbody>
+    </table>
+    <p id="monitor-empty" style="color: var(--text-muted);" hidden data-i18n="monitor.empty">暂无规则。</p>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="monitor.create_title">新增规则</h2>
+    <div class="form-group">
+      <label for="monitor-kind" data-i18n="monitor.kind_label">类型</label>
+      <select id="monitor-kind" style="width: 100%;">
+        <option value="auto_stop" data-i18n="monitor.kind_auto_stop">流量超限自动关机</option>
+        <option value="stop_notify" data-i18n="monitor.kind_stop_notify">停机通知</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="monitor-name" data-i18n="monitor.name_label">名称（可选，留空自动生成）</label>
+      <input type="text" id="monitor-name" autocomplete="off" spellcheck="false" style="width: 100%;">
+    </div>
+    <div class="form-group">
+      <label for="monitor-instance" data-i18n="monitor.instance_label">实例 OCID（可选，留空 = 全部实例）</label>
+      <input type="text" id="monitor-instance" placeholder="ocid1.instance.oc1…" autocomplete="off" spellcheck="false" style="width: 100%;">
+    </div>
+    <div class="form-group" id="monitor-threshold-group">
+      <label for="monitor-threshold" data-i18n="monitor.threshold_label">流量阈值（GB，本月出站流量超过即关机）</label>
+      <input type="number" id="monitor-threshold" min="1" step="1" value="200" style="width: 100%;">
+    </div>
+    <div class="form-group">
+      <label>
+        <input type="checkbox" id="monitor-enabled">
+        <span data-i18n="monitor.enabled_label">立即启用</span>
+      </label>
+    </div>
+    <div class="form-group" id="monitor-ack-group" hidden>
+      <label>
+        <input type="checkbox" id="monitor-ack">
+        <span data-i18n="monitor.ack_label">我已阅读上方容量风险警告，确认开启自动关机</span>
+      </label>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <button type="button" class="btn btn-primary" id="btn-create-monitor" data-i18n="monitor.create">新增规则</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/monitor.js?v={{ app_version }}"></script>
+{% endblock %}

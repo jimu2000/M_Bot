@@ -26,13 +26,29 @@ from tgbot.keyboards import ORACLE_MENU_ITEMS
 import tgbot.i18n as bot_i18n
 
 
-def _usage_cli(items, regions=None):
-    """fake OCI client：usage-summary 返回 items，区域订阅返回 regions。"""
+def _usage_cli(items, regions=None, daily_items=None, invoice_items=None,
+               invoice_fail=False):
+    """fake OCI client：usage-summary 返回 items，区域订阅返回 regions。
+
+    按粒度区分：MONTHLY 返回月度 items；DAILY 返回带
+    time-usage-started 的每日 items，不传 daily_items 时 DAILY
+    返回 []（旧测试继续过，每日明细全 0）。
+    发票列表（usage-api invoice list）返回 invoice_items，不传时
+    返回 []；invoice_fail=True 时发票调用抛错（模拟命令不存在）。
+    """
     cli = MagicMock()
 
     def _run(args):
         if args[:2] == ["usage-api", "usage-summary"]:
+            if "DAILY" in args:
+                return {"data": {"items": daily_items
+                                 if daily_items is not None else []}}
             return {"data": {"items": items}}
+        if args[:3] == ["usage-api", "invoice", "list"]:
+            if invoice_fail:
+                raise RuntimeError("No such command 'invoice'")
+            return {"data": {"items": invoice_items
+                             if invoice_items is not None else []}}
         if args[:2] == ["iam", "region-subscription"]:
             return {"data": [{"region-name": r, "status": "READY"}
                              for r in (regions or [])]}
@@ -101,6 +117,98 @@ class TestCollectMonthlyCosts(unittest.TestCase):
         self.assertIn("boom", results[1]["error"])
         self.assertAlmostEqual(results[2]["mtd_cost"], 0.2)
         self.assertEqual(results[1]["label"], "圣何塞")
+
+    def test_collect_returns_daily_breakdown(self):
+        cli = _usage_cli(
+            [{"computed-amount": 0.75, "currency": "SGD"}],
+            regions=["ap-singapore-1"],
+            daily_items=[
+                {"computed-amount": 0.25,
+                 "time-usage-started": "2026-12-02T00:00:00Z"},
+                {"computed-amount": 0.5,
+                 "time-usage-started": "2026-12-05T00:00:00Z"},
+            ])
+        results = bill.collect_monthly_costs(
+            profiles=["P1"], labels={"P1": "新加坡"},
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc),
+            client_factory=lambda p: (cli, "tenancy"))
+        entry = results[0]
+        self.assertAlmostEqual(entry["mtd_cost"], 0.75)
+        self.assertEqual(entry["daily"], [
+            {"date": "2026-12-01", "amount": 0.0},
+            {"date": "2026-12-02", "amount": 0.25},
+            {"date": "2026-12-03", "amount": 0.0},
+            {"date": "2026-12-04", "amount": 0.0},
+            {"date": "2026-12-05", "amount": 0.5},
+            {"date": "2026-12-06", "amount": 0.0},
+        ])
+
+    def test_daily_failure_does_not_break_monthly_total(self):
+        cli = _usage_cli([{"computed-amount": 0.75, "currency": "SGD"}])
+        with patch.object(bill, "fetch_daily_costs",
+                          side_effect=RuntimeError("daily API boom")):
+            results = bill.collect_monthly_costs(
+                profiles=["P1"], labels={"P1": "新加坡"},
+                now=datetime(2026, 12, 6, tzinfo=timezone.utc),
+                client_factory=lambda p: (cli, "tenancy"))
+        entry = results[0]
+        self.assertAlmostEqual(entry["mtd_cost"], 0.75)
+        self.assertEqual(entry["daily"], [])
+        self.assertNotIn("error", entry)
+
+    def test_historical_month_daily_fills_to_month_end(self):
+        cli = _usage_cli(
+            [{"computed-amount": 1.0, "currency": "SGD"}],
+            daily_items=[
+                {"computed-amount": 0.4,
+                 "time-usage-started": "2026-11-30T00:00:00Z"},
+            ])
+        results = bill.collect_monthly_costs(
+            profiles=["P1"], labels={"P1": "新加坡"},
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc),
+            client_factory=lambda p: (cli, "tenancy"),
+            month="2026-11")
+        entry = results[0]
+        self.assertEqual(entry["month"], "2026-11")
+        self.assertAlmostEqual(entry["mtd_cost"], 1.0)
+        self.assertEqual(len(entry["daily"]), 30)
+        self.assertEqual(entry["daily"][0]["date"], "2026-11-01")
+        self.assertEqual(entry["daily"][-1]["date"], "2026-11-30")
+        self.assertAlmostEqual(entry["daily"][-1]["amount"], 0.4)
+
+    def test_collect_returns_invoices_and_unpaid_flag(self):
+        cli = _usage_cli(
+            [{"computed-amount": 0.75, "currency": "SGD"}],
+            invoice_items=[
+                {"invoice-number": "INV-101",
+                 "time-invoice": "2026-12-05T00:00:00Z",
+                 "total-amount": 0.5, "currency": "SGD",
+                 "status": "OPEN", "balance": 0.5},
+            ])
+        results = bill.collect_monthly_costs(
+            profiles=["P1"], labels={"P1": "新加坡"},
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc),
+            client_factory=lambda p: (cli, "tenancy"))
+        entry = results[0]
+        self.assertTrue(entry["invoices_available"])
+        self.assertTrue(entry["has_unpaid"])
+        self.assertEqual(len(entry["invoices"]), 1)
+        self.assertEqual(entry["invoices"][0]["invoice_number"], "INV-101")
+        self.assertTrue(entry["invoices"][0]["unpaid"])
+
+    def test_invoice_failure_does_not_break_monthly_total(self):
+        cli = _usage_cli([{"computed-amount": 0.75, "currency": "SGD"}],
+                         invoice_fail=True)
+        results = bill.collect_monthly_costs(
+            profiles=["P1"], labels={"P1": "新加坡"},
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc),
+            client_factory=lambda p: (cli, "tenancy"))
+        entry = results[0]
+        self.assertAlmostEqual(entry["mtd_cost"], 0.75)
+        self.assertEqual(entry["invoices"], [])
+        self.assertFalse(entry["has_unpaid"])
+        self.assertFalse(entry["invoices_available"])
+        self.assertNotIn("error", entry)
 
 
 class TestFmtMonthlyCosts(unittest.TestCase):
@@ -195,17 +303,26 @@ class TestMonthlyCostWebApi(unittest.TestCase):
         fake = [
             {"profile": "A", "label": "新加坡", "month": "2026-12",
              "mtd_cost": 0.0, "currency": "SGD", "budget": 1.0,
-             "over_budget": False, "regions": ["ap-singapore-1"]},
+             "over_budget": False, "regions": ["ap-singapore-1"],
+             "daily": [{"date": "2026-12-01", "amount": 0.0},
+                       {"date": "2026-12-02", "amount": 0.25}],
+             "invoices": [], "has_unpaid": False,
+             "invoices_available": False},
             {"profile": "B", "label": "圣何塞", "month": "2026-12",
              "mtd_cost": 0.5, "currency": "SGD", "budget": 1.0,
-             "over_budget": False, "regions": ["us-sanjose-1"]},
+             "over_budget": False, "regions": ["us-sanjose-1"],
+             "daily": [],
+             "invoices": [{"invoice_number": "INV-101", "date": "2026-12-05",
+                          "total_amount": 0.5, "currency": "SGD",
+                          "status": "OPEN", "balance": 0.5, "unpaid": True}],
+             "has_unpaid": True, "invoices_available": True},
             {"profile": "C", "label": "芝加哥", "error": "boom"},
         ]
         with patch("web.routes.monthly_cost.collect_monthly_costs",
                    return_value=fake), \
              patch("web.routes.monthly_cost.get_region_counts",
                    return_value={}):
-            r = self.client.get("/api/monthly-cost")
+            r = self.client.get("/api/monthly-cost?month=2026-12")
         self.assertEqual(r.status_code, 200)
         body = r.json()
         self.assertTrue(body["ok"])
@@ -215,6 +332,36 @@ class TestMonthlyCostWebApi(unittest.TestCase):
         self.assertEqual(body["accounts"][0]["mtd_cost"], 0.0)
         self.assertEqual(body["accounts"][2]["error"], "boom")
         self.assertEqual(body["totals"], {"SGD": 0.5})
+        self.assertEqual(body["accounts"][0]["daily"], [
+            {"date": "2026-12-01", "amount": 0.0},
+            {"date": "2026-12-02", "amount": 0.25}])
+        self.assertEqual(body["accounts"][1]["daily"], [])
+        self.assertEqual(body["accounts"][0]["invoices"], [])
+        self.assertFalse(body["accounts"][0]["invoices_available"])
+        self.assertTrue(body["accounts"][1]["has_unpaid"])
+        self.assertEqual(
+            body["accounts"][1]["invoices"][0]["invoice_number"], "INV-101")
+
+    def test_month_param_passed_through(self):
+        fake = [{"profile": "A", "label": "新加坡", "month": "2026-11",
+                 "mtd_cost": 1.0, "currency": "SGD", "budget": 1.0,
+                 "over_budget": False, "regions": [], "daily": [],
+                 "invoices": [], "has_unpaid": False,
+                 "invoices_available": True}]
+        with patch("web.routes.monthly_cost.collect_monthly_costs",
+                   return_value=fake) as mock_collect, \
+             patch("web.routes.monthly_cost.get_region_counts",
+                   return_value={}):
+            r = self.client.get("/api/monthly-cost?month=2026-11")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["month"], "2026-11")
+        self.assertEqual(mock_collect.call_args[1].get("month"), "2026-11")
+
+    def test_month_param_invalid(self):
+        for bad in ("2026-13", "2026-00", "abc", "2026-1", "2026/11"):
+            r = self.client.get(f"/api/monthly-cost?month={bad}")
+            self.assertEqual(r.status_code, 400, bad)
+            self.assertFalse(r.json()["ok"])
 
     def test_monthly_cost_requires_login(self):
         r = self.anon.get("/api/monthly-cost")

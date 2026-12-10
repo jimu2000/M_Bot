@@ -15,15 +15,138 @@
     return n.toFixed(2) + " " + (currency || "SGD");
   }
 
+  // Bar-chart height (px) for the tallest bar; bars scale linearly with
+  // the day's cost over the month's max single-day cost. A non-zero bar
+  // is at least 6px so it stays visible; a zero-cost bar is 0px. The
+  // tallest-to-smallest visible ratio is therefore at most 120:6 = 20:1,
+  // so one huge bar never squeezes the rest invisible. The y-axis ticks
+  // and the amount labels on top of the bars always show the real values.
+  // 柱状图高度：最高柱 120px，柱高 = 当天费用 / 本月最大单日费用 × 120px，
+  // 线性；费用 > 0 的柱最少 6px（再小也看得见），费用 = 0 的柱高 0；
+  // 最高与最小可见柱的视觉比最多 20:1，不会出现一根巨柱、其余全看不见。
+  // 纵轴刻度与柱顶金额标签都写真实值，不因限高改数字。
+  var DAILY_CHART_MAX_PX = 120;
+  var DAILY_CHART_MIN_PX = 6;
+
+  // Render the per-day cost bar chart for one account card: one vertical
+  // bar per day from the 1st to today (date as MM-DD under each bar, the
+  // month is in the page header); the exact amount sits on top of each
+  // bar (a zero-cost bar is 0px tall and only labelled 0.00); a y-axis
+  // on the left shows 0, half of max and max (only 0 when everything is
+  // zero, with just the baseline drawn). Pure HTML/CSS divs, no chart
+  // library. No chart at all when daily is empty.
+  // 单账号卡片的每日明细柱状图：1 号到今天每天一根竖柱（柱下是 MM-DD，
+  // 月份在页头已有）；柱顶标当天精确金额（0 元柱高 0、只标 0.00）；
+  // 左侧纵轴标 0、最大值一半、最大值（全是 0 时只标 0、只画基线）。
+  // 纯 HTML/CSS div 实现，不引图表库；daily 为空时不渲染。
+  function renderDailyChart(acct) {
+    var daily = acct.daily || [];
+    if (!daily.length) { return ""; }
+    var max = 0;
+    daily.forEach(function (d) {
+      var a = Number(d.amount) || 0;
+      if (a > max) { max = a; }
+    });
+    var yLabels;
+    var yClass = "monthly-cost-yaxis-scale";
+    if (max > 0) {
+      yLabels = "<span>" + MBot.escapeHtml(max.toFixed(2)) + "</span>" +
+        "<span>" + MBot.escapeHtml((max / 2).toFixed(2)) + "</span>" +
+        "<span>0.00</span>";
+    } else {
+      yLabels = "<span>0.00</span>";
+      yClass += " monthly-cost-yaxis-zero";
+    }
+    var cols = daily.map(function (d) {
+      var mmdd = (d.date || "").slice(5);
+      var amt = Number(d.amount) || 0;
+      var h = 0;
+      if (amt > 0 && max > 0) {
+        h = Math.max(DAILY_CHART_MIN_PX,
+                     Math.round(amt / max * DAILY_CHART_MAX_PX));
+      }
+      return "<div class=\"monthly-cost-bar-col\">" +
+        "<div class=\"monthly-cost-bar-value\">" +
+        MBot.escapeHtml(amt.toFixed(2)) + "</div>" +
+        "<div class=\"monthly-cost-bar-area\">" +
+        "<div class=\"monthly-cost-bar\" style=\"height: " + h + "px;\"></div>" +
+        "</div>" +
+        "<div class=\"monthly-cost-bar-date\">" + MBot.escapeHtml(mmdd) + "</div>" +
+        "</div>";
+    }).join("");
+    return "<h3 class=\"monthly-cost-daily-title\">" +
+      MBot.escapeHtml(t("monthly_cost.daily_title")) + "</h3>" +
+      "<div class=\"monthly-cost-chart\">" +
+      "<div class=\"monthly-cost-yaxis\">" +
+      "<div class=\"monthly-cost-yaxis-top\"></div>" +
+      "<div class=\"" + yClass + "\">" + yLabels + "</div>" +
+      "<div class=\"monthly-cost-yaxis-bottom\"></div>" +
+      "</div>" +
+      "<div class=\"monthly-cost-bars-scroll\"><div class=\"monthly-cost-bars\">" +
+      cols +
+      "</div></div>" +
+      "</div>";
+  }
+
+  // Render the invoices section for one account card: date, number,
+  // amount, status; unpaid rows are red with a warning mark. When the
+  // invoice API is unavailable, show a muted hint instead of an error;
+  // when there are no invoices, show "no invoices". Read-only display.
+  // 单账号卡片的发票区：日期、编号、金额、状态；未缴的行标红加 ⚠️；
+  // 发票接口不可用时显示 muted 提示、不报错；无发票显示“暂无发票记录”。
+  // 只读展示，不触发缴费。
+  function renderInvoices(acct) {
+    var title = "<h3 class=\"monthly-cost-daily-title\">" +
+      MBot.escapeHtml(t("monthly_cost.invoice_title")) + "</h3>";
+    if (acct.invoices_available === false) {
+      return title + "<p class=\"monthly-cost-meta\">" +
+        MBot.escapeHtml(t("monthly_cost.invoice_unavailable")) + "</p>";
+    }
+    var invs = acct.invoices || [];
+    if (!invs.length) {
+      return title + "<p class=\"monthly-cost-meta\">" +
+        MBot.escapeHtml(t("monthly_cost.invoice_none")) + "</p>";
+    }
+    var rows = invs.map(function (inv) {
+      var unpaid = !!inv.unpaid;
+      var cls = unpaid ? " class=\"monthly-cost-invoice-unpaid\"" : "";
+      var statusText = unpaid ? "⚠️ " + t("monthly_cost.invoice_unpaid")
+                             : MBot.escapeHtml(inv.status || "—");
+      return "<tr" + cls + "><td>" + MBot.escapeHtml(inv.date || "") + "</td><td>" +
+        MBot.escapeHtml(inv.invoice_number || "") + "</td><td>" +
+        MBot.escapeHtml(fmtMoney(inv.total_amount, inv.currency)) + "</td><td>" +
+        statusText + "</td></tr>";
+    }).join("");
+    return title +
+      "<table class=\"monthly-cost-invoices\"><tbody>" + rows + "</tbody></table>";
+  }
+
+  // Current month (UTC) as YYYY-MM, the default for the month picker.
+  // 当月（UTC，YYYY-MM），月份选择器的默认值。
+  function currentMonth() {
+    var d = new Date();
+    return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
+  }
+
+  // Month selected in the picker (default: current month).
+  // 选择器里选的月份（默认当月）。
+  function selectedMonth() {
+    var input = document.getElementById("monthly-cost-month-input");
+    return (input && input.value) || currentMonth();
+  }
+
   // Load month-to-date costs for all accounts (through the frontend cache; force=true skips the cache and re-fetches). 加载全部账号本月消费（走前端缓存；force=true 时跳过缓存重新拉取）。
   function loadMonthlyCost(force) {
+    var month = selectedMonth();
     document.getElementById("monthly-cost-loading").hidden = false;
     document.getElementById("monthly-cost-error").hidden = true;
     document.getElementById("monthly-cost-cards").hidden = true;
-    MBot.cachedApi("monthly-cost", "/api/monthly-cost", !!force).then(function (res) {
-      var month = res.month || "";
+    MBot.cachedApi("monthly-cost:" + month, "/api/monthly-cost?month=" + month, !!force).then(function (res) {
+      var resMonth = res.month || month;
       document.getElementById("monthly-cost-month").textContent =
-        month ? "(" + month + ")" : "";
+        resMonth ? "(" + resMonth + ")" : "";
+      var monthInput = document.getElementById("monthly-cost-month-input");
+      if (monthInput && res.month) { monthInput.value = res.month; }
       var totals = res.totals || {};
       var totalText = Object.keys(totals).map(function (cur) {
         return fmtMoney(totals[cur], cur);
@@ -54,6 +177,8 @@
             fmtMoney(acct.budget, acct.currency)) + "</p>" +
           "<p class=\"monthly-cost-meta\">" +
           MBot.escapeHtml(t("monthly_cost.regions") + ": " + regions) + "</p>" +
+          renderDailyChart(acct) +
+          renderInvoices(acct) +
           "</div>";
       }).join("");
       document.getElementById("monthly-cost-loading").hidden = true;
@@ -69,6 +194,15 @@
   document.getElementById("btn-refresh-monthly-cost").addEventListener("click", function () {
     loadMonthlyCost(true);
   });
+
+  document.getElementById("monthly-cost-month-input").addEventListener("change", function () {
+    loadMonthlyCost(false);
+  });
+
+  (function initMonthPicker() {
+    var input = document.getElementById("monthly-cost-month-input");
+    if (input && !input.value) { input.value = currentMonth(); }
+  })();
 
   loadMonthlyCost(false);
 })();

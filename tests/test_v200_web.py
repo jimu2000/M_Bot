@@ -612,11 +612,11 @@ class TestVersion200(unittest.TestCase):
     """A4：版本号 2.10。"""
 
     def test_version_file(self):
-        self.assertEqual(read("VERSION").strip(), "2.43.11")
+        self.assertEqual(read("VERSION").strip(), "2.43.13")
 
     def test_readme_top_version(self):
         readme = read("README.md")
-        self.assertIn("**当前版本：v2.43.11**", readme)
+        self.assertIn("**当前版本：v2.43.13**", readme)
 
     def test_static_assets_carry_version_query(self):
         """静态资源链接带 ?v= 版本号（发版后浏览器拉新 CSS，不再用缓存的旧样式把顶栏滚走）。"""
@@ -745,14 +745,23 @@ class TestResponsiveBreakpoints2360(unittest.TestCase):
         self.assertNotIn("#logout-btn { display: none", self.css)
 
     def test_grids_use_auto_fit(self):
-        """实例/创建/预设/主机四组网格全用 auto-fit + minmax，列数随宽度自动增减。"""
-        for selector in (".instance-grid", ".create-grid",
+        """创建/预设/主机三组网格用 auto-fit + minmax，列数随宽度自动增减；
+        实例网格例外用 auto-fill（2026-12-10：单台时 auto-fit 会让卡片拉满整行，
+        auto-fill 让单卡只占一轨、和多台时一样宽）。"""
+        for selector in (".create-grid",
                          ".preset-grid", ".host-grid"):
             m = re.search(re.escape(selector) + r" \{(.*?)\}", self.css, re.S)
             self.assertIsNotNone(m, f"base.css 应有 {selector} 规则")
             self.assertIn("auto-fit", m.group(1), f"{selector} 应使用 auto-fit")
             self.assertIn("minmax(", m.group(1), f"{selector} 应使用 minmax")
-        self.assertNotIn("auto-fill", self.css, "网格不应再用 auto-fill")
+        m = re.search(r"\.instance-grid \{(.*?)\}", self.css, re.S)
+        self.assertIsNotNone(m, "base.css 应有 .instance-grid 规则")
+        self.assertIn("auto-fill", m.group(1), ".instance-grid 应使用 auto-fill")
+        self.assertIn("minmax(", m.group(1), ".instance-grid 应使用 minmax")
+        # auto-fill 只允许出现在 .instance-grid 的 repeat() 里（单卡不定宽），
+        # 其余网格不用（上面那行注释里提到的 auto-fill 不算）。
+        self.assertEqual(self.css.count("repeat(auto-fill"), 1,
+                         "repeat(auto-fill) 只应出现在 .instance-grid 一处")
 
     def test_fluid_type_and_spacing(self):
         """字号/间距用 clamp() 流式缩放。"""

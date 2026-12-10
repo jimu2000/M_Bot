@@ -37,6 +37,7 @@ def build_test_app():
         "/volumes": ("volumes.html", "volumes"),
         "/create": ("create.html", "create"),
         "/tasks": ("tasks.html", "tasks"),
+        "/sftp": ("sftp.html", "sftp"),
     }
 
     for path, (template_name, current_page) in PAGES.items():
@@ -59,7 +60,7 @@ class TestWebPages(unittest.TestCase):
         cls.client = TestClient(build_test_app())
         os.makedirs(DUMP_DIR, exist_ok=True)
         cls.pages = {}
-        for path in ("/login", "/overview", "/instances", "/volumes", "/create", "/tasks"):
+        for path in ("/login", "/overview", "/instances", "/volumes", "/create", "/tasks", "/sftp"):
             resp = cls.client.get(path)
             cls.pages[path] = resp
             name = path.strip("/") + ".html"
@@ -73,7 +74,7 @@ class TestWebPages(unittest.TestCase):
             self.assertIn(needle, resp.text, f"{path} 应包含 {needle!r}")
 
     def test_all_pages_return_200(self):
-        """6 个页面全部返回 200。"""
+        """7 个页面全部返回 200。"""
         for path, resp in self.pages.items():
             self.assertEqual(resp.status_code, 200, f"{path} 应返回 200，实际 {resp.status_code}")
 
@@ -113,7 +114,7 @@ class TestWebPages(unittest.TestCase):
 
     def test_base_layout_elements(self):
         """继承 base 的页面：顶栏、资源栏、侧边栏、主题与退出按钮。"""
-        for path in ("/overview", "/instances", "/volumes", "/create", "/tasks"):
+        for path in ("/overview", "/instances", "/volumes", "/create", "/tasks", "/sftp"):
             self._assert_page_ok(path, [
                 "M_Bot",
                 "Oracle管理面板",
@@ -141,6 +142,7 @@ class TestWebPages(unittest.TestCase):
             "/volumes": 'data-page="volumes" class="active"',
             "/create": 'data-page="create" class="active"',
             "/tasks": 'data-page="tasks" class="active"',
+            "/sftp": 'data-page="sftp" class="active"',
         }
         for path, needle in checks.items():
             self.assertIn(needle, self.pages[path].text, f"{path} 侧边栏应高亮当前页面")
@@ -241,6 +243,32 @@ class TestWebPages(unittest.TestCase):
             "/static/js/tasks.js",
         ])
 
+    def test_sftp_page(self):
+        """文件管理页：会话选择、新建连接表单、面包屑、目录列表、上传、
+        编辑弹窗、输入弹窗、页面脚本与样式；侧边栏有文件管理入口。"""
+        self._assert_page_ok("/sftp", [
+            'id="sftp-session-select"',
+            'id="sftp-connect"',
+            'id="sftp-instance-select"',
+            'id="sftp-host-select"',
+            'id="btn-connect-instance"',
+            'id="btn-connect-manual"',
+            'id="sftp-breadcrumb"',
+            'id="sftp-list"',
+            'id="sftp-file-input"',
+            'id="sftp-upload-progress"',
+            'id="sftp-editor-modal"',
+            'id="sftp-prompt-modal"',
+            'href="/sftp"',
+            'data-page="sftp"',
+            "文件管理",
+            "/static/js/sftp.js",
+            "/static/css/sftp.css",
+        ])
+        # No native confirm()/prompt() on the new page: deletes use the in-page confirm dialog. 新页面不用原生 confirm()/prompt()：删除走页面内两步确认。
+        self.assertNotIn("window.confirm", self.pages["/sftp"].text)
+        self.assertNotIn("window.prompt", self.pages["/sftp"].text)
+
     def test_static_files_served(self):
         """静态 CSS/JS 全部可正常访问（200）。"""
         for asset in (
@@ -254,6 +282,8 @@ class TestWebPages(unittest.TestCase):
             "/static/js/create.js",
             "/static/js/volumes.js",
             "/static/js/tasks.js",
+            "/static/js/sftp.js",
+            "/static/css/sftp.css",
         ):
             resp = self.client.get(asset)
             self.assertEqual(resp.status_code, 200, f"{asset} 应返回 200，实际 {resp.status_code}")

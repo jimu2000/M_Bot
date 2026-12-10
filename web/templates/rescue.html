@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{# Rescue: pre-checks / safe restore / diskless rescue / orphan volumes / Netboot guide / console connections. 救机：前置检查 / 安全恢复 / 无盘救机 / 孤儿盘 / Netboot 向导 / 控制台连接。 #}
+{# Rescue: pre-checks / safe restore / diskless rescue / orphan volumes / semi-auto console rescue / Netboot guide / console connections. 救机：前置检查 / 安全恢复 / 无盘救机 / 孤儿盘 / 半自动控制台救砖 / Netboot 向导 / 控制台连接。 #}
 {% block title %}救机 · M_Bot Oracle开源管理面板{% endblock %}
 
 {% block content %}
@@ -76,11 +76,31 @@
 </div>
 
 <div class="card" style="margin-top: 16px;">
+  <h2 style="font-size: 16px; margin: 0 0 12px;" data-i18n="rescue.auto_title">半自动救砖（串行控制台）</h2>
+  <p style="color: var(--text-muted);" data-i18n="rescue.auto_note">自动重启 → 拦截 UEFI → 进 EFI Shell 配网 → 下载 netboot.xyz → 改 GRUB 进单用户模式。重启与改启动参数前会停下来等你确认；随时可以停止。只想手动操作时用下方 Netboot 救机向导。</p>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <select id="auto-rescue-instance" style="width: auto;" aria-label="选择实例" data-i18n-aria="rescue.select_instance_aria"></select>
+    <button type="button" class="btn" id="btn-auto-rescue-start" data-i18n="rescue.auto_start">开始半自动救砖</button>
+    <button type="button" class="btn" id="btn-auto-rescue-open-console" data-i18n="rescue.auto_open_console">打开控制台终端</button>
+  </div>
+  <ol id="auto-rescue-steps" style="margin: 12px 0 0; padding-left: 20px;"></ol>
+  <div id="auto-rescue-actions" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;" hidden>
+    <button type="button" class="btn" id="btn-auto-rescue-confirm" data-i18n="rescue.auto_confirm">确认继续</button>
+    <button type="button" class="btn" id="btn-auto-rescue-manual-done" data-i18n="rescue.auto_manual_done">已完成，继续</button>
+    <button type="button" class="btn" id="btn-auto-rescue-terminal" data-i18n="rescue.auto_terminal">打开控制台终端</button>
+    <button type="button" class="btn btn-danger" id="btn-auto-rescue-stop" data-i18n="rescue.auto_stop">停止</button>
+  </div>
+  <div id="auto-rescue-status" style="margin-top: 12px; color: var(--text-muted);"></div>
+  <div id="auto-rescue-log" style="margin-top: 8px; white-space: pre-wrap;"></div>
+</div>
+
+<div class="card" style="margin-top: 16px;">
   <h2 style="font-size: 16px; margin: 0 0 12px;" data-i18n="rescue.netboot_title">Netboot 救机向导（盘在、系统砖了）</h2>
   <div style="display: flex; gap: 8px; flex-wrap: wrap;">
     <select id="netboot-instance" style="width: auto;" aria-label="选择实例" data-i18n-aria="rescue.select_instance_aria"></select>
     <button type="button" class="btn" id="btn-netboot" data-i18n="rescue.view_guide">查看向导</button>
     <button type="button" class="btn" id="btn-netboot-console" data-i18n="rescue.create_console">创建控制台连接</button>
+    <button type="button" class="btn" id="btn-netboot-open-console" data-i18n="rescue.auto_open_console">打开控制台终端</button>
     <button type="button" class="btn" id="btn-sftp-start" data-i18n="rescue.sftp_start">一键启动 SFTP 下载启动文件</button>
   </div>
   <div id="netboot-result" style="margin-top: 12px; white-space: pre-wrap;"></div>

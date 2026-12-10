@@ -473,38 +473,53 @@ class TestMonitorRules(Phase5eShapesTestCase):
         super().setUp()
         self._login()
 
+    @patch("web.routes.monitor.load_monitor_rules",
+           return_value={"rules": []})
     @patch("web.routes.monitor.load_keepalive", return_value={})
     @patch("web.routes.monitor.load_traffic_guard",
            return_value={"enabled": False})
-    def test_all_off(self, mock_guard, mock_keep):
+    def test_all_off(self, mock_rules, mock_guard, mock_keep):
         r = self.client.get("/api/monitor/rules")
         self.assertEqual(r.status_code, 200)
         body = r.json()
         self.assertFalse(body["monitorEnabled"])
         self.assertFalse(body["autoOpenEnabled"])
-        self.assertEqual(body["rules"], [])
+        # v2.43.13：rules 不再是空 stub，流量守护投影始终在列（关闭状态）。
+        by_id = {rule["id"]: rule for rule in body["rules"]}
+        self.assertIn("traffic_guard", by_id)
+        self.assertFalse(by_id["traffic_guard"]["enabled"])
+        self.assertEqual(by_id["traffic_guard"]["kind"], "traffic_guard")
+        self.assertIn("autoStopWarning", body)
 
+    @patch("web.routes.monitor.load_monitor_rules",
+           return_value={"rules": []})
     @patch("web.routes.monitor.load_keepalive",
            return_value={FAKE_INSTANCE: True})
     @patch("web.routes.monitor.load_traffic_guard",
            return_value={"enabled": False})
-    def test_keepalive_on(self, mock_guard, mock_keep):
+    def test_keepalive_on(self, mock_rules, mock_guard, mock_keep):
         """任一实例开停机保活 -> monitorEnabled 与 autoOpenEnabled 都为真。"""
         r = self.client.get("/api/monitor/rules")
         body = r.json()
         self.assertTrue(body["monitorEnabled"])
         self.assertTrue(body["autoOpenEnabled"])
-        self.assertEqual(body["rules"], [])
+        by_id = {rule["id"]: rule for rule in body["rules"]}
+        self.assertIn(f"keepalive:{FAKE_INSTANCE}", by_id)
+        self.assertTrue(by_id[f"keepalive:{FAKE_INSTANCE}"]["enabled"])
 
+    @patch("web.routes.monitor.load_monitor_rules",
+           return_value={"rules": []})
     @patch("web.routes.monitor.load_keepalive", return_value={})
     @patch("web.routes.monitor.load_traffic_guard",
            return_value={"enabled": True})
-    def test_traffic_guard_on(self, mock_guard, mock_keep):
+    def test_traffic_guard_on(self, mock_rules, mock_guard, mock_keep):
         """流量守护开 -> monitorEnabled 真，autoOpenEnabled 假。"""
         r = self.client.get("/api/monitor/rules")
         body = r.json()
         self.assertTrue(body["monitorEnabled"])
         self.assertFalse(body["autoOpenEnabled"])
+        by_id = {rule["id"]: rule for rule in body["rules"]}
+        self.assertTrue(by_id["traffic_guard"]["enabled"])
 
     def test_anon_401(self):
         r = self.anon.get("/api/monitor/rules")

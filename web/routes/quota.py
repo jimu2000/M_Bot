@@ -4,23 +4,42 @@
   - GET /api/quota：A1 / E2 / 启动盘三项免费额度汇总。
   - GET /api/quota/a1：A1 配额（面板形状，cap 用免费上限 4 核/24GB）。
   - GET /api/quota/a1-health：A1 配置体检（超限检查 + 降配建议）。
+  - GET /api/quota/a1-audit：A1 跨账号体检（全部 OCI profile，
+    汇总超配 + 逐账号明细；单个账号失败不影响其他账号）。
+  - POST /api/quota/a1-batch-downscale：批量降配（body
+    {profile, target_ocpu, target_memory_gb, confirm=true}），
+    目标总量在该账号实例间平分；只降配、不删除任何实例，运行中
+    实例降配时会重启；无容量时后台自动重试，进度见任务系统，
+    完成时通过 Telegram 汇报。
   - POST /api/quota/can-launch：body {shape, ocpus, memory_gb}，
     判断能不能再开一台指定规格的实例。
 """
 
+import logging
 import threading
 import time
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
+from oci.a1_audit import (
+    DOWNSCALE_DEFAULT_TARGET_MEMORY_GB,
+    DOWNSCALE_DEFAULT_TARGET_OCPU,
+    audit_all_accounts,
+    compute_downscale_plan,
+    execute_downscale_plan,
+)
 from oci.client import OCIError
+from oci.instance import resize_instance
 from oci.quota import (
     a1_health_check,
     can_launch,
     get_a1_usage,
     get_free_tier_summary,
 )
+from tgbot import config as bot_config
+from tgbot.bark import load_bark_config
+from tgbot.notify import notify_dual
 from web import config
 from web.oci_cache import cached_raw_boot_volumes, cached_raw_instances
 from web.deps import (
@@ -29,6 +48,16 @@ from web.deps import (
     oci_error_response,
     resolve_profile,
 )
+from web.security import audit_log
+
+logger = logging.getLogger(__name__)
+
+
+def _get_tasks():
+    """取共享任务注册表（局部导入：web/tasks.py 反向 import 本模块
+    的 clear_quota_cache，顶层 import 会循环）。"""
+    from web.tasks import TASKS  # noqa: PLC0415 - 避免循环导入
+    return TASKS
 
 router = APIRouter()
 
@@ -217,6 +246,172 @@ def a1_health(profile: str = Query(default=None),
                "health": result}
     _cache_put(cache_key, payload)
     return payload
+
+
+class BatchDownscaleBody(BaseModel):
+    """批量降配请求体：目标总量 + 必须 confirm=true。"""
+
+    profile: str = ""
+    target_ocpu: int = DOWNSCALE_DEFAULT_TARGET_OCPU
+    target_memory_gb: int = DOWNSCALE_DEFAULT_TARGET_MEMORY_GB
+    confirm: bool = False
+
+
+def _audit_resolver(profile_name):
+    """跨账号体检用的 resolve：返回 (cli, compartment_id)。"""
+    return resolve_profile(profile_name)
+
+
+def _audit_instances(cli, compartment_id, refresh=False):
+    """跨账号体检用的实例列表（走 Web 层共享 OCI 缓存）。"""
+    return cached_raw_instances(cli, compartment_id, refresh=refresh)
+
+
+def _notify_a1_downscale(title, body):
+    """批量降配的 Telegram（+Bark 双通道）汇报。
+
+    Token 与 chat_id 的取法与 web/routes/gfw.py 的 _notify_chat_id
+    一致（Bark 配置里记的 chat_id > 白名单第一个用户 ID）；未配
+    置时静默跳过，不抛异常（后台线程里不能抛）。
+    """
+    try:
+        token = bot_config.TELEGRAM_BOT_TOKEN
+        chat_id = load_bark_config().get("chat_id")
+        if not chat_id and bot_config.ALLOWED_USER_IDS:
+            chat_id = next(iter(bot_config.ALLOWED_USER_IDS))
+        if not token or not chat_id:
+            return
+        notify_dual(token, chat_id, title, body, group="a1-downscale")
+    except Exception as exc:  # noqa: BLE001 - 通知失败只记日志
+        logger.warning("A1 批量降配通知发送失败：%s",
+                       type(exc).__name__)
+
+
+def _run_a1_downscale(task_id, profile, plan):
+    """批量降配后台线程体：逐台执行方案，进度写任务日志，结束汇报。
+
+    任务状态与结果进共享任务系统（/api/tasks/{id} 可查进度，
+    任务页也看得见）；完成/失败/取消都发一次 Telegram 汇报。
+    """
+    profile_label = config.profile_display_name(profile)
+    try:
+        cli, _compartment_id = resolve_profile(profile)
+    except (ValueError, OCIError) as exc:
+        _get_tasks().append_log(task_id, f"批量降配启动失败：{exc}")
+        _get_tasks().set_status(task_id, "failed")
+        _get_tasks().set_result(task_id, {"status": "failed", "total": 0,
+                                   "success_count": 0, "fail_count": 0,
+                                   "skipped_count": 0, "done": [],
+                                   "failed": [{"name": profile_label,
+                                               "error": str(exc)}],
+                                   "skipped": []})
+        _notify_a1_downscale(
+            "⚠️ A1 批量降配未开始",
+            f"账号 {profile_label}：连接失败（{exc}），未降配任何实例。")
+        return
+
+    def _resize(instance_id, ocpus, memory_gb):
+        resize_instance(cli, instance_id, ocpus, memory_gb)
+        # 改规格会改变 A1 配额用量，清掉该账号的配额缓存。
+        clear_quota_cache(profile)
+
+    result = execute_downscale_plan(
+        plan, _resize,
+        progress=lambda msg: _get_tasks().append_log(task_id, msg),
+        notify=_notify_a1_downscale,
+        stop_event=_get_tasks().stop_event(task_id))
+    _get_tasks().set_result(task_id, result)
+    _get_tasks().set_status(task_id, result["status"])
+
+
+@router.get("/api/quota/a1-audit")
+def a1_audit(refresh: bool = Query(default=False),
+             username: str = Depends(get_current_user)):
+    """A1 跨账号体检：遍历全部 OCI profile，汇总超配 + 逐账号明细。
+
+    refresh=true：绕过服务端缓存，强制重新查询（前端刷新按钮用）。
+    单个账号查失败时该账号记 ok=False + error，不影响其他账号。
+    """
+    cache_key = ("a1-audit",)
+    cached = _cache_get(cache_key, refresh)
+    if cached is not None:
+        return cached
+    result = audit_all_accounts(
+        sorted(config.PROFILES), _audit_resolver,
+        label_fn=config.profile_display_name,
+        list_instances_fn=lambda cli, compartment_id: _audit_instances(
+            cli, compartment_id, refresh=refresh))
+    payload = {"ok": True, "summary": result["summary"],
+               "accounts": result["accounts"]}
+    _cache_put(cache_key, payload)
+    return payload
+
+
+@router.post("/api/quota/a1-batch-downscale")
+def a1_batch_downscale(body: BatchDownscaleBody,
+                       username: str = Depends(get_current_user)):
+    """批量降配：把指定账号的 A1 总量降到目标值（只降配、不删除）。
+
+    目标总量在该账号运行中的 A1 实例间平分；已在目标内时直接
+    返回、无需降配。降配在后台线程里逐台执行（运行中实例会重启，
+    无容量时自动重试），接口立即返回 task_id，进度查
+    GET /api/tasks/{task_id}，完成时通过 Telegram 汇报。
+    """
+    if not body.confirm:
+        return error_response(
+            "批量降配需要确认：请求体须含 confirm=true"
+            "（降配会重启运行中的实例）", status_code=400)
+    profile = body.profile or config.DEFAULT_PROFILE
+    if profile not in config.PROFILES:
+        return error_response(f"未知账号：{profile}", status_code=400)
+    if body.target_ocpu < 1 or body.target_memory_gb < 1:
+        return error_response("目标 OCPU 与目标内存都必须大于 0",
+                              status_code=400)
+    if body.target_memory_gb < body.target_ocpu:
+        return error_response(
+            "目标内存（GB）不能小于目标 OCPU 数"
+            "（A1.Flex 要求每台内存 GB 数不小于其 OCPU 数）",
+            status_code=400)
+    try:
+        cli, compartment_id = resolve_profile(profile)
+        usage = get_a1_usage(
+            cli, compartment_id,
+            instances=cached_raw_instances(cli, compartment_id,
+                                           refresh=True))
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    except OCIError as exc:
+        return oci_error_response(exc)
+    try:
+        plan = compute_downscale_plan(usage.get("instances") or [],
+                                      body.target_ocpu,
+                                      body.target_memory_gb)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    if not plan["feasible"]:
+        return error_response(plan["reason"], status_code=400)
+    if not plan["actions"]:
+        return {"ok": True, "task_id": None, "profile": profile,
+                "plan": plan, "message": plan["reason"]}
+    profile_label = config.profile_display_name(profile)
+    audit_log("a1_batch_downscale", username,
+              f"{profile}（{profile_label}）{len(plan['actions'])} 台 "
+              f"A1 降配到 {body.target_ocpu} 核/"
+              f"{body.target_memory_gb}GB（只降配、不删除）")
+    task_id = _get_tasks().create(
+        "a1-batch-downscale",
+        detail=f"A1 批量降配（{profile_label}）："
+               f"{len(plan['actions'])} 台 → {body.target_ocpu} 核/"
+               f"{body.target_memory_gb}GB",
+        label=f"A1 批量降配（{profile_label}）")
+    thread = threading.Thread(target=_run_a1_downscale,
+                              args=(task_id, profile, plan), daemon=True)
+    thread.start()
+    return {"ok": True, "task_id": task_id, "profile": profile,
+            "plan": plan,
+            "message": ("批量降配已开始：运行中实例降配时会重启；"
+                        "只降配、不删除任何实例；容量不足时后台自动"
+                        "重试，完成后通过 Telegram 通知。进度见任务页。")}
 
 
 @router.post("/api/quota/can-launch")

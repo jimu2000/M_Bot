@@ -13,6 +13,113 @@
   两步搭建 OCI 邮件发送：先创建发件人（需点击验证邮件里的链接），再生成 SMTP 凭据。
 </p>
 
+<h2 style="font-size: 16px; margin: 20px 0 12px;" data-i18n="email.wizard_title">搭建向导</h2>
+<div class="card" style="padding: 16px;">
+  <p style="color: var(--text-muted); margin-top: 0;" data-i18n="email.wizard_intro">五步完成域名发信：创建域名 → 配 DKIM 记录 → 配 DNS（有 Cloudflare 可一键）→ 验证 → 测试发送。</p>
+  <form id="wizard-start-form" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: end;">
+    <div class="form-group" style="flex: 1; min-width: 220px; margin-bottom: 0;">
+      <label for="wizard-domain" data-i18n="email.wizard_domain_label">发件域名</label>
+      <input type="text" id="wizard-domain" placeholder="例如 example.com" data-i18n-placeholder="email.wizard_domain_placeholder" required>
+    </div>
+    <button type="submit" class="btn btn-primary" data-i18n="email.wizard_start">开始搭建</button>
+  </form>
+  <div id="wizard-panel" hidden style="margin-top: 16px;">
+    <p id="wizard-steps" style="margin: 0 0 8px;"></p>
+    <div id="wizard-records"></div>
+    <p id="wizard-status" style="color: var(--text-muted);"></p>
+    <div id="wizard-test-send" hidden style="margin-top: 12px;">
+      <div class="form-group">
+        <label for="wizard-sender" data-i18n="email.test_sender_label">发件人</label>
+        <input type="email" id="wizard-sender" placeholder="例如 noreply@example.com">
+      </div>
+      <div class="form-group">
+        <label for="wizard-recipient" data-i18n="email.test_recipient_label">收件人（测试邮件发到这里）</label>
+        <input type="email" id="wizard-recipient" placeholder="例如 you@example.com">
+      </div>
+      <div class="form-group">
+        <label for="wizard-smtp-user" data-i18n="email.smtp_username_label">SMTP 用户名</label>
+        <input type="text" id="wizard-smtp-user" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label for="wizard-smtp-pass" data-i18n="email.smtp_password_label">SMTP 密码</label>
+        <input type="password" id="wizard-smtp-pass" autocomplete="off">
+      </div>
+    </div>
+    <div style="display: flex; gap: 8px; margin-top: 12px;">
+      <button type="button" class="btn btn-primary" id="btn-wizard-next" data-i18n="email.wizard_next">下一步</button>
+      <button type="button" class="btn" id="btn-wizard-dns-auto" hidden data-i18n="email.wizard_dns_auto">一键配 DNS（Cloudflare）</button>
+    </div>
+  </div>
+</div>
+
+<h2 style="font-size: 16px; margin: 26px 0 12px;" data-i18n="email.domains_title">发件人域名</h2>
+<div class="card">
+  <div class="table-wrap">
+    <table class="data" id="domain-table">
+      <thead>
+        <tr>
+          <th data-i18n="email.th_domain">域名</th>
+          <th data-i18n="email.th_status">状态</th>
+          <th data-i18n="email.th_verification">验证</th>
+          <th data-i18n="email.th_created">创建时间</th>
+          <th data-i18n="email.th_actions">操作</th>
+        </tr>
+      </thead>
+      <tbody id="domain-tbody">
+        <tr><td colspan="5" style="text-align: center; color: var(--text-muted);" data-i18n="email.loading">加载中…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card" style="margin-top: 16px;">
+  <form id="create-domain-form" style="padding: 16px;">
+    <div class="form-group">
+      <label for="domain-name" data-i18n="email.new_domain_label">新建发件人域名</label>
+      <input type="text" id="domain-name" placeholder="例如 example.com" data-i18n-placeholder="email.domain_placeholder" required>
+      <p class="hint" data-i18n="email.domain_hint">创建后还需配 DKIM / SPF 的 DNS 记录并等 OCI 验证通过才能发信，可用上面的搭建向导一步步完成。</p>
+    </div>
+    <button type="submit" class="btn btn-primary" data-i18n="email.create_domain">创建域名</button>
+  </form>
+</div>
+
+<div class="card" id="dkim-panel" hidden style="margin-top: 16px;">
+  <div style="padding: 16px;">
+    <h3 style="margin: 0 0 8px;" id="dkim-panel-title" data-i18n="email.dkim_title">DKIM 状态</h3>
+    <div id="dkim-panel-body"></div>
+    <div style="display: flex; gap: 8px; margin-top: 12px;">
+      <button type="button" class="btn" id="btn-dkim-records" data-i18n="email.dns_records_title">查看 DNS 记录</button>
+      <button type="button" class="btn" id="btn-dkim-repair" data-i18n="email.dkim_repair">修复 / 重新生成 DKIM</button>
+    </div>
+    <div id="dns-records-panel" style="margin-top: 12px;"></div>
+  </div>
+</div>
+
+<h2 style="font-size: 16px; margin: 26px 0 12px;" data-i18n="email.test_send_title">测试发送</h2>
+<div class="card">
+  <form id="test-send-form" style="padding: 16px;">
+    <div class="form-group">
+      <label for="test-sender" data-i18n="email.test_sender_label">发件人</label>
+      <input type="email" id="test-sender" placeholder="例如 noreply@example.com" required>
+      <p class="hint" data-i18n="email.test_sender_hint">须是已批准且已验证的发件人。</p>
+    </div>
+    <div class="form-group">
+      <label for="test-recipient" data-i18n="email.test_recipient_label">收件人（测试邮件发到这里）</label>
+      <input type="email" id="test-recipient" placeholder="例如 you@example.com" required>
+    </div>
+    <div class="form-group">
+      <label for="test-smtp-user" data-i18n="email.smtp_username_label">SMTP 用户名</label>
+      <input type="text" id="test-smtp-user" autocomplete="off" required>
+    </div>
+    <div class="form-group">
+      <label for="test-smtp-pass" data-i18n="email.smtp_password_label">SMTP 密码</label>
+      <input type="password" id="test-smtp-pass" autocomplete="off" required>
+      <p class="hint" data-i18n="email.test_password_hint">密码只用于本次测试发送，不保存。</p>
+    </div>
+    <button type="submit" class="btn btn-primary" data-i18n="email.test_send">发送测试邮件</button>
+  </form>
+</div>
+
 <h2 style="font-size: 16px; margin: 20px 0 12px;" data-i18n="email.senders_title">发件人</h2>
 <div class="card">
   <div class="table-wrap">
