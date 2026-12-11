@@ -187,60 +187,93 @@ def _invoice_field(item, *names):
     return None
 
 
+def _invoice_currency(value):
+    """发票币种归一化：真实 API 返回对象，旧/测试数据可能是字符串。"""
+    if isinstance(value, dict):
+        value = (value.get("currency-code") or value.get("currencyCode")
+                 or value.get("code") or "")
+    value = str(value or "").strip()
+    return value or "SGD"
+
+
 def _is_invoice_unpaid(inv):
-    """未缴：status 为 OPEN，或 status 不是 PAID 且 balance > 0。"""
+    """未缴：未付清且状态为 OPEN/PAST_DUE，或未关闭且仍有应付余额。
+
+    OSP Gateway 的真实状态为 OPEN / PAST_DUE / PAYMENT_SUBMITTED /
+    CLOSED，并另有 is-paid；CLOSED 且余额为 0 的发票即使 is-paid
+    为 false 也不算未缴（真实账号已验证）。
+    """
+    if inv.get("is_paid") is True:
+        return False
     status = (inv.get("status") or "").upper()
     balance = _to_float(inv.get("balance"))
-    if status == "OPEN":
+    if status in ("OPEN", "PAST_DUE"):
         return True
-    return status != "PAID" and balance > 0
+    return status not in ("CLOSED", "PAID") and balance > 0
 
 
-def fetch_invoices(cli, tenancy_id, now=None):
+def fetch_invoices(cli, tenancy_id, now=None, home_region=None):
     """查某租户近 6 个月的发票，返回 (invoices, available)。
 
-    发票列表接口（OCI 用量 API ListInvoices）：
-    oci usage-api invoice list --tenant-id ... --time-invoice-start ...
-    --time-invoice-end ... --limit 50。
-    注意：OCI CLI 3.96.3 没有 invoice 子命令（usage-api 下无此命令，
-    SDK 也无 list_invoices），该命令不存在或账号无权限时返回 ([], False)，
-    不抛异常、不影响费用页；前端据此显示“发票接口不可用”。
+    发票不在 Usage API 下，而在 OSP Gateway：
+    oci osp-gateway invoice-service invoice list
+      --osp-home-region <home region> --compartment-id <tenancy OCID>
+      --time-invoice-start ... --time-invoice-end ... --limit 50
+    Python SDK 对应 oci.osp_gateway.InvoiceServiceClient.list_invoices。
+    home_region 不传时取 cli.region（面板/机器人工厂都按账号 home
+    region 建 client）；拿不到字符串 region 时返回 ([], False)。
+    命令失败或账号无权限时同样返回 ([], False)，不抛异常、不影响
+    费用页；前端据此显示“发票接口不可用”。
     每条发票归一化为 {invoice_number, date, total_amount, currency,
-    status, balance, unpaid}，按日期倒序；字段名按真实 API 返回的来
-    （CLI 为 kebab-case，REST 为 camelCase，两边都认）。
+    status, balance, is_paid, unpaid}，按日期倒序。字段按真实 API：
+    invoice-amount / invoice-amount-due / invoice-status / is-paid，
+    currency 是含 currency-code 的对象；同时兼容旧测试的简化字段。
     """
     now = now or datetime.now(timezone.utc)
     start = _six_months_start(now)
     fmt = "%Y-%m-%dT%H:%M:%SZ"
+    region = home_region or getattr(cli, "region", None)
+    if not isinstance(region, str) or not region.strip():
+        return [], False
     try:
-        result = cli.run(["usage-api", "invoice", "list",
-                          "--tenant-id", tenancy_id,
+        result = cli.run(["osp-gateway", "invoice-service", "invoice",
+                          "list",
+                          "--osp-home-region", region.strip(),
+                          "--compartment-id", tenancy_id,
                           "--time-invoice-start", start.strftime(fmt),
                           "--time-invoice-end", now.strftime(fmt),
-                          "--limit", "50"])
+                          "--limit", "50",
+                          "--sort-by", "INVOICE_DATE",
+                          "--sort-order", "DESC"])
     except Exception:  # noqa: BLE001 - 发票接口不可用不影响费用
         return [], False
     data = result.get("data") or {} if isinstance(result, dict) else {}
-    items = data.get("items") or []
+    items = data.get("items") or [] if isinstance(data, dict) else []
     invoices = []
     for item in items:
         if not isinstance(item, dict):
             continue
         date_raw = _invoice_field(item, "time-invoice", "timeInvoice") or ""
+        is_paid = _invoice_field(item, "is-paid", "isPaid")
         inv = {
             "invoice_number": _invoice_field(
                 item, "invoice-number", "invoiceNumber") or "",
-            "date": date_raw[:10],
+            "date": str(date_raw)[:10],
             "total_amount": round(
                 _to_float(_invoice_field(
-                    item, "total-amount", "totalAmount")), 4),
-            "currency": _invoice_field(item, "currency") or "SGD",
+                    item, "invoice-amount", "invoiceAmount",
+                    "total-amount", "totalAmount")), 4),
+            "currency": _invoice_currency(
+                _invoice_field(item, "currency")),
             "status": _invoice_field(
-                item, "status", "invoice-status", "invoiceStatus") or "",
+                item, "invoice-status", "invoiceStatus",
+                "status") or "",
             "balance": round(
                 _to_float(_invoice_field(
-                    item, "balance", "outstanding-balance",
+                    item, "invoice-amount-due", "invoiceAmountDue",
+                    "balance", "outstanding-balance",
                     "balance-amount", "balanceAmount")), 4),
+            "is_paid": is_paid if isinstance(is_paid, bool) else None,
         }
         inv["unpaid"] = _is_invoice_unpaid(inv)
         invoices.append(inv)

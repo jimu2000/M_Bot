@@ -7,6 +7,16 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [2.43.15] - 2026-12-11
+
+本版是修订版（修订号 +1）：修复月度消费页发票区一直显示“发票接口不可用”。根因是旧代码误调不存在的 `usage-api invoice list`；真实发票接口在 OSP Gateway。注：z 原定 v2.43.15 的 patch 顺延为 v2.43.16。本次推 GitHub 主分支、打 tag v2.43.15 并部署到 .160。
+
+- **发票接口接通 OSP Gateway**：`tgbot/billing.fetch_invoices` 改调 `oci osp-gateway invoice-service invoice list --osp-home-region <home region> --compartment-id <tenancy OCID>`（Python SDK 对应 `oci.osp_gateway.InvoiceServiceClient.list_invoices`），近 6 个月、按发票日期倒序、最多 50 条；`oci/client.py` 的 CLI 参数白名单补 `--osp-home-region`、`--time-invoice-start/end`、`--sort-by/order`。
+- **真实字段映射**：按真实返回读取 `invoice-number`、`time-invoice`、`invoice-amount`、`invoice-amount-due`、`invoice-status`、`is-paid`，`currency` 为含 `currency-code` 的对象；`CLOSED` 且应付余额为 0 不误报未缴，`OPEN`/`PAST_DUE` 或未关闭且有应付余额标未缴。现有三账号低权 `api_user` 已真机调通，无需新增 IAM 策略。
+- **面板与机器人同步**：Web 发票区显示真实发票；机器人菜单 47“本月消费”同步显示近 6 个月发票（无发票/接口不可用也有明确文案，中英双语）。
+- **升版到 v2.43.15**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处（install.sh / scripts/deploy.sh / tgbot/client_ops.py）同步改到 v2.43.15；MBOT_PINNED_COMMIT 仍填 v2.43.14 tag 的真实 commit c41ec1548607f3af895ca2ef6d9febbbad9acb94（v2.43.15 tag 推送后填入）。
+- **测试与真机验证**：发票/月度消费定向测试更新为 OSP Gateway 真实字段；本机用三账号真实只读调用验证（新加坡与圣何塞各返回 1 条近 6 个月发票、芝加哥返回 0 条且接口可用）；全量本地 5640 项、约 857 秒，3 失败为已知脱敏基线，1 个环境错误（测试 HOME 目录不存在致 sqlite 打不开）单独复测通过，2 跳过；.160 部署后验证发票区。
+
 ## [2.43.14] - 2026-12-11
 
 本版是修订版（修订号 +1）：TFTP 救砖节点可开关、`/oci` 的 Azure 上传路径删除、console-open 不幂等修复，并收纳 v2.43.13 之后已在 staging 里的改动（A1 降配双通道文案、E2 永久免费徽章、防火墙来源四选一、机器人菜单 48/49/50、TG 多云菜单去掉、邮件 3 个 bug 修复、IAM 权限补齐）。本次推 GitHub 主分支、打 tag v2.43.14 并部署到 .160。

@@ -7,6 +7,16 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [2.43.15] - 2026-12-11
+
+Patch release (patch +1): fixes the invoices section on the monthly-cost page always showing "Invoice API unavailable". The old code called a non-existent `usage-api invoice list`; the real invoice API lives in OSP Gateway. Note: z's patch originally planned as v2.43.15 moves to v2.43.16. This release pushes to GitHub main, tags v2.43.15, and deploys to .160.
+
+- **Invoices wired to OSP Gateway**: `tgbot/billing.fetch_invoices` now calls `oci osp-gateway invoice-service invoice list --osp-home-region <home region> --compartment-id <tenancy OCID>` (Python SDK: `oci.osp_gateway.InvoiceServiceClient.list_invoices`), last 6 months, newest first, up to 50 rows; the CLI argument allowlist in `oci/client.py` gains `--osp-home-region`, `--time-invoice-start/end`, and `--sort-by/order`.
+- **Real field mapping**: reads `invoice-number`, `time-invoice`, `invoice-amount`, `invoice-amount-due`, `invoice-status`, and `is-paid` from the real response; `currency` is an object containing `currency-code`. A `CLOSED` invoice with zero amount due is not flagged unpaid; `OPEN`/`PAST_DUE`, or not closed with a positive amount due, is flagged. The existing low-privilege `api_user` in all three accounts already calls it successfully, so no new IAM policy is needed.
+- **Web and bot in sync**: the web invoices section shows real invoices; bot menu 47 (This Month's Cost) now also lists the last 6 months of invoices, with explicit empty/unavailable copy in Chinese and English.
+- **Version bump to v2.43.15**: VERSION, the README tops (zh/en), and MBOT_PINNED_TAG in three places (install.sh / scripts/deploy.sh / tgbot/client_ops.py) all moved to v2.43.15; MBOT_PINNED_COMMIT still holds the v2.43.14 tag's real commit c41ec1548607f3af895ca2ef6d9febbbad9acb94 (to be filled after the v2.43.15 tag is pushed).
+- **Tests and live verification**: invoice/monthly-cost tests updated to the real OSP Gateway fields; live read-only calls for all three accounts verified locally (Singapore and San Jose each returned one invoice from the last 6 months; Chicago returned zero with the API available); full suite locally: 5640 tests in about 857 s, 3 failures are the known desensitization baseline, 1 environment error (missing test HOME directory broke sqlite) passed on isolated rerun, 2 skipped; the invoices section is verified again after .160 deployment.
+
 ## [2.43.14] - 2026-12-11
 
 Patch release (patch +1): switchable TFTP rescue node, removal of the Azure upload path under `/oci`, console-open idempotency fix, plus the post-v2.43.13 changes already in staging (A1 downscale dual-channel report, E2 Always Free badge, firewall source four-way choice, bot menus 48/49/50, TG multi-cloud menu removed, three email bug fixes, IAM permissions). This release pushes to GitHub main, tags v2.43.14, and deploys to .160.

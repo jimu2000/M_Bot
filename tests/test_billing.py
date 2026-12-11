@@ -211,6 +211,7 @@ class TestFetchInvoices(unittest.TestCase):
 
     def _cli(self, items):
         cli = MagicMock()
+        cli.region = "ap-singapore-1"
         cli.run.return_value = {"data": {"items": items}}
         return cli
 
@@ -218,16 +219,22 @@ class TestFetchInvoices(unittest.TestCase):
         cli = self._cli([
             {"invoice-number": "INV-100",
              "time-invoice": "2026-11-15T00:00:00Z",
-             "total-amount": 0.25, "currency": "SGD", "status": "PAID",
-             "balance": 0},
+             "invoice-amount": 0.25,
+             "currency": {"currency-code": "SGD"},
+             "invoice-status": "CLOSED", "invoice-amount-due": 0,
+             "is-paid": False},
             {"invoice-number": "INV-101",
              "time-invoice": "2026-12-05T00:00:00Z",
-             "total-amount": 0.5, "currency": "SGD", "status": "OPEN",
-             "balance": 0.5},
+             "invoice-amount": 0.5,
+             "currency": {"currency-code": "SGD"},
+             "invoice-status": "OPEN", "invoice-amount-due": 0.5,
+             "is-paid": False},
             {"invoice-number": "INV-102",
              "time-invoice": "2026-10-10T00:00:00Z",
-             "total-amount": 1.0, "currency": "SGD", "status": "PAST_DUE",
-             "balance": 1.0},
+             "invoice-amount": 1.0,
+             "currency": {"currency-code": "SGD"},
+             "invoice-status": "PAST_DUE", "invoice-amount-due": 1.0,
+             "is-paid": False},
         ])
         invoices, available = bill.fetch_invoices(
             cli, "tenancy",
@@ -239,16 +246,21 @@ class TestFetchInvoices(unittest.TestCase):
         self.assertEqual(invoices[0]["date"], "2026-12-05")
         self.assertAlmostEqual(invoices[0]["total_amount"], 0.5)
         self.assertTrue(invoices[0]["unpaid"])   # OPEN
-        self.assertFalse(invoices[1]["unpaid"])  # PAID
+        self.assertFalse(invoices[1]["unpaid"])  # CLOSED + due 0
         self.assertTrue(invoices[2]["unpaid"])   # not PAID + balance > 0
         args = cli.run.call_args[0][0]
-        self.assertEqual(args[:3], ["usage-api", "invoice", "list"])
+        self.assertEqual(args[:4], ["osp-gateway", "invoice-service",
+                                   "invoice", "list"])
+        self.assertIn("--osp-home-region", args)
+        self.assertIn("ap-singapore-1", args)
+        self.assertIn("--compartment-id", args)
         self.assertIn("2026-07-01T00:00:00Z", args)
         self.assertIn("2026-12-06T00:00:00Z", args)
 
     def test_command_missing_returns_empty_not_available(self):
         cli = MagicMock()
-        cli.run.side_effect = RuntimeError("No such command 'invoice'")
+        cli.region = "ap-singapore-1"
+        cli.run.side_effect = RuntimeError("invoice API unavailable")
         invoices, available = bill.fetch_invoices(cli, "tenancy")
         self.assertEqual(invoices, [])
         self.assertFalse(available)
@@ -257,8 +269,10 @@ class TestFetchInvoices(unittest.TestCase):
         cli = self._cli([
             {"invoiceNumber": "INV-200",
              "timeInvoice": "2026-11-01T00:00:00Z",
-             "totalAmount": 0.1, "currency": "SGD", "status": "PAID",
-             "balance": 0},
+             "invoiceAmount": 0.1,
+             "currency": {"currencyCode": "SGD"},
+             "invoiceStatus": "CLOSED", "invoiceAmountDue": 0,
+             "isPaid": True},
         ])
         invoices, available = bill.fetch_invoices(cli, "tenancy")
         self.assertTrue(available)

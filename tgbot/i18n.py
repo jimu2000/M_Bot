@@ -838,6 +838,18 @@ STRINGS = {
                             "en": "Subscribed regions: {regions}"},
     "monthly_cost.grand_total": {"zh": "合计：{total:.2f} {currency}",
                                 "en": "Grand total: {total:.2f} {currency}"},
+    "monthly_cost.invoices_title": {"zh": "发票（近 6 个月）：",
+                                    "en": "Invoices (last 6 months):"},
+    "monthly_cost.invoices_none": {"zh": "发票：暂无发票记录",
+                                   "en": "Invoices: none"},
+    "monthly_cost.invoices_unavailable": {
+        "zh": "发票：发票接口不可用",
+        "en": "Invoices: invoice API unavailable"},
+    "monthly_cost.invoice_line": {
+        "zh": "  {date} {number} {amount:.2f} {currency} {status}",
+        "en": "  {date} {number} {amount:.2f} {currency} {status}"},
+    "monthly_cost.invoice_unpaid": {"zh": "⚠️ 未缴",
+                                    "en": "⚠️ Unpaid"},
     "subscription.title_count": {"zh": "📄 订阅信息（{count} 个账号）：",
                                  "en": "📄 Subscriptions ({count} accounts):"},
     "subscription.failed": {"zh": "查询失败。", "en": "Lookup failed."},

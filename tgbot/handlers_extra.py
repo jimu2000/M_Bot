@@ -1039,6 +1039,27 @@ def fmt_monthly_costs(entries, lang="zh"):
                 lang, "monthly_cost.regions",
                 regions="、".join(regions) if lang == "zh"
                 else ", ".join(regions)))
+        if "invoices_available" in entry:
+            if entry.get("invoices_available") is False:
+                sections.append("  " + bot_i18n.t(
+                    lang, "monthly_cost.invoices_unavailable"))
+            elif not entry.get("invoices"):
+                sections.append("  " + bot_i18n.t(
+                    lang, "monthly_cost.invoices_none"))
+            else:
+                sections.append("  " + bot_i18n.t(
+                    lang, "monthly_cost.invoices_title"))
+                for inv in entry.get("invoices") or []:
+                    status_text = bot_i18n.t(
+                        lang, "monthly_cost.invoice_unpaid") \
+                        if inv.get("unpaid") else (inv.get("status") or "—")
+                    sections.append(bot_i18n.t(
+                        lang, "monthly_cost.invoice_line",
+                        date=inv.get("date") or "",
+                        number=inv.get("invoice_number") or "",
+                        amount=float(inv.get("total_amount") or 0),
+                        currency=inv.get("currency") or currency,
+                        status=status_text))
     sections.append("")
     for currency, total in totals.items():
         sections.append(bot_i18n.t(lang, "monthly_cost.grand_total",

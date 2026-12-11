@@ -33,10 +33,11 @@ def _usage_cli(items, regions=None, daily_items=None, invoice_items=None,
     按粒度区分：MONTHLY 返回月度 items；DAILY 返回带
     time-usage-started 的每日 items，不传 daily_items 时 DAILY
     返回 []（旧测试继续过，每日明细全 0）。
-    发票列表（usage-api invoice list）返回 invoice_items，不传时
-    返回 []；invoice_fail=True 时发票调用抛错（模拟命令不存在）。
+    发票列表（osp-gateway invoice-service invoice list）返回 invoice_items，不传时
+    返回 []；invoice_fail=True 时发票调用抛错（模拟接口不可用）。
     """
     cli = MagicMock()
+    cli.region = "ap-singapore-1"
 
     def _run(args):
         if args[:2] == ["usage-api", "usage-summary"]:
@@ -44,9 +45,10 @@ def _usage_cli(items, regions=None, daily_items=None, invoice_items=None,
                 return {"data": {"items": daily_items
                                  if daily_items is not None else []}}
             return {"data": {"items": items}}
-        if args[:3] == ["usage-api", "invoice", "list"]:
+        if args[:4] == ["osp-gateway", "invoice-service", "invoice",
+                        "list"]:
             if invoice_fail:
-                raise RuntimeError("No such command 'invoice'")
+                raise RuntimeError("invoice API unavailable")
             return {"data": {"items": invoice_items
                              if invoice_items is not None else []}}
         if args[:2] == ["iam", "region-subscription"]:
@@ -182,8 +184,10 @@ class TestCollectMonthlyCosts(unittest.TestCase):
             invoice_items=[
                 {"invoice-number": "INV-101",
                  "time-invoice": "2026-12-05T00:00:00Z",
-                 "total-amount": 0.5, "currency": "SGD",
-                 "status": "OPEN", "balance": 0.5},
+                 "invoice-amount": 0.5,
+                 "currency": {"currency-code": "SGD"},
+                 "invoice-status": "OPEN", "invoice-amount-due": 0.5,
+                 "is-paid": False},
             ])
         results = bill.collect_monthly_costs(
             profiles=["P1"], labels={"P1": "新加坡"},
@@ -220,7 +224,12 @@ class TestFmtMonthlyCosts(unittest.TestCase):
              "over_budget": False, "regions": ["ap-singapore-1"]},
             {"profile": "B", "label": "圣何塞", "month": "2026-12",
              "mtd_cost": 1.5, "currency": "SGD", "budget": 1.0,
-             "over_budget": True, "regions": ["us-sanjose-1"]},
+             "over_budget": True, "regions": ["us-sanjose-1"],
+             "invoices_available": True,
+             "invoices": [{"invoice_number": "INV-101",
+                           "date": "2026-12-05", "total_amount": 0.5,
+                           "currency": "SGD", "status": "OPEN",
+                           "balance": 0.5, "unpaid": True}]},
             {"profile": "C", "label": "芝加哥", "error": "boom"},
         ]
 
@@ -231,6 +240,8 @@ class TestFmtMonthlyCosts(unittest.TestCase):
         self.assertIn("圣何塞：1.50 SGD（预算 1.00 SGD） ⚠️ 已超预算", text)
         self.assertIn("芝加哥：查询失败", text)
         self.assertIn("订阅区域：ap-singapore-1", text)
+        self.assertIn("发票（近 6 个月）：", text)
+        self.assertIn("2026-12-05 INV-101 0.50 SGD ⚠️ 未缴", text)
         self.assertIn("合计：1.50 SGD", text)
 
     def test_en_lines(self):
@@ -238,6 +249,8 @@ class TestFmtMonthlyCosts(unittest.TestCase):
         self.assertIn("This month's cost (2026-12, 3 accounts)", text)
         self.assertIn("Within budget", text)
         self.assertIn("Over budget", text)
+        self.assertIn("Invoices (last 6 months):", text)
+        self.assertIn("⚠️ Unpaid", text)
         self.assertIn("Grand total: 1.50 SGD", text)
 
     def test_no_accounts(self):
