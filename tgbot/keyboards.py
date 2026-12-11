@@ -84,6 +84,16 @@ callback_data 规范（Telegram 限制 64 字节，OCID 约 100 字节放不下�
   - "bd:zone:<idx>:<zidx>"  绑定域名：选主域名（zidx 是 Zone 列表下标）
   - "bd:overwrite"  绑定域名：确认覆盖已存在的同名 A 记录
   - "bd:cancel"  绑定域名：取消
+  - "mb:menu"        收信邮箱（菜单 53）：回邮箱主页
+  - "mb:new"         收信邮箱：随机生成地址（多域名时先选域名）
+  - "mb:new:<idx>"   收信邮箱：在第 idx 个域名下生成地址
+    （idx 是 user_data["inbox_domains"] 的下标）
+  - "mb:mails"       收信邮箱：最近邮件
+  - "mb:addrs"       收信邮箱：地址列表
+  - "mb:deladdr:<idx>"     收信邮箱：删除某地址确认页
+    （idx 是 user_data["inbox_addresses"] 的下标）
+  - "mb:deladdr_yes:<idx>" 收信邮箱：确认删除某地址
+  - "mb:toggle_notify"     收信邮箱：切换新邮件通知开关
 """
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
@@ -160,6 +170,7 @@ ORACLE_MENU_ITEMS = [
     ("emaildomains", "50. 邮件域名"),
     ("tftp", "51. TFTP 救砖节点"),
     ("cost_guard", "52. 成本熔断"),
+    ("inbox", "53. 收信邮箱"),
 ]
 # Menu items per page (2 columns, auto-paginated; total pages follow the item count). 每页显示的菜单项数（2 列，自动分页；总页数随菜单项数变化）。
 MENU_PAGE_SIZE = 22

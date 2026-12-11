@@ -1,6 +1,6 @@
 # M_Bot Oracle Cloud Open-Source Management Panel
 
-> **Current version: v2.43.24** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
+> **Current version: v2.43.25** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
 >
 > 💬 Bug reports & discussion (Telegram): [M_Bot Bug 上报交流群](https://t.me/+Ib1nbvfaC_wzN2Q5) — when reporting a bug, please include your version, reproduction steps and relevant logs, redacted first (never post tokens, private keys, passwords, or real IPs/OCIDs)
 

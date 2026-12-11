@@ -232,7 +232,36 @@ from tgbot.watchdog_auto import (evaluate_probe as _watchdog_issues,
                                  as _should_notify_watchdog)
 from tgbot.notify import (DEFAULT_BOOT_DISK_GB, fmt_notify_outcome,
                           fmt_paid_instance_alert, notify_boot_success,
-                          notify_dd_done, notify_dual, start_ip_followup)
+                          notify_dd_done, notify_dual,
+                          send_telegram_message, start_ip_followup)
+try:
+    # 收信邮箱核心（菜单 53）：tgbot/inbox.py，配置/地址/邮件/轮询。
+    # from-import 后测试直接 patch 本模块命名空间里的名字。
+    from tgbot.inbox import (InboxError, create_address,
+                             delete_address, inbox_configured,
+                             list_addresses, list_mails,
+                             load_inbox_config, poll_new_mails,
+                             public_config, qr_png_bytes,
+                             update_inbox_config)
+except ImportError:  # 核心模块未就绪时机器人照常启动，菜单 53 提示未配置
+    class InboxError(Exception):
+        """收信邮箱错误（核心模块未就绪时的占位）。"""
+
+    def _inbox_unavailable(*_args, **_kwargs):
+        raise InboxError("收信邮箱核心模块未就绪")
+
+    load_inbox_config = lambda: {}  # noqa: E731
+    update_inbox_config = _inbox_unavailable
+    public_config = lambda: {  # noqa: E731
+        "worker_url": "", "domains": [], "notify_enabled": False,
+        "password_set": False, "configured": False}
+    inbox_configured = lambda: False  # noqa: E731
+    create_address = _inbox_unavailable
+    list_addresses = _inbox_unavailable
+    delete_address = _inbox_unavailable
+    list_mails = _inbox_unavailable
+    poll_new_mails = lambda: []  # noqa: E731
+    qr_png_bytes = _inbox_unavailable
 from tgbot.backup_watch import start_backup_watch
 from tgbot.paid_profiles import is_paid_profile, set_paid_profile
 from tgbot.cpu_model import host_for_ip
@@ -3676,6 +3705,432 @@ async def cost_guard_callback(update, context):
         await _reply(update, context, f"❌ {exc}")
         return
     await handle_cost_guard(update, context)
+
+
+# ---- 53. 收信邮箱 ----
+
+def _inbox_keyboard(lang, notify_enabled):
+    """收信邮箱主页键盘：生成地址 / 最近邮件 / 地址列表 / 通知开关。"""
+    def t(key, **kw):
+        return bot_i18n.t(lang, key, **kw)
+
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(t("inbox.btn_new"), callback_data="mb:new"),
+         InlineKeyboardButton(t("inbox.btn_mails"),
+                              callback_data="mb:mails")],
+        [InlineKeyboardButton(t("inbox.btn_addrs"),
+                              callback_data="mb:addrs"),
+         InlineKeyboardButton(
+             t("inbox.btn_notify_on" if notify_enabled
+               else "inbox.btn_notify_off"),
+             callback_data="mb:toggle_notify")],
+        [InlineKeyboardButton(t("common.back_oracle"),
+                              callback_data="o:menu")],
+    ])
+
+
+def _inbox_back_keyboard(lang):
+    """收信邮箱子页键盘：回邮箱主页 / 回 Oracle 菜单。"""
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(bot_i18n.t(lang, "inbox.btn_back"),
+                              callback_data="mb:menu"),
+         InlineKeyboardButton(bot_i18n.t(lang, "common.back_oracle"),
+                              callback_data="o:menu")],
+    ])
+
+
+def _inbox_domains(cfg):
+    """public_config 里的域名列表（去空、转字符串）。"""
+    domains = (cfg or {}).get("domains") or []
+    if isinstance(domains, str):
+        domains = [d.strip() for d in domains.split(",")]
+    return [str(d).strip() for d in domains if str(d).strip()]
+
+
+def _inbox_items(result, *keys):
+    """把 list_addresses/list_mails 的返回规整成 list[dict]。
+
+    核心模块约定返回 list；若返回带 results/addresses/mails 键的
+    dict 也兼容，免得接口微调就把菜单打挂。
+    """
+    if isinstance(result, dict):
+        for key in keys + ("results", "items", "data"):
+            if isinstance(result.get(key), list):
+                result = result[key]
+                break
+        else:
+            result = []
+    return [item for item in (result or []) if isinstance(item, dict)]
+
+
+def _inbox_address_text(item):
+    """地址条目 -> 完整地址字符串（兼容 address / name+domain）。"""
+    if isinstance(item, str):
+        return item
+    address = (item or {}).get("address") or (item or {}).get("email")
+    if address:
+        return str(address)
+    name = (item or {}).get("name") or ""
+    domain = (item or {}).get("domain") or ""
+    return f"{name}@{domain}" if name and domain else str(name or "?")
+
+
+def _inbox_address_id(item):
+    """地址条目 -> 删除用的 id（兼容 id / address_id）。"""
+    if isinstance(item, dict):
+        return item.get("id", item.get("address_id"))
+    return None
+
+
+def _md_code_block(text):
+    """Markdown 代码块（点一下复制）；去掉反引号防撑破代码块。"""
+    clean = str(text or "").replace("`", "").strip()
+    return f"```\n{clean}\n```"
+
+
+async def _inbox_reply_qr(update, lang, text, caption_key, **caption_kw):
+    """附带发送地址/验证码二维码图（扫码复制，复制内容给二维码）。
+
+    reply_photo 发 PNG；生成/发送失败只记日志，绝不阻断已发出的
+    文本（代码块复制照样可用）。
+    """
+    message = getattr(update, "effective_message", None)
+    if message is None or not text:
+        return
+    try:
+        png = qr_png_bytes(str(text))
+        await message.reply_photo(
+            photo=BytesIO(png),
+            caption=bot_i18n.t(lang, caption_key, **caption_kw))
+    except Exception as exc:  # noqa: BLE001 - 二维码失败不阻断文本
+        logger.warning("收信邮箱二维码发送失败：%s", exc)
+
+
+@require_allowed
+async def handle_inbox(update, context):
+    """菜单 53：收信邮箱——生成地址 / 最近邮件 / 地址列表 / 通知开关。
+
+    打开菜单即把 chat_id 存入配置（新邮件轮询推送用，仿成本熔断）；
+    未配置（Worker/域名/密码没配齐）时提示去网页面板配置。
+    """
+    lang = lang_of(update, context)
+    if update.effective_chat is not None:
+        try:
+            update_inbox_config(chat_id=update.effective_chat.id)
+        except Exception as exc:  # noqa: BLE001 - 存 chat_id 失败不挡菜单
+            logger.warning("收信邮箱存 chat_id 失败：%s", exc)
+    try:
+        cfg = public_config() or {}
+        configured = cfg.get("configured")
+        if configured is None:
+            configured = inbox_configured()
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context,
+                     bot_i18n.t(lang, "inbox.error", error=exc),
+                     reply_markup=back_to_oracle_keyboard(lang))
+        return
+    if not configured:
+        await _reply(update, context,
+                     bot_i18n.t(lang, "inbox.not_configured"),
+                     reply_markup=back_to_oracle_keyboard(lang))
+        return
+    domains = _inbox_domains(cfg)
+    context.user_data["inbox_domains"] = domains
+    notify_enabled = bool(cfg.get("notify_enabled"))
+    lines = [bot_i18n.t(lang, "inbox.title"), ""]
+    if domains:
+        lines.append(bot_i18n.t(lang, "inbox.domains",
+                                domains=", ".join(domains)))
+    lines.append(bot_i18n.t(
+        lang, "inbox.notify_status",
+        state="✅" if notify_enabled else "⬜"))
+    lines.append("")
+    lines.append(bot_i18n.t(lang, "inbox.note"))
+    await _reply(update, context, "\n".join(lines),
+                 reply_markup=_inbox_keyboard(lang, notify_enabled))
+
+
+async def _inbox_create_address(update, context, lang, domain=None):
+    """随机生成一个地址：Markdown 代码块一键复制 + 二维码扫码复制。"""
+    try:
+        result = await run_sync(create_address, domain=domain)
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context,
+                     bot_i18n.t(lang, "inbox.create_failed", error=exc),
+                     reply_markup=_inbox_back_keyboard(lang))
+        return
+    address = _inbox_address_text(result)
+    text = (bot_i18n.t(lang, "inbox.created") + "\n\n"
+            + _md_code_block(address))
+    await _reply(update, context, text,
+                 reply_markup=_inbox_back_keyboard(lang),
+                 parse_mode="Markdown")
+    await _inbox_reply_qr(update, lang, address,
+                          "inbox.qr_address_caption", address=address)
+
+
+async def _inbox_recent_mails(update, context, lang):
+    """最近邮件：验证码代码块复制 + 最新验证码二维码 + 发件人/主题。"""
+    try:
+        mails = _inbox_items(await run_sync(list_mails, 10, 0), "mails")
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context,
+                     bot_i18n.t(lang, "inbox.mails_failed", error=exc),
+                     reply_markup=_inbox_back_keyboard(lang))
+        return
+    if not mails:
+        await _reply(update, context,
+                     bot_i18n.t(lang, "inbox.mails_empty"),
+                     reply_markup=_inbox_back_keyboard(lang))
+        return
+
+    def esc(value):
+        return escape_markdown(str(value or ""), version=1)
+
+    lines = [esc(bot_i18n.t(lang, "inbox.mails_title",
+                            count=len(mails)))]
+    for mail in mails:
+        lines.append("")
+        if mail.get("code"):
+            lines.append(esc(bot_i18n.t(lang, "inbox.mail_code")))
+            lines.append(_md_code_block(mail["code"]))
+        if mail.get("source"):
+            lines.append(esc(bot_i18n.t(lang, "inbox.mail_from",
+                                        source=mail["source"])))
+        if mail.get("subject"):
+            lines.append(esc(bot_i18n.t(lang, "inbox.mail_subject",
+                                        subject=mail["subject"])))
+        if mail.get("address"):
+            lines.append(esc(bot_i18n.t(lang, "inbox.mail_to",
+                                        address=mail["address"])))
+        if mail.get("created_at"):
+            lines.append(esc(bot_i18n.t(
+                lang, "inbox.mail_time",
+                time=str(mail["created_at"])[:19].replace("T", " "))))
+        preview = str(mail.get("body_preview") or "").strip()
+        if preview and not mail.get("code"):
+            lines.append(esc(preview[:200]))
+    await _reply(update, context, "\n".join(lines),
+                 reply_markup=_inbox_back_keyboard(lang),
+                 parse_mode="Markdown")
+    # 二维码只附最新一封带验证码的邮件，避免十封邮件刷十张图。
+    for mail in mails:
+        if mail.get("code"):
+            await _inbox_reply_qr(update, lang, mail["code"],
+                                  "inbox.qr_code_caption",
+                                  code=mail["code"])
+            break
+
+
+async def _inbox_address_list(update, context, lang):
+    """地址列表 + 每条一个删除按钮（先确认再删）。"""
+    try:
+        addresses = _inbox_items(
+            await run_sync(list_addresses, 20, 0), "addresses")
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context,
+                     bot_i18n.t(lang, "inbox.addrs_failed", error=exc),
+                     reply_markup=_inbox_back_keyboard(lang))
+        return
+    context.user_data["inbox_addresses"] = addresses
+    if not addresses:
+        await _reply(update, context,
+                     bot_i18n.t(lang, "inbox.addrs_empty"),
+                     reply_markup=_inbox_back_keyboard(lang))
+        return
+    lines = [escape_markdown(
+        bot_i18n.t(lang, "inbox.addrs_title", count=len(addresses)),
+        version=1), ""]
+    rows = []
+    for idx, item in enumerate(addresses):
+        address = _inbox_address_text(item)
+        lines.append("`" + address.replace("`", "") + "`")
+        rows.append([InlineKeyboardButton(
+            bot_i18n.t(lang, "inbox.btn_delete_addr", address=address),
+            callback_data=f"mb:deladdr:{idx}")])
+    rows.append([InlineKeyboardButton(
+        bot_i18n.t(lang, "inbox.btn_back"), callback_data="mb:menu"),
+        InlineKeyboardButton(bot_i18n.t(lang, "common.back_oracle"),
+                             callback_data="o:menu")])
+    await _reply(update, context, "\n".join(lines),
+                 reply_markup=InlineKeyboardMarkup(rows),
+                 parse_mode="Markdown")
+
+
+@require_allowed
+async def inbox_callback(update, context):
+    """回调 "mb:<动作>"：生成地址/最近邮件/地址列表/删地址/通知开关。"""
+    lang = lang_of(update, context)
+    parts = _callback_data(update).split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    chat_id = update.effective_chat.id if update.effective_chat else None
+    try:
+        if action == "menu":
+            await handle_inbox(update, context)
+        elif action == "new" and len(parts) == 2:
+            cfg = public_config() or {}
+            if not cfg.get("configured", True):
+                await handle_inbox(update, context)
+                return
+            domains = _inbox_domains(cfg)
+            context.user_data["inbox_domains"] = domains
+            if len(domains) > 1:
+                rows = [[InlineKeyboardButton(
+                    domain, callback_data=f"mb:new:{idx}")]
+                    for idx, domain in enumerate(domains)]
+                rows.append([InlineKeyboardButton(
+                    bot_i18n.t(lang, "inbox.btn_back"),
+                    callback_data="mb:menu")])
+                await _reply(update, context,
+                             bot_i18n.t(lang, "inbox.pick_domain"),
+                             reply_markup=InlineKeyboardMarkup(rows))
+            else:
+                await _inbox_create_address(
+                    update, context, lang,
+                    domain=domains[0] if domains else None)
+        elif action == "new" and len(parts) == 3:
+            domains = (context.user_data.get("inbox_domains")
+                       or _inbox_domains(public_config() or {}))
+            idx = int(parts[2])
+            if not 0 <= idx < len(domains):
+                await _reply(update, context,
+                             bot_i18n.t(lang, "common.param_error"),
+                             reply_markup=_inbox_back_keyboard(lang))
+                return
+            await _inbox_create_address(update, context, lang,
+                                        domain=domains[idx])
+        elif action == "mails":
+            await _inbox_recent_mails(update, context, lang)
+        elif action == "addrs":
+            await _inbox_address_list(update, context, lang)
+        elif action in ("deladdr", "deladdr_yes") and len(parts) == 3:
+            addresses = context.user_data.get("inbox_addresses") or []
+            idx = int(parts[2])
+            if not 0 <= idx < len(addresses):
+                await _reply(update, context,
+                             bot_i18n.t(lang, "inbox.addr_gone"),
+                             reply_markup=_inbox_back_keyboard(lang))
+                return
+            item = addresses[idx]
+            address = _inbox_address_text(item)
+            if action == "deladdr":
+                keyboard = InlineKeyboardMarkup([
+                    [InlineKeyboardButton(
+                        bot_i18n.t(lang, "inbox.btn_confirm_delete"),
+                        callback_data=f"mb:deladdr_yes:{idx}")],
+                    [InlineKeyboardButton(
+                        bot_i18n.t(lang, "common.cancel_button"),
+                        callback_data="mb:addrs")],
+                ])
+                await _reply(
+                    update, context,
+                    bot_i18n.t(lang, "inbox.confirm_delete_addr",
+                               address=address),
+                    reply_markup=keyboard)
+            else:
+                await run_sync(delete_address, _inbox_address_id(item))
+                context.user_data.pop("inbox_addresses", None)
+                await _reply(
+                    update, context,
+                    bot_i18n.t(lang, "inbox.addr_deleted",
+                               address=address),
+                    reply_markup=_inbox_back_keyboard(lang))
+        elif action == "toggle_notify":
+            cfg = public_config() or {}
+            enabled = not bool(cfg.get("notify_enabled"))
+            update_inbox_config(notify_enabled=enabled, chat_id=chat_id)
+            await handle_inbox(update, context)
+        else:
+            await _reply(update, context,
+                         bot_i18n.t(lang, "common.param_error"),
+                         reply_markup=_inbox_back_keyboard(lang))
+    except (InboxError, ValueError) as exc:
+        key = ("inbox.addr_delete_failed"
+               if action == "deladdr_yes" else "inbox.error")
+        await _reply(update, context,
+                     bot_i18n.t(lang, key, error=exc),
+                     reply_markup=_inbox_back_keyboard(lang))
+
+
+async def inbox_poll_job(context):
+    """每 60 秒轮询收信邮箱新邮件，有新邮件双通道推送（TG + Bark）。
+
+    标题验证码优先（「验证码 <码> · <地址>」），正文发件人/主题；
+    Telegram 验证码放 Markdown 代码块点一下复制（notify_dual 无
+    parse_mode，故 TG 与 Bark 分开调），随后附验证码二维码图
+    （context.bot.send_photo，失败不阻断）；Bark 带 copy=验证码
+    （长按通知复制）。chat_id 取收信邮箱配置，
+    token 取 bot_config。未配置/通知关/无新邮件时静默；异常只记日志。
+    """
+    try:
+        mails = await run_sync(poll_new_mails)
+    except Exception as exc:  # noqa: BLE001 - job 异常只记日志
+        logger.warning("收信邮箱轮询异常：%s", exc)
+        return
+    if not mails:
+        return
+    try:
+        cfg = load_inbox_config() or {}
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("收信邮箱读配置异常：%s", exc)
+        return
+    if cfg.get("notify_enabled") is False:
+        return
+    chat_id = cfg.get("chat_id")
+    if not chat_id:
+        logger.warning("收信邮箱有新邮件但未记录通知 chat_id，跳过推送"
+                       "（打开一次菜单 53 即记录）")
+        return
+    for mail in _inbox_items(mails, "mails"):
+        address = str(mail.get("address") or "")
+        code = str(mail.get("code") or "").strip()
+        if code:
+            title = bot_i18n.t("zh", "inbox.notify_code_title",
+                               code=code, address=address)
+        else:
+            title = bot_i18n.t("zh", "inbox.notify_mail_title",
+                               address=address)
+        body_lines = []
+        if mail.get("source"):
+            body_lines.append(bot_i18n.t("zh", "inbox.mail_from",
+                                         source=mail["source"]))
+        if mail.get("subject"):
+            body_lines.append(bot_i18n.t("zh", "inbox.mail_subject",
+                                         subject=mail["subject"]))
+        preview = str(mail.get("body_preview") or "").strip()
+        if preview and not code:
+            body_lines.append(preview[:200])
+        body = "\n".join(body_lines)
+        tg_lines = [escape_markdown(title, version=1)]
+        if code:
+            tg_lines += ["", _md_code_block(code)]
+        if body:
+            tg_lines += ["", escape_markdown(body, version=1)]
+        try:
+            ok, _err = await run_sync(
+                send_telegram_message, bot_config.TELEGRAM_BOT_TOKEN,
+                chat_id, "\n".join(tg_lines), parse_mode="Markdown")
+            if not ok:  # Markdown 解析失败等：退回纯文本再发一次
+                await run_sync(
+                    send_telegram_message,
+                    bot_config.TELEGRAM_BOT_TOKEN, chat_id,
+                    f"{title}\n\n{body}" if body else title)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("收信邮箱 TG 推送异常：%s", exc)
+        if code:
+            try:
+                await context.bot.send_photo(
+                    chat_id=chat_id,
+                    photo=BytesIO(qr_png_bytes(code)),
+                    caption=bot_i18n.t("zh", "inbox.qr_code_caption",
+                                       code=code))
+            except Exception as exc:  # noqa: BLE001 - 二维码失败不阻断
+                logger.warning("收信邮箱二维码推送异常：%s", exc)
+        try:
+            await run_sync(send_bark, title, body, group="inbox",
+                           copy=code or None)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("收信邮箱 Bark 推送异常：%s", exc)
 
 
 # ---- 18. 订阅信息 ----
@@ -13030,6 +13485,7 @@ _DISPATCH = {
     "emaildomains": handle_email_domains,
     "tftp": handle_tftp,
     "cost_guard": handle_cost_guard,
+    "inbox": handle_inbox,
     "rename": handle_rename_prompt,
     "dd": handle_dd_prompt,
     "console": handle_console,

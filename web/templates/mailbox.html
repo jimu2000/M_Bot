@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{# Inbox (temp-mail) page: config card (Worker URL / admin password /
+   domains / notify switch), random address generation with one-click
+   copy, address list, and recent mails with highlighted verification
+   codes. Data: GET/POST /api/mailbox/config, POST /api/mailbox/test,
+   /api/mailbox/addresses, /api/mailbox/mails. The admin password is
+   never returned by the API; the input stays blank to keep it.
+   收信邮箱页：配置卡（Worker 地址 / 管理员密码 / 域名列表 / 通知
+   开关）、随机生成地址一键复制 + 二维码、地址列表、最近邮件（验证码高亮 + 二维码）。
+   管理员密码接口永不返回，输入框留空表示保持不变。 #}
+{% block title %}收信邮箱 · M_Bot Oracle开源管理面板{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1 data-i18n="mailbox.title">收信邮箱</h1>
+  <div class="spacer"></div>
+  <button type="button" class="btn" id="btn-refresh-mailbox" data-i18n="mailbox.refresh">↻ 刷新</button>
+</div>
+
+<p style="color: var(--text-muted); margin-top: -8px;" data-i18n="mailbox.intro">
+  基于 Cloudflare Worker 的临时收信邮箱：随机生成地址收验证码，
+  新邮件会提取验证码并可推送通知。管理员密码只存服务器本机，
+  页面上永不显示。
+</p>
+
+<div id="mailbox-loading" class="card" style="text-align: center; color: var(--text-muted);" data-i18n="mailbox.loading">
+  加载中…
+</div>
+
+<div id="mailbox-error" class="card" hidden>
+  <p id="mailbox-error-text" style="color: var(--danger);"></p>
+</div>
+
+<div id="mailbox-body" hidden>
+  <div class="card">
+    <h2 data-i18n="mailbox.config_title">Worker 配置</h2>
+    <p id="mailbox-config-status" style="color: var(--text-muted);"></p>
+    <div class="form-group">
+      <label for="mailbox-worker-url" data-i18n="mailbox.worker_url_label">Worker 地址</label>
+      <input type="text" id="mailbox-worker-url" placeholder="https://your-worker.workers.dev"
+             data-i18n-placeholder="mailbox.worker_url_ph"
+             autocomplete="off" spellcheck="false" style="width: 100%;">
+    </div>
+    <div class="form-group">
+      <label for="mailbox-admin-password" data-i18n="mailbox.admin_password_label">管理员密码</label>
+      <input type="password" id="mailbox-admin-password" placeholder="留空表示不改"
+             data-i18n-placeholder="mailbox.admin_password_ph"
+             autocomplete="off" style="width: 100%;">
+    </div>
+    <div class="form-group">
+      <label for="mailbox-domains" data-i18n="mailbox.domains_label">域名列表（逗号分隔）</label>
+      <input type="text" id="mailbox-domains" placeholder="example.com, mail.example.org"
+             data-i18n-placeholder="mailbox.domains_ph"
+             autocomplete="off" spellcheck="false" style="width: 100%;">
+    </div>
+    <div class="form-group">
+      <label>
+        <input type="checkbox" id="mailbox-notify">
+        <span data-i18n="mailbox.notify_label">新邮件通知（Telegram / Bark）</span>
+      </label>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <button type="button" class="btn btn-primary" id="btn-save-mailbox-config" data-i18n="mailbox.save">保存</button>
+      <button type="button" class="btn" id="btn-test-mailbox" data-i18n="mailbox.test_connection">🔌 测试连接</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="mailbox.generate_title">生成随机地址</h2>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: end;">
+      <div class="form-group" style="flex: 1 1 180px;">
+        <label for="mailbox-gen-domain" data-i18n="mailbox.gen_domain_label">域名</label>
+        <select id="mailbox-gen-domain" style="width: 100%;"></select>
+      </div>
+      <div class="form-group" style="flex: 1 1 180px;">
+        <label for="mailbox-gen-name" data-i18n="mailbox.gen_name_label">前缀（可选，留空随机）</label>
+        <input type="text" id="mailbox-gen-name" placeholder="留空随机生成"
+               data-i18n-placeholder="mailbox.gen_name_ph"
+               autocomplete="off" spellcheck="false" style="width: 100%;">
+      </div>
+      <button type="button" class="btn btn-primary" id="btn-gen-mailbox-address" data-i18n="mailbox.generate">🎲 生成地址</button>
+    </div>
+    <div id="mailbox-generated" hidden style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+      <code id="mailbox-generated-address" style="font-size: 1.05em; word-break: break-all;"></code>
+      <button type="button" class="btn btn-sm" id="btn-copy-generated" data-i18n="mailbox.copy">📋 复制</button>
+      <img id="mailbox-generated-qr" width="120" height="120"
+           alt="邮箱地址二维码（扫码复制）" data-i18n-alt="mailbox.qr_address_alt"
+           title="二维码（扫码复制）" data-i18n-title="mailbox.qr_alt"
+           style="background: #fff; border: 1px solid var(--border); border-radius: 8px;">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="mailbox.addresses_title">地址列表</h2>
+    <div id="mailbox-addresses"></div>
+  </div>
+
+  <div class="card">
+    <div style="display: flex; gap: 8px; align-items: center;">
+      <h2 data-i18n="mailbox.mails_title" style="margin: 0;">最近邮件</h2>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-sm" id="btn-refresh-mails" data-i18n="mailbox.refresh_mails">↻ 刷新邮件</button>
+    </div>
+    <div id="mailbox-mails" style="margin-top: 12px;"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/mailbox.js?v={{ app_version }}"></script>
+{% endblock %}

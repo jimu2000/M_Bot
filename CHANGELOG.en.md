@@ -7,6 +7,16 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [2.43.25] - 2026-12-12
+
+Patch release (patch +1): new inbox feature integrating cloudflare_temp_email. Note: z's patch originally planned as v2.43.25 moves to v2.43.26. This release pushes to GitHub main, tags v2.43.25, and deploys to .160; deployment does not change the cost-guard test config or touch the Seoul test instance.
+
+- **Inbox (panel + bot menu 53)**: talks to a self-deployed cloudflare_temp_email Worker admin API. The panel Inbox page configures the Worker URL, admin password (stored in tgbot/data/inbox.json, mode 0600, shared by panel and bot, never echoed back), receiving domains, and the new-mail notification toggle; generate random addresses (one-click copy), view recent mail, auto-extracted verification codes (one-click copy), delete mail/addresses. Bot menu 53 mirrors this: generate, recent mail, address list/delete, notification toggle, with addresses and codes sent as code blocks for tap-to-copy plus QR code images; the panel shows QR codes beside generated addresses and codes, and Bark pushes carry a copy field for long-press copying the code.
+- **New-mail notifications**: the bot polls every 60 seconds; when enabled, new mail is pushed via Telegram + Bark with the verification code first in the title; first enable only records the watermark. If the Worker already pushes on its own, turn this off to avoid duplicates.
+- **Generic and redacted**: no hardcoded domain, Worker URL, or password; placeholders in the config block; unconfigured state degrades gracefully in both panel and bot. A one-click Worker deployment wizard is not in this release (API integration first; deploy the Worker per the cloudflare_temp_email project) and is planned as follow-up.
+- **Version bump to v2.43.25**: VERSION, README.md and md/en/README.md headers, and the three MBOT_PINNED_TAG copies move together; MBOT_PINNED_COMMIT holds the v2.43.24 tag's real commit 47e40a46.
+- **Tests**: new core client tests (config 0600/redaction, code extraction, mail parsing, poll watermark), web route tests (401 unauthenticated, password never echoed, unconfigured degradation, SSRF rejection), bot menu 53 tests (dispatch, generate, delete confirm, notification push); menu count assertions 51→52.
+
 ## [2.43.24] - 2026-12-12
 
 Patch release (patch +1): documentation release adding the Telegram bug-report group and linking it from the top of both READMEs. Note: z's patch originally planned as v2.43.24 moves to v2.43.25. This release pushes to GitHub main, tags v2.43.24, and deploys to .160; deployment does not change the cost-guard test config or touch the Seoul test instance.

@@ -181,7 +181,7 @@ class TestMenuPageSize(unittest.TestCase):
         self.assertNotIn("24. 清除缓存和占用", texts)
 
     def test_three_pages_total(self):
-        self.assertEqual(len(ORACLE_MENU_ITEMS), 51)  # 46 + 菜单 48/49/50/51/52（2026-12-11）
+        self.assertEqual(len(ORACLE_MENU_ITEMS), 52)  # 46 + 菜单 48/49/50/51/52/53
         # 46 项（13 号已删，新增 45/46 号，v2.37.3 新增 47 号），每页 22 项
         # 共 3 页：第 2 页末尾是 45 号，第 3 页是 46/47 号；越界页码钳制到
         # 最后一页。

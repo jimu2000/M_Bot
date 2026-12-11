@@ -212,6 +212,13 @@ def email_page(request: Request):
     return redirect or _render(request, "email.html", "Email Delivery")
 
 
+@router.get("/mailbox")
+def mailbox_page(request: Request):
+    """收信邮箱页（Cloudflare Worker 临时邮箱）。"""
+    redirect = _require_login(request)
+    return redirect or _render(request, "mailbox.html", "收信邮箱")
+
+
 @router.get("/terminal")
 def terminal_page(request: Request):
     """SSH 终端页。"""

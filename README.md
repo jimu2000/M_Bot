@@ -1,6 +1,6 @@
 # M_Bot 甲骨文云开源管理面板
 
-> **当前版本：v2.43.24** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
+> **当前版本：v2.43.25** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
 >
 > 💬 Bug 上报交流群（Telegram）：[M_Bot Bug 上报交流群](https://t.me/+Ib1nbvfaC_wzN2Q5) — 提 bug 请附版本号、复现步骤与相关日志，并先脱敏（不要发 Token、私钥、密码、真实 IP/OCID）
 
@@ -199,7 +199,7 @@ key_file 如果已经在 `/root` 下，机器人保留原路径；否则自动�
 - 磁盘：启动盘列表 / 扩容 / 删除 / 孤儿盘清理 / VPU 修改
 - 配额：免费额度汇总、A1 配置体检、开机前配额预检（`can_launch`）
 - 对象存储：Bucket 创建 / 删除 / 对象上传 / 下载 / 列表
-- 邮件服务：Email Delivery 发件人管理
+- 邮件服务：Email Delivery 发件人管理；收信邮箱（对接 cloudflare_temp_email Worker，随机地址、验证码识别、面板+机器人菜单 53、新邮件 Bark/TG 通知）
 - 抢机（`grabber.py`）：`--no-retry` 快速失败、随机抖动间隔、429 指数退避、
   配额不足检测（停机并通知，不无限重试）、CPU 型号筛选（如只留 AMD EPYC 7J13）
 

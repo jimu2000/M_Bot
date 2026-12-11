@@ -158,6 +158,7 @@ from web.routes import gfw as gfw_routes
 from web.routes import hosts as hosts_routes
 from web.routes import iam as iam_routes
 from web.routes import inspect as inspect_routes
+from web.routes import mailbox as mailbox_routes
 from web.routes import instances as instances_routes
 from web.routes import monitor as monitor_routes
 from web.routes import monthly_cost as monthly_cost_routes
@@ -361,6 +362,7 @@ def create_app():
     app.include_router(hosts_routes.router)
     app.include_router(objectstorage_routes.router)
     app.include_router(email_routes.router)
+    app.include_router(mailbox_routes.router)
     app.include_router(plans_routes.router)
     app.include_router(profiles_routes.router)
     app.include_router(iam_routes.router)

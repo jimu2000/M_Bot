@@ -298,6 +298,8 @@ def build_application():
     application.add_handler(CallbackQueryHandler(
         handlers_extra.cost_guard_callback, pattern=r"^cg:"))
     application.add_handler(CallbackQueryHandler(
+        handlers_extra.inbox_callback, pattern=r"^mb:"))
+    application.add_handler(CallbackQueryHandler(
         handlers_extra.gfw_callback, pattern=r"^gfw:"))
     application.add_handler(CallbackQueryHandler(
         handlers_extra.keepalive_callback, pattern=r"^k:"))
@@ -411,6 +413,13 @@ def build_application():
                 minutes=handlers_extra.GFW_CHECK_INTERVAL_MINUTES),
             first=datetime.timedelta(seconds=60),
             name="gfw_check")
+        # 收信邮箱（菜单 53）：每 60 秒轮询新邮件，验证码优先双通道推送；
+        # 未配置/通知关时 job 内部静默跳过。
+        job_queue.run_repeating(
+            handlers_extra.inbox_poll_job,
+            interval=datetime.timedelta(seconds=60),
+            first=datetime.timedelta(seconds=60),
+            name="inbox_poll")
     else:
         logging.getLogger(__name__).warning(
             "job_queue 不可用（未安装 python-telegram-bot[job-queue]），"

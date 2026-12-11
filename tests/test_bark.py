@@ -274,6 +274,32 @@ class TestSendBark(unittest.TestCase):
         payload = json.loads(mock_enc.call_args[0][0].decode("utf-8"))
         self.assertNotIn("url", payload)
 
+    def test_copy_included_in_payload_when_passed(self):
+        """传 copy 时 payload 带 copy（长按通知复制验证码）。"""
+        with patch.object(bark_mod, "encrypt_payload",
+                          return_value=("ct", "iv")) as mock_enc, \
+                patch.object(bark_mod, "_open_no_redirect",
+                             return_value=self._ok_response()):
+            ok, err = bark_mod.send_bark(
+                "t", "b", copy="654321",
+                config={"url": TEST_URL, "key": TEST_KEY, "enabled": True})
+        self.assertTrue(ok, err)
+        payload = json.loads(mock_enc.call_args[0][0].decode("utf-8"))
+        self.assertEqual(payload["copy"], "654321")
+
+    def test_copy_absent_from_payload_when_not_passed(self):
+        """不传 copy 时 payload 不含 copy 键（现有调用行为不变）。"""
+        with patch.object(bark_mod, "encrypt_payload",
+                          return_value=("ct", "iv")) as mock_enc, \
+                patch.object(bark_mod, "_open_no_redirect",
+                             return_value=self._ok_response()):
+            ok, err = bark_mod.send_bark(
+                "t", "b", config={"url": TEST_URL, "key": TEST_KEY,
+                                  "enabled": True})
+        self.assertTrue(ok, err)
+        payload = json.loads(mock_enc.call_args[0][0].decode("utf-8"))
+        self.assertNotIn("copy", payload)
+
     def test_payload_body_drops_duplicate_title_line(self):
         """Bark payload：body 首行恰等于 title 时去掉该行（真跑验证）。
         2026-12-08 用户在 Bark 历史里看到开机成功、DD 完成两条的

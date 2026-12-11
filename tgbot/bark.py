@@ -4,7 +4,8 @@
 {"title", "body", "level": "active", "group"}，AES-256-CBC 加密
 （key 是 32 字节原文，IV 每次随机 16 位 ASCII 字符），
 POST ciphertext（base64）+ iv（原文）到 Bark 推送地址。
-payload 可选带 "url" 字段（点通知直接打开该链接）。
+payload 可选带 "url" 字段（点通知直接打开该链接），可选带
+"copy" 字段（长按通知复制该内容，如验证码）。
 加密只用 cryptography 库；未安装时直接报错提示安装，绝不把
 Key 传给 openssl 命令行（argv 会进进程表，可被同机其他用户看到）。
 
@@ -455,13 +456,16 @@ def _strip_duplicate_title(title, body):
     return body
 
 
-def send_bark(title, body, group=BARK_GROUP, url=None, config=None):
+def send_bark(title, body, group=BARK_GROUP, url=None, config=None,
+              copy=None):
     """发一条加密 Bark 推送，返回 (ok, error)。
 
     config 不传时读存储的配置；未配置或开关关闭时直接返回失败，
     不发请求（调用方决定是否静默）。Key/URL 绝不出现在返回值里。
     url 传入时放进加密前的 payload（Bark 的 url 字段，点通知
     直接打开该链接）；不传时 payload 里不含 url 键。
+    copy 传入时同样放进 payload（Bark 的 copy 字段，长按通知
+    复制该内容，如收信邮箱验证码）；不传时不含 copy 键。
     M13（2026-11-30 第五份审计）：发送前复核目标地址（防 DNS
     重绑定与配置文件被改），且不跟随重定向到内网。
     M-5（v2.29.2）：取数连接用 _open_no_redirect 的钉死 IP 建连
@@ -480,6 +484,8 @@ def send_bark(title, body, group=BARK_GROUP, url=None, config=None):
     data = {"title": title, "body": body, "level": "active", "group": group}
     if url:
         data["url"] = url
+    if copy:
+        data["copy"] = copy
     payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
     try:
         ciphertext, iv = encrypt_payload(payload, cfg["key"])
