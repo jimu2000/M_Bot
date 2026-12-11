@@ -23,7 +23,7 @@ oci==2.193.0
 python-telegram-bot[job-queue]==22.8
 
 # Web 面板（阶段 3，FastAPI + WebSocket + Paramiko + xterm.js 前端）
-# 已验证版本：fastapi 0.165.0、paramiko 5.1.0、jinja2 3.1.6、websockets 17.4
+# 已验证版本：fastapi 0.165.2、paramiko 5.1.0、jinja2 3.1.6、websockets 17.4
 fastapi==0.165.2
 uvicorn==0.55.0
 paramiko==5.1.0
