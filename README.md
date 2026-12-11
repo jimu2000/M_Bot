@@ -1,6 +1,6 @@
 # M_Bot 甲骨文云开源管理面板
 
-> **当前版本：v2.43.22** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
+> **当前版本：v2.43.23** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
 
 简体中文 | [English](md/en/README.md)
 

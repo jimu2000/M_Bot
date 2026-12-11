@@ -5,12 +5,15 @@
 - 每账号本月至今（MTD）费用 vs SGD 1.00 预算（用量 API）。
 - 检测本月费用较上次检查的变化（state 文件记上次费用）。
 - 列各订阅区域的实例；RUNNING 且形状不是免费规格（A1.Flex /
-  E2.1.Micro）的付费实例自动 STOP（只停机不删除）。Always Free
-  只在账号 home 区免费：非 home 区的 A1.Flex / E2.1.Micro 实际
-  收费，按付费实例处理且不占 home 区免费额度；拿不到 home 区
-  时这类实例判定不明，只报警、绝不自动停。
-- 检测免费额度超限（只统计 home 区：A1 > 4 OCPU / 24GB，
-  E2 > 2 台）。
+  E2.1.Micro）的付费实例自动 STOP（只停机不删除）。跨区计费
+  口径（账单实证）：A1 计算免费额度按租户总量算（含跨区），
+  总量在额度内跨区机计算免费、只收非 home 区启动盘硬盘费；
+  总量超额度时超额部分计算+硬盘都收费。跨区机仍有费用，
+  按付费实例处理并优先；E2 跨区证据不足，保守按付费处理
+  并注明不确定。拿不到 home 区时这类实例判定不明，只报警、
+  绝不自动停。
+- 检测免费额度超限（A1 按租户总量 > 4 OCPU / 24GB，
+  E2 home 区 > 2 台）。
 
 本模块是同步逻辑（OCI CLI 调用），定时任务在
 tgbot/handlers_extra.billing_check_job 里，经 run_sync 调用。
@@ -94,13 +97,39 @@ def profile_home_region(profile):
     return clean_region((cfg or {}).get("region"))
 
 
-def cross_region_reason(shape, region, home_region):
-    """跨区免费规格实际收费的判定理由（中英双语）。"""
+def cross_region_reason(shape, region, home_region,
+                        over_quota=False):
+    """跨区免费规格的判定理由（中英双语）。
+
+    A1 计算免费额度按租户总量算（含跨区）：总量在额度内跨区机
+    计算免费、只收非 home 区启动盘硬盘费（账单实证）；总量超
+    额度时超额部分计算+硬盘都收费。E2 跨区证据不足，保守按
+    付费处理并注明不确定，不凭猜放行。
+    """
+    if shape == "VM.Standard.E2.1.Micro":
+        return (
+            f"{shape} 在非 home 区 {region}（home 区 "
+            f"{home_region}），跨区计费证据不足，保守按付费"
+            "处理（至少硬盘收费）",
+            f"{shape} is in non-home region {region} (home "
+            f"region {home_region}); cross-region billing "
+            "evidence is insufficient, so it is conservatively "
+            "treated as paid (at least the boot volume is billed)",
+        )
+    if over_quota:
+        return (
+            f"{shape} 跨区（{region}，home 区 {home_region}）"
+            "且超免费总量，计算+硬盘收费",
+            f"{shape} is cross-region ({region}, home region "
+            f"{home_region}) and over the tenant free-quota "
+            "total; compute and boot volume are billed",
+        )
     return (
-        f"{shape} 在非 home 区 {region}（home 区 {home_region}），"
-        "Always Free 不适用，实际收费",
-        f"{shape} is in non-home region {region} (home region "
-        f"{home_region}); Always Free does not apply, so it is billed",
+        f"{shape} 跨区（{region}，home 区 {home_region}）："
+        "计算在免费额度内免费，只收硬盘费",
+        f"{shape} is cross-region ({region}, home region "
+        f"{home_region}): compute is free within the tenant "
+        "free quota, the boot volume is billed",
     )
 
 
@@ -481,10 +510,10 @@ def check_account_billing(profile, now=None, stop_paid=True):
     STOP（结果里 stopped 列出已停的，stop_errors 列出停失败的）；
     stop_paid=False（网页手动检查）时只查不动作，付费实例只记录
     在 paid_running 里，绝不停机。工作服务器在保护名单里的绝不停。
-    Always Free 只在 home 区免费：非 home 区的 A1.Flex /
-    E2.1.Micro 记 paid_running（理由写明非 home 区实际收费）、
-    定时检查同样自动 STOP，且不占 home 区免费额度；free_over
-    配额只统计 home 区实例。拿不到 home 区时 A1/E2 记 uncertain
+    跨区 A1 计算在租户免费总量内免费、只收硬盘费，超总量
+    计算+硬盘收费；跨区机仍记 paid_running、定时检查同样
+    自动 STOP；free_over 的 A1 按租户总量统计。拿不到 home
+    区时 A1/E2 记 uncertain
     只报警、绝不自动停（非免费规格仍是付费，不受影响）。
     """
     cfg = bot_config.get_profile_config(profile)
@@ -502,6 +531,7 @@ def check_account_billing(profile, now=None, stop_paid=True):
     a1_ocpus = 0.0
     a1_mem = 0.0
     e2_count = 0
+    pending = []
     for region in regions:
         region_cli = bot_config.get_oci_client(profile=profile,
                                                region=region)
@@ -512,8 +542,6 @@ def check_account_billing(profile, now=None, stop_paid=True):
             continue
         for inst in region_instances or []:
             shape_config = inst.get("shape-config") or {}
-            ocpus = shape_config.get("ocpus")
-            mem = shape_config.get("memory-in-gbs")
             rec = {
                 "name": inst.get("display-name"),
                 "id": inst.get("id"),
@@ -521,61 +549,91 @@ def check_account_billing(profile, now=None, stop_paid=True):
                 "state": inst.get("lifecycle-state"),
                 "region": region,
                 "home_region": home_region,
-                "ocpus": ocpus,
-                "memory": mem,
+                "ocpus": shape_config.get("ocpus"),
+                "memory": shape_config.get("memory-in-gbs"),
+                "time_created": inst.get("time-created"),
             }
             instances.append(rec)
-            if inst.get("lifecycle-state") != "RUNNING":
-                rec["classification"] = "not_running"
-                continue
-            shape = inst.get("shape")
-            if shape in FREE_SHAPES and not home_region:
-                rec["classification"] = "uncertain"
-                rec["reason"], rec["reason_en"] = unknown_home_reason(
-                    shape, region)
-                uncertain_found.append(rec)
-                continue
-            if shape in FREE_SHAPES and region != home_region:
-                rec["classification"] = "paid"
-                rec["cross_region"] = True
-                rec["reason"], rec["reason_en"] = cross_region_reason(
-                    shape, region, home_region)
-            elif shape == "VM.Standard.A1.Flex":
-                rec["classification"] = "free"
-                rec["reason"] = "A1 在 home 区，按免费额度合计判定"
-                rec["reason_en"] = (
-                    "A1 in the home region; counted against the "
-                    "free quota in aggregate")
-                a1_ocpus += ocpus or 0
-                a1_mem += mem or 0
-                continue
-            elif shape == "VM.Standard.E2.1.Micro":
-                rec["classification"] = "free"
-                rec["reason"] = "E2.1.Micro 在 home 区，按免费 2 台合计判定"
-                rec["reason_en"] = (
-                    "E2.1.Micro in the home region; counted against "
-                    "the free 2-instance quota in aggregate")
-                e2_count += 1
-                continue
-            else:
-                rec["classification"] = "paid"
-                rec["reason"] = f"非免费规格 {shape}"
-                rec["reason_en"] = f"non-free shape {shape}"
-            paid_found.append(rec)
-            if not stop_paid or is_protected_instance(inst):
-                continue
-            try:
-                stop_instance(region_cli, inst["id"])
-                stopped.append(rec)
-            except Exception as exc:  # noqa: BLE001
-                stop_errors.append({"instance": inst.get("display-name"),
-                                    "error": str(exc)})
+            pending.append((inst, rec, region_cli))
+    # A1 计算免费额度按租户总量分配（含跨区），创建时间先后占用；
+    # 放不进额度的记超额（跨区超额计算+硬盘收费，额度内跨区
+    # 只收硬盘费）。总量在额度内时全部跨区机都是只收硬盘费。
+    a1_over_ids = set()
+    used_ocpu = used_mem = 0.0
+    a1_running = [rec for _i, rec, _c in pending
+                  if rec["state"] == "RUNNING"
+                  and rec["shape"] == "VM.Standard.A1.Flex"]
+    for rec in sorted(a1_running,
+                      key=lambda r: (r.get("time_created")
+                                     or "9999")):
+        ocpus = rec.get("ocpus") or 0
+        mem = rec.get("memory") or 0
+        a1_ocpus += ocpus
+        a1_mem += mem
+        if used_ocpu + ocpus <= A1_OCPU_LIMIT \
+                and used_mem + mem <= A1_MEM_LIMIT:
+            rec["compute_free"] = True
+        else:
+            rec["compute_free"] = False
+            a1_over_ids.add(rec.get("id"))
+        used_ocpu += ocpus
+        used_mem += mem
+    for inst, rec, region_cli in pending:
+        region = rec["region"]
+        if rec["state"] != "RUNNING":
+            rec["classification"] = "not_running"
+            continue
+        shape = rec["shape"]
+        if shape in FREE_SHAPES and not home_region:
+            rec["classification"] = "uncertain"
+            rec["reason"], rec["reason_en"] = unknown_home_reason(
+                shape, region)
+            uncertain_found.append(rec)
+            continue
+        if shape in FREE_SHAPES and region != home_region:
+            rec["classification"] = "paid"
+            rec["cross_region"] = True
+            over = rec.get("id") in a1_over_ids
+            rec["billing_kind"] = (
+                "cross_e2_uncertain"
+                if shape == "VM.Standard.E2.1.Micro"
+                else "compute_and_disk" if over else "disk_only")
+            rec["reason"], rec["reason_en"] = cross_region_reason(
+                shape, region, home_region, over_quota=over)
+        elif shape == "VM.Standard.A1.Flex":
+            rec["classification"] = "free"
+            rec["reason"] = "A1 在 home 区，按租户免费额度总量判定"
+            rec["reason_en"] = (
+                "A1 in the home region; counted against the "
+                "tenant free-quota total")
+            continue
+        elif shape == "VM.Standard.E2.1.Micro":
+            rec["classification"] = "free"
+            rec["reason"] = "E2.1.Micro 在 home 区，按免费 2 台合计判定"
+            rec["reason_en"] = (
+                "E2.1.Micro in the home region; counted against "
+                "the free 2-instance quota in aggregate")
+            e2_count += 1
+            continue
+        else:
+            rec["classification"] = "paid"
+            rec["reason"] = f"非免费规格 {shape}"
+            rec["reason_en"] = f"non-free shape {shape}"
+        paid_found.append(rec)
+        if not stop_paid or is_protected_instance(inst):
+            continue
+        try:
+            stop_instance(region_cli, inst["id"])
+            stopped.append(rec)
+        except Exception as exc:  # noqa: BLE001
+            stop_errors.append({"instance": inst.get("display-name"),
+                                "error": str(exc)})
 
     free_over = []
     if a1_ocpus > A1_OCPU_LIMIT or a1_mem > A1_MEM_LIMIT:
         free_over.append(
             f"A1 超免费额度: {a1_ocpus} OCPU / {a1_mem} GB "
-            f"(上限 4 OCPU / 24 GB，仅 home 区 {home_region} 统计)")
+            f"(上限 4 OCPU / 24 GB，租户总量含跨区统计)")
     if e2_count > E2_COUNT_LIMIT:
         free_over.append(
             f"E2.1.Micro {e2_count} 台 (免费上限 2 台，"

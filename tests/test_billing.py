@@ -430,7 +430,7 @@ class TestCheckAccountBilling(unittest.TestCase):
             bill, "list_instances",
             side_effect=lambda cli, tenancy: by_region[cli])
 
-    def test_cross_region_a1_e2_paid_auto_stopped_not_in_quota(self):
+    def test_cross_region_a1_e2_paid_auto_stopped_tenant_quota(self):
         by_region = {
             "ap-singapore-1": self._instances(
                 ("home-main", "VM.Standard.A1.Flex", "RUNNING", 4, 24),
@@ -462,18 +462,25 @@ class TestCheckAccountBilling(unittest.TestCase):
             ["cross-a1", "cross-e2"])
         for rec in res["paid_running"]:
             self.assertTrue(rec["cross_region"])
-            self.assertIn("非 home 区", rec["reason"])
-            self.assertIn("Always Free 不适用", rec["reason"])
-            self.assertIn("Always Free does not apply",
-                          rec["reason_en"])
-        # 配额只算 home 区：4c/24g 与 E2 2 台都不超限。
-        self.assertEqual(res["a1_ocpus"], 4)
+            self.assertIn("跨区", rec["reason"])
+        by_name = {r["name"]: r for r in res["paid_running"]}
+        # home 4c/24g 已占满租户总量，跨区 1c/6g 超总量：
+        # 计算+硬盘收费。E2 跨区保守判定注明不确定。
+        self.assertEqual(by_name["cross-a1"]["billing_kind"],
+                         "compute_and_disk")
+        self.assertIn("计算+硬盘收费", by_name["cross-a1"]["reason"])
+        self.assertEqual(by_name["cross-e2"]["billing_kind"],
+                         "cross_e2_uncertain")
+        self.assertIn("证据不足", by_name["cross-e2"]["reason"])
+        # A1 按租户总量统计（含跨区）：5c/30g 超限；E2 home 2 台。
+        self.assertEqual(res["a1_ocpus"], 5)
         self.assertEqual(res["e2_count"], 2)
-        self.assertEqual(res["free_over"], [])
+        self.assertTrue(any("租户总量" in x
+                            for x in res["free_over"]))
         alerts = bill.collect_billing_alerts(
             [res], {"DEFAULT": {"mtd_cost": 0.0}})
         self.assertTrue(any("cross-a1" in a and "ap-seoul-1" in a
-                            and "非 home 区" in a for a in alerts))
+                            and "跨区" in a for a in alerts))
 
     def test_cross_region_protected_and_manual_not_stopped(self):
         by_region = {
@@ -495,7 +502,7 @@ class TestCheckAccountBilling(unittest.TestCase):
         self.assertEqual(len(res["paid_running"]), 1)
         alerts = bill.collect_billing_alerts(
             [res], {"DEFAULT": {"mtd_cost": 0.0}})
-        self.assertTrue(any("保护名单" in a and "非 home 区" in a
+        self.assertTrue(any("保护名单" in a and "跨区" in a
                             for a in alerts))
         # 网页手动检查只查不动作。
         with self._cross_region_setup(by_region), \
@@ -505,7 +512,7 @@ class TestCheckAccountBilling(unittest.TestCase):
         mock_stop.assert_not_called()
         alerts = bill.collect_billing_alerts(
             [res], {"DEFAULT": {"mtd_cost": 0.0}}, manual=True)
-        self.assertTrue(any("只查不动作" in a and "非 home 区" in a
+        self.assertTrue(any("只查不动作" in a and "跨区" in a
                             for a in alerts))
 
     def test_missing_home_region_uncertain_alert_only(self):

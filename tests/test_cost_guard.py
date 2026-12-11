@@ -600,7 +600,7 @@ class RunCheckTest(unittest.TestCase):
 
 
 class CrossRegionClassifyTest(unittest.TestCase):
-    def test_cross_a1_e2_paid_not_occupy_home_quota(self):
+    def test_cross_a1_e2_paid_tenant_quota_allocation(self):
         items = [
             inst("home-main", ocpus=4, mem=24,
                  created="2026-01-01T00:00:00Z"),
@@ -616,12 +616,18 @@ class CrossRegionClassifyTest(unittest.TestCase):
         ]
         out = {r["display-name"]: r
                for r in classify_instances(items)}
-        self.assertEqual(out["home-main"]["classification"], "free")
+        # 跨区旧机先占租户免费总量（只收硬盘费），home 新机
+        # 4c/24g 放不进剩余额度记超额付费。
+        self.assertEqual(out["home-main"]["classification"], "paid")
         self.assertEqual(out["cross-a1"]["classification"], "paid")
         self.assertTrue(out["cross-a1"]["cross_region"])
-        self.assertIn("非 home 区", out["cross-a1"]["reason"])
-        self.assertIn("Always Free 不适用", out["cross-a1"]["reason"])
-        self.assertIn("Always Free does not apply",
+        self.assertEqual(out["cross-a1"]["billing_kind"],
+                         "disk_only")
+        self.assertTrue(out["cross-a1"]["compute_free"])
+        self.assertIn("只收硬盘费", out["cross-a1"]["reason"])
+        self.assertIn("计算在免费额度内免费",
+                      out["cross-a1"]["reason"])
+        self.assertIn("boot volume is billed",
                       out["cross-a1"]["reason_en"])
         self.assertEqual(out["home-e0"]["classification"], "free")
         self.assertEqual(out["home-e1"]["classification"], "free")
@@ -704,8 +710,8 @@ class CrossRegionRunTest(unittest.TestCase):
     run_check = RunCheckTest.run_check
 
     def test_cross_old_deleted_first_after_downscale(self):
-        # 跨区旧 A1 先降到 1c6g（仍收费），删除步第一个删它；
-        # home 区新付费机器随后处理（降配回额度内则不删）。
+        # 跨区旧 A1 在租户额度内只收硬盘费，降配不省计算费
+        # 跳过降配，删除步第一个删它止硬盘费。
         self.instances = [
             inst("home-main", ocpus=2, mem=12,
                  created="2026-01-01T00:00:00Z"),
@@ -720,12 +726,10 @@ class CrossRegionRunTest(unittest.TestCase):
         self.assertEqual(self.terminated,
                          ["ocid1.instance.oc1..cross-old"])
         downscaled = {x["name"]: x for x in record["downscaled"]}
-        self.assertIn("cross-old", downscaled)
-        self.assertTrue(downscaled["cross-old"]["cross_region"])
-        self.assertIn("降配后仍收费",
-                      downscaled["cross-old"]["reason"])
+        self.assertNotIn("cross-old", downscaled)
         terminated = record["terminated"][0]
-        self.assertIn("非 home 区", terminated["reason"])
+        self.assertIn("跨区", terminated["reason"])
+        self.assertEqual(terminated["billing_kind"], "disk_only")
         self.assertTrue(any("跨区付费机器优先删除" in body
                             for _t, body in self.notices))
 

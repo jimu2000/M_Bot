@@ -21,11 +21,14 @@
     删除只删到按规格回到免费额度内为止，绝不多删。保护机器是
     最后底线：非保护手段用尽且金额仍超，可选“保护机最后降配”
     （默认开）只降配保护 A1，永不删除/停机保护机器。
-  - Always Free 只在账号 home 区免费：非 home 区的 A1.Flex /
-    E2.1.Micro 实际收费，直接记付费且不占 home 区免费额度；
-    跨区付费机器是止损第一优先（不论创建时间新旧都排在 home
-    区机器前面，跨区组内最新优先），降配后仍收费、不会只降配
-    就结束。拿不到 home 区时 A1/E2 判定不明，只报警。
+  - 跨区计费口径（账单实证）：A1 计算免费额度按租户总量算
+    （含跨区），总量在额度内跨区机计算免费、只收非 home 区
+    启动盘硬盘费，总量超额度时超额部分计算+硬盘都收费。
+    跨区机仍有费用、记付费且是止损第一优先（不论新旧排在
+    home 区前面，组内最新优先）；额度内跨区机降配不省计算
+    费，跳过降配直接进删除/停机步止硬盘费。E2 跨区证据
+    不足，保守记付费并注明不确定。拿不到 home 区时 A1/E2
+    判定不明，只报警。
   - 判定不了是否付费的实例（规格配置缺失、创建时间缺失导致
     免费额度归属不明、公网 IP 查不到导致保护名单无法核对）只
     报警、不自动停，宁可漏停不可误停免费主力机。
@@ -166,6 +169,10 @@ COST_GUARD_COST_INCREASE_EPSILON = 0.0001
 # Trigger records kept in the config file (newest last).
 # 配置文件里保留的触发记录条数（最新在最后）。
 COST_GUARD_MAX_RECORDS = 50
+# Per-check log entries kept (every check round, triggered or not,
+# so MTD/threshold/result can be replayed after the fact).
+# 每轮检查日志保留条数（触发与否都记，事后可复盘金额走势）。
+COST_GUARD_MAX_CHECK_LOG = 200
 # Env var listing always-protected main-host IPs (comma/space
 # separated); shared with the one-click DD protection. 永远受保护的
 # 主力机 IP 环境变量（逗号/空格分隔），与一键 DD 的保护名单共用。
@@ -208,6 +215,7 @@ def default_cost_guard(profiles=None):
         "last_checked_at": None,
         "last_triggered_by_profile": {},
         "records": [],
+        "check_log": [],
     }
 
 
@@ -283,6 +291,9 @@ def normalize_cost_guard(raw, profiles=None):
     records = raw.get("records")
     cfg["records"] = (records[-COST_GUARD_MAX_RECORDS:]
                       if isinstance(records, list) else [])
+    check_log = raw.get("check_log")
+    cfg["check_log"] = (check_log[-COST_GUARD_MAX_CHECK_LOG:]
+                        if isinstance(check_log, list) else [])
     return cfg
 
 
@@ -400,7 +411,7 @@ def update_cost_guard(fields, path=None, profiles=None):
             "（acknowledged_delete_instances）")
     # 保留运行状态（记录/上次检查/冷却），不被设置更新冲掉。
     for key in ("last_checked_at", "last_triggered_by_profile",
-                "records"):
+                "records", "check_log"):
         new[key] = current[key]
     return save_cost_guard(new, path, profiles)
 
@@ -463,12 +474,13 @@ def classify_instances(instances, home_region=None):
     自动停/删。返回新列表，每项多 classification / reason /
     reason_en / home_region / cross_region 字段：
       - 非免费规格（非 A1.Flex / E2.1.Micro）：paid；
-      - 非 home 区的 A1.Flex / E2.1.Micro：paid（Always Free
-        只在 home 区免费，跨区实际收费），不占用 home 区免费
-        额度配额；
-      - home 区 A1：按创建时间先后占用 4 OCPU / 24GB 免费额度，
-        放不进剩余免费额度的记 paid（超免费额度）；规格配置或
-        创建时间缺失导致归属不明时记 uncertain；
+      - A1 计算免费额度按租户总量分配（含跨区），创建时间
+        先后占用 4 OCPU / 24GB：home 区额度内 free、超额
+        paid；跨区额度内 paid 但只收硬盘费（billing_kind=
+        disk_only、compute_free=True），跨区超额 paid 且
+        计算+硬盘收费；规格/创建时间缺失归属不明记 uncertain；
+      - 非 home 区 E2.1.Micro：paid（证据不足保守判定，
+        billing_kind=cross_e2_uncertain）；
       - home 区 E2.1.Micro：按创建时间前 2 台 free，其余 paid；
         创建时间缺失且总数超 2 台时记 uncertain；
       - 非 RUNNING：not_running（不停也不报警）。
@@ -504,17 +516,22 @@ def classify_instances(instances, home_region=None):
                     shape, rec.get("region"))
                 unknown.append(rec)
             elif rec.get("region") != home_region:
-                rec["classification"] = "paid"
                 rec["cross_region"] = True
-                rec["reason"], rec["reason_en"] = cross_region_reason(
-                    shape, rec.get("region"), home_region)
+                if shape == "VM.Standard.E2.1.Micro":
+                    rec["classification"] = "paid"
+                    rec["billing_kind"] = "cross_e2_uncertain"
+                    rec["reason"], rec["reason_en"] = \
+                        cross_region_reason(
+                            shape, rec.get("region"), home_region)
                 cross.append(rec)
             else:
                 home.append(rec)
         return cross, home, unknown
 
-    # A1：只统计 home 区占用免费额度，跨区不占配额。
-    _cross_a1, a1, _unknown_a1 = split_free("VM.Standard.A1.Flex")
+    # A1：计算免费额度按租户总量分配（含跨区），创建时间先后占用。
+    cross_a1, home_a1, _unknown_a1 = split_free(
+        "VM.Standard.A1.Flex")
+    a1 = cross_a1 + home_a1
     a1_missing_time = any(not r.get("time-created") for r in a1)
     used_ocpu = 0.0
     used_mem = 0.0
@@ -542,25 +559,35 @@ def classify_instances(instances, home_region=None):
                     "A1 free-quota allocation unclear (an instance "
                     "lacks creation time or shape config)")
                 continue
-        if used_ocpu + ocpus <= A1_OCPU_LIMIT \
-                and used_mem + mem <= A1_MEM_LIMIT:
+        within = (used_ocpu + ocpus <= A1_OCPU_LIMIT
+                  and used_mem + mem <= A1_MEM_LIMIT)
+        rec["compute_free"] = within
+        if rec.get("cross_region"):
+            # 跨区仍有硬盘费：额度内只收硬盘、超额计算+硬盘，
+            # 都记 paid 并优先处理，绝不判免费逃过熔断。
+            rec["classification"] = "paid"
+            rec["billing_kind"] = (
+                "disk_only" if within else "compute_and_disk")
+            rec["reason"], rec["reason_en"] = cross_region_reason(
+                "VM.Standard.A1.Flex", rec.get("region"),
+                home_region, over_quota=not within)
+        elif within:
             rec["classification"] = "free"
-            rec["reason"] = "A1 在 home 区 4 OCPU / 24GB 免费额度内"
+            rec["reason"] = "A1 在租户 4 OCPU / 24GB 免费额度内"
             rec["reason_en"] = (
-                "A1 within the home-region 4 OCPU / 24 GB free quota")
-            used_ocpu += ocpus
-            used_mem += mem
+                "A1 within the tenant 4 OCPU / 24 GB free quota")
         else:
             rec["classification"] = "paid"
+            rec["billing_kind"] = "compute_and_disk"
             rec["reason"] = (
-                f"A1 超 home 区免费额度（{ocpus} OCPU / {mem} GB，"
+                f"A1 超租户免费额度总量（{ocpus} OCPU / {mem} GB，"
                 f"免费额度已被占用 {used_ocpu} OCPU / {used_mem} GB）")
             rec["reason_en"] = (
-                f"A1 over the home-region free quota ({ocpus} OCPU / "
-                f"{mem} GB; quota already used {used_ocpu} OCPU / "
-                f"{used_mem} GB)")
-            used_ocpu += ocpus
-            used_mem += mem
+                f"A1 over the tenant free-quota total ({ocpus} "
+                f"OCPU / {mem} GB; quota already used {used_ocpu} "
+                f"OCPU / {used_mem} GB)")
+        used_ocpu += ocpus
+        used_mem += mem
     # E2：只统计 home 区前 2 台免费，跨区不占台数。
     _cross_e2, e2, _unknown_e2 = split_free("VM.Standard.E2.1.Micro")
     if len(e2) <= E2_COUNT_LIMIT:
@@ -653,18 +680,14 @@ def _shape_spec(rec):
 def _a1_totals(classified, home_region=None):
     """运行中 A1 的已知规格总量（保护/免费/付费都算）。
 
-    home_region 给定时只统计 home 区（免费额度只在 home 区，
-    跨区 A1 不占配额）；不给时尝试从记录的 home_region 盖章
-    推断，仍拿不到才统计全部（旧调用兼容）。
+    A1 计算免费额度按租户总量算（含跨区），故统计全部区域；
+    home_region 参数保留兼容旧调用，不再过滤区域。
     """
-    home_region = _resolve_home_region(classified, home_region)
     total_ocpu = 0
     total_mem = 0
     for rec in classified or []:
         if rec.get("shape") != "VM.Standard.A1.Flex" \
                 or rec.get("lifecycle-state") != "RUNNING":
-            continue
-        if home_region and rec.get("region") != home_region:
             continue
         ocpus, mem = _shape_spec(rec)
         if isinstance(ocpus, (int, float)) \
@@ -680,10 +703,9 @@ def plan_cost_guard_downscale(classified, targets, protected=False,
 
     默认只动 targets 里未受保护的付费 A1；protected=True 时只动
     保护 A1（最后底线，判定不明除外）。E2 与非 Flex 跳过。
-    home 区按 home 区 A1 总量算超额，逐台吸收超额；跨区 A1
-    降配后仍收费（Always Free 不适用），直接降到最低 1c6g
-    减少费用，之后仍会进入删除/停机步优先处理，绝不只降配
-    就结束。任一维度绝不升配。保护机在规格已回额度内但金额
+    按租户 A1 总量算超额，逐台吸收超额；跨区超额 A1 直接
+    降到最低 1c6g 减少计算费；跨区额度内只收硬盘费，降配
+    不省计算费，跳过降配直接进删除/停机步止硬盘费。任一维度绝不升配。保护机在规格已回额度内但金额
     仍超的最后底线场景，只把最新一台高于下限的保护 A1 降到
     1c6g，下一轮再处理下一台。返回 actions（供
     execute_downscale_plan 执行，含 region、判定理由与内部
@@ -712,11 +734,13 @@ def plan_cost_guard_downscale(classified, targets, protected=False,
         if cross:
             action["reason"] = (
                 (rec.get("reason") or "")
-                + "；跨区 A1 降配后仍收费，优先进入删除/停机步")
+                + "；跨区 A1 降配后仍有硬盘费，优先进入"
+                  "删除/停机步")
             action["reason_en"] = (
                 (rec.get("reason_en") or "")
-                + "; a cross-region A1 is still billed after "
-                  "downscaling and is deleted/stopped first")
+                + "; a cross-region A1 still bills its boot "
+                  "volume after downscaling and is "
+                  "deleted/stopped first")
         return action
 
     if protected and total_ocpu <= A1_OCPU_LIMIT \
@@ -746,8 +770,12 @@ def plan_cost_guard_downscale(classified, targets, protected=False,
         if not isinstance(from_ocpu, (int, float)) \
                 or not isinstance(from_mem, (int, float)):
             continue
+        if rec.get("billing_kind") == "disk_only":
+            # 跨区额度内只收硬盘费：降配不省计算费，跳过降配，
+            # 直接进删除/停机步止硬盘费。
+            continue
         if _target_group(rec, home_region) == 0:
-            # 跨区 A1：降到下限止损，但仍收费，后续优先删/停。
+            # 跨区超额 A1：降到下限减少计算费，后续优先删/停。
             to_ocpu = min(int(from_ocpu), COST_GUARD_A1_MIN_OCPU)
             to_mem = min(int(from_mem), COST_GUARD_A1_MIN_MEMORY_GB)
             if to_ocpu == from_ocpu and to_mem == from_mem:
@@ -781,9 +809,9 @@ def _select_final_targets(classified, cfg, initial_targets,
 
     - downscale_only：无最终目标；
     - stop_direct：合格目标全部，跨区付费优先、组内最新优先；
-    - 先降配两档：按降配后规格重算。跨区 A1/E2 降配后仍收费，
+    - 先降配两档：按降配后规格重算。跨区机仍有硬盘费，
       永远进入最终步且排最前；home 区只处理足够回到免费额度
-      内的最新机器（A1 按 home 区总量、E2 按 home 区台数；
+      内的最新机器（A1 按租户总量、E2 按 home 区台数；
       非免费规格每台都付费，全部处理）；home 区降配已回额度
       内则不再停/删 home 区机器。原本无付费、仅因含免费范围
       入选时，沿用旧行为处理免费目标（排最后）。
@@ -817,6 +845,8 @@ def _select_final_targets(classified, cfg, initial_targets,
             original["reason"] = rec["reason"]
             original["reason_en"] = rec.get("reason_en")
             original["cross_region"] = rec.get("cross_region")
+            original["billing_kind"] = rec.get("billing_kind")
+            original["compute_free"] = rec.get("compute_free")
             original["home_region"] = rec.get("home_region")
     remaining, _skipped, _uncertain = select_stop_targets(
         reclassified, dict(cfg, scope="paid_only"), home_region)
@@ -852,9 +882,17 @@ def _select_final_targets(classified, cfg, initial_targets,
             final.append(rec)
             e2_running -= 1
         else:
-            # 跨区付费（含跨区 A1/E2 与跨区非免费规格）与 home 区
-            # 非免费规格：每台都收费，全部处理，跨区排最前。
+            # 跨区付费（含只收硬盘费的跨区 A1）与 home 区
+            # 非免费规格：每台都有费用，全部处理，跨区排最前。
+            # 跨区 A1 删除后释放租户免费总量，后面的 home 机
+            # 按释放后的总量判定，避免多删。
             final.append(rec)
+            if shape == "VM.Standard.A1.Flex":
+                ocpus, mem = _shape_spec(rec)
+                if isinstance(ocpus, (int, float)):
+                    total_ocpu -= ocpus
+                if isinstance(mem, (int, float)):
+                    total_mem -= mem
     return final
 
 def _parse_time(value):
@@ -969,6 +1007,8 @@ def _instance_summary(rec):
         "reason_en": rec.get("reason_en"),
         "home_region": rec.get("home_region"),
         "cross_region": bool(rec.get("cross_region")),
+        "billing_kind": rec.get("billing_kind"),
+        "compute_free": rec.get("compute_free"),
         "time_created": rec.get("time-created"),
         "ocpus": ocpus,
         "memory_gb": mem,
@@ -1431,6 +1471,31 @@ def _apply_depth(deps, cfg, region_clients, tenancy_id, record):
                         "size_gb": size, "region": region})
 
 
+def _append_check_log(cfg, now, profile, cost, threshold, result,
+                      action=None, currency="SGD", error=None):
+    """记一轮检查日志：MTD/阈值/结果/动作，触发与否都记。"""
+    entry = {
+        "at": now.isoformat(),
+        "profile": profile,
+        "month": now.strftime("%Y-%m"),
+        "cost": (round(float(cost), 4)
+                 if isinstance(cost, (int, float)) else None),
+        "currency": currency or "SGD",
+        "threshold": threshold,
+        "result": result,
+        "action": action,
+    }
+    if error:
+        entry["error"] = str(error)
+    cfg.setdefault("check_log", []).append(entry)
+    cfg["check_log"] = cfg["check_log"][-COST_GUARD_MAX_CHECK_LOG:]
+    logger.info(
+        "成本熔断检查 %s MTD=%s %s 阈值=%s 结果=%s 动作=%s",
+        profile, entry["cost"], entry["currency"], threshold,
+        result, action)
+    return entry
+
+
 def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
                          notify=None, path=None, save=True):
     """跑一轮成本熔断检查，返回结果字典。
@@ -1472,8 +1537,12 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
                 home_cli, tenancy_id, now)
         except Exception as exc:  # noqa: BLE001 - 单账号失败继续
             errors.append(f"{profile} 查消费失败：{exc}")
+            _append_check_log(cfg, now, profile, None, threshold,
+                              "error", error=exc)
             continue
         if cost <= threshold:
+            _append_check_log(cfg, now, profile, cost, threshold,
+                              "below_threshold", currency=currency)
             continue
         gather_errors = []
         try:
@@ -1502,6 +1571,10 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
             cfg, profile, now, cost, classified, targets,
             force=force, home_region=home_region)
         if not should_trigger:
+            _append_check_log(
+                cfg, now, profile, cost, threshold,
+                "over_threshold_not_triggered",
+                action=decision.get("reason"), currency=currency)
             continue
         round_no = 1 + sum(
             1 for r in cfg.get("records") or []
@@ -1560,6 +1633,12 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
                            if r.get("id")]}
         cfg.setdefault("records", []).append(record)
         cfg["records"] = cfg["records"][-COST_GUARD_MAX_RECORDS:]
+        _append_check_log(
+            cfg, now, profile, cost, threshold, "triggered",
+            action=(f"downscaled={len(record['downscaled'])} "
+                    f"stopped={len(record['stopped'])} "
+                    f"terminated={len(record['terminated'])}"),
+            currency=currency)
         triggered.append(record)
         title = f"🛑 成本熔断触发（第 {record['round']} 轮）"
         body = fmt_cost_guard_record(record)
@@ -1612,5 +1691,6 @@ def public_cost_guard(cfg=None, profiles=None, path=None):
         "env_protected_count": len(env_protected_ips()),
         "last_checked_at": cfg["last_checked_at"],
         "records": list(reversed(cfg["records"])),
+        "check_log": list(reversed(cfg.get("check_log") or [])),
         "capacity_warning": COST_GUARD_CAPACITY_WARNING,
     }

@@ -686,9 +686,10 @@ STRINGS = {
         "en": "Account: {label} (home region {home})"},
     "notify.boot_region_cross": {
         "zh": "开机地区：{region}（跨区，账号 home 区 {home}，"
-              "Always Free 不适用、实际收费）",
+              "跨区硬盘收费，计算按租户免费总量判定）",
         "en": "Region: {region} (cross-region; account home region "
-              "{home}, Always Free does not apply and it is billed)"},
+              "{home}; boot volume billed, compute judged against "
+              "the tenant free-quota total)"},
     "notify.ssh_port_unrecorded": {
         "zh": "未记录 SSH 端口，请在实例详情设置 SSH 端口后重试",
         "en": "No SSH port recorded; set the SSH port in the "
@@ -888,8 +889,8 @@ STRINGS = {
                              "en": "Protected list: {count} entries + {env} server main-host IPs (never downscaled/stopped/deleted; edit the list on the web monthly-cost page)"},
     "cost_guard.last_checked": {"zh": "上次检查：{time}",
                                 "en": "Last checked: {time}"},
-    "cost_guard.note": {"zh": "默认先降配，仍超额则删除合格机器（跨区付费优先删除、组内最新优先；Always Free 只在 home 区免费，跨区 A1/E2 实际收费）；可改只停不删。判定不明只报警，保护机器永不删除/停机，非保护手段用尽后默认最后降配（可关）。触发记录在网页本月消费页可查。",
-                        "en": "Default: downscale first; if still over quota, delete eligible instances (cross-region paid first, newest first in group; Always Free applies only in the home region, so cross-region A1/E2 are billed). Switch to stop-only if unwanted. Unclear cases only alert; protected instances are never stopped/deleted; after non-protected options are exhausted they are downscaled last by default (can be turned off). Records are on the web monthly-cost page."},
+    "cost_guard.note": {"zh": "默认先降配，仍超额则删除合格机器（跨区付费优先删除、组内最新优先；跨区 A1 计算在租户免费总量内免费、只收硬盘费，超总量计算+硬盘收费）；可改只停不删。判定不明只报警，保护机器永不删除/停机，非保护手段用尽后默认最后降配（可关）。触发记录在网页本月消费页可查。",
+                        "en": "Default: downscale first; if still over quota, delete eligible instances (cross-region paid first, newest first in group; cross-region A1 compute is free within the tenant free-quota total and only the boot volume is billed; over the total both are billed). Switch to stop-only if unwanted. Unclear cases only alert; protected instances are never stopped/deleted; after non-protected options are exhausted they are downscaled last by default (can be turned off). Records are on the web monthly-cost page."},
     "cost_guard.confirm_enable": {"zh": "确认开启成本熔断？消费超阈值时将按当前动作/顺序/范围/深度自动执行。默认顺序先降配，仍超额会删除合格机器（跨区付费优先、组内最新优先）。\n{warning}",
                                   "en": "Enable the cost guard? When spending exceeds a threshold it acts automatically per the current action/order/scope/depth. The default order downscales first and deletes eligible instances if still over quota (cross-region paid first, newest first in group).\n{warning}"},
     "cost_guard.confirm_delete_instances": {

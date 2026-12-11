@@ -389,12 +389,12 @@ class TestM5PinnedTagCommit(unittest.TestCase):
             r'"MBOT_PINNED_COMMIT", "([^"]*)"',
             client_ops).group(1)
         self.assertEqual((install_tag, deploy_tag, py_tag),
-                         ("v2.43.22", "v2.43.22", "v2.43.22"))
+                         ("v2.43.23", "v2.43.23", "v2.43.23"))
         # P0-1（v2.43.14）：COMMIT 已填 v2.43.15 tag 的真实 commit，
         # 三处一致（旧版 commit 绝不能填回来，否则新 tag
         # 永远校验失败）。
         self.assertEqual((install_commit, deploy_commit, py_commit),
-                         ("b5e3fce51d76929155667303b55f3f158add739e",) * 3)
+                         ("7f69f9df2113584bb54fc9f4d1ed6345ace9aff7",) * 3)
 
     def test_pinned_tag_matches_version(self):
         # P0-1：钉死 tag 必须等于 VERSION（发版时一起动；锚点漂移即
@@ -428,10 +428,10 @@ class TestM5PinnedTagCommit(unittest.TestCase):
 
 
 class TestH01PinnedCommit(unittest.TestCase):
-    """H-01：COMMIT 已填 v2.43.21 tag 的真实 commit
-    b5e3fce51d76929155667303b55f3f158add739e（v2.43.21 tag 已推送，
+    """H-01：COMMIT 已填 v2.43.22 tag 的真实 commit
+    7f69f9df2113584bb54fc9f4d1ed6345ace9aff7（v2.43.22 tag 已推送，
     `git ls-remote` 查得并填入三处）；
-    TAG 为 v2.43.22（与 VERSION 一致，见 TestM5 的
+    TAG 为 v2.43.23（与 VERSION 一致，见 TestM5 的
     test_pinned_tag_matches_version）。默认校验 tag + commit（HEAD 必须
     等于 tag 的 commit，且等于 COMMIT），移动过的 tag 会被拦住
     （COMMIT 为空时放行移动 tag 的已知缺口已随填好而关闭）——下面的用例把“显式传 COMMIT
@@ -444,9 +444,9 @@ class TestH01PinnedCommit(unittest.TestCase):
         # 默认钉死 v2.43.15（与 install.sh / scripts/deploy.sh 同值）；
         # COMMIT 已填 v2.43.15 tag 的真实 commit（v2.43.14 tag 已推送填入）。
         from tgbot.client_ops import PINNED_COMMIT, PINNED_TAG
-        self.assertEqual(PINNED_TAG, "v2.43.22")
+        self.assertEqual(PINNED_TAG, "v2.43.23")
         self.assertEqual(
-            PINNED_COMMIT, "b5e3fce51d76929155667303b55f3f158add739e")
+            PINNED_COMMIT, "7f69f9df2113584bb54fc9f4d1ed6345ace9aff7")
 
     @patch("tgbot.client_ops._run")
     def test_verify_with_explicit_empty_commit_accepts_matching_tag(
@@ -554,9 +554,9 @@ class TestH01PinnedCommit(unittest.TestCase):
         for rel in ("install.sh", "scripts/deploy.sh"):
             text = _read(rel)
             self.assertIn(
-                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.22}"', text)
+                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.23}"', text)
             self.assertIn(
-                'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-b5e3fce51d76929155667303b55f3f158add739e}"',
+                'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-7f69f9df2113584bb54fc9f4d1ed6345ace9aff7}"',
                 text)
         for rel in ("install.sh", "scripts/deploy.sh",
                     "tgbot/client_ops.py"):

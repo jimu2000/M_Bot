@@ -296,6 +296,24 @@
             })) + recordDetails(r) + "</div>";
         }).join("")
       : MBot.escapeHtml(t("cost_guard.no_records"));
+    var checkLog = (data.check_log || []).slice(0, 30);
+    if (checkLog.length) {
+      document.getElementById("cg-records").innerHTML +=
+        "<div class=\"cost-guard-record-detail\">" +
+        MBot.escapeHtml(t("cost_guard.check_log")) + "</div>" +
+        checkLog.map(function (e) {
+          return "<div class=\"cost-guard-record-detail\">" +
+            MBot.escapeHtml(t("cost_guard.check_log_line", {
+              time: String(e.at || "").slice(0, 19).replace("T", " "),
+              profile: e.profile || "",
+              cost: e.cost == null ? "-" : Number(e.cost).toFixed(4),
+              currency: e.currency || "SGD",
+              threshold: Number(e.threshold || 0).toFixed(4),
+              result: e.result || "",
+              action: e.action || ""
+            })) + "</div>";
+        }).join("");
+    }
   }
 
   function loadCostGuard() {
