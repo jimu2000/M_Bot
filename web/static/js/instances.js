@@ -456,6 +456,7 @@
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_os", "系统版本")) + '</span><span class="instance-meta-value mono">' + esc(inst.osVersion || tr("instances.not_detected", "未检测")) + "</span></div>" +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_spec", "规格")) + '</span><span class="instance-meta-value">' + esc(spec) + "</span></div>" +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.boot_volume", "启动盘")) + '</span><span class="instance-meta-value">' + bootVolumeCell(inst) + "</span></div>" +
+            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_ssh_port", "SSH 端口")) + '</span><span class="instance-meta-value mono">' + esc(inst.sshPort ? String(inst.sshPort) : tr("instances.ssh_port_unrecorded", "未记录（改过自定义端口请设置）")) + "</span></div>" +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_watchdog", "流量看门狗")) + '</span><span class="instance-meta-value">' + esc(inst.watchdog ? (isEn() ? inst.watchdog.label_en : inst.watchdog.label_zh) : tr("instances.watchdog_not_checked", "看门狗：未检测")) + "</span></div>" +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_created", "创建时间")) + '</span><span class="instance-meta-value">' + created + "</span></div>" +
           "</div>" +
@@ -753,6 +754,7 @@
       document.getElementById("detail-cpu-btn").hidden = !watchdogOn;
       // SSH password is fetched separately for this one instance (the list/detail APIs never include it). SSH连接密码单独为这一台拉一次（列表与详情接口都不带密码）。
       loadDetailRootPassword(instId, seq);
+      loadDetailSshPort(instId, seq);
       if (watchdogOn) refreshWatchdog();
     } catch (err) {
       if (seq !== detailLoadSeq) return;
@@ -835,6 +837,29 @@
     }
   }
 
+  async function loadDetailSshPort(instId, seq) {
+    var cell = document.getElementById("detail-ssh-port");
+    if (!cell) return;
+    try {
+      var res = await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(instId) + "/ssh-port", currentProfile, currentRegion), { noRedirect: true });
+      if (seq !== detailLoadSeq) return;
+      var current = res && res.ssh_port ? String(res.ssh_port) : "";
+      cell.innerHTML = '<input type="number" class="pw-input" id="detail-ssh-port-input" min="1" max="65535" value="' + MBot.escapeHtml(current) + '" placeholder="' + MBot.escapeHtml(tr("instances.ssh_port_unrecorded", "未记录（改过自定义端口请设置）")) + '">' +
+        '<button type="button" class="btn btn-sm btn-primary" id="detail-save-ssh-port-btn">' + MBot.escapeHtml(tr("instances.ssh_port_set", "设置")) + '</button>';
+      var btn = document.getElementById("detail-save-ssh-port-btn");
+      if (btn) btn.addEventListener("click", async function () {
+        var input = document.getElementById("detail-ssh-port-input");
+        var port = parseInt(input ? input.value : "", 10);
+        if (!port || port < 1 || port > 65535) { MBot.toast("SSH port must be 1-65535", "error"); return; }
+        try {
+          await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(instId) + "/ssh-port", currentProfile, currentRegion), { method: "POST", body: { ssh_port: port } });
+          MBot.toast(tr("instances.ssh_port_saved", "SSH 端口已记录"), "success");
+          refreshWatchdog();
+        } catch (err) { MBot.toast(err.message, "error"); }
+      });
+    } catch (err) { cell.textContent = "—"; }
+  }
+
   // Watchdog status is fetched separately after the detail modal opens (the SSH probe is slow and must not block the detail itself). 看门狗状态：详情弹窗打开后单独查（SSH 探针慢，不阻塞详情本身）。
   var watchdogState = null;
   async function refreshWatchdog() {
@@ -850,6 +875,8 @@
         wdLabel += "；" + (isEn() ? res.guard_key.label_en : res.guard_key.label_zh);
       }
       labelEl.textContent = wdLabel;
+      var fixBtn = document.getElementById("detail-fix-network-btn");
+      if (fixBtn) fixBtn.hidden = !(res.watchdog && res.watchdog.network_conflict);
       if (watchdogState) {
         btn.textContent = watchdogState.enabled ? tr("instances.watchdog_disable", "🛡️ 关闭看门狗") : tr("instances.watchdog_enable", "🛡️ 开启看门狗");
         btn.hidden = false;
@@ -1552,6 +1579,17 @@
     });
     document.getElementById("detail-cpu-btn").addEventListener("click", function () {
       refreshCpuModel();
+    });
+    document.getElementById("detail-fix-network-btn").addEventListener("click", async function () {
+      if (!detailTarget) return;
+      var btn = document.getElementById("detail-fix-network-btn");
+      btn.disabled = true;
+      try {
+        var res = await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(detailTarget.id) + "/fix-network", currentProfile, currentRegion), { method: "POST" });
+        MBot.toast(res.message || tr("instances.op_done", "操作完成"), "success");
+        await refreshWatchdog();
+      } catch (err) { MBot.toast(err.message, "error"); }
+      finally { btn.disabled = false; }
     });
     // S2: the detail password cell shows only the saved state/input; the
     // password itself is never returned after creation, so there is nothing

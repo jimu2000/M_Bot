@@ -318,9 +318,9 @@ class CpuModelFixTests(unittest.TestCase):
         with patch.object(cpu_model.bot_config, "GUARD_SSH_KEY",
                           "/tmp/k"), \
                 patch("tgbot.instance_credentials.get_ssh_port",
-                      return_value=14422):
+                      return_value=2222):
             host = cpu_model.host_for_ip("203.0.113.50", "ocid1.x")
-        self.assertEqual(host["port"], 14422)
+        self.assertEqual(host["port"], 2222)
         self.assertTrue(host["auto_trust_unknown_host_key"])
 
     def test_default_port_without_record(self):

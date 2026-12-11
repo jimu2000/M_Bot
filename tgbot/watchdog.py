@@ -153,7 +153,23 @@ def probe_command():
           f"iptables -L TRAFFIC_GUARD -n 2>/dev/null | grep -q DROP "
           f"&& echo TRIPPED=1 || echo TRIPPED=0; "
           f"tc qdisc show 2>/dev/null | grep -q tbf "
-          f"&& echo LIMITED=1 || echo LIMITED=0"
+          f"&& echo LIMITED=1 || echo LIMITED=0; "
+          # 存量网络审计：inet dhcp + inet6 static 组合会杀 dhcpcd、
+          # 租约到期失联；双静态（无 dhcp 段）无租约不算冲突。
+          f"grep -Eq '^[[:space:]]*iface[[:space:]]+[^[:space:]]+"
+          f"[[:space:]]+inet[[:space:]]+dhcp' /etc/network/interfaces "
+          f"2>/dev/null && echo NET_DHCP=1 || echo NET_DHCP=0; "
+          f"grep -Eq '^[[:space:]]*iface[[:space:]]+[^[:space:]]+"
+          f"[[:space:]]+inet6[[:space:]]+static' /etc/network/interfaces "
+          f"2>/dev/null && echo NET_INET6_STATIC=1 "
+          f"|| echo NET_INET6_STATIC=0; "
+          f"systemctl is-failed --quiet networking 2>/dev/null "
+          f"&& echo NET_NETWORKING_FAILED=1 "
+          f"|| echo NET_NETWORKING_FAILED=0; "
+          f"pgrep -x dhcpcd >/dev/null 2>&1 && echo NET_DHCPCD=1 "
+          f"|| echo NET_DHCPCD=0; "
+          f"crontab -l 2>/dev/null | grep -q oracle_traffic_ultimate "
+          f"&& echo OLD_ULTIMATE_CRON=1 || echo OLD_ULTIMATE_CRON=0"
     )
 
 
@@ -176,6 +192,7 @@ def parse_probe_output(text):
         "selfheal_installed": False, "integrity_ok": False,
         "tampered": False, "degraded": False, "healthy": False,
         "sha256": "", "security_sha256": "", "selfheal_sha256": "",
+        "network_conflict": False, "old_ultimate_cron": False,
     }
     if not text:
         return status
@@ -222,6 +239,13 @@ def parse_probe_output(text):
         status["installed"] and status["auto"] and status["enabled"]
         and status["security_installed"] and status["selfheal_installed"]
         and dual_ok and integrity)
+    status["old_ultimate_cron"] = _flag("OLD_ULTIMATE_CRON")
+    # 冲突判定：dhcp+inet6 static 组合，或 networking failed 且
+    # dhcpcd 不在（且有 dhcp 段）；双静态无 dhcp 段不误报。
+    status["network_conflict"] = bool(
+        _flag("NET_DHCP") and _flag("NET_INET6_STATIC")) or bool(
+        _flag("NET_DHCP") and _flag("NET_NETWORKING_FAILED")
+        and not _flag("NET_DHCPCD"))
     mode = values.get("MODE")
     status["mode"] = int(mode) if mode and mode.isdigit() else None
     status["tripped"] = _flag("TRIPPED")
@@ -321,7 +345,8 @@ def parse_extracted_keys(text):
 def add_cron_command():
     """加 cron（先删旧的 guard 行再加，不重复）。"""
     return (
-        "(crontab -l 2>/dev/null | grep -v oracle_traffic_guard; "
+        "(crontab -l 2>/dev/null | grep -v oracle_traffic_guard "
+        "| grep -v oracle_traffic_ultimate; "
         f"echo '{WATCHDOG_CRON_LINE}') | crontab -"
     )
 
@@ -389,6 +414,14 @@ def install_watchdog(host, bark_cfg, run_command, put_file,
     put_file(host, _load_script_template(SELFHEAL_TEMPLATE_PATH, "防篡改自愈"),
              SELFHEAL_SCRIPT_PATH, mode=0o755)
 
+    # 清旧版 oracle_traffic_ultimate cron（与新看门狗重复跑）。
+    try:
+        run_command(
+            host,
+            "(crontab -l 2>/dev/null | grep -v oracle_traffic_ultimate) "
+            "| crontab - 2>/dev/null || true")
+    except Exception:  # noqa: BLE001 - 清旧 cron 失败不阻断安装
+        pass
     # 清用户关闭标记（本次是明确开启），再由自愈脚本建只读备份+基线、
     # 挂 cron + systemd timer 双触发（systemd 不可用时降级记录）。
     code, _o, err = run_command(
@@ -429,6 +462,38 @@ def install_watchdog(host, bark_cfg, run_command, put_file,
     return {"action": action, "test_ok": test_ok,
             "mode": after.get("mode"),
             "degraded": after.get("degraded", False)}
+
+
+def fix_network_conflict_command():
+    """一键修 inet dhcp + inet6 static 冲突的 shell 命令。
+
+    改前备份 interfaces（带时间戳）；把 inet6 static 五段
+    （iface/address/netmask/gateway/dns-nameservers）改成一段
+    inet6 auto，通畅优先不保静态，IPv6 走 DHCP 自动获取；
+    改后重启 networking 并拉起 dhcpcd（失败不回滚备份，人工可恢复）。
+    双静态机器无 dhcp 段，调用方不应调用（探针不报冲突）。
+    """
+    return (
+        "cp -a /etc/network/interfaces "
+        "/etc/network/interfaces.bak-$(date +%Y%m%d-%H%M%S) && "
+        "python3 - <<'PYEOF'\n"
+        "import re\n"
+        "path = '/etc/network/interfaces'\n"
+        "text = open(path).read()\n"
+        "pattern = re.compile("
+        "r'^[ \t]*iface[ \t]+(\\S+)[ \t]+inet6[ \t]+static[^\n]*\n'"
+        "(?:[ \t]+(?:address|netmask|gateway|dns-nameservers|"
+        "dns-search)[^\n]*\n)*', re.M)\n"
+        "new, count = pattern.subn("
+        "lambda m: 'iface %s inet6 auto\n' % m.group(1), text)\n"
+        "assert count >= 1, 'no inet6 static stanza found'\n"
+        "open(path, 'w').write(new)\n"
+        "print('fixed', count)\n"
+        "PYEOF\n"
+        "systemctl restart networking 2>/dev/null || true; "
+        "systemctl start dhcpcd 2>/dev/null || true; "
+        "grep -E 'iface .* inet' /etc/network/interfaces"
+    )
 
 
 def disable_watchdog(host, run_command):

@@ -187,22 +187,28 @@ def host_for_ip(public_ip, instance_id=None):
     """守护 SSH 主机记录（实例公网 IP + 守护专用密钥）。
 
     未配置 MBOT_GUARD_SSH_KEY 或无公网 IP 时返回 None。端口按
-    “凭据记录端口 → 默认端口 → 22”试探（_connect_host 负责后两步）：
-    舰队老机器记录 14422、新机器默认 16789，都能连，不写死全局端口
-    （.129 只听 14422 曾因此 CPU/OS 检测全失败）。
+    “凭据记录端口 → 公开默认端口 → 22”试探（_connect_host 负责
+    后两步）：每位用户改的自定义端口只活在自己的凭据记录里，
+    公开版不写死任何人的端口。host 带 instance_id 与记录端口，
+    连接成功后 _connect_host 自动回填实际端口；记录缺失且默认/22
+    都不通时失败原因明确提示去实例详情设置端口，不盲扫端口段。
     """
     if not public_ip or not bot_config.GUARD_SSH_KEY:
         return None
     port = bot_config.GUARD_SSH_PORT
+    recorded_port = None
     if instance_id:
         try:
             from tgbot.instance_credentials import get_ssh_port
-            port = get_ssh_port(instance_id) or port
+            recorded_port = get_ssh_port(instance_id)
+            port = recorded_port or port
         except Exception:  # noqa: BLE001 - 读不到记录走默认端口试探
             pass
     return {
         "host": public_ip,
         "port": port,
+        "instance_id": instance_id,
+        "recorded_ssh_port": recorded_port,
         "username": bot_config.GUARD_SSH_USER,
         "key_path": bot_config.GUARD_SSH_KEY,
         # 守护路径主机密钥自动确认（TOFU 自动记录，变更仍阻断）：

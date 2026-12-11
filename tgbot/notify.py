@@ -182,9 +182,18 @@ def cpu_type_label(shape):
     return shape or "未知"
 
 
+def _region_line(lang, region_text, region_code, home_region_code):
+    """开机地区行：跨区时明确标注实例区域与账号 home 区不同。"""
+    if region_code and home_region_code \
+            and region_code != home_region_code:
+        return _t(lang, "notify.boot_region_cross",
+                  region=region_text, home=home_region_code)
+    return _t(lang, "notify.boot_region", region=region_text)
+
+
 def fmt_boot_success(profile_label, region_label, shape, ocpus,
                      memory_gb, disk_gb, instances, root_password=None,
-                     region_code=None, ssh_key_set=False,
+                     region_code=None, home_region_code=None, ssh_key_set=False,
                      cpu_unverified=False, cpu_model=None,
                      ssh_port=None, dd=False, lang="zh"):
     """开机成功通知全文（照 R 探长成功消息的字段结构）。
@@ -207,7 +216,13 @@ def fmt_boot_success(profile_label, region_label, shape, ocpus,
     否则回落到 cpu_type_label(shape) 的 AMD/ARM。
     """
     lines = [_t(lang, "notify.boot_title")]
-    lines.append(_t(lang, "notify.boot_account", label=profile_label))
+    # 账号名常是 home 区城市名，跨区建机时只写账号会被误读建错区：
+    # 账号行标 home 区，地区行标实例实际区域并注明跨区收费。
+    if home_region_code:
+        lines.append(_t(lang, "notify.boot_account_home",
+                        label=profile_label, home=home_region_code))
+    else:
+        lines.append(_t(lang, "notify.boot_account", label=profile_label))
     lines.append(_t(lang, "notify.boot_cpu_type",
                     cpu=cpu_model or cpu_type_label(shape)))
     lines.append(_t(lang, "notify.boot_cpu_count", count=ocpus))
@@ -240,12 +255,14 @@ def fmt_boot_success(profile_label, region_label, shape, ocpus,
                         seconds=f"{inst['elapsed_seconds']:.0f}"))
         lines.append(_t(lang, "notify.boot_attempts",
                         count=inst["attempts"]))
-        lines.append(_t(lang, "notify.boot_region", region=region_text))
+        lines.append(_region_line(lang, region_text, region_code,
+                                  home_region_code))
         lines.append(_t(lang, "notify.boot_ip",
                         ip=inst.get("public_ip")
                         or _t(lang, "notify.boot_ip_pending")))
     else:
-        lines.append(_t(lang, "notify.boot_region", region=region_text))
+        lines.append(_region_line(lang, region_text, region_code,
+                                  home_region_code))
         for i, inst in enumerate(instances, start=1):
             lines.append("")
             lines.append(_t(lang, "notify.boot_item", i=i, total=total,
@@ -307,7 +324,7 @@ def fmt_notify_outcome(outcome):
 
 def notify_boot_success(token, chat_id, profile_label, region_label,
                         shape, ocpus, memory_gb, disk_gb, instances,
-                        root_password=None, region_code=None,
+                        root_password=None, region_code=None, home_region_code=None,
                         ssh_key_set=False, cpu_unverified=False,
                         cpu_model=None, ssh_port=None, dd=False,
                         lang="zh"):
@@ -323,6 +340,7 @@ def notify_boot_success(token, chat_id, profile_label, region_label,
                             memory_gb, disk_gb, instances,
                             root_password=root_password,
                             region_code=region_code,
+                            home_region_code=home_region_code,
                             ssh_key_set=ssh_key_set,
                             cpu_unverified=cpu_unverified,
                             cpu_model=cpu_model,
@@ -442,16 +460,23 @@ def notify_dual(token, chat_id, title, body, group="m-bot", pin=False):
     return result
 
 
-def fmt_paid_instance_alert(profile_label, region_label, shape, instances):
+def fmt_paid_instance_alert(profile_label, region_label, shape, instances,
+                            home_region_code=None, region_code=None):
     """付费实例提醒正文（标题由 notify_dual 加）：实例名 + 形状 +
     公网 IP，提醒会产生费用。
 
     instances 是 [{name, public_ip}]（与 fmt_boot_success 的入参同形，
     只取名字与 IP 两个字段）。
     """
+    account_line = f"账号：{profile_label}"
+    if home_region_code:
+        account_line += f"（home 区 {home_region_code}）"
+    region_line = f"地区：{region_label}"
+    if region_code and home_region_code and region_code != home_region_code:
+        region_line += f"（{region_code}，跨区）"
     lines = [
-        f"账号：{profile_label}",
-        f"地区：{region_label}",
+        account_line,
+        region_line,
         f"形状：{shape}（不在免费层内，会产生费用）",
         "",
     ]

@@ -102,7 +102,7 @@ class TestDetectSshPort(unittest.TestCase):
                     return real_open(conf, **kw)
                 if path.startswith("/etc/ssh/sshd_config.d/"):
                     # 主机隔离（v2.43.6）：.160 的 drop-in
-                    # 00-mbot-port.conf 里有真实 Port 14422，
+                    # 00-mbot-port.conf 里有真实自定义 Port，
                     # _read_sshd_port_files 读 drop-in 优先，会盖掉
                     # 假主配置的 2222；测试里当作没有 drop-in。
                     raise OSError("no drop-in in test")
@@ -735,6 +735,9 @@ class TestTripPersistence(unittest.TestCase):
 class TestNoUltimateReferences(unittest.TestCase):
     """P0-14：ultimate.py 已删，生产代码里不得再有对它的引用。
 
+    例外：tgbot/watchdog.py 安装看门狗时清理旧 ultimate cron 的
+    grep -v 引用（v2.43.22）是删除旧任务、不是运行它，允许。
+
     CHANGELOG.md / CHANGELOG.en.md 是历史记录（删文件前的版本里它
     确实存在），不列入；tests/ 也不列入——那里的出现是 assertNotIn
     这类“确认已删”的断言本身。
@@ -756,7 +759,9 @@ class TestNoUltimateReferences(unittest.TestCase):
                 except (UnicodeDecodeError, OSError):
                     continue
                 if "oracle_traffic_ultimate" in text:
-                    hits.append(os.path.relpath(path, ROOT))
+                    rel = os.path.relpath(path, ROOT)
+                    if rel != os.path.join("tgbot", "watchdog.py"):
+                        hits.append(rel)
         self.assertEqual(hits, [])
         self.assertFalse(os.path.exists(
             os.path.join(ROOT, "scripts", "oracle_traffic_ultimate.py")))

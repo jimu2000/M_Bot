@@ -681,6 +681,18 @@ STRINGS = {
     "notify.boot_attempts": {"zh": "抢机次数：{count} 次",
                              "en": "Grab attempts: {count}"},
     "notify.boot_region": {"zh": "开机地区：{region}", "en": "Region: {region}"},
+    "notify.boot_account_home": {
+        "zh": "账号：{label}（home 区 {home}）",
+        "en": "Account: {label} (home region {home})"},
+    "notify.boot_region_cross": {
+        "zh": "开机地区：{region}（跨区，账号 home 区 {home}，"
+              "Always Free 不适用、实际收费）",
+        "en": "Region: {region} (cross-region; account home region "
+              "{home}, Always Free does not apply and it is billed)"},
+    "notify.ssh_port_unrecorded": {
+        "zh": "未记录 SSH 端口，请在实例详情设置 SSH 端口后重试",
+        "en": "No SSH port recorded; set the SSH port in the "
+              "instance details and retry"},
     "notify.boot_ip": {"zh": "ip：{ip}", "en": "IP: {ip}"},
     "notify.boot_ip_pending": {"zh": "获取中，稍后在实例列表查看",
                                "en": "Assigning, check the instance list later"},

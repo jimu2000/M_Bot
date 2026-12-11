@@ -214,6 +214,7 @@ from tgbot.handlers_client import (put_remote_file, resolve_instance_ssh_target,
 from tgbot.watchdog import (
     WatchdogError,
     disable_watchdog,
+    fix_network_conflict_command,
     guard_status_label,
     install_watchdog,
     parse_probe_output,
@@ -222,8 +223,13 @@ from tgbot.watchdog import (
 from tgbot.guard_key import guard_key_label
 from tgbot.watchdog_auto import (evaluate_probe as _watchdog_issues,
                                  get_status as _watchdog_auto_status,
+                                 mark_failure_notified
+                                 as _mark_watchdog_notified,
                                  record_status as _record_watchdog_status,
-                                 schedule_auto_install as _schedule_watchdog_auto)
+                                 schedule_auto_install
+                                 as _schedule_watchdog_auto,
+                                 should_notify_failure
+                                 as _should_notify_watchdog)
 from tgbot.notify import (DEFAULT_BOOT_DISK_GB, fmt_notify_outcome,
                           fmt_paid_instance_alert, notify_boot_success,
                           notify_dd_done, notify_dual, start_ip_followup)
@@ -2612,6 +2618,7 @@ def _notify_boot_success(cli, preset, successes, notify, task_id=None):
             # 通知里带的密码用 _password（与上面存进凭据库的是同一份）。
             root_password=_password,
             region_code=notify.get("region_code"),
+            home_region_code=notify.get("home_region_code"),
             ssh_key_set=bool(preset.get("ssh_keys_file")
                              or preset.get("ssh_public_key")),
             cpu_unverified=notify.get("cpu_unverified", False),
@@ -2934,6 +2941,8 @@ async def boot_go_callback(update, context):
             get_current_profile(context)),
         "region_label": region_label,
         "region_code": get_current_region(context),
+        "home_region_code": bot_config.get_profile_config(
+            get_current_profile(context))["region"],
         "root_password": root_password,
         # v2.40.0：通知语言随用户（开机成功通知按这个语言渲染中英双语）。
         "lang": lang_of(update, context),
@@ -3114,6 +3123,20 @@ def fmt_instance_traffic(entries, lang="zh"):
             lines.append(guard_status_label(
                 entry.get("guard"), lang, _auto.get("state"),
                 _auto.get("error")))
+        if entry.get("ssh_port"):
+            lines.append(f"SSH 端口：{entry['ssh_port']}（已记录）"
+                         if lang != "en" else
+                         f"SSH port: {entry['ssh_port']} (recorded)")
+        else:
+            lines.append("SSH 端口：未记录（改过自定义端口请在面板"
+                         "实例详情设置）" if lang != "en" else
+                         "SSH port: not recorded (set it in the panel "
+                         "instance details if you changed it)")
+        if (entry.get("guard") or {}).get("network_conflict"):
+            lines.append("⚠️ 网络配置冲突（inet dhcp + inet6 static），"
+                         "点下面按钮一键修复" if lang != "en" else
+                         "⚠️ Network config conflict (inet dhcp + "
+                         "inet6 static); tap below to fix")
         if entry.get("installed"):
             # A freshly auto-installed vnstat only counts from the moment its service started. 刚自动装的 vnstat：数据从服务启动那一刻开始统计。
             lines.append(bot_i18n.t(lang, "traffic.vnstat_fresh"))
@@ -3159,6 +3182,7 @@ async def _fetch_instance_traffic(context, instances=None):
             "instance_id": inst.get("id"),
             "guard_auto": _watchdog_auto_status(
                 inst.get("id"), public_ip),
+            "ssh_port": get_ssh_port(inst.get("id")),
             "public_ip": public_ip,
             "city": await run_sync(fetch_city_for_ip, public_ip),
             "rx_gb": None,
@@ -3262,6 +3286,11 @@ def traffic_keyboard(entries, lang="zh"):
             bot_i18n.t(lang, "traffic.guard_toggle", name=name,
                        action=action),
             callback_data=f"wd:toggle:{idx}")])
+        if guard.get("network_conflict"):
+            rows.append([InlineKeyboardButton(
+                f"🔧 修复网络配置 {name}" if lang != "en"
+                else f"🔧 Fix network {name}",
+                callback_data=f"wd:fixnet:{idx}")])
     rows.append([InlineKeyboardButton(bot_i18n.t(lang, "common.back_oracle"),
                                       callback_data="o:menu")])
     return InlineKeyboardMarkup(rows)
@@ -3281,7 +3310,7 @@ async def watchdog_callback(update, context):
     except Exception:
         pass
     parts = (query.data or "").split(":")
-    if len(parts) != 3 or parts[1] != "toggle":
+    if len(parts) != 3 or parts[1] not in ("toggle", "fixnet"):
         return
     try:
         idx = int(parts[2])
@@ -3301,6 +3330,25 @@ async def watchdog_callback(update, context):
         return
     name = entry.get("name") or entry.get("public_ip")
     guard = entry.get("guard") or {}
+    if parts[1] == "fixnet":
+        try:
+            await menu_tracker.safe_edit(
+                query, f"正在修复 {name} 的网络配置…")
+            code, _out, err = await run_sync(
+                run_remote_command, host,
+                fix_network_conflict_command(), 120)
+            if code != 0:
+                raise WatchdogError(
+                    f"修复失败：{(err or '').strip()[-200:]}")
+            await menu_tracker.safe_edit(
+                query, f"✅ {name} 网络配置已修复（inet6 auto，"
+                "原配置已备份），dhcpcd 将常驻续租。",
+                reply_markup=traffic_keyboard(entries))
+        except Exception as exc:  # noqa: BLE001
+            await menu_tracker.safe_edit(
+                query, f"❌ {name} 网络修复失败：{fmt_error(exc)}",
+                reply_markup=traffic_keyboard(entries))
+        return
     try:
         if guard.get("enabled"):
             await menu_tracker.safe_edit(query, f"正在关闭 {name} 的看门狗…")
@@ -4320,7 +4368,8 @@ def _ipv6_toggle_target(update, context):
     if idx < 0 or idx >= len(targets):
         return None, None
     target = targets[idx]
-    host = host_for_ip(target.get("public_ip"))
+    host = host_for_ip(target.get("public_ip"),
+                       target.get("instance_id"))
     return target, host
 
 
@@ -11377,6 +11426,9 @@ async def _watchdog_patrol_step(context):
                             f"主机密钥与已记录不一致，已拒绝连接：{exc}",
                             group="watchdog-patrol")
                     else:
+                        # 不可达跳过自动重装只记日志（连不上装不了，
+                        # 每小时重复报警只会刷屏）；记录缺端口时
+                        # 失败原因已提示去实例详情设置端口。
                         logger.info("看门狗巡检连不上 %s（%s）：%s",
                                     name, public_ip, exc)
                     continue
@@ -11400,16 +11452,39 @@ async def _watchdog_patrol_step(context):
                         age = WATCHDOG_PATROL_FAIL_COOLDOWN_SECONDS
                     if age < WATCHDOG_PATROL_FAIL_COOLDOWN_SECONDS:
                         continue
-                await run_sync(
-                    notify_dual, bot_config.TELEGRAM_BOT_TOKEN,
-                    load_bark_config().get("chat_id"),
-                    "⚠️ 看门狗巡检异常，自动重装",
-                    f"实例 {name}（{public_ip}，{region}）："
-                    + "；".join(issues)
-                    + "。疑似定时任务被清除/修改，已自动一键重装。",
-                    group="watchdog-patrol")
-                _schedule_watchdog_auto(
-                    inst.get("id"), public_ip, name, region, force=True)
+                # 网络冲突重装看门狗修不了：只报警（冷却内不重复），
+                # 不触发重装；其余问题自动重装。报警同签名 1 小时
+                # 冷却，防每小时刷屏。文案同时标账号 home 区与
+                # 实例实际区域，跨区注明，避免误读建错区。
+                home_region = cfg.get("region")
+                account_label = bot_config.profile_display_name(profile)
+                region_note = region
+                if home_region and region != home_region:
+                    region_note = (f"{region} 跨区，账号 "
+                                   f"{account_label} home 区 "
+                                   f"{home_region}")
+                else:
+                    region_note = f"{region}，账号 {account_label}"
+                signature = "；".join(issues)
+                network_only = all("网络配置冲突" in i for i in issues)
+                if _should_notify_watchdog(record, signature, now):
+                    _mark_watchdog_notified(inst.get("id"), public_ip,
+                                            signature)
+                    await run_sync(
+                        notify_dual, bot_config.TELEGRAM_BOT_TOKEN,
+                        load_bark_config().get("chat_id"),
+                        "⚠️ 看门狗巡检异常"
+                        + ("" if network_only else "，自动重装"),
+                        f"实例 {name}（{public_ip}，{region_note}）："
+                        + signature
+                        + ("。请在实例详情一键修复网络配置。"
+                           if network_only else
+                           "。疑似定时任务被清除/修改，已自动一键重装。"),
+                        group="watchdog-patrol")
+                if not network_only:
+                    _schedule_watchdog_auto(
+                        inst.get("id"), public_ip, name, region,
+                        force=True)
 
 
 async def _monitor_rules_step(context, instances=None, changes=None):

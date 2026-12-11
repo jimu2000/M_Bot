@@ -128,6 +128,55 @@ def status_labels(record, probe=None):
             "label_zh": "看门狗：未检测", "label_en": "Watchdog: not checked"}
 
 
+# 巡检/自动安装失败报警冷却：同一机器同原因 1 小时内只报一次。
+NOTIFY_COOLDOWN_SECONDS = 3600
+
+
+def should_notify_failure(record, error, now_ts=None):
+    """同签名失败 1 小时内已报过则 False（防每小时刷屏）。"""
+    if not record:
+        return True
+    if record.get("notify_signature") != (error or ""):
+        return True
+    last = record.get("last_notified_at")
+    if not last:
+        return True
+    try:
+        last_ts = datetime.fromisoformat(last).timestamp()
+    except (ValueError, TypeError):
+        return True
+    now_ts = time.time() if now_ts is None else now_ts
+    return now_ts - last_ts >= NOTIFY_COOLDOWN_SECONDS
+
+
+def mark_failure_notified(instance_id=None, public_ip=None, error=None,
+                          path=None):
+    """记下本次失败报警签名与时间（冷却判定用），保留原状态字段。"""
+    key = _key(instance_id, public_ip)
+    if not key:
+        return None
+    target = path or status_file_path()
+    os.makedirs(os.path.dirname(target) or ".", mode=0o700, exist_ok=True)
+    with _LOCK:
+        with open(target + ".lock", "a+", encoding="utf-8") as lock_file:
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
+            try:
+                records = _load_all(target)
+                record = dict(records.get(key) or {})
+                record.update({
+                    "instance_id": instance_id or record.get("instance_id"),
+                    "public_ip": public_ip or record.get("public_ip"),
+                    "notify_signature": error or "",
+                    "last_notified_at":
+                        datetime.now(timezone.utc).isoformat(),
+                })
+                records[key] = record
+                atomic_write_json(target, records)
+                return record
+            finally:
+                fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+
 def evaluate_probe(status):
     """巡检判定：返回问题列表（中文），健康/用户主动关闭返回 []。"""
     if not status or status.get("disabled"):
@@ -153,6 +202,10 @@ def evaluate_probe(status):
             issues.append("安全守护 systemd timer 未启用")
     if not status.get("selfheal_installed"):
         issues.append("防篡改自愈脚本未安装")
+    if status.get("network_conflict"):
+        issues.append(
+            "网络配置冲突（inet dhcp + inet6 static，DHCP 租约到期"
+            "会失联）：可在实例详情一键改 inet6 auto")
     return issues
 
 
@@ -187,7 +240,10 @@ def run_auto_install(instance_id=None, public_ip=None, name=None,
 
     record_status("installing", instance_id, public_ip, name, region,
                   path=status_path)
-    host = (host_fn or host_for_ip)(public_ip)
+    try:
+        host = (host_fn or host_for_ip)(public_ip, instance_id)
+    except TypeError:
+        host = (host_fn or host_for_ip)(public_ip)
     last_error = None
     if host is None:
         last_error = "未配置守护 SSH 密钥或无公网 IP"
@@ -221,6 +277,14 @@ def run_auto_install(instance_id=None, public_ip=None, name=None,
                            error=last_error, path=status_path)
     logger.warning("看门狗自动安装失败：%s（%s）：%s",
                    name or instance_id, public_ip, last_error)
+    if not should_notify_failure(
+            get_status(instance_id, public_ip, path=status_path),
+            last_error):
+        logger.info("看门狗自动安装失败报警冷却中（同原因 1 小时内"
+                    "已报），跳过通知：%s", name or instance_id)
+        return record
+    mark_failure_notified(instance_id, public_ip, last_error,
+                          path=status_path)
     try:
         (notify_fn or _default_notify)(
             "⚠️ 看门狗自动安装失败",

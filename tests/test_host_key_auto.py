@@ -73,34 +73,34 @@ class HostKeyAutoTest(unittest.TestCase):
             self.assertTrue(reason["en"])
 
     def test_record_get_clear_expected_host_key(self):
-        self.assertIsNone(get_expected_host_key(TEST_HOST, 14422))
-        record_expected_host_key(TEST_HOST, 14422, "SHA256:abc",
+        self.assertIsNone(get_expected_host_key(TEST_HOST, 2222))
+        record_expected_host_key(TEST_HOST, 2222, "SHA256:abc",
                                  source="oci-create",
                                  instance_id="ocid1.instance.test")
-        got = get_expected_host_key(TEST_HOST, 14422)
+        got = get_expected_host_key(TEST_HOST, 2222)
         self.assertEqual(got["fingerprint"], "SHA256:abc")
         self.assertEqual(got["source"], "oci-create")
-        self.assertTrue(clear_expected_host_key(TEST_HOST, 14422))
-        self.assertIsNone(get_expected_host_key(TEST_HOST, 14422))
+        self.assertTrue(clear_expected_host_key(TEST_HOST, 2222))
+        self.assertIsNone(get_expected_host_key(TEST_HOST, 2222))
 
     def test_policy_auto_accepts_matching_expected_fingerprint(self):
         key = _FakeKey()
         fp, _md5 = host_key_fingerprint(key)
-        record_expected_host_key(TEST_HOST, 14422, fp, source="manual")
-        policy = ConfirmingHostKeyPolicy(TEST_HOST, 14422)
+        record_expected_host_key(TEST_HOST, 2222, fp, source="manual")
+        policy = ConfirmingHostKeyPolicy(TEST_HOST, 2222)
         # 一致：直接返回（不抛错），并写进 known_hosts。
         with patch("web.ssh._write_known_host") as write_mock:
-            policy.missing_host_key(None, f"{TEST_HOST}:14422", key)
+            policy.missing_host_key(None, f"{TEST_HOST}:2222", key)
         write_mock.assert_called_once()
-        self.assertEqual(write_mock.call_args.args[:2], (TEST_HOST, 14422))
+        self.assertEqual(write_mock.call_args.args[:2], (TEST_HOST, 2222))
 
     def test_policy_blocks_mismatching_expected_fingerprint(self):
         key = _FakeKey()
-        record_expected_host_key(TEST_HOST, 14422, "SHA256:expected-old",
+        record_expected_host_key(TEST_HOST, 2222, "SHA256:expected-old",
                                  source="oci-create")
-        policy = ConfirmingHostKeyPolicy(TEST_HOST, 14422)
+        policy = ConfirmingHostKeyPolicy(TEST_HOST, 2222)
         with self.assertRaises(HostKeyChangedError) as ctx:
-            policy.missing_host_key(None, f"{TEST_HOST}:14422", key)
+            policy.missing_host_key(None, f"{TEST_HOST}:2222", key)
         exc = ctx.exception
         self.assertEqual(exc.expected_fingerprint, "SHA256:expected-old")
         self.assertEqual([r["code"] for r in exc.mismatch_reasons],
@@ -108,13 +108,13 @@ class HostKeyAutoTest(unittest.TestCase):
 
     def test_policy_unknown_without_expected_still_raises(self):
         key = _FakeKey()
-        policy = ConfirmingHostKeyPolicy(TEST_HOST, 14422)
+        policy = ConfirmingHostKeyPolicy(TEST_HOST, 2222)
         with self.assertRaises(UnknownHostKeyError):
-            policy.missing_host_key(None, f"{TEST_HOST}:14422", key)
+            policy.missing_host_key(None, f"{TEST_HOST}:2222", key)
 
     def test_host_key_error_response_includes_mismatch_reasons(self):
         exc = HostKeyChangedError(
-            TEST_HOST, 14422, "SHA256:new", "ssh-ed25519",
+            TEST_HOST, 2222, "SHA256:new", "ssh-ed25519",
             expected_fingerprint="SHA256:old")
         resp = _host_key_error_response(exc)
         self.assertEqual(resp.status_code, 409)
@@ -133,7 +133,7 @@ class TGHostKeyPendingTest(unittest.TestCase):
         from tgbot.handlers_client import (HostKeyPendingError,
                                            host_key_confirm_keyboard,
                                            host_key_pending_text)
-        exc = HostKeyPendingError(TEST_HOST, 14422, "SHA256:new",
+        exc = HostKeyPendingError(TEST_HOST, 2222, "SHA256:new",
                                   "ssh-ed25519",
                                   expected_fingerprint="SHA256:old",
                                   changed=True)

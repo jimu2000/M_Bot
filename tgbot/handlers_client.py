@@ -675,10 +675,29 @@ def _connect_host(host):
                     "SSH 连接 %s:%s 失败（%s），尝试备用端口 %s",
                     hostname, try_port, exc, ports[attempt + 1])
                 continue
-            raise RemoteCommandError(f"SSH 连接失败：{exc}")
+            hint = ""
+            if not host.get("recorded_ssh_port"):
+                hint = ("；未记录 SSH 端口（已试公开默认端口与 22），"
+                        "若该机改过自定义端口，请在实例详情设置 "
+                        "SSH 端口后重试")
+            raise RemoteCommandError(f"SSH 连接失败：{exc}{hint}")
         except paramiko.SSHException as exc:
             attempt_client.close()
             raise RemoteCommandError(f"SSH 连接失败：{exc}")
+        # 连接成功：实际端口与凭据记录不一致/记录缺失时自动回填，
+        # 存量自定义端口机器下次直接按记录试探（公开版不写死端口）。
+        instance_id = host.get("instance_id")
+        if instance_id and host.get("recorded_ssh_port") != try_port:
+            try:
+                from tgbot.instance_credentials import (
+                    update_credential_ssh_port)
+                update_credential_ssh_port(instance_id, try_port,
+                                           ip=hostname)
+                host["recorded_ssh_port"] = try_port
+                host["port"] = try_port
+            except Exception as exc:  # noqa: BLE001 - 回填失败不阻断连接
+                logger.warning("SSH 端口回填失败（%s:%s）：%s",
+                               hostname, try_port, exc)
         # 连接成功即返回：known_hosts 只读不写（确认入库走面板
         # POST /api/ssh/known-hosts/confirm），不再 save_host_keys。
         return attempt_client

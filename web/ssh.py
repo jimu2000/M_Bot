@@ -1761,15 +1761,24 @@ def api_ssh_connect_instance(body: ConnectInstanceRequest,
             last_error = f"SSH 连接失败：{exc}"
             continue
         logger.info("实例 SSH 直连成功：root@%s:%s -> %s", host, port, session_id)
+        if recorded_port != port:
+            try:
+                from tgbot.instance_credentials import (
+                    update_credential_ssh_port)
+                update_credential_ssh_port(body.instance_id, port, ip=host)
+            except Exception:  # noqa: BLE001 - 回填失败不阻断登录
+                pass
         return {"session_id": session_id, "host": host,
                 "username": "root", "port": port}
     if auth_failed:
         raise HTTPException(
             status_code=401,
             detail=sanitize_error_text(last_error) if last_error else "SSH 认证失败")
-    raise HTTPException(
-        status_code=502,
-        detail=sanitize_error_text(last_error) if last_error else "SSH 连接失败")
+    detail = sanitize_error_text(last_error) if last_error else "SSH 连接失败"
+    if recorded_port is None:
+        detail += ("；未记录 SSH 端口（已试公开默认端口与 22），"
+                   "若该机改过自定义端口，请在实例详情设置 SSH 端口后重试")
+    raise HTTPException(status_code=502, detail=detail)
 
 
 # OCI 串行控制台的连接串（oci/instance.py 的 get_serial_console 返回的

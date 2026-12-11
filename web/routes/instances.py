@@ -148,6 +148,7 @@ from tgbot.guard_key import guard_key_configured, guard_key_label
 from tgbot.watchdog import (
     WatchdogError,
     disable_watchdog,
+    fix_network_conflict_command,
     guard_status_label,
     install_watchdog,
     parse_probe_output,
@@ -503,12 +504,23 @@ def format_instance(inst, public_ip, region, cpu_models=None,
         # 文件，不为每张卡片同步 SSH 探针）。
         "watchdog": _watchdog_status_labels(
             _watchdog_auto_status(inst.get("id"), public_ip)),
+        # SSH 端口号（卡片/详情显示；记录优先，缺失 None 显示未记录）。
+        "sshPort": _recorded_ssh_port(inst.get("id")),
         # Old fields (written alongside during the transition). 旧字段（过渡期双写）。
         "display-name": inst.get("display-name"),
         "lifecycle-state": state,
         "time-created": inst.get("time-created"),
         "public-ip": public_ip,
     }
+
+
+def _recorded_ssh_port(instance_id):
+    """凭据记录的 SSH 端口；无记录返回 None（显示未记录/默认）。"""
+    try:
+        from tgbot.instance_credentials import get_ssh_port
+        return get_ssh_port(instance_id)
+    except Exception:  # noqa: BLE001 - 读不到按未记录显示
+        return None
 
 
 @router.get("/api/instances")
@@ -539,7 +551,8 @@ def list_all(profile: str = Query(default=None),
                 payload["instances"] = [
                     {**inst, "watchdog": _watchdog_status_labels(
                         _watchdog_auto_status(inst.get("id"),
-                                              inst.get("publicIp")))}
+                                              inst.get("publicIp"))),
+                     "sshPort": _recorded_ssh_port(inst.get("id"))}
                     for inst in entry["payload"].get("instances") or []]
                 return payload
         # 实例列表与 VNIC 挂载列表相互独立（都只依赖 compartment），
@@ -1838,3 +1851,68 @@ def watchdog_toggle(instance_id: str,
         message += "（测试推送没发出去，请检查 Bark 配置）"
     return {"ok": True, "instance_id": instance_id,
             "action": result.get("action"), "message": message}
+
+
+class SshPortBody(BaseModel):
+    """设置实例 SSH 端口请求体（自定义端口存量机器补记）。"""
+
+    ssh_port: int
+
+
+@router.get("/api/instances/{instance_id}/ssh-port")
+def get_instance_ssh_port(instance_id: str,
+                          username: str = Depends(get_current_user)):
+    """查一台实例记录的 SSH 端口；未记录返回 ssh_port=None。"""
+    from tgbot.instance_credentials import get_ssh_port
+    return {"ok": True, "ssh_port": get_ssh_port(instance_id)}
+
+
+@router.post("/api/instances/{instance_id}/ssh-port")
+def set_instance_ssh_port(instance_id: str, body: SshPortBody,
+                          username: str = Depends(get_current_user)):
+    """设置一台实例的 SSH 端口记录（详情/卡片入口）。
+
+    每位用户改的自定义端口只存自己的凭据记录，巡检/看门狗/CPU
+    检测按记录端口优先试探；不盲扫端口段。
+    """
+    from tgbot.instance_credentials import update_credential_ssh_port
+    if not 1 <= body.ssh_port <= 65535:
+        return error_response("SSH 端口必须是 1–65535 的整数",
+                              status_code=400)
+    if not update_credential_ssh_port(instance_id, body.ssh_port):
+        return error_response("保存 SSH 端口失败", status_code=500)
+    return {"ok": True, "ssh_port": body.ssh_port,
+            "message": f"SSH 端口已记录：{body.ssh_port}"}
+
+
+@router.post("/api/instances/{instance_id}/fix-network")
+def fix_instance_network(instance_id: str,
+                         profile: str = Query(default=None),
+                         region: str = Query(default=None),
+                         username: str = Depends(get_current_user)):
+    """一键修 inet dhcp + inet6 static 网络冲突（详情按钮）。
+
+    改前备份 interfaces，把 inet6 static 改 inet6 auto（通畅优先
+    不保静态），重启 networking 并拉起 dhcpcd；改后复查探针。
+    """
+    try:
+        cli, _compartment_id = resolve_profile(profile, region)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    except OCIError as exc:
+        return oci_error_response(exc)
+    host = _watchdog_host(cli, instance_id)
+    if host is None:
+        return error_response("该实例无公网 IP 或未配置 SSH 密钥",
+                              status_code=400)
+    try:
+        code, out, err = run_remote_command(
+            host, fix_network_conflict_command(), timeout=120)
+    except RemoteCommandError as exc:
+        return error_response(str(exc), status_code=502)
+    if code != 0:
+        return error_response(
+            f"修复网络配置失败：{(err or out or '').strip()[-200:]}",
+            status_code=502)
+    return {"ok": True, "message": "网络配置已修复（inet6 auto，"
+            "原配置已备份），dhcpcd 将常驻续租"}

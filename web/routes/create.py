@@ -573,6 +573,8 @@ def create_instance(body: CreateBody,
             "profile_label": bot_config.profile_display_name(profile_name),
             "region_label": bot_config.get_region_label(region),
             "region_code": region,
+            "home_region_code": bot_config.get_profile_config(
+                profile_name)["region"],
             "root_password": root_password,
             # v2.40.0：通知语言随收通知的 Telegram 用户（机器人端存的
             # 语言偏好，读不到时默认中文）。

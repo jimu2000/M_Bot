@@ -902,6 +902,7 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
             # 一键 SSH 与 DD 登录直接读库。
             root_password=notify.get("root_password"),
             region_code=notify.get("region_code"),
+            home_region_code=notify.get("home_region_code"),
             ssh_key_set=bool(params.get("ssh_keys_file")
                              or params.get("ssh_public_key")),
             cpu_unverified=notify.get("cpu_unverified", False),
