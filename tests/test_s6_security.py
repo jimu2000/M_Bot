@@ -278,9 +278,9 @@ class TestRequirements(unittest.TestCase):
 
     def test_direct_deps_pinned(self):
         for pkg in ("oci==2.193.0", "fastapi==0.165.0",
-                    "uvicorn==0.54.0", "websockets==17.4",
+                    "uvicorn==0.55.0", "websockets==17.4",
                     "httpx==0.28.1", "APScheduler==3.11.3",
-                    "Pillow==13.0.0", "cryptography==50.0.2",
+                    "Pillow==13.0.0", "cryptography==51.0.0",
                     "segno==1.6.6", "python-telegram-bot[job-queue]==22.8"):
             self.assertIn(pkg, self.text, pkg)
 
