@@ -31,6 +31,30 @@
   <div id="monthly-cost-list"></div>
 </div>
 
+<div class="card" id="billing-report-card">
+  <h2 data-i18n="billing_report.title">账单预警</h2>
+  <p class="monthly-cost-meta" data-i18n="billing_report.intro">每天北京时间 08:00 自动检查三账号本月费用：费用较上次增加、付费实例在跑或免费额度超限时 TG + Bark 提醒，付费实例自动停机；无变化静默。手动立即检查只查不动作，不停实例。</p>
+  <p class="monthly-cost-meta" id="billing-report-status"></p>
+  <div id="billing-report-accounts"></div>
+  <h3 class="monthly-cost-daily-title" data-i18n="billing_report.records">最近告警记录</h3>
+  <div id="billing-report-records" class="monthly-cost-meta"></div>
+  <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+    <button type="button" class="btn" id="billing-report-check" data-i18n="billing_report.check_now">立即检查（只查不动作）</button>
+  </div>
+</div>
+
+<div class="card" id="daily-report-card">
+  <h2 data-i18n="daily_report.title">每日报告</h2>
+  <p class="monthly-cost-meta" data-i18n="daily_report.intro">与机器人菜单 29 同一个开关：开启后每天 08:00（机器人机器本地时间）发送默认账号配额 + 费用摘要；网页与机器人切换后两边一致。</p>
+  <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" id="daily-report-enabled"> <span data-i18n="daily_report.enabled">开启每日报告</span></label>
+  <p class="monthly-cost-meta" id="daily-report-status"></p>
+  <h3 class="monthly-cost-daily-title" data-i18n="daily_report.latest">最新报告 / 预览</h3>
+  <pre id="daily-report-preview" class="billing-report-preview"></pre>
+  <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+    <button type="button" class="btn" id="daily-report-preview-btn" data-i18n="daily_report.preview">生成报告预览（不发送）</button>
+  </div>
+</div>
+
 <div class="card" id="cost-guard-card">
   <h2 data-i18n="cost_guard.title">成本熔断（金额止损）</h2>
   <p class="monthly-cost-meta" data-i18n="cost_guard.intro">消费超过每账号阈值时报警，并按止损顺序处理最新合格机器。默认先降配，仍超免费额度/仍会扣费则删除最新机器（会删机、不可逆）；也可改只停不删。OCI 成本数据滞后几小时，只能定时查；保护机器永不删除/停机，非保护手段用尽后默认最后降配保护机器（可关）。</p>
@@ -110,6 +134,9 @@
 .cost-guard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 16px; margin: 8px 0; }
 .cost-guard-grid label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cost-guard-record { border-bottom: 1px solid var(--border); padding: 6px 0; }
+.billing-report-account { border-bottom: 1px solid var(--border); padding: 8px 0; }
+.billing-report-record { border-bottom: 1px solid var(--border); padding: 6px 0; overflow-wrap: anywhere; }
+.billing-report-preview { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-muted, var(--surface)); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font: inherit; font-size: 0.9em; margin: 6px 0; }
 </style>
 {% endblock %}
 

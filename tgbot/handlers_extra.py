@@ -94,12 +94,25 @@ from tgbot.bark import (
 )
 from tgbot.billing import (
     FREE_SHAPES,
+    USAGE_MONTHS,
     check_account_billing,
     collect_billing_alerts,
     collect_monthly_costs,
+    fetch_usage_summary,
     fmt_billing_alerts,
+    fmt_usage_total,
     load_billing_state,
+    run_billing_check,
     save_billing_state,
+    usage_currency as _usage_currency,
+    usage_time_window,
+)
+from tgbot.daily_report import (
+    build_daily_report_text,
+    load_daily_report_state,
+    record_daily_report_error,
+    record_daily_report_sent,
+    update_daily_report,
 )
 from tgbot.cost_guard import (
     COST_GUARD_ACTION_LABELS,
@@ -552,8 +565,6 @@ BOOT_PRESETS = {
         "ssh_keys_file": "/path/to/keys.pub",
     },
 }
-# Months to look back for usage queries (traffic / cost menus). 用量查询回溯的月数（流量 / 费用菜单）。
-USAGE_MONTHS = 3
 # Tail lines read by the log menu. 日志菜单读取的尾部行数。
 LOG_TAIL_LINES = 30
 # Body limit for a single Telegram message (headroom kept; long logs are truncated). 单条 Telegram 消息的正文上限（留余量，日志超长时截断）。
@@ -899,57 +910,6 @@ def delete_preset(idx, path=None):
 
 # ---------------- 用量 API（流量 / 费用） ----------------
 
-def usage_time_window(months=USAGE_MONTHS):
-    """用量查询的时间窗口：(开始, 结束)，RFC3339 格式（UTC）。
-
-    开始 = 今天往前推 months*30 天的 00:00；结束 = 今天 00:00。
-    注意：用量 API 要求日期精度到天（时/分/秒必须为 0），
-    否则报 InvalidParameter（2026-11-23 真实 API 实测）。
-    """
-    end = datetime.now(timezone.utc).replace(
-        hour=0, minute=0, second=0, microsecond=0)
-    start = end - timedelta(days=30 * months)
-    fmt = "%Y-%m-%dT%H:%M:%SZ"
-    return start.strftime(fmt), end.strftime(fmt)
-
-
-def fetch_usage_summary(cli, compartment_id, granularity,
-                        months=USAGE_MONTHS):
-    """调用量 API，返回 items 列表（每项含 computed-amount / currency /
-    service / time-usage-started / computed-quantity）。
-
-    granularity：DAILY / HOURLY / MONTHLY（用量 API 只认这三个；
-    没有 TOTAL——2026-11-23 真实 API 实测报 "Unknown Granularity"）。
-    费用汇总也用 MONTHLY，再由 fmt_usage_total 求和。
-    注意 tenant-id 传的是 tenancy OCID（根 compartment 即 tenancy）。
-    """
-    start, end = usage_time_window(months)
-    result = cli.run(["usage-api", "usage-summary",
-                      "request-summarized-usages",
-                      "--tenant-id", compartment_id,
-                      "--time-usage-started", start,
-                      "--time-usage-ended", end,
-                      "--granularity", granularity])
-    data = _unwrap(result) or {}
-    if isinstance(data, dict):
-        return data.get("items") or []
-    return []
-
-
-def _usage_currency(items, fallback=""):
-    """从用量 items 里取第一个非空币种。
-
-    OCI 有时在 0 元项里返回单个空格当币种（" " 是真值，直接用会
-    覆盖掉真正的 SGD，2026-01-01 真实数据实测 ACCOUNT2 的 0 元项
-    带 " "）——必须 strip 后再判断。
-    """
-    for item in items:
-        currency = str(item.get("currency") or "").strip()
-        if currency:
-            return currency
-    return fallback
-
-
 def fmt_usage_monthly(items, months=USAGE_MONTHS, lang="zh"):
     """按月汇总费用与流量（service 含 "Data Transfer" 的
     computed-quantity，按 API 返回值以 GB 计）。"""
@@ -975,16 +935,6 @@ def fmt_usage_monthly(items, months=USAGE_MONTHS, lang="zh"):
     lines.append("")
     lines.append(f"合计：{total:.2f} {currency}")
     return "\n".join(lines)
-
-
-def fmt_usage_total(items, months=USAGE_MONTHS, lang="zh"):
-    """汇总近 N 个月的总费用与币种。"""
-    if not items:
-        return bot_i18n.t(lang, "cost.no_usage", months=months)
-    total = sum(float(i.get("computed-amount") or 0) for i in items)
-    currency = _usage_currency(items)
-    return bot_i18n.t(lang, "cost.total", months=months, total=total,
-                      currency=currency)
 
 
 def fmt_usage_totals(entries, months=USAGE_MONTHS, lang="zh"):
@@ -6837,12 +6787,18 @@ def _monitor_state(context):
 
 
 def _daily_state(context):
-    """bot_data 里的每日报告开关。
+    """每日报告共享状态（菜单 29 与网页同一份 daily_report.json）。
 
-    结构：bot_data["daily_report"] = {"on": bool, "chat_id": int|None}。
+    旧 bot_data["daily_report"] 只作迁移来源与进程内镜像；正式状态
+    每次都从共享文件读，网页切换后机器人立即一致。
     """
-    return context.bot_data.setdefault(
-        "daily_report", {"on": False, "chat_id": None})
+    legacy = context.bot_data.get("daily_report")
+    state = load_daily_report_state(legacy_state=legacy)
+    context.bot_data["daily_report"] = {
+        "on": bool(state.get("on")),
+        "chat_id": state.get("chat_id"),
+    }
+    return state
 
 
 @require_allowed
@@ -6886,14 +6842,21 @@ async def handle_autostart(update, context):
 
 @require_allowed
 async def handle_daily(update, context):
-    """菜单 29：开关每日报告（每天发配额 + 费用摘要）。"""
-    state = _daily_state(context)
-    state["on"] = not state["on"]
+    """菜单 29：开关每日报告（与网页本月消费页同一份共享状态）。"""
+    current = _daily_state(context)
+    fields = {"on": not current.get("on")}
     if update.effective_chat is not None:
-        state["chat_id"] = update.effective_chat.id
+        fields["chat_id"] = update.effective_chat.id
+    state = update_daily_report(
+        fields, legacy_state=context.bot_data.get("daily_report"))
+    context.bot_data["daily_report"] = {
+        "on": bool(state.get("on")),
+        "chat_id": state.get("chat_id"),
+    }
     await _reply(update, context,
                  f"📰 每日报告已{'开启' if state['on'] else '关闭'}。"
-                 + ("（每天发一次配额 + 费用摘要）" if state["on"] else ""))
+                 + ("（每天 08:00 发一次配额 + 费用摘要，网页本月消费页可看开关与最近报告）"
+                    if state["on"] else ""))
 
 
 # ---- 监控增强（阶段 5 工作包 C）：流量守护 / 停机保活 / SSL 监控 ----
@@ -7623,7 +7586,7 @@ def _notify_chat_id(context):
     监控/每日报告里记的 > 白名单第一个用户 ID）。"""
     chat_id = (load_bark_config().get("chat_id")
                or (context.bot_data.get("monitor") or {}).get("chat_id")
-               or (context.bot_data.get("daily_report") or {}).get("chat_id"))
+               or _daily_state(context).get("chat_id"))
     if not chat_id and bot_config.ALLOWED_USER_IDS:
         chat_id = next(iter(bot_config.ALLOWED_USER_IDS))
     return chat_id
@@ -11525,33 +11488,44 @@ async def _keepalive_step(context, instances=None, skip_ids=None):
 
 
 async def daily_report_job(context):
-    """每天跑一次：发配额 + 费用摘要。
+    """每天跑一次：发配额 + 费用摘要，并把最近报告落共享状态。
 
-    开关在 bot_data["daily_report"]（{"on", "chat_id"}），关闭时直接返回。
-    只汇报默认 profile。
+    开关在 daily_report.json（菜单 29 与网页同一份）；旧 bot_data
+    状态首次读取时迁移。只汇报默认 profile。发送成功后网页本月
+    消费页可看最近一份报告；失败也记录错误供网页展示。
     """
-    daily = context.bot_data.get("daily_report") or {}
+    daily = _daily_state(context)
     if not daily.get("on"):
         return
-    chat_id = daily.get("chat_id")
+    chat_id = daily.get("chat_id") or _notify_chat_id(context)
     if not chat_id:
+        record_daily_report_error(
+            "未记录 Telegram chat_id，请在机器人菜单 29 开启一次")
         return
+    if not daily.get("chat_id"):
+        update_daily_report({"chat_id": chat_id})
+        context.bot_data["daily_report"] = {
+            "on": True, "chat_id": chat_id}
     profile = bot_config.DEFAULT_PROFILE
     cli = bot_config.get_oci_client(profile=profile)
     compartment = bot_config.get_compartment_id(profile)
     try:
         summary = await run_sync(get_free_tier_summary, cli, compartment)
         items = await run_sync(fetch_usage_summary, cli, compartment, "MONTHLY")
+        text = build_daily_report_text(
+            summary, items, get_cached_profile_display_name(profile),
+            fmt_quota_summary, fmt_usage_total)
     except Exception as exc:  # noqa: BLE001
+        record_daily_report_error(fmt_error(exc))
         await context.bot.send_message(
             chat_id=chat_id, text=f"每日报告生成失败：{fmt_error(exc)}")
         return
-    text = ("📰 每日报告\n\n"
-            + fmt_quota_summary(
-                summary, get_cached_profile_display_name(profile))
-            + "\n\n" + fmt_usage_total(items))
-    await context.bot.send_message(chat_id=chat_id, text=text)
-
+    try:
+        await context.bot.send_message(chat_id=chat_id, text=text)
+    except Exception as exc:  # noqa: BLE001
+        record_daily_report_error(fmt_error(exc))
+        raise
+    record_daily_report_sent(text, profile=profile)
 
 async def ssl_check_job(context):
     """每天跑一次：检查 SSL 监控列表里各域名的证书到期日。
@@ -11609,20 +11583,19 @@ async def ssl_check_job(context):
 async def billing_check_job(context):
     """每天跑一次：检查三账号本月费用与付费实例（账单预警）。
 
-    逻辑搬自 check_billing.py：本月费用 vs SGD 1 预算、费用变化、
-    付费 RUNNING 实例自动 STOP、免费额度超限。有告警时双通道通知
-    （TG + Bark，Bark 未开启时只推 TG）；无变化时静默。
-    通知 chat_id 优先用 Bark 配置里记的，其次监控/每日报告里记的，
-    最后用白名单用户 ID（与机器人私聊的 chat_id 就是用户 ID）。
+    复用 tgbot.billing.run_billing_check：费用 vs SGD 1 预算、费用
+    变化、付费 RUNNING 实例自动 STOP、免费额度超限，并把账号快照
+    与最近告警记录落 billing_state.json 供网页展示。有告警时双通道
+    通知（TG + Bark，Bark 未开启时只推 TG）；无变化时静默。
     """
-    results = []
-    for profile in bot_config.PROFILES:
-        try:
-            results.append(await run_sync(check_account_billing, profile))
-        except Exception as exc:  # noqa: BLE001 - 单账号失败不影响其他
-            results.append({"profile": profile, "error": str(exc)})
-    prev_state = load_billing_state()
-    alerts = collect_billing_alerts(results, prev_state)
+    outcome = await run_sync(
+        run_billing_check,
+        profiles=list(bot_config.PROFILES),
+        stop_paid=True,
+        manual=False,
+        check_fn=check_account_billing)
+    results = outcome["results"]
+    alerts = outcome["alerts"]
     # 定期清理凭据库：按本次账单检查实际看到的实例 OCID 保留凭据，
     # 已终止实例的残留密码删掉（失败只记日志，不影响账单通知）。
     # 任一账号检查失败时跳过清理（实例列表不全，误删风险大于残留）。
@@ -11636,22 +11609,9 @@ async def billing_check_job(context):
                 logger.info("凭据库定期清理：已删 %d 条过期凭据", removed)
         except Exception as exc:  # noqa: BLE001 - 清理失败不影响账单通知
             logger.warning("凭据库定期清理失败：%s", exc)
-    new_state = {}
-    for res in results:
-        if res.get("error"):
-            continue
-        new_state[res["profile"]] = {
-            "mtd_cost": res.get("mtd_cost", 0),
-            "checked_at": datetime.now(timezone.utc).isoformat(),
-        }
-    save_billing_state(new_state)
     if not alerts:
         return
-    chat_id = (load_bark_config().get("chat_id")
-               or (context.bot_data.get("monitor") or {}).get("chat_id")
-               or (context.bot_data.get("daily_report") or {}).get("chat_id"))
-    if not chat_id and bot_config.ALLOWED_USER_IDS:
-        chat_id = next(iter(bot_config.ALLOWED_USER_IDS))
+    chat_id = _notify_chat_id(context)
     if not chat_id:
         logger.warning("账单预警有告警但未找到通知 chat_id，跳过通知")
         return
@@ -11661,7 +11621,6 @@ async def billing_check_job(context):
     await run_sync(notify_dual, bot_config.TELEGRAM_BOT_TOKEN, chat_id,
                    "⚠️ Oracle 账单预警", fmt_billing_alerts(alerts),
                    group="oracle-billing", pin=has_paid)
-
 
 
 

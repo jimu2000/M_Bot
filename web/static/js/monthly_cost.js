@@ -193,6 +193,8 @@
 
   document.getElementById("btn-refresh-monthly-cost").addEventListener("click", function () {
     loadMonthlyCost(true);
+    loadBillingReport();
+    loadDailyReport();
   });
 
   document.getElementById("monthly-cost-month-input").addEventListener("change", function () {
@@ -372,6 +374,178 @@
   document.getElementById("cg-check").addEventListener(
     "click", checkCostGuardNow);
   loadCostGuard();
+
+  /* ---- 账单预警 ---- */
+  function fmtBillingMoney(amount, currency) {
+    if (amount === null || amount === undefined) {
+      return t("billing_report.unknown");
+    }
+    return Number(amount).toFixed(4) + " " + (currency || "SGD");
+  }
+
+  function fmtReportTime(value) {
+    return value ? String(value).slice(0, 19).replace("T", " ")
+      : t("billing_report.never");
+  }
+
+  function renderBillingReport(data) {
+    document.getElementById("billing-report-status").textContent =
+      t("billing_report.status", {
+        time: fmtReportTime(data.last_checked_at),
+        schedule: data.schedule_time || "08:00"
+      });
+    document.getElementById("billing-report-accounts").innerHTML =
+      (data.accounts || []).map(function (acct) {
+        var delta = acct.delta === null || acct.delta === undefined
+          ? t("billing_report.delta_unknown")
+          : t("billing_report.delta", {
+              delta: (Number(acct.delta) > 0 ? "+" : "") +
+                Number(acct.delta).toFixed(4),
+              currency: acct.currency || "SGD"
+            });
+        var statusKey = "billing_report.state_" + (acct.status || "unknown");
+        var statusClass = acct.status === "ok"
+          ? "monthly-cost-status-ok" : "monthly-cost-status-over";
+        var details = [];
+        if (acct.error) {
+          details.push(t("billing_report.error", {error: acct.error}));
+        }
+        (acct.alerts || []).forEach(function (msg) { details.push(msg); });
+        (acct.free_over || []).forEach(function (msg) {
+          if ((acct.alerts || []).indexOf(msg) < 0) { details.push(msg); }
+        });
+        return "<div class=\"billing-report-account\">" +
+          "<div class=\"monthly-cost-row\">" +
+          "<strong>" + MBot.escapeHtml(acct.label || acct.profile || "") +
+          "</strong>" +
+          "<span class=\"monthly-cost-amount\">" + MBot.escapeHtml(
+            fmtBillingMoney(acct.mtd_cost, acct.currency)) + "</span>" +
+          "<span class=\"monthly-cost-meta\">" + MBot.escapeHtml(delta) +
+          "</span>" +
+          "<span class=\"monthly-cost-meta\">" + MBot.escapeHtml(
+            t("billing_report.budget", {
+              budget: Number(acct.budget || 0).toFixed(2),
+              currency: acct.currency || "SGD"
+            })) + "</span>" +
+          "<span class=\"" + statusClass + "\">" +
+          MBot.escapeHtml(t(statusKey)) + "</span></div>" +
+          (details.length
+            ? "<div class=\"monthly-cost-meta\">" + details.map(function (msg) {
+                return MBot.escapeHtml(msg);
+              }).join("<br>") + "</div>"
+            : "") +
+          "</div>";
+      }).join("");
+    var records = data.alerts || [];
+    document.getElementById("billing-report-records").innerHTML =
+      records.length
+        ? records.map(function (r) {
+            return "<div class=\"billing-report-record\">" +
+              MBot.escapeHtml(fmtReportTime(r.at) + " · " +
+                (r.message || "")) + "</div>";
+          }).join("")
+        : MBot.escapeHtml(t("billing_report.no_records"));
+  }
+
+  function loadBillingReport() {
+    MBot.api("/api/billing-report").then(renderBillingReport)
+      .catch(function (err) {
+        document.getElementById("billing-report-status").textContent =
+          t("billing_report.load_failed", {error: err.message || err});
+      });
+  }
+
+  async function checkBillingReportNow() {
+    var btn = document.getElementById("billing-report-check");
+    btn.disabled = true;
+    try {
+      var res = await MBot.api("/api/billing-report/check",
+                               {method: "POST", body: {}});
+      renderBillingReport(res);
+      MBot.toast((res.alerts || []).length
+        ? t("billing_report.check_alerts", {n: res.alerts.length})
+        : t("billing_report.check_clean"), "success");
+    } catch (err) {
+      MBot.toast(t("billing_report.check_failed",
+                   {error: err.message || err}), "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  /* ---- 每日报告（与机器人菜单 29 同一份开关）---- */
+  function renderDailyReport(data) {
+    document.getElementById("daily-report-enabled").checked = !!data.on;
+    var parts = [data.on ? t("daily_report.status_on", {
+      time: data.schedule_time || "08:00"
+    }) : t("daily_report.status_off")];
+    if (data.on && !data.has_chat_id) {
+      parts.push(t("daily_report.no_target"));
+    }
+    if (data.last_sent_at) {
+      parts.push(t("daily_report.last_sent",
+                   {time: fmtReportTime(data.last_sent_at)}));
+    }
+    if (data.last_error) {
+      parts.push(t("daily_report.last_error", {error: data.last_error}));
+    }
+    document.getElementById("daily-report-status").textContent =
+      parts.join(" · ");
+    document.getElementById("daily-report-preview").textContent =
+      data.preview || t("daily_report.no_preview");
+  }
+
+  function loadDailyReport() {
+    MBot.api("/api/daily-report").then(renderDailyReport)
+      .catch(function (err) {
+        document.getElementById("daily-report-status").textContent =
+          t("daily_report.load_failed", {error: err.message || err});
+      });
+  }
+
+  async function toggleDailyReport() {
+    var box = document.getElementById("daily-report-enabled");
+    box.disabled = true;
+    try {
+      var res = await MBot.api("/api/daily-report",
+                               {method: "PUT", body: {on: box.checked}});
+      renderDailyReport(res);
+      MBot.toast(res.on ? t("daily_report.turned_on")
+                        : t("daily_report.turned_off"), "success");
+    } catch (err) {
+      MBot.toast(t("daily_report.save_failed",
+                   {error: err.message || err}), "error");
+      loadDailyReport();
+    } finally {
+      box.disabled = false;
+    }
+  }
+
+  async function previewDailyReport() {
+    var btn = document.getElementById("daily-report-preview-btn");
+    btn.disabled = true;
+    try {
+      var res = await MBot.api("/api/daily-report/preview",
+                               {method: "POST", body: {}});
+      renderDailyReport(res);
+      MBot.toast(t("daily_report.preview_done"), "success");
+    } catch (err) {
+      MBot.toast(t("daily_report.preview_failed",
+                   {error: err.message || err}), "error");
+      loadDailyReport();
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  document.getElementById("billing-report-check").addEventListener(
+    "click", checkBillingReportNow);
+  document.getElementById("daily-report-enabled").addEventListener(
+    "change", toggleDailyReport);
+  document.getElementById("daily-report-preview-btn").addEventListener(
+    "click", previewDailyReport);
+  loadBillingReport();
+  loadDailyReport();
 
   loadMonthlyCost(false);
 })();

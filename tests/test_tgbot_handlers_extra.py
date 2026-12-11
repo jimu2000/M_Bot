@@ -226,6 +226,11 @@ class HandlersExtraTestCase(unittest.IsolatedAsyncioTestCase):
 
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
+        # 每日报告/账单预警共享状态落 bot DATA_DIR，测试必须隔离。
+        self._data_dir_patch = patch.object(
+            bot_config, "DATA_DIR", self._tmp.name)
+        self._data_dir_patch.start()
+        self.addCleanup(self._data_dir_patch.stop)
 
         # Redirect the instance credential store to a temp file: the
         # boot-go thread saves the root password on success, and tests

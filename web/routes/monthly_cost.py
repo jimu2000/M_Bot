@@ -23,10 +23,26 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
+from tgbot import config as bot_config
+from tgbot.bark import load_bark_config
 from tgbot.billing import (
     BUDGET_SGD,
     collect_monthly_costs,
+    fetch_usage_summary,
+    fmt_usage_total,
+    public_billing_report,
+    run_billing_check,
 )
+from tgbot.daily_report import (
+    build_daily_report_text,
+    load_daily_report_state,
+    public_daily_report,
+    record_daily_report_error,
+    record_daily_report_preview,
+    update_daily_report,
+)
+from tgbot.services import fmt_quota_summary
+from oci.quota import get_free_tier_summary
 from tgbot.cost_guard import (
     public_cost_guard,
     run_cost_guard_check,
@@ -123,6 +139,103 @@ def monthly_cost(month: str = Query(default=None),
             "payload": payload,
         }
     return payload
+
+
+# ---------------- 账单预警 / 每日报告 ----------------
+# 账单预警状态与告警历史在 tgbot/billing.py 的 billing_state.json；
+# 每日报告开关与最近报告在 tgbot/daily_report.py 的
+# daily_report.json。网页与机器人读同一份文件，不另造状态。
+
+def _account_labels():
+    return {name: config.profile_display_name(name)
+            for name in config.PROFILES}
+
+
+@router.get("/api/billing-report")
+def billing_report(username: str = Depends(get_current_user)):
+    """账单预警状态：上次检查、三账号费用/变化/预算/状态、最近告警。"""
+    return {"ok": True,
+            **public_billing_report(
+                profiles=list(config.PROFILES),
+                labels=_account_labels())}
+
+
+@router.post("/api/billing-report/check")
+def billing_report_check_now(username: str = Depends(get_current_user)):
+    """立即检查一次账单（手动只查不动作，绝不停付费实例）。
+
+    复用定时账单预警的检查与记录逻辑，但 stop_paid=False：发现
+    付费实例只记录告警，不停机。结果落 billing_state.json 并刷新
+    网页展示；不发 TG/Bark（定时任务有变化时仍会通知）。
+    """
+    outcome = run_billing_check(
+        profiles=list(config.PROFILES),
+        labels=_account_labels(),
+        stop_paid=False,
+        manual=True)
+    return {"ok": True,
+            "manual": True,
+            "stop_paid": False,
+            "alerts": outcome["alerts"],
+            **outcome["report"]}
+
+
+class DailyReportBody(BaseModel):
+    """每日报告开关（与机器人菜单 29 同一份共享状态）。"""
+
+    on: bool
+
+
+@router.get("/api/daily-report")
+def daily_report_status(username: str = Depends(get_current_user)):
+    """每日报告开关、发送时间、最近报告/预览。"""
+    return {"ok": True, **public_daily_report()}
+
+
+@router.put("/api/daily-report")
+def daily_report_update(body: DailyReportBody,
+                        username: str = Depends(get_current_user)):
+    """开关每日报告；网页与机器人菜单 29 立即同步。
+
+    网页首次开启且尚无 Telegram chat_id 时，依次用 Bark 配置里
+    记录的 chat_id、白名单第一个用户 ID 作为通知目标；都没有时
+    仍保存开关，但 has_chat_id=false，界面提示去菜单 29 开一次。
+    """
+    fields = {"on": body.on}
+    current = load_daily_report_state()
+    if body.on and not current.get("chat_id"):
+        chat_id = load_bark_config().get("chat_id")
+        if not chat_id and bot_config.ALLOWED_USER_IDS:
+            chat_id = next(iter(bot_config.ALLOWED_USER_IDS))
+        if chat_id:
+            fields["chat_id"] = chat_id
+    state = update_daily_report(fields)
+    return {"ok": True, **public_daily_report(state)}
+
+
+@router.post("/api/daily-report/preview")
+def daily_report_preview(username: str = Depends(get_current_user)):
+    """生成一份每日报告预览（只预览，不发送、不改开关）。"""
+    profile = config.DEFAULT_PROFILE
+    if profile not in config.PROFILES:
+        profile = next(iter(config.PROFILES), profile)
+    try:
+        cli = get_oci_client(profile)
+        compartment = config.get_profile_config(profile)["compartment_id"]
+        summary = get_free_tier_summary(cli, compartment)
+        items = fetch_usage_summary(cli, compartment, "MONTHLY")
+        text = build_daily_report_text(
+            summary, items, config.profile_display_name(profile),
+            fmt_quota_summary, fmt_usage_total)
+    except OCIError as exc:
+        record_daily_report_error(str(exc))
+        return oci_error_response(exc)
+    except Exception as exc:  # noqa: BLE001 - 预览失败明确回错
+        record_daily_report_error(str(exc))
+        return error_response(f"每日报告预览生成失败：{exc}",
+                              status_code=502)
+    state = record_daily_report_preview(text, profile=profile)
+    return {"ok": True, **public_daily_report(state)}
 
 
 # ---------------- 成本熔断（金额止损） ----------------

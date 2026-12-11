@@ -19,16 +19,41 @@ NEVER_STOP_OCIDS 是工作服务器的保护名单（按实例 OCID）：
 import json
 import logging
 import os
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 from tgbot import config as bot_config
+from tgbot import i18n as bot_i18n
 from tgbot._secure_io import atomic_write_json, ensure_dir_mode
 from oci.instance import list_instances, stop_instance
 
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - 非 POSIX 平台无文件锁
+    fcntl = None
+
 logger = logging.getLogger(__name__)
 
+# ================= 配置区（改这里） =================
+# Billing state file name (under DATA_DIR; resolved dynamically so
+# web/bot and tests follow MBOT_TGBOT_DATA_DIR). 账单状态文件名
+# （DATA_DIR 下；动态解析，web/bot 与测试都跟随数据目录）。
+BILLING_STATE_FILENAME = "billing_state.json"
 BILLING_STATE_FILE = os.path.join(bot_config.DATA_DIR,
-                                  "billing_state.json")
+                                  BILLING_STATE_FILENAME)
+# Recent billing alerts kept for the web panel (newest last in file).
+# 网页展示保留的最近账单告警条数（文件里最新在最后）。
+BILLING_ALERT_HISTORY_LIMIT = 50
+# Billing alert schedule shown in the panel. The actual JobQueue
+# schedule lives in tgbot/bot.py (BILLING_CHECK_TIME, 08:00
+# Asia/Shanghai). 面板展示的账单预警时间；实际调度在
+# tgbot/bot.py 的 BILLING_CHECK_TIME（北京时间 08:00）。
+BILLING_CHECK_TIME_TEXT = "08:00"
+BILLING_CHECK_TIMEZONE = "Asia/Shanghai"
+# Usage-summary window for the daily report (months). 每日报告
+# 用量汇总窗口（月）。
+USAGE_MONTHS = 3
+# =====================================================
 BUDGET_SGD = 1.00
 FREE_SHAPES = {"VM.Standard.A1.Flex", "VM.Standard.E2.1.Micro"}
 A1_OCPU_LIMIT = 4
@@ -160,6 +185,54 @@ def fetch_daily_costs(cli, tenancy_id, now=None, month=None):
                      "amount": round(by_day.get(key, 0.0), 4)})
         day += timedelta(days=1)
     return days
+
+
+def usage_time_window(months=USAGE_MONTHS, now=None):
+    """用量查询时间窗口：(开始, 结束)，RFC3339（UTC，精度到天）。"""
+    end = (now or datetime.now(timezone.utc)).replace(
+        hour=0, minute=0, second=0, microsecond=0)
+    start = end - timedelta(days=30 * months)
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    return start.strftime(fmt), end.strftime(fmt)
+
+
+def fetch_usage_summary(cli, compartment_id, granularity,
+                        months=USAGE_MONTHS):
+    """调用量 API，返回 items 列表（每日报告/费用汇总共用）。
+
+    granularity：DAILY / HOURLY / MONTHLY。tenant-id 传 tenancy
+    OCID（根 compartment 即 tenancy）。
+    """
+    start, end = usage_time_window(months)
+    result = cli.run(["usage-api", "usage-summary",
+                      "request-summarized-usages",
+                      "--tenant-id", compartment_id,
+                      "--time-usage-started", start,
+                      "--time-usage-ended", end,
+                      "--granularity", granularity])
+    data = result.get("data") or {} if isinstance(result, dict) else {}
+    if isinstance(data, dict):
+        return data.get("items") or []
+    return []
+
+
+def usage_currency(items, fallback=""):
+    """从用量 items 取第一个非空币种（0 元项币种可能是空格）。"""
+    for item in items or []:
+        currency = str(item.get("currency") or "").strip()
+        if currency:
+            return currency
+    return fallback
+
+
+def fmt_usage_total(items, months=USAGE_MONTHS, lang="zh"):
+    """汇总近 N 个月总费用与币种（每日报告费用段）。"""
+    if not items:
+        return bot_i18n.t(lang, "cost.no_usage", months=months)
+    total = sum(float(i.get("computed-amount") or 0) for i in items)
+    currency = usage_currency(items)
+    return bot_i18n.t(lang, "cost.total", months=months, total=total,
+                      currency=currency)
 
 
 def _six_months_start(now):
@@ -361,12 +434,14 @@ def list_subscribed_regions(cli, tenancy_id):
             if r.get("status") == "READY" and r.get("region-name")]
 
 
-def check_account_billing(profile, now=None):
+def check_account_billing(profile, now=None, stop_paid=True):
     """检查一个账号的账单与实例，返回结果字典。
 
-    付费 RUNNING 实例会被自动 STOP（结果里 stopped 列出已停的，
-    stop_errors 列出停失败的）；工作服务器在 NEVER_STOP_NAMES 里
-    的绝不停。免费额度超限记在 free_over 里。
+    stop_paid=True（定时账单预警）时，付费 RUNNING 实例会被自动
+    STOP（结果里 stopped 列出已停的，stop_errors 列出停失败的）；
+    stop_paid=False（网页手动检查）时只查不动作，付费实例只记录
+    在 paid_running 里，绝不停机。工作服务器在保护名单里的绝不停。
+    免费额度超限记在 free_over 里。
     """
     cfg = bot_config.get_profile_config(profile)
     tenancy_id = cfg["compartment_id"]
@@ -412,7 +487,7 @@ def check_account_billing(profile, now=None):
                 e2_count += 1
             elif inst.get("shape") not in FREE_SHAPES:
                 paid_found.append(rec)
-                if is_protected_instance(inst):
+                if not stop_paid or is_protected_instance(inst):
                     continue
                 try:
                     stop_instance(region_cli, inst["id"])
@@ -444,12 +519,23 @@ def check_account_billing(profile, now=None):
         "a1_mem": a1_mem,
         "e2_count": e2_count,
         "free_over": free_over,
+        "stop_paid": bool(stop_paid),
     }
 
 
+def _billing_state_path(path=None):
+    return path or os.path.join(bot_config.DATA_DIR,
+                                 BILLING_STATE_FILENAME)
+
+
 def load_billing_state(path=None):
-    """读上次检查的费用状态：{profile: {"mtd_cost", "checked_at"}}。"""
-    path = path or BILLING_STATE_FILE
+    """读账单状态。
+
+    兼容旧格式 {profile: {"mtd_cost", "checked_at"}}；新格式在各
+    profile 快照外另有 "_meta"（上次检查时间、来源、最近告警历史）。
+    文件缺失/损坏返回 {}。
+    """
+    path = _billing_state_path(path)
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
@@ -459,8 +545,8 @@ def load_billing_state(path=None):
 
 
 def save_billing_state(state, path=None):
-    """写费用状态（只记各账号本月费用与检查时间；原子写盘，0600）。"""
-    path = path or BILLING_STATE_FILE
+    """写账单状态（账号快照 + 告警历史；原子写盘，0600）。"""
+    path = _billing_state_path(path)
     parent = os.path.dirname(path)
     if parent:
         ensure_dir_mode(parent)
@@ -468,58 +554,337 @@ def save_billing_state(state, path=None):
     return state
 
 
-def collect_billing_alerts(results, prev_state):
-    """从检查结果与上次状态收集需要通知的告警（空列表表示无变化）。
+@contextmanager
+def _billing_state_lock(path=None):
+    """账单检查跨进程锁：定时任务与网页手动检查串行，避免状态互覆盖。"""
+    target = _billing_state_path(path)
+    parent = os.path.dirname(target)
+    if parent:
+        ensure_dir_mode(parent)
+    lock_path = target + ".lock"
+    handle = open(lock_path, "a+", encoding="utf-8")
+    try:
+        try:
+            os.chmod(lock_path, 0o600)
+        except OSError:
+            pass
+        if fcntl is not None:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        yield
+    finally:
+        if fcntl is not None:
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            except OSError:
+                pass
+        handle.close()
 
-    告警条件（与 check_billing.py 一致）：
-    - 自动停了付费实例 / 停付费实例失败；
-    - 付费实例在跑但未停（在保护名单里）；
-    - 本月费用较上次检查增加超过 0.01（新增收费）；
-    - 免费额度超限；
-    - 某账号检查失败。
-    注意：不单独对“超预算”告警——本月费用已超预算但无新增时
-    （如某账号本月已知的历史账单）不重复打扰；
-    有新增收费时 delta 告警会带上当前费用与预算。
+
+def _billing_meta(state):
+    meta = (state or {}).get("_meta")
+    return meta if isinstance(meta, dict) else {}
+
+
+def _billing_alert_history(state):
+    alerts = _billing_meta(state).get("alerts")
+    if not isinstance(alerts, list):
+        return []
+    return [item for item in alerts if isinstance(item, dict)]
+
+
+def collect_billing_alert_records(results, prev_state, checked_at=None,
+                                  labels=None, manual=False):
+    """收集结构化账单告警记录（网页历史与 TG/Bark 文案同源）。
+
+    每条记录含 at/profile/label/kind/message。告警条件与旧
+    collect_billing_alerts 一致；manual=True（网页手动只查）时，
+    付费实例在跑的文案明确写“只查不动作、未停机”，不误报保护名单。
+    不单独对“超预算”告警，避免历史账单重复打扰；费用新增告警
+    会带当前费用与预算。
     """
-    alerts = []
-    for res in results:
+    at = checked_at or datetime.now(timezone.utc).isoformat()
+    records = []
+
+    def add(profile, label, kind, message):
+        records.append({
+            "at": at,
+            "profile": profile,
+            "label": label,
+            "kind": kind,
+            "message": message,
+        })
+
+    for res in results or []:
         profile = res.get("profile", "?")
-        label = bot_config.profile_display_name(profile)
+        label = (labels or {}).get(profile) or \
+            bot_config.profile_display_name(profile)
         if res.get("error"):
-            alerts.append(f"[{label}] 账单检查失败：{res['error']}")
+            add(profile, label, "check_failed",
+                f"[{label}] 账单检查失败：{res['error']}")
             continue
         prev = (prev_state or {}).get(profile, {})
+        if not isinstance(prev, dict):
+            prev = {}
         prev_cost = prev.get("mtd_cost")
-        cost = res.get("mtd_cost", 0)
+        cost = _to_float(res.get("mtd_cost"))
         currency = res.get("currency", "SGD")
         stopped_names = {s.get("name") for s in res.get("stopped") or []}
         for stopped in res.get("stopped") or []:
-            alerts.append(
+            add(profile, label, "paid_stopped",
                 f"[{label}] 已自动停掉付费实例 {stopped.get('name')} "
                 f"({stopped.get('shape')}, {stopped.get('region')})")
         for err in res.get("stop_errors") or []:
-            alerts.append(
+            add(profile, label, "paid_stop_failed",
                 f"[{label}] 停付费实例 {err.get('instance')} 失败："
                 f"{err.get('error')}")
         for paid in res.get("paid_running") or []:
-            if paid.get("name") not in stopped_names:
-                alerts.append(
+            if paid.get("name") in stopped_names:
+                continue
+            if manual or res.get("stop_paid") is False:
+                add(profile, label, "paid_running_manual",
+                    f"[{label}] 发现付费实例在跑（手动检查只查不动作，"
+                    f"未停机）：{paid.get('name')} "
+                    f"({paid.get('shape')}, {paid.get('region')})")
+            else:
+                add(profile, label, "paid_running_protected",
                     f"[{label}] 发现付费实例在跑但未停（在保护名单）："
                     f"{paid.get('name')} ({paid.get('shape')}, "
                     f"{paid.get('region')})")
-        if prev_cost is not None and cost - prev_cost > 0.01:
+        if isinstance(prev_cost, (int, float)) and cost - prev_cost > 0.01:
             delta = round(cost - prev_cost, 4)
-            alerts.append(
+            add(profile, label, "cost_increase",
                 f"[{label}] 本月费用新增 {delta} {currency}，"
                 f"当前 {cost:.2f} {currency}"
                 f"（预算 {res.get('budget', BUDGET_SGD):.2f} {currency}）")
         for over in res.get("free_over") or []:
-            alerts.append(f"[{label}] {over}，超出部分会收费")
-    return alerts
+            add(profile, label, "free_over",
+                f"[{label}] {over}，超出部分会收费")
+    return records
 
+
+def collect_billing_alerts(results, prev_state, labels=None, manual=False):
+    """从检查结果与上次状态收集告警文案（空列表表示无变化）。"""
+    return [record["message"] for record in
+            collect_billing_alert_records(
+                results, prev_state, labels=labels, manual=manual)]
 
 def fmt_billing_alerts(alerts):
     """告警通知全文。"""
     lines = ["⚠️ Oracle 账单预警：", ""]
     lines.extend(f"• {alert}" for alert in alerts)
     return "\n".join(lines)
+
+
+def _billing_number(value):
+    return value if isinstance(value, (int, float)) else None
+
+
+def public_billing_report(state=None, profiles=None, labels=None, path=None):
+    """网页账单预警展示形状：上次检查、三账号快照、最近告警。
+
+    兼容旧 billing_state.json（只有 mtd_cost/checked_at）：变化量
+    显示为 None（未知），告警历史为空，不编造记录。
+    """
+    if state is None:
+        state = load_billing_state(path)
+    if not isinstance(state, dict):
+        state = {}
+    profile_names = list(profiles) if profiles is not None else list(
+        bot_config.PROFILES)
+    accounts = []
+    checked_times = []
+    for profile in profile_names:
+        raw = state.get(profile)
+        raw = raw if isinstance(raw, dict) else {}
+        label = (labels or {}).get(profile) or \
+            bot_config.profile_display_name(profile)
+        cost = _billing_number(raw.get("mtd_cost"))
+        previous = _billing_number(raw.get("previous_cost"))
+        delta = _billing_number(raw.get("delta"))
+        if delta is None and cost is not None and previous is not None:
+            delta = round(cost - previous, 4)
+        budget = _billing_number(raw.get("budget"))
+        budget = BUDGET_SGD if budget is None else budget
+        over_budget = bool(raw.get("over_budget")) if "over_budget" in raw \
+            else bool(cost is not None and cost > budget)
+        alerts = raw.get("alerts") if isinstance(raw.get("alerts"), list) \
+            else []
+        alerts = [str(item) for item in alerts if item]
+        free_over = raw.get("free_over") \
+            if isinstance(raw.get("free_over"), list) else []
+        free_over = [str(item) for item in free_over if item]
+        error = raw.get("error") if isinstance(raw.get("error"), str) \
+            and raw.get("error") else None
+        checked_at = raw.get("checked_at") \
+            if isinstance(raw.get("checked_at"), str) else None
+        if checked_at:
+            checked_times.append(checked_at)
+        if error:
+            status = "error"
+        elif alerts or free_over or over_budget:
+            status = "alert"
+        elif checked_at:
+            status = "ok"
+        else:
+            status = "unknown"
+        accounts.append({
+            "profile": profile,
+            "label": label,
+            "mtd_cost": round(cost, 4) if cost is not None else None,
+            "previous_cost": round(previous, 4)
+            if previous is not None else None,
+            "delta": round(delta, 4) if delta is not None else None,
+            "currency": raw.get("currency") or "SGD",
+            "budget": budget,
+            "over_budget": over_budget,
+            "status": status,
+            "checked_at": checked_at,
+            "error": error,
+            "alerts": alerts,
+            "free_over": free_over,
+            "paid_running_count": raw.get("paid_running_count"),
+            "stopped_count": raw.get("stopped_count"),
+            "stop_error_count": raw.get("stop_error_count"),
+            "source": raw.get("source"),
+        })
+    meta = _billing_meta(state)
+    last_checked_at = meta.get("last_checked_at") \
+        if isinstance(meta.get("last_checked_at"), str) else None
+    if not last_checked_at and checked_times:
+        last_checked_at = max(checked_times)
+    history = []
+    for item in reversed(_billing_alert_history(state)):
+        history.append({
+            "at": item.get("at"),
+            "profile": item.get("profile"),
+            "label": item.get("label"),
+            "kind": item.get("kind"),
+            "message": item.get("message"),
+        })
+    return {
+        "schedule_time": BILLING_CHECK_TIME_TEXT,
+        "timezone": BILLING_CHECK_TIMEZONE,
+        "budget": BUDGET_SGD,
+        "last_checked_at": last_checked_at,
+        "last_source": meta.get("last_source"),
+        "accounts": accounts,
+        "alerts": history,
+    }
+
+
+def _build_billing_state(results, prev_state, alert_records, checked_at,
+                         manual=False, profiles=None):
+    """由一轮检查结果生成新状态（保留失败账号旧快照与告警历史）。"""
+    prev_state = prev_state if isinstance(prev_state, dict) else {}
+    profile_names = list(profiles) if profiles is not None else [
+        res.get("profile") for res in results or []]
+    alerts_by_profile = {}
+    for record in alert_records or []:
+        alerts_by_profile.setdefault(record.get("profile"), []).append(
+            record.get("message"))
+    new_state = {}
+    for profile in profile_names:
+        old = prev_state.get(profile)
+        if isinstance(old, dict):
+            new_state[profile] = dict(old)
+    for res in results or []:
+        profile = res.get("profile")
+        if not profile:
+            continue
+        old = prev_state.get(profile)
+        old = old if isinstance(old, dict) else {}
+        if res.get("error"):
+            snapshot = dict(old)
+            snapshot.update({
+                "checked_at": checked_at,
+                "error": str(res.get("error")),
+                "status": "error",
+                "alerts": alerts_by_profile.get(profile, []),
+                "source": "manual" if manual else "scheduled",
+            })
+            new_state[profile] = snapshot
+            continue
+        previous = _billing_number(old.get("mtd_cost"))
+        cost = round(_to_float(res.get("mtd_cost")), 4)
+        budget = _billing_number(res.get("budget"))
+        budget = BUDGET_SGD if budget is None else budget
+        account_alerts = alerts_by_profile.get(profile, [])
+        free_over = [str(item) for item in res.get("free_over") or []]
+        over_budget = bool(res.get("over_budget", cost > budget))
+        new_state[profile] = {
+            "mtd_cost": cost,
+            "previous_cost": previous,
+            "delta": round(cost - previous, 4)
+            if previous is not None else None,
+            "currency": res.get("currency") or "SGD",
+            "budget": budget,
+            "over_budget": over_budget,
+            "checked_at": checked_at,
+            "error": None,
+            "status": "alert" if account_alerts or free_over or over_budget
+            else "ok",
+            "alerts": account_alerts,
+            "free_over": free_over,
+            "paid_running_count": len(res.get("paid_running") or []),
+            "stopped_count": len(res.get("stopped") or []),
+            "stop_error_count": len(res.get("stop_errors") or []),
+            "a1_ocpus": res.get("a1_ocpus"),
+            "a1_mem": res.get("a1_mem"),
+            "e2_count": res.get("e2_count"),
+            "source": "manual" if manual else "scheduled",
+        }
+    history = _billing_alert_history(prev_state) + list(alert_records or [])
+    new_state["_meta"] = {
+        "last_checked_at": checked_at,
+        "last_source": "manual" if manual else "scheduled",
+        "last_alert_count": len(alert_records or []),
+        "alerts": history[-BILLING_ALERT_HISTORY_LIMIT:],
+    }
+    return new_state
+
+
+def run_billing_check(profiles=None, labels=None, now=None,
+                      stop_paid=True, manual=False, check_fn=None,
+                      path=None):
+    """跑一轮账单检查并落盘状态/告警历史。
+
+    定时任务 stop_paid=True（付费实例自动 STOP）；网页手动检查
+    stop_paid=False、manual=True（只查不动作）。整轮持跨进程锁，
+    避免定时与手动同时写 billing_state.json 互覆盖。
+    返回 results/alerts/alert_records/state/report。
+    """
+    profile_names = list(profiles) if profiles is not None else list(
+        bot_config.PROFILES)
+    checked_dt = now or datetime.now(timezone.utc)
+    if checked_dt.tzinfo is None:
+        checked_dt = checked_dt.replace(tzinfo=timezone.utc)
+    checked_at = checked_dt.astimezone(timezone.utc).isoformat()
+    checker = check_fn or check_account_billing
+    with _billing_state_lock(path):
+        prev_state = load_billing_state(path)
+        results = []
+        for profile in profile_names:
+            try:
+                results.append(checker(
+                    profile, now=checked_dt, stop_paid=stop_paid))
+            except Exception as exc:  # noqa: BLE001 - 单账号失败不影响其他
+                results.append({"profile": profile, "error": str(exc)})
+        alert_records = collect_billing_alert_records(
+            results, prev_state, checked_at=checked_at, labels=labels,
+            manual=manual)
+        state = _build_billing_state(
+            results, prev_state, alert_records, checked_at,
+            manual=manual, profiles=profile_names)
+        save_billing_state(state, path)
+    return {
+        "results": results,
+        "alerts": [record["message"] for record in alert_records],
+        "alert_records": alert_records,
+        "prev_state": prev_state,
+        "state": state,
+        "checked_at": checked_at,
+        "manual": bool(manual),
+        "stop_paid": bool(stop_paid),
+        "report": public_billing_report(
+            state, profiles=profile_names, labels=labels),
+    }

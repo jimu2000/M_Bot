@@ -525,11 +525,16 @@ class TestBillingCheckJob(unittest.IsolatedAsyncioTestCase):
         self._allowed.start()
         self.addCleanup(self._allowed.stop)
         self.saved_state = None
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self._data_dir = patch.object(bot_config, "DATA_DIR", self._tmp.name)
+        self._data_dir.start()
+        self.addCleanup(self._data_dir.stop)
 
         def _save(state, path=None):
             self.saved_state = state
             return state
-        self._save = patch.object(he, "save_billing_state",
+        self._save = patch.object(bill, "save_billing_state",
                                   side_effect=_save)
         self._save.start()
         self.addCleanup(self._save.stop)
@@ -541,7 +546,7 @@ class TestBillingCheckJob(unittest.IsolatedAsyncioTestCase):
         context = make_context()
         with patch.object(he, "check_account_billing",
                           return_value=res), \
-                patch.object(he, "load_billing_state",
+                patch.object(bill, "load_billing_state",
                              return_value={"DEFAULT": {"mtd_cost": 0.0}}), \
                 patch.object(he, "notify_dual") as mock_notify:
             await he.billing_check_job(context)
@@ -555,7 +560,7 @@ class TestBillingCheckJob(unittest.IsolatedAsyncioTestCase):
         context = make_context()
         with patch.object(he, "check_account_billing",
                           return_value=res), \
-                patch.object(he, "load_billing_state",
+                patch.object(bill, "load_billing_state",
                              return_value={"DEFAULT": {"mtd_cost": 10.0}}), \
                 patch.object(he, "load_bark_config",
                              return_value={"chat_id": TEST_CHAT_ID}), \
@@ -577,7 +582,7 @@ class TestBillingCheckJob(unittest.IsolatedAsyncioTestCase):
         context = make_context()
         with patch.object(he, "check_account_billing",
                           return_value=res), \
-                patch.object(he, "load_billing_state",
+                patch.object(bill, "load_billing_state",
                              return_value={"DEFAULT": {"mtd_cost": 0.2}}), \
                 patch.object(he, "load_bark_config",
                              return_value={"chat_id": None}), \
@@ -592,7 +597,7 @@ class TestBillingCheckJob(unittest.IsolatedAsyncioTestCase):
         context = make_context()
         with patch.object(he, "check_account_billing",
                           side_effect=RuntimeError("api down")), \
-                patch.object(he, "load_billing_state", return_value={}), \
+                patch.object(bill, "load_billing_state", return_value={}), \
                 patch.object(he, "load_bark_config",
                              return_value={"chat_id": TEST_CHAT_ID}), \
                 patch.object(he, "notify_dual",
@@ -602,8 +607,12 @@ class TestBillingCheckJob(unittest.IsolatedAsyncioTestCase):
         mock_notify.assert_called_once()
         self.assertIn("账单检查失败",
                       mock_notify.call_args[0][3])
-        # An account whose check failed is not written into state (next time it is still compared against the old cost). 检查失败的账号不写进 state（下次仍按旧费用比对）。
-        self.assertEqual(self.saved_state, {})
+        # A failed account keeps no fabricated cost; the error snapshot is
+        # recorded for the web card and the old cost baseline is preserved
+        # when one exists. 检查失败不编造费用；错误快照供网页展示，
+        # 有旧费用时保留旧基准。
+        self.assertNotIn("mtd_cost", self.saved_state["DEFAULT"])
+        self.assertIn("api down", self.saved_state["DEFAULT"]["error"])
 
     async def test_paid_instance_alert_pins(self):
         res = {"profile": "DEFAULT", "mtd_cost": 13.46, "currency": "SGD",
@@ -615,7 +624,7 @@ class TestBillingCheckJob(unittest.IsolatedAsyncioTestCase):
         context = make_context()
         with patch.object(he, "check_account_billing",
                           return_value=res), \
-                patch.object(he, "load_billing_state",
+                patch.object(bill, "load_billing_state",
                              return_value={"DEFAULT": {"mtd_cost": 13.46}}), \
                 patch.object(he, "load_bark_config",
                              return_value={"chat_id": TEST_CHAT_ID}), \
@@ -633,7 +642,7 @@ class TestBillingCheckJob(unittest.IsolatedAsyncioTestCase):
         context = make_context()
         with patch.object(he, "check_account_billing",
                           return_value=res), \
-                patch.object(he, "load_billing_state",
+                patch.object(bill, "load_billing_state",
                              return_value={"DEFAULT": {"mtd_cost": 0.2}}), \
                 patch.object(he, "load_bark_config",
                              return_value={"chat_id": TEST_CHAT_ID}), \
