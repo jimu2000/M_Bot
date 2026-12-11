@@ -367,7 +367,7 @@ class TestM3NginxAutoUpdate(unittest.TestCase):
 
 class TestM5PinnedTagCommit(unittest.TestCase):
     """M5/H-01：钉死 tag/commit 三处一致；GPG 只 warn 不阻止（预期内，
-    待用户定）；TAG 为 v2.43.15，COMMIT 仍填 v2.43.14 tag 的真实 commit
+    待用户定）；TAG 为 v2.43.15，COMMIT 已填 v2.43.15 tag 的真实 commit
     （v2.43.14 tag 推送后用 `git ls-remote` 查得并填入三处）。"""
 
     def _pins(self, text):
@@ -389,12 +389,12 @@ class TestM5PinnedTagCommit(unittest.TestCase):
             r'"MBOT_PINNED_COMMIT", "([^"]*)"',
             client_ops).group(1)
         self.assertEqual((install_tag, deploy_tag, py_tag),
-                         ("v2.43.15", "v2.43.15", "v2.43.15"))
-        # P0-1（v2.43.14）：COMMIT 已填 v2.43.14 tag 的真实 commit，
+                         ("v2.43.16", "v2.43.16", "v2.43.16"))
+        # P0-1（v2.43.14）：COMMIT 已填 v2.43.15 tag 的真实 commit，
         # 三处一致（旧版 commit 绝不能填回来，否则新 tag
         # 永远校验失败）。
         self.assertEqual((install_commit, deploy_commit, py_commit),
-                         ("c41ec1548607f3af895ca2ef6d9febbbad9acb94",) * 3)
+                         ("a34dc9f8f8612ef47d229277daf6d54826740391",) * 3)
 
     def test_pinned_tag_matches_version(self):
         # P0-1：钉死 tag 必须等于 VERSION（发版时一起动；锚点漂移即
@@ -428,10 +428,10 @@ class TestM5PinnedTagCommit(unittest.TestCase):
 
 
 class TestH01PinnedCommit(unittest.TestCase):
-    """H-01：COMMIT 已填 v2.43.14 tag 的真实 commit
-    c41ec1548607f3af895ca2ef6d9febbbad9acb94（v2.43.14 tag 已推送，
+    """H-01：COMMIT 已填 v2.43.15 tag 的真实 commit
+    a34dc9f8f8612ef47d229277daf6d54826740391（v2.43.15 tag 已推送，
     `git ls-remote` 查得并填入三处）；
-    TAG 为 v2.43.15（与 VERSION 一致，见 TestM5 的
+    TAG 为 v2.43.16（与 VERSION 一致，见 TestM5 的
     test_pinned_tag_matches_version）。默认校验 tag + commit（HEAD 必须
     等于 tag 的 commit，且等于 COMMIT），移动过的 tag 会被拦住
     （COMMIT 为空时放行移动 tag 的已知缺口已随填好而关闭）——下面的用例把“显式传 COMMIT
@@ -442,11 +442,11 @@ class TestH01PinnedCommit(unittest.TestCase):
 
     def test_module_defaults_are_v2_43_11_tag_and_commit(self):
         # 默认钉死 v2.43.15（与 install.sh / scripts/deploy.sh 同值）；
-        # COMMIT 已填 v2.43.14 tag 的真实 commit（v2.43.14 tag 已推送填入）。
+        # COMMIT 已填 v2.43.15 tag 的真实 commit（v2.43.14 tag 已推送填入）。
         from tgbot.client_ops import PINNED_COMMIT, PINNED_TAG
-        self.assertEqual(PINNED_TAG, "v2.43.15")
+        self.assertEqual(PINNED_TAG, "v2.43.16")
         self.assertEqual(
-            PINNED_COMMIT, "c41ec1548607f3af895ca2ef6d9febbbad9acb94")
+            PINNED_COMMIT, "a34dc9f8f8612ef47d229277daf6d54826740391")
 
     @patch("tgbot.client_ops._run")
     def test_verify_with_explicit_empty_commit_accepts_matching_tag(
@@ -548,15 +548,15 @@ class TestH01PinnedCommit(unittest.TestCase):
 
     def test_tag_and_commit_moved_together_to_v2_43_11(self):
         # TAG 与 COMMIT 必须配对：v2.43.15 挪锚时 TAG 升到 v2.43.15，
-        # COMMIT 已填 v2.43.14 tag 的真实 commit（v2.43.14 tag 已推送，
+        # COMMIT 已填 v2.43.15 tag 的真实 commit（v2.43.14 tag 已推送，
         # `git ls-remote` 查得并填入）。
         # 旧配对的 commit 不得残留（旧值填回来会让新 tag 永远校验失败）。
         for rel in ("install.sh", "scripts/deploy.sh"):
             text = _read(rel)
             self.assertIn(
-                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.15}"', text)
+                'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.16}"', text)
             self.assertIn(
-                'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-c41ec1548607f3af895ca2ef6d9febbbad9acb94}"',
+                'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-a34dc9f8f8612ef47d229277daf6d54826740391}"',
                 text)
         for rel in ("install.sh", "scripts/deploy.sh",
                     "tgbot/client_ops.py"):

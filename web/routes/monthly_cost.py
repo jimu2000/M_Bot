@@ -21,10 +21,16 @@ import time
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
 
 from tgbot.billing import (
     BUDGET_SGD,
     collect_monthly_costs,
+)
+from tgbot.cost_guard import (
+    public_cost_guard,
+    run_cost_guard_check,
+    update_cost_guard,
 )
 from web import config
 from web.deps import (
@@ -117,3 +123,67 @@ def monthly_cost(month: str = Query(default=None),
             "payload": payload,
         }
     return payload
+
+
+# ---------------- 成本熔断（金额止损） ----------------
+# 配置/判定/执行在 tgbot/cost_guard.py；这里只做鉴权后的读写入口。
+# 开启、含免费范围、释放 IP、删盘四类确认门控在 update_cost_guard
+# 里统一校验，网页与机器人共用同一套规则。
+
+class CostGuardBody(BaseModel):
+    """成本熔断设置（只改传了的字段）。
+
+    acknowledged_* 是二次确认标记：开启、停机范围含免费实例、
+    释放未绑保留 IP、删除多余启动盘分别须带对应确认才生效，
+    否则 400 且零写入。
+    """
+
+    enabled: bool = None
+    check_interval_hours: int = None
+    action: str = None
+    scope: str = None
+    release_unbound_ips: bool = None
+    delete_excess_volumes: bool = None
+    thresholds: dict = None
+    protected: list = None
+    acknowledged_enable: bool = False
+    acknowledged_capacity_risk: bool = False
+    acknowledged_release_ips: bool = False
+    acknowledged_delete_volumes: bool = False
+
+
+@router.get("/api/cost-guard")
+def cost_guard_status(username: str = Depends(get_current_user)):
+    """成本熔断配置、每账号阈值与触发记录。"""
+    return {"ok": True,
+            **public_cost_guard(profiles=list(config.PROFILES))}
+
+
+@router.put("/api/cost-guard")
+def cost_guard_update(body: CostGuardBody,
+                      username: str = Depends(get_current_user)):
+    """更新成本熔断设置（确认门控不满足时 400、零写入）。"""
+    fields = {key: value for key, value in body.model_dump().items()
+              if value is not None}
+    try:
+        cfg = update_cost_guard(fields,
+                                profiles=list(config.PROFILES))
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    return {"ok": True,
+            **public_cost_guard(cfg, profiles=list(config.PROFILES))}
+
+
+@router.post("/api/cost-guard/check")
+def cost_guard_check_now(username: str = Depends(get_current_user)):
+    """立即检查一次（绕过频率与冷却；总开关关时不跑）。
+
+    触发时按当前动作/范围/深度执行并双通道报警，记录落盘后
+    随响应返回。同步执行，耗时与账号数成正比。
+    """
+    result = run_cost_guard_check(force=True)
+    return {"ok": True, "checked": result["checked"],
+            "skipped": result["skipped"],
+            "triggered": result["triggered"],
+            "errors": result["errors"],
+            **public_cost_guard(profiles=list(config.PROFILES))}

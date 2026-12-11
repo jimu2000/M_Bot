@@ -142,7 +142,7 @@ class TestOracleMenuItems(Phase5TgbotTestCase):
         self.assertNotIn("13. profile管理", keys.values())
         # 50 项：46 项原有 + 菜单 48 防火墙一键放行、49 A1 跨账号体检、
         # 50 邮件域名、51 TFTP 救砖节点（2026-12-11 新增）。
-        self.assertEqual(len(ORACLE_MENU_ITEMS), 50)
+        self.assertEqual(len(ORACLE_MENU_ITEMS), 51)
         self.assertEqual(keys["clients"], "14. 客户端管理")
         self.assertEqual(keys["traffic"], "19. 本月流量")
         self.assertEqual(keys["bark"], "43. Bark 通知设置")

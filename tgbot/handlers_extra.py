@@ -101,6 +101,18 @@ from tgbot.billing import (
     load_billing_state,
     save_billing_state,
 )
+from tgbot.cost_guard import (
+    COST_GUARD_ACTION_LABELS,
+    COST_GUARD_CAPACITY_WARNING,
+    COST_GUARD_INTERVALS,
+    COST_GUARD_SCOPE_LABELS,
+    COST_GUARD_THRESHOLD_PRESETS,
+    env_protected_ips,
+    load_cost_guard,
+    run_cost_guard_check,
+    save_cost_guard,
+    update_cost_guard,
+)
 from tgbot.boot_form import (
     SCRIPT_MAX_CHARS,
     boot_form_keyboard,
@@ -158,6 +170,8 @@ from tgbot.keyboards import (
     ssl_add_cancel_keyboard,
     ssl_watch_keyboard,
     task_list_keyboard,
+    cost_guard_confirm_keyboard,
+    cost_guard_keyboard,
     traffic_guard_keyboard,
 )
 from tgbot.gfw import (
@@ -3390,6 +3404,191 @@ async def handle_monthly_cost(update, context):
         entries, lang=lang_of(update, context)),
         reply_markup=back_to_oracle_keyboard(
             lang=lang_of(update, context)))
+
+
+# ---- 52. 成本熔断（金额止损） ----
+
+def _cost_guard_profiles():
+    # 只读缓存的显示名，不调 OCI（菜单渲染不能被网络拖住）。
+    return [(name, get_cached_profile_display_name(name))
+            for name in bot_config.PROFILES]
+
+
+def fmt_cost_guard(cfg, lang="zh"):
+    """成本熔断菜单全文（选项与网页端同一份配置）。"""
+    def t(key, **kw):
+        return bot_i18n.t(lang, key, **kw)
+
+    lines = [t("cost_guard.title"), ""]
+    lines.append(t("cost_guard.status",
+                   state="✅" if cfg.get("enabled") else "⬜"))
+    lines.append(t("cost_guard.interval",
+                   hours=cfg.get("check_interval_hours")))
+    lines.append(t("cost_guard.action", action=COST_GUARD_ACTION_LABELS[
+        cfg.get("action") or "alert_stop"][lang]))
+    lines.append(t("cost_guard.scope", scope=COST_GUARD_SCOPE_LABELS[
+        cfg.get("scope") or "paid_only"][lang]))
+    lines.append(t("cost_guard.depth",
+                   release="✅" if cfg.get("release_unbound_ips") else "⬜",
+                   delete="✅" if cfg.get("delete_excess_volumes")
+                   else "⬜"))
+    thresholds = cfg.get("thresholds") or {}
+    for name, label in _cost_guard_profiles():
+        lines.append(t("cost_guard.threshold", label=label,
+                       threshold=float(thresholds.get(name) or 0)))
+    lines.append(t("cost_guard.protected",
+                   count=len(cfg.get("protected") or []),
+                   env=len(env_protected_ips())))
+    if cfg.get("last_checked_at"):
+        lines.append(t("cost_guard.last_checked",
+                       time=str(cfg["last_checked_at"])[:19]
+                       .replace("T", " ")))
+    lines.append("")
+    lines.append(t("cost_guard.note"))
+    return "\n".join(lines)
+
+
+@require_allowed
+async def handle_cost_guard(update, context):
+    """菜单 52：成本熔断——开关/频率/动作/范围/深度/阈值/立即检查。"""
+    lang = lang_of(update, context)
+    cfg = load_cost_guard()
+    if update.effective_chat is not None:
+        cfg["chat_id"] = update.effective_chat.id
+        save_cost_guard(cfg)
+    await _reply(update, context, fmt_cost_guard(cfg, lang),
+                 reply_markup=cost_guard_keyboard(
+                     cfg, _cost_guard_profiles(), lang))
+
+
+@require_allowed
+async def cost_guard_callback(update, context):
+    """回调 "cg:<动作>"：开启/含免费/释放 IP/删盘先出二次确认页。
+
+    确认页的 cg:yes:<what> 才真正写配置（带对应 acknowledged 标记，
+    update_cost_guard 再校验一次）；其余选项直接切换保存。
+    """
+    lang = lang_of(update, context)
+    parts = _callback_data(update).split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    cfg = load_cost_guard()
+    chat_id = update.effective_chat.id if update.effective_chat else None
+
+    async def confirm(what, text):
+        await _reply(update, context, text,
+                     reply_markup=cost_guard_confirm_keyboard(what, lang))
+
+    try:
+        if action == "menu":
+            await handle_cost_guard(update, context)
+            return
+        if action == "toggle":
+            if cfg.get("enabled"):
+                update_cost_guard({"enabled": False, "chat_id": chat_id})
+            else:
+                await confirm("enable", bot_i18n.t(
+                    lang, "cost_guard.confirm_enable",
+                    warning=COST_GUARD_CAPACITY_WARNING))
+                return
+        elif action == "yes" and len(parts) == 3:
+            what = parts[2]
+            if what == "enable":
+                update_cost_guard({
+                    "enabled": True, "chat_id": chat_id,
+                    "acknowledged_enable": True,
+                    "acknowledged_capacity_risk": True,
+                    "acknowledged_release_ips": True,
+                    "acknowledged_delete_volumes": True})
+            elif what == "scope":
+                update_cost_guard({
+                    "scope": "include_free", "chat_id": chat_id,
+                    "acknowledged_capacity_risk": True})
+            elif what == "release":
+                update_cost_guard({
+                    "release_unbound_ips": True, "chat_id": chat_id,
+                    "acknowledged_release_ips": True})
+            elif what == "delvol":
+                update_cost_guard({
+                    "delete_excess_volumes": True, "chat_id": chat_id,
+                    "acknowledged_delete_volumes": True})
+            else:
+                await _reply(update, context, "参数错误，请重新打开菜单。")
+                return
+        elif action == "interval":
+            idx = COST_GUARD_INTERVALS.index(
+                cfg.get("check_interval_hours") or 1)
+            update_cost_guard({
+                "check_interval_hours":
+                    COST_GUARD_INTERVALS[(idx + 1)
+                                         % len(COST_GUARD_INTERVALS)],
+                "chat_id": chat_id})
+        elif action == "action":
+            update_cost_guard({
+                "action": ("alert_only"
+                           if cfg.get("action") == "alert_stop"
+                           else "alert_stop"),
+                "chat_id": chat_id})
+        elif action == "scope":
+            if cfg.get("scope") == "include_free":
+                update_cost_guard({"scope": "paid_only",
+                                   "chat_id": chat_id})
+            else:
+                await confirm("scope", bot_i18n.t(
+                    lang, "cost_guard.confirm_scope",
+                    warning=COST_GUARD_CAPACITY_WARNING))
+                return
+        elif action == "release":
+            if cfg.get("release_unbound_ips"):
+                update_cost_guard({"release_unbound_ips": False,
+                                   "chat_id": chat_id})
+            else:
+                await confirm("release", bot_i18n.t(
+                    lang, "cost_guard.confirm_release"))
+                return
+        elif action == "delvol":
+            if cfg.get("delete_excess_volumes"):
+                update_cost_guard({"delete_excess_volumes": False,
+                                   "chat_id": chat_id})
+            else:
+                await confirm("delvol", bot_i18n.t(
+                    lang, "cost_guard.confirm_delete"))
+                return
+        elif action == "threshold" and len(parts) == 3:
+            profiles = _cost_guard_profiles()
+            idx = int(parts[2])
+            if not 0 <= idx < len(profiles):
+                await _reply(update, context, "参数错误，请重新打开菜单。")
+                return
+            name = profiles[idx][0]
+            current = float((cfg.get("thresholds") or {}).get(name) or 0)
+            nxt = next((v for v in COST_GUARD_THRESHOLD_PRESETS
+                        if v > current),
+                       COST_GUARD_THRESHOLD_PRESETS[0])
+            update_cost_guard({"thresholds": {name: nxt},
+                               "chat_id": chat_id})
+        elif action == "check":
+            result = await run_sync(run_cost_guard_check, force=True)
+            if not result.get("checked"):
+                await _reply(update, context, bot_i18n.t(
+                    lang, "cost_guard.check_skipped"))
+            else:
+                detail = "；".join(
+                    f"{r.get('label')} {r.get('cost'):.2f} "
+                    f"{r.get('currency')}"
+                    for r in result.get("triggered") or [])
+                await _reply(update, context, bot_i18n.t(
+                    lang, "cost_guard.check_done",
+                    count=len(result.get("triggered") or []),
+                    detail=detail))
+            await handle_cost_guard(update, context)
+            return
+        else:
+            await _reply(update, context, "参数错误，请重新打开菜单。")
+            return
+    except ValueError as exc:
+        await _reply(update, context, f"❌ {exc}")
+        return
+    await handle_cost_guard(update, context)
 
 
 # ---- 18. 订阅信息 ----
@@ -6657,7 +6856,7 @@ def get_menu_states(context):
     """取 /oracle 菜单按钮的动态开关状态（handlers.py 生成菜单时调用）。
 
     返回 {"monitor", "autostart", "traffic_guard", "keepalive", "bark",
-    "tftp"}，值都是 bool。流量守护读文件配置；停机保活为 True 当且仅当
+    "tftp", "cost_guard"}，值都是 bool。流量守护读文件配置；停机保活为 True 当且仅当
     至少一台实例开启了保活；Bark 为 True 当且仅当开关开启且配齐；
     TFTP 为 True 当且仅当本地 TFTP 救砖节点正开着。
     """
@@ -6672,6 +6871,7 @@ def get_menu_states(context):
         "keepalive": bool(keepalive_enabled_instances(keepalive)),
         "bark": bool(bark_cfg.get("enabled")) and bark_configured(bark_cfg),
         "tftp": get_local_tftp_node() is not None,
+        "cost_guard": bool(load_cost_guard().get("enabled")),
     }
 
 
@@ -11051,6 +11251,13 @@ async def check_instances_job(context):
         await _monitor_rules_step(context, instances, changes)
     except Exception as exc:  # noqa: BLE001 - job 内部异常只记日志
         logger.warning("监控规则检查异常：%s", exc)
+    # Cost guard: same 10-minute job, interval gating inside
+    # run_cost_guard_check (hourly / 6-hourly / daily).
+    # 成本熔断：同一 10 分钟 job，频率门控在 run_cost_guard_check 内。
+    try:
+        await run_sync(run_cost_guard_check)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("成本熔断检查异常：%s", exc)
 
 
 async def _monitor_rules_step(context, instances=None, changes=None):
@@ -12599,6 +12806,7 @@ _DISPATCH = {
     "a1audit": handle_a1_audit,
     "emaildomains": handle_email_domains,
     "tftp": handle_tftp,
+    "cost_guard": handle_cost_guard,
     "rename": handle_rename_prompt,
     "dd": handle_dd_prompt,
     "console": handle_console,

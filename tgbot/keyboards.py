@@ -159,6 +159,7 @@ ORACLE_MENU_ITEMS = [
     ("a1audit", "49. A1 跨账号体检"),
     ("emaildomains", "50. 邮件域名"),
     ("tftp", "51. TFTP 救砖节点"),
+    ("cost_guard", "52. 成本熔断"),
 ]
 # Menu items per page (2 columns, auto-paginated; total pages follow the item count). 每页显示的菜单项数（2 列，自动分页；总页数随菜单项数变化）。
 MENU_PAGE_SIZE = 22
@@ -171,6 +172,7 @@ DYNAMIC_STATE_ITEMS = {
     "keepalive": "keepalive",
     "bark": "bark",
     "tftp": "tftp",
+    "cost_guard": "cost_guard",
 }
 # =====================================================
 
@@ -905,4 +907,70 @@ def gfw_input_cancel_keyboard():
     """GFW 设置等用户回复 API Key 时的取消键盘。"""
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("❌ 取消", callback_data="gfw:cancel_input")],
+    ])
+
+
+def cost_guard_keyboard(cfg, profiles, lang="zh"):
+    """成本熔断菜单键盘（菜单 52）：开关/频率/动作/范围/深度/阈值/立即检查。
+
+    cfg 是 tgbot.cost_guard.load_cost_guard() 的返回值；profiles 是
+    [(profile, label)]。开启、含免费范围、释放 IP、删盘都先走
+    cg:yes:<what> 二次确认（handler 出确认页），不在这里直接生效。
+    阈值按钮按账号循环预设（精确值在网页端填）。
+    """
+    en = lang == "en"
+    enabled = bool(cfg.get("enabled"))
+    rows = [
+        [InlineKeyboardButton(
+            ("✅ Turn off cost guard" if enabled else "🚀 Turn on cost guard")
+            if en else ("✅ 关闭成本熔断" if enabled else "🚀 开启成本熔断"),
+            callback_data="cg:toggle")],
+        [InlineKeyboardButton(
+            (f"Interval: every {cfg.get('check_interval_hours')}h (tap to cycle)"
+             if en else
+             f"检查频率：每 {cfg.get('check_interval_hours')} 小时（点切换）"),
+            callback_data="cg:interval"),
+         InlineKeyboardButton(
+            (f"Action: {cfg.get('action')} (tap to cycle)" if en else
+             "动作：" + ("只报警" if cfg.get("action") == "alert_only"
+                        else "报警+自动停机") + "（点切换）"),
+            callback_data="cg:action")],
+        [InlineKeyboardButton(
+            (f"Scope: {cfg.get('scope')} (tap to cycle)" if en else
+             "停机范围：" + ("含免费实例" if cfg.get("scope") == "include_free"
+                            else "只停付费/超额") + "（点切换）"),
+            callback_data="cg:scope")],
+        [InlineKeyboardButton(
+            ("Release unbound IPs: " if en else "释放未绑保留 IP：")
+            + ("✅" if cfg.get("release_unbound_ips") else "⬜"),
+            callback_data="cg:release"),
+         InlineKeyboardButton(
+            ("Delete orphan volumes: " if en else "删多余孤儿启动盘：")
+            + ("✅" if cfg.get("delete_excess_volumes") else "⬜"),
+            callback_data="cg:delvol")],
+    ]
+    thresholds = cfg.get("thresholds") or {}
+    for idx, (name, label) in enumerate(profiles):
+        rows.append([InlineKeyboardButton(
+            f"{label} " + ("threshold" if en else "阈值")
+            + f" {float(thresholds.get(name) or 0):.2f} SGD"
+            + (" (tap to cycle)" if en else "（点切换）"),
+            callback_data=f"cg:threshold:{idx}")])
+    rows.append([InlineKeyboardButton(
+        "🔍 Check now" if en else "🔍 立即检查一次",
+        callback_data="cg:check")])
+    rows.append([InlineKeyboardButton(
+        "◀ Oracle menu" if en else "◀ Oracle 菜单",
+        callback_data="o:menu")])
+    return InlineKeyboardMarkup(rows)
+
+
+def cost_guard_confirm_keyboard(what, lang="zh"):
+    """成本熔断二次确认键盘：cg:yes:<what> 确认 / cg:menu 取消。"""
+    en = lang == "en"
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("✅ Confirm" if en else "✅ 确认",
+                              callback_data=f"cg:yes:{what}")],
+        [InlineKeyboardButton("❌ Cancel" if en else "❌ 取消",
+                              callback_data="cg:menu")],
     ])

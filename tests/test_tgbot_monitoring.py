@@ -144,7 +144,7 @@ class TestGetMenuStates(MonitoringBotTestCase):
         self.assertEqual(he.get_menu_states(context), {
             "monitor": False, "autostart": False,
             "traffic_guard": False, "keepalive": False, "bark": False,
-            "tftp": False,
+            "tftp": False, "cost_guard": False,
         })
 
     def test_reads_monitor_and_files(self):
@@ -158,7 +158,7 @@ class TestGetMenuStates(MonitoringBotTestCase):
         self.assertEqual(he.get_menu_states(context), {
             "monitor": True, "autostart": True,
             "traffic_guard": True, "keepalive": True, "bark": False,
-            "tftp": False,
+            "tftp": False, "cost_guard": False,
         })
 
     def test_keepalive_off_when_no_instance_enabled(self):

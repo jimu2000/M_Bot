@@ -1316,9 +1316,11 @@ def _normalize_policy_statement(statement):
 
 
 def billing_read_policy_statements(group_name):
-    """账单只读组的 Policy 语句（只读用量/费用报告，不管用户）。
+    """账单只读组的 Policy 语句（只读用量/费用/发票，不管用户）。
 
-    OCI 侧实测可用的最小语句就是这一条；如需 Budgets（预算告警）
+    OCI 侧实测：费用走 read usage-report，OSP Gateway 发票列表另需
+    inspect invoices（生产低权 api_user 缺这条时 ListInvoices 返回
+    NotAuthorizedOrNotFound，补上后三账号均调通）；如需 Budgets（预算告警）
     再另加 `Allow group <组名> to manage usage-budgets in tenancy`
     （须在控制台核实后加，本函数不默认给）。
     """
@@ -1326,8 +1328,9 @@ def billing_read_policy_statements(group_name):
         raise ValueError("group_name 不能为空")
     if group_name.strip().lower() == ADMIN_GROUP_NAME.lower():
         raise ValueError("账单只读组不能是 Administrators 组")
-    return [f"Allow group {group_name.strip()} "
-            "to read usage-report in tenancy"]
+    group = group_name.strip()
+    return [f"Allow group {group} to read usage-report in tenancy",
+            f"Allow group {group} to inspect invoices in tenancy"]
 
 
 def user_manager_policy_statements(group_name):

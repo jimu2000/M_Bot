@@ -77,13 +77,13 @@ class DeployScriptTest(unittest.TestCase):
         lockfile，pip 自身钉死；绝不无 pin 克隆、不装无哈希依赖。"""
         with open(DEPLOY_SH, encoding="utf-8") as f:
             content = f.read()
-        # P0-1 挪锚：TAG 升到 v2.43.15；COMMIT 仍填 v2.43.14 tag 的
+        # P0-1 挪锚：TAG 升到 v2.43.15；COMMIT 已填 v2.43.15 tag 的
         # 真实 commit（v2.43.14 tag 已推送，`git ls-remote` 查得填入三处，
         # 见 test_audit_20261130_supply_chain.py）。
         self.assertIn(
-            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.15}"', content)
+            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.16}"', content)
         self.assertIn(
-            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-c41ec1548607f3af895ca2ef6d9febbbad9acb94}"',
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-a34dc9f8f8612ef47d229277daf6d54826740391}"',
             content)
         self.assertNotIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'

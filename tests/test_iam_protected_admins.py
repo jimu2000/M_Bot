@@ -566,7 +566,9 @@ class IamCoreGuardTestCase(unittest.TestCase):
         self.assertEqual(
             billing,
             ["Allow group MBOT_Billing_Readers "
-             "to read usage-report in tenancy"])
+             "to read usage-report in tenancy",
+             "Allow group MBOT_Billing_Readers "
+             "to inspect invoices in tenancy"])
         self.assertNotIn("manage users", billing[0])
         mgr = user_manager_policy_statements("MBOT_User_Managers")
         self.assertEqual(
@@ -595,7 +597,9 @@ class IamCoreGuardTestCase(unittest.TestCase):
                          ["MBOT_Billing_Readers"])
         self.assertEqual(result["policies"][0]["statements"],
                          ["Allow group MBOT_Billing_Readers "
-                          "to read usage-report in tenancy"])
+                          "to read usage-report in tenancy",
+                          "Allow group MBOT_Billing_Readers "
+                          "to inspect invoices in tenancy"])
         group_names = [c for c in cli.run_calls
                        if c[:3] == ["iam", "group", "add-user"]]
         self.assertEqual(len(group_names), 1)

@@ -13,7 +13,7 @@
 | 保护目标 | OCI Policy 能不能做到 | 靠什么 |
 |---|---|---|
 | 低权用户能管实例 / 卷 / 网络，不能碰 IAM | 能。只给 `manage instance-family / volume-family / virtual-network-family`，不给 `manage users` | Policy（Bot API 用户组，见 §1） |
-| 低权用户能读账单，不能管用户 | 能。只给 `read usage-report`，不给 `manage users` | Policy（账单只读组，见 §2） |
+| 低权用户能读账单，不能管用户 | 能。只给 `read usage-report` + `inspect invoices`，不给 `manage users` | Policy（账单只读组，见 §2） |
 | 低权用户能管普通用户，不能管组 / 策略 | 能一半。只给 `manage users`，不给 `manage groups / manage policies / manage all-resources`，低权用户就改不了组和策略 | Policy（用户管理组，见 §3）+ M_Bot 后端（加组入口只认管理员 profile） |
 | 低权用户不能碰高级管理员账号（删 / 改 / 重置密码 / 增删 Key / 删 MFA） | **不能。OCI Policy 语言没有“按目标 OCID 排除”的写法**：`manage users in tenancy` 一给就是整个租户，写不出“除了 `ocid1.user.oc1..xxxx` 之外都能管” | **只能靠 M_Bot 后端**：`oci/protected_admins.py` 的受保护 OCID 名单（只按 OCID 判断，不看用户名）+ `oci/iam_authz.py` 的 `authorize_iam_action()` + `oci/iam.py` 各写入口的第二道校验。Web / Bot / MCP 三端都走同一检查。不要以为只配 Policy 就够了 |
 | 低权用户不能把自己加进 Administrators 组自我提权 | 不能只靠 Policy。`manage users` 不含加组权限，但如果同时给了 `manage groups` 就能加组；所以用户管理组绝不能给 `manage groups`。加组操作本身只走 M_Bot 管理员入口 | Policy（不给 `manage groups`）+ M_Bot 后端（`add_to_group` 目标组是 Administrators 时只有超级管理员） |
@@ -46,9 +46,10 @@ IAM 用户管理只走管理员 profile。
 
 ```text
 Allow group MBOT_Billing_Readers to read usage-report in tenancy
+Allow group MBOT_Billing_Readers to inspect invoices in tenancy
 ```
 
-- 这是 OCI 侧实测可用的最小账单读语句。
+- 这是 OCI 侧实测可用的最小账单读语句：费用走 usage-report，OSP Gateway 发票列表另需 inspect invoices。
 - 如需 Budgets（预算告警），再另加
   `Allow group MBOT_Billing_Readers to manage usage-budgets in tenancy`
   （须在控制台核实后加，模板不默认给）。
@@ -88,6 +89,7 @@ MBOT_User_Managers          <- 管普通用户的用户进这个组
 
 # 策略（两个，一一对应）
 MBOT_Billing_Read_Policy    <- Allow group MBOT_Billing_Readers to read usage-report in tenancy
+                               Allow group MBOT_Billing_Readers to inspect invoices in tenancy
 MBOT_User_Manager_Policy    <- Allow group MBOT_User_Managers to manage users in tenancy
 
 # 用户（示例名均为占位符）

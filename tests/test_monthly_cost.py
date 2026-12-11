@@ -263,7 +263,7 @@ class TestMonthlyCostMenuWiring(unittest.TestCase):
     def test_menu_item_47(self):
         keys = dict(ORACLE_MENU_ITEMS)
         self.assertEqual(keys["monthly_cost"], "47. 本月消费")
-        self.assertEqual(len(ORACLE_MENU_ITEMS), 50)  # 46 + 菜单 48/49/50/51（2026-12-11）
+        self.assertEqual(len(ORACLE_MENU_ITEMS), 51)  # 46 + 菜单 48/49/50/51/52（2026-12-11）
         # 1-34 不重排：13 仍缺失，46 仍是 Cloudflare 优选 IP。
         self.assertEqual(keys["cfip"], "46. Cloudflare 优选 IP")
         self.assertNotIn("13. profile管理", keys.values())

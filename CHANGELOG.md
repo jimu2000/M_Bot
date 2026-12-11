@@ -7,12 +7,22 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [2.43.16] - 2026-12-11
+
+本版是修订版（修订号 +1）：新增成本熔断（金额止损）。注：z 原定 v2.43.16 的 patch 顺延为 v2.43.17。本次推 GitHub 主分支、打 tag v2.43.16 并部署到 .160；同时带上 v2.43.15 发版后 staging 里未推送的 MBOT_PINNED_COMMIT 填入（a34dc9f8，v2.43.15 tag 的真实 commit，7 文件）与低权账单策略模板补 `inspect invoices` 的更正。
+
+- **成本熔断（金额止损）**：新增 `tgbot/cost_guard.py` + 网页本月消费页“成本熔断”卡片（`GET/PUT /api/cost-guard`、`POST /api/cost-guard/check`）+ 机器人菜单 52。消费超过每账号月度阈值（默认 1.00 SGD、可分别设）时 TG + Bark 双通道报警，并按所选动作优雅停机止损（STOP，绝不终止/删机）。总开关默认关，开启须确认；检查复用机器人 10 分钟 job 按频率门控。
+- **三条硬限制都做成可选项**：①成本数据延迟 → 检查频率可选每小时 / 每 6 小时 / 每天（默认每小时）；②停机只停计算费 → 止损深度可选释放未绑定的保留 IP、删除多余孤儿启动盘（各自单独勾选 + 二次确认，默认关；删盘只删未挂载孤儿盘且仅删到 200GB 免费额度内，已绑 IP 永不删）；③A1 容量风险 → 停机范围默认只停付费/超免费额度实例，含免费实例须二次确认容量风险；保护名单（OCID/显示名/公网 IP，网页维护）+ 服务端主力机 IP 环境变量永不自动停。
+- **付费判定保守**：非免费规格记付费；A1 按创建时间占用 4 OCPU/24GB 免费额度、放不进的记超额；E2 前 2 台免费、其余超额。规格/创建时间缺失或公网 IP 查不到（保护名单核对不了）时判定不明，只报警绝不自动停。触发后每账号 24 小时冷却；触发记录（停了哪些、为什么、当时消费）在本月消费页可查。
+- **升版到 v2.43.16**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处（install.sh / scripts/deploy.sh / tgbot/client_ops.py）同步改到 v2.43.16；MBOT_PINNED_COMMIT 已填 v2.43.15 tag 的真实 commit a34dc9f8f8612ef47d229277daf6d54826740391（随本版推送）。
+- **测试与真机验证**：新增 `tests/test_cost_guard.py` 21 项（确认门控、付费判定、保护名单、止损深度、冷却/频率）；菜单计数/状态断言同步（菜单 52）。全量本地 5661 项、约 847 秒，5 失败中 3 个为已知脱敏基线、2 个菜单状态断言已同步修掉并复测通过，0 新增失败，2 跳过；脱敏扫描变更文件 0 新增命中。真机验证：三账号当前无付费/超额运行中实例（全部免费判定），故在 .160 用极低阈值触发验证报警、记录与“只停付费范围下零误停”，停机动作本身由单元测试覆盖；验证后恢复默认关闭。
+
 ## [2.43.15] - 2026-12-11
 
 本版是修订版（修订号 +1）：修复月度消费页发票区一直显示“发票接口不可用”。根因是旧代码误调不存在的 `usage-api invoice list`；真实发票接口在 OSP Gateway。注：z 原定 v2.43.15 的 patch 顺延为 v2.43.16。本次推 GitHub 主分支、打 tag v2.43.15 并部署到 .160。
 
 - **发票接口接通 OSP Gateway**：`tgbot/billing.fetch_invoices` 改调 `oci osp-gateway invoice-service invoice list --osp-home-region <home region> --compartment-id <tenancy OCID>`（Python SDK 对应 `oci.osp_gateway.InvoiceServiceClient.list_invoices`），近 6 个月、按发票日期倒序、最多 50 条；`oci/client.py` 的 CLI 参数白名单补 `--osp-home-region`、`--time-invoice-start/end`、`--sort-by/order`。
-- **真实字段映射**：按真实返回读取 `invoice-number`、`time-invoice`、`invoice-amount`、`invoice-amount-due`、`invoice-status`、`is-paid`，`currency` 为含 `currency-code` 的对象；`CLOSED` 且应付余额为 0 不误报未缴，`OPEN`/`PAST_DUE` 或未关闭且有应付余额标未缴。现有三账号低权 `api_user` 已真机调通，无需新增 IAM 策略。
+- **真实字段映射**：按真实返回读取 `invoice-number`、`time-invoice`、`invoice-amount`、`invoice-amount-due`、`invoice-status`、`is-paid`，`currency` 为含 `currency-code` 的对象；`CLOSED` 且应付余额为 0 不误报未缴，`OPEN`/`PAST_DUE` 或未关闭且有应付余额标未缴。生产低权 `api_user` 需在三租户 `Billing_Read_Policy` 各补最小权限 `Allow group Group_for_Api_used to inspect invoices in tenancy`，补后三账号均真机调通；低权账单策略模板同步补这条。
 - **面板与机器人同步**：Web 发票区显示真实发票；机器人菜单 47“本月消费”同步显示近 6 个月发票（无发票/接口不可用也有明确文案，中英双语）。
 - **升版到 v2.43.15**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处（install.sh / scripts/deploy.sh / tgbot/client_ops.py）同步改到 v2.43.15；MBOT_PINNED_COMMIT 仍填 v2.43.14 tag 的真实 commit c41ec1548607f3af895ca2ef6d9febbbad9acb94（v2.43.15 tag 推送后填入）。
 - **测试与真机验证**：发票/月度消费定向测试更新为 OSP Gateway 真实字段；本机用三账号真实只读调用验证（新加坡与圣何塞各返回 1 条近 6 个月发票、芝加哥返回 0 条且接口可用）；全量本地 5640 项、约 857 秒，3 失败为已知脱敏基线，1 个环境错误（测试 HOME 目录不存在致 sqlite 打不开）单独复测通过，2 跳过；.160 部署后验证发票区。

@@ -296,6 +296,8 @@ def build_application():
     application.add_handler(CallbackQueryHandler(
         handlers_extra.traffic_guard_callback, pattern=r"^g:"))
     application.add_handler(CallbackQueryHandler(
+        handlers_extra.cost_guard_callback, pattern=r"^cg:"))
+    application.add_handler(CallbackQueryHandler(
         handlers_extra.gfw_callback, pattern=r"^gfw:"))
     application.add_handler(CallbackQueryHandler(
         handlers_extra.keepalive_callback, pattern=r"^k:"))

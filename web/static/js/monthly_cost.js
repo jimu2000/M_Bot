@@ -204,5 +204,149 @@
     if (input && !input.value) { input.value = currentMonth(); }
   })();
 
+
+  /* ---- 成本熔断（金额止损）---- */
+  var costGuardData = null;
+
+  function renderCostGuard(data) {
+    costGuardData = data;
+    document.getElementById("cg-enabled").checked = !!data.enabled;
+    document.getElementById("cg-interval").value =
+      String(data.check_interval_hours || 1);
+    document.getElementById("cg-action").value = data.action || "alert_stop";
+    document.getElementById("cg-scope").value = data.scope || "paid_only";
+    document.getElementById("cg-release-ips").checked =
+      !!data.release_unbound_ips;
+    document.getElementById("cg-delete-volumes").checked =
+      !!data.delete_excess_volumes;
+    document.getElementById("cost-guard-status").textContent = data.enabled
+      ? t("cost_guard.status_on",
+          {time: data.last_checked_at || t("cost_guard.never")})
+      : t("cost_guard.status_off");
+    var th = document.getElementById("cg-thresholds");
+    th.innerHTML = (data.profiles || []).map(function (prof) {
+      return "<label>" + MBot.escapeHtml(
+        t("cost_guard.threshold_for", {label: prof.label || prof.name})) +
+        " <input type=\"number\" min=\"0.01\" step=\"0.01\" " +
+        "data-cg-threshold=\"" + MBot.escapeHtml(prof.name) +
+        "\" value=\"" + MBot.escapeHtml(String(prof.threshold)) +
+        "\" style=\"width:90px;\"></label>";
+    }).join("");
+    document.getElementById("cg-protected").value =
+      (data.protected || []).join("\n");
+    document.getElementById("cg-env-protected").textContent =
+      data.env_protected_count
+        ? t("cost_guard.env_protected", {n: data.env_protected_count})
+        : "";
+    var records = data.records || [];
+    document.getElementById("cg-records").innerHTML = records.length
+      ? records.map(function (r) {
+          return "<div class=\"cost-guard-record\">" + MBot.escapeHtml(
+            t("cost_guard.record_line", {
+              time: String(r.at || "").slice(0, 19).replace("T", " "),
+              label: r.label || r.profile || "",
+              cost: Number(r.cost || 0).toFixed(2),
+              currency: r.currency || "SGD",
+              threshold: Number(r.threshold || 0).toFixed(2),
+              stopped: (r.stopped || []).length,
+              skipped: (r.skipped_protected || []).length,
+              uncertain: (r.uncertain || []).length
+            })) + "</div>";
+        }).join("")
+      : MBot.escapeHtml(t("cost_guard.no_records"));
+  }
+
+  function loadCostGuard() {
+    MBot.api("/api/cost-guard").then(renderCostGuard).catch(function (err) {
+      document.getElementById("cost-guard-status").textContent =
+        t("cost_guard.load_failed", {error: err.message || err});
+    });
+  }
+
+  async function saveCostGuard() {
+    var prev = costGuardData || {};
+    var payload = {
+      enabled: document.getElementById("cg-enabled").checked,
+      check_interval_hours: Number(
+        document.getElementById("cg-interval").value),
+      action: document.getElementById("cg-action").value,
+      scope: document.getElementById("cg-scope").value,
+      release_unbound_ips:
+        document.getElementById("cg-release-ips").checked,
+      delete_excess_volumes:
+        document.getElementById("cg-delete-volumes").checked,
+      thresholds: {},
+      protected: document.getElementById("cg-protected").value
+        .split("\n").map(function (x) { return x.trim(); })
+        .filter(function (x) { return x; })
+    };
+    document.querySelectorAll("[data-cg-threshold]").forEach(function (el) {
+      payload.thresholds[el.getAttribute("data-cg-threshold")] =
+        Number(el.value);
+    });
+    // 二次确认：开启 / 含免费范围 / 释放 IP / 删盘分别确认，
+    // 确认标记随请求发给后端，后端再校验一次（零确认零写入）。
+    var turningOn = payload.enabled && !prev.enabled;
+    if (turningOn) {
+      if (!await MBot.confirmDialog(t("cost_guard.title"),
+          MBot.escapeHtml(t("cost_guard.confirm_enable")),
+          t("cost_guard.save"), true)) { return; }
+      payload.acknowledged_enable = true;
+    }
+    if (payload.scope === "include_free" &&
+        (prev.scope !== "include_free" || turningOn)) {
+      if (!await MBot.confirmDialog(t("cost_guard.title"),
+          MBot.escapeHtml(t("cost_guard.confirm_capacity")),
+          t("cost_guard.save"), true)) { return; }
+      payload.acknowledged_capacity_risk = true;
+    }
+    if (payload.release_unbound_ips &&
+        (!prev.release_unbound_ips || turningOn)) {
+      if (!await MBot.confirmDialog(t("cost_guard.title"),
+          MBot.escapeHtml(t("cost_guard.confirm_release")),
+          t("cost_guard.save"), true)) { return; }
+      payload.acknowledged_release_ips = true;
+    }
+    if (payload.delete_excess_volumes &&
+        (!prev.delete_excess_volumes || turningOn)) {
+      if (!await MBot.confirmDialog(t("cost_guard.title"),
+          MBot.escapeHtml(t("cost_guard.confirm_delete_vol")),
+          t("cost_guard.save"), true)) { return; }
+      payload.acknowledged_delete_volumes = true;
+    }
+    try {
+      var res = await MBot.api("/api/cost-guard",
+                               {method: "PUT", body: payload});
+      renderCostGuard(res);
+      MBot.toast(t("cost_guard.saved"), "success");
+    } catch (err) {
+      MBot.toast(t("cost_guard.save_failed",
+                   {error: err.message || err}), "error");
+    }
+  }
+
+  async function checkCostGuardNow() {
+    try {
+      var res = await MBot.api("/api/cost-guard/check",
+                               {method: "POST", body: {}});
+      renderCostGuard(res);
+      if (!res.checked) {
+        MBot.toast(t("cost_guard.check_skipped",
+                     {reason: res.skipped || ""}), "error");
+      } else {
+        MBot.toast(t("cost_guard.check_done",
+                     {n: (res.triggered || []).length}), "success");
+      }
+    } catch (err) {
+      MBot.toast(t("cost_guard.save_failed",
+                   {error: err.message || err}), "error");
+    }
+  }
+
+  document.getElementById("cg-save").addEventListener("click", saveCostGuard);
+  document.getElementById("cg-check").addEventListener(
+    "click", checkCostGuardNow);
+  loadCostGuard();
+
   loadMonthlyCost(false);
 })();
