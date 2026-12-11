@@ -331,8 +331,13 @@ class TestShrinkBootVolumeApi(BootShrinkWebTestCase):
         # 缩容后开机验证的 SSH 探测端口：实例记录里存的端口优先。
         self.assertEqual(params["ssh_port"], 2222)
         # SSH runner 仍连辅助机（用辅助机的 IP）。
-        _mock_runner.assert_called_once_with(FAKE_HELPER_IP,
-                                             "fake-password")
+        # 守护密钥已配置时 runner 带 key_filename（v2.43.21 首次启动
+        # 自动生成守护密钥后即如此）；未配置时只有密码。两种都接受，
+        # 但 IP 与密码必须对。
+        _mock_runner.assert_called_once()
+        _call = _mock_runner.call_args
+        self.assertEqual(_call.args, (FAKE_HELPER_IP, "fake-password"))
+        self.assertTrue(set(_call.kwargs) <= {"key_filename"})
         self.assertTrue(callable(args[6]))
 
     @patch("tgbot.instance_credentials.get_ssh_port",

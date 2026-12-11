@@ -449,6 +449,16 @@ if [ -f /usr/local/bin/vps_security_guard.sh ]; then
     (crontab -l 2>/dev/null | grep -v "vps_security_guard" || true; echo '*/10 * * * * /usr/local/bin/vps_security_guard.sh >> /var/log/vps_security_guard.log 2>&1'; echo '0 3 * * 0 /usr/local/bin/vps_security_guard.sh --rkhunter >> /var/log/vps_security_guard_rkhunter.log 2>&1') | crontab -
     verify_cron_contains "vps_security_guard" || exit 1
     verify_cron_contains "vps_security_guard.sh --rkhunter" || exit 1
+    # 定时任务防篡改：只读备份+基线+cron/systemd timer 双触发。
+    if [ -f /usr/local/bin/mbot_guard_selfheal.sh ]; then
+        chmod +x /usr/local/bin/mbot_guard_selfheal.sh
+        bash -n /usr/local/bin/mbot_guard_selfheal.sh
+        /usr/local/bin/mbot_guard_selfheal.sh --install || exit 1
+        verify_cron_contains "oracle_traffic_guard.py" || exit 1
+        verify_cron_contains "vps_security_guard" || exit 1
+    else
+        echo "防篡改自愈脚本未传上来，跳过双触发（面板巡检会报缺失）"
+    fi
 else
     echo "安全守护文件未传上来，跳过"
 fi
@@ -472,7 +482,7 @@ echo "1. BBR + TCP 优化：缓冲已调大到 64MB，拥塞算法 $(sysctl -n n
 echo "2. UFW 防火墙：已启用，SSH 端口 $SSH_PORT（自动识别）、80、443 已放行"
 echo "3. fail2ban：已启用，SSH 端口 $SSH_PORT（跟随系统），5 次失败封 10 天"
 echo "4. 系统更新：每日自动检查，内核更新后 04:00 自动重启"
-echo "5. 流量看门狗：每 10 分钟巡检，200GB 熔断，SSH 逃生门已保留"
+echo "5. 流量看门狗：每 10 分钟巡检（cron+systemd timer 双触发防篡改），200GB 熔断，SSH 逃生门已保留"
 echo "6. 安全守护：每 10 分钟检查，每周日 rkhunter"
 echo "7. 磁盘清理：已开启自动删除旧内核与无用依赖"
 echo "===== DD 安全加固完成 $(date '+%F %T') ====="

@@ -29,8 +29,12 @@ PROBE_OLD_INSTALLED = ("SCRIPT=1\nAUTO=0\nCRON=1\nMODE=0\n"
                        "TRIPPED=0\nLIMITED=0\n")
 PROBE_OLD_NOT_ENABLED = ("SCRIPT=1\nAUTO=0\nCRON=0\nMODE=1\n"
                          "TRIPPED=0\nLIMITED=0\n")
-PROBE_NEW_ENABLED = ("SCRIPT=1\nAUTO=1\nCRON=1\nMODE=0\n"
-                     "TRIPPED=0\nLIMITED=0\n")
+PROBE_NEW_ENABLED = (
+    "SCRIPT=1\nAUTO=1\nCRON=1\nSYSTEMD=1\nTIMER=1\nDISABLED=0\n"
+    "SECURITY=1\nSECURITY_CRON=1\nSECURITY_TIMER=1\nSELFHEAL=1\n"
+    "SHA=aaa\nBASE_SHA=aaa\nSECURITY_SHA=bbb\nBASE_SECURITY_SHA=bbb\n"
+    "SELFHEAL_SHA=ccc\nBASE_SELFHEAL_SHA=ccc\n"
+    "MODE=0\nTRIPPED=0\nLIMITED=0\n")
 PROBE_NEW_NOT_ENABLED = ("SCRIPT=1\nAUTO=1\nCRON=0\nMODE=0\n"
                          "TRIPPED=0\nLIMITED=0\n")
 
@@ -47,6 +51,10 @@ class FakeRunner:
     def run_command(self, host, command, timeout=None):
         self.commands.append(command)
         if "SCRIPT=" in command:
+            # Second probe (post-install verify) reports healthy.
+            probes = sum(1 for c in self.commands if "SCRIPT=" in c)
+            if probes > 1:
+                return 0, PROBE_NEW_ENABLED, ""
             return 0, self.probe_output, ""
         if command.startswith("grep -E '^BARK_KEY'"):
             return 0, self.keys_output, ""
@@ -100,9 +108,10 @@ class TestParseProbeOutput(unittest.TestCase):
 
     def test_not_installed(self):
         status = parse_probe_output(PROBE_NOT_INSTALLED)
-        self.assertEqual(status, {"installed": False, "auto": False,
-                                  "enabled": False, "mode": None,
-                                  "tripped": False, "limited": False})
+        self.assertFalse(status["installed"])
+        self.assertFalse(status["enabled"])
+        self.assertIsNone(status["mode"])
+        self.assertFalse(status["healthy"])
 
     def test_new_enabled(self):
         status = parse_probe_output(PROBE_NEW_ENABLED)
@@ -183,8 +192,8 @@ class TestInstallWatchdog(unittest.TestCase):
         # Order: probe -> dependencies -> write config -> upload script -> cron -> test. 顺序：probe → 依赖 → 写配置 → 传脚本 → cron → test。
         self.assertIn("SCRIPT=", runner.commands[0])
         self.assertIn("ensure-cmd", runner.commands)
-        self.assertTrue(any("crontab -" in c and "oracle_traffic_guard"
-                            in c for c in runner.commands))
+        self.assertTrue(any("mbot_guard_selfheal.sh --install" in c
+                            for c in runner.commands))
         self.assertTrue(any(c.endswith(" test") for c in runner.commands))
         # Bark config comes from the bot config, mode 600; the script is 755. Bark 配置来自机器人配置，600 权限；脚本 755。
         cfg, cfg_mode = runner.files[WATCHDOG_CONFIG_PATH]
@@ -239,8 +248,8 @@ class TestInstallWatchdog(unittest.TestCase):
         self.assertEqual(result["action"], "enabled")
         self.assertTrue(result["test_ok"])
         # Re-install the cron + run test; the Bark config uses the bot's (no old script to migrate from). 重新挂 cron + 跑 test；Bark 配置用机器人的（无旧脚本可迁移）。
-        self.assertTrue(any("crontab -" in c and "oracle_traffic_guard"
-                            in c for c in runner.commands))
+        self.assertTrue(any("mbot_guard_selfheal.sh --install" in c
+                            for c in runner.commands))
         self.assertTrue(any(c.endswith(" test") for c in runner.commands))
         cfg, _mode = runner.files[WATCHDOG_CONFIG_PATH]
         self.assertIn("BARK_KEY=devicekey22charsxx", cfg)

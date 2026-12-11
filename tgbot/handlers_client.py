@@ -81,9 +81,10 @@ from oci.dd_init import DD_SSH_PORT
 # 的 known_hosts 后，机器人重试即按已知密钥放行。
 try:
     from web.ssh import (ConfirmingHostKeyPolicy, HostKeyChangedError,
-                         UnknownHostKeyError, _record_pending_host_key,
+                         UnknownHostKeyError, _fingerprints_match,
+                         _record_pending_host_key, _write_known_host,
                          classify_host_key_mismatch, confirm_host_key,
-                         host_key_fingerprint,
+                         get_expected_host_key, host_key_fingerprint,
                          list_pending_host_keys)
 except Exception:  # noqa: BLE001 - web.ssh 不可用时本地 fail-closed 兜底
     import base64 as _b64
@@ -188,15 +189,72 @@ except Exception:  # noqa: BLE001 - web.ssh 不可用时本地 fail-closed 兜�
             pass
         return fingerprint
 
-    class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):  # noqa: F811 - 兜底定义
-        """未知主机密钥：抛 UnknownHostKeyError（不自动入库）。"""
+    def _fingerprints_match(a, b):  # noqa: F811 - 兜底定义
+        return bool(a and b and a.rstrip("=") == b.rstrip("="))
 
-        def __init__(self, host, port):
+    def get_expected_host_key(host, port):  # noqa: F811 - 兜底定义
+        return None
+
+    def _write_known_host(host, port, key, replace=False):  # noqa: F811
+        """兜底写 known_hosts（守护路径自动确认用，与 web/ssh.py 同格式）。"""
+        import fcntl as _fcntl
+
+        data_dir = os.path.expanduser(os.environ.get(
+            "MBOT_WEB_DATA_DIR", "~/workspace/rbot-clone/web/data"))
+        os.makedirs(data_dir, exist_ok=True)
+        path = os.path.join(data_dir, "known_hosts")
+        name = host if port == 22 else f"[{host}]:{port}"
+        line = (f"{name} {key.get_name()} "
+                f"{_b64.b64encode(key.asbytes()).decode('ascii')}\n")
+        with open(path + ".lock", "a+", encoding="utf-8") as lock_file:
+            _fcntl.flock(lock_file, _fcntl.LOCK_EX)
+            try:
+                existing = []
+                if os.path.exists(path):
+                    with open(path, encoding="utf-8") as handle:
+                        existing = handle.read().splitlines(keepends=True)
+                if any(l.split(" ", 1)[0] == name
+                       for l in existing if l.strip()):
+                    if not replace:
+                        return False
+                    existing = [l for l in existing
+                                if not (l.strip()
+                                        and l.split(" ", 1)[0] == name)]
+                existing.append(line)
+                fd, tmp_path = tempfile.mkstemp(dir=data_dir,
+                                                prefix=".known-hosts-")
+                try:
+                    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                        handle.writelines(existing)
+                    os.chmod(tmp_path, 0o600)
+                    os.replace(tmp_path, path)
+                except BaseException:
+                    try:
+                        os.unlink(tmp_path)
+                    except OSError:
+                        pass
+                    raise
+                os.chmod(path, 0o600)
+            finally:
+                _fcntl.flock(lock_file, _fcntl.LOCK_UN)
+        return True
+
+    class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):  # noqa: F811 - 兜底定义
+        """未知主机密钥：默认抛错；守护路径自动确认记录（TOFU）。"""
+
+        def __init__(self, host, port, auto_trust_unknown=False):
             self._host = host
             self._port = port
+            self._auto_trust_unknown = auto_trust_unknown
 
         def missing_host_key(self, client, hostname, key):
             fingerprint, _md5 = host_key_fingerprint(key)
+            if self._auto_trust_unknown:
+                _write_known_host(self._host, self._port, key)
+                logger.info("守护路径主机密钥自动确认并记录：%s:%s（%s）",
+                            self._host, self._port, fingerprint)
+                return
+            _record_pending_host_key(self._host, self._port, key)
             raise UnknownHostKeyError(self._host, self._port, fingerprint,
                                      key.get_name())
 
@@ -494,7 +552,7 @@ def host_key_confirm_keyboard():
         InlineKeyboardButton("✅ 确认并连接", callback_data="hk:confirm")]])
 
 
-def _new_ssh_client(host, port=22):
+def _new_ssh_client(host, port=22, auto_trust_unknown=False):
     """新建一个配好 host key 策略的 SSHClient。
 
     每次连接尝试都用新的 client：失败的连接可能留下半开的
@@ -512,7 +570,9 @@ def _new_ssh_client(host, port=22):
             fresh.load_host_keys(KNOWN_HOSTS_FILE)
         except Exception as exc:
             logger.warning("known_hosts 读取失败：%s", exc)
-    fresh.set_missing_host_key_policy(ConfirmingHostKeyPolicy(host, port))
+    fresh.set_missing_host_key_policy(
+        ConfirmingHostKeyPolicy(host, port,
+                                auto_trust_unknown=auto_trust_unknown))
     return fresh
 
 
@@ -552,8 +612,11 @@ def _connect_host(host):
         ports.append(DD_SSH_PORT)
     if port != 22:
         ports.append(22)
+    auto_trust = bool(host.get("auto_trust_unknown_host_key"))
+    pinned_retried = set()
     for attempt, try_port in enumerate(ports):
-        attempt_client = _new_ssh_client(hostname, try_port)
+        attempt_client = _new_ssh_client(hostname, try_port,
+                                         auto_trust_unknown=auto_trust)
         try:
             attempt_client.connect(**kwargs, port=try_port)
         except (UnknownHostKeyError, HostKeyChangedError) as exc:
@@ -577,6 +640,20 @@ def _connect_host(host):
             expected_key = exc.args[2] if len(exc.args) > 2 else None
             if got_key is not None:
                 fingerprint, _md5 = host_key_fingerprint(got_key)
+                # 已记录密钥变更但与登记的预期指纹一致（重装后新密钥
+                # 已登记）：自动替换并同端口重试一次；不一致绝不放行。
+                pinned = get_expected_host_key(hostname, try_port)
+                pinned_fp = pinned.get("fingerprint") if pinned else None
+                if _fingerprints_match(pinned_fp, fingerprint) \
+                        and try_port not in pinned_retried:
+                    pinned_retried.add(try_port)
+                    _write_known_host(hostname, try_port, got_key,
+                                      replace=True)
+                    logger.info("主机密钥已变更但与预期指纹一致，"
+                                "已自动替换：%s:%s（%s）",
+                                hostname, try_port, fingerprint)
+                    ports.insert(attempt + 1, try_port)
+                    continue
                 _record_pending_host_key(hostname, try_port, got_key)
                 expected_fp = None
                 if expected_key is not None:

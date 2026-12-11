@@ -115,7 +115,9 @@ from tgbot.backup_watch import start_backup_watch
 from tgbot.bark import load_bark_config
 from tgbot.notify import notify_dual
 from tgbot.cpu_model import (
+    cached_cpu_error,
     cached_cpu_model,
+    cpu_error_labels,
     delete_cpu_model,
     get_cpu_model,
     host_for_ip,
@@ -142,6 +144,7 @@ from tgbot.handlers_client import (
 )
 from tgbot.monitoring import guard_ensure_vnstat_command
 from tgbot.paid_profiles import is_paid_profile
+from tgbot.guard_key import guard_key_configured, guard_key_label
 from tgbot.watchdog import (
     WatchdogError,
     disable_watchdog,
@@ -149,6 +152,11 @@ from tgbot.watchdog import (
     install_watchdog,
     parse_probe_output,
     probe_command,
+)
+from tgbot.watchdog_auto import (
+    get_status as _watchdog_auto_status,
+    record_status as _record_watchdog_status,
+    status_labels as _watchdog_status_labels,
 )
 from web import config
 from web.oci_cache import (
@@ -243,7 +251,7 @@ def _refresh_cpu_models_background(instances, ips, cpu_models):
         def _worker(ocid=instance_id, public_ip=ip):
             with _CPU_FETCH_SEMAPHORE:
                 try:
-                    get_cpu_model(ocid, host_for_ip(public_ip),
+                    get_cpu_model(ocid, host_for_ip(public_ip, ocid),
                                   run_remote_command)
                 finally:
                     with _CPU_FETCH_LOCK:
@@ -488,7 +496,13 @@ def format_instance(inst, public_ip, region, cpu_models=None,
         "region": region,
         "timeCreated": inst.get("time-created"),
         "cpuModel": cpu_entry.get("model"),
+        "cpuModelError": cpu_entry.get("error"),
         "osVersion": os_entry.get("version"),
+        # Watchdog auto-install status (card row; read-only status file,
+        # no per-card SSH probe). 看门狗自动安装状态（卡片行；只读状态
+        # 文件，不为每张卡片同步 SSH 探针）。
+        "watchdog": _watchdog_status_labels(
+            _watchdog_auto_status(inst.get("id"), public_ip)),
         # Old fields (written alongside during the transition). 旧字段（过渡期双写）。
         "display-name": inst.get("display-name"),
         "lifecycle-state": state,
@@ -521,7 +535,13 @@ def list_all(profile: str = Query(default=None),
             with _LIST_CACHE_LOCK:
                 entry = _LIST_CACHE.get(cache_key)
             if entry and time.monotonic() < entry["expires"]:
-                return entry["payload"]
+                payload = dict(entry["payload"])
+                payload["instances"] = [
+                    {**inst, "watchdog": _watchdog_status_labels(
+                        _watchdog_auto_status(inst.get("id"),
+                                              inst.get("publicIp")))}
+                    for inst in entry["payload"].get("instances") or []]
+                return payload
         # 实例列表与 VNIC 挂载列表相互独立（都只依赖 compartment），
         # 强制刷新时并行取，省一次网络往返的墙钟（第 2 轮）。两者
         # 都走单飞缓存；任一失败时异常按原样抛给外层 OCIError 处理。
@@ -678,11 +698,11 @@ def detail(instance_id: str,
     os_version = cached_os_version(instance_id)
     if detail_data.get("lifecycle-state") == "RUNNING" and public_ip:
         if cpu_model is None:
-            cpu_model = get_cpu_model(instance_id, host_for_ip(public_ip),
+            cpu_model = get_cpu_model(instance_id, host_for_ip(public_ip, instance_id),
                                       run_remote_command)
         if os_version is None:
             os_version = get_os_version(instance_id,
-                                        host_for_ip(public_ip),
+                                        host_for_ip(public_ip, instance_id),
                                         run_remote_command)
     # ipv6_disabled: only meaningful when the cloud has assigned an IPv6
     # address and the instance is RUNNING (a stopped instance cannot be
@@ -698,8 +718,11 @@ def detail(instance_id: str,
                 extras["ipv6_disabled"] = probe_ipv6_disabled(runner)
             except Exception:  # noqa: BLE001 - 探查失败不影响详情
                 extras["ipv6_disabled"] = None
+    _cpu_err = None if cpu_model else cached_cpu_error(instance_id)
+    _cpu_zh, _cpu_en = cpu_error_labels(_cpu_err)
     return {"ok": True, "instance": detail_data, "public_ip": public_ip,
-            "cpu_model": cpu_model,
+            "cpu_model": cpu_model, "cpu_model_error": _cpu_err,
+            "cpu_model_label_zh": _cpu_zh, "cpu_model_label_en": _cpu_en,
             "os_version": os_version,
             "private_ip": extras["private_ip"],
             "ipv6_addresses": extras["ipv6_addresses"],
@@ -1680,7 +1703,7 @@ def _watchdog_host(cli, instance_id):
 
     未配 MBOT_GUARD_SSH_KEY 或实例无公网 IP 时返回 None。
     """
-    return host_for_ip(_safe_public_ip(cli, instance_id))
+    return host_for_ip(_safe_public_ip(cli, instance_id), instance_id)
 
 
 @router.get("/api/instances/{instance_id}/watchdog")
@@ -1700,18 +1723,36 @@ def watchdog_status(instance_id: str,
         return error_response(str(exc), status_code=400)
     except OCIError as exc:
         return oci_error_response(exc)
-    host = _watchdog_host(cli, instance_id)
+    public_ip = _safe_public_ip(cli, instance_id)
+    record = _watchdog_auto_status(instance_id, public_ip)
+    guard_key = {"configured": guard_key_configured(),
+                 "label_zh": guard_key_label("zh"),
+                 "label_en": guard_key_label("en")}
+    host = host_for_ip(public_ip, instance_id)
     if host is None:
-        return {"ok": True, "watchdog": None,
-                "label": "看门狗：未配置 SSH 密钥或无公网 IP"}
+        labels = _watchdog_status_labels(record)
+        return {"ok": True, "watchdog": None, "can_toggle": False,
+                "guard_key": guard_key, **labels,
+                "label": labels["label_zh"] if record else
+                "看门狗：未配置 SSH 密钥或无公网 IP"}
     try:
         _code, out, _err = run_remote_command(host, probe_command())
     except RemoteCommandError as exc:
-        return {"ok": True, "watchdog": None,
-                "label": f"看门狗：未知（{exc}）"}
+        labels = _watchdog_status_labels(record)
+        if record and record.get("state") in ("installing", "failed"):
+            label_zh, label_en = labels["label_zh"], labels["label_en"]
+        else:
+            label_zh = f"看门狗：未知（{exc}）"
+            label_en = f"Watchdog: unknown ({exc})"
+        return {"ok": True, "watchdog": None, "can_toggle": True,
+                "guard_key": guard_key, "state": labels["state"],
+                "error": labels["error"], "label": label_zh,
+                "label_zh": label_zh, "label_en": label_en}
     status = parse_probe_output(out)
-    return {"ok": True, "watchdog": status,
-            "label": guard_status_label(status)}
+    labels = _watchdog_status_labels(record, status)
+    return {"ok": True, "watchdog": status, "can_toggle": True,
+            "guard_key": guard_key, **labels,
+            "label": labels["label_zh"]}
 
 
 @router.post("/api/instances/{instance_id}/cpu-model")
@@ -1738,8 +1779,9 @@ def refresh_cpu_model(instance_id: str,
     model = get_cpu_model(instance_id, host, run_remote_command,
                           force=True)
     if model is None:
-        return {"ok": True, "cpu_model": None,
-                "message": "检测失败：SSH 连不上该实例（守护密钥可能未装）"}
+        _err = cached_cpu_error(instance_id) or "SSH 连不上该实例"
+        return {"ok": True, "cpu_model": None, "cpu_model_error": _err,
+                "message": f"CPU 型号检测失败：{_err}"}
     clear_instance_list_cache(profile or config.DEFAULT_PROFILE)
     return {"ok": True, "cpu_model": model,
             "message": f"CPU 型号：{model}"}
@@ -1783,9 +1825,13 @@ def watchdog_toggle(instance_id: str,
         "upgraded": "看门狗已升级到自动识别端口版并开启",
         "enabled": "看门狗已重新开启",
         "already": "看门狗已经是开启状态",
+        "repaired": "看门狗已修复并开启（定时任务/脚本已恢复）",
         "disabled": "看门狗已关闭（cron 已摘，熔断/限速已解除）",
         "already_off": "看门狗已经是关闭状态",
     }
+    _record_watchdog_status(
+        "enabled" if body.enabled else "disabled", instance_id,
+        _safe_public_ip(cli, instance_id), action=result.get("action"))
     message = messages.get(result.get("action"), "操作完成")
     if result.get("action") in ("installed", "upgraded", "enabled") \
             and not result.get("test_ok"):

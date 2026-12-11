@@ -113,7 +113,7 @@ class TestCloudReportChineseStates(unittest.TestCase):
         self.assertNotIn('return "ARM";', inst)
         self.assertIn("cell.textContent = cpuModelLabel(model, fresh ? fresh.shape : \"\");",
                       inst)
-        self.assertIn("cell.textContent = cpuModelLabel(res.cpu_model, detailTarget.shape)",
+        self.assertIn("cell.textContent = cpuModelLabel(res.cpu_model, detailTarget.shape, res.cpu_model_error)",
                       inst)
         i18n = read("web/static/js/i18n.js")
         self.assertIn('"instances.cpu_a1_free": { zh: "A1配额内免费", en: "A1 free-tier" }',
@@ -612,11 +612,11 @@ class TestVersion200(unittest.TestCase):
     """A4：版本号 2.10。"""
 
     def test_version_file(self):
-        self.assertEqual(read("VERSION").strip(), "2.43.20")
+        self.assertEqual(read("VERSION").strip(), "2.43.21")
 
     def test_readme_top_version(self):
         readme = read("README.md")
-        self.assertIn("**当前版本：v2.43.20**", readme)
+        self.assertIn("**当前版本：v2.43.21**", readme)
 
     def test_static_assets_carry_version_query(self):
         """静态资源链接带 ?v= 版本号（发版后浏览器拉新 CSS，不再用缓存的旧样式把顶栏滚走）。"""

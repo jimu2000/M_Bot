@@ -79,6 +79,7 @@ from tgbot.instance_credentials import (delete_pending_credential,
                                        save_credential,
                                        update_credential_ip)
 from tgbot.os_version import delete_os_version
+from tgbot.watchdog_auto import schedule_auto_install as _schedule_watchdog_auto
 from tgbot.notify import (
     fmt_notify_outcome,
     fmt_paid_instance_alert,
@@ -471,6 +472,8 @@ def _dd_security_payload(user_init_script, ssh_keys_file,
                  "/usr/local/bin/oracle_traffic_guard.py", 0o755),
                 ("vps_security_guard.sh",
                  "/usr/local/bin/vps_security_guard.sh", 0o755),
+                ("mbot_guard_selfheal.sh",
+                 "/usr/local/bin/mbot_guard_selfheal.sh", 0o755),
                 ("nginx-auto-update.sh",
                  "/usr/local/bin/nginx-auto-update.sh", 0o700),
                 ("xray-auto-update.sh",
@@ -485,11 +488,19 @@ def _dd_security_payload(user_init_script, ssh_keys_file,
         except Exception:  # noqa: BLE001 - 读不到就跳过，不阻断
             bark = {}
         if bark.get("key"):
-            files.append({
-                "content": json.dumps(
-                    {"url": bark.get("url") or "", "key": bark.get("key")},
-                    ensure_ascii=False),
-                "remote": "/root/.traffic_guard_bark", "mode": 0o600})
+            # 实例脚本读 KEY=value 格式（旧 JSON 格式脚本解析不了，
+            # DD 后 Bark 推送实际是断的）；与面板安装看门狗同款渲染。
+            from tgbot.watchdog import (parse_bark_url,
+                                        render_bark_config)
+            _server, _device_key = parse_bark_url(bark.get("url") or "")
+            if _server and _device_key:
+                files.append({
+                    "content": render_bark_config(
+                        _server, _device_key, bark["key"]),
+                    "remote": "/root/.traffic_guard_bark", "mode": 0o600})
+                files.append({
+                    "content": bark["key"] + "\n",
+                    "remote": "/root/.bark_enc_key", "mode": 0o600})
     # SSH keys to re-add after DD (DD wipes authorized_keys).
     # DD 后要补回的公钥（用户 keys + guard 公钥）。用户 key 与 guard
     # 公钥分开跟踪：user_keys 只含用户提供的 key（keys 文件 + 粘贴/
@@ -796,11 +807,17 @@ def start_instance_dd(registry, cli, instance_id, *, name, public_ip=None,
         elif event_type == "init_done":
             notify_dual(token, chat_id, "✅ 初始化完成", message)
             registry.set_status(task_id, "done")
+            _schedule_watchdog_auto(instance_id, _ip, _name,
+                                    region_code, token=token,
+                                    chat_id=chat_id)
         elif event_type in ("dd_timeout", "init_timeout",
                             "init_failed", "dd_trigger_failed",
                             "dd_host_key_changed"):
             notify_dual(token, chat_id, "❌ DD 初始化失败", message)
             registry.set_status(task_id, "failed")
+            _schedule_watchdog_auto(instance_id, _ip, _name,
+                                    region_code, token=token,
+                                    chat_id=chat_id)
         _log(message)
 
     sync_ssh_port_firewall_for_dd(cli, instance_id, new_port, log=_log)
@@ -914,6 +931,15 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                 registry.append_log(
                     task_id,
                     "付费实例提醒部分失败：" + "; ".join(paid["errors"]))
+        # 新建自动安装看门狗（非 DD 立即后台装；DD 等 init_done 后装，
+        # 避免装在旧系统上被 DD 清掉。跨区新机器同样适用）。
+        if not params.get("dd"):
+            _schedule_watchdog_auto(
+                result.instance_id, public_ip,
+                params.get("display_name"),
+                notify.get("region_code") or getattr(cli, "region", None),
+                token=notify.get("token"),
+                chat_id=notify.get("chat_id"))
         # DD 重装开时：开机成功通知已发，接着起 DD 触发 + 初始化后台任务
         # （先等 Ubuntu 的 SSH 22 通、传 DD 脚本触发 DD，再等 DD 完成
         # 经 SSH 跑初始化脚本；没脚本也跟踪 DD 完成并通知）。
@@ -963,6 +989,10 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                     # init_done 的 message 已含验证结果（密码登录可用与否），
                     # 直接发双通道通知（Telegram + Bark）。
                     notify_dual(token, chat_id, "✅ 初始化完成", message)
+                    _schedule_watchdog_auto(
+                        result.instance_id, _ip, _name,
+                        notify.get("region_code"), token=token,
+                        chat_id=chat_id)
                 elif event_type == "ipv6_enabled":
                     # 勾选 IPv6 时 DD + 初始化成功后的延时开启已完成。
                     notify_dual(token, chat_id, "✅ IPv6 已开启", message)
@@ -982,6 +1012,10 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                     # 各事件消息），直接传，不再拼一遍实例前缀（之前拼了会让
                     # 实例行出现两次，用户在 Bark 历史里看到的第三条就是这样）。
                     notify_dual(token, chat_id, "❌ DD 初始化失败", message)
+                    _schedule_watchdog_auto(
+                        result.instance_id, _ip, _name,
+                        notify.get("region_code"), token=token,
+                        chat_id=chat_id)
                 registry.append_log(task_id, message)
 
             # DD 开始前先放行新端口（只加不清理）：DD 完成后初始化要经
@@ -1019,6 +1053,11 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
             # v2.42.2：DD 全局禁用——恢复的老任务里 dd=True 也不起 DD。
             registry.append_log(
                 task_id, f"{DD_DISABLED_MESSAGE}，未起 DD 初始化。")
+            _schedule_watchdog_auto(
+                result.instance_id, public_ip,
+                params.get("display_name"), notify.get("region_code"),
+                token=notify.get("token"),
+                chat_id=notify.get("chat_id"))
         elif params.get("dd"):
             registry.append_log(task_id, "DD 已开但缺 root 密码或公网 IP，未起 DD 初始化。")
     except Exception as exc:  # noqa: BLE001 - 通知绝不拖垮任务

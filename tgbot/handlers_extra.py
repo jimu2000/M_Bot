@@ -219,6 +219,11 @@ from tgbot.watchdog import (
     parse_probe_output,
     probe_command,
 )
+from tgbot.guard_key import guard_key_label
+from tgbot.watchdog_auto import (evaluate_probe as _watchdog_issues,
+                                 get_status as _watchdog_auto_status,
+                                 record_status as _record_watchdog_status,
+                                 schedule_auto_install as _schedule_watchdog_auto)
 from tgbot.notify import (DEFAULT_BOOT_DISK_GB, fmt_notify_outcome,
                           fmt_paid_instance_alert, notify_boot_success,
                           notify_dd_done, notify_dual, start_ip_followup)
@@ -326,7 +331,8 @@ from oci.boot_swap import (
 from oci.client import OCIClient, QuotaExceededError
 from oci.delete_lock import iam_delete_lock
 from oci.dd_init import (DD_DISABLED_MESSAGE, DD_ENABLED, DD_SSH_PORT,
-                         normalize_ssh_port, start_dd_trigger_and_init)
+                         is_protected_dd_target, normalize_ssh_port,
+                         start_dd_trigger_and_init)
 from oci.email import (
     create_email_domain,
     create_sender,
@@ -2395,6 +2401,12 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
             TASKS.append_log(task_id, DD_DISABLED_MESSAGE)
         notify_dual(notify.get("token"), notify.get("chat_id"),
                     "❌ DD 已暂停", DD_DISABLED_MESSAGE)
+        for _inst in instances or []:
+            _schedule_watchdog_auto(
+                _inst.get("instance_id"), _inst.get("public_ip"),
+                _inst.get("name"), notify.get("region_code"),
+                token=notify.get("token"),
+                chat_id=notify.get("chat_id"))
         return
     init_script = preset.get("startup_script")
     # DD 后安全加固（v2.35.0）：机器人端与网页版同步——走同一个
@@ -2454,6 +2466,9 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                 # init_done 的 message 已含验证结果（密码登录可用与否），
                 # 直接发双通道通知（Telegram + Bark）。
                 notify_dual(token, chat_id, "✅ 初始化完成", message)
+                _schedule_watchdog_auto(
+                    _iid, _ip, _name, notify.get("region_code"),
+                    token=token, chat_id=chat_id)
             elif event_type == "ipv6_enabled":
                 # 勾选 IPv6 时 DD + 初始化成功后的延时开启已完成。
                 notify_dual(token, chat_id, "✅ IPv6 已开启", message)
@@ -2472,6 +2487,9 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                 # 各事件消息），直接传，不再拼一遍实例前缀（之前拼了会让
                 # 实例行出现两次，用户在 Bark 历史里看到的第三条就是这样）。
                 notify_dual(token, chat_id, "❌ DD 初始化失败", message)
+                _schedule_watchdog_auto(
+                    _iid, _ip, _name, notify.get("region_code"),
+                    token=token, chat_id=chat_id)
             if task_id is not None:
                 TASKS.append_log(task_id, message)
 
@@ -2616,6 +2634,16 @@ def _notify_boot_success(cli, preset, successes, notify, task_id=None):
         # 起 DD 初始化后台任务（等 DD 完成再经 SSH 跑初始化脚本）。
         _start_dd_init(preset, instances, notify, task_id=task_id,
                        cli=cli, previous_ports=previous_ports)
+        # 新建自动安装看门狗（非 DD 立即后台装，跨区同样；DD 等
+        # init_done 后由 _start_dd_init 的事件回调装）。
+        if not preset.get("dd"):
+            for _inst in instances:
+                _schedule_watchdog_auto(
+                    _inst.get("instance_id"), _inst.get("public_ip"),
+                    _inst.get("name"),
+                    notify.get("region_code") or getattr(cli, "region", None),
+                    token=notify.get("token"),
+                    chat_id=notify.get("chat_id"))
         # Paid-shape instance: send an extra pinned reminder + Bark. Free shapes (A1.Flex / E2.1.Micro) do not get one. 付费规格实例：额外发一条置顶提醒 + Bark。免费形状（A1.Flex / E2.1.Micro）不发。
         if shape not in FREE_SHAPES:
             paid = notify_dual(
@@ -3063,7 +3091,8 @@ def fmt_instance_traffic(entries, lang="zh"):
     """
     if not entries:
         return bot_i18n.t(lang, "traffic.empty")
-    lines = [bot_i18n.t(lang, "traffic.title_line"), ""]
+    lines = [bot_i18n.t(lang, "traffic.title_line"),
+             guard_key_label(lang), ""]
     total_rx = 0.0
     total_tx = 0.0
     counted = 0
@@ -3080,8 +3109,11 @@ def fmt_instance_traffic(entries, lang="zh"):
         else:
             lines.append(bot_i18n.t(lang, "traffic.no_data", reason=(
                 entry.get("error") or bot_i18n.t(lang, "traffic.unknown_reason"))))
-        if entry.get("guard") is not None:
-            lines.append(guard_status_label(entry["guard"]))
+        if entry.get("guard") is not None or entry.get("guard_auto"):
+            _auto = entry.get("guard_auto") or {}
+            lines.append(guard_status_label(
+                entry.get("guard"), lang, _auto.get("state"),
+                _auto.get("error")))
         if entry.get("installed"):
             # A freshly auto-installed vnstat only counts from the moment its service started. 刚自动装的 vnstat：数据从服务启动那一刻开始统计。
             lines.append(bot_i18n.t(lang, "traffic.vnstat_fresh"))
@@ -3124,13 +3156,16 @@ async def _fetch_instance_traffic(context, instances=None):
         public_ip = inst.get("public-ip")
         entry = {
             "name": inst.get("display-name"),
+            "instance_id": inst.get("id"),
+            "guard_auto": _watchdog_auto_status(
+                inst.get("id"), public_ip),
             "public_ip": public_ip,
             "city": await run_sync(fetch_city_for_ip, public_ip),
             "rx_gb": None,
             "tx_gb": None,
             "error": None,
         }
-        host = _guard_host_for_instance(public_ip)
+        host = _guard_host_for_instance(public_ip, inst.get("id"))
         if host is None:
             entry["error"] = ("未配置 SSH 密钥" if not bot_config.GUARD_SSH_KEY
                               else "无公网 IP")
@@ -3259,7 +3294,7 @@ async def watchdog_callback(update, context):
             reply_markup=back_to_oracle_keyboard())
         return
     entry = entries[idx]
-    host = _guard_host_for_instance(entry.get("public_ip"))
+    host = _guard_host_for_instance(entry.get("public_ip"), entry.get("instance_id"))
     if host is None:
         await query.answer("这台没有公网 IP 或未配置 SSH 密钥。",
                            show_alert=True)
@@ -3273,6 +3308,10 @@ async def watchdog_callback(update, context):
                 disable_watchdog, host, run_remote_command)
             done_text = ("已经是关闭状态。" if result.get("action") == "already_off"
                          else "已关闭（cron 已摘，熔断/限速已解除）。")
+            _record_watchdog_status(
+                "disabled", entry.get("instance_id"),
+                entry.get("public_ip"), name,
+                action=result.get("action"))
         else:
             await menu_tracker.safe_edit(query, f"正在给 {name} 安装看门狗…")
             result = await run_sync(
@@ -3289,6 +3328,10 @@ async def watchdog_callback(update, context):
                 done_text = "已安装并开启。"
             if not result.get("test_ok"):
                 done_text += "（测试推送没发出去，请检查 Bark 配置。）"
+            _record_watchdog_status(
+                "enabled", entry.get("instance_id"),
+                entry.get("public_ip"), name,
+                action=result.get("action"))
     except WatchdogError as exc:
         await menu_tracker.safe_edit(query, 
             f"❌ {name} 看门狗操作失败：{exc}",
@@ -6913,19 +6956,12 @@ def fmt_traffic_guard(cfg, used_gb=None, used_note=None):
     return "\n".join(lines)
 
 
-def _guard_host_for_instance(public_ip):
+def _guard_host_for_instance(public_ip, instance_id=None):
     """流量守护的 SSH 主机记录（实例公网 IP + 专用密钥）。
 
     未配置 MBOT_GUARD_SSH_KEY 或无公网 IP 时返回 None。
     """
-    if not public_ip or not bot_config.GUARD_SSH_KEY:
-        return None
-    return {
-        "host": public_ip,
-        "port": bot_config.GUARD_SSH_PORT,
-        "username": bot_config.GUARD_SSH_USER,
-        "key_path": bot_config.GUARD_SSH_KEY,
-    }
+    return host_for_ip(public_ip, instance_id)
 
 
 async def _run_guard_command_on_instances(command, instances):
@@ -6941,7 +6977,7 @@ async def _run_guard_command_on_instances(command, instances):
         if inst.get("lifecycle-state") != "RUNNING":
             continue
         name = inst.get("display-name") or "?"
-        host = _guard_host_for_instance(inst.get("public-ip"))
+        host = _guard_host_for_instance(inst.get("public-ip"), inst.get("id"))
         if host is None:
             failed.append((name, "无公网 IP 或未配置 SSH 密钥"))
             continue
@@ -6992,7 +7028,7 @@ async def _fetch_guard_monthly_gb(context, instances=None):
     for inst in instances or []:
         if inst.get("lifecycle-state") != "RUNNING":
             continue
-        host = _guard_host_for_instance(inst.get("public-ip"))
+        host = _guard_host_for_instance(inst.get("public-ip"), inst.get("id"))
         if host is None:
             fail_count += 1
             continue
@@ -11080,7 +11116,7 @@ async def _cf_extract_run(update, context, idx_text):
         return
     public_ip = host_inst.get("public-ip")
     name = host_inst.get("display-name") or public_ip or "?"
-    host = _guard_host_for_instance(public_ip)
+    host = _guard_host_for_instance(public_ip, host_inst.get("id"))
     if host is None:
         await _reply(update, context,
                      "❌ 这台服务器没有配置守护 SSH 密钥，机器人连不上它。\n"
@@ -11267,6 +11303,113 @@ async def check_instances_job(context):
         await run_sync(run_cost_guard_check)
     except Exception as exc:  # noqa: BLE001
         logger.warning("成本熔断检查异常：%s", exc)
+    # Watchdog patrol: hourly SSH check that cron/timer/scripts were
+    # not deleted or tampered with; auto-reinstall + alert on issues.
+    # 看门狗巡检：每小时核查定时任务与脚本完整性，异常报警并重装。
+    try:
+        await _watchdog_patrol_step(context)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("看门狗巡检异常：%s", exc)
+
+
+# 看门狗巡检间隔：check_instances_job 每 10 分钟跑，巡检每小时一次。
+WATCHDOG_PATROL_INTERVAL_SECONDS = 3600
+# 自动重装失败后巡检冷却：6 小时内不重复装、不重复报警。
+WATCHDOG_PATROL_FAIL_COOLDOWN_SECONDS = 6 * 3600
+
+
+async def _watchdog_patrol_step(context):
+    """面板侧看门狗巡检（防定时任务被挖矿/病毒清除或修改）。
+
+    每小时经 SSH 核查全部账号/订阅区域运行中实例的看门狗与安全守护
+    cron/timer 是否存在、脚本哈希是否与基线一致；缺失/异常 TG+Bark
+    报警并自动一键重装（用户主动关闭的跳过，受保护实例跳过，主机
+    密钥变更阻断报警、绝不自动放行）。SSH 连不上的只记日志（机器
+    可能刚建/重启中），不误报篡改。
+    """
+    import time as _time
+    now = _time.time()
+    last = context.bot_data.get("watchdog_patrol_at") or 0
+    if now - last < WATCHDOG_PATROL_INTERVAL_SECONDS:
+        return
+    context.bot_data["watchdog_patrol_at"] = now
+    if not bot_config.GUARD_SSH_KEY:
+        logger.warning("看门狗巡检跳过：守护密钥未配置")
+        return
+    regions_by_profile = await run_sync(get_profile_regions)
+    for profile in bot_config.PROFILES:
+        cfg = bot_config.get_profile_config(profile)
+        region_names = [r.get("region-name")
+                        for r in regions_by_profile.get(profile) or []
+                        if r.get("region-name")] or [cfg["region"]]
+        for region in region_names:
+            try:
+                cli = bot_config.get_oci_client(profile=profile,
+                                                region=region)
+                instances = await run_sync(
+                    list_instances, cli, cfg["compartment_id"])
+                instances = await run_sync(attach_public_ips, cli,
+                                           instances)
+            except Exception as exc:  # noqa: BLE001 - 单区失败不影响其他
+                logger.warning("看门狗巡检查实例失败（%s/%s）：%s",
+                               profile, region, exc)
+                continue
+            for inst in instances or []:
+                if inst.get("lifecycle-state") != "RUNNING":
+                    continue
+                public_ip = inst.get("public-ip")
+                name = inst.get("display-name") or "?"
+                if not public_ip or is_protected_dd_target(public_ip):
+                    continue
+                host = _guard_host_for_instance(public_ip, inst.get("id"))
+                if host is None:
+                    continue
+                try:
+                    _code, out, _err = await run_sync(
+                        run_remote_command, host, probe_command())
+                except Exception as exc:  # noqa: BLE001 - 连不上不误报
+                    if "主机密钥已变更" in str(exc):
+                        await run_sync(
+                            notify_dual, bot_config.TELEGRAM_BOT_TOKEN,
+                            load_bark_config().get("chat_id"),
+                            "⚠️ 主机密钥已变更，已阻断",
+                            f"实例 {name}（{public_ip}，{region}）巡检时"
+                            f"主机密钥与已记录不一致，已拒绝连接：{exc}",
+                            group="watchdog-patrol")
+                    else:
+                        logger.info("看门狗巡检连不上 %s（%s）：%s",
+                                    name, public_ip, exc)
+                    continue
+                status = parse_probe_output(out)
+                issues = _watchdog_issues(status)
+                if not issues:
+                    _record_watchdog_status(
+                        "enabled", inst.get("id"), public_ip, name,
+                        region)
+                    continue
+                record = _watchdog_auto_status(inst.get("id"), public_ip)
+                if record and record.get("state") == "installing":
+                    continue
+                if record and record.get("state") == "failed":
+                    try:
+                        from datetime import datetime as _dt
+                        updated = _dt.fromisoformat(
+                            record.get("updated_at") or "")
+                        age = now - updated.timestamp()
+                    except (ValueError, TypeError):
+                        age = WATCHDOG_PATROL_FAIL_COOLDOWN_SECONDS
+                    if age < WATCHDOG_PATROL_FAIL_COOLDOWN_SECONDS:
+                        continue
+                await run_sync(
+                    notify_dual, bot_config.TELEGRAM_BOT_TOKEN,
+                    load_bark_config().get("chat_id"),
+                    "⚠️ 看门狗巡检异常，自动重装",
+                    f"实例 {name}（{public_ip}，{region}）："
+                    + "；".join(issues)
+                    + "。疑似定时任务被清除/修改，已自动一键重装。",
+                    group="watchdog-patrol")
+                _schedule_watchdog_auto(
+                    inst.get("id"), public_ip, name, region, force=True)
 
 
 async def _monitor_rules_step(context, instances=None, changes=None):

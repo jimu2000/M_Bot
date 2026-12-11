@@ -462,6 +462,7 @@ def fmt_instance_list(instances, profile, lang="zh"):
 
 
 def fmt_instance_detail(inst, public_ip=None, cpu_model=None, lang="zh",
+                        cpu_error=None,
                         root_password=None, os_version=None):
     """实例详情全文。inst 是 get_instance 返回的完整 JSON（已解包 data）。
 
@@ -487,14 +488,20 @@ def fmt_instance_detail(inst, public_ip=None, cpu_model=None, lang="zh",
     cfg = data.get("shape-config") or {}
     ocpus = cfg.get("ocpus", "?")
     memory = cfg.get("memory-in-gbs", "?")
+    if cpu_model:
+        cpu_text = cpu_model
+    elif cpu_error:
+        cpu_text = (f"detection failed ({cpu_error})" if lang == "en"
+                    else f"检测失败（{cpu_error}）")
+    else:
+        cpu_text = bot_i18n.t(lang, "common.unknown")
     lines = [
         f"🖥️ {html.escape(name, quote=False)}",
         f"ID：{_tail(data.get('id'))}",
         f"{bot_i18n.t(lang, 'instances.detail_state')}：{state}",
         f"{bot_i18n.t(lang, 'instances.detail_shape')}："
         f"{fmt_shape_spec(shape, ocpus, memory, lang=lang)}",
-        f"{bot_i18n.t(lang, 'instances.detail_cpu')}："
-        f"{cpu_model or bot_i18n.t(lang, 'common.unknown')}",
+        f"{bot_i18n.t(lang, 'instances.detail_cpu')}：{cpu_text}",
         f"{bot_i18n.t(lang, 'instances.detail_os_version')}："
         f"{os_version or bot_i18n.t(lang, 'common.unknown')}",
         f"{bot_i18n.t(lang, 'instances.detail_ad')}：{ad}",

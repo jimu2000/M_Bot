@@ -191,6 +191,13 @@ async def _lifespan(app):
     MBOT_ENABLE_PLAN_SCHEDULER=1 才启动；巡检调度器同理，
     环境变量 MBOT_ENABLE_INSPECT_SCHEDULER=1），测试不受影响。
     """
+    # 守护密钥：首次启动若不存在则本机独立生成（已存在绝不覆盖）。
+    try:
+        from tgbot.guard_key import ensure_guard_ssh_key
+        ensure_guard_ssh_key()
+    except Exception as exc:  # noqa: BLE001 - 生成失败不拦启动
+        logger.warning("守护密钥自检失败（看门狗将显示未配置）：%s", exc)
+
     # TFTP 救砖节点开关：web 重启时按状态文件恢复（未到期则恢复服务
     # 与 env，已到期保持关闭）。恢复失败只记日志，绝不拦面板启动。
     try:

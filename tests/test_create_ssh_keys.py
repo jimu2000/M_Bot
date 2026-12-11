@@ -87,7 +87,8 @@ class CreateSshKeysTestCase(unittest.TestCase):
         cls._hash_patcher.stop()
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        # 后台看门狗自动安装线程可能在清理时写状态文件，忽略清理竞态。
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self._data_dir_patcher = patch("web.config.DATA_DIR", self._tmp.name)
         self._data_dir_patcher.start()
         self._cred_patcher = patch(

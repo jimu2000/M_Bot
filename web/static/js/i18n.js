@@ -464,6 +464,7 @@
     "instances.unknown": { zh: "未知", en: "Unknown" },
     "instances.view_detail": { zh: "查看详情", en: "View details" },
     "instances.view_detail_link": { zh: "(查看实例详情)", en: "(View instance details)" },
+    "instances.watchdog_not_checked": { zh: "看门狗：未检测", en: "Watchdog: not checked" },
     "instances.watchdog_disable": { zh: "🛡️ 关闭看门狗", en: "🛡️ Disable Watchdog" },
     "instances.watchdog_enable": { zh: "🛡️ 开启看门狗", en: "🛡️ Enable Watchdog" },
     "instances.watchdog_failed": { zh: "看门狗操作失败：{error}", en: "Watchdog operation failed: {error}" },

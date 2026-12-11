@@ -873,15 +873,21 @@ def _verify_console_gateway_key(host, port, key):
 
 
 class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):
-    """未知主机密钥：记待确认并抛 UnknownHostKeyError（不自动入库）。
+    """未知主机密钥：默认记待确认并抛 UnknownHostKeyError（不自动入库）。
 
+    auto_trust_unknown=True 只给守护路径（看门狗/安全守护/CPU 检测，
+    用户明确要求密钥自动确认）：未知密钥自动记录指纹进 known_hosts
+    并放行（TOFU），之后连接自动比对；已记录密钥发生变化仍由
+    paramiko BadHostKeyException / 预期指纹不一致路径阻断报警，
+    绝不自动放行变更。手动网页 SSH 不传此参数，确认框保留。
     paramiko 调 missing_host_key 时传的 hostname 是 [host]:port 形式
     （非 22 端口），这里用建策略时绑定的 host/port，不用它传的值。
     """
 
-    def __init__(self, host, port):
+    def __init__(self, host, port, auto_trust_unknown=False):
         self._host = host
         self._port = port
+        self._auto_trust_unknown = auto_trust_unknown
 
     def missing_host_key(self, client, hostname, key):
         fingerprint, _md5 = host_key_fingerprint(key)
@@ -901,6 +907,11 @@ class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):
                 expected_fingerprint=expected_fp,
                 mismatch_reasons=classify_host_key_mismatch(
                     expected_fp, fingerprint))
+        if self._auto_trust_unknown:
+            _write_known_host(self._host, self._port, key)
+            logger.info("守护路径主机密钥自动确认并记录：%s:%s（%s）",
+                        self._host, self._port, fingerprint)
+            return
         _record_pending_host_key(self._host, self._port, key)
         raise UnknownHostKeyError(self._host, self._port, fingerprint,
                                  key.get_name())

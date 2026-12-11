@@ -69,6 +69,8 @@
       public_ip: inst.publicIp || inst["public-ip"] || inst.public_ip || null,
       created: inst.timeCreated || inst["time-created"] || inst.time_created || null,
       cpuModel: inst.cpuModel || inst.cpu_model || inst["cpu-model"] || null,
+      cpuModelError: inst.cpuModelError || inst.cpu_model_error || null,
+      watchdog: inst.watchdog || null,
     };
   }
 
@@ -271,14 +273,17 @@
     return s === "A1" || /^VM\.STANDARD\.A1(?:\.|$)/.test(s);
   }
 
-  function cpuModelLabel(model, shape) {
-    if (isA1Shape(shape)) {
-      return window.MBotI18n
-        ? window.MBotI18n.t("instances.cpu_a1_free")
-        : "A1配额内免费";
-    }
+  function cpuModelLabel(model, shape, error) {
     var normalized = normalizeCpuModel(model);
-    if (normalized) return normalized;
+    if (normalized) {
+      return isA1Shape(shape)
+        ? normalized + " (" + tr("instances.cpu_a1_free", "A1配额内免费") + ")"
+        : normalized;
+    }
+    if (error) {
+      return (isEn() ? "Detection failed (" : "检测失败（") + error + ")";
+    }
+    if (isA1Shape(shape)) return tr("instances.cpu_a1_free", "A1配额内免费");
     return tr("instances.not_detected", "未检测");
   }
 
@@ -447,10 +452,11 @@
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_public_ip", "公网 IP")) + '</span><span class="instance-meta-value">' + ipCell + "</span></div>" +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_root_password", "SSH连接密码")) + '</span><span class="instance-meta-value">' + pwCell + '</span></div>' +
             '<div class="instance-meta-row"><span class="instance-meta-label">Shape</span><span class="instance-meta-value mono">' + esc(fmtShape(inst.shape)) + "</span></div>" +
-            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_cpu", "CPU 型号")) + '</span><span class="instance-meta-value mono" data-cpu-model="1">' + esc(cpuModelLabel(inst.cpuModel, inst.shape)) + "</span></div>" +
+            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_cpu", "CPU 型号")) + '</span><span class="instance-meta-value mono" data-cpu-model="1">' + esc(cpuModelLabel(inst.cpuModel, inst.shape, inst.cpuModelError)) + "</span></div>" +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_os", "系统版本")) + '</span><span class="instance-meta-value mono">' + esc(inst.osVersion || tr("instances.not_detected", "未检测")) + "</span></div>" +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_spec", "规格")) + '</span><span class="instance-meta-value">' + esc(spec) + "</span></div>" +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.boot_volume", "启动盘")) + '</span><span class="instance-meta-value">' + bootVolumeCell(inst) + "</span></div>" +
+            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_watchdog", "流量看门狗")) + '</span><span class="instance-meta-value">' + esc(inst.watchdog ? (isEn() ? inst.watchdog.label_en : inst.watchdog.label_zh) : tr("instances.watchdog_not_checked", "看门狗：未检测")) + "</span></div>" +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_created", "创建时间")) + '</span><span class="instance-meta-value">' + created + "</span></div>" +
           "</div>" +
           '<button type="button" class="btn btn-primary instance-ssh" data-act="console">' + esc(tr("instances.console_btn", "⌨️ ssh串行控制台")) + "</button>" +
@@ -706,7 +712,7 @@
       var cfg = inst2["shape-config"] || {};
       document.getElementById("detail-name").textContent = inst2["display-name"] || "—";
       document.getElementById("detail-shape").textContent = fmtShape(inst2.shape) || "—";
-      document.getElementById("detail-cpu-model").textContent = cpuModelLabel(res.cpu_model, inst2.shape);
+      document.getElementById("detail-cpu-model").textContent = cpuModelLabel(res.cpu_model, inst2.shape, res.cpu_model_error);
       document.getElementById("detail-os-version").textContent = res.os_version || tr("instances.not_detected", "未检测");
       document.getElementById("detail-spec").textContent =
         (cfg.ocpus != null ? cfg.ocpus + " OCPU / " + cfg["memory-in-gbs"] + " GB" : "—");
@@ -838,8 +844,12 @@
       var res = await MBot.api(MBot.withProfile(
         "/api/instances/" + encodeURIComponent(detailTarget.id) + "/watchdog",
         currentProfile, currentRegion));
-      watchdogState = res.watchdog || null;
-      labelEl.textContent = res.label || "—";
+      watchdogState = res.watchdog || (res.can_toggle ? { enabled: false } : null);
+      var wdLabel = (isEn() ? res.label_en : res.label_zh) || res.label || "—";
+      if (res.guard_key) {
+        wdLabel += "；" + (isEn() ? res.guard_key.label_en : res.guard_key.label_zh);
+      }
+      labelEl.textContent = wdLabel;
       if (watchdogState) {
         btn.textContent = watchdogState.enabled ? tr("instances.watchdog_disable", "🛡️ 关闭看门狗") : tr("instances.watchdog_enable", "🛡️ 开启看门狗");
         btn.hidden = false;
@@ -886,12 +896,12 @@
       var res = await MBot.api(MBot.withProfile(
         "/api/instances/" + encodeURIComponent(detailTarget.id) + "/cpu-model",
         currentProfile, currentRegion), { method: "POST" });
-      cell.textContent = cpuModelLabel(res.cpu_model, detailTarget.shape);
+      cell.textContent = cpuModelLabel(res.cpu_model, detailTarget.shape, res.cpu_model_error);
       MBot.toast(res.message || tr("instances.op_done", "操作完成"),
         res.cpu_model ? "success" : "error");
       if (res.cpu_model) loadInstances(false);
     } catch (err) {
-      cell.textContent = cpuModelLabel(null, detailTarget.shape);
+      cell.textContent = cpuModelLabel(null, detailTarget.shape, null);
       MBot.toast(tr("instances.cpu_check_failed", "CPU 检测失败：" + err.message, { error: err.message }), "error");
     } finally {
       btn.disabled = false;

@@ -126,18 +126,18 @@ LEGO_SHA256_ARM64="e160829c92883a198adefc055b317b2200f5e11cd2ab8ec3e44aa9d6e12c9
 # nginx.org signing key fingerprints (all three keys in nginx_signing.key, verified with gpg 2026-11-29; abort the repo setup if none matches). nginx.org 签名密钥指纹（nginx_signing.key 里的三把，2026-11-29 已用 gpg 核对；无一匹配时中止加仓库）。
 NGINX_KEY_FINGERPRINTS="573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 8540A6F18833A80E9C1653A42FD21310B49F6B46 9E9BE90EACBCDE69FE9B204CBCDCD8A38D88A2B3"
 # Pinned release: install / upgrade / auto-upgrade only ever check out this published tag (and, when set, this exact commit); verification failure aborts. 钉死版本：安装 / 升级 / 自动升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个 commit）；校验失败中止。
-# P0-1：MBOT_PINNED_TAG 已升到 v2.43.20（本次发版）；MBOT_PINNED_COMMIT
-# 已填 v2.43.19 tag 的真实 commit 52e533d80ef8a1b0dfe48f93dc71c06573e24dd1
-# （v2.43.19 tag 已推送，`git ls-remote` 查得并填入三处）；
+# P0-1：MBOT_PINNED_TAG 已升到 v2.43.21（本次发版）；MBOT_PINNED_COMMIT
+# 已填 v2.43.20 tag 的真实 commit d3c013280548906c141e67c6f3be30323115dd7d
+# （v2.43.20 tag 已推送，`git ls-remote` 查得并填入三处）；
 # TAG 与 COMMIT 必须一起改，绝不能只改一个。
-# P0-1: MBOT_PINNED_TAG moved to v2.43.20 (this release);
-# MBOT_PINNED_COMMIT now holds the v2.43.19 tag's commit
-# 52e533d80ef8a1b0dfe48f93dc71c06573e24dd1 (filled from `git ls-remote`
-# after the v2.43.19 tag was pushed).
+# P0-1: MBOT_PINNED_TAG moved to v2.43.21 (this release);
+# MBOT_PINNED_COMMIT now holds the v2.43.20 tag's commit
+# d3c013280548906c141e67c6f3be30323115dd7d (filled from `git ls-remote`
+# after the v2.43.20 tag was pushed).
 # TAG and COMMIT must always move together, never one without the other.
 # GPG signature verification of tags is follow-up (tags are not signed yet, no GPG key infrastructure in the repo); verify_pinned_head does a best-effort `git tag -v` and warns when the tag is unsigned, but does not yet fail on it. GPG 签名校验列为后续（tag 尚未签名，仓库暂无 GPG 密钥基础设施）；verify_pinned_head 会尽力跑 `git tag -v`，tag 未签名时只告警、暂不因此失败。
-MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.20}"
-MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-52e533d80ef8a1b0dfe48f93dc71c06573e24dd1}"
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.21}"
+MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-d3c013280548906c141e67c6f3be30323115dd7d}"
 # pip itself is pinned too, hash-anchored in requirements-pip.lock
 # (requirements.lock has no pip entry: pip-compile --allow-unsafe
 # only emits setuptools). pip 自身也钉死，哈希钉在
@@ -657,6 +657,44 @@ ensure_web_secret() {
     info "$(L "已生成 MBOT_WEB_SECRET 并写入 $ENV_FILE（600 权限）；重启面板后已登录会话不再失效（首次切换会失效一次）。" "Generated MBOT_WEB_SECRET and wrote it to $ENV_FILE (mode 600); logins will survive panel restarts from now on (the first switch logs everyone out once).")"
 }
 
+# ---------- 守护 SSH 密钥（每套安装本机独立生成） ----------
+# 仓库不含任何私钥：首次安装/升级时若 MBOT_GUARD_SSH_KEY 未配置，
+# 在本机生成一把独有的 ed25519 密钥对（私钥 600、目录 700、公钥
+# 644）并写入 env；已配置/已存在绝不覆盖。看门狗靠它 SSH 进实例，
+# 公钥由建机流程自动加进新实例 authorized_keys。
+ensure_guard_ssh_key() {
+    local key_path=""
+    if [ -f "$ENV_FILE" ]; then
+        key_path="$(grep -m1 '^MBOT_GUARD_SSH_KEY=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)"
+    fi
+    if [ -z "$key_path" ]; then
+        key_path="$INSTALL_DIR/.ssh/mbot_guard"
+        if [ -f "$ENV_FILE" ]; then
+            printf '%s\n' "MBOT_GUARD_SSH_KEY=$key_path" >> "$ENV_FILE" \
+                && chmod 600 "$ENV_FILE" 2>/dev/null || true
+        fi
+    fi
+    if [ -f "$key_path" ]; then
+        chmod 700 "$(dirname "$key_path")" 2>/dev/null || true
+        chmod 600 "$key_path" 2>/dev/null || true
+        [ -f "$key_path.pub" ] && chmod 644 "$key_path.pub" 2>/dev/null || true
+        info "$(L "守护密钥已配置（本机独立生成，复用现有，不覆盖）。" "Guard key already configured (generated locally for this install; reusing, never overwritten).")"
+        return 0
+    fi
+    if ! command -v ssh-keygen >/dev/null 2>&1; then
+        warn "$(L "系统里没有 ssh-keygen，守护密钥未生成；看门狗将显示未配置。" "ssh-keygen not found; guard key not generated, watchdog will show unconfigured.")"
+        return 0
+    fi
+    mkdir -p "$(dirname "$key_path")" && chmod 700 "$(dirname "$key_path")"
+    if ssh-keygen -t ed25519 -N "" -C "mbot-guard" -f "$key_path" >/dev/null 2>&1; then
+        chmod 600 "$key_path"
+        chmod 644 "$key_path.pub" 2>/dev/null || true
+        ok "$(L "守护密钥已在本机独立生成（私钥 600，目录 700；仓库不含私钥）。" "Guard key generated locally for this install (private key 600, directory 700; the repo contains no private key).")"
+    else
+        warn "$(L "守护密钥生成失败；看门狗将显示未配置。" "Guard key generation failed; watchdog will show unconfigured.")"
+    fi
+}
+
 # ---------- 环境文件 ----------
 write_env_file() {
     [ -f "$ENV_FILE" ] && { info "$(L "环境文件已存在，不覆盖。" "Env file already exists; not overwriting.")"; return 0; }
@@ -698,6 +736,7 @@ $compartment_line
 MBOT_OCI_CLI=$VENV_DIR/bin/oci
 MBOT_TGBOT_DATA_DIR=$INSTALL_DIR/tgbot/data
 MBOT_WEB_DATA_DIR=$INSTALL_DIR/web/data
+MBOT_GUARD_SSH_KEY=$INSTALL_DIR/.ssh/mbot_guard
 EOF
     chmod 600 "$ENV_FILE"
     if [ "${GENERATED_PASSWORD:-0}" = "1" ]; then
@@ -2409,6 +2448,7 @@ cmd_install() {
     # v2.43.3: env 文件已存在时 write_env_file 不覆盖，缺 MBOT_WEB_SECRET
     # 时在这里补上（只生成一次、以后复用）。
     ensure_web_secret
+    ensure_guard_ssh_key
     write_config_txt
     write_systemd_units
     if [ "$FRESH_INSTALL" = "1" ]; then

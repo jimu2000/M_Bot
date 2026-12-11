@@ -183,35 +183,98 @@ def prune_cpu_models(keep_ids):
     return len(stale)
 
 
-def host_for_ip(public_ip):
-    """CPU 检测的 SSH 主机记录（实例公网 IP + 守护专用密钥）。
+def host_for_ip(public_ip, instance_id=None):
+    """守护 SSH 主机记录（实例公网 IP + 守护专用密钥）。
 
-    未配置 MBOT_GUARD_SSH_KEY 或无公网 IP 时返回 None。与
-    handlers_extra._guard_host_for_instance 同款，放这里避免
-    handlers.py / web 路由反向 import handlers_extra。
+    未配置 MBOT_GUARD_SSH_KEY 或无公网 IP 时返回 None。端口按
+    “凭据记录端口 → 默认端口 → 22”试探（_connect_host 负责后两步）：
+    舰队老机器记录 14422、新机器默认 16789，都能连，不写死全局端口
+    （.129 只听 14422 曾因此 CPU/OS 检测全失败）。
     """
     if not public_ip or not bot_config.GUARD_SSH_KEY:
         return None
+    port = bot_config.GUARD_SSH_PORT
+    if instance_id:
+        try:
+            from tgbot.instance_credentials import get_ssh_port
+            port = get_ssh_port(instance_id) or port
+        except Exception:  # noqa: BLE001 - 读不到记录走默认端口试探
+            pass
     return {
         "host": public_ip,
-        "port": bot_config.GUARD_SSH_PORT,
+        "port": port,
         "username": bot_config.GUARD_SSH_USER,
         "key_path": bot_config.GUARD_SSH_KEY,
+        # 守护路径主机密钥自动确认（TOFU 自动记录，变更仍阻断）：
+        # 看门狗不得卡在手动确认上。手动网页 SSH 不带此标记。
+        "auto_trust_unknown_host_key": True,
     }
+
+
+def cpu_error_labels(error):
+    """CPU 检测失败原因双语 label；error 为原始原因串。"""
+    if not error:
+        return None, None
+    return (f"CPU 型号：检测失败（{error}）",
+            f"CPU model: detection failed ({error})")
+
+
+def fetch_cpu_model_result(host, run_command, timeout=CPU_FETCH_TIMEOUT):
+    """SSH 取 CPU 型号，返回 (model, error)；失败 error 为真实原因。
+
+    未知主机密钥由守护路径自动确认记录（host_for_ip 带标记）；
+    密钥变更被 run_command 阻断，原因原样带回，绝不自动放行。
+    """
+    if not host:
+        return None, "未配置守护 SSH 密钥或无公网 IP"
+    try:
+        code, out, err = run_command(host, CPU_MODEL_COMMAND,
+                                     timeout=timeout)
+    except Exception as exc:  # noqa: BLE001 - 连接/超时/密钥变更
+        return None, str(exc)[:300] or exc.__class__.__name__
+    if code != 0:
+        detail = (err or out or "").strip().splitlines()
+        return None, (f"检测命令失败（exit {code}"
+                      + (f"：{detail[0][:120]}" if detail else "") + "）")
+    model = parse_cpu_model(out)
+    if not model:
+        return None, "检测命令无输出，解析不出 CPU 型号"
+    return model, None
 
 
 def fetch_cpu_model(host, run_command, timeout=CPU_FETCH_TIMEOUT):
     """SSH 上去取一台实例的 CPU 型号；失败返回 None（不抛异常）。"""
-    if not host:
+    return fetch_cpu_model_result(host, run_command, timeout=timeout)[0]
+
+
+def cached_cpu_error(instance_id):
+    """取缓存的 CPU 检测失败原因；无返回 None。"""
+    if not instance_id:
         return None
-    try:
-        code, out, _err = run_command(host, CPU_MODEL_COMMAND,
-                                      timeout=timeout)
-    except Exception:  # noqa: BLE001 - 连接/超时都按检测失败处理
-        return None
-    if code != 0:
-        return None
-    return parse_cpu_model(out)
+    entry = load_cpu_models().get(instance_id) or {}
+    return entry.get("error") or None
+
+
+def save_cpu_error(instance_id, error):
+    """把 CPU 检测失败原因写入缓存（不覆盖已有型号）。"""
+    if not instance_id or not error:
+        return
+    with _CACHE_LOCK:
+        try:
+            with open(CPU_MODELS_FILE, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        entry = data.get(instance_id) or {}
+        if entry.get("model"):
+            return
+        entry["error"] = str(error)[:300]
+        entry["checked_at"] = datetime.now(timezone.utc).isoformat()
+        data[instance_id] = entry
+        atomic_write_json(CPU_MODELS_FILE, data)
+        _invalidate_cpu_mem_cache()
 
 
 def get_cpu_model(instance_id, host, run_command, force=False,
@@ -225,8 +288,11 @@ def get_cpu_model(instance_id, host, run_command, force=False,
         cached = cached_cpu_model(instance_id)
         if cached:
             return cached
-    model = fetch_cpu_model(host, run_command, timeout=timeout)
+    model, error = fetch_cpu_model_result(host, run_command,
+                                          timeout=timeout)
     if model:
         save_cpu_model(instance_id, model)
         return model
+    if error:
+        save_cpu_error(instance_id, error)
     return cached_cpu_model(instance_id) if force else None

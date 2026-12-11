@@ -702,7 +702,21 @@ def reset_rate_limit():
 
 # ==================== 主检查逻辑 ====================
 
+def _run_selfheal():
+    """防篡改自检：任一触发（cron/timer）运行时先恢复另一条触发与
+    被改脚本。失败只记日志，不阻断流量检查本身。"""
+    path = "/usr/local/bin/mbot_guard_selfheal.sh"
+    if not os.path.isfile(path):
+        return
+    try:
+        subprocess.run(["/bin/bash", path], capture_output=True,
+                       text=True, timeout=120)
+    except Exception as exc:  # noqa: BLE001 - 自检失败不阻断检查
+        log_msg(f"防篡改自检失败（已跳过）：{exc}")
+
+
 def check_traffic():
+    _run_selfheal()
     # 启动时先明确要求 iptables（L5）：缺失时写清告警并记日志，见
     # warn_if_no_iptables；v4 链不可用时不触发 trip（trip 里也会拒绝，
     # 但这里先拦，避免每 10 分钟重复记“已超限”却无动作；v6 链失败不拦，

@@ -449,6 +449,12 @@ def main():
     # 统一 JSON 配置：启动时再加载一次（停机期间改的配置能生效），
     # 并从 JSON 重生成 OCI INI。幂等；import 时已引导过一次。
     mbot_config.bootstrap()
+    # 守护密钥：首次启动若不存在则本机独立生成（已存在绝不覆盖）。
+    try:
+        from tgbot.guard_key import ensure_guard_ssh_key
+        ensure_guard_ssh_key()
+    except Exception as exc:  # noqa: BLE001 - 生成失败不拦启动
+        logger.warning("守护密钥自检失败（看门狗将显示未配置）：%s", exc)
     # L4 遗留（v2.29.2）：Bot 启动时同样校验一次生效的 OCI 代理；
     # 非法代理记 error 并拒绝使用，不阻塞启动。
     check_startup_oci_proxy()

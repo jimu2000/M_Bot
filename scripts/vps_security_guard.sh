@@ -382,9 +382,9 @@ is_known_good_line() {
     # 写的是 /usr/bin/python3 /usr/local/bin/oracle_traffic_guard.py
     # check；以前模板只认裸 python3，该行判 NOT-GOOD，基线后重加会
     # 永久“待确认”且永不自动采纳）。
-    printf '%s' "$line" | grep -qE '^[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+(root[[:space:]]+)?((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_guard\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || {
+    printf '%s' "$line" | grep -qE '^[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+(root[[:space:]]+)?((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_guard\.py|vps_security_guard\.sh|mbot_guard_selfheal\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || {
         # 裸命令（systemd ExecStart 去掉前缀后）：我们的脚本/工具
-        printf '%s' "$line" | grep -qE '^((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_guard\.py|vps_security_guard\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || return 1
+        printf '%s' "$line" | grep -qE '^((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_guard\.py|vps_security_guard\.sh|mbot_guard_selfheal\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || return 1
     }
     local _clean
     # L-6（v2.29.2）：先把 2>> 折成 2> 再剥离——以前直接剥 ">>"
@@ -743,6 +743,12 @@ case "${1:-}" in
         sync_ssh_port
         ;;
     *)
+        # 防篡改自检：恢复被删的 cron/timer 与被改脚本（疑似篡改报警）。
+        if [ -f /usr/local/bin/mbot_guard_selfheal.sh ]; then
+            /bin/bash /usr/local/bin/mbot_guard_selfheal.sh \
+                >> /var/log/vps_security_guard.log 2>&1 \
+                || log "防篡改自检失败（已跳过，继续常规检查）"
+        fi
         sync_ssh_port || log "SSH 端口同步失败（已跳过，继续常规检查）"
         check_cpu
         check_mining
