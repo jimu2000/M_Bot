@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""成本熔断（金额止损）：消费超阈值时报警 / 优雅停机止损。
+"""成本熔断（金额止损）：消费超阈值时报警并按顺序止损。
 
 设计（用户确认，三条硬限制都做成可选项）：
   1. OCI 成本数据延迟（Usage API 滞后几小时）→ 检查频率可选项
@@ -13,9 +13,14 @@
      主力机 IP 永远受保护，不受名单编辑影响）。
 
 安全规则：
-  - 总开关默认关，开启须确认；触发动作默认“报警 + 停付费实例”，
+  - 总开关默认关，开启须确认；触发动作默认“报警 + 自动止损”，
     可改只报警。报警走 TG + Bark 双通道。
-  - 停机一律优雅关机（STOP），绝不终止、绝不删机。
+  - 止损顺序默认先降配、仍超额则删除最新合格机器，目标按创建
+    时间从新到旧；也可改先降配后停机、直接停机或只降配。
+    成本熔断总开关默认关、开启须确认并明确警告默认顺序会删机；
+    删除只删到按规格回到免费额度内为止，绝不多删。保护机器是
+    最后底线：非保护手段用尽且金额仍超，可选“保护机最后降配”
+    （默认开）只降配保护 A1，永不删除/停机保护机器。
   - 判定不了是否付费的实例（规格配置缺失、创建时间缺失导致
     免费额度归属不明、公网 IP 查不到导致保护名单无法核对）只
     报警、不自动停，宁可漏停不可误停免费主力机。
@@ -46,7 +51,13 @@ from tgbot.billing import (
     fetch_mtd_cost,
     list_subscribed_regions,
 )
-from oci.instance import list_instances, stop_instance
+from oci.a1_audit import execute_downscale_plan
+from oci.instance import (
+    list_instances,
+    resize_instance,
+    stop_instance,
+    terminate_instance,
+)
 from oci.network import (
     attach_public_ips,
     delete_public_ip,
@@ -77,8 +88,8 @@ COST_GUARD_DEFAULT_INTERVAL_HOURS = 1
 COST_GUARD_ACTIONS = ("alert_only", "alert_stop")
 COST_GUARD_ACTION_LABELS = {
     "alert_only": {"zh": "只报警", "en": "Alert only"},
-    "alert_stop": {"zh": "报警 + 自动停机",
-                   "en": "Alert + auto-stop"},
+    "alert_stop": {"zh": "报警 + 自动止损",
+                   "en": "Alert + auto-remediate"},
 }
 # Stop scopes: paid / over-free-quota only (default) / include free
 # instances (capacity-risk acknowledgement required).
@@ -90,14 +101,56 @@ COST_GUARD_SCOPE_LABELS = {
     "include_free": {"zh": "含免费实例（含 A1）",
                      "en": "Include free instances (incl. A1)"},
 }
+# Remediation order: downscale first, then delete if still over
+# quota (user-chosen default); downscale then stop; stop directly;
+# or downscale only. Targets are always newest first.
+# 止损顺序：先降配、仍超额则删除（用户定，默认）/ 先降配后停机
+# （只停不删）/ 直接停机 / 只降配不停止；目标一律最新优先。
+COST_GUARD_STOP_ORDERS = (
+    "downscale_delete", "downscale_stop", "stop_direct",
+    "downscale_only")
+COST_GUARD_STOP_ORDER_LABELS = {
+    "downscale_delete": {
+        "zh": "先降配，仍超额则删除最新机器（会删机）",
+        "en": "Downscale first; if still over quota, delete newest "
+              "(deletes instances)"},
+    "downscale_stop": {"zh": "先降配，后停机（只停不删）",
+                       "en": "Downscale first, then stop (no delete)"},
+    "stop_direct": {"zh": "直接停机（最新机器优先）",
+                    "en": "Stop directly (newest first)"},
+    "downscale_only": {"zh": "只降配，不停机/不删除",
+                       "en": "Downscale only (no stop/delete)"},
+}
+# A1 downscale floor for the cost guard: never below 1 OCPU / 6 GB
+# (and never raise either dimension). 成本熔断降配下限：最低
+# 1 核 / 6GB，且任一维度绝不升配。
+COST_GUARD_A1_MIN_OCPU = 1
+COST_GUARD_A1_MIN_MEMORY_GB = 6
+# Deletion is step two of the default order, but the cost guard
+# itself defaults off and enabling it requires an explicit warning.
+# 删除是默认顺序的第二步，但成本熔断总开关默认关，开启须明确
+# 警告会删机；也可改成只停不删的顺序。
+COST_GUARD_DELETE_WARNING = (
+    "⚠️ 默认止损顺序会删机：先降配，仍超免费额度/仍会扣费时，"
+    "终止合格范围内最新建立的机器，从新到旧删到回免费额度内为止。"
+    "终止实例不可逆，实例及其引导卷会被永久删除，数据找不回来。"
+    "保护机器永不删除/停机；非保护手段用尽后，默认还会最后降配"
+    "保护机器（可关）。不想删机请改止损顺序为“先降配，后停机"
+    "（只停不删）”。")
 # Threshold presets cycled in the bot menu (SGD); the web panel takes
 # any positive number. 机器人菜单里循环切换的阈值预设（SGD）；
 # 网页端可填任意正数。
 COST_GUARD_THRESHOLD_PRESETS = (0.5, 1.0, 2.0, 5.0, 10.0)
-# Cooldown (hours) per account after a trigger: the same over-threshold
-# month must not alert / stop again and again. 每账号触发后冷却
-# （小时）：同一超阈值月份不反复报警/停机。
-COST_GUARD_COOLDOWN_HOURS = 24
+# Continuous guard: later checks re-list instances and keep
+# remediating while cost remains over threshold / increases. This
+# short guard only suppresses duplicate jitter in the same check
+# cycle; it must never block next-day continuation.
+# 持续熔断：后续检查重新列实例，金额仍超/又增加就继续止损；
+# 这个短防抖只防同一检查周期重复动作，绝不挡第二天继续删。
+COST_GUARD_RETRIGGER_GUARD_MINUTES = 10
+# Cost increase epsilon (SGD) for retrigger decisions.
+# 金额“又增加”的判定容差（SGD）。
+COST_GUARD_COST_INCREASE_EPSILON = 0.0001
 # Trigger records kept in the config file (newest last).
 # 配置文件里保留的触发记录条数（最新在最后）。
 COST_GUARD_MAX_RECORDS = 50
@@ -108,10 +161,11 @@ COST_GUARD_PROTECTED_IPS_ENV = "MBOT_PROTECTED_DD_IPS"
 # Capacity warning shown when enabling / widening the scope.
 # 开启 / 放宽停机范围时展示的容量风险警告。
 COST_GUARD_CAPACITY_WARNING = (
-    "⚠️ 停机有丢容量风险：A1 免费实例关机后容量可能被 Oracle 回收，"
-    "之后再开机可能要重新抢机。成本熔断的停机是优雅关机（STOP），"
-    "绝不终止/删除实例，但停机期间业务会中断。保护名单内的机器"
-    "永不自动停；请先把主力机加进保护名单再开启。")
+    "⚠️ 降配、停机与删除都有风险：运行中 A1 降配会重启；A1 关机后"
+    "容量可能被 Oracle 回收，之后再开机可能要重新抢机。默认顺序"
+    "先降配、仍超额则删除最新合格机器（终止不可逆）；不想删机"
+    "请改只停不删顺序。保护机器永不删除/停机，但非保护手段用尽"
+    "后默认会最后降配保护机器（可关）；请先确认保护名单再开启。")
 # =====================================================
 
 
@@ -125,12 +179,14 @@ def _profiles(profiles=None):
 
 
 def default_cost_guard(profiles=None):
-    """成本熔断默认配置：关、每小时、报警+停付费、只停机不删。"""
+    """成本熔断默认配置：关、每小时、先降配仍超额则删最新。"""
     return {
         "enabled": False,
         "check_interval_hours": COST_GUARD_DEFAULT_INTERVAL_HOURS,
         "action": "alert_stop",
         "scope": "paid_only",
+        "stop_order": "downscale_delete",
+        "protected_last_downscale": True,
         "release_unbound_ips": False,
         "delete_excess_volumes": False,
         "thresholds": {name: COST_GUARD_DEFAULT_THRESHOLD
@@ -185,6 +241,18 @@ def normalize_cost_guard(raw, profiles=None):
     cfg["scope"] = (raw.get("scope")
                     if raw.get("scope") in COST_GUARD_SCOPES
                     else "paid_only")
+    # 旧版已开启的配置没有新字段：不能升级后静默变成删机/降主力机，
+    # 保持旧行为（先降配后停机、保护机不降），用户确认后再切换。
+    # 新配置/已关闭配置才用用户定的新默认值，开启时须确认警告。
+    legacy_enabled = bool(raw.get("enabled")) \
+        and "stop_order" not in raw
+    cfg["stop_order"] = (
+        raw.get("stop_order")
+        if raw.get("stop_order") in COST_GUARD_STOP_ORDERS
+        else "downscale_stop" if legacy_enabled
+        else "downscale_delete")
+    cfg["protected_last_downscale"] = bool(
+        raw.get("protected_last_downscale", not legacy_enabled))
     cfg["release_unbound_ips"] = bool(raw.get("release_unbound_ips"))
     cfg["delete_excess_volumes"] = bool(
         raw.get("delete_excess_volumes"))
@@ -237,7 +305,11 @@ def update_cost_guard(fields, path=None, profiles=None):
       - 释放未绑保留 IP 变为开（或开启时已开）：须
         acknowledged_release_ips=true；
       - 删除多余启动盘变为开（或开启时已开）：须
-        acknowledged_delete_volumes=true。
+        acknowledged_delete_volumes=true；
+      - 止损顺序为先降配后删除且熔断开启/正在开启：须
+        acknowledged_delete_instances=true（明确警告会删机）；
+      - 保护机最后降配为开且熔断开启/正在开启：须
+        acknowledged_protected_downscale=true（警告会降主力机）。
     阈值按账号合并（只改传了的账号），须为正数。
     """
     profiles = _profiles(profiles)
@@ -245,6 +317,7 @@ def update_cost_guard(fields, path=None, profiles=None):
     merged = dict(current)
     merged["thresholds"] = dict(current["thresholds"])
     for key in ("enabled", "check_interval_hours", "action", "scope",
+                "stop_order", "protected_last_downscale",
                 "release_unbound_ips", "delete_excess_volumes",
                 "protected", "chat_id"):
         if key in fields and fields[key] is not None:
@@ -272,6 +345,11 @@ def update_cost_guard(fields, path=None, profiles=None):
     if fields.get("scope") is not None \
             and fields["scope"] not in COST_GUARD_SCOPES:
         raise ValueError("停机范围只能是只停付费 / 含免费实例")
+    if fields.get("stop_order") is not None \
+            and fields["stop_order"] not in COST_GUARD_STOP_ORDERS:
+        raise ValueError(
+            "止损顺序只能是先降配后删除 / 先降配后停机 / "
+            "直接停机 / 只降配不停止")
     new = normalize_cost_guard(merged, profiles)
     turning_on = new["enabled"] and not current["enabled"]
     if turning_on and not fields.get("acknowledged_enable"):
@@ -294,6 +372,20 @@ def update_cost_guard(fields, path=None, profiles=None):
         raise ValueError(
             "删除多余启动盘是不可逆删除，须单独确认"
             "（acknowledged_delete_volumes）")
+    if new["enabled"] and new["protected_last_downscale"] \
+            and (turning_on
+                 or not current["protected_last_downscale"]) \
+            and not fields.get("acknowledged_protected_downscale"):
+        raise ValueError(
+            "保护机最后降配会降配主力机，开启/切换须单独确认"
+            "（acknowledged_protected_downscale）")
+    if new["enabled"] and new["stop_order"] == "downscale_delete" \
+            and (turning_on
+                 or current["stop_order"] != "downscale_delete") \
+            and not fields.get("acknowledged_delete_instances"):
+        raise ValueError(
+            "默认止损顺序会删除最新合格机器，开启/切换须单独确认"
+            "（acknowledged_delete_instances）")
     # 保留运行状态（记录/上次检查/冷却），不被设置更新冲掉。
     for key in ("last_checked_at", "last_triggered_by_profile",
                 "records"):
@@ -417,9 +509,19 @@ def classify_instances(instances):
     return out
 
 
+def _newest_first(records):
+    """按创建时间倒序；缺创建时间排最后（不冒充最新）。"""
+    return sorted(
+        records or [],
+        key=lambda r: (bool(r.get("time-created")),
+                       r.get("time-created") or ""),
+        reverse=True)
+
+
 def select_stop_targets(classified, cfg):
-    """从判定结果里选停机目标，返回 (targets, skipped_protected,
-    uncertain)。保护名单永远优先；uncertain 永不停。"""
+    """从判定结果里选止损目标，返回 (targets, skipped_protected,
+    uncertain)。保护名单永远优先；uncertain 永不降/停/删；
+    targets 按创建时间从新到旧。"""
     targets, skipped, uncertain = [], [], []
     for rec in classified or []:
         if rec.get("classification") == "uncertain":
@@ -434,7 +536,177 @@ def select_stop_targets(classified, cfg):
             skipped.append(rec)
         else:
             targets.append(rec)
-    return targets, skipped, uncertain
+    return (_newest_first(targets), _newest_first(skipped),
+            _newest_first(uncertain))
+
+
+def _shape_spec(rec):
+    cfg = rec.get("shape-config") or {}
+    return cfg.get("ocpus"), cfg.get("memory-in-gbs")
+
+
+def _a1_totals(classified):
+    """运行中 A1 的已知规格总量（保护/免费/付费都算）。"""
+    total_ocpu = 0
+    total_mem = 0
+    for rec in classified or []:
+        if rec.get("shape") != "VM.Standard.A1.Flex" \
+                or rec.get("lifecycle-state") != "RUNNING":
+            continue
+        ocpus, mem = _shape_spec(rec)
+        if isinstance(ocpus, (int, float)) \
+                and isinstance(mem, (int, float)):
+            total_ocpu += ocpus
+            total_mem += mem
+    return total_ocpu, total_mem
+
+
+def plan_cost_guard_downscale(classified, targets, protected=False):
+    """算降配动作：付费 A1 最新优先，降到额度内或最低 1c6g。
+
+    默认只动 targets 里未受保护的付费 A1；protected=True 时只动
+    保护 A1（最后底线，判定不明除外）。E2 与非 Flex 跳过。按全部
+    运行中 A1 总量算超额，逐台从新到旧吸收超额，任一维度绝不
+    升配。保护机在规格已回额度内但金额仍超的最后底线场景，只把
+    最新一台高于下限的保护 A1 降到 1c6g，下一轮再处理下一台。
+    返回 actions（供 execute_downscale_plan 执行，含 region 与
+    内部 _record 引用）。
+    """
+    total_ocpu, total_mem = _a1_totals(classified)
+    actions = []
+    if protected and total_ocpu <= A1_OCPU_LIMIT \
+            and total_mem <= A1_MEM_LIMIT:
+        for rec in _newest_first(targets):
+            if rec.get("shape") != "VM.Standard.A1.Flex" \
+                    or rec.get("classification") == "uncertain":
+                continue
+            from_ocpu, from_mem = _shape_spec(rec)
+            if not isinstance(from_ocpu, (int, float)) \
+                    or not isinstance(from_mem, (int, float)):
+                continue
+            to_ocpu = min(int(from_ocpu), COST_GUARD_A1_MIN_OCPU)
+            to_mem = min(int(from_mem), COST_GUARD_A1_MIN_MEMORY_GB)
+            if to_ocpu == from_ocpu and to_mem == from_mem:
+                continue
+            return [{
+                "instance_id": rec.get("id"),
+                "name": rec.get("display-name") or rec.get("name") or "?",
+                "region": rec.get("region"),
+                "from_ocpu": from_ocpu,
+                "from_memory_gb": from_mem,
+                "to_ocpu": int(to_ocpu),
+                "to_memory_gb": int(to_mem),
+                "_record": rec,
+            }]
+        return []
+    for rec in _newest_first(targets):
+        excess_ocpu = max(0, total_ocpu - A1_OCPU_LIMIT)
+        excess_mem = max(0, total_mem - A1_MEM_LIMIT)
+        if excess_ocpu <= 0 and excess_mem <= 0:
+            break
+        if rec.get("shape") != "VM.Standard.A1.Flex" \
+                or (rec.get("classification") == "uncertain"
+                    if protected
+                    else rec.get("classification") != "paid"):
+            continue
+        from_ocpu, from_mem = _shape_spec(rec)
+        if not isinstance(from_ocpu, (int, float)) \
+                or not isinstance(from_mem, (int, float)):
+            continue
+        to_ocpu = from_ocpu
+        to_mem = from_mem
+        if excess_ocpu > 0:
+            to_ocpu = max(COST_GUARD_A1_MIN_OCPU,
+                          int(from_ocpu - excess_ocpu))
+            to_ocpu = min(int(from_ocpu), to_ocpu)
+        if excess_mem > 0:
+            to_mem = max(COST_GUARD_A1_MIN_MEMORY_GB,
+                         int(from_mem - excess_mem))
+            to_mem = min(int(from_mem), to_mem)
+        if to_ocpu == from_ocpu and to_mem == from_mem:
+            continue
+        actions.append({
+            "instance_id": rec.get("id"),
+            "name": rec.get("display-name") or rec.get("name") or "?",
+            "region": rec.get("region"),
+            "from_ocpu": from_ocpu,
+            "from_memory_gb": from_mem,
+            "to_ocpu": int(to_ocpu),
+            "to_memory_gb": int(to_mem),
+            "_record": rec,
+        })
+        total_ocpu -= from_ocpu - to_ocpu
+        total_mem -= from_mem - to_mem
+    return actions
+
+
+def _select_final_targets(classified, cfg, initial_targets):
+    """降配后选最终停机/删除目标：最新优先，删/停到额度内为止。
+
+    - downscale_only：无最终目标；
+    - stop_direct：合格目标全部（沿用旧行为），最新优先；
+    - 先降配两档：按降配后规格重算。仍有付费目标时，只处理
+      足够回到免费额度内的最新机器（A1 按总量、E2 按台数；
+      非免费规格每台都付费，全部处理）；降配已回额度内则不再
+      停/删。原本无付费、仅因含免费范围入选时，沿用旧行为处理
+      免费目标。
+    """
+    order = cfg.get("stop_order") or "downscale_delete"
+    if order == "downscale_only":
+        return []
+    if order == "stop_direct":
+        return _newest_first(initial_targets)
+    initially_paid = any(
+        r.get("classification") == "paid"
+        for r in initial_targets or [])
+    reclassified = classify_instances(classified)
+    # 降配成功后规格已写回 _record；用同一批记录重判，但保留
+    # ip_unknown 的保守降级（保护名单核对不了只报警）。
+    by_id = {r.get("id"): r for r in classified or []}
+    for rec in reclassified:
+        original = by_id.get(rec.get("id")) or {}
+        if original.get("ip_unknown") \
+                and rec.get("classification") in ("paid", "free"):
+            rec["classification"] = "uncertain"
+            rec["reason"] = "公网 IP 查不到，保护名单核对不了"
+        # 把重判结果同步回原记录，通知/记录用最新 reason。
+        if original:
+            original["classification"] = rec["classification"]
+            original["reason"] = rec["reason"]
+    remaining, _skipped, _uncertain = select_stop_targets(
+        reclassified, dict(cfg, scope="paid_only"))
+    # select 返回的是重判副本；映射回原记录（规格/区域一致）。
+    remaining = [by_id.get(r.get("id"), r) for r in remaining]
+    if not remaining:
+        if not initially_paid and cfg.get("scope") == "include_free":
+            return _newest_first(initial_targets)
+        return []
+    total_ocpu, total_mem = _a1_totals(classified)
+    e2_running = sum(
+        1 for r in classified or []
+        if r.get("shape") == "VM.Standard.E2.1.Micro"
+        and r.get("lifecycle-state") == "RUNNING")
+    final = []
+    for rec in _newest_first(remaining):
+        shape = rec.get("shape")
+        if shape == "VM.Standard.A1.Flex":
+            if total_ocpu <= A1_OCPU_LIMIT \
+                    and total_mem <= A1_MEM_LIMIT:
+                continue
+            ocpus, mem = _shape_spec(rec)
+            final.append(rec)
+            if isinstance(ocpus, (int, float)):
+                total_ocpu -= ocpus
+            if isinstance(mem, (int, float)):
+                total_mem -= mem
+        elif shape == "VM.Standard.E2.1.Micro":
+            if e2_running <= E2_COUNT_LIMIT:
+                continue
+            final.append(rec)
+            e2_running -= 1
+        else:
+            final.append(rec)
+    return final
 
 
 def _parse_time(value):
@@ -461,24 +733,90 @@ def cost_guard_due(cfg, now=None):
         hours=cfg.get("check_interval_hours") or 1)
 
 
-def _in_cooldown(cfg, profile, now):
+def _protected_downscale_candidates(classified, cfg):
+    """保护 A1 候选（最新优先）；判定不明时返回空，绝不降保护机。"""
+    if any(r.get("classification") == "uncertain"
+           and r.get("lifecycle-state") == "RUNNING"
+           for r in classified or []):
+        return []
+    return _newest_first([
+        r for r in classified or []
+        if r.get("lifecycle-state") == "RUNNING"
+        and r.get("shape") == "VM.Standard.A1.Flex"
+        and r.get("classification") != "uncertain"
+        and is_protected_instance(r, cfg)])
+
+
+def _trigger_decision(cfg, profile, now, cost, classified, targets,
+                      force=False):
+    """持续熔断的本轮触发判定，返回 (should_trigger, info)。
+
+    每轮都已重新列实例并按最新优先选目标。规则：
+      - 手动 force 或本月首次超阈值：触发；
+      - 金额比上轮又增加，或出现上一轮没有的新合格机器：触发
+        （第二天继续删新机器，绝不被旧 24 小时冷却挡住）；
+      - 金额仍超且还有可推进的止损动作（可降配，或最终步可
+        停/删）：触发，继续处理剩余最新机器；
+      - 只剩保护/免费/判定不明，或只报警/只降配已无可推进动作，
+        且金额未增加、无新机器：不重复触发；
+      - 同一检查周期 10 分钟内的重复调用，若金额未增加且无新
+        机器，防抖跳过；金额增加或新机器出现仍可触发。
+    """
     entry = (cfg.get("last_triggered_by_profile") or {}).get(profile)
-    if not isinstance(entry, dict):
-        return False
-    if entry.get("month") != now.strftime("%Y-%m"):
-        return False
-    last = _parse_time(entry.get("at"))
-    return last is not None and now - last < timedelta(
-        hours=COST_GUARD_COOLDOWN_HOURS)
+    if force or not isinstance(entry, dict) \
+            or entry.get("month") != now.strftime("%Y-%m"):
+        return True, {"cost_increased": True, "new_targets": True,
+                      "reason": "first_or_forced"}
+    try:
+        last_cost = float(entry.get("cost"))
+    except (TypeError, ValueError):
+        last_cost = None
+    cost_increased = last_cost is None or float(cost) > (
+        last_cost + COST_GUARD_COST_INCREASE_EPSILON)
+    last_target_ids = set(entry.get("target_ids") or [])
+    target_ids = {r.get("id") for r in targets or [] if r.get("id")}
+    last_at = _parse_time(entry.get("at"))
+    new_targets = bool(target_ids - last_target_ids) or any(
+        (_parse_time(r.get("time-created")) or now) > last_at
+        for r in targets or [] if last_at is not None)
+    order = cfg.get("stop_order") or "downscale_delete"
+    can_progress = False
+    if cfg.get("action") == "alert_stop" and targets:
+        if order in ("downscale_delete", "downscale_stop",
+                     "stop_direct"):
+            can_progress = True
+        elif order == "downscale_only":
+            can_progress = bool(plan_cost_guard_downscale(
+                classified, targets))
+    if cfg.get("action") == "alert_stop" \
+            and cfg.get("protected_last_downscale", True):
+        candidates = _protected_downscale_candidates(classified, cfg)
+        if plan_cost_guard_downscale(
+                classified, candidates, protected=True):
+            can_progress = True
+    info = {"cost_increased": cost_increased,
+            "new_targets": new_targets,
+            "can_progress": can_progress}
+    if last_at is not None and now - last_at < timedelta(
+            minutes=COST_GUARD_RETRIGGER_GUARD_MINUTES) \
+            and not cost_increased and not new_targets:
+        return False, dict(info, reason="same_cycle_guard")
+    if cost_increased or new_targets or can_progress:
+        return True, dict(info, reason="continuous")
+    return False, dict(info, reason="no_new_cost_or_target")
 
 
 def _instance_summary(rec):
+    ocpus, mem = _shape_spec(rec)
     return {
         "name": rec.get("display-name") or rec.get("name") or "?",
         "shape": rec.get("shape"),
         "region": rec.get("region"),
         "classification": rec.get("classification"),
         "reason": rec.get("reason"),
+        "time_created": rec.get("time-created"),
+        "ocpus": ocpus,
+        "memory_gb": mem,
         "id_tail": (rec.get("id") or "")[-4:],
     }
 
@@ -489,7 +827,7 @@ def fmt_cost_guard_record(record, lang="zh"):
     lines = []
     if en:
         lines.append(
-            f"Account {record.get('label')}: month-to-date cost "
+            f"Round {record.get('round') or 1}, account {record.get('label')}: month-to-date cost "
             f"{record.get('cost'):.2f} {record.get('currency')} "
             f"exceeds the threshold "
             f"{record.get('threshold'):.2f} {record.get('currency')}.")
@@ -498,34 +836,87 @@ def fmt_cost_guard_record(record, lang="zh"):
                      "already incurred.")
     else:
         lines.append(
-            f"账号 {record.get('label')}：本月消费 "
+            f"第 {record.get('round') or 1} 轮，账号 {record.get('label')}：本月消费 "
             f"{record.get('cost'):.2f} {record.get('currency')}，"
             f"已超过阈值 {record.get('threshold'):.2f} "
             f"{record.get('currency')}。")
         lines.append("注：OCI 成本数据滞后几小时，本次止损只能止住"
                      "后面的费用，已产生的费用收不回来。")
+    order = record.get("stop_order") or "downscale_delete"
+    order_label = COST_GUARD_STOP_ORDER_LABELS.get(
+        order, {}).get("en" if en else "zh", order)
+    lines.append(f"Remediation order: {order_label}; newest first."
+                 if en else f"止损顺序：{order_label}；最新机器优先。")
+    downscaled = record.get("downscaled") or []
     stopped = record.get("stopped") or []
+    terminated = record.get("terminated") or []
     if record.get("action") == "alert_only":
-        lines.append("Action: alert only, nothing was stopped."
-                     if en else "动作：只报警，未停任何实例。")
-    elif stopped:
-        lines.append("Gracefully stopped (never terminated/deleted):"
-                     if en else "已优雅停机（绝不终止/删机）：")
-        for item in stopped:
-            lines.append(f"• {item.get('name')} ({item.get('shape')}, "
-                         f"{item.get('region')}) — {item.get('reason')}")
+        lines.append("Action: alert only; nothing was downscaled, "
+                     "stopped, or deleted." if en else
+                     "动作：只报警，未降配/停机/删除任何实例。")
     else:
-        lines.append("No paid / over-quota running instance to stop."
-                     if en else "没有可停的付费/超额运行中实例。")
+        if downscaled:
+            lines.append("Downscaled (instances restart):" if en
+                         else "已降配（实例会重启）：")
+            for item in downscaled:
+                lines.append(
+                    f"• {item.get('name')} ({item.get('region')}): "
+                    f"{item.get('from_ocpu')} OCPU/"
+                    f"{item.get('from_memory_gb')}GB → "
+                    f"{item.get('to_ocpu')} OCPU/"
+                    f"{item.get('to_memory_gb')}GB")
+        if stopped:
+            lines.append("Gracefully stopped:" if en
+                         else "已优雅停机：")
+            for item in stopped:
+                lines.append(
+                    f"• {item.get('name')} ({item.get('shape')}, "
+                    f"{item.get('region')}) — {item.get('reason')}")
+        protected_downscaled = record.get("protected_downscaled") or []
+        if protected_downscaled:
+            lines.append(
+                "🚨 Last line: protected instance downscaled "
+                "(never stopped/deleted; instance restarts):" if en else
+                "🚨 最后底线：已降配保护机器（永不停机/删除；实例会重启）：")
+            for item in protected_downscaled:
+                lines.append(
+                    f"• {item.get('name')} ({item.get('region')}): "
+                    f"{item.get('from_ocpu')} OCPU/"
+                    f"{item.get('from_memory_gb')}GB → "
+                    f"{item.get('to_ocpu')} OCPU/"
+                    f"{item.get('to_memory_gb')}GB")
+        if record.get("bottom_line_reached"):
+            lines.append(
+                "Bottom line reached: protected instances are at the "
+                "minimum or cannot be downscaled; alert only from "
+                "here, protected instances will never be deleted."
+                if en else
+                "已到底线：保护机器已降到最低或无法降配；后续只报警，"
+                "绝不删除保护机器。")
+        if terminated:
+            lines.append("Deleted (terminated, irreversible):" if en
+                         else "已删除（终止实例，不可逆）：")
+            for item in terminated:
+                lines.append(
+                    f"• {item.get('name')} ({item.get('shape')}, "
+                    f"{item.get('region')}) — {item.get('reason')}")
+        if not downscaled and not stopped and not terminated \
+                and not (record.get("protected_downscaled") or []):
+            lines.append(
+                "No eligible paid / over-quota instance needed action, "
+                "or downscaling already returned to the free quota."
+                if en else
+                "没有需要处理的合格付费/超额实例，或降配后已回免费额度内。")
     for item in record.get("skipped_protected") or []:
         lines.append(
-            (f"• Protected, not stopped: {item.get('name')}"
-             if en else f"• 保护名单，未停：{item.get('name')}"))
+            (f"• Protected, untouched: {item.get('name')}"
+             if en else
+             f"• 保护名单，未降配/停机/删除：{item.get('name')}"))
     for item in record.get("uncertain") or []:
         lines.append(
             (f"• Unclear if paid, alert only: {item.get('name')} "
              f"({item.get('reason')})" if en else
-             f"• 判定不了是否付费，只报警未停：{item.get('name')}"
+             f"• 判定不明，只报警未降/停/删：{item.get('name')}"
              f"（{item.get('reason')}）"))
     for item in record.get("released_ips") or []:
         lines.append(
@@ -543,9 +934,8 @@ def fmt_cost_guard_record(record, lang="zh"):
     for err in record.get("errors") or []:
         lines.append(f"• ⚠️ {err}")
     lines.append(
-        "Stopped instances keep SSH reachable after a manual start; "
-        "records are on the monthly-cost page." if en else
-        "停机实例手动开机后 SSH 仍可连；触发记录在本月消费页可查。")
+        "Records are on the monthly-cost page." if en else
+        "触发记录在本月消费页可查。")
     return "\n".join(lines)
 
 
@@ -561,7 +951,11 @@ def _default_deps():
         "list_regions": list_subscribed_regions,
         "list_instances": list_instances,
         "attach_ips": attach_public_ips,
+        "resize": resize_instance,
         "stop": stop_instance,
+        "terminate": terminate_instance,
+        "downscale_max_attempts": None,
+        "downscale_retry_delay_seconds": None,
         "list_unbound_ips": list_unbound_reserved_ips,
         "delete_ip": delete_public_ip,
         "list_orphan_volumes": list_orphan_boot_volumes,
@@ -617,6 +1011,174 @@ def _gather_instances(deps, profile, tenancy_id, errors):
                 item["ip_unknown"] = True
         gathered.extend(items)
     return regions, region_clients, gathered
+
+
+def _notify_step(notify_step, title, body, record):
+    if notify_step is None:
+        return
+    try:
+        notify_step(title, body)
+    except Exception as exc:  # noqa: BLE001 - 通知失败不回滚止损
+        logger.warning("成本熔断步骤通知失败：%s", exc)
+        record["errors"].append(f"步骤通知失败：{exc}")
+
+
+def _execute_downscale(deps, region_clients, classified, targets,
+                       record, notify_step, protected=False):
+    """执行降配步：最新 A1 优先，复用批量降配重试执行器。"""
+    actions = plan_cost_guard_downscale(
+        classified, targets, protected=protected)
+    for action in actions:
+        rec = action.pop("_record")
+        cli = region_clients.get(action.get("region"))
+
+        def _resize(instance_id, ocpus, memory_gb, _cli=cli):
+            return deps["resize"](_cli, instance_id, ocpus, memory_gb)
+
+        kwargs = {}
+        if deps.get("downscale_max_attempts") is not None:
+            kwargs["max_attempts"] = deps["downscale_max_attempts"]
+        if deps.get("downscale_retry_delay_seconds") is not None:
+            kwargs["retry_delay_seconds"] = deps[
+                "downscale_retry_delay_seconds"]
+            kwargs["sleep_fn"] = lambda _seconds: None
+        try:
+            result = execute_downscale_plan(
+                {"actions": [action]}, _resize, **kwargs)
+        except Exception as exc:  # noqa: BLE001 - 单台失败继续止损
+            record["errors"].append(
+                f"降配 {action.get('name')} 失败：{exc}")
+            continue
+        if result.get("success_count"):
+            rec["shape-config"] = {
+                "ocpus": action["to_ocpu"],
+                "memory-in-gbs": action["to_memory_gb"],
+            }
+            item = {
+                **_instance_summary(rec),
+                "from_ocpu": action["from_ocpu"],
+                "from_memory_gb": action["from_memory_gb"],
+                "to_ocpu": action["to_ocpu"],
+                "to_memory_gb": action["to_memory_gb"],
+                "restart": True,
+            }
+            record["protected_downscaled" if protected
+                   else "downscaled"].append(item)
+            _notify_step(
+                notify_step,
+                "🚨 成本熔断最后底线：已降配保护机器" if protected
+                else "🛑 成本熔断：已降配",
+                f"第 {record.get('round') or 1} 轮，账号 {record.get('label')} 本月消费 "
+                f"{record.get('cost'):.2f} {record.get('currency')} "
+                f"超阈值 {record.get('threshold'):.2f}。\n"
+                + (f"非保护手段已用尽，最后降配保护机器 {item['name']}："
+                   if protected else
+                   f"已降配最新合格机器 {item['name']}：")
+                + f"{item['from_ocpu']} 核/{item['from_memory_gb']}GB → "
+                f"{item['to_ocpu']} 核/{item['to_memory_gb']}GB，"
+                "实例会重启。保护机器永不停机/删除。", record)
+        else:
+            failed = (result.get("failed") or [{}])[0]
+            record["errors"].append(
+                f"降配 {action.get('name')} 失败："
+                f"{failed.get('error') or result.get('status')}")
+
+
+def _execute_final(deps, cfg, region_clients, classified,
+                   initial_targets, record, notify_step):
+    """执行最终步：默认顺序删最新；只停顺序停机；直接停机停机。"""
+    order = cfg.get("stop_order") or "downscale_delete"
+    final_targets = _select_final_targets(
+        classified, cfg, initial_targets)
+    for rec in final_targets:
+        cli = region_clients.get(rec.get("region"))
+        name = rec.get("display-name") or rec.get("name") or "?"
+        if order == "downscale_delete":
+            try:
+                deps["terminate"](cli, rec.get("id"))
+            except Exception as exc:  # noqa: BLE001
+                record["errors"].append(f"删除 {name} 失败：{exc}")
+                continue
+            item = _instance_summary(rec)
+            rec["lifecycle-state"] = "TERMINATED"
+            record["terminated"].append(item)
+            _notify_step(
+                notify_step, "🛑 成本熔断：已删除最新机器",
+                f"第 {record.get('round') or 1} 轮，账号 {record.get('label')} 本月消费 "
+                f"{record.get('cost'):.2f} {record.get('currency')} "
+                f"超阈值 {record.get('threshold'):.2f}；降配后仍超额，"
+                f"已终止最新合格机器 {name}"
+                f"（{rec.get('shape')}，{rec.get('region')}）。"
+                "终止不可逆。", record)
+        else:
+            try:
+                deps["stop"](cli, rec.get("id"))
+            except Exception as exc:  # noqa: BLE001
+                record["errors"].append(f"停机 {name} 失败：{exc}")
+                continue
+            item = _instance_summary(rec)
+            rec["lifecycle-state"] = "STOPPED"
+            record["stopped"].append(item)
+            _notify_step(
+                notify_step, "🛑 成本熔断：已停机",
+                f"第 {record.get('round') or 1} 轮，账号 {record.get('label')} 本月消费 "
+                f"{record.get('cost'):.2f} {record.get('currency')} "
+                f"超阈值 {record.get('threshold'):.2f}；"
+                f"已优雅停机最新合格机器 {name}"
+                f"（{rec.get('shape')}，{rec.get('region')}）。",
+                record)
+
+
+def _execute_protected_last(deps, cfg, region_clients, classified,
+                            record, notify_step):
+    """最后底线：非保护手段用尽后只降配保护 A1，永不删/停。"""
+    record.setdefault("protected_downscaled", [])
+    record.setdefault("bottom_line_reached", False)
+    if cfg.get("action") != "alert_stop" \
+            or not cfg.get("protected_last_downscale", True):
+        return
+    if any(r.get("classification") == "uncertain"
+           and r.get("lifecycle-state") == "RUNNING"
+           for r in classified or []):
+        record["bottom_line_blocked_uncertain"] = True
+        return
+    reclassified = classify_instances(classified)
+    remaining, _skipped, _uncertain = select_stop_targets(
+        reclassified, dict(cfg, scope="paid_only"))
+    order = cfg.get("stop_order") or "downscale_delete"
+    if remaining:
+        # 只降配顺序下，非保护机器已无可降动作才算手段用尽；
+        # 其他顺序只要还剩非保护付费机器，就先处理它们，绝不
+        # 提前降主力机。删除/停机失败留下的机器也属于未用尽。
+        if order != "downscale_only" or plan_cost_guard_downscale(
+                classified, remaining):
+            return
+    total_ocpu, total_mem = _a1_totals(classified)
+    nonprotected_acted = bool(
+        record.get("downscaled") or record.get("stopped")
+        or record.get("terminated"))
+    if nonprotected_acted and total_ocpu <= A1_OCPU_LIMIT \
+            and total_mem <= A1_MEM_LIMIT:
+        # 非保护降配/删除已把规格带回免费额度内：本轮停在这里，
+        # 不因历史金额仍超阈值立刻降主力机。后续检查金额仍超/
+        # 又增加且无新非保护机器时，再走最后底线。
+        return
+    candidates = _protected_downscale_candidates(classified, cfg)
+    actions = plan_cost_guard_downscale(
+        classified, candidates, protected=True)
+    if not actions:
+        record["bottom_line_reached"] = True
+        return
+    _execute_downscale(
+        deps, region_clients, classified, candidates, record,
+        notify_step, protected=True)
+    total_ocpu, total_mem = _a1_totals(classified)
+    remaining_candidates = _protected_downscale_candidates(
+        classified, cfg)
+    if (total_ocpu > A1_OCPU_LIMIT or total_mem > A1_MEM_LIMIT) \
+            and not plan_cost_guard_downscale(
+                classified, remaining_candidates, protected=True):
+        record["bottom_line_reached"] = True
 
 
 def _apply_depth(deps, cfg, region_clients, tenancy_id, record):
@@ -675,10 +1237,11 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
     """跑一轮成本熔断检查，返回结果字典。
 
     未开启或未到频率（且非 force）时直接返回 skipped。force=True
-    为手动立即检查（绕过频率与冷却，但总开关关时仍不跑）。
-    每账号：查本月消费，超该账号阈值才触发——判定实例、按动作/
-    范围/深度执行、记记录、双通道报警。单账号失败记 errors，
-    不影响其他账号。deps/notify 可注入（测试用）。
+    为手动立即检查（绕过频率与同周期防抖，但总开关关时仍不跑）。
+    持续熔断：每账号每轮重新查消费并重新列当前实例、按创建时间
+    倒序识别最新合格机器；金额仍超/又增加或出现新机器时再跑一轮
+    止损，第二天继续处理新机器。单账号失败记 errors，不影响其他
+    账号。deps/notify 可注入（测试用）。
     """
     now = now or datetime.now(timezone.utc)
     profiles = (deps or {}).get("profiles") or _profiles()
@@ -712,25 +1275,6 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
             continue
         if cost <= threshold:
             continue
-        if not force and _in_cooldown(cfg, profile, now):
-            continue
-        record = {
-            "at": now.isoformat(),
-            "profile": profile,
-            "label": deps["label"](profile),
-            "month": now.strftime("%Y-%m"),
-            "cost": round(float(cost), 4),
-            "currency": currency or "SGD",
-            "threshold": threshold,
-            "action": cfg["action"],
-            "scope": cfg["scope"],
-            "stopped": [],
-            "skipped_protected": [],
-            "uncertain": [],
-            "released_ips": [],
-            "deleted_volumes": [],
-            "errors": [],
-        }
         gather_errors = []
         try:
             _regions, region_clients, instances = _gather_instances(
@@ -738,7 +1282,6 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
         except Exception as exc:  # noqa: BLE001
             region_clients, instances = {}, []
             gather_errors.append(f"查实例失败：{exc}")
-        record["errors"].extend(gather_errors)
         classified = classify_instances(instances)
         # 公网 IP 不明的区域：保护名单核对不了，目标降级为只报警。
         for rec in classified:
@@ -748,27 +1291,67 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
                 rec["reason"] = "公网 IP 查不到，保护名单核对不了"
         targets, skipped, uncertain = select_stop_targets(
             classified, cfg)
-        record["skipped_protected"] = [
-            _instance_summary(r) for r in skipped]
-        record["uncertain"] = [_instance_summary(r) for r in uncertain]
+        should_trigger, decision = _trigger_decision(
+            cfg, profile, now, cost, classified, targets, force=force)
+        if not should_trigger:
+            continue
+        round_no = 1 + sum(
+            1 for r in cfg.get("records") or []
+            if r.get("profile") == profile
+            and r.get("month") == now.strftime("%Y-%m"))
+        record = {
+            "at": now.isoformat(),
+            "round": round_no,
+            "profile": profile,
+            "label": deps["label"](profile),
+            "month": now.strftime("%Y-%m"),
+            "cost": round(float(cost), 4),
+            "currency": currency or "SGD",
+            "threshold": threshold,
+            "action": cfg["action"],
+            "scope": cfg["scope"],
+            "stop_order": cfg["stop_order"],
+            "trigger_decision": decision,
+            "downscaled": [],
+            "protected_downscaled": [],
+            "bottom_line_reached": False,
+            "stopped": [],
+            "terminated": [],
+            "skipped_protected": [
+                _instance_summary(r) for r in skipped],
+            "uncertain": [_instance_summary(r) for r in uncertain],
+            "released_ips": [],
+            "deleted_volumes": [],
+            "errors": list(gather_errors),
+        }
+        def notify_step(title, body):
+            if notify is not None:
+                notify(title, body)
+            else:
+                _default_notify(cfg, title, body)
+
         if cfg["action"] == "alert_stop":
-            for rec in targets:
-                cli = region_clients.get(rec.get("region"))
-                try:
-                    deps["stop"](cli, rec.get("id"))
-                except Exception as exc:  # noqa: BLE001
-                    record["errors"].append(
-                        f"停机 {rec.get('display-name')} 失败：{exc}")
-                else:
-                    record["stopped"].append(_instance_summary(rec))
+            if cfg["stop_order"] != "stop_direct":
+                _execute_downscale(
+                    deps, region_clients, classified, targets,
+                    record, notify_step)
+            if cfg["stop_order"] != "downscale_only":
+                _execute_final(
+                    deps, cfg, region_clients, classified, targets,
+                    record, notify_step)
+            _execute_protected_last(
+                deps, cfg, region_clients, classified, record,
+                notify_step)
             _apply_depth(deps, cfg, region_clients, tenancy_id, record)
         cfg.setdefault("last_triggered_by_profile", {})[profile] = {
             "month": record["month"], "at": record["at"],
-            "cost": record["cost"]}
+            "cost": record["cost"], "round": record["round"],
+            "target_ids": [r.get("id") for r in targets
+                           if r.get("id")]}
         cfg.setdefault("records", []).append(record)
         cfg["records"] = cfg["records"][-COST_GUARD_MAX_RECORDS:]
         triggered.append(record)
-        title = "🛑 成本熔断触发"
+        title = f"🛑 成本熔断触发（第 {record['round']} 轮）"
         body = fmt_cost_guard_record(record)
         try:
             if notify is not None:
@@ -804,6 +1387,10 @@ def public_cost_guard(cfg=None, profiles=None, path=None):
         "action_labels": COST_GUARD_ACTION_LABELS,
         "scope": cfg["scope"],
         "scope_labels": COST_GUARD_SCOPE_LABELS,
+        "stop_order": cfg["stop_order"],
+        "stop_order_labels": COST_GUARD_STOP_ORDER_LABELS,
+        "delete_warning": COST_GUARD_DELETE_WARNING,
+        "protected_last_downscale": cfg["protected_last_downscale"],
         "release_unbound_ips": cfg["release_unbound_ips"],
         "delete_excess_volumes": cfg["delete_excess_volumes"],
         "thresholds": cfg["thresholds"],

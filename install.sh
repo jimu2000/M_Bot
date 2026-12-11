@@ -126,18 +126,18 @@ LEGO_SHA256_ARM64="e160829c92883a198adefc055b317b2200f5e11cd2ab8ec3e44aa9d6e12c9
 # nginx.org signing key fingerprints (all three keys in nginx_signing.key, verified with gpg 2026-11-29; abort the repo setup if none matches). nginx.org 签名密钥指纹（nginx_signing.key 里的三把，2026-11-29 已用 gpg 核对；无一匹配时中止加仓库）。
 NGINX_KEY_FINGERPRINTS="573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 8540A6F18833A80E9C1653A42FD21310B49F6B46 9E9BE90EACBCDE69FE9B204CBCDCD8A38D88A2B3"
 # Pinned release: install / upgrade / auto-upgrade only ever check out this published tag (and, when set, this exact commit); verification failure aborts. 钉死版本：安装 / 升级 / 自动升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个 commit）；校验失败中止。
-# P0-1：MBOT_PINNED_TAG 已升到 v2.43.16（本次发版）；MBOT_PINNED_COMMIT
-# 已填 v2.43.15 tag 的真实 commit a34dc9f8f8612ef47d229277daf6d54826740391
-# （v2.43.15 tag 已推送，`git ls-remote` 查得并填入三处）；
+# P0-1：MBOT_PINNED_TAG 已升到 v2.43.17（本次发版）；MBOT_PINNED_COMMIT
+# 已填 v2.43.16 tag 的真实 commit 7abfc282962031f8f6c4ebfce04b95f61d5356fd
+# （v2.43.16 tag 已推送，`git ls-remote` 查得并填入三处）；
 # TAG 与 COMMIT 必须一起改，绝不能只改一个。
-# P0-1: MBOT_PINNED_TAG moved to v2.43.16 (this release);
-# MBOT_PINNED_COMMIT now holds the v2.43.15 tag's commit
-# a34dc9f8f8612ef47d229277daf6d54826740391 (filled from `git ls-remote`
-# after the v2.43.15 tag was pushed).
+# P0-1: MBOT_PINNED_TAG moved to v2.43.17 (this release);
+# MBOT_PINNED_COMMIT now holds the v2.43.16 tag's commit
+# 7abfc282962031f8f6c4ebfce04b95f61d5356fd (filled from `git ls-remote`
+# after the v2.43.16 tag was pushed).
 # TAG and COMMIT must always move together, never one without the other.
 # GPG signature verification of tags is follow-up (tags are not signed yet, no GPG key infrastructure in the repo); verify_pinned_head does a best-effort `git tag -v` and warns when the tag is unsigned, but does not yet fail on it. GPG 签名校验列为后续（tag 尚未签名，仓库暂无 GPG 密钥基础设施）；verify_pinned_head 会尽力跑 `git tag -v`，tag 未签名时只告警、暂不因此失败。
-MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.16}"
-MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-a34dc9f8f8612ef47d229277daf6d54826740391}"
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.17}"
+MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-7abfc282962031f8f6c4ebfce04b95f61d5356fd}"
 # pip itself is pinned too, hash-anchored in requirements-pip.lock
 # (requirements.lock has no pip entry: pip-compile --allow-unsafe
 # only emits setuptools). pip 自身也钉死，哈希钉在

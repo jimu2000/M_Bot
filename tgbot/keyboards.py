@@ -911,11 +911,11 @@ def gfw_input_cancel_keyboard():
 
 
 def cost_guard_keyboard(cfg, profiles, lang="zh"):
-    """成本熔断菜单键盘（菜单 52）：开关/频率/动作/范围/深度/阈值/立即检查。
+    """成本熔断菜单键盘（菜单 52）：开关/顺序/范围/深度/阈值/检查。
 
     cfg 是 tgbot.cost_guard.load_cost_guard() 的返回值；profiles 是
-    [(profile, label)]。开启、含免费范围、释放 IP、删盘都先走
-    cg:yes:<what> 二次确认（handler 出确认页），不在这里直接生效。
+    [(profile, label)]。开启、默认删机顺序、含免费范围、释放 IP、
+    删盘都先走 cg:yes:<what> 二次确认，不在这里直接生效。
     阈值按钮按账号循环预设（精确值在网页端填）。
     """
     en = lang == "en"
@@ -933,13 +933,34 @@ def cost_guard_keyboard(cfg, profiles, lang="zh"):
          InlineKeyboardButton(
             (f"Action: {cfg.get('action')} (tap to cycle)" if en else
              "动作：" + ("只报警" if cfg.get("action") == "alert_only"
-                        else "报警+自动停机") + "（点切换）"),
+                        else "报警+自动止损") + "（点切换）"),
             callback_data="cg:action")],
         [InlineKeyboardButton(
+            (("Order: " + {
+                "downscale_delete": "downscale→delete newest",
+                "downscale_stop": "downscale→stop",
+                "stop_direct": "stop directly",
+                "downscale_only": "downscale only",
+            }.get(cfg.get("stop_order"), "downscale→delete newest")
+              + " (tap to cycle)") if en else
+             "止损顺序：" + {
+                "downscale_delete": "先降配→删最新",
+                "downscale_stop": "先降配→停机",
+                "stop_direct": "直接停机",
+                "downscale_only": "只降配",
+            }.get(cfg.get("stop_order"), "先降配→删最新")
+             + "（点切换）"),
+            callback_data="cg:order")],
+        [InlineKeyboardButton(
             (f"Scope: {cfg.get('scope')} (tap to cycle)" if en else
-             "停机范围：" + ("含免费实例" if cfg.get("scope") == "include_free"
-                            else "只停付费/超额") + "（点切换）"),
+             "处理范围：" + ("含免费实例" if cfg.get("scope") == "include_free"
+                            else "只处理付费/超额") + "（点切换）"),
             callback_data="cg:scope")],
+        [InlineKeyboardButton(
+            (("Protected last downscale: " if en else "保护机最后降配：")
+             + ("✅" if cfg.get("protected_last_downscale", True)
+                else "⬜")),
+            callback_data="cg:protectedlast")],
         [InlineKeyboardButton(
             ("Release unbound IPs: " if en else "释放未绑保留 IP：")
             + ("✅" if cfg.get("release_unbound_ips") else "⬜"),

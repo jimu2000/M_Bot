@@ -1,6 +1,6 @@
 # M_Bot Oracle Cloud Open-Source Management Panel
 
-> **Current version: v2.43.16** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
+> **Current version: v2.43.17** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
 
 [简体中文](../../README.md) | English
 

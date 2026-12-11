@@ -106,6 +106,8 @@ from tgbot.cost_guard import (
     COST_GUARD_CAPACITY_WARNING,
     COST_GUARD_INTERVALS,
     COST_GUARD_SCOPE_LABELS,
+    COST_GUARD_STOP_ORDER_LABELS,
+    COST_GUARD_STOP_ORDERS,
     COST_GUARD_THRESHOLD_PRESETS,
     env_protected_ips,
     load_cost_guard,
@@ -3428,6 +3430,14 @@ def fmt_cost_guard(cfg, lang="zh"):
         cfg.get("action") or "alert_stop"][lang]))
     lines.append(t("cost_guard.scope", scope=COST_GUARD_SCOPE_LABELS[
         cfg.get("scope") or "paid_only"][lang]))
+    lines.append(t(
+        "cost_guard.stop_order",
+        order=COST_GUARD_STOP_ORDER_LABELS[
+            cfg.get("stop_order") or "downscale_delete"][lang]))
+    lines.append(t(
+        "cost_guard.protected_last",
+        state="✅" if cfg.get("protected_last_downscale", True)
+        else "⬜"))
     lines.append(t("cost_guard.depth",
                    release="✅" if cfg.get("release_unbound_ips") else "⬜",
                    delete="✅" if cfg.get("delete_excess_volumes")
@@ -3450,7 +3460,7 @@ def fmt_cost_guard(cfg, lang="zh"):
 
 @require_allowed
 async def handle_cost_guard(update, context):
-    """菜单 52：成本熔断——开关/频率/动作/范围/深度/阈值/立即检查。"""
+    """菜单 52：成本熔断——开关/顺序/范围/深度/阈值/立即检查。"""
     lang = lang_of(update, context)
     cfg = load_cost_guard()
     if update.effective_chat is not None:
@@ -3463,7 +3473,7 @@ async def handle_cost_guard(update, context):
 
 @require_allowed
 async def cost_guard_callback(update, context):
-    """回调 "cg:<动作>"：开启/含免费/释放 IP/删盘先出二次确认页。
+    """回调 "cg:<动作>"：开启/删机顺序/含免费/释放 IP/删盘先确认。
 
     确认页的 cg:yes:<what> 才真正写配置（带对应 acknowledged 标记，
     update_cost_guard 再校验一次）；其余选项直接切换保存。
@@ -3496,9 +3506,21 @@ async def cost_guard_callback(update, context):
                 update_cost_guard({
                     "enabled": True, "chat_id": chat_id,
                     "acknowledged_enable": True,
+                    "acknowledged_delete_instances": True,
+                    "acknowledged_protected_downscale": True,
                     "acknowledged_capacity_risk": True,
                     "acknowledged_release_ips": True,
                     "acknowledged_delete_volumes": True})
+            elif what == "orderdelete":
+                update_cost_guard({
+                    "stop_order": "downscale_delete",
+                    "chat_id": chat_id,
+                    "acknowledged_delete_instances": True})
+            elif what == "protectedlast":
+                update_cost_guard({
+                    "protected_last_downscale": True,
+                    "chat_id": chat_id,
+                    "acknowledged_protected_downscale": True})
             elif what == "scope":
                 update_cost_guard({
                     "scope": "include_free", "chat_id": chat_id,
@@ -3528,6 +3550,30 @@ async def cost_guard_callback(update, context):
                            if cfg.get("action") == "alert_stop"
                            else "alert_stop"),
                 "chat_id": chat_id})
+        elif action == "order":
+            current_order = cfg.get("stop_order") or "downscale_delete"
+            idx = COST_GUARD_STOP_ORDERS.index(current_order)
+            next_order = COST_GUARD_STOP_ORDERS[
+                (idx + 1) % len(COST_GUARD_STOP_ORDERS)]
+            if next_order == "downscale_delete" and cfg.get("enabled"):
+                await confirm("orderdelete", bot_i18n.t(
+                    lang, "cost_guard.confirm_delete_instances"))
+                return
+            update_cost_guard({"stop_order": next_order,
+                               "chat_id": chat_id})
+        elif action == "protectedlast":
+            if cfg.get("protected_last_downscale", True):
+                update_cost_guard({
+                    "protected_last_downscale": False,
+                    "chat_id": chat_id})
+            elif cfg.get("enabled"):
+                await confirm("protectedlast", bot_i18n.t(
+                    lang, "cost_guard.confirm_protected_downscale"))
+                return
+            else:
+                update_cost_guard({
+                    "protected_last_downscale": True,
+                    "chat_id": chat_id})
         elif action == "scope":
             if cfg.get("scope") == "include_free":
                 update_cost_guard({"scope": "paid_only",

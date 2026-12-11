@@ -33,7 +33,7 @@
 
 <div class="card" id="cost-guard-card">
   <h2 data-i18n="cost_guard.title">成本熔断（金额止损）</h2>
-  <p class="monthly-cost-meta" data-i18n="cost_guard.intro">消费超过每账号阈值时报警，并按所选范围优雅停机止损（绝不终止/删机）。OCI 成本数据滞后几小时，只能定时查；停机只停计算费，启动盘与未绑保留 IP 仍收费，可在止损深度里单独勾选处理。</p>
+  <p class="monthly-cost-meta" data-i18n="cost_guard.intro">消费超过每账号阈值时报警，并按止损顺序处理最新合格机器。默认先降配，仍超免费额度/仍会扣费则删除最新机器（会删机、不可逆）；也可改只停不删。OCI 成本数据滞后几小时，只能定时查；保护机器永不删除/停机，非保护手段用尽后默认最后降配保护机器（可关）。</p>
   <p class="monthly-cost-meta" id="cost-guard-status"></p>
   <div class="cost-guard-grid">
     <label><input type="checkbox" id="cg-enabled"> <span data-i18n="cost_guard.enabled">开启成本熔断</span></label>
@@ -46,18 +46,26 @@
     <label><span data-i18n="cost_guard.action">触发动作</span>
       <select id="cg-action">
         <option value="alert_only" data-i18n="cost_guard.action_alert">只报警（TG + Bark）</option>
-        <option value="alert_stop" data-i18n="cost_guard.action_stop">报警 + 自动停机</option>
+        <option value="alert_stop" data-i18n="cost_guard.action_stop">报警 + 自动止损</option>
       </select></label>
-    <label><span data-i18n="cost_guard.scope">停机范围</span>
+    <label><span data-i18n="cost_guard.stop_order">止损顺序（最新机器优先）</span>
+      <select id="cg-stop-order">
+        <option value="downscale_delete" data-i18n="cost_guard.order_downscale_delete">先降配，仍超额则删除最新机器（会删机）</option>
+        <option value="downscale_stop" data-i18n="cost_guard.order_downscale_stop">先降配，后停机（只停不删）</option>
+        <option value="stop_direct" data-i18n="cost_guard.order_stop_direct">直接停机（最新机器优先）</option>
+        <option value="downscale_only" data-i18n="cost_guard.order_downscale_only">只降配，不停机/不删除</option>
+      </select></label>
+    <label><span data-i18n="cost_guard.scope">处理范围</span>
       <select id="cg-scope">
         <option value="paid_only" data-i18n="cost_guard.scope_paid">只停付费/超免费额度实例</option>
         <option value="include_free" data-i18n="cost_guard.scope_free">含免费实例（含 A1，有容量风险）</option>
       </select></label>
+    <label><input type="checkbox" id="cg-protected-last-downscale"> <span data-i18n="cost_guard.protected_last_downscale">保护机最后降配（默认开：非保护手段用尽仍超额时降配主力机，只降不删不停）</span></label>
     <label><input type="checkbox" id="cg-release-ips"> <span data-i18n="cost_guard.release_ips">止损深度：释放未绑定的保留 IP（删除，须确认）</span></label>
     <label><input type="checkbox" id="cg-delete-volumes"> <span data-i18n="cost_guard.delete_volumes">止损深度：删除多余孤儿启动盘（不可逆，须确认）</span></label>
   </div>
   <div id="cg-thresholds" class="cost-guard-grid"></div>
-  <label style="display:block; margin-top:8px;"><span data-i18n="cost_guard.protected">保护名单（永不自动停，每行一个：实例 OCID / 显示名 / 公网 IP）</span>
+  <label style="display:block; margin-top:8px;"><span data-i18n="cost_guard.protected">保护名单（永不降配/停机/删除，每行一个：实例 OCID / 显示名 / 公网 IP）</span>
     <textarea id="cg-protected" rows="3" style="width:100%;"></textarea></label>
   <p class="monthly-cost-meta" id="cg-env-protected"></p>
   <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">

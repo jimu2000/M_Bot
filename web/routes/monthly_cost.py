@@ -127,26 +127,30 @@ def monthly_cost(month: str = Query(default=None),
 
 # ---------------- 成本熔断（金额止损） ----------------
 # 配置/判定/执行在 tgbot/cost_guard.py；这里只做鉴权后的读写入口。
-# 开启、含免费范围、释放 IP、删盘四类确认门控在 update_cost_guard
+# 开启、默认删机顺序、含免费范围、释放 IP、删盘确认门控在 update_cost_guard
 # 里统一校验，网页与机器人共用同一套规则。
 
 class CostGuardBody(BaseModel):
     """成本熔断设置（只改传了的字段）。
 
-    acknowledged_* 是二次确认标记：开启、停机范围含免费实例、
-    释放未绑保留 IP、删除多余启动盘分别须带对应确认才生效，
-    否则 400 且零写入。
+    acknowledged_* 是二次确认标记：开启、默认先降配后删除顺序、
+    停机范围含免费实例、释放未绑保留 IP、删除多余启动盘分别须带
+    对应确认才生效，否则 400 且零写入。
     """
 
     enabled: bool = None
     check_interval_hours: int = None
     action: str = None
     scope: str = None
+    stop_order: str = None
+    protected_last_downscale: bool = None
     release_unbound_ips: bool = None
     delete_excess_volumes: bool = None
     thresholds: dict = None
     protected: list = None
     acknowledged_enable: bool = False
+    acknowledged_delete_instances: bool = False
+    acknowledged_protected_downscale: bool = False
     acknowledged_capacity_risk: bool = False
     acknowledged_release_ips: bool = False
     acknowledged_delete_volumes: bool = False

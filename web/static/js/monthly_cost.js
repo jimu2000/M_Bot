@@ -215,6 +215,10 @@
       String(data.check_interval_hours || 1);
     document.getElementById("cg-action").value = data.action || "alert_stop";
     document.getElementById("cg-scope").value = data.scope || "paid_only";
+    document.getElementById("cg-stop-order").value =
+      data.stop_order || "downscale_delete";
+    document.getElementById("cg-protected-last-downscale").checked =
+      data.protected_last_downscale !== false;
     document.getElementById("cg-release-ips").checked =
       !!data.release_unbound_ips;
     document.getElementById("cg-delete-volumes").checked =
@@ -248,7 +252,11 @@
               cost: Number(r.cost || 0).toFixed(2),
               currency: r.currency || "SGD",
               threshold: Number(r.threshold || 0).toFixed(2),
+              order: r.stop_order || "downscale_delete",
+              downscaled: (r.downscaled || []).length +
+                (r.protected_downscaled || []).length,
               stopped: (r.stopped || []).length,
+              terminated: (r.terminated || []).length,
               skipped: (r.skipped_protected || []).length,
               uncertain: (r.uncertain || []).length
             })) + "</div>";
@@ -271,6 +279,9 @@
         document.getElementById("cg-interval").value),
       action: document.getElementById("cg-action").value,
       scope: document.getElementById("cg-scope").value,
+      stop_order: document.getElementById("cg-stop-order").value,
+      protected_last_downscale:
+        document.getElementById("cg-protected-last-downscale").checked,
       release_unbound_ips:
         document.getElementById("cg-release-ips").checked,
       delete_excess_volumes:
@@ -284,14 +295,28 @@
       payload.thresholds[el.getAttribute("data-cg-threshold")] =
         Number(el.value);
     });
-    // 二次确认：开启 / 含免费范围 / 释放 IP / 删盘分别确认，
-    // 确认标记随请求发给后端，后端再校验一次（零确认零写入）。
+    // 二次确认：开启 / 默认删机顺序 / 含免费范围 / 释放 IP / 删盘
+    // 分别确认，确认标记随请求发给后端，后端再校验（零确认零写入）。
     var turningOn = payload.enabled && !prev.enabled;
     if (turningOn) {
       if (!await MBot.confirmDialog(t("cost_guard.title"),
           MBot.escapeHtml(t("cost_guard.confirm_enable")),
           t("cost_guard.save"), true)) { return; }
       payload.acknowledged_enable = true;
+    }
+    if (payload.enabled && payload.stop_order === "downscale_delete" &&
+        (turningOn || prev.stop_order !== "downscale_delete")) {
+      if (!await MBot.confirmDialog(t("cost_guard.title"),
+          MBot.escapeHtml(t("cost_guard.confirm_delete_instances")),
+          t("cost_guard.save"), true)) { return; }
+      payload.acknowledged_delete_instances = true;
+    }
+    if (payload.enabled && payload.protected_last_downscale &&
+        (turningOn || !prev.protected_last_downscale)) {
+      if (!await MBot.confirmDialog(t("cost_guard.title"),
+          MBot.escapeHtml(t("cost_guard.confirm_protected_downscale")),
+          t("cost_guard.save"), true)) { return; }
+      payload.acknowledged_protected_downscale = true;
     }
     if (payload.scope === "include_free" &&
         (prev.scope !== "include_free" || turningOn)) {
