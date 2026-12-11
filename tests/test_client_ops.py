@@ -253,9 +253,9 @@ class TestVerifyPinnedHead(unittest.TestCase):
         # 默认钉死 v2.43.15（与 install.sh / scripts/deploy.sh 同值，
         # P0-1 挪锚）；COMMIT 已填 v2.43.15 tag 的真实 commit（v2.43.14 tag
         # 已推送，`git ls-remote` 查得填入）；环境变量 MBOT_PINNED_TAG 未设置时生效。
-        self.assertEqual(PINNED_TAG, "v2.43.19")
+        self.assertEqual(PINNED_TAG, "v2.43.20")
         self.assertEqual(
-            PINNED_COMMIT, "2b894683fc4986b15652fba89f3cc73903dc7f40")
+            PINNED_COMMIT, "52e533d80ef8a1b0dfe48f93dc71c06573e24dd1")
 
 
 class TestUpgradeClient(unittest.TestCase):

@@ -3,7 +3,7 @@
 
 设计（用户确认，三条硬限制都做成可选项）：
   1. OCI 成本数据延迟（Usage API 滞后几小时）→ 检查频率可选项
-     （每小时 / 每 6 小时 / 每天，默认每小时），只能定时查；
+     （每小时 / 每 2 小时 / 每 6 小时 / 每天，默认每小时），只能定时查；
   2. 停机只停计算费，启动盘 / 未绑保留 IP 照样收费 → 止损深度
      可选项（默认只停机；释放未绑保留 IP、删除多余启动盘各自
      单独勾选 + 二次确认，默认关）；
@@ -90,7 +90,7 @@ COST_GUARD_DEFAULT_THRESHOLD = BUDGET_SGD
 # Check interval options (hours): cost data lags by hours, so checks
 # are periodic only. 检查频率可选项（小时）：成本数据滞后几小时，
 # 只能定时查。
-COST_GUARD_INTERVALS = (1, 6, 24)
+COST_GUARD_INTERVALS = (1, 2, 6, 24)
 COST_GUARD_DEFAULT_INTERVAL_HOURS = 1
 # Trigger actions: alert only / alert + graceful stop.
 # 触发动作：只报警 / 报警 + 自动停机。
@@ -350,7 +350,7 @@ def update_cost_guard(fields, path=None, profiles=None):
         except (TypeError, ValueError):
             interval = None
         if interval not in COST_GUARD_INTERVALS:
-            raise ValueError("检查频率只能是每小时 / 每 6 小时 / 每天")
+            raise ValueError("检查频率只能是每小时 / 每 2 小时 / 每 6 小时 / 每天")
     if fields.get("action") is not None \
             and fields["action"] not in COST_GUARD_ACTIONS:
         raise ValueError("触发动作只能是只报警 / 报警 + 自动停机")

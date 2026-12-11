@@ -855,6 +855,7 @@
     "cost_guard.enabled": { zh: "开启成本熔断", en: "Enable cost guard" },
     "cost_guard.interval": { zh: "检查频率", en: "Check interval" },
     "cost_guard.interval_1": { zh: "每小时", en: "Hourly" },
+    "cost_guard.interval_2": { zh: "每 2 小时", en: "Every 2 hours" },
     "cost_guard.interval_6": { zh: "每 6 小时", en: "Every 6 hours" },
     "cost_guard.interval_24": { zh: "每天", en: "Daily" },
     "cost_guard.action": { zh: "触发动作", en: "On trigger" },

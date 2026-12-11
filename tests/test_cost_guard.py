@@ -74,6 +74,35 @@ class ConfigGateTest(unittest.TestCase):
         self.assertEqual(cfg["thresholds"],
                          {"DEFAULT": 1.0, "ACCOUNT2": 1.0})
 
+    def test_two_hour_interval_option(self):
+        # 每 2 小时档位于每小时与每 6 小时之间；面板下拉、机器人
+        # 菜单 52 循环与后端校验共用同一档位表（7200 秒门控）。
+        self.assertEqual(cost_guard.COST_GUARD_INTERVALS, (1, 2, 6, 24))
+        cfg = update_cost_guard({"check_interval_hours": 2},
+                                self.path, PROFILES)
+        self.assertEqual(cfg["check_interval_hours"], 2)
+        self.assertEqual(
+            load_cost_guard(self.path, PROFILES)["check_interval_hours"], 2)
+        self.assertEqual(
+            cost_guard.public_cost_guard(cfg, ["DEFAULT"])["interval_options"],
+            [1, 2, 6, 24])
+        due_cfg = dict(cfg, enabled=True, last_checked_at=NOW.isoformat())
+        self.assertFalse(cost_guard.cost_guard_due(
+            due_cfg, NOW + timedelta(seconds=7199)))
+        self.assertTrue(cost_guard.cost_guard_due(
+            due_cfg, NOW + timedelta(seconds=7200)))
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "web/templates/monthly_cost.html"),
+                  encoding="utf-8") as f:
+            html = f.read()
+        self.assertLess(html.index('value="1"'), html.index('value="2"'))
+        self.assertLess(html.index('value="2"'), html.index('value="6"'))
+        with open(os.path.join(root, "web/static/js/i18n.js"),
+                  encoding="utf-8") as f:
+            i18n = f.read()
+        self.assertIn('"cost_guard.interval_2"', i18n)
+        self.assertIn("Every 2 hours", i18n)
+
     def test_enable_requires_acknowledgement(self):
         with self.assertRaises(ValueError):
             update_cost_guard({"enabled": True}, self.path, PROFILES)
@@ -168,7 +197,7 @@ class ConfigGateTest(unittest.TestCase):
             update_cost_guard({"thresholds": {"NOPE": 1}},
                               self.path, PROFILES)
         with self.assertRaises(ValueError):
-            update_cost_guard({"check_interval_hours": 2},
+            update_cost_guard({"check_interval_hours": 3},
                               self.path, PROFILES)
 
 

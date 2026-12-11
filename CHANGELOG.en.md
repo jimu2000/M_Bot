@@ -7,6 +7,14 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [2.43.20] - 2026-12-11
+
+Patch release (patch +1): the cost guard check interval gains an "every 2 hours" option. Note: z's patch originally planned as v2.43.20 moves to v2.43.21. This release pushes to GitHub main, tags v2.43.20, and deploys to .160; it also carries the post-v2.43.19 staging MBOT_PINNED_COMMIT fill (52e533d8, the v2.43.19 tag's real commit, 7 files).
+
+- **Every-2-hours interval**: billing data lags by about 1-2 hours and the previous every-6-hours setting left no middle option. Check intervals are now hourly / every 2 hours / every 6 hours / daily (default still hourly, existing config values stay compatible): the web monthly-cost cost-guard dropdown (every 2 hours between hourly and every 6 hours), bot menu 52 tap-to-cycle, backend validation, and the interval gate (2 hours = 7200 seconds) all support it, bilingual. Invalid interval values are still rejected.
+- **Version bump to v2.43.20**: VERSION, README tops (zh/en), and MBOT_PINNED_TAG in three places (install.sh / scripts/deploy.sh / tgbot/client_ops.py) all moved to v2.43.20; MBOT_PINNED_COMMIT holds the v2.43.19 tag's real commit 52e533d80ef8a1b0dfe48f93dc71c06573e24dd1 (pushed with this release).
+- **Tests and live verification**: new every-2-hours tests (option order, save/read-back, 7200-second gate boundary, panel dropdown and bilingual copy, invalid values rejected). No instance is created and no existing instance is really downscaled/stopped/deleted; after deployment the production cost-guard interval is switched to every 2 hours with the rest of the formal stop-loss config unchanged, backed up first and verified field by field on read-back, with no manual check triggered. Local serial full suite: 5,703 tests, 3 known desensitization-baseline failures, 4 skipped, and 2 environment/test-isolation errors that pass on isolated rerun; no new failures, and the changed-file desensitization scan has 0 new hits.
+
 ## [2.43.19] - 2026-12-11
 
 Patch release (patch +1): fixes the cross-region free-tier blind spot in billing alerts and the cost guard. Note: z's patch originally planned as v2.43.19 moves to v2.43.20. This release pushes to GitHub main, tags v2.43.19, and deploys to .160; it also carries the post-v2.43.18 staging MBOT_PINNED_COMMIT fill (2b894683, the v2.43.18 tag's real commit, 7 files).
