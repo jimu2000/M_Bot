@@ -501,6 +501,63 @@ class TestTftpManager(TftpTestBase):
         self.assertEqual(self.cli.sl_rules(), [])
 
 
+class TestUfwBin(TftpTestBase):
+    """UFW 可执行文件解析：面板 web 服务的 PATH 里没有 /usr/sbin，
+    只靠 shutil.which("ufw") 会找不到已装的 ufw（.160 实测：UFW 明明
+    active，节点照常开，但 69/udp 规则没加上、拉文件超时）。"""
+
+    def test_finds_usr_sbin_when_not_on_path(self):
+        """PATH 里没有 ufw 时回退到 /usr/sbin/ufw。"""
+        with patch("oci.tftp_server.shutil.which", return_value=None), \
+                patch("oci.tftp_server.os.path.isfile",
+                      side_effect=lambda p: p == "/usr/sbin/ufw"), \
+                patch("oci.tftp_server.os.access", return_value=True):
+            from oci.tftp_server import _ufw_bin
+            self.assertEqual(_ufw_bin(), "/usr/sbin/ufw")
+
+    def test_returns_none_when_nowhere(self):
+        """PATH 与 /usr/sbin、/sbin 里都没有 ufw 时返回 None。"""
+        with patch("oci.tftp_server.shutil.which", return_value=None), \
+                patch("oci.tftp_server.os.path.isfile", return_value=False):
+            from oci.tftp_server import _ufw_bin
+            self.assertIsNone(_ufw_bin())
+
+    def test_status_uses_resolved_path(self):
+        """_ufw_status_active 用解析到的路径调 ufw status。"""
+        proc = SimpleNamespace(stdout="Status: active\n", stderr="",
+                               returncode=0)
+        with patch("oci.tftp_server._ufw_bin",
+                   return_value="/usr/sbin/ufw"), \
+                patch("oci.tftp_server.subprocess.run",
+                      return_value=proc) as mock_run:
+            self.assertIs(self.manager._ufw_status_active(), True)
+            mock_run.assert_called_once()
+            self.assertEqual(mock_run.call_args[0][0],
+                             ["/usr/sbin/ufw", "status"])
+
+    def test_status_unknown_when_no_ufw(self):
+        """没有 ufw 时状态未知（不误判、也不崩）。"""
+        with patch("oci.tftp_server._ufw_bin", return_value=None):
+            self.assertIsNone(self.manager._ufw_status_active())
+
+    def test_apply_uses_resolved_path(self):
+        """_ufw_apply(True) 用解析到的路径放行 69/udp。"""
+        status_proc = SimpleNamespace(stdout="Status: active\n", stderr="",
+                                      returncode=0)
+        allow_proc = SimpleNamespace(stdout="Rule added\n", stderr="",
+                                     returncode=0)
+        with patch("oci.tftp_server._ufw_bin",
+                   return_value="/usr/sbin/ufw"), \
+                patch("oci.tftp_server.subprocess.run",
+                      side_effect=[status_proc, status_proc,
+                                   allow_proc]) as mock_run:
+            applied, note = self.manager._ufw_apply(allow=True)
+            self.assertTrue(applied)
+            self.assertIn("放行", note)
+            self.assertEqual(mock_run.call_args[0][0],
+                             ["/usr/sbin/ufw", "allow", "69/udp"])
+
+
 class TestResolveSource(unittest.TestCase):
     """来源解析四种齐全（路由层 _resolve_source）。"""
 

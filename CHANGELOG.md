@@ -13,6 +13,7 @@
 
 - **TFTP 救砖节点可开关**：新增 `oci/tftp_server.py`（本机 TFTP 服务，只供救砖文件 `netboot.xyz.efi` / `netboot.xyz-arm64.efi`，UDP 69 无认证、到期自动关）+ `web/routes/tftp.py`（开启/关闭/状态接口）+ 救机页“`TFTP 救砖节点（本机，不常驻）`”卡片（自动关分钟数 5–480、允许来源：面板本机出口 IP / 全部 / 本机 / IP 段自定义）。开启后半自动救砖与 Netboot 向导才能用本机当 TFTP 节点；机器人端新增菜单 51。新增 `tests/test_tftp_server.py` 43 项全过。注意：TFTP 的 EFI Shell 真机下载与完整半自动救砖联动仍需测试实例验证，本版只做通路验证。
 - **`/oci` 的 Azure 上传路径删除**：`/oci` 配置上传不再接受 `[azure]` 段，出现即直接拒绝（`tgbot/handlers_client.py`）；`/help` 文案里残留的“`/azure — Azure 云管理`”两行 stale 引用一并清理。TG 多云菜单（AWS/GCP/Azure/DO/SolusVM/VirtFusion）已去掉，`clouds/` 包保留。
+- **TFTP 的 UFW 规则漏放行修复**：面板 web 服务的 PATH 里没有 `/usr/sbin`，`shutil.which("ufw")` 找不到已装的 ufw，`_ufw_status_active()` 误判“状态未知”、69/udp 规则根本没加上（.160 实测：UFW 明明 active，节点照常开，但拉文件直接超时）。`_ufw_bin()` 先查 PATH 再回退 `/usr/sbin/ufw` 与 `/sbin/ufw`；新增 5 项回归测试（TFTP 测试共 48 项）。
 - **console-open 不幂等修复**：`POST /api/rescue/console-open` 建好 OCI 控制台连接后、会话又没接通（409 主机密钥 / 401 认证 / 502 连不上 / 其它异常）时，立即尽力删掉刚建的连接，不再留下孤儿连接导致重试时 OCI 拒绝再建；成功返回时绝不删。新增 6 项回归测试。
 - **A1 降配通知改双通道**：批量降配结束汇报走 Telegram + Bark 双通道（原只发 Telegram）。
 - **E2.1.Micro 补“永久免费”徽章**：配额页 E2.1.Micro（AMD）标题旁加绿色“永久免费”徽章。

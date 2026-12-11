@@ -395,6 +395,25 @@ class TFTPServer:
             sock.settimeout(0.5)
 
 
+def _ufw_bin():
+    """ufw 可执行文件路径。
+
+    面板 web 服务的 PATH 里没有 /usr/sbin（systemd Environment 只放
+    venv 与 /usr/local/bin、/usr/bin、/bin），只靠 shutil.which("ufw")
+    会找不到已安装的 ufw，导致 _ufw_status_active() 误判“状态未知”、
+    69/udp 规则根本没加上（.160 实测：UFW 明明 active，节点照常开，
+    但规则没放行、TFTP 拉文件直接超时）。先查 PATH，再回退到
+    /usr/sbin/ufw 与 /sbin/ufw；都没有才返回 None。
+    """
+    found = shutil.which("ufw")
+    if found:
+        return found
+    for cand in ("/usr/sbin/ufw", "/sbin/ufw"):
+        if os.path.isfile(cand) and os.access(cand, os.X_OK):
+            return cand
+    return None
+
+
 class TFTPManager:
     """TFTP 开关状态机：状态文件 + 服务 + 防火墙 + UFW + 自动关。
 
@@ -528,11 +547,11 @@ class TFTPManager:
 
         没有 ufw 命令 / 执行失败时返回 None（未知）。
         """
-        if shutil.which("ufw") is None:
+        if _ufw_bin() is None:
             return None
         try:
             proc = subprocess.run(
-                ["ufw", "status"], capture_output=True, text=True,
+                [_ufw_bin(), "status"], capture_output=True, text=True,
                 timeout=15)
         except (OSError, subprocess.SubprocessError):
             return None
@@ -558,8 +577,8 @@ class TFTPManager:
             return False, ("UFW 未启用，只走 OCI 安全列表"
                            if active is False else
                            "UFW 状态未知，未改 UFW 规则")
-        cmd = (["ufw", "allow", "69/udp"] if allow else
-               ["ufw", "delete", "allow", "69/udp"])
+        cmd = ([_ufw_bin(), "allow", "69/udp"] if allow else
+               [_ufw_bin(), "delete", "allow", "69/udp"])
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True,
                                   timeout=30)
