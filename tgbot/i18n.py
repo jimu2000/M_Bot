@@ -863,8 +863,8 @@ STRINGS = {
     "cost_guard.scope": {"zh": "处理范围：{scope}",
                          "en": "Remediation scope: {scope}"},
     "cost_guard.stop_order": {
-        "zh": "止损顺序：{order}（最新机器优先）",
-        "en": "Remediation order: {order} (newest first)"},
+        "zh": "止损顺序：{order}（跨区优先、组内最新优先）",
+        "en": "Remediation order: {order} (cross-region first, newest first in group)"},
     "cost_guard.protected_last": {
         "zh": "保护机最后降配：{state}（默认开；非保护手段用尽仍超额时降主力机，只降不删不停）",
         "en": "Protected last-resort downscale: {state} (default on; after non-protected options are exhausted, downscale main hosts; never stop/delete them)"},
@@ -876,13 +876,13 @@ STRINGS = {
                              "en": "Protected list: {count} entries + {env} server main-host IPs (never downscaled/stopped/deleted; edit the list on the web monthly-cost page)"},
     "cost_guard.last_checked": {"zh": "上次检查：{time}",
                                 "en": "Last checked: {time}"},
-    "cost_guard.note": {"zh": "默认先降配，仍超额则删除最新合格机器（会删机）；可改只停不删。判定不明只报警，保护机器永不删除/停机，非保护手段用尽后默认最后降配（可关）。触发记录在网页本月消费页可查。",
-                        "en": "Default: downscale first; if still over quota, delete the newest eligible instance. Switch to stop-only if unwanted. Unclear cases only alert; protected instances are never stopped/deleted; after non-protected options are exhausted they are downscaled last by default (can be turned off). Records are on the web monthly-cost page."},
-    "cost_guard.confirm_enable": {"zh": "确认开启成本熔断？消费超阈值时将按当前动作/顺序/范围/深度自动执行。默认顺序先降配，仍超额会删除最新合格机器。\n{warning}",
-                                  "en": "Enable the cost guard? When spending exceeds a threshold it acts automatically per the current action/order/scope/depth. The default order downscales first and deletes the newest eligible instance if still over quota.\n{warning}"},
+    "cost_guard.note": {"zh": "默认先降配，仍超额则删除合格机器（跨区付费优先删除、组内最新优先；Always Free 只在 home 区免费，跨区 A1/E2 实际收费）；可改只停不删。判定不明只报警，保护机器永不删除/停机，非保护手段用尽后默认最后降配（可关）。触发记录在网页本月消费页可查。",
+                        "en": "Default: downscale first; if still over quota, delete eligible instances (cross-region paid first, newest first in group; Always Free applies only in the home region, so cross-region A1/E2 are billed). Switch to stop-only if unwanted. Unclear cases only alert; protected instances are never stopped/deleted; after non-protected options are exhausted they are downscaled last by default (can be turned off). Records are on the web monthly-cost page."},
+    "cost_guard.confirm_enable": {"zh": "确认开启成本熔断？消费超阈值时将按当前动作/顺序/范围/深度自动执行。默认顺序先降配，仍超额会删除合格机器（跨区付费优先、组内最新优先）。\n{warning}",
+                                  "en": "Enable the cost guard? When spending exceeds a threshold it acts automatically per the current action/order/scope/depth. The default order downscales first and deletes eligible instances if still over quota (cross-region paid first, newest first in group).\n{warning}"},
     "cost_guard.confirm_delete_instances": {
-        "zh": "⚠️ 当前止损顺序会删机：先降配，仍超免费额度/仍会扣费时终止合格范围内最新建立的机器，从新到旧删到回免费额度内为止。终止不可逆，实例及引导卷永久删除。保护名单永不删除。确认继续？",
-        "en": "⚠️ The current remediation order deletes instances: downscale first; if still over the free quota / still billable, terminate the newest eligible instances until back within quota. Termination is irreversible and permanently deletes the instance and boot volume. Protected instances are never deleted. Continue?"},
+        "zh": "⚠️ 当前止损顺序会删机：先降配，仍超免费额度/仍会扣费时终止合格机器：跨区付费机器优先删除（组内最新优先），之后 home 区最新优先，删到回免费额度内为止。终止不可逆，实例及引导卷永久删除。保护名单永不删除。确认继续？",
+        "en": "⚠️ The current remediation order deletes instances: downscale first; if still over the free quota / still billable, terminate eligible instances: cross-region paid first (newest first in group), then home-region newest first, until back within quota. Termination is irreversible and permanently deletes the instance and boot volume. Protected instances are never deleted. Continue?"},
     "cost_guard.confirm_protected_downscale": {
         "zh": "⚠️ 开启保护机最后降配？非保护机器降配+删除都用尽、金额仍超阈值时，会降配保护机器（如主力机 4 核/24GB 降下去会影响性能并重启），向最低 1 核/6GB 降。保护机器永不删除/停机。",
         "en": "⚠️ Enable protected last-resort downscale? After non-protected downscale/delete options are exhausted and spending is still over threshold, protected main hosts will be downscaled toward 1 OCPU/6 GB (for example 4 OCPU/24 GB down, hurting performance and restarting). Protected instances are never stopped/deleted."},

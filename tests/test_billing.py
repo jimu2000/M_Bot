@@ -404,6 +404,133 @@ class TestCheckAccountBilling(unittest.TestCase):
         self.assertEqual(res["instances"][0]["region"], "ap-singapore-1")
         self.assertIn("region down", res["instances"][0]["error"])
 
+
+    def _cross_region_setup(self, by_region, home="ap-singapore-1"):
+        self._profiles.stop()
+        self._profiles = patch.object(
+            bot_config, "PROFILES",
+            {"DEFAULT": {"region": home,
+                         "compartment_id": "ocid1.tenancy.oc1..aaa"}})
+        self._profiles.start()
+        self.addCleanup(self._profiles.stop)
+        self._regions.stop()
+        self._regions = patch.object(
+            bill, "list_subscribed_regions",
+            return_value=list(by_region))
+        self._regions.start()
+        self.addCleanup(self._regions.stop)
+        self._client.stop()
+        self._client = patch.object(
+            bot_config, "get_oci_client",
+            side_effect=lambda profile=None, region=None:
+                region or home)
+        self._client.start()
+        self.addCleanup(self._client.stop)
+        return patch.object(
+            bill, "list_instances",
+            side_effect=lambda cli, tenancy: by_region[cli])
+
+    def test_cross_region_a1_e2_paid_auto_stopped_not_in_quota(self):
+        by_region = {
+            "ap-singapore-1": self._instances(
+                ("home-main", "VM.Standard.A1.Flex", "RUNNING", 4, 24),
+                ("home-e0", "VM.Standard.E2.1.Micro", "RUNNING", 1, 1),
+                ("home-e1", "VM.Standard.E2.1.Micro", "RUNNING", 1, 1),
+            ),
+            "ap-seoul-1": [
+                {"display-name": "cross-a1",
+                 "id": "ocid1.instance.oc1..crossa1",
+                 "shape": "VM.Standard.A1.Flex",
+                 "lifecycle-state": "RUNNING",
+                 "shape-config": {"ocpus": 1, "memory-in-gbs": 6}},
+                {"display-name": "cross-e2",
+                 "id": "ocid1.instance.oc1..crosse2",
+                 "shape": "VM.Standard.E2.1.Micro",
+                 "lifecycle-state": "RUNNING",
+                 "shape-config": {"ocpus": 1, "memory-in-gbs": 1}},
+            ],
+        }
+        with self._cross_region_setup(by_region), \
+                patch.object(bill, "stop_instance") as mock_stop:
+            res = bill.check_account_billing("DEFAULT")
+        self.assertEqual(
+            sorted(c[0][1] for c in mock_stop.call_args_list),
+            ["ocid1.instance.oc1..crossa1",
+             "ocid1.instance.oc1..crosse2"])
+        self.assertEqual(
+            sorted(r["name"] for r in res["paid_running"]),
+            ["cross-a1", "cross-e2"])
+        for rec in res["paid_running"]:
+            self.assertTrue(rec["cross_region"])
+            self.assertIn("非 home 区", rec["reason"])
+            self.assertIn("Always Free 不适用", rec["reason"])
+            self.assertIn("Always Free does not apply",
+                          rec["reason_en"])
+        # 配额只算 home 区：4c/24g 与 E2 2 台都不超限。
+        self.assertEqual(res["a1_ocpus"], 4)
+        self.assertEqual(res["e2_count"], 2)
+        self.assertEqual(res["free_over"], [])
+        alerts = bill.collect_billing_alerts(
+            [res], {"DEFAULT": {"mtd_cost": 0.0}})
+        self.assertTrue(any("cross-a1" in a and "ap-seoul-1" in a
+                            and "非 home 区" in a for a in alerts))
+
+    def test_cross_region_protected_and_manual_not_stopped(self):
+        by_region = {
+            "ap-singapore-1": [],
+            "ap-seoul-1": [
+                {"display-name": "cross-main",
+                 "id": "ocid1.instance.oc1..crossmain",
+                 "shape": "VM.Standard.A1.Flex",
+                 "lifecycle-state": "RUNNING",
+                 "shape-config": {"ocpus": 1, "memory-in-gbs": 6}},
+            ],
+        }
+        with self._cross_region_setup(by_region), \
+                patch.object(bill, "NEVER_STOP_NAMES",
+                             {"cross-main"}), \
+                patch.object(bill, "stop_instance") as mock_stop:
+            res = bill.check_account_billing("DEFAULT")
+        mock_stop.assert_not_called()
+        self.assertEqual(len(res["paid_running"]), 1)
+        alerts = bill.collect_billing_alerts(
+            [res], {"DEFAULT": {"mtd_cost": 0.0}})
+        self.assertTrue(any("保护名单" in a and "非 home 区" in a
+                            for a in alerts))
+        # 网页手动检查只查不动作。
+        with self._cross_region_setup(by_region), \
+                patch.object(bill, "stop_instance") as mock_stop:
+            res = bill.check_account_billing("DEFAULT",
+                                             stop_paid=False)
+        mock_stop.assert_not_called()
+        alerts = bill.collect_billing_alerts(
+            [res], {"DEFAULT": {"mtd_cost": 0.0}}, manual=True)
+        self.assertTrue(any("只查不动作" in a and "非 home 区" in a
+                            for a in alerts))
+
+    def test_missing_home_region_uncertain_alert_only(self):
+        by_region = {
+            "ap-singapore-1": self._instances(
+                ("a1", "VM.Standard.A1.Flex", "RUNNING", 1, 6),
+                ("e2", "VM.Standard.E2.1.Micro", "RUNNING", 1, 1),
+                ("paid", "VM.Standard.E5.Flex", "RUNNING", 2, 16),
+            ),
+        }
+        with self._cross_region_setup(by_region, home=""), \
+                patch.object(bill, "stop_instance") as mock_stop:
+            res = bill.check_account_billing("DEFAULT")
+        # A1/E2 判定不明绝不停；非免费规格仍自动停。
+        mock_stop.assert_called_once()
+        self.assertEqual(
+            sorted(r["name"] for r in res["uncertain"]),
+            ["a1", "e2"])
+        self.assertEqual([r["name"] for r in res["paid_running"]],
+                         ["paid"])
+        alerts = bill.collect_billing_alerts(
+            [res], {"DEFAULT": {"mtd_cost": 0.0}})
+        self.assertTrue(any("判定不明" in a and "只报警未停机" in a
+                            for a in alerts))
+
     def test_over_budget_flag(self):
         self._cost.stop()
         with patch.object(bill, "fetch_mtd_cost",

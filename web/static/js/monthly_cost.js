@@ -245,6 +245,38 @@
         ? t("cost_guard.env_protected", {n: data.env_protected_count})
         : "";
     var records = data.records || [];
+    // Record detail lines: name, region and classification reason
+    // (cross-region paid reason included), bilingual via reason_en.
+    // 记录明细行：名字、区域与判定理由（含跨区付费原因），
+    // 英文用 reason_en。
+    function recordDetails(r) {
+      var en = I18n && I18n.getLang && I18n.getLang() === "en";
+      var groups = [
+        [r.action === "alert_only" ? r.targets : [],
+         en ? "eligible target (cross-region paid first)"
+            : "合格目标（跨区付费优先）"],
+        [r.downscaled, en ? "downscaled" : "已降配"],
+        [r.protected_downscaled, en ? "protected downscaled" : "保护机已降配"],
+        [r.stopped, en ? "stopped" : "已停机"],
+        [r.terminated, en ? "deleted" : "已删除"],
+        [r.skipped_protected, en ? "protected, untouched" : "保护跳过"],
+        [r.uncertain, en ? "unclear, alert only" : "判定不明只报警"]
+      ];
+      var lines = [];
+      groups.forEach(function (group) {
+        (group[0] || []).forEach(function (item) {
+          var reason = en ? (item.reason_en || item.reason || "")
+                          : (item.reason || "");
+          lines.push(group[1] + ": " + (item.name || "?") +
+            " (" + (item.shape || "") + ", " + (item.region || "") + ")" +
+            (reason ? " — " + reason : ""));
+        });
+      });
+      return lines.map(function (line) {
+        return "<div class=\"cost-guard-record-detail\">" +
+          MBot.escapeHtml(line) + "</div>";
+      }).join("");
+    }
     document.getElementById("cg-records").innerHTML = records.length
       ? records.map(function (r) {
           return "<div class=\"cost-guard-record\">" + MBot.escapeHtml(
@@ -261,7 +293,7 @@
               terminated: (r.terminated || []).length,
               skipped: (r.skipped_protected || []).length,
               uncertain: (r.uncertain || []).length
-            })) + "</div>";
+            })) + recordDetails(r) + "</div>";
         }).join("")
       : MBot.escapeHtml(t("cost_guard.no_records"));
   }

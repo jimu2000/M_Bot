@@ -21,6 +21,11 @@
     删除只删到按规格回到免费额度内为止，绝不多删。保护机器是
     最后底线：非保护手段用尽且金额仍超，可选“保护机最后降配”
     （默认开）只降配保护 A1，永不删除/停机保护机器。
+  - Always Free 只在账号 home 区免费：非 home 区的 A1.Flex /
+    E2.1.Micro 实际收费，直接记付费且不占 home 区免费额度；
+    跨区付费机器是止损第一优先（不论创建时间新旧都排在 home
+    区机器前面，跨区组内最新优先），降配后仍收费、不会只降配
+    就结束。拿不到 home 区时 A1/E2 判定不明，只报警。
   - 判定不了是否付费的实例（规格配置缺失、创建时间缺失导致
     免费额度归属不明、公网 IP 查不到导致保护名单无法核对）只
     报警、不自动停，宁可漏停不可误停免费主力机。
@@ -48,8 +53,12 @@ from tgbot.billing import (
     FREE_SHAPES,
     NEVER_STOP_NAMES,
     NEVER_STOP_OCIDS,
+    clean_region,
+    cross_region_reason,
     fetch_mtd_cost,
     list_subscribed_regions,
+    profile_home_region,
+    unknown_home_reason,
 )
 from oci.a1_audit import execute_downscale_plan
 from oci.instance import (
@@ -111,13 +120,16 @@ COST_GUARD_STOP_ORDERS = (
     "downscale_only")
 COST_GUARD_STOP_ORDER_LABELS = {
     "downscale_delete": {
-        "zh": "先降配，仍超额则删除最新机器（会删机）",
-        "en": "Downscale first; if still over quota, delete newest "
-              "(deletes instances)"},
-    "downscale_stop": {"zh": "先降配，后停机（只停不删）",
-                       "en": "Downscale first, then stop (no delete)"},
-    "stop_direct": {"zh": "直接停机（最新机器优先）",
-                    "en": "Stop directly (newest first)"},
+        "zh": "先降配，仍超额则删除机器（跨区优先、组内最新优先，会删机）",
+        "en": "Downscale first; if still over quota, delete "
+              "(cross-region first, newest first in group; "
+              "deletes instances)"},
+    "downscale_stop": {"zh": "先降配，后停机（跨区优先，只停不删）",
+                       "en": "Downscale first, then stop "
+                             "(cross-region first, no delete)"},
+    "stop_direct": {"zh": "直接停机（跨区优先、组内最新优先）",
+                    "en": "Stop directly (cross-region first, "
+                          "newest first in group)"},
     "downscale_only": {"zh": "只降配，不停机/不删除",
                        "en": "Downscale only (no stop/delete)"},
 }
@@ -422,36 +434,87 @@ def is_protected_instance(inst, cfg):
     return False
 
 
-def classify_instances(instances):
+def _resolve_home_region(instances, home_region=None):
+    """home 区：显式参数优先，其次实例记录上已盖的 home_region。"""
+    cleaned = clean_region(home_region)
+    if cleaned:
+        return cleaned
+    for rec in instances or []:
+        if isinstance(rec, dict):
+            cleaned = clean_region(rec.get("home_region"))
+            if cleaned:
+                return cleaned
+    return None
+
+
+def _is_cross_region(rec, home_region):
+    """实例是否在非 home 区（home 区未知时不算跨区，按判定不明）。"""
+    region = clean_region((rec or {}).get("region"))
+    return bool(home_region and region and region != home_region)
+
+
+def classify_instances(instances, home_region=None):
     """给运行中实例判定 paid / free / uncertain（纯函数）。
 
     instances：跨区域合并的实例记录（dict，含 shape / lifecycle-state /
-    shape-config / time-created / region）。返回新列表，每项多
-    classification 与 reason 字段：
+    shape-config / time-created / region）。home_region 为该账号
+    home 区（profile 配置的 region）；不传时取记录上已盖的
+    home_region，仍拿不到则 A1/E2 记 uncertain 只报警、绝不
+    自动停/删。返回新列表，每项多 classification / reason /
+    reason_en / home_region / cross_region 字段：
       - 非免费规格（非 A1.Flex / E2.1.Micro）：paid；
-      - A1：按创建时间先后占用 4 OCPU / 24GB 免费额度，放不进
-        剩余免费额度的记 paid（超免费额度）；规格配置或创建时间
-        缺失导致归属不明时记 uncertain；
-      - E2.1.Micro：按创建时间前 2 台 free，其余 paid；创建时间
-        缺失且总数超 2 台时记 uncertain；
+      - 非 home 区的 A1.Flex / E2.1.Micro：paid（Always Free
+        只在 home 区免费，跨区实际收费），不占用 home 区免费
+        额度配额；
+      - home 区 A1：按创建时间先后占用 4 OCPU / 24GB 免费额度，
+        放不进剩余免费额度的记 paid（超免费额度）；规格配置或
+        创建时间缺失导致归属不明时记 uncertain；
+      - home 区 E2.1.Micro：按创建时间前 2 台 free，其余 paid；
+        创建时间缺失且总数超 2 台时记 uncertain；
       - 非 RUNNING：not_running（不停也不报警）。
     uncertain 只报警、绝不自动停。
     """
+    home_region = _resolve_home_region(instances, home_region)
     out = []
     for inst in instances or []:
         rec = dict(inst)
         rec["classification"] = "not_running"
         rec["reason"] = "非运行中"
+        rec["reason_en"] = "not running"
+        rec["home_region"] = home_region
+        rec["cross_region"] = _is_cross_region(rec, home_region)
         out.append(rec)
     running = [r for r in out
                if r.get("lifecycle-state") == "RUNNING"]
-    # 非免费规格直接付费。
+    # 非免费规格直接付费（任何区域都收费）。
     for rec in running:
         if rec.get("shape") not in FREE_SHAPES:
             rec["classification"] = "paid"
             rec["reason"] = f"非免费规格 {rec.get('shape')}"
-    # A1：创建时间先后占用免费额度。
-    a1 = [r for r in running if r.get("shape") == "VM.Standard.A1.Flex"]
+            rec["reason_en"] = f"non-free shape {rec.get('shape')}"
+    # 免费规格先分跨区 / home 区 / home 区未知三组。
+    def split_free(shape):
+        cross, home, unknown = [], [], []
+        for rec in running:
+            if rec.get("shape") != shape:
+                continue
+            if not home_region or not clean_region(rec.get("region")):
+                rec["classification"] = "uncertain"
+                rec["reason"], rec["reason_en"] = unknown_home_reason(
+                    shape, rec.get("region"))
+                unknown.append(rec)
+            elif rec.get("region") != home_region:
+                rec["classification"] = "paid"
+                rec["cross_region"] = True
+                rec["reason"], rec["reason_en"] = cross_region_reason(
+                    shape, rec.get("region"), home_region)
+                cross.append(rec)
+            else:
+                home.append(rec)
+        return cross, home, unknown
+
+    # A1：只统计 home 区占用免费额度，跨区不占配额。
+    _cross_a1, a1, _unknown_a1 = split_free("VM.Standard.A1.Flex")
     a1_missing_time = any(not r.get("time-created") for r in a1)
     used_ocpu = 0.0
     used_mem = 0.0
@@ -463,6 +526,9 @@ def classify_instances(instances):
         if ocpus is None or mem is None:
             rec["classification"] = "uncertain"
             rec["reason"] = "A1 规格配置缺失，判定不了是否超免费额度"
+            rec["reason_en"] = (
+                "A1 shape config missing; cannot tell whether it "
+                "exceeds the free quota")
             allocation_unknown = True
             continue
         if allocation_unknown or (a1_missing_time
@@ -472,42 +538,60 @@ def classify_instances(instances):
             if len(a1) > 1:
                 rec["classification"] = "uncertain"
                 rec["reason"] = "A1 免费额度归属不明（有实例缺创建时间/规格）"
+                rec["reason_en"] = (
+                    "A1 free-quota allocation unclear (an instance "
+                    "lacks creation time or shape config)")
                 continue
         if used_ocpu + ocpus <= A1_OCPU_LIMIT \
                 and used_mem + mem <= A1_MEM_LIMIT:
             rec["classification"] = "free"
-            rec["reason"] = "A1 在 4 OCPU / 24GB 免费额度内"
+            rec["reason"] = "A1 在 home 区 4 OCPU / 24GB 免费额度内"
+            rec["reason_en"] = (
+                "A1 within the home-region 4 OCPU / 24 GB free quota")
             used_ocpu += ocpus
             used_mem += mem
         else:
             rec["classification"] = "paid"
             rec["reason"] = (
-                f"A1 超免费额度（{ocpus} OCPU / {mem} GB，"
+                f"A1 超 home 区免费额度（{ocpus} OCPU / {mem} GB，"
                 f"免费额度已被占用 {used_ocpu} OCPU / {used_mem} GB）")
+            rec["reason_en"] = (
+                f"A1 over the home-region free quota ({ocpus} OCPU / "
+                f"{mem} GB; quota already used {used_ocpu} OCPU / "
+                f"{used_mem} GB)")
             used_ocpu += ocpus
             used_mem += mem
-    # E2：前 2 台免费。
-    e2 = [r for r in running
-          if r.get("shape") == "VM.Standard.E2.1.Micro"]
+    # E2：只统计 home 区前 2 台免费，跨区不占台数。
+    _cross_e2, e2, _unknown_e2 = split_free("VM.Standard.E2.1.Micro")
     if len(e2) <= E2_COUNT_LIMIT:
         for rec in e2:
             rec["classification"] = "free"
-            rec["reason"] = "E2.1.Micro 在免费 2 台内"
+            rec["reason"] = "E2.1.Micro 在 home 区免费 2 台内"
+            rec["reason_en"] = (
+                "E2.1.Micro within the home-region free 2 instances")
     elif any(not r.get("time-created") for r in e2):
         for rec in e2:
             rec["classification"] = "uncertain"
             rec["reason"] = "E2 超 2 台但有实例缺创建时间，判定不了哪台超额"
+            rec["reason_en"] = (
+                "more than 2 home-region E2 instances but one lacks "
+                "creation time; cannot tell which is over quota")
     else:
         for idx, rec in enumerate(sorted(
                 e2, key=lambda r: r.get("time-created") or "")):
             if idx < E2_COUNT_LIMIT:
                 rec["classification"] = "free"
-                rec["reason"] = "E2.1.Micro 在免费 2 台内"
+                rec["reason"] = "E2.1.Micro 在 home 区免费 2 台内"
+                rec["reason_en"] = (
+                    "E2.1.Micro within the home-region free "
+                    "2 instances")
             else:
                 rec["classification"] = "paid"
-                rec["reason"] = "E2.1.Micro 超免费 2 台"
+                rec["reason"] = "E2.1.Micro 超 home 区免费 2 台"
+                rec["reason_en"] = (
+                    "E2.1.Micro over the home-region free "
+                    "2 instances")
     return out
-
 
 def _newest_first(records):
     """按创建时间倒序；缺创建时间排最后（不冒充最新）。"""
@@ -518,10 +602,31 @@ def _newest_first(records):
         reverse=True)
 
 
-def select_stop_targets(classified, cfg):
+def _target_group(rec, home_region):
+    """止损优先级分组：跨区付费 0、home 区付费 1、免费 2。"""
+    if rec.get("classification") == "paid" and (
+            rec.get("cross_region")
+            or _is_cross_region(rec, home_region)):
+        return 0
+    if rec.get("classification") == "paid":
+        return 1
+    return 2
+
+
+def _prioritize_targets(records, home_region=None):
+    """止损目标排序：跨区付费机器最前（不论新旧，组内最新优先），
+    其次 home 区付费/超额（最新优先），含免费范围的免费机器最后。"""
+    home_region = _resolve_home_region(records, home_region)
+    return sorted(_newest_first(records),
+                  key=lambda r: _target_group(r, home_region))
+
+
+def select_stop_targets(classified, cfg, home_region=None):
     """从判定结果里选止损目标，返回 (targets, skipped_protected,
-    uncertain)。保护名单永远优先；uncertain 永不降/停/删；
-    targets 按创建时间从新到旧。"""
+    uncertain)。保护名单永远豁免（跨区机器也一样）；uncertain
+    永不降/停/删；targets 跨区付费优先、组内最新优先，之后
+    home 区付费/超额（最新优先），免费机器最后。"""
+    home_region = _resolve_home_region(classified, home_region)
     targets, skipped, uncertain = [], [], []
     for rec in classified or []:
         if rec.get("classification") == "uncertain":
@@ -536,22 +641,30 @@ def select_stop_targets(classified, cfg):
             skipped.append(rec)
         else:
             targets.append(rec)
-    return (_newest_first(targets), _newest_first(skipped),
+    return (_prioritize_targets(targets, home_region),
+            _newest_first(skipped),
             _newest_first(uncertain))
-
 
 def _shape_spec(rec):
     cfg = rec.get("shape-config") or {}
     return cfg.get("ocpus"), cfg.get("memory-in-gbs")
 
 
-def _a1_totals(classified):
-    """运行中 A1 的已知规格总量（保护/免费/付费都算）。"""
+def _a1_totals(classified, home_region=None):
+    """运行中 A1 的已知规格总量（保护/免费/付费都算）。
+
+    home_region 给定时只统计 home 区（免费额度只在 home 区，
+    跨区 A1 不占配额）；不给时尝试从记录的 home_region 盖章
+    推断，仍拿不到才统计全部（旧调用兼容）。
+    """
+    home_region = _resolve_home_region(classified, home_region)
     total_ocpu = 0
     total_mem = 0
     for rec in classified or []:
         if rec.get("shape") != "VM.Standard.A1.Flex" \
                 or rec.get("lifecycle-state") != "RUNNING":
+            continue
+        if home_region and rec.get("region") != home_region:
             continue
         ocpus, mem = _shape_spec(rec)
         if isinstance(ocpus, (int, float)) \
@@ -561,22 +674,54 @@ def _a1_totals(classified):
     return total_ocpu, total_mem
 
 
-def plan_cost_guard_downscale(classified, targets, protected=False):
-    """算降配动作：付费 A1 最新优先，降到额度内或最低 1c6g。
+def plan_cost_guard_downscale(classified, targets, protected=False,
+                              home_region=None):
+    """算降配动作：跨区付费 A1 优先、组内最新优先。
 
     默认只动 targets 里未受保护的付费 A1；protected=True 时只动
-    保护 A1（最后底线，判定不明除外）。E2 与非 Flex 跳过。按全部
-    运行中 A1 总量算超额，逐台从新到旧吸收超额，任一维度绝不
-    升配。保护机在规格已回额度内但金额仍超的最后底线场景，只把
-    最新一台高于下限的保护 A1 降到 1c6g，下一轮再处理下一台。
-    返回 actions（供 execute_downscale_plan 执行，含 region 与
-    内部 _record 引用）。
+    保护 A1（最后底线，判定不明除外）。E2 与非 Flex 跳过。
+    home 区按 home 区 A1 总量算超额，逐台吸收超额；跨区 A1
+    降配后仍收费（Always Free 不适用），直接降到最低 1c6g
+    减少费用，之后仍会进入删除/停机步优先处理，绝不只降配
+    就结束。任一维度绝不升配。保护机在规格已回额度内但金额
+    仍超的最后底线场景，只把最新一台高于下限的保护 A1 降到
+    1c6g，下一轮再处理下一台。返回 actions（供
+    execute_downscale_plan 执行，含 region、判定理由与内部
+    _record 引用）。
     """
-    total_ocpu, total_mem = _a1_totals(classified)
-    actions = []
+    home_region = _resolve_home_region(
+        list(classified or []) + list(targets or []), home_region)
+    total_ocpu, total_mem = _a1_totals(classified, home_region)
+
+    def make_action(rec, to_ocpu, to_mem):
+        cross = _target_group(rec, home_region) == 0
+        action = {
+            "instance_id": rec.get("id"),
+            "name": rec.get("display-name") or rec.get("name") or "?",
+            "region": rec.get("region"),
+            "home_region": home_region,
+            "cross_region": cross,
+            "from_ocpu": _shape_spec(rec)[0],
+            "from_memory_gb": _shape_spec(rec)[1],
+            "to_ocpu": int(to_ocpu),
+            "to_memory_gb": int(to_mem),
+            "reason": rec.get("reason"),
+            "reason_en": rec.get("reason_en"),
+            "_record": rec,
+        }
+        if cross:
+            action["reason"] = (
+                (rec.get("reason") or "")
+                + "；跨区 A1 降配后仍收费，优先进入删除/停机步")
+            action["reason_en"] = (
+                (rec.get("reason_en") or "")
+                + "; a cross-region A1 is still billed after "
+                  "downscaling and is deleted/stopped first")
+        return action
+
     if protected and total_ocpu <= A1_OCPU_LIMIT \
             and total_mem <= A1_MEM_LIMIT:
-        for rec in _newest_first(targets):
+        for rec in _prioritize_targets(targets, home_region):
             if rec.get("shape") != "VM.Standard.A1.Flex" \
                     or rec.get("classification") == "uncertain":
                 continue
@@ -588,22 +733,10 @@ def plan_cost_guard_downscale(classified, targets, protected=False):
             to_mem = min(int(from_mem), COST_GUARD_A1_MIN_MEMORY_GB)
             if to_ocpu == from_ocpu and to_mem == from_mem:
                 continue
-            return [{
-                "instance_id": rec.get("id"),
-                "name": rec.get("display-name") or rec.get("name") or "?",
-                "region": rec.get("region"),
-                "from_ocpu": from_ocpu,
-                "from_memory_gb": from_mem,
-                "to_ocpu": int(to_ocpu),
-                "to_memory_gb": int(to_mem),
-                "_record": rec,
-            }]
+            return [make_action(rec, to_ocpu, to_mem)]
         return []
-    for rec in _newest_first(targets):
-        excess_ocpu = max(0, total_ocpu - A1_OCPU_LIMIT)
-        excess_mem = max(0, total_mem - A1_MEM_LIMIT)
-        if excess_ocpu <= 0 and excess_mem <= 0:
-            break
+    actions = []
+    for rec in _prioritize_targets(targets, home_region):
         if rec.get("shape") != "VM.Standard.A1.Flex" \
                 or (rec.get("classification") == "uncertain"
                     if protected
@@ -612,6 +745,18 @@ def plan_cost_guard_downscale(classified, targets, protected=False):
         from_ocpu, from_mem = _shape_spec(rec)
         if not isinstance(from_ocpu, (int, float)) \
                 or not isinstance(from_mem, (int, float)):
+            continue
+        if _target_group(rec, home_region) == 0:
+            # 跨区 A1：降到下限止损，但仍收费，后续优先删/停。
+            to_ocpu = min(int(from_ocpu), COST_GUARD_A1_MIN_OCPU)
+            to_mem = min(int(from_mem), COST_GUARD_A1_MIN_MEMORY_GB)
+            if to_ocpu == from_ocpu and to_mem == from_mem:
+                continue
+            actions.append(make_action(rec, to_ocpu, to_mem))
+            continue
+        excess_ocpu = max(0, total_ocpu - A1_OCPU_LIMIT)
+        excess_mem = max(0, total_mem - A1_MEM_LIMIT)
+        if excess_ocpu <= 0 and excess_mem <= 0:
             continue
         to_ocpu = from_ocpu
         to_mem = from_mem
@@ -625,41 +770,36 @@ def plan_cost_guard_downscale(classified, targets, protected=False):
             to_mem = min(int(from_mem), to_mem)
         if to_ocpu == from_ocpu and to_mem == from_mem:
             continue
-        actions.append({
-            "instance_id": rec.get("id"),
-            "name": rec.get("display-name") or rec.get("name") or "?",
-            "region": rec.get("region"),
-            "from_ocpu": from_ocpu,
-            "from_memory_gb": from_mem,
-            "to_ocpu": int(to_ocpu),
-            "to_memory_gb": int(to_mem),
-            "_record": rec,
-        })
+        actions.append(make_action(rec, to_ocpu, to_mem))
         total_ocpu -= from_ocpu - to_ocpu
         total_mem -= from_mem - to_mem
     return actions
 
-
-def _select_final_targets(classified, cfg, initial_targets):
-    """降配后选最终停机/删除目标：最新优先，删/停到额度内为止。
+def _select_final_targets(classified, cfg, initial_targets,
+                          home_region=None):
+    """降配后选最终停机/删除目标：跨区付费最前，组内最新优先。
 
     - downscale_only：无最终目标；
-    - stop_direct：合格目标全部（沿用旧行为），最新优先；
-    - 先降配两档：按降配后规格重算。仍有付费目标时，只处理
-      足够回到免费额度内的最新机器（A1 按总量、E2 按台数；
-      非免费规格每台都付费，全部处理）；降配已回额度内则不再
-      停/删。原本无付费、仅因含免费范围入选时，沿用旧行为处理
-      免费目标。
+    - stop_direct：合格目标全部，跨区付费优先、组内最新优先；
+    - 先降配两档：按降配后规格重算。跨区 A1/E2 降配后仍收费，
+      永远进入最终步且排最前；home 区只处理足够回到免费额度
+      内的最新机器（A1 按 home 区总量、E2 按 home 区台数；
+      非免费规格每台都付费，全部处理）；home 区降配已回额度
+      内则不再停/删 home 区机器。原本无付费、仅因含免费范围
+      入选时，沿用旧行为处理免费目标（排最后）。
     """
+    home_region = _resolve_home_region(
+        list(classified or []) + list(initial_targets or []),
+        home_region)
     order = cfg.get("stop_order") or "downscale_delete"
     if order == "downscale_only":
         return []
     if order == "stop_direct":
-        return _newest_first(initial_targets)
+        return _prioritize_targets(initial_targets, home_region)
     initially_paid = any(
         r.get("classification") == "paid"
         for r in initial_targets or [])
-    reclassified = classify_instances(classified)
+    reclassified = classify_instances(classified, home_region)
     # 降配成功后规格已写回 _record；用同一批记录重判，但保留
     # ip_unknown 的保守降级（保护名单核对不了只报警）。
     by_id = {r.get("id"): r for r in classified or []}
@@ -669,27 +809,34 @@ def _select_final_targets(classified, cfg, initial_targets):
                 and rec.get("classification") in ("paid", "free"):
             rec["classification"] = "uncertain"
             rec["reason"] = "公网 IP 查不到，保护名单核对不了"
+            rec["reason_en"] = (
+                "public IP unknown; cannot verify the protected list")
         # 把重判结果同步回原记录，通知/记录用最新 reason。
         if original:
             original["classification"] = rec["classification"]
             original["reason"] = rec["reason"]
+            original["reason_en"] = rec.get("reason_en")
+            original["cross_region"] = rec.get("cross_region")
+            original["home_region"] = rec.get("home_region")
     remaining, _skipped, _uncertain = select_stop_targets(
-        reclassified, dict(cfg, scope="paid_only"))
+        reclassified, dict(cfg, scope="paid_only"), home_region)
     # select 返回的是重判副本；映射回原记录（规格/区域一致）。
     remaining = [by_id.get(r.get("id"), r) for r in remaining]
     if not remaining:
         if not initially_paid and cfg.get("scope") == "include_free":
-            return _newest_first(initial_targets)
+            return _prioritize_targets(initial_targets, home_region)
         return []
-    total_ocpu, total_mem = _a1_totals(classified)
+    total_ocpu, total_mem = _a1_totals(classified, home_region)
     e2_running = sum(
         1 for r in classified or []
         if r.get("shape") == "VM.Standard.E2.1.Micro"
-        and r.get("lifecycle-state") == "RUNNING")
+        and r.get("lifecycle-state") == "RUNNING"
+        and (not home_region or r.get("region") == home_region))
     final = []
-    for rec in _newest_first(remaining):
+    for rec in _prioritize_targets(remaining, home_region):
         shape = rec.get("shape")
-        if shape == "VM.Standard.A1.Flex":
+        cross = _target_group(rec, home_region) == 0
+        if shape == "VM.Standard.A1.Flex" and not cross:
             if total_ocpu <= A1_OCPU_LIMIT \
                     and total_mem <= A1_MEM_LIMIT:
                 continue
@@ -699,15 +846,16 @@ def _select_final_targets(classified, cfg, initial_targets):
                 total_ocpu -= ocpus
             if isinstance(mem, (int, float)):
                 total_mem -= mem
-        elif shape == "VM.Standard.E2.1.Micro":
+        elif shape == "VM.Standard.E2.1.Micro" and not cross:
             if e2_running <= E2_COUNT_LIMIT:
                 continue
             final.append(rec)
             e2_running -= 1
         else:
+            # 跨区付费（含跨区 A1/E2 与跨区非免费规格）与 home 区
+            # 非免费规格：每台都收费，全部处理，跨区排最前。
             final.append(rec)
     return final
-
 
 def _parse_time(value):
     if not value:
@@ -733,22 +881,24 @@ def cost_guard_due(cfg, now=None):
         hours=cfg.get("check_interval_hours") or 1)
 
 
-def _protected_downscale_candidates(classified, cfg):
-    """保护 A1 候选（最新优先）；判定不明时返回空，绝不降保护机。"""
+def _protected_downscale_candidates(classified, cfg,
+                                    home_region=None):
+    """保护 A1 候选（跨区优先、组内最新优先）；判定不明时返回
+    空，绝不降保护机。"""
     if any(r.get("classification") == "uncertain"
            and r.get("lifecycle-state") == "RUNNING"
            for r in classified or []):
         return []
-    return _newest_first([
+    return _prioritize_targets([
         r for r in classified or []
         if r.get("lifecycle-state") == "RUNNING"
         and r.get("shape") == "VM.Standard.A1.Flex"
         and r.get("classification") != "uncertain"
-        and is_protected_instance(r, cfg)])
+        and is_protected_instance(r, cfg)], home_region)
 
 
 def _trigger_decision(cfg, profile, now, cost, classified, targets,
-                      force=False):
+                      force=False, home_region=None):
     """持续熔断的本轮触发判定，返回 (should_trigger, info)。
 
     每轮都已重新列实例并按最新优先选目标。规则：
@@ -787,12 +937,14 @@ def _trigger_decision(cfg, profile, now, cost, classified, targets,
             can_progress = True
         elif order == "downscale_only":
             can_progress = bool(plan_cost_guard_downscale(
-                classified, targets))
+                classified, targets, home_region=home_region))
     if cfg.get("action") == "alert_stop" \
             and cfg.get("protected_last_downscale", True):
-        candidates = _protected_downscale_candidates(classified, cfg)
+        candidates = _protected_downscale_candidates(
+            classified, cfg, home_region)
         if plan_cost_guard_downscale(
-                classified, candidates, protected=True):
+                classified, candidates, protected=True,
+                home_region=home_region):
             can_progress = True
     info = {"cost_increased": cost_increased,
             "new_targets": new_targets,
@@ -814,6 +966,9 @@ def _instance_summary(rec):
         "region": rec.get("region"),
         "classification": rec.get("classification"),
         "reason": rec.get("reason"),
+        "reason_en": rec.get("reason_en"),
+        "home_region": rec.get("home_region"),
+        "cross_region": bool(rec.get("cross_region")),
         "time_created": rec.get("time-created"),
         "ocpus": ocpus,
         "memory_gb": mem,
@@ -845,8 +1000,27 @@ def fmt_cost_guard_record(record, lang="zh"):
     order = record.get("stop_order") or "downscale_delete"
     order_label = COST_GUARD_STOP_ORDER_LABELS.get(
         order, {}).get("en" if en else "zh", order)
-    lines.append(f"Remediation order: {order_label}; newest first."
-                 if en else f"止损顺序：{order_label}；最新机器优先。")
+    lines.append(
+        f"Remediation order: {order_label}; cross-region paid "
+        "instances first (newest first within the group), then "
+        "home-region instances (newest first)."
+        if en else
+        f"止损顺序：{order_label}；跨区付费机器优先删除/停机"
+        "（组内最新优先），之后 home 区机器（最新优先）。")
+
+    def item_reason(item):
+        if en:
+            return item.get("reason_en") or item.get("reason") or ""
+        return item.get("reason") or ""
+    for item in record.get("targets") or []:
+        lines.append(
+            (f"• Eligible target (cross-region paid first): "
+             f"{item.get('name')} ({item.get('shape')}, "
+             f"{item.get('region')}) — {item_reason(item)}"
+             if en else
+             f"• 合格目标（跨区付费优先）：{item.get('name')}"
+             f"（{item.get('shape')}，{item.get('region')}）"
+             f"— {item_reason(item)}"))
     downscaled = record.get("downscaled") or []
     stopped = record.get("stopped") or []
     terminated = record.get("terminated") or []
@@ -864,14 +1038,16 @@ def fmt_cost_guard_record(record, lang="zh"):
                     f"{item.get('from_ocpu')} OCPU/"
                     f"{item.get('from_memory_gb')}GB → "
                     f"{item.get('to_ocpu')} OCPU/"
-                    f"{item.get('to_memory_gb')}GB")
+                    f"{item.get('to_memory_gb')}GB"
+                    + (f" — {item_reason(item)}"
+                       if item_reason(item) else ""))
         if stopped:
             lines.append("Gracefully stopped:" if en
                          else "已优雅停机：")
             for item in stopped:
                 lines.append(
                     f"• {item.get('name')} ({item.get('shape')}, "
-                    f"{item.get('region')}) — {item.get('reason')}")
+                    f"{item.get('region')}) — {item_reason(item)}")
         protected_downscaled = record.get("protected_downscaled") or []
         if protected_downscaled:
             lines.append(
@@ -899,7 +1075,7 @@ def fmt_cost_guard_record(record, lang="zh"):
             for item in terminated:
                 lines.append(
                     f"• {item.get('name')} ({item.get('shape')}, "
-                    f"{item.get('region')}) — {item.get('reason')}")
+                    f"{item.get('region')}) — {item_reason(item)}")
         if not downscaled and not stopped and not terminated \
                 and not (record.get("protected_downscaled") or []):
             lines.append(
@@ -909,15 +1085,17 @@ def fmt_cost_guard_record(record, lang="zh"):
                 "没有需要处理的合格付费/超额实例，或降配后已回免费额度内。")
     for item in record.get("skipped_protected") or []:
         lines.append(
-            (f"• Protected, untouched: {item.get('name')}"
+            (f"• Protected, untouched: {item.get('name')} "
+             f"({item.get('region')}) — {item_reason(item)}"
              if en else
-             f"• 保护名单，未降配/停机/删除：{item.get('name')}"))
+             f"• 保护名单，未降配/停机/删除：{item.get('name')}"
+             f"（{item.get('region')}）— {item_reason(item)}"))
     for item in record.get("uncertain") or []:
         lines.append(
             (f"• Unclear if paid, alert only: {item.get('name')} "
-             f"({item.get('reason')})" if en else
+             f"({item_reason(item)})" if en else
              f"• 判定不明，只报警未降/停/删：{item.get('name')}"
-             f"（{item.get('reason')}）"))
+             f"（{item_reason(item)}）"))
     for item in record.get("released_ips") or []:
         lines.append(
             (f"• Released unbound reserved IP {item.get('ip')} "
@@ -947,6 +1125,7 @@ def _default_deps():
             bot_config.get_oci_client(profile=profile, region=region),
         "tenancy": lambda profile:
             bot_config.get_profile_config(profile)["compartment_id"],
+        "home_region": profile_home_region,
         "fetch_cost": fetch_mtd_cost,
         "list_regions": list_subscribed_regions,
         "list_instances": list_instances,
@@ -1024,10 +1203,12 @@ def _notify_step(notify_step, title, body, record):
 
 
 def _execute_downscale(deps, region_clients, classified, targets,
-                       record, notify_step, protected=False):
-    """执行降配步：最新 A1 优先，复用批量降配重试执行器。"""
+                       record, notify_step, protected=False,
+                       home_region=None):
+    """执行降配步：跨区付费 A1 优先，复用批量降配重试执行器。"""
     actions = plan_cost_guard_downscale(
-        classified, targets, protected=protected)
+        classified, targets, protected=protected,
+        home_region=home_region)
     for action in actions:
         rec = action.pop("_record")
         cli = region_clients.get(action.get("region"))
@@ -1056,6 +1237,10 @@ def _execute_downscale(deps, region_clients, classified, targets,
             }
             item = {
                 **_instance_summary(rec),
+                "reason": action.get("reason") or rec.get("reason"),
+                "reason_en": action.get("reason_en")
+                or rec.get("reason_en"),
+                "cross_region": bool(action.get("cross_region")),
                 "from_ocpu": action["from_ocpu"],
                 "from_memory_gb": action["from_memory_gb"],
                 "to_ocpu": action["to_ocpu"],
@@ -1073,10 +1258,12 @@ def _execute_downscale(deps, region_clients, classified, targets,
                 f"超阈值 {record.get('threshold'):.2f}。\n"
                 + (f"非保护手段已用尽，最后降配保护机器 {item['name']}："
                    if protected else
-                   f"已降配最新合格机器 {item['name']}：")
+                   f"已降配合格机器 {item['name']}：")
                 + f"{item['from_ocpu']} 核/{item['from_memory_gb']}GB → "
                 f"{item['to_ocpu']} 核/{item['to_memory_gb']}GB，"
-                "实例会重启。保护机器永不停机/删除。", record)
+                "实例会重启。保护机器永不停机/删除。"
+                + (f"判定：{item['reason']}。" if item.get("reason")
+                   else ""), record)
         else:
             failed = (result.get("failed") or [{}])[0]
             record["errors"].append(
@@ -1085,11 +1272,12 @@ def _execute_downscale(deps, region_clients, classified, targets,
 
 
 def _execute_final(deps, cfg, region_clients, classified,
-                   initial_targets, record, notify_step):
-    """执行最终步：默认顺序删最新；只停顺序停机；直接停机停机。"""
+                   initial_targets, record, notify_step,
+                   home_region=None):
+    """执行最终步：跨区付费机器第一个删/停，之后 home 区最新。"""
     order = cfg.get("stop_order") or "downscale_delete"
     final_targets = _select_final_targets(
-        classified, cfg, initial_targets)
+        classified, cfg, initial_targets, home_region)
     for rec in final_targets:
         cli = region_clients.get(rec.get("region"))
         name = rec.get("display-name") or rec.get("name") or "?"
@@ -1103,13 +1291,17 @@ def _execute_final(deps, cfg, region_clients, classified,
             rec["lifecycle-state"] = "TERMINATED"
             record["terminated"].append(item)
             _notify_step(
-                notify_step, "🛑 成本熔断：已删除最新机器",
+                notify_step, "🛑 成本熔断：已删除机器",
                 f"第 {record.get('round') or 1} 轮，账号 {record.get('label')} 本月消费 "
                 f"{record.get('cost'):.2f} {record.get('currency')} "
-                f"超阈值 {record.get('threshold'):.2f}；降配后仍超额，"
-                f"已终止最新合格机器 {name}"
+                f"超阈值 {record.get('threshold'):.2f}；降配后仍收费/超额，"
+                f"已终止合格机器 {name}"
                 f"（{rec.get('shape')}，{rec.get('region')}）。"
-                "终止不可逆。", record)
+                + (f"判定：{rec.get('reason')}；跨区付费机器优先删除。"
+                   if rec.get("cross_region") else
+                   f"判定：{rec.get('reason')}。" if rec.get("reason")
+                   else "")
+                + "终止不可逆。", record)
         else:
             try:
                 deps["stop"](cli, rec.get("id"))
@@ -1124,13 +1316,17 @@ def _execute_final(deps, cfg, region_clients, classified,
                 f"第 {record.get('round') or 1} 轮，账号 {record.get('label')} 本月消费 "
                 f"{record.get('cost'):.2f} {record.get('currency')} "
                 f"超阈值 {record.get('threshold'):.2f}；"
-                f"已优雅停机最新合格机器 {name}"
-                f"（{rec.get('shape')}，{rec.get('region')}）。",
+                f"已优雅停机合格机器 {name}"
+                f"（{rec.get('shape')}，{rec.get('region')}）。"
+                + (f"判定：{rec.get('reason')}；跨区付费机器优先停机。"
+                   if rec.get("cross_region") else
+                   f"判定：{rec.get('reason')}。" if rec.get("reason")
+                   else ""),
                 record)
 
 
 def _execute_protected_last(deps, cfg, region_clients, classified,
-                            record, notify_step):
+                            record, notify_step, home_region=None):
     """最后底线：非保护手段用尽后只降配保护 A1，永不删/停。"""
     record.setdefault("protected_downscaled", [])
     record.setdefault("bottom_line_reached", False)
@@ -1142,18 +1338,18 @@ def _execute_protected_last(deps, cfg, region_clients, classified,
            for r in classified or []):
         record["bottom_line_blocked_uncertain"] = True
         return
-    reclassified = classify_instances(classified)
+    reclassified = classify_instances(classified, home_region)
     remaining, _skipped, _uncertain = select_stop_targets(
-        reclassified, dict(cfg, scope="paid_only"))
+        reclassified, dict(cfg, scope="paid_only"), home_region)
     order = cfg.get("stop_order") or "downscale_delete"
     if remaining:
         # 只降配顺序下，非保护机器已无可降动作才算手段用尽；
         # 其他顺序只要还剩非保护付费机器，就先处理它们，绝不
         # 提前降主力机。删除/停机失败留下的机器也属于未用尽。
         if order != "downscale_only" or plan_cost_guard_downscale(
-                classified, remaining):
+                classified, remaining, home_region=home_region):
             return
-    total_ocpu, total_mem = _a1_totals(classified)
+    total_ocpu, total_mem = _a1_totals(classified, home_region)
     nonprotected_acted = bool(
         record.get("downscaled") or record.get("stopped")
         or record.get("terminated"))
@@ -1163,21 +1359,24 @@ def _execute_protected_last(deps, cfg, region_clients, classified,
         # 不因历史金额仍超阈值立刻降主力机。后续检查金额仍超/
         # 又增加且无新非保护机器时，再走最后底线。
         return
-    candidates = _protected_downscale_candidates(classified, cfg)
+    candidates = _protected_downscale_candidates(
+        classified, cfg, home_region)
     actions = plan_cost_guard_downscale(
-        classified, candidates, protected=True)
+        classified, candidates, protected=True,
+        home_region=home_region)
     if not actions:
         record["bottom_line_reached"] = True
         return
     _execute_downscale(
         deps, region_clients, classified, candidates, record,
-        notify_step, protected=True)
-    total_ocpu, total_mem = _a1_totals(classified)
+        notify_step, protected=True, home_region=home_region)
+    total_ocpu, total_mem = _a1_totals(classified, home_region)
     remaining_candidates = _protected_downscale_candidates(
-        classified, cfg)
+        classified, cfg, home_region)
     if (total_ocpu > A1_OCPU_LIMIT or total_mem > A1_MEM_LIMIT) \
             and not plan_cost_guard_downscale(
-                classified, remaining_candidates, protected=True):
+                classified, remaining_candidates, protected=True,
+                home_region=home_region):
         record["bottom_line_reached"] = True
 
 
@@ -1238,8 +1437,9 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
 
     未开启或未到频率（且非 force）时直接返回 skipped。force=True
     为手动立即检查（绕过频率与同周期防抖，但总开关关时仍不跑）。
-    持续熔断：每账号每轮重新查消费并重新列当前实例、按创建时间
-    倒序识别最新合格机器；金额仍超/又增加或出现新机器时再跑一轮
+    持续熔断：每账号每轮重新查消费并重新列全部订阅区域实例，
+    跨区付费机器优先、组内最新优先识别合格机器；金额仍超/又
+    增加或出现新机器时再跑一轮
     止损，第二天继续处理新机器。单账号失败记 errors，不影响其他
     账号。deps/notify 可注入（测试用）。
     """
@@ -1282,17 +1482,25 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
         except Exception as exc:  # noqa: BLE001
             region_clients, instances = {}, []
             gather_errors.append(f"查实例失败：{exc}")
-        classified = classify_instances(instances)
+        try:
+            home_region = clean_region(deps["home_region"](profile))
+        except Exception:  # noqa: BLE001 - 拿不到 home 区判定不明
+            home_region = None
+        classified = classify_instances(instances, home_region)
         # 公网 IP 不明的区域：保护名单核对不了，目标降级为只报警。
         for rec in classified:
             if rec.get("ip_unknown") \
                     and rec.get("classification") in ("paid", "free"):
                 rec["classification"] = "uncertain"
                 rec["reason"] = "公网 IP 查不到，保护名单核对不了"
+                rec["reason_en"] = (
+                    "public IP unknown; cannot verify the "
+                    "protected list")
         targets, skipped, uncertain = select_stop_targets(
-            classified, cfg)
+            classified, cfg, home_region)
         should_trigger, decision = _trigger_decision(
-            cfg, profile, now, cost, classified, targets, force=force)
+            cfg, profile, now, cost, classified, targets,
+            force=force, home_region=home_region)
         if not should_trigger:
             continue
         round_no = 1 + sum(
@@ -1311,7 +1519,9 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
             "action": cfg["action"],
             "scope": cfg["scope"],
             "stop_order": cfg["stop_order"],
+            "home_region": home_region,
             "trigger_decision": decision,
+            "targets": [_instance_summary(r) for r in targets],
             "downscaled": [],
             "protected_downscaled": [],
             "bottom_line_reached": False,
@@ -1334,14 +1544,14 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
             if cfg["stop_order"] != "stop_direct":
                 _execute_downscale(
                     deps, region_clients, classified, targets,
-                    record, notify_step)
+                    record, notify_step, home_region=home_region)
             if cfg["stop_order"] != "downscale_only":
                 _execute_final(
                     deps, cfg, region_clients, classified, targets,
-                    record, notify_step)
+                    record, notify_step, home_region=home_region)
             _execute_protected_last(
                 deps, cfg, region_clients, classified, record,
-                notify_step)
+                notify_step, home_region=home_region)
             _apply_depth(deps, cfg, region_clients, tenancy_id, record)
         cfg.setdefault("last_triggered_by_profile", {})[profile] = {
             "month": record["month"], "at": record["at"],

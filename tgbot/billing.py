@@ -5,8 +5,12 @@
 - 每账号本月至今（MTD）费用 vs SGD 1.00 预算（用量 API）。
 - 检测本月费用较上次检查的变化（state 文件记上次费用）。
 - 列各订阅区域的实例；RUNNING 且形状不是免费规格（A1.Flex /
-  E2.1.Micro）的付费实例自动 STOP（只停机不删除）。
-- 检测免费额度超限（A1 > 4 OCPU / 24GB，E2 > 2 台）。
+  E2.1.Micro）的付费实例自动 STOP（只停机不删除）。Always Free
+  只在账号 home 区免费：非 home 区的 A1.Flex / E2.1.Micro 实际
+  收费，按付费实例处理且不占 home 区免费额度；拿不到 home 区
+  时这类实例判定不明，只报警、绝不自动停。
+- 检测免费额度超限（只统计 home 区：A1 > 4 OCPU / 24GB，
+  E2 > 2 台）。
 
 本模块是同步逻辑（OCI CLI 调用），定时任务在
 tgbot/handlers_extra.billing_check_job 里，经 run_sync 调用。
@@ -72,6 +76,42 @@ NEVER_STOP_NAMES = {
     "instance-20261119-1109",
     "26-11-14 13:55",
 }
+
+
+def clean_region(value):
+    """区域代码归一化：非空字符串才算拿到，否则 None。"""
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def profile_home_region(profile):
+    """账号 home 区（profile 配置的 region）；拿不到返回 None。"""
+    try:
+        cfg = bot_config.get_profile_config(profile)
+    except Exception:  # noqa: BLE001 - 拿不到 home 区按判定不明处理
+        return None
+    return clean_region((cfg or {}).get("region"))
+
+
+def cross_region_reason(shape, region, home_region):
+    """跨区免费规格实际收费的判定理由（中英双语）。"""
+    return (
+        f"{shape} 在非 home 区 {region}（home 区 {home_region}），"
+        "Always Free 不适用，实际收费",
+        f"{shape} is in non-home region {region} (home region "
+        f"{home_region}); Always Free does not apply, so it is billed",
+    )
+
+
+def unknown_home_reason(shape, region):
+    """拿不到 home 区时免费规格判定不明的理由（中英双语）。"""
+    return (
+        f"拿不到账号 home 区，判定不了 {shape}（{region}）是否免费，"
+        "只报警不自动停",
+        f"home region unknown, cannot tell whether {shape} "
+        f"({region}) is free; alert only, never auto-stop",
+    )
 
 
 def is_protected_instance(inst):
@@ -441,10 +481,15 @@ def check_account_billing(profile, now=None, stop_paid=True):
     STOP（结果里 stopped 列出已停的，stop_errors 列出停失败的）；
     stop_paid=False（网页手动检查）时只查不动作，付费实例只记录
     在 paid_running 里，绝不停机。工作服务器在保护名单里的绝不停。
-    免费额度超限记在 free_over 里。
+    Always Free 只在 home 区免费：非 home 区的 A1.Flex /
+    E2.1.Micro 记 paid_running（理由写明非 home 区实际收费）、
+    定时检查同样自动 STOP，且不占 home 区免费额度；free_over
+    配额只统计 home 区实例。拿不到 home 区时 A1/E2 记 uncertain
+    只报警、绝不自动停（非免费规格仍是付费，不受影响）。
     """
     cfg = bot_config.get_profile_config(profile)
     tenancy_id = cfg["compartment_id"]
+    home_region = clean_region((cfg or {}).get("region"))
     cli = bot_config.get_oci_client(profile=profile)
     mtd_cost, currency = fetch_mtd_cost(cli, tenancy_id, now)
     regions = list_subscribed_regions(cli, tenancy_id)
@@ -452,6 +497,7 @@ def check_account_billing(profile, now=None, stop_paid=True):
     instances = []
     stopped = []
     paid_found = []
+    uncertain_found = []
     stop_errors = []
     a1_ocpus = 0.0
     a1_mem = 0.0
@@ -474,38 +520,70 @@ def check_account_billing(profile, now=None, stop_paid=True):
                 "shape": inst.get("shape"),
                 "state": inst.get("lifecycle-state"),
                 "region": region,
+                "home_region": home_region,
                 "ocpus": ocpus,
                 "memory": mem,
             }
             instances.append(rec)
             if inst.get("lifecycle-state") != "RUNNING":
+                rec["classification"] = "not_running"
                 continue
-            if inst.get("shape") == "VM.Standard.A1.Flex":
+            shape = inst.get("shape")
+            if shape in FREE_SHAPES and not home_region:
+                rec["classification"] = "uncertain"
+                rec["reason"], rec["reason_en"] = unknown_home_reason(
+                    shape, region)
+                uncertain_found.append(rec)
+                continue
+            if shape in FREE_SHAPES and region != home_region:
+                rec["classification"] = "paid"
+                rec["cross_region"] = True
+                rec["reason"], rec["reason_en"] = cross_region_reason(
+                    shape, region, home_region)
+            elif shape == "VM.Standard.A1.Flex":
+                rec["classification"] = "free"
+                rec["reason"] = "A1 在 home 区，按免费额度合计判定"
+                rec["reason_en"] = (
+                    "A1 in the home region; counted against the "
+                    "free quota in aggregate")
                 a1_ocpus += ocpus or 0
                 a1_mem += mem or 0
-            elif inst.get("shape") == "VM.Standard.E2.1.Micro":
+                continue
+            elif shape == "VM.Standard.E2.1.Micro":
+                rec["classification"] = "free"
+                rec["reason"] = "E2.1.Micro 在 home 区，按免费 2 台合计判定"
+                rec["reason_en"] = (
+                    "E2.1.Micro in the home region; counted against "
+                    "the free 2-instance quota in aggregate")
                 e2_count += 1
-            elif inst.get("shape") not in FREE_SHAPES:
-                paid_found.append(rec)
-                if not stop_paid or is_protected_instance(inst):
-                    continue
-                try:
-                    stop_instance(region_cli, inst["id"])
-                    stopped.append(rec)
-                except Exception as exc:  # noqa: BLE001
-                    stop_errors.append({"instance": inst.get("display-name"),
-                                        "error": str(exc)})
+                continue
+            else:
+                rec["classification"] = "paid"
+                rec["reason"] = f"非免费规格 {shape}"
+                rec["reason_en"] = f"non-free shape {shape}"
+            paid_found.append(rec)
+            if not stop_paid or is_protected_instance(inst):
+                continue
+            try:
+                stop_instance(region_cli, inst["id"])
+                stopped.append(rec)
+            except Exception as exc:  # noqa: BLE001
+                stop_errors.append({"instance": inst.get("display-name"),
+                                    "error": str(exc)})
 
     free_over = []
     if a1_ocpus > A1_OCPU_LIMIT or a1_mem > A1_MEM_LIMIT:
         free_over.append(
             f"A1 超免费额度: {a1_ocpus} OCPU / {a1_mem} GB "
-            f"(上限 4 OCPU / 24 GB)")
+            f"(上限 4 OCPU / 24 GB，仅 home 区 {home_region} 统计)")
     if e2_count > E2_COUNT_LIMIT:
-        free_over.append(f"E2.1.Micro {e2_count} 台 (免费上限 2 台)")
+        free_over.append(
+            f"E2.1.Micro {e2_count} 台 (免费上限 2 台，"
+            f"仅 home 区 {home_region} 统计)")
 
     return {
         "profile": profile,
+        "home_region": home_region,
         "mtd_cost": round(mtd_cost, 4),
         "currency": currency,
         "budget": BUDGET_SGD,
@@ -513,6 +591,7 @@ def check_account_billing(profile, now=None, stop_paid=True):
         "regions": regions,
         "instances": instances,
         "paid_running": paid_found,
+        "uncertain": uncertain_found,
         "stopped": stopped,
         "stop_errors": stop_errors,
         "a1_ocpus": a1_ocpus,
@@ -628,28 +707,45 @@ def collect_billing_alert_records(results, prev_state, checked_at=None,
         prev_cost = prev.get("mtd_cost")
         cost = _to_float(res.get("mtd_cost"))
         currency = res.get("currency", "SGD")
+        stopped_ids = {s.get("id") for s in res.get("stopped") or []}
         stopped_names = {s.get("name") for s in res.get("stopped") or []}
+
+        def reason_suffix(rec):
+            reason = rec.get("reason")
+            return f"；{reason}" if reason else ""
+
         for stopped in res.get("stopped") or []:
             add(profile, label, "paid_stopped",
                 f"[{label}] 已自动停掉付费实例 {stopped.get('name')} "
-                f"({stopped.get('shape')}, {stopped.get('region')})")
+                f"({stopped.get('shape')}, {stopped.get('region')})"
+                f"{reason_suffix(stopped)}")
         for err in res.get("stop_errors") or []:
             add(profile, label, "paid_stop_failed",
                 f"[{label}] 停付费实例 {err.get('instance')} 失败："
                 f"{err.get('error')}")
         for paid in res.get("paid_running") or []:
-            if paid.get("name") in stopped_names:
+            if paid.get("id") in stopped_ids or (
+                    not paid.get("id")
+                    and paid.get("name") in stopped_names):
                 continue
             if manual or res.get("stop_paid") is False:
                 add(profile, label, "paid_running_manual",
                     f"[{label}] 发现付费实例在跑（手动检查只查不动作，"
                     f"未停机）：{paid.get('name')} "
-                    f"({paid.get('shape')}, {paid.get('region')})")
+                    f"({paid.get('shape')}, {paid.get('region')})"
+                    f"{reason_suffix(paid)}")
             else:
                 add(profile, label, "paid_running_protected",
                     f"[{label}] 发现付费实例在跑但未停（在保护名单）："
                     f"{paid.get('name')} ({paid.get('shape')}, "
-                    f"{paid.get('region')})")
+                    f"{paid.get('region')}){reason_suffix(paid)}")
+        for uncertain in res.get("uncertain") or []:
+            add(profile, label, "uncertain_running",
+                f"[{label}] 实例是否付费判定不明，只报警未停机："
+                f"{uncertain.get('name')} "
+                f"({uncertain.get('shape')}, "
+                f"{uncertain.get('region')})"
+                f"{reason_suffix(uncertain)}")
         if isinstance(prev_cost, (int, float)) and cost - prev_cost > 0.01:
             delta = round(cost - prev_cost, 4)
             add(profile, label, "cost_increase",
@@ -743,6 +839,8 @@ def public_billing_report(state=None, profiles=None, labels=None, path=None):
             "alerts": alerts,
             "free_over": free_over,
             "paid_running_count": raw.get("paid_running_count"),
+            "uncertain_count": raw.get("uncertain_count"),
+            "home_region": raw.get("home_region"),
             "stopped_count": raw.get("stopped_count"),
             "stop_error_count": raw.get("stop_error_count"),
             "source": raw.get("source"),
@@ -826,6 +924,8 @@ def _build_billing_state(results, prev_state, alert_records, checked_at,
             "alerts": account_alerts,
             "free_over": free_over,
             "paid_running_count": len(res.get("paid_running") or []),
+            "uncertain_count": len(res.get("uncertain") or []),
+            "home_region": res.get("home_region"),
             "stopped_count": len(res.get("stopped") or []),
             "stop_error_count": len(res.get("stop_errors") or []),
             "a1_ocpus": res.get("a1_ocpus"),

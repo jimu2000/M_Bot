@@ -15,7 +15,7 @@ from unittest import mock
 
 from tgbot import cost_guard
 from tgbot.cost_guard import (
-    classify_instances,
+    classify_instances as _classify_instances,
     default_cost_guard,
     load_cost_guard,
     normalize_cost_guard,
@@ -23,6 +23,14 @@ from tgbot.cost_guard import (
     select_stop_targets,
     update_cost_guard,
 )
+
+HOME = "ap-singapore-1"
+CROSS = "ap-seoul-1"
+
+
+def classify_instances(items, home_region=HOME):
+    return _classify_instances(items, home_region)
+
 
 NOW = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
 PROFILES = ["DEFAULT", "ACCOUNT2"]
@@ -251,12 +259,15 @@ class RunCheckTest(unittest.TestCase):
         return {
             "profiles": ["DEFAULT"],
             "label": lambda name: "新加坡",
-            "client": lambda profile, region=None: object(),
+            "client": lambda profile, region=None: region or HOME,
             "tenancy": lambda profile: "ocid1.tenancy.oc1..x",
+            "home_region": lambda profile: HOME,
             "fetch_cost": lambda cli, tid, now=None: (cost, "SGD"),
-            "list_regions": lambda cli, tid: ["ap-singapore-1"],
+            "list_regions": lambda cli, tid: sorted(
+                {i.get("region") or HOME for i in self.instances}),
             "list_instances": lambda cli, tid, include_shape_config=False:
-                [dict(i) for i in self.instances],
+                [dict(i) for i in self.instances
+                 if (i.get("region") or HOME) == cli],
             "attach_ips": lambda cli, items: items,
             "resize": lambda cli, iid, ocpus, mem:
                 self.resized.append((iid, ocpus, mem)),
@@ -557,6 +568,200 @@ class RunCheckTest(unittest.TestCase):
             path=self.path)
         self.assertFalse(result["checked"])
         self.assertEqual(result["skipped"], "not_due")
+
+
+class CrossRegionClassifyTest(unittest.TestCase):
+    def test_cross_a1_e2_paid_not_occupy_home_quota(self):
+        items = [
+            inst("home-main", ocpus=4, mem=24,
+                 created="2026-01-01T00:00:00Z"),
+            inst("cross-a1", ocpus=1, mem=6, region=CROSS,
+                 created="2025-01-01T00:00:00Z"),
+            inst("home-e0", shape="VM.Standard.E2.1.Micro",
+                 ocpus=1, mem=1, created="2026-01-01T00:00:00Z"),
+            inst("home-e1", shape="VM.Standard.E2.1.Micro",
+                 ocpus=1, mem=1, created="2026-02-01T00:00:00Z"),
+            inst("cross-e2", shape="VM.Standard.E2.1.Micro",
+                 ocpus=1, mem=1, region=CROSS,
+                 created="2025-01-01T00:00:00Z"),
+        ]
+        out = {r["display-name"]: r
+               for r in classify_instances(items)}
+        self.assertEqual(out["home-main"]["classification"], "free")
+        self.assertEqual(out["cross-a1"]["classification"], "paid")
+        self.assertTrue(out["cross-a1"]["cross_region"])
+        self.assertIn("非 home 区", out["cross-a1"]["reason"])
+        self.assertIn("Always Free 不适用", out["cross-a1"]["reason"])
+        self.assertIn("Always Free does not apply",
+                      out["cross-a1"]["reason_en"])
+        self.assertEqual(out["home-e0"]["classification"], "free")
+        self.assertEqual(out["home-e1"]["classification"], "free")
+        self.assertEqual(out["cross-e2"]["classification"], "paid")
+
+    def test_home_judgement_unchanged(self):
+        out = {r["display-name"]: r for r in classify_instances([
+            inst("main", ocpus=4, mem=24,
+                 created="2026-01-01T00:00:00Z"),
+            inst("extra", ocpus=1, mem=6,
+                 created="2026-06-01T00:00:00Z"),
+        ])}
+        self.assertEqual(out["main"]["classification"], "free")
+        self.assertEqual(out["extra"]["classification"], "paid")
+        self.assertFalse(out["extra"]["cross_region"])
+
+    def test_missing_home_region_uncertain_never_target(self):
+        out = classify_instances([
+            inst("a1", ocpus=1, mem=6),
+            inst("e2", shape="VM.Standard.E2.1.Micro",
+                 ocpus=1, mem=1),
+            inst("paid", shape="VM.Standard3.Flex"),
+        ], home_region=None)
+        by_name = {r["display-name"]: r for r in out}
+        self.assertEqual(by_name["a1"]["classification"], "uncertain")
+        self.assertEqual(by_name["e2"]["classification"], "uncertain")
+        self.assertIn("拿不到账号 home 区", by_name["a1"]["reason"])
+        # 非免费规格任何区域都收费，不受 home 区缺失影响。
+        self.assertEqual(by_name["paid"]["classification"], "paid")
+        cfg = default_cost_guard(PROFILES)
+        cfg["scope"] = "include_free"
+        targets, _skipped, uncertain = select_stop_targets(out, cfg)
+        self.assertEqual([r["display-name"] for r in targets],
+                         ["paid"])
+        self.assertEqual(len(uncertain), 2)
+
+    def test_cross_old_before_home_new_paid_and_group_newest(self):
+        cfg = default_cost_guard(PROFILES)
+        cfg["scope"] = "include_free"
+        classified = classify_instances([
+            inst("home-free", ocpus=2, mem=12,
+                 created="2026-01-01T00:00:00Z"),
+            inst("home-paid-new", ocpus=4, mem=24,
+                 created="2026-12-01T00:00:00Z"),
+            inst("cross-old", ocpus=1, mem=6, region=CROSS,
+                 created="2025-01-01T00:00:00Z"),
+            inst("cross-newer", shape="VM.Standard.E2.1.Micro",
+                 ocpus=1, mem=1, region=CROSS,
+                 created="2025-06-01T00:00:00Z"),
+        ])
+        targets, skipped, _ = select_stop_targets(classified, cfg)
+        self.assertEqual(
+            [r["display-name"] for r in targets],
+            ["cross-newer", "cross-old", "home-paid-new",
+             "home-free"])
+        self.assertEqual(skipped, [])
+
+    def test_protected_cross_region_still_exempt(self):
+        cfg = default_cost_guard(PROFILES)
+        cfg["protected"] = ["cross-main"]
+        classified = classify_instances([
+            inst("cross-main", ocpus=4, mem=24, region=CROSS,
+                 created="2025-01-01T00:00:00Z"),
+            inst("home-paid", ocpus=8, mem=48,
+                 created="2026-06-01T00:00:00Z"),
+        ])
+        targets, skipped, _ = select_stop_targets(classified, cfg)
+        self.assertEqual([r["display-name"] for r in targets],
+                         ["home-paid"])
+        self.assertEqual([r["display-name"] for r in skipped],
+                         ["cross-main"])
+
+
+class CrossRegionRunTest(unittest.TestCase):
+    # 复用 RunCheckTest 的假 deps/配置，不重跑它的全部用例。
+    setUp = RunCheckTest.setUp
+    tearDown = RunCheckTest.tearDown
+    deps = RunCheckTest.deps
+    cfg = RunCheckTest.cfg
+    run_check = RunCheckTest.run_check
+
+    def test_cross_old_deleted_first_after_downscale(self):
+        # 跨区旧 A1 先降到 1c6g（仍收费），删除步第一个删它；
+        # home 区新付费机器随后处理（降配回额度内则不删）。
+        self.instances = [
+            inst("home-main", ocpus=2, mem=12,
+                 created="2026-01-01T00:00:00Z"),
+            inst("home-paid-new", ocpus=4, mem=24,
+                 created="2026-12-01T00:00:00Z"),
+            inst("cross-old", ocpus=4, mem=24, region=CROSS,
+                 created="2025-01-01T00:00:00Z"),
+        ]
+        result = self.run_check(self.cfg(protected=[]))
+        record = result["triggered"][0]
+        self.assertEqual(record["home_region"], HOME)
+        self.assertEqual(self.terminated,
+                         ["ocid1.instance.oc1..cross-old"])
+        downscaled = {x["name"]: x for x in record["downscaled"]}
+        self.assertIn("cross-old", downscaled)
+        self.assertTrue(downscaled["cross-old"]["cross_region"])
+        self.assertIn("降配后仍收费",
+                      downscaled["cross-old"]["reason"])
+        terminated = record["terminated"][0]
+        self.assertIn("非 home 区", terminated["reason"])
+        self.assertTrue(any("跨区付费机器优先删除" in body
+                            for _t, body in self.notices))
+
+    def test_cross_at_floor_deleted_even_home_within_quota(self):
+        self.instances = [
+            inst("home-main", ocpus=4, mem=24,
+                 created="2026-01-01T00:00:00Z"),
+            inst("cross-small", ocpus=1, mem=6, region=CROSS,
+                 created="2025-01-01T00:00:00Z"),
+            inst("cross-e2", shape="VM.Standard.E2.1.Micro",
+                 ocpus=1, mem=1, region=CROSS,
+                 created="2025-02-01T00:00:00Z"),
+        ]
+        self.run_check(self.cfg(protected=["home-main"]))
+        # 跨区组内最新优先：cross-e2 在 cross-small 前。
+        self.assertEqual(
+            self.terminated,
+            ["ocid1.instance.oc1..cross-e2",
+             "ocid1.instance.oc1..cross-small"])
+        self.assertEqual(self.resized, [])
+
+    def test_cross_stop_order_stops_cross_first(self):
+        self.instances = [
+            inst("home-paid-new", ocpus=8, mem=48,
+                 created="2026-12-01T00:00:00Z"),
+            inst("cross-old", ocpus=1, mem=6, region=CROSS,
+                 created="2025-01-01T00:00:00Z"),
+        ]
+        self.run_check(self.cfg(protected=[],
+                                stop_order="downscale_stop"))
+        self.assertEqual(self.stopped[0],
+                         "ocid1.instance.oc1..cross-old")
+        self.assertEqual(self.terminated, [])
+
+    def test_protected_cross_never_deleted_or_stopped(self):
+        self.instances = [
+            inst("cross-main", ocpus=1, mem=6, region=CROSS,
+                 created="2025-01-01T00:00:00Z"),
+        ]
+        result = self.run_check(self.cfg(
+            protected=["cross-main"],
+            protected_last_downscale=False))
+        self.assertEqual(self.terminated, [])
+        self.assertEqual(self.stopped, [])
+        self.assertEqual(
+            [x["name"] for x in
+             result["triggered"][0]["skipped_protected"]],
+            ["cross-main"])
+
+    def test_missing_home_region_alert_only_no_action(self):
+        self.instances = [
+            inst("cross-a1", ocpus=4, mem=24, region=CROSS),
+        ]
+        deps = self.deps()
+        deps["home_region"] = lambda profile: None
+        result = run_cost_guard_check(
+            cfg=self.cfg(protected=[]), now=NOW, force=True,
+            deps=deps,
+            notify=lambda t, b: self.notices.append((t, b)),
+            path=self.path)
+        self.assertEqual(self.resized, [])
+        self.assertEqual(self.stopped, [])
+        self.assertEqual(self.terminated, [])
+        self.assertEqual(
+            len(result["triggered"][0]["uncertain"]), 1)
 
 
 if __name__ == "__main__":

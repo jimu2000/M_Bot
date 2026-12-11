@@ -55,11 +55,11 @@ SSH_TIMEOUT = 30
 # 钉死版本（与 install.sh / scripts/deploy.sh 同值）：Telegram 一键
 # 升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个
 # commit），绝不 git pull 跟当前分支。
-# P0-1（见 install.sh）：MBOT_PINNED_TAG 已升到 v2.43.18（本次发版）；
-# MBOT_PINNED_COMMIT 已填 v2.43.17 tag 的真实 commit（v2.43.18 tag 推送后填入，
+# P0-1（见 install.sh）：MBOT_PINNED_TAG 已升到 v2.43.19（本次发版）；
+# MBOT_PINNED_COMMIT 已填 v2.43.18 tag 的真实 commit（v2.43.18 tag 已推送，
 # `git ls-remote` 查得并填入三处）。
-PINNED_TAG = os.environ.get("MBOT_PINNED_TAG", "v2.43.18")
-PINNED_COMMIT = os.environ.get("MBOT_PINNED_COMMIT", "5549355559e3756b18bf65240216e4b5fa5dacc6")
+PINNED_TAG = os.environ.get("MBOT_PINNED_TAG", "v2.43.19")
+PINNED_COMMIT = os.environ.get("MBOT_PINNED_COMMIT", "2b894683fc4986b15652fba89f3cc73903dc7f40")
 # Pinned pip itself (M1, same pin as install.sh / scripts/deploy.sh):
 # pip is hash-anchored in requirements-pip.lock (pip-compile emits no
 # pip entry, so it cannot live in requirements.lock); upgrade_client
