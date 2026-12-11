@@ -1,63 +1,47 @@
+<div align="center">
+
 # M_Bot Oracle Cloud Open-Source Management Panel
 
-[![version](https://img.shields.io/badge/version-v2.43.25-blue)](../../CHANGELOG.en.md)
-[![license](https://img.shields.io/github/license/jimu2000/M_Bot)](../../LICENSE)
-[![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors)
-[![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot)
-[![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
+[![version](https://img.shields.io/badge/version-v2.43.25-blue)](../../CHANGELOG.en.md) [![license](https://img.shields.io/github/license/jimu2000/M_Bot)](../../LICENSE) [![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors) [![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot) [![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
 
-[![Telegram Bug Reports](https://img.shields.io/badge/Telegram-Bug%20Reports%20%26%20Discussion-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+Ib1nbvfaC_wzN2Q5)
-[![Deployment guide](https://img.shields.io/badge/%F0%9F%93%96-Deployment%20guide-orange?style=for-the-badge)](#one-command-install)
+[![Telegram Bug Reports](https://img.shields.io/badge/Telegram-Bug%20Reports%20%26%20Discussion-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+Ib1nbvfaC_wzN2Q5) [![Deployment guide](https://img.shields.io/badge/%F0%9F%93%96-Deployment%20guide-orange?style=for-the-badge)](#one-command-install)
 
-> **Current version: v2.43.25** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
+**Telegram bot + web panel to run your Oracle Cloud free server in one place — grab capacity, swap IPs, DNS and terminal, no console needed.**
+
+[简体中文](../../README.md) | English · Current version **v2.43.25** · [Changelog](../../CHANGELOG.en.md)
+
+</div>
+
+## ✨ Highlights
+
+- 🔒 **Secure and independent**: independently written, fully open and auditable, 3421 unit tests; the OCI private key only signs requests locally; every free feature is open, no paywall.
+- 🤖 **Multi-client**: Telegram bot + FastAPI web panel + MCP server, with shared config and notifications (Telegram + encrypted Bark push).
+- 💸 **No surprise charges**: terminating an instance deletes its boot volume by default; free-tier quota, costs and bills at a glance.
+- 🌐 **Auto IP swap**: RIPE Atlas probes in mainland China detect a firewalled IP and swap it until one works (menu 16).
+- 🔑 **Automatic certificates**: Let's Encrypt domain and IP certificates issued and renewed automatically.
+- 🖥️ **Web SSH + SFTP**: multi-tab terminal and file manager in the browser, no client to install.
+
+> ⚠️ Disclaimer: this is an independent open-source project, not affiliated with any similar closed-source tool in any way, with no shared code.
 >
-> 💬 Bug reports & discussion (Telegram): [M_Bot Bug 上报交流群](https://t.me/+Ib1nbvfaC_wzN2Q5) — when reporting a bug, please include your version, reproduction steps and relevant logs, redacted first (never post tokens, private keys, passwords, or real IPs/OCIDs)
+> Use case: run one Oracle Cloud Always Free server and manage instances, grab capacity, swap IPs and do DNS from a bot or a web page, without opening the console.
 
-[简体中文](../../README.md) | English
+## 📸 Screenshots
 
-## Contents
+| Overview / cloud report | Instance list |
+| :---: | :---: |
+| ![Overview / cloud report](../../docs/screenshots/overview-en.png) | ![Instance list](../../docs/screenshots/instances-en.png) |
+| **Web SSH terminal** | **Tasks and grabber plans** |
+| ![Web SSH terminal](../../docs/screenshots/terminal-en.png) | ![Task management and grabber plans](../../docs/screenshots/tasks-en.png) |
 
-- [Quick start](#quick-start)
-- [🚀 One-command install](#one-command-install)
-- [Getting your Telegram bot token (step by step)](#getting-your-telegram-bot-token-step-by-step)
-- [Getting your OCI API key (step by step)](#getting-your-oci-api-key-step-by-step)
-- [Screenshots](#screenshots)
-- [Features](#features)
-- [GFW auto IP change (menu 16, new in v1.10.0)](#gfw-auto-ip-change-menu-16-new-in-v1100)
-- [Manual install](#manual-install)
-- [Configuration rules](#configuration-rules)
-- [Tests](#tests)
-- [Deliberately not implemented](#deliberately-not-implemented)
-- [License](#license)
+## 🚀 Quick install
 
----
-
-
-M_Bot is an open-source Oracle Cloud management panel written in Python:
-Telegram bot + web panel + web SSH + instance grabber + Cloudflare DNS + MCP
-server. All code here is independently written, fully visible and auditable.
-
-> ⚠️ Disclaimer: This project is an independent open-source project, not
-> affiliated with any similar closed-source tool in any way, with no
-> shared code.
-
-**Highlights:**
-
-- **Secure and independent**: independently written code, 3421 unit tests; the OCI private key only signs requests locally and is never sent out; every free feature is open, no paywall.
-- **Multi-client**: Telegram bot + FastAPI web panel + MCP server, with shared config and notifications (Telegram + encrypted Bark push).
-- **Low-maintenance**: terminating an instance deletes its boot volume by default (no surprise charges); RIPE Atlas probes auto-swap a firewalled IP; Let's Encrypt domain and IP certificates are issued and renewed automatically.
-
-Use case: run one Oracle Cloud Always Free server and manage instances, grab capacity, swap IPs and do DNS from a bot or a web page, without opening the console.
-
-## Quick start
-
-Prerequisites (all required):
+**Prerequisites (all required):**
 1. A Debian / Ubuntu server (root access, 1 vCPU / 1 GB RAM is enough).
 2. A Telegram bot token: see "Getting your Telegram bot token (step by step)" below.
 3. Your Telegram user ID: send `/start` to @userinfobot (digits only).
 4. An OCI API key: see "Getting your OCI API key (step by step)" below.
 
-## 🚀 One-command install
+### One-command install
 
 Once the prerequisites are ready, install with one command (run as root; first run installs, later runs update and restart):
 
@@ -87,6 +71,9 @@ auto-generate a 16-character random password, shown once), and domain
 Manage it with: `bash install.sh start|stop|restart|status|log|upgrade|uninstall`.
 
 The detailed steps for the token and the OCI key follow below; import them after installing.
+
+<details>
+<summary><b>📖 Getting your Telegram bot token (step by step)</b></summary>
 
 ## Getting your Telegram bot token (step by step)
 
@@ -126,6 +113,11 @@ group chat or anywhere public.
 a token compete for updates, so commands land on a random one — and fail
 when that machine is missing the config. For a second test machine, create
 another bot and use its own token.
+
+</details>
+
+<details>
+<summary><b>📖 Getting your OCI API key (step by step)</b></summary>
 
 ## Getting your OCI API key (step by step)
 
@@ -212,12 +204,20 @@ rewrites it to `/root/<PROFILE>.pem` — put the file where it tells you.
 
 Send `/oracle` to the bot; if it lists your accounts and instances, it works. The install command is in "🚀 One-command install" above.
 
-## Screenshots
+</details>
 
-![Overview / cloud report](../../docs/screenshots/overview-en.png)
-![Instance list](../../docs/screenshots/instances-en.png)
-![Web SSH terminal](../../docs/screenshots/terminal-en.png)
-![Task management and grabber plans](../../docs/screenshots/tasks-en.png)
+## 📋 Feature overview
+
+| Module | What it does |
+| :--- | :--- |
+| **OCI core** | Instances, resize, reinstall (DD), serial console, batch ops, IP swap / reserved IP / IPv6, boot volumes and orphan cleanup, free-tier quota and A1 health check, object storage, email sending and inbox, capacity grabber (CPU model filter, backoff) |
+| **Telegram bot** | 45-item `/oracle` menu: launching and grabbing, IP / instance / volume management, monitoring, quota and costs, traffic guard, GFW auto IP swap, encrypted Bark push, Cloudflare DNS lookup, remote shell, allowlist |
+| **Web panel** | Overview / instances / cloud accounts / quota / tasks / certificates / patrol / cloud report, multi-tab Web SSH, SFTP file panel, IAM user management, multi-region switching |
+| **Cloudflare DNS** | Zones and DNS records CRUD, proxy toggle, SSL expiry checks |
+| **MCP server** | 6 read-only tools (instances, quota, free tier, zones, DNS) for local clients such as Claude Desktop |
+
+<details>
+<summary><b>📋 Full feature list (expand)</b></summary>
 
 ## Features
 
@@ -318,6 +318,11 @@ Send `/oracle` to the bot; if it lists your accounts and instances, it works. Th
 AWS / GCP / Azure / DigitalOcean / SolusVM (not implemented yet — real
 verification needs accounts on those clouds).
 
+</details>
+
+<details>
+<summary><b>🌐 GFW auto IP change (menu 16) in detail</b></summary>
+
 ## GFW auto IP change (menu 16, new in v1.10.0)
 
 When a proxy server's public IP gets blocked from mainland China, clients
@@ -356,6 +361,22 @@ BOCE require paid credits; Atlas is a free service from RIPE NCC with a
 stable REST API. Note that ping failing is evidence of "suspected"
 blocking, not proof, and the instance itself must answer ICMP (not
 blocked by its security list), otherwise every check reports blocked.
+
+</details>
+
+## 📚 Documentation
+
+| Document | Contents |
+| :--- | :--- |
+| [CHANGELOG.en.md](../../CHANGELOG.en.md) | Release notes |
+| [docs/deployment.md](../../docs/deployment.md) | Production deployment and rollback (Chinese) |
+| [docs/low-priv-policy.md](../../docs/low-priv-policy.md) | Low-privilege OCI API user policy (Chinese) |
+| [docs/web-ui.md](../../docs/web-ui.md) | Web panel notes (Chinese) |
+| [SECURITY.md](../../SECURITY.md) | Security notes |
+| [M_bot_config.example.conf](../../M_bot_config.example.conf) | Example configuration |
+
+<details>
+<summary><b>🛠️ Manual install (without the one-command script)</b></summary>
 
 ## Manual install
 
@@ -430,6 +451,11 @@ python3 mcp_server.py
 For production, run both services under systemd — see `docs/deployment.md`
 (includes the atomic upgrade script `scripts/deploy.sh`).
 
+</details>
+
+<details>
+<summary><b>⚙️ Configuration rules · Tests · Deliberately not implemented</b></summary>
+
 ## Configuration rules
 
 - **Config block at the top of each file**: constants, thresholds and paths live
@@ -459,6 +485,12 @@ change IP / resize / extend / terminate) verified for real on test instances.
   are free for everyone here
 - Deleting the current API key (would kill the bot itself)
 - Disabling banned accounts (irreversible; do it manually)
+
+</details>
+
+## 💬 Community & feedback
+
+- Bug reports & discussion (Telegram): [M_Bot Bug 上报交流群](https://t.me/+Ib1nbvfaC_wzN2Q5) — include your version, reproduction steps and relevant logs, redacted first (never post tokens, private keys, passwords, or real IPs/OCIDs).
 
 ## License
 

@@ -1,61 +1,47 @@
+<div align="center">
+
 # M_Bot 甲骨文云开源管理面板
 
-[![version](https://img.shields.io/badge/version-v2.43.25-blue)](CHANGELOG.md)
-[![license](https://img.shields.io/github/license/jimu2000/M_Bot)](LICENSE)
-[![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors)
-[![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot)
-[![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
+[![version](https://img.shields.io/badge/version-v2.43.25-blue)](CHANGELOG.md) [![license](https://img.shields.io/github/license/jimu2000/M_Bot)](LICENSE) [![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors) [![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot) [![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
 
-[![Telegram Bug 上报交流群](https://img.shields.io/badge/Telegram-Bug%20%E4%B8%8A%E6%8A%A5%E4%BA%A4%E6%B5%81%E7%BE%A4-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+Ib1nbvfaC_wzN2Q5)
-[![部署教程](https://img.shields.io/badge/%F0%9F%93%96-%E9%83%A8%E7%BD%B2%E6%95%99%E7%A8%8B-orange?style=for-the-badge)](#一条命令安装)
+[![Telegram Bug 上报交流群](https://img.shields.io/badge/Telegram-Bug%20%E4%B8%8A%E6%8A%A5%E4%BA%A4%E6%B5%81%E7%BE%A4-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+Ib1nbvfaC_wzN2Q5) [![部署教程](https://img.shields.io/badge/%F0%9F%93%96-%E9%83%A8%E7%BD%B2%E6%95%99%E7%A8%8B-orange?style=for-the-badge)](#一条命令安装)
 
-> **当前版本：v2.43.25** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
+**Telegram 机器人 + Web 面板，一处管好你的 Oracle Cloud 免费服务器——抢机、换 IP、DNS、终端，全不用开控制台。**
+
+简体中文 | [English](md/en/README.md) · 当前版本 **v2.43.25** · [更新记录](CHANGELOG.md)
+
+</div>
+
+## ✨ 功能亮点
+
+- 🔒 **安全与独立**：纯自研、全部开源可审计，3421 个单元测试；OCI 私钥只在本地签名，不外传；免费功能全开，无付费墙。
+- 🤖 **多端协同**：Telegram 机器人 + FastAPI Web 面板 + MCP 服务器，配置与通知（Telegram + Bark 加密推送）打通。
+- 💸 **防扣费**：终止实例默认连带删引导卷；免费额度、费用、账单随时看。
+- 🌐 **自动换 IP**：RIPE Atlas 大陆探针检测被墙，自动换 IP 直到可用（菜单 16）。
+- 🔑 **证书自动**：Let's Encrypt 域名与 IP 证书自动签发、续期。
+- 🖥️ **Web SSH + SFTP**：浏览器里多标签终端、文件管理，不用装客户端。
+
+> ⚠️ 免责：本项目是独立开发的开源项目，与任何同类闭源工具无任何关联，不共享代码。
 >
-> 💬 Bug 上报交流群（Telegram）：[M_Bot Bug 上报交流群](https://t.me/+Ib1nbvfaC_wzN2Q5) — 提 bug 请附版本号、复现步骤与相关日志，并先脱敏（不要发 Token、私钥、密码、真实 IP/OCID）
+> 适用场景：一台 Oracle Cloud 免费套餐服务器，用机器人或网页管实例、抢机、换 IP、做 DNS，不用再开控制台。
 
-简体中文 | [English](md/en/README.md)
+## 📸 界面预览
 
-## 目录
+| 总览 / 云报告 | 实例列表 |
+| :---: | :---: |
+| ![总览 / 云报告](docs/screenshots/overview.png) | ![实例列表](docs/screenshots/instances.png) |
+| **Web SSH 终端** | **任务管理与抢机计划** |
+| ![Web SSH 终端](docs/screenshots/terminal.png) | ![任务管理与抢机计划](docs/screenshots/tasks.png) |
 
-- [快速开始](#快速开始)
-- [🚀 一条命令安装](#一条命令安装)
-- [拿到 Telegram 机器人 Token（详细步骤）](#拿到-telegram-机器人-token详细步骤)
-- [拿到 OCI API 密钥（详细步骤）](#拿到-oci-api-密钥详细步骤)
-- [界面预览](#界面预览)
-- [功能](#功能)
-- [GFW 自动换 IP（菜单 16，v1.10.0 新增）](#gfw-自动换-ip菜单-16v1100-新增)
-- [手动安装](#手动安装)
-- [配置规范](#配置规范)
-- [测试](#测试)
-- [项目结构](#项目结构)
-- [明确不做的功能](#明确不做的功能)
-- [License](#license)
+## 🚀 快速安装
 
----
-
-M_Bot 是一个开源的 Oracle Cloud 管理面板：Telegram 机器人 + Web 面板 + Web SSH +
-抢机 + Cloudflare DNS + MCP 服务器。代码全部独立编写、全部可见、可审计。
-
-> ⚠️ 免责：本项目是独立开发的开源项目，与任何同类闭源工具无任何关联，
-> 不共享代码。
-
-**核心亮点：**
-
-- **安全与独立**：纯自研代码、3421 个单元测试；OCI 私钥只在本地做请求签名，不外传；免费功能全开，无付费墙。
-- **多端协同**：Telegram 机器人 + FastAPI Web 面板 + MCP 协议接入，配置与通知（Telegram + Bark 加密推送）打通。
-- **省心运维**：终止实例默认连带删引导卷防扣费；RIPE Atlas 探针自动换被墙 IP；Let's Encrypt 域名与 IP 证书自动签发/续期。
-
-适用场景：一台 Oracle Cloud 免费套餐服务器，用机器人或网页管实例、抢机、换 IP、做 DNS，不用再开控制台。
-
-## 快速开始
-
-准备工作（缺一不可）：
+**准备工作（缺一不可）：**
 1. 一台 Debian / Ubuntu 服务器（root 权限，1 核 1GB 以上即可）。
 2. Telegram 机器人 Token：见下面「拿到 Telegram 机器人 Token（详细步骤）」。
 3. 你的 Telegram 用户 ID：找 @userinfobot 发 `/start` 拿到（纯数字）。
 4. OCI API 密钥：见下面「拿到 OCI API 密钥（详细步骤）」。
 
-## 🚀 一条命令安装
+### 一条命令安装
 
 准备工作就绪后，一条命令装好（root 运行；首次运行是安装，再次运行是更新并重启）：
 
@@ -78,6 +64,9 @@ wget -O install.sh https://raw.githubusercontent.com/jimu2000/M_Bot/main/install
 管理命令：`bash install.sh start|stop|restart|status|log|upgrade|uninstall`。
 
 下面是 Token 与 OCI 密钥的详细获取步骤，装好后按提示导入即可。
+
+<details>
+<summary><b>📖 拿到 Telegram 机器人 Token（详细步骤）</b></summary>
 
 ## 拿到 Telegram 机器人 Token（详细步骤）
 
@@ -112,6 +101,11 @@ Token 是机器人调用 Telegram Bot API 的通行证，格式是一串数字 +
 **注意：** Token 谁拿到谁就能控制你的机器人，不要发到群聊、不要贴到公开地方。
 
 **注意：** 同一个 Token 只在一台机器上跑一个机器人。两台机器用同一个 Token 会互相抢消息，命令随机分到其中一台，另一台的配置缺失时就报错；测试用的第二台机器请新建一个机器人、拿新的 Token。
+
+</details>
+
+<details>
+<summary><b>📖 拿到 OCI API 密钥（详细步骤）</b></summary>
 
 ## 拿到 OCI API 密钥（详细步骤）
 
@@ -191,12 +185,20 @@ key_file 如果已经在 `/root` 下，机器人保留原路径；否则自动�
 
 机器人里发 `/oracle`，能列出账号和实例就是通了。安装命令见上面「🚀 一条命令安装」。
 
-## 界面预览
+</details>
 
-![总览 / 云报告](docs/screenshots/overview.png)
-![实例列表](docs/screenshots/instances.png)
-![Web SSH 终端](docs/screenshots/terminal.png)
-![任务管理与抢机计划](docs/screenshots/tasks.png)
+## 📋 功能总览
+
+| 模块 | 能做什么 |
+| :--- | :--- |
+| **OCI 核心** | 实例增删改查、升降配、一键 DD、串行控制台、批量操作、换 IP / 保留 IP / IPv6、启动盘与孤儿盘清理、免费额度与 A1 体检、对象存储、邮件发件与收信邮箱、抢机（CPU 型号筛选、退避重试） |
+| **Telegram 机器人** | `/oracle` 菜单 45 项：开机抢机、IP / 实例 / 磁盘管理、监控通知、配额费用、流量守护、GFW 自动换 IP、Bark 加密推送、Cloudflare DNS 查询、远程 Shell、白名单 |
+| **Web 面板** | 总览 / 实例 / 云账户 / 配额 / 任务 / 证书 / 巡检 / 云报告，Web SSH 多标签终端、SFTP 文件面板、IAM 用户管理、多区切换 |
+| **Cloudflare DNS** | Zone 与 DNS 记录增删改查、代理开关、SSL 证书到期检查 |
+| **MCP 服务器** | 6 个只读工具（实例、配额、免费额度、Zone、DNS），供 Claude Desktop 等本地客户端调用 |
+
+<details>
+<summary><b>📋 完整功能清单（点开）</b></summary>
 
 ## 功能
 
@@ -281,6 +283,11 @@ key_file 如果已经在 `/root` 下，机器人保留原路径；否则自动�
 **其他云**：`clouds/` 下有 AWS / GCP / Azure / DigitalOcean / SolusVM 的
 抽象接口与 stub（待实现，需对应云账号才能真实验证）。
 
+</details>
+
+<details>
+<summary><b>🌐 GFW 自动换 IP（菜单 16）详解</b></summary>
+
 ## GFW 自动换 IP（菜单 16，v1.10.0 新增）
 
 代理服务器的公网 IP 被墙后，国内客户端就连不上了。这个功能自动盯着它：
@@ -311,6 +318,22 @@ key_file 如果已经在 `/root` 下，机器人保留原路径；否则自动�
 Atlas 是 RIPE NCC 的正规免费服务，有稳定 REST API。注意：ping 不通
 不等于百分百被墙（也可能是线路问题），这里的结论是“疑似被墙”；
 实例本身必须回 ping（ICMP 没被安全组禁掉），否则检测永远是“被墙”。
+
+</details>
+
+## 📚 文档目录
+
+| 文档 | 内容 |
+| :--- | :--- |
+| [CHANGELOG.md](CHANGELOG.md) | 版本更新记录 |
+| [docs/deployment.md](docs/deployment.md) | 生产部署与回滚 |
+| [docs/low-priv-policy.md](docs/low-priv-policy.md) | OCI 低权限 API 用户策略 |
+| [docs/web-ui.md](docs/web-ui.md) | Web 面板说明 |
+| [SECURITY.md](SECURITY.md) | 安全说明 |
+| [M_bot_config.example.conf](M_bot_config.example.conf) | 配置示例 |
+
+<details>
+<summary><b>🛠️ 手动安装（不用一键脚本）</b></summary>
 
 ## 手动安装
 
@@ -378,6 +401,11 @@ python3 mcp_server.py
 生产部署建议用 systemd 托管两个服务，见 `docs/deployment.md`
 （含原子升级脚本 `scripts/deploy.sh`）。
 
+</details>
+
+<details>
+<summary><b>⚙️ 配置规范 · 测试 · 项目结构 · 明确不做的功能</b></summary>
+
 ## 配置规范
 
 - **配置区在文件顶端**：每个模块的常量、阈值、路径都在文件开头的配置区，
@@ -420,6 +448,12 @@ M_Bot/
 - 禁用被封账户（不可逆操作，建议人工处理）
 
 ---
+
+</details>
+
+## 💬 社区与反馈
+
+- Bug 上报交流群（Telegram）：[M_Bot Bug 上报交流群](https://t.me/+Ib1nbvfaC_wzN2Q5) — 提 bug 请附版本号、复现步骤与相关日志，并先脱敏（不要发 Token、私钥、密码、真实 IP/OCID）。
 
 ## License
 
