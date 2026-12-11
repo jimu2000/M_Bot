@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# M_Bot Oracle 管理面板 — CodeRabbit 自动审查配置
+# 安装 CodeRabbit GitHub App 后，每个 PR 自动按本配置审查。
+language: "zh-CN"
+early_access: false
+tone_instructions: "直接干脆，先结论后理由；只报会影响合并的问题，不挑格式毛病。安全问题排第一。"
+reviews:
+  profile: "assertive"
+  request_changes_workflow: true
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!requirements.lock"
+    - "!requirements-pip.lock"
+    - "!**/*.lock"
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        这是公开版仓库（M_Bot Oracle 管理面板），审查重点按顺序：
+        1. 安全：凭据泄露（Token/密码/私钥/Bark Key 写死、进日志、进前端回显）、
+           SSRF、注入、越权、未鉴权接口、危险的删除/终止实例操作无确认。
+        2. 脱敏：公开版绝不写死任何真实舰队标识——真实 IP、SSH 端口、
+           OCID、租户名、实例名、域名、邮箱一律占位符；配置区放文件顶端。
+           例外：requirements.lock 里的哈希片段不是端口，不要误报。
+        3. 通用性：功能须对任意用户自定义配置成立（端口、域名、账号），
+           不得假设维护者自己的环境。
+        4. 双端同步：bot 端改动须同步网页版，反之亦然；
+           实例展示类改动须详情、卡片、机器人三处一致。
+        5. 版本纪律：改代码须升版本号，CHANGELOG.md 与 CHANGELOG.en.md
+           中英双语同步，README 顶部版本同步。
+        6. 不可逆操作（删机/删盘/删备份/改生产配置）必须有明确确认门，
+           判定不明时只报警不动作。
+    - path: "oci/**/*.py"
+      instructions: |
+        OCI 调用审查：权限最小化、错误不吞、计费/额度判定口径准确
+        （跨区 A1 计算占租户免费配额、只收硬盘费）、删除类操作有保护名单。
+    - path: "web/**/*.py"
+      instructions: |
+        Web 路由审查：每个接口鉴权、写操作两步确认、凭据不回显、
+        用户输入校验、SSRF 防护（URL 只允许 https、拒内网地址）。
+    - path: "tgbot/**/*.py"
+      instructions: |
+        机器人审查：菜单编号连续、中英双语 i18n 同步、通知脱敏
+        （不发真实 IP/OCID/凭据到群）、不可逆操作确认。
+    - path: "scripts/**"
+      instructions: |
+        实例侧脚本须跨发行版可用：只用内核接口与通用工具，
+        不依赖 systemctl/ifup/netplan 等发行版专属操作；定时任务防篡改。
+    - path: "tests/**/*.py"
+      instructions: |
+        测试数据须为占位符/文档网段，不得出现真实 IP/OCID/凭据；
+        新增功能须有对应测试，断言不写死环境相关值。
+chat:
+  auto_reply: true
