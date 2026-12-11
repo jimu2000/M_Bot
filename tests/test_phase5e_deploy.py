@@ -81,9 +81,9 @@ class DeployScriptTest(unittest.TestCase):
         # 真实 commit（v2.43.14 tag 已推送，`git ls-remote` 查得填入三处，
         # 见 test_audit_20261130_supply_chain.py）。
         self.assertIn(
-            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.23}"', content)
+            'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.24}"', content)
         self.assertIn(
-            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-7f69f9df2113584bb54fc9f4d1ed6345ace9aff7}"',
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-8194285cc5f03e0e37cfd75f6fef871e1c85a899}"',
             content)
         self.assertNotIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'

@@ -7,6 +7,13 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [2.43.24] - 2026-12-12
+
+Patch release (patch +1): documentation release adding the Telegram bug-report group and linking it from the top of both READMEs. Note: z's patch originally planned as v2.43.24 moves to v2.43.25. This release pushes to GitHub main, tags v2.43.24, and deploys to .160; deployment does not change the cost-guard test config or touch the Seoul test instance.
+
+- **Telegram bug-report group**: the invite link https://t.me/+Ib1nbvfaC_wzN2Q5 for the group "M_Bot Bug 上报交流群" is now linked under the version line at the top of README.md and md/en/README.md; when reporting a bug, please include your version, reproduction steps and relevant logs, redacted first (never post tokens, private keys, passwords, or real IPs/OCIDs).
+- **Version bump to v2.43.24**: VERSION, README.md and md/en/README.md headers, and the three MBOT_PINNED_TAG copies move together; MBOT_PINNED_COMMIT holds the v2.43.23 tag's real commit 8194285c.
+
 ## [2.43.23] - 2026-12-12
 
 Patch release (patch +1): corrects cross-region billing classification and adds per-check cost-guard logging. Note: z's patch originally planned as v2.43.23 moves to v2.43.24. This release pushes to GitHub main, tags v2.43.23, and deploys to .160; deployment does not change the cost-guard test config or touch the Seoul test instance.

@@ -7,6 +7,13 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [2.43.24] - 2026-12-12
+
+本版是修订版（修订号 +1）：文档版，新增 Telegram Bug 上报交流群并把邀请链接挂到 README 中英双语顶部。注：z 原定 v2.43.24 的 patch 顺延为 v2.43.25。本次推 GitHub 主分支、打 tag v2.43.24 并部署到 .160；部署不改成本熔断测试配置、不动首尔测试机。
+
+- **Telegram Bug 上报交流群**：群「M_Bot Bug 上报交流群」邀请链接 https://t.me/+Ib1nbvfaC_wzN2Q5 已挂到 README.md 与 md/en/README.md 顶部版本行下；提 bug 请附版本号、复现步骤与相关日志，并先脱敏（不要发 Token、私钥、密码、真实 IP/OCID）。
+- **升版到 v2.43.24**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处同步；MBOT_PINNED_COMMIT 为 v2.43.23 tag 的真实 commit 8194285c。
+
 ## [2.43.23] - 2026-12-12
 
 本版是修订版（修订号 +1）：修正跨区计费判定口径并补熔断每轮检查日志。注：z 原定 v2.43.23 的 patch 顺延为 v2.43.24。本次推 GitHub 主分支、打 tag v2.43.23 并部署到 .160；部署不改成本熔断测试配置、不动首尔测试机。

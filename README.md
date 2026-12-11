@@ -1,6 +1,8 @@
 # M_Bot 甲骨文云开源管理面板
 
-> **当前版本：v2.43.23** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
+> **当前版本：v2.43.24** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
+>
+> 💬 Bug 上报交流群（Telegram）：[M_Bot Bug 上报交流群](https://t.me/+Ib1nbvfaC_wzN2Q5) — 提 bug 请附版本号、复现步骤与相关日志，并先脱敏（不要发 Token、私钥、密码、真实 IP/OCID）
 
 简体中文 | [English](md/en/README.md)
 
