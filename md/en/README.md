@@ -1,5 +1,14 @@
 # M_Bot Oracle Cloud Open-Source Management Panel
 
+[![version](https://img.shields.io/badge/version-v2.43.25-blue)](../../CHANGELOG.en.md)
+[![license](https://img.shields.io/github/license/jimu2000/M_Bot)](../../LICENSE)
+[![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors)
+[![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot)
+[![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
+
+[![Telegram Bug Reports](https://img.shields.io/badge/Telegram-Bug%20Reports%20%26%20Discussion-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+Ib1nbvfaC_wzN2Q5)
+[![Deployment guide](https://img.shields.io/badge/%F0%9F%93%96-Deployment%20guide-orange?style=for-the-badge)](#one-command-install)
+
 > **Current version: v2.43.25** · See [CHANGELOG.en.md](../../CHANGELOG.en.md) for changes
 >
 > 💬 Bug reports & discussion (Telegram): [M_Bot Bug 上报交流群](https://t.me/+Ib1nbvfaC_wzN2Q5) — when reporting a bug, please include your version, reproduction steps and relevant logs, redacted first (never post tokens, private keys, passwords, or real IPs/OCIDs)

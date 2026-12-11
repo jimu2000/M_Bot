@@ -1,5 +1,14 @@
 # M_Bot 甲骨文云开源管理面板
 
+[![version](https://img.shields.io/badge/version-v2.43.25-blue)](CHANGELOG.md)
+[![license](https://img.shields.io/github/license/jimu2000/M_Bot)](LICENSE)
+[![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors)
+[![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot)
+[![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
+
+[![Telegram Bug 上报交流群](https://img.shields.io/badge/Telegram-Bug%20%E4%B8%8A%E6%8A%A5%E4%BA%A4%E6%B5%81%E7%BE%A4-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+Ib1nbvfaC_wzN2Q5)
+[![部署教程](https://img.shields.io/badge/%F0%9F%93%96-%E9%83%A8%E7%BD%B2%E6%95%99%E7%A8%8B-orange?style=for-the-badge)](#一条命令安装)
+
 > **当前版本：v2.43.25** · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
 >
 > 💬 Bug 上报交流群（Telegram）：[M_Bot Bug 上报交流群](https://t.me/+Ib1nbvfaC_wzN2Q5) — 提 bug 请附版本号、复现步骤与相关日志，并先脱敏（不要发 Token、私钥、密码、真实 IP/OCID）
