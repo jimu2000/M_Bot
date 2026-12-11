@@ -147,19 +147,6 @@ def build_application():
                                            handlers_client.oproxy_command))
     application.add_handler(CommandHandler("uploadapi",
                                            handlers_client.uploadapi_command))
-    # ---- 其他云命令（handlers_menu） ----
-    application.add_handler(CommandHandler("azure",
-                                           handlers_menu.azure_command))
-    application.add_handler(CommandHandler("aws",
-                                           handlers_menu.aws_command))
-    application.add_handler(CommandHandler("gcp",
-                                           handlers_menu.gcp_command))
-    application.add_handler(CommandHandler("do",
-                                           handlers_menu.do_command))
-    application.add_handler(CommandHandler("vf",
-                                           handlers_menu.vf_command))
-    application.add_handler(CommandHandler("solusvm",
-                                           handlers_menu.solusvm_command))
     # ---- 配置 / 管理命令（handlers_menu） ----
     application.add_handler(CommandHandler("oci",
                                            handlers_menu.oci_command))
@@ -317,6 +304,14 @@ def build_application():
     application.add_handler(CallbackQueryHandler(
         handlers_extra.bark_callback, pattern=r"^bark:"))
     # ---- 工作包 D 回调（对象存储 / 抢机计划 / 客户端管理） ----
+    application.add_handler(CallbackQueryHandler(
+        handlers_extra.email_domains_callback, pattern=r"^em:"))
+    application.add_handler(CallbackQueryHandler(
+        handlers_extra.firewall_callback, pattern=r"^fw:"))
+    application.add_handler(CallbackQueryHandler(
+        handlers_extra.tftp_callback, pattern=r"^tf:"))
+    application.add_handler(CallbackQueryHandler(
+        handlers_extra.a1_audit_callback, pattern=r"^a1:"))
     application.add_handler(CallbackQueryHandler(
         handlers_extra.objectstorage_callback, pattern=r"^os:"))
     application.add_handler(CallbackQueryHandler(

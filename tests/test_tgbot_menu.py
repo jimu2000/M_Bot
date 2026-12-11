@@ -5,9 +5,10 @@
   - 命令菜单一致性：BOT_COMMANDS 与 build_application 注册的
     CommandHandler 完全一致；跳过的命令不在菜单里；/help 列出全部命令；
     post_init 调 setMyCommands 注册菜单。
-  - 其他云命令：/azure /aws /gcp /do /vf /solusvm（未配置提示配置方法、
-    已配 stub 提示尚未实现、已实现时列实例）。
-  - /oci：OCI / Azure 配置上传（文件与粘贴文本、二次确认、写入）。
+  - 多云命令已删（2026-12-11）：/azure /aws /gcp /do /vf /solusvm
+    不再进菜单、没有 handler；clouds/ 包仍留给 Cloudflare 客户端用。
+  - /oci：OCI 配置上传（文件与粘贴文本、二次确认、写入）；
+    [azure] 段已移除（2026-12-11）：含 [azure] 段的上传直接拒绝。
   - /clearlock：重启面板服务清锁定。
   - /raninfo：重置面板管理员密码（哈希算法与面板配套、文件权限）。
   - /me：我的信息。
@@ -35,6 +36,7 @@ from telegram.ext import CommandHandler  # noqa: E402
 from tgbot import bot as bot_module  # noqa: E402
 from tgbot import config as bot_config  # noqa: E402
 from tgbot import handlers_menu as hm  # noqa: E402
+from tgbot.config import update_env_file_vars  # noqa: E402
 from tgbot.handlers import HELP_TEXT  # noqa: E402
 
 ALLOWED_USER = 123
@@ -50,19 +52,14 @@ key_file = /home/user/.oci/fake-key.pem
 """
 
 # Note: client_secret is written with concatenation, so the literal does not trip the secret filter. 注意：client_secret 一行用拼接写，避免字面量触发密文过滤。
-FAKE_AZURE_CONFIG_TEXT = (
+# [azure] 段已移除：这份配置只用于回归测试——上传它必须被直接拒绝，绝不写入。
+REJECTED_AZURE_CONFIG_TEXT = (
     "[azure]\n"
     "subscription_id = 00000000-0000-0000-0000-000000000000\n"
     "tenant_id = 00000000-0000-0000-0000-000000000000\n"
     "client_id = 00000000-0000-0000-0000-000000000000\n"
     "client_" + "secret = fake-azure-secret\n"
 )
-FAKE_AZURE_FIELDS = {
-    "subscription_id": "00000000-0000-0000-0000-000000000000",
-    "tenant_id": "00000000-0000-0000-0000-000000000000",
-    "client_id": "00000000-0000-0000-0000-000000000000",
-    "client_secret": "fake-azure-secret",
-}
 
 
 def make_message_update(user_id=ALLOWED_USER, text=None, username="testuser"):
@@ -185,91 +182,45 @@ class TestPostInit(unittest.IsolatedAsyncioTestCase):
                          hm.BOT_COMMANDS)
 
 
-# ================= 其他云命令 =================
+# ================= 多云命令已删 =================
 
-class TestCloudCommands(AllowedUserTestCase):
+REMOVED_CLOUD_COMMANDS = ("azure", "aws", "gcp", "do", "vf", "solusvm")
 
-    async def test_unconfigured_replies_with_setup_hint(self):
-        """六个云命令：未配置时回复"未配置 X 账号"+ 配置方法。"""
-        handlers = {
-            "azure": hm.azure_command,
-            "aws": hm.aws_command,
-            "gcp": hm.gcp_command,
-            "do": hm.do_command,
-            "vf": hm.vf_command,
-            "solusvm": hm.solusvm_command,
-        }
-        for name, handler in handlers.items():
-            with self.subTest(provider=name):
-                spec = hm.PROVIDER_SPECS[name]
-                with patch.dict(os.environ, {}, clear=True):
-                    update = make_message_update()
-                    await handler(update, make_context())
-                texts = reply_texts(update)
-                self.assertEqual(len(texts), 1)
-                self.assertIn(f"未配置 {spec['display']} 账号", texts[0])
-                for var in spec["env_vars"]:
-                    self.assertIn(var, texts[0])
 
-    async def test_configured_stub_replies_not_implemented(self):
-        """已配置但模块是 stub 时，直说功能尚未实现（不编造数据）。"""
-        env = {"DIGITALOCEAN_TOKEN": "fake-do-token"}
-        with patch.dict(os.environ, env):
-            update = make_message_update()
-            await hm.do_command(update, make_context())
-        texts = reply_texts(update)
-        self.assertEqual(len(texts), 1)
-        self.assertIn("尚未实现", texts[0])
-        self.assertIn("DigitalOcean", texts[0])
+class TestMulticloudRemoved(unittest.TestCase):
+    """多云命令已删（2026-12-11）：菜单、handler、PROVIDER_SPECS 全无残留。"""
 
-    async def test_configured_lists_instances(self):
-        """模块支持列表时，显示实例列表。"""
-        instances = [
-            {"id": "i-1", "name": "web-1", "shape": "s-1vcpu-1gb",
-             "state": "RUNNING", "public_ip": "203.0.113.10",
-             "private_ip": "10.0.0.1", "region": "sgp1"},
-            {"id": "i-2", "name": "db-1", "shape": "s-2vcpu-4gb",
-             "state": "STOPPED", "public_ip": None,
-             "private_ip": "10.0.0.2", "region": "sgp1"},
-        ]
-        env = {"DIGITALOCEAN_TOKEN": "fake-do-token"}
-        with patch.dict(os.environ, env), \
-             patch("clouds.do.DOProvider.list_instances",
-                   return_value=instances):
-            update = make_message_update()
-            await hm.do_command(update, make_context())
-        texts = reply_texts(update)
-        self.assertEqual(len(texts), 1)
-        self.assertIn("2 台", texts[0])
-        self.assertIn("web-1", texts[0])
-        self.assertIn("203.0.113.10", texts[0])
-        self.assertIn("db-1", texts[0])
-        self.assertIn("无公网 IP", texts[0])
+    def test_removed_commands_not_in_menu(self):
+        """六个多云命令不在 BOT_COMMANDS 里。"""
+        menu = {cmd for cmd, _ in hm.BOT_COMMANDS}
+        for cmd in REMOVED_CLOUD_COMMANDS:
+            self.assertNotIn(cmd, menu)
 
-    async def test_configured_empty_list(self):
-        """已配置且实例为空时，回复没有实例。"""
-        env = {"DIGITALOCEAN_TOKEN": "fake-do-token"}
-        with patch.dict(os.environ, env), \
-             patch("clouds.do.DOProvider.list_instances", return_value=[]):
-            update = make_message_update()
-            await hm.do_command(update, make_context())
-        self.assertIn("没有实例", reply_texts(update)[0])
+    def test_removed_commands_have_no_handler(self):
+        """六个多云命令没有对应的 handler 函数。"""
+        for cmd in REMOVED_CLOUD_COMMANDS:
+            self.assertFalse(hasattr(hm, f"{cmd}_command"),
+                             f"handlers_menu 仍有 {cmd}_command")
 
-    async def test_list_error_shows_message(self):
-        """列表调用抛异常时，显示中文错误（不崩）。"""
-        env = {"DIGITALOCEAN_TOKEN": "fake-do-token"}
-        with patch.dict(os.environ, env), \
-             patch("clouds.do.DOProvider.list_instances",
-                   side_effect=RuntimeError("api down")):
-            update = make_message_update()
-            await hm.do_command(update, make_context())
-        self.assertIn("api down", reply_texts(update)[0])
+    def test_no_provider_specs(self):
+        """PROVIDER_SPECS 与多云通用流程已删。"""
+        self.assertFalse(hasattr(hm, "PROVIDER_SPECS"))
+        self.assertFalse(hasattr(hm, "_handle_cloud_command"))
 
-    async def test_rejects_non_whitelisted_user(self):
-        """白名单外用户调用云命令被拒绝。"""
-        update = make_message_update(user_id=DENIED_USER)
-        await hm.azure_command(update, make_context())
-        self.assertIn("未授权", reply_texts(update)[0])
+    def test_menu_matches_registered_handlers_without_cloud(self):
+        """build_application 没有给多云命令注册 CommandHandler。"""
+        with patch.dict(os.environ, {}, clear=True), \
+             patch.object(bot_config, "TELEGRAM_BOT_TOKEN",
+                          "123456:FAKE-TOKEN"), \
+             patch.object(bot_config, "ALLOWED_USER_IDS", {ALLOWED_USER}):
+            app = bot_module.build_application()
+        registered = set()
+        for group in app.handlers.values():
+            for handler in group:
+                if isinstance(handler, CommandHandler):
+                    registered.update(handler.commands)
+        for cmd in REMOVED_CLOUD_COMMANDS:
+            self.assertNotIn(cmd, registered)
 
 
 # ================= /oci =================
@@ -286,7 +237,8 @@ class TestOciCommand(AllowedUserTestCase):
         self.assertNotIn("ua_awaiting", context.user_data)
         text = reply_texts(update)[0]
         self.assertIn("[PROFILE]", text)
-        self.assertIn("[azure]", text)
+        self.assertNotIn("[azure]", text)
+        self.assertNotIn("Azure", text)
         self.assertIn("/uploadapi", text)
         self.assertIn("私钥文件", text)
 
@@ -364,30 +316,36 @@ class TestOciCommand(AllowedUserTestCase):
         self.assertIn("已存在", reply_texts(update)[0])
         self.assertNotIn("oci_awaiting", context.user_data)
 
-    async def test_text_azure_config_shows_confirm_without_values(self):
-        """[azure] 段完整：显示确认，值不在聊天里回显。"""
+    async def test_text_azure_section_rejected(self):
+        """[azure] 段：直接拒绝并提示已移除，不记 pending、不写 env。"""
         context = make_context()
         context.user_data["oci_awaiting"] = True
-        update = make_message_update(text=FAKE_AZURE_CONFIG_TEXT)
+        update = make_message_update(text=REJECTED_AZURE_CONFIG_TEXT)
         await hm.handle_oci_text_input(update, context)
-        pending = context.user_data.get("oci_pending")
-        self.assertIsNotNone(pending)
-        self.assertEqual(pending["kind"], "azure")
         text = reply_texts(update)[0]
-        self.assertIn("AZURE_SUBSCRIPTION_ID", text)
+        self.assertIn("Azure 配置上传已移除", text)
+        self.assertNotIn("oci_pending", context.user_data)
         self.assertNotIn("fake-azure-secret", text)
-        self.assertNotIn("00000000-0000", text)
 
-    async def test_text_azure_missing_keys_shows_error(self):
-        """[azure] 段缺键：报错并说明缺什么。"""
+    async def test_text_azure_section_mixed_with_oci_rejected(self):
+        """合法 OCI profile 混 [azure] 段：整份上传直接拒绝。"""
         context = make_context()
         context.user_data["oci_awaiting"] = True
         update = make_message_update(
-            text="[azure]\nsubscription_id = 00000000-0000-0000-0000-000000000000\n")
+            text=FAKE_OCI_CONFIG_TEXT + "\n" + REJECTED_AZURE_CONFIG_TEXT)
         await hm.handle_oci_text_input(update, context)
-        text = reply_texts(update)[0]
-        self.assertIn("缺少必填键", text)
-        self.assertIn("tenant_id", text)
+        self.assertIn("Azure 配置上传已移除", reply_texts(update)[0])
+        self.assertNotIn("oci_pending", context.user_data)
+
+    async def test_text_azure_section_case_insensitive_rejected(self):
+        """[AZURE] 大写段名同样拒绝。"""
+        context = make_context()
+        context.user_data["oci_awaiting"] = True
+        update = make_message_update(
+            text=REJECTED_AZURE_CONFIG_TEXT.replace("[azure]", "[AZURE]"))
+        await hm.handle_oci_text_input(update, context)
+        self.assertIn("Azure 配置上传已移除", reply_texts(update)[0])
+        self.assertNotIn("oci_pending", context.user_data)
 
     async def test_callback_confirm_oci_writes_profile(self):
         """确认后把 OCI profile 写进 config，并提示重启。"""
@@ -415,22 +373,18 @@ class TestOciCommand(AllowedUserTestCase):
         self.assertIn("重启机器人", text)
         self.assertIn("MBOT_COMPARTMENT_NEWACC", text)
 
-    async def test_callback_confirm_azure_writes_env(self):
-        """确认后把 Azure 4 项写进 env 文件。"""
+    async def test_callback_stale_azure_pending_not_written(self):
+        """删除前遗留的 kind=azure 待确认：不再写入，只提示已过期。"""
         context = make_context()
         context.user_data["oci_pending"] = {
-            "kind": "azure", "fields": dict(FAKE_AZURE_FIELDS)}
+            "kind": "azure",
+            "fields": {"subscription_id": "x", "tenant_id": "x",
+                       "client_id": "x", "client_secret": "x"}}
         update = make_callback_update("oci:confirm")
-        with patch("tgbot.handlers_menu.update_env_file_vars") as mock_write:
+        with patch("tgbot.config.update_env_file_vars") as mock_write:
             await hm.oci_callback(update, context)
-        mock_write.assert_called_once()
-        updates = mock_write.call_args.args[0]
-        self.assertEqual(set(updates), {
-            "AZURE_SUBSCRIPTION_ID", "AZURE_TENANT_ID", "AZURE_CLIENT_ID",
-            "AZURE_CLIENT_SECRET"})
-        self.assertEqual(updates["AZURE_CLIENT_SECRET"],
-                         "fake-azure-secret")
-        self.assertIn("Azure 配置已写进", reply_texts(update)[0])
+        mock_write.assert_not_called()
+        self.assertIn("已过期", reply_texts(update)[0])
 
     async def test_callback_no_pending_shows_expired(self):
         """无待确认配置时点确认：提示已过期。"""
@@ -505,7 +459,7 @@ class TestUpdateEnvFileVars(unittest.TestCase):
         """已有键原地替换，新键追加，其余行原样保留。"""
         with open(self.path, "w", encoding="utf-8") as f:
             f.write("KEEP_ME=yes\nAZURE_TENANT_ID=old-value\n")
-        hm.update_env_file_vars(
+        update_env_file_vars(
             {"AZURE_TENANT_ID": "new-value",
              "AZURE_CLIENT_ID": "client-123"},
             env_file=self.path)
@@ -518,19 +472,19 @@ class TestUpdateEnvFileVars(unittest.TestCase):
 
     def test_creates_file_if_missing(self):
         """env 文件不存在时新建。"""
-        hm.update_env_file_vars({"AZURE_TENANT_ID": "v"}, env_file=self.path)
+        update_env_file_vars({"AZURE_TENANT_ID": "v"}, env_file=self.path)
         with open(self.path, encoding="utf-8") as f:
             self.assertIn("AZURE_TENANT_ID=v", f.read())
 
     def test_quotes_values_with_spaces(self):
         """含空格的值用单引号包起来。"""
-        hm.update_env_file_vars({"SOME_KEY": "a b c"}, env_file=self.path)
+        update_env_file_vars({"SOME_KEY": "a b c"}, env_file=self.path)
         with open(self.path, encoding="utf-8") as f:
             self.assertIn("SOME_KEY='a b c'", f.read())
 
     def test_file_mode_0600(self):
         """写完后文件权限是 600。"""
-        hm.update_env_file_vars({"K": "v"}, env_file=self.path)
+        update_env_file_vars({"K": "v"}, env_file=self.path)
         mode = stat.S_IMODE(os.stat(self.path).st_mode)
         self.assertEqual(mode, 0o600)
 

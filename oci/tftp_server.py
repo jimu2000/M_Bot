@@ -1,0 +1,1011 @@
+#!/usr/bin/env python3
+"""本地 TFTP 救砖节点（可开关，不常驻暴露）。
+
+半自动救砖（oci/console_rescue.py）与 Netboot 向导（oci/rescue.py）
+都需要一个 TFTP 节点供 EFI Shell 下载 netboot.xyz 启动文件；公共
+节点已全部实测超时、默认列表为空（v2.37.0）。本模块在面板服务器
+本机跑一个最小 TFTP 服务，平时关闭，需要救砖时才由用户在面板 /
+机器人端手动开启，到期自动关闭。
+
+安全模型：
+  - 只读（RFC 1350 RRQ + octet 模式 + 512 字节块）：WRQ 一律拒绝，
+    非 octet 模式拒绝，只供白名单里的两个 netboot 启动文件。
+  - 来源限制：只接受 allowlist（CIDR 列表）里的请求方 IP，其余回
+    TFTP ERROR（拒绝访问），绝不无限制服务。
+  - 开关受控：开时才在面板安全组放行 UDP 69（只放本次允许来源）
+    与 UFW 放行 69/udp（UFW 启用时），关时收回；默认 30 分钟自动关。
+  - 状态持久化到 DATA_DIR 下的 tftp_state.json；web 重启时按状态
+    文件恢复（未到期则恢复服务与 env，已到期保持关闭）。
+  - 开关操作记日志（本模块 logger + 状态文件里的 history）。
+
+本模块不依赖 FastAPI / Telegram / paramiko；不引新依赖。
+"""
+
+import ipaddress
+import json
+import logging
+import os
+import shutil
+import socket
+import subprocess
+import threading
+import time
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+from oci.firewall import (
+    TARGET_SECURITY_LIST,
+    add_rule,
+    delete_rule,
+    get_server_egress_ip,
+    normalize_source,
+    rules_equal,
+    validate_rule_input,
+)
+
+logger = logging.getLogger(__name__)
+
+# ================= 配置区（改这里） =================
+# TFTP 监听端口（IANA 标准 69；本机跑 web 的是 root，能绑 69）。
+# TFTP listen port (IANA standard 69; the panel runs as root and can bind it).
+TFTP_PORT = 69
+# TFTP 块大小（RFC 1350 标准 512 字节）。
+TFTP_BLOCK_SIZE = 512
+# netboot 启动文件与官方下载地址（启动时缺文件就从这里下载并缓存）。
+NETBOOT_DOWNLOAD_URLS = {
+    "netboot.xyz.efi": "https://boot.netboot.xyz/ipxe/netboot.xyz.efi",
+    "netboot.xyz-arm64.efi":
+        "https://boot.netboot.xyz/ipxe/netboot.xyz-arm64.efi",
+}
+# 只供这两个文件（与 oci/rescue.py 的 NETBOOT_EFI_FILES 一致）。
+NETBOOT_FILES = tuple(NETBOOT_DOWNLOAD_URLS)
+# 启动文件下载超时（秒）与最小合理大小（字节，.efi 是 PE 文件，
+# 正常几百 KB；太小说明下载到的是错误页面）。
+DOWNLOAD_TIMEOUT = 60
+DOWNLOAD_MIN_BYTES = 1024
+# 开启 TFTP 时在面板安全组上加的规则描述。
+TFTP_RULE_DESCRIPTION = "M_Bot TFTP 救砖节点：69/udp"
+# 自动关默认时长（分钟）与允许范围。
+DEFAULT_AUTO_OFF_MINUTES = 30
+MIN_AUTO_OFF_MINUTES = 5
+MAX_AUTO_OFF_MINUTES = 480
+# 状态文件与启动文件目录名（都在 DATA_DIR 下）。
+STATE_FILENAME = "tftp_state.json"
+TFTP_DIRNAME = "tftp"
+# 状态历史最多保留条数。
+MAX_HISTORY = 50
+# 未配置面板安全组时的报错（开关须明确报错，不静默跳过）。
+PANEL_SECURITY_LIST_MISSING_ERROR = (
+    "未配置面板安全组，无法自动放行 UDP 69：请在部署环境变量里配 "
+    "MBOT_PANEL_SECURITY_LIST_ID（面板服务器所在子网的安全列表 OCID）"
+    "后再开启 TFTP 节点。")
+# 面板安全组 OCID 占位符（与 tgbot/handlers_extra.py 一致）。
+PANEL_SECURITY_LIST_PLACEHOLDER = "ocid1.securitylist.oc1..xxxxxxxx"
+# =====================================================
+
+# TFTP 操作码。
+_OP_RRQ = 1
+_OP_WRQ = 2
+_OP_DATA = 3
+_OP_ACK = 4
+_OP_ERROR = 5
+# TFTP 错误码（RFC 1350）。
+_ERR_NOT_DEFINED = 0
+_ERR_NOT_FOUND = 1
+_ERR_ACCESS_VIOLATION = 2
+_ERR_ILLEGAL_OPERATION = 4
+
+# 传输重试：每块等 ACK 的超时（秒）与重发次数。
+_ACK_TIMEOUT = 5
+_ACK_RETRIES = 3
+
+
+def _now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _parse_iso(value):
+    """ISO 时间串 -> datetime；解析不出返回 None。"""
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def data_dir_default():
+    """状态与启动文件所在目录（与 web/config.py 的 DATA_DIR 同款
+    解析：环境变量 MBOT_WEB_DATA_DIR，默认 ~/workspace/rbot-clone/web/data）。
+
+    oci 层不 import web.config，避免循环依赖；解析规则保持一致。
+    """
+    return os.path.expanduser(os.environ.get(
+        "MBOT_WEB_DATA_DIR", "~/workspace/rbot-clone/web/data"))
+
+
+def panel_security_list_id():
+    """面板安全组 OCID（环境变量 MBOT_PANEL_SECURITY_LIST_ID）。
+
+    未配置或仍是占位符时返回 ""（调用方按“未配置”报错）。
+    """
+    value = (os.environ.get("MBOT_PANEL_SECURITY_LIST_ID") or "").strip()
+    if not value or "xxxxxxxx" in value:
+        return ""
+    return value
+
+
+def _panel_security_list_region():
+    """从面板安全组 OCID 里解析区域（ocid1.securitylist.oc1.<区域>.<id>）。
+
+    解析不出返回 None。
+    """
+    sl_id = panel_security_list_id()
+    if not sl_id:
+        return None
+    parts = sl_id.split(".")
+    if len(parts) >= 4 and parts[0] == "ocid1" \
+            and parts[1] == "securitylist":
+        return parts[3]
+    return None
+
+
+def _is_in_allowlist(client_ip, allowlist):
+    """请求方 IP 是否在 allowlist（CIDR 字符串列表）里。
+
+    allowlist 为空 = 一个都不放（默认拒绝，最安全）。
+    """
+    try:
+        addr = ipaddress.ip_address(client_ip)
+    except ValueError:
+        return False
+    for entry in allowlist or []:
+        try:
+            network = ipaddress.ip_network(entry, strict=False)
+        except ValueError:
+            continue
+        if addr in network:
+            return True
+    return False
+
+
+def ensure_boot_files(data_dir=None, download=True):
+    """确保两个 netboot 启动文件就绪（DATA_DIR/tftp/ 下）。
+
+    缺文件且 download=True 时从官方地址下载并缓存（下载失败抛
+    ValueError，写明是哪个文件、什么错）；download=False 时只报
+    缺哪些文件。返回 {文件名: 是否就绪}。
+    """
+    base = data_dir or data_dir_default()
+    files_dir = os.path.join(base, TFTP_DIRNAME)
+    os.makedirs(files_dir, exist_ok=True)
+    ready = {}
+    for name, url in NETBOOT_DOWNLOAD_URLS.items():
+        path = os.path.join(files_dir, name)
+        if os.path.isfile(path) and os.path.getsize(path) >= DOWNLOAD_MIN_BYTES:
+            ready[name] = True
+            continue
+        if not download:
+            ready[name] = False
+            continue
+        logger.info("TFTP 启动文件缺失，正在下载：%s <- %s", name, url)
+        try:
+            request = urllib.request.Request(
+                url, headers={"User-Agent": "M_Bot"})
+            with urllib.request.urlopen(request,
+                                       timeout=DOWNLOAD_TIMEOUT) as resp:
+                data = resp.read()
+        except Exception as exc:  # noqa: BLE001 - 下载失败要明确报错
+            raise ValueError(
+                f"TFTP 启动文件下载失败：{name}（{url}）：{exc}，"
+                "请检查面板服务器出站网络后重试") from exc
+        if len(data) < DOWNLOAD_MIN_BYTES or not data.startswith(b"MZ"):
+            raise ValueError(
+                f"TFTP 启动文件下载失败：{name} 下到的不是有效的 .efi "
+                f"文件（{len(data)} 字节），请检查网络后重试")
+        tmp_path = path + ".tmp"
+        with open(tmp_path, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp_path, path)
+        logger.info("TFTP 启动文件已下载缓存：%s（%d 字节）",
+                    name, len(data))
+        ready[name] = True
+    return ready
+
+
+class TFTPServer:
+    """最小 TFTP 服务端（只读，RFC 1350）。
+
+    只实现 RRQ + octet 模式 + 512 字节块；WRQ、非 octet 模式、
+    白名单外文件一律回 TFTP ERROR。来源限制：请求方 IP 必须在
+    allowlist（CIDR 列表）里，否则回 ERROR 2（拒绝访问）。
+
+    跑在一个守护线程里（serve_forever），stop() 停掉。port 默认
+    69（本机 root 能绑）；测试时传测试端口。
+    """
+
+    def __init__(self, files_dir, allowlist=None, port=TFTP_PORT):
+        self.files_dir = files_dir
+        self.allowlist = [normalize_source(entry)
+                          for entry in (allowlist or [])]
+        self.port = port
+        self._sock = None
+        self._thread = None
+        self._stop = threading.Event()
+
+    @property
+    def running(self):
+        """服务线程是否在跑。"""
+        return self._thread is not None and self._thread.is_alive()
+
+    def start(self):
+        """绑定 UDP 端口并起服务线程。已在跑时直接返回。"""
+        if self.running:
+            return
+        self._stop.clear()
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(("0.0.0.0", self.port))
+        sock.settimeout(0.5)
+        self._sock = sock
+        self._thread = threading.Thread(
+            target=self._serve_loop, daemon=True,
+            name=f"tftp-server-{self.port}")
+        self._thread.start()
+        logger.info("TFTP 服务已启动：UDP %d，文件目录 %s，允许来源 %s",
+                    self.port, self.files_dir, self.allowlist)
+
+    def stop(self):
+        """停服务线程并关 socket。"""
+        self._stop.set()
+        thread, self._thread = self._thread, None
+        sock, self._sock = self._sock, None
+        if sock is not None:
+            try:
+                sock.close()
+            except OSError:
+                pass
+        if thread is not None:
+            thread.join(timeout=5)
+        logger.info("TFTP 服务已停止：UDP %d", self.port)
+
+    # ================= 协议处理 =================
+
+    def _error_packet(self, code, message):
+        """TFTP ERROR 包：opcode(2) + code(2) + message + NUL。"""
+        return (b"\x00\x05" + code.to_bytes(2, "big")
+                + message.encode("utf-8", "ignore") + b"\x00")
+
+    def _serve_loop(self):
+        """主循环：收包 → 按操作码分发（只处理 RRQ/WRQ，其余忽略）。"""
+        sock = self._sock
+        while not self._stop.is_set():
+            try:
+                data, addr = sock.recvfrom(2048)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            self._dispatch(sock, addr, data)
+
+    def _dispatch(self, sock, addr, data):
+        """按操作码分发一个收到的包（主循环与测试共用）。"""
+        if not data or len(data) < 4:
+            return
+        opcode = int.from_bytes(data[:2], "big")
+        if opcode == _OP_RRQ:
+            self._handle_rrq(sock, addr, data)
+        elif opcode == _OP_WRQ:
+            sock.sendto(self._error_packet(
+                _ERR_ILLEGAL_OPERATION,
+                "TFTP 写操作不允许（本节点只读）"), addr)
+            logger.warning("TFTP WRQ 已拒绝：%s", addr[0])
+        # DATA/ACK/ERROR 包是某次传输里的，不走主循环处理。
+
+    def _handle_rrq(self, sock, addr, data):
+        """处理一个 RRQ：来源检查 → 文件名/模式检查 → 分块发送。"""
+        client_ip = addr[0]
+        try:
+            parts = data[2:].split(b"\x00")
+            filename = parts[0].decode("utf-8", "ignore")
+            mode = parts[1].decode("utf-8", "ignore").lower() \
+                if len(parts) > 1 else ""
+        except Exception:  # noqa: BLE001 - 畸形包直接拒绝
+            sock.sendto(self._error_packet(
+                _ERR_ILLEGAL_OPERATION, "请求格式非法"), addr)
+            return
+        if not _is_in_allowlist(client_ip, self.allowlist):
+            sock.sendto(self._error_packet(
+                _ERR_ACCESS_VIOLATION,
+                "拒绝访问：你的 IP 不在本次 TFTP 允许来源里"), addr)
+            logger.warning("TFTP 请求已拒绝（来源不在 allowlist）：%s "
+                           "要 %s", client_ip, filename)
+            return
+        if mode != "octet":
+            sock.sendto(self._error_packet(
+                _ERR_ILLEGAL_OPERATION,
+                "只支持 octet 模式"), addr)
+            logger.warning("TFTP 请求已拒绝（非 octet 模式 %r）：%s",
+                           mode, client_ip)
+            return
+        if filename not in NETBOOT_FILES:
+            sock.sendto(self._error_packet(
+                _ERR_NOT_FOUND, f"文件不存在：{filename}"), addr)
+            logger.warning("TFTP 请求已拒绝（未知文件 %r）：%s",
+                           filename, client_ip)
+            return
+        path = os.path.join(self.files_dir, filename)
+        try:
+            with open(path, "rb") as handle:
+                content = handle.read()
+        except OSError as exc:
+            sock.sendto(self._error_packet(
+                _ERR_NOT_FOUND, f"文件不可读：{filename}"), addr)
+            logger.warning("TFTP 请求失败（文件不可读 %s）：%s",
+                           filename, exc)
+            return
+        logger.info("TFTP 开始传输：%s -> %s（%d 字节）",
+                    filename, client_ip, len(content))
+        self._send_file(sock, addr, content)
+        logger.info("TFTP 传输结束：%s -> %s", filename, client_ip)
+
+    def _send_file(self, sock, addr, content):
+        """按 512 字节块发 DATA，等 ACK；超时重发，超次放弃。"""
+        block = 1
+        offset = 0
+        sock.settimeout(_ACK_TIMEOUT)
+        try:
+            while True:
+                if self._stop.is_set():
+                    return
+                chunk = content[offset:offset + TFTP_BLOCK_SIZE]
+                packet = (b"\x00\x03" + block.to_bytes(2, "big") + chunk)
+                acked = False
+                for _ in range(_ACK_RETRIES + 1):
+                    if self._stop.is_set():
+                        return
+                    try:
+                        sock.sendto(packet, addr)
+                        resp, peer = sock.recvfrom(2048)
+                    except socket.timeout:
+                        continue
+                    except OSError:
+                        return
+                    if peer != addr or len(resp) < 4:
+                        continue
+                    opcode = int.from_bytes(resp[:2], "big")
+                    if opcode == _OP_ACK and int.from_bytes(
+                            resp[2:4], "big") == block:
+                        acked = True
+                        break
+                    if opcode == _OP_ERROR:
+                        return
+                if not acked:
+                    logger.warning("TFTP 传输放弃：%s 第 %d 块无 ACK",
+                                   addr[0], block)
+                    return
+                offset += len(chunk)
+                if len(chunk) < TFTP_BLOCK_SIZE:
+                    return
+                block = (block + 1) % 65536
+        finally:
+            sock.settimeout(0.5)
+
+
+class TFTPManager:
+    """TFTP 开关状态机：状态文件 + 服务 + 防火墙 + UFW + 自动关。
+
+    单例见 get_manager()；测试直接 new TFTPManager（自带临时
+    data_dir）。cli_factory：无参返回面板安全组对应的 OCIClient
+    （web 路由与机器人端各自提供；测试直接传 cli）。
+    """
+
+    def __init__(self, data_dir=None, cli_factory=None,
+                 check_interval=30, port=TFTP_PORT):
+        self.data_dir = data_dir or data_dir_default()
+        self.state_path = os.path.join(self.data_dir, STATE_FILENAME)
+        self.files_dir = os.path.join(self.data_dir, TFTP_DIRNAME)
+        self.cli_factory = cli_factory
+        self.check_interval = check_interval
+        self.port = port
+        self._server = None
+        self._panel_cli = None  # 开时用的面板 OCI 客户端（关时收回规则用）
+        self._watchdog_thread = None
+        self._watchdog_stop = threading.Event()
+        self._lock = threading.Lock()
+        self._run_status_fn = None  # 测试注入：run_id -> 状态字符串
+        self._node_ip_fn = None  # 测试注入：() -> 节点 IP
+
+    # ================= 状态文件 =================
+
+    def _default_state(self):
+        return {
+            "enabled": False,
+            "node_ip": None,
+            "started_at": None,
+            "expires_at": None,
+            "auto_off_minutes": None,
+            "allowed_source": None,
+            "allowed_source_kind": None,
+            "stop_after_run_id": None,
+            "firewall": None,
+            "operator": None,
+            "history": [],
+        }
+
+    def load_state(self):
+        """读状态文件；没有/损坏时返回默认关闭状态（损坏记日志）。"""
+        try:
+            with open(self.state_path, encoding="utf-8") as handle:
+                state = json.load(handle)
+            if not isinstance(state, dict):
+                raise ValueError("状态文件不是 JSON 对象")
+            merged = self._default_state()
+            merged.update(state)
+            return merged
+        except FileNotFoundError:
+            return self._default_state()
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            logger.warning("TFTP 状态文件损坏，按关闭处理（%s）：%s",
+                           self.state_path, exc)
+            return self._default_state()
+
+    def _save_state(self, state):
+        """原子写状态文件（先写临时文件再替换）。"""
+        os.makedirs(self.data_dir, exist_ok=True)
+        tmp_path = self.state_path + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as handle:
+            json.dump(state, handle, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, self.state_path)
+
+    def _record(self, state, action, operator, detail=""):
+        """往状态历史里记一条（最多保留 MAX_HISTORY 条）。"""
+        entry = {"ts": _now_iso(), "action": action,
+                 "operator": operator or "", "detail": detail or ""}
+        history = list(state.get("history") or [])
+        history.append(entry)
+        state["history"] = history[-MAX_HISTORY:]
+        logger.info("TFTP %s（操作人 %s）：%s", action,
+                    operator or "-", detail or "")
+
+    # ================= 对外状态 =================
+
+    def status_dict(self):
+        """给面板 / 机器人端的状态快照（可 JSON 序列化）。
+
+        enabled 为 True 且已到期时，先做一次到期检查再返回
+        （状态文件里的过期开启不会一直谎报开启中）。
+        """
+        with self._lock:
+            state = self.load_state()
+            expired = self._is_expired(state)
+            if state.get("enabled") and expired:
+                state = self._do_stop_locked(
+                    state, operator="auto", reason="到期自动关")
+            ready = {}
+            for name in NETBOOT_FILES:
+                path = os.path.join(self.files_dir, name)
+                ready[name] = (os.path.isfile(path)
+                               and os.path.getsize(path)
+                               >= DOWNLOAD_MIN_BYTES)
+            return {
+                "enabled": bool(state.get("enabled")),
+                "node_ip": state.get("node_ip"),
+                "started_at": state.get("started_at"),
+                "expires_at": state.get("expires_at"),
+                "auto_off_minutes": state.get("auto_off_minutes"),
+                "allowed_source": state.get("allowed_source"),
+                "allowed_source_kind": state.get("allowed_source_kind"),
+                "stop_after_run_id": state.get("stop_after_run_id"),
+                "firewall": state.get("firewall"),
+                "operator": state.get("operator"),
+                "server_running": bool(
+                    self._server is not None and self._server.running),
+                "server_port": self.port,
+                "files_ready": ready,
+                "files_dir": self.files_dir,
+                "panel_security_list_configured": bool(
+                    panel_security_list_id()),
+                "history": list(state.get("history") or [])[-10:],
+            }
+
+    def _is_expired(self, state):
+        """状态是否已到期（未开启 / 无到期时间时不算到期）。"""
+        if not state.get("enabled"):
+            return False
+        expires = _parse_iso(state.get("expires_at"))
+        if expires is None:
+            return False
+        return datetime.now(timezone.utc) >= expires
+
+    # ================= UFW =================
+
+    def _ufw_status_active(self):
+        """UFW 是否启用（`ufw status` 含 "Status: active"）。
+
+        没有 ufw 命令 / 执行失败时返回 None（未知）。
+        """
+        if shutil.which("ufw") is None:
+            return None
+        try:
+            proc = subprocess.run(
+                ["ufw", "status"], capture_output=True, text=True,
+                timeout=15)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        output = (proc.stdout or "") + (proc.stderr or "")
+        if "Status: active" in output:
+            return True
+        if "Status: inactive" in output:
+            return False
+        return None
+
+    def ufw_active(self):
+        """对外：UFW 是否启用（True / False / None 未知）。"""
+        return self._ufw_status_active()
+
+    def _ufw_apply(self, allow):
+        """UFW 放行 / 收回 69/udp（尽力而为）。
+
+        返回 (applied, note)：UFW 未启用或无命令时不执行，note 说明
+        原因；执行失败记日志、不抛异常（OCI 安全列表才是主防线）。
+        """
+        active = self._ufw_status_active()
+        if active is not True:
+            return False, ("UFW 未启用，只走 OCI 安全列表"
+                           if active is False else
+                           "UFW 状态未知，未改 UFW 规则")
+        cmd = (["ufw", "allow", "69/udp"] if allow else
+               ["ufw", "delete", "allow", "69/udp"])
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True,
+                                  timeout=30)
+        except (OSError, subprocess.SubprocessError) as exc:
+            logger.warning("UFW %s 失败：%s", "放行" if allow else "收回",
+                           exc)
+            return False, f"UFW {'放行' if allow else '收回'}失败：{exc}"
+        output = (proc.stdout or "") + (proc.stderr or "")
+        if proc.returncode != 0:
+            logger.warning("UFW %s 失败（退出码 %d）：%s",
+                           "放行" if allow else "收回",
+                           proc.returncode, output.strip())
+            return False, (f"UFW {'放行' if allow else '收回'}失败："
+                           f"{output.strip()[:200]}")
+        logger.info("UFW 已%s 69/udp", "放行" if allow else "收回")
+        return True, f"UFW 已{'放行' if allow else '收回'} 69/udp"
+
+    # ================= 防火墙（OCI 安全列表） =================
+
+    def _tftp_rule(self, source):
+        """本次 TFTP 的 OCI 入方向规则（UDP 69，单来源）。"""
+        return validate_rule_input(
+            "udp", port_min=TFTP_PORT, port_max=TFTP_PORT, source=source,
+            description=TFTP_RULE_DESCRIPTION)
+
+    def _rule_exists(self, cli, sl_id, rule):
+        """面板安全组里是否已有这条规则（有则不重复加）。"""
+        try:
+            from oci.firewall import _get_security_list
+            current = _get_security_list(cli, sl_id) or {}
+            rules = current.get("ingress-security-rules") or []
+            return any(rules_equal(r, rule) for r in rules)
+        except Exception as exc:  # noqa: BLE001 - 查不到就当没有，走添加流程
+            logger.warning("TFTP 防火墙复核读取失败（当作无规则处理）：%s",
+                           exc)
+            return False
+
+    def _open_firewall(self, cli, source):
+        """在面板安全组上加 UDP 69 规则。返回 firewall 记录 dict。"""
+        sl_id = panel_security_list_id()
+        if not sl_id:
+            raise ValueError(PANEL_SECURITY_LIST_MISSING_ERROR)
+        rule = self._tftp_rule(source)
+        if self._rule_exists(cli, sl_id, rule):
+            logger.info("TFTP 防火墙规则已存在，不重复添加：%s", source)
+            return {"target_type": TARGET_SECURITY_LIST,
+                    "target_id": sl_id, "rule": rule,
+                    "already_existed": True}
+        add_rule(cli, target_type=TARGET_SECURITY_LIST,
+                 target_id=sl_id, rule=rule)
+        logger.info("TFTP 防火墙规则已添加：UDP 69 <- %s（安全列表 …%s）",
+                    source, sl_id[-8:])
+        return {"target_type": TARGET_SECURITY_LIST,
+                "target_id": sl_id, "rule": rule,
+                "already_existed": False}
+
+    def _close_firewall(self, cli, firewall_record):
+        """按记录删 UDP 69 规则。找不到就记日志、不报错。"""
+        if not firewall_record:
+            return
+        rule = firewall_record.get("rule")
+        sl_id = firewall_record.get("target_id")
+        if not rule or not sl_id:
+            return
+        if cli is None:
+            logger.warning("TFTP 防火墙收回跳过：无 OCI 客户端（规则 %s "
+                           "可能仍在，请人工检查面板安全组）",
+                           firewall_record)
+            return
+        try:
+            delete_rule(cli, target_type=TARGET_SECURITY_LIST,
+                        target_id=sl_id, rule=rule)
+            logger.info("TFTP 防火墙规则已收回：UDP 69（安全列表 …%s）",
+                        sl_id[-8:])
+        except ValueError as exc:
+            logger.info("TFTP 防火墙规则收回时未找到（可能已被别人删掉，"
+                        "不报错）：%s", exc)
+        except Exception as exc:  # noqa: BLE001 - 收回失败只记日志
+            logger.warning("TFTP 防火墙规则收回失败（请人工检查）：%s", exc)
+
+    # ================= 开 / 关 =================
+
+    def start(self, operator, auto_off_minutes=DEFAULT_AUTO_OFF_MINUTES,
+              allowed_source=None, allowed_source_kind=None,
+              node_ip=None, stop_after_run_id=None, cli=None,
+              download=True):
+        """开启 TFTP 节点。
+
+        流程：校验时长/来源 → 确保启动文件（缺了就下载）→ 定节点 IP
+        （面板本机出口 IP）→ 面板安全组放行 UDP 69（未配安全组直接
+        报错，不静默跳过）→ UFW 放行（启用时）→ 起服务 → 写 env 与
+        状态文件 → 起自动关守护线程。任何一步失败，已做的防火墙改动
+        会尽力回滚。已开启时抛 ValueError。
+        返回 status_dict()。
+        """
+        with self._lock:
+            state = self.load_state()
+            if state.get("enabled") and not self._is_expired(state):
+                raise ValueError(
+                    "TFTP 节点已开启（节点 "
+                    f"{state.get('node_ip') or '?'}，到期 "
+                    f"{state.get('expires_at') or '?'}），请先关闭再重开")
+            if state.get("enabled") and self._is_expired(state):
+                state = self._do_stop_locked(
+                    state, operator="auto", reason="到期自动关")
+            minutes = auto_off_minutes
+            if not isinstance(minutes, int) or isinstance(minutes, bool) \
+                    or not MIN_AUTO_OFF_MINUTES <= minutes \
+                    <= MAX_AUTO_OFF_MINUTES:
+                raise ValueError(
+                    f"自动关时长须为 {MIN_AUTO_OFF_MINUTES}–"
+                    f"{MAX_AUTO_OFF_MINUTES} 的整数分钟，收到 {minutes!r}")
+            if not allowed_source:
+                raise ValueError("开启 TFTP 节点必须指定允许来源")
+            source = normalize_source(allowed_source)
+            ready = ensure_boot_files(self.data_dir, download=download)
+            missing = [name for name, ok in ready.items() if not ok]
+            if missing:
+                raise ValueError(
+                    "TFTP 启动文件未就绪（缺 "
+                    + "、".join(missing) + "），下载失败或被禁用，请检查"
+                    "面板服务器出站网络后重试")
+            node = node_ip or (self._node_ip_fn() if self._node_ip_fn
+                               else get_server_egress_ip())
+            sl_id = panel_security_list_id()
+            if not sl_id:
+                raise ValueError(PANEL_SECURITY_LIST_MISSING_ERROR)
+            panel_cli = cli
+            if panel_cli is None and self.cli_factory is not None:
+                panel_cli = self.cli_factory()
+            if panel_cli is None:
+                raise ValueError(
+                    "无法获取面板安全组对应的 OCI 客户端，无法自动放行 "
+                    "UDP 69（请确认面板安全组所在区域的账号已配置）")
+            firewall_record = None
+            server = None
+            try:
+                firewall_record = self._open_firewall(panel_cli, source)
+                ufw_applied, ufw_note = self._ufw_apply(allow=True)
+                firewall_record = dict(firewall_record,
+                                       ufw_applied=ufw_applied,
+                                       ufw_note=ufw_note)
+                server = TFTPServer(self.files_dir, allowlist=[source],
+                                    port=self.port)
+                server.start()
+            except Exception:
+                if firewall_record is not None:
+                    self._close_firewall(panel_cli, firewall_record)
+                if server is not None:
+                    server.stop()
+                raise
+            now = datetime.now(timezone.utc)
+            expires = now + timedelta(minutes=minutes)
+            self._server = server
+            # 留住开时用的面板客户端：关（手动/到期/轮次结束）时收回
+            # 防火墙规则要用它；跨进程关（机器人端关网页端开的节点）
+            # 时走 cli_factory。
+            self._panel_cli = panel_cli
+            state.update({
+                "enabled": True,
+                "node_ip": node,
+                "started_at": now.isoformat(),
+                "expires_at": expires.isoformat(),
+                "auto_off_minutes": minutes,
+                "allowed_source": source,
+                "allowed_source_kind": allowed_source_kind or "",
+                "stop_after_run_id": stop_after_run_id or None,
+                "firewall": firewall_record,
+                "operator": operator or "",
+            })
+            os.environ["MBOT_TFTP_NODE"] = node
+            self._record(state, "start", operator,
+                         f"节点 {node}，来源 {source}，"
+                         f"{minutes} 分钟后自动关"
+                         + (f"，关联救砖轮次 {stop_after_run_id}"
+                            if stop_after_run_id else ""))
+            self._save_state(state)
+            self._ensure_watchdog_locked()
+            return self._status_locked(state)
+
+    def stop(self, operator, reason="manual"):
+        """关闭 TFTP 节点：停服务、收回防火墙、清 env。
+
+        未开启时直接返回当前状态（不报错）。防火墙规则找不到时记
+        日志、不报错。
+        """
+        with self._lock:
+            state = self.load_state()
+            if not state.get("enabled"):
+                return self._status_locked(state)
+            state = self._do_stop_locked(state, operator=operator,
+                                         reason=reason)
+            return self._status_locked(state)
+
+    def _do_stop_locked(self, state, operator, reason, cli=None):
+        """关的实际执行（调用方须已持锁；不返回 status，只改 state）。
+
+        cli：收回防火墙规则用的面板客户端；不传时用开时留住的那个，
+        再没有就走 cli_factory，都没有则只记日志（规则可能仍在）。
+        """
+        server, self._server = self._server, None
+        if server is not None:
+            server.stop()
+        panel_cli = cli if cli is not None else self._panel_cli
+        if panel_cli is None and self.cli_factory is not None:
+            try:
+                panel_cli = self.cli_factory()
+            except Exception as exc:  # noqa: BLE001 - 取不到 cli 只影响收回
+                logger.warning("TFTP 关闭时取面板 OCI 客户端失败（防火墙"
+                               "规则可能未收回）：%s", exc)
+        self._close_firewall(panel_cli, state.get("firewall"))
+        self._panel_cli = None
+        self._ufw_apply(allow=False)
+        node = state.get("node_ip")
+        if node and os.environ.get("MBOT_TFTP_NODE") == node:
+            os.environ.pop("MBOT_TFTP_NODE", None)
+        detail = (f"节点 {node or '?'}，原因：{reason}")
+        state.update({
+            "enabled": False,
+            "node_ip": None,
+            "started_at": None,
+            "expires_at": None,
+            "auto_off_minutes": None,
+            "allowed_source": None,
+            "allowed_source_kind": None,
+            "stop_after_run_id": None,
+            "firewall": None,
+            "operator": operator or "",
+        })
+        self._record(state, "stop", operator, detail)
+        self._save_state(state)
+        return state
+
+    def _status_locked(self, state):
+        """按给定 state 拼 status（调用方须已持锁）。"""
+        ready = {}
+        for name in NETBOOT_FILES:
+            path = os.path.join(self.files_dir, name)
+            ready[name] = (os.path.isfile(path)
+                           and os.path.getsize(path)
+                           >= DOWNLOAD_MIN_BYTES)
+        return {
+            "enabled": bool(state.get("enabled")),
+            "node_ip": state.get("node_ip"),
+            "started_at": state.get("started_at"),
+            "expires_at": state.get("expires_at"),
+            "auto_off_minutes": state.get("auto_off_minutes"),
+            "allowed_source": state.get("allowed_source"),
+            "allowed_source_kind": state.get("allowed_source_kind"),
+            "stop_after_run_id": state.get("stop_after_run_id"),
+            "firewall": state.get("firewall"),
+            "operator": state.get("operator"),
+            "server_running": bool(
+                self._server is not None and self._server.running),
+            "server_port": self.port,
+            "files_ready": ready,
+            "files_dir": self.files_dir,
+            "panel_security_list_configured": bool(
+                panel_security_list_id()),
+            "history": list(state.get("history") or [])[-10:],
+        }
+
+    # ================= 自动关（守护线程） =================
+
+    def _run_finished(self, run_id):
+        """关联的救砖轮次是否已结束（done / failed / stopped）。
+
+        轮次不存在或查不到时返回 None（不据此自动关，避免轮次表
+        刚建还没入库就误关）。测试可注入 _run_status_fn。
+        """
+        if not run_id:
+            return None
+        if self._run_status_fn is not None:
+            try:
+                status = self._run_status_fn(run_id)
+            except Exception:  # noqa: BLE001 - 查不到就不关
+                return None
+            if status is None:
+                return None
+            return status in ("done", "failed", "stopped")
+        try:
+            from web.routes.console_rescue import _RUNS, _RUNS_LOCK
+            with _RUNS_LOCK:
+                run = _RUNS.get(run_id)
+            if run is None:
+                return None
+            return run.status in ("done", "failed", "stopped")
+        except Exception:  # noqa: BLE001 - web 层不可用时不自动关
+            return None
+
+    def tick(self):
+        """一次自动关检查（守护线程每 check_interval 秒调一次；
+        测试直接调它）：到期或关联轮次结束就自动停。"""
+        with self._lock:
+            state = self.load_state()
+            if not state.get("enabled"):
+                return
+            if self._is_expired(state):
+                self._do_stop_locked(state, operator="auto",
+                                     reason="到期自动关")
+                return
+            run_id = state.get("stop_after_run_id")
+            if run_id and self._run_finished(run_id):
+                self._do_stop_locked(
+                    state, operator="auto",
+                    reason=f"关联救砖轮次 {run_id} 已结束，自动关")
+
+    def _watchdog_loop(self):
+        """守护线程：每 check_interval 秒检查一次到期/关联轮次。"""
+        while not self._watchdog_stop.wait(timeout=self.check_interval):
+            try:
+                self.tick()
+            except Exception as exc:  # noqa: BLE001 - 守护线程不炸
+                logger.warning("TFTP 自动关检查异常：%s", exc)
+
+    def _ensure_watchdog_locked(self):
+        """起守护线程（只起一次；调用方须已持锁）。"""
+        if self._watchdog_thread is not None \
+                and self._watchdog_thread.is_alive():
+            return
+        self._watchdog_stop.clear()
+        self._watchdog_thread = threading.Thread(
+            target=self._watchdog_loop, daemon=True,
+            name="tftp-watchdog")
+        self._watchdog_thread.start()
+
+    def ensure_watchdog(self):
+        """对外：确保守护线程在跑（web 启动恢复时调）。"""
+        with self._lock:
+            self._ensure_watchdog_locked()
+
+    # ================= 启动恢复 =================
+
+    def restore_on_startup(self, cli=None):
+        """web 重启时恢复：读状态文件，未到期则恢复服务与 env，
+        已到期则保持关闭（状态文件改成关闭并记历史）。
+
+        防火墙规则本身在 OCI 侧是持久的，不用重加；只在规则丢了
+        且能拿到 cli 时补加。返回 status_dict()。
+        """
+        with self._lock:
+            state = self.load_state()
+            if not state.get("enabled"):
+                return self._status_locked(state)
+            panel_cli = cli
+            if panel_cli is None and self.cli_factory is not None:
+                try:
+                    panel_cli = self.cli_factory()
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("TFTP 启动恢复取 OCI 客户端失败"
+                                   "（防火墙不复核，服务仍恢复）：%s", exc)
+                    panel_cli = None
+            if self._is_expired(state):
+                state = self._do_stop_locked(
+                    state, operator="auto",
+                    reason="web 重启时发现已到期，保持关闭",
+                    cli=panel_cli)
+                return self._status_locked(state)
+            source = state.get("allowed_source")
+            node = state.get("node_ip")
+            try:
+                ensure_boot_files(self.data_dir, download=True)
+            except ValueError as exc:
+                logger.warning("TFTP 启动恢复失败（启动文件不就绪，"
+                               "保持关闭）：%s", exc)
+                state = self._do_stop_locked(
+                    state, operator="auto",
+                    reason=f"web 重启时启动文件不就绪，保持关闭：{exc}",
+                    cli=panel_cli)
+                return self._status_locked(state)
+            firewall_record = state.get("firewall") or {}
+            if panel_cli is not None and source:
+                try:
+                    rule = self._tftp_rule(source)
+                    if not self._rule_exists(
+                            panel_cli, panel_security_list_id(), rule):
+                        record = self._open_firewall(panel_cli, source)
+                        firewall_record = dict(
+                            record,
+                            ufw_applied=firewall_record.get("ufw_applied"),
+                            ufw_note=firewall_record.get("ufw_note"))
+                        state["firewall"] = firewall_record
+                except Exception as exc:  # noqa: BLE001 - 补加失败只记日志
+                    logger.warning("TFTP 启动恢复补加防火墙规则失败：%s",
+                                   exc)
+            try:
+                server = TFTPServer(self.files_dir,
+                                    allowlist=[source] if source else [],
+                                    port=self.port)
+                server.start()
+                self._server = server
+            except OSError as exc:
+                logger.warning("TFTP 启动恢复绑定 UDP %d 失败（保持关闭，"
+                               "防火墙规则可能仍在）：%s", self.port, exc)
+                state = self._do_stop_locked(
+                    state, operator="auto",
+                    reason=f"web 重启时绑定 UDP {self.port} 失败：{exc}",
+                    cli=panel_cli)
+                return self._status_locked(state)
+            if node:
+                os.environ["MBOT_TFTP_NODE"] = node
+            self._panel_cli = panel_cli
+            self._record(state, "restore", "system",
+                         f"web 重启恢复服务：节点 {node}，来源 {source}，"
+                         f"到期 {state.get('expires_at')}")
+            self._save_state(state)
+            self._ensure_watchdog_locked()
+            return self._status_locked(state)
+
+
+_MANAGERS = {}
+_MANAGERS_LOCK = threading.Lock()
+
+
+def get_manager(data_dir=None, cli_factory=None):
+    """取 TFTPManager 单例（按 data_dir 区分；测试用新 TFTPManager）。"""
+    key = data_dir or data_dir_default()
+    with _MANAGERS_LOCK:
+        manager = _MANAGERS.get(key)
+        if manager is None:
+            manager = TFTPManager(data_dir=key,
+                                  cli_factory=cli_factory)
+            _MANAGERS[key] = manager
+        elif cli_factory is not None:
+            manager.cli_factory = cli_factory
+        return manager
+
+
+def get_local_tftp_node(data_dir=None):
+    """本地 TFTP 节点 IP（开着且未到期时返回节点 IP，否则 None）。
+
+    供 oci/console_rescue.py 的前置检查与 oci/rescue.py 的向导用：
+    显式传入 > env MBOT_TFTP_NODE > 本地 TFTP 状态 > 默认节点列表。
+    只读状态文件，不起服务、不改任何东西。
+    """
+    manager = get_manager(data_dir=data_dir)
+    state = manager.load_state()
+    if not state.get("enabled"):
+        return None
+    if manager._is_expired(state):
+        return None
+    node = state.get("node_ip")
+    if not node:
+        return None
+    try:
+        ipaddress.ip_address(node)
+    except ValueError:
+        return None
+    return node

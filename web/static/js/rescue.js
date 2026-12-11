@@ -25,7 +25,7 @@
 
   function fillInstanceSelects() {
     ["preflight-instance", "restore-instance", "diskless-instance",
-     "netboot-instance", "auto-rescue-instance"].forEach(function (id) {
+     "netboot-instance", "auto-rescue-instance", "tftp-instance"].forEach(function (id) {
       var sel = qs(id);
       if (!sel) return;
       sel.innerHTML = instances.map(function (inst, i) {
@@ -107,8 +107,131 @@
   }
 
   function loadAll() {
-    return Promise.all([loadInstances(), loadBackups(), loadOrphans(), loadConsoles()])
+    return Promise.all([loadInstances(), loadBackups(), loadOrphans(), loadConsoles(), loadTftpStatus()])
       .catch(function (err) { MBot.toast(t("rescue.load_failed", { error: err.message })); });
+  }
+
+  /* TFTP 救砖节点开关：状态展示 + 两步确认开/关（先拿预览弹框，
+     用户确认后带 confirm=true 再调一次；不用原生 confirm 弹框）。 */
+  var tftpStatus = null;
+
+  function renderTftpStatus(status) {
+    tftpStatus = status;
+    var el = qs("tftp-status");
+    if (!el) return;
+    if (!status) { el.textContent = t("rescue.tftp_load_failed"); return; }
+    var lines = [];
+    lines.push(t("rescue.tftp_state", { state: status.enabled ? t("rescue.tftp_on") : t("rescue.tftp_off") }));
+    if (status.enabled) {
+      lines.push(t("rescue.tftp_node", { ip: status.node_ip || "?" }));
+      lines.push(t("rescue.tftp_expires", { time: status.expires_at || "?" }));
+      lines.push(t("rescue.tftp_source_line", { source: status.allowed_source || "?" }));
+      lines.push(t("rescue.tftp_auto_off", { minutes: status.auto_off_minutes != null ? status.auto_off_minutes : "?" }));
+      if (status.stop_after_run_id) {
+        lines.push(t("rescue.tftp_run", { run: status.stop_after_run_id }));
+      }
+    }
+    var ready = status.files_ready || {};
+    var missing = Object.keys(ready).filter(function (k) { return !ready[k]; });
+    lines.push(missing.length ? t("rescue.tftp_files_missing", { files: missing.join("、") }) : t("rescue.tftp_files_ready"));
+    if (!status.panel_security_list_configured) {
+      lines.push(t("rescue.tftp_no_panel_sl"));
+    }
+    el.textContent = lines.join("\n");
+  }
+
+  function loadTftpStatus() {
+    return MBot.api("/api/rescue/tftp/status").then(function (r) {
+      renderTftpStatus(r);
+    }).catch(function () {
+      renderTftpStatus(null);
+    });
+  }
+
+  function tftpPreviewHtml(preview) {
+    var lines = [];
+    lines.push("<p>" + MBot.escapeHtml(t("rescue.tftp_preview_node", { ip: preview.node_ip || t("rescue.tftp_node_unknown") })) + "</p>");
+    lines.push("<p>" + MBot.escapeHtml(t("rescue.tftp_preview_source", { source: preview.allowed_source || "?" })) + "</p>");
+    lines.push("<p>" + MBot.escapeHtml(t("rescue.tftp_preview_expires", { time: preview.expires_at || "?" })) + "</p>");
+    (preview.firewall_actions || []).forEach(function (a) {
+      lines.push("<p>• " + MBot.escapeHtml(a) + "</p>");
+    });
+    if (preview.wide_open_warning) {
+      lines.push("<p><strong>" + MBot.escapeHtml(preview.wide_open_warning) + "</strong></p>");
+    }
+    if (preview.shared_warning) {
+      lines.push("<p>" + MBot.escapeHtml(preview.shared_warning) + "</p>");
+    }
+    return lines.join("");
+  }
+
+  function onTftpStart() {
+    var minutes = Number(qs("tftp-minutes").value);
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 480) {
+      MBot.toast(t("rescue.tftp_minutes_invalid"), "error");
+      return;
+    }
+    var kind = qs("tftp-source-kind").value;
+    var body = { auto_off_minutes: minutes, preview: true };
+    if (kind === "custom") {
+      body.allowed_source_kind = "custom";
+      body.allowed_source = qs("tftp-source").value.trim();
+      if (!body.allowed_source) { MBot.toast(t("rescue.tftp_source_required"), "error"); return; }
+    } else if (kind === "instance") {
+      var inst = selectedInstance("tftp-instance");
+      if (!inst) return;
+      body.instance_id = inst.id;
+    } else {
+      body.allowed_source_kind = kind;
+    }
+    if (autoRunId) body.stop_after_run_id = autoRunId;
+    MBot.api(withProfile("/api/rescue/tftp/start"), { method: "POST", body: body })
+      .then(function (res) {
+        if (!res.needs_confirm) return res;
+        return MBot.confirmDialog(
+          t("rescue.tftp_start_confirm_title"),
+          tftpPreviewHtml(res.preview || {}),
+          t("rescue.tftp_start_confirm"), true
+        ).then(function (ok) {
+          if (!ok) return null;
+          var execBody = Object.assign({}, body, { preview: false, confirm: true });
+          return MBot.api(withProfile("/api/rescue/tftp/start"), { method: "POST", body: execBody });
+        });
+      })
+      .then(function (res) {
+        if (!res) { MBot.toast("已取消", "info"); return; }
+        qs("tftp-result").textContent = t("rescue.tftp_started", { ip: res.node_ip || "?" });
+        loadTftpStatus();
+      })
+      .catch(function (err) {
+        qs("tftp-result").textContent = t("rescue.tftp_start_failed", { error: err.message });
+      });
+  }
+
+  function onTftpStop() {
+    MBot.api("/api/rescue/tftp/stop", { method: "POST", body: { preview: true } })
+      .then(function (res) {
+        if (!res.needs_confirm) return res;
+        var preview = res.preview || {};
+        var lines = (preview.firewall_actions || []).map(function (a) {
+          return "<p>• " + MBot.escapeHtml(a) + "</p>";
+        }).join("");
+        return MBot.confirmDialog(
+          t("rescue.tftp_stop_confirm_title"), lines,
+          t("rescue.tftp_stop_confirm"), true
+        ).then(function (ok) {
+          if (!ok) return null;
+          return MBot.api("/api/rescue/tftp/stop", { method: "POST", body: { confirm: true } });
+        });
+      })
+      .then(function (res) {
+        if (!res) { MBot.toast("已取消", "info"); return; }
+        qs("tftp-result").textContent = t("rescue.tftp_stopped");
+        loadTftpStatus();
+      })
+      .catch(function (err) {
+        qs("tftp-result").textContent = t("rescue.tftp_stop_failed", { error: err.message });
+      });
   }
 
   /* 缩容教程：只读静态片段，按当前语言加载（zh/en），跟随语言切换重载。
@@ -310,6 +433,12 @@
     });
 
     qs("btn-refresh-rescue").addEventListener("click", loadAll);
+    qs("btn-tftp-start").addEventListener("click", onTftpStart);
+    qs("btn-tftp-stop").addEventListener("click", onTftpStop);
+    qs("tftp-source-kind").addEventListener("change", function (e) {
+      qs("tftp-source").hidden = e.target.value !== "custom";
+      qs("tftp-instance").hidden = e.target.value !== "instance";
+    });
 
     var shrinkBtn = qs("btn-shrink-tutorial");
     if (shrinkBtn) shrinkBtn.addEventListener("click", function () { setShrinkOpen(!shrinkOpen); });

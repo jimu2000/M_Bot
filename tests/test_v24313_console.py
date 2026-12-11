@@ -509,6 +509,113 @@ class TestConsoleOpenApi(ConsoleWebTestCase):
                 "/terminal?session=session-abc"))
             self.assertIn("console_instance=", body["terminal_url"])
 
+    def _open_with_session_outcome(self, session_outcome):
+        """建连接成功、会话按 session_outcome 走：返回
+        (response, mock_delete_console)。"""
+        import paramiko
+        from web.ssh import UnknownHostKeyError
+        outcomes = {
+            "ok": "session-abc",
+            "unknown_host_key": UnknownHostKeyError(
+                "203.0.113.10", 443, "SHA256:fakefp", "ssh-rsa"),
+            "auth": paramiko.AuthenticationException(),
+            "ssh": paramiko.SSHException("boom"),
+        }
+        outcome = outcomes[session_outcome]
+        with self._resolve(), \
+                patch("web.routes.console_rescue.rescue_create_console",
+                      return_value={
+                          "id": "ocid1.instanceconsoleconnection.oc1..testxxxx",  # noqa: E501
+                          "connection-string": FAKE_CONNECTION_STRING,
+                          "lifecycle-state": "ACTIVE"}), \
+                patch("web.routes.console_rescue.rescue_delete_console") \
+                as mock_delete, \
+                patch.object(console_rescue_routes.web_ssh,
+                             "_console_private_key_path",
+                             return_value="/tmp/fake-rsa"), \
+                patch.object(console_rescue_routes.web_ssh, "manager") \
+                as mock_manager:
+            if isinstance(outcome, Exception):
+                mock_manager.create_console_session.side_effect = outcome
+            else:
+                mock_manager.create_console_session.return_value = outcome
+            r = self.client.post("/api/rescue/console-open",
+                                 json={"instance_id": FAKE_INSTANCE,
+                                       "confirm": True})
+            return r, mock_delete
+
+    def test_host_key_failure_cleans_up_connection(self):
+        """会话抛 UnknownHostKeyError → 409，且删掉刚建的 OCI 连接
+        （幂等修复：不留孤儿连接，重试不再 502）。"""
+        r, mock_delete = self._open_with_session_outcome(
+            "unknown_host_key")
+        self.assertEqual(r.status_code, 409)
+        mock_delete.assert_called_once()
+        args, _ = mock_delete.call_args
+        self.assertEqual(
+            args[1], "ocid1.instanceconsoleconnection.oc1..testxxxx")
+
+    def test_auth_failure_cleans_up_connection(self):
+        r, mock_delete = self._open_with_session_outcome("auth")
+        self.assertEqual(r.status_code, 401)
+        mock_delete.assert_called_once()
+        args, _ = mock_delete.call_args
+        self.assertEqual(
+            args[1], "ocid1.instanceconsoleconnection.oc1..testxxxx")
+
+    def test_ssh_failure_cleans_up_connection(self):
+        r, mock_delete = self._open_with_session_outcome("ssh")
+        self.assertEqual(r.status_code, 502)
+        mock_delete.assert_called_once()
+        args, _ = mock_delete.call_args
+        self.assertEqual(
+            args[1], "ocid1.instanceconsoleconnection.oc1..testxxxx")
+
+    def test_success_does_not_delete_connection(self):
+        r, mock_delete = self._open_with_session_outcome("ok")
+        self.assertEqual(r.status_code, 200)
+        mock_delete.assert_not_called()
+
+    def test_create_console_failure_does_not_delete(self):
+        """rescue_create_console 本身抛错 → 还没建好连接，不调删除，
+        按原路径返回 502。"""
+        from oci.client import OCIError
+        with self._resolve(), \
+                patch("web.routes.console_rescue.rescue_create_console",
+                      side_effect=OCIError("boom")), \
+                patch("web.routes.console_rescue.rescue_delete_console") \
+                as mock_delete:
+            r = self.client.post("/api/rescue/console-open",
+                                 json={"instance_id": FAKE_INSTANCE,
+                                       "confirm": True})
+            self.assertEqual(r.status_code, 502)
+            mock_delete.assert_not_called()
+
+    def test_cleanup_failure_does_not_mask_original_error(self):
+        """删除本身失败 → 只记日志，原始 409 不变。"""
+        import paramiko
+        from web.ssh import UnknownHostKeyError
+        with self._resolve(), \
+                patch("web.routes.console_rescue.rescue_create_console",
+                      return_value={
+                          "id": "ocid1.instanceconsoleconnection.oc1..testxxxx",  # noqa: E501
+                          "connection-string": FAKE_CONNECTION_STRING,
+                          "lifecycle-state": "ACTIVE"}), \
+                patch("web.routes.console_rescue.rescue_delete_console",
+                      side_effect=Exception("delete boom")), \
+                patch.object(console_rescue_routes.web_ssh,
+                             "_console_private_key_path",
+                             return_value="/tmp/fake-rsa"), \
+                patch.object(console_rescue_routes.web_ssh, "manager") \
+                as mock_manager:
+            mock_manager.create_console_session.side_effect = \
+                UnknownHostKeyError("203.0.113.10", 443,
+                                    "SHA256:fakefp", "ssh-rsa")
+            r = self.client.post("/api/rescue/console-open",
+                                 json={"instance_id": FAKE_INSTANCE,
+                                       "confirm": True})
+            self.assertEqual(r.status_code, 409)
+
     def test_requires_login(self):
         self.client.cookies.clear()
         r = self.client.post("/api/rescue/console-open",

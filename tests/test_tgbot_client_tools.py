@@ -432,6 +432,24 @@ class TestParseOciConfig(unittest.TestCase):
                          ["NEWACC", "SECOND"])
         self.assertEqual(parsed["extra_profiles"], [])
 
+    def test_azure_section_rejected(self):
+        """[azure] 段已移除：直接拒绝（/oci、/uploadapi、面板共用本解析器）。"""
+        parsed = hc.parse_oci_config_text(
+            "[azure]\nsubscription_id = 00000000-0000-0000-0000-000000000000\n"
+            "tenant_id = 00000000-0000-0000-0000-000000000000\n"
+            "client_id = 00000000-0000-0000-0000-000000000000\n"
+            "client_secret = fake-secret\n")
+        self.assertIsNotNone(parsed["error"])
+        self.assertIn("Azure 配置上传已移除", parsed["error"])
+        self.assertEqual(parsed["profiles"], [])
+
+    def test_azure_section_mixed_with_oci_rejected(self):
+        """合法 OCI profile 混 [azure] 段：整份直接拒绝。"""
+        parsed = hc.parse_oci_config_text(
+            FAKE_CONFIG_TEXT + "\n[azure]\nsubscription_id = x\n")
+        self.assertIsNotNone(parsed["error"])
+        self.assertIn("Azure 配置上传已移除", parsed["error"])
+
 
 class TestCloudflareSection(unittest.TestCase):
     """[cloudflare] 段：解析时跳过 profile、提凭据；保存不覆盖（v1.30.0）。"""

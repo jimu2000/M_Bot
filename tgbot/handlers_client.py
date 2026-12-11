@@ -308,12 +308,6 @@ REQUIRED_OCI_KEYS = ("user", "fingerprint", "tenancy", "region", "key_file")
 # pass_phrase、会话令牌的 security_token_file）；未知键直接拒绝。
 ALLOWED_OCI_KEYS = REQUIRED_OCI_KEYS + ("pass_phrase",
                                         "security_token_file")
-# Allowed keys of the [azure] section (handled by handlers_menu,
-# not an OCI profile). [azure] 段允许的键（handlers_menu 处理，
-# 不是 OCI profile）。
-AZURE_ALLOWED_KEYS = ("subscription_id", "tenant_id", "client_id",
-                      "client_secret")
-AZURE_REQUIRED_KEYS = AZURE_ALLOWED_KEYS
 # Upload limits: config file / pasted text cap (64KB), allowed file
 # extensions. 上传限制：配置文件/粘贴文本上限 64KB，允许的扩展名。
 UPLOAD_MAX_BYTES = 64 * 1024
@@ -1221,6 +1215,8 @@ def parse_oci_config_text(text):
     字段白名单：每个 profile 只接受 ALLOWED_OCI_KEYS 里的键
     （必填五项 + pass_phrase / security_token_file），未知键直接
     拒绝并提示；值里含 \\r / \\n（换行注入）直接拒绝。
+    [azure] 段不再接受：出现即直接拒绝（Azure 配置上传已移除，
+    /oci 只接受 Oracle 配置）。
     任一 profile 名不合法时 error 说明是哪个名字。
     """
     result = {"profiles": [], "profile": None, "fields": {}, "missing": [],
@@ -1248,6 +1244,12 @@ def parse_oci_config_text(text):
         result["error"] = "没有找到 [PROFILE] 段。"
         return result
     for profile in sections:
+        if profile.lower() == "azure":
+            # [azure] 段已移除：直接拒绝，不静默吞掉（/oci、/uploadapi
+            # 与面板 profile 上传共用本解析器，三处行为一致）。
+            result["error"] = ("[azure] 段不再接受：Azure 配置上传已移除，"
+                               "/oci 只接受 Oracle 配置。")
+            return result
         if profile.lower() == "cloudflare":
             # The [cloudflare] section is not an OCI profile: extract only its credentials, never add it to the account list. [cloudflare] 段不是 OCI profile：只提凭据，不进账号列表。
             fields = {key: value.strip()
@@ -1265,10 +1267,8 @@ def parse_oci_config_text(text):
             return result
         fields = {key: value.strip()
                   for key, value in parser.items(profile)}
-        allowed_keys = (AZURE_ALLOWED_KEYS if profile.lower() == "azure"
-                        else ALLOWED_OCI_KEYS)
-        required_keys = (AZURE_REQUIRED_KEYS if profile.lower() == "azure"
-                         else REQUIRED_OCI_KEYS)
+        allowed_keys = ALLOWED_OCI_KEYS
+        required_keys = REQUIRED_OCI_KEYS
         for key, value in fields.items():
             if "\r" in value or "\n" in value:
                 result["error"] = (f"profile「{profile}」的键「{key}」"
@@ -1279,8 +1279,7 @@ def parse_oci_config_text(text):
                                    "只允许："
                                    + "、".join(allowed_keys) + "。")
                 return result
-        if profile.lower() != "azure" \
-                and (fields.get("key_file") or "").strip() \
+        if (fields.get("key_file") or "").strip() \
                 and not fields["key_file"].strip().lower().endswith(".pem"):
             result["error"] = (f"profile「{profile}」的 key_file 只接受 "
                                ".pem 文件。")

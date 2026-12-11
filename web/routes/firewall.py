@@ -19,10 +19,12 @@
      与列表里展示的规则同一形状）, profile, region, confirmed}。
     未确认时返回 {ok, needs_confirm, preview}。
   - POST /api/firewall/allow：一键放行。body {instance_id, port,
-    source（不传时用当前访问本面板的浏览器 IP /32）, target_type,
+    source_kind（browser / all / server / custom，默认 browser）、
+    source（custom 时填 CIDR；旧前端不传 source_kind 时 source 给了
+    按 custom、没给按 browser）, target_type,
     target_id（不传时默认第一个安全列表，没有时第一个 NSG）,
     profile, region, confirmed}。未确认时返回预览（确切规则 +
-    是否已放行）；已放行时不再写规则。
+    是否已放行 + 最终来源 CIDR）；已放行时不再写规则。
 
 本模块没有任何启动钩子与后台任务，绝不自动开端口。
 """
@@ -31,6 +33,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
 from oci.firewall import (
+    ALLOW_SOURCE_ALL,
+    ALLOW_SOURCE_KINDS,
     SHARED_GROUP_WARNING,
     TARGET_NSG,
     TARGET_SECURITY_LIST,
@@ -42,6 +46,7 @@ from oci.firewall import (
     list_firewall_for_instance,
     normalize_rule,
     preview_allow,
+    resolve_allow_source,
     validate_rule_input,
 )
 from web.deps import (
@@ -85,6 +90,10 @@ class AllowBody(BaseModel):
     instance_id: str = ""
     port: int = None
     source: str = None
+    # 来源种类：browser（当前浏览器 IP，默认）/ all（全部 0.0.0.0/0）/
+    # server（面板服务器本机出口 IP）/ custom（source 里填 CIDR）。
+    # 兼容旧前端：source_kind 不传时 source 给了按 custom，没给按 browser。
+    source_kind: str = ""
     target_type: str = None
     target_id: str = None
     profile: str = ""
@@ -263,9 +272,12 @@ def firewall_allow(request: Request, body: AllowBody,
                    user: str = Depends(get_current_user)):
     """一键放行：只开一个 TCP 端口、只放一个来源（两步确认）。
 
-    source 不传时用当前访问本面板的浏览器 IP（/32）；port 必填。
-    未确认时返回预览（确切规则 + 是否已放行）；已放行时确认后也
-    不再写规则。
+    来源四选一（source_kind）：browser（当前访问本面板的浏览器 IP，
+    /32）、all（全部 0.0.0.0/0）、server（面板服务器本机出口 IP，
+    /32）、custom（body.source 里填 CIDR）。source_kind 不传时兼容
+    旧行为：source 给了按 custom，没给按 browser。port 必填。
+    未确认时返回预览（确切规则 + 是否已放行 + 最终来源 CIDR）；选
+    all 时预览里带醒目的全网放行警告。已放行时确认后也不再写规则。
     """
     instance_id = (body.instance_id or "").strip()
     if not instance_id:
@@ -273,14 +285,21 @@ def firewall_allow(request: Request, body: AllowBody,
     if body.port is None:
         return error_response("缺少 port（要放行的端口）。",
                               status_code=400)
-    source = (body.source or "").strip() or None
-    if source is None:
-        client_ip = get_client_ip(request)
-        if not client_ip:
-            return error_response(
-                "无法识别当前访问 IP，请手动填写来源 CIDR（如 "
-                "203.0.113.10/32）。", status_code=400)
-        source = client_ip
+    source_kind = (body.source_kind or "").strip()
+    if source_kind and source_kind not in ALLOW_SOURCE_KINDS:
+        return error_response(
+            f"source_kind 非法（只支持 {' / '.join(ALLOW_SOURCE_KINDS)}）。",
+            status_code=400)
+    try:
+        source = resolve_allow_source(
+            source_kind or None,
+            source=(body.source or "").strip() or None,
+            client_ip=get_client_ip(request))
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    if not source_kind:
+        source_kind = ("custom" if (body.source or "").strip()
+                       else "browser")
     target_type = (body.target_type or "").strip() or None
     target_id = (body.target_id or "").strip() or None
     if (target_type is None) != (target_id is None):
@@ -308,16 +327,30 @@ def firewall_allow(request: Request, body: AllowBody,
     kind = preview["target_type"]
     target_id = preview["target_id"]
     already = preview["already_allowed"]
+    wide_open_warning = (
+        "⚠️ 来源为全部（0.0.0.0/0）：该端口将对全网放行，任何人都能"
+        "访问，请确认这是你想要的。" if source == ALLOW_SOURCE_ALL
+        else None)
     if not body.confirmed:
         resp = _preview_response(rule, kind, target_id)
         resp["preview"]["already_allowed"] = already
+        resp["preview"]["source_kind"] = source_kind
+        resp["preview"]["resolved_source"] = source
+        if wide_open_warning:
+            resp["preview"]["wide_open_warning"] = wide_open_warning
         resp["already_allowed"] = already
+        resp["source_kind"] = source_kind
+        resp["resolved_source"] = source
+        if wide_open_warning:
+            resp["wide_open_warning"] = wide_open_warning
         return resp
     if already:
         return {"ok": True, "already_allowed": True,
                 "target_type": kind, "target_id": target_id,
                 "rule": preview["existing_rule"],
                 "summary": describe_rule(rule),
+                "source_kind": source_kind,
+                "resolved_source": source,
                 "shared_warning": SHARED_GROUP_WARNING}
     try:
         result = allow_port(cli, instance_id=instance_id, port=body.port,
@@ -332,4 +365,6 @@ def firewall_allow(request: Request, body: AllowBody,
             "target_type": kind, "target_id": target_id,
             "rule": result["rule"],
             "summary": describe_rule(rule),
+            "source_kind": source_kind,
+            "resolved_source": source,
             "shared_warning": SHARED_GROUP_WARNING}

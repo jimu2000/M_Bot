@@ -21,6 +21,7 @@ from oci.email import (
     create_sender,
     create_smtp_credential,
     delete_sender,
+    delete_smtp_credential,
     is_valid_email,
     list_iam_users,
     list_senders,
@@ -178,6 +179,43 @@ class TestCreateSmtpCredential(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_smtp_credential(cli, FAKE_USER, description="")
         cli.run.assert_not_called()
+
+
+class TestDeleteSmtpCredential(unittest.TestCase):
+    def test_command_args(self):
+        # 删凭据必须同时传 --user-id 与 --smtp-credential-id（只传后者
+        # OCI CLI 报 Usage 错误）；--smtp-credential-id 须在 CLI 参数
+        # 白名单里（2026-12-11 真机测试发现缺失）。
+        cli = _mock_cli({"data": {}})
+        delete_smtp_credential(cli, FAKE_USER,
+                               "ocid1.smtpcredential.oc1..xxxxxxxx")
+        cli.run.assert_called_once_with(
+            ["iam", "smtp-credential", "delete",
+             "--user-id", FAKE_USER,
+             "--smtp-credential-id",
+             "ocid1.smtpcredential.oc1..xxxxxxxx",
+             "--force"])
+
+    def test_empty_args_rejected(self):
+        cli = _mock_cli({"data": {}})
+        for bad_user, bad_cred in (("", "ocid1.smtpcredential.oc1..x"),
+                                   (FAKE_USER, ""),
+                                   (FAKE_USER, None)):
+            with self.assertRaises(ValueError):
+                delete_smtp_credential(cli, bad_user, bad_cred)
+        cli.run.assert_not_called()
+
+
+class TestCliAllowsSmtpCredentialId(unittest.TestCase):
+    def test_flag_whitelisted(self):
+        from oci.client import _validate_cli_args
+        checked = _validate_cli_args(
+            ["iam", "smtp-credential", "delete",
+             "--user-id", "ocid1.user.oc1..xxxxxxxx",
+             "--smtp-credential-id",
+             "ocid1.smtpcredential.oc1..xxxxxxxx",
+             "--force"])
+        self.assertIn("--smtp-credential-id", checked)
 
 
 if __name__ == "__main__":

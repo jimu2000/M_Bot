@@ -174,10 +174,17 @@ class TestRescueWiring(unittest.TestCase):
     def test_oracle_menu_has_rescue_44(self):
         labels = dict(ORACLE_MENU_ITEMS)
         self.assertEqual(labels["rescue"], "44. 救机")
-        self.assertEqual(len(ORACLE_MENU_ITEMS), 46)
+        self.assertEqual(labels["tftp"], "51. TFTP 救砖节点")
+        self.assertEqual(len(ORACLE_MENU_ITEMS), 50)  # 46 + 菜单 48/49/50/51
 
     def test_dispatch_has_rescue(self):
         self.assertIn("rescue", he._DISPATCH)
+
+    def test_dispatch_has_tftp(self):
+        """菜单 51 接线：dispatch 与动态开关状态里都有 tftp。"""
+        self.assertIn("tftp", he._DISPATCH)
+        from tgbot.keyboards import DYNAMIC_STATE_ITEMS
+        self.assertEqual(DYNAMIC_STATE_ITEMS.get("tftp"), "tftp")
 
     def test_bot_commands_has_rescue(self):
         commands = dict(hm.BOT_COMMANDS)

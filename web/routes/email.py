@@ -548,7 +548,14 @@ def setup_continue(task_id: str,
                                                task.get("region"))
         domain_id = task["domain_id"]
         if step == "dkim_records":
-            dkim, created = ensure_dkim(cli, domain_id)
+            try:
+                dkim, created = ensure_dkim(cli, domain_id)
+            except ValueError as exc:
+                if "还在创建中" in str(exc):
+                    # 域名刚创建还在 CREATING：不停在 400，留在本步可重试。
+                    return {"ok": True, "task": _public_task(task),
+                            "message": str(exc)}
+                raise
             records = dkim_dns_records(task["domain"], dkim)
             task["dkim"] = dkim
             task["dkim_created"] = created

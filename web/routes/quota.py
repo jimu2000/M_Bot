@@ -291,7 +291,7 @@ def _run_a1_downscale(task_id, profile, plan):
     """批量降配后台线程体：逐台执行方案，进度写任务日志，结束汇报。
 
     任务状态与结果进共享任务系统（/api/tasks/{id} 可查进度，
-    任务页也看得见）；完成/失败/取消都发一次 Telegram 汇报。
+    任务页也看得见）；完成/失败/取消都发一次 Telegram 与 Bark 双通道汇报。
     """
     profile_label = config.profile_display_name(profile)
     try:
@@ -411,7 +411,7 @@ def a1_batch_downscale(body: BatchDownscaleBody,
             "plan": plan,
             "message": ("批量降配已开始：运行中实例降配时会重启；"
                         "只降配、不删除任何实例；容量不足时后台自动"
-                        "重试，完成后通过 Telegram 通知。进度见任务页。")}
+                        "重试，完成后通过 Telegram 与 Bark 通知。进度见任务页。")}
 
 
 @router.post("/api/quota/can-launch")

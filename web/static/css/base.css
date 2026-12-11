@@ -878,6 +878,19 @@ select:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent-s
   .iam-create-row label, .iam-create-row input { width: 100% !important; min-width: 0; }
   .iam-create-row .btn { width: 100%; justify-content: center; }
   #iam-users table { min-width: 620px; }
+  /* Firewall one-click allow row: on phones the port input (160px) +
+     source input (min-width 240px) + button did not fit one flex line,
+     and the button was clipped off the right edge (2026-12-11
+     screenshot). Stack full-width instead; min-width: 0 keeps the
+     long security-list name in the add-rule row from forcing the
+     page wider than the viewport. 防火墙一键放行行：手机上一行放不下
+     端口框 + 来源框 + 按钮，按钮被裁出右边缘（2026-12-11 截图），改全
+     宽堆叠；min-width: 0 让添加规则行的长安全列表名不再把页面撑宽。 */
+  .fw-allow-row { flex-direction: column; align-items: stretch; }
+  .fw-allow-row > * { width: 100% !important; min-width: 0 !important; }
+  .fw-allow-row .btn { justify-content: center; }
+  #fw-targets .card > div[style*="display: flex"] > * { min-width: 0; }
+}
   /* One-time IAM credentials card: tighter padding, copy buttons two
      across. IAM 一次性凭据卡片：内边距收紧，复制按钮两列排。 */
   #iam-once:not([hidden]) { padding: 10px; border-radius: 15px; }

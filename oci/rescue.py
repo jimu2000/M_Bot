@@ -410,6 +410,13 @@ def netboot_guide(instance_id, region=None, tftp_server=None,
     server = _parse_tftp_node(tftp_server)
     if server is None and NETBOOT_TFTP_NODES:
         server = NETBOOT_TFTP_NODES[0]["host"]
+    if server is None:
+        # 本地 TFTP 开关：开着就用面板出口 IP 当节点。
+        try:
+            from oci.tftp_server import get_local_tftp_node
+            server = get_local_tftp_node()
+        except Exception:  # noqa: BLE001 - 本地开关不可用时当无节点
+            server = None
     available = server is not None
     if available:
         tftp_note = f"TFTP 节点：{server}（TFTP node: {server}）"
@@ -420,16 +427,18 @@ def netboot_guide(instance_id, region=None, tftp_server=None,
         ]
     else:
         tftp_note = ("当前无可用 TFTP 节点，Netboot 向导暂不可用："
-                     "公共节点已全部实测超时，请用 SFTP 下载启动文件"
+                     "公共节点已全部实测超时，请在救机页开启 TFTP 救砖节点"
+                     "（菜单 51 也可开），或用 SFTP 下载启动文件"
                      "或安全恢复（No TFTP node available, the Netboot "
                      "guide is unavailable for now: all public nodes "
-                     "timed out in testing — use SFTP to fetch the boot "
+                     "timed out in testing — turn on the local TFTP rescue "
+                     "node on the Rescue page, use SFTP to fetch the boot "
                      "files or use safe restore instead.）")
         prerequisites = [
             "实例当前挂着启动盘（前置检查确认）",
             "一把 RSA 公钥（串行控制台只接受 RSA，ed25519 会被拒）",
-            "当前无可用 TFTP 节点：Netboot 向导暂不可用，请用 SFTP "
-            "下载启动文件或走安全恢复",
+            "当前无可用 TFTP 节点：请在救机页开启 TFTP 救砖节点，或用 "
+            "SFTP 下载启动文件或走安全恢复",
         ]
     resolved_arch = _infer_arch(arch, shape)
     efi_arch_note = ""

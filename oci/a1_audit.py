@@ -349,7 +349,7 @@ def execute_downscale_plan(plan, resize_fn, progress=None, notify=None,
             OCIError / ValueError 表示该台失败（不重试，继续下一台）。
         progress: 可选，callable(message)，进度日志回调。
         notify: 可选，callable(title, body)，结束时汇报一次
-            （调用方接 Telegram 通知）。
+            （调用方接 Telegram 与 Bark 双通道通知）。
         stop_event: 可选，threading.Event，置位时取消剩余实例。
         max_attempts: 无容量时每台最多尝试次数（含首轮）。
         retry_delay_seconds: 无容量重试的等待间隔（秒）。
@@ -453,7 +453,7 @@ def execute_downscale_plan(plan, resize_fn, progress=None, notify=None,
 
 
 def _downscale_report(plan, result):
-    """降配结束汇报文案（标题 + 正文，供 Telegram 通知用）。
+    """降配结束汇报文案（标题 + 正文，供 Telegram 与 Bark 双通道通知用）。
 
     正文只含实例名与规格变化，不含 OCID / IP 等敏感信息。
     """

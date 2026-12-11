@@ -2,9 +2,10 @@
 """Telegram 命令菜单与新增命令。
 
 命令：
-  - 其他云：/azure /aws /gcp /do /vf /solusvm（查配置，未配提示配置方法；
-    已配且模块支持时列实例；各云模块目前都是 stub，列表接口待实现）
-  - /oci：上传 OCI 配置（或 Azure 配置）文件
+  - 多云命令已去掉（2026-12-11：主人只用 OCI + EUserv，AWS / GCP /
+    Azure / DigitalOcean / VirtFusion / SolusVM 菜单与 handler 已删；
+    clouds/ 包仍留给 Cloudflare 客户端用，不删）
+  - /oci：上传 OCI 配置文件
   - /clearlock：清除面板登录失败锁定（重启面板服务）
   - /raninfo：重置面板管理员密码（二次确认后重置，新密码不进 Telegram，到服务器密码文件取回）
   - /me：我的信息（TG 身份 / 面板版本 / OCI 账号与实例数）
@@ -39,15 +40,12 @@ import time
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
-from clouds import (AWSProvider, AzureProvider, DOProvider, GCPProvider,
-                    SolusVMProvider, VirtFusionProvider)
 from oci.instance import list_instances
 from tgbot import config as bot_config
 from tgbot import menu_tracker
 from tgbot.confirm import build_confirm_callback, register_pending_confirm
 from tgbot.client_ops import (BOT_SERVICE, WEB_SERVICE, restart_service,
                               service_status)
-from tgbot.config import update_env_file_vars
 from tgbot.handlers_client import (
     OCI_CONFIG_PATH, PENDING_TTL_SECONDS, UPLOAD_ALLOWED_EXTENSIONS,
     UPLOAD_MAX_BYTES, UPLOAD_MAX_TEXT_CHARS, add_profile_compartments,
@@ -94,13 +92,7 @@ BOT_COMMANDS = [
     ("bark", "Bark 通知设置"),
     ("rescue", "救机（恢复/控制台）"),
     ("domain", "域名管理"),
-    ("azure", "Azure 云管理"),
-    ("aws", "AWS 云管理"),
-    ("gcp", "GCP 云管理"),
-    ("do", "DigitalOcean 实例管理"),
-    ("vf", "VirtFusion 实例管理"),
-    ("solusvm", "SolusVM 面板管理"),
-    ("oci", "上传甲骨文或 azure 配置"),
+    ("oci", "上传甲骨文配置"),
     ("command", "当前客户端执行 shell 命令"),
     ("pubkey", "添加 ssh 公钥"),
     ("uploadapi", "添加 api"),
@@ -125,152 +117,7 @@ async def _reply(update, context, text, reply_markup=None,
         parse_mode=parse_mode)
 
 
-# ================= 其他云：/azure /aws /gcp /do /vf /solusvm =================
-
-# Per-cloud config notes: display name, provider_cls module class, env_vars required env vars. 各云配置说明：display 展示名、provider_cls 模块类、env_vars 必填环境变量。
-PROVIDER_SPECS = {
-    "azure": {
-        "display": "Azure",
-        "provider_cls": AzureProvider,
-        "env_vars": ("AZURE_SUBSCRIPTION_ID", "AZURE_TENANT_ID",
-                     "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET"),
-    },
-    "aws": {
-        "display": "AWS",
-        "provider_cls": AWSProvider,
-        "env_vars": ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"),
-    },
-    "gcp": {
-        "display": "GCP",
-        "provider_cls": GCPProvider,
-        "env_vars": ("GOOGLE_APPLICATION_CREDENTIALS",),
-    },
-    "do": {
-        "display": "DigitalOcean",
-        "provider_cls": DOProvider,
-        "env_vars": ("DIGITALOCEAN_TOKEN",),
-    },
-    "vf": {
-        "display": "VirtFusion",
-        "provider_cls": VirtFusionProvider,
-        "env_vars": ("VIRT_FUSION_API_URL", "VIRT_FUSION_API_TOKEN"),
-    },
-    "solusvm": {
-        "display": "SolusVM",
-        "provider_cls": SolusVMProvider,
-        "env_vars": ("SOLUSVM_API_URL", "SOLUSVM_API_KEY",
-                     "SOLUSVM_API_HASH"),
-    },
-}
-
-
-def _missing_env_vars(env_vars):
-    """env_vars 里未设置（或为空）的变量名列表。"""
-    return [var for var in env_vars if not os.environ.get(var)]
-
-
-def _fmt_cloud_instances(display, instances):
-    """实例列表文案（clouds/base.py 的统一 snake_case 字段）。"""
-    lines = [f"☁️ {display} 实例（{len(instances)} 台）：", ""]
-    for inst in instances:
-        name = inst.get("name") or inst.get("id") or "?"
-        shape = inst.get("shape") or "?"
-        state = inst.get("state") or "?"
-        ip = inst.get("public_ip") or "无公网 IP"
-        lines.append(f"• {name}（{shape}）{state} {ip}")
-    return "\n".join(lines)
-
-
-async def _handle_cloud_command(update, context, provider_name):
-    """其他云命令的通用流程：查配置 → 未配提示配置方法 → 已配列实例。
-
-    绝不编造数据：未配置就直说未配置；模块是 stub（方法抛
-    NotImplementedError）就直说功能尚未实现。
-    """
-    spec = PROVIDER_SPECS[provider_name]
-    display = spec["display"]
-    missing = _missing_env_vars(spec["env_vars"])
-    if missing:
-        lines = [f"⚠️ 未配置 {display} 账号。", "",
-                 "配置方法：在机器人服务器的 env 文件里加以下环境变量，",
-                 "然后重启机器人服务：", "",
-                 f"env 文件：{web_config.ENV_FILE}"]
-        for var in missing:
-            lines.append(f"• {var}=...")
-        if provider_name == "azure":
-            # /oci only supports Oracle and Azure configs; do not show this line for other providers. /oci 只支持 Oracle 与 Azure 两种配置，别家不要提示这一句。
-            lines += ["", "已有账号时也可以用 /oci 上传 Azure 配置。"]
-        await _reply(update, context, "\n".join(lines))
-        return
-    provider = spec["provider_cls"]()
-    try:
-        instances = await run_sync(provider.list_instances)
-    except NotImplementedError:
-        await _reply(
-            update, context,
-            f"ℹ️ {display} 账号已配置，但实例列表功能尚未实现：\n"
-            f"{display} 模块目前还是 stub，列表 / 创建等接口待开发，"
-            "有账号后按真实 API 接入。")
-        return
-    except Exception as exc:  # noqa: BLE001 - 云 API 异常统一转中文提示
-        logger.warning("%s 列实例失败：%s", display, exc)
-        await _reply(update, context, fmt_error(exc))
-        return
-    if not instances:
-        await _reply(update, context, f"{display} 账号下没有实例。")
-        return
-    await _reply(update, context, _fmt_cloud_instances(display, instances))
-
-
-@require_allowed
-async def azure_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """处理 /azure：Azure 云管理（查配置 / 列实例）。"""
-    await _handle_cloud_command(update, context, "azure")
-
-
-@require_allowed
-async def aws_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """处理 /aws：AWS 云管理（查配置 / 列实例）。"""
-    await _handle_cloud_command(update, context, "aws")
-
-
-@require_allowed
-async def gcp_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """处理 /gcp：GCP 云管理（查配置 / 列实例）。"""
-    await _handle_cloud_command(update, context, "gcp")
-
-
-@require_allowed
-async def do_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """处理 /do：DigitalOcean 实例管理（查配置 / 列实例）。"""
-    await _handle_cloud_command(update, context, "do")
-
-
-@require_allowed
-async def vf_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """处理 /vf：VirtFusion 实例管理（查配置 / 列实例）。"""
-    await _handle_cloud_command(update, context, "vf")
-
-
-@require_allowed
-async def solusvm_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """处理 /solusvm：SolusVM 面板管理（查配置 / 列实例）。"""
-    await _handle_cloud_command(update, context, "solusvm")
-
-
-# ================= /oci：上传 OCI / Azure 配置 =================
-
-# Azure config section name and required keys (write an [azure] section in the config file). Azure 配置段名与必填键（config 文件里写 [azure] 段）。
-AZURE_SECTION_NAME = "azure"
-AZURE_REQUIRED_KEYS = ("subscription_id", "tenant_id", "client_id",
-                       "client_secret")
-# Azure key -> env var name in the env file. Azure 键 -> env 文件里的环境变量名。
-AZURE_ENV_VARS = {
-    "subscription_id": "AZURE_SUBSCRIPTION_ID",
-    "tenant_id": "AZURE_TENANT_ID",
-    "client_id": "AZURE_CLIENT_ID",
-    "client_secret": "AZURE_CLIENT_SECRET",
-}
+# ================= /oci：上传 OCI 配置 =================
 
 
 def _clear_oci_pending(context):
@@ -289,15 +136,13 @@ async def oci_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["oci_awaiting"] = True
     await _reply(
         update, context,
-        "📤 上传甲骨文或 Azure 配置：\n\n"
+        "📤 上传甲骨文配置：\n\n"
         "请发送 config 文件（.ini / .txt / .conf），或直接粘贴 config 文本。\n"
         "支持 R-Bot 格式：oci=begin … oci=end 块里可一次放多个 [PROFILE]，"
         "一次全部导入。\n\n"
         "Oracle 配置格式：每个 [PROFILE] 段含 user / fingerprint / "
         "tenancy / region / key_file 五个键，校验后追加到 "
         f"{OCI_CONFIG_PATH}（root 家目录）。\n\n"
-        "Azure 配置格式：含 [azure] 段 + subscription_id / tenant_id / "
-        "client_id / client_secret 四个键，校验后写进机器人 env 文件。\n\n"
         "配置里如有 [cloudflare] 段（cf_token，或 cf_key + cf_email），"
         "会一并保存，/domain 与证书 DNS 验证会用它。\n\n"
         "key_file 已在 /root 下的保留原路径（如 /root/1.pem），其余自动"
@@ -322,11 +167,6 @@ async def _handle_oci_config_text(update, context, text):
     parsed = parse_oci_config_text(text)
     if parsed["error"]:
         await _reply(update, context, f"❌ 配置格式不对：{parsed['error']}\n请重新发送。")
-        return
-    profile = parsed["profile"]
-    fields = parsed["fields"]
-    if profile.lower() == AZURE_SECTION_NAME:
-        await _handle_oci_azure(update, context, fields)
         return
     new_profiles, skipped, error_text = prepare_oci_profiles(parsed)
     if error_text:
@@ -355,32 +195,6 @@ async def _handle_oci_config_text(update, context, text):
                      [InlineKeyboardButton("❌ 取消", callback_data="x")]]))
 
 
-async def _handle_oci_azure(update, context, fields):
-    """[azure] 段：校验四个键 -> 二次确认（值不回显）。"""
-    missing = [key for key in AZURE_REQUIRED_KEYS if not fields.get(key)]
-    if missing:
-        await _reply(update, context,
-                     f"❌ Azure 配置缺少必填键：{'、'.join(missing)}\n"
-                     "请补全后重新发送。")
-        return
-    context.user_data["oci_pending"] = {"kind": "azure", "fields": fields,
-                                        "created_at": time.monotonic()}
-    lines = ["📤 确认添加 Azure 配置？", "",
-             "将写入机器人 env 文件（4 项）：",
-             "• AZURE_SUBSCRIPTION_ID",
-             "• AZURE_TENANT_ID",
-             "• AZURE_CLIENT_ID",
-             "• AZURE_CLIENT_SECRET",
-             "",
-             "⚠️ 写入后需重启机器人服务才生效。",
-             "值不会在聊天里回显。"]
-    await _reply(update, context, "\n".join(lines),
-                 reply_markup=InlineKeyboardMarkup([
-                     [InlineKeyboardButton("✅ 确认添加",
-                                           callback_data="oci:confirm")],
-                     [InlineKeyboardButton("❌ 取消", callback_data="x")]]))
-
-
 @require_allowed
 async def oci_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """回调 oci:confirm：二次确认后真正写入配置。"""
@@ -400,9 +214,6 @@ async def oci_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         _clear_oci_pending(context)
         await _reply(update, context,
                      "待添加的配置已过期（超过 10 分钟），请重新发送 /oci。")
-        return
-    if pending["kind"] == "azure":
-        await _confirm_oci_azure(update, context, pending)
         return
     profiles = pending.get("profiles") or []
     cloudflare = pending.get("cloudflare")
@@ -439,23 +250,6 @@ async def oci_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                           OCI_CONFIG_PATH, cf_saved)
     await _reply(update, context, text + "\n\n生效方法：重启机器人服务"
                  "（/admin 里可重启），之后可在菜单里切换到新账号。")
-
-
-async def _confirm_oci_azure(update, context, pending):
-    """Azure 配置确认写入：4 个值写进 env 文件。"""
-    updates = {AZURE_ENV_VARS[key]: pending["fields"][key]
-               for key in AZURE_REQUIRED_KEYS}
-    try:
-        await run_sync(update_env_file_vars, updates)
-    except OSError as exc:
-        await _reply(update, context, f"❌ 写入失败：{exc}")
-        return
-    _clear_oci_pending(context)
-    await _reply(
-        update, context,
-        "✅ Azure 配置已写进机器人 env 文件（4 项）。\n\n"
-        "生效方法：重启机器人服务（/admin 里可重启），"
-        "之后 /azure 会显示已配置；实例列表接口仍在开发中。")
 
 
 @require_allowed

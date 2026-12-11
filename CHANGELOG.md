@@ -7,6 +7,22 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [2.43.14] - 2026-12-11
+
+本版是修订版（修订号 +1）：TFTP 救砖节点可开关、`/oci` 的 Azure 上传路径删除、console-open 不幂等修复，并收纳 v2.43.13 之后已在 staging 里的改动（A1 降配双通道文案、E2 永久免费徽章、防火墙来源四选一、机器人菜单 48/49/50、TG 多云菜单去掉、邮件 3 个 bug 修复、IAM 权限补齐）。本次推 GitHub 主分支、打 tag v2.43.14 并部署到 .160。
+
+- **TFTP 救砖节点可开关**：新增 `oci/tftp_server.py`（本机 TFTP 服务，只供救砖文件 `netboot.xyz.efi` / `netboot.xyz-arm64.efi`，UDP 69 无认证、到期自动关）+ `web/routes/tftp.py`（开启/关闭/状态接口）+ 救机页“`TFTP 救砖节点（本机，不常驻）`”卡片（自动关分钟数 5–480、允许来源：面板本机出口 IP / 全部 / 本机 / IP 段自定义）。开启后半自动救砖与 Netboot 向导才能用本机当 TFTP 节点；机器人端新增菜单 51。新增 `tests/test_tftp_server.py` 43 项全过。注意：TFTP 的 EFI Shell 真机下载与完整半自动救砖联动仍需测试实例验证，本版只做通路验证。
+- **`/oci` 的 Azure 上传路径删除**：`/oci` 配置上传不再接受 `[azure]` 段，出现即直接拒绝（`tgbot/handlers_client.py`）；`/help` 文案里残留的“`/azure — Azure 云管理`”两行 stale 引用一并清理。TG 多云菜单（AWS/GCP/Azure/DO/SolusVM/VirtFusion）已去掉，`clouds/` 包保留。
+- **console-open 不幂等修复**：`POST /api/rescue/console-open` 建好 OCI 控制台连接后、会话又没接通（409 主机密钥 / 401 认证 / 502 连不上 / 其它异常）时，立即尽力删掉刚建的连接，不再留下孤儿连接导致重试时 OCI 拒绝再建；成功返回时绝不删。新增 6 项回归测试。
+- **A1 降配通知改双通道**：批量降配结束汇报走 Telegram + Bark 双通道（原只发 Telegram）。
+- **E2.1.Micro 补“永久免费”徽章**：配额页 E2.1.Micro（AMD）标题旁加绿色“永久免费”徽章。
+- **防火墙一键放行来源四选一**：来源改为浏览器 IP / 全部 / 本机 / IP 段自定义四选，IP 段自定义时须填来源 CIDR；前后端 + 机器人端同步，真机 5/5 通过。
+- **机器人菜单 48/49/50**：新增 48 防火墙一键放行、49 A1 跨账号体检、50 邮件域名。
+- **邮件 3 个 bug 修复**：删域名先删 DKIM（OCI 要求先删光该域名下的 DKIM 才能删域名，否则 409；DKIM 异步删除中仍 409 时明说重试）；DKIM 创建中报“还在创建中，请稍后重试”；SMTP 凭据可删。IAM 已补：3 租户 Api_User_Policy 各加 `manage email-family`、`manage object-family`、`inspect users`（3→6 条），邮件与对象存储 404 已解决。
+- **升版到 v2.43.14**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处（install.sh / scripts/deploy.sh / tgbot/client_ops.py）同步改到 v2.43.14；MBOT_PINNED_COMMIT 仍填 v2.43.13 tag 的真实 commit ff7660b65de382a4a8f6e31e721fc1736ab7dc80（v2.43.14 tag 推送后填入）。历史注释里提 v2.43.13 的地方不动（那是 v2.43.13 的改动记录）。
+- **测试**：新增 TFTP 43 项与 console-open 回归 6 项，全量本地 5635 项，约 952 秒，3 失败、0 错误、4 跳过——3 个失败全是已知基线（脱敏 `test_repo_tree_passes` ×2 与 `test_no_real_secrets_in_rendered_html`），0 新增失败；菜单 51（TFTP）落地时 7 项计数/状态断言同步修掉（菜单总数 49→50、菜单状态补 `tftp`、rescue.js 注释里的 `confirm()` 字样改写）。
+- **部署到 .160 与真机验证**：本次推 GitHub 主分支、打 tag v2.43.14 并部署到 .160；部署后做 TFTP 真机通路验证（本机拉 netboot.xyz.efi 核对字节、再关掉、确认防火墙 UDP 69 规则收回）。待真机验证：控制台救砖、A1 批量降配、邮件域名向导、防火墙增删规则、TFTP 的 EFI Shell 真机下载与完整半自动救砖联动（需测试实例，另行安排）。
+
 ## [2.43.13] - 2026-12-10
 
 本版是修订版（修订号 +1）：对照 R-Bot v11.0.0 公开功能补齐五项 Oracle 功能（串行控制台半自动救砖、云监控规则、A1 跨账号批量审计与降配、邮件域名全套、防火墙 Web 编辑器）。功能名与接口形状参考自 R-Bot v11 公开的路由与界面文案，代码全部自写（M_Bot 是 Python，R-Bot v11 是 Rust，无代码可抄、也未抄）。本次推 GitHub 主分支、打 tag v2.43.13 并部署到 .160。

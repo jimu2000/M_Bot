@@ -25,12 +25,12 @@ python-telegram-bot[job-queue]==22.8
 # Web 面板（阶段 3，FastAPI + WebSocket + Paramiko + xterm.js 前端）
 # 已验证版本：fastapi 0.165.0、paramiko 5.1.0、jinja2 3.1.6、websockets 17.4
 fastapi==0.165.0
-uvicorn==0.55.0
+uvicorn==0.54.0
 paramiko==5.1.0
 jinja2==3.1.6
 websockets==17.4
 python-multipart==0.0.34
-httpx==0.29.0  # fastapi.testclient 需要
+httpx==0.28.1  # fastapi.testclient 需要
 
 # 抢机计划 cron 调度（阶段 5 工作包 D，web/tasks.py 的 APScheduler 调度器；
 # python-telegram-bot[job-queue] 已自带 APScheduler，这里显式声明，
@@ -42,7 +42,7 @@ APScheduler==3.11.3
 # cryptography 用于解析 ACME 证书（web/routes/cert.py），未安装时
 # 自动用 openssl 命令行兜底，同样是可选依赖。
 Pillow==13.0.0
-cryptography==51.0.0
+cryptography==50.0.2
 
 # Bark 加密 Key 二维码（v1.12.0，tgbot/bark.py 的 make_key_qr_png）：
 # segno 纯 Python 生成二维码，自带 PNG 编码，不依赖 Pillow；

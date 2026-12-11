@@ -114,7 +114,7 @@ _CLI_VALUE_FLAGS = frozenset({
     "--private-ip-id", "--profile", "--public-ip-id", "--query",
     "--region", "--scope", "--security-list-id", "--security-rules",
     "--sender-id",
-    "--shape", "--shape-config", "--size-in-gbs",
+    "--shape", "--shape-config", "--size-in-gbs", "--smtp-credential-id",
     "--source-boot-volume-id", "--source-details",
     "--source-details-boot-volume-id", "--ssh-authorized-keys-file",
     "--ssh-public-key-file", "--statements", "--subnet-id",

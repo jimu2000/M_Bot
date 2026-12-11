@@ -35,6 +35,7 @@ from fastapi.testclient import TestClient
 
 from oci.client import OCIError
 from oci.firewall import (
+    ALLOW_SOURCE_ALL,
     SHARED_GROUP_WARNING,
     add_rule,
     allow_port,
@@ -42,7 +43,9 @@ from oci.firewall import (
     describe_rule,
     list_firewall_for_instance,
     normalize_rule,
+    get_server_egress_ip,
     preview_allow,
+    resolve_allow_source,
     rules_equal,
     validate_rule_input,
 )
@@ -597,6 +600,92 @@ class AllowPortTests(unittest.TestCase):
         self.assertEqual(cli.write_calls(), [])
 
 
+class ResolveAllowSourceTests(unittest.TestCase):
+    """resolve_allow_source：一键放行来源四选一。"""
+
+    def test_browser_uses_client_ip(self):
+        self.assertEqual(
+            resolve_allow_source("browser", client_ip="203.0.113.10"),
+            "203.0.113.10/32")
+
+    def test_browser_without_client_ip_400(self):
+        with self.assertRaises(ValueError):
+            resolve_allow_source("browser", client_ip=None)
+
+    def test_all_is_open_cidr(self):
+        self.assertEqual(resolve_allow_source("all"), ALLOW_SOURCE_ALL)
+
+    def test_server_uses_given_ip(self):
+        self.assertEqual(
+            resolve_allow_source("server", server_ip="203.0.113.99"),
+            "203.0.113.99/32")
+
+    def test_server_resolves_egress_ip(self):
+        with patch("oci.firewall.get_server_egress_ip",
+                   return_value="203.0.113.99"):
+            self.assertEqual(resolve_allow_source("server"),
+                             "203.0.113.99/32")
+
+    def test_custom_requires_cidr(self):
+        with self.assertRaises(ValueError):
+            resolve_allow_source("custom", source="")
+        self.assertEqual(
+            resolve_allow_source("custom", source="203.0.113.0/24"),
+            "203.0.113.0/24")
+
+    def test_legacy_no_kind_with_source_is_custom(self):
+        self.assertEqual(
+            resolve_allow_source(None, source="203.0.113.10"),
+            "203.0.113.10/32")
+
+    def test_legacy_no_kind_no_source_is_browser(self):
+        self.assertEqual(
+            resolve_allow_source(None, client_ip="203.0.113.10"),
+            "203.0.113.10/32")
+
+    def test_unknown_kind_rejected(self):
+        with self.assertRaises(ValueError):
+            resolve_allow_source("bogus", source="203.0.113.0/24")
+
+    def test_get_server_egress_ip_tries_next_service(self):
+        """第一个回显服务失败时换下一个；都失败才抛错。"""
+        import io
+
+        class _Resp:
+            def __init__(self, text):
+                self._text = text
+
+            def read(self):
+                return self._text.encode()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        calls = []
+
+        def _urlopen(request, timeout=None):
+            calls.append(request.full_url)
+            if len(calls) == 1:
+                raise OSError("down")
+            return _Resp("203.0.113.99\n")
+
+        with patch("oci.firewall.urllib.request.urlopen",
+                   side_effect=_urlopen):
+            self.assertEqual(get_server_egress_ip(), "203.0.113.99")
+        self.assertEqual(len(calls), 2)
+
+        def _urlopen_all_down(request, timeout=None):
+            raise OSError("down")
+
+        with patch("oci.firewall.urllib.request.urlopen",
+                   side_effect=_urlopen_all_down):
+            with self.assertRaises(ValueError):
+                get_server_egress_ip()
+
+
 class NoAutoOpenTests(unittest.TestCase):
     """没有代码路径会在导入 / 只读调用时自动开端口。"""
 
@@ -843,6 +932,80 @@ class TestWebFirewallAllow(WebFirewallTestCase):
         r = self.client.post(
             "/api/firewall/allow",
             json=self._allow_body(port=70000, confirmed=True))
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.cli.write_calls(), [])
+
+    def test_allow_source_kind_all_preview_warns(self):
+        r = self.client.post(
+            "/api/firewall/allow",
+            json={"instance_id": FAKE_INSTANCE, "port": 8080,
+                  "source_kind": "all"})
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertTrue(body["needs_confirm"])
+        self.assertEqual(body["source_kind"], "all")
+        self.assertEqual(body["resolved_source"], "0.0.0.0/0")
+        self.assertIn("0.0.0.0/0", body["preview"]["summary"])
+        self.assertIn("全网", body["preview"]["wide_open_warning"])
+        self.assertEqual(self.cli.write_calls(), [])
+
+    def test_allow_source_kind_all_confirmed_writes_open_rule(self):
+        r = self.client.post(
+            "/api/firewall/allow",
+            json={"instance_id": FAKE_INSTANCE, "port": 8080,
+                  "source_kind": "all", "confirmed": True})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["rule"]["source"], "0.0.0.0/0")
+        self.assertEqual(r.json()["resolved_source"], "0.0.0.0/0")
+
+    def test_allow_source_kind_server_resolves_egress_ip(self):
+        with patch("oci.firewall.get_server_egress_ip",
+                   return_value="203.0.113.99"):
+            r = self.client.post(
+                "/api/firewall/allow",
+                json={"instance_id": FAKE_INSTANCE, "port": 8080,
+                      "source_kind": "server"})
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertEqual(body["source_kind"], "server")
+        self.assertEqual(body["resolved_source"], "203.0.113.99/32")
+        self.assertIn("203.0.113.99/32", body["preview"]["summary"])
+
+    def test_allow_source_kind_custom_requires_cidr(self):
+        r = self.client.post(
+            "/api/firewall/allow",
+            json={"instance_id": FAKE_INSTANCE, "port": 8080,
+                  "source_kind": "custom"})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.cli.write_calls(), [])
+
+    def test_allow_source_kind_custom_preview(self):
+        r = self.client.post(
+            "/api/firewall/allow",
+            json={"instance_id": FAKE_INSTANCE, "port": 8080,
+                  "source_kind": "custom", "source": "203.0.113.0/24"})
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertEqual(body["source_kind"], "custom")
+        self.assertEqual(body["resolved_source"], "203.0.113.0/24")
+
+    def test_allow_source_kind_browser_explicit(self):
+        with patch.object(fw_routes, "get_client_ip",
+                          return_value=FAKE_IP):
+            r = self.client.post(
+                "/api/firewall/allow",
+                json={"instance_id": FAKE_INSTANCE, "port": 8080,
+                      "source_kind": "browser"})
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertEqual(body["source_kind"], "browser")
+        self.assertEqual(body["resolved_source"], f"{FAKE_IP}/32")
+
+    def test_allow_source_kind_invalid_400(self):
+        r = self.client.post(
+            "/api/firewall/allow",
+            json={"instance_id": FAKE_INSTANCE, "port": 8080,
+                  "source_kind": "bogus"})
         self.assertEqual(r.status_code, 400)
         self.assertEqual(self.cli.write_calls(), [])
 

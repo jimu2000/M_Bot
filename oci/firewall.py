@@ -32,6 +32,7 @@
 import ipaddress
 import json
 import logging
+import urllib.request
 
 from oci.client import OCIError
 
@@ -50,6 +51,17 @@ SHARED_GROUP_WARNING = (
 MAX_DESCRIPTION_LEN = 255
 # 一键放行默认的规则描述模板（{port} 为端口号）。
 ALLOW_RULE_DESCRIPTION = "M_Bot 一键放行：{port}/tcp"
+# 一键放行来源种类：browser（当前浏览器 IP）、all（全部 0.0.0.0/0）、
+# server（面板服务器本机出口 IP）、custom（用户输入的 CIDR）。
+ALLOW_SOURCE_KINDS = ("browser", "all", "server", "custom")
+# 全部放行对应的来源 CIDR。
+ALLOW_SOURCE_ALL = "0.0.0.0/0"
+# 取本机出口 IP 的外部回显服务（按顺序试，与
+# scripts/oracle_traffic_guard.py 同款地址；只读 IP 字符串，不发任何
+# 凭据；失败时调用方按“无法获取本机出口 IP”报错，不静默回退）。
+SERVER_EGRESS_IP_URLS = ("https://api.ipify.org", "https://ip.sb")
+# 取本机出口 IP 的超时（秒）。
+SERVER_EGRESS_IP_TIMEOUT = 5
 # =====================================================
 
 # 对外协议名 -> OCI 协议值。Public protocol name -> OCI protocol value.
@@ -121,6 +133,63 @@ def normalize_source(source):
         raise ValueError(f"来源格式非法：{text!r} 不是有效 CIDR"
                          f"（{exc}）") from exc
     return str(network)
+
+
+def get_server_egress_ip(urls=None, timeout=SERVER_EGRESS_IP_TIMEOUT):
+    """取面板服务器本机出口 IP（IPv4 字符串）。
+
+    依次请求外部 IP 回显服务（默认 api.ipify.org → ip.sb），取到
+    合法 IPv4 即返回；全部失败抛 ValueError（调用方按“无法获取
+    本机出口 IP”报错）。注意：这不是当前浏览器 IP——浏览器 IP 是
+    访问面板的客户端地址，本机出口 IP 是面板服务器自己的出站地址。
+    """
+    for url in (urls or SERVER_EGRESS_IP_URLS):
+        try:
+            request = urllib.request.Request(
+                url, headers={"User-Agent": "M_Bot"})
+            with urllib.request.urlopen(request, timeout=timeout) as resp:
+                text = resp.read().decode("utf-8", "ignore").strip()
+            addr = ipaddress.ip_address(text)
+            if addr.version == 4:
+                return str(addr)
+        except Exception:  # noqa: BLE001 - 换下一个回显服务
+            continue
+    raise ValueError("无法获取面板服务器本机出口 IP（外部 IP 回显服务"
+                     "均不可达），请改选其他来源或稍后重试")
+
+
+def resolve_allow_source(source_kind, *, source=None, client_ip=None,
+                         server_ip=None):
+    """一键放行的来源解析：种类 + 可选参数 -> 最终来源 CIDR。
+
+    - browser：当前访问本面板的浏览器 IP（client_ip，必填，补 /32）。
+    - all：全部（0.0.0.0/0）。
+    - server：面板服务器本机出口 IP（server_ip，不传时现取，补 /32）。
+    - custom：用户输入的 CIDR（source，必填，normalize_source 校验）。
+
+    source_kind 为空时兼容旧行为：source 给了按 custom，没给按
+    browser。非法种类 / 缺参数抛 ValueError。返回规范化后的 CIDR。
+    """
+    kind = (source_kind or "").strip() or None
+    if kind is None:
+        kind = "custom" if (source or "").strip() else "browser"
+    if kind not in ALLOW_SOURCE_KINDS:
+        raise ValueError(
+            f"来源种类非法：{source_kind!r}（只支持 "
+            f"{' / '.join(ALLOW_SOURCE_KINDS)}）")
+    if kind == "all":
+        return ALLOW_SOURCE_ALL
+    if kind == "browser":
+        if not (client_ip or "").strip():
+            raise ValueError(
+                "无法识别当前访问 IP，请改选其他来源或手动填写来源 CIDR")
+        return normalize_source(client_ip)
+    if kind == "server":
+        ip = (server_ip or "").strip() or get_server_egress_ip()
+        return normalize_source(ip)
+    if not (source or "").strip():
+        raise ValueError("IP 段自定义时必须填写来源 CIDR")
+    return normalize_source(source)
 
 
 def validate_rule_input(protocol, port_min=None, port_max=None,

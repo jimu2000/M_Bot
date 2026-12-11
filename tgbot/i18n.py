@@ -106,7 +106,6 @@ STRINGS = {
                    "/domain — 域名管理（Cloudflare DNS）\n"
                    "\n"
                    "其他云（需先配置对应账号）：\n"
-                   "/azure — Azure 云管理\n"
                    "/aws — AWS 云管理\n"
                    "/gcp — GCP 云管理\n"
                    "/do — DigitalOcean 实例管理\n"
@@ -114,7 +113,7 @@ STRINGS = {
                    "/solusvm — SolusVM 面板管理\n"
                    "\n"
                    "客户端工具：\n"
-                   "/oci — 上传甲骨文或 azure 配置\n"
+                   "/oci — 上传甲骨文配置\n"
                    "/command — 在已保存主机上远程执行 Shell 命令\n"
                    "/pubkey — 管理 SSH 公钥（列表/添加/删除）\n"
                    "/oproxy — 查看/设置机器人出站代理\n"
@@ -144,7 +143,6 @@ STRINGS = {
                    "/domain — Domain management (Cloudflare DNS)\n"
                    "\n"
                    "Other clouds (configure the account first):\n"
-                   "/azure — Azure\n"
                    "/aws — AWS\n"
                    "/gcp — GCP\n"
                    "/do — DigitalOcean instances\n"
@@ -152,7 +150,7 @@ STRINGS = {
                    "/solusvm — SolusVM panel\n"
                    "\n"
                    "Client tools:\n"
-                   "/oci — Upload Oracle or Azure config\n"
+                   "/oci — Upload Oracle config\n"
                    "/command — Run a shell command on a saved host\n"
                    "/pubkey — Manage SSH public keys (list / add / delete)\n"
                    "/oproxy — View / set the bot's outbound proxy\n"
@@ -241,6 +239,14 @@ STRINGS = {
                   "en": "46. Cloudflare Preferred IP"},
     "menu.monthly_cost": {"zh": "47. 本月消费",
                           "en": "47. This Month's Cost"},
+    "menu.firewall": {"zh": "48. 防火墙一键放行",
+                      "en": "48. Firewall One-Click Allow"},
+    "menu.a1audit": {"zh": "49. A1 跨账号体检",
+                     "en": "49. A1 Cross-Account Audit"},
+    "menu.emaildomains": {"zh": "50. 邮件域名",
+                          "en": "50. Email Domains"},
+    "menu.tftp": {"zh": "51. TFTP 救砖节点",
+                  "en": "51. TFTP Rescue Node"},
     # ---- 实例列表 / 详情 ----
     "instances.list_title": {"zh": "[{profile}] 实例列表（{count} 台）：",
                              "en": "[{profile}] Instances ({count}):"},

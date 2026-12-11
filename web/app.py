@@ -191,6 +191,14 @@ async def _lifespan(app):
     MBOT_ENABLE_PLAN_SCHEDULER=1 才启动；巡检调度器同理，
     环境变量 MBOT_ENABLE_INSPECT_SCHEDULER=1），测试不受影响。
     """
+    # TFTP 救砖节点开关：web 重启时按状态文件恢复（未到期则恢复服务
+    # 与 env，已到期保持关闭）。恢复失败只记日志，绝不拦面板启动。
+    try:
+        from oci.tftp_server import get_manager
+        get_manager().restore_on_startup()
+    except Exception as exc:  # noqa: BLE001 - TFTP 恢复失败不拦启动
+        logger.warning("TFTP 节点启动恢复失败（保持关闭）：%s", exc)
+
     # Startup recovery: grab tasks from this source that are still running resume from their grab_spec; other unfinished tasks are marked interrupted (bot-side tasks are untouched). 启动恢复：本来源还在跑的抢机任务按 grab_spec 恢复重跑，其余未结束任务标为已中断（机器人端的任务不动）。
     # L4（v2.29.2）：启动时对当前生效的 OCI 代理（环境变量优先，
     # 其次配置文件）跑一次 SSRF 校验；指向内网段的代理记 error 并
@@ -375,6 +383,13 @@ def create_app():
         app.include_router(console_rescue_router)
     except ImportError as exc:
         print(f"警告：控制台救砖模块未就绪，跳过相关路由（{exc}）")
+
+    # TFTP 救砖节点开关：与控制台救砖模块同样的容错方式。
+    try:
+        from web.routes.tftp import router as tftp_router
+        app.include_router(tftp_router)
+    except ImportError as exc:
+        print(f"警告：TFTP 节点模块未就绪，跳过相关路由（{exc}）")
 
     # SFTP file-panel routes: same fault-tolerant approach as the ssh router. SFTP 文件面板路由：与 ssh router 同样的容错方式。
     try:

@@ -160,6 +160,42 @@ class TestDeleteEmailDomain(unittest.TestCase):
         delete_email_domain(cli, FAKE_DOMAIN_ID)
         cli.sdk_delete_email_domain.assert_called_once_with(FAKE_DOMAIN_ID)
 
+    def test_deletes_dkims_first(self):
+        # OCI 要求先删光 DKIM 才能删域名：删域名时先删 DKIM 再删域名。
+        cli = _mock_cli()
+        delete_email_domain(cli, FAKE_DOMAIN_ID)
+        cli.sdk_delete_dkim.assert_called_once_with(FAKE_DKIM_ID)
+        cli.sdk_delete_email_domain.assert_called_once_with(FAKE_DOMAIN_ID)
+
+    def test_no_dkims_skips_dkim_delete(self):
+        cli = _mock_cli()
+        cli.sdk_list_dkims.return_value = []
+        delete_email_domain(cli, FAKE_DOMAIN_ID)
+        cli.sdk_delete_dkim.assert_not_called()
+        cli.sdk_delete_email_domain.assert_called_once_with(FAKE_DOMAIN_ID)
+
+    def test_deleting_dkim_skipped(self):
+        # 已在 DELETING 的 DKIM 不重复删（再删会 404），直接删域名。
+        cli = _mock_cli()
+        cli.sdk_list_dkims.return_value = [
+            dict(FAKE_DKIM, **{"lifecycle-state": "DELETING"})]
+        delete_email_domain(cli, FAKE_DOMAIN_ID)
+        cli.sdk_delete_dkim.assert_not_called()
+        cli.sdk_delete_email_domain.assert_called_once_with(FAKE_DOMAIN_ID)
+
+    def test_dkim_still_deleting_raises_retry_hint(self):
+        # DKIM 异步删除还没完时删域名会 409：明说稍后重试，别丢裸 409。
+        from oci.client import OCIError
+        cli = _mock_cli()
+        cli.sdk_list_dkims.return_value = []
+        cli.sdk_delete_email_domain.side_effect = OCIError(
+            "oci email domain delete 失败：OCI 调用失败。",
+            raw_output="Conflict 1 DKIM resource(s) refer to this "
+                       "email domain 409")
+        with self.assertRaises(ValueError) as ctx:
+            delete_email_domain(cli, FAKE_DOMAIN_ID)
+        self.assertIn("稍后重试", str(ctx.exception))
+
     def test_empty_id_rejected(self):
         cli = _mock_cli()
         for bad in ("", None):
@@ -255,6 +291,16 @@ class TestEnsureDkim(unittest.TestCase):
         args = cli.sdk_create_dkim.call_args[0]
         self.assertEqual(args[0], FAKE_DOMAIN_ID)
         self.assertTrue(args[1].startswith("mbot-"))
+
+    def test_creating_domain_rejected_with_hint(self):
+        # 域名刚创建还在 CREATING 时 OCI 会 409 拒绝建 DKIM：明说稍后再试。
+        cli = _mock_cli()
+        cli.sdk_get_email_domain.return_value = dict(
+            FAKE_DOMAIN, **{"lifecycle-state": "CREATING"})
+        with self.assertRaises(ValueError) as ctx:
+            ensure_dkim(cli, FAKE_DOMAIN_ID)
+        self.assertIn("还在创建中", str(ctx.exception))
+        cli.sdk_create_dkim.assert_not_called()
 
 
 class TestRepairDkim(unittest.TestCase):
@@ -634,12 +680,20 @@ class TestSetupWizard(EmailApiTestCase):
             self.assertIn("dns_records", r.json())
 
     def test_verify_not_ready_stays(self):
+        # 域名还在 CREATING 时 dkim_records 步不停 400：留在本步可重试。
         domain = dict(FAKE_DOMAIN, **{"lifecycle-state": "CREATING"})
         self.cli.sdk_get_email_domain.return_value = domain
         dkim = dict(FAKE_DKIM, **{"lifecycle-state": "CREATING"})
         self.cli.sdk_list_dkims.return_value = [dkim]
         task = self._start()
         task_id = task["task_id"]
+        r = self.client.post(f"/api/email/setup/{task_id}/continue",
+                             json={})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["task"]["step"], "dkim_records")
+        self.assertIn("还在创建中", r.json().get("message", ""))
+        # 域名 ACTIVE、DKIM 还在 CREATING 时：走到 verify，验证不通过停住。
+        self.cli.sdk_get_email_domain.return_value = dict(FAKE_DOMAIN)
         self.client.post(f"/api/email/setup/{task_id}/continue",
                          json={})
         self.client.post(f"/api/email/setup/{task_id}/continue",

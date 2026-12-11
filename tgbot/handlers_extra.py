@@ -269,6 +269,13 @@ from tgbot.services import (
     VOLUME_GROUP_TITLES,
     VOLUME_GROUP_OTHER_TITLE,
 )
+from oci.a1_audit import (
+    DOWNSCALE_DEFAULT_TARGET_MEMORY_GB,
+    DOWNSCALE_DEFAULT_TARGET_OCPU,
+    audit_all_accounts,
+    compute_downscale_plan,
+    execute_downscale_plan,
+)
 from oci.boot_backup import (
     DEFAULT_RESTORE_MEMORY_GB,
     DEFAULT_RESTORE_OCPUS,
@@ -291,7 +298,27 @@ from oci.client import OCIClient, QuotaExceededError
 from oci.delete_lock import iam_delete_lock
 from oci.dd_init import (DD_DISABLED_MESSAGE, DD_ENABLED, DD_SSH_PORT,
                          normalize_ssh_port, start_dd_trigger_and_init)
-from oci.email import create_sender, is_valid_email
+from oci.email import (
+    create_email_domain,
+    create_sender,
+    delete_email_domain,
+    dkim_dns_records,
+    ensure_dkim,
+    get_dkim_status,
+    is_valid_domain,
+    is_valid_email,
+    list_email_domains,
+)
+from oci.firewall import (
+    allow_port,
+    describe_rule,
+    get_server_egress_ip,
+    list_firewall_for_instance,
+    normalize_source,
+    preview_allow,
+    resolve_allow_source,
+)
+from oci.tftp_server import get_local_tftp_node, get_manager
 from oci.grabber import TARGET_CPU, Grabber, GrabCancelledError, GrabResult
 from oci.iam import (
     MAX_DESCRIPTION_LEN,
@@ -367,6 +394,7 @@ from oci.instance import (
     get_serial_console,
     list_instances,
     rename_instance,
+    resize_instance,
     start_instance,
     stop_instance,
 )
@@ -6607,9 +6635,10 @@ async def handle_daily(update, context):
 def get_menu_states(context):
     """取 /oracle 菜单按钮的动态开关状态（handlers.py 生成菜单时调用）。
 
-    返回 {"monitor", "autostart", "traffic_guard", "keepalive", "bark"}，
-    值都是 bool。流量守护读文件配置；停机保活为 True 当且仅当
-    至少一台实例开启了保活；Bark 为 True 当且仅当开关开启且配齐。
+    返回 {"monitor", "autostart", "traffic_guard", "keepalive", "bark",
+    "tftp"}，值都是 bool。流量守护读文件配置；停机保活为 True 当且仅当
+    至少一台实例开启了保活；Bark 为 True 当且仅当开关开启且配齐；
+    TFTP 为 True 当且仅当本地 TFTP 救砖节点正开着。
     """
     monitor = context.bot_data.get("monitor") or {}
     guard = load_traffic_guard()
@@ -6621,6 +6650,7 @@ def get_menu_states(context):
         "traffic_guard": bool(guard.get("enabled")),
         "keepalive": bool(keepalive_enabled_instances(keepalive)),
         "bark": bool(bark_cfg.get("enabled")) and bark_configured(bark_cfg),
+        "tftp": get_local_tftp_node() is not None,
     }
 
 
@@ -7923,6 +7953,90 @@ async def text_input_callback(update, context):
                      reply_markup=confirm_keyboard(
                          "createsender", 0, "📧 确认创建发件人"))
         return
+    if kind == "fw_port":
+        context.user_data.pop("pending_input", None)
+        pending = context.user_data.get("pending_fw_allow") or {}
+        if not pending.get("instance_id"):
+            await _reply(update, context, "放行信息已过期，请重新打开防火墙一键放行。")
+            return
+        try:
+            port = int(text)
+        except ValueError:
+            port = -1
+        if not 1 <= port <= 65535:
+            await _reply(update, context,
+                         "❌ 端口号须为 1–65535 的整数，请重新打开防火墙一键放行再填。")
+            return
+        pending["port"] = port
+        await _reply(update, context,
+                     f"🛡️ 给「{pending.get('instance_name')}」放行 "
+                     f"{port}/tcp：\n\n请选择来源。",
+                     reply_markup=_fw_source_kind_keyboard())
+        return
+    if kind in ("fw_browser_ip", "fw_cidr"):
+        context.user_data.pop("pending_input", None)
+        pending = context.user_data.get("pending_fw_allow") or {}
+        if not pending.get("instance_id") or not pending.get("port"):
+            await _reply(update, context, "放行信息已过期，请重新打开防火墙一键放行。")
+            return
+        try:
+            if kind == "fw_browser_ip":
+                source = resolve_allow_source("browser", client_ip=text)
+                pending["source_kind"] = "browser"
+            else:
+                source = resolve_allow_source("custom", source=text)
+                pending["source_kind"] = "custom"
+        except ValueError as exc:
+            await _reply(update, context, f"❌ {exc}")
+            return
+        pending["source"] = source
+        await _fw_show_preview(update, context)
+        return
+    if kind == "tf_cidr":
+        context.user_data.pop("pending_input", None)
+        try:
+            source = resolve_allow_source("custom", source=text)
+        except ValueError as exc:
+            await _reply(update, context, f"❌ {exc}")
+            return
+        context.user_data["pending_tftp"] = {
+            "source_kind": "custom",
+            "source": source,
+            "profile": get_current_profile(context),
+            "region": get_current_region(context),
+        }
+        await _reply(update, context,
+                     f"📍 来源已定为 {source}：请选择自动关时长：",
+                     reply_markup=_tftp_minutes_keyboard("tf:on:custom"))
+        return
+    if kind == "em_domain":
+        context.user_data.pop("pending_input", None)
+        if not is_valid_domain(text):
+            await _reply(update, context,
+                         "❌ 域名格式不对（例如 mail.example.com），"
+                         "请重新打开邮件域名再试。")
+            return
+        try:
+            domain = await run_sync(
+                create_email_domain, get_cli(context),
+                get_compartment(context), text)
+            dkim, created = await run_sync(
+                ensure_dkim, get_cli(context), domain.get("id"))
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, fmt_error(exc))
+            return
+        records = dkim_dns_records(text, dkim) if dkim else []
+        lines = [f"✅ 邮件域名 {text} 已创建。",
+                 f"DKIM：{'已新建' if created else '已有'}"
+                 f"（选择器 {dkim.get('name') or '?'}）。",
+                 "",
+                 "请到域名 DNS 里加以下记录（DKIM 验证通过后才能发信）："]
+        for rec in records:
+            lines.append(f"• {rec.get('type')} {rec.get('name')} "
+                         f"→ {rec.get('content')}")
+        lines.append("\n域名列表请重新打开菜单 50 查看。")
+        await _reply(update, context, "\n".join(lines))
+        return
     if kind in ("user_desc", "user_email", "deluser", "upload_key"):
         # Cloud account management: user-related input (not tied to an instance; handled directly). 云账户管理：用户相关输入（不关联实例，直接处理）。
         # 注意：upload_key 必须在元组里——此前版本漏了它，粘贴公钥的
@@ -8534,6 +8648,19 @@ async def _handle_confirm_inner(action, idx, update, context,
         Bucket 下标在 user_data["os_bucket_idx"]）。
       - createsender：创建 Email 发件人（邮箱在
         user_data["pending_sender"]，idx 无用，传 0）。
+      - firewallallow：一键放行（待放行信息在
+        user_data["pending_fw_allow"]：实例 / 端口 / 来源 / 账号；
+        idx 无用，传 0；预览时已展示确切规则）。
+      - tftpon：开启 TFTP 救砖节点（待开启信息在
+        user_data["pending_tftp"]：时长 / 来源 / 实例；idx 无用，
+        传 0；预览时已展示节点 IP、来源、到期时间与防火墙动作）。
+      - tftpoff：关闭 TFTP 救砖节点（idx 无用，传 0）。
+      - a1downscale：A1 批量降配（方案在
+        user_data["pending_a1_downscale"]：账号 / plan / chat_id；
+        idx 无用，传 0；后台线程跑，结束时 Telegram + Bark 双通道通知）。
+      - delemaildomain：删除邮件域名（目标在
+        user_data["pending_email_domain"]，执行前重查域名还在才删；
+        idx 是 user_data["em_domains"] 的下标）。
       - delplan：删除抢机计划（idx 是计划 id，如 "p1"）。
       - restartsvc：重启某 systemd 服务（idx 是 SERVICES 下标：0=面板，
         1=机器人；重启机器人时先回复“正在重启”再执行）。
@@ -9297,6 +9424,142 @@ async def _handle_confirm_inner(action, idx, update, context,
         await _reply(update, context,
                      f"✅ 发件人 {email} 已创建。\n"
                      "请到该邮箱点击 OCI 的验证链接，验证后才能使用。")
+        return True
+
+    if action == "firewallallow":
+        pending = context.user_data.get("pending_fw_allow") or {}
+        if not pending.get("instance_id") or not pending.get("port"):
+            await _reply(update, context, "放行信息已过期，请重新打开防火墙一键放行。")
+            return True
+        try:
+            source = resolve_allow_source(
+                pending.get("source_kind"), source=pending.get("source"))
+        except ValueError as exc:
+            await _reply(update, context, f"❌ {exc}")
+            return True
+        cli = bot_config.get_oci_client(profile=pending.get("profile"),
+                                        region=pending.get("region"))
+        try:
+            result = await run_sync(
+                allow_port, cli, instance_id=pending["instance_id"],
+                port=pending["port"], source=source,
+                compartment_id=bot_config.get_profile_config(
+                    pending.get("profile"))["compartment_id"])
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, fmt_error(exc))
+            return True
+        context.user_data.pop("pending_fw_allow", None)
+        if result.get("already_allowed"):
+            await _reply(
+                update, context,
+                f"✅ 该端口已放行，无需重复操作：{pending['port']}/tcp，"
+                f"来源 {source}。")
+        else:
+            await _reply(
+                update, context,
+                f"✅ 已放行：{describe_rule(result['rule'])}")
+        return True
+
+    if action == "tftpon":
+        pending = context.user_data.get("pending_tftp") or {}
+        minutes = pending.get("auto_off_minutes")
+        if not isinstance(minutes, int) \
+                or minutes not in _TFTP_MINUTES_OPTIONS:
+            await _reply(update, context,
+                         "开启信息已过期，请重新打开 TFTP 救砖节点。")
+            return True
+        try:
+            source = await run_sync(
+                _tftp_resolve_source, pending, get_cli(context),
+                get_compartment(context))
+            node_ip = await run_sync(get_server_egress_ip)
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, fmt_error(exc))
+            return True
+        panel_cli = _get_panel_cli()
+        try:
+            status = await run_sync(
+                get_manager().start, _tftp_operator(update),
+                minutes, source, pending.get("source_kind"),
+                node_ip, None, panel_cli)
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, fmt_error(exc))
+            return True
+        context.user_data.pop("pending_tftp", None)
+        await _reply(
+            update, context,
+            f"✅ TFTP 救砖节点已开启：{status.get('node_ip') or node_ip}，"
+            f"来源 {source}，{minutes} 分钟后自动关。")
+        return True
+
+    if action == "tftpoff":
+        manager = get_manager()
+        # 跨进程关：节点可能是网页端开的，本进程的 manager 没留住开时
+        # 的客户端，走 cli_factory（面板安全组对应的客户端）收回规则。
+        manager.cli_factory = _get_panel_cli
+        try:
+            status = await run_sync(
+                manager.stop, _tftp_operator(update),
+                "manual (bot)")
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, fmt_error(exc))
+            return True
+        if not status.get("enabled"):
+            await _reply(update, context,
+                         "✅ TFTP 救砖节点已关闭，防火墙规则已收回。")
+        else:
+            await _reply(update, context,
+                         "⚠️ TFTP 节点仍显示开启，请到救机页再看一次状态。")
+        return True
+
+    if action == "a1downscale":
+        pending = context.user_data.get("pending_a1_downscale") or {}
+        plan = pending.get("plan") or {}
+        profile = pending.get("profile")
+        if not profile or not (plan.get("actions") or []):
+            await _reply(update, context, "降配方案已过期，请重新打开 A1 跨账号体检。")
+            return True
+        token = bot_config.TELEGRAM_BOT_TOKEN
+        chat_id = pending.get("chat_id") or (
+            update.effective_chat.id if update.effective_chat else None)
+        if not token or not chat_id:
+            await _reply(update, context, "❌ 未配置机器人 Token 或拿不到聊天 ID，无法发完成通知，降配未开始。")
+            return True
+        context.user_data.pop("pending_a1_downscale", None)
+        thread = threading.Thread(
+            target=_run_a1_downscale_bot,
+            args=(profile, plan, token, chat_id), daemon=True)
+        thread.start()
+        await _reply(update, context,
+                     "📉 批量降配已开始，运行中实例降配时会重启；"
+                     "完成后通过 Telegram 与 Bark 通知。")
+        return True
+
+    if action == "delemaildomain":
+        pending = context.user_data.get("pending_email_domain") or {}
+        domain_id = pending.get("domain_id")
+        name = pending.get("name") or domain_id or "?"
+        if not domain_id:
+            await _reply(update, context, "删除目标已过期，请重新打开邮件域名。")
+            return True
+        # 执行前重查一次：域名还在才删（防列表漂移）。
+        try:
+            domains = await run_sync(
+                list_email_domains, get_cli(context),
+                get_compartment(context))
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, fmt_error(exc))
+            return True
+        if not any(d.get("id") == domain_id for d in (domains or [])):
+            await _reply(update, context, f"邮件域名 {name} 已不存在，无需删除。")
+            return True
+        try:
+            await run_sync(delete_email_domain, get_cli(context), domain_id)
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, fmt_error(exc))
+            return True
+        context.user_data.pop("pending_email_domain", None)
+        await _reply(update, context, f"✅ 邮件域名 {name} 已删除。")
         return True
 
     if action == "delplan":
@@ -11389,6 +11652,690 @@ async def handle_email(update, context):
                         "SMTP 凭据请到 Web 面板 Email 页生成（密码只显示一次）。")
 
 
+# ---- 48. 防火墙一键放行 ----
+
+# 一键放行来源种类（与 Web 面板 /api/firewall/allow 的 source_kind 一致）。
+_FW_SOURCE_KINDS = (
+    ("browser", "当前浏览器 IP"),
+    ("all", "全部（0.0.0.0/0）"),
+    ("server", "本机（面板服务器出口 IP）"),
+    ("custom", "IP 段自定义"),
+)
+_FW_SOURCE_LABELS = dict(_FW_SOURCE_KINDS)
+
+
+@require_allowed
+async def handle_firewall(update, context):
+    """菜单 48：防火墙一键放行——先选实例，再填端口、选来源。
+
+    来源四选一（与网页端一致）：当前浏览器 IP（机器人端不知道你
+    的浏览器 IP，选这项时请直接发你的当前公网 IP）、全部、本机
+    （面板服务器出口 IP）、IP 段自定义。预览确切规则、二次确认后
+    才真正放行；已放行时不再重复加规则。
+    """
+    try:
+        instances = await run_sync(
+            list_instances, get_cli(context), get_compartment(context))
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context, fmt_error(exc))
+        return
+    running = [inst for inst in (instances or [])
+               if (inst.get("lifecycle-state") or "").upper() == "RUNNING"]
+    if not running:
+        await _reply(update, context, "当前账号下没有运行中的实例，无法放行端口。",
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    context.user_data["fw_instances"] = running
+    rows = [[InlineKeyboardButton(
+        f"{inst.get('display-name') or inst.get('id')}"
+        f"{'（' + inst['public-ip'] + '）' if inst.get('public-ip') else ''}",
+        callback_data=f"fw:inst:{idx}")]
+        for idx, inst in enumerate(running)]
+    rows.append([InlineKeyboardButton("« 返回 Oracle 菜单",
+                                     callback_data="o:menu")])
+    await _reply(update, context, "🛡️ 防火墙一键放行：先选实例（只放行该实例所在子网的安全列表 / NSG）。",
+                 reply_markup=InlineKeyboardMarkup(rows))
+
+
+@require_allowed
+async def firewall_callback(update, context):
+    """回调 fw:inst:<idx> / fw:kind:<kind> / fw:list。"""
+    query = update.callback_query
+    if query is not None:
+        await query.answer()
+    parts = _callback_data(update).split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    if action == "list":
+        await handle_firewall(update, context)
+        return
+    if action == "inst" and len(parts) == 3:
+        try:
+            idx = int(parts[2])
+        except ValueError:
+            idx = -1
+        instances = context.user_data.get("fw_instances") or []
+        if idx < 0 or idx >= len(instances):
+            await _reply(update, context, "实例已过期，请重新打开防火墙一键放行。")
+            return
+        inst = instances[idx]
+        context.user_data["pending_fw_allow"] = {
+            "instance_id": inst.get("id"),
+            "instance_name": inst.get("display-name") or inst.get("id"),
+            "profile": get_current_profile(context),
+            "region": get_current_region(context),
+        }
+        context.user_data["pending_input"] = {"kind": "fw_port"}
+        await _reply_prompt(
+            update, context,
+            f"🛡️ 给「{context.user_data['pending_fw_allow']['instance_name']}」"
+            "放行端口：\n\n请直接发送端口号（1–65535，例如 22）。")
+        return
+    if action == "kind" and len(parts) == 3:
+        kind = parts[2]
+        pending = context.user_data.get("pending_fw_allow") or {}
+        if not pending.get("instance_id") or not pending.get("port"):
+            await _reply(update, context, "放行信息已过期，请重新打开防火墙一键放行。")
+            return
+        if kind not in _FW_SOURCE_LABELS:
+            await _reply(update, context, "来源种类不对，请重新选择。")
+            return
+        pending["source_kind"] = kind
+        if kind == "browser":
+            context.user_data["pending_input"] = {"kind": "fw_browser_ip"}
+            await _reply_prompt(
+                update, context,
+                "📍 来源选了“当前浏览器 IP”：机器人不知道你的浏览器 IP，"
+                "请直接发送你当前手机/电脑的公网 IP（例如 203.0.113.10，"
+                "只放这一个 IP，/32）。")
+            return
+        if kind == "custom":
+            context.user_data["pending_input"] = {"kind": "fw_cidr"}
+            await _reply_prompt(
+                update, context,
+                "📍 来源选了“IP 段自定义”：请直接发送来源 CIDR"
+                "（例如 203.0.113.0/24 或 203.0.113.10/32）。")
+            return
+        if kind == "server":
+            try:
+                server_ip = await run_sync(get_server_egress_ip)
+            except Exception as exc:  # noqa: BLE001
+                await _reply(update, context, f"❌ {exc}")
+                return
+            pending["source"] = f"{server_ip}/32"
+            await _fw_show_preview(update, context)
+            return
+        # all：来源就是 0.0.0.0/0。
+        pending["source"] = "0.0.0.0/0"
+        await _fw_show_preview(update, context)
+        return
+    await _reply(update, context, "未知操作，请重新打开防火墙一键放行。")
+
+
+def _fw_source_kind_keyboard():
+    """一键放行来源四选一键盘。"""
+    rows = [[InlineKeyboardButton(label, callback_data=f"fw:kind:{kind}")]
+            for kind, label in _FW_SOURCE_KINDS]
+    rows.append([InlineKeyboardButton("« 重新选实例",
+                                     callback_data="fw:list")])
+    return InlineKeyboardMarkup(rows)
+
+
+async def _fw_show_preview(update, context):
+    """一键放行预览：只读 preview_allow，展示确切规则后弹二次确认。
+
+    预览里展示的规则就是确认后要加的那条；选“全部”时额外醒目
+    提示全网放行。真正执行在 handle_confirm("firewallallow")。
+    """
+    pending = context.user_data.get("pending_fw_allow") or {}
+    try:
+        source = normalize_source(pending.get("source"))
+    except ValueError as exc:
+        await _reply(update, context, f"❌ {exc}")
+        return
+    pending["source"] = source
+    cli = bot_config.get_oci_client(profile=pending.get("profile"),
+                                    region=pending.get("region"))
+    try:
+        preview = await run_sync(
+            preview_allow, cli, instance_id=pending["instance_id"],
+            port=pending["port"], source=source,
+            compartment_id=bot_config.get_profile_config(
+                pending.get("profile"))["compartment_id"])
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context, fmt_error(exc))
+        return
+    summary = describe_rule(preview["rule"])
+    lines = [f"🛡️ 确认一键放行？\n\n实例：{pending.get('instance_name')}",
+             f"端口：{pending['port']}/tcp",
+             f"来源：{_FW_SOURCE_LABELS.get(pending.get('source_kind'), '?')}（{source}）",
+             f"规则：{summary}"]
+    if preview.get("already_allowed"):
+        lines.append("\n✅ 该端口从该来源已放行，无需重复操作。")
+        await _reply(update, context, "\n".join(lines),
+                     reply_markup=back_to_oracle_keyboard())
+        return
+    if source == "0.0.0.0/0":
+        lines.append("\n⚠️ 来源为全部（0.0.0.0/0）：该端口将对全网放行，"
+                     "任何人都能访问，请确认这是你想要的。")
+    lines.append(f"\n⚠️ {preview.get('shared_warning') or ''}")
+    await _reply(update, context, "\n".join(lines),
+                 reply_markup=confirm_keyboard(
+                     "firewallallow", 0, "🛡️ 确认放行"))
+
+
+# ---- 51. TFTP 救砖节点 ----
+
+# TFTP 开启时长选项（分钟）。
+_TFTP_MINUTES_OPTIONS = (15, 30, 60)
+
+
+def _tftp_operator(update):
+    """TFTP 开关操作人标识（写进状态文件历史）。"""
+    user = update.effective_user if update else None
+    if user is None:
+        return "tg:?"
+    name = user.username or user.full_name or str(user.id)
+    return f"tg:{name}"
+
+
+def _tftp_status_lines(status):
+    """TFTP 状态全文（面板与机器人端共用同一套逻辑：直接调
+    oci/tftp_server.py 的 TFTPManager，不另写一套）。"""
+    lines = ["📡 TFTP 救砖节点（本机，不常驻）：",
+             f"状态：{'✅ 开启' if status.get('enabled') else '⬜ 关闭'}"]
+    if status.get("enabled"):
+        lines.append(f"节点 IP：{status.get('node_ip') or '?'}")
+        lines.append(f"到期时间：{status.get('expires_at') or '?'}")
+        lines.append(f"允许来源：{status.get('allowed_source') or '?'}")
+        lines.append(f"自动关：{status.get('auto_off_minutes') or '?'} 分钟")
+        if status.get("stop_after_run_id"):
+            lines.append(f"关联救砖轮次：{status['stop_after_run_id']}"
+                         "（轮次结束自动关）")
+    ready = status.get("files_ready") or {}
+    missing = [name for name, ok in ready.items() if not ok]
+    if missing:
+        lines.append(f"⚠️ 启动文件未就绪（缺 {'、'.join(missing)}），"
+                     "开启时会现下载。")
+    else:
+        lines.append("启动文件就绪：netboot.xyz.efi / netboot.xyz-arm64.efi")
+    if not status.get("panel_security_list_configured"):
+        lines.append("⚠️ 未配置面板安全组"
+                     "（MBOT_PANEL_SECURITY_LIST_ID），开启会直接报错，"
+                     "无法自动放行 UDP 69。")
+    lines.append("")
+    lines.append("UDP 69 无认证、只供救砖文件，到期自动关。开启后"
+                 "半自动救砖与 Netboot 向导才能用本机当 TFTP 节点。")
+    return lines
+
+
+def _tftp_minutes_keyboard(prefix):
+    """TFTP 开启时长三选一键盘（prefix 是回调前缀，如 tf:on:server）。"""
+    rows = [[InlineKeyboardButton(
+        f"⏱ 开启 {minutes} 分钟",
+        callback_data=f"{prefix}:{minutes}")] for minutes in
+        _TFTP_MINUTES_OPTIONS]
+    rows.append([InlineKeyboardButton("« 返回 TFTP 救砖节点",
+                                     callback_data="tf:list")])
+    return InlineKeyboardMarkup(rows)
+
+
+def _tftp_resolve_source(pending, cli=None, compartment_id=None):
+    """解析机器人端待开启的 TFTP 允许来源（返回 CIDR 字符串）。
+
+    pending 里三选一：instance_id（实例主 VNIC 所在子网 CIDR）/
+    source_kind + source（firewall 四种）/ 都没有时默认面板本机出口
+    IP（机器人端不默认 0.0.0.0/0，要全网放行须显式选“全部”）。
+    cli / compartment_id 是实例所在账号的客户端（按实例子网解析时用）。
+    """
+    kind = pending.get("source_kind") or "server"
+    if pending.get("instance_id"):
+        if cli is None:
+            raise ValueError("按实例子网解析来源需要 OCI 客户端")
+        fw = list_firewall_for_instance(
+            cli, pending["instance_id"], compartment_id=compartment_id)
+        subnet = cli.sdk_get_subnet(fw.get("subnet_id")) or {}
+        cidr = subnet.get("cidr-block") or subnet.get("cidr_block")
+        if not cidr:
+            raise ValueError("该实例所在子网没有 CIDR，无法作允许来源")
+        return normalize_source(cidr)
+    if kind == "server":
+        return normalize_source(get_server_egress_ip())
+    if kind == "all":
+        return "0.0.0.0/0"
+    if kind == "custom":
+        if not pending.get("source"):
+            raise ValueError("IP 段自定义时必须先发来源 CIDR")
+        return normalize_source(pending["source"])
+    raise ValueError(f"来源种类非法：{kind!r}")
+
+
+@require_allowed
+async def handle_tftp(update, context):
+    """菜单 51：TFTP 救砖节点——看状态、开（选时长与来源，二次确认）、
+    关（二次确认）。直接调面板同一套 TFTP 管理模块。"""
+    status = await run_sync(get_manager().status_dict)
+    lines = _tftp_status_lines(status)
+    rows = []
+    if status.get("enabled"):
+        rows.append([InlineKeyboardButton(
+            "🛑 关闭 TFTP 节点", callback_data="tf:off")])
+    else:
+        rows.append([InlineKeyboardButton(
+            "⏱ 开启（面板本机出口 IP）",
+            callback_data="tf:kind:server")])
+        rows.append([InlineKeyboardButton(
+            "🌐 开启（全部 0.0.0.0/0）",
+            callback_data="tf:kind:all")])
+        rows.append([InlineKeyboardButton(
+            "✏️ 开启（IP 段自定义）",
+            callback_data="tf:kind:custom")])
+        rows.append([InlineKeyboardButton(
+            "🖥 开启（待救实例子网）",
+            callback_data="tf:kind:instance")])
+    rows.append([InlineKeyboardButton("« 返回 Oracle 菜单",
+                                     callback_data="o:menu")])
+    await _reply(update, context, "\n".join(lines),
+                 reply_markup=InlineKeyboardMarkup(rows))
+
+
+@require_allowed
+async def tftp_callback(update, context):
+    """回调 tf:list / tf:kind:<kind> / tf:inst:<idx> /
+    tf:on:<kind>:<minutes> / tf:off。"""
+    query = update.callback_query
+    if query is not None:
+        await query.answer()
+    parts = _callback_data(update).split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    if action == "list":
+        await handle_tftp(update, context)
+        return
+    if action == "off":
+        status = await run_sync(get_manager().status_dict)
+        if not status.get("enabled"):
+            await _reply(update, context, "TFTP 节点当前已关闭，无需操作。")
+            return
+        lines = ["⚠️ 确认关闭 TFTP 救砖节点？\n",
+                 f"节点 IP：{status.get('node_ip') or '?'}",
+                 f"允许来源：{status.get('allowed_source') or '?'}",
+                 "关闭后：停本地 TFTP 服务（UDP 69）、收回面板安全组"
+                 "上的 UDP 69 规则、清除 MBOT_TFTP_NODE。"]
+        await _reply(update, context, "\n".join(lines),
+                     reply_markup=confirm_keyboard(
+                         "tftpoff", 0, "🛑 确认关闭"))
+        return
+    if action == "kind" and len(parts) == 3:
+        kind = parts[2]
+        if kind not in ("server", "all", "custom", "instance"):
+            await _reply(update, context, "来源种类不对，请重新选择。")
+            return
+        if kind == "custom":
+            context.user_data["pending_input"] = {"kind": "tf_cidr"}
+            await _reply_prompt(
+                update, context,
+                "📍 来源选了“IP 段自定义”：请直接发送来源 CIDR"
+                "（例如 203.0.113.0/24 或 203.0.113.10/32），"
+                "发完再选自动关时长。")
+            return
+        if kind == "instance":
+            try:
+                instances = await run_sync(
+                    list_instances, get_cli(context),
+                    get_compartment(context))
+            except Exception as exc:  # noqa: BLE001
+                await _reply(update, context, fmt_error(exc))
+                return
+            running = [inst for inst in (instances or [])
+                       if (inst.get("lifecycle-state") or "").upper()
+                       == "RUNNING"]
+            if not running:
+                await _reply(update, context,
+                             "当前账号下没有运行中的实例，无法按实例子网放行。")
+                return
+            context.user_data["tf_instances"] = running
+            rows = [[InlineKeyboardButton(
+                f"{inst.get('display-name') or inst.get('id')}",
+                callback_data=f"tf:inst:{idx}")]
+                for idx, inst in enumerate(running)]
+            rows.append([InlineKeyboardButton("« 返回 TFTP 救砖节点",
+                                             callback_data="tf:list")])
+            await _reply(update, context,
+                         "🖥 按待救实例子网放行：先选一台实例（用它主 VNIC "
+                         "所在子网的 CIDR 作允许来源）。",
+                         reply_markup=InlineKeyboardMarkup(rows))
+            return
+        context.user_data["pending_tftp"] = {
+            "source_kind": kind,
+            "profile": get_current_profile(context),
+            "region": get_current_region(context),
+        }
+        await _reply(update, context,
+                     "⏱ 请选择自动关时长：",
+                     reply_markup=_tftp_minutes_keyboard(f"tf:on:{kind}"))
+        return
+    if action == "inst" and len(parts) == 3:
+        try:
+            idx = int(parts[2])
+        except ValueError:
+            idx = -1
+        instances = context.user_data.get("tf_instances") or []
+        if idx < 0 or idx >= len(instances):
+            await _reply(update, context, "实例已过期，请重新打开 TFTP 救砖节点。")
+            return
+        inst = instances[idx]
+        context.user_data["pending_tftp"] = {
+            "source_kind": "instance",
+            "instance_id": inst.get("id"),
+            "instance_name": inst.get("display-name") or inst.get("id"),
+            "profile": get_current_profile(context),
+            "region": get_current_region(context),
+        }
+        await _reply(update, context,
+                     f"⏱ 给「{context.user_data['pending_tftp']['instance_name']}」"
+                     "所在子网放行：请选择自动关时长：",
+                     reply_markup=_tftp_minutes_keyboard("tf:on:instance"))
+        return
+    if action == "on" and len(parts) == 4:
+        kind = parts[2]
+        try:
+            minutes = int(parts[3])
+        except ValueError:
+            minutes = -1
+        pending = context.user_data.get("pending_tftp") or {}
+        if minutes not in _TFTP_MINUTES_OPTIONS:
+            await _reply(update, context, "自动关时长不对，请重新选择。")
+            return
+        if kind == "custom" and not pending.get("source"):
+            await _reply(update, context,
+                         "自定义来源已过期，请重新打开 TFTP 救砖节点再填。")
+            return
+        pending = dict(pending, source_kind=kind,
+                       auto_off_minutes=minutes)
+        context.user_data["pending_tftp"] = pending
+        try:
+            source = await run_sync(
+                _tftp_resolve_source, pending, get_cli(context),
+                get_compartment(context))
+            node_ip = await run_sync(get_server_egress_ip)
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, fmt_error(exc))
+            return
+        lines = ["📡 确认开启 TFTP 救砖节点？\n",
+                 f"节点 IP：{node_ip}",
+                 f"允许来源：{source}",
+                 f"自动关：{minutes} 分钟后",
+                 "防火墙：面板安全组加 UDP 69 入方向规则（只放该来源）；"
+                 "UFW 启用时另加 ufw allow 69/udp。",
+                 "",
+                 "UDP 69 无认证、只供救砖文件，到期自动关。"]
+        if source == "0.0.0.0/0":
+            lines.append("\n⚠️ 来源为全部（0.0.0.0/0）：UDP 69 将对全网"
+                         "放行，任何人都能拉取救砖启动文件，请确认这是"
+                         "你想要的。")
+        await _reply(update, context, "\n".join(lines),
+                     reply_markup=confirm_keyboard(
+                         "tftpon", 0, "📡 确认开启"))
+        return
+    await _reply(update, context, "未知操作，请重新打开 TFTP 救砖节点。")
+
+
+# ---- 49. A1 跨账号体检 ----
+
+def _a1_audit_resolver(profile):
+    """跨账号体检用的 resolve：返回 (cli, compartment_id)。"""
+    cfg = bot_config.get_profile_config(profile)
+    return bot_config.get_oci_client(profile=profile), cfg["compartment_id"]
+
+
+def _a1_audit_list_instances(cli, compartment_id):
+    """跨账号体检用的实例列表（含 shape-config 的 OCPU/内存）。"""
+    return list_instances(cli, compartment_id, include_shape_config=True)
+
+
+def _fmt_a1_audit(result):
+    """跨账号体检结果全文（汇总 + 逐账号用量，超配标出来）。"""
+    summary = result.get("summary") or {}
+    lines = ["📊 A1 跨账号体检：",
+             f"{summary.get('total_accounts', 0)} 个账号 · "
+             f"{summary.get('over_accounts', 0)} 个超配",
+             ""]
+    for acct in result.get("accounts") or []:
+        label = acct.get("profileLabel") or acct.get("profile") or "?"
+        if not acct.get("ok"):
+            lines.append(f"• {label}：查询失败（{acct.get('error') or '?'}）")
+            continue
+        lines.append(
+            f"• {label}：已用 {acct.get('usedOcpu', '?')}/"
+            f"{acct.get('capOcpu', '?')} 核、"
+            f"{acct.get('usedMem', '?')}/"
+            f"{acct.get('capMem', '?')} GB"
+            f"{' ⚠️ 超配' if acct.get('over') else ''}")
+    return "\n".join(lines)
+
+
+@require_allowed
+async def handle_a1_audit(update, context):
+    """菜单 49：A1 跨账号体检——查全部账号用量，超配的可以批量降配。
+
+    只降配、不删除任何实例；运行中实例降配时会重启。降配在后台跑，
+    完成时 Telegram 与 Bark 双通道通知（与网页端一致）。
+    """
+    try:
+        result = await run_sync(
+            audit_all_accounts, sorted(bot_config.PROFILES),
+            _a1_audit_resolver,
+            label_fn=bot_config.profile_display_name,
+            list_instances_fn=_a1_audit_list_instances)
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context, fmt_error(exc))
+        return
+    context.user_data["a1_audit"] = result
+    rows = []
+    for acct in result.get("accounts") or []:
+        if not acct.get("over"):
+            continue
+        profile = acct.get("profile")
+        label = acct.get("profileLabel") or profile
+        rows.append([InlineKeyboardButton(
+            f"📉 批量降配 {label}（→ "
+            f"{DOWNSCALE_DEFAULT_TARGET_OCPU} 核 / "
+            f"{DOWNSCALE_DEFAULT_TARGET_MEMORY_GB} GB）",
+            callback_data=f"a1:down:{profile}")])
+    rows.append([InlineKeyboardButton("« 返回 Oracle 菜单",
+                                     callback_data="o:menu")])
+    await _reply(update, context, _fmt_a1_audit(result),
+                 reply_markup=InlineKeyboardMarkup(rows))
+
+
+@require_allowed
+async def a1_audit_callback(update, context):
+    """回调 a1:down:<profile>：算降配方案，展示后弹二次确认。"""
+    query = update.callback_query
+    if query is not None:
+        await query.answer()
+    parts = _callback_data(update).split(":")
+    if len(parts) != 3 or parts[1] != "down":
+        await _reply(update, context, "未知操作，请重新打开 A1 跨账号体检。")
+        return
+    profile = parts[2]
+    result = context.user_data.get("a1_audit") or {}
+    acct = next((a for a in (result.get("accounts") or [])
+                 if a.get("profile") == profile), None)
+    if acct is None or not acct.get("over"):
+        await _reply(update, context, "该账号未超配或体检结果已过期，请重新体检。")
+        return
+    # 方案必须用带 shape-config 的原始实例列表重算：体检结果里的
+    # instances 只有 memoryInGBs，compute_downscale_plan 读不到内存
+    # 会把实例当无效规格丢掉（见 oci/a1_audit._normalize_instances）。
+    try:
+        cli, compartment_id = _a1_audit_resolver(profile)
+        raw_instances = await run_sync(
+            _a1_audit_list_instances, cli, compartment_id)
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context, fmt_error(exc))
+        return
+    # 原始列表用 display-name（kebab），方案显示要 display_name。
+    raw_instances = [dict(inst, display_name=inst.get("display-name"))
+                     for inst in (raw_instances or [])]
+    plan = compute_downscale_plan(
+        raw_instances,
+        DOWNSCALE_DEFAULT_TARGET_OCPU,
+        DOWNSCALE_DEFAULT_TARGET_MEMORY_GB)
+    if not plan.get("feasible"):
+        await _reply(update, context,
+                     f"❌ 无法降配：{plan.get('reason') or '方案不可行'}")
+        return
+    if not (plan.get("actions") or []):
+        await _reply(update, context, "已在目标配额内，无需降配。")
+        return
+    context.user_data["pending_a1_downscale"] = {
+        "profile": profile,
+        "plan": plan,
+        "chat_id": (update.effective_chat.id
+                    if update.effective_chat else None),
+    }
+    label = acct.get("profileLabel") or profile
+    lines = [f"📉 确认批量降配 {label}？\n",
+             f"目标总量：{plan['target_ocpu']} 核 / "
+             f"{plan['target_memory_gb']} GB",
+             f"涉及 {len(plan['actions'])} 台："]
+    for action in plan["actions"]:
+        lines.append(
+            f"• {action.get('name') or action.get('instance_id')}: "
+            f"{action.get('from_ocpu')} 核 / "
+            f"{action.get('from_memory_gb')} GB → "
+            f"{action.get('to_ocpu')} 核 / "
+            f"{action.get('to_memory_gb')} GB")
+    lines.append("\n只降配，不删除任何实例；运行中实例降配时会重启；"
+                 "完成后通过 Telegram 与 Bark 通知。")
+    await _reply(update, context, "\n".join(lines),
+                 reply_markup=confirm_keyboard(
+                     "a1downscale", 0, "📉 确认批量降配"))
+
+
+def _run_a1_downscale_bot(profile, plan, token, chat_id):
+    """机器人端批量降配后台线程体（与网页端 _run_a1_downscale 同逻辑）。
+
+    逐台执行方案，结束时 Telegram + Bark 双通道汇报一次。线程里只
+    用 notify_dual（纯 HTTP，不碰 PTB 的 context），线程安全。
+    """
+    def _resize(instance_id, ocpus, memory_gb):
+        cli = bot_config.get_oci_client(profile=profile)
+        resize_instance(cli, instance_id, ocpus, memory_gb)
+
+    def _notify(title, body):
+        try:
+            notify_dual(token, chat_id, title, body, group="a1-downscale")
+        except Exception as exc:  # noqa: BLE001 - 通知失败只记日志
+            logger.warning("A1 批量降配通知发送失败：%s",
+                           type(exc).__name__)
+
+    try:
+        execute_downscale_plan(plan, _resize, notify=_notify)
+    except Exception as exc:  # noqa: BLE001 - 后台线程里不能抛
+        logger.warning("A1 批量降配后台线程异常：%s", type(exc).__name__)
+        try:
+            _notify("⚠️ A1 批量降配异常",
+                    f"账号 {profile}：{exc}")
+        except Exception:  # noqa: BLE001
+            pass
+
+
+# ---- 50. 邮件域名 ----
+
+@require_allowed
+async def handle_email_domains(update, context):
+    """菜单 50：邮件域名管理——查域名列表，可新建、看 DKIM、删除。
+
+    域名增删查与 DKIM 状态与网页端邮件页一致；发件人管理仍在菜单 41；
+    SMTP 凭据只在 Web 面板生成（密码只显示一次，不适合发聊天记录里）。
+    """
+    try:
+        domains = await run_sync(
+            list_email_domains, get_cli(context),
+            get_compartment(context))
+    except Exception as exc:  # noqa: BLE001
+        await _reply(update, context, fmt_error(exc))
+        return
+    context.user_data["em_domains"] = domains or []
+    rows = [[InlineKeyboardButton("➕ 新建邮件域名",
+                                  callback_data="em:new")]]
+    for idx, domain in enumerate(domains or []):
+        name = domain.get("name") or domain.get("id") or "?"
+        rows.append([InlineKeyboardButton(
+            f"📧 {name}", callback_data=f"em:detail:{idx}")])
+    rows.append([InlineKeyboardButton("« 返回 Oracle 菜单",
+                                     callback_data="o:menu")])
+    text = ("📧 邮件域名（Email Delivery）：\n\n"
+            + (f"共 {len(domains or [])} 个域名，点开看 DKIM 状态、删除。"
+               if domains else "暂无域名，点“新建邮件域名”创建一个。"))
+    await _reply(update, context, text, reply_markup=InlineKeyboardMarkup(rows))
+
+
+@require_allowed
+async def email_domains_callback(update, context):
+    """回调 em:list / em:new / em:detail:<idx> / em:del:<idx>。"""
+    query = update.callback_query
+    if query is not None:
+        await query.answer()
+    parts = _callback_data(update).split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    if action == "list":
+        await handle_email_domains(update, context)
+        return
+    if action == "new":
+        context.user_data["pending_input"] = {"kind": "em_domain"}
+        await _reply_prompt(
+            update, context,
+            "📧 新建邮件域名：\n\n请直接发送域名（例如 mail.example.com）。"
+            "创建后会自动建一个 DKIM 密钥，并给出要加的 DNS 记录。")
+        return
+    if action in ("detail", "del") and len(parts) == 3:
+        try:
+            idx = int(parts[2])
+        except ValueError:
+            idx = -1
+        domains = context.user_data.get("em_domains") or []
+        if idx < 0 or idx >= len(domains):
+            await _reply(update, context, "域名已过期，请重新打开邮件域名。")
+            return
+        domain = domains[idx]
+        domain_id = domain.get("id")
+        name = domain.get("name") or domain_id or "?"
+        if action == "del":
+            context.user_data["pending_email_domain"] = {
+                "domain_id": domain_id, "name": name}
+            await _reply(
+                update, context,
+                f"⚠️ 确认删除邮件域名 {name}？\n\n删除后该域名下的发件人与 "
+                "DKIM 一并失效，正在用它发信的业务会立刻失败。",
+                reply_markup=confirm_keyboard(
+                    "delemaildomain", idx, "🗑️ 确认删除域名"))
+            return
+        try:
+            status = await run_sync(
+                get_dkim_status, get_cli(context), domain_id)
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, fmt_error(exc))
+            return
+        active = status.get("active_dkim") or {}
+        dkims = status.get("dkims") or []
+        lines = [f"📧 邮件域名：{name}",
+                 f"状态：{domain.get('lifecycle-state') or '?'}",
+                 f"DKIM：{len(dkims)} 个，"
+                 f"生效中的是 {active.get('selector') or '无'}"
+                 f"（{active.get('lifecycle-state') or ''}）"
+                 if active else "DKIM：无生效中的密钥"]
+        rows = [[InlineKeyboardButton("🗑️ 删除该域名",
+                                      callback_data=f"em:del:{idx}")],
+                [InlineKeyboardButton("« 返回域名列表",
+                                     callback_data="em:list")]]
+        await _reply(update, context, "\n".join(lines),
+                     reply_markup=InlineKeyboardMarkup(rows))
+        return
+    await _reply(update, context, "未知操作，请重新打开邮件域名。")
+
+
 # ---- 42. 抢机计划 ----
 
 @require_allowed
@@ -11627,6 +12574,10 @@ _DISPATCH = {
     "rescue": handle_rescue,
     "oracleping": handle_oracleping,
     "cfip": handle_cfip,
+    "firewall": handle_firewall,
+    "a1audit": handle_a1_audit,
+    "emaildomains": handle_email_domains,
+    "tftp": handle_tftp,
     "rename": handle_rename_prompt,
     "dd": handle_dd_prompt,
     "console": handle_console,

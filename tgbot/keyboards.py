@@ -155,6 +155,10 @@ ORACLE_MENU_ITEMS = [
     ("oracleping", "45. Oracle 全球区域测速"),
     ("cfip", "46. Cloudflare 优选 IP"),
     ("monthly_cost", "47. 本月消费"),
+    ("firewall", "48. 防火墙一键放行"),
+    ("a1audit", "49. A1 跨账号体检"),
+    ("emaildomains", "50. 邮件域名"),
+    ("tftp", "51. TFTP 救砖节点"),
 ]
 # Menu items per page (2 columns, auto-paginated; total pages follow the item count). 每页显示的菜单项数（2 列，自动分页；总页数随菜单项数变化）。
 MENU_PAGE_SIZE = 22
@@ -166,6 +170,7 @@ DYNAMIC_STATE_ITEMS = {
     "traffic_guard": "traffic_guard",
     "keepalive": "keepalive",
     "bark": "bark",
+    "tftp": "tftp",
 }
 # =====================================================
 

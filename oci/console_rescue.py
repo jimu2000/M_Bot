@@ -497,12 +497,21 @@ class ConsoleRescueRun:
     # ================= 各步本体 =================
 
     def _resolve_tftp_server(self):
-        """TFTP 节点：显式传入 > MBOT_TFTP_NODE > 配置的默认节点。
-        只接受 IP 字面量（见 oci.rescue._parse_tftp_node）。"""
+        """TFTP 节点：显式传入 > MBOT_TFTP_NODE > 本地 TFTP 开关
+        （oci/tftp_server.py 的 get_local_tftp_node，开着就返回面板
+        出口 IP）> 配置的默认节点。只接受 IP 字面量（见
+        oci.rescue._parse_tftp_node）。"""
         server = _parse_tftp_node(self.tftp_server)
         if server:
             return server
         server = _parse_tftp_node(os.environ.get("MBOT_TFTP_NODE", ""))
+        if server:
+            return server
+        try:
+            from oci.tftp_server import get_local_tftp_node
+            server = get_local_tftp_node()
+        except Exception:  # noqa: BLE001 - 本地开关不可用时走默认节点
+            server = None
         if server:
             return server
         if NETBOOT_TFTP_NODES:
@@ -523,9 +532,10 @@ class ConsoleRescueRun:
         server = self._resolve_tftp_server()
         if not server:
             raise _StepFailed(
-                "当前无可用 TFTP 节点，半自动救砖不可用：请先配 "
-                "MBOT_TFTP_NODE（自备节点 IP），或用 SFTP 下载启动文件、"
-                "走手动 Netboot 向导。")
+                "当前无可用 TFTP 节点，半自动救砖不可用：请先在救机页"
+                "开启 TFTP 救砖节点（菜单 51 也可开），或配 "
+                "MBOT_TFTP_NODE（自备节点 IP）；也可以用 SFTP 下载"
+                "启动文件、走手动 Netboot 向导。")
         self.tftp_server = server
         shape = self.shape or detail.get("shape")
         self.shape = shape

@@ -46,6 +46,7 @@ import secrets
 import smtplib
 from email.message import EmailMessage
 
+from oci.client import OCIError
 from oci.protected_admins import require_not_protected_admin
 
 # ================= 配置区（改这里） =================
@@ -195,6 +196,30 @@ def create_smtp_credential(cli, user_id, description=DEFAULT_SMTP_DESCRIPTION,
     return _extract_data(result)
 
 
+def delete_smtp_credential(cli, user_id, smtp_credential_id,
+                           protected_ocids=None):
+    """删除指定 IAM 用户的一枚 SMTP 凭据。
+
+    对应命令：oci iam smtp-credential delete --user-id <用户 OCID>
+              --smtp-credential-id <凭据 OCID> --force
+
+    注意：CLI 删凭据必须同时传 --user-id 与 --smtp-credential-id，
+    只传后者会报 Usage 错误；--smtp-credential-id 已在
+    oci/client.py 的 CLI 参数白名单里（此前缺失导致 cli.run 直接
+    拒绝，见 2026-12-11 真机测试）。
+    保护（P0）：目标是受保护账号时拒绝，与创建时同一规则。
+    """
+    if not user_id or not isinstance(user_id, str):
+        raise ValueError("user_id 不能为空")
+    if not smtp_credential_id or not isinstance(smtp_credential_id, str):
+        raise ValueError("smtp_credential_id 不能为空")
+    require_not_protected_admin(user_id, protected_ocids)
+    cli.run(["iam", "smtp-credential", "delete",
+             "--user-id", user_id,
+             "--smtp-credential-id", smtp_credential_id,
+             "--force"])
+
+
 # ================= 发件人域名（Email Domain） =================
 
 def is_valid_domain(name):
@@ -251,10 +276,30 @@ def create_email_domain(cli, compartment_id, name, description=None):
 
 
 def delete_email_domain(cli, email_domain_id):
-    """删除一个发件人域名（SDK 直调）。"""
+    """删除一个发件人域名（SDK 直调）。
+
+    OCI 要求先删光该域名下的 DKIM 才能删域名（否则 409 Conflict），
+    所以这里先删 DKIM 再删域名。DKIM 删除是异步的：刚删的 DKIM 还在
+    DELETING 状态时删域名仍会 409，此时抛 ValueError 明说“DKIM 删除
+    进行中，请稍后重试”，调用方重试一次即可（不要静默等几十秒，
+    Web 请求会超时）。
+    """
     if not email_domain_id or not isinstance(email_domain_id, str):
         raise ValueError("email_domain_id 不能为空")
-    cli.sdk_delete_email_domain(email_domain_id)
+    for dkim in list_dkims(cli, email_domain_id):
+        state = (dkim.get("lifecycle-state") or "").upper()
+        if state in ("DELETING", "DELETED"):
+            continue
+        cli.sdk_delete_dkim(dkim["id"])
+    try:
+        cli.sdk_delete_email_domain(email_domain_id)
+    except OCIError as exc:
+        raw = getattr(exc, "raw_output", "") or ""
+        if "DKIM" in raw and "409" in raw:
+            raise ValueError(
+                "该域名的 DKIM 还在删除中（OCI 异步删除，通常几十秒），"
+                "请稍后重试删除域名") from exc
+        raise
 
 
 # ================= DKIM =================
@@ -363,8 +408,17 @@ def ensure_dkim(cli, email_domain_id):
     """确保某域名下至少有一个 DKIM：已有就返回第一个（优先 ACTIVE），
     没有就新建一个（选择器名 mbot-<8 位随机十六进制）。
 
+    域名刚创建时还在 CREATING，OCI 会 409 拒绝建 DKIM：先查域名状态，
+    不是 ACTIVE 就抛 ValueError 明说“还在创建中，请稍后再试”，别把
+    裸 409 丢给向导/机器人。
+
     返回 (dkim 精简字典, created: bool)。
     """
+    domain = get_email_domain(cli, email_domain_id)
+    state = (domain.get("lifecycle-state") or "").upper()
+    if state != "ACTIVE":
+        raise ValueError(
+            f"域名还在创建中（状态：{state}），请稍后再试")
     dkims = list_dkims(cli, email_domain_id)
     for dkim in dkims:
         if (dkim.get("lifecycle-state") or "").upper() == "ACTIVE":

@@ -37,6 +37,7 @@ from pydantic import BaseModel
 from oci.client import OCIError
 from oci.console_rescue import ConsoleRescueRun, OCIInstanceOps
 from oci.rescue import create_console as rescue_create_console
+from oci.rescue import delete_console as rescue_delete_console
 from web import config
 from web import ssh as web_ssh
 from web.deps import (
@@ -143,6 +144,24 @@ def _run_summary(run):
     }
 
 
+def _cleanup_console_connection(cli, connection):
+    """尽力删掉刚建的 OCI 控制台连接（孤儿清理）。
+
+    只在连接已建好、会话又没接通时调用；删除本身失败只记日志，
+    绝不能掩盖原始错误。connection 为 None 或缺 id 时跳过。
+    """
+    if cli is None:
+        return
+    connection_id = (connection or {}).get("id")
+    if not connection_id:
+        return
+    try:
+        rescue_delete_console(cli, connection_id)
+    except Exception:  # noqa: BLE001 - 清理失败不掩盖原始错误
+        logger.warning("删除孤儿控制台连接失败：%s",
+                       connection_id, exc_info=True)
+
+
 class ConsoleOpenBody(BaseModel):
     """打开控制台终端请求体。"""
 
@@ -182,21 +201,29 @@ def console_open_endpoint(body: ConsoleOpenBody,
     须 confirm=true。连接串解析失败报 400；主机密钥未确认/已变更
     报 409（与 /api/ssh/connect-console 同款）；认证失败报 401；
     连不上报 502。
+
+    幂等性：OCI 连接一旦建好、会话又没接通（409 / 401 / 502 /
+    其它异常），立即尽力删掉刚建的连接，避免留下孤儿连接导致
+    重试时 OCI 拒绝再建。成功返回时绝不删。
     """
     if not body.confirm:
         return error_response(
             "打开控制台终端需要确认：请求体须含 confirm=true",
             status_code=400)
+    cli = None
+    connection = None
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         connection = rescue_create_console(cli, body.instance_id)
         conn_str = (connection or {}).get("connection-string")
         if not conn_str:
+            _cleanup_console_connection(cli, connection)
             return error_response("控制台连接未返回连接串",
                                   status_code=502)
         host, port, conn_ocid, inst_id = \
             web_ssh.parse_console_connection_string(conn_str)
     except ValueError as exc:
+        _cleanup_console_connection(cli, connection)
         return error_response(str(exc), status_code=400)
     except OCIError as exc:
         return oci_error_response(exc)
@@ -207,14 +234,20 @@ def console_open_endpoint(body: ConsoleOpenBody,
             creator=username)
     except (web_ssh.UnknownHostKeyError,
             web_ssh.HostKeyChangedError) as exc:
+        _cleanup_console_connection(cli, connection)
         return web_ssh._host_key_error_response(exc)
     except paramiko.AuthenticationException:
+        _cleanup_console_connection(cli, connection)
         return error_response(
             "串行控制台认证失败：服务端没有注册连接时那把 RSA 密钥对应"
             "的私钥，请检查后重试", status_code=401)
     except (paramiko.SSHException, OSError) as exc:
+        _cleanup_console_connection(cli, connection)
         return error_response(
             f"串行控制台连接失败：{exc}", status_code=502)
+    except Exception:
+        _cleanup_console_connection(cli, connection)
+        raise
     logger.info("串行控制台终端已打开：实例 %s -> 会话 %s",
                 body.instance_id, session_id)
     return {"ok": True,

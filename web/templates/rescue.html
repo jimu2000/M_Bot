@@ -95,6 +95,28 @@
 </div>
 
 <div class="card" style="margin-top: 16px;">
+  <h2 style="font-size: 16px; margin: 0 0 12px;" data-i18n="rescue.tftp_title">TFTP 救砖节点（本机，不常驻）</h2>
+  <p style="color: var(--text-muted);" data-i18n="rescue.tftp_note">UDP 69 无认证、只供救砖文件（netboot.xyz.efi / netboot.xyz-arm64.efi），到期自动关。开启后半自动救砖与 Netboot 向导才能用本机当 TFTP 节点。</p>
+  <div id="tftp-status" style="margin: 0 0 12px; white-space: pre-wrap;" data-i18n="rescue.loading">加载中…</div>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+    <label for="tftp-minutes" style="color: var(--text-muted);" data-i18n="rescue.tftp_minutes">自动关（分钟）</label>
+    <input id="tftp-minutes" type="number" min="5" max="480" value="30" style="width: 80px;" aria-label="自动关分钟数">
+    <label for="tftp-source-kind" style="color: var(--text-muted);" data-i18n="rescue.tftp_source">允许来源</label>
+    <select id="tftp-source-kind" style="width: auto;" aria-label="允许来源种类">
+      <option value="server" data-i18n="rescue.tftp_source_server">面板本机出口 IP</option>
+      <option value="instance" data-i18n="rescue.tftp_source_instance">待救实例子网</option>
+      <option value="custom" data-i18n="rescue.tftp_source_custom">IP 段自定义</option>
+      <option value="all" data-i18n="rescue.tftp_source_all">全部（0.0.0.0/0）</option>
+    </select>
+    <input id="tftp-source" type="text" placeholder="CIDR，如 203.0.113.0/24" style="width: 200px;" aria-label="来源 CIDR" hidden>
+    <select id="tftp-instance" style="width: auto;" aria-label="待救实例" hidden></select>
+    <button type="button" class="btn" id="btn-tftp-start" data-i18n="rescue.tftp_start">开启 TFTP 节点</button>
+    <button type="button" class="btn btn-danger" id="btn-tftp-stop" data-i18n="rescue.tftp_stop">关闭 TFTP 节点</button>
+  </div>
+  <div id="tftp-result" style="margin-top: 12px; white-space: pre-wrap;"></div>
+</div>
+
+<div class="card" style="margin-top: 16px;">
   <h2 style="font-size: 16px; margin: 0 0 12px;" data-i18n="rescue.netboot_title">Netboot 救机向导（盘在、系统砖了）</h2>
   <div style="display: flex; gap: 8px; flex-wrap: wrap;">
     <select id="netboot-instance" style="width: auto;" aria-label="选择实例" data-i18n-aria="rescue.select_instance_aria"></select>

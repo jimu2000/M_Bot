@@ -47,10 +47,15 @@
     return rule.port_min + "-" + rule.port_max;
   }
 
-  /* 确认框正文：确切规则 + 共享安全组警告（每次必展示）。 */
-  function confirmBody(summary, sharedWarning) {
-    return "<p><strong>将要执行的规则：</strong></p>" +
-      "<p>" + esc(summary) + "</p>" +
+  /* 确认框正文：确切规则 + 全网放行警告（选“全部”时）+ 共享安全组警告（每次必展示）。 */
+  function confirmBody(summary, sharedWarning, wideOpenWarning) {
+    var html = "<p><strong>将要执行的规则：</strong></p>" +
+      "<p>" + esc(summary) + "</p>";
+    if (wideOpenWarning) {
+      html += "<p style=\"color: var(--danger); font-weight: bold;\">" +
+        esc(wideOpenWarning) + "</p>";
+    }
+    return html +
       "<p style=\"color: var(--danger);\">" + esc(sharedWarning || "") + "</p>";
   }
 
@@ -88,7 +93,7 @@
       html += "<p style=\"color: var(--text-muted);\">暂无入方向规则。</p></div>";
       return html;
     }
-    html += "<table class=\"table\"><thead><tr><th>协议</th><th>端口</th><th>来源</th><th>描述</th><th>无状态</th><th>操作</th></tr></thead><tbody>";
+    html += "<div class=\"table-wrap\"><table class=\"table\"><thead><tr><th>协议</th><th>端口</th><th>来源</th><th>描述</th><th>无状态</th><th>操作</th></tr></thead><tbody>";
     rules.forEach(function (rule) {
       html += "<tr><td>" + esc(rule.protocol.toUpperCase()) + "</td>" +
         "<td>" + esc(portText(rule)) + "</td>" +
@@ -99,7 +104,7 @@
         "data-target-type=\"" + esc(target._type) + "\" data-target-id=\"" + esc(target.id) + "\" " +
         "data-rule='" + esc(JSON.stringify(rule)) + "'>删除</button></td></tr>";
     });
-    html += "</tbody></table></div>";
+    html += "</tbody></table></div></div>";
     return html;
   }
 
@@ -171,7 +176,7 @@
       var preview = res.preview || {};
       return MBot.confirmDialog(
         title,
-        confirmBody(preview.summary || "", preview.shared_warning || res.shared_warning),
+        confirmBody(preview.summary || "", preview.shared_warning || res.shared_warning, preview.wide_open_warning || res.wide_open_warning),
         confirmText, true
       ).then(function (ok) {
         if (!ok) return null;
@@ -249,10 +254,17 @@
     if (!currentInstanceId) { MBot.toast("请先选择实例", "error"); return; }
     var port = readInt("fw-allow-port");
     if (port == null || isNaN(port)) { MBot.toast("请填写要放行的端口", "error"); return; }
+    var kind = document.getElementById("fw-allow-source-kind").value;
+    var source = null;
+    if (kind === "custom") {
+      source = document.getElementById("fw-allow-source").value.trim();
+      if (!source) { MBot.toast("IP 段自定义时请填写来源 CIDR", "error"); return; }
+    }
     var body = {
       instance_id: currentInstanceId,
       port: port,
-      source: document.getElementById("fw-allow-source").value.trim() || null,
+      source_kind: kind,
+      source: source,
       profile: currentProfile,
       region: currentRegion
     };
@@ -313,6 +325,10 @@
     });
     document.getElementById("btn-add-rule").addEventListener("click", onAddRule);
     document.getElementById("btn-allow-port").addEventListener("click", onAllowPort);
+    // 来源种类切换：只有“IP 段自定义”才显示 CIDR 输入框。
+    document.getElementById("fw-allow-source-kind").addEventListener("change", function (e) {
+      document.getElementById("fw-allow-source").hidden = e.target.value !== "custom";
+    });
     // Delete buttons are rendered dynamically: delegate from the lists container. 删除按钮是动态渲染的：从列表容器委托。
     document.getElementById("fw-lists").addEventListener("click", function (e) {
       var button = e.target.closest("[data-delete-rule]");

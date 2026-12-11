@@ -57,10 +57,16 @@
   <div id="fw-targets" hidden>
     <div class="card">
       <h2>一键放行</h2>
-      <p style="color: var(--text-muted);">只开一个 TCP 端口，只放当前访问本面板的浏览器 IP（/32）。提交后先显示将要添加的确切规则，确认后才真正放行；该端口已放行时不再重复加规则。</p>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <p style="color: var(--text-muted);">只开一个 TCP 端口，来源四选一：当前浏览器 IP（/32）、全部（0.0.0.0/0）、本机（面板服务器出口 IP，/32）、IP 段自定义。提交后先显示将要添加的确切规则，确认后才真正放行；该端口已放行时不再重复加规则。选“全部”时端口将对全网放行，请谨慎。</p>
+      <div class="fw-allow-row" style="display: flex; gap: 8px; flex-wrap: wrap;">
         <input type="number" id="fw-allow-port" min="1" max="65535" placeholder="端口，如 22" style="width: 160px;">
-        <input type="text" id="fw-allow-source" placeholder="来源 CIDR（留空 = 当前浏览器 IP）" style="flex: 1; min-width: 240px;">
+        <select id="fw-allow-source-kind" aria-label="放行来源" style="width: auto; min-width: 0;">
+          <option value="browser" selected>当前浏览器 IP</option>
+          <option value="all">全部（0.0.0.0/0）</option>
+          <option value="server">本机（面板服务器出口 IP）</option>
+          <option value="custom">IP 段自定义</option>
+        </select>
+        <input type="text" id="fw-allow-source" placeholder="来源 CIDR，如 203.0.113.0/24" style="flex: 1; min-width: 200px;" hidden>
         <button type="button" class="btn btn-primary" id="btn-allow-port">一键放行</button>
       </div>
     </div>
