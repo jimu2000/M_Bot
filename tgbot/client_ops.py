@@ -59,7 +59,7 @@ SSH_TIMEOUT = 30
 # MBOT_PINNED_COMMIT 已填 v2.43.25 tag 的真实 commit（v2.43.25 tag 已推送，
 # `git ls-remote` 查得并填入三处）。
 PINNED_TAG = os.environ.get("MBOT_PINNED_TAG", "v2.43.25")
-PINNED_COMMIT = os.environ.get("MBOT_PINNED_COMMIT", "47e40a4658af464d64233d200ae59a916c4a900e")
+PINNED_COMMIT = os.environ.get("MBOT_PINNED_COMMIT", "a43599e0a1132034f4a8c3cb19d5bdbe4bd2d5d2")
 # Pinned pip itself (M1, same pin as install.sh / scripts/deploy.sh):
 # pip is hash-anchored in requirements-pip.lock (pip-compile emits no
 # pip entry, so it cannot live in requirements.lock); upgrade_client

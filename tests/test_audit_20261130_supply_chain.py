@@ -394,7 +394,7 @@ class TestM5PinnedTagCommit(unittest.TestCase):
         # 三处一致（旧版 commit 绝不能填回来，否则新 tag
         # 永远校验失败）。
         self.assertEqual((install_commit, deploy_commit, py_commit),
-                         ("47e40a4658af464d64233d200ae59a916c4a900e",) * 3)
+                         ("a43599e0a1132034f4a8c3cb19d5bdbe4bd2d5d2",) * 3)
 
     def test_pinned_tag_matches_version(self):
         # P0-1：钉死 tag 必须等于 VERSION（发版时一起动；锚点漂移即
@@ -429,7 +429,7 @@ class TestM5PinnedTagCommit(unittest.TestCase):
 
 class TestH01PinnedCommit(unittest.TestCase):
     """H-01：COMMIT 已填 v2.43.25 tag 的真实 commit
-    47e40a4658af464d64233d200ae59a916c4a900e（v2.43.25 tag 已推送，
+    a43599e0a1132034f4a8c3cb19d5bdbe4bd2d5d2（v2.43.25 tag 已推送，
     `git ls-remote` 查得并填入三处）；
     TAG 为 v2.43.25（与 VERSION 一致，见 TestM5 的
     test_pinned_tag_matches_version）。默认校验 tag + commit（HEAD 必须
@@ -446,7 +446,7 @@ class TestH01PinnedCommit(unittest.TestCase):
         from tgbot.client_ops import PINNED_COMMIT, PINNED_TAG
         self.assertEqual(PINNED_TAG, "v2.43.25")
         self.assertEqual(
-            PINNED_COMMIT, "47e40a4658af464d64233d200ae59a916c4a900e")
+            PINNED_COMMIT, "a43599e0a1132034f4a8c3cb19d5bdbe4bd2d5d2")
 
     @patch("tgbot.client_ops._run")
     def test_verify_with_explicit_empty_commit_accepts_matching_tag(
@@ -556,7 +556,7 @@ class TestH01PinnedCommit(unittest.TestCase):
             self.assertIn(
                 'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.25}"', text)
             self.assertIn(
-                'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-47e40a4658af464d64233d200ae59a916c4a900e}"',
+                'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-a43599e0a1132034f4a8c3cb19d5bdbe4bd2d5d2}"',
                 text)
         for rel in ("install.sh", "scripts/deploy.sh",
                     "tgbot/client_ops.py"):

@@ -83,7 +83,7 @@ class DeployScriptTest(unittest.TestCase):
         self.assertIn(
             'MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.25}"', content)
         self.assertIn(
-            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-47e40a4658af464d64233d200ae59a916c4a900e}"',
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-a43599e0a1132034f4a8c3cb19d5bdbe4bd2d5d2}"',
             content)
         self.assertNotIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'

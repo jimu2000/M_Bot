@@ -533,11 +533,11 @@ class TestInstallScript(unittest.TestCase):
     def test_pinned_commit_filled_v2_43_10(self):
         # H-01（P0-1，v2.43.14 挪锚）：MBOT_PINNED_COMMIT 已填——
         # v2.43.14 tag 已推送，`git ls-remote` 查得真实 commit
-        # 47e40a4658af464d64233d200ae59a916c4a900e 填入三处
+        # a43599e0a1132034f4a8c3cb19d5bdbe4bd2d5d2 填入三处
         # （旧版 commit 绝不能填回来）。COMMIT 填好后
         # verify_pinned_head 同时校验 tag 与 commit，移动过的 tag 会被拦住。
         self.assertIn(
-            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-47e40a4658af464d64233d200ae59a916c4a900e}"',
+            'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-a43599e0a1132034f4a8c3cb19d5bdbe4bd2d5d2}"',
             self.text)
         self.assertNotIn(
             'MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-'
