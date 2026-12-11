@@ -12,6 +12,19 @@
 
 </div>
 
+<details>
+<summary><b>📑 Contents (expand)</b></summary>
+
+- [✨ Highlights](#-highlights)
+- [📸 Screenshots](#-screenshots)
+- [🚀 Quick install](#-quick-install)
+- [📋 Feature overview](#-feature-overview)
+- [📚 Documentation](#-documentation)
+- [💬 Community & feedback](#-community--feedback)
+- [License](#license)
+
+</details>
+
 ## ✨ Highlights
 
 - 🔒 **Secure and independent**: independently written, fully open and auditable, 3421 unit tests; the OCI private key only signs requests locally; every free feature is open, no paywall.
@@ -488,9 +501,26 @@ change IP / resize / extend / terminate) verified for real on test instances.
 
 </details>
 
+<details>
+<summary><b>🏗️ Technical architecture (expand)</b></summary>
+
+| Component | Stack |
+| :--- | :--- |
+| Telegram bot | Python · python-telegram-bot |
+| Web panel | FastAPI · WebSocket · Paramiko · xterm.js |
+| OCI calls | Official OCI CLI (no SDK; the private key only signs locally) |
+| DNS / certificates | Cloudflare API · Let's Encrypt |
+| MCP server | Stdlib JSON-RPC over stdio, zero extra dependencies |
+
+</details>
+
 ## 💬 Community & feedback
 
 - Bug reports & discussion (Telegram): [M_Bot Bug 上报交流群](https://t.me/+Ib1nbvfaC_wzN2Q5) — include your version, reproduction steps and relevant logs, redacted first (never post tokens, private keys, passwords, or real IPs/OCIDs).
+
+## ⭐ Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=jimu2000/M_Bot&type=Date)](https://star-history.com/#jimu2000/M_Bot&Date)
 
 ## License
 

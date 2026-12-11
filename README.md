@@ -12,6 +12,19 @@
 
 </div>
 
+<details>
+<summary><b>📑 目录（点开）</b></summary>
+
+- [✨ 功能亮点](#-功能亮点)
+- [📸 界面预览](#-界面预览)
+- [🚀 快速安装](#-快速安装)
+- [📋 功能总览](#-功能总览)
+- [📚 文档目录](#-文档目录)
+- [💬 社区与反馈](#-社区与反馈)
+- [License](#license)
+
+</details>
+
 ## ✨ 功能亮点
 
 - 🔒 **安全与独立**：纯自研、全部开源可审计，3421 个单元测试；OCI 私钥只在本地签名，不外传；免费功能全开，无付费墙。
@@ -451,9 +464,28 @@ M_Bot/
 
 </details>
 
+<details>
+<summary><b>🏗️ 技术架构（点开）</b></summary>
+
+| 组件 | 技术 |
+| :--- | :--- |
+| Telegram 机器人 | Python · python-telegram-bot |
+| Web 面板 | FastAPI · WebSocket · Paramiko · xterm.js |
+| OCI 调用 | 官方 OCI CLI（不用 SDK，私钥只在本地签名） |
+| DNS / 证书 | Cloudflare API · Let's Encrypt |
+| MCP 服务器 | 标准库 JSON-RPC over stdio，零新增依赖 |
+
+目录结构见上面「配置规范 · 测试 · 项目结构」折叠区。
+
+</details>
+
 ## 💬 社区与反馈
 
 - Bug 上报交流群（Telegram）：[M_Bot Bug 上报交流群](https://t.me/+Ib1nbvfaC_wzN2Q5) — 提 bug 请附版本号、复现步骤与相关日志，并先脱敏（不要发 Token、私钥、密码、真实 IP/OCID）。
+
+## ⭐ Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=jimu2000/M_Bot&type=Date)](https://star-history.com/#jimu2000/M_Bot&Date)
 
 ## License
 
