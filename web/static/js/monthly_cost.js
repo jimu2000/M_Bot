@@ -231,18 +231,26 @@
       : t("cost_guard.status_off");
     var th = document.getElementById("cg-thresholds");
     th.innerHTML = (data.profiles || []).map(function (prof) {
-      return "<label>" + MBot.escapeHtml(
+      return "<label class=\"cg-threshold\"><span>" + MBot.escapeHtml(
         t("cost_guard.threshold_for", {label: prof.label || prof.name})) +
-        " <input type=\"number\" min=\"0.01\" step=\"0.01\" " +
+        "</span><input type=\"number\" min=\"0.01\" step=\"0.01\" " +
         "data-cg-threshold=\"" + MBot.escapeHtml(prof.name) +
         "\" value=\"" + MBot.escapeHtml(String(prof.threshold)) +
-        "\" style=\"width:90px;\"></label>";
+        "\"></label>";
     }).join("");
     document.getElementById("cg-protected").value =
       (data.protected || []).join("\n");
-    document.getElementById("cg-env-protected").textContent =
-      data.env_protected_count
-        ? t("cost_guard.env_protected", {n: data.env_protected_count})
+    var envProtected = data.env_protected || [];
+    document.getElementById("cg-env-protected").innerHTML =
+      envProtected.length
+        ? "<span class=\"cg-chip-label\">" +
+          MBot.escapeHtml(t("cost_guard.env_protected")) + "</span>" +
+          envProtected.map(function (item) {
+            var label = item.name
+              ? item.name + " · " + item.ip : item.ip;
+            return "<span class=\"cg-chip\">" +
+              MBot.escapeHtml(label) + "</span>";
+          }).join("")
         : "";
     var records = data.records || [];
     // Record detail lines: name, region and classification reason
