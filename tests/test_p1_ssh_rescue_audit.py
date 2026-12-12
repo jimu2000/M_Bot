@@ -308,6 +308,9 @@ class ReviewFixTest(unittest.TestCase):
                 ("69/udp (v6) ALLOW IN Anywhere (v6)\n", False),
                 ("69/udp ALLOW IN 203.0.113.9\n", False),
                 ("69/udp ALLOW IN Anywhere\n", True),
+                ("69/udp ALLOW Anywhere\n", True),
+                ("169/udp ALLOW Anywhere\n", False),
+                ("69/udp ALLOW 203.0.113.9\n", False),
             ]
             for text, covers in cases:
                 with patch.object(manager, "_ufw_status_active",
@@ -324,6 +327,37 @@ class ReviewFixTest(unittest.TestCase):
                 else:
                     self.assertTrue(applied, text)
                     run.assert_called_once()
+
+    def test_ssh_banner_with_preline_and_fragments(self):
+        from oci.boot_shrink import wait_for_ssh_port
+        chunks = [b"notice\r\nSS", b"H-2.0-test\r\n"]
+
+        def fake(address, timeout=None):
+            sock = MagicMock()
+            sock.recv.side_effect = lambda n: chunks.pop(0) if chunks else b""
+            return sock
+
+        with patch("oci.boot_shrink.socket.create_connection", fake):
+            self.assertTrue(wait_for_ssh_port(
+                FAKE_HOST, port=2222, timeout_seconds=5,
+                interval_seconds=0.1))
+
+    def test_close_firewall_failure_keeps_pending(self):
+        from oci.tftp_server import TFTPManager
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = TFTPManager(data_dir=tmp, port=10669)
+            record = {"target_type": "security-list",
+                      "target_id": "ocid1.securitylist.oc1..xxxxxxxx",
+                      "rule": {"protocol": "17"},
+                      "already_existed": False}
+            with patch("oci.tftp_server.delete_rule",
+                       side_effect=RuntimeError("oci down")):
+                self.assertFalse(
+                    manager._close_firewall(MagicMock(), record))
+            with patch("oci.tftp_server.delete_rule",
+                       side_effect=ValueError("not found")):
+                self.assertTrue(
+                    manager._close_firewall(MagicMock(), record))
 
 
 def _wrap(inner):

@@ -21,7 +21,9 @@
 本模块不依赖 FastAPI / Telegram / paramiko；不引新依赖。
 """
 
+import contextlib
 import errno
+import fcntl
 import ipaddress
 import json
 import logging
@@ -440,6 +442,33 @@ class TFTPManager:
         self._run_status_fn = None  # 测试注入：run_id -> 状态字符串
         self._node_ip_fn = None  # 测试注入：() -> 节点 IP
 
+    # ================= 跨进程锁 =================
+
+    @contextlib.contextmanager
+    def _cross_process_lock(self, blocking=True):
+        """状态文件跨进程锁（web/bot 两进程共用，审查修复）。
+
+        threading.Lock 只同步本进程；start/stop/tick/restore 在
+        两进程并发时会互相覆盖状态、误删对方刚开的规则。所有
+        对外操作在 flock 内重读状态再动作。blocking=False 时
+        拿不到锁 yield False（tick 跳过本轮，下轮再试）。
+        """
+        os.makedirs(self.data_dir, exist_ok=True)
+        lock_path = os.path.join(self.data_dir, "tftp_state.lock")
+        with open(lock_path, "a+", encoding="utf-8") as lock_file:
+            flags = fcntl.LOCK_EX
+            if not blocking:
+                flags |= fcntl.LOCK_NB
+            try:
+                fcntl.flock(lock_file, flags)
+            except BlockingIOError:
+                yield False
+                return
+            try:
+                yield True
+            finally:
+                fcntl.flock(lock_file, fcntl.LOCK_UN)
+
     # ================= 状态文件 =================
 
     def _default_state(self):
@@ -500,7 +529,7 @@ class TFTPManager:
         enabled 为 True 且已到期时，先做一次到期检查再返回
         （状态文件里的过期开启不会一直谎报开启中）。
         """
-        with self._lock:
+        with self._lock, self._cross_process_lock():
             state = self.load_state()
             expired = self._is_expired(state)
             if state.get("enabled") and expired:
@@ -621,12 +650,19 @@ class TFTPManager:
             # 全放行那条，不误删来源限定规则）。
             status_text = self._ufw_status_text() or ""
             for line in status_text.splitlines():
+                # 普通 status: "69/udp ALLOW Anywhere"（无 IN）；
+                # verbose: "69/udp ALLOW IN Anywhere"。两种都认，
+                # 但首列恰 69/udp（169/udp、69/udp (v6) 不算）、
+                # 来源恰 Anywhere（特定来源不算覆盖）。
                 fields = line.split()
-                if len(fields) >= 4 and fields[0] == "69/udp" \
-                        and fields[1].upper() == "ALLOW" \
-                        and fields[2].upper() == "IN" \
-                        and fields[3].lower() == "anywhere":
-                    return False, "UFW 69/udp 原本已全放行，不重复添加"
+                if len(fields) >= 3 and fields[0] == "69/udp" \
+                        and fields[1].upper() == "ALLOW":
+                    rest = fields[2:]
+                    if rest and rest[0].upper() == "IN":
+                        rest = rest[1:]
+                    if rest and rest[0].lower() == "anywhere" \
+                            and len(rest) == 1:
+                        return False, "UFW 69/udp 原本已全放行，不重复添加"
         cmd = ([_ufw_bin(), "allow", "69/udp"] if allow else
                [_ufw_bin(), "delete", "allow", "69/udp"])
         try:
@@ -694,31 +730,38 @@ class TFTPManager:
 
         already_existed=True 的规则是开启前就存在的（别人/别的
         进程加的），绝不删（P1）：关节点只能收回自己加的那条。
+        返回 True 表示规则已确认不存在（删掉/原本不存在/不归
+        本次管），False 表示删除失败或无客户端，调用方须保留
+        待清理记录重试（审查修复）。
         """
         if not firewall_record:
-            return
+            return True
         if firewall_record.get("already_existed"):
             logger.info("TFTP 防火墙规则开启前已存在，不删除原规则")
-            return
+            return True
         rule = firewall_record.get("rule")
         sl_id = firewall_record.get("target_id")
         if not rule or not sl_id:
-            return
+            return True
         if cli is None:
             logger.warning("TFTP 防火墙收回跳过：无 OCI 客户端（规则 %s "
                            "可能仍在，请人工检查面板安全组）",
                            firewall_record)
-            return
+            return False
         try:
             delete_rule(cli, target_type=TARGET_SECURITY_LIST,
                         target_id=sl_id, rule=rule)
             logger.info("TFTP 防火墙规则已收回：UDP 69（安全列表 …%s）",
                         sl_id[-8:])
+            return True
         except ValueError as exc:
             logger.info("TFTP 防火墙规则收回时未找到（可能已被别人删掉，"
                         "不报错）：%s", exc)
-        except Exception as exc:  # noqa: BLE001 - 收回失败只记日志
-            logger.warning("TFTP 防火墙规则收回失败（请人工检查）：%s", exc)
+            return True
+        except Exception as exc:  # noqa: BLE001 - 收回失败保留记录重试
+            logger.warning("TFTP 防火墙规则收回失败（保留待清理记录）：%s",
+                           exc)
+            return False
 
     # ================= 开 / 关 =================
 
@@ -735,7 +778,7 @@ class TFTPManager:
         会尽力回滚。已开启时抛 ValueError。
         返回 status_dict()。
         """
-        with self._lock:
+        with self._lock, self._cross_process_lock():
             state = self.load_state()
             if state.get("enabled") and not self._is_expired(state):
                 raise ValueError(
@@ -831,7 +874,7 @@ class TFTPManager:
         未开启时直接返回当前状态（不报错）。防火墙规则找不到时记
         日志、不报错。
         """
-        with self._lock:
+        with self._lock, self._cross_process_lock():
             state = self.load_state()
             if not state.get("enabled"):
                 # 状态已关但本进程服务还跑着（别的进程关的）：停掉
@@ -859,16 +902,16 @@ class TFTPManager:
                 logger.warning("TFTP 关闭时取面板 OCI 客户端失败（防火墙"
                                "规则可能未收回）：%s", exc)
         firewall_before = state.get("firewall") or {}
-        self._close_firewall(panel_cli, state.get("firewall"))
-        # 无 OCI 客户端时删不了自己加的规则：保留 firewall 记录
-        # 待清理（审查修复），tick 在能拿到 cli 时补删；直接清掉
+        closed = self._close_firewall(panel_cli, state.get("firewall"))
+        # 删不掉自己加的规则（无客户端/OCI 删除失败）：保留
+        # firewall 记录待清理（审查修复），tick 补删；直接清掉
         # 记录会让 UDP 69 放行永久遗留且无人知晓。
         pending_firewall = None
-        if panel_cli is None and firewall_before.get("rule") \
+        if not closed and firewall_before.get("rule") \
                 and not firewall_before.get("already_existed"):
             pending_firewall = firewall_before
-            logger.warning("TFTP 关闭时无 OCI 客户端，防火墙规则"
-                           "保留待清理记录，tick 将重试")
+            logger.warning("TFTP 关闭时防火墙规则未删掉，保留待清理"
+                           "记录，tick 将重试")
         self._panel_cli = None
         # UFW 只收回本次真加上的；ufw_applied=False 说明 69/udp
         # 原本就放行，删了就是删原规则（P1）。旧状态记录没这个
@@ -975,7 +1018,8 @@ class TFTPManager:
                 return
         if panel_cli is None:
             return
-        self._close_firewall(panel_cli, record)
+        if not self._close_firewall(panel_cli, record):
+            return  # 删除失败：保留记录下轮再试，不报假补删
         state["firewall"] = None
         self._save_state(state)
         logger.info("TFTP 待清理防火墙规则已补删")
@@ -989,7 +1033,10 @@ class TFTPManager:
         状态文件已关但本进程 UDP 69 还在供文件，必须收掉；只停
         自己的服务，不重复删防火墙、不回写状态。
         """
-        with self._lock:
+        with self._lock, self._cross_process_lock(
+                blocking=False) as acquired:
+            if not acquired:
+                return  # 另一进程正在开/关，本轮跳过
             state = self.load_state()
             if not state.get("enabled"):
                 self._stop_own_server_locked()
@@ -1038,7 +1085,7 @@ class TFTPManager:
         防火墙规则本身在 OCI 侧是持久的，不用重加；只在规则丢了
         且能拿到 cli 时补加。返回 status_dict()。
         """
-        with self._lock:
+        with self._lock, self._cross_process_lock():
             state = self.load_state()
             if not state.get("enabled"):
                 # 关着也起守护线程：之后别的进程开节点、本进程

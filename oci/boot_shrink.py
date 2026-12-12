@@ -1210,13 +1210,26 @@ def wait_for_ssh_port(host, port=None,
                 sock = socket.create_connection((host, probe_port),
                                                 timeout=5)
                 try:
+                    # RFC 4253 允许标识行前有前置行，且标识可能
+                    # 分片到达：累积读行（总字节/行数有界），任一
+                    # 行以 SSH- 开头才算 SSH 服务（审查修复）。
                     sock.settimeout(5)
-                    banner = sock.recv(64)
+                    buf = b""
+                    banner = b""
+                    for _ in range(20):
+                        while b"\n" not in buf and len(buf) <= 1024:
+                            chunk = sock.recv(256)
+                            if not chunk:
+                                break
+                            buf += chunk
+                        line, sep, buf = buf.partition(b"\n")
+                        banner = line.strip()
+                        if banner.startswith(b"SSH-"):
+                            return True
+                        if not sep:
+                            break
                 finally:
                     sock.close()
-                if isinstance(banner, (bytes, bytearray)) and \
-                        bytes(banner).startswith(b"SSH-"):
-                    return True
                 last_exc = OSError(
                     f"{host}:{probe_port} 不是 SSH 服务"
                     f"（banner={banner!r:.60}）")

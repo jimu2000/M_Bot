@@ -705,6 +705,42 @@ def clear_expected_host_key(host, port):
     return True
 
 
+def clear_expected_host_key_if_matches(host, port, fingerprint):
+    """仅当当前预期指纹仍等于 fingerprint 时才清掉（持锁内比对）。
+
+    confirm 清理被取代的旧预期时用：确认期间新登记的预期指纹
+    与旧的不同，不误删。返回是否删掉。
+    """
+    with _expected_host_keys_locked():
+        path = _expected_host_keys_path()
+        try:
+            records = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        if not isinstance(records, dict):
+            return False
+        current = records.get(f"{host}:{port}")
+        if not current or not _fingerprints_match(
+                current.get("fingerprint"), fingerprint):
+            return False
+        del records[f"{host}:{port}"]
+        fd, tmp_path = tempfile.mkstemp(dir=str(path.parent),
+                                        prefix=".expected-host-keys-")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(records, handle, ensure_ascii=False, indent=2)
+            os.chmod(tmp_path, 0o600)
+            os.replace(tmp_path, str(path))
+        except BaseException:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
+        os.chmod(path, 0o600)
+    return True
+
+
 def classify_host_key_mismatch(expected_fingerprint, actual_fingerprint,
                                reinstalled=False):
     """指纹不一致的具体原因（弹框原样展示，不只写“不匹配”）。
@@ -850,14 +886,12 @@ def confirm_host_key(host, port, fingerprint, force=False):
     # （重装后新密钥），清掉它，之后以 known_hosts 为准；不清
     # 的话 known_hosts 条目一旦被清，下次连接又会不一致卡死。
     try:
-        expected = get_expected_host_key(host, port)
         superseded = record.get("superseded_expected")
-        if expected is not None and superseded and \
-                _fingerprints_match(expected.get("fingerprint"),
-                                    superseded) and \
-                not _fingerprints_match(expected.get("fingerprint"),
-                                        record["fingerprint"]):
-            clear_expected_host_key(host, port)
+        if superseded and not _fingerprints_match(
+                superseded, record["fingerprint"]):
+            # 持锁内重读再比对删除：确认期间新登记的预期指纹
+            # 与 superseded 不同，不误删（审查修复）。
+            clear_expected_host_key_if_matches(host, port, superseded)
     except Exception as exc:  # noqa: BLE001 - 清理失败不推翻已入库
         logger.warning("清理过期预期主机密钥失败（%s:%s）：%s",
                        host, port, exc)
