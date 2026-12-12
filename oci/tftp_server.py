@@ -648,7 +648,9 @@ class TFTPManager:
             # 来源 Anywhere；只放行特定来源的既有规则不覆盖本次
             # 来源，仍须执行 allow（ufw delete allow 69/udp 只删
             # 全放行那条，不误删来源限定规则）。
-            status_text = self._ufw_status_text() or ""
+            status_text = self._ufw_status_text()
+            if status_text is None:
+                return False, "UFW 规则列表读取失败，未改 UFW 规则"
             for line in status_text.splitlines():
                 # 普通 status: "69/udp ALLOW Anywhere"（无 IN）；
                 # verbose: "69/udp ALLOW IN Anywhere"。两种都认，

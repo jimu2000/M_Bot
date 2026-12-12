@@ -901,11 +901,13 @@ async def hostkey_callback(update, context):
     if token != _hk_token(fingerprint):
         # 旧按钮与当前待确认记录不一致：拒绝确认、不清新记录，
         # 直发提示保留新按钮（审查修复）。
+        from tgbot.i18n import lang_of, t as _i18n_t
         chat = update.effective_chat
         if chat is not None:
             await context.bot.send_message(
                 chat_id=chat.id,
-                text="该确认按钮已过期，请核对最新指纹后点最新按钮确认。")
+                text=_i18n_t(lang_of(update, context),
+                             "hostkey.expired_button"))
         return
     if context.user_data.get("hk_confirming") == fingerprint:
         # 同一确认正在进行：不重复消费 pending、不清本地状态，

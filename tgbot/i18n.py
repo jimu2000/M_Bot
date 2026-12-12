@@ -58,6 +58,11 @@ STRINGS = {
     "hostkey.confirming": {"zh": "主机密钥确认正在进行，请稍候。",
                            "en": "Host key confirmation is already "
                                  "in progress, please wait."},
+    "hostkey.expired_button": {
+        "zh": "该确认按钮已过期，请核对最新指纹后点最新按钮确认。",
+        "en": "This confirmation button has expired. Please "
+              "check the latest fingerprint and tap the latest "
+              "button to confirm."},
     # ---- 语言切换 ----
     "lang.toggle_zh": {"zh": "🌐 语言：中文", "en": "🌐 Language: 中文"},
     "lang.toggle_en": {"zh": "🌐 Language: English",
