@@ -2271,13 +2271,15 @@ def save_mem_hogs(records, path=None):
     return records
 
 
-def record_memhog(instance_id, pid, host_ip, path=None):
+def record_memhog(instance_id, pid, host_ip, path=None,
+                  ssh_port=None):
     """记录一台实例的占用进程（PID + 启动时间 + 主机 IP），返回完整记录。"""
     records = load_mem_hogs(path)
     records[instance_id] = {
         "pid": int(pid),
         "started": datetime.now(timezone.utc).isoformat(),
         "host": host_ip,
+        "ssh_port": ssh_port,
     }
     save_mem_hogs(records, path)
     return records
@@ -2492,7 +2494,9 @@ async def _memballoon_go(update, context, inst, name):
     except RemoteCommandError as exc:
         await _reply(update, context, f"❌ 启动失败：{exc}")
         return
-    record_memhog(instance_id, pid, target["host"])
+    record_memhog(instance_id, pid, target["host"],
+                  ssh_port=target.get("recorded_ssh_port")
+                  or target.get("port"))
     await _reply(update, context,
                  f"✅ 已在实例「{name}」上启动内存占用进程。\n"
                  f"PID：{pid}\n占用：约 25% 总内存\n"
@@ -2569,6 +2573,14 @@ async def _memclear_go(update, context, inst, name):
     if error:
         await _reply(update, context, f"❌ {error}")
         return
+    if pid is not None and not (record or {}).get("ssh_port"):
+        await _reply(update, context,
+                     "⚠️ 占用记录没有 SSH 端点信息，为避免误杀"
+                     "其他端点的同号进程，已停止自动清理，请人工处理。")
+        return
+    if pid is not None:
+        target = dict(target, port=record["ssh_port"],
+                      recorded_ssh_port=record["ssh_port"])
     use_sudo = (target.get("username") or "root") != "root"
     await _reply(update, context, f"⏳ 正在 {name} 上清除缓存和占用…")
     try:
