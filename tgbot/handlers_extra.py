@@ -81,6 +81,7 @@ from tgbot.confirm import (
     verify_admin_password,
 )
 from tgbot.rescue import handle_rescue
+from tgbot.bind_domain import dns_retry_keyboard, sync_a_records_to_new_ip
 from tgbot.i18n import lang_of
 from tgbot.bark import (
     bark_configured,
@@ -9612,6 +9613,7 @@ async def _handle_confirm_inner(action, idx, update, context,
         except (TypeError, ValueError):
             max_retries = DEFAULT_CHANGEIP_RETRIES
         name = inst.get("display-name") or "?"
+        changeip_old_ip = inst.get("public-ip")
         # 机器人换 IP 建一条与网页同格式的任务记录（任务页「正在运行」
         # 档可见；网页端点取消也能停掉机器人发起的换 IP），并接上
         # 停止信号与跨进程取消监听。
@@ -9701,7 +9703,34 @@ async def _handle_confirm_inner(action, idx, update, context,
             # 旧版核心返回纯字符串：当单换结果兼容。
             text = bot_i18n.tr(update, context, "changeip.done", name=name,
                                ip=result)
-        if not await _edit_changeip_progress(context, progress, text):
+        # 换 IP 成功后同步绑定域名 A 记录到新 IP（保留橙云/TTL）；
+        # 失败明确附在结果消息里并挂重试按钮，绝不静默。
+        dns_sync = await run_sync(
+            sync_a_records_to_new_ip,
+            changeip_old_ip or (result.get("old_ip")
+                                if isinstance(result, dict) else None),
+            new_ip if isinstance(result, dict) else result)
+        dns_keyboard = None
+        if dns_sync.get("updated"):
+            text += bot_i18n.tr(
+                update, context, "changeip.dns_synced",
+                names="、".join(dns_sync["updated"]))
+        if dns_sync.get("failed"):
+            context.user_data["dns_sync_pending"] = {
+                "old_ip": dns_sync.get("old_ip"),
+                "new_ip": dns_sync.get("new_ip")}
+            dns_keyboard = dns_retry_keyboard(lang_of(update, context))
+            text += bot_i18n.tr(
+                update, context, "changeip.dns_sync_failed",
+                names="、".join(f.get("name") or "?"
+                                for f in dns_sync["failed"]),
+                error=dns_sync["failed"][0].get("error") or "")
+        if dns_keyboard is not None:
+            # 同步失败要挂重试按钮：直接发带按钮的结果消息，
+            # 不走原地编辑（编辑会去掉按钮）。
+            await _reply(update, context, text,
+                         reply_markup=dns_keyboard)
+        elif not await _edit_changeip_progress(context, progress, text):
             await _reply(update, context, text)
         if is_hit:
             # 撞中目标段：TG 已由上面进度消息的原地编辑覆盖，这里只补

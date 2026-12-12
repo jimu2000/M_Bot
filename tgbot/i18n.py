@@ -1130,6 +1130,16 @@ STRINGS = {
                                "（已尝试 {count} 次）。",
                          "en": "IP change stopped. Current IP is {ip} "
                                "(tried {count} times)."},
+    "changeip.dns_synced": {"zh": "\n🌐 绑定域名已同步到新 IP：{names}",
+                            "en": "\n🌐 Bound domains synced to the new IP: {names}"},
+    "changeip.dns_sync_failed": {"zh": "\n⚠️ 绑定域名同步失败：{names}（{error}），点下方按钮重试。",
+                                 "en": "\n⚠️ Bound domain sync failed: {names} ({error}). Tap the button below to retry."},
+    "changeip.dns_retry_button": {"zh": "🔁 重试域名同步",
+                                  "en": "🔁 Retry Domain Sync"},
+    "changeip.dns_retry_done": {"zh": "✅ 绑定域名已同步到新 IP：{names}",
+                                "en": "✅ Bound domains synced to the new IP: {names}"},
+    "changeip.dns_retry_still_failed": {"zh": "❌ 绑定域名同步仍失败：{names}（{error}），可再点重试。",
+                                        "en": "❌ Bound domain sync still failing: {names} ({error}). You can retry again."},
     "changeip.not_running": {"zh": "没有正在进行的换 IP，无需停止。",
                              "en": "No IP change in progress."},
     "changeip.segments_hint": {"zh": "📍 本区域（{region}）的 Oracle 公网段，"

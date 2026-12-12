@@ -7,6 +7,15 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [2.43.28] - 2026-12-12
+
+Patch release (patch +1): bound domains auto-sync after IP change, plus card OS-version consistency. Note: z's patch originally planned as v2.43.28 moves to v2.43.29.
+
+- **Bound domains auto-sync after IP change**: binding a domain only created an A record with no stored binding, so after an IP change the domain still pointed at the released old IP. Web IP change, bot IP change, and GFW auto IP change now scan every Cloudflare zone for A records pointing at the old IP and update them to the new IP, preserving proxied (orange cloud) and TTL; each record retries 3 times, and persistent failures are reported explicitly (web toast with retry prompt, bot result message with retry button, GFW notice) with an idempotent retry endpoint `POST /api/instances/{id}/sync-domain-dns`. No false alarm when Cloudflare is not configured. Overwriting an existing record while binding also preserves proxied/TTL (previously dropped the orange cloud).
+- **Card OS version consistency**: the frontend norm() dropped the backend osVersion, so cards always showed "not detected" while the detail modal showed the version; cards now display it, detail-detected CPU/OS are written back into the card list data, and the list background refresh fills both CPU and OS, all reading the same cache files as the bot detail.
+- **Version bump to v2.43.28**: VERSION, both READMEs, and the three MBOT_PINNED_TAG copies move together.
+- **Tests**: new test_dns_sync_after_change_ip (cross-zone sync preserving proxied/TTL, partial failure retry, no-record/unconfigured, overwrite preserving proxied, card OS consistency).
+
 ## [2.43.27] - 2026-12-12
 
 Patch release (patch +1): second module of the existing-code audit (DD and password rules), reviewed via PR by CodeRabbit. Note: z's patch originally planned as v2.43.27 moves to v2.43.28.

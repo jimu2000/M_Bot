@@ -70,6 +70,8 @@
       created: inst.timeCreated || inst["time-created"] || inst.time_created || null,
       cpuModel: inst.cpuModel || inst.cpu_model || inst["cpu-model"] || null,
       cpuModelError: inst.cpuModelError || inst.cpu_model_error || null,
+      osVersion: inst.osVersion || inst.os_version || null,
+      sshPort: inst.sshPort != null ? inst.sshPort : null,
       watchdog: inst.watchdog || null,
     };
   }
@@ -680,18 +682,31 @@
       name: norm(inst).name,
       state: "",
     };
+    // Render what the list already knows at once, so a slow detail
+    // API never leaves the whole modal on "loading".
+    // 列表已知字段立即渲染，详情接口慢时整页不再全是“加载中…”。
+    var known = norm(inst);
     document.getElementById("detail-name").textContent = detailTarget.name;
-    document.getElementById("detail-shape").textContent = loadingText;
-    document.getElementById("detail-cpu-model").textContent = loadingText;
-    document.getElementById("detail-os-version").textContent = loadingText;
-    document.getElementById("detail-spec").textContent = loadingText;
-    document.getElementById("detail-state").textContent = loadingText;
-    document.getElementById("detail-public-ip").textContent = loadingText;
+    document.getElementById("detail-shape").textContent = fmtShape(known.shape) || loadingText;
+    document.getElementById("detail-cpu-model").textContent = cpuModelLabel(known.cpuModel, known.shape, known.cpuModelError);
+    document.getElementById("detail-os-version").textContent = inst.osVersion || inst.os_version || tr("instances.not_detected", "未检测");
+    document.getElementById("detail-spec").textContent =
+      (known.ocpus != null ? known.ocpus + " OCPU / " + (known.memory_gb != null ? known.memory_gb : "—") + " GB" : loadingText);
+    document.getElementById("detail-state").innerHTML = known.state ? stateBadge(known.state) : loadingText;
+    document.getElementById("detail-public-ip").textContent = known.public_ip || loadingText;
     document.getElementById("detail-private-ip").textContent = loadingText;
     document.getElementById("detail-ipv6").textContent = loadingText;
     document.getElementById("detail-ad").textContent = loadingText;
     document.getElementById("detail-boot-volume").textContent = loadingText;
-    document.getElementById("detail-created").textContent = loadingText;
+    document.getElementById("detail-created").textContent =
+      known.created ? MBot.formatTime(known.created) : loadingText;
+    // Reset the SSH-port cell too (it kept the previous instance's
+    // value, e.g. a stale default-looking port) and load the recorded
+    // port in parallel below; unrecorded renders empty + placeholder,
+    // never a filled-in default.
+    // SSH 端口格一并重置（旧值会串到下一台，看着像默认端口），记录
+    // 端口并行加载；未记录显示空 + 占位，绝不误填默认值。
+    document.getElementById("detail-ssh-port").textContent = loadingText;
     // Detail password cell is re-filled by loadDetailRootPassword once the detail API returns. the cell is re-filled by loadDetailRootPassword once the detail API returns. 丢掉上一台实例的密码；密码格由 loadDetailRootPassword 在详情接口回来后重填。
     var pwdCell = document.getElementById("detail-root-password");
     pwdCell.textContent = loadingText;
@@ -706,6 +721,8 @@
     document.getElementById("detail-watchdog-btn").hidden = true;
     document.getElementById("detail-cpu-btn").hidden = true;
     MBot.openModal("detail-modal");
+    loadDetailSshPort(instId, seq);
+    loadDetailRootPassword(instId, seq);
     try {
       var res = await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(instId), currentProfile, currentRegion));
       if (seq !== detailLoadSeq) return;  // A newer detail load started; discard this stale result. 已有更新的详情请求，丢弃这份旧回包。
@@ -715,6 +732,17 @@
       document.getElementById("detail-shape").textContent = fmtShape(inst2.shape) || "—";
       document.getElementById("detail-cpu-model").textContent = cpuModelLabel(res.cpu_model, inst2.shape, res.cpu_model_error);
       document.getElementById("detail-os-version").textContent = res.os_version || tr("instances.not_detected", "未检测");
+      // Write detail-detected CPU/OS back into the card list data so
+      // card and detail agree without waiting for a list reload.
+      // 详情检测到的 CPU/OS 写回卡片列表数据，卡片与详情一致，
+      // 不用等列表重拉。
+      instances.forEach(function (card) {
+        if (String(card.id) === String(instId)) {
+          if (res.cpu_model) card.cpuModel = res.cpu_model;
+          if (res.os_version) card.osVersion = res.os_version;
+        }
+      });
+      render();
       document.getElementById("detail-spec").textContent =
         (cfg.ocpus != null ? cfg.ocpus + " OCPU / " + cfg["memory-in-gbs"] + " GB" : "—");
       document.getElementById("detail-state").innerHTML = stateBadge(inst2["lifecycle-state"]);
@@ -753,12 +781,18 @@
       // CPU re-detection is only available for RUNNING instances. CPU 重新检测也只对运行中的实例可用。
       document.getElementById("detail-cpu-btn").hidden = !watchdogOn;
       // SSH password is fetched separately for this one instance (the list/detail APIs never include it). SSH连接密码单独为这一台拉一次（列表与详情接口都不带密码）。
-      loadDetailRootPassword(instId, seq);
-      loadDetailSshPort(instId, seq);
       if (watchdogOn) refreshWatchdog();
     } catch (err) {
       if (seq !== detailLoadSeq) return;
-      MBot.closeModal("detail-modal");
+      // Keep the modal open with the list-known fields instead of
+      // closing it; only the still-loading cells become dashes.
+      // 详情失败不关弹窗：保留列表已知字段，仍在加载的格子变横线。
+      ["detail-shape", "detail-spec", "detail-public-ip", "detail-private-ip",
+       "detail-ipv6", "detail-ad", "detail-boot-volume", "detail-created",
+       "detail-watchdog"].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el && el.textContent === loadingText) el.textContent = "—";
+      });
       MBot.toast(tr("instances.detail_load_failed", "加载实例详情失败：" + err.message, { error: err.message }), "error");
     }
   }
@@ -1829,6 +1863,26 @@
           MBot.toast(tr("instances.ip_changed_prefix_hit", "已换 " + (res.attempts || 1) + " 次，撞中目标段：" + (res.old_ip || "—") + " → " + (res.new_ip || "—"), { count: res.attempts || 1, old: res.old_ip || "—", new: res.new_ip || "—" }), "success");
         } else {
           MBot.toast(tr("instances.ip_changed", "换 IP 成功：" + (res.old_ip || "—") + " → " + (res.new_ip || "—"), { old: res.old_ip || "—", new: res.new_ip || "—" }), "success");
+        }
+        var dnsSync = res.dns_sync || {};
+        if (dnsSync.updated && dnsSync.updated.length) {
+          MBot.toast(tr("instances.dns_synced", "绑定域名已同步到新 IP：" + dnsSync.updated.join("、"), { names: dnsSync.updated.join("、") }), "success");
+        }
+        if (dnsSync.failed && dnsSync.failed.length) {
+          var failedNames = dnsSync.failed.map(function (f) { return f.name; }).join("、");
+          MBot.toast(tr("instances.dns_sync_failed", "绑定域名同步失败：" + failedNames + "，可重试", { names: failedNames }), "error");
+          if (window.confirm(tr("instances.dns_sync_retry", "绑定域名同步失败（" + failedNames + "），现在重试吗？", { names: failedNames }))) {
+            try {
+              var retryRes = await MBot.api(MBot.withProfile("/api/instances/" + encodeURIComponent(inst.id) + "/sync-domain-dns", currentProfile, currentRegion), {
+                method: "POST",
+                body: { old_ip: res.old_ip },
+              });
+              var retryUpdated = (retryRes.dns_sync && retryRes.dns_sync.updated) || [];
+              MBot.toast(tr("instances.dns_synced", "绑定域名已同步到新 IP：" + retryUpdated.join("、"), { names: retryUpdated.join("、") }), "success");
+            } catch (retryErr) {
+              MBot.toast(tr("instances.dns_sync_failed", "绑定域名同步失败：" + retryErr.message, { names: retryErr.message }), "error");
+            }
+          }
         }
         resetChangeIpModal();
         MBot.closeModal("change-ip-modal");

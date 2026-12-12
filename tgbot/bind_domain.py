@@ -105,10 +105,93 @@ def bind_a_record(client, zone_id, fqdn, ip, overwrite=False):
         if not overwrite:
             return "exists_conflict", existing
         updated = client.update_dns_record(
-            zone_id, existing.get("id"), "A", fqdn, ip)
+            zone_id, existing.get("id"), "A", fqdn, ip,
+            proxied=bool(existing.get("proxied")),
+            ttl=existing.get("ttl") or 1)
         return "updated", updated
     created = client.create_dns_record(zone_id, "A", fqdn, ip)
     return "created", created
+
+
+def sync_a_records_to_new_ip(old_ip, new_ip, client=None, attempts=3):
+    """换 IP 后把指向旧 IP 的 A 记录全部改到新 IP（保留橙云/TTL）。
+
+    绑定域名时不存实例↔域名关系，A 记录本身就是绑定记录：扫所有
+    Zone 里 content == old_ip 的 A 记录逐条更新。单条失败重试
+    attempts 次仍失败则记入 failed 继续其余记录，绝不静默吞掉；
+    调用方据 status 明确报错并提供重试入口（再调本函数即可，
+    已更新的记录 content 已是新 IP，不会重复改）。
+    返回 {status, old_ip, new_ip, updated:[fqdn], failed:[{name,error}]}
+    status: ok（全部更新）/ no_records（没有指向旧 IP 的记录）/
+    partial（部分失败）/ failed（全失败或查不到记录）/
+    not_configured（未配 Cloudflare 凭据，无法核查）/ unchanged。
+    """
+    result = {"status": "ok", "old_ip": old_ip, "new_ip": new_ip,
+              "updated": [], "failed": []}
+    if not old_ip or not new_ip or old_ip == new_ip:
+        result["status"] = "unchanged"
+        return result
+    if client is None:
+        try:
+            client = _get_cf_client()
+        except CloudflareError as exc:
+            if getattr(exc, "kind", "") == "config":
+                # 未配 Cloudflare 就没有经 M_Bot 绑定的域名可同步，
+                # 不误报失败；status 明示未配置供调用方区分。
+                result["status"] = "not_configured"
+                result["error"] = str(exc)
+            else:
+                result["status"] = "failed"
+                result["failed"].append(
+                    {"name": "*", "error": str(exc)})
+            return result
+    try:
+        zones = client.list_zones() or []
+    except Exception as exc:  # noqa: BLE001 - 明确回报，不静默
+        result["status"] = "failed"
+        result["failed"].append({"name": "*", "error": str(exc)})
+        return result
+    found = 0
+    for zone in zones:
+        zone_id = zone.get("id")
+        if not zone_id:
+            continue
+        try:
+            records = client.list_dns_records(zone_id, type="A") or []
+        except Exception as exc:  # noqa: BLE001
+            result["failed"].append(
+                {"name": zone.get("name") or zone_id, "error": str(exc)})
+            continue
+        for record in records:
+            if (record.get("type") or "A") != "A":
+                continue
+            if record.get("content") != old_ip:
+                continue
+            found += 1
+            name = record.get("name") or "?"
+            last_exc = None
+            for _ in range(max(1, attempts)):
+                try:
+                    client.update_dns_record(
+                        zone_id, record.get("id"), "A", name, new_ip,
+                        proxied=bool(record.get("proxied")),
+                        ttl=record.get("ttl") or 1)
+                    last_exc = None
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    last_exc = exc
+            if last_exc is None:
+                result["updated"].append(name)
+            else:
+                result["failed"].append(
+                    {"name": name, "error": str(last_exc)})
+    if result["failed"] and result["updated"]:
+        result["status"] = "partial"
+    elif result["failed"]:
+        result["status"] = "failed"
+    elif not found:
+        result["status"] = "no_records"
+    return result
 
 
 def _get_cf_client():
@@ -257,7 +340,9 @@ async def _overwrite(update, context, lang):
         client = _get_cf_client()
         await run_sync(client.update_dns_record,
                        pending["zone_id"], pending["existing_id"],
-                       "A", pending["fqdn"], pending["ip"])
+                       "A", pending["fqdn"], pending["ip"],
+                       proxied=bool(pending.get("existing_proxied")),
+                       ttl=pending.get("existing_ttl") or 1)
     except CloudflareError as exc:
         await _reply(update, context, _cf_error_text(exc, lang),
                      reply_markup=back_to_oracle_keyboard(lang=lang))
@@ -268,6 +353,43 @@ async def _overwrite(update, context, lang):
     await _reply(update, context,
                  bot_i18n.t(lang, "bind_domain.done_updated",
                             fqdn=fqdn, ip=ip, old_ip=old_ip),
+                 reply_markup=back_to_oracle_keyboard(lang=lang))
+
+
+def dns_retry_keyboard(lang="zh"):
+    """换 IP 后域名同步失败时的重试键盘。"""
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(
+            bot_i18n.t(lang, "changeip.dns_retry_button"),
+            callback_data="bd:resync")],
+    ])
+
+
+async def _resync(update, context, lang):
+    """bd:resync：重试把指向旧 IP 的 A 记录同步到新 IP。"""
+    pending = context.user_data.get("dns_sync_pending") or {}
+    old_ip, new_ip = pending.get("old_ip"), pending.get("new_ip")
+    if not old_ip or not new_ip:
+        await _reply(update, context,
+                     bot_i18n.t(lang, "bind_domain.expired"),
+                     reply_markup=back_to_oracle_keyboard(lang=lang))
+        return
+    result = await run_sync(sync_a_records_to_new_ip, old_ip, new_ip)
+    if result.get("failed"):
+        names = "、".join(f.get("name") or "?"
+                          for f in result["failed"])
+        error = result["failed"][0].get("error") or ""
+        await _reply(update, context,
+                     bot_i18n.t(lang,
+                                "changeip.dns_retry_still_failed",
+                                names=names, error=error),
+                     reply_markup=dns_retry_keyboard(lang))
+        return
+    context.user_data.pop("dns_sync_pending", None)
+    names = "、".join(result.get("updated") or []) or "-"
+    await _reply(update, context,
+                 bot_i18n.t(lang, "changeip.dns_retry_done",
+                            names=names),
                  reply_markup=back_to_oracle_keyboard(lang=lang))
 
 
@@ -290,6 +412,8 @@ async def bind_domain_callback(update: Update,
             zidx = -1
         await _pick_zone(update, context,
                          parts[2] if len(parts) >= 3 else "", zidx, lang)
+    elif action == "resync":
+        await _resync(update, context, lang)
     elif action == "overwrite":
         await _overwrite(update, context, lang)
     elif action == "cancel":
@@ -355,6 +479,8 @@ async def bind_domain_text_input(update, context):
     pending["fqdn"] = fqdn
     pending["existing_id"] = record.get("id")
     pending["existing_ip"] = record.get("content")
+    pending["existing_proxied"] = record.get("proxied")
+    pending["existing_ttl"] = record.get("ttl")
     context.user_data["bind_domain_pending"] = pending
     await _reply(update, context,
                  bot_i18n.t(lang, "bind_domain.exists_conflict",
