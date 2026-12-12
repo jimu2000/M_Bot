@@ -682,6 +682,33 @@ class TFTPManager:
         logger.info("UFW 已%s 69/udp", "放行" if allow else "收回")
         return True, f"UFW 已{'放行' if allow else '收回'} 69/udp"
 
+    def _ufw_delete(self):
+        """收回 UFW 69/udp，返回是否已确认不存在。
+
+        UFW 未启用/无命令视为无需删（True）；命令执行失败
+        返回 False，调用方保留待清理归属重试。
+        """
+        active = self._ufw_status_active()
+        if active is not True:
+            return True
+        # 全放行规则已不存在时无需删（delete 不存在规则会报错，
+        # 不能因此永久待清理）。
+        status_text = self._ufw_status_text() or ""
+        present = False
+        for line in status_text.splitlines():
+            fields = line.split()
+            if len(fields) >= 3 and fields[0] == "69/udp" \
+                    and fields[1].upper() == "ALLOW":
+                rest = fields[2:]
+                if rest and rest[0].upper() == "IN":
+                    rest = rest[1:]
+                if rest == ["Anywhere"] or rest == ["anywhere"]:
+                    present = True
+        if not present:
+            return True
+        applied, _note = self._ufw_apply(allow=False)
+        return bool(applied)
+
     # ================= 防火墙（OCI 安全列表） =================
 
     def _tftp_rule(self, source):
@@ -823,23 +850,39 @@ class TFTPManager:
             # 残留规则删不掉时继承自有归属（审查修复），不能被
             # _open_firewall 标成 already_existed 后永久遗留。
             pending_record = state.get("firewall") or {}
-            pending_own_rule = None
+            pending_own = None
             if pending_record.get("rule") and not \
                     pending_record.get("already_existed"):
                 if not self._close_firewall(panel_cli, pending_record):
-                    pending_own_rule = pending_record.get("rule")
-            if pending_own_rule is not None and \
-                    pending_own_rule != self._tftp_rule(source):
+                    pending_own = pending_record
+            if pending_own is not None and (
+                    pending_own.get("rule") != self._tftp_rule(source)
+                    or pending_own.get("target_id")
+                    != panel_security_list_id()
+                    or pending_own.get("target_type")
+                    != TARGET_SECURITY_LIST):
                 raise ValueError(
                     "上次 TFTP 防火墙规则待清理且删除仍失败，"
                     "请稍后重试开启（避免遗留旧规则）")
+            # UFW 待清理归属继承：上次自己加的 UFW 规则删失败
+            # 遗留时，本次即使看到已放行也仍算自有，关闭时再删。
+            pending_ufw_own = bool(pending_record.get("ufw_applied"))
+            if pending_ufw_own:
+                # 先试补删，删掉后本次重新加、归属自然归本次。
+                if self._ufw_delete():
+                    pending_ufw_own = False
             try:
                 firewall_record = self._open_firewall(panel_cli, source)
-                if pending_own_rule is not None and \
-                        firewall_record.get("rule") == pending_own_rule:
+                if pending_own is not None and \
+                        firewall_record.get("rule") == \
+                        pending_own.get("rule") and \
+                        firewall_record.get("target_id") == \
+                        pending_own.get("target_id"):
                     firewall_record = dict(firewall_record,
                                            already_existed=False)
                 ufw_applied, ufw_note = self._ufw_apply(allow=True)
+                if pending_ufw_own:
+                    ufw_applied = True
                 firewall_record = dict(firewall_record,
                                        ufw_applied=ufw_applied,
                                        ufw_note=ufw_note)
@@ -936,7 +979,16 @@ class TFTPManager:
         # 字段时按旧行为收回。
         firewall_record = state.get("firewall") or {}
         if firewall_record.get("ufw_applied") is not False:
-            self._ufw_apply(allow=False)
+            if not self._ufw_delete():
+                # UFW 删除失败保留自有归属待清理（审查修复）：
+                # OCI 已删时标 already_existed 只重试 UFW。
+                base = pending_firewall or dict(firewall_before)
+                base["ufw_applied"] = True
+                if closed:
+                    base["already_existed"] = True
+                pending_firewall = base
+                logger.warning("TFTP 关闭时 UFW 规则未删掉，保留"
+                               "待清理记录，tick 将重试")
         node = state.get("node_ip")
         if node and os.environ.get("MBOT_TFTP_NODE") == node:
             os.environ.pop("MBOT_TFTP_NODE", None)
@@ -1024,7 +1076,19 @@ class TFTPManager:
         拿不到就保留记录下轮再试，绝不静默丢弃。
         """
         record = state.get("firewall")
-        if not record or record.get("already_existed"):
+        if not record:
+            return
+        # UFW 待清理独立重试（不依赖 OCI 客户端）。
+        if record.get("ufw_applied"):
+            if self._ufw_delete():
+                record = dict(record, ufw_applied=False)
+                state["firewall"] = record
+            else:
+                return
+        if record.get("already_existed") or not record.get("rule"):
+            if state.get("firewall") is not record:
+                state["firewall"] = None
+                self._save_state(state)
             return
         panel_cli = self._panel_cli
         if panel_cli is None and self.cli_factory is not None:

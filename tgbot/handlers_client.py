@@ -888,8 +888,12 @@ async def hostkey_callback(update, context):
         # 同一确认正在进行：不重复消费 pending、不清本地状态，
         # 写盘失败恢复记录后仍可直接重试（审查修复）。
         from tgbot.i18n import lang_of, t as _i18n_t
-        await _reply(update, context,
-                     _i18n_t(lang_of(update, context),
+        # 直发不走菜单清理，保留确认按钮供写盘失败后重试。
+        chat = update.effective_chat
+        if chat is not None:
+            await context.bot.send_message(
+                chat_id=chat.id,
+                text=_i18n_t(lang_of(update, context),
                              "hostkey.confirming"))
         return
     context.user_data["hk_confirming"] = fingerprint

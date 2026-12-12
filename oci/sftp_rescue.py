@@ -162,6 +162,11 @@ def _is_tcp_connect_failure(exc):
     except Exception:  # noqa: BLE001 - 无 paramiko 时按类名兜底
         ssh_exc = ()
         no_valid = ()
+    stage = getattr(exc, "_mbot_stage", None)
+    if stage == "post_connect":
+        return False
+    if stage == "connect":
+        return True
     seen = set()
     current = exc
     while current is not None and id(current) not in seen:
@@ -375,11 +380,26 @@ class _ParamikoConnection:
         if key_file:
             kwargs["key_filename"] = key_file
             kwargs["look_for_keys"] = False
+        # 先做 TCP 建连探针记录失败阶段（审查修复）：探针失败
+        # 才是可换端口的建连失败；探针通了之后 paramiko 握手
+        # 阶段的重置/超时不换端口，不掩盖握手真问题。
+        import socket as _socket
+        try:
+            probe = _socket.create_connection((host, port),
+                                              timeout=timeout)
+            probe.close()
+        except OSError as exc:
+            err = ValueError(
+                f"SSH 连接 {user}@{host}:{port} 失败：{exc}")
+            err._mbot_stage = "connect"
+            raise err from exc
         try:
             client.connect(**kwargs)
         except Exception as exc:  # noqa: BLE001 - 统一转中文报错
-            raise ValueError(
-                f"SSH 连接 {user}@{host}:{port} 失败：{exc}") from exc
+            err = ValueError(
+                f"SSH 连接 {user}@{host}:{port} 失败：{exc}")
+            err._mbot_stage = "post_connect"
+            raise err from exc
         self._client = client
         self._sftp = None
 
