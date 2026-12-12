@@ -748,8 +748,12 @@ class TFTPManager:
                 rest = fields[2:]
                 if rest and rest[0].upper() == "IN":
                     rest = rest[1:]
-                if rest == ["Anywhere"] or rest == ["anywhere"]:
+                if rest and rest[0].lower() == "anywhere":
                     present = True
+            if spec != "v4" and len(fields) >= 4 \
+                    and fields[0] == "69/udp" and fields[1] == "(v6)" \
+                    and fields[2].upper() == "ALLOW":
+                present = True
         if not present:
             return True
         applied, _note = self._ufw_apply(allow=False, spec=spec)
@@ -1097,7 +1101,10 @@ class TFTPManager:
         # 原本就放行，删了就是删原规则（P1）。旧状态记录没这个
         # 字段时按旧行为收回。
         firewall_record = state.get("firewall") or {}
-        if firewall_record.get("ufw_applied") is not False:
+        if firewall_record.get("ufw_applied") is None:
+            logger.warning("TFTP 关闭时 UFW 归属未知（旧记录），"
+                           "不登记自动删除，请人工检查 69/udp 规则")
+        if firewall_record.get("ufw_applied") is True:
             if self._ufw_delete(firewall_record.get("ufw_spec")):
                 if pending_firewall is not None:
                     pending_firewall = dict(pending_firewall,
@@ -1425,6 +1432,12 @@ class TFTPManager:
                     # （那是把别人开着的节点假关闭，P1）；保持
                     # enabled，起守护线程盯到期/跨进程关闭。
                     verified = self._probe_own_tftp()
+                    if self._is_expired(state):
+                        state = self._do_stop_locked(
+                            state, operator="auto",
+                            reason="web 重启时发现已到期，保持关闭",
+                            cli=panel_cli)
+                        return self._status_locked(state)
                     logger.warning(
                         "TFTP 启动恢复绑定 UDP %d 失败（端口已被占，"
                         "占用者核实%s，保持开启状态）：%s",

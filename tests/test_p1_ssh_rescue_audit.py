@@ -107,7 +107,9 @@ class TftpCrossProcessTest(unittest.TestCase):
         self._write_state({
             "enabled": True, "node_ip": FAKE_NODE, "expires_at": None,
             "firewall": None, "history": []})
-        with patch.object(self.manager, "_ufw_apply",
+        with patch.object(self.manager, "_ufw_delete",
+                          return_value=True), \
+             patch.object(self.manager, "_ufw_apply",
                           return_value=(False, "")):
             self.manager.tick()
         fake_server.stop.assert_called_once()
