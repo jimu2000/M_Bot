@@ -12812,6 +12812,10 @@ def _tftp_status_lines(status):
         if status.get("stop_after_run_id"):
             lines.append(f"关联救砖轮次：{status['stop_after_run_id']}"
                          "（轮次结束自动关）")
+    if status.get("firewall"):
+        lines.append("⚠️ 防火墙规则待清理（后台重试中）。")
+    elif status.get("firewall_cleanup") == "manual":
+        lines.append("⚠️ 防火墙规则需人工检查。")
     ready = status.get("files_ready") or {}
     missing = [name for name, ok in ready.items() if not ok]
     if missing:

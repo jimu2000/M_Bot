@@ -772,13 +772,19 @@ class TFTPManager:
         """面板安全组里是否已有这条规则（有则不重复加）。"""
         try:
             from oci.firewall import _get_security_list
-            current = _get_security_list(cli, sl_id) or {}
-            rules = current.get("ingress-security-rules") or []
+            current = _get_security_list(cli, sl_id)
+            if not isinstance(current, dict) or not isinstance(
+                    current.get("ingress-security-rules"), list):
+                raise ValueError(
+                    "安全列表读取结果无效，拒绝整表更新")
+            rules = current["ingress-security-rules"]
             return any(rules_equal(r, rule) for r in rules)
-        except Exception as exc:  # noqa: BLE001 - 查不到就当没有，走添加流程
-            logger.warning("TFTP 防火墙复核读取失败（当作无规则处理）：%s",
-                           exc)
-            return False
+        except ValueError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("TFTP 防火墙复核读取失败：%s", exc)
+            raise ValueError(
+                f"安全列表读取失败，拒绝更新：{exc}") from exc
 
     def _open_firewall(self, cli, source, target_id=None):
         """在面板安全组上加 UDP 69 规则。返回 firewall 记录 dict。"""
@@ -1132,7 +1138,8 @@ class TFTPManager:
         # 原本就放行，删了就是删原规则（P1）。旧状态记录没这个
         # 字段时按旧行为收回。
         firewall_record = firewall_before
-        cleanup = "removed"
+        cleanup = "manual" if state.get(
+            "firewall_cleanup") == "manual" else "removed"
         if firewall_record.get("ufw_applied") is None and \
                 firewall_before:
             cleanup = "manual"
