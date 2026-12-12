@@ -12924,6 +12924,10 @@ async def tftp_callback(update, context):
         if not status.get("enabled"):
             await _reply(update, context, "TFTP 节点当前已关闭，无需操作。")
             return
+        if status.get("expired"):
+            await _reply(update, context,
+                         "⏰ TFTP 节点已到期，等待自动关停。")
+            return
         lines = ["⚠️ 确认关闭 TFTP 救砖节点？\n",
                  f"节点 IP：{status.get('node_ip') or '?'}",
                  f"允许来源：{status.get('allowed_source') or '?'}",

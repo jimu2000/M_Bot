@@ -1372,7 +1372,7 @@ class TFTPManager:
             except OSError:
                 try:
                     st = self.load_state()
-                    if self._is_expired(st):
+                    if not st.get("enabled") or self._is_expired(st):
                         self._stop_own_server_locked()
                 except Exception:
                     pass
@@ -1382,7 +1382,7 @@ class TFTPManager:
                     # 锁被占也不能超期供文件：本进程服务到期先停监听
                     try:
                         st = self.load_state()
-                        if self._is_expired(st):
+                        if not st.get("enabled") or self._is_expired(st):
                             self._stop_own_server_locked()
                     except Exception:
                         pass

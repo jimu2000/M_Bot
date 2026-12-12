@@ -370,7 +370,7 @@ class ReviewFixTest(unittest.TestCase):
 
         def fake(address, timeout=None):
             sock = MagicMock()
-            sock.recv.side_effect = [b"SSH-", b""]
+            sock.recv.side_effect = [b"SSH-2.0-test", b""]
             return sock
 
         with patch("oci.boot_shrink.socket.create_connection", fake):
