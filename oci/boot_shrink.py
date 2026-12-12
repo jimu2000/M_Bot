@@ -1213,11 +1213,16 @@ def wait_for_ssh_port(host, port=None,
                     # RFC 4253 允许标识行前有前置行，且标识可能
                     # 分片到达：累积读行（总字节/行数有界），任一
                     # 行以 SSH- 开头才算 SSH 服务（审查修复）。
-                    sock.settimeout(5)
                     buf = b""
                     banner = b""
                     for _ in range(20):
                         while b"\n" not in buf and len(buf) <= 1024:
+                            # 单次 recv 超时受总 deadline 约束，
+                            # 慢速滴字节也不能拖过 timeout。
+                            remaining = deadline - time.monotonic()
+                            if remaining <= 0:
+                                break
+                            sock.settimeout(min(5, remaining))
                             chunk = sock.recv(256)
                             if not chunk:
                                 break

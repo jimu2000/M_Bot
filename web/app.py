@@ -203,7 +203,8 @@ async def _lifespan(app):
     # 与 env，已到期保持关闭）。恢复失败只记日志，绝不拦面板启动。
     try:
         from oci.tftp_server import get_manager
-        get_manager().restore_on_startup()
+        from web.routes.tftp import _panel_cli
+        get_manager(cli_factory=_panel_cli).restore_on_startup()
     except Exception as exc:  # noqa: BLE001 - TFTP 恢复失败不拦启动
         logger.warning("TFTP 节点启动恢复失败（保持关闭）：%s", exc)
 

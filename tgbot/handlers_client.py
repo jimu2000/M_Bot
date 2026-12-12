@@ -887,6 +887,10 @@ async def hostkey_callback(update, context):
     ok = await run_sync(confirm_host_key, host, port, fingerprint,
                         force=changed)
     if not ok:
+        # 清掉失效的本地 hk_pending（审查修复）：pending 已被
+        # confirm 消费或已过期，留着会永久拦截命令且再确认也
+        # 找不到记录。清掉后重新发送命令会重新探测、重新确认。
+        context.user_data.pop("hk_pending", None)
         await _reply(update, context,
                      "确认失败：待确认记录已过期或指纹不符，"
                      "请重新发送命令，核对新指纹后再确认。")
