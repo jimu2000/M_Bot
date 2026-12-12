@@ -146,11 +146,42 @@ class TestGrubRollbackScript(unittest.TestCase):
                 "123e4567-e89b-12d3-a456-426614174000",
                 enable_ipv6=enable_ipv6)
             self.assertIn("_dd_rollback_to_original() {", script)
-            self.assertIn("DD_ORIG_DEFAULT + _dd_shift", script)
+            self.assertNotIn("DD_ORIG_DEFAULT + _dd_shift", script)
             # 定义 1 处 + 失败分支调用（ipv6 两处 + 主失败一处）
             self.assertGreaterEqual(
                 script.count("_dd_rollback_to_original"),
                 4 if enable_ipv6 else 2)
+
+    def test_rollback_locates_original_entry(self):
+        # 安装项追加（grub2）不后移、前插累积（grub1 重试）后移多位：
+        # 按非安装项顺序定位原入口，不固定 +1。
+        import subprocess
+        script = build_dd_script("123e4567-e89b-12d3-a456-426614174000")
+        i = script.find("_dd_rollback_to_original() {")
+        fn = script[i:script.find("\n}\n", i) + 3]
+        cases = [
+            # (grub.cfg, 原默认, 期望回退默认)
+            ("set default=\"0\"\nmenuentry 'Ubuntu' {\n}\n"
+             "menuentry 'Install OS' {\n}\n", "0", "0"),
+            ("set default=\"0\"\nmenuentry 'Install OS' {\n}\n"
+             "menuentry 'Ubuntu' {\n}\n", "0", "1"),
+            ("set default=\"0\"\nmenuentry 'Install OS' {\n}\n"
+             "menuentry 'Install OS' {\n}\n"
+             "menuentry 'Ubuntu' {\n}\n", "0", "2"),
+        ]
+        for cfg, orig, want in cases:
+            with tempfile.TemporaryDirectory() as d:
+                f = os.path.join(d, "grub.cfg")
+                with open(f, "w", encoding="utf-8") as fh:
+                    fh.write(cfg)
+                run = (fn + f"\nDD_ORIG_DEFAULT={orig}\n"
+                       f"DD_GRUB_CFGS={f}\n"
+                       "_dd_log() { :; }\n_dd_rollback_to_original\n"
+                       f"cat {f}\n")
+                out = subprocess.run(["bash", "-c", run],
+                                     capture_output=True, text=True)
+                self.assertEqual(out.returncode, 0, out.stderr)
+                self.assertIn(f'set default="{want}"', out.stdout)
 
 
 class TestProtectedFailClosed(unittest.TestCase):

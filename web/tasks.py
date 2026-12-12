@@ -79,7 +79,8 @@ from tgbot.instance_credentials import (delete_pending_credential,
                                        get_ssh_port,
                                        resolve_root_password,
                                        save_credential,
-                                       update_credential_ip)
+                                       update_credential_ip,
+                                       update_credential_ssh_port)
 from tgbot.os_version import delete_os_version
 from tgbot.watchdog_auto import schedule_auto_install as _schedule_watchdog_auto
 from tgbot.notify import (
@@ -1049,6 +1050,14 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                 if event_type == "dd_done":
                     _port = (_actual_port.get("port")
                              or _effective_ssh_port(params))
+                    # 实际端口写回凭据：回落连通时计划端口未验证，
+                    # 详情/卡片/机器人读的记录必须与通知一致。
+                    try:
+                        update_credential_ssh_port(
+                            result.instance_id, _port, ip=_ip,
+                            instance_name=_name)
+                    except Exception:  # noqa: BLE001 - 写回失败不阻断
+                        pass
                     # DD 换了系统：清掉缓存的系统版本，下次打开详情时重新检测。
                     # DD changed the OS: drop the cached OS version so the next detail open re-detects it.
                     delete_os_version(result.instance_id)

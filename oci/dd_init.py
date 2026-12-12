@@ -1224,8 +1224,8 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT, enable_ipv6=False,
         # grub.cfg 第 0 项，原系统入口整体后移一位。只 unset
         # next_entry 不改默认项时，失败 reboot 仍按默认 0 进安装器
         # （回退失效、可能反复进安装器）。失败分支必须先调本函数：
-        # 数字默认时把 grub.cfg 的 set default 移到后移后的原入口
-        # （原默认 + 安装器项存在?1:0）；saved/标题默认按名引用、
+        # 数字默认时按非安装项顺序定位原入口的实际索引（安装项可能
+        # 前插/追加/累积，不能固定 +1）；saved/标题默认按名引用、
         # 不受插入影响，只清 next_entry。/etc/default/grub 不动
         # （下次 update-grub 重生成后安装器项消失，数字默认自动
         # 回到原义；改它反而会在重生成后错位一位）。
@@ -1238,11 +1238,19 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT, enable_ipv6=False,
         "  case \"$DD_ORIG_DEFAULT\" in",
         "    *[!0-9]*|'') return 0 ;;",
         "  esac",
-        "  for _dd_cfg in /boot/grub/grub.cfg /boot/grub2/grub.cfg; do",
+        "  for _dd_cfg in ${DD_GRUB_CFGS:-/boot/grub/grub.cfg /boot/grub2/grub.cfg}; do",
         "    [ -f \"$_dd_cfg\" ] || continue",
-        "    _dd_shift=0",
-        "    grep -q \"menuentry 'Install \" \"$_dd_cfg\" 2>/dev/null && _dd_shift=1",
-        "    _dd_target=$((DD_ORIG_DEFAULT + _dd_shift))",
+        # 按原系统入口定位，不固定 +1：InstallNET grub2 分支把安装项
+        # 追加到末尾（原入口不后移），grub1 分支前插（重试时旧安装项
+        # 累积、原入口后移多位）。数非安装项：第 DD_ORIG_DEFAULT 个
+        # 非安装 menuentry 在当前 grub.cfg 里的实际索引即回退目标。
+        "    _dd_target=$(awk -v want=\"$DD_ORIG_DEFAULT\" '",
+        "      /^[[:space:]]*menuentry[[:space:]]/ {",
+        "        idx++",
+        "        if ($0 ~ /menuentry '\\''Install /) next",
+        "        if (seen++ == want) { print idx - 1; exit }",
+        "      }' \"$_dd_cfg\" 2>/dev/null)",
+        "    [ -n \"$_dd_target\" ] || _dd_target=$DD_ORIG_DEFAULT",
         "    sed -i \"s|^[[:space:]]*set default=\\\"[0-9][0-9]*\\\"|   set default=\\\"$_dd_target\\\"|\" \"$_dd_cfg\" 2>/dev/null || true",
         "    _dd_log \"GRUB rollback: default set to original entry $_dd_target in $_dd_cfg\"",
         "  done",

@@ -342,6 +342,10 @@ class _FakeRegistry:
     def append_log(self, task_id, message):
         self.logs.append((task_id, message))
 
+    def stop_event(self, task_id):
+        import threading
+        return threading.Event()
+
 
 class TestNotifyGrabSuccessFirewallSync(unittest.TestCase):
     """web _notify_grab_success：DD 前只加新端口，dd_done 再带 old_port 清理。"""

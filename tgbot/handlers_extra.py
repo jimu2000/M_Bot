@@ -207,7 +207,8 @@ from tgbot.instance_credentials import (delete_pending_credential,
                                        prune_credentials,
                                        resolve_root_password,
                                        save_credential,
-                                       update_credential_ip)
+                                       update_credential_ip,
+                                       update_credential_ssh_port)
 from tgbot.task_store import start_cancel_watcher
 from tgbot.handlers_client import (put_remote_file, resolve_instance_ssh_target,
                                  run_remote_command)
@@ -2476,11 +2477,21 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
             logger.warning("实例 %s 缺 root 密码，未起 DD 初始化。", name)
             continue
 
+        # DD 独立任务：抢机任务此时已 done，取消接口会拒绝已完成
+        # 任务，stop_event 接线等于摆设。每台注册 running 的 DD
+        # 任务，取消/跨进程取消监听覆盖整个 DD 生命周期。
+        dd_task_id = TASKS.register(
+            "dd", detail=f"实例 {name} DD 到 Debian 13",
+            label=f"DD · {name}")
+        if TASKS.tasks_file:
+            start_cancel_watcher(TASKS.tasks_file, dd_task_id,
+                                 TASKS.stop_event(dd_task_id))
         _actual_port = {}
 
         def _on_event(event_type, message, _name=name, _ip=public_ip,
                       _iid=inst.get("instance_id"),
-                      _actual_port=_actual_port):
+                      _actual_port=_actual_port,
+                      _dd_task_id=dd_task_id):
             # 只在关键节点双通道推送；等待过程不刷屏。
             if event_type == "dd_ready_port":
                 try:
@@ -2491,6 +2502,11 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
             if event_type == "dd_done":
                 _port = (_actual_port.get("port")
                          or normalize_ssh_port(preset.get("ssh_port")))
+                try:
+                    update_credential_ssh_port(_iid, _port, ip=_ip,
+                                               instance_name=_name)
+                except Exception:  # noqa: BLE001 - 写回失败不阻断
+                    pass
                 # DD 完成、新端口已确认可用：清理旧端口的防火墙规则，
                 # 只留当前端口（新实例 DD 前是 22；重装则用调用方在
                 # save_credential 覆盖前记下的旧端口）。
@@ -2508,7 +2524,11 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                                ssh_port=_port,
                                has_init_script=bool(dd_script),
                                lang=notify.get("lang") or "zh")
+            elif event_type == "dd_cancelled":
+                TASKS.update(_dd_task_id, status="cancelled",
+                             detail=message)
             elif event_type == "init_done":
+                TASKS.update(_dd_task_id, status="done", detail=message)
                 # init_done 的 message 已含验证结果（密码登录可用与否），
                 # 直接发双通道通知（Telegram + Bark）。
                 notify_dual(token, chat_id, "✅ 初始化完成", message)
@@ -2529,6 +2549,7 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                                 # 推失败通知（之前只记任务日志，用户收不到
                                 # 提醒；与网页版同步，见 web/tasks.py）。
                                 "dd_trigger_failed", "dd_host_key_changed"):
+                TASKS.update(_dd_task_id, status="failed", detail=message)
                 # message 本身已以“实例 {名}（{IP}）”开头（oci/dd_init.py
                 # 各事件消息），直接传，不再拼一遍实例前缀（之前拼了会让
                 # 实例行出现两次，用户在 Bark 历史里看到的第三条就是这样）。
@@ -2536,6 +2557,7 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                 _schedule_watchdog_auto(
                     _iid, _ip, _name, notify.get("region_code"),
                     token=token, chat_id=chat_id)
+            TASKS.append_log(_dd_task_id, message)
             if task_id is not None:
                 TASKS.append_log(task_id, message)
 
@@ -2562,9 +2584,7 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                                   instance_name=name,
                                   port=normalize_ssh_port(preset.get("ssh_port")),
                                   on_event=_on_event,
-                                  stop_event=(TASKS.stop_event(task_id)
-                                              if task_id is not None
-                                              else None),
+                                  stop_event=TASKS.stop_event(dd_task_id),
                                   ssh_keys=dd_keys,
                                   user_ssh_keys=dd_user_keys,
                                   guard_ssh_keys=_guard_keys_from_payload(dd_keys, dd_user_keys),
