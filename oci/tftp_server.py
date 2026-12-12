@@ -1310,6 +1310,7 @@ class TFTPManager:
                     reason=f"web 重启时绑定 UDP {self.port} 失败：{exc}",
                     cli=panel_cli)
                 return self._status_locked(state)
+            state["node_verified"] = True
             if node:
                 os.environ["MBOT_TFTP_NODE"] = node
                 self._own_node_ip = node

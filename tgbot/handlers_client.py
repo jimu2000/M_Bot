@@ -46,6 +46,7 @@ handle_client_text_input 按状态分发；文件消息由 handle_client_documen
 """
 
 import base64
+import hashlib
 import configparser
 import json
 import logging
@@ -548,10 +549,21 @@ def host_key_pending_text(exc):
     return "\n".join(lines)
 
 
-def host_key_confirm_keyboard():
-    """只留一个确认按钮（没有取消）：TG 里的阻塞确认。"""
+def _hk_token(fingerprint):
+    return hashlib.sha256(
+        str(fingerprint or "").encode()).hexdigest()[:16]
+
+
+def host_key_confirm_keyboard(fingerprint=None):
+    """只留一个确认按钮（没有取消）：TG 里的阻塞确认。
+
+    callback 带指纹摘要绑定具体待确认记录，旧按钮不能确认
+    后来登记的另一条密钥（审查修复）。
+    """
     return InlineKeyboardMarkup([[
-        InlineKeyboardButton("✅ 确认并连接", callback_data="hk:confirm")]])
+        InlineKeyboardButton(
+            "✅ 确认并连接",
+            callback_data=f"hk:confirm:{_hk_token(fingerprint)}")]])
 
 
 def _new_ssh_client(host, port=22, auto_trust_unknown=False):
@@ -884,6 +896,17 @@ async def hostkey_callback(update, context):
         await _reply(update, context,
                      "待确认的主机密钥已过期或不存在，请重新发送命令再确认。")
         return
+    data = getattr(query, "data", "") or ""
+    token = data.split(":", 2)[2] if data.count(":") >= 2 else ""
+    if token != _hk_token(fingerprint):
+        # 旧按钮与当前待确认记录不一致：拒绝确认、不清新记录，
+        # 直发提示保留新按钮（审查修复）。
+        chat = update.effective_chat
+        if chat is not None:
+            await context.bot.send_message(
+                chat_id=chat.id,
+                text="该确认按钮已过期，请核对最新指纹后点最新按钮确认。")
+        return
     if context.user_data.get("hk_confirming") == fingerprint:
         # 同一确认正在进行：不重复消费 pending、不清本地状态，
         # 写盘失败恢复记录后仍可直接重试（审查修复）。
@@ -939,8 +962,9 @@ async def _handle_command_text(update, context, text):
             pending.get("fingerprint"), pending.get("key_type") or "",
             expected_fingerprint=pending.get("expected_fingerprint"),
             changed=bool(pending.get("changed")))
-        await _reply(update, context, host_key_pending_text(exc),
-                     reply_markup=host_key_confirm_keyboard())
+        await _reply(
+            update, context, host_key_pending_text(exc),
+            reply_markup=host_key_confirm_keyboard(exc.fingerprint))
         return
     command = (text or "").strip()
     if not command:
@@ -981,8 +1005,9 @@ async def _handle_command_text(update, context, text):
             "expected_fingerprint": exc.expected_fingerprint,
             "changed": exc.changed,
         }
-        await _reply(update, context, host_key_pending_text(exc),
-                     reply_markup=host_key_confirm_keyboard())
+        await _reply(
+            update, context, host_key_pending_text(exc),
+            reply_markup=host_key_confirm_keyboard(exc.fingerprint))
         return
     except RemoteCommandError as exc:
         await _reply(update, context, f"❌ 执行失败：{exc}")
