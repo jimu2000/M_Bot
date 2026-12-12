@@ -63,54 +63,11 @@ class MonitorRulesStoreTestCase(unittest.TestCase):
 
 
 class TestAutoStopDefaultOff(MonitorRulesStoreTestCase):
-    """自动关机：默认关闭，开启必须明确确认容量风险。"""
+    """自动关机已下线：新建拒绝，存量不评估。"""
 
-    def test_add_defaults_to_disabled(self):
-        rule = mon.add_monitor_rule(
-            {"kind": "auto_stop", "threshold_gb": 200})
-        self.assertEqual(rule["id"], "r1")
-        self.assertFalse(rule["enabled"])
-        self.assertEqual(rule["threshold_gb"], 200)
-        self.assertFalse(rule["acknowledged_capacity_risk"])
-
-    def test_add_enabled_without_ack_raises(self):
+    def test_add_auto_stop_rejected(self):
         with self.assertRaises(ValueError):
-            mon.add_monitor_rule(
-                {"kind": "auto_stop", "threshold_gb": 200, "enabled": True})
-
-    def test_add_enabled_with_ack_ok(self):
-        rule = mon.add_monitor_rule(
-            {"kind": "auto_stop", "threshold_gb": 200, "enabled": True,
-             "acknowledged_capacity_risk": True})
-        self.assertTrue(rule["enabled"])
-        self.assertTrue(rule["acknowledged_capacity_risk"])
-
-    def test_toggle_on_without_ack_raises(self):
-        rule = mon.add_monitor_rule(
-            {"kind": "auto_stop", "threshold_gb": 200})
-        with self.assertRaises(ValueError):
-            mon.set_monitor_rule_enabled(rule["id"], True)
-        self.assertFalse(mon.load_monitor_rules()["rules"][0]["enabled"])
-
-    def test_toggle_on_with_ack_ok_and_off_always_ok(self):
-        rule = mon.add_monitor_rule(
-            {"kind": "auto_stop", "threshold_gb": 200})
-        enabled = mon.set_monitor_rule_enabled(
-            rule["id"], True, acknowledged_capacity_risk=True)
-        self.assertTrue(enabled["enabled"])
-        disabled = mon.set_monitor_rule_enabled(rule["id"], False)
-        self.assertFalse(disabled["enabled"])
-
-    def test_update_to_enabled_without_ack_raises(self):
-        rule = mon.add_monitor_rule(
-            {"kind": "auto_stop", "threshold_gb": 200})
-        with self.assertRaises(ValueError):
-            mon.update_monitor_rule(rule["id"], {"enabled": True})
-
-    def test_warning_text_mentions_capacity_reclaim(self):
-        self.assertIn("A1", mon.AUTO_STOP_WARNING)
-        self.assertIn("回收", mon.AUTO_STOP_WARNING)
-        self.assertIn("重新抢机", mon.AUTO_STOP_WARNING)
+            mon.add_monitor_rule({"kind": "auto_stop", "threshold_gb": 200})
 
 
 class TestRuleValidation(MonitorRulesStoreTestCase):
@@ -144,9 +101,7 @@ class TestRuleCrud(MonitorRulesStoreTestCase):
     def test_crud_roundtrip(self):
         first = mon.add_monitor_rule(
             {"kind": "stop_notify", "instance_id": FAKE_INSTANCE})
-        second = mon.add_monitor_rule(
-            {"kind": "auto_stop", "threshold_gb": 10,
-             "acknowledged_capacity_risk": True})
+        second = mon.add_monitor_rule({"kind": "stop_notify"})
         self.assertEqual([r["id"] for r in
                           mon.load_monitor_rules()["rules"]],
                          ["r1", "r2"])
@@ -237,12 +192,10 @@ class TestEvaluateRules(unittest.TestCase):
         self.assertEqual(mon.evaluate_monitor_rules(
             [rule], [running], {}, used_gb=None, now=self.now), [])
         # 超阈值：只停 RUNNING 的那台。
-        actions = mon.evaluate_monitor_rules(
-            [rule], [running, stopped], {}, used_gb=250.5, now=self.now)
-        self.assertEqual(len(actions), 1)
-        self.assertEqual(actions[0]["action"], "auto_stop")
-        self.assertEqual(actions[0]["instance_id"], FAKE_INSTANCE)
-        self.assertEqual(actions[0]["used_gb"], 250.5)
+        # 自动关机已下线：超阈值也不产生关机动作（看门狗处理）。
+        self.assertEqual(mon.evaluate_monitor_rules(
+            [rule], [running, stopped], {}, used_gb=250.5,
+            now=self.now), [])
 
     def test_auto_stop_cooldown_24h(self):
         rule = {"id": "r1", "kind": "auto_stop", "enabled": True,
@@ -255,8 +208,8 @@ class TestEvaluateRules(unittest.TestCase):
         # 25 小时前触发过：冷却已过，可再次触发。
         rule["last_triggered"] = (
             self.now - timedelta(hours=25)).isoformat()
-        self.assertEqual(len(mon.evaluate_monitor_rules(
-            [rule], instances, {}, used_gb=300, now=self.now)), 1)
+        self.assertEqual(mon.evaluate_monitor_rules(
+            [rule], instances, {}, used_gb=300, now=self.now), [])
 
     def test_auto_stop_disabled_rule_ignored(self):
         rule = {"id": "r1", "kind": "auto_stop", "enabled": False,
@@ -368,7 +321,7 @@ class TestMonitorRulesApi(MonitorRulesApiTestCase):
         mon.add_monitor_rule({"kind": "stop_notify"})
         body = self.client.get("/api/monitor/rules").json()
         self.assertFalse(body["monitorEnabled"])
-        self.assertIn("A1", body["autoStopWarning"])
+        self.assertIn("trafficGuard", body)
         by_id = {rule["id"]: rule for rule in body["rules"]}
         self.assertEqual(by_id["traffic_guard"]["kind"], "traffic_guard")
         self.assertFalse(by_id["traffic_guard"]["enabled"])
@@ -377,19 +330,15 @@ class TestMonitorRulesApi(MonitorRulesApiTestCase):
         self.assertIsNone(by_id["r1"]["warning"])
 
     def test_get_auto_stop_rule_carries_warning(self):
-        rule = mon.add_monitor_rule(
-            {"kind": "auto_stop", "threshold_gb": 200,
-             "acknowledged_capacity_risk": True})
-        by_id = self._rules_by_id()
-        self.assertIn("回收", by_id[rule["id"]]["warning"])
-        self.assertIn("200GB", by_id[rule["id"]]["action_label"])
+        # 存量 auto_stop 不再展示。
+        self.assertNotIn("auto_stop", str(self._rules_by_id()))
 
     def test_create_auto_stop_defaults_off(self):
+        # 自动关机已下线：新建一律 400，改用流量看门狗设置。
         r = self.client.post("/api/monitor/rules",
                              json={"kind": "auto_stop",
                                    "threshold_gb": 200})
-        self.assertEqual(r.status_code, 201)
-        self.assertFalse(r.json()["rule"]["enabled"])
+        self.assertEqual(r.status_code, 400)
 
     def test_create_auto_stop_enabled_without_ack_400(self):
         r = self.client.post("/api/monitor/rules",
@@ -403,8 +352,7 @@ class TestMonitorRulesApi(MonitorRulesApiTestCase):
                              json={"kind": "auto_stop", "threshold_gb": 200,
                                    "enabled": True,
                                    "acknowledged_capacity_risk": True})
-        self.assertEqual(r.status_code, 201)
-        self.assertTrue(r.json()["rule"]["enabled"])
+        self.assertEqual(r.status_code, 400)
 
     def test_create_validation_errors(self):
         for payload in (
@@ -416,33 +364,10 @@ class TestMonitorRulesApi(MonitorRulesApiTestCase):
             self.assertEqual(r.status_code, 400, msg=str(payload))
 
     def test_update_and_toggle_require_ack_for_auto_stop(self):
-        created = self.client.post(
-            "/api/monitor/rules",
-            json={"kind": "auto_stop", "threshold_gb": 200}).json()["rule"]
-        rid = created["id"]
-        # PUT 改成开启、无确认 -> 400。
-        r = self.client.put(f"/api/monitor/rules/{rid}",
-                            json={"enabled": True})
+        r = self.client.post("/api/monitor/rules",
+                             json={"kind": "auto_stop",
+                                   "threshold_gb": 200})
         self.assertEqual(r.status_code, 400)
-        # PUT 改阈值 -> 200。
-        r = self.client.put(f"/api/monitor/rules/{rid}",
-                            json={"threshold_gb": 10})
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["rule"]["threshold_gb"], 10)
-        # toggle 开、无确认 -> 400；有确认 -> 200。
-        r = self.client.post(f"/api/monitor/rules/{rid}/toggle",
-                             json={"enabled": True})
-        self.assertEqual(r.status_code, 400)
-        r = self.client.post(f"/api/monitor/rules/{rid}/toggle",
-                             json={"enabled": True,
-                                   "acknowledged_capacity_risk": True})
-        self.assertEqual(r.status_code, 200)
-        self.assertTrue(r.json()["rule"]["enabled"])
-        # toggle 关不需要确认。
-        r = self.client.post(f"/api/monitor/rules/{rid}/toggle",
-                             json={"enabled": False})
-        self.assertEqual(r.status_code, 200)
-        self.assertFalse(r.json()["rule"]["enabled"])
 
     def test_delete_stored_rule(self):
         created = self.client.post(
@@ -553,7 +478,6 @@ class TestMonitorRulesJobStep(unittest.TestCase):
 
     def test_step_auto_stops_running_instance_gracefully(self):
         import asyncio
-
         rule = {"id": "r1", "kind": "auto_stop", "enabled": True,
                 "instance_id": None, "threshold_gb": 200,
                 "last_triggered": None,
@@ -561,27 +485,9 @@ class TestMonitorRulesJobStep(unittest.TestCase):
         instances = [_inst(FAKE_INSTANCE, "RUNNING")]
         context, mock_stop, mock_run = asyncio.run(
             self._run_step([rule], instances, [], 250.0))
-        # stop_instance is invoked via run_sync (graceful STOP), never
-        # terminate_instance.
-        called_funcs = [c.args[0] for c in mock_run.await_args_list]
-        from oci.instance import stop_instance, terminate_instance
-        self.assertIn(mock_stop, called_funcs)
-        self.assertNotIn(terminate_instance, called_funcs)
-        # The real stop_instance issues --action STOP (graceful), not
-        # SOFTSTOP/terminate.
-        fake_cli = MagicMock()
-        stop_instance(fake_cli, FAKE_INSTANCE)
-        fake_cli.run.assert_called_once_with(
-            ["compute", "instance", "action", "--instance-id",
-             FAKE_INSTANCE, "--action", "STOP"])
-        context.bot.send_message.assert_called_once()
-        text = context.bot.send_message.call_args.kwargs["text"]
-        self.assertIn("自动关机", text)
-        self.assertIn("未删除实例", text)
-        # 触发时间已记盘（冷却用）。
-        stored = mon.load_monitor_rules()["rules"]
-        self.assertEqual(len(stored), 1)
-        self.assertIsNotNone(stored[0]["last_triggered"])
+        # 已下线：绝不关机。
+        self.assertEqual(mock_run.await_args_list, [])
+        context.bot.send_message.assert_not_called()
 
     def test_step_skips_when_no_enabled_rules(self):
         import asyncio

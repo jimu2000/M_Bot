@@ -80,7 +80,7 @@ MONITOR_RULE_KINDS = ("auto_stop", "stop_notify")
 MONITOR_RULE_KINDS_ALL = ("traffic_guard", "keepalive", "auto_stop",
                            "stop_notify")
 MONITOR_RULE_KIND_LABELS = {
-    "traffic_guard": "流量守护",
+    "traffic_guard": "流量看门狗",
     "keepalive": "停机保活",
     "auto_stop": "流量超限自动关机",
     "stop_notify": "停机通知",
@@ -190,12 +190,33 @@ def next_traffic_guard_action(action):
     return TRAFFIC_GUARD_ACTIONS[(idx + 1) % len(TRAFFIC_GUARD_ACTIONS)]
 
 
+def normalize_traffic_guard_instance_ids(value):
+    """归一化实例范围：空列表 = 全部实例；只保留 ocid1. 形状并去重。"""
+    if isinstance(value, str):
+        value = value.replace(",", "\n").splitlines()
+    out = []
+    for item in value or []:
+        item = str(item).strip()
+        if item.startswith("ocid1.") and item not in out:
+            out.append(item)
+    return out
+
+
+def traffic_guard_in_scope(cfg, instance_id):
+    """实例是否在流量看门狗范围内（未设置范围 = 全部实例）。"""
+    scope = normalize_traffic_guard_instance_ids(
+        (cfg or {}).get("instance_ids"))
+    return not scope or instance_id in scope
+
+
 def default_traffic_guard():
-    """流量守护默认配置：关闭、200GB、仅通知。"""
+    """流量看门狗默认配置：关闭、200GB、仅通知、通知开、全部实例。"""
     return {
         "enabled": False,
         "threshold_gb": TRAFFIC_GUARD_DEFAULT_THRESHOLD_GB,
         "action": "notify",
+        "notify_enabled": True,
+        "instance_ids": [],
         "last_triggered": None,
         "chat_id": None,
     }
@@ -218,6 +239,9 @@ def load_traffic_guard(path=None):
     cfg["threshold_gb"] = threshold
     cfg["action"] = (data.get("action") if data.get("action")
                      in TRAFFIC_GUARD_ACTIONS else "notify")
+    cfg["notify_enabled"] = bool(data.get("notify_enabled", True))
+    cfg["instance_ids"] = normalize_traffic_guard_instance_ids(
+        data.get("instance_ids"))
     cfg["last_triggered"] = data.get("last_triggered")
     cfg["chat_id"] = data.get("chat_id")
     return cfg
@@ -231,6 +255,9 @@ def save_traffic_guard(cfg, path=None):
                                 TRAFFIC_GUARD_DEFAULT_THRESHOLD_GB),
         "action": (cfg.get("action") if cfg.get("action")
                    in TRAFFIC_GUARD_ACTIONS else "notify"),
+        "notify_enabled": bool(cfg.get("notify_enabled", True)),
+        "instance_ids": normalize_traffic_guard_instance_ids(
+            cfg.get("instance_ids")),
         "last_triggered": cfg.get("last_triggered"),
         "chat_id": cfg.get("chat_id"),
     }
@@ -694,6 +721,9 @@ def _normalize_monitor_rule(raw, rule_id=None):
     if not isinstance(raw, dict):
         raise ValueError("规则必须是对象")
     kind = raw.get("kind")
+    if kind == "auto_stop" and not raw.get("id"):
+        raise ValueError("自动关机规则已下线，请改用流量看门狗设置"
+                         "（通知 / 阻断断网 / 限速）")
     if kind not in MONITOR_RULE_KINDS:
         raise ValueError(
             f"kind 只能是 {', '.join(MONITOR_RULE_KINDS)}，收到 {kind!r}")
@@ -911,25 +941,7 @@ def evaluate_monitor_rules(rules, instances, prev_states, used_gb=None,
                     "previous_state": previous,
                 })
         elif kind == "auto_stop":
-            if used_gb is None:
-                continue
-            threshold = rule.get("threshold_gb") or 0
-            if used_gb < threshold:
-                continue
-            if _monitor_rule_in_cooldown(rule, now):
-                continue
-            for instance_id, inst in by_id.items():
-                if target is not None and instance_id != target:
-                    continue
-                if inst.get("lifecycle-state") != "RUNNING":
-                    continue
-                actions.append({
-                    "action": "auto_stop",
-                    "rule_id": rule.get("id"),
-                    "instance_id": instance_id,
-                    "name": inst.get("display-name")
-                    or f"…{instance_id[-4:]}",
-                    "used_gb": used_gb,
-                    "threshold_gb": threshold,
-                })
+            # 已下线：流量超限只由流量看门狗处理（通知/阻断/限速），
+            # 不再自动关机，避免与看门狗双重动作。存量规则保留但不评估。
+            continue
     return actions

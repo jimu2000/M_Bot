@@ -330,7 +330,7 @@ def check_ip_blocked(api_key, ip):
 # ================= 换 IP 循环 =================
 
 def run_instance_cycle(cli, compartment_id, instance, api_key, notify,
-                       checker=None, changer=None,
+                       checker=None, changer=None, dns_syncer=None,
                        max_changes=MAX_IP_CHANGES_PER_CYCLE):
     """对一台实例跑一轮“检测 → 被墙就换 IP → 再检测”循环。
 
@@ -399,6 +399,25 @@ def run_instance_cycle(cli, compartment_id, instance, api_key, notify,
                     "detail": f"换 IP 失败：{exc}"}
         changes += 1
         current_ip = new_ip
+        # 换 IP 后同步绑定域名 A 记录到新 IP；失败写进本轮通知，
+        # 绝不静默（下轮/手动重试靠 sync 本身幂等）。
+        if dns_syncer is None:
+            from tgbot.bind_domain import sync_a_records_to_new_ip
+            dns_syncer = sync_a_records_to_new_ip
+        try:
+            dns_sync = dns_syncer(old_ip, new_ip) or {}
+        except Exception as exc:  # noqa: BLE001
+            dns_sync = {"failed": [{"name": "*", "error": str(exc)}]}
+        dns_note = ""
+        if dns_sync.get("updated"):
+            dns_note += ("\n🌐 绑定域名已同步到新 IP："
+                         + "、".join(dns_sync["updated"]))
+        if dns_sync.get("failed"):
+            dns_note += ("\n⚠️ 绑定域名同步失败："
+                         + "；".join(
+                             f"{f.get('name')}：{f.get('error')}"
+                             for f in dns_sync["failed"])
+                         + "，请手动重试域名同步。")
         # Do not notify right after the change; wait for the new IP's check result and report together (new IP healthy -> one "changed + recovered" message; still blocked -> one "changed but still blocked, changing again" message; exactly one notice per change). 换完先不通知，等新 IP 的检测结果出来再一起说（新 IP 正常 → 一条“已换 + 已恢复”；仍被墙 → 一条“已换但仍被墙，继续换”，每换一次恰好一条通知）。
         res2 = checker(api_key, current_ip)
         if res2.get("blocked") is None:
@@ -406,7 +425,7 @@ def run_instance_cycle(cli, compartment_id, instance, api_key, notify,
                    f"实例：{name}\n旧 IP：{old_ip}（被墙，"
                    f"{res.get('detail')}）\n新 IP：{new_ip}\n"
                    f"新 IP 检测无结论（{res2.get('detail')}），"
-                   f"本轮不再继续换，下个检查周期再看。")
+                   f"本轮不再继续换，下个检查周期再看。{dns_note}")
             return {"status": "unknown", "changes": changes,
                     "ip": current_ip,
                     "detail": res2.get("detail") or "检测无结论"}
@@ -414,7 +433,7 @@ def run_instance_cycle(cli, compartment_id, instance, api_key, notify,
             notify("✅ GFW 自动换 IP",
                    f"实例：{name}\n旧 IP：{old_ip}（被墙，"
                    f"{res.get('detail')}）\n新 IP：{new_ip}\n"
-                   f"新 IP 国内检测：{res2.get('detail')}，已恢复。")
+                   f"新 IP 国内检测：{res2.get('detail')}，已恢复。{dns_note}")
             return {"status": "recovered", "changes": changes,
                     "ip": current_ip, "detail": res2.get("detail") or ""}
         notify("🔁 GFW 自动换 IP（仍被墙，继续换）",

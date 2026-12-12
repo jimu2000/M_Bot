@@ -22,7 +22,9 @@ from pydantic import BaseModel
 
 from oci.client import OCIError
 from oci.network import get_public_ip
-from tgbot.bind_domain import bind_a_record, build_fqdn, validate_subdomain
+from tgbot.bind_domain import (bind_a_record, build_fqdn,
+                              sync_a_records_to_new_ip,
+                              validate_subdomain)
 from web.deps import (error_response, get_current_user, oci_error_response,
                       resolve_profile)
 from web.routes.dns import _cf_error_response
@@ -125,3 +127,46 @@ def _conflict_response(fqdn, record, zone_name):
         status_code=409,
         extra={"exists": True, "fqdn": fqdn, "existing": record,
                "zone_name": zone_name})
+
+
+class SyncDomainDnsBody(BaseModel):
+    """域名同步重试请求体：old_ip 是换 IP 前的旧公网 IP。"""
+
+    old_ip: str
+
+
+@router.post("/api/instances/{instance_id}/sync-domain-dns")
+def sync_domain_dns(instance_id: str,
+                    body: SyncDomainDnsBody,
+                    profile: str = Query(default=None),
+                    region: str = Query(default=None),
+                    username: str = Depends(get_current_user)):
+    """重试把指向 old_ip 的 A 记录同步到实例当前公网 IP。
+
+    换 IP 后自动同步失败时前端调用本接口重试；已同步的记录不会
+    重复改。仍失败时返回 502 并带 failed 明细。
+    """
+    import ipaddress
+    try:
+        old_ip = str(ipaddress.IPv4Address((body.old_ip or "").strip()))
+    except ValueError:
+        return error_response("old_ip 不是合法 IPv4 地址", status_code=400)
+    try:
+        cli, _compartment_id = resolve_profile(profile, region)
+        public_ip = get_public_ip(cli, instance_id)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    except OCIError as exc:
+        return oci_error_response(exc)
+    if not public_ip:
+        return error_response("该实例没有公网 IP，无法同步域名",
+                              status_code=400)
+    dns_sync = sync_a_records_to_new_ip(old_ip, public_ip)
+    if dns_sync.get("failed"):
+        return error_response(
+            "绑定域名同步仍失败："
+            + "；".join(f"{f.get('name')}：{f.get('error')}"
+                        for f in dns_sync["failed"]),
+            status_code=502, extra={"dns_sync": dns_sync})
+    return {"ok": True, "instance_id": instance_id,
+            "ip": public_ip, "dns_sync": dns_sync}

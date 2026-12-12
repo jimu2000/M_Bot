@@ -50,6 +50,8 @@ class TestTrafficGuardConfig(MonitoringTestCase):
             "enabled": False,
             "threshold_gb": 200,
             "action": "notify",
+            "notify_enabled": True,
+            "instance_ids": [],
             "last_triggered": None,
             "chat_id": None,
         })
@@ -67,6 +69,8 @@ class TestTrafficGuardConfig(MonitoringTestCase):
             "enabled": True,
             "threshold_gb": 5120,
             "action": "block",
+            "notify_enabled": True,
+            "instance_ids": [],
             "last_triggered": "2026-11-23T10:00:00+00:00",
             "chat_id": 654321,
         }

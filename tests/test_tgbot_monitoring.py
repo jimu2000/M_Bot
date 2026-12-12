@@ -189,7 +189,7 @@ class TestOracleMenuDynamicStates(MonitoringBotTestCase):
                   "traffic_guard": True, "keepalive": True}
         # 45 项（13 号已删，新增 45/46 号），每页 22 项共 3 页：第 2 页是 23–44 号，37/38/39 号都在第 2 页；第 3 页只剩 46 号；越界页码钳制到最后一页。
         texts1 = button_texts(oracle_menu_keyboard(1, states=states))
-        self.assertIn("37. 流量守护 (开启)", texts1)
+        self.assertIn("37. 流量看门狗 (开启)", texts1)
         self.assertIn("38. 停机保活 (开启)", texts1)
         self.assertIn("39. SSL 监控", texts1)
         self.assertIn("45. Oracle 全球区域测速", texts1)
@@ -448,7 +448,7 @@ class TestTrafficGuardStep(MonitoringBotTestCase):
             mock_run.assert_not_called()
         texts = sent_texts(context)
         self.assertEqual(len(texts), 1)
-        self.assertIn("流量守护提醒", texts[0])
+        self.assertIn("流量看门狗提醒", texts[0])
         self.assertIn("250.00GB", texts[0])
         self.assertIn("仅通知", texts[0])
         self.assertIsNotNone(mon.load_traffic_guard()["last_triggered"])
@@ -547,7 +547,7 @@ class TestTrafficGuardStep(MonitoringBotTestCase):
             await he._traffic_guard_step(context)
         texts = sent_texts(context)
         self.assertEqual(len(texts), 1)
-        self.assertIn("流量守护检查失败", texts[0])
+        self.assertIn("流量看门狗检查失败", texts[0])
 
 
 class TestTrafficGuardCommands(MonitoringBotTestCase):
@@ -747,7 +747,7 @@ class TestCheckInstancesJobIntegration(MonitoringBotTestCase):
             mock_list.assert_not_called()
         texts = sent_texts(context)
         self.assertEqual(len(texts), 1)
-        self.assertIn("流量守护提醒", texts[0])
+        self.assertIn("流量看门狗提醒", texts[0])
 
     async def test_keepalive_runs_when_monitor_off(self):
         context = make_context()

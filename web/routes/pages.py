@@ -267,7 +267,7 @@ def monitor_page(request: Request):
     """云监控规则页（v2.43.13：流量守护 / 停机保活 / 自动关机 /
     停机通知）。"""
     redirect = _require_login(request)
-    return redirect or _render(request, "monitor.html", "云监控规则")
+    return redirect or _render(request, "monitor.html", "流量看门狗")
 
 
 @router.get("/firewall")

@@ -113,6 +113,7 @@ from tgbot import config as bot_config
 from tgbot import i18n as bot_i18n
 from tgbot.backup_watch import start_backup_watch
 from tgbot.bark import load_bark_config
+from tgbot.bind_domain import sync_a_records_to_new_ip
 from tgbot.notify import notify_dual
 from tgbot.cpu_model import (
     cached_cpu_error,
@@ -221,7 +222,8 @@ _CPU_FETCH_COOLDOWN_SECONDS = 60
 _CPU_FETCH_LAST_ATTEMPT = {}
 
 
-def _refresh_cpu_models_background(instances, ips, cpu_models):
+def _refresh_cpu_models_background(instances, ips, cpu_models,
+                                   os_versions=None):
     """列表返回后，后台检测未缓存 CPU 型号的运行中实例（不阻塞列表）。
 
     instances 与 ips 一一对应；只有 RUNNING、有公网 IP、无缓存、
@@ -237,7 +239,11 @@ def _refresh_cpu_models_background(instances, ips, cpu_models):
             continue
         if (inst.get("lifecycle-state") or "") != "RUNNING":
             continue
-        if (cpu_models or {}).get(instance_id, {}).get("model"):
+        need_cpu = not (cpu_models or {}).get(
+            instance_id, {}).get("model")
+        need_os = not (os_versions or {}).get(
+            instance_id, {}).get("version")
+        if not need_cpu and not need_os:
             continue
         with _CPU_FETCH_LOCK:
             if instance_id in _CPU_FETCH_IN_FLIGHT:
@@ -249,16 +255,62 @@ def _refresh_cpu_models_background(instances, ips, cpu_models):
             _CPU_FETCH_IN_FLIGHT.add(instance_id)
             _CPU_FETCH_LAST_ATTEMPT[instance_id] = now
 
-        def _worker(ocid=instance_id, public_ip=ip):
+        def _worker(ocid=instance_id, public_ip=ip,
+                    need_cpu=need_cpu, need_os=need_os):
             with _CPU_FETCH_SEMAPHORE:
                 try:
-                    get_cpu_model(ocid, host_for_ip(public_ip, ocid),
-                                  run_remote_command)
+                    host = host_for_ip(public_ip, ocid)
+                    if need_cpu:
+                        get_cpu_model(ocid, host, run_remote_command)
+                    if need_os:
+                        # OS 与 CPU 同一缓存体系：详情/卡片/机器人
+                        # 读同一份 os_versions.json，三处一致。
+                        get_os_version(ocid, host, run_remote_command)
                 finally:
                     with _CPU_FETCH_LOCK:
                         _CPU_FETCH_IN_FLIGHT.discard(ocid)
 
         threading.Thread(target=_worker, daemon=True).start()
+
+
+_DETAIL_FETCH_IN_FLIGHT = set()
+_DETAIL_FETCH_LAST_ATTEMPT = {}
+
+
+def _refresh_detail_background(instance_id, public_ip, need_cpu, need_os):
+    """详情页后台补检测 CPU/OS（不阻塞详情接口）。
+
+    未记录 SSH 端口的机器探针要逐个试探端口并等超时，同步检测会让
+    详情弹窗整页卡在“加载中…”；改后台线程检测写缓存，下次打开显示。
+    同一实例 60 秒冷却、同时只跑一份。
+    """
+    if not instance_id or not public_ip or not (need_cpu or need_os):
+        return
+    now = time.monotonic()
+    with _CPU_FETCH_LOCK:
+        if instance_id in _DETAIL_FETCH_IN_FLIGHT:
+            return
+        last = _DETAIL_FETCH_LAST_ATTEMPT.get(instance_id)
+        if last is not None and now - last < _CPU_FETCH_COOLDOWN_SECONDS:
+            return
+        _DETAIL_FETCH_IN_FLIGHT.add(instance_id)
+        _DETAIL_FETCH_LAST_ATTEMPT[instance_id] = now
+
+    def _worker():
+        with _CPU_FETCH_SEMAPHORE:
+            try:
+                host = host_for_ip(public_ip, instance_id)
+                if need_cpu:
+                    get_cpu_model(instance_id, host, run_remote_command)
+                if need_os:
+                    get_os_version(instance_id, host, run_remote_command)
+            except Exception:  # noqa: BLE001 - 后台检测失败只留缓存缺失
+                pass
+            finally:
+                with _CPU_FETCH_LOCK:
+                    _DETAIL_FETCH_IN_FLIGHT.discard(instance_id)
+
+    threading.Thread(target=_worker, daemon=True).start()
 
 
 def clear_instance_list_cache(profile=None):
@@ -598,7 +650,8 @@ def list_all(profile: str = Query(default=None),
         instances = [format_instance(inst, ip, cli.region, cpu_models,
                                      os_versions)
                      for inst, ip in zip(filtered, ips)]
-        _refresh_cpu_models_background(filtered, ips, cpu_models)
+        _refresh_cpu_models_background(filtered, ips, cpu_models,
+                                       os_versions)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
     except OCIError as exc:
@@ -694,7 +747,7 @@ def detail(instance_id: str,
     """查单个实例详情（含公网 IP、内网 IP、IPv6 列表、启动盘大小）。
 
     另含 cpu_model 与 os_version：缓存的 CPU 型号与系统版本；无缓存
-    且实例运行中时同步 SSH 检测一次（约 2-4 秒），检测失败为 None。
+    时后台 SSH 补检测（不阻塞详情返回），本次为 None。
     """
     try:
         cli, compartment_id = resolve_profile(profile, region)
@@ -710,27 +763,19 @@ def detail(instance_id: str,
     cpu_model = cached_cpu_model(instance_id)
     os_version = cached_os_version(instance_id)
     if detail_data.get("lifecycle-state") == "RUNNING" and public_ip:
-        if cpu_model is None:
-            cpu_model = get_cpu_model(instance_id, host_for_ip(public_ip, instance_id),
-                                      run_remote_command)
-        if os_version is None:
-            os_version = get_os_version(instance_id,
-                                        host_for_ip(public_ip, instance_id),
-                                        run_remote_command)
-    # ipv6_disabled: only meaningful when the cloud has assigned an IPv6
-    # address and the instance is RUNNING (a stopped instance cannot be
-    # SSH-probed; probing it would only burn connect timeouts).
-    # ipv6_disabled：云上有地址且实例运行中时才有意义（停机实例 SSH
-    # 不通，探查只会白白等连接超时）。
-    if (detail_data.get("lifecycle-state") == "RUNNING"
-            and extras.get("ipv6_addresses") and public_ip):
-        password = _instance_root_password(instance_id)
-        if password:
-            try:
-                runner = _instance_ssh_runner(public_ip, password)
-                extras["ipv6_disabled"] = probe_ipv6_disabled(runner)
-            except Exception:  # noqa: BLE001 - 探查失败不影响详情
-                extras["ipv6_disabled"] = None
+        # Never probe SSH synchronously here: an unrecorded-port host
+        # burns a connect timeout per candidate port and the whole
+        # detail modal sits on "loading". Cached values return at
+        # once; misses refresh in the background for the next open.
+        # 详情接口绝不同步 SSH 探查：未记录端口的机器每个候选端口
+        # 都要等连接超时，整页详情会卡在“加载中…”；缓存值立即返回，
+        # 缺失的后台补检测，下次打开显示。
+        _refresh_detail_background(instance_id, public_ip,
+                                   cpu_model is None, os_version is None)
+    # ipv6_disabled stays None here (no synchronous SSH probe, see
+    # above); the cell renders the cloud addresses without it.
+    # ipv6_disabled 在此保持 None（不同步 SSH 探查，见上），
+    # 前端按云上地址直接渲染。
     _cpu_err = None if cpu_model else cached_cpu_error(instance_id)
     _cpu_zh, _cpu_en = cpu_error_labels(_cpu_err)
     return {"ok": True, "instance": detail_data, "public_ip": public_ip,
@@ -1005,6 +1050,33 @@ def _running_change_ip_task(instance_id):
     return None
 
 
+def _sync_dns_after_change_ip(task_id, old_ip, new_ip):
+    """换 IP 成功后同步绑定域名 A 记录到新 IP；失败明确记日志。
+
+    返回 sync_a_records_to_new_ip 的结果 dict；同步失败不回滚换 IP
+    （旧 IP 已释放），但结果带 failed 明细，前端据此报错并可调用
+    POST /api/instances/{id}/sync-domain-dns 重试。
+    """
+    try:
+        dns_sync = sync_a_records_to_new_ip(old_ip, new_ip)
+    except Exception as exc:  # noqa: BLE001 - 明确回报，不静默
+        dns_sync = {"status": "failed", "old_ip": old_ip,
+                    "new_ip": new_ip, "updated": [],
+                    "failed": [{"name": "*", "error": str(exc)}]}
+    if dns_sync.get("updated"):
+        TASKS.append_log(
+            task_id,
+            "绑定域名已同步到新 IP："
+            + "、".join(dns_sync["updated"]))
+    if dns_sync.get("failed"):
+        TASKS.append_log(
+            task_id,
+            "⚠️ 绑定域名同步失败（可重试）："
+            + "；".join(f"{f.get('name')}：{f.get('error')}"
+                        for f in dns_sync["failed"]))
+    return dns_sync
+
+
 @router.post("/api/instances/{instance_id}/change-ip")
 def change_ip(instance_id: str,
               body: ChangeIpBody,
@@ -1111,9 +1183,12 @@ def change_ip(instance_id: str,
             task_id,
             f"换 IP 已在轮次之间停止；保留当前 IP {current_ip}，"
             "不回滚旧 IP，也不删除当前绑定 IP。")
+        dns_sync = _sync_dns_after_change_ip(
+            task_id, old_ip, current_ip)
         TASKS.set_status(task_id, "cancelled")
         TASKS.set_result(task_id, {
             "instance_id": instance_id, "old_ip": old_ip,
+            "dns_sync": dns_sync,
             "new_ip": current_ip, "current_ip": current_ip,
             "attempts": attempts, "matched": False,
             "old_ip_released": old_ip_released, "stopped": True,
@@ -1123,7 +1198,9 @@ def change_ip(instance_id: str,
                 "task_id": task_id, "stopped": True, "cancelled": True,
                 "old_ip": old_ip, "new_ip": current_ip,
                 "attempts": attempts, "matched": False,
+                "dns_sync": dns_sync,
                 "old_ip_released": old_ip_released}
+    dns_sync = _sync_dns_after_change_ip(task_id, old_ip, new_ip)
     TASKS.append_log(
         task_id,
         f"换 IP 完成：{old_ip} -> {new_ip}（{attempts} 次尝试，"
@@ -1134,6 +1211,7 @@ def change_ip(instance_id: str,
                                "old_ip": old_ip, "new_ip": new_ip,
                                "attempts": attempts, "matched": matched,
                                "old_ip_released": old_ip_released,
+                               "dns_sync": dns_sync,
                                "stopped": False, "cancelled": False})
     if matched and prefix:
         # 撞中目标段：双通道通知（TG + Bark；网页端 toast 由确认流程
@@ -1145,6 +1223,7 @@ def change_ip(instance_id: str,
             "old_ip": old_ip, "new_ip": new_ip,
             "attempts": attempts, "matched": matched,
             "prefix": prefix, "old_ip_released": old_ip_released,
+            "dns_sync": dns_sync,
             "stopped": False, "cancelled": False,
             "task_id": task_id}
 

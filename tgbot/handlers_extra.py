@@ -81,6 +81,7 @@ from tgbot.confirm import (
     verify_admin_password,
 )
 from tgbot.rescue import handle_rescue
+from tgbot.bind_domain import dns_retry_keyboard, sync_a_records_to_new_ip
 from tgbot.i18n import lang_of
 from tgbot.bark import (
     bark_configured,
@@ -304,6 +305,7 @@ from tgbot.monitoring import (
     save_ssl_watch,
     save_traffic_guard,
     should_trigger_traffic_guard,
+    traffic_guard_in_scope,
     ssl_reminder_due,
     traffic_guard_action_label,
 )
@@ -7443,10 +7445,14 @@ def fmt_traffic_guard(cfg, used_gb=None, used_note=None):
     used_gb 为 None 表示本月流量查不到（未配 SSH 密钥或实例全连不上）；
     used_note 是流量行的补充说明（如“2 台可达，1 台连不上”）。
     """
-    lines = ["🛡️ 流量守护：", ""]
+    lines = ["🛡️ 流量看门狗：", ""]
     lines.append(f"状态：{'✅ 开启' if cfg.get('enabled') else '⬜ 关闭'}")
     lines.append(f"阈值：{fmt_threshold_gb(cfg.get('threshold_gb'))} / 月")
     lines.append(f"超阈值动作：{traffic_guard_action_label(cfg.get('action'))}")
+    lines.append(f"通知：{'开' if cfg.get('notify_enabled', True) else '关'}")
+    scope = cfg.get("instance_ids") or []
+    lines.append(f"实例范围：{len(scope)} 台指定实例" if scope
+                 else "实例范围：全部实例")
     if used_gb is not None:
         line = f"本月已用出站流量：{used_gb:.2f}GB"
         if used_note:
@@ -7507,7 +7513,7 @@ async def _run_guard_command_on_instances(command, instances):
     return ok_names, failed
 
 
-async def _fetch_guard_monthly_gb(context, instances=None):
+async def _fetch_guard_monthly_gb(context, instances=None, cfg=None):
     """查 DEFAULT 账号下运行中实例的本月出站流量总和（vnstat）。
 
     返回 (出站总 GiB 或 None, 说明文字)。instances 不传时现查
@@ -7538,6 +7544,8 @@ async def _fetch_guard_monthly_gb(context, instances=None):
     for inst in instances or []:
         if inst.get("lifecycle-state") != "RUNNING":
             continue
+        if cfg is not None and not traffic_guard_in_scope(cfg, inst.get("id")):
+            continue
         host = _guard_host_for_instance(inst.get("public-ip"), inst.get("id"))
         if host is None:
             fail_count += 1
@@ -7564,7 +7572,7 @@ async def _fetch_guard_monthly_gb(context, instances=None):
 
 @require_allowed
 async def handle_traffic_guard(update, context):
-    """菜单 37：流量守护——开关、阈值、动作、解除限制。
+    """菜单 37：流量看门狗——开关、阈值、动作、通知、解除限制。
 
     本月流量用 vnstat（SSH 到实例上查），查不到也不影响改配置。
     """
@@ -7590,6 +7598,8 @@ async def traffic_guard_callback(update, context):
         cfg["enabled"] = not cfg.get("enabled")
     elif action == "action":
         cfg["action"] = next_traffic_guard_action(cfg.get("action"))
+    elif action == "notify":
+        cfg["notify_enabled"] = not cfg.get("notify_enabled", True)
     elif action == "threshold" and len(parts) == 3:
         try:
             threshold = int(parts[2])
@@ -7605,7 +7615,7 @@ async def traffic_guard_callback(update, context):
         await _guard_unblock(update, context)
         return
     else:
-        await _reply(update, context, "参数错误，请重新打开流量守护菜单。")
+        await _reply(update, context, "参数错误，请重新打开流量看门狗菜单。")
         return
     save_traffic_guard(cfg)
     await handle_traffic_guard(update, context)
@@ -9539,6 +9549,7 @@ async def _handle_confirm_inner(action, idx, update, context,
         except (TypeError, ValueError):
             max_retries = DEFAULT_CHANGEIP_RETRIES
         name = inst.get("display-name") or "?"
+        changeip_old_ip = inst.get("public-ip")
         # 机器人换 IP 建一条与网页同格式的任务记录（任务页「正在运行」
         # 档可见；网页端点取消也能停掉机器人发起的换 IP），并接上
         # 停止信号与跨进程取消监听。
@@ -9628,7 +9639,34 @@ async def _handle_confirm_inner(action, idx, update, context,
             # 旧版核心返回纯字符串：当单换结果兼容。
             text = bot_i18n.tr(update, context, "changeip.done", name=name,
                                ip=result)
-        if not await _edit_changeip_progress(context, progress, text):
+        # 换 IP 成功后同步绑定域名 A 记录到新 IP（保留橙云/TTL）；
+        # 失败明确附在结果消息里并挂重试按钮，绝不静默。
+        dns_sync = await run_sync(
+            sync_a_records_to_new_ip,
+            changeip_old_ip or (result.get("old_ip")
+                                if isinstance(result, dict) else None),
+            new_ip if isinstance(result, dict) else result)
+        dns_keyboard = None
+        if dns_sync.get("updated"):
+            text += bot_i18n.tr(
+                update, context, "changeip.dns_synced",
+                names="、".join(dns_sync["updated"]))
+        if dns_sync.get("failed"):
+            context.user_data["dns_sync_pending"] = {
+                "old_ip": dns_sync.get("old_ip"),
+                "new_ip": dns_sync.get("new_ip")}
+            dns_keyboard = dns_retry_keyboard(lang_of(update, context))
+            text += bot_i18n.tr(
+                update, context, "changeip.dns_sync_failed",
+                names="、".join(f.get("name") or "?"
+                                for f in dns_sync["failed"]),
+                error=dns_sync["failed"][0].get("error") or "")
+        if dns_keyboard is not None:
+            # 同步失败要挂重试按钮：直接发带按钮的结果消息，
+            # 不走原地编辑（编辑会去掉按钮）。
+            await _reply(update, context, text,
+                         reply_markup=dns_keyboard)
+        elif not await _edit_changeip_progress(context, progress, text):
             await _reply(update, context, text)
         if is_hit:
             # 撞中目标段：TG 已由上面进度消息的原地编辑覆盖，这里只补
@@ -11962,7 +12000,8 @@ async def _monitor_rules_step(context, instances=None, changes=None):
     """
     stored = load_monitor_rules()
     all_rules = stored.get("rules") or []
-    rules = [r for r in all_rules if r.get("enabled")]
+    rules = [r for r in all_rules if r.get("enabled")
+             and r.get("kind") == "stop_notify"]  # auto_stop 已下线
     if not rules:
         return
     chat_id = (context.bot_data.get("monitor") or {}).get("chat_id")
@@ -12042,14 +12081,15 @@ async def _traffic_guard_step(context, instances=None):
         return
     chat_id = cfg.get("chat_id") or (context.bot_data.get("monitor")
                                      or {}).get("chat_id")
-    if not chat_id:
-        logger.warning("流量守护已开启但未记录通知 chat_id，跳过本次检查")
+    if not chat_id and cfg.get("notify_enabled", True):
+        logger.warning("流量看门狗已开启但未记录通知 chat_id，跳过本次检查")
         return
-    used_gb, used_note = await _fetch_guard_monthly_gb(context, instances)
+    used_gb, used_note = await _fetch_guard_monthly_gb(context, instances, cfg)
     if used_gb is None:
-        await context.bot.send_message(
-            chat_id=chat_id,
-            text=f"流量守护检查失败：{used_note}，本次跳过。")
+        if cfg.get("notify_enabled", True):
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=f"流量看门狗检查失败：{used_note}，本次跳过。")
         return
     if not should_trigger_traffic_guard(cfg, used_gb):
         return
@@ -12057,12 +12097,13 @@ async def _traffic_guard_step(context, instances=None):
     threshold = cfg.get("threshold_gb")
     action = cfg.get("action") or "notify"
     if action == "notify":
-        await context.bot.send_message(
-            chat_id=chat_id,
-            text=(f"⚠️ 流量守护提醒：本月出站流量 {used_gb:.2f}GB，"
-                  f"已超过阈值 {fmt_threshold_gb(threshold)}。\n"
-                  "当前动作是“仅通知”，未做任何限制；"
-                  "如需阻断或限速请到 /oracle 菜单 37. 流量守护里切换。"))
+        if cfg.get("notify_enabled", True):
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=(f"⚠️ 流量看门狗提醒：本月出站流量 {used_gb:.2f}GB，"
+                      f"已超过阈值 {fmt_threshold_gb(threshold)}。\n"
+                      "当前动作是“仅通知”，未做任何限制；"
+                      "如需阻断或限速请到 /oracle 菜单 37. 流量看门狗里切换。"))
         return
     if instances is None:
         try:
@@ -12083,9 +12124,11 @@ async def _traffic_guard_step(context, instances=None):
     else:
         command = guard_limit_command()
         verb = "限速 200K"
+    scoped = [i for i in instances or []
+              if traffic_guard_in_scope(cfg, i.get("id"))]
     ok_names, failed = await _run_guard_command_on_instances(
-        command, instances)
-    lines = [f"🛡️ 流量守护：本月出站流量 {used_gb:.2f}GB 已超过阈值 "
+        command, scoped)
+    lines = [f"🛡️ 流量看门狗：本月出站流量 {used_gb:.2f}GB 已超过阈值 "
              f"{fmt_threshold_gb(threshold)}，已{verb}。"]
     if ok_names:
         lines.append(f"已执行：{', '.join(ok_names)}")
@@ -12093,8 +12136,9 @@ async def _traffic_guard_step(context, instances=None):
         lines.append(f"{name}：未执行（{reason}）")
     if not ok_names and not failed:
         lines.append("当前没有运行中的实例，无需执行。")
-    lines.append("恢复请到 /oracle 菜单 37. 流量守护里点“解除限制”。")
-    await context.bot.send_message(chat_id=chat_id, text="\n".join(lines))
+    lines.append("恢复请到 /oracle 菜单 37. 流量看门狗里点“解除限制”。")
+    if cfg.get("notify_enabled", True):
+        await context.bot.send_message(chat_id=chat_id, text="\n".join(lines))
 
 
 async def _keepalive_step(context, instances=None, skip_ids=None):
