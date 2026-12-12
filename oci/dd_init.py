@@ -1866,6 +1866,8 @@ def run_init_script(public_ip, password, script_content,
     只接受该指纹。
     """
     port = validate_ssh_port(port)
+    if stop_event is not None and stop_event.is_set():
+        return False, None, ""
     paramiko = _load_paramiko()
     client = _ssh_connect(public_ip, port, password,
                         host_key_store=host_key_store,
@@ -2611,6 +2613,13 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
             _emit("init_done", f"实例 {instance_name}（{public_ip}）DD 完成，"
                                f"无初始化脚本，但密码登录验证失败：{detail}{keys_note}{fp_note}{pw_note}")
         return True
+    if stop_event is not None and stop_event.is_set():
+        # 补钥/上传期间取消：初始化脚本还没下发就停，绝不先启动
+        # 再只停监控。
+        _emit("dd_cancelled",
+              f"实例 {instance_name}（{public_ip}）DD 已完成但初始化"
+              "已取消，初始化脚本未下发。")
+        return False
     _emit("dd_done", f"实例 {instance_name}（{public_ip}）DD 完成，"
                      f"Debian 13 已就绪，开始执行初始化脚本。{fp_note}")
     ok, code, log_tail = run_init_script(

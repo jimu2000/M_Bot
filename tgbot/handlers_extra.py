@@ -2528,6 +2528,13 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                 TASKS.update(_dd_task_id, status="cancelled",
                              detail=message)
             elif event_type == "init_done":
+                _stop = TASKS.stop_event(_dd_task_id)
+                if _stop is not None and _stop.is_set():
+                    # 验证期间已取消：保留 cancelled，不发成功通知。
+                    TASKS.update(_dd_task_id, status="cancelled",
+                                 detail=message)
+                    TASKS.append_log(_dd_task_id, message)
+                    return
                 TASKS.update(_dd_task_id, status="done", detail=message)
                 # init_done 的 message 已含验证结果（密码登录可用与否），
                 # 直接发双通道通知（Telegram + Bark）。
