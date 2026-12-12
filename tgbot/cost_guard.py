@@ -43,6 +43,7 @@ check_instances_job（频率门控在本模块），网页端可手动立即检�
 
 import json
 import logging
+import math
 import os
 from datetime import datetime, timedelta, timezone
 
@@ -220,11 +221,16 @@ def default_cost_guard(profiles=None):
 
 
 def _clean_threshold(value):
+    # bool 是 int 子类，True 会被 float() 变成 1.0；NaN 的大小比较
+    # 恒为 False，能穿过下面的范围检查，让熔断比较永远不成立
+    # （静默失效）。两者都必须拒绝，只接受有限正数。
+    if isinstance(value, bool):
+        return None
     try:
         number = float(value)
     except (TypeError, ValueError):
         return None
-    if number <= 0 or number > 100000:
+    if not math.isfinite(number) or number <= 0 or number > 100000:
         return None
     return round(number, 4)
 
@@ -1527,6 +1533,28 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
     cfg["last_checked_at"] = now.isoformat()
     triggered = []
     errors = []
+    def notify_error(profile, message):
+        # 判定不明只报警不动作：查消费失败必须主动通知，
+        # 通知本身失败不阻断其他账号检查。异常原文可能含
+        # OCID 等敏感标识（如 CLI 超时异常带完整命令），
+        # 通知只带异常类型，详情留本地日志/检查记录。
+        safe = (type(message).__name__
+                if isinstance(message, BaseException) else str(message))
+        title = "⚠️ 成本熔断检查失败 / Cost guard check failed"
+        body = (f"{profile} 查消费失败：{safe}\n"
+                "本轮未执行任何止损动作。\n"
+                f"{profile} cost lookup failed: {safe}\n"
+                "No remediation action was taken this round.")
+        try:
+            result = (notify(title, body) if notify is not None
+                      else _default_notify(cfg, title, body))
+            if isinstance(result, dict) and result.get("errors"):
+                logger.warning("成本熔断失败告警投递失败：%s",
+                               result["errors"])
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("成本熔断失败告警通知失败：%s",
+                           type(exc).__name__)
+
     for profile in deps["profiles"]:
         threshold = cfg["thresholds"].get(
             profile, COST_GUARD_DEFAULT_THRESHOLD)
@@ -1539,6 +1567,17 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
             errors.append(f"{profile} 查消费失败：{exc}")
             _append_check_log(cfg, now, profile, None, threshold,
                               "error", error=exc)
+            notify_error(profile, exc)
+            continue
+        # 消费金额非有限数（NaN/Infinity/布尔）时比较结果不可信：
+        # NaN 与阈值比较恒假会误入触发流程并把 NaN 写进记录。
+        # 按查消费失败处理，只报警不动作。
+        if isinstance(cost, bool) or not isinstance(
+                cost, (int, float)) or not math.isfinite(cost):
+            errors.append(f"{profile} 查消费失败：金额异常 {cost!r}")
+            _append_check_log(cfg, now, profile, None, threshold,
+                              "error", error=f"金额异常 {cost!r}")
+            notify_error(profile, f"金额异常 {cost!r}")
             continue
         if cost <= threshold:
             _append_check_log(cfg, now, profile, cost, threshold,

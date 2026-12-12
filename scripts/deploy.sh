@@ -69,7 +69,7 @@ REPO_URL="https://github.com/jimu2000/M_Bot.git"
 # P0-1（见 install.sh）：MBOT_PINNED_TAG 已升到 v2.43.24（本次发版）；
 # MBOT_PINNED_COMMIT 已填 v2.43.24 tag 的真实 commit（v2.43.24 tag 已推送，
 # `git ls-remote` 查得并填入三处）。
-MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.25}"
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.26}"
 MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-a43599e0a1132034f4a8c3cb19d5bdbe4bd2d5d2}"
 # pip itself is pinned too (requirements.lock has no pip entry) and
 # hash-anchored in requirements-pip.lock (M1): install pip from that

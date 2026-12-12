@@ -7,6 +7,14 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [2.43.26] - 2026-12-12
+
+Patch release (patch +1): first module of the existing-code audit (cost guard / billing alerts), reviewed via PR by CodeRabbit. Note: z's patch originally planned as v2.43.26 moves to v2.43.27.
+
+- **Non-finite amount validation**: a NaN threshold previously passed range checks (NaN comparisons are always false), so a stored config normalized to a NaN threshold and the cost guard silently never triggered; thresholds now reject bool/NaN/Infinity and a stored NaN threshold falls back to the default. Abnormal spend amounts (bool/NaN/Infinity) are treated as a cost-fetch failure: alert only, no action, no abnormal amount recorded. Monthly billing amounts are strictly validated: an abnormal item fails the whole account query instead of being folded into 0 or a partial total; daily/summary display fallbacks are unchanged.
+- **Version bump to v2.43.26**: VERSION, README.md and md/en/README.md headers, and the three MBOT_PINNED_TAG copies move together.
+- **Tests**: new coverage for NaN/Infinity/bool threshold rejection, stored-NaN fallback, and abnormal spend amounts causing no action.
+
 ## [2.43.25] - 2026-12-12
 
 Patch release (patch +1): new inbox feature integrating cloudflare_temp_email. Note: z's patch originally planned as v2.43.25 moves to v2.43.26. This release pushes to GitHub main, tags v2.43.25, and deploys to .160; deployment does not change the cost-guard test config or touch the Seoul test instance.

@@ -199,6 +199,17 @@ class ConfigGateTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             update_cost_guard({"check_interval_hours": 3},
                               self.path, PROFILES)
+        # NaN/Infinity/布尔阈值必须拒绝：NaN 比较恒假会让
+        # 熔断静默失效，True 会被 float() 变成 1.0。
+        for bad in ("nan", "inf", "-inf", float("nan"),
+                    float("inf"), True):
+            with self.assertRaises(ValueError):
+                update_cost_guard({"thresholds": {"DEFAULT": bad}},
+                                  self.path, PROFILES)
+        # 存量配置里已有 NaN 阈值时归一化回退默认值。
+        cfg = normalize_cost_guard(
+            {"thresholds": {"DEFAULT": "nan"}}, PROFILES)
+        self.assertEqual(cfg["thresholds"]["DEFAULT"], 1.0)
 
 
 class ClassifyTest(unittest.TestCase):
@@ -344,6 +355,28 @@ class RunCheckTest(unittest.TestCase):
         self.assertTrue(result["checked"])
         self.assertEqual(result["triggered"], [])
         self.assertEqual(self.notices, [])
+
+    def test_nonfinite_cost_errors_without_action(self):
+        # 异常金额（布尔/NaN/Infinity）只记 error、不降配不停不删。
+        for bad in (True, float("nan"), float("inf")):
+            self.resized, self.stopped, self.terminated = [], [], []
+            self.notices = []
+            result = run_cost_guard_check(
+                cfg=self.cfg(), now=NOW, force=True,
+                deps=self.deps(cost=bad),
+                notify=lambda t, b: self.notices.append((t, b)),
+                path=self.path)
+            self.assertEqual(result["triggered"], [])
+            self.assertTrue(result["errors"])
+            self.assertEqual(self.resized, [])
+            self.assertEqual(self.stopped, [])
+            self.assertEqual(self.terminated, [])
+            entry = result["config"]["check_log"][-1]
+            self.assertEqual(entry["result"], "error")
+            self.assertIsNone(entry["cost"])
+            # 判定不明只报警不动作：必须主动通知。
+            self.assertTrue(any("检查失败" in t
+                                for t, _b in self.notices))
 
     def test_trigger_deletes_only_paid_protected_not_deleted(self):
         # main 4c24g 受保护，extra 1c6g 已到降配下限且仍超额：

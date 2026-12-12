@@ -25,6 +25,7 @@ NEVER_STOP_OCIDS 是工作服务器的保护名单（按实例 OCID）：
 
 import json
 import logging
+import math
 import os
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -202,7 +203,24 @@ def fetch_mtd_cost(cli, tenancy_id, now=None, month=None):
     total = 0.0
     currency = "SGD"
     for item in items:
-        total += float(item.get("computed-amount") or 0)
+        # 熔断/预警的金额必须严格校验：异常项不能折算成 0 或
+        # 部分合计，否则会误判低于阈值或拿不完整金额触发止损。
+        # None/空按 0（真实 API 零费用项），其余无法解析、布尔、
+        # 非有限数一律让整账号查询失败，调用方只报警不动作。
+        raw_amount = item.get("computed-amount")
+        if raw_amount is None or raw_amount == "":
+            amount = 0.0
+        elif isinstance(raw_amount, bool):
+            raise ValueError(f"computed-amount 异常：{raw_amount!r}")
+        else:
+            try:
+                amount = float(raw_amount)
+            except (TypeError, ValueError):
+                raise ValueError(
+                    f"computed-amount 异常：{raw_amount!r}") from None
+            if not math.isfinite(amount):
+                raise ValueError(f"computed-amount 异常：{raw_amount!r}")
+        total += amount
         # 零费用账号的币种可能是空白字符串（真实 API 实测：' '），
         # strip 后为空时保留默认值 SGD。
         cur = (item.get("currency") or "").strip()
@@ -239,7 +257,7 @@ def fetch_daily_costs(cli, tenancy_id, now=None, month=None):
         if len(day) != 10:
             continue
         by_day[day] = by_day.get(day, 0.0) + \
-            float(item.get("computed-amount") or 0)
+            _to_float(item.get("computed-amount"))
     # 补全范围：当月补到今天，历史月补到月末（end 的前一天）。
     current_start, _ = month_bounds(now)
     if start == current_start:
@@ -298,7 +316,7 @@ def fmt_usage_total(items, months=USAGE_MONTHS, lang="zh"):
     """汇总近 N 个月总费用与币种（每日报告费用段）。"""
     if not items:
         return bot_i18n.t(lang, "cost.no_usage", months=months)
-    total = sum(float(i.get("computed-amount") or 0) for i in items)
+    total = sum(_to_float(i.get("computed-amount")) for i in items)
     currency = usage_currency(items)
     return bot_i18n.t(lang, "cost.total", months=months, total=total,
                       currency=currency)
@@ -314,11 +332,18 @@ def _six_months_start(now):
 
 
 def _to_float(value):
-    """安全转 float：非数字记 0。"""
+    """安全转 float：非数字/布尔/非有限数记 0。
+
+    NaN/Infinity 一旦进入费用汇总会污染总额且比较恒假，
+    账单预警与熔断都会静默失效，必须在这里挡掉。
+    """
+    if isinstance(value, bool):
+        return 0.0
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         return 0.0
+    return number if math.isfinite(number) else 0.0
 
 
 def _invoice_field(item, *names):

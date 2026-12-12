@@ -136,7 +136,7 @@ NGINX_KEY_FINGERPRINTS="573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 8540A6F18833A80
 # after the v2.43.24 tag was pushed).
 # TAG and COMMIT must always move together, never one without the other.
 # GPG signature verification of tags is follow-up (tags are not signed yet, no GPG key infrastructure in the repo); verify_pinned_head does a best-effort `git tag -v` and warns when the tag is unsigned, but does not yet fail on it. GPG 签名校验列为后续（tag 尚未签名，仓库暂无 GPG 密钥基础设施）；verify_pinned_head 会尽力跑 `git tag -v`，tag 未签名时只告警、暂不因此失败。
-MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.25}"
+MBOT_PINNED_TAG="${MBOT_PINNED_TAG:-v2.43.26}"
 MBOT_PINNED_COMMIT="${MBOT_PINNED_COMMIT:-a43599e0a1132034f4a8c3cb19d5bdbe4bd2d5d2}"
 # pip itself is pinned too, hash-anchored in requirements-pip.lock
 # (requirements.lock has no pip entry: pip-compile --allow-unsafe
