@@ -14,6 +14,7 @@
 
 import base64
 import os
+import pathlib
 import struct
 import sys
 import tempfile
@@ -310,6 +311,14 @@ class TestCodeRabbitRound1(unittest.TestCase):
         self.assertEqual(
             _guard_keys_from_payload([GUARD, ED], [ED]), [GUARD])
         self.assertEqual(_guard_keys_from_payload([ED], [ED]), [])
+
+    def test_batch_dd_actual_port_bound_per_instance(self):
+        # 批量 DD 闭包晚绑定：_actual_port 必须默认参数绑定本轮字典，
+        # 否则 A/B 交错事件会串用实际端口同步防火墙。
+        src = pathlib.Path(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "tgbot", "handlers_extra.py").read_text(encoding="utf-8")
+        self.assertIn("_actual_port=_actual_port", src)
 
 
 

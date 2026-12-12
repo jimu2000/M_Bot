@@ -2479,7 +2479,8 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
         _actual_port = {}
 
         def _on_event(event_type, message, _name=name, _ip=public_ip,
-                      _iid=inst.get("instance_id")):
+                      _iid=inst.get("instance_id"),
+                      _actual_port=_actual_port):
             # 只在关键节点双通道推送；等待过程不刷屏。
             if event_type == "dd_ready_port":
                 try:
