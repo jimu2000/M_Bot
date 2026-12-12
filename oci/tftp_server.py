@@ -656,7 +656,7 @@ class TFTPManager:
                 # verbose: "69/udp ALLOW IN Anywhere"。两种都认，
                 # 但首列恰 69/udp（169/udp、69/udp (v6) 不算）、
                 # 来源恰 Anywhere（特定来源不算覆盖）。
-                fields = line.split()
+                fields = line.split(" # ", 1)[0].split()
                 if len(fields) >= 3 and fields[0] == "69/udp" \
                         and fields[1].upper() == "ALLOW":
                     rest = fields[2:]
@@ -702,7 +702,7 @@ class TFTPManager:
             return False
         present = False
         for line in status_text.splitlines():
-            fields = line.split()
+            fields = line.split(" # ", 1)[0].split()
             if len(fields) >= 3 and fields[0] == "69/udp" \
                     and fields[1].upper() == "ALLOW":
                 rest = fields[2:]
