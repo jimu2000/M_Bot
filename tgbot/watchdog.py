@@ -169,7 +169,19 @@ def probe_command():
           f"pgrep -x dhcpcd >/dev/null 2>&1 && echo NET_DHCPCD=1 "
           f"|| echo NET_DHCPCD=0; "
           f"crontab -l 2>/dev/null | grep -q oracle_traffic_ultimate "
-          f"&& echo OLD_ULTIMATE_CRON=1 || echo OLD_ULTIMATE_CRON=0"
+          f"&& echo OLD_ULTIMATE_CRON=1 || echo OLD_ULTIMATE_CRON=0; "
+          # 单机阈值与本月用量：设置页每台实例状态与详情同源显示。
+          f"grep -E '^MONTHLY_LIMIT_GB' {WATCHDOG_SCRIPT_PATH} 2>/dev/null "
+          f"| head -n1 | sed 's/[^0-9.]//g' | sed 's/^/LIMIT_GB=/'; "
+          'IF=$(ip route show default 2>/dev/null | awk "{print $5; exit}"); '
+          'vnstat -i "$IF" --json m 2>/dev/null | python3 -c '
+          "\'import json,sys,datetime; "
+          'd=json.load(sys.stdin); m=d["interfaces"][0]["traffic"]["month"]; '
+          "n=datetime.datetime.now(datetime.timezone.utc); "
+          'e=next((x for x in m if x.get("date",{}).get("year")==n.year '
+          'and x.get("date",{}).get("month")==n.month), m[-1] if m else {}); '
+          'print("USED_GB=%.2f" % (float(e.get("tx",0))/1073741824))\' '
+          "2>/dev/null || echo USED_GB="
     )
 
 
@@ -193,6 +205,7 @@ def parse_probe_output(text):
         "tampered": False, "degraded": False, "healthy": False,
         "sha256": "", "security_sha256": "", "selfheal_sha256": "",
         "network_conflict": False, "old_ultimate_cron": False,
+        "threshold_gb": None, "used_gb": None,
     }
     if not text:
         return status
@@ -248,6 +261,11 @@ def parse_probe_output(text):
         and not _flag("NET_DHCPCD"))
     mode = values.get("MODE")
     status["mode"] = int(mode) if mode and mode.isdigit() else None
+    for src, dst in (("LIMIT_GB", "threshold_gb"), ("USED_GB", "used_gb")):
+        try:
+            status[dst] = float(values[src]) if values.get(src) else None
+        except ValueError:
+            status[dst] = None
     status["tripped"] = _flag("TRIPPED")
     status["limited"] = _flag("LIMITED")
     return status

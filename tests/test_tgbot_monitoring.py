@@ -189,7 +189,7 @@ class TestOracleMenuDynamicStates(MonitoringBotTestCase):
                   "traffic_guard": True, "keepalive": True}
         # 45 项（13 号已删，新增 45/46 号），每页 22 项共 3 页：第 2 页是 23–44 号，37/38/39 号都在第 2 页；第 3 页只剩 46 号；越界页码钳制到最后一页。
         texts1 = button_texts(oracle_menu_keyboard(1, states=states))
-        self.assertIn("37. 流量守护 (开启)", texts1)
+        self.assertIn("37. 流量看门狗 (开启)", texts1)
         self.assertIn("38. 停机保活 (开启)", texts1)
         self.assertIn("39. SSL 监控", texts1)
         self.assertIn("45. Oracle 全球区域测速", texts1)
@@ -295,7 +295,7 @@ class TestTrafficGuardMenu(MonitoringBotTestCase):
         self.assertIn("g:action", data)
         self.assertIn("g:threshold:9216", data)
         self.assertIn("g:unblock", data)
-        self.assertIn("阈值 9TB", texts)
+        self.assertIn("9TB 封顶保护（推荐阻断）", texts)
 
     async def test_menu_survives_usage_failure(self):
         update = make_update(callback_data="o:traffic_guard")
@@ -448,7 +448,7 @@ class TestTrafficGuardStep(MonitoringBotTestCase):
             mock_run.assert_not_called()
         texts = sent_texts(context)
         self.assertEqual(len(texts), 1)
-        self.assertIn("流量守护提醒", texts[0])
+        self.assertIn("流量看门狗提醒", texts[0])
         self.assertIn("250.00GB", texts[0])
         self.assertIn("仅通知", texts[0])
         self.assertIsNotNone(mon.load_traffic_guard()["last_triggered"])
@@ -547,7 +547,7 @@ class TestTrafficGuardStep(MonitoringBotTestCase):
             await he._traffic_guard_step(context)
         texts = sent_texts(context)
         self.assertEqual(len(texts), 1)
-        self.assertIn("流量守护检查失败", texts[0])
+        self.assertIn("流量看门狗检查失败", texts[0])
 
 
 class TestTrafficGuardCommands(MonitoringBotTestCase):
@@ -579,10 +579,10 @@ class TestTrafficGuardCommands(MonitoringBotTestCase):
         self.assertEqual(mon.load_traffic_guard()["action"], "notify")
 
     def test_defaults_follow_script(self):
-        """默认阈值 200GB、预设 10/20/200/9216，照 auto_limit.sh。"""
+        """默认阈值 200GB、等级预设 200/1024/5120/9216。"""
         self.assertEqual(mon.TRAFFIC_GUARD_DEFAULT_THRESHOLD_GB, 200)
         self.assertEqual(mon.TRAFFIC_GUARD_THRESHOLD_PRESETS,
-                         [10, 20, 200, 9216])
+                         [200, 1024, 5120, 9216])
         self.assertEqual(mon.default_traffic_guard()["threshold_gb"], 200)
         self.assertEqual(mon.TRAFFIC_GUARD_RATE_LIMIT, "1600kbit")
 
@@ -747,7 +747,7 @@ class TestCheckInstancesJobIntegration(MonitoringBotTestCase):
             mock_list.assert_not_called()
         texts = sent_texts(context)
         self.assertEqual(len(texts), 1)
-        self.assertIn("流量守护提醒", texts[0])
+        self.assertIn("流量看门狗提醒", texts[0])
 
     async def test_keepalive_runs_when_monitor_off(self):
         context = make_context()

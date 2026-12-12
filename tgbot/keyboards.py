@@ -100,7 +100,8 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 from tgbot import i18n as bot_i18n
 from tgbot.cpu_policy import get_allowed_cpu_models
-from tgbot.monitoring import (TRAFFIC_GUARD_THRESHOLD_PRESETS,
+from tgbot.monitoring import (TRAFFIC_GUARD_PRESET_LEVELS,
+                              TRAFFIC_GUARD_THRESHOLD_PRESETS,
                               fmt_threshold_gb,
                               traffic_guard_action_label)
 from tgbot.services import (
@@ -794,17 +795,24 @@ def traffic_guard_keyboard(cfg, presets=None):
     action = cfg.get("action", "notify")
     threshold = cfg.get("threshold_gb")
     rows = [
-        [InlineKeyboardButton("✅ 关闭流量守护" if enabled else "🚀 开启流量守护",
+        [InlineKeyboardButton("✅ 关闭流量看门狗" if enabled else "🚀 开启流量看门狗",
                               callback_data="g:toggle")],
         [InlineKeyboardButton(
             f"动作：{traffic_guard_action_label(action)}（点切换）",
             callback_data="g:action")],
+        [InlineKeyboardButton(
+            "🔔 通知：开（点关闭）" if cfg.get("notify_enabled", True)
+            else "🔕 通知：关（点开启）",
+            callback_data="g:notify")],
     ]
+    level_names = {level[0]: level[1] for level in TRAFFIC_GUARD_PRESET_LEVELS}
     for i in range(0, len(presets), 2):
         row = []
         for gb in presets[i:i + 2]:
             mark = "✅ " if gb == threshold else ""
-            row.append(InlineKeyboardButton(f"{mark}阈值 {fmt_threshold_gb(gb)}",
+            name = level_names.get(gb, "")
+            label = f"{mark}{fmt_threshold_gb(gb)} {name}".strip()
+            row.append(InlineKeyboardButton(label,
                                             callback_data=f"g:threshold:{gb}"))
         rows.append(row)
     rows.append([InlineKeyboardButton("🔓 解除限制（取消阻断/限速）",
