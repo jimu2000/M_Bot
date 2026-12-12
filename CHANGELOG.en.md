@@ -7,6 +7,15 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [2.43.30] - 2026-12-12
+
+Patch release (patch +1): traffic watchdog preset levels and hints. Note: z's patch moves to v2.43.31.
+
+- **Preset levels**: panel and bot menu 37 share four presets: 200GB daily alert (recommended, notify only), 1TB light use (notify only), 5TB halfway warning (rate-limit recommended), 9TB cap protection (block recommended). Tapping a preset in the panel fills threshold and recommended mode and highlights the active level; bot buttons show level names and the menu text explains each level.
+- **Allowance and effect hints**: states the Oracle Always Free 10TB/month outbound allowance and the roughly 1TB headroom at the 9TB cap; each over-threshold mode explains its effect (notify only has no service impact, block cuts outbound keeping SSH, rate-limit about 200KB/s slows service), shown dynamically in the panel in both languages.
+- **Version bump to v2.43.30**: VERSION, both READMEs, and the three MBOT_PINNED_TAG copies move together.
+- **Tests**: new shared preset-level and panel/bot hint assertions; preset and menu-button assertions updated.
+
 ## [2.43.29] - 2026-12-12
 
 Patch release (patch +1): cost-guard page layout cleanup plus read-only protected-list display. Note: z's patch originally planned as v2.43.29 moves to v2.43.30.

@@ -1,102 +1,59 @@
 {% extends "base.html" %}
-{# 云监控规则页：流量守护 / 停机保活 / 自动关机 / 停机通知的面板版。
-   数据来自 GET /api/monitor/rules（流量守护与停机保活是 TG 侧配置的
-   投影，自动关机与停机通知是 monitor_rules.json 里的持久化规则）。
-   自动关机默认关闭、须用户勾选“已阅读容量风险警告”才可开启：
-   实例关机后 A1 免费实例的容量可能被 Oracle 回收，再开机要重新抢机。
-   流量守护原有的仅通知 / 阻断断网 / 限速动作保持不变（断网/限速，
-   不断实例、不丢容量）。 #}
-{% block title %}云监控规则 · M_Bot Oracle开源管理面板{% endblock %}
-
+{# 流量看门狗设置页：阈值 / 阻断模式 / 通知 / 实例范围。
+   与机器人菜单 37 共用 traffic_guard.json，两边改的互相可见。
+   流量超限只由看门狗处理（通知 / 阻断断网 / 限速），不再自动关机。 #}
+{% block title %}流量看门狗 · M_Bot Oracle开源管理面板{% endblock %}
 {% block content %}
 <div class="page-head">
-  <h1 data-i18n="monitor.title">云监控规则</h1>
+  <h1 data-i18n="monitor.title">流量看门狗</h1>
   <div class="spacer"></div>
   <button type="button" class="btn" id="btn-refresh-monitor" data-i18n="monitor.refresh">↻ 刷新</button>
 </div>
-
 <p style="color: var(--text-muted); margin-top: -8px;" data-i18n="monitor.intro">
-  流量守护与停机保活复用 Telegram 机器人侧的配置，两边改的互相可见；
-  自动关机与停机通知是本页管理的持久化规则，每 10 分钟检查一次。
+  本月出站流量超阈值时按所选模式处理：仅通知、阻断断网（保留 SSH）或限速 200K。不关机、不删实例、不丢容量；与机器人菜单 37 共用同一配置。
 </p>
-
-<div class="card" style="border-color: var(--danger);">
-  <h2 data-i18n="monitor.warning_title">⚠️ 自动关机有丢容量风险</h2>
-  <p id="monitor-warning-text" style="color: var(--text-muted);"></p>
-  <p style="color: var(--text-muted);" data-i18n="monitor.warning_note">
-    触发即关机，无二次确认；关机是优雅停机（STOP），不会删除实例，
-    但停机期间业务会中断。如无必要，建议只用“仅通知 / 阻断断网 /
-    限速”——不断实例、不丢容量。
-  </p>
-</div>
-
-<div id="monitor-loading" class="card" style="text-align: center; color: var(--text-muted);" data-i18n="monitor.loading">
-  加载中…
-</div>
-
-<div id="monitor-error" class="card" hidden>
-  <p id="monitor-error-text" style="color: var(--danger);"></p>
-</div>
-
+<div id="monitor-loading" class="card" style="text-align: center; color: var(--text-muted);" data-i18n="monitor.loading">加载中…</div>
+<div id="monitor-error" class="card" hidden><p id="monitor-error-text" style="color: var(--danger);"></p></div>
 <div id="monitor-body" hidden>
   <div class="card">
-    <h2 data-i18n="monitor.list_title">规则列表</h2>
-    <table class="table" style="width: 100%;">
-      <thead>
-        <tr>
-          <th data-i18n="monitor.col_name">规则</th>
-          <th data-i18n="monitor.col_kind">类型</th>
-          <th data-i18n="monitor.col_target">目标</th>
-          <th data-i18n="monitor.col_threshold">阈值 / 动作</th>
-          <th data-i18n="monitor.col_status">状态</th>
-          <th data-i18n="monitor.col_ops">操作</th>
-        </tr>
-      </thead>
-      <tbody id="monitor-rules-body"></tbody>
-    </table>
-    <p id="monitor-empty" style="color: var(--text-muted);" hidden data-i18n="monitor.empty">暂无规则。</p>
-  </div>
-
-  <div class="card">
-    <h2 data-i18n="monitor.create_title">新增规则</h2>
+    <h2 data-i18n="monitor.settings_title">看门狗设置</h2>
+    <div class="form-group"><label><input type="checkbox" id="guard-enabled"> <span data-i18n="monitor.guard_enabled">开启流量看门狗</span></label></div>
     <div class="form-group">
-      <label for="monitor-kind" data-i18n="monitor.kind_label">类型</label>
-      <select id="monitor-kind" style="width: 100%;">
-        <option value="auto_stop" data-i18n="monitor.kind_auto_stop">流量超限自动关机</option>
-        <option value="stop_notify" data-i18n="monitor.kind_stop_notify">停机通知</option>
+      <label data-i18n="monitor.preset_title">等级预设（点选自动填阈值与推荐模式）</label>
+      <div id="guard-presets" style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="btn guard-preset" data-threshold="200" data-action="notify" data-i18n="monitor.preset_200">200GB 日常提醒（推荐）</button>
+        <button type="button" class="btn guard-preset" data-threshold="1024" data-action="notify" data-i18n="monitor.preset_1tb">1TB 轻度使用</button>
+        <button type="button" class="btn guard-preset" data-threshold="5120" data-action="limit" data-i18n="monitor.preset_5tb">5TB 半程预警</button>
+        <button type="button" class="btn guard-preset" data-threshold="9216" data-action="block" data-i18n="monitor.preset_9tb">9TB 封顶保护（推荐阻断）</button>
+      </div>
+      <p style="color: var(--text-muted);" data-i18n="monitor.preset_hint">Oracle 永久免费出站额度 10TB/月。推荐日常用 200GB 仅通知观察用量；怕超额扣费开 9TB 封顶保护 + 阻断，留约 1TB 余量。5TB 为半程预警，建议限速。</p>
+    </div>
+    <div class="form-group">
+      <label for="guard-threshold" data-i18n="monitor.guard_threshold">流量阈值（GB，本月出站流量）</label>
+      <input type="number" id="guard-threshold" min="1" step="1" value="200" style="width: 100%;">
+    </div>
+    <div class="form-group">
+      <label for="guard-action" data-i18n="monitor.guard_action">超阈值模式</label>
+      <select id="guard-action" style="width: 100%;">
+        <option value="notify" data-i18n="monitor.action_notify">仅通知</option>
+        <option value="block" data-i18n="monitor.action_block">阻断断网（保留 SSH）</option>
+        <option value="limit" data-i18n="monitor.action_limit">限速 200K</option>
       </select>
+      <p id="guard-action-hint" style="color: var(--text-muted);"></p>
     </div>
+    <div class="form-group"><label><input type="checkbox" id="guard-notify"> <span data-i18n="monitor.guard_notify">触发时发送通知（Telegram / Bark）</span></label></div>
     <div class="form-group">
-      <label for="monitor-name" data-i18n="monitor.name_label">名称（可选，留空自动生成）</label>
-      <input type="text" id="monitor-name" autocomplete="off" spellcheck="false" style="width: 100%;">
+      <label for="guard-instances" data-i18n="monitor.guard_scope">实例范围（每行一个实例 OCID，留空 = 全部实例）</label>
+      <textarea id="guard-instances" rows="4" autocomplete="off" spellcheck="false" placeholder="ocid1.instance.oc1…" style="width: 100%;"></textarea>
     </div>
-    <div class="form-group">
-      <label for="monitor-instance" data-i18n="monitor.instance_label">实例 OCID（可选，留空 = 全部实例）</label>
-      <input type="text" id="monitor-instance" placeholder="ocid1.instance.oc1…" autocomplete="off" spellcheck="false" style="width: 100%;">
-    </div>
-    <div class="form-group" id="monitor-threshold-group">
-      <label for="monitor-threshold" data-i18n="monitor.threshold_label">流量阈值（GB，本月出站流量超过即关机）</label>
-      <input type="number" id="monitor-threshold" min="1" step="1" value="200" style="width: 100%;">
-    </div>
-    <div class="form-group">
-      <label>
-        <input type="checkbox" id="monitor-enabled">
-        <span data-i18n="monitor.enabled_label">立即启用</span>
-      </label>
-    </div>
-    <div class="form-group" id="monitor-ack-group" hidden>
-      <label>
-        <input type="checkbox" id="monitor-ack">
-        <span data-i18n="monitor.ack_label">我已阅读上方容量风险警告，确认开启自动关机</span>
-      </label>
-    </div>
+    <p id="guard-last" style="color: var(--text-muted);"></p>
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-      <button type="button" class="btn btn-primary" id="btn-create-monitor" data-i18n="monitor.create">新增规则</button>
+      <button type="button" class="btn btn-primary" id="btn-save-guard" data-i18n="monitor.save">保存设置</button>
     </div>
+    <p id="guard-saved" hidden data-i18n="monitor.saved">已保存。</p>
   </div>
 </div>
 {% endblock %}
-
 {% block extra_scripts %}
 <script src="/static/js/monitor.js?v={{ app_version }}"></script>
 {% endblock %}
