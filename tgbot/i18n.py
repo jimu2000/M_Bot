@@ -225,7 +225,7 @@ STRINGS = {
     "menu.batch": {"zh": "35. 批量操作", "en": "35. Batch Operations"},
     "menu.a1health": {"zh": "36. A1 配置体检",
                       "en": "36. A1 Config Health Check"},
-    "menu.traffic_guard": {"zh": "37. 流量守护", "en": "37. Traffic Guard"},
+    "menu.traffic_guard": {"zh": "37. 流量看门狗", "en": "37. Traffic Watchdog"},
     "menu.keepalive": {"zh": "38. 停机保活", "en": "38. Stop-Protection"},
     "menu.sslwatch": {"zh": "39. SSL 监控", "en": "39. SSL Monitor"},
     "menu.objectstorage": {"zh": "40. 对象存储", "en": "40. Object Storage"},

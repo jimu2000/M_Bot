@@ -794,11 +794,15 @@ def traffic_guard_keyboard(cfg, presets=None):
     action = cfg.get("action", "notify")
     threshold = cfg.get("threshold_gb")
     rows = [
-        [InlineKeyboardButton("✅ 关闭流量守护" if enabled else "🚀 开启流量守护",
+        [InlineKeyboardButton("✅ 关闭流量看门狗" if enabled else "🚀 开启流量看门狗",
                               callback_data="g:toggle")],
         [InlineKeyboardButton(
             f"动作：{traffic_guard_action_label(action)}（点切换）",
             callback_data="g:action")],
+        [InlineKeyboardButton(
+            "🔔 通知：开（点关闭）" if cfg.get("notify_enabled", True)
+            else "🔕 通知：关（点开启）",
+            callback_data="g:notify")],
     ]
     for i in range(0, len(presets), 2):
         row = []

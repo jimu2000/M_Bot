@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""云监控规则路由（Oracle only）。
+"""流量看门狗设置路由（Oracle only）。
 
   - GET /api/monitor/rules：返回面板形状
     {monitorEnabled, autoOpenEnabled, rules, autoStopWarning}。
@@ -38,6 +38,7 @@ from tgbot.monitoring import (
     load_keepalive_state,
     load_monitor_rules,
     load_traffic_guard,
+    normalize_traffic_guard_instance_ids,
     monitor_rule_kind_label,
     save_keepalive,
     save_keepalive_state,
@@ -59,11 +60,14 @@ def _traffic_guard_rule(guard):
         "kind": "traffic_guard",
         "kind_label": monitor_rule_kind_label("traffic_guard"),
         "enabled": bool(guard.get("enabled")),
-        "name": "流量守护",
+        "name": "流量看门狗",
         "instance_id": None,
         "threshold_gb": guard.get("threshold_gb"),
         "action": guard.get("action") or "notify",
         "action_label": traffic_guard_action_label(guard.get("action")),
+        "notify_enabled": bool(guard.get("notify_enabled", True)),
+        "instance_ids": normalize_traffic_guard_instance_ids(
+            guard.get("instance_ids")),
         "last_triggered": guard.get("last_triggered"),
         "source": "traffic_guard",
         "warning": None,
@@ -137,12 +141,25 @@ def get_monitor_rules():
     rules.extend(
         _keepalive_rule(instance_id, enabled)
         for instance_id, enabled in sorted(keepalive.items()))
-    rules.extend(_stored_rule(rule) for rule in stored.get("rules") or [])
+    # 自动关机规则已下线：存量 auto_stop 不再展示/评估，避免与
+    # 流量看门狗双重动作；停机通知保留。
+    rules.extend(_stored_rule(rule) for rule in stored.get("rules") or []
+                 if rule.get("kind") != "auto_stop")
     return {
         "monitorEnabled": monitor_enabled,
         "autoOpenEnabled": auto_open,
         "rules": rules,
-        "autoStopWarning": AUTO_STOP_WARNING,
+        "trafficGuard": {
+            "enabled": bool(guard.get("enabled")),
+            "threshold_gb": guard.get("threshold_gb"),
+            "action": guard.get("action") or "notify",
+            "action_label": traffic_guard_action_label(
+                guard.get("action")),
+            "notify_enabled": bool(guard.get("notify_enabled", True)),
+            "instance_ids": normalize_traffic_guard_instance_ids(
+                guard.get("instance_ids")),
+            "last_triggered": guard.get("last_triggered"),
+        },
     }
 
 
@@ -150,6 +167,56 @@ def get_monitor_rules():
 def monitor_rules(username: str = Depends(get_current_user)):
     """返回监控规则（面板形状；含流量守护/停机保活投影与持久化规则）。"""
     return {"ok": True, **get_monitor_rules()}
+
+
+class TrafficGuardBody(BaseModel):
+    """流量看门狗设置：开关 / 阈值 / 阻断模式 / 通知 / 实例范围。
+
+    instance_ids 留空 = 全部实例。动作只有 notify/block/limit，
+    不关机、不删实例。
+    """
+
+    enabled: bool = False
+    threshold_gb: float = 200
+    action: str = "notify"
+    notify_enabled: bool = True
+    instance_ids: list = []
+
+
+@router.put("/api/monitor/traffic-guard")
+def update_traffic_guard(body: TrafficGuardBody,
+                         username: str = Depends(get_current_user)):
+    """保存流量看门狗设置（与机器人菜单 37 共用同一配置）。"""
+    if body.action not in ("notify", "block", "limit"):
+        return error_response("action 只能是 notify / block / limit",
+                              status_code=400)
+    try:
+        threshold = float(body.threshold_gb)
+    except (TypeError, ValueError):
+        return error_response("threshold_gb 必须是正数", status_code=400)
+    if threshold <= 0 or threshold != threshold or threshold in (
+            float("inf"), float("-inf")):
+        return error_response("threshold_gb 必须是正数", status_code=400)
+    guard = load_traffic_guard()
+    guard.update({
+        "enabled": bool(body.enabled),
+        "threshold_gb": int(threshold) if threshold.is_integer()
+        else threshold,
+        "action": body.action,
+        "notify_enabled": bool(body.notify_enabled),
+        "instance_ids": normalize_traffic_guard_instance_ids(
+            body.instance_ids),
+    })
+    saved = save_traffic_guard(guard)
+    return {"ok": True, "trafficGuard": {
+        "enabled": bool(saved.get("enabled")),
+        "threshold_gb": saved.get("threshold_gb"),
+        "action": saved.get("action"),
+        "action_label": traffic_guard_action_label(saved.get("action")),
+        "notify_enabled": bool(saved.get("notify_enabled", True)),
+        "instance_ids": saved.get("instance_ids") or [],
+        "last_triggered": saved.get("last_triggered"),
+    }}
 
 
 class RuleBody(BaseModel):
