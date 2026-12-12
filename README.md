@@ -2,13 +2,13 @@
 
 # M_Bot 甲骨文云开源管理面板
 
-[![version](https://img.shields.io/badge/version-v2.43.25-blue)](CHANGELOG.md) [![license](https://img.shields.io/github/license/jimu2000/M_Bot)](LICENSE) [![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors) [![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot) [![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
+[![version](https://img.shields.io/badge/version-v2.43.26-blue)](CHANGELOG.md) [![license](https://img.shields.io/github/license/jimu2000/M_Bot)](LICENSE) [![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors) [![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot) [![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
 
 [![Telegram Bug 上报交流群](https://img.shields.io/badge/Telegram-Bug%20%E4%B8%8A%E6%8A%A5%E4%BA%A4%E6%B5%81%E7%BE%A4-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+Ib1nbvfaC_wzN2Q5) [![部署教程](https://img.shields.io/badge/%F0%9F%93%96-%E9%83%A8%E7%BD%B2%E6%95%99%E7%A8%8B-orange?style=for-the-badge)](#一条命令安装)
 
 **Telegram 机器人 + Web 面板，一处管好你的 Oracle Cloud 免费服务器——抢机、换 IP、DNS、终端，全不用开控制台。**
 
-简体中文 | [English](md/en/README.md) · 当前版本 **v2.43.25** · [更新记录](CHANGELOG.md)
+简体中文 | [English](md/en/README.md) · 当前版本 **v2.43.26** · [更新记录](CHANGELOG.md)
 
 </div>
 

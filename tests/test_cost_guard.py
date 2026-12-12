@@ -356,6 +356,24 @@ class RunCheckTest(unittest.TestCase):
         self.assertEqual(result["triggered"], [])
         self.assertEqual(self.notices, [])
 
+    def test_nonfinite_cost_errors_without_action(self):
+        # 异常金额（布尔/NaN/Infinity）只记 error、不降配不停不删。
+        for bad in (True, float("nan"), float("inf")):
+            self.resized, self.stopped, self.terminated = [], [], []
+            result = run_cost_guard_check(
+                cfg=self.cfg(), now=NOW, force=True,
+                deps=self.deps(cost=bad),
+                notify=lambda t, b: self.notices.append((t, b)),
+                path=self.path)
+            self.assertEqual(result["triggered"], [])
+            self.assertTrue(result["errors"])
+            self.assertEqual(self.resized, [])
+            self.assertEqual(self.stopped, [])
+            self.assertEqual(self.terminated, [])
+            entry = result["config"]["check_log"][-1]
+            self.assertEqual(entry["result"], "error")
+            self.assertIsNone(entry["cost"])
+
     def test_trigger_deletes_only_paid_protected_not_deleted(self):
         # main 4c24g 受保护，extra 1c6g 已到降配下限且仍超额：
         # 默认顺序删除最新合格 extra，保护机本轮不降（删除已回额度）。
