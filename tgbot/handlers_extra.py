@@ -10292,7 +10292,7 @@ async def _handle_confirm_inner(action, idx, update, context,
         panel_cli = _get_panel_cli()
         try:
             status = await run_sync(
-                get_manager().start, _tftp_operator(update),
+                get_manager(cli_factory=_get_panel_cli).start, _tftp_operator(update),
                 minutes, source, pending.get("source_kind"),
                 node_ip, None, panel_cli)
         except Exception as exc:  # noqa: BLE001
@@ -12862,7 +12862,7 @@ def _tftp_resolve_source(pending, cli=None, compartment_id=None):
 async def handle_tftp(update, context):
     """菜单 51：TFTP 救砖节点——看状态、开（选时长与来源，二次确认）、
     关（二次确认）。直接调面板同一套 TFTP 管理模块。"""
-    status = await run_sync(get_manager().status_dict)
+    status = await run_sync(get_manager(cli_factory=_get_panel_cli).status_dict)
     lines = _tftp_status_lines(status)
     rows = []
     if status.get("enabled"):
@@ -12900,7 +12900,7 @@ async def tftp_callback(update, context):
         await handle_tftp(update, context)
         return
     if action == "off":
-        status = await run_sync(get_manager().status_dict)
+        status = await run_sync(get_manager(cli_factory=_get_panel_cli).status_dict)
         if not status.get("enabled"):
             await _reply(update, context, "TFTP 节点当前已关闭，无需操作。")
             return

@@ -359,6 +359,20 @@ class ReviewFixTest(unittest.TestCase):
                 self.assertTrue(
                     manager._close_firewall(MagicMock(), record))
 
+    def test_truncated_ssh_banner_not_success(self):
+        from oci.boot_shrink import BootShrinkError, wait_for_ssh_port
+
+        def fake(address, timeout=None):
+            sock = MagicMock()
+            sock.recv.side_effect = [b"SSH-", b""]
+            return sock
+
+        with patch("oci.boot_shrink.socket.create_connection", fake):
+            with self.assertRaises(BootShrinkError):
+                wait_for_ssh_port(FAKE_HOST, port=2222,
+                                  timeout_seconds=1,
+                                  interval_seconds=0.1)
+
 
 def _wrap(inner):
     try:
