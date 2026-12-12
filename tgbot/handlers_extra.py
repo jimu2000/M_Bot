@@ -12926,7 +12926,7 @@ async def tftp_callback(update, context):
             return
         if status.get("expired"):
             await _reply(update, context,
-                         "⏰ TFTP 节点已到期，等待自动关停。")
+                         bot_i18n.tr(update, context, "tftp.expired"))
             return
         lines = ["⚠️ 确认关闭 TFTP 救砖节点？\n",
                  f"节点 IP：{status.get('node_ip') or '?'}",

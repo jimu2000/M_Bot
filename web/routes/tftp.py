@@ -333,5 +333,4 @@ def tftp_stop(body: TftpStopBody,
         return error_response(f"关闭 TFTP 节点失败：{exc}",
                               status_code=502)
     logger.info("TFTP 节点已关闭：操作人 %s", username)
-    return {"ok": True, "already_off": not status.get("enabled"),
-            **stopped}
+    return {"ok": True, **stopped}

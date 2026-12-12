@@ -946,13 +946,14 @@ async def hostkey_callback(update, context):
         # 找不到记录。清掉后重新发送命令会重新探测、重新确认。
         if context.user_data.get("hk_pending") is pending:
             context.user_data.pop("hk_pending", None)
-        await _send("确认失败：待确认记录已过期或指纹不符，"
-                    "请重新发送命令，核对新指纹后再确认。")
+        from tgbot.i18n import tr as _tr
+        await _send(_tr(update, context, "hostkey.confirm_failed"))
         return
     if context.user_data.get("hk_pending") is pending:
         context.user_data.pop("hk_pending", None)
-    await _send(f"✅ 主机密钥已确认：{host}:{port}\n"
-                "可以重新发送命令了。")
+    from tgbot.i18n import tr as _tr
+    await _send(_tr(update, context, "hostkey.confirmed",
+                    host=host, port=port))
 
 
 async def _handle_command_text(update, context, text):

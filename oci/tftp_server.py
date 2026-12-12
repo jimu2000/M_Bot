@@ -260,7 +260,6 @@ class TFTPServer:
             return
         self._stop.clear()
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind(("0.0.0.0", self.port))
         sock.settimeout(0.5)
         self._sock = sock
@@ -1002,6 +1001,8 @@ class TFTPManager:
                     firewall_record = dict(firewall_record,
                                            already_existed=False)
                 ufw_applied, ufw_note = self._ufw_apply(allow=True)
+                if not ufw_applied and "失败" in (ufw_note or ""):
+                    raise ValueError(ufw_note)
                 ufw_added_now = ufw_applied
                 if pending_ufw_own:
                     ufw_applied = True
@@ -1107,7 +1108,9 @@ class TFTPManager:
                 self._stop_own_server_locked()
                 if state.get("firewall"):
                     self._ensure_watchdog_locked()
-                return self._status_locked(state)
+                result = self._status_locked(state)
+                result["already_off"] = True
+                return result
             state = self._do_stop_locked(state, operator=operator,
                                          reason=reason)
             return self._status_locked(state)
@@ -1354,6 +1357,16 @@ class TFTPManager:
             self._own_node_ip = node
         self._save_state(state)
 
+    def _load_state_checked(self):
+        try:
+            with open(self.state_path, encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else None
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError):
+            return None
+
     def tick(self):
         """一次自动关检查（守护线程每 check_interval 秒调一次；
         测试直接调它）：到期或关联轮次结束就自动停。
@@ -1371,8 +1384,10 @@ class TFTPManager:
                     self._cross_process_lock(blocking=False))
             except OSError:
                 try:
-                    st = self.load_state()
-                    if not st.get("enabled") or self._is_expired(st):
+                    st = self._load_state_checked()
+                    if st is not None and (
+                            not st.get("enabled")
+                            or self._is_expired(st)):
                         self._stop_own_server_locked()
                 except Exception:
                     pass
@@ -1568,7 +1583,11 @@ class TFTPManager:
             self._record(state, "restore", "system",
                          f"web 重启恢复服务：节点 {node}，来源 {source}，"
                          f"到期 {state.get('expires_at')}")
-            self._save_state(state)
+            try:
+                self._save_state(state)
+            except Exception:
+                self._stop_own_server_locked()
+                raise
             self._ensure_watchdog_locked()
             return self._status_locked(state)
 

@@ -69,6 +69,12 @@ STRINGS = {
         "zh": "✅ TFTP 救砖节点已关闭，防火墙规则需人工检查。",
         "en": "✅ TFTP rescue node stopped; please check the "
               "firewall rules manually."},
+    "hostkey.confirm_failed": {
+        "zh": "确认失败：待确认记录已过期或指纹不符，请重新发送命令，核对新指纹后再确认。",
+        "en": "Confirmation failed: the pending record expired or the fingerprint does not match. Resend the command and confirm the new fingerprint."},
+    "hostkey.confirmed": {
+        "zh": "✅ 主机密钥已确认：{host}:{port}\n可以重新发送命令了。",
+        "en": "✅ Host key confirmed: {host}:{port}\nYou can resend the command."},
     "memhog.no_endpoint": {
         "zh": "⚠️ 占用记录没有 SSH 端点信息，为避免误杀其他端点的同号进程，已停止自动清理，请人工处理。",
         "en": "⚠️ The hog record has no SSH endpoint; automatic cleanup was stopped to avoid killing a same-numbered process on another endpoint. Please handle it manually."},
