@@ -373,6 +373,9 @@ class RunCheckTest(unittest.TestCase):
             entry = result["config"]["check_log"][-1]
             self.assertEqual(entry["result"], "error")
             self.assertIsNone(entry["cost"])
+            # 判定不明只报警不动作：必须主动通知。
+            self.assertTrue(any("检查失败" in t
+                                for t, _b in self.notices))
 
     def test_trigger_deletes_only_paid_protected_not_deleted(self):
         # main 4c24g 受保护，extra 1c6g 已到降配下限且仍超额：

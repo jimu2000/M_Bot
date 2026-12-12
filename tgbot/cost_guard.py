@@ -1533,6 +1533,19 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
     cfg["last_checked_at"] = now.isoformat()
     triggered = []
     errors = []
+    def notify_error(profile, message):
+        # 判定不明只报警不动作：查消费失败必须主动通知，
+        # 通知本身失败不阻断其他账号检查。
+        title = "⚠️ 成本熔断检查失败"
+        body = f"{profile} 查消费失败：{message}\n本轮未执行任何止损动作。"
+        try:
+            if notify is not None:
+                notify(title, body)
+            else:
+                _default_notify(cfg, title, body)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("成本熔断失败告警通知失败：%s", exc)
+
     for profile in deps["profiles"]:
         threshold = cfg["thresholds"].get(
             profile, COST_GUARD_DEFAULT_THRESHOLD)
@@ -1545,6 +1558,7 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
             errors.append(f"{profile} 查消费失败：{exc}")
             _append_check_log(cfg, now, profile, None, threshold,
                               "error", error=exc)
+            notify_error(profile, exc)
             continue
         # 消费金额非有限数（NaN/Infinity/布尔）时比较结果不可信：
         # NaN 与阈值比较恒假会误入触发流程并把 NaN 写进记录。
@@ -1554,6 +1568,7 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
             errors.append(f"{profile} 查消费失败：金额异常 {cost!r}")
             _append_check_log(cfg, now, profile, None, threshold,
                               "error", error=f"金额异常 {cost!r}")
+            notify_error(profile, f"金额异常 {cost!r}")
             continue
         if cost <= threshold:
             _append_check_log(cfg, now, profile, cost, threshold,
