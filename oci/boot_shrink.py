@@ -1219,7 +1219,8 @@ def wait_for_ssh_port(host, port=None,
                     # 行以 SSH- 开头才算 SSH 服务（审查修复）。
                     buf = b""
                     banner = b""
-                    for _ in range(20):
+                    total_read = 0
+                    for _ in range(200):
                         while b"\n" not in buf and len(buf) <= 1024:
                             # 单次 recv 超时受总 deadline 约束，
                             # 慢速滴字节也不能拖过 timeout。
@@ -1231,6 +1232,9 @@ def wait_for_ssh_port(host, port=None,
                             sock.settimeout(min(5, remaining))
                             chunk = sock.recv(256)
                             if not chunk:
+                                break
+                            total_read += len(chunk)
+                            if total_read > 8192:
                                 break
                             buf += chunk
                         line, sep, buf = buf.partition(b"\n")

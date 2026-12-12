@@ -988,7 +988,9 @@ class TFTPManager:
                 firewall_record = dict(
                     firewall_record, ufw_applied=ufw_applied,
                     ufw_note=ufw_note,
-                    ufw_spec=getattr(self, "_ufw_spec", "any")
+                    ufw_spec="any" if pending_ufw_own and
+                    (pending_record.get("ufw_spec") or "any") == "any"
+                    else getattr(self, "_ufw_spec", "any")
                     if ufw_added_now else
                     (pending_record.get("ufw_spec") or "any")
                     if pending_ufw_own else getattr(
