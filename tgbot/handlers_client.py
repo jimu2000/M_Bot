@@ -904,12 +904,10 @@ async def hostkey_callback(update, context):
         if context.user_data.get("hk_confirming") == fingerprint:
             context.user_data.pop("hk_confirming", None)
     async def _send(text):
-        # 并发新待确认 B 已显示按钮时直发结果，不走 _reply 的
-        # 活动菜单清理，避免删掉 B 的确认按钮（审查修复）。
-        current = context.user_data.get("hk_pending")
+        # 确认结果一律直发，不走 _reply 的活动菜单清理：等待
+        # 发送期间并发登记的新确认按钮不能被删（审查修复）。
         chat = update.effective_chat
-        if current is not None and current is not pending \
-                and chat is not None:
+        if chat is not None:
             await context.bot.send_message(chat_id=chat.id, text=text)
         else:
             await _reply(update, context, text)
