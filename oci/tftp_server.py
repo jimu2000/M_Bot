@@ -1119,6 +1119,9 @@ class TFTPManager:
         server, self._server = self._server, None
         if server is not None:
             server.stop()
+        _own, self._own_node_ip = self._own_node_ip, None
+        if _own and os.environ.get("MBOT_TFTP_NODE") == _own:
+            os.environ.pop("MBOT_TFTP_NODE", None)
         state["enabled"] = False
         _fw = state.get("firewall") or {}
         if _fw and _fw.get("ufw_applied") is None:
@@ -1175,7 +1178,8 @@ class TFTPManager:
                 logger.warning("TFTP 关闭时 UFW 规则未删掉，保留"
                                "待清理记录，tick 将重试")
         node = state.get("node_ip")
-        if node and os.environ.get("MBOT_TFTP_NODE") == node:
+        if node and self._own_node_ip == node and \
+                os.environ.get("MBOT_TFTP_NODE") == node:
             os.environ.pop("MBOT_TFTP_NODE", None)
         if self._own_node_ip == node:
             self._own_node_ip = None

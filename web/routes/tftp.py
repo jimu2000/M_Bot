@@ -327,12 +327,11 @@ def tftp_stop(body: TftpStopBody,
                     "allowed_source": status.get("allowed_source"),
                     "firewall_actions": actions,
                 }}
-    if not status.get("enabled"):
-        return {"ok": True, "already_off": True, **status}
     try:
         stopped = manager.stop(operator=username, reason="manual")
     except Exception as exc:  # noqa: BLE001 - 其他错误统一转 502
         return error_response(f"关闭 TFTP 节点失败：{exc}",
                               status_code=502)
     logger.info("TFTP 节点已关闭：操作人 %s", username)
-    return {"ok": True, **stopped}
+    return {"ok": True, "already_off": not status.get("enabled"),
+            **stopped}
