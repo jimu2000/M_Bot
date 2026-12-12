@@ -36,6 +36,7 @@ check_sftp / check_firewall_system / check_firewall_oci 都接受注入
 不碰真实网络与真实 API。
 """
 
+import errno
 import hashlib
 import json
 import logging
@@ -45,7 +46,7 @@ import tempfile
 import urllib.request
 
 from oci.client import AuthError, OCIError
-from oci.dd_init import DD_SSH_PORT
+from oci.dd_init import DD_SSH_PORT, ssh_ports_to_try
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +61,7 @@ SFTP_REMOTE_DIR = "/root/sftp-rescue"
 # 未明确端口时防火墙检查 / 补规则用的默认 SSH 端口。
 FIREWALL_PORT = DD_SSH_PORT
 # 目标机 SSH 端口探测顺序（记录的端口由 resolve_target_ports 插到最前）。
-TARGET_SSH_PORTS = (DD_SSH_PORT, 22)
+TARGET_SSH_PORTS = ssh_ports_to_try()
 
 GITHUB_RELEASE_TAG = "netboot-efi-v1"
 GITHUB_RELEASE_URL = (
@@ -111,15 +112,12 @@ def resolve_target_ports(instance_id):
     默认端口与 22（与面板一键直连同款顺序）。
 
     实例凭据模块不可用 / 没记端口时返回默认顺序。"""
-    ports = list(TARGET_SSH_PORTS)
     try:
         from tgbot.instance_credentials import get_ssh_port
         recorded = get_ssh_port(instance_id)
     except Exception:  # noqa: BLE001 - 拿不到记录端口就走默认顺序
         recorded = None
-    if recorded is not None and recorded not in ports:
-        ports.insert(0, recorded)
-    return ports
+    return list(ssh_ports_to_try(recorded))
 
 
 def resolve_target_host(cli, instance_id, compartment_id=None,
@@ -133,17 +131,65 @@ def resolve_target_host(cli, instance_id, compartment_id=None,
         return None
 
 
+# TCP 层失败的 errno：只有这类失败才说明“这个端口没在听 SSH”，
+# 换下一个端口才有意义（P1）。认证失败 / 主机密钥不符 / 协议
+# 错误说明端口上就是 SSH 服务、问题不在端口，换端口只会掩盖
+# 真问题（甚至连到别的服务），必须立即停并报原错误。
+_TCP_FAILURE_ERRNOS = frozenset({
+    errno.ECONNREFUSED, errno.ETIMEDOUT, errno.EHOSTUNREACH,
+    errno.ENETUNREACH, errno.EHOSTDOWN, errno.ENETDOWN,
+    errno.ECONNRESET, errno.ECONNABORTED,
+})
+
+
+def _is_tcp_connect_failure(exc):
+    """异常链里是否是 TCP 层连接失败（拒绝/超时/不可达/重置）。
+
+    _ParamikoConnection 把 paramiko 异常包成 ValueError 并保留
+    __cause__，注入的工厂也可能直接抛 OSError；沿 __cause__ /
+    __context__ 链找。paramiko NoValidConnectionsError 的
+    errors 字典里全是 TCP 失败时也算。DNS 解析失败（gaierror）
+    与端口无关，不算。
+    """
+    seen = set()
+    current = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, (ConnectionRefusedError, TimeoutError,
+                                ConnectionResetError,
+                                ConnectionAbortedError)):
+            return True
+        if isinstance(current, OSError) \
+                and current.errno in _TCP_FAILURE_ERRNOS:
+            return True
+        errors = getattr(current, "errors", None)
+        if isinstance(errors, dict) and errors and all(
+                _is_tcp_connect_failure(err)
+                for err in errors.values()):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
 def _connect_target(factory, host, ports, user, key_file):
     """按端口顺序试连目标机，返回 (connection, 连上的端口)。
 
-    每个端口都失败时抛 ValueError（带最后一次错误与试过的端口）。"""
+    仅 TCP 层失败（拒绝/超时/不可达）换下一个端口；认证失败、
+    主机密钥不符等非 TCP 失败立即抛 ValueError，不换端口
+    （P1）。全部端口 TCP 失败时抛 ValueError（带最后一次错误
+    与试过的端口）。"""
     last_error = None
     for port in ports:
         try:
             return factory(host, port, user, key_file), port
-        except Exception as exc:  # noqa: BLE001 - 换下一个端口再试
+        except Exception as exc:  # noqa: BLE001 - 按失败类型决定换不换端口
+            if not _is_tcp_connect_failure(exc):
+                raise ValueError(
+                    f"SSH 连接目标机 {host}:{port} 失败（非 TCP 层"
+                    f"失败，不换端口重试）：{exc}") from exc
             last_error = exc
-            logger.warning("SSH 连接 %s:%s 失败：%s", host, port, exc)
+            logger.warning("SSH 连接 %s:%s TCP 失败：%s，"
+                           "尝试下一个端口", host, port, exc)
     raise ValueError(
         f"SSH 连不上目标机 {host}（试过端口 {ports}）：{last_error}")
 

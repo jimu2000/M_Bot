@@ -64,7 +64,7 @@ from fastapi import WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from oci.dd_init import DD_SSH_PORT
+from oci.dd_init import DD_SSH_PORT, ssh_ports_to_try
 from web.security import is_blocked_private_host
 from web.security import sanitize_error_text
 
@@ -79,7 +79,7 @@ IDLE_TIMEOUT_MINUTES = 30  # Session idle timeout (minutes); idle sessions are c
 SESSION_GRACE_MINUTES = 5  # How long a session is kept after its WebSocket disconnects (minutes), for reconnects. WebSocket 断开后会话保留时长（分钟），供重连。
 CLEANUP_INTERVAL_SECONDS = 60  # Idle-cleanup background thread check interval (seconds). 空闲清理后台线程的检查间隔（秒）。
 WS_OUTPUT_POLL_SECONDS = 0.02  # Output pump polling interval for the channel (seconds). 输出泵轮询 channel 的间隔（秒）。
-INSTANCE_SSH_PORTS = (DD_SSH_PORT, 22)  # Instance one-click login tries these ports in order: DD_SSH_PORT (DD / hardening script) first, then 22 (OCI default). 实例一键登录按顺序试这些端口：先默认端口（DD / 加固脚本改的端口），再 22（OCI 默认）；实例记录里存了端口时先试记的端口（见 api_ssh_connect_instance）。
+INSTANCE_SSH_PORTS = ssh_ports_to_try()  # Instance one-click login tries these ports in order: DD_SSH_PORT (DD / hardening script) first, then 22 (OCI default). 实例一键登录按顺序试这些端口：先默认端口（DD / 加固脚本改的端口），再 22（OCI 默认）；实例记录里存了端口时先试记的端口（见 api_ssh_connect_instance）。
 
 # 兜底默认值与 web/config.py 的 DATA_DIR 默认一致（L-5，v2.29.2）：
 # MBOT_WEB_DATA_DIR 环境变量优先，否则
@@ -821,9 +821,35 @@ def confirm_host_key(host, port, fingerprint, force=False):
     record = _take_pending_host_key(host, port, fingerprint)
     if record is None:
         return False
-    _write_known_host(host, port, record["key"], replace=force)
+    # 透传写盘结果（P1）：known_hosts 里已有同主机条目且没 force
+    # 时 _write_known_host 返回 False（没写），confirm 绝不能报
+    # 成功——否则用户以为新密钥已入库，重连还是被旧密钥挡住。
+    # 写盘抛错时把待确认记录记回去，用户修好后可直接再确认，
+    # 不必重新连接一次刷 pending。
+    try:
+        written = _write_known_host(host, port, record["key"],
+                                    replace=force)
+    except Exception:
+        _record_pending_host_key(host, port, record["key"])
+        raise
+    if not written:
+        logger.warning("主机密钥确认未写入（%s:%s 已有条目且未 "
+                       "force 替换）：%s", host, port,
+                       record["fingerprint"])
+        return False
     logger.info("主机密钥已确认入库：%s:%s（%s）", host, port,
                 record["fingerprint"])
+    # 用户已确认新密钥：登记的预期指纹若与它不一致就是过期的
+    # （重装后新密钥），清掉它，之后以 known_hosts 为准；不清
+    # 的话 known_hosts 条目一旦被清，下次连接又会不一致卡死。
+    try:
+        expected = get_expected_host_key(host, port)
+        if expected is not None and not _fingerprints_match(
+                expected.get("fingerprint"), record["fingerprint"]):
+            clear_expected_host_key(host, port)
+    except Exception as exc:  # noqa: BLE001 - 清理失败不推翻已入库
+        logger.warning("清理过期预期主机密钥失败（%s:%s）：%s",
+                       host, port, exc)
     return True
 
 
@@ -893,7 +919,9 @@ class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):
         fingerprint, _md5 = host_key_fingerprint(key)
         # 首次连接自动比对（v2.43.11）：有预期指纹且一致，直接写进
         # known_hosts、不弹框；预期指纹存在但不一致，直接阻断并按
-        # 变更处理（带具体原因），不记待确认、不自动信任。
+        # 变更处理（带具体原因），不自动信任，但必须记待确认
+        # （P1）：不记 pending，用户点确认时 confirm_host_key 查
+        # 不到记录、永远确认不了，只能卡死。
         expected = get_expected_host_key(self._host, self._port)
         if expected is not None:
             expected_fp = expected.get("fingerprint")
@@ -902,6 +930,7 @@ class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):
                 logger.info("主机密钥与预期指纹一致，已自动信任：%s:%s（%s）",
                             self._host, self._port, fingerprint)
                 return
+            _record_pending_host_key(self._host, self._port, key)
             raise HostKeyChangedError(
                 self._host, self._port, fingerprint, key.get_name(),
                 expected_fingerprint=expected_fp,
@@ -1743,9 +1772,7 @@ def api_ssh_connect_instance(body: ConnectInstanceRequest,
         recorded_port = get_ssh_port(body.instance_id)
     except Exception:
         recorded_port = None
-    ports = list(INSTANCE_SSH_PORTS)
-    if recorded_port is not None and recorded_port not in ports:
-        ports.insert(0, recorded_port)
+    ports = list(ssh_ports_to_try(recorded_port))
     for port in ports:
         try:
             session_id = manager.create_session(

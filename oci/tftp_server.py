@@ -21,6 +21,7 @@
 本模块不依赖 FastAPI / Telegram / paramiko；不引新依赖。
 """
 
+import errno
 import ipaddress
 import json
 import logging
@@ -431,6 +432,7 @@ class TFTPManager:
         self.check_interval = check_interval
         self.port = port
         self._server = None
+        self._own_node_ip = None  # 本进程起服务时写入 env 的节点 IP
         self._panel_cli = None  # 开时用的面板 OCI 客户端（关时收回规则用）
         self._watchdog_thread = None
         self._watchdog_stop = threading.Event()
@@ -504,6 +506,11 @@ class TFTPManager:
             if state.get("enabled") and expired:
                 state = self._do_stop_locked(
                     state, operator="auto", reason="到期自动关")
+            elif not state.get("enabled"):
+                # 别的进程已经关了（状态 disabled）：本进程还跑着的
+                # 服务必须停掉，否则状态显示关、UDP 69 还在供文件
+                # （跨进程假关闭）。只停自己的，不动防火墙/状态。
+                self._stop_own_server_locked()
             ready = {}
             for name in NETBOOT_FILES:
                 path = os.path.join(self.files_dir, name)
@@ -532,21 +539,39 @@ class TFTPManager:
             }
 
     def _is_expired(self, state):
-        """状态是否已到期（未开启 / 无到期时间时不算到期）。"""
+        """状态是否已到期。
+
+        未开启不算到期；已开启但无 expires_at / 解析不出时视为
+        已到期（P1）：开启必须带自动关时间，缺了说明状态损坏或
+        被人改过，绝不无限期暴露 UDP 69。
+        """
         if not state.get("enabled"):
             return False
         expires = _parse_iso(state.get("expires_at"))
         if expires is None:
-            return False
+            return True
         return datetime.now(timezone.utc) >= expires
+
+    def _stop_own_server_locked(self):
+        """只停本进程的 TFTP 服务并清本进程写入的 env（调用方持锁）。
+
+        跨进程关节点时用：状态文件已是 disabled，防火墙/UFW 已由
+        执行关闭的那个进程收回，这里绝不重复删规则、绝不回写
+        状态文件，只确保本进程不再供文件（假关闭修复）。
+        """
+        server, self._server = self._server, None
+        if server is not None:
+            server.stop()
+            logger.info("TFTP 状态已关闭，停掉本进程残留的服务")
+        node, self._own_node_ip = self._own_node_ip, None
+        if node and os.environ.get("MBOT_TFTP_NODE") == node:
+            os.environ.pop("MBOT_TFTP_NODE", None)
+        self._panel_cli = None
 
     # ================= UFW =================
 
-    def _ufw_status_active(self):
-        """UFW 是否启用（`ufw status` 含 "Status: active"）。
-
-        没有 ufw 命令 / 执行失败时返回 None（未知）。
-        """
+    def _ufw_status_text(self):
+        """`ufw status` 输出文本；没有 ufw / 执行失败返回 None。"""
         if _ufw_bin() is None:
             return None
         try:
@@ -555,7 +580,16 @@ class TFTPManager:
                 timeout=15)
         except (OSError, subprocess.SubprocessError):
             return None
-        output = (proc.stdout or "") + (proc.stderr or "")
+        return (proc.stdout or "") + (proc.stderr or "")
+
+    def _ufw_status_active(self):
+        """UFW 是否启用（`ufw status` 含 "Status: active"）。
+
+        没有 ufw 命令 / 执行失败时返回 None（未知）。
+        """
+        output = self._ufw_status_text()
+        if output is None:
+            return None
         if "Status: active" in output:
             return True
         if "Status: inactive" in output:
@@ -577,6 +611,13 @@ class TFTPManager:
             return False, ("UFW 未启用，只走 OCI 安全列表"
                            if active is False else
                            "UFW 状态未知，未改 UFW 规则")
+        if allow:
+            # 69/udp 原本就放行时不算本次加的：applied=False，关时
+            # 不删原有规则（与 OCI 规则 already_existed 同款，P1）。
+            status_text = self._ufw_status_text() or ""
+            if any("69/udp" in line and "ALLOW" in line.upper()
+                   for line in status_text.splitlines()):
+                return False, "UFW 69/udp 原本已放行，不重复添加"
         cmd = ([_ufw_bin(), "allow", "69/udp"] if allow else
                [_ufw_bin(), "delete", "allow", "69/udp"])
         try:
@@ -627,17 +668,28 @@ class TFTPManager:
             return {"target_type": TARGET_SECURITY_LIST,
                     "target_id": sl_id, "rule": rule,
                     "already_existed": True}
-        add_rule(cli, target_type=TARGET_SECURITY_LIST,
-                 target_id=sl_id, rule=rule)
-        logger.info("TFTP 防火墙规则已添加：UDP 69 <- %s（安全列表 …%s）",
+        added = add_rule(cli, target_type=TARGET_SECURITY_LIST,
+                         target_id=sl_id, rule=rule)
+        # add_rule 查重命中（并发下刚被别人加上）同样算已存在，
+        # 关闭时不能删掉不属于本次 TFTP 的规则。
+        already_existed = bool(added.get("already_exists"))
+        logger.info("TFTP 防火墙规则%s：UDP 69 <- %s（安全列表 …%s）",
+                    "已存在，不重复添加" if already_existed else "已添加",
                     source, sl_id[-8:])
         return {"target_type": TARGET_SECURITY_LIST,
                 "target_id": sl_id, "rule": rule,
-                "already_existed": False}
+                "already_existed": already_existed}
 
     def _close_firewall(self, cli, firewall_record):
-        """按记录删 UDP 69 规则。找不到就记日志、不报错。"""
+        """按记录删 UDP 69 规则。找不到就记日志、不报错。
+
+        already_existed=True 的规则是开启前就存在的（别人/别的
+        进程加的），绝不删（P1）：关节点只能收回自己加的那条。
+        """
         if not firewall_record:
+            return
+        if firewall_record.get("already_existed"):
+            logger.info("TFTP 防火墙规则开启前已存在，不删除原规则")
             return
         rule = firewall_record.get("rule")
         sl_id = firewall_record.get("target_id")
@@ -726,7 +778,11 @@ class TFTPManager:
                 server.start()
             except Exception:
                 if firewall_record is not None:
+                    # already_existed 的原规则 _close_firewall 不删；
+                    # UFW 只收回本次真加上的（ufw_applied）。
                     self._close_firewall(panel_cli, firewall_record)
+                    if firewall_record.get("ufw_applied"):
+                        self._ufw_apply(allow=False)
                 if server is not None:
                     server.stop()
                 raise
@@ -750,6 +806,7 @@ class TFTPManager:
                 "operator": operator or "",
             })
             os.environ["MBOT_TFTP_NODE"] = node
+            self._own_node_ip = node
             self._record(state, "start", operator,
                          f"节点 {node}，来源 {source}，"
                          f"{minutes} 分钟后自动关"
@@ -768,6 +825,9 @@ class TFTPManager:
         with self._lock:
             state = self.load_state()
             if not state.get("enabled"):
+                # 状态已关但本进程服务还跑着（别的进程关的）：停掉
+                # 自己的，不重复收防火墙（跨进程假关闭，P1）。
+                self._stop_own_server_locked()
                 return self._status_locked(state)
             state = self._do_stop_locked(state, operator=operator,
                                          reason=reason)
@@ -791,10 +851,17 @@ class TFTPManager:
                                "规则可能未收回）：%s", exc)
         self._close_firewall(panel_cli, state.get("firewall"))
         self._panel_cli = None
-        self._ufw_apply(allow=False)
+        # UFW 只收回本次真加上的；ufw_applied=False 说明 69/udp
+        # 原本就放行，删了就是删原规则（P1）。旧状态记录没这个
+        # 字段时按旧行为收回。
+        firewall_record = state.get("firewall") or {}
+        if firewall_record.get("ufw_applied") is not False:
+            self._ufw_apply(allow=False)
         node = state.get("node_ip")
         if node and os.environ.get("MBOT_TFTP_NODE") == node:
             os.environ.pop("MBOT_TFTP_NODE", None)
+        if self._own_node_ip == node:
+            self._own_node_ip = None
         detail = (f"节点 {node or '?'}，原因：{reason}")
         state.update({
             "enabled": False,
@@ -871,10 +938,17 @@ class TFTPManager:
 
     def tick(self):
         """一次自动关检查（守护线程每 check_interval 秒调一次；
-        测试直接调它）：到期或关联轮次结束就自动停。"""
+        测试直接调它）：到期或关联轮次结束就自动停。
+
+        状态 disabled 时停掉本进程自己的服务（P1 跨进程假关闭）：
+        节点可能是在本进程开的、被别的进程（bot/web）关的，
+        状态文件已关但本进程 UDP 69 还在供文件，必须收掉；只停
+        自己的服务，不重复删防火墙、不回写状态。
+        """
         with self._lock:
             state = self.load_state()
             if not state.get("enabled"):
+                self._stop_own_server_locked()
                 return
             if self._is_expired(state):
                 self._do_stop_locked(state, operator="auto",
@@ -922,6 +996,11 @@ class TFTPManager:
         with self._lock:
             state = self.load_state()
             if not state.get("enabled"):
+                # 关着也起守护线程：之后别的进程开节点、本进程
+                # tick 能在到期时收尾，跨进程关时也能停自己的
+                # 残留服务（P1）。
+                self._stop_own_server_locked()
+                self._ensure_watchdog_locked()
                 return self._status_locked(state)
             panel_cli = cli
             if panel_cli is None and self.cli_factory is not None:
@@ -971,6 +1050,21 @@ class TFTPManager:
                 server.start()
                 self._server = server
             except OSError as exc:
+                if exc.errno == errno.EADDRINUSE:
+                    # 端口已被占：大概率是另一个进程（bot）正跑着
+                    # 这个节点。绝不能因此把状态改关、删防火墙
+                    # （那是把别人开着的节点假关闭，P1）；保持
+                    # enabled，起守护线程盯到期/跨进程关闭。
+                    logger.warning(
+                        "TFTP 启动恢复绑定 UDP %d 失败（端口已被占，"
+                        "疑似另一进程正在服务，保持开启状态）：%s",
+                        self.port, exc)
+                    if node:
+                        os.environ["MBOT_TFTP_NODE"] = node
+                        self._own_node_ip = node
+                    self._panel_cli = panel_cli
+                    self._ensure_watchdog_locked()
+                    return self._status_locked(state)
                 logger.warning("TFTP 启动恢复绑定 UDP %d 失败（保持关闭，"
                                "防火墙规则可能仍在）：%s", self.port, exc)
                 state = self._do_stop_locked(
@@ -980,6 +1074,7 @@ class TFTPManager:
                 return self._status_locked(state)
             if node:
                 os.environ["MBOT_TFTP_NODE"] = node
+                self._own_node_ip = node
             self._panel_cli = panel_cli
             self._record(state, "restore", "system",
                          f"web 重启恢复服务：节点 {node}，来源 {source}，"
