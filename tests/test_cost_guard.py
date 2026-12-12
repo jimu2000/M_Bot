@@ -199,6 +199,17 @@ class ConfigGateTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             update_cost_guard({"check_interval_hours": 3},
                               self.path, PROFILES)
+        # NaN/Infinity/布尔阈值必须拒绝：NaN 比较恒假会让
+        # 熔断静默失效，True 会被 float() 变成 1.0。
+        for bad in ("nan", "inf", "-inf", float("nan"),
+                    float("inf"), True):
+            with self.assertRaises(ValueError):
+                update_cost_guard({"thresholds": {"DEFAULT": bad}},
+                                  self.path, PROFILES)
+        # 存量配置里已有 NaN 阈值时归一化回退默认值。
+        cfg = normalize_cost_guard(
+            {"thresholds": {"DEFAULT": "nan"}}, PROFILES)
+        self.assertEqual(cfg["thresholds"]["DEFAULT"], 1.0)
 
 
 class ClassifyTest(unittest.TestCase):
