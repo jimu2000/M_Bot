@@ -12812,6 +12812,8 @@ def _tftp_status_lines(status, lang="zh"):
         if status.get("stop_after_run_id"):
             lines.append(f"关联救砖轮次：{status['stop_after_run_id']}"
                          "（轮次结束自动关）")
+    if status.get("expired"):
+        lines.append(bot_i18n.t(lang, "tftp.expired"))
     if not status.get("enabled") and status.get("firewall"):
         lines.append(bot_i18n.t(lang, "tftp.stopped_pending"))
     elif status.get("firewall_cleanup") == "manual":
@@ -12880,7 +12882,7 @@ def _tftp_resolve_source(pending, cli=None, compartment_id=None):
 async def handle_tftp(update, context):
     """菜单 51：TFTP 救砖节点——看状态、开（选时长与来源，二次确认）、
     关（二次确认）。直接调面板同一套 TFTP 管理模块。"""
-    status = await run_sync(get_manager(cli_factory=_get_panel_cli).status_dict)
+    status = await run_sync(lambda: get_manager(cli_factory=_get_panel_cli).status_dict(readonly=True))
     lines = _tftp_status_lines(status, lang_of(update, context))
     rows = []
     if status.get("enabled"):
@@ -12918,7 +12920,7 @@ async def tftp_callback(update, context):
         await handle_tftp(update, context)
         return
     if action == "off":
-        status = await run_sync(get_manager(cli_factory=_get_panel_cli).status_dict)
+        status = await run_sync(lambda: get_manager(cli_factory=_get_panel_cli).status_dict(readonly=True))
         if not status.get("enabled"):
             await _reply(update, context, "TFTP 节点当前已关闭，无需操作。")
             return

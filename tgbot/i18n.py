@@ -72,6 +72,9 @@ STRINGS = {
     "memhog.no_endpoint": {
         "zh": "⚠️ 占用记录没有 SSH 端点信息，为避免误杀其他端点的同号进程，已停止自动清理，请人工处理。",
         "en": "⚠️ The hog record has no SSH endpoint; automatic cleanup was stopped to avoid killing a same-numbered process on another endpoint. Please handle it manually."},
+    "tftp.expired": {
+        "zh": "⏰ TFTP 节点已到期，等待自动关停。",
+        "en": "⏰ TFTP node expired, waiting for automatic shutdown."},
     "tftp.manual_check": {
         "zh": "⚠️ 旧防火墙规则需人工检查。",
         "en": "⚠️ Old firewall rules need a manual check."},

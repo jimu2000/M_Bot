@@ -2065,6 +2065,7 @@ class TestMemclearHandlers(ClientHandlersTestCase):
             await hc.memclear_callback(update, context)
         mock_clear.assert_called_once()
         args = mock_clear.call_args.args
+        self.assertEqual(args[0]["port"], 16789)
         self.assertEqual(args[1], 4242)
         self.assertEqual(args[2], False)
         self.assertEqual(hc.load_mem_hogs(self.tmp_hogs), {})

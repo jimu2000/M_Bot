@@ -893,6 +893,11 @@ def confirm_host_key(host, port, fingerprint, force=False):
         written = _write_known_host(host, port, record["key"],
                                     replace=force)
     except Exception:
+        if superseded:
+            try:
+                record_expected_host_key(host, port, superseded)
+            except Exception:
+                pass
         _record_pending_host_key(
             host, port, record["key"],
             superseded_expected=record.get("superseded_expected"),

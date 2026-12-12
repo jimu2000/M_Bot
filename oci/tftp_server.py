@@ -1019,7 +1019,7 @@ class TFTPManager:
                 if firewall_record is not None and pending_ufw_own:
                     firewall_record = dict(
                         firewall_record, ufw_applied=True,
-                        ufw_spec=pending_record.get("ufw_spec"))
+                        ufw_spec=pending_record.get("ufw_spec") or "any")
                 if firewall_record is not None:
                     # 回滚结果分别落盘（审查修复）：已成功清理的
                     # 归属清除，仍失败的保留待清理，避免旧记录
