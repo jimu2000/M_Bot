@@ -251,7 +251,8 @@ class TFTPServer:
     @property
     def running(self):
         """服务线程是否在跑。"""
-        return self._thread is not None and self._thread.is_alive()
+        thread = self._thread
+        return thread is not None and thread.is_alive()
 
     def start(self):
         """绑定 UDP 端口并起服务线程。已在跑时直接返回。"""
@@ -575,7 +576,7 @@ class TFTPManager:
                 "firewall_cleanup": state.get("firewall_cleanup"),
                 "operator": state.get("operator"),
                 "server_running": bool(
-                    self._server is not None and self._server.running),
+                    (_srv := self._server) is not None and _srv.running),
                 "server_port": self.port,
                 "files_ready": ready,
                 "files_dir": self.files_dir,
@@ -896,6 +897,8 @@ class TFTPManager:
             if state.get("enabled") and self._is_expired(state):
                 state = self._do_stop_locked(
                     state, operator="auto", reason="到期自动关")
+            if not state.get("enabled"):
+                self._stop_own_server_locked()
             minutes = auto_off_minutes
             if not isinstance(minutes, int) or isinstance(minutes, bool) \
                     or not MIN_AUTO_OFF_MINUTES <= minutes \
@@ -1489,7 +1492,15 @@ class TFTPManager:
                             ufw_applied=firewall_record.get("ufw_applied"),
                             ufw_note=firewall_record.get("ufw_note"))
                         state["firewall"] = firewall_record
-                        self._save_state(state)
+                        try:
+                            self._save_state(state)
+                        except Exception:
+                            self._close_firewall(panel_cli,
+                                                 firewall_record)
+                            logger.warning(
+                                "TFTP 恢复归属保存失败，已回滚新规则"
+                                "并停止恢复，请人工检查")
+                            return self._status_locked(state)
                 except Exception as exc:  # noqa: BLE001 - 补加失败只记日志
                     logger.warning("TFTP 启动恢复补加防火墙规则失败：%s",
                                    exc)

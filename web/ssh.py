@@ -907,6 +907,12 @@ def confirm_host_key(host, port, fingerprint, force=False):
             only_if_absent=True)
         raise
     if not written:
+        if superseded:
+            try:
+                record_expected_host_key(host, port, superseded,
+                                         only_if_absent=True)
+            except Exception:
+                pass
         logger.warning("主机密钥确认未写入（%s:%s 已有条目且未 "
                        "force 替换）：%s", host, port,
                        record["fingerprint"])
