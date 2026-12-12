@@ -628,7 +628,7 @@ def _fingerprints_match(a, b):
 
 
 def record_expected_host_key(host, port, fingerprint, source="manual",
-                             instance_id=None):
+                             instance_id=None, only_if_absent=False):
     """登记一条预期主机密钥（建机/开机时调用；覆盖同 host:port 的旧值）。"""
     if not host or not fingerprint:
         raise ValueError("host 与 fingerprint 必填")
@@ -648,6 +648,8 @@ def record_expected_host_key(host, port, fingerprint, source="manual",
                 records = {}
         except (OSError, ValueError):
             records = {}
+        if only_if_absent and f"{host}:{port}" in records:
+            return records[f"{host}:{port}"]
         records[f"{host}:{port}"] = record
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp_path = tempfile.mkstemp(dir=str(path.parent),
@@ -895,7 +897,8 @@ def confirm_host_key(host, port, fingerprint, force=False):
     except Exception:
         if superseded:
             try:
-                record_expected_host_key(host, port, superseded)
+                record_expected_host_key(host, port, superseded,
+                                         only_if_absent=True)
             except Exception:
                 pass
         _record_pending_host_key(

@@ -1348,8 +1348,21 @@ class TFTPManager:
         状态文件已关但本进程 UDP 69 还在供文件，必须收掉；只停
         自己的服务，不重复删防火墙、不回写状态。
         """
-        with self._lock, self._cross_process_lock(
-                blocking=False) as acquired:
+        import contextlib
+        stack = contextlib.ExitStack()
+        try:
+            acquired = stack.enter_context(
+                self._cross_process_lock(blocking=False))
+        except OSError:
+            try:
+                st = self.load_state()
+                if self._is_expired(st):
+                    with self._lock:
+                        self._stop_own_server_locked()
+            except Exception:
+                pass
+            return
+        with self._lock, stack:
             if not acquired:
                 # 锁被占也不能超期供文件：本进程服务到期先停监听
                 try:
