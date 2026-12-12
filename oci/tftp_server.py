@@ -922,6 +922,9 @@ class TFTPManager:
                 if firewall_record is None:
                     firewall_record = getattr(
                         exc, "_mbot_firewall_record", None)
+                    if firewall_record is not None and pending_ufw_own:
+                        firewall_record = dict(
+                            firewall_record, ufw_applied=True)
                 if firewall_record is not None:
                     # 回滚结果分别落盘（审查修复）：已成功清理的
                     # 归属清除，仍失败的保留待清理，避免旧记录
