@@ -66,7 +66,7 @@ router = APIRouter()
 SOURCE_KIND_INSTANCE = "instance"
 
 
-def _panel_cli(target_id=None):
+def _panel_cli(target_id=None, profile=None):
     """面板安全组对应的 OCIClient（按安全组 OCID 的区域找账号）。
 
     与 tgbot/handlers_extra.py 的 _get_panel_cli 同款逻辑：面板在
@@ -82,8 +82,11 @@ def _panel_cli(target_id=None):
         from oci.tftp_server import PANEL_SECURITY_LIST_MISSING_ERROR
         raise ValueError(PANEL_SECURITY_LIST_MISSING_ERROR)
     for name, cfg in config.PROFILES.items():
+        if profile and name != profile:
+            continue
         if cfg.get("region") == region:
             cli, _compartment = resolve_profile(name, region)
+            cli._mbot_profile = name
             return cli
     raise ValueError(
         f"面板安全组在区域 {region}，但面板未配置该区域的账号，"

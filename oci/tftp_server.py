@@ -32,6 +32,7 @@ import shutil
 import socket
 import subprocess
 import threading
+import uuid
 import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -443,6 +444,7 @@ class TFTPManager:
         self.port = port
         self._server = None
         self._own_node_ip = None  # 本进程起服务时写入 env 的节点 IP
+        self._own_session_id = None
         self._panel_cli = None  # 开时用的面板 OCI 客户端（关时收回规则用）
         self._watchdog_thread = None
         self._watchdog_stop = threading.Event()
@@ -639,9 +641,13 @@ class TFTPManager:
         """对外：UFW 是否启用（True / False / None 未知）。"""
         return self._ufw_status_active()
 
-    def _cli_for_target(self, target_id=None):
+    def _cli_for_target(self, target_id=None, profile=None):
         if self.cli_factory is None:
             return None
+        try:
+            return self.cli_factory(target_id, profile)
+        except TypeError:
+            pass
         try:
             return self.cli_factory(target_id)
         except TypeError:
@@ -769,9 +775,9 @@ class TFTPManager:
                            exc)
             return False
 
-    def _open_firewall(self, cli, source):
+    def _open_firewall(self, cli, source, target_id=None):
         """在面板安全组上加 UDP 69 规则。返回 firewall 记录 dict。"""
-        sl_id = panel_security_list_id()
+        sl_id = target_id or panel_security_list_id()
         if not sl_id:
             raise ValueError(PANEL_SECURITY_LIST_MISSING_ERROR)
         rule = self._tftp_rule(source)
@@ -780,6 +786,11 @@ class TFTPManager:
             return {"target_type": TARGET_SECURITY_LIST,
                     "target_id": sl_id, "rule": rule,
                     "already_existed": True}
+        if self._rule_exists(cli, sl_id, rule):
+            return {"target_type": TARGET_SECURITY_LIST,
+                    "target_id": sl_id, "rule": rule,
+                    "already_existed": True,
+                    "profile": getattr(cli, "_mbot_profile", None)}
         try:
             added = add_rule(cli, target_type=TARGET_SECURITY_LIST,
                              target_id=sl_id, rule=rule)
@@ -790,17 +801,20 @@ class TFTPManager:
             exc._mbot_firewall_record = {
                 "target_type": TARGET_SECURITY_LIST,
                 "target_id": sl_id, "rule": rule,
-                "already_existed": False}
+                "already_existed": False,
+                "profile": getattr(cli, "_mbot_profile", None)}
             raise
         # add_rule 查重命中（并发下刚被别人加上）同样算已存在，
         # 关闭时不能删掉不属于本次 TFTP 的规则。
-        already_existed = bool(added.get("already_exists"))
+        already_existed = bool(
+            isinstance(added, dict) and added.get("already_exists"))
         logger.info("TFTP 防火墙规则%s：UDP 69 <- %s（安全列表 …%s）",
                     "已存在，不重复添加" if already_existed else "已添加",
                     source, sl_id[-8:])
         return {"target_type": TARGET_SECURITY_LIST,
                 "target_id": sl_id, "rule": rule,
-                "already_existed": already_existed}
+                "already_existed": already_existed,
+                "profile": getattr(cli, "_mbot_profile", None)}
 
     def _close_firewall(self, cli, firewall_record):
         """按记录删 UDP 69 规则。找不到就记日志、不报错。
@@ -907,7 +921,8 @@ class TFTPManager:
                 if pending_record.get("target_id") != sl_id:
                     try:
                         pending_cli = self._cli_for_target(
-                            pending_record.get("target_id"))
+                            pending_record.get("target_id"),
+                            pending_record.get("profile"))
                     except Exception as exc:  # noqa: BLE001
                         logger.warning(
                             "TFTP 待清理目标 %s 客户端获取失败：%s",
@@ -1006,8 +1021,11 @@ class TFTPManager:
             # 防火墙规则要用它；跨进程关（机器人端关网页端开的节点）
             # 时走 cli_factory。
             self._panel_cli = panel_cli
+            session_id = uuid.uuid4().hex
+            self._own_session_id = session_id
             state.update({
                 "enabled": True,
+                "session_id": session_id,
                 "node_verified": True,
                 "node_ip": node,
                 "started_at": now.isoformat(),
@@ -1197,7 +1215,7 @@ class TFTPManager:
             if panel_cli is None and self.cli_factory is not None:
                 try:
                     panel_cli = self._cli_for_target(
-                        record.get("target_id"))
+                        record.get("target_id"), record.get("profile"))
                 except Exception as exc:  # noqa: BLE001 - 下轮再试
                     logger.warning("TFTP 待清理防火墙取 OCI 客户端失败"
                                    "（保留记录重试）：%s", exc)
@@ -1236,7 +1254,10 @@ class TFTPManager:
     def _retry_unverified_locked(self, state):
         """未验证节点有限重试：探占用者或端口释放后重新绑定。"""
         node = state.get("node_ip")
-        if self._probe_own_tftp():
+        probed = self._probe_own_tftp()
+        if self._is_expired(state):
+            return
+        if probed:
             state["node_verified"] = True
             if node:
                 os.environ["MBOT_TFTP_NODE"] = node
@@ -1280,6 +1301,10 @@ class TFTPManager:
                 self._do_stop_locked(state, operator="auto",
                                      reason="到期自动关")
                 return
+            if self._server is not None and self._server.running \
+                    and state.get("session_id") and \
+                    self._own_session_id != state.get("session_id"):
+                self._stop_own_server_locked()
             if state.get("node_verified") is False and not (
                     self._server is not None and self._server.running):
                 self._retry_unverified_locked(state)
@@ -1331,10 +1356,16 @@ class TFTPManager:
                 self._stop_own_server_locked()
                 self._ensure_watchdog_locked()
                 return self._status_locked(state)
+            if self._server is not None and self._server.running:
+                self._ensure_watchdog_locked()
+                return self._status_locked(state)
             panel_cli = cli
+            saved_fw = state.get("firewall") or {}
             if panel_cli is None and self.cli_factory is not None:
                 try:
-                    panel_cli = self.cli_factory()
+                    panel_cli = self._cli_for_target(
+                        saved_fw.get("target_id"),
+                        saved_fw.get("profile"))
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("TFTP 启动恢复取 OCI 客户端失败"
                                    "（防火墙不复核，服务仍恢复）：%s", exc)
@@ -1361,9 +1392,12 @@ class TFTPManager:
             if panel_cli is not None and source:
                 try:
                     rule = self._tftp_rule(source)
+                    saved_target = firewall_record.get("target_id") \
+                        or panel_security_list_id()
                     if not self._rule_exists(
-                            panel_cli, panel_security_list_id(), rule):
-                        record = self._open_firewall(panel_cli, source)
+                            panel_cli, saved_target, rule):
+                        record = self._open_firewall(
+                            panel_cli, source, target_id=saved_target)
                         firewall_record = dict(
                             record,
                             ufw_applied=firewall_record.get("ufw_applied"),
@@ -1416,6 +1450,7 @@ class TFTPManager:
                     cli=panel_cli)
                 return self._status_locked(state)
             state["node_verified"] = True
+            self._own_session_id = state.get("session_id")
             if node:
                 os.environ["MBOT_TFTP_NODE"] = node
                 self._own_node_ip = node

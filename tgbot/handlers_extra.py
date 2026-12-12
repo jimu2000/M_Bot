@@ -660,7 +660,7 @@ def _panel_security_list_region():
     return None
 
 
-def _get_panel_cli(target_id=None):
+def _get_panel_cli(target_id=None, profile=None):
     """面板安全组对应的 OCIClient（按安全组 OCID 的区域找账号）。
 
     面板在 .160（圣何塞 ACCOUNT2），安全组 OCID 的区域是
@@ -676,8 +676,12 @@ def _get_panel_cli(target_id=None):
     if not region:
         return None
     for name, cfg in bot_config.PROFILES.items():
+        if profile and name != profile:
+            continue
         if cfg.get("region") == region:
-            return bot_config.get_oci_client(profile=name, region=region)
+            cli = bot_config.get_oci_client(profile=name, region=region)
+            cli._mbot_profile = name
+            return cli
     return None
 # Panel server SSH address (for UFW allow): empty string = the panel runs on this machine (bot and panel on the same server, the current deploy setup), so run ufw directly; otherwise ssh to that host (SSH port is the default DD port, see DD_SSH_PORT; root key login, see client_ops). 面板服务器 SSH 地址（UFW 放行用）：空字符串 = 面板就在本机（机器人与面板跑在同一台服务器上，部署现状如此），直接执行 ufw；否则 ssh 到该主机执行（SSH 端口见 DD_SSH_PORT，root 密钥登录，见 client_ops）。
 PANEL_SSH_HOST = ""
