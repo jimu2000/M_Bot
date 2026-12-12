@@ -1221,7 +1221,7 @@ def wait_for_ssh_port(host, port=None,
                     banner = b""
                     total_read = 0
                     for _ in range(200):
-                        while b"\n" not in buf and len(buf) <= 1024:
+                        while b"\n" not in buf and len(buf) <= 8192:
                             # 单次 recv 超时受总 deadline 约束，
                             # 慢速滴字节也不能拖过 timeout。
                             remaining = min(

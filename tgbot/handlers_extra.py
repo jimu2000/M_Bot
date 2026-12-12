@@ -12799,7 +12799,7 @@ def _tftp_operator(update):
     return f"tg:{name}"
 
 
-def _tftp_status_lines(status):
+def _tftp_status_lines(status, lang="zh"):
     """TFTP 状态全文（面板与机器人端共用同一套逻辑：直接调
     oci/tftp_server.py 的 TFTPManager，不另写一套）。"""
     lines = ["📡 TFTP 救砖节点（本机，不常驻）：",
@@ -12812,10 +12812,11 @@ def _tftp_status_lines(status):
         if status.get("stop_after_run_id"):
             lines.append(f"关联救砖轮次：{status['stop_after_run_id']}"
                          "（轮次结束自动关）")
-    if status.get("firewall"):
-        lines.append("⚠️ 防火墙规则待清理（后台重试中）。")
-    elif status.get("firewall_cleanup") == "manual":
-        lines.append("⚠️ 防火墙规则需人工检查。")
+    if not status.get("enabled") and status.get("firewall"):
+        lines.append(bot_i18n.t(lang, "tftp.stopped_pending"))
+    elif not status.get("enabled") and \
+            status.get("firewall_cleanup") == "manual":
+        lines.append(bot_i18n.t(lang, "tftp.stopped_manual"))
     ready = status.get("files_ready") or {}
     missing = [name for name, ok in ready.items() if not ok]
     if missing:
@@ -12879,7 +12880,7 @@ async def handle_tftp(update, context):
     """菜单 51：TFTP 救砖节点——看状态、开（选时长与来源，二次确认）、
     关（二次确认）。直接调面板同一套 TFTP 管理模块。"""
     status = await run_sync(get_manager(cli_factory=_get_panel_cli).status_dict)
-    lines = _tftp_status_lines(status)
+    lines = _tftp_status_lines(status, lang_of(update, context))
     rows = []
     if status.get("enabled"):
         rows.append([InlineKeyboardButton(

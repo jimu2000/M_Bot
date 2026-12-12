@@ -675,7 +675,9 @@ class TFTPManager:
             # 全放行那条，不误删来源限定规则）。
             status_text = self._ufw_status_text()
             if status_text is None:
-                return False, "UFW 规则列表读取失败，未改 UFW 规则"
+                raise ValueError(
+                    "UFW 已启用但规则列表读取失败，无法确认放行，"
+                    "已中止开启，请重试")
             v6_present = False
             for line in status_text.splitlines():
                 f6 = line.split(" # ", 1)[0].split()
