@@ -1105,6 +1105,8 @@ class TFTPManager:
                 # 状态已关但本进程服务还跑着（别的进程关的）：停掉
                 # 自己的，不重复收防火墙（跨进程假关闭，P1）。
                 self._stop_own_server_locked()
+                if state.get("firewall"):
+                    self._ensure_watchdog_locked()
                 return self._status_locked(state)
             state = self._do_stop_locked(state, operator=operator,
                                          reason=reason)

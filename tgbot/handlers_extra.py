@@ -12816,7 +12816,7 @@ def _tftp_status_lines(status, lang="zh"):
         lines.append(bot_i18n.t(lang, "tftp.expired"))
     if not status.get("enabled") and status.get("firewall"):
         lines.append(bot_i18n.t(lang, "tftp.stopped_pending"))
-    elif status.get("firewall_cleanup") == "manual":
+    if status.get("firewall_cleanup") == "manual":
         lines.append(bot_i18n.t(
             lang, "tftp.manual_check" if status.get("enabled")
             else "tftp.stopped_manual"))
