@@ -387,15 +387,20 @@ class _ParamikoConnection:
         try:
             probe = _socket.create_connection((host, port),
                                               timeout=timeout)
-            probe.close()
         except OSError as exc:
             err = ValueError(
                 f"SSH 连接 {user}@{host}:{port} 失败：{exc}")
             err._mbot_stage = "connect"
             raise err from exc
         try:
-            client.connect(**kwargs)
+            # 复用探针连接，避免第二次拨号的建连失败被误判为
+            # 握手失败（审查修复）。
+            client.connect(sock=probe, **kwargs)
         except Exception as exc:  # noqa: BLE001 - 统一转中文报错
+            try:
+                probe.close()
+            except Exception:  # noqa: BLE001
+                pass
             err = ValueError(
                 f"SSH 连接 {user}@{host}:{port} 失败：{exc}")
             err._mbot_stage = "post_connect"

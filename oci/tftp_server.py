@@ -1069,42 +1069,43 @@ class TFTPManager:
             return None
 
     def _retry_pending_firewall_locked(self, state):
-        """补删关闭时因无 OCI 客户端遗留的防火墙规则（持锁调用）。
+        """补删关闭时遗留的防火墙规则（持锁调用）。
 
-        state 已 disabled 且 firewall 记录还在（_do_stop_locked
-        保留的待清理记录）时，能拿到 cli 就删规则并清记录落盘；
-        拿不到就保留记录下轮再试，绝不静默丢弃。
+        OCI 与 UFW 两项独立尝试、独立保存结果（审查修复）：
+        一项失败不阻断另一项；两项都完成才清记录落盘。
         """
         record = state.get("firewall")
         if not record:
             return
-        # UFW 待清理独立重试（不依赖 OCI 客户端）。
+        record = dict(record)
+        changed = False
         if record.get("ufw_applied"):
             if self._ufw_delete():
-                record = dict(record, ufw_applied=False)
-                state["firewall"] = record
-            else:
-                return
-        if record.get("already_existed") or not record.get("rule"):
-            if state.get("firewall") is not record:
-                state["firewall"] = None
-                self._save_state(state)
-            return
-        panel_cli = self._panel_cli
-        if panel_cli is None and self.cli_factory is not None:
-            try:
-                panel_cli = self.cli_factory()
-            except Exception as exc:  # noqa: BLE001 - 下轮再试
-                logger.warning("TFTP 待清理防火墙取 OCI 客户端失败"
-                               "（保留记录重试）：%s", exc)
-                return
-        if panel_cli is None:
-            return
-        if not self._close_firewall(panel_cli, record):
-            return  # 删除失败：保留记录下轮再试，不报假补删
-        state["firewall"] = None
-        self._save_state(state)
-        logger.info("TFTP 待清理防火墙规则已补删")
+                record["ufw_applied"] = False
+                changed = True
+        oci_pending = bool(record.get("rule")) and not \
+            record.get("already_existed")
+        if oci_pending:
+            panel_cli = self._panel_cli
+            if panel_cli is None and self.cli_factory is not None:
+                try:
+                    panel_cli = self.cli_factory()
+                except Exception as exc:  # noqa: BLE001 - 下轮再试
+                    logger.warning("TFTP 待清理防火墙取 OCI 客户端失败"
+                                   "（保留记录重试）：%s", exc)
+                    panel_cli = None
+            if panel_cli is not None and \
+                    self._close_firewall(panel_cli, record):
+                record["already_existed"] = True
+                oci_pending = False
+                changed = True
+        if not oci_pending and not record.get("ufw_applied"):
+            state["firewall"] = None
+            self._save_state(state)
+            logger.info("TFTP 待清理防火墙规则已补删")
+        elif changed:
+            state["firewall"] = record
+            self._save_state(state)
 
     def tick(self):
         """一次自动关检查（守护线程每 check_interval 秒调一次；
