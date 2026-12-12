@@ -540,14 +540,15 @@ class TFTPManager:
         （状态文件里的过期开启不会一直谎报开启中）。
         """
         import contextlib
-        with self._lock, (contextlib.nullcontext()
-                          if readonly else self._cross_process_lock()):
+        with (contextlib.nullcontext() if readonly else self._lock), \
+                (contextlib.nullcontext() if readonly
+                 else self._cross_process_lock()):
             state = self.load_state()
             expired = self._is_expired(state)
             if state.get("enabled") and expired and not readonly:
                 state = self._do_stop_locked(
                     state, operator="auto", reason="到期自动关")
-            elif not state.get("enabled"):
+            elif not state.get("enabled") and not readonly:
                 # 别的进程已经关了（状态 disabled）：本进程还跑着的
                 # 服务必须停掉，否则状态显示关、UDP 69 还在供文件
                 # （跨进程假关闭）。只停自己的，不动防火墙/状态。
@@ -1116,6 +1117,9 @@ class TFTPManager:
         if server is not None:
             server.stop()
         state["enabled"] = False
+        _fw = state.get("firewall") or {}
+        if _fw and _fw.get("ufw_applied") is None:
+            state["firewall_cleanup"] = "manual"
         self._save_state(state)
         panel_cli = cli if cli is not None else self._panel_cli
         if panel_cli is None and self.cli_factory is not None:
@@ -1485,6 +1489,7 @@ class TFTPManager:
                             ufw_applied=firewall_record.get("ufw_applied"),
                             ufw_note=firewall_record.get("ufw_note"))
                         state["firewall"] = firewall_record
+                        self._save_state(state)
                 except Exception as exc:  # noqa: BLE001 - 补加失败只记日志
                     logger.warning("TFTP 启动恢复补加防火墙规则失败：%s",
                                    exc)

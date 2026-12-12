@@ -1386,7 +1386,7 @@ class TestMemHogStorage(unittest.TestCase):
         with open(self.path, encoding="utf-8") as f:
             saved = json.load(f)
         self.assertEqual(set(saved[FAKE_INSTANCE_ID]),
-                         {"pid", "started", "host"})
+                         {"pid", "started", "host", "ssh_port"})
 
     def test_remove_existing_and_missing(self):
         hc.record_memhog(FAKE_INSTANCE_ID, 4242, FAKE_IP, self.path)
