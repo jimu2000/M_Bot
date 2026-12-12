@@ -60,7 +60,9 @@ except ImportError:  # pragma: no cover - 后端模块未就绪时的占位分�
 from oci.client import OCIClient, QuotaExceededError
 from oci.images import resolve_region_image_id
 from oci.dd_init import (DD_DISABLED_MESSAGE, DD_ENABLED, DD_SSH_PORT,
-                         is_protected_dd_target, normalize_ssh_port,
+                         dedupe_ssh_public_keys, is_protected_dd_target,
+                         normalize_ssh_port, protected_dd_configured,
+                         ssh_public_key_identity,
                          start_dd_trigger_and_init, validate_dd_password,
                          validate_ssh_public_key)
 from oci.grabber import GrabCancelledError, Grabber
@@ -77,7 +79,8 @@ from tgbot.instance_credentials import (delete_pending_credential,
                                        get_ssh_port,
                                        resolve_root_password,
                                        save_credential,
-                                       update_credential_ip)
+                                       update_credential_ip,
+                                       update_credential_ssh_port)
 from tgbot.os_version import delete_os_version
 from tgbot.watchdog_auto import schedule_auto_install as _schedule_watchdog_auto
 from tgbot.notify import (
@@ -437,6 +440,27 @@ TASKS = TaskRegistry()
 
 # ---------------- 抢机任务 ----------------
 
+def _guard_ssh_keys():
+    """guard 公钥列表（传给 oci.dd_init 做第二层身份扣除）。"""
+    try:
+        guard_pub = get_guard_public_key()
+    except Exception:  # noqa: BLE001 - 读不到就空列表
+        return []
+    return [guard_pub] if guard_pub else []
+
+
+def _guard_keys_from_payload(dd_keys, dd_user_keys):
+    """从 _dd_security_payload 的快照里取 guard 公钥（dd_keys 中
+    非用户身份的那部分）。
+
+    派发时绝不再读一次 guard 文件：组装与派发之间 guard 被轮换时，
+    二次读取会把新旧两代 guard 同时补进实例 root 授权且不撤销
+    旧的。同一快照只带一代。"""
+    user_ids = {ssh_public_key_identity(k) for k in (dd_user_keys or [])}
+    return [k for k in (dd_keys or [])
+            if ssh_public_key_identity(k) not in user_ids]
+
+
 def _dd_security_payload(user_init_script, ssh_keys_file,
                          install_security=True, ssh_public_keys=None):
     """DD 后安全加固的传文件清单 + 合并后的初始化脚本。
@@ -515,16 +539,33 @@ def _dd_security_payload(user_init_script, ssh_keys_file,
     except Exception:  # noqa: BLE001 - 读不到就跳过
         guard_pub = None
     if guard_pub:
-        keys.append(guard_pub)
+        try:
+            guard_pub = validate_ssh_public_key(guard_pub)
+            keys.append(guard_pub)
+        except ValueError:
+            logger.warning("guard 公钥格式无效，DD 后不补回该公钥")
+            guard_pub = None
     if ssh_keys_file:
+        # keys 文件逐行真解析校验：ecdsa-sha2-*/sk-* 公钥同样收录
+        # （旧版只认 ssh- 前缀，ecdsa/sk 被静默丢弃，DD 后用户
+        # 密钥登不上）；空行/注释跳过，非法行记 warning 不静默。
+        invalid = 0
         try:
             with open(ssh_keys_file, encoding="utf-8") as f:
                 for line in f:
                     line = line.strip()
-                    if line.startswith("ssh-"):
-                        user_keys.append(line)
+                    if not line or line.startswith("#"):
+                        continue
+                    try:
+                        user_keys.append(validate_ssh_public_key(line))
+                    except ValueError:
+                        invalid += 1
         except OSError:
-            pass
+            logger.warning("DD 公钥文件读不到：%s", ssh_keys_file)
+        if invalid:
+            logger.warning("DD 公钥文件 %s 有 %d 行不是合法 SSH 公钥，"
+                           "已跳过（不计入用户公钥）",
+                           ssh_keys_file, invalid)
     # 粘贴 / 生成的公钥内容（v2.39.0）：逐条严格校验后并入，与文件
     # 里的 keys、guard 公钥合并去重；无内容时这段不产生任何 key，
     # 原有文件流程一字不动。
@@ -532,11 +573,19 @@ def _dd_security_payload(user_init_script, ssh_keys_file,
         try:
             user_keys.append(validate_ssh_public_key(raw))
         except ValueError:
+            logger.warning("粘贴的 SSH 公钥格式无效，已跳过"
+                           "（不计入用户公钥）")
             continue
-    user_keys = [k for k in dict.fromkeys(k for k in user_keys
-                                          if k and k.strip())]
-    keys.extend(user_keys)
-    keys = [k for k in dict.fromkeys(k for k in keys if k and k.strip())]
+    # guard 公钥按 (类型, blob) 身份从 user_keys 扣除：用户把 guard
+    # 公钥改注释粘回来/写进 keys 文件时，整行比对认不出、会被当
+    # 用户自己的 key 计数并据此关密码登录（锁死）。去重同样按身份。
+    guard_identity = (ssh_public_key_identity(guard_pub)
+                      if guard_pub else None)
+    user_keys = dedupe_ssh_public_keys(user_keys)
+    if guard_identity is not None:
+        user_keys = [k for k in user_keys
+                     if ssh_public_key_identity(k) != guard_identity]
+    keys = dedupe_ssh_public_keys(keys + user_keys)
     # Combined init script: security hardening first, then the user's own
     # script (if any). 合并后的初始化脚本：先跑安全加固，再跑用户自己的脚本。
     # install_security=False 时不读 dd_security.sh，只拼用户自己的脚本。
@@ -742,6 +791,14 @@ def start_instance_dd(registry, cli, instance_id, *, name, public_ip=None,
             public_ip = get_public_ip(cli, instance_id)
         except Exception:  # noqa: BLE001 - 取不到 IP 即按无 IP 处理
             public_ip = None
+    if not protected_dd_configured():
+        # fail-closed：保护名单漏配时绝不放行一键 DD（可能把面板
+        # 本机/哨兵 DD 掉且无法自愈）。确无受保护实例时在服务端
+        # env 里显式填 MBOT_PROTECTED_DD_IPS=none。
+        raise ValueError(
+            "受保护实例名单未配置（MBOT_PROTECTED_DD_IPS），一键 DD "
+            "已拒绝执行；请在服务端配置受保护实例 IP，确无受保护"
+            "实例时填 none 后重试")
     if is_protected_dd_target(public_ip):
         raise ProtectedInstanceError(
             "该实例是受保护实例（面板本机 / 哨兵），绝不能 DD")
@@ -787,23 +844,40 @@ def start_instance_dd(registry, cli, instance_id, *, name, public_ip=None,
     def _log(message):
         registry.append_log(task_id, message)
 
+    _actual_port = {}
+
     def _on_event(event_type, message, _name=name, _ip=public_ip):
+        if event_type == "dd_ready_port":
+            # 已验证的实际连通端口：凭据/防火墙/通知都用它，
+            # 不用计划端口（回落端口连通时计划端口未验证）。
+            try:
+                _actual_port["port"] = int(message)
+            except (TypeError, ValueError):
+                pass
+            return
+        if event_type == "dd_cancelled":
+            # 取消只停面板侧监控；状态保持 cancelled，不被后续
+            # done/failed 事件覆盖，也不发失败通知。
+            registry.set_status(task_id, "cancelled")
+            _log(message)
+            return
         if event_type == "dd_done":
+            _port = _actual_port.get("port") or new_port
             delete_os_version(instance_id)
             sync_ssh_port_firewall_for_dd(
-                cli, instance_id, new_port, old_port=trigger_port,
+                cli, instance_id, _port, old_port=trigger_port,
                 log=_log)
             try:
                 save_credential(instance_id, dd_password, ip=_ip,
-                                instance_name=_name, ssh_port=new_port)
+                                instance_name=_name, ssh_port=_port)
             except Exception as exc:  # noqa: BLE001 - 存失败只记日志
                 _log(f"root 密码保存失败：{exc}")
             notify_dd_done(token, chat_id, _name, _ip,
-                           root_password=dd_password, ssh_port=new_port,
+                           root_password=dd_password, ssh_port=_port,
                            has_init_script=bool(dd_script), lang=lang)
             registry.set_result(task_id, {
                 "instance_id": instance_id, "name": _name,
-                "public_ip": _ip, "ssh_port": new_port})
+                "public_ip": _ip, "ssh_port": _port})
         elif event_type == "init_done":
             notify_dual(token, chat_id, "✅ 初始化完成", message)
             registry.set_status(task_id, "done")
@@ -823,8 +897,10 @@ def start_instance_dd(registry, cli, instance_id, *, name, public_ip=None,
     sync_ssh_port_firewall_for_dd(cli, instance_id, new_port, log=_log)
     start_dd_trigger_and_init(
         public_ip, dd_password, dd_script, instance_name=name,
-        port=new_port, on_event=_on_event, ssh_keys=dd_keys,
-        user_ssh_keys=dd_user_keys, files=dd_files,
+        port=new_port, on_event=_on_event,
+        stop_event=registry.stop_event(task_id),
+        ssh_keys=dd_keys, user_ssh_keys=dd_user_keys,
+        guard_ssh_keys=_guard_keys_from_payload(dd_keys, dd_user_keys), files=dd_files,
         enable_ipv6=False, expected_ipv6=None,
         disable_password_login=False, region=region_code,
         trigger_ssh_port=trigger_port)
@@ -962,8 +1038,26 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                     [params.get("ssh_public_key")]
                     if params.get("ssh_public_key") else []))
 
+            _actual_port = {}
+
             def _on_event(event_type, message, _name=name, _ip=public_ip):
+                if event_type == "dd_ready_port":
+                    try:
+                        _actual_port["port"] = int(message)
+                    except (TypeError, ValueError):
+                        pass
+                    return
                 if event_type == "dd_done":
+                    _port = (_actual_port.get("port")
+                             or _effective_ssh_port(params))
+                    # 实际端口写回凭据：回落连通时计划端口未验证，
+                    # 详情/卡片/机器人读的记录必须与通知一致。
+                    try:
+                        update_credential_ssh_port(
+                            result.instance_id, _port, ip=_ip,
+                            instance_name=_name)
+                    except Exception:  # noqa: BLE001 - 写回失败不阻断
+                        pass
                     # DD 换了系统：清掉缓存的系统版本，下次打开详情时重新检测。
                     # DD changed the OS: drop the cached OS version so the next detail open re-detects it.
                     delete_os_version(result.instance_id)
@@ -971,8 +1065,7 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                     # 只留当前端口（新实例 DD 前是 22；重装则用凭据库里
                     # 之前记的端口）。
                     sync_ssh_port_firewall_for_dd(
-                        cli, result.instance_id,
-                        _effective_ssh_port(params),
+                        cli, result.instance_id, _port,
                         old_port=(previous_ssh_port or 22),
                         log=lambda m: registry.append_log(task_id, m))
                     # v2.40.0：DD 完成通知与开机成功通知同一口径，含
@@ -983,7 +1076,7 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                     # 的判断一致）。
                     notify_dd_done(token, chat_id, _name, _ip,
                                    root_password=_dd_password,
-                                   ssh_port=_effective_ssh_port(params),
+                                   ssh_port=_port,
                                    has_init_script=bool(dd_script),
                                    lang=notify.get("lang") or "zh")
                 elif event_type == "init_done":
@@ -1041,8 +1134,10 @@ def _notify_grab_success(registry, task_id, cli, params, result, notify):
                                       dd_script, instance_name=name,
                                       port=_effective_ssh_port(params),
                                       on_event=_on_event,
+                                      stop_event=registry.stop_event(task_id),
                                       ssh_keys=dd_keys,
                                       user_ssh_keys=dd_user_keys,
+                                      guard_ssh_keys=_guard_keys_from_payload(dd_keys, dd_user_keys),
                                       files=dd_files,
                                       enable_ipv6=bool(params.get("assign_ipv6")),
                                       expected_ipv6=_expected_ipv6,

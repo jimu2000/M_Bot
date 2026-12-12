@@ -1781,7 +1781,7 @@ class TestCreateDefaultsApi(WebApiTestCase):
         self._login()
         self._key_file = os.path.join(self._tmp.name, "keys.pub")
         with open(self._key_file, "w", encoding="utf-8") as handle:
-            handle.write("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHRlc3QtdGVzdA== test-key\n")
+            handle.write("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test-key\n")
         # 区域配置与自动识别一律隔离到本测试的临时目录：不要用
         # /nonexistent/plans.json——那是共享绝对路径，别的测试跑
         # 活发现（get_discovered_region_plan 成功）时会把真实配置

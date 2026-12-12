@@ -162,13 +162,21 @@ def combined_boot_keys(user_keys_file, include_guard=True,
         user_text = ((user_text.rstrip("\n") + "\n")
                      if user_text.strip() else "")
         user_text += user_keys_text.strip() + "\n"
-    if not user_keys_text and (not guard_pubkey
-                              or guard_pubkey in user_text):
+    # guard 是否已在用户 keys 里按 (类型, blob) 身份判（改注释的
+    # 同一把 guard 公钥也算已包含，不重复拼）。
+    from oci.dd_init import ssh_public_key_identity
+    guard_identity = (ssh_public_key_identity(guard_pubkey)
+                      if guard_pubkey else None)
+    guard_present = bool(guard_pubkey) and (
+        guard_pubkey in user_text or (guard_identity is not None and any(
+            ssh_public_key_identity(line) == guard_identity
+            for line in user_text.splitlines() if line.strip())))
+    if not user_keys_text and (not guard_pubkey or guard_present):
         yield BootKeys(path=user_keys_file,
                        guard_included=bool(guard_pubkey))
         return
     combined = (user_text.rstrip("\n") + "\n" if user_text.strip() else "")
-    if guard_pubkey and guard_pubkey not in user_text:
+    if guard_pubkey and not guard_present:
         combined += guard_pubkey + "\n"
     fd, temp_path = tempfile.mkstemp(prefix="mbot-boot-keys-",
                                      suffix=".pub")

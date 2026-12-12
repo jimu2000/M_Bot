@@ -83,20 +83,60 @@ DD_DISABLED_MESSAGE = "DD 已暂停维护，请勿使用"
 # 不覆盖）；部署时必须配好，否则保护为空、DD 不拒绝任何实例。
 # 公网 IP 是面板能直接读到的稳定标识；OCID 未进仓库（已脱敏），
 # 如需再加 OCID 钉死可后续补。
+# 显式声明“没有受保护实例”的哨兵值：MBOT_PROTECTED_DD_IPS=none。
+# 未配置（空）与显式 none 必须区分——前者是部署漏配，一键 DD 应
+# fail-closed 拒绝（见 web/tasks.start_instance_dd），绝不能把漏配
+# 当成“无保护对象”放行，把面板本机 DD 掉。
+PROTECTED_DD_NONE_SENTINEL = "none"
+
+
+def _parse_protected_dd_env(raw):
+    """解析 MBOT_PROTECTED_DD_IPS，返回 (ips frozenset, configured bool)。"""
+    parts = [part.strip() for part in (raw or "").split(",")
+             if part.strip()]
+    if not parts:
+        return frozenset(), False
+    if [part.lower() for part in parts] == [PROTECTED_DD_NONE_SENTINEL]:
+        return frozenset(), True
+    return frozenset(parts), True
+
+
 def _load_protected_dd_public_ips():
-    raw = os.environ.get("MBOT_PROTECTED_DD_IPS", "")
-    return frozenset(ip.strip() for ip in raw.split(",") if ip.strip())
+    return _parse_protected_dd_env(
+        os.environ.get("MBOT_PROTECTED_DD_IPS", ""))[0]
 
 
 PROTECTED_DD_PUBLIC_IPS = _load_protected_dd_public_ips()
-if not PROTECTED_DD_PUBLIC_IPS:
-    logger.warning("MBOT_PROTECTED_DD_IPS 未配置：一键 DD 的受保护实例"
-                   "保护未启用，部署前必须在 .rbot-clone.env 里配好")
+if not _parse_protected_dd_env(
+        os.environ.get("MBOT_PROTECTED_DD_IPS", ""))[1]:
+    logger.warning("MBOT_PROTECTED_DD_IPS 未配置：一键 DD 将 fail-closed "
+                   "拒绝执行；请在 .rbot-clone.env 里填受保护实例 IP，"
+                   "确无受保护实例时填 none")
+
+
+def _protected_dd_ips():
+    """当前受保护 IP 集合：导入时集合 ∪ 环境变量现读（改 env 重启外
+    也能被测试/热更新看到；只增不减，漏配不会悄悄解除保护）。"""
+    env_ips, _configured = _parse_protected_dd_env(
+        os.environ.get("MBOT_PROTECTED_DD_IPS", ""))
+    return PROTECTED_DD_PUBLIC_IPS | env_ips
+
+
+def protected_dd_configured():
+    """受保护名单是否已显式配置（填了 IP 或显式 none）。
+
+    导入时集合非空（测试 patch / 旧部署）也算已配置。未配置时
+    一键 DD 必须拒绝（fail-closed），新建实例的 DD 不走此检查。
+    """
+    if PROTECTED_DD_PUBLIC_IPS:
+        return True
+    return _parse_protected_dd_env(
+        os.environ.get("MBOT_PROTECTED_DD_IPS", ""))[1]
 
 
 def is_protected_dd_target(public_ip):
     """该公网 IP 是否属于一键 DD 的受保护实例（面板本机 / 哨兵）。"""
-    return (public_ip or "").strip() in PROTECTED_DD_PUBLIC_IPS
+    return (public_ip or "").strip() in _protected_dd_ips()
 
 
 def ensure_dd_enabled():
@@ -140,16 +180,34 @@ def normalize_ssh_port(port):
     return validate_ssh_port(port)
 
 
-def _ssh_ports_to_try(port):
-    """连机/等待时要试的端口顺序：首选给定端口，再回落 22。
+def ssh_ports_to_try(recorded_port=None):
+    """连机端口试探顺序（全项目唯一口径，P1）：记录端口 →
+    DD_SSH_PORT（公开默认）→ 22，去重保序。
 
-    给定端口本身就是 22 时只试 22，不重复。调用方不知道端口时
-    传 DD_SSH_PORT，得到默认顺序（默认端口 → 22）。
+    recorded_port 是实例记录里存的端口（凭据库 ssh_port / 主机
+    记录 port）；没记录（None/空）或记录值非法时跳过它，得到
+    默认顺序（DD_SSH_PORT → 22）。记录端口就是 22 时 22 排
+    第一（记录优先），不再被默认顺序挤到最后。
     """
-    port = validate_ssh_port(port)
-    if port == 22:
-        return (22,)
-    return (port, 22)
+    ports = []
+    if recorded_port is not None and str(recorded_port).strip() != "":
+        try:
+            ports.append(validate_ssh_port(recorded_port))
+        except ValueError:
+            pass  # 记录损坏不阻断连机，走默认顺序
+    for candidate in (DD_SSH_PORT, 22):
+        if candidate not in ports:
+            ports.append(candidate)
+    return tuple(ports)
+
+
+def _ssh_ports_to_try(port):
+    """DD 等待时要试的端口顺序：目标端口 → DD_SSH_PORT → 22。
+
+    与 ssh_ports_to_try 同一口径：目标端口是 DD 时选定的端口
+    （相当于记录端口），之后仍回落公开默认端口与 22。
+    """
+    return ssh_ports_to_try(validate_ssh_port(port))
 
 
 class HostKeyChangedError(ValueError):
@@ -268,6 +326,7 @@ _SSH_KEY_TYPES = (
     "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
     "sk-ssh-ed25519@openssh.com", "sk-ecdsa-sha2-nistp256@openssh.com",
 )
+SSH_PUBLIC_KEY_TYPES = _SSH_KEY_TYPES
 _SSH_KEY_RE = re.compile(
     r"^(ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp256|ecdsa-sha2-nistp384"
     r"|ecdsa-sha2-nistp521|sk-ssh-ed25519@openssh\.com"
@@ -275,15 +334,120 @@ _SSH_KEY_RE = re.compile(
     r"[ \t]+([A-Za-z0-9+/]{16,}={0,2})"
     r"(?:[ \t]+([^\x00-\x1f\x7f]+))?$")
 
+# ECDSA 曲线参数 (p, a, b, 坐标字节数)：校验未压缩点真在曲线上，
+# 而不只是长度对。NIST P-256/384/521（FIPS 186-4）。
+_ECDSA_CURVES = {
+    "nistp256": (
+        int("ffffffff00000001000000000000000000000000ffffffffffffffffffffffff", 16),
+        int("ffffffff00000001000000000000000000000000fffffffffffffffffffffffc", 16),
+        int("5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b", 16),
+        32),
+    "nistp384": (
+        int("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff", 16),
+        int("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000fffffffc", 16),
+        int("b3312fa7e23ee7e4988e056be3f82d19181d9c6efe8141120314088f5013875ac656398d8a2ed19d2a85c8edd3ec2aef", 16),
+        48),
+    "nistp521": (
+        (1 << 521) - 1,
+        (1 << 521) - 4,
+        int("0051953eb9618e1c9a1f929a21a0b68540eea2da725b99b315f3b8b489918ef109e156193951ec7e937b1652c0bd3bb1bf073573df883d2c34f1ef451fd46b503f00", 16),
+        66),
+}
+
+
+def _ssh_wire_fields(decoded):
+    """把 SSH wire format（uint32 长度 + 内容）逐字段切开。
+
+    任一字段越界、长度为负数式大值或尾部残留字节都抛 ValueError；
+    返回字段 bytes 列表，调用方按算法核对字段数与各字段长度。
+    """
+    fields = []
+    offset = 0
+    while offset < len(decoded):
+        if offset + 4 > len(decoded):
+            raise ValueError("SSH 公钥 wire format 截断（字段长度不完整）")
+        size = int.from_bytes(decoded[offset:offset + 4], "big")
+        offset += 4
+        if size > len(decoded) - offset:
+            raise ValueError("SSH 公钥 wire format 字段长度越界")
+        fields.append(decoded[offset:offset + size])
+        offset += size
+    return fields
+
+
+def _check_ecdsa_point(curve, point):
+    """校验 ECDSA 未压缩点：长度、0x04 前缀、坐标范围与曲线方程。"""
+    prime, coef_a, coef_b, coord_len = _ECDSA_CURVES[curve]
+    if len(point) != 1 + 2 * coord_len or point[:1] != b"\x04":
+        raise ValueError("SSH 公钥 ECDSA 点格式无效（须为未压缩点）")
+    x = int.from_bytes(point[1:1 + coord_len], "big")
+    y = int.from_bytes(point[1 + coord_len:], "big")
+    if not (0 <= x < prime and 0 <= y < prime):
+        raise ValueError("SSH 公钥 ECDSA 坐标越界")
+    if (y * y - (x * x * x + coef_a * x + coef_b)) % prime != 0:
+        raise ValueError("SSH 公钥 ECDSA 点不在曲线上")
+
+
+def _check_rsa_mpint(value, name):
+    """校验 RSA mpint 规范编码并返回整数值（拒负数/多余前导零）。"""
+    if not value:
+        raise ValueError(f"SSH 公钥 RSA {name} 为空")
+    if value[0] & 0x80:
+        raise ValueError(f"SSH 公钥 RSA {name} 为负数")
+    if len(value) > 1 and value[0] == 0 and not (value[1] & 0x80):
+        raise ValueError(f"SSH 公钥 RSA {name} 有多余前导零")
+    return int.from_bytes(value, "big")
+
+
+def _validate_ssh_key_blob(key_type, decoded):
+    """真解析校验公钥 blob：内嵌算法与声明一致 + 按算法核字段。"""
+    if len(decoded) > 16384:
+        raise ValueError("SSH 公钥过长")
+    fields = _ssh_wire_fields(decoded)
+    if not fields or fields[0] != key_type.encode("ascii"):
+        raise ValueError("SSH 公钥内容与声明的类型不符")
+    rest = fields[1:]
+    if key_type == "ssh-ed25519":
+        if len(rest) != 1 or len(rest[0]) != 32 or not any(rest[0]):
+            raise ValueError("SSH 公钥 ed25519 密钥须为 32 字节非零值")
+    elif key_type == "ssh-rsa":
+        if len(rest) != 2:
+            raise ValueError("SSH 公钥 RSA 字段数无效")
+        exponent = _check_rsa_mpint(rest[0], "指数")
+        modulus = _check_rsa_mpint(rest[1], "模数")
+        if exponent < 3 or exponent % 2 == 0 or exponent.bit_length() > 33:
+            raise ValueError("SSH 公钥 RSA 指数无效")
+        if modulus % 2 == 0 or not (1024 <= modulus.bit_length() <= 16384):
+            raise ValueError("SSH 公钥 RSA 模数无效（须为 1024-16384 位奇数）")
+    elif key_type.startswith("ecdsa-sha2-"):
+        curve = key_type[len("ecdsa-sha2-"):]
+        if len(rest) != 2 or rest[0] != curve.encode("ascii"):
+            raise ValueError("SSH 公钥 ECDSA 曲线名与类型不符")
+        _check_ecdsa_point(curve, rest[1])
+    elif key_type == "sk-ssh-ed25519@openssh.com":
+        if (len(rest) != 2 or len(rest[0]) != 32 or not any(rest[0])
+                or not rest[1] or len(rest[1]) > 255
+                or any(b < 0x20 or b == 0x7f for b in rest[1])):
+            raise ValueError("SSH 公钥 sk-ed25519 字段无效")
+    elif key_type == "sk-ecdsa-sha2-nistp256@openssh.com":
+        if (len(rest) != 3 or rest[0] != b"nistp256"
+                or not rest[2] or len(rest[2]) > 255
+                or any(b < 0x20 or b == 0x7f for b in rest[2])):
+            raise ValueError("SSH 公钥 sk-ecdsa 字段无效")
+        _check_ecdsa_point("nistp256", rest[1])
+    else:  # pragma: no cover - 正则白名单已拦
+        raise ValueError("不支持的 SSH 公钥类型")
+
 
 def validate_ssh_public_key(key):
-    """严格校验单行 SSH 公钥（C-16，v2.31.2）。
+    """严格校验单行 SSH 公钥（C-16 + wire format 真解析）。
 
-    要求：类型在白名单里 + base64 体（标准字母表，可严格解码，
-    补齐 padding 后至少解出 4 字节）+ 可选注释；拒绝换行与任何
-    控制字符。含 ' + $(...) 或换行的伪造 key 在这里就被拦下，
-    绝不拼进远程 shell 命令（见 add_ssh_keys）。
-    合规返回 strip 后的 key，不合规抛 ValueError。
+    要求：类型在白名单里 + base64 体规范编码且真解析通过
+    （内嵌算法与声明一致、各算法字段数/长度/曲线方程/RSA mpint
+    均合法、无尾部残留）+ 可选注释；拒绝换行与控制字符。
+    ssh-ed25519 AAAA… 这类“base64 能解码但不是真公钥”的伪造
+    key 在这里被拦下——它若被当用户 key 计数，DD 后关密码登录
+    会把用户锁在门外。合规返回 strip 后的 key，不合规抛 ValueError。
     """
     if not isinstance(key, str):
         raise ValueError("SSH 公钥不是字符串")
@@ -296,15 +460,51 @@ def validate_ssh_public_key(key):
             "SSH 公钥格式无效（应为：类型 base64 体 [注释]，"
             "类型须为 ssh-rsa / ssh-ed25519 / ecdsa-sha2-... 等，"
             "不得含换行或控制字符）")
-    blob = match.group(2)
+    key_type, blob = match.group(1), match.group(2)
     try:
         decoded = base64.b64decode(
             blob + "=" * (-len(blob) % 4), validate=True)
     except Exception as exc:  # noqa: BLE001 - 解码失败即格式无效
         raise ValueError("SSH 公钥 base64 体无效，不是合法的公钥") from exc
-    if len(decoded) < 4:
-        raise ValueError("SSH 公钥太短，看起来不完整")
+    # 规范编码：重编码须与原体一致（允许省略尾部 padding），
+    # 拒 padding 位非零等一钥多写法的伪造体。
+    if base64.b64encode(decoded).decode("ascii").rstrip("=") != \
+            blob.rstrip("="):
+        raise ValueError("SSH 公钥 base64 体不是规范编码")
+    _validate_ssh_key_blob(key_type, decoded)
     return key
+
+
+def ssh_public_key_identity(key):
+    """公钥身份 (类型, 解码后 blob)：注释/padding 不同仍是同一把。
+
+    guard 公钥扣除与去重一律按身份比，绝不能按整行字符串比——
+    用户把 guard 公钥改个注释粘回来，整行比对认不出，会被当成
+    用户自己的 key 计数并据此关密码登录（锁死）。非法 key 返回 None。
+    """
+    try:
+        validated = validate_ssh_public_key(key)
+    except (ValueError, TypeError):
+        return None
+    key_type, blob = validated.split()[:2]
+    decoded = base64.b64decode(blob + "=" * (-len(blob) % 4))
+    return (key_type, decoded)
+
+
+def dedupe_ssh_public_keys(keys):
+    """按身份去重保序（非法行原样保留在末尾由调用方校验拦截）。"""
+    seen = set()
+    result = []
+    for key in keys or []:
+        if not key or not str(key).strip():
+            continue
+        identity = ssh_public_key_identity(key)
+        marker = identity if identity is not None else ("raw", str(key).strip())
+        if marker in seen:
+            continue
+        seen.add(marker)
+        result.append(str(key).strip())
+    return result
 
 
 def _format_fingerprint(fp):
@@ -877,22 +1077,14 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT, enable_ipv6=False,
             "($_dd_repack_reason), aborting DD\"",
             f"      echo '{DD_FAILED_MARKER_PREFIX} initrd repack/verify "
             f"failed: '\"$_dd_repack_reason\" > {DD_FAILED_MARKER_PATH}",
-            "      for _dd_cmd in grub2-editenv grub-editenv; do",
-            "        if command -v \"$_dd_cmd\" >/dev/null 2>&1; then",
-            "          \"$_dd_cmd\" unset next_entry >/dev/null 2>&1 && break",
-            "        fi",
-            "      done",
+            "      _dd_rollback_to_original",
             "      sleep 5; reboot",
             "    fi",
             "  else",
             "    _dd_log \"preseed IPv6 rewrite FAILED, aborting DD\"",
             f"    echo '{DD_FAILED_MARKER_PREFIX} preseed IPv6 "
             f"static->auto rewrite failed' > {DD_FAILED_MARKER_PATH}",
-            "    for _dd_cmd in grub2-editenv grub-editenv; do",
-            "      if command -v \"$_dd_cmd\" >/dev/null 2>&1; then",
-            "        \"$_dd_cmd\" unset next_entry >/dev/null 2>&1 && break",
-            "      fi",
-            "    done",
+            "    _dd_rollback_to_original",
             "    sleep 5; reboot",
             "  fi",
         ]
@@ -1028,6 +1220,41 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT, enable_ipv6=False,
         "}",
         "_dd_restore_grub_default",
         "_dd_log \"GRUB default restored to: $DD_ORIG_DEFAULT\"",
+        # 失败回退（grub 回退修复）：InstallNET 把安装器菜单项插到
+        # grub.cfg 第 0 项，原系统入口整体后移一位。只 unset
+        # next_entry 不改默认项时，失败 reboot 仍按默认 0 进安装器
+        # （回退失效、可能反复进安装器）。失败分支必须先调本函数：
+        # 数字默认时按非安装项顺序定位原入口的实际索引（安装项可能
+        # 前插/追加/累积，不能固定 +1）；saved/标题默认按名引用、
+        # 不受插入影响，只清 next_entry。/etc/default/grub 不动
+        # （下次 update-grub 重生成后安装器项消失，数字默认自动
+        # 回到原义；改它反而会在重生成后错位一位）。
+        "_dd_rollback_to_original() {",
+        "  for _dd_cmd in grub2-editenv grub-editenv; do",
+        "    if command -v \"$_dd_cmd\" >/dev/null 2>&1; then",
+        "      \"$_dd_cmd\" unset next_entry >/dev/null 2>&1 && break",
+        "    fi",
+        "  done",
+        "  case \"$DD_ORIG_DEFAULT\" in",
+        "    *[!0-9]*|'') return 0 ;;",
+        "  esac",
+        "  for _dd_cfg in ${DD_GRUB_CFGS:-/boot/grub/grub.cfg /boot/grub2/grub.cfg}; do",
+        "    [ -f \"$_dd_cfg\" ] || continue",
+        # 按原系统入口定位，不固定 +1：InstallNET grub2 分支把安装项
+        # 追加到末尾（原入口不后移），grub1 分支前插（重试时旧安装项
+        # 累积、原入口后移多位）。数非安装项：第 DD_ORIG_DEFAULT 个
+        # 非安装 menuentry 在当前 grub.cfg 里的实际索引即回退目标。
+        "    _dd_target=$(awk -v want=\"$DD_ORIG_DEFAULT\" '",
+        "      /^[[:space:]]*menuentry[[:space:]]/ {",
+        "        idx++",
+        "        if ($0 ~ /menuentry '\\''Install /) next",
+        "        if (seen++ == want) { print idx - 1; exit }",
+        "      }' \"$_dd_cfg\" 2>/dev/null)",
+        "    [ -n \"$_dd_target\" ] || _dd_target=$DD_ORIG_DEFAULT",
+        "    sed -i \"s|^[[:space:]]*set default=\\\"[0-9][0-9]*\\\"|   set default=\\\"$_dd_target\\\"|\" \"$_dd_cfg\" 2>/dev/null || true",
+        "    _dd_log \"GRUB rollback: default set to original entry $_dd_target in $_dd_cfg\"",
+        "  done",
+        "}",
         "# ---- P1：安装器文件与菜单项校验（不合格不进安装器）----",
         "# v2.42.1 真实校验：只看存在/非空不够——下载本身坏了（错误页、",
         "# 截断、错内容）时 /boot 与 /tmp 两边一起坏，同源 cmp 照样通过",
@@ -1218,11 +1445,7 @@ def build_dd_script(root_password, ssh_port=DD_SSH_PORT, enable_ipv6=False,
         "  _dd_log \"installer check FAILED ($DD_FAIL_REASON), aborting DD\"",
         f"  echo '{DD_FAILED_MARKER_PREFIX} '\"$DD_FAIL_REASON\" "
         f"> {DD_FAILED_MARKER_PATH}",
-        "  for _dd_cmd in grub2-editenv grub-editenv; do",
-        "    if command -v \"$_dd_cmd\" >/dev/null 2>&1; then",
-        "      \"$_dd_cmd\" unset next_entry >/dev/null 2>&1 && break",
-        "    fi",
-        "  done",
+        "  _dd_rollback_to_original",
         "  _dd_log \"rebooting back to original system\"",
         "  sleep 5; reboot",
         "fi",
@@ -1362,10 +1585,30 @@ def _parse_os_release_fields(text):
     """
     fields = {}
     for line in text.splitlines():
-        if "=" in line:
-            key, _, value = line.partition("=")
-            fields[key.strip()] = value.strip().strip('"').strip("'")
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        value = value.strip()
+        # 只剥成对引号；strip('"').strip("'") 会把值本身的首尾引号
+        # 字符也吃掉，造成误判。
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        fields[key.strip()] = value
     return fields
+
+
+def _is_debian13_fields(fields):
+    """os-release 字段是否 Debian 13：ID 须恰为 debian（衍生发行版
+    ID_LIKE=debian 不算）；VERSION_ID 认 13 与 13.x 点版本（只认
+    精确 "13" 会把点版本写法误判为没装好、DD 等到超时）；无
+    VERSION_ID 时认 VERSION_CODENAME=trixie。"""
+    if fields.get("ID") != "debian":
+        return False
+    version = (fields.get("VERSION_ID") or "").strip()
+    if version:
+        return re.fullmatch(r"13(\.\d+)?", version) is not None
+    return fields.get("VERSION_CODENAME") == "trixie"
 
 
 def _is_debian13(client):
@@ -1374,8 +1617,7 @@ def _is_debian13(client):
         out, _ = _run_ssh_command(client, "cat /etc/os-release")
     except Exception:  # noqa: BLE001 - 读不到按没装好处理
         return False
-    fields = _parse_os_release_fields(out)
-    return fields.get("ID") == "debian" and fields.get("VERSION_ID") == "13"
+    return _is_debian13_fields(_parse_os_release_fields(out))
 
 
 def upload_files(public_ip, password, files, port=DD_SSH_PORT,
@@ -1472,8 +1714,10 @@ def add_ssh_keys(public_ip, password, keys, port=DD_SSH_PORT,
         换行的伪造 key 在连 SSH 之前就被拒绝，绝不拼进远程命令；
       - 校验过的 key 用 shlex.quote() 引用，不用 repr()——repr() 在
         含 ' 时改用双引号包裹，$(...) 会被远程 shell 执行；
-      - 去重用 grep -Fq 字面匹配——marker 是 base64 体前 40 字符，
-        含 + 时旧 grep -q 会把它当正则量词误判已存在、导致公钥漏加。
+      - 去重用 grep -Fq 字面匹配完整身份（类型 + 完整 base64 blob）：
+        只比前 40 字符会把所有 nistp256 公钥判成同一把（前缀相同），
+        guard 公钥被误报已存在而漏加；完整身份下不同公钥分别写入，
+        同一把改注释仍幂等。
     """
     keys = [k.strip() for k in (keys or []) if k and k.strip()]
     if not keys:
@@ -1494,17 +1738,20 @@ def add_ssh_keys(public_ip, password, keys, port=DD_SSH_PORT,
         present = 0
         for key in keys:
             parts = key.split()
-            marker = parts[1][:40]
-            # Single-quoted marker is safe (base64 has no quote); the key
-            # itself goes through shlex.quote() so any quote in it is escaped.
-            # marker 是 base64 无引号；key 本身用 shlex.quote() 转义后写进命令。
+            marker = f"{parts[0]} {parts[1]}"
+            # Single-quoted marker is safe (type/blob have no quote); the
+            # key itself goes through shlex.quote() so any quote in it is
+            # escaped. marker 是类型+完整 blob、无引号；key 本身用
+            # shlex.quote() 转义后写进命令。行尾无注释时整行恰为
+            # marker（grep -Fxq），有注释时 marker 后跟空格。
             # The shell prints ADDED only when it actually appends.
             # 只有真正追加时才打印 ADDED，已存在时打印 EXISTS。
             cmd = (
                 "mkdir -p /root/.ssh && chmod 700 /root/.ssh && "
                 "touch /root/.ssh/authorized_keys && "
                 "chmod 600 /root/.ssh/authorized_keys && "
-                f"if grep -Fq '{marker}' /root/.ssh/authorized_keys; then "
+                f"if grep -Fq '{marker} ' /root/.ssh/authorized_keys "
+                f"|| grep -Fxq '{marker}' /root/.ssh/authorized_keys; then "
                 f"echo EXISTS; else echo {shlex.quote(key)} >> /root/.ssh/authorized_keys && echo ADDED; fi"
             )
             try:
@@ -1531,12 +1778,14 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
                 poll_interval=DD_WAIT_POLL_SECONDS,
                 sleep=time.sleep, stop_event=None,
                 host_key_store=None, on_host_key_mismatch=None,
-                expected_fingerprint=None, on_dd_failed=None):
+                expected_fingerprint=None, on_dd_failed=None,
+                ready_port_out=None):
     """等 DD 完成：目标端口能用 DD 密码 SSH 登录且系统是 Debian 13。
 
-    每轮按（目标端口 → 22）顺序试：目标端口是 DD 时 InstallNET 与
-    加固脚本设的端口；回落 22 是兜底（DD 还没改端口、或端口被改回
-    默认时仍能等到）。返回 True（DD 完成）或 False（超时/被取消）。
+    每轮按（目标端口 → DD_SSH_PORT → 22）顺序试（ssh_ports_to_try
+    统一口径）：目标端口是 DD 时 InstallNET 与加固脚本设的端口；
+    回落默认端口与 22 是兜底（DD 还没改端口、或端口被改回默认时
+    仍能等到）。返回 True（DD 完成）或 False（超时/被取消）。
     期间不抛异常，连接失败都按“还没好”处理继续轮询。
     host_key_store 传了则每次连接都按 (主机, 端口) 钉住/比对 host key
     指纹：同一端点指纹变了立即停轮询（可能中间人），调
@@ -1545,6 +1794,9 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
     新系统，指纹不同是重装的正常结果，不会误报。
     expected_fingerprint 传了则只接受该指纹（优先于 host_key_store
     的首次钉住，见 run_dd_init）。
+    ready_port_out 传了（list）则成功时把实际连通端口写进
+    ready_port_out[0]——回落端口（默认/22）连通时后续初始化必须
+    走实际端口，不能仍按目标端口连。
     on_dd_failed(public_ip, reason)（v2.42.0 P1）：22 端口连上旧系统
     且读到 DD 失败标记（/root/mbot-dd-failed，DD 脚本在安装器文件
     校验失败时写下并重启回原系统）时调一次，随即返回 False——
@@ -1563,6 +1815,8 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
                                       expected_fingerprint=expected_fingerprint)
                 try:
                     if _is_debian13(client):
+                        if ready_port_out is not None:
+                            ready_port_out[:] = [try_port]
                         return True
                     # 22 端口是原系统：连上了却不是 Debian 13 时，看
                     # DD 脚本是否留下了失败标记（安装器文件校验失败、
@@ -1612,6 +1866,8 @@ def run_init_script(public_ip, password, script_content,
     只接受该指纹。
     """
     port = validate_ssh_port(port)
+    if stop_event is not None and stop_event.is_set():
+        return False, None, ""
     paramiko = _load_paramiko()
     client = _ssh_connect(public_ip, port, password,
                         host_key_store=host_key_store,
@@ -1696,7 +1952,8 @@ def verify_password_login(public_ip, password, port=DD_SSH_PORT,
     except Exception as exc:  # noqa: BLE001 - 登录失败即验证不通过
         return False, f"密码 SSH 登录失败：{exc}"
     try:
-        cmd = ("grep -E '^(ID|VERSION_ID)=' /etc/os-release; "
+        cmd = ("grep -E '^(ID|VERSION_ID|VERSION_CODENAME)=' "
+               "/etc/os-release; "
                "systemctl is-active ssh || systemctl is-active sshd")
         if require_dropin:
             cmd += f"; grep -h PasswordAuthentication {ROOT_LOGIN_CONF}"
@@ -1706,9 +1963,11 @@ def verify_password_login(public_ip, password, port=DD_SSH_PORT,
     finally:
         client.close()
     fields = _parse_os_release_fields(out)
-    ok = (fields.get("ID") == "debian"
-          and fields.get("VERSION_ID") == "13"
-          and "active" in out)
+    # is-active 输出须整行恰为 active：子串匹配会把 inactive 也
+    # 当成运行中（"active" in "inactive"）。
+    ok = (_is_debian13_fields(fields)
+          and any(line.strip() == "active"
+                  for line in out.splitlines()))
     if require_dropin:
         ok = ok and "PasswordAuthentication yes" in out
     if ok:
@@ -2002,7 +2261,8 @@ def enable_ipv6_delayed(public_ip, password, expected_ipv6=None,
 
 def run_dd_init(public_ip, password, init_script, instance_name="",
                 port=DD_SSH_PORT, on_event=None, stop_event=None,
-                ssh_keys=None, user_ssh_keys=None, files=None,
+                ssh_keys=None, user_ssh_keys=None, guard_ssh_keys=None,
+                files=None,
                 expected_fingerprint=None,
                 enable_ipv6=False, expected_ipv6=None,
                 disable_password_login=True):
@@ -2191,15 +2451,23 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
               f"实例 {instance_name}（{public_ip}）{detail}密码登录仍开着。")
         return "关闭密码登录失败，密码登录仍开着。"
 
+    _ready_port = []
     if not wait_for_dd(public_ip, password, port=port,
                        stop_event=stop_event,
                        host_key_store=host_key_store,
                        on_host_key_mismatch=_on_host_key_mismatch,
                        expected_fingerprint=expected_fingerprint,
-                       on_dd_failed=_on_dd_failed):
+                       on_dd_failed=_on_dd_failed,
+                       ready_port_out=_ready_port):
         if dd_failed:
             return False
         if host_key_changed:
+            return False
+        if stop_event is not None and stop_event.is_set():
+            _emit("dd_cancelled",
+                  f"实例 {instance_name}（{public_ip}）DD 监控已取消；"
+                  "注意：取消只停面板侧等待/初始化，实例上已触发的 "
+                  "DD/安装器不会被远程中止。")
             return False
         _emit("dd_timeout", f"实例 {instance_name}（{public_ip}）DD 等待"
                             "超时（30 分钟），未检测到 Debian 13。")
@@ -2210,8 +2478,29 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     # 只有目标端口已钉住才清：DD 回落到 22 才上来时（目标端口没钉住），
     # 22 那把就是新系统指纹，不能清。
     _dd_port = validate_ssh_port(port)
-    if (public_ip, _dd_port) in host_key_store:
+    # 回落端口连通（目标端口未通、默认/22 上来 Debian 13）时，后续
+    # 补公钥/传文件/初始化/验证一律走实际连通端口；仍按目标端口连
+    # 会全失败甚至误报成功。实际端口写进完成通知供核对。
+    _actual_port = _ready_port[0] if _ready_port else _dd_port
+    _port_note = ""
+    if _actual_port != _dd_port:
+        logger.warning(
+            "实例 %s（%s）DD 目标端口 %s 未通，回落端口 %s 连通，"
+            "后续初始化走实际端口",
+            instance_name, public_ip, _dd_port, _actual_port)
+        _port_note = (f"SSH 实际端口 {_actual_port}（目标端口 "
+                      f"{_dd_port} 未通、回落端口连通，初始化走"
+                      "实际端口）。")
+        port = _actual_port
+    # 实际连通端口就是 22 时，22 上钉住的是新系统指纹，绝不能清
+    # （清了后续补钥/验证会 TOFU 接受替换的 host key 并送密码）。
+    if (_actual_port != DD_TRIGGER_SSH_PORT
+            and (public_ip, _dd_port) in host_key_store):
         _drop_host_key(host_key_store, public_ip, DD_TRIGGER_SSH_PORT)
+    # 实际连通端口单独发事件：消费方（凭据登记/防火墙清理/完成
+    # 通知）必须用已验证的实际端口，不能用计划端口。message 是
+    # 端口数字字符串，消费方解析后不直接展示。
+    _emit("dd_ready_port", str(_actual_port))
     # C-15（v2.31.2）：把钉住的首次连接指纹写进 DD 完成通知，供用户事后
     # 比对（DD 流程不暂停；OCI 不提供 DD 后主机密钥指纹查询接口，
     # expected_fingerprint=None 是文档写明的取舍，见本函数 docstring）。
@@ -2222,7 +2511,7 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     # 钉住的指纹按 (IP, 端口) 取：优先取 DD 目标端口那把（wait_for_dd
     # 在该端口连上 Debian 时钉住），回落 22 的那把只在目标端口没钉住
     # 时用（DD 没改端口、仍走 22 的兜底情形）。
-    _pinned_fp = (host_key_store.get((public_ip, port))
+    _pinned_fp = (host_key_store.get((public_ip, _actual_port))
                   or host_key_store.get((public_ip, 22))
                   or expected_fingerprint or "")
     if expected_fingerprint is not None and _pinned_fp:
@@ -2235,6 +2524,7 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
                    "请与实例实际指纹比对，确认无中间人。")
     else:
         fp_note = ""
+    fp_note = _port_note + fp_note
     if expected_fingerprint is None and _pinned_fp:
         # P0-2 (b)：DD 成功后首次连接拿到的新指纹，复用
         # dd_host_key_unpinned 事件写进持久任务记录（调用方原样记进
@@ -2256,11 +2546,21 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     keys_added = 0
     user_keys_present = 0
     key_err = None
-    user_keys = [k.strip() for k in (user_ssh_keys or []) if k and k.strip()]
-    user_keys = list(dict.fromkeys(user_keys))
-    guard_keys = [k.strip() for k in (ssh_keys or [])
-                  if k and k.strip() and k.strip() not in set(user_keys)]
-    guard_keys = list(dict.fromkeys(guard_keys))
+    # 第二层扣除（web/tasks._dd_security_payload 是第一层）：guard
+    # 公钥按 (类型, blob) 身份从 user_keys 扣除——调用方误把 guard
+    # 公钥（哪怕改了注释）塞进 user_ssh_keys 时，绝不能凭它关密码。
+    guard_identities = {
+        identity for identity in
+        (ssh_public_key_identity(k) for k in (guard_ssh_keys or []))
+        if identity is not None}
+    user_keys = dedupe_ssh_public_keys(user_ssh_keys)
+    if guard_identities:
+        user_keys = [k for k in user_keys
+                     if ssh_public_key_identity(k) not in guard_identities]
+    user_identities = {ssh_public_key_identity(k) for k in user_keys}
+    guard_keys = [k for k in dedupe_ssh_public_keys(
+        list(ssh_keys or []) + list(guard_ssh_keys or []))
+        if ssh_public_key_identity(k) not in user_identities]
     if user_keys:
         added, present, key_err = add_ssh_keys(
             public_ip, password, user_keys, port=port,
@@ -2313,6 +2613,13 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
             _emit("init_done", f"实例 {instance_name}（{public_ip}）DD 完成，"
                                f"无初始化脚本，但密码登录验证失败：{detail}{keys_note}{fp_note}{pw_note}")
         return True
+    if stop_event is not None and stop_event.is_set():
+        # 补钥/上传期间取消：初始化脚本还没下发就停，绝不先启动
+        # 再只停监控。
+        _emit("dd_cancelled",
+              f"实例 {instance_name}（{public_ip}）DD 已完成但初始化"
+              "已取消，初始化脚本未下发。")
+        return False
     _emit("dd_done", f"实例 {instance_name}（{public_ip}）DD 完成，"
                      f"Debian 13 已就绪，开始执行初始化脚本。{fp_note}")
     ok, code, log_tail = run_init_script(
@@ -2337,7 +2644,11 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
             _emit("init_done", f"实例 {instance_name}（{public_ip}）初始化"
                                f"脚本执行完成，但密码登录验证失败：{detail}{keys_note}{fp_note}{pw_note}")
         return True
-    if code is None:
+    if code is None and stop_event is not None and stop_event.is_set():
+        _emit("dd_cancelled",
+              f"实例 {instance_name}（{public_ip}）初始化监控已取消；"
+              "实例上已启动的初始化脚本不会被远程中止。")
+    elif code is None:
         _emit("init_timeout", f"实例 {instance_name}（{public_ip}）初始化"
                               "脚本执行超时（60 分钟）。")
     else:
@@ -2348,7 +2659,8 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
 
 def start_dd_init(public_ip, password, init_script, instance_name="",
                   port=DD_SSH_PORT, on_event=None, stop_event=None,
-                  ssh_keys=None, user_ssh_keys=None, files=None,
+                  ssh_keys=None, user_ssh_keys=None, guard_ssh_keys=None,
+                  files=None,
                   expected_fingerprint=None,
                   enable_ipv6=False, expected_ipv6=None,
                   disable_password_login=True):
@@ -2368,6 +2680,7 @@ def start_dd_init(public_ip, password, init_script, instance_name="",
         kwargs={"port": port, "on_event": on_event,
                 "stop_event": stop_event, "ssh_keys": ssh_keys,
                 "user_ssh_keys": user_ssh_keys,
+                "guard_ssh_keys": guard_ssh_keys,
                 "files": files, "expected_fingerprint": expected_fingerprint,
                 "enable_ipv6": enable_ipv6,
                 "expected_ipv6": expected_ipv6,
@@ -2557,7 +2870,7 @@ def trigger_dd_via_ssh(public_ip, password, ssh_port=DD_SSH_PORT,
 def start_dd_trigger_and_init(public_ip, password, init_script,
                               instance_name="", port=DD_SSH_PORT,
                               on_event=None, stop_event=None, ssh_keys=None,
-                              user_ssh_keys=None,
+                              user_ssh_keys=None, guard_ssh_keys=None,
                               files=None, expected_fingerprint=None,
                               enable_ipv6=False, expected_ipv6=None,
                               disable_password_login=True, region=None,
@@ -2598,6 +2911,21 @@ def start_dd_trigger_and_init(public_ip, password, init_script,
             expected_fingerprint=expected_fingerprint,
             trigger_port=trigger_ssh_port)
         if not ok:
+            if stop_event is not None and stop_event.is_set():
+                if message == "DD 触发已取消":
+                    # 只有触发函数确认在下发前取消才敢说未下发。
+                    _emit("dd_cancelled",
+                          f"实例 {instance_name}（{public_ip}）DD 已取消"
+                          "（触发前取消，未向实例下发 DD 脚本）。")
+                else:
+                    # 启动命令可能已执行、只是确认失败：DD 可能已
+                    # 触发，取消停不了远端脚本，必须说清。
+                    _emit("dd_cancelled",
+                          f"实例 {instance_name}（{public_ip}）DD 已取消，"
+                          f"但触发结果未确认（{message}）：DD 脚本可能"
+                          "已下发/启动，取消不能远程中止，请留意实例"
+                          "是否进入重装。")
+                return
             _emit("dd_trigger_failed",
                   f"实例 {instance_name}（{public_ip}）DD 触发失败：{message}")
             return
@@ -2606,6 +2934,7 @@ def start_dd_trigger_and_init(public_ip, password, init_script,
         run_dd_init(public_ip, password, init_script, instance_name,
                     port=port, on_event=on_event, stop_event=stop_event,
                     ssh_keys=ssh_keys, user_ssh_keys=user_ssh_keys,
+                    guard_ssh_keys=guard_ssh_keys,
                     files=files,
                     expected_fingerprint=expected_fingerprint,
                     enable_ipv6=enable_ipv6,

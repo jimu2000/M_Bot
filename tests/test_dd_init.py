@@ -1215,9 +1215,7 @@ class TestRunDdInit(unittest.TestCase):
             result = run_dd_init(
                 "1.2.3.4", "pw", "#!/bin/bash\necho x\n",
                 instance_name="AMD_2026-11-26",
-                ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                          "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                          " test-key-1"],
+                ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test-key-1"],
                 on_event=lambda t, m: (events.append(t),
                                        messages.append(m)))
         self.assertTrue(result)
@@ -1336,10 +1334,8 @@ class TestRunDdInit(unittest.TestCase):
 class TestAddSshKeys(unittest.TestCase):
     """add_ssh_keys：DD 后把公钥补回 authorized_keys。"""
 
-    KEY1 = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-            "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa test-key-1")
-    KEY2 = ("ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCtestkeydata"
-            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa test-key-2")
+    KEY1 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test-key-1"
+    KEY2 = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDAERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERED test-key-2"
 
     def test_empty_keys_no_ssh(self):
         # 空 / None keys 直接返回，不连 SSH。
@@ -1496,10 +1492,8 @@ class TestDdSecurityPayload(unittest.TestCase):
         # 只有 guard 时 user_keys 为空；有用户 key 时 user_keys 只含
         # 用户的 key，guard 绝不混进去。
         from web.tasks import _dd_security_payload
-        guard = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                 "guardkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa guard")
-        user = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                "userkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa user")
+        guard = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMD guard"
+        user = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC user"
         with mock.patch("web.tasks.get_guard_public_key",
                         return_value=guard):
             _files, _combined, keys, user_keys = _dd_security_payload(
@@ -1763,8 +1757,11 @@ class TestDdReliabilityV2420(unittest.TestCase):
         self.assertNotIn("grub2-reboot", script)
         self.assertNotIn("one-time installer boot kept", script)
         self.assertEqual(script.count("unset next_entry"), 1)
+        # unset 在回退函数里（定义在前），失败分支在 abort 后调用
+        # 回退函数把默认项移回原系统入口（grub 回退修复）。
         abort = script.index("installer check FAILED")
-        self.assertLess(abort, script.index("unset next_entry"))
+        self.assertLess(abort, script.index("_dd_rollback_to_original",
+                                             abort))
         restore = script[script.index("_dd_restore_grub_default() {"):
                          script.index("_dd_restore_grub_default\n")]
         self.assertNotIn("unset next_entry", restore)
@@ -2896,9 +2893,7 @@ class TestDropOldHostKey(unittest.TestCase):
             result = run_dd_init(
                 "203.0.113.10", "pw", "#!/bin/bash\necho x\n",
                 instance_name="ARM_2026-12-08",
-                ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                          "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                          " test-key-1"],
+                ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test-key-1"],
                 on_event=lambda t, m: events.append((t, m)))
         self.assertTrue(result)
         store = captured["store"]
@@ -2981,9 +2976,7 @@ class TestDisablePasswordLogin(unittest.TestCase):
         return result, events, messages, mock_disable
 
     def test_run_dd_init_disables_when_keys_added(self):
-        user_key = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                    "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                    " test-key-1")
+        user_key = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test-key-1")
         result, events, messages, mock_disable = self._run_init(
             ssh_keys=[user_key], user_ssh_keys=[user_key])
         self.assertTrue(result)
@@ -2995,9 +2988,7 @@ class TestDisablePasswordLogin(unittest.TestCase):
         # P0-16 guard 公钥锁死漏洞：只有 guard 公钥（面板管理 key，
         # 用户手里没有私钥）时，绝不能关密码登录；否则用户既没密码
         # 又没私钥、被锁在门外。
-        guard_key = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                     "guardkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                     " guard-key")
+        guard_key = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMD guard-key")
         result, events, messages, mock_disable = self._run_init(
             ssh_keys=[guard_key], user_ssh_keys=[])
         self.assertTrue(result)
@@ -3008,12 +2999,8 @@ class TestDisablePasswordLogin(unittest.TestCase):
     def test_run_dd_init_disables_when_user_key_already_present(self):
         # 边界：用户 key 本来就在 authorized_keys 里（add 时报 EXISTS、
         # 新增数为 0），但 key 确实在表里，关密码是安全的。
-        user_key = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                    "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                    " test-key-1")
-        guard_key = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                     "guardkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                     " guard-key")
+        user_key = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test-key-1")
+        guard_key = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMD guard-key")
         events = []
         messages = []
         with mock.patch("oci.dd_init.wait_for_dd",
@@ -3049,9 +3036,7 @@ class TestDisablePasswordLogin(unittest.TestCase):
 
     def test_run_dd_init_disable_opt_out(self):
         result, events, _messages, mock_disable = self._run_init(
-            ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                      "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                      " test-key-1"],
+            ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test-key-1"],
             disable_password_login=False)
         self.assertTrue(result)
         mock_disable.assert_not_called()
@@ -3076,12 +3061,8 @@ class TestDisablePasswordLogin(unittest.TestCase):
             result = run_dd_init(
                 "1.2.3.4", "pw", "#!/bin/bash\necho x\n",
                 instance_name="AMD_2026-12-08",
-                ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                          "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                          " test-key-1"],
-                user_ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                               "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                               " test-key-1"],
+                ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test-key-1"],
+                user_ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test-key-1"],
                 on_event=lambda t, m: (events.append(t),
                                        messages.append(m)))
         self.assertTrue(result)
@@ -3101,12 +3082,8 @@ class TestDisablePasswordLogin(unittest.TestCase):
             result = run_dd_init(
                 "1.2.3.4", "pw", None,
                 instance_name="ARM_2026-12-08",
-                ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                          "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                          " test-key-1"],
-                user_ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                               "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                               " test-key-1"],
+                ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test-key-1"],
+                user_ssh_keys=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test-key-1"],
                 on_event=lambda t, m: events.append(t))
         self.assertTrue(result)
         mock_disable.assert_called_once()

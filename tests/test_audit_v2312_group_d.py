@@ -47,11 +47,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # 编造的测试公钥体（与 tests/test_dd_init.py 的 KEY1 同款格式：
 # base64 解码后前 4 字节是长度 11 + "ssh-ed25519"，体长 74，
 # 可严格解码）。TEST KEY BODY: valid fake key material only.
-KEY_BODY = ("AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-            "testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+KEY_BODY = "AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB"
 KEY1 = "ssh-ed25519 %s test-key-1" % KEY_BODY
-KEY2_BODY = ("AAAAB3NzaC1yc2EAAAADAQABAAABAQCtestkeydata"
-             "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+KEY2_BODY = "AAAAB3NzaC1yc2EAAAADAQABAAABAQDAERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERED"
 KEY2 = "ssh-rsa %s test-key-2" % KEY2_BODY
 
 
@@ -137,14 +135,20 @@ class TestValidateSshPublicKey(unittest.TestCase):
     def test_valid_keys_accepted(self):
         self.assertEqual(validate_ssh_public_key(KEY1), KEY1)
         self.assertEqual(validate_ssh_public_key(KEY2), KEY2)
+        _pt = b"\x04" + bytes.fromhex(
+            "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"
+            "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5")
+        def _f(data):
+            return len(data).to_bytes(4, "big") + data
         ecdsa_body = base64.b64encode(
-            b"\x00\x00\x00\x13ecdsa-sha2-nistp256" + bytes(range(40))
+            _f(b"ecdsa-sha2-nistp256") + _f(b"nistp256") + _f(_pt)
         ).decode()
         self.assertEqual(
             validate_ssh_public_key("ecdsa-sha2-nistp256 %s host" % ecdsa_body),
             "ecdsa-sha2-nistp256 %s host" % ecdsa_body)
         sk_body = base64.b64encode(
-            b"\x00\x00\x00\x19sk-ssh-ed25519@openssh.com" + bytes(range(40))
+            _f(b"sk-ssh-ed25519@openssh.com") + _f(bytes([7]) * 32)
+            + _f(b"ssh:")
         ).decode()
         self.assertEqual(
             validate_ssh_public_key("sk-ssh-ed25519@openssh.com %s" % sk_body),
@@ -228,7 +232,8 @@ class TestAddSshKeysC16G02(unittest.TestCase):
         # 构造 base64 体前 40 字符含 '+' 的真格式公钥。
         for probe in (b"\xfb\xff\x01\x02", b"\x01\xfb\xff\x02",
                       b"\x01\x02\xfb\xff"):
-            raw = (b"\x00\x00\x00\x0bssh-ed25519" + probe
+            raw = (b"\x00\x00\x00\x0bssh-ed25519"
+                   + b"\x00\x00\x00\x20" + probe
                    + bytes(range(1, 29)))
             body = base64.b64encode(raw).decode()
             if "+" in body[:40]:

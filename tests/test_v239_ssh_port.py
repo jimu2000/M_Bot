@@ -342,6 +342,10 @@ class _FakeRegistry:
     def append_log(self, task_id, message):
         self.logs.append((task_id, message))
 
+    def stop_event(self, task_id):
+        import threading
+        return threading.Event()
+
 
 class TestNotifyGrabSuccessFirewallSync(unittest.TestCase):
     """web _notify_grab_success：DD 前只加新端口，dd_done 再带 old_port 清理。"""
@@ -375,6 +379,7 @@ class TestNotifyGrabSuccessFirewallSync(unittest.TestCase):
                 patch("web.tasks.resolve_root_password",
                       return_value="pw"), \
                 patch("web.tasks.notify_dual") as mock_dual, \
+                patch("web.tasks.update_credential_ssh_port"), \
                 patch("web.tasks.notify_dd_done",
                       return_value={"telegram": True, "bark": True,
                                     "errors": []}) as mock_dd_done, \
@@ -467,6 +472,7 @@ class TestStartDdInitFirewallSync(unittest.TestCase):
                              return_value=([], "script", [], [])), \
                 patch.object(he, "resolve_root_password",
                              return_value="pw"), \
+                patch.object(he, "update_credential_ssh_port"), \
                 patch.object(he, "notify_dual") as mock_dual, \
                 patch.object(he, "notify_dd_done",
                              return_value={"telegram": True, "bark": True,

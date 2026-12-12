@@ -498,7 +498,7 @@ class _PlansTempDir(unittest.TestCase):
     def _pubkey_file(self, name="keys.pub"):
         path = os.path.join(self._tmp.name, name)
         with open(path, "w", encoding="utf-8") as f:
-            f.write("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOM7 test\n")
+            f.write("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test\n")
         return path
 
     def _valid_plan(self, **overrides):

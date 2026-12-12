@@ -24,10 +24,8 @@ from web.tasks import TASKS
 
 TEST_PASSWORD = "test-admin-password"
 
-KEY1 = (b"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-        b"testkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa test-key-1\n")
-KEY2 = (b"ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCtestkeydata"
-        b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa test-key-2\n")
+KEY1 = b"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test-key-1\n"
+KEY2 = b"ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDAERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERERED test-key-2\n"
 NOT_A_KEY = b"hello, this is not a public key\n"
 PRIVATE_KEY = (b"-----BEGIN OPENSSH PRIVATE KEY-----\n"
                b"ZmFrZS1wcml2YXRlLWtleQ==\n"
@@ -111,6 +109,22 @@ class SshKeysUploadTestCase(unittest.TestCase):
         content = self._read_keys()
         self.assertEqual(content.count("test-key-1"), 1)
         self.assertIn("test-key-2", content)
+
+    def test_upload_added_not_negative_with_dup_existing(self):
+        # 旧文件已有同一公钥两行不同注释：再上传同一把 added=0，
+        # 上传新把 added=1（先对 existing 按身份去重再算）。
+        dup = KEY1.replace(b"test-key-1", b"other-comment")
+        with open(self._keys_path, "wb") as f:
+            f.write(KEY1 + dup)
+        resp = self._upload(KEY1)
+        data = resp.json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["added"], 0)
+        self.assertEqual(data["total"], 1)
+        resp = self._upload(KEY2)
+        data = resp.json()
+        self.assertEqual(data["added"], 1)
+        self.assertEqual(data["total"], 2)
 
     def test_upload_rejects_non_key(self):
         resp = self._upload(NOT_A_KEY)

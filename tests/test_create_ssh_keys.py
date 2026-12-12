@@ -368,8 +368,7 @@ class CreateSshKeysTestCase(unittest.TestCase):
         """P0-16 guard 公钥锁死漏洞：payload 返回的 user_keys 绝不含
         guard 公钥；只有 guard 时 user_keys 为空，关密码的判断不会
         被 guard 带偏。"""
-        guard = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMfK2"
-                 "guardkeydataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa guard")
+        guard = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMD guard"
         with patch("web.tasks.get_guard_public_key",
                     return_value=guard):
             _files, _combined, keys, user_keys = _dd_security_payload(
