@@ -7,11 +7,23 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [2.43.27] - 2026-12-12
+
+本版是修订版（修订号 +1）：存量代码审计第二模块（DD 与密码规则）修复，经 PR 过 CodeRabbit 审查。注：z 原定 v2.43.27 的 patch 顺延为 v2.43.28。
+
+- **SSH 公钥真解析**：validate_ssh_public_key 此前只看前缀与 base64 形状，伪造 blob（类型字段与声明不一致、字段截断、ecdsa 点不在曲线上、RSA mpint 非法）也能通过并被当作用户公钥，进而可能误关密码登录；现按 SSH wire format 逐字段真解析校验（ed25519/ecdsa/sk-*/rsa 全类型），伪造公钥一律拒绝。公钥身份按（类型, blob）判定、忽略注释，去重与 guard 扣除都走同一身份。
+- **guard 公钥扣除**：guard 公钥改注释后此前会被当成用户自备公钥，密码规则误判可关密码登录；现 payload 组装、DD 初始化、CPU 策略三处都按身份从 user_keys 扣除 guard，改注释也扣得掉。keys 文件收录 ecdsa/sk-* 公钥，不再静默丢弃。
+- **DD 安全回退与保护**：grub 引导失败分支回退到原系统入口，不再砖机；受保护名单未配置时一键 DD fail-closed（明确区分“未配置”与“配置为空”）；Debian 13 判定修点版本与 inactive 子串误判。
+- **DD 取消接线**：stop_event 真正传入 DD 流程，取消发 dd_cancelled 事件，不再误报超时；SSH 端口试探顺序统一走 ssh_ports_to_try（记录端口 → 默认端口 → 22）。
+- **升版到 v2.43.27**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处同步；MBOT_PINNED_COMMIT 已填 v2.43.26 tag 的真实 commit c87ea7e6。顺带修正 README 版本断言与实际文案格式不一致（此前断言的文案 README 里不存在）。
+- **测试**：新增 test_dd_audit_hardening（wire format 真解析、guard 扣除、ecdsa/sk 收录、Debian 13 判定、grub 回退、保护 fail-closed、取消事件），更新 DD/建机密钥/机器人/CPU 策略/救援/计划/API 相关断言；DD 相关 472 项测试通过。
+
 ## [2.43.26] - 2026-12-12
 
 本版是修订版（修订号 +1）：存量代码审计第一模块（成本熔断/账单预警）修复，经 PR 过 CodeRabbit 审查。注：z 原定 v2.43.26 的 patch 顺延为 v2.43.27。
 
 - **非有限金额校验**：阈值 NaN 此前能穿过范围检查（NaN 比较恒假），存量配置归一化后阈值变 NaN、熔断静默失效；现阈值拒绝 bool/NaN/Infinity，存量 NaN 阈值回退默认值。消费金额异常（布尔/NaN/Infinity）按查消费失败处理，只报警不动作、不写异常金额。账单月度金额严格校验：异常项让整账号查询失败，不再折算成 0 或部分合计误判；每日/汇总展示回退不变。
+- **实例详情弹窗修复**：底部按钮行全宽度换行（此前仅 ≤640px，641–900px 溢出裁切），详情弹窗 560px；详情接口不再同步 SSH 探查 CPU/OS/IPv6，缓存立即返回 + 后台补检测；前端先渲染列表已知字段，SSH 端口格重置防串台并行加载记录端口，未记录空占位不误填，失败保留弹窗。
 - **升版到 v2.43.26**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处同步。
 - **测试**：新增 NaN/Infinity/布尔阈值拒绝、存量 NaN 回退、异常消费金额不动作测试。
 

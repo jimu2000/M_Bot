@@ -7,11 +7,23 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [2.43.27] - 2026-12-12
+
+Patch release (patch +1): second module of the existing-code audit (DD and password rules), reviewed via PR by CodeRabbit. Note: z's patch originally planned as v2.43.27 moves to v2.43.28.
+
+- **Real SSH public-key parsing**: validate_ssh_public_key previously checked only the prefix and base64 shape, so forged blobs (type field mismatching the declared type, truncated fields, ecdsa points off the curve, invalid RSA mpints) passed as user keys and could wrongly allow disabling password login; it now parses the SSH wire format field by field (ed25519/ecdsa/sk-*/rsa) and rejects forged keys. Key identity is (type, blob), ignoring the comment, and both dedupe and guard deduction use that identity.
+- **Guard key deduction**: a guard key with an edited comment was previously counted as a user-supplied key, so the password rule could wrongly close password login; payload assembly, DD init, and the CPU policy now all deduct the guard key from user_keys by identity, comment edits included. The keys file now collects ecdsa/sk-* keys instead of silently dropping them.
+- **DD rollback and protection**: grub boot failure branches roll back to the original system entry instead of bricking the instance; one-click DD fails closed when the protected list is unconfigured (explicitly distinguishing "unconfigured" from "configured empty"); Debian 13 detection fixes point-version and inactive-substring misjudgements.
+- **DD cancellation wiring**: stop_event is actually passed into the DD flow and cancellation emits a dd_cancelled event instead of a false timeout; SSH port probing is unified through ssh_ports_to_try (recorded port -> default port -> 22).
+- **Version bump to v2.43.27**: VERSION, README.md and md/en/README.md headers, and the three MBOT_PINNED_TAG copies move together; MBOT_PINNED_COMMIT holds the v2.43.26 tag's real commit c87ea7e6. Also fixes the README version assertion to match the actual wording (the previously asserted text did not exist in the README).
+- **Tests**: new test_dd_audit_hardening (wire-format parsing, guard deduction, ecdsa/sk collection, Debian 13 detection, grub rollback, protected fail-closed, cancellation event) and updated DD/create-key/bot/CPU-policy/rescue/plan/API assertions; 472 DD-related tests pass.
+
 ## [2.43.26] - 2026-12-12
 
 Patch release (patch +1): first module of the existing-code audit (cost guard / billing alerts), reviewed via PR by CodeRabbit. Note: z's patch originally planned as v2.43.26 moves to v2.43.27.
 
 - **Non-finite amount validation**: a NaN threshold previously passed range checks (NaN comparisons are always false), so a stored config normalized to a NaN threshold and the cost guard silently never triggered; thresholds now reject bool/NaN/Infinity and a stored NaN threshold falls back to the default. Abnormal spend amounts (bool/NaN/Infinity) are treated as a cost-fetch failure: alert only, no action, no abnormal amount recorded. Monthly billing amounts are strictly validated: an abnormal item fails the whole account query instead of being folded into 0 or a partial total; daily/summary display fallbacks are unchanged.
+- **Instance detail modal fixes**: footer buttons wrap at every width, detail modal 560px; detail API no longer probes CPU/OS/IPv6 over SSH synchronously (cached values return at once, misses refresh in background); frontend renders list-known fields immediately, resets/loads the recorded SSH port in parallel (unrecorded = empty placeholder), keeps modal open on failure.
 - **Version bump to v2.43.26**: VERSION, README.md and md/en/README.md headers, and the three MBOT_PINNED_TAG copies move together.
 - **Tests**: new coverage for NaN/Infinity/bool threshold rejection, stored-NaN fallback, and abnormal spend amounts causing no action.
 

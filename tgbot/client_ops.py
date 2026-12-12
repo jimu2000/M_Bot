@@ -26,7 +26,7 @@ import re
 import subprocess
 import sys
 
-from oci.dd_init import DD_SSH_PORT
+from oci.dd_init import DD_SSH_PORT, ssh_ports_to_try
 
 logger = logging.getLogger(__name__)
 
@@ -55,11 +55,11 @@ SSH_TIMEOUT = 30
 # 钉死版本（与 install.sh / scripts/deploy.sh 同值）：Telegram 一键
 # 升级只签出这个已发布 tag（MBOT_PINNED_COMMIT 非空时还要是这个
 # commit），绝不 git pull 跟当前分支。
-# P0-1（见 install.sh）：MBOT_PINNED_TAG 已升到 v2.43.26（本次发版）；
+# P0-1（见 install.sh）：MBOT_PINNED_TAG 已升到 v2.43.27（本次发版）；
 # MBOT_PINNED_COMMIT 已填 v2.43.26 tag 的真实 commit（v2.43.26 tag 已推送，
 # `git ls-remote` 查得并填入三处）。
-PINNED_TAG = os.environ.get("MBOT_PINNED_TAG", "v2.43.26")
-PINNED_COMMIT = os.environ.get("MBOT_PINNED_COMMIT", "a43599e0a1132034f4a8c3cb19d5bdbe4bd2d5d2")
+PINNED_TAG = os.environ.get("MBOT_PINNED_TAG", "v2.43.27")
+PINNED_COMMIT = os.environ.get("MBOT_PINNED_COMMIT", "c87ea7e6587107190a81d9e1dd698c359aa972d4")
 # Pinned pip itself (M1, same pin as install.sh / scripts/deploy.sh):
 # pip is hash-anchored in requirements-pip.lock (pip-compile emits no
 # pip entry, so it cannot live in requirements.lock); upgrade_client
@@ -394,10 +394,7 @@ def ufw_allow_port(port, host=None, ssh_port=SSH_PORT, ssh_user=SSH_USER):
                 f"SSH 端口必须是 1-65535 的整数，收到 {ssh_port!r}") from exc
         if not 1 <= ssh_port <= 65535:
             raise ValueError(f"SSH 端口必须在 1-65535 之间，收到 {ssh_port}")
-        try_ports = []
-        for candidate in (ssh_port, DD_SSH_PORT, 22):
-            if candidate not in try_ports:
-                try_ports.append(candidate)
+        try_ports = list(ssh_ports_to_try(ssh_port))
         timeout = SSH_TIMEOUT
         last_error = None
         for try_port in try_ports:
