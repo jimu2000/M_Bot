@@ -218,7 +218,7 @@ class TestRunPlanJob(PlansTestCase):
         必须是已存在的 .pub 文件，默认占位路径通不过触发校验）。"""
         path = os.path.join(self._tmp.name, "keys.pub")
         with open(path, "w", encoding="utf-8") as f:
-            f.write("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOM7 test\n")
+            f.write("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB test\n")
         return path
 
     def test_trigger_starts_grab_task(self):

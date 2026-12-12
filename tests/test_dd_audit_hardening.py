@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""DD 模块高危审计修复回归测试：
+
+- validate_ssh_public_key wire format 真解析（伪造公钥拒绝）；
+- guard 公钥按 (类型, blob) 身份从 user_keys 扣除（两层）；
+- keys 文件收录 ecdsa/sk 公钥不静默丢弃；
+- Debian 13 判定（点版本 / inactive 子串误判）；
+- grub 失败回退移到原系统入口；
+- 受保护名单未配置时一键 DD fail-closed；
+- 取消接线（stop_event 传入 + dd_cancelled 事件）。
+
+只用构造的合法 wire format 测试公钥（非真实凭据），不连真机。
+"""
+
+import base64
+import os
+import struct
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from oci import dd_init
+from oci.dd_init import (build_dd_script, protected_dd_configured,
+                         ssh_public_key_identity, validate_ssh_public_key)
+
+
+def _field(data):
+    return struct.pack(">I", len(data)) + data
+
+
+def _key(key_type, *fields, comment="test"):
+    blob = base64.b64encode(
+        _field(key_type.encode()) + b"".join(_field(f) for f in fields)
+    ).decode()
+    return f"{key_type} {blob} {comment}"
+
+
+ED = _key("ssh-ed25519", bytes([1]) * 32, comment="user")
+ED2 = _key("ssh-ed25519", bytes([2]) * 32, comment="user2")
+GUARD = _key("ssh-ed25519", bytes([3]) * 32, comment="guard")
+GUARD_RECOMMENTED = _key("ssh-ed25519", bytes([3]) * 32, comment="mine")
+ECDSA_POINT = b"\x04" + bytes.fromhex(
+    "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"
+    "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5")
+ECDSA = _key("ecdsa-sha2-nistp256", b"nistp256", ECDSA_POINT)
+SK_ED = _key("sk-ssh-ed25519@openssh.com", bytes([7]) * 32, b"ssh:")
+SK_EC = _key("sk-ecdsa-sha2-nistp256@openssh.com", b"nistp256",
+             ECDSA_POINT, b"ssh:")
+RSA = _key("ssh-rsa", b"\x01\x00\x01",
+           b"\x00\xc0" + b"\x11" * 254 + b"\x03")
+
+
+class TestValidateWireFormat(unittest.TestCase):
+    def test_valid_all_types(self):
+        for key in (ED, ECDSA, SK_ED, SK_EC, RSA):
+            self.assertEqual(validate_ssh_public_key(key), key)
+
+    def test_rejects_forged_blob(self):
+        for bad in (
+                "ssh-ed25519 AAAAAAAAAAAAAAAA",
+                "ssh-ed25519 " + "A" * 68,
+                # 内嵌算法与声明不符
+                ED.replace("ssh-ed25519", "ssh-rsa", 1),
+                # ed25519 密钥长度不对
+                _key("ssh-ed25519", bytes([1]) * 31),
+                _key("ssh-ed25519", bytes(32)),
+                # 尾部残留字节
+                "ssh-ed25519 " + base64.b64encode(
+                    _field(b"ssh-ed25519") + _field(bytes([1]) * 32)
+                    + b"junk").decode(),
+                # ecdsa 点不在曲线上 / 曲线名不符
+                _key("ecdsa-sha2-nistp256", b"nistp256",
+                     b"\x04" + bytes([1]) * 64),
+                _key("ecdsa-sha2-nistp256", b"nistp384", ECDSA_POINT),
+                # sk 缺 application
+                _key("sk-ssh-ed25519@openssh.com", bytes([7]) * 32),
+                # RSA 偶指数 / 小模数
+                _key("ssh-rsa", b"\x02", b"\x00\xc0" + b"\x11" * 254 + b"\x03"),
+                _key("ssh-rsa", b"\x01\x00\x01", b"\x00\xc0\x11\x03"),
+        ):
+            with self.assertRaises(ValueError, msg=bad):
+                validate_ssh_public_key(bad)
+
+    def test_identity_ignores_comment(self):
+        self.assertEqual(ssh_public_key_identity(GUARD),
+                         ssh_public_key_identity(GUARD_RECOMMENTED))
+        self.assertNotEqual(ssh_public_key_identity(GUARD),
+                            ssh_public_key_identity(ED))
+        self.assertIsNone(ssh_public_key_identity("ssh-ed25519 AAAA"))
+
+
+class TestPayloadKeysFile(unittest.TestCase):
+    def _payload(self, file_text, pasted=None):
+        from web.tasks import _dd_security_payload
+        with tempfile.NamedTemporaryFile(
+                "w", suffix=".pub", delete=False) as f:
+            f.write(file_text)
+            path = f.name
+        self.addCleanup(os.unlink, path)
+        with mock.patch("web.tasks.get_guard_public_key",
+                        return_value=GUARD):
+            return _dd_security_payload(
+                None, path, install_security=False,
+                ssh_public_keys=pasted)
+
+    def test_ecdsa_sk_collected_not_dropped(self):
+        _files, _script, keys, user_keys = self._payload(
+            ECDSA + "\n" + SK_ED + "\n" + SK_EC + "\n# comment\n\n")
+        self.assertEqual(user_keys, [ECDSA, SK_ED, SK_EC])
+        self.assertEqual(keys[0], GUARD)
+
+    def test_guard_recommented_deducted_from_user_keys(self):
+        _f, _s, keys, user_keys = self._payload(
+            GUARD_RECOMMENTED + "\n" + ED + "\n",
+            pasted=[GUARD_RECOMMENTED])
+        self.assertEqual(user_keys, [ED])
+        self.assertEqual(keys, [GUARD, ED])
+
+    def test_forged_key_not_counted_as_user(self):
+        _f, _s, _keys, user_keys = self._payload(
+            "ssh-ed25519 AAAAAAAAAAAAAAAA forged\n")
+        self.assertEqual(user_keys, [])
+
+
+class TestDebian13Fields(unittest.TestCase):
+    def test_point_version_and_codename(self):
+        f = dd_init._parse_os_release_fields
+        self.assertTrue(dd_init._is_debian13_fields(
+            f('ID=debian\nVERSION_ID="13.1"\n')))
+        self.assertTrue(dd_init._is_debian13_fields(
+            f("ID=debian\nVERSION_CODENAME=trixie\n")))
+        self.assertFalse(dd_init._is_debian13_fields(
+            f("ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"13\"\n")))
+        self.assertFalse(dd_init._is_debian13_fields(
+            f('ID=debian\nVERSION_ID="12"\n')))
+
+
+class TestGrubRollbackScript(unittest.TestCase):
+    def test_failure_branches_roll_back(self):
+        for enable_ipv6 in (False, True):
+            script = build_dd_script(
+                "123e4567-e89b-12d3-a456-426614174000",
+                enable_ipv6=enable_ipv6)
+            self.assertIn("_dd_rollback_to_original() {", script)
+            self.assertIn("DD_ORIG_DEFAULT + _dd_shift", script)
+            # 定义 1 处 + 失败分支调用（ipv6 两处 + 主失败一处）
+            self.assertGreaterEqual(
+                script.count("_dd_rollback_to_original"),
+                4 if enable_ipv6 else 2)
+
+
+class TestProtectedFailClosed(unittest.TestCase):
+    def test_unconfigured_vs_none_sentinel(self):
+        with mock.patch.object(dd_init, "PROTECTED_DD_PUBLIC_IPS",
+                               frozenset()), \
+                mock.patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(protected_dd_configured())
+        with mock.patch.object(dd_init, "PROTECTED_DD_PUBLIC_IPS",
+                               frozenset()), \
+                mock.patch.dict(os.environ,
+                                {"MBOT_PROTECTED_DD_IPS": "none"}):
+            self.assertTrue(protected_dd_configured())
+            self.assertFalse(
+                dd_init.is_protected_dd_target("203.0.113.9"))
+
+
+
+
+class TestDdInitGuardDeductionAndCancel(unittest.TestCase):
+    def test_guard_recommented_not_user_key_in_run_dd_init(self):
+        events = []
+        added = []
+
+        def fake_add(_ip, _pw, keys, **_kw):
+            added.append(list(keys))
+            return len(keys), len(keys), None
+
+        with mock.patch.object(dd_init, "wait_for_dd", return_value=True), \
+                mock.patch.object(dd_init, "verify_password_login",
+                                  return_value=(True, "ok")), \
+                mock.patch.object(dd_init, "add_ssh_keys",
+                                  side_effect=fake_add), \
+                mock.patch.object(
+                    dd_init, "disable_password_login_on_host") as disable:
+            result = dd_init.run_dd_init(
+                "203.0.113.9", "pw", None, instance_name="t",
+                ssh_keys=[GUARD, GUARD_RECOMMENTED],
+                user_ssh_keys=[GUARD_RECOMMENTED],
+                guard_ssh_keys=[GUARD],
+                on_event=lambda t, m: events.append(t))
+        self.assertTrue(result)
+        # user 列表扣除后为空，只补 guard 一把（身份去重）
+        self.assertEqual(added, [[GUARD]])
+        disable.assert_not_called()
+        self.assertIn("password_login_disable_skipped", events)
+
+    def test_cancel_emits_dd_cancelled_not_timeout(self):
+        import threading
+        stop = threading.Event()
+        stop.set()
+        events = []
+        with mock.patch.object(dd_init, "wait_for_dd", return_value=False):
+            result = dd_init.run_dd_init(
+                "203.0.113.9", "pw", None, instance_name="t",
+                stop_event=stop,
+                on_event=lambda t, m: events.append(t))
+        self.assertFalse(result)
+        self.assertIn("dd_cancelled", events)
+        self.assertNotIn("dd_timeout", events)
+
+
+if __name__ == "__main__":
+    unittest.main()

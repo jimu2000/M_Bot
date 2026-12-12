@@ -65,7 +65,7 @@ from telegram.ext import ContextTypes
 
 from oci.client import (OCI_CONFIG_LEGACY_PATH, OCI_CONFIG_ROOT_PATH,
                         OCI_CONFIG_SDK_PATH)
-from oci.dd_init import DD_SSH_PORT
+from oci.dd_init import DD_SSH_PORT, ssh_ports_to_try
 
 # 主机密钥确认（2026-01-07 审计 H5）：复用 web/ssh.py 的
 # ConfirmingHostKeyPolicy + 待确认流程（与面板同一套 known_hosts、
@@ -350,7 +350,9 @@ DANGEROUS_COMMAND_PATTERNS = [
 # Allowed SSH public key type prefixes (first column of an OpenSSH public key). 允许的 SSH 公钥类型前缀（OpenSSH 公钥第一列）。
 SSH_KEY_TYPES = ("ssh-rsa", "ssh-ed25519",
                  "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384",
-                 "ecdsa-sha2-nistp521", "ssh-dss")
+                 "ecdsa-sha2-nistp521",
+                 "sk-ssh-ed25519@openssh.com",
+                 "sk-ecdsa-sha2-nistp256@openssh.com")
 
 # ---- /oproxy ----
 # Allowed proxy protocol prefixes. 允许的代理协议前缀。
@@ -591,7 +593,6 @@ def _connect_host(host):
     不换端口重试。
     """
     hostname = host.get("host")
-    port = host.get("port") or 22
     username = host.get("username") or "root"
     key_path = host.get("key_path")
     if key_path:
@@ -607,11 +608,12 @@ def _connect_host(host):
     if key_path:
         kwargs["key_filename"] = key_path
         kwargs["look_for_keys"] = False
-    ports = [port]
-    if port != DD_SSH_PORT:
-        ports.append(DD_SSH_PORT)
-    if port != 22:
-        ports.append(22)
+    # 试探顺序统一口径（P1）：记录端口 → DD_SSH_PORT → 22。
+    # recorded_ssh_port 键存在时以它为准（None=没记录，走默认
+    # 顺序，不能把 host["port"] 的兜底 22 当记录端口排第一）；
+    # 键不存在（手动主机记录）时 host["port"] 就是记录端口。
+    recorded = host.get("recorded_ssh_port", host.get("port"))
+    ports = list(ssh_ports_to_try(recorded))
     auto_trust = bool(host.get("auto_trust_unknown_host_key"))
     pinned_retried = set()
     for attempt, try_port in enumerate(ports):
@@ -970,8 +972,9 @@ async def _handle_command_text(update, context, text):
 def validate_ssh_public_key(text):
     """校验 OpenSSH 公钥格式，返回 (ok, error)。
 
-    要求：类型在 SSH_KEY_TYPES 里 + base64 部分可解码 + 解码后的
-    blob 内嵌类型与声明一致 + 可选注释。私钥内容直接拒绝并明确提示。
+    委托 oci.dd_init.validate_ssh_public_key 真解析校验（wire
+    format 算法/字段/曲线方程），与 DD/网页端同一口径；私钥直接
+    拒绝并明确提示。ssh-dss 已不接受（OpenSSH 默认禁用）。
     """
     text = (text or "").strip()
     if not text:
@@ -982,20 +985,14 @@ def validate_ssh_public_key(text):
     if len(parts) < 2:
         return False, ("格式不对：应为“类型 base64 [注释]”，"
                        "例如 ssh-ed25519 AAAA... user@host。")
-    key_type, blob = parts[0], parts[1]
-    if key_type not in SSH_KEY_TYPES:
-        return False, (f"不支持的密钥类型：{key_type}"
+    if parts[0] not in SSH_KEY_TYPES:
+        return False, (f"不支持的密钥类型：{parts[0]}"
                        f"（支持：{', '.join(SSH_KEY_TYPES)}）。")
+    from oci.dd_init import validate_ssh_public_key as _validate
     try:
-        decoded = base64.b64decode(blob, validate=True)
-    except Exception:
-        return False, "base64 部分无效，不是合法的公钥。"
-    if len(decoded) < 4:
-        return False, "公钥太短，看起来不完整。"
-    inner_len = int.from_bytes(decoded[:4], "big")
-    inner_type = decoded[4:4 + inner_len].decode("ascii", errors="replace")
-    if inner_type != key_type:
-        return False, "公钥内容与声明的类型不符。"
+        _validate(text)
+    except ValueError as exc:
+        return False, f"{exc}。"
     return True, None
 
 

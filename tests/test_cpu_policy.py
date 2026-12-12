@@ -22,10 +22,8 @@ from tgbot.cpu_policy import (
     make_cpu_check_hook, save_cpu_policy,
 )
 
-FAKE_GUARD_PUB = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFAKEGUARDKEY "
-                  "m-bot-traffic-guard")
-FAKE_USER_PUB = ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFAKEUSERKEY "
-                 "user@example")
+FAKE_GUARD_PUB = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMD m-bot-traffic-guard"
+FAKE_USER_PUB = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC user@example"
 
 
 class _PolicyPathMixin(unittest.TestCase):

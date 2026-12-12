@@ -66,10 +66,30 @@ key_file = /home/user/.oci/fake-key.pem
 """
 
 
+_ECDSA_GENERATORS = {
+    "nistp256": ("6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296",
+                 "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5"),
+    "nistp384": ("aa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7",
+                 "3617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5f"),
+    "nistp521": ("00c6858e06b70404e9cd9e3ecb662395b4429c648139053fb521f828af606b4d3dbaa14b5e77efe75928fe1dc127a2ffa8de3348b3c1856a429bf97e7e31c2e5bd66",
+                 "011839296a789a3bc0045c8a5fb42c7d1bd998f54449579b446817afbd17273e662c97ee72995ef42640c550b9013fad0761353c7086a272c24088be94769fd16650"),
+}
+
+
 def fake_pubkey(key_type="ssh-ed25519", comment="user@host"):
-    """构造格式合法的假 SSH 公钥（blob 内嵌类型与声明一致）。"""
-    raw = key_type.encode()
-    blob = struct.pack(">I", len(raw)) + raw + b"\x01" * 32
+    """构造 wire format 合法的测试 SSH 公钥（真解析可过）。"""
+    def field(data):
+        return struct.pack(">I", len(data)) + data
+    if key_type == "ssh-ed25519":
+        fields = [bytes([1]) * 32]
+    elif key_type == "ssh-rsa":
+        fields = [b"\x01\x00\x01", b"\x00\xc0" + b"\x11" * 254 + b"\x03"]
+    else:
+        curve = key_type[len("ecdsa-sha2-"):]
+        x, y = _ECDSA_GENERATORS[curve]
+        fields = [curve.encode(),
+                  b"\x04" + bytes.fromhex(x) + bytes.fromhex(y)]
+    blob = field(key_type.encode()) + b"".join(field(f) for f in fields)
     return f"{key_type} {base64.b64encode(blob).decode()} {comment}"
 
 
@@ -271,8 +291,10 @@ class TestValidateSshPublicKey(unittest.TestCase):
 
     def test_rejects_blob_type_mismatch(self):
         # Declares ed25519, but the blob embeds ssh-rsa. 声明 ed25519，blob 里嵌的却是 ssh-rsa。
-        raw = b"ssh-rsa"
-        blob = struct.pack(">I", len(raw)) + raw + b"\x01" * 32
+        def field(data):
+            return struct.pack(">I", len(data)) + data
+        blob = (field(b"ssh-rsa") + field(b"\x01\x00\x01")
+                + field(b"\x00\xc0" + b"\x11" * 254 + b"\x03"))
         key = f"ssh-ed25519 {base64.b64encode(blob).decode()}"
         ok, error = hc.validate_ssh_public_key(key)
         self.assertFalse(ok)

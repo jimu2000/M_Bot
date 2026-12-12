@@ -42,6 +42,7 @@ from pydantic import BaseModel, Field
 
 from oci.client import OCIError
 from oci.dd_init import (DD_DISABLED_MESSAGE, DD_ENABLED,
+                         dedupe_ssh_public_keys,
                          validate_ssh_public_key)
 from oci.images import resolve_region_image_id
 from oci.instance import get_image_arch
@@ -138,16 +139,16 @@ def _parse_ssh_public_keys(raw):
         line = line.strip()
         if not line or line.startswith("#"):
             continue
-        if not line.startswith(_SSH_KEY_PREFIXES):
+        # 真解析校验（含 ecdsa/sk）：只看前缀会把 ssh-ed25519
+        # AAAA… 伪造公钥写进 keys 文件，DD 后当用户 key 计数。
+        try:
+            keys.append(validate_ssh_public_key(line))
+        except ValueError:
             return [], f"有一行不是合法的 SSH 公钥：{line[:40]}……"
-        parts = line.split()
-        if len(parts) < 2:
-            return [], f"有一行不是合法的 SSH 公钥：{line[:40]}……"
-        keys.append(line)
     if not keys:
         return [], "文件里没有合法的 SSH 公钥"
-    # 去重（同一把钥匙反复上传只留一条）。
-    return list(dict.fromkeys(keys)), None
+    # 按 (类型, blob) 身份去重（改注释重复上传只留一条）。
+    return dedupe_ssh_public_keys(keys), None
 
 
 def check_image_shape_match(shape, image_arch):
@@ -698,11 +699,16 @@ async def upload_ssh_keys(key_file: UploadFile = File(...),
         existing = []
         if os.path.isfile(target):
             with open(target, encoding="utf-8") as f:
-                existing = [ln.strip() for ln in f
-                            if ln.strip().startswith("ssh-")
-                            or ln.strip().startswith("ecdsa-")
-                            or ln.strip().startswith("sk-")]
-        merged = list(dict.fromkeys(existing + keys))
+                existing = []
+                for ln in f:
+                    ln = ln.strip()
+                    if not ln or ln.startswith("#"):
+                        continue
+                    try:
+                        existing.append(validate_ssh_public_key(ln))
+                    except ValueError:
+                        continue
+        merged = dedupe_ssh_public_keys(existing + keys)
         added = len(merged) - len(existing)
         parent = os.path.dirname(target)
         if parent:
