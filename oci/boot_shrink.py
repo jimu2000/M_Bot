@@ -1193,7 +1193,9 @@ def wait_for_ssh_port(host, port=None,
     任一端口通即返回 True；不传记录端口时就是默认顺序。DD 加固
     过的实例用默认端口、未加固的用 22，顺序探测同时覆盖。
     成功返回 True；超时抛 BootShrinkError（stage=verify-ssh）。
-    这是普通 TCP 连接探测，不是 OCI API/CLI。
+    这是普通 TCP 连接探测，不是 OCI API/CLI。连上后须读到 SSH
+    banner（"SSH-" 开头）才算成功：回退端口上若是非 SSH 服务
+    在监听，TCP 通也不能放行后续删旧盘/备份（审查修复）。
     """
     ports = ssh_ports_to_try(port)
     timeout = (SSH_PORT_WAIT_MAX_SECONDS if timeout_seconds is None
@@ -1207,8 +1209,17 @@ def wait_for_ssh_port(host, port=None,
             try:
                 sock = socket.create_connection((host, probe_port),
                                                 timeout=5)
-                sock.close()
-                return True
+                try:
+                    sock.settimeout(5)
+                    banner = sock.recv(64)
+                finally:
+                    sock.close()
+                if isinstance(banner, (bytes, bytearray)) and \
+                        bytes(banner).startswith(b"SSH-"):
+                    return True
+                last_exc = OSError(
+                    f"{host}:{probe_port} 不是 SSH 服务"
+                    f"（banner={banner!r:.60}）")
             except OSError as exc:  # noqa: BLE001 - 端口未开就继续等
                 last_exc = exc
         if time.monotonic() >= deadline:

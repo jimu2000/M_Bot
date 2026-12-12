@@ -151,10 +151,24 @@ def _is_tcp_connect_failure(exc):
     errors 字典里全是 TCP 失败时也算。DNS 解析失败（gaierror）
     与端口无关，不算。
     """
+    # paramiko SSHException（banner/协议/认证阶段，连接已建立）
+    # 不是 TCP 建连失败，即使其 __cause__ 是 TimeoutError（banner
+    # 超时）也不换端口；NoValidConnectionsError 是建连失败的
+    # 汇总（errors 字典全 TCP 时算），单独放行走下面的判断。
+    try:
+        import paramiko
+        ssh_exc = paramiko.SSHException
+        no_valid = getattr(paramiko, "NoValidConnectionsError", ())
+    except Exception:  # noqa: BLE001 - 无 paramiko 时按类名兜底
+        ssh_exc = ()
+        no_valid = ()
     seen = set()
     current = exc
     while current is not None and id(current) not in seen:
         seen.add(id(current))
+        if ssh_exc and isinstance(current, ssh_exc) and not (
+                no_valid and isinstance(current, no_valid)):
+            return False
         if isinstance(current, (ConnectionRefusedError, TimeoutError,
                                 ConnectionResetError,
                                 ConnectionAbortedError)):

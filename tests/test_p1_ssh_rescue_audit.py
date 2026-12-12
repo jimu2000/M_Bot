@@ -259,5 +259,79 @@ class SftpRescueTcpOnlyTest(unittest.TestCase):
         self.assertIn("2222", str(ctx.exception))
 
 
+class ReviewFixTest(unittest.TestCase):
+    """CodeRabbit 首轮审查修复回归。"""
+
+    def test_non_ssh_banner_not_success(self):
+        from oci.boot_shrink import BootShrinkError, wait_for_ssh_port
+        calls = []
+
+        def fake(address, timeout=None):
+            calls.append(address)
+            sock = MagicMock()
+            sock.recv.return_value = b"HTTP/1.1 200 OK\r\n"
+            return sock
+
+        with patch("oci.boot_shrink.socket.create_connection", fake):
+            with self.assertRaises(BootShrinkError):
+                wait_for_ssh_port(FAKE_HOST, port=2222,
+                                  timeout_seconds=1,
+                                  interval_seconds=0.1)
+        self.assertIn((FAKE_HOST, 22), calls)
+
+    def test_banner_timeout_does_not_switch_port(self):
+        import paramiko
+
+        from oci.sftp_rescue import _connect_target, \
+            _is_tcp_connect_failure
+        # SSHException 链上挂 TimeoutError 也不算 TCP 建连失败。
+        inner = paramiko.SSHException("banner timeout")
+        inner.__cause__ = TimeoutError("timed out")
+        self.assertFalse(_is_tcp_connect_failure(_wrap(inner)))
+        calls = []
+
+        def factory(host, port, user, key_file):
+            calls.append(port)
+            raise _wrap(inner)
+
+        with self.assertRaises(ValueError):
+            _connect_target(factory, FAKE_HOST, [2222, 22],
+                            "root", None)
+        self.assertEqual(calls, [2222])
+
+    def test_ufw_precise_match(self):
+        from oci.tftp_server import TFTPManager
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = TFTPManager(data_dir=tmp, port=10669)
+            cases = [
+                ("169/udp ALLOW IN Anywhere\n", False),
+                ("69/udp (v6) ALLOW IN Anywhere (v6)\n", False),
+                ("69/udp ALLOW IN 203.0.113.9\n", False),
+                ("69/udp ALLOW IN Anywhere\n", True),
+            ]
+            for text, covers in cases:
+                with patch.object(manager, "_ufw_status_active",
+                                  return_value=True), \
+                        patch.object(manager, "_ufw_status_text",
+                                     return_value=text), \
+                        patch("oci.tftp_server.subprocess.run") as run:
+                    run.return_value = MagicMock(
+                        returncode=0, stdout="", stderr="")
+                    applied, _note = manager._ufw_apply(allow=True)
+                if covers:
+                    self.assertFalse(applied, text)
+                    run.assert_not_called()
+                else:
+                    self.assertTrue(applied, text)
+                    run.assert_called_once()
+
+
+def _wrap(inner):
+    try:
+        raise ValueError("SSH 连接失败") from inner
+    except ValueError as exc:
+        return exc
+
+
 if __name__ == "__main__":
     unittest.main()

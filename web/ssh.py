@@ -487,7 +487,7 @@ def _key_from_pending_record(record):
     raise ValueError(f"不支持的主机密钥类型：{key_type}")
 
 
-def _record_pending_host_key(host, port, key):
+def _record_pending_host_key(host, port, key, superseded_expected=None):
     """记一条待确认主机密钥，返回 SHA256 指纹（落盘共享，bot/web 共见）。"""
     fingerprint, md5 = host_key_fingerprint(key)
     record = {
@@ -498,6 +498,9 @@ def _record_pending_host_key(host, port, key):
         "fingerprint": fingerprint,
         "md5_fingerprint": md5,
         "expires": time.time() + PENDING_HOST_KEY_TTL_SECONDS,
+        # 本次确认取代的预期指纹（预期不一致时记）：confirm 只清
+        # 这一条，确认期间新登记的预期指纹不误删（审查修复）。
+        "superseded_expected": superseded_expected,
     }
     with _PENDING_HOST_KEYS_LOCK:
         with _pending_host_keys_locked():
@@ -511,6 +514,7 @@ def _record_pending_host_key(host, port, key):
             "fingerprint": fingerprint,
             "md5_fingerprint": md5,
             "expires": record["expires"],
+            "superseded_expected": record.get("superseded_expected"),
         }
     return fingerprint
 
@@ -544,6 +548,7 @@ def _take_pending_host_key(host, port, fingerprint):
             "fingerprint": record["fingerprint"],
             "md5_fingerprint": record["md5_fingerprint"],
             "expires": record["expires"],
+            "superseded_expected": record.get("superseded_expected"),
         }
 
 
@@ -830,7 +835,9 @@ def confirm_host_key(host, port, fingerprint, force=False):
         written = _write_known_host(host, port, record["key"],
                                     replace=force)
     except Exception:
-        _record_pending_host_key(host, port, record["key"])
+        _record_pending_host_key(
+            host, port, record["key"],
+            superseded_expected=record.get("superseded_expected"))
         raise
     if not written:
         logger.warning("主机密钥确认未写入（%s:%s 已有条目且未 "
@@ -844,8 +851,12 @@ def confirm_host_key(host, port, fingerprint, force=False):
     # 的话 known_hosts 条目一旦被清，下次连接又会不一致卡死。
     try:
         expected = get_expected_host_key(host, port)
-        if expected is not None and not _fingerprints_match(
-                expected.get("fingerprint"), record["fingerprint"]):
+        superseded = record.get("superseded_expected")
+        if expected is not None and superseded and \
+                _fingerprints_match(expected.get("fingerprint"),
+                                    superseded) and \
+                not _fingerprints_match(expected.get("fingerprint"),
+                                        record["fingerprint"]):
             clear_expected_host_key(host, port)
     except Exception as exc:  # noqa: BLE001 - 清理失败不推翻已入库
         logger.warning("清理过期预期主机密钥失败（%s:%s）：%s",
@@ -930,7 +941,9 @@ class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):
                 logger.info("主机密钥与预期指纹一致，已自动信任：%s:%s（%s）",
                             self._host, self._port, fingerprint)
                 return
-            _record_pending_host_key(self._host, self._port, key)
+            _record_pending_host_key(
+                self._host, self._port, key,
+                superseded_expected=expected_fp)
             raise HostKeyChangedError(
                 self._host, self._port, fingerprint, key.get_name(),
                 expected_fingerprint=expected_fp,

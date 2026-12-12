@@ -612,12 +612,21 @@ class TFTPManager:
                            if active is False else
                            "UFW 状态未知，未改 UFW 规则")
         if allow:
-            # 69/udp 原本就放行时不算本次加的：applied=False，关时
-            # 不删原有规则（与 OCI 规则 already_existed 同款，P1）。
+            # 69/udp 原本就全放行时不算本次加的：applied=False，
+            # 关时不删原有规则（与 OCI already_existed 同款，P1）。
+            # 必须精确匹配（审查修复）：首列恰为 69/udp（169/udp
+            # 不算、69/udp (v6) 只覆盖 IPv6 不算）、ALLOW IN、
+            # 来源 Anywhere；只放行特定来源的既有规则不覆盖本次
+            # 来源，仍须执行 allow（ufw delete allow 69/udp 只删
+            # 全放行那条，不误删来源限定规则）。
             status_text = self._ufw_status_text() or ""
-            if any("69/udp" in line and "ALLOW" in line.upper()
-                   for line in status_text.splitlines()):
-                return False, "UFW 69/udp 原本已放行，不重复添加"
+            for line in status_text.splitlines():
+                fields = line.split()
+                if len(fields) >= 4 and fields[0] == "69/udp" \
+                        and fields[1].upper() == "ALLOW" \
+                        and fields[2].upper() == "IN" \
+                        and fields[3].lower() == "anywhere":
+                    return False, "UFW 69/udp 原本已全放行，不重复添加"
         cmd = ([_ufw_bin(), "allow", "69/udp"] if allow else
                [_ufw_bin(), "delete", "allow", "69/udp"])
         try:
@@ -849,7 +858,17 @@ class TFTPManager:
             except Exception as exc:  # noqa: BLE001 - 取不到 cli 只影响收回
                 logger.warning("TFTP 关闭时取面板 OCI 客户端失败（防火墙"
                                "规则可能未收回）：%s", exc)
+        firewall_before = state.get("firewall") or {}
         self._close_firewall(panel_cli, state.get("firewall"))
+        # 无 OCI 客户端时删不了自己加的规则：保留 firewall 记录
+        # 待清理（审查修复），tick 在能拿到 cli 时补删；直接清掉
+        # 记录会让 UDP 69 放行永久遗留且无人知晓。
+        pending_firewall = None
+        if panel_cli is None and firewall_before.get("rule") \
+                and not firewall_before.get("already_existed"):
+            pending_firewall = firewall_before
+            logger.warning("TFTP 关闭时无 OCI 客户端，防火墙规则"
+                           "保留待清理记录，tick 将重试")
         self._panel_cli = None
         # UFW 只收回本次真加上的；ufw_applied=False 说明 69/udp
         # 原本就放行，删了就是删原规则（P1）。旧状态记录没这个
@@ -872,7 +891,7 @@ class TFTPManager:
             "allowed_source": None,
             "allowed_source_kind": None,
             "stop_after_run_id": None,
-            "firewall": None,
+            "firewall": pending_firewall,
             "operator": operator or "",
         })
         self._record(state, "stop", operator, detail)
@@ -936,6 +955,31 @@ class TFTPManager:
         except Exception:  # noqa: BLE001 - web 层不可用时不自动关
             return None
 
+    def _retry_pending_firewall_locked(self, state):
+        """补删关闭时因无 OCI 客户端遗留的防火墙规则（持锁调用）。
+
+        state 已 disabled 且 firewall 记录还在（_do_stop_locked
+        保留的待清理记录）时，能拿到 cli 就删规则并清记录落盘；
+        拿不到就保留记录下轮再试，绝不静默丢弃。
+        """
+        record = state.get("firewall")
+        if not record or record.get("already_existed"):
+            return
+        panel_cli = self._panel_cli
+        if panel_cli is None and self.cli_factory is not None:
+            try:
+                panel_cli = self.cli_factory()
+            except Exception as exc:  # noqa: BLE001 - 下轮再试
+                logger.warning("TFTP 待清理防火墙取 OCI 客户端失败"
+                               "（保留记录重试）：%s", exc)
+                return
+        if panel_cli is None:
+            return
+        self._close_firewall(panel_cli, record)
+        state["firewall"] = None
+        self._save_state(state)
+        logger.info("TFTP 待清理防火墙规则已补删")
+
     def tick(self):
         """一次自动关检查（守护线程每 check_interval 秒调一次；
         测试直接调它）：到期或关联轮次结束就自动停。
@@ -949,6 +993,7 @@ class TFTPManager:
             state = self.load_state()
             if not state.get("enabled"):
                 self._stop_own_server_locked()
+                self._retry_pending_firewall_locked(state)
                 return
             if self._is_expired(state):
                 self._do_stop_locked(state, operator="auto",
@@ -1063,6 +1108,10 @@ class TFTPManager:
                         os.environ["MBOT_TFTP_NODE"] = node
                         self._own_node_ip = node
                     self._panel_cli = panel_cli
+                    # 补加后的防火墙归属必须落盘（审查修复）：不存
+                    # 的话 stop/tick 读到旧 already_existed=True 会
+                    # 跳过删规则，补加的规则永久遗留。
+                    self._save_state(state)
                     self._ensure_watchdog_locked()
                     return self._status_locked(state)
                 logger.warning("TFTP 启动恢复绑定 UDP %d 失败（保持关闭，"

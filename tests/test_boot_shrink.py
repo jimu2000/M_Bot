@@ -1039,6 +1039,7 @@ class TestWaitForSshPort(unittest.TestCase):
                 try:
                     server.settimeout(0.2)
                     conn, _ = server.accept()
+                    conn.sendall(b"SSH-2.0-test\r\n")
                     conn.close()
                 except socket.timeout:
                     pass
@@ -1075,7 +1076,9 @@ class TestWaitForSshPort(unittest.TestCase):
             calls.append(address)
             _host, port = address
             if port in open_ports:
-                return MagicMock()
+                sock = MagicMock()
+                sock.recv.return_value = b"SSH-2.0-test\r\n"
+                return sock
             raise OSError(f"Connection refused: {port}")
 
         return calls, _connect
