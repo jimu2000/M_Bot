@@ -189,6 +189,28 @@ def fmt_threshold_gb(gb):
     return f"{value}GB"
 
 
+def parse_custom_threshold_gb(text):
+    """解析用户自填阈值：350 / 350GB / 1.5TB / 500g 均可，返回 GB 数。
+
+    预设只是快捷填充，阈值可任意正数（小数亦可）；非法/非正数返回 None。
+    """
+    raw = str(text or "").strip().lower().replace(",", "").replace(" ", "")
+    mult = 1.0
+    for suffix, factor in (("tb", 1024.0), ("t", 1024.0),
+                           ("gb", 1.0), ("g", 1.0)):
+        if raw.endswith(suffix):
+            mult = factor
+            raw = raw[: -len(suffix)]
+            break
+    try:
+        value = float(raw) * mult
+    except (TypeError, ValueError):
+        return None
+    if value <= 0 or value != value or value in (float("inf"),):
+        return None
+    return int(value) if float(value).is_integer() else value
+
+
 def traffic_guard_action_label(action):
     """动作的中文名（未知动作回退到“仅通知”）。"""
     return TRAFFIC_GUARD_ACTION_LABELS.get(action,
@@ -236,10 +258,9 @@ def default_traffic_guard():
     }
 
 
-def load_traffic_guard(path=None):
-    """读流量守护配置（文件缺失 / 字段非法时用默认值补齐）。"""
+def _normalize_guard(data):
     cfg = default_traffic_guard()
-    data = _load_json(path or _config_path(TRAFFIC_GUARD_FILE), {})
+    data = data if isinstance(data, dict) else {}
     cfg["enabled"] = bool(data.get("enabled", False))
     try:
         threshold = float(data.get("threshold_gb",
@@ -248,9 +269,8 @@ def load_traffic_guard(path=None):
         threshold = TRAFFIC_GUARD_DEFAULT_THRESHOLD_GB
     if threshold <= 0:
         threshold = TRAFFIC_GUARD_DEFAULT_THRESHOLD_GB
-    if float(threshold).is_integer():
-        threshold = int(threshold)
-    cfg["threshold_gb"] = threshold
+    cfg["threshold_gb"] = (int(threshold) if float(threshold).is_integer()
+                           else threshold)
     cfg["action"] = (data.get("action") if data.get("action")
                      in TRAFFIC_GUARD_ACTIONS else "notify")
     cfg["notify_enabled"] = bool(data.get("notify_enabled", True))
@@ -261,22 +281,58 @@ def load_traffic_guard(path=None):
     return cfg
 
 
-def save_traffic_guard(cfg, path=None):
-    """保存流量守护配置（归一化后写盘），返回写盘的字典。"""
-    data = {
-        "enabled": bool(cfg.get("enabled", False)),
-        "threshold_gb": cfg.get("threshold_gb",
-                                TRAFFIC_GUARD_DEFAULT_THRESHOLD_GB),
-        "action": (cfg.get("action") if cfg.get("action")
-                   in TRAFFIC_GUARD_ACTIONS else "notify"),
-        "notify_enabled": bool(cfg.get("notify_enabled", True)),
-        "instance_ids": normalize_traffic_guard_instance_ids(
-            cfg.get("instance_ids")),
-        "last_triggered": cfg.get("last_triggered"),
-        "chat_id": cfg.get("chat_id"),
-    }
-    _save_json(path or _config_path(TRAFFIC_GUARD_FILE), data)
-    return data
+def traffic_guard_profiles(path=None):
+    """已配置看门狗的租户 profile 名列表（至少含 DEFAULT）。"""
+    data = _load_json(path or _config_path(TRAFFIC_GUARD_FILE), {})
+    profiles = data.get("profiles") if isinstance(data, dict) else None
+    names = list(profiles) if isinstance(profiles, dict) else []
+    return names or ["DEFAULT"]
+
+
+def load_traffic_guard(path=None, profile=None):
+    """读某租户流量守护配置（profile 缺省 DEFAULT）。
+
+    存储：顶层字段 = DEFAULT 租户（旧格式兼容），profiles[名] = 其他
+    租户各自独立配置；未配置的租户返回默认值。
+    """
+    data = _load_json(path or _config_path(TRAFFIC_GUARD_FILE), {})
+    if not isinstance(data, dict):
+        data = {}
+    name = str(profile or "DEFAULT")
+    if name != "DEFAULT":
+        profiles = data.get("profiles")
+        sub = profiles.get(name) if isinstance(profiles, dict) else None
+        cfg = _normalize_guard(sub)
+    else:
+        cfg = _normalize_guard(data)
+    cfg["profile"] = name
+    return cfg
+
+
+def save_traffic_guard(cfg, path=None, profile=None):
+    """保存某租户配置（其他租户不动），返回写盘的该租户字典。"""
+    target = path or _config_path(TRAFFIC_GUARD_FILE)
+    data = _load_json(target, {})
+    if not isinstance(data, dict):
+        data = {}
+    name = str(profile or cfg.get("profile") or "DEFAULT")
+    normalized = _normalize_guard(cfg)
+    if name == "DEFAULT":
+        profiles = data.get("profiles")
+        data = dict(normalized)
+        if isinstance(profiles, dict) and profiles:
+            data["profiles"] = profiles
+    else:
+        profiles = data.get("profiles")
+        if not isinstance(profiles, dict):
+            profiles = {}
+        profiles[name] = normalized
+        data["profiles"] = profiles
+        if "enabled" not in data:  # 旧文件无顶层时补默认顶层
+            data.update(_normalize_guard({}))
+            data["profiles"] = profiles
+    _save_json(target, data)
+    return {**normalized, "profile": name}
 
 
 def should_trigger_traffic_guard(cfg, used_gb, now=None):
@@ -298,7 +354,7 @@ def record_traffic_guard_trigger(cfg, now=None, path=None):
     """记录本次触发时间并保存配置（触发动作执行后调用）。"""
     now = now or datetime.now(timezone.utc)
     cfg["last_triggered"] = now.isoformat()
-    save_traffic_guard(cfg, path=path)
+    save_traffic_guard(cfg, path=path, profile=cfg.get("profile"))
     return cfg
 
 

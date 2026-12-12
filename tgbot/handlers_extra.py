@@ -189,6 +189,7 @@ from tgbot.keyboards import (
     cost_guard_confirm_keyboard,
     cost_guard_keyboard,
     traffic_guard_keyboard,
+    traffic_guard_scope_keyboard,
 )
 from tgbot.gfw import (
     GFW_CHECK_INTERVAL_MINUTES,
@@ -208,7 +209,8 @@ from tgbot.instance_credentials import (delete_pending_credential,
                                        prune_credentials,
                                        resolve_root_password,
                                        save_credential,
-                                       update_credential_ip)
+                                       update_credential_ip,
+                                       update_credential_ssh_port)
 from tgbot.task_store import start_cancel_watcher
 from tgbot.handlers_client import (put_remote_file, resolve_instance_ssh_target,
                                  run_remote_command)
@@ -297,6 +299,7 @@ from tgbot.monitoring import (
     load_ssl_watch,
     load_traffic_guard,
     next_traffic_guard_action,
+    parse_custom_threshold_gb,
     normalize_domain,
     parse_vnstat_monthly_gb,
     record_monitor_rule_trigger,
@@ -306,6 +309,7 @@ from tgbot.monitoring import (
     save_ssl_watch,
     save_traffic_guard,
     should_trigger_traffic_guard,
+    traffic_guard_profiles,
     traffic_guard_in_scope,
     ssl_reminder_due,
     TRAFFIC_GUARD_PRESET_LEVELS,
@@ -2480,10 +2484,21 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
             logger.warning("实例 %s 缺 root 密码，未起 DD 初始化。", name)
             continue
 
+        # DD 独立任务：抢机任务此时已 done，取消接口会拒绝已完成
+        # 任务，stop_event 接线等于摆设。每台注册 running 的 DD
+        # 任务，取消/跨进程取消监听覆盖整个 DD 生命周期。
+        dd_task_id = TASKS.register(
+            "dd", detail=f"实例 {name} DD 到 Debian 13",
+            label=f"DD · {name}")
+        if TASKS.tasks_file:
+            start_cancel_watcher(TASKS.tasks_file, dd_task_id,
+                                 TASKS.stop_event(dd_task_id))
         _actual_port = {}
 
         def _on_event(event_type, message, _name=name, _ip=public_ip,
-                      _iid=inst.get("instance_id")):
+                      _iid=inst.get("instance_id"),
+                      _actual_port=_actual_port,
+                      _dd_task_id=dd_task_id):
             # 只在关键节点双通道推送；等待过程不刷屏。
             if event_type == "dd_ready_port":
                 try:
@@ -2494,6 +2509,11 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
             if event_type == "dd_done":
                 _port = (_actual_port.get("port")
                          or normalize_ssh_port(preset.get("ssh_port")))
+                try:
+                    update_credential_ssh_port(_iid, _port, ip=_ip,
+                                               instance_name=_name)
+                except Exception:  # noqa: BLE001 - 写回失败不阻断
+                    pass
                 # DD 完成、新端口已确认可用：清理旧端口的防火墙规则，
                 # 只留当前端口（新实例 DD 前是 22；重装则用调用方在
                 # save_credential 覆盖前记下的旧端口）。
@@ -2511,7 +2531,11 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                                ssh_port=_port,
                                has_init_script=bool(dd_script),
                                lang=notify.get("lang") or "zh")
+            elif event_type == "dd_cancelled":
+                TASKS.update(_dd_task_id, status="cancelled",
+                             detail=message)
             elif event_type == "init_done":
+                TASKS.update(_dd_task_id, status="done", detail=message)
                 # init_done 的 message 已含验证结果（密码登录可用与否），
                 # 直接发双通道通知（Telegram + Bark）。
                 notify_dual(token, chat_id, "✅ 初始化完成", message)
@@ -2532,6 +2556,7 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                                 # 推失败通知（之前只记任务日志，用户收不到
                                 # 提醒；与网页版同步，见 web/tasks.py）。
                                 "dd_trigger_failed", "dd_host_key_changed"):
+                TASKS.update(_dd_task_id, status="failed", detail=message)
                 # message 本身已以“实例 {名}（{IP}）”开头（oci/dd_init.py
                 # 各事件消息），直接传，不再拼一遍实例前缀（之前拼了会让
                 # 实例行出现两次，用户在 Bark 历史里看到的第三条就是这样）。
@@ -2539,6 +2564,7 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                 _schedule_watchdog_auto(
                     _iid, _ip, _name, notify.get("region_code"),
                     token=token, chat_id=chat_id)
+            TASKS.append_log(_dd_task_id, message)
             if task_id is not None:
                 TASKS.append_log(task_id, message)
 
@@ -2565,9 +2591,7 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                                   instance_name=name,
                                   port=normalize_ssh_port(preset.get("ssh_port")),
                                   on_event=_on_event,
-                                  stop_event=(TASKS.stop_event(task_id)
-                                              if task_id is not None
-                                              else None),
+                                  stop_event=TASKS.stop_event(dd_task_id),
                                   ssh_keys=dd_keys,
                                   user_ssh_keys=dd_user_keys,
                                   guard_ssh_keys=_guard_keys_from_payload(dd_keys, dd_user_keys),
@@ -7529,6 +7553,7 @@ def fmt_traffic_guard(cfg, used_gb=None, used_note=None):
     used_note 是流量行的补充说明（如“2 台可达，1 台连不上”）。
     """
     lines = ["🛡️ 流量看门狗：", ""]
+    lines.append(f"租户：{cfg.get('profile') or 'DEFAULT'}（切换租户后各自独立）")
     lines.append(f"状态：{'✅ 开启' if cfg.get('enabled') else '⬜ 关闭'}")
     lines.append(f"阈值：{fmt_threshold_gb(cfg.get('threshold_gb'))} / 月")
     lines.append(f"超阈值动作：{traffic_guard_action_label(cfg.get('action'))}")
@@ -7548,6 +7573,7 @@ def fmt_traffic_guard(cfg, used_gb=None, used_note=None):
     if last:
         lines.append(f"上次触发：{str(last)[:19].replace('T', ' ')}")
     lines.append("")
+    lines.append("等级预设只是快捷填充，不锁定：阈值可点「自定义阈值」任意填，模式三选一，实例范围可逐台勾选（空选=全部）。")
     lines.append("等级预设（点下方按钮切换阈值）：")
     for gb, name, action, hint in TRAFFIC_GUARD_PRESET_LEVELS:
         lines.append(f"• {fmt_threshold_gb(gb)} {name}：{hint}")
@@ -7663,8 +7689,8 @@ async def handle_traffic_guard(update, context):
 
     本月流量用 vnstat（SSH 到实例上查），查不到也不影响改配置。
     """
-    cfg = load_traffic_guard()
-    used_gb, used_note = await _fetch_guard_monthly_gb(context)
+    cfg = load_traffic_guard(profile=get_current_profile(context))
+    used_gb, used_note = await _fetch_guard_monthly_gb(context, cfg=cfg)
     await _reply(update, context, fmt_traffic_guard(cfg, used_gb, used_note),
                  reply_markup=traffic_guard_keyboard(cfg))
 
@@ -7678,13 +7704,58 @@ async def traffic_guard_callback(update, context):
     """
     parts = _callback_data(update).split(":")
     action = parts[1] if len(parts) > 1 else ""
-    cfg = load_traffic_guard()
+    cfg = load_traffic_guard(profile=get_current_profile(context))
     if update.effective_chat is not None:
         cfg["chat_id"] = update.effective_chat.id
     if action == "toggle":
         cfg["enabled"] = not cfg.get("enabled")
     elif action == "action":
-        cfg["action"] = next_traffic_guard_action(cfg.get("action"))
+        # 显式三选一（g:action:notify/block/limit）；旧 g:action 循环兼容。
+        picked = parts[2] if len(parts) == 3 else None
+        cfg["action"] = (picked if picked in ("notify", "block", "limit")
+                         else next_traffic_guard_action(cfg.get("action")))
+    elif action == "custom":
+        save_traffic_guard(cfg, profile=cfg.get("profile"))
+        context.user_data["pending_input"] = {"kind": "guard_threshold"}
+        await _reply(update, context,
+                     "✏️ 请回复自定义阈值（任意正数，如 350、350GB、1.5TB）：")
+        return
+    elif action == "scope":
+        save_traffic_guard(cfg, profile=cfg.get("profile"))
+        if len(parts) == 3 and parts[2] == "all":
+            cfg["instance_ids"] = []
+            save_traffic_guard(cfg, profile=cfg.get("profile"))
+        elif len(parts) == 3:
+            ids = context.user_data.get("guard_scope_ids") or []
+            try:
+                ocid = ids[int(parts[2])]
+            except (ValueError, IndexError):
+                await _reply(update, context, "实例列表已过期，请重新打开范围选择。")
+                return
+            scope = list(cfg.get("instance_ids") or [])
+            if ocid in scope:
+                scope.remove(ocid)
+            else:
+                scope.append(ocid)
+            cfg["instance_ids"] = scope
+            save_traffic_guard(cfg, profile=cfg.get("profile"))
+        try:
+            instances = await run_sync(list_instances, get_cli(context),
+                                       get_compartment(context))
+        except Exception as exc:  # noqa: BLE001
+            await _reply(update, context, f"❌ 查实例列表失败：{fmt_error(exc)}")
+            return
+        context.user_data["guard_scope_ids"] = [i.get("id") for i in instances]
+        scope = cfg.get("instance_ids") or []
+        await _reply(update, context,
+                     "🎯 实例范围（逐台勾选，空选 = 全部实例）：\n"
+                     + (f"当前指定 {len(scope)} 台。" if scope else "当前：全部实例。"),
+                     reply_markup=traffic_guard_scope_keyboard(instances, cfg))
+        return
+    elif action == "back":
+        save_traffic_guard(cfg, profile=cfg.get("profile"))
+        await handle_traffic_guard(update, context)
+        return
     elif action == "notify":
         cfg["notify_enabled"] = not cfg.get("notify_enabled", True)
     elif action == "threshold" and len(parts) == 3:
@@ -7697,14 +7768,57 @@ async def traffic_guard_callback(update, context):
             await _reply(update, context, "阈值必须大于 0，请重新选择。")
             return
         cfg["threshold_gb"] = threshold
+    elif action == "apply_all":
+        save_traffic_guard(cfg, profile=cfg.get("profile"))
+        await _guard_apply_all(update, context, cfg)
+        return
     elif action == "unblock":
-        save_traffic_guard(cfg)
+        save_traffic_guard(cfg, profile=cfg.get("profile"))
         await _guard_unblock(update, context)
         return
     else:
         await _reply(update, context, "参数错误，请重新打开流量看门狗菜单。")
         return
-    save_traffic_guard(cfg)
+    save_traffic_guard(cfg, profile=cfg.get("profile"))
+    await handle_traffic_guard(update, context)
+
+
+
+async def _guard_apply_all(update, context, cfg):
+    """一键应用当前设置到全部租户/全部实例，逐台回报成功失败。"""
+    from tgbot.watchdog import apply_watchdog_settings_command
+    lines = ["⚡ 一键应用到全部租户/全部实例："]
+    for profile in list(bot_config.PROFILES):
+        guard = load_traffic_guard(profile=profile)
+        guard.update({"enabled": cfg.get("enabled"),
+                      "threshold_gb": cfg.get("threshold_gb"),
+                      "action": cfg.get("action"),
+                      "notify_enabled": cfg.get("notify_enabled", True),
+                      "instance_ids": [],
+                      "chat_id": cfg.get("chat_id")})
+        save_traffic_guard(guard, profile=profile)
+        try:
+            cli = bot_config.get_oci_client(profile=profile)
+            instances = await run_sync(
+                list_instances, cli,
+                bot_config.get_compartment_id(profile))
+            instances = await run_sync(attach_public_ips, cli, instances)
+        except Exception as exc:  # noqa: BLE001 - 单租户失败不中断
+            lines.append(f"❌ {profile}：查实例失败 {fmt_error(exc)}")
+            continue
+        running = [i for i in instances
+                   if i.get("lifecycle-state") == "RUNNING"]
+        if not running:
+            lines.append(f"✅ {profile}：无运行中实例，配置已保存")
+        ok_names, failed = await _run_guard_command_on_instances(
+            apply_watchdog_settings_command(
+                cfg.get("threshold_gb"), cfg.get("action"),
+                cfg.get("notify_enabled", True)), running)
+        for name in ok_names:
+            lines.append(f"✅ {profile} / {name}：已应用")
+        for name, reason in failed:
+            lines.append(f"❌ {profile} / {name}：{reason}")
+    await _reply(update, context, "\n".join(lines))
     await handle_traffic_guard(update, context)
 
 
@@ -8794,6 +8908,22 @@ async def text_input_callback(update, context):
         context.user_data.pop("pending_input", None)
         await _delete_secret_message(update, context)
         await _handle_reauth_password(update, context, text)
+        return
+    if kind == "guard_threshold":
+        context.user_data.pop("pending_input", None)
+        threshold = parse_custom_threshold_gb(text)
+        if threshold is None:
+            await _reply(update, context,
+                         "❌ 阈值须为正数（如 350、350GB、1.5TB），请重新点「自定义阈值」再填。")
+            return
+        cfg = load_traffic_guard(profile=get_current_profile(context))
+        cfg["threshold_gb"] = threshold
+        if chat_id is not None:
+            cfg["chat_id"] = chat_id
+        save_traffic_guard(cfg, profile=cfg.get("profile"))
+        await _reply(update, context,
+                     f"✅ 阈值已设为 {fmt_threshold_gb(threshold)} / 月。")
+        await handle_traffic_guard(update, context)
         return
     if kind == "ssl_domain":
         context.user_data.pop("pending_input", None)
@@ -12106,7 +12236,6 @@ async def _monitor_rules_step(context, instances=None, changes=None):
                 text=f"监控规则检查失败：{used_note}，本次跳过自动关机。")
     if instances is None:
         try:
-            profile = bot_config.DEFAULT_PROFILE
             cli = bot_config.get_oci_client(profile=profile)
             compartment = bot_config.get_compartment_id(profile)
             instances = await run_sync(list_instances, cli, compartment)
@@ -12163,7 +12292,16 @@ async def _traffic_guard_step(context, instances=None):
     limit 在全部运行中实例上限速 200K。instances 是 job 已查好的
     列表（可为 None，流量查询与动作需要时再查）。
     """
-    cfg = load_traffic_guard()
+    # 每租户独立配置逐个检查；instances 只属于 DEFAULT 租户。
+    for profile in traffic_guard_profiles():
+        await _traffic_guard_step_profile(
+            context, profile,
+            instances if profile == "DEFAULT" else None)
+    return
+
+
+async def _traffic_guard_step_profile(context, profile, instances=None):
+    cfg = load_traffic_guard(profile=profile)
     if not cfg.get("enabled"):
         return
     chat_id = cfg.get("chat_id") or (context.bot_data.get("monitor")
@@ -12171,6 +12309,19 @@ async def _traffic_guard_step(context, instances=None):
     if not chat_id and cfg.get("notify_enabled", True):
         logger.warning("流量看门狗已开启但未记录通知 chat_id，跳过本次检查")
         return
+    if instances is None and profile != "DEFAULT":
+        try:
+            cli = bot_config.get_oci_client(profile=profile)
+            instances = await run_sync(
+                list_instances, cli,
+                bot_config.get_compartment_id(profile))
+            instances = await run_sync(attach_public_ips, cli, instances)
+        except Exception as exc:  # noqa: BLE001
+            if cfg.get("notify_enabled", True) and chat_id:
+                await context.bot.send_message(
+                    chat_id=chat_id,
+                    text=f"流量看门狗（{profile}）查实例失败：{fmt_error(exc)}")
+            return
     used_gb, used_note = await _fetch_guard_monthly_gb(context, instances, cfg)
     if used_gb is None:
         if cfg.get("notify_enabled", True):

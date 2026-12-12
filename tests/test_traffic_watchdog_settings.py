@@ -53,5 +53,58 @@ class InstanceStatusOnPage(unittest.TestCase):
   html=open(os.path.join(root,"web/templates/monitor.html"),encoding="utf-8").read()
   js=open(os.path.join(root,"web/static/js/monitor.js"),encoding="utf-8").read()
   self.assertIn("每台实例看门狗状态",html);self.assertIn("guard-instances-status",html)
-  self.assertIn('"/api/instances"',js);self.assertIn('"/watchdog"',js)
+  self.assertIn("/api/instances?profile=",js);self.assertIn("/watchdog?profile=",js)
   self.assertIn("threshold_gb",js);self.assertIn("used_gb",js);self.assertIn("guard-summary",js)
+
+class CustomSettings(unittest.TestCase):
+ def test_parse_custom_threshold(self):
+  self.assertEqual(mon.parse_custom_threshold_gb("350"),350)
+  self.assertEqual(mon.parse_custom_threshold_gb("350GB"),350)
+  self.assertEqual(mon.parse_custom_threshold_gb("1.5TB"),1536)
+  self.assertEqual(mon.parse_custom_threshold_gb("0.5"),0.5)
+  for bad in ("","0","-5","abc","inf"):
+   self.assertIsNone(mon.parse_custom_threshold_gb(bad))
+ def test_custom_roundtrip_echo(self):
+  mon.save_traffic_guard({"enabled":True,"threshold_gb":mon.parse_custom_threshold_gb("1.5TB"),"action":"limit","notify_enabled":True,"instance_ids":["ocid1.instance.oc1..x"]})
+  cfg=mon.load_traffic_guard();self.assertEqual(cfg["threshold_gb"],1536);self.assertEqual(cfg["action"],"limit")
+ def test_bot_custom_and_scope_buttons(self):
+  from tgbot.keyboards import traffic_guard_keyboard, traffic_guard_scope_keyboard
+  kb=traffic_guard_keyboard({"enabled":True,"action":"block","threshold_gb":350,"instance_ids":[]})
+  data=[b.callback_data for row in kb.inline_keyboard for b in row]
+  self.assertIn("g:custom",data);self.assertIn("g:scope",data)
+  self.assertIn("g:action:notify",data);self.assertIn("g:action:block",data);self.assertIn("g:action:limit",data)
+  sk=traffic_guard_scope_keyboard([{"id":"ocid1.instance.oc1..x","display-name":"a"}],{"instance_ids":["ocid1.instance.oc1..x"]})
+  sdata=[b.callback_data for row in sk.inline_keyboard for b in row]
+  self.assertIn("g:scope:all",sdata);self.assertIn("g:scope:0",sdata);self.assertIn("g:back",sdata)
+ def test_page_custom_not_locked(self):
+  root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+  html=open(os.path.join(root,"web/templates/monitor.html"),encoding="utf-8").read()
+  js=open(os.path.join(root,"web/static/js/monitor.js"),encoding="utf-8").read()
+  self.assertIn("不锁定",html);self.assertIn('step="any"',html)
+  self.assertIn("guard-scope-check",js);self.assertIn("saved_echo",js)
+
+class TenantAndApplyAll(unittest.TestCase):
+ def test_per_tenant_independent(self):
+  mon.save_traffic_guard({"enabled":True,"threshold_gb":200,"action":"notify"},profile="DEFAULT")
+  mon.save_traffic_guard({"enabled":True,"threshold_gb":350,"action":"block","instance_ids":["ocid1.instance.oc1..y"]},profile="ACCOUNT2")
+  mon.save_traffic_guard({"enabled":False,"threshold_gb":9216,"action":"limit"},profile="ACCOUNT3")
+  self.assertEqual(mon.load_traffic_guard()["threshold_gb"],200)
+  a2=mon.load_traffic_guard(profile="ACCOUNT2");self.assertEqual((a2["threshold_gb"],a2["action"]),(350,"block"))
+  self.assertEqual(mon.load_traffic_guard(profile="ACCOUNT3")["action"],"limit")
+  self.assertEqual(set(mon.traffic_guard_profiles()),{"ACCOUNT2","ACCOUNT3"})
+  # 改默认不影响其他租户
+  mon.save_traffic_guard({"enabled":True,"threshold_gb":500,"action":"limit"},profile="DEFAULT")
+  self.assertEqual(mon.load_traffic_guard(profile="ACCOUNT2")["threshold_gb"],350)
+ def test_apply_command(self):
+  from tgbot.watchdog import apply_watchdog_settings_command
+  cmd=apply_watchdog_settings_command(1536,"notify",False)
+  self.assertIn("MONTHLY_LIMIT_GB = 1536",cmd);self.assertIn("OVER_LIMIT_MODE = 2",cmd)
+  self.assertIn(".traffic_guard_bark.off",cmd);self.assertIn("selfheal",cmd)
+  cmd2=apply_watchdog_settings_command(350,"block",True)
+  self.assertIn("OVER_LIMIT_MODE = 0",cmd2)
+ def test_page_tenant_and_apply_all(self):
+  root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+  html=open(os.path.join(root,"web/templates/monitor.html"),encoding="utf-8").read()
+  js=open(os.path.join(root,"web/static/js/monitor.js"),encoding="utf-8").read()
+  self.assertIn("profile-select",html);self.assertIn("btn-apply-all",html)
+  self.assertIn("fillProfileSelect",js);self.assertIn("apply-all",js);self.assertIn("currentProfile",js)

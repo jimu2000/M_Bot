@@ -514,6 +514,32 @@ def fix_network_conflict_command():
     )
 
 
+def apply_watchdog_settings_command(threshold_gb, action, notify_enabled=True):
+    """一键应用设置到单机脚本：改阈值/模式/通知并重建自愈基线。
+
+    action: block=0 / limit=1 / notify=2。通知关 = Bark 配置改名 .off
+    （脚本读不到即不推），开 = 改回。改完跑 selfheal --install 重建
+    只读备份与哈希基线，防自愈把新设置当篡改还原。脚本未装时失败。
+    """
+    mode = {"block": 0, "limit": 1, "notify": 2}.get(action, 2)
+    threshold = float(threshold_gb)
+    bark = (f"[ -f {WATCHDOG_CONFIG_PATH}.off ] && "
+            f"mv {WATCHDOG_CONFIG_PATH}.off {WATCHDOG_CONFIG_PATH} || true"
+            if notify_enabled else
+            f"[ -f {WATCHDOG_CONFIG_PATH} ] && "
+            f"mv {WATCHDOG_CONFIG_PATH} {WATCHDOG_CONFIG_PATH}.off || true")
+    return (
+        f"test -f {WATCHDOG_SCRIPT_PATH} || {{ echo NOT_INSTALLED; exit 3; }}; "
+        f"sed -i -E 's/^MONTHLY_LIMIT_GB[[:space:]]*=.*/MONTHLY_LIMIT_GB = {threshold}/' {WATCHDOG_SCRIPT_PATH} && "
+        f"sed -i -E 's/^OVER_LIMIT_MODE[[:space:]]*=.*/OVER_LIMIT_MODE = {mode}/' {WATCHDOG_SCRIPT_PATH} && "
+        f"grep -Eq '^MONTHLY_LIMIT_GB[[:space:]]*=[[:space:]]*{threshold}' {WATCHDOG_SCRIPT_PATH} && "
+        f"grep -Eq '^OVER_LIMIT_MODE[[:space:]]*=[[:space:]]*{mode}([^0-9]|$)' {WATCHDOG_SCRIPT_PATH} && "
+        f"({bark}) && "
+        f"rm -f {WATCHDOG_DISABLED_MARKER} && "
+        f"/bin/bash {SELFHEAL_SCRIPT_PATH} --install >/dev/null 2>&1; "
+        f"echo APPLIED threshold={threshold} mode={mode}")
+
+
 def disable_watchdog(host, run_command):
     """关闭一台主机的看门狗：写禁用标记 + 摘 cron/timer + 解除熔断。
 

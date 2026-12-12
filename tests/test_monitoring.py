@@ -50,8 +50,11 @@ class TestTrafficGuardConfig(MonitoringTestCase):
             "enabled": False,
             "threshold_gb": 200,
             "action": "notify",
+            "notify_enabled": True,
+            "instance_ids": [],
             "last_triggered": None,
             "chat_id": None,
+            "profile": "DEFAULT",
         })
 
     def test_corrupted_file_returns_defaults(self):
@@ -67,11 +70,14 @@ class TestTrafficGuardConfig(MonitoringTestCase):
             "enabled": True,
             "threshold_gb": 5120,
             "action": "block",
+            "notify_enabled": True,
+            "instance_ids": [],
             "last_triggered": "2026-11-23T10:00:00+00:00",
             "chat_id": 654321,
         }
         mon.save_traffic_guard(cfg)
-        self.assertEqual(mon.load_traffic_guard(), cfg)
+        self.assertEqual(mon.load_traffic_guard(),
+                         {**cfg, "profile": "DEFAULT"})
 
     def test_invalid_action_falls_back_to_notify(self):
         self.write_json(mon.TRAFFIC_GUARD_FILE,

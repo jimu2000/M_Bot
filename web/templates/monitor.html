@@ -7,6 +7,8 @@
 <div class="page-head">
   <h1 data-i18n="monitor.title">流量看门狗</h1>
   <div class="spacer"></div>
+  <label for="profile-select" style="color: var(--text-muted);" data-i18n="instances.profile">Profile</label>
+  <select id="profile-select" style="width: auto;" aria-label="切换租户"></select>
   <button type="button" class="btn" id="btn-refresh-monitor" data-i18n="monitor.refresh">↻ 刷新</button>
 </div>
 <p style="color: var(--text-muted); margin-top: -8px;" data-i18n="monitor.intro">
@@ -24,7 +26,7 @@
     <h2 data-i18n="monitor.settings_title">看门狗设置</h2>
     <div class="form-group"><label><input type="checkbox" id="guard-enabled"> <span data-i18n="monitor.guard_enabled">开启流量看门狗</span></label></div>
     <div class="form-group">
-      <label data-i18n="monitor.preset_title">等级预设（点选自动填阈值与推荐模式）</label>
+      <label data-i18n="monitor.preset_title">等级预设（快捷填充，不锁定；点选自动填阈值与推荐模式，之后可任意改）</label>
       <div id="guard-presets" style="display: flex; gap: 8px; flex-wrap: wrap;">
         <button type="button" class="btn guard-preset" data-threshold="200" data-action="notify" data-i18n="monitor.preset_200">200GB 日常提醒（推荐）</button>
         <button type="button" class="btn guard-preset" data-threshold="1024" data-action="notify" data-i18n="monitor.preset_1tb">1TB 轻度使用</button>
@@ -35,7 +37,8 @@
     </div>
     <div class="form-group">
       <label for="guard-threshold" data-i18n="monitor.guard_threshold">流量阈值（GB，本月出站流量）</label>
-      <input type="number" id="guard-threshold" min="1" step="1" value="200" style="width: 100%;">
+      <input type="number" id="guard-threshold" min="0" step="any" value="200" style="width: 100%;">
+      <p style="color: var(--text-muted);" data-i18n="monitor.custom_hint">阈值可任意填（小数亦可，如 350 或 1536）；模式自选；预设只是快捷填充，不会锁定。</p>
     </div>
     <div class="form-group">
       <label for="guard-action" data-i18n="monitor.guard_action">超阈值模式</label>
@@ -48,14 +51,16 @@
     </div>
     <div class="form-group"><label><input type="checkbox" id="guard-notify"> <span data-i18n="monitor.guard_notify">触发时发送通知（Telegram / Bark）</span></label></div>
     <div class="form-group">
-      <label for="guard-instances" data-i18n="monitor.guard_scope">实例范围（每行一个实例 OCID，留空 = 全部实例）</label>
+      <label for="guard-instances" data-i18n="monitor.guard_scope">实例范围（在上方状态表勾选，或每行一个实例 OCID；留空 = 全部实例）</label>
       <textarea id="guard-instances" rows="4" autocomplete="off" spellcheck="false" placeholder="ocid1.instance.oc1…" style="width: 100%;"></textarea>
     </div>
     <p id="guard-last" style="color: var(--text-muted);"></p>
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
       <button type="button" class="btn btn-primary" id="btn-save-guard" data-i18n="monitor.save">保存设置</button>
+      <button type="button" class="btn" id="btn-apply-all" data-i18n="monitor.apply_all">⚡ 一键应用到全部租户/全部实例</button>
     </div>
     <p id="guard-saved" hidden data-i18n="monitor.saved">已保存。</p>
+    <div id="guard-apply-results"></div>
   </div>
 </div>
 {% endblock %}

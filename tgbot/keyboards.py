@@ -798,8 +798,9 @@ def traffic_guard_keyboard(cfg, presets=None):
         [InlineKeyboardButton("✅ 关闭流量看门狗" if enabled else "🚀 开启流量看门狗",
                               callback_data="g:toggle")],
         [InlineKeyboardButton(
-            f"动作：{traffic_guard_action_label(action)}（点切换）",
-            callback_data="g:action")],
+            ("✅ " if action == a else "") + traffic_guard_action_label(a),
+            callback_data=f"g:action:{a}")
+         for a in ("notify", "block", "limit")],
         [InlineKeyboardButton(
             "🔔 通知：开（点关闭）" if cfg.get("notify_enabled", True)
             else "🔕 通知：关（点开启）",
@@ -815,9 +816,36 @@ def traffic_guard_keyboard(cfg, presets=None):
             row.append(InlineKeyboardButton(label,
                                             callback_data=f"g:threshold:{gb}"))
         rows.append(row)
+    scope = cfg.get("instance_ids") or []
+    rows.append([InlineKeyboardButton(
+        "✏️ 自定义阈值（任意填，如 350 或 1.5TB）",
+        callback_data="g:custom")])
+    rows.append([InlineKeyboardButton(
+        f"🎯 实例范围：{len(scope)} 台指定（点选）" if scope
+        else "🎯 实例范围：全部实例（点选）",
+        callback_data="g:scope")])
+    rows.append([InlineKeyboardButton("⚡ 一键应用到全部租户/全部实例",
+                                      callback_data="g:apply_all")])
     rows.append([InlineKeyboardButton("🔓 解除限制（取消阻断/限速）",
                                       callback_data="g:unblock")])
     rows.append([InlineKeyboardButton("◀ Oracle 菜单", callback_data="o:menu")])
+    return InlineKeyboardMarkup(rows)
+
+
+def traffic_guard_scope_keyboard(instances, cfg):
+    """流量看门狗实例范围勾选键盘：空选 = 全部实例。"""
+    scope = set(cfg.get("instance_ids") or [])
+    rows = [[InlineKeyboardButton(
+        "✅ 全部实例（清空指定）" if not scope else "全部实例（清空指定）",
+        callback_data="g:scope:all")]]
+    for idx, inst in enumerate(instances or []):
+        ocid = inst.get("id") or ""
+        name = inst.get("display-name") or ocid[-4:] or "?"
+        mark = "✅" if ocid in scope else "⬜"
+        rows.append([InlineKeyboardButton(
+            f"{mark} {name}", callback_data=f"g:scope:{idx}")])
+    rows.append([InlineKeyboardButton("◀ 返回流量看门狗",
+                                      callback_data="g:back")])
     return InlineKeyboardMarkup(rows)
 
 

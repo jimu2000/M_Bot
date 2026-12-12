@@ -7,6 +7,18 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [2.43.31] - 2026-12-12
+
+Patch release (patch +1): traffic watchdog is fully user-configurable. Note: z's patch moves to v2.43.32.
+
+- **Free-form settings**: any threshold (decimals allowed; bot accepts 350 / 350GB / 1.5TB), any of the three modes, per-instance scope ticking (none ticked = all instances); preset levels only quick-fill and never lock.
+- **Panel**: threshold input uses step=any with a free-form hint; the per-instance status table gains an in-scope checkbox column synced with the OCID textarea (all ticked = all instances); saving echoes the stored state/threshold/mode/scope and refreshes the table.
+- **Bot menu 37**: new custom-threshold text input and per-instance scope keyboard; actions are explicit three buttons (notify / block / limit), legacy cycle callback still accepted.
+- **Tenant switching**: the watchdog page gains a tenant dropdown (three accounts); per-tenant instance status and settings are shown and saved independently (config stored per profile, legacy top-level format stays the default tenant); bot menu 37 reads/writes the current tenant and trigger checks run per tenant.
+- **One-click apply**: panel and bot can apply threshold/mode/notify to all tenants and all instances in one tap (pushed to each host's script with self-heal baseline rebuilt; host script gains a notify-only mode), reporting per-instance success/failure without one failure stopping the rest.
+- **Version bump to v2.43.31**: VERSION, both READMEs, and the three MBOT_PINNED_TAG copies move together.
+- **Tests**: custom-threshold parsing/echo, bot custom/scope buttons, panel not-locked assertions; 180 monitor tests pass.
+
 ## [2.43.30] - 2026-12-12
 
 Patch release (patch +1): traffic watchdog preset levels and hints. Note: z's patch moves to v2.43.31.
