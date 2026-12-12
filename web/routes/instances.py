@@ -261,6 +261,46 @@ def _refresh_cpu_models_background(instances, ips, cpu_models):
         threading.Thread(target=_worker, daemon=True).start()
 
 
+_DETAIL_FETCH_IN_FLIGHT = set()
+_DETAIL_FETCH_LAST_ATTEMPT = {}
+
+
+def _refresh_detail_background(instance_id, public_ip, need_cpu, need_os):
+    """详情页后台补检测 CPU/OS（不阻塞详情接口）。
+
+    未记录 SSH 端口的机器探针要逐个试探端口并等超时，同步检测会让
+    详情弹窗整页卡在“加载中…”；改后台线程检测写缓存，下次打开显示。
+    同一实例 60 秒冷却、同时只跑一份。
+    """
+    if not instance_id or not public_ip or not (need_cpu or need_os):
+        return
+    now = time.monotonic()
+    with _CPU_FETCH_LOCK:
+        if instance_id in _DETAIL_FETCH_IN_FLIGHT:
+            return
+        last = _DETAIL_FETCH_LAST_ATTEMPT.get(instance_id)
+        if last is not None and now - last < _CPU_FETCH_COOLDOWN_SECONDS:
+            return
+        _DETAIL_FETCH_IN_FLIGHT.add(instance_id)
+        _DETAIL_FETCH_LAST_ATTEMPT[instance_id] = now
+
+    def _worker():
+        with _CPU_FETCH_SEMAPHORE:
+            try:
+                host = host_for_ip(public_ip, instance_id)
+                if need_cpu:
+                    get_cpu_model(instance_id, host, run_remote_command)
+                if need_os:
+                    get_os_version(instance_id, host, run_remote_command)
+            except Exception:  # noqa: BLE001 - 后台检测失败只留缓存缺失
+                pass
+            finally:
+                with _CPU_FETCH_LOCK:
+                    _DETAIL_FETCH_IN_FLIGHT.discard(instance_id)
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+
 def clear_instance_list_cache(profile=None):
     """清实例列表缓存：指定 profile 时只清该账号，否则全清。
 
@@ -694,7 +734,7 @@ def detail(instance_id: str,
     """查单个实例详情（含公网 IP、内网 IP、IPv6 列表、启动盘大小）。
 
     另含 cpu_model 与 os_version：缓存的 CPU 型号与系统版本；无缓存
-    且实例运行中时同步 SSH 检测一次（约 2-4 秒），检测失败为 None。
+    时后台 SSH 补检测（不阻塞详情返回），本次为 None。
     """
     try:
         cli, compartment_id = resolve_profile(profile, region)
@@ -710,27 +750,19 @@ def detail(instance_id: str,
     cpu_model = cached_cpu_model(instance_id)
     os_version = cached_os_version(instance_id)
     if detail_data.get("lifecycle-state") == "RUNNING" and public_ip:
-        if cpu_model is None:
-            cpu_model = get_cpu_model(instance_id, host_for_ip(public_ip, instance_id),
-                                      run_remote_command)
-        if os_version is None:
-            os_version = get_os_version(instance_id,
-                                        host_for_ip(public_ip, instance_id),
-                                        run_remote_command)
-    # ipv6_disabled: only meaningful when the cloud has assigned an IPv6
-    # address and the instance is RUNNING (a stopped instance cannot be
-    # SSH-probed; probing it would only burn connect timeouts).
-    # ipv6_disabled：云上有地址且实例运行中时才有意义（停机实例 SSH
-    # 不通，探查只会白白等连接超时）。
-    if (detail_data.get("lifecycle-state") == "RUNNING"
-            and extras.get("ipv6_addresses") and public_ip):
-        password = _instance_root_password(instance_id)
-        if password:
-            try:
-                runner = _instance_ssh_runner(public_ip, password)
-                extras["ipv6_disabled"] = probe_ipv6_disabled(runner)
-            except Exception:  # noqa: BLE001 - 探查失败不影响详情
-                extras["ipv6_disabled"] = None
+        # Never probe SSH synchronously here: an unrecorded-port host
+        # burns a connect timeout per candidate port and the whole
+        # detail modal sits on "loading". Cached values return at
+        # once; misses refresh in the background for the next open.
+        # 详情接口绝不同步 SSH 探查：未记录端口的机器每个候选端口
+        # 都要等连接超时，整页详情会卡在“加载中…”；缓存值立即返回，
+        # 缺失的后台补检测，下次打开显示。
+        _refresh_detail_background(instance_id, public_ip,
+                                   cpu_model is None, os_version is None)
+    # ipv6_disabled stays None here (no synchronous SSH probe, see
+    # above); the cell renders the cloud addresses without it.
+    # ipv6_disabled 在此保持 None（不同步 SSH 探查，见上），
+    # 前端按云上地址直接渲染。
     _cpu_err = None if cpu_model else cached_cpu_error(instance_id)
     _cpu_zh, _cpu_en = cpu_error_labels(_cpu_err)
     return {"ok": True, "instance": detail_data, "public_ip": public_ip,
