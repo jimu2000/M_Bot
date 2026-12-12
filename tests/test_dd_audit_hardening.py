@@ -212,5 +212,78 @@ class TestDdInitGuardDeductionAndCancel(unittest.TestCase):
         self.assertNotIn("dd_timeout", events)
 
 
+class TestCodeRabbitRound1(unittest.TestCase):
+    """CodeRabbit PR#7 审查修复回归。"""
+
+    def test_fallback_port_used_for_init_steps(self):
+        # 目标端口 2222 未通、回落默认端口连通：补钥/验证走实际端口。
+        ports = []
+        events = []
+
+        def fake_wait(_ip, _pw, **kw):
+            kw["ready_port_out"][:] = [dd_init.DD_SSH_PORT]
+            return True
+
+        def fake_add(_ip, _pw, keys, **kw):
+            ports.append(kw.get("port"))
+            return len(keys), len(keys), None
+
+        def fake_verify(_ip, _pw, **kw):
+            ports.append(kw.get("port"))
+            return True, "ok"
+
+        with mock.patch.object(dd_init, "wait_for_dd",
+                               side_effect=fake_wait), \
+                mock.patch.object(dd_init, "verify_password_login",
+                                  side_effect=fake_verify), \
+                mock.patch.object(dd_init, "add_ssh_keys",
+                                  side_effect=fake_add):
+            result = dd_init.run_dd_init(
+                "203.0.113.9", "pw", None, instance_name="t", port=2222,
+                user_ssh_keys=[ED],
+                disable_password_login=False,
+                on_event=lambda ty, m: events.append((ty, m)))
+        self.assertTrue(result)
+        self.assertEqual(ports, [dd_init.DD_SSH_PORT] * 2)
+        self.assertTrue(any("实际端口" in m for _ty, m in events))
+
+    def test_add_ssh_keys_marker_is_full_identity(self):
+        # 不同 nistp256 公钥前缀相同，去重 marker 必须是完整身份。
+        cmds = []
+        client = mock.MagicMock()
+        with mock.patch.object(dd_init, "_ssh_connect",
+                               return_value=client), \
+                mock.patch.object(
+                    dd_init, "_run_ssh_command",
+                    side_effect=lambda c, cmd, timeout=30: (
+                        cmds.append(cmd) or ("ADDED\n", ""))):
+            added, present, err = dd_init.add_ssh_keys(
+                "203.0.113.9", "pw", [ECDSA])
+        self.assertEqual((added, present, err), (1, 1, None))
+        identity = " ".join(ECDSA.split()[:2])
+        self.assertIn(f"grep -Fq '{identity} '", cmds[0])
+        self.assertIn(f"grep -Fxq '{identity}'", cmds[0])
+
+    def test_cancel_after_unconfirmed_trigger_wording(self):
+        # 启动可能已执行但确认失败后取消：不得声称未下发。
+        import threading
+        stop = threading.Event()
+        stop.set()
+        events = []
+        with mock.patch.object(
+                dd_init, "trigger_dd_via_ssh",
+                return_value=(False, "DD 触发失败：确认 DD 是否启动失败：x")), \
+                mock.patch.object(dd_init, "ensure_dd_enabled"):
+            thread = dd_init.start_dd_trigger_and_init(
+                "203.0.113.9", "pw", None, instance_name="t",
+                stop_event=stop,
+                on_event=lambda ty, m: events.append((ty, m)))
+            thread.join(timeout=5)
+        msgs = [m for ty, m in events if ty == "dd_cancelled"]
+        self.assertEqual(len(msgs), 1)
+        self.assertIn("可能", msgs[0])
+        self.assertNotIn("未向实例下发", msgs[0])
+
+
 if __name__ == "__main__":
     unittest.main()

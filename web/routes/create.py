@@ -708,6 +708,9 @@ async def upload_ssh_keys(key_file: UploadFile = File(...),
                         existing.append(validate_ssh_public_key(ln))
                     except ValueError:
                         continue
+        # 先对 existing 按身份去重再算 added：旧文件可能有同一公钥
+        # 不同注释的多行，不去重会算出负数/少报新增。
+        existing = dedupe_ssh_public_keys(existing)
         merged = dedupe_ssh_public_keys(existing + keys)
         added = len(merged) - len(existing)
         parent = os.path.dirname(target)

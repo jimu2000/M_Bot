@@ -1706,8 +1706,10 @@ def add_ssh_keys(public_ip, password, keys, port=DD_SSH_PORT,
         换行的伪造 key 在连 SSH 之前就被拒绝，绝不拼进远程命令；
       - 校验过的 key 用 shlex.quote() 引用，不用 repr()——repr() 在
         含 ' 时改用双引号包裹，$(...) 会被远程 shell 执行；
-      - 去重用 grep -Fq 字面匹配——marker 是 base64 体前 40 字符，
-        含 + 时旧 grep -q 会把它当正则量词误判已存在、导致公钥漏加。
+      - 去重用 grep -Fq 字面匹配完整身份（类型 + 完整 base64 blob）：
+        只比前 40 字符会把所有 nistp256 公钥判成同一把（前缀相同），
+        guard 公钥被误报已存在而漏加；完整身份下不同公钥分别写入，
+        同一把改注释仍幂等。
     """
     keys = [k.strip() for k in (keys or []) if k and k.strip()]
     if not keys:
@@ -1728,17 +1730,20 @@ def add_ssh_keys(public_ip, password, keys, port=DD_SSH_PORT,
         present = 0
         for key in keys:
             parts = key.split()
-            marker = parts[1][:40]
-            # Single-quoted marker is safe (base64 has no quote); the key
-            # itself goes through shlex.quote() so any quote in it is escaped.
-            # marker 是 base64 无引号；key 本身用 shlex.quote() 转义后写进命令。
+            marker = f"{parts[0]} {parts[1]}"
+            # Single-quoted marker is safe (type/blob have no quote); the
+            # key itself goes through shlex.quote() so any quote in it is
+            # escaped. marker 是类型+完整 blob、无引号；key 本身用
+            # shlex.quote() 转义后写进命令。行尾无注释时整行恰为
+            # marker（grep -Fxq），有注释时 marker 后跟空格。
             # The shell prints ADDED only when it actually appends.
             # 只有真正追加时才打印 ADDED，已存在时打印 EXISTS。
             cmd = (
                 "mkdir -p /root/.ssh && chmod 700 /root/.ssh && "
                 "touch /root/.ssh/authorized_keys && "
                 "chmod 600 /root/.ssh/authorized_keys && "
-                f"if grep -Fq '{marker}' /root/.ssh/authorized_keys; then "
+                f"if grep -Fq '{marker} ' /root/.ssh/authorized_keys "
+                f"|| grep -Fxq '{marker}' /root/.ssh/authorized_keys; then "
                 f"echo EXISTS; else echo {shlex.quote(key)} >> /root/.ssh/authorized_keys && echo ADDED; fi"
             )
             try:
@@ -1765,7 +1770,8 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
                 poll_interval=DD_WAIT_POLL_SECONDS,
                 sleep=time.sleep, stop_event=None,
                 host_key_store=None, on_host_key_mismatch=None,
-                expected_fingerprint=None, on_dd_failed=None):
+                expected_fingerprint=None, on_dd_failed=None,
+                ready_port_out=None):
     """等 DD 完成：目标端口能用 DD 密码 SSH 登录且系统是 Debian 13。
 
     每轮按（目标端口 → DD_SSH_PORT → 22）顺序试（ssh_ports_to_try
@@ -1780,6 +1786,9 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
     新系统，指纹不同是重装的正常结果，不会误报。
     expected_fingerprint 传了则只接受该指纹（优先于 host_key_store
     的首次钉住，见 run_dd_init）。
+    ready_port_out 传了（list）则成功时把实际连通端口写进
+    ready_port_out[0]——回落端口（默认/22）连通时后续初始化必须
+    走实际端口，不能仍按目标端口连。
     on_dd_failed(public_ip, reason)（v2.42.0 P1）：22 端口连上旧系统
     且读到 DD 失败标记（/root/mbot-dd-failed，DD 脚本在安装器文件
     校验失败时写下并重启回原系统）时调一次，随即返回 False——
@@ -1798,6 +1807,8 @@ def wait_for_dd(public_ip, password, port=DD_SSH_PORT,
                                       expected_fingerprint=expected_fingerprint)
                 try:
                     if _is_debian13(client):
+                        if ready_port_out is not None:
+                            ready_port_out[:] = [try_port]
                         return True
                     # 22 端口是原系统：连上了却不是 Debian 13 时，看
                     # DD 脚本是否留下了失败标记（安装器文件校验失败、
@@ -2430,12 +2441,14 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
               f"实例 {instance_name}（{public_ip}）{detail}密码登录仍开着。")
         return "关闭密码登录失败，密码登录仍开着。"
 
+    _ready_port = []
     if not wait_for_dd(public_ip, password, port=port,
                        stop_event=stop_event,
                        host_key_store=host_key_store,
                        on_host_key_mismatch=_on_host_key_mismatch,
                        expected_fingerprint=expected_fingerprint,
-                       on_dd_failed=_on_dd_failed):
+                       on_dd_failed=_on_dd_failed,
+                       ready_port_out=_ready_port):
         if dd_failed:
             return False
         if host_key_changed:
@@ -2455,6 +2468,20 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     # 只有目标端口已钉住才清：DD 回落到 22 才上来时（目标端口没钉住），
     # 22 那把就是新系统指纹，不能清。
     _dd_port = validate_ssh_port(port)
+    # 回落端口连通（目标端口未通、默认/22 上来 Debian 13）时，后续
+    # 补公钥/传文件/初始化/验证一律走实际连通端口；仍按目标端口连
+    # 会全失败甚至误报成功。实际端口写进完成通知供核对。
+    _actual_port = _ready_port[0] if _ready_port else _dd_port
+    _port_note = ""
+    if _actual_port != _dd_port:
+        logger.warning(
+            "实例 %s（%s）DD 目标端口 %s 未通，回落端口 %s 连通，"
+            "后续初始化走实际端口",
+            instance_name, public_ip, _dd_port, _actual_port)
+        _port_note = (f"SSH 实际端口 {_actual_port}（目标端口 "
+                      f"{_dd_port} 未通、回落端口连通，初始化走"
+                      "实际端口）。")
+        port = _actual_port
     if (public_ip, _dd_port) in host_key_store:
         _drop_host_key(host_key_store, public_ip, DD_TRIGGER_SSH_PORT)
     # C-15（v2.31.2）：把钉住的首次连接指纹写进 DD 完成通知，供用户事后
@@ -2467,7 +2494,7 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
     # 钉住的指纹按 (IP, 端口) 取：优先取 DD 目标端口那把（wait_for_dd
     # 在该端口连上 Debian 时钉住），回落 22 的那把只在目标端口没钉住
     # 时用（DD 没改端口、仍走 22 的兜底情形）。
-    _pinned_fp = (host_key_store.get((public_ip, port))
+    _pinned_fp = (host_key_store.get((public_ip, _actual_port))
                   or host_key_store.get((public_ip, 22))
                   or expected_fingerprint or "")
     if expected_fingerprint is not None and _pinned_fp:
@@ -2480,6 +2507,7 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
                    "请与实例实际指纹比对，确认无中间人。")
     else:
         fp_note = ""
+    fp_note = _port_note + fp_note
     if expected_fingerprint is None and _pinned_fp:
         # P0-2 (b)：DD 成功后首次连接拿到的新指纹，复用
         # dd_host_key_unpinned 事件写进持久任务记录（调用方原样记进
@@ -2860,9 +2888,19 @@ def start_dd_trigger_and_init(public_ip, password, init_script,
             trigger_port=trigger_ssh_port)
         if not ok:
             if stop_event is not None and stop_event.is_set():
-                _emit("dd_cancelled",
-                      f"实例 {instance_name}（{public_ip}）DD 已取消"
-                      "（触发前取消，未向实例下发 DD 脚本）。")
+                if message == "DD 触发已取消":
+                    # 只有触发函数确认在下发前取消才敢说未下发。
+                    _emit("dd_cancelled",
+                          f"实例 {instance_name}（{public_ip}）DD 已取消"
+                          "（触发前取消，未向实例下发 DD 脚本）。")
+                else:
+                    # 启动命令可能已执行、只是确认失败：DD 可能已
+                    # 触发，取消停不了远端脚本，必须说清。
+                    _emit("dd_cancelled",
+                          f"实例 {instance_name}（{public_ip}）DD 已取消，"
+                          f"但触发结果未确认（{message}）：DD 脚本可能"
+                          "已下发/启动，取消不能远程中止，请留意实例"
+                          "是否进入重装。")
                 return
             _emit("dd_trigger_failed",
                   f"实例 {instance_name}（{public_ip}）DD 触发失败：{message}")

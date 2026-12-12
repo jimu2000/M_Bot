@@ -110,6 +110,22 @@ class SshKeysUploadTestCase(unittest.TestCase):
         self.assertEqual(content.count("test-key-1"), 1)
         self.assertIn("test-key-2", content)
 
+    def test_upload_added_not_negative_with_dup_existing(self):
+        # 旧文件已有同一公钥两行不同注释：再上传同一把 added=0，
+        # 上传新把 added=1（先对 existing 按身份去重再算）。
+        dup = KEY1.replace(b"test-key-1", b"other-comment")
+        with open(self._keys_path, "wb") as f:
+            f.write(KEY1 + dup)
+        resp = self._upload(KEY1)
+        data = resp.json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["added"], 0)
+        self.assertEqual(data["total"], 1)
+        resp = self._upload(KEY2)
+        data = resp.json()
+        self.assertEqual(data["added"], 1)
+        self.assertEqual(data["total"], 2)
+
     def test_upload_rejects_non_key(self):
         resp = self._upload(NOT_A_KEY)
         self.assertEqual(resp.status_code, 400)
