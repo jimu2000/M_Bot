@@ -205,9 +205,18 @@ async def _lifespan(app):
         try:
             from oci.tftp_server import get_manager
             from web.routes.tftp import _panel_cli
-            get_manager(cli_factory=_panel_cli).restore_on_startup()
+            manager = get_manager(cli_factory=_panel_cli)
+            try:
+                manager.restore_on_startup()
+            finally:
+                manager._restore_pending = False
         except Exception as exc:  # noqa: BLE001
             logger.warning("TFTP 节点启动恢复失败（保持关闭）：%s", exc)
+    try:
+        from oci.tftp_server import get_manager as _gm
+        _gm()._restore_pending = True
+    except Exception:
+        pass
     import threading as _threading
     _threading.Thread(target=_restore_tftp, daemon=True,
                       name="tftp-restore").start()

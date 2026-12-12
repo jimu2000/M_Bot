@@ -329,6 +329,10 @@ class ReviewFixTest(unittest.TestCase):
                 else:
                     self.assertTrue(applied, text)
                     run.assert_called_once()
+                    if "(v6)" in text:
+                        cmd = run.call_args[0][0]
+                        self.assertIn("0.0.0.0/0", cmd)
+                        self.assertNotIn("69/udp", cmd)
 
     def test_ssh_banner_with_preline_and_fragments(self):
         from oci.boot_shrink import wait_for_ssh_port

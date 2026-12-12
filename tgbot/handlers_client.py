@@ -395,6 +395,7 @@ MEMHOG_LOG_PATH = "/tmp/mbot_memhog.log"
 MEMHOG_SSH_USER = "root"
 try:
     MEMHOG_SSH_PORT = int(os.environ.get("MBOT_MEMHOG_SSH_PORT", "22"))
+    MEMHOG_SSH_PORT_EXPLICIT = "MBOT_MEMHOG_SSH_PORT" in os.environ
 except ValueError:
     MEMHOG_SSH_PORT = 22
 MEMHOG_SSH_KEY = os.path.expanduser(
@@ -2321,7 +2322,7 @@ def resolve_instance_ssh_target(cli, instance, hosts=None):
         recorded = get_ssh_port(instance.get("id"))
     except Exception:  # noqa: BLE001 - 拿不到记录走默认
         recorded = None
-    if recorded is None and MEMHOG_SSH_PORT != 22:
+    if recorded is None and MEMHOG_SSH_PORT_EXPLICIT:
         recorded = MEMHOG_SSH_PORT
     return {
         "host": public_ip,

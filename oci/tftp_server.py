@@ -1214,6 +1214,8 @@ class TFTPManager:
         if record.get("ufw_applied"):
             if self._ufw_delete(record.get("ufw_spec")):
                 record["ufw_applied"] = False
+                state["firewall"] = record
+                self._save_state(state)
                 changed = True
         oci_pending = bool(record.get("rule")) and not \
             record.get("already_existed")
@@ -1509,6 +1511,8 @@ def get_local_tftp_node(data_dir=None):
         return None
     if state.get("node_verified") is False:
         return None  # 占用者未核实为本节点，不发布给救砖流程
+    if getattr(manager, "_restore_pending", False):
+        return None  # 本进程恢复未完成，不发布给救砖流程
     node = state.get("node_ip")
     if not node:
         return None

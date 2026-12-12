@@ -1091,7 +1091,23 @@ class SSHSession:
                     # 新密钥已登记）：自动替换 known_hosts 并重连一次。
                     pinned = get_expected_host_key(host, port)
                     pinned_fp = pinned.get("fingerprint") if pinned else None
-                    if _fingerprints_match(pinned_fp, fingerprint):
+                    # known_hosts 已有不同密钥（用户已确认 B）时，
+                    # 残留旧预期 A 不得自动替换 B（审查修复）。
+                    existing_differs = False
+                    try:
+                        name = _known_host_key_name(host, port)
+                        got_blob = base64.b64encode(
+                            got_key.asbytes()).decode("ascii")
+                        for line in KNOWN_HOSTS_PATH.read_text(
+                                encoding="utf-8").splitlines():
+                            parts = line.split()
+                            if len(parts) >= 3 and parts[0] == name \
+                                    and parts[2] != got_blob:
+                                existing_differs = True
+                    except Exception:
+                        existing_differs = True
+                    if not existing_differs and _fingerprints_match(
+                            pinned_fp, fingerprint):
                         _write_known_host(host, port, got_key, replace=True)
                         logger.info("主机密钥已变更但与预期指纹一致，"
                                     "已自动替换：%s:%s（%s）",
