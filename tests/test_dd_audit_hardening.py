@@ -283,6 +283,34 @@ class TestCodeRabbitRound1(unittest.TestCase):
         self.assertEqual(len(msgs), 1)
         self.assertIn("可能", msgs[0])
         self.assertNotIn("未向实例下发", msgs[0])
+    def test_fallback_22_keeps_new_host_key_and_emits_ready_port(self):
+        # 回落到 22 时 22 上是新系统指纹，绝不能清；实际端口发事件。
+        events = []
+
+        def fake_wait(_ip, _pw, **kw):
+            kw["ready_port_out"][:] = [22]
+            return True
+
+        with mock.patch.object(dd_init, "wait_for_dd",
+                               side_effect=fake_wait), \
+                mock.patch.object(dd_init, "verify_password_login",
+                                  return_value=(True, "ok")), \
+                mock.patch.object(dd_init, "_drop_host_key") as drop:
+            result = dd_init.run_dd_init(
+                "203.0.113.9", "pw", None, instance_name="t", port=2222,
+                disable_password_login=False,
+                on_event=lambda ty, m: events.append((ty, m)))
+        self.assertTrue(result)
+        drop.assert_not_called()
+        self.assertIn(("dd_ready_port", "22"), events)
+
+    def test_guard_snapshot_from_payload(self):
+        from web.tasks import _guard_keys_from_payload
+        # dd_keys 快照含旧 guard，派发只取快照里那一代。
+        self.assertEqual(
+            _guard_keys_from_payload([GUARD, ED], [ED]), [GUARD])
+        self.assertEqual(_guard_keys_from_payload([ED], [ED]), [])
+
 
 
 if __name__ == "__main__":

@@ -522,7 +522,7 @@ from tgbot.client_ops import (
 )
 from web.tasks import (PLAN_DEFAULTS, PLANS, InstanceTaskConflict,
                        ProtectedInstanceError, _dd_security_payload,
-                       _guard_ssh_keys,
+                       _guard_keys_from_payload,
                        _effective_ssh_port, start_instance_dd,
                        sync_ssh_port_firewall_for_dd)
 
@@ -2476,15 +2476,25 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
             logger.warning("实例 %s 缺 root 密码，未起 DD 初始化。", name)
             continue
 
+        _actual_port = {}
+
         def _on_event(event_type, message, _name=name, _ip=public_ip,
                       _iid=inst.get("instance_id")):
             # 只在关键节点双通道推送；等待过程不刷屏。
+            if event_type == "dd_ready_port":
+                try:
+                    _actual_port["port"] = int(message)
+                except (TypeError, ValueError):
+                    pass
+                return
             if event_type == "dd_done":
+                _port = (_actual_port.get("port")
+                         or normalize_ssh_port(preset.get("ssh_port")))
                 # DD 完成、新端口已确认可用：清理旧端口的防火墙规则，
                 # 只留当前端口（新实例 DD 前是 22；重装则用调用方在
                 # save_credential 覆盖前记下的旧端口）。
                 sync_ssh_port_firewall_for_dd(
-                    cli, _iid, normalize_ssh_port(preset.get("ssh_port")),
+                    cli, _iid, _port,
                     old_port=((previous_ports or {}).get(_iid) or 22),
                     log=_log)
                 # v2.40.0：DD 完成通知与开机成功通知同一口径，含 root
@@ -2494,8 +2504,7 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                 # 装加固或用户脚本时非空，与 run_dd_init 的判断一致）。
                 notify_dd_done(token, chat_id, _name, _ip,
                                root_password=dd_password,
-                               ssh_port=normalize_ssh_port(
-                                   preset.get("ssh_port")),
+                               ssh_port=_port,
                                has_init_script=bool(dd_script),
                                lang=notify.get("lang") or "zh")
             elif event_type == "init_done":
@@ -2557,7 +2566,7 @@ def _start_dd_init(preset, instances, notify, task_id=None, cli=None,
                                               else None),
                                   ssh_keys=dd_keys,
                                   user_ssh_keys=dd_user_keys,
-                                  guard_ssh_keys=_guard_ssh_keys(),
+                                  guard_ssh_keys=_guard_keys_from_payload(dd_keys, dd_user_keys),
                                   files=dd_files,
                                   enable_ipv6=bool(preset.get("assign_ipv6")),
                                   expected_ipv6=_expected_ipv6,

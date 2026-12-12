@@ -2482,8 +2482,15 @@ def run_dd_init(public_ip, password, init_script, instance_name="",
                       f"{_dd_port} 未通、回落端口连通，初始化走"
                       "实际端口）。")
         port = _actual_port
-    if (public_ip, _dd_port) in host_key_store:
+    # 实际连通端口就是 22 时，22 上钉住的是新系统指纹，绝不能清
+    # （清了后续补钥/验证会 TOFU 接受替换的 host key 并送密码）。
+    if (_actual_port != DD_TRIGGER_SSH_PORT
+            and (public_ip, _dd_port) in host_key_store):
         _drop_host_key(host_key_store, public_ip, DD_TRIGGER_SSH_PORT)
+    # 实际连通端口单独发事件：消费方（凭据登记/防火墙清理/完成
+    # 通知）必须用已验证的实际端口，不能用计划端口。message 是
+    # 端口数字字符串，消费方解析后不直接展示。
+    _emit("dd_ready_port", str(_actual_port))
     # C-15（v2.31.2）：把钉住的首次连接指纹写进 DD 完成通知，供用户事后
     # 比对（DD 流程不暂停；OCI 不提供 DD 后主机密钥指纹查询接口，
     # expected_fingerprint=None 是文档写明的取舍，见本函数 docstring）。
