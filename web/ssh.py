@@ -64,7 +64,7 @@ from fastapi import WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from oci.dd_init import DD_SSH_PORT
+from oci.dd_init import DD_SSH_PORT, ssh_ports_to_try
 from web.security import is_blocked_private_host
 from web.security import sanitize_error_text
 
@@ -79,7 +79,7 @@ IDLE_TIMEOUT_MINUTES = 30  # Session idle timeout (minutes); idle sessions are c
 SESSION_GRACE_MINUTES = 5  # How long a session is kept after its WebSocket disconnects (minutes), for reconnects. WebSocket 断开后会话保留时长（分钟），供重连。
 CLEANUP_INTERVAL_SECONDS = 60  # Idle-cleanup background thread check interval (seconds). 空闲清理后台线程的检查间隔（秒）。
 WS_OUTPUT_POLL_SECONDS = 0.02  # Output pump polling interval for the channel (seconds). 输出泵轮询 channel 的间隔（秒）。
-INSTANCE_SSH_PORTS = (DD_SSH_PORT, 22)  # Instance one-click login tries these ports in order: DD_SSH_PORT (DD / hardening script) first, then 22 (OCI default). 实例一键登录按顺序试这些端口：先默认端口（DD / 加固脚本改的端口），再 22（OCI 默认）；实例记录里存了端口时先试记的端口（见 api_ssh_connect_instance）。
+INSTANCE_SSH_PORTS = ssh_ports_to_try()  # Instance one-click login tries these ports in order: DD_SSH_PORT (DD / hardening script) first, then 22 (OCI default). 实例一键登录按顺序试这些端口：先默认端口（DD / 加固脚本改的端口），再 22（OCI 默认）；实例记录里存了端口时先试记的端口（见 api_ssh_connect_instance）。
 
 # 兜底默认值与 web/config.py 的 DATA_DIR 默认一致（L-5，v2.29.2）：
 # MBOT_WEB_DATA_DIR 环境变量优先，否则
@@ -487,7 +487,8 @@ def _key_from_pending_record(record):
     raise ValueError(f"不支持的主机密钥类型：{key_type}")
 
 
-def _record_pending_host_key(host, port, key):
+def _record_pending_host_key(host, port, key, superseded_expected=None,
+                             only_if_absent=False):
     """记一条待确认主机密钥，返回 SHA256 指纹（落盘共享，bot/web 共见）。"""
     fingerprint, md5 = host_key_fingerprint(key)
     record = {
@@ -498,10 +499,16 @@ def _record_pending_host_key(host, port, key):
         "fingerprint": fingerprint,
         "md5_fingerprint": md5,
         "expires": time.time() + PENDING_HOST_KEY_TTL_SECONDS,
+        # 本次确认取代的预期指纹（预期不一致时记）：confirm 只清
+        # 这一条，确认期间新登记的预期指纹不误删（审查修复）。
+        "superseded_expected": superseded_expected,
     }
     with _PENDING_HOST_KEYS_LOCK:
         with _pending_host_keys_locked():
             records = _load_pending_host_keys_locked()
+            if only_if_absent and f"{host}:{port}" in records:
+                # 恢复旧记录时已有新登记：保留新记录，不覆盖。
+                return records[f"{host}:{port}"].get("fingerprint")
             records[f"{host}:{port}"] = record
             _save_pending_host_keys_locked(records)
         # 兼容镜像：本模块内不再以它为准，但旧调用方可能直接读它。
@@ -511,6 +518,7 @@ def _record_pending_host_key(host, port, key):
             "fingerprint": fingerprint,
             "md5_fingerprint": md5,
             "expires": record["expires"],
+            "superseded_expected": record.get("superseded_expected"),
         }
     return fingerprint
 
@@ -544,6 +552,7 @@ def _take_pending_host_key(host, port, fingerprint):
             "fingerprint": record["fingerprint"],
             "md5_fingerprint": record["md5_fingerprint"],
             "expires": record["expires"],
+            "superseded_expected": record.get("superseded_expected"),
         }
 
 
@@ -700,6 +709,42 @@ def clear_expected_host_key(host, port):
     return True
 
 
+def clear_expected_host_key_if_matches(host, port, fingerprint):
+    """仅当当前预期指纹仍等于 fingerprint 时才清掉（持锁内比对）。
+
+    confirm 清理被取代的旧预期时用：确认期间新登记的预期指纹
+    与旧的不同，不误删。返回是否删掉。
+    """
+    with _expected_host_keys_locked():
+        path = _expected_host_keys_path()
+        try:
+            records = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        if not isinstance(records, dict):
+            return False
+        current = records.get(f"{host}:{port}")
+        if not current or not _fingerprints_match(
+                current.get("fingerprint"), fingerprint):
+            return False
+        del records[f"{host}:{port}"]
+        fd, tmp_path = tempfile.mkstemp(dir=str(path.parent),
+                                        prefix=".expected-host-keys-")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(records, handle, ensure_ascii=False, indent=2)
+            os.chmod(tmp_path, 0o600)
+            os.replace(tmp_path, str(path))
+        except BaseException:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
+        os.chmod(path, 0o600)
+    return True
+
+
 def classify_host_key_mismatch(expected_fingerprint, actual_fingerprint,
                                reinstalled=False):
     """指纹不一致的具体原因（弹框原样展示，不只写“不匹配”）。
@@ -787,6 +832,8 @@ def _write_known_host(host, port, key, replace=False):
                 raise OSError(
                     "known_hosts 读取失败，已拒绝写盘（避免覆盖原有信任"
                     f"记录）：{exc}") from exc
+        if any(l.strip() == line.strip() for l in existing):
+            return True  # 同一密钥已受信任，确认视为成功
         if any(l.split(" ", 1)[0] == name for l in existing if l.strip()):
             if not replace:
                 return False
@@ -821,7 +868,41 @@ def confirm_host_key(host, port, fingerprint, force=False):
     record = _take_pending_host_key(host, port, fingerprint)
     if record is None:
         return False
-    _write_known_host(host, port, record["key"], replace=force)
+    superseded = record.get("superseded_expected")
+    if superseded and not _fingerprints_match(
+            superseded, record["fingerprint"]):
+        # 先清旧预期再入库：清理失败则中止确认，避免残留旧
+        # 预期日后自动替换已确认新密钥（审查修复）。
+        try:
+            clear_expected_host_key_if_matches(host, port, superseded)
+        except Exception:
+            pass
+        current = get_expected_host_key(host, port)
+        if current and _fingerprints_match(
+                current.get("fingerprint"), superseded):
+            _record_pending_host_key(
+                host, port, record["key"],
+                superseded_expected=superseded, only_if_absent=True)
+            raise OSError("清理旧预期主机密钥失败，已中止确认")
+    # 透传写盘结果（P1）：known_hosts 里已有同主机条目且没 force
+    # 时 _write_known_host 返回 False（没写），confirm 绝不能报
+    # 成功——否则用户以为新密钥已入库，重连还是被旧密钥挡住。
+    # 写盘抛错时把待确认记录记回去，用户修好后可直接再确认，
+    # 不必重新连接一次刷 pending。
+    try:
+        written = _write_known_host(host, port, record["key"],
+                                    replace=force)
+    except Exception:
+        _record_pending_host_key(
+            host, port, record["key"],
+            superseded_expected=record.get("superseded_expected"),
+            only_if_absent=True)
+        raise
+    if not written:
+        logger.warning("主机密钥确认未写入（%s:%s 已有条目且未 "
+                       "force 替换）：%s", host, port,
+                       record["fingerprint"])
+        return False
     logger.info("主机密钥已确认入库：%s:%s（%s）", host, port,
                 record["fingerprint"])
     return True
@@ -893,7 +974,9 @@ class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):
         fingerprint, _md5 = host_key_fingerprint(key)
         # 首次连接自动比对（v2.43.11）：有预期指纹且一致，直接写进
         # known_hosts、不弹框；预期指纹存在但不一致，直接阻断并按
-        # 变更处理（带具体原因），不记待确认、不自动信任。
+        # 变更处理（带具体原因），不自动信任，但必须记待确认
+        # （P1）：不记 pending，用户点确认时 confirm_host_key 查
+        # 不到记录、永远确认不了，只能卡死。
         expected = get_expected_host_key(self._host, self._port)
         if expected is not None:
             expected_fp = expected.get("fingerprint")
@@ -902,6 +985,9 @@ class ConfirmingHostKeyPolicy(paramiko.MissingHostKeyPolicy):
                 logger.info("主机密钥与预期指纹一致，已自动信任：%s:%s（%s）",
                             self._host, self._port, fingerprint)
                 return
+            _record_pending_host_key(
+                self._host, self._port, key,
+                superseded_expected=expected_fp)
             raise HostKeyChangedError(
                 self._host, self._port, fingerprint, key.get_name(),
                 expected_fingerprint=expected_fp,
@@ -1743,9 +1829,7 @@ def api_ssh_connect_instance(body: ConnectInstanceRequest,
         recorded_port = get_ssh_port(body.instance_id)
     except Exception:
         recorded_port = None
-    ports = list(INSTANCE_SSH_PORTS)
-    if recorded_port is not None and recorded_port not in ports:
-        ports.insert(0, recorded_port)
+    ports = list(ssh_ports_to_try(recorded_port))
     for port in ports:
         try:
             session_id = manager.create_session(

@@ -660,7 +660,7 @@ def _panel_security_list_region():
     return None
 
 
-def _get_panel_cli():
+def _get_panel_cli(target_id=None, profile=None):
     """面板安全组对应的 OCIClient（按安全组 OCID 的区域找账号）。
 
     面板在 .160（圣何塞 ACCOUNT2），安全组 OCID 的区域是
@@ -670,12 +670,20 @@ def _get_panel_cli():
     用它的凭证 + 该区域建 client。找不到时返回 None，调用方
     报错提示用户。
     """
-    region = _panel_security_list_region()
+    from oci.tftp_server import _region_of_security_list
+    region = _region_of_security_list(target_id) or \
+        _panel_security_list_region()
     if not region:
         return None
+    if profile:
+        cli = bot_config.get_oci_client(profile=profile, region=region)
+        cli._mbot_profile = profile
+        return cli
     for name, cfg in bot_config.PROFILES.items():
         if cfg.get("region") == region:
-            return bot_config.get_oci_client(profile=name, region=region)
+            cli = bot_config.get_oci_client(profile=name, region=region)
+            cli._mbot_profile = name
+            return cli
     return None
 # Panel server SSH address (for UFW allow): empty string = the panel runs on this machine (bot and panel on the same server, the current deploy setup), so run ufw directly; otherwise ssh to that host (SSH port is the default DD port, see DD_SSH_PORT; root key login, see client_ops). 面板服务器 SSH 地址（UFW 放行用）：空字符串 = 面板就在本机（机器人与面板跑在同一台服务器上，部署现状如此），直接执行 ufw；否则 ssh 到该主机执行（SSH 端口见 DD_SSH_PORT，root 密钥登录，见 client_ops）。
 PANEL_SSH_HOST = ""
@@ -10292,7 +10300,7 @@ async def _handle_confirm_inner(action, idx, update, context,
         panel_cli = _get_panel_cli()
         try:
             status = await run_sync(
-                get_manager().start, _tftp_operator(update),
+                get_manager(cli_factory=_get_panel_cli).start, _tftp_operator(update),
                 minutes, source, pending.get("source_kind"),
                 node_ip, None, panel_cli)
         except Exception as exc:  # noqa: BLE001
@@ -10318,8 +10326,12 @@ async def _handle_confirm_inner(action, idx, update, context,
             await _reply(update, context, fmt_error(exc))
             return True
         if not status.get("enabled"):
-            await _reply(update, context,
-                         "✅ TFTP 救砖节点已关闭，防火墙规则已收回。")
+            key = ("tftp.stopped_pending" if status.get("firewall")
+                   else "tftp.stopped_manual"
+                   if status.get("firewall_cleanup") == "manual"
+                   else "tftp.stopped")
+            await _reply(update, context, bot_i18n.t(
+                lang_of(update, context), key))
         else:
             await _reply(update, context,
                          "⚠️ TFTP 节点仍显示开启，请到救机页再看一次状态。")
@@ -12800,6 +12812,10 @@ def _tftp_status_lines(status):
         if status.get("stop_after_run_id"):
             lines.append(f"关联救砖轮次：{status['stop_after_run_id']}"
                          "（轮次结束自动关）")
+    if status.get("firewall"):
+        lines.append("⚠️ 防火墙规则待清理（后台重试中）。")
+    elif status.get("firewall_cleanup") == "manual":
+        lines.append("⚠️ 防火墙规则需人工检查。")
     ready = status.get("files_ready") or {}
     missing = [name for name, ok in ready.items() if not ok]
     if missing:
@@ -12862,7 +12878,7 @@ def _tftp_resolve_source(pending, cli=None, compartment_id=None):
 async def handle_tftp(update, context):
     """菜单 51：TFTP 救砖节点——看状态、开（选时长与来源，二次确认）、
     关（二次确认）。直接调面板同一套 TFTP 管理模块。"""
-    status = await run_sync(get_manager().status_dict)
+    status = await run_sync(get_manager(cli_factory=_get_panel_cli).status_dict)
     lines = _tftp_status_lines(status)
     rows = []
     if status.get("enabled"):
@@ -12900,7 +12916,7 @@ async def tftp_callback(update, context):
         await handle_tftp(update, context)
         return
     if action == "off":
-        status = await run_sync(get_manager().status_dict)
+        status = await run_sync(get_manager(cli_factory=_get_panel_cli).status_dict)
         if not status.get("enabled"):
             await _reply(update, context, "TFTP 节点当前已关闭，无需操作。")
             return

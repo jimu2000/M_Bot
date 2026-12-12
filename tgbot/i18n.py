@@ -55,6 +55,25 @@ STRINGS = {
                                    "expired. Please reopen the instance list."},
     "common.param_error": {"zh": "参数错误，请重试。",
                            "en": "Invalid parameter, please try again."},
+    "hostkey.confirming": {"zh": "主机密钥确认正在进行，请稍候。",
+                           "en": "Host key confirmation is already "
+                                 "in progress, please wait."},
+    "tftp.stopped": {"zh": "✅ TFTP 救砖节点已关闭，防火墙规则已收回。",
+                     "en": "✅ TFTP rescue node stopped; firewall "
+                           "rules removed."},
+    "tftp.stopped_pending": {
+        "zh": "✅ TFTP 救砖节点已关闭，防火墙规则待清理。",
+        "en": "✅ TFTP rescue node stopped; firewall rule "
+              "cleanup is pending."},
+    "tftp.stopped_manual": {
+        "zh": "✅ TFTP 救砖节点已关闭，防火墙规则需人工检查。",
+        "en": "✅ TFTP rescue node stopped; please check the "
+              "firewall rules manually."},
+    "hostkey.expired_button": {
+        "zh": "该确认按钮已过期，请核对最新指纹后点最新按钮确认。",
+        "en": "This confirmation button has expired. Please "
+              "check the latest fingerprint and tap the latest "
+              "button to confirm."},
     # ---- 语言切换 ----
     "lang.toggle_zh": {"zh": "🌐 语言：中文", "en": "🌐 Language: 中文"},
     "lang.toggle_en": {"zh": "🌐 Language: English",

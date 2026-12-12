@@ -1196,12 +1196,13 @@ def _instance_root_password(instance_id):
 
 
 def _ssh_exec_password(host, password, command, timeout=30,
-                       key_filename=None):
+                       key_filename=None, instance_id=None):
     """用 root 密码或密钥 SSH 进实例执行一条命令，返回 (exit_code, stdout, stderr)。
 
     主机密钥用 web/ssh.py 的 ConfirmingHostKeyPolicy（未知密钥不自动
     信任，抛错让用户先在 Web SSH 里确认指纹；绝不用 AutoAddPolicy）。
-    端口先试默认端口（DD / 加固脚本改的端口），再试 22（OCI 默认），
+    端口顺序统一口径（P1）：实例记录端口（instance_id 给了时查
+    凭据库）→ 默认端口（DD / 加固脚本改的端口）→ 22（OCI 默认），
     与一键 SSH（/api/ssh/connect-instance）同款顺序。失败抛
     IPv6ToggleError（原因可直接返回前端，不含堆栈、不含密码）。
 
@@ -1217,7 +1218,15 @@ def _ssh_exec_password(host, password, command, timeout=30,
         HostKeyChangedError,
         UnknownHostKeyError,
     )
-    from web.ssh import INSTANCE_SSH_PORTS
+    from oci.dd_init import ssh_ports_to_try
+    recorded_port = None
+    if instance_id:
+        try:
+            from tgbot.instance_credentials import get_ssh_port
+            recorded_port = get_ssh_port(instance_id)
+        except Exception:  # noqa: BLE001 - 拿不到记录端口走默认顺序
+            recorded_port = None
+    ports = ssh_ports_to_try(recorded_port)
     from web.security import sanitize_error_text
 
     attempts = []
@@ -1235,9 +1244,10 @@ def _ssh_exec_password(host, password, command, timeout=30,
     last_error = None
     last_auth_error = None
     auth_failed = False
-    for port in INSTANCE_SSH_PORTS:
+    for port in ports:
         for label, auth_kwargs in attempts:
             client = paramiko.SSHClient()
+            command_sent = False
             try:
                 try:
                     from web.ssh import KNOWN_HOSTS_PATH
@@ -1251,6 +1261,7 @@ def _ssh_exec_password(host, password, command, timeout=30,
                                timeout=timeout, banner_timeout=timeout,
                                **auth_kwargs)
                 try:
+                    command_sent = True
                     _stdin, stdout, stderr = client.exec_command(
                         command, timeout=timeout)
                     try:
@@ -1301,6 +1312,11 @@ def _ssh_exec_password(host, password, command, timeout=30,
                     f"新指纹 {fingerprint}），请先在面板 Web SSH 里"
                     "核对指纹并确认替换后再试")
             except (paramiko.SSHException, OSError) as exc:
+                if command_sent:
+                    raise IPv6ToggleError(
+                        "SSH 命令已发出但读取结果失败（"
+                        f"{sanitize_error_text(str(exc))}），"
+                        "为避免重复执行已停止换端口重试")
                 last_error = (f"SSH 连接失败："
                               f"{sanitize_error_text(str(exc))}")
                 # TCP 层失败：同端口的另一认证方式也会一样失败，
@@ -1317,16 +1333,20 @@ def _ssh_exec_password(host, password, command, timeout=30,
     raise IPv6ToggleError(last_error or "SSH 连接失败")
 
 
-def _instance_ssh_runner(public_ip, password, key_filename=None):
+def _instance_ssh_runner(public_ip, password, key_filename=None,
+                         instance_id=None):
     """给 tgbot.ipv6_toggle 用的命令执行器：run_command(cmd) 闭包。
 
-    key_filename 只在给了时才传下去（保持旧调用的签名兼容，
-    旧 mock 只认 (host, password, command) 时不会炸）。"""
+    key_filename / instance_id 只在给了时才传下去（保持旧调用的
+    签名兼容，旧 mock 只认 (host, password, command) 时不会炸）。
+    instance_id 给了时端口顺序为记录端口 → 默认端口 → 22（P1）。"""
     def _run(command):
+        kwargs = {}
         if key_filename:
-            return _ssh_exec_password(public_ip, password, command,
-                                      key_filename=key_filename)
-        return _ssh_exec_password(public_ip, password, command)
+            kwargs["key_filename"] = key_filename
+        if instance_id:
+            kwargs["instance_id"] = instance_id
+        return _ssh_exec_password(public_ip, password, command, **kwargs)
     return _run
 
 

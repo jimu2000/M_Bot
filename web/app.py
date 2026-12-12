@@ -201,11 +201,32 @@ async def _lifespan(app):
 
     # TFTP 救砖节点开关：web 重启时按状态文件恢复（未到期则恢复服务
     # 与 env，已到期保持关闭）。恢复失败只记日志，绝不拦面板启动。
+    def _restore_tftp():
+        try:
+            from oci.tftp_server import get_manager
+            manager = get_manager()
+            try:
+                try:
+                    from web.routes.tftp import _panel_cli
+                    get_manager(cli_factory=_panel_cli)
+                except ImportError:
+                    pass
+                manager.restore_on_startup()
+            finally:
+                manager._restore_pending = False
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("TFTP 节点启动恢复失败（保持关闭）：%s", exc)
     try:
-        from oci.tftp_server import get_manager
-        get_manager().restore_on_startup()
-    except Exception as exc:  # noqa: BLE001 - TFTP 恢复失败不拦启动
-        logger.warning("TFTP 节点启动恢复失败（保持关闭）：%s", exc)
+        from oci.tftp_server import get_manager as _gm
+        _gm()._restore_pending = True
+    except Exception:
+        pass
+    import threading as _threading
+    try:
+        _threading.Thread(target=_restore_tftp, daemon=True,
+                          name="tftp-restore").start()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("TFTP 恢复线程启动失败（保持未恢复）：%s", exc)
 
     # Startup recovery: grab tasks from this source that are still running resume from their grab_spec; other unfinished tasks are marked interrupted (bot-side tasks are untouched). 启动恢复：本来源还在跑的抢机任务按 grab_spec 恢复重跑，其余未结束任务标为已中断（机器人端的任务不动）。
     # L4（v2.29.2）：启动时对当前生效的 OCI 代理（环境变量优先，

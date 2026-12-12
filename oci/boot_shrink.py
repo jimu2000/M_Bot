@@ -95,7 +95,7 @@ from oci.boot_backup import (
     delete_boot_volume_backup,
     get_boot_volume_backup,
 )
-from oci.dd_init import DD_SSH_PORT
+from oci.dd_init import DD_SSH_PORT, ssh_ports_to_try
 from oci.boot_swap import (
     attach_boot_volume,
     get_boot_volume_attachment,
@@ -134,7 +134,7 @@ SSH_PORT_WAIT_INTERVAL_SECONDS = 5
 # 逐个试，而不是假定某一个端口。2026-12-06 实测：wait_for_ssh_port
 # 默认只探 22，DD 加固过的实例（SSH 在默认端口）即使正常开机也会 300 秒
 # 超时（v2.35.2 修掉）。
-SHRINK_SSH_PORTS = (DD_SSH_PORT, 22)
+SHRINK_SSH_PORTS = ssh_ports_to_try()
 # Max time (seconds) to wait for the public IP to appear after start. 开机后等公网 IP 出现的最长等待（秒）。
 SHRINK_IP_WAIT_MAX_SECONDS = 180
 # Temp mount points on the helper for read-only verification mounts. helper 上只读校验挂载用的临时挂载点。
@@ -1188,14 +1188,16 @@ def wait_for_ssh_port(host, port=None,
                       timeout_seconds=None, interval_seconds=None):
     """等主机的 SSH 端口 TCP 可连通（开机验证用）。
 
-    port：指定端口时只探该端口；不传（None）时按 SHRINK_SSH_PORTS
-    顺序逐个探测（先默认端口再 22），任一端口通即返回 True。实例
-    记录里不存 SSH 端口，DD 加固过的实例用默认端口、未加固的用 22，
-    顺序探测同时覆盖两种情况，不再把 22 写死（v2.35.2）。
+    port：实例记录里存的 SSH 端口（调用方知道时传）。探测顺序
+    统一口径（P1）：记录端口 → DD_SSH_PORT → 22（ssh_ports_to_try），
+    任一端口通即返回 True；不传记录端口时就是默认顺序。DD 加固
+    过的实例用默认端口、未加固的用 22，顺序探测同时覆盖。
     成功返回 True；超时抛 BootShrinkError（stage=verify-ssh）。
-    这是普通 TCP 连接探测，不是 OCI API/CLI。
+    这是普通 TCP 连接探测，不是 OCI API/CLI。连上后须读到 SSH
+    banner（"SSH-" 开头）才算成功：回退端口上若是非 SSH 服务
+    在监听，TCP 通也不能放行后续删旧盘/备份（审查修复）。
     """
-    ports = (port,) if port is not None else SHRINK_SSH_PORTS
+    ports = ssh_ports_to_try(port)
     timeout = (SSH_PORT_WAIT_MAX_SECONDS if timeout_seconds is None
                else timeout_seconds)
     interval = (SSH_PORT_WAIT_INTERVAL_SECONDS if interval_seconds is None
@@ -1204,11 +1206,52 @@ def wait_for_ssh_port(host, port=None,
     last_exc = None
     while True:
         for probe_port in ports:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            port_deadline = min(deadline, time.monotonic() + 10)
             try:
-                sock = socket.create_connection((host, probe_port),
-                                                timeout=5)
-                sock.close()
-                return True
+                sock = socket.create_connection(
+                    (host, probe_port), timeout=min(5, remaining))
+                try:
+                    # RFC 4253 允许标识行前有前置行，且标识可能
+                    # 分片到达：累积读行（总字节/行数有界），任一
+                    # 行以 SSH- 开头才算 SSH 服务（审查修复）。
+                    buf = b""
+                    banner = b""
+                    total_read = 0
+                    for _ in range(200):
+                        while b"\n" not in buf and len(buf) <= 1024:
+                            # 单次 recv 超时受总 deadline 约束，
+                            # 慢速滴字节也不能拖过 timeout。
+                            remaining = min(
+                                deadline, port_deadline) \
+                                - time.monotonic()
+                            if remaining <= 0:
+                                break
+                            sock.settimeout(min(5, remaining))
+                            chunk = sock.recv(min(
+                                256, 8192 - total_read))
+                            if not chunk:
+                                break
+                            total_read += len(chunk)
+                            buf += chunk
+                        line, sep, buf = buf.partition(b"\n")
+                        banner = line.strip()
+                        # 只认完整标识行：SSH-<协议版本>-<软件>
+                        # 且以换行结尾；截断的 SSH- 后断开不算。
+                        if sep and len(banner) <= 255 and re.fullmatch(
+                                rb"SSH-(?:1\.99|2\.0)-"
+                                rb"[\x21-\x7e]+(?: [\x20-\x7e]*)?",
+                                banner):
+                            return True
+                        if not sep:
+                            break
+                finally:
+                    sock.close()
+                last_exc = OSError(
+                    f"{host}:{probe_port} 不是 SSH 服务"
+                    f"（banner={banner!r:.60}）")
             except OSError as exc:  # noqa: BLE001 - 端口未开就继续等
                 last_exc = exc
         if time.monotonic() >= deadline:
@@ -1217,7 +1260,8 @@ def wait_for_ssh_port(host, port=None,
                 f"实例开机后 {timeout} 秒内 SSH 端口 {host}:{port_text} "
                 f"仍未响应（{last_exc}），请在控制台检查。",
                 stage="verify-ssh")
-        time.sleep(interval)
+        time.sleep(min(interval,
+                       max(0, deadline - time.monotonic())))
 
 
 def _attempt_rollback(cli, compartment_id, instance_id,
@@ -1268,10 +1312,9 @@ def shrink_boot_volume(cli, compartment_id, instance_id, new_boot_volume_id,
     验证只做 TCP 端口探测，服务级检查由调用方在之后做）。
     expected_public_ip：传了则开机后校验公网 IP 与之相同；不传则
     开机后取到 IP 返回，由调用方核对。
-    ssh_port：第 ⑤ 步 SSH 探测端口；传了只探该端口（优先实例记录里
-    存的端口，调用方知道时传）；不传时按 SHRINK_SSH_PORTS 顺序探测
-    （先默认端口再 22）——DD 加固过的实例 SSH 在默认端口，未加固的
-    在 22，顺序探测同时覆盖两种情况（v2.35.2，不再把 22 写死）。
+    ssh_port：第 ⑤ 步 SSH 探测的记录端口（实例记录里存的端口，
+    调用方知道时传）；探测顺序统一口径：记录端口 → DD_SSH_PORT
+    → 22（ssh_ports_to_try），不传时走默认顺序。
     source_dev / target_dev：调用方已知 helper 上新旧盘设备路径时
     可显式传入（两者必须同时传）；此时第 ① 步仍用 lsblk 复核容量
     与挂载状态，且 OCI 侧有 device 记录时必须与显式路径一致，否

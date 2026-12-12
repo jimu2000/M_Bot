@@ -141,11 +141,15 @@ class TGHostKeyPendingTest(unittest.TestCase):
         self.assertIn("原指纹：SHA256:old", text)
         self.assertIn("重装", text)
         self.assertIn("中间人", text)
-        keyboard = host_key_confirm_keyboard()
+        keyboard = host_key_confirm_keyboard(TEST_HOST, 2222, "SHA256:new")
         rows = keyboard.inline_keyboard
         self.assertEqual(len(rows), 1)
         self.assertEqual(len(rows[0]), 1)
-        self.assertEqual(rows[0][0].callback_data, "hk:confirm")
+        import hashlib
+        token = hashlib.sha256(
+            f"{TEST_HOST}:2222:SHA256:new".encode()).hexdigest()[:16]
+        self.assertEqual(rows[0][0].callback_data,
+                         f"hk:confirm:{token}")
         self.assertIn("确认并连接", rows[0][0].text)
 
 

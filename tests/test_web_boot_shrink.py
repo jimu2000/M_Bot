@@ -337,7 +337,8 @@ class TestShrinkBootVolumeApi(BootShrinkWebTestCase):
         _mock_runner.assert_called_once()
         _call = _mock_runner.call_args
         self.assertEqual(_call.args, (FAKE_HELPER_IP, "fake-password"))
-        self.assertTrue(set(_call.kwargs) <= {"key_filename"})
+        self.assertTrue(set(_call.kwargs) <= {"key_filename",
+                                              "instance_id"})
         self.assertTrue(callable(args[6]))
 
     @patch("tgbot.instance_credentials.get_ssh_port",
@@ -819,7 +820,7 @@ class TestShrinkBootVolumeKeyAuth(BootShrinkWebTestCase):
             self.assertEqual(r.status_code, 200)
             mock_runner.assert_called_once_with(
                 FAKE_HELPER_IP, "fake-password",
-                key_filename=key_file.name)
+                key_filename=key_file.name, instance_id=FAKE_HELPER)
         finally:
             os.unlink(key_file.name)
 
@@ -854,7 +855,7 @@ class TestShrinkBootVolumeKeyAuth(BootShrinkWebTestCase):
             self.assertTrue(r.json()["ok"])
             mock_runner.assert_called_once_with(
                 FAKE_HELPER_IP, "",
-                key_filename=key_file.name)
+                key_filename=key_file.name, instance_id=FAKE_HELPER)
         finally:
             os.unlink(key_file.name)
 

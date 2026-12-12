@@ -1429,13 +1429,19 @@ class TestResolveSshTarget(unittest.TestCase):
         self.assertEqual(target["key_path"], hc.MEMHOG_SSH_KEY)
 
     def test_no_match_uses_defaults(self):
-        with patch.object(hc, "get_public_ip", return_value=FAKE_IP):
+        with patch.object(hc, "get_public_ip", return_value=FAKE_IP), \
+                patch("tgbot.instance_credentials.get_ssh_port",
+                      return_value=None):
             target, error = hc.resolve_instance_ssh_target(
                 self.cli, self.instance, hosts=[])
         self.assertIsNone(error)
+        recorded = hc.MEMHOG_SSH_PORT \
+            if hc.MEMHOG_SSH_PORT_EXPLICIT else None
         self.assertEqual(target, {
             "host": FAKE_IP,
             "port": hc.MEMHOG_SSH_PORT,
+            "recorded_ssh_port": recorded,
+            "instance_id": self.instance.get("id"),
             "username": hc.MEMHOG_SSH_USER,
             "key_path": hc.MEMHOG_SSH_KEY,
         })

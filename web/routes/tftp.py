@@ -66,7 +66,7 @@ router = APIRouter()
 SOURCE_KIND_INSTANCE = "instance"
 
 
-def _panel_cli():
+def _panel_cli(target_id=None, profile=None):
     """面板安全组对应的 OCIClient（按安全组 OCID 的区域找账号）。
 
     与 tgbot/handlers_extra.py 的 _get_panel_cli 同款逻辑：面板在
@@ -74,14 +74,25 @@ def _panel_cli():
     直接用默认账号会拿新加坡的凭证去改圣何塞的安全组，OCI 会报
     NotFound。未配置安全组或找不到对应账号时抛 ValueError。
     """
-    from oci.tftp_server import _panel_security_list_region
-    region = _panel_security_list_region()
+    from oci.tftp_server import (
+        _panel_security_list_region, _region_of_security_list)
+    region = _region_of_security_list(target_id) or \
+        _panel_security_list_region()
     if not region:
         from oci.tftp_server import PANEL_SECURITY_LIST_MISSING_ERROR
         raise ValueError(PANEL_SECURITY_LIST_MISSING_ERROR)
+    if profile:
+        # 只建保存账号的客户端，不串行查所有账号订阅区域；
+        # 未订阅时 OCI 调用本身会报错（审查修复）。
+        from oci.client import OCIClient
+        config.get_profile_config(profile)
+        cli = OCIClient(profile=profile, region=region)
+        cli._mbot_profile = profile
+        return cli
     for name, cfg in config.PROFILES.items():
         if cfg.get("region") == region:
             cli, _compartment = resolve_profile(name, region)
+            cli._mbot_profile = name
             return cli
     raise ValueError(
         f"面板安全组在区域 {region}，但面板未配置该区域的账号，"
@@ -201,7 +212,8 @@ class TftpStopBody(BaseModel):
 def tftp_status(username: str = Depends(get_current_user)):
     """TFTP 节点状态（只读）：开关、节点 IP、到期时间、允许来源、
     启动文件是否就绪、防火墙规则信息、操作历史。"""
-    manager = get_manager()
+    # 带 cli_factory：关闭删规则失败后 tick 能重新取客户端补删。
+    manager = get_manager(cli_factory=_panel_cli)
     status = manager.status_dict()
     return {"ok": True, **status}
 
@@ -223,7 +235,8 @@ def tftp_start(request: Request, body: TftpStartBody,
         return error_response(
             "开启 TFTP 节点需要确认：请先带 preview=true 看预览，"
             "再带 confirm=true 确认执行", status_code=400)
-    manager = get_manager()
+    # 带 cli_factory：关闭删规则失败后 tick 能重新取客户端补删。
+    manager = get_manager(cli_factory=_panel_cli)
     try:
         node_ip = get_server_egress_ip()
     except ValueError:
@@ -289,7 +302,8 @@ def tftp_stop(body: TftpStopBody,
         return error_response(
             "关闭 TFTP 节点需要确认：请先带 preview=true 看预览，"
             "再带 confirm=true 确认执行", status_code=400)
-    manager = get_manager()
+    # 带 cli_factory：关闭删规则失败后 tick 能重新取客户端补删。
+    manager = get_manager(cli_factory=_panel_cli)
     status = manager.status_dict()
     if body.preview and not body.confirm:
         firewall = status.get("firewall") or {}

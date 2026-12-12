@@ -46,6 +46,7 @@ handle_client_text_input 按状态分发；文件消息由 handle_client_documen
 """
 
 import base64
+import hashlib
 import configparser
 import json
 import logging
@@ -392,10 +393,13 @@ MEMHOG_LOG_PATH = "/tmp/mbot_memhog.log"
 # username / port / key (the default key on the panel server, which must already be added to the instance). 用户名 / 端口 / 密钥（面板服务器上的默认密钥，需已加到实例上）。
 # Port and key can be overridden by env vars: MBOT_MEMHOG_SSH_PORT (default 22; on production instances that went through DD, use the default DD SSH port), MBOT_MEMHOG_SSH_KEY (default ~/.ssh/id_ed25519; must be set to the deploy key when the panel server has no such private key). 端口与密钥可由环境变量覆盖：MBOT_MEMHOG_SSH_PORT（默认 22，已做 DD 的生产实例用默认 SSH 端口）、MBOT_MEMHOG_SSH_KEY（默认 ~/.ssh/id_ed25519；面板服务器上没有该私钥时必须设，指向部署用的专用密钥）。
 MEMHOG_SSH_USER = "root"
+MEMHOG_SSH_PORT_EXPLICIT = False
 try:
     MEMHOG_SSH_PORT = int(os.environ.get("MBOT_MEMHOG_SSH_PORT", "22"))
+    MEMHOG_SSH_PORT_EXPLICIT = "MBOT_MEMHOG_SSH_PORT" in os.environ
 except ValueError:
     MEMHOG_SSH_PORT = 22
+    MEMHOG_SSH_PORT_EXPLICIT = False
 MEMHOG_SSH_KEY = os.path.expanduser(
     os.environ.get("MBOT_MEMHOG_SSH_KEY", "~/.ssh/id_ed25519"))
 # =====================================================
@@ -548,10 +552,21 @@ def host_key_pending_text(exc):
     return "\n".join(lines)
 
 
-def host_key_confirm_keyboard():
-    """只留一个确认按钮（没有取消）：TG 里的阻塞确认。"""
+def _hk_token(host, port, fingerprint):
+    return hashlib.sha256(
+        f"{host}:{port}:{fingerprint}".encode()).hexdigest()[:16]
+
+
+def host_key_confirm_keyboard(host=None, port=22, fingerprint=None):
+    """只留一个确认按钮（没有取消）：TG 里的阻塞确认。
+
+    callback 带指纹摘要绑定具体待确认记录，旧按钮不能确认
+    后来登记的另一条密钥（审查修复）。
+    """
     return InlineKeyboardMarkup([[
-        InlineKeyboardButton("✅ 确认并连接", callback_data="hk:confirm")]])
+        InlineKeyboardButton(
+            "✅ 确认并连接",
+            callback_data=f"hk:confirm:{_hk_token(host, port, fingerprint)}")]])
 
 
 def _new_ssh_client(host, port=22, auto_trust_unknown=False):
@@ -884,17 +899,60 @@ async def hostkey_callback(update, context):
         await _reply(update, context,
                      "待确认的主机密钥已过期或不存在，请重新发送命令再确认。")
         return
-    ok = await run_sync(confirm_host_key, host, port, fingerprint,
-                        force=changed)
-    if not ok:
-        await _reply(update, context,
-                     "确认失败：待确认记录已过期或指纹不符，"
-                     "请重新发送命令，核对新指纹后再确认。")
+    data = getattr(query, "data", "") or ""
+    token = data.split(":", 2)[2] if data.count(":") >= 2 else ""
+    if token != _hk_token(host, port, fingerprint):
+        # 旧按钮与当前待确认记录不一致：拒绝确认、不清新记录，
+        # 直发提示保留新按钮（审查修复）。
+        from tgbot.i18n import lang_of, t as _i18n_t
+        chat = update.effective_chat
+        if chat is not None:
+            await context.bot.send_message(
+                chat_id=chat.id,
+                text=_i18n_t(lang_of(update, context),
+                             "hostkey.expired_button"))
         return
-    context.user_data.pop("hk_pending", None)
-    await _reply(update, context,
-                 f"✅ 主机密钥已确认：{host}:{port}\n"
-                 "可以重新发送命令了。")
+    if context.user_data.get("hk_confirming") == fingerprint:
+        # 同一确认正在进行：不重复消费 pending、不清本地状态，
+        # 写盘失败恢复记录后仍可直接重试（审查修复）。
+        from tgbot.i18n import lang_of, t as _i18n_t
+        # 直发不走菜单清理，保留确认按钮供写盘失败后重试。
+        chat = update.effective_chat
+        if chat is not None:
+            await context.bot.send_message(
+                chat_id=chat.id,
+                text=_i18n_t(lang_of(update, context),
+                             "hostkey.confirming"))
+        return
+    context.user_data["hk_confirming"] = fingerprint
+    try:
+        ok = await run_sync(confirm_host_key, host, port, fingerprint,
+                            force=changed)
+    finally:
+        if context.user_data.get("hk_confirming") == fingerprint:
+            context.user_data.pop("hk_confirming", None)
+    async def _send(text):
+        # 确认结果一律直发，不走 _reply 的活动菜单清理：等待
+        # 发送期间并发登记的新确认按钮不能被删（审查修复）。
+        chat = update.effective_chat
+        if chat is not None:
+            await context.bot.send_message(chat_id=chat.id, text=text)
+        else:
+            await _reply(update, context, text)
+
+    if not ok:
+        # 清掉失效的本地 hk_pending（审查修复）：pending 已被
+        # confirm 消费或已过期，留着会永久拦截命令且再确认也
+        # 找不到记录。清掉后重新发送命令会重新探测、重新确认。
+        if context.user_data.get("hk_pending") is pending:
+            context.user_data.pop("hk_pending", None)
+        await _send("确认失败：待确认记录已过期或指纹不符，"
+                    "请重新发送命令，核对新指纹后再确认。")
+        return
+    if context.user_data.get("hk_pending") is pending:
+        context.user_data.pop("hk_pending", None)
+    await _send(f"✅ 主机密钥已确认：{host}:{port}\n"
+                "可以重新发送命令了。")
 
 
 async def _handle_command_text(update, context, text):
@@ -909,8 +967,10 @@ async def _handle_command_text(update, context, text):
             pending.get("fingerprint"), pending.get("key_type") or "",
             expected_fingerprint=pending.get("expected_fingerprint"),
             changed=bool(pending.get("changed")))
-        await _reply(update, context, host_key_pending_text(exc),
-                     reply_markup=host_key_confirm_keyboard())
+        await _reply(
+            update, context, host_key_pending_text(exc),
+            reply_markup=host_key_confirm_keyboard(
+                exc.host, exc.port, exc.fingerprint))
         return
     command = (text or "").strip()
     if not command:
@@ -951,8 +1011,10 @@ async def _handle_command_text(update, context, text):
             "expected_fingerprint": exc.expected_fingerprint,
             "changed": exc.changed,
         }
-        await _reply(update, context, host_key_pending_text(exc),
-                     reply_markup=host_key_confirm_keyboard())
+        await _reply(
+            update, context, host_key_pending_text(exc),
+            reply_markup=host_key_confirm_keyboard(
+                exc.host, exc.port, exc.fingerprint))
         return
     except RemoteCommandError as exc:
         await _reply(update, context, f"❌ 执行失败：{exc}")
@@ -2253,9 +2315,22 @@ def resolve_instance_ssh_target(cli, instance, hosts=None):
                 "username": record.get("username") or "root",
                 "key_path": record.get("key_path"),
             }, None
+    # 实例凭据里记的 SSH 端口优先（与 Web 缩容辅助机同步，
+    # 审查修复）：记了 2222 就先试 2222；没记时保留
+    # MEMHOG_SSH_PORT 环境覆盖，否则走默认顺序 16789 → 22。
+    recorded = None
+    try:
+        from tgbot.instance_credentials import get_ssh_port
+        recorded = get_ssh_port(instance.get("id"))
+    except Exception:  # noqa: BLE001 - 拿不到记录走默认
+        recorded = None
+    if recorded is None and MEMHOG_SSH_PORT_EXPLICIT:
+        recorded = MEMHOG_SSH_PORT
     return {
         "host": public_ip,
-        "port": MEMHOG_SSH_PORT,
+        "port": recorded or MEMHOG_SSH_PORT,
+        "recorded_ssh_port": recorded,
+        "instance_id": instance.get("id"),
         "username": MEMHOG_SSH_USER,
         "key_path": MEMHOG_SSH_KEY,
     }, None
