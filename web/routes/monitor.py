@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""云监控规则路由（Oracle only）。
+"""流量看门狗设置路由（Oracle only）。
 
   - GET /api/monitor/rules：返回面板形状
     {monitorEnabled, autoOpenEnabled, rules, autoStopWarning}。
@@ -26,7 +26,7 @@ notify / block / limit 动作保持不变（断网/限速，不断实例）。
 （tgbot/handlers_extra.py），在该 job 内评估规则，不另起调度器。
 """
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from tgbot.monitoring import (
@@ -38,6 +38,7 @@ from tgbot.monitoring import (
     load_keepalive_state,
     load_monitor_rules,
     load_traffic_guard,
+    normalize_traffic_guard_instance_ids,
     monitor_rule_kind_label,
     save_keepalive,
     save_keepalive_state,
@@ -59,11 +60,14 @@ def _traffic_guard_rule(guard):
         "kind": "traffic_guard",
         "kind_label": monitor_rule_kind_label("traffic_guard"),
         "enabled": bool(guard.get("enabled")),
-        "name": "流量守护",
+        "name": "流量看门狗",
         "instance_id": None,
         "threshold_gb": guard.get("threshold_gb"),
         "action": guard.get("action") or "notify",
         "action_label": traffic_guard_action_label(guard.get("action")),
+        "notify_enabled": bool(guard.get("notify_enabled", True)),
+        "instance_ids": normalize_traffic_guard_instance_ids(
+            guard.get("instance_ids")),
         "last_triggered": guard.get("last_triggered"),
         "source": "traffic_guard",
         "warning": None,
@@ -111,10 +115,10 @@ def _stored_rule(rule):
     return out
 
 
-def get_monitor_rules():
+def get_monitor_rules(profile=None):
     """汇总监控开关与规则（读 tgbot 侧配置，读失败时按全部关闭处理）。"""
     try:
-        guard = load_traffic_guard()
+        guard = load_traffic_guard(profile=profile)
     except Exception:  # noqa: BLE001 - 配置损坏时降级为全关，不报错
         guard = {}
     try:
@@ -137,19 +141,154 @@ def get_monitor_rules():
     rules.extend(
         _keepalive_rule(instance_id, enabled)
         for instance_id, enabled in sorted(keepalive.items()))
-    rules.extend(_stored_rule(rule) for rule in stored.get("rules") or [])
+    # 自动关机规则已下线：存量 auto_stop 不再展示/评估，避免与
+    # 流量看门狗双重动作；停机通知保留。
+    rules.extend(_stored_rule(rule) for rule in stored.get("rules") or []
+                 if rule.get("kind") != "auto_stop")
     return {
         "monitorEnabled": monitor_enabled,
         "autoOpenEnabled": auto_open,
         "rules": rules,
-        "autoStopWarning": AUTO_STOP_WARNING,
+        "trafficGuard": {
+            "enabled": bool(guard.get("enabled")),
+            "threshold_gb": guard.get("threshold_gb"),
+            "action": guard.get("action") or "notify",
+            "action_label": traffic_guard_action_label(
+                guard.get("action")),
+            "notify_enabled": bool(guard.get("notify_enabled", True)),
+            "instance_ids": normalize_traffic_guard_instance_ids(
+                guard.get("instance_ids")),
+            "last_triggered": guard.get("last_triggered"),
+            "profile": guard.get("profile") or profile or "DEFAULT",
+        },
     }
 
 
 @router.get("/api/monitor/rules")
-def monitor_rules(username: str = Depends(get_current_user)):
-    """返回监控规则（面板形状；含流量守护/停机保活投影与持久化规则）。"""
-    return {"ok": True, **get_monitor_rules()}
+def monitor_rules(profile: str = Query(default=None),
+                  username: str = Depends(get_current_user)):
+    """返回某租户监控规则（profile 缺省默认租户）。"""
+    return {"ok": True, **get_monitor_rules(profile)}
+
+
+class TrafficGuardBody(BaseModel):
+    """流量看门狗设置：开关 / 阈值 / 阻断模式 / 通知 / 实例范围。
+
+    instance_ids 留空 = 全部实例。动作只有 notify/block/limit，
+    不关机、不删实例。
+    """
+
+    enabled: bool = False
+    threshold_gb: float = 200
+    action: str = "notify"
+    notify_enabled: bool = True
+    instance_ids: list = []
+    profile: str = None
+
+
+@router.put("/api/monitor/traffic-guard")
+def update_traffic_guard(body: TrafficGuardBody,
+                         username: str = Depends(get_current_user)):
+    """保存流量看门狗设置（与机器人菜单 37 共用同一配置）。"""
+    if body.action not in ("notify", "block", "limit"):
+        return error_response("action 只能是 notify / block / limit",
+                              status_code=400)
+    try:
+        threshold = float(body.threshold_gb)
+    except (TypeError, ValueError):
+        return error_response("threshold_gb 必须是正数", status_code=400)
+    if threshold <= 0 or threshold != threshold or threshold in (
+            float("inf"), float("-inf")):
+        return error_response("threshold_gb 必须是正数", status_code=400)
+    guard = load_traffic_guard(profile=body.profile)
+    guard.update({
+        "enabled": bool(body.enabled),
+        "threshold_gb": int(threshold) if threshold.is_integer()
+        else threshold,
+        "action": body.action,
+        "notify_enabled": bool(body.notify_enabled),
+        "instance_ids": normalize_traffic_guard_instance_ids(
+            body.instance_ids),
+    })
+    saved = save_traffic_guard(guard, profile=body.profile)
+    return {"ok": True, "trafficGuard": {
+        "enabled": bool(saved.get("enabled")),
+        "threshold_gb": saved.get("threshold_gb"),
+        "action": saved.get("action"),
+        "action_label": traffic_guard_action_label(saved.get("action")),
+        "notify_enabled": bool(saved.get("notify_enabled", True)),
+        "instance_ids": saved.get("instance_ids") or [],
+        "last_triggered": saved.get("last_triggered"),
+        "profile": saved.get("profile"),
+    }}
+
+
+@router.post("/api/monitor/traffic-guard/apply-all")
+def apply_traffic_guard_all(body: TrafficGuardBody,
+                            username: str = Depends(get_current_user)):
+    """一键应用到全部租户/全部实例：逐租户存配置、逐台下发单机设置。
+
+    结果逐台回报成功/失败（未装脚本、无公网 IP、SSH 失败都单列），
+    单台失败不中断其余。范围固定全部实例（instance_ids 清空）。
+    """
+    if body.action not in ("notify", "block", "limit"):
+        return error_response("action 只能是 notify / block / limit",
+                              status_code=400)
+    try:
+        threshold = float(body.threshold_gb)
+    except (TypeError, ValueError):
+        return error_response("threshold_gb 必须是正数", status_code=400)
+    if threshold <= 0 or threshold != threshold or threshold in (
+            float("inf"), float("-inf")):
+        return error_response("threshold_gb 必须是正数", status_code=400)
+    threshold = int(threshold) if threshold.is_integer() else threshold
+    from web import config as web_config
+    from web.routes.instances import list_all
+    from tgbot.handlers_client import run_remote_command
+    from tgbot.watchdog import apply_watchdog_settings_command
+    from tgbot.cpu_model import host_for_ip
+    web_config.reload_profiles()
+    results = []
+    for profile in list(web_config.PROFILES):
+        guard = load_traffic_guard(profile=profile)
+        guard.update({"enabled": bool(body.enabled),
+                      "threshold_gb": threshold, "action": body.action,
+                      "notify_enabled": bool(body.notify_enabled),
+                      "instance_ids": []})
+        save_traffic_guard(guard, profile=profile)
+        try:
+            payload = list_all(profile=profile, username=username)
+            instances = payload.get("instances") or []
+        except Exception as exc:  # noqa: BLE001 - 单租户失败不中断
+            results.append({"profile": profile, "instance": None,
+                            "ok": False, "message": f"查实例失败：{exc}"})
+            continue
+        if not instances:
+            results.append({"profile": profile, "instance": None,
+                            "ok": True, "message": "无运行中实例，配置已保存"})
+        for inst in instances:
+            name = inst.get("name") or inst.get("id")
+            host = host_for_ip(inst.get("publicIp"), inst.get("id"))
+            if host is None:
+                results.append({"profile": profile, "instance": name,
+                                "ok": False,
+                                "message": "无公网 IP 或未配置 SSH 密钥"})
+                continue
+            try:
+                code, out, err = run_remote_command(
+                    host, apply_watchdog_settings_command(
+                        threshold, body.action, body.notify_enabled))
+                ok = code == 0 and "APPLIED" in (out or "")
+                message = ("已应用" if ok else
+                           ((err or out or "").strip().splitlines() or
+                            ["下发失败"])[-1][:200])
+            except Exception as exc:  # noqa: BLE001
+                ok, message = False, str(exc)[:200]
+            results.append({"profile": profile, "instance": name,
+                            "ok": ok, "message": message})
+    return {"ok": True, "results": results,
+            "succeeded": sum(1 for r in results if r["ok"]),
+            "failed": sum(1 for r in results if not r["ok"])}
 
 
 class RuleBody(BaseModel):

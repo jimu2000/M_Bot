@@ -42,7 +42,7 @@ from datetime import datetime
 # ==================== ★★★ 流量阈值配置（都在这里，改数字就能用）★★★ ====================
 #
 # [Over-limit mode] Change this one number to decide what happens when traffic exceeds the limit: 【超限处理模式】改这一个数字，决定流量超了之后怎么办：
-OVER_LIMIT_MODE = 0  # 0 = block the network (iptables breaker: cut off outbound traffic, keep the SSH escape hatch). 0 = 阻断断网（iptables 熔断，切断外网，SSH 逃生门保留）。
+OVER_LIMIT_MODE = 0  # 2 = notify only. 2 = 仅通知。 0 = block the network (iptables breaker: cut off outbound traffic, keep the SSH escape hatch). 0 = 阻断断网（iptables 熔断，切断外网，SSH 逃生门保留）。
                            # 1 = rate-limit without disconnecting (tc throttling to RATE_LIMIT; SSH and services stay up). 1 = 限速不断网（tc 限流到 RATE_LIMIT，SSH 与服务都不掉线）。
                            # Which to pick: afraid of overage charges, pick 0 (safest); afraid of disconnects hurting services, pick 1 (stays connected). 选 0 还是选 1：怕超额扣费选 0（最保险）；怕断网影响服务选 1（不断连）。
 #
@@ -772,10 +772,12 @@ def check_traffic():
             elif not is_circuit_broken() and not is_circuit_broken_v6():
                 trip_circuit_breaker(
                     f"当月累计出站已达 {monthly_tx_gb:.2f} GB（硬顶阈值 {MONTHLY_LIMIT_GB} GB）")
-        else:
+        elif OVER_LIMIT_MODE == 1:
             if not is_rate_limited():
                 apply_rate_limit(
                     f"当月累计出站已达 {monthly_tx_gb:.2f} GB（硬顶阈值 {MONTHLY_LIMIT_GB} GB）")
+        else:
+            log_msg(f"流量已超限（{monthly_tx_gb:.2f} GB >= {MONTHLY_LIMIT_GB} GB），仅通知模式，不阻断不限速。")
 
     for limit_val, title_text, sound_type in STAGES:
         if monthly_tx_gb >= limit_val and limit_val not in notified_stages:
