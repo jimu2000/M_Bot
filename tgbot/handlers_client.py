@@ -884,23 +884,42 @@ async def hostkey_callback(update, context):
         await _reply(update, context,
                      "待确认的主机密钥已过期或不存在，请重新发送命令再确认。")
         return
-    ok = await run_sync(confirm_host_key, host, port, fingerprint,
-                        force=changed)
+    if context.user_data.get("hk_confirming") == fingerprint:
+        # 同一确认正在进行：不重复消费 pending、不清本地状态，
+        # 写盘失败恢复记录后仍可直接重试（审查修复）。
+        await _reply(update, context, "主机密钥确认正在进行，请稍候。")
+        return
+    context.user_data["hk_confirming"] = fingerprint
+    try:
+        ok = await run_sync(confirm_host_key, host, port, fingerprint,
+                            force=changed)
+    finally:
+        if context.user_data.get("hk_confirming") == fingerprint:
+            context.user_data.pop("hk_confirming", None)
+    async def _send(text):
+        # 并发新待确认 B 已显示按钮时直发结果，不走 _reply 的
+        # 活动菜单清理，避免删掉 B 的确认按钮（审查修复）。
+        current = context.user_data.get("hk_pending")
+        chat = update.effective_chat
+        if current is not None and current is not pending \
+                and chat is not None:
+            await context.bot.send_message(chat_id=chat.id, text=text)
+        else:
+            await _reply(update, context, text)
+
     if not ok:
         # 清掉失效的本地 hk_pending（审查修复）：pending 已被
         # confirm 消费或已过期，留着会永久拦截命令且再确认也
         # 找不到记录。清掉后重新发送命令会重新探测、重新确认。
         if context.user_data.get("hk_pending") is pending:
             context.user_data.pop("hk_pending", None)
-        await _reply(update, context,
-                     "确认失败：待确认记录已过期或指纹不符，"
-                     "请重新发送命令，核对新指纹后再确认。")
+        await _send("确认失败：待确认记录已过期或指纹不符，"
+                    "请重新发送命令，核对新指纹后再确认。")
         return
     if context.user_data.get("hk_pending") is pending:
         context.user_data.pop("hk_pending", None)
-    await _reply(update, context,
-                 f"✅ 主机密钥已确认：{host}:{port}\n"
-                 "可以重新发送命令了。")
+    await _send(f"✅ 主机密钥已确认：{host}:{port}\n"
+                "可以重新发送命令了。")
 
 
 async def _handle_command_text(update, context, text):
@@ -2259,9 +2278,22 @@ def resolve_instance_ssh_target(cli, instance, hosts=None):
                 "username": record.get("username") or "root",
                 "key_path": record.get("key_path"),
             }, None
+    # 实例凭据里记的 SSH 端口优先（与 Web 缩容辅助机同步，
+    # 审查修复）：记了 2222 就先试 2222；没记时保留
+    # MEMHOG_SSH_PORT 环境覆盖，否则走默认顺序 16789 → 22。
+    recorded = None
+    try:
+        from tgbot.instance_credentials import get_ssh_port
+        recorded = get_ssh_port(instance.get("id"))
+    except Exception:  # noqa: BLE001 - 拿不到记录走默认
+        recorded = None
+    if recorded is None and MEMHOG_SSH_PORT != 22:
+        recorded = MEMHOG_SSH_PORT
     return {
         "host": public_ip,
-        "port": MEMHOG_SSH_PORT,
+        "port": recorded or MEMHOG_SSH_PORT,
+        "recorded_ssh_port": recorded,
+        "instance_id": instance.get("id"),
         "username": MEMHOG_SSH_USER,
         "key_path": MEMHOG_SSH_KEY,
     }, None

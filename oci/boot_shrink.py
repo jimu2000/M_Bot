@@ -1206,9 +1206,12 @@ def wait_for_ssh_port(host, port=None,
     last_exc = None
     while True:
         for probe_port in ports:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
             try:
-                sock = socket.create_connection((host, probe_port),
-                                                timeout=5)
+                sock = socket.create_connection(
+                    (host, probe_port), timeout=min(5, remaining))
                 try:
                     # RFC 4253 允许标识行前有前置行，且标识可能
                     # 分片到达：累积读行（总字节/行数有界），任一
@@ -1249,7 +1252,8 @@ def wait_for_ssh_port(host, port=None,
                 f"实例开机后 {timeout} 秒内 SSH 端口 {host}:{port_text} "
                 f"仍未响应（{last_exc}），请在控制台检查。",
                 stage="verify-ssh")
-        time.sleep(interval)
+        time.sleep(min(interval,
+                       max(0, deadline - time.monotonic())))
 
 
 def _attempt_rollback(cli, compartment_id, instance_id,
