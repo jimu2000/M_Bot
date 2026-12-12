@@ -539,7 +539,9 @@ class TFTPManager:
         enabled 为 True 且已到期时，先做一次到期检查再返回
         （状态文件里的过期开启不会一直谎报开启中）。
         """
-        with self._lock, self._cross_process_lock():
+        import contextlib
+        with self._lock, (contextlib.nullcontext()
+                          if readonly else self._cross_process_lock()):
             state = self.load_state()
             expired = self._is_expired(state)
             if state.get("enabled") and expired and not readonly:
@@ -1350,21 +1352,11 @@ class TFTPManager:
         """
         import contextlib
         stack = contextlib.ExitStack()
-        try:
-            acquired = stack.enter_context(
-                self._cross_process_lock(blocking=False))
-        except OSError:
+        with self._lock:
             try:
-                st = self.load_state()
-                if self._is_expired(st):
-                    with self._lock:
-                        self._stop_own_server_locked()
-            except Exception:
-                pass
-            return
-        with self._lock, stack:
-            if not acquired:
-                # 锁被占也不能超期供文件：本进程服务到期先停监听
+                acquired = stack.enter_context(
+                    self._cross_process_lock(blocking=False))
+            except OSError:
                 try:
                     st = self.load_state()
                     if self._is_expired(st):
@@ -1372,27 +1364,37 @@ class TFTPManager:
                 except Exception:
                     pass
                 return
-            state = self.load_state()
-            if not state.get("enabled"):
-                self._stop_own_server_locked()
-                self._retry_pending_firewall_locked(state)
-                return
-            if self._is_expired(state):
-                self._do_stop_locked(state, operator="auto",
-                                     reason="到期自动关")
-                return
-            if self._server is not None and self._server.running \
-                    and state.get("session_id") and \
-                    self._own_session_id != state.get("session_id"):
-                self._stop_own_server_locked()
-            if state.get("node_verified") is False and not (
-                    self._server is not None and self._server.running):
-                self._retry_unverified_locked(state)
-            run_id = state.get("stop_after_run_id")
-            if run_id and self._run_finished(run_id):
-                self._do_stop_locked(
-                    state, operator="auto",
-                    reason=f"关联救砖轮次 {run_id} 已结束，自动关")
+            with stack:
+                if not acquired:
+                    # 锁被占也不能超期供文件：本进程服务到期先停监听
+                    try:
+                        st = self.load_state()
+                        if self._is_expired(st):
+                            self._stop_own_server_locked()
+                    except Exception:
+                        pass
+                    return
+                state = self.load_state()
+                if not state.get("enabled"):
+                    self._stop_own_server_locked()
+                    self._retry_pending_firewall_locked(state)
+                    return
+                if self._is_expired(state):
+                    self._do_stop_locked(state, operator="auto",
+                                         reason="到期自动关")
+                    return
+                if self._server is not None and self._server.running \
+                        and state.get("session_id") and \
+                        self._own_session_id != state.get("session_id"):
+                    self._stop_own_server_locked()
+                if state.get("node_verified") is False and not (
+                        self._server is not None and self._server.running):
+                    self._retry_unverified_locked(state)
+                run_id = state.get("stop_after_run_id")
+                if run_id and self._run_finished(run_id):
+                    self._do_stop_locked(
+                        state, operator="auto",
+                        reason=f"关联救砖轮次 {run_id} 已结束，自动关")
 
     def _watchdog_loop(self):
         """守护线程：每 check_interval 秒检查一次到期/关联轮次。"""

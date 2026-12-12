@@ -581,6 +581,12 @@ def update_credential_ssh_port(instance_id, ssh_port, ip=None,
     if not 1 <= value <= 65535:
         return False
     with _locked():
+        if os.path.exists(CREDENTIALS_FILE):
+            try:
+                with open(CREDENTIALS_FILE, encoding="utf-8") as f:
+                    json.load(f)
+            except (OSError, ValueError):
+                return False
         data = _load_unlocked()
         if not isinstance(data, dict):
             data = {}
