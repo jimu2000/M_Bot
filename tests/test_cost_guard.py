@@ -360,6 +360,7 @@ class RunCheckTest(unittest.TestCase):
         # 异常金额（布尔/NaN/Infinity）只记 error、不降配不停不删。
         for bad in (True, float("nan"), float("inf")):
             self.resized, self.stopped, self.terminated = [], [], []
+            self.notices = []
             result = run_cost_guard_check(
                 cfg=self.cfg(), now=NOW, force=True,
                 deps=self.deps(cost=bad),

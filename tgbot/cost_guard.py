@@ -1535,16 +1535,25 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
     errors = []
     def notify_error(profile, message):
         # 判定不明只报警不动作：查消费失败必须主动通知，
-        # 通知本身失败不阻断其他账号检查。
-        title = "⚠️ 成本熔断检查失败"
-        body = f"{profile} 查消费失败：{message}\n本轮未执行任何止损动作。"
+        # 通知本身失败不阻断其他账号检查。异常原文可能含
+        # OCID 等敏感标识（如 CLI 超时异常带完整命令），
+        # 通知只带异常类型，详情留本地日志/检查记录。
+        safe = (type(message).__name__
+                if isinstance(message, BaseException) else str(message))
+        title = "⚠️ 成本熔断检查失败 / Cost guard check failed"
+        body = (f"{profile} 查消费失败：{safe}\n"
+                "本轮未执行任何止损动作。\n"
+                f"{profile} cost lookup failed: {safe}\n"
+                "No remediation action was taken this round.")
         try:
-            if notify is not None:
-                notify(title, body)
-            else:
-                _default_notify(cfg, title, body)
+            result = (notify(title, body) if notify is not None
+                      else _default_notify(cfg, title, body))
+            if isinstance(result, dict) and result.get("errors"):
+                logger.warning("成本熔断失败告警投递失败：%s",
+                               result["errors"])
         except Exception as exc:  # noqa: BLE001
-            logger.warning("成本熔断失败告警通知失败：%s", exc)
+            logger.warning("成本熔断失败告警通知失败：%s",
+                           type(exc).__name__)
 
     for profile in deps["profiles"]:
         threshold = cfg["thresholds"].get(
