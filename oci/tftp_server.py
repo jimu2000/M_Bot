@@ -908,11 +908,26 @@ class TFTPManager:
                 server.start()
             except Exception:
                 if firewall_record is not None:
-                    # already_existed 的原规则 _close_firewall 不删；
-                    # UFW 只收回本次真加上的（ufw_applied）。
-                    self._close_firewall(panel_cli, firewall_record)
+                    # 回滚结果分别落盘（审查修复）：已成功清理的
+                    # 归属清除，仍失败的保留待清理，避免旧记录
+                    # 在管理员重建同规则后误删。
+                    oci_closed = self._close_firewall(
+                        panel_cli, firewall_record)
+                    ufw_closed = True
                     if firewall_record.get("ufw_applied"):
-                        self._ufw_apply(allow=False)
+                        ufw_closed = self._ufw_delete()
+                    remaining = dict(firewall_record)
+                    if oci_closed:
+                        remaining["already_existed"] = True
+                    if ufw_closed:
+                        remaining["ufw_applied"] = False
+                    if remaining.get("already_existed") and not \
+                            remaining.get("ufw_applied"):
+                        state["firewall"] = None
+                    else:
+                        state["firewall"] = remaining
+                    state["enabled"] = False
+                    self._save_state(state)
                 if server is not None:
                     server.stop()
                 raise
@@ -925,6 +940,7 @@ class TFTPManager:
             self._panel_cli = panel_cli
             state.update({
                 "enabled": True,
+                "node_verified": True,
                 "node_ip": node,
                 "started_at": now.isoformat(),
                 "expires_at": expires.isoformat(),
@@ -1128,6 +1144,24 @@ class TFTPManager:
             state["firewall"] = record
             self._save_state(state)
 
+    def _probe_own_tftp(self):
+        """探本机 UDP 端口占用者是否为本节点 TFTP 服务。
+
+        发 WRQ 探针：本服务回 ERROR 且消息含只读标记；无关
+        服务无响应或回不同内容时返回 False（审查修复）。
+        """
+        try:
+            with socket.socket(socket.AF_INET,
+                               socket.SOCK_DGRAM) as sock:
+                sock.settimeout(2)
+                sock.sendto(b"\x00\x02mbot-probe\x00octet\x00",
+                            ("127.0.0.1", self.port))
+                data, _addr = sock.recvfrom(2048)
+        except OSError:
+            return False
+        return len(data) >= 4 and data[:2] == b"\x00\x05" and \
+            "只读" in data[4:].decode("utf-8", "ignore")
+
     def tick(self):
         """一次自动关检查（守护线程每 check_interval 秒调一次；
         测试直接调它）：到期或关联轮次结束就自动停。
@@ -1251,11 +1285,15 @@ class TFTPManager:
                     # 这个节点。绝不能因此把状态改关、删防火墙
                     # （那是把别人开着的节点假关闭，P1）；保持
                     # enabled，起守护线程盯到期/跨进程关闭。
+                    verified = self._probe_own_tftp()
                     logger.warning(
                         "TFTP 启动恢复绑定 UDP %d 失败（端口已被占，"
-                        "疑似另一进程正在服务，保持开启状态）：%s",
-                        self.port, exc)
-                    if node:
+                        "占用者核实%s，保持开启状态）：%s",
+                        self.port,
+                        "为本节点服务" if verified else "未通过",
+                        exc)
+                    state["node_verified"] = verified
+                    if node and verified:
                         os.environ["MBOT_TFTP_NODE"] = node
                         self._own_node_ip = node
                     self._panel_cli = panel_cli
@@ -1315,6 +1353,8 @@ def get_local_tftp_node(data_dir=None):
         return None
     if manager._is_expired(state):
         return None
+    if state.get("node_verified") is False:
+        return None  # 占用者未核实为本节点，不发布给救砖流程
     node = state.get("node_ip")
     if not node:
         return None
