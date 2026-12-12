@@ -1230,12 +1230,11 @@ def wait_for_ssh_port(host, port=None,
                             if remaining <= 0:
                                 break
                             sock.settimeout(min(5, remaining))
-                            chunk = sock.recv(256)
+                            chunk = sock.recv(min(
+                                256, 8192 - total_read))
                             if not chunk:
                                 break
                             total_read += len(chunk)
-                            if total_read > 8192:
-                                break
                             buf += chunk
                         line, sep, buf = buf.partition(b"\n")
                         banner = line.strip()

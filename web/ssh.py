@@ -868,6 +868,22 @@ def confirm_host_key(host, port, fingerprint, force=False):
     record = _take_pending_host_key(host, port, fingerprint)
     if record is None:
         return False
+    superseded = record.get("superseded_expected")
+    if superseded and not _fingerprints_match(
+            superseded, record["fingerprint"]):
+        # 先清旧预期再入库：清理失败则中止确认，避免残留旧
+        # 预期日后自动替换已确认新密钥（审查修复）。
+        try:
+            clear_expected_host_key_if_matches(host, port, superseded)
+        except Exception:
+            pass
+        current = get_expected_host_key(host, port)
+        if current and _fingerprints_match(
+                current.get("fingerprint"), superseded):
+            _record_pending_host_key(
+                host, port, record["key"],
+                superseded_expected=superseded, only_if_absent=True)
+            raise OSError("清理旧预期主机密钥失败，已中止确认")
     # 透传写盘结果（P1）：known_hosts 里已有同主机条目且没 force
     # 时 _write_known_host 返回 False（没写），confirm 绝不能报
     # 成功——否则用户以为新密钥已入库，重连还是被旧密钥挡住。
@@ -889,19 +905,6 @@ def confirm_host_key(host, port, fingerprint, force=False):
         return False
     logger.info("主机密钥已确认入库：%s:%s（%s）", host, port,
                 record["fingerprint"])
-    # 用户已确认新密钥：登记的预期指纹若与它不一致就是过期的
-    # （重装后新密钥），清掉它，之后以 known_hosts 为准；不清
-    # 的话 known_hosts 条目一旦被清，下次连接又会不一致卡死。
-    try:
-        superseded = record.get("superseded_expected")
-        if superseded and not _fingerprints_match(
-                superseded, record["fingerprint"]):
-            # 持锁内重读再比对删除：确认期间新登记的预期指纹
-            # 与 superseded 不同，不误删（审查修复）。
-            clear_expected_host_key_if_matches(host, port, superseded)
-    except Exception as exc:  # noqa: BLE001 - 清理失败不推翻已入库
-        logger.warning("清理过期预期主机密钥失败（%s:%s）：%s",
-                       host, port, exc)
     return True
 
 
@@ -1091,23 +1094,7 @@ class SSHSession:
                     # 新密钥已登记）：自动替换 known_hosts 并重连一次。
                     pinned = get_expected_host_key(host, port)
                     pinned_fp = pinned.get("fingerprint") if pinned else None
-                    # known_hosts 已有不同密钥（用户已确认 B）时，
-                    # 残留旧预期 A 不得自动替换 B（审查修复）。
-                    existing_differs = False
-                    try:
-                        name = _known_host_key_name(host, port)
-                        got_blob = base64.b64encode(
-                            got_key.asbytes()).decode("ascii")
-                        for line in KNOWN_HOSTS_PATH.read_text(
-                                encoding="utf-8").splitlines():
-                            parts = line.split()
-                            if len(parts) >= 3 and parts[0] == name \
-                                    and parts[2] != got_blob:
-                                existing_differs = True
-                    except Exception:
-                        existing_differs = True
-                    if not existing_differs and _fingerprints_match(
-                            pinned_fp, fingerprint):
+                    if _fingerprints_match(pinned_fp, fingerprint):
                         _write_known_host(host, port, got_key, replace=True)
                         logger.info("主机密钥已变更但与预期指纹一致，"
                                     "已自动替换：%s:%s（%s）",
