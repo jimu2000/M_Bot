@@ -82,7 +82,11 @@ def _panel_cli(target_id=None, profile=None):
         from oci.tftp_server import PANEL_SECURITY_LIST_MISSING_ERROR
         raise ValueError(PANEL_SECURITY_LIST_MISSING_ERROR)
     if profile:
-        cli, _compartment = resolve_profile(profile, region)
+        # 只建保存账号的客户端，不串行查所有账号订阅区域；
+        # 未订阅时 OCI 调用本身会报错（审查修复）。
+        from oci.client import OCIClient
+        config.get_profile_config(profile)
+        cli = OCIClient(profile=profile, region=region)
         cli._mbot_profile = profile
         return cli
     for name, cfg in config.PROFILES.items():

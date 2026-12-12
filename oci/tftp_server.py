@@ -682,11 +682,9 @@ class TFTPManager:
                 if len(f6) >= 2 and f6[0] == "69/udp" and \
                         "(v6)" in f6[1:3]:
                     v6_present = True
-            if v6_present:
-                # 原本只有 IPv6 放行：只加 IPv4 限定规则，删除
-                # 时只删这条，不连带删原有 v6（审查修复）。
-                spec = "v4"
-            self._ufw_spec = spec or "any"
+            # 服务只监听 IPv4：只加 IPv4 限定规则（审查修复）
+            spec = "v4"
+            self._ufw_spec = "v4"
             for line in status_text.splitlines():
                 # 普通 status: "69/udp ALLOW Anywhere"（无 IN）；
                 # verbose: "69/udp ALLOW IN Anywhere"。两种都认，
@@ -726,6 +724,8 @@ class TFTPManager:
         return True, f"UFW 已{'放行' if allow else '收回'} 69/udp"
 
     def _ufw_delete(self, spec=None):
+        if spec == "any":
+            spec = "v4"  # 历史 any 只删 IPv4，不扩大范围
         """收回 UFW 69/udp，返回是否已确认不存在。
 
         UFW 未启用/无命令视为无需删（True）；命令执行失败
@@ -1103,6 +1103,8 @@ class TFTPManager:
         server, self._server = self._server, None
         if server is not None:
             server.stop()
+        state["enabled"] = False
+        self._save_state(state)
         panel_cli = cli if cli is not None else self._panel_cli
         if panel_cli is None and self.cli_factory is not None:
             try:

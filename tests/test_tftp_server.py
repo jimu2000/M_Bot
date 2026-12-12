@@ -555,7 +555,9 @@ class TestUfwBin(TftpTestBase):
             self.assertTrue(applied)
             self.assertIn("放行", note)
             self.assertEqual(mock_run.call_args[0][0],
-                             ["/usr/sbin/ufw", "allow", "69/udp"])
+                             ["/usr/sbin/ufw", "allow", "from", "0.0.0.0/0",
+                              "to", "any", "port", "69",
+                              "proto", "udp"])
 
 
 class TestResolveSource(unittest.TestCase):
