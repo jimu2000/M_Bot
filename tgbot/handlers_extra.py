@@ -660,7 +660,7 @@ def _panel_security_list_region():
     return None
 
 
-def _get_panel_cli():
+def _get_panel_cli(target_id=None):
     """面板安全组对应的 OCIClient（按安全组 OCID 的区域找账号）。
 
     面板在 .160（圣何塞 ACCOUNT2），安全组 OCID 的区域是
@@ -670,7 +670,9 @@ def _get_panel_cli():
     用它的凭证 + 该区域建 client。找不到时返回 None，调用方
     报错提示用户。
     """
-    region = _panel_security_list_region()
+    from oci.tftp_server import _region_of_security_list
+    region = _region_of_security_list(target_id) or \
+        _panel_security_list_region()
     if not region:
         return None
     for name, cfg in bot_config.PROFILES.items():

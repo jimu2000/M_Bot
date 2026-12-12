@@ -141,6 +141,14 @@ def panel_security_list_id():
     return value
 
 
+def _region_of_security_list(sl_id):
+    parts = (sl_id or "").split(".")
+    if len(parts) >= 4 and parts[0] == "ocid1" \
+            and parts[1] == "securitylist":
+        return parts[3]
+    return None
+
+
 def _panel_security_list_region():
     """从面板安全组 OCID 里解析区域（ocid1.securitylist.oc1.<区域>.<id>）。
 
@@ -540,6 +548,8 @@ class TFTPManager:
                 # 服务必须停掉，否则状态显示关、UDP 69 还在供文件
                 # （跨进程假关闭）。只停自己的，不动防火墙/状态。
                 self._stop_own_server_locked()
+                if state.get("firewall"):
+                    self._ensure_watchdog_locked()
             ready = {}
             for name in NETBOOT_FILES:
                 path = os.path.join(self.files_dir, name)
@@ -629,7 +639,15 @@ class TFTPManager:
         """对外：UFW 是否启用（True / False / None 未知）。"""
         return self._ufw_status_active()
 
-    def _ufw_apply(self, allow):
+    def _cli_for_target(self, target_id=None):
+        if self.cli_factory is None:
+            return None
+        try:
+            return self.cli_factory(target_id)
+        except TypeError:
+            return self.cli_factory()
+
+    def _ufw_apply(self, allow, spec=None):
         """UFW 放行 / 收回 69/udp（尽力而为）。
 
         返回 (applied, note)：UFW 未启用或无命令时不执行，note 说明
@@ -651,6 +669,17 @@ class TFTPManager:
             status_text = self._ufw_status_text()
             if status_text is None:
                 return False, "UFW 规则列表读取失败，未改 UFW 规则"
+            v6_present = False
+            for line in status_text.splitlines():
+                f6 = line.split(" # ", 1)[0].split()
+                if len(f6) >= 2 and f6[0] == "69/udp" and \
+                        "(v6)" in f6[1:3]:
+                    v6_present = True
+            if v6_present:
+                # 原本只有 IPv6 放行：只加 IPv4 限定规则，删除
+                # 时只删这条，不连带删原有 v6（审查修复）。
+                spec = "v4"
+            self._ufw_spec = spec or "any"
             for line in status_text.splitlines():
                 # 普通 status: "69/udp ALLOW Anywhere"（无 IN）；
                 # verbose: "69/udp ALLOW IN Anywhere"。两种都认，
@@ -665,8 +694,13 @@ class TFTPManager:
                     if rest and rest[0].lower() == "anywhere" \
                             and len(rest) == 1:
                         return False, "UFW 69/udp 原本已全放行，不重复添加"
-        cmd = ([_ufw_bin(), "allow", "69/udp"] if allow else
-               [_ufw_bin(), "delete", "allow", "69/udp"])
+        if spec == "v4":
+            cmd = [_ufw_bin()] + ([] if allow else ["delete"]) + [
+                "allow", "from", "0.0.0.0/0", "to", "any",
+                "port", "69", "proto", "udp"]
+        else:
+            cmd = ([_ufw_bin(), "allow", "69/udp"] if allow else
+                   [_ufw_bin(), "delete", "allow", "69/udp"])
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True,
                                   timeout=30)
@@ -684,7 +718,7 @@ class TFTPManager:
         logger.info("UFW 已%s 69/udp", "放行" if allow else "收回")
         return True, f"UFW 已{'放行' if allow else '收回'} 69/udp"
 
-    def _ufw_delete(self):
+    def _ufw_delete(self, spec=None):
         """收回 UFW 69/udp，返回是否已确认不存在。
 
         UFW 未启用/无命令视为无需删（True）；命令执行失败
@@ -712,7 +746,7 @@ class TFTPManager:
                     present = True
         if not present:
             return True
-        applied, _note = self._ufw_apply(allow=False)
+        applied, _note = self._ufw_apply(allow=False, spec=spec)
         return bool(applied)
 
     # ================= 防火墙（OCI 安全列表） =================
@@ -869,14 +903,24 @@ class TFTPManager:
             pending_own = None
             if pending_record.get("rule") and not \
                     pending_record.get("already_existed"):
-                if not self._close_firewall(panel_cli, pending_record):
+                pending_cli = panel_cli
+                if pending_record.get("target_id") != sl_id:
+                    try:
+                        pending_cli = self._cli_for_target(
+                            pending_record.get("target_id"))
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning(
+                            "TFTP 待清理目标 %s 客户端获取失败：%s",
+                            pending_record.get("target_id"), exc)
+                        pending_cli = None
+                if not self._close_firewall(pending_cli, pending_record):
                     pending_own = pending_record
             # UFW 待清理归属继承：上次自己加的 UFW 规则删失败
             # 遗留时，本次即使看到已放行也仍算自有，关闭时再删。
             pending_ufw_own = bool(pending_record.get("ufw_applied"))
             if pending_ufw_own:
                 # 先试补删，删掉后本次重新加、归属自然归本次。
-                if self._ufw_delete():
+                if self._ufw_delete(pending_record.get("ufw_spec")):
                     pending_ufw_own = False
             # 旧清理结果先落盘（审查修复）：本次开启随后失败
             # 回滚时，已完成的旧清理不能被旧记录复活误删。
@@ -912,9 +956,10 @@ class TFTPManager:
                 ufw_applied, ufw_note = self._ufw_apply(allow=True)
                 if pending_ufw_own:
                     ufw_applied = True
-                firewall_record = dict(firewall_record,
-                                       ufw_applied=ufw_applied,
-                                       ufw_note=ufw_note)
+                firewall_record = dict(
+                    firewall_record, ufw_applied=ufw_applied,
+                    ufw_note=ufw_note,
+                    ufw_spec=getattr(self, "_ufw_spec", "any"))
                 server = TFTPServer(self.files_dir, allowlist=[source],
                                     port=self.port)
                 server.start()
@@ -933,7 +978,8 @@ class TFTPManager:
                         panel_cli, firewall_record)
                     ufw_closed = True
                     if firewall_record.get("ufw_applied"):
-                        ufw_closed = self._ufw_delete()
+                        ufw_closed = self._ufw_delete(
+                            firewall_record.get("ufw_spec"))
                     remaining = dict(firewall_record)
                     if oci_closed:
                         remaining["already_existed"] = True
@@ -1032,7 +1078,7 @@ class TFTPManager:
         # 字段时按旧行为收回。
         firewall_record = state.get("firewall") or {}
         if firewall_record.get("ufw_applied") is not False:
-            if self._ufw_delete():
+            if self._ufw_delete(firewall_record.get("ufw_spec")):
                 if pending_firewall is not None:
                     pending_firewall = dict(pending_firewall,
                                             ufw_applied=False)
@@ -1139,7 +1185,7 @@ class TFTPManager:
         record = dict(record)
         changed = False
         if record.get("ufw_applied"):
-            if self._ufw_delete():
+            if self._ufw_delete(record.get("ufw_spec")):
                 record["ufw_applied"] = False
                 changed = True
         oci_pending = bool(record.get("rule")) and not \
@@ -1148,7 +1194,8 @@ class TFTPManager:
             panel_cli = self._panel_cli
             if panel_cli is None and self.cli_factory is not None:
                 try:
-                    panel_cli = self.cli_factory()
+                    panel_cli = self._cli_for_target(
+                        record.get("target_id"))
                 except Exception as exc:  # noqa: BLE001 - 下轮再试
                     logger.warning("TFTP 待清理防火墙取 OCI 客户端失败"
                                    "（保留记录重试）：%s", exc)
@@ -1184,6 +1231,31 @@ class TFTPManager:
         return len(data) >= 4 and data[:2] == b"\x00\x05" and \
             "只读" in data[4:].decode("utf-8", "ignore")
 
+    def _retry_unverified_locked(self, state):
+        """未验证节点有限重试：探占用者或端口释放后重新绑定。"""
+        node = state.get("node_ip")
+        if self._probe_own_tftp():
+            state["node_verified"] = True
+            if node:
+                os.environ["MBOT_TFTP_NODE"] = node
+                self._own_node_ip = node
+            self._save_state(state)
+            return
+        source = state.get("allowed_source")
+        try:
+            server = TFTPServer(
+                self.files_dir,
+                allowlist=[source] if source else [], port=self.port)
+            server.start()
+        except OSError:
+            return
+        self._server = server
+        state["node_verified"] = True
+        if node:
+            os.environ["MBOT_TFTP_NODE"] = node
+            self._own_node_ip = node
+        self._save_state(state)
+
     def tick(self):
         """一次自动关检查（守护线程每 check_interval 秒调一次；
         测试直接调它）：到期或关联轮次结束就自动停。
@@ -1206,6 +1278,9 @@ class TFTPManager:
                 self._do_stop_locked(state, operator="auto",
                                      reason="到期自动关")
                 return
+            if state.get("node_verified") is False and not (
+                    self._server is not None and self._server.running):
+                self._retry_unverified_locked(state)
             run_id = state.get("stop_after_run_id")
             if run_id and self._run_finished(run_id):
                 self._do_stop_locked(
@@ -1295,6 +1370,12 @@ class TFTPManager:
                 except Exception as exc:  # noqa: BLE001 - 补加失败只记日志
                     logger.warning("TFTP 启动恢复补加防火墙规则失败：%s",
                                    exc)
+            if self._is_expired(state):
+                state = self._do_stop_locked(
+                    state, operator="auto",
+                    reason="web 重启时发现已到期，保持关闭",
+                    cli=panel_cli)
+                return self._status_locked(state)
             try:
                 server = TFTPServer(self.files_dir,
                                     allowlist=[source] if source else [],

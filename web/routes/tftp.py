@@ -66,7 +66,7 @@ router = APIRouter()
 SOURCE_KIND_INSTANCE = "instance"
 
 
-def _panel_cli():
+def _panel_cli(target_id=None):
     """面板安全组对应的 OCIClient（按安全组 OCID 的区域找账号）。
 
     与 tgbot/handlers_extra.py 的 _get_panel_cli 同款逻辑：面板在
@@ -74,8 +74,10 @@ def _panel_cli():
     直接用默认账号会拿新加坡的凭证去改圣何塞的安全组，OCI 会报
     NotFound。未配置安全组或找不到对应账号时抛 ValueError。
     """
-    from oci.tftp_server import _panel_security_list_region
-    region = _panel_security_list_region()
+    from oci.tftp_server import (
+        _panel_security_list_region, _region_of_security_list)
+    region = _region_of_security_list(target_id) or \
+        _panel_security_list_region()
     if not region:
         from oci.tftp_server import PANEL_SECURITY_LIST_MISSING_ERROR
         raise ValueError(PANEL_SECURITY_LIST_MISSING_ERROR)

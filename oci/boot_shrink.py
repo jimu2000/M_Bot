@@ -1209,6 +1209,7 @@ def wait_for_ssh_port(host, port=None,
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 break
+            port_deadline = min(deadline, time.monotonic() + 10)
             try:
                 sock = socket.create_connection(
                     (host, probe_port), timeout=min(5, remaining))
@@ -1222,7 +1223,9 @@ def wait_for_ssh_port(host, port=None,
                         while b"\n" not in buf and len(buf) <= 1024:
                             # 单次 recv 超时受总 deadline 约束，
                             # 慢速滴字节也不能拖过 timeout。
-                            remaining = deadline - time.monotonic()
+                            remaining = min(
+                                deadline, port_deadline) \
+                                - time.monotonic()
                             if remaining <= 0:
                                 break
                             sock.settimeout(min(5, remaining))
