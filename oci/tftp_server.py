@@ -819,8 +819,26 @@ class TFTPManager:
                     "UDP 69（请确认面板安全组所在区域的账号已配置）")
             firewall_record = None
             server = None
+            # 上次关闭删规则失败留下的待清理记录：先补删；同来源
+            # 残留规则删不掉时继承自有归属（审查修复），不能被
+            # _open_firewall 标成 already_existed 后永久遗留。
+            pending_record = state.get("firewall") or {}
+            pending_own_rule = None
+            if pending_record.get("rule") and not \
+                    pending_record.get("already_existed"):
+                if not self._close_firewall(panel_cli, pending_record):
+                    pending_own_rule = pending_record.get("rule")
+            if pending_own_rule is not None and \
+                    pending_own_rule != self._tftp_rule(source):
+                raise ValueError(
+                    "上次 TFTP 防火墙规则待清理且删除仍失败，"
+                    "请稍后重试开启（避免遗留旧规则）")
             try:
                 firewall_record = self._open_firewall(panel_cli, source)
+                if pending_own_rule is not None and \
+                        firewall_record.get("rule") == pending_own_rule:
+                    firewall_record = dict(firewall_record,
+                                           already_existed=False)
                 ufw_applied, ufw_note = self._ufw_apply(allow=True)
                 firewall_record = dict(firewall_record,
                                        ufw_applied=ufw_applied,

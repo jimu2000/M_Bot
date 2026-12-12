@@ -487,7 +487,8 @@ def _key_from_pending_record(record):
     raise ValueError(f"不支持的主机密钥类型：{key_type}")
 
 
-def _record_pending_host_key(host, port, key, superseded_expected=None):
+def _record_pending_host_key(host, port, key, superseded_expected=None,
+                             only_if_absent=False):
     """记一条待确认主机密钥，返回 SHA256 指纹（落盘共享，bot/web 共见）。"""
     fingerprint, md5 = host_key_fingerprint(key)
     record = {
@@ -505,6 +506,9 @@ def _record_pending_host_key(host, port, key, superseded_expected=None):
     with _PENDING_HOST_KEYS_LOCK:
         with _pending_host_keys_locked():
             records = _load_pending_host_keys_locked()
+            if only_if_absent and f"{host}:{port}" in records:
+                # 恢复旧记录时已有新登记：保留新记录，不覆盖。
+                return records[f"{host}:{port}"].get("fingerprint")
             records[f"{host}:{port}"] = record
             _save_pending_host_keys_locked(records)
         # 兼容镜像：本模块内不再以它为准，但旧调用方可能直接读它。
@@ -873,7 +877,8 @@ def confirm_host_key(host, port, fingerprint, force=False):
     except Exception:
         _record_pending_host_key(
             host, port, record["key"],
-            superseded_expected=record.get("superseded_expected"))
+            superseded_expected=record.get("superseded_expected"),
+            only_if_absent=True)
         raise
     if not written:
         logger.warning("主机密钥确认未写入（%s:%s 已有条目且未 "

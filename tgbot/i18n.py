@@ -55,6 +55,9 @@ STRINGS = {
                                    "expired. Please reopen the instance list."},
     "common.param_error": {"zh": "参数错误，请重试。",
                            "en": "Invalid parameter, please try again."},
+    "hostkey.confirming": {"zh": "主机密钥确认正在进行，请稍候。",
+                           "en": "Host key confirmation is already "
+                                 "in progress, please wait."},
     # ---- 语言切换 ----
     "lang.toggle_zh": {"zh": "🌐 语言：中文", "en": "🌐 Language: 中文"},
     "lang.toggle_en": {"zh": "🌐 Language: English",

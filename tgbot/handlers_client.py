@@ -887,7 +887,10 @@ async def hostkey_callback(update, context):
     if context.user_data.get("hk_confirming") == fingerprint:
         # 同一确认正在进行：不重复消费 pending、不清本地状态，
         # 写盘失败恢复记录后仍可直接重试（审查修复）。
-        await _reply(update, context, "主机密钥确认正在进行，请稍候。")
+        from tgbot.i18n import lang_of, t as _i18n_t
+        await _reply(update, context,
+                     _i18n_t(lang_of(update, context),
+                             "hostkey.confirming"))
         return
     context.user_data["hk_confirming"] = fingerprint
     try:
