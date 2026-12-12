@@ -222,8 +222,11 @@ async def _lifespan(app):
     except Exception:
         pass
     import threading as _threading
-    _threading.Thread(target=_restore_tftp, daemon=True,
-                      name="tftp-restore").start()
+    try:
+        _threading.Thread(target=_restore_tftp, daemon=True,
+                          name="tftp-restore").start()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("TFTP 恢复线程启动失败（保持未恢复）：%s", exc)
 
     # Startup recovery: grab tasks from this source that are still running resume from their grab_spec; other unfinished tasks are marked interrupted (bot-side tasks are untouched). 启动恢复：本来源还在跑的抢机任务按 grab_spec 恢复重跑，其余未结束任务标为已中断（机器人端的任务不动）。
     # L4（v2.29.2）：启动时对当前生效的 OCI 代理（环境变量优先，

@@ -10326,11 +10326,12 @@ async def _handle_confirm_inner(action, idx, update, context,
             await _reply(update, context, fmt_error(exc))
             return True
         if not status.get("enabled"):
-            await _reply(
-                update, context,
-                "✅ TFTP 救砖节点已关闭，防火墙规则待清理。"
-                if status.get("firewall") else
-                "✅ TFTP 救砖节点已关闭，防火墙规则已收回。")
+            key = ("tftp.stopped_pending" if status.get("firewall")
+                   else "tftp.stopped_manual"
+                   if status.get("firewall_cleanup") == "manual"
+                   else "tftp.stopped")
+            await _reply(update, context, bot_i18n.t(
+                lang_of(update, context), key))
         else:
             await _reply(update, context,
                          "⚠️ TFTP 节点仍显示开启，请到救机页再看一次状态。")

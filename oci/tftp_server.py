@@ -568,6 +568,7 @@ class TFTPManager:
                 "allowed_source_kind": state.get("allowed_source_kind"),
                 "stop_after_run_id": state.get("stop_after_run_id"),
                 "firewall": state.get("firewall"),
+                "firewall_cleanup": state.get("firewall_cleanup"),
                 "operator": state.get("operator"),
                 "server_running": bool(
                     self._server is not None and self._server.running),
@@ -1105,6 +1106,10 @@ class TFTPManager:
                                "规则可能未收回）：%s", exc)
         firewall_before = state.get("firewall") or {}
         closed = self._close_firewall(panel_cli, state.get("firewall"))
+        if closed and firewall_before.get("rule"):
+            state["firewall"] = dict(firewall_before,
+                                     already_existed=True)
+            self._save_state(state)
         # 删不掉自己加的规则（无客户端/OCI 删除失败）：保留
         # firewall 记录待清理（审查修复），tick 补删；直接清掉
         # 记录会让 UDP 69 放行永久遗留且无人知晓。
@@ -1118,7 +1123,11 @@ class TFTPManager:
         # UFW 只收回本次真加上的；ufw_applied=False 说明 69/udp
         # 原本就放行，删了就是删原规则（P1）。旧状态记录没这个
         # 字段时按旧行为收回。
-        firewall_record = state.get("firewall") or {}
+        firewall_record = firewall_before
+        cleanup = "removed"
+        if firewall_record.get("ufw_applied") is None and \
+                firewall_before:
+            cleanup = "manual"
         if firewall_record.get("ufw_applied") is None:
             logger.warning("TFTP 关闭时 UFW 归属未知（旧记录），"
                            "不登记自动删除，请人工检查 69/udp 规则")
@@ -1153,6 +1162,8 @@ class TFTPManager:
             "allowed_source_kind": None,
             "stop_after_run_id": None,
             "firewall": pending_firewall,
+            "firewall_cleanup": "pending" if pending_firewall
+            else cleanup,
             "operator": operator or "",
         })
         self._record(state, "stop", operator, detail)
@@ -1179,6 +1190,7 @@ class TFTPManager:
             "allowed_source_kind": state.get("allowed_source_kind"),
             "stop_after_run_id": state.get("stop_after_run_id"),
             "firewall": state.get("firewall"),
+                "firewall_cleanup": state.get("firewall_cleanup"),
             "operator": state.get("operator"),
             "server_running": bool(
                 self._server is not None and self._server.running),

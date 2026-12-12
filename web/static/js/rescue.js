@@ -226,7 +226,7 @@
       })
       .then(function (res) {
         if (!res) { MBot.toast("已取消", "info"); return; }
-        qs("tftp-result").textContent = res.firewall ? t("rescue.tftp_stopped_pending") : t("rescue.tftp_stopped");
+        qs("tftp-result").textContent = res.firewall ? t("rescue.tftp_stopped_pending") : (res.firewall_cleanup === "manual" ? t("rescue.tftp_stopped_manual") : t("rescue.tftp_stopped"));
         loadTftpStatus();
       })
       .catch(function (err) {
