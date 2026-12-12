@@ -930,6 +930,8 @@ class TFTPManager:
                         state["firewall"] = remaining
                     state["enabled"] = False
                     self._save_state(state)
+                    if state["firewall"] is not None:
+                        self._ensure_watchdog_locked()
                 if server is not None:
                     server.stop()
                 raise

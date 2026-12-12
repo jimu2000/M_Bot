@@ -832,6 +832,8 @@ def _write_known_host(host, port, key, replace=False):
                 raise OSError(
                     "known_hosts 读取失败，已拒绝写盘（避免覆盖原有信任"
                     f"记录）：{exc}") from exc
+        if any(l.strip() == line.strip() for l in existing):
+            return True  # 同一密钥已受信任，确认视为成功
         if any(l.split(" ", 1)[0] == name for l in existing if l.strip()):
             if not replace:
                 return False
