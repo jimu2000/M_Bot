@@ -7,6 +7,25 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [2.43.29] - 2026-12-12
+
+Patch release (patch +1): cost-guard page layout cleanup plus read-only protected-list display. Note: z's patch originally planned as v2.43.29 moves to v2.43.30.
+
+- **Cost guard grouped cards**: controls previously sat in one auto-fit grid with truncated labels and misaligned threshold rows. They are now five grouped cards (switch & interval, trigger action, remediation depth, monthly thresholds, protected list) in a responsive three-column grid (two columns at 980px, one at 720px), labels full-width above controls, long text wraps instead of truncating, selects and inputs full-width aligned.
+- **Read-only protected display**: main hosts protected by the server environment variable previously showed only a count; they now appear as read-only name/IP chips inside the protected-list group (names matched from the credential store without decrypting passwords), clearly separated from the editable list. The API gains an `env_protected` field; `env_protected_count` is kept for compatibility.
+- **Version bump to v2.43.29**: VERSION, both READMEs, and the three MBOT_PINNED_TAG copies move together.
+- **Tests**: new test_cost_guard_layout (grouped cards, responsive breakpoints, unique control ids, group i18n, env-protected display shape and frontend chips).
+
+## [2.43.29] - 2026-12-12
+
+Patch release (patch +1): the Cloud Monitor Rules page becomes the Traffic Watchdog settings page; the conflicting auto-stop entry is removed. Note: z's patch moves to v2.43.30.
+
+- **Traffic Watchdog settings page**: panel entry and page renamed from Cloud Monitor Rules to Traffic Watchdog, with threshold, over-threshold mode (notify only / block network keeping SSH / rate-limit 200K), trigger-notification toggle, and instance scope (blank = all instances); shares config with bot menu 37, which is renamed likewise and gains the notification toggle and scope display.
+- **Auto-stop conflict removed**: auto-stop and the traffic watchdog both checked monthly traffic and could act on the same instance (blocked and stopped). Auto-stop rules are retired: page entry removed, creation rejected, stored rules neither shown nor evaluated; overage is handled only by the watchdog, never stopping or deleting instances. Stop notifications remain.
+- **Scope and notification enforced**: traffic accounting and block/limit apply only to in-scope instances; with notifications off, block/limit still run silently.
+- **Version bump to v2.43.29**: VERSION, both READMEs, and the three MBOT_PINNED_TAG copies move together.
+- **Tests**: new test_traffic_watchdog_settings; monitoring assertions updated.
+
 ## [2.43.28] - 2026-12-12
 
 Patch release (patch +1): bound domains auto-sync after IP change, plus card OS-version consistency. Note: z's patch originally planned as v2.43.28 moves to v2.43.29.
