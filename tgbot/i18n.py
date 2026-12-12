@@ -69,6 +69,9 @@ STRINGS = {
         "zh": "✅ TFTP 救砖节点已关闭，防火墙规则需人工检查。",
         "en": "✅ TFTP rescue node stopped; please check the "
               "firewall rules manually."},
+    "tftp.manual_check": {
+        "zh": "⚠️ 旧防火墙规则需人工检查。",
+        "en": "⚠️ Old firewall rules need a manual check."},
     "hostkey.expired_button": {
         "zh": "该确认按钮已过期，请核对最新指纹后点最新按钮确认。",
         "en": "This confirmation button has expired. Please "

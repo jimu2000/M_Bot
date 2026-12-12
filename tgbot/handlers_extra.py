@@ -12814,9 +12814,10 @@ def _tftp_status_lines(status, lang="zh"):
                          "（轮次结束自动关）")
     if not status.get("enabled") and status.get("firewall"):
         lines.append(bot_i18n.t(lang, "tftp.stopped_pending"))
-    elif not status.get("enabled") and \
-            status.get("firewall_cleanup") == "manual":
-        lines.append(bot_i18n.t(lang, "tftp.stopped_manual"))
+    elif status.get("firewall_cleanup") == "manual":
+        lines.append(bot_i18n.t(
+            lang, "tftp.manual_check" if status.get("enabled")
+            else "tftp.stopped_manual"))
     ready = status.get("files_ready") or {}
     missing = [name for name, ok in ready.items() if not ok]
     if missing:

@@ -132,7 +132,7 @@
       }
     }
     if (!status.enabled && status.firewall) lines.push(t("rescue.tftp_stopped_pending"));
-    else if (!status.enabled && status.firewall_cleanup === "manual") lines.push(t("rescue.tftp_stopped_manual"));
+    else if (status.firewall_cleanup === "manual") lines.push(t(status.enabled ? "rescue.tftp_manual_check" : "rescue.tftp_stopped_manual"));
     var ready = status.files_ready || {};
     var missing = Object.keys(ready).filter(function (k) { return !ready[k]; });
     lines.push(missing.length ? t("rescue.tftp_files_missing", { files: missing.join("、") }) : t("rescue.tftp_files_ready"));

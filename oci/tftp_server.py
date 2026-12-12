@@ -533,7 +533,7 @@ class TFTPManager:
 
     # ================= 对外状态 =================
 
-    def status_dict(self):
+    def status_dict(self, readonly=False):
         """给面板 / 机器人端的状态快照（可 JSON 序列化）。
 
         enabled 为 True 且已到期时，先做一次到期检查再返回
@@ -542,7 +542,7 @@ class TFTPManager:
         with self._lock, self._cross_process_lock():
             state = self.load_state()
             expired = self._is_expired(state)
-            if state.get("enabled") and expired:
+            if state.get("enabled") and expired and not readonly:
                 state = self._do_stop_locked(
                     state, operator="auto", reason="到期自动关")
             elif not state.get("enabled"):
@@ -1015,9 +1015,10 @@ class TFTPManager:
                 if firewall_record is None:
                     firewall_record = getattr(
                         exc, "_mbot_firewall_record", None)
-                    if firewall_record is not None and pending_ufw_own:
-                        firewall_record = dict(
-                            firewall_record, ufw_applied=True)
+                if firewall_record is not None and pending_ufw_own:
+                    firewall_record = dict(
+                        firewall_record, ufw_applied=True,
+                        ufw_spec=pending_record.get("ufw_spec"))
                 if firewall_record is not None:
                     # 回滚结果分别落盘（审查修复）：已成功清理的
                     # 归属清除，仍失败的保留待清理，避免旧记录

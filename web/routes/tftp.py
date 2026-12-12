@@ -214,7 +214,7 @@ def tftp_status(username: str = Depends(get_current_user)):
     启动文件是否就绪、防火墙规则信息、操作历史。"""
     # 带 cli_factory：关闭删规则失败后 tick 能重新取客户端补删。
     manager = get_manager(cli_factory=_panel_cli)
-    status = manager.status_dict()
+    status = manager.status_dict(readonly=True)
     return {"ok": True, **status}
 
 
@@ -304,7 +304,7 @@ def tftp_stop(body: TftpStopBody,
             "再带 confirm=true 确认执行", status_code=400)
     # 带 cli_factory：关闭删规则失败后 tick 能重新取客户端补删。
     manager = get_manager(cli_factory=_panel_cli)
-    status = manager.status_dict()
+    status = manager.status_dict(readonly=True)
     if body.preview and not body.confirm:
         firewall = status.get("firewall") or {}
         actions = []
