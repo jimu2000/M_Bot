@@ -131,6 +131,7 @@
         lines.push(t("rescue.tftp_run", { run: status.stop_after_run_id }));
       }
     }
+    if (status.expired) lines.push(t("rescue.tftp_expired"));
     if (!status.enabled && status.firewall) lines.push(t("rescue.tftp_stopped_pending"));
     else if (status.firewall_cleanup === "manual") lines.push(t(status.enabled ? "rescue.tftp_manual_check" : "rescue.tftp_stopped_manual"));
     var ready = status.files_ready || {};

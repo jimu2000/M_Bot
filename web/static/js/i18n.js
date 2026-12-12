@@ -1945,6 +1945,7 @@
     "rescue.tftp_stopped_pending": { zh: "✅ TFTP 节点已关闭，防火墙规则待清理。", en: "✅ TFTP node stopped; firewall rule cleanup is pending." },
     "rescue.tftp_stopped_manual": { zh: "✅ TFTP 节点已关闭，防火墙规则需人工检查。", en: "✅ TFTP node stopped; please check the firewall rules manually." },
     "rescue.tftp_manual_check": { zh: "⚠️ 旧防火墙规则需人工检查。", en: "⚠️ Old firewall rules need a manual check." },
+    "rescue.tftp_expired": { zh: "⏰ TFTP 节点已到期，等待自动关停。", en: "⏰ TFTP node expired, waiting for automatic shutdown." },
     "rescue.tftp_title": { zh: "TFTP 救砖节点（本机，不常驻）", en: "TFTP Rescue Node (local, not persistent)" },
     "rescue.title": { zh: "救机", en: "Rescue" },
     "rescue.verdict": { zh: "结论：{verdict}", en: "Verdict: {verdict}" },

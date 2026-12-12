@@ -560,6 +560,7 @@ class TFTPManager:
                                >= DOWNLOAD_MIN_BYTES)
             return {
                 "enabled": bool(state.get("enabled")),
+                "expired": bool(state.get("enabled") and expired),
                 "node_ip": state.get("node_ip"),
                 "started_at": state.get("started_at"),
                 "expires_at": state.get("expires_at"),

@@ -69,6 +69,9 @@ STRINGS = {
         "zh": "✅ TFTP 救砖节点已关闭，防火墙规则需人工检查。",
         "en": "✅ TFTP rescue node stopped; please check the "
               "firewall rules manually."},
+    "memhog.no_endpoint": {
+        "zh": "⚠️ 占用记录没有 SSH 端点信息，为避免误杀其他端点的同号进程，已停止自动清理，请人工处理。",
+        "en": "⚠️ The hog record has no SSH endpoint; automatic cleanup was stopped to avoid killing a same-numbered process on another endpoint. Please handle it manually."},
     "tftp.manual_check": {
         "zh": "⚠️ 旧防火墙规则需人工检查。",
         "en": "⚠️ Old firewall rules need a manual check."},

@@ -2574,9 +2574,9 @@ async def _memclear_go(update, context, inst, name):
         await _reply(update, context, f"❌ {error}")
         return
     if pid is not None and not (record or {}).get("ssh_port"):
-        await _reply(update, context,
-                     "⚠️ 占用记录没有 SSH 端点信息，为避免误杀"
-                     "其他端点的同号进程，已停止自动清理，请人工处理。")
+        from tgbot.i18n import lang_of, t as _i18n_t
+        await _reply(update, context, _i18n_t(
+            lang_of(update, context), "memhog.no_endpoint"))
         return
     if pid is not None:
         target = dict(target, port=record["ssh_port"],
