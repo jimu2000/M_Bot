@@ -1247,6 +1247,7 @@ def _ssh_exec_password(host, password, command, timeout=30,
     for port in ports:
         for label, auth_kwargs in attempts:
             client = paramiko.SSHClient()
+            command_sent = False
             try:
                 try:
                     from web.ssh import KNOWN_HOSTS_PATH
@@ -1260,6 +1261,7 @@ def _ssh_exec_password(host, password, command, timeout=30,
                                timeout=timeout, banner_timeout=timeout,
                                **auth_kwargs)
                 try:
+                    command_sent = True
                     _stdin, stdout, stderr = client.exec_command(
                         command, timeout=timeout)
                     try:
@@ -1310,6 +1312,11 @@ def _ssh_exec_password(host, password, command, timeout=30,
                     f"新指纹 {fingerprint}），请先在面板 Web SSH 里"
                     "核对指纹并确认替换后再试")
             except (paramiko.SSHException, OSError) as exc:
+                if command_sent:
+                    raise IPv6ToggleError(
+                        "SSH 命令已发出但读取结果失败（"
+                        f"{sanitize_error_text(str(exc))}），"
+                        "为避免重复执行已停止换端口重试")
                 last_error = (f"SSH 连接失败："
                               f"{sanitize_error_text(str(exc))}")
                 # TCP 层失败：同端口的另一认证方式也会一样失败，
