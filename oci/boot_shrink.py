@@ -1234,8 +1234,10 @@ def wait_for_ssh_port(host, port=None,
                         banner = line.strip()
                         # 只认完整标识行：SSH-<协议版本>-<软件>
                         # 且以换行结尾；截断的 SSH- 后断开不算。
-                        if sep and re.match(
-                                rb"SSH-\d+\.\d+-\S+", banner):
+                        if sep and len(banner) <= 255 and re.fullmatch(
+                                rb"SSH-(?:1\.99|2\.0)-"
+                                rb"[\x21-\x7e]+(?: [\x20-\x7e]*)?",
+                                banner):
                             return True
                         if not sep:
                             break

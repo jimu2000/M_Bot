@@ -549,12 +549,12 @@ def host_key_pending_text(exc):
     return "\n".join(lines)
 
 
-def _hk_token(fingerprint):
+def _hk_token(host, port, fingerprint):
     return hashlib.sha256(
-        str(fingerprint or "").encode()).hexdigest()[:16]
+        f"{host}:{port}:{fingerprint}".encode()).hexdigest()[:16]
 
 
-def host_key_confirm_keyboard(fingerprint=None):
+def host_key_confirm_keyboard(host=None, port=22, fingerprint=None):
     """只留一个确认按钮（没有取消）：TG 里的阻塞确认。
 
     callback 带指纹摘要绑定具体待确认记录，旧按钮不能确认
@@ -563,7 +563,7 @@ def host_key_confirm_keyboard(fingerprint=None):
     return InlineKeyboardMarkup([[
         InlineKeyboardButton(
             "✅ 确认并连接",
-            callback_data=f"hk:confirm:{_hk_token(fingerprint)}")]])
+            callback_data=f"hk:confirm:{_hk_token(host, port, fingerprint)}")]])
 
 
 def _new_ssh_client(host, port=22, auto_trust_unknown=False):
@@ -898,7 +898,7 @@ async def hostkey_callback(update, context):
         return
     data = getattr(query, "data", "") or ""
     token = data.split(":", 2)[2] if data.count(":") >= 2 else ""
-    if token != _hk_token(fingerprint):
+    if token != _hk_token(host, port, fingerprint):
         # 旧按钮与当前待确认记录不一致：拒绝确认、不清新记录，
         # 直发提示保留新按钮（审查修复）。
         from tgbot.i18n import lang_of, t as _i18n_t
@@ -966,7 +966,8 @@ async def _handle_command_text(update, context, text):
             changed=bool(pending.get("changed")))
         await _reply(
             update, context, host_key_pending_text(exc),
-            reply_markup=host_key_confirm_keyboard(exc.fingerprint))
+            reply_markup=host_key_confirm_keyboard(
+                exc.host, exc.port, exc.fingerprint))
         return
     command = (text or "").strip()
     if not command:
@@ -1009,7 +1010,8 @@ async def _handle_command_text(update, context, text):
         }
         await _reply(
             update, context, host_key_pending_text(exc),
-            reply_markup=host_key_confirm_keyboard(exc.fingerprint))
+            reply_markup=host_key_confirm_keyboard(
+                exc.host, exc.port, exc.fingerprint))
         return
     except RemoteCommandError as exc:
         await _reply(update, context, f"❌ 执行失败：{exc}")

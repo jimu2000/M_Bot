@@ -746,8 +746,18 @@ class TFTPManager:
             return {"target_type": TARGET_SECURITY_LIST,
                     "target_id": sl_id, "rule": rule,
                     "already_existed": True}
-        added = add_rule(cli, target_type=TARGET_SECURITY_LIST,
-                         target_id=sl_id, rule=rule)
+        try:
+            added = add_rule(cli, target_type=TARGET_SECURITY_LIST,
+                             target_id=sl_id, rule=rule)
+        except Exception as exc:
+            # 更新可能已提交但复核失败：把自有归属记录挂到异常
+            # 上，start 回滚/待清理保留它，避免下次开启误认
+            # 外部既有规则永不收回（审查修复）。
+            exc._mbot_firewall_record = {
+                "target_type": TARGET_SECURITY_LIST,
+                "target_id": sl_id, "rule": rule,
+                "already_existed": False}
+            raise
         # add_rule 查重命中（并发下刚被别人加上）同样算已存在，
         # 关闭时不能删掉不属于本次 TFTP 的规则。
         already_existed = bool(added.get("already_exists"))
@@ -908,7 +918,10 @@ class TFTPManager:
                 server = TFTPServer(self.files_dir, allowlist=[source],
                                     port=self.port)
                 server.start()
-            except Exception:
+            except Exception as exc:
+                if firewall_record is None:
+                    firewall_record = getattr(
+                        exc, "_mbot_firewall_record", None)
                 if firewall_record is not None:
                     # 回滚结果分别落盘（审查修复）：已成功清理的
                     # 归属清除，仍失败的保留待清理，避免旧记录
@@ -1050,6 +1063,8 @@ class TFTPManager:
         })
         self._record(state, "stop", operator, detail)
         self._save_state(state)
+        if pending_firewall is not None:
+            self._ensure_watchdog_locked()
         return state
 
     def _status_locked(self, state):
