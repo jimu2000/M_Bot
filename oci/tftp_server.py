@@ -935,6 +935,10 @@ class TFTPManager:
                         pending_cli = None
                 if not self._close_firewall(pending_cli, pending_record):
                     pending_own = pending_record
+                else:
+                    state["firewall"] = dict(
+                        pending_record, already_existed=True)
+                    self._save_state(state)
             # UFW 待清理归属继承：上次自己加的 UFW 规则删失败
             # 遗留时，本次即使看到已放行也仍算自有，关闭时再删。
             pending_ufw_own = bool(pending_record.get("ufw_applied"))
@@ -1314,7 +1318,14 @@ class TFTPManager:
         with self._lock, self._cross_process_lock(
                 blocking=False) as acquired:
             if not acquired:
-                return  # 另一进程正在开/关，本轮跳过
+                # 锁被占也不能超期供文件：本进程服务到期先停监听
+                try:
+                    st = self.load_state()
+                    if self._is_expired(st):
+                        self._stop_own_server_locked()
+                except Exception:
+                    pass
+                return
             state = self.load_state()
             if not state.get("enabled"):
                 self._stop_own_server_locked()
