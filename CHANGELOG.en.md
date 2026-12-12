@@ -13,6 +13,7 @@ Patch release (patch +1): traffic watchdog preset levels and hints. Note: z's pa
 
 - **Preset levels**: panel and bot menu 37 share four presets: 200GB daily alert (recommended, notify only), 1TB light use (notify only), 5TB halfway warning (rate-limit recommended), 9TB cap protection (block recommended). Tapping a preset in the panel fills threshold and recommended mode and highlights the active level; bot buttons show level names and the menu text explains each level.
 - **Allowance and effect hints**: states the Oracle Always Free 10TB/month outbound allowance and the roughly 1TB headroom at the 9TB cap; each over-threshold mode explains its effect (notify only has no service impact, block cuts outbound keeping SSH, rate-limit about 200KB/s slows service), shown dynamically in the panel in both languages.
+- **Per-instance status**: settings page adds a per-instance watchdog table (status/mode/instance threshold/used this month) via the same `/api/instances/{id}/watchdog` probe as instance details; probe now reads MONTHLY_LIMIT_GB and vnstat monthly outbound usage. Header summarizes global switch and enabled instance count separately as-is.
 - **Version bump to v2.43.30**: VERSION, both READMEs, and the three MBOT_PINNED_TAG copies move together.
 - **Tests**: new shared preset-level and panel/bot hint assertions; preset and menu-button assertions updated.
 

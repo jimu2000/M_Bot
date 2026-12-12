@@ -16,6 +16,11 @@
 <div id="monitor-error" class="card" hidden><p id="monitor-error-text" style="color: var(--danger);"></p></div>
 <div id="monitor-body" hidden>
   <div class="card">
+    <h2 data-i18n="monitor.instances_title">每台实例看门狗状态（与实例详情同源）</h2>
+    <p id="guard-summary" style="color: var(--text-muted);"></p>
+    <div id="guard-instances-status" data-i18n="monitor.instances_loading">正在逐台查询…</div>
+  </div>
+  <div class="card">
     <h2 data-i18n="monitor.settings_title">看门狗设置</h2>
     <div class="form-group"><label><input type="checkbox" id="guard-enabled"> <span data-i18n="monitor.guard_enabled">开启流量看门狗</span></label></div>
     <div class="form-group">

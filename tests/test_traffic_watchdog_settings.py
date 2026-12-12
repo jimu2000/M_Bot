@@ -40,3 +40,18 @@ class PresetHints(unittest.TestCase):
    self.assertIn(text,html)
   self.assertIn("guard-preset",js);self.assertIn("action_hint_",js)
   self.assertIn("等级预设",bot);self.assertIn("模式后果",bot);self.assertIn("10TB/月",bot)
+
+class InstanceStatusOnPage(unittest.TestCase):
+ def test_probe_threshold_usage(self):
+  from tgbot.watchdog import parse_probe_output, probe_command
+  st=parse_probe_output("SCRIPT=1\nCRON=1\nMODE=1\nLIMIT_GB=9216\nUSED_GB=12.34\n")
+  self.assertTrue(st["enabled"]);self.assertEqual(st["mode"],1)
+  self.assertEqual(st["threshold_gb"],9216);self.assertEqual(st["used_gb"],12.34)
+  self.assertIn("MONTHLY_LIMIT_GB",probe_command());self.assertIn("USED_GB",probe_command())
+ def test_page_lists_instances_same_source(self):
+  root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+  html=open(os.path.join(root,"web/templates/monitor.html"),encoding="utf-8").read()
+  js=open(os.path.join(root,"web/static/js/monitor.js"),encoding="utf-8").read()
+  self.assertIn("每台实例看门狗状态",html);self.assertIn("guard-instances-status",html)
+  self.assertIn('"/api/instances"',js);self.assertIn('"/watchdog"',js)
+  self.assertIn("threshold_gb",js);self.assertIn("used_gb",js);self.assertIn("guard-summary",js)

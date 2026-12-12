@@ -42,10 +42,42 @@
       : "";
     updateHints();
   }
+  function esc(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  async function loadInstances(guard) {
+    var box = document.getElementById("guard-instances-status");
+    try {
+      var data = await MBot.api("/api/instances");
+      var instances = data.instances || [];
+      if (!instances.length) { box.textContent = t("monitor.instances_empty"); return; }
+      var rows = await Promise.all(instances.map(async function (inst) {
+        var res = {};
+        try { res = await MBot.api("/api/instances/" + encodeURIComponent(inst.id) + "/watchdog"); } catch (e) { res = { label: String(e && e.message || e) }; }
+        return { inst: inst, res: res, wd: res.watchdog || null };
+      }));
+      var on = rows.filter(function (r) { return r.wd && r.wd.enabled; }).length;
+      document.getElementById("guard-summary").textContent = t("monitor.summary", {
+        state: t(guard.enabled ? "monitor.state_on" : "monitor.state_off"),
+        threshold: guard.threshold_gb, action: t("monitor.action_" + (guard.action || "notify")),
+        on: on, total: rows.length });
+      var html = '<table style="width:100%;border-collapse:collapse;"><thead><tr>' +
+        ["col_instance","col_status","col_mode","col_threshold","col_used"].map(function(k){return '<th style="text-align:left;padding:6px;">'+esc(t("monitor."+k))+"</th>";}).join("") + "</tr></thead><tbody>";
+      rows.forEach(function (r) {
+        var wd = r.wd || {};
+        var mode = wd.mode === 0 ? t("monitor.mode_block") : wd.mode === 1 ? t("monitor.mode_limit") : t("monitor.unknown");
+        var label = (window.MBotI18n && MBotI18n.getLang && MBotI18n.getLang() === "en" ? r.res.label_en : r.res.label_zh) || r.res.label || (r.inst.watchdog && r.inst.watchdog.label_zh) || t("monitor.unknown");
+        html += "<tr><td style=\"padding:6px;\">" + esc(r.inst.name || r.inst.id) + "<br><small>" + esc(r.inst.publicIp || "") + "</small></td>" +
+          "<td style=\"padding:6px;\">" + esc(label) + "</td><td style=\"padding:6px;\">" + esc(mode) + "</td>" +
+          "<td style=\"padding:6px;\">" + esc(wd.threshold_gb != null ? wd.threshold_gb + "GB" : "—") + "</td>" +
+          "<td style=\"padding:6px;\">" + esc(wd.used_gb != null ? Number(wd.used_gb).toFixed(2) + "GB" : "—") + "</td></tr>";
+      });
+      box.innerHTML = html + "</tbody></table>";
+    } catch (err) { box.textContent = t("monitor.instances_error", { error: err && err.message ? err.message : String(err) }); }
+  }
   async function load() {
     try {
       var data = await MBot.api("/api/monitor/rules");
       render(data.trafficGuard);
+      loadInstances(data.trafficGuard || {});
     } catch (err) { showError(err && err.message ? err.message : String(err)); }
   }
   async function save() {
