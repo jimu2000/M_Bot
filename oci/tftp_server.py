@@ -1016,6 +1016,11 @@ class TFTPManager:
                     # 在管理员重建同规则后误删。
                     oci_closed = self._close_firewall(
                         panel_cli, firewall_record)
+                    if oci_closed:
+                        state["firewall"] = dict(
+                            firewall_record, already_existed=True)
+                        state["enabled"] = False
+                        self._save_state(state)
                     ufw_closed = True
                     if firewall_record.get("ufw_applied"):
                         ufw_closed = self._ufw_delete(
@@ -1062,6 +1067,7 @@ class TFTPManager:
             })
             os.environ["MBOT_TFTP_NODE"] = node
             self._own_node_ip = node
+            self._restore_pending = False
             self._record(state, "start", operator,
                          f"节点 {node}，来源 {source}，"
                          f"{minutes} 分钟后自动关"
@@ -1266,6 +1272,8 @@ class TFTPManager:
                 changed = True
         if not oci_pending and not record.get("ufw_applied"):
             state["firewall"] = None
+            if state.get("firewall_cleanup") != "manual":
+                state["firewall_cleanup"] = "removed"
             self._save_state(state)
             logger.info("TFTP 待清理防火墙规则已补删")
         elif changed:
