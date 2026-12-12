@@ -1435,8 +1435,8 @@ class TestResolveSshTarget(unittest.TestCase):
             target, error = hc.resolve_instance_ssh_target(
                 self.cli, self.instance, hosts=[])
         self.assertIsNone(error)
-        recorded = None if hc.MEMHOG_SSH_PORT == 22 \
-            else hc.MEMHOG_SSH_PORT
+        recorded = hc.MEMHOG_SSH_PORT \
+            if hc.MEMHOG_SSH_PORT_EXPLICIT else None
         self.assertEqual(target, {
             "host": FAKE_IP,
             "port": hc.MEMHOG_SSH_PORT,

@@ -922,7 +922,8 @@ class TFTPManager:
             if pending_record.get("rule") and not \
                     pending_record.get("already_existed"):
                 pending_cli = panel_cli
-                if pending_record.get("target_id") != sl_id:
+                if pending_record.get("target_id") != sl_id or \
+                        pending_record.get("profile"):
                     try:
                         pending_cli = self._cli_for_target(
                             pending_record.get("target_id"),
@@ -963,6 +964,14 @@ class TFTPManager:
                 raise ValueError(
                     "上次 TFTP 防火墙规则待清理且删除仍失败，"
                     "请稍后重试开启（避免遗留旧规则）")
+            if pending_own is not None and pending_own.get("profile") \
+                    and getattr(panel_cli, "_mbot_profile", None) \
+                    and pending_own.get("profile") != getattr(
+                        panel_cli, "_mbot_profile", None):
+                raise ValueError(
+                    "上次 TFTP 防火墙规则待清理（账号 "
+                    f"{pending_own.get('profile')}）且删除仍失败，"
+                    "请稍后重试开启（避免覆盖原归属）")
             try:
                 firewall_record = self._open_firewall(panel_cli, source)
                 if pending_own is not None and \
@@ -973,12 +982,15 @@ class TFTPManager:
                     firewall_record = dict(firewall_record,
                                            already_existed=False)
                 ufw_applied, ufw_note = self._ufw_apply(allow=True)
+                ufw_added_now = ufw_applied
                 if pending_ufw_own:
                     ufw_applied = True
                 firewall_record = dict(
                     firewall_record, ufw_applied=ufw_applied,
                     ufw_note=ufw_note,
-                    ufw_spec=(pending_record.get("ufw_spec") or "any")
+                    ufw_spec=getattr(self, "_ufw_spec", "any")
+                    if ufw_added_now else
+                    (pending_record.get("ufw_spec") or "any")
                     if pending_ufw_own else getattr(
                         self, "_ufw_spec", "any"))
                 server = TFTPServer(self.files_dir, allowlist=[source],
@@ -1504,6 +1516,8 @@ def get_local_tftp_node(data_dir=None):
     只读状态文件，不起服务、不改任何东西。
     """
     manager = get_manager(data_dir=data_dir)
+    if getattr(manager, "_restore_pending", False):
+        return None
     state = manager.load_state()
     if not state.get("enabled"):
         return None
@@ -1511,8 +1525,6 @@ def get_local_tftp_node(data_dir=None):
         return None
     if state.get("node_verified") is False:
         return None  # 占用者未核实为本节点，不发布给救砖流程
-    if getattr(manager, "_restore_pending", False):
-        return None  # 本进程恢复未完成，不发布给救砖流程
     node = state.get("node_ip")
     if not node:
         return None

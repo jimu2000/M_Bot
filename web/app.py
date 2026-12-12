@@ -204,9 +204,13 @@ async def _lifespan(app):
     def _restore_tftp():
         try:
             from oci.tftp_server import get_manager
-            from web.routes.tftp import _panel_cli
-            manager = get_manager(cli_factory=_panel_cli)
+            manager = get_manager()
             try:
+                try:
+                    from web.routes.tftp import _panel_cli
+                    get_manager(cli_factory=_panel_cli)
+                except ImportError:
+                    pass
                 manager.restore_on_startup()
             finally:
                 manager._restore_pending = False

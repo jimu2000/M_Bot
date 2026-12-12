@@ -81,9 +81,11 @@ def _panel_cli(target_id=None, profile=None):
     if not region:
         from oci.tftp_server import PANEL_SECURITY_LIST_MISSING_ERROR
         raise ValueError(PANEL_SECURITY_LIST_MISSING_ERROR)
+    if profile:
+        cli, _compartment = resolve_profile(profile, region)
+        cli._mbot_profile = profile
+        return cli
     for name, cfg in config.PROFILES.items():
-        if profile and name != profile:
-            continue
         if cfg.get("region") == region:
             cli, _compartment = resolve_profile(name, region)
             cli._mbot_profile = name

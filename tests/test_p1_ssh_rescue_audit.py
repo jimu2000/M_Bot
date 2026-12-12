@@ -33,10 +33,10 @@ class WorkersFixedTest(unittest.TestCase):
         with open(os.path.join(ROOT, "scripts", "mbot-web-start.sh"),
                   encoding="utf-8") as handle:
             text = handle.read()
-        self.assertIn("WORKERS=1", text)
+        import re
+        assigns = re.findall(r"^WORKERS=(\S+)$", text, re.M)
+        self.assertEqual(assigns, ["1"])
         self.assertIn('--workers "$WORKERS"', text)
-        self.assertNotIn("WORKERS=2", text)
-        self.assertNotIn("WORKERS=4", text)
 
 
 class TftpCrossProcessTest(unittest.TestCase):

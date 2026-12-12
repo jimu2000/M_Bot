@@ -675,9 +675,11 @@ def _get_panel_cli(target_id=None, profile=None):
         _panel_security_list_region()
     if not region:
         return None
+    if profile:
+        cli = bot_config.get_oci_client(profile=profile, region=region)
+        cli._mbot_profile = profile
+        return cli
     for name, cfg in bot_config.PROFILES.items():
-        if profile and name != profile:
-            continue
         if cfg.get("region") == region:
             cli = bot_config.get_oci_client(profile=name, region=region)
             cli._mbot_profile = name

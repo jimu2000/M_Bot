@@ -393,11 +393,13 @@ MEMHOG_LOG_PATH = "/tmp/mbot_memhog.log"
 # username / port / key (the default key on the panel server, which must already be added to the instance). 用户名 / 端口 / 密钥（面板服务器上的默认密钥，需已加到实例上）。
 # Port and key can be overridden by env vars: MBOT_MEMHOG_SSH_PORT (default 22; on production instances that went through DD, use the default DD SSH port), MBOT_MEMHOG_SSH_KEY (default ~/.ssh/id_ed25519; must be set to the deploy key when the panel server has no such private key). 端口与密钥可由环境变量覆盖：MBOT_MEMHOG_SSH_PORT（默认 22，已做 DD 的生产实例用默认 SSH 端口）、MBOT_MEMHOG_SSH_KEY（默认 ~/.ssh/id_ed25519；面板服务器上没有该私钥时必须设，指向部署用的专用密钥）。
 MEMHOG_SSH_USER = "root"
+MEMHOG_SSH_PORT_EXPLICIT = False
 try:
     MEMHOG_SSH_PORT = int(os.environ.get("MBOT_MEMHOG_SSH_PORT", "22"))
     MEMHOG_SSH_PORT_EXPLICIT = "MBOT_MEMHOG_SSH_PORT" in os.environ
 except ValueError:
     MEMHOG_SSH_PORT = 22
+    MEMHOG_SSH_PORT_EXPLICIT = False
 MEMHOG_SSH_KEY = os.path.expanduser(
     os.environ.get("MBOT_MEMHOG_SSH_KEY", "~/.ssh/id_ed25519"))
 # =====================================================
