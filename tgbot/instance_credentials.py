@@ -468,6 +468,20 @@ def load_credentials():
     return decrypted
 
 
+def credential_names_by_ip():
+    """{公网 IP: 实例显示名}，只读 ip/instance_name，不解密密码。
+
+    成本熔断保护名单只读展示用；文件不存在/损坏返回空 dict。
+    """
+    with _locked():
+        data = _load_unlocked()
+    names = {}
+    for entry in (data or {}).values():
+        if isinstance(entry, dict) and entry.get("ip"):
+            names[str(entry["ip"])] = str(entry.get("instance_name") or "")
+    return names
+
+
 def get_credential(instance_id):
     """取一台实例的凭据条目；无条目返回 None。"""
     if not instance_id:

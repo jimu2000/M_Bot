@@ -1696,11 +1696,22 @@ def run_cost_guard_check(cfg=None, now=None, force=False, deps=None,
             "config": cfg}
 
 
+def _env_protected_display():
+    """环境变量保护名单只读展示：[{ip, name}]，名称尽力匹配凭据库。"""
+    try:
+        from tgbot.instance_credentials import credential_names_by_ip
+        names = credential_names_by_ip()
+    except Exception:
+        names = {}
+    return [{"ip": ip, "name": names.get(ip, "")}
+            for ip in sorted(env_protected_ips())]
+
+
 def public_cost_guard(cfg=None, profiles=None, path=None):
     """面板/机器人展示形状：配置 + 每账号阈值 + 记录 + 警告文案。
 
-    环境变量保护 IP 只报个数不报值；用户维护的保护名单原样返回
-    （面板编辑要用，面板本身已鉴权）。
+    环境变量保护 IP 在已鉴权面板只读展示（名称/IP，与可编辑名单
+    区分，不可在此修改）；用户维护的保护名单原样返回。
     """
     profiles = _profiles(profiles)
     if cfg is None:
@@ -1728,6 +1739,7 @@ def public_cost_guard(cfg=None, profiles=None, path=None):
                      for name in profiles],
         "protected": cfg["protected"],
         "env_protected_count": len(env_protected_ips()),
+        "env_protected": _env_protected_display(),
         "last_checked_at": cfg["last_checked_at"],
         "records": list(reversed(cfg["records"])),
         "check_log": list(reversed(cfg.get("check_log") or [])),
