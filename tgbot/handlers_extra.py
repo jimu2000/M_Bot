@@ -238,12 +238,12 @@ from tgbot.notify import (DEFAULT_BOOT_DISK_GB, fmt_notify_outcome,
 try:
     # 收信邮箱核心（菜单 53）：tgbot/inbox.py，配置/地址/邮件/轮询。
     # from-import 后测试直接 patch 本模块命名空间里的名字。
-    from tgbot.inbox import (InboxError, create_address,
-                             delete_address, inbox_configured,
-                             list_addresses, list_mails,
-                             load_inbox_config, poll_new_mails,
-                             public_config, qr_png_bytes,
-                             update_inbox_config)
+    from tgbot.inbox import (InboxError, advance_last_mail_id,
+                             create_address, delete_address,
+                             inbox_configured, list_addresses,
+                             list_mails, load_inbox_config,
+                             poll_new_mails, public_config,
+                             qr_png_bytes, update_inbox_config)
 except ImportError:  # 核心模块未就绪时机器人照常启动，菜单 53 提示未配置
     class InboxError(Exception):
         """收信邮箱错误（核心模块未就绪时的占位）。"""
@@ -262,6 +262,7 @@ except ImportError:  # 核心模块未就绪时机器人照常启动，菜单 53
     delete_address = _inbox_unavailable
     list_mails = _inbox_unavailable
     poll_new_mails = lambda: []  # noqa: E731
+    advance_last_mail_id = _inbox_unavailable
     qr_png_bytes = _inbox_unavailable
 from tgbot.backup_watch import start_backup_watch
 from tgbot.paid_profiles import is_paid_profile, set_paid_profile
@@ -3857,17 +3858,57 @@ async def _inbox_reply_qr(update, lang, text, caption_key, **caption_kw):
         logger.warning("收信邮箱二维码发送失败：%s", exc)
 
 
+def _inbox_notify_chat_id(update):
+    """可记录为通知目标的 chat_id：仅白名单用户的私聊。
+
+    群聊里打开菜单 53 绝不能把群 chat_id 写进配置——否则
+    之后所有验证码推送都会发到群里给全体成员看（劫持）。
+    私聊 chat_id 与用户 id 相同，再叠加白名单校验双保险。
+    不满足时返回 None（不记录为通知目标）。
+    """
+    chat = getattr(update, "effective_chat", None)
+    user = getattr(update, "effective_user", None)
+    if chat is None or user is None:
+        return None
+    if str(getattr(chat, "type", "") or "") != "private":
+        return None
+    try:
+        chat_id = int(chat.id)
+        user_id = int(user.id)
+    except (TypeError, ValueError):
+        return None
+    if chat_id != user_id or not bot_config.is_allowed(user_id):
+        return None
+    return chat_id
+
+
+def _inbox_is_private_chat(update):
+    """菜单 53 是否在私聊打开：群聊一律不展示邮件/验证码/二维码，
+    也不生成地址、删地址或切通知开关，只提示去私聊。"""
+    chat = getattr(update, "effective_chat", None)
+    return chat is not None and \
+        str(getattr(chat, "type", "") or "") == "private"
+
+
 @require_allowed
 async def handle_inbox(update, context):
     """菜单 53：收信邮箱——生成地址 / 最近邮件 / 地址列表 / 通知开关。
 
-    打开菜单即把 chat_id 存入配置（新邮件轮询推送用，仿成本熔断）；
+    私聊打开菜单即把 chat_id 存入配置（新邮件轮询推送用，
+    仿成本熔断）；群聊不记录、也不展示任何邮件内容，只提示
+    去私聊，防验证码推送/展示被劫持到群里。
     未配置（Worker/域名/密码没配齐）时提示去网页面板配置。
     """
     lang = lang_of(update, context)
-    if update.effective_chat is not None:
+    if not _inbox_is_private_chat(update):
+        await _reply(update, context,
+                     bot_i18n.t(lang, "inbox.private_only"),
+                     reply_markup=back_to_oracle_keyboard(lang))
+        return
+    notify_chat_id = _inbox_notify_chat_id(update)
+    if notify_chat_id is not None:
         try:
-            update_inbox_config(chat_id=update.effective_chat.id)
+            update_inbox_config(chat_id=notify_chat_id)
         except Exception as exc:  # noqa: BLE001 - 存 chat_id 失败不挡菜单
             logger.warning("收信邮箱存 chat_id 失败：%s", exc)
     try:
@@ -4010,11 +4051,19 @@ async def _inbox_address_list(update, context, lang):
 
 @require_allowed
 async def inbox_callback(update, context):
-    """回调 "mb:<动作>"：生成地址/最近邮件/地址列表/删地址/通知开关。"""
+    """回调 "mb:<动作>"：生成地址/最近邮件/地址列表/删地址/通知开关。
+
+    群聊回调（旧菜单按钮残留等）一律只提示去私聊：不展示
+    邮件/验证码/二维码，不生成/删除地址，不切通知开关。
+    """
     lang = lang_of(update, context)
+    if not _inbox_is_private_chat(update):
+        await _reply(update, context,
+                     bot_i18n.t(lang, "inbox.private_only"),
+                     reply_markup=back_to_oracle_keyboard(lang))
+        return
     parts = _callback_data(update).split(":")
     action = parts[1] if len(parts) > 1 else ""
-    chat_id = update.effective_chat.id if update.effective_chat else None
     try:
         if action == "menu":
             await handle_inbox(update, context)
@@ -4089,7 +4138,13 @@ async def inbox_callback(update, context):
         elif action == "toggle_notify":
             cfg = public_config() or {}
             enabled = not bool(cfg.get("notify_enabled"))
-            update_inbox_config(notify_enabled=enabled, chat_id=chat_id)
+            notify_chat_id = _inbox_notify_chat_id(update)
+            if notify_chat_id is not None:
+                update_inbox_config(notify_enabled=enabled,
+                                    chat_id=notify_chat_id)
+            else:
+                # 私聊但非白名单/身份不符：只切开关，不记录 chat_id。
+                update_inbox_config(notify_enabled=enabled)
             await handle_inbox(update, context)
         else:
             await _reply(update, context,
@@ -4110,9 +4165,22 @@ async def inbox_poll_job(context):
     Telegram 验证码放 Markdown 代码块点一下复制（notify_dual 无
     parse_mode，故 TG 与 Bark 分开调），随后附验证码二维码图
     （context.bot.send_photo，失败不阻断）；Bark 带 copy=验证码
-    （长按通知复制）。chat_id 取收信邮箱配置，
-    token 取 bot_config。未配置/通知关/无新邮件时静默；异常只记日志。
+    （长按通知复制）。chat_id 取收信邮箱配置，token 取 bot_config。
+
+    水位推送后推进：poll_new_mails 只取信不推进，这里每封
+    至少一个通道推送成功后才 advance_last_mail_id；双通道
+    都失败就停在本封（不推后面的、不推进），下一轮重试，
+    邮件不会被吞。TG 文本与二维码图都只发白名单 chat_id
+    （send_photo 直调 Bot API 不经 notify 的校验，必须在这里
+    自己验，防配置里的群 chat_id 把验证码二维码漏到群里）；
+    chat_id 缺失/不在白名单时仍尝试 Bark。未配置/通知关/
+    无新邮件时静默；异常只记日志。
     """
+    try:
+        cfg_before = load_inbox_config() or {}
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("收信邮箱读配置异常：%s", exc)
+        cfg_before = {}
     try:
         mails = await run_sync(poll_new_mails)
     except Exception as exc:  # noqa: BLE001 - job 异常只记日志
@@ -4128,10 +4196,17 @@ async def inbox_poll_job(context):
     if cfg.get("notify_enabled") is False:
         return
     chat_id = cfg.get("chat_id")
-    if not chat_id:
-        logger.warning("收信邮箱有新邮件但未记录通知 chat_id，跳过推送"
-                       "（打开一次菜单 53 即记录）")
-        return
+    # 轮询期间换了 Worker：这批邮件属于旧 Worker，推送照发，
+    # 但水位不推进到新 Worker 的 id 空间（advance 时比对）。
+    worker_url = cfg_before.get("worker_url")
+    try:
+        tg_allowed = bot_config.is_allowed(int(chat_id))
+    except (TypeError, ValueError):
+        tg_allowed = False
+    if not tg_allowed:
+        logger.warning(
+            "收信邮箱通知 chat_id 缺失或不在白名单，TG 通道跳过、"
+            "只尝试 Bark（私聊打开一次菜单 53 即记录）")
     for mail in _inbox_items(mails, "mails"):
         address = str(mail.get("address") or "")
         code = str(mail.get("code") or "").strip()
@@ -4157,31 +4232,52 @@ async def inbox_poll_job(context):
             tg_lines += ["", _md_code_block(code)]
         if body:
             tg_lines += ["", escape_markdown(body, version=1)]
-        try:
-            ok, _err = await run_sync(
-                send_telegram_message, bot_config.TELEGRAM_BOT_TOKEN,
-                chat_id, "\n".join(tg_lines), parse_mode="Markdown")
-            if not ok:  # Markdown 解析失败等：退回纯文本再发一次
-                await run_sync(
+        tg_ok = False
+        if tg_allowed:
+            try:
+                ok, _err = await run_sync(
                     send_telegram_message,
                     bot_config.TELEGRAM_BOT_TOKEN, chat_id,
-                    f"{title}\n\n{body}" if body else title)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("收信邮箱 TG 推送异常：%s", exc)
-        if code:
-            try:
-                await context.bot.send_photo(
-                    chat_id=chat_id,
-                    photo=BytesIO(qr_png_bytes(code)),
-                    caption=bot_i18n.t("zh", "inbox.qr_code_caption",
-                                       code=code))
-            except Exception as exc:  # noqa: BLE001 - 二维码失败不阻断
-                logger.warning("收信邮箱二维码推送异常：%s", exc)
+                    "\n".join(tg_lines), parse_mode="Markdown")
+                if not ok:  # Markdown 解析失败等：退回纯文本再发一次
+                    ok, _err = await run_sync(
+                        send_telegram_message,
+                        bot_config.TELEGRAM_BOT_TOKEN, chat_id,
+                        f"{title}\n\n{body}" if body else title)
+                tg_ok = bool(ok)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("收信邮箱 TG 推送异常：%s", exc)
+            if code:
+                # 二维码图含验证码明文 caption：与文本同口径，
+                # 只发白名单私聊，绝不直发配置里的任意 chat_id。
+                try:
+                    await context.bot.send_photo(
+                        chat_id=chat_id,
+                        photo=BytesIO(qr_png_bytes(code)),
+                        caption=bot_i18n.t(
+                            "zh", "inbox.qr_code_caption", code=code))
+                except Exception as exc:  # noqa: BLE001 - 二维码失败不阻断
+                    logger.warning("收信邮箱二维码推送异常：%s", exc)
+        bark_ok = False
         try:
-            await run_sync(send_bark, title, body, group="inbox",
-                           copy=code or None)
+            result = await run_sync(send_bark, title, body,
+                                    group="inbox", copy=code or None)
+            bark_ok = bool(result and result[0])
         except Exception as exc:  # noqa: BLE001
             logger.warning("收信邮箱 Bark 推送异常：%s", exc)
+        if not tg_ok and not bark_ok:
+            logger.warning(
+                "收信邮箱邮件 %s 双通道推送均失败，水位不推进，"
+                "下一轮重试", mail.get("id"))
+            break
+        mail_id = mail.get("id")
+        if isinstance(mail_id, int):
+            try:
+                await run_sync(advance_last_mail_id, mail_id,
+                               worker_url=worker_url)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("收信邮箱水位推进异常：%s", exc)
+                break
 
 
 # ---- 18. 订阅信息 ----

@@ -949,6 +949,9 @@ STRINGS = {
                            "en": "Cost guard settings updated."},
     "inbox.title": {"zh": "📬 收信邮箱：",
                     "en": "📬 Inbox:"},
+    "inbox.private_only": {
+        "zh": "📬 收信邮箱只能在私聊里使用：邮件与验证码不会发到群里，请私聊机器人打开菜单 53。",
+        "en": "📬 The inbox is private-chat only: mail and verification codes are never shown in groups. Open menu 53 in a private chat with the bot."},
     "inbox.not_configured": {
         "zh": "📬 收信邮箱尚未配置。\n\n请先到网页管理面板的「收信邮箱」页填写 Worker 地址、域名与密码，保存后再回来使用。",
         "en": "📬 The inbox is not configured yet.\n\nOpen the Inbox page in the web panel first, fill in the Worker URL, domains and password, save, then come back."},

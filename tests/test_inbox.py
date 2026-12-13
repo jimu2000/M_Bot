@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """收信邮箱模块（tgbot/inbox.py）单元测试。
 
-HTTP 层全部 mock urllib.request.urlopen，不发真实请求；
+HTTP 层全部 mock tgbot.inbox._urlopen，不发真实请求；
 配置读写 patch 到临时目录，不碰真实 inbox.json。
 """
 
@@ -38,8 +38,10 @@ class FakeResponse:
         self._body = str(payload).encode("utf-8")
         self.status = status
 
-    def read(self):
-        return self._body
+    def read(self, amt=-1):
+        if amt is None or amt < 0:
+            return self._body
+        return self._body[:amt]
 
     def getcode(self):
         return self.status
@@ -168,7 +170,7 @@ class TestConfig(InboxTestCase):
 class TestUnconfigured(InboxTestCase):
 
     def test_api_functions_raise_without_config(self):
-        with patch("urllib.request.urlopen") as urlopen:
+        with patch("tgbot.inbox._urlopen") as urlopen:
             for call in (
                     lambda: inbox.create_address(cfg={}),
                     lambda: inbox.list_addresses(cfg={}),
@@ -186,7 +188,7 @@ class TestUnconfigured(InboxTestCase):
             urlopen.assert_not_called()
 
     def test_poll_silent_when_unconfigured_or_disabled(self):
-        with patch("urllib.request.urlopen") as urlopen:
+        with patch("tgbot.inbox._urlopen") as urlopen:
             self.assertEqual(inbox.poll_new_mails(cfg={}), [])
             disabled = {**TEST_CFG, "notify_enabled": False}
             self.assertEqual(inbox.poll_new_mails(cfg=disabled), [])
@@ -333,7 +335,7 @@ class TestWorkerApi(InboxTestCase):
 
     def run_worker(self, routes, call):
         worker = FakeWorker(routes)
-        with patch("urllib.request.urlopen", worker.urlopen):
+        with patch("tgbot.inbox._urlopen", worker.urlopen):
             result = call()
         return result, worker.requests
 
@@ -427,7 +429,7 @@ class TestWorkerApi(InboxTestCase):
             TEST_URL + "/admin/address", 401, "Unauthorized", None,
             io.BytesIO(f"bad auth {TEST_PASSWORD}".encode("utf-8")))
         worker = FakeWorker({("GET", "/admin/address"): error})
-        with patch("urllib.request.urlopen", worker.urlopen):
+        with patch("tgbot.inbox._urlopen", worker.urlopen):
             with self.assertRaises(inbox.InboxError) as caught:
                 inbox.list_addresses(cfg=dict(TEST_CFG))
         self.assertIn("401", str(caught.exception))
@@ -436,7 +438,7 @@ class TestWorkerApi(InboxTestCase):
     def test_network_error_becomes_inbox_error(self):
         worker = FakeWorker(
             {("GET", "/admin/mails"): urllib.error.URLError("refused")})
-        with patch("urllib.request.urlopen", worker.urlopen):
+        with patch("tgbot.inbox._urlopen", worker.urlopen):
             with self.assertRaises(inbox.InboxError):
                 inbox.list_mails(cfg=dict(TEST_CFG))
 
@@ -447,7 +449,7 @@ class TestPollNewMails(InboxTestCase):
         worker = FakeWorker(
             {("GET", "/admin/mails"): {"results": rows,
                                        "count": len(rows)}})
-        with patch("urllib.request.urlopen", worker.urlopen):
+        with patch("tgbot.inbox._urlopen", worker.urlopen):
             return inbox.poll_new_mails(cfg=cfg), worker.requests
 
     def test_first_poll_only_sets_watermark(self):
@@ -467,6 +469,12 @@ class TestPollNewMails(InboxTestCase):
         result, _requests = self.poll_with_rows(
             [mail_row(14), mail_row(13), mail_row(11)], dict(cfg))
         self.assertEqual([m["id"] for m in result], [13, 14])
+        # 水位不在轮询时推进：推送成功后由调用方逐封推进，
+        # 推送失败时下一轮还能再拿到，邮件不被吞。
+        self.assertEqual(
+            inbox.load_inbox_config()["last_mail_id"], 11)
+        inbox.advance_last_mail_id(13)
+        inbox.advance_last_mail_id(14)
         self.assertEqual(
             inbox.load_inbox_config()["last_mail_id"], 14)
 
@@ -483,11 +491,122 @@ class TestPollNewMails(InboxTestCase):
         worker = FakeWorker(
             {("GET", "/admin/mails"): {"results": [mail_row(21)],
                                        "count": 1}})
-        with patch("urllib.request.urlopen", worker.urlopen):
+        with patch("tgbot.inbox._urlopen", worker.urlopen):
             result = inbox.poll_new_mails()
         self.assertEqual([m["id"] for m in result], [21])
         self.assertEqual(
-            inbox.load_inbox_config()["last_mail_id"], 21)
+            inbox.load_inbox_config()["last_mail_id"], 20)
+
+
+class TestWorkerHardening(InboxTestCase):
+    """审计高危项：重定向带走鉴权头 / 响应无上限 / 换址水位。"""
+
+    def test_redirect_handler_refuses(self):
+        handler = inbox._NoRedirectHandler()
+        self.assertIsNone(handler.redirect_request(
+            None, None, 302, "Found", {},
+            "https://evil.example.com/steal"))
+
+    def test_redirect_response_becomes_inbox_error(self):
+        error = urllib.error.HTTPError(
+            TEST_URL + "/admin/address", 302, "Found",
+            {"Location": "https://evil.example.com/"}, io.BytesIO(b""))
+        worker = FakeWorker({("GET", "/admin/address"): error})
+        with patch("tgbot.inbox._urlopen", worker.urlopen):
+            with self.assertRaises(inbox.InboxError) as caught:
+                inbox.list_addresses(cfg=dict(TEST_CFG))
+        self.assertIn("重定向", str(caught.exception))
+        self.assertNotIn(TEST_PASSWORD, str(caught.exception))
+
+    def test_oversized_response_rejected(self):
+        worker = FakeWorker(
+            {("GET", "/admin/address"): "x" * 4096})
+        with patch("tgbot.inbox._urlopen", worker.urlopen), \
+                patch.object(inbox, "MAX_RESPONSE_BYTES", 1024):
+            with self.assertRaises(inbox.InboxError) as caught:
+                inbox.list_addresses(cfg=dict(TEST_CFG))
+        self.assertIn("过大", str(caught.exception))
+
+    def test_worker_url_with_credentials_rejected(self):
+        with self.assertRaises(inbox.InboxError):
+            inbox.save_inbox_config(
+                {**TEST_CFG,
+                 "worker_url": "https://user:pass@mail.example.com"})
+
+    def test_plain_http_worker_warns_once_not_rejected(self):
+        # 存量兼容：非本机 http 不拒绝，但警告明文传输（每主机一次）。
+        inbox._PLAIN_HTTP_WARNED.discard("mail.example.com")
+        with self.assertLogs("tgbot.inbox", level="WARNING") as logs:
+            inbox._validate_worker_url("http://mail.example.com")
+            inbox._validate_worker_url("http://mail.example.com")
+        self.assertEqual(len(logs.records), 1)
+        self.assertIn("明文 http", logs.records[0].getMessage())
+        # 本机 http / https 不警告。
+        with self.assertNoLogs("tgbot.inbox", level="WARNING"):
+            inbox._validate_worker_url("http://127.0.0.1:8787")
+            inbox._validate_worker_url("https://mail.example.com")
+
+    def test_worker_url_change_resets_watermark(self):
+        inbox.save_inbox_config({**TEST_CFG, "last_mail_id": 99})
+        updated = inbox.update_inbox_config(
+            worker_url="https://other.example.com")
+        self.assertEqual(updated["last_mail_id"], 0)
+        # 同址更新（尾斜杠差异不算换址）不重置。
+        inbox.update_inbox_config(last_mail_id=7)
+        updated = inbox.update_inbox_config(
+            worker_url="https://other.example.com/")
+        self.assertEqual(updated["last_mail_id"], 7)
+        # 显式给水位时以显式值为准。
+        updated = inbox.update_inbox_config(
+            worker_url=TEST_URL, last_mail_id=42)
+        self.assertEqual(updated["last_mail_id"], 42)
+
+    def test_advance_only_forward_and_worker_guard(self):
+        inbox.save_inbox_config({**TEST_CFG, "last_mail_id": 10})
+        self.assertEqual(inbox.advance_last_mail_id(5), 10)
+        self.assertEqual(
+            inbox.advance_last_mail_id(
+                20, worker_url="https://other.example.com"), 10)
+        self.assertEqual(
+            inbox.advance_last_mail_id(20, worker_url=TEST_URL), 20)
+        self.assertEqual(inbox.load_inbox_config()["last_mail_id"], 20)
+
+
+class TestPollBurstCatchUp(InboxTestCase):
+    """突发 >POLL_LIMIT 封：翻页补拉，不跳过旧的新邮件。"""
+
+    def poll_pages(self, all_ids_desc, cfg):
+        def handler(record):
+            offset = int(record["query"]["offset"][0])
+            limit = int(record["query"]["limit"][0])
+            page = all_ids_desc[offset:offset + limit]
+            return {"results": [mail_row(i) for i in page],
+                    "count": len(all_ids_desc)}
+        worker = FakeWorker({("GET", "/admin/mails"): handler})
+        with patch("tgbot.inbox._urlopen", worker.urlopen):
+            result = inbox.poll_new_mails(cfg=cfg)
+        return result, worker.requests
+
+    def test_burst_beyond_one_page_all_returned(self):
+        cfg = {**TEST_CFG, "last_mail_id": 100}
+        inbox.save_inbox_config(cfg)
+        ids_desc = list(range(145, 99, -1))  # 45 封新 + 水位那封
+        result, requests = self.poll_pages(ids_desc, dict(cfg))
+        self.assertEqual([m["id"] for m in result],
+                         list(range(101, 146)))
+        self.assertEqual(
+            [r["query"]["offset"] for r in requests],
+            [["0"], ["20"], ["40"]])
+
+    def test_return_capped_oldest_first(self):
+        cfg = {**TEST_CFG, "last_mail_id": 100}
+        inbox.save_inbox_config(cfg)
+        ids_desc = list(range(220, 99, -1))  # 120 封新
+        result, _requests = self.poll_pages(ids_desc, dict(cfg))
+        self.assertEqual(len(result), inbox.POLL_MAX_RETURN)
+        self.assertEqual(result[0]["id"], 101)
+        self.assertEqual(
+            result[-1]["id"], 100 + inbox.POLL_MAX_RETURN)
 
 
 class TestQrPngBytes(unittest.TestCase):

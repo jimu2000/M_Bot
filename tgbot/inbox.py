@@ -79,6 +79,27 @@ HTTP_TIMEOUT = 15
 # How many recent mails poll_new_mails looks at per round.
 # poll_new_mails 每轮回看的最近邮件封数。
 POLL_LIMIT = 20
+# Burst catch-up: when a full page is all newer than the watermark,
+# keep paging (offset += POLL_LIMIT) up to this many pages so a
+# burst of >POLL_LIMIT mails in one interval is not skipped when
+# the watermark advances. 突发补拉：整页都比水位新时继续翻页
+# （offset += POLL_LIMIT），最多翻这么多页，避免一轮内涌入
+# 超过 POLL_LIMIT 封时旧的那部分被水位跳过永久漏推。
+POLL_MAX_PAGES = 50
+# Max mails returned (and pushed) per poll round: the oldest ones
+# first; the rest stay above the watermark for the next round.
+# 每轮最多返回（推送）的邮件数：先推最旧的，其余留在水位之上
+# 下一轮再推，避免突发时一次刷屏上百条。
+POLL_MAX_RETURN = 50
+# Worker response size cap (bytes): a hostile / broken Worker must
+# not OOM the bot with an unbounded body. 10 MiB is far above a
+# 20-mail page of raw messages. Worker 响应大小上限（字节）：
+# 恶意/故障 Worker 不能用无界响应体把机器人内存撑爆；10 MiB
+# 远高于 20 封邮件原文一页的正常大小。
+MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+# Error-body read cap (bytes): only a snippet is ever shown.
+# 错误体读取上限（字节）：对外只展示一小段，没必要全读。
+MAX_ERROR_BYTES = 64 * 1024
 # Body preview truncation length (characters). 正文预览截断
 # 长度（字符数）。
 BODY_PREVIEW_LEN = 500
@@ -174,8 +195,19 @@ def _normalize_config(raw):
     return cfg
 
 
+# Plain-http Worker hosts already warned about (once per host, so
+# the 60s poll does not spam the log). 已警告过的 http Worker
+# 主机（每主机只警告一次，避免 60 秒轮询刷日志）。
+_PLAIN_HTTP_WARNED = set()
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
 def _validate_worker_url(url):
-    """worker_url 非空时必须是 http/https 且带主机名，否则抛错。"""
+    """worker_url 非空时必须是 http/https 且带主机名，否则抛错。
+
+    非本机 http 仍允许（兼容存量自建部署），但管理员密码与
+    邮件内容会明文过网：每主机警告一次日志，提示改 https。
+    """
     if not url:
         return
     parsed = urllib.parse.urlparse(url)
@@ -183,6 +215,20 @@ def _validate_worker_url(url):
         raise InboxError(
             "Worker 地址格式不正确：请以 http:// 或 https:// 开头，"
             "例如 https://mail.example.com")
+    if parsed.username or parsed.password or parsed.query \
+            or parsed.fragment:
+        # URL 里嵌凭据会进日志/配置回显；query/fragment 会拼坏
+        # 后面的 API 路径。一律拒绝，只接受 scheme://host[/path]。
+        raise InboxError(
+            "Worker 地址格式不正确：不要在地址里带账号密码、"
+            "?参数或 #片段，例如 https://mail.example.com")
+    if parsed.scheme == "http" \
+            and (parsed.hostname or "").lower() not in _LOCAL_HOSTS \
+            and parsed.netloc not in _PLAIN_HTTP_WARNED:
+        _PLAIN_HTTP_WARNED.add(parsed.netloc)
+        logger.warning(
+            "收信邮箱 Worker 地址是明文 http（%s）：管理员密码与"
+            "邮件内容将明文传输，建议改用 https", parsed.netloc)
 
 
 def load_inbox_config(path=None):
@@ -214,7 +260,9 @@ def update_inbox_config(_fields=None, path=None, **kw):
     """按字段更新配置并保存，返回更新后的完整配置。
 
     只认 worker_url / admin_password / domains / notify_enabled /
-    chat_id / last_mail_id 六个字段，未知字段忽略。显式传空
+    chat_id / last_mail_id 六个字段，未知字段忽略。worker_url
+    变更（且未同时显式给 last_mail_id）时水位自动重置为 0。
+    显式传空
     字符串即清空该字段——Web 层「密码留空表示不改」须自行
     不传 admin_password，不要传空串。
     """
@@ -224,9 +272,18 @@ def update_inbox_config(_fields=None, path=None, **kw):
     fields.update(kw)
     with _CONFIG_LOCK:
         merged = load_inbox_config(path)
+        old_url = merged["worker_url"]
         for key in _FIELDS:
             if key in fields:
                 merged[key] = fields[key]
+        merged = _normalize_config(merged)
+        if "worker_url" in fields \
+                and merged["worker_url"] != old_url \
+                and "last_mail_id" not in fields:
+            # 换了 Worker = 换了一套邮件 id 空间：旧水位带过去
+            # 要么把新 Worker 的新邮件全判成已推（漏推），要么
+            # 反之刷屏。重置为 0，下一轮轮询只建基线不推送。
+            merged["last_mail_id"] = 0
         return save_inbox_config(merged, path)
 
 
@@ -564,10 +621,37 @@ def _scrub(text, cfg):
     return text.strip()[:300]
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """拒绝一切重定向：urllib 默认跟随时会把自定义鉴权头
+    （x-custom-auth / x-admin-auth = 管理员密码）原样带到
+    重定向目标，Worker 被攻陷/配错时一个 302 就能把管理员
+    密码送到任意主机。返回 None 使 urlopen 抛 HTTPError，
+    由 _request 转成中文提示。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _urlopen(req, timeout=None):
+    """不跟随重定向地打开 Worker 请求（测试 patch 本函数）。"""
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+    return opener.open(req, timeout=timeout)
+
+
+def _read_capped(stream, cap, cfg):
+    """最多读 cap+1 字节，超限抛 InboxError（防无界响应撑爆内存）。"""
+    raw = stream.read(cap + 1)
+    if raw is not None and len(raw) > cap:
+        raise InboxError(
+            f"收信服务响应过大（超过 {cap // 1024} KiB 上限），已拒绝")
+    return raw
+
+
 def _request(cfg, method, path, params=None, body=None):
     """发一次 Worker 请求，返回解析后的 JSON（或纯文本）。
 
-    双鉴权头 + 浏览器 UA；超时 15 秒；HTTP 错误 / 网络错误 /
+    双鉴权头 + 浏览器 UA；超时 15 秒；不跟随重定向（防鉴权头
+    被带到其他主机）；响应体有大小上限；HTTP 错误 / 网络错误 /
     纯文本错误体一律转 InboxError（不带密码）。
     """
     cfg = _require_config(cfg)
@@ -587,13 +671,21 @@ def _request(cfg, method, path, params=None, body=None):
     req = urllib.request.Request(
         url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+        with _urlopen(req, timeout=HTTP_TIMEOUT) as resp:
             status = getattr(resp, "status", None) or resp.getcode()
-            raw = resp.read()
+            raw = _read_capped(resp, MAX_RESPONSE_BYTES, cfg)
+    except InboxError:
+        raise
     except urllib.error.HTTPError as exc:
+        if 300 <= exc.code < 400:
+            raise InboxError(
+                f"收信服务返回重定向（HTTP {exc.code}），已拒绝跟随"
+                "（防管理员密码被带到其他主机）；请检查 Worker "
+                "地址是否为最终地址") from exc
         detail = ""
         try:
-            detail = exc.read().decode("utf-8", errors="replace")
+            detail = exc.read(MAX_ERROR_BYTES).decode(
+                "utf-8", errors="replace")
         except Exception:  # noqa: BLE001 - 读不到错误体就只报状态码
             detail = ""
         detail = _scrub(detail, cfg)
@@ -605,6 +697,11 @@ def _request(cfg, method, path, params=None, body=None):
             f"连接收信服务失败：{_scrub(exc, cfg)}") from exc
     text = raw.decode("utf-8", errors="replace") \
         if isinstance(raw, bytes) else str(raw or "")
+    if status and 300 <= int(status) < 400:
+        raise InboxError(
+            f"收信服务返回重定向（HTTP {status}），已拒绝跟随"
+            "（防管理员密码被带到其他主机）；请检查 Worker "
+            "地址是否为最终地址")
     if status and int(status) >= 400:
         raise InboxError(
             f"收信服务请求失败（HTTP {status}）"
@@ -755,15 +852,51 @@ def test_connection(cfg=None):
     return {"ok": True, "domains": domains}
 
 
+def advance_last_mail_id(mail_id, path=None, worker_url=None):
+    """推送成功后推进水位（只进不退），返回推进后的水位。
+
+    worker_url 给定时与当前配置比对：轮询后 Worker 已被换掉
+    则不推进（新 Worker 的 id 空间与旧邮件无关，水位已在
+    update_inbox_config 换址时重置）。mail_id 非法时不动作。
+    """
+    try:
+        target = int(mail_id)
+    except (TypeError, ValueError):
+        return load_inbox_config(path)["last_mail_id"]
+    with _CONFIG_LOCK:
+        cfg = load_inbox_config(path)
+        if worker_url is not None \
+                and cfg["worker_url"] != str(worker_url).strip().rstrip("/"):
+            logger.warning(
+                "收信邮箱 Worker 地址已变更，跳过旧邮件水位推进")
+            return cfg["last_mail_id"]
+        if target <= cfg["last_mail_id"]:
+            return cfg["last_mail_id"]
+        cfg["last_mail_id"] = target
+        return save_inbox_config(cfg, path)["last_mail_id"]
+
+
 def poll_new_mails(cfg=None, path=None):
     """轮询新邮件（新邮件通知用），返回新邮件列表（id 升序）。
 
-    仅 notify_enabled 且已配置时才拉最近 20 封；id 大于水位
+    仅 notify_enabled 且已配置时才拉取。id 大于水位
     last_mail_id 的算新邮件。首次运行水位为 0 时只把水位设
     到最新一封、不返回任何邮件，避免把历史邮件刷屏推送。
-    水位更新后落盘（只写 last_mail_id 一个字段，不覆盖配置
-    其余部分），传入的 cfg 字典同步更新。未开启/未配置时
-    静默返回 []，不发请求。
+
+    水位不在这里推进（首次建基线除外）：调用方推送成功一封
+    就用 advance_last_mail_id 推进一封，推送失败/进程崩溃时
+    下一轮还会再拿到同一封（至少一次投递），不会先推进水位
+    再推送失败把邮件永久吞掉。
+
+    突发补拉：整页（POLL_LIMIT 封）都比水位新时继续翻页，
+    直到翻到水位以下的邮件或不足一页，最多 POLL_MAX_PAGES
+    页；每轮最多返回最旧的 POLL_MAX_RETURN 封，其余留在
+    水位之上下一轮继续。翻满上限仍没翻到水位（单轮涌入
+    超过 POLL_LIMIT*POLL_MAX_PAGES 封）时不返回、不推进，
+    只记日志——宁可卡住报警，也不跳过没见过的邮件漏推。
+
+    未开启/未配置时静默返回 []，不发请求。传入的 cfg 字典
+    同步更新 last_mail_id（仅建基线时变化）。
     """
     with _POLL_LOCK:
         passed_cfg = cfg if isinstance(cfg, dict) else None
@@ -771,20 +904,34 @@ def poll_new_mails(cfg=None, path=None):
             else load_inbox_config(path)
         if not cfg["notify_enabled"] or not inbox_configured(cfg):
             return []
-        mails = list_mails(limit=POLL_LIMIT, offset=0, cfg=cfg)
-        ids = [m["id"] for m in mails if isinstance(m["id"], int)]
-        if not ids:
-            return []
-        latest = max(ids)
         last = cfg["last_mail_id"]
-        if latest > last:
+        collected = {}
+        offset = 0
+        for _page in range(POLL_MAX_PAGES):
+            mails = list_mails(limit=POLL_LIMIT, offset=offset, cfg=cfg)
+            ids = [m["id"] for m in mails
+                   if isinstance(m.get("id"), int)]
+            for mail in mails:
+                if isinstance(mail.get("id"), int):
+                    collected[mail["id"]] = mail
+            if last == 0 or len(mails) < POLL_LIMIT or not ids \
+                    or min(ids) <= last:
+                break
+            offset += POLL_LIMIT
+        else:
+            logger.warning(
+                "收信邮箱单轮新邮件超过 %d 封补拉上限，水位 %d "
+                "未推进、暂不推送，请检查是否被刷信",
+                POLL_LIMIT * POLL_MAX_PAGES, last)
+            return []
+        if not collected:
+            return []
+        if last == 0:
+            latest = max(collected)
             cfg["last_mail_id"] = latest
             if passed_cfg is not None:
                 passed_cfg["last_mail_id"] = latest
             update_inbox_config(last_mail_id=latest, path=path)
-        if last == 0:
             return []
-        return sorted(
-            (m for m in mails
-             if isinstance(m["id"], int) and m["id"] > last),
-            key=lambda m: m["id"])
+        new = [collected[i] for i in sorted(collected) if i > last]
+        return new[:POLL_MAX_RETURN]

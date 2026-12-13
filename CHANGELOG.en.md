@@ -7,6 +7,17 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [2.43.30] - 2026-12-13
+
+Patch release (patch +1): fifth module of the existing-code audit (email domains and inbox), through the PR review flow. Note: z's pending patch moves on, tentatively v2.43.31.
+
+- **SMTP STARTTLS verifies certificates**: `oci/email.py` called `starttls()` without a context, so smtplib did not verify the certificate and a man-in-the-middle could impersonate the SMTP endpoint and capture login credentials; it now passes `ssl.create_default_context()`, with an assertion test (context present, check_hostname on).
+- **Worker requests refuse redirects and cap responses**: `tgbot/inbox.py` followed redirects, carrying the custom auth headers (the admin password) to whatever host the redirect pointed at; all redirects are now refused with a clear error, response bodies are capped at 10 MiB (error bodies read 64 KiB), and Worker URLs with embedded credentials / query / fragment are rejected. Plain-http non-local Worker URLs still work (existing self-hosted setups), but log a once-per-host warning to move to https.
+- **Poll watermark advances per mail after successful push**: the watermark used to advance before pushing, so a failed push, a missing chat_id, or a burst over 20 mails lost notifications forever; `poll_new_mails` now only fetches (except first-run baseline), pages through bursts where a full page is newer than the watermark (up to 50 pages), returns at most the oldest 50 per round, and the caller advances via `advance_last_mail_id` only after at least one channel (TG / Bark) succeeds per mail, stopping at the first dual-channel failure for the next round (at-least-once delivery; a crash may re-push one mail). A single round over 1000 new mails neither advances nor pushes and logs a warning, rather than skipping unseen mail. Changing the Worker URL resets the watermark to 0, and a mid-poll URL change never advances old mail into the new id space.
+- **Groups can no longer hijack notifications or view mail**: opening menu 53 in a group used to record the group chat_id as the notification target, sending codes and QR images into the group; only allowlisted private chats record the notification chat_id now, and menu 53 / stale-button callbacks in groups only prompt to use a private chat, showing no mail / codes / QR images, creating or deleting no addresses, and toggling no notification switch. A leftover group chat_id in config receives no TG text or QR photo, Bark only.
+- **Version bump to v2.43.30**: VERSION, README.md and md/en/README.md headers, and the three MBOT_PINNED_TAG copies move together; MBOT_PINNED_COMMIT holds the v2.43.29 commit bbda82f5.
+- **Tests**: test_inbox gains redirect refusal / oversized response / embedded-credential URL rejection / plain-http warning / URL-change watermark reset / burst catch-up and per-round cap, test_tgbot_inbox gains group chat_id receiving no TG or QR photo / dual-channel failure keeping the watermark / group menu and callbacks prompting for private chat only, test_v24313_email asserts STARTTLS certificate verification, version assertions updated.
+
 ## [2.43.29] - 2026-12-13
 
 Patch release (patch +1): fourth module of the existing-code audit (firewall), reviewed via PR by CodeRabbit. Note: z's pending patch moves to after the five-module audit (tentatively v2.43.31; the email module will use v2.43.30).
