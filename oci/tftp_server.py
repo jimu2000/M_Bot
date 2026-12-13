@@ -1344,11 +1344,24 @@ class TFTPManager:
             return
         source = state.get("allowed_source")
         try:
+            ensure_boot_files(self.data_dir, download=True)
+        except Exception:
+            state["node_verified"] = False
+            self._save_state(state)
+            return
+        if self._is_expired(state):
+            return
+        try:
             server = TFTPServer(
                 self.files_dir,
                 allowlist=[source] if source else [], port=self.port)
             server.start()
         except OSError:
+            state["node_verified"] = False
+            _own, self._own_node_ip = self._own_node_ip, None
+            if _own and os.environ.get("MBOT_TFTP_NODE") == _own:
+                os.environ.pop("MBOT_TFTP_NODE", None)
+            self._save_state(state)
             return
         self._server = server
         state["node_verified"] = True
