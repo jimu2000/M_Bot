@@ -1020,6 +1020,12 @@ class TFTPManager:
                                     port=self.port)
                 server.start()
             except Exception as exc:
+                if server is not None:
+                    try:
+                        server.stop()
+                    except Exception:
+                        pass
+                    server = None
                 if firewall_record is None:
                     firewall_record = getattr(
                         exc, "_mbot_firewall_record", None)
@@ -1037,7 +1043,10 @@ class TFTPManager:
                         state["firewall"] = dict(
                             firewall_record, already_existed=True)
                         state["enabled"] = False
-                        self._save_state(state)
+                        try:
+                            self._save_state(state)
+                        except Exception:
+                            pass
                     ufw_closed = True
                     if firewall_record.get("ufw_applied"):
                         ufw_closed = self._ufw_delete(
@@ -1053,7 +1062,10 @@ class TFTPManager:
                     else:
                         state["firewall"] = remaining
                     state["enabled"] = False
-                    self._save_state(state)
+                    try:
+                        self._save_state(state)
+                    except Exception:
+                        pass
                     if state["firewall"] is not None:
                         self._ensure_watchdog_locked()
                 if server is not None:
@@ -1121,17 +1133,17 @@ class TFTPManager:
         cli：收回防火墙规则用的面板客户端；不传时用开时留住的那个，
         再没有就走 cli_factory，都没有则只记日志（规则可能仍在）。
         """
+        state["enabled"] = False
+        _fw = state.get("firewall") or {}
+        if _fw and _fw.get("ufw_applied") is None:
+            state["firewall_cleanup"] = "manual"
+        self._save_state(state)
         server, self._server = self._server, None
         if server is not None:
             server.stop()
         _own, self._own_node_ip = self._own_node_ip, None
         if _own and os.environ.get("MBOT_TFTP_NODE") == _own:
             os.environ.pop("MBOT_TFTP_NODE", None)
-        state["enabled"] = False
-        _fw = state.get("firewall") or {}
-        if _fw and _fw.get("ufw_applied") is None:
-            state["firewall_cleanup"] = "manual"
-        self._save_state(state)
         panel_cli = cli if cli is not None else self._panel_cli
         if panel_cli is None and self.cli_factory is not None:
             try:
@@ -1338,9 +1350,8 @@ class TFTPManager:
         if probed:
             state["node_verified"] = True
             self._save_state(state)
-            if node:
-                if not os.environ.get("MBOT_TFTP_NODE"):
-                    os.environ["MBOT_TFTP_NODE"] = node
+            if node and not os.environ.get("MBOT_TFTP_NODE"):
+                os.environ["MBOT_TFTP_NODE"] = node
                 self._own_node_ip = node
             return
         source = state.get("allowed_source")
@@ -1374,9 +1385,8 @@ class TFTPManager:
         except Exception:
             self._stop_own_server_locked()
             raise
-        if node:
-            if not os.environ.get("MBOT_TFTP_NODE"):
-                os.environ["MBOT_TFTP_NODE"] = node
+        if node and not os.environ.get("MBOT_TFTP_NODE"):
+            os.environ["MBOT_TFTP_NODE"] = node
             self._own_node_ip = node
 
     def _load_state_checked(self):

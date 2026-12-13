@@ -228,7 +228,7 @@ async def _lifespan(app):
     except Exception as exc:  # noqa: BLE001
         logger.warning("TFTP 恢复线程启动失败，30 秒后重试：%s", exc)
         try:
-            _threading.Timer(30, _restore_tftp).start()
+            _t=_threading.Timer(30, _restore_tftp); _t.daemon=True; _t.start()
         except Exception:
             pass
 
