@@ -164,6 +164,7 @@ class TGHostKeyPendingTest(unittest.TestCase):
         context.bot.send_message = AsyncMock()
         update = MagicMock()
         update.effective_chat.id = 1
+        update.effective_message.reply_text = AsyncMock()
         old = hc.host_key_confirm_keyboard(
             TEST_HOST, 2222, "SHA256:old").inline_keyboard[0][0]
         update.callback_query.data = old.callback_data

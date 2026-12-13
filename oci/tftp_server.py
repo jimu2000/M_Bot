@@ -1337,10 +1337,10 @@ class TFTPManager:
             return
         if probed:
             state["node_verified"] = True
+            self._save_state(state)
             if node:
                 os.environ["MBOT_TFTP_NODE"] = node
                 self._own_node_ip = node
-            self._save_state(state)
             return
         source = state.get("allowed_source")
         try:
@@ -1352,10 +1352,14 @@ class TFTPManager:
             return
         self._server = server
         state["node_verified"] = True
+        try:
+            self._save_state(state)
+        except Exception:
+            self._stop_own_server_locked()
+            raise
         if node:
             os.environ["MBOT_TFTP_NODE"] = node
             self._own_node_ip = node
-        self._save_state(state)
 
     def _load_state_checked(self):
         try:
@@ -1415,8 +1419,8 @@ class TFTPManager:
                         and state.get("session_id") and \
                         self._own_session_id != state.get("session_id"):
                     self._stop_own_server_locked()
-                if state.get("node_verified") is False and not (
-                        self._server is not None and self._server.running):
+                if not (self._server is not None
+                        and self._server.running):
                     self._retry_unverified_locked(state)
                 run_id = state.get("stop_after_run_id")
                 if run_id and self._run_finished(run_id):
@@ -1557,14 +1561,14 @@ class TFTPManager:
                         "为本节点服务" if verified else "未通过",
                         exc)
                     state["node_verified"] = verified
-                    if node and verified:
-                        os.environ["MBOT_TFTP_NODE"] = node
-                        self._own_node_ip = node
                     self._panel_cli = panel_cli
                     # 补加后的防火墙归属必须落盘（审查修复）：不存
                     # 的话 stop/tick 读到旧 already_existed=True 会
                     # 跳过删规则，补加的规则永久遗留。
                     self._save_state(state)
+                    if node and verified:
+                        os.environ["MBOT_TFTP_NODE"] = node
+                        self._own_node_ip = node
                     self._ensure_watchdog_locked()
                     return self._status_locked(state)
                 logger.warning("TFTP 启动恢复绑定 UDP %d 失败（保持关闭，"

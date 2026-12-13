@@ -708,8 +708,10 @@ def _connect_host(host):
             try:
                 from tgbot.instance_credentials import (
                     update_credential_ssh_port)
-                update_credential_ssh_port(instance_id, try_port,
-                                           ip=hostname)
+                if not update_credential_ssh_port(
+                        instance_id, try_port, ip=hostname):
+                    logger.warning(
+                        "SSH 端口回填保存失败，请修复凭据文件后重试")
                 host["recorded_ssh_port"] = try_port
                 host["port"] = try_port
             except Exception as exc:  # noqa: BLE001 - 回填失败不阻断连接
@@ -934,9 +936,9 @@ async def hostkey_callback(update, context):
     async def _send(text):
         # 确认结果一律直发，不走 _reply 的活动菜单清理：等待
         # 发送期间并发登记的新确认按钮不能被删（审查修复）。
-        chat = update.effective_chat
-        if chat is not None:
-            await context.bot.send_message(chat_id=chat.id, text=text)
+        message = update.effective_message
+        if message is not None:
+            await message.reply_text(text)
         else:
             await _reply(update, context, text)
 

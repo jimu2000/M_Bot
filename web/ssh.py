@@ -1864,7 +1864,10 @@ def api_ssh_connect_instance(body: ConnectInstanceRequest,
             try:
                 from tgbot.instance_credentials import (
                     update_credential_ssh_port)
-                update_credential_ssh_port(body.instance_id, port, ip=host)
+                if not update_credential_ssh_port(
+                        body.instance_id, port, ip=host):
+                    logger.warning(
+                        "SSH 端口回填保存失败，请修复凭据文件后重试")
             except Exception:  # noqa: BLE001 - 回填失败不阻断登录
                 pass
         return {"session_id": session_id, "host": host,

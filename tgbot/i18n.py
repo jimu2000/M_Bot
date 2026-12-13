@@ -58,7 +58,7 @@ STRINGS = {
     "hostkey.confirming": {"zh": "主机密钥确认正在进行，请稍候。",
                            "en": "Host key confirmation is already "
                                  "in progress, please wait."},
-    "tftp.stopped": {"zh": "✅ TFTP 救砖节点已关闭，防火墙规则已收回。",
+    "tftp.stopped": {"zh": "✅ TFTP 救砖节点已关闭，本次临时规则已清理（既有规则保持不变）。",
                      "en": "✅ TFTP rescue node stopped; firewall "
                            "rules removed."},
     "tftp.stopped_pending": {
