@@ -490,3 +490,6 @@ M_Bot/
 ## License
 
 MIT — see [LICENSE](LICENSE).
+## 🤝 友情链接
+
+- [LINUX DO](https://linux.do/) — 新的理想型社区，本项目认可并链接 LINUX DO 社区。
