@@ -1347,6 +1347,9 @@ class TFTPManager:
             ensure_boot_files(self.data_dir, download=True)
         except Exception:
             state["node_verified"] = False
+            _own, self._own_node_ip = self._own_node_ip, None
+            if _own and os.environ.get("MBOT_TFTP_NODE") == _own:
+                os.environ.pop("MBOT_TFTP_NODE", None)
             self._save_state(state)
             return
         if self._is_expired(state):
@@ -1434,6 +1437,8 @@ class TFTPManager:
                     self._stop_own_server_locked()
                 if not (self._server is not None
                         and self._server.running):
+                    if self._server is not None:
+                        self._stop_own_server_locked()
                     self._retry_unverified_locked(state)
                 run_id = state.get("stop_after_run_id")
                 if run_id and self._run_finished(run_id):
