@@ -1339,7 +1339,8 @@ class TFTPManager:
             state["node_verified"] = True
             self._save_state(state)
             if node:
-                os.environ["MBOT_TFTP_NODE"] = node
+                if not os.environ.get("MBOT_TFTP_NODE"):
+                    os.environ["MBOT_TFTP_NODE"] = node
                 self._own_node_ip = node
             return
         source = state.get("allowed_source")
@@ -1374,7 +1375,8 @@ class TFTPManager:
             self._stop_own_server_locked()
             raise
         if node:
-            os.environ["MBOT_TFTP_NODE"] = node
+            if not os.environ.get("MBOT_TFTP_NODE"):
+                os.environ["MBOT_TFTP_NODE"] = node
             self._own_node_ip = node
 
     def _load_state_checked(self):
