@@ -1906,6 +1906,7 @@ def set_instance_ssh_port(instance_id: str, body: SshPortBody,
                               status_code=400)
     if not update_credential_ssh_port(instance_id, body.ssh_port):
         return error_response("保存 SSH 端口失败", status_code=500)
+    _PINNED_SSH_PORTS[instance_id] = body.ssh_port
     return {"ok": True, "ssh_port": body.ssh_port,
             "message": f"SSH 端口已记录：{body.ssh_port}"}
 

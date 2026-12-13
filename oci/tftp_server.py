@@ -1113,7 +1113,9 @@ class TFTPManager:
         日志、不报错。
         """
         with self._lock, self._cross_process_lock():
-            state = self.load_state()
+            state = self._load_state_checked()
+            if state is None:
+                raise OSError("TFTP 状态读取失败，请重试关闭")
             if not state.get("enabled"):
                 # 状态已关但本进程服务还跑着（别的进程关的）：停掉
                 # 自己的，不重复收防火墙（跨进程假关闭，P1）。
