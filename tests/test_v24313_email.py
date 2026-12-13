@@ -342,12 +342,14 @@ class _FakeSMTP:
         self.port = port
         self.timeout = timeout
         self.tls = False
+        self.tls_context = None
         self.login_args = None
         self.sent = None
         type(self).instances.append(self)
 
-    def starttls(self):
+    def starttls(self, context=None):
         self.tls = True
+        self.tls_context = context
 
     def login(self, username, password):
         self.login_args = (username, password)
@@ -379,6 +381,9 @@ class TestSendTestEmail(unittest.TestCase):
                          "smtp.email.ap-singapore-1.oci.oraclecloud.com")
         self.assertEqual(smtp.port, 587)
         self.assertTrue(smtp.tls)
+        # STARTTLS 必须带校验证书的默认 SSL 上下文，防中间人。
+        self.assertIsNotNone(smtp.tls_context)
+        self.assertTrue(smtp.tls_context.check_hostname)
         self.assertEqual(smtp.login_args[0], "ocid1.user.oc1..xxxxxxxx")
         self.assertEqual(smtp.login_args[1], FAKE_PASSWORD)
         self.assertEqual(smtp.sent["From"], "noreply@example.com")

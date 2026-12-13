@@ -22,7 +22,8 @@ import tgbot.handlers_extra as he  # noqa: E402
 from tgbot.keyboards import ORACLE_MENU_ITEMS  # noqa: E402
 
 TEST_USER_ID = 123
-TEST_CHAT_ID = 456
+# 私聊 chat_id 与用户 id 相同（通知目标只记录白名单私聊）。
+TEST_CHAT_ID = TEST_USER_ID
 
 
 def make_update(callback_data=None):
@@ -30,6 +31,7 @@ def make_update(callback_data=None):
     update = MagicMock()
     update.effective_user.id = TEST_USER_ID
     update.effective_chat.id = TEST_CHAT_ID
+    update.effective_chat.type = "private"
     update.effective_message = MagicMock()
     update.effective_message.reply_text = AsyncMock()
     update.effective_message.reply_photo = AsyncMock()
@@ -318,7 +320,8 @@ class TestInboxPollJob(AllowedUserTestCase):
              patch.object(he, "send_telegram_message",
                           return_value=(True, "")) as mocked_tg, \
              patch.object(he, "send_bark",
-                          return_value=(True, "")) as mocked_bark:
+                          return_value=(True, "")) as mocked_bark, \
+             patch.object(he, "advance_last_mail_id") as mocked_advance:
             context = make_context()
             await he.inbox_poll_job(context)
         mocked_tg.assert_called_once()
@@ -345,6 +348,8 @@ class TestInboxPollJob(AllowedUserTestCase):
             photo_kwargs["photo"].getvalue().startswith(
                 b"\x89PNG\r\n\x1a\n"))
         self.assertIn("654321", photo_kwargs["caption"])
+        # 水位推送成功后才推进。
+        mocked_advance.assert_called_once_with(9, worker_url=None)
 
     async def test_poll_no_new_mail_silent(self):
         with patch.object(he, "poll_new_mails", return_value=[]), \
@@ -353,6 +358,93 @@ class TestInboxPollJob(AllowedUserTestCase):
             await he.inbox_poll_job(make_context())
         mocked_tg.assert_not_called()
         mocked_bark.assert_not_called()
+
+    async def test_group_chat_id_never_gets_tg_or_photo(self):
+        """配置里是群 chat_id（旧劫持残留）：TG 文本与二维码图
+        都不发，只走 Bark；Bark 成功照样推进水位。"""
+        mails = [{"id": 9, "address": "abc123@mail.example.com",
+                  "source": "noreply@service.example.com",
+                  "subject": "Your verification code",
+                  "code": "654321", "body_preview": ""}]
+        with patch.object(he, "poll_new_mails", return_value=mails), \
+             patch.object(he, "load_inbox_config",
+                          return_value={"chat_id": -100999,
+                                        "notify_enabled": True}), \
+             patch.object(he, "send_telegram_message") as mocked_tg, \
+             patch.object(he, "send_bark",
+                          return_value=(True, "")) as mocked_bark, \
+             patch.object(he, "advance_last_mail_id") as mocked_advance:
+            context = make_context()
+            await he.inbox_poll_job(context)
+        mocked_tg.assert_not_called()
+        context.bot.send_photo.assert_not_awaited()
+        mocked_bark.assert_called_once()
+        mocked_advance.assert_called_once_with(9, worker_url=None)
+
+    async def test_dual_channel_failure_keeps_watermark(self):
+        """双通道都失败：不推进水位、不推后面的邮件，下一轮重试。"""
+        mails = [{"id": 9, "address": "a@mail.example.com",
+                  "code": "111111", "body_preview": ""},
+                 {"id": 10, "address": "a@mail.example.com",
+                  "code": "222222", "body_preview": ""}]
+        with patch.object(he, "poll_new_mails", return_value=mails), \
+             patch.object(he, "load_inbox_config",
+                          return_value={"chat_id": TEST_CHAT_ID,
+                                        "notify_enabled": True}), \
+             patch.object(bot_config, "TELEGRAM_BOT_TOKEN",
+                          "123456:FAKE-TOKEN"), \
+             patch.object(he, "send_telegram_message",
+                          return_value=(False, "boom")) as mocked_tg, \
+             patch.object(he, "send_bark",
+                          return_value=(False, "off")) as mocked_bark, \
+             patch.object(he, "advance_last_mail_id") as mocked_advance:
+            await he.inbox_poll_job(make_context())
+        mocked_advance.assert_not_called()
+        # 只尝试了第一封（Markdown + 纯文本各一次），第二封没推。
+        self.assertEqual(mocked_tg.call_count, 2)
+        mocked_bark.assert_called_once()
+
+
+class TestGroupChatNoHijack(AllowedUserTestCase):
+    """群聊菜单 53 只提示去私聊：不记录群 chat_id、不展示
+    邮件/验证码/二维码、不生成/删除地址、不切通知开关。"""
+
+    async def test_group_menu_does_not_record_chat_id(self):
+        update = make_update()
+        update.effective_chat.id = -100999
+        update.effective_chat.type = "supergroup"
+        with patch.object(he, "public_config",
+                          return_value=configured_cfg()) as mocked_cfg, \
+             patch.object(he, "update_inbox_config") as mocked_update:
+            await he.handle_inbox(update, make_context())
+        mocked_update.assert_not_called()
+        mocked_cfg.assert_not_called()
+        reply = update.effective_message.reply_text.call_args
+        self.assertIn("私聊", reply.args[0])
+
+    async def test_group_toggle_notify_keeps_chat_id(self):
+        update = make_update(callback_data="mb:toggle_notify")
+        update.effective_chat.id = -100999
+        update.effective_chat.type = "group"
+        with patch.object(he, "public_config",
+                          return_value=configured_cfg()) as mocked_cfg, \
+             patch.object(he, "update_inbox_config") as mocked_update:
+            await he.inbox_callback(update, make_context())
+        mocked_update.assert_not_called()
+        mocked_cfg.assert_not_called()
+        reply = update.effective_message.reply_text.call_args
+        self.assertIn("私聊", reply.args[0])
+
+    async def test_group_mails_callback_shows_nothing(self):
+        update = make_update(callback_data="mb:mails")
+        update.effective_chat.id = -100999
+        update.effective_chat.type = "supergroup"
+        with patch.object(he, "list_mails") as mocked_mails:
+            await he.inbox_callback(update, make_context())
+        mocked_mails.assert_not_called()
+        reply = update.effective_message.reply_text.call_args
+        self.assertIn("私聊", reply.args[0])
+        update.effective_message.reply_photo.assert_not_awaited()
 
 
 if __name__ == "__main__":

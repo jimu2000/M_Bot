@@ -44,6 +44,7 @@
 import re
 import secrets
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 from oci.client import OCIError
@@ -495,7 +496,9 @@ def send_test_email(smtp_host, smtp_username, smtp_password,
     factory = smtp_factory or smtplib.SMTP
     smtp = factory(smtp_host, SMTP_PORT, timeout=timeout)
     try:
-        smtp.starttls()
+        # 必须传默认上下文：无 context 时 smtplib 不校验证书，
+        # 中间人可冒充 SMTP 入口截获登录凭据。
+        smtp.starttls(context=ssl.create_default_context())
         smtp.login(smtp_username, smtp_password)
         smtp.send_message(msg)
     finally:
