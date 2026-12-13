@@ -1195,6 +1195,9 @@ def _instance_root_password(instance_id):
     return password
 
 
+_PINNED_SSH_PORTS = {}
+
+
 def _ssh_exec_password(host, password, command, timeout=30,
                        key_filename=None, instance_id=None):
     """用 root 密码或密钥 SSH 进实例执行一条命令，返回 (exit_code, stdout, stderr)。
@@ -1219,11 +1222,13 @@ def _ssh_exec_password(host, password, command, timeout=30,
         UnknownHostKeyError,
     )
     from oci.dd_init import ssh_ports_to_try
-    recorded_port = None
-    if instance_id:
+    recorded_port = _PINNED_SSH_PORTS.get(instance_id) if instance_id else None
+    if instance_id and recorded_port is None:
         try:
             from tgbot.instance_credentials import get_ssh_port
             recorded_port = get_ssh_port(instance_id)
+            if recorded_port:
+                _PINNED_SSH_PORTS[instance_id] = recorded_port
         except Exception:  # noqa: BLE001 - 拿不到记录端口走默认顺序
             recorded_port = None
     ports = ssh_ports_to_try(recorded_port)

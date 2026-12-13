@@ -1137,6 +1137,13 @@ class TFTPManager:
         _fw = state.get("firewall") or {}
         if _fw and _fw.get("ufw_applied") is None:
             state["firewall_cleanup"] = "manual"
+        if operator == "auto":
+            _srv, self._server = self._server, None
+            if _srv is not None:
+                _srv.stop()
+            _own, self._own_node_ip = self._own_node_ip, None
+            if _own and os.environ.get("MBOT_TFTP_NODE") == _own:
+                os.environ.pop("MBOT_TFTP_NODE", None)
         self._save_state(state)
         server, self._server = self._server, None
         if server is not None:
@@ -1555,7 +1562,7 @@ class TFTPManager:
                             logger.warning(
                                 "TFTP 恢复归属保存失败，已回滚新规则"
                                 "并停止恢复，请人工检查")
-                            return self._status_locked(state)
+                            raise
                 except Exception as exc:  # noqa: BLE001 - 补加失败只记日志
                     logger.warning("TFTP 启动恢复补加防火墙规则失败：%s",
                                    exc)
