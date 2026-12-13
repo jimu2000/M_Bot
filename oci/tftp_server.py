@@ -1127,7 +1127,8 @@ class TFTPManager:
                                          reason=reason)
             return self._status_locked(state)
 
-    def _do_stop_locked(self, state, operator, reason, cli=None):
+    def _do_stop_locked(self, state, operator, reason, cli=None,
+                        auto=False):
         """关的实际执行（调用方须已持锁；不返回 status，只改 state）。
 
         cli：收回防火墙规则用的面板客户端；不传时用开时留住的那个，
@@ -1137,7 +1138,7 @@ class TFTPManager:
         _fw = state.get("firewall") or {}
         if _fw and _fw.get("ufw_applied") is None:
             state["firewall_cleanup"] = "manual"
-        if operator == "auto":
+        if auto:
             _srv, self._server = self._server, None
             if _srv is not None:
                 _srv.stop()
@@ -1441,19 +1442,27 @@ class TFTPManager:
                     except Exception:
                         pass
                     return
-                state = self.load_state()
+                state = self._load_state_checked()
+                if state is None:
+                    return
                 if not state.get("enabled"):
                     self._stop_own_server_locked()
                     self._retry_pending_firewall_locked(state)
                     return
                 if self._is_expired(state):
                     self._do_stop_locked(state, operator="auto",
-                                         reason="到期自动关")
+                                         reason="到期自动关", auto=True)
                     return
                 if self._server is not None and self._server.running \
                         and state.get("session_id") and \
                         self._own_session_id != state.get("session_id"):
                     self._stop_own_server_locked()
+                run_id = state.get("stop_after_run_id")
+                if run_id and self._run_finished(run_id):
+                    self._do_stop_locked(
+                        state, operator="auto", auto=True,
+                        reason=f"关联救砖轮次 {run_id} 已结束，自动关")
+                    return
                 if not (self._server is not None
                         and self._server.running):
                     if self._server is not None:
@@ -1462,7 +1471,7 @@ class TFTPManager:
                 run_id = state.get("stop_after_run_id")
                 if run_id and self._run_finished(run_id):
                     self._do_stop_locked(
-                        state, operator="auto",
+                        state, operator="auto", auto=True,
                         reason=f"关联救砖轮次 {run_id} 已结束，自动关")
 
     def _watchdog_loop(self):
