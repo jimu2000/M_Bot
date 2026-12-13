@@ -232,7 +232,7 @@ def sync_ssh_port_firewall(cli, *, instance_id=None, subnet_id=None,
         for nsg_id in nsg_ids:
             rules = _unwrap(cli.run([
                 "network", "nsg", "rules", "list",
-                "--nsg-id", nsg_id])) or []
+                "--nsg-id", nsg_id, "--all"])) or []
             ingress = [r for r in rules
                        if (r.get("direction") or "INGRESS") == "INGRESS"]
             nsg_results.append({

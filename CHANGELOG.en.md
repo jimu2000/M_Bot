@@ -7,6 +7,18 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [2.43.29] - 2026-12-13
+
+Patch release (patch +1): fourth module of the existing-code audit (firewall), reviewed via PR by CodeRabbit. Note: z's pending patch moves to after the five-module audit (tentatively v2.43.31; the email module will use v2.43.30).
+
+- **OCI CLI argument allowlist completed**: the allowlist was missing `--security-rule-ids` and `--egress-security-rules`, so NSG rule removal and IPv6 egress updates always failed validation in production; both are now allowed, with an AST-scan regression test requiring every literal flag passed to `cli.run/run_raw/run_text` in production code to be on the allowlist.
+- **NSG rule lists fetch all pages**: NSG rules list calls in `oci/firewall.py`, `oci/ssh_firewall.py`, and `oci/sftp_rescue.py` lacked `--all` and returned only the first page, so listing, duplicate checks, delete verification, and port checks could miss rules; all now pass `--all`.
+- **Add checks for duplicates first**: when an identical ingress rule already exists on the security list or NSG, nothing is written to OCI and `already_exists=True` is returned (one-click allow reports already_allowed from this, and TFTP shutdown no longer deletes rules that predated it); verification now counts rules, requiring total and identical-rule counts to each grow by exactly 1.
+- **Delete removes exactly one rule, verified by count**: security-list deletion removes only the first exact content match (other duplicates stay); deleting a nonexistent NSG rule_id raises with zero writes; totals must drop by exactly 1 afterwards or an error is raised.
+- **ICMP protocol follows the source address family**: IPv4 sources use protocol "1", IPv6 sources use "58" (ICMPv6; OCI rejects IPv6 sources with protocol "1"); display still shows icmp with an ICMPv6 summary, and deletion matches protocol 58 exactly.
+- **Version bump to v2.43.29**: VERSION, README.md and md/en/README.md headers, and the three MBOT_PINNED_TAG copies move together; MBOT_PINNED_COMMIT holds the v2.43.28 commit 94325f0d.
+- **Tests**: new audit regressions in test_v24313_firewall (allowlist AST scan, NSG pagination, duplicate add without write, delete-one, missing-id zero-write, count verification, ICMPv6), NSG pagination assertions in ssh_firewall / sftp_rescue tests, updated version assertions.
+
 ## [2.43.28] - 2026-12-12
 
 Patch release (patch +1): third module of the existing-code audit (SSH / serial-console rescue), reviewed via PR by CodeRabbit. Note: z's patch moves to v2.43.29.

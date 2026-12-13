@@ -23,6 +23,7 @@
 运行：python3 -m unittest tests.test_v24313_firewall -v
 """
 
+import ast
 import json
 import os
 import sys
@@ -502,6 +503,188 @@ class AddDeleteRuleTests(unittest.TestCase):
                        "source-type": "CIDR_BLOCK"}]})
         rule = validate_rule_input("tcp", source="0.0.0.0/0",
                                    require_ports=False)
+        result = delete_rule(cli, target_type="security_list",
+                             target_id=FAKE_SL, rule=rule)
+        self.assertEqual(result["removed"], 1)
+        self.assertEqual(cli.sl[FAKE_SL]["ingress"], [])
+
+
+class FirewallAuditRegressionTests(unittest.TestCase):
+    """审计回归：CLI 白名单 / NSG 分页 / 查重 / 只删一条 / ICMPv6。"""
+
+    def test_cli_whitelist_covers_all_cli_run_flags(self):
+        """扫描生产代码里 cli.run/run_raw/run_text 字面量 flag，
+        必须全在 oci.client 白名单内（漏一个运行时就被校验拒绝，
+        如 --security-rule-ids / --egress-security-rules 曾漏）。"""
+        from oci.client import (_CLI_BOOL_FLAGS, _CLI_VALUE_FLAGS,
+                                _validate_cli_args)
+        self.assertIn("--security-rule-ids", _CLI_VALUE_FLAGS)
+        self.assertIn("--egress-security-rules", _CLI_VALUE_FLAGS)
+        # 两条真实命令形状须过校验（值是 JSON，不以 - 开头）。
+        _validate_cli_args(["network", "nsg", "rules", "remove",
+                            "--nsg-id", FAKE_NSG,
+                            "--security-rule-ids", '["rule-1"]'])
+        _validate_cli_args(["network", "security-list", "update",
+                            "--security-list-id", FAKE_SL,
+                            "--egress-security-rules", "[]", "--force"])
+        allowed = _CLI_VALUE_FLAGS | _CLI_BOOL_FLAGS
+        root = os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__)))
+
+        def literal_flags(node):
+            if isinstance(node, (ast.List, ast.Tuple)):
+                for elt in node.elts:
+                    yield from literal_flags(elt)
+            elif isinstance(node, ast.BinOp) and isinstance(
+                    node.op, ast.Add):
+                yield from literal_flags(node.left)
+                yield from literal_flags(node.right)
+            elif isinstance(node, ast.Constant) and isinstance(
+                    node.value, str) and node.value.startswith("--"):
+                yield node.value.partition("=")[0]
+
+        missing = {}
+        for dirname in ("oci", "web", "tgbot", "scripts"):
+            for dirpath, _dirs, files in os.walk(
+                    os.path.join(root, dirname)):
+                if "__pycache__" in dirpath:
+                    continue
+                for name in files:
+                    if not name.endswith(".py"):
+                        continue
+                    path = os.path.join(dirpath, name)
+                    with open(path, encoding="utf-8") as fh:
+                        tree = ast.parse(fh.read(), filename=path)
+                    for node in ast.walk(tree):
+                        if not (isinstance(node, ast.Call)
+                                and isinstance(node.func,
+                                               ast.Attribute)
+                                and node.func.attr in (
+                                    "run", "run_raw", "run_text")
+                                and isinstance(node.func.value,
+                                               ast.Name)
+                                and node.func.value.id == "cli"
+                                and node.args):
+                            continue
+                        for flag in literal_flags(node.args[0]):
+                            if flag not in allowed:
+                                missing.setdefault(flag, []).append(
+                                    f"{os.path.relpath(path, root)}"
+                                    f":{node.lineno}")
+        self.assertEqual(missing, {})
+
+    def test_nsg_rules_list_uses_all_pagination(self):
+        cli = _default_cli()
+        list_firewall_for_instance(cli, FAKE_INSTANCE,
+                                   compartment_id=FAKE_COMPARTMENT)
+        list_calls = [c for c in cli.calls
+                      if c[:4] == ["network", "nsg", "rules", "list"]]
+        self.assertTrue(list_calls)
+        for call in list_calls:
+            self.assertIn("--all", call)
+
+    def test_add_duplicate_security_list_already_exists_no_write(self):
+        cli = _default_cli()
+        rule = validate_rule_input("tcp", port_min=22, port_max=22,
+                                   source="0.0.0.0/0",
+                                   description="SSH")
+        result = add_rule(cli, target_type="security_list",
+                          target_id=FAKE_SL, rule=rule)
+        self.assertTrue(result["already_exists"])
+        self.assertEqual(result["rule"]["port_min"], 22)
+        self.assertEqual(cli.write_calls(), [])
+        self.assertEqual(len(cli.sl[FAKE_SL]["ingress"]), 1)
+
+    def test_add_duplicate_nsg_already_exists_no_write(self):
+        cli = _default_cli()
+        rule = validate_rule_input("tcp", port_min=80, port_max=80,
+                                   source="0.0.0.0/0",
+                                   description="HTTP")
+        result = add_rule(cli, target_type="nsg", target_id=FAKE_NSG,
+                          rule=rule)
+        self.assertTrue(result["already_exists"])
+        self.assertEqual(result["rule"]["id"], "rule-1")
+        self.assertEqual(cli.write_calls(), [])
+        self.assertEqual(len(cli.nsg[FAKE_NSG]["rules"]), 1)
+
+    def test_add_new_rule_already_exists_false(self):
+        cli = _default_cli()
+        rule = validate_rule_input("tcp", port_min=443, port_max=443,
+                                   source="0.0.0.0/0")
+        result = add_rule(cli, target_type="nsg", target_id=FAKE_NSG,
+                          rule=rule)
+        self.assertFalse(result["already_exists"])
+
+    def test_add_nsg_verify_count_failure_raises(self):
+        cli = _default_cli(no_persist=True)
+        rule = validate_rule_input("tcp", port_min=443, port_max=443,
+                                   source="0.0.0.0/0")
+        with self.assertRaises(OCIError):
+            add_rule(cli, target_type="nsg", target_id=FAKE_NSG,
+                     rule=rule)
+
+    def test_delete_security_list_only_one_duplicate(self):
+        dup = _tcp_rule(22, description="SSH")
+        cli = _default_cli(sl_rules={
+            FAKE_SL: [dict(dup), dict(dup),
+                      _tcp_rule(80, description="HTTP")]})
+        rule = validate_rule_input("tcp", port_min=22, port_max=22,
+                                   source="0.0.0.0/0",
+                                   description="SSH")
+        result = delete_rule(cli, target_type="security_list",
+                             target_id=FAKE_SL, rule=rule)
+        self.assertEqual(result["removed"], 1)
+        remaining = cli.sl[FAKE_SL]["ingress"]
+        self.assertEqual(len(remaining), 2)
+        self.assertEqual(
+            sum(1 for r in remaining if rules_equal(r, rule)), 1)
+
+    def test_delete_nsg_missing_id_no_write(self):
+        cli = _default_cli()
+        with self.assertRaises(ValueError):
+            delete_rule(cli, target_type="nsg", target_id=FAKE_NSG,
+                        rule_id="rule-missing")
+        self.assertEqual(cli.write_calls(), [])
+        self.assertEqual(len(cli.nsg[FAKE_NSG]["rules"]), 1)
+
+    def test_delete_verify_count_failure_raises(self):
+        # update/remove 不落盘时条数没 -1，复核必须报错（SL 与 NSG）。
+        cli = _default_cli(no_persist=True)
+        rule = validate_rule_input("tcp", port_min=22, port_max=22,
+                                   source="0.0.0.0/0",
+                                   description="SSH")
+        with self.assertRaises(OCIError):
+            delete_rule(cli, target_type="security_list",
+                        target_id=FAKE_SL, rule=rule)
+        with self.assertRaises(OCIError):
+            delete_rule(cli, target_type="nsg", target_id=FAKE_NSG,
+                        rule_id="rule-1")
+
+    def test_icmp_protocol_by_source_family(self):
+        v4 = validate_rule_input("icmp", source="0.0.0.0/0",
+                                 icmp_type=8, icmp_code=0)
+        self.assertEqual(v4["protocol"], "1")
+        v6 = validate_rule_input("icmp", source="::/0",
+                                 icmp_type=128, icmp_code=0)
+        self.assertEqual(v6["protocol"], "58")
+        self.assertEqual(v6["source"], "::/0")
+        bare_v6 = validate_rule_input("icmp", source="2001:db8::1")
+        self.assertEqual(bare_v6["protocol"], "58")
+        self.assertEqual(bare_v6["source"], "2001:db8::1/128")
+        # 展示层：58 仍是 icmp，摘要写 ICMPv6；与协议 1 不相等。
+        norm = normalize_rule(v6)
+        self.assertEqual(norm["protocol"], "icmp")
+        self.assertEqual(norm["protocol_value"], "58")
+        self.assertIn("ICMPv6", describe_rule(v6))
+        self.assertFalse(rules_equal(v6, dict(v6, protocol="1")))
+
+    def test_delete_icmpv6_rule_matches_protocol_58(self):
+        stored = {"protocol": "58", "source": "::/0",
+                  "source-type": "CIDR_BLOCK",
+                  "icmp-options": {"type": 128, "code": 0}}
+        cli = _default_cli(sl_rules={FAKE_SL: [stored]})
+        rule = validate_rule_input("icmp", source="::/0",
+                                   icmp_type=128, icmp_code=0)
         result = delete_rule(cli, target_type="security_list",
                              target_id=FAKE_SL, rule=rule)
         self.assertEqual(result["removed"], 1)
