@@ -3864,7 +3864,7 @@ def _inbox_notify_chat_id(update):
     群聊里打开菜单 53 绝不能把群 chat_id 写进配置——否则
     之后所有验证码推送都会发到群里给全体成员看（劫持）。
     私聊 chat_id 与用户 id 相同，再叠加白名单校验双保险。
-    不满足时返回 None（菜单照常打开，只是不记录）。
+    不满足时返回 None（不记录为通知目标）。
     """
     chat = getattr(update, "effective_chat", None)
     user = getattr(update, "effective_user", None)
@@ -4143,7 +4143,7 @@ async def inbox_callback(update, context):
                 update_inbox_config(notify_enabled=enabled,
                                     chat_id=notify_chat_id)
             else:
-                # 群聊只切开关，绝不把群 chat_id 记成通知目标。
+                # 私聊但非白名单/身份不符：只切开关，不记录 chat_id。
                 update_inbox_config(notify_enabled=enabled)
             await handle_inbox(update, context)
         else:
