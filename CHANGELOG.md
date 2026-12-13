@@ -7,6 +7,18 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [2.43.28] - 2026-12-12
+
+本版是修订版（修订号 +1）：存量代码审计第三模块（SSH / 串行救砖）修复，经 PR 过 CodeRabbit 审查。注：z 原定 patch 顺延为 v2.43.29。
+
+- **web workers 固定 1**：面板有大量进程内状态（SSH/SFTP 会话、救砖轮次、TFTP 节点、任务表），此前按内存自适应放大到 2/4 个 worker 时各进程状态不一致，会出现会话找不到、TFTP 假关闭；现固定单 worker，不再按内存放大。
+- **TFTP 跨进程假关闭修复**：状态文件已 disabled 时 tick/状态查询停掉本进程残留的 TFTP 服务并清 env，不重复删防火墙、不回写状态；端口被另一进程占用时保持开启状态不误关；已开启但无 expires_at / 解析不出视为到期，不无限期暴露 UDP 69。开启前已存在的 OCI/UFW 规则（already_existed / ufw_applied=False）关闭时不删原规则。
+- **主机密钥死胡同修复**：预期指纹不一致时记待确认（此前不记 pending，用户点确认永远确认不了）；confirm 透传写盘结果（已有条目且未 force 时不报假成功），写盘抛错恢复 pending，确认新密钥后清过期预期指纹。
+- **SSH 端口顺序统一**：记录端口 → 默认端口（16789）→ 22（ssh_ports_to_try）统一用于 Web SSH 一键直连、SFTP 救砖、缩容开机探测与实例 SSH 执行器（含缩容 helper 传 instance_id 查记录端口）；记录端口为 22/默认端口时去重且排第一，记录损坏走默认顺序。
+- **SFTP 救砖仅 TCP 失败换端口**：认证失败 / 主机密钥不符等非 TCP 层失败立即报错不换端口，不掩盖真问题；仅拒绝/超时/不可达等 TCP 层失败才试下一端口。
+- **升版到 v2.43.28**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处同步；MBOT_PINNED_COMMIT 已填 v2.43.27 的真实 commit 39131d11。
+- **测试**：新增 test_p1_ssh_rescue_audit（workers 固定 1、TFTP 跨进程假关闭/already_existed/无到期、主机密钥 pending+confirm 透传、端口顺序、SFTP 仅 TCP 换端口），更新缩容探测与版本断言。
+
 ## [2.43.27] - 2026-12-12
 
 本版是修订版（修订号 +1）：存量代码审计第二模块（DD 与密码规则）修复，经 PR 过 CodeRabbit 审查。注：z 原定 v2.43.27 的 patch 顺延为 v2.43.28。

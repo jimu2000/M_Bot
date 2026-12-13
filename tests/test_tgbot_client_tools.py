@@ -1386,7 +1386,7 @@ class TestMemHogStorage(unittest.TestCase):
         with open(self.path, encoding="utf-8") as f:
             saved = json.load(f)
         self.assertEqual(set(saved[FAKE_INSTANCE_ID]),
-                         {"pid", "started", "host"})
+                         {"pid", "started", "host", "ssh_port"})
 
     def test_remove_existing_and_missing(self):
         hc.record_memhog(FAKE_INSTANCE_ID, 4242, FAKE_IP, self.path)
@@ -1429,13 +1429,19 @@ class TestResolveSshTarget(unittest.TestCase):
         self.assertEqual(target["key_path"], hc.MEMHOG_SSH_KEY)
 
     def test_no_match_uses_defaults(self):
-        with patch.object(hc, "get_public_ip", return_value=FAKE_IP):
+        with patch.object(hc, "get_public_ip", return_value=FAKE_IP), \
+                patch("tgbot.instance_credentials.get_ssh_port",
+                      return_value=None):
             target, error = hc.resolve_instance_ssh_target(
                 self.cli, self.instance, hosts=[])
         self.assertIsNone(error)
+        recorded = hc.MEMHOG_SSH_PORT \
+            if hc.MEMHOG_SSH_PORT_EXPLICIT else None
         self.assertEqual(target, {
             "host": FAKE_IP,
             "port": hc.MEMHOG_SSH_PORT,
+            "recorded_ssh_port": recorded,
+            "instance_id": self.instance.get("id"),
             "username": hc.MEMHOG_SSH_USER,
             "key_path": hc.MEMHOG_SSH_KEY,
         })
@@ -1944,7 +1950,7 @@ class TestMemballoonHandlers(ClientHandlersTestCase):
     async def test_pick_duplicate_refused(self):
         self.write_hogs({FAKE_INSTANCE_ID: {
             "pid": 4242, "started": "2026-11-23T00:00:00+00:00",
-            "host": FAKE_IP}})
+            "host": FAKE_IP, "ssh_port": 16789}})
         update = make_callback_update("mh:pick:0")
         await hc.memballoon_callback(update, self._stored_context())
         text = last_reply_text(update)
@@ -1980,7 +1986,7 @@ class TestMemballoonHandlers(ClientHandlersTestCase):
     async def test_go_duplicate_refused(self):
         self.write_hogs({FAKE_INSTANCE_ID: {
             "pid": 4242, "started": "2026-11-23T00:00:00+00:00",
-            "host": FAKE_IP}})
+            "host": FAKE_IP, "ssh_port": 16789}})
         update = make_callback_update("mh:go:0")
         with patch.object(hc, "start_memhog_on_host") as mock_start:
             await hc.memballoon_callback(update, self._stored_context())
@@ -2020,7 +2026,7 @@ class TestMemclearHandlers(ClientHandlersTestCase):
     async def test_memclear_lists_with_hog_mark(self):
         self.write_hogs({FAKE_INSTANCE_ID: {
             "pid": 4242, "started": "2026-11-23T00:00:00+00:00",
-            "host": FAKE_IP}})
+            "host": FAKE_IP, "ssh_port": 16789}})
         update = make_message_update()
         with patch.object(hc, "list_instances",
                           return_value=FAKE_INSTANCES):
@@ -2030,7 +2036,7 @@ class TestMemclearHandlers(ClientHandlersTestCase):
     async def test_pick_with_record_mentions_pid(self):
         self.write_hogs({FAKE_INSTANCE_ID: {
             "pid": 4242, "started": "2026-11-23T00:00:00+00:00",
-            "host": FAKE_IP}})
+            "host": FAKE_IP, "ssh_port": 16789}})
         update = make_callback_update("mc:pick:0")
         await hc.memclear_callback(update, self._stored_context())
         text = last_reply_text(update)
@@ -2047,7 +2053,7 @@ class TestMemclearHandlers(ClientHandlersTestCase):
     async def test_go_with_record_kills_and_clears(self):
         self.write_hogs({FAKE_INSTANCE_ID: {
             "pid": 4242, "started": "2026-11-23T00:00:00+00:00",
-            "host": FAKE_IP}})
+            "host": FAKE_IP, "ssh_port": 16789}})
         update = make_callback_update("mc:go:0")
         context = self._stored_context()
         clear_result = {"killed": True, "drop_caches_ok": True,
@@ -2059,6 +2065,7 @@ class TestMemclearHandlers(ClientHandlersTestCase):
             await hc.memclear_callback(update, context)
         mock_clear.assert_called_once()
         args = mock_clear.call_args.args
+        self.assertEqual(args[0]["port"], 16789)
         self.assertEqual(args[1], 4242)
         self.assertEqual(args[2], False)
         self.assertEqual(hc.load_mem_hogs(self.tmp_hogs), {})
@@ -2097,7 +2104,7 @@ class TestMemclearHandlers(ClientHandlersTestCase):
     async def test_go_pid_already_gone(self):
         self.write_hogs({FAKE_INSTANCE_ID: {
             "pid": 4242, "started": "2026-11-23T00:00:00+00:00",
-            "host": FAKE_IP}})
+            "host": FAKE_IP, "ssh_port": 16789}})
         update = make_callback_update("mc:go:0")
         context = self._stored_context()
         clear_result = {"killed": False, "drop_caches_ok": True,
@@ -2127,7 +2134,7 @@ class TestMemclearHandlers(ClientHandlersTestCase):
     async def test_go_ssh_failure_keeps_record(self):
         self.write_hogs({FAKE_INSTANCE_ID: {
             "pid": 4242, "started": "2026-11-23T00:00:00+00:00",
-            "host": FAKE_IP}})
+            "host": FAKE_IP, "ssh_port": 16789}})
         update = make_callback_update("mc:go:0")
         context = self._stored_context()
         with patch.object(hc, "resolve_instance_ssh_target",

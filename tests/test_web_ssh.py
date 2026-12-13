@@ -521,6 +521,20 @@ class TestREST(_AuthPatchedTestCase):
 class TestConnectInstance(_AuthPatchedTestCase):
     """POST /api/ssh/connect-instance：实例卡片 SSH 一键直连。"""
 
+    def setUp(self):
+        super().setUp()
+        # 隔离凭据库端口记录：成功连接会回填记录端口，记录端口
+        # 现在排第一（记录 → 默认 → 22），不隔离会污染后续用例
+        # 的试探顺序断言。需要记录端口的用例自行 patch 覆盖。
+        for target, kwargs in (
+                ("tgbot.instance_credentials.get_ssh_port",
+                 {"return_value": None}),
+                ("tgbot.instance_credentials.update_credential_ssh_port",
+                 {})):
+            patcher = patch(target, **kwargs)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def _mock_oci(self, public_ip=TEST_HOST):
         cli = MagicMock()
         resolve_patch = patch("web.deps.resolve_profile",

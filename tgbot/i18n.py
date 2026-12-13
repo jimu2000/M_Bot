@@ -55,6 +55,40 @@ STRINGS = {
                                    "expired. Please reopen the instance list."},
     "common.param_error": {"zh": "参数错误，请重试。",
                            "en": "Invalid parameter, please try again."},
+    "hostkey.confirming": {"zh": "主机密钥确认正在进行，请稍候。",
+                           "en": "Host key confirmation is already "
+                                 "in progress, please wait."},
+    "tftp.stopped": {"zh": "✅ TFTP 救砖节点已关闭，本次临时规则已清理（既有规则保持不变）。",
+                     "en": "✅ TFTP rescue node stopped; firewall "
+                           "rules removed."},
+    "tftp.stopped_pending": {
+        "zh": "✅ TFTP 救砖节点已关闭，防火墙规则待清理。",
+        "en": "✅ TFTP rescue node stopped; firewall rule "
+              "cleanup is pending."},
+    "tftp.stopped_manual": {
+        "zh": "✅ TFTP 救砖节点已关闭，防火墙规则需人工检查。",
+        "en": "✅ TFTP rescue node stopped; please check the "
+              "firewall rules manually."},
+    "hostkey.confirm_failed": {
+        "zh": "确认失败：待确认记录已过期或指纹不符，请重新发送命令，核对新指纹后再确认。",
+        "en": "Confirmation failed: the pending record expired or the fingerprint does not match. Resend the command and confirm the new fingerprint."},
+    "hostkey.confirmed": {
+        "zh": "✅ 主机密钥已确认：{host}:{port}\n可以重新发送命令了。",
+        "en": "✅ Host key confirmed: {host}:{port}\nYou can resend the command."},
+    "memhog.no_endpoint": {
+        "zh": "⚠️ 占用记录没有 SSH 端点信息，为避免误杀其他端点的同号进程，已停止自动清理，请人工处理。",
+        "en": "⚠️ The hog record has no SSH endpoint; automatic cleanup was stopped to avoid killing a same-numbered process on another endpoint. Please handle it manually."},
+    "tftp.expired": {
+        "zh": "⏰ TFTP 节点已到期，等待自动关停。",
+        "en": "⏰ TFTP node expired, waiting for automatic shutdown."},
+    "tftp.manual_check": {
+        "zh": "⚠️ 旧防火墙规则需人工检查。",
+        "en": "⚠️ Old firewall rules need a manual check."},
+    "hostkey.expired_button": {
+        "zh": "该确认按钮已过期，请核对最新指纹后点最新按钮确认。",
+        "en": "This confirmation button has expired. Please "
+              "check the latest fingerprint and tap the latest "
+              "button to confirm."},
     # ---- 语言切换 ----
     "lang.toggle_zh": {"zh": "🌐 语言：中文", "en": "🌐 Language: 中文"},
     "lang.toggle_en": {"zh": "🌐 Language: English",

@@ -141,12 +141,43 @@ class TGHostKeyPendingTest(unittest.TestCase):
         self.assertIn("原指纹：SHA256:old", text)
         self.assertIn("重装", text)
         self.assertIn("中间人", text)
-        keyboard = host_key_confirm_keyboard()
+        keyboard = host_key_confirm_keyboard(TEST_HOST, 2222, "SHA256:new")
         rows = keyboard.inline_keyboard
         self.assertEqual(len(rows), 1)
         self.assertEqual(len(rows[0]), 1)
-        self.assertEqual(rows[0][0].callback_data, "hk:confirm")
+        import hashlib
+        token = hashlib.sha256(
+            f"{TEST_HOST}:2222:SHA256:new".encode()).hexdigest()[:16]
+        self.assertEqual(rows[0][0].callback_data,
+                         f"hk:confirm:{token}")
         self.assertIn("确认并连接", rows[0][0].text)
+
+
+    def test_old_button_rejected_new_button_confirms(self):
+        import asyncio
+        from unittest.mock import AsyncMock, MagicMock, patch
+        import tgbot.handlers_client as hc
+        pending = {"host": TEST_HOST, "port": 2222,
+                   "fingerprint": "SHA256:new2", "changed": False}
+        context = MagicMock()
+        context.user_data = {"hk_pending": pending}
+        context.bot.send_message = AsyncMock()
+        update = MagicMock()
+        update.effective_chat.id = 1
+        update.effective_message.reply_text = AsyncMock()
+        old = hc.host_key_confirm_keyboard(
+            TEST_HOST, 2222, "SHA256:old").inline_keyboard[0][0]
+        update.callback_query.data = old.callback_data
+        update.callback_query.answer = AsyncMock()
+        with patch.object(hc, "confirm_host_key",
+                          return_value=True) as confirm:
+            asyncio.run(hc.hostkey_callback(update, context))
+            confirm.assert_not_called()
+            new = hc.host_key_confirm_keyboard(
+                TEST_HOST, 2222, "SHA256:new2").inline_keyboard[0][0]
+            update.callback_query.data = new.callback_data
+            asyncio.run(hc.hostkey_callback(update, context))
+            confirm.assert_called_once()
 
 
 if __name__ == "__main__":

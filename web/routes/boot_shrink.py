@@ -316,13 +316,16 @@ def shrink_boot_volume(instance_id: str,
                                   "或配置守护密钥才能直连 SSH",
                                   status_code=400)
         if key_filename:
-            ssh_runner = _instance_ssh_runner(helper_ip, password,
-                                              key_filename=key_filename)
+            ssh_runner = _instance_ssh_runner(
+                helper_ip, password, key_filename=key_filename,
+                instance_id=body.helper_instance_id.strip())
         else:
-            ssh_runner = _instance_ssh_runner(helper_ip, password)
-        # 缩容后开机验证的 SSH 探测端口：实例记录里存的端口优先
-        #（老实例记了非默认端口时只探记的端口，不走默认顺序）；
-        # 没记时传 None，后端按默认端口 → 22 顺序探测。
+            ssh_runner = _instance_ssh_runner(
+                helper_ip, password,
+                instance_id=body.helper_instance_id.strip())
+        # 缩容后开机验证的 SSH 探测端口：传实例记录里存的端口，
+        # 后端按统一顺序探测（记录 → 默认端口 → 22）；没记时
+        # 传 None，走默认顺序。
         try:
             from tgbot.instance_credentials import get_ssh_port
             recorded_ssh_port = get_ssh_port(instance_id)

@@ -7,6 +7,18 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [2.43.28] - 2026-12-12
+
+Patch release (patch +1): third module of the existing-code audit (SSH / serial-console rescue), reviewed via PR by CodeRabbit. Note: z's patch moves to v2.43.29.
+
+- **Web workers fixed at 1**: the panel holds much in-process state (SSH/SFTP sessions, rescue rounds, the TFTP node, the task table); scaling to 2/4 workers by RAM made that state inconsistent across processes (missing sessions, fake TFTP shutdowns). The worker count is now fixed at 1.
+- **TFTP cross-process fake-shutdown fix**: when the state file is already disabled, tick/status stops this process's leftover TFTP server and clears its env without re-deleting firewall rules or rewriting state; a port held by another process keeps the enabled state instead of fake-closing; enabled with a missing/unparseable expires_at counts as expired, so UDP 69 is never exposed indefinitely. Pre-existing OCI/UFW rules (already_existed / ufw_applied=False) are not deleted on close.
+- **Host-key dead-end fix**: an expected-fingerprint mismatch now records a pending key (previously no pending was recorded, so confirming could never succeed); confirm passes through the write result (no fake success when an entry exists without force), restores pending on write errors, and clears a stale expected fingerprint after the new key is confirmed.
+- **Unified SSH port order**: recorded port -> default port (16789) -> 22 (ssh_ports_to_try) now applies to Web SSH one-click login, SFTP rescue, boot-shrink boot probing, and the instance SSH runner (the shrink helper passes instance_id to look up the recorded port); a recorded 22/default port dedupes and stays first, and a corrupt record falls back to the default order.
+- **SFTP rescue switches ports only on TCP failure**: authentication / host-key and other non-TCP failures fail immediately without trying another port, so the real problem is not masked; only TCP-layer failures (refused/timeout/unreachable) move to the next port.
+- **Version bump to v2.43.28**: VERSION, README.md and md/en/README.md headers, and the three MBOT_PINNED_TAG copies move together; MBOT_PINNED_COMMIT holds the v2.43.27 commit 39131d11.
+- **Tests**: new test_p1_ssh_rescue_audit (workers fixed at 1, TFTP cross-process shutdown/already_existed/no-expiry, host-key pending + confirm pass-through, port order, SFTP TCP-only port switching) and updated boot-shrink probing and version assertions.
+
 ## [2.43.27] - 2026-12-12
 
 Patch release (patch +1): second module of the existing-code audit (DD and password rules), reviewed via PR by CodeRabbit. Note: z's patch originally planned as v2.43.27 moves to v2.43.28.

@@ -1039,6 +1039,7 @@ class TestWaitForSshPort(unittest.TestCase):
                 try:
                     server.settimeout(0.2)
                     conn, _ = server.accept()
+                    conn.sendall(b"SSH-2.0-test\r\n")
                     conn.close()
                 except socket.timeout:
                     pass
@@ -1056,10 +1057,16 @@ class TestWaitForSshPort(unittest.TestCase):
             server.close()
 
     def test_closed_port(self):
-        with self.assertRaises(BootShrinkError) as ctx:
-            wait_for_ssh_port("127.0.0.1", port=59999,
-                              timeout_seconds=1, interval_seconds=0.1)
+        # 探测顺序统一口径（记录 → 默认端口 → 22）：用假连接器
+        # 避免本机 22/默认端口真开着时误判成功。
+        calls, fake = self._fake_connector(set())
+        with patch("oci.boot_shrink.socket.create_connection", fake):
+            with self.assertRaises(BootShrinkError) as ctx:
+                wait_for_ssh_port(FAKE_IP, port=59999,
+                                  timeout_seconds=1,
+                                  interval_seconds=0.1)
         self.assertEqual(ctx.exception.stage, "verify-ssh")
+        self.assertIn((FAKE_IP, 59999), calls)
 
     def _fake_connector(self, open_ports):
         """按端口开/关伪造 socket.create_connection，记录探测顺序。"""
@@ -1069,7 +1076,9 @@ class TestWaitForSshPort(unittest.TestCase):
             calls.append(address)
             _host, port = address
             if port in open_ports:
-                return MagicMock()
+                sock = MagicMock()
+                sock.recv.return_value = b"SSH-2.0-test\r\n"
+                return sock
             raise OSError(f"Connection refused: {port}")
 
         return calls, _connect
@@ -1106,14 +1115,23 @@ class TestWaitForSshPort(unittest.TestCase):
         self.assertIn((FAKE_IP, DD_SSH_PORT), calls)
         self.assertIn((FAKE_IP, 22), calls)
 
-    def test_explicit_port_only(self):
-        # 调用方指定端口时只探该端口，不再按顺序试别的端口。
+    def test_explicit_port_first_then_fallback(self):
+        # P1 统一口径：记录端口先探，通了立刻返回；记录端口不通
+        # 时回落默认端口 → 22（不再只探记录端口卡死）。
         calls, fake = self._fake_connector({2222})
         with patch("oci.boot_shrink.socket.create_connection", fake):
             self.assertTrue(wait_for_ssh_port(
                 FAKE_IP, port=2222, timeout_seconds=5,
                 interval_seconds=0.1))
         self.assertEqual(calls, [(FAKE_IP, 2222)])
+        calls, fake = self._fake_connector({22})
+        with patch("oci.boot_shrink.socket.create_connection", fake):
+            self.assertTrue(wait_for_ssh_port(
+                FAKE_IP, port=2222, timeout_seconds=5,
+                interval_seconds=0.1))
+        self.assertEqual(calls, [(FAKE_IP, 2222),
+                                 (FAKE_IP, DD_SSH_PORT),
+                                 (FAKE_IP, 22)])
 
     def test_probe_order_constant(self):
         # 探测顺序与 web/ssh.py 的 INSTANCE_SSH_PORTS 一致：先默认端口再 22。
