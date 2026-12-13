@@ -15,7 +15,8 @@
     规则本身没有 id；删除时按规则内容精确匹配后滤掉再 update。
   - NSG：nsg rules add / remove（按规则 id 删），规则带 direction
     与 id。
-  - 协议：OCI 用数字字符串——TCP "6"、UDP "17"、ICMP "1"、全部 "all"。
+  - 协议：OCI 用数字字符串——TCP "6"、UDP "17"、ICMP "1"（IPv4
+    来源）/ "58"（ICMPv6，IPv6 来源）、全部 "all"。
     对外（Web / 测试）用 tcp / udp / icmp / all。
 
 安全说明（重要）：
@@ -65,9 +66,13 @@ SERVER_EGRESS_IP_TIMEOUT = 5
 # =====================================================
 
 # 对外协议名 -> OCI 协议值。Public protocol name -> OCI protocol value.
+# icmp 的 "1" 只是 IPv4 默认值：来源是 IPv6 时 validate_rule_input
+# 改用 "58"（ICMPv6），OCI 不接受 IPv6 来源配协议 "1"。
 PROTOCOLS = {"tcp": "6", "udp": "17", "icmp": "1", "all": "all"}
-# OCI 协议值 -> 对外协议名。OCI protocol value -> public protocol name.
-PROTOCOL_NAMES = {"6": "tcp", "17": "udp", "1": "icmp", "all": "all"}
+# OCI 协议值 -> 对外协议名（"58" 是 ICMPv6，对外仍叫 icmp）。
+# OCI protocol value -> public protocol name ("58" is ICMPv6).
+PROTOCOL_NAMES = {"6": "tcp", "17": "udp", "1": "icmp", "58": "icmp",
+                  "all": "all"}
 
 # 目标类型：安全列表 / NSG。Target types: security list / NSG.
 TARGET_SECURITY_LIST = "security_list"
@@ -202,7 +207,8 @@ def validate_rule_input(protocol, port_min=None, port_max=None,
         require_ports=False 时允许都不传（表示全部端口，仅供删除
         时按列表原样匹配已有的无端口范围规则用；添加规则一律要求
         填端口）。
-      - icmp：不带端口；icmp_type / icmp_code 可选，0–255。
+      - icmp：不带端口；icmp_type / icmp_code 可选，0–255。协议值
+        按来源地址族选：IPv4 来源 "1"、IPv6 来源 "58"（ICMPv6）。
       - all：不带端口、不带 ICMP 类型/代码（全部协议全部端口）。
     来源：必填，normalize_source 校验（裸 IP 自动补 /32 或 /128）。
     描述：可选，最长 MAX_DESCRIPTION_LEN 字符。
@@ -228,9 +234,14 @@ def validate_rule_input(protocol, port_min=None, port_max=None,
             raise ValueError(
                 f"描述过长（最多 {MAX_DESCRIPTION_LEN} 字符，"
                 f"收到 {len(desc)} 字符）")
+    normalized_source = normalize_source(source)
+    protocol_value = PROTOCOLS[proto]
+    if proto == "icmp" and ipaddress.ip_network(
+            normalized_source).version == 6:
+        protocol_value = "58"  # ICMPv6：IPv6 来源不能配协议 "1"
     rule = {
-        "protocol": PROTOCOLS[proto],
-        "source": normalize_source(source),
+        "protocol": protocol_value,
+        "source": normalized_source,
         "source-type": "CIDR_BLOCK",
         "is-stateless": bool(stateless),
     }
@@ -305,6 +316,8 @@ def describe_rule(rule):
     proto = _protocol_name(rule)
     proto_label = {"tcp": "TCP", "udp": "UDP", "icmp": "ICMP",
                    "all": "全部协议"}.get(proto, proto.upper())
+    if str(rule.get("protocol") or "") == "58":
+        proto_label = "ICMPv6"
     source = rule.get("source") or ""
     lo, hi = _port_range_of(rule)
     if proto in ("tcp", "udp"):
@@ -442,9 +455,14 @@ def _get_nsg(cli, nsg_id, region=None):
 
 
 def _list_nsg_rules(cli, nsg_id, region=None):
-    """取 NSG 的全部规则（CLI rules list）。"""
+    """取 NSG 的全部规则（CLI rules list --all 分页取全）。
+
+    不带 --all 时 OCI CLI 只回第一页：规则多时列表、查重、删除
+    复核都会漏看后面的规则（误判不存在 / 重复添加）。
+    """
     result = _unwrap(cli.run([
-        "network", "nsg", "rules", "list", "--nsg-id", nsg_id]))
+        "network", "nsg", "rules", "list", "--nsg-id", nsg_id,
+        "--all"]))
     return result or []
 
 
@@ -508,14 +526,23 @@ def list_firewall_for_instance(cli, instance_id, compartment_id=None,
     }
 
 
+def _ingress_only(rules):
+    """只留入方向规则（NSG 规则带 direction；缺省按 INGRESS）。"""
+    return [r for r in rules
+            if (r.get("direction") or "INGRESS") == "INGRESS"]
+
+
 def add_rule(cli, *, target_type, target_id, rule, region=None):
     """给安全列表或 NSG 加一条入方向规则（显式调用才改规则）。
 
     rule 是 validate_rule_input() 建好的 OCI 规则 dict。
-    安全列表：整列表 update 后重读复核（新规则确实在列表里才算
-    成功）；NSG：rules add 后重读复核。复核失败抛 OCIError。
-    返回 {"target_type", "target_id", "rule": 精简规则,
-          "shared_warning"}。
+    先查重：已有内容完全相同的入方向规则时不写 OCI，直接返回
+    already_exists=True（rule 为已有的那条）；没有才添加。
+    安全列表：整列表 update 后重读复核；NSG：rules add 后重读
+    复核。复核按条数：总数与同内容条数都须恰好 +1，否则抛
+    OCIError（只看“在不在”会漏掉重复添加 / 未生效）。
+    返回 {"target_type", "target_id", "already_exists",
+          "rule": 精简规则, "shared_warning"}。
     """
     if target_type not in TARGET_TYPES:
         raise ValueError(
@@ -526,6 +553,13 @@ def add_rule(cli, *, target_type, target_id, rule, region=None):
     if target_type == TARGET_SECURITY_LIST:
         sl = _get_security_list(cli, target_id, region=region)
         rules = list(sl.get("ingress-security-rules") or [])
+        existing = next((r for r in rules if rules_equal(r, rule)),
+                        None)
+        if existing is not None:
+            return {"target_type": target_type, "target_id": target_id,
+                    "already_exists": True,
+                    "rule": normalize_rule(existing),
+                    "shared_warning": SHARED_GROUP_WARNING}
         desired = rules + [dict(rule)]
         cli.run([
             "network", "security-list", "update",
@@ -534,38 +568,57 @@ def add_rule(cli, *, target_type, target_id, rule, region=None):
             "--force"])
         verify = _get_security_list(cli, target_id, region=region)
         verify_rules = verify.get("ingress-security-rules") or []
-        if not any(rules_equal(r, rule) for r in verify_rules):
-            raise OCIError("安全列表更新后复核失败：新规则未生效")
-        added = next(r for r in verify_rules if rules_equal(r, rule))
+        matching = [r for r in verify_rules if rules_equal(r, rule)]
+        if len(verify_rules) != len(rules) + 1 or len(matching) != 1:
+            raise OCIError(
+                "安全列表更新后复核失败：规则条数不对"
+                f"（更新前 {len(rules)} 条、更新后 "
+                f"{len(verify_rules)} 条，同内容 {len(matching)} 条，"
+                "应各 +1 / 为 1 条）")
         return {"target_type": target_type, "target_id": target_id,
-                "rule": normalize_rule(added),
+                "already_exists": False,
+                "rule": normalize_rule(matching[0]),
                 "shared_warning": SHARED_GROUP_WARNING}
-    # NSG：rules add（direction 必须写 INGRESS）。
+    # NSG：先查重（入方向），没有才 rules add（direction 写 INGRESS）。
+    before = _list_nsg_rules(cli, target_id, region=region)
+    existing = next((r for r in _ingress_only(before)
+                     if rules_equal(r, rule)), None)
+    if existing is not None:
+        return {"target_type": target_type, "target_id": target_id,
+                "already_exists": True,
+                "rule": normalize_rule(existing),
+                "shared_warning": SHARED_GROUP_WARNING}
     cli.run([
         "network", "nsg", "rules", "add",
         "--nsg-id", target_id,
         "--security-rules",
         json.dumps([dict(rule, direction="INGRESS")])])
     verify_rules = _list_nsg_rules(cli, target_id, region=region)
-    ingress = [r for r in verify_rules
-               if (r.get("direction") or "INGRESS") == "INGRESS"]
-    if not any(rules_equal(r, rule) for r in ingress):
-        raise OCIError("NSG 更新后复核失败：新规则未生效")
-    added = next(r for r in ingress if rules_equal(r, rule))
+    matching = [r for r in _ingress_only(verify_rules)
+                if rules_equal(r, rule)]
+    if len(verify_rules) != len(before) + 1 or len(matching) != 1:
+        raise OCIError(
+            "NSG 更新后复核失败：规则条数不对"
+            f"（更新前 {len(before)} 条、更新后 {len(verify_rules)} "
+            f"条，同内容 {len(matching)} 条，应各 +1 / 为 1 条）")
     return {"target_type": target_type, "target_id": target_id,
-            "rule": normalize_rule(added),
+            "already_exists": False,
+            "rule": normalize_rule(matching[0]),
             "shared_warning": SHARED_GROUP_WARNING}
 
 
 def delete_rule(cli, *, target_type, target_id, rule=None, rule_id=None,
                 region=None):
-    """删一条入方向规则（显式调用才改规则）。
+    """删一条入方向规则（显式调用才改规则，只删一条）。
 
     安全列表：rule（validate_rule_input 建好的规则 dict）必填；
-    按内容精确匹配后滤掉再整列表 update，匹配不到抛 ValueError，
-    更新后复核（该规则确实消失才算成功）。
-    NSG：rule_id 必填；rules remove 后复核（该 id 确实消失）。
-    返回 {"target_type", "target_id", "removed": 删掉的条数,
+    只删第一条内容精确匹配的（有重复规则时其余重复条保留），
+    再整列表 update；匹配不到抛 ValueError 且不写 OCI。
+    NSG：rule_id 必填；先确认该 id 存在（不存在抛 ValueError
+    且不写 OCI），再 rules remove。
+    更新后按条数复核：总数须恰好 -1（安全列表另查同内容条数
+    恰好 -1；NSG 另查该 id 已消失），不对抛 OCIError。
+    返回 {"target_type", "target_id", "removed": 1,
           "shared_warning"}。
     """
     if target_type not in TARGET_TYPES:
@@ -579,12 +632,16 @@ def delete_rule(cli, *, target_type, target_id, rule=None, rule_id=None,
             raise ValueError("删除安全列表规则时必须提供完整规则内容")
         sl = _get_security_list(cli, target_id, region=region)
         rules = list(sl.get("ingress-security-rules") or [])
-        kept = [r for r in rules if not rules_equal(r, rule)]
-        removed = len(rules) - len(kept)
-        if removed == 0:
+        match_index = next(
+            (i for i, r in enumerate(rules) if rules_equal(r, rule)),
+            None)
+        if match_index is None:
             raise ValueError(
                 "未找到与所给规则完全匹配的入方向规则（规则可能已被"
                 "别人删掉或改过），未做任何改动")
+        matching_before = sum(1 for r in rules
+                              if rules_equal(r, rule))
+        kept = rules[:match_index] + rules[match_index + 1:]
         cli.run([
             "network", "security-list", "update",
             "--security-list-id", target_id,
@@ -592,21 +649,37 @@ def delete_rule(cli, *, target_type, target_id, rule=None, rule_id=None,
             "--force"])
         verify = _get_security_list(cli, target_id, region=region)
         verify_rules = verify.get("ingress-security-rules") or []
-        if any(rules_equal(r, rule) for r in verify_rules):
-            raise OCIError("安全列表更新后复核失败：规则仍在，未删掉")
+        matching_after = sum(1 for r in verify_rules
+                             if rules_equal(r, rule))
+        if (len(verify_rules) != len(rules) - 1
+                or matching_after != matching_before - 1):
+            raise OCIError(
+                "安全列表更新后复核失败：规则条数不对"
+                f"（更新前 {len(rules)} 条、更新后 "
+                f"{len(verify_rules)} 条，同内容 "
+                f"{matching_before} -> {matching_after} 条，"
+                "应各 -1）")
         return {"target_type": target_type, "target_id": target_id,
-                "removed": removed,
+                "removed": 1,
                 "shared_warning": SHARED_GROUP_WARNING}
-    # NSG：按规则 id 删。
+    # NSG：按规则 id 删一条，先确认存在再删。
     if not rule_id:
         raise ValueError("删除 NSG 规则时必须提供 rule_id")
+    before = _list_nsg_rules(cli, target_id, region=region)
+    if not any(r.get("id") == rule_id for r in before):
+        raise ValueError(
+            "未找到该 NSG 规则（规则可能已被别人删掉），未做任何改动")
     cli.run([
         "network", "nsg", "rules", "remove",
         "--nsg-id", target_id,
         "--security-rule-ids", json.dumps([rule_id])])
     verify_rules = _list_nsg_rules(cli, target_id, region=region)
-    if any(r.get("id") == rule_id for r in verify_rules):
-        raise OCIError("NSG 更新后复核失败：规则仍在，未删掉")
+    if (any(r.get("id") == rule_id for r in verify_rules)
+            or len(verify_rules) != len(before) - 1):
+        raise OCIError(
+            "NSG 更新后复核失败：规则条数不对"
+            f"（更新前 {len(before)} 条、更新后 {len(verify_rules)} "
+            "条，应 -1 且该 id 消失）")
     return {"target_type": target_type, "target_id": target_id,
             "removed": 1,
             "shared_warning": SHARED_GROUP_WARNING}
@@ -700,7 +773,7 @@ def allow_port(cli, *, instance_id, port, source, target_type=None,
     added = add_rule(cli, target_type=preview["target_type"],
                      target_id=preview["target_id"], rule=rule,
                      region=region)
-    return {"already_allowed": False,
+    return {"already_allowed": bool(added.get("already_exists")),
             "target_type": preview["target_type"],
             "target_id": preview["target_id"], "rule": added["rule"],
             "shared_warning": SHARED_GROUP_WARNING}

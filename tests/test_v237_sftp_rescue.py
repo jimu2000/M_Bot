@@ -471,6 +471,38 @@ class FirewallOciTest(unittest.TestCase):
         self.assertTrue(result["allowed"])
         self.assertIsNone(result["warning"])
 
+    def test_nsg_rules_list_uses_all_pagination(self):
+        """NSG 规则列表须带 --all 分页取全，漏页会误判端口未放行。"""
+        cli = MagicMock()
+        cli.sdk_list_vnics.return_value = [{
+            "id": "ocid1.vnic.oc1..xxxxxxxx",
+            "is-primary": True,
+            "subnet-id": FAKE_SUBNET,
+            "nsg-ids": [FAKE_NSG],
+        }]
+        cli.sdk_get_subnet.return_value = {
+            "security-list-ids": [FAKE_SL]}
+        rules = [{"protocol": "6", "source": "0.0.0.0/0",
+                  "tcp-options": {"destination-port-range":
+                                  {"min": FIREWALL_PORT,
+                                   "max": FIREWALL_PORT}}}]
+        def run(args):
+            if args[:3] == ["network", "security-list", "get"]:
+                return _sl_get_response(rules)
+            if args[:4] == ["network", "nsg", "rules", "list"]:
+                return {"data": [dict(rules[0], direction="INGRESS")]}
+            raise AssertionError(f"unexpected cli.run: {args}")
+        cli.run.side_effect = run
+        result = check_firewall_oci(cli, FAKE_COMPARTMENT,
+                                    instance_id=FAKE_INSTANCE)
+        self.assertEqual(result["status"], "allowed")
+        list_calls = [c.args[0] for c in cli.run.call_args_list
+                      if c.args[0][:4] == ["network", "nsg",
+                                           "rules", "list"]]
+        self.assertTrue(list_calls)
+        for call in list_calls:
+            self.assertIn("--all", call)
+
     def test_skipped_without_instance_or_subnet(self):
         """不给实例也不给子网 → skipped，明确说明未检查。"""
         cli = MagicMock()

@@ -7,6 +7,18 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [2.43.29] - 2026-12-13
+
+本版是修订版（修订号 +1）：存量代码审计第四模块（防火墙）修复，经 PR 过 CodeRabbit 审查。注：z 待应用 patch 继续顺延到五模块审计之后（暂记 v2.43.31，邮件模块将用 v2.43.30）。
+
+- **OCI CLI 参数白名单补齐**：白名单此前缺 `--security-rule-ids` 与 `--egress-security-rules`，NSG 删规则与 IPv6 egress 更新在生产必被校验拒绝；现已补齐，并加 AST 扫描回归测试，生产代码里 `cli.run/run_raw/run_text` 的字面量 flag 必须全在白名单内。
+- **NSG 规则列表分页取全**：`oci/firewall.py`、`oci/ssh_firewall.py`、`oci/sftp_rescue.py` 的 NSG rules list 此前不带 `--all`，只回第一页，规则多时列表/查重/删除复核/端口判定会漏看；现全部带 `--all`。
+- **添加规则先查重**：安全列表与 NSG 已有内容完全相同的入方向规则时不写 OCI，返回 `already_exists=True`（一键放行据此报 already_allowed，TFTP 关闭时不删开启前已有的规则）；复核改按条数，总数与同内容条数都须恰好 +1。
+- **删除只删一条并按条数复核**：安全列表只删第一条内容精确匹配的规则（重复规则其余保留）；NSG 删不存在的 rule_id 零写入抛错；更新后总数须恰好 -1，否则报错。
+- **ICMP 按来源地址族选协议**：IPv4 来源用协议 "1"、IPv6 来源用 "58"（ICMPv6，OCI 不接受 IPv6 来源配协议 "1"）；展示层 58 仍为 icmp、摘要写 ICMPv6，删除匹配按 58 精确匹配。
+- **升版到 v2.43.29**：VERSION、README.md 与 md/en/README.md 顶部、MBOT_PINNED_TAG 三处同步；MBOT_PINNED_COMMIT 已填 v2.43.28 的真实 commit 94325f0d。
+- **测试**：test_v24313_firewall 新增审计回归（白名单 AST 扫描、NSG 分页、查重不写、只删一条、删不存在 id 零写入、条数复核、ICMPv6），ssh_firewall / sftp_rescue 各加 NSG 分页断言，更新版本断言。
+
 ## [2.43.28] - 2026-12-12
 
 本版是修订版（修订号 +1）：存量代码审计第三模块（SSH / 串行救砖）修复，经 PR 过 CodeRabbit 审查。注：z 原定 patch 顺延为 v2.43.29。

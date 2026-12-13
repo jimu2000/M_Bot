@@ -117,6 +117,20 @@ class _FakeCli:
 
 
 class SyncSshPortFirewallTest(unittest.TestCase):
+    def test_nsg_rules_list_uses_all_pagination(self):
+        """NSG 规则列表须带 --all 分页取全，漏页会误判端口未放行。"""
+        cli = _FakeCli(
+            sl_rules={FAKE_SL: [_tcp_rule(NEW_PORT)]},
+            nsg_rules={FAKE_NSG: [_tcp_rule(NEW_PORT, rule_id="r1",
+                                            direction="INGRESS")]})
+        sync_ssh_port_firewall(
+            cli, subnet_id=FAKE_SUBNET, new_port=NEW_PORT,
+            old_port=OLD_PORT, compartment_id=FAKE_COMPARTMENT)
+        list_calls = cli.calls_of(["network", "nsg", "rules", "list"])
+        self.assertTrue(list_calls)
+        for call in list_calls:
+            self.assertIn("--all", call)
+
     """sync_ssh_port_firewall：全放通跳过、补新端口、清旧端口、权限降级。"""
 
     def test_sl_all_open_protocol_all_skips_update(self):

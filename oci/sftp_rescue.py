@@ -809,7 +809,7 @@ def check_firewall_oci(cli, compartment_id, instance_id=None,
         for nsg_id in nsg_ids:
             rules = _unwrap(cli.run([
                 "network", "nsg", "rules", "list",
-                "--nsg-id", nsg_id])) or []
+                "--nsg-id", nsg_id, "--all"])) or []
             allowed = any(
                 (r.get("direction") or "INGRESS") == "INGRESS"
                 and _rule_allows_port(r, port) for r in rules)
