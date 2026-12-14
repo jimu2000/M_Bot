@@ -23,8 +23,8 @@
     查 CPU 型号；型号不在列表里就终止实例（--preserve-boot-volume
     false 永久删引导卷）+ 通知 + 继续抢；查不到型号（hook 返回
     None 或抛异常）时暂留实例不释放，通知里写明请人工核对。
-  - run() 默认有总时长上限（RUN_MAX_TOTAL_SECONDS，12 小时）与最多
-    尝试次数上限（RUN_MAX_ATTEMPTS，1440 次），到限即停并记 timeout
+  - run() 默认总时长与尝试次数均无限（有人半年都开不出来，不能
+    设 12 小时上限）；显式传正数才设上限，到限即停并记 timeout
     事件；两者都可在 run() 调用时覆盖，传 float("inf") 关闭某项上限。
   - 实例已建但后续步骤（保留 IP 绑定、取公网 IP、CPU 不符释放）失败
     时，先尝试终止该实例（终止失败发 orphan_cleanup_failed 事件告警），
@@ -137,10 +137,13 @@ SHAPE_COMPUTE_QUOTA_LIMITS = {
 QUOTA_TRANSIENT_MAX = 3
 # New reserved IP created at boot time gets this suffix on the instance display name (e.g. ARM_2026-12-08-ip), so the IP is traceable to its instance in the OCI console. 开机时新建保留 IP 的显示名后缀（实例名 + 该后缀，如 ARM_2026-12-08-ip），控制台里能一眼看出这个 IP 属于哪台实例。
 RESERVED_IP_DISPLAY_NAME_SUFFIX = "-ip"
-# Default total time cap (seconds) for one run() call: 12 hours. A grab loop with no cap can run for days behind 429 backoff (up to 600s each); the cap stops it with a clear "timeout" event. Pass max_total_seconds=float("inf") to run() to disable it. 单次 run() 的默认总时长上限（秒）：12 小时。没有上限的抢机循环会在 429 退避（单次最长 600 秒）下跑数天；到限即停并记 timeout 事件。run() 传 max_total_seconds=float("inf") 可关闭。
-RUN_MAX_TOTAL_SECONDS = 12 * 3600
-# Default max attempts for one run() call: 1440 (about 12 hours at the ~30s minimum round time). Second guard next to the time cap. 单次 run() 的默认最多尝试次数：1440（按每轮最短约 30 秒算，约 12 小时），总时长上限之外的第二道防线。
-RUN_MAX_ATTEMPTS = 1440
+# Default caps for one run() call: unlimited (0). Capacity can take
+# months to appear, so no 12-hour stop by default; pass a positive
+# max_total_seconds / max_attempts to run() to opt into a cap.
+# 单次 run() 默认上限：无限（0）。容量可能半年才有，默认不设
+# 12 小时停止；显式传正数才启用上限。
+RUN_MAX_TOTAL_SECONDS = 0
+RUN_MAX_ATTEMPTS = 0
 # =====================================================
 
 
@@ -602,11 +605,11 @@ class Grabber:
     def run(self, max_attempts=None, max_total_seconds=None):
         """抢机主循环，直到抢到符合要求的实例，返回 GrabResult（含统计）。
 
-        max_attempts: 最多尝试次数（None 表示用默认上限
-            RUN_MAX_ATTEMPTS；float("inf") 表示不设次数上限）。
-        max_total_seconds: 总时长上限（秒，None 表示用默认上限
-            RUN_MAX_TOTAL_SECONDS，即 12 小时；float("inf") 表示不设
-            时长上限）。到限即停并记 timeout 事件、抛 RuntimeError。
+        max_attempts: 最多尝试次数（None/0/float("inf") 表示无限，
+            默认无限；正数才设上限）。
+        max_total_seconds: 总时长上限（秒，None/0/float("inf") 表示
+            无限，默认无限；正数才设上限）。到限即停并记 timeout
+            事件、抛 RuntimeError。
         达到 max_attempts 仍没抢到时抛 RuntimeError。
         实例已建但后续步骤（保留 IP 绑定、取公网 IP、CPU 不符释放）
         失败时，run() 先尝试终止该实例（终止失败发
@@ -623,6 +626,12 @@ class Grabber:
             max_attempts = RUN_MAX_ATTEMPTS
         if max_total_seconds is None:
             max_total_seconds = RUN_MAX_TOTAL_SECONDS
+        # 0 / inf / 负数 = 无限，归一化为 None 供循环判断。
+        if not max_attempts or max_attempts == float("inf") or max_attempts < 0:
+            max_attempts = None
+        if (not max_total_seconds or max_total_seconds == float("inf")
+                or max_total_seconds < 0):
+            max_total_seconds = None
         try:
             return self._run_loop(max_attempts, max_total_seconds)
         finally:

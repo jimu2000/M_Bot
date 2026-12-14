@@ -7,6 +7,12 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.0] - 2026-12-14
+
+Version format change: from this release, versions keep one decimal place (v3.0 succeeds v2.43.34 and compares greater, so auto-update ordering is preserved; next are v3.1, v3.2).
+
+- **Grabbing is unlimited by default**: removed the 12-hour total cap and 1440-attempt cap; explicit positive caps still work, 0/None means unlimited.
+
 ## [2.43.34] - 2026-12-14
 
 Patch release (patch +1): fix three low-severity findings from the 2026-12-14 security test (captcha stays off by owner decision). Note: z's patch moves to v2.43.35.
