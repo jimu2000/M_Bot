@@ -563,19 +563,33 @@ class TestTotalTimeoutAndOrphan(unittest.TestCase):
                 if "launch" in c.args[0]]
 
     def test_default_caps(self):
-        # 默认值：总时长 12 小时，最多 1440 次（约 12 小时）。
-        self.assertEqual(RUN_MAX_TOTAL_SECONDS, 12 * 3600)
-        self.assertEqual(RUN_MAX_ATTEMPTS, 1440)
+        # 默认无限：总时长与次数均不设上限（0），有人半年都开不出来。
+        self.assertEqual(RUN_MAX_TOTAL_SECONDS, 0)
+        self.assertEqual(RUN_MAX_ATTEMPTS, 0)
+
+    @patch("oci.grabber.time.sleep")
+    def test_zero_caps_mean_unlimited(self, mock_sleep):
+        # 显式传 0 = 无限，不再第一次检查就 timeout。
+        cli = _mock_launch_cli(
+            launch_results=[OutOfCapacityError("no capacity")] * 3
+            + [FAKE_INSTANCE_A])
+        grabber = _make_grabber(cli=cli)
+        result = grabber.run(max_attempts=0, max_total_seconds=0)
+        self.assertEqual(result.attempts, 4)
 
     @patch("oci.grabber.time.sleep")
     def test_total_timeout_stops_before_first_attempt(self, mock_sleep):
-        # max_total_seconds=0：第一次循环检查即到限，launch 一次都没调。
+        # 正数上限已过期（负时钟推进模拟）：到限即停，launch 不调。
+        # 注：0 现表示无限，见 test_zero_caps_mean_unlimited。
         cli = _mock_launch_cli(launch_results=[FAKE_INSTANCE_A])
         events = []
         grabber = _make_grabber(
             cli=cli, on_event=lambda e, m: events.append(e))
-        with self.assertRaises(RuntimeError) as ctx:
-            grabber.run(max_total_seconds=0)
+        ticks = iter([1000.0, 2000.0])
+        with patch("oci.grabber.time.monotonic",
+                   side_effect=lambda: next(ticks, 2000.0)), \
+                self.assertRaises(RuntimeError) as ctx:
+            grabber.run(max_total_seconds=60)
         self.assertIn("总时长", str(ctx.exception))
         self.assertIn("timeout", events)
         self.assertEqual(self._launch_calls(cli), [])
