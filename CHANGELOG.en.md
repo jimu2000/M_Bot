@@ -7,40 +7,81 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
-## [2.43.30] - 2026-12-13
+## [2.43.34] - 2026-12-14
 
-Patch release (patch +1): fifth module of the existing-code audit (email domains and inbox), through the PR review flow. Note: z's pending patch moves on, tentatively v2.43.31.
+Patch release (patch +1): fix three low-severity findings from the 2026-12-14 security test (captcha stays off by owner decision). Note: z's patch moves to v2.43.35.
 
-- **SMTP STARTTLS verifies certificates**: `oci/email.py` called `starttls()` without a context, so smtplib did not verify the certificate and a man-in-the-middle could impersonate the SMTP endpoint and capture login credentials; it now passes `ssl.create_default_context()`, with an assertion test (context present, check_hostname on).
-- **Worker requests refuse redirects and cap responses**: `tgbot/inbox.py` followed redirects, carrying the custom auth headers (the admin password) to whatever host the redirect pointed at; all redirects are now refused with a clear error, response bodies are capped at 10 MiB (error bodies read 64 KiB), and Worker URLs with embedded credentials / query / fragment are rejected. Plain-http non-local Worker URLs still work (existing self-hosted setups), but log a once-per-host warning to move to https.
-- **Poll watermark advances per mail after successful push**: the watermark used to advance before pushing, so a failed push, a missing chat_id, or a burst over 20 mails lost notifications forever; `poll_new_mails` now only fetches (except first-run baseline), pages through bursts where a full page is newer than the watermark (up to 50 pages), returns at most the oldest 50 per round, and the caller advances via `advance_last_mail_id` only after at least one channel (TG / Bark) succeeds per mail, stopping at the first dual-channel failure for the next round (at-least-once delivery; a crash may re-push one mail). A single round over 1000 new mails neither advances nor pushes and logs a warning, rather than skipping unseen mail. Changing the Worker URL resets the watermark to 0, and a mid-poll URL change never advances old mail into the new id space.
-- **Groups can no longer hijack notifications or view mail**: opening menu 53 in a group used to record the group chat_id as the notification target, sending codes and QR images into the group; only allowlisted private chats record the notification chat_id now, and menu 53 / stale-button callbacks in groups only prompt to use a private chat, showing no mail / codes / QR images, creating or deleting no addresses, and toggling no notification switch. A leftover group chat_id in config receives no TG text or QR photo, Bark only.
-- **Version bump to v2.43.30**: VERSION, README.md and md/en/README.md headers, and the three MBOT_PINNED_TAG copies move together; MBOT_PINNED_COMMIT holds the v2.43.29 commit bbda82f5.
-- **Tests**: test_inbox gains redirect refusal / oversized response / embedded-credential URL rejection / plain-http warning / URL-change watermark reset / burst catch-up and per-round cap, test_tgbot_inbox gains group chat_id receiving no TG or QR photo / dual-channel failure keeping the watermark / group menu and callbacks prompting for private chat only, test_v24313_email asserts STARTTLS certificate verification, version assertions updated.
+- **No version leak**: static-asset cache key is now a content hash (`asset_version`) instead of `?v=<version>`; unauthenticated pages no longer expose the release number.
+- **X-Frame-Options double header**: the app layer alone sets DENY; install.sh update strips duplicate X-Frame-Options/X-Content-Type-Options/Referrer-Policy from legacy nginx vhosts and reloads.
+- **CSP tightening**: xterm.js/xterm-addon-fit/xterm.css are self-hosted under web/static vendor dirs and cdn.jsdelivr.net is dropped from CSP; inline `<style>` blocks moved to pages-extra.css so style-src is 'self' only, while style attributes keep style-src-attr 'unsafe-inline' (300+ places, pending frontend refactor). Analytics (Clarity/Matomo) remain config-gated.
+- **Version bump to v2.43.34**: VERSION, both READMEs, and MBOT_PINNED_TAG move together.
 
-## [2.43.29] - 2026-12-13
+## [2.43.33] - 2026-12-12
 
-Patch release (patch +1): fourth module of the existing-code audit (firewall), reviewed via PR by CodeRabbit. Note: z's pending patch moves to after the five-module audit (tentatively v2.43.31; the email module will use v2.43.30).
+Patch release (patch +1): fix the traffic watchdog Bark encrypted-push encoding conflict. Note: z's patch moves to v2.43.34.
 
-- **OCI CLI argument allowlist completed**: the allowlist was missing `--security-rule-ids` and `--egress-security-rules`, so NSG rule removal and IPv6 egress updates always failed validation in production; both are now allowed, with an AST-scan regression test requiring every literal flag passed to `cli.run/run_raw/run_text` in production code to be on the allowlist.
-- **NSG rule lists fetch all pages**: NSG rules list calls in `oci/firewall.py`, `oci/ssh_firewall.py`, and `oci/sftp_rescue.py` lacked `--all` and returned only the first page, so listing, duplicate checks, delete verification, and port checks could miss rules; all now pass `--all`.
-- **Add checks for duplicates first**: when an identical ingress rule already exists on the security list or NSG, nothing is written to OCI and `already_exists=True` is returned (one-click allow reports already_allowed from this, and TFTP shutdown no longer deletes rules that predated it); verification now counts rules, requiring total and identical-rule counts to each grow by exactly 1.
-- **Delete removes exactly one rule, verified by count**: security-list deletion removes only the first exact content match (other duplicates stay); deleting a nonexistent NSG rule_id raises with zero writes; totals must drop by exactly 1 afterwards or an error is raised.
-- **ICMP protocol follows the source address family**: IPv4 sources use protocol "1", IPv6 sources use "58" (ICMPv6; OCI rejects IPv6 sources with protocol "1"); display still shows icmp with an ICMPv6 summary, and deletion matches protocol 58 exactly.
-- **Version bump to v2.43.29**: VERSION, README.md and md/en/README.md headers, and the three MBOT_PINNED_TAG copies move together; MBOT_PINNED_COMMIT holds the v2.43.28 commit 94325f0d.
-- **Tests**: new audit regressions in test_v24313_firewall (allowlist AST scan, NSG pagination, duplicate add without write, delete-one, missing-id zero-write, count verification, ICMPv6), NSG pagination assertions in ssh_firewall / sftp_rescue tests, updated version assertions.
+- **Bark encoding fix**: the curl call in `send_bark_notification` passed both `text=True` and `input=payload.encode()`, so subprocess raised AttributeError calling `.encode()` on bytes and trip/limit/status alerts never actually sent; now passes `input=payload` as a string.
+- **Tests**: Bark regression asserts the curl input is a str with text=True.
+- **Version bump to v2.43.33**: VERSION, both READMEs, and MBOT_PINNED_TAG move together.
+
+## [2.43.32] - 2026-12-12
+
+Patch release (patch +1): fix watchdog presets reverting to defaults after save/refresh. Note: z's patch moves to v2.43.33.
+
+- **Preset persistence**: config normalization previously stripped the `presets` field, so edited presets reverted in the save response and on refresh; presets now round-trip per tenant.
+- **Preset interaction**: removed the per-row Apply button; clicking a row or editing its threshold/mode fills the current settings.
+- **Version bump to v2.43.32**: VERSION, both READMEs, and MBOT_PINNED_TAG move together; the static asset cache key follows the version.
+- **Tests**: preset save/load round-trip and no-Apply-button assertions.
+
+## [2.43.31] - 2026-12-12
+
+Patch release (patch +1): traffic watchdog is fully user-configurable. Note: z's patch moves to v2.43.32.
+
+- **Free-form settings**: any threshold (decimals allowed; bot accepts 350 / 350GB / 1.5TB), any of the three modes, per-instance scope ticking (none ticked = all instances); preset levels only quick-fill and never lock.
+- **Panel**: threshold input uses step=any with a free-form hint; the per-instance status table gains an in-scope checkbox column synced with the OCID textarea (all ticked = all instances); saving echoes the stored state/threshold/mode/scope and refreshes the table.
+- **Bot menu 37**: new custom-threshold text input and per-instance scope keyboard; actions are explicit three buttons (notify / block / limit), legacy cycle callback still accepted.
+- **Tenant switching**: the watchdog page gains a tenant dropdown (three accounts); per-tenant instance status and settings are shown and saved independently (config stored per profile, legacy top-level format stays the default tenant); bot menu 37 reads/writes the current tenant and trigger checks run per tenant.
+- **One-click apply**: panel and bot can apply threshold/mode/notify to all tenants and all instances in one tap (pushed to each host's script with self-heal baseline rebuilt; host script gains a notify-only mode), reporting per-instance success/failure without one failure stopping the rest.
+- **Version bump to v2.43.31**: VERSION, both READMEs, and the three MBOT_PINNED_TAG copies move together.
+- **Tests**: custom-threshold parsing/echo, bot custom/scope buttons, panel not-locked assertions; 180 monitor tests pass.
+
+## [2.43.30] - 2026-12-12
+
+Patch release (patch +1): traffic watchdog preset levels and hints. Note: z's patch moves to v2.43.31.
+
+- **Preset levels**: panel and bot menu 37 share four presets: 200GB daily alert (recommended, notify only), 1TB light use (notify only), 5TB halfway warning (rate-limit recommended), 9TB cap protection (block recommended). Tapping a preset in the panel fills threshold and recommended mode and highlights the active level; bot buttons show level names and the menu text explains each level.
+- **Allowance and effect hints**: states the Oracle Always Free 10TB/month outbound allowance and the roughly 1TB headroom at the 9TB cap; each over-threshold mode explains its effect (notify only has no service impact, block cuts outbound keeping SSH, rate-limit about 200KB/s slows service), shown dynamically in the panel in both languages.
+- **Per-instance status**: settings page adds a per-instance watchdog table (status/mode/instance threshold/used this month) via the same `/api/instances/{id}/watchdog` probe as instance details; probe now reads MONTHLY_LIMIT_GB and vnstat monthly outbound usage. Header summarizes global switch and enabled instance count separately as-is.
+- **Version bump to v2.43.30**: VERSION, both READMEs, and the three MBOT_PINNED_TAG copies move together.
+- **Tests**: new shared preset-level and panel/bot hint assertions; preset and menu-button assertions updated.
+
+## [2.43.29] - 2026-12-12
+
+Patch release (patch +1): cost-guard page layout cleanup plus read-only protected-list display. Note: z's patch originally planned as v2.43.29 moves to v2.43.30.
+
+- **Cost guard grouped cards**: controls previously sat in one auto-fit grid with truncated labels and misaligned threshold rows. They are now five grouped cards (switch & interval, trigger action, remediation depth, monthly thresholds, protected list) in a responsive three-column grid (two columns at 980px, one at 720px), labels full-width above controls, long text wraps instead of truncating, selects and inputs full-width aligned.
+- **Read-only protected display**: main hosts protected by the server environment variable previously showed only a count; they now appear as read-only name/IP chips inside the protected-list group (names matched from the credential store without decrypting passwords), clearly separated from the editable list. The API gains an `env_protected` field; `env_protected_count` is kept for compatibility.
+- **Version bump to v2.43.29**: VERSION, both READMEs, and the three MBOT_PINNED_TAG copies move together.
+- **Tests**: new test_cost_guard_layout (grouped cards, responsive breakpoints, unique control ids, group i18n, env-protected display shape and frontend chips).
+
+## [2.43.29] - 2026-12-12
+
+Patch release (patch +1): the Cloud Monitor Rules page becomes the Traffic Watchdog settings page; the conflicting auto-stop entry is removed. Note: z's patch moves to v2.43.30.
+
+- **Traffic Watchdog settings page**: panel entry and page renamed from Cloud Monitor Rules to Traffic Watchdog, with threshold, over-threshold mode (notify only / block network keeping SSH / rate-limit 200K), trigger-notification toggle, and instance scope (blank = all instances); shares config with bot menu 37, which is renamed likewise and gains the notification toggle and scope display.
+- **Auto-stop conflict removed**: auto-stop and the traffic watchdog both checked monthly traffic and could act on the same instance (blocked and stopped). Auto-stop rules are retired: page entry removed, creation rejected, stored rules neither shown nor evaluated; overage is handled only by the watchdog, never stopping or deleting instances. Stop notifications remain.
+- **Scope and notification enforced**: traffic accounting and block/limit apply only to in-scope instances; with notifications off, block/limit still run silently.
+- **Version bump to v2.43.29**: VERSION, both READMEs, and the three MBOT_PINNED_TAG copies move together.
+- **Tests**: new test_traffic_watchdog_settings; monitoring assertions updated.
 
 ## [2.43.28] - 2026-12-12
 
-Patch release (patch +1): third module of the existing-code audit (SSH / serial-console rescue), reviewed via PR by CodeRabbit. Note: z's patch moves to v2.43.29.
+Patch release (patch +1): bound domains auto-sync after IP change, plus card OS-version consistency. Note: z's patch originally planned as v2.43.28 moves to v2.43.29.
 
-- **Web workers fixed at 1**: the panel holds much in-process state (SSH/SFTP sessions, rescue rounds, the TFTP node, the task table); scaling to 2/4 workers by RAM made that state inconsistent across processes (missing sessions, fake TFTP shutdowns). The worker count is now fixed at 1.
-- **TFTP cross-process fake-shutdown fix**: when the state file is already disabled, tick/status stops this process's leftover TFTP server and clears its env without re-deleting firewall rules or rewriting state; a port held by another process keeps the enabled state instead of fake-closing; enabled with a missing/unparseable expires_at counts as expired, so UDP 69 is never exposed indefinitely. Pre-existing OCI/UFW rules (already_existed / ufw_applied=False) are not deleted on close.
-- **Host-key dead-end fix**: an expected-fingerprint mismatch now records a pending key (previously no pending was recorded, so confirming could never succeed); confirm passes through the write result (no fake success when an entry exists without force), restores pending on write errors, and clears a stale expected fingerprint after the new key is confirmed.
-- **Unified SSH port order**: recorded port -> default port (16789) -> 22 (ssh_ports_to_try) now applies to Web SSH one-click login, SFTP rescue, boot-shrink boot probing, and the instance SSH runner (the shrink helper passes instance_id to look up the recorded port); a recorded 22/default port dedupes and stays first, and a corrupt record falls back to the default order.
-- **SFTP rescue switches ports only on TCP failure**: authentication / host-key and other non-TCP failures fail immediately without trying another port, so the real problem is not masked; only TCP-layer failures (refused/timeout/unreachable) move to the next port.
-- **Version bump to v2.43.28**: VERSION, README.md and md/en/README.md headers, and the three MBOT_PINNED_TAG copies move together; MBOT_PINNED_COMMIT holds the v2.43.27 commit 39131d11.
-- **Tests**: new test_p1_ssh_rescue_audit (workers fixed at 1, TFTP cross-process shutdown/already_existed/no-expiry, host-key pending + confirm pass-through, port order, SFTP TCP-only port switching) and updated boot-shrink probing and version assertions.
+- **Bound domains auto-sync after IP change**: binding a domain only created an A record with no stored binding, so after an IP change the domain still pointed at the released old IP. Web IP change, bot IP change, and GFW auto IP change now scan every Cloudflare zone for A records pointing at the old IP and update them to the new IP, preserving proxied (orange cloud) and TTL; each record retries 3 times, and persistent failures are reported explicitly (web toast with retry prompt, bot result message with retry button, GFW notice) with an idempotent retry endpoint `POST /api/instances/{id}/sync-domain-dns`. No false alarm when Cloudflare is not configured. Overwriting an existing record while binding also preserves proxied/TTL (previously dropped the orange cloud).
+- **Card OS version consistency**: the frontend norm() dropped the backend osVersion, so cards always showed "not detected" while the detail modal showed the version; cards now display it, detail-detected CPU/OS are written back into the card list data, and the list background refresh fills both CPU and OS, all reading the same cache files as the bot detail.
+- **Version bump to v2.43.28**: VERSION, both READMEs, and the three MBOT_PINNED_TAG copies move together.
+- **Tests**: new test_dns_sync_after_change_ip (cross-zone sync preserving proxied/TTL, partial failure retry, no-record/unconfigured, overwrite preserving proxied, card OS consistency).
 
 ## [2.43.27] - 2026-12-12
 

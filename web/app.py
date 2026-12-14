@@ -47,18 +47,18 @@ def _security_headers(response):
     （2026-11-30 哨兵侦察跟进：原来 5 处内联 <script>——主题初始化、
     Clarity、Matomo 各一处，登录页另有 Clarity/Matomo 两处——已全部
     外联到 /static/js/theme-init.js、clarity-loader.js、matomo-loader.js，
-    服务端值改走 script 标签的 data-* 属性传入）；cdn.jsdelivr.net
-    只放行终端页的 xterm.js；Clarity（www.clarity.ms / *.clarity.ms）
+    服务端值改走 script 标签的 data-* 属性传入）；xterm.js 已自托管
+    （web/static/js/vendor/），CSP 不再放行任何第三方脚本源（统计除外）；Clarity（www.clarity.ms / *.clarity.ms）
     与 Matomo 只在配置了对应 ID/地址时才放行（见 config.CLARITY_ID /
-    MATOMO_URL）。style-src 仍保留 'unsafe-inline'：页面大量行内
-    style 属性（如登录页的卡片样式），收紧需前端重构，不在本批做。
+    MATOMO_URL）。style-src 只放 'self'（内联 <style> 块已外联到
+    pages-extra.css）；行内 style 属性仍多（300+ 处），故保留
+    style-src-attr 'unsafe-inline'，只放行属性不放行 <style> 元素。
     X-Frame-Options / X-Content-Type-Options / Referrer-Policy 由
     应用层独家负责：nginx 模板不再重复加这三项，否则同一响应会
     出现 DENY + SAMEORIGIN 冲突值与重复的 nosniff（2026-11-30
     哨兵侦察：同一响应里 X-Frame-Options 同时有 DENY 与 SAMEORIGIN）。
     """
     script_src = ["'self'",
-                  "https://cdn.jsdelivr.net",
                   "https://iooc.eu.org",
                   "https://www.clarity.ms", "https://*.clarity.ms"]
     connect_src = ["'self'", "https://iooc.eu.org"]
@@ -69,7 +69,8 @@ def _security_headers(response):
     csp = (
         "default-src 'self'; "
         f"script-src {' '.join(script_src)}; "
-        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "style-src 'self'; "
+        "style-src-attr 'unsafe-inline'; "
         "img-src 'self' data: https:; "
         f"connect-src {' '.join(connect_src)}; "
         "font-src 'self'; object-src 'none'; base-uri 'self'; "
@@ -201,36 +202,11 @@ async def _lifespan(app):
 
     # TFTP 救砖节点开关：web 重启时按状态文件恢复（未到期则恢复服务
     # 与 env，已到期保持关闭）。恢复失败只记日志，绝不拦面板启动。
-    def _restore_tftp():
-        try:
-            from oci.tftp_server import get_manager
-            manager = get_manager()
-            try:
-                try:
-                    from web.routes.tftp import _panel_cli
-                    get_manager(cli_factory=_panel_cli)
-                except ImportError:
-                    pass
-                manager.restore_on_startup()
-            finally:
-                manager._restore_pending = False
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("TFTP 节点启动恢复失败（保持关闭）：%s", exc)
     try:
-        from oci.tftp_server import get_manager as _gm
-        _gm()._restore_pending = True
-    except Exception:
-        pass
-    import threading as _threading
-    try:
-        _threading.Thread(target=_restore_tftp, daemon=True,
-                          name="tftp-restore").start()
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("TFTP 恢复线程启动失败，30 秒后重试：%s", exc)
-        try:
-            _t=_threading.Timer(30, _restore_tftp); _t.daemon=True; _t.start()
-        except Exception:
-            pass
+        from oci.tftp_server import get_manager
+        get_manager().restore_on_startup()
+    except Exception as exc:  # noqa: BLE001 - TFTP 恢复失败不拦启动
+        logger.warning("TFTP 节点启动恢复失败（保持关闭）：%s", exc)
 
     # Startup recovery: grab tasks from this source that are still running resume from their grab_spec; other unfinished tasks are marked interrupted (bot-side tasks are untouched). 启动恢复：本来源还在跑的抢机任务按 grab_spec 恢复重跑，其余未结束任务标为已中断（机器人端的任务不动）。
     # L4（v2.29.2）：启动时对当前生效的 OCI 代理（环境变量优先，

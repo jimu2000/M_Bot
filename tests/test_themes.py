@@ -129,7 +129,7 @@ class TestThemeSelector(unittest.TestCase):
         html = _read("templates/base.html")
         # head 里同步加载外联脚本（无 async/defer，与内联块同样阻塞解析）。
         self.assertIn(
-            '<script src="/static/js/theme-init.js?v={{ app_version }}"></script>',
+            '<script src="/static/js/theme-init.js?v={{ asset_version }}"></script>',
             html)
         js = _read("static/js/theme-init.js")
         self.assertIn('fixed = { starry: "dark", forest: "dark", ocean: "dark", obsidian: "dark", sunset: "light", sakura: "light", mint: "light", ice: "light", desert: "light" }', js)

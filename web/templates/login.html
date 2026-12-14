@@ -5,16 +5,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>登录 · M_Bot Oracle开源管理面板</title>
-<link rel="stylesheet" href="/static/css/themes.css?v={{ app_version }}">
-<link rel="stylesheet" href="/static/css/base.css?v={{ app_version }}">
-<link rel="icon" href="/static/favicon.png?v={{ app_version }}">
+<link rel="stylesheet" href="/static/css/themes.css?v={{ asset_version }}">
+<link rel="stylesheet" href="/static/css/base.css?v={{ asset_version }}">
+<link rel="icon" href="/static/favicon.png?v={{ asset_version }}">
 {% if clarity_id %}
 {# Microsoft Clarity stats: only loaded when MBOT_CLARITY_ID is configured (login-page stats). Microsoft Clarity 统计：仅配置了 MBOT_CLARITY_ID 时加载（登录页统计）。 #}
-<script src="/static/js/clarity-loader.js?v={{ app_version }}" data-clarity-id="{{ clarity_id }}"></script>
+<script src="/static/js/clarity-loader.js?v={{ asset_version }}" data-clarity-id="{{ clarity_id }}"></script>
 {% endif %}
 {% if matomo_url and matomo_site_id %}
 {# Matomo stats (self-hosted): only loaded when MBOT_MATOMO_URL and MBOT_MATOMO_SITE_ID are both configured. Matomo 统计（自建）：MBOT_MATOMO_URL 与 MBOT_MATOMO_SITE_ID 都配了才加载。 #}
-<script src="/static/js/matomo-loader.js?v={{ app_version }}" data-matomo-url="{{ matomo_url }}" data-matomo-site-id="{{ matomo_site_id }}"></script>
+<script src="/static/js/matomo-loader.js?v={{ asset_version }}" data-matomo-url="{{ matomo_url }}" data-matomo-site-id="{{ matomo_site_id }}"></script>
 {% endif %}
 {% if minilytics_site_id %}
 {# Minilytics stats (self-hosted on Cloudflare Workers): only loaded when MBOT_MINILYTICS_SITE_ID is configured. Minilytics 统计（自建 Cloudflare Workers）：MBOT_MINILYTICS_SITE_ID 配了才加载。 #}
@@ -91,8 +91,8 @@
 </div>
 
 <div id="toast-container" aria-live="polite"></div>
-<script src="/static/js/i18n.js?v={{ app_version }}"></script>
-<script src="/static/js/app.js?v={{ app_version }}"></script>
-<script src="/static/js/login.js?v={{ app_version }}"></script>
+<script src="/static/js/i18n.js?v={{ asset_version }}"></script>
+<script src="/static/js/app.js?v={{ asset_version }}"></script>
+<script src="/static/js/login.js?v={{ asset_version }}"></script>
 </body>
 </html>

@@ -10,6 +10,7 @@
 不报错（方便后端先行联调）。
 """
 
+import hashlib
 import os
 
 from fastapi import APIRouter, Request
@@ -40,6 +41,27 @@ def _read_app_version():
 
 # 当前版本号（顶栏显示，见 base.html 的 logo-version；VERSION 文件改了重启 web 即更新）。
 APP_VERSION = _read_app_version()
+
+
+def _asset_version():
+    """Static-asset cache key: content hash, never the app version
+    (unauthenticated pages must not leak the release number).
+    静态资源缓存键：内容哈希，绝不用版本号（未登录页不泄版本）。"""
+    h = hashlib.sha256()
+    static_dir = os.path.join(os.path.dirname(_TEMPLATES_DIR), "static")
+    for dirpath, _dirs, files in os.walk(static_dir):
+        for name in sorted(files):
+            path = os.path.join(dirpath, name)
+            h.update(os.path.relpath(path, static_dir).encode())
+            try:
+                with open(path, "rb") as fh:
+                    h.update(fh.read())
+            except OSError:
+                pass
+    return h.hexdigest()[:12]
+
+
+ASSET_VERSION = _asset_version()
 
 # A minimal placeholder page when a template is missing (no longer used once the frontend templates are in place). 模板缺失时的最小占位页面（前端模板到位后不再用到）。
 _PLACEHOLDER_HTML = """<!DOCTYPE html>
@@ -78,6 +100,7 @@ def _render(request, name, title, context=None):
         "username": _current_username(request),
         # 当前版本号（顶栏 logo 后显示，见 base.html 的 logo-version）。
         "app_version": APP_VERSION,
+        "asset_version": ASSET_VERSION,
         # Microsoft Clarity project ID (empty = do not load): every page
         # rendered here carries it, so the stats snippet in base.html
         # loads on inner pages too, not only on the login page.
@@ -267,7 +290,7 @@ def monitor_page(request: Request):
     """云监控规则页（v2.43.13：流量守护 / 停机保活 / 自动关机 /
     停机通知）。"""
     redirect = _require_login(request)
-    return redirect or _render(request, "monitor.html", "云监控规则")
+    return redirect or _render(request, "monitor.html", "流量看门狗")
 
 
 @router.get("/firewall")
