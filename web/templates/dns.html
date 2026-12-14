@@ -136,15 +136,8 @@
   </div>
 </div>
 
-<style>
-.form-row { margin: 12px 0; }
-.form-row label { display: block; margin-bottom: 4px; color: var(--text-muted); }
-.form-row input[type="text"], .form-row input[type="number"], .form-row select { width: 100%; }
-.proxied-on { color: var(--warning, #eab308); cursor: pointer; }
-.proxied-off { color: var(--text-muted); cursor: pointer; }
-</style>
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="/static/js/dns.js?v={{ app_version }}"></script>
+<script src="/static/js/dns.js?v={{ asset_version }}"></script>
 {% endblock %}

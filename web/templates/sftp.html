@@ -7,8 +7,8 @@
 {% block title %}文件管理 · M_Bot Oracle开源管理面板{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/terminal.css?v={{ app_version }}">
-<link rel="stylesheet" href="/static/css/sftp.css?v={{ app_version }}">
+<link rel="stylesheet" href="/static/css/terminal.css?v={{ asset_version }}">
+<link rel="stylesheet" href="/static/css/sftp.css?v={{ asset_version }}">
 {% endblock %}
 
 {% block content %}
@@ -149,5 +149,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="/static/js/sftp.js?v={{ app_version }}"></script>
+<script src="/static/js/sftp.js?v={{ asset_version }}"></script>
 {% endblock %}
