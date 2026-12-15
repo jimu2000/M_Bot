@@ -491,4 +491,6 @@ M_Bot/
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). You are welcome to clone, deploy, modify and redistribute this project; **the copyright notice must be retained** — redistributions must keep `Copyright (c) 2026 jimu2000` and the MIT permission notice in all copies or substantial portions, and must not remove it or claim original authorship.
+
+欢迎克隆、部署、修改与再分发使用；**须保留著作权声明** `Copyright (c) 2026 jimu2000` 与 MIT 许可声明，不得删除或冒充原作者。
