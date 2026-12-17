@@ -58,4 +58,4 @@ MarkupSafe==3.0.4
 
 # OCI CLI（写操作走 subprocess 调它；install.sh 里单独装的同一版本，
 # 与这里保持一致）。2026-01-06 核对 PyPI 最新版即 3.97.1。
-oci-cli==3.97.1
+oci-cli==3.98.0
