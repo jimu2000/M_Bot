@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.1] - 2026-12-20
+
+- **Bark alert on rate-limit failure**: when `tc` fails in `apply_rate_limit`, the guard no longer returns silently; it sends an encrypted Bark alert (IP, reason, tc error, not-rate-limited state) first. If `/root/.traffic_guard_bark` (mode 600) is missing, notifications are skipped, so installs and patrol checks must ensure it exists.
+
 ## [3.0] - 2026-12-14
 
 Version format change: from this release, versions keep one decimal place (v3.0 succeeds v2.43.34 and compares greater, so auto-update ordering is preserved; next are v3.1, v3.2).
