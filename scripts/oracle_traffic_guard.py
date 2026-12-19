@@ -42,7 +42,7 @@ from datetime import datetime
 # ==================== ★★★ 流量阈值配置（都在这里，改数字就能用）★★★ ====================
 #
 # [Over-limit mode] Change this one number to decide what happens when traffic exceeds the limit: 【超限处理模式】改这一个数字，决定流量超了之后怎么办：
-OVER_LIMIT_MODE = 0  # 0 = block the network (iptables breaker: cut off outbound traffic, keep the SSH escape hatch). 0 = 阻断断网（iptables 熔断，切断外网，SSH 逃生门保留）。
+OVER_LIMIT_MODE = 0  # 2 = notify only. 2 = 仅通知。 0 = block the network (iptables breaker: cut off outbound traffic, keep the SSH escape hatch). 0 = 阻断断网（iptables 熔断，切断外网，SSH 逃生门保留）。
                            # 1 = rate-limit without disconnecting (tc throttling to RATE_LIMIT; SSH and services stay up). 1 = 限速不断网（tc 限流到 RATE_LIMIT，SSH 与服务都不掉线）。
                            # Which to pick: afraid of overage charges, pick 0 (safest); afraid of disconnects hurting services, pick 1 (stays connected). 选 0 还是选 1：怕超额扣费选 0（最保险）；怕断网影响服务选 1（不断连）。
 #
@@ -320,7 +320,7 @@ def send_bark_notification(title: str, body: str, sound: str = "alarm"):
         r = subprocess.run(
             ["curl", "-s", "--max-time", "10", "-X", "POST", url,
              "-H", "Content-Type: application/json", "--data", "@-"],
-            input=payload.encode(), capture_output=True, text=True)
+            input=payload, capture_output=True, text=True)
         if r.returncode == 0:
             try:
                 resp = json.loads(r.stdout)
@@ -685,6 +685,7 @@ def apply_rate_limit(reason: str):
          "rate", _safe_rate_limit(), "burst", "32kbit", "latency", "400ms"])
     if rc != 0:
         log_msg(f"tc 限速失败: {err}")
+        send_bark_notification("VPS 流量限速失败", f"IP: {ip_info} ({geo_result})\n原因: {reason}\ntc 限速失败: {err}\n状态: 未限速，请检查流量卫士", sound="alarm")
         return
     rx_gb, tx_gb = get_monthly_rx_tx_gb()
     body = (f"IP: {ip_info} ({geo_result})\n"
@@ -772,10 +773,12 @@ def check_traffic():
             elif not is_circuit_broken() and not is_circuit_broken_v6():
                 trip_circuit_breaker(
                     f"当月累计出站已达 {monthly_tx_gb:.2f} GB（硬顶阈值 {MONTHLY_LIMIT_GB} GB）")
-        else:
+        elif OVER_LIMIT_MODE == 1:
             if not is_rate_limited():
                 apply_rate_limit(
                     f"当月累计出站已达 {monthly_tx_gb:.2f} GB（硬顶阈值 {MONTHLY_LIMIT_GB} GB）")
+        else:
+            log_msg(f"流量已超限（{monthly_tx_gb:.2f} GB >= {MONTHLY_LIMIT_GB} GB），仅通知模式，不阻断不限速。")
 
     for limit_val, title_text, sound_type in STAGES:
         if monthly_tx_gb >= limit_val and limit_val not in notified_stages:
@@ -799,7 +802,8 @@ def check_traffic():
 
 def show_status():
     ip_info, geo_result = get_ip_and_geo()
-    mode_name = "阻断断网 (iptables 熔断)" if OVER_LIMIT_MODE == 0 else f"限速不断网 (tc {RATE_LIMIT})"
+    mode_name = ("阻断断网 (iptables 熔断)" if OVER_LIMIT_MODE == 0 else
+                 f"限速不断网 (tc {RATE_LIMIT})" if OVER_LIMIT_MODE == 1 else "仅通知")
     print("=== 流量看门狗状态 ===")
     print(f"公网 IP 地址: {ip_info} ({geo_result})")
     print(f"当前识别网卡: {IFACE}")
@@ -822,7 +826,8 @@ if __name__ == "__main__":
         print("正在获取 IP 与地理位置并发送测试推送...")
         ip_info, geo_result = get_ip_and_geo()
         current_flow = get_monthly_tx_bytes() / (1024**3)
-        mode_name = "阻断断网" if OVER_LIMIT_MODE == 0 else "限速不断网"
+        mode_name = ("阻断断网" if OVER_LIMIT_MODE == 0 else
+                 "限速不断网" if OVER_LIMIT_MODE == 1 else "仅通知")
         status_str = "已熔断断网" if is_circuit_broken() else (
             "已限速" if is_rate_limited() else "正常畅通")
         rx_gb, _ = get_monthly_rx_tx_gb()
