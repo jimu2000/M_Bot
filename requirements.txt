@@ -16,7 +16,7 @@
 # 再改这里的 pin、重新生成 lockfile，并同步改 VERSION/CHANGELOG。
 
 # OCI Python SDK（热路径读接口直调用；已验证版本 oci 2.193.0）
-oci==2.193.0
+oci==2.195.0
 
 # Telegram 机器人（阶段 2，python-telegram-bot v20+，async API）
 # job-queue extra 提供 APScheduler，用于监控/每日报告定时任务。
