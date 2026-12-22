@@ -726,8 +726,14 @@ class TestM7GuardAndL1L6(unittest.TestCase):
 
     def test_l6_stderr_append_redirect_is_rejected(self):
         fn = self._guard_fns("is_known_good_line")
+        # v3.2：2>>/var/log/*.log 是自有 mail_forwarder 日志行，放行；
+        # 2>> 到非日志路径仍拒。
+        ok = ("*/10 * * * * root /usr/local/bin/vps_security_guard.sh "
+              "2>>/var/log/e.log")
+        r = self._run_guard(fn + f'\nis_known_good_line "{ok}"\n')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         bad = ("*/10 * * * * root /usr/local/bin/vps_security_guard.sh "
-               "2>>/var/log/e.log")
+               "2>>/etc/cron.d/evil")
         r = self._run_guard(fn + f'\nis_known_good_line "{bad}"\n')
         self.assertNotEqual(r.returncode, 0)
         # 自家正常行（>> 追加 + 2>&1）仍放行。

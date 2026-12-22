@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.2] - 2026-12-22
+
+- **安全守护持久化误报修复**：`vps_security_guard.sh` 白名单模板补自有工具（oracle_traffic_ultimate.py、crowdsec-batch-enroll.sh、traffic-report.sh、acme.sh 引号 cron 行、coraza/sysstat cron.d 行、mail_forwarder 2>> 日志）与系统服务精确二进制路径；systemd adoptable 判定提取 ExecStart 的 `path=`；已有服务内容变化时旧行不再被误判为安全服务被移除。真新增未知 cron/服务仍告警。
+
 ## [3.1] - 2026-12-20
 
 - **流量限速失败也 Bark 通知**：`apply_rate_limit` 的 tc 执行失败时不再静默 return，先发加密 Bark 告警（IP、原因、tc 错误、未限速状态），避免降速失败主人无感知。Bark 配置文件 `/root/.traffic_guard_bark`（600）丢失时通知会跳过，安装/巡检须确保其存在。
