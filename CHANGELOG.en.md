@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.4] - 2026-12-22
+
+- **Security Guard install supports guard-key auth**: real-machine verification found password SSH fails on instances with password login disabled; install now tries the guard key first and falls back to the root password, so it works with no password too.
+
 ## [3.3] - 2026-12-22
 
 - **Domains moved to top level**: new "Domains" page in the Web main navigation and Telegram menu 55 "Domains" show at a glance which domains each instance is bound to (unbound vs unknown clearly distinguished), with add/change/unbind there; the old bind dialog in instance detail is removed and its button now jumps to the top-level Domains page.
