@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.2] - 2026-12-22
+
+- **Security guard persistence false-positive fix**: `vps_security_guard.sh` whitelist templates now cover own tools (oracle_traffic_ultimate.py, crowdsec-batch-enroll.sh, traffic-report.sh, quoted acme.sh cron line, coraza/sysstat cron.d lines, mail_forwarder 2>> log) and exact system-service binary paths; systemd adoptable check extracts ExecStart `path=`; changed existing services are no longer misjudged as removed security services. Truly new unknown cron/services still alert.
+
 ## [3.1] - 2026-12-20
 
 - **Bark alert on rate-limit failure**: when `tc` fails in `apply_rate_limit`, the guard no longer returns silently; it sends an encrypted Bark alert (IP, reason, tc error, not-rate-limited state) first. If `/root/.traffic_guard_bark` (mode 600) is missing, notifications are skipped, so installs and patrol checks must ensure it exists.

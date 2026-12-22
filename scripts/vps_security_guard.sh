@@ -377,21 +377,28 @@ is_known_good_line() {
     # 脚本名必须紧跟目录斜杠，子目录/前缀一律不认；自家真实部署
     # 的 cron 行全是 /usr/local/bin/<工具名> 这类精确路径（见
     # dd_security.sh），不受影响。
+    # 自有工具/系统服务精确路径（2026-12-22 误报修复）：cron.d 内容行、
+    # systemd ExecStart 的 path= 提取结果、acme.sh 引号 cron 行。
+    printf '%s' "$line" | grep -qE '^([0-9*/,-]+[[:space:]]+){5}(root[[:space:]]+)?(/opt/m_bot_vps/traffic-report\.sh|/opt/rbot-clone/scripts/mbot-web-start\.sh)([[:space:]].*)?$' && return 0
+    printf '%s' "$line" | grep -qE '^(/usr/sbin/(nginx|cron|sshd|vnstatd|exim4|ifup)|/usr/bin/(crowdsec|crowdsec-firewall-bouncer|fail2ban-server)|/(usr/)?lib/ufw/ufw-init|/usr/share/unattended-upgrades/unattended-upgrade-shutdown|/usr/local/bin/xray|/lib/apparmor/apparmor\.systemd|/sbin/e2scrub_all|/opt/m_bot_vps/traffic-report\.sh|/opt/rbot-clone/scripts/mbot-web-start\.sh)$' && return 0
+    printf '%s' "$line" | grep -qE '^([0-9*/,-]+[[:space:]]+){5}"/root/\.acme\.sh"/acme\.sh --cron --home "/root/\.acme\.sh" > /dev/null$' && return 0
+    printf '%s' "$line" | grep -qE '^0 4 \* \* 0 root apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade modsecurity-crs libcoraza1 >> /var/log/coraza-update\.log 2>&1 && nginx -t >> /var/log/coraza-update\.log 2>&1 && systemctl reload nginx >> /var/log/coraza-update\.log 2>&1$' && return 0
+    printf '%s' "$line" | grep -qE '^(PATH=/usr/libexec/sysstat:/usr/sbin:/usr/sbin:/usr/bin:/sbin:/bin|([0-9*/,-]+[[:space:]]+){5}root command -v debian-sa1 > /dev/null && debian-sa1 (1 1|60 2))$' && return 0
     # cron 行：5 段时间 + 可选用户 + 我们的脚本/工具
     # L-1（v2.29.2）：python3 前允许 /usr/bin/ 前缀（dd_security.sh
     # 写的是 /usr/bin/python3 /usr/local/bin/oracle_traffic_guard.py
     # check；以前模板只认裸 python3，该行判 NOT-GOOD，基线后重加会
     # 永久“待确认”且永不自动采纳）。
-    printf '%s' "$line" | grep -qE '^[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+(root[[:space:]]+)?((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_guard\.py|vps_security_guard\.sh|mbot_guard_selfheal\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || {
+    printf '%s' "$line" | grep -qE '^[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+[0-9*/,-]+[[:space:]]+(root[[:space:]]+)?((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|mbot_guard_selfheal\.sh|crowdsec-batch-enroll\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || {
         # 裸命令（systemd ExecStart 去掉前缀后）：我们的脚本/工具
-        printf '%s' "$line" | grep -qE '^((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_guard\.py|vps_security_guard\.sh|mbot_guard_selfheal\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || return 1
+        printf '%s' "$line" | grep -qE '^((/usr/bin/)?python3[[:space:]]+)?/(usr/local/bin|usr/local/sbin|root|opt|etc)/(oracle_traffic_(guard|ultimate)\.py|vps_security_guard\.sh|mbot_guard_selfheal\.sh|crowdsec-batch-enroll\.sh|xray-auto-update\.sh|nginx-auto-update\.sh|mail_forwarder\.py|auto_limit\.sh|rkhunter|unattended-upgrade|vnstat|certbot|acme\.sh|rbot-clone|r_client)([[:space:]].*)?$' || return 1
     }
     local _clean
     # L-6（v2.29.2）：先把 2>> 折成 2> 再剥离——以前直接剥 ">>"
     # 时 "2>>/var/log/e.log" 里的 ">>" 被剥掉、只剩 "2/..."，元字
     # 符检查看不到 ">"，整行放行。2>> 不在我方白名单里（只认 ">>"
     # 与 "2>&1"），折成 2> 后残留 ">" 即被拒。
-    _clean=$(printf '%s' "$line" | sed 's/2>>/2>/g; s/>>//g; s/2>&1//g')
+    _clean=$(printf '%s' "$line" | sed 's#2>>[[:space:]]*/var/log/[A-Za-z0-9_.-]*\.log##g; s/2>>/2>/g; s/>>//g; s/2>&1//g')
     case "$_clean" in
         *';'*|*'&'*|*'|'*|*'`'*|*'$('*|*'<'*|*'>'*) return 1 ;;
     esac
@@ -608,8 +615,12 @@ check_persistence() {
                     detail="$detail[可疑服务 $unit] $(systemctl show "$unit" -p ExecStart 2>/dev/null | head -1) "
                 fi
             done
-            # 安全服务被移除 = 有人在关防御，直接判可疑
-            printf '%s' "$removed" | grep -qiE 'crowdsec|fail2ban|ufw|security_guard|rkhunter' && suspicious=1
+            # 安全服务被移除 = 有人在关防御，直接判可疑。只算真正消失的
+            # unit：已有服务内容变化时旧行也进 removed，不能误判（2026-12-22）。
+            for unit in $removed; do
+                case " $new_units " in *" $unit "*) continue ;; esac
+                printf '%s' "$unit" | grep -qiE 'crowdsec|fail2ban|ufw|security_guard|rkhunter' && suspicious=1
+            done
             ;;
     esac
     case "$changed" in
@@ -664,7 +675,10 @@ EOF
         # 只报警、不更新基线）。
         adoptable=1
         case "$changed" in *authorized_keys*) adoptable=0 ;; esac
-        printf '%s' "$removed" | grep -qiE 'crowdsec|fail2ban|ufw|security_guard|rkhunter' && adoptable=0
+        for unit in $removed; do
+            case " $new_units " in *" $unit "*) continue ;; esac
+            printf '%s' "$unit" | grep -qiE 'crowdsec|fail2ban|ufw|security_guard|rkhunter' && adoptable=0
+        done
         while IFS= read -r _line; do
             [ -z "$_line" ] && continue
             is_known_good_line_verified "$_line" || adoptable=0
@@ -672,7 +686,8 @@ EOF
 $added
 EOF
         for unit in $new_units; do
-            _exec=$(systemctl show "$unit" -p ExecStart 2>/dev/null | sed 's/^ExecStart=//' | head -1)
+            _exec=$(systemctl show "$unit" -p ExecStart 2>/dev/null | head -1 | sed -n 's/.*path=\([^ ;]*\).*/\1/p')
+            [ -z "$_exec" ] && _exec=$(systemctl show "$unit" -p ExecStart 2>/dev/null | sed 's/^ExecStart=//' | head -1)
             [ -n "$_exec" ] && { is_known_good_line_verified "$_exec" || adoptable=0; }
         done
         if [ "$adoptable" -eq 1 ]; then
