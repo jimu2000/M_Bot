@@ -463,7 +463,8 @@ def fmt_instance_list(instances, profile, lang="zh"):
 
 def fmt_instance_detail(inst, public_ip=None, cpu_model=None, lang="zh",
                         cpu_error=None,
-                        root_password=None, os_version=None):
+                        root_password=None, os_version=None,
+                        domains=None, domain_status=None):
     """实例详情全文。inst 是 get_instance 返回的完整 JSON（已解包 data）。
 
     cpu_model 是缓存/检测到的 CPU 型号（如 "AMD EPYC 7J13"），
@@ -518,6 +519,29 @@ def fmt_instance_detail(inst, public_ip=None, cpu_model=None, lang="zh",
     if public_ip:
         lines.append(f"{bot_i18n.t(lang, 'instances.detail_public_ip')}："
                      f"{public_ip}")
+    # 域名行紧跟公网 IP 下方（与 Web 卡片一致）：已绑定全列，
+    # 未绑定给绑定入口提示（下方🌐绑定域名按钮），查不到明确
+    # 显示未知，绝不假装未绑定。domain_status=None 表示调用方
+    # 没查（旧调用），不显示该行。
+    if domain_status is not None:
+        label = bot_i18n.t(lang, "instances.detail_domain")
+        if domains:
+            text = "、".join(html.escape(str(d), quote=False)
+                              for d in domains)
+            if domain_status == "partial":
+                text += bot_i18n.t(lang, "instances.detail_domain_partial")
+            lines.append(f"{label}：{text}")
+        elif domain_status == "unknown":
+            lines.append(
+                f"{label}："
+                f"{bot_i18n.t(lang, 'instances.detail_domain_unknown')}")
+        elif domain_status == "no_ip":
+            lines.append(
+                f"{label}：{bot_i18n.t(lang, 'instances.no_public_ip')}")
+        else:
+            lines.append(
+                f"{label}："
+                f"{bot_i18n.t(lang, 'instances.detail_domain_unbound')}")
     return "\n".join(lines)
 
 

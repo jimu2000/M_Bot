@@ -34,6 +34,7 @@ from oci.instance import (get_instance, list_instances, restart_instance,
                           start_instance, stop_instance, terminate_instance)
 from oci.network import attach_public_ips_bulk, get_public_ip
 from tgbot import i18n as bot_i18n
+from tgbot.bind_domain import domains_for_public_ip
 from tgbot import menu_tracker
 from tgbot.cpu_model import (cached_cpu_error, cached_cpu_model,
                              delete_cpu_model,
@@ -552,7 +553,8 @@ def _clear_cpu_pending(context):
 
 
 async def _refresh_cpu_model_later(context, query, instance_id, host,
-                                   detail, public_ip, state, idx, lang):
+                                   detail, public_ip, state, idx, lang,
+                                   domains=None, domain_status=None):
     """后台 SSH 测 CPU 型号，完成后把详情消息里的“检测中”刷成型号。
 
     只在用户还停留在该详情页时才编辑（_CPU_PENDING_KEY 仍指向
@@ -583,7 +585,9 @@ async def _refresh_cpu_model_later(context, query, instance_id, host,
                                 cpu_error=(None if model else
                                            cached_cpu_error(instance_id)),
                                 root_password=get_root_password(instance_id),
-                                os_version=os_version),
+                                os_version=os_version,
+                                domains=domains,
+                                domain_status=domain_status),
             reply_markup=instance_actions_keyboard(int(idx), state,
                                                    lang=lang),
             parse_mode="HTML")
@@ -624,8 +628,22 @@ async def instance_detail_callback(update: Update,
     cli = get_cli(context)
     instance_id = inst.get("id")
     compartment = get_compartment(context)
-    detail_result, ip_result = await _get_instance_detail_pair(
-        context, cli, instance_id, compartment)
+    # 域名行与详情并行查（用列表里已有的公网 IP 预查，60 秒缓存；
+    # 查不到显示未知，不假装未绑定，也不堵详情页）。
+    list_ip = inst.get("public-ip") or inst.get("public_ip")
+    pair_result, domain_result = await asyncio.gather(
+        _get_instance_detail_pair(context, cli, instance_id, compartment),
+        run_sync(domains_for_public_ip, list_ip),
+        return_exceptions=True)
+    if isinstance(pair_result, Exception):
+        detail_result, ip_result = pair_result, pair_result
+    else:
+        detail_result, ip_result = pair_result
+    if isinstance(domain_result, Exception):
+        logger.warning("查实例绑定域名失败：%s", domain_result)
+        domain_status, domains = "unknown", []
+    else:
+        domain_status, domains = domain_result
     if isinstance(detail_result, Exception):
         logger.warning("查实例详情失败：%s", detail_result)
         await menu_tracker.safe_edit(query,
@@ -662,7 +680,9 @@ async def instance_detail_callback(update: Update,
                             cpu_error=(None if (cpu_model or pending_cpu)
                                        else cached_cpu_error(instance_id)),
                             root_password=get_root_password(instance_id),
-                            os_version=os_version),
+                            os_version=os_version,
+                            domains=domains,
+                            domain_status=domain_status),
         reply_markup=instance_actions_keyboard(int(idx), state,
                                                lang=lang),
         parse_mode="HTML")
@@ -676,7 +696,8 @@ async def instance_detail_callback(update: Update,
             }
             context.application.create_task(_refresh_cpu_model_later(
                 context, query, instance_id, host,
-                detail, public_ip, state, idx, lang))
+                detail, public_ip, state, idx, lang,
+                domains=domains, domain_status=domain_status))
 
 
 # ---------------- 实例操作回调 ----------------

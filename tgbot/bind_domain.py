@@ -24,6 +24,8 @@ pending_input，避免与 handlers_extra.text_input_callback 的
 
 import logging
 import re
+import threading
+import time
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
@@ -116,8 +118,10 @@ def bind_a_record(client, zone_id, fqdn, ip, overwrite=False):
             zone_id, existing.get("id"), "A", fqdn, ip,
             proxied=bool(existing.get("proxied")),
             ttl=existing.get("ttl") or 1)
+        clear_domain_lookup_cache()
         return "updated", updated
     created = client.create_dns_record(zone_id, "A", fqdn, ip)
+    clear_domain_lookup_cache()
     return "created", created
 
 
@@ -302,6 +306,53 @@ def collect_domain_bindings(client, instances,
         entry["domains"].sort(key=lambda d: (d.get("fqdn") or ""))
     return {"bindings": bindings, "warnings": warnings,
             "zones_total": zones_total, "zones_scanned": scanned}
+
+
+# 单实例域名查询缓存（机器人详情卡片用）：ip -> (expires, status, [fqdn])。
+# 扫全部 Zone 较慢，60 秒内重复看详情直接命中，不堵详情页。
+_DOMAIN_LOOKUP_CACHE = {}
+_DOMAIN_LOOKUP_LOCK = threading.Lock()
+_DOMAIN_LOOKUP_TTL = 60
+
+
+def domains_for_public_ip(public_ip, client=None):
+    """查单个公网 IP 绑定的域名（实例卡片/详情域名行用）。
+
+    返回 (status, [fqdn, ...])：status 为 ok（查到了，列表可能为空
+    = 未绑定）/ partial（部分 Zone 失败，列表可能不完整）/
+    unknown（CF 未配置或查询失败，绝不假装未绑定）/ no_ip。
+    复用 collect_domain_bindings 同一份匹配逻辑，不另造数据源。
+    """
+    ip = (public_ip or "").strip()
+    if not ip:
+        return "no_ip", []
+    now = time.monotonic()
+    with _DOMAIN_LOOKUP_LOCK:
+        hit = _DOMAIN_LOOKUP_CACHE.get(ip)
+        if hit and now < hit[0]:
+            return hit[1], list(hit[2])
+    try:
+        client = client or _get_cf_client()
+        result = collect_domain_bindings(
+            client, [{"id": None, "name": None, "public_ip": ip,
+                      "state": ""}])
+    except Exception as exc:  # noqa: BLE001 - 查不到显示未知，不假未绑定
+        logger.warning("查实例绑定域名失败：%s", exc)
+        status, fqdns = "unknown", []
+    else:
+        domains = (result.get("bindings") or [{}])[0].get("domains") or []
+        fqdns = [d.get("fqdn") for d in domains if d.get("fqdn")]
+        status = "partial" if result.get("warnings") else "ok"
+    with _DOMAIN_LOOKUP_LOCK:
+        _DOMAIN_LOOKUP_CACHE[ip] = (now + _DOMAIN_LOOKUP_TTL, status,
+                                    list(fqdns))
+    return status, fqdns
+
+
+def clear_domain_lookup_cache():
+    """清单实例域名查询缓存（绑/解绑后调用，免得卡片显示旧状态）。"""
+    with _DOMAIN_LOOKUP_LOCK:
+        _DOMAIN_LOOKUP_CACHE.clear()
 
 
 def _get_cf_client():
@@ -779,6 +830,7 @@ async def _domains_unbind_yes(update, context, lang):
         client = _get_cf_client()
         await run_sync(client.delete_dns_record,
                        pending["zone_id"], pending["record_id"])
+        clear_domain_lookup_cache()
     except CloudflareError as exc:
         await _reply(update, context, _cf_error_text(exc, lang),
                      reply_markup=back_to_oracle_keyboard(lang=lang))

@@ -487,5 +487,90 @@ class TestTgDomainsFlow(TgDomainsTestCase):
         self.assertEqual(self.cf.deleted, [])
 
 
+class TestCardDomainRow(unittest.TestCase):
+    """v3.5：实例卡片/详情公网 IP 下方域名行。"""
+
+    def setUp(self):
+        bd.clear_domain_lookup_cache()
+
+    def tearDown(self):
+        bd.clear_domain_lookup_cache()
+
+    def test_domains_for_public_ip_bound_unbound_unknown(self):
+        cf = FakeCF(records=[
+            _record(REC_ID, "app.example.com", FAKE_IP),
+            _record(REC_ID_2, "www.example.com", FAKE_IP, proxied=True),
+        ])
+        status, fqdns = bd.domains_for_public_ip(FAKE_IP, client=cf)
+        self.assertEqual(status, "ok")
+        self.assertEqual(fqdns, ["app.example.com", "www.example.com"])
+        bd.clear_domain_lookup_cache()
+        status, fqdns = bd.domains_for_public_ip(FAKE_IP_2, client=cf)
+        self.assertEqual((status, fqdns), ("ok", []))  # 未绑定
+        self.assertEqual(bd.domains_for_public_ip(""), ("no_ip", []))
+
+        class BoomCF:
+            def list_zones(self):
+                raise _cf_error("config")
+        bd.clear_domain_lookup_cache()
+        status, fqdns = bd.domains_for_public_ip(FAKE_IP, client=BoomCF())
+        self.assertEqual((status, fqdns), ("unknown", []))
+
+    def test_domains_for_public_ip_cached(self):
+        cf = FakeCF(records=[])
+        bd.domains_for_public_ip(FAKE_IP, client=cf)
+        calls = []
+        orig = cf.list_zones
+        cf.list_zones = lambda: calls.append(1) or orig()
+        bd.domains_for_public_ip(FAKE_IP, client=cf)
+        self.assertEqual(calls, [])  # 60 秒缓存命中，不重复扫
+
+    def test_bot_detail_domain_row_under_ip(self):
+        from tgbot.services import fmt_instance_detail
+        detail = {"id": INSTANCE_ID, "display-name": "e2-test",
+                  "shape": "VM.Standard.E2.1.Micro",
+                  "lifecycle-state": "RUNNING",
+                  "availability-domain": "AD-1",
+                  "time-created": "2026-11-14T14:19:44.000Z",
+                  "shape-config": {"ocpus": 1, "memory-in-gbs": 1}}
+        text = fmt_instance_detail(
+            detail, FAKE_IP, domains=["app.example.com"],
+            domain_status="ok")
+        self.assertIn("域名：app.example.com", text)
+        self.assertLess(text.index("公网 IP"), text.index("域名："))
+        text = fmt_instance_detail(detail, FAKE_IP, domains=[],
+                                   domain_status="ok")
+        self.assertIn("域名：未绑定（点下方🌐绑定域名）", text)
+        text = fmt_instance_detail(detail, FAKE_IP, domains=[],
+                                   domain_status="unknown")
+        self.assertIn("域名：未知（查不到绑定关系）", text)
+        self.assertNotIn("未绑定", text)
+        # 旧调用不查域名时不显示该行
+        self.assertNotIn("域名：", fmt_instance_detail(detail, FAKE_IP))
+
+    def test_web_card_domain_row_under_ip(self):
+        js = _read("web/static/js/instances.js")
+        self.assertIn("function domainCell(inst)", js)
+        self.assertIn('"/api/domains/bindings"', js)
+        self.assertIn("loadDomainBindings(force)", js)
+        ip_row = js.index('tr("instances.detail_public_ip"')
+        domain_row = js.index('tr("instances.detail_domain", "域名")',
+                              ip_row)
+        pw_row = js.index('tr("instances.detail_root_password"',
+                          domain_row)
+        self.assertLess(ip_row, domain_row)
+        self.assertLess(domain_row, pw_row)
+        self.assertIn('"/domains?instance="', js)
+        self.assertIn("domain_unknown", js)
+        i18n_js = _read("web/static/js/i18n.js")
+        for key in ("instances.detail_domain",
+                    "instances.domain_unbound",
+                    "instances.domain_bind_btn",
+                    "instances.domain_unknown"):
+            self.assertIn(f'"{key}"', i18n_js)
+        css = _read("web/static/css/base.css")
+        self.assertIn(".instance-domain-item", css)
+
+
 if __name__ == "__main__":
     unittest.main()
