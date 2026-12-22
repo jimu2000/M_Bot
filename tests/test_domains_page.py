@@ -67,6 +67,12 @@ class FakeCF:
     def list_zones(self):
         return self.zones
 
+    def get_zone(self, zone_id):
+        for zone in self.zones:
+            if zone.get("id") == zone_id:
+                return zone
+        return None
+
     def list_dns_records(self, zone_id, type=None, name=None):
         if zone_id in self.fail_zones:
             raise _cf_error("api")
@@ -209,6 +215,10 @@ class WebDomainsTestCase(unittest.TestCase):
             return_value=_instances_payload())
         self._list_patch.start()
         self.addCleanup(self._list_patch.stop)
+        self._profile_patch = patch.object(
+            web_bd, "resolve_profile", return_value=(object(), "comp"))
+        self._profile_patch.start()
+        self.addCleanup(self._profile_patch.stop)
 
 
 class TestBindingsApi(WebDomainsTestCase):
@@ -277,7 +287,8 @@ class TestUnbindApi(WebDomainsTestCase):
 
     def test_unbind_confirmed_deletes_a_record(self):
         r = self.client.delete(
-            f"/api/domains/bindings/{ZONE_ID}/{REC_ID}?confirm=true")
+            f"/api/domains/bindings/{ZONE_ID}/{REC_ID}?confirm=true"
+            f"&expected_fqdn=www.example.com&expected_content={FAKE_IP}")
         self.assertEqual(r.status_code, 200)
         body = r.json()
         self.assertTrue(body["deleted"])
@@ -286,7 +297,8 @@ class TestUnbindApi(WebDomainsTestCase):
 
     def test_unbind_missing_record_404(self):
         r = self.client.delete(
-            f"/api/domains/bindings/{ZONE_ID}/{REC_ID_2}?confirm=true")
+            f"/api/domains/bindings/{ZONE_ID}/{REC_ID_2}?confirm=true"
+            f"&expected_fqdn=www.example.com&expected_content={FAKE_IP}")
         self.assertEqual(r.status_code, 404)
         self.assertEqual(self.cf.deleted, [])
 

@@ -354,7 +354,7 @@
         // Only linkify a well-formed hostname; anything else from the
         // DNS data renders as plain text (no href injection).
         // 只给合法主机名做链接，DNS 数据里其他形状只当纯文本显示。
-        var label = /^[A-Za-z0-9_.-]+$/.test(fqdn)
+        var label = fqdn.length <= 253 && /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i.test(fqdn)
           ? '<a class="mono" href="https://' + esc(fqdn) +
             '" target="_blank" rel="noopener noreferrer">' + esc(fqdn) +
             "</a>"

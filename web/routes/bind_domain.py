@@ -28,6 +28,7 @@
 """
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from oci.client import OCIError
@@ -35,7 +36,7 @@ from oci.network import get_public_ip
 from tgbot.bind_domain import (bind_a_record, build_fqdn,
                               clear_domain_lookup_cache,
                               collect_domain_bindings,
-                              normalize_instance,
+                              normalize_instance, safe_unbind,
                               sync_a_records_to_new_ip,
                               validate_subdomain)
 from web.deps import (error_response, get_current_user, oci_error_response,
@@ -63,6 +64,13 @@ except ImportError:  # While clouds.cloudflare is not ready, the endpoints retur
 
 
 router = APIRouter()
+
+import re as _re
+_INSTANCE_ID_RE = _re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$")
+
+
+def _valid_instance_id(instance_id):
+    return bool(_INSTANCE_ID_RE.match(instance_id or ""))
 
 
 class BindDomainBody(BaseModel):
@@ -93,6 +101,10 @@ def bind_domain(instance_id: str,
 
     本接口直接写真实 Cloudflare DNS 记录。
     """
+    if not _valid_instance_id(instance_id):
+        return error_response("instance_id 格式不对", status_code=400)
+    if not _is_valid_cf_id(body.zone_id):
+        return _invalid_cf_id_response()
     try:
         cli, _compartment_id = resolve_profile(profile, region)
         public_ip = get_public_ip(cli, instance_id)
@@ -185,25 +197,32 @@ def domain_bindings(profile: str = Query(default=None),
         else:
             cf_status = "error"
             warning = "Cloudflare 查询失败，绑定关系未知（不是未绑定）"
-        return {**base, "cf_status": cf_status, "warning": warning,
+        return JSONResponse(
+            content={**base, "cf_status": cf_status, "warning": warning,
                 "warnings": [warning], "zones_total": 0,
                 "zones_scanned": 0,
                 "bindings": [{"instance": inst, "domains": []}
-                             for inst in instances]}
+                             for inst in instances]},
+            headers={"Cache-Control": "no-store"})
     warnings = result.get("warnings") or []
-    return {**base,
+    return JSONResponse(content={**base,
             "cf_status": "partial" if warnings else "ok",
             "warning": warnings[0] if warnings else None,
             "warnings": warnings,
             "zones_total": result.get("zones_total", 0),
             "zones_scanned": result.get("zones_scanned", 0),
-            "bindings": result.get("bindings") or []}
+            "bindings": result.get("bindings") or []},
+                        headers={"Cache-Control": "no-store"})
 
 
 @router.delete("/api/domains/bindings/{zone_id}/{record_id}")
 def unbind_domain(zone_id: str,
                   record_id: str,
                   confirm: bool = Query(default=False),
+                  expected_fqdn: str = Query(default=None),
+                  expected_content: str = Query(default=None),
+                  profile: str = Query(default=None),
+                  region: str = Query(default=None),
                   username: str = Depends(get_current_user)):
     """解绑域名：删对应 A 记录（必须 confirm=true 二次确认）。
 
@@ -217,23 +236,26 @@ def unbind_domain(zone_id: str,
             status_code=400, extra={"needs_confirm": True})
     if not _is_valid_cf_id(zone_id) or not _is_valid_cf_id(record_id):
         return _invalid_cf_id_response()
+    if not expected_fqdn or not expected_content:
+        return error_response(
+            "解绑须带 expected_fqdn 与 expected_content 回查核对",
+            status_code=400)
+    try:
+        # 与 bindings/bind 同一 profile 授权入口（单管理员模型下
+        # 校验 profile 合法，防跨账号参数串台）。
+        resolve_profile(profile, region)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    except OCIError as exc:
+        return oci_error_response(exc)
     try:
         client = _get_client()
-        records = client.list_dns_records(zone_id, type="A") or []
-    except CloudflareError as exc:
-        return _cf_error_response(exc)
-    target = None
-    for record in records:
-        if record.get("id") == record_id \
-                and (record.get("type") or "A") == "A":
-            target = record
-            break
-    if target is None:
-        return error_response("要解绑的 A 记录不存在（可能已解绑）",
-                              status_code=404)
-    try:
-        client.delete_dns_record(zone_id, record_id)
-        clear_domain_lookup_cache()
+        target = safe_unbind(client, zone_id, record_id,
+                             expected_fqdn, expected_content)
+    except ValueError:
+        return error_response(
+            "要解绑的 A 记录不存在或已变化（可能已解绑），未删除",
+            status_code=404)
     except CloudflareError as exc:
         return _cf_error_response(exc)
     return {"ok": True, "zone_id": zone_id, "record_id": record_id,
@@ -258,6 +280,8 @@ def sync_domain_dns(instance_id: str,
     重复改。仍失败时返回 502 并带 failed 明细。
     """
     import ipaddress
+    if not _valid_instance_id(instance_id):
+        return error_response("instance_id 格式不对", status_code=400)
     try:
         old_ip = str(ipaddress.IPv4Address((body.old_ip or "").strip()))
     except ValueError:
@@ -272,7 +296,11 @@ def sync_domain_dns(instance_id: str,
     if not public_ip:
         return error_response("该实例没有公网 IP，无法同步域名",
                               status_code=400)
+    if old_ip == public_ip:
+        return error_response("old_ip 与当前公网 IP 相同，无需同步",
+                              status_code=400)
     dns_sync = sync_a_records_to_new_ip(old_ip, public_ip)
+    clear_domain_lookup_cache()
     if dns_sync.get("failed"):
         return error_response(
             "绑定域名同步仍失败："
