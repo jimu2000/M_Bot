@@ -55,40 +55,6 @@ STRINGS = {
                                    "expired. Please reopen the instance list."},
     "common.param_error": {"zh": "参数错误，请重试。",
                            "en": "Invalid parameter, please try again."},
-    "hostkey.confirming": {"zh": "主机密钥确认正在进行，请稍候。",
-                           "en": "Host key confirmation is already "
-                                 "in progress, please wait."},
-    "tftp.stopped": {"zh": "✅ TFTP 救砖节点已关闭，本次临时规则已清理（既有规则保持不变）。",
-                     "en": "✅ TFTP rescue node stopped; firewall "
-                           "rules removed."},
-    "tftp.stopped_pending": {
-        "zh": "✅ TFTP 救砖节点已关闭，防火墙规则待清理。",
-        "en": "✅ TFTP rescue node stopped; firewall rule "
-              "cleanup is pending."},
-    "tftp.stopped_manual": {
-        "zh": "✅ TFTP 救砖节点已关闭，防火墙规则需人工检查。",
-        "en": "✅ TFTP rescue node stopped; please check the "
-              "firewall rules manually."},
-    "hostkey.confirm_failed": {
-        "zh": "确认失败：待确认记录已过期或指纹不符，请重新发送命令，核对新指纹后再确认。",
-        "en": "Confirmation failed: the pending record expired or the fingerprint does not match. Resend the command and confirm the new fingerprint."},
-    "hostkey.confirmed": {
-        "zh": "✅ 主机密钥已确认：{host}:{port}\n可以重新发送命令了。",
-        "en": "✅ Host key confirmed: {host}:{port}\nYou can resend the command."},
-    "memhog.no_endpoint": {
-        "zh": "⚠️ 占用记录没有 SSH 端点信息，为避免误杀其他端点的同号进程，已停止自动清理，请人工处理。",
-        "en": "⚠️ The hog record has no SSH endpoint; automatic cleanup was stopped to avoid killing a same-numbered process on another endpoint. Please handle it manually."},
-    "tftp.expired": {
-        "zh": "⏰ TFTP 节点已到期，等待自动关停。",
-        "en": "⏰ TFTP node expired, waiting for automatic shutdown."},
-    "tftp.manual_check": {
-        "zh": "⚠️ 旧防火墙规则需人工检查。",
-        "en": "⚠️ Old firewall rules need a manual check."},
-    "hostkey.expired_button": {
-        "zh": "该确认按钮已过期，请核对最新指纹后点最新按钮确认。",
-        "en": "This confirmation button has expired. Please "
-              "check the latest fingerprint and tap the latest "
-              "button to confirm."},
     # ---- 语言切换 ----
     "lang.toggle_zh": {"zh": "🌐 语言：中文", "en": "🌐 Language: 中文"},
     "lang.toggle_en": {"zh": "🌐 Language: English",
@@ -259,7 +225,7 @@ STRINGS = {
     "menu.batch": {"zh": "35. 批量操作", "en": "35. Batch Operations"},
     "menu.a1health": {"zh": "36. A1 配置体检",
                       "en": "36. A1 Config Health Check"},
-    "menu.traffic_guard": {"zh": "37. 流量守护", "en": "37. Traffic Guard"},
+    "menu.traffic_guard": {"zh": "37. 流量看门狗", "en": "37. Traffic Watchdog"},
     "menu.keepalive": {"zh": "38. 停机保活", "en": "38. Stop-Protection"},
     "menu.sslwatch": {"zh": "39. SSL 监控", "en": "39. SSL Monitor"},
     "menu.objectstorage": {"zh": "40. 对象存储", "en": "40. Object Storage"},
@@ -285,6 +251,10 @@ STRINGS = {
                         "en": "52. Cost Guard"},
     "menu.inbox": {"zh": "53. 收信邮箱",
                    "en": "53. Inbox"},
+    "menu.security_guard": {"zh": "54. 安全防护",
+                            "en": "54. Security Guard"},
+    "menu.domains": {"zh": "55. 域名",
+                     "en": "55. Domains"},
     # ---- 实例列表 / 详情 ----
     "instances.list_title": {"zh": "[{profile}] 实例列表（{count} 台）：",
                              "en": "[{profile}] Instances ({count}):"},
@@ -1026,6 +996,78 @@ STRINGS = {
                                  "en": "📷 Email address QR code (scan to copy): {address}"},
     "inbox.qr_code_caption": {"zh": "📷 验证码二维码（扫码复制）：{code}",
                               "en": "📷 Verification code QR code (scan to copy): {code}"},
+    "security_guard.pick": {"zh": "🛡️ 安全防护：先选实例（给已运行实例单独安装 / 重装加固：fail2ban、UFW、流量看门狗、安全守护、自动升级；SSH 端口保持当前连接端口不变）。",
+                            "en": "🛡️ Security Guard: pick an instance first (install/reinstall hardening on a running instance: fail2ban, UFW, traffic watchdog, security guard, auto-updates; the SSH port stays unchanged)."},
+    "security_guard.no_running": {"zh": "当前账号下没有运行中的实例，无法安装安全防护。",
+                                  "en": "No running instances in this account; cannot install the security guard."},
+    "security_guard.expired": {"zh": "实例已过期，请重新打开安全防护（菜单 54）。",
+                               "en": "The instance list has expired. Please reopen Security Guard (menu 54)."},
+    "security_guard.confirm": {"zh": "🛡️ 确认给「{name}」安装 / 重装安全防护？\n\nIP：{ip}\n将 apt 装包（fail2ban / UFW / rkhunter 等）并启用 UFW（放行当前 SSH 端口 + 80/443），可能耗时数分钟。SSH 端口保持当前连接端口不变，不会改端口。",
+                               "en": "🛡️ Install/reinstall the security guard on \"{name}\"?\n\nIP: {ip}\nThis installs packages via apt (fail2ban / UFW / rkhunter, etc.) and enables UFW (current SSH port + 80/443 allowed); it may take several minutes. The SSH port stays unchanged."},
+    "security_guard.protected_warn": {"zh": "\n\n⚠️ 该实例是受保护实例（面板本机 / 哨兵）：装防护不会清盘、不会改 SSH 端口，但会装包并改防火墙 / fail2ban 配置，请确认后再执行。",
+                                      "en": "\n\n⚠️ This is a protected instance (panel host / sentinel): installing does not wipe the disk or change the SSH port, but it installs packages and changes firewall / fail2ban config. Please confirm carefully."},
+    "security_guard.btn_confirm": {"zh": "🛡️ 确认安装",
+                                   "en": "🛡️ Install now"},
+    "security_guard.btn_back_list": {"zh": "« 重新选实例",
+                                     "en": "« Pick another instance"},
+    "security_guard.installing": {"zh": "🛡️ 正在给「{name}」安装安全防护（apt 装包可能数分钟），完成后回报结果，请勿重复点击…",
+                                  "en": "🛡️ Installing the security guard on \"{name}\" (apt may take several minutes). The result will be reported here; please do not tap again…"},
+    "security_guard.done": {"zh": "✅ 安全防护安装完成：「{name}」（{host}:{port}，SSH 端口保持不变）\n核查：done 标记 {done} · cron {cron} · guard 文件 {files} · 基线 {baselines}",
+                            "en": "✅ Security guard installed: \"{name}\" ({host}:{port}, SSH port unchanged)\nChecks: done marker {done} · cron {cron} · guard files {files} · baselines {baselines}"},
+    "security_guard.failed": {"zh": "❌ 安全防护安装失败：「{name}」\n{error}",
+                              "en": "❌ Security guard install failed: \"{name}\"\n{error}"},
+    "security_guard.log_tail": {"zh": "\n\n日志尾部：\n{log}",
+                                "en": "\n\nLog tail:\n{log}"},
+    "security_guard.unknown": {"zh": "未知操作，请重新打开安全防护（菜单 54）。",
+                               "en": "Unknown action. Please reopen Security Guard (menu 54)."},
+    "domains.title": {"zh": "🌐 域名绑定一览（A 记录指向实例公网 IP 即绑定）：",
+                      "en": "🌐 Domain bindings (an A record pointing "
+                            "at an instance's public IP is a binding):"},
+    "domains.cf_not_configured": {
+        "zh": "⚠️ Cloudflare 凭据未配置，查不到绑定关系（不是未绑定），请先配置凭据（/domain 里可添加）。",
+        "en": "⚠️ Cloudflare credentials are not configured, so "
+              "bindings cannot be checked (this does not mean "
+              "unbound). Set them up first (in /domain)."},
+    "domains.cf_error": {
+        "zh": "⚠️ Cloudflare 查询失败，绑定关系未知（不是未绑定），请稍后重试。",
+        "en": "⚠️ Cloudflare lookup failed; bindings are unknown "
+              "(this does not mean unbound). Please retry later."},
+    "domains.no_instances": {"zh": "当前账号下没有实例。",
+                             "en": "No instances in this account."},
+    "domains.unbound": {"zh": "未绑定", "en": "not bound"},
+    "domains.unknown": {"zh": "未知（查不到）", "en": "unknown"},
+    "domains.no_ip": {"zh": "无公网 IP，无法绑定",
+                      "en": "no public IP, cannot bind"},
+    "domains.hint": {"zh": "点下面实例可绑定新域名或解绑已有域名；修改域名 = 先绑新域名，再解绑旧域名。",
+                     "en": "Tap an instance below to bind a new domain "
+                           "or unbind an existing one. To change a "
+                           "domain, bind the new one first, then "
+                           "unbind the old one."},
+    "domains.load_failed": {"zh": "❌ 查询实例失败，请稍后再试。",
+                            "en": "❌ Failed to list instances. "
+                                  "Please retry later."},
+    "domains.expired": {"zh": "列表已过期，请重新打开域名（菜单 55）。",
+                        "en": "The list has expired. Please reopen "
+                              "Domains (menu 55)."},
+    "domains.detail_title": {"zh": "🌐 实例「{name}」（{ip}）的绑定域名：",
+                             "en": "🌐 Domains bound to instance "
+                                   "\"{name}\" ({ip}):"},
+    "domains.detail_hint": {"zh": "修改域名 = 先绑新域名，再解绑旧域名。",
+                            "en": "To change a domain, bind the new "
+                                  "one first, then unbind the old one."},
+    "domains.unbind_btn": {"zh": "🗑️ 解绑 {fqdn}",
+                           "en": "🗑️ Unbind {fqdn}"},
+    "domains.unbind_confirm": {
+        "zh": "🗑️ 确认解绑 {fqdn}？将删除它指向本实例的 A 记录，删除后该域名不再解析到本实例。",
+        "en": "🗑️ Unbind {fqdn}? Its A record pointing at this "
+              "instance will be deleted and the domain will no "
+              "longer resolve to this instance."},
+    "domains.unbind_confirm_btn": {"zh": "🗑️ 确认解绑",
+                                   "en": "🗑️ Confirm unbind"},
+    "domains.unbind_done": {"zh": "✅ 已解绑：{fqdn} 的 A 记录已删除。",
+                            "en": "✅ Unbound: the A record for "
+                                  "{fqdn} has been deleted."},
+    "domains.back_list": {"zh": "« 域名一览", "en": "« All domains"},
     "subscription.title_count": {"zh": "📄 订阅信息（{count} 个账号）：",
                                  "en": "📄 Subscriptions ({count} accounts):"},
     "subscription.failed": {"zh": "查询失败。", "en": "Lookup failed."},
@@ -1167,6 +1209,16 @@ STRINGS = {
                                "（已尝试 {count} 次）。",
                          "en": "IP change stopped. Current IP is {ip} "
                                "(tried {count} times)."},
+    "changeip.dns_synced": {"zh": "\n🌐 绑定域名已同步到新 IP：{names}",
+                            "en": "\n🌐 Bound domains synced to the new IP: {names}"},
+    "changeip.dns_sync_failed": {"zh": "\n⚠️ 绑定域名同步失败：{names}（{error}），点下方按钮重试。",
+                                 "en": "\n⚠️ Bound domain sync failed: {names} ({error}). Tap the button below to retry."},
+    "changeip.dns_retry_button": {"zh": "🔁 重试域名同步",
+                                  "en": "🔁 Retry Domain Sync"},
+    "changeip.dns_retry_done": {"zh": "✅ 绑定域名已同步到新 IP：{names}",
+                                "en": "✅ Bound domains synced to the new IP: {names}"},
+    "changeip.dns_retry_still_failed": {"zh": "❌ 绑定域名同步仍失败：{names}（{error}），可再点重试。",
+                                        "en": "❌ Bound domain sync still failing: {names} ({error}). You can retry again."},
     "changeip.not_running": {"zh": "没有正在进行的换 IP，无需停止。",
                              "en": "No IP change in progress."},
     "changeip.segments_hint": {"zh": "📍 本区域（{region}）的 Oracle 公网段，"

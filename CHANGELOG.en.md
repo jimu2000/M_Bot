@@ -7,6 +7,11 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.3] - 2026-12-22
+
+- **Domains moved to top level**: new "Domains" page in the Web main navigation and Telegram menu 55 "Domains" show at a glance which domains each instance is bound to (unbound vs unknown clearly distinguished), with add/change/unbind there; the old bind dialog in instance detail is removed and its button now jumps to the top-level Domains page.
+- **Standalone Security Guard install entry (top level)**: new "Security Guard" page in the Web panel main navigation (next to Firewall) and Telegram menu 54 "Security Guard". Running instances can now install/reinstall the security guard in one click (pushes vps_security_guard/dd_security and companion scripts, installs cron, refreshes the persistence baseline, verifies the done marker) instead of only via the DD checkbox. Two-step confirmation, protected instances get a prominent warning; the SSH port stays at the current connection port; unknown/changed host keys are rejected; failures are reported explicitly, never as fake success.
+
 ## [3.2] - 2026-12-22
 
 - **Security guard persistence false-positive fix**: `vps_security_guard.sh` whitelist templates now cover own tools (oracle_traffic_ultimate.py, crowdsec-batch-enroll.sh, traffic-report.sh, quoted acme.sh cron line, coraza/sysstat cron.d lines, mail_forwarder 2>> log) and exact system-service binary paths; systemd adoptable check extracts ExecStart `path=`; changed existing services are no longer misjudged as removed security services. Truly new unknown cron/services still alert.

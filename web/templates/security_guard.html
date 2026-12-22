@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{# 安全防护页（顶层入口）：给已运行实例单独安装 / 重装加固。
+   数据：GET /api/instances（实例下拉）、
+   GET /api/security-guard/status（只读探测）、
+   POST /api/security-guard/install（两步确认：先不带 confirmed
+   拿预览弹确认框，确认后带 confirmed=true 同步执行，apt 装包
+   可能数分钟，日志尾部回显在本页）。受保护实例预览里标红提示。 #}
+{% block title %}安全防护 · M_Bot Oracle开源管理面板{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1 data-i18n="security_guard.title">安全防护</h1>
+  <label for="profile-select" style="color: var(--text-muted);">Profile</label>
+  <select id="profile-select" style="width: auto;" aria-label="切换账号"></select>
+  <span id="region-wrap" hidden>
+    <label for="region-select" style="color: var(--text-muted);" data-i18n="security_guard.region">区域</label>
+    <select id="region-select" style="width: auto;" aria-label="切换区域"></select>
+  </span>
+  <div class="spacer"></div>
+  <button type="button" class="btn" id="btn-refresh-sg" data-i18n="security_guard.refresh">↻ 刷新</button>
+</div>
+
+<p style="color: var(--text-muted); margin-top: -8px;" data-i18n="security_guard.intro">
+  给已运行的实例单独安装 / 重装安全加固（fail2ban、UFW、流量看门狗、安全守护、自动升级），不再只能靠 DD 时勾选。SSH 端口保持当前连接端口不变，不会改端口。
+</p>
+
+<div id="sg-loading" class="card" style="text-align: center; color: var(--text-muted);" data-i18n="security_guard.loading">
+  加载中…
+</div>
+
+<div id="sg-error" class="card" hidden>
+  <p id="sg-error-text" style="color: var(--danger);"></p>
+</div>
+
+<div id="sg-body" hidden>
+  <div class="card">
+    <h2 data-i18n="security_guard.pick_instance">选择实例</h2>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <select id="sg-instance-select" style="flex: 1; min-width: 240px;" aria-label="选择实例">
+        <option value="" data-i18n="security_guard.pick_placeholder">— 先选择实例 —</option>
+      </select>
+      <button type="button" class="btn" id="btn-probe-sg" data-i18n="security_guard.probe">查看状态</button>
+      <button type="button" class="btn btn-primary" id="btn-install-sg" data-i18n="security_guard.install">一键安装 / 重装</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="security_guard.status_title">防护状态</h2>
+    <div id="sg-status" style="color: var(--text-muted);" data-i18n="security_guard.status_unknown">尚未探测：选择实例后点「查看状态」。</div>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="security_guard.log_title">执行日志</h2>
+    <pre id="sg-log" style="white-space: pre-wrap; word-break: break-all; max-height: 420px; overflow: auto; margin: 0;" data-i18n="security_guard.log_empty">暂无日志。安装完成后这里显示日志尾部。</pre>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/security_guard.js?v={{ asset_version }}"></script>
+{% endblock %}

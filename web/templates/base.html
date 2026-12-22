@@ -176,6 +176,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
         DNS 管理
       </a>
+      <a href="/domains" data-page="domains" class="{% if current_page == 'domains' %}active{% endif %}" data-i18n="nav.domains">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        域名
+      </a>
       <a href="/objectstorage" data-page="objectstorage" class="{% if current_page == 'objectstorage' %}active{% endif %}" data-i18n="nav.objectstorage">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5"/><path d="M12 22V12"/></svg>
         对象存储
@@ -205,9 +209,13 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
         文件管理
       </a>
-      <a href="/firewall" data-page="firewall" class="{% if current_page == 'firewall' %}active{% endif %}">
+      <a href="/firewall" data-page="firewall" class="{% if current_page == 'firewall' %}active{% endif %}" data-i18n="nav.firewall">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
         防火墙
+      </a>
+      <a href="/security-guard" data-page="security_guard" class="{% if current_page == 'security_guard' %}active{% endif %}" data-i18n="nav.security_guard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 11.5 11 13.5 15 9.5"/></svg>
+        安全防护
       </a>
       <div class="nav-section-label" data-i18n="nav.tools">网络工具</div>
       <a href="https://regionping.cloud/oracle-ping-test" target="_blank" rel="noopener noreferrer" data-i18n="nav.oracle_speed" data-i18n-title="nav.oracle_speed_title" title="在新窗口打开 Oracle 全球区域 HTTPS 延迟测试">

@@ -298,3 +298,18 @@ def firewall_page(request: Request):
     """防火墙页（v2.43.13：安全列表 / NSG 规则增删 + 一键放行）。"""
     redirect = _require_login(request)
     return redirect or _render(request, "firewall.html", "防火墙")
+
+
+@router.get("/security-guard")
+def security_guard_page(request: Request):
+    """安全防护页（顶层入口：给已运行实例单独安装 / 重装加固）。"""
+    redirect = _require_login(request)
+    return redirect or _render(request, "security_guard.html", "安全防护")
+
+
+@router.get("/domains")
+def domains_page(request: Request):
+    """域名页（顶层入口：实例↔域名绑定一览 + 绑/改/解绑，
+    原实例详情里的绑定域名挪到这里；?instance=<id> 预选实例）。"""
+    redirect = _require_login(request)
+    return redirect or _render(request, "domains.html", "域名")
