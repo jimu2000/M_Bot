@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.7] - 2026-12-22
+
+- **修复创建实例页开关遮挡文字**：pages-extra.css 的 `.form-row label{display:block}` 特异性高于裸 `.switch`，把开关 label 的 inline-flex 压成 block、轨道塌陷，只剩圆钮压在标签文字上（IPv6/root 登录/DD重装/安装安全加固/关闭密码登录 5 个开关全中招）。base.css 改 `label.switch` 提升特异性，`.switch-track` 加 `display:inline-block` 双保险，375px 窄屏验证五开关完整可见。
+
 ## [3.6] - 2026-12-22
 
 - **域名功能安全审计修复（GPT+Gemini 双审核实）**：解绑删除前服务端回查 Zone/记录归属、严格 A 记录、name/content 与预期一致（CAS）才删，Web 与 Telegram 共用 safe_unbind；解绑接口与绑定/一览同一 profile 授权入口；子域名严格 label 校验（禁下划线/首尾连字符、IDNA）；实例卡片域名链接严格主机名正则；域名查询缓存按 profile 隔离+代号防旧数据回填，绑定一览响应 Cache-Control: no-store；instance_id/zone_id 格式校验，域名同步 old_ip 与当前 IP 相同直接拒绝。
