@@ -7,6 +7,11 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.3] - 2026-12-22
+
+- **域名挪到顶层**：Web 主导航新增「域名」页、Telegram 新增菜单 55「域名」，一眼看清每台实例绑定了什么域名（未绑定/未知明确区分），可在此新增/修改/解绑；实例详情原绑定弹窗移除，按钮改为跳转顶层域名页。
+- **安全防护单独安装入口（顶层）**：Web 面板主导航新增「安全防护」页（防火墙旁），Telegram 机器人新增菜单 54「安全防护」。已运行机器可单独一键安装/重装安全防护（推送 vps_security_guard/dd_security 及配套脚本、装 cron、刷新持久化基线、核查 done 标记），不再只能靠 DD 时勾选。执行前二次确认，受保护机器醒目警告；SSH 端口保持当前连接端口不变；主机密钥未确认/变更一律拒绝；失败明确报错不假成功。
+
 ## [3.2] - 2026-12-22
 
 - **安全守护持久化误报修复**：`vps_security_guard.sh` 白名单模板补自有工具（oracle_traffic_ultimate.py、crowdsec-batch-enroll.sh、traffic-report.sh、acme.sh 引号 cron 行、coraza/sysstat cron.d 行、mail_forwarder 2>> 日志）与系统服务精确二进制路径；systemd adoptable 判定提取 ExecStart 的 `path=`；已有服务内容变化时旧行不再被误判为安全服务被移除。真新增未知 cron/服务仍告警。

@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""实例详情“绑定域名”（Bot 端，v2.01）。
+"""绑定域名（Bot 端，v2.01；顶层入口菜单 55「域名」）。
 
-流程：实例详情点“🌐 绑定域名”→ 选主域名（Cloudflare Zone）
-→ 输二级域名（主机名，@ 表示根域名）→ 建 A 记录指向实例公网 IP。
+流程：实例详情点“🌐 绑定域名”或顶层菜单 55 选实例 → 选主域名
+（Cloudflare Zone）→ 输二级域名（主机名，@ 表示根域名）→ 建 A
+记录指向实例公网 IP。菜单 55 先列实例↔域名绑定一览（绑定关系
+就是 Cloudflare A 记录 content == 实例公网 IP，没有本地登记表，
+见 collect_domain_bindings，与 Web /domains 共用），点实例可绑
+新域名（复用 bd:start 流程）或解绑已有域名（二次确认后删 A
+记录）。
 
 复用现有逻辑，不另起一套：
   - Cloudflare 凭据与客户端：tgbot.cf_config.get_cf_client
@@ -27,7 +32,10 @@ from tgbot import i18n as bot_i18n
 from tgbot import menu_tracker
 from tgbot.i18n import lang_of
 from tgbot.keyboards import back_to_oracle_keyboard, cf_config_keyboard
-from tgbot.services import require_allowed, resolve_instance, run_sync
+from oci.instance import list_instances
+from oci.network import attach_public_ips
+from tgbot.services import (get_cli, get_compartment, require_allowed,
+                            resolve_instance, run_sync)
 
 logger = logging.getLogger(__name__)
 
@@ -105,10 +113,195 @@ def bind_a_record(client, zone_id, fqdn, ip, overwrite=False):
         if not overwrite:
             return "exists_conflict", existing
         updated = client.update_dns_record(
-            zone_id, existing.get("id"), "A", fqdn, ip)
+            zone_id, existing.get("id"), "A", fqdn, ip,
+            proxied=bool(existing.get("proxied")),
+            ttl=existing.get("ttl") or 1)
         return "updated", updated
     created = client.create_dns_record(zone_id, "A", fqdn, ip)
     return "created", created
+
+
+def sync_a_records_to_new_ip(old_ip, new_ip, client=None, attempts=3):
+    """换 IP 后把指向旧 IP 的 A 记录全部改到新 IP（保留橙云/TTL）。
+
+    绑定域名时不存实例↔域名关系，A 记录本身就是绑定记录：扫所有
+    Zone 里 content == old_ip 的 A 记录逐条更新。单条失败重试
+    attempts 次仍失败则记入 failed 继续其余记录，绝不静默吞掉；
+    调用方据 status 明确报错并提供重试入口（再调本函数即可，
+    已更新的记录 content 已是新 IP，不会重复改）。
+    返回 {status, old_ip, new_ip, updated:[fqdn], failed:[{name,error}]}
+    status: ok（全部更新）/ no_records（没有指向旧 IP 的记录）/
+    partial（部分失败）/ failed（全失败或查不到记录）/
+    not_configured（未配 Cloudflare 凭据，无法核查）/ unchanged。
+    """
+    result = {"status": "ok", "old_ip": old_ip, "new_ip": new_ip,
+              "updated": [], "failed": []}
+    if not old_ip or not new_ip or old_ip == new_ip:
+        result["status"] = "unchanged"
+        return result
+    if client is None:
+        try:
+            client = _get_cf_client()
+        except CloudflareError as exc:
+            if getattr(exc, "kind", "") == "config":
+                # 未配 Cloudflare 就没有经 M_Bot 绑定的域名可同步，
+                # 不误报失败；status 明示未配置供调用方区分。
+                result["status"] = "not_configured"
+                result["error"] = str(exc)
+            else:
+                result["status"] = "failed"
+                result["failed"].append(
+                    {"name": "*", "error": str(exc)})
+            return result
+    try:
+        zones = client.list_zones() or []
+    except Exception as exc:  # noqa: BLE001 - 明确回报，不静默
+        result["status"] = "failed"
+        result["failed"].append({"name": "*", "error": str(exc)})
+        return result
+    found = 0
+    for zone in zones:
+        zone_id = zone.get("id")
+        if not zone_id:
+            continue
+        try:
+            records = client.list_dns_records(zone_id, type="A") or []
+        except Exception as exc:  # noqa: BLE001
+            result["failed"].append(
+                {"name": zone.get("name") or zone_id, "error": str(exc)})
+            continue
+        for record in records:
+            if (record.get("type") or "A") != "A":
+                continue
+            if record.get("content") != old_ip:
+                continue
+            found += 1
+            name = record.get("name") or "?"
+            last_exc = None
+            for _ in range(max(1, attempts)):
+                try:
+                    client.update_dns_record(
+                        zone_id, record.get("id"), "A", name, new_ip,
+                        proxied=bool(record.get("proxied")),
+                        ttl=record.get("ttl") or 1)
+                    last_exc = None
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    last_exc = exc
+            if last_exc is None:
+                result["updated"].append(name)
+            else:
+                result["failed"].append(
+                    {"name": name, "error": str(last_exc)})
+    if result["failed"] and result["updated"]:
+        result["status"] = "partial"
+    elif result["failed"]:
+        result["status"] = "failed"
+    elif not found:
+        result["status"] = "no_records"
+    return result
+
+
+# 绑定一览扫描上限：Zone 太多时只扫前 N 个并带 warning（部分结果），
+# 避免一次打开页面就把 Cloudflare API 打爆；记录查询并发上限同理。
+MAX_BINDING_ZONES = 50
+_BINDING_SCAN_WORKERS = 8
+
+
+def normalize_instance(inst):
+    """实例字典 -> {id, name, public_ip, state}（兼容 Web 面板形状
+    {name, publicIp, state} 与 OCI 精简形状 {display-name,
+    public-ip, lifecycle-state}）。"""
+    inst = inst or {}
+    return {
+        "id": inst.get("id"),
+        "name": inst.get("name") or inst.get("display-name") or inst.get("id"),
+        "public_ip": (inst.get("public_ip") or inst.get("publicIp")
+                      or inst.get("public-ip")),
+        "state": inst.get("state") or inst.get("lifecycle-state") or "",
+    }
+
+
+def collect_domain_bindings(client, instances,
+                            max_zones=MAX_BINDING_ZONES,
+                            max_workers=_BINDING_SCAN_WORKERS):
+    """实例↔域名绑定一览：扫 Cloudflare 各 Zone 的 A 记录，
+    content == 实例公网 IP 的即该实例的绑定域名。
+
+    instances 是 normalize_instance 形状的列表。返回
+    {bindings: [{instance, domains: [{fqdn, zone_id, zone_name,
+    record_id, content, proxied}]}], warnings: [str],
+    zones_total, zones_scanned}。单个 Zone 查询失败只记 warning
+    继续其余 Zone（部分结果）；Zone 数超上限只扫前 max_zones 个
+    并记 warning。list_zones 本身失败时异常上抛，由调用方区分
+    未配置 / 查询失败（绝不把查不到说成未绑定）。
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    bindings = [{"instance": inst, "domains": []} for inst in instances]
+    by_ip = {}
+    for entry in bindings:
+        ip = (entry["instance"].get("public_ip") or "").strip()
+        if ip:
+            by_ip.setdefault(ip, []).append(entry)
+    zones = client.list_zones() or []
+    zones_total = len(zones)
+    warnings = []
+    if zones_total > max_zones:
+        warnings.append(
+            f"Cloudflare Zone 共 {zones_total} 个，超过扫描上限 "
+            f"{max_zones} 个，只扫描了前 {max_zones} 个，"
+            "绑定列表可能不完整")
+        zones = zones[:max_zones]
+    if not by_ip:
+        # 没有带公网 IP 的实例就没有可匹配的绑定，不必逐 Zone 查记录
+        # （list_zones 已调过，未配置/认证失败仍会在上面抛出来）。
+        return {"bindings": bindings, "warnings": warnings,
+                "zones_total": zones_total, "zones_scanned": 0}
+
+    def _fetch(zone):
+        zone_id = zone.get("id")
+        if not zone_id:
+            return zone, [], None
+        try:
+            records = client.list_dns_records(zone_id, type="A") or []
+        except Exception as exc:  # noqa: BLE001 - 部分失败带 warning
+            return zone, [], exc
+        return zone, records, None
+
+    if zones:
+        workers = max(1, min(max_workers, len(zones)))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(_fetch, zones))
+    else:
+        results = []
+    scanned = 0
+    for zone, records, exc in results:
+        if exc is not None:
+            logger.warning("绑定一览查 Zone %s 记录失败：%s",
+                           zone.get("name") or zone.get("id"), exc)
+            warnings.append(
+                f"Zone {zone.get('name') or zone.get('id')} 查询失败，"
+                "该 Zone 下的绑定可能未显示")
+            continue
+        scanned += 1
+        for record in records:
+            if (record.get("type") or "A") != "A":
+                continue
+            content = (record.get("content") or "").strip()
+            for entry in by_ip.get(content, []):
+                entry["domains"].append({
+                    "fqdn": record.get("name"),
+                    "zone_id": zone.get("id"),
+                    "zone_name": zone.get("name"),
+                    "record_id": record.get("id"),
+                    "content": content,
+                    "proxied": bool(record.get("proxied")),
+                })
+    for entry in bindings:
+        entry["domains"].sort(key=lambda d: (d.get("fqdn") or ""))
+    return {"bindings": bindings, "warnings": warnings,
+            "zones_total": zones_total, "zones_scanned": scanned}
 
 
 def _get_cf_client():
@@ -257,7 +450,9 @@ async def _overwrite(update, context, lang):
         client = _get_cf_client()
         await run_sync(client.update_dns_record,
                        pending["zone_id"], pending["existing_id"],
-                       "A", pending["fqdn"], pending["ip"])
+                       "A", pending["fqdn"], pending["ip"],
+                       proxied=bool(pending.get("existing_proxied")),
+                       ttl=pending.get("existing_ttl") or 1)
     except CloudflareError as exc:
         await _reply(update, context, _cf_error_text(exc, lang),
                      reply_markup=back_to_oracle_keyboard(lang=lang))
@@ -268,6 +463,43 @@ async def _overwrite(update, context, lang):
     await _reply(update, context,
                  bot_i18n.t(lang, "bind_domain.done_updated",
                             fqdn=fqdn, ip=ip, old_ip=old_ip),
+                 reply_markup=back_to_oracle_keyboard(lang=lang))
+
+
+def dns_retry_keyboard(lang="zh"):
+    """换 IP 后域名同步失败时的重试键盘。"""
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(
+            bot_i18n.t(lang, "changeip.dns_retry_button"),
+            callback_data="bd:resync")],
+    ])
+
+
+async def _resync(update, context, lang):
+    """bd:resync：重试把指向旧 IP 的 A 记录同步到新 IP。"""
+    pending = context.user_data.get("dns_sync_pending") or {}
+    old_ip, new_ip = pending.get("old_ip"), pending.get("new_ip")
+    if not old_ip or not new_ip:
+        await _reply(update, context,
+                     bot_i18n.t(lang, "bind_domain.expired"),
+                     reply_markup=back_to_oracle_keyboard(lang=lang))
+        return
+    result = await run_sync(sync_a_records_to_new_ip, old_ip, new_ip)
+    if result.get("failed"):
+        names = "、".join(f.get("name") or "?"
+                          for f in result["failed"])
+        error = result["failed"][0].get("error") or ""
+        await _reply(update, context,
+                     bot_i18n.t(lang,
+                                "changeip.dns_retry_still_failed",
+                                names=names, error=error),
+                     reply_markup=dns_retry_keyboard(lang))
+        return
+    context.user_data.pop("dns_sync_pending", None)
+    names = "、".join(result.get("updated") or []) or "-"
+    await _reply(update, context,
+                 bot_i18n.t(lang, "changeip.dns_retry_done",
+                            names=names),
                  reply_markup=back_to_oracle_keyboard(lang=lang))
 
 
@@ -290,6 +522,8 @@ async def bind_domain_callback(update: Update,
             zidx = -1
         await _pick_zone(update, context,
                          parts[2] if len(parts) >= 3 else "", zidx, lang)
+    elif action == "resync":
+        await _resync(update, context, lang)
     elif action == "overwrite":
         await _overwrite(update, context, lang)
     elif action == "cancel":
@@ -355,6 +589,8 @@ async def bind_domain_text_input(update, context):
     pending["fqdn"] = fqdn
     pending["existing_id"] = record.get("id")
     pending["existing_ip"] = record.get("content")
+    pending["existing_proxied"] = record.get("proxied")
+    pending["existing_ttl"] = record.get("ttl")
     context.user_data["bind_domain_pending"] = pending
     await _reply(update, context,
                  bot_i18n.t(lang, "bind_domain.exists_conflict",
@@ -362,3 +598,237 @@ async def bind_domain_text_input(update, context):
                             ip=ip),
                  reply_markup=bind_domain_overwrite_keyboard(lang=lang))
     return True
+
+
+# ================= 顶层菜单 55「域名」 =================
+# 一览 + 选实例绑/解绑。绑定复用 bd:start 现有流程（instances 下标
+# 与 resolve_instance 一致，handle_domains 先把实例列表存进
+# user_data["instances"]）；解绑走 dom:unbind 二次确认后删 A 记录。
+# 回调：dom:list（回一览）/ dom:inst:<idx>（实例域名详情）/
+# dom:unbind:<idx>:<didx>（解绑确认页）/ dom:unbind_yes（确认解绑，
+# 目标以 user_data["domains_unbind_pending"] 登记为准防下标串台）。
+
+def _fetch_domain_instances(context):
+    """当前账号实例列表（补公网 IP），供菜单 55 一览用。"""
+    cli = get_cli(context)
+    instances = list_instances(cli, get_compartment(context)) or []
+    attach_public_ips(cli, instances)
+    return [inst for inst in instances
+            if (inst.get("lifecycle-state") or "").upper()
+            not in ("TERMINATED", "TERMINATING")]
+
+
+def _domains_overview_text(result, cf_status, lang):
+    """绑定一览文本：每台实例一行，域名逗号分隔；CF 查不到时
+    明说未知，绝不假装未绑定。"""
+    lines = [bot_i18n.t(lang, "domains.title")]
+    if cf_status == "not_configured":
+        lines.append(bot_i18n.t(lang, "domains.cf_not_configured"))
+    elif cf_status == "error":
+        lines.append(bot_i18n.t(lang, "domains.cf_error"))
+    for warning in result.get("warnings") or []:
+        lines.append(f"⚠️ {warning}")
+    bindings = result.get("bindings") or []
+    if not bindings:
+        lines.append(bot_i18n.t(lang, "domains.no_instances"))
+    for entry in bindings:
+        inst = entry["instance"]
+        head = f"• {inst.get('name')}"
+        if inst.get("public_ip"):
+            head += f"（{inst['public_ip']}）"
+        if inst.get("state"):
+            head += f" [{inst['state']}]"
+        domains = [d.get("fqdn") for d in entry.get("domains") or []]
+        if domains:
+            tail = "、".join(domains)
+        elif not inst.get("public_ip"):
+            tail = bot_i18n.t(lang, "domains.no_ip")
+        elif cf_status != "ok":
+            tail = bot_i18n.t(lang, "domains.unknown")
+        else:
+            tail = bot_i18n.t(lang, "domains.unbound")
+        lines.append(f"{head} → {tail}")
+    lines.append(bot_i18n.t(lang, "domains.hint"))
+    return "\n".join(lines)[:4000]
+
+
+@require_allowed
+async def handle_domains(update, context):
+    """菜单 55：实例↔域名绑定一览，点实例进绑/解绑。"""
+    lang = lang_of(update, context)
+    try:
+        instances = await run_sync(_fetch_domain_instances, context)
+    except Exception as exc:  # noqa: BLE001 - 统一转提示，不透原文
+        logger.warning("域名一览列实例失败：%s", exc)
+        await _reply(update, context,
+                     bot_i18n.t(lang, "domains.load_failed"),
+                     reply_markup=back_to_oracle_keyboard(lang=lang))
+        return
+    context.user_data["instances"] = instances
+    normalized = [normalize_instance(inst) for inst in instances]
+    cf_status = "ok"
+    try:
+        client = _get_cf_client()
+        result = await run_sync(collect_domain_bindings, client,
+                                normalized)
+        if result.get("warnings"):
+            cf_status = "partial"
+    except CloudflareError as exc:
+        cf_status = ("not_configured"
+                     if getattr(exc, "kind", "") == "config" else "error")
+        result = {"bindings": [{"instance": inst, "domains": []}
+                               for inst in normalized],
+                  "warnings": [], "zones_total": 0, "zones_scanned": 0}
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("域名一览查 Cloudflare 失败：%s", exc)
+        cf_status = "error"
+        result = {"bindings": [{"instance": inst, "domains": []}
+                               for inst in normalized],
+                  "warnings": [], "zones_total": 0, "zones_scanned": 0}
+    context.user_data["domains_result"] = result
+    context.user_data["domains_cf_status"] = cf_status
+    rows = [[InlineKeyboardButton(
+        f"🌐 {entry['instance'].get('name')}",
+        callback_data=f"dom:inst:{idx}")]
+        for idx, entry in enumerate(result["bindings"])]
+    rows.append([InlineKeyboardButton(
+        bot_i18n.t(lang, "common.back_oracle"), callback_data="o:menu")])
+    await _reply(update, context,
+                 _domains_overview_text(result, cf_status, lang),
+                 reply_markup=InlineKeyboardMarkup(rows))
+
+
+async def _domains_instance_detail(update, context, idx, lang):
+    """dom:inst：某实例的域名详情（绑新 / 解绑入口）。"""
+    result = context.user_data.get("domains_result") or {}
+    bindings = result.get("bindings") or []
+    if not (0 <= idx < len(bindings)):
+        await _reply(update, context,
+                     bot_i18n.t(lang, "domains.expired"),
+                     reply_markup=back_to_oracle_keyboard(lang=lang))
+        return
+    entry = bindings[idx]
+    inst = entry["instance"]
+    cf_status = context.user_data.get("domains_cf_status") or "ok"
+    lines = [bot_i18n.t(lang, "domains.detail_title",
+                        name=inst.get("name"),
+                        ip=inst.get("public_ip") or "-")]
+    domains = entry.get("domains") or []
+    if domains:
+        lines.extend(f"• {d.get('fqdn')}" for d in domains)
+    elif cf_status not in ("ok", "partial"):
+        lines.append(bot_i18n.t(lang, "domains.unknown"))
+    else:
+        lines.append(bot_i18n.t(lang, "domains.unbound"))
+    lines.append(bot_i18n.t(lang, "domains.detail_hint"))
+    rows = [[InlineKeyboardButton(
+        bot_i18n.t(lang, "instances.action_bind_domain"),
+        callback_data=f"bd:start:{idx}")]]
+    for didx, domain in enumerate(domains):
+        rows.append([InlineKeyboardButton(
+            bot_i18n.t(lang, "domains.unbind_btn",
+                       fqdn=domain.get("fqdn")),
+            callback_data=f"dom:unbind:{idx}:{didx}")])
+    rows.append([InlineKeyboardButton(
+        bot_i18n.t(lang, "domains.back_list"), callback_data="dom:list")])
+    await _reply(update, context, "\n".join(lines)[:4000],
+                 reply_markup=InlineKeyboardMarkup(rows))
+
+
+async def _domains_unbind_confirm(update, context, idx, didx, lang):
+    """dom:unbind：解绑二次确认页（只登记 pending，不删记录）。"""
+    result = context.user_data.get("domains_result") or {}
+    bindings = result.get("bindings") or []
+    domain = None
+    if 0 <= idx < len(bindings):
+        domains = bindings[idx].get("domains") or []
+        if 0 <= didx < len(domains):
+            domain = domains[didx]
+    if not domain or not domain.get("zone_id") \
+            or not domain.get("record_id"):
+        await _reply(update, context,
+                     bot_i18n.t(lang, "domains.expired"),
+                     reply_markup=back_to_oracle_keyboard(lang=lang))
+        return
+    context.user_data["domains_unbind_pending"] = {
+        "zone_id": domain["zone_id"], "record_id": domain["record_id"],
+        "fqdn": domain.get("fqdn")}
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton(
+            bot_i18n.t(lang, "domains.unbind_confirm_btn"),
+            callback_data="dom:unbind_yes")],
+        [InlineKeyboardButton(
+            bot_i18n.t(lang, "common.cancel_button"),
+            callback_data=f"dom:inst:{idx}")],
+    ])
+    await _reply(update, context,
+                 bot_i18n.t(lang, "domains.unbind_confirm",
+                            fqdn=domain.get("fqdn")),
+                 reply_markup=keyboard)
+
+
+async def _domains_unbind_yes(update, context, lang):
+    """dom:unbind_yes：确认后删对应 A 记录（目标以 pending 为准）。"""
+    pending = context.user_data.pop("domains_unbind_pending", None) or {}
+    if not pending.get("zone_id") or not pending.get("record_id"):
+        await _reply(update, context,
+                     bot_i18n.t(lang, "domains.expired"),
+                     reply_markup=back_to_oracle_keyboard(lang=lang))
+        return
+    try:
+        client = _get_cf_client()
+        await run_sync(client.delete_dns_record,
+                       pending["zone_id"], pending["record_id"])
+    except CloudflareError as exc:
+        await _reply(update, context, _cf_error_text(exc, lang),
+                     reply_markup=back_to_oracle_keyboard(lang=lang))
+        return
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("解绑域名删记录失败：%s", exc)
+        await _reply(update, context,
+                     bot_i18n.t(lang, "bind_domain.cf_failed"),
+                     reply_markup=back_to_oracle_keyboard(lang=lang))
+        return
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton(
+            bot_i18n.t(lang, "domains.back_list"),
+            callback_data="dom:list")],
+        [InlineKeyboardButton(
+            bot_i18n.t(lang, "common.back_oracle"),
+            callback_data="o:menu")],
+    ])
+    await _reply(update, context,
+                 bot_i18n.t(lang, "domains.unbind_done",
+                            fqdn=pending.get("fqdn")),
+                 reply_markup=keyboard)
+
+
+@require_allowed
+async def domains_callback(update: Update,
+                           context: ContextTypes.DEFAULT_TYPE):
+    """处理 dom:* 回调：一览 / 实例详情 / 解绑确认 / 确认解绑。"""
+    query = update.callback_query
+    await query.answer()
+    parts = (query.data or "").split(":")
+    action = parts[1] if len(parts) >= 2 else ""
+    lang = lang_of(update, context)
+
+    def _int(pos):
+        try:
+            return int(parts[pos])
+        except (IndexError, ValueError):
+            return -1
+
+    if action == "list":
+        await handle_domains(update, context)
+    elif action == "inst":
+        await _domains_instance_detail(update, context, _int(2), lang)
+    elif action == "unbind":
+        await _domains_unbind_confirm(update, context, _int(2), _int(3),
+                                      lang)
+    elif action == "unbind_yes":
+        await _domains_unbind_yes(update, context, lang)
+    else:
+        await _reply(update, context,
+                     bot_i18n.t(lang, "common.param_error"),
+                     reply_markup=back_to_oracle_keyboard(lang=lang))

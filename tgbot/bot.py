@@ -288,6 +288,8 @@ def build_application():
     application.add_handler(CallbackQueryHandler(
         bind_domain.bind_domain_callback, pattern=r"^bd:"))
     application.add_handler(CallbackQueryHandler(
+        bind_domain.domains_callback, pattern=r"^dom:"))
+    application.add_handler(CallbackQueryHandler(
         handlers_extra.batch_toggle_callback, pattern=r"^ba:toggle:"))
     application.add_handler(CallbackQueryHandler(
         handlers_extra.batch_next_callback, pattern=r"^ba:next$"))
@@ -312,6 +314,8 @@ def build_application():
         handlers_extra.email_domains_callback, pattern=r"^em:"))
     application.add_handler(CallbackQueryHandler(
         handlers_extra.firewall_callback, pattern=r"^fw:"))
+    application.add_handler(CallbackQueryHandler(
+        handlers_extra.security_guard_callback, pattern=r"^sg:"))
     application.add_handler(CallbackQueryHandler(
         handlers_extra.tftp_callback, pattern=r"^tf:"))
     application.add_handler(CallbackQueryHandler(
@@ -485,12 +489,6 @@ def main():
         logger.warning("凭据库权限自检失败：%s", exc)
     # Startup recovery: grab tasks from this source that are still running resume from their grab_spec; other unfinished tasks are marked interrupted (web-side tasks are untouched). 启动恢复：本来源还在跑的抢机任务按 grab_spec 恢复重跑，其余未结束任务标为已中断（网页端的任务不动）。
     handlers_extra.resume_interrupted_grabs()
-    try:
-        from oci.tftp_server import get_manager
-        manager = get_manager(cli_factory=handlers_extra._get_panel_cli)
-        manager._ensure_watchdog_locked()
-    except Exception as exc:  # noqa: BLE001 - TFTP 恢复失败不拦启动
-        logger.warning("TFTP watchdog 启动失败：%s", exc)
     logger.info("机器人启动，白名单用户：%s",
                 sorted(bot_config.ALLOWED_USER_IDS))
     application.run_polling(allowed_updates=["message", "callback_query"])

@@ -169,6 +169,7 @@ from web.routes import plans as plans_routes
 from web.routes import profiles as profiles_routes
 from web.routes import quota as quota_routes
 from web.routes import rescue as rescue_routes
+from web.routes import security_guard as security_guard_routes
 from web.routes import settings as settings_routes
 from web.routes import system as system_routes
 from web.routes import volumes as volumes_routes
@@ -370,6 +371,7 @@ def create_app():
     app.include_router(batch_routes.router)
     app.include_router(favorites_routes.router)
     app.include_router(firewall_routes.router)
+    app.include_router(security_guard_routes.router)
     app.include_router(cert_routes.router)
     app.include_router(inspect_routes.router)
     app.include_router(cloudreport_routes.router)

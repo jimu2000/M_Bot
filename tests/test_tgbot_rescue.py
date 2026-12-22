@@ -175,7 +175,7 @@ class TestRescueWiring(unittest.TestCase):
         labels = dict(ORACLE_MENU_ITEMS)
         self.assertEqual(labels["rescue"], "44. 救机")
         self.assertEqual(labels["tftp"], "51. TFTP 救砖节点")
-        self.assertEqual(len(ORACLE_MENU_ITEMS), 52)  # 46 + 菜单 48/49/50/51/52/53
+        self.assertEqual(len(ORACLE_MENU_ITEMS), 54)  # 46 + 菜单 48/49/50/51/52/53/54/55
 
     def test_dispatch_has_rescue(self):
         self.assertIn("rescue", he._DISPATCH)

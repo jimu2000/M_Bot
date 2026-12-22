@@ -99,7 +99,7 @@ class TestInboxMenuWiring(unittest.TestCase):
     def test_menu_item_and_i18n(self):
         items = dict(ORACLE_MENU_ITEMS)
         self.assertEqual(items["inbox"], "53. 收信邮箱")
-        self.assertEqual(len(ORACLE_MENU_ITEMS), 52)
+        self.assertEqual(len(ORACLE_MENU_ITEMS), 54)
         entry = bot_i18n.STRINGS["menu.inbox"]
         # zh 必须与 keyboards 文字逐字相等。
         self.assertEqual(entry["zh"], items["inbox"])

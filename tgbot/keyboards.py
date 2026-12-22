@@ -94,13 +94,21 @@ callback_data 规范（Telegram 限制 64 字节，OCID 约 100 字节放不下�
     （idx 是 user_data["inbox_addresses"] 的下标）
   - "mb:deladdr_yes:<idx>" 收信邮箱：确认删除某地址
   - "mb:toggle_notify"     收信邮箱：切换新邮件通知开关
+  - "sg:list"          安全防护（菜单 54）：回选实例列表
+  - "sg:inst:<idx>"    安全防护：选实例（idx 是 user_data["sg_instances"] 下标），进二次确认
+  - "sg:go:<idx>"      安全防护：确认安装（执行 pending_sg 里登记的实例）
+  - "dom:list"         域名（菜单 55）：回绑定一览
+  - "dom:inst:<idx>"   域名：某实例的域名详情（idx 是 instances 下标）
+  - "dom:unbind:<idx>:<didx>" 域名：解绑确认页（didx 是该实例域名下标）
+  - "dom:unbind_yes"   域名：确认解绑（目标以 pending 登记为准）
 """
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 from tgbot import i18n as bot_i18n
 from tgbot.cpu_policy import get_allowed_cpu_models
-from tgbot.monitoring import (TRAFFIC_GUARD_THRESHOLD_PRESETS,
+from tgbot.monitoring import (TRAFFIC_GUARD_PRESET_LEVELS,
+                              TRAFFIC_GUARD_THRESHOLD_PRESETS,
                               fmt_threshold_gb,
                               traffic_guard_action_label)
 from tgbot.services import (
@@ -171,6 +179,8 @@ ORACLE_MENU_ITEMS = [
     ("tftp", "51. TFTP 救砖节点"),
     ("cost_guard", "52. 成本熔断"),
     ("inbox", "53. 收信邮箱"),
+    ("security_guard", "54. 安全防护"),
+    ("domains", "55. 域名"),
 ]
 # Menu items per page (2 columns, auto-paginated; total pages follow the item count). 每页显示的菜单项数（2 列，自动分页；总页数随菜单项数变化）。
 MENU_PAGE_SIZE = 22
@@ -794,22 +804,57 @@ def traffic_guard_keyboard(cfg, presets=None):
     action = cfg.get("action", "notify")
     threshold = cfg.get("threshold_gb")
     rows = [
-        [InlineKeyboardButton("✅ 关闭流量守护" if enabled else "🚀 开启流量守护",
+        [InlineKeyboardButton("✅ 关闭流量看门狗" if enabled else "🚀 开启流量看门狗",
                               callback_data="g:toggle")],
         [InlineKeyboardButton(
-            f"动作：{traffic_guard_action_label(action)}（点切换）",
-            callback_data="g:action")],
+            ("✅ " if action == a else "") + traffic_guard_action_label(a),
+            callback_data=f"g:action:{a}")
+         for a in ("notify", "block", "limit")],
+        [InlineKeyboardButton(
+            "🔔 通知：开（点关闭）" if cfg.get("notify_enabled", True)
+            else "🔕 通知：关（点开启）",
+            callback_data="g:notify")],
     ]
+    level_names = {level[0]: level[1] for level in TRAFFIC_GUARD_PRESET_LEVELS}
     for i in range(0, len(presets), 2):
         row = []
         for gb in presets[i:i + 2]:
             mark = "✅ " if gb == threshold else ""
-            row.append(InlineKeyboardButton(f"{mark}阈值 {fmt_threshold_gb(gb)}",
+            name = level_names.get(gb, "")
+            label = f"{mark}{fmt_threshold_gb(gb)} {name}".strip()
+            row.append(InlineKeyboardButton(label,
                                             callback_data=f"g:threshold:{gb}"))
         rows.append(row)
+    scope = cfg.get("instance_ids") or []
+    rows.append([InlineKeyboardButton(
+        "✏️ 自定义阈值（任意填，如 350 或 1.5TB）",
+        callback_data="g:custom")])
+    rows.append([InlineKeyboardButton(
+        f"🎯 实例范围：{len(scope)} 台指定（点选）" if scope
+        else "🎯 实例范围：全部实例（点选）",
+        callback_data="g:scope")])
+    rows.append([InlineKeyboardButton("⚡ 一键应用到全部租户/全部实例",
+                                      callback_data="g:apply_all")])
     rows.append([InlineKeyboardButton("🔓 解除限制（取消阻断/限速）",
                                       callback_data="g:unblock")])
     rows.append([InlineKeyboardButton("◀ Oracle 菜单", callback_data="o:menu")])
+    return InlineKeyboardMarkup(rows)
+
+
+def traffic_guard_scope_keyboard(instances, cfg):
+    """流量看门狗实例范围勾选键盘：空选 = 全部实例。"""
+    scope = set(cfg.get("instance_ids") or [])
+    rows = [[InlineKeyboardButton(
+        "✅ 全部实例（清空指定）" if not scope else "全部实例（清空指定）",
+        callback_data="g:scope:all")]]
+    for idx, inst in enumerate(instances or []):
+        ocid = inst.get("id") or ""
+        name = inst.get("display-name") or ocid[-4:] or "?"
+        mark = "✅" if ocid in scope else "⬜"
+        rows.append([InlineKeyboardButton(
+            f"{mark} {name}", callback_data=f"g:scope:{idx}")])
+    rows.append([InlineKeyboardButton("◀ 返回流量看门狗",
+                                      callback_data="g:back")])
     return InlineKeyboardMarkup(rows)
 
 

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{# 域名页（顶层入口，原实例详情「绑定域名」挪到这里）：
+   表格每行一台实例 + 绑定域名一览，数据 GET /api/domains/bindings
+   （A 记录 content == 实例公网 IP 即绑定；CF 未配置/查询失败时
+   接口带 cf_status + warning，本页醒目提示、绑定列显示「未知」
+   不假装未绑定）。新增复用 POST /api/instances/{id}/bind-domain
+   （冲突 409 确认覆盖）；解绑 DELETE /api/domains/bindings/
+   {zone_id}/{record_id}?confirm=true（二次确认）；修改 = 绑新
+   成功后自动解绑旧。?instance=<id> 预选实例（实例详情跳转带）。 #}
+{% block title %}域名 · M_Bot Oracle开源管理面板{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1 data-i18n="domains.title">域名</h1>
+  <label for="profile-select" style="color: var(--text-muted);">Profile</label>
+  <select id="profile-select" style="width: auto;" aria-label="切换账号"></select>
+  <span id="region-wrap" hidden>
+    <label for="region-select" style="color: var(--text-muted);" data-i18n="domains.region">区域</label>
+    <select id="region-select" style="width: auto;" aria-label="切换区域"></select>
+  </span>
+  <div class="spacer"></div>
+  <button type="button" class="btn" id="btn-refresh-domains" data-i18n="domains.refresh">↻ 刷新</button>
+</div>
+
+<p style="color: var(--text-muted); margin-top: -8px;" data-i18n="domains.intro">
+  实例↔域名绑定一览：Cloudflare 里指向实例公网 IP 的 A 记录就是绑定关系（没有单独的登记表）。在这里新增 / 修改 / 解绑；其他 DNS 记录去「DNS 管理」页维护。
+</p>
+
+<div id="domains-warning" class="card" hidden>
+  <p id="domains-warning-text" style="color: var(--danger); margin: 0;"></p>
+</div>
+
+<div id="domains-loading" class="card" style="text-align: center; color: var(--text-muted);" data-i18n="domains.loading">
+  加载中…
+</div>
+
+<div id="domains-error" class="card" hidden>
+  <p id="domains-error-text" style="color: var(--danger); margin: 0;"></p>
+</div>
+
+<div id="domains-body" hidden>
+  <div class="card">
+    <h2 data-i18n="domains.bind_title">绑定域名</h2>
+    <p id="domains-editing" class="hint" hidden>
+      <span id="domains-editing-text"></span>
+      <button type="button" class="btn btn-sm" id="domains-edit-cancel" data-i18n="domains.edit_cancel">取消修改</button>
+    </p>
+    <form id="domains-bind-form">
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: end;">
+        <div class="form-group" style="flex: 1; min-width: 200px; margin: 0;">
+          <label for="domains-instance" data-i18n="domains.instance">实例</label>
+          <select id="domains-instance" required></select>
+        </div>
+        <div class="form-group" style="flex: 1; min-width: 180px; margin: 0;">
+          <label for="domains-zone" data-i18n="instances.bind_domain_zone">主域名</label>
+          <select id="domains-zone" required></select>
+        </div>
+        <div class="form-group" style="flex: 1; min-width: 160px; margin: 0;">
+          <label for="domains-subdomain" data-i18n="instances.bind_domain_subdomain">二级域名</label>
+          <input type="text" id="domains-subdomain" placeholder="www" required autocomplete="off">
+        </div>
+        <button type="button" class="btn btn-danger" id="domains-overwrite-btn" hidden data-i18n="instances.bind_domain_overwrite">确认覆盖</button>
+        <button type="submit" class="btn btn-primary" id="domains-bind-submit" data-i18n="instances.bind_domain_submit">确认绑定</button>
+      </div>
+      <p class="hint" data-i18n="instances.bind_domain_subdomain_hint">如 www、app；@ 表示根域名</p>
+      <p class="danger-text" id="domains-exists" hidden></p>
+      <p id="domains-bind-result" hidden></p>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="domains.table_title">绑定一览</h2>
+    <div style="overflow-x: auto;">
+      <table class="data" id="domains-table">
+        <thead>
+          <tr>
+            <th data-i18n="domains.col_instance">实例</th>
+            <th data-i18n="domains.col_ip">公网 IP</th>
+            <th data-i18n="domains.col_state">状态</th>
+            <th data-i18n="domains.col_domains">绑定域名</th>
+          </tr>
+        </thead>
+        <tbody id="domains-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/domains.js?v={{ asset_version }}"></script>
+{% endblock %}
