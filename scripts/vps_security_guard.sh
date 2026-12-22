@@ -398,9 +398,11 @@ is_known_good_line() {
     # 时 "2>>/var/log/e.log" 里的 ">>" 被剥掉、只剩 "2/..."，元字
     # 符检查看不到 ">"，整行放行。2>> 不在我方白名单里（只认 ">>"
     # 与 "2>&1"），折成 2> 后残留 ">" 即被拒。
-    _clean=$(printf '%s' "$line" | sed 's#2>>[[:space:]]*/var/log/[A-Za-z0-9_.-]*\.log##g; s/2>>/2>/g; s/>>//g; s/2>&1//g')
+    # GPT 审查（v3.2）：只剥 /var/log/*.log 的 >>/2>>，其余重定向
+    # 残留 > 即拒（以前无条件剥 >>，>>/etc/cron.d/x 能绕过）。
+    _clean=$(printf '%s' "$line" | sed 's#2>>[[:space:]]*/var/log/[A-Za-z0-9_.-]*\.log##g; s#>>[[:space:]]*/var/log/[A-Za-z0-9_.-]*\.log##g; s/2>&1//g')
     case "$_clean" in
-        *';'*|*'&'*|*'|'*|*'`'*|*'$('*|*'<'*|*'>'*) return 1 ;;
+        *';'*|*'&'*|*'|'*|*'`'*|*'$('*|*'<'*|*'>'*|*'/tmp/'*|*'/dev/shm/'*) return 1 ;;
     esac
     return 0
 }
@@ -688,7 +690,16 @@ EOF
         for unit in $new_units; do
             _exec=$(systemctl show "$unit" -p ExecStart 2>/dev/null | head -1 | sed -n 's/^ExecStart={[[:space:]]*path=\([^ ;]*\).*/\1/p')
             [ -z "$_exec" ] && _exec=$(systemctl show "$unit" -p ExecStart 2>/dev/null | sed 's/^ExecStart=//' | head -1)
-            [ -n "$_exec" ] && { is_known_good_line_verified "$_exec" || adoptable=0; }
+            if [ -n "$_exec" ]; then
+                is_known_good_line_verified "$_exec" || adoptable=0
+                # GPT 审查（v3.2）：path= 可信不代表 argv 安全，argv 首
+                # token 须与 path 一致且不引用 /tmp、/dev/shm 与元字符。
+                _argv=$(systemctl show "$unit" -p ExecStart 2>/dev/null | head -1 | sed -n 's/.*argv\[\]=\(.*\); ignore_errors=.*/\1/p')
+                if [ -n "$_argv" ]; then
+                    case "$_argv" in "$_exec"|"$_exec "*) ;; *) adoptable=0 ;; esac
+                    case "$_argv" in *'/tmp/'*|*'/dev/shm/'*|*'`'*|*'$('*|*'|'*|*'&'*|*'<'*|*'>'*) adoptable=0 ;; esac
+                fi
+            fi
         done
         if [ "$adoptable" -eq 1 ]; then
             printf '%s\n' "$cron_content" > "$BASELINE_DIR/crontab.txt"
