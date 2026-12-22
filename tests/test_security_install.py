@@ -270,7 +270,7 @@ class TestConnectPortOrder(unittest.TestCase):
 
     def test_recorded_port_first(self):
         client_cls, tried = self._fake_paramiko({})
-        with patch.object(si.paramiko, "SSHClient", client_cls):
+        with patch.object(si.paramiko, "SSHClient", client_cls), patch.object(si, "_guard_pkey", return_value=None):
             _client, port = si._connect_ssh(
                 FAKE_HOST, 2222, FAKE_PASSWORD)
         self.assertEqual(tried, [2222])
@@ -279,18 +279,34 @@ class TestConnectPortOrder(unittest.TestCase):
     def test_fallback_order_default_then_22(self):
         client_cls, tried = self._fake_paramiko(
             {16789: OSError("refused")})
-        with patch.object(si.paramiko, "SSHClient", client_cls):
+        with patch.object(si.paramiko, "SSHClient", client_cls), patch.object(si, "_guard_pkey", return_value=None):
             _client, port = si._connect_ssh(
                 FAKE_HOST, None, FAKE_PASSWORD)
         self.assertEqual(tried, [16789, 22])
         self.assertEqual(port, 22)
+
+    def test_guard_key_tried_first(self):
+        seen = []
+        class _Client:
+            def load_host_keys(self, _p): pass
+            def set_missing_host_key_policy(self, _p): pass
+            def connect(self, hostname=None, port=None, **kw):
+                seen.append(kw)
+            def close(self): pass
+        sentinel = object()
+        with patch.object(si.paramiko, "SSHClient", _Client), \
+                patch.object(si, "_guard_pkey", return_value=sentinel):
+            si._connect_ssh(FAKE_HOST, 2222, FAKE_PASSWORD)
+        self.assertEqual(len(seen), 1)
+        self.assertIs(seen[0].get("pkey"), sentinel)
+        self.assertNotIn("password", seen[0])
 
     def test_unknown_host_key_no_retry(self):
         from web.ssh import UnknownHostKeyError
         client_cls, tried = self._fake_paramiko(
             {2222: UnknownHostKeyError(FAKE_HOST, 2222,
                                        "SHA256:fake", "ssh-ed25519")})
-        with patch.object(si.paramiko, "SSHClient", client_cls):
+        with patch.object(si.paramiko, "SSHClient", client_cls), patch.object(si, "_guard_pkey", return_value=None):
             with self.assertRaises(si.SecurityInstallError) as ctx:
                 si._connect_ssh(FAKE_HOST, 2222, FAKE_PASSWORD)
         self.assertEqual(tried, [2222])  # 不换端口重试

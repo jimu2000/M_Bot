@@ -220,6 +220,18 @@ def preview_security_install(instance_id, profile=None, region=None):
     }
 
 
+def _guard_pkey():
+    """守护私钥（paramiko PKey）或 None（未配置/不可用）。"""
+    try:
+        from tgbot.guard_key import ensure_guard_ssh_key
+        configured, _gen, key_path = ensure_guard_ssh_key()
+        if configured:
+            return paramiko.Ed25519Key.from_private_key_file(key_path)
+    except Exception:  # noqa: BLE001 - 密钥不可用就只走密码
+        pass
+    return None
+
+
 def _connect_ssh(host, recorded_port, password, instance_id=None):
     """按 记录端口 → 公开默认端口 → 22 顺序连 SSH（root 密码）。
 
@@ -235,53 +247,64 @@ def _connect_ssh(host, recorded_port, password, instance_id=None):
     ports = list(ssh_ports_to_try(recorded_port))
     auth_failed = False
     last_error = None
+    # 守护密钥优先（关了密码登录的机器靠它），密码回落。
+    guard_key = _guard_pkey()
+    auth_methods = []
+    if guard_key is not None:
+        auth_methods.append({"pkey": guard_key})
+    if password:
+        auth_methods.append({"password": password})
+    if not auth_methods:
+        raise SecurityInstallError(
+            "无可用 SSH 凭据：守护密钥未配置且无 root 密码。")
     for port in ports:
-        client = paramiko.SSHClient()
-        try:
-            if KNOWN_HOSTS_PATH.exists():
-                try:
-                    client.load_host_keys(str(KNOWN_HOSTS_PATH))
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning("known_hosts 读取失败：%s", exc)
-            client.set_missing_host_key_policy(
-                ConfirmingHostKeyPolicy(host, port))
-            client.connect(
-                hostname=host, port=port, username="root",
-                password=password, timeout=SSH_CONNECT_TIMEOUT,
-                banner_timeout=SSH_CONNECT_TIMEOUT,
-                look_for_keys=False, allow_agent=False)
-        except (UnknownHostKeyError, HostKeyChangedError) as exc:
-            client.close()
-            kind = ("已变更" if isinstance(exc, HostKeyChangedError)
-                    else "未知")
-            raise SecurityInstallError(
-                f"主机密钥{kind}，已拒绝连接：{host}:{port}"
-                f"（{exc.key_type} {exc.fingerprint}）。"
-                "请先在面板 Web SSH 里连接该实例、核对指纹并确认"
-                "入库，再重试安装。") from exc
-        except paramiko.BadHostKeyException as exc:
-            client.close()
-            raise SecurityInstallError(
-                f"主机密钥与 known_hosts 里存的不符：{host}:{port}，"
-                "已拒绝连接。请在面板 Web SSH 里核对指纹后确认"
-                "替换，再重试安装。") from exc
-        except paramiko.AuthenticationException:
-            client.close()
-            auth_failed = True
-            last_error = "SSH 认证失败：root 密码不正确"
-            continue
-        except (paramiko.SSHException, OSError, socket.timeout) as exc:
-            client.close()
-            last_error = f"SSH 连接失败：{exc}"
-            continue
-        if instance_id and recorded_port != port:
+        for auth in auth_methods:
+            client = paramiko.SSHClient()
             try:
-                from tgbot.instance_credentials import (
-                    update_credential_ssh_port)
-                update_credential_ssh_port(instance_id, port, ip=host)
-            except Exception:  # noqa: BLE001 - 回填失败不阻断安装
-                pass
-        return client, port
+                if KNOWN_HOSTS_PATH.exists():
+                    try:
+                        client.load_host_keys(str(KNOWN_HOSTS_PATH))
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning("known_hosts 读取失败：%s", exc)
+                client.set_missing_host_key_policy(
+                    ConfirmingHostKeyPolicy(host, port))
+                client.connect(
+                    hostname=host, port=port, username="root",
+                    **auth, timeout=SSH_CONNECT_TIMEOUT,
+                    banner_timeout=SSH_CONNECT_TIMEOUT,
+                    look_for_keys=False, allow_agent=False)
+            except (UnknownHostKeyError, HostKeyChangedError) as exc:
+                client.close()
+                kind = ("已变更" if isinstance(exc, HostKeyChangedError)
+                        else "未知")
+                raise SecurityInstallError(
+                    f"主机密钥{kind}，已拒绝连接：{host}:{port}"
+                    f"（{exc.key_type} {exc.fingerprint}）。"
+                    "请先在面板 Web SSH 里连接该实例、核对指纹并确认"
+                    "入库，再重试安装。") from exc
+            except paramiko.BadHostKeyException as exc:
+                client.close()
+                raise SecurityInstallError(
+                    f"主机密钥与 known_hosts 里存的不符：{host}:{port}，"
+                    "已拒绝连接。请在面板 Web SSH 里核对指纹后确认"
+                    "替换，再重试安装。") from exc
+            except paramiko.AuthenticationException:
+                client.close()
+                auth_failed = True
+                last_error = "SSH 认证失败：守护密钥与 root 密码均被拒绝"
+                continue
+            except (paramiko.SSHException, OSError, socket.timeout) as exc:
+                client.close()
+                last_error = f"SSH 连接失败：{exc}"
+                continue
+            if instance_id and recorded_port != port:
+                try:
+                    from tgbot.instance_credentials import (
+                        update_credential_ssh_port)
+                    update_credential_ssh_port(instance_id, port, ip=host)
+                except Exception:  # noqa: BLE001 - 回填失败不阻断安装
+                    pass
+            return client, port
     if auth_failed:
         raise SecurityInstallError(last_error or "SSH 认证失败")
     detail = last_error or "SSH 连接失败"
@@ -524,10 +547,8 @@ def _install_security_guard_locked(instance_id, profile, region):
     if not host:
         raise SecurityInstallError(
             "实例暂无公网 IP，无法 SSH 安装安全防护。")
-    if not password:
-        raise SecurityInstallError(
-            "未设置固定 root 密码（MBOT_FIXED_ROOT_PASSWORD），且该"
-            "实例没有保存的 root 密码，无法 SSH 安装。")
+    # 无密码时靠守护密钥（关密码登录的机器）；两者皆无时
+    # _connect_ssh 明确报错。
     # 本地文件先齐备再连机：缺文件直接报错，不连上才发现。
     payloads = [(name, remote, mode, _local_file_bytes(name))
                 for name, remote, mode in SUPPORT_FILES]
