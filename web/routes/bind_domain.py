@@ -33,6 +33,7 @@ from pydantic import BaseModel
 from oci.client import OCIError
 from oci.network import get_public_ip
 from tgbot.bind_domain import (bind_a_record, build_fqdn,
+                              clear_domain_lookup_cache,
                               collect_domain_bindings,
                               normalize_instance,
                               sync_a_records_to_new_ip,
@@ -232,6 +233,7 @@ def unbind_domain(zone_id: str,
                               status_code=404)
     try:
         client.delete_dns_record(zone_id, record_id)
+        clear_domain_lookup_cache()
     except CloudflareError as exc:
         return _cf_error_response(exc)
     return {"ok": True, "zone_id": zone_id, "record_id": record_id,

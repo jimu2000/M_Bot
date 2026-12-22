@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.5] - 2026-12-22
+
+- **Domain row on instance cards**: a new "Domain" row right under the public IP on Web instance cards lists all bound domains (open/copy), shows "Not bound" plus a bind entry jumping to the top-level Domains page with the instance preselected, and shows unknown explicitly when bindings cannot be checked (never faked as unbound); data reuses the bindings overview backend in one async batch request that does not block list loading. Telegram instance detail shows the same domain row under the public IP, with unbound instances pointing at the 🌐 Bind Domain button below.
+
 ## [3.4] - 2026-12-22
 
 - **Security Guard install supports guard-key auth**: real-machine verification found password SSH fails on instances with password login disabled; install now tries the guard key first and falls back to the root password, so it works with no password too.

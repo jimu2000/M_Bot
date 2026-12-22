@@ -158,6 +158,10 @@
   }
 
   function loadBindings() {
+    // Invalidate the instance-card domain cache: bind/unbind here
+    // must not leave cards showing stale bindings for 15 minutes.
+    // 清实例卡片域名缓存：这里绑/解绑后卡片不能还显示旧绑定。
+    if (MBot.cacheClear) MBot.cacheClear("dom:bindings:");
     var url = MBot.withProfile("/api/domains/bindings",
                                currentProfile, currentRegion);
     return MBot.api(url).then(function (data) {

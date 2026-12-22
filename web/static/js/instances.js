@@ -7,6 +7,8 @@
   var MBot = window.MBot;
   var instances = [];
   var volumesByInstance = {};  // Boot volumes: instance id -> /api/volumes entry (used by card rendering). 启动盘：实例 id -> /api/volumes 条目（卡片显示用）。
+  var domainsByInstance = {};  // Bound domains by instance id -> [{fqdn, proxied}] (card domain row under the public IP). 绑定域名：实例 id -> [{fqdn, proxied}]（卡片公网 IP 下方域名行）。
+  var domainCfStatus = "loading";  // loading | ok | partial | not_configured | error: unknown must never render as unbound. 域名查询状态：查不到（非 ok/partial）显示未知，绝不假装未绑定。
   var selected = {};
   var currentProfile = null;
   var currentRegion = null;  // Current working region, restored by fillRegionSelect (only multi-region accounts have the second dropdown). 当前工作区域，由 fillRegionSelect 恢复（多区账号才有二级下拉）。
@@ -334,6 +336,93 @@
     }
   }
 
+
+  // Card domain row (right under the public IP): bound domains all
+  // listed as links with a copy button; unbound shows 未绑定 plus a
+  // bind entry jumping to /domains preselecting this instance;
+  // unknown (CF not configured / query failed) is shown as unknown,
+  // never as unbound. 卡片域名行（公网 IP 正下方）：已绑定全列
+  // （可点开 + 复制），未绑定显示「未绑定」+「绑定域名」入口跳
+  // /domains 预选本实例；查不到明确显示未知，不假装未绑定。
+  function domainCell(inst) {
+    var esc = MBot.escapeHtml;
+    if (!inst.public_ip) return "—";
+    var domains = domainsByInstance[String(inst.id)] || [];
+    if (domains.length) {
+      var html = domains.map(function (d) {
+        var fqdn = String(d.fqdn || "");
+        // Only linkify a well-formed hostname; anything else from the
+        // DNS data renders as plain text (no href injection).
+        // 只给合法主机名做链接，DNS 数据里其他形状只当纯文本显示。
+        var label = /^[A-Za-z0-9_.-]+$/.test(fqdn)
+          ? '<a class="mono" href="https://' + esc(fqdn) +
+            '" target="_blank" rel="noopener noreferrer">' + esc(fqdn) +
+            "</a>"
+          : '<span class="mono">' + esc(fqdn) + "</span>";
+        return '<span class="instance-domain-item">' + label +
+          '<button type="button" class="copy-btn" data-copy="' +
+          esc(fqdn) + '" data-copy-label="' +
+          esc(tr("instances.detail_domain", "域名")) + '" title="' +
+          esc(tr("instances.domain_copy", "复制域名")) + '">⧉</button>' +
+          "</span>";
+      }).join("");
+      if (domainCfStatus === "partial") {
+        html += '<span class="instance-domain-note">' +
+          esc(tr("instances.domain_partial",
+                 "（部分 Zone 查询失败，可能不完整）")) + "</span>";
+      }
+      return html;
+    }
+    if (domainCfStatus === "loading") {
+      return '<span class="instance-domain-note">' +
+        esc(tr("instances.domain_loading", "查询中…")) + "</span>";
+    }
+    if (domainCfStatus !== "ok" && domainCfStatus !== "partial") {
+      return '<span class="instance-domain-unknown">' +
+        esc(tr("instances.domain_unknown", "未知（查不到绑定关系）")) +
+        "</span>";
+    }
+    var href = "/domains?instance=" + encodeURIComponent(inst.id) +
+      (currentProfile ? "&profile=" +
+        encodeURIComponent(currentProfile) : "") +
+      (currentRegion ? "&region=" +
+        encodeURIComponent(currentRegion) : "");
+    return '<span class="instance-domain-note">' +
+      esc(tr("instances.domain_unbound", "未绑定")) + "</span>" +
+      '<a class="btn btn-sm" href="' + esc(href) + '">' +
+      esc(tr("instances.domain_bind_btn", "绑定域名")) + "</a>";
+  }
+
+  // Domain bindings for the cards: one batch request reusing the
+  // /domains overview backend, fired after the list renders so it
+  // never slows the list down; cachedApi keeps repeat visits cheap.
+  // 卡片域名绑定：复用 /domains 一览后端一次批量拉，列表渲染后
+  // 异步发，不堵列表加载；走前端缓存，重复进页不重复扫。
+  async function loadDomainBindings(force) {
+    var profileAtStart = currentProfile;
+    var regionAtStart = currentRegion;
+    try {
+      var url = MBot.withProfile("/api/domains/bindings",
+                                 currentProfile, currentRegion);
+      var data = await MBot.cachedApi(
+        "dom:bindings:" + (currentProfile || "DEFAULT") + ":" +
+          (currentRegion || ""), url, !!force);
+      if (profileAtStart !== currentProfile ||
+          regionAtStart !== currentRegion) return;
+      domainsByInstance = {};
+      (data.bindings || []).forEach(function (entry) {
+        var iid = entry.instance && entry.instance.id;
+        if (iid) domainsByInstance[String(iid)] = entry.domains || [];
+      });
+      domainCfStatus = data.cf_status || "ok";
+    } catch (err) {
+      if (profileAtStart !== currentProfile ||
+          regionAtStart !== currentRegion) return;
+      domainCfStatus = "error";
+    }
+    if (!loading) render();
+  }
+
   function render() {
     var esc = MBot.escapeHtml;
     var grid = document.getElementById("instance-grid");
@@ -452,6 +541,7 @@
           "</div>" +
           '<div class="instance-meta">' +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_public_ip", "公网 IP")) + '</span><span class="instance-meta-value">' + ipCell + "</span></div>" +
+            '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_domain", "域名")) + '</span><span class="instance-meta-value">' + domainCell(inst) + "</span></div>" +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_root_password", "SSH连接密码")) + '</span><span class="instance-meta-value">' + pwCell + '</span></div>' +
             '<div class="instance-meta-row"><span class="instance-meta-label">Shape</span><span class="instance-meta-value mono">' + esc(fmtShape(inst.shape)) + "</span></div>" +
             '<div class="instance-meta-row"><span class="instance-meta-label">' + esc(tr("instances.detail_cpu", "CPU 型号")) + '</span><span class="instance-meta-value mono" data-cpu-model="1">' + esc(cpuModelLabel(inst.cpuModel, inst.shape, inst.cpuModelError)) + "</span></div>" +
@@ -511,6 +601,7 @@
       });
       loading = false;
       render();
+      loadDomainBindings(force);
       scheduleCpuRefresh();
       refreshCardPasswords();
       loadActiveChangeIpTasks();
@@ -1442,7 +1533,7 @@
       }
       var copyBtn = e.target.closest("[data-copy]");
       if (copyBtn) {
-        MBot.copyText(copyBtn.getAttribute("data-copy"), "IP");
+        MBot.copyText(copyBtn.getAttribute("data-copy"), copyBtn.getAttribute("data-copy-label") || "IP");
         return;
       }
       var btn = e.target.closest("[data-act]");
