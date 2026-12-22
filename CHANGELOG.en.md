@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.6] - 2026-12-22
+
+- **Domain feature security audit fixes (GPT+Gemini dual review, verified)**: unbind now re-checks zone/record ownership server-side, requires a strict A record, and only deletes when name/content match expectations (CAS), shared by Web and Telegram via safe_unbind; unbind uses the same profile authorization entry as bind/bindings; strict subdomain label validation (no underscores or leading/trailing hyphens, IDNA); strict hostname regex for domain links on instance cards; domain lookup cache isolated per profile with a generation counter against stale refill, bindings responses send Cache-Control: no-store; instance_id/zone_id format validation, domain sync rejects old_ip equal to the current IP.
+
 ## [3.5] - 2026-12-22
 
 - **Domain row on instance cards**: a new "Domain" row right under the public IP on Web instance cards lists all bound domains (open/copy), shows "Not bound" plus a bind entry jumping to the top-level Domains page with the instance preselected, and shows unknown explicitly when bindings cannot be checked (never faked as unbound); data reuses the bindings overview backend in one async batch request that does not block list loading. Telegram instance detail shows the same domain row under the public IP, with unbound instances pointing at the 🌐 Bind Domain button below.

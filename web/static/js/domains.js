@@ -94,12 +94,14 @@
           "<button type=\"button\" class=\"btn btn-sm\" data-act=\"edit\" " +
           "data-zone-id=\"" + esc(d.zone_id) + "\" data-record-id=\"" +
           esc(d.record_id) + "\" data-fqdn=\"" + esc(d.fqdn) +
-          "\" data-zone-name=\"" + esc(d.zone_name) + "\">" +
+          "\" data-zone-name=\"" + esc(d.zone_name) +
+          "\" data-content=\"" + esc(d.content || "") + "\">" +
           esc(t("domains.edit", "修改")) + "</button>" +
           "<button type=\"button\" class=\"btn btn-sm btn-danger\" " +
           "data-act=\"unbind\" data-zone-id=\"" + esc(d.zone_id) +
           "\" data-record-id=\"" + esc(d.record_id) +
-          "\" data-fqdn=\"" + esc(d.fqdn) + "\">" +
+          "\" data-fqdn=\"" + esc(d.fqdn) +
+          "\" data-content=\"" + esc(d.content || "") + "\">" +
           esc(t("domains.unbind", "解绑")) + "</button></div>";
       }).join("");
     }
@@ -208,11 +210,15 @@
     $("domains-editing").hidden = true;
   }
 
-  function unbindRecord(zoneId, recordId) {
-    return MBot.api("/api/domains/bindings/" +
+  function unbindRecord(zoneId, recordId, fqdn, content) {
+    var url = "/api/domains/bindings/" +
       encodeURIComponent(zoneId) + "/" +
-      encodeURIComponent(recordId) + "?confirm=true",
-      { method: "DELETE" });
+      encodeURIComponent(recordId) + "?confirm=true" +
+      "&expected_fqdn=" + encodeURIComponent(fqdn || "") +
+      "&expected_content=" + encodeURIComponent(content || "");
+    return MBot.api(MBot.withProfile(url, currentProfile,
+                                     currentRegion),
+                   { method: "DELETE" });
   }
 
   async function submitBind(overwrite) {
@@ -257,7 +263,7 @@
         var old = editingOld;
         clearEditing();
         try {
-          await unbindRecord(old.zone_id, old.record_id);
+          await unbindRecord(old.zone_id, old.record_id, old.fqdn, old.content);
           MBot.toast(t("domains.unbind_done",
             "✅ 已解绑：{fqdn} 的 A 记录已删除。",
             { fqdn: old.fqdn }), "success");
@@ -303,6 +309,7 @@
       fqdn: fqdn,
       zone_id: btn.getAttribute("data-zone-id"),
       record_id: btn.getAttribute("data-record-id"),
+      content: btn.getAttribute("data-content"),
     };
     $("domains-instance").value = instanceId;
     var zoneSelect = $("domains-zone");
@@ -333,7 +340,9 @@
     ).then(function (ok) {
       if (!ok) return null;
       return unbindRecord(btn.getAttribute("data-zone-id"),
-                          btn.getAttribute("data-record-id"));
+                          btn.getAttribute("data-record-id"),
+                          btn.getAttribute("data-fqdn"),
+                          btn.getAttribute("data-content"));
     }).then(function (res) {
       if (!res) return;
       MBot.toast(t("domains.unbind_done",

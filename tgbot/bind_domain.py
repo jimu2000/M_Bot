@@ -60,7 +60,7 @@ except ImportError:  # pragma: no cover - clouds 模块缺失时降级
 
 
 # A subdomain only allows letters, digits, -, _, ., or a lone @ (the root domain). 二级域名只允许字母数字、-、_、.，或单独一个 @（根域名）。
-_SUBDOMAIN_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
+_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
 
 def validate_subdomain(text):
@@ -74,13 +74,12 @@ def validate_subdomain(text):
         return True, "@"
     if not sub or len(sub) > 253:
         return False, None
-    if not _SUBDOMAIN_RE.match(sub):
+    labels = sub.split(".")
+    if any(not _LABEL_RE.match(label) for label in labels):
         return False, None
-    if sub.startswith(("-", ".")) or sub.endswith(("-", ".")):
-        return False, None
-    if ".." in sub:
-        return False, None
-    if any(not label or len(label) > 63 for label in sub.split(".")):
+    try:
+        sub.encode("idna")
+    except (UnicodeError, ValueError):
         return False, None
     return True, sub
 
@@ -123,6 +122,31 @@ def bind_a_record(client, zone_id, fqdn, ip, overwrite=False):
     created = client.create_dns_record(zone_id, "A", fqdn, ip)
     clear_domain_lookup_cache()
     return "created", created
+
+
+def safe_unbind(client, zone_id, record_id, expected_fqdn=None,
+                expected_content=None):
+    """解绑前服务端回查：zone 存在、记录在该 zone 内、type 严格
+    为 A、name/content 与预期一致（CAS）才删。返回被删记录；
+    任一不符抛 ValueError，不删。"""
+    zone = client.get_zone(zone_id)
+    if not zone or zone.get("id") != zone_id:
+        raise ValueError("zone_not_found")
+    records = client.list_dns_records(zone_id, type="A") or []
+    target = None
+    for record in records:
+        if record.get("id") == record_id:
+            target = record
+            break
+    if target is None or target.get("type") != "A":
+        raise ValueError("record_not_found")
+    if expected_fqdn and (target.get("name") or "").lower() != expected_fqdn.lower().rstrip("."):
+        raise ValueError("record_name_mismatch")
+    if expected_content and (target.get("content") or "").strip() != expected_content.strip():
+        raise ValueError("record_content_mismatch")
+    client.delete_dns_record(zone_id, record_id)
+    clear_domain_lookup_cache()
+    return target
 
 
 def sync_a_records_to_new_ip(old_ip, new_ip, client=None, attempts=3):
@@ -311,11 +335,12 @@ def collect_domain_bindings(client, instances,
 # 单实例域名查询缓存（机器人详情卡片用）：ip -> (expires, status, [fqdn])。
 # 扫全部 Zone 较慢，60 秒内重复看详情直接命中，不堵详情页。
 _DOMAIN_LOOKUP_CACHE = {}
+_DOMAIN_LOOKUP_GENERATION = 0
 _DOMAIN_LOOKUP_LOCK = threading.Lock()
 _DOMAIN_LOOKUP_TTL = 60
 
 
-def domains_for_public_ip(public_ip, client=None):
+def domains_for_public_ip(public_ip, client=None, profile=None):
     """查单个公网 IP 绑定的域名（实例卡片/详情域名行用）。
 
     返回 (status, [fqdn, ...])：status 为 ok（查到了，列表可能为空
@@ -327,8 +352,10 @@ def domains_for_public_ip(public_ip, client=None):
     if not ip:
         return "no_ip", []
     now = time.monotonic()
+    cache_key = (profile or "", ip)
     with _DOMAIN_LOOKUP_LOCK:
-        hit = _DOMAIN_LOOKUP_CACHE.get(ip)
+        generation = _DOMAIN_LOOKUP_GENERATION
+        hit = _DOMAIN_LOOKUP_CACHE.get(cache_key)
         if hit and now < hit[0]:
             return hit[1], list(hit[2])
     try:
@@ -344,14 +371,18 @@ def domains_for_public_ip(public_ip, client=None):
         fqdns = [d.get("fqdn") for d in domains if d.get("fqdn")]
         status = "partial" if result.get("warnings") else "ok"
     with _DOMAIN_LOOKUP_LOCK:
-        _DOMAIN_LOOKUP_CACHE[ip] = (now + _DOMAIN_LOOKUP_TTL, status,
-                                    list(fqdns))
+        # 写操作已清缓存（代号变了）时旧查询结果不回填。
+        if generation == _DOMAIN_LOOKUP_GENERATION:
+            _DOMAIN_LOOKUP_CACHE[cache_key] = (
+                now + _DOMAIN_LOOKUP_TTL, status, list(fqdns))
     return status, fqdns
 
 
 def clear_domain_lookup_cache():
     """清单实例域名查询缓存（绑/解绑后调用，免得卡片显示旧状态）。"""
+    global _DOMAIN_LOOKUP_GENERATION
     with _DOMAIN_LOOKUP_LOCK:
+        _DOMAIN_LOOKUP_GENERATION += 1
         _DOMAIN_LOOKUP_CACHE.clear()
 
 
@@ -504,6 +535,7 @@ async def _overwrite(update, context, lang):
                        "A", pending["fqdn"], pending["ip"],
                        proxied=bool(pending.get("existing_proxied")),
                        ttl=pending.get("existing_ttl") or 1)
+        clear_domain_lookup_cache()
     except CloudflareError as exc:
         await _reply(update, context, _cf_error_text(exc, lang),
                      reply_markup=back_to_oracle_keyboard(lang=lang))
@@ -803,7 +835,7 @@ async def _domains_unbind_confirm(update, context, idx, didx, lang):
         return
     context.user_data["domains_unbind_pending"] = {
         "zone_id": domain["zone_id"], "record_id": domain["record_id"],
-        "fqdn": domain.get("fqdn")}
+        "fqdn": domain.get("fqdn"), "content": domain.get("content")}
     keyboard = InlineKeyboardMarkup([
         [InlineKeyboardButton(
             bot_i18n.t(lang, "domains.unbind_confirm_btn"),
@@ -828,9 +860,9 @@ async def _domains_unbind_yes(update, context, lang):
         return
     try:
         client = _get_cf_client()
-        await run_sync(client.delete_dns_record,
-                       pending["zone_id"], pending["record_id"])
-        clear_domain_lookup_cache()
+        await run_sync(safe_unbind, client, pending["zone_id"],
+                       pending["record_id"], pending.get("fqdn"),
+                       pending.get("content"))
     except CloudflareError as exc:
         await _reply(update, context, _cf_error_text(exc, lang),
                      reply_markup=back_to_oracle_keyboard(lang=lang))

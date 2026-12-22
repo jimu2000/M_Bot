@@ -38,8 +38,8 @@ from web.routes import bind_domain as web_bd
 TEST_USER_ID = 123456
 TEST_CHAT_ID = 654321
 
-FAKE_ZONE_ID = "zoneid000000000000000000000001"
-FAKE_ZONE_ID_2 = "zoneid000000000000000000000002"
+FAKE_ZONE_ID = "a"*32
+FAKE_ZONE_ID_2 = "b"*32
 FAKE_INSTANCE_ID = "ocid1.instance.oc1.test000000000000000000000001"
 FAKE_IP = "203.0.113.10"
 FAKE_OLD_IP = "203.0.113.99"
@@ -117,7 +117,7 @@ class TestValidateSubdomain(unittest.TestCase):
         for text, expected in [
                 ("www", "www"), ("app", "app"), ("@", "@"),
                 ("WWW", "www"), ("  api  ", "api"),
-                ("a-b_c.d", "a-b_c.d"), ("www.", "www")]:
+                ("a-b.c-d", "a-b.c-d"), ("www.", "www")]:
             ok, normalized = bd.validate_subdomain(text)
             self.assertTrue(ok, text)
             self.assertEqual(normalized, expected)
