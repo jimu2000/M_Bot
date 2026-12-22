@@ -379,7 +379,7 @@ is_known_good_line() {
     # dd_security.sh），不受影响。
     # 自有工具/系统服务精确路径（2026-12-22 误报修复）：cron.d 内容行、
     # systemd ExecStart 的 path= 提取结果、acme.sh 引号 cron 行。
-    printf '%s' "$line" | grep -qE '^([0-9*/,-]+[[:space:]]+){5}(root[[:space:]]+)?(/opt/m_bot_vps/traffic-report\.sh|/opt/rbot-clone/scripts/mbot-web-start\.sh)([[:space:]].*)?$' && return 0
+    printf '%s' "$line" | grep -qE '^([0-9*/,-]+[[:space:]]+){5}(root[[:space:]]+)?(/opt/m_bot_vps/traffic-report\.sh|/opt/rbot-clone/scripts/mbot-web-start\.sh)([[:space:]][0-9]+)?([[:space:]]*(>>|2>>)[[:space:]]*/var/log/[A-Za-z0-9_.-]+\.log)?([[:space:]]+2>&1)?$' && return 0
     printf '%s' "$line" | grep -qE '^(/usr/sbin/(nginx|cron|sshd|vnstatd|exim4|ifup)|/usr/bin/(crowdsec|crowdsec-firewall-bouncer|fail2ban-server)|/(usr/)?lib/ufw/ufw-init|/usr/share/unattended-upgrades/unattended-upgrade-shutdown|/usr/local/bin/xray|/lib/apparmor/apparmor\.systemd|/sbin/e2scrub_all|/opt/m_bot_vps/traffic-report\.sh|/opt/rbot-clone/scripts/mbot-web-start\.sh)$' && return 0
     printf '%s' "$line" | grep -qE '^([0-9*/,-]+[[:space:]]+){5}"/root/\.acme\.sh"/acme\.sh --cron --home "/root/\.acme\.sh" > /dev/null$' && return 0
     printf '%s' "$line" | grep -qE '^0 4 \* \* 0 root apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade modsecurity-crs libcoraza1 >> /var/log/coraza-update\.log 2>&1 && nginx -t >> /var/log/coraza-update\.log 2>&1 && systemctl reload nginx >> /var/log/coraza-update\.log 2>&1$' && return 0
@@ -686,7 +686,7 @@ EOF
 $added
 EOF
         for unit in $new_units; do
-            _exec=$(systemctl show "$unit" -p ExecStart 2>/dev/null | head -1 | sed -n 's/.*path=\([^ ;]*\).*/\1/p')
+            _exec=$(systemctl show "$unit" -p ExecStart 2>/dev/null | head -1 | sed -n 's/^ExecStart={[[:space:]]*path=\([^ ;]*\).*/\1/p')
             [ -z "$_exec" ] && _exec=$(systemctl show "$unit" -p ExecStart 2>/dev/null | sed 's/^ExecStart=//' | head -1)
             [ -n "$_exec" ] && { is_known_good_line_verified "$_exec" || adoptable=0; }
         done
