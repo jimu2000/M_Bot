@@ -17,6 +17,13 @@ HOST_ID="$(hostname 2>/dev/null || echo unknown)"
 HOST_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 [ -z "$HOST_IP" ] && HOST_IP="?"
 mkdir -p "$STATE_DIR" "$BASELINE_DIR" 2>/dev/null
+ALERT_FAILED=0
+# flock 防并发（cron 与手动/dd 安装时并发跑基线竞态）
+if command -v flock >/dev/null 2>&1; then
+    exec 9>"$STATE_DIR/.guard.lock"
+    flock -w 120 9 2>/dev/null || { echo "另一 guard 实例运行中，跳过" >&2; exit 0; }
+fi
+atomic_write() { local f="$1"; cat > "$f.tmp.$$" && mv "$f.tmp.$$" "$f"; }
 
 # ---------- 容器检测 ----------
 # LXC/Docker 等容器里 /proc/loadavg 反映的是宿主机负载（内核不隔离 loadavg），
@@ -56,7 +63,7 @@ fi
 # ---------- 工具函数 ----------
 json_safe() { printf '%s' "$1" | tr -d '"\\' | tr '\n\r\t' '   ' | head -c 900; }
 
-bark_enc() {
+bark_enc_core() {
     local title body sound key iv key_hex iv_hex json ct resp
     [ -n "$BARK_KEY" ] || { echo "bark_enc: 未找到 Bark 设备 Key，跳过推送" >&2; return 1; }
     title=$(json_safe "$1"); body=$(json_safe "$2"); sound="${3:-alarm}"
@@ -68,7 +75,7 @@ bark_enc() {
     iv_hex=$(printf '%s' "$iv" | od -An -tx1 -v | tr -d ' \n')
     json="{\"title\":\"$title\",\"body\":\"$body\",\"sound\":\"$sound\"}"
     ct=$(printf '%s' "$json" | openssl enc -aes-256-cbc -K "$key_hex" -iv "$iv_hex" 2>/dev/null | base64 -w 0) || return 1
-    json="{\"device_key\":\"$BARK_KEY\",\"title\":\"$title\",\"body\":\"$body\",\"sound\":\"$sound\",\"group\":\"VPS 安全监控\",\"ciphertext\":\"$ct\",\"iv\":\"$iv\"}"
+    json="{\"device_key\":\"$BARK_KEY\",\"group\":\"VPS 安全监控\",\"ciphertext\":\"$ct\",\"iv\":\"$iv\"}"
     # S6：Key 放 POST JSON body 经 stdin 传（--data @-），不在 URL/argv 里。
     # title/body 已过 json_safe（去引号/反斜杠），ciphertext/iv 是 base64，
     # BARK_KEY 是设备 Key（字母数字），printf 拼 JSON 安全。
@@ -86,6 +93,8 @@ should_alert() {
     [ "$age" -ge "$cooldown" ]
 }
 mark_alerted() { touch "$STATE_DIR/$1"; }
+# 推送成功才允许调用方 mark/sig：失败记 ALERT_FAILED 且返回非0。
+bark_enc() { if bark_enc_core "$@"; then return 0; else ALERT_FAILED=1; log "Bark 推送失败，未进入冷却/去重，下次重试"; return 1; fi; }
 clear_alerted() { rm -f "$STATE_DIR/$1"; }
 
 log() { echo "$(date '+%F %T') $*"; }
@@ -101,7 +110,7 @@ detect_ssh_port() {
     # 不用 grep -P（PCRE 只在 GNU grep 上有，BusyBox/Alpine 等没有；且
     # Debian/Ubuntu 之外的 systemd 发行版未必装 GNU grep）：awk 切分
     # 第 4 列（Local Address:Port）的最后一段，IPv4/IPv6 通用。
-    port=$(ss -tlnp 2>/dev/null | awk '/sshd/ {n=split($4, a, ":"); if (n>0) {print a[n]; exit}}' || true)
+    port=$(ss -tlnp 2>/dev/null | awk '/sshd/ {n=split($4, a, ":"); p=a[n]; if (p != "22" && p != "") {print p; found=1; exit} if (first=="") first=p} END {if (!found && first!="") print first}' || true)
     case "$port" in ''|*[!0-9]*) port="" ;; esac
     if [ -n "$port" ]; then echo "$port"; return; fi
     # 2. sshd -T (authoritative over the raw file). sshd -T（比直接读文件准）。
@@ -200,8 +209,7 @@ sync_ssh_port() {
     # ---- 端口变化通知（只报一次，冷却复用 should_alert） ----
     if [ "$changed" = "1" ]; then
         if should_alert "ssh_port_alerted" 86400; then
-            bark_enc "SSH 端口已变化，防护已自动跟上" "主机 $HOST_ID ($HOST_IP)：SSH 端口变为 $current_port，UFW 与 fail2ban 已自动同步。" "minuet"
-            mark_alerted "ssh_port_alerted"
+            bark_enc "SSH 端口已变化，防护已自动跟上" "主机 $HOST_ID ($HOST_IP)：SSH 端口变为 $current_port，UFW 与 fail2ban 已自动同步。" "minuet" && mark_alerted "ssh_port_alerted"
         fi
         log "SSH 端口同步：端口变化已同步（当前端口 $current_port）"
     fi
@@ -212,6 +220,19 @@ sync_ssh_port() {
 # 白名单判定：守护进程名精确匹配；内核线程用锚定正则（必须带 /数字，
 # 如 kworker/0:1H、ksoftirqd/0、migration/0、rcuop/0，或完整名 rcu_gp），
 # kworker-evil、rcu-malware 这类带横杠的仿冒名一律不放行。
+is_whitelisted_pid() { # comm 白名单 + exe 路径核验，防改名冒充
+    local pid="$1" comm="$2" exe
+    is_whitelisted_comm "$comm" || return 1
+    exe=$(readlink "/proc/$pid/exe" 2>/dev/null || echo "")
+    [ -z "$exe" ] && return 0  # 内核线程
+    case "$exe" in /tmp/*|/dev/shm/*|/var/tmp/*|*"(deleted)") return 1;; esac
+    case "$comm" in
+        xray) case "$exe" in */xray) return 0;; *) return 1;; esac;;
+        nginx) case "$exe" in */nginx) return 0;; *) return 1;; esac;;
+    esac
+    return 0
+}
+proc_cpu_ticks() { awk '{print $14+$15}' "/proc/$1/stat" 2>/dev/null || echo ""; }
 is_whitelisted_comm() {
     local comm="$1"
     case "$comm" in
@@ -230,9 +251,14 @@ check_cpu() {
 
     top_pid=""; top_name=""; top_cpu=""
     while read -r pid comm cpu; do
-        is_whitelisted_comm "$comm" && continue
+        is_whitelisted_pid "$pid" "$comm" && continue
+        # ps %cpu 是生命周期平均：对候选做 2 秒间隔采样算当前占用。
+        _t1=$(proc_cpu_ticks "$pid"); sleep 2; _t2=$(proc_cpu_ticks "$pid")
+        if [ -n "$_t1" ] && [ -n "$_t2" ]; then
+            cpu=$(awk -v d="$((_t2-_t1))" 'BEGIN{printf "%.1f", d/2}')
+        fi
         top_pid="$pid"; top_name="$comm"; top_cpu="$cpu"; break
-    done < <(ps -eo pid,comm,%cpu --sort=-%cpu 2>/dev/null | tail -n +2 | head -10)
+    done < <(ps -eo pid,comm,%cpu --sort=-%cpu 2>/dev/null | tail -n +2 | head -50)
 
     suspect_file="$STATE_DIR/cpu_suspect"
     # 规则 A：单个非白名单进程 CPU > 50%，连续两次检查都存在 → 报警
@@ -240,10 +266,11 @@ check_cpu() {
         if [ -f "$suspect_file" ]; then
             local old_pid old_name
             read -r old_pid old_name < "$suspect_file" 2>/dev/null
-            if [ "$old_pid" = "$top_pid" ] && [ "$old_name" = "$top_name" ]; then
+            if [ "$old_pid" != "$top_pid" ] || [ "$old_name" != "$top_name" ]; then
+                echo "$top_pid $top_name" > "$suspect_file"
+            elif [ "$old_pid" = "$top_pid" ] && [ "$old_name" = "$top_name" ]; then
                 if should_alert "cpu_alerted" 43200; then
-                    bark_enc "CPU 异常告警" "主机 $HOST_ID ($HOST_IP)：进程 $top_name (PID $top_pid) CPU 占用 $top_cpu%，已持续超过 10 分钟，疑似挖矿，请检查。" "alarm"
-                    mark_alerted "cpu_alerted"
+                    bark_enc "CPU 异常告警" "主机 $HOST_ID ($HOST_IP)：进程 $top_name (PID $top_pid) CPU 占用 $top_cpu%，已持续超过 10 分钟，疑似挖矿，请检查。" "alarm" && mark_alerted "cpu_alerted"
                     log "CPU 报警: $top_name PID $top_pid CPU $top_cpu%"
                 fi
             fi
@@ -253,8 +280,7 @@ check_cpu() {
     else
         rm -f "$suspect_file"
         if [ -f "$STATE_DIR/cpu_alerted" ]; then
-            bark_enc "CPU 已恢复正常" "主机 $HOST_ID ($HOST_IP)：CPU 占用已恢复正常。" "minuet"
-            clear_alerted "cpu_alerted"
+            bark_enc "CPU 已恢复正常" "主机 $HOST_ID ($HOST_IP)：CPU 占用已恢复正常。" "minuet" && clear_alerted "cpu_alerted"
             log "CPU 恢复通知已发送"
         fi
     fi
@@ -267,8 +293,7 @@ check_cpu() {
     elif awk -v l="$load1" -v n="$ncpu" 'BEGIN{exit !(l > 2*n)}'; then
         if [ -f "$STATE_DIR/load_suspect" ]; then
             if should_alert "load_alerted" 43200; then
-                bark_enc "系统负载异常" "主机 $HOST_ID ($HOST_IP)：1 分钟负载 $load1，CPU 核数 $ncpu，负载持续过高，疑似挖矿或异常进程，请检查。" "alarm"
-                mark_alerted "load_alerted"
+                bark_enc "系统负载异常" "主机 $HOST_ID ($HOST_IP)：1 分钟负载 $load1，CPU 核数 $ncpu，负载持续过高，疑似挖矿或异常进程，请检查。" "alarm" && mark_alerted "load_alerted"
                 log "负载报警: load $load1 / ncpu $ncpu"
             fi
         else
@@ -287,12 +312,14 @@ check_mining() {
     found=$(ss -tnp state established 2>/dev/null | awk -v ports="$ports" '
         NR>1 {
             peer=$5; n=split(peer, parts, ":"); port=parts[n]
-            if (port ~ "^(" ports ")$") {
+            local_addr=$4; m=split(local_addr, lp, ":"); lport=lp[m]
+            if (port ~ "^(" ports ")$" && lport+0 > 32768) {
                 proc="(unknown)"
                 if (index($0, "users:((\"") > 0) {
                     proc=substr($0, index($0, "users:((\"") + 9)
                     sub(/".*$/, "", proc)
                 }
+                if (proc ~ /^(xray|nginx|sshd|crowdsec)$/) next
                 print port, peer, proc
             }
         }')
@@ -302,15 +329,12 @@ check_mining() {
         if [ ! -f "$sig_file" ] || [ "$(cat "$sig_file" 2>/dev/null)" != "$sig" ]; then
             local detail
             detail=$(printf '%s' "$found" | head -3 | tr '\n' ';' | head -c 400)
-            bark_enc "疑似挖矿连接" "主机 $HOST_ID ($HOST_IP)：发现到矿池端口的出站连接：$detail，请检查。" "alarm"
-            echo "$sig" > "$sig_file"
-            mark_alerted "mining_alerted"
+            if bark_enc "疑似挖矿连接" "主机 $HOST_ID ($HOST_IP)：发现到矿池端口的出站连接：$detail，请检查。" "alarm"; then echo "$sig" > "$sig_file"; mark_alerted "mining_alerted"; fi
             log "挖矿连接报警: $detail"
         elif should_alert "mining_alerted" 86400; then
             local detail
             detail=$(printf '%s' "$found" | head -3 | tr '\n' ';' | head -c 400)
-            bark_enc "疑似挖矿连接（持续）" "主机 $HOST_ID ($HOST_IP)：矿池连接仍在持续：$detail，请检查。" "alarm"
-            mark_alerted "mining_alerted"
+            bark_enc "疑似挖矿连接（持续）" "主机 $HOST_ID ($HOST_IP)：矿池连接仍在持续：$detail，请检查。" "alarm" && mark_alerted "mining_alerted"
             log "挖矿连接提醒: $detail"
         fi
     else
@@ -324,7 +348,7 @@ check_mining() {
 baseline_check() {
     local name="$1" content="$2" f="$BASELINE_DIR/$1"
     if [ ! -f "$f" ]; then
-        printf '%s\n' "$content" > "$f"
+        printf '%s\n' "$content" | atomic_write "$f"
         log "基线已创建: $name"
         return 2
     fi
@@ -370,6 +394,7 @@ is_known_good_line() {
     line=$(printf '%s' "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
     [ -z "$line" ] && return 0
     case "$line" in \#*) return 0 ;; esac
+    printf '%s' "$line" | grep -qE '^(PATH|SHELL|MAILTO|HOME|LANG|LC_ALL)=[^;|&`$<>]*$' && return 0
     # P2（ChatGPT 批 5，v2.29.2）：白名单改精确绝对路径锚定——以前
     # 目录与脚本名之间有 [^[:space:]]* 前缀，/usr/local/bin/evil-
     # vps_security_guard.sh 这类带任意前缀的伪装名也能匹配白名单
@@ -400,6 +425,7 @@ is_known_good_line() {
     # 与 "2>&1"），折成 2> 后残留 ">" 即被拒。
     # GPT 审查（v3.2）：只剥 /var/log/*.log 的 >>/2>>，其余重定向
     # 残留 > 即拒（以前无条件剥 >>，>>/etc/cron.d/x 能绕过）。
+    case "$line" in *'2>>'*) return 1;; esac
     _clean=$(printf '%s' "$line" | sed 's#2>>[[:space:]]*/var/log/[A-Za-z0-9_.-]*\.log##g; s#>>[[:space:]]*/var/log/[A-Za-z0-9_.-]*\.log##g; s/2>&1//g')
     case "$_clean" in
         *';'*|*'&'*|*'|'*|*'`'*|*'$('*|*'<'*|*'>'*|*'/tmp/'*|*'/dev/shm/'*) return 1 ;;
@@ -465,6 +491,17 @@ check_new_service() {
         *) [ -n "$unit_file" ] && return 0 ;;
     esac
     [ -z "$exec_line" ] && return 1
+    # 任意未知二进制（非已知模板）一律可疑，不只认关键词。
+    _known=1
+    while IFS= read -r _l; do
+        [ -z "$_l" ] && continue
+        _p=$(printf '%s' "$_l" | sed -n 's/.*path=\([^ ;]*\).*/\1/p')
+        [ -z "$_p" ] && _p=$(printf '%s' "$_l" | sed 's/^ExecStart[^=]*=//' | awk '{print $1}')
+        if declare -F is_known_good_line_verified >/dev/null; then is_known_good_line_verified "$_p" || _known=0; else is_known_good_line "$_p" || _known=0; fi
+    done <<EOF2
+$exec_line
+EOF2
+    [ "$_known" = "1" ] || return 0
     # M-7（v2.29.2）：可疑特征优先于良性豁免。以前 is_known_good_text
     # 先跑：ExecStart 文本里任一处提到我方工具名（如行尾注释），整
     # 段就跳过可疑检查，恶意行 + 工具名行拼在一起也被抑制（报警级
@@ -525,7 +562,7 @@ systemd_baseline_content() {
                 printf '%s DropIn:%s sha256=missing\n' "$unit" "$drop"
             fi
         done
-        printf '%s\n' "$show" | grep '^ExecStart' | while IFS= read -r _line; do
+        printf '%s\n' "$show" | grep '^ExecStart' | sed -E 's/start_time=\[[^]]*\]//g; s/pid=[0-9]+//g; s/code=[^ ;]+//g; s/status=[0-9/]+//g' | while IFS= read -r _line; do
             printf '%s %s\n' "$unit" "$_line"
         done
     done <<EOF
@@ -556,7 +593,7 @@ check_persistence() {
     cron_content=$(crontab -l 2>/dev/null || echo "(no crontab)")
     baseline_check "crontab.txt" "$cron_content"; rc=$?
     [ "$rc" -eq 1 ] && changed="$changed crontab"
-    crond_content=$(find /etc/cron.d -type f -exec sha256sum {} \; 2>/dev/null | sort)
+    crond_content=$(find /etc/cron.d \( -type f -o -type l \) -print0 2>/dev/null | sort -z | xargs -0 -r sha256sum 2>/dev/null | sort -k2)
     baseline_check "cron_d.txt" "$crond_content"; rc=$?
     [ "$rc" -eq 1 ] && changed="$changed cron.d"
     systemd_content=$(systemd_baseline_content)
@@ -583,8 +620,9 @@ check_persistence() {
         *cron.d*)
             # cron.d 基线是哈希列表：找出新增/变化的文件，读内容再判
             f=$(printf '%s\n' "$crond_content" \
-                | diff "$BASELINE_DIR/cron_d.txt" - 2>/dev/null | grep '^> ' | awk '{print $3}')
+                | diff "$BASELINE_DIR/cron_d.txt" - 2>/dev/null | grep '^> ' | sed 's/^> [0-9a-f]*[[:space:]][* ]//')
             added="$added $(for x in $f; do [ -f "$x" ] && cat "$x"; done 2>/dev/null)"
+            removed="$removed $(printf '%s\n' "$crond_content" | diff "$BASELINE_DIR/cron_d.txt" - 2>/dev/null | grep '^< ' | sed 's/^< [0-9a-f]*[[:space:]][* ]//')"
             detail="$detail[cron.d 变化文件] $f $added "
             ;;
     esac
@@ -629,7 +667,7 @@ check_persistence() {
         *authorized_keys*)
             # 新 SSH 公钥一律判可疑（可能是后门），必须人工确认
             suspicious=1
-            detail="$detail[authorized_keys 变化] 请核对新增公钥 "
+            detail="$detail[authorized_keys 变化 sha256=$(printf '%s' "$auth_content" | sha256sum | cut -d' ' -f1) 指纹=$(printf '%s' "$auth_content" | ssh-keygen -lf - 2>/dev/null | awk '{print $2}' | tr '\n' ',')] 请核对新增公钥 "
             ;;
     esac
     # 新增的 cron 内容：可疑特征优先于良性豁免（M-7，v2.29.2）——
@@ -659,13 +697,12 @@ EOF
     echo "$(date '+%F %T') 持久化变化:$changed $detail" >> "$STATE_DIR/persist_changes.log"
     log "持久化变化:$changed $detail"
     sig_file="$STATE_DIR/persist_sig"
-    sig=$(printf '%s' "$changed $detail" | sha256sum | cut -d' ' -f1)
+    sig=$(printf '%s' "$changed $detail $(printf '%s' "$cron_content$crond_content$systemd_content$auth_content" | sha256sum | cut -d' ' -f1)" | sha256sum | cut -d' ' -f1)
     if [ "$suspicious" -eq 1 ]; then
         # 异常：推送报警，附上实际变化内容；同一变化只推一次，不每天重复
         if [ ! -f "$sig_file" ] || [ "$(cat "$sig_file" 2>/dev/null)" != "$sig" ]; then
             detail=$(printf '%s' "$detail" | tr '\n' ' ' | head -c 400)
-            bark_enc "可疑持久化变化" "主机 $HOST_ID ($HOST_IP)：发现可疑持久化变化（$changed），请检查是否被入侵。变化：$detail" "alarm"
-            echo "$sig" > "$sig_file"
+            bark_enc "可疑持久化变化" "主机 $HOST_ID ($HOST_IP)：发现可疑持久化变化（$changed），请检查是否被入侵。变化：$detail" "alarm" && echo "$sig" > "$sig_file"
             log "持久化可疑变化报警:$changed $detail"
         else
             log "持久化可疑变化与上次相同，不重复报警:$changed"
@@ -677,6 +714,8 @@ EOF
         # 只报警、不更新基线）。
         adoptable=1
         case "$changed" in *authorized_keys*) adoptable=0 ;; esac
+        # 删除型变化一律不自动采纳（删监控/删文件洗白）。
+        [ -n "$(printf '%s' "$removed" | tr -d ' \n')" ] && adoptable=0
         for unit in $removed; do
             case " $new_units " in *" $unit "*) continue ;; esac
             printf '%s' "$unit" | grep -qiE 'crowdsec|fail2ban|ufw|security_guard|rkhunter' && adoptable=0
@@ -702,10 +741,9 @@ EOF
             fi
         done
         if [ "$adoptable" -eq 1 ]; then
-            printf '%s\n' "$cron_content" > "$BASELINE_DIR/crontab.txt"
-            printf '%s\n' "$crond_content" > "$BASELINE_DIR/cron_d.txt"
-            printf '%s\n' "$systemd_content" > "$BASELINE_DIR/systemd.txt"
-            printf '%s\n' "$auth_content" > "$BASELINE_DIR/authorized_keys.txt"
+            case "$changed" in *crontab*) printf '%s\n' "$cron_content" | atomic_write "$BASELINE_DIR/crontab.txt";; esac
+            case "$changed" in *cron.d*) printf '%s\n' "$crond_content" | atomic_write "$BASELINE_DIR/cron_d.txt";; esac
+            case "$changed" in *systemd*) printf '%s\n' "$systemd_content" | atomic_write "$BASELINE_DIR/systemd.txt";; esac
             rm -f "$sig_file"
             detail_short=$(printf '%s' "$detail" | tr '\n' ' ' | head -c 400)
             bark_enc "持久化变化已自动采纳" "主机 $HOST_ID ($HOST_IP)：新增内容完全匹配已知模板，已自动采纳进基线（$changed）。变化：$detail_short" "minuet"
@@ -715,8 +753,7 @@ EOF
             # 未完全匹配模板：通知一次（sig 去重），不采纳进基线。
             if [ ! -f "$sig_file" ] || [ "$(cat "$sig_file" 2>/dev/null)" != "$sig" ]; then
                 detail_short=$(printf '%s' "$detail" | tr '\n' ' ' | head -c 400)
-                bark_enc "持久化变化待确认" "主机 $HOST_ID ($HOST_IP)：发现新增持久化内容（$changed），未完全匹配已知模板，未自动采纳，请人工确认。变化：$detail_short" "minuet"
-                echo "$sig" > "$sig_file"
+                bark_enc "持久化变化待确认" "主机 $HOST_ID ($HOST_IP)：发现新增持久化内容（$changed），未完全匹配已知模板，未自动采纳，请人工确认。变化：$detail_short" "minuet" && echo "$sig" > "$sig_file"
                 log "持久化变化待确认（未采纳）:$changed $detail"
             else
                 log "持久化变化与上次相同，不重复通知:$changed"
@@ -732,7 +769,7 @@ run_rkhunter() {
         return 1
     fi
     local out warn_count sig sig_file
-    out=$(rkhunter --check --skip-keypress --report-warnings-only 2>&1)
+    out=$(rkhunter --check --skip-keypress --report-warnings-only 2>&1); _rk_rc=$?
     warn_count=$(printf '%s' "$out" | grep -cE "Warning:" || true)
     warn_count=$(printf '%s' "$warn_count" | tr -d ' ')
     [ -z "$warn_count" ] && warn_count=0
@@ -742,12 +779,14 @@ run_rkhunter() {
         if [ ! -f "$sig_file" ] || [ "$(cat "$sig_file" 2>/dev/null)" != "$sig" ]; then
             local sample
             sample=$(printf '%s' "$out" | grep -i "Warning:" | head -5 | tr '\n' ';' | head -c 500)
-            bark_enc "rkhunter 发现警告" "主机 $HOST_ID ($HOST_IP)：rkhunter 检查发现 $warn_count 条警告：$sample 详情见 /var/log/rkhunter.log" "alarm"
-            echo "$sig" > "$sig_file"
+            bark_enc "rkhunter 发现警告" "主机 $HOST_ID ($HOST_IP)：rkhunter 检查发现 $warn_count 条警告：$sample 详情见 /var/log/rkhunter.log" "alarm" && echo "$sig" > "$sig_file"
             log "rkhunter 报警: $warn_count 条警告"
         else
             log "rkhunter: 警告与上次相同，不重复报警 ($warn_count 条)"
         fi
+    elif [ "${_rk_rc:-0}" -ne 0 ]; then
+        bark_enc "rkhunter 检查失败" "主机 $HOST_ID ($HOST_IP)：rkhunter 退出码 $_rk_rc 且无 Warning 行，检查未完成：$(printf '%s' "$out" | tail -3 | tr '\n' ';' | head -c 300)" "alarm" || true
+        log "rkhunter 检查失败 rc=$_rk_rc"
     else
         rm -f "$sig_file"
         log "rkhunter: 无警告"
@@ -779,5 +818,6 @@ case "${1:-}" in
         check_cpu
         check_mining
         check_persistence
+        [ "$ALERT_FAILED" = "1" ] && exit 1
         ;;
 esac

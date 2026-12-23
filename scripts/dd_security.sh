@@ -31,6 +31,8 @@ exec > >(tee -a /var/log/dd-security.log) 2>&1
 echo "===== DD 安全加固开始 $(date '+%F %T') ====="
 # 清掉上次残留的标记，避免旧标记让调用方误判本次结果。
 rm -f /var/log/dd-security.done /var/log/dd-security.failed
+FAILURES=""
+note_failure() { FAILURES="$FAILURES $1"; echo "失败记录：$1"; }
 
 # ---------- 配置区（文件顶端，方便修改） ----------
 # 目标 SSH 端口：本脚本唯一写死端口数字的地方。
@@ -76,11 +78,24 @@ check_distro_gate || exit 1
 # 注意：sshd 重启不杀已有连接，但之后新连接须走目标端口；DD 初始化任务
 # 跑完本脚本后，须用目标端口连实例。
 set_ssh_port() {
-    local conf="/etc/ssh/sshd_config.d/00-mbot-port.conf"
+    local conf="/etc/ssh/sshd_config.d/00-mbot-port.conf" f
     mkdir -p /etc/ssh/sshd_config.d
+    # Port 是累加语义：注释掉主配置与其它 drop-in 的 Port 行，只留目标端口。
+    for f in /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf; do
+        [ -f "$f" ] || continue
+        [ "$f" = "$conf" ] && continue
+        sed -i -E 's/^[[:space:]]*Port[[:space:]]+/# mbot-disabled Port /I' "$f" 2>/dev/null || true
+    done
     printf 'Port %s\n' "$SSH_TARGET_PORT" > "$conf"
     chmod 644 "$conf"
     sshd -t || { echo "错误：sshd 配置校验失败，退出。"; return 1; }
+    # Ubuntu ssh.socket 激活时监听端口由 socket unit 决定，drop-in Port 被忽略。
+    if systemctl is-active --quiet ssh.socket 2>/dev/null; then
+        mkdir -p /etc/systemd/system/ssh.socket.d
+        printf '[Socket]\nListenStream=\nListenStream=%s\n' "$SSH_TARGET_PORT" > /etc/systemd/system/ssh.socket.d/00-mbot-port.conf
+        systemctl daemon-reload 2>/dev/null || true
+        systemctl restart ssh.socket 2>/dev/null || true
+    fi
     if systemctl restart sshd 2>/dev/null || systemctl restart ssh 2>/dev/null; then
         echo "sshd 已重启，SSH 端口改为 $SSH_TARGET_PORT"
     else
@@ -98,8 +113,7 @@ set_ssh_port() {
     echo "错误：$SSH_TARGET_PORT 端口未监听，退出。"
     return 1
 }
-set_ssh_port || exit 1
-
+# set_ssh_port 延后到装包成功后调用（装包失败时 SSH 未动，无暴露窗口）。
 # ---------- SSH 端口自动识别 ----------
 # SSH port auto-detection: the actual sshd listening port wins, then
 # sshd_config, then 22. fail2ban 与流量看门狗都用这个端口，不写死。
@@ -109,7 +123,7 @@ detect_ssh_port() {
     # 不用 grep -P（PCRE 只在 GNU grep 上有，BusyBox/Alpine 等没有；且
     # Debian/Ubuntu 之外的 systemd 发行版未必装 GNU grep）：awk 切分
     # 第 4 列（Local Address:Port）的最后一段，IPv4/IPv6 通用。
-    port=$(ss -tlnp 2>/dev/null | awk '/sshd/ {n=split($4, a, ":"); if (n>0) {print a[n]; exit}}' || true)
+    port=$(ss -tlnp 2>/dev/null | awk '/sshd/ {n=split($4, a, ":"); p=a[n]; if (p != "22" && p != "") {print p; found=1; exit} if (first=="") first=p} END {if (!found && first!="") print first}' || true)
     case "$port" in ''|*[!0-9]*) port="" ;; esac
     if [ -n "$port" ]; then echo "$port"; return; fi
     # 2. sshd -T (authoritative over the raw file). sshd -T（比直接读文件准）。
@@ -124,7 +138,7 @@ detect_ssh_port() {
     echo "22"
 }
 SSH_PORT=$(detect_ssh_port)
-echo "检测到 SSH 端口：$SSH_PORT"
+echo "当前 SSH 端口（改端口前）：$SSH_PORT"
 
 # ---------- 等 apt 锁（与 install.sh 的 wait_for_apt 同款逻辑） ----------
 # 新装系统首次启动时 unattended-upgrades / apt-daily 会占着 apt 锁，
@@ -259,6 +273,9 @@ if ! apt_install_with_retry; then
     echo "错误：apt update/install 3 次重试均失败，加固未完成（SSH 端口已改、无防火墙/无 fail2ban 的半加固状态），退出。" | tee /var/log/dd-security.failed
     exit 1
 fi
+set_ssh_port || { echo "SSH 端口设置失败" >> /var/log/dd-security.failed; exit 1; }
+SSH_PORT=$(detect_ssh_port)
+echo "检测到 SSH 端口：$SSH_PORT"
 systemctl enable --now vnstat || echo "警告：vnstat 服务启动失败，流量统计可能不可用。"
 
 # ---------- BBR + TCP 优化（与 install.sh 的 setup_bbr() 同款逻辑） ----------
@@ -271,12 +288,14 @@ systemctl enable --now vnstat || echo "警告：vnstat 服务启动失败，流�
 # 不重复写（幂等）。
 echo "--- BBR + TCP 优化 ---"
 persist_sysctl() {
-    local key="$1" val="$2"
-    local esc_key="${key//./\\.}"
-    if grep -q "^${esc_key}=" /etc/sysctl.conf 2>/dev/null; then
-        sed -i "s|^${esc_key}=.*|${key}=${val}|" /etc/sysctl.conf
+    local key="$1" val="$2" esc_key="${1//./\\.}"
+    mkdir -p /etc/sysctl.d
+    # 写 sysctl.d/99-（后加载优先），并清掉 sysctl.conf 里同键（含带空格写法）防重复/覆盖。
+    [ -f /etc/sysctl.conf ] && sed -i -E "/^[[:space:]]*${esc_key}[[:space:]]*=/d" /etc/sysctl.conf 2>/dev/null || true
+    if grep -qE "^[[:space:]]*${esc_key}[[:space:]]*=" /etc/sysctl.d/99-mbot.conf 2>/dev/null; then
+        sed -i -E "s|^[[:space:]]*${esc_key}[[:space:]]*=.*|${key}=${val}|" /etc/sysctl.d/99-mbot.conf
     else
-        echo "${key}=${val}" >> /etc/sysctl.conf
+        echo "${key}=${val}" >> /etc/sysctl.d/99-mbot.conf
     fi
 }
 for kv in "net.core.rmem_max=67108864" "net.core.wmem_max=67108864" \
@@ -312,18 +331,23 @@ echo "当前拥塞算法：$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/nu
 # LXC 容器上 UFW 可能启用不了（内核模块受限）：失败只警告不退出，
 # set -e 下用 || 接住，不拖垮后面的安装。
 echo "--- UFW 防火墙：SSH 端口 $SSH_PORT + 80/443 ---"
+UFW_OK=0
 if command -v ufw >/dev/null 2>&1; then
-    ufw allow "$SSH_PORT"/tcp 2>&1 | tail -1 || echo "警告：ufw 放行 SSH 端口 $SSH_PORT 失败。"
-    ufw allow 80/tcp 2>&1 | tail -1 || echo "警告：ufw 放行 80 失败。"
-    ufw allow 443/tcp 2>&1 | tail -1 || echo "警告：ufw 放行 443 失败。"
-    if ufw --force enable 2>&1 | tail -1; then
-        echo "UFW 已启用（SSH $SSH_PORT、80、443 已放行）。"
+    ufw default deny incoming >/dev/null 2>&1 || note_failure "ufw-default-deny"
+    ufw default allow outgoing >/dev/null 2>&1 || note_failure "ufw-default-outgoing"
+    ufw allow "$SSH_PORT"/tcp >/dev/null 2>&1 || note_failure "ufw-allow-ssh"
+    ufw allow 80/tcp >/dev/null 2>&1 || note_failure "ufw-allow-80"
+    ufw allow 443/tcp >/dev/null 2>&1 || note_failure "ufw-allow-443"
+    # 删除旧 ALLOW 规则（非 SSH/80/443），倒序删防编号漂移。
+    ufw status numbered 2>/dev/null | grep -E 'ALLOW IN' | grep -vE "^\[[[:space:]]*[0-9]+\][[:space:]]+(${SSH_PORT}|80|443)/tcp[[:space:]]" | sed -E 's/^\[[[:space:]]*([0-9]+)\].*/\1/' | sort -rn | while read -r _n; do ufw --force delete "$_n" >/dev/null 2>&1 || true; done
+    if ufw --force enable >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi 'Status: active'; then
+        UFW_OK=1; echo "UFW 已启用（默认拒绝入站，SSH $SSH_PORT、80、443 已放行）。"
     else
-        echo "警告：UFW 启用失败（可能是 LXC 容器，内核不支持），防火墙未生效，请检查。"
+        note_failure "ufw-enable"; echo "警告：UFW 启用失败（可能是 LXC 容器），防火墙未生效。"
     fi
     ufw status 2>&1 | head -10 || true
 else
-    echo "警告：ufw 未装上（apt 安装失败？），防火墙未配置。"
+    note_failure "ufw-missing"; echo "警告：ufw 未装上，防火墙未配置。"
 fi
 
 # ---------- fail2ban（SSH 端口跟随系统） ----------
@@ -331,7 +355,7 @@ echo "--- fail2ban：端口 $SSH_PORT ---"
 # banaction 按有无 ufw 动态选（与 install.sh 的 setup_fail2ban 一致）：
 # 有 ufw 用 ufw，没有用 iptables-multiport（写死 ufw 的机器上没装 ufw
 # 时封禁动作会失效）。
-if command -v ufw >/dev/null 2>&1; then
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi 'Status: active'; then
     BANACTION="ufw"
 else
     BANACTION="iptables-multiport"
@@ -357,7 +381,7 @@ EOF
 systemctl enable fail2ban
 # fail2ban 起不来（如 banaction 用的防火墙后端缺失）不能拖垮后面
 # 的看门狗/安全守护安装：只记警告继续跑。
-systemctl restart fail2ban || echo "警告：fail2ban 启动失败，请检查 /etc/fail2ban/jail.local 与 banaction（$BANACTION）。"
+FAIL2BAN_OK=1; systemctl restart fail2ban || { FAIL2BAN_OK=0; note_failure "fail2ban-start"; echo "警告：fail2ban 启动失败，请检查 /etc/fail2ban/jail.local 与 banaction（$BANACTION）。"; }
 systemctl status fail2ban --no-pager | head -5 || true
 
 # ---------- unattended-upgrades（每日自动更新，内核更新后 04:00 自动重启） ----------
@@ -383,6 +407,7 @@ fi
 # 每日检查靠 apt-daily / apt-daily-upgrade 两个 timer 触发（Debian 与
 # Ubuntu 都有）：显式启用，缺了只警告不 abort（set -e 下 restart 失败
 # 会拖垮后面的看门狗安装）。
+printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
 systemctl enable --now apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || echo "警告：apt-daily 定时器启用失败，自动更新可能不跑。"
 systemctl restart unattended-upgrades 2>/dev/null || echo "警告：unattended-upgrades 服务重启失败（可能无此 unit），自动更新仍由定时器触发。"
 
@@ -410,11 +435,11 @@ verify_cron_contains() {
 if [ -f /usr/local/bin/oracle_traffic_guard.py ]; then
     echo "--- 流量看门狗 ---"
     chmod +x /usr/local/bin/oracle_traffic_guard.py
-    (crontab -l 2>/dev/null | grep -v "oracle_traffic_guard.py" || true; echo "*/10 * * * * /usr/bin/python3 /usr/local/bin/oracle_traffic_guard.py check") | crontab -
+    (crontab -l 2>/dev/null | grep -vF "/usr/local/bin/oracle_traffic_guard.py" || true; echo "*/10 * * * * /usr/bin/python3 /usr/local/bin/oracle_traffic_guard.py check") | crontab -
     verify_cron_contains "oracle_traffic_guard.py" || exit 1
     python3 /usr/local/bin/oracle_traffic_guard.py test || true
 else
-    echo "流量看门狗文件未传上来，跳过"
+    note_failure "traffic-guard-missing"; echo "流量看门狗文件未传上来，跳过"
 fi
 
 # ---------- 安全守护（文件由 DD 任务传上来） ----------
@@ -446,7 +471,7 @@ if [ -f /usr/local/bin/vps_security_guard.sh ]; then
     else
         rkhunter --propupd 2>&1 | tail -2 || true
     fi
-    (crontab -l 2>/dev/null | grep -v "vps_security_guard" || true; echo '*/10 * * * * /usr/local/bin/vps_security_guard.sh >> /var/log/vps_security_guard.log 2>&1'; echo '0 3 * * 0 /usr/local/bin/vps_security_guard.sh --rkhunter >> /var/log/vps_security_guard_rkhunter.log 2>&1') | crontab -
+    (crontab -l 2>/dev/null | grep -vF "/usr/local/bin/vps_security_guard.sh" || true; echo '*/10 * * * * /usr/local/bin/vps_security_guard.sh >> /var/log/vps_security_guard.log 2>&1'; echo '0 3 * * 0 /usr/local/bin/vps_security_guard.sh --rkhunter >> /var/log/vps_security_guard_rkhunter.log 2>&1') | crontab -
     verify_cron_contains "vps_security_guard" || exit 1
     verify_cron_contains "vps_security_guard.sh --rkhunter" || exit 1
     # 定时任务防篡改：只读备份+基线+cron/systemd timer 双触发。
@@ -460,29 +485,32 @@ if [ -f /usr/local/bin/vps_security_guard.sh ]; then
         echo "防篡改自愈脚本未传上来，跳过双触发（面板巡检会报缺失）"
     fi
 else
-    echo "安全守护文件未传上来，跳过"
+    note_failure "security-guard-missing"; echo "安全守护文件未传上来，跳过"
 fi
 
 # ---------- nginx / xray 自动升级（文件由 DD 任务传上来） ----------
 for f in /usr/local/bin/nginx-auto-update.sh /usr/local/bin/xray-auto-update.sh; do
     [ -f "$f" ] && chmod 700 "$f" && bash -n "$f"
 done
-if [ -f /usr/local/bin/nginx-auto-update.sh ] || [ -f /usr/local/bin/xray-auto-update.sh ]; then
-    (crontab -l 2>/dev/null | grep -v 'nginx-auto-update' | grep -v 'xray-auto-update' || true; echo '30 2 * * * /usr/local/bin/xray-auto-update.sh >> /var/log/xray-auto-update.log 2>&1'; echo '30 3 * * * /usr/local/bin/nginx-auto-update.sh >> /var/log/nginx-auto-update.log 2>&1') | crontab -
-    verify_cron_contains "xray-auto-update" || exit 1
-    verify_cron_contains "nginx-auto-update" || exit 1
-fi
+(crontab -l 2>/dev/null | grep -vF '/usr/local/bin/nginx-auto-update.sh' | grep -vF '/usr/local/bin/xray-auto-update.sh' || true; echo '30 2 * * * [ -f /usr/local/bin/xray-auto-update.sh ] && /usr/local/bin/xray-auto-update.sh >> /var/log/xray-auto-update.log 2>&1'; echo '30 3 * * * [ -f /usr/local/bin/nginx-auto-update.sh ] && /usr/local/bin/nginx-auto-update.sh >> /var/log/nginx-auto-update.log 2>&1') | crontab -
+verify_cron_contains "xray-auto-update" || exit 1
+verify_cron_contains "nginx-auto-update" || exit 1
 
 # P0-15：完成标记（调用方核查“加固是否完成”的依据；缺标记即报“加固未完成”）。
-echo "DD 安全加固完成 $(date '+%F %T')" > /var/log/dd-security.done
+if [ -n "$FAILURES" ]; then
+    echo "DD 安全加固部分失败:$FAILURES $(date '+%F %T')" > /var/log/dd-security.failed
+else
+    echo "DD 安全加固完成 $(date '+%F %T')" > /var/log/dd-security.done
+fi
 
 echo ""
 echo "🛡️ [全自动化完成]："
 echo "1. BBR + TCP 优化：缓冲已调大到 64MB，拥塞算法 $(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo 未知)"
-echo "2. UFW 防火墙：已启用，SSH 端口 $SSH_PORT（自动识别）、80、443 已放行"
-echo "3. fail2ban：已启用，SSH 端口 $SSH_PORT（跟随系统），5 次失败封 10 天"
+echo "2. UFW 防火墙：$([ "$UFW_OK" = 1 ] && echo 已启用 || echo 未生效)，SSH 端口 $SSH_PORT、80、443"
+echo "3. fail2ban：$([ "$FAIL2BAN_OK" = 1 ] && echo 已启用 || echo 启动失败)，SSH 端口 $SSH_PORT，5 次失败封 10 天"
 echo "4. 系统更新：每日自动检查，内核更新后 04:00 自动重启"
 echo "5. 流量看门狗：每 10 分钟巡检（cron+systemd timer 双触发防篡改），200GB 熔断，SSH 逃生门已保留"
 echo "6. 安全守护：每 10 分钟检查，每周日 rkhunter"
 echo "7. 磁盘清理：已开启自动删除旧内核与无用依赖"
-echo "===== DD 安全加固完成 $(date '+%F %T') ====="
+echo "===== DD 安全加固结束 $(date '+%F %T') 失败项:${FAILURES:-无} ====="
+[ -z "$FAILURES" ] || exit 1
