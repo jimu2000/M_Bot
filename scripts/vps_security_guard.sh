@@ -408,6 +408,8 @@ is_known_good_line() {
     printf '%s' "$line" | grep -qE '^(/usr/sbin/(nginx|cron|sshd|vnstatd|exim4|ifup)|/usr/bin/(crowdsec|crowdsec-firewall-bouncer|fail2ban-server)|/(usr/)?lib/ufw/ufw-init|/usr/share/unattended-upgrades/unattended-upgrade-shutdown|/usr/local/bin/xray|/lib/apparmor/apparmor\.systemd|/sbin/e2scrub_all|/opt/m_bot_vps/traffic-report\.sh|/opt/rbot-clone/scripts/mbot-web-start\.sh)$' && return 0
     printf '%s' "$line" | grep -qE '^([0-9*/,-]+[[:space:]]+){5}"/root/\.acme\.sh"/acme\.sh --cron --home "/root/\.acme\.sh" > /dev/null$' && return 0
     printf '%s' "$line" | grep -qE '^0 4 \* \* 0 root apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade modsecurity-crs libcoraza1 >> /var/log/coraza-update\.log 2>&1 && nginx -t >> /var/log/coraza-update\.log 2>&1 && systemctl reload nginx >> /var/log/coraza-update\.log 2>&1$' && return 0
+    printf '%s' "$line" | grep -qE '^([0-9,]+[[:space:]]+){5}root[[:space:]]+\[ -x /usr/lib/php/sessionclean \] && if \[ ! -d /run/systemd/system \]; then /usr/lib/php/sessionclean; fi$' && return 0
+    printf '%s' "$line" | grep -qE '^([0-9]+[[:space:]]+){5}root test -e /run/systemd/system \|\| SERVICE_MODE=1 (/usr/libexec/e2fsprogs/e2scrub_all_cron|/sbin/e2scrub_all -A -r)$' && return 0
     printf '%s' "$line" | grep -qE '^(PATH=/usr/libexec/sysstat:/usr/sbin:/usr/sbin:/usr/bin:/sbin:/bin|([0-9*/,-]+[[:space:]]+){5}root command -v debian-sa1 > /dev/null && debian-sa1 (1 1|60 2))$' && return 0
     # cron 行：5 段时间 + 可选用户 + 我们的脚本/工具
     # L-1（v2.29.2）：python3 前允许 /usr/bin/ 前缀（dd_security.sh
@@ -491,6 +493,19 @@ check_new_service() {
         *) [ -n "$unit_file" ] && return 0 ;;
     esac
     [ -z "$exec_line" ] && return 1
+    # dpkg 包拥有的 unit + ExecStart 二进制（装包新增系统服务）判良性。
+    if command -v dpkg >/dev/null 2>&1 && [ -n "$unit_file" ] && dpkg -S "$unit_file" >/dev/null 2>&1; then
+        _dpkg_ok=1
+        while IFS= read -r _l; do
+            [ -z "$_l" ] && continue
+            _p=$(printf '%s' "$_l" | sed -n 's/.*path=\([^ ;]*\).*/\1/p')
+            [ -z "$_p" ] && _p=$(printf '%s' "$_l" | sed 's/^ExecStart[^=]*=//' | awk '{print $1}')
+            case "$_p" in /tmp/*|/dev/shm/*) _dpkg_ok=0;; *) dpkg -S "$_p" >/dev/null 2>&1 || is_known_good_line "$_p" || _dpkg_ok=0;; esac
+        done <<EOF3
+$exec_line
+EOF3
+        [ "$_dpkg_ok" = "1" ] && return 1
+    fi
     # 任意未知二进制（非已知模板）一律可疑，不只认关键词。
     _known=1
     while IFS= read -r _l; do
@@ -746,7 +761,11 @@ EOF
             case "$changed" in *systemd*) printf '%s\n' "$systemd_content" | atomic_write "$BASELINE_DIR/systemd.txt";; esac
             rm -f "$sig_file"
             detail_short=$(printf '%s' "$detail" | tr '\n' ' ' | head -c 400)
+            if [ -f /var/lib/dpkg/status ] && [ $(( $(date +%s) - $(stat -c %Y /var/lib/dpkg/status 2>/dev/null || echo 0) )) -lt 3600 ]; then
+                log "装包后基线自动刷新（dpkg 近1小时变更），不推送"
+            else
             bark_enc "持久化变化已自动采纳" "主机 $HOST_ID ($HOST_IP)：新增内容完全匹配已知模板，已自动采纳进基线（$changed）。变化：$detail_short" "minuet"
+            fi
             echo "$(date '+%F %T') 自动采纳良性持久化变化:$changed $detail" >> "$STATE_DIR/persist_adopted.log"
             log "持久化良性变化已自动采纳:$changed"
         else
