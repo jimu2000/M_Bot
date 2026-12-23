@@ -818,6 +818,6 @@ case "${1:-}" in
         check_cpu
         check_mining
         check_persistence
-        [ "$ALERT_FAILED" = "1" ] && exit 1
+        if [ "$ALERT_FAILED" = "1" ]; then exit 1; fi
         ;;
 esac
