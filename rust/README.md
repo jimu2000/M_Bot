@@ -41,6 +41,8 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 | `scheduler-decision/` | 定时任务 run/wait/skip 纯逻辑（本地窗口/时区/每日上限/补跑宽限/最小间隔，零依赖 crate） | 65/65，cargo test 2/2 |
 | `ip-plan/` | CIDR 子网规划纯逻辑（RFC1918 VCN 校验/已有子网重叠与越界拒绝/最低对齐空闲子网分配，零依赖 crate） | 306/306，cargo test 12/12 |
 
+| `plan/` | 区域开机计划/预设校验纯逻辑（get_region_plan/merge/apply_deploy_defaults/pick_subnet/discovered/TTL、validate_form、resolve_image_id/delay、预设增删改与 form_from_preset，源 tgbot/config.py+boot_form.py+handlers_extra.py，依赖同仓 mbot-pure） | 100/100，cargo test 2/2 |
+
 差分口径：Rust 输出与公开版 Python 参考实现逐例比对（fixtures 在各模块
 `tests/` 下，可重生成）。已知差异见各模块 REPORT.md（如 Python int() 接受
 `1_000` 下划线写法、Rust 拒绝）。
