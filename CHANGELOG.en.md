@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.34] - 2026-12-25
+
+- **Rust watchdog-logic module landed (shadow mode, batched upload)**: `rust/watchdog-logic/` adds watchdog decision pure logic (9 ops: parse_bark_url, bark_settings_for_install, validate_watchdog_settings, parse_probe_output, guard_status_label, parse_extracted_keys, status_labels, should_notify_failure, evaluate_probe; from tgbot/watchdog.py + tgbot/watchdog_auto.py); std-only, zero third-party dependencies, 1MiB stdin cap, exit 2 fallback to Python, cargo test 5/5, clippy -D warnings clean, differential 50/50 independently re-verified. Not wired to execution, not deployed; Python remains the live path.
+
 ## [3.33] - 2026-12-25
 
 - **Rust dns-plan module landed (shadow mode)**: `rust/dns-plan/` adds pure DNS record change decision logic (create/update/noop/deny, A/AAAA/CNAME/TXT/MX validation and normalized comparison, TTL 1 or 60-86400, apex CNAME rejected, protected records reject changes, hostname case/trailing-dot normalization); std-only, zero third-party dependencies, no I/O, SPEC/differential report/relative-path runner and clippy too_many_arguments fix added before landing, cargo test 15/15, clippy -D warnings clean, differential 403/403 independently re-verified. Not wired to execution, not deployed; Python remains the live path.

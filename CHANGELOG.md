@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.34] - 2026-12-25
+
+- **Rust watchdog-logic 模块入仓（影子运行，批量统一上传）**：`rust/watchdog-logic/` 新增看门狗判定纯逻辑（9 ops：parse_bark_url、bark_settings_for_install、validate_watchdog_settings、parse_probe_output、guard_status_label、parse_extracted_keys、status_labels、should_notify_failure、evaluate_probe；源 tgbot/watchdog.py + tgbot/watchdog_auto.py）；std-only 零第三方依赖，stdin 1MiB 上限、失败退出码 2 回退 Python，本机 cargo test 5/5、clippy -D warnings 干净、差分 50/50 独立复验全过。未接执行、未部署，Python 仍是线上路径。
+
 ## [3.33] - 2026-12-25
 
 - **Rust dns-plan 模块入仓（影子运行）**：`rust/dns-plan/` 新增 DNS 记录变更决策纯逻辑（create/update/noop/deny，A/AAAA/CNAME/TXT/MX 校验与规范化比对、TTL 1 或 60-86400、apex CNAME 拒、protected 记录拒改、主机名大小写/尾点规范化）；std-only 零第三方依赖零 I/O，入仓前补 SPEC/差分报告/相对路径差分脚本与 clippy too_many_arguments 修复，本机 cargo test 15/15、clippy -D warnings 干净、差分 403/403 独立复验全过。未接执行、未部署，Python 仍是线上路径。
