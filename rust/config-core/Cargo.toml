@@ -1,0 +1,13 @@
+[package]
+name = "config-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure-logic parse/validate for M_bot_config.conf (mbot_config.py load_config semantics). No file IO, no credentials, no deployment side effects."
+
+# std-only by design: no dependencies. JSON parsing/serialization is
+# implemented in src/json.rs so the binary needs no crates.io access.
+[dependencies]
+
+[profile.release]
+opt-level = 2
