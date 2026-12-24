@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.23] - 2026-12-25
+
+- **Rust instance-state module added (shadow mode)**: `rust/instance-state/` adds pure instance lifecycle transition guard logic (protected terminate always denied, protected stop/restart need confirmation, terminate needs confirmation, failed needs reset first, busy/terminal/unknown denied, idempotent noop, starting stop needs force); std-only, zero dependencies, zero I/O; unit tests/SPEC/differential script added before merge; cargo test 5/5, clippy -D warnings clean, differential 43/43 independently verified. Not wired to execution, not deployed; Python remains the live path.
+
 ## [3.22] - 2026-12-25
 
 - **Rust auth-guard module added (shadow mode)**: `rust/auth-guard/` adds pure login/reauth lockout and session-validity logic (username+IP dual dimensions, 5 failures lock 1 minute doubling to a 30-minute cap, no counting while locked, recovery at the expiry instant, login success keeps the IP dimension while reauth clears both, session expiry/password-version mismatch deletion with expiry checked first, TTL 12h/30d; inputs carry only token_present, passwords/tokens never enter the module); std-only, zero third-party dependencies, JSON stdin/stdout schema_version=1, errors exit 2 with Python fallback. Added a 1MiB stdin cap before merging; local cargo build/clippy -D warnings clean, cargo test 8/8, differential 53/53 (46 decision + 7 error) independently re-verified. Not wired to execution, not deployed; Python remains the live path.

@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.23] - 2026-12-25
+
+- **Rust instance-state 模块入仓（影子运行）**：`rust/instance-state/` 新增实例生命周期状态机守卫纯逻辑（protected terminate 恒拒、protected stop/restart 需确认、terminate 需确认、failed 先 reset、busy/terminal/unknown 拒、幂等 noop、starting stop 需 force）；std-only 零第三方依赖零 I/O，入仓前补单测/SPEC/差分脚本，本机 cargo test 5/5、clippy -D warnings 干净、差分 43/43 独立复验全过。未接执行、未部署，Python 仍是线上路径。
+
 ## [3.22] - 2026-12-25
 
 - **Rust auth-guard 模块入仓（影子运行）**：`rust/auth-guard/` 新增登录/reauth 双维锁定与会话有效性纯逻辑（用户名+IP 双维、5 次锁 1 分钟翻倍封顶 30 分钟、锁定中不计数、到期瞬间恢复、login 成功保留 IP 维/reauth 清双维、会话过期/改密版本失效删除且过期判定优先、TTL 12h/30d；入参只传 token_present，密码/token 原文永不进模块）；std-only 零第三方依赖，JSON stdin/stdout schema_version=1，错误 exit 2 由 Python 回退。入仓前补 stdin 1MiB 上限，本机 cargo build/clippy -D warnings 干净、cargo test 8/8、差分 53/53（46 决策+7 错误）独立复验全过。未接执行、未部署，Python 仍是线上路径。
