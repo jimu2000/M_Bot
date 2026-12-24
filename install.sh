@@ -105,6 +105,9 @@ CONFIG_FILE="$HOME/M_bot_config.conf"
 ADMIN_PASSWORD_FILE="$INSTALL_DIR/.mbot-admin-password"
 # Python virtualenv directory (created during install). Python 虚拟环境目录（install 时创建）。
 VENV_DIR="$INSTALL_DIR/venv"
+# Runtime preference: rust (default) builds Rust pure-logic binaries first; python is fallback/sync path. MBOT_RUNTIME=python skips Rust build. 默认 Rust：先构建 Rust 纯逻辑二进制；Python 为备用/同步路径，MBOT_RUNTIME=python 跳过 Rust 构建。
+MBOT_RUNTIME="${MBOT_RUNTIME:-rust}"
+RUST_BIN_DIR="$INSTALL_DIR/rust-bin"
 # systemd service names. systemd 服务名。
 WEB_SERVICE="mbot-web"
 BOT_SERVICE="mbot-bot"
@@ -592,6 +595,48 @@ install_code() {
     [ -f "$INSTALL_DIR/web/app.py" ] \
         || die "$(L "代码缺 web/app.py，克隆不完整，请删除 $INSTALL_DIR 重试。" "Code is missing web/app.py (incomplete clone); please delete $INSTALL_DIR and retry.")"
     ok "$(L "代码已就绪（版本 v$(installed_version)）。" "Code ready (version v$(installed_version)).")"
+}
+
+# Default Rust path / 默认 Rust 路径: build every rust/*/src/main.rs module
+# in release mode into $RUST_BIN_DIR. Any failure (no cargo, build error)
+# falls back to the Python path and never aborts install; Python sources
+# stay in sync in the same repo as the fallback. 构建失败回退 Python，不中断安装。
+setup_rust_default() {
+    if [ "$MBOT_RUNTIME" = "python" ]; then
+        info "$(L "MBOT_RUNTIME=python：跳过 Rust 构建，走 Python 备用路径。" "MBOT_RUNTIME=python: skipping Rust build, using Python fallback path.")"
+        return 0
+    fi
+    if [ ! -d "$INSTALL_DIR/rust" ]; then
+        warn "$(L "未找到 rust/ 目录，回退 Python 路径。" "rust/ directory not found; falling back to Python.")"
+        return 0
+    fi
+    if ! command_exists cargo; then
+        info "$(L "未检测到 cargo，尝试安装 Rust 工具链（apt cargo）…" "cargo not found; trying to install Rust toolchain (apt cargo)...")"
+        apt-get install -y -qq cargo rustc >/dev/null 2>&1 || true
+    fi
+    if ! command_exists cargo; then
+        warn "$(L "cargo 不可用，回退 Python 路径（Rust 源码仍保留同步）。" "cargo unavailable; falling back to Python (Rust sources kept in sync).")"
+        return 0
+    fi
+    mkdir -p "$RUST_BIN_DIR"
+    local built=0 failed=0 d name bin
+    for d in "$INSTALL_DIR"/rust/*/; do
+        [ -f "$d/src/main.rs" ] || continue
+        name="$(basename "$d")"
+        if (cd "$d" && cargo build --release --quiet) 2>/dev/null; then
+            bin="$(find "$d/target/release" -maxdepth 1 -type f -executable ! -name '*.d' | head -1)"
+            if [ -n "$bin" ]; then cp -f "$bin" "$RUST_BIN_DIR/$name"; built=$((built+1)); else failed=$((failed+1)); fi
+        else
+            failed=$((failed+1))
+        fi
+    done
+    printf 'runtime=rust\nbuilt=%s\nfailed=%s\n' "$built" "$failed" > "$RUST_BIN_DIR/.runtime"
+    if [ "$built" -gt 0 ]; then
+        ok "$(L "Rust 默认路径就绪：$built 个模块二进制在 $RUST_BIN_DIR（失败 $failed 个回退 Python）。" "Rust default path ready: $built module binaries in $RUST_BIN_DIR ($failed failed, Python fallback).")"
+    else
+        warn "$(L "Rust 模块构建全部失败，回退 Python 路径。" "All Rust module builds failed; falling back to Python.")"
+    fi
+    return 0
 }
 
 setup_venv() {
@@ -2465,6 +2510,7 @@ cmd_install() {
     prompt_config
     install_code
     save_language  # Fresh install: the install dir now exists, persist the language choice made in choose_language().
+    setup_rust_default
     setup_venv
     write_env_file
     # v2.43.3: env 文件已存在时 write_env_file 不覆盖，缺 MBOT_WEB_SECRET
