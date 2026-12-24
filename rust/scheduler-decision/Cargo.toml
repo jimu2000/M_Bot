@@ -1,0 +1,7 @@
+[package]
+name="scheduler-decision"
+version="0.1.0"
+edition="2021"
+license="MIT"
+description="Pure scheduled-task run/skip/wait decision for M_Bot"
+[dependencies]

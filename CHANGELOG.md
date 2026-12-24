@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.27] - 2026-12-25
+
+- **Rust scheduler-decision 模块入仓（影子运行）**：`rust/scheduler-decision/` 新增定时任务 run/wait/skip 纯逻辑（启用开关、本地窗口 [start,end) 不跨夜、时区偏移、每日上限次日零点重置、补跑宽限、最小间隔、首次运行、时钟偏移 300s 护栏；判定顺序 invalid→disabled→daily_cap→outside_window→first_run→not_due→min_gap→missed_beyond_grace→due/catch_up）；std-only 零第三方依赖零 I/O 不读系统时间，入仓前补 SPEC/差分报告/相对路径差分脚本、i64 饱和算术防溢出与 clippy 修复，本机 cargo test 2/2、clippy -D warnings 干净、差分 65/65 独立复验全过。未接执行、未部署，Python 仍是线上路径。
+
 ## [3.26] - 2026-12-25
 
 - **Rust ssh-trust 模块入仓（影子运行）**：`rust/ssh-trust/` 新增 SSH host key 钉住/比对与公钥校验纯逻辑（pin_check 按 (host,port) 分开钉、expected 优先、first_pin/pinned_changed 拒绝、drop_pin 只清精确端口、require_pinned_env 开关、validate_public_key 类型白名单+base64 严格校验防 shell 注入、format_fingerprint；源 oci/dd_init.py）；std-only 零第三方依赖零 I/O，入仓前补 stdin 1MiB 上限与 clippy 两处修复，本机 cargo test 7/7、clippy -D warnings 干净、差分 58/58（50 决策+8 错误）独立复验全过。未接执行、未部署，Python 仍是线上路径。
