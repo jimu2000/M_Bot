@@ -31,6 +31,17 @@ exec > >(tee -a /var/log/dd-security.log) 2>&1
 echo "===== DD 安全加固开始 $(date '+%F %T') ====="
 # 清掉上次残留的标记，避免旧标记让调用方误判本次结果。
 rm -f /var/log/dd-security.done /var/log/dd-security.failed
+# 致命退出兜底：set -e 下任何未处理失败都必须写 failed 标记，
+# 不能无标记静默死（2026-12-25 .35 实测 UFW 段管道失败无标记）。
+_dd_security_exit_trap() {
+    _rc=$?
+    if [ "$_rc" -ne 0 ] && [ ! -f /var/log/dd-security.done ] \
+            && [ ! -f /var/log/dd-security.failed ]; then
+        echo "DD 安全加固失败：退出码 $_rc $(date '+%F %T')" \
+            > /var/log/dd-security.failed
+    fi
+}
+trap _dd_security_exit_trap EXIT
 FAILURES=""
 note_failure() { FAILURES="$FAILURES $1"; echo "失败记录：$1"; }
 
@@ -343,7 +354,9 @@ if command -v ufw >/dev/null 2>&1; then
     ufw allow 80/tcp >/dev/null 2>&1 || note_failure "ufw-allow-80"
     ufw allow 443/tcp >/dev/null 2>&1 || note_failure "ufw-allow-443"
     # 删除旧 ALLOW 规则（非 SSH/80/443），倒序删防编号漂移。
-    ufw status numbered 2>/dev/null | grep -E 'ALLOW IN' | grep -vE "^\[[[:space:]]*[0-9]+\][[:space:]]+(${SSH_PORT}|80|443)/tcp[[:space:]]" | sed -E 's/^\[[[:space:]]*([0-9]+)\].*/\1/' | sort -rn | while read -r _n; do ufw --force delete "$_n" >/dev/null 2>&1 || true; done
+    # 无多余规则时 grep -v 无输出返回 1，pipefail+set -e 会误杀脚本
+    # （2026-12-25 .35 实测死在此处）；整条管道加 || true 兜底。
+    { ufw status numbered 2>/dev/null | grep -E 'ALLOW IN' | grep -vE "^\[[[:space:]]*[0-9]+\][[:space:]]+(${SSH_PORT}|80|443)/tcp[[:space:]]" | sed -E 's/^\[[[:space:]]*([0-9]+)\].*/\1/' | sort -rn | while read -r _n; do ufw --force delete "$_n" >/dev/null 2>&1 || true; done; } || true
     if ufw --force enable >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi 'Status: active'; then
         UFW_OK=1; echo "UFW 已启用（默认拒绝入站，SSH $SSH_PORT、80、443 已放行）。"
     else

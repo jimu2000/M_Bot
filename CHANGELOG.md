@@ -12,6 +12,8 @@
 - **修安全加固漏装 CrowdSec**：dd_security.sh 新增 ensure_crowdsec，缺失时装官方源 crowdsec+crowdsec-firewall-bouncer 并启用，失败记失败清单报警；vps_security_guard.sh 新增 check_crowdsec，缺失/未运行 Bark 报警（自动重启一次）。
 - **修面板看门狗误报未检测**：存量机器无自动安装记录时明确显示原因；详情实时探测成功回写状态记录，卡片下次显示真实状态；探测失败显示上次状态+原因。
 
+- **修 dd_security UFW 段误杀**：无多余规则时 grep -v 返回 1 被 pipefail+set -e 误杀且无失败标记；管道兜底 + EXIT trap 保证失败必写 dd-security.failed。
+
 ## [3.35] - 2026-12-25
 
 - **面板新增 TextVerified 接码入口**：收信邮箱页新增接码平台卡片（链接 https://www.textverified.com/ ），侧边栏网络工具同步加外链；个人余额备注走部署机环境变量 `MBOT_TEXTVERIFIED_NOTE` 显示，公开仓不含个人数据。

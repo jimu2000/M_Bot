@@ -15,6 +15,13 @@ class CrowdSecHardeningTest(unittest.TestCase):
         self.assertIn("crowdsec-firewall-bouncer", s)
         self.assertIn('note_failure "crowdsec-install"', s)
 
+    def test_dd_security_failed_marker_trap(self):
+        s = (ROOT / "scripts/dd_security.sh").read_text()
+        self.assertIn("trap _dd_security_exit_trap EXIT", s)
+        self.assertIn("ufw status numbered", s)
+        # UFW cleanup pipeline must not kill script when nothing to delete
+        self.assertIn("} || true", s)
+
     def test_guard_alerts_when_crowdsec_missing(self):
         s = (ROOT / "scripts/vps_security_guard.sh").read_text()
         self.assertIn("check_crowdsec", s)

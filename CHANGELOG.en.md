@@ -12,6 +12,8 @@ Versioning: semantic versioning (major.minor.patch).
 - **Fix hardening missing CrowdSec**: dd_security.sh gains ensure_crowdsec (official repo, crowdsec + firewall bouncer, enabled; failures recorded and alerted); vps_security_guard.sh gains check_crowdsec with Bark alerts when missing/inactive.
 - **Fix watchdog "not checked" misreport**: existing machines without an auto-install record now show the reason; a successful detail probe writes the status record back; probe failures show last state plus reason.
 
+- **Fix dd_security UFW section abort**: grep -v returning 1 when no extra rules existed killed the script under pipefail with no failure marker; pipeline guarded and an EXIT trap now always writes dd-security.failed on fatal exit.
+
 ## [3.35] - 2026-12-25
 
 - **TextVerified SMS entry in panel**: mailbox page gains an SMS-verification card linking https://www.textverified.com/ , sidebar network tools gain the same external link; personal balance note is shown from deploy-host env `MBOT_TEXTVERIFIED_NOTE`, no personal data in the public repo.
