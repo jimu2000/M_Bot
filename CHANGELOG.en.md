@@ -7,13 +7,13 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.16] - 2026-12-25
+
+- **Rust instance naming/spec parsing added (shadow mode)**: `rust/mbot-pure/src/instance.rs` adds pure instance logic (resolve_shape/arch/spec, validate_shape_name, parse_custom, generate/uniquify/validate_display_name, image_arch_from_name, normalize_shape, A1 single-instance cap, shape_config_needed, validate_resize; differential 64/64 against tgbot/boot_form.py, oci/quota.py, oci/instance.py and handlers_extra). Std-only with zero third-party dependencies; independently re-verified locally with cargo build, clippy -D warnings, fixture regenerated from the public Python sources byte-identical, cargo test 8/8. Known differences: parse_custom rejects Python int() underscore literals; other-shape name stamps are caller-supplied. Not wired into execution, not deployed; Python remains the live path.
+
 ## [3.15] - 2026-12-25
 
 - **Rust config-core module added (shadow mode)**: `rust/config-core/` adds pure-logic parse/validate for M_bot_config.conf (parse mirrors load_config, validate emits structured issues without echoing credential values); std-only with zero third-party dependencies, JSON stdin/stdout schema_version=1, errors exit 2 so Python falls back. Independently re-verified locally: cargo build and clippy -D warnings clean, cargo test 7/7, differential 46/46 (42 parse + 4 error), plus 42/42 against the public mbot_config.py load_config itself. Two accepted deviations: chat_id beyond i64 stays a string (valid chat_ids unaffected), and line splitting recognizes only \n/\r\n (Python splitlines also accepts \r/\v/\f, absent in normal conf files). Not wired into execution, not deployed; Python remains the live path.
-
-## [3.15] - 2026-12-25
-
-- **Rust instance naming/spec parsing added (shadow mode)**: `rust/mbot-pure/src/instance.rs` adds pure instance logic (resolve_shape/arch/spec, validate_shape_name, parse_custom, generate/uniquify/validate_display_name, image_arch_from_name, normalize_shape, A1 single-instance cap, shape_config_needed, validate_resize; differential 64/64 against tgbot/boot_form.py, oci/quota.py, oci/instance.py and handlers_extra). Std-only with zero third-party dependencies; independently re-verified locally with cargo build, clippy -D warnings, fixture regenerated from the public Python sources byte-identical, cargo test 8/8. Known differences: parse_custom rejects Python int() underscore literals; other-shape name stamps are caller-supplied. Not wired into execution, not deployed; Python remains the live path.
 
 ## [3.14] - 2026-12-25
 
