@@ -80,6 +80,8 @@ class TestMailboxAuth(MailboxWebTestCase):
                 ("post", "/api/mailbox/addresses"),
                 ("delete", "/api/mailbox/addresses/1"),
                 ("get", "/api/mailbox/mails"),
+                ("get", "/api/mailbox/mails/1"),
+                ("get", "/api/mailbox/domains"),
                 ("delete", "/api/mailbox/mails/1"),
                 ("get", "/api/mailbox/qr?text=abc123")]:
             r = getattr(anon, method)(path)
@@ -178,8 +180,9 @@ class TestMailboxAddressesAndMails(MailboxWebTestCase):
     def test_unconfigured_lists_degrade(self):
         with patch.object(mailbox_routes, "inbox_configured",
                           return_value=False), \
-                patch.object(mailbox_routes, "list_addresses") as la, \
-                patch.object(mailbox_routes, "list_mails") as lm:
+                patch.object(mailbox_routes,
+                             "list_addresses_page") as la, \
+                patch.object(mailbox_routes, "list_mails_page") as lm:
             r1 = self.client.get("/api/mailbox/addresses")
             r2 = self.client.get("/api/mailbox/mails")
         for r in (r1, r2):
@@ -217,19 +220,30 @@ class TestMailboxAddressesAndMails(MailboxWebTestCase):
                   "body_preview": "你的验证码是 123456"}]
         with patch.object(mailbox_routes, "inbox_configured",
                           return_value=True), \
-                patch.object(mailbox_routes, "list_addresses",
-                             return_value=[{"id": 7,
-                                            "address": "abc123@example.com"}]) as la, \
-                patch.object(mailbox_routes, "list_mails",
-                             return_value=mails) as lm:
+                patch.object(
+                    mailbox_routes, "list_addresses_page",
+                    return_value={"results": [{"id": 7,
+                                               "address":
+                                               "abc123@example.com"}],
+                                  "total": 1, "has_more": False,
+                                  "limit": 10, "offset": 5}) as la, \
+                patch.object(
+                    mailbox_routes, "list_mails_page",
+                    return_value={"results": mails, "total": 1,
+                                  "has_more": False, "limit": 20,
+                                  "offset": 0}) as lm:
             r1 = self.client.get("/api/mailbox/addresses?limit=10&offset=5")
             r2 = self.client.get(
                 "/api/mailbox/mails?limit=20&address=abc123@example.com")
         self.assertEqual(r1.json()["results"][0]["address"],
                          "abc123@example.com")
-        la.assert_called_once_with(10, 5)
+        la.assert_called_once_with(10, 5, domain=None, query=None)
+        self.assertEqual(r1.json()["total"], 1)
+        self.assertFalse(r1.json()["has_more"])
         self.assertEqual(r2.json()["results"][0]["code"], "123456")
-        lm.assert_called_once_with(20, 0, address="abc123@example.com")
+        lm.assert_called_once_with(20, 0,
+                                   address="abc123@example.com",
+                                   domain=None, full=False)
 
     def test_delete_address_and_mail(self):
         with patch.object(mailbox_routes, "delete_address") as da, \
