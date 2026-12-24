@@ -244,6 +244,29 @@ is_whitelisted_comm() {
     return 1
 }
 
+check_crowdsec() {
+    # CrowdSec 缺失/未运行必须报警（2026-12-25 两台机器漏装无人报）。
+    if ! command -v crowdsec >/dev/null 2>&1; then
+        if should_alert "crowdsec_missing_alerted" 86400; then
+            bark_enc "CrowdSec 未安装" "主机 $HOST_ID ($HOST_IP)：CrowdSec 未安装，社区黑名单防护缺失，请重跑加固脚本安装。" "alarm" && mark_alerted "crowdsec_missing_alerted"
+        fi
+        log "CrowdSec 未安装"
+        return
+    fi
+    clear_alerted "crowdsec_missing_alerted"
+    if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ] \
+            && ! systemctl is-active --quiet crowdsec 2>/dev/null; then
+        systemctl restart crowdsec 2>/dev/null || true
+        if ! systemctl is-active --quiet crowdsec 2>/dev/null \
+                && should_alert "crowdsec_inactive_alerted" 86400; then
+            bark_enc "CrowdSec 未运行" "主机 $HOST_ID ($HOST_IP)：CrowdSec 已安装但未运行且自动重启失败，请检查。" "alarm" && mark_alerted "crowdsec_inactive_alerted"
+        fi
+    else
+        clear_alerted "crowdsec_inactive_alerted"
+    fi
+}
+
+
 check_cpu() {
     local ncpu load1 top_pid top_name top_cpu suspect_file
     ncpu=$(nproc 2>/dev/null || echo 1)
@@ -834,6 +857,7 @@ case "${1:-}" in
                 || log "防篡改自检失败（已跳过，继续常规检查）"
         fi
         sync_ssh_port || log "SSH 端口同步失败（已跳过，继续常规检查）"
+        check_crowdsec
         check_cpu
         check_mining
         check_persistence

@@ -31,6 +31,17 @@ exec > >(tee -a /var/log/dd-security.log) 2>&1
 echo "===== DD 安全加固开始 $(date '+%F %T') ====="
 # 清掉上次残留的标记，避免旧标记让调用方误判本次结果。
 rm -f /var/log/dd-security.done /var/log/dd-security.failed
+# 致命退出兜底：set -e 下任何未处理失败都必须写 failed 标记，
+# 不能无标记静默死（2026-12-25 .35 实测 UFW 段管道失败无标记）。
+_dd_security_exit_trap() {
+    _rc=$?
+    if [ "$_rc" -ne 0 ] && [ ! -f /var/log/dd-security.done ] \
+            && [ ! -f /var/log/dd-security.failed ]; then
+        echo "DD 安全加固失败：退出码 $_rc $(date '+%F %T')" \
+            > /var/log/dd-security.failed
+    fi
+}
+trap _dd_security_exit_trap EXIT
 FAILURES=""
 note_failure() { FAILURES="$FAILURES $1"; echo "失败记录：$1"; }
 
@@ -42,6 +53,10 @@ note_failure() { FAILURES="$FAILURES $1"; echo "失败记录：$1"; }
 # 结尾总结）一律用下面的 detect_ssh_port() 识别系统实际监听的端口。
 # 原则：SSH 端口是单一事实来源，改一处，全跟着变。
 SSH_TARGET_PORT="${1:-${SSH_TARGET_PORT:-16789}}"
+# CrowdSec 官方源安装脚本与包名（配置区顶端；缺失时自动安装，
+# 失败记 note_failure 报警，不静默跳过）。
+CROWDSEC_INSTALL_URL="${CROWDSEC_INSTALL_URL:-https://install.crowdsec.net}"
+CROWDSEC_PACKAGES="${CROWDSEC_PACKAGES:-crowdsec crowdsec-firewall-bouncer-iptables}"
 case "$SSH_TARGET_PORT" in
     ''|*[!0-9]*)
         echo "错误：目标 SSH 端口不是有效数字：$SSH_TARGET_PORT"; exit 1 ;;
@@ -339,7 +354,9 @@ if command -v ufw >/dev/null 2>&1; then
     ufw allow 80/tcp >/dev/null 2>&1 || note_failure "ufw-allow-80"
     ufw allow 443/tcp >/dev/null 2>&1 || note_failure "ufw-allow-443"
     # 删除旧 ALLOW 规则（非 SSH/80/443），倒序删防编号漂移。
-    ufw status numbered 2>/dev/null | grep -E 'ALLOW IN' | grep -vE "^\[[[:space:]]*[0-9]+\][[:space:]]+(${SSH_PORT}|80|443)/tcp[[:space:]]" | sed -E 's/^\[[[:space:]]*([0-9]+)\].*/\1/' | sort -rn | while read -r _n; do ufw --force delete "$_n" >/dev/null 2>&1 || true; done
+    # 无多余规则时 grep -v 无输出返回 1，pipefail+set -e 会误杀脚本
+    # （2026-12-25 .35 实测死在此处）；整条管道加 || true 兜底。
+    { ufw status numbered 2>/dev/null | grep -E 'ALLOW IN' | grep -vE "^\[[[:space:]]*[0-9]+\][[:space:]]+(${SSH_PORT}|80|443)/tcp[[:space:]]" | sed -E 's/^\[[[:space:]]*([0-9]+)\].*/\1/' | sort -rn | while read -r _n; do ufw --force delete "$_n" >/dev/null 2>&1 || true; done; } || true
     if ufw --force enable >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi 'Status: active'; then
         UFW_OK=1; echo "UFW 已启用（默认拒绝入站，SSH $SSH_PORT、80、443 已放行）。"
     else
@@ -383,6 +400,33 @@ systemctl enable fail2ban
 # 的看门狗/安全守护安装：只记警告继续跑。
 FAIL2BAN_OK=1; systemctl restart fail2ban || { FAIL2BAN_OK=0; note_failure "fail2ban-start"; echo "警告：fail2ban 启动失败，请检查 /etc/fail2ban/jail.local 与 banaction（$BANACTION）。"; }
 systemctl status fail2ban --no-pager | head -5 || true
+
+# ---------- CrowdSec（缺失自动安装，失败报警） ----------
+# 2026-12-25 实测：安全守护白名单里有 crowdsec，但加固从不安装，
+# 两台机器根本没装也没人报。此处确保安装+启用，失败记失败清单。
+echo "--- CrowdSec ---"
+ensure_crowdsec() {
+    if ! command -v crowdsec >/dev/null 2>&1; then
+        echo "CrowdSec 未安装，添加官方源并安装：$CROWDSEC_PACKAGES"
+        if ! curl -fsSL "$CROWDSEC_INSTALL_URL" | sh; then
+            note_failure "crowdsec-repo"; echo "警告：CrowdSec 官方源添加失败。"; return 1
+        fi
+        # shellcheck disable=SC2086
+        if ! apt-get install -y $CROWDSEC_PACKAGES; then
+            note_failure "crowdsec-install"; echo "警告：CrowdSec 安装失败。"; return 1
+        fi
+    fi
+    systemctl enable crowdsec >/dev/null 2>&1 || note_failure "crowdsec-enable"
+    systemctl enable crowdsec-firewall-bouncer >/dev/null 2>&1 || true
+    systemctl restart crowdsec || { note_failure "crowdsec-start"; echo "警告：CrowdSec 启动失败。"; return 1; }
+    systemctl restart crowdsec-firewall-bouncer 2>/dev/null || note_failure "crowdsec-bouncer-start"
+    if systemctl is-active --quiet crowdsec; then
+        echo "CrowdSec 已启用（$(crowdsec --version 2>/dev/null | head -1)）。"
+    else
+        note_failure "crowdsec-inactive"; echo "警告：CrowdSec 未处于 active 状态。"; return 1
+    fi
+}
+ensure_crowdsec || true
 
 # ---------- unattended-upgrades（每日自动更新，内核更新后 04:00 自动重启） ----------
 echo "--- unattended-upgrades ---"

@@ -7,6 +7,17 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.36] - 2026-12-25
+
+- **修安全加固漏装 CrowdSec**：dd_security.sh 新增 ensure_crowdsec，缺失时装官方源 crowdsec+crowdsec-firewall-bouncer 并启用，失败记失败清单报警；vps_security_guard.sh 新增 check_crowdsec，缺失/未运行 Bark 报警（自动重启一次）。
+- **修面板看门狗误报未检测**：存量机器无自动安装记录时明确显示原因；详情实时探测成功回写状态记录，卡片下次显示真实状态；探测失败显示上次状态+原因。
+
+- **修 dd_security UFW 段误杀**：无多余规则时 grep -v 返回 1 被 pipefail+set -e 误杀且无失败标记；管道兜底 + EXIT trap 保证失败必写 dd-security.failed。
+
+## [3.35] - 2026-12-25
+
+- **面板新增 TextVerified 接码入口**：收信邮箱页新增接码平台卡片（链接 https://www.textverified.com/ ），侧边栏网络工具同步加外链；个人余额备注走部署机环境变量 `MBOT_TEXTVERIFIED_NOTE` 显示，公开仓不含个人数据。
+
 ## [3.34] - 2026-12-25
 
 - **Rust watchdog-logic 模块入仓（影子运行，批量统一上传）**：`rust/watchdog-logic/` 新增看门狗判定纯逻辑（9 ops：parse_bark_url、bark_settings_for_install、validate_watchdog_settings、parse_probe_output、guard_status_label、parse_extracted_keys、status_labels、should_notify_failure、evaluate_probe；源 tgbot/watchdog.py + tgbot/watchdog_auto.py）；std-only 零第三方依赖，stdin 1MiB 上限、失败退出码 2 回退 Python，本机 cargo test 5/5、clippy -D warnings 干净、差分 50/50 独立复验全过。未接执行、未部署，Python 仍是线上路径。
