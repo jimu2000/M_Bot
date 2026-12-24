@@ -698,5 +698,57 @@
       "cpu_model": null
     },
     "rust_ok": true
+  },
+  {
+    "name": "cpu-err-none",
+    "request": {
+      "op": "cpu_error_labels",
+      "error": null,
+      "version": 1
+    },
+    "expected": {
+      "zh": null,
+      "en": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-err-empty",
+    "request": {
+      "op": "cpu_error_labels",
+      "error": "",
+      "version": 1
+    },
+    "expected": {
+      "zh": null,
+      "en": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-err-timeout",
+    "request": {
+      "op": "cpu_error_labels",
+      "error": "timeout",
+      "version": 1
+    },
+    "expected": {
+      "zh": "CPU 型号：检测失败（timeout）",
+      "en": "CPU model: detection failed (timeout)"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-err-zh",
+    "request": {
+      "op": "cpu_error_labels",
+      "error": "连接被拒绝",
+      "version": 1
+    },
+    "expected": {
+      "zh": "CPU 型号：检测失败（连接被拒绝）",
+      "en": "CPU model: detection failed (连接被拒绝)"
+    },
+    "rust_ok": true
   }
 ]

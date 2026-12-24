@@ -7,6 +7,14 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.29] - 2026-12-25
+
+- **Rust i18n module added (shadow mode)**: `rust/i18n/` adds text lookup/fallback/placeholder formatting pure logic (normalize_lang, lookup lang-to-Chinese fallback, format_text {name}/{name:.Nf}/{{}}, t missing-key-to-key and failure-to-raw-text, menu_item_label; generated 533-key STRINGS table, source tgbot/i18n.py, no file loading/sending); std-only, zero dependencies, zero I/O, cargo test 2/2, clippy -D warnings clean, differential 52/52 independently verified. Not wired to execution, not deployed; Python remains the live path.
+
+## [3.28] - 2026-12-25
+
+- **Rust hostinfo gains cpu_error_labels op (shadow)**: reviewed the host-info delivery — short_distro_name/parse_os_version/parse_cpu_model duplicate the already-merged `rust/hostinfo/` and were not re-added; only the new `cpu_error_labels` (bilingual CPU detection-failure label, from tgbot/cpu_model.py) was merged into the existing module as a new op, with reference and 4 differential cases; clippy -D warnings clean, differential 62/62 verified locally. Not wired to execution, not deployed.
+
 ## [3.27] - 2026-12-25
 
 - **Rust scheduler-decision module landed (shadow mode)**: `rust/scheduler-decision/` adds pure scheduled-task run/wait/skip logic (enable switch, local [start,end) window with no overnight wrap, timezone offset, daily cap resetting at next local midnight, catch-up grace, minimum gap, first run, 300s clock-skew guard; decision order invalid -> disabled -> daily_cap -> outside_window -> first_run -> not_due -> min_gap -> missed_beyond_grace -> due/catch_up). std-only, zero dependencies, zero I/O, no system time; SPEC/differential report/relative-path differential runner, saturating i64 arithmetic and clippy fixes added before landing; local cargo test 2/2, clippy -D warnings clean, differential 65/65 independently re-verified. Not wired to execution, not deployed; Python remains the live path.

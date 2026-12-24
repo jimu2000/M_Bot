@@ -131,4 +131,10 @@ def handle(req):
     if op == "parse_host_info":
         return {"os_version": parse_os_version(req.get("os_text")),
                 "cpu_model": parse_cpu_model(req.get("cpu_text"))}
+    if op == "cpu_error_labels":
+        error = req.get("error")
+        if not error or not isinstance(error, str):
+            return {"zh": None, "en": None}
+        return {"zh": f"CPU 型号：检测失败（{error}）",
+                "en": f"CPU model: detection failed ({error})"}
     raise AssertionError(op)

@@ -259,3 +259,23 @@ pub fn op_parse_host_info(req: &Json) -> Json {
         ("cpu_model", opt_json(parse_cpu_model(req.get("cpu_text")))),
     ])
 }
+
+/// Mirror cpu_error_labels(error) -> (zh, en) (tgbot/cpu_model.py).
+pub fn cpu_error_labels(error: Option<&str>) -> (Option<String>, Option<String>) {
+    match error {
+        None | Some("") => (None, None),
+        Some(e) => (
+            Some(format!("CPU 型号：检测失败（{e}）")),
+            Some(format!("CPU model: detection failed ({e})")),
+        ),
+    }
+}
+
+pub fn op_cpu_error_labels(req: &Json) -> Json {
+    let error = match req.get("error") {
+        Some(Json::Str(s)) => Some(s.as_str()),
+        _ => None,
+    };
+    let (zh, en) = cpu_error_labels(error);
+    obj(vec![("zh", opt_json(zh)), ("en", opt_json(en))])
+}

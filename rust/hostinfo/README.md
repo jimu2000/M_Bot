@@ -32,6 +32,8 @@ Rust 主机信息解析纯逻辑模块，规格公开版 v3.9
   `{os_version, cpu_model}`：组合便利 op，规格无对应单函数，
   语义由 `python/hostinfo_reference.py` 定义。
 
+- `cpu_error_labels` `{error}` → `{zh, en}`：镜像 `cpu_error_labels`，空→双 null，否则双语检测失败文案（老四 host-info 新增函数，其余与已入仓重复未收）。
+
 已知差异（真实检测命令输出不触发）：版本号数字只认 ASCII
 （Python `re \d` 还认 Unicode 十进制数字）；分行只认 `\n`/`\r\n`
 （Python `splitlines` 还认更多边界）。
@@ -52,5 +54,5 @@ Rust 主机信息解析纯逻辑模块，规格公开版 v3.9
 ```sh
 cargo build --release
 cargo clippy --release -- -D warnings
-python3 tests/differential.py   # cases=58 passed=58 failed=0
+python3 tests/differential.py   # cases=62 passed=62 failed=0
 ```
