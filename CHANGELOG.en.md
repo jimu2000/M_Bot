@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.33] - 2026-12-25
+
+- **Rust dns-plan module landed (shadow mode)**: `rust/dns-plan/` adds pure DNS record change decision logic (create/update/noop/deny, A/AAAA/CNAME/TXT/MX validation and normalized comparison, TTL 1 or 60-86400, apex CNAME rejected, protected records reject changes, hostname case/trailing-dot normalization); std-only, zero third-party dependencies, no I/O, SPEC/differential report/relative-path runner and clippy too_many_arguments fix added before landing, cargo test 15/15, clippy -D warnings clean, differential 403/403 independently re-verified. Not wired to execution, not deployed; Python remains the live path.
+
 ## [3.32] - 2026-12-25
 
 - **Rust plan module added (shadow mode)**: `rust/plan/` adds region boot-plan / preset validation pure logic (get_region_plan two-key lookup, missing_plan_keys, merge_region_plan manual-first, apply_deploy_defaults merge, pick_subnet, discovered_plan selection core, discovery TTL 3600/300, validate_form full field checks, resolve_image_id no-cli branch, resolve_delay, preset append/update/delete and form_from_preset; source tgbot/config.py + tgbot/boot_form.py + tgbot/handlers_extra.py, no OCI/filesystem/clock, synthetic fixtures only); std-only with sole dependency on in-repo mbot-pure, cargo test 2/2, clippy -D warnings clean, differential 100/100 independently verified. Not wired to execution, not deployed; Python remains the live path.
