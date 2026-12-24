@@ -1,0 +1,100 @@
+lookup	P1@r1:availability_domain=tenA:R1-AD-1;image_aarch64=img-arm-1;subnet_id=sub-a|P1@r2:subnet_id=sub-b|P2@r1:image_x86_64=img-x86-2;subnet_id=sub-c	P1	r1	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm-1;subnet_id=sub-a
+lookup	P1@r1:availability_domain=tenA:R1-AD-1;image_aarch64=img-arm-1;subnet_id=sub-a|P1@r2:subnet_id=sub-b|P2@r1:image_x86_64=img-x86-2;subnet_id=sub-c	P1	r2	subnet_id=sub-b
+lookup	P1@r1:availability_domain=tenA:R1-AD-1;image_aarch64=img-arm-1;subnet_id=sub-a|P1@r2:subnet_id=sub-b|P2@r1:image_x86_64=img-x86-2;subnet_id=sub-c	P2	r1	image_x86_64=img-x86-2;subnet_id=sub-c
+lookup	P1@r1:availability_domain=tenA:R1-AD-1;image_aarch64=img-arm-1;subnet_id=sub-a|P1@r2:subnet_id=sub-b|P2@r1:image_x86_64=img-x86-2;subnet_id=sub-c	P1	r9	-
+lookup	P1@r1:availability_domain=tenA:R1-AD-1;image_aarch64=img-arm-1;subnet_id=sub-a|P1@r2:subnet_id=sub-b|P2@r1:image_x86_64=img-x86-2;subnet_id=sub-c	PX	r1	-
+lookup	P1@r1:availability_domain=tenA:R1-AD-1;image_aarch64=img-arm-1;subnet_id=sub-a|P1@r2:subnet_id=sub-b|P2@r1:image_x86_64=img-x86-2;subnet_id=sub-c	P3	r1	-
+lookup	-	P1	r1	-
+merge	subnet_id=manual-sub	image_aarch64=img-1;subnet_id=disc-sub	image_aarch64=img-1;subnet_id=manual-sub
+merge	subnet_id=	subnet_id=disc-sub	subnet_id=disc-sub
+merge	-	availability_domain=tenA:R1-AD-1;subnet_id=	availability_domain=tenA:R1-AD-1
+merge	image_x86_64=manual-img	-	image_x86_64=manual-img
+merge	availability_domain=tenA:R1-AD-1;subnet_id=s1	availability_domain=tenB:R1-AD-2;ol_x86_64=ol-1	availability_domain=tenA:R1-AD-1;ol_x86_64=ol-1;subnet_id=s1
+pick	-	-
+pick	PROVISIONING:public-a:s1:tenA:R1-AD-1	-
+pick	AVAILABLE:private-a:s1:tenA:R1-AD-1	s1
+pick	AVAILABLE:private-a:s1:tenA:R1-AD-1,AVAILABLE:private-b:s2:tenA:R1-AD-2	-
+pick	AVAILABLE:private-a:s1:tenA:R1-AD-1,AVAILABLE:Public-B:s2:tenA:R1-AD-2	s2
+pick	AVAILABLE:public-a:s1:tenA:R1-AD-1,AVAILABLE:public-b:s2:tenA:R1-AD-2	s1
+pick	TERMINATED:public-a:s1:tenA:R1-AD-1,AVAILABLE:private-b:s2:tenA:R1-AD-2	s2
+pick	AVAILABLE:-:s1:tenA:R1-AD-1,AVAILABLE:-:s2:tenA:R1-AD-2	-
+ttl	0	1	1
+ttl	3599	1	1
+ttl	3600	1	0
+ttl	299	0	1
+ttl	300	0	0
+ttl	10000	0	0
+discovered	AVAILABLE:public-a:sub-a:tenA:R1-AD-1	tenA:R1-AD-1	Ubuntu-24.04-aarch64=u-arm,Ubuntu-24.04-x86_64=u-x86,Ubuntu-22.04-aarch64=u-arm-old	OL-9-aarch64=ol-arm,OL-9-amd64=ol-x86	availability_domain=tenA:R1-AD-1;image_aarch64=u-arm;image_x86_64=u-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;subnet_id=sub-a
+discovered	-	tenA:R1-AD-1,tenA:R1-AD-2	Ubuntu-24.04-arm64=u-arm	-	availability_domain=tenA:R1-AD-1;image_aarch64=u-arm
+discovered	-	-	Ubuntu-24.04=u-unknown,Ubuntu-x86_64=	-	-
+discovered	AVAILABLE:public-a::	tenA:R1-AD-1	-	-	-
+defaults	-	-	availability_domain=xxxx:AP-SINGAPORE-1-AD-1;image_aarch64=env-img-arm;image_x86_64=env-img-x86;ol_aarch64=env-ol-arm;ol_x86_64=env-ol-x86;ssh_keys_file=/path/to/keys.pub;subnet_id=ocid1.subnet.oc1..xxxxxxxx
+defaults	image_aarch64=plan-img;subnet_id=plan-sub	-	availability_domain=xxxx:AP-SINGAPORE-1-AD-1;image_aarch64=plan-img;image_x86_64=env-img-x86;ol_aarch64=env-ol-arm;ol_x86_64=env-ol-x86;ssh_keys_file=/path/to/keys.pub;subnet_id=plan-sub
+defaults	subnet_id=plan-sub	image_x86_64=disc-img;subnet_id=disc-sub	availability_domain=xxxx:AP-SINGAPORE-1-AD-1;image_aarch64=env-img-arm;image_x86_64=disc-img;ol_aarch64=env-ol-arm;ol_x86_64=env-ol-x86;ssh_keys_file=/path/to/keys.pub;subnet_id=plan-sub
+defaults	availability_domain=;ol_aarch64=plan-ol	availability_domain=tenA:R1-AD-1;ol_aarch64=disc-ol;ol_x86_64=disc-ol-x	availability_domain=tenA:R1-AD-1;image_aarch64=env-img-arm;image_x86_64=env-img-x86;ol_aarch64=plan-ol;ol_x86_64=disc-ol-x;ssh_keys_file=/path/to/keys.pub;subnet_id=ocid1.subnet.oc1..xxxxxxxx
+defaults	image_aarch64=plan-img	image_aarch64=disc-img	availability_domain=xxxx:AP-SINGAPORE-1-AD-1;image_aarch64=plan-img;image_x86_64=env-img-x86;ol_aarch64=env-ol-arm;ol_x86_64=env-ol-x86;ssh_keys_file=/path/to/keys.pub;subnet_id=ocid1.subnet.oc1..xxxxxxxx
+adregion	tenA:AP-SINGAPORE-1-AD-1	ap-singapore-1
+adregion	US-SANJOSE-1-AD-1	us-sanjose-1
+adregion	tenA:R1-AD-12	r1
+adregion		-
+adregion	-	-
+adregion	no-ad-here	-
+adregion	-AD-1	-
+adregion	tenA:lower-1-ad-1	-
+mismatch	tenA:R1-AD-1	r1	P1	-
+mismatch	tenA:R1-AD-1	r2	P1	部署值是 r1 区的，与当前工作区域 r2 不一致：P1/r2 还没有配置开机网络（可用域/子网/镜像），直接开机 Oracle 会报 CannotParseRequest。请先在 region_plans.json 里给该账号+区域配好，或切到已配置的账号/区域再开机。
+mismatch	tenA:R1-AD-1	r2	-	部署值是 r1 区的，与当前工作区域 r2 不一致：r2 还没有配置开机网络（可用域/子网/镜像），直接开机 Oracle 会报 CannotParseRequest。请先在 region_plans.json 里给该账号+区域配好，或切到已配置的账号/区域再开机。
+mismatch	-	r2	P1	-
+mismatch	tenA:R1-AD-1	-	P1	-
+mismatch	garbage	r2	P1	-
+imageregion	ocid1.image.oc1.r1.unique1	r1
+imageregion	ocid1.image.oc1..xxxxxxxx	-
+imageregion	ocid1.subnet.oc1.r1.unique1	-
+imageregion	plain	-
+imageregion	-	-
+imageregion	ocid1.image.oc1.R2.unique1	r2
+resolveimage	-	arm	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	未选系统
+resolveimage	ubuntu	arm	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	img-arm	-
+resolveimage	ubuntu	amd	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	img-x86	-
+resolveimage	centos	arm	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	ol-arm	-
+resolveimage	centos	amd	availability_domain=tenA:R1-AD-1;subnet_id=sub-a	-	未配置 x86_64 的 Oracle Linux 镜像（环境变量 MBOT_IMAGE_OL_X86_64 或 region_plans.json）
+resolveimage	ubuntu	arm	availability_domain=tenA:R1-AD-1;subnet_id=sub-a	-	未配置 aarch64 的 Ubuntu 镜像（环境变量 MBOT_IMAGE_AARCH64 或 region_plans.json）
+resolveimage	custom-img-9	amd	availability_domain=tenA:R1-AD-1;subnet_id=sub-a	custom-img-9	-
+resolveimage	ubuntu	-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	img-x86	-
+delay	-	-	-
+delay	20	20	20
+delay	60,5	5	60
+delay	10,30,20	10	30
+delay	7,7	7	7
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	
+validate	cpu=~;os=~;ocpus=~;memory_gb=~;disk_gb=100;count=~;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	未选 CPU 类型|未选系统|未选核心数|未选内存|未选数量
+validate	cpu=amd;os=ubuntu;ocpus=~;memory_gb=~;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	
+validate	cpu=arm;os=ubuntu;ocpus=5;memory_gb=25;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	A1 免费额度内单台上限 4 核|A1 免费额度内单台上限 24GB 内存
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=49;count=11;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	硬盘应为 50–200GB|数量应为 1–10 台
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=reserved_existing;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	已选使用已有保留 IP，但还没选是哪一个
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=0,9999;script=-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	延迟 0 秒超出范围 (1–3600)
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=false;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	不用公钥时必须开启 root 登录，否则无法登录实例。
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=  #cloud-config\nx	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	开机脚本已是 #cloud-config 格式时不能同时开 root 密码登录，请二选一。
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=use;root_login=false;dd=true;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	开 DD 重装时必须开 root 登录（DD 后的 SSH 靠 root 密码进）。
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=70000;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	SSH 端口应为 1–65535 的整数
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=abc;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	SSH 端口应为 1–65535 的整数
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=xxxx:AP-SINGAPORE-1-AD-1;image_aarch64=img-arm;subnet_id=ocid1.subnet.oc1..xxxxxxxx	-	-	未配置可用域（环境变量 MBOT_PLAN_AD）|未配置子网（环境变量 MBOT_PLAN_SUBNET_ID）
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=use;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;subnet_id=sub-a	-	-	未配置 aarch64 的 Ubuntu 镜像（环境变量 MBOT_IMAGE_AARCH64 或 region_plans.json）|未配置 SSH 公钥文件（环境变量 MBOT_PLAN_SSH_KEYS_FILE）
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=paste;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	已选粘贴/自动生成公钥，但还未设置公钥内容
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	-	-	可用域格式不对：须带租户前缀，如 amiO:US-SANJOSE-1-AD-1，不带前缀的可用域 OCI 会报 CannotParseRequest。请在 region_plans.json 里配完整可用域。
+validate	cpu=arm;os=ubuntu;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;image_aarch64=img-arm;image_x86_64=img-x86;ol_aarch64=ol-arm;ol_x86_64=ol-x86;ssh_keys_file=keys-file;subnet_id=sub-a	r2	P1	部署值是 r1 区的，与当前工作区域 r2 不一致：P1/r2 还没有配置开机网络（可用域/子网/镜像），直接开机 Oracle 会报 CannotParseRequest。请先在 region_plans.json 里给该账号+区域配好，或切到已配置的账号/区域再开机。
+validate	cpu=arm;os=centos;ocpus=2;memory_gb=12;disk_gb=100;count=1;public_ip_mode=ephemeral;reserved_ip_id=~;ssh_key=none;root_login=true;dd=false;ssh_port=~;ssh_public_key=~;delays=20;script=-	availability_domain=tenA:R1-AD-1;subnet_id=sub-a	-	-	未配置 aarch64 的 Oracle Linux 镜像（环境变量 MBOT_IMAGE_OL_AARCH64 或 region_plans.json）
+formpreset	-	count=1;cpu=~;dd=false;delays=-;disable_password_login=true;disk_gb=~;install_security=true;ipv6=false;memory_gb=~;ocpus=~;os=~;public_ip=true;public_ip_mode=ephemeral;reserved_ip_address=~;reserved_ip_id=~;reserved_ip_name=~;root_login=false;script=~;ssh_key=none;ssh_port=~;ssh_public_key=~
+formpreset	count=2;image_id=img-x86;shape=VM.Standard.E2.1.Micro	count=2;cpu=amd;dd=false;delays=-;disable_password_login=true;disk_gb=~;install_security=true;ipv6=false;memory_gb=~;ocpus=~;os=ubuntu;public_ip=true;public_ip_mode=ephemeral;reserved_ip_address=~;reserved_ip_id=~;reserved_ip_name=~;root_login=false;script=~;ssh_key=none;ssh_port=~;ssh_public_key=~
+formpreset	assign_ipv6=true;boot_volume_size_gbs=200;dd=true;image_id=ol-arm;max_delay=60;memory_gb=24;min_delay=5;ocpus=4;root_login=true;shape=VM.Standard.A1.Flex;ssh_public_key=ssh-ed25519 AAAA synth	count=1;cpu=arm;dd=true;delays=5,60;disable_password_login=true;disk_gb=200;install_security=true;ipv6=true;memory_gb=24;ocpus=4;os=centos;public_ip=true;public_ip_mode=ephemeral;reserved_ip_address=~;reserved_ip_id=~;reserved_ip_name=~;root_login=true;script=~;ssh_key=paste;ssh_port=~;ssh_public_key=ssh-ed25519 AAAA synth
+formpreset	cpu=amd;disable_password_login=false;install_security=false;max_delay=20;min_delay=20;os=centos;public_ip_mode=reserved_existing;reserved_ip_address=addr-1;reserved_ip_id=rip-1;reserved_ip_name=rip-name;shape=VM.Standard.E2.1.Micro;ssh_keys_file=keys-file;ssh_port=2200;startup_script=echo hi	count=1;cpu=amd;dd=false;delays=20;disable_password_login=false;disk_gb=~;install_security=false;ipv6=false;memory_gb=~;ocpus=~;os=centos;public_ip=true;public_ip_mode=reserved_existing;reserved_ip_address=addr-1;reserved_ip_id=rip-1;reserved_ip_name=rip-name;root_login=false;script=echo hi;ssh_key=use;ssh_port=2200;ssh_public_key=~
+formpreset	count=0;image_id=custom-img-9;public_ip_mode=bogus;shape=VM.Standard.A1.Flex	count=1;cpu=arm;dd=false;delays=-;disable_password_login=true;disk_gb=~;install_security=true;ipv6=false;memory_gb=~;ocpus=~;os=custom-img-9;public_ip=true;public_ip_mode=ephemeral;reserved_ip_address=~;reserved_ip_id=~;reserved_ip_name=~;root_login=false;script=~;ssh_key=none;ssh_port=~;ssh_public_key=~
+formpreset	image_id=img-arm;max_delay=30;min_delay=~;shape=VM.Standard.A1.Flex	count=1;cpu=arm;dd=false;delays=~,30;disable_password_login=true;disk_gb=~;install_security=true;ipv6=false;memory_gb=~;ocpus=~;os=ubuntu;public_ip=true;public_ip_mode=ephemeral;reserved_ip_address=~;reserved_ip_id=~;reserved_ip_name=~;root_login=false;script=~;ssh_key=none;ssh_port=~;ssh_public_key=~
+presetload	broken	-
+presetload	dict	-
+presetload	list	shape=s1
+presetappend	shape=s1|count=2;saved_at=2026-01-01T00:00:00+00:00;shape=s2
+presetupdate	0	saved_at=2026-01-01T00:00:00+00:00;shape=s1b|count=2;saved_at=2026-01-01T00:00:00+00:00;shape=s2
+presetupdate	9	saved_at=2026-01-01T00:00:00+00:00;shape=s1b|count=2;saved_at=2026-01-01T00:00:00+00:00;shape=s2
+presetdelete	-1	saved_at=2026-01-01T00:00:00+00:00;shape=s1b|count=2;saved_at=2026-01-01T00:00:00+00:00;shape=s2
+presetdelete	1	saved_at=2026-01-01T00:00:00+00:00;shape=s1b

@@ -1,0 +1,9 @@
+[package]
+name = "plan"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "M.Bot region boot plan / preset validation pure logic (shadow mode, no execution)"
+
+[dependencies]
+mbot-pure = { path = "../mbot-pure" }
