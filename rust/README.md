@@ -39,6 +39,7 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 | `tgroute/` | TG 菜单路由/回调解析纯逻辑（87 条路由首匹配只返回 handler 名、parse/tail_index/64 字节校验、菜单 54 项 13 缺席、分页 22，零依赖 crate） | 145/145，cargo test 2/2 |
 | `i18n/` | 文案查找/回退/占位符格式化纯逻辑（normalize_lang/lookup/format_text/t/menu_item_label，STRINGS 533 键生成表，零依赖 crate） | 52/52，cargo test 2/2 |
 | `scheduler-decision/` | 定时任务 run/wait/skip 纯逻辑（本地窗口/时区/每日上限/补跑宽限/最小间隔，零依赖 crate） | 65/65，cargo test 2/2 |
+| `ip-plan/` | CIDR 子网规划纯逻辑（RFC1918 VCN 校验/已有子网重叠与越界拒绝/最低对齐空闲子网分配，零依赖 crate） | 306/306，cargo test 12/12 |
 
 差分口径：Rust 输出与公开版 Python 参考实现逐例比对（fixtures 在各模块
 `tests/` 下，可重生成）。已知差异见各模块 REPORT.md（如 Python int() 接受
