@@ -1,0 +1,9 @@
+[package]
+name = "dd-decision-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure DD reinstall decision core (JSON stdin/stdout, std-only, no execution)"
+[dependencies]
+[profile.release]
+opt-level = 3
