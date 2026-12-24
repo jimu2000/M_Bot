@@ -7,6 +7,14 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.13] - 2026-12-25
+
+- **Rust cost-guard decision core added (shadow mode)**: `rust/cost-guard-logic/` adds the P0-1 pure decision module (10 ops, schema_version=1 JSON stdin/stdout, verbatim reason/reason_en, nonzero exit on error). Sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0; transitive deps verified against crates.io official versions/licenses, see module DEPENDENCIES.md); rest is std, with no network/file/env/system-time access. Independently re-verified locally: cargo build, clippy -D warnings, fixtures 32/32, error envelopes 3/3, randomized fuzz 3000/3000. Ships SCHEMA.md, fixtures and a CI workflow (rust-cost-guard). Not wired to execution, not deployed; Python remains the live path. P0 pure-logic modules are now complete.
+
+## [3.12] - 2026-12-25
+
+- **Rust traffic-guard module added (shadow mode)**: `rust/traffic-guard/` adds the pure traffic circuit-breaker decision module (check_traffic + _safe_rate_limit, differential 45/45 against scripts/oracle_traffic_guard.py, cargo test 6/6); std-only with zero third-party dependencies, JSON stdin/stdout schema_version=1, parse failures exit 2 so Python falls back; independently re-verified with cargo build/clippy and differential tests, not wired into execution and not deployed, Python remains the live path. Cost guard (P0-1) is in progress.
+
 ## [3.11] - 2026-12-25
 
 - **Five more Rust shadow modules**: `rust/` gains vlog-logic (version/log, differential 26/26), cpu-logic (CPU policy, 39/39), quota-logic (quota checks, 8 ops, 41/41), billing-logic (billing parsing, 20 ops, 56/56) and monitoring-logic (monitoring decisions, 37 ops, 76/76); all std-only with zero third-party dependencies, independently re-verified with cargo build/clippy and differential tests, not wired into execution and not deployed, Python remains the live path. Traffic guard and cost guard (P0-1/P0-2) are in progress.

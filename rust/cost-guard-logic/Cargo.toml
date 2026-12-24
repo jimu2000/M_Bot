@@ -1,0 +1,16 @@
+[package]
+name = "mbot-cost-guard-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "M.Bot cost guard pure decision core (P0-1), Python-spec mirror"
+
+[[bin]]
+name = "mbot-cost-guard-core"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { version = "1.0", features = ["preserve_order"] }
+
+[profile.release]
+opt-level = 3

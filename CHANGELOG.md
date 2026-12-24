@@ -7,6 +7,14 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.13] - 2026-12-25
+
+- **Rust 额度/成本熔断决策核入仓（影子运行）**：`rust/cost-guard-logic/` 新增 P0-1 纯决策模块（10 ops，schema_version=1 JSON stdin/stdout，reason/reason_en 逐字，失败非零退出）；直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，传递依赖逐项核 crates.io 官方版本与 License，见模块 DEPENDENCIES.md），其余 std，无网络/文件/环境/系统时间调用。本机 cargo build/clippy -D warnings 与差分独立复验：夹具 32/32、错误信封 3/3、随机 fuzz 3000/3000。附 SCHEMA.md、fixtures 与 CI workflow（rust-cost-guard）。未接执行、未部署，Python 仍是线上路径。至此 P0 纯逻辑模块齐。
+
+## [3.12] - 2026-12-25
+
+- **Rust 流量熔断模块入仓（影子运行）**：`rust/traffic-guard/` 新增流量熔断纯决策模块（check_traffic + _safe_rate_limit，对 scripts/oracle_traffic_guard.py 差分 45/45、cargo test 6/6）；std-only 零第三方依赖，JSON stdin/stdout schema_version=1，解析失败 exit 2 由 Python 回退；本机 cargo build/clippy 与差分独立复验全过，未接执行、未部署，Python 仍是线上路径。额度/成本熔断（P0-1）进行中。
+
 ## [3.11] - 2026-12-25
 
 - **Rust 影子模块补齐五包**：`rust/` 新增 vlog-logic（版本/日志，差分 26/26）、cpu-logic（CPU 策略，39/39）、quota-logic（额度判定 8 ops，41/41）、billing-logic（账单解析 20 ops，56/56）、monitoring-logic（监控判定 37 ops，76/76）；全部 std-only 零第三方依赖，本机 cargo build/clippy 与差分独立复验全过，未接执行、未部署，Python 仍是线上路径。流量熔断、额度/成本熔断进行中。
