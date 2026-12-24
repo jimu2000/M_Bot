@@ -1,0 +1,7 @@
+[package]
+name="dns-plan"
+version="0.1.0"
+edition="2021"
+license="MIT"
+description="Pure DNS record change decision for M_Bot (no I/O, no execution)"
+[dependencies]

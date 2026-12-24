@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.33] - 2026-12-25
+
+- **Rust dns-plan 模块入仓（影子运行）**：`rust/dns-plan/` 新增 DNS 记录变更决策纯逻辑（create/update/noop/deny，A/AAAA/CNAME/TXT/MX 校验与规范化比对、TTL 1 或 60-86400、apex CNAME 拒、protected 记录拒改、主机名大小写/尾点规范化）；std-only 零第三方依赖零 I/O，入仓前补 SPEC/差分报告/相对路径差分脚本与 clippy too_many_arguments 修复，本机 cargo test 15/15、clippy -D warnings 干净、差分 403/403 独立复验全过。未接执行、未部署，Python 仍是线上路径。
+
 ## [3.32] - 2026-12-25
 
 - **Rust plan 模块入仓（影子运行）**：`rust/plan/` 新增区域开机计划/预设校验纯逻辑（get_region_plan 双键查、missing_plan_keys、merge_region_plan 手工优先、apply_deploy_defaults 合并、pick_subnet、discovered_plan 选择核心、discovery TTL 3600/300、validate_form 字段全集、resolve_image_id 无 cli 分支、resolve_delay、预设增删改与 form_from_preset；源 tgbot/config.py + tgbot/boot_form.py + tgbot/handlers_extra.py，不碰 OCI/文件/时钟，夹具只用合成数据）；std-only，唯一依赖同仓 mbot-pure，本机 cargo test 2/2、clippy -D warnings 干净、差分 100/100 独立复验全过。未接执行、未部署，Python 仍是线上路径。
