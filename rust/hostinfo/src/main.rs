@@ -76,6 +76,7 @@ fn main() {
         "parse_cpu_model" => succeed(hostinfo::op_parse_cpu_model(&req)),
         "short_distro_name" => succeed(hostinfo::op_short_distro_name(&req)),
         "parse_host_info" => succeed(hostinfo::op_parse_host_info(&req)),
+        "cpu_error_labels" => succeed(hostinfo::op_cpu_error_labels(&req)),
         other => fail("unknown_op", &format!("unknown op: {other}")),
     }
 }

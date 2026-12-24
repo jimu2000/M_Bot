@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.30] - 2026-12-25
+
+- **Rust hostinfo 新增 cpu_error_labels op（影子运行）**：老四 host-info 交付核查——short_distro_name/parse_os_version/parse_cpu_model 与已入仓 `rust/hostinfo/` 重复未收，仅新增 `cpu_error_labels`（CPU 检测失败双语 label，源 tgbot/cpu_model.py）并入现有模块加 op，参考实现与差分同步补 4 例，本机 clippy -D warnings 干净、差分 62/62 独立复验全过。未接执行、未部署。
+
 ## [3.29] - 2026-12-25
 
 - **Rust i18n 模块入仓（影子运行）**：`rust/i18n/` 新增文案查找/回退/占位符格式化纯逻辑（normalize_lang、lookup lang→中文回退、format_text {name}/{name:.Nf}/{{}}、t 缺键→key 失败→原文、menu_item_label；STRINGS 533 键生成表，源 tgbot/i18n.py，不抽文件加载/发送）；std-only 零第三方依赖零 I/O，本机 cargo test 2/2、clippy -D warnings 干净、差分 52/52 独立复验全过。未接执行、未部署，Python 仍是线上路径。

@@ -192,6 +192,12 @@ case("host-os-only", {"op": "parse_host_info",
                       "os_text": os_out(UBUNTU), "cpu_text": None})
 case("host-neither", {"op": "parse_host_info"})
 
+# cpu_error_labels
+case("cpu-err-none", {"op": "cpu_error_labels", "error": None})
+case("cpu-err-empty", {"op": "cpu_error_labels", "error": ""})
+case("cpu-err-timeout", {"op": "cpu_error_labels", "error": "timeout"})
+case("cpu-err-zh", {"op": "cpu_error_labels", "error": "连接被拒绝"})
+
 
 def main():
     fixtures, failures = [], []
