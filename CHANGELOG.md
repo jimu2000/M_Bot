@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.29] - 2026-12-25
+
+- **Rust i18n 模块入仓（影子运行）**：`rust/i18n/` 新增文案查找/回退/占位符格式化纯逻辑（normalize_lang、lookup lang→中文回退、format_text {name}/{name:.Nf}/{{}}、t 缺键→key 失败→原文、menu_item_label；STRINGS 533 键生成表，源 tgbot/i18n.py，不抽文件加载/发送）；std-only 零第三方依赖零 I/O，本机 cargo test 2/2、clippy -D warnings 干净、差分 52/52 独立复验全过。未接执行、未部署，Python 仍是线上路径。
+
 ## [3.27] - 2026-12-25
 
 - **Rust scheduler-decision 模块入仓（影子运行）**：`rust/scheduler-decision/` 新增定时任务 run/wait/skip 纯逻辑（启用开关、本地窗口 [start,end) 不跨夜、时区偏移、每日上限次日零点重置、补跑宽限、最小间隔、首次运行、时钟偏移 300s 护栏；判定顺序 invalid→disabled→daily_cap→outside_window→first_run→not_due→min_gap→missed_beyond_grace→due/catch_up）；std-only 零第三方依赖零 I/O 不读系统时间，入仓前补 SPEC/差分报告/相对路径差分脚本、i64 饱和算术防溢出与 clippy 修复，本机 cargo test 2/2、clippy -D warnings 干净、差分 65/65 独立复验全过。未接执行、未部署，Python 仍是线上路径。

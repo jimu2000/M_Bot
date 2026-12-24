@@ -1,0 +1,52 @@
+norm	zh	zh
+norm	ZH-CN	zh
+norm	zh_tw	-
+norm	zh-Hans	zh
+norm	Chinese	zh
+norm	中文	zh
+norm	en	en
+norm	en-US	en
+norm	EN-GB	en
+norm	English	en
+norm	fr	-
+norm		-
+norm	 zh 	zh
+norm	en 	en
+norm	-	-
+t	zh	common.cancel	{}	已取消。
+t	en	common.cancel	{}	Cancelled.
+t	fr	common.cancel	{}	已取消。
+t	-	common.cancel	{}	已取消。
+t	en-US	common.cancel	{}	Cancelled.
+t	中文	common.cancel	{}	已取消。
+t	zh	no.such.key	{}	no.such.key
+t	en	no.such.key	{"name": "x"}	no.such.key
+t	zh	bind_domain.no_ip	{"name": "demo-1"}	实例「demo-1」没有公网 IP，无法绑定域名。
+t	en	bind_domain.no_ip	{"name": "demo-1"}	Instance “demo-1” has no public IP, so no domain can be bound to it.
+t	zh	bind_domain.no_ip	{}	实例「{name}」没有公网 IP，无法绑定域名。
+t	zh	bind_domain.no_ip	{"other": 1}	实例「{name}」没有公网 IP，无法绑定域名。
+t	zh	bind_domain.no_ip	{"name": "a", "extra": 9}	实例「a」没有公网 IP，无法绑定域名。
+t	zh	welcome	{"count": 3}	👋 你好！我是 M-探长，M_Bot Oracle 开源管理面板的机器人。\n\n我可以帮你管理 Oracle Cloud 免费层实例：查看实例、启停、换 IP、查配额、抢机等。\n\nGitHub 免费开源项目：https://github.com/jimu2000/M_Bot\n\n常用命令：\n/oracle — Oracle 菜单（3 项功能）\n/instances — 实例列表\n/help — 命令清单
+t	en	welcome	{"count": 0}	👋 Hi! I'm M-Detective, the bot for the M_Bot Oracle open-source management panel.\n\nI can manage your Oracle Cloud free-tier instances: list instances, start/stop, change IP, check quota, grab instances, and more.\n\nGitHub Free Open Source Project: https://github.com/jimu2000/M_Bot\n\nCommon commands:\n/oracle — Oracle menu (0 features)\n/instances — Instance list\n/help — Command list
+t	zh	cost.total	{"total": 1.005}	💰 近 {months} 个月总花费：{total:.2f} {currency}
+t	en	cost.total	{"total": 12.3}	💰 Total cost in the last {months} months: {total:.2f} {currency}
+t	zh	cost.total	{"total": 7}	💰 近 {months} 个月总花费：{total:.2f} {currency}
+t	zh	cost.total	{"total": "x"}	💰 近 {months} 个月总花费：{total:.2f} {currency}
+t	zh	cost.total	{}	💰 近 {months} 个月总花费：{total:.2f} {currency}
+menu	main_oracle	zh	☁️ Oracle 菜单
+menu	main_oracle	en	☁️ Oracle Menu
+menu	nope	zh	menu.nope
+menu	main_oracle	-	☁️ Oracle 菜单
+fmt	hi {name}	{"name": "x"}	hi x
+fmt	{{literal}} {name}	{"name": "y"}	{literal} y
+fmt	{a}-{a}	{"a": 2}	2-2
+fmt	{v:.2f}	{"v": 0.125}	0.12
+fmt	{v:.0f}	{"v": 2.5}	2
+fmt	{v}	{"v": 1.0}	1.0
+fmt	{v}	{"v": 1.5}	1.5
+fmt	{missing}	{"a": 1}	{missing}
+fmt	{	{"a": 1}	{
+fmt	}	{"a": 1}	}
+fmt	{0}	{"a": 1}	{0}
+fmt	plain	{"a": 1}	plain
+fmt	{v:.2f}	{"v": "s"}	{v:.2f}
