@@ -7,6 +7,14 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.15] - 2026-12-25
+
+- **Rust config-core 模块入仓（影子运行）**：`rust/config-core/` 新增 M_bot_config.conf 解析/校验纯逻辑（parse 与 load_config 同形、validate 结构化 issues 不回显凭据值）；std-only 零第三方依赖，JSON stdin/stdout schema_version=1，错误 exit 2 由 Python 回退。本机独立复验：cargo build/clippy -D warnings 干净、cargo test 7/7、差分 46/46（42 解析+4 错误），并对公开版 mbot_config.py load_config 原文实测 42/42。已知偏差两条可接受：chat_id 超 i64 留字符串（合法 chat_id 不受影响）、行分割只认 \n/\r\n（Python splitlines 还认 \r/\v/\f，正常 conf 无此情况）。未接执行、未部署，Python 仍是线上路径。
+
+## [3.15] - 2026-12-25
+
+- **Rust 实例命名/规格解析入仓（影子运行）**：`rust/mbot-pure/src/instance.rs` 新增实例纯逻辑（resolve_shape/arch/spec、validate_shape_name、parse_custom、generate/uniquify/validate_display_name、image_arch_from_name、normalize_shape、A1 单实例上限、shape_config_needed、validate_resize，对 tgbot/boot_form.py、oci/quota.py、oci/instance.py、handlers_extra 差分 64/64）；std-only 零第三方依赖，本机 cargo build/clippy -D warnings 与差分 fixture 对公开版 Python 原文重生成逐行一致、cargo test 8/8 独立复验全过。已知差异：parse_custom 拒绝 Python int() 下划线写法；其他形状命名时间戳由调用方传入。未接执行、未部署，Python 仍是线上路径。
+
 ## [3.14] - 2026-12-25
 
 - **部署层加固核实（外部建议逐项核对）**：面板本就只绑 127.0.0.1:9527 经 nginx 反代、MCP 为 stdio 无监听、TFTP 只读+来源白名单、无 shell=True/eval/exec、外联均为已知服务（Bark/Telegram/Cloudflare/GitHub/镜像源等），以上为误报/不适用；真实缺口一处已修：install.sh 写 env 文件与明文管理员密码文件原为先写后 chmod 600，存在默认 umask 宽权限窗口，现改为 `install -m 600` 预创建后再写入，tgbot/web 数据目录收紧为 700。明文管理员密码文件保留（600、仅生成密码时写、/raninfo 重置走 24 小时阅后即焚），哈希已存 env，删文件不影响登录，建议保存后手动删除。
