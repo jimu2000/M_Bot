@@ -1,0 +1,64 @@
+shape|-|-~-
+arch|-|x86_64
+shape|arm|VM.Standard.A1.Flex~-
+arch|arm|aarch64
+shape|amd|VM.Standard.E2.1.Micro~-
+arch|amd|x86_64
+shape|intel|VM.Standard.E2.1.Micro~免费层无 Intel 机型，已按 E2.1.Micro（AMD）创建
+arch|intel|x86_64
+shape|VM.Standard.E4.Flex|VM.Standard.E4.Flex~-
+arch|VM.Standard.E4.Flex|x86_64
+shape||~-
+arch||x86_64
+spec|VM.Standard.E2.1.Micro|4|24|1~1
+spec|VM.Standard.E2.1.Micro|-|-|1~1
+spec|VM.Standard.A1.Flex|2|12|2~12
+spec|VM.Standard.A1.Flex|-|6|-~6
+spec|-|1|1|1~1
+name|VM.Standard.A1.Flex|1|6|2026-12-25|STAMP|ARM_2026-12-25
+name|VM.Standard.E2.1.Micro|1|1|2026-12-25|STAMP|AMD_2026-12-25
+name|VM.Standard.E4.Flex|2|16|2026-12-25|STAMP|bot-e4-flex-2c16g-STAMP
+name|BM.Standard.X9_2.52|8|64|2026-12-25|STAMP|bot-x9-2-52-8c64g-STAMP
+name|-|-|-|2026-12-25|STAMP|bot-vm-NonecNoneg-STAMP
+name|VM.Standard.VeryLongShapeNameHere.Flex|1|2|2026-12-25|STAMP|bot-verylongshapenameher-1c2g-STAMP
+uniq|AMD_2026-11-24|1|-|AMD_2026-11-24
+uniq|AMD_2026-11-24|1|AMD_2026-11-24|AMD_2026-11-24-2
+uniq|AMD_2026-11-24|1|AMD_2026-11-24,AMD_2026-11-24-2|AMD_2026-11-24-3
+uniq|ARM_2026-11-24|2|ARM_2026-11-24-1|ARM_2026-11-24-2
+uniq|ARM_2026-11-24|2|ARM_2026-11-24-1,ARM_2026-11-24-2-2|ARM_2026-11-24-3
+uniq|ARM_2026-11-24|0|-|ARM_2026-11-24
+uniq|ARM_2026-11-24|3|ARM_2026-11-24-3|ARM_2026-11-24-2
+custom|cpu|VM.Standard.A1.Flex|VM.Standard.A1.Flex
+custom|cpu|BM.Standard.E4.128|BM.Standard.E4.128
+custom|cpu|E2.1.Micro|ERR:形状名格式不对（例如 VM.Standard.A1.Flex）
+custom|cpu|VM.Standard.|ERR:形状名格式不对（例如 VM.Standard.A1.Flex）
+custom|ocpus|4|4
+custom|ocpus|0|ERR:核心数应为 1–80 的整数
+custom|ocpus|81|ERR:核心数应为 1–80 的整数
+custom|ocpus|x|ERR:核心数应为 1–80 的整数
+custom|mem|24|24
+custom|mem|1025|ERR:内存（GB）应为 1–1024 的整数
+custom|disk|49|ERR:硬盘（GB）应为 50–200 的整数
+custom|disk|200|200
+custom|count|10|10
+custom|count|11|ERR:数量应为 1–10 的整数
+custom|bogus|1|ERR:未知的表单行
+custom|mem| 12 |12
+cap|4|24|-
+cap|5|24|A1 免费额度内单台上限为 4 OCPU / 24GB，超过会产生费用
+cap|4|25|A1 免费额度内单台上限为 4 OCPU / 24GB，超过会产生费用
+cap|-|-|-
+cap|-|99|A1 免费额度内单台上限为 4 OCPU / 24GB，超过会产生费用
+cap|0|0|-
+norm|VM.Standard.E2.1.Micro|E2.1.Micro
+norm|E2.1.Micro|E2.1.Micro
+norm||-
+norm|-|-
+norm|VM.Standard.A1.Flex|A1.Flex
+imgarch|Canonical-Ubuntu-24.04-aarch64-2026|aarch64
+imgarch|img-arm64-v1|aarch64
+imgarch|Canonical-Ubuntu-24.04-x86_64|x86_64
+imgarch|debian-amd64|x86_64
+imgarch|plain|-
+imgarch|-|-
+imgarch|aarch64-x86_64-both|aarch64

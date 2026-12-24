@@ -102,8 +102,7 @@ pub fn dd_progress(text: &str) -> (String, bool) {
     let last = text
         .lines()
         .map(|l| l.trim())
-        .filter(|l| !l.is_empty())
-        .last()
+        .rfind(|l| !l.is_empty())
         .unwrap_or("")
         .to_string();
     let ok = last.contains("SHA256 ok");
