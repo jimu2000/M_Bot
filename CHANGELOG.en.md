@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.9] - 2026-12-24
+
+- **Mail history integration (menu 53 / Web inbox page)**: pick a domain, browse sub-mailboxes or type an address to view history, paginated subject list, full body via a server-side scan detail endpoint; domain filtering is case-normalized and HTML sanitizing now calls parser.close() to flush trailing buffered data.
+
 ## [3.8] - 2026-12-24
 
 - **Security hardening scripts: 19 fixes**: dd_security writes 20auto-upgrades so automatic upgrades actually run, changes the SSH port only after packages install, comments out extra Port lines and handles ssh.socket, UFW defaults to deny incoming and removes stale allow rules, fail2ban banaction follows UFW active state, failures are reported honestly with a failed marker, sysctl moves to sysctl.d/99-mbot.conf, nginx/xray cron only for uploaded files, exact-path crontab cleanup. vps_security_guard: Bark cooldown/dedup only after successful push, no plaintext title/body in the outer JSON, signatures include content hashes and key fingerprints, deletion-type persistence is never auto-adopted and only changed baselines update, CPU interval sampling with exe verification over 50 candidates, unknown systemd binaries are suspicious, flock plus atomic baseline writes, mining checks require outbound ephemeral ports, volatile systemd fields stripped, cron.d symlinks and spaced paths, env-line template, rkhunter failures no longer report clean, non-zero exit on alert failure.
