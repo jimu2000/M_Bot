@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.21] - 2026-12-25
+
+- **Rust notification-decision module added (shadow mode)**: `rust/notification-decision/` adds pure notification decision logic (independent Bark/Telegram channel eligibility, trigger switch, 5s dedup, 60s cooldown, hourly 10/daily 30 rate limits, optional 24h trigger cooldown; inputs carry only token_present/url_present/key_len flags, secrets never enter the module); std-only, zero third-party dependencies, JSON stdin/stdout schema_version=1, errors exit 2 with Python fallback. Added a 1MiB stdin cap before merging; local cargo build/clippy -D warnings clean, cargo test 6/6, differential 50/50 (42 decision + 8 error) independently re-verified. Unified decision order and per-event policy to be confirmed at wiring time; no sending, not wired to execution, not deployed; Python remains the live path.
+
 ## [3.20] - 2026-12-25
 
 - **Rust backup-retention module added (shadow mode)**: `rust/backup-retention/` adds pure backup/snapshot retention and cleanup decision logic (free cap 5, TERMINATED/TERMINATING not counted, full+FULL evicts oldest candidate, full+INCREMENTAL refuses to avoid breaking the chain, paid unlimited; keep_latest/max_age cleanup candidates are a default-off extension guarded by protect/latest-never-candidate/incremental-chain risk blocking); std-only, zero third-party dependencies, JSON stdin/stdout schema_version=1, errors exit 2 with Python fallback. Fixed 4 clippy map_or lints and added a 1MiB stdin cap before merging; local cargo build/clippy -D warnings clean, cargo test 5/5, differential 45/45 (38 decision + 7 error) independently re-verified. No deletion execution, not wired to execution, not deployed; Python remains the live path.
