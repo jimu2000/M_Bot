@@ -1,0 +1,11 @@
+[package]
+name = "ssh-trust"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure-logic SSH host-key pinning and public-key validation decision module for M_Bot. No network, no SSH, no secrets."
+
+[dependencies]
+
+[profile.release]
+opt-level = 2

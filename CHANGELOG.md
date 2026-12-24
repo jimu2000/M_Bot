@@ -7,6 +7,14 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.26] - 2026-12-25
+
+- **Rust ssh-trust 模块入仓（影子运行）**：`rust/ssh-trust/` 新增 SSH host key 钉住/比对与公钥校验纯逻辑（pin_check 按 (host,port) 分开钉、expected 优先、first_pin/pinned_changed 拒绝、drop_pin 只清精确端口、require_pinned_env 开关、validate_public_key 类型白名单+base64 严格校验防 shell 注入、format_fingerprint；源 oci/dd_init.py）；std-only 零第三方依赖零 I/O，入仓前补 stdin 1MiB 上限与 clippy 两处修复，本机 cargo test 7/7、clippy -D warnings 干净、差分 58/58（50 决策+8 错误）独立复验全过。未接执行、未部署，Python 仍是线上路径。
+
+## [3.25] - 2026-12-25
+
+- **Rust tgroute 模块入仓（影子运行）**：`rust/tgroute/` 新增 TG 菜单路由/回调解析纯逻辑（route_callback 按 bot.py 注册顺序首匹配 87 条路由只返回 handler 名、parse/tail_index/64 字节校验、ORACLE_MENU 54 项编号 13 缺席不重排、分页 22）；源自老四 rust-modules 统一标准包，其余 dd/version/logparse/instance 已在 rust/mbot-pure 核对不重复。std-only 零第三方依赖零 I/O，本机 cargo test 2/2、clippy -D warnings 干净、差分 fixture 145 例对公开版 Python 重生成逐字节一致独立复验全过。未接执行、未部署，Python 仍是线上路径。
+
 ## [3.24] - 2026-12-25
 
 - **Rust quota-guard 模块入仓（影子运行）**：`rust/quota-guard/` 新增免费额度配额准入纯逻辑（allow/warn_allow/deny，>=750‰ approaching、>=900‰ near，invalid/empty/quota_exceeded_ocpu|memory|volume，输出 max_permille 与三路 headroom）；与已有 quota-logic（OCI 专用 usage/can_launch 8 ops）互补不重复——本模块为通用三资源准入判定。std-only 零第三方依赖零 I/O，入仓前修 i64 溢出（i128 计算+saturating headroom）与 clippy too_many_arguments，本机 cargo test 4/4、clippy -D warnings 干净、差分 33/33 独立复验全过。未接执行、未部署，Python 仍是线上路径。
