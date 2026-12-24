@@ -1,0 +1,812 @@
+[
+ {
+  "name": "a1_empty",
+  "request": {
+   "op": "a1_usage",
+   "version": 1,
+   "instances": []
+  }
+ },
+ {
+  "name": "a1_sum_running_only",
+  "request": {
+   "op": "a1_usage",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    },
+    {
+     "id": "ocid1.instance.oc1..b",
+     "display-name": "b",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 1,
+      "memory-in-gbs": 6
+     }
+    },
+    {
+     "id": "ocid1.instance.oc1..c",
+     "display-name": "c",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "STOPPED",
+     "shape-config": {
+      "ocpus": 4,
+      "memory-in-gbs": 24
+     }
+    },
+    {
+     "id": "ocid1.instance.oc1..d",
+     "display-name": "d",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 1,
+      "memory-in-gbs": 1
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "a1_float_and_missing_cfg",
+  "request": {
+   "op": "a1_usage",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 1.5,
+      "memory-in-gbs": 9.0
+     }
+    },
+    {
+     "id": "x",
+     "display-name": "nocfg",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING"
+    }
+   ]
+  }
+ },
+ {
+  "name": "e2_count",
+  "request": {
+   "op": "e2_usage",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 1,
+      "memory-in-gbs": 1
+     }
+    },
+    {
+     "id": "ocid1.instance.oc1..b",
+     "display-name": "b",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "STOPPED",
+     "shape-config": {
+      "ocpus": 1,
+      "memory-in-gbs": 1
+     }
+    },
+    {
+     "id": "ocid1.instance.oc1..c",
+     "display-name": "c",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "e2_empty",
+  "request": {
+   "op": "e2_usage",
+   "version": 1,
+   "instances": []
+  }
+ },
+ {
+  "name": "boot_excludes_terminated",
+  "request": {
+   "op": "boot_volume_usage",
+   "version": 1,
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..a",
+     "display-name": "a",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1..b",
+     "display-name": "b",
+     "size-in-gbs": 50,
+     "lifecycle-state": "TERMINATED"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1..c",
+     "display-name": "c",
+     "size-in-gbs": 50,
+     "lifecycle-state": "TERMINATING"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1..d",
+     "display-name": "d",
+     "size-in-gbs": 100,
+     "lifecycle-state": "AVAILABLE"
+    }
+   ]
+  }
+ },
+ {
+  "name": "boot_empty",
+  "request": {
+   "op": "boot_volume_usage",
+   "version": 1,
+   "volumes": []
+  }
+ },
+ {
+  "name": "summary_within",
+  "request": {
+   "op": "free_tier_summary",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    },
+    {
+     "id": "ocid1.instance.oc1..b",
+     "display-name": "b",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 1,
+      "memory-in-gbs": 1
+     }
+    }
+   ],
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..v",
+     "display-name": "v",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE"
+    }
+   ]
+  }
+ },
+ {
+  "name": "summary_over",
+  "request": {
+   "op": "free_tier_summary",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 6,
+      "memory-in-gbs": 30
+     }
+    },
+    {
+     "id": "ocid1.instance.oc1..b",
+     "display-name": "b",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 1,
+      "memory-in-gbs": 1
+     }
+    },
+    {
+     "id": "ocid1.instance.oc1..c",
+     "display-name": "c",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 1,
+      "memory-in-gbs": 1
+     }
+    },
+    {
+     "id": "ocid1.instance.oc1..d",
+     "display-name": "d",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 1,
+      "memory-in-gbs": 1
+     }
+    }
+   ],
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..v",
+     "display-name": "v",
+     "size-in-gbs": 250,
+     "lifecycle-state": "AVAILABLE"
+    }
+   ]
+  }
+ },
+ {
+  "name": "summary_empty",
+  "request": {
+   "op": "free_tier_summary",
+   "version": 1,
+   "instances": [],
+   "volumes": []
+  }
+ },
+ {
+  "name": "health_ok",
+  "request": {
+   "op": "a1_health_check",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    }
+   ],
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..v",
+     "display-name": "v",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE"
+    }
+   ]
+  }
+ },
+ {
+  "name": "health_empty",
+  "request": {
+   "op": "a1_health_check",
+   "version": 1,
+   "instances": [],
+   "volumes": []
+  }
+ },
+ {
+  "name": "health_ocpu_over",
+  "request": {
+   "op": "a1_health_check",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "big",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 6,
+      "memory-in-gbs": 12
+     }
+    }
+   ],
+   "volumes": []
+  }
+ },
+ {
+  "name": "health_memory_over",
+  "request": {
+   "op": "a1_health_check",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "big",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 30
+     }
+    }
+   ],
+   "volumes": []
+  }
+ },
+ {
+  "name": "health_boot_over",
+  "request": {
+   "op": "a1_health_check",
+   "version": 1,
+   "instances": [],
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..v",
+     "display-name": "v",
+     "size-in-gbs": 250,
+     "lifecycle-state": "AVAILABLE"
+    }
+   ]
+  }
+ },
+ {
+  "name": "health_full_warning",
+  "request": {
+   "op": "a1_health_check",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    },
+    {
+     "id": "ocid1.instance.oc1..b",
+     "display-name": "b",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    }
+   ],
+   "volumes": []
+  }
+ },
+ {
+  "name": "health_oversized_info",
+  "request": {
+   "op": "a1_health_check",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "fat",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 4,
+      "memory-in-gbs": 24
+     }
+    }
+   ],
+   "volumes": []
+  }
+ },
+ {
+  "name": "health_stopped_ignored",
+  "request": {
+   "op": "a1_health_check",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "STOPPED",
+     "shape-config": {
+      "ocpus": 4,
+      "memory-in-gbs": 24
+     }
+    }
+   ],
+   "volumes": []
+  }
+ },
+ {
+  "name": "cap_ok",
+  "request": {
+   "op": "check_a1_single_instance_cap",
+   "version": 1,
+   "ocpus": 4,
+   "memory_gb": 24
+  }
+ },
+ {
+  "name": "cap_ocpu_over",
+  "request": {
+   "op": "check_a1_single_instance_cap",
+   "version": 1,
+   "ocpus": 5,
+   "memory_gb": 12
+  }
+ },
+ {
+  "name": "cap_memory_over",
+  "request": {
+   "op": "check_a1_single_instance_cap",
+   "version": 1,
+   "ocpus": 2,
+   "memory_gb": 25
+  }
+ },
+ {
+  "name": "cap_none",
+  "request": {
+   "op": "check_a1_single_instance_cap",
+   "version": 1
+  }
+ },
+ {
+  "name": "launch_e2_ok",
+  "request": {
+   "op": "can_launch",
+   "version": 1,
+   "instances": [],
+   "volumes": [],
+   "shape": "VM.Standard.E2.1.Micro"
+  }
+ },
+ {
+  "name": "launch_e2_short_name",
+  "request": {
+   "op": "can_launch",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 1,
+      "memory-in-gbs": 1
+     }
+    }
+   ],
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..v",
+     "display-name": "v",
+     "size-in-gbs": 100,
+     "lifecycle-state": "AVAILABLE"
+    }
+   ],
+   "shape": "E2.1.Micro"
+  }
+ },
+ {
+  "name": "launch_e2_full",
+  "request": {
+   "op": "can_launch",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 1,
+      "memory-in-gbs": 1
+     }
+    },
+    {
+     "id": "ocid1.instance.oc1..b",
+     "display-name": "b",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 1,
+      "memory-in-gbs": 1
+     }
+    }
+   ],
+   "volumes": [],
+   "shape": "E2.1.Micro"
+  }
+ },
+ {
+  "name": "launch_e2_boot_short",
+  "request": {
+   "op": "can_launch",
+   "version": 1,
+   "instances": [],
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..v",
+     "display-name": "v",
+     "size-in-gbs": 160,
+     "lifecycle-state": "AVAILABLE"
+    }
+   ],
+   "shape": "E2.1.Micro"
+  }
+ },
+ {
+  "name": "launch_a1_ok",
+  "request": {
+   "op": "can_launch",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    }
+   ],
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..v",
+     "display-name": "v",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE"
+    }
+   ],
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 2,
+   "memory_gb": 12
+  }
+ },
+ {
+  "name": "launch_a1_ocpu_short",
+  "request": {
+   "op": "can_launch",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 3,
+      "memory-in-gbs": 12
+     }
+    }
+   ],
+   "volumes": [],
+   "shape": "A1.Flex",
+   "ocpus": 2,
+   "memory_gb": 6
+  }
+ },
+ {
+  "name": "launch_a1_memory_short",
+  "request": {
+   "op": "can_launch",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 20
+     }
+    }
+   ],
+   "volumes": [],
+   "shape": "A1.Flex",
+   "ocpus": 1,
+   "memory_gb": 6
+  }
+ },
+ {
+  "name": "launch_a1_boot_short",
+  "request": {
+   "op": "can_launch",
+   "version": 1,
+   "instances": [],
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..v",
+     "display-name": "v",
+     "size-in-gbs": 180,
+     "lifecycle-state": "AVAILABLE"
+    }
+   ],
+   "shape": "A1.Flex",
+   "ocpus": 1,
+   "memory_gb": 6
+  }
+ },
+ {
+  "name": "launch_unknown_shape",
+  "request": {
+   "op": "can_launch",
+   "version": 1,
+   "instances": [],
+   "volumes": [],
+   "shape": "VM.Standard.X9.Flex"
+  }
+ },
+ {
+  "name": "batch_a1_ok",
+  "request": {
+   "op": "can_launch_batch",
+   "version": 1,
+   "instances": [],
+   "volumes": [],
+   "shape": "A1.Flex",
+   "ocpus": 2,
+   "memory_gb": 12,
+   "count": 2
+  }
+ },
+ {
+  "name": "batch_a1_ocpu_short",
+  "request": {
+   "op": "can_launch_batch",
+   "version": 1,
+   "instances": [],
+   "volumes": [],
+   "shape": "A1.Flex",
+   "ocpus": 2,
+   "memory_gb": 6,
+   "count": 3
+  }
+ },
+ {
+  "name": "batch_a1_memory_short",
+  "request": {
+   "op": "can_launch_batch",
+   "version": 1,
+   "instances": [],
+   "volumes": [],
+   "shape": "A1.Flex",
+   "ocpus": 1,
+   "memory_gb": 12,
+   "count": 3
+  }
+ },
+ {
+  "name": "batch_e2_ok",
+  "request": {
+   "op": "can_launch_batch",
+   "version": 1,
+   "instances": [],
+   "volumes": [],
+   "shape": "E2.1.Micro",
+   "count": 2
+  }
+ },
+ {
+  "name": "batch_e2_short",
+  "request": {
+   "op": "can_launch_batch",
+   "version": 1,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..a",
+     "display-name": "a",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "RUNNING",
+     "shape-config": {
+      "ocpus": 1,
+      "memory-in-gbs": 1
+     }
+    }
+   ],
+   "volumes": [],
+   "shape": "E2.1.Micro",
+   "count": 2
+  }
+ },
+ {
+  "name": "batch_boot_multiplied",
+  "request": {
+   "op": "can_launch_batch",
+   "version": 1,
+   "instances": [],
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..v",
+     "display-name": "v",
+     "size-in-gbs": 120,
+     "lifecycle-state": "AVAILABLE"
+    }
+   ],
+   "shape": "E2.1.Micro",
+   "count": 2
+  }
+ },
+ {
+  "name": "batch_boot_custom",
+  "request": {
+   "op": "can_launch_batch",
+   "version": 1,
+   "instances": [],
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..v",
+     "display-name": "v",
+     "size-in-gbs": 120,
+     "lifecycle-state": "AVAILABLE"
+    }
+   ],
+   "shape": "E2.1.Micro",
+   "count": 2,
+   "boot_volume_size_gbs": 30
+  }
+ },
+ {
+  "name": "batch_count_below_one",
+  "request": {
+   "op": "can_launch_batch",
+   "version": 1,
+   "instances": [],
+   "volumes": [],
+   "shape": "E2.1.Micro",
+   "count": 0
+  }
+ },
+ {
+  "name": "batch_unknown",
+  "request": {
+   "op": "can_launch_batch",
+   "version": 1,
+   "instances": [],
+   "volumes": [],
+   "shape": "VM.Standard.X9.Flex",
+   "count": 2
+  }
+ },
+ {
+  "name": "batch_float_boot",
+  "request": {
+   "op": "can_launch_batch",
+   "version": 1,
+   "instances": [],
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..v",
+     "display-name": "v",
+     "size-in-gbs": 190,
+     "lifecycle-state": "AVAILABLE"
+    }
+   ],
+   "shape": "E2.1.Micro",
+   "count": 1,
+   "boot_volume_size_gbs": 47.5
+  }
+ }
+]

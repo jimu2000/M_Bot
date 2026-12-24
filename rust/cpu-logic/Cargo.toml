@@ -1,0 +1,9 @@
+[package]
+name = "cpu-logic"
+version = "0.1.0"
+edition = "2021"
+
+# std-only: zero third-party dependencies (supply-chain rule).
+
+[profile.release]
+opt-level = 2

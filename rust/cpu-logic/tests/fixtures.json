@@ -1,0 +1,1148 @@
+[
+  {
+    "name": "val-ok",
+    "request": {
+      "op": "validate_cpu_config",
+      "config": {
+        "allowed_cpu_models": [
+          "7J13",
+          " 7745 ",
+          "7763"
+        ]
+      },
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "errors": [],
+      "normalized_models": [
+        "7J13",
+        "7745",
+        "7763"
+      ],
+      "effective_models": [
+        "7J13",
+        "7745",
+        "7763"
+      ],
+      "used_default": false,
+      "default_models": [
+        "7J13"
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "val-missing-config",
+    "request": {
+      "op": "validate_cpu_config",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "config",
+          "code": "config_not_object"
+        }
+      ],
+      "normalized_models": [],
+      "effective_models": [
+        "7J13"
+      ],
+      "used_default": true,
+      "default_models": [
+        "7J13"
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "val-null-config",
+    "request": {
+      "op": "validate_cpu_config",
+      "config": null,
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "config",
+          "code": "config_not_object"
+        }
+      ],
+      "normalized_models": [],
+      "effective_models": [
+        "7J13"
+      ],
+      "used_default": true,
+      "default_models": [
+        "7J13"
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "val-list-config",
+    "request": {
+      "op": "validate_cpu_config",
+      "config": [
+        "7J13"
+      ],
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "config",
+          "code": "config_not_object"
+        }
+      ],
+      "normalized_models": [],
+      "effective_models": [
+        "7J13"
+      ],
+      "used_default": true,
+      "default_models": [
+        "7J13"
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "val-empty-list",
+    "request": {
+      "op": "validate_cpu_config",
+      "config": {
+        "allowed_cpu_models": []
+      },
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "config.allowed_cpu_models",
+          "code": "allowed_cpu_models_empty"
+        }
+      ],
+      "normalized_models": [],
+      "effective_models": [
+        "7J13"
+      ],
+      "used_default": true,
+      "default_models": [
+        "7J13"
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "val-blank-items",
+    "request": {
+      "op": "validate_cpu_config",
+      "config": {
+        "allowed_cpu_models": [
+          "  ",
+          ""
+        ]
+      },
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "config.allowed_cpu_models",
+          "code": "allowed_cpu_models_empty"
+        }
+      ],
+      "normalized_models": [],
+      "effective_models": [
+        "7J13"
+      ],
+      "used_default": true,
+      "default_models": [
+        "7J13"
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "val-not-list",
+    "request": {
+      "op": "validate_cpu_config",
+      "config": {
+        "allowed_cpu_models": "7J13"
+      },
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "config.allowed_cpu_models",
+          "code": "allowed_cpu_models_not_list"
+        }
+      ],
+      "normalized_models": [],
+      "effective_models": [
+        "7J13"
+      ],
+      "used_default": true,
+      "default_models": [
+        "7J13"
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "val-missing-key",
+    "request": {
+      "op": "validate_cpu_config",
+      "config": {},
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "config.allowed_cpu_models",
+          "code": "allowed_cpu_models_not_list"
+        }
+      ],
+      "normalized_models": [],
+      "effective_models": [
+        "7J13"
+      ],
+      "used_default": true,
+      "default_models": [
+        "7J13"
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "val-int-items",
+    "request": {
+      "op": "validate_cpu_config",
+      "config": {
+        "allowed_cpu_models": [
+          7745,
+          true,
+          null
+        ]
+      },
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "errors": [],
+      "normalized_models": [
+        "7745",
+        "True",
+        "None"
+      ],
+      "effective_models": [
+        "7745",
+        "True",
+        "None"
+      ],
+      "used_default": false,
+      "default_models": [
+        "7J13"
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-keep-default",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": "AMD EPYC 7J13",
+      "version": 1
+    },
+    "expected": {
+      "decision": "keep",
+      "keep": true,
+      "reason": "model_allowed",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": "AMD EPYC 7J13",
+      "filter_applies": true,
+      "matched": true,
+      "matched_allowed": "7J13",
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-release-7745-default",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": "AMD EPYC 7745",
+      "version": 1
+    },
+    "expected": {
+      "decision": "release",
+      "keep": false,
+      "reason": "model_not_allowed",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": "AMD EPYC 7745",
+      "filter_applies": true,
+      "matched": false,
+      "matched_allowed": null,
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-keep-custom",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": "AMD EPYC 7745",
+      "allowed_cpu_models": [
+        "7J13",
+        "7745"
+      ],
+      "version": 1
+    },
+    "expected": {
+      "decision": "keep",
+      "keep": true,
+      "reason": "model_allowed",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": "AMD EPYC 7745",
+      "filter_applies": true,
+      "matched": true,
+      "matched_allowed": "7745",
+      "allowed_cpu_models": [
+        "7J13",
+        "7745"
+      ],
+      "used_default": false
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-skip-a1",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.A1.Flex",
+      "model": "Ampere Altra",
+      "version": 1
+    },
+    "expected": {
+      "decision": "skip_filter",
+      "keep": true,
+      "reason": "shape_not_e2",
+      "shape": "VM.Standard.A1.Flex",
+      "model": "Ampere Altra",
+      "filter_applies": false,
+      "matched": false,
+      "matched_allowed": null,
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-skip-e3",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.E3.Flex",
+      "model": "AMD EPYC 7551",
+      "version": 1
+    },
+    "expected": {
+      "decision": "skip_filter",
+      "keep": true,
+      "reason": "shape_not_e2",
+      "shape": "VM.Standard.E3.Flex",
+      "model": "AMD EPYC 7551",
+      "filter_applies": false,
+      "matched": false,
+      "matched_allowed": null,
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-unknown-none",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": null,
+      "version": 1
+    },
+    "expected": {
+      "decision": "unknown_keep",
+      "keep": true,
+      "reason": "model_unknown",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": null,
+      "filter_applies": true,
+      "matched": false,
+      "matched_allowed": null,
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-unknown-empty",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": "",
+      "version": 1
+    },
+    "expected": {
+      "decision": "unknown_keep",
+      "keep": true,
+      "reason": "model_unknown",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": null,
+      "filter_applies": true,
+      "matched": false,
+      "matched_allowed": null,
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-no-shape",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "model": "AMD EPYC 7551",
+      "version": 1
+    },
+    "expected": {
+      "decision": "skip_filter",
+      "keep": true,
+      "reason": "shape_not_e2",
+      "shape": null,
+      "model": "AMD EPYC 7551",
+      "filter_applies": false,
+      "matched": false,
+      "matched_allowed": null,
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-cpu-text-amd",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.E2.1.Micro",
+      "cpu_text": "model name\t: AMD EPYC 7J13 64-Core Processor",
+      "version": 1
+    },
+    "expected": {
+      "decision": "keep",
+      "keep": true,
+      "reason": "model_allowed",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": "AMD EPYC 7J13",
+      "filter_applies": true,
+      "matched": true,
+      "matched_allowed": "7J13",
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-cpu-text-ampere",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.A1.Flex",
+      "cpu_text": "Model name: Ampere(R) Altra(R)",
+      "version": 1
+    },
+    "expected": {
+      "decision": "skip_filter",
+      "keep": true,
+      "reason": "shape_not_e2",
+      "shape": "VM.Standard.A1.Flex",
+      "model": "Ampere Altra",
+      "filter_applies": false,
+      "matched": false,
+      "matched_allowed": null,
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-cpu-text-neoverse",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.A1.Flex",
+      "cpu_text": "model name: Neoverse-N1",
+      "version": 1
+    },
+    "expected": {
+      "decision": "skip_filter",
+      "keep": true,
+      "reason": "shape_not_e2",
+      "shape": "VM.Standard.A1.Flex",
+      "model": "Ampere Altra",
+      "filter_applies": false,
+      "matched": false,
+      "matched_allowed": null,
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-cpu-text-intel",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.E2.1.Micro",
+      "cpu_text": "model name: Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+      "version": 1
+    },
+    "expected": {
+      "decision": "release",
+      "keep": false,
+      "reason": "model_not_allowed",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": "Intel Xeon Platinum 8375C",
+      "filter_applies": true,
+      "matched": false,
+      "matched_allowed": null,
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-cpu-text-unknown-long",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.E2.1.Micro",
+      "cpu_text": "model name: Some Very Long Unknown Processor Name That Exceeds Forty",
+      "version": 1
+    },
+    "expected": {
+      "decision": "release",
+      "keep": false,
+      "reason": "model_not_allowed",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": "Some Very Long Unknown Processor Name Th",
+      "filter_applies": true,
+      "matched": false,
+      "matched_allowed": null,
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-cpu-text-no-colon",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.E2.1.Micro",
+      "cpu_text": "no colon here",
+      "model": "AMD EPYC 7J13",
+      "version": 1
+    },
+    "expected": {
+      "decision": "keep",
+      "keep": true,
+      "reason": "model_allowed",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": "AMD EPYC 7J13",
+      "filter_applies": true,
+      "matched": true,
+      "matched_allowed": "7J13",
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "dec-empty-allowed-default",
+    "request": {
+      "op": "cpu_strategy_decide",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": "AMD EPYC 7J13",
+      "allowed_cpu_models": [],
+      "version": 1
+    },
+    "expected": {
+      "decision": "keep",
+      "keep": true,
+      "reason": "model_allowed",
+      "shape": "VM.Standard.E2.1.Micro",
+      "model": "AMD EPYC 7J13",
+      "filter_applies": true,
+      "matched": true,
+      "matched_allowed": "7J13",
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "rank-empty",
+    "request": {
+      "op": "rank_candidates",
+      "candidates": [],
+      "version": 1
+    },
+    "expected": {
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true,
+      "ranked": [],
+      "counts": {
+        "keep": 0,
+        "skip_filter": 0,
+        "unknown_keep": 0,
+        "release": 0,
+        "total": 0
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "rank-missing",
+    "request": {
+      "op": "rank_candidates",
+      "version": 1
+    },
+    "expected": {
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true,
+      "ranked": [],
+      "counts": {
+        "keep": 0,
+        "skip_filter": 0,
+        "unknown_keep": 0,
+        "release": 0,
+        "total": 0
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "rank-mixed",
+    "request": {
+      "op": "rank_candidates",
+      "candidates": [
+        {
+          "id": "rel",
+          "shape": "VM.Standard.E2.1.Micro",
+          "model": "AMD EPYC 7551"
+        },
+        {
+          "id": "keep",
+          "shape": "VM.Standard.E2.1.Micro",
+          "model": "AMD EPYC 7J13"
+        },
+        {
+          "id": "skip",
+          "shape": "VM.Standard.A1.Flex",
+          "model": "Ampere Altra"
+        },
+        {
+          "id": "unknown",
+          "shape": "VM.Standard.E2.1.Micro",
+          "model": null
+        }
+      ],
+      "version": 1
+    },
+    "expected": {
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true,
+      "ranked": [
+        {
+          "rank": 1,
+          "id": "keep",
+          "index": 1,
+          "shape": "VM.Standard.E2.1.Micro",
+          "model": "AMD EPYC 7J13",
+          "decision": "keep",
+          "keep": true,
+          "matched": true,
+          "matched_allowed": "7J13",
+          "filter_applies": true,
+          "category": 0
+        },
+        {
+          "rank": 2,
+          "id": "skip",
+          "index": 2,
+          "shape": "VM.Standard.A1.Flex",
+          "model": "Ampere Altra",
+          "decision": "skip_filter",
+          "keep": true,
+          "matched": false,
+          "matched_allowed": null,
+          "filter_applies": false,
+          "category": 1
+        },
+        {
+          "rank": 3,
+          "id": "unknown",
+          "index": 3,
+          "shape": "VM.Standard.E2.1.Micro",
+          "model": null,
+          "decision": "unknown_keep",
+          "keep": true,
+          "matched": false,
+          "matched_allowed": null,
+          "filter_applies": true,
+          "category": 2
+        },
+        {
+          "rank": 4,
+          "id": "rel",
+          "index": 0,
+          "shape": "VM.Standard.E2.1.Micro",
+          "model": "AMD EPYC 7551",
+          "decision": "release",
+          "keep": false,
+          "matched": false,
+          "matched_allowed": null,
+          "filter_applies": true,
+          "category": 3
+        }
+      ],
+      "counts": {
+        "keep": 1,
+        "skip_filter": 1,
+        "unknown_keep": 1,
+        "release": 1,
+        "total": 4
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "rank-allowed-order",
+    "request": {
+      "op": "rank_candidates",
+      "allowed_cpu_models": [
+        "7763",
+        "7J13"
+      ],
+      "candidates": [
+        {
+          "id": "a",
+          "shape": "VM.Standard.E2.1.Micro",
+          "model": "AMD EPYC 7J13"
+        },
+        {
+          "id": "b",
+          "shape": "VM.Standard.E2.1.Micro",
+          "model": "AMD EPYC 7763"
+        },
+        {
+          "id": "c",
+          "shape": "VM.Standard.E2.1.Micro",
+          "cpu_text": "model name: AMD EPYC 7J13 64-Core Processor"
+        }
+      ],
+      "version": 1
+    },
+    "expected": {
+      "allowed_cpu_models": [
+        "7763",
+        "7J13"
+      ],
+      "used_default": false,
+      "ranked": [
+        {
+          "rank": 1,
+          "id": "b",
+          "index": 1,
+          "shape": "VM.Standard.E2.1.Micro",
+          "model": "AMD EPYC 7763",
+          "decision": "keep",
+          "keep": true,
+          "matched": true,
+          "matched_allowed": "7763",
+          "filter_applies": true,
+          "category": 0
+        },
+        {
+          "rank": 2,
+          "id": "a",
+          "index": 0,
+          "shape": "VM.Standard.E2.1.Micro",
+          "model": "AMD EPYC 7J13",
+          "decision": "keep",
+          "keep": true,
+          "matched": true,
+          "matched_allowed": "7J13",
+          "filter_applies": true,
+          "category": 0
+        },
+        {
+          "rank": 3,
+          "id": "c",
+          "index": 2,
+          "shape": "VM.Standard.E2.1.Micro",
+          "model": "AMD EPYC 7J13",
+          "decision": "keep",
+          "keep": true,
+          "matched": true,
+          "matched_allowed": "7J13",
+          "filter_applies": true,
+          "category": 0
+        }
+      ],
+      "counts": {
+        "keep": 3,
+        "skip_filter": 0,
+        "unknown_keep": 0,
+        "release": 0,
+        "total": 3
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "rank-non-dict",
+    "request": {
+      "op": "rank_candidates",
+      "candidates": [
+        "junk",
+        {
+          "id": 7,
+          "shape": "VM.Standard.E2.1.Micro",
+          "model": "AMD EPYC 7J13"
+        }
+      ],
+      "version": 1
+    },
+    "expected": {
+      "allowed_cpu_models": [
+        "7J13"
+      ],
+      "used_default": true,
+      "ranked": [
+        {
+          "rank": 1,
+          "id": 7,
+          "index": 1,
+          "shape": "VM.Standard.E2.1.Micro",
+          "model": "AMD EPYC 7J13",
+          "decision": "keep",
+          "keep": true,
+          "matched": true,
+          "matched_allowed": "7J13",
+          "filter_applies": true,
+          "category": 0
+        },
+        {
+          "rank": 2,
+          "id": null,
+          "index": 0,
+          "shape": null,
+          "model": null,
+          "decision": "skip_filter",
+          "keep": true,
+          "matched": false,
+          "matched_allowed": null,
+          "filter_applies": false,
+          "category": 1
+        }
+      ],
+      "counts": {
+        "keep": 1,
+        "skip_filter": 1,
+        "unknown_keep": 0,
+        "release": 0,
+        "total": 2
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "quota-ok",
+    "request": {
+      "op": "quota_check",
+      "used": 2,
+      "limit": 4,
+      "requested": 1,
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "errors": [],
+      "allowed": true,
+      "unlimited": false,
+      "used": 2,
+      "limit": 4,
+      "requested": 1,
+      "remaining_before": 2,
+      "remaining_after": 1,
+      "over_by": 0
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "quota-exact",
+    "request": {
+      "op": "quota_check",
+      "used": 3,
+      "limit": 4,
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "errors": [],
+      "allowed": true,
+      "unlimited": false,
+      "used": 3,
+      "limit": 4,
+      "requested": 1,
+      "remaining_before": 1,
+      "remaining_after": 0,
+      "over_by": 0
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "quota-over",
+    "request": {
+      "op": "quota_check",
+      "used": 4,
+      "limit": 4,
+      "requested": 2,
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "errors": [],
+      "allowed": false,
+      "unlimited": false,
+      "used": 4,
+      "limit": 4,
+      "requested": 2,
+      "remaining_before": 0,
+      "remaining_after": -2,
+      "over_by": 2
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "quota-unlimited",
+    "request": {
+      "op": "quota_check",
+      "used": 99,
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "errors": [],
+      "allowed": true,
+      "unlimited": true,
+      "used": 99,
+      "limit": null,
+      "requested": 1,
+      "remaining_before": null,
+      "remaining_after": null,
+      "over_by": 0
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "quota-float",
+    "request": {
+      "op": "quota_check",
+      "used": 1.5,
+      "limit": 4,
+      "requested": 0.5,
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "errors": [],
+      "allowed": true,
+      "unlimited": false,
+      "used": 1.5,
+      "limit": 4,
+      "requested": 0.5,
+      "remaining_before": 2.5,
+      "remaining_after": 2.0,
+      "over_by": 0
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "quota-float-over",
+    "request": {
+      "op": "quota_check",
+      "used": 3.5,
+      "limit": 4,
+      "requested": 1,
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "errors": [],
+      "allowed": false,
+      "unlimited": false,
+      "used": 3.5,
+      "limit": 4,
+      "requested": 1,
+      "remaining_before": 0.5,
+      "remaining_after": -0.5,
+      "over_by": 0.5
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "quota-negative",
+    "request": {
+      "op": "quota_check",
+      "used": -1,
+      "limit": 4,
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "used",
+          "code": "negative"
+        }
+      ],
+      "allowed": false,
+      "unlimited": false,
+      "used": -1,
+      "limit": 4,
+      "requested": 1,
+      "remaining_before": null,
+      "remaining_after": null,
+      "over_by": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "quota-not-number",
+    "request": {
+      "op": "quota_check",
+      "used": "2",
+      "limit": 4,
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "used",
+          "code": "not_a_number"
+        }
+      ],
+      "allowed": false,
+      "unlimited": false,
+      "used": null,
+      "limit": 4,
+      "requested": 1,
+      "remaining_before": null,
+      "remaining_after": null,
+      "over_by": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "quota-bool",
+    "request": {
+      "op": "quota_check",
+      "used": true,
+      "limit": 4,
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "used",
+          "code": "not_a_number"
+        }
+      ],
+      "allowed": false,
+      "unlimited": false,
+      "used": null,
+      "limit": 4,
+      "requested": 1,
+      "remaining_before": null,
+      "remaining_after": null,
+      "over_by": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "quota-zero-limit",
+    "request": {
+      "op": "quota_check",
+      "used": 0,
+      "limit": 0,
+      "requested": 0,
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "errors": [],
+      "allowed": true,
+      "unlimited": false,
+      "used": 0,
+      "limit": 0,
+      "requested": 0,
+      "remaining_before": 0,
+      "remaining_after": 0,
+      "over_by": 0
+    },
+    "rust_ok": true
+  }
+]

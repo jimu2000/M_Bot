@@ -19,6 +19,11 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 | `fw-logic/` | 防火墙 diff / SSH 端口候选 / 配置校验 / 规则归一化（4 ops：validate_config、fw_diff、ssh_port_candidates、normalize_rule） | 39/39 |
 | `hostinfo/` | 主机信息解析（4 ops：parse_os_version、parse_cpu_model、short_distro_name、parse_host_info） | 58/58 |
 | `mbot-pure/` | DD 脚本生成（4 组合逐字节对 Python）、版本比较、日志解析（零依赖 crate） | cargo test 6/6 |
+| `vlog-logic/` | 版本/日志逻辑 | 26/26 |
+| `cpu-logic/` | CPU 策略逻辑（rank_candidates/quota_check 语义见模块 REPORT.md，规格包无对应 Python 函数、按任务名在参考实现定义，待对齐确认） | 39/39 |
+| `quota-logic/` | 额度判定逻辑（8 ops，对 oci/quota.py 差分） | 41/41 |
+| `billing-logic/` | 账单解析逻辑（20 ops，对 tgbot/billing.py 差分） | 56/56 |
+| `monitoring-logic/` | 监控判定逻辑（37 ops，对 tgbot/monitoring.py 差分） | 76/76 |
 
 差分口径：Rust 输出与公开版 Python 参考实现逐例比对（fixtures 在各模块
 `tests/` 下，可重生成）。已知差异见各模块 REPORT.md（如 Python int() 接受
@@ -26,13 +31,6 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 
 ## 待补 / Pending
 
-以下已验收进影子池的模块源码待补入本目录（补齐后更新本表）：
-
-- 版本/日志逻辑（差分 26/26）
-- CPU 策略逻辑（差分 39/39）
-- 额度判定逻辑（8 ops，差分 41/41）
-- 账单解析逻辑（20 ops，差分 56/56）
-- 监控判定逻辑（37 ops，差分 76/76）
 - 流量熔断、额度/成本熔断（P0-1/P0-2，进行中）
 
 ## 构建与差分 / Build & differential tests
@@ -42,6 +40,11 @@ export PATH=$HOME/.cargo/bin:$PATH   # 缺 cargo 先装 rustup
 cd rust/fw-logic && cargo build --release && python3 tests/differential.py --spec ../..
 cd rust/hostinfo && cargo build --release && python3 tests/differential.py
 cd rust/mbot-pure && cargo test
+cd rust/vlog-logic && cargo build --release && python3 tests/differential.py
+cd rust/cpu-logic && cargo build --release && python3 tests/differential.py
+cd rust/quota-logic && cargo build --release && python3 tests/differential.py --spec ../../oci/quota.py
+cd rust/billing-logic && cargo build --release && python3 tests/differential.py --spec ../../tgbot/billing.py
+cd rust/monitoring-logic && cargo build --release && python3 tests/differential.py --spec ../../tgbot/monitoring.py
 ```
 
 `target/` 为构建产物，不进仓库（见根目录 .gitignore）。

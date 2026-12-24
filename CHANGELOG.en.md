@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.11] - 2026-12-25
+
+- **Five more Rust shadow modules**: `rust/` gains vlog-logic (version/log, differential 26/26), cpu-logic (CPU policy, 39/39), quota-logic (quota checks, 8 ops, 41/41), billing-logic (billing parsing, 20 ops, 56/56) and monitoring-logic (monitoring decisions, 37 ops, 76/76); all std-only with zero third-party dependencies, independently re-verified with cargo build/clippy and differential tests, not wired into execution and not deployed, Python remains the live path. Traffic guard and cost guard (P0-1/P0-2) are in progress.
+
 ## [3.10] - 2026-12-25
 
 - **Rust migration sources in-repo (shadow mode)**: new `rust/` directory keeps Rust sources for pure-logic modules alongside the Python sources — fw-logic (firewall diff / SSH port candidates / config validation, differential 39/39), hostinfo (host info parsing, differential 58/58), mbot-pure (DD script generation / version compare / log parsing, cargo test 6/6); all std-only with zero third-party dependencies, not wired into execution and not deployed, Python remains the live path. Accepted version/log, CPU, quota, billing and monitoring modules are pending inclusion (see rust/README.md).
