@@ -7,6 +7,14 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.26] - 2026-12-25
+
+- **Rust ssh-trust module landed (shadow mode)**: `rust/ssh-trust/` adds pure SSH host-key pinning/comparison and public-key validation logic (pin_check pins per (host,port), expected takes precedence, first_pin / pinned_changed rejection, drop_pin clears only the exact port, require_pinned_env gate, validate_public_key type allowlist + strict base64 against shell injection, format_fingerprint; source oci/dd_init.py). std-only, zero dependencies, zero I/O; stdin 1 MiB cap and two clippy fixes added before landing; local cargo test 7/7, clippy -D warnings clean, differential 58/58 (50 decision + 8 error) independently re-verified. Not wired to execution, not deployed; Python remains the live path.
+
+## [3.25] - 2026-12-25
+
+- **Rust tgroute module landed (shadow mode)**: `rust/tgroute/` adds pure TG menu routing / callback parsing logic (route_callback first-match over 87 routes in bot.py registration order returning only the handler name, parse/tail_index/64-byte validation, ORACLE_MENU 54 numbered items with 13 absent and never renumbered, page size 22). From the unified-standard rust-modules package; the other modules (dd/version/logparse/instance) already live in rust/mbot-pure and were verified non-duplicated. std-only, zero dependencies, zero I/O; local cargo test 2/2, clippy -D warnings clean, differential fixture 145 cases regenerated from the public Python byte-identical, independently re-verified. Not wired to execution, not deployed; Python remains the live path.
+
 ## [3.24] - 2026-12-25
 
 - **Rust quota-guard module landed (shadow mode)**: `rust/quota-guard/` adds pure free-tier quota admission logic (allow/warn_allow/deny, >=750 permille approaching, >=900 permille near, invalid/empty/quota_exceeded_ocpu|memory|volume, max_permille plus three headrooms). Complements the existing quota-logic (OCI-specific usage/can_launch, 8 ops) without duplication: this module is the generic three-resource admission decision. std-only, zero dependencies, zero I/O; i64 overflow fixed before landing (i128 math + saturating headroom) plus clippy too_many_arguments. Local cargo test 4/4, clippy -D warnings clean, differential 33/33 independently re-verified. Not wired to execution, not deployed; Python remains the live path.
