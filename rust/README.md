@@ -30,6 +30,7 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 | `config-core/` | M_bot_config.conf 解析/校验纯逻辑（parse+validate，对 mbot_config.py load_config 差分；已知偏差：chat_id 超 i64 留字符串、行分割只认 \\n/\\r\\n） | 46/46（42 解析+4 错误），cargo test 7/7 |
 | `dd-decision-core/` | DD 重装决策纯逻辑（保护目标/镜像/架构/分区/超时阶段判定，stdin 1MiB 上限） | 48/48 |
 | `firewall-rules/` | 防火墙规则文本生成纯逻辑（UFW/安全列表规则 dict/describe/警告，对 oci/firewall.py 差分，stdin 1MiB 上限） | 36/36，cargo test 4/4 |
+| `backup-retention/` | 备份/快照保留清理判定纯逻辑（免费限5/满FULL删最早/满INCREMENTAL拒删/keep_latest/max_age默认关扩展，stdin 1MiB 上限） | 45/45，cargo test 5/5 |
 
 差分口径：Rust 输出与公开版 Python 参考实现逐例比对（fixtures 在各模块
 `tests/` 下，可重生成）。已知差异见各模块 REPORT.md（如 Python int() 接受

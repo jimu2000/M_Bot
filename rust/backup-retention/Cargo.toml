@@ -1,0 +1,9 @@
+[package]
+name = "backup-retention"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure-logic backup/snapshot retention & cleanup decision module (M_Bot boot_backup quota/eviction port). No deletion execution."
+[dependencies]
+[profile.release]
+opt-level = 2
