@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.19] - 2026-12-25
+
+- **Rust firewall-rules 模块入仓（影子运行）**：`rust/firewall-rules/` 新增防火墙规则文本生成纯逻辑（UFW/安全列表规则 dict、describe、shared_warning，对 oci/firewall.py 差分）；std-only 零第三方依赖，JSON stdin/stdout schema_version=1，错误 exit 2 由 Python 回退。入仓前补 stdin 1MiB 上限、差分脚本改相对路径，本机 cargo build/clippy -D warnings 干净、cargo test 4/4、差分 36/36 独立复验全过。未接执行、未部署，Python 仍是线上路径。
+
 ## [3.18] - 2026-12-25
 
 - **Rust dd-decision-core 模块入仓（影子运行）**：`rust/dd-decision-core/` 新增 DD 重装决策纯逻辑（保护目标拒绝、Debian 13 镜像/架构、分区规划、安装器体积下限、超时阶段判定）；std-only 零第三方依赖，JSON stdin/stdout schema_version=1，stdin 1MiB 上限、解析错误 exit 2 由 Python 回退。入仓前删除 fmt_num 死代码，本机 cargo build/clippy -D warnings 干净、差分 48/48 独立复验全过。未接执行、未部署，Python 仍是线上路径。
