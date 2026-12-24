@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.38] - 2026-12-25
+
+- **修看门狗状态误报（审计①②）**：详情探针先校验退出码与 `SCRIPT=` 关键键，空/截断输出按探测失败处理、不回写覆盖已有记录；回写 state 按探针细粒度（未安装 `not_installed`/篡改 `tampered`/熔断 `tripped`/限速 `limited`，不再压扁成 failed/enabled 掩盖异常），卡片新增四态双语文案；回写保留原 action、失败打日志；回写后用新记录重算详情 labels 与卡片一致；探测失败回写 `last_probe_error/at`（不动 state），卡片加「最近探测失败：日期」后缀，详情失败标签带上次状态日期，响应新增 `probe_error` 字段。新增单测 19 例。
+
 ## [3.37] - 2026-12-25
 
 - **一键安装默认 Rust**：install.sh 默认 `MBOT_RUNTIME=rust` 构建 Rust 纯逻辑模块到 `rust-bin/`，cargo 缺失尝试 apt 安装，构建失败回退 Python 不中断；`MBOT_RUNTIME=python` 走备用路径。Python 源码同步保留，执行层迁移完成前仍承载 Web/TG/OCI。

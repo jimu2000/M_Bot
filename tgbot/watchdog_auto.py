@@ -59,7 +59,12 @@ def _key(instance_id=None, public_ip=None):
 
 def record_status(state, instance_id=None, public_ip=None, name=None,
                   region=None, error=None, action=None, path=None):
-    """持久化一台实例的自动安装状态（installing/enabled/failed/disabled）。"""
+    """持久化一台实例的自动安装状态。
+
+    state 取值：installing/enabled/failed/disabled（自动安装/开关）+
+    not_installed/tampered/tripped/limited（详情实时探测回写）。
+    成功写入新状态即清掉 last_probe_error（本次已探到/已操作）。
+    """
     key = _key(instance_id, public_ip)
     if not key:
         return None
@@ -79,6 +84,8 @@ def record_status(state, instance_id=None, public_ip=None, name=None,
                     "state": state,
                     "error": error,
                     "action": action,
+                    "last_probe_error": None,
+                    "last_probe_at": None,
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 })
                 records[key] = record
@@ -102,28 +109,144 @@ def get_status(instance_id=None, public_ip=None, path=None):
     return None
 
 
+def probe_output_valid(code, out):
+    """探针输出是否可信：退出码 0 且含 SCRIPT= 关键键。
+
+    空/截断/垃圾输出（SSH 成功但命令在目标机部分失败）不可信，
+    调用方应按探测失败处理、不得回写覆盖已有记录。
+    """
+    if code != 0 or not out:
+        return False
+    return any(line.strip().startswith("SCRIPT=")
+               for line in out.splitlines())
+
+
+def probe_record_state(status):
+    """探针结果 → 回写记录 state（不压扁成 enabled/disabled/failed）。
+
+    优先级与 guard_status_label 一致：篡改 > 未安装 > 熔断 > 限速 >
+    用户关闭 > 已开启 > 已安装未开启（failed）。
+    tampered/tripped/limited 不得写 enabled，避免卡片掩盖异常。
+    """
+    status = status or {}
+    if status.get("tampered"):
+        return "tampered"
+    if not status.get("installed"):
+        return "not_installed"
+    if status.get("tripped"):
+        return "tripped"
+    if status.get("limited"):
+        return "limited"
+    if status.get("disabled"):
+        return "disabled"
+    if status.get("enabled"):
+        return "enabled"
+    return "failed"
+
+
+def probe_record_error(state):
+    """探针回写 state 对应的 error 文案（正常态为 None）。"""
+    return {
+        "tampered": "实时探测：脚本被篡改（哈希不一致）",
+        "tripped": "实时探测：已熔断断网",
+        "limited": "实时探测：限速中",
+        "failed": "实时探测：已安装，未开启",
+    }.get(state)
+
+
+def record_probe_failure(instance_id=None, public_ip=None, error=None,
+                         path=None):
+    """探测失败回写 last_probe_error/at，不动 state/error/updated_at。
+
+    卡片据此加「最近探测失败」后缀，与详情一致；无记录时不建
+    空记录（避免冒充有自动安装记录），返回 None。
+    """
+    key = _key(instance_id, public_ip)
+    if not key:
+        return None
+    target = path or status_file_path()
+    os.makedirs(os.path.dirname(target) or ".", mode=0o700, exist_ok=True)
+    with _LOCK:
+        with open(target + ".lock", "a+", encoding="utf-8") as lock_file:
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
+            try:
+                records = _load_all(target)
+                record = records.get(key)
+                if not isinstance(record, dict) or not record.get("state"):
+                    record = get_status(instance_id, public_ip, path=target)
+                    if not record or not record.get("state"):
+                        return None
+                    key = _key(record.get("instance_id"),
+                               record.get("public_ip"))
+                    if key not in records:
+                        return None
+                record = dict(records[key])
+                record["last_probe_error"] = str(error) if error else ""
+                record["last_probe_at"] = \
+                    datetime.now(timezone.utc).isoformat()
+                records[key] = record
+                atomic_write_json(target, records)
+                return record
+            finally:
+                fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+
+_PROBE_STATE_LABELS = {
+    "not_installed": ("看门狗：未安装", "Watchdog: not installed"),
+    "tampered": ("看门狗：脚本被篡改（哈希不一致），请一键重装",
+                 "Watchdog: script tampered (hash mismatch), "
+                 "reinstall advised"),
+    "tripped": ("看门狗：已熔断断网！",
+                "Watchdog: circuit breaker tripped!"),
+    "limited": ("看门狗：限速中", "Watchdog: rate-limiting"),
+}
+
+
+def _probe_failure_suffix(record):
+    """卡片标签的最近探测失败后缀（zh, en）；无失败记录为空串。"""
+    if not (record or {}).get("last_probe_error"):
+        return "", ""
+    date = str(record.get("last_probe_at") or "")[:10]
+    if date:
+        return (f"（最近探测失败：{date}）",
+                f" (last probe failed: {date})")
+    return "（最近探测失败）", " (last probe failed)"
+
+
 def status_labels(record, probe=None):
     """卡片/详情用双语状态：合并自动安装记录与实时探针。"""
     state = (record or {}).get("state")
     error = (record or {}).get("error")
     if probe is not None:
+        # 详情：state/error 按探针结果算（与回写记录一致），
+        # 不再用回写前的旧 record，避免详情与卡片不一致。
+        probe_state = probe_record_state(probe)
         return {
-            "state": ("enabled" if probe.get("enabled") else state),
+            "state": probe_state,
             "label_zh": guard_status_label(probe, "zh", state, error),
             "label_en": guard_status_label(probe, "en", state, error),
-            "error": error,
+            "error": probe_record_error(probe_state),
         }
+    suffix_zh, suffix_en = _probe_failure_suffix(record)
     if state == "enabled":
         return {"state": state, "error": None,
-                "label_zh": "看门狗：已开启", "label_en": "Watchdog: enabled"}
+                "label_zh": "看门狗：已开启" + suffix_zh,
+                "label_en": "Watchdog: enabled" + suffix_en}
     if state == "disabled":
         return {"state": state, "error": None,
-                "label_zh": "看门狗：已关闭（用户主动关闭）",
-                "label_en": "Watchdog: disabled by user"}
+                "label_zh": "看门狗：已关闭（用户主动关闭）" + suffix_zh,
+                "label_en": "Watchdog: disabled by user" + suffix_en}
+    if state in _PROBE_STATE_LABELS:
+        label_zh, label_en = _PROBE_STATE_LABELS[state]
+        return {"state": state, "error": error,
+                "label_zh": label_zh + suffix_zh,
+                "label_en": label_en + suffix_en}
     if state in ("installing", "failed"):
         return {"state": state, "error": error,
-                "label_zh": guard_status_label(None, "zh", state, error),
-                "label_en": guard_status_label(None, "en", state, error)}
+                "label_zh": guard_status_label(None, "zh", state, error)
+                + suffix_zh,
+                "label_en": guard_status_label(None, "en", state, error)
+                + suffix_en}
     # 无自动安装记录（存量机器）：明确原因，不误报成看门狗不存在；
     # 打开详情会实时 SSH 探测并回写记录（见 web watchdog_status）。
     return {"state": None, "error": None,
