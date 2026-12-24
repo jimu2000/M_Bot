@@ -18,7 +18,7 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 |---|---|---|
 | `fw-logic/` | 防火墙 diff / SSH 端口候选 / 配置校验 / 规则归一化（4 ops：validate_config、fw_diff、ssh_port_candidates、normalize_rule） | 39/39 |
 | `hostinfo/` | 主机信息解析（4 ops：parse_os_version、parse_cpu_model、short_distro_name、parse_host_info） | 58/58 |
-| `mbot-pure/` | DD 脚本生成（4 组合逐字节对 Python）、版本比较、日志解析（零依赖 crate） | cargo test 6/6 |
+| `mbot-pure/` | DD 脚本生成（4 组合逐字节对 Python）、版本比较、日志解析、实例命名/规格解析（instance：shape/arch/spec/custom/命名/去重/A1 上限，零依赖 crate） | cargo test 8/8，instance 差分 64/64 |
 | `vlog-logic/` | 版本/日志逻辑 | 26/26 |
 | `cpu-logic/` | CPU 策略逻辑（rank_candidates/quota_check 语义见模块 REPORT.md，规格包无对应 Python 函数、按任务名在参考实现定义，待对齐确认） | 39/39 |
 | `quota-logic/` | 额度判定逻辑（8 ops，对 oci/quota.py 差分） | 41/41 |
@@ -26,6 +26,7 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 | `monitoring-logic/` | 监控判定逻辑（37 ops，对 tgbot/monitoring.py 差分） | 76/76 |
 | `cost-guard-logic/` | 额度/成本熔断决策核 P0-1（10 ops，schema_version=1，reason 逐字；直接依赖仅 serde_json） | 32/32，错误信封 3/3，fuzz 3000/3000 |
 | `traffic-guard/` | 流量熔断判定（check_traffic + _safe_rate_limit，对 scripts/oracle_traffic_guard.py 差分） | 45/45，cargo test 6/6 |
+| `config-core/` | M_bot_config.conf 解析/校验纯逻辑（parse+validate，对 mbot_config.py load_config 差分；已知偏差：chat_id 超 i64 留字符串、行分割只认 \\n/\\r\\n） | 46/46（42 解析+4 错误），cargo test 7/7 |
 
 差分口径：Rust 输出与公开版 Python 参考实现逐例比对（fixtures 在各模块
 `tests/` 下，可重生成）。已知差异见各模块 REPORT.md（如 Python int() 接受
@@ -33,7 +34,7 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 
 ## 待补 / Pending
 
-- 额度/成本熔断（P0-1，进行中）
+- 执行层（OCI/SSH/DD/Web/TG）尚未迁移，仍为 Python
 
 ## 构建与差分 / Build & differential tests
 

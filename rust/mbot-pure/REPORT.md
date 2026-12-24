@@ -38,3 +38,21 @@
   五段格式；真 TAB/\\t 变体靠段落定位兼容，fixture 覆盖 \\t 形式。
 - 未接执行、未部署、未推 GitHub。依赖：无第三方 crate，无 License 问题；
   模板源自 MIT 公开版。
+
+## 新增模块 instance（实例命名/规格解析）
+- `src/instance.rs`：resolve_shape/resolve_arch/resolve_spec、
+  validate_shape_name（_SHAPE_RE 手写匹配）、parse_custom
+  （ocpus 1–80/mem 1–1024/disk 50–200/count 1–10，错误文案同
+  set_custom）、generate_display_name（E2→AMD_日期、A1→ARM_日期、
+  其他 bot-<短名20>-<核>c<内存>g-<戳>；日期/时间戳由调用方传入，
+  Python 内部读时钟）、uniquify_display_name、validate_display_name
+  （trim/非空/≤255）、image_arch_from_name、normalize_shape、
+  check_a1_single_instance_cap（4 OCPU/24GB）、shape_config_needed
+  （*.Flex 且核内存都给）、validate_resize。
+- 差分：`tools/gen_instance_fixtures.py <M_Bot-public>` 从公开版
+  Python 直接生成 64 例 fixture（boot_form/quota/instance +
+  handlers_extra uniquify 纯函数抽取），cargo test 全过
+  （原 6 + instance 2，其中 fixture 64 例逐行对齐）。
+- 已知差异：parse_custom 拒绝 Python int() 的下划线写法；
+  generate_display_name 其他形状的 UTC 戳 Python 不可注入，
+  Rust 由调用方传、fixture 归一化该段。
