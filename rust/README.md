@@ -28,6 +28,7 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 | `traffic-guard/` | 流量熔断判定（check_traffic + _safe_rate_limit，对 scripts/oracle_traffic_guard.py 差分） | 45/45，cargo test 6/6 |
 | `capacity-retry/` | 抢机容量重试/429 退避/额度瞬态/循环上限/规格选择判定（对 oci/grabber.py + oci/quota.py 差分；默认上限无限与公开版对齐，正数才设上限） | 70/70，cargo test 7/7 |
 | `config-core/` | M_bot_config.conf 解析/校验纯逻辑（parse+validate，对 mbot_config.py load_config 差分；已知偏差：chat_id 超 i64 留字符串、行分割只认 \\n/\\r\\n） | 46/46（42 解析+4 错误），cargo test 7/7 |
+| `dd-decision-core/` | DD 重装决策纯逻辑（保护目标/镜像/架构/分区/超时阶段判定，stdin 1MiB 上限） | 48/48 |
 
 差分口径：Rust 输出与公开版 Python 参考实现逐例比对（fixtures 在各模块
 `tests/` 下，可重生成）。已知差异见各模块 REPORT.md（如 Python int() 接受

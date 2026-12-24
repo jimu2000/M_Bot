@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.18] - 2026-12-25
+
+- **Rust dd-decision-core 模块入仓（影子运行）**：`rust/dd-decision-core/` 新增 DD 重装决策纯逻辑（保护目标拒绝、Debian 13 镜像/架构、分区规划、安装器体积下限、超时阶段判定）；std-only 零第三方依赖，JSON stdin/stdout schema_version=1，stdin 1MiB 上限、解析错误 exit 2 由 Python 回退。入仓前删除 fmt_num 死代码，本机 cargo build/clippy -D warnings 干净、差分 48/48 独立复验全过。未接执行、未部署，Python 仍是线上路径。
+
 ## [3.17] - 2026-12-25
 
 - **Rust capacity-retry 模块入仓（影子运行）**：`rust/capacity-retry/` 新增抢机决策纯逻辑（容量重试 25±5s、429 退避 60→600、额度瞬态重试上限 3、循环上限判定、规格选择与额度检查清单，对 oci/grabber.py + oci/quota.py 差分）；std-only 零第三方依赖，JSON stdin/stdout schema_version=1，解析错误 exit 2 由 Python 回退。合并时核对规格包 grabber.py 与公开版差异：规格包默认上限 1440 次/12 小时，公开版默认无限（RUN_MAX_* = 0），已对齐公开版（absent/null/0/负数=无限，正数才设上限）并重跑差分 70/70（60 决策+10 错误）、cargo test 7/7；quota.py 规格与公开版逐字节一致。未接执行、未部署，Python 仍是线上路径。

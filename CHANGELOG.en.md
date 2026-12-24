@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.18] - 2026-12-25
+
+- **Rust dd-decision-core module added (shadow mode)**: `rust/dd-decision-core/` adds pure DD reinstall decision logic (protected-target refusal, Debian 13 image/arch, partition plan, installer size floor, timeout phase decisions); std-only with zero third-party dependencies, JSON stdin/stdout schema_version=1, 1 MiB stdin cap, parse errors exit 2 with Python fallback. Removed dead fmt_num code before merging; local cargo build/clippy -D warnings clean and differential 48/48 independently re-verified. Not wired to execution, not deployed; Python remains the live path.
+
 ## [3.17] - 2026-12-25
 
 - **Rust capacity-retry module added (shadow mode)**: `rust/capacity-retry/` adds pure grab-loop decision logic (capacity retry 25±5s, 429 backoff 60→600, quota-transient retry cap 3, loop-cap checks, spec selection and quota-check list; differential against oci/grabber.py + oci/quota.py); std-only with zero third-party dependencies, JSON stdin/stdout schema_version=1, parse errors exit 2 so Python falls back. On merge the spec package grabber.py was checked against the public tree: its default caps were 1440 attempts / 12h while the public tree defaults to unlimited (RUN_MAX_* = 0), so defaults were aligned to the public tree (absent/null/0/negative = unlimited, positive opts into a cap) and the differential re-run at 70/70 (60 decision + 10 error), cargo test 7/7; the quota.py spec matched the public tree byte-for-byte. Not wired into execution, not deployed; Python remains the live path.
