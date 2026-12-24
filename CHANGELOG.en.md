@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.31] - 2026-12-25
+
+- **Rust ip-plan module landed (shadow mode)**: `rust/ip-plan/` adds pure CIDR subnet-planning logic (RFC1918 VCN validation prefix 16-28, existing-subnet outside/overlap/host-bits rejection, lowest aligned free subnet first-fit allocation up to /30, IPv4 only, leading zeros rejected); std-only, zero third-party dependencies, no I/O, cargo test 12/12, clippy -D warnings clean, differential 306/306 independently re-verified. Not wired to execution, not deployed; Python remains the live path.
+
 ## [3.30] - 2026-12-25
 
 - **Rust hostinfo gains cpu_error_labels op (shadow)**: reviewed the host-info delivery — short_distro_name/parse_os_version/parse_cpu_model duplicate the already-merged `rust/hostinfo/` and were not re-added; only the new `cpu_error_labels` (bilingual CPU detection-failure label, from tgbot/cpu_model.py) was merged into the existing module as a new op, with reference and 4 differential cases; clippy -D warnings clean, differential 62/62 verified locally. Not wired to execution, not deployed.
