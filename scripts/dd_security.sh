@@ -42,6 +42,10 @@ note_failure() { FAILURES="$FAILURES $1"; echo "失败记录：$1"; }
 # 结尾总结）一律用下面的 detect_ssh_port() 识别系统实际监听的端口。
 # 原则：SSH 端口是单一事实来源，改一处，全跟着变。
 SSH_TARGET_PORT="${1:-${SSH_TARGET_PORT:-16789}}"
+# CrowdSec 官方源安装脚本与包名（配置区顶端；缺失时自动安装，
+# 失败记 note_failure 报警，不静默跳过）。
+CROWDSEC_INSTALL_URL="${CROWDSEC_INSTALL_URL:-https://install.crowdsec.net}"
+CROWDSEC_PACKAGES="${CROWDSEC_PACKAGES:-crowdsec crowdsec-firewall-bouncer-iptables}"
 case "$SSH_TARGET_PORT" in
     ''|*[!0-9]*)
         echo "错误：目标 SSH 端口不是有效数字：$SSH_TARGET_PORT"; exit 1 ;;
@@ -383,6 +387,33 @@ systemctl enable fail2ban
 # 的看门狗/安全守护安装：只记警告继续跑。
 FAIL2BAN_OK=1; systemctl restart fail2ban || { FAIL2BAN_OK=0; note_failure "fail2ban-start"; echo "警告：fail2ban 启动失败，请检查 /etc/fail2ban/jail.local 与 banaction（$BANACTION）。"; }
 systemctl status fail2ban --no-pager | head -5 || true
+
+# ---------- CrowdSec（缺失自动安装，失败报警） ----------
+# 2026-12-25 实测：安全守护白名单里有 crowdsec，但加固从不安装，
+# 两台机器根本没装也没人报。此处确保安装+启用，失败记失败清单。
+echo "--- CrowdSec ---"
+ensure_crowdsec() {
+    if ! command -v crowdsec >/dev/null 2>&1; then
+        echo "CrowdSec 未安装，添加官方源并安装：$CROWDSEC_PACKAGES"
+        if ! curl -fsSL "$CROWDSEC_INSTALL_URL" | sh; then
+            note_failure "crowdsec-repo"; echo "警告：CrowdSec 官方源添加失败。"; return 1
+        fi
+        # shellcheck disable=SC2086
+        if ! apt-get install -y $CROWDSEC_PACKAGES; then
+            note_failure "crowdsec-install"; echo "警告：CrowdSec 安装失败。"; return 1
+        fi
+    fi
+    systemctl enable crowdsec >/dev/null 2>&1 || note_failure "crowdsec-enable"
+    systemctl enable crowdsec-firewall-bouncer >/dev/null 2>&1 || true
+    systemctl restart crowdsec || { note_failure "crowdsec-start"; echo "警告：CrowdSec 启动失败。"; return 1; }
+    systemctl restart crowdsec-firewall-bouncer 2>/dev/null || note_failure "crowdsec-bouncer-start"
+    if systemctl is-active --quiet crowdsec; then
+        echo "CrowdSec 已启用（$(crowdsec --version 2>/dev/null | head -1)）。"
+    else
+        note_failure "crowdsec-inactive"; echo "警告：CrowdSec 未处于 active 状态。"; return 1
+    fi
+}
+ensure_crowdsec || true
 
 # ---------- unattended-upgrades（每日自动更新，内核更新后 04:00 自动重启） ----------
 echo "--- unattended-upgrades ---"

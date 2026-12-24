@@ -7,6 +7,15 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.36] - 2026-12-25
+
+- **Fix hardening missing CrowdSec**: dd_security.sh gains ensure_crowdsec (official repo, crowdsec + firewall bouncer, enabled; failures recorded and alerted); vps_security_guard.sh gains check_crowdsec with Bark alerts when missing/inactive.
+- **Fix watchdog "not checked" misreport**: existing machines without an auto-install record now show the reason; a successful detail probe writes the status record back; probe failures show last state plus reason.
+
+## [3.35] - 2026-12-25
+
+- **TextVerified SMS entry in panel**: mailbox page gains an SMS-verification card linking https://www.textverified.com/ , sidebar network tools gain the same external link; personal balance note is shown from deploy-host env `MBOT_TEXTVERIFIED_NOTE`, no personal data in the public repo.
+
 ## [3.34] - 2026-12-25
 
 - **Rust watchdog-logic module landed (shadow mode, batched upload)**: `rust/watchdog-logic/` adds watchdog decision pure logic (9 ops: parse_bark_url, bark_settings_for_install, validate_watchdog_settings, parse_probe_output, guard_status_label, parse_extracted_keys, status_labels, should_notify_failure, evaluate_probe; from tgbot/watchdog.py + tgbot/watchdog_auto.py); std-only, zero third-party dependencies, 1MiB stdin cap, exit 2 fallback to Python, cargo test 5/5, clippy -D warnings clean, differential 50/50 independently re-verified. Not wired to execution, not deployed; Python remains the live path.

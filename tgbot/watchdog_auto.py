@@ -124,8 +124,11 @@ def status_labels(record, probe=None):
         return {"state": state, "error": error,
                 "label_zh": guard_status_label(None, "zh", state, error),
                 "label_en": guard_status_label(None, "en", state, error)}
+    # 无自动安装记录（存量机器）：明确原因，不误报成看门狗不存在；
+    # 打开详情会实时 SSH 探测并回写记录（见 web watchdog_status）。
     return {"state": None, "error": None,
-            "label_zh": "看门狗：未检测", "label_en": "Watchdog: not checked"}
+            "label_zh": "看门狗：未检测（无自动安装记录，打开详情实时探测）",
+            "label_en": "Watchdog: not checked (no auto-install record; open details to probe)"}
 
 
 # 巡检/自动安装失败报警冷却：同一机器同原因 1 小时内只报一次。
