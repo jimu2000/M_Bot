@@ -2,7 +2,7 @@
 
 # M_Bot Oracle Cloud Open-Source Management Panel
 
-[![version](https://img.shields.io/badge/version-v3.8-blue)](../../CHANGELOG.en.md) [![license](https://img.shields.io/github/license/jimu2000/M_Bot)](../../LICENSE) [![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors) [![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot) [![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
+[![version](https://img.shields.io/badge/version-v3.9-blue)](../../CHANGELOG.en.md) [![license](https://img.shields.io/github/license/jimu2000/M_Bot)](../../LICENSE) [![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors) [![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot) [![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
 
 [![Telegram Bug Reports](https://img.shields.io/badge/Telegram-Bug%20Reports%20%26%20Discussion-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+r28QOzgdNVUwYTAx) [![Deployment guide](https://img.shields.io/badge/%F0%9F%93%96-Deployment%20guide-orange?style=for-the-badge)](#one-command-install)
 
@@ -10,7 +10,7 @@
 
 **Telegram bot + web panel to run your Oracle Cloud free server in one place — grab capacity, swap IPs, DNS and terminal, no console needed.**
 
-[简体中文](../../README.md) | English · Current version **v3.8** · [Changelog](../../CHANGELOG.en.md)
+[简体中文](../../README.md) | English · Current version **v3.9** · [Changelog](../../CHANGELOG.en.md)
 
 Contact (Muse mail assistant): [rrn@muse.ai](mailto:rrn@muse.ai)
 

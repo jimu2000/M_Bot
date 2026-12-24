@@ -92,7 +92,14 @@
 
   <div class="card">
     <h2 data-i18n="mailbox.addresses_title">地址列表</h2>
+    <div class="form-group">
+      <label for="mailbox-history-domain" data-i18n="mailbox.history_domain_label">按域名筛选</label>
+      <select id="mailbox-history-domain" style="width: 100%;"></select>
+    </div>
     <div id="mailbox-addresses"></div>
+    <button type="button" class="btn" id="btn-load-more-addresses"
+            data-i18n="mailbox.load_more_addresses"
+            style="width: 100%; margin-top: 12px;" hidden>加载更多地址</button>
   </div>
 
   <div class="card">
@@ -101,11 +108,38 @@
       <div class="spacer"></div>
       <button type="button" class="btn btn-sm" id="btn-refresh-mails" data-i18n="mailbox.refresh_mails">↻ 刷新邮件</button>
     </div>
+    <div class="form-group" style="margin-top: 12px;">
+      <label for="mailbox-history-address" data-i18n="mailbox.history_address_label">子邮箱（手输查看历史）</label>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <input type="email" id="mailbox-history-address"
+               placeholder="name@example.com"
+               data-i18n-placeholder="mailbox.history_address_ph"
+               autocomplete="off" spellcheck="false"
+               style="flex: 1 1 200px;">
+        <button type="button" class="btn" id="btn-history-address"
+                data-i18n="mailbox.history_apply">查看</button>
+        <button type="button" class="btn" id="btn-history-clear"
+                data-i18n="mailbox.history_clear">全部</button>
+      </div>
+    </div>
+    <p id="mailbox-selected-address" style="color: var(--text-muted);"></p>
     <div id="mailbox-mails" style="margin-top: 12px;"></div>
+    <button type="button" class="btn" id="btn-load-more-mails"
+            data-i18n="mailbox.load_more" style="width: 100%; margin-top: 12px;">加载更多</button>
   </div>
 </div>
 {% endblock %}
 
+<style>
+  /* 历史邮件移动端单列：筛选/按钮全宽、触控高度 44px。 */
+  #mailbox-history-domain, #mailbox-history-address { min-height: 44px; }
+  #btn-load-more-mails, #btn-load-more-addresses { min-height: 44px; }
+  @media (max-width: 640px) {
+    #mailbox-history-address, #btn-history-address,
+    #btn-history-clear { flex: 1 1 100%; min-height: 44px; }
+    #mailbox-mails .btn, #mailbox-addresses .btn { min-height: 44px; }
+  }
+</style>
 {% block extra_scripts %}
 <script src="/static/js/mailbox.js?v={{ asset_version }}"></script>
 {% endblock %}

@@ -376,7 +376,8 @@ class TestWorkerApi(InboxTestCase):
             {("GET", "/admin/address"): {"results": rows, "count": 1}},
             lambda: inbox.list_addresses(limit=50, offset=10,
                                          cfg=dict(TEST_CFG)))
-        self.assertEqual(result, rows)
+        self.assertEqual(result, [dict(rows[0],
+                                       address="abc@example.com")])
         self.assert_auth_headers(requests[0])
         self.assertEqual(requests[0]["query"],
                          {"limit": ["50"], "offset": ["10"]})

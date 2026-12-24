@@ -8,9 +8,11 @@ HTTP 层：鉴权、参数校验、SSRF 防护、错误转统一格式。
   - POST /api/mailbox/config        -> 保存配置（密码留空保持不变）
   - POST /api/mailbox/test          -> 测试 Worker 连接
   - POST /api/mailbox/addresses     -> 生成地址，201 {address, address_id}
-  - GET  /api/mailbox/addresses     -> {results}
+  - GET  /api/mailbox/addresses     -> {results,total,has_more}（domain/query 过滤）
   - DELETE /api/mailbox/addresses/{id}
-  - GET  /api/mailbox/mails         -> {results}（limit/offset/address）
+  - GET  /api/mailbox/mails         -> {results,total,has_more}（address/domain/full）
+  - GET  /api/mailbox/mails/{id}    -> {mail} 全文详情（服务端扫描定位）
+  - GET  /api/mailbox/domains       -> {results}（配置域名 ∪ Worker 域名）
   - DELETE /api/mailbox/mails/{id}
   - GET  /api/mailbox/qr?text=...   -> 二维码 PNG（地址/验证码扫码复制）
 
@@ -36,13 +38,17 @@ router = APIRouter()
 try:
     from tgbot.inbox import (  # noqa: F401
         InboxError,
+        MailNotFoundError,
         create_address,
         delete_address,
         delete_mail,
         fetch_domains,
+        get_mail,
         inbox_configured,
         list_addresses,
+        list_addresses_page,
         list_mails,
+        list_mails_page,
         load_inbox_config,
         public_config,
         qr_png_bytes,
@@ -55,6 +61,9 @@ except ImportError as exc:  # 核心模块未就绪时面板不崩，接口降�
     class InboxError(Exception):
         """核心模块缺失时的占位异常（与真实模块同名同义）。"""
 
+    class MailNotFoundError(InboxError):
+        """占位：邮件不存在。"""
+
     def _not_ready(*_args, **_kwargs):
         raise InboxError("收信邮箱核心模块未就绪，请稍后再试。")
 
@@ -62,8 +71,11 @@ except ImportError as exc:  # 核心模块未就绪时面板不崩，接口降�
     update_inbox_config = _not_ready
     create_address = _not_ready
     list_addresses = _not_ready
+    list_addresses_page = _not_ready
     delete_address = _not_ready
     list_mails = _not_ready
+    list_mails_page = _not_ready
+    get_mail = _not_ready
     delete_mail = _not_ready
     fetch_domains = _not_ready
     test_connection = _not_ready
@@ -122,6 +134,41 @@ def _coerce_id(raw):
     """路径 id：纯数字转 int（核心模块多为整数主键），其余原样字符串。"""
     text = str(raw).strip()
     return int(text) if text.isdigit() else text
+
+
+_DOMAIN_RE = re.compile(
+    r"^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+    r"[a-z]{2,63}$")
+_ADDRESS_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,253}$")
+
+
+def _clean_domain_param(domain):
+    """域名参数归一化校验：空->None，非法->抛 ValueError。"""
+    wanted = (domain or "").strip().lower().strip(".")
+    if not wanted:
+        return None
+    if not _DOMAIN_RE.match(wanted):
+        raise ValueError("域名格式不正确。")
+    return wanted
+
+
+def _clean_address_param(address):
+    wanted = (address or "").strip()
+    if not wanted:
+        return None
+    if not _ADDRESS_RE.match(wanted):
+        raise ValueError("邮箱地址格式不正确。")
+    return wanted
+
+
+def _page_payload(page, limit, offset):
+    page = page if isinstance(page, dict) else {}
+    return {"ok": True, "configured": True,
+            "results": page.get("results") or [],
+            "total": page.get("total"),
+            "has_more": bool(page.get("has_more")),
+            "limit": page.get("limit", limit),
+            "offset": page.get("offset", offset)}
 
 
 @router.get("/api/mailbox/config")
@@ -207,15 +254,27 @@ def mailbox_create_address(body: MailboxAddressBody,
 @router.get("/api/mailbox/addresses")
 def mailbox_list_addresses(limit: int = Query(50, ge=1, le=200),
                            offset: int = Query(0, ge=0),
+                           domain: Optional[str] = None,
+                           query: Optional[str] = Query(None, max_length=128),
                            user: str = Depends(get_current_user)):
-    """地址列表；未配置时降级返回空列表。"""
+    """子邮箱列表（domain 精确过滤/query 搜索，分页）；只读。
+
+    未配置时降级返回空列表。地址行已白名单脱敏，
+    password/jwt 永不返回。
+    """
     try:
+        wanted_domain = _clean_domain_param(domain)
         if not inbox_configured():
-            return {"ok": True, "configured": False, "results": []}
-        results = list_addresses(limit, offset) or []
+            return {"ok": True, "configured": False, "results": [],
+                    "total": 0, "has_more": False,
+                    "limit": limit, "offset": offset}
+        page = list_addresses_page(limit, offset, domain=wanted_domain,
+                                   query=(query or "").strip() or None)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
     except InboxError as exc:
         return error_response(str(exc), status_code=400)
-    return {"ok": True, "configured": True, "results": results}
+    return _page_payload(page, limit, offset)
 
 
 @router.delete("/api/mailbox/addresses/{address_id}")
@@ -233,16 +292,51 @@ def mailbox_delete_address(address_id: str,
 def mailbox_list_mails(limit: int = Query(50, ge=1, le=200),
                        offset: int = Query(0, ge=0),
                        address: Optional[str] = None,
+                       domain: Optional[str] = None,
+                       full: bool = False,
                        user: str = Depends(get_current_user)):
-    """最近邮件列表（可按收件地址过滤）；未配置时降级返回空列表。"""
+    """邮件历史列表（子邮箱/域名过滤，分页，full=1 带全文）；只读。
+
+    域名过滤由核心层服务端扫描分页（精确后缀），一页满额、
+    has_more 真实；管理员密码只在服务端使用，永不下发。
+    """
     try:
+        wanted_address = _clean_address_param(address)
+        wanted_domain = _clean_domain_param(domain)
         if not inbox_configured():
-            return {"ok": True, "configured": False, "results": []}
-        results = list_mails(limit, offset,
-                             address=(address or "").strip() or None) or []
+            return {"ok": True, "configured": False, "results": [],
+                    "total": 0, "has_more": False,
+                    "limit": limit, "offset": offset}
+        page = list_mails_page(limit, offset, address=wanted_address,
+                               domain=wanted_domain, full=full)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
     except InboxError as exc:
         return error_response(str(exc), status_code=400)
-    return {"ok": True, "configured": True, "results": results}
+    return _page_payload(page, limit, offset)
+
+
+@router.get("/api/mailbox/mails/{mail_id}")
+def mailbox_get_mail(mail_id: str,
+                     address: Optional[str] = None,
+                     user: str = Depends(get_current_user)):
+    """单封邮件全文详情；只读，需管理员登录。
+
+    Worker 无详情端点，核心层按 address 扫描定位同 id，
+    正文纯文本优先、HTML 服务端消毒。
+    """
+    try:
+        wanted_address = _clean_address_param(address)
+        if not inbox_configured():
+            return error_response("收信邮箱还没配置。", status_code=400)
+        mail = get_mail(_coerce_id(mail_id), address=wanted_address)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    except MailNotFoundError as exc:
+        return error_response(str(exc), status_code=404)
+    except InboxError as exc:
+        return error_response(str(exc), status_code=400)
+    return {"ok": True, "configured": True, "mail": mail}
 
 
 @router.delete("/api/mailbox/mails/{mail_id}")
@@ -254,6 +348,32 @@ def mailbox_delete_mail(mail_id: str,
     except InboxError as exc:
         return error_response(str(exc), status_code=400)
     return {"ok": True}
+
+
+@router.get("/api/mailbox/domains")
+def mailbox_list_domains(user: str = Depends(get_current_user)):
+    """可用域名：配置 domains ∪ Worker /open_api/settings 域名。
+
+    不写死真实域名；未配置时降级返回配置里已填的域名。
+    """
+    configured_domains = list(public_config().get("domains") or [])
+    try:
+        if not inbox_configured():
+            return {"ok": True, "configured": False,
+                    "results": configured_domains}
+        merged = list(configured_domains)
+        try:
+            worker_domains = fetch_domains() or []
+        except InboxError:
+            # Worker 暂时拉不到域名时降级用配置域名，不让
+            # 历史筛选下拉整体失效。
+            worker_domains = []
+        for domain in worker_domains:
+            if domain not in merged:
+                merged.append(domain)
+        return {"ok": True, "configured": True, "results": merged}
+    except InboxError as exc:
+        return error_response(str(exc), status_code=400)
 
 
 @router.get("/api/mailbox/qr")

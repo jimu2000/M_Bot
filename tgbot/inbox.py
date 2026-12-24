@@ -36,6 +36,7 @@ import email
 import email.header
 import email.policy
 import html
+import html.parser
 import io
 import json
 import logging
@@ -103,6 +104,16 @@ MAX_ERROR_BYTES = 64 * 1024
 # Body preview truncation length (characters). 正文预览截断
 # 长度（字符数）。
 BODY_PREVIEW_LEN = 500
+# History scan cap (rows): domain-filtered address/mail pages and
+# single-mail detail scan Worker pages locally (the Worker has no
+# exact-domain filter / detail endpoint on every deployment), so
+# the scan is bounded. 历史扫描上限（行）：域名过滤与单封详情
+# 在服务端本地扫描 Worker 分页（各部署未必有精确域名过滤/
+# 详情端点），扫描必须有界，防无界请求。
+HISTORY_SCAN_MAX = 2000
+HISTORY_SCAN_PAGE = 200
+# Full-body cap for mail detail (characters). 邮件详情全文上限。
+BODY_MAX_LEN = 200000
 # Max text length (characters) encoded into a QR code: addresses
 # and verification codes are far shorter; anything longer is
 # rejected instead of producing an unscannable dense code.
@@ -132,6 +143,10 @@ class InboxError(Exception):
 
     消息是给用户看的中文提示，绝不包含管理员密码原文。
     """
+
+
+class MailNotFoundError(InboxError):
+    """邮件不存在（或已超出历史扫描范围），路由层映射 404。"""
 
 
 # ---------------- 配置存取 ----------------
@@ -544,12 +559,44 @@ def _strip_html(text):
     return html.unescape(text)
 
 
-def _parse_raw(raw):
-    """解析 raw 原文，返回 (subject, body 纯文本)。"""
+_ALLOWED_TAGS = {"p", "br", "div", "span", "b", "i", "strong", "em",
+                 "ul", "ol", "li", "table", "tr", "td", "th",
+                 "h1", "h2", "h3", "h4", "pre", "blockquote"}
+
+
+class _MailHtmlSanitizer(html.parser.HTMLParser):
+    """邮件 HTML 消毒：白名单标签、零属性（禁脚本/事件/外链加载）。"""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _ALLOWED_TAGS:
+            self.out.append(f"<{tag}>")
+
+    def handle_endtag(self, tag):
+        if tag in _ALLOWED_TAGS and tag != "br":
+            self.out.append(f"</{tag}>")
+
+    def handle_data(self, data):
+        self.out.append(html.escape(data))
+
+
+def sanitize_mail_html(raw_html):
+    """消毒邮件 HTML 正文，供前端空 sandbox iframe 展示。"""
+    parser = _MailHtmlSanitizer()
+    parser.feed(raw_html or "")
+    parser.close()
+    return "".join(parser.out)
+
+
+def _parse_raw_full(raw):
+    """解析 raw 原文，返回 (subject, 纯文本正文, HTML 正文)。"""
     if isinstance(raw, bytes):
         raw = raw.decode("utf-8", errors="replace")
     if not raw or not str(raw).strip():
-        return "", ""
+        return "", "", ""
     try:
         # raw 是 JSON 里来的字符串，正文可能是未编码的 8bit
         # UTF-8：先编回 bytes 再解析，否则 email 库会把非
@@ -557,7 +604,7 @@ def _parse_raw(raw):
         msg = email.message_from_bytes(
             str(raw).encode("utf-8"), policy=email.policy.default)
     except Exception:  # noqa: BLE001 - 原文损坏时不拖垮列表
-        return "", ""
+        return "", "", ""
     subject = _decode_header(msg.get("Subject", ""))
     plain, html_parts = [], []
     parts = msg.walk() if msg.is_multipart() else [msg]
@@ -571,13 +618,18 @@ def _parse_raw(raw):
             plain.append(_part_text(part))
         elif ctype == "text/html":
             html_parts.append(_part_text(part))
-    body = "\n".join(p for p in plain if p.strip())
-    if not body.strip() and html_parts:
-        body = _strip_html("\n".join(html_parts))
+    return (subject, "\n".join(p for p in plain if p.strip()),
+            "\n".join(html_parts))
+
+
+def _parse_raw(raw):
+    """解析 raw 原文，返回 (subject, body 纯文本)。"""
+    subject, plain, html_body = _parse_raw_full(raw)
+    body = plain if plain.strip() else _strip_html(html_body)
     return subject, body
 
 
-def normalize_mail(row):
+def normalize_mail(row, full=False):
     """把 Worker 邮件行归一化为 {id, address, source, subject,
     code, created_at, body_preview}。
 
@@ -586,7 +638,8 @@ def normalize_mail(row):
     截断影响），metadata.ai_extract 优先。
     """
     row = row if isinstance(row, dict) else {}
-    subject, body = _parse_raw(row.get("raw"))
+    subject, plain, html_body = _parse_raw_full(row.get("raw"))
+    body = plain if plain.strip() else _strip_html(html_body)
     if not subject:
         subject = _decode_header(row.get("subject", ""))
     if not body.strip():
@@ -598,7 +651,7 @@ def normalize_mail(row):
         mail_id = int(row.get("id"))
     except (TypeError, ValueError):
         mail_id = row.get("id")
-    return {
+    result = {
         "id": mail_id,
         "address": row.get("address") or "",
         "source": row.get("source") or "",
@@ -608,6 +661,17 @@ def normalize_mail(row):
         "created_at": row.get("created_at") or "",
         "body_preview": preview,
     }
+    if full:
+        # 全文：纯文本优先；无纯文本时给消毒后 HTML（前端空
+        # sandbox iframe 展示，禁脚本与外链自动加载）。全文
+        # 有上限，raw 缺失时回退 body/text 字段解析结果。
+        full_text = plain if plain.strip() else body
+        result["body_full"] = full_text[:BODY_MAX_LEN]
+        result["body_truncated"] = len(full_text) > BODY_MAX_LEN
+        result["html_sanitized"] = (
+            "" if plain.strip()
+            else sanitize_mail_html(html_body)[:BODY_MAX_LEN])
+    return result
 
 
 # ---------------- Worker API ----------------
@@ -775,14 +839,109 @@ def create_address(name=None, domain=None, cfg=None):
     }
 
 
-def list_addresses(limit=50, offset=0, cfg=None):
-    """地址列表：[{id, name, mail_count, created_at, ...}]。"""
+def _clean_domain_filter(domain):
+    return str(domain or "").strip().lower().strip(".")
+
+
+def _matches_domain(address, domain):
+    """地址域名精确匹配（后缀 @domain，防 evil-example.com 冒充）。"""
+    return str(address or "").strip().lower().endswith("@" + domain)
+
+
+def _sanitize_address_row(row):
+    """地址行白名单：Worker 行可能带 password/jwt，绝不透传前端。"""
+    name = str(row.get("name") or row.get("address") or "")
+    return {
+        "id": row.get("id"),
+        "name": name,
+        "address": name,
+        "mail_count": row.get("mail_count"),
+        "created_at": row.get("created_at") or "",
+    }
+
+
+def _page_total(data):
+    if isinstance(data, dict):
+        try:
+            return max(0, int(data.get("count")))
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def _scan_page(fetch, predicate, limit, offset):
+    """本地扫描过滤分页：fetch(scan_offset)->(rows,total)。
+
+    Worker 各部署未必支持精确域名过滤，服务端逐页扫描
+    （上限 HISTORY_SCAN_MAX 行）再过滤，保证一页满额、
+    has_more 真实；扫完才给 total，未扫完 total=None。
+    """
+    matched, seen, scanned, exhausted = [], set(), 0, False
+    while len(matched) <= offset + limit and scanned < HISTORY_SCAN_MAX:
+        rows, _total = fetch(scanned)
+        if not rows:
+            exhausted = True
+            break
+        for row in rows:
+            key = row.get("id", row.get("name", row.get("address")))
+            if key in seen:
+                continue
+            seen.add(key)
+            if predicate(row):
+                matched.append(row)
+        scanned += len(rows)
+        if len(rows) < HISTORY_SCAN_PAGE:
+            exhausted = True
+            break
+    return {
+        "results": matched[offset:offset + limit],
+        "total": len(matched) if exhausted else None,
+        "has_more": len(matched) > offset + limit,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+def list_addresses_page(limit=50, offset=0, domain=None, query=None,
+                        cfg=None):
+    """地址分页：{results,total,has_more,limit,offset}。
+
+    domain 精确后缀过滤、query 子串过滤（同时下传 Worker
+    query 参数加速，本地再过滤兜底）；行经白名单脱敏。
+    """
     cfg = _require_config(cfg)
-    data = _request(cfg, "GET", "/admin/address", params={
-        "limit": _clamp_limit(limit, 50),
-        "offset": _clamp_offset(offset),
-    })
-    return _results(data, cfg, "获取地址列表")
+    limit, offset = _clamp_limit(limit, 50), _clamp_offset(offset)
+    domain = _clean_domain_filter(domain)
+    query = str(query or "").strip().lower()
+
+    def fetch(scan_offset, page_limit):
+        params = {"limit": page_limit, "offset": scan_offset}
+        if query or domain:
+            params["query"] = query or ("@" + domain)
+        data = _request(cfg, "GET", "/admin/address", params=params)
+        rows = [_sanitize_address_row(r)
+                for r in _results(data, cfg, "获取地址列表")]
+        return rows, _page_total(data)
+
+    if not domain and not query:
+        rows, total = fetch(offset, limit)
+        return {"results": rows, "total": total,
+                "has_more": (offset + len(rows) < total
+                             if total is not None
+                             else len(rows) == limit),
+                "limit": limit, "offset": offset}
+    return _scan_page(
+        lambda off: fetch(off, HISTORY_SCAN_PAGE),
+        lambda r: (not domain or _matches_domain(r["name"], domain))
+        and (not query or query in r["name"].lower()),
+        limit, offset)
+
+
+def list_addresses(limit=50, offset=0, cfg=None, domain=None,
+                   query=None):
+    """地址列表：[{id, name, address, mail_count, created_at}]。"""
+    return list_addresses_page(limit, offset, domain=domain,
+                               query=query, cfg=cfg)["results"]
 
 
 def _delete(cfg, path, what):
@@ -802,19 +961,85 @@ def delete_address(address_id, cfg=None):
     return _delete(cfg, f"/admin/delete_address/{quoted}", "删除地址")
 
 
-def list_mails(limit=20, offset=0, address=None, cfg=None):
-    """邮件列表（normalize_mail 归一化后）；address 给定时只看该地址。"""
+def list_mails_page(limit=20, offset=0, address=None, domain=None,
+                    cfg=None, full=False):
+    """邮件分页：{results,total,has_more,limit,offset}。
+
+    address 精确过滤走 Worker；domain 精确后缀过滤在服务端
+    扫描分页（Worker 未必支持），保证一页满额、has_more 真实。
+    """
     cfg = _require_config(cfg)
-    params = {
-        "limit": _clamp_limit(limit, 20),
-        "offset": _clamp_offset(offset),
-        "pagination": "simple",
-    }
-    if address:
-        params["address"] = address
-    data = _request(cfg, "GET", "/admin/mails", params=params)
-    return [normalize_mail(row)
-            for row in _results(data, cfg, "获取邮件列表")]
+    limit, offset = _clamp_limit(limit, 20), _clamp_offset(offset)
+    domain = _clean_domain_filter(domain)
+    address = str(address or "").strip() or None
+    if address and domain and not _matches_domain(address, domain):
+        return {"results": [], "total": 0, "has_more": False,
+                "limit": limit, "offset": offset}
+
+    def fetch(scan_offset, page_limit):
+        params = {"limit": page_limit, "offset": scan_offset,
+                  "pagination": "simple"}
+        if address:
+            params["address"] = address
+        elif domain:
+            params["domain"] = domain
+        data = _request(cfg, "GET", "/admin/mails", params=params)
+        rows = [normalize_mail(r, full=full)
+                for r in _results(data, cfg, "获取邮件列表")]
+        return rows, _page_total(data)
+
+    if address or not domain:
+        rows, total = fetch(offset, limit)
+        if domain:
+            rows = [r for r in rows
+                    if _matches_domain(r["address"], domain)]
+        return {"results": rows, "total": total,
+                "has_more": (offset + len(rows) < total
+                             if total is not None
+                             else len(rows) == limit),
+                "limit": limit, "offset": offset}
+    return _scan_page(
+        lambda off: fetch(off, HISTORY_SCAN_PAGE),
+        lambda r: _matches_domain(r["address"], domain),
+        limit, offset)
+
+
+def list_mails(limit=20, offset=0, address=None, cfg=None, full=False,
+               domain=None):
+    """邮件列表（normalize_mail 归一化后）；address/domain 过滤。"""
+    return list_mails_page(limit, offset, address=address,
+                           domain=domain, cfg=cfg,
+                           full=full)["results"]
+
+
+def get_mail(mail_id, address=None, cfg=None):
+    """单封邮件全文（normalize full=True）。
+
+    Worker 无详情端点：按 address（给定时）逐页扫描找同 id，
+    上限 HISTORY_SCAN_MAX 行；找不到抛 MailNotFoundError。
+    """
+    cfg = _require_config(cfg)
+    wanted = str(mail_id).strip()
+    address = str(address or "").strip() or None
+    scanned = 0
+    while scanned < HISTORY_SCAN_MAX:
+        params = {"limit": HISTORY_SCAN_PAGE, "offset": scanned,
+                  "pagination": "simple"}
+        if address:
+            params["address"] = address
+        data = _request(cfg, "GET", "/admin/mails", params=params)
+        rows = _results(data, cfg, "获取邮件详情")
+        if not rows:
+            break
+        for row in rows:
+            if str(row.get("id")) == wanted:
+                return normalize_mail(row, full=True)
+        scanned += len(rows)
+        if len(rows) < HISTORY_SCAN_PAGE:
+            break
+    raise MailNotFoundError(
+        "邮件不存在，或已超出历史可查范围（最近 "
+        f"{HISTORY_SCAN_MAX} 封）。")
 
 
 def delete_mail(mail_id, cfg=None):

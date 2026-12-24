@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.9] - 2026-12-24
+
+- **邮件历史集成（菜单 53 / Web 收信邮箱页）**：按域名选择、子邮箱列表与手输地址查看历史邮件，标题列表分页加载，点开看正文全文（服务端扫描定位单封详情端点）；域名过滤大小写归一化，HTML 正文净化补 parser.close() 刷尾部缓冲。
+
 ## [3.8] - 2026-12-24
 
 - **安全加固脚本全量修复（19 项）**：dd_security 写 20auto-upgrades 使自动升级真正运行、装包成功后才改 SSH 端口、注释多余 Port 行并处理 ssh.socket、UFW 默认拒绝入站并清理旧放行规则、fail2ban banaction 按 UFW active 选、失败项如实汇总并写 failed 标记、sysctl 改写 sysctl.d/99-mbot.conf、nginx/xray cron 只为已传文件写、crontab 精确路径删除。vps_security_guard：Bark 推送成功才进冷却/去重、外层 JSON 不再带明文 title/body、sig 含内容哈希与公钥指纹、删除型持久化不自动采纳且只更新变化基线、CPU 间隔采样+exe 路径核验+候选扩到 50、未知 systemd 二进制判可疑、flock 防并发+基线原子写、挖矿连接只认出站临时端口、systemd 基线剥离易变字段、cron.d 含符号链接与空格路径、环境行模板、rkhunter 失败不报假干净、报警失败退出码非 0。
