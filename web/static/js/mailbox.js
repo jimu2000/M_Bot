@@ -19,6 +19,26 @@
   var addressesData = [];
   var mailsData = [];
   var generatedAddress = "";
+  var domainsData = [];
+  var selectedDomain = "";
+  var selectedAddress = "";
+  var mailOffset = 0;
+  var MAIL_PAGE = 50;
+  var addressOffset = 0;
+  var ADDRESS_PAGE = 50;
+  try {
+    selectedDomain = (sessionStorage.getItem("mailbox-domain") || "")
+      .toLowerCase();
+    selectedAddress = sessionStorage.getItem("mailbox-address") || "";
+  } catch (err) { /* sessionStorage 不可用时不保留选择 */ }
+
+  function persistSelection() {
+    try {
+      sessionStorage.setItem("mailbox-domain",
+                             selectedDomain.toLowerCase());
+      sessionStorage.setItem("mailbox-address", selectedAddress);
+    } catch (err) { /* 忽略 */ }
+  }
 
   function el(id) { return document.getElementById(id); }
 
@@ -99,7 +119,20 @@
         + MBot.escapeHtml(t("mailbox.addresses_empty")) + "</p>";
       return;
     }
-    box.innerHTML = addressesData.map(function (item, idx) {
+    var visible = addressesData
+      .map(function (item, idx) { return { item: item, idx: idx }; })
+      .filter(function (entry) {
+        return !selectedDomain
+          || addressText(entry.item).toLowerCase()
+               .endsWith("@" + selectedDomain.toLowerCase());
+      });
+    if (!visible.length) {
+      box.innerHTML = '<p style="color: var(--text-muted);">'
+        + MBot.escapeHtml(t("mailbox.addresses_empty")) + "</p>";
+      return;
+    }
+    box.innerHTML = visible.map(function (entry) {
+      var item = entry.item, idx = entry.idx;
       var created = (item && item.created_at) || "";
       var mailCount = (item && item.mail_count != null)
         ? t("mailbox.mail_count", { count: item.mail_count }) : "";
@@ -113,6 +146,9 @@
         + (created ? '<span style="color: var(--text-muted);">'
             + MBot.escapeHtml(created) + "</span>" : "")
         + '<span class="spacer"></span>'
+        + '<button type="button" class="btn btn-sm" data-act="view-address"'
+        + ' data-idx="' + idx + '">'
+        + MBot.escapeHtml(t("mailbox.view_mails")) + "</button>"
         + '<button type="button" class="btn btn-sm" data-act="copy-address"'
         + ' data-idx="' + idx + '">'
         + MBot.escapeHtml(t("mailbox.copy")) + "</button>"
@@ -136,8 +172,8 @@
       return;
     }
     box.innerHTML = mailsData.map(function (mail, idx) {
-      var html = '<div style="padding: 10px 0;'
-        + ' border-bottom: 1px solid var(--border);">';
+      var html = '<div style="padding: 12px; margin-bottom: 10px;'
+        + ' border: 1px solid var(--border); border-radius: 10px;">';
       if (mail.code) {
         html += '<div style="display: flex; gap: 8px; flex-wrap: wrap;'
           + ' align-items: center; margin-bottom: 6px;">'
@@ -156,9 +192,10 @@
           + ' style="background: #fff; border: 1px solid var(--border);'
           + ' border-radius: 8px;"></div>';
       }
-      html += '<div><strong>'
+      html += '<div><button type="button" class="btn btn-sm"'
+        + ' data-act="view-mail" data-idx="' + idx + '"><strong>'
         + MBot.escapeHtml(mail.subject || t("mailbox.no_subject"))
-        + "</strong></div>"
+        + "</strong></button></div>"
         + '<div style="color: var(--text-muted); font-size: 0.9em;">'
         + MBot.escapeHtml(t("mailbox.from_label")) + " "
         + MBot.escapeHtml(mail.source || "")
@@ -172,7 +209,8 @@
           + ' color: var(--text-muted); margin: 6px 0;">'
           + MBot.escapeHtml(mail.body_preview) + "</pre>";
       }
-      html += '<button type="button" class="btn btn-sm" data-act="delete-mail"'
+      html += '<div id="mailbox-mail-detail-' + idx + '" hidden></div>'
+        + '<button type="button" class="btn btn-sm" data-act="delete-mail"'
         + ' data-idx="' + idx + '">'
         + MBot.escapeHtml(t("mailbox.delete")) + "</button></div>";
       return html;
@@ -184,12 +222,114 @@
     renderMails();
   }
 
+  function mailQuery(offset, full) {
+    var q = "/api/mailbox/mails?limit=" + MAIL_PAGE + "&offset=" + offset;
+    if (selectedAddress) {
+      q += "&address=" + encodeURIComponent(selectedAddress);
+    } else if (selectedDomain) {
+      q += "&domain=" + encodeURIComponent(selectedDomain.toLowerCase());
+    }
+    if (full) q += "&full=true";
+    return q;
+  }
+
+  function renderDomainFilter() {
+    var select = el("mailbox-history-domain");
+    if (!select) return;
+    select.innerHTML = '<option value="">'
+      + MBot.escapeHtml(t("mailbox.all_domains")) + "</option>"
+      + domainsData.map(function (domain) {
+          return '<option value="'
+            + MBot.escapeHtml(String(domain).toLowerCase()) + '">'
+            + MBot.escapeHtml(domain) + "</option>";
+        }).join("");
+    select.value = selectedDomain.toLowerCase();
+    el("mailbox-selected-address").textContent = selectedAddress
+      ? t("mailbox.selected_address", { address: selectedAddress }) : "";
+  }
+
+  async function loadMails(reset) {
+    if (reset) mailOffset = 0;
+    var mails = await MBot.api(mailQuery(mailOffset, false));
+    var rows = mails.results || [];
+    mailsData = reset ? rows : mailsData.concat(rows);
+    mailOffset += rows.length;
+    el("btn-load-more-mails").hidden = !mails.has_more;
+    renderMails();
+  }
+
+  async function loadAddresses(reset) {
+    if (reset) addressOffset = 0;
+    var q = "/api/mailbox/addresses?limit=" + ADDRESS_PAGE
+      + "&offset=" + addressOffset;
+    if (selectedDomain) {
+      q += "&domain=" + encodeURIComponent(selectedDomain.toLowerCase());
+    }
+    var addr = await MBot.api(q);
+    var rows = addr.results || [];
+    addressesData = reset ? rows : addressesData.concat(rows);
+    addressOffset += rows.length;
+    el("btn-load-more-addresses").hidden = !addr.has_more;
+    renderAddresses();
+  }
+
   async function loadLists() {
-    var addr = await MBot.api("/api/mailbox/addresses?limit=100");
-    addressesData = addr.results || [];
-    var mails = await MBot.api("/api/mailbox/mails?limit=50");
-    mailsData = mails.results || [];
-    renderLists();
+    try {
+      var domains = await MBot.api("/api/mailbox/domains");
+      domainsData = (domains.results || []).map(function (domain) {
+        return String(domain).toLowerCase();
+      });
+    } catch (err) {
+      domainsData = ((configData && configData.domains) || [])
+        .map(function (domain) {
+          return String(domain).toLowerCase();
+        });
+    }
+    if (selectedDomain
+        && domainsData.indexOf(selectedDomain.toLowerCase()) < 0) {
+      selectedDomain = "";
+    }
+    renderDomainFilter();
+    if (selectedAddress) {
+      el("mailbox-history-address").value = selectedAddress;
+    }
+    await loadAddresses(true);
+    await loadMails(true);
+  }
+
+  async function viewAddress(idx) {
+    selectedAddress = addressText(addressesData[idx]);
+    el("mailbox-history-address").value = selectedAddress;
+    persistSelection();
+    renderDomainFilter();
+    await loadMails(true);
+  }
+
+  async function viewMail(idx) {
+    var mail = mailsData[idx];
+    var box = el("mailbox-mail-detail-" + idx);
+    if (!mail || !box) return;
+    if (!box.hidden) { box.hidden = true; return; }
+    // 详情端点：服务端扫描定位同 id 全文（不受列表分页深度限）。
+    var q = "/api/mailbox/mails/" + encodeURIComponent(mail.id)
+      + (mail.address
+         ? "?address=" + encodeURIComponent(mail.address) : "");
+    var data = await MBot.api(q);
+    var full = data.mail || mail;
+    if (full.body_full) {
+      box.innerHTML = '<pre style="white-space: pre-wrap;'
+        + ' word-break: break-word;">'
+        + MBot.escapeHtml(full.body_full) + "</pre>";
+    } else if (full.html_sanitized) {
+      // 服务端已消毒 + 空 sandbox：禁脚本/外链自动加载。
+      box.innerHTML = '<iframe sandbox="" title="mail"'
+        + ' style="width: 100%; min-height: 240px; border: 0;" srcdoc="'
+        + MBot.escapeHtml(full.html_sanitized) + '"></iframe>';
+    } else {
+      box.innerHTML = '<pre style="white-space: pre-wrap;">'
+        + MBot.escapeHtml(full.body_preview || "") + "</pre>";
+    }
+    box.hidden = false;
   }
 
   async function load() {
@@ -302,6 +442,14 @@
     if (act === "copy-address") {
       MBot.copyText(addressText(addressesData[idx]),
                     t("mailbox.address_label"));
+    } else if (act === "view-address") {
+      viewAddress(idx).catch(function (err) {
+        MBot.toast(t("mailbox.load_failed", { error: err.message }), "error");
+      });
+    } else if (act === "view-mail") {
+      viewMail(idx).catch(function (err) {
+        MBot.toast(t("mailbox.load_failed", { error: err.message }), "error");
+      });
     } else if (act === "delete-address") {
       deleteAddress(idx);
     } else if (act === "copy-code") {
@@ -327,6 +475,45 @@
                    "error");
       });
     });
+    el("mailbox-history-domain").addEventListener("change", function () {
+      selectedDomain = this.value.toLowerCase();
+      selectedAddress = "";
+      el("mailbox-history-address").value = "";
+      persistSelection();
+      renderDomainFilter();
+      loadAddresses(true).then(function () {
+        return loadMails(true);
+      }).catch(function (err) {
+        MBot.toast(t("mailbox.load_failed", { error: err.message }), "error");
+      });
+    });
+    el("btn-load-more-addresses").addEventListener("click", function () {
+      loadAddresses(false).catch(function (err) {
+        MBot.toast(t("mailbox.load_failed", { error: err.message }), "error");
+      });
+    });
+    el("btn-history-address").addEventListener("click", function () {
+      selectedAddress = el("mailbox-history-address").value.trim();
+      persistSelection();
+      renderDomainFilter();
+      loadMails(true).catch(function (err) {
+        MBot.toast(t("mailbox.load_failed", { error: err.message }), "error");
+      });
+    });
+    el("btn-history-clear").addEventListener("click", function () {
+      selectedAddress = "";
+      el("mailbox-history-address").value = "";
+      persistSelection();
+      renderDomainFilter();
+      loadMails(true).catch(function (err) {
+        MBot.toast(t("mailbox.load_failed", { error: err.message }), "error");
+      });
+    });
+    el("btn-load-more-mails").addEventListener("click", function () {
+      loadMails(false).catch(function (err) {
+        MBot.toast(t("mailbox.load_failed", { error: err.message }), "error");
+      });
+    });
     el("mailbox-addresses").addEventListener("click", onListClick);
     el("mailbox-mails").addEventListener("click", onListClick);
     // 语言切换后重渲染动态文案（配置输入框内容保留，只更新占位/状态）。
@@ -340,6 +527,7 @@
           : t("mailbox.not_configured_hint");
       }
       renderGenerated();
+      renderDomainFilter();
       renderLists();
     });
     load();
