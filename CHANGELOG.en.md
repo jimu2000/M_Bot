@@ -7,13 +7,13 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.30] - 2026-12-25
+
+- **Rust hostinfo gains cpu_error_labels op (shadow)**: reviewed the host-info delivery — short_distro_name/parse_os_version/parse_cpu_model duplicate the already-merged `rust/hostinfo/` and were not re-added; only the new `cpu_error_labels` (bilingual CPU detection-failure label, from tgbot/cpu_model.py) was merged into the existing module as a new op, with reference and 4 differential cases; clippy -D warnings clean, differential 62/62 verified locally. Not wired to execution, not deployed.
+
 ## [3.29] - 2026-12-25
 
 - **Rust i18n module added (shadow mode)**: `rust/i18n/` adds text lookup/fallback/placeholder formatting pure logic (normalize_lang, lookup lang-to-Chinese fallback, format_text {name}/{name:.Nf}/{{}}, t missing-key-to-key and failure-to-raw-text, menu_item_label; generated 533-key STRINGS table, source tgbot/i18n.py, no file loading/sending); std-only, zero dependencies, zero I/O, cargo test 2/2, clippy -D warnings clean, differential 52/52 independently verified. Not wired to execution, not deployed; Python remains the live path.
-
-## [3.28] - 2026-12-25
-
-- **Rust hostinfo gains cpu_error_labels op (shadow)**: reviewed the host-info delivery — short_distro_name/parse_os_version/parse_cpu_model duplicate the already-merged `rust/hostinfo/` and were not re-added; only the new `cpu_error_labels` (bilingual CPU detection-failure label, from tgbot/cpu_model.py) was merged into the existing module as a new op, with reference and 4 differential cases; clippy -D warnings clean, differential 62/62 verified locally. Not wired to execution, not deployed.
 
 ## [3.27] - 2026-12-25
 
