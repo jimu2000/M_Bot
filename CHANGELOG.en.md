@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.14] - 2026-12-25
+
+- **Deployment hardening review (external suggestions verified item by item)**: the panel already binds only 127.0.0.1:9527 behind the nginx reverse proxy, MCP is stdio with no listener, TFTP is read-only with a source allowlist, there is no shell=True/eval/exec, and outbound calls go only to known services (Bark/Telegram/Cloudflare/GitHub/package mirrors) — those items are false positives / not applicable. One real gap fixed: install.sh wrote the env file and the plain-text admin password file before chmod 600, leaving a brief default-umask window; both are now pre-created with `install -m 600` before writing, and the tgbot/web data directories are tightened to 700. The plain-text admin password file is kept (mode 600, written only for generated passwords; /raninfo resets burn after reading within 24h); the hash lives in the env file, so deleting the file does not affect login — delete it manually after saving the password.
+
 ## [3.13] - 2026-12-25
 
 - **Rust cost-guard decision core added (shadow mode)**: `rust/cost-guard-logic/` adds the P0-1 pure decision module (10 ops, schema_version=1 JSON stdin/stdout, verbatim reason/reason_en, nonzero exit on error). Sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0; transitive deps verified against crates.io official versions/licenses, see module DEPENDENCIES.md); rest is std, with no network/file/env/system-time access. Independently re-verified locally: cargo build, clippy -D warnings, fixtures 32/32, error envelopes 3/3, randomized fuzz 3000/3000. Ships SCHEMA.md, fixtures and a CI workflow (rust-cost-guard). Not wired to execution, not deployed; Python remains the live path. P0 pure-logic modules are now complete.

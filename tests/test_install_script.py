@@ -88,6 +88,17 @@ class TestInstallScript(unittest.TestCase):
     def test_env_file_permissions(self):
         self.assertIn('chmod 600 "$ENV_FILE"', self.text)
         self.assertIn('chmod 600 "$ADMIN_PASSWORD_FILE"', self.text)
+        # Secrets are created mode-600 from the start (no write-then-chmod
+        # window where the file exists with default umask permissions).
+        self.assertIn('install -m 600 /dev/null "$ENV_FILE"', self.text)
+        self.assertIn(
+            'install -m 600 /dev/null "$ADMIN_PASSWORD_FILE"', self.text)
+        self.assertLess(
+            self.text.index('install -m 600 /dev/null "$ENV_FILE"'),
+            self.text.index('cat > "$ENV_FILE"'))
+        self.assertIn(
+            'chmod 700 "$INSTALL_DIR/tgbot/data" '
+            '"$INSTALL_DIR/web/data"', self.text)
 
     def test_nginx_reverse_proxy(self):
         self.assertIn("proxy_pass http://127.0.0.1:${INTERNAL_PORT};", self.text)
