@@ -1,0 +1,1057 @@
+[
+  {
+    "name": "validate-tcp-single",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "203.0.113.10",
+      "description": "SSH",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "rule": {
+        "protocol": "6",
+        "source": "203.0.113.10/32",
+        "source-type": "CIDR_BLOCK",
+        "is-stateless": false,
+        "description": "SSH",
+        "tcp-options": {
+          "destination-port-range": {
+            "min": 22,
+            "max": 22
+          }
+        }
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-tcp-range-cidr",
+    "request": {
+      "op": "validate_config",
+      "protocol": "TCP",
+      "port_min": 1,
+      "port_max": 65535,
+      "source": "203.0.113.10/24",
+      "stateless": true,
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "rule": {
+        "protocol": "6",
+        "source": "203.0.113.0/24",
+        "source-type": "CIDR_BLOCK",
+        "is-stateless": true,
+        "tcp-options": {
+          "destination-port-range": {
+            "min": 1,
+            "max": 65535
+          }
+        }
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-udp",
+    "request": {
+      "op": "validate_config",
+      "protocol": "udp",
+      "port_min": 53,
+      "port_max": 53,
+      "source": "198.51.100.0/24",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "rule": {
+        "protocol": "17",
+        "source": "198.51.100.0/24",
+        "source-type": "CIDR_BLOCK",
+        "is-stateless": false,
+        "udp-options": {
+          "destination-port-range": {
+            "min": 53,
+            "max": 53
+          }
+        }
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-icmp-v4",
+    "request": {
+      "op": "validate_config",
+      "protocol": "icmp",
+      "source": "0.0.0.0/0",
+      "icmp_type": 8,
+      "icmp_code": 0,
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "rule": {
+        "protocol": "1",
+        "source": "0.0.0.0/0",
+        "source-type": "CIDR_BLOCK",
+        "is-stateless": false,
+        "icmp-options": {
+          "type": 8,
+          "code": 0
+        }
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-icmp-v6",
+    "request": {
+      "op": "validate_config",
+      "protocol": "icmp",
+      "source": "2001:0db8:0000::0001",
+      "icmp_type": 128,
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "rule": {
+        "protocol": "58",
+        "source": "2001:db8::1/128",
+        "source-type": "CIDR_BLOCK",
+        "is-stateless": false,
+        "icmp-options": {
+          "type": 128
+        }
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-all",
+    "request": {
+      "op": "validate_config",
+      "protocol": "all",
+      "source": "0.0.0.0/0",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "rule": {
+        "protocol": "all",
+        "source": "0.0.0.0/0",
+        "source-type": "CIDR_BLOCK",
+        "is-stateless": false
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-no-ports-delete",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "source": "0.0.0.0/0",
+      "require_ports": false,
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "rule": {
+        "protocol": "6",
+        "source": "0.0.0.0/0",
+        "source-type": "CIDR_BLOCK",
+        "is-stateless": false
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-bad-protocol",
+    "request": {
+      "op": "validate_config",
+      "protocol": "gre",
+      "source": "0.0.0.0/0",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "协议非法：'gre'（只支持 tcp / udp / icmp / all）"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-missing-protocol",
+    "request": {
+      "op": "validate_config",
+      "source": "0.0.0.0/0",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "协议不能为空（tcp / udp / icmp / all）"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-port-zero",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "port_min": 0,
+      "port_max": 22,
+      "source": "0.0.0.0/0",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "port_min须在 1–65535 之间，收到 0"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-port-too-big",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 65536,
+      "source": "0.0.0.0/0",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "port_max须在 1–65535 之间，收到 65536"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-port-reversed",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "port_min": 100,
+      "port_max": 22,
+      "source": "0.0.0.0/0",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "端口范围非法：port_min（100）大于 port_max（22）"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-port-float",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "port_min": 22.0,
+      "port_max": 22,
+      "source": "0.0.0.0/0",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "port_min须为 1–65535 的整数，收到 22.0"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-port-bool",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "port_min": true,
+      "port_max": 22,
+      "source": "0.0.0.0/0",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "port_min须为 1–65535 的整数，收到 True"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-missing-port",
+    "request": {
+      "op": "validate_config",
+      "protocol": "udp",
+      "port_min": 53,
+      "source": "0.0.0.0/0",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "UDP 规则必须指定端口范围（port_min / port_max）"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-icmp-with-port",
+    "request": {
+      "op": "validate_config",
+      "protocol": "icmp",
+      "port_min": 8,
+      "source": "0.0.0.0/0",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "ICMP 规则不能指定端口范围"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-icmp-type-range",
+    "request": {
+      "op": "validate_config",
+      "protocol": "icmp",
+      "source": "0.0.0.0/0",
+      "icmp_type": 256,
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "icmp_type须在 0–255 之间，收到 256"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-all-with-icmp",
+    "request": {
+      "op": "validate_config",
+      "protocol": "all",
+      "source": "0.0.0.0/0",
+      "icmp_type": 8,
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "全部协议（all）规则不能指定 ICMP 类型/代码"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-bad-source-ip",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "999.0.0.1",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "来源格式非法：'999.0.0.1' 不是有效 IP 或 CIDR（'999.0.0.1' does not appear to be an IPv4 or IPv6 address）"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-bad-source-cidr",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "203.0.113.0/33",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "来源格式非法：'203.0.113.0/33' 不是有效 CIDR（'203.0.113.0/33' does not appear to be an IPv4 or IPv6 network）"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-empty-source",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "  ",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "来源 CIDR 不能为空"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-netmask-source",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "port_min": 443,
+      "port_max": 443,
+      "source": "203.0.113.0/255.255.255.0",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "rule": {
+        "protocol": "6",
+        "source": "203.0.113.0/24",
+        "source-type": "CIDR_BLOCK",
+        "is-stateless": false,
+        "tcp-options": {
+          "destination-port-range": {
+            "min": 443,
+            "max": 443
+          }
+        }
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-desc-too-long",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "0.0.0.0/0",
+      "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "描述过长（最多 255 字符，收到 256 字符）"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-desc-not-string",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "0.0.0.0/0",
+      "description": 42,
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "描述须为字符串，收到 int"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "validate-stateless-not-bool",
+    "request": {
+      "op": "validate_config",
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "0.0.0.0/0",
+      "stateless": "yes",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "stateless 须为布尔值，收到 'yes'"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "diff-add-remove-keep",
+    "request": {
+      "op": "fw_diff",
+      "current": [
+        {
+          "protocol": "6",
+          "source": "0.0.0.0/0",
+          "source-type": "CIDR_BLOCK",
+          "is-stateless": false,
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 22,
+              "max": 22
+            }
+          },
+          "description": "SSH"
+        },
+        {
+          "protocol": "1",
+          "source": "0.0.0.0/0",
+          "icmp-options": {
+            "type": 8,
+            "code": 0
+          }
+        }
+      ],
+      "desired": [
+        {
+          "protocol": "6",
+          "source": "0.0.0.0/0",
+          "source-type": "CIDR_BLOCK",
+          "is-stateless": false,
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 22,
+              "max": 22
+            }
+          },
+          "description": "SSH"
+        },
+        {
+          "protocol": "17",
+          "source": "198.51.100.0/24",
+          "is-stateless": true,
+          "udp-options": {
+            "destination-port-range": {
+              "min": 53,
+              "max": 53
+            }
+          }
+        }
+      ],
+      "version": 1
+    },
+    "expected": {
+      "added": [
+        {
+          "protocol": "17",
+          "source": "198.51.100.0/24",
+          "is-stateless": true,
+          "udp-options": {
+            "destination-port-range": {
+              "min": 53,
+              "max": 53
+            }
+          }
+        }
+      ],
+      "removed": [
+        {
+          "protocol": "1",
+          "source": "0.0.0.0/0",
+          "icmp-options": {
+            "type": 8,
+            "code": 0
+          }
+        }
+      ],
+      "unchanged": [
+        {
+          "protocol": "6",
+          "source": "0.0.0.0/0",
+          "source-type": "CIDR_BLOCK",
+          "is-stateless": false,
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 22,
+              "max": 22
+            }
+          },
+          "description": "SSH"
+        }
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "diff-empty",
+    "request": {
+      "op": "fw_diff",
+      "current": [],
+      "desired": [],
+      "version": 1
+    },
+    "expected": {
+      "added": [],
+      "removed": [],
+      "unchanged": []
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "diff-duplicates",
+    "request": {
+      "op": "fw_diff",
+      "current": [
+        {
+          "protocol": "6",
+          "source": "0.0.0.0/0",
+          "source-type": "CIDR_BLOCK",
+          "is-stateless": false,
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 22,
+              "max": 22
+            }
+          },
+          "description": "SSH"
+        },
+        {
+          "protocol": "6",
+          "source": "0.0.0.0/0",
+          "source-type": "CIDR_BLOCK",
+          "is-stateless": false,
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 22,
+              "max": 22
+            }
+          },
+          "description": "SSH"
+        }
+      ],
+      "desired": [
+        {
+          "protocol": "6",
+          "source": "0.0.0.0/0",
+          "source-type": "CIDR_BLOCK",
+          "is-stateless": false,
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 22,
+              "max": 22
+            }
+          },
+          "description": "SSH"
+        }
+      ],
+      "version": 1
+    },
+    "expected": {
+      "added": [],
+      "removed": [
+        {
+          "protocol": "6",
+          "source": "0.0.0.0/0",
+          "source-type": "CIDR_BLOCK",
+          "is-stateless": false,
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 22,
+              "max": 22
+            }
+          },
+          "description": "SSH"
+        }
+      ],
+      "unchanged": [
+        {
+          "protocol": "6",
+          "source": "0.0.0.0/0",
+          "source-type": "CIDR_BLOCK",
+          "is-stateless": false,
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 22,
+              "max": 22
+            }
+          },
+          "description": "SSH"
+        }
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "diff-string-ports-equal",
+    "request": {
+      "op": "fw_diff",
+      "current": [
+        {
+          "protocol": "6",
+          "source": "0.0.0.0/0",
+          "tcp-options": {
+            "destination-port-range": {
+              "min": "22",
+              "max": "22"
+            }
+          }
+        }
+      ],
+      "desired": [
+        {
+          "protocol": 6,
+          "source": "0.0.0.0/0",
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 22,
+              "max": 22
+            }
+          }
+        }
+      ],
+      "version": 1
+    },
+    "expected": {
+      "added": [],
+      "removed": [],
+      "unchanged": [
+        {
+          "protocol": 6,
+          "source": "0.0.0.0/0",
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 22,
+              "max": 22
+            }
+          }
+        }
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "ssh-allowed-single",
+    "request": {
+      "op": "ssh_port_candidates",
+      "port": 22,
+      "old_port": 2222,
+      "rules": [
+        {
+          "protocol": "6",
+          "source": "0.0.0.0/0",
+          "source-type": "CIDR_BLOCK",
+          "is-stateless": false,
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 22,
+              "max": 22
+            }
+          },
+          "description": "SSH"
+        }
+      ],
+      "version": 1
+    },
+    "expected": {
+      "port": 22,
+      "allowed": true,
+      "all_open": false,
+      "old_single_port_rule_indexes": [],
+      "missing_rule": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "ssh-missing-with-old",
+    "request": {
+      "op": "ssh_port_candidates",
+      "port": 2222,
+      "old_port": 22,
+      "rules": [
+        {
+          "protocol": "6",
+          "source": "0.0.0.0/0",
+          "source-type": "CIDR_BLOCK",
+          "is-stateless": false,
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 22,
+              "max": 22
+            }
+          },
+          "description": "SSH"
+        },
+        {
+          "protocol": "1",
+          "source": "0.0.0.0/0",
+          "icmp-options": {
+            "type": 8,
+            "code": 0
+          }
+        }
+      ],
+      "version": 1
+    },
+    "expected": {
+      "port": 2222,
+      "allowed": false,
+      "all_open": false,
+      "old_single_port_rule_indexes": [
+        0
+      ],
+      "missing_rule": {
+        "protocol": "6",
+        "source": "0.0.0.0/0",
+        "source-type": "CIDR_BLOCK",
+        "tcp-options": {
+          "destination-port-range": {
+            "min": 2222,
+            "max": 2222
+          }
+        },
+        "description": "M_Bot SSH: allow 2222/tcp"
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "ssh-all-open",
+    "request": {
+      "op": "ssh_port_candidates",
+      "port": 2222,
+      "old_port": 22,
+      "rules": [
+        {
+          "protocol": "all",
+          "source": "0.0.0.0/0"
+        },
+        {
+          "protocol": "6",
+          "source": "0.0.0.0/0",
+          "source-type": "CIDR_BLOCK",
+          "is-stateless": false,
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 22,
+              "max": 22
+            }
+          },
+          "description": "SSH"
+        }
+      ],
+      "version": 1
+    },
+    "expected": {
+      "port": 2222,
+      "allowed": true,
+      "all_open": true,
+      "old_single_port_rule_indexes": [
+        1
+      ],
+      "missing_rule": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "ssh-range-covers",
+    "request": {
+      "op": "ssh_port_candidates",
+      "port": 8500,
+      "rules": [
+        {
+          "protocol": "6",
+          "source": "0.0.0.0/0",
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 8000,
+              "max": 9000
+            }
+          }
+        }
+      ],
+      "version": 1
+    },
+    "expected": {
+      "port": 8500,
+      "allowed": true,
+      "all_open": false,
+      "old_single_port_rule_indexes": [],
+      "missing_rule": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "ssh-other-source",
+    "request": {
+      "op": "ssh_port_candidates",
+      "port": 8500,
+      "source": "203.0.113.0/24",
+      "rules": [
+        {
+          "protocol": "6",
+          "source": "203.0.113.0/24",
+          "tcp-options": {
+            "destination-port-range": {
+              "min": 8000,
+              "max": 9000
+            }
+          }
+        }
+      ],
+      "version": 1
+    },
+    "expected": {
+      "port": 8500,
+      "allowed": false,
+      "all_open": false,
+      "old_single_port_rule_indexes": [],
+      "missing_rule": {
+        "protocol": "6",
+        "source": "0.0.0.0/0",
+        "source-type": "CIDR_BLOCK",
+        "tcp-options": {
+          "destination-port-range": {
+            "min": 8500,
+            "max": 8500
+          }
+        },
+        "description": "M_Bot SSH: allow 8500/tcp"
+      },
+      "allowed_for_source": true
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "ssh-no-rules",
+    "request": {
+      "op": "ssh_port_candidates",
+      "port": 22,
+      "rules": [],
+      "version": 1
+    },
+    "expected": {
+      "port": 22,
+      "allowed": false,
+      "all_open": false,
+      "old_single_port_rule_indexes": [],
+      "missing_rule": {
+        "protocol": "6",
+        "source": "0.0.0.0/0",
+        "source-type": "CIDR_BLOCK",
+        "tcp-options": {
+          "destination-port-range": {
+            "min": 22,
+            "max": 22
+          }
+        },
+        "description": "M_Bot SSH: allow 22/tcp"
+      }
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "normalize-tcp",
+    "request": {
+      "op": "normalize_rule",
+      "rule": {
+        "protocol": "6",
+        "source": "0.0.0.0/0",
+        "source-type": "CIDR_BLOCK",
+        "is-stateless": false,
+        "tcp-options": {
+          "destination-port-range": {
+            "min": 22,
+            "max": 22
+          }
+        },
+        "description": "SSH"
+      },
+      "version": 1
+    },
+    "expected": {
+      "id": null,
+      "direction": "INGRESS",
+      "protocol": "tcp",
+      "protocol_value": "6",
+      "port_min": 22,
+      "port_max": 22,
+      "icmp_type": null,
+      "icmp_code": null,
+      "source": "0.0.0.0/0",
+      "source_type": "CIDR_BLOCK",
+      "description": "SSH",
+      "is_stateless": false,
+      "summary": "TCP 入方向：放行 0.0.0.0/0 访问端口 22（描述：SSH）"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "normalize-icmp6",
+    "request": {
+      "op": "normalize_rule",
+      "rule": {
+        "protocol": "58",
+        "source": "2001:db8::/32",
+        "icmp-options": {
+          "type": 128
+        }
+      },
+      "version": 1
+    },
+    "expected": {
+      "id": null,
+      "direction": "INGRESS",
+      "protocol": "icmp",
+      "protocol_value": "58",
+      "port_min": null,
+      "port_max": null,
+      "icmp_type": 128,
+      "icmp_code": null,
+      "source": "2001:db8::/32",
+      "source_type": "",
+      "description": "",
+      "is_stateless": false,
+      "summary": "ICMPv6 入方向：放行 2001:db8::/32（类型 128）"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "normalize-all",
+    "request": {
+      "op": "normalize_rule",
+      "rule": {
+        "protocol": "all",
+        "source": "0.0.0.0/0"
+      },
+      "version": 1
+    },
+    "expected": {
+      "id": null,
+      "direction": "INGRESS",
+      "protocol": "all",
+      "protocol_value": "all",
+      "port_min": null,
+      "port_max": null,
+      "icmp_type": null,
+      "icmp_code": null,
+      "source": "0.0.0.0/0",
+      "source_type": "",
+      "description": "",
+      "is_stateless": false,
+      "summary": "全部协议 入方向：放行 0.0.0.0/0 全部端口"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "normalize-udp-stateless",
+    "request": {
+      "op": "normalize_rule",
+      "rule": {
+        "protocol": "17",
+        "source": "198.51.100.0/24",
+        "is-stateless": true,
+        "udp-options": {
+          "destination-port-range": {
+            "min": 53,
+            "max": 53
+          }
+        }
+      },
+      "version": 1
+    },
+    "expected": {
+      "id": null,
+      "direction": "INGRESS",
+      "protocol": "udp",
+      "protocol_value": "17",
+      "port_min": 53,
+      "port_max": 53,
+      "icmp_type": null,
+      "icmp_code": null,
+      "source": "198.51.100.0/24",
+      "source_type": "",
+      "description": "",
+      "is_stateless": true,
+      "summary": "UDP 入方向：放行 198.51.100.0/24 访问端口 53（无状态）"
+    },
+    "rust_ok": true
+  }
+]

@@ -1,0 +1,49 @@
+===IN===
+d-i preseed/late_command string in-target sed -i '$aiface ens3 inet6 static' /etc/network/interfaces; in-target sed -i '$a\taddress 2001:db8::1' /etc/network/interfaces; in-target sed -i '$a\tnetmask 64' /etc/network/interfaces; in-target sed -i '$a\tgateway fe80::1' /etc/network/interfaces; in-target sed -i '$a\tdns-nameservers 2606:4700:4700::1111' /etc/network/interfaces
+===STATUS===
+rewritten
+===OUT===
+d-i preseed/late_command string in-target sed -i '$aiface ens3 inet6 auto' /etc/network/interfaces
+===END===
+===IN===
+d-i preseed/late_command string in-target sed -i '$aiface ens3 inet6 auto' /etc/network/interfaces
+===STATUS===
+already-auto
+===OUT===
+d-i preseed/late_command string in-target sed -i '$aiface ens3 inet6 auto' /etc/network/interfaces
+===END===
+===IN===
+d-i netcfg/get_ipaddress string 2001:db8::5
+d-i preseed/late_command string true
+===STATUS===
+refused
+===OUT===
+d-i netcfg/get_ipaddress string 2001:db8::5
+d-i preseed/late_command string true
+===END===
+===IN===
+no late here
+===STATUS===
+refused
+===OUT===
+no late here
+===END===
+===IN===
+d-i preseed/late_command string echo inet6 static inet6 static
+===STATUS===
+refused
+===OUT===
+d-i preseed/late_command string echo inet6 static inet6 static
+===END===
+===IN===
+d-i preseed/late_command string echo inet6 static
+===STATUS===
+refused
+===OUT===
+d-i preseed/late_command string echo inet6 static
+===END===
+===IN===
+===STATUS===
+refused
+===OUT===
+===END===
