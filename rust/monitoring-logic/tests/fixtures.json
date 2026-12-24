@@ -1,0 +1,1184 @@
+[
+ {
+  "name": "constants",
+  "request": {
+   "op": "constants",
+   "version": 1
+  }
+ },
+ {
+  "name": "fmt-tb",
+  "request": {
+   "op": "fmt_threshold_gb",
+   "value": 9216,
+   "version": 1
+  }
+ },
+ {
+  "name": "fmt-gb-float",
+  "request": {
+   "op": "fmt_threshold_gb",
+   "value": 350.9,
+   "version": 1
+  }
+ },
+ {
+  "name": "fmt-bad",
+  "request": {
+   "op": "fmt_threshold_gb",
+   "value": "abc",
+   "version": 1
+  }
+ },
+ {
+  "name": "parse-tb",
+  "request": {
+   "op": "parse_custom_threshold_gb",
+   "text": "1.5TB",
+   "version": 1
+  }
+ },
+ {
+  "name": "parse-gb-comma",
+  "request": {
+   "op": "parse_custom_threshold_gb",
+   "text": "1,024 GB",
+   "version": 1
+  }
+ },
+ {
+  "name": "parse-bad",
+  "request": {
+   "op": "parse_custom_threshold_gb",
+   "text": "-5g",
+   "version": 1
+  }
+ },
+ {
+  "name": "parse-inf",
+  "request": {
+   "op": "parse_custom_threshold_gb",
+   "text": "inf",
+   "version": 1
+  }
+ },
+ {
+  "name": "action-label",
+  "request": {
+   "op": "traffic_guard_action_label",
+   "action": "block",
+   "version": 1
+  }
+ },
+ {
+  "name": "action-label-unknown",
+  "request": {
+   "op": "traffic_guard_action_label",
+   "action": "zzz",
+   "version": 1
+  }
+ },
+ {
+  "name": "next-action",
+  "request": {
+   "op": "next_traffic_guard_action",
+   "action": "limit",
+   "version": 1
+  }
+ },
+ {
+  "name": "next-action-unknown",
+  "request": {
+   "op": "next_traffic_guard_action",
+   "action": null,
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-ids-list",
+  "request": {
+   "op": "normalize_traffic_guard_instance_ids",
+   "value": [
+    "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+    "bad",
+    "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+    " ocid1.instance.oc1.ap-tokyo-1.bbbb2222 "
+   ],
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-ids-str",
+  "request": {
+   "op": "normalize_traffic_guard_instance_ids",
+   "value": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111,ocid1.instance.oc1.ap-tokyo-1.bbbb2222",
+   "version": 1
+  }
+ },
+ {
+  "name": "in-scope-all",
+  "request": {
+   "op": "traffic_guard_in_scope",
+   "cfg": {
+    "instance_ids": []
+   },
+   "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+   "version": 1
+  }
+ },
+ {
+  "name": "in-scope-miss",
+  "request": {
+   "op": "traffic_guard_in_scope",
+   "cfg": {
+    "instance_ids": [
+     "ocid1.instance.oc1.ap-tokyo-1.bbbb2222"
+    ]
+   },
+   "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+   "version": 1
+  }
+ },
+ {
+  "name": "default-guard",
+  "request": {
+   "op": "default_traffic_guard",
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-guard-full",
+  "request": {
+   "op": "normalize_traffic_guard",
+   "data": {
+    "enabled": true,
+    "threshold_gb": 5120.5,
+    "action": "limit",
+    "notify_enabled": false,
+    "instance_ids": [
+     "ocid1.instance.oc1.ap-tokyo-1.aaaa1111"
+    ],
+    "presets": [
+     {
+      "name": " 自定义 ",
+      "threshold_gb": 350,
+      "action": "block"
+     },
+     {
+      "name": "",
+      "threshold_gb": 1.5,
+      "action": "zzz"
+     },
+     {
+      "threshold_gb": -1
+     }
+    ],
+    "last_triggered": "2026-12-20T00:00:00+00:00",
+    "chat_id": 123
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-guard-bad",
+  "request": {
+   "op": "normalize_traffic_guard",
+   "data": {
+    "enabled": 1,
+    "threshold_gb": "oops",
+    "action": "zzz"
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "profiles",
+  "request": {
+   "op": "traffic_guard_profiles",
+   "data": {
+    "profiles": {
+     "tenant-a": {},
+     "tenant-b": {}
+    }
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "profiles-empty",
+  "request": {
+   "op": "traffic_guard_profiles",
+   "data": {},
+   "version": 1
+  }
+ },
+ {
+  "name": "load-guard-default",
+  "request": {
+   "op": "load_traffic_guard",
+   "data": {
+    "enabled": true,
+    "threshold_gb": 1024,
+    "profiles": {
+     "t1": {
+      "enabled": true
+     }
+    }
+   },
+   "profile": null,
+   "version": 1
+  }
+ },
+ {
+  "name": "load-guard-profile",
+  "request": {
+   "op": "load_traffic_guard",
+   "data": {
+    "enabled": true,
+    "profiles": {
+     "t1": {
+      "enabled": true,
+      "threshold_gb": 350,
+      "action": "block"
+     }
+    }
+   },
+   "profile": "t1",
+   "version": 1
+  }
+ },
+ {
+  "name": "load-guard-missing-profile",
+  "request": {
+   "op": "load_traffic_guard",
+   "data": {},
+   "profile": "nope",
+   "version": 1
+  }
+ },
+ {
+  "name": "merge-save-default",
+  "request": {
+   "op": "merge_save_traffic_guard",
+   "data": {
+    "profiles": {
+     "t1": {
+      "enabled": true
+     }
+    }
+   },
+   "cfg": {
+    "enabled": true,
+    "threshold_gb": 350,
+    "action": "notify"
+   },
+   "profile": null,
+   "version": 1
+  }
+ },
+ {
+  "name": "merge-save-profile-new",
+  "request": {
+   "op": "merge_save_traffic_guard",
+   "data": {},
+   "cfg": {
+    "enabled": true,
+    "threshold_gb": 350
+   },
+   "profile": "t1",
+   "version": 1
+  }
+ },
+ {
+  "name": "merge-save-profile-existing",
+  "request": {
+   "op": "merge_save_traffic_guard",
+   "data": {
+    "enabled": false,
+    "threshold_gb": 200,
+    "profiles": {
+     "t1": {
+      "enabled": false
+     }
+    }
+   },
+   "cfg": {
+    "enabled": true,
+    "threshold_gb": 9216,
+    "action": "block",
+    "instance_ids": [
+     "ocid1.instance.oc1.ap-tokyo-1.aaaa1111"
+    ]
+   },
+   "profile": "t1",
+   "version": 1
+  }
+ },
+ {
+  "name": "should-trigger-yes",
+  "request": {
+   "op": "should_trigger_traffic_guard",
+   "cfg": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "last_triggered": null
+   },
+   "used_gb": 250.5,
+   "now": "2026-12-24T12:00:00+00:00",
+   "version": 1
+  }
+ },
+ {
+  "name": "should-trigger-cooldown",
+  "request": {
+   "op": "should_trigger_traffic_guard",
+   "cfg": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "last_triggered": "2026-12-24T00:00:00+00:00"
+   },
+   "used_gb": 250,
+   "now": "2026-12-24T12:00:00+00:00",
+   "version": 1
+  }
+ },
+ {
+  "name": "should-trigger-below",
+  "request": {
+   "op": "should_trigger_traffic_guard",
+   "cfg": {
+    "enabled": true,
+    "threshold_gb": 200
+   },
+   "used_gb": 199.9,
+   "now": "2026-12-24T12:00:00+00:00",
+   "version": 1
+  }
+ },
+ {
+  "name": "should-trigger-disabled",
+  "request": {
+   "op": "should_trigger_traffic_guard",
+   "cfg": {
+    "enabled": false,
+    "threshold_gb": 200
+   },
+   "used_gb": 999,
+   "now": "2026-12-24T12:00:00+00:00",
+   "version": 1
+  }
+ },
+ {
+  "name": "record-guard-trigger",
+  "request": {
+   "op": "record_traffic_guard_trigger",
+   "cfg": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "profile": "t1"
+   },
+   "now": "2026-12-24T12:00:00+00:00",
+   "version": 1
+  }
+ },
+ {
+  "name": "current-month-transfer",
+  "request": {
+   "op": "current_month_transfer_gb",
+   "items": [
+    {
+     "service": "Data Transfer Out",
+     "time-usage-started": "2026-12-01T00:00:00Z",
+     "computed-quantity": 12.5
+    },
+    {
+     "service": "Compute",
+     "time-usage-started": "2026-12-01",
+     "computed-quantity": 99
+    },
+    {
+     "service": "Data Transfer Out",
+     "time-usage-started": "2026-11-01",
+     "computed-quantity": 7
+    },
+    {
+     "service": "Data Transfer Out",
+     "time-usage-started": "2026-12-15",
+     "computed-quantity": "bad"
+    }
+   ],
+   "now": "2026-12-24T12:00:00+00:00",
+   "version": 1
+  }
+ },
+ {
+  "name": "parse-vnstat",
+  "request": {
+   "op": "parse_vnstat_monthly_gb",
+   "json_text": "{\"interfaces\": [{\"traffic\": {\"month\": [{\"date\": {\"year\": 2026, \"month\": 11}, \"rx\": 1073741824, \"tx\": 2147483648}, {\"date\": {\"year\": 2026, \"month\": 12}, \"rx\": 5368709120, \"tx\": 10737418240}]}}]}",
+   "now": "2026-12-24T12:00:00+00:00",
+   "version": 1
+  }
+ },
+ {
+  "name": "parse-vnstat-fallback-last",
+  "request": {
+   "op": "parse_vnstat_monthly_gb",
+   "json_text": "{\"interfaces\": [{\"traffic\": {\"month\": [{\"date\": {\"year\": 2026, \"month\": 10}, \"rx\": 1073741824, \"tx\": 0}]}}]}",
+   "now": "2026-12-24T12:00:00+00:00",
+   "version": 1
+  }
+ },
+ {
+  "name": "parse-vnstat-bad",
+  "request": {
+   "op": "parse_vnstat_monthly_gb",
+   "json_text": "not json",
+   "now": "2026-12-24T12:00:00+00:00",
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-keepalive",
+  "request": {
+   "op": "normalize_keepalive",
+   "data": {
+    "ocid1.instance.oc1.ap-tokyo-1.aaaa1111": true,
+    "ocid1.instance.oc1.ap-tokyo-1.bbbb2222": 0
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-keepalive-state",
+  "request": {
+   "op": "normalize_keepalive_state",
+   "data": {
+    "chat_id": 9,
+    "failures": {
+     "ocid1.instance.oc1.ap-tokyo-1.aaaa1111": "2",
+     "ocid1.instance.oc1.ap-tokyo-1.bbbb2222": "bad"
+    },
+    "gave_up": [
+     "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+     123
+    ]
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "keepalive-enabled",
+  "request": {
+   "op": "keepalive_enabled_instances",
+   "cfg": {
+    "ocid1.instance.oc1.ap-tokyo-1.bbbb2222": true,
+    "ocid1.instance.oc1.ap-tokyo-1.aaaa1111": true,
+    "x": false
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "keepalive-failure-1",
+  "request": {
+   "op": "keepalive_record_failure",
+   "state": {
+    "chat_id": 9,
+    "failures": {},
+    "gave_up": []
+   },
+   "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+   "version": 1
+  }
+ },
+ {
+  "name": "keepalive-failure-gaveup",
+  "request": {
+   "op": "keepalive_record_failure",
+   "state": {
+    "failures": {
+     "ocid1.instance.oc1.ap-tokyo-1.aaaa1111": 2
+    },
+    "gave_up": []
+   },
+   "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+   "version": 1
+  }
+ },
+ {
+  "name": "keepalive-success",
+  "request": {
+   "op": "keepalive_record_success",
+   "state": {
+    "failures": {
+     "ocid1.instance.oc1.ap-tokyo-1.aaaa1111": 2,
+     "ocid1.instance.oc1.ap-tokyo-1.bbbb2222": 1
+    },
+    "gave_up": [
+     "ocid1.instance.oc1.ap-tokyo-1.aaaa1111"
+    ]
+   },
+   "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+   "version": 1
+  }
+ },
+ {
+  "name": "keepalive-reset",
+  "request": {
+   "op": "keepalive_reset_instance",
+   "state": {
+    "failures": {
+     "ocid1.instance.oc1.ap-tokyo-1.aaaa1111": 3
+    },
+    "gave_up": [
+     "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+     "ocid1.instance.oc1.ap-tokyo-1.bbbb2222"
+    ]
+   },
+   "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-ssl",
+  "request": {
+   "op": "normalize_ssl_watch",
+   "data": {
+    "domains": [
+     "a.example.com",
+     "",
+     123
+    ],
+    "reminded": {
+     "a.example.com": [
+      30,
+      14,
+      30
+     ],
+     "b.example.com": "bad"
+    },
+    "chat_id": 5
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "ssl-due",
+  "request": {
+   "op": "ssl_reminder_due",
+   "days_left": 6,
+   "reminded": [
+    30,
+    14
+   ],
+   "version": 1
+  }
+ },
+ {
+  "name": "ssl-due-renewed",
+  "request": {
+   "op": "ssl_reminder_due",
+   "days_left": 40,
+   "reminded": [
+    30,
+    14,
+    7,
+    1
+   ],
+   "version": 1
+  }
+ },
+ {
+  "name": "ssl-due-expired",
+  "request": {
+   "op": "ssl_reminder_due",
+   "days_left": -2,
+   "reminded": [],
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-domain",
+  "request": {
+   "op": "normalize_domain",
+   "text": " HTTPS://Example.COM:8443/path?q=1 ",
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-domain-null",
+  "request": {
+   "op": "normalize_domain",
+   "text": null,
+   "version": 1
+  }
+ },
+ {
+  "name": "valid-domain",
+  "request": {
+   "op": "is_valid_domain",
+   "domain": "a-b.example.co.jp",
+   "version": 1
+  }
+ },
+ {
+  "name": "invalid-domain-single",
+  "request": {
+   "op": "is_valid_domain",
+   "domain": "localhost",
+   "version": 1
+  }
+ },
+ {
+  "name": "invalid-domain-hyphen",
+  "request": {
+   "op": "is_valid_domain",
+   "domain": "-bad.example.com",
+   "version": 1
+  }
+ },
+ {
+  "name": "rule-kind-label",
+  "request": {
+   "op": "monitor_rule_kind_label",
+   "kind": "traffic_guard",
+   "version": 1
+  }
+ },
+ {
+  "name": "rule-kind-label-unknown",
+  "request": {
+   "op": "monitor_rule_kind_label",
+   "kind": "zzz",
+   "version": 1
+  }
+ },
+ {
+  "name": "next-rule-id",
+  "request": {
+   "op": "next_monitor_rule_id",
+   "rules": [
+    {
+     "id": "r1"
+    },
+    {
+     "id": "r10"
+    },
+    {
+     "id": "x"
+    }
+   ],
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-rule-stop",
+  "request": {
+   "op": "normalize_monitor_rule",
+   "raw": {
+    "kind": "stop_notify",
+    "enabled": true,
+    "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111"
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-rule-autostop-stock",
+  "request": {
+   "op": "normalize_monitor_rule",
+   "raw": {
+    "id": "r9",
+    "kind": "auto_stop",
+    "enabled": true,
+    "threshold_gb": 1024,
+    "acknowledged_capacity_risk": true,
+    "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111"
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-rule-autostop-new-error",
+  "request": {
+   "op": "normalize_monitor_rule",
+   "raw": {
+    "kind": "auto_stop",
+    "threshold_gb": 1024
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-rule-bad-kind",
+  "request": {
+   "op": "normalize_monitor_rule",
+   "raw": {
+    "kind": "zzz"
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-rule-bad-instance",
+  "request": {
+   "op": "normalize_monitor_rule",
+   "raw": {
+    "kind": "stop_notify",
+    "instance_id": "not-ocid"
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "normalize-rules-drop-bad",
+  "request": {
+   "op": "normalize_monitor_rules",
+   "data": {
+    "rules": [
+     {
+      "id": "r1",
+      "kind": "stop_notify",
+      "enabled": true,
+      "name": "停机通知（全部实例）",
+      "instance_id": null,
+      "threshold_gb": null,
+      "acknowledged_capacity_risk": false,
+      "last_triggered": null,
+      "created_at": "2026-12-01T00:00:00+00:00"
+     },
+     {
+      "kind": "zzz"
+     },
+     "junk",
+     {
+      "id": "r3",
+      "kind": "auto_stop",
+      "enabled": false,
+      "name": "流量超 1TB 自动关机（…1111）",
+      "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+      "threshold_gb": 1024,
+      "acknowledged_capacity_risk": true,
+      "last_triggered": "2026-12-23T13:00:00+00:00",
+      "created_at": "2026-12-02T00:00:00+00:00"
+     }
+    ]
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "add-rule",
+  "request": {
+   "op": "add_monitor_rule",
+   "rules": [
+    {
+     "id": "r1",
+     "kind": "stop_notify",
+     "enabled": true,
+     "name": "停机通知（全部实例）",
+     "instance_id": null,
+     "threshold_gb": null,
+     "acknowledged_capacity_risk": false,
+     "last_triggered": null,
+     "created_at": "2026-12-01T00:00:00+00:00"
+    }
+   ],
+   "fields": {
+    "kind": "stop_notify",
+    "enabled": true,
+    "instance_id": "ocid1.instance.oc1.ap-tokyo-1.bbbb2222"
+   },
+   "now": "2026-12-24T12:00:00+00:00",
+   "version": 1
+  }
+ },
+ {
+  "name": "update-rule",
+  "request": {
+   "op": "update_monitor_rule",
+   "rules": [
+    {
+     "id": "r1",
+     "kind": "stop_notify",
+     "enabled": true,
+     "name": "停机通知（全部实例）",
+     "instance_id": null,
+     "threshold_gb": null,
+     "acknowledged_capacity_risk": false,
+     "last_triggered": null,
+     "created_at": "2026-12-01T00:00:00+00:00"
+    },
+    {
+     "id": "r3",
+     "kind": "auto_stop",
+     "enabled": false,
+     "name": "流量超 1TB 自动关机（…1111）",
+     "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+     "threshold_gb": 1024,
+     "acknowledged_capacity_risk": true,
+     "last_triggered": "2026-12-23T13:00:00+00:00",
+     "created_at": "2026-12-02T00:00:00+00:00"
+    }
+   ],
+   "rule_id": "r1",
+   "fields": {
+    "name": "改名",
+    "enabled": false,
+    "id": "r99"
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "update-rule-missing",
+  "request": {
+   "op": "update_monitor_rule",
+   "rules": [
+    {
+     "id": "r1",
+     "kind": "stop_notify",
+     "enabled": true,
+     "name": "停机通知（全部实例）",
+     "instance_id": null,
+     "threshold_gb": null,
+     "acknowledged_capacity_risk": false,
+     "last_triggered": null,
+     "created_at": "2026-12-01T00:00:00+00:00"
+    }
+   ],
+   "rule_id": "r99",
+   "fields": {
+    "name": "x"
+   },
+   "version": 1
+  }
+ },
+ {
+  "name": "delete-rule",
+  "request": {
+   "op": "delete_monitor_rule",
+   "rules": [
+    {
+     "id": "r1",
+     "kind": "stop_notify",
+     "enabled": true,
+     "name": "停机通知（全部实例）",
+     "instance_id": null,
+     "threshold_gb": null,
+     "acknowledged_capacity_risk": false,
+     "last_triggered": null,
+     "created_at": "2026-12-01T00:00:00+00:00"
+    },
+    {
+     "id": "r3",
+     "kind": "auto_stop",
+     "enabled": false,
+     "name": "流量超 1TB 自动关机（…1111）",
+     "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+     "threshold_gb": 1024,
+     "acknowledged_capacity_risk": true,
+     "last_triggered": "2026-12-23T13:00:00+00:00",
+     "created_at": "2026-12-02T00:00:00+00:00"
+    }
+   ],
+   "rule_id": "r3",
+   "version": 1
+  }
+ },
+ {
+  "name": "delete-rule-missing",
+  "request": {
+   "op": "delete_monitor_rule",
+   "rules": [
+    {
+     "id": "r1",
+     "kind": "stop_notify",
+     "enabled": true,
+     "name": "停机通知（全部实例）",
+     "instance_id": null,
+     "threshold_gb": null,
+     "acknowledged_capacity_risk": false,
+     "last_triggered": null,
+     "created_at": "2026-12-01T00:00:00+00:00"
+    }
+   ],
+   "rule_id": "r99",
+   "version": 1
+  }
+ },
+ {
+  "name": "set-enabled-off",
+  "request": {
+   "op": "set_monitor_rule_enabled",
+   "rules": [
+    {
+     "id": "r1",
+     "kind": "stop_notify",
+     "enabled": true,
+     "name": "停机通知（全部实例）",
+     "instance_id": null,
+     "threshold_gb": null,
+     "acknowledged_capacity_risk": false,
+     "last_triggered": null,
+     "created_at": "2026-12-01T00:00:00+00:00"
+    }
+   ],
+   "rule_id": "r1",
+   "enabled": false,
+   "version": 1
+  }
+ },
+ {
+  "name": "set-enabled-autostop-ack",
+  "request": {
+   "op": "set_monitor_rule_enabled",
+   "rules": [
+    {
+     "id": "r3",
+     "kind": "auto_stop",
+     "enabled": false,
+     "name": "流量超 1TB 自动关机（…1111）",
+     "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+     "threshold_gb": 1024,
+     "acknowledged_capacity_risk": false,
+     "last_triggered": "2026-12-23T13:00:00+00:00",
+     "created_at": "2026-12-02T00:00:00+00:00"
+    }
+   ],
+   "rule_id": "r3",
+   "enabled": true,
+   "acknowledged_capacity_risk": true,
+   "version": 1
+  }
+ },
+ {
+  "name": "set-enabled-autostop-noack-error",
+  "request": {
+   "op": "set_monitor_rule_enabled",
+   "rules": [
+    {
+     "id": "r3",
+     "kind": "auto_stop",
+     "enabled": false,
+     "name": "流量超 1TB 自动关机（…1111）",
+     "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+     "threshold_gb": 1024,
+     "acknowledged_capacity_risk": false,
+     "last_triggered": "2026-12-23T13:00:00+00:00",
+     "created_at": "2026-12-02T00:00:00+00:00"
+    }
+   ],
+   "rule_id": "r3",
+   "enabled": true,
+   "acknowledged_capacity_risk": false,
+   "version": 1
+  }
+ },
+ {
+  "name": "record-rule-trigger",
+  "request": {
+   "op": "record_monitor_rule_trigger",
+   "rules": [
+    {
+     "id": "r1",
+     "kind": "stop_notify",
+     "enabled": true,
+     "name": "停机通知（全部实例）",
+     "instance_id": null,
+     "threshold_gb": null,
+     "acknowledged_capacity_risk": false,
+     "last_triggered": null,
+     "created_at": "2026-12-01T00:00:00+00:00"
+    },
+    {
+     "id": "r3",
+     "kind": "auto_stop",
+     "enabled": false,
+     "name": "流量超 1TB 自动关机（…1111）",
+     "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+     "threshold_gb": 1024,
+     "acknowledged_capacity_risk": true,
+     "last_triggered": "2026-12-23T13:00:00+00:00",
+     "created_at": "2026-12-02T00:00:00+00:00"
+    }
+   ],
+   "rule_id": "r1",
+   "now": "2026-12-24T12:00:00+00:00",
+   "version": 1
+  }
+ },
+ {
+  "name": "rule-cooldown-yes",
+  "request": {
+   "op": "monitor_rule_in_cooldown",
+   "rule": {
+    "id": "r3",
+    "kind": "auto_stop",
+    "enabled": false,
+    "name": "流量超 1TB 自动关机（…1111）",
+    "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+    "threshold_gb": 1024,
+    "acknowledged_capacity_risk": true,
+    "last_triggered": "2026-12-23T13:00:00+00:00",
+    "created_at": "2026-12-02T00:00:00+00:00"
+   },
+   "now": "2026-12-24T12:00:00+00:00",
+   "version": 1
+  }
+ },
+ {
+  "name": "rule-cooldown-no",
+  "request": {
+   "op": "monitor_rule_in_cooldown",
+   "rule": {
+    "id": "r3",
+    "kind": "auto_stop",
+    "enabled": false,
+    "name": "流量超 1TB 自动关机（…1111）",
+    "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+    "threshold_gb": 1024,
+    "acknowledged_capacity_risk": true,
+    "last_triggered": "2026-12-20T00:00:00+00:00",
+    "created_at": "2026-12-02T00:00:00+00:00"
+   },
+   "now": "2026-12-24T12:00:00+00:00",
+   "version": 1
+  }
+ },
+ {
+  "name": "evaluate-stop-transition",
+  "request": {
+   "op": "evaluate_monitor_rules",
+   "rules": [
+    {
+     "id": "r1",
+     "kind": "stop_notify",
+     "enabled": true,
+     "name": "停机通知（全部实例）",
+     "instance_id": null,
+     "threshold_gb": null,
+     "acknowledged_capacity_risk": false,
+     "last_triggered": null,
+     "created_at": "2026-12-01T00:00:00+00:00"
+    }
+   ],
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+     "display-name": "tokyo-1",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "ocid1.instance.oc1.ap-tokyo-1.bbbb2222",
+     "display-name": "",
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   "prev_states": {
+    "ocid1.instance.oc1.ap-tokyo-1.aaaa1111": "RUNNING",
+    "ocid1.instance.oc1.ap-tokyo-1.bbbb2222": "STOPPED"
+   },
+   "used_gb": 999,
+   "version": 1
+  }
+ },
+ {
+  "name": "evaluate-first-round-baseline",
+  "request": {
+   "op": "evaluate_monitor_rules",
+   "rules": [
+    {
+     "id": "r1",
+     "kind": "stop_notify",
+     "enabled": true,
+     "name": "停机通知（全部实例）",
+     "instance_id": null,
+     "threshold_gb": null,
+     "acknowledged_capacity_risk": false,
+     "last_triggered": null,
+     "created_at": "2026-12-01T00:00:00+00:00"
+    }
+   ],
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+     "display-name": "tokyo-1",
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   "prev_states": {},
+   "used_gb": null,
+   "version": 1
+  }
+ },
+ {
+  "name": "evaluate-autostop-retired",
+  "request": {
+   "op": "evaluate_monitor_rules",
+   "rules": [
+    {
+     "id": "r3",
+     "kind": "auto_stop",
+     "enabled": true,
+     "name": "流量超 1TB 自动关机（…1111）",
+     "instance_id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+     "threshold_gb": 1024,
+     "acknowledged_capacity_risk": true,
+     "last_triggered": "2026-12-23T13:00:00+00:00",
+     "created_at": "2026-12-02T00:00:00+00:00"
+    }
+   ],
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+     "display-name": "tokyo-1",
+     "lifecycle-state": "RUNNING"
+    }
+   ],
+   "prev_states": {
+    "ocid1.instance.oc1.ap-tokyo-1.aaaa1111": "RUNNING"
+   },
+   "used_gb": 99999,
+   "version": 1
+  }
+ },
+ {
+  "name": "evaluate-scoped",
+  "request": {
+   "op": "evaluate_monitor_rules",
+   "rules": [
+    {
+     "id": "r1",
+     "kind": "stop_notify",
+     "enabled": true,
+     "name": "停机通知（全部实例）",
+     "instance_id": "ocid1.instance.oc1.ap-tokyo-1.bbbb2222",
+     "threshold_gb": null,
+     "acknowledged_capacity_risk": false,
+     "last_triggered": null,
+     "created_at": "2026-12-01T00:00:00+00:00"
+    }
+   ],
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1.ap-tokyo-1.aaaa1111",
+     "display-name": "a",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "ocid1.instance.oc1.ap-tokyo-1.bbbb2222",
+     "display-name": "b",
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   "prev_states": {
+    "ocid1.instance.oc1.ap-tokyo-1.aaaa1111": "RUNNING",
+    "ocid1.instance.oc1.ap-tokyo-1.bbbb2222": "RUNNING"
+   },
+   "used_gb": null,
+   "version": 1
+  }
+ }
+]

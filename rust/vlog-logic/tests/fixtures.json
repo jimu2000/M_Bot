@@ -1,0 +1,595 @@
+[
+  {
+    "name": "vc-equal",
+    "request": {
+      "op": "version_compare",
+      "a": "3.9",
+      "b": "3.9.0",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": 0,
+      "a_normalized": "3.9",
+      "b_normalized": "3.9.0"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vc-v-prefix",
+    "request": {
+      "op": "version_compare",
+      "a": "v0.8.4",
+      "b": "0.8.3",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": 1,
+      "a_normalized": "0.8.4",
+      "b_normalized": "0.8.3"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vc-leading-zeros",
+    "request": {
+      "op": "version_compare",
+      "a": "03.09",
+      "b": "3.10",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": -1,
+      "a_normalized": "3.9",
+      "b_normalized": "3.10"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vc-major",
+    "request": {
+      "op": "version_compare",
+      "a": "2.0",
+      "b": "10.0",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": -1,
+      "a_normalized": "2.0",
+      "b_normalized": "10.0"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vc-single",
+    "request": {
+      "op": "version_compare",
+      "a": "1",
+      "b": "1.0.1",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": -1,
+      "a_normalized": "1",
+      "b_normalized": "1.0.1"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vc-prerelease-lt-release",
+    "request": {
+      "op": "version_compare",
+      "a": "1.0.0-rc.1",
+      "b": "1.0.0",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": -1,
+      "a_normalized": "1.0.0-rc.1",
+      "b_normalized": "1.0.0"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vc-prerelease-num",
+    "request": {
+      "op": "version_compare",
+      "a": "1.0.0-alpha.2",
+      "b": "1.0.0-alpha.10",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": -1,
+      "a_normalized": "1.0.0-alpha.2",
+      "b_normalized": "1.0.0-alpha.10"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vc-prerelease-alpha",
+    "request": {
+      "op": "version_compare",
+      "a": "1.0.0-alpha",
+      "b": "1.0.0-beta",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": -1,
+      "a_normalized": "1.0.0-alpha",
+      "b_normalized": "1.0.0-beta"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vc-prerelease-num-lt-alpha",
+    "request": {
+      "op": "version_compare",
+      "a": "1.0.0-1",
+      "b": "1.0.0-alpha",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": -1,
+      "a_normalized": "1.0.0-1",
+      "b_normalized": "1.0.0-alpha"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vc-prerelease-longer",
+    "request": {
+      "op": "version_compare",
+      "a": "1.0.0-alpha.1",
+      "b": "1.0.0-alpha",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": 1,
+      "a_normalized": "1.0.0-alpha.1",
+      "b_normalized": "1.0.0-alpha"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vc-build-ignored",
+    "request": {
+      "op": "version_compare",
+      "a": "1.2.3+build5",
+      "b": "1.2.3",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": 0,
+      "a_normalized": "1.2.3",
+      "b_normalized": "1.2.3"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vc-invalid-a",
+    "request": {
+      "op": "version_compare",
+      "a": "3.x",
+      "b": "3.9",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "invalid version: 3.x"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vc-invalid-empty",
+    "request": {
+      "op": "version_compare",
+      "a": "",
+      "b": "1.0",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "invalid version: "
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vc-invalid-pre",
+    "request": {
+      "op": "version_compare",
+      "a": "1.0-",
+      "b": "1.0",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "invalid version: 1.0-"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vcheck-update",
+    "request": {
+      "op": "version_check",
+      "current": "0.8.3",
+      "latest": "0.8.4",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": -1,
+      "update_available": true,
+      "current_normalized": "0.8.3",
+      "latest_normalized": "0.8.4"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vcheck-current",
+    "request": {
+      "op": "version_check",
+      "current": "v3.9",
+      "latest": "3.9",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": 0,
+      "update_available": false,
+      "current_normalized": "3.9",
+      "latest_normalized": "3.9"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vcheck-ahead",
+    "request": {
+      "op": "version_check",
+      "current": "3.10",
+      "latest": "3.9",
+      "version": 1
+    },
+    "expected": {
+      "valid": true,
+      "cmp": 1,
+      "update_available": false,
+      "current_normalized": "3.10",
+      "latest_normalized": "3.9"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "vcheck-invalid",
+    "request": {
+      "op": "version_check",
+      "current": "3.9",
+      "latest": "latest",
+      "version": 1
+    },
+    "expected": {
+      "valid": false,
+      "error": "invalid version: latest"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "log-empty",
+    "request": {
+      "op": "log_aggregate",
+      "lines": [],
+      "version": 1
+    },
+    "expected": {
+      "total": 0,
+      "blank": 0,
+      "by_level": {
+        "DEBUG": 0,
+        "INFO": 0,
+        "WARN": 0,
+        "ERROR": 0,
+        "CRITICAL": 0,
+        "UNKNOWN": 0
+      },
+      "errors": 0,
+      "first_ts": null,
+      "last_ts": null,
+      "by_date": {},
+      "top_messages": []
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "log-blank",
+    "request": {
+      "op": "log_aggregate",
+      "lines": [
+        "",
+        "  ",
+        "\t"
+      ],
+      "version": 1
+    },
+    "expected": {
+      "total": 3,
+      "blank": 3,
+      "by_level": {
+        "DEBUG": 0,
+        "INFO": 0,
+        "WARN": 0,
+        "ERROR": 0,
+        "CRITICAL": 0,
+        "UNKNOWN": 0
+      },
+      "errors": 0,
+      "first_ts": null,
+      "last_ts": null,
+      "by_date": {},
+      "top_messages": []
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "log-levels",
+    "request": {
+      "op": "log_aggregate",
+      "lines": [
+        "2026-12-24 10:00:00 INFO started",
+        "2026-12-24 10:00:01 WARNING disk low",
+        "2026-12-24 10:00:02 ERROR boom",
+        "2026-12-24 10:00:03 FATAL dead",
+        "plain line no level"
+      ],
+      "version": 1
+    },
+    "expected": {
+      "total": 5,
+      "blank": 0,
+      "by_level": {
+        "DEBUG": 0,
+        "INFO": 1,
+        "WARN": 1,
+        "ERROR": 1,
+        "CRITICAL": 1,
+        "UNKNOWN": 1
+      },
+      "errors": 2,
+      "first_ts": "2026-12-24 10:00:00",
+      "last_ts": "2026-12-24 10:00:03",
+      "by_date": {
+        "2026-12-24": 4
+      },
+      "top_messages": [
+        {
+          "message": "boom",
+          "count": 1
+        },
+        {
+          "message": "dead",
+          "count": 1
+        },
+        {
+          "message": "disk low",
+          "count": 1
+        },
+        {
+          "message": "plain line no level",
+          "count": 1
+        },
+        {
+          "message": "started",
+          "count": 1
+        }
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "log-repeat-top",
+    "request": {
+      "op": "log_aggregate",
+      "lines": [
+        "INFO heartbeat ok",
+        "INFO heartbeat ok",
+        "ERROR heartbeat ok",
+        "DEBUG trace x"
+      ],
+      "version": 1
+    },
+    "expected": {
+      "total": 4,
+      "blank": 0,
+      "by_level": {
+        "DEBUG": 1,
+        "INFO": 2,
+        "WARN": 0,
+        "ERROR": 1,
+        "CRITICAL": 0,
+        "UNKNOWN": 0
+      },
+      "errors": 1,
+      "first_ts": null,
+      "last_ts": null,
+      "by_date": {},
+      "top_messages": [
+        {
+          "message": "heartbeat ok",
+          "count": 3
+        },
+        {
+          "message": "trace x",
+          "count": 1
+        }
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "log-bracket-ts",
+    "request": {
+      "op": "log_aggregate",
+      "lines": [
+        "[2026-12-23T23:59:59] INFO before",
+        "[2026-12-24T00:00:01] INFO after"
+      ],
+      "version": 1
+    },
+    "expected": {
+      "total": 2,
+      "blank": 0,
+      "by_level": {
+        "DEBUG": 0,
+        "INFO": 2,
+        "WARN": 0,
+        "ERROR": 0,
+        "CRITICAL": 0,
+        "UNKNOWN": 0
+      },
+      "errors": 0,
+      "first_ts": "2026-12-23 23:59:59",
+      "last_ts": "2026-12-24 00:00:01",
+      "by_date": {
+        "2026-12-23": 1,
+        "2026-12-24": 1
+      },
+      "top_messages": [
+        {
+          "message": "after",
+          "count": 1
+        },
+        {
+          "message": "before",
+          "count": 1
+        }
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "log-out-of-order-ts",
+    "request": {
+      "op": "log_aggregate",
+      "lines": [
+        "2026-12-24 12:00:00 INFO later first",
+        "2026-12-24 09:00:00 INFO earlier second"
+      ],
+      "version": 1
+    },
+    "expected": {
+      "total": 2,
+      "blank": 0,
+      "by_level": {
+        "DEBUG": 0,
+        "INFO": 2,
+        "WARN": 0,
+        "ERROR": 0,
+        "CRITICAL": 0,
+        "UNKNOWN": 0
+      },
+      "errors": 0,
+      "first_ts": "2026-12-24 09:00:00",
+      "last_ts": "2026-12-24 12:00:00",
+      "by_date": {
+        "2026-12-24": 2
+      },
+      "top_messages": [
+        {
+          "message": "earlier second",
+          "count": 1
+        },
+        {
+          "message": "later first",
+          "count": 1
+        }
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "log-alias-err",
+    "request": {
+      "op": "log_aggregate",
+      "lines": [
+        "ERR failed once",
+        "err failed once",
+        "CRITICAL failed once"
+      ],
+      "version": 1
+    },
+    "expected": {
+      "total": 3,
+      "blank": 0,
+      "by_level": {
+        "DEBUG": 0,
+        "INFO": 0,
+        "WARN": 0,
+        "ERROR": 2,
+        "CRITICAL": 1,
+        "UNKNOWN": 0
+      },
+      "errors": 3,
+      "first_ts": null,
+      "last_ts": null,
+      "by_date": {},
+      "top_messages": [
+        {
+          "message": "failed once",
+          "count": 3
+        }
+      ]
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "log-word-boundary",
+    "request": {
+      "op": "log_aggregate",
+      "lines": [
+        "myERRORthing happened",
+        "ERRORS everywhere",
+        "real ERROR here"
+      ],
+      "version": 1
+    },
+    "expected": {
+      "total": 3,
+      "blank": 0,
+      "by_level": {
+        "DEBUG": 0,
+        "INFO": 0,
+        "WARN": 0,
+        "ERROR": 1,
+        "CRITICAL": 0,
+        "UNKNOWN": 2
+      },
+      "errors": 1,
+      "first_ts": null,
+      "last_ts": null,
+      "by_date": {},
+      "top_messages": [
+        {
+          "message": "ERRORS everywhere",
+          "count": 1
+        },
+        {
+          "message": "myERRORthing happened",
+          "count": 1
+        },
+        {
+          "message": "real here",
+          "count": 1
+        }
+      ]
+    },
+    "rust_ok": true
+  }
+]

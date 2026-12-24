@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.11] - 2026-12-25
+
+- **Rust 影子模块补齐五包**：`rust/` 新增 vlog-logic（版本/日志，差分 26/26）、cpu-logic（CPU 策略，39/39）、quota-logic（额度判定 8 ops，41/41）、billing-logic（账单解析 20 ops，56/56）、monitoring-logic（监控判定 37 ops，76/76）；全部 std-only 零第三方依赖，本机 cargo build/clippy 与差分独立复验全过，未接执行、未部署，Python 仍是线上路径。流量熔断、额度/成本熔断进行中。
+
 ## [3.10] - 2026-12-25
 
 - **Rust 迁移源码入仓（影子运行）**：仓库新增 `rust/` 目录，与 Python 源代码同仓保留纯逻辑模块的 Rust 源码——fw-logic（防火墙 diff/SSH 端口候选/配置校验，差分 39/39）、hostinfo（主机信息解析，差分 58/58）、mbot-pure（DD 脚本生成/版本比较/日志解析，cargo test 6/6）；全部 std-only 零第三方依赖，未接执行、未部署，Python 仍是线上路径。版本/日志、CPU、额度、账单、监控等已验收模块待补入（见 rust/README.md 清单）。

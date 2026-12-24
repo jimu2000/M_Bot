@@ -1,0 +1,1118 @@
+[
+ {
+  "name": "clean_region_trim",
+  "request": {
+   "version": 1,
+   "op": "clean_region",
+   "value": " ap-singapore-1 "
+  }
+ },
+ {
+  "name": "clean_region_blank",
+  "request": {
+   "version": 1,
+   "op": "clean_region",
+   "value": "  "
+  }
+ },
+ {
+  "name": "clean_region_null",
+  "request": {
+   "version": 1,
+   "op": "clean_region",
+   "value": null
+  }
+ },
+ {
+  "name": "cross_e2",
+  "request": {
+   "version": 1,
+   "op": "cross_region_reason",
+   "shape": "VM.Standard.E2.1.Micro",
+   "region": "eu-frankfurt-1",
+   "home_region": "ap-singapore-1"
+  }
+ },
+ {
+  "name": "cross_a1_disk",
+  "request": {
+   "version": 1,
+   "op": "cross_region_reason",
+   "shape": "VM.Standard.A1.Flex",
+   "region": "eu-frankfurt-1",
+   "home_region": "ap-singapore-1",
+   "over_quota": false
+  }
+ },
+ {
+  "name": "cross_a1_over",
+  "request": {
+   "version": 1,
+   "op": "cross_region_reason",
+   "shape": "VM.Standard.A1.Flex",
+   "region": "eu-frankfurt-1",
+   "home_region": "ap-singapore-1",
+   "over_quota": true
+  }
+ },
+ {
+  "name": "unknown_home",
+  "request": {
+   "version": 1,
+   "op": "unknown_home_reason",
+   "shape": "VM.Standard.A1.Flex",
+   "region": "eu-frankfurt-1"
+  }
+ },
+ {
+  "name": "protected_name",
+  "request": {
+   "version": 1,
+   "op": "is_protected_instance",
+   "instance": {
+    "id": "x",
+    "display-name": "instance-20261111-1825"
+   }
+  }
+ },
+ {
+  "name": "protected_no",
+  "request": {
+   "version": 1,
+   "op": "is_protected_instance",
+   "instance": {
+    "id": "x",
+    "display-name": "web"
+   }
+  }
+ },
+ {
+  "name": "protected_non_dict",
+  "request": {
+   "version": 1,
+   "op": "is_protected_instance",
+   "instance": "x"
+  }
+ },
+ {
+  "name": "month_bounds_now",
+  "request": {
+   "version": 1,
+   "op": "month_bounds",
+   "now": "2026-11-24T15:30:00Z"
+  }
+ },
+ {
+  "name": "month_bounds_dec",
+  "request": {
+   "version": 1,
+   "op": "month_bounds",
+   "now": "2026-12-31T23:59:59Z"
+  }
+ },
+ {
+  "name": "month_bounds_param",
+  "request": {
+   "version": 1,
+   "op": "month_bounds",
+   "month": "2026-02"
+  }
+ },
+ {
+  "name": "month_bounds_bad",
+  "request": {
+   "version": 1,
+   "op": "month_bounds",
+   "month": "2026-13"
+  },
+  "expect_error": "month 格式不对：2026-13，应为 YYYY-MM"
+ },
+ {
+  "name": "month_bounds_bad2",
+  "request": {
+   "version": 1,
+   "op": "month_bounds",
+   "month": "2026/11"
+  },
+  "expect_error": "month 格式不对"
+ },
+ {
+  "name": "mtd_sum",
+  "request": {
+   "version": 1,
+   "op": "parse_mtd_cost",
+   "items": [
+    {
+     "computed-amount": 13.46,
+     "currency": "SGD"
+    },
+    {
+     "computed-amount": 0.5,
+     "currency": "SGD"
+    }
+   ]
+  }
+ },
+ {
+  "name": "mtd_empty",
+  "request": {
+   "version": 1,
+   "op": "parse_mtd_cost",
+   "items": []
+  }
+ },
+ {
+  "name": "mtd_blank_currency",
+  "request": {
+   "version": 1,
+   "op": "parse_mtd_cost",
+   "items": [
+    {
+     "computed-amount": 0.0,
+     "currency": " "
+    }
+   ]
+  }
+ },
+ {
+  "name": "mtd_null_and_str",
+  "request": {
+   "version": 1,
+   "op": "parse_mtd_cost",
+   "items": [
+    {
+     "computed-amount": null,
+     "currency": ""
+    },
+    {
+     "computed-amount": "",
+     "currency": "USD"
+    },
+    {
+     "computed-amount": "2.25",
+     "currency": " EUR "
+    }
+   ]
+  }
+ },
+ {
+  "name": "mtd_bool_error",
+  "request": {
+   "version": 1,
+   "op": "parse_mtd_cost",
+   "items": [
+    {
+     "computed-amount": true
+    }
+   ]
+  },
+  "expect_error": "computed-amount 异常：True"
+ },
+ {
+  "name": "mtd_garbage_error",
+  "request": {
+   "version": 1,
+   "op": "parse_mtd_cost",
+   "items": [
+    {
+     "computed-amount": "abc"
+    }
+   ]
+  },
+  "expect_error": "computed-amount 异常：'abc'"
+ },
+ {
+  "name": "mtd_inf_error",
+  "request": {
+   "version": 1,
+   "op": "parse_mtd_cost",
+   "items": [
+    {
+     "computed-amount": "inf"
+    }
+   ]
+  },
+  "expect_error": "computed-amount 异常：'inf'"
+ },
+ {
+  "name": "daily_fill_current",
+  "request": {
+   "version": 1,
+   "op": "parse_daily_costs",
+   "now": "2026-11-03T10:00:00Z",
+   "items": [
+    {
+     "time-usage-started": "2026-11-01T00:00:00Z",
+     "computed-amount": 0.1
+    },
+    {
+     "time-usage-started": "2026-11-01T00:00:00Z",
+     "computed-amount": 0.2
+    },
+    {
+     "time-usage-started": "2026-11-03T00:00:00Z",
+     "computed-amount": "bad"
+    },
+    {
+     "computed-amount": 9.9
+    }
+   ]
+  }
+ },
+ {
+  "name": "daily_historical_month",
+  "request": {
+   "version": 1,
+   "op": "parse_daily_costs",
+   "now": "2026-12-06T00:00:00Z",
+   "month": "2026-02",
+   "items": [
+    {
+     "time-usage-started": "2026-02-28T00:00:00Z",
+     "computed-amount": 1.23456
+    }
+   ]
+  }
+ },
+ {
+  "name": "usage_window",
+  "request": {
+   "version": 1,
+   "op": "usage_time_window",
+   "months": 3,
+   "now": "2026-12-24T15:00:00Z"
+  }
+ },
+ {
+  "name": "usage_window_1m",
+  "request": {
+   "version": 1,
+   "op": "usage_time_window",
+   "months": 1,
+   "now": "2026-03-31T00:00:00Z"
+  }
+ },
+ {
+  "name": "usage_currency_first",
+  "request": {
+   "version": 1,
+   "op": "usage_currency",
+   "items": [
+    {
+     "currency": " "
+    },
+    {
+     "currency": " USD "
+    },
+    {
+     "currency": "EUR"
+    }
+   ],
+   "fallback": "SGD"
+  }
+ },
+ {
+  "name": "usage_currency_fallback",
+  "request": {
+   "version": 1,
+   "op": "usage_currency",
+   "items": [],
+   "fallback": "SGD"
+  }
+ },
+ {
+  "name": "usage_total",
+  "request": {
+   "version": 1,
+   "op": "usage_total",
+   "items": [
+    {
+     "computed-amount": 1.5,
+     "currency": "SGD"
+    },
+    {
+     "computed-amount": true
+    },
+    {
+     "computed-amount": "2"
+    }
+   ]
+  }
+ },
+ {
+  "name": "usage_total_empty",
+  "request": {
+   "version": 1,
+   "op": "usage_total",
+   "items": []
+  }
+ },
+ {
+  "name": "six_months",
+  "request": {
+   "version": 1,
+   "op": "six_months_start",
+   "now": "2026-12-24T00:00:00Z"
+  }
+ },
+ {
+  "name": "six_months_wrap",
+  "request": {
+   "version": 1,
+   "op": "six_months_start",
+   "now": "2026-03-15T00:00:00Z"
+  }
+ },
+ {
+  "name": "to_float_str",
+  "request": {
+   "version": 1,
+   "op": "to_float",
+   "value": " 3.5 "
+  }
+ },
+ {
+  "name": "to_float_bool",
+  "request": {
+   "version": 1,
+   "op": "to_float",
+   "value": true
+  }
+ },
+ {
+  "name": "to_float_nan_str",
+  "request": {
+   "version": 1,
+   "op": "to_float",
+   "value": "nan"
+  }
+ },
+ {
+  "name": "to_float_null",
+  "request": {
+   "version": 1,
+   "op": "to_float",
+   "value": null
+  }
+ },
+ {
+  "name": "invoices_real_shape",
+  "request": {
+   "version": 1,
+   "op": "normalize_invoices",
+   "items": [
+    {
+     "invoice-number": "INV-2",
+     "time-invoice": "2026-11-01T00:00:00Z",
+     "invoice-amount": 10.5,
+     "invoice-amount-due": 10.5,
+     "invoice-status": "OPEN",
+     "is-paid": false,
+     "currency": {
+      "currency-code": "SGD"
+     }
+    },
+    {
+     "invoice-number": "INV-3",
+     "time-invoice": "2026-12-01T00:00:00Z",
+     "invoice-amount": 3,
+     "invoice-amount-due": 0,
+     "invoice-status": "CLOSED",
+     "is-paid": false,
+     "currency": {
+      "currencyCode": "USD"
+     }
+    },
+    {
+     "invoice-number": "INV-1",
+     "time-invoice": "2026-10-01T00:00:00Z",
+     "invoice-amount": 7.123456,
+     "invoice-amount-due": 0,
+     "invoice-status": "PAID",
+     "is-paid": true,
+     "currency": "EUR"
+    },
+    "junk"
+   ]
+  }
+ },
+ {
+  "name": "invoices_legacy_fields",
+  "request": {
+   "version": 1,
+   "op": "normalize_invoices",
+   "items": [
+    {
+     "invoiceNumber": "A",
+     "timeInvoice": "2026-12-02",
+     "totalAmount": "4.5",
+     "balanceAmount": 4.5,
+     "status": "PAST_DUE",
+     "isPaid": false
+    },
+    {
+     "invoiceNumber": "B",
+     "timeInvoice": "2026-12-02",
+     "total-amount": 1,
+     "balance": 0,
+     "status": "PAYMENT_SUBMITTED",
+     "is-paid": null,
+     "currency": {}
+    }
+   ]
+  }
+ },
+ {
+  "name": "unpaid_open_paid_true",
+  "request": {
+   "version": 1,
+   "op": "is_invoice_unpaid",
+   "invoice": {
+    "is_paid": true,
+    "status": "OPEN",
+    "balance": 5
+   }
+  }
+ },
+ {
+  "name": "unpaid_closed_zero",
+  "request": {
+   "version": 1,
+   "op": "is_invoice_unpaid",
+   "invoice": {
+    "is_paid": false,
+    "status": "CLOSED",
+    "balance": 0
+   }
+  }
+ },
+ {
+  "name": "unpaid_submitted_balance",
+  "request": {
+   "version": 1,
+   "op": "is_invoice_unpaid",
+   "invoice": {
+    "is_paid": null,
+    "status": "PAYMENT_SUBMITTED",
+    "balance": 2.5
+   }
+  }
+ },
+ {
+  "name": "unpaid_lowercase",
+  "request": {
+   "version": 1,
+   "op": "is_invoice_unpaid",
+   "invoice": {
+    "is_paid": false,
+    "status": "past_due",
+    "balance": 0
+   }
+  }
+ },
+ {
+  "name": "regions_ready",
+  "request": {
+   "version": 1,
+   "op": "list_subscribed_regions",
+   "data": [
+    {
+     "region-name": "ap-singapore-1",
+     "status": "READY"
+    },
+    {
+     "region-name": "eu-frankfurt-1",
+     "status": "CREATING"
+    },
+    {
+     "region-name": "",
+     "status": "READY"
+    },
+    {
+     "status": "READY"
+    }
+   ]
+  }
+ },
+ {
+  "name": "classify_home_free",
+  "request": {
+   "version": 1,
+   "op": "classify_instances",
+   "home_region": "ap-singapore-1",
+   "stop_paid": true,
+   "regions": [
+    {
+     "region": "ap-singapore-1",
+     "instances": [
+      {
+       "display-name": "a1",
+       "id": "i1",
+       "shape": "VM.Standard.A1.Flex",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": 2,
+        "memory-in-gbs": 12
+       },
+       "time-created": "2026-01-01"
+      },
+      {
+       "display-name": "e2",
+       "id": "i2",
+       "shape": "VM.Standard.E2.1.Micro",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": null,
+        "memory-in-gbs": null
+       },
+       "time-created": null
+      },
+      {
+       "display-name": "off",
+       "id": "i3",
+       "shape": "VM.Standard2.1",
+       "lifecycle-state": "STOPPED",
+       "shape-config": {
+        "ocpus": null,
+        "memory-in-gbs": null
+       },
+       "time-created": null
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "classify_cross_and_paid",
+  "request": {
+   "version": 1,
+   "op": "classify_instances",
+   "home_region": "ap-singapore-1",
+   "stop_paid": true,
+   "regions": [
+    {
+     "region": "ap-singapore-1",
+     "instances": [
+      {
+       "display-name": "home-a1",
+       "id": "i1",
+       "shape": "VM.Standard.A1.Flex",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": 4,
+        "memory-in-gbs": 24
+       },
+       "time-created": "2026-01-01"
+      }
+     ]
+    },
+    {
+     "region": "eu-frankfurt-1",
+     "instances": [
+      {
+       "display-name": "cross-a1",
+       "id": "i2",
+       "shape": "VM.Standard.A1.Flex",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": 1,
+        "memory-in-gbs": 6
+       },
+       "time-created": "2026-02-01"
+      },
+      {
+       "display-name": "cross-e2",
+       "id": "i3",
+       "shape": "VM.Standard.E2.1.Micro",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": null,
+        "memory-in-gbs": null
+       },
+       "time-created": null
+      },
+      {
+       "display-name": "paid",
+       "id": "i4",
+       "shape": "VM.Standard2.1",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": null,
+        "memory-in-gbs": null
+       },
+       "time-created": null
+      },
+      {
+       "display-name": "instance-20261111-1825",
+       "id": "i5",
+       "shape": "VM.Standard2.1",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": null,
+        "memory-in-gbs": null
+       },
+       "time-created": null
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "classify_unknown_home",
+  "request": {
+   "version": 1,
+   "op": "classify_instances",
+   "home_region": null,
+   "stop_paid": true,
+   "regions": [
+    {
+     "region": "eu-frankfurt-1",
+     "instances": [
+      {
+       "display-name": "a1",
+       "id": "i1",
+       "shape": "VM.Standard.A1.Flex",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": 1,
+        "memory-in-gbs": 6
+       },
+       "time-created": "2026-01-01"
+      },
+      {
+       "display-name": "paid",
+       "id": "i2",
+       "shape": "VM.Standard2.1",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": null,
+        "memory-in-gbs": null
+       },
+       "time-created": null
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "classify_e2_over_and_region_error",
+  "request": {
+   "version": 1,
+   "op": "classify_instances",
+   "home_region": "ap-singapore-1",
+   "stop_paid": false,
+   "regions": [
+    {
+     "region": "ap-singapore-1",
+     "instances": [
+      {
+       "display-name": "e1",
+       "id": "i1",
+       "shape": "VM.Standard.E2.1.Micro",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": null,
+        "memory-in-gbs": null
+       },
+       "time-created": null
+      },
+      {
+       "display-name": "e2",
+       "id": "i2",
+       "shape": "VM.Standard.E2.1.Micro",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": null,
+        "memory-in-gbs": null
+       },
+       "time-created": null
+      },
+      {
+       "display-name": "e3",
+       "id": "i3",
+       "shape": "VM.Standard.E2.1.Micro",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": null,
+        "memory-in-gbs": null
+       },
+       "time-created": null
+      }
+     ]
+    },
+    {
+     "region": "us-ashburn-1",
+     "error": "boom"
+    }
+   ]
+  }
+ },
+ {
+  "name": "classify_a1_allocation_order",
+  "request": {
+   "version": 1,
+   "op": "classify_instances",
+   "home_region": "ap-singapore-1",
+   "stop_paid": true,
+   "regions": [
+    {
+     "region": "eu-frankfurt-1",
+     "instances": [
+      {
+       "display-name": "late",
+       "id": "i2",
+       "shape": "VM.Standard.A1.Flex",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": 2,
+        "memory-in-gbs": 12
+       },
+       "time-created": "2026-03-01"
+      }
+     ]
+    },
+    {
+     "region": "ap-singapore-1",
+     "instances": [
+      {
+       "display-name": "early",
+       "id": "i1",
+       "shape": "VM.Standard.A1.Flex",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": 2,
+        "memory-in-gbs": 12
+       },
+       "time-created": "2026-01-01"
+      },
+      {
+       "display-name": "mid",
+       "id": "i3",
+       "shape": "VM.Standard.A1.Flex",
+       "lifecycle-state": "RUNNING",
+       "shape-config": {
+        "ocpus": 2,
+        "memory-in-gbs": 12
+       },
+       "time-created": "2026-02-01"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "alerts_full",
+  "request": {
+   "version": 1,
+   "op": "collect_billing_alert_records",
+   "results": [
+    {
+     "profile": "p1",
+     "label": "P1",
+     "mtd_cost": 2.5,
+     "currency": "SGD",
+     "budget": 1.0,
+     "stop_paid": true,
+     "stopped": [
+      {
+       "id": "i1",
+       "name": "paid1",
+       "shape": "VM.Standard2.1",
+       "region": "eu-frankfurt-1",
+       "reason": "非免费规格 VM.Standard2.1"
+      }
+     ],
+     "stop_errors": [
+      {
+       "instance": "paid2",
+       "error": "denied"
+      }
+     ],
+     "paid_running": [
+      {
+       "id": "i1",
+       "name": "paid1",
+       "shape": "VM.Standard2.1",
+       "region": "eu-frankfurt-1"
+      },
+      {
+       "id": "i3",
+       "name": "kept",
+       "shape": "VM.Standard.A1.Flex",
+       "region": "eu-frankfurt-1",
+       "reason": "跨区只收硬盘费"
+      }
+     ],
+     "uncertain": [
+      {
+       "id": "i4",
+       "name": "mystery",
+       "shape": "VM.Standard.E2.1.Micro",
+       "region": "us-ashburn-1",
+       "reason": "拿不到 home 区"
+      }
+     ],
+     "free_over": [
+      "A1 超免费额度: 6.0 OCPU / 36.0 GB (上限 4 OCPU / 24 GB，租户总量含跨区统计)"
+     ]
+    },
+    {
+     "profile": "p2",
+     "error": "cli failed"
+    },
+    {
+     "profile": "p3",
+     "mtd_cost": 0.5,
+     "currency": "SGD",
+     "budget": 1.0,
+     "stop_paid": false,
+     "paid_running": [
+      {
+       "id": "i9",
+       "name": "manual-paid",
+       "shape": "VM.Standard2.1",
+       "region": "ap-singapore-1"
+      }
+     ]
+    }
+   ],
+   "prev_state": {
+    "p1": {
+     "mtd_cost": 1.0
+    }
+   },
+   "checked_at": "2026-12-24T00:00:00+00:00",
+   "labels": {
+    "p1": "账号一"
+   }
+  }
+ },
+ {
+  "name": "alerts_manual_no_increase",
+  "request": {
+   "version": 1,
+   "op": "collect_billing_alert_records",
+   "results": [
+    {
+     "profile": "p1",
+     "mtd_cost": 1.005,
+     "currency": "SGD",
+     "budget": 1.0,
+     "paid_running": [
+      {
+       "id": "i1",
+       "name": "x",
+       "shape": "VM.Standard2.1",
+       "region": "r1"
+      }
+     ]
+    }
+   ],
+   "prev_state": {
+    "p1": {
+     "mtd_cost": 1.0
+    }
+   },
+   "checked_at": "2026-12-24T00:00:00+00:00",
+   "manual": true
+  }
+ },
+ {
+  "name": "fmt_alerts",
+  "request": {
+   "version": 1,
+   "op": "fmt_billing_alerts",
+   "alerts": [
+    "第一条",
+    "第二条"
+   ]
+  }
+ },
+ {
+  "name": "fmt_alerts_empty",
+  "request": {
+   "version": 1,
+   "op": "fmt_billing_alerts",
+   "alerts": []
+  }
+ },
+ {
+  "name": "public_report",
+  "request": {
+   "version": 1,
+   "op": "public_billing_report",
+   "state": {
+    "p1": {
+     "mtd_cost": 2.5,
+     "previous_cost": 1.0,
+     "currency": "SGD",
+     "budget": 1.0,
+     "over_budget": true,
+     "checked_at": "2026-12-24T00:00:00+00:00",
+     "alerts": [
+      "a"
+     ],
+     "free_over": [],
+     "paid_running_count": 1,
+     "uncertain_count": 0,
+     "home_region": "ap-singapore-1",
+     "stopped_count": 1,
+     "stop_error_count": 0,
+     "source": "scheduled"
+    },
+    "p2": {
+     "mtd_cost": 0.25,
+     "checked_at": "2026-12-23T00:00:00+00:00"
+    },
+    "p3": {
+     "error": "boom",
+     "checked_at": "2026-12-24T01:00:00+00:00"
+    },
+    "_meta": {
+     "last_checked_at": "2026-12-24T00:00:00+00:00",
+     "last_source": "scheduled",
+     "alerts": [
+      {
+       "at": "t1",
+       "profile": "p1",
+       "label": "P1",
+       "kind": "cost_increase",
+       "message": "m1"
+      },
+      {
+       "at": "t2",
+       "profile": "p1",
+       "label": "P1",
+       "kind": "free_over",
+       "message": "m2"
+      }
+     ]
+    }
+   },
+   "profiles": [
+    "p1",
+    "p2",
+    "p3",
+    "p4"
+   ],
+   "labels": {
+    "p1": "账号一"
+   }
+  }
+ },
+ {
+  "name": "public_report_legacy",
+  "request": {
+   "version": 1,
+   "op": "public_billing_report",
+   "state": {
+    "p1": {
+     "mtd_cost": 0.5,
+     "checked_at": "2026-12-20T00:00:00+00:00"
+    }
+   },
+   "profiles": [
+    "p1"
+   ]
+  }
+ },
+ {
+  "name": "build_state",
+  "request": {
+   "version": 1,
+   "op": "build_billing_state",
+   "results": [
+    {
+     "profile": "p1",
+     "mtd_cost": 2.5,
+     "currency": "SGD",
+     "budget": 1.0,
+     "over_budget": true,
+     "free_over": [
+      "over"
+     ],
+     "paid_running": [
+      {
+       "id": "i1"
+      }
+     ],
+     "uncertain": [],
+     "stopped": [
+      {
+       "id": "i2"
+      }
+     ],
+     "stop_errors": [],
+     "home_region": "ap-singapore-1",
+     "a1_ocpus": 6.0,
+     "a1_mem": 36.0,
+     "e2_count": 1
+    },
+    {
+     "profile": "p2",
+     "error": "cli failed"
+    }
+   ],
+   "prev_state": {
+    "p1": {
+     "mtd_cost": 1.0,
+     "checked_at": "old"
+    },
+    "_meta": {
+     "alerts": [
+      {
+       "at": "t0",
+       "profile": "p1",
+       "label": "P1",
+       "kind": "x",
+       "message": "old"
+      }
+     ]
+    }
+   },
+   "alert_records": [
+    {
+     "at": "2026-12-24T00:00:00+00:00",
+     "profile": "p1",
+     "label": "P1",
+     "kind": "cost_increase",
+     "message": "m1"
+    },
+    {
+     "at": "2026-12-24T00:00:00+00:00",
+     "profile": "p2",
+     "label": "p2",
+     "kind": "check_failed",
+     "message": "m2"
+    }
+   ],
+   "checked_at": "2026-12-24T00:00:00+00:00",
+   "profiles": [
+    "p1",
+    "p2",
+    "p3"
+   ]
+  }
+ },
+ {
+  "name": "build_state_manual_default_profiles",
+  "request": {
+   "version": 1,
+   "op": "build_billing_state",
+   "results": [
+    {
+     "profile": "p9",
+     "mtd_cost": 0.1
+    }
+   ],
+   "prev_state": {},
+   "alert_records": [],
+   "checked_at": "2026-12-24T00:00:00+00:00",
+   "manual": true
+  }
+ }
+]
