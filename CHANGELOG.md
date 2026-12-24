@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.14] - 2026-12-25
+
+- **部署层加固核实（外部建议逐项核对）**：面板本就只绑 127.0.0.1:9527 经 nginx 反代、MCP 为 stdio 无监听、TFTP 只读+来源白名单、无 shell=True/eval/exec、外联均为已知服务（Bark/Telegram/Cloudflare/GitHub/镜像源等），以上为误报/不适用；真实缺口一处已修：install.sh 写 env 文件与明文管理员密码文件原为先写后 chmod 600，存在默认 umask 宽权限窗口，现改为 `install -m 600` 预创建后再写入，tgbot/web 数据目录收紧为 700。明文管理员密码文件保留（600、仅生成密码时写、/raninfo 重置走 24 小时阅后即焚），哈希已存 env，删文件不影响登录，建议保存后手动删除。
+
 ## [3.13] - 2026-12-25
 
 - **Rust 额度/成本熔断决策核入仓（影子运行）**：`rust/cost-guard-logic/` 新增 P0-1 纯决策模块（10 ops，schema_version=1 JSON stdin/stdout，reason/reason_en 逐字，失败非零退出）；直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，传递依赖逐项核 crates.io 官方版本与 License，见模块 DEPENDENCIES.md），其余 std，无网络/文件/环境/系统时间调用。本机 cargo build/clippy -D warnings 与差分独立复验：夹具 32/32、错误信封 3/3、随机 fuzz 3000/3000。附 SCHEMA.md、fixtures 与 CI workflow（rust-cost-guard）。未接执行、未部署，Python 仍是线上路径。至此 P0 纯逻辑模块齐。
