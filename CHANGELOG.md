@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.37] - 2026-12-25
+
+- **一键安装默认 Rust**：install.sh 默认 `MBOT_RUNTIME=rust` 构建 Rust 纯逻辑模块到 `rust-bin/`，cargo 缺失尝试 apt 安装，构建失败回退 Python 不中断；`MBOT_RUNTIME=python` 走备用路径。Python 源码同步保留，执行层迁移完成前仍承载 Web/TG/OCI。
+
 ## [3.36] - 2026-12-25
 
 - **修安全加固漏装 CrowdSec**：dd_security.sh 新增 ensure_crowdsec，缺失时装官方源 crowdsec+crowdsec-firewall-bouncer 并启用，失败记失败清单报警；vps_security_guard.sh 新增 check_crowdsec，缺失/未运行 Bark 报警（自动重启一次）。

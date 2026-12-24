@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.37] - 2026-12-25
+
+- **One-click install defaults to Rust**: install.sh defaults to `MBOT_RUNTIME=rust`, building Rust pure-logic modules into `rust-bin/`; missing cargo triggers an apt install attempt, build failures fall back to Python without aborting; `MBOT_RUNTIME=python` uses the fallback path. Python sources stay in sync and still carry Web/TG/OCI execution until execution-layer migration completes.
+
 ## [3.36] - 2026-12-25
 
 - **Fix hardening missing CrowdSec**: dd_security.sh gains ensure_crowdsec (official repo, crowdsec + firewall bouncer, enabled; failures recorded and alerted); vps_security_guard.sh gains check_crowdsec with Bark alerts when missing/inactive.

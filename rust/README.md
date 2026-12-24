@@ -1,13 +1,13 @@
-# Rust 迁移源码（影子运行）/ Rust migration sources (shadow mode)
+# Rust 迁移源码（安装默认）/ Rust migration sources (install default)
 
 本目录保留 M_Bot 纯逻辑模块的 Rust 迁移源码，与 Python 源代码并存于同一仓库。
 
-**状态：影子运行，未接执行。** 这些模块只做纯逻辑判定/生成/解析，不 SSH、不联网、
+**状态：安装默认构建，执行层未全迁。** 一键安装默认构建本目录模块二进制到 `rust-bin/`，失败回退 Python； 这些模块只做纯逻辑判定/生成/解析，不 SSH、不联网、
 不写生产文件、不部署；Python 仍是线上执行路径。Rust 侧以独立二进制 + JSON
 stdin/stdout（schema_version=1）或零依赖 crate 形式存在，接入时 Python 薄封装调用、
 失败回退 Python。除 cost-guard-logic 外全部模块 std-only、零第三方依赖；cost-guard-logic 直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，见模块 DEPENDENCIES.md）。
 
-These modules are shadow-mode pure logic only: no SSH, no network, no production
+The installer builds these modules by default into `rust-bin/`, falling back to Python on failure. These modules are pure logic only: no SSH, no network, no production
 writes, not deployed. Python remains the live execution path; Rust is invoked via
 JSON stdin/stdout (schema_version=1) or as a zero-dependency crate, with Python
 fallback on failure. All modules are std-only with zero third-party dependencies, except cost-guard-logic whose sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0, see its DEPENDENCIES.md).
