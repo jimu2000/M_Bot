@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.22] - 2026-12-25
+
+- **Rust auth-guard module added (shadow mode)**: `rust/auth-guard/` adds pure login/reauth lockout and session-validity logic (username+IP dual dimensions, 5 failures lock 1 minute doubling to a 30-minute cap, no counting while locked, recovery at the expiry instant, login success keeps the IP dimension while reauth clears both, session expiry/password-version mismatch deletion with expiry checked first, TTL 12h/30d; inputs carry only token_present, passwords/tokens never enter the module); std-only, zero third-party dependencies, JSON stdin/stdout schema_version=1, errors exit 2 with Python fallback. Added a 1MiB stdin cap before merging; local cargo build/clippy -D warnings clean, cargo test 8/8, differential 53/53 (46 decision + 7 error) independently re-verified. Not wired to execution, not deployed; Python remains the live path.
+
 ## [3.21] - 2026-12-25
 
 - **Rust notification-decision module added (shadow mode)**: `rust/notification-decision/` adds pure notification decision logic (independent Bark/Telegram channel eligibility, trigger switch, 5s dedup, 60s cooldown, hourly 10/daily 30 rate limits, optional 24h trigger cooldown; inputs carry only token_present/url_present/key_len flags, secrets never enter the module); std-only, zero third-party dependencies, JSON stdin/stdout schema_version=1, errors exit 2 with Python fallback. Added a 1MiB stdin cap before merging; local cargo build/clippy -D warnings clean, cargo test 6/6, differential 50/50 (42 decision + 8 error) independently re-verified. Unified decision order and per-event policy to be confirmed at wiring time; no sending, not wired to execution, not deployed; Python remains the live path.

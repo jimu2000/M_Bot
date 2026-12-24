@@ -1,0 +1,11 @@
+[package]
+name = "auth-guard"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure-logic login/reauth lockout and session validity decision module for M_Bot. No DB, no I/O, no secrets."
+
+[dependencies]
+
+[profile.release]
+opt-level = 2
