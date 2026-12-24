@@ -43,6 +43,7 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 
 | `dns-plan/` | DNS 记录变更决策纯逻辑（create/update/noop/deny，A/AAAA/CNAME/TXT/MX、TTL 1或60-86400、apex CNAME拒、protected拒改，零依赖 crate） | 403/403，cargo test 15/15 |
 | `plan/` | 区域开机计划/预设校验纯逻辑（get_region_plan/merge/apply_deploy_defaults/pick_subnet/discovered/TTL、validate_form、resolve_image_id/delay、预设增删改与 form_from_preset，源 tgbot/config.py+boot_form.py+handlers_extra.py，依赖同仓 mbot-pure） | 100/100，cargo test 2/2 |
+| `watchdog-logic/` | 看门狗判定纯逻辑（9 ops：Bark URL/设置校验、probe 解析、状态标签、失败通知冷却、probe 评估，源 tgbot/watchdog.py+watchdog_auto.py，stdin 1MiB 上限） | 50/50，cargo test 5/5 |
 
 差分口径：Rust 输出与公开版 Python 参考实现逐例比对（fixtures 在各模块
 `tests/` 下，可重生成）。已知差异见各模块 REPORT.md（如 Python int() 接受

@@ -1,0 +1,362 @@
+[
+ {
+  "op": "parse_bark_url",
+  "url": "https://api.day.app/abc123/"
+ },
+ {
+  "op": "parse_bark_url",
+  "url": "https://bark.example.com/mykey"
+ },
+ {
+  "op": "parse_bark_url",
+  "url": ""
+ },
+ {
+  "op": "parse_bark_url",
+  "url": "https://api.day.app/"
+ },
+ {
+  "op": "parse_bark_url",
+  "url": "not-a-url"
+ },
+ {
+  "op": "parse_bark_url",
+  "url": "ftp://api.day.app/key"
+ },
+ {
+  "op": "parse_bark_url",
+  "url": "https://bark.example.com:8443/k/extra"
+ },
+ {
+  "op": "bark_settings_for_install",
+  "bark_cfg": {
+   "url": "https://api.day.app/devicekey22charsxx/",
+   "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "enabled": true
+  }
+ },
+ {
+  "op": "bark_settings_for_install",
+  "bark_cfg": null
+ },
+ {
+  "op": "bark_settings_for_install",
+  "bark_cfg": {
+   "url": "",
+   "key": ""
+  }
+ },
+ {
+  "op": "bark_settings_for_install",
+  "bark_cfg": {
+   "url": "https://api.day.app/k/",
+   "key": "short"
+  }
+ },
+ {
+  "op": "validate_watchdog_settings",
+  "settings": {
+   "url": "https://api.day.app/devicekey22charsxx/",
+   "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "enabled": true
+  }
+ },
+ {
+  "op": "validate_watchdog_settings",
+  "settings": {
+   "url": "",
+   "key": ""
+  }
+ },
+ {
+  "op": "validate_watchdog_settings",
+  "settings": {
+   "url": "https://api.day.app/k/",
+   "key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  }
+ },
+ {
+  "op": "parse_probe_output",
+  "text": ""
+ },
+ {
+  "op": "parse_probe_output",
+  "text": "SCRIPT=0\nAUTO=0\nCRON=0\nTRIPPED=0\nLIMITED=0\n"
+ },
+ {
+  "op": "parse_probe_output",
+  "text": "SCRIPT=1\nAUTO=1\nCRON=1\nSYSTEMD=1\nTIMER=1\nDISABLED=0\nSECURITY=1\nSECURITY_CRON=1\nSECURITY_TIMER=1\nSELFHEAL=1\nSHA=aaa\nBASE_SHA=aaa\nSECURITY_SHA=bbb\nBASE_SECURITY_SHA=bbb\nSELFHEAL_SHA=ccc\nBASE_SELFHEAL_SHA=ccc\nMODE=0\nTRIPPED=0\nLIMITED=0\n"
+ },
+ {
+  "op": "parse_probe_output",
+  "text": "SCRIPT=1\nAUTO=0\nCRON=0\nMODE=1\nTRIPPED=0\nLIMITED=0\n"
+ },
+ {
+  "op": "parse_probe_output",
+  "text": "SCRIPT=1\nAUTO=1\nCRON=1\nMODE=0\nTRIPPED=1\nLIMITED=0\n"
+ },
+ {
+  "op": "parse_probe_output",
+  "text": "SCRIPT=1\nSHA=x\nBASE_SHA=y\nSECURITY=1\n"
+ },
+ {
+  "op": "parse_probe_output",
+  "text": "SCRIPT=1\nCRON=1\nDISABLED=1\nNET_DHCP=1\nNET_INET6_STATIC=1\n"
+ },
+ {
+  "op": "parse_probe_output",
+  "text": "SCRIPT=1\nCRON=1\nSYSTEMD=0\nSECURITY=1\nSECURITY_CRON=1\nSELFHEAL=1\nAUTO=1\nSHA=a\nBASE_SHA=a\nSECURITY_SHA=b\nBASE_SECURITY_SHA=b\nSELFHEAL_SHA=c\nBASE_SELFHEAL_SHA=c\n"
+ },
+ {
+  "op": "guard_status_label",
+  "status": null
+ },
+ {
+  "op": "guard_status_label",
+  "status": {
+   "installed": false
+  }
+ },
+ {
+  "op": "guard_status_label",
+  "status": {
+   "installed": true,
+   "enabled": false
+  }
+ },
+ {
+  "op": "guard_status_label",
+  "status": {
+   "installed": true,
+   "enabled": true,
+   "mode": 0
+  }
+ },
+ {
+  "op": "guard_status_label",
+  "status": {
+   "installed": true,
+   "enabled": true,
+   "mode": 1
+  },
+  "lang": "en"
+ },
+ {
+  "op": "guard_status_label",
+  "status": {
+   "installed": true,
+   "enabled": true,
+   "tripped": true
+  }
+ },
+ {
+  "op": "guard_status_label",
+  "status": {
+   "installed": true,
+   "enabled": true,
+   "limited": true
+  },
+  "lang": "en"
+ },
+ {
+  "op": "guard_status_label",
+  "status": {
+   "installed": true,
+   "enabled": true,
+   "mode": 0,
+   "degraded": true
+  }
+ },
+ {
+  "op": "guard_status_label",
+  "status": null,
+  "auto_state": "installing"
+ },
+ {
+  "op": "guard_status_label",
+  "status": null,
+  "auto_state": "failed",
+  "auto_error": "ssh timeout"
+ },
+ {
+  "op": "parse_extracted_keys",
+  "text": "BARK_KEY = \"devkey123\"\nBARK_ENC_KEY = \"enc456\"\n"
+ },
+ {
+  "op": "parse_extracted_keys",
+  "text": "BARK_KEY = 'devkey123'\n"
+ },
+ {
+  "op": "parse_extracted_keys",
+  "text": "BARK_KEY = \"xxxxxxxxx\"\nBARK_ENC_KEY = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n"
+ },
+ {
+  "op": "parse_extracted_keys",
+  "text": ""
+ },
+ {
+  "op": "status_labels",
+  "record": {
+   "state": "enabled"
+  },
+  "probe": null
+ },
+ {
+  "op": "status_labels",
+  "record": {
+   "state": "disabled"
+  },
+  "probe": null
+ },
+ {
+  "op": "status_labels",
+  "record": {
+   "state": "failed",
+   "error": "boom"
+  },
+  "probe": null
+ },
+ {
+  "op": "status_labels",
+  "record": null,
+  "probe": null
+ },
+ {
+  "op": "status_labels",
+  "record": {
+   "state": "installing"
+  },
+  "probe": {
+   "installed": true,
+   "enabled": true,
+   "mode": 1
+  }
+ },
+ {
+  "op": "should_notify_failure",
+  "record": null,
+  "error": "boom",
+  "now_ts": 1798070400.0
+ },
+ {
+  "op": "should_notify_failure",
+  "record": {
+   "notify_signature": "boom",
+   "last_notified_at": "2026-12-24T00:00:00+00:00"
+  },
+  "error": "boom",
+  "now_ts": 1798070460.0
+ },
+ {
+  "op": "should_notify_failure",
+  "record": {
+   "notify_signature": "boom",
+   "last_notified_at": "2026-12-24T00:00:00+00:00"
+  },
+  "error": "boom",
+  "now_ts": 1798074000.0
+ },
+ {
+  "op": "should_notify_failure",
+  "record": {
+   "notify_signature": "boom",
+   "last_notified_at": "not-a-date"
+  },
+  "error": "boom",
+  "now_ts": 1798070460.0
+ },
+ {
+  "op": "evaluate_probe",
+  "status": null
+ },
+ {
+  "op": "evaluate_probe",
+  "status": {
+   "disabled": true
+  }
+ },
+ {
+  "op": "evaluate_probe",
+  "status": {
+   "installed": true,
+   "auto": true,
+   "enabled": true,
+   "mode": 0,
+   "tripped": false,
+   "limited": false,
+   "cron": true,
+   "timer": true,
+   "systemd_available": true,
+   "disabled": false,
+   "security_installed": true,
+   "security_cron": true,
+   "security_timer": true,
+   "selfheal_installed": true,
+   "integrity_ok": true,
+   "tampered": false,
+   "degraded": false,
+   "healthy": true,
+   "sha256": "aaa",
+   "security_sha256": "bbb",
+   "selfheal_sha256": "ccc",
+   "network_conflict": false,
+   "old_ultimate_cron": false
+  }
+ },
+ {
+  "op": "evaluate_probe",
+  "status": {
+   "installed": false,
+   "auto": false,
+   "enabled": false,
+   "mode": null,
+   "tripped": false,
+   "limited": false,
+   "cron": false,
+   "timer": false,
+   "systemd_available": false,
+   "disabled": false,
+   "security_installed": false,
+   "security_cron": false,
+   "security_timer": false,
+   "selfheal_installed": false,
+   "integrity_ok": false,
+   "tampered": false,
+   "degraded": false,
+   "healthy": false,
+   "sha256": "",
+   "security_sha256": "",
+   "selfheal_sha256": "",
+   "network_conflict": false,
+   "old_ultimate_cron": false
+  }
+ },
+ {
+  "op": "evaluate_probe",
+  "status": {
+   "installed": true,
+   "auto": false,
+   "enabled": false,
+   "mode": null,
+   "tripped": false,
+   "limited": false,
+   "cron": false,
+   "timer": false,
+   "systemd_available": false,
+   "disabled": false,
+   "security_installed": false,
+   "security_cron": false,
+   "security_timer": false,
+   "selfheal_installed": false,
+   "integrity_ok": false,
+   "tampered": true,
+   "degraded": false,
+   "healthy": false,
+   "sha256": "x",
+   "security_sha256": "",
+   "selfheal_sha256": "",
+   "network_conflict": true,
+   "old_ultimate_cron": false
+  }
+ }
+]
