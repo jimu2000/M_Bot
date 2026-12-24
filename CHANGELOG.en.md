@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.19] - 2026-12-25
+
+- **Rust firewall-rules module added (shadow mode)**: `rust/firewall-rules/` adds pure firewall rule text generation (UFW/security-list rule dict, describe, shared_warning, differential-tested against oci/firewall.py); std-only, zero third-party dependencies, JSON stdin/stdout schema_version=1, errors exit 2 with Python fallback. Added a 1MiB stdin cap and relative paths in the differential script before merging; local cargo build/clippy -D warnings clean, cargo test 4/4, differential 36/36 independently re-verified. Not wired to execution, not deployed; Python remains the live path.
+
 ## [3.18] - 2026-12-25
 
 - **Rust dd-decision-core module added (shadow mode)**: `rust/dd-decision-core/` adds pure DD reinstall decision logic (protected-target refusal, Debian 13 image/arch, partition plan, installer size floor, timeout phase decisions); std-only with zero third-party dependencies, JSON stdin/stdout schema_version=1, 1 MiB stdin cap, parse errors exit 2 with Python fallback. Removed dead fmt_num code before merging; local cargo build/clippy -D warnings clean and differential 48/48 independently re-verified. Not wired to execution, not deployed; Python remains the live path.

@@ -1,0 +1,11 @@
+[package]
+name = "firewall-rules"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure-logic firewall rule generation: OCI security-list rule JSON text + UFW command text (M_Bot oci/firewall.py port). No execution, no deployment side effects."
+
+[dependencies]
+
+[profile.release]
+opt-level = 2
