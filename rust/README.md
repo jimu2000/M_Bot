@@ -37,6 +37,7 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 | `auth-guard/` | 登录/reauth 双维锁定与会话有效性纯逻辑（5 次锁 1 分钟翻倍封顶 30、锁定中不计数、login 成功保留 IP 维/reauth 清双维、会话过期/改密版本失效删除、TTL 12h/30d，入参只传 token_present 无密钥，stdin 1MiB 上限） | 53/53，cargo test 8/8 |
 | `ssh-trust/` | SSH host key 钉住/比对+公钥校验纯逻辑（pin_check/drop_pin/require_pinned_env/validate_public_key/format_fingerprint，源 oci/dd_init.py，零依赖 crate，stdin 1MiB 上限） | 58/58，cargo test 7/7 |
 | `tgroute/` | TG 菜单路由/回调解析纯逻辑（87 条路由首匹配只返回 handler 名、parse/tail_index/64 字节校验、菜单 54 项 13 缺席、分页 22，零依赖 crate） | 145/145，cargo test 2/2 |
+| `scheduler-decision/` | 定时任务 run/wait/skip 纯逻辑（本地窗口/时区/每日上限/补跑宽限/最小间隔，零依赖 crate） | 65/65，cargo test 2/2 |
 
 差分口径：Rust 输出与公开版 Python 参考实现逐例比对（fixtures 在各模块
 `tests/` 下，可重生成）。已知差异见各模块 REPORT.md（如 Python int() 接受
