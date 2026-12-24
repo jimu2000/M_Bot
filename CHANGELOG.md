@@ -7,13 +7,13 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.16] - 2026-12-25
+
+- **Rust 实例命名/规格解析入仓（影子运行）**：`rust/mbot-pure/src/instance.rs` 新增实例纯逻辑（resolve_shape/arch/spec、validate_shape_name、parse_custom、generate/uniquify/validate_display_name、image_arch_from_name、normalize_shape、A1 单实例上限、shape_config_needed、validate_resize，对 tgbot/boot_form.py、oci/quota.py、oci/instance.py、handlers_extra 差分 64/64）；std-only 零第三方依赖，本机 cargo build/clippy -D warnings 与差分 fixture 对公开版 Python 原文重生成逐行一致、cargo test 8/8 独立复验全过。已知差异：parse_custom 拒绝 Python int() 下划线写法；其他形状命名时间戳由调用方传入。未接执行、未部署，Python 仍是线上路径。
+
 ## [3.15] - 2026-12-25
 
 - **Rust config-core 模块入仓（影子运行）**：`rust/config-core/` 新增 M_bot_config.conf 解析/校验纯逻辑（parse 与 load_config 同形、validate 结构化 issues 不回显凭据值）；std-only 零第三方依赖，JSON stdin/stdout schema_version=1，错误 exit 2 由 Python 回退。本机独立复验：cargo build/clippy -D warnings 干净、cargo test 7/7、差分 46/46（42 解析+4 错误），并对公开版 mbot_config.py load_config 原文实测 42/42。已知偏差两条可接受：chat_id 超 i64 留字符串（合法 chat_id 不受影响）、行分割只认 \n/\r\n（Python splitlines 还认 \r/\v/\f，正常 conf 无此情况）。未接执行、未部署，Python 仍是线上路径。
-
-## [3.15] - 2026-12-25
-
-- **Rust 实例命名/规格解析入仓（影子运行）**：`rust/mbot-pure/src/instance.rs` 新增实例纯逻辑（resolve_shape/arch/spec、validate_shape_name、parse_custom、generate/uniquify/validate_display_name、image_arch_from_name、normalize_shape、A1 单实例上限、shape_config_needed、validate_resize，对 tgbot/boot_form.py、oci/quota.py、oci/instance.py、handlers_extra 差分 64/64）；std-only 零第三方依赖，本机 cargo build/clippy -D warnings 与差分 fixture 对公开版 Python 原文重生成逐行一致、cargo test 8/8 独立复验全过。已知差异：parse_custom 拒绝 Python int() 下划线写法；其他形状命名时间戳由调用方传入。未接执行、未部署，Python 仍是线上路径。
 
 ## [3.14] - 2026-12-25
 
