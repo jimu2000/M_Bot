@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.24] - 2026-12-25
+
+- **Rust quota-guard module landed (shadow mode)**: `rust/quota-guard/` adds pure free-tier quota admission logic (allow/warn_allow/deny, >=750 permille approaching, >=900 permille near, invalid/empty/quota_exceeded_ocpu|memory|volume, max_permille plus three headrooms). Complements the existing quota-logic (OCI-specific usage/can_launch, 8 ops) without duplication: this module is the generic three-resource admission decision. std-only, zero dependencies, zero I/O; i64 overflow fixed before landing (i128 math + saturating headroom) plus clippy too_many_arguments. Local cargo test 4/4, clippy -D warnings clean, differential 33/33 independently re-verified. Not wired to execution, not deployed; Python remains the live path.
+
 ## [3.23] - 2026-12-25
 
 - **Rust instance-state module added (shadow mode)**: `rust/instance-state/` adds pure instance lifecycle transition guard logic (protected terminate always denied, protected stop/restart need confirmation, terminate needs confirmation, failed needs reset first, busy/terminal/unknown denied, idempotent noop, starting stop needs force); std-only, zero dependencies, zero I/O; unit tests/SPEC/differential script added before merge; cargo test 5/5, clippy -D warnings clean, differential 43/43 independently verified. Not wired to execution, not deployed; Python remains the live path.

@@ -33,6 +33,7 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 | `backup-retention/` | 备份/快照保留清理判定纯逻辑（免费限5/满FULL删最早/满INCREMENTAL拒删/keep_latest/max_age默认关扩展，stdin 1MiB 上限） | 45/45，cargo test 5/5 |
 | `notification-decision/` | 通知决策纯逻辑（Bark/TG 通道资格/触发/去重 5s/冷却 60s/小时 10 日 30 限流/触发冷却可选，入参只传存在性标志无密钥，stdin 1MiB 上限） | 50/50，cargo test 6/6 |
 | `instance-state/` | 实例生命周期状态机守卫纯逻辑（protected terminate 恒拒/stop/restart 需确认、terminate 需确认、failed 先 reset、busy/terminal/unknown 拒、幂等 noop，零依赖 crate） | 43/43，cargo test 5/5 |
+| `quota-guard/` | 免费额度配额准入纯逻辑（allow/warn_allow>=750‰/near>=900‰/deny，三路 headroom；与 quota-logic OCI 专用判定互补，零依赖 crate） | 33/33，cargo test 4/4 |
 | `auth-guard/` | 登录/reauth 双维锁定与会话有效性纯逻辑（5 次锁 1 分钟翻倍封顶 30、锁定中不计数、login 成功保留 IP 维/reauth 清双维、会话过期/改密版本失效删除、TTL 12h/30d，入参只传 token_present 无密钥，stdin 1MiB 上限） | 53/53，cargo test 8/8 |
 
 差分口径：Rust 输出与公开版 Python 参考实现逐例比对（fixtures 在各模块

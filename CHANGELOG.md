@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.24] - 2026-12-25
+
+- **Rust quota-guard 模块入仓（影子运行）**：`rust/quota-guard/` 新增免费额度配额准入纯逻辑（allow/warn_allow/deny，>=750‰ approaching、>=900‰ near，invalid/empty/quota_exceeded_ocpu|memory|volume，输出 max_permille 与三路 headroom）；与已有 quota-logic（OCI 专用 usage/can_launch 8 ops）互补不重复——本模块为通用三资源准入判定。std-only 零第三方依赖零 I/O，入仓前修 i64 溢出（i128 计算+saturating headroom）与 clippy too_many_arguments，本机 cargo test 4/4、clippy -D warnings 干净、差分 33/33 独立复验全过。未接执行、未部署，Python 仍是线上路径。
+
 ## [3.23] - 2026-12-25
 
 - **Rust instance-state 模块入仓（影子运行）**：`rust/instance-state/` 新增实例生命周期状态机守卫纯逻辑（protected terminate 恒拒、protected stop/restart 需确认、terminate 需确认、failed 先 reset、busy/terminal/unknown 拒、幂等 noop、starting stop 需 force）；std-only 零第三方依赖零 I/O，入仓前补单测/SPEC/差分脚本，本机 cargo test 5/5、clippy -D warnings 干净、差分 43/43 独立复验全过。未接执行、未部署，Python 仍是线上路径。
