@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.21] - 2026-12-25
+
+- **Rust notification-decision 模块入仓（影子运行）**：`rust/notification-decision/` 新增通知决策纯逻辑（Bark/TG 通道资格独立判定、触发开关、去重 5s、冷却 60s、小时 10/日 30 限流、24h 触发冷却可选；入参只传 token_present/url_present/key_len，密钥永不进模块）；std-only 零第三方依赖，JSON stdin/stdout schema_version=1，错误 exit 2 由 Python 回退。入仓前补 stdin 1MiB 上限，本机 cargo build/clippy -D warnings 干净、cargo test 6/6、差分 50/50（42 决策+8 错误）独立复验全过。统一判定顺序与各事件 policy 待接入时确认，不发送、未接执行、未部署，Python 仍是线上路径。
+
 ## [3.20] - 2026-12-25
 
 - **Rust backup-retention 模块入仓（影子运行）**：`rust/backup-retention/` 新增备份/快照保留清理纯逻辑（免费限 5、TERMINATED/TERMINATING 不计、满+FULL 删最早候选、满+INCREMENTAL 拒删防断链、付费不限，keep_latest/max_age 清理候选为默认关扩展、护栏 protect/最新永不候选/增量链风险阻断）；std-only 零第三方依赖，JSON stdin/stdout schema_version=1，错误 exit 2 由 Python 回退。入仓前修 clippy map_or 4 处、补 stdin 1MiB 上限，本机 cargo build/clippy -D warnings 干净、cargo test 5/5、差分 45/45（38 决策+7 错误）独立复验全过。不执行删除、未接执行、未部署，Python 仍是线上路径。

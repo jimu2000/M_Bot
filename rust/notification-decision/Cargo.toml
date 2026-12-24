@@ -1,0 +1,11 @@
+[package]
+name = "notification-decision"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure-logic Bark/Telegram notification trigger, dedup and rate-limit decision module for M_Bot. No sending, no I/O."
+
+[dependencies]
+
+[profile.release]
+opt-level = 2
