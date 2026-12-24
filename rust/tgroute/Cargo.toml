@@ -1,0 +1,8 @@
+[package]
+name = "tgroute"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "M.Bot TG menu routing / callback parsing pure logic (shadow mode, no execution)"
+
+[dependencies]
