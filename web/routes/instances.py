@@ -157,6 +157,10 @@ from tgbot.watchdog import (
 )
 from tgbot.watchdog_auto import (
     get_status as _watchdog_auto_status,
+    probe_output_valid as _watchdog_probe_output_valid,
+    probe_record_error as _watchdog_probe_record_error,
+    probe_record_state as _watchdog_probe_record_state,
+    record_probe_failure as _record_watchdog_probe_failure,
     record_status as _record_watchdog_status,
     status_labels as _watchdog_status_labels,
 )
@@ -1828,33 +1832,56 @@ def watchdog_status(instance_id: str,
                 "label": labels["label_zh"] if record else
                 "看门狗：未配置 SSH 密钥或无公网 IP"}
     try:
-        _code, out, _err = run_remote_command(host, probe_command())
+        code, out, _err = run_remote_command(host, probe_command())
+        if not _watchdog_probe_output_valid(code, out):
+            # 空/截断/垃圾输出不可信：按探测失败处理，
+            # 不回写覆盖已有记录（原 enabled 不会被打成 failed）。
+            raise RemoteCommandError(
+                f"探针输出无效（退出码 {code}）")
     except RemoteCommandError as exc:
+        # 失败回写 last_probe_error 供卡片提示（不动 state）；
+        # 回写失败只打日志，不影响本次展示。
+        try:
+            _record_watchdog_probe_failure(instance_id, public_ip,
+                                           error=str(exc))
+        except Exception:  # noqa: BLE001 - 回写失败不影响展示
+            logger.warning("看门狗探测失败回写失败：%s", instance_id,
+                           exc_info=True)
         labels = _watchdog_status_labels(record)
         if record and record.get("state"):
-            # 探不到时显示上次状态 + 明确原因，不误报未检测。
-            label_zh = f"{labels['label_zh']}（本次探测失败：{exc}）"
-            label_en = f"{labels['label_en']} (probe failed: {exc})"
+            # 探不到时显示上次状态 + 状态日期 + 明确原因，不误报未检测。
+            date = str(record.get("updated_at") or "")[:10]
+            since_zh = f"上次状态（{date}），" if date else "上次状态，"
+            since_en = f"last known ({date}), " if date else "last known, "
+            label_zh = (f"{labels['label_zh']}（{since_zh}"
+                        f"本次探测失败：{exc}）")
+            label_en = (f"{labels['label_en']} ({since_en}"
+                        f"probe failed: {exc})")
         else:
             label_zh = f"看门狗：未知（{exc}）"
             label_en = f"Watchdog: unknown ({exc})"
         return {"ok": True, "watchdog": None, "can_toggle": True,
                 "guard_key": guard_key, "state": labels["state"],
-                "error": labels["error"], "label": label_zh,
+                "error": labels["error"], "probe_error": str(exc),
+                "label": label_zh,
                 "label_zh": label_zh, "label_en": label_en}
     status = parse_probe_output(out)
     # 实时探测成功即回写记录：存量机器（如主出口）无自动安装记录时，
     # 卡片/详情下次直接显示真实状态，不再长期“未检测”。
+    # state 按探针细粒度回写（未安装/篡改/熔断/限速不压扁），
+    # 保留原 action；回写后用新记录重算 labels，详情与卡片一致。
+    probe_state = _watchdog_probe_record_state(status)
+    new_record = record
     try:
-        _record_watchdog_status(
-            "disabled" if status.get("disabled") else
-            ("enabled" if status.get("enabled") else "failed"),
+        new_record = _record_watchdog_status(
+            probe_state,
             instance_id, public_ip,
-            error=None if status.get("enabled") or status.get("disabled")
-            else "实时探测：看门狗未开启")
+            error=_watchdog_probe_record_error(probe_state),
+            action=(record or {}).get("action")) or record
     except Exception:  # noqa: BLE001 - 回写失败不影响本次展示
-        pass
-    labels = _watchdog_status_labels(record, status)
+        logger.warning("看门狗探测回写失败：%s", instance_id,
+                       exc_info=True)
+    labels = _watchdog_status_labels(new_record, status)
     return {"ok": True, "watchdog": status, "can_toggle": True,
             "guard_key": guard_key, **labels,
             "label": labels["label_zh"]}

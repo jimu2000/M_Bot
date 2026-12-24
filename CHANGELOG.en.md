@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.38] - 2026-12-25
+
+- **Fix watchdog status misreports (audit items 1-2)**: detail probes now validate exit code and the `SCRIPT=` key first; empty/truncated output counts as probe failure and never overwrites an existing record. Write-back state follows probe granularity (`not_installed`/`tampered`/`tripped`/`limited` instead of flattening to failed/enabled), with new bilingual card labels for the four states; write-back preserves the original action and logs failures. Detail labels are recomputed from the new record so detail and card agree; probe failures record `last_probe_error/at` (state untouched), cards gain a "last probe failed: date" suffix, detail failure labels show the last-known-state date, and responses gain a `probe_error` field. Adds 19 unit tests.
+
 ## [3.37] - 2026-12-25
 
 - **One-click install defaults to Rust**: install.sh defaults to `MBOT_RUNTIME=rust`, building Rust pure-logic modules into `rust-bin/`; missing cargo triggers an apt install attempt, build failures fall back to Python without aborting; `MBOT_RUNTIME=python` uses the fallback path. Python sources stay in sync and still carry Web/TG/OCI execution until execution-layer migration completes.
