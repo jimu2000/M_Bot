@@ -1,0 +1,13 @@
+[package]
+name = "traffic-guard"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure-logic traffic threshold / rate-limit decision module (M_Bot oracle_traffic_guard.py v3.9 port). No execution, no deployment side effects."
+
+# std-only by design: no dependencies. JSON parsing/serialization is
+# implemented in src/json.rs so the binary needs no crates.io access.
+[dependencies]
+
+[profile.release]
+opt-level = 2

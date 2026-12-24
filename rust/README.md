@@ -5,12 +5,12 @@
 **状态：影子运行，未接执行。** 这些模块只做纯逻辑判定/生成/解析，不 SSH、不联网、
 不写生产文件、不部署；Python 仍是线上执行路径。Rust 侧以独立二进制 + JSON
 stdin/stdout（schema_version=1）或零依赖 crate 形式存在，接入时 Python 薄封装调用、
-失败回退 Python。全部模块 std-only、零第三方依赖（Cargo.toml 无 dependencies）。
+失败回退 Python。除 cost-guard-logic 外全部模块 std-only、零第三方依赖；cost-guard-logic 直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，见模块 DEPENDENCIES.md）。
 
 These modules are shadow-mode pure logic only: no SSH, no network, no production
 writes, not deployed. Python remains the live execution path; Rust is invoked via
 JSON stdin/stdout (schema_version=1) or as a zero-dependency crate, with Python
-fallback on failure. All modules are std-only with zero third-party dependencies.
+fallback on failure. All modules are std-only with zero third-party dependencies, except cost-guard-logic whose sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0, see its DEPENDENCIES.md).
 
 ## 模块清单 / Modules
 
@@ -24,6 +24,8 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 | `quota-logic/` | 额度判定逻辑（8 ops，对 oci/quota.py 差分） | 41/41 |
 | `billing-logic/` | 账单解析逻辑（20 ops，对 tgbot/billing.py 差分） | 56/56 |
 | `monitoring-logic/` | 监控判定逻辑（37 ops，对 tgbot/monitoring.py 差分） | 76/76 |
+| `cost-guard-logic/` | 额度/成本熔断决策核 P0-1（10 ops，schema_version=1，reason 逐字；直接依赖仅 serde_json） | 32/32，错误信封 3/3，fuzz 3000/3000 |
+| `traffic-guard/` | 流量熔断判定（check_traffic + _safe_rate_limit，对 scripts/oracle_traffic_guard.py 差分） | 45/45，cargo test 6/6 |
 
 差分口径：Rust 输出与公开版 Python 参考实现逐例比对（fixtures 在各模块
 `tests/` 下，可重生成）。已知差异见各模块 REPORT.md（如 Python int() 接受
@@ -31,7 +33,7 @@ fallback on failure. All modules are std-only with zero third-party dependencies
 
 ## 待补 / Pending
 
-- 流量熔断、额度/成本熔断（P0-1/P0-2，进行中）
+- 额度/成本熔断（P0-1，进行中）
 
 ## 构建与差分 / Build & differential tests
 
