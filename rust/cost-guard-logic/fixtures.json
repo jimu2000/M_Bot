@@ -1,0 +1,2748 @@
+{
+  "schema_version": 1,
+  "source": "cost_guard.py public v3.8 (1747 lines, sha256 945ff14e867b82a27cfffc66b60e03f47ae983985f81df85c8ca1a3b730e717d)",
+  "note": "reason/reason_en 已按 billing.py 原文模板逐字锁定，全文比对。",
+  "categories": [
+    "normal",
+    "boundary",
+    "protected",
+    "cross_region",
+    "trigger"
+  ],
+  "cases": [
+    {
+      "id": "normal-01-normalize-default",
+      "category": "normal",
+      "op": "normalize_cost_guard",
+      "input": {
+        "raw": {},
+        "profiles": [
+          "DEFAULT",
+          "ACCOUNT2"
+        ]
+      },
+      "expected": {
+        "enabled": false,
+        "check_interval_hours": 1,
+        "action": "alert_stop",
+        "scope": "paid_only",
+        "stop_order": "downscale_delete",
+        "protected_last_downscale": true,
+        "release_unbound_ips": false,
+        "delete_excess_volumes": false,
+        "thresholds": {
+          "DEFAULT": 1.0,
+          "ACCOUNT2": 1.0
+        },
+        "protected": [],
+        "chat_id": null,
+        "last_checked_at": null,
+        "last_triggered_by_profile": {},
+        "records": [],
+        "check_log": []
+      },
+      "reason_substrings": []
+    },
+    {
+      "id": "normal-02-classify-free-paid",
+      "category": "normal",
+      "op": "classify_instances",
+      "input": {
+        "instances": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            }
+          },
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            }
+          },
+          {
+            "id": "ocid1.instance.oc1..stopped",
+            "display-name": "stopped",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "STOPPED",
+            "time-created": "2026-07-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            }
+          }
+        ],
+        "home_region": "ap-singapore-1"
+      },
+      "expected": [
+        {
+          "id": "ocid1.instance.oc1..main",
+          "display-name": "main",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-01-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 4,
+            "memory-in-gbs": 24
+          },
+          "classification": "free",
+          "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+          "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+          "home_region": "ap-singapore-1",
+          "cross_region": false,
+          "compute_free": true
+        },
+        {
+          "id": "ocid1.instance.oc1..extra",
+          "display-name": "extra",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-06-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 6
+          },
+          "classification": "paid",
+          "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+          "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+          "home_region": "ap-singapore-1",
+          "cross_region": false,
+          "compute_free": false,
+          "billing_kind": "compute_and_disk"
+        },
+        {
+          "id": "ocid1.instance.oc1..stopped",
+          "display-name": "stopped",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "STOPPED",
+          "time-created": "2026-07-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 6
+          },
+          "classification": "not_running",
+          "reason": "非运行中",
+          "reason_en": "not running",
+          "home_region": "ap-singapore-1",
+          "cross_region": false
+        }
+      ],
+      "reason_substrings": []
+    },
+    {
+      "id": "normal-03-select-stop",
+      "category": "normal",
+      "op": "select_stop_targets",
+      "input": {
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "free",
+            "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+            "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": true
+          },
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        },
+        "home_region": "ap-singapore-1"
+      },
+      "expected": {
+        "targets": [
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "skipped_protected": [],
+        "uncertain": []
+      },
+      "reason_substrings": []
+    },
+    {
+      "id": "normal-04-plan-downscale",
+      "category": "normal",
+      "op": "plan_cost_guard_downscale",
+      "input": {
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "free",
+            "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+            "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": true
+          },
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "targets": [
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "protected": false,
+        "home_region": "ap-singapore-1"
+      },
+      "expected": [],
+      "reason_substrings": []
+    },
+    {
+      "id": "normal-05-due",
+      "category": "normal",
+      "op": "cost_guard_due",
+      "input": {
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": "2026-12-11T10:00:00+00:00",
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        },
+        "now": "2026-12-11T12:00:00+00:00"
+      },
+      "expected": true,
+      "reason_substrings": []
+    },
+    {
+      "id": "boundary-01-normalize-illegal",
+      "category": "boundary",
+      "op": "normalize_cost_guard",
+      "input": {
+        "raw": {
+          "enabled": true,
+          "check_interval_hours": 3,
+          "action": "bogus",
+          "scope": "bogus",
+          "stop_order": "bogus",
+          "thresholds": {
+            "DEFAULT": -1,
+            "ACCOUNT2": "2.5"
+          },
+          "protected": [
+            " main ",
+            "main",
+            "",
+            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ]
+        },
+        "profiles": [
+          "DEFAULT",
+          "ACCOUNT2"
+        ]
+      },
+      "expected": {
+        "enabled": true,
+        "check_interval_hours": 1,
+        "action": "alert_stop",
+        "scope": "paid_only",
+        "stop_order": "downscale_delete",
+        "protected_last_downscale": true,
+        "release_unbound_ips": false,
+        "delete_excess_volumes": false,
+        "thresholds": {
+          "DEFAULT": 1.0,
+          "ACCOUNT2": 2.5
+        },
+        "protected": [
+          "main"
+        ],
+        "chat_id": null,
+        "last_checked_at": null,
+        "last_triggered_by_profile": {},
+        "records": [],
+        "check_log": []
+      },
+      "reason_substrings": []
+    },
+    {
+      "id": "boundary-02-normalize-legacy-enabled",
+      "category": "boundary",
+      "op": "normalize_cost_guard",
+      "input": {
+        "raw": {
+          "enabled": true
+        },
+        "profiles": [
+          "DEFAULT",
+          "ACCOUNT2"
+        ]
+      },
+      "expected": {
+        "enabled": true,
+        "check_interval_hours": 1,
+        "action": "alert_stop",
+        "scope": "paid_only",
+        "stop_order": "downscale_stop",
+        "protected_last_downscale": false,
+        "release_unbound_ips": false,
+        "delete_excess_volumes": false,
+        "thresholds": {
+          "DEFAULT": 1.0,
+          "ACCOUNT2": 1.0
+        },
+        "protected": [],
+        "chat_id": null,
+        "last_checked_at": null,
+        "last_triggered_by_profile": {},
+        "records": [],
+        "check_log": []
+      },
+      "reason_substrings": []
+    },
+    {
+      "id": "boundary-03-classify-exact-quota",
+      "category": "boundary",
+      "op": "classify_instances",
+      "input": {
+        "instances": [
+          {
+            "id": "ocid1.instance.oc1..a",
+            "display-name": "a",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 2,
+              "memory-in-gbs": 12
+            }
+          },
+          {
+            "id": "ocid1.instance.oc1..b",
+            "display-name": "b",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-02-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 2,
+              "memory-in-gbs": 12
+            }
+          },
+          {
+            "id": "ocid1.instance.oc1..c",
+            "display-name": "c",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-03-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 1
+            }
+          }
+        ],
+        "home_region": "ap-singapore-1"
+      },
+      "expected": [
+        {
+          "id": "ocid1.instance.oc1..a",
+          "display-name": "a",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-01-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 2,
+            "memory-in-gbs": 12
+          },
+          "classification": "free",
+          "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+          "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+          "home_region": "ap-singapore-1",
+          "cross_region": false,
+          "compute_free": true
+        },
+        {
+          "id": "ocid1.instance.oc1..b",
+          "display-name": "b",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-02-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 2,
+            "memory-in-gbs": 12
+          },
+          "classification": "free",
+          "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+          "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+          "home_region": "ap-singapore-1",
+          "cross_region": false,
+          "compute_free": true
+        },
+        {
+          "id": "ocid1.instance.oc1..c",
+          "display-name": "c",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-03-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 1
+          },
+          "classification": "paid",
+          "reason": "A1 超租户免费额度总量（1 OCPU / 1 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+          "reason_en": "A1 over the tenant free-quota total (1 OCPU / 1 GB; quota already used 4.0 OCPU / 24.0 GB)",
+          "home_region": "ap-singapore-1",
+          "cross_region": false,
+          "compute_free": false,
+          "billing_kind": "compute_and_disk"
+        }
+      ],
+      "reason_substrings": []
+    },
+    {
+      "id": "boundary-04-classify-missing-shape-time",
+      "category": "boundary",
+      "op": "classify_instances",
+      "input": {
+        "instances": [
+          {
+            "id": "ocid1.instance.oc1..a",
+            "display-name": "a",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": null,
+              "memory-in-gbs": null
+            }
+          },
+          {
+            "id": "ocid1.instance.oc1..b",
+            "display-name": "b",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-02-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            }
+          },
+          {
+            "id": "ocid1.instance.oc1..c",
+            "display-name": "c",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            }
+          }
+        ],
+        "home_region": "ap-singapore-1"
+      },
+      "expected": [
+        {
+          "id": "ocid1.instance.oc1..a",
+          "display-name": "a",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-01-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": null,
+            "memory-in-gbs": null
+          },
+          "classification": "uncertain",
+          "reason": "A1 规格配置缺失，判定不了是否超免费额度",
+          "reason_en": "A1 shape config missing; cannot tell whether it exceeds the free quota",
+          "home_region": "ap-singapore-1",
+          "cross_region": false
+        },
+        {
+          "id": "ocid1.instance.oc1..b",
+          "display-name": "b",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-02-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 6
+          },
+          "classification": "uncertain",
+          "reason": "A1 免费额度归属不明（有实例缺创建时间/规格）",
+          "reason_en": "A1 free-quota allocation unclear (an instance lacks creation time or shape config)",
+          "home_region": "ap-singapore-1",
+          "cross_region": false
+        },
+        {
+          "id": "ocid1.instance.oc1..c",
+          "display-name": "c",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 6
+          },
+          "classification": "uncertain",
+          "reason": "A1 免费额度归属不明（有实例缺创建时间/规格）",
+          "reason_en": "A1 free-quota allocation unclear (an instance lacks creation time or shape config)",
+          "home_region": "ap-singapore-1",
+          "cross_region": false
+        }
+      ],
+      "reason_substrings": []
+    },
+    {
+      "id": "boundary-05-classify-e2-third",
+      "category": "boundary",
+      "op": "classify_instances",
+      "input": {
+        "instances": [
+          {
+            "id": "ocid1.instance.oc1..e0",
+            "display-name": "e0",
+            "shape": "VM.Standard.E2.1.Micro",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 1
+            }
+          },
+          {
+            "id": "ocid1.instance.oc1..e1",
+            "display-name": "e1",
+            "shape": "VM.Standard.E2.1.Micro",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-02-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 1
+            }
+          },
+          {
+            "id": "ocid1.instance.oc1..e2",
+            "display-name": "e2",
+            "shape": "VM.Standard.E2.1.Micro",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-03-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 1
+            }
+          }
+        ],
+        "home_region": "ap-singapore-1"
+      },
+      "expected": [
+        {
+          "id": "ocid1.instance.oc1..e0",
+          "display-name": "e0",
+          "shape": "VM.Standard.E2.1.Micro",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-01-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 1
+          },
+          "classification": "free",
+          "reason": "E2.1.Micro 在 home 区免费 2 台内",
+          "reason_en": "E2.1.Micro within the home-region free 2 instances",
+          "home_region": "ap-singapore-1",
+          "cross_region": false
+        },
+        {
+          "id": "ocid1.instance.oc1..e1",
+          "display-name": "e1",
+          "shape": "VM.Standard.E2.1.Micro",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-02-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 1
+          },
+          "classification": "free",
+          "reason": "E2.1.Micro 在 home 区免费 2 台内",
+          "reason_en": "E2.1.Micro within the home-region free 2 instances",
+          "home_region": "ap-singapore-1",
+          "cross_region": false
+        },
+        {
+          "id": "ocid1.instance.oc1..e2",
+          "display-name": "e2",
+          "shape": "VM.Standard.E2.1.Micro",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-03-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 1
+          },
+          "classification": "paid",
+          "reason": "E2.1.Micro 超 home 区免费 2 台",
+          "reason_en": "E2.1.Micro over the home-region free 2 instances",
+          "home_region": "ap-singapore-1",
+          "cross_region": false
+        }
+      ],
+      "reason_substrings": []
+    },
+    {
+      "id": "boundary-06-due-exact-interval",
+      "category": "boundary",
+      "op": "cost_guard_due",
+      "input": {
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 2,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": "2026-12-11T10:00:00+00:00",
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        },
+        "now": "2026-12-11T12:00:00+00:00"
+      },
+      "expected": true,
+      "reason_substrings": []
+    },
+    {
+      "id": "boundary-07-due-disabled-and-never-checked",
+      "category": "boundary",
+      "op": "cost_guard_due",
+      "input": {
+        "cfg": {
+          "enabled": false,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        },
+        "now": "2026-12-11T12:00:00+00:00"
+      },
+      "expected": false,
+      "reason_substrings": []
+    },
+    {
+      "id": "protected-01-by-name",
+      "category": "protected",
+      "op": "is_protected_instance",
+      "input": {
+        "instance": {
+          "id": "ocid1.instance.oc1..main",
+          "display-name": "main",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-01-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 4,
+            "memory-in-gbs": 24
+          },
+          "public-ip": "203.0.113.10"
+        },
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [
+            "main"
+          ],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        }
+      },
+      "expected": true,
+      "reason_substrings": []
+    },
+    {
+      "id": "protected-02-by-env-ip",
+      "category": "protected",
+      "op": "is_protected_instance",
+      "input": {
+        "instance": {
+          "id": "ocid1.instance.oc1..main",
+          "display-name": "main",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-01-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 4,
+            "memory-in-gbs": 24
+          },
+          "public-ip": "203.0.113.10"
+        },
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        },
+        "env_protected_ips": [
+          "203.0.113.10"
+        ]
+      },
+      "expected": true,
+      "reason_substrings": []
+    },
+    {
+      "id": "protected-03-by-never-stop-list",
+      "category": "protected",
+      "op": "is_protected_instance",
+      "input": {
+        "instance": {
+          "id": "ocid1.instance.oc1..main",
+          "display-name": "main",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-01-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 4,
+            "memory-in-gbs": 24
+          },
+          "public-ip": "203.0.113.10"
+        },
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        },
+        "never_stop_ocids": [
+          "ocid1.instance.oc1..main"
+        ]
+      },
+      "expected": true,
+      "reason_substrings": []
+    },
+    {
+      "id": "protected-04-not-protected",
+      "category": "protected",
+      "op": "is_protected_instance",
+      "input": {
+        "instance": {
+          "id": "ocid1.instance.oc1..extra",
+          "display-name": "extra",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-01-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 6
+          },
+          "public-ip": "203.0.113.99"
+        },
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        },
+        "env_protected_ips": [
+          "203.0.113.10"
+        ]
+      },
+      "expected": false,
+      "reason_substrings": []
+    },
+    {
+      "id": "protected-05-select-skips-protected",
+      "category": "protected",
+      "op": "select_stop_targets",
+      "input": {
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "public-ip": "203.0.113.10",
+            "classification": "free",
+            "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+            "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": true
+          },
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [
+            "main"
+          ],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        },
+        "home_region": "ap-singapore-1"
+      },
+      "expected": {
+        "targets": [
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "skipped_protected": [],
+        "uncertain": []
+      },
+      "reason_substrings": []
+    },
+    {
+      "id": "protected-06-candidates",
+      "category": "protected",
+      "op": "protected_downscale_candidates",
+      "input": {
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "public-ip": "203.0.113.10",
+            "classification": "free",
+            "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+            "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": true
+          },
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [
+            "main"
+          ],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        },
+        "home_region": "ap-singapore-1"
+      },
+      "expected": [
+        {
+          "id": "ocid1.instance.oc1..main",
+          "display-name": "main",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-01-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 4,
+            "memory-in-gbs": 24
+          },
+          "public-ip": "203.0.113.10",
+          "classification": "free",
+          "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+          "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+          "home_region": "ap-singapore-1",
+          "cross_region": false,
+          "compute_free": true
+        }
+      ],
+      "reason_substrings": []
+    },
+    {
+      "id": "protected-07-candidates-uncertain-blocks",
+      "category": "protected",
+      "op": "protected_downscale_candidates",
+      "input": {
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "public-ip": "203.0.113.10",
+            "classification": "free",
+            "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+            "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": true
+          },
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          },
+          {
+            "id": "ocid1.instance.oc1..mystery",
+            "display-name": "mystery",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "uncertain"
+          }
+        ],
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [
+            "main"
+          ],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        },
+        "home_region": "ap-singapore-1"
+      },
+      "expected": [],
+      "reason_substrings": []
+    },
+    {
+      "id": "protected-08-plan-protected-last",
+      "category": "protected",
+      "op": "plan_cost_guard_downscale",
+      "input": {
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "free",
+            "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+            "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": true
+          }
+        ],
+        "targets": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "free",
+            "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+            "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": true
+          }
+        ],
+        "protected": true,
+        "home_region": "ap-singapore-1"
+      },
+      "expected": [
+        {
+          "instance_id": "ocid1.instance.oc1..main",
+          "name": "main",
+          "region": "ap-singapore-1",
+          "home_region": "ap-singapore-1",
+          "cross_region": false,
+          "from_ocpu": 4,
+          "from_memory_gb": 24,
+          "to_ocpu": 1,
+          "to_memory_gb": 6,
+          "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+          "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota"
+        }
+      ],
+      "reason_substrings": []
+    },
+    {
+      "id": "cross-01-classify-disk-only",
+      "category": "cross_region",
+      "op": "classify_instances",
+      "input": {
+        "instances": [
+          {
+            "id": "ocid1.instance.oc1..home-main",
+            "display-name": "home-main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            }
+          },
+          {
+            "id": "ocid1.instance.oc1..cross-a1",
+            "display-name": "cross-a1",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-01-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            }
+          },
+          {
+            "id": "ocid1.instance.oc1..cross-e2",
+            "display-name": "cross-e2",
+            "shape": "VM.Standard.E2.1.Micro",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-06-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 1
+            }
+          }
+        ],
+        "home_region": "ap-singapore-1"
+      },
+      "expected": [
+        {
+          "id": "ocid1.instance.oc1..home-main",
+          "display-name": "home-main",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-01-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 4,
+            "memory-in-gbs": 24
+          },
+          "classification": "paid",
+          "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 1.0 OCPU / 6.0 GB）",
+          "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 1.0 OCPU / 6.0 GB)",
+          "home_region": "ap-singapore-1",
+          "cross_region": false,
+          "compute_free": false,
+          "billing_kind": "compute_and_disk"
+        },
+        {
+          "id": "ocid1.instance.oc1..cross-a1",
+          "display-name": "cross-a1",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2025-01-01T00:00:00Z",
+          "region": "ap-seoul-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 6
+          },
+          "classification": "paid",
+          "reason": "VM.Standard.A1.Flex 跨区（ap-seoul-1，home 区 ap-singapore-1）：计算在免费额度内免费，只收硬盘费",
+          "reason_en": "VM.Standard.A1.Flex is cross-region (ap-seoul-1, home region ap-singapore-1): compute is free within the tenant free quota, the boot volume is billed",
+          "home_region": "ap-singapore-1",
+          "cross_region": true,
+          "compute_free": true,
+          "billing_kind": "disk_only"
+        },
+        {
+          "id": "ocid1.instance.oc1..cross-e2",
+          "display-name": "cross-e2",
+          "shape": "VM.Standard.E2.1.Micro",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2025-06-01T00:00:00Z",
+          "region": "ap-seoul-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 1
+          },
+          "classification": "paid",
+          "reason": "VM.Standard.E2.1.Micro 在非 home 区 ap-seoul-1（home 区 ap-singapore-1），跨区计费证据不足，保守按付费处理（至少硬盘收费）",
+          "reason_en": "VM.Standard.E2.1.Micro is in non-home region ap-seoul-1 (home region ap-singapore-1); cross-region billing evidence is insufficient, so it is conservatively treated as paid (at least the boot volume is billed)",
+          "home_region": "ap-singapore-1",
+          "cross_region": true,
+          "billing_kind": "cross_e2_uncertain"
+        }
+      ],
+      "reason_substrings": [
+        "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 1.0 OCPU / 6.0 GB）",
+        "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 1.0 OCPU / 6.0 GB)",
+        "VM.Standard.A1.Flex 跨区（ap-seoul-1，home 区 ap-singapore-1）：计算在免费额度内免费，只收硬盘费",
+        "VM.Standard.A1.Flex is cross-region (ap-seoul-1, home region ap-singapore-1): compute is free within the tenant free quota, the boot volume is billed",
+        "VM.Standard.E2.1.Micro 在非 home 区 ap-seoul-1（home 区 ap-singapore-1），跨区计费证据不足，保守按付费处理（至少硬盘收费）",
+        "VM.Standard.E2.1.Micro is in non-home region ap-seoul-1 (home region ap-singapore-1); cross-region billing evidence is insufficient, so it is conservatively treated as paid (at least the boot volume is billed)"
+      ]
+    },
+    {
+      "id": "cross-02-classify-unknown-home",
+      "category": "cross_region",
+      "op": "classify_instances",
+      "input": {
+        "instances": [
+          {
+            "id": "ocid1.instance.oc1..a1",
+            "display-name": "a1",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            }
+          },
+          {
+            "id": "ocid1.instance.oc1..paid",
+            "display-name": "paid",
+            "shape": "VM.Standard3.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            }
+          }
+        ],
+        "home_region": null
+      },
+      "expected": [
+        {
+          "id": "ocid1.instance.oc1..a1",
+          "display-name": "a1",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-01-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 6
+          },
+          "classification": "uncertain",
+          "reason": "拿不到账号 home 区，判定不了 VM.Standard.A1.Flex（ap-singapore-1）是否免费，只报警不自动停",
+          "reason_en": "home region unknown, cannot tell whether VM.Standard.A1.Flex (ap-singapore-1) is free; alert only, never auto-stop",
+          "home_region": null,
+          "cross_region": false
+        },
+        {
+          "id": "ocid1.instance.oc1..paid",
+          "display-name": "paid",
+          "shape": "VM.Standard3.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-01-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 6
+          },
+          "classification": "paid",
+          "reason": "非免费规格 VM.Standard3.Flex",
+          "reason_en": "non-free shape VM.Standard3.Flex",
+          "home_region": null,
+          "cross_region": false
+        }
+      ],
+      "reason_substrings": [
+        "拿不到账号 home 区，判定不了 VM.Standard.A1.Flex（ap-singapore-1）是否免费，只报警不自动停",
+        "home region unknown, cannot tell whether VM.Standard.A1.Flex (ap-singapore-1) is free; alert only, never auto-stop",
+        "非免费规格 VM.Standard3.Flex",
+        "non-free shape VM.Standard3.Flex"
+      ]
+    },
+    {
+      "id": "cross-03-prioritize",
+      "category": "cross_region",
+      "op": "prioritize_targets",
+      "input": {
+        "records": [
+          {
+            "id": "ocid1.instance.oc1..cross-e2",
+            "display-name": "cross-e2",
+            "shape": "VM.Standard.E2.1.Micro",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-06-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 1
+            },
+            "classification": "paid",
+            "reason": "跨区 VM.Standard.E2.1.Micro（ap-seoul-1，home 区 ap-singapore-1）：证据不足，保守记付费",
+            "reason_en": "cross-region VM.Standard.E2.1.Micro (ap-seoul-1, home ap-singapore-1): insufficient evidence, conservatively billed as paid",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "billing_kind": "cross_e2_uncertain"
+          },
+          {
+            "id": "ocid1.instance.oc1..cross-a1",
+            "display-name": "cross-a1",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-01-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "跨区 A1（ap-seoul-1，home 区 ap-singapore-1）：计算在免费额度内免费，只收硬盘费",
+            "reason_en": "cross-region A1 (ap-seoul-1, home ap-singapore-1): compute is within the free quota, only the boot volume is billed",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "compute_free": true,
+            "billing_kind": "disk_only"
+          },
+          {
+            "id": "ocid1.instance.oc1..home-main",
+            "display-name": "home-main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 1.0 OCPU / 6.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 1.0 OCPU / 6.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "home_region": "ap-singapore-1"
+      },
+      "expected": [
+        {
+          "id": "ocid1.instance.oc1..cross-e2",
+          "display-name": "cross-e2",
+          "shape": "VM.Standard.E2.1.Micro",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2025-06-01T00:00:00Z",
+          "region": "ap-seoul-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 1
+          },
+          "classification": "paid",
+          "reason": "跨区 VM.Standard.E2.1.Micro（ap-seoul-1，home 区 ap-singapore-1）：证据不足，保守记付费",
+          "reason_en": "cross-region VM.Standard.E2.1.Micro (ap-seoul-1, home ap-singapore-1): insufficient evidence, conservatively billed as paid",
+          "home_region": "ap-singapore-1",
+          "cross_region": true,
+          "billing_kind": "cross_e2_uncertain"
+        },
+        {
+          "id": "ocid1.instance.oc1..cross-a1",
+          "display-name": "cross-a1",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2025-01-01T00:00:00Z",
+          "region": "ap-seoul-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 6
+          },
+          "classification": "paid",
+          "reason": "跨区 A1（ap-seoul-1，home 区 ap-singapore-1）：计算在免费额度内免费，只收硬盘费",
+          "reason_en": "cross-region A1 (ap-seoul-1, home ap-singapore-1): compute is within the free quota, only the boot volume is billed",
+          "home_region": "ap-singapore-1",
+          "cross_region": true,
+          "compute_free": true,
+          "billing_kind": "disk_only"
+        },
+        {
+          "id": "ocid1.instance.oc1..home-main",
+          "display-name": "home-main",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2026-01-01T00:00:00Z",
+          "region": "ap-singapore-1",
+          "shape-config": {
+            "ocpus": 4,
+            "memory-in-gbs": 24
+          },
+          "classification": "paid",
+          "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 1.0 OCPU / 6.0 GB）",
+          "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 1.0 OCPU / 6.0 GB)",
+          "home_region": "ap-singapore-1",
+          "cross_region": false,
+          "compute_free": false,
+          "billing_kind": "compute_and_disk"
+        }
+      ],
+      "reason_substrings": []
+    },
+    {
+      "id": "cross-04-plan-skips-disk-only",
+      "category": "cross_region",
+      "op": "plan_cost_guard_downscale",
+      "input": {
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..home-main",
+            "display-name": "home-main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 1.0 OCPU / 6.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 1.0 OCPU / 6.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          },
+          {
+            "id": "ocid1.instance.oc1..cross-a1",
+            "display-name": "cross-a1",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-01-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "跨区 A1（ap-seoul-1，home 区 ap-singapore-1）：计算在免费额度内免费，只收硬盘费",
+            "reason_en": "cross-region A1 (ap-seoul-1, home ap-singapore-1): compute is within the free quota, only the boot volume is billed",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "compute_free": true,
+            "billing_kind": "disk_only"
+          },
+          {
+            "id": "ocid1.instance.oc1..cross-e2",
+            "display-name": "cross-e2",
+            "shape": "VM.Standard.E2.1.Micro",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-06-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 1
+            },
+            "classification": "paid",
+            "reason": "跨区 VM.Standard.E2.1.Micro（ap-seoul-1，home 区 ap-singapore-1）：证据不足，保守记付费",
+            "reason_en": "cross-region VM.Standard.E2.1.Micro (ap-seoul-1, home ap-singapore-1): insufficient evidence, conservatively billed as paid",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "billing_kind": "cross_e2_uncertain"
+          }
+        ],
+        "targets": [
+          {
+            "id": "ocid1.instance.oc1..cross-e2",
+            "display-name": "cross-e2",
+            "shape": "VM.Standard.E2.1.Micro",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-06-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 1
+            },
+            "classification": "paid",
+            "reason": "跨区 VM.Standard.E2.1.Micro（ap-seoul-1，home 区 ap-singapore-1）：证据不足，保守记付费",
+            "reason_en": "cross-region VM.Standard.E2.1.Micro (ap-seoul-1, home ap-singapore-1): insufficient evidence, conservatively billed as paid",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "billing_kind": "cross_e2_uncertain"
+          },
+          {
+            "id": "ocid1.instance.oc1..cross-a1",
+            "display-name": "cross-a1",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-01-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "跨区 A1（ap-seoul-1，home 区 ap-singapore-1）：计算在免费额度内免费，只收硬盘费",
+            "reason_en": "cross-region A1 (ap-seoul-1, home ap-singapore-1): compute is within the free quota, only the boot volume is billed",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "compute_free": true,
+            "billing_kind": "disk_only"
+          },
+          {
+            "id": "ocid1.instance.oc1..home-main",
+            "display-name": "home-main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 1.0 OCPU / 6.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 1.0 OCPU / 6.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "protected": false,
+        "home_region": "ap-singapore-1"
+      },
+      "expected": [
+        {
+          "instance_id": "ocid1.instance.oc1..home-main",
+          "name": "home-main",
+          "region": "ap-singapore-1",
+          "home_region": "ap-singapore-1",
+          "cross_region": false,
+          "from_ocpu": 4,
+          "from_memory_gb": 24,
+          "to_ocpu": 3,
+          "to_memory_gb": 18,
+          "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 1.0 OCPU / 6.0 GB）",
+          "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 1.0 OCPU / 6.0 GB)"
+        }
+      ],
+      "reason_substrings": []
+    },
+    {
+      "id": "cross-05-select-final-cross-first",
+      "category": "cross_region",
+      "op": "select_final_targets",
+      "input": {
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..home-main",
+            "display-name": "home-main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 1.0 OCPU / 6.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 1.0 OCPU / 6.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          },
+          {
+            "id": "ocid1.instance.oc1..cross-a1",
+            "display-name": "cross-a1",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-01-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "跨区 A1（ap-seoul-1，home 区 ap-singapore-1）：计算在免费额度内免费，只收硬盘费",
+            "reason_en": "cross-region A1 (ap-seoul-1, home ap-singapore-1): compute is within the free quota, only the boot volume is billed",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "compute_free": true,
+            "billing_kind": "disk_only"
+          },
+          {
+            "id": "ocid1.instance.oc1..cross-e2",
+            "display-name": "cross-e2",
+            "shape": "VM.Standard.E2.1.Micro",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-06-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 1
+            },
+            "classification": "paid",
+            "reason": "跨区 VM.Standard.E2.1.Micro（ap-seoul-1，home 区 ap-singapore-1）：证据不足，保守记付费",
+            "reason_en": "cross-region VM.Standard.E2.1.Micro (ap-seoul-1, home ap-singapore-1): insufficient evidence, conservatively billed as paid",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "billing_kind": "cross_e2_uncertain"
+          }
+        ],
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        },
+        "initial_targets": [
+          {
+            "id": "ocid1.instance.oc1..cross-e2",
+            "display-name": "cross-e2",
+            "shape": "VM.Standard.E2.1.Micro",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-06-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 1
+            },
+            "classification": "paid",
+            "reason": "跨区 VM.Standard.E2.1.Micro（ap-seoul-1，home 区 ap-singapore-1）：证据不足，保守记付费",
+            "reason_en": "cross-region VM.Standard.E2.1.Micro (ap-seoul-1, home ap-singapore-1): insufficient evidence, conservatively billed as paid",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "billing_kind": "cross_e2_uncertain"
+          },
+          {
+            "id": "ocid1.instance.oc1..cross-a1",
+            "display-name": "cross-a1",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-01-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "跨区 A1（ap-seoul-1，home 区 ap-singapore-1）：计算在免费额度内免费，只收硬盘费",
+            "reason_en": "cross-region A1 (ap-seoul-1, home ap-singapore-1): compute is within the free quota, only the boot volume is billed",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "compute_free": true,
+            "billing_kind": "disk_only"
+          },
+          {
+            "id": "ocid1.instance.oc1..home-main",
+            "display-name": "home-main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 1.0 OCPU / 6.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 1.0 OCPU / 6.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "home_region": "ap-singapore-1"
+      },
+      "expected": [
+        {
+          "id": "ocid1.instance.oc1..cross-e2",
+          "display-name": "cross-e2",
+          "shape": "VM.Standard.E2.1.Micro",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2025-06-01T00:00:00Z",
+          "region": "ap-seoul-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 1
+          },
+          "classification": "paid",
+          "reason": "VM.Standard.E2.1.Micro 在非 home 区 ap-seoul-1（home 区 ap-singapore-1），跨区计费证据不足，保守按付费处理（至少硬盘收费）",
+          "reason_en": "VM.Standard.E2.1.Micro is in non-home region ap-seoul-1 (home region ap-singapore-1); cross-region billing evidence is insufficient, so it is conservatively treated as paid (at least the boot volume is billed)",
+          "home_region": "ap-singapore-1",
+          "cross_region": true,
+          "billing_kind": "cross_e2_uncertain",
+          "compute_free": null
+        },
+        {
+          "id": "ocid1.instance.oc1..cross-a1",
+          "display-name": "cross-a1",
+          "shape": "VM.Standard.A1.Flex",
+          "lifecycle-state": "RUNNING",
+          "time-created": "2025-01-01T00:00:00Z",
+          "region": "ap-seoul-1",
+          "shape-config": {
+            "ocpus": 1,
+            "memory-in-gbs": 6
+          },
+          "classification": "paid",
+          "reason": "VM.Standard.A1.Flex 跨区（ap-seoul-1，home 区 ap-singapore-1）：计算在免费额度内免费，只收硬盘费",
+          "reason_en": "VM.Standard.A1.Flex is cross-region (ap-seoul-1, home region ap-singapore-1): compute is free within the tenant free quota, the boot volume is billed",
+          "home_region": "ap-singapore-1",
+          "cross_region": true,
+          "compute_free": true,
+          "billing_kind": "disk_only"
+        }
+      ],
+      "reason_substrings": []
+    },
+    {
+      "id": "cross-06-final-downscale-only",
+      "category": "cross_region",
+      "op": "select_final_targets",
+      "input": {
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..home-main",
+            "display-name": "home-main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 1.0 OCPU / 6.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 1.0 OCPU / 6.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          },
+          {
+            "id": "ocid1.instance.oc1..cross-a1",
+            "display-name": "cross-a1",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-01-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "跨区 A1（ap-seoul-1，home 区 ap-singapore-1）：计算在免费额度内免费，只收硬盘费",
+            "reason_en": "cross-region A1 (ap-seoul-1, home ap-singapore-1): compute is within the free quota, only the boot volume is billed",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "compute_free": true,
+            "billing_kind": "disk_only"
+          },
+          {
+            "id": "ocid1.instance.oc1..cross-e2",
+            "display-name": "cross-e2",
+            "shape": "VM.Standard.E2.1.Micro",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-06-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 1
+            },
+            "classification": "paid",
+            "reason": "跨区 VM.Standard.E2.1.Micro（ap-seoul-1，home 区 ap-singapore-1）：证据不足，保守记付费",
+            "reason_en": "cross-region VM.Standard.E2.1.Micro (ap-seoul-1, home ap-singapore-1): insufficient evidence, conservatively billed as paid",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "billing_kind": "cross_e2_uncertain"
+          }
+        ],
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_only",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        },
+        "initial_targets": [
+          {
+            "id": "ocid1.instance.oc1..cross-e2",
+            "display-name": "cross-e2",
+            "shape": "VM.Standard.E2.1.Micro",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-06-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 1
+            },
+            "classification": "paid",
+            "reason": "跨区 VM.Standard.E2.1.Micro（ap-seoul-1，home 区 ap-singapore-1）：证据不足，保守记付费",
+            "reason_en": "cross-region VM.Standard.E2.1.Micro (ap-seoul-1, home ap-singapore-1): insufficient evidence, conservatively billed as paid",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "billing_kind": "cross_e2_uncertain"
+          },
+          {
+            "id": "ocid1.instance.oc1..cross-a1",
+            "display-name": "cross-a1",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2025-01-01T00:00:00Z",
+            "region": "ap-seoul-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "跨区 A1（ap-seoul-1，home 区 ap-singapore-1）：计算在免费额度内免费，只收硬盘费",
+            "reason_en": "cross-region A1 (ap-seoul-1, home ap-singapore-1): compute is within the free quota, only the boot volume is billed",
+            "home_region": "ap-singapore-1",
+            "cross_region": true,
+            "compute_free": true,
+            "billing_kind": "disk_only"
+          },
+          {
+            "id": "ocid1.instance.oc1..home-main",
+            "display-name": "home-main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（4 OCPU / 24 GB，免费额度已被占用 1.0 OCPU / 6.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (4 OCPU / 24 GB; quota already used 1.0 OCPU / 6.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "home_region": "ap-singapore-1"
+      },
+      "expected": [],
+      "reason_substrings": []
+    },
+    {
+      "id": "trigger-01-first",
+      "category": "trigger",
+      "op": "trigger_decision",
+      "input": {
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {},
+          "records": [],
+          "check_log": []
+        },
+        "profile": "DEFAULT",
+        "now": "2026-12-11T12:00:00+00:00",
+        "cost": 2.0,
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "free",
+            "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+            "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": true
+          },
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "targets": [
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "force": false,
+        "home_region": "ap-singapore-1"
+      },
+      "expected": {
+        "should_trigger": true,
+        "info": {
+          "cost_increased": true,
+          "new_targets": true,
+          "reason": "first_or_forced"
+        }
+      },
+      "reason_substrings": []
+    },
+    {
+      "id": "trigger-02-cost-increased",
+      "category": "trigger",
+      "op": "trigger_decision",
+      "input": {
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {
+            "DEFAULT": {
+              "month": "2026-12",
+              "cost": 2.0,
+              "at": "2026-12-11T11:00:00+00:00",
+              "target_ids": [
+                "ocid1.instance.oc1..extra"
+              ]
+            }
+          },
+          "records": [],
+          "check_log": []
+        },
+        "profile": "DEFAULT",
+        "now": "2026-12-11T12:00:00+00:00",
+        "cost": 2.5,
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "free",
+            "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+            "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": true
+          },
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "targets": [
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "force": false,
+        "home_region": "ap-singapore-1"
+      },
+      "expected": {
+        "should_trigger": true,
+        "info": {
+          "cost_increased": true,
+          "new_targets": false,
+          "can_progress": true,
+          "reason": "continuous"
+        }
+      },
+      "reason_substrings": []
+    },
+    {
+      "id": "trigger-03-same-cycle-guard",
+      "category": "trigger",
+      "op": "trigger_decision",
+      "input": {
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_only",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {
+            "DEFAULT": {
+              "month": "2026-12",
+              "cost": 2.0,
+              "at": "2026-12-11T11:55:00+00:00",
+              "target_ids": [
+                "ocid1.instance.oc1..extra"
+              ]
+            }
+          },
+          "records": [],
+          "check_log": []
+        },
+        "profile": "DEFAULT",
+        "now": "2026-12-11T12:00:00+00:00",
+        "cost": 2.0,
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "free",
+            "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+            "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": true
+          },
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "targets": [
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "force": false,
+        "home_region": "ap-singapore-1"
+      },
+      "expected": {
+        "should_trigger": false,
+        "info": {
+          "cost_increased": false,
+          "new_targets": false,
+          "can_progress": false,
+          "reason": "same_cycle_guard"
+        }
+      },
+      "reason_substrings": []
+    },
+    {
+      "id": "trigger-04-no-new-cost-or-target",
+      "category": "trigger",
+      "op": "trigger_decision",
+      "input": {
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_only",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {
+            "DEFAULT": {
+              "month": "2026-12",
+              "cost": 2.0,
+              "at": "2026-12-11T11:00:00+00:00",
+              "target_ids": [
+                "ocid1.instance.oc1..extra"
+              ]
+            }
+          },
+          "records": [],
+          "check_log": []
+        },
+        "profile": "DEFAULT",
+        "now": "2026-12-11T12:00:00+00:00",
+        "cost": 2.0,
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "free",
+            "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+            "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": true
+          },
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "targets": [
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "force": false,
+        "home_region": "ap-singapore-1"
+      },
+      "expected": {
+        "should_trigger": false,
+        "info": {
+          "cost_increased": false,
+          "new_targets": false,
+          "can_progress": false,
+          "reason": "no_new_cost_or_target"
+        }
+      },
+      "reason_substrings": []
+    },
+    {
+      "id": "trigger-05-can-progress-continuous",
+      "category": "trigger",
+      "op": "trigger_decision",
+      "input": {
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_stop",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {
+            "DEFAULT": {
+              "month": "2026-12",
+              "cost": 2.0,
+              "at": "2026-12-11T11:00:00+00:00",
+              "target_ids": [
+                "ocid1.instance.oc1..extra"
+              ]
+            }
+          },
+          "records": [],
+          "check_log": []
+        },
+        "profile": "DEFAULT",
+        "now": "2026-12-11T12:00:00+00:00",
+        "cost": 2.0,
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "free",
+            "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+            "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": true
+          },
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "targets": [
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "force": false,
+        "home_region": "ap-singapore-1"
+      },
+      "expected": {
+        "should_trigger": true,
+        "info": {
+          "cost_increased": false,
+          "new_targets": false,
+          "can_progress": true,
+          "reason": "continuous"
+        }
+      },
+      "reason_substrings": []
+    },
+    {
+      "id": "trigger-06-new-target",
+      "category": "trigger",
+      "op": "trigger_decision",
+      "input": {
+        "cfg": {
+          "enabled": true,
+          "check_interval_hours": 1,
+          "action": "alert_only",
+          "scope": "paid_only",
+          "stop_order": "downscale_delete",
+          "protected_last_downscale": true,
+          "release_unbound_ips": false,
+          "delete_excess_volumes": false,
+          "thresholds": {
+            "DEFAULT": 1.0,
+            "ACCOUNT2": 1.0
+          },
+          "protected": [],
+          "chat_id": null,
+          "last_checked_at": null,
+          "last_triggered_by_profile": {
+            "DEFAULT": {
+              "month": "2026-12",
+              "cost": 2.0,
+              "at": "2026-12-11T11:00:00+00:00",
+              "target_ids": []
+            }
+          },
+          "records": [],
+          "check_log": []
+        },
+        "profile": "DEFAULT",
+        "now": "2026-12-11T12:00:00+00:00",
+        "cost": 2.0,
+        "classified": [
+          {
+            "id": "ocid1.instance.oc1..main",
+            "display-name": "main",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-01-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 4,
+              "memory-in-gbs": 24
+            },
+            "classification": "free",
+            "reason": "A1 在租户 4 OCPU / 24GB 免费额度内",
+            "reason_en": "A1 within the tenant 4 OCPU / 24 GB free quota",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": true
+          },
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "targets": [
+          {
+            "id": "ocid1.instance.oc1..extra",
+            "display-name": "extra",
+            "shape": "VM.Standard.A1.Flex",
+            "lifecycle-state": "RUNNING",
+            "time-created": "2026-06-01T00:00:00Z",
+            "region": "ap-singapore-1",
+            "shape-config": {
+              "ocpus": 1,
+              "memory-in-gbs": 6
+            },
+            "classification": "paid",
+            "reason": "A1 超租户免费额度总量（1 OCPU / 6 GB，免费额度已被占用 4.0 OCPU / 24.0 GB）",
+            "reason_en": "A1 over the tenant free-quota total (1 OCPU / 6 GB; quota already used 4.0 OCPU / 24.0 GB)",
+            "home_region": "ap-singapore-1",
+            "cross_region": false,
+            "compute_free": false,
+            "billing_kind": "compute_and_disk"
+          }
+        ],
+        "force": false,
+        "home_region": "ap-singapore-1"
+      },
+      "expected": {
+        "should_trigger": true,
+        "info": {
+          "cost_increased": false,
+          "new_targets": true,
+          "can_progress": false,
+          "reason": "continuous"
+        }
+      },
+      "reason_substrings": []
+    }
+  ]
+}
