@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.20] - 2026-12-25
+
+- **Rust backup-retention 模块入仓（影子运行）**：`rust/backup-retention/` 新增备份/快照保留清理纯逻辑（免费限 5、TERMINATED/TERMINATING 不计、满+FULL 删最早候选、满+INCREMENTAL 拒删防断链、付费不限，keep_latest/max_age 清理候选为默认关扩展、护栏 protect/最新永不候选/增量链风险阻断）；std-only 零第三方依赖，JSON stdin/stdout schema_version=1，错误 exit 2 由 Python 回退。入仓前修 clippy map_or 4 处、补 stdin 1MiB 上限，本机 cargo build/clippy -D warnings 干净、cargo test 5/5、差分 45/45（38 决策+7 错误）独立复验全过。不执行删除、未接执行、未部署，Python 仍是线上路径。
+
 ## [3.19] - 2026-12-25
 
 - **Rust firewall-rules 模块入仓（影子运行）**：`rust/firewall-rules/` 新增防火墙规则文本生成纯逻辑（UFW/安全列表规则 dict、describe、shared_warning，对 oci/firewall.py 差分）；std-only 零第三方依赖，JSON stdin/stdout schema_version=1，错误 exit 2 由 Python 回退。入仓前补 stdin 1MiB 上限、差分脚本改相对路径，本机 cargo build/clippy -D warnings 干净、cargo test 4/4、差分 36/36 独立复验全过。未接执行、未部署，Python 仍是线上路径。
