@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.10] - 2026-12-25
+
+- **Rust migration sources in-repo (shadow mode)**: new `rust/` directory keeps Rust sources for pure-logic modules alongside the Python sources — fw-logic (firewall diff / SSH port candidates / config validation, differential 39/39), hostinfo (host info parsing, differential 58/58), mbot-pure (DD script generation / version compare / log parsing, cargo test 6/6); all std-only with zero third-party dependencies, not wired into execution and not deployed, Python remains the live path. Accepted version/log, CPU, quota, billing and monitoring modules are pending inclusion (see rust/README.md).
+
 ## [3.9] - 2026-12-24
 
 - **Mail history integration (menu 53 / Web inbox page)**: pick a domain, browse sub-mailboxes or type an address to view history, paginated subject list, full body via a server-side scan detail endpoint; domain filtering is case-normalized and HTML sanitizing now calls parser.close() to flush trailing buffered data.

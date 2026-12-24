@@ -1,0 +1,10 @@
+[package]
+name = "fw-logic"
+version = "0.1.0"
+edition = "2021"
+
+# std-only: zero third-party dependencies (supply-chain / anti-poisoning
+# requirement from the task; no serde unless separately approved).
+
+[profile.release]
+opt-level = 2

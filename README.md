@@ -2,7 +2,7 @@
 
 # M_Bot 甲骨文云开源管理面板
 
-[![version](https://img.shields.io/badge/version-v3.9-blue)](CHANGELOG.md) [![license](https://img.shields.io/github/license/jimu2000/M_Bot)](LICENSE) [![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors) [![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot) [![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
+[![version](https://img.shields.io/badge/version-v3.10-blue)](CHANGELOG.md) [![license](https://img.shields.io/github/license/jimu2000/M_Bot)](LICENSE) [![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors) [![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot) [![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
 
 [![Telegram Bug 上报交流群](https://img.shields.io/badge/Telegram-Bug%20%E4%B8%8A%E6%8A%A5%E4%BA%A4%E6%B5%81%E7%BE%A4-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+r28QOzgdNVUwYTAx) [![部署教程](https://img.shields.io/badge/%F0%9F%93%96-%E9%83%A8%E7%BD%B2%E6%95%99%E7%A8%8B-orange?style=for-the-badge)](#一条命令安装)
 
@@ -10,7 +10,7 @@
 
 **Telegram 机器人 + Web 面板，一处管好你的 Oracle Cloud 免费服务器——抢机、换 IP、DNS、终端，全不用开控制台。**
 
-简体中文 | [English](md/en/README.md) · 当前版本 **v3.9** · [更新记录](CHANGELOG.md)
+简体中文 | [English](md/en/README.md) · 当前版本 **v3.10** · [更新记录](CHANGELOG.md)
 
 联系邮箱（Muse 邮件助手）：[rrn@muse.ai](mailto:rrn@muse.ai)
 
@@ -36,6 +36,7 @@
 - 💸 **防扣费**：终止实例默认连带删引导卷；免费额度、费用、账单随时看。
 - 🌐 **自动换 IP**：RIPE Atlas 大陆探针检测被墙，自动换 IP 直到可用（菜单 16）。
 - 🔑 **证书自动**：Let's Encrypt 域名与 IP 证书自动签发、续期。
+- 🦀 **Rust 迁移（影子运行）**：纯逻辑模块的 Rust 源码与 Python 源代码同仓保留在 [`rust/`](rust/README.md)，差分对齐 Python、未接执行，Python 仍是线上路径。
 - 🖥️ **Web SSH + SFTP**：浏览器里多标签终端、文件管理，不用装客户端。
 
 > ⚠️ 免责：本项目是独立开发的开源项目，与任何同类闭源工具无任何关联，不共享代码。

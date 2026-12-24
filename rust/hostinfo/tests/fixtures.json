@@ -1,0 +1,702 @@
+[
+  {
+    "name": "os-debian-point",
+    "request": {
+      "op": "parse_os_version",
+      "text": "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nVERSION=\"13 (trixie)\"\nID=debian\n---DEBIAN_VERSION---\n13.7\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian 13.7"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-debian-major",
+    "request": {
+      "op": "parse_os_version",
+      "text": "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nVERSION=\"13 (trixie)\"\nID=debian\n---DEBIAN_VERSION---\n\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian 13"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-debian-no-marker",
+    "request": {
+      "op": "parse_os_version",
+      "text": "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nVERSION=\"13 (trixie)\"\nID=debian\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian 13"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-ubuntu",
+    "request": {
+      "op": "parse_os_version",
+      "text": "PRETTY_NAME=\"Ubuntu 22.04.3 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"22.04\"\nID=ubuntu\n---DEBIAN_VERSION---\n\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Ubuntu 22.04"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-oracle",
+    "request": {
+      "op": "parse_os_version",
+      "text": "PRETTY_NAME=\"Oracle Linux Server 9.4\"\nNAME=\"Oracle Linux Server\"\nVERSION_ID=\"9.4\"\nID=\"ol\"\n---DEBIAN_VERSION---\n\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Oracle Linux 9.4"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-empty",
+    "request": {
+      "op": "parse_os_version",
+      "text": "",
+      "version": 1
+    },
+    "expected": {
+      "os_version": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-null",
+    "request": {
+      "op": "parse_os_version",
+      "text": null,
+      "version": 1
+    },
+    "expected": {
+      "os_version": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-missing",
+    "request": {
+      "op": "parse_os_version",
+      "version": 1
+    },
+    "expected": {
+      "os_version": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-garbage",
+    "request": {
+      "op": "parse_os_version",
+      "text": "hello world\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-marker-only",
+    "request": {
+      "op": "parse_os_version",
+      "text": "---DEBIAN_VERSION---\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-debian-bad-point",
+    "request": {
+      "op": "parse_os_version",
+      "text": "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nVERSION=\"13 (trixie)\"\nID=debian\n---DEBIAN_VERSION---\ntrixie/sid\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian 13"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-debian-point-multiline",
+    "request": {
+      "op": "parse_os_version",
+      "text": "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nVERSION=\"13 (trixie)\"\nID=debian\n---DEBIAN_VERSION---\n12.5\nextra\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian 12.5"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-version-lts-suffix",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Ubuntu\"\nVERSION_ID=\"22.04 LTS\"\nID=ubuntu\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Ubuntu 22.04"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-version-trailing-dot",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Ubuntu\"\nVERSION_ID=\"22.\"\nID=ubuntu\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Ubuntu 22"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-version-alpha",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Fedora Linux\"\nVERSION_ID=\"rawhide\"\nID=fedora\nPRETTY_NAME=\"Fedora Linux Rawhide (development)\"\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Fedora Linux Rawhide"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-pretty-fallback",
+    "request": {
+      "op": "parse_os_version",
+      "text": "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nID=debian\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian GNU/Linux 13"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-pretty-only-unknown",
+    "request": {
+      "op": "parse_os_version",
+      "text": "PRETTY_NAME=\"Kali GNU/Linux Rolling\"\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Kali GNU/Linux Rolling"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-rocky",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Rocky Linux\"\nVERSION_ID=\"9.3\"\nID=\"rocky\"\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Rocky Linux 9.3"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-almalinux",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"AlmaLinux\"\nVERSION_ID=\"8.9\"\nID=\"almalinux\"\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "AlmaLinux 8.9"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-centos",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"CentOS Stream\"\nVERSION_ID=\"9\"\nID=\"centos\"\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "CentOS 9"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-alpine",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Alpine Linux\"\nVERSION_ID=3.19.1\nID=alpine\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Alpine 3.19.1"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-arch-no-version",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Arch Linux\"\nPRETTY_NAME=\"Arch Linux\"\nID=arch\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Arch Linux"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-opensuse",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"openSUSE Leap\"\nVERSION_ID=\"15.6\"\nID=\"opensuse-leap\"\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "openSUSE 15.6"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-single-quotes",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME='Debian GNU/Linux'\nVERSION_ID='12'\nID=debian\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian 12"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-spaces-around-eq",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME = \"Ubuntu\" \nVERSION_ID = \"24.04\"\nID = ubuntu\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Ubuntu 24.04"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-name-empty-pretty",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"\"\nPRETTY_NAME=\"Ubuntu 24.04 LTS\"\nVERSION_ID=\"24.04\"\nID=ubuntu\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Ubuntu 24.04"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-debian-id-only",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Custom Linux\"\nVERSION_ID=\"13\"\nID=debian\n---DEBIAN_VERSION---\n13.7\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Custom 13.7"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-nonstring-number",
+    "request": {
+      "op": "parse_os_version",
+      "text": 13,
+      "version": 1
+    },
+    "expected": {
+      "os_version": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-long-pretty-truncate",
+    "request": {
+      "op": "parse_os_version",
+      "text": "PRETTY_NAME=\"VeryLongDistroName VeryLongDistroName VeryLongDistroName VeryLongDistroName 1.0\"\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "VeryLongDistroName VeryLongDistroName Ve"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-amd-7j13",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "model name\t: AMD EPYC 7J13 64-Core Processor",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": "AMD EPYC 7J13"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-amd-7742",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "model name : AMD EPYC 7742 64-Core Processor",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": "AMD EPYC 7742"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-ampere",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "Model name: Ampere(R) Altra(R)",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": "Ampere Altra"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-ampere-lower-r",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "Model name: Ampere(r) Altra Max(r)",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": "Ampere Altra"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-neoverse",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "Model name: Neoverse-N1",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": "Ampere Altra"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-intel",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "model name : Intel(R) Xeon(R) Platinum 8272CL CPU @ 2.60GHz",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": "Intel Xeon Platinum 8272CL"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-intel-short",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "model name : Intel Core i7",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": "Intel Core i7"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-amd-two-tokens",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "model name : AMD EPYC",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": "AMD EPYC"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-first-line",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "Model name: AMD EPYC 7J13 64-Core\nModel name: AMD EPYC 7742 64-Core",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": "AMD EPYC 7J13"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-empty-first-value",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "model name :   \nmodel name : AMD EPYC 7763 64-Core",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": "AMD EPYC 7763"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-empty",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-null",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": null,
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-no-colon",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "no colon here",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-blank-value",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "model name :   ",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-unknown-truncate",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "model name : xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-only-r",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "model name : (R)",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-extra-spaces",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": "model name :   AMD   EPYC   7J13  ",
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": "AMD EPYC 7J13"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "cpu-nonstring",
+    "request": {
+      "op": "parse_cpu_model",
+      "text": 7763,
+      "version": 1
+    },
+    "expected": {
+      "cpu_model": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "short-debian",
+    "request": {
+      "op": "short_distro_name",
+      "name": "Debian GNU/Linux",
+      "distro_id": "debian",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Debian"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "short-oracle",
+    "request": {
+      "op": "short_distro_name",
+      "name": "Oracle Linux Server",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Oracle Linux"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "short-kali",
+    "request": {
+      "op": "short_distro_name",
+      "name": "Kali GNU/Linux",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Kali"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "short-quoted",
+    "request": {
+      "op": "short_distro_name",
+      "name": "\"Ubuntu\"",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Ubuntu"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "short-empty",
+    "request": {
+      "op": "short_distro_name",
+      "name": "",
+      "version": 1
+    },
+    "expected": {
+      "short_name": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "short-null",
+    "request": {
+      "op": "short_distro_name",
+      "name": null,
+      "version": 1
+    },
+    "expected": {
+      "short_name": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "short-nonstring",
+    "request": {
+      "op": "short_distro_name",
+      "name": 42,
+      "version": 1
+    },
+    "expected": {
+      "short_name": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "short-opensuse-case",
+    "request": {
+      "op": "short_distro_name",
+      "name": "openSUSE Tumbleweed",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "openSUSE"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "host-both",
+    "request": {
+      "op": "parse_host_info",
+      "os_text": "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nVERSION=\"13 (trixie)\"\nID=debian\n---DEBIAN_VERSION---\n13.7\n",
+      "cpu_text": "model name : AMD EPYC 7J13 64-Core",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian 13.7",
+      "cpu_model": "AMD EPYC 7J13"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "host-os-only",
+    "request": {
+      "op": "parse_host_info",
+      "os_text": "PRETTY_NAME=\"Ubuntu 22.04.3 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"22.04\"\nID=ubuntu\n---DEBIAN_VERSION---\n\n",
+      "cpu_text": null,
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Ubuntu 22.04",
+      "cpu_model": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "host-neither",
+    "request": {
+      "op": "parse_host_info",
+      "version": 1
+    },
+    "expected": {
+      "os_version": null,
+      "cpu_model": null
+    },
+    "rust_ok": true
+  }
+]

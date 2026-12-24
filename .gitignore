@@ -39,3 +39,6 @@ docs/rbot-sh_client_bot.sh
 # --- 测试预设（本地测试运行会写进假数据，机器人实际读的是部署机上的那份） ---
 tgbot/presets.json
 presets.json
+
+# --- Rust 构建产物 ---
+rust/*/target/

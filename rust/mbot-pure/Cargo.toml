@@ -1,0 +1,8 @@
+[package]
+name = "mbot-pure"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "M.Bot pure-logic modules (DD script generation, version check, log parsing); no execution layer"
+
+[dependencies]
