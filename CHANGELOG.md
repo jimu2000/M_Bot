@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.17] - 2026-12-25
+
+- **Rust capacity-retry 模块入仓（影子运行）**：`rust/capacity-retry/` 新增抢机决策纯逻辑（容量重试 25±5s、429 退避 60→600、额度瞬态重试上限 3、循环上限判定、规格选择与额度检查清单，对 oci/grabber.py + oci/quota.py 差分）；std-only 零第三方依赖，JSON stdin/stdout schema_version=1，解析错误 exit 2 由 Python 回退。合并时核对规格包 grabber.py 与公开版差异：规格包默认上限 1440 次/12 小时，公开版默认无限（RUN_MAX_* = 0），已对齐公开版（absent/null/0/负数=无限，正数才设上限）并重跑差分 70/70（60 决策+10 错误）、cargo test 7/7；quota.py 规格与公开版逐字节一致。未接执行、未部署，Python 仍是线上路径。
+
 ## [3.16] - 2026-12-25
 
 - **Rust 实例命名/规格解析入仓（影子运行）**：`rust/mbot-pure/src/instance.rs` 新增实例纯逻辑（resolve_shape/arch/spec、validate_shape_name、parse_custom、generate/uniquify/validate_display_name、image_arch_from_name、normalize_shape、A1 单实例上限、shape_config_needed、validate_resize，对 tgbot/boot_form.py、oci/quota.py、oci/instance.py、handlers_extra 差分 64/64）；std-only 零第三方依赖，本机 cargo build/clippy -D warnings 与差分 fixture 对公开版 Python 原文重生成逐行一致、cargo test 8/8 独立复验全过。已知差异：parse_custom 拒绝 Python int() 下划线写法；其他形状命名时间戳由调用方传入。未接执行、未部署，Python 仍是线上路径。

@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.17] - 2026-12-25
+
+- **Rust capacity-retry module added (shadow mode)**: `rust/capacity-retry/` adds pure grab-loop decision logic (capacity retry 25±5s, 429 backoff 60→600, quota-transient retry cap 3, loop-cap checks, spec selection and quota-check list; differential against oci/grabber.py + oci/quota.py); std-only with zero third-party dependencies, JSON stdin/stdout schema_version=1, parse errors exit 2 so Python falls back. On merge the spec package grabber.py was checked against the public tree: its default caps were 1440 attempts / 12h while the public tree defaults to unlimited (RUN_MAX_* = 0), so defaults were aligned to the public tree (absent/null/0/negative = unlimited, positive opts into a cap) and the differential re-run at 70/70 (60 decision + 10 error), cargo test 7/7; the quota.py spec matched the public tree byte-for-byte. Not wired into execution, not deployed; Python remains the live path.
+
 ## [3.16] - 2026-12-25
 
 - **Rust instance naming/spec parsing added (shadow mode)**: `rust/mbot-pure/src/instance.rs` adds pure instance logic (resolve_shape/arch/spec, validate_shape_name, parse_custom, generate/uniquify/validate_display_name, image_arch_from_name, normalize_shape, A1 single-instance cap, shape_config_needed, validate_resize; differential 64/64 against tgbot/boot_form.py, oci/quota.py, oci/instance.py and handlers_extra). Std-only with zero third-party dependencies; independently re-verified locally with cargo build, clippy -D warnings, fixture regenerated from the public Python sources byte-identical, cargo test 8/8. Known differences: parse_custom rejects Python int() underscore literals; other-shape name stamps are caller-supplied. Not wired into execution, not deployed; Python remains the live path.

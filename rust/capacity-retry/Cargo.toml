@@ -1,0 +1,14 @@
+[package]
+name = "capacity-retry"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure-logic capacity retry/backoff/spec-selection decision module (M_Bot oci/grabber.py + oci/quota.py port). No OCI execution, no deployment side effects."
+
+# std-only by design: no dependencies (checked: nothing to license-audit
+# beyond std). JSON handling is hand-written in src/json.rs, reused from
+# the sibling traffic-guard crate (same repo, MIT), so no crates.io access.
+[dependencies]
+
+[profile.release]
+opt-level = 2
