@@ -1,0 +1,6193 @@
+[
+ {
+  "name": "panel_region-0",
+  "op": "panel_region",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "region": null
+  }
+ },
+ {
+  "name": "panel_region-1",
+  "op": "panel_region",
+  "input": {
+   "id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaafake"
+  },
+  "expected": {
+   "ok": true,
+   "region": "ap-singapore-1"
+  }
+ },
+ {
+  "name": "panel_region-2",
+  "op": "panel_region",
+  "input": {
+   "id": "ocid1.securitylist.oc1..xxxxxxxx"
+  },
+  "expected": {
+   "ok": true,
+   "region": null
+  }
+ },
+ {
+  "name": "panel_region-3",
+  "op": "panel_region",
+  "input": {
+   "id": "ocid1.instance.oc1..aaaa"
+  },
+  "expected": {
+   "ok": true,
+   "region": null
+  }
+ },
+ {
+  "name": "panel_region-4",
+  "op": "panel_region",
+  "input": {
+   "id": "x"
+  },
+  "expected": {
+   "ok": true,
+   "region": null
+  }
+ },
+ {
+  "name": "panel_region-5",
+  "op": "panel_region",
+  "input": {
+   "id": null
+  },
+  "expected": {
+   "ok": true,
+   "region": null
+  }
+ },
+ {
+  "name": "panel_region-6",
+  "op": "panel_region",
+  "input": {
+   "id": 5
+  },
+  "expected": {
+   "ok": true,
+   "region": null
+  }
+ },
+ {
+  "name": "panel_cli-7",
+  "op": "panel_cli",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "cli": null
+  }
+ },
+ {
+  "name": "panel_cli-8",
+  "op": "panel_cli",
+  "input": {
+   "region": "ap-singapore-1",
+   "profiles": [
+    {
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1"
+    },
+    {
+     "profile": "B",
+     "region": "us-ashburn-1"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "cli": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   }
+  }
+ },
+ {
+  "name": "panel_cli-9",
+  "op": "panel_cli",
+  "input": {
+   "region": "eu-frankfurt-1",
+   "profiles": []
+  },
+  "expected": {
+   "ok": true,
+   "cli": null
+  }
+ },
+ {
+  "name": "panel_cli-10",
+  "op": "panel_cli",
+  "input": {
+   "region": "r1",
+   "profiles": {
+    "A": {
+     "region": "r1"
+    }
+   }
+  },
+  "expected": {
+   "ok": true,
+   "cli": {
+    "profile": "A",
+    "region": "r1"
+   }
+  }
+ },
+ {
+  "name": "panel_cli-11",
+  "op": "panel_cli",
+  "input": {
+   "profiles": [
+    {
+     "profile": "A",
+     "region": "r1"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "cli": null
+  }
+ },
+ {
+  "name": "unwrap_result-12",
+  "op": "unwrap_result",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "result": null
+  }
+ },
+ {
+  "name": "unwrap_result-13",
+  "op": "unwrap_result",
+  "input": {
+   "result": {
+    "data": [
+     1,
+     2
+    ]
+   }
+  },
+  "expected": {
+   "ok": true,
+   "result": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "name": "unwrap_result-14",
+  "op": "unwrap_result",
+  "input": {
+   "result": {
+    "a": 1
+   }
+  },
+  "expected": {
+   "ok": true,
+   "result": {
+    "a": 1
+   }
+  }
+ },
+ {
+  "name": "unwrap_result-15",
+  "op": "unwrap_result",
+  "input": {
+   "result": [
+    1
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "result": [
+    1
+   ]
+  }
+ },
+ {
+  "name": "unwrap_result-16",
+  "op": "unwrap_result",
+  "input": {
+   "result": null
+  },
+  "expected": {
+   "ok": true,
+   "result": null
+  }
+ },
+ {
+  "name": "unwrap_result-17",
+  "op": "unwrap_result",
+  "input": {
+   "result": {
+    "data": null
+   }
+  },
+  "expected": {
+   "ok": true,
+   "result": null
+  }
+ },
+ {
+  "name": "tg_reply-18",
+  "op": "tg_reply",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "call": "reply",
+   "chat": null,
+   "text": null,
+   "reply_markup": null,
+   "parse_mode": null
+  }
+ },
+ {
+  "name": "tg_reply-19",
+  "op": "tg_reply",
+  "input": {
+   "chat": 1,
+   "text": "你好"
+  },
+  "expected": {
+   "ok": true,
+   "call": "reply",
+   "chat": 1,
+   "text": "你好",
+   "reply_markup": null,
+   "parse_mode": null
+  }
+ },
+ {
+  "name": "tg_reply-20",
+  "op": "tg_reply",
+  "input": {
+   "message": {
+    "message_id": 11,
+    "chat": 1001
+   },
+   "text": "x",
+   "markup": {
+    "inline": []
+   },
+   "parse_mode": "HTML"
+  },
+  "expected": {
+   "ok": true,
+   "call": "reply",
+   "chat": 1001,
+   "text": "x",
+   "reply_markup": {
+    "inline": []
+   },
+   "parse_mode": "HTML"
+  }
+ },
+ {
+  "name": "tg_edit_progress-21",
+  "op": "tg_edit_progress",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "edited": false
+  }
+ },
+ {
+  "name": "tg_edit_progress-22",
+  "op": "tg_edit_progress",
+  "input": {
+   "message": {
+    "message_id": 11,
+    "chat": 1001
+   },
+   "text": "进度"
+  },
+  "expected": {
+   "ok": true,
+   "edited": true,
+   "chat": 1001,
+   "message_id": 11,
+   "text": "进度",
+   "reply_markup": null
+  }
+ },
+ {
+  "name": "tg_edit_progress-23",
+  "op": "tg_edit_progress",
+  "input": {
+   "message": {
+    "message_id": 11,
+    "chat": 1001
+   },
+   "error_stage": "edit"
+  },
+  "expected": {
+   "ok": true,
+   "edited": false,
+   "debug": true
+  }
+ },
+ {
+  "name": "tg_edit_progress-24",
+  "op": "tg_edit_progress",
+  "input": {
+   "message_id": 3,
+   "chat": 2,
+   "text": "t"
+  },
+  "expected": {
+   "ok": true,
+   "edited": true,
+   "chat": 2,
+   "message_id": 3,
+   "text": "t",
+   "reply_markup": null
+  }
+ },
+ {
+  "name": "tg_delete_msg-25",
+  "op": "tg_delete_msg",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "deleted": false
+  }
+ },
+ {
+  "name": "tg_delete_msg-26",
+  "op": "tg_delete_msg",
+  "input": {
+   "message": {
+    "message_id": 11,
+    "chat": 1001
+   }
+  },
+  "expected": {
+   "ok": true,
+   "deleted": true,
+   "chat": 1001,
+   "message_id": 11
+  }
+ },
+ {
+  "name": "tg_delete_msg-27",
+  "op": "tg_delete_msg",
+  "input": {
+   "message": {
+    "message_id": 11,
+    "chat": 1001
+   },
+   "error_stage": "delete"
+  },
+  "expected": {
+   "ok": true,
+   "deleted": false,
+   "debug": true
+  }
+ },
+ {
+  "name": "tg_delete_msg-28",
+  "op": "tg_delete_msg",
+  "input": {
+   "message_id": 3
+  },
+  "expected": {
+   "ok": true,
+   "deleted": true,
+   "chat": null,
+   "message_id": 3
+  }
+ },
+ {
+  "name": "tg_delete_prompts-29",
+  "op": "tg_delete_prompts",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "deleted": 0,
+   "prompts": []
+  }
+ },
+ {
+  "name": "tg_delete_prompts-30",
+  "op": "tg_delete_prompts",
+  "input": {
+   "prompts": [
+    1,
+    2
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "deleted": 2,
+   "prompts": []
+  }
+ },
+ {
+  "name": "tg_delete_prompts-31",
+  "op": "tg_delete_prompts",
+  "input": {
+   "prompts": [
+    1
+   ],
+   "error_stage": "delete"
+  },
+  "expected": {
+   "ok": true,
+   "deleted": 0,
+   "prompts": [
+    1
+   ],
+   "debug": true
+  }
+ },
+ {
+  "name": "tg_delete_prompts-32",
+  "op": "tg_delete_prompts",
+  "input": {
+   "prompts": "x"
+  },
+  "expected": {
+   "ok": true,
+   "deleted": 0,
+   "prompts": []
+  }
+ },
+ {
+  "name": "tg_track_switch-33",
+  "op": "tg_track_switch",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "tracked": true,
+   "chat": null,
+   "message_id": null,
+   "kind": null
+  }
+ },
+ {
+  "name": "tg_track_switch-34",
+  "op": "tg_track_switch",
+  "input": {
+   "message": {
+    "message_id": 11,
+    "chat": 1001
+   },
+   "kind": "start"
+  },
+  "expected": {
+   "ok": true,
+   "tracked": true,
+   "chat": 1001,
+   "message_id": 11,
+   "kind": "start"
+  }
+ },
+ {
+  "name": "tg_track_switch-35",
+  "op": "tg_track_switch",
+  "input": {
+   "chat": 1,
+   "message_id": 2,
+   "kind": "stop"
+  },
+  "expected": {
+   "ok": true,
+   "tracked": true,
+   "chat": 1,
+   "message_id": 2,
+   "kind": "stop"
+  }
+ },
+ {
+  "name": "tg_delete_switch-36",
+  "op": "tg_delete_switch",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "deleted": false,
+   "chat": null,
+   "message_id": null
+  }
+ },
+ {
+  "name": "tg_delete_switch-37",
+  "op": "tg_delete_switch",
+  "input": {
+   "message": {
+    "message_id": 11,
+    "chat": 1001
+   }
+  },
+  "expected": {
+   "ok": true,
+   "deleted": true,
+   "chat": 1001,
+   "message_id": 11
+  }
+ },
+ {
+  "name": "tg_delete_switch-38",
+  "op": "tg_delete_switch",
+  "input": {
+   "message": {
+    "message_id": 11,
+    "chat": 1001
+   },
+   "error_stage": "delete"
+  },
+  "expected": {
+   "ok": true,
+   "deleted": false,
+   "debug": true
+  }
+ },
+ {
+  "name": "tg_duplicate_switch-39",
+  "op": "tg_duplicate_switch",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "duplicate": false,
+   "message_id": null
+  }
+ },
+ {
+  "name": "tg_duplicate_switch-40",
+  "op": "tg_duplicate_switch",
+  "input": {
+   "message_id": 11,
+   "existing": [
+    11,
+    12
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "duplicate": true,
+   "message_id": 11
+  }
+ },
+ {
+  "name": "tg_duplicate_switch-41",
+  "op": "tg_duplicate_switch",
+  "input": {
+   "message_id": 9,
+   "existing": [
+    11
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "duplicate": false,
+   "message_id": 9
+  }
+ },
+ {
+  "name": "tg_duplicate_switch-42",
+  "op": "tg_duplicate_switch",
+  "input": {
+   "duplicate": true
+  },
+  "expected": {
+   "ok": true,
+   "duplicate": true,
+   "message_id": null
+  }
+ },
+ {
+  "name": "tg_switch_label-43",
+  "op": "tg_switch_label",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "label": "切换"
+  }
+ },
+ {
+  "name": "tg_switch_label-44",
+  "op": "tg_switch_label",
+  "input": {
+   "kind": "start"
+  },
+  "expected": {
+   "ok": true,
+   "label": "开机"
+  }
+ },
+ {
+  "name": "tg_switch_label-45",
+  "op": "tg_switch_label",
+  "input": {
+   "kind": "terminate"
+  },
+  "expected": {
+   "ok": true,
+   "label": "删除"
+  }
+ },
+ {
+  "name": "tg_switch_label-46",
+  "op": "tg_switch_label",
+  "input": {
+   "kind": "other"
+  },
+  "expected": {
+   "ok": true,
+   "label": "切换"
+  }
+ },
+ {
+  "name": "tg_switch_label-47",
+  "op": "tg_switch_label",
+  "input": {
+   "label": "自定义",
+   "kind": "start"
+  },
+  "expected": {
+   "ok": true,
+   "label": "自定义"
+  }
+ },
+ {
+  "name": "tg_show_menu-48",
+  "op": "tg_show_menu",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "call": "show_menu",
+   "chat": null,
+   "text": "主菜单",
+   "reply_markup": null
+  }
+ },
+ {
+  "name": "tg_show_menu-49",
+  "op": "tg_show_menu",
+  "input": {
+   "chat": 1
+  },
+  "expected": {
+   "ok": true,
+   "call": "show_menu",
+   "chat": 1,
+   "text": "主菜单",
+   "reply_markup": null
+  }
+ },
+ {
+  "name": "tg_show_menu-50",
+  "op": "tg_show_menu",
+  "input": {
+   "chat": 1,
+   "text": "菜单",
+   "markup": {
+    "a": 1
+   }
+  },
+  "expected": {
+   "ok": true,
+   "call": "show_menu",
+   "chat": 1,
+   "text": "菜单",
+   "reply_markup": {
+    "a": 1
+   }
+  }
+ },
+ {
+  "name": "tg_reply_prompt-51",
+  "op": "tg_reply_prompt",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "call": "reply_prompt",
+   "chat": null,
+   "text": null,
+   "tracked": true,
+   "kind": null
+  }
+ },
+ {
+  "name": "tg_reply_prompt-52",
+  "op": "tg_reply_prompt",
+  "input": {
+   "chat": 1,
+   "text": "请输入",
+   "kind": "boot_name"
+  },
+  "expected": {
+   "ok": true,
+   "call": "reply_prompt",
+   "chat": 1,
+   "text": "请输入",
+   "tracked": true,
+   "kind": "boot_name"
+  }
+ },
+ {
+  "name": "tg_callback_data-53",
+  "op": "tg_callback_data",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "data": ""
+  }
+ },
+ {
+  "name": "tg_callback_data-54",
+  "op": "tg_callback_data",
+  "input": {
+   "query_present": true,
+   "data": "x:1"
+  },
+  "expected": {
+   "ok": true,
+   "data": "x:1"
+  }
+ },
+ {
+  "name": "tg_callback_data-55",
+  "op": "tg_callback_data",
+  "input": {
+   "query_present": false,
+   "data": "x:1"
+  },
+  "expected": {
+   "ok": true,
+   "data": ""
+  }
+ },
+ {
+  "name": "tg_callback_data-56",
+  "op": "tg_callback_data",
+  "input": {
+   "query_present": true
+  },
+  "expected": {
+   "ok": true,
+   "data": ""
+  }
+ },
+ {
+  "name": "load_presets-57",
+  "op": "load_presets",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": []
+  }
+ },
+ {
+  "name": "load_presets-58",
+  "op": "load_presets",
+  "input": {
+   "data": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ]
+  }
+ },
+ {
+  "name": "load_presets-59",
+  "op": "load_presets",
+  "input": {
+   "data": {
+    "a": 1
+   }
+  },
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": []
+  }
+ },
+ {
+  "name": "load_presets-60",
+  "op": "load_presets",
+  "input": {
+   "error_stage": "os",
+   "data": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": []
+  }
+ },
+ {
+  "name": "load_presets-61",
+  "op": "load_presets",
+  "input": {
+   "error_stage": "value"
+  },
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": []
+  }
+ },
+ {
+  "name": "load_presets-62",
+  "op": "load_presets",
+  "input": {
+   "path": "p.json",
+   "data": []
+  },
+  "expected": {
+   "ok": true,
+   "path": "p.json",
+   "presets": []
+  }
+ },
+ {
+  "name": "save_preset-63",
+  "op": "save_preset",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": [
+    {
+     "saved_at": null
+    }
+   ],
+   "atomic": true,
+   "mode": 600
+  }
+ },
+ {
+  "name": "save_preset-64",
+  "op": "save_preset",
+  "input": {
+   "preset": {
+    "name": "新",
+    "root_password": "fake"
+   },
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ],
+   "now": 100
+  },
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    },
+    {
+     "name": "新",
+     "saved_at": 100
+    }
+   ],
+   "atomic": true,
+   "mode": 600
+  }
+ },
+ {
+  "name": "save_preset-65",
+  "op": "save_preset",
+  "input": {
+   "preset": {},
+   "presets": null
+  },
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": [
+    {
+     "saved_at": null
+    }
+   ],
+   "atomic": true,
+   "mode": 600
+  }
+ },
+ {
+  "name": "update_preset-66",
+  "op": "update_preset",
+  "input": {
+   "idx": 0,
+   "preset": {
+    "name": "改"
+   },
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ],
+   "now": 2
+  },
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": [
+    {
+     "name": "改",
+     "saved_at": 2
+    },
+    {
+     "name": "预设乙"
+    }
+   ],
+   "atomic": true,
+   "mode": 600,
+   "updated": true
+  }
+ },
+ {
+  "name": "update_preset-67",
+  "op": "update_preset",
+  "input": {
+   "idx": 9,
+   "preset": {},
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ],
+   "atomic": true,
+   "mode": 600,
+   "updated": false
+  }
+ },
+ {
+  "name": "update_preset-68",
+  "op": "update_preset",
+  "input": {
+   "idx": -1,
+   "preset": {},
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ],
+   "atomic": true,
+   "mode": 600,
+   "updated": false
+  }
+ },
+ {
+  "name": "update_preset-69",
+  "op": "update_preset",
+  "input": {
+   "presets": []
+  },
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": [],
+   "atomic": true,
+   "mode": 600,
+   "updated": false
+  }
+ },
+ {
+  "name": "delete_preset-70",
+  "op": "delete_preset",
+  "input": {
+   "idx": 1,
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    }
+   ],
+   "atomic": true,
+   "mode": 600,
+   "deleted": true
+  }
+ },
+ {
+  "name": "delete_preset-71",
+  "op": "delete_preset",
+  "input": {
+   "idx": 9,
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ],
+   "atomic": true,
+   "mode": 600,
+   "deleted": false
+  }
+ },
+ {
+  "name": "delete_preset-72",
+  "op": "delete_preset",
+  "input": {
+   "idx": "x",
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "presets.json",
+   "presets": [
+    {
+     "name": "预设甲",
+     "shape": "E2"
+    },
+    {
+     "name": "预设乙"
+    }
+   ],
+   "atomic": true,
+   "mode": 600,
+   "deleted": false
+  }
+ },
+ {
+  "name": "fmt_usage_monthly-73",
+  "op": "fmt_usage_monthly",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "近 3 个月没有用量记录。"
+  }
+ },
+ {
+  "name": "fmt_usage_monthly-74",
+  "op": "fmt_usage_monthly",
+  "input": {
+   "months": 6
+  },
+  "expected": {
+   "ok": true,
+   "text": "近 6 个月没有用量记录。"
+  }
+ },
+ {
+  "name": "fmt_usage_monthly-75",
+  "op": "fmt_usage_monthly",
+  "input": {
+   "items": [
+    {
+     "time": "2026-11-01",
+     "amount": 1.5,
+     "currency": "SGD",
+     "service": "Compute",
+     "quantity": 10
+    },
+    {
+     "time": "2026-12-01",
+     "amount": 2.25,
+     "currency": "SGD",
+     "service": "Data Transfer",
+     "quantity": 3.5
+    },
+    {
+     "amount": "bad",
+     "service": "Data Transfer",
+     "quantity": 1
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "📈 近 3 个月流量与费用：\n\n• 2026-11：费用 1.50 SGD，出站流量 0.00 GB\n• 2026-12：费用 2.25 SGD，出站流量 3.50 GB\n• 未知：费用 0.00 SGD，出站流量 1.00 GB\n\n合计：3.75 SGD"
+  }
+ },
+ {
+  "name": "fmt_usage_monthly-76",
+  "op": "fmt_usage_monthly",
+  "input": {
+   "items": [
+    {
+     "time": "2026-12-01",
+     "amount": 0
+    }
+   ],
+   "currencies": [
+    "USD"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "📈 近 3 个月流量与费用：\n\n• 2026-12：费用 0.00 USD，出站流量 0.00 GB\n\n合计：0.00 USD"
+  }
+ },
+ {
+  "name": "fmt_usage_totals-77",
+  "op": "fmt_usage_totals",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "没有配置任何账号。"
+  }
+ },
+ {
+  "name": "fmt_usage_totals-78",
+  "op": "fmt_usage_totals",
+  "input": {
+   "entries": [
+    {
+     "label": "甲账号",
+     "total": 1.5,
+     "currency": "SGD"
+    },
+    {
+     "label": "乙账号",
+     "total": null
+    },
+    {
+     "profile": "C",
+     "total": 2.25
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "💰 近 3 个月总花费（3 个账号）：\n\n• 甲账号：1.50 SGD\n• 乙账号：查询失败\n• C：2.25 SGD\n\n合计：3.75 SGD"
+  }
+ },
+ {
+  "name": "fmt_usage_totals-79",
+  "op": "fmt_usage_totals",
+  "input": {
+   "entries": [
+    {
+     "label": "甲"
+    }
+   ],
+   "months": 1
+  },
+  "expected": {
+   "ok": true,
+   "text": "💰 近 1 个月总花费（1 个账号）：\n\n• 甲：查询失败\n\n合计：0.00 SGD"
+  }
+ },
+ {
+  "name": "fmt_monthly_costs-80",
+  "op": "fmt_monthly_costs",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "没有配置任何账号。"
+  }
+ },
+ {
+  "name": "fmt_monthly_costs-81",
+  "op": "fmt_monthly_costs",
+  "input": {
+   "now_month": "2026-12",
+   "entries": [
+    {
+     "label": "甲",
+     "month": "2026-12",
+     "cost": 0.5,
+     "budget": 1.0,
+     "currency": "SGD",
+     "regions": [
+      "ap-singapore-1"
+     ],
+     "invoices": [
+      {
+       "date": "2026-12-01",
+       "number": "INV1",
+       "amount": 0.5,
+       "unpaid": true
+      }
+     ]
+    },
+    {
+     "label": "乙",
+     "cost": 2.5,
+     "budget": 1.0,
+     "invoices_available": false
+    },
+    {
+     "label": "丙",
+     "error": "boom"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "💰 本月消费（2026-12，3 个账号）：\n\n• 甲：0.50 SGD（预算 1.00） ✅ 未超预算\n  订阅区域：ap-singapore-1\n  发票：\n  • 2026-12-01 INV1 0.50 SGD ⚠️ 未缴\n• 乙：2.50 SGD（预算 1.00） ⚠️ 已超预算\n  发票：暂无发票记录/不可用\n• 丙：查询失败\n\n合计：3.00 SGD"
+  }
+ },
+ {
+  "name": "fmt_monthly_costs-82",
+  "op": "fmt_monthly_costs",
+  "input": {
+   "entries": [
+    {
+     "profile": "D",
+     "cost": 1
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "💰 本月消费（?，1 个账号）：\n\n• D：1.00 SGD\n\n合计：1.00 SGD"
+  }
+ },
+ {
+  "name": "get_tenancy-83",
+  "op": "get_tenancy",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "compartment": null,
+   "tenancy": {}
+  }
+ },
+ {
+  "name": "get_tenancy-84",
+  "op": "get_tenancy",
+  "input": {
+   "compartment": "c1",
+   "result": {
+    "data": {
+     "name": "甲"
+    }
+   }
+  },
+  "expected": {
+   "ok": true,
+   "compartment": "c1",
+   "tenancy": {
+    "name": "甲"
+   }
+  }
+ },
+ {
+  "name": "get_tenancy-85",
+  "op": "get_tenancy",
+  "input": {
+   "result": [
+    1
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "compartment": null,
+   "tenancy": {}
+  }
+ },
+ {
+  "name": "get_tenancy-86",
+  "op": "get_tenancy",
+  "input": {
+   "result": {
+    "name": "乙"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "compartment": null,
+   "tenancy": {
+    "name": "乙"
+   }
+  }
+ },
+ {
+  "name": "fmt_tenancy-87",
+  "op": "fmt_tenancy",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "订阅信息：无法解析返回结果。"
+  }
+ },
+ {
+  "name": "fmt_tenancy-88",
+  "op": "fmt_tenancy",
+  "input": {
+   "data": {}
+  },
+  "expected": {
+   "ok": true,
+   "text": "订阅信息：无法解析返回结果。"
+  }
+ },
+ {
+  "name": "fmt_tenancy-89",
+  "op": "fmt_tenancy",
+  "input": {
+   "data": {
+    "name": "甲租户",
+    "home_region": "ap-singapore-1",
+    "description": "说明"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "📄 订阅信息：\n\n名称：甲租户\nHome 区域：ap-singapore-1\n描述：说明"
+  }
+ },
+ {
+  "name": "fmt_tenancy-90",
+  "op": "fmt_tenancy",
+  "input": {
+   "data": {
+    "home": "us-ashburn-1"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "📄 订阅信息：\n\n名称：?\nHome 区域：us-ashburn-1"
+  }
+ },
+ {
+  "name": "fmt_tenancies-91",
+  "op": "fmt_tenancies",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "没有配置任何账号。"
+  }
+ },
+ {
+  "name": "fmt_tenancies-92",
+  "op": "fmt_tenancies",
+  "input": {
+   "entries": [
+    {
+     "label": "甲",
+     "data": {
+      "name": "甲租户",
+      "home_region": "r1"
+     }
+    },
+    {
+     "label": "乙",
+     "data": null
+    },
+    {
+     "profile": "C",
+     "data": {}
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "📄 订阅信息（3 个账号）：\n\n甲\n名称：甲租户\nHome 区域：r1\n\n乙\n查询失败。\n\nC\n查询失败。"
+  }
+ },
+ {
+  "name": "list_iam_users-93",
+  "op": "list_iam_users",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "compartment": null,
+   "users": []
+  }
+ },
+ {
+  "name": "list_iam_users-94",
+  "op": "list_iam_users",
+  "input": {
+   "compartment": "c1",
+   "result": {
+    "data": [
+     {
+      "id": "u1",
+      "name": "甲",
+      "state": "ACTIVE",
+      "email": "a@example.com"
+     },
+     {
+      "id": "u2",
+      "name": "乙",
+      "state": "INACTIVE"
+     },
+     {
+      "id": "u3",
+      "state": "CREATING",
+      "email": "c@example.com"
+     }
+    ]
+   }
+  },
+  "expected": {
+   "ok": true,
+   "compartment": "c1",
+   "users": [
+    {
+     "id": "u1",
+     "name": "甲",
+     "state": "ACTIVE",
+     "email": "a@example.com"
+    },
+    {
+     "id": "u2",
+     "name": "乙",
+     "state": "INACTIVE"
+    },
+    {
+     "id": "u3",
+     "state": "CREATING",
+     "email": "c@example.com"
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_iam_users-95",
+  "op": "list_iam_users",
+  "input": {
+   "result": [
+    {
+     "id": "u1",
+     "name": "甲",
+     "state": "ACTIVE",
+     "email": "a@example.com"
+    },
+    {
+     "id": "u2",
+     "name": "乙",
+     "state": "INACTIVE"
+    },
+    {
+     "id": "u3",
+     "state": "CREATING",
+     "email": "c@example.com"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "compartment": null,
+   "users": [
+    {
+     "id": "u1",
+     "name": "甲",
+     "state": "ACTIVE",
+     "email": "a@example.com"
+    },
+    {
+     "id": "u2",
+     "name": "乙",
+     "state": "INACTIVE"
+    },
+    {
+     "id": "u3",
+     "state": "CREATING",
+     "email": "c@example.com"
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_iam_users-96",
+  "op": "list_iam_users",
+  "input": {
+   "result": {
+    "x": 1
+   }
+  },
+  "expected": {
+   "ok": true,
+   "compartment": null,
+   "users": []
+  }
+ },
+ {
+  "name": "fmt_user_list-97",
+  "op": "fmt_user_list",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "该租户下没有 IAM 用户。"
+  }
+ },
+ {
+  "name": "fmt_user_list-98",
+  "op": "fmt_user_list",
+  "input": {
+   "users": [
+    {
+     "id": "u1",
+     "name": "甲",
+     "state": "ACTIVE",
+     "email": "a@example.com"
+    },
+    {
+     "id": "u2",
+     "name": "乙",
+     "state": "INACTIVE"
+    },
+    {
+     "id": "u3",
+     "state": "CREATING",
+     "email": "c@example.com"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "👥 云账户（3 个用户）：\n\n点下面按钮查看详情或操作。"
+  }
+ },
+ {
+  "name": "fmt_user_list-99",
+  "op": "fmt_user_list",
+  "input": {
+   "users": []
+  },
+  "expected": {
+   "ok": true,
+   "text": "该租户下没有 IAM 用户。"
+  }
+ },
+ {
+  "name": "user_button-100",
+  "op": "user_button",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "👤 ?"
+  }
+ },
+ {
+  "name": "user_button-101",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "id": "u1",
+    "name": "甲",
+    "state": "ACTIVE",
+    "email": "a@example.com"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 甲"
+  }
+ },
+ {
+  "name": "user_button-102",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "id": "u2",
+    "name": "乙",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 乙 · 已停用"
+  }
+ },
+ {
+  "name": "user_button-103",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "id": "u3",
+    "state": "CREATING",
+    "email": "c@example.com"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 ? · CREATING"
+  }
+ },
+ {
+  "name": "fmt_emails-104",
+  "op": "fmt_emails",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "没有查到任何用户邮箱。"
+  }
+ },
+ {
+  "name": "fmt_emails-105",
+  "op": "fmt_emails",
+  "input": {
+   "users": [
+    {
+     "id": "u1",
+     "name": "甲",
+     "state": "ACTIVE",
+     "email": "a@example.com"
+    },
+    {
+     "id": "u2",
+     "name": "乙",
+     "state": "INACTIVE"
+    },
+    {
+     "id": "u3",
+     "state": "CREATING",
+     "email": "c@example.com"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "📧 用户邮箱（2 个）：\n\n• a@example.com\n• c@example.com"
+  }
+ },
+ {
+  "name": "fmt_emails-106",
+  "op": "fmt_emails",
+  "input": {
+   "users": [
+    {
+     "name": "甲"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "没有查到任何用户邮箱。"
+  }
+ },
+ {
+  "name": "list_work_requests-107",
+  "op": "list_work_requests",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "compartment": null,
+   "limit": 10,
+   "requests": []
+  }
+ },
+ {
+  "name": "list_work_requests-108",
+  "op": "list_work_requests",
+  "input": {
+   "result": [
+    {
+     "op": "Launch",
+     "status": "FAILED",
+     "accepted": "2026-12-01T02:00:00Z"
+    },
+    {
+     "op": "Launch",
+     "status": "FAILED",
+     "accepted": "2026-12-01T02:00:00Z"
+    },
+    {
+     "op": "Launch",
+     "status": "FAILED",
+     "accepted": "2026-12-01T02:00:00Z"
+    }
+   ],
+   "limit": 2
+  },
+  "expected": {
+   "ok": true,
+   "compartment": null,
+   "limit": 2,
+   "requests": [
+    {
+     "op": "Launch",
+     "status": "FAILED",
+     "accepted": "2026-12-01T02:00:00Z"
+    },
+    {
+     "op": "Launch",
+     "status": "FAILED",
+     "accepted": "2026-12-01T02:00:00Z"
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_work_requests-109",
+  "op": "list_work_requests",
+  "input": {
+   "result": [],
+   "limit": -1
+  },
+  "expected": {
+   "ok": true,
+   "compartment": null,
+   "limit": -1,
+   "requests": []
+  }
+ },
+ {
+  "name": "fmt_work_requests-110",
+  "op": "fmt_work_requests",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "最近没有工作请求记录。"
+  }
+ },
+ {
+  "name": "fmt_work_requests-111",
+  "op": "fmt_work_requests",
+  "input": {
+   "requests": [
+    {
+     "op": "LaunchInstance",
+     "status": "FAILED",
+     "accepted": "2026-12-01T02:00:00Z"
+    },
+    {
+     "operation": "Terminate",
+     "status": "SUCCEEDED",
+     "accepted": "2026-12-02T03:00:00Z"
+    },
+    {}
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "🛠 最近工作请求：\n\n❌ LaunchInstance：FAILED（2026-12-01 02:00:00）\n• Terminate：SUCCEEDED（2026-12-02 03:00:00）\n• ?：?（）"
+  }
+ },
+ {
+  "name": "list_regions-112",
+  "op": "list_regions",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "compartment": null,
+   "regions": []
+  }
+ },
+ {
+  "name": "list_regions-113",
+  "op": "list_regions",
+  "input": {
+   "result": {
+    "data": [
+     {
+      "name": "r1"
+     }
+    ]
+   }
+  },
+  "expected": {
+   "ok": true,
+   "compartment": null,
+   "regions": [
+    {
+     "name": "r1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "fmt_regions-114",
+  "op": "fmt_regions",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "没有查到已订阅区域。"
+  }
+ },
+ {
+  "name": "fmt_regions-115",
+  "op": "fmt_regions",
+  "input": {
+   "regions": [
+    {
+     "name": "ap-singapore-1",
+     "home": true,
+     "status": "READY"
+    },
+    {
+     "key": "us-ashburn-1"
+    },
+    {}
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "🌍 已订阅区域：\n\n• ap-singapore-1（Home 区域）：READY\n• us-ashburn-1：?\n• ?：?"
+  }
+ },
+ {
+  "name": "profile_regions-116",
+  "op": "profile_regions",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "regions": {},
+   "cached": false,
+   "cache_at": null
+  }
+ },
+ {
+  "name": "profile_regions-117",
+  "op": "profile_regions",
+  "input": {
+   "cache": {
+    "DEFAULT": [
+     "r1"
+    ]
+   },
+   "cache_at": 100,
+   "now": 200,
+   "profiles": [
+    "DEFAULT"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "regions": {
+    "DEFAULT": [
+     "r1"
+    ]
+   },
+   "cached": true,
+   "cache_at": 100
+  }
+ },
+ {
+  "name": "profile_regions-118",
+  "op": "profile_regions",
+  "input": {
+   "cache": {
+    "DEFAULT": [
+     "r1"
+    ]
+   },
+   "cache_at": 100,
+   "now": 10000,
+   "profiles": [
+    "DEFAULT",
+    {
+     "profile": "B"
+    }
+   ],
+   "results": {
+    "DEFAULT": [
+     "r1",
+     "r2"
+    ],
+    "B": [
+     "r3"
+    ]
+   }
+  },
+  "expected": {
+   "ok": true,
+   "regions": {
+    "DEFAULT": [
+     "r1",
+     "r2"
+    ],
+    "B": [
+     "r3"
+    ]
+   },
+   "cached": false,
+   "cache_at": 10000
+  }
+ },
+ {
+  "name": "profile_regions-119",
+  "op": "profile_regions",
+  "input": {
+   "profiles": [
+    "X"
+   ],
+   "results": {}
+  },
+  "expected": {
+   "ok": true,
+   "regions": {},
+   "cached": false,
+   "cache_at": null
+  }
+ },
+ {
+  "name": "region_counts-120",
+  "op": "region_counts",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "counts": {
+    "total": 0
+   }
+  }
+ },
+ {
+  "name": "region_counts-121",
+  "op": "region_counts",
+  "input": {
+   "regions": {
+    "A": [
+     "r1",
+     "r2"
+    ],
+    "B": []
+   }
+  },
+  "expected": {
+   "ok": true,
+   "counts": {
+    "A": 2,
+    "B": 0
+   }
+  }
+ },
+ {
+  "name": "region_counts-122",
+  "op": "region_counts",
+  "input": {
+   "regions": [
+    "r1"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "counts": {
+    "total": 1
+   }
+  }
+ },
+ {
+  "name": "cached_display-123",
+  "op": "cached_display",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "count": null,
+   "display": null
+  }
+ },
+ {
+  "name": "cached_display-124",
+  "op": "cached_display",
+  "input": {
+   "profile": "DEFAULT",
+   "cache": {
+    "DEFAULT": [
+     "r1",
+     "r2"
+    ]
+   }
+  },
+  "expected": {
+   "ok": true,
+   "count": 2,
+   "display": "DEFAULT（2 个区域）"
+  }
+ },
+ {
+  "name": "cached_display-125",
+  "op": "cached_display",
+  "input": {
+   "profile": "B",
+   "cache": {},
+   "display": "乙账号"
+  },
+  "expected": {
+   "ok": true,
+   "count": null,
+   "display": "乙账号"
+  }
+ },
+ {
+  "name": "list_mfa_devices-126",
+  "op": "list_mfa_devices",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "compartment": null,
+   "devices": []
+  }
+ },
+ {
+  "name": "list_mfa_devices-127",
+  "op": "list_mfa_devices",
+  "input": {
+   "users": [
+    {
+     "id": "u1",
+     "name": "甲",
+     "state": "ACTIVE",
+     "email": "a@example.com"
+    },
+    {
+     "id": "u2",
+     "name": "乙",
+     "state": "INACTIVE"
+    },
+    {
+     "id": "u3",
+     "state": "CREATING",
+     "email": "c@example.com"
+    }
+   ],
+   "protected": [
+    "u2"
+   ],
+   "results": {
+    "u1": [
+     {
+      "state": "ACTIVE",
+      "created": "2026-01-01"
+     }
+    ],
+    "u2": [
+     {
+      "state": "ACTIVE"
+     }
+    ]
+   }
+  },
+  "expected": {
+   "ok": true,
+   "compartment": null,
+   "devices": [
+    {
+     "user_id": "u1",
+     "name": "甲",
+     "device": {
+      "state": "ACTIVE",
+      "created": "2026-01-01"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "fmt_mfa-128",
+  "op": "fmt_mfa",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "没有任何 MFA TOTP 设备。"
+  }
+ },
+ {
+  "name": "fmt_mfa-129",
+  "op": "fmt_mfa",
+  "input": {
+   "devices": [
+    {
+     "name": "甲",
+     "device": {
+      "state": "ACTIVE",
+      "created": "2026-01-01T00:00:00Z"
+     }
+    },
+    {
+     "state": "INACTIVE"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "🔐 MFA TOTP 设备（2 个）：\n\n• 甲：ACTIVE（2026-01-01）\n• ?：INACTIVE（）"
+  }
+ },
+ {
+  "name": "fmt_ip-130",
+  "op": "fmt_ip",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "🌐 IP 管理：\n\n保留 IP：\n\n• 无保留 IP\n\n实例公网 IP：\n\n• 无实例\n\n换 IP：请在实例列表里选一台实例，点“换 IP”。"
+  }
+ },
+ {
+  "name": "fmt_ip-131",
+  "op": "fmt_ip",
+  "input": {
+   "reserved": [
+    {
+     "addr": "203.0.113.10",
+     "state": "ASSIGNED",
+     "assigned": true
+    },
+    {
+     "ip": "203.0.113.11"
+    }
+   ],
+   "instances": [
+    {
+     "name": "甲机",
+     "addr": "203.0.113.12"
+    },
+    {
+     "name": "乙机"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "🌐 IP 管理：\n\n保留 IP：\n\n• 203.0.113.10（ASSIGNED，已绑定）\n• 203.0.113.11（?，未绑定）\n\n实例公网 IP：\n\n• 甲机：203.0.113.12\n• 乙机：无公网 IP\n\n换 IP：请在实例列表里选一台实例，点“换 IP”。"
+  }
+ },
+ {
+  "name": "fmt_volumes-132",
+  "op": "fmt_volumes",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘：\n\n• 无启动盘"
+  }
+ },
+ {
+  "name": "fmt_volumes-133",
+  "op": "fmt_volumes",
+  "input": {
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..volfake1",
+     "name": "盘甲",
+     "size": 47,
+     "state": "AVAILABLE"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1..volfake2",
+     "name": "盘乙",
+     "size": 50,
+     "state": "TERMINATING"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1..volfake3",
+     "size": 100,
+     "state": "TERMINATED"
+    }
+   ],
+   "total": 47,
+   "orphans": [
+    {
+     "id": "o1",
+     "size": 47
+    },
+    {
+     "id": "o2",
+     "size": 50
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘：\n\n可用（1 块，共 47GB）：\n• 盘甲 · 47GB · AVAILABLE\n\n终止中（1 块）：\n• 盘乙 · 50GB · TERMINATING\n\n已终止（1 块）：\n• ? · 100GB · TERMINATED\n\n⚠️ 孤儿盘 2 块（共 97GB），可清理释放额度。\n\n点下面按钮查看详情、扩容或删除。"
+  }
+ },
+ {
+  "name": "fmt_volumes-134",
+  "op": "fmt_volumes",
+  "input": {
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..volfake1",
+     "name": "盘甲",
+     "size": 47,
+     "state": "AVAILABLE"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1..volfake2",
+     "name": "盘乙",
+     "size": 50,
+     "state": "TERMINATING"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1..volfake3",
+     "size": 100,
+     "state": "TERMINATED"
+    }
+   ],
+   "counts": {
+    "AVAILABLE": 1
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘：\n\n可用（1 块）：\n• 盘甲 · 47GB · AVAILABLE\n\n终止中（1 块）：\n• 盘乙 · 50GB · TERMINATING\n\n已终止（1 块）：\n• ? · 100GB · TERMINATED\n\n点下面按钮查看详情、扩容或删除。"
+  }
+ },
+ {
+  "name": "fmt_volumes-135",
+  "op": "fmt_volumes",
+  "input": {
+   "ordered": [
+    [
+     "AVAILABLE",
+     [
+      {
+       "id": "ocid1.bootvolume.oc1..volfake1",
+       "name": "盘甲",
+       "size": 47,
+       "state": "AVAILABLE"
+      }
+     ]
+    ]
+   ],
+   "total": 47
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘：\n\n可用（1 块，共 47GB）：\n• 盘甲 · 47GB · AVAILABLE\n\n点下面按钮查看详情、扩容或删除。"
+  }
+ },
+ {
+  "name": "fmt_volume-136",
+  "op": "fmt_volume",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "启动盘详情：无法解析返回结果。"
+  }
+ },
+ {
+  "name": "fmt_volume-137",
+  "op": "fmt_volume",
+  "input": {
+   "volume": {}
+  },
+  "expected": {
+   "ok": true,
+   "text": "启动盘详情：无法解析返回结果。"
+  }
+ },
+ {
+  "name": "fmt_volume-138",
+  "op": "fmt_volume",
+  "input": {
+   "volume": {
+    "id": "ocid1.bootvolume.oc1..volfake1",
+    "name": "盘甲",
+    "size": 47,
+    "state": "AVAILABLE",
+    "ad": "aaaa:AP-SINGAPORE-1-AD-1",
+    "created": "2026-12-01T02:00:00Z"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘详情：\n\n名称：盘甲\n大小：47GB\n状态：AVAILABLE\n可用域：aaaa:AP-SINGAPORE-1-AD-1\n创建时间：2026-12-01 02:00:00"
+  }
+ },
+ {
+  "name": "backup_time-139",
+  "op": "backup_time",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "未知时间"
+  }
+ },
+ {
+  "name": "backup_time-140",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-01T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-01 02:00"
+  }
+ },
+ {
+  "name": "backup_time-141",
+  "op": "backup_time",
+  "input": {
+   "value": ""
+  },
+  "expected": {
+   "ok": true,
+   "text": "未知时间"
+  }
+ },
+ {
+  "name": "backup_time-142",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-01"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-01"
+  }
+ },
+ {
+  "name": "fmt_backups-143",
+  "op": "fmt_backups",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 0/5 个）：\n\n• 暂无备份\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "fmt_backups-144",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 2,
+   "limit": 5
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 2/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "fmt_backups-145",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "paid": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 2 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "fmt_backups-146",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [],
+   "count": 5,
+   "limit": 5,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 5/5 个，已满）：\n\n• 暂无备份\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "read_load-147",
+  "op": "read_load",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "load": [
+    null,
+    null,
+    null
+   ],
+   "mem_total_mb": null,
+   "mem_avail_mb": null
+  }
+ },
+ {
+  "name": "read_load-148",
+  "op": "read_load",
+  "input": {
+   "load_text": "0.10 0.20 0.30 1/100 123",
+   "meminfo": "MemTotal:       24576000 kB\nMemAvailable:   12288000 kB\n"
+  },
+  "expected": {
+   "ok": true,
+   "load": [
+    "0.10",
+    "0.20",
+    "0.30"
+   ],
+   "mem_total_mb": 24000,
+   "mem_avail_mb": 12000
+  }
+ },
+ {
+  "name": "read_load-149",
+  "op": "read_load",
+  "input": {
+   "error_stage": "os",
+   "load_text": "0.1 0.2 0.3"
+  },
+  "expected": {
+   "ok": true,
+   "load": [
+    null,
+    null,
+    null
+   ],
+   "mem_total_mb": null,
+   "mem_avail_mb": null
+  }
+ },
+ {
+  "name": "read_load-150",
+  "op": "read_load",
+  "input": {
+   "load_text": "0.1",
+   "meminfo": "bad line\nMemTotal: x kB"
+  },
+  "expected": {
+   "ok": true,
+   "load": [
+    "0.1",
+    null,
+    null
+   ],
+   "mem_total_mb": null,
+   "mem_avail_mb": null
+  }
+ },
+ {
+  "name": "fmt_load-151",
+  "op": "fmt_load",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "📊 系统负载：?\n内存已用：?"
+  }
+ },
+ {
+  "name": "fmt_load-152",
+  "op": "fmt_load",
+  "input": {
+   "data": {
+    "load": [
+     "0.10",
+     "0.20",
+     "0.30"
+    ],
+    "mem_total_mb": 24000,
+    "mem_avail_mb": 12000
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "📊 系统负载：0.10、0.20、0.30\n内存已用：12000/24000 MB"
+  }
+ },
+ {
+  "name": "fmt_load-153",
+  "op": "fmt_load",
+  "input": {
+   "load": [],
+   "mem_total_mb": null,
+   "mem_avail_mb": 1
+  },
+  "expected": {
+   "ok": true,
+   "text": "📊 系统负载：?\n内存已用：?"
+  }
+ },
+ {
+  "name": "read_log_tail-154",
+  "op": "read_log_tail",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "path": "mbot.log",
+   "text": ""
+  }
+ },
+ {
+  "name": "read_log_tail-155",
+  "op": "read_log_tail",
+  "input": {
+   "text": "a\nb\nc",
+   "lines": 2
+  },
+  "expected": {
+   "ok": true,
+   "path": "mbot.log",
+   "text": "b\nc"
+  }
+ },
+ {
+  "name": "read_log_tail-156",
+  "op": "read_log_tail",
+  "input": {
+   "text": "a\nb",
+   "error_stage": "os"
+  },
+  "expected": {
+   "ok": true,
+   "path": "mbot.log",
+   "text": null
+  }
+ },
+ {
+  "name": "read_log_tail-157",
+  "op": "read_log_tail",
+  "input": {
+   "text": "a\nb",
+   "lines": 0
+  },
+  "expected": {
+   "ok": true,
+   "path": "mbot.log",
+   "text": ""
+  }
+ },
+ {
+  "name": "read_log_tail-158",
+  "op": "read_log_tail",
+  "input": {
+   "path": "x.log",
+   "text": ""
+  },
+  "expected": {
+   "ok": true,
+   "path": "x.log",
+   "text": ""
+  }
+ },
+ {
+  "name": "resize_keyboard-159",
+  "op": "resize_keyboard",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "1 核 / 6GB",
+      "callback_data": "r:1:6:"
+     }
+    ],
+    [
+     {
+      "text": "2 核 / 12GB",
+      "callback_data": "r:2:12:"
+     }
+    ],
+    [
+     {
+      "text": "4 核 / 24GB",
+      "callback_data": "r:4:24:"
+     }
+    ],
+    [
+     {
+      "text": "取消",
+      "callback_data": "x"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "resize_keyboard-160",
+  "op": "resize_keyboard",
+  "input": {
+   "idx": 3
+  },
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "1 核 / 6GB",
+      "callback_data": "r:1:6:3"
+     }
+    ],
+    [
+     {
+      "text": "2 核 / 12GB",
+      "callback_data": "r:2:12:3"
+     }
+    ],
+    [
+     {
+      "text": "4 核 / 24GB",
+      "callback_data": "r:4:24:3"
+     }
+    ],
+    [
+     {
+      "text": "取消",
+      "callback_data": "x"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "volume_keyboard-161",
+  "op": "volume_keyboard",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "备份",
+      "callback_data": "bb:list"
+     },
+     {
+      "text": "Oracle",
+      "callback_data": "o:menu"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "volume_keyboard-162",
+  "op": "volume_keyboard",
+  "input": {
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..volfake1",
+     "name": "盘甲",
+     "size": 47,
+     "state": "AVAILABLE"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1..volfake2",
+     "name": "盘乙",
+     "size": 50,
+     "state": "TERMINATING"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1..volfake3",
+     "size": 100,
+     "state": "TERMINATED"
+    }
+   ],
+   "orphans": [
+    {
+     "id": "ocid1.bootvolume.oc1..volfake1"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "可用（1）",
+      "callback_data": "v:noop"
+     }
+    ],
+    [
+     {
+      "text": "🗑️ 盘甲 47GB",
+      "callback_data": "v:detail:0"
+     }
+    ],
+    [
+     {
+      "text": "终止中（1）",
+      "callback_data": "v:noop"
+     }
+    ],
+    [
+     {
+      "text": "盘乙 50GB",
+      "callback_data": "v:detail:1"
+     }
+    ],
+    [
+     {
+      "text": "已终止（1）",
+      "callback_data": "v:noop"
+     }
+    ],
+    [
+     {
+      "text": "ake3 100GB",
+      "callback_data": "v:detail:2"
+     }
+    ],
+    [
+     {
+      "text": "备份",
+      "callback_data": "bb:list"
+     },
+     {
+      "text": "Oracle",
+      "callback_data": "o:menu"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "volume_keyboard-163",
+  "op": "volume_keyboard",
+  "input": {
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1..volfake1",
+     "name": "盘甲",
+     "size": 47,
+     "state": "AVAILABLE"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1..volfake2",
+     "name": "盘乙",
+     "size": 50,
+     "state": "TERMINATING"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1..volfake3",
+     "size": 100,
+     "state": "TERMINATED"
+    }
+   ],
+   "counts": {
+    "AVAILABLE": 1,
+    "TERMINATING": 1
+   }
+  },
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "可用（1）",
+      "callback_data": "v:noop"
+     }
+    ],
+    [
+     {
+      "text": "盘甲 47GB",
+      "callback_data": "v:detail:0"
+     }
+    ],
+    [
+     {
+      "text": "终止中（1）",
+      "callback_data": "v:noop"
+     }
+    ],
+    [
+     {
+      "text": "盘乙 50GB",
+      "callback_data": "v:detail:1"
+     }
+    ],
+    [
+     {
+      "text": "已终止（1）",
+      "callback_data": "v:noop"
+     }
+    ],
+    [
+     {
+      "text": "ake3 100GB",
+      "callback_data": "v:detail:2"
+     }
+    ],
+    [
+     {
+      "text": "备份",
+      "callback_data": "bb:list"
+     },
+     {
+      "text": "Oracle",
+      "callback_data": "o:menu"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "volume_actions_keyboard-164",
+  "op": "volume_actions_keyboard",
+  "input": {
+   "idx": 0,
+   "state": "AVAILABLE"
+  },
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "扩容",
+      "callback_data": "v:resize:0"
+     },
+     {
+      "text": "备份",
+      "callback_data": "v:backup:0"
+     }
+    ],
+    [
+     {
+      "text": "删除",
+      "callback_data": "v:delete:0"
+     }
+    ],
+    [
+     {
+      "text": "返回",
+      "callback_data": "o:volumes"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "volume_actions_keyboard-165",
+  "op": "volume_actions_keyboard",
+  "input": {
+   "idx": 1,
+   "state": "terminated"
+  },
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "返回",
+      "callback_data": "o:volumes"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "volume_actions_keyboard-166",
+  "op": "volume_actions_keyboard",
+  "input": {
+   "idx": 2,
+   "state": "TERMINATING"
+  },
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "返回",
+      "callback_data": "o:volumes"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "volume_actions_keyboard-167",
+  "op": "volume_actions_keyboard",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "扩容",
+      "callback_data": "v:resize:"
+     },
+     {
+      "text": "备份",
+      "callback_data": "v:backup:"
+     }
+    ],
+    [
+     {
+      "text": "删除",
+      "callback_data": "v:delete:"
+     }
+    ],
+    [
+     {
+      "text": "返回",
+      "callback_data": "o:volumes"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "backup_keyboard-168",
+  "op": "backup_keyboard",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "多选删除",
+      "callback_data": "bb:ms"
+     },
+     {
+      "text": "缩容",
+      "callback_data": "bb:shrink"
+     }
+    ],
+    [
+     {
+      "text": "设为付费",
+      "callback_data": "bb:paid"
+     }
+    ],
+    [
+     {
+      "text": "返回",
+      "callback_data": "o:volumes"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "backup_keyboard-169",
+  "op": "backup_keyboard",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "恢复 备份甲",
+      "callback_data": "bb:restore:0"
+     },
+     {
+      "text": "删除 备份甲",
+      "callback_data": "bb:delete:0"
+     }
+    ],
+    [
+     {
+      "text": "删除 ake2",
+      "callback_data": "bb:delete:1"
+     }
+    ],
+    [
+     {
+      "text": "多选删除",
+      "callback_data": "bb:ms"
+     },
+     {
+      "text": "缩容",
+      "callback_data": "bb:shrink"
+     }
+    ],
+    [
+     {
+      "text": "设为付费",
+      "callback_data": "bb:paid"
+     }
+    ],
+    [
+     {
+      "text": "返回",
+      "callback_data": "o:volumes"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "backup_keyboard-170",
+  "op": "backup_keyboard",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "paid": true
+  },
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "恢复 备份甲",
+      "callback_data": "bb:restore:0"
+     },
+     {
+      "text": "删除 备份甲",
+      "callback_data": "bb:delete:0"
+     }
+    ],
+    [
+     {
+      "text": "删除 ake2",
+      "callback_data": "bb:delete:1"
+     }
+    ],
+    [
+     {
+      "text": "多选删除",
+      "callback_data": "bb:ms"
+     },
+     {
+      "text": "缩容",
+      "callback_data": "bb:shrink"
+     }
+    ],
+    [
+     {
+      "text": "设为免费",
+      "callback_data": "bb:paid"
+     }
+    ],
+    [
+     {
+      "text": "返回",
+      "callback_data": "o:volumes"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "backup_multi_keyboard-171",
+  "op": "backup_multi_keyboard",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "退出多选",
+      "callback_data": "bb:mscancel"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "backup_multi_keyboard-172",
+  "op": "backup_multi_keyboard",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "selected": [
+    0
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "☑️ 备份甲",
+      "callback_data": "bb:mst:0"
+     }
+    ],
+    [
+     {
+      "text": "☐ ake2",
+      "callback_data": "bb:mst:1"
+     }
+    ],
+    [
+     {
+      "text": "删除所选",
+      "callback_data": "bb:msdel"
+     }
+    ],
+    [
+     {
+      "text": "退出多选",
+      "callback_data": "bb:mscancel"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "backup_multi_keyboard-173",
+  "op": "backup_multi_keyboard",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "selected": [],
+   "prefix": "v"
+  },
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "☐ 备份甲",
+      "callback_data": "v:mst:0"
+     }
+    ],
+    [
+     {
+      "text": "☐ ake2",
+      "callback_data": "v:mst:1"
+     }
+    ],
+    [
+     {
+      "text": "退出多选",
+      "callback_data": "v:mscancel"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "volume_resize_keyboard-174",
+  "op": "volume_resize_keyboard",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "扩到 100GB",
+      "callback_data": "v:volsize::100"
+     }
+    ],
+    [
+     {
+      "text": "扩到 200GB",
+      "callback_data": "v:volsize::200"
+     }
+    ],
+    [
+     {
+      "text": "取消",
+      "callback_data": "x"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "volume_resize_keyboard-175",
+  "op": "volume_resize_keyboard",
+  "input": {
+   "idx": 2
+  },
+  "expected": {
+   "ok": true,
+   "rows": [
+    [
+     {
+      "text": "扩到 100GB",
+      "callback_data": "v:volsize:2:100"
+     }
+    ],
+    [
+     {
+      "text": "扩到 200GB",
+      "callback_data": "v:volsize:2:200"
+     }
+    ],
+    [
+     {
+      "text": "取消",
+      "callback_data": "x"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "fmt_boot_preset-176",
+  "op": "fmt_boot_preset",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "text": "🚀 开机配置：\n\n规格：?\n实例名：?\n目标 CPU：任意\n\n配额预检：❌"
+  }
+ },
+ {
+  "name": "fmt_boot_preset-177",
+  "op": "fmt_boot_preset",
+  "input": {
+   "preset": {
+    "shape": "E2",
+    "display": "AMD甲"
+   },
+   "ok": true,
+   "reason": "额度充足",
+   "models": [
+    "AMD EPYC",
+    "Intel"
+   ],
+   "spec_text": "E2.1.Micro 1核/1GB"
+  },
+  "expected": {
+   "ok": true,
+   "text": "🚀 开机配置：\n\n规格：E2.1.Micro 1核/1GB\n实例名：AMD甲\n目标 CPU：只留 AMD EPYC/Intel，其余释放\n\n配额预检：✅ 额度充足"
+  }
+ },
+ {
+  "name": "fmt_boot_preset-178",
+  "op": "fmt_boot_preset",
+  "input": {
+   "preset": {
+    "shape": "A1",
+    "display": "ARM甲"
+   },
+   "ok": false,
+   "reason": "A1 额度不足",
+   "spec_text": "A1.Flex 1核/6GB"
+  },
+  "expected": {
+   "ok": true,
+   "text": "🚀 开机配置：\n\n规格：A1.Flex 1核/6GB\n实例名：ARM甲\n目标 CPU：任意\n\n配额预检：❌ A1 额度不足"
+  }
+ },
+ {
+  "name": "fmt_boot_preset-179",
+  "op": "fmt_boot_preset",
+  "input": {
+   "preset": {
+    "shape": "E2"
+   },
+   "ok": true,
+   "models": []
+  },
+  "expected": {
+   "ok": true,
+   "text": "🚀 开机配置：\n\n规格：?\n实例名：?\n目标 CPU：任意\n\n配额预检：✅"
+  }
+ },
+ {
+  "name": "handlers_extra_constants-180",
+  "op": "handlers_extra_constants",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "presets": {
+    "e2": {
+     "shape": "VM.Standard.E2.1.Micro",
+     "ocpus": 1,
+     "memory_gb": 1,
+     "display": "AMD_YYYY-MM-DD"
+    },
+    "a1small": {
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "display": "ARM_YYYY-MM-DD"
+    },
+    "a1full": {
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 4,
+     "memory_gb": 24,
+     "display": "ARM_YYYY-MM-DD"
+    }
+   },
+   "log_lines": 30,
+   "log_chars": 3500,
+   "workflow_limit": 10,
+   "resize_presets": [
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     12
+    ],
+    [
+     4,
+     24
+    ]
+   ],
+   "volume_targets": [
+    100,
+    200
+   ],
+   "reserved_name": "bot-reserved-ip",
+   "batch_actions": {
+    "start": "开机",
+    "stop": "关机",
+    "restart": "重启",
+    "terminate": "删除"
+   },
+   "severity": {
+    "error": "❌",
+    "warning": "⚠️",
+    "info": "💡",
+    "ok": "✅"
+   },
+   "panel_port": 9527,
+   "prompts": {
+    "boot_name": "请输入实例名",
+    "boot_shape": "请选择规格",
+    "boot_confirm": "确认开机？"
+   }
+  }
+ },
+ {
+  "name": "fmt_backups-181",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 0,
+   "limit": 5,
+   "paid": true,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 0 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-182",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户0",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户0"
+  }
+ },
+ {
+  "name": "backup_time-183",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-01T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-01 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-184",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 1,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 1/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-185",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户1",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户1 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-186",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-02T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-02 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-187",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 2,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 2 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-188",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户2",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户2 · X"
+  }
+ },
+ {
+  "name": "backup_time-189",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-03T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-03 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-190",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 3,
+   "limit": 5,
+   "paid": false,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 3/5 个，已满）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-191",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户3",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户3"
+  }
+ },
+ {
+  "name": "backup_time-192",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-04T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-04 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-193",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 4,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 4 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-194",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户4",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户4 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-195",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-05T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-05 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-196",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 5,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 5/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-197",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户5",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户5 · X"
+  }
+ },
+ {
+  "name": "backup_time-198",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-06T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-06 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-199",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 6,
+   "limit": 5,
+   "paid": true,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 6 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-200",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户6",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户6"
+  }
+ },
+ {
+  "name": "backup_time-201",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-07T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-07 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-202",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 0,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 0/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-203",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户7",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户7 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-204",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-08T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-08 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-205",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 1,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 1 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-206",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户8",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户8 · X"
+  }
+ },
+ {
+  "name": "backup_time-207",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-09T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-09 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-208",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 2,
+   "limit": 5,
+   "paid": false,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 2/5 个，已满）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-209",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户9",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户9"
+  }
+ },
+ {
+  "name": "backup_time-210",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-10T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-10 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-211",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 3,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 3 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-212",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户10",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户10 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-213",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-11T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-11 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-214",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 4,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 4/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-215",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户11",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户11 · X"
+  }
+ },
+ {
+  "name": "backup_time-216",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-12T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-12 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-217",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 5,
+   "limit": 5,
+   "paid": true,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-218",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户12",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户12"
+  }
+ },
+ {
+  "name": "backup_time-219",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-13T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-13 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-220",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 6,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 6/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-221",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户13",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户13 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-222",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-14T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-14 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-223",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 0,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 0 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-224",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户14",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户14 · X"
+  }
+ },
+ {
+  "name": "backup_time-225",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-15T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-15 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-226",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 1,
+   "limit": 5,
+   "paid": false,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 1/5 个，已满）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-227",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户15",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户15"
+  }
+ },
+ {
+  "name": "backup_time-228",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-16T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-16 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-229",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 2,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 2 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-230",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户16",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户16 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-231",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-17T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-17 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-232",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 3,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 3/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-233",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户17",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户17 · X"
+  }
+ },
+ {
+  "name": "backup_time-234",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-18T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-18 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-235",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 4,
+   "limit": 5,
+   "paid": true,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 4 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-236",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户18",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户18"
+  }
+ },
+ {
+  "name": "backup_time-237",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-19T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-19 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-238",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 5,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 5/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-239",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户19",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户19 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-240",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-20T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-20 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-241",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 6,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 6 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-242",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户20",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户20 · X"
+  }
+ },
+ {
+  "name": "backup_time-243",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-21T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-21 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-244",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 0,
+   "limit": 5,
+   "paid": false,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 0/5 个，已满）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-245",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户21",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户21"
+  }
+ },
+ {
+  "name": "backup_time-246",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-22T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-22 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-247",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 1,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 1 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-248",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户22",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户22 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-249",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-23T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-23 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-250",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 2,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 2/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-251",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户23",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户23 · X"
+  }
+ },
+ {
+  "name": "backup_time-252",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-24T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-24 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-253",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 3,
+   "limit": 5,
+   "paid": true,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 3 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-254",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户24",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户24"
+  }
+ },
+ {
+  "name": "backup_time-255",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-25T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-25 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-256",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 4,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 4/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-257",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户25",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户25 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-258",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-26T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-26 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-259",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 5,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-260",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户26",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户26 · X"
+  }
+ },
+ {
+  "name": "backup_time-261",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-27T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-27 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-262",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 6,
+   "limit": 5,
+   "paid": false,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 6/5 个，已满）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-263",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户27",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户27"
+  }
+ },
+ {
+  "name": "backup_time-264",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-28T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-28 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-265",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 0,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 0 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-266",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户28",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户28 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-267",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-01T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-01 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-268",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 1,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 1/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-269",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户29",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户29 · X"
+  }
+ },
+ {
+  "name": "backup_time-270",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-02T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-02 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-271",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 2,
+   "limit": 5,
+   "paid": true,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 2 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-272",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户30",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户30"
+  }
+ },
+ {
+  "name": "backup_time-273",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-03T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-03 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-274",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 3,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 3/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-275",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户31",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户31 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-276",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-04T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-04 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-277",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 4,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 4 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-278",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户32",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户32 · X"
+  }
+ },
+ {
+  "name": "backup_time-279",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-05T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-05 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-280",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 5,
+   "limit": 5,
+   "paid": false,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 5/5 个，已满）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-281",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户33",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户33"
+  }
+ },
+ {
+  "name": "backup_time-282",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-06T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-06 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-283",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 6,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 6 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-284",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户34",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户34 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-285",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-07T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-07 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-286",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 0,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 0/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-287",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户35",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户35 · X"
+  }
+ },
+ {
+  "name": "backup_time-288",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-08T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-08 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-289",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 1,
+   "limit": 5,
+   "paid": true,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 1 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-290",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户36",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户36"
+  }
+ },
+ {
+  "name": "backup_time-291",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-09T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-09 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-292",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 2,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 2/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-293",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户37",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户37 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-294",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-10T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-10 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-295",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 3,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 3 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-296",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户38",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户38 · X"
+  }
+ },
+ {
+  "name": "backup_time-297",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-11T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-11 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-298",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 4,
+   "limit": 5,
+   "paid": false,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 4/5 个，已满）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-299",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户39",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户39"
+  }
+ },
+ {
+  "name": "backup_time-300",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-12T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-12 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-301",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 5,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-302",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户40",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户40 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-303",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-13T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-13 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-304",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 6,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 6/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-305",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户41",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户41 · X"
+  }
+ },
+ {
+  "name": "backup_time-306",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-14T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-14 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-307",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 0,
+   "limit": 5,
+   "paid": true,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 0 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-308",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户42",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户42"
+  }
+ },
+ {
+  "name": "backup_time-309",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-15T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-15 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-310",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 1,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 1/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-311",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户43",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户43 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-312",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-16T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-16 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-313",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 2,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 2 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-314",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户44",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户44 · X"
+  }
+ },
+ {
+  "name": "backup_time-315",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-17T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-17 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-316",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 3,
+   "limit": 5,
+   "paid": false,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 3/5 个，已满）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-317",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户45",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户45"
+  }
+ },
+ {
+  "name": "backup_time-318",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-18T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-18 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-319",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 4,
+   "limit": 5,
+   "paid": true,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 4 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-320",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户46",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户46 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-321",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-19T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-19 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-322",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 5,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 5/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-323",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户47",
+    "state": "X"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户47 · X"
+  }
+ },
+ {
+  "name": "backup_time-324",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-20T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-20 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-325",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 6,
+   "limit": 5,
+   "paid": true,
+   "full": true
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（付费不限，共 6 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-326",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户48",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户48"
+  }
+ },
+ {
+  "name": "backup_time-327",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-21T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-21 02:00"
+  }
+ },
+ {
+  "name": "fmt_backups-328",
+  "op": "fmt_backups",
+  "input": {
+   "backups": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake1",
+     "name": "备份甲",
+     "size": 47,
+     "state": "AVAILABLE",
+     "time": "2026-12-01T02:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..bakfake2",
+     "size": 50,
+     "state": "CREATING",
+     "time": "2026-12-02T03:00:00Z"
+    }
+   ],
+   "count": 0,
+   "limit": 5,
+   "paid": false,
+   "full": false
+  },
+  "expected": {
+   "ok": true,
+   "text": "💾 启动盘备份（免费 0/5 个）：\n\n• 备份甲：47GB · AVAILABLE · 2026-12-01 02:00\n• ?：50GB · CREATING · 2026-12-02 03:00\n\n点下面按钮恢复（开一台新实例，原机不动）或删除。"
+  }
+ },
+ {
+  "name": "user_button-329",
+  "op": "user_button",
+  "input": {
+   "user": {
+    "name": "用户49",
+    "state": "INACTIVE"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "text": "👤 用户49 · 已停用"
+  }
+ },
+ {
+  "name": "backup_time-330",
+  "op": "backup_time",
+  "input": {
+   "value": "2026-12-22T02:00:00Z"
+  },
+  "expected": {
+   "ok": true,
+   "text": "2026-12-22 02:00"
+  }
+ }
+]

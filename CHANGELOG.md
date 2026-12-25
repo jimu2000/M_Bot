@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.53] - 2026-12-25
+
+- **batch85-batch86 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch85-core/`（tgbot/handlers_extra 前段 55 ops，差分 331/331）、`rust/batch86-core/`（tgbot/handlers_extra 开机段 24 ops，差分 1128/1128）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限、错误信封各 3/3、cargo test 各 4/4、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
+
 ## [3.52] - 2026-12-25
 
 - **batch78-batch84 纯逻辑 Rust 统一入仓（影子池，web/routes 全部完成）**：`rust/batch78-core/`（web/routes/instances 前半 26 ops，差分 223/223）、`rust/batch79-core/`（web/routes/instances 中段 12 ops，差分 178/178）、`rust/batch80-core/`（web/routes/instances 后段 12 ops，差分 174/174）、`rust/batch81-core/`（web/security_install 18 ops，差分 267/267）、`rust/batch82-core/`（web/tasks 前半 30 ops，差分 278/278）、`rust/batch83-core/`（web/tasks 中段 11 ops，差分 305/305）、`rust/batch84-core/`（web/tasks 后段 27 ops，差分 319/319）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限、错误信封各 3/3、cargo test 各 4/4、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。

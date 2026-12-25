@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.53] - 2026-12-25
+
+- **batch85-batch86 pure-logic Rust modules (shadow pool)**: `rust/batch85-core/` (tgbot/handlers_extra first part, 55 ops, differential 331/331), `rust/batch86-core/` (tgbot/handlers_extra boot part, 24 ops, differential 1128/1128); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, error envelopes 3/3 each, cargo test 4/4 each, fuzz passing, sole direct dependency serde_json. Not wired to execution; Python fallback on failure, Python sources kept in sync.
+
 ## [3.52] - 2026-12-25
 
 - **batch78-batch84 pure-logic Rust modules (shadow pool, web/routes complete)**: `rust/batch78-core/` (web/routes/instances first part, 26 ops, differential 223/223), `rust/batch79-core/` (web/routes/instances middle part, 12 ops, differential 178/178), `rust/batch80-core/` (web/routes/instances last part, 12 ops, differential 174/174), `rust/batch81-core/` (web/security_install, 18 ops, differential 267/267), `rust/batch82-core/` (web/tasks first part, 30 ops, differential 278/278), `rust/batch83-core/` (web/tasks middle part, 11 ops, differential 305/305), `rust/batch84-core/` (web/tasks last part, 27 ops, differential 319/319); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, error envelopes 3/3 each, cargo test 4/4 each, fuzz passing, sole direct dependency serde_json. Not wired to execution; Python fallback on failure, Python sources kept in sync.
