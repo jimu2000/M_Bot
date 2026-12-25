@@ -1,0 +1,4840 @@
+[
+ {
+  "name": "clean_presets-0",
+  "op": "clean_presets",
+  "input": {
+   "raw": null
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "200GB 日常提醒（推荐）",
+     "threshold_gb": 200,
+     "action": "notify"
+    },
+    {
+     "name": "1TB 轻度使用",
+     "threshold_gb": 1024,
+     "action": "notify"
+    },
+    {
+     "name": "5TB 半程预警",
+     "threshold_gb": 5120,
+     "action": "limit"
+    },
+    {
+     "name": "9TB 封顶保护（推荐阻断）",
+     "threshold_gb": 9216,
+     "action": "block"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-1",
+  "op": "clean_presets",
+  "input": {
+   "raw": []
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "200GB 日常提醒（推荐）",
+     "threshold_gb": 200,
+     "action": "notify"
+    },
+    {
+     "name": "1TB 轻度使用",
+     "threshold_gb": 1024,
+     "action": "notify"
+    },
+    {
+     "name": "5TB 半程预警",
+     "threshold_gb": 5120,
+     "action": "limit"
+    },
+    {
+     "name": "9TB 封顶保护（推荐阻断）",
+     "threshold_gb": 9216,
+     "action": "block"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-2",
+  "op": "clean_presets",
+  "input": {
+   "raw": "x"
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "200GB 日常提醒（推荐）",
+     "threshold_gb": 200,
+     "action": "notify"
+    },
+    {
+     "name": "1TB 轻度使用",
+     "threshold_gb": 1024,
+     "action": "notify"
+    },
+    {
+     "name": "5TB 半程预警",
+     "threshold_gb": 5120,
+     "action": "limit"
+    },
+    {
+     "name": "9TB 封顶保护（推荐阻断）",
+     "threshold_gb": 9216,
+     "action": "block"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-3",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {}
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "200GB 日常提醒（推荐）",
+     "threshold_gb": 200,
+     "action": "notify"
+    },
+    {
+     "name": "1TB 轻度使用",
+     "threshold_gb": 1024,
+     "action": "notify"
+    },
+    {
+     "name": "5TB 半程预警",
+     "threshold_gb": 5120,
+     "action": "limit"
+    },
+    {
+     "name": "9TB 封顶保护（推荐阻断）",
+     "threshold_gb": 9216,
+     "action": "block"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-4",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "threshold_gb": 0
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "200GB 日常提醒（推荐）",
+     "threshold_gb": 200,
+     "action": "notify"
+    },
+    {
+     "name": "1TB 轻度使用",
+     "threshold_gb": 1024,
+     "action": "notify"
+    },
+    {
+     "name": "5TB 半程预警",
+     "threshold_gb": 5120,
+     "action": "limit"
+    },
+    {
+     "name": "9TB 封顶保护（推荐阻断）",
+     "threshold_gb": 9216,
+     "action": "block"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-5",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "threshold_gb": -1
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "200GB 日常提醒（推荐）",
+     "threshold_gb": 200,
+     "action": "notify"
+    },
+    {
+     "name": "1TB 轻度使用",
+     "threshold_gb": 1024,
+     "action": "notify"
+    },
+    {
+     "name": "5TB 半程预警",
+     "threshold_gb": 5120,
+     "action": "limit"
+    },
+    {
+     "name": "9TB 封顶保护（推荐阻断）",
+     "threshold_gb": 9216,
+     "action": "block"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-6",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "threshold_gb": "nan"
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "200GB 日常提醒（推荐）",
+     "threshold_gb": 200,
+     "action": "notify"
+    },
+    {
+     "name": "1TB 轻度使用",
+     "threshold_gb": 1024,
+     "action": "notify"
+    },
+    {
+     "name": "5TB 半程预警",
+     "threshold_gb": 5120,
+     "action": "limit"
+    },
+    {
+     "name": "9TB 封顶保护（推荐阻断）",
+     "threshold_gb": 9216,
+     "action": "block"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-7",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "threshold_gb": "inf"
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "200GB 日常提醒（推荐）",
+     "threshold_gb": 200,
+     "action": "notify"
+    },
+    {
+     "name": "1TB 轻度使用",
+     "threshold_gb": 1024,
+     "action": "notify"
+    },
+    {
+     "name": "5TB 半程预警",
+     "threshold_gb": 5120,
+     "action": "limit"
+    },
+    {
+     "name": "9TB 封顶保护（推荐阻断）",
+     "threshold_gb": 9216,
+     "action": "block"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-8",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "  a  ",
+     "threshold_gb": 1.5,
+     "action": "bogus"
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "a",
+     "threshold_gb": 1.5,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-9",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "threshold_gb": "300",
+     "action": "block"
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "300GB",
+     "threshold_gb": 300,
+     "action": "block"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-10",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+     "threshold_gb": 2
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+     "threshold_gb": 2,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-11",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "",
+     "threshold_gb": 2.5
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "2.5GB",
+     "threshold_gb": 2.5,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-12",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "threshold": 42
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "42GB",
+     "threshold_gb": 42,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-13",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "threshold_gb": true
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "1GB",
+     "threshold_gb": 1,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-14",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    },
+    {
+     "threshold_gb": 10
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    },
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-15",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    "junk",
+    {
+     "threshold_gb": 10
+    },
+    null
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "10GB",
+     "threshold_gb": 10,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "resolve_monitor_profile-16",
+  "op": "resolve_monitor_profile",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "default_profile": "P2"
+  },
+  "expected": {
+   "profile": "P1",
+   "reload": true
+  }
+ },
+ {
+  "name": "resolve_monitor_profile-17",
+  "op": "resolve_monitor_profile",
+  "input": {
+   "profile": null,
+   "profiles": [
+    "P1"
+   ],
+   "default_profile": "P1"
+  },
+  "expected": {
+   "profile": "P1",
+   "reload": true
+  }
+ },
+ {
+  "name": "resolve_monitor_profile-18",
+  "op": "resolve_monitor_profile",
+  "input": {
+   "profile": "",
+   "profiles": [
+    "P1"
+   ],
+   "default_profile": "P1"
+  },
+  "expected": {
+   "profile": "P1",
+   "reload": true
+  }
+ },
+ {
+  "name": "resolve_monitor_profile-19",
+  "op": "resolve_monitor_profile",
+  "input": {
+   "profile": "DEFAULT",
+   "profiles": [
+    "P1"
+   ],
+   "default_profile": "P1"
+  },
+  "expected": {
+   "profile": "P1",
+   "reload": true
+  }
+ },
+ {
+  "name": "resolve_monitor_profile-20",
+  "op": "resolve_monitor_profile",
+  "input": {
+   "profile": "PX",
+   "profiles": [
+    "P1"
+   ],
+   "default_profile": "P1"
+  },
+  "expected": {
+   "profile": "PX",
+   "reload": true
+  }
+ },
+ {
+  "name": "resolve_monitor_profile-21",
+  "op": "resolve_monitor_profile",
+  "input": {
+   "profile": null,
+   "profiles": [],
+   "default_profile": "P1"
+  },
+  "expected": {
+   "profile": null,
+   "reload": true
+  }
+ },
+ {
+  "name": "resolve_monitor_profile-22",
+  "op": "resolve_monitor_profile",
+  "input": {
+   "profile": "P1",
+   "error": "boom"
+  },
+  "expected": {
+   "error": "boom",
+   "reload": true
+  }
+ },
+ {
+  "name": "dispatch_guard-23",
+  "op": "dispatch_guard",
+  "input": {
+   "profile": "P1",
+   "error_text": "conn fail"
+  },
+  "expected": {
+   "results": [
+    {
+     "profile": "P1",
+     "instance_id": null,
+     "instance_name": null,
+     "ok": false,
+     "message": "查实例失败：conn fail"
+    }
+   ],
+   "call": {
+    "list_running": true,
+    "refresh": false,
+    "profile": "P1",
+    "threshold_gb": null,
+    "action": null,
+    "notify": false,
+    "username": null
+   }
+  }
+ },
+ {
+  "name": "dispatch_guard-24",
+  "op": "dispatch_guard",
+  "input": {
+   "profile": "P1",
+   "instances": []
+  },
+  "expected": {
+   "results": [
+    {
+     "profile": "P1",
+     "instance_id": null,
+     "instance_name": null,
+     "ok": true,
+     "message": "无运行中实例，配置已保存"
+    }
+   ],
+   "call": {
+    "list_running": true,
+    "refresh": false,
+    "profile": "P1",
+    "threshold_gb": null,
+    "action": null,
+    "notify": false,
+    "username": null
+   }
+  }
+ },
+ {
+  "name": "dispatch_guard-25",
+  "op": "dispatch_guard",
+  "input": {
+   "profile": "P1",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa",
+     "name": "web"
+    },
+    {
+     "id": "ocid1.instance.oc1..bbbbbbb",
+     "display-name": "db"
+    },
+    {
+     "id": "i3"
+    }
+   ],
+   "instance_ids": [
+    "nope"
+   ]
+  },
+  "expected": {
+   "results": [
+    {
+     "profile": "P1",
+     "instance_id": null,
+     "instance_name": null,
+     "ok": true,
+     "message": "无运行中实例，配置已保存"
+    }
+   ],
+   "call": {
+    "list_running": true,
+    "refresh": false,
+    "profile": "P1",
+    "threshold_gb": null,
+    "action": null,
+    "notify": false,
+    "username": null
+   }
+  }
+ },
+ {
+  "name": "dispatch_guard-26",
+  "op": "dispatch_guard",
+  "input": {
+   "profile": "P1",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa",
+     "name": "web"
+    },
+    {
+     "id": "ocid1.instance.oc1..bbbbbbb",
+     "display-name": "db"
+    },
+    {
+     "id": "i3"
+    }
+   ],
+   "hosts": {}
+  },
+  "expected": {
+   "results": [
+    {
+     "profile": "P1",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "instance_name": "web",
+     "ok": false,
+     "message": "无公网 IP 或未配置 SSH 密钥"
+    },
+    {
+     "profile": "P1",
+     "instance_id": "ocid1.instance.oc1..bbbbbbb",
+     "instance_name": "db",
+     "ok": false,
+     "message": "无公网 IP 或未配置 SSH 密钥"
+    },
+    {
+     "profile": "P1",
+     "instance_id": "i3",
+     "instance_name": "i3",
+     "ok": false,
+     "message": "无公网 IP 或未配置 SSH 密钥"
+    }
+   ],
+   "call": {
+    "list_running": true,
+    "refresh": false,
+    "profile": "P1",
+    "threshold_gb": null,
+    "action": null,
+    "notify": false,
+    "username": null
+   }
+  }
+ },
+ {
+  "name": "dispatch_guard-27",
+  "op": "dispatch_guard",
+  "input": {
+   "profile": "P1",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa",
+     "name": "web"
+    },
+    {
+     "id": "ocid1.instance.oc1..bbbbbbb",
+     "display-name": "db"
+    },
+    {
+     "id": "i3"
+    }
+   ],
+   "hosts": {
+    "ocid1.instance.oc1..aaaaaaa": "h",
+    "ocid1.instance.oc1..bbbbbbb": "h",
+    "i3": "h"
+   },
+   "results_input": {
+    "ocid1.instance.oc1..aaaaaaa": {
+     "code": 0,
+     "out": "done APPLIED"
+    },
+    "ocid1.instance.oc1..bbbbbbb": {
+     "code": 1,
+     "err": "line1\nfailed here"
+    },
+    "i3": {
+     "error": "ssh timeout"
+    }
+   }
+  },
+  "expected": {
+   "results": [
+    {
+     "profile": "P1",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "instance_name": "web",
+     "ok": true,
+     "message": "已应用"
+    },
+    {
+     "profile": "P1",
+     "instance_id": "ocid1.instance.oc1..bbbbbbb",
+     "instance_name": "db",
+     "ok": false,
+     "message": "failed here"
+    },
+    {
+     "profile": "P1",
+     "instance_id": "i3",
+     "instance_name": "i3",
+     "ok": false,
+     "message": "ssh timeout"
+    }
+   ],
+   "call": {
+    "list_running": true,
+    "refresh": false,
+    "profile": "P1",
+    "threshold_gb": null,
+    "action": null,
+    "notify": false,
+    "username": null
+   }
+  }
+ },
+ {
+  "name": "dispatch_guard-28",
+  "op": "dispatch_guard",
+  "input": {
+   "profile": "P1",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa",
+     "name": "web"
+    },
+    {
+     "id": "ocid1.instance.oc1..bbbbbbb",
+     "display-name": "db"
+    },
+    {
+     "id": "i3"
+    }
+   ],
+   "instance_ids": [
+    "ocid1.instance.oc1..bbbbbbb"
+   ],
+   "hosts": {
+    "ocid1.instance.oc1..bbbbbbb": "h"
+   },
+   "results_input": {
+    "ocid1.instance.oc1..bbbbbbb": {
+     "code": 0,
+     "out": "no marker"
+    }
+   }
+  },
+  "expected": {
+   "results": [
+    {
+     "profile": "P1",
+     "instance_id": "ocid1.instance.oc1..bbbbbbb",
+     "instance_name": "db",
+     "ok": false,
+     "message": "no marker"
+    }
+   ],
+   "call": {
+    "list_running": true,
+    "refresh": false,
+    "profile": "P1",
+    "threshold_gb": null,
+    "action": null,
+    "notify": false,
+    "username": null
+   }
+  }
+ },
+ {
+  "name": "dispatch_guard-29",
+  "op": "dispatch_guard",
+  "input": {
+   "profile": "P1",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa"
+    }
+   ],
+   "hosts": {
+    "ocid1.instance.oc1..aaaaaaa": "h"
+   },
+   "results_input": {
+    "ocid1.instance.oc1..aaaaaaa": {
+     "code": 2,
+     "out": "",
+     "err": ""
+    }
+   }
+  },
+  "expected": {
+   "results": [
+    {
+     "profile": "P1",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "instance_name": "ocid1.instance.oc1..aaaaaaa",
+     "ok": false,
+     "message": "下发失败"
+    }
+   ],
+   "call": {
+    "list_running": true,
+    "refresh": false,
+    "profile": "P1",
+    "threshold_gb": null,
+    "action": null,
+    "notify": false,
+    "username": null
+   }
+  }
+ },
+ {
+  "name": "dispatch_guard-30",
+  "op": "dispatch_guard",
+  "input": {
+   "profile": "P1",
+   "threshold_gb": 200,
+   "action": "block",
+   "notify": true,
+   "username": "op",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa",
+     "name": "web"
+    }
+   ],
+   "hosts": {
+    "ocid1.instance.oc1..aaaaaaa": "h"
+   },
+   "results_input": {
+    "ocid1.instance.oc1..aaaaaaa": {
+     "code": 0,
+     "out": "APPLIED"
+    }
+   }
+  },
+  "expected": {
+   "results": [
+    {
+     "profile": "P1",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "instance_name": "web",
+     "ok": true,
+     "message": "已应用"
+    }
+   ],
+   "call": {
+    "list_running": true,
+    "refresh": false,
+    "profile": "P1",
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": true,
+    "username": "op"
+   }
+  }
+ },
+ {
+  "name": "traffic_rule-31",
+  "op": "traffic_rule",
+  "input": {
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   }
+  },
+  "expected": {
+   "id": "traffic_guard",
+   "kind": "traffic_guard",
+   "kind_label": "流量看门狗",
+   "enabled": true,
+   "name": "流量看门狗",
+   "instance_id": null,
+   "threshold_gb": 200,
+   "action": "block",
+   "action_label": "阻断",
+   "notify": false,
+   "instance_ids": [
+    "ocid1.instance.oc1..aaaaaaa"
+   ],
+   "last_applied": "2026-12-25T00:00:00",
+   "source": "traffic_guard",
+   "warning": null
+  }
+ },
+ {
+  "name": "traffic_rule-32",
+  "op": "traffic_rule",
+  "input": {
+   "guard": {}
+  },
+  "expected": {
+   "id": "traffic_guard",
+   "kind": "traffic_guard",
+   "kind_label": "流量看门狗",
+   "enabled": false,
+   "name": "流量看门狗",
+   "instance_id": null,
+   "threshold_gb": null,
+   "action": "notify",
+   "action_label": "仅通知",
+   "notify": true,
+   "instance_ids": [],
+   "last_applied": null,
+   "source": "traffic_guard",
+   "warning": null
+  }
+ },
+ {
+  "name": "traffic_rule-33",
+  "op": "traffic_rule",
+  "input": {
+   "guard": null
+  },
+  "expected": {
+   "id": "traffic_guard",
+   "kind": "traffic_guard",
+   "kind_label": "流量看门狗",
+   "enabled": false,
+   "name": "流量看门狗",
+   "instance_id": null,
+   "threshold_gb": null,
+   "action": "notify",
+   "action_label": "仅通知",
+   "notify": true,
+   "instance_ids": [],
+   "last_applied": null,
+   "source": "traffic_guard",
+   "warning": null
+  }
+ },
+ {
+  "name": "traffic_rule-34",
+  "op": "traffic_rule",
+  "input": {
+   "guard": {
+    "enabled": true
+   },
+   "normalized_ids": []
+  },
+  "expected": {
+   "id": "traffic_guard",
+   "kind": "traffic_guard",
+   "kind_label": "流量看门狗",
+   "enabled": true,
+   "name": "流量看门狗",
+   "instance_id": null,
+   "threshold_gb": null,
+   "action": "notify",
+   "action_label": "仅通知",
+   "notify": true,
+   "instance_ids": [],
+   "last_applied": null,
+   "source": "traffic_guard",
+   "warning": null
+  }
+ },
+ {
+  "name": "traffic_rule-35",
+  "op": "traffic_rule",
+  "input": {
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "labels": {
+    "kind": {
+     "traffic_guard": "TG"
+    },
+    "action": {
+     "block": "B!"
+    }
+   }
+  },
+  "expected": {
+   "id": "traffic_guard",
+   "kind": "traffic_guard",
+   "kind_label": "TG",
+   "enabled": true,
+   "name": "流量看门狗",
+   "instance_id": null,
+   "threshold_gb": 200,
+   "action": "block",
+   "action_label": "B!",
+   "notify": false,
+   "instance_ids": [
+    "ocid1.instance.oc1..aaaaaaa"
+   ],
+   "last_applied": "2026-12-25T00:00:00",
+   "source": "traffic_guard",
+   "warning": null
+  }
+ },
+ {
+  "name": "keepalive_rule-36",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "ocid1.instance.oc1..aaaaaaa",
+   "enabled": true
+  },
+  "expected": {
+   "id": "keepalive:ocid1.instance.oc1..aaaaaaa",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": true,
+   "name": "停机保活（…aaaa）",
+   "instance_id": "ocid1.instance.oc1..aaaaaaa",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "ocid1.instance.oc1..aaaaaaa"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "keepalive_rule-37",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "x",
+   "enabled": false
+  },
+  "expected": {
+   "id": "keepalive:x",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": false,
+   "name": "停机保活（…x）",
+   "instance_id": "x",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "x"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "keepalive_rule-38",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "ocid1.instance.oc1..bbbbbbb",
+   "enabled": 1
+  },
+  "expected": {
+   "id": "keepalive:ocid1.instance.oc1..bbbbbbb",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": true,
+   "name": "停机保活（…bbbb）",
+   "instance_id": "ocid1.instance.oc1..bbbbbbb",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "ocid1.instance.oc1..bbbbbbb"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "stored_rule-39",
+  "op": "stored_rule",
+  "input": {
+   "rule": {
+    "id": "r1",
+    "kind": "auto_stop",
+    "enabled": true,
+    "name": "stopper",
+    "instance_id": "ocid1.instance.oc1..aaaaaaa",
+    "threshold_gb": 500
+   }
+  },
+  "expected": {
+   "id": "r1",
+   "kind": "auto_stop",
+   "kind_label": "流量自动关机",
+   "enabled": true,
+   "name": "stopper",
+   "instance_id": "ocid1.instance.oc1..aaaaaaa",
+   "threshold_gb": 500,
+   "action": null,
+   "action_label": "流量超 500GB 自动关机",
+   "notify": null,
+   "instance_ids": [
+    "ocid1.instance.oc1..aaaaaaa"
+   ],
+   "last_applied": null,
+   "source": "rules",
+   "warning": null
+  }
+ },
+ {
+  "name": "stored_rule-40",
+  "op": "stored_rule",
+  "input": {
+   "rule": {
+    "id": "r2",
+    "kind": "custom",
+    "enabled": false,
+    "name": "watch",
+    "instance_id": "ocid1.instance.oc1..bbbbbbb",
+    "threshold_gb": 50
+   }
+  },
+  "expected": {
+   "id": "r2",
+   "kind": "custom",
+   "kind_label": "custom",
+   "enabled": false,
+   "name": "watch",
+   "instance_id": "ocid1.instance.oc1..bbbbbbb",
+   "threshold_gb": 50,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "ocid1.instance.oc1..bbbbbbb"
+   ],
+   "last_applied": null,
+   "source": "rules",
+   "warning": null
+  }
+ },
+ {
+  "name": "stored_rule-41",
+  "op": "stored_rule",
+  "input": {
+   "rule": {
+    "id": "r1",
+    "kind": "auto_stop",
+    "enabled": true,
+    "name": "stopper",
+    "instance_id": "ocid1.instance.oc1..aaaaaaa",
+    "threshold_gb": 500
+   },
+   "warning": "careful",
+   "fmt_threshold": "500GB"
+  },
+  "expected": {
+   "id": "r1",
+   "kind": "auto_stop",
+   "kind_label": "流量自动关机",
+   "enabled": true,
+   "name": "stopper",
+   "instance_id": "ocid1.instance.oc1..aaaaaaa",
+   "threshold_gb": 500,
+   "action": null,
+   "action_label": "流量超 500GB 自动关机",
+   "notify": null,
+   "instance_ids": [
+    "ocid1.instance.oc1..aaaaaaa"
+   ],
+   "last_applied": null,
+   "source": "rules",
+   "warning": "careful"
+  }
+ },
+ {
+  "name": "stored_rule-42",
+  "op": "stored_rule",
+  "input": {
+   "rule": {}
+  },
+  "expected": {
+   "id": null,
+   "kind": null,
+   "kind_label": null,
+   "enabled": false,
+   "name": null,
+   "instance_id": null,
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [],
+   "last_applied": null,
+   "source": "rules",
+   "warning": null
+  }
+ },
+ {
+  "name": "stored_rule-43",
+  "op": "stored_rule",
+  "input": {
+   "rule": null
+  },
+  "expected": {
+   "id": null,
+   "kind": null,
+   "kind_label": null,
+   "enabled": false,
+   "name": null,
+   "instance_id": null,
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [],
+   "last_applied": null,
+   "source": "rules",
+   "warning": null
+  }
+ },
+ {
+  "name": "stored_rule-44",
+  "op": "stored_rule",
+  "input": {
+   "rule": {
+    "id": "r9",
+    "kind": "auto_stop",
+    "threshold_gb": 1.5
+   }
+  },
+  "expected": {
+   "id": "r9",
+   "kind": "auto_stop",
+   "kind_label": "流量自动关机",
+   "enabled": false,
+   "name": null,
+   "instance_id": null,
+   "threshold_gb": 1.5,
+   "action": null,
+   "action_label": "流量超 1.5GB 自动关机",
+   "notify": null,
+   "instance_ids": [],
+   "last_applied": null,
+   "source": "rules",
+   "warning": null
+  }
+ },
+ {
+  "name": "get_rules-45",
+  "op": "get_rules",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1"
+   ],
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "keepalive": {
+    "ocid1.instance.oc1..aaaaaaa": true,
+    "ocid1.instance.oc1..bbbbbbb": {
+     "enabled": false
+    }
+   },
+   "stored": [
+    {
+     "id": "r1",
+     "kind": "auto_stop",
+     "enabled": true,
+     "name": "stopper",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "threshold_gb": 500
+    },
+    {
+     "id": "r2",
+     "kind": "custom",
+     "enabled": false,
+     "name": "watch",
+     "instance_id": "ocid1.instance.oc1..bbbbbbb",
+     "threshold_gb": 50
+    }
+   ]
+  },
+  "expected": {
+   "profile": "P1",
+   "monitor_enabled": true,
+   "auto_open": true,
+   "rules": [
+    {
+     "id": "traffic_guard",
+     "kind": "traffic_guard",
+     "kind_label": "流量看门狗",
+     "enabled": true,
+     "name": "流量看门狗",
+     "instance_id": null,
+     "threshold_gb": 200,
+     "action": "block",
+     "action_label": "阻断",
+     "notify": false,
+     "instance_ids": [
+      "ocid1.instance.oc1..aaaaaaa"
+     ],
+     "last_applied": "2026-12-25T00:00:00",
+     "source": "traffic_guard",
+     "warning": null
+    },
+    {
+     "id": "keepalive:ocid1.instance.oc1..aaaaaaa",
+     "kind": "keepalive",
+     "kind_label": "停机保活",
+     "enabled": true,
+     "name": "停机保活（…aaaa）",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "threshold_gb": null,
+     "action": null,
+     "action_label": null,
+     "notify": null,
+     "instance_ids": [
+      "ocid1.instance.oc1..aaaaaaa"
+     ],
+     "last_applied": null,
+     "source": "keepalive",
+     "warning": null
+    },
+    {
+     "id": "keepalive:ocid1.instance.oc1..bbbbbbb",
+     "kind": "keepalive",
+     "kind_label": "停机保活",
+     "enabled": false,
+     "name": "停机保活（…bbbb）",
+     "instance_id": "ocid1.instance.oc1..bbbbbbb",
+     "threshold_gb": null,
+     "action": null,
+     "action_label": null,
+     "notify": null,
+     "instance_ids": [
+      "ocid1.instance.oc1..bbbbbbb"
+     ],
+     "last_applied": null,
+     "source": "keepalive",
+     "warning": null
+    },
+    {
+     "id": "r2",
+     "kind": "custom",
+     "kind_label": "custom",
+     "enabled": false,
+     "name": "watch",
+     "instance_id": "ocid1.instance.oc1..bbbbbbb",
+     "threshold_gb": 50,
+     "action": null,
+     "action_label": null,
+     "notify": null,
+     "instance_ids": [
+      "ocid1.instance.oc1..bbbbbbb"
+     ],
+     "last_applied": null,
+     "source": "rules",
+     "warning": null
+    }
+   ],
+   "trafficGuard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "action_label": "阻断",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "monitor_rules_route-46",
+  "op": "monitor_rules_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1"
+   ],
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "keepalive": {
+    "ocid1.instance.oc1..aaaaaaa": true,
+    "ocid1.instance.oc1..bbbbbbb": {
+     "enabled": false
+    }
+   },
+   "stored": [
+    {
+     "id": "r1",
+     "kind": "auto_stop",
+     "enabled": true,
+     "name": "stopper",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "threshold_gb": 500
+    },
+    {
+     "id": "r2",
+     "kind": "custom",
+     "enabled": false,
+     "name": "watch",
+     "instance_id": "ocid1.instance.oc1..bbbbbbb",
+     "threshold_gb": 50
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "monitor_enabled": true,
+    "auto_open": true,
+    "rules": [
+     {
+      "id": "traffic_guard",
+      "kind": "traffic_guard",
+      "kind_label": "流量看门狗",
+      "enabled": true,
+      "name": "流量看门狗",
+      "instance_id": null,
+      "threshold_gb": 200,
+      "action": "block",
+      "action_label": "阻断",
+      "notify": false,
+      "instance_ids": [
+       "ocid1.instance.oc1..aaaaaaa"
+      ],
+      "last_applied": "2026-12-25T00:00:00",
+      "source": "traffic_guard",
+      "warning": null
+     },
+     {
+      "id": "keepalive:ocid1.instance.oc1..aaaaaaa",
+      "kind": "keepalive",
+      "kind_label": "停机保活",
+      "enabled": true,
+      "name": "停机保活（…aaaa）",
+      "instance_id": "ocid1.instance.oc1..aaaaaaa",
+      "threshold_gb": null,
+      "action": null,
+      "action_label": null,
+      "notify": null,
+      "instance_ids": [
+       "ocid1.instance.oc1..aaaaaaa"
+      ],
+      "last_applied": null,
+      "source": "keepalive",
+      "warning": null
+     },
+     {
+      "id": "keepalive:ocid1.instance.oc1..bbbbbbb",
+      "kind": "keepalive",
+      "kind_label": "停机保活",
+      "enabled": false,
+      "name": "停机保活（…bbbb）",
+      "instance_id": "ocid1.instance.oc1..bbbbbbb",
+      "threshold_gb": null,
+      "action": null,
+      "action_label": null,
+      "notify": null,
+      "instance_ids": [
+       "ocid1.instance.oc1..bbbbbbb"
+      ],
+      "last_applied": null,
+      "source": "keepalive",
+      "warning": null
+     },
+     {
+      "id": "r2",
+      "kind": "custom",
+      "kind_label": "custom",
+      "enabled": false,
+      "name": "watch",
+      "instance_id": "ocid1.instance.oc1..bbbbbbb",
+      "threshold_gb": 50,
+      "action": null,
+      "action_label": null,
+      "notify": null,
+      "instance_ids": [
+       "ocid1.instance.oc1..bbbbbbb"
+      ],
+      "last_applied": null,
+      "source": "rules",
+      "warning": null
+     }
+    ],
+    "trafficGuard": {
+     "enabled": true,
+     "threshold_gb": 200,
+     "action": "block",
+     "action_label": "阻断",
+     "notify": false,
+     "instance_ids": [
+      "ocid1.instance.oc1..aaaaaaa"
+     ],
+     "last_applied": "2026-12-25T00:00:00",
+     "profile": "P1",
+     "presets": [
+      {
+       "name": "mine",
+       "threshold_gb": 10,
+       "action": "limit"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "get_rules-47",
+  "op": "get_rules",
+  "input": {
+   "profile": null,
+   "profiles": [
+    "D"
+   ],
+   "default_profile": "D"
+  },
+  "expected": {
+   "profile": "D",
+   "monitor_enabled": false,
+   "auto_open": false,
+   "rules": [
+    {
+     "id": "traffic_guard",
+     "kind": "traffic_guard",
+     "kind_label": "流量看门狗",
+     "enabled": false,
+     "name": "流量看门狗",
+     "instance_id": null,
+     "threshold_gb": null,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": null,
+     "source": "traffic_guard",
+     "warning": null
+    }
+   ],
+   "trafficGuard": {
+    "enabled": false,
+    "threshold_gb": null,
+    "action": "notify",
+    "action_label": "仅通知",
+    "notify": true,
+    "instance_ids": [],
+    "last_applied": null,
+    "profile": "D",
+    "presets": [
+     {
+      "name": "200GB 日常提醒（推荐）",
+      "threshold_gb": 200,
+      "action": "notify"
+     },
+     {
+      "name": "1TB 轻度使用",
+      "threshold_gb": 1024,
+      "action": "notify"
+     },
+     {
+      "name": "5TB 半程预警",
+      "threshold_gb": 5120,
+      "action": "limit"
+     },
+     {
+      "name": "9TB 封顶保护（推荐阻断）",
+      "threshold_gb": 9216,
+      "action": "block"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "monitor_rules_route-48",
+  "op": "monitor_rules_route",
+  "input": {
+   "profile": null,
+   "profiles": [
+    "D"
+   ],
+   "default_profile": "D"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "D",
+    "monitor_enabled": false,
+    "auto_open": false,
+    "rules": [
+     {
+      "id": "traffic_guard",
+      "kind": "traffic_guard",
+      "kind_label": "流量看门狗",
+      "enabled": false,
+      "name": "流量看门狗",
+      "instance_id": null,
+      "threshold_gb": null,
+      "action": "notify",
+      "action_label": "仅通知",
+      "notify": true,
+      "instance_ids": [],
+      "last_applied": null,
+      "source": "traffic_guard",
+      "warning": null
+     }
+    ],
+    "trafficGuard": {
+     "enabled": false,
+     "threshold_gb": null,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": null,
+     "profile": "D",
+     "presets": [
+      {
+       "name": "200GB 日常提醒（推荐）",
+       "threshold_gb": 200,
+       "action": "notify"
+      },
+      {
+       "name": "1TB 轻度使用",
+       "threshold_gb": 1024,
+       "action": "notify"
+      },
+      {
+       "name": "5TB 半程预警",
+       "threshold_gb": 5120,
+       "action": "limit"
+      },
+      {
+       "name": "9TB 封顶保护（推荐阻断）",
+       "threshold_gb": 9216,
+       "action": "block"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "get_rules-49",
+  "op": "get_rules",
+  "input": {
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "load_error": "db gone",
+   "keepalive": {
+    "ocid1.instance.oc1..aaaaaaa": true
+   },
+   "stored": [
+    {
+     "id": "r1",
+     "kind": "auto_stop",
+     "enabled": true,
+     "name": "stopper",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "threshold_gb": 500
+    },
+    {
+     "id": "r2",
+     "kind": "custom",
+     "enabled": false,
+     "name": "watch",
+     "instance_id": "ocid1.instance.oc1..bbbbbbb",
+     "threshold_gb": 50
+    }
+   ]
+  },
+  "expected": {
+   "profile": null,
+   "monitor_enabled": false,
+   "auto_open": false,
+   "rules": [
+    {
+     "id": "traffic_guard",
+     "kind": "traffic_guard",
+     "kind_label": "流量看门狗",
+     "enabled": false,
+     "name": "流量看门狗",
+     "instance_id": null,
+     "threshold_gb": null,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": null,
+     "source": "traffic_guard",
+     "warning": null
+    }
+   ],
+   "trafficGuard": {
+    "enabled": false,
+    "threshold_gb": null,
+    "action": "notify",
+    "action_label": "仅通知",
+    "notify": true,
+    "instance_ids": [],
+    "last_applied": null,
+    "profile": "DEFAULT",
+    "presets": [
+     {
+      "name": "200GB 日常提醒（推荐）",
+      "threshold_gb": 200,
+      "action": "notify"
+     },
+     {
+      "name": "1TB 轻度使用",
+      "threshold_gb": 1024,
+      "action": "notify"
+     },
+     {
+      "name": "5TB 半程预警",
+      "threshold_gb": 5120,
+      "action": "limit"
+     },
+     {
+      "name": "9TB 封顶保护（推荐阻断）",
+      "threshold_gb": 9216,
+      "action": "block"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "monitor_rules_route-50",
+  "op": "monitor_rules_route",
+  "input": {
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "load_error": "db gone",
+   "keepalive": {
+    "ocid1.instance.oc1..aaaaaaa": true
+   },
+   "stored": [
+    {
+     "id": "r1",
+     "kind": "auto_stop",
+     "enabled": true,
+     "name": "stopper",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "threshold_gb": 500
+    },
+    {
+     "id": "r2",
+     "kind": "custom",
+     "enabled": false,
+     "name": "watch",
+     "instance_id": "ocid1.instance.oc1..bbbbbbb",
+     "threshold_gb": 50
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "monitor_enabled": false,
+    "auto_open": false,
+    "rules": [
+     {
+      "id": "traffic_guard",
+      "kind": "traffic_guard",
+      "kind_label": "流量看门狗",
+      "enabled": false,
+      "name": "流量看门狗",
+      "instance_id": null,
+      "threshold_gb": null,
+      "action": "notify",
+      "action_label": "仅通知",
+      "notify": true,
+      "instance_ids": [],
+      "last_applied": null,
+      "source": "traffic_guard",
+      "warning": null
+     }
+    ],
+    "trafficGuard": {
+     "enabled": false,
+     "threshold_gb": null,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": null,
+     "profile": "DEFAULT",
+     "presets": [
+      {
+       "name": "200GB 日常提醒（推荐）",
+       "threshold_gb": 200,
+       "action": "notify"
+      },
+      {
+       "name": "1TB 轻度使用",
+       "threshold_gb": 1024,
+       "action": "notify"
+      },
+      {
+       "name": "5TB 半程预警",
+       "threshold_gb": 5120,
+       "action": "limit"
+      },
+      {
+       "name": "9TB 封顶保护（推荐阻断）",
+       "threshold_gb": 9216,
+       "action": "block"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "get_rules-51",
+  "op": "get_rules",
+  "input": {
+   "guard": "junk",
+   "keepalive": [
+    1
+   ],
+   "stored": {
+    "rules": [
+     {
+      "id": "r1",
+      "kind": "auto_stop",
+      "enabled": true,
+      "name": "stopper",
+      "instance_id": "ocid1.instance.oc1..aaaaaaa",
+      "threshold_gb": 500
+     },
+     {
+      "id": "r2",
+      "kind": "custom",
+      "enabled": false,
+      "name": "watch",
+      "instance_id": "ocid1.instance.oc1..bbbbbbb",
+      "threshold_gb": 50
+     }
+    ]
+   }
+  },
+  "expected": {
+   "profile": null,
+   "monitor_enabled": false,
+   "auto_open": false,
+   "rules": [
+    {
+     "id": "traffic_guard",
+     "kind": "traffic_guard",
+     "kind_label": "流量看门狗",
+     "enabled": false,
+     "name": "流量看门狗",
+     "instance_id": null,
+     "threshold_gb": null,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": null,
+     "source": "traffic_guard",
+     "warning": null
+    },
+    {
+     "id": "r2",
+     "kind": "custom",
+     "kind_label": "custom",
+     "enabled": false,
+     "name": "watch",
+     "instance_id": "ocid1.instance.oc1..bbbbbbb",
+     "threshold_gb": 50,
+     "action": null,
+     "action_label": null,
+     "notify": null,
+     "instance_ids": [
+      "ocid1.instance.oc1..bbbbbbb"
+     ],
+     "last_applied": null,
+     "source": "rules",
+     "warning": null
+    }
+   ],
+   "trafficGuard": {
+    "enabled": false,
+    "threshold_gb": null,
+    "action": "notify",
+    "action_label": "仅通知",
+    "notify": true,
+    "instance_ids": [],
+    "last_applied": null,
+    "profile": "DEFAULT",
+    "presets": [
+     {
+      "name": "200GB 日常提醒（推荐）",
+      "threshold_gb": 200,
+      "action": "notify"
+     },
+     {
+      "name": "1TB 轻度使用",
+      "threshold_gb": 1024,
+      "action": "notify"
+     },
+     {
+      "name": "5TB 半程预警",
+      "threshold_gb": 5120,
+      "action": "limit"
+     },
+     {
+      "name": "9TB 封顶保护（推荐阻断）",
+      "threshold_gb": 9216,
+      "action": "block"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "monitor_rules_route-52",
+  "op": "monitor_rules_route",
+  "input": {
+   "guard": "junk",
+   "keepalive": [
+    1
+   ],
+   "stored": {
+    "rules": [
+     {
+      "id": "r1",
+      "kind": "auto_stop",
+      "enabled": true,
+      "name": "stopper",
+      "instance_id": "ocid1.instance.oc1..aaaaaaa",
+      "threshold_gb": 500
+     },
+     {
+      "id": "r2",
+      "kind": "custom",
+      "enabled": false,
+      "name": "watch",
+      "instance_id": "ocid1.instance.oc1..bbbbbbb",
+      "threshold_gb": 50
+     }
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "monitor_enabled": false,
+    "auto_open": false,
+    "rules": [
+     {
+      "id": "traffic_guard",
+      "kind": "traffic_guard",
+      "kind_label": "流量看门狗",
+      "enabled": false,
+      "name": "流量看门狗",
+      "instance_id": null,
+      "threshold_gb": null,
+      "action": "notify",
+      "action_label": "仅通知",
+      "notify": true,
+      "instance_ids": [],
+      "last_applied": null,
+      "source": "traffic_guard",
+      "warning": null
+     },
+     {
+      "id": "r2",
+      "kind": "custom",
+      "kind_label": "custom",
+      "enabled": false,
+      "name": "watch",
+      "instance_id": "ocid1.instance.oc1..bbbbbbb",
+      "threshold_gb": 50,
+      "action": null,
+      "action_label": null,
+      "notify": null,
+      "instance_ids": [
+       "ocid1.instance.oc1..bbbbbbb"
+      ],
+      "last_applied": null,
+      "source": "rules",
+      "warning": null
+     }
+    ],
+    "trafficGuard": {
+     "enabled": false,
+     "threshold_gb": null,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": null,
+     "profile": "DEFAULT",
+     "presets": [
+      {
+       "name": "200GB 日常提醒（推荐）",
+       "threshold_gb": 200,
+       "action": "notify"
+      },
+      {
+       "name": "1TB 轻度使用",
+       "threshold_gb": 1024,
+       "action": "notify"
+      },
+      {
+       "name": "5TB 半程预警",
+       "threshold_gb": 5120,
+       "action": "limit"
+      },
+      {
+       "name": "9TB 封顶保护（推荐阻断）",
+       "threshold_gb": 9216,
+       "action": "block"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "get_rules-53",
+  "op": "get_rules",
+  "input": {
+   "keepalive": {
+    "ocid1.instance.oc1..bbbbbbb": true
+   }
+  },
+  "expected": {
+   "profile": null,
+   "monitor_enabled": true,
+   "auto_open": true,
+   "rules": [
+    {
+     "id": "traffic_guard",
+     "kind": "traffic_guard",
+     "kind_label": "流量看门狗",
+     "enabled": false,
+     "name": "流量看门狗",
+     "instance_id": null,
+     "threshold_gb": null,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": null,
+     "source": "traffic_guard",
+     "warning": null
+    },
+    {
+     "id": "keepalive:ocid1.instance.oc1..bbbbbbb",
+     "kind": "keepalive",
+     "kind_label": "停机保活",
+     "enabled": true,
+     "name": "停机保活（…bbbb）",
+     "instance_id": "ocid1.instance.oc1..bbbbbbb",
+     "threshold_gb": null,
+     "action": null,
+     "action_label": null,
+     "notify": null,
+     "instance_ids": [
+      "ocid1.instance.oc1..bbbbbbb"
+     ],
+     "last_applied": null,
+     "source": "keepalive",
+     "warning": null
+    }
+   ],
+   "trafficGuard": {
+    "enabled": false,
+    "threshold_gb": null,
+    "action": "notify",
+    "action_label": "仅通知",
+    "notify": true,
+    "instance_ids": [],
+    "last_applied": null,
+    "profile": "DEFAULT",
+    "presets": [
+     {
+      "name": "200GB 日常提醒（推荐）",
+      "threshold_gb": 200,
+      "action": "notify"
+     },
+     {
+      "name": "1TB 轻度使用",
+      "threshold_gb": 1024,
+      "action": "notify"
+     },
+     {
+      "name": "5TB 半程预警",
+      "threshold_gb": 5120,
+      "action": "limit"
+     },
+     {
+      "name": "9TB 封顶保护（推荐阻断）",
+      "threshold_gb": 9216,
+      "action": "block"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "monitor_rules_route-54",
+  "op": "monitor_rules_route",
+  "input": {
+   "keepalive": {
+    "ocid1.instance.oc1..bbbbbbb": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "monitor_enabled": true,
+    "auto_open": true,
+    "rules": [
+     {
+      "id": "traffic_guard",
+      "kind": "traffic_guard",
+      "kind_label": "流量看门狗",
+      "enabled": false,
+      "name": "流量看门狗",
+      "instance_id": null,
+      "threshold_gb": null,
+      "action": "notify",
+      "action_label": "仅通知",
+      "notify": true,
+      "instance_ids": [],
+      "last_applied": null,
+      "source": "traffic_guard",
+      "warning": null
+     },
+     {
+      "id": "keepalive:ocid1.instance.oc1..bbbbbbb",
+      "kind": "keepalive",
+      "kind_label": "停机保活",
+      "enabled": true,
+      "name": "停机保活（…bbbb）",
+      "instance_id": "ocid1.instance.oc1..bbbbbbb",
+      "threshold_gb": null,
+      "action": null,
+      "action_label": null,
+      "notify": null,
+      "instance_ids": [
+       "ocid1.instance.oc1..bbbbbbb"
+      ],
+      "last_applied": null,
+      "source": "keepalive",
+      "warning": null
+     }
+    ],
+    "trafficGuard": {
+     "enabled": false,
+     "threshold_gb": null,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": null,
+     "profile": "DEFAULT",
+     "presets": [
+      {
+       "name": "200GB 日常提醒（推荐）",
+       "threshold_gb": 200,
+       "action": "notify"
+      },
+      {
+       "name": "1TB 轻度使用",
+       "threshold_gb": 1024,
+       "action": "notify"
+      },
+      {
+       "name": "5TB 半程预警",
+       "threshold_gb": 5120,
+       "action": "limit"
+      },
+      {
+       "name": "9TB 封顶保护（推荐阻断）",
+       "threshold_gb": 9216,
+       "action": "block"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "update_guard_route-55",
+  "op": "update_guard_route",
+  "input": {
+   "body": {},
+   "username": "op",
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "default_profile": "P1",
+   "results": [
+    {
+     "ok": true
+    },
+    {
+     "ok": false
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "results": [],
+    "succeeded": 0,
+    "failed": 0,
+    "trafficGuard": {
+     "enabled": false,
+     "threshold_gb": 200,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": "2026-12-25T00:00:00",
+     "profile": "P1",
+     "presets": [
+      {
+       "name": "mine",
+       "threshold_gb": 10,
+       "action": "limit"
+      }
+     ]
+    }
+   },
+   "call": {
+    "resolve_profile": "P1",
+    "save": true,
+    "dispatch": false,
+    "username": "op"
+   }
+  }
+ },
+ {
+  "name": "update_guard_route-56",
+  "op": "update_guard_route",
+  "input": {
+   "body": {
+    "action": "bogus"
+   },
+   "username": "op",
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "default_profile": "P1",
+   "results": [
+    {
+     "ok": true
+    },
+    {
+     "ok": false
+    }
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "action 只能是 notify / block / limit"
+   }
+  }
+ },
+ {
+  "name": "update_guard_route-57",
+  "op": "update_guard_route",
+  "input": {
+   "body": {
+    "action": "bogus",
+    "threshold_gb": 0
+   },
+   "username": "op",
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "default_profile": "P1",
+   "results": [
+    {
+     "ok": true
+    },
+    {
+     "ok": false
+    }
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "action 只能是 notify / block / limit"
+   }
+  }
+ },
+ {
+  "name": "update_guard_route-58",
+  "op": "update_guard_route",
+  "input": {
+   "body": {
+    "threshold_gb": 0
+   },
+   "username": "op",
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "default_profile": "P1",
+   "results": [
+    {
+     "ok": true
+    },
+    {
+     "ok": false
+    }
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "threshold_gb 必须是正数"
+   }
+  }
+ },
+ {
+  "name": "update_guard_route-59",
+  "op": "update_guard_route",
+  "input": {
+   "body": {
+    "threshold_gb": "nan"
+   },
+   "username": "op",
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "default_profile": "P1",
+   "results": [
+    {
+     "ok": true
+    },
+    {
+     "ok": false
+    }
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "threshold_gb 必须是正数"
+   }
+  }
+ },
+ {
+  "name": "update_guard_route-60",
+  "op": "update_guard_route",
+  "input": {
+   "body": {
+    "threshold_gb": "inf"
+   },
+   "username": "op",
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "default_profile": "P1",
+   "results": [
+    {
+     "ok": true
+    },
+    {
+     "ok": false
+    }
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "threshold_gb 必须是正数"
+   }
+  }
+ },
+ {
+  "name": "update_guard_route-61",
+  "op": "update_guard_route",
+  "input": {
+   "body": {
+    "threshold_gb": "abc"
+   },
+   "username": "op",
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "default_profile": "P1",
+   "results": [
+    {
+     "ok": true
+    },
+    {
+     "ok": false
+    }
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "threshold_gb 必须是正数"
+   }
+  }
+ },
+ {
+  "name": "update_guard_route-62",
+  "op": "update_guard_route",
+  "input": {
+   "body": {
+    "enabled": true,
+    "threshold_gb": 1.5,
+    "action": "limit"
+   },
+   "username": "op",
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "default_profile": "P1",
+   "results": [
+    {
+     "ok": true
+    },
+    {
+     "ok": false
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "results": [
+     {
+      "ok": true
+     },
+     {
+      "ok": false
+     }
+    ],
+    "succeeded": 1,
+    "failed": 1,
+    "trafficGuard": {
+     "enabled": true,
+     "threshold_gb": 1.5,
+     "action": "limit",
+     "action_label": "限速",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": "2026-12-25T00:00:00",
+     "profile": "P1",
+     "presets": [
+      {
+       "name": "mine",
+       "threshold_gb": 10,
+       "action": "limit"
+      }
+     ]
+    }
+   },
+   "call": {
+    "resolve_profile": "P1",
+    "save": true,
+    "dispatch": true,
+    "username": "op"
+   }
+  }
+ },
+ {
+  "name": "update_guard_route-63",
+  "op": "update_guard_route",
+  "input": {
+   "body": {
+    "enabled": false,
+    "threshold_gb": 300
+   },
+   "username": "op",
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "default_profile": "P1",
+   "results": [
+    {
+     "ok": true
+    },
+    {
+     "ok": false
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "results": [],
+    "succeeded": 0,
+    "failed": 0,
+    "trafficGuard": {
+     "enabled": false,
+     "threshold_gb": 300,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": "2026-12-25T00:00:00",
+     "profile": "P1",
+     "presets": [
+      {
+       "name": "mine",
+       "threshold_gb": 10,
+       "action": "limit"
+      }
+     ]
+    }
+   },
+   "call": {
+    "resolve_profile": "P1",
+    "save": true,
+    "dispatch": false,
+    "username": "op"
+   }
+  }
+ },
+ {
+  "name": "update_guard_route-64",
+  "op": "update_guard_route",
+  "input": {
+   "body": {
+    "enabled": true,
+    "presets": [
+     {
+      "threshold_gb": 5
+     }
+    ]
+   },
+   "username": "op",
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "default_profile": "P1",
+   "results": [
+    {
+     "ok": true
+    },
+    {
+     "ok": false
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "results": [
+     {
+      "ok": true
+     },
+     {
+      "ok": false
+     }
+    ],
+    "succeeded": 1,
+    "failed": 1,
+    "trafficGuard": {
+     "enabled": true,
+     "threshold_gb": 200,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": "2026-12-25T00:00:00",
+     "profile": "P1",
+     "presets": [
+      {
+       "name": "5GB",
+       "threshold_gb": 5,
+       "action": "notify"
+      }
+     ]
+    }
+   },
+   "call": {
+    "resolve_profile": "P1",
+    "save": true,
+    "dispatch": true,
+    "username": "op"
+   }
+  }
+ },
+ {
+  "name": "update_guard_route-65",
+  "op": "update_guard_route",
+  "input": {
+   "body": {
+    "enabled": true,
+    "profile": "P2",
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ]
+   },
+   "username": "op",
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   },
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "default_profile": "P1",
+   "results": [
+    {
+     "ok": true
+    },
+    {
+     "ok": false
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "results": [
+     {
+      "ok": true
+     },
+     {
+      "ok": false
+     }
+    ],
+    "succeeded": 1,
+    "failed": 1,
+    "trafficGuard": {
+     "enabled": true,
+     "threshold_gb": 200,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [
+      "ocid1.instance.oc1..aaaaaaa"
+     ],
+     "last_applied": "2026-12-25T00:00:00",
+     "profile": "P2",
+     "presets": [
+      {
+       "name": "mine",
+       "threshold_gb": 10,
+       "action": "limit"
+      }
+     ]
+    }
+   },
+   "call": {
+    "resolve_profile": "P2",
+    "save": true,
+    "dispatch": true,
+    "username": "op"
+   }
+  }
+ },
+ {
+  "name": "update_guard_route-66",
+  "op": "update_guard_route",
+  "input": {
+   "body": {
+    "enabled": true
+   },
+   "saved": {
+    "enabled": true,
+    "threshold_gb": 99,
+    "action": "notify",
+    "notify": true,
+    "instance_ids": [],
+    "profile": "PX"
+   },
+   "results": [
+    {
+     "ok": true
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "results": [
+     {
+      "ok": true
+     }
+    ],
+    "succeeded": 1,
+    "failed": 0,
+    "trafficGuard": {
+     "enabled": true,
+     "threshold_gb": 99,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": null,
+     "profile": "PX",
+     "presets": [
+      {
+       "name": "200GB 日常提醒（推荐）",
+       "threshold_gb": 200,
+       "action": "notify"
+      },
+      {
+       "name": "1TB 轻度使用",
+       "threshold_gb": 1024,
+       "action": "notify"
+      },
+      {
+       "name": "5TB 半程预警",
+       "threshold_gb": 5120,
+       "action": "limit"
+      },
+      {
+       "name": "9TB 封顶保护（推荐阻断）",
+       "threshold_gb": 9216,
+       "action": "block"
+      }
+     ]
+    }
+   },
+   "call": {
+    "resolve_profile": null,
+    "save": true,
+    "dispatch": true,
+    "username": null
+   }
+  }
+ },
+ {
+  "name": "apply_all_route-67",
+  "op": "apply_all_route",
+  "input": {
+   "body": {
+    "action": "bogus"
+   },
+   "profiles": [
+    "P1"
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "action 只能是 notify / block / limit"
+   }
+  }
+ },
+ {
+  "name": "apply_all_route-68",
+  "op": "apply_all_route",
+  "input": {
+   "body": {
+    "threshold_gb": -1
+   },
+   "profiles": [
+    "P1"
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "threshold_gb 必须是正数"
+   }
+  }
+ },
+ {
+  "name": "apply_all_route-69",
+  "op": "apply_all_route",
+  "input": {
+   "body": {
+    "enabled": true,
+    "threshold_gb": 100
+   },
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "guards": {
+    "P1": {
+     "enabled": true,
+     "threshold_gb": 200,
+     "action": "block",
+     "notify": false,
+     "instance_ids": [
+      "ocid1.instance.oc1..aaaaaaa"
+     ],
+     "last_applied": "2026-12-25T00:00:00",
+     "profile": "P1",
+     "presets": [
+      {
+       "name": "mine",
+       "threshold_gb": 10,
+       "action": "limit"
+      }
+     ]
+    }
+   },
+   "results_by_profile": {
+    "P1": [
+     {
+      "ok": true
+     }
+    ],
+    "P2": [
+     {
+      "ok": false
+     }
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "results": [
+     {
+      "ok": true
+     },
+     {
+      "ok": false
+     }
+    ],
+    "succeeded": 1,
+    "failed": 1
+   },
+   "call": {
+    "reload": true,
+    "profiles": [
+     "P1",
+     "P2"
+    ],
+    "dispatch_profiles": [
+     "P1",
+     "P2"
+    ],
+    "username": null
+   }
+  }
+ },
+ {
+  "name": "apply_all_route-70",
+  "op": "apply_all_route",
+  "input": {
+   "body": {
+    "enabled": false
+   },
+   "profiles": [
+    "P1"
+   ],
+   "results": [
+    {
+     "ok": true
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "results": [
+     {
+      "ok": true
+     }
+    ],
+    "succeeded": 1,
+    "failed": 0
+   },
+   "call": {
+    "reload": true,
+    "profiles": [
+     "P1"
+    ],
+    "dispatch_profiles": [],
+    "username": null
+   }
+  }
+ },
+ {
+  "name": "apply_all_route-71",
+  "op": "apply_all_route",
+  "input": {
+   "body": {
+    "enabled": true
+   },
+   "profiles": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "results": [],
+    "succeeded": 0,
+    "failed": 0
+   },
+   "call": {
+    "reload": true,
+    "profiles": [],
+    "dispatch_profiles": [],
+    "username": null
+   }
+  }
+ },
+ {
+  "name": "create_rule_route-72",
+  "op": "create_rule_route",
+  "input": {
+   "body": {
+    "kind": "custom",
+    "name": "n",
+    "instance_id": "ocid1.instance.oc1..aaaaaaa",
+    "threshold_gb": 10,
+    "enabled": true,
+    "ack": true
+   },
+   "rule": {
+    "id": "r5",
+    "kind": "custom",
+    "name": "n",
+    "instance_id": "ocid1.instance.oc1..aaaaaaa",
+    "threshold_gb": 10,
+    "enabled": true
+   }
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "rule": {
+     "id": "r5",
+     "kind": "custom",
+     "kind_label": "custom",
+     "enabled": true,
+     "name": "n",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "threshold_gb": 10,
+     "action": null,
+     "action_label": null,
+     "notify": null,
+     "instance_ids": [
+      "ocid1.instance.oc1..aaaaaaa"
+     ],
+     "last_applied": null,
+     "source": "rules",
+     "warning": null
+    }
+   },
+   "call": {
+    "fields": {
+     "kind": "custom",
+     "name": "n",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "threshold_gb": 10,
+     "enabled": true,
+     "ack": true
+    }
+   }
+  }
+ },
+ {
+  "name": "create_rule_route-73",
+  "op": "create_rule_route",
+  "input": {
+   "body": {
+    "kind": "auto_stop"
+   },
+   "error_text": "bad kind"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "bad kind"
+   }
+  }
+ },
+ {
+  "name": "create_rule_route-74",
+  "op": "create_rule_route",
+  "input": {
+   "body": {
+    "kind": "custom"
+   }
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "rule": {
+     "id": null,
+     "kind": "custom",
+     "kind_label": "custom",
+     "enabled": false,
+     "name": null,
+     "instance_id": null,
+     "threshold_gb": null,
+     "action": null,
+     "action_label": null,
+     "notify": null,
+     "instance_ids": [],
+     "last_applied": null,
+     "source": "rules",
+     "warning": null
+    }
+   },
+   "call": {
+    "fields": {
+     "kind": "custom",
+     "name": null,
+     "instance_id": null,
+     "threshold_gb": null,
+     "enabled": null,
+     "ack": null
+    }
+   }
+  }
+ },
+ {
+  "name": "update_rule_route-75",
+  "op": "update_rule_route",
+  "input": {
+   "id": "traffic_guard",
+   "body": {
+    "enabled": false
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "流量守护 / 停机保活是已有配置的投影，不能在这里修改，只能开关"
+   }
+  }
+ },
+ {
+  "name": "update_rule_route-76",
+  "op": "update_rule_route",
+  "input": {
+   "id": "keepalive:ocid1.instance.oc1..aaaaaaa",
+   "body": {}
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "流量守护 / 停机保活是已有配置的投影，不能在这里修改，只能开关"
+   }
+  }
+ },
+ {
+  "name": "update_rule_route-77",
+  "op": "update_rule_route",
+  "input": {
+   "id": "r1",
+   "body": {
+    "name": "new",
+    "enabled": null
+   },
+   "rule": {
+    "id": "r1",
+    "kind": "auto_stop",
+    "enabled": true,
+    "name": "stopper",
+    "instance_id": "ocid1.instance.oc1..aaaaaaa",
+    "threshold_gb": 500
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "rule": {
+     "id": "r1",
+     "kind": "auto_stop",
+     "kind_label": "流量自动关机",
+     "enabled": true,
+     "name": "stopper",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "threshold_gb": 500,
+     "action": null,
+     "action_label": "流量超 500GB 自动关机",
+     "notify": null,
+     "instance_ids": [
+      "ocid1.instance.oc1..aaaaaaa"
+     ],
+     "last_applied": null,
+     "source": "rules",
+     "warning": null
+    }
+   },
+   "call": {
+    "fields": {
+     "name": "new"
+    }
+   }
+  }
+ },
+ {
+  "name": "update_rule_route-78",
+  "op": "update_rule_route",
+  "input": {
+   "id": "r1",
+   "body": {},
+   "rule": null
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "监控规则不存在：r1"
+   }
+  }
+ },
+ {
+  "name": "update_rule_route-79",
+  "op": "update_rule_route",
+  "input": {
+   "id": "r1",
+   "body": {},
+   "error_text": "nope",
+   "rule": {
+    "id": "r1",
+    "kind": "auto_stop",
+    "enabled": true,
+    "name": "stopper",
+    "instance_id": "ocid1.instance.oc1..aaaaaaa",
+    "threshold_gb": 500
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "nope"
+   }
+  }
+ },
+ {
+  "name": "delete_rule_route-80",
+  "op": "delete_rule_route",
+  "input": {
+   "id": "traffic_guard",
+   "deleted": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "流量守护 / 停机保活是已有配置的投影，不能删除，只能关闭"
+   }
+  }
+ },
+ {
+  "name": "delete_rule_route-81",
+  "op": "delete_rule_route",
+  "input": {
+   "id": "keepalive:ocid1.instance.oc1..aaaaaaa",
+   "deleted": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "流量守护 / 停机保活是已有配置的投影，不能删除，只能关闭"
+   }
+  }
+ },
+ {
+  "name": "delete_rule_route-82",
+  "op": "delete_rule_route",
+  "input": {
+   "id": "r1",
+   "deleted": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "rule_id": "r1"
+   }
+  }
+ },
+ {
+  "name": "delete_rule_route-83",
+  "op": "delete_rule_route",
+  "input": {
+   "id": "r1",
+   "deleted": false
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "监控规则不存在：r1"
+   }
+  }
+ },
+ {
+  "name": "toggle_rule_route-84",
+  "op": "toggle_rule_route",
+  "input": {
+   "id": "traffic_guard",
+   "body": {
+    "enabled": false
+   },
+   "guard": {
+    "enabled": true,
+    "threshold_gb": 200,
+    "action": "block",
+    "notify": false,
+    "instance_ids": [
+     "ocid1.instance.oc1..aaaaaaa"
+    ],
+    "last_applied": "2026-12-25T00:00:00",
+    "profile": "P1",
+    "presets": [
+     {
+      "name": "mine",
+      "threshold_gb": 10,
+      "action": "limit"
+     }
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "rule": {
+     "id": "traffic_guard",
+     "kind": "traffic_guard",
+     "kind_label": "流量看门狗",
+     "enabled": false,
+     "name": "流量看门狗",
+     "instance_id": null,
+     "threshold_gb": 200,
+     "action": "block",
+     "action_label": "阻断",
+     "notify": false,
+     "instance_ids": [
+      "ocid1.instance.oc1..aaaaaaa"
+     ],
+     "last_applied": "2026-12-25T00:00:00",
+     "source": "traffic_guard",
+     "warning": null
+    }
+   },
+   "call": {
+    "save_guard": true,
+    "profile": null
+   }
+  }
+ },
+ {
+  "name": "toggle_rule_route-85",
+  "op": "toggle_rule_route",
+  "input": {
+   "id": "traffic_guard",
+   "body": {
+    "enabled": true
+   },
+   "saved_guard": {
+    "enabled": true,
+    "threshold_gb": 7
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "rule": {
+     "id": "traffic_guard",
+     "kind": "traffic_guard",
+     "kind_label": "流量看门狗",
+     "enabled": true,
+     "name": "流量看门狗",
+     "instance_id": null,
+     "threshold_gb": 7,
+     "action": "notify",
+     "action_label": "仅通知",
+     "notify": true,
+     "instance_ids": [],
+     "last_applied": null,
+     "source": "traffic_guard",
+     "warning": null
+    }
+   },
+   "call": {
+    "save_guard": true,
+    "profile": null
+   }
+  }
+ },
+ {
+  "name": "toggle_rule_route-86",
+  "op": "toggle_rule_route",
+  "input": {
+   "id": "keepalive:ocid1.instance.oc1..aaaaaaa",
+   "body": {
+    "enabled": true
+   },
+   "keepalive": {
+    "ocid1.instance.oc1..aaaaaaa": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "rule": {
+     "id": "keepalive:ocid1.instance.oc1..aaaaaaa",
+     "kind": "keepalive",
+     "kind_label": "停机保活",
+     "enabled": true,
+     "name": "停机保活（…aaaa）",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "threshold_gb": null,
+     "action": null,
+     "action_label": null,
+     "notify": null,
+     "instance_ids": [
+      "ocid1.instance.oc1..aaaaaaa"
+     ],
+     "last_applied": null,
+     "source": "keepalive",
+     "warning": null
+    }
+   },
+   "call": {
+    "save_keepalive": true,
+    "instance_id": "ocid1.instance.oc1..aaaaaaa",
+    "reset_state": true
+   }
+  }
+ },
+ {
+  "name": "toggle_rule_route-87",
+  "op": "toggle_rule_route",
+  "input": {
+   "id": "keepalive:ocid1.instance.oc1..aaaaaaa",
+   "body": {
+    "enabled": false
+   },
+   "keepalive": {
+    "ocid1.instance.oc1..aaaaaaa": true
+   },
+   "saved_keepalive": false
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "rule": {
+     "id": "keepalive:ocid1.instance.oc1..aaaaaaa",
+     "kind": "keepalive",
+     "kind_label": "停机保活",
+     "enabled": false,
+     "name": "停机保活（…aaaa）",
+     "instance_id": "ocid1.instance.oc1..aaaaaaa",
+     "threshold_gb": null,
+     "action": null,
+     "action_label": null,
+     "notify": null,
+     "instance_ids": [
+      "ocid1.instance.oc1..aaaaaaa"
+     ],
+     "last_applied": null,
+     "source": "keepalive",
+     "warning": null
+    }
+   },
+   "call": {
+    "save_keepalive": true,
+    "instance_id": "ocid1.instance.oc1..aaaaaaa",
+    "reset_state": false
+   }
+  }
+ },
+ {
+  "name": "toggle_rule_route-88",
+  "op": "toggle_rule_route",
+  "input": {
+   "id": "keepalive:ocid1.instance.oc1..bbbbbbb",
+   "body": {
+    "enabled": true
+   },
+   "keepalive": {}
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "停机保活实例不存在：ocid1.instance.oc1..bbbbbbb"
+   }
+  }
+ },
+ {
+  "name": "toggle_rule_route-89",
+  "op": "toggle_rule_route",
+  "input": {
+   "id": "r2",
+   "body": {
+    "enabled": true,
+    "ack": true
+   },
+   "rule": {
+    "id": "r2",
+    "kind": "custom",
+    "enabled": false,
+    "name": "watch",
+    "instance_id": "ocid1.instance.oc1..bbbbbbb",
+    "threshold_gb": 50
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "rule": {
+     "id": "r2",
+     "kind": "custom",
+     "kind_label": "custom",
+     "enabled": true,
+     "name": "watch",
+     "instance_id": "ocid1.instance.oc1..bbbbbbb",
+     "threshold_gb": 50,
+     "action": null,
+     "action_label": null,
+     "notify": null,
+     "instance_ids": [
+      "ocid1.instance.oc1..bbbbbbb"
+     ],
+     "last_applied": null,
+     "source": "rules",
+     "warning": null
+    }
+   },
+   "call": {
+    "set_enabled": true,
+    "ack": true
+   }
+  }
+ },
+ {
+  "name": "toggle_rule_route-90",
+  "op": "toggle_rule_route",
+  "input": {
+   "id": "r2",
+   "body": {
+    "enabled": true
+   },
+   "rule": null
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "监控规则不存在：r2"
+   }
+  }
+ },
+ {
+  "name": "toggle_rule_route-91",
+  "op": "toggle_rule_route",
+  "input": {
+   "id": "r2",
+   "body": {
+    "enabled": true
+   },
+   "error_text": "ack needed",
+   "rule": {
+    "id": "r2",
+    "kind": "custom",
+    "enabled": false,
+    "name": "watch",
+    "instance_id": "ocid1.instance.oc1..bbbbbbb",
+    "threshold_gb": 50
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "ack needed"
+   }
+  }
+ },
+ {
+  "name": "monitor_body_defaults-92",
+  "op": "monitor_body_defaults",
+  "input": {},
+  "expected": {
+   "guard": {
+    "enabled": false,
+    "threshold_gb": 200,
+    "action": "notify",
+    "notify": true,
+    "instance_ids": [],
+    "profile": null,
+    "presets": null
+   },
+   "rule": {
+    "kind": null,
+    "name": null,
+    "instance_id": null,
+    "threshold_gb": null,
+    "enabled": false,
+    "ack": false
+   },
+   "rule_update": {
+    "kind": null,
+    "name": null,
+    "instance_id": null,
+    "threshold_gb": null,
+    "enabled": null,
+    "ack": null
+   },
+   "toggle": {
+    "enabled": null,
+    "ack": false
+   },
+   "required": {
+    "rule": [
+     "kind"
+    ],
+    "toggle": [
+     "enabled"
+    ]
+   }
+  }
+ },
+ {
+  "name": "monitor_constants-93",
+  "op": "monitor_constants",
+  "input": {},
+  "expected": {
+   "max_presets": 20,
+   "max_name": 60,
+   "actions": [
+    "notify",
+    "block",
+    "limit"
+   ],
+   "default_presets": [
+    {
+     "name": "200GB 日常提醒（推荐）",
+     "threshold_gb": 200,
+     "action": "notify"
+    },
+    {
+     "name": "1TB 轻度使用",
+     "threshold_gb": 1024,
+     "action": "notify"
+    },
+    {
+     "name": "5TB 半程预警",
+     "threshold_gb": 5120,
+     "action": "limit"
+    },
+    {
+     "name": "9TB 封顶保护（推荐阻断）",
+     "threshold_gb": 9216,
+     "action": "block"
+    }
+   ],
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/monitor/rules"
+    },
+    {
+     "method": "POST",
+     "path": "/api/monitor/guard"
+    },
+    {
+     "method": "POST",
+     "path": "/api/monitor/guard/apply-all"
+    },
+    {
+     "method": "POST",
+     "path": "/api/monitor/rules"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/monitor/rules/{rule_id}"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/monitor/rules/{rule_id}"
+    },
+    {
+     "method": "POST",
+     "path": "/api/monitor/rules/{rule_id}/toggle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean_presets-94",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p0",
+     "threshold_gb": 1
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p0",
+     "threshold_gb": 1,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-95",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0000",
+   "enabled": true
+  },
+  "expected": {
+   "id": "keepalive:inst-0000",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": true,
+   "name": "停机保活（…0000）",
+   "instance_id": "inst-0000",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0000"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-96",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p1",
+     "threshold_gb": 2
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p1",
+     "threshold_gb": 2,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-97",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0001",
+   "enabled": false
+  },
+  "expected": {
+   "id": "keepalive:inst-0001",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": false,
+   "name": "停机保活（…0001）",
+   "instance_id": "inst-0001",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0001"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-98",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p2",
+     "threshold_gb": 3
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p2",
+     "threshold_gb": 3,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-99",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0002",
+   "enabled": true
+  },
+  "expected": {
+   "id": "keepalive:inst-0002",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": true,
+   "name": "停机保活（…0002）",
+   "instance_id": "inst-0002",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0002"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-100",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p3",
+     "threshold_gb": 4
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p3",
+     "threshold_gb": 4,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-101",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0003",
+   "enabled": false
+  },
+  "expected": {
+   "id": "keepalive:inst-0003",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": false,
+   "name": "停机保活（…0003）",
+   "instance_id": "inst-0003",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0003"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-102",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p4",
+     "threshold_gb": 5
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p4",
+     "threshold_gb": 5,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-103",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0004",
+   "enabled": true
+  },
+  "expected": {
+   "id": "keepalive:inst-0004",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": true,
+   "name": "停机保活（…0004）",
+   "instance_id": "inst-0004",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0004"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-104",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p5",
+     "threshold_gb": 6
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p5",
+     "threshold_gb": 6,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-105",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0005",
+   "enabled": false
+  },
+  "expected": {
+   "id": "keepalive:inst-0005",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": false,
+   "name": "停机保活（…0005）",
+   "instance_id": "inst-0005",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0005"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-106",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p6",
+     "threshold_gb": 7
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p6",
+     "threshold_gb": 7,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-107",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0006",
+   "enabled": true
+  },
+  "expected": {
+   "id": "keepalive:inst-0006",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": true,
+   "name": "停机保活（…0006）",
+   "instance_id": "inst-0006",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0006"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-108",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p7",
+     "threshold_gb": 8
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p7",
+     "threshold_gb": 8,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-109",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0007",
+   "enabled": false
+  },
+  "expected": {
+   "id": "keepalive:inst-0007",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": false,
+   "name": "停机保活（…0007）",
+   "instance_id": "inst-0007",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0007"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-110",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p8",
+     "threshold_gb": 9
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p8",
+     "threshold_gb": 9,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-111",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0008",
+   "enabled": true
+  },
+  "expected": {
+   "id": "keepalive:inst-0008",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": true,
+   "name": "停机保活（…0008）",
+   "instance_id": "inst-0008",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0008"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-112",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p9",
+     "threshold_gb": 10
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p9",
+     "threshold_gb": 10,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-113",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0009",
+   "enabled": false
+  },
+  "expected": {
+   "id": "keepalive:inst-0009",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": false,
+   "name": "停机保活（…0009）",
+   "instance_id": "inst-0009",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0009"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-114",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p10",
+     "threshold_gb": 11
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p10",
+     "threshold_gb": 11,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-115",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0010",
+   "enabled": true
+  },
+  "expected": {
+   "id": "keepalive:inst-0010",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": true,
+   "name": "停机保活（…0010）",
+   "instance_id": "inst-0010",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0010"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-116",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p11",
+     "threshold_gb": 12
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p11",
+     "threshold_gb": 12,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-117",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0011",
+   "enabled": false
+  },
+  "expected": {
+   "id": "keepalive:inst-0011",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": false,
+   "name": "停机保活（…0011）",
+   "instance_id": "inst-0011",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0011"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-118",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p12",
+     "threshold_gb": 13
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p12",
+     "threshold_gb": 13,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-119",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0012",
+   "enabled": true
+  },
+  "expected": {
+   "id": "keepalive:inst-0012",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": true,
+   "name": "停机保活（…0012）",
+   "instance_id": "inst-0012",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0012"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-120",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p13",
+     "threshold_gb": 14
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p13",
+     "threshold_gb": 14,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-121",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0013",
+   "enabled": false
+  },
+  "expected": {
+   "id": "keepalive:inst-0013",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": false,
+   "name": "停机保活（…0013）",
+   "instance_id": "inst-0013",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0013"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ },
+ {
+  "name": "clean_presets-122",
+  "op": "clean_presets",
+  "input": {
+   "raw": [
+    {
+     "name": "p14",
+     "threshold_gb": 15
+    }
+   ]
+  },
+  "expected": {
+   "presets": [
+    {
+     "name": "p14",
+     "threshold_gb": 15,
+     "action": "notify"
+    }
+   ]
+  }
+ },
+ {
+  "name": "keepalive_rule-123",
+  "op": "keepalive_rule",
+  "input": {
+   "id": "inst-0014",
+   "enabled": true
+  },
+  "expected": {
+   "id": "keepalive:inst-0014",
+   "kind": "keepalive",
+   "kind_label": "停机保活",
+   "enabled": true,
+   "name": "停机保活（…0014）",
+   "instance_id": "inst-0014",
+   "threshold_gb": null,
+   "action": null,
+   "action_label": null,
+   "notify": null,
+   "instance_ids": [
+    "inst-0014"
+   ],
+   "last_applied": null,
+   "source": "keepalive",
+   "warning": null
+  }
+ }
+]

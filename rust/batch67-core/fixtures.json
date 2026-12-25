@@ -1,0 +1,3412 @@
+[
+ {
+  "name": "inspect_paths-0",
+  "op": "inspect_paths",
+  "input": {
+   "data_dir": "/data"
+  },
+  "expected": {
+   "schedules_file": "/data/inspect_schedules.json",
+   "reports_dir": "/data/inspect_reports"
+  }
+ },
+ {
+  "name": "inspect_paths-1",
+  "op": "inspect_paths",
+  "input": {
+   "data_dir": "/data/"
+  },
+  "expected": {
+   "schedules_file": "/data/inspect_schedules.json",
+   "reports_dir": "/data/inspect_reports"
+  }
+ },
+ {
+  "name": "inspect_paths-2",
+  "op": "inspect_paths",
+  "input": {
+   "data_dir": ""
+  },
+  "expected": {
+   "schedules_file": "inspect_schedules.json",
+   "reports_dir": "inspect_reports"
+  }
+ },
+ {
+  "name": "inspect_paths-3",
+  "op": "inspect_paths",
+  "input": {
+   "data_dir": null
+  },
+  "expected": {
+   "schedules_file": "inspect_schedules.json",
+   "reports_dir": "inspect_reports"
+  }
+ },
+ {
+  "name": "inspect_paths-4",
+  "op": "inspect_paths",
+  "input": {
+   "data_dir": "relative/dir"
+  },
+  "expected": {
+   "schedules_file": "relative/dir/inspect_schedules.json",
+   "reports_dir": "relative/dir/inspect_reports"
+  }
+ },
+ {
+  "name": "registry_load-5",
+  "op": "registry_load",
+  "input": {
+   "data": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-01T00:00:00"
+   },
+   {
+    "id": "insp3",
+    "cron": "30 8 * * 1",
+    "targets": [
+     "ocid1.instance.oc1..aaaaaaa1"
+    ],
+    "enabled": false,
+    "created_at": "2026-01-02T00:00:00"
+   }
+  ]
+ },
+ {
+  "name": "registry_load-6",
+  "op": "registry_load",
+  "input": {
+   "data": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "error": "boom"
+  },
+  "expected": []
+ },
+ {
+  "name": "registry_load-7",
+  "op": "registry_load",
+  "input": {
+   "data": {
+    "x": 1
+   }
+  },
+  "expected": []
+ },
+ {
+  "name": "registry_load-8",
+  "op": "registry_load",
+  "input": {
+   "data": null
+  },
+  "expected": []
+ },
+ {
+  "name": "registry_load-9",
+  "op": "registry_load",
+  "input": {},
+  "expected": []
+ },
+ {
+  "name": "registry_save-10",
+  "op": "registry_save",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ]
+  },
+  "expected": {
+   "atomic_write": true,
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ]
+  }
+ },
+ {
+  "name": "registry_list-11",
+  "op": "registry_list",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-01T00:00:00"
+   },
+   {
+    "id": "insp3",
+    "cron": "30 8 * * 1",
+    "targets": [
+     "ocid1.instance.oc1..aaaaaaa1"
+    ],
+    "enabled": false,
+    "created_at": "2026-01-02T00:00:00"
+   }
+  ]
+ },
+ {
+  "name": "registry_save-12",
+  "op": "registry_save",
+  "input": {
+   "schedules": null
+  },
+  "expected": {
+   "atomic_write": true,
+   "schedules": []
+  }
+ },
+ {
+  "name": "registry_list-13",
+  "op": "registry_list",
+  "input": {
+   "schedules": null
+  },
+  "expected": []
+ },
+ {
+  "name": "registry_save-14",
+  "op": "registry_save",
+  "input": {},
+  "expected": {
+   "atomic_write": true,
+   "schedules": []
+  }
+ },
+ {
+  "name": "registry_list-15",
+  "op": "registry_list",
+  "input": {},
+  "expected": []
+ },
+ {
+  "name": "registry_get-16",
+  "op": "registry_get",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "id": "insp1"
+  },
+  "expected": {
+   "id": "insp1",
+   "cron": "0 9 * * *",
+   "targets": [
+    "all"
+   ],
+   "enabled": true,
+   "created_at": "2026-01-01T00:00:00"
+  }
+ },
+ {
+  "name": "registry_get-17",
+  "op": "registry_get",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "id": "insp3"
+  },
+  "expected": {
+   "id": "insp3",
+   "cron": "30 8 * * 1",
+   "targets": [
+    "ocid1.instance.oc1..aaaaaaa1"
+   ],
+   "enabled": false,
+   "created_at": "2026-01-02T00:00:00"
+  }
+ },
+ {
+  "name": "registry_get-18",
+  "op": "registry_get",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "id": "insp9"
+  },
+  "expected": null
+ },
+ {
+  "name": "registry_get-19",
+  "op": "registry_get",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "id": null
+  },
+  "expected": null
+ },
+ {
+  "name": "registry_get-20",
+  "op": "registry_get",
+  "input": {
+   "schedules": "junk",
+   "id": "insp1"
+  },
+  "expected": null
+ },
+ {
+  "name": "registry_add-21",
+  "op": "registry_add",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "cron": "0 9 * * *",
+   "validated_cron": "0 9 * * *",
+   "targets": [
+    "all"
+   ],
+   "enabled": true,
+   "now": "2026-01-03T00:00:00"
+  },
+  "expected": [
+   true,
+   {
+    "id": "insp4",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-03T00:00:00"
+   },
+   [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    },
+    {
+     "id": "insp4",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-03T00:00:00"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "name": "registry_add-22",
+  "op": "registry_add",
+  "input": {
+   "schedules": [],
+   "cron": "bad",
+   "targets": [
+    "all"
+   ],
+   "enabled": false,
+   "now": "t",
+   "error_text": "cron 无效"
+  },
+  "expected": [
+   false,
+   "cron 无效"
+  ]
+ },
+ {
+  "name": "registry_add-23",
+  "op": "registry_add",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "cron": "0 9 * * *",
+   "targets": [],
+   "enabled": true,
+   "now": "t"
+  },
+  "expected": [
+   false,
+   "targets 不能为空（实例 OCID 列表，或 [\"all\"]）"
+  ]
+ },
+ {
+  "name": "registry_add-24",
+  "op": "registry_add",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "cron": "0 9 * * *",
+   "targets": "all",
+   "enabled": true,
+   "now": "t"
+  },
+  "expected": [
+   false,
+   "targets 不能为空（实例 OCID 列表，或 [\"all\"]）"
+  ]
+ },
+ {
+  "name": "registry_add-25",
+  "op": "registry_add",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "cron": "0 9 * * *",
+   "targets": [
+    "ocid1.instance.oc1..aaaaaaa1",
+    "ocid1.instance.oc1..aaaaaaa2"
+   ],
+   "enabled": 1,
+   "now": "t"
+  },
+  "expected": [
+   true,
+   {
+    "id": "insp4",
+    "cron": "0 9 * * *",
+    "targets": [
+     "ocid1.instance.oc1..aaaaaaa1",
+     "ocid1.instance.oc1..aaaaaaa2"
+    ],
+    "enabled": true,
+    "created_at": "t"
+   },
+   [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    },
+    {
+     "id": "insp4",
+     "cron": "0 9 * * *",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1",
+      "ocid1.instance.oc1..aaaaaaa2"
+     ],
+     "enabled": true,
+     "created_at": "t"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "name": "registry_add-26",
+  "op": "registry_add",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "cron": "0 9 * * *",
+   "targets": [
+    "nope"
+   ],
+   "enabled": true,
+   "now": "t"
+  },
+  "expected": [
+   false,
+   "targets 里的值必须是实例 OCID 或 \"all\"，收到 'nope'"
+  ]
+ },
+ {
+  "name": "registry_add-27",
+  "op": "registry_add",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "cron": "0 9 * * *",
+   "targets": [
+    123
+   ],
+   "enabled": true,
+   "now": "t"
+  },
+  "expected": [
+   false,
+   "targets 里的值必须是实例 OCID 或 \"all\"，收到 123"
+  ]
+ },
+ {
+  "name": "registry_add-28",
+  "op": "registry_add",
+  "input": {
+   "schedules": [
+    {
+     "id": "x9y"
+    },
+    {
+     "id": null
+    },
+    "junk"
+   ],
+   "cron": "0 9 * * *",
+   "targets": [
+    "all",
+    "ocid1.instance.oc1..aaaaaaa1"
+   ],
+   "enabled": true,
+   "now": "t"
+  },
+  "expected": [
+   true,
+   {
+    "id": "insp10",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all",
+     "ocid1.instance.oc1..aaaaaaa1"
+    ],
+    "enabled": true,
+    "created_at": "t"
+   },
+   [
+    {
+     "id": "x9y"
+    },
+    {
+     "id": null
+    },
+    "junk",
+    {
+     "id": "insp10",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all",
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": true,
+     "created_at": "t"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "name": "registry_add-29",
+  "op": "registry_add",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "cron": "0 9 * * *",
+   "validated_cron": "",
+   "targets": [
+    "all"
+   ],
+   "enabled": null,
+   "now": null
+  },
+  "expected": [
+   true,
+   {
+    "id": "insp4",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": false,
+    "created_at": null
+   },
+   [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    },
+    {
+     "id": "insp4",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": false,
+     "created_at": null
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "name": "registry_delete-30",
+  "op": "registry_delete",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "id": "insp1"
+  },
+  "expected": [
+   true,
+   [
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "name": "registry_set_enabled-31",
+  "op": "registry_set_enabled",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "id": "insp1",
+   "enabled": false
+  },
+  "expected": [
+   {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": false,
+    "created_at": "2026-01-01T00:00:00"
+   },
+   [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "name": "registry_delete-32",
+  "op": "registry_delete",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "id": "insp9"
+  },
+  "expected": [
+   false,
+   [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   false
+  ]
+ },
+ {
+  "name": "registry_set_enabled-33",
+  "op": "registry_set_enabled",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "id": "insp9",
+   "enabled": false
+  },
+  "expected": [
+   null,
+   [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   false
+  ]
+ },
+ {
+  "name": "registry_delete-34",
+  "op": "registry_delete",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "id": null
+  },
+  "expected": [
+   false,
+   [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   false
+  ]
+ },
+ {
+  "name": "registry_set_enabled-35",
+  "op": "registry_set_enabled",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "id": null,
+   "enabled": false
+  },
+  "expected": [
+   null,
+   [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   false
+  ]
+ },
+ {
+  "name": "registry_set_enabled-36",
+  "op": "registry_set_enabled",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "id": "insp3",
+   "enabled": true
+  },
+  "expected": [
+   {
+    "id": "insp3",
+    "cron": "30 8 * * 1",
+    "targets": [
+     "ocid1.instance.oc1..aaaaaaa1"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-02T00:00:00"
+   },
+   [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "name": "registry_reset-37",
+  "op": "registry_reset",
+  "input": {},
+  "expected": {
+   "schedules": [],
+   "atomic_write": true,
+   "save": true
+  }
+ },
+ {
+  "name": "run_inspection-38",
+  "op": "run_inspection",
+  "input": {
+   "schedule": {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-01T00:00:00"
+   },
+   "started": 1767225600.7,
+   "started_iso": "2026-01-01T00:00:00",
+   "finished_iso": "2026-01-01T00:01:00",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa1",
+     "name": "web-1",
+     "state": "RUNNING"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa2",
+     "display-name": "web-2",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa3",
+     "name": "web-3",
+     "state": "RUNNING"
+    },
+    "junk"
+   ],
+   "volumes": [
+    {
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "lifecycle-state": "TERMINATED",
+     "size-in-gbs": 100
+    },
+    {
+     "state": "terminating",
+     "sizeInGBs": 50
+    },
+    {
+     "size": 10.5
+    },
+    "junk"
+   ],
+   "summary": {
+    "a1": {
+     "usedOcpu": 2,
+     "capOcpu": 4,
+     "usedMem": 12,
+     "capMem": 24
+    },
+    "e2": {
+     "count": 1,
+     "limit": 2
+    },
+    "boot": {
+     "usedGB": 57.5,
+     "limitGB": 200
+    },
+    "overallOk": true
+   },
+   "notify": true
+  },
+  "expected": {
+   "report": {
+    "scheduleId": "insp1",
+    "cron": "0 9 * * *",
+    "startedAt": "2026-01-01T00:00:00",
+    "generatedAt": 1767225600,
+    "targets": [
+     "all"
+    ],
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "name": "web-2",
+      "state": "STOPPED"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa3",
+      "name": "web-3",
+      "state": "RUNNING"
+     }
+    ],
+    "volumes": {
+     "count": 2,
+     "totalGB": 57.5
+    },
+    "quota": {
+     "a1": {
+      "usedOcpu": 2,
+      "capOcpu": 4,
+      "usedMem": 12,
+      "capMem": 24
+     },
+     "e2": {
+      "count": 1,
+      "limit": 2
+     },
+     "boot": {
+      "usedGB": 57.5,
+      "limitGB": 200
+     },
+     "overallOk": true
+    },
+    "errors": [],
+    "finishedAt": "2026-01-01T00:01:00",
+    "ok": true,
+    "reportFile": "insp1-1767225600.json"
+   },
+   "write": {
+    "makedirs": true,
+    "file": "insp1-1767225600.json"
+   },
+   "notify": true
+  }
+ },
+ {
+  "name": "run_inspection-39",
+  "op": "run_inspection",
+  "input": {
+   "schedule": {
+    "id": "insp3",
+    "cron": "30 8 * * 1",
+    "targets": [
+     "ocid1.instance.oc1..aaaaaaa1"
+    ],
+    "enabled": false,
+    "created_at": "2026-01-02T00:00:00"
+   },
+   "started": 1767225600.7,
+   "started_iso": "2026-01-01T00:00:00",
+   "finished_iso": "2026-01-01T00:01:00",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa1",
+     "name": "web-1",
+     "state": "RUNNING"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa2",
+     "display-name": "web-2",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa3",
+     "name": "web-3",
+     "state": "RUNNING"
+    },
+    "junk"
+   ],
+   "volumes": [
+    {
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "lifecycle-state": "TERMINATED",
+     "size-in-gbs": 100
+    },
+    {
+     "state": "terminating",
+     "sizeInGBs": 50
+    },
+    {
+     "size": 10.5
+    },
+    "junk"
+   ],
+   "summary": {
+    "a1": {
+     "usedOcpu": 2,
+     "capOcpu": 4,
+     "usedMem": 12,
+     "capMem": 24
+    },
+    "e2": {
+     "count": 1,
+     "limit": 2
+    },
+    "boot": {
+     "usedGB": 57.5,
+     "limitGB": 200
+    },
+    "overallOk": true
+   },
+   "notify": true
+  },
+  "expected": {
+   "report": {
+    "scheduleId": "insp3",
+    "cron": "30 8 * * 1",
+    "startedAt": "2026-01-01T00:00:00",
+    "generatedAt": 1767225600,
+    "targets": [
+     "ocid1.instance.oc1..aaaaaaa1"
+    ],
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "state": "RUNNING"
+     }
+    ],
+    "volumes": {
+     "count": 2,
+     "totalGB": 57.5
+    },
+    "quota": {
+     "a1": {
+      "usedOcpu": 2,
+      "capOcpu": 4,
+      "usedMem": 12,
+      "capMem": 24
+     },
+     "e2": {
+      "count": 1,
+      "limit": 2
+     },
+     "boot": {
+      "usedGB": 57.5,
+      "limitGB": 200
+     },
+     "overallOk": true
+    },
+    "errors": [],
+    "finishedAt": "2026-01-01T00:01:00",
+    "ok": true,
+    "reportFile": "insp3-1767225600.json"
+   },
+   "write": {
+    "makedirs": true,
+    "file": "insp3-1767225600.json"
+   },
+   "notify": true
+  }
+ },
+ {
+  "name": "run_inspection-40",
+  "op": "run_inspection",
+  "input": {
+   "schedule": {
+    "id": "insp5",
+    "cron": "0 9 * * *",
+    "targets": [
+     "ocid1.instance.oc1..aaaaaaa1",
+     "ocid1.instance.oc1..aaaaaaa2",
+     "ocid1.instance.oc1..missing"
+    ]
+   },
+   "started": 1767225600.7,
+   "started_iso": "2026-01-01T00:00:00",
+   "finished_iso": "2026-01-01T00:01:00",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa1",
+     "name": "web-1",
+     "state": "RUNNING"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa2",
+     "display-name": "web-2",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa3",
+     "name": "web-3",
+     "state": "RUNNING"
+    },
+    "junk"
+   ],
+   "volumes": [
+    {
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "lifecycle-state": "TERMINATED",
+     "size-in-gbs": 100
+    },
+    {
+     "state": "terminating",
+     "sizeInGBs": 50
+    },
+    {
+     "size": 10.5
+    },
+    "junk"
+   ],
+   "summary": {
+    "a1": {
+     "usedOcpu": 2,
+     "capOcpu": 4,
+     "usedMem": 12,
+     "capMem": 24
+    },
+    "e2": {
+     "count": 1,
+     "limit": 2
+    },
+    "boot": {
+     "usedGB": 57.5,
+     "limitGB": 200
+    },
+    "overallOk": true
+   },
+   "notify": true
+  },
+  "expected": {
+   "report": {
+    "scheduleId": "insp5",
+    "cron": "0 9 * * *",
+    "startedAt": "2026-01-01T00:00:00",
+    "generatedAt": 1767225600,
+    "targets": [
+     "ocid1.instance.oc1..aaaaaaa1",
+     "ocid1.instance.oc1..aaaaaaa2",
+     "ocid1.instance.oc1..missing"
+    ],
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "name": "web-2",
+      "state": "STOPPED"
+     }
+    ],
+    "volumes": {
+     "count": 2,
+     "totalGB": 57.5
+    },
+    "quota": {
+     "a1": {
+      "usedOcpu": 2,
+      "capOcpu": 4,
+      "usedMem": 12,
+      "capMem": 24
+     },
+     "e2": {
+      "count": 1,
+      "limit": 2
+     },
+     "boot": {
+      "usedGB": 57.5,
+      "limitGB": 200
+     },
+     "overallOk": true
+    },
+    "errors": [
+     "实例不存在或无权查看：ocid1.instance.oc1..missing"
+    ],
+    "finishedAt": "2026-01-01T00:01:00",
+    "ok": false,
+    "reportFile": "insp5-1767225600.json"
+   },
+   "write": {
+    "makedirs": true,
+    "file": "insp5-1767225600.json"
+   },
+   "notify": true
+  }
+ },
+ {
+  "name": "run_inspection-41",
+  "op": "run_inspection",
+  "input": {
+   "schedule": {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-01T00:00:00"
+   },
+   "started": 1767225600.7,
+   "started_iso": "2026-01-01T00:00:00",
+   "finished_iso": "2026-01-01T00:01:00",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa1",
+     "name": "web-1",
+     "state": "RUNNING"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa2",
+     "display-name": "web-2",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa3",
+     "name": "web-3",
+     "state": "RUNNING"
+    },
+    "junk"
+   ],
+   "volumes": [
+    {
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "lifecycle-state": "TERMINATED",
+     "size-in-gbs": 100
+    },
+    {
+     "state": "terminating",
+     "sizeInGBs": 50
+    },
+    {
+     "size": 10.5
+    },
+    "junk"
+   ],
+   "summary": {
+    "a1": {
+     "usedOcpu": 2,
+     "capOcpu": 4,
+     "usedMem": 12,
+     "capMem": 24
+    },
+    "e2": {
+     "count": 1,
+     "limit": 2
+    },
+    "boot": {
+     "usedGB": 57.5,
+     "limitGB": 200
+    },
+    "overallOk": false
+   },
+   "notify": true
+  },
+  "expected": {
+   "report": {
+    "scheduleId": "insp1",
+    "cron": "0 9 * * *",
+    "startedAt": "2026-01-01T00:00:00",
+    "generatedAt": 1767225600,
+    "targets": [
+     "all"
+    ],
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "name": "web-2",
+      "state": "STOPPED"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa3",
+      "name": "web-3",
+      "state": "RUNNING"
+     }
+    ],
+    "volumes": {
+     "count": 2,
+     "totalGB": 57.5
+    },
+    "quota": {
+     "a1": {
+      "usedOcpu": 2,
+      "capOcpu": 4,
+      "usedMem": 12,
+      "capMem": 24
+     },
+     "e2": {
+      "count": 1,
+      "limit": 2
+     },
+     "boot": {
+      "usedGB": 57.5,
+      "limitGB": 200
+     },
+     "overallOk": false
+    },
+    "errors": [
+     "免费额度已超限，请检查配额页"
+    ],
+    "finishedAt": "2026-01-01T00:01:00",
+    "ok": false,
+    "reportFile": "insp1-1767225600.json"
+   },
+   "write": {
+    "makedirs": true,
+    "file": "insp1-1767225600.json"
+   },
+   "notify": true
+  }
+ },
+ {
+  "name": "run_inspection-42",
+  "op": "run_inspection",
+  "input": {
+   "schedule": {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-01T00:00:00"
+   },
+   "started": 1767225600.7,
+   "started_iso": "2026-01-01T00:00:00",
+   "finished_iso": "2026-01-01T00:01:00",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa1",
+     "name": "web-1",
+     "state": "RUNNING"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa2",
+     "display-name": "web-2",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa3",
+     "name": "web-3",
+     "state": "RUNNING"
+    },
+    "junk"
+   ],
+   "volumes": [
+    {
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "lifecycle-state": "TERMINATED",
+     "size-in-gbs": 100
+    },
+    {
+     "state": "terminating",
+     "sizeInGBs": 50
+    },
+    {
+     "size": 10.5
+    },
+    "junk"
+   ],
+   "summary": null,
+   "notify": true
+  },
+  "expected": {
+   "report": {
+    "scheduleId": "insp1",
+    "cron": "0 9 * * *",
+    "startedAt": "2026-01-01T00:00:00",
+    "generatedAt": 1767225600,
+    "targets": [
+     "all"
+    ],
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "name": "web-2",
+      "state": "STOPPED"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa3",
+      "name": "web-3",
+      "state": "RUNNING"
+     }
+    ],
+    "volumes": {
+     "count": 2,
+     "totalGB": 57.5
+    },
+    "quota": null,
+    "errors": [],
+    "finishedAt": "2026-01-01T00:01:00",
+    "ok": true,
+    "reportFile": "insp1-1767225600.json"
+   },
+   "write": {
+    "makedirs": true,
+    "file": "insp1-1767225600.json"
+   },
+   "notify": true
+  }
+ },
+ {
+  "name": "run_inspection-43",
+  "op": "run_inspection",
+  "input": {
+   "schedule": {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-01T00:00:00"
+   },
+   "started": 1767225600.7,
+   "started_iso": "2026-01-01T00:00:00",
+   "finished_iso": "2026-01-01T00:01:00",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa1",
+     "name": "web-1",
+     "state": "RUNNING"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa2",
+     "display-name": "web-2",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa3",
+     "name": "web-3",
+     "state": "RUNNING"
+    },
+    "junk"
+   ],
+   "volumes": [
+    {
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "lifecycle-state": "TERMINATED",
+     "size-in-gbs": 100
+    },
+    {
+     "state": "terminating",
+     "sizeInGBs": 50
+    },
+    {
+     "size": 10.5
+    },
+    "junk"
+   ],
+   "summary": {
+    "a1": {
+     "usedOcpu": 2,
+     "capOcpu": 4,
+     "usedMem": 12,
+     "capMem": 24
+    },
+    "e2": {
+     "count": 1,
+     "limit": 2
+    },
+    "boot": {
+     "usedGB": 57.5,
+     "limitGB": 200
+    },
+    "overallOk": true
+   },
+   "notify": true,
+   "error_stage": "resolve",
+   "sanitized": "boom"
+  },
+  "expected": {
+   "report": {
+    "scheduleId": "insp1",
+    "cron": "0 9 * * *",
+    "startedAt": "2026-01-01T00:00:00",
+    "generatedAt": 1767225600,
+    "targets": [
+     "all"
+    ],
+    "instances": [],
+    "volumes": {
+     "count": 0,
+     "totalGB": 0
+    },
+    "quota": null,
+    "errors": [
+     "巡检查询失败：boom"
+    ],
+    "finishedAt": "2026-01-01T00:01:00",
+    "ok": false,
+    "reportFile": "insp1-1767225600.json"
+   },
+   "write": {
+    "makedirs": true,
+    "file": "insp1-1767225600.json"
+   },
+   "notify": true
+  }
+ },
+ {
+  "name": "run_inspection-44",
+  "op": "run_inspection",
+  "input": {
+   "schedule": {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-01T00:00:00"
+   },
+   "started": 1767225600.7,
+   "started_iso": "2026-01-01T00:00:00",
+   "finished_iso": "2026-01-01T00:01:00",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa1",
+     "name": "web-1",
+     "state": "RUNNING"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa2",
+     "display-name": "web-2",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa3",
+     "name": "web-3",
+     "state": "RUNNING"
+    },
+    "junk"
+   ],
+   "volumes": [
+    {
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "lifecycle-state": "TERMINATED",
+     "size-in-gbs": 100
+    },
+    {
+     "state": "terminating",
+     "sizeInGBs": 50
+    },
+    {
+     "size": 10.5
+    },
+    "junk"
+   ],
+   "summary": {
+    "a1": {
+     "usedOcpu": 2,
+     "capOcpu": 4,
+     "usedMem": 12,
+     "capMem": 24
+    },
+    "e2": {
+     "count": 1,
+     "limit": 2
+    },
+    "boot": {
+     "usedGB": 57.5,
+     "limitGB": 200
+    },
+    "overallOk": true
+   },
+   "notify": true,
+   "error_stage": "list",
+   "sanitized": "boom"
+  },
+  "expected": {
+   "report": {
+    "scheduleId": "insp1",
+    "cron": "0 9 * * *",
+    "startedAt": "2026-01-01T00:00:00",
+    "generatedAt": 1767225600,
+    "targets": [
+     "all"
+    ],
+    "instances": [],
+    "volumes": {
+     "count": 0,
+     "totalGB": 0
+    },
+    "quota": null,
+    "errors": [
+     "巡检查询失败：boom"
+    ],
+    "finishedAt": "2026-01-01T00:01:00",
+    "ok": false,
+    "reportFile": "insp1-1767225600.json"
+   },
+   "write": {
+    "makedirs": true,
+    "file": "insp1-1767225600.json"
+   },
+   "notify": true
+  }
+ },
+ {
+  "name": "run_inspection-45",
+  "op": "run_inspection",
+  "input": {
+   "schedule": {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-01T00:00:00"
+   },
+   "started": 1767225600.7,
+   "started_iso": "2026-01-01T00:00:00",
+   "finished_iso": "2026-01-01T00:01:00",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa1",
+     "name": "web-1",
+     "state": "RUNNING"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa2",
+     "display-name": "web-2",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa3",
+     "name": "web-3",
+     "state": "RUNNING"
+    },
+    "junk"
+   ],
+   "volumes": [
+    {
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "lifecycle-state": "TERMINATED",
+     "size-in-gbs": 100
+    },
+    {
+     "state": "terminating",
+     "sizeInGBs": 50
+    },
+    {
+     "size": 10.5
+    },
+    "junk"
+   ],
+   "summary": {
+    "a1": {
+     "usedOcpu": 2,
+     "capOcpu": 4,
+     "usedMem": 12,
+     "capMem": 24
+    },
+    "e2": {
+     "count": 1,
+     "limit": 2
+    },
+    "boot": {
+     "usedGB": 57.5,
+     "limitGB": 200
+    },
+    "overallOk": true
+   },
+   "notify": true,
+   "error_stage": "attach",
+   "sanitized": "boom"
+  },
+  "expected": {
+   "report": {
+    "scheduleId": "insp1",
+    "cron": "0 9 * * *",
+    "startedAt": "2026-01-01T00:00:00",
+    "generatedAt": 1767225600,
+    "targets": [
+     "all"
+    ],
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "name": "web-2",
+      "state": "STOPPED"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa3",
+      "name": "web-3",
+      "state": "RUNNING"
+     }
+    ],
+    "volumes": {
+     "count": 0,
+     "totalGB": 0
+    },
+    "quota": null,
+    "errors": [
+     "巡检查询失败：boom"
+    ],
+    "finishedAt": "2026-01-01T00:01:00",
+    "ok": false,
+    "reportFile": "insp1-1767225600.json"
+   },
+   "write": {
+    "makedirs": true,
+    "file": "insp1-1767225600.json"
+   },
+   "notify": true
+  }
+ },
+ {
+  "name": "run_inspection-46",
+  "op": "run_inspection",
+  "input": {
+   "schedule": {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-01T00:00:00"
+   },
+   "started": 1767225600.7,
+   "started_iso": "2026-01-01T00:00:00",
+   "finished_iso": "2026-01-01T00:01:00",
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa1",
+     "name": "web-1",
+     "state": "RUNNING"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa2",
+     "display-name": "web-2",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa3",
+     "name": "web-3",
+     "state": "RUNNING"
+    },
+    "junk"
+   ],
+   "volumes": [
+    {
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "lifecycle-state": "TERMINATED",
+     "size-in-gbs": 100
+    },
+    {
+     "state": "terminating",
+     "sizeInGBs": 50
+    },
+    {
+     "size": 10.5
+    },
+    "junk"
+   ],
+   "summary": {
+    "a1": {
+     "usedOcpu": 2,
+     "capOcpu": 4,
+     "usedMem": 12,
+     "capMem": 24
+    },
+    "e2": {
+     "count": 1,
+     "limit": 2
+    },
+    "boot": {
+     "usedGB": 57.5,
+     "limitGB": 200
+    },
+    "overallOk": true
+   },
+   "notify": false,
+   "write_error": "disk full"
+  },
+  "expected": {
+   "report": {
+    "scheduleId": "insp1",
+    "cron": "0 9 * * *",
+    "startedAt": "2026-01-01T00:00:00",
+    "generatedAt": 1767225600,
+    "targets": [
+     "all"
+    ],
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "name": "web-2",
+      "state": "STOPPED"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa3",
+      "name": "web-3",
+      "state": "RUNNING"
+     }
+    ],
+    "volumes": {
+     "count": 2,
+     "totalGB": 57.5
+    },
+    "quota": {
+     "a1": {
+      "usedOcpu": 2,
+      "capOcpu": 4,
+      "usedMem": 12,
+      "capMem": 24
+     },
+     "e2": {
+      "count": 1,
+      "limit": 2
+     },
+     "boot": {
+      "usedGB": 57.5,
+      "limitGB": 200
+     },
+     "overallOk": true
+    },
+    "errors": [],
+    "finishedAt": "2026-01-01T00:01:00",
+    "ok": true,
+    "reportFile": null
+   },
+   "write": {
+    "makedirs": true,
+    "file": null
+   },
+   "notify": false
+  }
+ },
+ {
+  "name": "run_inspection-47",
+  "op": "run_inspection",
+  "input": {
+   "schedule": {},
+   "started": "bad",
+   "started_iso": "2026-01-01T00:00:00",
+   "finished_iso": "2026-01-01T00:01:00",
+   "instances": null,
+   "volumes": null,
+   "summary": {
+    "a1": {
+     "usedOcpu": 2,
+     "capOcpu": 4,
+     "usedMem": 12,
+     "capMem": 24
+    },
+    "e2": {
+     "count": 1,
+     "limit": 2
+    },
+    "boot": {
+     "usedGB": 57.5,
+     "limitGB": 200
+    },
+    "overallOk": true
+   },
+   "notify": true
+  },
+  "expected": {
+   "report": {
+    "scheduleId": null,
+    "cron": null,
+    "startedAt": "2026-01-01T00:00:00",
+    "generatedAt": 0,
+    "targets": [
+     "all"
+    ],
+    "instances": [],
+    "volumes": {
+     "count": 0,
+     "totalGB": 0
+    },
+    "quota": {
+     "a1": {
+      "usedOcpu": 2,
+      "capOcpu": 4,
+      "usedMem": 12,
+      "capMem": 24
+     },
+     "e2": {
+      "count": 1,
+      "limit": 2
+     },
+     "boot": {
+      "usedGB": 57.5,
+      "limitGB": 200
+     },
+     "overallOk": true
+    },
+    "errors": [],
+    "finishedAt": "2026-01-01T00:01:00",
+    "ok": true,
+    "reportFile": "None-0.json"
+   },
+   "write": {
+    "makedirs": true,
+    "file": "None-0.json"
+   },
+   "notify": true
+  }
+ },
+ {
+  "name": "notify_text-48",
+  "op": "notify_text",
+  "input": {
+   "report": {
+    "scheduleId": "insp1",
+    "ok": true,
+    "instances": [
+     {
+      "state": "RUNNING"
+     },
+     {
+      "state": "STOPPED"
+     },
+     {
+      "state": "RUNNING"
+     },
+     {
+      "state": "STARTING"
+     }
+    ],
+    "volumes": {
+     "count": 2,
+     "totalGB": 57.5
+    },
+    "errors": []
+   }
+  },
+  "expected": "【巡检 insp1】✅ 正常\n实例：4 台（RUNNING 2，STOPPED 1）\n启动盘：2块，57.5GB"
+ },
+ {
+  "name": "notify_text-49",
+  "op": "notify_text",
+  "input": {
+   "report": {
+    "scheduleId": "insp1",
+    "ok": false,
+    "instances": [
+     {
+      "state": "RUNNING"
+     },
+     {
+      "state": "STOPPED"
+     },
+     {
+      "state": "RUNNING"
+     },
+     {
+      "state": "STARTING"
+     }
+    ],
+    "volumes": {
+     "count": 2,
+     "totalGB": 57.5
+    },
+    "errors": [
+     "e0",
+     "e1",
+     "e2",
+     "e3",
+     "e4",
+     "e5",
+     "e6"
+    ]
+   }
+  },
+  "expected": "【巡检 insp1】⚠️ 有问题\n实例：4 台（RUNNING 2，STOPPED 1）\n启动盘：2块，57.5GB\n• e0\n• e1\n• e2\n• e3\n• e4"
+ },
+ {
+  "name": "notify_text-50",
+  "op": "notify_text",
+  "input": {
+   "report": {}
+  },
+  "expected": "【巡检 None】⚠️ 有问题\n实例：0 台（RUNNING 0，STOPPED 0）\n启动盘：0块，0GB"
+ },
+ {
+  "name": "notify_text-51",
+  "op": "notify_text",
+  "input": {
+   "report": null
+  },
+  "expected": "【巡检 None】⚠️ 有问题\n实例：0 台（RUNNING 0，STOPPED 0）\n启动盘：0块，0GB"
+ },
+ {
+  "name": "notify_text-52",
+  "op": "notify_text",
+  "input": {},
+  "expected": "【巡检 None】⚠️ 有问题\n实例：0 台（RUNNING 0，STOPPED 0）\n启动盘：0块，0GB"
+ },
+ {
+  "name": "list_reports-53",
+  "op": "list_reports",
+  "input": {
+   "names": [
+    "insp1-100.json",
+    "insp1-200.json",
+    "insp2-150.json",
+    "bad.json",
+    "insp3-abc.json",
+    "../insp4-1.json",
+    "insp5-300.json"
+   ],
+   "contents": {
+    "insp1-100.json": {
+     "ok": true
+    },
+    "insp1-200.json": {
+     "ok": false,
+     "reportFile": "custom.json"
+    },
+    "insp2-150.json": {
+     "error": "bad json"
+    },
+    "insp5-300.json": {
+     "ok": true
+    }
+   }
+  },
+  "expected": [
+   {
+    "ok": true,
+    "reportFile": "insp5-300.json"
+   },
+   {
+    "ok": false,
+    "reportFile": "custom.json"
+   },
+   {
+    "ok": true,
+    "reportFile": "insp1-100.json"
+   }
+  ]
+ },
+ {
+  "name": "list_reports-54",
+  "op": "list_reports",
+  "input": {
+   "names": [
+    "insp1-100.json",
+    "insp1-200.json",
+    "insp2-150.json",
+    "bad.json",
+    "insp3-abc.json",
+    "../insp4-1.json",
+    "insp5-300.json"
+   ],
+   "contents": {
+    "insp1-100.json": {
+     "ok": true
+    },
+    "insp1-200.json": {
+     "ok": false,
+     "reportFile": "custom.json"
+    },
+    "insp2-150.json": {
+     "error": "bad json"
+    },
+    "insp5-300.json": {
+     "ok": true
+    }
+   },
+   "limit": 2
+  },
+  "expected": [
+   {
+    "ok": true,
+    "reportFile": "insp5-300.json"
+   },
+   {
+    "ok": false,
+    "reportFile": "custom.json"
+   }
+  ]
+ },
+ {
+  "name": "list_reports-55",
+  "op": "list_reports",
+  "input": {
+   "names": [
+    "insp1-100.json",
+    "insp1-200.json",
+    "insp2-150.json",
+    "bad.json",
+    "insp3-abc.json",
+    "../insp4-1.json",
+    "insp5-300.json"
+   ],
+   "contents": {
+    "insp1-100.json": {
+     "ok": true
+    },
+    "insp1-200.json": {
+     "ok": false,
+     "reportFile": "custom.json"
+    },
+    "insp2-150.json": {
+     "error": "bad json"
+    },
+    "insp5-300.json": {
+     "ok": true
+    }
+   },
+   "list_error": "no dir"
+  },
+  "expected": []
+ },
+ {
+  "name": "list_reports-56",
+  "op": "list_reports",
+  "input": {
+   "names": [],
+   "contents": {}
+  },
+  "expected": []
+ },
+ {
+  "name": "list_reports-57",
+  "op": "list_reports",
+  "input": {
+   "names": null,
+   "contents": null,
+   "limit": "x"
+  },
+  "expected": []
+ },
+ {
+  "name": "job_id-58",
+  "op": "job_id",
+  "input": {
+   "id": "insp1"
+  },
+  "expected": "inspect-insp1"
+ },
+ {
+  "name": "job_id-59",
+  "op": "job_id",
+  "input": {
+   "id": ""
+  },
+  "expected": "inspect-"
+ },
+ {
+  "name": "job_id-60",
+  "op": "job_id",
+  "input": {
+   "id": null
+  },
+  "expected": "inspect-None"
+ },
+ {
+  "name": "job_id-61",
+  "op": "job_id",
+  "input": {
+   "id": 5
+  },
+  "expected": "inspect-5"
+ },
+ {
+  "name": "run_job-62",
+  "op": "run_job",
+  "input": {
+   "schedule": {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-01T00:00:00"
+   }
+  },
+  "expected": {
+   "action": "run",
+   "print": null
+  }
+ },
+ {
+  "name": "run_job-63",
+  "op": "run_job",
+  "input": {
+   "schedule": {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-01T00:00:00"
+   },
+   "error_text": "boom"
+  },
+  "expected": {
+   "action": "run",
+   "print": "巡检计划 insp1 触发失败：boom"
+  }
+ },
+ {
+  "name": "run_job-64",
+  "op": "run_job",
+  "input": {
+   "schedule": {
+    "id": "insp3",
+    "cron": "30 8 * * 1",
+    "targets": [
+     "ocid1.instance.oc1..aaaaaaa1"
+    ],
+    "enabled": false,
+    "created_at": "2026-01-02T00:00:00"
+   }
+  },
+  "expected": {
+   "action": "skip",
+   "print": null
+  }
+ },
+ {
+  "name": "run_job-65",
+  "op": "run_job",
+  "input": {
+   "schedule": null
+  },
+  "expected": {
+   "action": "skip",
+   "print": null
+  }
+ },
+ {
+  "name": "run_job-66",
+  "op": "run_job",
+  "input": {},
+  "expected": {
+   "action": "skip",
+   "print": null
+  }
+ },
+ {
+  "name": "sync_jobs-67",
+  "op": "sync_jobs",
+  "input": {
+   "scheduler_present": true,
+   "jobs": [
+    "inspect-insp1",
+    "inspect-refresh",
+    "other"
+   ],
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ]
+  },
+  "expected": {
+   "action": "sync",
+   "removed": [
+    "inspect-insp1",
+    "inspect-refresh"
+   ],
+   "added": [
+    {
+     "id": "inspect-insp1",
+     "trigger": {
+      "cron": "0 9 * * *"
+     },
+     "args": [
+      "insp1"
+     ],
+     "replace_existing": true
+    }
+   ],
+   "prints": []
+  }
+ },
+ {
+  "name": "sync_jobs-68",
+  "op": "sync_jobs",
+  "input": {
+   "scheduler_present": false,
+   "jobs": [
+    "inspect-insp1"
+   ],
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ]
+  },
+  "expected": {
+   "action": "skip",
+   "removed": [],
+   "added": [],
+   "prints": []
+  }
+ },
+ {
+  "name": "sync_jobs-69",
+  "op": "sync_jobs",
+  "input": {
+   "scheduler_present": true,
+   "jobs": [],
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ],
+   "trigger_errors": {
+    "insp1": "ValueError"
+   }
+  },
+  "expected": {
+   "action": "sync",
+   "removed": [],
+   "added": [],
+   "prints": [
+    "巡检计划 insp1 的 cron 无效，已跳过：'0 9 * * *'"
+   ]
+  }
+ },
+ {
+  "name": "sync_jobs-70",
+  "op": "sync_jobs",
+  "input": {
+   "scheduler_present": true,
+   "jobs": null,
+   "schedules": null
+  },
+  "expected": {
+   "action": "sync",
+   "removed": [],
+   "added": [],
+   "prints": []
+  }
+ },
+ {
+  "name": "refresh_scheduler-71",
+  "op": "refresh_scheduler",
+  "input": {},
+  "expected": {
+   "lock": true,
+   "sync": true
+  }
+ },
+ {
+  "name": "start_scheduler-72",
+  "op": "start_scheduler",
+  "input": {
+   "existing": true,
+   "deps_present": false
+  },
+  "expected": {
+   "scheduler": "<existing>",
+   "created": false,
+   "sync": false,
+   "refresh_job": null,
+   "start": false,
+   "print": null
+  }
+ },
+ {
+  "name": "start_scheduler-73",
+  "op": "start_scheduler",
+  "input": {
+   "existing": false,
+   "deps_present": false
+  },
+  "expected": {
+   "scheduler": null,
+   "created": false,
+   "sync": false,
+   "refresh_job": null,
+   "start": false,
+   "print": "警告：APScheduler 未安装，巡检调度器无法启动，请先 pip install apscheduler。"
+  }
+ },
+ {
+  "name": "start_scheduler-74",
+  "op": "start_scheduler",
+  "input": {
+   "existing": false,
+   "deps_present": true
+  },
+  "expected": {
+   "scheduler": "<new>",
+   "created": true,
+   "sync": true,
+   "refresh_job": {
+    "id": "inspect-refresh",
+    "interval": 60,
+    "replace_existing": true
+   },
+   "start": true,
+   "print": null
+  }
+ },
+ {
+  "name": "start_scheduler-75",
+  "op": "start_scheduler",
+  "input": {},
+  "expected": {
+   "scheduler": null,
+   "created": false,
+   "sync": false,
+   "refresh_job": null,
+   "start": false,
+   "print": "警告：APScheduler 未安装，巡检调度器无法启动，请先 pip install apscheduler。"
+  }
+ },
+ {
+  "name": "stop_scheduler-76",
+  "op": "stop_scheduler",
+  "input": {
+   "existing": true
+  },
+  "expected": {
+   "shutdown": true,
+   "wait": false,
+   "scheduler": null
+  }
+ },
+ {
+  "name": "stop_scheduler-77",
+  "op": "stop_scheduler",
+  "input": {
+   "existing": false
+  },
+  "expected": {
+   "shutdown": false,
+   "wait": false,
+   "scheduler": null
+  }
+ },
+ {
+  "name": "stop_scheduler-78",
+  "op": "stop_scheduler",
+  "input": {},
+  "expected": {
+   "shutdown": false,
+   "wait": false,
+   "scheduler": null
+  }
+ },
+ {
+  "name": "inspect_list_route-79",
+  "op": "inspect_list_route",
+  "input": {
+   "schedules": [
+    {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    },
+    {
+     "id": "insp3",
+     "cron": "30 8 * * 1",
+     "targets": [
+      "ocid1.instance.oc1..aaaaaaa1"
+     ],
+     "enabled": false,
+     "created_at": "2026-01-02T00:00:00"
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "schedules": [
+     {
+      "id": "insp1",
+      "cron": "0 9 * * *",
+      "targets": [
+       "all"
+      ],
+      "enabled": true,
+      "created_at": "2026-01-01T00:00:00"
+     },
+     {
+      "id": "insp3",
+      "cron": "30 8 * * 1",
+      "targets": [
+       "ocid1.instance.oc1..aaaaaaa1"
+      ],
+      "enabled": false,
+      "created_at": "2026-01-02T00:00:00"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "inspect_list_route-80",
+  "op": "inspect_list_route",
+  "input": {
+   "schedules": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "schedules": []
+   }
+  }
+ },
+ {
+  "name": "inspect_create_route-81",
+  "op": "inspect_create_route",
+  "input": {
+   "body": {
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true
+   },
+   "schedule": {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-01T00:00:00"
+   }
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "schedule": {
+     "id": "insp1",
+     "cron": "0 9 * * *",
+     "targets": [
+      "all"
+     ],
+     "enabled": true,
+     "created_at": "2026-01-01T00:00:00"
+    }
+   },
+   "call": {
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true
+   },
+   "refresh": true
+  }
+ },
+ {
+  "name": "inspect_create_route-82",
+  "op": "inspect_create_route",
+  "input": {
+   "body": {
+    "cron": "bad"
+   },
+   "error_text": "cron 无效"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "cron 无效"
+   },
+   "call": {
+    "cron": "bad",
+    "targets": null,
+    "enabled": true
+   },
+   "refresh": false
+  }
+ },
+ {
+  "name": "inspect_create_route-83",
+  "op": "inspect_create_route",
+  "input": {
+   "body": {},
+   "schedule": null
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "schedule": null
+   },
+   "call": {
+    "cron": null,
+    "targets": null,
+    "enabled": true
+   },
+   "refresh": true
+  }
+ },
+ {
+  "name": "inspect_delete_route-84",
+  "op": "inspect_delete_route",
+  "input": {
+   "id": "insp1",
+   "deleted": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "insp1"
+   },
+   "refresh": true
+  }
+ },
+ {
+  "name": "inspect_delete_route-85",
+  "op": "inspect_delete_route",
+  "input": {
+   "id": "insp9",
+   "deleted": false
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "巡检计划不存在：insp9"
+   },
+   "refresh": false
+  }
+ },
+ {
+  "name": "inspect_run_route-86",
+  "op": "inspect_run_route",
+  "input": {
+   "id": "insp1",
+   "schedule": {
+    "id": "insp1",
+    "cron": "0 9 * * *",
+    "targets": [
+     "all"
+    ],
+    "enabled": true,
+    "created_at": "2026-01-01T00:00:00"
+   }
+  },
+  "expected": {
+   "status": 202,
+   "body": {
+    "ok": true,
+    "id": "insp1",
+    "status": "running"
+   },
+   "thread": {
+    "daemon": true,
+    "target": "run_inspection",
+    "schedule_id": "insp1"
+   }
+  }
+ },
+ {
+  "name": "inspect_run_route-87",
+  "op": "inspect_run_route",
+  "input": {
+   "id": "insp9",
+   "schedule": null
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "巡检计划不存在：insp9"
+   },
+   "thread": null
+  }
+ },
+ {
+  "name": "inspect_reports_route-88",
+  "op": "inspect_reports_route",
+  "input": {
+   "reports": [
+    {
+     "reportFile": "insp1-0.json"
+    },
+    {
+     "reportFile": "insp1-1.json"
+    },
+    {
+     "reportFile": "insp1-2.json"
+    },
+    {
+     "reportFile": "insp1-3.json"
+    },
+    {
+     "reportFile": "insp1-4.json"
+    },
+    {
+     "reportFile": "insp1-5.json"
+    },
+    {
+     "reportFile": "insp1-6.json"
+    },
+    {
+     "reportFile": "insp1-7.json"
+    },
+    {
+     "reportFile": "insp1-8.json"
+    },
+    {
+     "reportFile": "insp1-9.json"
+    },
+    {
+     "reportFile": "insp1-10.json"
+    },
+    {
+     "reportFile": "insp1-11.json"
+    },
+    {
+     "reportFile": "insp1-12.json"
+    },
+    {
+     "reportFile": "insp1-13.json"
+    },
+    {
+     "reportFile": "insp1-14.json"
+    },
+    {
+     "reportFile": "insp1-15.json"
+    },
+    {
+     "reportFile": "insp1-16.json"
+    },
+    {
+     "reportFile": "insp1-17.json"
+    },
+    {
+     "reportFile": "insp1-18.json"
+    },
+    {
+     "reportFile": "insp1-19.json"
+    },
+    {
+     "reportFile": "insp1-20.json"
+    },
+    {
+     "reportFile": "insp1-21.json"
+    },
+    {
+     "reportFile": "insp1-22.json"
+    },
+    {
+     "reportFile": "insp1-23.json"
+    },
+    {
+     "reportFile": "insp1-24.json"
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "reports": [
+     {
+      "reportFile": "insp1-0.json"
+     },
+     {
+      "reportFile": "insp1-1.json"
+     },
+     {
+      "reportFile": "insp1-2.json"
+     },
+     {
+      "reportFile": "insp1-3.json"
+     },
+     {
+      "reportFile": "insp1-4.json"
+     },
+     {
+      "reportFile": "insp1-5.json"
+     },
+     {
+      "reportFile": "insp1-6.json"
+     },
+     {
+      "reportFile": "insp1-7.json"
+     },
+     {
+      "reportFile": "insp1-8.json"
+     },
+     {
+      "reportFile": "insp1-9.json"
+     },
+     {
+      "reportFile": "insp1-10.json"
+     },
+     {
+      "reportFile": "insp1-11.json"
+     },
+     {
+      "reportFile": "insp1-12.json"
+     },
+     {
+      "reportFile": "insp1-13.json"
+     },
+     {
+      "reportFile": "insp1-14.json"
+     },
+     {
+      "reportFile": "insp1-15.json"
+     },
+     {
+      "reportFile": "insp1-16.json"
+     },
+     {
+      "reportFile": "insp1-17.json"
+     },
+     {
+      "reportFile": "insp1-18.json"
+     },
+     {
+      "reportFile": "insp1-19.json"
+     }
+    ],
+    "limit": 20
+   }
+  }
+ },
+ {
+  "name": "inspect_reports_route-89",
+  "op": "inspect_reports_route",
+  "input": {
+   "reports": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "reports": [],
+    "limit": 20
+   }
+  }
+ },
+ {
+  "name": "inspect_body_defaults-90",
+  "op": "inspect_body_defaults",
+  "input": {},
+  "expected": {
+   "schedule": {
+    "cron": null,
+    "targets": [],
+    "enabled": true
+   },
+   "required": {
+    "schedule": [
+     "cron"
+    ]
+   }
+  }
+ },
+ {
+  "name": "inspect_constants-91",
+  "op": "inspect_constants",
+  "input": {},
+  "expected": {
+   "env": "MBOT_ENABLE_INSPECT_SCHEDULER=1",
+   "sync_interval_seconds": 60,
+   "reports_limit": 20,
+   "ocid_prefix": "ocid1.instance.oc1.",
+   "job_prefix": "inspect-",
+   "refresh_job_id": "inspect-refresh",
+   "schedules_file": "inspect_schedules.json",
+   "reports_dir": "inspect_reports",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/inspect/schedules"
+    },
+    {
+     "method": "POST",
+     "path": "/api/inspect/schedules"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/inspect/schedules/{schedule_id}"
+    },
+    {
+     "method": "POST",
+     "path": "/api/inspect/schedules/{schedule_id}/run"
+    },
+    {
+     "method": "GET",
+     "path": "/api/inspect/reports"
+    }
+   ]
+  }
+ }
+]

@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.50] - 2026-12-25
+
+- **batch66-batch72 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch66-core/`（web/routes/dns 18 ops，差分 134/134）、`rust/batch67-core/`（web/routes/inspect 25 ops，差分 92/92）、`rust/batch68-core/`（web/routes/quota 15 ops，差分 105/105）、`rust/batch69-core/`（web/routes/rescue 17 ops，差分 107/107）、`rust/batch70-core/`（web/routes/monitor 16 ops，差分 124/124）、`rust/batch71-core/`（web/routes/profiles 15 ops，差分 140/140）、`rust/batch72-core/`（web/routes/boot_backups 13 ops，差分 131/131）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限、错误信封各 3/3、cargo test 各 4/4、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
+
 ## [3.49] - 2026-12-25
 
 - **batch53-batch65 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch53-core/`（web/routes/security_guard+plans+settings 14 ops，差分 66/66）、`rust/batch54-core/`（web/routes/cloudreport+favorites+bark 16 ops，差分 81/81）、`rust/batch55-core/`（web/routes/gfw+hosts 19 ops，差分 87/87）、`rust/batch56-core/`（web/routes/objectstorage+batch 19 ops，差分 88/88）、`rust/batch57-core/`（web/routes/system+monthly_cost 22 ops，差分 100/100）、`rust/batch58-core/`（web/routes/bind_domain 10 ops，差分 90/90）、`rust/batch59-core/`（web/routes/pages 12 ops，差分 103/103）、`rust/batch60-core/`（web/routes/tftp 9 ops，差分 87/87）、`rust/batch61-core/`（web/routes/volumes 14 ops，差分 90/90）、`rust/batch62-core/`（web/routes/console_rescue 17 ops，差分 89/89）、`rust/batch63-core/`（web/routes/boot_shrink 7 ops，差分 90/90）、`rust/batch64-core/`（web/routes/firewall 10 ops，差分 102/102）、`rust/batch65-core/`（web/routes/mailbox 20 ops，差分 155/155）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限、错误信封各 3/3、cargo test 各 4/4、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。

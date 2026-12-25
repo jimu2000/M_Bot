@@ -1,0 +1,3734 @@
+[
+ {
+  "name": "dns_import_fallbacks-0",
+  "op": "dns_import_fallbacks",
+  "input": {},
+  "expected": {
+   "instance": "<instance>",
+   "network": "<network>",
+   "cloudflare": {
+    "client": "<client>",
+    "error": "<CloudflareError>"
+   },
+   "cf_config": {
+    "get_configured_client": "<get_configured_client>",
+    "resolve_credentials": "<resolve_credentials>",
+    "save_credentials": "<save_credentials>",
+    "clear_credentials": "<clear_credentials>",
+    "validate_credentials": "<validate_credentials>",
+    "mask_email": "<mask_email>"
+   },
+   "extract": {
+    "extract_credentials": "<extract_credentials>",
+    "get_instance_public_ip": "<get_instance_public_ip>",
+    "ssh_host_present": "<ssh_host_present>"
+   }
+  }
+ },
+ {
+  "name": "dns_import_fallbacks-1",
+  "op": "dns_import_fallbacks",
+  "input": {
+   "instance_ok": false
+  },
+  "expected": {
+   "instance": null,
+   "network": "<network>",
+   "cloudflare": {
+    "client": "<client>",
+    "error": "<CloudflareError>"
+   },
+   "cf_config": {
+    "get_configured_client": "<get_configured_client>",
+    "resolve_credentials": "<resolve_credentials>",
+    "save_credentials": "<save_credentials>",
+    "clear_credentials": "<clear_credentials>",
+    "validate_credentials": "<validate_credentials>",
+    "mask_email": "<mask_email>"
+   },
+   "extract": {
+    "extract_credentials": "<extract_credentials>",
+    "get_instance_public_ip": "<get_instance_public_ip>",
+    "ssh_host_present": "<ssh_host_present>"
+   }
+  }
+ },
+ {
+  "name": "dns_import_fallbacks-2",
+  "op": "dns_import_fallbacks",
+  "input": {
+   "network_ok": false
+  },
+  "expected": {
+   "instance": "<instance>",
+   "network": null,
+   "cloudflare": {
+    "client": "<client>",
+    "error": "<CloudflareError>"
+   },
+   "cf_config": {
+    "get_configured_client": "<get_configured_client>",
+    "resolve_credentials": "<resolve_credentials>",
+    "save_credentials": "<save_credentials>",
+    "clear_credentials": "<clear_credentials>",
+    "validate_credentials": "<validate_credentials>",
+    "mask_email": "<mask_email>"
+   },
+   "extract": {
+    "extract_credentials": "<extract_credentials>",
+    "get_instance_public_ip": "<get_instance_public_ip>",
+    "ssh_host_present": "<ssh_host_present>"
+   }
+  }
+ },
+ {
+  "name": "dns_import_fallbacks-3",
+  "op": "dns_import_fallbacks",
+  "input": {
+   "cloudflare_ok": false
+  },
+  "expected": {
+   "instance": "<instance>",
+   "network": "<network>",
+   "cloudflare": {
+    "client": null,
+    "error": "<exception:kind=api>"
+   },
+   "cf_config": {
+    "get_configured_client": "<get_configured_client>",
+    "resolve_credentials": "<resolve_credentials>",
+    "save_credentials": "<save_credentials>",
+    "clear_credentials": "<clear_credentials>",
+    "validate_credentials": "<validate_credentials>",
+    "mask_email": "<mask_email>"
+   },
+   "extract": {
+    "extract_credentials": "<extract_credentials>",
+    "get_instance_public_ip": "<get_instance_public_ip>",
+    "ssh_host_present": "<ssh_host_present>"
+   }
+  }
+ },
+ {
+  "name": "dns_import_fallbacks-4",
+  "op": "dns_import_fallbacks",
+  "input": {
+   "cf_config_ok": false
+  },
+  "expected": {
+   "instance": "<instance>",
+   "network": "<network>",
+   "cloudflare": {
+    "client": "<client>",
+    "error": "<CloudflareError>"
+   },
+   "cf_config": {
+    "get_configured_client": null,
+    "resolve_credentials": null,
+    "save_credentials": null,
+    "clear_credentials": null,
+    "validate_credentials": null,
+    "mask_email": null
+   },
+   "extract": {
+    "extract_credentials": "<extract_credentials>",
+    "get_instance_public_ip": "<get_instance_public_ip>",
+    "ssh_host_present": "<ssh_host_present>"
+   }
+  }
+ },
+ {
+  "name": "dns_import_fallbacks-5",
+  "op": "dns_import_fallbacks",
+  "input": {
+   "extract_ok": false
+  },
+  "expected": {
+   "instance": "<instance>",
+   "network": "<network>",
+   "cloudflare": {
+    "client": "<client>",
+    "error": "<CloudflareError>"
+   },
+   "cf_config": {
+    "get_configured_client": "<get_configured_client>",
+    "resolve_credentials": "<resolve_credentials>",
+    "save_credentials": "<save_credentials>",
+    "clear_credentials": "<clear_credentials>",
+    "validate_credentials": "<validate_credentials>",
+    "mask_email": "<mask_email>"
+   },
+   "extract": {
+    "extract_credentials": null,
+    "get_instance_public_ip": null,
+    "ssh_host_present": null
+   }
+  }
+ },
+ {
+  "name": "dns_import_fallbacks-6",
+  "op": "dns_import_fallbacks",
+  "input": {
+   "instance_ok": false,
+   "network_ok": false,
+   "cloudflare_ok": false,
+   "cf_config_ok": false,
+   "extract_ok": false
+  },
+  "expected": {
+   "instance": null,
+   "network": null,
+   "cloudflare": {
+    "client": null,
+    "error": "<exception:kind=api>"
+   },
+   "cf_config": {
+    "get_configured_client": null,
+    "resolve_credentials": null,
+    "save_credentials": null,
+    "clear_credentials": null,
+    "validate_credentials": null,
+    "mask_email": null
+   },
+   "extract": {
+    "extract_credentials": null,
+    "get_instance_public_ip": null,
+    "ssh_host_present": null
+   }
+  }
+ },
+ {
+  "name": "dns_import_fallbacks-7",
+  "op": "dns_import_fallbacks",
+  "input": {
+   "cloudflare_ok": null,
+   "cf_config_ok": 0
+  },
+  "expected": {
+   "instance": "<instance>",
+   "network": "<network>",
+   "cloudflare": {
+    "client": "<client>",
+    "error": "<CloudflareError>"
+   },
+   "cf_config": {
+    "get_configured_client": null,
+    "resolve_credentials": null,
+    "save_credentials": null,
+    "clear_credentials": null,
+    "validate_credentials": null,
+    "mask_email": null
+   },
+   "extract": {
+    "extract_credentials": "<extract_credentials>",
+    "get_instance_public_ip": "<get_instance_public_ip>",
+    "ssh_host_present": "<ssh_host_present>"
+   }
+  }
+ },
+ {
+  "name": "valid_cf_id-8",
+  "op": "valid_cf_id",
+  "input": {
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expected": true
+ },
+ {
+  "name": "valid_cf_id-9",
+  "op": "valid_cf_id",
+  "input": {
+   "value": "0123456789abcdef0123456789abcdef"
+  },
+  "expected": true
+ },
+ {
+  "name": "valid_cf_id-10",
+  "op": "valid_cf_id",
+  "input": {
+   "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_cf_id-11",
+  "op": "valid_cf_id",
+  "input": {
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_cf_id-12",
+  "op": "valid_cf_id",
+  "input": {
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_cf_id-13",
+  "op": "valid_cf_id",
+  "input": {
+   "value": "gggggggggggggggggggggggggggggggg"
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_cf_id-14",
+  "op": "valid_cf_id",
+  "input": {
+   "value": ""
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_cf_id-15",
+  "op": "valid_cf_id",
+  "input": {
+   "value": null
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_cf_id-16",
+  "op": "valid_cf_id",
+  "input": {
+   "value": 123
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_cf_id-17",
+  "op": "valid_cf_id",
+  "input": {
+   "value": " aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_cf_id-18",
+  "op": "valid_cf_id",
+  "input": {
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa "
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_cf_id-19",
+  "op": "valid_cf_id",
+  "input": {
+   "value": "abcdef0123456789abcdef0123456789"
+  },
+  "expected": true
+ },
+ {
+  "name": "invalid_cf_id-20",
+  "op": "invalid_cf_id",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "invalid_cf_id-21",
+  "op": "invalid_cf_id",
+  "input": {
+   "zone_id": "secret-looking"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "get_cf_client-22",
+  "op": "get_cf_client",
+  "input": {
+   "configured_present": true,
+   "client_present": true
+  },
+  "expected": {
+   "client": "configured",
+   "error": null,
+   "kind": null
+  }
+ },
+ {
+  "name": "get_cf_client-23",
+  "op": "get_cf_client",
+  "input": {
+   "configured_present": true,
+   "client_present": false
+  },
+  "expected": {
+   "client": "configured",
+   "error": null,
+   "kind": null
+  }
+ },
+ {
+  "name": "get_cf_client-24",
+  "op": "get_cf_client",
+  "input": {
+   "configured_present": false,
+   "client_present": true
+  },
+  "expected": {
+   "client": "client",
+   "error": null,
+   "kind": null
+  }
+ },
+ {
+  "name": "get_cf_client-25",
+  "op": "get_cf_client",
+  "input": {
+   "configured_present": false,
+   "client_present": false
+  },
+  "expected": {
+   "client": null,
+   "error": "Cloudflare 客户端未就绪",
+   "kind": "config"
+  }
+ },
+ {
+  "name": "get_cf_client-26",
+  "op": "get_cf_client",
+  "input": {
+   "configured_present": null,
+   "client_present": null
+  },
+  "expected": {
+   "client": null,
+   "error": "Cloudflare 客户端未就绪",
+   "kind": "config"
+  }
+ },
+ {
+  "name": "cf_error_response-27",
+  "op": "cf_error_response",
+  "input": {
+   "kind": "config"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 未配置或认证失败",
+    "kind": "config"
+   }
+  }
+ },
+ {
+  "name": "cf_error_response-28",
+  "op": "cf_error_response",
+  "input": {
+   "kind": "auth"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 未配置或认证失败",
+    "kind": "auth"
+   }
+  }
+ },
+ {
+  "name": "cf_error_response-29",
+  "op": "cf_error_response",
+  "input": {
+   "kind": "not_found"
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "DNS 记录或 Zone 不存在",
+    "kind": "not_found"
+   }
+  }
+ },
+ {
+  "name": "cf_error_response-30",
+  "op": "cf_error_response",
+  "input": {
+   "kind": "rate_limit"
+  },
+  "expected": {
+   "status": 429,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 请求过于频繁，请稍后再试",
+    "kind": "rate_limit"
+   }
+  }
+ },
+ {
+  "name": "cf_error_response-31",
+  "op": "cf_error_response",
+  "input": {
+   "kind": "api"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 调用失败",
+    "kind": "api"
+   }
+  }
+ },
+ {
+  "name": "cf_error_response-32",
+  "op": "cf_error_response",
+  "input": {
+   "kind": "other"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 调用失败",
+    "kind": "other"
+   }
+  }
+ },
+ {
+  "name": "cf_error_response-33",
+  "op": "cf_error_response",
+  "input": {
+   "kind": ""
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 调用失败",
+    "kind": ""
+   }
+  }
+ },
+ {
+  "name": "cf_error_response-34",
+  "op": "cf_error_response",
+  "input": {
+   "kind": null
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 调用失败",
+    "kind": null
+   }
+  }
+ },
+ {
+  "name": "cf_error_response-35",
+  "op": "cf_error_response",
+  "input": {
+   "kind": 5
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 调用失败",
+    "kind": 5
+   }
+  }
+ },
+ {
+  "name": "bound_by_ip-36",
+  "op": "bound_by_ip",
+  "input": {
+   "available": true,
+   "instances": [
+    {
+     "ip": "192.0.2.10",
+     "name": "web-1"
+    },
+    {
+     "ip": "192.0.2.10",
+     "name": "dup"
+    },
+    {
+     "ip": "192.0.2.11",
+     "name": ""
+    },
+    {
+     "ip": "",
+     "name": "noip"
+    },
+    {
+     "public_ip": "192.0.2.12",
+     "display-name": "web-2"
+    },
+    {
+     "public-ip": "192.0.2.13",
+     "name": "web-3"
+    },
+    "junk",
+    {
+     "name": "only-name"
+    }
+   ]
+  },
+  "expected": {
+   "bound": {
+    "192.0.2.10": "web-1",
+    "192.0.2.12": "web-2",
+    "192.0.2.13": "web-3"
+   },
+   "warning": false
+  }
+ },
+ {
+  "name": "bound_by_ip-37",
+  "op": "bound_by_ip",
+  "input": {
+   "available": false,
+   "instances": [
+    {
+     "ip": "192.0.2.10",
+     "name": "web-1"
+    },
+    {
+     "ip": "192.0.2.10",
+     "name": "dup"
+    },
+    {
+     "ip": "192.0.2.11",
+     "name": ""
+    },
+    {
+     "ip": "",
+     "name": "noip"
+    },
+    {
+     "public_ip": "192.0.2.12",
+     "display-name": "web-2"
+    },
+    {
+     "public-ip": "192.0.2.13",
+     "name": "web-3"
+    },
+    "junk",
+    {
+     "name": "only-name"
+    }
+   ]
+  },
+  "expected": {
+   "bound": {},
+   "warning": true
+  }
+ },
+ {
+  "name": "bound_by_ip-38",
+  "op": "bound_by_ip",
+  "input": {
+   "available": true,
+   "instances": [
+    {
+     "ip": "192.0.2.10",
+     "name": "web-1"
+    },
+    {
+     "ip": "192.0.2.10",
+     "name": "dup"
+    },
+    {
+     "ip": "192.0.2.11",
+     "name": ""
+    },
+    {
+     "ip": "",
+     "name": "noip"
+    },
+    {
+     "public_ip": "192.0.2.12",
+     "display-name": "web-2"
+    },
+    {
+     "public-ip": "192.0.2.13",
+     "name": "web-3"
+    },
+    "junk",
+    {
+     "name": "only-name"
+    }
+   ],
+   "error": "boom"
+  },
+  "expected": {
+   "bound": {},
+   "warning": true
+  }
+ },
+ {
+  "name": "bound_by_ip-39",
+  "op": "bound_by_ip",
+  "input": {
+   "instances": []
+  },
+  "expected": {
+   "bound": {},
+   "warning": false
+  }
+ },
+ {
+  "name": "bound_by_ip-40",
+  "op": "bound_by_ip",
+  "input": {
+   "instances": null
+  },
+  "expected": {
+   "bound": {},
+   "warning": false
+  }
+ },
+ {
+  "name": "bound_by_ip-41",
+  "op": "bound_by_ip",
+  "input": {
+   "available": true,
+   "instances": "nope"
+  },
+  "expected": {
+   "bound": {},
+   "warning": false
+  }
+ },
+ {
+  "name": "get_credentials_route-42",
+  "op": "get_credentials_route",
+  "input": {
+   "resolve_present": false
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": false,
+    "source": null,
+    "auth": null,
+    "email": null
+   }
+  }
+ },
+ {
+  "name": "get_credentials_route-43",
+  "op": "get_credentials_route",
+  "input": {
+   "resolve_present": true,
+   "source": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": false,
+    "source": null,
+    "auth": null,
+    "email": null
+   }
+  }
+ },
+ {
+  "name": "get_credentials_route-44",
+  "op": "get_credentials_route",
+  "input": {
+   "resolve_present": true,
+   "source": "file",
+   "token_present": true,
+   "email": "user@example.com",
+   "masked": "u***@example.com"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "source": "file",
+    "auth": "token",
+    "email": "u***@example.com"
+   }
+  }
+ },
+ {
+  "name": "get_credentials_route-45",
+  "op": "get_credentials_route",
+  "input": {
+   "resolve_present": true,
+   "source": "env",
+   "token_present": false,
+   "email": "user@example.com",
+   "masked": "u***@example.com"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "source": "env",
+    "auth": "api_key",
+    "email": "u***@example.com"
+   }
+  }
+ },
+ {
+  "name": "get_credentials_route-46",
+  "op": "get_credentials_route",
+  "input": {
+   "resolve_present": true,
+   "source": "oci_config",
+   "token_present": false
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "source": "oci_config",
+    "auth": "api_key",
+    "email": null
+   }
+  }
+ },
+ {
+  "name": "get_credentials_route-47",
+  "op": "get_credentials_route",
+  "input": {
+   "resolve_present": true,
+   "source": "",
+   "token_present": true,
+   "email": "",
+   "masked": "u***@example.com"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "source": "",
+    "auth": null,
+    "email": null
+   }
+  }
+ },
+ {
+  "name": "get_credentials_route-48",
+  "op": "get_credentials_route",
+  "input": {
+   "source": "file",
+   "token_present": true,
+   "email": null,
+   "masked": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "source": "file",
+    "auth": "token",
+    "email": null
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-49",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "body": {
+    "mode": "token",
+    "token_present": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zones": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "name": "example.com"
+     }
+    ],
+    "source": "file"
+   },
+   "call": {
+    "validate": {
+     "token_present": true,
+     "key_present": false,
+     "email": ""
+    },
+    "save": {
+     "mode": "token",
+     "token_present": true,
+     "key_present": false,
+     "email": ""
+    }
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-50",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "body": {
+    "mode": "token",
+    "token_present": false
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "Token 不能为空也不能带空格"
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-51",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "body": {
+    "mode": "token",
+    "token_present": true
+   },
+   "token_has_space": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "Token 不能为空也不能带空格"
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-52",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "body": {
+    "mode": "token",
+    "token_present": true,
+    "token_has_space": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "Token 不能为空也不能带空格"
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-53",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "body": {
+    "mode": "key",
+    "key_present": true,
+    "email": " user@example.com "
+   },
+   "email_valid": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zones": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "name": "example.com"
+     }
+    ],
+    "source": "file"
+   },
+   "call": {
+    "validate": {
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    },
+    "save": {
+     "mode": "key",
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-54",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "body": {
+    "mode": "key",
+    "key_present": false,
+    "email": "user@example.com"
+   },
+   "email_valid": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "Key 不能为空也不能带空格"
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-55",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "body": {
+    "mode": "key",
+    "key_present": true,
+    "email": "user@example.com"
+   },
+   "key_has_space": true,
+   "email_valid": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "Key 不能为空也不能带空格"
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-56",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "body": {
+    "mode": "key",
+    "key_present": true,
+    "email": "bad"
+   },
+   "email_valid": false
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "邮箱格式不对"
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-57",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "body": {
+    "mode": "key",
+    "key_present": true,
+    "email": "user@example.com"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "邮箱格式不对"
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-58",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": false,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "body": {
+    "mode": "token",
+    "token_present": true
+   }
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "凭据校验没通过（无效或权限不足），没有保存"
+   },
+   "call": {
+    "validate": {
+     "token_present": true,
+     "key_present": false,
+     "email": ""
+    }
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-59",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": false,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "body": {
+    "mode": "key",
+    "key_present": true,
+    "email": "user@example.com"
+   },
+   "email_valid": true
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "凭据校验没通过（无效或权限不足），没有保存"
+   },
+   "call": {
+    "validate": {
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-60",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": false,
+   "body": {
+    "mode": "token",
+    "token_present": true
+   }
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "凭据管理模块未就绪"
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-61",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "body": {
+    "mode": "weird",
+    "key_present": true,
+    "email": "user@example.com"
+   },
+   "email_valid": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zones": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "name": "example.com"
+     }
+    ],
+    "source": "file"
+   },
+   "call": {
+    "validate": {
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    },
+    "save": {
+     "mode": "weird",
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-62",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "body": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "Key 不能为空也不能带空格"
+   }
+  }
+ },
+ {
+  "name": "save_credentials_route-63",
+  "op": "save_credentials_route",
+  "input": {
+   "validate_present": true,
+   "ok": true,
+   "zones": null,
+   "body": {
+    "mode": "token",
+    "token_present": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zones": null,
+    "source": "file"
+   },
+   "call": {
+    "validate": {
+     "token_present": true,
+     "key_present": false,
+     "email": ""
+    },
+    "save": {
+     "mode": "token",
+     "token_present": true,
+     "key_present": false,
+     "email": ""
+    }
+   }
+  }
+ },
+ {
+  "name": "delete_credentials_route-64",
+  "op": "delete_credentials_route",
+  "input": {
+   "resolve_present": false,
+   "clear_present": true,
+   "source": "file"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "凭据管理模块未就绪"
+   }
+  }
+ },
+ {
+  "name": "delete_credentials_route-65",
+  "op": "delete_credentials_route",
+  "input": {
+   "resolve_present": true,
+   "clear_present": false,
+   "source": "file"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "凭据管理模块未就绪"
+   }
+  }
+ },
+ {
+  "name": "delete_credentials_route-66",
+  "op": "delete_credentials_route",
+  "input": {
+   "source": "file"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "call": {
+    "clear": true
+   }
+  }
+ },
+ {
+  "name": "delete_credentials_route-67",
+  "op": "delete_credentials_route",
+  "input": {
+   "source": "oci_config"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "没有已保存的凭据文件（当前用的是 OCI 配置文件 ~/oci_config 里的凭据）"
+   }
+  }
+ },
+ {
+  "name": "delete_credentials_route-68",
+  "op": "delete_credentials_route",
+  "input": {
+   "source": "env"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "没有已保存的凭据文件（当前用的是环境变量里的凭据）"
+   }
+  }
+ },
+ {
+  "name": "delete_credentials_route-69",
+  "op": "delete_credentials_route",
+  "input": {
+   "source": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "没有已保存的凭据文件（当前用的是环境变量里的凭据）"
+   }
+  }
+ },
+ {
+  "name": "delete_credentials_route-70",
+  "op": "delete_credentials_route",
+  "input": {
+   "source": ""
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "没有已保存的凭据文件（当前用的是环境变量里的凭据）"
+   }
+  }
+ },
+ {
+  "name": "extract_credentials_route-71",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zones": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "name": "example.com"
+     }
+    ],
+    "source": "file",
+    "email_masked": "u***@example.com"
+   },
+   "call": {
+    "extract": {
+     "instance_id": "inst-1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1"
+    },
+    "validate": {
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    },
+    "save": {
+     "mode": "key",
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "extract_credentials_route-72",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com",
+   "extract_present": false
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "凭据管理模块未就绪"
+   }
+  }
+ },
+ {
+  "name": "extract_credentials_route-73",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com",
+   "validate_present": false
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "凭据管理模块未就绪"
+   }
+  }
+ },
+ {
+  "name": "extract_credentials_route-74",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com",
+   "ip_present": false
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "提取功能未就绪"
+   }
+  }
+ },
+ {
+  "name": "extract_credentials_route-75",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com",
+   "host_present": false
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "提取功能未就绪"
+   }
+  }
+ },
+ {
+  "name": "extract_credentials_route-76",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com",
+   "error_stage": "client"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "查不到该实例的公网 IP，请稍后再试"
+   },
+   "log": true
+  }
+ },
+ {
+  "name": "extract_credentials_route-77",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com",
+   "error_stage": "ip_error"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "查不到该实例的公网 IP，请稍后再试"
+   },
+   "log": true
+  }
+ },
+ {
+  "name": "extract_credentials_route-78",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com",
+   "error_stage": "other"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zones": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "name": "example.com"
+     }
+    ],
+    "source": "file",
+    "email_masked": "u***@example.com"
+   },
+   "call": {
+    "extract": {
+     "instance_id": "inst-1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1"
+    },
+    "validate": {
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    },
+    "save": {
+     "mode": "key",
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "extract_credentials_route-79",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "",
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "该实例没有公网 IP"
+   }
+  }
+ },
+ {
+  "name": "extract_credentials_route-80",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": null,
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "该实例没有公网 IP"
+   }
+  }
+ },
+ {
+  "name": "extract_credentials_route-81",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": null,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "未配置守护 SSH 密钥，面板连不上该服务器"
+   }
+  }
+ },
+ {
+  "name": "extract_credentials_route-82",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": false,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zones": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "name": "example.com"
+     }
+    ],
+    "source": "file",
+    "email_masked": "u***@example.com"
+   },
+   "call": {
+    "extract": {
+     "instance_id": "inst-1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1"
+    },
+    "validate": {
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    },
+    "save": {
+     "mode": "key",
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "extract_credentials_route-83",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com",
+   "extract_error": true
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "提取凭据失败，请稍后再试"
+   },
+   "warning": true
+  }
+ },
+ {
+  "name": "extract_credentials_route-84",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com",
+   "extract_error": "raw secret detail"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "提取凭据失败，请稍后再试"
+   },
+   "warning": true
+  }
+ },
+ {
+  "name": "extract_credentials_route-85",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": false,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "提取到的凭据校验没通过（可能已失效），没有保存"
+   },
+   "call": {
+    "extract": {
+     "instance_id": "inst-1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1"
+    },
+    "validate": {
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "extract_credentials_route-86",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": true,
+   "key_present": false,
+   "email": "  ",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zones": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "name": "example.com"
+     }
+    ],
+    "source": "file",
+    "email_masked": "u***@example.com"
+   },
+   "call": {
+    "extract": {
+     "instance_id": "inst-1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1"
+    },
+    "validate": {
+     "token_present": false,
+     "key_present": false,
+     "email": ""
+    },
+    "save": {
+     "mode": "key",
+     "token_present": false,
+     "key_present": false,
+     "email": ""
+    }
+   }
+  }
+ },
+ {
+  "name": "extract_credentials_route-87",
+  "op": "extract_credentials_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-2"
+   },
+   "public_ip": "192.0.2.10",
+   "host_present_result": true,
+   "key_present": true,
+   "email": "user@example.com",
+   "ok": true,
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "masked": "u***@example.com"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zones": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "name": "example.com"
+     }
+    ],
+    "source": "file",
+    "email_masked": "u***@example.com"
+   },
+   "call": {
+    "extract": {
+     "instance_id": "inst-2",
+     "profile": null,
+     "region": null
+    },
+    "validate": {
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    },
+    "save": {
+     "mode": "key",
+     "token_present": false,
+     "key_present": true,
+     "email": "user@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_zones_route-88",
+  "op": "list_zones_route",
+  "input": {
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zones": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "name": "example.com"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_zones_route-89",
+  "op": "list_zones_route",
+  "input": {
+   "zones": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zones": []
+   }
+  }
+ },
+ {
+  "name": "list_zones_route-90",
+  "op": "list_zones_route",
+  "input": {
+   "zones": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zones": null
+   }
+  }
+ },
+ {
+  "name": "list_zones_route-91",
+  "op": "list_zones_route",
+  "input": {
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "kind": "auth"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 未配置或认证失败",
+    "kind": "auth"
+   }
+  }
+ },
+ {
+  "name": "list_zones_route-92",
+  "op": "list_zones_route",
+  "input": {
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "kind": "rate_limit"
+  },
+  "expected": {
+   "status": 429,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 请求过于频繁，请稍后再试",
+    "kind": "rate_limit"
+   }
+  }
+ },
+ {
+  "name": "list_zones_route-93",
+  "op": "list_zones_route",
+  "input": {
+   "zones": [
+    {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "example.com"
+    }
+   ],
+   "kind": ""
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zones": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "name": "example.com"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_records_route-94",
+  "op": "list_records_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "records": [
+    {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    },
+    {
+     "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "type": "a",
+     "name": "api.example.com",
+     "content": " 192.0.2.12 "
+    },
+    {
+     "id": "cccccccccccccccccccccccccccccccc",
+     "type": "CNAME",
+     "name": "alias",
+     "content": "192.0.2.10"
+    },
+    {
+     "id": "dddddddddddddddddddddddddddddddd",
+     "type": "A",
+     "name": "other",
+     "content": "198.51.100.9"
+    },
+    {
+     "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "name": "notype",
+     "content": "192.0.2.10"
+    },
+    "junk",
+    null
+   ],
+   "bound": {
+    "192.0.2.10": "web-1",
+    "192.0.2.12": "web-2"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "records": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "type": "A",
+      "name": "www.example.com",
+      "content": "192.0.2.10",
+      "proxied": false,
+      "ttl": 1,
+      "bound_instance": "web-1"
+     },
+     {
+      "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "type": "a",
+      "name": "api.example.com",
+      "content": " 192.0.2.12 ",
+      "bound_instance": "web-2"
+     },
+     {
+      "id": "cccccccccccccccccccccccccccccccc",
+      "type": "CNAME",
+      "name": "alias",
+      "content": "192.0.2.10",
+      "bound_instance": null
+     },
+     {
+      "id": "dddddddddddddddddddddddddddddddd",
+      "type": "A",
+      "name": "other",
+      "content": "198.51.100.9",
+      "bound_instance": null
+     },
+     {
+      "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "name": "notype",
+      "content": "192.0.2.10",
+      "bound_instance": null
+     },
+     "junk",
+     null
+    ]
+   },
+   "call": {
+    "list_records": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "type": null,
+     "name": null
+    }
+   }
+  }
+ },
+ {
+  "name": "list_records_route-95",
+  "op": "list_records_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "type": "A",
+   "name": "www",
+   "records": [
+    {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    },
+    {
+     "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "type": "a",
+     "name": "api.example.com",
+     "content": " 192.0.2.12 "
+    },
+    {
+     "id": "cccccccccccccccccccccccccccccccc",
+     "type": "CNAME",
+     "name": "alias",
+     "content": "192.0.2.10"
+    },
+    {
+     "id": "dddddddddddddddddddddddddddddddd",
+     "type": "A",
+     "name": "other",
+     "content": "198.51.100.9"
+    },
+    {
+     "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "name": "notype",
+     "content": "192.0.2.10"
+    },
+    "junk",
+    null
+   ],
+   "bound": {
+    "192.0.2.10": "web-1",
+    "192.0.2.12": "web-2"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "records": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "type": "A",
+      "name": "www.example.com",
+      "content": "192.0.2.10",
+      "proxied": false,
+      "ttl": 1,
+      "bound_instance": "web-1"
+     },
+     {
+      "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "type": "a",
+      "name": "api.example.com",
+      "content": " 192.0.2.12 ",
+      "bound_instance": "web-2"
+     },
+     {
+      "id": "cccccccccccccccccccccccccccccccc",
+      "type": "CNAME",
+      "name": "alias",
+      "content": "192.0.2.10",
+      "bound_instance": null
+     },
+     {
+      "id": "dddddddddddddddddddddddddddddddd",
+      "type": "A",
+      "name": "other",
+      "content": "198.51.100.9",
+      "bound_instance": null
+     },
+     {
+      "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "name": "notype",
+      "content": "192.0.2.10",
+      "bound_instance": null
+     },
+     "junk",
+     null
+    ]
+   },
+   "call": {
+    "list_records": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "type": "A",
+     "name": "www"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_records_route-96",
+  "op": "list_records_route",
+  "input": {
+   "zone_id": "bad",
+   "records": [
+    {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    },
+    {
+     "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "type": "a",
+     "name": "api.example.com",
+     "content": " 192.0.2.12 "
+    },
+    {
+     "id": "cccccccccccccccccccccccccccccccc",
+     "type": "CNAME",
+     "name": "alias",
+     "content": "192.0.2.10"
+    },
+    {
+     "id": "dddddddddddddddddddddddddddddddd",
+     "type": "A",
+     "name": "other",
+     "content": "198.51.100.9"
+    },
+    {
+     "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "name": "notype",
+     "content": "192.0.2.10"
+    },
+    "junk",
+    null
+   ],
+   "bound": {
+    "192.0.2.10": "web-1",
+    "192.0.2.12": "web-2"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "list_records_route-97",
+  "op": "list_records_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "records": null,
+   "bound": {
+    "192.0.2.10": "web-1",
+    "192.0.2.12": "web-2"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "records": []
+   },
+   "call": {
+    "list_records": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "type": null,
+     "name": null
+    }
+   }
+  }
+ },
+ {
+  "name": "list_records_route-98",
+  "op": "list_records_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "records": [
+    {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    },
+    {
+     "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "type": "a",
+     "name": "api.example.com",
+     "content": " 192.0.2.12 "
+    },
+    {
+     "id": "cccccccccccccccccccccccccccccccc",
+     "type": "CNAME",
+     "name": "alias",
+     "content": "192.0.2.10"
+    },
+    {
+     "id": "dddddddddddddddddddddddddddddddd",
+     "type": "A",
+     "name": "other",
+     "content": "198.51.100.9"
+    },
+    {
+     "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "name": "notype",
+     "content": "192.0.2.10"
+    },
+    "junk",
+    null
+   ],
+   "bound": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "records": [
+     {
+      "id": "0123456789abcdef0123456789abcdef",
+      "type": "A",
+      "name": "www.example.com",
+      "content": "192.0.2.10",
+      "proxied": false,
+      "ttl": 1,
+      "bound_instance": null
+     },
+     {
+      "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "type": "a",
+      "name": "api.example.com",
+      "content": " 192.0.2.12 ",
+      "bound_instance": null
+     },
+     {
+      "id": "cccccccccccccccccccccccccccccccc",
+      "type": "CNAME",
+      "name": "alias",
+      "content": "192.0.2.10",
+      "bound_instance": null
+     },
+     {
+      "id": "dddddddddddddddddddddddddddddddd",
+      "type": "A",
+      "name": "other",
+      "content": "198.51.100.9",
+      "bound_instance": null
+     },
+     {
+      "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "name": "notype",
+      "content": "192.0.2.10",
+      "bound_instance": null
+     },
+     "junk",
+     null
+    ]
+   },
+   "call": {
+    "list_records": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "type": null,
+     "name": null
+    }
+   }
+  }
+ },
+ {
+  "name": "list_records_route-99",
+  "op": "list_records_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "records": [
+    {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    },
+    {
+     "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "type": "a",
+     "name": "api.example.com",
+     "content": " 192.0.2.12 "
+    },
+    {
+     "id": "cccccccccccccccccccccccccccccccc",
+     "type": "CNAME",
+     "name": "alias",
+     "content": "192.0.2.10"
+    },
+    {
+     "id": "dddddddddddddddddddddddddddddddd",
+     "type": "A",
+     "name": "other",
+     "content": "198.51.100.9"
+    },
+    {
+     "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "name": "notype",
+     "content": "192.0.2.10"
+    },
+    "junk",
+    null
+   ],
+   "error_stage": "value"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "list_records_route-100",
+  "op": "list_records_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "records": [
+    {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    },
+    {
+     "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "type": "a",
+     "name": "api.example.com",
+     "content": " 192.0.2.12 "
+    },
+    {
+     "id": "cccccccccccccccccccccccccccccccc",
+     "type": "CNAME",
+     "name": "alias",
+     "content": "192.0.2.10"
+    },
+    {
+     "id": "dddddddddddddddddddddddddddddddd",
+     "type": "A",
+     "name": "other",
+     "content": "198.51.100.9"
+    },
+    {
+     "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "name": "notype",
+     "content": "192.0.2.10"
+    },
+    "junk",
+    null
+   ],
+   "error_stage": "cf",
+   "kind": "not_found"
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "DNS 记录或 Zone 不存在",
+    "kind": "not_found"
+   }
+  }
+ },
+ {
+  "name": "list_records_route-101",
+  "op": "list_records_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "records": [
+    {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    },
+    {
+     "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "type": "a",
+     "name": "api.example.com",
+     "content": " 192.0.2.12 "
+    },
+    {
+     "id": "cccccccccccccccccccccccccccccccc",
+     "type": "CNAME",
+     "name": "alias",
+     "content": "192.0.2.10"
+    },
+    {
+     "id": "dddddddddddddddddddddddddddddddd",
+     "type": "A",
+     "name": "other",
+     "content": "198.51.100.9"
+    },
+    {
+     "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "name": "notype",
+     "content": "192.0.2.10"
+    },
+    "junk",
+    null
+   ],
+   "error_stage": "cf",
+   "kind": "api"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 调用失败",
+    "kind": "api"
+   }
+  }
+ },
+ {
+  "name": "list_records_route-102",
+  "op": "list_records_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "records": "nope",
+   "bound": {
+    "192.0.2.10": "web-1",
+    "192.0.2.12": "web-2"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "records": []
+   },
+   "call": {
+    "list_records": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "type": null,
+     "name": null
+    }
+   }
+  }
+ },
+ {
+  "name": "create_record_route-103",
+  "op": "create_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "body": {
+    "type": "A",
+    "name": "www",
+    "content": "192.0.2.10",
+    "proxied": true,
+    "ttl": 120
+   },
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "record": {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    }
+   },
+   "call": {
+    "create_record": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "type": "A",
+     "name": "www",
+     "content": "192.0.2.10",
+     "proxied": true,
+     "ttl": 120
+    }
+   }
+  }
+ },
+ {
+  "name": "create_record_route-104",
+  "op": "create_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "body": {
+    "type": "TXT",
+    "name": "@",
+    "content": "hello"
+   },
+   "record": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "record": null
+   },
+   "call": {
+    "create_record": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "type": "TXT",
+     "name": "@",
+     "content": "hello",
+     "proxied": false,
+     "ttl": 1
+    }
+   }
+  }
+ },
+ {
+  "name": "create_record_route-105",
+  "op": "create_record_route",
+  "input": {
+   "zone_id": "bad",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "body": {
+    "type": "A",
+    "name": "www",
+    "content": "192.0.2.10",
+    "proxied": true,
+    "ttl": 120
+   },
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "create_record_route-106",
+  "op": "create_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "bad",
+   "body": {
+    "type": "A",
+    "name": "www",
+    "content": "192.0.2.10",
+    "proxied": true,
+    "ttl": 120
+   },
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "record": {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    }
+   },
+   "call": {
+    "create_record": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "type": "A",
+     "name": "www",
+     "content": "192.0.2.10",
+     "proxied": true,
+     "ttl": 120
+    }
+   }
+  }
+ },
+ {
+  "name": "create_record_route-107",
+  "op": "create_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "body": {
+    "type": "A",
+    "name": "www",
+    "content": "192.0.2.10",
+    "proxied": true,
+    "ttl": 120
+   },
+   "error_stage": "value"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "create_record_route-108",
+  "op": "create_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "body": {
+    "type": "A",
+    "name": "www",
+    "content": "192.0.2.10",
+    "proxied": true,
+    "ttl": 120
+   },
+   "error_stage": "cf",
+   "kind": "auth"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 未配置或认证失败",
+    "kind": "auth"
+   }
+  }
+ },
+ {
+  "name": "create_record_route-109",
+  "op": "create_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "body": null,
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "record": {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    }
+   },
+   "call": {
+    "create_record": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "type": null,
+     "name": null,
+     "content": null,
+     "proxied": false,
+     "ttl": 1
+    }
+   }
+  }
+ },
+ {
+  "name": "update_record_route-110",
+  "op": "update_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "body": {
+    "type": "A",
+    "name": "www",
+    "content": "192.0.2.10",
+    "proxied": true,
+    "ttl": 120
+   },
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "record": {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    }
+   },
+   "call": {
+    "update_record": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "record_id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www",
+     "content": "192.0.2.10",
+     "proxied": true,
+     "ttl": 120
+    }
+   }
+  }
+ },
+ {
+  "name": "update_record_route-111",
+  "op": "update_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "body": {
+    "type": "TXT",
+    "name": "@",
+    "content": "hello"
+   },
+   "record": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "record": null
+   },
+   "call": {
+    "update_record": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "record_id": "0123456789abcdef0123456789abcdef",
+     "type": "TXT",
+     "name": "@",
+     "content": "hello",
+     "proxied": false,
+     "ttl": 1
+    }
+   }
+  }
+ },
+ {
+  "name": "update_record_route-112",
+  "op": "update_record_route",
+  "input": {
+   "zone_id": "bad",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "body": {
+    "type": "A",
+    "name": "www",
+    "content": "192.0.2.10",
+    "proxied": true,
+    "ttl": 120
+   },
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "update_record_route-113",
+  "op": "update_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "bad",
+   "body": {
+    "type": "A",
+    "name": "www",
+    "content": "192.0.2.10",
+    "proxied": true,
+    "ttl": 120
+   },
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "update_record_route-114",
+  "op": "update_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "body": {
+    "type": "A",
+    "name": "www",
+    "content": "192.0.2.10",
+    "proxied": true,
+    "ttl": 120
+   },
+   "error_stage": "value"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "update_record_route-115",
+  "op": "update_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "body": {
+    "type": "A",
+    "name": "www",
+    "content": "192.0.2.10",
+    "proxied": true,
+    "ttl": 120
+   },
+   "error_stage": "cf",
+   "kind": "auth"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 未配置或认证失败",
+    "kind": "auth"
+   }
+  }
+ },
+ {
+  "name": "update_record_route-116",
+  "op": "update_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "body": null,
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "record": {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    }
+   },
+   "call": {
+    "update_record": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "record_id": "0123456789abcdef0123456789abcdef",
+     "type": null,
+     "name": null,
+     "content": null,
+     "proxied": false,
+     "ttl": 1
+    }
+   }
+  }
+ },
+ {
+  "name": "delete_record_route-117",
+  "op": "delete_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "record_id": "0123456789abcdef0123456789abcdef",
+    "deleted": true
+   },
+   "call": {
+    "delete_record": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "record_id": "0123456789abcdef0123456789abcdef"
+    }
+   }
+  }
+ },
+ {
+  "name": "delete_record_route-118",
+  "op": "delete_record_route",
+  "input": {
+   "zone_id": "bad",
+   "record_id": "0123456789abcdef0123456789abcdef"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "delete_record_route-119",
+  "op": "delete_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "bad"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "delete_record_route-120",
+  "op": "delete_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "error_stage": "value"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "delete_record_route-121",
+  "op": "delete_record_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "error_stage": "cf",
+   "kind": "rate_limit"
+  },
+  "expected": {
+   "status": 429,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 请求过于频繁，请稍后再试",
+    "kind": "rate_limit"
+   }
+  }
+ },
+ {
+  "name": "set_proxied_route-122",
+  "op": "set_proxied_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "proxied": true,
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "record": {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    }
+   },
+   "call": {
+    "set_proxied": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "record_id": "0123456789abcdef0123456789abcdef",
+     "proxied": true
+    }
+   }
+  }
+ },
+ {
+  "name": "set_proxied_route-123",
+  "op": "set_proxied_route",
+  "input": {
+   "zone_id": "bad",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "proxied": true,
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "set_proxied_route-124",
+  "op": "set_proxied_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "bad",
+   "proxied": true,
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "set_proxied_route-125",
+  "op": "set_proxied_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "error_stage": "value",
+   "proxied": true,
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "set_proxied_route-126",
+  "op": "set_proxied_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "error_stage": "cf",
+   "kind": "rate_limit",
+   "proxied": true,
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 429,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 请求过于频繁，请稍后再试",
+    "kind": "rate_limit"
+   }
+  }
+ },
+ {
+  "name": "set_proxied_route-127",
+  "op": "set_proxied_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "proxied": false,
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "record": {
+     "id": "0123456789abcdef0123456789abcdef",
+     "type": "A",
+     "name": "www.example.com",
+     "content": "192.0.2.10",
+     "proxied": false,
+     "ttl": 1
+    }
+   },
+   "call": {
+    "set_proxied": {
+     "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "record_id": "0123456789abcdef0123456789abcdef",
+     "proxied": false
+    }
+   }
+  }
+ },
+ {
+  "name": "set_proxied_route-128",
+  "op": "set_proxied_route",
+  "input": {
+   "zone_id": "bad",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "proxied": false,
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "set_proxied_route-129",
+  "op": "set_proxied_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "bad",
+   "proxied": false,
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "set_proxied_route-130",
+  "op": "set_proxied_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "error_stage": "value",
+   "proxied": false,
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无效的 Zone 或记录 ID"
+   }
+  }
+ },
+ {
+  "name": "set_proxied_route-131",
+  "op": "set_proxied_route",
+  "input": {
+   "zone_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "record_id": "0123456789abcdef0123456789abcdef",
+   "error_stage": "cf",
+   "kind": "rate_limit",
+   "proxied": false,
+   "record": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "type": "A",
+    "name": "www.example.com",
+    "content": "192.0.2.10",
+    "proxied": false,
+    "ttl": 1
+   }
+  },
+  "expected": {
+   "status": 429,
+   "body": {
+    "ok": false,
+    "error": "Cloudflare 请求过于频繁，请稍后再试",
+    "kind": "rate_limit"
+   }
+  }
+ },
+ {
+  "name": "dns_body_defaults-132",
+  "op": "dns_body_defaults",
+  "input": {},
+  "expected": {
+   "record": {
+    "type": null,
+    "name": null,
+    "content": null,
+    "proxied": false,
+    "ttl": 1,
+    "required": [
+     "type",
+     "name",
+     "content"
+    ],
+    "types": [
+     "A",
+     "AAAA",
+     "CNAME",
+     "TXT",
+     "MX"
+    ]
+   },
+   "proxied": {
+    "proxied": null,
+    "required": [
+     "proxied"
+    ]
+   },
+   "credentials": {
+    "mode": null,
+    "token_present": false,
+    "key_present": false,
+    "email": null,
+    "required": [
+     "mode"
+    ],
+    "modes": [
+     "token",
+     "key"
+    ]
+   },
+   "extract": {
+    "instance_id": null,
+    "profile": null,
+    "region": null,
+    "required": [
+     "instance_id"
+    ]
+   }
+  }
+ },
+ {
+  "name": "dns_constants-133",
+  "op": "dns_constants",
+  "input": {},
+  "expected": {
+   "cf_id_pattern": "^[0-9a-f]{32}$",
+   "record_types": [
+    "A",
+    "AAAA",
+    "CNAME",
+    "TXT",
+    "MX"
+   ],
+   "credential_modes": [
+    "token",
+    "key"
+   ],
+   "cf_errors": {
+    "config": {
+     "status": 502,
+     "message": "Cloudflare 未配置或认证失败"
+    },
+    "auth": {
+     "status": 502,
+     "message": "Cloudflare 未配置或认证失败"
+    },
+    "not_found": {
+     "status": 404,
+     "message": "DNS 记录或 Zone 不存在"
+    },
+    "rate_limit": {
+     "status": 429,
+     "message": "Cloudflare 请求过于频繁，请稍后再试"
+    },
+    "default": {
+     "status": 502,
+     "message": "Cloudflare 调用失败"
+    }
+   },
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/dns/credentials"
+    },
+    {
+     "method": "POST",
+     "path": "/api/dns/credentials"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/dns/credentials"
+    },
+    {
+     "method": "POST",
+     "path": "/api/dns/credentials/extract"
+    },
+    {
+     "method": "GET",
+     "path": "/api/dns/zones"
+    },
+    {
+     "method": "GET",
+     "path": "/api/dns/zones/{zone_id}/records"
+    },
+    {
+     "method": "POST",
+     "path": "/api/dns/zones/{zone_id}/records"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/dns/zones/{zone_id}/records/{record_id}"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/dns/zones/{zone_id}/records/{record_id}"
+    },
+    {
+     "method": "POST",
+     "path": "/api/dns/zones/{zone_id}/records/{record_id}/proxied"
+    }
+   ]
+  }
+ }
+]

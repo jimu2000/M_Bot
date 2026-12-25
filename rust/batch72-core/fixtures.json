@@ -1,0 +1,6328 @@
+[
+ {
+  "name": "clear_boot_cache-0",
+  "op": "clear_boot_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "profile": null
+  },
+  "expected": {
+   "cache": [],
+   "cleared": 4,
+   "profile": null
+  }
+ },
+ {
+  "name": "clear_boot_cache-1",
+  "op": "clear_boot_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "profile": "P1"
+  },
+  "expected": {
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "cleared": 2,
+   "profile": "P1"
+  }
+ },
+ {
+  "name": "clear_boot_cache-2",
+  "op": "clear_boot_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "profile": "PX"
+  },
+  "expected": {
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "cleared": 0,
+   "profile": "PX"
+  }
+ },
+ {
+  "name": "clear_boot_cache-3",
+  "op": "clear_boot_cache",
+  "input": {
+   "cache": [],
+   "profile": "P1"
+  },
+  "expected": {
+   "cache": [],
+   "cleared": 0,
+   "profile": "P1"
+  }
+ },
+ {
+  "name": "clear_boot_cache-4",
+  "op": "clear_boot_cache",
+  "input": {
+   "cache": null
+  },
+  "expected": {
+   "cache": [],
+   "cleared": 0,
+   "profile": null
+  }
+ },
+ {
+  "name": "clear_boot_cache-5",
+  "op": "clear_boot_cache",
+  "input": {
+   "profile": "P1"
+  },
+  "expected": {
+   "cache": [],
+   "cleared": 0,
+   "profile": "P1"
+  }
+ },
+ {
+  "name": "format_backup-6",
+  "op": "format_backup",
+  "input": {
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+   "displayName": "bk1",
+   "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+   "sizeInGBs": 47,
+   "lifecycleState": "AVAILABLE",
+   "sourceType": "BOOT",
+   "type": "FULL",
+   "timeCreated": "2026-12-25T10:00:00Z",
+   "imageId": "ocid1.image.oc1..aaaaaaa"
+  }
+ },
+ {
+  "name": "format_backup-7",
+  "op": "format_backup",
+  "input": {
+   "backup": {
+    "id": "b-old",
+    "display-name": "old",
+    "boot-volume-id": "v-old",
+    "size-in-gbs": 50,
+    "lifecycle-state": "CREATING",
+    "source-type": "BOOT",
+    "time-created": "2026-12-24T09:00:00Z",
+    "image-id": "img-old"
+   }
+  },
+  "expected": {
+   "backupId": "b-old",
+   "displayName": "old",
+   "bootVolumeId": "v-old",
+   "sizeInGBs": 50,
+   "lifecycleState": "CREATING",
+   "sourceType": "BOOT",
+   "type": null,
+   "timeCreated": "2026-12-24T09:00:00Z",
+   "imageId": "img-old"
+  }
+ },
+ {
+  "name": "format_backup-8",
+  "op": "format_backup",
+  "input": {
+   "backup": {}
+  },
+  "expected": {
+   "backupId": null,
+   "displayName": null,
+   "bootVolumeId": null,
+   "sizeInGBs": null,
+   "lifecycleState": null,
+   "sourceType": null,
+   "type": null,
+   "timeCreated": null,
+   "imageId": null
+  }
+ },
+ {
+  "name": "format_backup-9",
+  "op": "format_backup",
+  "input": {
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 0,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+   "displayName": "bk1",
+   "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+   "sizeInGBs": 0,
+   "lifecycleState": "AVAILABLE",
+   "sourceType": "BOOT",
+   "type": "FULL",
+   "timeCreated": "2026-12-25T10:00:00Z",
+   "imageId": "ocid1.image.oc1..aaaaaaa"
+  }
+ },
+ {
+  "name": "format_backup-10",
+  "op": "format_backup",
+  "input": {
+   "backup": {
+    "id": "b-old",
+    "display-name": "old",
+    "boot-volume-id": "v-old",
+    "size-in-gbs": 50,
+    "lifecycle-state": "CREATING",
+    "source-type": "BOOT",
+    "time-created": "2026-12-24T09:00:00Z",
+    "image-id": "img-old",
+    "type": "INCREMENTAL"
+   }
+  },
+  "expected": {
+   "backupId": "b-old",
+   "displayName": "old",
+   "bootVolumeId": "v-old",
+   "sizeInGBs": 50,
+   "lifecycleState": "CREATING",
+   "sourceType": "BOOT",
+   "type": "INCREMENTAL",
+   "timeCreated": "2026-12-24T09:00:00Z",
+   "imageId": "img-old"
+  }
+ },
+ {
+  "name": "format_backup-11",
+  "op": "format_backup",
+  "input": {
+   "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+   "displayName": "bk1",
+   "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+   "sizeInGBs": 47,
+   "lifecycleState": "AVAILABLE",
+   "sourceType": "BOOT",
+   "type": "FULL",
+   "timeCreated": "2026-12-25T10:00:00Z",
+   "imageId": "ocid1.image.oc1..aaaaaaa"
+  },
+  "expected": {
+   "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+   "displayName": "bk1",
+   "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+   "sizeInGBs": 47,
+   "lifecycleState": "AVAILABLE",
+   "sourceType": "BOOT",
+   "type": "FULL",
+   "timeCreated": "2026-12-25T10:00:00Z",
+   "imageId": "ocid1.image.oc1..aaaaaaa"
+  }
+ },
+ {
+  "name": "format_backup-12",
+  "op": "format_backup",
+  "input": {},
+  "expected": {
+   "backupId": null,
+   "displayName": null,
+   "bootVolumeId": null,
+   "sizeInGBs": null,
+   "lifecycleState": null,
+   "sourceType": null,
+   "type": null,
+   "timeCreated": null,
+   "imageId": null
+  }
+ },
+ {
+  "name": "fmt_backup_time-13",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": "2026-12-25T18:30:00.000Z"
+  },
+  "expected": "2026-12-25 18:30"
+ },
+ {
+  "name": "fmt_backup_time-14",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": "2026-12-25"
+  },
+  "expected": "2026-12-25"
+ },
+ {
+  "name": "fmt_backup_time-15",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": ""
+  },
+  "expected": "未知时间"
+ },
+ {
+  "name": "fmt_backup_time-16",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": null
+  },
+  "expected": "未知时间"
+ },
+ {
+  "name": "fmt_backup_time-17",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": 0
+  },
+  "expected": "未知时间"
+ },
+ {
+  "name": "fmt_backup_time-18",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": "2026-12-25 18:30:00"
+  },
+  "expected": "2026-12-25 18:30:00"
+ },
+ {
+  "name": "fmt_backup_time-19",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": "shortT"
+  },
+  "expected": "shortT"
+ },
+ {
+  "name": "fmt_backup_time-20",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": 1234567890123456
+  },
+  "expected": "1234567890123456"
+ },
+ {
+  "name": "resolve_restore_shape-21",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "VM.Standard.A1.Flex",
+   "ocpus": 2,
+   "memory": 12
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 2,
+   "memory": 12,
+   "call": {
+    "get_source": false
+   }
+  }
+ },
+ {
+  "name": "resolve_restore_shape-22",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "VM.Standard.A1.Flex"
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 1,
+   "memory": 6,
+   "call": {
+    "get_source": false
+   }
+  }
+ },
+ {
+  "name": "resolve_restore_shape-23",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "VM.Standard.E4.Flex",
+   "ocpus": 0,
+   "memory": 0
+  },
+  "expected": {
+   "shape": "VM.Standard.E4.Flex",
+   "ocpus": 1,
+   "memory": 6,
+   "call": {
+    "get_source": false
+   }
+  }
+ },
+ {
+  "name": "resolve_restore_shape-24",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "VM.Standard.E2.1.Micro",
+   "ocpus": 1,
+   "memory": 1
+  },
+  "expected": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "ocpus": null,
+   "memory": null,
+   "call": {
+    "get_source": false
+   }
+  }
+ },
+ {
+  "name": "resolve_restore_shape-25",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "auto",
+   "detected": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 4,
+    "memory": 24
+   }
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 4,
+   "memory": 24,
+   "call": {
+    "get_source": true
+   }
+  }
+ },
+ {
+  "name": "resolve_restore_shape-26",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "auto",
+   "detected": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 1,
+   "memory": 6,
+   "call": {
+    "get_source": true
+   }
+  }
+ },
+ {
+  "name": "resolve_restore_shape-27",
+  "op": "resolve_restore_shape",
+  "input": {
+   "detected": [
+    "VM.Standard.E2.1.Micro",
+    1,
+    1
+   ]
+  },
+  "expected": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "ocpus": 1,
+   "memory": 1,
+   "call": {
+    "get_source": true
+   }
+  }
+ },
+ {
+  "name": "resolve_restore_shape-28",
+  "op": "resolve_restore_shape",
+  "input": {
+   "detected": {
+    "shape": "VM.Standard.E2.1.Micro"
+   }
+  },
+  "expected": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "ocpus": null,
+   "memory": null,
+   "call": {
+    "get_source": true
+   }
+  }
+ },
+ {
+  "name": "resolve_restore_shape-29",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": null
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 1,
+   "memory": 6,
+   "call": {
+    "get_source": true
+   }
+  }
+ },
+ {
+  "name": "resolve_restore_shape-30",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": ""
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 1,
+   "memory": 6,
+   "call": {
+    "get_source": true
+   }
+  }
+ },
+ {
+  "name": "resolve_restore_shape-31",
+  "op": "resolve_restore_shape",
+  "input": {},
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 1,
+   "memory": 6,
+   "call": {
+    "get_source": true
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-32",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 3,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "count": 2
+   },
+   "cached": true,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "call": {
+    "resolve": true
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-33",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 3,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": false,
+    "count": 3,
+    "limit": 5,
+    "full": false,
+    "oldest": {
+     "id": "b1",
+     "name": "first",
+     "time_created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "paid": false,
+      "count": 3,
+      "limit": 5,
+      "full": false,
+      "oldest": {
+       "id": "b1",
+       "name": "first",
+       "time_created": "2026-12-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-34",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 130,
+   "paid": false,
+   "count": 3,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": false,
+    "count": 3,
+    "limit": 5,
+    "full": false,
+    "oldest": {
+     "id": "b1",
+     "name": "first",
+     "time_created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 160,
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 160,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "paid": false,
+      "count": 3,
+      "limit": 5,
+      "full": false,
+      "oldest": {
+       "id": "b1",
+       "name": "first",
+       "time_created": "2026-12-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-35",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 129,
+   "paid": false,
+   "count": 3,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "count": 2
+   },
+   "cached": true,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "call": {
+    "resolve": true
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-36",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": true,
+   "count": 3,
+   "limit": 5,
+   "full": true,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": true,
+    "count": 3,
+    "limit": null,
+    "full": false,
+    "oldest": {
+     "id": "b1",
+     "name": "first",
+     "time_created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "paid": true,
+      "count": 3,
+      "limit": null,
+      "full": false,
+      "oldest": {
+       "id": "b1",
+       "name": "first",
+       "time_created": "2026-12-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-37",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 5,
+   "limit": 5,
+   "full": true,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": false,
+    "count": 5,
+    "limit": 5,
+    "full": true,
+    "oldest": {
+     "id": "b1",
+     "name": "first",
+     "time_created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "paid": false,
+      "count": 5,
+      "limit": 5,
+      "full": true,
+      "oldest": {
+       "id": "b1",
+       "name": "first",
+       "time_created": "2026-12-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-38",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 3,
+   "limit": 5,
+   "full": false,
+   "oldest": null,
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": false,
+    "count": 3,
+    "limit": 5,
+    "full": false,
+    "oldest": null
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "paid": false,
+      "count": 3,
+      "limit": 5,
+      "full": false,
+      "oldest": null
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-39",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": null,
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 3,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "default": "P9",
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P9",
+    "paid": false,
+    "count": 3,
+    "limit": 5,
+    "full": false,
+    "oldest": {
+     "id": "b1",
+     "name": "first",
+     "time_created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "P9",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P9",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P9",
+      "paid": false,
+      "count": 3,
+      "limit": 5,
+      "full": false,
+      "oldest": {
+       "id": "b1",
+       "name": "first",
+       "time_created": "2026-12-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-40",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 3,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "resolve_value",
+   "error_text": "bad prof"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "bad prof"
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-41",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 3,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "resolve_oci",
+   "error_text": "down"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:down>"
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-42",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 3,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "refresh": true,
+   "error_stage": "value",
+   "error_text": "quota bad"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "quota bad"
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-43",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 3,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "refresh": true,
+   "error_stage": "oci",
+   "error_text": "oci down"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:oci down>"
+   }
+  }
+ },
+ {
+  "name": "set_paid_route-44",
+  "op": "set_paid_route",
+  "input": {
+   "body": {
+    "paid": true
+   },
+   "profile": "P1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": true
+   },
+   "call": {
+    "resolve": true,
+    "set_paid": true
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "set_paid_route-45",
+  "op": "set_paid_route",
+  "input": {
+   "body": {
+    "paid": false
+   },
+   "profile": null,
+   "default": "P2"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P2",
+    "paid": false
+   },
+   "call": {
+    "resolve": true,
+    "set_paid": false
+   },
+   "clear": [
+    "P2"
+   ]
+  }
+ },
+ {
+  "name": "set_paid_route-46",
+  "op": "set_paid_route",
+  "input": {
+   "paid": true,
+   "profile": "P1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": true
+   },
+   "call": {
+    "resolve": true,
+    "set_paid": true
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "set_paid_route-47",
+  "op": "set_paid_route",
+  "input": {
+   "body": {},
+   "profile": "P1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": false
+   },
+   "call": {
+    "resolve": true,
+    "set_paid": false
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "set_paid_route-48",
+  "op": "set_paid_route",
+  "input": {
+   "body": {
+    "paid": true
+   },
+   "profile": "P1",
+   "error_stage": "value",
+   "error_text": "nope"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "nope"
+   }
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-49",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "body": {
+    "ids": [
+     "b1",
+     "b2",
+     "b3"
+    ]
+   },
+   "profile": "P1",
+   "results": {
+    "b2": {
+     "ok": false,
+     "error": "raw secret-ish",
+     "sanitized": "delete failed"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "deleted": [
+     "b1",
+     "b3"
+    ],
+    "failed": [
+     {
+      "id": "b2",
+      "error": "delete failed"
+     }
+    ]
+   },
+   "call": {
+    "resolve": true,
+    "delete": [
+     "b1",
+     "b2",
+     "b3"
+    ]
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-50",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "body": {
+    "ids": [
+     "b1"
+    ]
+   },
+   "profile": "P1",
+   "results": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "deleted": [
+     "b1"
+    ],
+    "failed": []
+   },
+   "call": {
+    "resolve": true,
+    "delete": [
+     "b1"
+    ]
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-51",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "body": {
+    "ids": []
+   },
+   "profile": "P1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未选择要删除的备份"
+   }
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-52",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "body": {},
+   "profile": "P1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未选择要删除的备份"
+   }
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-53",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "ids": [
+    "b1",
+    "b2"
+   ],
+   "profile": null,
+   "default": "P2",
+   "results": {
+    "b1": {
+     "error": "x"
+    },
+    "b2": {
+     "error": "y"
+    }
+   },
+   "sanitized": "sanitized msg"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "deleted": [],
+    "failed": [
+     {
+      "id": "b1",
+      "error": "sanitized msg"
+     },
+     {
+      "id": "b2",
+      "error": "sanitized msg"
+     }
+    ]
+   },
+   "call": {
+    "resolve": true,
+    "delete": [
+     "b1",
+     "b2"
+    ]
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-54",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "body": {
+    "ids": [
+     "b1"
+    ]
+   },
+   "profile": "P1",
+   "error_stage": "resolve_value",
+   "error_text": "bad"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "bad"
+   }
+  }
+ },
+ {
+  "name": "list_backups_route-55",
+  "op": "list_backups_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "backups": [
+    {
+     "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+     "displayName": "bk1",
+     "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+     "sizeInGBs": 47,
+     "lifecycleState": "AVAILABLE",
+     "sourceType": "BOOT",
+     "type": "FULL",
+     "timeCreated": "2026-12-25T10:00:00Z",
+     "imageId": "ocid1.image.oc1..aaaaaaa"
+    },
+    {
+     "id": "b-old",
+     "display-name": "old",
+     "boot-volume-id": "v-old",
+     "size-in-gbs": 50,
+     "lifecycle-state": "CREATING",
+     "source-type": "BOOT",
+     "time-created": "2026-12-24T09:00:00Z",
+     "image-id": "img-old"
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "backups": []
+   },
+   "cached": true,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "list"
+   ],
+   "call": {
+    "resolve": true
+   }
+  }
+ },
+ {
+  "name": "list_backups_route-56",
+  "op": "list_backups_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "backups": [
+    {
+     "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+     "displayName": "bk1",
+     "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+     "sizeInGBs": 47,
+     "lifecycleState": "AVAILABLE",
+     "sourceType": "BOOT",
+     "type": "FULL",
+     "timeCreated": "2026-12-25T10:00:00Z",
+     "imageId": "ocid1.image.oc1..aaaaaaa"
+    },
+    {
+     "id": "b-old",
+     "display-name": "old",
+     "boot-volume-id": "v-old",
+     "size-in-gbs": 50,
+     "lifecycle-state": "CREATING",
+     "source-type": "BOOT",
+     "time-created": "2026-12-24T09:00:00Z",
+     "image-id": "img-old"
+    }
+   ],
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "backups": [
+     {
+      "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+      "displayName": "bk1",
+      "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+      "sizeInGBs": 47,
+      "lifecycleState": "AVAILABLE",
+      "sourceType": "BOOT",
+      "type": "FULL",
+      "timeCreated": "2026-12-25T10:00:00Z",
+      "imageId": "ocid1.image.oc1..aaaaaaa"
+     },
+     {
+      "backupId": "b-old",
+      "displayName": "old",
+      "bootVolumeId": "v-old",
+      "sizeInGBs": 50,
+      "lifecycleState": "CREATING",
+      "sourceType": "BOOT",
+      "type": null,
+      "timeCreated": "2026-12-24T09:00:00Z",
+      "imageId": "img-old"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "list"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": [
+       {
+        "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+        "displayName": "bk1",
+        "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+        "sizeInGBs": 47,
+        "lifecycleState": "AVAILABLE",
+        "sourceType": "BOOT",
+        "type": "FULL",
+        "timeCreated": "2026-12-25T10:00:00Z",
+        "imageId": "ocid1.image.oc1..aaaaaaa"
+       },
+       {
+        "backupId": "b-old",
+        "displayName": "old",
+        "bootVolumeId": "v-old",
+        "sizeInGBs": 50,
+        "lifecycleState": "CREATING",
+        "sourceType": "BOOT",
+        "type": null,
+        "timeCreated": "2026-12-24T09:00:00Z",
+        "imageId": "img-old"
+       }
+      ]
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "list": true
+   }
+  }
+ },
+ {
+  "name": "list_backups_route-57",
+  "op": "list_backups_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "backups": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "backups": []
+   },
+   "cached": true,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "list"
+   ],
+   "call": {
+    "resolve": true
+   }
+  }
+ },
+ {
+  "name": "list_backups_route-58",
+  "op": "list_backups_route",
+  "input": {
+   "profile": "P2",
+   "region": "us-ashburn-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 10,
+   "backups": [
+    {
+     "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+     "displayName": "bk1",
+     "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+     "sizeInGBs": 47,
+     "lifecycleState": "AVAILABLE",
+     "sourceType": "BOOT",
+     "type": "FULL",
+     "timeCreated": "2026-12-25T10:00:00Z",
+     "imageId": "ocid1.image.oc1..aaaaaaa"
+    },
+    {
+     "id": "b-old",
+     "display-name": "old",
+     "boot-volume-id": "v-old",
+     "size-in-gbs": 50,
+     "lifecycle-state": "CREATING",
+     "source-type": "BOOT",
+     "time-created": "2026-12-24T09:00:00Z",
+     "image-id": "img-old"
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backups": []
+   },
+   "cached": true,
+   "cache_key": [
+    "P2",
+    "us-ashburn-1",
+    "list"
+   ],
+   "call": {
+    "resolve": true
+   }
+  }
+ },
+ {
+  "name": "list_backups_route-59",
+  "op": "list_backups_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "backups": [
+    {
+     "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+     "displayName": "bk1",
+     "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+     "sizeInGBs": 47,
+     "lifecycleState": "AVAILABLE",
+     "sourceType": "BOOT",
+     "type": "FULL",
+     "timeCreated": "2026-12-25T10:00:00Z",
+     "imageId": "ocid1.image.oc1..aaaaaaa"
+    },
+    {
+     "id": "b-old",
+     "display-name": "old",
+     "boot-volume-id": "v-old",
+     "size-in-gbs": 50,
+     "lifecycle-state": "CREATING",
+     "source-type": "BOOT",
+     "time-created": "2026-12-24T09:00:00Z",
+     "image-id": "img-old"
+    }
+   ],
+   "refresh": true,
+   "error_stage": "oci",
+   "error_text": "list down"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:list down>"
+   }
+  }
+ },
+ {
+  "name": "list_backups_route-60",
+  "op": "list_backups_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "backups": [
+    {
+     "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+     "displayName": "bk1",
+     "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+     "sizeInGBs": 47,
+     "lifecycleState": "AVAILABLE",
+     "sourceType": "BOOT",
+     "type": "FULL",
+     "timeCreated": "2026-12-25T10:00:00Z",
+     "imageId": "ocid1.image.oc1..aaaaaaa"
+    },
+    {
+     "id": "b-old",
+     "display-name": "old",
+     "boot-volume-id": "v-old",
+     "size-in-gbs": 50,
+     "lifecycle-state": "CREATING",
+     "source-type": "BOOT",
+     "time-created": "2026-12-24T09:00:00Z",
+     "image-id": "img-old"
+    }
+   ],
+   "error_stage": "resolve_value",
+   "error_text": "bad"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "bad"
+   }
+  }
+ },
+ {
+  "name": "create_backup_route-61",
+  "op": "create_backup_route",
+  "input": {
+   "body": {
+    "volume": "v1",
+    "display": "bk",
+    "type": "FULL"
+   },
+   "profile": "P1",
+   "paid": false,
+   "count": 2,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "backup": {
+     "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+     "displayName": "bk1",
+     "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+     "sizeInGBs": 47,
+     "lifecycleState": "AVAILABLE",
+     "sourceType": "BOOT",
+     "type": "FULL",
+     "timeCreated": "2026-12-25T10:00:00Z",
+     "imageId": "ocid1.image.oc1..aaaaaaa"
+    }
+   },
+   "call": {
+    "validate": true,
+    "resolve": true,
+    "paid": true,
+    "quota": true,
+    "create": {
+     "volume": "v1",
+     "display": "bk",
+     "type": "FULL",
+     "delete": false
+    }
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "create_backup_route-62",
+  "op": "create_backup_route",
+  "input": {
+   "body": {
+    "volume": "v1",
+    "display": "bk",
+    "type": "FULL"
+   },
+   "profile": "P1",
+   "paid": true,
+   "count": 9,
+   "limit": 5,
+   "full": true,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "backup": {
+     "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+     "displayName": "bk1",
+     "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+     "sizeInGBs": 47,
+     "lifecycleState": "AVAILABLE",
+     "sourceType": "BOOT",
+     "type": "FULL",
+     "timeCreated": "2026-12-25T10:00:00Z",
+     "imageId": "ocid1.image.oc1..aaaaaaa"
+    }
+   },
+   "call": {
+    "validate": true,
+    "resolve": true,
+    "paid": true,
+    "create": {
+     "volume": "v1",
+     "display": "bk",
+     "type": "FULL",
+     "delete": false
+    }
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "create_backup_route-63",
+  "op": "create_backup_route",
+  "input": {
+   "body": {
+    "volume": "v1",
+    "display": "bk",
+    "type": "FULL"
+   },
+   "profile": "P1",
+   "paid": false,
+   "count": 5,
+   "limit": 5,
+   "full": true,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "backup": {
+     "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+     "displayName": "bk1",
+     "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+     "sizeInGBs": 47,
+     "lifecycleState": "AVAILABLE",
+     "sourceType": "BOOT",
+     "type": "FULL",
+     "timeCreated": "2026-12-25T10:00:00Z",
+     "imageId": "ocid1.image.oc1..aaaaaaa"
+    },
+    "deleted": {
+     "id": "b1",
+     "name": "first"
+    }
+   },
+   "call": {
+    "validate": true,
+    "resolve": true,
+    "paid": true,
+    "quota": true,
+    "delete_oldest": "b1",
+    "retry_create": true,
+    "create": {
+     "volume": "v1",
+     "display": "bk",
+     "type": "FULL",
+     "delete": false
+    }
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "create_backup_route-64",
+  "op": "create_backup_route",
+  "input": {
+   "body": {
+    "volume": "v1",
+    "type": "INCREMENTAL"
+   },
+   "profile": "P1",
+   "paid": false,
+   "count": 5,
+   "limit": 5,
+   "full": true,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "免费备份已满 5/5 个，增量备份不能自动删最早备份（会断链），请先手动删除不用的备份再创建。"
+   }
+  }
+ },
+ {
+  "name": "create_backup_route-65",
+  "op": "create_backup_route",
+  "input": {
+   "body": {
+    "volume": "v1",
+    "display": "bk",
+    "type": "FULL"
+   },
+   "profile": "P1",
+   "paid": false,
+   "count": 5,
+   "limit": 5,
+   "full": true,
+   "oldest": null,
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "免费备份已满，但未找到可删除的最早备份，请手动清理。"
+   }
+  }
+ },
+ {
+  "name": "create_backup_route-66",
+  "op": "create_backup_route",
+  "input": {
+   "body": {
+    "volume": "v1",
+    "display": "bk",
+    "type": "FULL"
+   },
+   "profile": "P1",
+   "paid": false,
+   "count": 5,
+   "limit": 5,
+   "full": true,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "validated_type": "INCREMENTAL"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "免费备份已满 5/5 个，增量备份不能自动删最早备份（会断链），请先手动删除不用的备份再创建。"
+   }
+  }
+ },
+ {
+  "name": "create_backup_route-67",
+  "op": "create_backup_route",
+  "input": {
+   "body": {
+    "volume": "v1",
+    "display": "bk",
+    "type": "FULL"
+   },
+   "profile": "P1",
+   "paid": false,
+   "count": 2,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "error_stage": "validate_value",
+   "error_text": "bad type"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "bad type"
+   }
+  }
+ },
+ {
+  "name": "create_backup_route-68",
+  "op": "create_backup_route",
+  "input": {
+   "body": {
+    "volume": "v1",
+    "display": "bk",
+    "type": "FULL"
+   },
+   "profile": "P1",
+   "paid": false,
+   "count": 2,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "error_stage": "resolve_oci",
+   "error_text": "down"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:down>"
+   }
+  }
+ },
+ {
+  "name": "create_backup_route-69",
+  "op": "create_backup_route",
+  "input": {
+   "body": {
+    "volume": "v1",
+    "display": "bk",
+    "type": "FULL"
+   },
+   "profile": "P1",
+   "paid": false,
+   "count": 2,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "error_stage": "oci",
+   "error_text": "create down"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:create down>"
+   }
+  }
+ },
+ {
+  "name": "create_backup_route-70",
+  "op": "create_backup_route",
+  "input": {
+   "body": {
+    "volume": "v1"
+   },
+   "profile": "P1",
+   "paid": false,
+   "count": 2,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "backup": {
+    "id": "b-old",
+    "display-name": "old",
+    "boot-volume-id": "v-old",
+    "size-in-gbs": 50,
+    "lifecycle-state": "CREATING",
+    "source-type": "BOOT",
+    "time-created": "2026-12-24T09:00:00Z",
+    "image-id": "img-old"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "backup": {
+     "backupId": "b-old",
+     "displayName": "old",
+     "bootVolumeId": "v-old",
+     "sizeInGBs": 50,
+     "lifecycleState": "CREATING",
+     "sourceType": "BOOT",
+     "type": null,
+     "timeCreated": "2026-12-24T09:00:00Z",
+     "imageId": "img-old"
+    }
+   },
+   "call": {
+    "validate": true,
+    "resolve": true,
+    "paid": true,
+    "quota": true,
+    "create": {
+     "volume": "v1",
+     "display": null,
+     "type": "FULL",
+     "delete": false
+    }
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "delete_backup_route-71",
+  "op": "delete_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "confirm": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup_id": "b1"
+   },
+   "call": {
+    "resolve": true,
+    "delete": "b1"
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "delete_backup_route-72",
+  "op": "delete_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "body": {
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup_id": "b1"
+   },
+   "call": {
+    "resolve": true,
+    "delete": "b1"
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "delete_backup_route-73",
+  "op": "delete_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "删除备份需要确认：请传 confirm=true（query 参数 ?confirm=true，或 DELETE 请求体 {\"confirm\": true}）"
+   }
+  }
+ },
+ {
+  "name": "delete_backup_route-74",
+  "op": "delete_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": null,
+   "default": "P2",
+   "confirm": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup_id": "b1"
+   },
+   "call": {
+    "resolve": true,
+    "delete": "b1"
+   },
+   "clear": [
+    "P2"
+   ]
+  }
+ },
+ {
+  "name": "delete_backup_route-75",
+  "op": "delete_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "confirm": true,
+   "error_stage": "value",
+   "error_text": "in use"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "in use"
+   }
+  }
+ },
+ {
+  "name": "delete_backup_route-76",
+  "op": "delete_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "confirm": true,
+   "error_stage": "oci",
+   "error_text": "down"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:down>"
+   }
+  }
+ },
+ {
+  "name": "restore_backup_route-77",
+  "op": "restore_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "body": {
+    "confirm": true,
+    "display": "restored1"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "shape_tuple": [
+    "VM.Standard.A1.Flex",
+    1,
+    6
+   ],
+   "can_ok": true,
+   "defaults": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-2",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/u/.ssh/k.pub"
+   },
+   "result": {
+    "instance": "i1",
+    "boot_volume": "bv1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": "i1",
+    "boot_volume": "bv1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory": 6
+   },
+   "call": {
+    "resolve": true,
+    "get": "b1",
+    "shape": true,
+    "can_launch": {
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory": 6,
+     "count": 1,
+     "boot_gb": 47
+    },
+    "restore": {
+     "backup": "b1",
+     "display": "restored1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory": 6,
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-2",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaa",
+     "keys": "/home/u/.ssh/k.pub",
+     "assign": true
+    }
+   },
+   "clear": [
+    {
+     "instance": "P1",
+     "volumes": "P1"
+    },
+    "cloudreport",
+    {
+     "quota": "P1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "restore_backup_route-78",
+  "op": "restore_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "body": {
+    "confirm": false
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "shape_tuple": [
+    "VM.Standard.A1.Flex",
+    1,
+    6
+   ],
+   "can_ok": true,
+   "defaults": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-2",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/u/.ssh/k.pub"
+   },
+   "result": {
+    "instance": "i1",
+    "boot_volume": "bv1"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "从备份恢复需要确认：请求体须含 confirm=true"
+   }
+  }
+ },
+ {
+  "name": "restore_backup_route-79",
+  "op": "restore_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "body": {
+    "confirm": true,
+    "display": "restored1"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "shape_tuple": [
+    "VM.Standard.A1.Flex",
+    1,
+    6
+   ],
+   "can_ok": true,
+   "defaults": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-2",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/u/.ssh/k.pub"
+   },
+   "result": {
+    "instance": "i1",
+    "boot_volume": "bv1"
+   },
+   "cap_error": "A1 cap reached"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "A1 cap reached"
+   }
+  }
+ },
+ {
+  "name": "restore_backup_route-80",
+  "op": "restore_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "body": {
+    "confirm": true,
+    "display": "restored1"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "shape_tuple": [
+    "VM.Standard.E2.1.Micro",
+    1,
+    1
+   ],
+   "can_ok": true,
+   "defaults": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-2",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/u/.ssh/k.pub"
+   },
+   "result": {
+    "instance": "i1",
+    "boot_volume": "bv1"
+   },
+   "cap_error": "ignored"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": "i1",
+    "boot_volume": "bv1",
+    "shape": "VM.Standard.E2.1.Micro",
+    "ocpus": 1,
+    "memory": 1
+   },
+   "call": {
+    "resolve": true,
+    "get": "b1",
+    "shape": true,
+    "can_launch": {
+     "shape": "VM.Standard.E2.1.Micro",
+     "ocpus": 1,
+     "memory": 1,
+     "count": 1,
+     "boot_gb": 47
+    },
+    "restore": {
+     "backup": "b1",
+     "display": "restored1",
+     "shape": "VM.Standard.E2.1.Micro",
+     "ocpus": 1,
+     "memory": 1,
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-2",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaa",
+     "keys": "/home/u/.ssh/k.pub",
+     "assign": true
+    }
+   },
+   "clear": [
+    {
+     "instance": "P1",
+     "volumes": "P1"
+    },
+    "cloudreport",
+    {
+     "quota": "P1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "restore_backup_route-81",
+  "op": "restore_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "body": {
+    "confirm": true,
+    "display": "restored1"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "shape_tuple": [
+    "VM.Standard.A1.Flex",
+    1,
+    6
+   ],
+   "can_ok": false,
+   "defaults": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-2",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/u/.ssh/k.pub"
+   },
+   "result": {
+    "instance": "i1",
+    "boot_volume": "bv1"
+   },
+   "can_reason": "no quota"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "配额预检不通过：no quota"
+   }
+  }
+ },
+ {
+  "name": "restore_backup_route-82",
+  "op": "restore_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "body": {
+    "confirm": true,
+    "display": "restored1"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "shape_tuple": [
+    "VM.Standard.A1.Flex",
+    1,
+    6
+   ],
+   "can_ok": true,
+   "defaults": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-1",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa"
+   },
+   "result": {
+    "instance": "i1",
+    "boot_volume": "bv1"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未配置可用域：请在请求里传 availability_domain，或在部署环境变量 MBOT_PLAN_AD 里配置。"
+   }
+  }
+ },
+ {
+  "name": "restore_backup_route-83",
+  "op": "restore_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "body": {
+    "confirm": true,
+    "display": "restored1"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "shape_tuple": [
+    "VM.Standard.A1.Flex",
+    1,
+    6
+   ],
+   "can_ok": true,
+   "defaults": {
+    "ad": "ad2",
+    "subnet": "ocid1.subnet.oc1..xxxxxxxx"
+   },
+   "result": {
+    "instance": "i1",
+    "boot_volume": "bv1"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未配置子网：请在请求里传 subnet_id，或在部署环境变量 MBOT_PLAN_SUBNET_ID 里配置。"
+   }
+  }
+ },
+ {
+  "name": "restore_backup_route-84",
+  "op": "restore_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "body": {
+    "confirm": true,
+    "display": "restored1"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "shape_tuple": [
+    "VM.Standard.A1.Flex",
+    1,
+    6
+   ],
+   "can_ok": true,
+   "defaults": {
+    "ad": "ad2",
+    "subnet": "sn1",
+    "keys": "/path/to/keys.pub"
+   },
+   "result": {
+    "instance": "i1",
+    "boot_volume": "bv1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": "i1",
+    "boot_volume": "bv1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory": 6
+   },
+   "call": {
+    "resolve": true,
+    "get": "b1",
+    "shape": true,
+    "can_launch": {
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory": 6,
+     "count": 1,
+     "boot_gb": 47
+    },
+    "restore": {
+     "backup": "b1",
+     "display": "restored1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory": 6,
+     "availability_domain": "ad2",
+     "subnet_id": "sn1",
+     "keys": "",
+     "assign": true
+    }
+   },
+   "clear": [
+    {
+     "instance": "P1",
+     "volumes": "P1"
+    },
+    "cloudreport",
+    {
+     "quota": "P1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "restore_backup_route-85",
+  "op": "restore_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "body": {
+    "confirm": true,
+    "availability_domain": "ad9",
+    "subnet_id": "sn9",
+    "keys": "/home/u/k.pub",
+    "assign": false
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "shape_tuple": [
+    "VM.Standard.A1.Flex",
+    1,
+    6
+   ],
+   "can_ok": true,
+   "defaults": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-2",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/u/.ssh/k.pub"
+   },
+   "result": {
+    "instance": "i1",
+    "boot_volume": "bv1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": "i1",
+    "boot_volume": "bv1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory": 6
+   },
+   "call": {
+    "resolve": true,
+    "get": "b1",
+    "shape": true,
+    "can_launch": {
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory": 6,
+     "count": 1,
+     "boot_gb": 47
+    },
+    "restore": {
+     "backup": "b1",
+     "display": "bk1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory": 6,
+     "availability_domain": "ad9",
+     "subnet_id": "sn9",
+     "keys": "/home/u/k.pub",
+     "assign": false
+    }
+   },
+   "clear": [
+    {
+     "instance": "P1",
+     "volumes": "P1"
+    },
+    "cloudreport",
+    {
+     "quota": "P1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "restore_backup_route-86",
+  "op": "restore_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "body": {
+    "confirm": true
+   },
+   "backup": {
+    "id": "b-old",
+    "display-name": "old",
+    "boot-volume-id": "v-old",
+    "size-in-gbs": 50,
+    "lifecycle-state": "CREATING",
+    "source-type": "BOOT",
+    "time-created": "2026-12-24T09:00:00Z",
+    "image-id": "img-old"
+   },
+   "shape_tuple": [
+    "VM.Standard.A1.Flex",
+    1,
+    6
+   ],
+   "can_ok": true,
+   "defaults": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-2",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/u/.ssh/k.pub"
+   },
+   "result": {
+    "instance": "i1",
+    "boot_volume": "bv1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": "i1",
+    "boot_volume": "bv1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory": 6
+   },
+   "call": {
+    "resolve": true,
+    "get": "b1",
+    "shape": true,
+    "can_launch": {
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory": 6,
+     "count": 1,
+     "boot_gb": 50
+    },
+    "restore": {
+     "backup": "b1",
+     "display": "old",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory": 6,
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-2",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaa",
+     "keys": "/home/u/.ssh/k.pub",
+     "assign": true
+    }
+   },
+   "clear": [
+    {
+     "instance": "P1",
+     "volumes": "P1"
+    },
+    "cloudreport",
+    {
+     "quota": "P1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "restore_backup_route-87",
+  "op": "restore_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "body": {
+    "confirm": true,
+    "display": "restored1"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "shape_tuple": [
+    "VM.Standard.A1.Flex",
+    1,
+    6
+   ],
+   "can_ok": true,
+   "defaults": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-2",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/u/.ssh/k.pub"
+   },
+   "result": {
+    "instance": "i1",
+    "boot_volume": "bv1"
+   },
+   "error_stage": "oci",
+   "error_text": "restore down"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:restore down>"
+   }
+  }
+ },
+ {
+  "name": "restore_backup_route-88",
+  "op": "restore_backup_route",
+  "input": {
+   "id": "b1",
+   "profile": "P1",
+   "body": {
+    "confirm": true,
+    "display": "restored1"
+   },
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   },
+   "shape_tuple": [
+    "VM.Standard.A1.Flex",
+    1,
+    6
+   ],
+   "can_ok": true,
+   "defaults": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-2",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/u/.ssh/k.pub"
+   },
+   "result": {
+    "instance": "i1",
+    "boot_volume": "bv1"
+   },
+   "error_stage": "get_value",
+   "error_text": "not found"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "not found"
+   }
+  }
+ },
+ {
+  "name": "boot_body_defaults-89",
+  "op": "boot_body_defaults",
+  "input": {},
+  "expected": {
+   "create": {
+    "volume": {
+     "required": true
+    },
+    "display": null,
+    "type": "FULL",
+    "delete": false
+   },
+   "paid": {
+    "paid": {
+     "required": true
+    }
+   },
+   "batch": {
+    "ids": {
+     "required": true
+    }
+   },
+   "restore": {
+    "display": null,
+    "shape": null,
+    "ocpus": null,
+    "memory": null,
+    "availability_domain": null,
+    "subnet_id": null,
+    "keys": null,
+    "assign": true,
+    "confirm": false
+   },
+   "delete": {
+    "confirm": false
+   }
+  }
+ },
+ {
+  "name": "boot_constants-90",
+  "op": "boot_constants",
+  "input": {},
+  "expected": {
+   "ttl": 30,
+   "placeholders": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-1",
+    "subnet": "ocid1.subnet.oc1..xxxxxxxx",
+    "keys": "/path/to/keys.pub"
+   },
+   "auto_shape": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory": 6
+   },
+   "boot_gb_default": 47,
+   "fixed_before_param": [
+    "quota",
+    "paid",
+    "delete-batch"
+   ],
+   "routes": [
+    {
+     "name": "quota",
+     "method": "GET",
+     "path": "/api/boot-backups/quota"
+    },
+    {
+     "name": "paid",
+     "method": "POST",
+     "path": "/api/boot-backups/paid"
+    },
+    {
+     "name": "delete-batch",
+     "method": "POST",
+     "path": "/api/boot-backups/delete-batch"
+    },
+    {
+     "name": "list",
+     "method": "GET",
+     "path": "/api/boot-backups"
+    },
+    {
+     "name": "create",
+     "method": "POST",
+     "path": "/api/boot-backups"
+    },
+    {
+     "name": "delete",
+     "method": "DELETE",
+     "path": "/api/boot-backups/{backup_id}"
+    },
+    {
+     "name": "restore",
+     "method": "POST",
+     "path": "/api/boot-backups/{backup_id}/restore"
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_backup-91",
+  "op": "format_backup",
+  "input": {
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk0",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 47,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+   "displayName": "bk0",
+   "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+   "sizeInGBs": 47,
+   "lifecycleState": "AVAILABLE",
+   "sourceType": "BOOT",
+   "type": "FULL",
+   "timeCreated": "2026-12-25T10:00:00Z",
+   "imageId": "ocid1.image.oc1..aaaaaaa"
+  }
+ },
+ {
+  "name": "fmt_backup_time-92",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": "2026-12-10T00:15:00Z"
+  },
+  "expected": "2026-12-10 00:15"
+ },
+ {
+  "name": "resolve_restore_shape-93",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "VM.Standard.A1.Flex",
+   "ocpus": 0,
+   "memory": 0
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 1,
+   "memory": 6,
+   "call": {
+    "get_source": false
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-94",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 0,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": false,
+    "count": 0,
+    "limit": 5,
+    "full": false,
+    "oldest": {
+     "id": "b1",
+     "name": "first",
+     "time_created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "paid": false,
+      "count": 0,
+      "limit": 5,
+      "full": false,
+      "oldest": {
+       "id": "b1",
+       "name": "first",
+       "time_created": "2026-12-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-95",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "body": {
+    "ids": [
+     "b0",
+     "bx"
+    ]
+   },
+   "profile": "P1",
+   "results": {
+    "bx": {
+     "ok": false,
+     "sanitized": "no"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "deleted": [
+     "b0"
+    ],
+    "failed": [
+     {
+      "id": "bx",
+      "error": "no"
+     }
+    ]
+   },
+   "call": {
+    "resolve": true,
+    "delete": [
+     "b0",
+     "bx"
+    ]
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "format_backup-96",
+  "op": "format_backup",
+  "input": {
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk1",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 48,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+   "displayName": "bk1",
+   "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+   "sizeInGBs": 48,
+   "lifecycleState": "AVAILABLE",
+   "sourceType": "BOOT",
+   "type": "FULL",
+   "timeCreated": "2026-12-25T10:00:00Z",
+   "imageId": "ocid1.image.oc1..aaaaaaa"
+  }
+ },
+ {
+  "name": "fmt_backup_time-97",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": "2026-12-11T01:15:00Z"
+  },
+  "expected": "2026-12-11 01:15"
+ },
+ {
+  "name": "resolve_restore_shape-98",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "VM.Standard.A1.Flex",
+   "ocpus": 1,
+   "memory": 6
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 1,
+   "memory": 6,
+   "call": {
+    "get_source": false
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-99",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 1,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": false,
+    "count": 1,
+    "limit": 5,
+    "full": false,
+    "oldest": {
+     "id": "b1",
+     "name": "first",
+     "time_created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "paid": false,
+      "count": 1,
+      "limit": 5,
+      "full": false,
+      "oldest": {
+       "id": "b1",
+       "name": "first",
+       "time_created": "2026-12-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-100",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "body": {
+    "ids": [
+     "b1",
+     "bx"
+    ]
+   },
+   "profile": "P1",
+   "results": {
+    "bx": {
+     "ok": false,
+     "sanitized": "no"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "deleted": [
+     "b1"
+    ],
+    "failed": [
+     {
+      "id": "bx",
+      "error": "no"
+     }
+    ]
+   },
+   "call": {
+    "resolve": true,
+    "delete": [
+     "b1",
+     "bx"
+    ]
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "format_backup-101",
+  "op": "format_backup",
+  "input": {
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk2",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 49,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+   "displayName": "bk2",
+   "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+   "sizeInGBs": 49,
+   "lifecycleState": "AVAILABLE",
+   "sourceType": "BOOT",
+   "type": "FULL",
+   "timeCreated": "2026-12-25T10:00:00Z",
+   "imageId": "ocid1.image.oc1..aaaaaaa"
+  }
+ },
+ {
+  "name": "fmt_backup_time-102",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": "2026-12-12T02:15:00Z"
+  },
+  "expected": "2026-12-12 02:15"
+ },
+ {
+  "name": "resolve_restore_shape-103",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "VM.Standard.A1.Flex",
+   "ocpus": 2,
+   "memory": 12
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 2,
+   "memory": 12,
+   "call": {
+    "get_source": false
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-104",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 2,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": false,
+    "count": 2,
+    "limit": 5,
+    "full": false,
+    "oldest": {
+     "id": "b1",
+     "name": "first",
+     "time_created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "paid": false,
+      "count": 2,
+      "limit": 5,
+      "full": false,
+      "oldest": {
+       "id": "b1",
+       "name": "first",
+       "time_created": "2026-12-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-105",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "body": {
+    "ids": [
+     "b2",
+     "bx"
+    ]
+   },
+   "profile": "P1",
+   "results": {
+    "bx": {
+     "ok": false,
+     "sanitized": "no"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "deleted": [
+     "b2"
+    ],
+    "failed": [
+     {
+      "id": "bx",
+      "error": "no"
+     }
+    ]
+   },
+   "call": {
+    "resolve": true,
+    "delete": [
+     "b2",
+     "bx"
+    ]
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "format_backup-106",
+  "op": "format_backup",
+  "input": {
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk3",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 50,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+   "displayName": "bk3",
+   "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+   "sizeInGBs": 50,
+   "lifecycleState": "AVAILABLE",
+   "sourceType": "BOOT",
+   "type": "FULL",
+   "timeCreated": "2026-12-25T10:00:00Z",
+   "imageId": "ocid1.image.oc1..aaaaaaa"
+  }
+ },
+ {
+  "name": "fmt_backup_time-107",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": "2026-12-13T03:15:00Z"
+  },
+  "expected": "2026-12-13 03:15"
+ },
+ {
+  "name": "resolve_restore_shape-108",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "VM.Standard.A1.Flex",
+   "ocpus": 3,
+   "memory": 18
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 3,
+   "memory": 18,
+   "call": {
+    "get_source": false
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-109",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 3,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": false,
+    "count": 3,
+    "limit": 5,
+    "full": false,
+    "oldest": {
+     "id": "b1",
+     "name": "first",
+     "time_created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "paid": false,
+      "count": 3,
+      "limit": 5,
+      "full": false,
+      "oldest": {
+       "id": "b1",
+       "name": "first",
+       "time_created": "2026-12-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-110",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "body": {
+    "ids": [
+     "b3",
+     "bx"
+    ]
+   },
+   "profile": "P1",
+   "results": {
+    "bx": {
+     "ok": false,
+     "sanitized": "no"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "deleted": [
+     "b3"
+    ],
+    "failed": [
+     {
+      "id": "bx",
+      "error": "no"
+     }
+    ]
+   },
+   "call": {
+    "resolve": true,
+    "delete": [
+     "b3",
+     "bx"
+    ]
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "format_backup-111",
+  "op": "format_backup",
+  "input": {
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk4",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 51,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+   "displayName": "bk4",
+   "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+   "sizeInGBs": 51,
+   "lifecycleState": "AVAILABLE",
+   "sourceType": "BOOT",
+   "type": "FULL",
+   "timeCreated": "2026-12-25T10:00:00Z",
+   "imageId": "ocid1.image.oc1..aaaaaaa"
+  }
+ },
+ {
+  "name": "fmt_backup_time-112",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": "2026-12-14T04:15:00Z"
+  },
+  "expected": "2026-12-14 04:15"
+ },
+ {
+  "name": "resolve_restore_shape-113",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "VM.Standard.A1.Flex",
+   "ocpus": 4,
+   "memory": 24
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 4,
+   "memory": 24,
+   "call": {
+    "get_source": false
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-114",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 4,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": false,
+    "count": 4,
+    "limit": 5,
+    "full": false,
+    "oldest": {
+     "id": "b1",
+     "name": "first",
+     "time_created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "paid": false,
+      "count": 4,
+      "limit": 5,
+      "full": false,
+      "oldest": {
+       "id": "b1",
+       "name": "first",
+       "time_created": "2026-12-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-115",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "body": {
+    "ids": [
+     "b4",
+     "bx"
+    ]
+   },
+   "profile": "P1",
+   "results": {
+    "bx": {
+     "ok": false,
+     "sanitized": "no"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "deleted": [
+     "b4"
+    ],
+    "failed": [
+     {
+      "id": "bx",
+      "error": "no"
+     }
+    ]
+   },
+   "call": {
+    "resolve": true,
+    "delete": [
+     "b4",
+     "bx"
+    ]
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "format_backup-116",
+  "op": "format_backup",
+  "input": {
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk5",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 52,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+   "displayName": "bk5",
+   "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+   "sizeInGBs": 52,
+   "lifecycleState": "AVAILABLE",
+   "sourceType": "BOOT",
+   "type": "FULL",
+   "timeCreated": "2026-12-25T10:00:00Z",
+   "imageId": "ocid1.image.oc1..aaaaaaa"
+  }
+ },
+ {
+  "name": "fmt_backup_time-117",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": "2026-12-15T05:15:00Z"
+  },
+  "expected": "2026-12-15 05:15"
+ },
+ {
+  "name": "resolve_restore_shape-118",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "VM.Standard.A1.Flex",
+   "ocpus": 5,
+   "memory": 30
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 5,
+   "memory": 30,
+   "call": {
+    "get_source": false
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-119",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 5,
+   "limit": 5,
+   "full": true,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": false,
+    "count": 5,
+    "limit": 5,
+    "full": true,
+    "oldest": {
+     "id": "b1",
+     "name": "first",
+     "time_created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "paid": false,
+      "count": 5,
+      "limit": 5,
+      "full": true,
+      "oldest": {
+       "id": "b1",
+       "name": "first",
+       "time_created": "2026-12-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-120",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "body": {
+    "ids": [
+     "b5",
+     "bx"
+    ]
+   },
+   "profile": "P1",
+   "results": {
+    "bx": {
+     "ok": false,
+     "sanitized": "no"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "deleted": [
+     "b5"
+    ],
+    "failed": [
+     {
+      "id": "bx",
+      "error": "no"
+     }
+    ]
+   },
+   "call": {
+    "resolve": true,
+    "delete": [
+     "b5",
+     "bx"
+    ]
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "format_backup-121",
+  "op": "format_backup",
+  "input": {
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk6",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 53,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+   "displayName": "bk6",
+   "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+   "sizeInGBs": 53,
+   "lifecycleState": "AVAILABLE",
+   "sourceType": "BOOT",
+   "type": "FULL",
+   "timeCreated": "2026-12-25T10:00:00Z",
+   "imageId": "ocid1.image.oc1..aaaaaaa"
+  }
+ },
+ {
+  "name": "fmt_backup_time-122",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": "2026-12-16T06:15:00Z"
+  },
+  "expected": "2026-12-16 06:15"
+ },
+ {
+  "name": "resolve_restore_shape-123",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "VM.Standard.A1.Flex",
+   "ocpus": 6,
+   "memory": 36
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 6,
+   "memory": 36,
+   "call": {
+    "get_source": false
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-124",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 6,
+   "limit": 5,
+   "full": true,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": false,
+    "count": 6,
+    "limit": 5,
+    "full": true,
+    "oldest": {
+     "id": "b1",
+     "name": "first",
+     "time_created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "paid": false,
+      "count": 6,
+      "limit": 5,
+      "full": true,
+      "oldest": {
+       "id": "b1",
+       "name": "first",
+       "time_created": "2026-12-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-125",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "body": {
+    "ids": [
+     "b6",
+     "bx"
+    ]
+   },
+   "profile": "P1",
+   "results": {
+    "bx": {
+     "ok": false,
+     "sanitized": "no"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "deleted": [
+     "b6"
+    ],
+    "failed": [
+     {
+      "id": "bx",
+      "error": "no"
+     }
+    ]
+   },
+   "call": {
+    "resolve": true,
+    "delete": [
+     "b6",
+     "bx"
+    ]
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ },
+ {
+  "name": "format_backup-126",
+  "op": "format_backup",
+  "input": {
+   "backup": {
+    "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+    "displayName": "bk7",
+    "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+    "sizeInGBs": 54,
+    "lifecycleState": "AVAILABLE",
+    "sourceType": "BOOT",
+    "type": "FULL",
+    "timeCreated": "2026-12-25T10:00:00Z",
+    "imageId": "ocid1.image.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "backupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+   "displayName": "bk7",
+   "bootVolumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+   "sizeInGBs": 54,
+   "lifecycleState": "AVAILABLE",
+   "sourceType": "BOOT",
+   "type": "FULL",
+   "timeCreated": "2026-12-25T10:00:00Z",
+   "imageId": "ocid1.image.oc1..aaaaaaa"
+  }
+ },
+ {
+  "name": "fmt_backup_time-127",
+  "op": "fmt_backup_time",
+  "input": {
+   "value": "2026-12-17T07:15:00Z"
+  },
+  "expected": "2026-12-17 07:15"
+ },
+ {
+  "name": "resolve_restore_shape-128",
+  "op": "resolve_restore_shape",
+  "input": {
+   "body_shape": "VM.Standard.A1.Flex",
+   "ocpus": 7,
+   "memory": 42
+  },
+  "expected": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 7,
+   "memory": 42,
+   "call": {
+    "get_source": false
+   }
+  }
+ },
+ {
+  "name": "boot_quota_route-129",
+  "op": "boot_quota_route",
+  "input": {
+   "profile": "P1",
+   "region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "count": 2
+     }
+    },
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    }
+   ],
+   "now": 100,
+   "paid": false,
+   "count": 7,
+   "limit": 5,
+   "full": true,
+   "oldest": {
+    "id": "b1",
+    "name": "first",
+    "time_created": "2026-12-01T00:00:00Z"
+   },
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "paid": false,
+    "count": 7,
+    "limit": 5,
+    "full": true,
+    "oldest": {
+     "id": "b1",
+     "name": "first",
+     "time_created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "P1",
+    "ap-singapore-1",
+    "quota"
+   ],
+   "cache_put": true,
+   "expires": 130,
+   "cache": [
+    {
+     "key": [
+      "P2",
+      "us-ashburn-1",
+      "list"
+     ],
+     "expires": 50,
+     "payload": {
+      "ok": true,
+      "backups": []
+     }
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 999,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "backups": []
+     }
+    },
+    {
+     "key": "junk",
+     "expires": 999,
+     "payload": {}
+    },
+    {
+     "key": [
+      "P1",
+      "ap-singapore-1",
+      "quota"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "profile": "P1",
+      "paid": false,
+      "count": 7,
+      "limit": 5,
+      "full": true,
+      "oldest": {
+       "id": "b1",
+       "name": "first",
+       "time_created": "2026-12-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "call": {
+    "resolve": true,
+    "paid": true,
+    "check": true
+   }
+  }
+ },
+ {
+  "name": "delete_backup_batch_route-130",
+  "op": "delete_backup_batch_route",
+  "input": {
+   "body": {
+    "ids": [
+     "b7",
+     "bx"
+    ]
+   },
+   "profile": "P1",
+   "results": {
+    "bx": {
+     "ok": false,
+     "sanitized": "no"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "deleted": [
+     "b7"
+    ],
+    "failed": [
+     {
+      "id": "bx",
+      "error": "no"
+     }
+    ]
+   },
+   "call": {
+    "resolve": true,
+    "delete": [
+     "b7",
+     "bx"
+    ]
+   },
+   "clear": [
+    "P1"
+   ]
+  }
+ }
+]
