@@ -1,0 +1,1013 @@
+[
+ {
+  "name": "pick-attached-first",
+  "op": "pick_attachment",
+  "input": {
+   "instance_id": "inst-1",
+   "attachments": [
+    {
+     "id": "att-1",
+     "instance-id": "inst-1",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "ATTACHING"
+    },
+    {
+     "id": "att-2",
+     "instance-id": "inst-1",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "ATTACHED"
+    },
+    {
+     "id": "att-3",
+     "instance-id": "inst-2",
+     "boot-volume-id": "vol-3",
+     "lifecycle-state": "ATTACHED"
+    }
+   ]
+  },
+  "expected": {
+   "id": "att-2",
+   "instance-id": "inst-1",
+   "boot-volume-id": "vol-2",
+   "lifecycle-state": "ATTACHED"
+  }
+ },
+ {
+  "name": "pick-attaching",
+  "op": "pick_attachment",
+  "input": {
+   "instance_id": "inst-1",
+   "attachments": [
+    {
+     "id": "att-1",
+     "instance-id": "inst-1",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "ATTACHING"
+    },
+    {
+     "id": "att-3",
+     "instance-id": "inst-2",
+     "boot-volume-id": "vol-3",
+     "lifecycle-state": "ATTACHED"
+    }
+   ]
+  },
+  "expected": {
+   "id": "att-1",
+   "instance-id": "inst-1",
+   "boot-volume-id": "vol-1",
+   "lifecycle-state": "ATTACHING"
+  }
+ },
+ {
+  "name": "pick-none",
+  "op": "pick_attachment",
+  "input": {
+   "instance_id": "inst-9",
+   "attachments": [
+    {
+     "id": "att-1",
+     "instance-id": "inst-1",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "ATTACHING"
+    },
+    {
+     "id": "att-2",
+     "instance-id": "inst-1",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "ATTACHED"
+    },
+    {
+     "id": "att-3",
+     "instance-id": "inst-2",
+     "boot-volume-id": "vol-3",
+     "lifecycle-state": "ATTACHED"
+    }
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "pick-empty",
+  "op": "pick_attachment",
+  "input": {
+   "instance_id": "inst-1",
+   "attachments": []
+  },
+  "expected": null
+ },
+ {
+  "name": "pick-null",
+  "op": "pick_attachment",
+  "input": {
+   "instance_id": "inst-1",
+   "attachments": null
+  },
+  "expected": null
+ },
+ {
+  "name": "pick-detached-only",
+  "op": "pick_attachment",
+  "input": {
+   "instance_id": "inst-1",
+   "attachments": [
+    {
+     "instance-id": "inst-1",
+     "lifecycle-state": "DETACHED"
+    }
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "space-exact",
+  "op": "check_space",
+  "input": {
+   "used": 150,
+   "needed": 50
+  },
+  "expected": [
+   true,
+   50
+  ]
+ },
+ {
+  "name": "space-short",
+  "op": "check_space",
+  "input": {
+   "used": 151,
+   "needed": 50
+  },
+  "expected": [
+   false,
+   49
+  ]
+ },
+ {
+  "name": "space-zero",
+  "op": "check_space",
+  "input": {
+   "used": 0,
+   "needed": 200
+  },
+  "expected": [
+   true,
+   200
+  ]
+ },
+ {
+  "name": "space-over",
+  "op": "check_space",
+  "input": {
+   "used": 210,
+   "needed": 1
+  },
+  "expected": [
+   false,
+   -10
+  ]
+ },
+ {
+  "name": "space-float",
+  "op": "check_space",
+  "input": {
+   "used": 150.5,
+   "needed": 49.5
+  },
+  "expected": [
+   true,
+   49.5
+  ]
+ },
+ {
+  "name": "space-null",
+  "op": "check_space",
+  "input": {
+   "used": null,
+   "needed": null
+  },
+  "expected": [
+   true,
+   200
+  ]
+ },
+ {
+  "name": "wait-done-str",
+  "op": "wait_state_decision",
+  "input": {
+   "state": "RUNNING",
+   "targets": "RUNNING",
+   "elapsed": 0,
+   "timeout": 600
+  },
+  "expected": [
+   "done",
+   "RUNNING"
+  ]
+ },
+ {
+  "name": "wait-done-list",
+  "op": "wait_state_decision",
+  "input": {
+   "state": "STOPPED",
+   "targets": [
+    "RUNNING",
+    "STOPPED"
+   ],
+   "elapsed": 10,
+   "timeout": 600
+  },
+  "expected": [
+   "done",
+   "STOPPED"
+  ]
+ },
+ {
+  "name": "wait-wait",
+  "op": "wait_state_decision",
+  "input": {
+   "state": "STOPPING",
+   "targets": [
+    "STOPPED"
+   ],
+   "elapsed": 10,
+   "timeout": 600
+  },
+  "expected": [
+   "wait",
+   "STOPPING"
+  ]
+ },
+ {
+  "name": "wait-timeout",
+  "op": "wait_state_decision",
+  "input": {
+   "state": "STOPPING",
+   "targets": [
+    "STOPPED",
+    "RUNNING"
+   ],
+   "elapsed": 600,
+   "timeout": 600
+  },
+  "expected": [
+   false,
+   "等待实例进入 ['RUNNING', 'STOPPED'] 超时（600 秒），当前状态：STOPPING"
+  ]
+ },
+ {
+  "name": "wait-timeout-str",
+  "op": "wait_state_decision",
+  "input": {
+   "state": null,
+   "targets": "RUNNING",
+   "elapsed": 601,
+   "timeout": 600
+  },
+  "expected": [
+   false,
+   "等待实例进入 ['RUNNING'] 超时（600 秒），当前状态：None"
+  ]
+ },
+ {
+  "name": "wait-done-at-timeout",
+  "op": "wait_state_decision",
+  "input": {
+   "state": "RUNNING",
+   "targets": [
+    "RUNNING"
+   ],
+   "elapsed": 999,
+   "timeout": 600
+  },
+  "expected": [
+   "done",
+   "RUNNING"
+  ]
+ },
+ {
+  "name": "watt-done",
+  "op": "wait_attachment_decision",
+  "input": {
+   "attachment": {
+    "boot-volume-id": "vol-1234",
+    "lifecycle-state": "ATTACHED"
+   },
+   "boot_id": "vol-1234",
+   "elapsed": 0,
+   "timeout": 300
+  },
+  "expected": [
+   "done",
+   {
+    "boot-volume-id": "vol-1234",
+    "lifecycle-state": "ATTACHED"
+   }
+  ]
+ },
+ {
+  "name": "watt-wait",
+  "op": "wait_attachment_decision",
+  "input": {
+   "attachment": null,
+   "boot_id": "vol-1234",
+   "elapsed": 10,
+   "timeout": 300
+  },
+  "expected": [
+   "wait",
+   null
+  ]
+ },
+ {
+  "name": "watt-timeout",
+  "op": "wait_attachment_decision",
+  "input": {
+   "attachment": null,
+   "boot_id": "vol-1234",
+   "elapsed": 300,
+   "timeout": 300
+  },
+  "expected": [
+   false,
+   "等待实例挂上启动盘 …1234超时（300 秒）"
+  ]
+ },
+ {
+  "name": "watt-wrong-vol",
+  "op": "wait_attachment_decision",
+  "input": {
+   "attachment": {
+    "boot-volume-id": "vol-1234",
+    "lifecycle-state": "ATTACHED"
+   },
+   "boot_id": "vol-9999",
+   "elapsed": 10,
+   "timeout": 300
+  },
+  "expected": [
+   "wait",
+   {
+    "boot-volume-id": "vol-1234",
+    "lifecycle-state": "ATTACHED"
+   }
+  ]
+ },
+ {
+  "name": "watt-attaching",
+  "op": "wait_attachment_decision",
+  "input": {
+   "attachment": {
+    "boot-volume-id": "vol-1234",
+    "lifecycle-state": "ATTACHING"
+   },
+   "boot_id": "vol-1234",
+   "elapsed": 10,
+   "timeout": 300
+  },
+  "expected": [
+   "wait",
+   {
+    "boot-volume-id": "vol-1234",
+    "lifecycle-state": "ATTACHING"
+   }
+  ]
+ },
+ {
+  "name": "watt-short-id",
+  "op": "wait_attachment_decision",
+  "input": {
+   "attachment": null,
+   "boot_id": "v1",
+   "elapsed": 301,
+   "timeout": 300
+  },
+  "expected": [
+   false,
+   "等待实例挂上启动盘 …v1超时（300 秒）"
+  ]
+ },
+ {
+  "name": "rf-new-attached",
+  "op": "replace_failed_message",
+  "input": {
+   "exc": "boom",
+   "attached_id": "vol-new",
+   "old_id": "vol-old",
+   "new_id": "vol-new",
+   "state": "RUNNING",
+   "was_running": true,
+   "cleanup_ok": true
+  },
+  "expected": [
+   false,
+   "替换启动盘失败：boom。新盘已经挂上，实例状态未知，请在控制台检查后再操作。",
+   false
+  ]
+ },
+ {
+  "name": "rf-new-cleanup-fail",
+  "op": "replace_failed_message",
+  "input": {
+   "exc": "boom",
+   "attached_id": "vol-new",
+   "old_id": "vol-old",
+   "new_id": "vol-new",
+   "state": "RUNNING",
+   "was_running": true,
+   "cleanup_ok": false
+  },
+  "expected": [
+   false,
+   "替换启动盘失败：boom。新盘已经挂上，实例状态未知，请在控制台检查后再操作。",
+   false
+  ]
+ },
+ {
+  "name": "rf-rolled-running",
+  "op": "replace_failed_message",
+  "input": {
+   "exc": "boom",
+   "attached_id": "vol-old",
+   "old_id": "vol-old",
+   "new_id": "vol-new",
+   "state": "RUNNING",
+   "was_running": true,
+   "cleanup_ok": true
+  },
+  "expected": [
+   false,
+   "替换启动盘失败：boom。OCI 已自动回滚：实例恢复RUNNING，旧盘仍在使用。",
+   true
+  ]
+ },
+ {
+  "name": "rf-rolled-stopped",
+  "op": "replace_failed_message",
+  "input": {
+   "exc": "boom",
+   "attached_id": "vol-old",
+   "old_id": "vol-old",
+   "new_id": "vol-new",
+   "state": "STOPPED",
+   "was_running": false,
+   "cleanup_ok": true
+  },
+  "expected": [
+   false,
+   "替换启动盘失败：boom。OCI 已自动回滚：实例恢复STOPPED，旧盘仍在使用。",
+   true
+  ]
+ },
+ {
+  "name": "rf-rolled-note",
+  "op": "replace_failed_message",
+  "input": {
+   "exc": "boom",
+   "attached_id": "vol-old",
+   "old_id": "vol-old",
+   "new_id": "vol-new",
+   "state": "RUNNING",
+   "was_running": true,
+   "cleanup_ok": false
+  },
+  "expected": [
+   false,
+   "替换启动盘失败：boom。OCI 已自动回滚：实例恢复RUNNING，旧盘仍在使用。新建的启动盘（未挂载）删除失败，请手动删除以释放额度。",
+   true
+  ]
+ },
+ {
+  "name": "rf-unknown-state",
+  "op": "replace_failed_message",
+  "input": {
+   "exc": "boom",
+   "attached_id": null,
+   "old_id": "vol-old",
+   "new_id": "vol-new",
+   "state": null,
+   "was_running": true,
+   "cleanup_ok": true
+  },
+  "expected": [
+   false,
+   "替换启动盘失败：boom。回滚状态不明（实例当前状态：未知），请在控制台手动处理。",
+   false
+  ]
+ },
+ {
+  "name": "rf-unknown-note",
+  "op": "replace_failed_message",
+  "input": {
+   "exc": "boom",
+   "attached_id": null,
+   "old_id": "vol-old",
+   "new_id": "vol-new",
+   "state": "STOPPING",
+   "was_running": true,
+   "cleanup_ok": false
+  },
+  "expected": [
+   false,
+   "替换启动盘失败：boom。回滚状态不明（实例当前状态：STOPPING），请在控制台手动处理。新建的启动盘（未挂载）删除失败，请手动删除以释放额度。",
+   false
+  ]
+ },
+ {
+  "name": "rf-old-wrong-state",
+  "op": "replace_failed_message",
+  "input": {
+   "exc": "boom",
+   "attached_id": "vol-old",
+   "old_id": "vol-old",
+   "new_id": "vol-new",
+   "state": "STOPPED",
+   "was_running": true,
+   "cleanup_ok": true
+  },
+  "expected": [
+   false,
+   "替换启动盘失败：boom。回滚状态不明（实例当前状态：STOPPED），请在控制台手动处理。",
+   false
+  ]
+ },
+ {
+  "name": "rf-none-ids",
+  "op": "replace_failed_message",
+  "input": {
+   "exc": "boom",
+   "attached_id": null,
+   "old_id": null,
+   "new_id": null,
+   "state": "RUNNING",
+   "was_running": true,
+   "cleanup_ok": true
+  },
+  "expected": [
+   false,
+   "替换启动盘失败：boom。新盘已经挂上，实例状态未知，请在控制台检查后再操作。",
+   false
+  ]
+ },
+ {
+  "name": "pc-ok",
+  "op": "precheck_restore",
+  "input": {
+   "backup": {
+    "display-name": "bk-1",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 50,
+    "availability-domain": "AD-1"
+   },
+   "backup_id": "bk-id-1",
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-2"
+   },
+   "instance_id": "inst-9999",
+   "attachment": {
+    "boot-volume-id": "vol-old",
+    "lifecycle-state": "ATTACHED"
+   },
+   "used_gb": 100
+  },
+  "expected": [
+   true,
+   {
+    "was_running": true,
+    "ad": "AD-2",
+    "name": "inst-a",
+    "old_volume_id": "vol-old",
+    "size_gb": 50,
+    "volume_name": "inst-a-restored-boot-volume"
+   }
+  ]
+ },
+ {
+  "name": "pc-ok-stopped",
+  "op": "precheck_restore",
+  "input": {
+   "backup": {
+    "display-name": "bk-1",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 50,
+    "availability-domain": "AD-1"
+   },
+   "backup_id": "bk-id-1",
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "STOPPED",
+    "availability-domain": "AD-2"
+   },
+   "instance_id": "inst-9999",
+   "attachment": {
+    "boot-volume-id": "vol-old",
+    "lifecycle-state": "ATTACHED"
+   },
+   "used_gb": 100
+  },
+  "expected": [
+   true,
+   {
+    "was_running": false,
+    "ad": "AD-2",
+    "name": "inst-a",
+    "old_volume_id": "vol-old",
+    "size_gb": 50,
+    "volume_name": "inst-a-restored-boot-volume"
+   }
+  ]
+ },
+ {
+  "name": "pc-backup-state",
+  "op": "precheck_restore",
+  "input": {
+   "backup": {
+    "display-name": "bk-1",
+    "lifecycle-state": "CREATING",
+    "size-in-gbs": 50,
+    "availability-domain": "AD-1"
+   },
+   "backup_id": "bk-id-1",
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-2"
+   },
+   "instance_id": "inst-9999",
+   "attachment": {
+    "boot-volume-id": "vol-old",
+    "lifecycle-state": "ATTACHED"
+   },
+   "used_gb": 100
+  },
+  "expected": [
+   false,
+   "备份「bk-1」当前状态是 CREATING，只有 AVAILABLE 状态的备份才能恢复。"
+  ]
+ },
+ {
+  "name": "pc-backup-noname",
+  "op": "precheck_restore",
+  "input": {
+   "backup": {
+    "lifecycle-state": "FAULTY",
+    "size-in-gbs": 50
+   },
+   "backup_id": "bk-id-1",
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-2"
+   },
+   "instance_id": "inst-9999",
+   "attachment": {
+    "boot-volume-id": "vol-old",
+    "lifecycle-state": "ATTACHED"
+   },
+   "used_gb": 100
+  },
+  "expected": [
+   false,
+   "备份「bk-id-1」当前状态是 FAULTY，只有 AVAILABLE 状态的备份才能恢复。"
+  ]
+ },
+ {
+  "name": "pc-backup-null",
+  "op": "precheck_restore",
+  "input": {
+   "backup": null,
+   "backup_id": "bk-id-1",
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-2"
+   },
+   "instance_id": "inst-9999",
+   "attachment": {
+    "boot-volume-id": "vol-old",
+    "lifecycle-state": "ATTACHED"
+   },
+   "used_gb": 100
+  },
+  "expected": [
+   false,
+   "备份「bk-id-1」当前状态是 未知，只有 AVAILABLE 状态的备份才能恢复。"
+  ]
+ },
+ {
+  "name": "pc-detail-state",
+  "op": "precheck_restore",
+  "input": {
+   "backup": {
+    "display-name": "bk-1",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 50,
+    "availability-domain": "AD-1"
+   },
+   "backup_id": "bk-id-1",
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "TERMINATED",
+    "availability-domain": "AD-2"
+   },
+   "instance_id": "inst-9999",
+   "attachment": {
+    "boot-volume-id": "vol-old",
+    "lifecycle-state": "ATTACHED"
+   },
+   "used_gb": 100
+  },
+  "expected": [
+   false,
+   "实例当前状态是 TERMINATED，只有运行中或已停止的实例才能恢复引导卷。"
+  ]
+ },
+ {
+  "name": "pc-detail-null",
+  "op": "precheck_restore",
+  "input": {
+   "backup": {
+    "display-name": "bk-1",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 50,
+    "availability-domain": "AD-1"
+   },
+   "backup_id": "bk-id-1",
+   "detail": null,
+   "instance_id": "inst-9999",
+   "attachment": {
+    "boot-volume-id": "vol-old",
+    "lifecycle-state": "ATTACHED"
+   },
+   "used_gb": 100
+  },
+  "expected": [
+   false,
+   "实例当前状态是 未知，只有运行中或已停止的实例才能恢复引导卷。"
+  ]
+ },
+ {
+  "name": "pc-no-attachment",
+  "op": "precheck_restore",
+  "input": {
+   "backup": {
+    "display-name": "bk-1",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 50,
+    "availability-domain": "AD-1"
+   },
+   "backup_id": "bk-id-1",
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-2"
+   },
+   "instance_id": "inst-9999",
+   "attachment": null,
+   "used_gb": 100
+  },
+  "expected": [
+   false,
+   "找不到该实例当前挂载的启动盘，无法换盘。"
+  ]
+ },
+ {
+  "name": "pc-space-short",
+  "op": "precheck_restore",
+  "input": {
+   "backup": {
+    "display-name": "bk-1",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 50,
+    "availability-domain": "AD-1"
+   },
+   "backup_id": "bk-id-1",
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-2"
+   },
+   "instance_id": "inst-9999",
+   "attachment": {
+    "boot-volume-id": "vol-old",
+    "lifecycle-state": "ATTACHED"
+   },
+   "used_gb": 160
+  },
+  "expected": [
+   false,
+   "启动盘额度不足：还剩 40GB，新盘需要 50GB。请先删除不用的启动盘再恢复。"
+  ]
+ },
+ {
+  "name": "pc-space-exact",
+  "op": "precheck_restore",
+  "input": {
+   "backup": {
+    "display-name": "bk-1",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 50,
+    "availability-domain": "AD-1"
+   },
+   "backup_id": "bk-id-1",
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-2"
+   },
+   "instance_id": "inst-9999",
+   "attachment": {
+    "boot-volume-id": "vol-old",
+    "lifecycle-state": "ATTACHED"
+   },
+   "used_gb": 150
+  },
+  "expected": [
+   true,
+   {
+    "was_running": true,
+    "ad": "AD-2",
+    "name": "inst-a",
+    "old_volume_id": "vol-old",
+    "size_gb": 50,
+    "volume_name": "inst-a-restored-boot-volume"
+   }
+  ]
+ },
+ {
+  "name": "pc-name-fallback",
+  "op": "precheck_restore",
+  "input": {
+   "backup": {
+    "display-name": "bk-1",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 50,
+    "availability-domain": "AD-1"
+   },
+   "backup_id": "bk-id-1",
+   "detail": {
+    "lifecycle-state": "RUNNING"
+   },
+   "instance_id": "inst-9999",
+   "attachment": {
+    "boot-volume-id": "vol-old",
+    "lifecycle-state": "ATTACHED"
+   },
+   "used_gb": 100
+  },
+  "expected": [
+   true,
+   {
+    "was_running": true,
+    "ad": "AD-1",
+    "name": "9999",
+    "old_volume_id": "vol-old",
+    "size_gb": 50,
+    "volume_name": "9999-restored-boot-volume"
+   }
+  ]
+ },
+ {
+  "name": "pc-ad-fallback",
+  "op": "precheck_restore",
+  "input": {
+   "backup": {
+    "display-name": "bk-1",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 50,
+    "availability-domain": "AD-1"
+   },
+   "backup_id": "bk-id-1",
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "RUNNING"
+   },
+   "instance_id": "inst-9999",
+   "attachment": {
+    "boot-volume-id": "vol-old",
+    "lifecycle-state": "ATTACHED"
+   },
+   "used_gb": 100
+  },
+  "expected": [
+   true,
+   {
+    "was_running": true,
+    "ad": "AD-1",
+    "name": "inst-a",
+    "old_volume_id": "vol-old",
+    "size_gb": 50,
+    "volume_name": "inst-a-restored-boot-volume"
+   }
+  ]
+ },
+ {
+  "name": "pc-size-missing",
+  "op": "precheck_restore",
+  "input": {
+   "backup": {
+    "display-name": "bk",
+    "lifecycle-state": "AVAILABLE"
+   },
+   "backup_id": "bk-id-1",
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-2"
+   },
+   "instance_id": "inst-9999",
+   "attachment": {
+    "boot-volume-id": "vol-old",
+    "lifecycle-state": "ATTACHED"
+   },
+   "used_gb": 200
+  },
+  "expected": [
+   true,
+   {
+    "was_running": true,
+    "ad": "AD-2",
+    "name": "inst-a",
+    "old_volume_id": "vol-old",
+    "size_gb": 0,
+    "volume_name": "inst-a-restored-boot-volume"
+   }
+  ]
+ },
+ {
+  "name": "pc-float-space",
+  "op": "precheck_restore",
+  "input": {
+   "backup": {
+    "display-name": "bk-1",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 50,
+    "availability-domain": "AD-1"
+   },
+   "backup_id": "bk-id-1",
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-2"
+   },
+   "instance_id": "inst-9999",
+   "attachment": {
+    "boot-volume-id": "vol-old",
+    "lifecycle-state": "ATTACHED"
+   },
+   "used_gb": 150.5
+  },
+  "expected": [
+   false,
+   "启动盘额度不足：还剩 49.5GB，新盘需要 50GB。请先删除不用的启动盘再恢复。"
+  ]
+ },
+ {
+  "name": "st-running",
+  "op": "state_timeout_message",
+  "input": {
+   "was_running": true
+  },
+  "expected": [
+   false,
+   "新启动盘已挂上，但实例 600 秒未回到RUNNING 状态，请在控制台检查。"
+  ]
+ },
+ {
+  "name": "st-stopped",
+  "op": "state_timeout_message",
+  "input": {
+   "was_running": false
+  },
+  "expected": [
+   false,
+   "新启动盘已挂上，但实例 600 秒未回到STOPPED 状态，请在控制台检查。"
+  ]
+ },
+ {
+  "name": "st-null",
+  "op": "state_timeout_message",
+  "input": {
+   "was_running": null
+  },
+  "expected": [
+   false,
+   "新启动盘已挂上，但实例 600 秒未回到STOPPED 状态，请在控制台检查。"
+  ]
+ },
+ {
+  "name": "constants",
+  "op": "swap_constants",
+  "input": {},
+  "expected": {
+   "detach": 300,
+   "attach": 300,
+   "replace": 900,
+   "state": 600,
+   "poll": 10,
+   "suffix": "-restored-boot-volume"
+  }
+ }
+]
