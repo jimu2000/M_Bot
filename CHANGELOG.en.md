@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.54] - 2026-12-25
+
+- **batch87-batch88 pure-logic Rust modules (shadow pool)**: `rust/batch87-core/` (tgbot/handlers_extra middle part 1, 33 ops, differential 2244/2244), `rust/batch88-core/` (tgbot/handlers_extra middle part 2, 45 ops, differential 3375/3375); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, error envelopes 3/3 each, cargo test 4/4 each, fuzz passing, sole direct dependency serde_json. Not wired to execution; Python fallback on failure, Python sources kept in sync.
+
 ## [3.53] - 2026-12-25
 
 - **batch85-batch86 pure-logic Rust modules (shadow pool)**: `rust/batch85-core/` (tgbot/handlers_extra first part, 55 ops, differential 331/331), `rust/batch86-core/` (tgbot/handlers_extra boot part, 24 ops, differential 1128/1128); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, error envelopes 3/3 each, cargo test 4/4 each, fuzz passing, sole direct dependency serde_json. Not wired to execution; Python fallback on failure, Python sources kept in sync.
