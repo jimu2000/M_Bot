@@ -1,0 +1,1464 @@
+[
+ {
+  "name": "tftp-0",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "203.0.113.7"
+  },
+  "expected": "203.0.113.7"
+ },
+ {
+  "name": "tftp-1",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": " 203.0.113.7 "
+  },
+  "expected": "203.0.113.7"
+ },
+ {
+  "name": "tftp-2",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "0.0.0.0"
+  },
+  "expected": "0.0.0.0"
+ },
+ {
+  "name": "tftp-3",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "255.255.255.255"
+  },
+  "expected": "255.255.255.255"
+ },
+ {
+  "name": "tftp-4",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "203.0.113.256"
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-5",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "010.0.0.1"
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-6",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "203.0.113"
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-7",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "203.0.113.1.2"
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-8",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "2001:db8::1"
+  },
+  "expected": "2001:db8::1"
+ },
+ {
+  "name": "tftp-9",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "2001:0db8:0000:0000:0000:ff00:0042:8329"
+  },
+  "expected": "2001:0db8:0000:0000:0000:ff00:0042:8329"
+ },
+ {
+  "name": "tftp-10",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "::"
+  },
+  "expected": "::"
+ },
+ {
+  "name": "tftp-11",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "::1"
+  },
+  "expected": "::1"
+ },
+ {
+  "name": "tftp-12",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "1::"
+  },
+  "expected": "1::"
+ },
+ {
+  "name": "tftp-13",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "fe80::1%eth0"
+  },
+  "expected": "fe80::1%eth0"
+ },
+ {
+  "name": "tftp-14",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "fe80::1%"
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-15",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "::ffff:203.0.113.1"
+  },
+  "expected": "::ffff:203.0.113.1"
+ },
+ {
+  "name": "tftp-16",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "1:2:3:4:5:6:203.0.113.1"
+  },
+  "expected": "1:2:3:4:5:6:203.0.113.1"
+ },
+ {
+  "name": "tftp-17",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "1:2:3:4:5:6:7::"
+  },
+  "expected": "1:2:3:4:5:6:7::"
+ },
+ {
+  "name": "tftp-18",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "1:2:3:4:5:6:7:8"
+  },
+  "expected": "1:2:3:4:5:6:7:8"
+ },
+ {
+  "name": "tftp-19",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "1:2:3:4:5:6:7:8::"
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-20",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "1:2:3:4:5:6:7"
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-21",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "1::2::3"
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-22",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "12345::"
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-23",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "gggg::1"
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-24",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": ":1:2:3:4:5:6:7:8"
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-25",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "1:2:3:4:5:6:7:8:"
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-26",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "example.com"
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-27",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": ""
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-28",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": "   "
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-29",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": null
+  },
+  "expected": null
+ },
+ {
+  "name": "tftp-30",
+  "op": "parse_tftp_node",
+  "input": {
+   "raw": 0
+  },
+  "expected": null
+ },
+ {
+  "name": "quota-exact",
+  "op": "volume_quota",
+  "input": {
+   "used": 141,
+   "needed": 59
+  },
+  "expected": {
+   "ok": true,
+   "used_gb": 141,
+   "remaining_gb": 59,
+   "needed_gb": 59
+  }
+ },
+ {
+  "name": "quota-over",
+  "op": "volume_quota",
+  "input": {
+   "used": 141,
+   "needed": 60
+  },
+  "expected": {
+   "ok": false,
+   "used_gb": 141,
+   "remaining_gb": 59,
+   "needed_gb": 60
+  }
+ },
+ {
+  "name": "quota-zero",
+  "op": "volume_quota",
+  "input": {
+   "used": 0,
+   "needed": 200
+  },
+  "expected": {
+   "ok": true,
+   "used_gb": 0,
+   "remaining_gb": 200,
+   "needed_gb": 200
+  }
+ },
+ {
+  "name": "quota-full",
+  "op": "volume_quota",
+  "input": {
+   "used": 200,
+   "needed": 1
+  },
+  "expected": {
+   "ok": false,
+   "used_gb": 200,
+   "remaining_gb": 0,
+   "needed_gb": 1
+  }
+ },
+ {
+  "name": "quota-overused",
+  "op": "volume_quota",
+  "input": {
+   "used": 250,
+   "needed": 0
+  },
+  "expected": {
+   "ok": false,
+   "used_gb": 250,
+   "remaining_gb": -50,
+   "needed_gb": 0
+  }
+ },
+ {
+  "name": "quota-float",
+  "op": "volume_quota",
+  "input": {
+   "used": 47.5,
+   "needed": 100
+  },
+  "expected": {
+   "ok": true,
+   "used_gb": 47.5,
+   "remaining_gb": 152.5,
+   "needed_gb": 100
+  }
+ },
+ {
+  "name": "quota-null",
+  "op": "volume_quota",
+  "input": {
+   "used": null,
+   "needed": null
+  },
+  "expected": {
+   "ok": true,
+   "used_gb": 0,
+   "remaining_gb": 200,
+   "needed_gb": 0
+  }
+ },
+ {
+  "name": "by-source-hit",
+  "op": "backups_by_source",
+  "input": {
+   "backups": [
+    {
+     "id": "bk-1",
+     "display-name": "备份甲",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-2",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "CREATING",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-3",
+     "display-name": "备份丙",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 50
+    },
+    {
+     "id": "bk-4",
+     "display-name": "",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    }
+   ],
+   "volume_id": "vol-1"
+  },
+  "expected": [
+   {
+    "id": "bk-1",
+    "display-name": "备份甲",
+    "boot-volume-id": "vol-1",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 47
+   },
+   {
+    "id": "bk-2",
+    "boot-volume-id": "vol-1",
+    "lifecycle-state": "CREATING",
+    "size-in-gbs": 47
+   },
+   {
+    "id": "bk-4",
+    "display-name": "",
+    "boot-volume-id": "vol-1",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 47
+   }
+  ]
+ },
+ {
+  "name": "by-source-miss",
+  "op": "backups_by_source",
+  "input": {
+   "backups": [
+    {
+     "id": "bk-1",
+     "display-name": "备份甲",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-2",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "CREATING",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-3",
+     "display-name": "备份丙",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 50
+    },
+    {
+     "id": "bk-4",
+     "display-name": "",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    }
+   ],
+   "volume_id": "vol-9"
+  },
+  "expected": []
+ },
+ {
+  "name": "by-source-null",
+  "op": "backups_by_source",
+  "input": {
+   "backups": null,
+   "volume_id": "vol-1"
+  },
+  "expected": []
+ },
+ {
+  "name": "by-source-null-id",
+  "op": "backups_by_source",
+  "input": {
+   "backups": [
+    {
+     "id": "bk-x"
+    }
+   ],
+   "volume_id": null
+  },
+  "expected": [
+   {
+    "id": "bk-x"
+   }
+  ]
+ },
+ {
+  "name": "safety-source",
+  "op": "delete_safety",
+  "input": {
+   "backups": [
+    {
+     "id": "bk-1",
+     "display-name": "备份甲",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-2",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "CREATING",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-3",
+     "display-name": "备份丙",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 50
+    },
+    {
+     "id": "bk-4",
+     "display-name": "",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    }
+   ],
+   "volume_id": "vol-1"
+  },
+  "expected": {
+   "is_backup_source": true,
+   "backups": [
+    {
+     "id": "bk-1",
+     "display-name": "备份甲",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-2",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "CREATING",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-4",
+     "display-name": "",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    }
+   ],
+   "warning": "该启动盘是 3 个备份的源盘（备份甲、bk-2、bk-4）。删除后源盘数据永久丢失，这些备份本身仍可用于安全恢复或从备份新建实例，但无法再从源盘增量备份。"
+  }
+ },
+ {
+  "name": "safety-one",
+  "op": "delete_safety",
+  "input": {
+   "backups": [
+    {
+     "id": "bk-1",
+     "display-name": "备份甲",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-2",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "CREATING",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-3",
+     "display-name": "备份丙",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 50
+    },
+    {
+     "id": "bk-4",
+     "display-name": "",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    }
+   ],
+   "volume_id": "vol-2"
+  },
+  "expected": {
+   "is_backup_source": true,
+   "backups": [
+    {
+     "id": "bk-3",
+     "display-name": "备份丙",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 50
+    }
+   ],
+   "warning": "该启动盘是 1 个备份的源盘（备份丙）。删除后源盘数据永久丢失，这些备份本身仍可用于安全恢复或从备份新建实例，但无法再从源盘增量备份。"
+  }
+ },
+ {
+  "name": "safety-none",
+  "op": "delete_safety",
+  "input": {
+   "backups": [
+    {
+     "id": "bk-1",
+     "display-name": "备份甲",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-2",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "CREATING",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-3",
+     "display-name": "备份丙",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 50
+    },
+    {
+     "id": "bk-4",
+     "display-name": "",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    }
+   ],
+   "volume_id": "vol-9"
+  },
+  "expected": {
+   "is_backup_source": false,
+   "backups": [],
+   "warning": ""
+  }
+ },
+ {
+  "name": "safety-empty",
+  "op": "delete_safety",
+  "input": {
+   "backups": [],
+   "volume_id": "vol-1"
+  },
+  "expected": {
+   "is_backup_source": false,
+   "backups": [],
+   "warning": ""
+  }
+ },
+ {
+  "name": "safety-noname",
+  "op": "delete_safety",
+  "input": {
+   "backups": [
+    {
+     "boot-volume-id": "vol-1"
+    }
+   ],
+   "volume_id": "vol-1"
+  },
+  "expected": {
+   "is_backup_source": true,
+   "backups": [
+    {
+     "boot-volume-id": "vol-1"
+    }
+   ],
+   "warning": "该启动盘是 1 个备份的源盘（）。删除后源盘数据永久丢失，这些备份本身仍可用于安全恢复或从备份新建实例，但无法再从源盘增量备份。"
+  }
+ },
+ {
+  "name": "guard-noconfirm",
+  "op": "delete_guard",
+  "input": {
+   "confirm": false,
+   "allow_source": true,
+   "is_source": false,
+   "warning": ""
+  },
+  "expected": [
+   false,
+   "删除启动盘需要确认：请传 confirm=true"
+  ]
+ },
+ {
+  "name": "guard-noconfirm-source",
+  "op": "delete_guard",
+  "input": {
+   "confirm": null,
+   "allow_source": false,
+   "is_source": true,
+   "warning": "W"
+  },
+  "expected": [
+   false,
+   "删除启动盘需要确认：请传 confirm=true"
+  ]
+ },
+ {
+  "name": "guard-blocked",
+  "op": "delete_guard",
+  "input": {
+   "confirm": true,
+   "allow_source": false,
+   "is_source": true,
+   "warning": "该启动盘是 1 个备份的源盘（备份甲）。"
+  },
+  "expected": [
+   false,
+   "已拦截：该启动盘是 1 个备份的源盘（备份甲）。确认要删请显式传 allow_backup_source=true。"
+  ]
+ },
+ {
+  "name": "guard-allowed-source",
+  "op": "delete_guard",
+  "input": {
+   "confirm": true,
+   "allow_source": true,
+   "is_source": true,
+   "warning": "W"
+  },
+  "expected": [
+   true,
+   {
+    "deleted": true,
+    "was_backup_source": true
+   }
+  ]
+ },
+ {
+  "name": "guard-plain",
+  "op": "delete_guard",
+  "input": {
+   "confirm": true,
+   "allow_source": false,
+   "is_source": false,
+   "warning": ""
+  },
+  "expected": [
+   true,
+   {
+    "deleted": true,
+    "was_backup_source": false
+   }
+  ]
+ },
+ {
+  "name": "guard-truthy",
+  "op": "delete_guard",
+  "input": {
+   "confirm": 1,
+   "allow_source": "yes",
+   "is_source": 1,
+   "warning": null
+  },
+  "expected": [
+   true,
+   {
+    "deleted": true,
+    "was_backup_source": true
+   }
+  ]
+ },
+ {
+  "name": "orphan-yes",
+  "op": "is_orphan_volume",
+  "input": {
+   "detail": {
+    "id": "vol-1",
+    "source-details": {
+     "type": "bootVolumeBackup"
+    }
+   },
+   "attached_ids": [
+    "vol-2"
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "orphan-attached",
+  "op": "is_orphan_volume",
+  "input": {
+   "detail": {
+    "id": "vol-1",
+    "source-details": {
+     "type": "bootVolumeBackup"
+    }
+   },
+   "attached_ids": [
+    "vol-1",
+    "vol-2"
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "orphan-image",
+  "op": "is_orphan_volume",
+  "input": {
+   "detail": {
+    "id": "vol-1",
+    "source-details": {
+     "type": "image"
+    }
+   },
+   "attached_ids": []
+  },
+  "expected": false
+ },
+ {
+  "name": "orphan-noid",
+  "op": "is_orphan_volume",
+  "input": {
+   "detail": {
+    "source-details": {
+     "type": "bootVolumeBackup"
+    }
+   },
+   "attached_ids": []
+  },
+  "expected": false
+ },
+ {
+  "name": "orphan-nosource",
+  "op": "is_orphan_volume",
+  "input": {
+   "detail": {
+    "id": "vol-1"
+   },
+   "attached_ids": []
+  },
+  "expected": false
+ },
+ {
+  "name": "orphan-null-attached",
+  "op": "is_orphan_volume",
+  "input": {
+   "detail": {
+    "id": "vol-1",
+    "source-details": {
+     "type": "bootVolumeBackup"
+    }
+   },
+   "attached_ids": null
+  },
+  "expected": true
+ },
+ {
+  "name": "orphan-case",
+  "op": "is_orphan_volume",
+  "input": {
+   "detail": {
+    "id": "vol-1",
+    "source-details": {
+     "type": "BootVolumeBackup"
+    }
+   },
+   "attached_ids": []
+  },
+  "expected": false
+ },
+ {
+  "name": "total-basic",
+  "op": "orphan_total_gb",
+  "input": {
+   "orphans": [
+    {
+     "size-in-gbs": 47
+    },
+    {
+     "size-in-gbs": 50
+    },
+    {}
+   ]
+  },
+  "expected": 97
+ },
+ {
+  "name": "total-empty",
+  "op": "orphan_total_gb",
+  "input": {
+   "orphans": []
+  },
+  "expected": 0
+ },
+ {
+  "name": "total-null",
+  "op": "orphan_total_gb",
+  "input": {
+   "orphans": null
+  },
+  "expected": 0
+ },
+ {
+  "name": "total-float",
+  "op": "orphan_total_gb",
+  "input": {
+   "orphans": [
+    {
+     "size-in-gbs": 47.5
+    },
+    {
+     "size-in-gbs": 2
+    }
+   ]
+  },
+  "expected": 49.5
+ },
+ {
+  "name": "total-null-size",
+  "op": "orphan_total_gb",
+  "input": {
+   "orphans": [
+    {
+     "size-in-gbs": null
+    },
+    {
+     "size-in-gbs": 47
+    }
+   ]
+  },
+  "expected": 47
+ },
+ {
+  "name": "arch-0",
+  "op": "infer_arch",
+  "input": {
+   "arch": "amd",
+   "shape": null
+  },
+  "expected": "amd"
+ },
+ {
+  "name": "arch-1",
+  "op": "infer_arch",
+  "input": {
+   "arch": "x86_64",
+   "shape": null
+  },
+  "expected": "amd"
+ },
+ {
+  "name": "arch-2",
+  "op": "infer_arch",
+  "input": {
+   "arch": "x86-64",
+   "shape": null
+  },
+  "expected": "amd"
+ },
+ {
+  "name": "arch-3",
+  "op": "infer_arch",
+  "input": {
+   "arch": " AMD64 ",
+   "shape": null
+  },
+  "expected": "amd"
+ },
+ {
+  "name": "arch-4",
+  "op": "infer_arch",
+  "input": {
+   "arch": "arm",
+   "shape": null
+  },
+  "expected": "arm"
+ },
+ {
+  "name": "arch-5",
+  "op": "infer_arch",
+  "input": {
+   "arch": "arm64",
+   "shape": null
+  },
+  "expected": "arm"
+ },
+ {
+  "name": "arch-6",
+  "op": "infer_arch",
+  "input": {
+   "arch": "aarch64",
+   "shape": null
+  },
+  "expected": "arm"
+ },
+ {
+  "name": "arch-7",
+  "op": "infer_arch",
+  "input": {
+   "arch": "",
+   "shape": "VM.Standard.A1.Flex"
+  },
+  "expected": "arm"
+ },
+ {
+  "name": "arch-8",
+  "op": "infer_arch",
+  "input": {
+   "arch": null,
+   "shape": "VM.Standard.E2.1.Micro"
+  },
+  "expected": "amd"
+ },
+ {
+  "name": "arch-9",
+  "op": "infer_arch",
+  "input": {
+   "arch": null,
+   "shape": "VM.Standard.E4.Flex"
+  },
+  "expected": "amd"
+ },
+ {
+  "name": "arch-10",
+  "op": "infer_arch",
+  "input": {
+   "arch": "sparc",
+   "shape": "VM.Custom"
+  },
+  "expected": null
+ },
+ {
+  "name": "arch-11",
+  "op": "infer_arch",
+  "input": {
+   "arch": "arm64",
+   "shape": "VM.Standard.E2.1.Micro"
+  },
+  "expected": "arm"
+ },
+ {
+  "name": "arch-12",
+  "op": "infer_arch",
+  "input": {
+   "arch": "amd64",
+   "shape": "VM.Standard.A1.Flex"
+  },
+  "expected": "amd"
+ },
+ {
+  "name": "arch-13",
+  "op": "infer_arch",
+  "input": {
+   "arch": null,
+   "shape": null
+  },
+  "expected": null
+ },
+ {
+  "name": "arch-14",
+  "op": "infer_arch",
+  "input": {
+   "arch": "",
+   "shape": "  "
+  },
+  "expected": null
+ },
+ {
+  "name": "arch-15",
+  "op": "infer_arch",
+  "input": {
+   "arch": null,
+   "shape": " vm.standard.a1.flex "
+  },
+  "expected": null
+ },
+ {
+  "name": "efi-amd",
+  "op": "efi_commands",
+  "input": {
+   "arch": "amd64",
+   "shape": null,
+   "tftp_server": "203.0.113.7"
+  },
+  "expected": [
+   "FS0:",
+   "ls",
+   "ifconfig -s eth0 dhcp",
+   "ping 8.8.8.8",
+   "tftp 203.0.113.7 netboot.xyz.efi",
+   "netboot.xyz.efi"
+  ]
+ },
+ {
+  "name": "efi-arm",
+  "op": "efi_commands",
+  "input": {
+   "arch": null,
+   "shape": "VM.Standard.A1.Flex",
+   "tftp_server": "2001:db8::7"
+  },
+  "expected": [
+   "FS0:",
+   "ls",
+   "ifconfig -s eth0 dhcp",
+   "ping 8.8.8.8",
+   "tftp 2001:db8::7 netboot.xyz-arm64.efi",
+   "netboot.xyz-arm64.efi"
+  ]
+ },
+ {
+  "name": "efi-unknown",
+  "op": "efi_commands",
+  "input": {
+   "arch": null,
+   "shape": null,
+   "tftp_server": null
+  },
+  "expected": [
+   "FS0:",
+   "ls",
+   "ifconfig -s eth0 dhcp",
+   "ping 8.8.8.8",
+   "tftp <TFTP节点IP> netboot.xyz.efi",
+   "netboot.xyz.efi",
+   "tftp <TFTP节点IP> netboot.xyz-arm64.efi",
+   "netboot.xyz-arm64.efi"
+  ]
+ },
+ {
+  "name": "efi-unknown-server",
+  "op": "efi_commands",
+  "input": {
+   "arch": "sparc",
+   "shape": "VM.Custom",
+   "tftp_server": "203.0.113.9"
+  },
+  "expected": [
+   "FS0:",
+   "ls",
+   "ifconfig -s eth0 dhcp",
+   "ping 8.8.8.8",
+   "tftp 203.0.113.9 netboot.xyz.efi",
+   "netboot.xyz.efi",
+   "tftp 203.0.113.9 netboot.xyz-arm64.efi",
+   "netboot.xyz-arm64.efi"
+  ]
+ },
+ {
+  "name": "efi-empty-server",
+  "op": "efi_commands",
+  "input": {
+   "arch": "arm",
+   "shape": null,
+   "tftp_server": ""
+  },
+  "expected": [
+   "FS0:",
+   "ls",
+   "ifconfig -s eth0 dhcp",
+   "ping 8.8.8.8",
+   "tftp <TFTP节点IP> netboot.xyz-arm64.efi",
+   "netboot.xyz-arm64.efi"
+  ]
+ },
+ {
+  "name": "plan-has-boot",
+  "op": "diskless_plan",
+  "input": {
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "STOPPED"
+   },
+   "instance_id": "inst-1",
+   "has_boot": true,
+   "backups": [
+    {
+     "id": "bk-1",
+     "display-name": "备份甲",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-2",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "CREATING",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-3",
+     "display-name": "备份丙",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 50
+    },
+    {
+     "id": "bk-4",
+     "display-name": "",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    }
+   ]
+  },
+  "expected": {
+   "instance_id": "inst-1",
+   "instance_name": "inst-a",
+   "instance_state": "STOPPED",
+   "has_boot_volume": true,
+   "backups": [
+    {
+     "id": "bk-1",
+     "display-name": "备份甲",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-3",
+     "display-name": "备份丙",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 50
+    },
+    {
+     "id": "bk-4",
+     "display-name": "",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    }
+   ],
+   "can_rebuild": false,
+   "message": "实例「inst-a」当前挂着启动盘，不需要无盘救机。系统砖了请走 Netboot 向导；要恢复系统请走安全恢复。",
+   "cost_note": "代价：新实例有新的 OCID 与新的公网 IP（旧 IP 不继承），旧实例无法复活，终止旧实例前请确认数据已迁移。"
+  }
+ },
+ {
+  "name": "plan-rebuild",
+  "op": "diskless_plan",
+  "input": {
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "STOPPED"
+   },
+   "instance_id": "inst-1",
+   "has_boot": false,
+   "backups": [
+    {
+     "id": "bk-1",
+     "display-name": "备份甲",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-2",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "CREATING",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-3",
+     "display-name": "备份丙",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 50
+    },
+    {
+     "id": "bk-4",
+     "display-name": "",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    }
+   ]
+  },
+  "expected": {
+   "instance_id": "inst-1",
+   "instance_name": "inst-a",
+   "instance_state": "STOPPED",
+   "has_boot_volume": false,
+   "backups": [
+    {
+     "id": "bk-1",
+     "display-name": "备份甲",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-3",
+     "display-name": "备份丙",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 50
+    },
+    {
+     "id": "bk-4",
+     "display-name": "",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    }
+   ],
+   "can_rebuild": true,
+   "message": "实例「inst-a」没有挂载启动盘，原实例无法原地救回。可从以下 3 个可用备份新建一台实例（恢复成盘 → launch 新实例，复用原 SSH 密钥）。",
+   "cost_note": "代价：新实例有新的 OCID 与新的公网 IP（旧 IP 不继承），旧实例无法复活，终止旧实例前请确认数据已迁移。"
+  }
+ },
+ {
+  "name": "plan-no-backup",
+  "op": "diskless_plan",
+  "input": {
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "STOPPED"
+   },
+   "instance_id": "inst-1",
+   "has_boot": false,
+   "backups": [
+    {
+     "id": "bk-2",
+     "lifecycle-state": "CREATING"
+    }
+   ]
+  },
+  "expected": {
+   "instance_id": "inst-1",
+   "instance_name": "inst-a",
+   "instance_state": "STOPPED",
+   "has_boot_volume": false,
+   "backups": [],
+   "can_rebuild": false,
+   "message": "实例「inst-a」没有挂载启动盘，且当前没有任何可用备份，无法凭空恢复。只能新建实例重装系统（数据无法找回）。以后请先给启动盘建备份。",
+   "cost_note": "代价：新实例有新的 OCID 与新的公网 IP（旧 IP 不继承），旧实例无法复活，终止旧实例前请确认数据已迁移。"
+  }
+ },
+ {
+  "name": "plan-empty-backups",
+  "op": "diskless_plan",
+  "input": {
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "STOPPED"
+   },
+   "instance_id": "inst-1",
+   "has_boot": false,
+   "backups": []
+  },
+  "expected": {
+   "instance_id": "inst-1",
+   "instance_name": "inst-a",
+   "instance_state": "STOPPED",
+   "has_boot_volume": false,
+   "backups": [],
+   "can_rebuild": false,
+   "message": "实例「inst-a」没有挂载启动盘，且当前没有任何可用备份，无法凭空恢复。只能新建实例重装系统（数据无法找回）。以后请先给启动盘建备份。",
+   "cost_note": "代价：新实例有新的 OCID 与新的公网 IP（旧 IP 不继承），旧实例无法复活，终止旧实例前请确认数据已迁移。"
+  }
+ },
+ {
+  "name": "plan-noname",
+  "op": "diskless_plan",
+  "input": {
+   "detail": {
+    "lifecycle-state": "RUNNING"
+   },
+   "instance_id": "inst-1",
+   "has_boot": false,
+   "backups": [
+    {
+     "id": "bk-1",
+     "display-name": "备份甲",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-2",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "CREATING",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-3",
+     "display-name": "备份丙",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 50
+    },
+    {
+     "id": "bk-4",
+     "display-name": "",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    }
+   ]
+  },
+  "expected": {
+   "instance_id": "inst-1",
+   "instance_name": "inst-1",
+   "instance_state": "RUNNING",
+   "has_boot_volume": false,
+   "backups": [
+    {
+     "id": "bk-1",
+     "display-name": "备份甲",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "bk-3",
+     "display-name": "备份丙",
+     "boot-volume-id": "vol-2",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 50
+    },
+    {
+     "id": "bk-4",
+     "display-name": "",
+     "boot-volume-id": "vol-1",
+     "lifecycle-state": "AVAILABLE",
+     "size-in-gbs": 47
+    }
+   ],
+   "can_rebuild": true,
+   "message": "实例「inst-1」没有挂载启动盘，原实例无法原地救回。可从以下 3 个可用备份新建一台实例（恢复成盘 → launch 新实例，复用原 SSH 密钥）。",
+   "cost_note": "代价：新实例有新的 OCID 与新的公网 IP（旧 IP 不继承），旧实例无法复活，终止旧实例前请确认数据已迁移。"
+  }
+ },
+ {
+  "name": "plan-null-detail",
+  "op": "diskless_plan",
+  "input": {
+   "detail": null,
+   "instance_id": "inst-1",
+   "has_boot": null,
+   "backups": null
+  },
+  "expected": {
+   "instance_id": "inst-1",
+   "instance_name": "inst-1",
+   "instance_state": null,
+   "has_boot_volume": false,
+   "backups": [],
+   "can_rebuild": false,
+   "message": "实例「inst-1」没有挂载启动盘，且当前没有任何可用备份，无法凭空恢复。只能新建实例重装系统（数据无法找回）。以后请先给启动盘建备份。",
+   "cost_note": "代价：新实例有新的 OCID 与新的公网 IP（旧 IP 不继承），旧实例无法复活，终止旧实例前请确认数据已迁移。"
+  }
+ },
+ {
+  "name": "plan-one-avail",
+  "op": "diskless_plan",
+  "input": {
+   "detail": {
+    "display-name": "inst-a",
+    "lifecycle-state": "STOPPED"
+   },
+   "instance_id": "inst-1",
+   "has_boot": false,
+   "backups": [
+    {
+     "id": "bk-1",
+     "lifecycle-state": "AVAILABLE"
+    }
+   ]
+  },
+  "expected": {
+   "instance_id": "inst-1",
+   "instance_name": "inst-a",
+   "instance_state": "STOPPED",
+   "has_boot_volume": false,
+   "backups": [
+    {
+     "id": "bk-1",
+     "lifecycle-state": "AVAILABLE"
+    }
+   ],
+   "can_rebuild": true,
+   "message": "实例「inst-a」没有挂载启动盘，原实例无法原地救回。可从以下 1 个可用备份新建一台实例（恢复成盘 → launch 新实例，复用原 SSH 密钥）。",
+   "cost_note": "代价：新实例有新的 OCID 与新的公网 IP（旧 IP 不继承），旧实例无法复活，终止旧实例前请确认数据已迁移。"
+  }
+ }
+]

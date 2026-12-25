@@ -1,0 +1,1089 @@
+[
+ {
+  "name": "user-ok",
+  "op": "current_user_decision",
+  "input": {
+   "username": "prof-a"
+  },
+  "expected": [
+   true,
+   "prof-a"
+  ]
+ },
+ {
+  "name": "user-empty",
+  "op": "current_user_decision",
+  "input": {
+   "username": ""
+  },
+  "expected": [
+   false,
+   401,
+   "未登录，请先登录"
+  ]
+ },
+ {
+  "name": "user-none",
+  "op": "current_user_decision",
+  "input": {
+   "username": null
+  },
+  "expected": [
+   false,
+   401,
+   "未登录，请先登录"
+  ]
+ },
+ {
+  "name": "user-zero",
+  "op": "current_user_decision",
+  "input": {
+   "username": 0
+  },
+  "expected": [
+   false,
+   401,
+   "未登录，请先登录"
+  ]
+ },
+ {
+  "name": "reauth-fresh",
+  "op": "recent_auth_decision",
+  "input": {
+   "username": "prof-a",
+   "fresh": true
+  },
+  "expected": [
+   true,
+   "prof-a"
+  ]
+ },
+ {
+  "name": "reauth-stale",
+  "op": "recent_auth_decision",
+  "input": {
+   "username": "prof-a",
+   "fresh": false
+  },
+  "expected": [
+   false,
+   403,
+   {
+    "code": "reauth_required",
+    "detail": "敏感操作需要重新认证：请重新输入登录密码确认身份"
+   }
+  ]
+ },
+ {
+  "name": "reauth-nouser",
+  "op": "recent_auth_decision",
+  "input": {
+   "username": null,
+   "fresh": true
+  },
+  "expected": [
+   false,
+   401,
+   "未登录，请先登录"
+  ]
+ },
+ {
+  "name": "reauth-fresh-1",
+  "op": "recent_auth_decision",
+  "input": {
+   "username": "prof-a",
+   "fresh": 1
+  },
+  "expected": [
+   true,
+   "prof-a"
+  ]
+ },
+ {
+  "name": "role-super",
+  "op": "actor_role_info",
+  "input": {
+   "role": "super_admin",
+   "actor": "actor-1",
+   "failed": false
+  },
+  "expected": {
+   "role": "super_admin",
+   "label": "超级管理员",
+   "low_privilege": false,
+   "known": true
+  }
+ },
+ {
+  "name": "role-iam",
+  "op": "actor_role_info",
+  "input": {
+   "role": "iam_admin",
+   "actor": "actor-1",
+   "failed": false
+  },
+  "expected": {
+   "role": "iam_admin",
+   "label": "IAM 低权限管理员",
+   "low_privilege": true,
+   "known": true
+  }
+ },
+ {
+  "name": "role-readonly",
+  "op": "actor_role_info",
+  "input": {
+   "role": "readonly",
+   "actor": null,
+   "failed": false
+  },
+  "expected": {
+   "role": "readonly",
+   "label": "只读用户",
+   "low_privilege": true,
+   "known": false
+  }
+ },
+ {
+  "name": "role-bot",
+  "op": "actor_role_info",
+  "input": {
+   "role": "bot_api",
+   "actor": "actor-1",
+   "failed": false
+  },
+  "expected": {
+   "role": "bot_api",
+   "label": "Bot API 用户",
+   "low_privilege": true,
+   "known": true
+  }
+ },
+ {
+  "name": "role-unknown",
+  "op": "actor_role_info",
+  "input": {
+   "role": "custom_role",
+   "actor": "",
+   "failed": false
+  },
+  "expected": {
+   "role": "custom_role",
+   "label": "custom_role",
+   "low_privilege": true,
+   "known": false
+  }
+ },
+ {
+  "name": "role-failed",
+  "op": "actor_role_info",
+  "input": {
+   "role": "super_admin",
+   "actor": "actor-1",
+   "failed": true
+  },
+  "expected": {
+   "role": "readonly",
+   "label": "只读用户",
+   "low_privilege": true,
+   "known": false
+  }
+ },
+ {
+  "name": "role-none",
+  "op": "actor_role_info",
+  "input": {
+   "role": null,
+   "actor": null,
+   "failed": null
+  },
+  "expected": {
+   "role": null,
+   "label": null,
+   "low_privilege": true,
+   "known": false
+  }
+ },
+ {
+  "name": "priv-super",
+  "op": "require_privileged",
+  "input": {
+   "info": {
+    "role": "super_admin",
+    "label": "超级管理员",
+    "low_privilege": false,
+    "known": true
+   }
+  },
+  "expected": [
+   true,
+   {
+    "role": "super_admin",
+    "label": "超级管理员",
+    "low_privilege": false,
+    "known": true
+   }
+  ]
+ },
+ {
+  "name": "priv-iam",
+  "op": "require_privileged",
+  "input": {
+   "info": {
+    "role": "iam_admin",
+    "label": "IAM 低权限管理员",
+    "low_privilege": true,
+    "known": true
+   }
+  },
+  "expected": [
+   true,
+   {
+    "role": "iam_admin",
+    "label": "IAM 低权限管理员",
+    "low_privilege": true,
+    "known": true
+   }
+  ]
+ },
+ {
+  "name": "priv-readonly",
+  "op": "require_privileged",
+  "input": {
+   "info": {
+    "role": "readonly",
+    "label": "只读用户",
+    "low_privilege": true,
+    "known": false
+   }
+  },
+  "expected": [
+   false,
+   403,
+   "当前 Oracle 账号权限不足（角色：只读用户）：该操作需要管理员权限的 Oracle 账号，请切换账号或请管理员授权"
+  ]
+ },
+ {
+  "name": "priv-bot",
+  "op": "require_privileged",
+  "input": {
+   "info": {
+    "role": "bot_api",
+    "label": "Bot API 用户",
+    "low_privilege": true,
+    "known": true
+   }
+  },
+  "expected": [
+   false,
+   403,
+   "当前 Oracle 账号权限不足（角色：Bot API 用户）：该操作需要管理员权限的 Oracle 账号，请切换账号或请管理员授权"
+  ]
+ },
+ {
+  "name": "priv-nolabel",
+  "op": "require_privileged",
+  "input": {
+   "info": {
+    "role": "readonly"
+   }
+  },
+  "expected": [
+   false,
+   403,
+   "当前 Oracle 账号权限不足（角色：只读用户）：该操作需要管理员权限的 Oracle 账号，请切换账号或请管理员授权"
+  ]
+ },
+ {
+  "name": "priv-none",
+  "op": "require_privileged",
+  "input": {
+   "info": null
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "admin-super",
+  "op": "require_admin",
+  "input": {
+   "info": {
+    "role": "super_admin",
+    "label": "超级管理员",
+    "low_privilege": false,
+    "known": true
+   }
+  },
+  "expected": [
+   true,
+   {
+    "role": "super_admin",
+    "label": "超级管理员",
+    "low_privilege": false,
+    "known": true
+   }
+  ]
+ },
+ {
+  "name": "admin-iam",
+  "op": "require_admin",
+  "input": {
+   "info": {
+    "role": "iam_admin",
+    "label": "IAM 低权限管理员",
+    "low_privilege": true,
+    "known": true
+   }
+  },
+  "expected": [
+   false,
+   403,
+   "当前 Oracle 账号权限不足（角色：IAM 低权限管理员）：该敏感操作只有超级管理员账号可以执行，请切换账号或请管理员授权"
+  ]
+ },
+ {
+  "name": "admin-readonly",
+  "op": "require_admin",
+  "input": {
+   "info": {
+    "role": "readonly",
+    "label": "只读用户",
+    "low_privilege": true,
+    "known": false
+   }
+  },
+  "expected": [
+   false,
+   403,
+   "当前 Oracle 账号权限不足（角色：只读用户）：该敏感操作只有超级管理员账号可以执行，请切换账号或请管理员授权"
+  ]
+ },
+ {
+  "name": "admin-none",
+  "op": "require_admin",
+  "input": {
+   "info": null
+  },
+  "expected": [
+   false,
+   403,
+   "当前 Oracle 账号权限不足（角色：None）：该敏感操作只有超级管理员账号可以执行，请切换账号或请管理员授权"
+  ]
+ },
+ {
+  "name": "cache-hit",
+  "op": "regions_cache_hit",
+  "input": {
+   "regions": {
+    "prof-a": [
+     "ap-singapore-1",
+     "us-chicago-1"
+    ],
+    "prof-b": []
+   },
+   "at": 1000,
+   "now": 4599
+  },
+  "expected": true
+ },
+ {
+  "name": "cache-eq-ttl",
+  "op": "regions_cache_hit",
+  "input": {
+   "regions": {
+    "prof-a": [
+     "ap-singapore-1",
+     "us-chicago-1"
+    ],
+    "prof-b": []
+   },
+   "at": 1000,
+   "now": 4600
+  },
+  "expected": false
+ },
+ {
+  "name": "cache-empty",
+  "op": "regions_cache_hit",
+  "input": {
+   "regions": {},
+   "at": 1000,
+   "now": 1001
+  },
+  "expected": false
+ },
+ {
+  "name": "cache-none",
+  "op": "regions_cache_hit",
+  "input": {
+   "regions": null,
+   "at": 1000,
+   "now": 1001
+  },
+  "expected": false
+ },
+ {
+  "name": "cache-future",
+  "op": "regions_cache_hit",
+  "input": {
+   "regions": {
+    "prof-a": [
+     "ap-singapore-1",
+     "us-chicago-1"
+    ],
+    "prof-b": []
+   },
+   "at": 2000,
+   "now": 1000
+  },
+  "expected": true
+ },
+ {
+  "name": "codes-basic",
+  "op": "region_codes",
+  "input": {
+   "data": [
+    {
+     "region-name": "ap-singapore-1"
+    },
+    {
+     "region-name": "us-chicago-1"
+    }
+   ]
+  },
+  "expected": [
+   "ap-singapore-1",
+   "us-chicago-1"
+  ]
+ },
+ {
+  "name": "codes-mixed",
+  "op": "region_codes",
+  "input": {
+   "data": [
+    {
+     "region-name": ""
+    },
+    {
+     "other": 1
+    },
+    "junk",
+    null,
+    {
+     "region-name": "ap-seoul-1"
+    }
+   ]
+  },
+  "expected": [
+   "ap-seoul-1"
+  ]
+ },
+ {
+  "name": "codes-notlist",
+  "op": "region_codes",
+  "input": {
+   "data": {
+    "region-name": "x"
+   }
+  },
+  "expected": []
+ },
+ {
+  "name": "codes-none",
+  "op": "region_codes",
+  "input": {
+   "data": null
+  },
+  "expected": []
+ },
+ {
+  "name": "counts-basic",
+  "op": "region_counts",
+  "input": {
+   "regions": {
+    "prof-a": [
+     "ap-singapore-1",
+     "us-chicago-1"
+    ],
+    "prof-b": []
+   }
+  },
+  "expected": {
+   "prof-a": 2,
+   "prof-b": 0
+  }
+ },
+ {
+  "name": "counts-mixed",
+  "op": "region_counts",
+  "input": {
+   "regions": {
+    "prof-a": [
+     "r1"
+    ],
+    "prof-b": "nope",
+    "prof-c": null
+   }
+  },
+  "expected": {
+   "prof-a": 1,
+   "prof-b": 0,
+   "prof-c": 0
+  }
+ },
+ {
+  "name": "counts-none",
+  "op": "region_counts",
+  "input": {
+   "regions": null
+  },
+  "expected": {}
+ },
+ {
+  "name": "eff-region",
+  "op": "effective_region",
+  "input": {
+   "region": "us-chicago-1",
+   "home": "ap-singapore-1"
+  },
+  "expected": "us-chicago-1"
+ },
+ {
+  "name": "eff-home",
+  "op": "effective_region",
+  "input": {
+   "region": null,
+   "home": "ap-singapore-1"
+  },
+  "expected": "ap-singapore-1"
+ },
+ {
+  "name": "eff-empty",
+  "op": "effective_region",
+  "input": {
+   "region": "",
+   "home": "ap-singapore-1"
+  },
+  "expected": "ap-singapore-1"
+ },
+ {
+  "name": "validate-ok",
+  "op": "validate_region",
+  "input": {
+   "name": "prof-a",
+   "region": "ap-singapore-1",
+   "subs": [
+    "ap-singapore-1",
+    "us-chicago-1"
+   ]
+  },
+  "expected": [
+   true,
+   "ok"
+  ]
+ },
+ {
+  "name": "validate-unsub",
+  "op": "validate_region",
+  "input": {
+   "name": "prof-a",
+   "region": "eu-frankfurt-1",
+   "subs": [
+    "ap-singapore-1"
+   ]
+  },
+  "expected": [
+   false,
+   "账号 prof-a 未订阅该区域：eu-frankfurt-1"
+  ]
+ },
+ {
+  "name": "validate-noregion",
+  "op": "validate_region",
+  "input": {
+   "name": "prof-a",
+   "region": null,
+   "subs": [
+    "ap-singapore-1"
+   ]
+  },
+  "expected": [
+   true,
+   "ok"
+  ]
+ },
+ {
+  "name": "validate-nosubs",
+  "op": "validate_region",
+  "input": {
+   "name": "prof-a",
+   "region": "eu-frankfurt-1",
+   "subs": []
+  },
+  "expected": [
+   true,
+   "ok"
+  ]
+ },
+ {
+  "name": "validate-subs-none",
+  "op": "validate_region",
+  "input": {
+   "name": "prof-a",
+   "region": "eu-frankfurt-1",
+   "subs": null
+  },
+  "expected": [
+   true,
+   "ok"
+  ]
+ },
+ {
+  "name": "key-region",
+  "op": "client_key",
+  "input": {
+   "name": "prof-a",
+   "region": "us-chicago-1",
+   "home": "ap-singapore-1"
+  },
+  "expected": [
+   "prof-a",
+   "us-chicago-1"
+  ]
+ },
+ {
+  "name": "key-home",
+  "op": "client_key",
+  "input": {
+   "name": "prof-a",
+   "region": null,
+   "home": "ap-singapore-1"
+  },
+  "expected": [
+   "prof-a",
+   "ap-singapore-1"
+  ]
+ },
+ {
+  "name": "clear-profile",
+  "op": "client_cache_clear",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1"
+     ],
+     "client": "c1"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1"
+     ],
+     "client": "c2"
+    },
+    {
+     "key": [
+      "prof-a",
+      "us-chicago-1"
+     ],
+     "client": "c3"
+    },
+    {
+     "nokey": true
+    },
+    "junk"
+   ],
+   "profile": "prof-a"
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-b",
+     "us-chicago-1"
+    ],
+    "client": "c2"
+   },
+   {
+    "nokey": true
+   },
+   "junk"
+  ]
+ },
+ {
+  "name": "clear-all",
+  "op": "client_cache_clear",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1"
+     ],
+     "client": "c1"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1"
+     ],
+     "client": "c2"
+    },
+    {
+     "key": [
+      "prof-a",
+      "us-chicago-1"
+     ],
+     "client": "c3"
+    },
+    {
+     "nokey": true
+    },
+    "junk"
+   ],
+   "profile": null
+  },
+  "expected": []
+ },
+ {
+  "name": "clear-missing",
+  "op": "client_cache_clear",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1"
+     ],
+     "client": "c1"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1"
+     ],
+     "client": "c2"
+    },
+    {
+     "key": [
+      "prof-a",
+      "us-chicago-1"
+     ],
+     "client": "c3"
+    },
+    {
+     "nokey": true
+    },
+    "junk"
+   ],
+   "profile": "prof-z"
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1"
+    ],
+    "client": "c1"
+   },
+   {
+    "key": [
+     "prof-b",
+     "us-chicago-1"
+    ],
+    "client": "c2"
+   },
+   {
+    "key": [
+     "prof-a",
+     "us-chicago-1"
+    ],
+    "client": "c3"
+   },
+   {
+    "nokey": true
+   },
+   "junk"
+  ]
+ },
+ {
+  "name": "status-chain",
+  "op": "oci_status",
+  "input": {
+   "kind": "AuthError",
+   "chain": [
+    "NotFoundError",
+    "OCIError"
+   ]
+  },
+  "expected": 404
+ },
+ {
+  "name": "status-chain-order",
+  "op": "oci_status",
+  "input": {
+   "kind": "NotFoundError",
+   "chain": [
+    "OCIError",
+    "NotFoundError"
+   ]
+  },
+  "expected": 502
+ },
+ {
+  "name": "status-kind-only",
+  "op": "oci_status",
+  "input": {
+   "kind": "RateLimitError",
+   "chain": []
+  },
+  "expected": 429
+ },
+ {
+  "name": "status-unknown",
+  "op": "oci_status",
+  "input": {
+   "kind": "WeirdError",
+   "chain": [
+    "WeirdError"
+   ]
+  },
+  "expected": 502
+ },
+ {
+  "name": "status-capacity",
+  "op": "oci_status",
+  "input": {
+   "kind": "OutOfCapacityError",
+   "chain": [
+    "OutOfCapacityError"
+   ]
+  },
+  "expected": 503
+ },
+ {
+  "name": "err-basic",
+  "op": "error_response",
+  "input": {
+   "message": "raw",
+   "status": 500,
+   "extra": null,
+   "sanitized": "操作失败"
+  },
+  "expected": {
+   "status": 500,
+   "content": {
+    "ok": false,
+    "error": "操作失败"
+   }
+  }
+ },
+ {
+  "name": "err-extra",
+  "op": "error_response",
+  "input": {
+   "message": "raw",
+   "status": 403,
+   "extra": {
+    "code": "reauth_required"
+   },
+   "sanitized": "需要重新认证"
+  },
+  "expected": {
+   "status": 403,
+   "content": {
+    "ok": false,
+    "error": "需要重新认证",
+    "code": "reauth_required"
+   }
+  }
+ },
+ {
+  "name": "err-extra-override",
+  "op": "error_response",
+  "input": {
+   "message": "raw",
+   "status": null,
+   "extra": {
+    "ok": true,
+    "error": "覆盖"
+   },
+   "sanitized": "原错误"
+  },
+  "expected": {
+   "status": 400,
+   "content": {
+    "ok": true,
+    "error": "覆盖"
+   }
+  }
+ },
+ {
+  "name": "err-status-none",
+  "op": "error_response",
+  "input": {
+   "message": "raw",
+   "status": null,
+   "extra": null,
+   "sanitized": "x"
+  },
+  "expected": {
+   "status": 400,
+   "content": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "sanitized-basic",
+  "op": "sanitized_error_response",
+  "input": {
+   "status": 502,
+   "fallback": "OCI 调用失败"
+  },
+  "expected": {
+   "status": 502,
+   "content": {
+    "ok": false,
+    "error": "OCI 调用失败",
+    "code": "operation_failed"
+   }
+  }
+ },
+ {
+  "name": "sanitized-default",
+  "op": "sanitized_error_response",
+  "input": {
+   "status": null,
+   "fallback": null
+  },
+  "expected": {
+   "status": 400,
+   "content": {
+    "ok": false,
+    "error": "操作失败",
+    "code": "operation_failed"
+   }
+  }
+ },
+ {
+  "name": "sanitized-empty",
+  "op": "sanitized_error_response",
+  "input": {
+   "status": 400,
+   "fallback": ""
+  },
+  "expected": {
+   "status": 400,
+   "content": {
+    "ok": false,
+    "error": "",
+    "code": "operation_failed"
+   }
+  }
+ },
+ {
+  "name": "oci-err-exact",
+  "op": "oci_error_response",
+  "input": {
+   "kind": "QuotaExceededError",
+   "chain": [
+    "OCIError"
+   ]
+  },
+  "expected": {
+   "status": 409,
+   "content": {
+    "ok": false,
+    "error": "配额不足",
+    "code": "quota_exceeded"
+   }
+  }
+ },
+ {
+  "name": "oci-err-chain",
+  "op": "oci_error_response",
+  "input": {
+   "kind": "SubError",
+   "chain": [
+    "SubError",
+    "AuthError",
+    "OCIError"
+   ]
+  },
+  "expected": {
+   "status": 502,
+   "content": {
+    "ok": false,
+    "error": "OCI 认证失败（面板配置问题）",
+    "code": "oci_auth_error"
+   }
+  }
+ },
+ {
+  "name": "oci-err-notfound",
+  "op": "oci_error_response",
+  "input": {
+   "kind": "NotFoundError",
+   "chain": [
+    "NotFoundError",
+    "OCIError"
+   ]
+  },
+  "expected": {
+   "status": 404,
+   "content": {
+    "ok": false,
+    "error": "请求的资源不存在",
+    "code": "not_found"
+   }
+  }
+ },
+ {
+  "name": "oci-err-unknown",
+  "op": "oci_error_response",
+  "input": {
+   "kind": "WeirdError",
+   "chain": [
+    "WeirdError"
+   ]
+  },
+  "expected": {
+   "status": 502,
+   "content": {
+    "ok": false,
+    "error": "OCI 调用失败",
+    "code": "oci_error"
+   }
+  }
+ },
+ {
+  "name": "oci-err-none",
+  "op": "oci_error_response",
+  "input": {
+   "kind": null,
+   "chain": null
+  },
+  "expected": {
+   "status": 502,
+   "content": {
+    "ok": false,
+    "error": "OCI 调用失败",
+    "code": "oci_error"
+   }
+  }
+ },
+ {
+  "name": "constants",
+  "op": "deps_constants",
+  "input": {},
+  "expected": {
+   "region_ttl": 3600,
+   "reauth_max_age": 600
+  }
+ }
+]

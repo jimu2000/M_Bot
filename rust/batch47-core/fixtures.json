@@ -1,0 +1,1492 @@
+[
+ {
+  "name": "within-eq",
+  "op": "is_within",
+  "input": {
+   "home": "/home/fake",
+   "path": "/home/fake"
+  },
+  "expected": true
+ },
+ {
+  "name": "within-child",
+  "op": "is_within",
+  "input": {
+   "home": "/home/fake",
+   "path": "/home/fake/a/b"
+  },
+  "expected": true
+ },
+ {
+  "name": "within-sibling-prefix",
+  "op": "is_within",
+  "input": {
+   "home": "/home/fake",
+   "path": "/home/fake2/a"
+  },
+  "expected": false
+ },
+ {
+  "name": "within-dotdot",
+  "op": "is_within",
+  "input": {
+   "home": "/home/fake",
+   "path": "/home/fake/a/../b"
+  },
+  "expected": true
+ },
+ {
+  "name": "within-escape",
+  "op": "is_within",
+  "input": {
+   "home": "/home/fake",
+   "path": "/home/fake/../etc"
+  },
+  "expected": false
+ },
+ {
+  "name": "within-root-quirk",
+  "op": "is_within",
+  "input": {
+   "home": "/",
+   "path": "/etc"
+  },
+  "expected": false
+ },
+ {
+  "name": "within-root-eq",
+  "op": "is_within",
+  "input": {
+   "home": "/",
+   "path": "/"
+  },
+  "expected": true
+ },
+ {
+  "name": "within-double-slash",
+  "op": "is_within",
+  "input": {
+   "home": "//home/fake",
+   "path": "//home/fake/a"
+  },
+  "expected": true
+ },
+ {
+  "name": "safe-rel",
+  "op": "safe_path",
+  "input": {
+   "home": "/home/fake",
+   "requested": "a/./b"
+  },
+  "expected": [
+   true,
+   "/home/fake/a/b"
+  ]
+ },
+ {
+  "name": "safe-abs",
+  "op": "safe_path",
+  "input": {
+   "home": "/home/fake",
+   "requested": "/home/fake/x"
+  },
+  "expected": [
+   true,
+   "/home/fake/x"
+  ]
+ },
+ {
+  "name": "safe-empty",
+  "op": "safe_path",
+  "input": {
+   "home": "/home/fake",
+   "requested": ""
+  },
+  "expected": [
+   true,
+   "/home/fake"
+  ]
+ },
+ {
+  "name": "safe-none",
+  "op": "safe_path",
+  "input": {
+   "home": "/home/fake",
+   "requested": null
+  },
+  "expected": [
+   true,
+   "/home/fake"
+  ]
+ },
+ {
+  "name": "safe-escape",
+  "op": "safe_path",
+  "input": {
+   "home": "/home/fake",
+   "requested": "../etc"
+  },
+  "expected": [
+   false,
+   "路径超出家目录范围"
+  ]
+ },
+ {
+  "name": "safe-abs-escape",
+  "op": "safe_path",
+  "input": {
+   "home": "/home/fake",
+   "requested": "/etc"
+  },
+  "expected": [
+   false,
+   "路径超出家目录范围"
+  ]
+ },
+ {
+  "name": "safe-home-none",
+  "op": "safe_path",
+  "input": {
+   "home": null,
+   "requested": "a"
+  },
+  "expected": [
+   false,
+   "家目录非法"
+  ]
+ },
+ {
+  "name": "safe-home-relative",
+  "op": "safe_path",
+  "input": {
+   "home": "home/fake",
+   "requested": "a"
+  },
+  "expected": [
+   false,
+   "家目录必须是绝对路径"
+  ]
+ },
+ {
+  "name": "safe-nul",
+  "op": "safe_path",
+  "input": {
+   "home": "/home/fake",
+   "requested": "a\u0000b"
+  },
+  "expected": [
+   false,
+   "路径含非法字符"
+  ]
+ },
+ {
+  "name": "safe-home-nul",
+  "op": "safe_path",
+  "input": {
+   "home": "/home/fa\u0000ke",
+   "requested": "a"
+  },
+  "expected": [
+   false,
+   "家目录非法"
+  ]
+ },
+ {
+  "name": "safe-dotdot-inside",
+  "op": "safe_path",
+  "input": {
+   "home": "/home/fake",
+   "requested": "a/../b"
+  },
+  "expected": [
+   true,
+   "/home/fake/b"
+  ]
+ },
+ {
+  "name": "real-ok",
+  "op": "validate_real_path",
+  "input": {
+   "home": "/home/fake",
+   "real": "/home/fake/real"
+  },
+  "expected": [
+   true,
+   "/home/fake/real"
+  ]
+ },
+ {
+  "name": "real-outside",
+  "op": "validate_real_path",
+  "input": {
+   "home": "/home/fake",
+   "real": "/etc/passwd"
+  },
+  "expected": [
+   false,
+   403,
+   "目标路径超出家目录范围（符号链接）"
+  ]
+ },
+ {
+  "name": "parent-join",
+  "op": "parent_join_path",
+  "input": {
+   "home": "/home/fake",
+   "real_parent": "/home/fake/dir",
+   "safe": "/home/fake/dir/file.txt"
+  },
+  "expected": [
+   true,
+   "/home/fake/dir/file.txt"
+  ]
+ },
+ {
+  "name": "parent-outside",
+  "op": "parent_join_path",
+  "input": {
+   "home": "/home/fake",
+   "real_parent": "/etc",
+   "safe": "/home/fake/file.txt"
+  },
+  "expected": [
+   false,
+   403,
+   "目标路径超出家目录范围（符号链接）"
+  ]
+ },
+ {
+  "name": "reject-enoent",
+  "op": "reject_symlink",
+  "input": {
+   "mode": 41471,
+   "errno": 2
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "reject-none-errno",
+  "op": "reject_symlink",
+  "input": {
+   "mode": 41471,
+   "errno": null
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "reject-link",
+  "op": "reject_symlink",
+  "input": {
+   "mode": 41471,
+   "errno": 13
+  },
+  "expected": [
+   false,
+   "目标文件是符号链接，拒绝写入"
+  ]
+ },
+ {
+  "name": "reject-other-errno",
+  "op": "reject_symlink",
+  "input": {
+   "mode": 33188,
+   "errno": 13
+  },
+  "expected": [
+   false,
+   13
+  ]
+ },
+ {
+  "name": "reject-mode-none",
+  "op": "reject_symlink",
+  "input": {
+   "mode": null,
+   "errno": null
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "text-txt",
+  "op": "is_text_file",
+  "input": {
+   "filename": "a.txt"
+  },
+  "expected": true
+ },
+ {
+  "name": "text-upper",
+  "op": "is_text_file",
+  "input": {
+   "filename": "a.MD"
+  },
+  "expected": true
+ },
+ {
+  "name": "text-noext",
+  "op": "is_text_file",
+  "input": {
+   "filename": "Makefile"
+  },
+  "expected": true
+ },
+ {
+  "name": "text-dotfile",
+  "op": "is_text_file",
+  "input": {
+   "filename": ".gitignore"
+  },
+  "expected": true
+ },
+ {
+  "name": "text-bin",
+  "op": "is_text_file",
+  "input": {
+   "filename": "a.tar.gz"
+  },
+  "expected": false
+ },
+ {
+  "name": "text-trailing-dot",
+  "op": "is_text_file",
+  "input": {
+   "filename": "a."
+  },
+  "expected": false
+ },
+ {
+  "name": "text-path",
+  "op": "is_text_file",
+  "input": {
+   "filename": "/x/y/config.yaml"
+  },
+  "expected": true
+ },
+ {
+  "name": "entry-missing",
+  "op": "entry_decision",
+  "input": {
+   "exists": false,
+   "owned": false,
+   "username_given": true
+  },
+  "expected": [
+   false,
+   404,
+   "会话不存在"
+  ]
+ },
+ {
+  "name": "entry-other",
+  "op": "entry_decision",
+  "input": {
+   "exists": true,
+   "owned": false,
+   "username_given": true
+  },
+  "expected": [
+   false,
+   403,
+   "该会话属于其他用户"
+  ]
+ },
+ {
+  "name": "entry-anon",
+  "op": "entry_decision",
+  "input": {
+   "exists": true,
+   "owned": false,
+   "username_given": false
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "entry-ok",
+  "op": "entry_decision",
+  "input": {
+   "exists": true,
+   "owned": true,
+   "username_given": true
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "err-permission",
+  "op": "sftp_error_response",
+  "input": {
+   "kind": "PermissionError",
+   "errno": 13,
+   "action": "读取",
+   "sanitized": "denied"
+  },
+  "expected": [
+   403,
+   "读取失败：没有权限（denied）"
+  ]
+ },
+ {
+  "name": "err-notfound-kind",
+  "op": "sftp_error_response",
+  "input": {
+   "kind": "FileNotFoundError",
+   "errno": null,
+   "action": "读取",
+   "sanitized": "x"
+  },
+  "expected": [
+   404,
+   "读取失败：文件或目录不存在"
+  ]
+ },
+ {
+  "name": "err-enoent",
+  "op": "sftp_error_response",
+  "input": {
+   "kind": "OSError",
+   "errno": 2,
+   "action": "读取",
+   "sanitized": "x"
+  },
+  "expected": [
+   404,
+   "读取失败：文件或目录不存在"
+  ]
+ },
+ {
+  "name": "err-eacces",
+  "op": "sftp_error_response",
+  "input": {
+   "kind": "OSError",
+   "errno": 13,
+   "action": "写入",
+   "sanitized": "x"
+  },
+  "expected": [
+   403,
+   "写入失败：没有权限"
+  ]
+ },
+ {
+  "name": "err-notempty",
+  "op": "sftp_error_response",
+  "input": {
+   "kind": "OSError",
+   "errno": 39,
+   "action": "删除",
+   "sanitized": "x"
+  },
+  "expected": [
+   400,
+   "目录非空，请先清空目录后再删除"
+  ]
+ },
+ {
+  "name": "err-exists",
+  "op": "sftp_error_response",
+  "input": {
+   "kind": "OSError",
+   "errno": 17,
+   "action": "创建",
+   "sanitized": "x"
+  },
+  "expected": [
+   400,
+   "创建失败：目标已存在"
+  ]
+ },
+ {
+  "name": "err-ssh",
+  "op": "sftp_error_response",
+  "input": {
+   "kind": "SSHException",
+   "errno": null,
+   "action": "读取",
+   "sanitized": "x"
+  },
+  "expected": [
+   502,
+   "SSH 连接已断开"
+  ]
+ },
+ {
+  "name": "err-oserror",
+  "op": "sftp_error_response",
+  "input": {
+   "kind": "OSError",
+   "errno": 5,
+   "action": "读取",
+   "sanitized": "io error"
+  },
+  "expected": [
+   400,
+   "读取失败：io error"
+  ]
+ },
+ {
+  "name": "err-unknown",
+  "op": "sftp_error_response",
+  "input": {
+   "kind": "ValueError",
+   "errno": null,
+   "action": "读取",
+   "sanitized": "x"
+  },
+  "expected": [
+   400,
+   "读取失败"
+  ]
+ },
+ {
+  "name": "info-file",
+  "op": "entry_info",
+  "input": {
+   "attr": {
+    "name": "a.txt",
+    "size": 12,
+    "mtime": 99,
+    "mode": 33188
+   },
+   "target_mode": null,
+   "real": "/home/fake/a.txt",
+   "home": "/home/fake",
+   "stat_failed": false,
+   "normalize_failed": false
+  },
+  "expected": {
+   "name": "a.txt",
+   "size": 12,
+   "mtime": 99,
+   "mode": 33188,
+   "is_symlink": false,
+   "is_dir": false,
+   "broken": false,
+   "outside": false,
+   "permissions": "-rw-r--r--"
+  }
+ },
+ {
+  "name": "info-dir",
+  "op": "entry_info",
+  "input": {
+   "attr": {
+    "name": "d",
+    "size": 0,
+    "mtime": 1,
+    "mode": 16877
+   },
+   "target_mode": null,
+   "real": "/home/fake/d",
+   "home": "/home/fake",
+   "stat_failed": false,
+   "normalize_failed": false
+  },
+  "expected": {
+   "name": "d",
+   "size": 0,
+   "mtime": 1,
+   "mode": 16877,
+   "is_symlink": false,
+   "is_dir": true,
+   "broken": false,
+   "outside": false,
+   "permissions": "drwxr-xr-x"
+  }
+ },
+ {
+  "name": "info-link-dir",
+  "op": "entry_info",
+  "input": {
+   "attr": {
+    "name": "link",
+    "size": 3,
+    "mtime": 9,
+    "mode": 41471
+   },
+   "target_mode": 16877,
+   "real": "/home/fake/dir",
+   "home": "/home/fake",
+   "stat_failed": false,
+   "normalize_failed": false
+  },
+  "expected": {
+   "name": "link",
+   "size": 3,
+   "mtime": 9,
+   "mode": 41471,
+   "is_symlink": true,
+   "is_dir": true,
+   "broken": false,
+   "outside": false,
+   "permissions": "lrwxrwxrwx"
+  }
+ },
+ {
+  "name": "info-link-broken",
+  "op": "entry_info",
+  "input": {
+   "attr": {
+    "name": "link",
+    "size": 3,
+    "mtime": 9,
+    "mode": 41471
+   },
+   "target_mode": null,
+   "real": null,
+   "home": "/home/fake",
+   "stat_failed": true,
+   "normalize_failed": false
+  },
+  "expected": {
+   "name": "link",
+   "size": 3,
+   "mtime": 9,
+   "mode": 41471,
+   "is_symlink": true,
+   "is_dir": false,
+   "broken": true,
+   "outside": false,
+   "permissions": "lrwxrwxrwx"
+  }
+ },
+ {
+  "name": "info-outside",
+  "op": "entry_info",
+  "input": {
+   "attr": {
+    "name": "link",
+    "size": 3,
+    "mtime": 9,
+    "mode": 41471
+   },
+   "target_mode": 33188,
+   "real": "/etc/passwd",
+   "home": "/home/fake",
+   "stat_failed": false,
+   "normalize_failed": false
+  },
+  "expected": {
+   "name": "link",
+   "size": 3,
+   "mtime": 9,
+   "mode": 41471,
+   "is_symlink": true,
+   "is_dir": false,
+   "broken": false,
+   "outside": true,
+   "permissions": "lrwxrwxrwx"
+  }
+ },
+ {
+  "name": "info-normalize-failed",
+  "op": "entry_info",
+  "input": {
+   "attr": {
+    "name": "a",
+    "mode": 33152
+   },
+   "target_mode": null,
+   "real": null,
+   "home": "/home/fake",
+   "stat_failed": false,
+   "normalize_failed": true
+  },
+  "expected": {
+   "name": "a",
+   "size": 0,
+   "mtime": 0,
+   "mode": 33152,
+   "is_symlink": false,
+   "is_dir": false,
+   "broken": true,
+   "outside": false,
+   "permissions": "-rw-------"
+  }
+ },
+ {
+  "name": "info-empty-attr",
+  "op": "entry_info",
+  "input": {
+   "attr": {},
+   "target_mode": null,
+   "real": null,
+   "home": "/home/fake",
+   "stat_failed": false,
+   "normalize_failed": false
+  },
+  "expected": {
+   "name": null,
+   "size": 0,
+   "mtime": 0,
+   "mode": 0,
+   "is_symlink": false,
+   "is_dir": false,
+   "broken": false,
+   "outside": false,
+   "permissions": "?---------"
+  }
+ },
+ {
+  "name": "sort-basic",
+  "op": "sort_entries",
+  "input": {
+   "entries": [
+    {
+     "name": "b.txt",
+     "is_dir": false
+    },
+    {
+     "name": "A-dir",
+     "is_dir": true
+    },
+    {
+     "name": "a.txt",
+     "is_dir": false
+    },
+    {
+     "name": "z-dir",
+     "is_dir": true
+    }
+   ]
+  },
+  "expected": [
+   {
+    "name": "A-dir",
+    "is_dir": true
+   },
+   {
+    "name": "z-dir",
+    "is_dir": true
+   },
+   {
+    "name": "a.txt",
+    "is_dir": false
+   },
+   {
+    "name": "b.txt",
+    "is_dir": false
+   }
+  ]
+ },
+ {
+  "name": "sort-empty",
+  "op": "sort_entries",
+  "input": {
+   "entries": []
+  },
+  "expected": []
+ },
+ {
+  "name": "uid-ok",
+  "op": "upload_id_valid",
+  "input": {
+   "id": "0123456789abcdef0123456789abcdef"
+  },
+  "expected": true
+ },
+ {
+  "name": "uid-upper",
+  "op": "upload_id_valid",
+  "input": {
+   "id": "0123456789ABCDEF0123456789ABCDEF"
+  },
+  "expected": false
+ },
+ {
+  "name": "uid-short",
+  "op": "upload_id_valid",
+  "input": {
+   "id": "0123456789abcdef0123456789abcde"
+  },
+  "expected": false
+ },
+ {
+  "name": "uid-none",
+  "op": "upload_id_valid",
+  "input": {
+   "id": null
+  },
+  "expected": false
+ },
+ {
+  "name": "chunks-zero",
+  "op": "total_chunks",
+  "input": {
+   "size": 0
+  },
+  "expected": 0
+ },
+ {
+  "name": "chunks-one",
+  "op": "total_chunks",
+  "input": {
+   "size": 1
+  },
+  "expected": 1
+ },
+ {
+  "name": "chunks-exact",
+  "op": "total_chunks",
+  "input": {
+   "size": 1048576
+  },
+  "expected": 1
+ },
+ {
+  "name": "chunks-plus",
+  "op": "total_chunks",
+  "input": {
+   "size": 1048577
+  },
+  "expected": 2
+ },
+ {
+  "name": "chunks-negative",
+  "op": "total_chunks",
+  "input": {
+   "size": -5
+  },
+  "expected": 0
+ },
+ {
+  "name": "received-dup",
+  "op": "received_bytes",
+  "input": {
+   "parts": [
+    {
+     "index": 1,
+     "size": 10,
+     "exists": true
+    },
+    {
+     "index": 0,
+     "size": 20,
+     "exists": true
+    },
+    {
+     "index": 1,
+     "size": 10,
+     "exists": true
+    },
+    {
+     "index": 2,
+     "size": 30,
+     "exists": false
+    }
+   ]
+  },
+  "expected": [
+   40,
+   [
+    0,
+    1
+   ]
+  ]
+ },
+ {
+  "name": "received-empty",
+  "op": "received_bytes",
+  "input": {
+   "parts": []
+  },
+  "expected": [
+   0,
+   []
+  ]
+ },
+ {
+  "name": "progress-half",
+  "op": "upload_progress",
+  "input": {
+   "id": "0123456789abcdef0123456789abcdef",
+   "meta": {
+    "filename": "a.bin",
+    "size": 2097152
+   },
+   "parts": [
+    {
+     "index": 0,
+     "size": 1048576,
+     "exists": true
+    }
+   ]
+  },
+  "expected": {
+   "uploadId": "0123456789abcdef0123456789abcdef",
+   "filename": "a.bin",
+   "receivedBytes": 1048576,
+   "totalBytes": 2097152,
+   "percent": 50.0,
+   "chunksReceived": 1,
+   "totalChunks": 2,
+   "status": "uploading"
+  }
+ },
+ {
+  "name": "progress-complete",
+  "op": "upload_progress",
+  "input": {
+   "id": "0123456789abcdef0123456789abcdef",
+   "meta": {
+    "filename": "a.bin",
+    "size": 10
+   },
+   "parts": [
+    {
+     "index": 0,
+     "size": 10,
+     "exists": true
+    }
+   ]
+  },
+  "expected": {
+   "uploadId": "0123456789abcdef0123456789abcdef",
+   "filename": "a.bin",
+   "receivedBytes": 10,
+   "totalBytes": 10,
+   "percent": 100.0,
+   "chunksReceived": 1,
+   "totalChunks": 1,
+   "status": "complete"
+  }
+ },
+ {
+  "name": "progress-zero-total",
+  "op": "upload_progress",
+  "input": {
+   "id": "0123456789abcdef0123456789abcdef",
+   "meta": {
+    "filename": "a.bin",
+    "size": 0
+   },
+   "parts": []
+  },
+  "expected": {
+   "uploadId": "0123456789abcdef0123456789abcdef",
+   "filename": "a.bin",
+   "receivedBytes": 0,
+   "totalBytes": 0,
+   "percent": 0.0,
+   "chunksReceived": 0,
+   "totalChunks": 0,
+   "status": "uploading"
+  }
+ },
+ {
+  "name": "progress-bankers",
+  "op": "upload_progress",
+  "input": {
+   "id": "0123456789abcdef0123456789abcdef",
+   "meta": {
+    "filename": "a.bin",
+    "size": 2000
+   },
+   "parts": [
+    {
+     "index": 0,
+     "size": 25,
+     "exists": true
+    }
+   ]
+  },
+  "expected": {
+   "uploadId": "0123456789abcdef0123456789abcdef",
+   "filename": "a.bin",
+   "receivedBytes": 25,
+   "totalBytes": 2000,
+   "percent": 1.2,
+   "chunksReceived": 1,
+   "totalChunks": 1,
+   "status": "uploading"
+  }
+ },
+ {
+  "name": "stale-skip",
+  "op": "stale_decision",
+  "input": {
+   "name": "not-an-id",
+   "created": 0,
+   "mtime": 0,
+   "now": 200000
+  },
+  "expected": "skip"
+ },
+ {
+  "name": "stale-keep-created",
+  "op": "stale_decision",
+  "input": {
+   "name": "0123456789abcdef0123456789abcdef",
+   "created": 150000,
+   "mtime": 0,
+   "now": 200000
+  },
+  "expected": "keep"
+ },
+ {
+  "name": "stale-delete-created",
+  "op": "stale_decision",
+  "input": {
+   "name": "0123456789abcdef0123456789abcdef",
+   "created": 100000,
+   "mtime": 199999,
+   "now": 200000
+  },
+  "expected": "delete"
+ },
+ {
+  "name": "stale-keep-mtime",
+  "op": "stale_decision",
+  "input": {
+   "name": "0123456789abcdef0123456789abcdef",
+   "created": null,
+   "mtime": 150000,
+   "now": 200000
+  },
+  "expected": "keep"
+ },
+ {
+  "name": "stale-boundary",
+  "op": "stale_decision",
+  "input": {
+   "name": "0123456789abcdef0123456789abcdef",
+   "created": 113600,
+   "mtime": 0,
+   "now": 200000
+  },
+  "expected": "delete"
+ },
+ {
+  "name": "owner-ok",
+  "op": "upload_owner_decision",
+  "input": {
+   "meta": {
+    "sessionId": "sess-fake"
+   },
+   "session": "sess-fake"
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "owner-other",
+  "op": "upload_owner_decision",
+  "input": {
+   "meta": {
+    "sessionId": "sess-other"
+   },
+   "session": "sess-fake"
+  },
+  "expected": [
+   false,
+   404,
+   "上传任务不存在"
+  ]
+ },
+ {
+  "name": "owner-none",
+  "op": "upload_owner_decision",
+  "input": {
+   "meta": null,
+   "session": "sess-fake"
+  },
+  "expected": [
+   false,
+   404,
+   "上传任务不存在"
+  ]
+ },
+ {
+  "name": "init-ok",
+  "op": "init_upload_validate",
+  "input": {
+   "filename": "dir/a.bin",
+   "size": 1048577
+  },
+  "expected": [
+   true,
+   {
+    "filename": "a.bin",
+    "totalChunks": 2,
+    "chunkSize": 1048576
+   }
+  ]
+ },
+ {
+  "name": "init-empty-name",
+  "op": "init_upload_validate",
+  "input": {
+   "filename": "dir/",
+   "size": 10
+  },
+  "expected": [
+   false,
+   400,
+   "文件名非法"
+  ]
+ },
+ {
+  "name": "init-dotdot",
+  "op": "init_upload_validate",
+  "input": {
+   "filename": "..",
+   "size": 10
+  },
+  "expected": [
+   false,
+   400,
+   "文件名非法"
+  ]
+ },
+ {
+  "name": "init-zero-size",
+  "op": "init_upload_validate",
+  "input": {
+   "filename": "a.bin",
+   "size": 0
+  },
+  "expected": [
+   false,
+   400,
+   "文件大小必须大于 0"
+  ]
+ },
+ {
+  "name": "init-too-big",
+  "op": "init_upload_validate",
+  "input": {
+   "filename": "a.bin",
+   "size": 104857601
+  },
+  "expected": [
+   false,
+   413,
+   "文件超过上传上限（100MB）"
+  ]
+ },
+ {
+  "name": "init-max",
+  "op": "init_upload_validate",
+  "input": {
+   "filename": "a.bin",
+   "size": 104857600
+  },
+  "expected": [
+   true,
+   {
+    "filename": "a.bin",
+    "totalChunks": 100,
+    "chunkSize": 1048576
+   }
+  ]
+ },
+ {
+  "name": "chunk-ok-last",
+  "op": "chunk_validate",
+  "input": {
+   "total": 1048586,
+   "index": 1,
+   "data_len": 10
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "chunk-ok-first",
+  "op": "chunk_validate",
+  "input": {
+   "total": 2097152,
+   "index": 0,
+   "data_len": 1048576
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "chunk-index-high",
+  "op": "chunk_validate",
+  "input": {
+   "total": 10,
+   "index": 1,
+   "data_len": 10
+  },
+  "expected": [
+   false,
+   400,
+   "chunkIndex 超出范围（0-0）"
+  ]
+ },
+ {
+  "name": "chunk-index-neg",
+  "op": "chunk_validate",
+  "input": {
+   "total": 10,
+   "index": -1,
+   "data_len": 10
+  },
+  "expected": [
+   false,
+   400,
+   "chunkIndex 超出范围（0-0）"
+  ]
+ },
+ {
+  "name": "chunk-too-much",
+  "op": "chunk_validate",
+  "input": {
+   "total": 10,
+   "index": 0,
+   "data_len": 11
+  },
+  "expected": [
+   false,
+   400,
+   "分块数据超过应有大小"
+  ]
+ },
+ {
+  "name": "chunk-short",
+  "op": "chunk_validate",
+  "input": {
+   "total": 10,
+   "index": 0,
+   "data_len": 9
+  },
+  "expected": [
+   false,
+   400,
+   "分块数据不完整（应 10 字节，收到 9 字节）"
+  ]
+ },
+ {
+  "name": "req-mkdir-ok",
+  "op": "request_validate",
+  "input": {
+   "kind": "mkdir",
+   "home": "/home/fake",
+   "safe": "/home/fake",
+   "name": "newdir"
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "req-mkdir-slash",
+  "op": "request_validate",
+  "input": {
+   "kind": "mkdir",
+   "home": "/home/fake",
+   "safe": "/home/fake",
+   "name": "a/b"
+  },
+  "expected": [
+   false,
+   400,
+   "目录名非法"
+  ]
+ },
+ {
+  "name": "req-mkdir-empty",
+  "op": "request_validate",
+  "input": {
+   "kind": "mkdir",
+   "home": "/home/fake",
+   "safe": "",
+   "name": ""
+  },
+  "expected": [
+   false,
+   400,
+   "path 与 name 至少给一个"
+  ]
+ },
+ {
+  "name": "req-delete-home",
+  "op": "request_validate",
+  "input": {
+   "kind": "delete",
+   "home": "/home/fake",
+   "safe": "/home/fake"
+  },
+  "expected": [
+   false,
+   400,
+   "不能删除家目录本身"
+  ]
+ },
+ {
+  "name": "req-rename-home",
+  "op": "request_validate",
+  "input": {
+   "kind": "rename",
+   "home": "/home/fake",
+   "safe": "/home/fake"
+  },
+  "expected": [
+   false,
+   400,
+   "不能重命名家目录本身"
+  ]
+ },
+ {
+  "name": "req-delete-ok",
+  "op": "request_validate",
+  "input": {
+   "kind": "delete",
+   "home": "/home/fake",
+   "safe": "/home/fake/a"
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "req-download-dir",
+  "op": "request_validate",
+  "input": {
+   "kind": "download",
+   "is_dir": true
+  },
+  "expected": [
+   false,
+   400,
+   "不能下载目录"
+  ]
+ },
+ {
+  "name": "req-read-bin",
+  "op": "request_validate",
+  "input": {
+   "kind": "read",
+   "filename": "a.bin",
+   "is_dir": false,
+   "size": 1
+  },
+  "expected": [
+   false,
+   415,
+   "仅支持编辑文本文件，请下载查看"
+  ]
+ },
+ {
+  "name": "req-read-dir",
+  "op": "request_validate",
+  "input": {
+   "kind": "read",
+   "filename": "a.txt",
+   "is_dir": true,
+   "size": 1
+  },
+  "expected": [
+   false,
+   400,
+   "不能编辑目录"
+  ]
+ },
+ {
+  "name": "req-read-big",
+  "op": "request_validate",
+  "input": {
+   "kind": "read",
+   "filename": "a.txt",
+   "is_dir": false,
+   "size": 1048577
+  },
+  "expected": [
+   false,
+   413,
+   "文件超过在线编辑上限（1024KB），请下载编辑"
+  ]
+ },
+ {
+  "name": "req-write-bin",
+  "op": "request_validate",
+  "input": {
+   "kind": "write",
+   "filename": "a.bin",
+   "content_len": 1
+  },
+  "expected": [
+   false,
+   415,
+   "仅支持编辑文本文件"
+  ]
+ },
+ {
+  "name": "req-write-big",
+  "op": "request_validate",
+  "input": {
+   "kind": "write",
+   "filename": "a.txt",
+   "content_len": 1048577
+  },
+  "expected": [
+   false,
+   413,
+   "内容超过在线编辑上限（1MB）"
+  ]
+ },
+ {
+  "name": "req-upload-big",
+  "op": "request_validate",
+  "input": {
+   "kind": "upload",
+   "filename": "a.bin",
+   "size": 104857601
+  },
+  "expected": [
+   false,
+   413,
+   "文件超过上传上限（100MB）"
+  ]
+ },
+ {
+  "name": "req-upload-badname",
+  "op": "request_validate",
+  "input": {
+   "kind": "upload",
+   "filename": "dir/",
+   "size": 1
+  },
+  "expected": [
+   false,
+   400,
+   "文件名非法"
+  ]
+ },
+ {
+  "name": "req-unknown",
+  "op": "request_validate",
+  "input": {
+   "kind": "whatever"
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "constants",
+  "op": "sftp_constants",
+  "input": {},
+  "expected": {
+   "max_upload": 104857600,
+   "max_edit": 1048576,
+   "chunk_size": 65536,
+   "upload_chunk_size": 1048576,
+   "stale_hours": 24,
+   "text_ext_count": 56
+  }
+ }
+]

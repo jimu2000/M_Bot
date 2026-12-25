@@ -1,0 +1,1808 @@
+[
+ {
+  "op": "hash_format",
+  "name": "basic",
+  "input": {
+   "password": "fake-pass-1",
+   "salt_hex": "00112233445566778899aabbccddeeff",
+   "iterations": 1000
+  },
+  "expected": "pbkdf2_sha256$1000$00112233445566778899aabbccddeeff$22222021f8a1e8f418edfd93623b659fece7558679f665bf472f8f274ff38fb2"
+ },
+ {
+  "op": "hash_format",
+  "name": "one-iter",
+  "input": {
+   "password": "x",
+   "salt_hex": "00ff",
+   "iterations": 1
+  },
+  "expected": "pbkdf2_sha256$1$00ff$083ed13eedfb709c12e47b5908856a0207cf97c5e03418d74ab550e0170b5d5e"
+ },
+ {
+  "op": "hash_format",
+  "name": "unicode-pw",
+  "input": {
+   "password": "假密码",
+   "salt_hex": "00112233445566778899aabbccddeeff",
+   "iterations": 10
+  },
+  "expected": "pbkdf2_sha256$10$00112233445566778899aabbccddeeff$d5db226d517a1d659d4800998a51333b7bac5f851b2e7c178ce56dd6b16a79dd"
+ },
+ {
+  "op": "hash_format",
+  "name": "empty-pw",
+  "input": {
+   "password": "",
+   "salt_hex": "00112233445566778899aabbccddeeff",
+   "iterations": 10
+  },
+  "expected": "pbkdf2_sha256$10$00112233445566778899aabbccddeeff$155f4450f9416939ba4498861285e95ec91c1ff2929eb52dd898d88dacd25831"
+ },
+ {
+  "op": "hash_format",
+  "name": "bad-salt",
+  "input": {
+   "password": "x",
+   "salt_hex": "zz",
+   "iterations": 10
+  },
+  "expected": "pbkdf2_sha256$10$zz$f1d88a29cb4fdabc0e76fe2be00042fd3095390835048bf1ff6661754c7e1cf1"
+ },
+ {
+  "op": "hash_format",
+  "name": "odd-salt",
+  "input": {
+   "password": "x",
+   "salt_hex": "abc",
+   "iterations": 10
+  },
+  "expected": "pbkdf2_sha256$10$abc$f1d88a29cb4fdabc0e76fe2be00042fd3095390835048bf1ff6661754c7e1cf1"
+ },
+ {
+  "op": "hash_format",
+  "name": "zero-iter-clamp",
+  "input": {
+   "password": "x",
+   "salt_hex": "00112233445566778899aabbccddeeff",
+   "iterations": 0
+  },
+  "expected": "pbkdf2_sha256$1$00112233445566778899aabbccddeeff$381ed8039b02373766e7360df729359622d2623b694342c087f64ee32381c5b0"
+ },
+ {
+  "op": "hash_format",
+  "name": "str-iter",
+  "input": {
+   "password": "x",
+   "salt_hex": "00112233445566778899aabbccddeeff",
+   "iterations": " 25 "
+  },
+  "expected": "pbkdf2_sha256$25$00112233445566778899aabbccddeeff$c5e55d0532e58cd913e10b8c70219405118c40243fd1647e1a2c70056485ed14"
+ },
+ {
+  "op": "hash_iterations",
+  "name": "ok",
+  "input": {
+   "stored": "pbkdf2_sha256$1000$00112233445566778899aabbccddeeff$22222021f8a1e8f418edfd93623b659fece7558679f665bf472f8f274ff38fb2"
+  },
+  "expected": 1000
+ },
+ {
+  "op": "hash_iterations",
+  "name": "none",
+  "input": {
+   "stored": null
+  },
+  "expected": null
+ },
+ {
+  "op": "hash_iterations",
+  "name": "empty",
+  "input": {
+   "stored": ""
+  },
+  "expected": null
+ },
+ {
+  "op": "hash_iterations",
+  "name": "wrong-prefix",
+  "input": {
+   "stored": "bcrypt$1000$aa$bb"
+  },
+  "expected": null
+ },
+ {
+  "op": "hash_iterations",
+  "name": "three-parts",
+  "input": {
+   "stored": "pbkdf2_sha256$1000$aa"
+  },
+  "expected": null
+ },
+ {
+  "op": "hash_iterations",
+  "name": "five-parts",
+  "input": {
+   "stored": "pbkdf2_sha256$1000$aa$bb$cc"
+  },
+  "expected": null
+ },
+ {
+  "op": "hash_iterations",
+  "name": "non-int",
+  "input": {
+   "stored": "pbkdf2_sha256$abc$aa$bb"
+  },
+  "expected": null
+ },
+ {
+  "op": "hash_iterations",
+  "name": "underscore",
+  "input": {
+   "stored": "pbkdf2_sha256$1_000$aa$bb"
+  },
+  "expected": 1000
+ },
+ {
+  "op": "hash_iterations",
+  "name": "negative",
+  "input": {
+   "stored": "pbkdf2_sha256$-5$aa$bb"
+  },
+  "expected": -5
+ },
+ {
+  "op": "needs_rehash",
+  "name": "low",
+  "input": {
+   "stored": "pbkdf2_sha256$999$00112233445566778899aabbccddeeff$1cfd2c90fac0752389cfa2d24ca769513d17f4fe4bcd34ea17bc59f41c1dfce5"
+  },
+  "expected": true
+ },
+ {
+  "op": "needs_rehash",
+  "name": "edge-600k",
+  "input": {
+   "stored": "pbkdf2_sha256$600000$00112233445566778899aabbccddeeff$0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "expected": false
+ },
+ {
+  "op": "needs_rehash",
+  "name": "unparseable",
+  "input": {
+   "stored": "garbage"
+  },
+  "expected": false
+ },
+ {
+  "op": "needs_rehash",
+  "name": "none",
+  "input": {
+   "stored": null
+  },
+  "expected": false
+ },
+ {
+  "op": "verify_password",
+  "name": "ok",
+  "input": {
+   "password": "fake-pass-1",
+   "stored": "pbkdf2_sha256$1000$00112233445566778899aabbccddeeff$22222021f8a1e8f418edfd93623b659fece7558679f665bf472f8f274ff38fb2"
+  },
+  "expected": true
+ },
+ {
+  "op": "verify_password",
+  "name": "wrong",
+  "input": {
+   "password": "fake-pass-2",
+   "stored": "pbkdf2_sha256$1000$00112233445566778899aabbccddeeff$22222021f8a1e8f418edfd93623b659fece7558679f665bf472f8f274ff38fb2"
+  },
+  "expected": false
+ },
+ {
+  "op": "verify_password",
+  "name": "empty-pw",
+  "input": {
+   "password": "",
+   "stored": "pbkdf2_sha256$1000$00112233445566778899aabbccddeeff$22222021f8a1e8f418edfd93623b659fece7558679f665bf472f8f274ff38fb2"
+  },
+  "expected": false
+ },
+ {
+  "op": "verify_password",
+  "name": "no-stored",
+  "input": {
+   "password": "x",
+   "stored": null
+  },
+  "expected": false
+ },
+ {
+  "op": "verify_password",
+  "name": "bad-hex-salt",
+  "input": {
+   "password": "x",
+   "stored": "pbkdf2_sha256$10$zz$0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "expected": false
+ },
+ {
+  "op": "verify_password",
+  "name": "bad-hex-hash",
+  "input": {
+   "password": "x",
+   "stored": "pbkdf2_sha256$10$00112233445566778899aabbccddeeff$zz"
+  },
+  "expected": false
+ },
+ {
+  "op": "verify_password",
+  "name": "uppercase-hash",
+  "input": {
+   "password": "fake-pass-1",
+   "stored": "pbkdf2_sha256$1000$00112233445566778899AABBCCDDEEFF$22222021F8A1E8F418EDFD93623B659FECE7558679F665BF472F8F274FF38FB2"
+  },
+  "expected": false
+ },
+ {
+  "op": "verify_password",
+  "name": "zero-iter",
+  "input": {
+   "password": "x",
+   "stored": "pbkdf2_sha256$0$00112233445566778899aabbccddeeff$0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "expected": false
+ },
+ {
+  "op": "password_version",
+  "name": "int",
+  "input": {
+   "row_value": 3
+  },
+  "expected": 3
+ },
+ {
+  "op": "password_version",
+  "name": "missing",
+  "input": {
+   "row_value": null
+  },
+  "expected": 0
+ },
+ {
+  "op": "password_version",
+  "name": "str",
+  "input": {
+   "row_value": "7"
+  },
+  "expected": 7
+ },
+ {
+  "op": "password_version",
+  "name": "garbage",
+  "input": {
+   "row_value": "x"
+  },
+  "expected": 0
+ },
+ {
+  "op": "password_version",
+  "name": "float",
+  "input": {
+   "row_value": 2.9
+  },
+  "expected": 2
+ },
+ {
+  "op": "password_version",
+  "name": "bool",
+  "input": {
+   "row_value": true
+  },
+  "expected": 1
+ },
+ {
+  "op": "purge_cap",
+  "name": "expired-only",
+  "input": {
+   "records": [
+    {
+     "id": "a",
+     "expires": 100
+    },
+    {
+     "id": "b",
+     "expires": 200
+    },
+    {
+     "id": "c",
+     "expires": 300
+    },
+    {
+     "id": "d",
+     "expires": 400
+    }
+   ],
+   "now": 150,
+   "max_stored": 1000
+  },
+  "expected": [
+   [
+    "b",
+    "c",
+    "d"
+   ],
+   [
+    "a"
+   ]
+  ]
+ },
+ {
+  "op": "purge_cap",
+  "name": "cap-excess",
+  "input": {
+   "records": [
+    {
+     "id": "a",
+     "expires": 100
+    },
+    {
+     "id": "b",
+     "expires": 200
+    },
+    {
+     "id": "c",
+     "expires": 300
+    },
+    {
+     "id": "d",
+     "expires": 400
+    }
+   ],
+   "now": 50,
+   "max_stored": 3
+  },
+  "expected": [
+   [
+    "c",
+    "d"
+   ],
+   [
+    "a",
+    "b"
+   ]
+  ]
+ },
+ {
+  "op": "purge_cap",
+  "name": "cap-exact",
+  "input": {
+   "records": [
+    {
+     "id": "a",
+     "expires": 100
+    },
+    {
+     "id": "b",
+     "expires": 200
+    },
+    {
+     "id": "c",
+     "expires": 300
+    },
+    {
+     "id": "d",
+     "expires": 400
+    }
+   ],
+   "now": 50,
+   "max_stored": 4
+  },
+  "expected": [
+   [
+    "b",
+    "c",
+    "d"
+   ],
+   [
+    "a"
+   ]
+  ]
+ },
+ {
+  "op": "purge_cap",
+  "name": "cap-under",
+  "input": {
+   "records": [
+    {
+     "id": "a",
+     "expires": 100
+    },
+    {
+     "id": "b",
+     "expires": 200
+    },
+    {
+     "id": "c",
+     "expires": 300
+    },
+    {
+     "id": "d",
+     "expires": 400
+    }
+   ],
+   "now": 50,
+   "max_stored": 5
+  },
+  "expected": [
+   [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   []
+  ]
+ },
+ {
+  "op": "purge_cap",
+  "name": "all-expired",
+  "input": {
+   "records": [
+    {
+     "id": "a",
+     "expires": 100
+    },
+    {
+     "id": "b",
+     "expires": 200
+    },
+    {
+     "id": "c",
+     "expires": 300
+    },
+    {
+     "id": "d",
+     "expires": 400
+    }
+   ],
+   "now": 400,
+   "max_stored": 1000
+  },
+  "expected": [
+   [],
+   [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  ]
+ },
+ {
+  "op": "purge_cap",
+  "name": "empty",
+  "input": {
+   "records": [],
+   "now": 50,
+   "max_stored": 1000
+  },
+  "expected": [
+   [],
+   []
+  ]
+ },
+ {
+  "op": "purge_cap",
+  "name": "tie-expires",
+  "input": {
+   "records": [
+    {
+     "id": "a",
+     "expires": 200
+    },
+    {
+     "id": "b",
+     "expires": 200
+    },
+    {
+     "id": "c",
+     "expires": 200
+    }
+   ],
+   "now": 50,
+   "max_stored": 2
+  },
+  "expected": [
+   [
+    "c"
+   ],
+   [
+    "a",
+    "b"
+   ]
+  ]
+ },
+ {
+  "op": "purge_cap",
+  "name": "missing-expires",
+  "input": {
+   "records": [
+    {
+     "id": "a"
+    }
+   ],
+   "now": 50,
+   "max_stored": 1000
+  },
+  "expected": [
+   [],
+   [
+    "a"
+   ]
+  ]
+ },
+ {
+  "op": "purge_cap",
+  "name": "default-cap",
+  "input": {
+   "records": [
+    {
+     "id": "a",
+     "expires": 100
+    },
+    {
+     "id": "b",
+     "expires": 200
+    },
+    {
+     "id": "c",
+     "expires": 300
+    },
+    {
+     "id": "d",
+     "expires": 400
+    }
+   ],
+   "now": 50,
+   "max_stored": null
+  },
+  "expected": [
+   [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   []
+  ]
+ },
+ {
+  "op": "can_send",
+  "name": "never",
+  "input": {
+   "last_sent": null,
+   "cooldown": null,
+   "now": 1000
+  },
+  "expected": [
+   true,
+   0
+  ]
+ },
+ {
+  "op": "can_send",
+  "name": "cooling",
+  "input": {
+   "last_sent": 1000,
+   "cooldown": 60,
+   "now": 1030
+  },
+  "expected": [
+   false,
+   30
+  ]
+ },
+ {
+  "op": "can_send",
+  "name": "exactly-done",
+  "input": {
+   "last_sent": 1000,
+   "cooldown": 60,
+   "now": 1060
+  },
+  "expected": [
+   true,
+   0
+  ]
+ },
+ {
+  "op": "can_send",
+  "name": "sub-second",
+  "input": {
+   "last_sent": 1000,
+   "cooldown": 60,
+   "now": 1059.5
+  },
+  "expected": [
+   true,
+   0
+  ]
+ },
+ {
+  "op": "can_send",
+  "name": "default-cooldown",
+  "input": {
+   "last_sent": 1000,
+   "cooldown": null,
+   "now": 1030
+  },
+  "expected": [
+   false,
+   30
+  ]
+ },
+ {
+  "op": "code_create",
+  "name": "random",
+  "input": {
+   "code": null,
+   "random_value": 123456,
+   "code_id": "cid1",
+   "now": 1000,
+   "expire": null
+  },
+  "expected": {
+   "code_id": "cid1",
+   "code": "223456",
+   "expires": 1300,
+   "failures": 0
+  }
+ },
+ {
+  "op": "code_create",
+  "name": "random-zero",
+  "input": {
+   "code": null,
+   "random_value": 0,
+   "code_id": "cid2",
+   "now": 1000,
+   "expire": 300
+  },
+  "expected": {
+   "code_id": "cid2",
+   "code": "100000",
+   "expires": 1300,
+   "failures": 0
+  }
+ },
+ {
+  "op": "code_create",
+  "name": "random-max",
+  "input": {
+   "code": null,
+   "random_value": 899999,
+   "code_id": "cid3",
+   "now": 1000,
+   "expire": 60
+  },
+  "expected": {
+   "code_id": "cid3",
+   "code": "999999",
+   "expires": 1060,
+   "failures": 0
+  }
+ },
+ {
+  "op": "code_create",
+  "name": "given",
+  "input": {
+   "code": "654321",
+   "random_value": 0,
+   "code_id": "cid4",
+   "now": 1000,
+   "expire": null
+  },
+  "expected": {
+   "code_id": "cid4",
+   "code": "654321",
+   "expires": 1300,
+   "failures": 0
+  }
+ },
+ {
+  "op": "code_verify",
+  "name": "ok",
+  "input": {
+   "record": {
+    "code_id": "cid1",
+    "code": "223456",
+    "expires": 1300,
+    "failures": 0
+   },
+   "code_id": "cid1",
+   "code": "223456",
+   "now": 1100
+  },
+  "expected": [
+   true,
+   "delete",
+   null
+  ]
+ },
+ {
+  "op": "code_verify",
+  "name": "ok-strip",
+  "input": {
+   "record": {
+    "code_id": "cid1",
+    "code": "223456",
+    "expires": 1300,
+    "failures": 0
+   },
+   "code_id": "cid1",
+   "code": " 223456 ",
+   "now": 1100
+  },
+  "expected": [
+   true,
+   "delete",
+   null
+  ]
+ },
+ {
+  "op": "code_verify",
+  "name": "wrong",
+  "input": {
+   "record": {
+    "code_id": "cid1",
+    "code": "223456",
+    "expires": 1300,
+    "failures": 0
+   },
+   "code_id": "cid1",
+   "code": "000000",
+   "now": 1100
+  },
+  "expected": [
+   false,
+   "update",
+   {
+    "code_id": "cid1",
+    "code": "223456",
+    "expires": 1300,
+    "failures": 1
+   }
+  ]
+ },
+ {
+  "op": "code_verify",
+  "name": "wrong-4th",
+  "input": {
+   "record": {
+    "code_id": "cid1",
+    "code": "223456",
+    "expires": 1300,
+    "failures": 3
+   },
+   "code_id": "cid1",
+   "code": "000000",
+   "now": 1100
+  },
+  "expected": [
+   false,
+   "update",
+   {
+    "code_id": "cid1",
+    "code": "223456",
+    "expires": 1300,
+    "failures": 4
+   }
+  ]
+ },
+ {
+  "op": "code_verify",
+  "name": "wrong-5th",
+  "input": {
+   "record": {
+    "code_id": "cid1",
+    "code": "223456",
+    "expires": 1300,
+    "failures": 4
+   },
+   "code_id": "cid1",
+   "code": "000000",
+   "now": 1100
+  },
+  "expected": [
+   false,
+   "delete",
+   null
+  ]
+ },
+ {
+  "op": "code_verify",
+  "name": "expired",
+  "input": {
+   "record": {
+    "code_id": "cid1",
+    "code": "223456",
+    "expires": 1300,
+    "failures": 0
+   },
+   "code_id": "cid1",
+   "code": "223456",
+   "now": 1300
+  },
+  "expected": [
+   false,
+   "delete",
+   null
+  ]
+ },
+ {
+  "op": "code_verify",
+  "name": "no-record",
+  "input": {
+   "record": null,
+   "code_id": "cid1",
+   "code": "223456",
+   "now": 1100
+  },
+  "expected": [
+   false,
+   "none",
+   null
+  ]
+ },
+ {
+  "op": "code_verify",
+  "name": "no-id",
+  "input": {
+   "record": {
+    "code_id": "cid1",
+    "code": "223456",
+    "expires": 1300,
+    "failures": 0
+   },
+   "code_id": "",
+   "code": "223456",
+   "now": 1100
+  },
+  "expected": [
+   false,
+   "none",
+   {
+    "code_id": "cid1",
+    "code": "223456",
+    "expires": 1300,
+    "failures": 0
+   }
+  ]
+ },
+ {
+  "op": "code_verify",
+  "name": "no-code",
+  "input": {
+   "record": {
+    "code_id": "cid1",
+    "code": "223456",
+    "expires": 1300,
+    "failures": 0
+   },
+   "code_id": "cid1",
+   "code": "",
+   "now": 1100
+  },
+  "expected": [
+   false,
+   "none",
+   {
+    "code_id": "cid1",
+    "code": "223456",
+    "expires": 1300,
+    "failures": 0
+   }
+  ]
+ },
+ {
+  "op": "code_verify",
+  "name": "int-code",
+  "input": {
+   "record": {
+    "code_id": "cid1",
+    "code": "223456",
+    "expires": 1300,
+    "failures": 0
+   },
+   "code_id": "cid1",
+   "code": 223456,
+   "now": 1100
+  },
+  "expected": [
+   true,
+   "delete",
+   null
+  ]
+ },
+ {
+  "op": "send_limit",
+  "name": "ok",
+  "input": {
+   "row": {
+    "hour_window": 25,
+    "hour_count": 3,
+    "day_window": 1,
+    "day_count": 5
+   },
+   "now": 90000
+  },
+  "expected": [
+   true,
+   0,
+   ""
+  ]
+ },
+ {
+  "op": "send_limit",
+  "name": "hourly",
+  "input": {
+   "row": {
+    "hour_window": 25,
+    "hour_count": 10,
+    "day_window": 1,
+    "day_count": 10
+   },
+   "now": 90000
+  },
+  "expected": [
+   false,
+   3601,
+   "hourly"
+  ]
+ },
+ {
+  "op": "send_limit",
+  "name": "daily",
+  "input": {
+   "row": {
+    "hour_window": 25,
+    "hour_count": 2,
+    "day_window": 1,
+    "day_count": 30
+   },
+   "now": 90000
+  },
+  "expected": [
+   false,
+   82801,
+   "daily"
+  ]
+ },
+ {
+  "op": "send_limit",
+  "name": "stale-windows",
+  "input": {
+   "row": {
+    "hour_window": 24,
+    "hour_count": 99,
+    "day_window": 0,
+    "day_count": 99
+   },
+   "now": 90000
+  },
+  "expected": [
+   true,
+   0,
+   ""
+  ]
+ },
+ {
+  "op": "send_limit",
+  "name": "no-row",
+  "input": {
+   "row": null,
+   "now": 90000
+  },
+  "expected": [
+   true,
+   0,
+   ""
+  ]
+ },
+ {
+  "op": "record_send",
+  "name": "same-window",
+  "input": {
+   "row": {
+    "hour_window": 25,
+    "hour_count": 3,
+    "day_window": 1,
+    "day_count": 5
+   },
+   "now": 90000
+  },
+  "expected": {
+   "hour_window": 25,
+   "hour_count": 4,
+   "day_window": 1,
+   "day_count": 6
+  }
+ },
+ {
+  "op": "record_send",
+  "name": "stale",
+  "input": {
+   "row": {
+    "hour_window": 24,
+    "hour_count": 99,
+    "day_window": 0,
+    "day_count": 99
+   },
+   "now": 90000
+  },
+  "expected": {
+   "hour_window": 25,
+   "hour_count": 1,
+   "day_window": 1,
+   "day_count": 1
+  }
+ },
+ {
+  "op": "record_send",
+  "name": "no-row",
+  "input": {
+   "row": null,
+   "now": 90000
+  },
+  "expected": {
+   "hour_window": 25,
+   "hour_count": 1,
+   "day_window": 1,
+   "day_count": 1
+  }
+ },
+ {
+  "op": "reserve_send",
+  "name": "ok",
+  "input": {
+   "last_sent": null,
+   "row": {
+    "hour_window": 25,
+    "hour_count": 3,
+    "day_window": 1,
+    "day_count": 5
+   },
+   "cooldown": 60,
+   "now": 90000
+  },
+  "expected": [
+   true,
+   0,
+   "",
+   90000,
+   {
+    "hour_window": 25,
+    "hour_count": 4,
+    "day_window": 1,
+    "day_count": 6
+   }
+  ]
+ },
+ {
+  "op": "reserve_send",
+  "name": "cooldown",
+  "input": {
+   "last_sent": 89990,
+   "row": {
+    "hour_window": 25,
+    "hour_count": 3,
+    "day_window": 1,
+    "day_count": 5
+   },
+   "cooldown": 60,
+   "now": 90000
+  },
+  "expected": [
+   false,
+   50,
+   "cooldown",
+   89990,
+   {
+    "hour_window": 25,
+    "hour_count": 3,
+    "day_window": 1,
+    "day_count": 5
+   }
+  ]
+ },
+ {
+  "op": "reserve_send",
+  "name": "hourly",
+  "input": {
+   "last_sent": null,
+   "row": {
+    "hour_window": 25,
+    "hour_count": 10,
+    "day_window": 1,
+    "day_count": 10
+   },
+   "cooldown": 60,
+   "now": 90000
+  },
+  "expected": [
+   false,
+   3601,
+   "hourly",
+   null,
+   {
+    "hour_window": 25,
+    "hour_count": 10,
+    "day_window": 1,
+    "day_count": 10
+   }
+  ]
+ },
+ {
+  "op": "reserve_send",
+  "name": "daily",
+  "input": {
+   "last_sent": 86400,
+   "row": {
+    "hour_window": 25,
+    "hour_count": 2,
+    "day_window": 1,
+    "day_count": 30
+   },
+   "cooldown": 60,
+   "now": 90000
+  },
+  "expected": [
+   false,
+   82801,
+   "daily",
+   86400,
+   {
+    "hour_window": 25,
+    "hour_count": 2,
+    "day_window": 1,
+    "day_count": 30
+   }
+  ]
+ },
+ {
+  "op": "release_send",
+  "name": "decrement",
+  "input": {
+   "row": {
+    "hour_window": 25,
+    "hour_count": 3,
+    "day_window": 1,
+    "day_count": 5
+   },
+   "now": 90000
+  },
+  "expected": [
+   null,
+   {
+    "hour_window": 25,
+    "hour_count": 2,
+    "day_window": 1,
+    "day_count": 4
+   }
+  ]
+ },
+ {
+  "op": "release_send",
+  "name": "floor-zero",
+  "input": {
+   "row": {
+    "hour_window": 25,
+    "hour_count": 0,
+    "day_window": 1,
+    "day_count": 0
+   },
+   "now": 90000
+  },
+  "expected": [
+   null,
+   {
+    "hour_window": 25,
+    "hour_count": 0,
+    "day_window": 1,
+    "day_count": 0
+   }
+  ]
+ },
+ {
+  "op": "release_send",
+  "name": "stale",
+  "input": {
+   "row": {
+    "hour_window": 24,
+    "hour_count": 99,
+    "day_window": 0,
+    "day_count": 99
+   },
+   "now": 90000
+  },
+  "expected": [
+   null,
+   {
+    "hour_window": 25,
+    "hour_count": 0,
+    "day_window": 1,
+    "day_count": 0
+   }
+  ]
+ },
+ {
+  "op": "release_send",
+  "name": "no-row",
+  "input": {
+   "row": null,
+   "now": 90000
+  },
+  "expected": [
+   null,
+   null
+  ]
+ },
+ {
+  "op": "magic_consume",
+  "name": "valid",
+  "input": {
+   "expires": 2000,
+   "token": "fake-token",
+   "now": 1000
+  },
+  "expected": [
+   true,
+   true
+  ]
+ },
+ {
+  "op": "magic_consume",
+  "name": "expired",
+  "input": {
+   "expires": 1000,
+   "token": "fake-token",
+   "now": 1000
+  },
+  "expected": [
+   false,
+   true
+  ]
+ },
+ {
+  "op": "magic_consume",
+  "name": "no-token",
+  "input": {
+   "expires": 2000,
+   "token": "",
+   "now": 1000
+  },
+  "expected": [
+   false,
+   false
+  ]
+ },
+ {
+  "op": "magic_consume",
+  "name": "no-expires",
+  "input": {
+   "expires": null,
+   "token": "fake-token",
+   "now": 1000
+  },
+  "expected": [
+   false,
+   true
+  ]
+ },
+ {
+  "op": "reauth_hash",
+  "name": "token",
+  "input": {
+   "token": "fake-token"
+  },
+  "expected": "e1466187c844c921b622aff2197444cfdc2c87489f7a6e71cef47b31a1602ced"
+ },
+ {
+  "op": "reauth_hash",
+  "name": "empty",
+  "input": {
+   "token": ""
+  },
+  "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "op": "reauth_hash",
+  "name": "none",
+  "input": {
+   "token": null
+  },
+  "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "op": "reauth_fresh",
+  "name": "fresh",
+  "input": {
+   "token": "t",
+   "reauth_at": 1000,
+   "now": 1500,
+   "limit": null
+  },
+  "expected": true
+ },
+ {
+  "op": "reauth_fresh",
+  "name": "edge",
+  "input": {
+   "token": "t",
+   "reauth_at": 1000,
+   "now": 1600,
+   "limit": null
+  },
+  "expected": false
+ },
+ {
+  "op": "reauth_fresh",
+  "name": "no-token",
+  "input": {
+   "token": "",
+   "reauth_at": 1000,
+   "now": 1100,
+   "limit": null
+  },
+  "expected": false
+ },
+ {
+  "op": "reauth_fresh",
+  "name": "no-record",
+  "input": {
+   "token": "t",
+   "reauth_at": null,
+   "now": 1100,
+   "limit": null
+  },
+  "expected": false
+ },
+ {
+  "op": "reauth_fresh",
+  "name": "custom-limit",
+  "input": {
+   "token": "t",
+   "reauth_at": 1000,
+   "now": 1030,
+   "limit": 60
+  },
+  "expected": true
+ },
+ {
+  "op": "main_validate",
+  "name": "empty",
+  "input": {
+   "password": "",
+   "confirm": ""
+  },
+  "expected": [
+   false,
+   1,
+   "密码不能为空。"
+  ]
+ },
+ {
+  "op": "main_validate",
+  "name": "mismatch",
+  "input": {
+   "password": "fake-a",
+   "confirm": "fake-b"
+  },
+  "expected": [
+   false,
+   1,
+   "两次密码不一致，请重新运行。"
+  ]
+ },
+ {
+  "op": "main_validate",
+  "name": "ok",
+  "input": {
+   "password": "fake-a",
+   "confirm": "fake-a"
+  },
+  "expected": [
+   true,
+   0,
+   [
+    "生成 Web 面板管理员密码哈希（哈希只显示一次，请妥善保存）",
+    "<hash>",
+    "把上面这行设为环境变量 MBOT_WEB_PASSWORD_HASH 后再启动面板，例如：",
+    "  export MBOT_WEB_PASSWORD_HASH='<上面那行>'"
+   ]
+  ]
+ },
+ {
+  "op": "db_path_decision",
+  "name": "none-kind",
+  "input": {
+   "kind": null,
+   "value": null,
+   "data_dir": "/tmp/fake-data",
+   "uuid_hex": "abc123"
+  },
+  "expected": {
+   "path": "file:mbot-auth-abc123?mode=memory&cache=shared",
+   "anchor": true,
+   "busy_timeout": 5000
+  }
+ },
+ {
+  "op": "db_path_decision",
+  "name": "memory-kind",
+  "input": {
+   "kind": "memory",
+   "value": null,
+   "data_dir": "/tmp/fake-data",
+   "uuid_hex": "abc123"
+  },
+  "expected": {
+   "path": "file:mbot-auth-abc123?mode=memory&cache=shared",
+   "anchor": true,
+   "busy_timeout": 5000
+  }
+ },
+ {
+  "op": "db_path_decision",
+  "name": "callable",
+  "input": {
+   "kind": "callable",
+   "value": "/tmp/fake-data/custom.db",
+   "data_dir": "/tmp/fake-data",
+   "uuid_hex": "abc123"
+  },
+  "expected": {
+   "path": "/tmp/fake-data/custom.db",
+   "anchor": false,
+   "busy_timeout": 5000
+  }
+ },
+ {
+  "op": "db_path_decision",
+  "name": "str",
+  "input": {
+   "kind": "str",
+   "value": ":memory:",
+   "data_dir": "/tmp/fake-data",
+   "uuid_hex": "abc123"
+  },
+  "expected": {
+   "path": ":memory:",
+   "anchor": false,
+   "busy_timeout": 5000
+  }
+ },
+ {
+  "op": "db_path_decision",
+  "name": "default",
+  "input": {
+   "kind": "default",
+   "value": null,
+   "data_dir": "/tmp/fake-data/",
+   "uuid_hex": "abc123"
+  },
+  "expected": {
+   "path": "/tmp/fake-data/mbot_sessions.db",
+   "anchor": false,
+   "busy_timeout": 5000
+  }
+ },
+ {
+  "op": "db_path_decision",
+  "name": "default-no-dir",
+  "input": {
+   "kind": "default",
+   "value": null,
+   "data_dir": "",
+   "uuid_hex": "abc123"
+  },
+  "expected": {
+   "path": "mbot_sessions.db",
+   "anchor": false,
+   "busy_timeout": 5000
+  }
+ },
+ {
+  "op": "is_memory_path",
+  "name": "memory",
+  "input": {
+   "path": ":memory:"
+  },
+  "expected": true
+ },
+ {
+  "op": "is_memory_path",
+  "name": "uri",
+  "input": {
+   "path": "file:mbot-auth-x?mode=memory&cache=shared"
+  },
+  "expected": true
+ },
+ {
+  "op": "is_memory_path",
+  "name": "file-no-mode",
+  "input": {
+   "path": "file:/tmp/fake.db"
+  },
+  "expected": false
+ },
+ {
+  "op": "is_memory_path",
+  "name": "plain",
+  "input": {
+   "path": "/tmp/fake.db"
+  },
+  "expected": false
+ },
+ {
+  "op": "is_memory_path",
+  "name": "mode-in-plain",
+  "input": {
+   "path": "/tmp/mode=memory.db"
+  },
+  "expected": false
+ },
+ {
+  "op": "schema_decision",
+  "name": "alters-and-chmod",
+  "input": {
+   "session_cols": [
+    "id",
+    "username"
+   ],
+   "telegram_cols": [
+    "id"
+   ],
+   "is_memory": false,
+   "modes": {
+    "file": {
+     "exists": true,
+     "mode": 420
+    },
+    "wal": {
+     "exists": true,
+     "mode": 384
+    },
+    "shm": {
+     "exists": false,
+     "mode": 420
+    }
+   }
+  },
+  "expected": {
+   "tables": [
+    "sessions",
+    "login_guard",
+    "telegram_codes",
+    "telegram_cooldowns",
+    "telegram_send_limits",
+    "magic_tokens",
+    "captchas",
+    "captcha_rate",
+    "reauth",
+    "meta"
+   ],
+   "alter_sessions_password_version": true,
+   "alter_telegram_failures": true,
+   "chmod": [
+    "file"
+   ]
+  }
+ },
+ {
+  "op": "schema_decision",
+  "name": "up-to-date",
+  "input": {
+   "session_cols": [
+    "id",
+    "password_version"
+   ],
+   "telegram_cols": [
+    "id",
+    "failures"
+   ],
+   "is_memory": false,
+   "modes": {
+    "file": {
+     "exists": true,
+     "mode": 384
+    }
+   }
+  },
+  "expected": {
+   "tables": [
+    "sessions",
+    "login_guard",
+    "telegram_codes",
+    "telegram_cooldowns",
+    "telegram_send_limits",
+    "magic_tokens",
+    "captchas",
+    "captcha_rate",
+    "reauth",
+    "meta"
+   ],
+   "alter_sessions_password_version": false,
+   "alter_telegram_failures": false,
+   "chmod": []
+  }
+ },
+ {
+  "op": "schema_decision",
+  "name": "memory-no-chmod",
+  "input": {
+   "session_cols": [],
+   "telegram_cols": [],
+   "is_memory": true,
+   "modes": {
+    "file": {
+     "exists": true,
+     "mode": 420
+    },
+    "wal": {
+     "exists": true,
+     "mode": 384
+    },
+    "shm": {
+     "exists": false,
+     "mode": 420
+    }
+   }
+  },
+  "expected": {
+   "tables": [
+    "sessions",
+    "login_guard",
+    "telegram_codes",
+    "telegram_cooldowns",
+    "telegram_send_limits",
+    "magic_tokens",
+    "captchas",
+    "captcha_rate",
+    "reauth",
+    "meta"
+   ],
+   "alter_sessions_password_version": false,
+   "alter_telegram_failures": false,
+   "chmod": []
+  }
+ },
+ {
+  "op": "schema_decision",
+  "name": "no-cols",
+  "input": {
+   "session_cols": null,
+   "telegram_cols": null,
+   "is_memory": false,
+   "modes": null
+  },
+  "expected": {
+   "tables": [
+    "sessions",
+    "login_guard",
+    "telegram_codes",
+    "telegram_cooldowns",
+    "telegram_send_limits",
+    "magic_tokens",
+    "captchas",
+    "captcha_rate",
+    "reauth",
+    "meta"
+   ],
+   "alter_sessions_password_version": false,
+   "alter_telegram_failures": false,
+   "chmod": []
+  }
+ },
+ {
+  "op": "connect_decision",
+  "name": "file-new",
+  "input": {
+   "path": "/tmp/fake.db",
+   "schema_done": false
+  },
+  "expected": {
+   "uri": false,
+   "timeout": 5,
+   "busy_timeout": 5000,
+   "wal": true,
+   "synchronous": "NORMAL",
+   "create_schema": true
+  }
+ },
+ {
+  "op": "connect_decision",
+  "name": "file-done",
+  "input": {
+   "path": "/tmp/fake.db",
+   "schema_done": true
+  },
+  "expected": {
+   "uri": false,
+   "timeout": 5,
+   "busy_timeout": 5000,
+   "wal": true,
+   "synchronous": "NORMAL",
+   "create_schema": false
+  }
+ },
+ {
+  "op": "connect_decision",
+  "name": "memory",
+  "input": {
+   "path": ":memory:",
+   "schema_done": false
+  },
+  "expected": {
+   "uri": true,
+   "timeout": 5,
+   "busy_timeout": 5000,
+   "wal": false,
+   "synchronous": null,
+   "create_schema": true
+  }
+ },
+ {
+  "op": "transaction_decision",
+  "name": "immediate-commit",
+  "input": {
+   "immediate": true,
+   "failed": false
+  },
+  "expected": {
+   "begin": "BEGIN IMMEDIATE",
+   "finish": "commit",
+   "close": true,
+   "suppress": false
+  }
+ },
+ {
+  "op": "transaction_decision",
+  "name": "plain-rollback",
+  "input": {
+   "immediate": false,
+   "failed": true
+  },
+  "expected": {
+   "begin": "BEGIN",
+   "finish": "rollback",
+   "close": true,
+   "suppress": false
+  }
+ },
+ {
+  "op": "auth_constants",
+  "name": "all",
+  "input": {},
+  "expected": {
+   "hash_algorithm": "sha256",
+   "iterations": 600000,
+   "salt_bytes": 16,
+   "prefix": "pbkdf2_sha256",
+   "telegram_expire": 300,
+   "telegram_cooldown": 60,
+   "telegram_max_failures": 5,
+   "telegram_hourly_limit": 10,
+   "telegram_daily_limit": 30,
+   "magic_expire": 300,
+   "telegram_max_stored": 1000,
+   "magic_max_stored": 1000,
+   "reauth_limit": 600,
+   "db_filename": "mbot_sessions.db",
+   "busy_timeout": 5000
+  }
+ }
+]

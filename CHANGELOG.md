@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.48] - 2026-12-25
+
+- **batch35-batch52 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch35-core/`（oci/rescue 决策 10 ops，差分 93/93）、`rust/batch36-core/`（oci/grabber 9 ops，差分 74/74）、`rust/batch37-core/`（oci/network 13 ops，差分 82/82）、`rust/batch38-core/`（oci/client 7 ops，差分 96/96）、`rust/batch39-core/`（oci/iam 12 ops，差分 81/81）、`rust/batch40-core/`（oci/tftp_server 14 ops，差分 80/80）、`rust/batch41-core/`（oci/sftp_rescue 14 ops，差分 87/87）、`rust/batch42-core/`（web/security 10 ops，差分 119/119）、`rust/batch43-core/`（web/captcha 8 ops，差分 50/50）、`rust/batch44-core/`（web/oci_cache 11 ops，差分 62/62）、`rust/batch45-core/`（web/deps 17 ops，差分 68/68）、`rust/batch46-core/`（web/config 13 ops，差分 73/73）、`rust/batch47-core/`（web/sftp 20 ops，差分 108/108）、`rust/batch48-core/`（web/ssh 组1 26 ops，差分 96/96）、`rust/batch49-core/`（web/ssh 组2 32 ops，差分 115/115）、`rust/batch50-core/`（web/app + telegram_notify 12 ops，差分 72/72）、`rust/batch51-core/`（web/auth + auth_store 未覆盖 23 ops，差分 115/115）、`rust/batch52-core/`（web/routes/auth 20 ops，差分 86/86）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限、错误信封各 3/3、cargo test 各 4/4、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
+
 ## [3.47] - 2026-12-25
 
 - **batch34 纯逻辑 Rust 入仓（影子池）**：`rust/batch34-core/`（oci/instance 8 ops，差分 57/57、错误信封 3/3、fuzz 800/800、cargo test 4/4）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。

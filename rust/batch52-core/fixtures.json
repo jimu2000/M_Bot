@@ -1,0 +1,1581 @@
+[
+ {
+  "op": "password_matches",
+  "name": "ok",
+  "input": {
+   "username": "admin",
+   "password": "fake-pass-1",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": true
+  },
+  "expected": true
+ },
+ {
+  "op": "password_matches",
+  "name": "empty-pw",
+  "input": {
+   "username": "admin",
+   "password": "",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": true
+  },
+  "expected": false
+ },
+ {
+  "op": "password_matches",
+  "name": "wrong-user",
+  "input": {
+   "username": "root",
+   "password": "x",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": true
+  },
+  "expected": false
+ },
+ {
+  "op": "password_matches",
+  "name": "no-hash",
+  "input": {
+   "username": "admin",
+   "password": "x",
+   "admin_username": "admin",
+   "admin_hash_present": false,
+   "verify_ok": true
+  },
+  "expected": false
+ },
+ {
+  "op": "password_matches",
+  "name": "verify-fail",
+  "input": {
+   "username": "admin",
+   "password": "x",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": false
+  },
+  "expected": false
+ },
+ {
+  "op": "validate_new_password",
+  "name": "ok",
+  "input": {
+   "password": "abcd1234"
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "op": "validate_new_password",
+  "name": "short",
+  "input": {
+   "password": "abc123"
+  },
+  "expected": [
+   false,
+   "新密码至少 8 位"
+  ]
+ },
+ {
+  "op": "validate_new_password",
+  "name": "no-digit",
+  "input": {
+   "password": "abcdefgh"
+  },
+  "expected": [
+   false,
+   "新密码必须同时包含字母和数字"
+  ]
+ },
+ {
+  "op": "validate_new_password",
+  "name": "no-alpha",
+  "input": {
+   "password": "12345678"
+  },
+  "expected": [
+   false,
+   "新密码必须同时包含字母和数字"
+  ]
+ },
+ {
+  "op": "validate_new_password",
+  "name": "non-str",
+  "input": {
+   "password": 12345678
+  },
+  "expected": [
+   false,
+   "新密码至少 8 位"
+  ]
+ },
+ {
+  "op": "validate_new_password",
+  "name": "none",
+  "input": {
+   "password": null
+  },
+  "expected": [
+   false,
+   "新密码至少 8 位"
+  ]
+ },
+ {
+  "op": "validate_new_password",
+  "name": "unicode-alpha",
+  "input": {
+   "password": "密码密码密码1a"
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "op": "validate_new_password",
+  "name": "exactly-8",
+  "input": {
+   "password": "a1b2c3d4"
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "op": "env_hash_lines",
+  "name": "replace",
+  "input": {
+   "lines": [
+    "A=1\n",
+    "MBOT_WEB_PASSWORD_HASH='old'\n",
+    "B=2\n"
+   ],
+   "new_hash": "pbkdf2_sha256$1$aa$bb",
+   "env_file": "/srv/app/.env",
+   "default_env": "/srv/default.env"
+  },
+  "expected": {
+   "path": "/srv/app/.env",
+   "parent": "/srv/app",
+   "tmp_prefix": ".mbot-env-",
+   "replace": true,
+   "chmod": 384,
+   "lines": [
+    "A=1\n",
+    "MBOT_WEB_PASSWORD_HASH='pbkdf2_sha256$1$aa$bb'\n",
+    "B=2\n"
+   ]
+  }
+ },
+ {
+  "op": "env_hash_lines",
+  "name": "append",
+  "input": {
+   "lines": [
+    "A=1\n"
+   ],
+   "new_hash": "h2",
+   "env_file": null,
+   "default_env": "/srv/default.env"
+  },
+  "expected": {
+   "path": "/srv/default.env",
+   "parent": "/srv",
+   "tmp_prefix": ".mbot-env-",
+   "replace": true,
+   "chmod": 384,
+   "lines": [
+    "A=1\n",
+    "MBOT_WEB_PASSWORD_HASH='h2'\n"
+   ]
+  }
+ },
+ {
+  "op": "env_hash_lines",
+  "name": "duplicate",
+  "input": {
+   "lines": [
+    "MBOT_WEB_PASSWORD_HASH=a\n",
+    "MBOT_WEB_PASSWORD_HASH=b\n"
+   ],
+   "new_hash": "h3",
+   "env_file": "rel.env",
+   "default_env": null
+  },
+  "expected": {
+   "path": "rel.env",
+   "parent": ".",
+   "tmp_prefix": ".mbot-env-",
+   "replace": true,
+   "chmod": 384,
+   "lines": [
+    "MBOT_WEB_PASSWORD_HASH='h3'\n",
+    "MBOT_WEB_PASSWORD_HASH='h3'\n"
+   ]
+  }
+ },
+ {
+  "op": "env_hash_lines",
+  "name": "root-parent",
+  "input": {
+   "lines": [],
+   "new_hash": "h4",
+   "env_file": "/.env",
+   "default_env": null
+  },
+  "expected": {
+   "path": "/.env",
+   "parent": "/",
+   "tmp_prefix": ".mbot-env-",
+   "replace": true,
+   "chmod": 384,
+   "lines": [
+    "MBOT_WEB_PASSWORD_HASH='h4'\n"
+   ]
+  }
+ },
+ {
+  "op": "env_hash_lines",
+  "name": "empty-lines",
+  "input": {
+   "lines": [],
+   "new_hash": "h5",
+   "env_file": "",
+   "default_env": "d.env"
+  },
+  "expected": {
+   "path": "d.env",
+   "parent": ".",
+   "tmp_prefix": ".mbot-env-",
+   "replace": true,
+   "chmod": 384,
+   "lines": [
+    "MBOT_WEB_PASSWORD_HASH='h5'\n"
+   ]
+  }
+ },
+ {
+  "op": "env_hash_lines",
+  "name": "no-newline-keep",
+  "input": {
+   "lines": [
+    "A=1"
+   ],
+   "new_hash": "h6",
+   "env_file": "/x/y.env",
+   "default_env": null
+  },
+  "expected": {
+   "path": "/x/y.env",
+   "parent": "/x",
+   "tmp_prefix": ".mbot-env-",
+   "replace": true,
+   "chmod": 384,
+   "lines": [
+    "A=1",
+    "MBOT_WEB_PASSWORD_HASH='h6'\n"
+   ]
+  }
+ },
+ {
+  "op": "is_https",
+  "name": "forwarded",
+  "input": {
+   "forwarded_proto": "https",
+   "scheme": "http",
+   "request_present": true
+  },
+  "expected": true
+ },
+ {
+  "op": "is_https",
+  "name": "forwarded-list",
+  "input": {
+   "forwarded_proto": " https , http",
+   "scheme": "http",
+   "request_present": true
+  },
+  "expected": true
+ },
+ {
+  "op": "is_https",
+  "name": "forwarded-http",
+  "input": {
+   "forwarded_proto": "http",
+   "scheme": "https",
+   "request_present": true
+  },
+  "expected": false
+ },
+ {
+  "op": "is_https",
+  "name": "scheme",
+  "input": {
+   "forwarded_proto": "",
+   "scheme": "https",
+   "request_present": true
+  },
+  "expected": true
+ },
+ {
+  "op": "is_https",
+  "name": "scheme-http",
+  "input": {
+   "forwarded_proto": null,
+   "scheme": "http",
+   "request_present": true
+  },
+  "expected": false
+ },
+ {
+  "op": "is_https",
+  "name": "no-request",
+  "input": {
+   "forwarded_proto": "https",
+   "scheme": "https",
+   "request_present": false
+  },
+  "expected": false
+ },
+ {
+  "op": "cookie_decision",
+  "name": "remember",
+  "input": {
+   "remember": true,
+   "remember_days": 30,
+   "session_hours": 12,
+   "https": true,
+   "cookie_name": "mbot_session"
+  },
+  "expected": {
+   "name": "mbot_session",
+   "max_age": 2592000,
+   "httponly": true,
+   "secure": true,
+   "samesite": "lax",
+   "path": "/"
+  }
+ },
+ {
+  "op": "cookie_decision",
+  "name": "session",
+  "input": {
+   "remember": false,
+   "remember_days": 30,
+   "session_hours": 12,
+   "https": false,
+   "cookie_name": "mbot_session"
+  },
+  "expected": {
+   "name": "mbot_session",
+   "max_age": 43200,
+   "httponly": true,
+   "secure": false,
+   "samesite": "lax",
+   "path": "/"
+  }
+ },
+ {
+  "op": "cookie_decision",
+  "name": "fractional",
+  "input": {
+   "remember": true,
+   "remember_days": 1.5,
+   "session_hours": 0.5,
+   "https": true,
+   "cookie_name": null
+  },
+  "expected": {
+   "name": "mbot_session",
+   "max_age": 129600,
+   "httponly": true,
+   "secure": true,
+   "samesite": "lax",
+   "path": "/"
+  }
+ },
+ {
+  "op": "cookie_decision",
+  "name": "zero",
+  "input": {
+   "remember": false,
+   "remember_days": 0,
+   "session_hours": 0,
+   "https": false,
+   "cookie_name": "c"
+  },
+  "expected": {
+   "name": "c",
+   "max_age": 0,
+   "httponly": true,
+   "secure": false,
+   "samesite": "lax",
+   "path": "/"
+  }
+ },
+ {
+  "op": "captcha_route",
+  "name": "disabled",
+  "input": {
+   "enabled": false,
+   "allowed": true,
+   "retry": 0,
+   "generate_error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": false
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "captcha_route",
+  "name": "rate",
+  "input": {
+   "enabled": true,
+   "allowed": false,
+   "retry": 42,
+   "generate_error": null
+  },
+  "expected": {
+   "status": 429,
+   "body": {
+    "ok": false,
+    "error": "取验证码太频繁，请 42 秒后再试",
+    "retry_after_seconds": 42
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "captcha_route",
+  "name": "full",
+  "input": {
+   "enabled": true,
+   "allowed": true,
+   "retry": 0,
+   "generate_error": "full"
+  },
+  "expected": {
+   "status": 503,
+   "body": {
+    "ok": false,
+    "error": "验证码服务繁忙，请稍后再试"
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "captcha_route",
+  "name": "ok",
+  "input": {
+   "enabled": true,
+   "allowed": true,
+   "retry": 0,
+   "generate_error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": true,
+    "captchaId": "<captcha_id>",
+    "image": "<image>"
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "csrf_route",
+  "name": "present",
+  "input": {
+   "token_present": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "csrfToken": "<token>"
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "csrf_route",
+  "name": "absent",
+  "input": {
+   "token_present": false
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "csrfToken": null
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "login_decision",
+  "name": "ok",
+  "input": {
+   "captcha_enabled": false,
+   "captcha_id": null,
+   "captcha_answer": null,
+   "captcha_ok": false,
+   "locked": false,
+   "remaining": 0,
+   "username": "admin",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": true,
+   "needs_rehash": false,
+   "rehash_error": null,
+   "remember": false,
+   "password_present": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "username": "admin"
+   },
+   "actions": [
+    "record_success"
+   ],
+   "cookie_remember": false
+  }
+ },
+ {
+  "op": "login_decision",
+  "name": "ok-remember-rehash",
+  "input": {
+   "captcha_enabled": false,
+   "captcha_id": null,
+   "captcha_answer": null,
+   "captcha_ok": false,
+   "locked": false,
+   "remaining": 0,
+   "username": "admin",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": true,
+   "needs_rehash": true,
+   "rehash_error": null,
+   "remember": true,
+   "password_present": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "username": "admin"
+   },
+   "actions": [
+    "record_success",
+    "rehash"
+   ],
+   "cookie_remember": true
+  }
+ },
+ {
+  "op": "login_decision",
+  "name": "rehash-error",
+  "input": {
+   "captcha_enabled": false,
+   "captcha_id": null,
+   "captcha_answer": null,
+   "captcha_ok": false,
+   "locked": false,
+   "remaining": 0,
+   "username": "admin",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": true,
+   "needs_rehash": true,
+   "rehash_error": "OSError",
+   "remember": false,
+   "password_present": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "username": "admin"
+   },
+   "actions": [
+    "record_success",
+    "rehash_warning"
+   ],
+   "cookie_remember": false
+  }
+ },
+ {
+  "op": "login_decision",
+  "name": "wrong-pw",
+  "input": {
+   "captcha_enabled": false,
+   "captcha_id": null,
+   "captcha_answer": null,
+   "captcha_ok": false,
+   "locked": false,
+   "remaining": 0,
+   "username": "admin",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": false,
+   "needs_rehash": false,
+   "rehash_error": null,
+   "remember": false,
+   "password_present": true
+  },
+  "expected": {
+   "status": 401,
+   "body": {
+    "ok": false,
+    "error": "用户名或密码错误"
+   },
+   "actions": [
+    "record_failure"
+   ]
+  }
+ },
+ {
+  "op": "login_decision",
+  "name": "no-password",
+  "input": {
+   "captcha_enabled": false,
+   "captcha_id": null,
+   "captcha_answer": null,
+   "captcha_ok": false,
+   "locked": false,
+   "remaining": 0,
+   "username": "admin",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": true,
+   "needs_rehash": false,
+   "rehash_error": null,
+   "remember": false,
+   "password_present": false
+  },
+  "expected": {
+   "status": 401,
+   "body": {
+    "ok": false,
+    "error": "用户名或密码错误"
+   },
+   "actions": [
+    "record_failure"
+   ]
+  }
+ },
+ {
+  "op": "login_decision",
+  "name": "locked",
+  "input": {
+   "captcha_enabled": false,
+   "captcha_id": null,
+   "captcha_answer": null,
+   "captcha_ok": false,
+   "locked": true,
+   "remaining": 300,
+   "username": "admin",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": true,
+   "needs_rehash": false,
+   "rehash_error": null,
+   "remember": false,
+   "password_present": true
+  },
+  "expected": {
+   "status": 429,
+   "body": {
+    "ok": false,
+    "error": "登录失败次数过多，已锁定，300 秒后重试",
+    "remaining_seconds": 300
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "login_decision",
+  "name": "captcha-missing",
+  "input": {
+   "captcha_enabled": true,
+   "captcha_id": null,
+   "captcha_answer": null,
+   "captcha_ok": false,
+   "locked": false,
+   "remaining": 0,
+   "username": "admin",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": true,
+   "needs_rehash": false,
+   "rehash_error": null,
+   "remember": false,
+   "password_present": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请填写图形验证码"
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "login_decision",
+  "name": "captcha-no-answer",
+  "input": {
+   "captcha_enabled": true,
+   "captcha_id": "cid",
+   "captcha_answer": null,
+   "captcha_ok": false,
+   "locked": false,
+   "remaining": 0,
+   "username": "admin",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": true,
+   "needs_rehash": false,
+   "rehash_error": null,
+   "remember": false,
+   "password_present": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请填写图形验证码"
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "login_decision",
+  "name": "captcha-wrong",
+  "input": {
+   "captcha_enabled": true,
+   "captcha_id": "cid",
+   "captcha_answer": "ab12",
+   "captcha_ok": false,
+   "locked": false,
+   "remaining": 0,
+   "username": "admin",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": true,
+   "needs_rehash": false,
+   "rehash_error": null,
+   "remember": false,
+   "password_present": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "验证码错误或已过期，请刷新验证码重试"
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "login_decision",
+  "name": "captcha-ok",
+  "input": {
+   "captcha_enabled": true,
+   "captcha_id": "cid",
+   "captcha_answer": "ab12",
+   "captcha_ok": true,
+   "locked": false,
+   "remaining": 0,
+   "username": "admin",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": true,
+   "needs_rehash": false,
+   "rehash_error": null,
+   "remember": false,
+   "password_present": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "username": "admin"
+   },
+   "actions": [
+    "record_success"
+   ],
+   "cookie_remember": false
+  }
+ },
+ {
+  "op": "login_decision",
+  "name": "captcha-before-lock",
+  "input": {
+   "captcha_enabled": true,
+   "captcha_id": null,
+   "captcha_answer": null,
+   "captcha_ok": false,
+   "locked": true,
+   "remaining": 60,
+   "username": "admin",
+   "admin_username": "admin",
+   "admin_hash_present": true,
+   "verify_ok": true,
+   "needs_rehash": false,
+   "rehash_error": null,
+   "remember": false,
+   "password_present": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请填写图形验证码"
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "panel_base_url",
+  "name": "ok",
+  "input": {
+   "panel_url": "https://panel.example.com"
+  },
+  "expected": "https://panel.example.com"
+ },
+ {
+  "op": "panel_base_url",
+  "name": "trailing-slash",
+  "input": {
+   "panel_url": "https://panel.example.com///"
+  },
+  "expected": "https://panel.example.com"
+ },
+ {
+  "op": "panel_base_url",
+  "name": "spaces",
+  "input": {
+   "panel_url": "  https://panel.example.com/  "
+  },
+  "expected": "https://panel.example.com"
+ },
+ {
+  "op": "panel_base_url",
+  "name": "http",
+  "input": {
+   "panel_url": "http://panel.example.com"
+  },
+  "expected": null
+ },
+ {
+  "op": "panel_base_url",
+  "name": "empty",
+  "input": {
+   "panel_url": ""
+  },
+  "expected": null
+ },
+ {
+  "op": "panel_base_url",
+  "name": "none",
+  "input": {
+   "panel_url": null
+  },
+  "expected": null
+ },
+ {
+  "op": "panel_base_url",
+  "name": "no-netloc",
+  "input": {
+   "panel_url": "https://"
+  },
+  "expected": null
+ },
+ {
+  "op": "panel_base_url",
+  "name": "with-path",
+  "input": {
+   "panel_url": "https://panel.example.com/sub"
+  },
+  "expected": "https://panel.example.com/sub"
+ },
+ {
+  "op": "bark_login_message",
+  "name": "basic",
+  "input": {
+   "code": "123456",
+   "base_url": "https://panel.example.com",
+   "magic_token": "fake-token"
+  },
+  "expected": {
+   "title": "M_Bot 面板登录",
+   "body": "验证码：123456，5 分钟内有效。\n点这里直接登录：https://panel.example.com/login#token=fake-token",
+   "url": "https://panel.example.com/login#token=fake-token"
+  }
+ },
+ {
+  "op": "telegram_login_text",
+  "name": "basic",
+  "input": {
+   "code": "123456",
+   "base_url": "https://panel.example.com",
+   "token": "fake-token"
+  },
+  "expected": "【M_Bot 面板登录】验证码：123456，5 分钟内有效，请勿告诉他人。如非本人操作请忽略。\n点这里直接登录：https://panel.example.com/login#token=fake-token"
+ },
+ {
+  "op": "telegram_send_decision",
+  "name": "ok",
+  "input": {
+   "base_url": "https://panel.example.com",
+   "reserved": true,
+   "remaining": 0,
+   "scope": "",
+   "sent": 1,
+   "send_error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "codeId": "<code_id>",
+    "expiresInSeconds": 300
+   },
+   "actions": [
+    "bark"
+   ]
+  }
+ },
+ {
+  "op": "telegram_send_decision",
+  "name": "no-base",
+  "input": {
+   "base_url": null,
+   "reserved": true,
+   "remaining": 0,
+   "scope": "",
+   "sent": 1,
+   "send_error": null
+  },
+  "expected": {
+   "status": 503,
+   "body": {
+    "ok": false,
+    "error": "一键登录链接未配置：请在面板服务器上配置 MBOT_PANEL_URL（https 地址）后再发码"
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "telegram_send_decision",
+  "name": "cooldown",
+  "input": {
+   "base_url": "https://panel.example.com",
+   "reserved": false,
+   "remaining": 30,
+   "scope": "cooldown",
+   "sent": 1,
+   "send_error": null
+  },
+  "expected": {
+   "status": 429,
+   "body": {
+    "ok": false,
+    "error": "发送太频繁，请 30 秒后再试",
+    "retry_after_seconds": 30
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "telegram_send_decision",
+  "name": "daily",
+  "input": {
+   "base_url": "https://panel.example.com",
+   "reserved": false,
+   "remaining": 3600,
+   "scope": "daily",
+   "sent": 1,
+   "send_error": null
+  },
+  "expected": {
+   "status": 429,
+   "body": {
+    "ok": false,
+    "error": "今日发送次数已达上限，请 3600 秒后再试",
+    "retry_after_seconds": 3600
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "telegram_send_decision",
+  "name": "hourly-scope",
+  "input": {
+   "base_url": "https://panel.example.com",
+   "reserved": false,
+   "remaining": 600,
+   "scope": "hourly",
+   "sent": 1,
+   "send_error": null
+  },
+  "expected": {
+   "status": 429,
+   "body": {
+    "ok": false,
+    "error": "今日发送次数已达上限，请 600 秒后再试",
+    "retry_after_seconds": 600
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "telegram_send_decision",
+  "name": "send-error",
+  "input": {
+   "base_url": "https://panel.example.com",
+   "reserved": true,
+   "remaining": 0,
+   "scope": "",
+   "sent": 1,
+   "send_error": "boom"
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "boom"
+   },
+   "actions": [
+    "revoke_code",
+    "revoke_magic",
+    "release"
+   ],
+   "raise": true
+  }
+ },
+ {
+  "op": "telegram_send_decision",
+  "name": "sent-zero",
+  "input": {
+   "base_url": "https://panel.example.com",
+   "reserved": true,
+   "remaining": 0,
+   "scope": "",
+   "sent": 0,
+   "send_error": null
+  },
+  "expected": {
+   "status": 503,
+   "body": {
+    "ok": false,
+    "error": "Telegram 机器人未配置或发送失败：请检查面板服务器的 MBOT_TELEGRAM_TOKEN 与 MBOT_ALLOWED_USERS"
+   },
+   "actions": [
+    "revoke_code",
+    "revoke_magic",
+    "release"
+   ]
+  }
+ },
+ {
+  "op": "telegram_send_decision",
+  "name": "sent-two",
+  "input": {
+   "base_url": "https://panel.example.com",
+   "reserved": true,
+   "remaining": 0,
+   "scope": "",
+   "sent": 2,
+   "send_error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "codeId": "<code_id>",
+    "expiresInSeconds": 300
+   },
+   "actions": [
+    "bark"
+   ]
+  }
+ },
+ {
+  "op": "telegram_verify_decision",
+  "name": "ok",
+  "input": {
+   "verify_ok": true,
+   "admin_username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "username": "admin"
+   },
+   "actions": [],
+   "cookie": true
+  }
+ },
+ {
+  "op": "telegram_verify_decision",
+  "name": "fail",
+  "input": {
+   "verify_ok": false,
+   "admin_username": "admin"
+  },
+  "expected": {
+   "status": 401,
+   "body": {
+    "ok": false,
+    "error": "验证码错误或已过期，请重新发送"
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "magic_login_decision",
+  "name": "ok",
+  "input": {
+   "consume_ok": true,
+   "admin_username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "username": "admin"
+   },
+   "actions": [],
+   "cookie": true
+  }
+ },
+ {
+  "op": "magic_login_decision",
+  "name": "fail",
+  "input": {
+   "consume_ok": false,
+   "admin_username": "admin"
+  },
+  "expected": {
+   "status": 401,
+   "body": {
+    "ok": false,
+    "error": "登录链接已失效，请重新发送验证码"
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "logout_decision",
+  "name": "single",
+  "input": {
+   "token": "fake-token",
+   "username": "admin",
+   "all_devices": false,
+   "body_present": true,
+   "cookie_name": "mbot_session"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "actions": [
+    "revoke_token",
+    "clear_reauth"
+   ],
+   "delete_cookie": {
+    "name": "mbot_session",
+    "path": "/"
+   }
+  }
+ },
+ {
+  "op": "logout_decision",
+  "name": "all",
+  "input": {
+   "token": "fake-token",
+   "username": "admin",
+   "all_devices": true,
+   "body_present": true,
+   "cookie_name": "mbot_session"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "actions": [
+    "revoke_user",
+    "clear_reauth"
+   ],
+   "delete_cookie": {
+    "name": "mbot_session",
+    "path": "/"
+   }
+  }
+ },
+ {
+  "op": "logout_decision",
+  "name": "all-no-user",
+  "input": {
+   "token": "fake-token",
+   "username": null,
+   "all_devices": true,
+   "body_present": false,
+   "cookie_name": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "actions": [
+    "revoke_token",
+    "clear_reauth"
+   ],
+   "delete_cookie": {
+    "name": "mbot_session",
+    "path": "/"
+   }
+  }
+ },
+ {
+  "op": "me_decision",
+  "name": "admin",
+  "input": {
+   "username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "username": "admin"
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "me_decision",
+  "name": "none",
+  "input": {
+   "username": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "username": null
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "reauth_decision",
+  "name": "ok",
+  "input": {
+   "locked": false,
+   "remaining": 0,
+   "password_ok": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "message": "已重新认证，10 分钟内可执行敏感操作",
+    "valid_seconds": 600
+   },
+   "actions": [
+    "record_success",
+    "mark_reauth"
+   ]
+  }
+ },
+ {
+  "op": "reauth_decision",
+  "name": "wrong",
+  "input": {
+   "locked": false,
+   "remaining": 0,
+   "password_ok": false
+  },
+  "expected": {
+   "status": 401,
+   "body": {
+    "ok": false,
+    "error": "密码不正确"
+   },
+   "actions": [
+    "record_failure"
+   ]
+  }
+ },
+ {
+  "op": "reauth_decision",
+  "name": "locked",
+  "input": {
+   "locked": true,
+   "remaining": 120,
+   "password_ok": true
+  },
+  "expected": {
+   "status": 429,
+   "body": {
+    "ok": false,
+    "error": "重新认证失败次数过多，已锁定，120 秒后重试",
+    "remaining_seconds": 120
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "change_password_decision",
+  "name": "ok",
+  "input": {
+   "locked": false,
+   "remaining": 0,
+   "old_ok": true,
+   "new_password": "newpass123",
+   "old_password": "oldpass123",
+   "env_error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "message": "密码已更新，全部旧会话已失效；重启 Web 面板服务后生效，重启后请用新密码重新登录"
+   },
+   "actions": [
+    "record_success",
+    "bump_version",
+    "revoke_user",
+    "clear_reauth"
+   ]
+  }
+ },
+ {
+  "op": "change_password_decision",
+  "name": "locked",
+  "input": {
+   "locked": true,
+   "remaining": 90,
+   "old_ok": true,
+   "new_password": "newpass123",
+   "old_password": "oldpass123",
+   "env_error": null
+  },
+  "expected": {
+   "status": 429,
+   "body": {
+    "ok": false,
+    "error": "改密码失败次数过多，已锁定，90 秒后重试",
+    "remaining_seconds": 90
+   },
+   "actions": []
+  }
+ },
+ {
+  "op": "change_password_decision",
+  "name": "old-wrong",
+  "input": {
+   "locked": false,
+   "remaining": 0,
+   "old_ok": false,
+   "new_password": "newpass123",
+   "old_password": "oldpass123",
+   "env_error": null
+  },
+  "expected": {
+   "status": 401,
+   "body": {
+    "ok": false,
+    "error": "旧密码不正确"
+   },
+   "actions": [
+    "record_failure"
+   ]
+  }
+ },
+ {
+  "op": "change_password_decision",
+  "name": "new-short",
+  "input": {
+   "locked": false,
+   "remaining": 0,
+   "old_ok": true,
+   "new_password": "a1",
+   "old_password": "oldpass123",
+   "env_error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "新密码至少 8 位"
+   },
+   "actions": [
+    "record_success"
+   ]
+  }
+ },
+ {
+  "op": "change_password_decision",
+  "name": "new-no-digit",
+  "input": {
+   "locked": false,
+   "remaining": 0,
+   "old_ok": true,
+   "new_password": "abcdefgh",
+   "old_password": "oldpass123",
+   "env_error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "新密码必须同时包含字母和数字"
+   },
+   "actions": [
+    "record_success"
+   ]
+  }
+ },
+ {
+  "op": "change_password_decision",
+  "name": "same",
+  "input": {
+   "locked": false,
+   "remaining": 0,
+   "old_ok": true,
+   "new_password": "oldpass123",
+   "old_password": "oldpass123",
+   "env_error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "新密码不能与旧密码相同"
+   },
+   "actions": [
+    "record_success"
+   ]
+  }
+ },
+ {
+  "op": "change_password_decision",
+  "name": "env-error",
+  "input": {
+   "locked": false,
+   "remaining": 0,
+   "old_ok": true,
+   "new_password": "newpass123",
+   "old_password": "oldpass123",
+   "env_error": "OSError"
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "写入 env 文件失败，请检查面板服务器权限与磁盘空间"
+   },
+   "actions": [
+    "record_success"
+   ]
+  }
+ },
+ {
+  "op": "change_password_decision",
+  "name": "validate-before-same",
+  "input": {
+   "locked": false,
+   "remaining": 0,
+   "old_ok": true,
+   "new_password": "oldpass123",
+   "old_password": "oldpass123",
+   "env_error": "OSError"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "新密码不能与旧密码相同"
+   },
+   "actions": [
+    "record_success"
+   ]
+  }
+ },
+ {
+  "op": "body_defaults",
+  "name": "defaults",
+  "input": {},
+  "expected": {
+   "login": {
+    "captcha_id": null,
+    "captcha_answer": null,
+    "remember": false
+   },
+   "logout": {
+    "all_devices": false
+   },
+   "required": {
+    "login": [
+     "username",
+     "password"
+    ],
+    "telegram_verify": [
+     "code_id",
+     "code"
+    ],
+    "magic_login": [
+     "token"
+    ],
+    "reauth": [
+     "password"
+    ],
+    "change_password": [
+     "old_password",
+     "new_password"
+    ]
+   }
+  }
+ },
+ {
+  "op": "auth_route_constants",
+  "name": "constants",
+  "input": {},
+  "expected": {
+   "min_password_length": 8,
+   "routes": [
+    "/api/auth/captcha",
+    "/api/auth/csrf-token",
+    "/api/auth/login",
+    "/api/auth/telegram/send-code",
+    "/api/auth/telegram/verify",
+    "/api/auth/telegram/magic-login",
+    "/api/auth/logout",
+    "/api/auth/me",
+    "/api/auth/reauth",
+    "/api/auth/change-password"
+   ],
+   "telegram_expires": 300,
+   "reauth_valid_seconds": 600
+  }
+ }
+]

@@ -1,0 +1,1200 @@
+[
+ {
+  "name": "addr-default",
+  "op": "sftp_address",
+  "input": {
+   "host": "203.0.113.7",
+   "port": 16789,
+   "remote_dir": null
+  },
+  "expected": "sftp://root@203.0.113.7:16789/root/sftp-rescue"
+ },
+ {
+  "name": "addr-empty-dir",
+  "op": "sftp_address",
+  "input": {
+   "host": "203.0.113.7",
+   "port": 22,
+   "remote_dir": ""
+  },
+  "expected": "sftp://root@203.0.113.7:22"
+ },
+ {
+  "name": "addr-custom-dir",
+  "op": "sftp_address",
+  "input": {
+   "host": "203.0.113.7",
+   "port": 22,
+   "remote_dir": "/srv/rescue"
+  },
+  "expected": "sftp://root@203.0.113.7:22/srv/rescue"
+ },
+ {
+  "name": "addr-missing",
+  "op": "sftp_address",
+  "input": {},
+  "expected": "sftp://root@None:None/root/sftp-rescue"
+ },
+ {
+  "name": "arch-0",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "arm64"
+  },
+  "expected": {
+   "arch": "arm64",
+   "name": "netboot.xyz-arm64.efi",
+   "size": 1198080,
+   "sha256": "d1a3e05303a05bca1cee67f8ca1feb4fd2141245580785b9eba43b034a37e8ed"
+  }
+ },
+ {
+  "name": "arch-1",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "aarch64"
+  },
+  "expected": {
+   "arch": "arm64",
+   "name": "netboot.xyz-arm64.efi",
+   "size": 1198080,
+   "sha256": "d1a3e05303a05bca1cee67f8ca1feb4fd2141245580785b9eba43b034a37e8ed"
+  }
+ },
+ {
+  "name": "arch-2",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "ARM"
+  },
+  "expected": {
+   "arch": "arm64",
+   "name": "netboot.xyz-arm64.efi",
+   "size": 1198080,
+   "sha256": "d1a3e05303a05bca1cee67f8ca1feb4fd2141245580785b9eba43b034a37e8ed"
+  }
+ },
+ {
+  "name": "arch-3",
+  "op": "arch_file_spec",
+  "input": {
+   "value": " amd64 "
+  },
+  "expected": {
+   "arch": "amd64",
+   "name": "netboot.xyz.efi",
+   "size": 1197056,
+   "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  }
+ },
+ {
+  "name": "arch-4",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "x86_64"
+  },
+  "expected": {
+   "arch": "amd64",
+   "name": "netboot.xyz.efi",
+   "size": 1197056,
+   "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  }
+ },
+ {
+  "name": "arch-5",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "x86-64"
+  },
+  "expected": {
+   "arch": "amd64",
+   "name": "netboot.xyz.efi",
+   "size": 1197056,
+   "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  }
+ },
+ {
+  "name": "arch-6",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "x64"
+  },
+  "expected": {
+   "arch": "amd64",
+   "name": "netboot.xyz.efi",
+   "size": 1197056,
+   "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  }
+ },
+ {
+  "name": "arch-7",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "x86"
+  },
+  "expected": {
+   "arch": "amd64",
+   "name": "netboot.xyz.efi",
+   "size": 1197056,
+   "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  }
+ },
+ {
+  "name": "arch-8",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "amd"
+  },
+  "expected": {
+   "arch": "amd64",
+   "name": "netboot.xyz.efi",
+   "size": 1197056,
+   "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  }
+ },
+ {
+  "name": "arch-9",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "VM.Standard.A1.Flex"
+  },
+  "expected": {
+   "arch": "arm64",
+   "name": "netboot.xyz-arm64.efi",
+   "size": 1198080,
+   "sha256": "d1a3e05303a05bca1cee67f8ca1feb4fd2141245580785b9eba43b034a37e8ed"
+  }
+ },
+ {
+  "name": "arch-10",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "VM.Standard.E2.1.Micro"
+  },
+  "expected": {
+   "arch": "amd64",
+   "name": "netboot.xyz.efi",
+   "size": 1197056,
+   "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  }
+ },
+ {
+  "name": "arch-11",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "VM.Standard.E3.Flex"
+  },
+  "expected": {
+   "arch": "amd64",
+   "name": "netboot.xyz.efi",
+   "size": 1197056,
+   "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  }
+ },
+ {
+  "name": "arch-12",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "VM.Standard.E4.Flex"
+  },
+  "expected": {
+   "arch": "amd64",
+   "name": "netboot.xyz.efi",
+   "size": 1197056,
+   "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  }
+ },
+ {
+  "name": "arch-13",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "VM.Standard.E5.Flex"
+  },
+  "expected": {
+   "arch": "amd64",
+   "name": "netboot.xyz.efi",
+   "size": 1197056,
+   "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  }
+ },
+ {
+  "name": "arch-14",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "VM.Standard.Optimized3.Flex"
+  },
+  "expected": {
+   "arch": "amd64",
+   "name": "netboot.xyz.efi",
+   "size": 1197056,
+   "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  }
+ },
+ {
+  "name": "arch-15",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "A1 E5"
+  },
+  "expected": {
+   "arch": "arm64",
+   "name": "netboot.xyz-arm64.efi",
+   "size": 1198080,
+   "sha256": "d1a3e05303a05bca1cee67f8ca1feb4fd2141245580785b9eba43b034a37e8ed"
+  }
+ },
+ {
+  "name": "arch-16",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "XE5"
+  },
+  "expected": null
+ },
+ {
+  "name": "arch-17",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "E5X"
+  },
+  "expected": null
+ },
+ {
+  "name": "arch-18",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "VM.Standard2.1"
+  },
+  "expected": null
+ },
+ {
+  "name": "arch-19",
+  "op": "arch_file_spec",
+  "input": {
+   "value": ""
+  },
+  "expected": null
+ },
+ {
+  "name": "arch-20",
+  "op": "arch_file_spec",
+  "input": {
+   "value": null
+  },
+  "expected": null
+ },
+ {
+  "name": "arch-21",
+  "op": "arch_file_spec",
+  "input": {
+   "value": 0
+  },
+  "expected": null
+ },
+ {
+  "name": "arch-22",
+  "op": "arch_file_spec",
+  "input": {
+   "value": "unknown"
+  },
+  "expected": null
+ },
+ {
+  "name": "shape-arch-arm",
+  "op": "shape_arch",
+  "input": {
+   "value": "VM.Standard.A1.Flex"
+  },
+  "expected": "arm64"
+ },
+ {
+  "name": "shape-arch-amd",
+  "op": "shape_arch",
+  "input": {
+   "value": "VM.Standard.E5.Flex"
+  },
+  "expected": "amd64"
+ },
+ {
+  "name": "shape-arch-none",
+  "op": "shape_arch",
+  "input": {
+   "value": "junk"
+  },
+  "expected": null
+ },
+ {
+  "name": "verify-ok",
+  "op": "verify_file_decision",
+  "input": {
+   "spec": {
+    "arch": "amd64",
+    "name": "netboot.xyz.efi",
+    "size": 1197056,
+    "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+   },
+   "actual_size": 1197056,
+   "actual_sha": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  },
+  "expected": [
+   true,
+   "ok"
+  ]
+ },
+ {
+  "name": "verify-size-bad",
+  "op": "verify_file_decision",
+  "input": {
+   "spec": {
+    "arch": "amd64",
+    "name": "netboot.xyz.efi",
+    "size": 1197056,
+    "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+   },
+   "actual_size": 1,
+   "actual_sha": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  },
+  "expected": [
+   false,
+   "netboot.xyz.efi 大小不符：实测 1 字节，期望 1197056 字节（文件可能未下全或被篡改）"
+  ]
+ },
+ {
+  "name": "verify-sha-bad",
+  "op": "verify_file_decision",
+  "input": {
+   "spec": {
+    "arch": "arm64",
+    "name": "netboot.xyz-arm64.efi",
+    "size": 1198080,
+    "sha256": "d1a3e05303a05bca1cee67f8ca1feb4fd2141245580785b9eba43b034a37e8ed"
+   },
+   "actual_size": 1198080,
+   "actual_sha": "deadbeef"
+  },
+  "expected": [
+   false,
+   "netboot.xyz-arm64.efi SHA256 不符：实测 deadbeef，期望 d1a3e05303a05bca1cee67f8ca1feb4fd2141245580785b9eba43b034a37e8ed（文件可能被篡改，拒绝使用）"
+  ]
+ },
+ {
+  "name": "verify-float-size",
+  "op": "verify_file_decision",
+  "input": {
+   "spec": {
+    "arch": "amd64",
+    "name": "netboot.xyz.efi",
+    "size": 1197056,
+    "sha256": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+   },
+   "actual_size": 1197056.0,
+   "actual_sha": "41c0761e437b774581e6e81efdee0d8040c4cf91a7f694ffcc05695450b8ac1d"
+  },
+  "expected": [
+   true,
+   "ok"
+  ]
+ },
+ {
+  "name": "verify-no-spec",
+  "op": "verify_file_decision",
+  "input": {
+   "spec": null,
+   "actual_size": 1,
+   "actual_sha": "x"
+  },
+  "expected": [
+   false,
+   "None 大小不符：实测 1 字节，期望 None 字节（文件可能未下全或被篡改）"
+  ]
+ },
+ {
+  "name": "tcp-refused",
+  "op": "is_tcp_failure",
+  "input": {
+   "chain": [
+    {
+     "kind": "ConnectionRefusedError"
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "tcp-timeout",
+  "op": "is_tcp_failure",
+  "input": {
+   "chain": [
+    {
+     "kind": "TimeoutError"
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "tcp-errno",
+  "op": "is_tcp_failure",
+  "input": {
+   "chain": [
+    {
+     "kind": "OSError",
+     "errno": 111
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "tcp-errno-other",
+  "op": "is_tcp_failure",
+  "input": {
+   "chain": [
+    {
+     "kind": "OSError",
+     "errno": 13
+    }
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "tcp-group-all",
+  "op": "is_tcp_failure",
+  "input": {
+   "chain": [
+    {
+     "kind": "ExceptionGroup",
+     "errors": {
+      "a": [
+       {
+        "kind": "TimeoutError"
+       }
+      ],
+      "b": [
+       {
+        "kind": "OSError",
+        "errno": 104
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "tcp-group-mixed",
+  "op": "is_tcp_failure",
+  "input": {
+   "chain": [
+    {
+     "kind": "ExceptionGroup",
+     "errors": {
+      "a": [
+       {
+        "kind": "TimeoutError"
+       }
+      ],
+      "b": [
+       {
+        "kind": "ValueError"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "tcp-chain-second",
+  "op": "is_tcp_failure",
+  "input": {
+   "chain": [
+    {
+     "kind": "ValueError"
+    },
+    {
+     "kind": "ConnectionResetError"
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "tcp-empty",
+  "op": "is_tcp_failure",
+  "input": {
+   "chain": []
+  },
+  "expected": false
+ },
+ {
+  "name": "tcp-nested-node",
+  "op": "is_tcp_failure",
+  "input": {
+   "chain": [
+    {
+     "kind": "ExceptionGroup",
+     "errors": {
+      "a": {
+       "kind": "ConnectionAbortedError"
+      }
+     }
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "connect-first",
+  "op": "connect_decision",
+  "input": {
+   "host": "203.0.113.7",
+   "ports": [
+    16789,
+    22
+   ],
+   "results": [
+    {
+     "success": true
+    }
+   ]
+  },
+  "expected": [
+   true,
+   16789
+  ]
+ },
+ {
+  "name": "connect-second",
+  "op": "connect_decision",
+  "input": {
+   "host": "203.0.113.7",
+   "ports": [
+    16789,
+    22
+   ],
+   "results": [
+    {
+     "success": false,
+     "tcp": true,
+     "error": "refused"
+    },
+    {
+     "success": true
+    }
+   ]
+  },
+  "expected": [
+   true,
+   22
+  ]
+ },
+ {
+  "name": "connect-non-tcp",
+  "op": "connect_decision",
+  "input": {
+   "host": "203.0.113.7",
+   "ports": [
+    16789,
+    22
+   ],
+   "results": [
+    {
+     "success": false,
+     "tcp": false,
+     "error": "auth failed"
+    }
+   ]
+  },
+  "expected": [
+   false,
+   "SSH 连接目标机 203.0.113.7:16789 失败（非 TCP 层失败，不换端口重试）：auth failed"
+  ]
+ },
+ {
+  "name": "connect-all-tcp",
+  "op": "connect_decision",
+  "input": {
+   "host": "203.0.113.7",
+   "ports": [
+    16789,
+    22
+   ],
+   "results": [
+    {
+     "success": false,
+     "tcp": true,
+     "error": "refused"
+    },
+    {
+     "success": false,
+     "tcp": true,
+     "error": "timeout"
+    }
+   ]
+  },
+  "expected": [
+   false,
+   "SSH 连不上目标机 203.0.113.7（试过端口 [16789, 22]）：timeout"
+  ]
+ },
+ {
+  "name": "connect-empty",
+  "op": "connect_decision",
+  "input": {
+   "host": "203.0.113.7",
+   "ports": [],
+   "results": []
+  },
+  "expected": [
+   false,
+   "SSH 连不上目标机 203.0.113.7（试过端口 []）：None"
+  ]
+ },
+ {
+  "name": "ufw-active-allow",
+  "op": "parse_ufw",
+  "input": {
+   "out": "Status: active\n16789/tcp ALLOW Anywhere",
+   "port": 16789
+  },
+  "expected": {
+   "active": true,
+   "allowed": true
+  }
+ },
+ {
+  "name": "ufw-active-deny",
+  "op": "parse_ufw",
+  "input": {
+   "out": "Status: active\n16789/tcp DENY Anywhere",
+   "port": 16789
+  },
+  "expected": {
+   "active": true,
+   "allowed": false
+  }
+ },
+ {
+  "name": "ufw-inactive",
+  "op": "parse_ufw",
+  "input": {
+   "out": "Status: inactive",
+   "port": 16789
+  },
+  "expected": {
+   "active": false,
+   "allowed": false
+  }
+ },
+ {
+  "name": "ufw-none",
+  "op": "parse_ufw",
+  "input": {
+   "out": null,
+   "port": 16789
+  },
+  "expected": {
+   "active": false,
+   "allowed": false
+  }
+ },
+ {
+  "name": "ufw-other-port",
+  "op": "parse_ufw",
+  "input": {
+   "out": "Status: active\n22/tcp ALLOW Anywhere",
+   "port": 16789
+  },
+  "expected": {
+   "active": true,
+   "allowed": false
+  }
+ },
+ {
+  "name": "fw-ufw-allow",
+  "op": "system_firewall_decision",
+  "input": {
+   "port": 16789,
+   "results": {
+    "ufw": {
+     "rc": 0,
+     "out": "Status: active\n16789/tcp ALLOW Anywhere"
+    }
+   }
+  },
+  "expected": {
+   "manager": "ufw",
+   "allowed": true,
+   "detail": "UFW 已启用，16789/tcp 已放行"
+  }
+ },
+ {
+  "name": "fw-ufw-deny",
+  "op": "system_firewall_decision",
+  "input": {
+   "port": 16789,
+   "results": {
+    "ufw": {
+     "rc": 0,
+     "out": "Status: active"
+    }
+   }
+  },
+  "expected": {
+   "manager": "ufw",
+   "allowed": false,
+   "detail": "UFW 已启用，16789/tcp 未放行"
+  }
+ },
+ {
+  "name": "fw-ufw-inactive-fallthrough",
+  "op": "system_firewall_decision",
+  "input": {
+   "port": 16789,
+   "results": {
+    "ufw": {
+     "rc": 0,
+     "out": "Status: inactive"
+    },
+    "firewalld_state": {
+     "rc": 0,
+     "out": "running\n"
+    },
+    "firewalld_query": {
+     "rc": 0,
+     "out": "yes"
+    }
+   }
+  },
+  "expected": {
+   "manager": "firewalld",
+   "allowed": true,
+   "detail": "firewalld 运行中，16789/tcp 已放行"
+  }
+ },
+ {
+  "name": "fw-firewalld-deny",
+  "op": "system_firewall_decision",
+  "input": {
+   "port": 16789,
+   "results": {
+    "firewalld_state": {
+     "rc": 0,
+     "out": "running"
+    },
+    "firewalld_query": {
+     "rc": 1,
+     "out": "no"
+    }
+   }
+  },
+  "expected": {
+   "manager": "firewalld",
+   "allowed": false,
+   "detail": "firewalld 运行中，16789/tcp 未放行"
+  }
+ },
+ {
+  "name": "fw-nft-allow",
+  "op": "system_firewall_decision",
+  "input": {
+   "port": 16789,
+   "results": {
+    "nft": {
+     "rc": 0,
+     "out": "tcp dport 16789 accept"
+    }
+   }
+  },
+  "expected": {
+   "manager": "nft",
+   "allowed": true,
+   "detail": "nftables 有规则，16789/tcp 已放行"
+  }
+ },
+ {
+  "name": "fw-nft-deny",
+  "op": "system_firewall_decision",
+  "input": {
+   "port": 16789,
+   "results": {
+    "nft": {
+     "rc": 0,
+     "out": "tcp dport 22 accept"
+    }
+   }
+  },
+  "expected": {
+   "manager": "nft",
+   "allowed": false,
+   "detail": "nftables 有规则，16789/tcp 未放行"
+  }
+ },
+ {
+  "name": "fw-iptables-allow",
+  "op": "system_firewall_decision",
+  "input": {
+   "port": 16789,
+   "results": {
+    "iptables": {
+     "rc": 0,
+     "out": "-A INPUT -p tcp --dport 16789 -j ACCEPT"
+    }
+   }
+  },
+  "expected": {
+   "manager": "iptables",
+   "allowed": true,
+   "detail": "iptables 有规则，16789/tcp 已放行"
+  }
+ },
+ {
+  "name": "fw-iptables-deny",
+  "op": "system_firewall_decision",
+  "input": {
+   "port": 16789,
+   "results": {
+    "iptables": {
+     "rc": 0,
+     "out": "-A INPUT -p tcp --dport 16789 -j DROP"
+    }
+   }
+  },
+  "expected": {
+   "manager": "iptables",
+   "allowed": false,
+   "detail": "iptables 有规则，16789/tcp 未放行"
+  }
+ },
+ {
+  "name": "fw-none",
+  "op": "system_firewall_decision",
+  "input": {
+   "port": 16789,
+   "results": {}
+  },
+  "expected": {
+   "manager": "none",
+   "allowed": true,
+   "detail": "未检测到系统层防火墙（UFW / firewalld / iptables / nftables 均无生效规则），16789/tcp 默认放行"
+  }
+ },
+ {
+  "name": "fw-empty-outs",
+  "op": "system_firewall_decision",
+  "input": {
+   "port": 16789,
+   "results": {
+    "nft": {
+     "rc": 0,
+     "out": "  "
+    },
+    "iptables": {
+     "rc": 0,
+     "out": ""
+    }
+   }
+  },
+  "expected": {
+   "manager": "none",
+   "allowed": true,
+   "detail": "未检测到系统层防火墙（UFW / firewalld / iptables / nftables 均无生效规则），16789/tcp 默认放行"
+  }
+ },
+ {
+  "name": "fix-ufw",
+  "op": "fix_command",
+  "input": {
+   "manager": "ufw",
+   "port": 16789
+  },
+  "expected": "ufw allow 16789/tcp"
+ },
+ {
+  "name": "fix-firewalld",
+  "op": "fix_command",
+  "input": {
+   "manager": "firewalld",
+   "port": 16789
+  },
+  "expected": "firewall-cmd --permanent --add-port=16789/tcp && firewall-cmd --reload"
+ },
+ {
+  "name": "fix-iptables",
+  "op": "fix_command",
+  "input": {
+   "manager": "iptables",
+   "port": 16789
+  },
+  "expected": "iptables -I INPUT -p tcp --dport 16789 -j ACCEPT"
+ },
+ {
+  "name": "fix-nft",
+  "op": "fix_command",
+  "input": {
+   "manager": "nft",
+   "port": 16789
+  },
+  "expected": null
+ },
+ {
+  "name": "fix-None",
+  "op": "fix_command",
+  "input": {
+   "manager": null,
+   "port": 16789
+  },
+  "expected": null
+ },
+ {
+  "name": "missing-rule",
+  "op": "missing_ingress_rule",
+  "input": {
+   "port": 16789
+  },
+  "expected": {
+   "protocol": "6",
+   "source": "0.0.0.0/0",
+   "source-type": "CIDR_BLOCK",
+   "tcp-options": {
+    "destination-port-range": {
+     "min": 16789,
+     "max": 16789
+    }
+   },
+   "description": "M_Bot SFTP rescue: allow 16789/tcp"
+  }
+ },
+ {
+  "name": "covers-exact",
+  "op": "port_range_covers",
+  "input": {
+   "rule": {
+    "protocol": "6",
+    "source": "0.0.0.0/0",
+    "tcp-options": {
+     "destination-port-range": {
+      "min": 16789,
+      "max": 16789
+     }
+    }
+   },
+   "port": 16789
+  },
+  "expected": true
+ },
+ {
+  "name": "covers-out",
+  "op": "port_range_covers",
+  "input": {
+   "rule": {
+    "protocol": "6",
+    "source": "0.0.0.0/0",
+    "tcp-options": {
+     "destination-port-range": {
+      "min": 16789,
+      "max": 16789
+     }
+    }
+   },
+   "port": 22
+  },
+  "expected": false
+ },
+ {
+  "name": "covers-no-range",
+  "op": "port_range_covers",
+  "input": {
+   "rule": {},
+   "port": 22
+  },
+  "expected": true
+ },
+ {
+  "name": "covers-min-only",
+  "op": "port_range_covers",
+  "input": {
+   "rule": {
+    "tcp-options": {
+     "destination-port-range": {
+      "min": 100
+     }
+    }
+   },
+   "port": 16789
+  },
+  "expected": true
+ },
+ {
+  "name": "covers-str-bounds",
+  "op": "port_range_covers",
+  "input": {
+   "rule": {
+    "tcp-options": {
+     "destination-port-range": {
+      "min": "16780",
+      "max": "16799"
+     }
+    }
+   },
+   "port": 16789
+  },
+  "expected": true
+ },
+ {
+  "name": "covers-bad-bound",
+  "op": "port_range_covers",
+  "input": {
+   "rule": {
+    "tcp-options": {
+     "destination-port-range": {
+      "min": "x",
+      "max": 16799
+     }
+    }
+   },
+   "port": 16789
+  },
+  "expected": false
+ },
+ {
+  "name": "allows-exact",
+  "op": "rule_allows_port",
+  "input": {
+   "rule": {
+    "protocol": "6",
+    "source": "0.0.0.0/0",
+    "tcp-options": {
+     "destination-port-range": {
+      "min": 16789,
+      "max": 16789
+     }
+    }
+   },
+   "port": 16789
+  },
+  "expected": true
+ },
+ {
+  "name": "allows-all-proto",
+  "op": "rule_allows_port",
+  "input": {
+   "rule": {
+    "protocol": "all",
+    "source": "0.0.0.0"
+   },
+   "port": 22
+  },
+  "expected": true
+ },
+ {
+  "name": "allows-num-proto",
+  "op": "rule_allows_port",
+  "input": {
+   "rule": {
+    "protocol": 6,
+    "source": "0.0.0.0/0"
+   },
+   "port": 22
+  },
+  "expected": true
+ },
+ {
+  "name": "allows-none-proto",
+  "op": "rule_allows_port",
+  "input": {
+   "rule": {
+    "protocol": null,
+    "source": "0.0.0.0/0"
+   },
+   "port": 22
+  },
+  "expected": false
+ },
+ {
+  "name": "allows-bad-source",
+  "op": "rule_allows_port",
+  "input": {
+   "rule": {
+    "protocol": "6",
+    "source": "198.51.100.0/24"
+   },
+   "port": 22
+  },
+  "expected": false
+ },
+ {
+  "name": "allows-udp",
+  "op": "rule_allows_port",
+  "input": {
+   "rule": {
+    "protocol": "17",
+    "source": "0.0.0.0/0"
+   },
+   "port": 22
+  },
+  "expected": false
+ },
+ {
+  "name": "perm-auth-kind",
+  "op": "is_permission_error",
+  "input": {
+   "kind": "AuthError",
+   "raw": "",
+   "text": ""
+  },
+  "expected": true
+ },
+ {
+  "name": "perm-raw",
+  "op": "is_permission_error",
+  "input": {
+   "kind": "OCIError",
+   "raw": "NotAuthorizedOrNotFound",
+   "text": ""
+  },
+  "expected": true
+ },
+ {
+  "name": "perm-text-fallback",
+  "op": "is_permission_error",
+  "input": {
+   "kind": "OCIError",
+   "raw": "",
+   "text": "NotAuthenticated"
+  },
+  "expected": true
+ },
+ {
+  "name": "perm-no",
+  "op": "is_permission_error",
+  "input": {
+   "kind": "OCIError",
+   "raw": "OutOfCapacity",
+   "text": ""
+  },
+  "expected": false
+ },
+ {
+  "name": "constants",
+  "op": "sftp_constants",
+  "input": {},
+  "expected": {
+   "user": "root",
+   "remote_dir": "/root/sftp-rescue",
+   "firewall_port": 16789,
+   "target_ports": [
+    16789,
+    22
+   ],
+   "release_tag": "netboot-efi-v1",
+   "ssh_timeout": 30,
+   "download_timeout": 120,
+   "guard_key": "/root/.ssh/rbot_guard"
+  }
+ }
+]

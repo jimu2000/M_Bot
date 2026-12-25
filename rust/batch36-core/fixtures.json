@@ -1,0 +1,1316 @@
+[
+ {
+  "name": "targets-0",
+  "op": "normalize_targets",
+  "input": {
+   "target": "7J13"
+  },
+  "expected": [
+   "7J13"
+  ]
+ },
+ {
+  "name": "targets-1",
+  "op": "normalize_targets",
+  "input": {
+   "target": ""
+  },
+  "expected": []
+ },
+ {
+  "name": "targets-2",
+  "op": "normalize_targets",
+  "input": {
+   "target": [
+    "7J13",
+    "7J13",
+    ""
+   ]
+  },
+  "expected": [
+   "7J13",
+   "7J13"
+  ]
+ },
+ {
+  "name": "targets-3",
+  "op": "normalize_targets",
+  "input": {
+   "target": [
+    null,
+    0,
+    "x"
+   ]
+  },
+  "expected": [
+   "x"
+  ]
+ },
+ {
+  "name": "targets-4",
+  "op": "normalize_targets",
+  "input": {
+   "target": []
+  },
+  "expected": []
+ },
+ {
+  "name": "targets-5",
+  "op": "normalize_targets",
+  "input": {
+   "target": null
+  },
+  "expected": []
+ },
+ {
+  "name": "targets-6",
+  "op": "normalize_targets",
+  "input": {
+   "target": 7
+  },
+  "expected": []
+ },
+ {
+  "name": "targets-7",
+  "op": "normalize_targets",
+  "input": {
+   "target": true
+  },
+  "expected": []
+ },
+ {
+  "name": "targets-8",
+  "op": "normalize_targets",
+  "input": {
+   "target": [
+    "a",
+    [
+     "b"
+    ]
+   ]
+  },
+  "expected": [
+   "a",
+   [
+    "b"
+   ]
+  ]
+ },
+ {
+  "name": "delay-0",
+  "op": "delay_range",
+  "input": {
+   "min_delay": 20,
+   "max_delay": 30
+  },
+  "expected": [
+   true,
+   25.0,
+   5.0
+  ]
+ },
+ {
+  "name": "delay-1",
+  "op": "delay_range",
+  "input": {
+   "min_delay": 30,
+   "max_delay": 20
+  },
+  "expected": [
+   false,
+   "min_delay（30）不能大于 max_delay（20）"
+  ]
+ },
+ {
+  "name": "delay-2",
+  "op": "delay_range",
+  "input": {
+   "min_delay": 25,
+   "max_delay": 25
+  },
+  "expected": [
+   true,
+   25.0,
+   0.0
+  ]
+ },
+ {
+  "name": "delay-3",
+  "op": "delay_range",
+  "input": {
+   "min_delay": null,
+   "max_delay": 30
+  },
+  "expected": [
+   true,
+   25,
+   5
+  ]
+ },
+ {
+  "name": "delay-4",
+  "op": "delay_range",
+  "input": {
+   "min_delay": 20,
+   "max_delay": null
+  },
+  "expected": [
+   true,
+   25,
+   5
+  ]
+ },
+ {
+  "name": "delay-5",
+  "op": "delay_range",
+  "input": {
+   "min_delay": 0,
+   "max_delay": 30
+  },
+  "expected": [
+   true,
+   25,
+   5
+  ]
+ },
+ {
+  "name": "delay-6",
+  "op": "delay_range",
+  "input": {
+   "min_delay": 20,
+   "max_delay": 0
+  },
+  "expected": [
+   true,
+   25,
+   5
+  ]
+ },
+ {
+  "name": "delay-7",
+  "op": "delay_range",
+  "input": {
+   "min_delay": 10.5,
+   "max_delay": 20.5
+  },
+  "expected": [
+   true,
+   15.5,
+   5.0
+  ]
+ },
+ {
+  "name": "delay-8",
+  "op": "delay_range",
+  "input": {
+   "min_delay": 1,
+   "max_delay": 2
+  },
+  "expected": [
+   true,
+   1.5,
+   0.5
+  ]
+ },
+ {
+  "name": "delay-9",
+  "op": "delay_range",
+  "input": {
+   "min_delay": null,
+   "max_delay": null
+  },
+  "expected": [
+   true,
+   25,
+   5
+  ]
+ },
+ {
+  "name": "assign-0",
+  "op": "assign_public_decision",
+  "input": {
+   "reserved_id": null,
+   "reserved_create": null,
+   "assign": true
+  },
+  "expected": true
+ },
+ {
+  "name": "assign-1",
+  "op": "assign_public_decision",
+  "input": {
+   "reserved_id": null,
+   "reserved_create": null,
+   "assign": false
+  },
+  "expected": false
+ },
+ {
+  "name": "assign-2",
+  "op": "assign_public_decision",
+  "input": {
+   "reserved_id": "rsv-1",
+   "reserved_create": null,
+   "assign": true
+  },
+  "expected": false
+ },
+ {
+  "name": "assign-3",
+  "op": "assign_public_decision",
+  "input": {
+   "reserved_id": null,
+   "reserved_create": true,
+   "assign": true
+  },
+  "expected": false
+ },
+ {
+  "name": "assign-4",
+  "op": "assign_public_decision",
+  "input": {
+   "reserved_id": "",
+   "reserved_create": false,
+   "assign": true
+  },
+  "expected": true
+ },
+ {
+  "name": "assign-5",
+  "op": "assign_public_decision",
+  "input": {
+   "reserved_id": null,
+   "reserved_create": null,
+   "assign": null
+  },
+  "expected": null
+ },
+ {
+  "name": "assign-6",
+  "op": "assign_public_decision",
+  "input": {
+   "reserved_id": null,
+   "reserved_create": null,
+   "assign": "yes"
+  },
+  "expected": "yes"
+ },
+ {
+  "name": "existing-newest",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798156800,
+   "items": [
+    {
+     "id": "inst-old",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-12-24T23:50:00Z"
+    },
+    {
+     "id": "inst-new",
+     "lifecycle-state": "PROVISIONING",
+     "time-created": "2026-12-25T00:00:00Z"
+    }
+   ]
+  },
+  "expected": "inst-new"
+ },
+ {
+  "name": "existing-edge-900",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798157700,
+   "items": [
+    {
+     "id": "inst-a",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-12-25T00:00:00Z"
+    }
+   ]
+  },
+  "expected": "inst-a"
+ },
+ {
+  "name": "existing-edge-901",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798157701,
+   "items": [
+    {
+     "id": "inst-a",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-12-25T00:00:00Z"
+    }
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "existing-future",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798156799,
+   "items": [
+    {
+     "id": "inst-a",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-12-25T00:00:00Z"
+    }
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "existing-unparseable-wins",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798156800,
+   "items": [
+    {
+     "id": "inst-a",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-12-25T00:00:00Z"
+    },
+    {
+     "id": "inst-b",
+     "lifecycle-state": "STARTING",
+     "time-created": "not-a-time"
+    }
+   ]
+  },
+  "expected": "inst-b"
+ },
+ {
+  "name": "existing-two-unparseable",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798156800,
+   "items": [
+    {
+     "id": "inst-a",
+     "lifecycle-state": "RUNNING",
+     "time-created": null
+    },
+    {
+     "id": "inst-b",
+     "lifecycle-state": "RUNNING",
+     "time-created": "garbage"
+    }
+   ]
+  },
+  "expected": "inst-b"
+ },
+ {
+  "name": "existing-states",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798156800,
+   "items": [
+    {
+     "id": "inst-stop",
+     "lifecycle-state": "STOPPED",
+     "time-created": "2026-12-25T00:00:00Z"
+    },
+    {
+     "id": "inst-term",
+     "lifecycle-state": "TERMINATED",
+     "time-created": "2026-12-25T00:00:00Z"
+    },
+    {
+     "id": "inst-blank",
+     "lifecycle-state": "",
+     "time-created": "2026-12-24T23:59:00Z"
+    },
+    {
+     "id": "inst-lower",
+     "lifecycle-state": "running",
+     "time-created": "2026-12-24T23:58:00Z"
+    }
+   ]
+  },
+  "expected": "inst-blank"
+ },
+ {
+  "name": "existing-offset",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798156800,
+   "items": [
+    {
+     "id": "inst-a",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-12-25T08:00:00+08:00"
+    }
+   ]
+  },
+  "expected": "inst-a"
+ },
+ {
+  "name": "existing-naive",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798156800,
+   "items": [
+    {
+     "id": "inst-a",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-12-25T00:00:00"
+    }
+   ]
+  },
+  "expected": "inst-a"
+ },
+ {
+  "name": "existing-fraction",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798156800,
+   "items": [
+    {
+     "id": "inst-a",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-12-24T23:59:59.500000Z"
+    }
+   ]
+  },
+  "expected": "inst-a"
+ },
+ {
+  "name": "existing-no-id",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798156800,
+   "items": [
+    {
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-12-25T00:00:00Z"
+    },
+    {
+     "id": "",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-12-25T00:00:00Z"
+    }
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "existing-empty",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798156800,
+   "items": []
+  },
+  "expected": null
+ },
+ {
+  "name": "existing-null-items",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798156800,
+   "items": null
+  },
+  "expected": null
+ },
+ {
+  "name": "existing-bad-date",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798156800,
+   "items": [
+    {
+     "id": "inst-a",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-02-30T00:00:00Z"
+    }
+   ]
+  },
+  "expected": "inst-a"
+ },
+ {
+  "name": "existing-leap",
+  "op": "find_existing",
+  "input": {
+   "now_epoch": 1798156800,
+   "items": [
+    {
+     "id": "inst-a",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2024-02-29T00:00:00Z"
+    },
+    {
+     "id": "inst-b",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-12-25T00:00:00Z"
+    }
+   ]
+  },
+  "expected": "inst-b"
+ },
+ {
+  "name": "launch-full",
+  "op": "grabber_launch_args",
+  "input": {
+   "cfg": {
+    "compartment_id": "comp-1",
+    "availability_domain": "AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "image_id": "img-1",
+    "subnet_id": "sub-1",
+    "assign_public_ip": true,
+    "display_name": "inst-a",
+    "ssh_keys_file": "/tmp/key.pub",
+    "ocpus": 2,
+    "memory_gb": 12,
+    "boot_volume_size_gb": 47,
+    "assign_ipv6": true,
+    "user_data_file": "/tmp/user-data.sh"
+   }
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "launch",
+   "--compartment-id",
+   "comp-1",
+   "--availability-domain",
+   "AD-1",
+   "--shape",
+   "VM.Standard.A1.Flex",
+   "--image-id",
+   "img-1",
+   "--subnet-id",
+   "sub-1",
+   "--assign-public-ip",
+   "true",
+   "--display-name",
+   "inst-a",
+   "--ssh-authorized-keys-file",
+   "/tmp/key.pub",
+   "--shape-config",
+   "{\"ocpus\": 2, \"memoryInGBs\": 12}",
+   "--boot-volume-size-in-gbs",
+   "47",
+   "--assign-ipv6-ip",
+   "true",
+   "--user-data-file",
+   "/tmp/user-data.sh",
+   "--no-retry",
+   "--query",
+   "data.id",
+   "--raw-output"
+  ]
+ },
+ {
+  "name": "launch-minimal",
+  "op": "grabber_launch_args",
+  "input": {
+   "cfg": {
+    "compartment_id": "comp-1",
+    "availability_domain": "AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "image_id": "img-1",
+    "subnet_id": "sub-1",
+    "assign_public_ip": true,
+    "display_name": "inst-a"
+   }
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "launch",
+   "--compartment-id",
+   "comp-1",
+   "--availability-domain",
+   "AD-1",
+   "--shape",
+   "VM.Standard.A1.Flex",
+   "--image-id",
+   "img-1",
+   "--subnet-id",
+   "sub-1",
+   "--assign-public-ip",
+   "true",
+   "--display-name",
+   "inst-a",
+   "--no-retry",
+   "--query",
+   "data.id",
+   "--raw-output"
+  ]
+ },
+ {
+  "name": "launch-e2",
+  "op": "grabber_launch_args",
+  "input": {
+   "cfg": {
+    "compartment_id": "comp-1",
+    "availability_domain": "AD-1",
+    "shape": "VM.Standard.E2.1.Micro",
+    "image_id": "img-1",
+    "subnet_id": "sub-1",
+    "assign_public_ip": false,
+    "display_name": "inst-a",
+    "ocpus": 1,
+    "memory_gb": 1
+   }
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "launch",
+   "--compartment-id",
+   "comp-1",
+   "--availability-domain",
+   "AD-1",
+   "--shape",
+   "VM.Standard.E2.1.Micro",
+   "--image-id",
+   "img-1",
+   "--subnet-id",
+   "sub-1",
+   "--assign-public-ip",
+   "false",
+   "--display-name",
+   "inst-a",
+   "--no-retry",
+   "--query",
+   "data.id",
+   "--raw-output"
+  ]
+ },
+ {
+  "name": "launch-flex-no-memory",
+  "op": "grabber_launch_args",
+  "input": {
+   "cfg": {
+    "compartment_id": "comp-1",
+    "availability_domain": "AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "image_id": "img-1",
+    "subnet_id": "sub-1",
+    "assign_public_ip": true,
+    "display_name": "inst-a",
+    "ocpus": 2
+   }
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "launch",
+   "--compartment-id",
+   "comp-1",
+   "--availability-domain",
+   "AD-1",
+   "--shape",
+   "VM.Standard.A1.Flex",
+   "--image-id",
+   "img-1",
+   "--subnet-id",
+   "sub-1",
+   "--assign-public-ip",
+   "true",
+   "--display-name",
+   "inst-a",
+   "--no-retry",
+   "--query",
+   "data.id",
+   "--raw-output"
+  ]
+ },
+ {
+  "name": "launch-boot-zero",
+  "op": "grabber_launch_args",
+  "input": {
+   "cfg": {
+    "compartment_id": "comp-1",
+    "availability_domain": "AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "image_id": "img-1",
+    "subnet_id": "sub-1",
+    "assign_public_ip": true,
+    "display_name": "inst-a",
+    "boot_volume_size_gb": 0
+   }
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "launch",
+   "--compartment-id",
+   "comp-1",
+   "--availability-domain",
+   "AD-1",
+   "--shape",
+   "VM.Standard.A1.Flex",
+   "--image-id",
+   "img-1",
+   "--subnet-id",
+   "sub-1",
+   "--assign-public-ip",
+   "true",
+   "--display-name",
+   "inst-a",
+   "--boot-volume-size-in-gbs",
+   "0",
+   "--no-retry",
+   "--query",
+   "data.id",
+   "--raw-output"
+  ]
+ },
+ {
+  "name": "launch-empty-cfg",
+  "op": "grabber_launch_args",
+  "input": {
+   "cfg": {}
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "launch",
+   "--compartment-id",
+   "None",
+   "--availability-domain",
+   "None",
+   "--shape",
+   "None",
+   "--image-id",
+   "None",
+   "--subnet-id",
+   "None",
+   "--assign-public-ip",
+   "false",
+   "--display-name",
+   "None",
+   "--no-retry",
+   "--query",
+   "data.id",
+   "--raw-output"
+  ]
+ },
+ {
+  "name": "launch-null-cfg",
+  "op": "grabber_launch_args",
+  "input": {
+   "cfg": null
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "launch",
+   "--compartment-id",
+   "None",
+   "--availability-domain",
+   "None",
+   "--shape",
+   "None",
+   "--image-id",
+   "None",
+   "--subnet-id",
+   "None",
+   "--assign-public-ip",
+   "false",
+   "--display-name",
+   "None",
+   "--no-retry",
+   "--query",
+   "data.id",
+   "--raw-output"
+  ]
+ },
+ {
+  "name": "checks-0",
+  "op": "quota_checks",
+  "input": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "ocpus": null,
+   "memory": null,
+   "boot_size": null
+  },
+  "expected": [
+   {
+    "kind": "limits",
+    "service": "compute",
+    "limit_name": "standard-e2-micro-core-count",
+    "need": 1,
+    "unit": "核"
+   },
+   {
+    "kind": "storage",
+    "service": "block-storage",
+    "limit_name": "boot-volume-gb",
+    "need": 47,
+    "unit": "GB"
+   }
+  ]
+ },
+ {
+  "name": "checks-1",
+  "op": "quota_checks",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 2,
+   "memory": 12,
+   "boot_size": 47
+  },
+  "expected": [
+   {
+    "kind": "limits",
+    "service": "compute",
+    "limit_name": "standard-a1-core-count",
+    "need": 2,
+    "unit": "核"
+   },
+   {
+    "kind": "limits",
+    "service": "compute",
+    "limit_name": "standard-a1-memory-count",
+    "need": 12,
+    "unit": "GB"
+   },
+   {
+    "kind": "storage",
+    "service": "block-storage",
+    "limit_name": "boot-volume-gb",
+    "need": 47,
+    "unit": "GB"
+   }
+  ]
+ },
+ {
+  "name": "checks-2",
+  "op": "quota_checks",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": null,
+   "memory": null,
+   "boot_size": null
+  },
+  "expected": [
+   {
+    "kind": "limits",
+    "service": "compute",
+    "limit_name": "standard-a1-core-count",
+    "need": 1,
+    "unit": "核"
+   },
+   {
+    "kind": "limits",
+    "service": "compute",
+    "limit_name": "standard-a1-memory-count",
+    "need": 1,
+    "unit": "GB"
+   },
+   {
+    "kind": "storage",
+    "service": "block-storage",
+    "limit_name": "boot-volume-gb",
+    "need": 47,
+    "unit": "GB"
+   }
+  ]
+ },
+ {
+  "name": "checks-3",
+  "op": "quota_checks",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 0,
+   "memory": 0,
+   "boot_size": 0
+  },
+  "expected": [
+   {
+    "kind": "limits",
+    "service": "compute",
+    "limit_name": "standard-a1-core-count",
+    "need": 1,
+    "unit": "核"
+   },
+   {
+    "kind": "limits",
+    "service": "compute",
+    "limit_name": "standard-a1-memory-count",
+    "need": 1,
+    "unit": "GB"
+   },
+   {
+    "kind": "storage",
+    "service": "block-storage",
+    "limit_name": "boot-volume-gb",
+    "need": 47,
+    "unit": "GB"
+   }
+  ]
+ },
+ {
+  "name": "checks-4",
+  "op": "quota_checks",
+  "input": {
+   "shape": "VM.Standard.E4.Flex",
+   "ocpus": 2,
+   "memory": 12,
+   "boot_size": 47
+  },
+  "expected": []
+ },
+ {
+  "name": "checks-5",
+  "op": "quota_checks",
+  "input": {
+   "shape": null,
+   "ocpus": 2,
+   "memory": 12,
+   "boot_size": 47
+  },
+  "expected": []
+ },
+ {
+  "name": "checks-6",
+  "op": "quota_checks",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 4,
+   "memory": 24,
+   "boot_size": 100
+  },
+  "expected": [
+   {
+    "kind": "limits",
+    "service": "compute",
+    "limit_name": "standard-a1-core-count",
+    "need": 4,
+    "unit": "核"
+   },
+   {
+    "kind": "limits",
+    "service": "compute",
+    "limit_name": "standard-a1-memory-count",
+    "need": 24,
+    "unit": "GB"
+   },
+   {
+    "kind": "storage",
+    "service": "block-storage",
+    "limit_name": "boot-volume-gb",
+    "need": 100,
+    "unit": "GB"
+   }
+  ]
+ },
+ {
+  "name": "verify-ok",
+  "op": "verify_quota",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "checks_results": [
+    {
+     "kind": "limits",
+     "limit_name": "standard-a1-core-count",
+     "need": 2,
+     "unit": "核",
+     "avail": 2,
+     "used": 2
+    },
+    {
+     "kind": "limits",
+     "limit_name": "standard-a1-memory-count",
+     "need": 12,
+     "unit": "GB",
+     "avail": 12,
+     "used": 12
+    },
+    {
+     "kind": "storage",
+     "limit_name": "boot-volume-gb",
+     "need": 47,
+     "unit": "GB",
+     "used_gb": 141,
+     "limit_gb": 200
+    }
+   ]
+  },
+  "expected": [
+   true,
+   "standard-a1-core-count：余 2核，已用 2核，需 2核；standard-a1-memory-count：余 12GB，已用 12GB，需 12GB；硬盘：已用 141GB / 上限 200GB，余 59GB，需 47GB"
+  ]
+ },
+ {
+  "name": "verify-core-short",
+  "op": "verify_quota",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "checks_results": [
+    {
+     "kind": "limits",
+     "limit_name": "standard-a1-core-count",
+     "need": 2,
+     "unit": "核",
+     "avail": 1,
+     "used": 3
+    }
+   ]
+  },
+  "expected": [
+   false,
+   "standard-a1-core-count：余 1核，已用 3核，需 2核；standard-a1-core-count 已用完"
+  ]
+ },
+ {
+  "name": "verify-storage-short",
+  "op": "verify_quota",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "checks_results": [
+    {
+     "kind": "limits",
+     "limit_name": "standard-a1-core-count",
+     "need": 1,
+     "unit": "核",
+     "avail": 3,
+     "used": 1
+    },
+    {
+     "kind": "storage",
+     "limit_name": "boot-volume-gb",
+     "need": 47,
+     "unit": "GB",
+     "used_gb": 180,
+     "limit_gb": 200
+    }
+   ]
+  },
+  "expected": [
+   false,
+   "standard-a1-core-count：余 3核，已用 1核，需 1核；硬盘：已用 180GB / 上限 200GB，余 20GB，需 47GB；硬盘余量不足"
+  ]
+ },
+ {
+  "name": "verify-storage-error",
+  "op": "verify_quota",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "checks_results": [
+    {
+     "kind": "storage",
+     "need": 47,
+     "error": "boom"
+    }
+   ]
+  },
+  "expected": [
+   false,
+   "硬盘额度核实失败：boom"
+  ]
+ },
+ {
+  "name": "verify-limits-error",
+  "op": "verify_quota",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "checks_results": [
+    {
+     "kind": "limits",
+     "limit_name": "standard-a1-core-count",
+     "error": "denied"
+    }
+   ]
+  },
+  "expected": [
+   false,
+   "standard-a1-core-count 核实失败：denied"
+  ]
+ },
+ {
+  "name": "verify-unlisted",
+  "op": "verify_quota",
+  "input": {
+   "shape": "VM.Standard.E4.Flex",
+   "checks_results": []
+  },
+  "expected": [
+   false,
+   "形状 VM.Standard.E4.Flex 未列入可核实清单，无法核实配额"
+  ]
+ },
+ {
+  "name": "verify-null-shape",
+  "op": "verify_quota",
+  "input": {
+   "shape": null,
+   "checks_results": []
+  },
+  "expected": [
+   false,
+   "形状 None 未列入可核实清单，无法核实配额"
+  ]
+ },
+ {
+  "name": "verify-empty-results",
+  "op": "verify_quota",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "checks_results": []
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "verify-avail-null",
+  "op": "verify_quota",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "checks_results": [
+    {
+     "kind": "limits",
+     "limit_name": "standard-a1-core-count",
+     "need": 1,
+     "unit": "核",
+     "avail": null,
+     "used": 4
+    }
+   ]
+  },
+  "expected": [
+   false,
+   "standard-a1-core-count：余 0核，已用 4核，需 1核；standard-a1-core-count 已用完"
+  ]
+ },
+ {
+  "name": "verify-storage-float",
+  "op": "verify_quota",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "checks_results": [
+    {
+     "kind": "storage",
+     "need": 47,
+     "used_gb": 141.5,
+     "limit_gb": 200
+    }
+   ]
+  },
+  "expected": [
+   true,
+   "硬盘：已用 141.5GB / 上限 200GB，余 58.5GB，需 47GB"
+  ]
+ },
+ {
+  "name": "caps-0",
+  "op": "normalize_caps",
+  "input": {
+   "max_attempts": 100,
+   "max_seconds": 3600
+  },
+  "expected": [
+   100,
+   3600
+  ]
+ },
+ {
+  "name": "caps-1",
+  "op": "normalize_caps",
+  "input": {
+   "max_attempts": null,
+   "max_seconds": null
+  },
+  "expected": [
+   null,
+   null
+  ]
+ },
+ {
+  "name": "caps-2",
+  "op": "normalize_caps",
+  "input": {
+   "max_attempts": 0,
+   "max_seconds": 0
+  },
+  "expected": [
+   null,
+   null
+  ]
+ },
+ {
+  "name": "caps-3",
+  "op": "normalize_caps",
+  "input": {
+   "max_attempts": -1,
+   "max_seconds": -5
+  },
+  "expected": [
+   null,
+   null
+  ]
+ },
+ {
+  "name": "caps-4",
+  "op": "normalize_caps",
+  "input": {
+   "max_attempts": "inf",
+   "max_seconds": 60
+  },
+  "expected": [
+   null,
+   60
+  ]
+ },
+ {
+  "name": "caps-5",
+  "op": "normalize_caps",
+  "input": {
+   "max_attempts": 10,
+   "max_seconds": "inf"
+  },
+  "expected": [
+   10,
+   null
+  ]
+ },
+ {
+  "name": "caps-6",
+  "op": "normalize_caps",
+  "input": {
+   "max_attempts": 1,
+   "max_seconds": 1.5
+  },
+  "expected": [
+   1,
+   1.5
+  ]
+ },
+ {
+  "name": "caps-7",
+  "op": "normalize_caps",
+  "input": {
+   "max_attempts": true,
+   "max_seconds": false
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "constants",
+  "op": "grabber_constants",
+  "input": {},
+  "expected": {
+   "interval": 25,
+   "jitter": 5,
+   "backoff_initial": 60,
+   "backoff_max": 600,
+   "target": "7J13",
+   "public_ip_polls": 30,
+   "public_ip_interval": 20,
+   "terminate_polls": 40,
+   "terminate_interval": 15,
+   "dedup_window": 900,
+   "transient_retries": 3,
+   "reserved_suffix": "-ip"
+  }
+ }
+]

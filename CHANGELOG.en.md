@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.48] - 2026-12-25
+
+- **batch35-batch52 pure-logic Rust modules (shadow pool)**: `rust/batch35-core/` (oci/rescue 决策, 10 ops, differential 93/93), `rust/batch36-core/` (oci/grabber, 9 ops, differential 74/74), `rust/batch37-core/` (oci/network, 13 ops, differential 82/82), `rust/batch38-core/` (oci/client, 7 ops, differential 96/96), `rust/batch39-core/` (oci/iam, 12 ops, differential 81/81), `rust/batch40-core/` (oci/tftp_server, 14 ops, differential 80/80), `rust/batch41-core/` (oci/sftp_rescue, 14 ops, differential 87/87), `rust/batch42-core/` (web/security, 10 ops, differential 119/119), `rust/batch43-core/` (web/captcha, 8 ops, differential 50/50), `rust/batch44-core/` (web/oci_cache, 11 ops, differential 62/62), `rust/batch45-core/` (web/deps, 17 ops, differential 68/68), `rust/batch46-core/` (web/config, 13 ops, differential 73/73), `rust/batch47-core/` (web/sftp, 20 ops, differential 108/108), `rust/batch48-core/` (web/ssh 组1, 26 ops, differential 96/96), `rust/batch49-core/` (web/ssh 组2, 32 ops, differential 115/115), `rust/batch50-core/` (web/app + telegram_notify, 12 ops, differential 72/72), `rust/batch51-core/` (web/auth + auth_store 未覆盖, 23 ops, differential 115/115), `rust/batch52-core/` (web/routes/auth, 20 ops, differential 86/86); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, error envelopes 3/3 each, cargo test 4/4 each, fuzz passing, sole direct dependency serde_json. Not wired to execution; Python fallback on failure, Python sources kept in sync.
+
 ## [3.47] - 2026-12-25
 
 - **batch34 pure-logic Rust module (shadow pool)**: `rust/batch34-core/` (oci/instance, 8 ops, differential 57/57, error envelopes 3/3, fuzz 800/800, cargo test 4/4); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, sole direct dependency serde_json. Not wired to execution; Python fallback on failure, Python sources kept in sync.
