@@ -1,0 +1,1047 @@
+[
+ {
+  "name": "slim-basic",
+  "op": "slim_instances",
+  "input": {
+   "items": [
+    {
+     "id": "inst-1",
+     "display-name": "inst-a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "extra": "drop",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    },
+    {
+     "id": "inst-2",
+     "display-name": "inst-b",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   "include_shape": false
+  },
+  "expected": [
+   {
+    "id": "inst-1",
+    "display-name": "inst-a",
+    "shape": "VM.Standard.A1.Flex",
+    "lifecycle-state": "RUNNING",
+    "time-created": "2026-01-01T00:00:00Z"
+   },
+   {
+    "id": "inst-2",
+    "display-name": "inst-b",
+    "shape": "VM.Standard.E2.1.Micro",
+    "lifecycle-state": "STOPPED",
+    "time-created": null
+   }
+  ]
+ },
+ {
+  "name": "slim-shape",
+  "op": "slim_instances",
+  "input": {
+   "items": [
+    {
+     "id": "inst-1",
+     "display-name": "inst-a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "extra": "drop",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    },
+    {
+     "id": "inst-2",
+     "display-name": "inst-b",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   "include_shape": true
+  },
+  "expected": [
+   {
+    "id": "inst-1",
+    "display-name": "inst-a",
+    "shape": "VM.Standard.A1.Flex",
+    "lifecycle-state": "RUNNING",
+    "time-created": "2026-01-01T00:00:00Z",
+    "shape-config": {
+     "ocpus": 2,
+     "memory-in-gbs": 12
+    }
+   },
+   {
+    "id": "inst-2",
+    "display-name": "inst-b",
+    "shape": "VM.Standard.E2.1.Micro",
+    "lifecycle-state": "STOPPED",
+    "time-created": null,
+    "shape-config": null
+   }
+  ]
+ },
+ {
+  "name": "slim-empty",
+  "op": "slim_instances",
+  "input": {
+   "items": [],
+   "include_shape": true
+  },
+  "expected": []
+ },
+ {
+  "name": "slim-null",
+  "op": "slim_instances",
+  "input": {
+   "items": null,
+   "include_shape": null
+  },
+  "expected": []
+ },
+ {
+  "name": "slim-nondict",
+  "op": "slim_instances",
+  "input": {
+   "items": [
+    null,
+    "x",
+    3
+   ],
+   "include_shape": 1
+  },
+  "expected": [
+   {
+    "id": null,
+    "display-name": null,
+    "shape": null,
+    "lifecycle-state": null,
+    "time-created": null,
+    "shape-config": null
+   },
+   {
+    "id": null,
+    "display-name": null,
+    "shape": null,
+    "lifecycle-state": null,
+    "time-created": null,
+    "shape-config": null
+   },
+   {
+    "id": null,
+    "display-name": null,
+    "shape": null,
+    "lifecycle-state": null,
+    "time-created": null,
+    "shape-config": null
+   }
+  ]
+ },
+ {
+  "name": "slim-truthy-str",
+  "op": "slim_instances",
+  "input": {
+   "items": [
+    {
+     "id": "inst-1",
+     "display-name": "inst-a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "extra": "drop",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    },
+    {
+     "id": "inst-2",
+     "display-name": "inst-b",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   "include_shape": "yes"
+  },
+  "expected": [
+   {
+    "id": "inst-1",
+    "display-name": "inst-a",
+    "shape": "VM.Standard.A1.Flex",
+    "lifecycle-state": "RUNNING",
+    "time-created": "2026-01-01T00:00:00Z",
+    "shape-config": {
+     "ocpus": 2,
+     "memory-in-gbs": 12
+    }
+   },
+   {
+    "id": "inst-2",
+    "display-name": "inst-b",
+    "shape": "VM.Standard.E2.1.Micro",
+    "lifecycle-state": "STOPPED",
+    "time-created": null,
+    "shape-config": null
+   }
+  ]
+ },
+ {
+  "name": "state-data",
+  "op": "state_of",
+  "input": {
+   "result": {
+    "data": {
+     "lifecycle-state": "STOPPED"
+    }
+   }
+  },
+  "expected": "STOPPED"
+ },
+ {
+  "name": "state-plain",
+  "op": "state_of",
+  "input": {
+   "result": {
+    "lifecycle-state": "RUNNING"
+   }
+  },
+  "expected": "RUNNING"
+ },
+ {
+  "name": "state-null",
+  "op": "state_of",
+  "input": {
+   "result": null
+  },
+  "expected": null
+ },
+ {
+  "name": "state-empty",
+  "op": "state_of",
+  "input": {
+   "result": {}
+  },
+  "expected": null
+ },
+ {
+  "name": "state-data-null",
+  "op": "state_of",
+  "input": {
+   "result": {
+    "data": null
+   }
+  },
+  "expected": null
+ },
+ {
+  "name": "state-data-str",
+  "op": "state_of",
+  "input": {
+   "result": {
+    "data": "RUNNING"
+   }
+  },
+  "expected": null
+ },
+ {
+  "name": "state-nested-data",
+  "op": "state_of",
+  "input": {
+   "result": {
+    "data": {
+     "data": {
+      "lifecycle-state": "X"
+     }
+    }
+   }
+  },
+  "expected": null
+ },
+ {
+  "name": "rename-ok",
+  "op": "validate_rename",
+  "input": {
+   "name": "inst-a"
+  },
+  "expected": [
+   true,
+   "inst-a"
+  ]
+ },
+ {
+  "name": "rename-strip",
+  "op": "validate_rename",
+  "input": {
+   "name": "  inst-a  "
+  },
+  "expected": [
+   true,
+   "inst-a"
+  ]
+ },
+ {
+  "name": "rename-empty",
+  "op": "validate_rename",
+  "input": {
+   "name": ""
+  },
+  "expected": [
+   false,
+   "新实例名不能为空"
+  ]
+ },
+ {
+  "name": "rename-blank",
+  "op": "validate_rename",
+  "input": {
+   "name": "   "
+  },
+  "expected": [
+   false,
+   "新实例名不能为空"
+  ]
+ },
+ {
+  "name": "rename-null",
+  "op": "validate_rename",
+  "input": {
+   "name": null
+  },
+  "expected": [
+   false,
+   "新实例名不能为空"
+  ]
+ },
+ {
+  "name": "rename-255",
+  "op": "validate_rename",
+  "input": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "expected": [
+   true,
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ]
+ },
+ {
+  "name": "rename-256",
+  "op": "validate_rename",
+  "input": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "expected": [
+   false,
+   "新实例名不能超过 255 字符"
+  ]
+ },
+ {
+  "name": "rename-num",
+  "op": "validate_rename",
+  "input": {
+   "name": 123
+  },
+  "expected": [
+   true,
+   "123"
+  ]
+ },
+ {
+  "name": "rename-zero",
+  "op": "validate_rename",
+  "input": {
+   "name": 0
+  },
+  "expected": [
+   false,
+   "新实例名不能为空"
+  ]
+ },
+ {
+  "name": "rename-unicode",
+  "op": "validate_rename",
+  "input": {
+   "name": " 实例甲 "
+  },
+  "expected": [
+   true,
+   "实例甲"
+  ]
+ },
+ {
+  "name": "resize-ok",
+  "op": "validate_resize",
+  "input": {
+   "ocpus": 2,
+   "memory": 12
+  },
+  "expected": [
+   true,
+   "{\"ocpus\": 2, \"memoryInGBs\": 12}"
+  ]
+ },
+ {
+  "name": "resize-1-6",
+  "op": "validate_resize",
+  "input": {
+   "ocpus": 1,
+   "memory": 6
+  },
+  "expected": [
+   true,
+   "{\"ocpus\": 1, \"memoryInGBs\": 6}"
+  ]
+ },
+ {
+  "name": "resize-ocpu0",
+  "op": "validate_resize",
+  "input": {
+   "ocpus": 0,
+   "memory": 12
+  },
+  "expected": [
+   false,
+   "OCPU 必须是大于 0 的整数"
+  ]
+ },
+ {
+  "name": "resize-ocpu-neg",
+  "op": "validate_resize",
+  "input": {
+   "ocpus": -1,
+   "memory": 12
+  },
+  "expected": [
+   false,
+   "OCPU 必须是大于 0 的整数"
+  ]
+ },
+ {
+  "name": "resize-ocpu-bool",
+  "op": "validate_resize",
+  "input": {
+   "ocpus": true,
+   "memory": 12
+  },
+  "expected": [
+   false,
+   "OCPU 必须是大于 0 的整数"
+  ]
+ },
+ {
+  "name": "resize-ocpu-float",
+  "op": "validate_resize",
+  "input": {
+   "ocpus": 2.0,
+   "memory": 12
+  },
+  "expected": [
+   false,
+   "OCPU 必须是大于 0 的整数"
+  ]
+ },
+ {
+  "name": "resize-ocpu-str",
+  "op": "validate_resize",
+  "input": {
+   "ocpus": "2",
+   "memory": 12
+  },
+  "expected": [
+   false,
+   "OCPU 必须是大于 0 的整数"
+  ]
+ },
+ {
+  "name": "resize-mem0",
+  "op": "validate_resize",
+  "input": {
+   "ocpus": 2,
+   "memory": 0
+  },
+  "expected": [
+   false,
+   "内存必须是大于 0 的整数（GB）"
+  ]
+ },
+ {
+  "name": "resize-mem-bool",
+  "op": "validate_resize",
+  "input": {
+   "ocpus": 2,
+   "memory": false
+  },
+  "expected": [
+   false,
+   "内存必须是大于 0 的整数（GB）"
+  ]
+ },
+ {
+  "name": "resize-mem-float",
+  "op": "validate_resize",
+  "input": {
+   "ocpus": 2,
+   "memory": 12.5
+  },
+  "expected": [
+   false,
+   "内存必须是大于 0 的整数（GB）"
+  ]
+ },
+ {
+  "name": "resize-null",
+  "op": "validate_resize",
+  "input": {
+   "ocpus": null,
+   "memory": null
+  },
+  "expected": [
+   false,
+   "OCPU 必须是大于 0 的整数"
+  ]
+ },
+ {
+  "name": "summary-mixed",
+  "op": "batch_summary",
+  "input": {
+   "results": [
+    {
+     "id": "inst-1",
+     "error": null
+    },
+    {
+     "id": "inst-2",
+     "error": "boom"
+    },
+    {
+     "id": "inst-3"
+    },
+    {
+     "id": "inst-4",
+     "error": ""
+    }
+   ]
+  },
+  "expected": {
+   "succeeded": [
+    "inst-1",
+    "inst-3",
+    "inst-4"
+   ],
+   "failed": [
+    {
+     "id": "inst-2",
+     "error": "boom"
+    }
+   ]
+  }
+ },
+ {
+  "name": "summary-empty",
+  "op": "batch_summary",
+  "input": {
+   "results": []
+  },
+  "expected": {
+   "succeeded": [],
+   "failed": []
+  }
+ },
+ {
+  "name": "summary-null",
+  "op": "batch_summary",
+  "input": {
+   "results": null
+  },
+  "expected": {
+   "succeeded": [],
+   "failed": []
+  }
+ },
+ {
+  "name": "summary-all-fail",
+  "op": "batch_summary",
+  "input": {
+   "results": [
+    {
+     "id": "inst-1",
+     "error": "e1"
+    },
+    {
+     "id": "inst-2",
+     "error": "e2"
+    }
+   ]
+  },
+  "expected": {
+   "succeeded": [],
+   "failed": [
+    {
+     "id": "inst-1",
+     "error": "e1"
+    },
+    {
+     "id": "inst-2",
+     "error": "e2"
+    }
+   ]
+  }
+ },
+ {
+  "name": "summary-nondict",
+  "op": "batch_summary",
+  "input": {
+   "results": [
+    null,
+    "x"
+   ]
+  },
+  "expected": {
+   "succeeded": [
+    null,
+    null
+   ],
+   "failed": []
+  }
+ },
+ {
+  "name": "find-hit",
+  "op": "find_by_name",
+  "input": {
+   "items": [
+    {
+     "id": "inst-1",
+     "display-name": "inst-a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "extra": "drop",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    },
+    {
+     "id": "inst-2",
+     "display-name": "inst-b",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   "name": "inst-b"
+  },
+  "expected": {
+   "id": "inst-2",
+   "display-name": "inst-b",
+   "shape": "VM.Standard.E2.1.Micro",
+   "lifecycle-state": "STOPPED"
+  }
+ },
+ {
+  "name": "find-first",
+  "op": "find_by_name",
+  "input": {
+   "items": [
+    {
+     "id": "inst-1",
+     "display-name": "inst-a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "extra": "drop",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    },
+    {
+     "id": "inst-2",
+     "display-name": "inst-b",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "inst-9",
+     "display-name": "inst-a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "extra": "drop",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    }
+   ],
+   "name": "inst-a"
+  },
+  "expected": {
+   "id": "inst-1",
+   "display-name": "inst-a",
+   "shape": "VM.Standard.A1.Flex",
+   "lifecycle-state": "RUNNING",
+   "time-created": "2026-01-01T00:00:00Z",
+   "extra": "drop",
+   "shape-config": {
+    "ocpus": 2,
+    "memory-in-gbs": 12
+   }
+  }
+ },
+ {
+  "name": "find-miss",
+  "op": "find_by_name",
+  "input": {
+   "items": [
+    {
+     "id": "inst-1",
+     "display-name": "inst-a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "extra": "drop",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    },
+    {
+     "id": "inst-2",
+     "display-name": "inst-b",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   "name": "inst-z"
+  },
+  "expected": null
+ },
+ {
+  "name": "find-case",
+  "op": "find_by_name",
+  "input": {
+   "items": [
+    {
+     "id": "inst-1",
+     "display-name": "inst-a",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "extra": "drop",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    },
+    {
+     "id": "inst-2",
+     "display-name": "inst-b",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   "name": "INST-A"
+  },
+  "expected": null
+ },
+ {
+  "name": "find-null-items",
+  "op": "find_by_name",
+  "input": {
+   "items": null,
+   "name": "inst-a"
+  },
+  "expected": null
+ },
+ {
+  "name": "find-null-name",
+  "op": "find_by_name",
+  "input": {
+   "items": [
+    {
+     "id": "inst-1"
+    }
+   ],
+   "name": null
+  },
+  "expected": {
+   "id": "inst-1"
+  }
+ },
+ {
+  "name": "launch-public",
+  "op": "launch_args",
+  "input": {
+   "ad": "AD-1",
+   "compartment": "comp-1",
+   "shape": "VM.Standard.A1.Flex",
+   "image": "img-1",
+   "subnet": "sub-1",
+   "name": "inst-a",
+   "keys_file": "/tmp/k.pub",
+   "assign_public": true,
+   "no_retry": false
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "launch",
+   "--availability-domain",
+   "AD-1",
+   "--compartment-id",
+   "comp-1",
+   "--shape",
+   "VM.Standard.A1.Flex",
+   "--image-id",
+   "img-1",
+   "--subnet-id",
+   "sub-1",
+   "--display-name",
+   "inst-a",
+   "--ssh-authorized-keys-file",
+   "/tmp/k.pub",
+   "--assign-public-ip",
+   "true"
+  ]
+ },
+ {
+  "name": "launch-private-retry",
+  "op": "launch_args",
+  "input": {
+   "ad": "AD-1",
+   "compartment": "comp-1",
+   "shape": "VM.Standard.A1.Flex",
+   "image": "img-1",
+   "subnet": "sub-1",
+   "name": "inst-a",
+   "keys_file": "/tmp/k.pub",
+   "assign_public": false,
+   "no_retry": true
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "launch",
+   "--availability-domain",
+   "AD-1",
+   "--compartment-id",
+   "comp-1",
+   "--shape",
+   "VM.Standard.A1.Flex",
+   "--image-id",
+   "img-1",
+   "--subnet-id",
+   "sub-1",
+   "--display-name",
+   "inst-a",
+   "--ssh-authorized-keys-file",
+   "/tmp/k.pub",
+   "--assign-public-ip",
+   "false",
+   "--no-retry"
+  ]
+ },
+ {
+  "name": "launch-truthy",
+  "op": "launch_args",
+  "input": {
+   "ad": "AD-1",
+   "compartment": "comp-1",
+   "shape": "VM.Standard.A1.Flex",
+   "image": "img-1",
+   "subnet": "sub-1",
+   "name": "inst-a",
+   "keys_file": "/tmp/k.pub",
+   "assign_public": 1,
+   "no_retry": "y"
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "launch",
+   "--availability-domain",
+   "AD-1",
+   "--compartment-id",
+   "comp-1",
+   "--shape",
+   "VM.Standard.A1.Flex",
+   "--image-id",
+   "img-1",
+   "--subnet-id",
+   "sub-1",
+   "--display-name",
+   "inst-a",
+   "--ssh-authorized-keys-file",
+   "/tmp/k.pub",
+   "--assign-public-ip",
+   "true",
+   "--no-retry"
+  ]
+ },
+ {
+  "name": "launch-nulls",
+  "op": "launch_args",
+  "input": {
+   "ad": null,
+   "compartment": null,
+   "shape": null,
+   "image": null,
+   "subnet": null,
+   "name": null,
+   "keys_file": null,
+   "assign_public": null,
+   "no_retry": null
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "launch",
+   "--availability-domain",
+   "None",
+   "--compartment-id",
+   "None",
+   "--shape",
+   "None",
+   "--image-id",
+   "None",
+   "--subnet-id",
+   "None",
+   "--display-name",
+   "None",
+   "--ssh-authorized-keys-file",
+   "None",
+   "--assign-public-ip",
+   "false"
+  ]
+ },
+ {
+  "name": "action-start",
+  "op": "action_args",
+  "input": {
+   "instance_id": "inst-1",
+   "action": "start",
+   "preserve": false
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "action",
+   "--instance-id",
+   "inst-1",
+   "--action",
+   "START"
+  ]
+ },
+ {
+  "name": "action-stop",
+  "op": "action_args",
+  "input": {
+   "instance_id": "inst-1",
+   "action": "stop",
+   "preserve": false
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "action",
+   "--instance-id",
+   "inst-1",
+   "--action",
+   "STOP"
+  ]
+ },
+ {
+  "name": "action-restart",
+  "op": "action_args",
+  "input": {
+   "instance_id": "inst-1",
+   "action": "restart",
+   "preserve": false
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "action",
+   "--instance-id",
+   "inst-1",
+   "--action",
+   "RESET"
+  ]
+ },
+ {
+  "name": "action-terminate-keep",
+  "op": "action_args",
+  "input": {
+   "instance_id": "inst-1",
+   "action": "terminate",
+   "preserve": true
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "terminate",
+   "--instance-id",
+   "inst-1",
+   "--preserve-boot-volume",
+   "true",
+   "--force"
+  ]
+ },
+ {
+  "name": "action-terminate-drop",
+  "op": "action_args",
+  "input": {
+   "instance_id": "inst-1",
+   "action": "terminate",
+   "preserve": false
+  },
+  "expected": [
+   "compute",
+   "instance",
+   "terminate",
+   "--instance-id",
+   "inst-1",
+   "--preserve-boot-volume",
+   "false",
+   "--force"
+  ]
+ },
+ {
+  "name": "action-unknown",
+  "op": "action_args",
+  "input": {
+   "instance_id": "inst-1",
+   "action": "pause",
+   "preserve": false
+  },
+  "expected": null
+ },
+ {
+  "name": "action-upper",
+  "op": "action_args",
+  "input": {
+   "instance_id": "inst-1",
+   "action": "START",
+   "preserve": false
+  },
+  "expected": null
+ },
+ {
+  "name": "action-null",
+  "op": "action_args",
+  "input": {
+   "instance_id": null,
+   "action": null,
+   "preserve": null
+  },
+  "expected": null
+ }
+]

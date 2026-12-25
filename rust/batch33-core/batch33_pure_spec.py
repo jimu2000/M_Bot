@@ -48,7 +48,7 @@ def wait_attachment_decision(attachment, boot_id, elapsed, timeout):
             and attachment.get("lifecycle-state") == "ATTACHED"):
         return ["done", attachment]
     if _num(elapsed) >= _num(timeout):
-        return [False, f"等待实例挂上启动盘 …{str(boot_id)[-4:]}"
+        return [False, f"等待实例挂上启动盘 …{str(boot_id)[-4:]} "
                        f"超时（{timeout} 秒）"]
     return ["wait", attachment]
 

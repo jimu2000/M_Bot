@@ -26,8 +26,8 @@ bad_json / bad_schema_version / unknown_op / bad_input / internal，
   elapsed>=timeout 假「等待实例进入 排序targets 超时（timeout 秒），当前状态：state」；
   否则 wait。
 - wait_attachment：attachment 非空且 boot-volume-id 相等且 ATTACHED done；
-  elapsed>=timeout 假「等待实例挂上启动盘 …boot_id末4超时（timeout 秒）」
-  （超时前无空格）；否则 wait。
+  elapsed>=timeout 假「等待实例挂上启动盘 …boot_id末4 超时（timeout 秒）」
+  （末4与超时之间有空格，与原文一致）；否则 wait。
 - replace_failed：attached==new 新盘已挂上文案 rolled 假；否则 cleanup 假
   附删除失败 note；prior=was_running?RUNNING:STOPPED；attached==old 且
   state==prior 自动回滚文案 rolled 真；否则回滚不明文案（state 或未知）rolled 假。

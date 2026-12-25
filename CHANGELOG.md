@@ -7,6 +7,11 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.47] - 2026-12-25
+
+- **batch34 纯逻辑 Rust 入仓（影子池）**：`rust/batch34-core/`（oci/instance 8 ops，差分 57/57、错误信封 3/3、fuzz 800/800、cargo test 4/4）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
+- **修 batch33 超时文案空格**：wait_attachment_decision 超时文案末4与「超时」之间补回空格，与 oci/boot_swap.py 原文一致（pure_spec/Rust/SPEC/夹具同步，差分 51/51、fuzz 800/800 复跑全过）。
+
 ## [3.46] - 2026-12-25
 
 - **batch33 纯逻辑 Rust 入仓（影子池）**：`rust/batch33-core/`（oci/boot_swap 8 ops，差分 51/51、错误信封 3/3、fuzz 800/800、cargo test 4/4）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
