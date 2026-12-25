@@ -1,0 +1,2257 @@
+[
+ {
+  "name": "valid_instance_id-0",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": "inst-1"
+  },
+  "expected": true
+ },
+ {
+  "name": "valid_instance_id-1",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": "a"
+  },
+  "expected": true
+ },
+ {
+  "name": "valid_instance_id-2",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": "A.b_c-9"
+  },
+  "expected": true
+ },
+ {
+  "name": "valid_instance_id-3",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expected": true
+ },
+ {
+  "name": "valid_instance_id-4",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_instance_id-5",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": ""
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_instance_id-6",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": null
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_instance_id-7",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": "-bad"
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_instance_id-8",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": ".bad"
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_instance_id-9",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": "_bad"
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_instance_id-10",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": "has space"
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_instance_id-11",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": "slash/x"
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_instance_id-12",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": 123
+  },
+  "expected": false
+ },
+ {
+  "name": "valid_instance_id-13",
+  "op": "valid_instance_id",
+  "input": {
+   "instance_id": "实例"
+  },
+  "expected": false
+ },
+ {
+  "name": "get_client_decision-14",
+  "op": "get_client_decision",
+  "input": {
+   "configured_present": true,
+   "fallback_present": true
+  },
+  "expected": {
+   "ok": true,
+   "source": "configured"
+  }
+ },
+ {
+  "name": "get_client_decision-15",
+  "op": "get_client_decision",
+  "input": {
+   "configured_present": true,
+   "fallback_present": false
+  },
+  "expected": {
+   "ok": true,
+   "source": "configured"
+  }
+ },
+ {
+  "name": "get_client_decision-16",
+  "op": "get_client_decision",
+  "input": {
+   "configured_present": false,
+   "fallback_present": true
+  },
+  "expected": {
+   "ok": true,
+   "source": "fallback"
+  }
+ },
+ {
+  "name": "get_client_decision-17",
+  "op": "get_client_decision",
+  "input": {
+   "configured_present": false,
+   "fallback_present": false
+  },
+  "expected": {
+   "ok": false,
+   "error_type": "CloudflareError",
+   "error": "Cloudflare 客户端未就绪",
+   "kind": "config"
+  }
+ },
+ {
+  "name": "get_client_decision-18",
+  "op": "get_client_decision",
+  "input": {
+   "configured_present": null,
+   "fallback_present": null
+  },
+  "expected": {
+   "ok": false,
+   "error_type": "CloudflareError",
+   "error": "Cloudflare 客户端未就绪",
+   "kind": "config"
+  }
+ },
+ {
+  "name": "bind_route-19",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance_id": "inst-1",
+    "fqdn": "www.example.com",
+    "ip": "192.0.2.10",
+    "action": "created",
+    "record": {
+     "id": "recfake1",
+     "content": "192.0.2.10"
+    },
+    "zone_name": "example.com"
+   }
+  }
+ },
+ {
+  "name": "bind_route-20",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "updated",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance_id": "inst-1",
+    "fqdn": "www.example.com",
+    "ip": "192.0.2.10",
+    "action": "updated",
+    "record": {
+     "id": "recfake1",
+     "content": "192.0.2.10"
+    },
+    "zone_name": "example.com"
+   }
+  }
+ },
+ {
+  "name": "bind_route-21",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "exists_conflict",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "www.example.com 已有一条 A 记录指向 192.0.2.10，确认覆盖后可更新",
+    "exists": true,
+    "fqdn": "www.example.com",
+    "existing": {
+     "id": "recfake1",
+     "content": "192.0.2.10"
+    },
+    "zone_name": "example.com"
+   }
+  }
+ },
+ {
+  "name": "bind_route-22",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "-bad",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "instance_id 格式不对"
+   }
+  }
+ },
+ {
+  "name": "bind_route-23",
+  "op": "bind_route",
+  "input": {
+   "instance_id": null,
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "instance_id 格式不对"
+   }
+  }
+ },
+ {
+  "name": "bind_route-24",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": false,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "<invalid_cf_id>",
+    "code": "invalid_cf_id"
+   }
+  }
+ },
+ {
+  "name": "bind_route-25",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": "resolve_value",
+   "error_text": "合成解析错误",
+   "fqdn": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成解析错误"
+   }
+  }
+ },
+ {
+  "name": "bind_route-26",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": "resolve_oci",
+   "error_text": "synthetic oci",
+   "fqdn": null
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:synthetic oci>"
+   }
+  }
+ },
+ {
+  "name": "bind_route-27",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": null,
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "该实例没有公网 IP，无法绑定域名"
+   }
+  }
+ },
+ {
+  "name": "bind_route-28",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "该实例没有公网 IP，无法绑定域名"
+   }
+  }
+ },
+ {
+  "name": "bind_route-29",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": false,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "二级域名格式不对：只允许字母、数字、-、_、.，或单独一个 @"
+   }
+  }
+ },
+ {
+  "name": "bind_route-30",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": "client_cf",
+   "error_text": "synthetic cf",
+   "fqdn": null
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<cf_error:synthetic cf>",
+    "kind": "client_cf"
+   }
+  }
+ },
+ {
+  "name": "bind_route-31",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": "zone_cf",
+   "error_text": "synthetic cf",
+   "fqdn": null
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<cf_error:synthetic cf>",
+    "kind": "zone_cf"
+   }
+  }
+ },
+ {
+  "name": "bind_route-32",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": null
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "Zone 不存在"
+   }
+  }
+ },
+ {
+  "name": "bind_route-33",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": null,
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "Zone 不存在"
+   }
+  }
+ },
+ {
+  "name": "bind_route-34",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": "example.org",
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance_id": "inst-1",
+    "fqdn": "www.example.org",
+    "ip": "192.0.2.10",
+    "action": "created",
+    "record": {
+     "id": "recfake1",
+     "content": "192.0.2.10"
+    },
+    "zone_name": "example.org"
+   }
+  }
+ },
+ {
+  "name": "bind_route-35",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "@",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "@",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance_id": "inst-1",
+    "fqdn": "example.com",
+    "ip": "192.0.2.10",
+    "action": "created",
+    "record": {
+     "id": "recfake1",
+     "content": "192.0.2.10"
+    },
+    "zone_name": "example.com"
+   }
+  }
+ },
+ {
+  "name": "bind_route-36",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": null,
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance_id": "inst-1",
+    "fqdn": "www.example.com",
+    "ip": "192.0.2.10",
+    "action": "created",
+    "record": {
+     "id": "recfake1",
+     "content": "192.0.2.10"
+    },
+    "zone_name": "example.com"
+   }
+  }
+ },
+ {
+  "name": "bind_route-37",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": "given.example.com"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance_id": "inst-1",
+    "fqdn": "given.example.com",
+    "ip": "192.0.2.10",
+    "action": "created",
+    "record": {
+     "id": "recfake1",
+     "content": "192.0.2.10"
+    },
+    "zone_name": "example.com"
+   }
+  }
+ },
+ {
+  "name": "bind_route-38",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "created",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": "bind_cf",
+   "error_text": "synthetic cf",
+   "fqdn": null
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<cf_error:synthetic cf>",
+    "kind": "bind_cf"
+   }
+  }
+ },
+ {
+  "name": "bind_route-39",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": false,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "exists_conflict",
+   "record": null,
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "www.example.com 已有一条 A 记录指向 None，确认覆盖后可更新",
+    "exists": true,
+    "fqdn": "www.example.com",
+    "existing": null,
+    "zone_name": "example.com"
+   }
+  }
+ },
+ {
+  "name": "bind_route-40",
+  "op": "bind_route",
+  "input": {
+   "instance_id": "inst-1",
+   "zone_id": "zonefake1",
+   "subdomain": "www",
+   "overwrite": true,
+   "zone_valid": true,
+   "public_ip": "192.0.2.10",
+   "sub_ok": true,
+   "sub": "www",
+   "zone": {
+    "name": "example.com"
+   },
+   "action": "updated",
+   "record": {
+    "id": "recfake1",
+    "content": "192.0.2.10"
+   },
+   "error_kind": null,
+   "error_text": null,
+   "fqdn": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance_id": "inst-1",
+    "fqdn": "www.example.com",
+    "ip": "192.0.2.10",
+    "action": "updated",
+    "record": {
+     "id": "recfake1",
+     "content": "192.0.2.10"
+    },
+    "zone_name": "example.com"
+   }
+  }
+ },
+ {
+  "name": "conflict_response-41",
+  "op": "conflict_response",
+  "input": {
+   "fqdn": "www.example.com",
+   "record": {
+    "content": "192.0.2.99"
+   },
+   "zone_name": "example.com"
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "www.example.com 已有一条 A 记录指向 192.0.2.99，确认覆盖后可更新",
+    "exists": true,
+    "fqdn": "www.example.com",
+    "existing": {
+     "content": "192.0.2.99"
+    },
+    "zone_name": "example.com"
+   }
+  }
+ },
+ {
+  "name": "conflict_response-42",
+  "op": "conflict_response",
+  "input": {
+   "fqdn": "a.example.com",
+   "record": null,
+   "zone_name": "example.com"
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "a.example.com 已有一条 A 记录指向 None，确认覆盖后可更新",
+    "exists": true,
+    "fqdn": "a.example.com",
+    "existing": null,
+    "zone_name": "example.com"
+   }
+  }
+ },
+ {
+  "name": "conflict_response-43",
+  "op": "conflict_response",
+  "input": {
+   "fqdn": "b.example.com",
+   "record": {},
+   "zone_name": null
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "b.example.com 已有一条 A 记录指向 None，确认覆盖后可更新",
+    "exists": true,
+    "fqdn": "b.example.com",
+    "existing": {},
+    "zone_name": null
+   }
+  }
+ },
+ {
+  "name": "bindings_route-44",
+  "op": "bindings_route",
+  "input": {
+   "payload": {
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "instances": [
+     "inst-1",
+     "inst-2"
+    ]
+   },
+   "instances": [
+    "inst-1",
+    "inst-2"
+   ],
+   "result": {
+    "warnings": [],
+    "zones_total": 2,
+    "zones_scanned": 2,
+    "bindings": [
+     {
+      "instance": "inst-1",
+      "domains": [
+       "www.example.com"
+      ]
+     }
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "cf_status": "ok",
+    "warning": null,
+    "warnings": [],
+    "zones_total": 2,
+    "zones_scanned": 2,
+    "bindings": [
+     {
+      "instance": "inst-1",
+      "domains": [
+       "www.example.com"
+      ]
+     }
+    ]
+   },
+   "headers": {
+    "Cache-Control": "no-store"
+   }
+  }
+ },
+ {
+  "name": "bindings_route-45",
+  "op": "bindings_route",
+  "input": {
+   "payload": {
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "instances": [
+     "inst-1",
+     "inst-2"
+    ]
+   },
+   "instances": [
+    "inst-1"
+   ],
+   "result": {
+    "warnings": [
+     "合成警告"
+    ],
+    "zones_total": 3,
+    "zones_scanned": 1,
+    "bindings": []
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "cf_status": "partial",
+    "warning": "合成警告",
+    "warnings": [
+     "合成警告"
+    ],
+    "zones_total": 3,
+    "zones_scanned": 1,
+    "bindings": []
+   },
+   "headers": {
+    "Cache-Control": "no-store"
+   }
+  }
+ },
+ {
+  "name": "bindings_route-46",
+  "op": "bindings_route",
+  "input": {
+   "payload": {
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "instances": [
+     "inst-1",
+     "inst-2"
+    ]
+   },
+   "result": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "cf_status": "ok",
+    "warning": null,
+    "warnings": [],
+    "zones_total": 0,
+    "zones_scanned": 0,
+    "bindings": []
+   },
+   "headers": {
+    "Cache-Control": "no-store"
+   }
+  }
+ },
+ {
+  "name": "bindings_route-47",
+  "op": "bindings_route",
+  "input": {
+   "payload": {
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "instances": [
+     "inst-1",
+     "inst-2"
+    ]
+   },
+   "result": {
+    "cf_status": "ok",
+    "warnings": [
+     "w1",
+     "w2"
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "cf_status": "ok",
+    "warning": "w1",
+    "warnings": [
+     "w1",
+     "w2"
+    ],
+    "zones_total": 0,
+    "zones_scanned": 0,
+    "bindings": []
+   },
+   "headers": {
+    "Cache-Control": "no-store"
+   }
+  }
+ },
+ {
+  "name": "bindings_route-48",
+  "op": "bindings_route",
+  "input": {
+   "payload": "raw-passthrough"
+  },
+  "expected": {
+   "status": 200,
+   "body": "raw-passthrough",
+   "passthrough": true
+  }
+ },
+ {
+  "name": "bindings_route-49",
+  "op": "bindings_route",
+  "input": {
+   "payload": null
+  },
+  "expected": {
+   "status": 200,
+   "body": null,
+   "passthrough": true
+  }
+ },
+ {
+  "name": "bindings_route-50",
+  "op": "bindings_route",
+  "input": {
+   "payload": [
+    1,
+    2
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": [
+    1,
+    2
+   ],
+   "passthrough": true
+  }
+ },
+ {
+  "name": "bindings_route-51",
+  "op": "bindings_route",
+  "input": {
+   "payload": {
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "instances": [
+     "inst-1",
+     "inst-2"
+    ]
+   },
+   "instances": [
+    "inst-1"
+   ],
+   "error_kind": "config"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "cf_status": "not_configured",
+    "warning": "Cloudflare 凭据未配置，查不到绑定关系（不是未绑定），请先在 DNS 管理页配置凭据",
+    "warnings": [
+     "Cloudflare 凭据未配置，查不到绑定关系（不是未绑定），请先在 DNS 管理页配置凭据"
+    ],
+    "zones_total": 0,
+    "zones_scanned": 0,
+    "bindings": [
+     {
+      "instance": "inst-1",
+      "domains": []
+     }
+    ]
+   },
+   "headers": {
+    "Cache-Control": "no-store"
+   }
+  }
+ },
+ {
+  "name": "bindings_route-52",
+  "op": "bindings_route",
+  "input": {
+   "payload": {
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "instances": [
+     "inst-1",
+     "inst-2"
+    ]
+   },
+   "instances": [
+    "inst-1"
+   ],
+   "error_kind": "auth"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "cf_status": "auth_error",
+    "warning": "Cloudflare 认证失败，查不到绑定关系（不是未绑定），请在 DNS 管理页检查凭据",
+    "warnings": [
+     "Cloudflare 认证失败，查不到绑定关系（不是未绑定），请在 DNS 管理页检查凭据"
+    ],
+    "zones_total": 0,
+    "zones_scanned": 0,
+    "bindings": [
+     {
+      "instance": "inst-1",
+      "domains": []
+     }
+    ]
+   },
+   "headers": {
+    "Cache-Control": "no-store"
+   }
+  }
+ },
+ {
+  "name": "bindings_route-53",
+  "op": "bindings_route",
+  "input": {
+   "payload": {
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "instances": [
+     "inst-1",
+     "inst-2"
+    ]
+   },
+   "instances": [
+    "inst-1"
+   ],
+   "error_kind": "rate_limit"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "cf_status": "rate_limit",
+    "warning": "Cloudflare 请求过于频繁，绑定关系暂查不到，请稍后再试",
+    "warnings": [
+     "Cloudflare 请求过于频繁，绑定关系暂查不到，请稍后再试"
+    ],
+    "zones_total": 0,
+    "zones_scanned": 0,
+    "bindings": [
+     {
+      "instance": "inst-1",
+      "domains": []
+     }
+    ]
+   },
+   "headers": {
+    "Cache-Control": "no-store"
+   }
+  }
+ },
+ {
+  "name": "bindings_route-54",
+  "op": "bindings_route",
+  "input": {
+   "payload": {
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "instances": [
+     "inst-1",
+     "inst-2"
+    ]
+   },
+   "instances": [
+    "inst-1"
+   ],
+   "error_kind": "other"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "cf_status": "error",
+    "warning": "Cloudflare 查询失败，绑定关系未知（不是未绑定）",
+    "warnings": [
+     "Cloudflare 查询失败，绑定关系未知（不是未绑定）"
+    ],
+    "zones_total": 0,
+    "zones_scanned": 0,
+    "bindings": [
+     {
+      "instance": "inst-1",
+      "domains": []
+     }
+    ]
+   },
+   "headers": {
+    "Cache-Control": "no-store"
+   }
+  }
+ },
+ {
+  "name": "bindings_route-55",
+  "op": "bindings_route",
+  "input": {
+   "payload": {
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "instances": [
+     "inst-1",
+     "inst-2"
+    ]
+   },
+   "instances": [
+    "inst-1"
+   ],
+   "error_kind": "weird"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "synthetic-region",
+    "cf_status": "error",
+    "warning": "Cloudflare 查询失败，绑定关系未知（不是未绑定）",
+    "warnings": [
+     "Cloudflare 查询失败，绑定关系未知（不是未绑定）"
+    ],
+    "zones_total": 0,
+    "zones_scanned": 0,
+    "bindings": [
+     {
+      "instance": "inst-1",
+      "domains": []
+     }
+    ]
+   },
+   "headers": {
+    "Cache-Control": "no-store"
+   }
+  }
+ },
+ {
+  "name": "bindings_route-56",
+  "op": "bindings_route",
+  "input": {
+   "payload": {
+    "profile": "P2"
+   },
+   "error_kind": "config"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P2",
+    "region": null,
+    "cf_status": "not_configured",
+    "warning": "Cloudflare 凭据未配置，查不到绑定关系（不是未绑定），请先在 DNS 管理页配置凭据",
+    "warnings": [
+     "Cloudflare 凭据未配置，查不到绑定关系（不是未绑定），请先在 DNS 管理页配置凭据"
+    ],
+    "zones_total": 0,
+    "zones_scanned": 0,
+    "bindings": []
+   },
+   "headers": {
+    "Cache-Control": "no-store"
+   }
+  }
+ },
+ {
+  "name": "unbind_route-57",
+  "op": "unbind_route",
+  "input": {
+   "zone_id": "zonefake1",
+   "record_id": "recfake1",
+   "confirm": true,
+   "expected_fqdn": "www.example.com",
+   "expected_content": "192.0.2.10",
+   "ids_valid": true,
+   "target": {
+    "name": "www.example.com"
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "zonefake1",
+    "record_id": "recfake1",
+    "fqdn": "www.example.com",
+    "deleted": true
+   }
+  }
+ },
+ {
+  "name": "unbind_route-58",
+  "op": "unbind_route",
+  "input": {
+   "zone_id": "zonefake1",
+   "record_id": "recfake1",
+   "confirm": false,
+   "expected_fqdn": "www.example.com",
+   "expected_content": "192.0.2.10",
+   "ids_valid": true,
+   "target": {
+    "name": "www.example.com"
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "解绑需要二次确认：确认后带 confirm=true 再请求",
+    "needs_confirm": true
+   }
+  }
+ },
+ {
+  "name": "unbind_route-59",
+  "op": "unbind_route",
+  "input": {
+   "zone_id": "zonefake1",
+   "record_id": "recfake1",
+   "confirm": null,
+   "expected_fqdn": "www.example.com",
+   "expected_content": "192.0.2.10",
+   "ids_valid": true,
+   "target": {
+    "name": "www.example.com"
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "解绑需要二次确认：确认后带 confirm=true 再请求",
+    "needs_confirm": true
+   }
+  }
+ },
+ {
+  "name": "unbind_route-60",
+  "op": "unbind_route",
+  "input": {
+   "zone_id": "zonefake1",
+   "record_id": "recfake1",
+   "confirm": true,
+   "expected_fqdn": "www.example.com",
+   "expected_content": "192.0.2.10",
+   "ids_valid": false,
+   "target": {
+    "name": "www.example.com"
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "<invalid_cf_id>",
+    "code": "invalid_cf_id"
+   }
+  }
+ },
+ {
+  "name": "unbind_route-61",
+  "op": "unbind_route",
+  "input": {
+   "zone_id": "zonefake1",
+   "record_id": "recfake1",
+   "confirm": true,
+   "expected_fqdn": null,
+   "expected_content": "192.0.2.10",
+   "ids_valid": true,
+   "target": {
+    "name": "www.example.com"
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "解绑须带 expected_fqdn 与 expected_content 回查核对"
+   }
+  }
+ },
+ {
+  "name": "unbind_route-62",
+  "op": "unbind_route",
+  "input": {
+   "zone_id": "zonefake1",
+   "record_id": "recfake1",
+   "confirm": true,
+   "expected_fqdn": "www.example.com",
+   "expected_content": "",
+   "ids_valid": true,
+   "target": {
+    "name": "www.example.com"
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "解绑须带 expected_fqdn 与 expected_content 回查核对"
+   }
+  }
+ },
+ {
+  "name": "unbind_route-63",
+  "op": "unbind_route",
+  "input": {
+   "zone_id": "zonefake1",
+   "record_id": "recfake1",
+   "confirm": true,
+   "expected_fqdn": "www.example.com",
+   "expected_content": "192.0.2.10",
+   "ids_valid": true,
+   "target": {
+    "name": "www.example.com"
+   },
+   "error_kind": "resolve_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "unbind_route-64",
+  "op": "unbind_route",
+  "input": {
+   "zone_id": "zonefake1",
+   "record_id": "recfake1",
+   "confirm": true,
+   "expected_fqdn": "www.example.com",
+   "expected_content": "192.0.2.10",
+   "ids_valid": true,
+   "target": {
+    "name": "www.example.com"
+   },
+   "error_kind": "resolve_oci",
+   "error_text": "synthetic oci"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:synthetic oci>"
+   }
+  }
+ },
+ {
+  "name": "unbind_route-65",
+  "op": "unbind_route",
+  "input": {
+   "zone_id": "zonefake1",
+   "record_id": "recfake1",
+   "confirm": true,
+   "expected_fqdn": "www.example.com",
+   "expected_content": "192.0.2.10",
+   "ids_valid": true,
+   "target": {
+    "name": "www.example.com"
+   },
+   "error_kind": "safe_value",
+   "error_text": null
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "要解绑的 A 记录不存在或已变化（可能已解绑），未删除"
+   }
+  }
+ },
+ {
+  "name": "unbind_route-66",
+  "op": "unbind_route",
+  "input": {
+   "zone_id": "zonefake1",
+   "record_id": "recfake1",
+   "confirm": true,
+   "expected_fqdn": "www.example.com",
+   "expected_content": "192.0.2.10",
+   "ids_valid": true,
+   "target": {
+    "name": "www.example.com"
+   },
+   "error_kind": "cf",
+   "error_text": "synthetic cf"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<cf_error:synthetic cf>",
+    "kind": "cf"
+   }
+  }
+ },
+ {
+  "name": "unbind_route-67",
+  "op": "unbind_route",
+  "input": {
+   "zone_id": "zonefake1",
+   "record_id": "recfake1",
+   "confirm": true,
+   "expected_fqdn": "www.example.com",
+   "expected_content": "192.0.2.10",
+   "ids_valid": true,
+   "target": null,
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "zone_id": "zonefake1",
+    "record_id": "recfake1",
+    "fqdn": null,
+    "deleted": true
+   }
+  }
+ },
+ {
+  "name": "sync_route-68",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": "192.0.2.1",
+   "public_ip": "192.0.2.10",
+   "dns_sync": {
+    "failed": [],
+    "updated": 1
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "clear_cache": true,
+   "body": {
+    "ok": true,
+    "instance_id": "inst-1",
+    "ip": "192.0.2.10",
+    "dns_sync": {
+     "failed": [],
+     "updated": 1
+    }
+   }
+  }
+ },
+ {
+  "name": "sync_route-69",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "",
+   "old_ip": "192.0.2.1",
+   "public_ip": "192.0.2.10",
+   "dns_sync": {
+    "failed": [],
+    "updated": 1
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "instance_id 格式不对"
+   }
+  }
+ },
+ {
+  "name": "sync_route-70",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": "999.1.1.1",
+   "public_ip": "192.0.2.10",
+   "dns_sync": {
+    "failed": [],
+    "updated": 1
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "old_ip 不是合法 IPv4 地址"
+   }
+  }
+ },
+ {
+  "name": "sync_route-71",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": "192.168.001.1",
+   "public_ip": "192.0.2.10",
+   "dns_sync": {
+    "failed": [],
+    "updated": 1
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "old_ip 不是合法 IPv4 地址"
+   }
+  }
+ },
+ {
+  "name": "sync_route-72",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": " 192.0.2.1 ",
+   "public_ip": "192.0.2.10",
+   "dns_sync": {
+    "failed": [],
+    "updated": 1
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "clear_cache": true,
+   "body": {
+    "ok": true,
+    "instance_id": "inst-1",
+    "ip": "192.0.2.10",
+    "dns_sync": {
+     "failed": [],
+     "updated": 1
+    }
+   }
+  }
+ },
+ {
+  "name": "sync_route-73",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": "1.2.3",
+   "public_ip": "192.0.2.10",
+   "dns_sync": {
+    "failed": [],
+    "updated": 1
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "old_ip 不是合法 IPv4 地址"
+   }
+  }
+ },
+ {
+  "name": "sync_route-74",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": null,
+   "public_ip": "192.0.2.10",
+   "dns_sync": {
+    "failed": [],
+    "updated": 1
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "old_ip 不是合法 IPv4 地址"
+   }
+  }
+ },
+ {
+  "name": "sync_route-75",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": "0.0.0.0",
+   "public_ip": "192.0.2.10",
+   "dns_sync": {
+    "failed": [],
+    "updated": 1
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "clear_cache": true,
+   "body": {
+    "ok": true,
+    "instance_id": "inst-1",
+    "ip": "192.0.2.10",
+    "dns_sync": {
+     "failed": [],
+     "updated": 1
+    }
+   }
+  }
+ },
+ {
+  "name": "sync_route-76",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": "192.0.2.1",
+   "public_ip": "192.0.2.10",
+   "dns_sync": {
+    "failed": [],
+    "updated": 1
+   },
+   "error_kind": "resolve_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "sync_route-77",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": "192.0.2.1",
+   "public_ip": "192.0.2.10",
+   "dns_sync": {
+    "failed": [],
+    "updated": 1
+   },
+   "error_kind": "resolve_oci",
+   "error_text": "synthetic oci"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:synthetic oci>"
+   }
+  }
+ },
+ {
+  "name": "sync_route-78",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": "192.0.2.1",
+   "public_ip": null,
+   "dns_sync": {
+    "failed": [],
+    "updated": 1
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "该实例没有公网 IP，无法同步域名"
+   }
+  }
+ },
+ {
+  "name": "sync_route-79",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": "192.0.2.10",
+   "public_ip": "192.0.2.10",
+   "dns_sync": {
+    "failed": [],
+    "updated": 1
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "old_ip 与当前公网 IP 相同，无需同步"
+   }
+  }
+ },
+ {
+  "name": "sync_route-80",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": "192.0.2.1",
+   "public_ip": "192.0.2.10",
+   "dns_sync": {
+    "failed": [
+     {
+      "name": "www.example.com",
+      "error": "synthetic"
+     }
+    ]
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "绑定域名同步仍失败：www.example.com：synthetic",
+    "dns_sync": {
+     "failed": [
+      {
+       "name": "www.example.com",
+       "error": "synthetic"
+      }
+     ]
+    }
+   },
+   "clear_cache": true
+  }
+ },
+ {
+  "name": "sync_route-81",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": "192.0.2.1",
+   "public_ip": "192.0.2.10",
+   "dns_sync": {
+    "failed": [
+     {
+      "name": "a.example.com",
+      "error": "e1"
+     },
+     {
+      "name": "b.example.com",
+      "error": "e2"
+     }
+    ]
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "绑定域名同步仍失败：a.example.com：e1；b.example.com：e2",
+    "dns_sync": {
+     "failed": [
+      {
+       "name": "a.example.com",
+       "error": "e1"
+      },
+      {
+       "name": "b.example.com",
+       "error": "e2"
+      }
+     ]
+    }
+   },
+   "clear_cache": true
+  }
+ },
+ {
+  "name": "sync_route-82",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": "192.0.2.1",
+   "public_ip": "192.0.2.10",
+   "dns_sync": [
+    {
+     "name": "x.example.com",
+     "error": "e"
+    }
+   ],
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "绑定域名同步仍失败：x.example.com：e",
+    "dns_sync": [
+     {
+      "name": "x.example.com",
+      "error": "e"
+     }
+    ]
+   },
+   "clear_cache": true
+  }
+ },
+ {
+  "name": "sync_route-83",
+  "op": "sync_route",
+  "input": {
+   "instance_id": "inst-1",
+   "old_ip": "192.0.2.1",
+   "public_ip": "192.0.2.10",
+   "dns_sync": null,
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "clear_cache": true,
+   "body": {
+    "ok": true,
+    "instance_id": "inst-1",
+    "ip": "192.0.2.10",
+    "dns_sync": null
+   }
+  }
+ },
+ {
+  "name": "bind_import_fallback-84",
+  "op": "bind_import_fallback",
+  "input": {
+   "configured_import_ok": true,
+   "clouds_import_ok": true
+  },
+  "expected": {
+   "configured_client": "<configured_client>",
+   "get_client": "<get_client>",
+   "cloudflare_error_kind": "<kind>"
+  }
+ },
+ {
+  "name": "bind_import_fallback-85",
+  "op": "bind_import_fallback",
+  "input": {
+   "configured_import_ok": false,
+   "clouds_import_ok": true
+  },
+  "expected": {
+   "configured_client": null,
+   "get_client": "<get_client>",
+   "cloudflare_error_kind": "<kind>"
+  }
+ },
+ {
+  "name": "bind_import_fallback-86",
+  "op": "bind_import_fallback",
+  "input": {
+   "configured_import_ok": true,
+   "clouds_import_ok": false
+  },
+  "expected": {
+   "configured_client": "<configured_client>",
+   "get_client": null,
+   "cloudflare_error_kind": "api"
+  }
+ },
+ {
+  "name": "bind_import_fallback-87",
+  "op": "bind_import_fallback",
+  "input": {
+   "configured_import_ok": false,
+   "clouds_import_ok": false
+  },
+  "expected": {
+   "configured_client": null,
+   "get_client": null,
+   "cloudflare_error_kind": "api"
+  }
+ },
+ {
+  "name": "bind_body_defaults-88",
+  "op": "bind_body_defaults",
+  "input": {},
+  "expected": {
+   "bind": {
+    "zone_id": null,
+    "subdomain": null,
+    "overwrite": false,
+    "required": [
+     "zone_id",
+     "subdomain"
+    ]
+   },
+   "sync": {
+    "old_ip": null,
+    "required": [
+     "old_ip"
+    ]
+   },
+   "unbind": {
+    "confirm": false,
+    "expected_fqdn": null,
+    "expected_content": null,
+    "profile": null,
+    "region": null
+   }
+  }
+ },
+ {
+  "name": "bind_constants-89",
+  "op": "bind_constants",
+  "input": {},
+  "expected": {
+   "instance_id_pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$",
+   "routes": [
+    {
+     "method": "POST",
+     "path": "/api/instances/{instance_id}/bind-domain"
+    },
+    {
+     "method": "GET",
+     "path": "/api/domains/bindings"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/domains/bindings/{zone_id}/{record_id}"
+    },
+    {
+     "method": "POST",
+     "path": "/api/instances/{instance_id}/sync-domain-dns"
+    }
+   ],
+   "list_state": "all",
+   "list_refresh": false
+  }
+ }
+]

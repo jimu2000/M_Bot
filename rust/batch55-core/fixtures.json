@@ -1,0 +1,2347 @@
+[
+ {
+  "op": "notify_chat_id",
+  "name": "bark",
+  "input": {
+   "bark_chat_id": 111,
+   "allowed_ids": [
+    222
+   ]
+  },
+  "expected": 111
+ },
+ {
+  "op": "notify_chat_id",
+  "name": "allowed",
+  "input": {
+   "bark_chat_id": null,
+   "allowed_ids": [
+    222,
+    333
+   ]
+  },
+  "expected": 222
+ },
+ {
+  "op": "notify_chat_id",
+  "name": "empty",
+  "input": {
+   "bark_chat_id": 0,
+   "allowed_ids": []
+  },
+  "expected": null
+ },
+ {
+  "op": "notify_chat_id",
+  "name": "none",
+  "input": {
+   "bark_chat_id": "",
+   "allowed_ids": null
+  },
+  "expected": null
+ },
+ {
+  "op": "check_summary",
+  "name": "no-token",
+  "input": {
+   "token_present": false,
+   "chat_id": 1,
+   "results": []
+  },
+  "expected": {
+   "run": false,
+   "notify": false
+  }
+ },
+ {
+  "op": "check_summary",
+  "name": "no-chat",
+  "input": {
+   "token_present": true,
+   "chat_id": null,
+   "results": []
+  },
+  "expected": {
+   "run": false,
+   "notify": false
+  }
+ },
+ {
+  "op": "check_summary",
+  "name": "empty",
+  "input": {
+   "token_present": true,
+   "chat_id": 1,
+   "results": []
+  },
+  "expected": {
+   "run": true,
+   "notify": {
+    "title": "🛡️ GFW 检查",
+    "body": "没有可检查的实例（未设置 API Key 或未开启任何实例）。",
+    "group": "gfw-check",
+    "chat_id": 1
+   }
+  }
+ },
+ {
+  "op": "check_summary",
+  "name": "all-status",
+  "input": {
+   "token_present": true,
+   "chat_id": 9,
+   "results": [
+    {
+     "status": "healthy",
+     "name": "a",
+     "detail": "ok"
+    },
+    {
+     "status": "recovered",
+     "name": "b",
+     "changes": 2,
+     "ip": "192.0.2.5"
+    },
+    {
+     "status": "exhausted",
+     "instance_id": "i-1",
+     "changes": 3
+    },
+    {
+     "status": "unknown",
+     "detail": "timeout"
+    },
+    {
+     "status": "error",
+     "name": "e",
+     "detail": "boom"
+    },
+    {
+     "status": "skipped",
+     "name": "f",
+     "detail": "off"
+    }
+   ]
+  },
+  "expected": {
+   "run": true,
+   "notify": {
+    "title": "🛡️ GFW 检查完成",
+    "body": "✅ a：正常（ok）\n🔁 b：换了 2 次 IP 已恢复，现 IP 192.0.2.5\n⚠️ i-1：换了 3 次仍被墙，已暂停，下个周期继续\n❓ ?：检测无结论（timeout）\n❌ e：boom\n⏭️ f：off",
+    "group": "gfw-check",
+    "chat_id": 9
+   }
+  }
+ },
+ {
+  "op": "check_summary",
+  "name": "defaults",
+  "input": {
+   "token_present": true,
+   "chat_id": 9,
+   "results": [
+    {
+     "status": "recovered"
+    },
+    {
+     "status": "healthy"
+    }
+   ]
+  },
+  "expected": {
+   "run": true,
+   "notify": {
+    "title": "🛡️ GFW 检查完成",
+    "body": "🔁 ?：换了 0 次 IP 已恢复，现 IP \n✅ ?：正常（）",
+    "group": "gfw-check",
+    "chat_id": 9
+   }
+  }
+ },
+ {
+  "op": "gfw_status",
+  "name": "full",
+  "input": {
+   "cfg": {
+    "enabled": {
+     "i1": true
+    },
+    "last_check": {
+     "at": 1
+    }
+   },
+   "configured": true,
+   "key_masked": "abcd***",
+   "interval": 15
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "key_masked": "abcd***",
+    "enabled": {
+     "i1": true
+    },
+    "last_check": {
+     "at": 1
+    },
+    "interval_minutes": 15
+   }
+  }
+ },
+ {
+  "op": "gfw_status",
+  "name": "empty",
+  "input": {
+   "cfg": null,
+   "configured": false,
+   "key_masked": "",
+   "interval": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": false,
+    "key_masked": "",
+    "enabled": {},
+    "last_check": {},
+    "interval_minutes": null
+   }
+  }
+ },
+ {
+  "op": "gfw_status",
+  "name": "falsy-parts",
+  "input": {
+   "cfg": {
+    "enabled": {},
+    "last_check": null
+   },
+   "configured": 1,
+   "key_masked": null,
+   "interval": 30
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "key_masked": null,
+    "enabled": {},
+    "last_check": {},
+    "interval_minutes": 30
+   }
+  }
+ },
+ {
+  "op": "gfw_key_route",
+  "name": "ok",
+  "input": {
+   "key": "  fakekey123  ",
+   "masked": "fake***"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "key_masked": "fake***"
+   },
+   "actions": [
+    "set_key"
+   ]
+  }
+ },
+ {
+  "op": "gfw_key_route",
+  "name": "short",
+  "input": {
+   "key": "abc",
+   "masked": ""
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "API Key 格式不正确（太短或含有空白字符）。"
+   }
+  }
+ },
+ {
+  "op": "gfw_key_route",
+  "name": "space",
+  "input": {
+   "key": "fake key123",
+   "masked": ""
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "API Key 格式不正确（太短或含有空白字符）。"
+   }
+  }
+ },
+ {
+  "op": "gfw_key_route",
+  "name": "tab",
+  "input": {
+   "key": "fakekey\t123",
+   "masked": ""
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "API Key 格式不正确（太短或含有空白字符）。"
+   }
+  }
+ },
+ {
+  "op": "gfw_key_route",
+  "name": "empty",
+  "input": {
+   "key": "",
+   "masked": ""
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "API Key 格式不正确（太短或含有空白字符）。"
+   }
+  }
+ },
+ {
+  "op": "gfw_key_route",
+  "name": "exact8",
+  "input": {
+   "key": "12345678",
+   "masked": "1234***"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "key_masked": "1234***"
+   },
+   "actions": [
+    "set_key"
+   ]
+  }
+ },
+ {
+  "op": "gfw_instances",
+  "name": "filter",
+  "input": {
+   "profile": "P2",
+   "region": "ap-example-1",
+   "cli_region": "ap-example-1",
+   "instances": [
+    {
+     "id": "i1",
+     "display-name": "a",
+     "shape": "VM.Standard.A1.Flex",
+     "public-ip": "192.0.2.1",
+     "lifecycle-state": "RUNNING",
+     "extra": 1
+    },
+    {
+     "id": "i2",
+     "display-name": "b",
+     "shape": "s",
+     "public-ip": "192.0.2.2",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "i3",
+     "display-name": "c",
+     "shape": "s",
+     "public-ip": "",
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "id": "i4",
+     "lifecycle-state": "RUNNING",
+     "public-ip": "192.0.2.4"
+    }
+   ],
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P2",
+    "region": "ap-example-1",
+    "cli_region": "ap-example-1",
+    "instances": [
+     {
+      "id": "i1",
+      "display-name": "a",
+      "shape": "VM.Standard.A1.Flex",
+      "public-ip": "192.0.2.1"
+     },
+     {
+      "id": "i4",
+      "display-name": null,
+      "shape": null,
+      "public-ip": "192.0.2.4"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "op": "gfw_instances",
+  "name": "default-profile",
+  "input": {
+   "profile": null,
+   "region": null,
+   "cli_region": null,
+   "instances": [],
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": null,
+    "cli_region": null,
+    "instances": []
+   }
+  }
+ },
+ {
+  "op": "gfw_instances",
+  "name": "value-error",
+  "input": {
+   "profile": null,
+   "region": null,
+   "cli_region": null,
+   "instances": [],
+   "error_kind": "ValueError",
+   "error_text": "bad profile"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "bad profile"
+   }
+  }
+ },
+ {
+  "op": "gfw_instances",
+  "name": "oci-error",
+  "input": {
+   "profile": null,
+   "region": null,
+   "cli_region": null,
+   "instances": [],
+   "error_kind": "OCIError",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "op": "gfw_toggle",
+  "name": "on",
+  "input": {
+   "body": {
+    "instance_id": "i1",
+    "profile": "P2",
+    "region": "r",
+    "name": "a",
+    "ip": "192.0.2.1",
+    "enabled": true
+   },
+   "cfg": {
+    "enabled": {
+     "i0": true
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": true
+   },
+   "cfg": {
+    "enabled": {
+     "i0": true,
+     "i1": true
+    }
+   },
+   "call": {
+    "instance_id": "i1",
+    "profile": "P2",
+    "region": "r",
+    "name": "a",
+    "ip": "192.0.2.1",
+    "enabled": true
+   }
+  }
+ },
+ {
+  "op": "gfw_toggle",
+  "name": "off-empty-fields",
+  "input": {
+   "body": {
+    "instance_id": "i1",
+    "enabled": false
+   },
+   "cfg": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": false
+   },
+   "cfg": {
+    "enabled": {
+     "i1": false
+    }
+   },
+   "call": {
+    "instance_id": "i1",
+    "profile": null,
+    "region": null,
+    "name": null,
+    "ip": null,
+    "enabled": false
+   }
+  }
+ },
+ {
+  "op": "gfw_toggle",
+  "name": "missing-id",
+  "input": {
+   "body": {
+    "enabled": true
+   },
+   "cfg": {}
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "缺少 instance_id。"
+   }
+  }
+ },
+ {
+  "op": "gfw_toggle",
+  "name": "space-id",
+  "input": {
+   "body": {
+    "instance_id": " ",
+    "enabled": true
+   },
+   "cfg": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": true
+   },
+   "cfg": {
+    "enabled": {
+     " ": true
+    }
+   },
+   "call": {
+    "instance_id": " ",
+    "profile": null,
+    "region": null,
+    "name": null,
+    "ip": null,
+    "enabled": true
+   }
+  }
+ },
+ {
+  "op": "gfw_check_now",
+  "name": "not-configured",
+  "input": {
+   "configured": false,
+   "enabled": {
+    "i": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "还没设置 RIPE Atlas API Key。"
+   }
+  }
+ },
+ {
+  "op": "gfw_check_now",
+  "name": "none-on",
+  "input": {
+   "configured": true,
+   "enabled": {
+    "i": false
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "还没开启任何实例的监控。"
+   }
+  }
+ },
+ {
+  "op": "gfw_check_now",
+  "name": "empty-dict",
+  "input": {
+   "configured": true,
+   "enabled": {}
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "还没开启任何实例的监控。"
+   }
+  }
+ },
+ {
+  "op": "gfw_check_now",
+  "name": "ok",
+  "input": {
+   "configured": true,
+   "enabled": {
+    "i": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "started": true
+   },
+   "actions": [
+    "thread_daemon_start"
+   ]
+  }
+ },
+ {
+  "op": "gfw_check_now",
+  "name": "bool",
+  "input": {
+   "configured": true,
+   "enabled": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "started": true
+   },
+   "actions": [
+    "thread_daemon_start"
+   ]
+  }
+ },
+ {
+  "op": "hosts_file",
+  "name": "dir",
+  "input": {
+   "data_dir": "/srv/data"
+  },
+  "expected": "/srv/data/hosts.json"
+ },
+ {
+  "op": "hosts_file",
+  "name": "slash",
+  "input": {
+   "data_dir": "/srv/data/"
+  },
+  "expected": "/srv/data/hosts.json"
+ },
+ {
+  "op": "hosts_file",
+  "name": "empty",
+  "input": {
+   "data_dir": ""
+  },
+  "expected": "hosts.json"
+ },
+ {
+  "op": "hosts_file",
+  "name": "none",
+  "input": {
+   "data_dir": null
+  },
+  "expected": "hosts.json"
+ },
+ {
+  "op": "load_hosts",
+  "name": "ok",
+  "input": {
+   "data": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    },
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-01-01T00:00:00+00:00"
+    }
+   ],
+   "load_error": null
+  },
+  "expected": [
+   {
+    "id": "aaa111",
+    "name": "web",
+    "host": "192.0.2.10",
+    "port": 22,
+    "username": "root",
+    "auth_type": "password",
+    "tags": [],
+    "notes": "",
+    "last_used": null
+   },
+   {
+    "id": "bbb222",
+    "name": "db",
+    "host": "db.example.com",
+    "port": 2222,
+    "username": "ubuntu",
+    "auth_type": "key",
+    "key_path": "/home/u/.ssh/id_ed25519",
+    "tags": [
+     "prod"
+    ],
+    "notes": "n",
+    "last_used": "2026-01-01T00:00:00+00:00"
+   }
+  ]
+ },
+ {
+  "op": "load_hosts",
+  "name": "oserror",
+  "input": {
+   "data": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   "load_error": "OSError"
+  },
+  "expected": []
+ },
+ {
+  "op": "load_hosts",
+  "name": "valueerror",
+  "input": {
+   "data": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   "load_error": "ValueError"
+  },
+  "expected": []
+ },
+ {
+  "op": "load_hosts",
+  "name": "non-list",
+  "input": {
+   "data": {
+    "a": 1
+   },
+   "load_error": null
+  },
+  "expected": []
+ },
+ {
+  "op": "load_hosts",
+  "name": "none",
+  "input": {
+   "data": null,
+   "load_error": null
+  },
+  "expected": []
+ },
+ {
+  "op": "clean_host",
+  "name": "drop-password",
+  "input": {
+   "data": {
+    "name": "web",
+    "host": "192.0.2.10",
+    "password": "fake-pass",
+    "id": "x",
+    "port": 22,
+    "extra": 1
+   }
+  },
+  "expected": {
+   "name": "web",
+   "host": "192.0.2.10",
+   "port": 22
+  }
+ },
+ {
+  "op": "clean_host",
+  "name": "order",
+  "input": {
+   "data": {
+    "notes": "n",
+    "host": "h",
+    "name": "a"
+   }
+  },
+  "expected": {
+   "name": "a",
+   "host": "h",
+   "notes": "n"
+  }
+ },
+ {
+  "op": "clean_host",
+  "name": "empty",
+  "input": {
+   "data": null
+  },
+  "expected": {}
+ },
+ {
+  "op": "validate_host",
+  "name": "ok-password-pops-key",
+  "input": {
+   "data": {
+    "name": "web",
+    "host": "h",
+    "auth_type": "password",
+    "key_path": "/k"
+   }
+  },
+  "expected": [
+   true,
+   {
+    "name": "web",
+    "host": "h",
+    "auth_type": "password"
+   }
+  ]
+ },
+ {
+  "op": "validate_host",
+  "name": "ok-key",
+  "input": {
+   "data": {
+    "name": "web",
+    "host": "h",
+    "auth_type": "key",
+    "key_path": "/k",
+    "port": 65535
+   }
+  },
+  "expected": [
+   true,
+   {
+    "name": "web",
+    "host": "h",
+    "auth_type": "key",
+    "key_path": "/k",
+    "port": 65535
+   }
+  ]
+ },
+ {
+  "op": "validate_host",
+  "name": "defaults",
+  "input": {
+   "data": {
+    "name": "web",
+    "host": "h"
+   }
+  },
+  "expected": [
+   true,
+   {
+    "name": "web",
+    "host": "h"
+   }
+  ]
+ },
+ {
+  "op": "validate_host",
+  "name": "no-name",
+  "input": {
+   "data": {
+    "name": "  ",
+    "host": "h"
+   }
+  },
+  "expected": [
+   false,
+   "主机名（name）不能为空"
+  ]
+ },
+ {
+  "op": "validate_host",
+  "name": "no-host",
+  "input": {
+   "data": {
+    "name": "web",
+    "host": ""
+   }
+  },
+  "expected": [
+   false,
+   "主机地址（host）不能为空"
+  ]
+ },
+ {
+  "op": "validate_host",
+  "name": "port-zero",
+  "input": {
+   "data": {
+    "name": "w",
+    "host": "h",
+    "port": 0
+   }
+  },
+  "expected": [
+   false,
+   "端口必须在 1-65535 之间，收到 0"
+  ]
+ },
+ {
+  "op": "validate_host",
+  "name": "port-big",
+  "input": {
+   "data": {
+    "name": "w",
+    "host": "h",
+    "port": 65536
+   }
+  },
+  "expected": [
+   false,
+   "端口必须在 1-65535 之间，收到 65536"
+  ]
+ },
+ {
+  "op": "validate_host",
+  "name": "port-str",
+  "input": {
+   "data": {
+    "name": "w",
+    "host": "h",
+    "port": "22"
+   }
+  },
+  "expected": [
+   false,
+   "端口必须在 1-65535 之间，收到 '22'"
+  ]
+ },
+ {
+  "op": "validate_host",
+  "name": "port-bool",
+  "input": {
+   "data": {
+    "name": "w",
+    "host": "h",
+    "port": true
+   }
+  },
+  "expected": [
+   true,
+   {
+    "name": "w",
+    "host": "h",
+    "port": true
+   }
+  ]
+ },
+ {
+  "op": "validate_host",
+  "name": "port-none",
+  "input": {
+   "data": {
+    "name": "w",
+    "host": "h",
+    "port": null
+   }
+  },
+  "expected": [
+   false,
+   "端口必须在 1-65535 之间，收到 None"
+  ]
+ },
+ {
+  "op": "validate_host",
+  "name": "auth-bad",
+  "input": {
+   "data": {
+    "name": "w",
+    "host": "h",
+    "auth_type": "token"
+   }
+  },
+  "expected": [
+   false,
+   "auth_type 只能是 password 或 key，收到 'token'"
+  ]
+ },
+ {
+  "op": "validate_host",
+  "name": "auth-none",
+  "input": {
+   "data": {
+    "name": "w",
+    "host": "h",
+    "auth_type": null
+   }
+  },
+  "expected": [
+   false,
+   "auth_type 只能是 password 或 key，收到 None"
+  ]
+ },
+ {
+  "op": "validate_host",
+  "name": "key-no-path",
+  "input": {
+   "data": {
+    "name": "w",
+    "host": "h",
+    "auth_type": "key",
+    "key_path": " "
+   }
+  },
+  "expected": [
+   false,
+   "auth_type=key 时必须提供 key_path（密钥文件路径）"
+  ]
+ },
+ {
+  "op": "validate_host",
+  "name": "order-name-first",
+  "input": {
+   "data": {
+    "name": "",
+    "host": "",
+    "port": 0
+   }
+  },
+  "expected": [
+   false,
+   "主机名（name）不能为空"
+  ]
+ },
+ {
+  "op": "get_host_record",
+  "name": "found",
+  "input": {
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    },
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-01-01T00:00:00+00:00"
+    }
+   ],
+   "host_id": "bbb222"
+  },
+  "expected": {
+   "id": "bbb222",
+   "name": "db",
+   "host": "db.example.com",
+   "port": 2222,
+   "username": "ubuntu",
+   "auth_type": "key",
+   "key_path": "/home/u/.ssh/id_ed25519",
+   "tags": [
+    "prod"
+   ],
+   "notes": "n",
+   "last_used": "2026-01-01T00:00:00+00:00"
+  }
+ },
+ {
+  "op": "get_host_record",
+  "name": "missing",
+  "input": {
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   "host_id": "zzz"
+  },
+  "expected": null
+ },
+ {
+  "op": "get_host_record",
+  "name": "empty",
+  "input": {
+   "hosts": null,
+   "host_id": "aaa111"
+  },
+  "expected": null
+ },
+ {
+  "op": "create_host",
+  "name": "full",
+  "input": {
+   "data": {
+    "name": "web",
+    "host": "192.0.2.10",
+    "password": "fake-pass"
+   },
+   "uuid_hex": "abcdef0123456789",
+   "hosts": [
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-01-01T00:00:00+00:00"
+    }
+   ]
+  },
+  "expected": [
+   true,
+   {
+    "id": "abcdef012345",
+    "last_used": null,
+    "name": "web",
+    "host": "192.0.2.10",
+    "port": 22,
+    "username": "root",
+    "auth_type": "password",
+    "tags": [],
+    "notes": ""
+   },
+   [
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-01-01T00:00:00+00:00"
+    },
+    {
+     "id": "abcdef012345",
+     "last_used": null,
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": ""
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "create_host",
+  "name": "key",
+  "input": {
+   "data": {
+    "name": "db",
+    "host": "db.example.com",
+    "auth_type": "key",
+    "key_path": "/k",
+    "port": 2222,
+    "username": "ubuntu",
+    "tags": [
+     "prod"
+    ],
+    "notes": "n"
+   },
+   "uuid_hex": "0123456789abcdef",
+   "hosts": []
+  },
+  "expected": [
+   true,
+   {
+    "id": "0123456789ab",
+    "last_used": null,
+    "name": "db",
+    "host": "db.example.com",
+    "port": 2222,
+    "username": "ubuntu",
+    "auth_type": "key",
+    "key_path": "/k",
+    "tags": [
+     "prod"
+    ],
+    "notes": "n"
+   },
+   [
+    {
+     "id": "0123456789ab",
+     "last_used": null,
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/k",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "create_host",
+  "name": "password-key-path-popped",
+  "input": {
+   "data": {
+    "name": "w",
+    "host": "h",
+    "auth_type": "password",
+    "key_path": "/k"
+   },
+   "uuid_hex": "abcdef0123456789",
+   "hosts": []
+  },
+  "expected": [
+   true,
+   {
+    "id": "abcdef012345",
+    "last_used": null,
+    "name": "w",
+    "host": "h",
+    "auth_type": "password",
+    "port": 22,
+    "username": "root",
+    "tags": [],
+    "notes": ""
+   },
+   [
+    {
+     "id": "abcdef012345",
+     "last_used": null,
+     "name": "w",
+     "host": "h",
+     "auth_type": "password",
+     "port": 22,
+     "username": "root",
+     "tags": [],
+     "notes": ""
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "create_host",
+  "name": "invalid",
+  "input": {
+   "data": {
+    "name": "",
+    "host": "h"
+   },
+   "uuid_hex": "abcdef0123456789",
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ]
+  },
+  "expected": [
+   false,
+   "主机名（name）不能为空",
+   [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   false
+  ]
+ },
+ {
+  "op": "create_host",
+  "name": "short-uuid",
+  "input": {
+   "data": {
+    "name": "w",
+    "host": "h"
+   },
+   "uuid_hex": "abc",
+   "hosts": null
+  },
+  "expected": [
+   true,
+   {
+    "id": "abc",
+    "last_used": null,
+    "name": "w",
+    "host": "h",
+    "port": 22,
+    "username": "root",
+    "auth_type": "password",
+    "tags": [],
+    "notes": ""
+   },
+   [
+    {
+     "id": "abc",
+     "last_used": null,
+     "name": "w",
+     "host": "h",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": ""
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "update_host",
+  "name": "rename",
+  "input": {
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    },
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-01-01T00:00:00+00:00"
+    }
+   ],
+   "host_id": "aaa111",
+   "data": {
+    "name": "web2",
+    "password": "fake-pass"
+   }
+  },
+  "expected": [
+   true,
+   {
+    "id": "aaa111",
+    "name": "web2",
+    "host": "192.0.2.10",
+    "port": 22,
+    "username": "root",
+    "auth_type": "password",
+    "tags": [],
+    "notes": "",
+    "last_used": null
+   },
+   [
+    {
+     "id": "aaa111",
+     "name": "web2",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    },
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-01-01T00:00:00+00:00"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "update_host",
+  "name": "to-password-keeps-key",
+  "input": {
+   "hosts": [
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-01-01T00:00:00+00:00"
+    }
+   ],
+   "host_id": "bbb222",
+   "data": {
+    "auth_type": "password"
+   }
+  },
+  "expected": [
+   true,
+   {
+    "id": "bbb222",
+    "name": "db",
+    "host": "db.example.com",
+    "port": 2222,
+    "username": "ubuntu",
+    "auth_type": "password",
+    "key_path": "/home/u/.ssh/id_ed25519",
+    "tags": [
+     "prod"
+    ],
+    "notes": "n",
+    "last_used": "2026-01-01T00:00:00+00:00"
+   },
+   [
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "password",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-01-01T00:00:00+00:00"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "update_host",
+  "name": "to-key-no-path",
+  "input": {
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   "host_id": "aaa111",
+   "data": {
+    "auth_type": "key"
+   }
+  },
+  "expected": [
+   false,
+   "auth_type=key 时必须提供 key_path（密钥文件路径）",
+   [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   false
+  ]
+ },
+ {
+  "op": "update_host",
+  "name": "invalid-port",
+  "input": {
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   "host_id": "aaa111",
+   "data": {
+    "port": 70000
+   }
+  },
+  "expected": [
+   false,
+   "端口必须在 1-65535 之间，收到 70000",
+   [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   false
+  ]
+ },
+ {
+  "op": "update_host",
+  "name": "missing",
+  "input": {
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   "host_id": "zzz",
+   "data": {
+    "name": "x"
+   }
+  },
+  "expected": [
+   false,
+   null,
+   [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   false
+  ]
+ },
+ {
+  "op": "update_host",
+  "name": "dup-first-only",
+  "input": {
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    },
+    {
+     "id": "aaa111",
+     "name": "copy",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   "host_id": "aaa111",
+   "data": {
+    "name": "new"
+   }
+  },
+  "expected": [
+   true,
+   {
+    "id": "aaa111",
+    "name": "new",
+    "host": "192.0.2.10",
+    "port": 22,
+    "username": "root",
+    "auth_type": "password",
+    "tags": [],
+    "notes": "",
+    "last_used": null
+   },
+   [
+    {
+     "id": "aaa111",
+     "name": "new",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    },
+    {
+     "id": "aaa111",
+     "name": "copy",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "delete_host",
+  "name": "ok",
+  "input": {
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    },
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-01-01T00:00:00+00:00"
+    }
+   ],
+   "host_id": "aaa111"
+  },
+  "expected": [
+   true,
+   [
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-01-01T00:00:00+00:00"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "delete_host",
+  "name": "missing",
+  "input": {
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   "host_id": "zzz"
+  },
+  "expected": [
+   false,
+   [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   false
+  ]
+ },
+ {
+  "op": "delete_host",
+  "name": "dup-all",
+  "input": {
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    },
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    },
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-01-01T00:00:00+00:00"
+    }
+   ],
+   "host_id": "aaa111"
+  },
+  "expected": [
+   true,
+   [
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-01-01T00:00:00+00:00"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "delete_host",
+  "name": "empty",
+  "input": {
+   "hosts": null,
+   "host_id": "aaa111"
+  },
+  "expected": [
+   false,
+   [],
+   false
+  ]
+ },
+ {
+  "op": "mark_used",
+  "name": "ok",
+  "input": {
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    },
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-01-01T00:00:00+00:00"
+    }
+   ],
+   "host_id": "bbb222",
+   "now_iso": "2026-12-25T09:00:00+00:00"
+  },
+  "expected": [
+   true,
+   [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    },
+    {
+     "id": "bbb222",
+     "name": "db",
+     "host": "db.example.com",
+     "port": 2222,
+     "username": "ubuntu",
+     "auth_type": "key",
+     "key_path": "/home/u/.ssh/id_ed25519",
+     "tags": [
+      "prod"
+     ],
+     "notes": "n",
+     "last_used": "2026-12-25T09:00:00+00:00"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "mark_used",
+  "name": "missing",
+  "input": {
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   "host_id": "zzz",
+   "now_iso": "2026-12-25T09:00:00+00:00"
+  },
+  "expected": [
+   false,
+   [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   false
+  ]
+ },
+ {
+  "op": "hosts_routes",
+  "name": "get",
+  "input": {
+   "kind": "GET",
+   "hosts": [
+    {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   ],
+   "host": null,
+   "error": null,
+   "host_id": null,
+   "deleted": false
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "hosts": [
+     {
+      "id": "aaa111",
+      "name": "web",
+      "host": "192.0.2.10",
+      "port": 22,
+      "username": "root",
+      "auth_type": "password",
+      "tags": [],
+      "notes": "",
+      "last_used": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "op": "hosts_routes",
+  "name": "post-ok",
+  "input": {
+   "kind": "POST",
+   "hosts": null,
+   "host": {
+    "id": "aaa111",
+    "name": "web",
+    "host": "192.0.2.10",
+    "port": 22,
+    "username": "root",
+    "auth_type": "password",
+    "tags": [],
+    "notes": "",
+    "last_used": null
+   },
+   "error": null,
+   "host_id": null,
+   "deleted": false
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "host": {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   }
+  }
+ },
+ {
+  "op": "hosts_routes",
+  "name": "post-error",
+  "input": {
+   "kind": "POST",
+   "hosts": null,
+   "host": null,
+   "error": "主机名（name）不能为空",
+   "host_id": null,
+   "deleted": false
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "主机名（name）不能为空"
+   }
+  }
+ },
+ {
+  "op": "hosts_routes",
+  "name": "put-ok",
+  "input": {
+   "kind": "PUT",
+   "hosts": null,
+   "host": {
+    "id": "aaa111",
+    "name": "web",
+    "host": "192.0.2.10",
+    "port": 22,
+    "username": "root",
+    "auth_type": "password",
+    "tags": [],
+    "notes": "",
+    "last_used": null
+   },
+   "error": null,
+   "host_id": "aaa111",
+   "deleted": false
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "host": {
+     "id": "aaa111",
+     "name": "web",
+     "host": "192.0.2.10",
+     "port": 22,
+     "username": "root",
+     "auth_type": "password",
+     "tags": [],
+     "notes": "",
+     "last_used": null
+    }
+   }
+  }
+ },
+ {
+  "op": "hosts_routes",
+  "name": "put-missing",
+  "input": {
+   "kind": "PUT",
+   "hosts": null,
+   "host": null,
+   "error": null,
+   "host_id": "zzz",
+   "deleted": false
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "主机不存在：zzz"
+   }
+  }
+ },
+ {
+  "op": "hosts_routes",
+  "name": "put-error-first",
+  "input": {
+   "kind": "PUT",
+   "hosts": null,
+   "host": null,
+   "error": "bad",
+   "host_id": "zzz",
+   "deleted": false
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "bad"
+   }
+  }
+ },
+ {
+  "op": "hosts_routes",
+  "name": "delete-ok",
+  "input": {
+   "kind": "DELETE",
+   "hosts": null,
+   "host": null,
+   "error": null,
+   "host_id": "aaa111",
+   "deleted": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "host_id": "aaa111"
+   }
+  }
+ },
+ {
+  "op": "hosts_routes",
+  "name": "delete-missing",
+  "input": {
+   "kind": "DELETE",
+   "hosts": null,
+   "host": null,
+   "error": null,
+   "host_id": "zzz",
+   "deleted": false
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "主机不存在：zzz"
+   }
+  }
+ },
+ {
+  "op": "gfw_hosts_body_defaults",
+  "name": "defaults",
+  "input": {},
+  "expected": {
+   "gfw_key": {
+    "key": ""
+   },
+   "gfw_toggle": {
+    "instance_id": "",
+    "profile": "",
+    "region": "",
+    "name": "",
+    "ip": "",
+    "enabled": false
+   },
+   "host": {
+    "name": null,
+    "host": null,
+    "port": 22,
+    "username": "root",
+    "auth_type": "password",
+    "key_path": null,
+    "tags": [],
+    "notes": "",
+    "password": null
+   },
+   "host_update": {
+    "name": null,
+    "host": null,
+    "port": null,
+    "username": null,
+    "auth_type": null,
+    "key_path": null,
+    "tags": null,
+    "notes": null,
+    "password": null
+   },
+   "required": {
+    "host": [
+     "name",
+     "host"
+    ]
+   }
+  }
+ },
+ {
+  "op": "gfw_hosts_constants",
+  "name": "constants",
+  "input": {},
+  "expected": {
+   "host_fields": [
+    "name",
+    "host",
+    "port",
+    "username",
+    "auth_type",
+    "key_path",
+    "tags",
+    "notes"
+   ],
+   "auth_types": [
+    "password",
+    "key"
+   ],
+   "gfw_group": "gfw-check",
+   "gfw_min_key_len": 8,
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/gfw/status"
+    },
+    {
+     "method": "POST",
+     "path": "/api/gfw/key"
+    },
+    {
+     "method": "GET",
+     "path": "/api/gfw/instances"
+    },
+    {
+     "method": "POST",
+     "path": "/api/gfw/toggle"
+    },
+    {
+     "method": "POST",
+     "path": "/api/gfw/check-now"
+    },
+    {
+     "method": "GET",
+     "path": "/api/hosts"
+    },
+    {
+     "method": "POST",
+     "path": "/api/hosts"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/hosts/{host_id}"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/hosts/{host_id}"
+    }
+   ]
+  }
+ }
+]

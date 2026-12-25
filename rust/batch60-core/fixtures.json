@@ -1,0 +1,2452 @@
+[
+ {
+  "name": "panel_cli-0",
+  "op": "panel_cli",
+  "input": {
+   "region": "ap-singapore-1",
+   "profiles": [
+    {
+     "name": "DEFAULT",
+     "region": "ap-singapore-1"
+    },
+    {
+     "name": "ACCOUNT2",
+     "region": "us-sanjose-1"
+    },
+    {
+     "name": "ACCOUNT3",
+     "cfg": {
+      "region": "us-chicago-1"
+     }
+    },
+    "junk",
+    {
+     "name": "NOREG"
+    }
+   ],
+   "missing_error": "面板安全组未配置区域"
+  },
+  "expected": [
+   true,
+   {
+    "name": "DEFAULT",
+    "region": "ap-singapore-1"
+   }
+  ]
+ },
+ {
+  "name": "panel_cli-1",
+  "op": "panel_cli",
+  "input": {
+   "region": "us-sanjose-1",
+   "profiles": [
+    {
+     "name": "DEFAULT",
+     "region": "ap-singapore-1"
+    },
+    {
+     "name": "ACCOUNT2",
+     "region": "us-sanjose-1"
+    },
+    {
+     "name": "ACCOUNT3",
+     "cfg": {
+      "region": "us-chicago-1"
+     }
+    },
+    "junk",
+    {
+     "name": "NOREG"
+    }
+   ],
+   "missing_error": "面板安全组未配置区域"
+  },
+  "expected": [
+   true,
+   {
+    "name": "ACCOUNT2",
+    "region": "us-sanjose-1"
+   }
+  ]
+ },
+ {
+  "name": "panel_cli-2",
+  "op": "panel_cli",
+  "input": {
+   "region": "us-chicago-1",
+   "profiles": [
+    {
+     "name": "DEFAULT",
+     "region": "ap-singapore-1"
+    },
+    {
+     "name": "ACCOUNT2",
+     "region": "us-sanjose-1"
+    },
+    {
+     "name": "ACCOUNT3",
+     "cfg": {
+      "region": "us-chicago-1"
+     }
+    },
+    "junk",
+    {
+     "name": "NOREG"
+    }
+   ],
+   "missing_error": "面板安全组未配置区域"
+  },
+  "expected": [
+   true,
+   {
+    "name": "ACCOUNT3",
+    "region": "us-chicago-1"
+   }
+  ]
+ },
+ {
+  "name": "panel_cli-3",
+  "op": "panel_cli",
+  "input": {
+   "region": "eu-frankfurt-1",
+   "profiles": [
+    {
+     "name": "DEFAULT",
+     "region": "ap-singapore-1"
+    },
+    {
+     "name": "ACCOUNT2",
+     "region": "us-sanjose-1"
+    },
+    {
+     "name": "ACCOUNT3",
+     "cfg": {
+      "region": "us-chicago-1"
+     }
+    },
+    "junk",
+    {
+     "name": "NOREG"
+    }
+   ],
+   "missing_error": "面板安全组未配置区域"
+  },
+  "expected": [
+   false,
+   "面板安全组在区域 eu-frankfurt-1，但面板未配置该区域的账号，无法自动放行 UDP 69"
+  ]
+ },
+ {
+  "name": "panel_cli-4",
+  "op": "panel_cli",
+  "input": {
+   "region": "",
+   "profiles": [
+    {
+     "name": "DEFAULT",
+     "region": "ap-singapore-1"
+    },
+    {
+     "name": "ACCOUNT2",
+     "region": "us-sanjose-1"
+    },
+    {
+     "name": "ACCOUNT3",
+     "cfg": {
+      "region": "us-chicago-1"
+     }
+    },
+    "junk",
+    {
+     "name": "NOREG"
+    }
+   ],
+   "missing_error": "面板安全组未配置区域"
+  },
+  "expected": [
+   false,
+   "面板安全组未配置区域"
+  ]
+ },
+ {
+  "name": "panel_cli-5",
+  "op": "panel_cli",
+  "input": {
+   "region": null,
+   "profiles": [
+    {
+     "name": "DEFAULT",
+     "region": "ap-singapore-1"
+    },
+    {
+     "name": "ACCOUNT2",
+     "region": "us-sanjose-1"
+    },
+    {
+     "name": "ACCOUNT3",
+     "cfg": {
+      "region": "us-chicago-1"
+     }
+    },
+    "junk",
+    {
+     "name": "NOREG"
+    }
+   ],
+   "missing_error": "面板安全组未配置区域"
+  },
+  "expected": [
+   false,
+   "面板安全组未配置区域"
+  ]
+ },
+ {
+  "name": "panel_cli-6",
+  "op": "panel_cli",
+  "input": {
+   "region": null,
+   "profiles": [],
+   "missing_error": null
+  },
+  "expected": [
+   false,
+   ""
+  ]
+ },
+ {
+  "name": "panel_cli-7",
+  "op": "panel_cli",
+  "input": {
+   "region": "ap-singapore-1",
+   "profiles": null,
+   "missing_error": "x"
+  },
+  "expected": [
+   false,
+   "面板安全组在区域 ap-singapore-1，但面板未配置该区域的账号，无法自动放行 UDP 69"
+  ]
+ },
+ {
+  "name": "instance_subnet-8",
+  "op": "instance_subnet",
+  "input": {
+   "instance_id": "inst-1",
+   "subnet_id": "sub-1",
+   "subnet": {
+    "cidr-block": "10.0.0.0/24"
+   },
+   "normalized": null
+  },
+  "expected": [
+   true,
+   "10.0.0.0/24"
+  ]
+ },
+ {
+  "name": "instance_subnet-9",
+  "op": "instance_subnet",
+  "input": {
+   "instance_id": "inst-1",
+   "subnet_id": "sub-1",
+   "subnet": {
+    "cidr_block": "10.0.1.0/24"
+   },
+   "normalized": "10.0.1.0/24"
+  },
+  "expected": [
+   true,
+   "10.0.1.0/24"
+  ]
+ },
+ {
+  "name": "instance_subnet-10",
+  "op": "instance_subnet",
+  "input": {
+   "instance_id": "inst-1",
+   "subnet_id": "sub-1",
+   "subnet": {
+    "cidr-block": "",
+    "cidr_block": "10.0.2.0/24"
+   },
+   "normalized": null
+  },
+  "expected": [
+   true,
+   "10.0.2.0/24"
+  ]
+ },
+ {
+  "name": "instance_subnet-11",
+  "op": "instance_subnet",
+  "input": {
+   "instance_id": "inst-2",
+   "subnet_id": null,
+   "subnet": {},
+   "normalized": null
+  },
+  "expected": [
+   false,
+   "实例 inst-2 没有主 VNIC 所在子网"
+  ]
+ },
+ {
+  "name": "instance_subnet-12",
+  "op": "instance_subnet",
+  "input": {
+   "instance_id": "inst-2",
+   "subnet_id": "",
+   "subnet": null,
+   "normalized": null
+  },
+  "expected": [
+   false,
+   "实例 inst-2 没有主 VNIC 所在子网"
+  ]
+ },
+ {
+  "name": "instance_subnet-13",
+  "op": "instance_subnet",
+  "input": {
+   "instance_id": "inst-3",
+   "subnet_id": "sub-9",
+   "subnet": {},
+   "normalized": null
+  },
+  "expected": [
+   false,
+   "子网 sub-9 没有 CIDR，无法作允许来源"
+  ]
+ },
+ {
+  "name": "instance_subnet-14",
+  "op": "instance_subnet",
+  "input": {
+   "instance_id": "inst-3",
+   "subnet_id": "sub-9",
+   "subnet": null,
+   "normalized": "10.9.0.0/24"
+  },
+  "expected": [
+   false,
+   "子网 sub-9 没有 CIDR，无法作允许来源"
+  ]
+ },
+ {
+  "name": "instance_subnet-15",
+  "op": "instance_subnet",
+  "input": {
+   "instance_id": null,
+   "subnet_id": "sub-1",
+   "subnet": {
+    "cidr-block": "192.0.2.0/24"
+   },
+   "normalized": "192.0.2.0/24"
+  },
+  "expected": [
+   true,
+   "192.0.2.0/24"
+  ]
+ },
+ {
+  "name": "resolve_source-16",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "instance": "inst-1"
+   },
+   "cli_present": true,
+   "instance_cidr": "10.0.0.0/24",
+   "resolved_source": null,
+   "client_ip": null
+  },
+  "expected": [
+   true,
+   {
+    "source": "10.0.0.0/24",
+    "kind": "instance"
+   }
+  ]
+ },
+ {
+  "name": "resolve_source-17",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "instance": " inst-1 "
+   },
+   "cli_present": false,
+   "instance_cidr": "10.0.0.0/24",
+   "resolved_source": null,
+   "client_ip": null
+  },
+  "expected": [
+   false,
+   "按实例子网解析来源需要 OCI 客户端（请确认账号已配置）"
+  ]
+ },
+ {
+  "name": "resolve_source-18",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "instance": "  ",
+    "kind": "browser"
+   },
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": "198.51.100.7/32",
+   "client_ip": "198.51.100.7"
+  },
+  "expected": [
+   true,
+   {
+    "source": "198.51.100.7/32",
+    "kind": "browser"
+   }
+  ]
+ },
+ {
+  "name": "resolve_source-19",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "kind": "browser"
+   },
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": null,
+   "client_ip": "198.51.100.8"
+  },
+  "expected": [
+   true,
+   {
+    "source": "198.51.100.8",
+    "kind": "browser"
+   }
+  ]
+ },
+ {
+  "name": "resolve_source-20",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "kind": "all"
+   },
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": null,
+   "client_ip": null
+  },
+  "expected": [
+   true,
+   {
+    "source": "0.0.0.0/0",
+    "kind": "all"
+   }
+  ]
+ },
+ {
+  "name": "resolve_source-21",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "kind": "all",
+    "source": "192.0.2.0/24"
+   },
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": "192.0.2.0/24",
+   "client_ip": null
+  },
+  "expected": [
+   true,
+   {
+    "source": "0.0.0.0/0",
+    "kind": "all"
+   }
+  ]
+ },
+ {
+  "name": "resolve_source-22",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "kind": "server"
+   },
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": "203.0.113.5/32",
+   "client_ip": null
+  },
+  "expected": [
+   true,
+   {
+    "source": "203.0.113.5/32",
+    "kind": "server"
+   }
+  ]
+ },
+ {
+  "name": "resolve_source-23",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "kind": "custom",
+    "source": "192.0.2.0/24"
+   },
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": "192.0.2.0/24",
+   "client_ip": null
+  },
+  "expected": [
+   true,
+   {
+    "source": "192.0.2.0/24",
+    "kind": "custom"
+   }
+  ]
+ },
+ {
+  "name": "resolve_source-24",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "source": " 192.0.2.0/24 "
+   },
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": null,
+   "client_ip": null
+  },
+  "expected": [
+   true,
+   {
+    "source": "192.0.2.0/24",
+    "kind": "custom"
+   }
+  ]
+ },
+ {
+  "name": "resolve_source-25",
+  "op": "resolve_source",
+  "input": {
+   "body": {},
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": null,
+   "client_ip": null
+  },
+  "expected": [
+   true,
+   {
+    "source": "0.0.0.0/0",
+    "kind": "all"
+   }
+  ]
+ },
+ {
+  "name": "resolve_source-26",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "kind": "",
+    "source": ""
+   },
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": null,
+   "client_ip": null
+  },
+  "expected": [
+   true,
+   {
+    "source": "0.0.0.0/0",
+    "kind": "all"
+   }
+  ]
+ },
+ {
+  "name": "resolve_source-27",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "kind": "instance"
+   },
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": null,
+   "client_ip": null
+  },
+  "expected": [
+   false,
+   "来源种类非法（只支持 browser / all / server / custom / instance，收到 'instance'）"
+  ]
+ },
+ {
+  "name": "resolve_source-28",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "kind": "bogus"
+   },
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": null,
+   "client_ip": null
+  },
+  "expected": [
+   false,
+   "来源种类非法（只支持 browser / all / server / custom / instance，收到 'bogus'）"
+  ]
+ },
+ {
+  "name": "resolve_source-29",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "kind": " browser "
+   },
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": "198.51.100.9/32",
+   "client_ip": null
+  },
+  "expected": [
+   true,
+   {
+    "source": "198.51.100.9/32",
+    "kind": "browser"
+   }
+  ]
+ },
+ {
+  "name": "resolve_source-30",
+  "op": "resolve_source",
+  "input": {
+   "body": null,
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": null,
+   "client_ip": null
+  },
+  "expected": [
+   true,
+   {
+    "source": "0.0.0.0/0",
+    "kind": "all"
+   }
+  ]
+ },
+ {
+  "name": "resolve_source-31",
+  "op": "resolve_source",
+  "input": {
+   "body": {
+    "kind": "custom"
+   },
+   "cli_present": true,
+   "instance_cidr": null,
+   "resolved_source": null,
+   "client_ip": "198.51.100.10"
+  },
+  "expected": [
+   true,
+   {
+    "source": null,
+    "kind": "custom"
+   }
+  ]
+ },
+ {
+  "name": "tftp_preview-32",
+  "op": "tftp_preview",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "minutes": 30,
+   "stop_after": null,
+   "ufw": true,
+   "expires_iso": "2026-12-25T18:30:00",
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null
+  },
+  "expected": {
+   "ok": true,
+   "needs_confirm": true,
+   "preview": {
+    "node_ip": "192.0.2.10",
+    "allowed_source": "198.51.100.0/24",
+    "kind": "custom",
+    "auto_off_minutes": 30,
+    "expires_at": "2026-12-25T18:30:00",
+    "stop_after": null,
+    "firewall_actions": [
+     "面板安全组（…bbbbbbbb）加 UDP 69 入方向规则，只放来源 198.51.100.0/24",
+     "本机 UFW：ufw allow 69/udp"
+    ],
+    "shared_warning": null
+   },
+   "shared_warning": null
+  }
+ },
+ {
+  "name": "tftp_preview-33",
+  "op": "tftp_preview",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "0.0.0.0/0",
+   "kind": "all",
+   "minutes": 5,
+   "stop_after": "2026-12-25T19:00:00",
+   "ufw": false,
+   "expires_iso": "2026-12-25T18:05:00",
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": "安全组被多实例共用"
+  },
+  "expected": {
+   "ok": true,
+   "needs_confirm": true,
+   "preview": {
+    "node_ip": "192.0.2.10",
+    "allowed_source": "0.0.0.0/0",
+    "kind": "all",
+    "auto_off_minutes": 5,
+    "expires_at": "2026-12-25T18:05:00",
+    "stop_after": "2026-12-25T19:00:00",
+    "firewall_actions": [
+     "面板安全组（…bbbbbbbb）加 UDP 69 入方向规则，只放来源 0.0.0.0/0",
+     "本机 UFW 未启用：只走 OCI 安全列表"
+    ],
+    "shared_warning": "安全组被多实例共用",
+    "wide_open_warning": "⚠️ 来源为全部（0.0.0.0/0）：UDP 69 将对全网放行，任何人都能拉取救砖启动文件，请确认这是你想要的；建议改选“面板本机出口 IP”或“待救实例子网”。"
+   },
+   "shared_warning": "安全组被多实例共用"
+  }
+ },
+ {
+  "name": "tftp_preview-34",
+  "op": "tftp_preview",
+  "input": {
+   "node_ip": null,
+   "source": "10.0.0.0/24",
+   "kind": "instance",
+   "minutes": 480,
+   "stop_after": null,
+   "ufw": null,
+   "expires_iso": null,
+   "sl_id": null,
+   "shared_warning": null
+  },
+  "expected": {
+   "ok": true,
+   "needs_confirm": true,
+   "preview": {
+    "node_ip": null,
+    "allowed_source": "10.0.0.0/24",
+    "kind": "instance",
+    "auto_off_minutes": 480,
+    "expires_at": null,
+    "stop_after": null,
+    "firewall_actions": [
+     "面板安全组未配置：确认后会直接报错，不会放行",
+     "本机 UFW 状态未知：只走 OCI 安全列表"
+    ],
+    "shared_warning": null
+   },
+   "shared_warning": null
+  }
+ },
+ {
+  "name": "tftp_preview-35",
+  "op": "tftp_preview",
+  "input": {
+   "node_ip": "192.0.2.11",
+   "source": "198.51.100.7/32",
+   "kind": "browser",
+   "minutes": 60,
+   "stop_after": null,
+   "ufw": "unknown",
+   "expires_iso": "2026-12-25T19:00:00",
+   "sl_id": "short",
+   "shared_warning": ""
+  },
+  "expected": {
+   "ok": true,
+   "needs_confirm": true,
+   "preview": {
+    "node_ip": "192.0.2.11",
+    "allowed_source": "198.51.100.7/32",
+    "kind": "browser",
+    "auto_off_minutes": 60,
+    "expires_at": "2026-12-25T19:00:00",
+    "stop_after": null,
+    "firewall_actions": [
+     "面板安全组（…short）加 UDP 69 入方向规则，只放来源 198.51.100.7/32",
+     "本机 UFW 状态未知：只走 OCI 安全列表"
+    ],
+    "shared_warning": ""
+   },
+   "shared_warning": ""
+  }
+ },
+ {
+  "name": "tftp_preview-36",
+  "op": "tftp_preview",
+  "input": {
+   "node_ip": "192.0.2.12",
+   "source": "203.0.113.5/32",
+   "kind": "server",
+   "minutes": 30,
+   "stop_after": null,
+   "ufw": false,
+   "expires_iso": "2026-12-25T18:30:00",
+   "sl_id": "",
+   "shared_warning": null
+  },
+  "expected": {
+   "ok": true,
+   "needs_confirm": true,
+   "preview": {
+    "node_ip": "192.0.2.12",
+    "allowed_source": "203.0.113.5/32",
+    "kind": "server",
+    "auto_off_minutes": 30,
+    "expires_at": "2026-12-25T18:30:00",
+    "stop_after": null,
+    "firewall_actions": [
+     "面板安全组未配置：确认后会直接报错，不会放行",
+     "本机 UFW 未启用：只走 OCI 安全列表"
+    ],
+    "shared_warning": null
+   },
+   "shared_warning": null
+  }
+ },
+ {
+  "name": "tftp_status_route-37",
+  "op": "tftp_status_route",
+  "input": {
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10",
+    "allowed_source": "198.51.100.0/24"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": true,
+    "node_ip": "192.0.2.10",
+    "allowed_source": "198.51.100.0/24"
+   }
+  }
+ },
+ {
+  "name": "tftp_status_route-38",
+  "op": "tftp_status_route",
+  "input": {
+   "status": {
+    "enabled": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": false
+   }
+  }
+ },
+ {
+  "name": "tftp_status_route-39",
+  "op": "tftp_status_route",
+  "input": {
+   "status": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "tftp_status_route-40",
+  "op": "tftp_status_route",
+  "input": {
+   "status": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "tftp_status_route-41",
+  "op": "tftp_status_route",
+  "input": {
+   "status": {
+    "enabled": true,
+    "ok": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": false,
+    "enabled": true
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-42",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "node_ip": "192.0.2.10",
+     "allowed_source": "198.51.100.0/24",
+     "kind": "custom",
+     "auto_off_minutes": 30,
+     "expires_at": "2026-12-25T18:30:00",
+     "stop_after": null,
+     "firewall_actions": [
+      "面板安全组（…bbbbbbbb）加 UDP 69 入方向规则，只放来源 198.51.100.0/24",
+      "本机 UFW：ufw allow 69/udp"
+     ],
+     "shared_warning": null
+    },
+    "shared_warning": null
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-43",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "log": {
+    "action": "tftp_start",
+    "username": "admin",
+    "minutes": 30
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-44",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "preview": true,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "log": {
+    "action": "tftp_start",
+    "username": "admin",
+    "minutes": 30
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-45",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 5,
+    "preview": true,
+    "stop_after": " 2026-12-25T19:00:00 "
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "node_ip": "192.0.2.10",
+     "allowed_source": "198.51.100.0/24",
+     "kind": "custom",
+     "auto_off_minutes": 5,
+     "expires_at": "2026-12-25T18:30:00",
+     "stop_after": "2026-12-25T19:00:00",
+     "firewall_actions": [
+      "面板安全组（…bbbbbbbb）加 UDP 69 入方向规则，只放来源 198.51.100.0/24",
+      "本机 UFW：ufw allow 69/udp"
+     ],
+     "shared_warning": null
+    },
+    "shared_warning": null
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-46",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 480,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "log": {
+    "action": "tftp_start",
+    "username": "admin",
+    "minutes": 480
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-47",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "node_ip": "192.0.2.10",
+     "allowed_source": "198.51.100.0/24",
+     "kind": "custom",
+     "auto_off_minutes": 30,
+     "expires_at": "2026-12-25T18:30:00",
+     "stop_after": null,
+     "firewall_actions": [
+      "面板安全组（…bbbbbbbb）加 UDP 69 入方向规则，只放来源 198.51.100.0/24",
+      "本机 UFW：ufw allow 69/udp"
+     ],
+     "shared_warning": null
+    },
+    "shared_warning": null
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-48",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 4,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "自动关时长须为 5–480 的整数分钟，收到 4"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-49",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 481,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "自动关时长须为 5–480 的整数分钟，收到 481"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-50",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": true,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "自动关时长须为 5–480 的整数分钟，收到 True"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-51",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": "30",
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "自动关时长须为 5–480 的整数分钟，收到 '30'"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-52",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": null,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "自动关时长须为 5–480 的整数分钟，收到 None"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-53",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30.5,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "自动关时长须为 5–480 的整数分钟，收到 30.5"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-54",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "开启 TFTP 节点需要确认：请先带 preview=true 看预览，再带 confirm=true 确认执行"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-55",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "preview": false,
+    "confirm": false
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "开启 TFTP 节点需要确认：请先带 preview=true 看预览，再带 confirm=true 确认执行"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-56",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "node_value",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "node_ip": null,
+     "allowed_source": "198.51.100.0/24",
+     "kind": "custom",
+     "auto_off_minutes": 30,
+     "expires_at": "2026-12-25T18:30:00",
+     "stop_after": null,
+     "firewall_actions": [
+      "面板安全组（…bbbbbbbb）加 UDP 69 入方向规则，只放来源 198.51.100.0/24",
+      "本机 UFW：ufw allow 69/udp"
+     ],
+     "shared_warning": null
+    },
+    "shared_warning": null
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-57",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "node_value",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "log": {
+    "action": "tftp_start",
+    "username": "admin",
+    "minutes": 30
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-58",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "instance_value",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-59",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "instance_value",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-60",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "instance_oci",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-61",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "instance_oci",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-62",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "source_value",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-63",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "source_value",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-64",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "node_retry_value",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "node_ip": "192.0.2.10",
+     "allowed_source": "198.51.100.0/24",
+     "kind": "custom",
+     "auto_off_minutes": 30,
+     "expires_at": "2026-12-25T18:30:00",
+     "stop_after": null,
+     "firewall_actions": [
+      "面板安全组（…bbbbbbbb）加 UDP 69 入方向规则，只放来源 198.51.100.0/24",
+      "本机 UFW：ufw allow 69/udp"
+     ],
+     "shared_warning": null
+    },
+    "shared_warning": null
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-65",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "node_retry_value",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无法获取面板服务器本机出口 IP（节点 IP 定不下来）：合成错误"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-66",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "panel_value",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "node_ip": "192.0.2.10",
+     "allowed_source": "198.51.100.0/24",
+     "kind": "custom",
+     "auto_off_minutes": 30,
+     "expires_at": "2026-12-25T18:30:00",
+     "stop_after": null,
+     "firewall_actions": [
+      "面板安全组（…bbbbbbbb）加 UDP 69 入方向规则，只放来源 198.51.100.0/24",
+      "本机 UFW：ufw allow 69/udp"
+     ],
+     "shared_warning": null
+    },
+    "shared_warning": null
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-67",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "panel_value",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-68",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "panel_oci",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "node_ip": "192.0.2.10",
+     "allowed_source": "198.51.100.0/24",
+     "kind": "custom",
+     "auto_off_minutes": 30,
+     "expires_at": "2026-12-25T18:30:00",
+     "stop_after": null,
+     "firewall_actions": [
+      "面板安全组（…bbbbbbbb）加 UDP 69 入方向规则，只放来源 198.51.100.0/24",
+      "本机 UFW：ufw allow 69/udp"
+     ],
+     "shared_warning": null
+    },
+    "shared_warning": null
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-69",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "panel_oci",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-70",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "start_value",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "node_ip": "192.0.2.10",
+     "allowed_source": "198.51.100.0/24",
+     "kind": "custom",
+     "auto_off_minutes": 30,
+     "expires_at": "2026-12-25T18:30:00",
+     "stop_after": null,
+     "firewall_actions": [
+      "面板安全组（…bbbbbbbb）加 UDP 69 入方向规则，只放来源 198.51.100.0/24",
+      "本机 UFW：ufw allow 69/udp"
+     ],
+     "shared_warning": null
+    },
+    "shared_warning": null
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-71",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "start_value",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-72",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "start_other",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "node_ip": "192.0.2.10",
+     "allowed_source": "198.51.100.0/24",
+     "kind": "custom",
+     "auto_off_minutes": 30,
+     "expires_at": "2026-12-25T18:30:00",
+     "stop_after": null,
+     "firewall_actions": [
+      "面板安全组（…bbbbbbbb）加 UDP 69 入方向规则，只放来源 198.51.100.0/24",
+      "本机 UFW：ufw allow 69/udp"
+     ],
+     "shared_warning": null
+    },
+    "shared_warning": null
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-73",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "kind": "custom",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": "start_other",
+   "error_text": "合成错误",
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": true,
+   "sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "开启 TFTP 节点失败：合成错误"
+   }
+  }
+ },
+ {
+  "name": "tftp_start_route-74",
+  "op": "tftp_start_route",
+  "input": {
+   "node_ip": "192.0.2.10",
+   "source": "0.0.0.0/0",
+   "kind": "all",
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10"
+   },
+   "error_stage": null,
+   "error_text": null,
+   "username": "admin",
+   "expires_iso": "2026-12-25T18:30:00",
+   "ufw": false,
+   "sl_id": null,
+   "shared_warning": null,
+   "body": {
+    "minutes": 30,
+    "preview": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "node_ip": "192.0.2.10",
+     "allowed_source": "0.0.0.0/0",
+     "kind": "all",
+     "auto_off_minutes": 30,
+     "expires_at": "2026-12-25T18:30:00",
+     "stop_after": null,
+     "firewall_actions": [
+      "面板安全组未配置：确认后会直接报错，不会放行",
+      "本机 UFW 未启用：只走 OCI 安全列表"
+     ],
+     "shared_warning": null,
+     "wide_open_warning": "⚠️ 来源为全部（0.0.0.0/0）：UDP 69 将对全网放行，任何人都能拉取救砖启动文件，请确认这是你想要的；建议改选“面板本机出口 IP”或“待救实例子网”。"
+    },
+    "shared_warning": null
+   }
+  }
+ },
+ {
+  "name": "tftp_stop_route-75",
+  "op": "tftp_stop_route",
+  "input": {
+   "body": {
+    "preview": true
+   },
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10",
+    "allowed_source": "198.51.100.0/24",
+    "target_sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+    "ufw_active": true
+   },
+   "stopped": null,
+   "error_text": null,
+   "username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "enabled": true,
+     "node_ip": "192.0.2.10",
+     "allowed_source": "198.51.100.0/24",
+     "actions": [
+      "停止本地 TFTP 服务（UDP 69）",
+      "收回面板安全组（…bbbbbbbb）上的 UDP 69 规则（来源 198.51.100.0/24）",
+      "本机 UFW：ufw delete allow 69/udp",
+      "清除环境变量 MBOT_TFTP_NODE"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "tftp_stop_route-76",
+  "op": "tftp_stop_route",
+  "input": {
+   "body": {
+    "preview": true
+   },
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10",
+    "allowed_source": "198.51.100.0/24",
+    "target_sl_id": null,
+    "ufw_active": true
+   },
+   "stopped": null,
+   "error_text": null,
+   "username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "enabled": true,
+     "node_ip": "192.0.2.10",
+     "allowed_source": "198.51.100.0/24",
+     "actions": [
+      "停止本地 TFTP 服务（UDP 69）",
+      "本机 UFW：ufw delete allow 69/udp",
+      "清除环境变量 MBOT_TFTP_NODE"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "tftp_stop_route-77",
+  "op": "tftp_stop_route",
+  "input": {
+   "body": {
+    "preview": true
+   },
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10",
+    "allowed_source": "198.51.100.0/24",
+    "target_sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+    "ufw_active": false
+   },
+   "stopped": null,
+   "error_text": null,
+   "username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "enabled": true,
+     "node_ip": "192.0.2.10",
+     "allowed_source": "198.51.100.0/24",
+     "actions": [
+      "停止本地 TFTP 服务（UDP 69）",
+      "收回面板安全组（…bbbbbbbb）上的 UDP 69 规则（来源 198.51.100.0/24）",
+      "清除环境变量 MBOT_TFTP_NODE"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "tftp_stop_route-78",
+  "op": "tftp_stop_route",
+  "input": {
+   "body": {
+    "preview": true
+   },
+   "status": {
+    "enabled": false,
+    "node_ip": null,
+    "allowed_source": null
+   },
+   "stopped": null,
+   "error_text": null,
+   "username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "enabled": false,
+     "node_ip": null,
+     "allowed_source": null,
+     "actions": [
+      "TFTP 节点当前已关闭，无需任何操作"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "tftp_stop_route-79",
+  "op": "tftp_stop_route",
+  "input": {
+   "body": {
+    "confirm": true
+   },
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10",
+    "allowed_source": "198.51.100.0/24",
+    "target_sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+    "ufw_active": true
+   },
+   "stopped": {
+    "enabled": false
+   },
+   "error_text": null,
+   "username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": false
+   },
+   "log": {
+    "action": "tftp_stop",
+    "username": "admin"
+   }
+  }
+ },
+ {
+  "name": "tftp_stop_route-80",
+  "op": "tftp_stop_route",
+  "input": {
+   "body": {
+    "confirm": true
+   },
+   "status": {
+    "enabled": false
+   },
+   "stopped": null,
+   "error_text": null,
+   "username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "enabled": false,
+    "ok": true,
+    "already_off": true
+   }
+  }
+ },
+ {
+  "name": "tftp_stop_route-81",
+  "op": "tftp_stop_route",
+  "input": {
+   "body": {
+    "confirm": true
+   },
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10",
+    "allowed_source": "198.51.100.0/24",
+    "target_sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+    "ufw_active": true
+   },
+   "stopped": null,
+   "error_text": "合成错误",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "关闭 TFTP 节点失败：合成错误"
+   }
+  }
+ },
+ {
+  "name": "tftp_stop_route-82",
+  "op": "tftp_stop_route",
+  "input": {
+   "body": {
+    "preview": true,
+    "confirm": true
+   },
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10",
+    "allowed_source": "198.51.100.0/24",
+    "target_sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+    "ufw_active": true
+   },
+   "stopped": {
+    "enabled": false
+   },
+   "error_text": null,
+   "username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": false
+   },
+   "log": {
+    "action": "tftp_stop",
+    "username": "admin"
+   }
+  }
+ },
+ {
+  "name": "tftp_stop_route-83",
+  "op": "tftp_stop_route",
+  "input": {
+   "body": {},
+   "status": {
+    "enabled": true,
+    "node_ip": "192.0.2.10",
+    "allowed_source": "198.51.100.0/24",
+    "target_sl_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaabbbbbbbb",
+    "ufw_active": true
+   },
+   "stopped": null,
+   "error_text": null,
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "关闭 TFTP 节点需要确认：请先带 preview=true 看预览，再带 confirm=true 确认执行"
+   }
+  }
+ },
+ {
+  "name": "tftp_stop_route-84",
+  "op": "tftp_stop_route",
+  "input": {
+   "body": {
+    "preview": false,
+    "confirm": false
+   },
+   "status": {
+    "enabled": false
+   },
+   "stopped": null,
+   "error_text": null,
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "关闭 TFTP 节点需要确认：请先带 preview=true 看预览，再带 confirm=true 确认执行"
+   }
+  }
+ },
+ {
+  "name": "tftp_body_defaults-85",
+  "op": "tftp_body_defaults",
+  "input": {},
+  "expected": {
+   "start": {
+    "minutes": 30,
+    "kind": "",
+    "source": "",
+    "instance": "",
+    "stop_after": "",
+    "profile": "",
+    "region": null,
+    "preview": false,
+    "confirm": false
+   },
+   "stop": {
+    "preview": false,
+    "confirm": false
+   }
+  }
+ },
+ {
+  "name": "tftp_constants-86",
+  "op": "tftp_constants",
+  "input": {},
+  "expected": {
+   "port": 69,
+   "default_minutes": 30,
+   "min_minutes": 5,
+   "max_minutes": 480,
+   "kinds": [
+    "browser",
+    "all",
+    "server",
+    "custom",
+    "instance"
+   ],
+   "all_source": "0.0.0.0/0",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/tftp/status"
+    },
+    {
+     "method": "POST",
+     "path": "/api/tftp/start"
+    },
+    {
+     "method": "POST",
+     "path": "/api/tftp/stop"
+    }
+   ]
+  }
+ }
+]

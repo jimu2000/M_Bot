@@ -1,0 +1,1557 @@
+[
+ {
+  "op": "install_error",
+  "name": "plain",
+  "input": {
+   "message": "boom",
+   "log_tail": null,
+   "checks": null
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "boom"
+   }
+  }
+ },
+ {
+  "op": "install_error",
+  "name": "log",
+  "input": {
+   "message": "boom",
+   "log_tail": "tail",
+   "checks": null
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "boom",
+    "log_tail": "tail"
+   }
+  }
+ },
+ {
+  "op": "install_error",
+  "name": "checks",
+  "input": {
+   "message": "boom",
+   "log_tail": null,
+   "checks": [
+    {
+     "name": "ssh",
+     "ok": false
+    }
+   ]
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "boom",
+    "checks": [
+     {
+      "name": "ssh",
+      "ok": false
+     }
+    ]
+   }
+  }
+ },
+ {
+  "op": "install_error",
+  "name": "both",
+  "input": {
+   "message": "boom",
+   "log_tail": "tail",
+   "checks": [
+    "x"
+   ]
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "boom",
+    "log_tail": "tail",
+    "checks": [
+     "x"
+    ]
+   }
+  }
+ },
+ {
+  "op": "install_error",
+  "name": "empty-extra",
+  "input": {
+   "message": "boom",
+   "log_tail": "",
+   "checks": []
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "boom"
+   }
+  }
+ },
+ {
+  "op": "guard_status",
+  "name": "ok",
+  "input": {
+   "instance_id": "inst-example-1",
+   "profile": "DEFAULT",
+   "region": "ap-example-1",
+   "result": {
+    "installed": true,
+    "version": "1"
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "installed": true,
+    "version": "1",
+    "ok": true
+   },
+   "call": {
+    "instance_id": "inst-example-1",
+    "profile": "DEFAULT",
+    "region": "ap-example-1"
+   }
+  }
+ },
+ {
+  "op": "guard_status",
+  "name": "no-profile",
+  "input": {
+   "instance_id": "inst-example-1",
+   "profile": "",
+   "region": "ap-example-1",
+   "result": {
+    "installed": true,
+    "version": "1"
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "installed": true,
+    "version": "1",
+    "ok": true
+   },
+   "call": {
+    "instance_id": "inst-example-1",
+    "profile": null,
+    "region": "ap-example-1"
+   }
+  }
+ },
+ {
+  "op": "guard_status",
+  "name": "none-profile-region",
+  "input": {
+   "instance_id": "inst-example-1",
+   "profile": null,
+   "region": null,
+   "result": {
+    "installed": true,
+    "version": "1"
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "installed": true,
+    "version": "1",
+    "ok": true
+   },
+   "call": {
+    "instance_id": "inst-example-1",
+    "profile": null,
+    "region": null
+   }
+  }
+ },
+ {
+  "op": "guard_status",
+  "name": "spaced-id-kept",
+  "input": {
+   "instance_id": " inst-example-1 ",
+   "profile": "DEFAULT",
+   "region": "ap-example-1",
+   "result": {
+    "installed": true,
+    "version": "1"
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "installed": true,
+    "version": "1",
+    "ok": true
+   },
+   "call": {
+    "instance_id": " inst-example-1 ",
+    "profile": "DEFAULT",
+    "region": "ap-example-1"
+   }
+  }
+ },
+ {
+  "op": "guard_status",
+  "name": "missing",
+  "input": {
+   "instance_id": "",
+   "profile": "DEFAULT",
+   "region": "ap-example-1",
+   "result": {
+    "installed": true,
+    "version": "1"
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "缺少 instance_id（要探测的实例）。"
+   },
+   "call": null
+  }
+ },
+ {
+  "op": "guard_status",
+  "name": "blank",
+  "input": {
+   "instance_id": "   ",
+   "profile": "DEFAULT",
+   "region": "ap-example-1",
+   "result": {
+    "installed": true,
+    "version": "1"
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "缺少 instance_id（要探测的实例）。"
+   },
+   "call": null
+  }
+ },
+ {
+  "op": "guard_status",
+  "name": "none-id",
+  "input": {
+   "instance_id": null,
+   "profile": "DEFAULT",
+   "region": "ap-example-1",
+   "result": {
+    "installed": true,
+    "version": "1"
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "缺少 instance_id（要探测的实例）。"
+   },
+   "call": null
+  }
+ },
+ {
+  "op": "guard_status",
+  "name": "error",
+  "input": {
+   "instance_id": "inst-example-1",
+   "profile": "DEFAULT",
+   "region": "ap-example-1",
+   "result": {
+    "installed": true,
+    "version": "1"
+   },
+   "error": {
+    "message": "ssh fail",
+    "log_tail": "tail",
+    "checks": [
+     "a"
+    ]
+   }
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "ssh fail",
+    "log_tail": "tail",
+    "checks": [
+     "a"
+    ]
+   },
+   "call": {
+    "instance_id": "inst-example-1",
+    "profile": "DEFAULT",
+    "region": "ap-example-1"
+   }
+  }
+ },
+ {
+  "op": "guard_status",
+  "name": "error-str",
+  "input": {
+   "instance_id": "inst-example-1",
+   "profile": "DEFAULT",
+   "region": "ap-example-1",
+   "result": {
+    "installed": true,
+    "version": "1"
+   },
+   "error": "ssh fail"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "ssh fail"
+   },
+   "call": {
+    "instance_id": "inst-example-1",
+    "profile": "DEFAULT",
+    "region": "ap-example-1"
+   }
+  }
+ },
+ {
+  "op": "guard_status",
+  "name": "result-ok-override",
+  "input": {
+   "instance_id": "inst-example-1",
+   "profile": "DEFAULT",
+   "region": "ap-example-1",
+   "result": {
+    "ok": false,
+    "installed": false
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "installed": false
+   },
+   "call": {
+    "instance_id": "inst-example-1",
+    "profile": "DEFAULT",
+    "region": "ap-example-1"
+   }
+  }
+ },
+ {
+  "op": "guard_install",
+  "name": "preview",
+  "input": {
+   "instance_id": "inst-example-1",
+   "profile": "DEFAULT",
+   "region": null,
+   "confirmed": false,
+   "preview": {
+    "steps": [
+     "a",
+     "b"
+    ]
+   },
+   "result": {
+    "installed": true
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "steps": [
+      "a",
+      "b"
+     ]
+    }
+   },
+   "call": {
+    "instance_id": "inst-example-1",
+    "profile": "DEFAULT",
+    "region": null,
+    "mode": "preview"
+   }
+  }
+ },
+ {
+  "op": "guard_install",
+  "name": "confirmed",
+  "input": {
+   "instance_id": "inst-example-1",
+   "profile": "DEFAULT",
+   "region": null,
+   "confirmed": true,
+   "preview": {
+    "steps": [
+     "a",
+     "b"
+    ]
+   },
+   "result": {
+    "installed": true
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "installed": true,
+    "ok": true
+   },
+   "call": {
+    "instance_id": "inst-example-1",
+    "profile": "DEFAULT",
+    "region": null,
+    "mode": "install"
+   }
+  }
+ },
+ {
+  "op": "guard_install",
+  "name": "preview-error",
+  "input": {
+   "instance_id": "inst-example-1",
+   "profile": "DEFAULT",
+   "region": null,
+   "confirmed": false,
+   "preview": {
+    "steps": [
+     "a",
+     "b"
+    ]
+   },
+   "result": {
+    "installed": true
+   },
+   "error": {
+    "message": "no"
+   }
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "no"
+   },
+   "call": {
+    "instance_id": "inst-example-1",
+    "profile": "DEFAULT",
+    "region": null,
+    "mode": "preview"
+   }
+  }
+ },
+ {
+  "op": "guard_install",
+  "name": "install-error",
+  "input": {
+   "instance_id": "inst-example-1",
+   "profile": "DEFAULT",
+   "region": null,
+   "confirmed": true,
+   "preview": {
+    "steps": [
+     "a",
+     "b"
+    ]
+   },
+   "result": {
+    "installed": true
+   },
+   "error": {
+    "message": "no",
+    "log_tail": "t"
+   }
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "no",
+    "log_tail": "t"
+   },
+   "call": {
+    "instance_id": "inst-example-1",
+    "profile": "DEFAULT",
+    "region": null,
+    "mode": "install"
+   }
+  }
+ },
+ {
+  "op": "guard_install",
+  "name": "missing",
+  "input": {
+   "instance_id": "",
+   "profile": "DEFAULT",
+   "region": null,
+   "confirmed": false,
+   "preview": {
+    "steps": [
+     "a",
+     "b"
+    ]
+   },
+   "result": {
+    "installed": true
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "缺少 instance_id（要装防护的实例）。"
+   },
+   "call": null
+  }
+ },
+ {
+  "op": "guard_install",
+  "name": "blank",
+  "input": {
+   "instance_id": " ",
+   "profile": "DEFAULT",
+   "region": null,
+   "confirmed": false,
+   "preview": {
+    "steps": [
+     "a",
+     "b"
+    ]
+   },
+   "result": {
+    "installed": true
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "缺少 instance_id（要装防护的实例）。"
+   },
+   "call": null
+  }
+ },
+ {
+  "op": "guard_install",
+  "name": "no-profile",
+  "input": {
+   "instance_id": "inst-example-1",
+   "profile": "",
+   "region": null,
+   "confirmed": false,
+   "preview": {
+    "steps": [
+     "a",
+     "b"
+    ]
+   },
+   "result": {
+    "installed": true
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "steps": [
+      "a",
+      "b"
+     ]
+    }
+   },
+   "call": {
+    "instance_id": "inst-example-1",
+    "profile": null,
+    "region": null,
+    "mode": "preview"
+   }
+  }
+ },
+ {
+  "op": "plans_list",
+  "name": "empty",
+  "input": {
+   "plans": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "plans": []
+   }
+  }
+ },
+ {
+  "op": "plans_list",
+  "name": "some",
+  "input": {
+   "plans": [
+    {
+     "id": "p1"
+    },
+    {
+     "id": "p2"
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "plans": [
+     {
+      "id": "p1"
+     },
+     {
+      "id": "p2"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "op": "plans_list",
+  "name": "none",
+  "input": {
+   "plans": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "plans": null
+   }
+  }
+ },
+ {
+  "op": "plan_create",
+  "name": "ok",
+  "input": {
+   "body": {
+    "cron": "*/5 * * * *",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "enabled": true,
+    "profile": "DEFAULT",
+    "availability_domain": "AD-1",
+    "image_id": "img-example",
+    "subnet_id": "subnet-example",
+    "display_name": "ARM_example",
+    "ssh_keys_file": "/srv/keys.pub",
+    "target_cpu": null
+   },
+   "plan": {
+    "id": "p1",
+    "cron": "*/5 * * * *",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "enabled": true,
+    "profile": "DEFAULT",
+    "availability_domain": "AD-1",
+    "image_id": "img-example",
+    "subnet_id": "subnet-example",
+    "display_name": "ARM_example",
+    "ssh_keys_file": "/srv/keys.pub",
+    "target_cpu": null
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 201,
+   "refresh": true,
+   "body": {
+    "ok": true,
+    "plan": {
+     "id": "p1",
+     "cron": "*/5 * * * *",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "enabled": true,
+     "profile": "DEFAULT",
+     "availability_domain": "AD-1",
+     "image_id": "img-example",
+     "subnet_id": "subnet-example",
+     "display_name": "ARM_example",
+     "ssh_keys_file": "/srv/keys.pub",
+     "target_cpu": null
+    }
+   },
+   "call": {
+    "cron": "*/5 * * * *",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "enabled": true,
+    "profile": "DEFAULT",
+    "availability_domain": "AD-1",
+    "image_id": "img-example",
+    "subnet_id": "subnet-example",
+    "display_name": "ARM_example",
+    "ssh_keys_file": "/srv/keys.pub",
+    "target_cpu": null
+   }
+  }
+ },
+ {
+  "op": "plan_create",
+  "name": "defaults",
+  "input": {
+   "body": {
+    "cron": "0 * * * *",
+    "shape": "S",
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "plan": {
+    "id": "p2"
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 201,
+   "refresh": true,
+   "body": {
+    "ok": true,
+    "plan": {
+     "id": "p2"
+    }
+   },
+   "call": {
+    "cron": "0 * * * *",
+    "shape": "S",
+    "ocpus": 2,
+    "memory_gb": 12,
+    "enabled": true,
+    "profile": null,
+    "availability_domain": null,
+    "image_id": null,
+    "subnet_id": null,
+    "display_name": null,
+    "ssh_keys_file": null,
+    "target_cpu": null
+   }
+  }
+ },
+ {
+  "op": "plan_create",
+  "name": "disabled",
+  "input": {
+   "body": {
+    "cron": "*/5 * * * *",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "enabled": false,
+    "profile": "DEFAULT",
+    "availability_domain": "AD-1",
+    "image_id": "img-example",
+    "subnet_id": "subnet-example",
+    "display_name": "ARM_example",
+    "ssh_keys_file": "/srv/keys.pub",
+    "target_cpu": null
+   },
+   "plan": {
+    "id": "p3"
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 201,
+   "refresh": true,
+   "body": {
+    "ok": true,
+    "plan": {
+     "id": "p3"
+    }
+   },
+   "call": {
+    "cron": "*/5 * * * *",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "enabled": false,
+    "profile": "DEFAULT",
+    "availability_domain": "AD-1",
+    "image_id": "img-example",
+    "subnet_id": "subnet-example",
+    "display_name": "ARM_example",
+    "ssh_keys_file": "/srv/keys.pub",
+    "target_cpu": null
+   }
+  }
+ },
+ {
+  "op": "plan_create",
+  "name": "error",
+  "input": {
+   "body": {
+    "cron": "*/5 * * * *",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "enabled": true,
+    "profile": "DEFAULT",
+    "availability_domain": "AD-1",
+    "image_id": "img-example",
+    "subnet_id": "subnet-example",
+    "display_name": "ARM_example",
+    "ssh_keys_file": "/srv/keys.pub",
+    "target_cpu": null
+   },
+   "plan": null,
+   "error": "cron 非法"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "cron 非法"
+   },
+   "refresh": false,
+   "call": {
+    "cron": "*/5 * * * *",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "enabled": true,
+    "profile": "DEFAULT",
+    "availability_domain": "AD-1",
+    "image_id": "img-example",
+    "subnet_id": "subnet-example",
+    "display_name": "ARM_example",
+    "ssh_keys_file": "/srv/keys.pub",
+    "target_cpu": null
+   }
+  }
+ },
+ {
+  "op": "plan_create",
+  "name": "empty-body",
+  "input": {
+   "body": {},
+   "plan": {
+    "id": "p4"
+   },
+   "error": null
+  },
+  "expected": {
+   "status": 201,
+   "refresh": true,
+   "body": {
+    "ok": true,
+    "plan": {
+     "id": "p4"
+    }
+   },
+   "call": {
+    "cron": null,
+    "shape": null,
+    "ocpus": null,
+    "memory_gb": null,
+    "enabled": true,
+    "profile": null,
+    "availability_domain": null,
+    "image_id": null,
+    "subnet_id": null,
+    "display_name": null,
+    "ssh_keys_file": null,
+    "target_cpu": null
+   }
+  }
+ },
+ {
+  "op": "plan_create",
+  "name": "none-body",
+  "input": {
+   "body": null,
+   "plan": null,
+   "error": "shape 必填"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "shape 必填"
+   },
+   "refresh": false,
+   "call": {
+    "cron": null,
+    "shape": null,
+    "ocpus": null,
+    "memory_gb": null,
+    "enabled": true,
+    "profile": null,
+    "availability_domain": null,
+    "image_id": null,
+    "subnet_id": null,
+    "display_name": null,
+    "ssh_keys_file": null,
+    "target_cpu": null
+   }
+  }
+ },
+ {
+  "op": "plan_delete",
+  "name": "ok",
+  "input": {
+   "plan_id": "p1",
+   "deleted": true
+  },
+  "expected": {
+   "status": 200,
+   "refresh": true,
+   "body": {
+    "ok": true,
+    "plan_id": "p1"
+   }
+  }
+ },
+ {
+  "op": "plan_delete",
+  "name": "missing",
+  "input": {
+   "plan_id": "p9",
+   "deleted": false
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "抢机计划不存在：p9"
+   },
+   "refresh": false
+  }
+ },
+ {
+  "op": "plan_delete",
+  "name": "none-id",
+  "input": {
+   "plan_id": null,
+   "deleted": false
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "抢机计划不存在：None"
+   },
+   "refresh": false
+  }
+ },
+ {
+  "op": "plan_toggle",
+  "name": "on",
+  "input": {
+   "plan_id": "p1",
+   "enabled": true,
+   "plan": {
+    "id": "p1",
+    "enabled": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "refresh": true,
+   "body": {
+    "ok": true,
+    "plan": {
+     "id": "p1",
+     "enabled": true
+    }
+   },
+   "call": {
+    "plan_id": "p1",
+    "enabled": true
+   }
+  }
+ },
+ {
+  "op": "plan_toggle",
+  "name": "off",
+  "input": {
+   "plan_id": "p1",
+   "enabled": false,
+   "plan": {
+    "id": "p1",
+    "enabled": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "refresh": true,
+   "body": {
+    "ok": true,
+    "plan": {
+     "id": "p1",
+     "enabled": false
+    }
+   },
+   "call": {
+    "plan_id": "p1",
+    "enabled": false
+   }
+  }
+ },
+ {
+  "op": "plan_toggle",
+  "name": "missing",
+  "input": {
+   "plan_id": "p9",
+   "enabled": true,
+   "plan": null
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "抢机计划不存在：p9"
+   },
+   "refresh": false,
+   "call": {
+    "plan_id": "p9",
+    "enabled": true
+   }
+  }
+ },
+ {
+  "op": "proxy_file",
+  "name": "basic",
+  "input": {
+   "data_dir": "/srv/data"
+  },
+  "expected": "/srv/data/oci_proxy.json"
+ },
+ {
+  "op": "proxy_file",
+  "name": "trailing",
+  "input": {
+   "data_dir": "/srv/data///"
+  },
+  "expected": "/srv/data/oci_proxy.json"
+ },
+ {
+  "op": "proxy_file",
+  "name": "root",
+  "input": {
+   "data_dir": "/"
+  },
+  "expected": "oci_proxy.json"
+ },
+ {
+  "op": "proxy_file",
+  "name": "empty",
+  "input": {
+   "data_dir": ""
+  },
+  "expected": "oci_proxy.json"
+ },
+ {
+  "op": "proxy_file",
+  "name": "none",
+  "input": {
+   "data_dir": null
+  },
+  "expected": "oci_proxy.json"
+ },
+ {
+  "op": "proxy_status",
+  "name": "env",
+  "input": {
+   "env_proxy": "http://127.0.0.1:8080",
+   "file_proxy": "socks5://127.0.0.1:1080"
+  },
+  "expected": {
+   "proxy": "http://127.0.0.1:8080",
+   "source": "env"
+  }
+ },
+ {
+  "op": "proxy_status",
+  "name": "env-spaces",
+  "input": {
+   "env_proxy": " http://127.0.0.1:8080 ",
+   "file_proxy": null
+  },
+  "expected": {
+   "proxy": "http://127.0.0.1:8080",
+   "source": "env"
+  }
+ },
+ {
+  "op": "proxy_status",
+  "name": "env-socks",
+  "input": {
+   "env_proxy": "socks5://127.0.0.1:1080",
+   "file_proxy": null
+  },
+  "expected": {
+   "proxy": "socks5://127.0.0.1:1080",
+   "source": "env"
+  }
+ },
+ {
+  "op": "proxy_status",
+  "name": "env-bad-scheme",
+  "input": {
+   "env_proxy": "ftp://127.0.0.1",
+   "file_proxy": "socks5://127.0.0.1:1080"
+  },
+  "expected": {
+   "proxy": "socks5://127.0.0.1:1080",
+   "source": "file"
+  }
+ },
+ {
+  "op": "proxy_status",
+  "name": "file",
+  "input": {
+   "env_proxy": "",
+   "file_proxy": "socks5://127.0.0.1:1080"
+  },
+  "expected": {
+   "proxy": "socks5://127.0.0.1:1080",
+   "source": "file"
+  }
+ },
+ {
+  "op": "proxy_status",
+  "name": "none",
+  "input": {
+   "env_proxy": null,
+   "file_proxy": null
+  },
+  "expected": {
+   "proxy": null,
+   "source": "none"
+  }
+ },
+ {
+  "op": "proxy_status",
+  "name": "env-blank",
+  "input": {
+   "env_proxy": "  ",
+   "file_proxy": ""
+  },
+  "expected": {
+   "proxy": null,
+   "source": "none"
+  }
+ },
+ {
+  "op": "proxy_set",
+  "name": "http",
+  "input": {
+   "proxy": "http://127.0.0.1:8080",
+   "blocked": false,
+   "reason": null,
+   "data_dir": "/srv/data"
+  },
+  "expected": {
+   "ok": true,
+   "proxy": "http://127.0.0.1:8080",
+   "file": "/srv/data/oci_proxy.json",
+   "content": {
+    "proxy": "http://127.0.0.1:8080"
+   },
+   "atomic": true,
+   "chmod": 384,
+   "clear": false,
+   "check": {
+    "allow_loopback": true,
+    "fail_closed": true
+   }
+  }
+ },
+ {
+  "op": "proxy_set",
+  "name": "socks-spaces",
+  "input": {
+   "proxy": " socks5://127.0.0.1:1080 ",
+   "blocked": false,
+   "reason": null,
+   "data_dir": "/srv/data"
+  },
+  "expected": {
+   "ok": true,
+   "proxy": "socks5://127.0.0.1:1080",
+   "file": "/srv/data/oci_proxy.json",
+   "content": {
+    "proxy": "socks5://127.0.0.1:1080"
+   },
+   "atomic": true,
+   "chmod": 384,
+   "clear": false,
+   "check": {
+    "allow_loopback": true,
+    "fail_closed": true
+   }
+  }
+ },
+ {
+  "op": "proxy_set",
+  "name": "clear",
+  "input": {
+   "proxy": "",
+   "blocked": false,
+   "reason": null,
+   "data_dir": "/srv/data"
+  },
+  "expected": {
+   "ok": true,
+   "proxy": "",
+   "file": "/srv/data/oci_proxy.json",
+   "content": {
+    "proxy": ""
+   },
+   "atomic": true,
+   "chmod": 384,
+   "clear": true,
+   "check": null
+  }
+ },
+ {
+  "op": "proxy_set",
+  "name": "clear-spaces",
+  "input": {
+   "proxy": "  ",
+   "blocked": true,
+   "reason": "x",
+   "data_dir": "/srv/data"
+  },
+  "expected": {
+   "ok": true,
+   "proxy": "",
+   "file": "/srv/data/oci_proxy.json",
+   "content": {
+    "proxy": ""
+   },
+   "atomic": true,
+   "chmod": 384,
+   "clear": true,
+   "check": null
+  }
+ },
+ {
+  "op": "proxy_set",
+  "name": "bad-scheme",
+  "input": {
+   "proxy": "ftp://127.0.0.1",
+   "blocked": false,
+   "reason": null,
+   "data_dir": "/srv/data"
+  },
+  "expected": [
+   false,
+   "代理地址必须以 http://、https:// 或 socks5:// 开头"
+  ]
+ },
+ {
+  "op": "proxy_set",
+  "name": "upper-scheme",
+  "input": {
+   "proxy": "HTTP://127.0.0.1:8080",
+   "blocked": false,
+   "reason": null,
+   "data_dir": "/srv/data"
+  },
+  "expected": [
+   false,
+   "代理地址必须以 http://、https:// 或 socks5:// 开头"
+  ]
+ },
+ {
+  "op": "proxy_set",
+  "name": "blocked",
+  "input": {
+   "proxy": "http://169.254.169.254",
+   "blocked": true,
+   "reason": "metadata 地址",
+   "data_dir": "/srv/data"
+  },
+  "expected": [
+   false,
+   "代理地址被拒绝：metadata 地址"
+  ]
+ },
+ {
+  "op": "proxy_set",
+  "name": "none",
+  "input": {
+   "proxy": null,
+   "blocked": false,
+   "reason": null,
+   "data_dir": null
+  },
+  "expected": {
+   "ok": true,
+   "proxy": "",
+   "file": "oci_proxy.json",
+   "content": {
+    "proxy": ""
+   },
+   "atomic": true,
+   "chmod": 384,
+   "clear": true,
+   "check": null
+  }
+ },
+ {
+  "op": "proxy_get_route",
+  "name": "env",
+  "input": {
+   "status": {
+    "proxy": "http://127.0.0.1:8080",
+    "source": "env"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "proxy": "http://127.0.0.1:8080",
+    "source": "env",
+    "ok": true
+   }
+  }
+ },
+ {
+  "op": "proxy_get_route",
+  "name": "none",
+  "input": {
+   "status": {
+    "proxy": null,
+    "source": "none"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "proxy": null,
+    "source": "none",
+    "ok": true
+   }
+  }
+ },
+ {
+  "op": "proxy_get_route",
+  "name": "empty-status",
+  "input": {
+   "status": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   }
+  }
+ },
+ {
+  "op": "proxy_set_route",
+  "name": "file",
+  "input": {
+   "proxy": "http://127.0.0.1:8080",
+   "set_error": null,
+   "status": {
+    "proxy": "http://127.0.0.1:8080",
+    "source": "file"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "proxy": "http://127.0.0.1:8080",
+    "source": "file",
+    "effectiveProxy": "http://127.0.0.1:8080",
+    "message": "代理已更新，立即生效"
+   }
+  }
+ },
+ {
+  "op": "proxy_set_route",
+  "name": "env-warn",
+  "input": {
+   "proxy": "http://127.0.0.1:8080",
+   "set_error": null,
+   "status": {
+    "proxy": "socks5://127.0.0.1:1080",
+    "source": "env"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "proxy": "http://127.0.0.1:8080",
+    "source": "env",
+    "effectiveProxy": "socks5://127.0.0.1:1080",
+    "message": "代理已更新，立即生效（注意：环境变量 MBOT_OCI_PROXY 已设置且优先级更高，当前实际生效的仍是环境变量里的代理）"
+   }
+  }
+ },
+ {
+  "op": "proxy_set_route",
+  "name": "clear",
+  "input": {
+   "proxy": "",
+   "set_error": null,
+   "status": {
+    "proxy": null,
+    "source": "none"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "proxy": null,
+    "source": "none",
+    "effectiveProxy": null,
+    "message": "代理已更新，立即生效"
+   }
+  }
+ },
+ {
+  "op": "proxy_set_route",
+  "name": "error",
+  "input": {
+   "proxy": "ftp://x",
+   "set_error": "代理地址必须以 http://、https:// 或 socks5:// 开头",
+   "status": {
+    "proxy": null,
+    "source": "none"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "代理地址必须以 http://、https:// 或 socks5:// 开头"
+   }
+  }
+ },
+ {
+  "op": "route_body_defaults",
+  "name": "defaults",
+  "input": {},
+  "expected": {
+   "install": {
+    "instance_id": "",
+    "profile": "",
+    "region": null,
+    "confirmed": false
+   },
+   "plan": {
+    "cron": null,
+    "shape": null,
+    "ocpus": null,
+    "memory_gb": null,
+    "enabled": true,
+    "profile": null,
+    "availability_domain": null,
+    "image_id": null,
+    "subnet_id": null,
+    "display_name": null,
+    "ssh_keys_file": null,
+    "target_cpu": null
+   },
+   "plan_required": [
+    "cron",
+    "shape",
+    "ocpus",
+    "memory_gb"
+   ],
+   "toggle": {
+    "enabled": null
+   },
+   "toggle_required": [
+    "enabled"
+   ],
+   "oci_proxy": {
+    "proxy": ""
+   }
+  }
+ },
+ {
+  "op": "route_constants",
+  "name": "constants",
+  "input": {},
+  "expected": {
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/security-guard/status"
+    },
+    {
+     "method": "POST",
+     "path": "/api/security-guard/install"
+    },
+    {
+     "method": "GET",
+     "path": "/api/plans"
+    },
+    {
+     "method": "POST",
+     "path": "/api/plans"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/plans/{plan_id}"
+    },
+    {
+     "method": "POST",
+     "path": "/api/plans/{plan_id}/toggle"
+    },
+    {
+     "method": "GET",
+     "path": "/api/settings/oci-proxy"
+    },
+    {
+     "method": "POST",
+     "path": "/api/settings/oci-proxy"
+    }
+   ],
+   "plan_create_status": 201,
+   "proxy_schemes": [
+    "http://",
+    "https://",
+    "socks5://"
+   ],
+   "proxy_file": "oci_proxy.json",
+   "proxy_chmod": 384
+  }
+ }
+]

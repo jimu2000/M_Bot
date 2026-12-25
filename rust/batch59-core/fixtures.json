@@ -1,0 +1,1938 @@
+[
+ {
+  "name": "templates_dir-0",
+  "op": "templates_dir",
+  "input": {
+   "module_file": "/srv/app/web/routes/pages.py"
+  },
+  "expected": "/srv/app/web/templates"
+ },
+ {
+  "name": "templates_dir-1",
+  "op": "templates_dir",
+  "input": {
+   "module_file": "/a/b/c.py"
+  },
+  "expected": "/a/templates"
+ },
+ {
+  "name": "templates_dir-2",
+  "op": "templates_dir",
+  "input": {
+   "module_file": "web/routes/pages.py"
+  },
+  "expected": "/web/templates"
+ },
+ {
+  "name": "templates_dir-3",
+  "op": "templates_dir",
+  "input": {
+   "module_file": "/pages.py"
+  },
+  "expected": "//templates"
+ },
+ {
+  "name": "templates_dir-4",
+  "op": "templates_dir",
+  "input": {
+   "module_file": ""
+  },
+  "expected": "//templates"
+ },
+ {
+  "name": "templates_dir-5",
+  "op": "templates_dir",
+  "input": {
+   "module_file": null
+  },
+  "expected": "//templates"
+ },
+ {
+  "name": "templates_dir-6",
+  "op": "templates_dir",
+  "input": {
+   "module_file": "/srv/app/web/../web/routes/pages.py"
+  },
+  "expected": "/srv/app/web/templates"
+ },
+ {
+  "name": "templates_dir-7",
+  "op": "templates_dir",
+  "input": {
+   "module_file": "/srv//app///web/routes/pages.py"
+  },
+  "expected": "/srv/app/web/templates"
+ },
+ {
+  "name": "read_app_version-8",
+  "op": "read_app_version",
+  "input": {
+   "templates_dir": "/srv/app/web/templates",
+   "text": " 3.42\n",
+   "error": null
+  },
+  "expected": {
+   "path": "/srv/app/VERSION",
+   "version": "3.42"
+  }
+ },
+ {
+  "name": "read_app_version-9",
+  "op": "read_app_version",
+  "input": {
+   "templates_dir": "/srv/app/web/templates",
+   "text": "3.42",
+   "error": "OSError"
+  },
+  "expected": {
+   "path": "/srv/app/VERSION",
+   "version": ""
+  }
+ },
+ {
+  "name": "read_app_version-10",
+  "op": "read_app_version",
+  "input": {
+   "templates_dir": "/templates",
+   "text": "",
+   "error": null
+  },
+  "expected": {
+   "path": "//VERSION",
+   "version": ""
+  }
+ },
+ {
+  "name": "read_app_version-11",
+  "op": "read_app_version",
+  "input": {
+   "templates_dir": null,
+   "text": null,
+   "error": null
+  },
+  "expected": {
+   "path": "/VERSION",
+   "version": ""
+  }
+ },
+ {
+  "name": "read_app_version-12",
+  "op": "read_app_version",
+  "input": {
+   "templates_dir": "web/templates",
+   "text": " v1 ",
+   "error": false
+  },
+  "expected": {
+   "path": "/VERSION",
+   "version": "v1"
+  }
+ },
+ {
+  "name": "asset_version-13",
+  "op": "asset_version",
+  "input": {
+   "walk_entries": []
+  },
+  "expected": "e3b0c44298fc"
+ },
+ {
+  "name": "asset_version-14",
+  "op": "asset_version",
+  "input": {
+   "walk_entries": null
+  },
+  "expected": "e3b0c44298fc"
+ },
+ {
+  "name": "asset_version-15",
+  "op": "asset_version",
+  "input": {
+   "walk_entries": [
+    {
+     "dir": "",
+     "files": [
+      {
+       "name": "a.css",
+       "content": "body{}",
+       "error": null
+      }
+     ]
+    }
+   ]
+  },
+  "expected": "533af13bb492"
+ },
+ {
+  "name": "asset_version-16",
+  "op": "asset_version",
+  "input": {
+   "walk_entries": [
+    {
+     "dir": "css",
+     "files": [
+      {
+       "name": "b.css",
+       "content": "b",
+       "error": null
+      },
+      {
+       "name": "a.css",
+       "content": "a",
+       "error": null
+      }
+     ]
+    }
+   ]
+  },
+  "expected": "d0062a51c59b"
+ },
+ {
+  "name": "asset_version-17",
+  "op": "asset_version",
+  "input": {
+   "walk_entries": [
+    {
+     "dir": "js",
+     "files": [
+      {
+       "name": "app.js",
+       "content": [
+        104,
+        105
+       ],
+       "error": null
+      },
+      {
+       "name": "err.js",
+       "content": "x",
+       "error": "OSError"
+      }
+     ]
+    },
+    {
+     "dir": ".",
+     "files": [
+      {
+       "name": "top.txt",
+       "content": "t",
+       "error": null
+      }
+     ]
+    }
+   ]
+  },
+  "expected": "51d81ae93402"
+ },
+ {
+  "name": "asset_version-18",
+  "op": "asset_version",
+  "input": {
+   "walk_entries": [
+    {
+     "dir": "img/",
+     "files": [
+      {
+       "name": "logo.png",
+       "content": [
+        137,
+        80,
+        78,
+        71
+       ],
+       "error": null
+      }
+     ]
+    }
+   ]
+  },
+  "expected": "5b22ff3f53b7"
+ },
+ {
+  "name": "asset_version-19",
+  "op": "asset_version",
+  "input": {
+   "walk_entries": [
+    {
+     "dir": "x",
+     "files": "nope"
+    },
+    "junk",
+    {
+     "dir": "y",
+     "files": [
+      42
+     ]
+    }
+   ]
+  },
+  "expected": "e3b0c44298fc"
+ },
+ {
+  "name": "placeholder_html-20",
+  "op": "placeholder_html",
+  "input": {
+   "title": "概览",
+   "name": "overview.html"
+  },
+  "expected": "<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head><meta charset=\"utf-8\"><title>概览</title></head>\n<body>\n<h1>概览</h1>\n<p>页面模板 overview.html 尚未就绪（前端开发中），请稍后再来。</p>\n<p><a href=\"/login\">去登录</a> · <a href=\"/overview\">去概览</a></p>\n</body>\n</html>"
+ },
+ {
+  "name": "placeholder_html-21",
+  "op": "placeholder_html",
+  "input": {
+   "title": "<b>x</b>",
+   "name": "a&b.html"
+  },
+  "expected": "<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head><meta charset=\"utf-8\"><title><b>x</b></title></head>\n<body>\n<h1><b>x</b></h1>\n<p>页面模板 a&b.html 尚未就绪（前端开发中），请稍后再来。</p>\n<p><a href=\"/login\">去登录</a> · <a href=\"/overview\">去概览</a></p>\n</body>\n</html>"
+ },
+ {
+  "name": "placeholder_html-22",
+  "op": "placeholder_html",
+  "input": {
+   "title": null,
+   "name": null
+  },
+  "expected": "<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head><meta charset=\"utf-8\"><title></title></head>\n<body>\n<h1></h1>\n<p>页面模板  尚未就绪（前端开发中），请稍后再来。</p>\n<p><a href=\"/login\">去登录</a> · <a href=\"/overview\">去概览</a></p>\n</body>\n</html>"
+ },
+ {
+  "name": "is_logged_in-23",
+  "op": "is_logged_in",
+  "input": {
+   "token": "tok",
+   "username": "admin"
+  },
+  "expected": true
+ },
+ {
+  "name": "current_username-24",
+  "op": "current_username",
+  "input": {
+   "token": "tok",
+   "username": "admin"
+  },
+  "expected": "admin"
+ },
+ {
+  "name": "is_logged_in-25",
+  "op": "is_logged_in",
+  "input": {
+   "token": "tok",
+   "username": null
+  },
+  "expected": false
+ },
+ {
+  "name": "current_username-26",
+  "op": "current_username",
+  "input": {
+   "token": "tok",
+   "username": null
+  },
+  "expected": null
+ },
+ {
+  "name": "is_logged_in-27",
+  "op": "is_logged_in",
+  "input": {
+   "token": null,
+   "username": "admin"
+  },
+  "expected": false
+ },
+ {
+  "name": "current_username-28",
+  "op": "current_username",
+  "input": {
+   "token": null,
+   "username": "admin"
+  },
+  "expected": null
+ },
+ {
+  "name": "is_logged_in-29",
+  "op": "is_logged_in",
+  "input": {
+   "token": "",
+   "username": ""
+  },
+  "expected": false
+ },
+ {
+  "name": "current_username-30",
+  "op": "current_username",
+  "input": {
+   "token": "",
+   "username": ""
+  },
+  "expected": null
+ },
+ {
+  "name": "is_logged_in-31",
+  "op": "is_logged_in",
+  "input": {
+   "token": 0,
+   "username": "admin"
+  },
+  "expected": false
+ },
+ {
+  "name": "current_username-32",
+  "op": "current_username",
+  "input": {
+   "token": 0,
+   "username": "admin"
+  },
+  "expected": null
+ },
+ {
+  "name": "is_logged_in-33",
+  "op": "is_logged_in",
+  "input": {
+   "token": "tok",
+   "username": ""
+  },
+  "expected": false
+ },
+ {
+  "name": "current_username-34",
+  "op": "current_username",
+  "input": {
+   "token": "tok",
+   "username": ""
+  },
+  "expected": ""
+ },
+ {
+  "name": "render_context-35",
+  "op": "render_context",
+  "input": {
+   "name": "overview.html",
+   "title": "概览",
+   "username": "admin",
+   "app_version": "3.42",
+   "asset_version": "abc123abc123",
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   },
+   "context": null
+  },
+  "expected": {
+   "request": "<request>",
+   "title": "概览",
+   "current_page": "overview",
+   "username": "admin",
+   "app_version": "3.42",
+   "asset_version": "abc123abc123",
+   "clarity_id": "fakeclarity",
+   "matomo_url": "https://example.com/m",
+   "matomo_site_id": 7,
+   "minilytics_site_id": "fake9",
+   "textverified_note": "合成备注"
+  }
+ },
+ {
+  "name": "render_context-36",
+  "op": "render_context",
+  "input": {
+   "name": "sub/dir/page.min.html",
+   "title": "T",
+   "username": null,
+   "app_version": "",
+   "asset_version": "",
+   "config": null,
+   "context": {
+    "title": "覆盖",
+    "extra": 1
+   }
+  },
+  "expected": {
+   "request": "<request>",
+   "title": "覆盖",
+   "current_page": "page.min",
+   "username": null,
+   "app_version": "",
+   "asset_version": "",
+   "clarity_id": null,
+   "matomo_url": null,
+   "matomo_site_id": null,
+   "minilytics_site_id": null,
+   "textverified_note": null,
+   "extra": 1
+  }
+ },
+ {
+  "name": "render_context-37",
+  "op": "render_context",
+  "input": {
+   "name": ".hidden",
+   "title": null,
+   "username": "u",
+   "app_version": null,
+   "asset_version": null,
+   "config": {},
+   "context": "junk"
+  },
+  "expected": {
+   "request": "<request>",
+   "title": null,
+   "current_page": ".hidden",
+   "username": "u",
+   "app_version": null,
+   "asset_version": null,
+   "clarity_id": null,
+   "matomo_url": null,
+   "matomo_site_id": null,
+   "minilytics_site_id": null,
+   "textverified_note": null
+  }
+ },
+ {
+  "name": "render_decision-38",
+  "op": "render_decision",
+  "input": {
+   "name": "overview.html",
+   "title": "概览",
+   "context": {
+    "a": 1
+   },
+   "render_error": null
+  },
+  "expected": {
+   "status": 200,
+   "template": "overview.html",
+   "title": "概览",
+   "context": {
+    "a": 1
+   }
+  }
+ },
+ {
+  "name": "render_decision-39",
+  "op": "render_decision",
+  "input": {
+   "name": "overview.html",
+   "title": "概览",
+   "context": {
+    "a": 1
+   },
+   "render_error": "TemplateNotFound"
+  },
+  "expected": {
+   "status": 200,
+   "template": null,
+   "html": "<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head><meta charset=\"utf-8\"><title>概览</title></head>\n<body>\n<h1>概览</h1>\n<p>页面模板 overview.html 尚未就绪（前端开发中），请稍后再来。</p>\n<p><a href=\"/login\">去登录</a> · <a href=\"/overview\">去概览</a></p>\n</body>\n</html>"
+  }
+ },
+ {
+  "name": "render_decision-40",
+  "op": "render_decision",
+  "input": {
+   "name": null,
+   "title": null,
+   "context": null,
+   "render_error": null
+  },
+  "expected": {
+   "status": 200,
+   "template": "",
+   "title": null,
+   "context": {}
+  }
+ },
+ {
+  "name": "require_login-41",
+  "op": "require_login",
+  "input": {
+   "logged_in": true
+  },
+  "expected": null
+ },
+ {
+  "name": "require_login-42",
+  "op": "require_login",
+  "input": {
+   "logged_in": false
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "require_login-43",
+  "op": "require_login",
+  "input": {
+   "logged_in": null
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "require_login-44",
+  "op": "require_login",
+  "input": {
+   "logged_in": 1
+  },
+  "expected": null
+ },
+ {
+  "name": "require_login-45",
+  "op": "require_login",
+  "input": {
+   "logged_in": ""
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-46",
+  "op": "page_route",
+  "input": {
+   "path": "/",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/overview"
+  }
+ },
+ {
+  "name": "page_route-47",
+  "op": "page_route",
+  "input": {
+   "path": "/",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/overview"
+  }
+ },
+ {
+  "name": "page_route-48",
+  "op": "page_route",
+  "input": {
+   "path": "/login",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "login.html",
+   "title": "登录",
+   "context": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9"
+   }
+  }
+ },
+ {
+  "name": "page_route-49",
+  "op": "page_route",
+  "input": {
+   "path": "/login",
+   "logged_in": true,
+   "dd_enabled": false,
+   "config": null
+  },
+  "expected": {
+   "status": 200,
+   "template": "login.html",
+   "title": "登录",
+   "context": {
+    "clarity_id": null,
+    "matomo_url": null,
+    "matomo_site_id": null,
+    "minilytics_site_id": null
+   }
+  }
+ },
+ {
+  "name": "page_route-50",
+  "op": "page_route",
+  "input": {
+   "path": "/overview",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "overview.html",
+   "title": "概览",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-51",
+  "op": "page_route",
+  "input": {
+   "path": "/overview",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-52",
+  "op": "page_route",
+  "input": {
+   "path": "/instances",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "instances.html",
+   "title": "实例管理",
+   "context": {
+    "dd_enabled": true
+   }
+  }
+ },
+ {
+  "name": "page_route-53",
+  "op": "page_route",
+  "input": {
+   "path": "/instances",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-54",
+  "op": "page_route",
+  "input": {
+   "path": "/create",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "create.html",
+   "title": "创建实例",
+   "context": {
+    "dd_enabled": true
+   }
+  }
+ },
+ {
+  "name": "page_route-55",
+  "op": "page_route",
+  "input": {
+   "path": "/create",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-56",
+  "op": "page_route",
+  "input": {
+   "path": "/quota",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "quota.html",
+   "title": "配额",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-57",
+  "op": "page_route",
+  "input": {
+   "path": "/quota",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-58",
+  "op": "page_route",
+  "input": {
+   "path": "/monthly-cost",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "monthly_cost.html",
+   "title": "本月消费",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-59",
+  "op": "page_route",
+  "input": {
+   "path": "/monthly-cost",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-60",
+  "op": "page_route",
+  "input": {
+   "path": "/volumes",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "volumes.html",
+   "title": "启动盘",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-61",
+  "op": "page_route",
+  "input": {
+   "path": "/volumes",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-62",
+  "op": "page_route",
+  "input": {
+   "path": "/gfw",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "gfw.html",
+   "title": "GFW 自动换 IP",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-63",
+  "op": "page_route",
+  "input": {
+   "path": "/gfw",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-64",
+  "op": "page_route",
+  "input": {
+   "path": "/bark",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "bark.html",
+   "title": "Bark 通知设置",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-65",
+  "op": "page_route",
+  "input": {
+   "path": "/bark",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-66",
+  "op": "page_route",
+  "input": {
+   "path": "/tasks",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "tasks.html",
+   "title": "任务管理",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-67",
+  "op": "page_route",
+  "input": {
+   "path": "/tasks",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-68",
+  "op": "page_route",
+  "input": {
+   "path": "/dns",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "dns.html",
+   "title": "DNS 管理",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-69",
+  "op": "page_route",
+  "input": {
+   "path": "/dns",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-70",
+  "op": "page_route",
+  "input": {
+   "path": "/objectstorage",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "objectstorage.html",
+   "title": "对象存储",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-71",
+  "op": "page_route",
+  "input": {
+   "path": "/objectstorage",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-72",
+  "op": "page_route",
+  "input": {
+   "path": "/email",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "email.html",
+   "title": "Email Delivery",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-73",
+  "op": "page_route",
+  "input": {
+   "path": "/email",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-74",
+  "op": "page_route",
+  "input": {
+   "path": "/mailbox",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "mailbox.html",
+   "title": "收信邮箱",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-75",
+  "op": "page_route",
+  "input": {
+   "path": "/mailbox",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-76",
+  "op": "page_route",
+  "input": {
+   "path": "/terminal",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "terminal.html",
+   "title": "SSH 终端",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-77",
+  "op": "page_route",
+  "input": {
+   "path": "/terminal",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-78",
+  "op": "page_route",
+  "input": {
+   "path": "/sftp",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "sftp.html",
+   "title": "文件管理",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-79",
+  "op": "page_route",
+  "input": {
+   "path": "/sftp",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-80",
+  "op": "page_route",
+  "input": {
+   "path": "/cert",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "cert.html",
+   "title": "证书管理",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-81",
+  "op": "page_route",
+  "input": {
+   "path": "/cert",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-82",
+  "op": "page_route",
+  "input": {
+   "path": "/accounts",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "accounts.html",
+   "title": "云账户",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-83",
+  "op": "page_route",
+  "input": {
+   "path": "/accounts",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-84",
+  "op": "page_route",
+  "input": {
+   "path": "/inspect",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "inspect.html",
+   "title": "巡检计划",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-85",
+  "op": "page_route",
+  "input": {
+   "path": "/inspect",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-86",
+  "op": "page_route",
+  "input": {
+   "path": "/rescue",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "rescue.html",
+   "title": "救机",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-87",
+  "op": "page_route",
+  "input": {
+   "path": "/rescue",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-88",
+  "op": "page_route",
+  "input": {
+   "path": "/monitor",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "monitor.html",
+   "title": "流量看门狗",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-89",
+  "op": "page_route",
+  "input": {
+   "path": "/monitor",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-90",
+  "op": "page_route",
+  "input": {
+   "path": "/firewall",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "firewall.html",
+   "title": "防火墙",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-91",
+  "op": "page_route",
+  "input": {
+   "path": "/firewall",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-92",
+  "op": "page_route",
+  "input": {
+   "path": "/security-guard",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "security_guard.html",
+   "title": "安全防护",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-93",
+  "op": "page_route",
+  "input": {
+   "path": "/security-guard",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-94",
+  "op": "page_route",
+  "input": {
+   "path": "/domains",
+   "logged_in": true,
+   "dd_enabled": true,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "template": "domains.html",
+   "title": "域名",
+   "context": {}
+  }
+ },
+ {
+  "name": "page_route-95",
+  "op": "page_route",
+  "input": {
+   "path": "/domains",
+   "logged_in": false,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 302,
+   "redirect": "/login"
+  }
+ },
+ {
+  "name": "page_route-96",
+  "op": "page_route",
+  "input": {
+   "path": "/nope",
+   "logged_in": true,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 404,
+   "template": null,
+   "body": {
+    "ok": false,
+    "error": "not found"
+   }
+  }
+ },
+ {
+  "name": "page_route-97",
+  "op": "page_route",
+  "input": {
+   "path": "",
+   "logged_in": true,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 404,
+   "template": null,
+   "body": {
+    "ok": false,
+    "error": "not found"
+   }
+  }
+ },
+ {
+  "name": "page_route-98",
+  "op": "page_route",
+  "input": {
+   "path": null,
+   "logged_in": true,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 404,
+   "template": null,
+   "body": {
+    "ok": false,
+    "error": "not found"
+   }
+  }
+ },
+ {
+  "name": "page_route-99",
+  "op": "page_route",
+  "input": {
+   "path": "/OVERVIEW",
+   "logged_in": true,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 404,
+   "template": null,
+   "body": {
+    "ok": false,
+    "error": "not found"
+   }
+  }
+ },
+ {
+  "name": "page_route-100",
+  "op": "page_route",
+  "input": {
+   "path": "/overview/",
+   "logged_in": true,
+   "dd_enabled": false,
+   "config": {
+    "clarity_id": "fakeclarity",
+    "matomo_url": "https://example.com/m",
+    "matomo_site_id": 7,
+    "minilytics_site_id": "fake9",
+    "textverified_note": "合成备注"
+   }
+  },
+  "expected": {
+   "status": 404,
+   "template": null,
+   "body": {
+    "ok": false,
+    "error": "not found"
+   }
+  }
+ },
+ {
+  "name": "page_routes_table-101",
+  "op": "page_routes_table",
+  "input": {},
+  "expected": [
+   {
+    "path": "/overview",
+    "template": "overview.html",
+    "title": "概览",
+    "dd_context": false
+   },
+   {
+    "path": "/instances",
+    "template": "instances.html",
+    "title": "实例管理",
+    "dd_context": true
+   },
+   {
+    "path": "/create",
+    "template": "create.html",
+    "title": "创建实例",
+    "dd_context": true
+   },
+   {
+    "path": "/quota",
+    "template": "quota.html",
+    "title": "配额",
+    "dd_context": false
+   },
+   {
+    "path": "/monthly-cost",
+    "template": "monthly_cost.html",
+    "title": "本月消费",
+    "dd_context": false
+   },
+   {
+    "path": "/volumes",
+    "template": "volumes.html",
+    "title": "启动盘",
+    "dd_context": false
+   },
+   {
+    "path": "/gfw",
+    "template": "gfw.html",
+    "title": "GFW 自动换 IP",
+    "dd_context": false
+   },
+   {
+    "path": "/bark",
+    "template": "bark.html",
+    "title": "Bark 通知设置",
+    "dd_context": false
+   },
+   {
+    "path": "/tasks",
+    "template": "tasks.html",
+    "title": "任务管理",
+    "dd_context": false
+   },
+   {
+    "path": "/dns",
+    "template": "dns.html",
+    "title": "DNS 管理",
+    "dd_context": false
+   },
+   {
+    "path": "/objectstorage",
+    "template": "objectstorage.html",
+    "title": "对象存储",
+    "dd_context": false
+   },
+   {
+    "path": "/email",
+    "template": "email.html",
+    "title": "Email Delivery",
+    "dd_context": false
+   },
+   {
+    "path": "/mailbox",
+    "template": "mailbox.html",
+    "title": "收信邮箱",
+    "dd_context": false
+   },
+   {
+    "path": "/terminal",
+    "template": "terminal.html",
+    "title": "SSH 终端",
+    "dd_context": false
+   },
+   {
+    "path": "/sftp",
+    "template": "sftp.html",
+    "title": "文件管理",
+    "dd_context": false
+   },
+   {
+    "path": "/cert",
+    "template": "cert.html",
+    "title": "证书管理",
+    "dd_context": false
+   },
+   {
+    "path": "/accounts",
+    "template": "accounts.html",
+    "title": "云账户",
+    "dd_context": false
+   },
+   {
+    "path": "/inspect",
+    "template": "inspect.html",
+    "title": "巡检计划",
+    "dd_context": false
+   },
+   {
+    "path": "/rescue",
+    "template": "rescue.html",
+    "title": "救机",
+    "dd_context": false
+   },
+   {
+    "path": "/monitor",
+    "template": "monitor.html",
+    "title": "流量看门狗",
+    "dd_context": false
+   },
+   {
+    "path": "/firewall",
+    "template": "firewall.html",
+    "title": "防火墙",
+    "dd_context": false
+   },
+   {
+    "path": "/security-guard",
+    "template": "security_guard.html",
+    "title": "安全防护",
+    "dd_context": false
+   },
+   {
+    "path": "/domains",
+    "template": "domains.html",
+    "title": "域名",
+    "dd_context": false
+   }
+  ]
+ },
+ {
+  "name": "pages_constants-102",
+  "op": "pages_constants",
+  "input": {},
+  "expected": {
+   "redirect_status": 302,
+   "asset_version_len": 12,
+   "login_path": "/login",
+   "root_redirect": "/overview",
+   "route_count": 23,
+   "config_keys": [
+    "clarity_id",
+    "matomo_url",
+    "matomo_site_id",
+    "minilytics_site_id",
+    "textverified_note"
+   ]
+  }
+ }
+]

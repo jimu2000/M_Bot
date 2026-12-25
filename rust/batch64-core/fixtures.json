@@ -1,0 +1,5111 @@
+[
+ {
+  "name": "target_label-0",
+  "op": "target_label",
+  "input": {
+   "type": "security_list",
+   "id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001"
+  },
+  "expected": "安全列表 …slist001"
+ },
+ {
+  "name": "validate_target-1",
+  "op": "validate_target",
+  "input": {
+   "type": "security_list",
+   "id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001"
+  },
+  "expected": [
+   true,
+   "security_list",
+   "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001"
+  ]
+ },
+ {
+  "name": "target_label-2",
+  "op": "target_label",
+  "input": {
+   "type": "nsg",
+   "id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001"
+  },
+  "expected": "NSG …nsg00001"
+ },
+ {
+  "name": "validate_target-3",
+  "op": "validate_target",
+  "input": {
+   "type": "nsg",
+   "id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001"
+  },
+  "expected": [
+   true,
+   "nsg",
+   "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001"
+  ]
+ },
+ {
+  "name": "target_label-4",
+  "op": "target_label",
+  "input": {
+   "type": "x",
+   "id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001"
+  },
+  "expected": "NSG …nsg00001"
+ },
+ {
+  "name": "validate_target-5",
+  "op": "validate_target",
+  "input": {
+   "type": "x",
+   "id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001"
+  },
+  "expected": [
+   false,
+   400,
+   "target_type 非法（只支持 security_list / nsg）。"
+  ]
+ },
+ {
+  "name": "target_label-6",
+  "op": "target_label",
+  "input": {
+   "type": "security_list",
+   "id": ""
+  },
+  "expected": "安全列表"
+ },
+ {
+  "name": "validate_target-7",
+  "op": "validate_target",
+  "input": {
+   "type": "security_list",
+   "id": ""
+  },
+  "expected": [
+   false,
+   400,
+   "缺少 target_id（要改规则的安全列表或 NSG）。"
+  ]
+ },
+ {
+  "name": "target_label-8",
+  "op": "target_label",
+  "input": {
+   "type": "security_list",
+   "id": null
+  },
+  "expected": "安全列表"
+ },
+ {
+  "name": "validate_target-9",
+  "op": "validate_target",
+  "input": {
+   "type": "security_list",
+   "id": null
+  },
+  "expected": [
+   false,
+   400,
+   "缺少 target_id（要改规则的安全列表或 NSG）。"
+  ]
+ },
+ {
+  "name": "target_label-10",
+  "op": "target_label",
+  "input": {
+   "type": "nsg",
+   "id": "short"
+  },
+  "expected": "NSG …short"
+ },
+ {
+  "name": "validate_target-11",
+  "op": "validate_target",
+  "input": {
+   "type": "nsg",
+   "id": "short"
+  },
+  "expected": [
+   true,
+   "nsg",
+   "short"
+  ]
+ },
+ {
+  "name": "target_label-12",
+  "op": "target_label",
+  "input": {
+   "type": null,
+   "id": null
+  },
+  "expected": "NSG"
+ },
+ {
+  "name": "validate_target-13",
+  "op": "validate_target",
+  "input": {
+   "type": null,
+   "id": null
+  },
+  "expected": [
+   false,
+   400,
+   "target_type 非法（只支持 security_list / nsg）。"
+  ]
+ },
+ {
+  "name": "validate_target-14",
+  "op": "validate_target",
+  "input": {
+   "type": " nsg ",
+   "id": " x "
+  },
+  "expected": [
+   true,
+   "nsg",
+   "x"
+  ]
+ },
+ {
+  "name": "preview_response-15",
+  "op": "preview_response",
+  "input": {
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "type": "security_list",
+   "id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+   "normalized": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "summary": "s",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "s",
+     "shared_warning": null
+    },
+    "shared_warning": null
+   }
+  }
+ },
+ {
+  "name": "preview_response-16",
+  "op": "preview_response",
+  "input": {
+   "rule": null,
+   "type": "nsg",
+   "id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+   "normalized": null,
+   "summary": null,
+   "shared": "共享警告"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "nsg",
+     "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+     "target_label": "NSG …nsg00001",
+     "rule": null,
+     "normalized": null,
+     "summary": null,
+     "shared_warning": "共享警告"
+    },
+    "shared_warning": "共享警告"
+   }
+  }
+ },
+ {
+  "name": "rule_from_delete-17",
+  "op": "rule_from_delete",
+  "input": {
+   "raw": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "validated": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "call": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": false
+   }
+  }
+ },
+ {
+  "name": "rule_from_delete-18",
+  "op": "rule_from_delete",
+  "input": {
+   "raw": {},
+   "validated": {},
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "rule": {},
+   "call": {
+    "protocol": "",
+    "port_min": null,
+    "port_max": null,
+    "source": "",
+    "description": "",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": false
+   }
+  }
+ },
+ {
+  "name": "rule_from_delete-19",
+  "op": "rule_from_delete",
+  "input": {
+   "raw": null,
+   "validated": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "rule": null,
+   "call": {
+    "protocol": "",
+    "port_min": null,
+    "port_max": null,
+    "source": "",
+    "description": "",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": false
+   }
+  }
+ },
+ {
+  "name": "rule_from_delete-20",
+  "op": "rule_from_delete",
+  "input": {
+   "raw": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "validated": null,
+   "error_text": "校验失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "校验失败"
+   },
+   "call": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": false
+   }
+  }
+ },
+ {
+  "name": "rule_from_delete-21",
+  "op": "rule_from_delete",
+  "input": {
+   "raw": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "is_stateless": true,
+    "require_ports": true
+   },
+   "validated": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "call": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": true,
+    "require_ports": true
+   }
+  }
+ },
+ {
+  "name": "rule_from_delete-22",
+  "op": "rule_from_delete",
+  "input": {
+   "raw": {
+    "protocol": "",
+    "source": ""
+   },
+   "validated": {},
+   "error_text": ""
+  },
+  "expected": {
+   "status": 200,
+   "rule": {},
+   "call": {
+    "protocol": "",
+    "port_min": null,
+    "port_max": null,
+    "source": "",
+    "description": "",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": false
+   }
+  }
+ },
+ {
+  "name": "firewall_list_route-23",
+  "op": "firewall_list_route",
+  "input": {
+   "instance": "inst-1",
+   "profile": "DEFAULT",
+   "region": "r1",
+   "cli_region": "ap-singapore-1",
+   "data": {
+    "targets": [
+     {
+      "id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001"
+     }
+    ],
+    "region": "data-region"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "targets": [
+     {
+      "id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001"
+     }
+    ],
+    "region": "ap-singapore-1",
+    "profile": "DEFAULT"
+   },
+   "call": {
+    "instance_id": "inst-1"
+   }
+  }
+ },
+ {
+  "name": "firewall_list_route-24",
+  "op": "firewall_list_route",
+  "input": {
+   "instance": "inst-1",
+   "profile": "DEFAULT",
+   "region": "r1",
+   "cli_region": null,
+   "data": {
+    "targets": [
+     {
+      "id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001"
+     }
+    ],
+    "region": "data-region"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "targets": [
+     {
+      "id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001"
+     }
+    ],
+    "region": "r1",
+    "profile": "DEFAULT"
+   },
+   "call": {
+    "instance_id": "inst-1"
+   }
+  }
+ },
+ {
+  "name": "firewall_list_route-25",
+  "op": "firewall_list_route",
+  "input": {
+   "instance": "inst-1",
+   "profile": "DEFAULT",
+   "region": "r1",
+   "cli_region": "ap-singapore-1",
+   "data": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1"
+   },
+   "call": {
+    "instance_id": "inst-1"
+   }
+  }
+ },
+ {
+  "name": "firewall_list_route-26",
+  "op": "firewall_list_route",
+  "input": {
+   "instance": "inst-1",
+   "profile": "DEFAULT",
+   "region": "r1",
+   "cli_region": "ap-singapore-1",
+   "data": {
+    "targets": [
+     {
+      "id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001"
+     }
+    ],
+    "region": "data-region"
+   },
+   "error_stage": "list_value",
+   "error_text": "列表失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "列表失败"
+   }
+  }
+ },
+ {
+  "name": "firewall_list_route-27",
+  "op": "firewall_list_route",
+  "input": {
+   "instance": "inst-1",
+   "profile": "DEFAULT",
+   "region": "r1",
+   "cli_region": "ap-singapore-1",
+   "data": {
+    "targets": [
+     {
+      "id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001"
+     }
+    ],
+    "region": "data-region"
+   },
+   "error_stage": "list_oci",
+   "error_text": "列表失败"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:列表失败>"
+   }
+  }
+ },
+ {
+  "name": "firewall_list_route-28",
+  "op": "firewall_list_route",
+  "input": {
+   "instance": "inst-1",
+   "profile": "DEFAULT",
+   "region": "r1",
+   "cli_region": "ap-singapore-1",
+   "data": {
+    "targets": [
+     {
+      "id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001"
+     }
+    ],
+    "region": "data-region"
+   },
+   "error_stage": "other",
+   "error_text": "列表失败"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "targets": [
+     {
+      "id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001"
+     }
+    ],
+    "region": "ap-singapore-1",
+    "profile": "DEFAULT"
+   },
+   "call": {
+    "instance_id": "inst-1"
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-29",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": false
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "加规则",
+     "shared_warning": null
+    },
+    "shared_warning": null
+   },
+   "call": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": true
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-30",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": false
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": "共享"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "加规则",
+     "shared_warning": "共享"
+    },
+    "shared_warning": "共享"
+   },
+   "call": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": true
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-31",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": true
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "added": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "target_label": "安全列表 …slist001",
+    "summary": "加规则",
+    "shared_warning": null
+   },
+   "call": {
+    "profile": "DEFAULT",
+    "validate": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh",
+     "icmp_type": null,
+     "icmp_code": null,
+     "stateless": false,
+     "require_ports": true
+    }
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-32",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "",
+    "confirmed": true
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "summary": "加规则",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "added": null,
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "target_label": "安全列表 …slist001",
+    "summary": "加规则",
+    "shared_warning": null
+   },
+   "call": {
+    "profile": null,
+    "validate": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh",
+     "icmp_type": null,
+     "icmp_code": null,
+     "stateless": false,
+     "require_ports": true
+    }
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-33",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "x",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": false
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_type 非法（只支持 security_list / nsg）。"
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-34",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": " ",
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": false
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "缺少 target_id（要改规则的安全列表或 NSG）。"
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-35",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": true
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null,
+   "error_stage": "validate_value",
+   "error_text": "失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "失败"
+   },
+   "call": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": true
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-36",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": true
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null,
+   "error_stage": "resolve_value",
+   "error_text": "失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "失败"
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-37",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": true
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null,
+   "error_stage": "resolve_oci",
+   "error_text": "失败"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:失败>"
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-38",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": true
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null,
+   "error_stage": "add_value",
+   "error_text": "失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "失败"
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-39",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": true
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null,
+   "error_stage": "add_oci",
+   "error_text": "失败"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:失败>"
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-40",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": false
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null,
+   "normalized": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": null,
+     "summary": "加规则",
+     "shared_warning": null
+    },
+    "shared_warning": null
+   },
+   "call": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": true
+   }
+  }
+ },
+ {
+  "name": "firewall_delete_route-41",
+  "op": "firewall_delete_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "confirmed": false
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "summary": "删",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "删",
+     "shared_warning": null
+    },
+    "shared_warning": null
+   }
+  }
+ },
+ {
+  "name": "firewall_delete_route-42",
+  "op": "firewall_delete_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "confirmed": true
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "summary": "删",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "removed": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "target_label": "安全列表 …slist001",
+    "summary": "删",
+    "describe": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "shared_warning": null
+   },
+   "call": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "rule_id": null
+   }
+  }
+ },
+ {
+  "name": "firewall_delete_route-43",
+  "op": "firewall_delete_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "confirmed": false
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "summary": "删",
+   "shared": null,
+   "error_stage": "validate_value",
+   "error_text": "校验失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "校验失败"
+   },
+   "call": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": false
+   }
+  }
+ },
+ {
+  "name": "firewall_delete_route-44",
+  "op": "firewall_delete_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "confirmed": true
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "summary": "删",
+   "shared": null,
+   "error_stage": "delete_value",
+   "error_text": "失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "失败"
+   }
+  }
+ },
+ {
+  "name": "firewall_delete_route-45",
+  "op": "firewall_delete_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "confirmed": true
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "summary": "删",
+   "shared": null,
+   "error_stage": "delete_oci",
+   "error_text": "失败"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:失败>"
+   }
+  }
+ },
+ {
+  "name": "firewall_delete_route-46",
+  "op": "firewall_delete_route",
+  "input": {
+   "body": {
+    "target_type": "nsg",
+    "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+    "rule_id": " rule-1 ",
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "confirmed": false
+   },
+   "result": {
+    "id": "rule-1"
+   },
+   "summary": "删",
+   "shared": "共享"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "nsg",
+     "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+     "target_label": "NSG …nsg00001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh",
+      "id": "rule-1"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh",
+      "id": "rule-1"
+     },
+     "summary": "删",
+     "shared_warning": "共享"
+    },
+    "shared_warning": "共享"
+   }
+  }
+ },
+ {
+  "name": "firewall_delete_route-47",
+  "op": "firewall_delete_route",
+  "input": {
+   "body": {
+    "target_type": "nsg",
+    "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+    "rule_id": " rule-1 ",
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "confirmed": true
+   },
+   "result": {
+    "id": "rule-1"
+   },
+   "summary": "删",
+   "shared": "共享"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "removed": {
+     "id": "rule-1"
+    },
+    "target_type": "nsg",
+    "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+    "target_label": "NSG …nsg00001",
+    "summary": "删",
+    "describe": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh",
+     "id": "rule-1"
+    },
+    "shared_warning": "共享"
+   },
+   "call": {
+    "rule": null,
+    "rule_id": "rule-1"
+   }
+  }
+ },
+ {
+  "name": "firewall_delete_route-48",
+  "op": "firewall_delete_route",
+  "input": {
+   "body": {
+    "target_type": "nsg",
+    "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+    "rule_id": " rule-1 ",
+    "rule": {},
+    "confirmed": false
+   },
+   "result": {
+    "id": "rule-1"
+   },
+   "summary": "删",
+   "shared": "共享"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "nsg",
+     "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+     "target_label": "NSG …nsg00001",
+     "rule": {
+      "id": "rule-1",
+      "protocol": "all",
+      "source": "",
+      "source-type": "CIDR_BLOCK"
+     },
+     "normalized": {
+      "id": "rule-1",
+      "protocol": "all",
+      "source": "",
+      "source-type": "CIDR_BLOCK"
+     },
+     "summary": "删",
+     "shared_warning": "共享"
+    },
+    "shared_warning": "共享"
+   }
+  }
+ },
+ {
+  "name": "firewall_delete_route-49",
+  "op": "firewall_delete_route",
+  "input": {
+   "body": {
+    "target_type": "nsg",
+    "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+    "rule_id": " rule-1 ",
+    "rule": {
+     "protocol": "tcp"
+    },
+    "confirmed": false
+   },
+   "result": {
+    "id": "rule-1"
+   },
+   "summary": "删",
+   "shared": "共享"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "nsg",
+     "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+     "target_label": "NSG …nsg00001",
+     "rule": {
+      "id": "rule-1",
+      "protocol": "all",
+      "source": "",
+      "source-type": "CIDR_BLOCK"
+     },
+     "normalized": {
+      "id": "rule-1",
+      "protocol": "all",
+      "source": "",
+      "source-type": "CIDR_BLOCK"
+     },
+     "summary": "删",
+     "shared_warning": "共享"
+    },
+    "shared_warning": "共享"
+   }
+  }
+ },
+ {
+  "name": "firewall_delete_route-50",
+  "op": "firewall_delete_route",
+  "input": {
+   "body": {
+    "target_type": "nsg",
+    "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+    "rule_id": " rule-1 ",
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "confirmed": false
+   },
+   "result": {
+    "id": "rule-1"
+   },
+   "summary": "删",
+   "shared": "共享",
+   "error_stage": "validate_value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "nsg",
+     "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+     "target_label": "NSG …nsg00001",
+     "rule": {
+      "id": "rule-1",
+      "protocol": "all",
+      "source": "",
+      "source-type": "CIDR_BLOCK"
+     },
+     "normalized": {
+      "id": "rule-1",
+      "protocol": "all",
+      "source": "",
+      "source-type": "CIDR_BLOCK"
+     },
+     "summary": "删",
+     "shared_warning": "共享"
+    },
+    "shared_warning": "共享"
+   }
+  }
+ },
+ {
+  "name": "firewall_delete_route-51",
+  "op": "firewall_delete_route",
+  "input": {
+   "body": {
+    "target_type": "nsg",
+    "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+    "rule_id": " rule-1 ",
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "confirmed": false
+   },
+   "result": {
+    "id": "rule-1"
+   },
+   "summary": "删",
+   "shared": "共享",
+   "preview_rule": {
+    "id": "rule-1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "nsg",
+     "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+     "target_label": "NSG …nsg00001",
+     "rule": {
+      "id": "rule-1"
+     },
+     "normalized": {
+      "id": "rule-1"
+     },
+     "summary": "删",
+     "shared_warning": "共享"
+    },
+    "shared_warning": "共享"
+   }
+  }
+ },
+ {
+  "name": "firewall_delete_route-52",
+  "op": "firewall_delete_route",
+  "input": {
+   "body": {
+    "target_type": "nsg",
+    "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+    "rule_id": " ",
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "confirmed": false
+   },
+   "result": {
+    "id": "rule-1"
+   },
+   "summary": "删",
+   "shared": "共享"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "删除 NSG 规则时必须提供 rule_id。"
+   }
+  }
+ },
+ {
+  "name": "firewall_delete_route-53",
+  "op": "firewall_delete_route",
+  "input": {
+   "body": {
+    "target_type": "bad",
+    "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+    "rule_id": " rule-1 ",
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "confirmed": false
+   },
+   "result": {
+    "id": "rule-1"
+   },
+   "summary": "删",
+   "shared": "共享"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_type 非法（只支持 security_list / nsg）。"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-54",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": false
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "browser",
+     "resolved_source": "192.0.2.10"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-55",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": true
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "target_label": "安全列表 …slist001",
+    "summary": "放行",
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10",
+    "shared_warning": null,
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "write": true
+  }
+ },
+ {
+  "name": "firewall_allow_route-56",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "all",
+    "confirmed": false
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "all",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "all",
+     "resolved_source": "0.0.0.0/0",
+     "wide_open_warning": "⚠️ 来源为全部（0.0.0.0/0）：该端口将对全网放行，任何人都能访问，请确认这是你想要的。"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "all",
+    "resolved_source": "0.0.0.0/0",
+    "wide_open_warning": "⚠️ 来源为全部（0.0.0.0/0）：该端口将对全网放行，任何人都能访问，请确认这是你想要的。"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-57",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "all",
+    "confirmed": true
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "all",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "target_label": "安全列表 …slist001",
+    "summary": "放行",
+    "source_kind": "all",
+    "resolved_source": "0.0.0.0/0",
+    "shared_warning": null,
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "write": true
+  }
+ },
+ {
+  "name": "firewall_allow_route-58",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": true
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": true,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "target_label": "安全列表 …slist001",
+    "summary": "放行",
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10",
+    "shared_warning": null,
+    "already": true,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "write": false
+  }
+ },
+ {
+  "name": "firewall_allow_route-59",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": " ",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": false
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "缺少 instance_id。"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-60",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": null,
+    "source_kind": "",
+    "confirmed": false
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "缺少 port（要放行的端口）。"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-61",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 0,
+    "source_kind": "",
+    "confirmed": false
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "browser",
+     "resolved_source": "192.0.2.10"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-62",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "bad",
+    "confirmed": false
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "source_kind 非法（只支持 browser / all / server / custom）。"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-63",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": false,
+    "source": "198.51.100.0/24"
+   },
+   "client_ip": "192.0.2.10",
+   "source": "198.51.100.0/24",
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "custom",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "custom",
+     "resolved_source": "198.51.100.0/24"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "custom",
+    "resolved_source": "198.51.100.0/24"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-64",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "server",
+    "confirmed": false
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "server",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "server",
+     "resolved_source": "<server_ip>"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "server",
+    "resolved_source": "<server_ip>"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-65",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": false,
+    "target_type": "nsg"
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_type 与 target_id 须同时提供或同时不提供。"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-66",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": false,
+    "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001"
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_type 与 target_id 须同时提供或同时不提供。"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-67",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": false,
+    "target_type": "bad",
+    "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001"
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_type 非法（只支持 security_list / nsg）。"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-68",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": false,
+    "target_type": "nsg",
+    "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001"
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {},
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "nsg",
+     "target_id": "ocid1.networksecuritygroup.oc1.ap-singapore-1.aaaaaaaansg00001",
+     "target_label": "NSG …nsg00001",
+     "rule": null,
+     "normalized": null,
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "browser",
+     "resolved_source": "192.0.2.10"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-69",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": true
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null,
+   "error_stage": "resolve_value",
+   "error_text": "失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "失败"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-70",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": true
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null,
+   "error_stage": "preview_value",
+   "error_text": "失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "失败"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-71",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": true
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null,
+   "error_stage": "preview_oci",
+   "error_text": "失败"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:失败>"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-72",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": true
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null,
+   "error_stage": "allow_value",
+   "error_text": "失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "失败"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-73",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": true
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null,
+   "error_stage": "allow_oci",
+   "error_text": "失败"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:失败>"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-74",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": true
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": true,
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "target_label": "安全列表 …slist001",
+    "summary": "放行",
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10",
+    "shared_warning": null,
+    "already": true,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "write": true
+  }
+ },
+ {
+  "name": "firewall_allow_route-75",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": true
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": true
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "target_label": "安全列表 …slist001",
+    "summary": "放行",
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10",
+    "shared_warning": null,
+    "already": true,
+    "rule": {
+     "already": true
+    }
+   },
+   "write": true
+  }
+ },
+ {
+  "name": "firewall_body_defaults-76",
+  "op": "firewall_body_defaults",
+  "input": {},
+  "expected": {
+   "add": {
+    "target_type": "",
+    "target_id": "",
+    "protocol": "",
+    "source": "",
+    "description": "",
+    "profile": "",
+    "port_min": null,
+    "port_max": null,
+    "icmp_type": null,
+    "icmp_code": null,
+    "region": null,
+    "is_stateless": false,
+    "confirmed": false
+   },
+   "delete": {
+    "target_type": "",
+    "target_id": "",
+    "profile": "",
+    "rule_id": null,
+    "rule": null,
+    "region": null,
+    "confirmed": false
+   },
+   "allow": {
+    "instance_id": "",
+    "source_kind": "",
+    "profile": "",
+    "port": null,
+    "source": null,
+    "target_type": null,
+    "target_id": null,
+    "region": null,
+    "confirmed": false
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "firewall_constants-77",
+  "op": "firewall_constants",
+  "input": {},
+  "expected": {
+   "targets": [
+    "security_list",
+    "nsg"
+   ],
+   "kinds": [
+    "browser",
+    "all",
+    "server",
+    "custom"
+   ],
+   "all_source": "0.0.0.0/0",
+   "wide_open_warning": "⚠️ 来源为全部（0.0.0.0/0）：该端口将对全网放行，任何人都能访问，请确认这是你想要的。",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/firewall/list"
+    },
+    {
+     "method": "POST",
+     "path": "/api/firewall/add"
+    },
+    {
+     "method": "POST",
+     "path": "/api/firewall/delete"
+    },
+    {
+     "method": "POST",
+     "path": "/api/firewall/allow"
+    }
+   ]
+  }
+ },
+ {
+  "name": "firewall_allow_route-78",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "browser",
+    "confirmed": false,
+    "source": null
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "browser",
+     "resolved_source": "192.0.2.10"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-79",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "browser",
+    "confirmed": true,
+    "source": null
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "target_label": "安全列表 …slist001",
+    "summary": "放行",
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10",
+    "shared_warning": null,
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "write": true
+  }
+ },
+ {
+  "name": "firewall_allow_route-80",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "all",
+    "confirmed": false,
+    "source": null
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "all",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "all",
+     "resolved_source": "0.0.0.0/0",
+     "wide_open_warning": "⚠️ 来源为全部（0.0.0.0/0）：该端口将对全网放行，任何人都能访问，请确认这是你想要的。"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "all",
+    "resolved_source": "0.0.0.0/0",
+    "wide_open_warning": "⚠️ 来源为全部（0.0.0.0/0）：该端口将对全网放行，任何人都能访问，请确认这是你想要的。"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-81",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "all",
+    "confirmed": true,
+    "source": null
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "all",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "target_label": "安全列表 …slist001",
+    "summary": "放行",
+    "source_kind": "all",
+    "resolved_source": "0.0.0.0/0",
+    "shared_warning": null,
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "write": true
+  }
+ },
+ {
+  "name": "firewall_allow_route-82",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "server",
+    "confirmed": false,
+    "source": null
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "server",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "server",
+     "resolved_source": "<server_ip>"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "server",
+    "resolved_source": "<server_ip>"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-83",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "server",
+    "confirmed": true,
+    "source": null
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "server",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "target_label": "安全列表 …slist001",
+    "summary": "放行",
+    "source_kind": "server",
+    "resolved_source": "<server_ip>",
+    "shared_warning": null,
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "write": true
+  }
+ },
+ {
+  "name": "firewall_allow_route-84",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "custom",
+    "confirmed": false,
+    "source": "198.51.100.0/24"
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "custom",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "custom",
+     "resolved_source": "198.51.100.0/24"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "custom",
+    "resolved_source": "198.51.100.0/24"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-85",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "custom",
+    "confirmed": true,
+    "source": "198.51.100.0/24"
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "custom",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "target_label": "安全列表 …slist001",
+    "summary": "放行",
+    "source_kind": "custom",
+    "resolved_source": "198.51.100.0/24",
+    "shared_warning": null,
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "write": true
+  }
+ },
+ {
+  "name": "firewall_allow_route-86",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": false,
+    "source": null
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "browser",
+     "resolved_source": "192.0.2.10"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-87",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": true,
+    "source": null
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "target_label": "安全列表 …slist001",
+    "summary": "放行",
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10",
+    "shared_warning": null,
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "write": true
+  }
+ },
+ {
+  "name": "firewall_add_route-88",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": false
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "加规则",
+     "shared_warning": null
+    },
+    "shared_warning": null
+   },
+   "call": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": true
+   }
+  }
+ },
+ {
+  "name": "rule_from_delete-89",
+  "op": "rule_from_delete",
+  "input": {
+   "raw": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "validated": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "call": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": false
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-90",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "udp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": false
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "加规则",
+     "shared_warning": null
+    },
+    "shared_warning": null
+   },
+   "call": {
+    "protocol": "udp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": true
+   }
+  }
+ },
+ {
+  "name": "rule_from_delete-91",
+  "op": "rule_from_delete",
+  "input": {
+   "raw": {
+    "protocol": "udp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "validated": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "call": {
+    "protocol": "udp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": false
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-92",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "icmp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": false
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "加规则",
+     "shared_warning": null
+    },
+    "shared_warning": null
+   },
+   "call": {
+    "protocol": "icmp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": true
+   }
+  }
+ },
+ {
+  "name": "rule_from_delete-93",
+  "op": "rule_from_delete",
+  "input": {
+   "raw": {
+    "protocol": "icmp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "validated": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "call": {
+    "protocol": "icmp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": false
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-94",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "all",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": false
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "加规则",
+     "shared_warning": null
+    },
+    "shared_warning": null
+   },
+   "call": {
+    "protocol": "all",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": true
+   }
+  }
+ },
+ {
+  "name": "rule_from_delete-95",
+  "op": "rule_from_delete",
+  "input": {
+   "raw": {
+    "protocol": "all",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "validated": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "call": {
+    "protocol": "all",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": false
+   }
+  }
+ },
+ {
+  "name": "firewall_add_route-96",
+  "op": "firewall_add_route",
+  "input": {
+   "body": {
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "protocol": "",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "profile": "DEFAULT",
+    "confirmed": false
+   },
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "result": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "加规则",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "加规则",
+     "shared_warning": null
+    },
+    "shared_warning": null
+   },
+   "call": {
+    "protocol": "",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": true
+   }
+  }
+ },
+ {
+  "name": "rule_from_delete-97",
+  "op": "rule_from_delete",
+  "input": {
+   "raw": {
+    "protocol": "",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "validated": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "rule": {
+    "protocol": "tcp",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh"
+   },
+   "call": {
+    "protocol": "",
+    "port_min": 22,
+    "port_max": 22,
+    "source": "192.0.2.0/24",
+    "description": "ssh",
+    "icmp_type": null,
+    "icmp_code": null,
+    "stateless": false,
+    "require_ports": false
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-98",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 22,
+    "source_kind": "",
+    "confirmed": false
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "browser",
+     "resolved_source": "192.0.2.10"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-99",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 80,
+    "source_kind": "",
+    "confirmed": false
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "browser",
+     "resolved_source": "192.0.2.10"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-100",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 443,
+    "source_kind": "",
+    "confirmed": false
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "browser",
+     "resolved_source": "192.0.2.10"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10"
+   }
+  }
+ },
+ {
+  "name": "firewall_allow_route-101",
+  "op": "firewall_allow_route",
+  "input": {
+   "body": {
+    "instance_id": "inst-1",
+    "port": 65535,
+    "source_kind": "",
+    "confirmed": false
+   },
+   "client_ip": "192.0.2.10",
+   "source": null,
+   "preview": {
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    },
+    "source_kind": "browser",
+    "target_type": "security_list",
+    "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+    "already": false,
+    "summary": "放行",
+    "shared_warning": null,
+    "normalized": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "result": {
+    "already": false,
+    "rule": {
+     "protocol": "tcp",
+     "port_min": 22,
+     "port_max": 22,
+     "source": "192.0.2.0/24",
+     "description": "ssh"
+    }
+   },
+   "summary": "放行",
+   "shared": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needs_confirm": true,
+    "preview": {
+     "target_type": "security_list",
+     "target_id": "ocid1.securitylist.oc1.ap-singapore-1.aaaaaaaaslist001",
+     "target_label": "安全列表 …slist001",
+     "rule": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "normalized": {
+      "protocol": "tcp",
+      "port_min": 22,
+      "port_max": 22,
+      "source": "192.0.2.0/24",
+      "description": "ssh"
+     },
+     "summary": "放行",
+     "shared_warning": null,
+     "already": false,
+     "source_kind": "browser",
+     "resolved_source": "192.0.2.10"
+    },
+    "shared_warning": null,
+    "already": false,
+    "source_kind": "browser",
+    "resolved_source": "192.0.2.10"
+   }
+  }
+ }
+]
