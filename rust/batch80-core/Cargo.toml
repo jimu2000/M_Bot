@@ -1,0 +1,16 @@
+[package]
+name = "mbot-batch80-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "M.Bot batch80 pure logic core (web/routes/instances last), Python-spec mirror (shadow pool)"
+
+[[bin]]
+name = "mbot-batch80-core"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+
+[profile.release]
+opt-level = 3

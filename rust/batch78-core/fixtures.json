@@ -1,0 +1,10168 @@
+[
+ {
+  "name": "refresh_cpu_models-0",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    }
+   ],
+   "ips": [
+    "203.0.113.1",
+    "203.0.113.2"
+   ],
+   "now": 1000
+  },
+  "expected": {
+   "selected": [
+    {
+     "id": "i1",
+     "ip": "203.0.113.1",
+     "host": "203.0.113.1",
+     "need_cpu": true,
+     "need_os": true,
+     "worker": true,
+     "semaphore": 2
+    }
+   ],
+   "skipped": [
+    "i2"
+   ],
+   "in_flight": [
+    "i1"
+   ],
+   "call": [
+    {
+     "refresh_cpu_background": [
+      "i1"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_models-1",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_models-2",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    null
+   ],
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_models-3",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "in_flight": [
+    "i1"
+   ],
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_models-4",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "now": 1000,
+   "last_attempt": {
+    "i1": 970
+   }
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_models-5",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "now": 1000,
+   "last_attempt": {
+    "i1": 900
+   }
+  },
+  "expected": {
+   "selected": [
+    {
+     "id": "i1",
+     "ip": "203.0.113.1",
+     "host": "203.0.113.1",
+     "need_cpu": true,
+     "need_os": true,
+     "worker": true,
+     "semaphore": 2
+    }
+   ],
+   "skipped": [],
+   "in_flight": [
+    "i1"
+   ],
+   "call": [
+    {
+     "refresh_cpu_background": [
+      "i1"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_models-6",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    }
+   ],
+   "ips": [
+    "203.0.113.3",
+    "203.0.113.2"
+   ],
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i3",
+    "i2"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_models-7",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [],
+   "ips": [],
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_models-8",
+  "op": "refresh_cpu_models",
+  "input": {},
+  "expected": {
+   "selected": [],
+   "skipped": [],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "refresh_instance_detail-9",
+  "op": "refresh_instance_detail",
+  "input": {
+   "id": "i1",
+   "ip": "203.0.113.1",
+   "need_cpu": true,
+   "now": 1000
+  },
+  "expected": {
+   "selected": true,
+   "id": "i1",
+   "ip": "203.0.113.1",
+   "host": "203.0.113.1",
+   "need_cpu": true,
+   "need_os": false,
+   "worker": true,
+   "semaphore": 2,
+   "call": [
+    {
+     "refresh_detail": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "refresh_instance_detail-10",
+  "op": "refresh_instance_detail",
+  "input": {
+   "id": "i1",
+   "ip": "203.0.113.1",
+   "need_os": true,
+   "now": 1000
+  },
+  "expected": {
+   "selected": true,
+   "id": "i1",
+   "ip": "203.0.113.1",
+   "host": "203.0.113.1",
+   "need_cpu": false,
+   "need_os": true,
+   "worker": true,
+   "semaphore": 2,
+   "call": [
+    {
+     "refresh_detail": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "refresh_instance_detail-11",
+  "op": "refresh_instance_detail",
+  "input": {
+   "id": "i1",
+   "ip": "203.0.113.1",
+   "now": 1000
+  },
+  "expected": {
+   "selected": false,
+   "id": "i1",
+   "ip": "203.0.113.1",
+   "host": "203.0.113.1",
+   "need_cpu": false,
+   "need_os": false,
+   "worker": false,
+   "semaphore": 2,
+   "call": []
+  }
+ },
+ {
+  "name": "refresh_instance_detail-12",
+  "op": "refresh_instance_detail",
+  "input": {
+   "id": null,
+   "ip": "203.0.113.1",
+   "need_cpu": true
+  },
+  "expected": {
+   "selected": false,
+   "id": null,
+   "ip": "203.0.113.1",
+   "host": "203.0.113.1",
+   "need_cpu": true,
+   "need_os": false,
+   "worker": false,
+   "semaphore": 2,
+   "call": []
+  }
+ },
+ {
+  "name": "refresh_instance_detail-13",
+  "op": "refresh_instance_detail",
+  "input": {
+   "id": "i1",
+   "ip": null,
+   "need_cpu": true
+  },
+  "expected": {
+   "selected": false,
+   "id": "i1",
+   "ip": null,
+   "host": null,
+   "need_cpu": true,
+   "need_os": false,
+   "worker": false,
+   "semaphore": 2,
+   "call": []
+  }
+ },
+ {
+  "name": "refresh_instance_detail-14",
+  "op": "refresh_instance_detail",
+  "input": {
+   "id": "i1",
+   "ip": "203.0.113.1",
+   "need_cpu": true,
+   "in_flight": [
+    "i1"
+   ],
+   "now": 1000
+  },
+  "expected": {
+   "selected": false,
+   "id": "i1",
+   "ip": "203.0.113.1",
+   "host": "203.0.113.1",
+   "need_cpu": true,
+   "need_os": false,
+   "worker": false,
+   "semaphore": 2,
+   "call": []
+  }
+ },
+ {
+  "name": "refresh_instance_detail-15",
+  "op": "refresh_instance_detail",
+  "input": {
+   "id": "i1",
+   "ip": "203.0.113.1",
+   "need_cpu": true,
+   "last_attempt": 990,
+   "now": 1000
+  },
+  "expected": {
+   "selected": false,
+   "id": "i1",
+   "ip": "203.0.113.1",
+   "host": "203.0.113.1",
+   "need_cpu": true,
+   "need_os": false,
+   "worker": false,
+   "semaphore": 2,
+   "call": []
+  }
+ },
+ {
+  "name": "refresh_instance_detail-16",
+  "op": "refresh_instance_detail",
+  "input": {
+   "id": "i1",
+   "ip": "203.0.113.1",
+   "need_cpu": true,
+   "last_attempt": {
+    "i1": 100
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": true,
+   "id": "i1",
+   "ip": "203.0.113.1",
+   "host": "203.0.113.1",
+   "need_cpu": true,
+   "need_os": false,
+   "worker": true,
+   "semaphore": 2,
+   "call": [
+    {
+     "refresh_detail": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "refresh_instance_detail-17",
+  "op": "refresh_instance_detail",
+  "input": {},
+  "expected": {
+   "selected": false,
+   "id": null,
+   "ip": null,
+   "host": null,
+   "need_cpu": false,
+   "need_os": false,
+   "worker": false,
+   "semaphore": 2,
+   "call": []
+  }
+ },
+ {
+  "name": "clear_instance_cache-18",
+  "op": "clear_instance_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "r1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "r1",
+      "all"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true
+     }
+    },
+    {
+     "key": [],
+     "expires": 1
+    }
+   ]
+  },
+  "expected": {
+   "cache": [],
+   "cleared": 3,
+   "profile": null
+  }
+ },
+ {
+  "name": "clear_instance_cache-19",
+  "op": "clear_instance_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "r1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "r1",
+      "all"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true
+     }
+    },
+    {
+     "key": [],
+     "expires": 1
+    }
+   ],
+   "profile": "DEFAULT"
+  },
+  "expected": {
+   "cache": [
+    {
+     "key": [
+      "ACCOUNT2",
+      "r1",
+      "all"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true
+     }
+    },
+    {
+     "key": [],
+     "expires": 1
+    }
+   ],
+   "cleared": 1,
+   "profile": "DEFAULT"
+  }
+ },
+ {
+  "name": "clear_instance_cache-20",
+  "op": "clear_instance_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "r1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "r1",
+      "all"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true
+     }
+    },
+    {
+     "key": [],
+     "expires": 1
+    }
+   ],
+   "profile": "ACCOUNT2"
+  },
+  "expected": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "r1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true
+     }
+    },
+    {
+     "key": [],
+     "expires": 1
+    }
+   ],
+   "cleared": 1,
+   "profile": "ACCOUNT2"
+  }
+ },
+ {
+  "name": "clear_instance_cache-21",
+  "op": "clear_instance_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "r1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "r1",
+      "all"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true
+     }
+    },
+    {
+     "key": [],
+     "expires": 1
+    }
+   ],
+   "profile": "X"
+  },
+  "expected": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "r1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "r1",
+      "all"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true
+     }
+    },
+    {
+     "key": [],
+     "expires": 1
+    }
+   ],
+   "cleared": 0,
+   "profile": "X"
+  }
+ },
+ {
+  "name": "clear_instance_cache-22",
+  "op": "clear_instance_cache",
+  "input": {
+   "cache": []
+  },
+  "expected": {
+   "cache": [],
+   "cleared": 0,
+   "profile": null
+  }
+ },
+ {
+  "name": "clear_instance_cache-23",
+  "op": "clear_instance_cache",
+  "input": {},
+  "expected": {
+   "cache": [],
+   "cleared": 0,
+   "profile": null
+  }
+ },
+ {
+  "name": "instance_notify_chat-24",
+  "op": "instance_notify_chat",
+  "input": {
+   "bark_chat": "c1",
+   "allowed": [
+    "c2"
+   ]
+  },
+  "expected": {
+   "chat": "c1"
+  }
+ },
+ {
+  "name": "instance_notify_chat-25",
+  "op": "instance_notify_chat",
+  "input": {
+   "bark_chat": "",
+   "allowed": [
+    "c2",
+    "c3"
+   ]
+  },
+  "expected": {
+   "chat": "c2"
+  }
+ },
+ {
+  "name": "instance_notify_chat-26",
+  "op": "instance_notify_chat",
+  "input": {
+   "allowed": []
+  },
+  "expected": {
+   "chat": null
+  }
+ },
+ {
+  "name": "instance_notify_chat-27",
+  "op": "instance_notify_chat",
+  "input": {
+   "bark_chat": null,
+   "allowed": null
+  },
+  "expected": {
+   "chat": null
+  }
+ },
+ {
+  "name": "instance_notify_chat-28",
+  "op": "instance_notify_chat",
+  "input": {},
+  "expected": {
+   "chat": null
+  }
+ },
+ {
+  "name": "notify_prefix_change-29",
+  "op": "notify_prefix_change",
+  "input": {
+   "id": "ocid1.instance.oc1..aaaaaaa1",
+   "chat": "c1",
+   "token_present": true,
+   "old": "203.0.113.1",
+   "new": "203.0.113.9",
+   "attempts": 3,
+   "prefix": "203.0.113.",
+   "detail": {
+    "displayName": "AMD_1"
+   },
+   "result": {
+    "telegram": true,
+    "bark": false
+   }
+  },
+  "expected": {
+   "sent": true,
+   "telegram": true,
+   "bark": false,
+   "chat": "c1",
+   "name": "AMD_1",
+   "lang": "zh",
+   "title": "🌐 AMD_1 公网 IP 已更换",
+   "body": "实例：AMD_1\n旧 IP：203.0.113.1\n新 IP：203.0.113.9\n尝试次数：3\n前缀：203.0.113.",
+   "call": [
+    {
+     "notify_dual": {
+      "chat": "c1",
+      "title": "🌐 AMD_1 公网 IP 已更换",
+      "body": "实例：AMD_1\n旧 IP：203.0.113.1\n新 IP：203.0.113.9\n尝试次数：3\n前缀：203.0.113."
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "notify_prefix_change-30",
+  "op": "notify_prefix_change",
+  "input": {
+   "id": "i1",
+   "chat": "c1",
+   "token_present": true,
+   "detail_error": true,
+   "result": {
+    "bark": true
+   }
+  },
+  "expected": {
+   "sent": true,
+   "telegram": false,
+   "bark": true,
+   "chat": "c1",
+   "name": "i1",
+   "lang": "zh",
+   "title": "🌐 i1 公网 IP 已更换",
+   "body": "实例：i1\n旧 IP：—\n新 IP：—\n尝试次数：—",
+   "call": [
+    {
+     "notify_dual": {
+      "chat": "c1",
+      "title": "🌐 i1 公网 IP 已更换",
+      "body": "实例：i1\n旧 IP：—\n新 IP：—\n尝试次数：—"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "notify_prefix_change-31",
+  "op": "notify_prefix_change",
+  "input": {
+   "id": "i1",
+   "token_present": true,
+   "bark_chat": "c9",
+   "detail": {
+    "data": {
+     "name": "ARM_1"
+    }
+   },
+   "lang": "en",
+   "result": {}
+  },
+  "expected": {
+   "sent": false,
+   "telegram": false,
+   "bark": false,
+   "chat": "c9",
+   "name": "ARM_1",
+   "lang": "en",
+   "title": "🌐 ARM_1 公网 IP 已更换",
+   "body": "实例：ARM_1\n旧 IP：—\n新 IP：—\n尝试次数：—",
+   "call": [
+    {
+     "notify_dual": {
+      "chat": "c9",
+      "title": "🌐 ARM_1 公网 IP 已更换",
+      "body": "实例：ARM_1\n旧 IP：—\n新 IP：—\n尝试次数：—"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "notify_prefix_change-32",
+  "op": "notify_prefix_change",
+  "input": {
+   "id": "i1",
+   "chat": "c1",
+   "token_present": false
+  },
+  "expected": {
+   "sent": false,
+   "telegram": false,
+   "bark": false,
+   "chat": "c1",
+   "name": null,
+   "lang": null,
+   "title": null,
+   "body": null,
+   "call": []
+  }
+ },
+ {
+  "name": "notify_prefix_change-33",
+  "op": "notify_prefix_change",
+  "input": {
+   "id": "i1",
+   "token_present": true,
+   "allowed": []
+  },
+  "expected": {
+   "sent": false,
+   "telegram": false,
+   "bark": false,
+   "chat": null,
+   "name": null,
+   "lang": null,
+   "title": null,
+   "body": null,
+   "call": []
+  }
+ },
+ {
+  "name": "notify_prefix_change-34",
+  "op": "notify_prefix_change",
+  "input": {
+   "id": "i1",
+   "chat": "c1",
+   "token_present": true,
+   "lang_error": true,
+   "title": "T",
+   "body": "B",
+   "result": {
+    "telegram": true,
+    "bark": true
+   }
+  },
+  "expected": {
+   "sent": true,
+   "telegram": true,
+   "bark": true,
+   "chat": "c1",
+   "name": "i1",
+   "lang": "zh",
+   "title": "T",
+   "body": "B",
+   "call": [
+    {
+     "notify_dual": {
+      "chat": "c1",
+      "title": "T",
+      "body": "B"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "notify_prefix_change-35",
+  "op": "notify_prefix_change",
+  "input": {
+   "id": "i1",
+   "chat": "c1",
+   "token_present": true,
+   "error_stage": "notify"
+  },
+  "expected": {
+   "sent": false,
+   "telegram": false,
+   "bark": false,
+   "chat": "c1",
+   "name": "i1",
+   "lang": "zh",
+   "title": "🌐 i1 公网 IP 已更换",
+   "body": "实例：i1\n旧 IP：—\n新 IP：—\n尝试次数：—",
+   "call": [
+    {
+     "notify_dual": {
+      "chat": "c1",
+      "title": "🌐 i1 公网 IP 已更换",
+      "body": "实例：i1\n旧 IP：—\n新 IP：—\n尝试次数：—"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "notify_prefix_change-36",
+  "op": "notify_prefix_change",
+  "input": {
+   "id": "i1",
+   "chat": "",
+   "token_present": true,
+   "bark_chat": "c9"
+  },
+  "expected": {
+   "sent": false,
+   "telegram": false,
+   "bark": false,
+   "chat": "",
+   "name": null,
+   "lang": null,
+   "title": null,
+   "body": null,
+   "call": []
+  }
+ },
+ {
+  "name": "notify_prefix_change-37",
+  "op": "notify_prefix_change",
+  "input": {},
+  "expected": {
+   "sent": false,
+   "telegram": false,
+   "bark": false,
+   "chat": null,
+   "name": null,
+   "lang": null,
+   "title": null,
+   "body": null,
+   "call": []
+  }
+ },
+ {
+  "name": "unwrap_data-38",
+  "op": "unwrap_data",
+  "input": {
+   "data": {
+    "data": {
+     "id": "i1"
+    }
+   }
+  },
+  "expected": {
+   "data": {
+    "id": "i1"
+   }
+  }
+ },
+ {
+  "name": "unwrap_data-39",
+  "op": "unwrap_data",
+  "input": {
+   "data": {
+    "id": "i1"
+   }
+  },
+  "expected": {
+   "data": {
+    "id": "i1"
+   }
+  }
+ },
+ {
+  "name": "unwrap_data-40",
+  "op": "unwrap_data",
+  "input": {
+   "data": {
+    "data": null
+   }
+  },
+  "expected": {
+   "data": {}
+  }
+ },
+ {
+  "name": "unwrap_data-41",
+  "op": "unwrap_data",
+  "input": {
+   "data": null
+  },
+  "expected": {
+   "data": {}
+  }
+ },
+ {
+  "name": "unwrap_data-42",
+  "op": "unwrap_data",
+  "input": {
+   "data": []
+  },
+  "expected": {
+   "data": {}
+  }
+ },
+ {
+  "name": "unwrap_data-43",
+  "op": "unwrap_data",
+  "input": {},
+  "expected": {
+   "data": {}
+  }
+ },
+ {
+  "name": "safe_public_ip-44",
+  "op": "safe_public_ip",
+  "input": {
+   "ip": "203.0.113.1"
+  },
+  "expected": {
+   "ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "safe_public_ip-45",
+  "op": "safe_public_ip",
+  "input": {
+   "ip": "203.0.113.1",
+   "error": true
+  },
+  "expected": {
+   "ip": null
+  }
+ },
+ {
+  "name": "safe_public_ip-46",
+  "op": "safe_public_ip",
+  "input": {
+   "ip": null
+  },
+  "expected": {
+   "ip": null
+  }
+ },
+ {
+  "name": "safe_public_ip-47",
+  "op": "safe_public_ip",
+  "input": {},
+  "expected": {
+   "ip": null
+  }
+ },
+ {
+  "name": "instance_detail_extras-48",
+  "op": "instance_detail_extras",
+  "input": {
+   "id": "i1",
+   "ad": "ad1",
+   "vnics": [
+    {
+     "is-primary": false,
+     "private-ip": "10.0.0.2"
+    },
+    {
+     "isPrimary": true,
+     "privateIp": "10.0.0.1"
+    }
+   ],
+   "ipv6s": [
+    {
+     "ip-address": "2001:db8::1"
+    },
+    "2001:db8::2"
+   ],
+   "attachments": [
+    {
+     "instance-id": "i2",
+     "state": "ATTACHED"
+    },
+    {
+     "instanceId": "i1",
+     "lifecycleState": "ATTACHED",
+     "volumeId": "v1"
+    }
+   ],
+   "volume": {
+    "id": "v1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE"
+   }
+  },
+  "expected": {
+   "privateIp": "10.0.0.1",
+   "ipv6Addresses": [
+    "2001:db8::1",
+    "2001:db8::2"
+   ],
+   "ipv6Disabled": false,
+   "bootVolumeId": "v1",
+   "bootVolumeSizeInGBs": 47,
+   "bootVolumeVpusPerGB": 10,
+   "bootVolumeState": "AVAILABLE",
+   "bootAttachmentState": "ATTACHED"
+  }
+ },
+ {
+  "name": "instance_detail_extras-49",
+  "op": "instance_detail_extras",
+  "input": {
+   "id": "i1",
+   "ad": "ad1",
+   "vnics": [
+    {
+     "is-primary": false,
+     "private-ip": "10.0.0.2"
+    },
+    {
+     "isPrimary": true,
+     "privateIp": "10.0.0.1"
+    }
+   ],
+   "ipv6s": [
+    {
+     "ip-address": "2001:db8::1"
+    },
+    "2001:db8::2"
+   ],
+   "attachments": [
+    {
+     "instance-id": "i2",
+     "state": "ATTACHED"
+    },
+    {
+     "instanceId": "i1",
+     "lifecycleState": "ATTACHED",
+     "volumeId": "v1"
+    }
+   ],
+   "volume": {
+    "id": "v1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE"
+   },
+   "vnics_error": true
+  },
+  "expected": {
+   "privateIp": null,
+   "ipv6Addresses": [
+    "2001:db8::1",
+    "2001:db8::2"
+   ],
+   "ipv6Disabled": false,
+   "bootVolumeId": "v1",
+   "bootVolumeSizeInGBs": 47,
+   "bootVolumeVpusPerGB": 10,
+   "bootVolumeState": "AVAILABLE",
+   "bootAttachmentState": "ATTACHED"
+  }
+ },
+ {
+  "name": "instance_detail_extras-50",
+  "op": "instance_detail_extras",
+  "input": {
+   "id": "i1",
+   "ad": "ad1",
+   "vnics": [
+    {
+     "is-primary": false,
+     "private-ip": "10.0.0.2"
+    },
+    {
+     "isPrimary": true,
+     "privateIp": "10.0.0.1"
+    }
+   ],
+   "ipv6s": [],
+   "attachments": [
+    {
+     "instance-id": "i2",
+     "state": "ATTACHED"
+    },
+    {
+     "instanceId": "i1",
+     "lifecycleState": "ATTACHED",
+     "volumeId": "v1"
+    }
+   ],
+   "volume": {
+    "id": "v1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE"
+   }
+  },
+  "expected": {
+   "privateIp": "10.0.0.1",
+   "ipv6Addresses": [],
+   "ipv6Disabled": true,
+   "bootVolumeId": "v1",
+   "bootVolumeSizeInGBs": 47,
+   "bootVolumeVpusPerGB": 10,
+   "bootVolumeState": "AVAILABLE",
+   "bootAttachmentState": "ATTACHED"
+  }
+ },
+ {
+  "name": "instance_detail_extras-51",
+  "op": "instance_detail_extras",
+  "input": {
+   "id": "i1",
+   "ad": "ad1",
+   "vnics": [
+    {
+     "is-primary": false,
+     "private-ip": "10.0.0.2"
+    },
+    {
+     "isPrimary": true,
+     "privateIp": "10.0.0.1"
+    }
+   ],
+   "ipv6s": [
+    {
+     "ip-address": "2001:db8::1"
+    },
+    "2001:db8::2"
+   ],
+   "attachments": [
+    {
+     "instance-id": "i2",
+     "state": "ATTACHED"
+    },
+    {
+     "instanceId": "i1",
+     "lifecycleState": "ATTACHED",
+     "volumeId": "v1"
+    }
+   ],
+   "volume": {
+    "id": "v1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE"
+   },
+   "ipv6_error": true
+  },
+  "expected": {
+   "privateIp": "10.0.0.1",
+   "ipv6Addresses": null,
+   "ipv6Disabled": null,
+   "bootVolumeId": "v1",
+   "bootVolumeSizeInGBs": 47,
+   "bootVolumeVpusPerGB": 10,
+   "bootVolumeState": "AVAILABLE",
+   "bootAttachmentState": "ATTACHED"
+  }
+ },
+ {
+  "name": "instance_detail_extras-52",
+  "op": "instance_detail_extras",
+  "input": {
+   "id": "i1",
+   "ad": null,
+   "vnics": [
+    {
+     "is-primary": false,
+     "private-ip": "10.0.0.2"
+    },
+    {
+     "isPrimary": true,
+     "privateIp": "10.0.0.1"
+    }
+   ],
+   "ipv6s": [
+    {
+     "ip-address": "2001:db8::1"
+    },
+    "2001:db8::2"
+   ],
+   "attachments": [
+    {
+     "instance-id": "i2",
+     "state": "ATTACHED"
+    },
+    {
+     "instanceId": "i1",
+     "lifecycleState": "ATTACHED",
+     "volumeId": "v1"
+    }
+   ],
+   "volume": {
+    "id": "v1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE"
+   }
+  },
+  "expected": {
+   "privateIp": "10.0.0.1",
+   "ipv6Addresses": [
+    "2001:db8::1",
+    "2001:db8::2"
+   ],
+   "ipv6Disabled": false,
+   "bootVolumeId": null,
+   "bootVolumeSizeInGBs": null,
+   "bootVolumeVpusPerGB": null,
+   "bootVolumeState": null,
+   "bootAttachmentState": null
+  }
+ },
+ {
+  "name": "instance_detail_extras-53",
+  "op": "instance_detail_extras",
+  "input": {
+   "id": "i1",
+   "ad": "ad1",
+   "vnics": [
+    {
+     "is-primary": false,
+     "private-ip": "10.0.0.2"
+    },
+    {
+     "isPrimary": true,
+     "privateIp": "10.0.0.1"
+    }
+   ],
+   "ipv6s": [
+    {
+     "ip-address": "2001:db8::1"
+    },
+    "2001:db8::2"
+   ],
+   "attachments": [
+    {
+     "instance-id": "i2",
+     "state": "ATTACHED"
+    },
+    {
+     "instanceId": "i1",
+     "lifecycleState": "ATTACHED",
+     "volumeId": "v1"
+    }
+   ],
+   "volume": {
+    "id": "v1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE"
+   },
+   "attachments_error": true
+  },
+  "expected": {
+   "privateIp": "10.0.0.1",
+   "ipv6Addresses": [
+    "2001:db8::1",
+    "2001:db8::2"
+   ],
+   "ipv6Disabled": false,
+   "bootVolumeId": null,
+   "bootVolumeSizeInGBs": null,
+   "bootVolumeVpusPerGB": null,
+   "bootVolumeState": null,
+   "bootAttachmentState": null
+  }
+ },
+ {
+  "name": "instance_detail_extras-54",
+  "op": "instance_detail_extras",
+  "input": {
+   "id": "i1",
+   "ad": "ad1",
+   "vnics": [
+    {
+     "is-primary": false,
+     "private-ip": "10.0.0.2"
+    },
+    {
+     "isPrimary": true,
+     "privateIp": "10.0.0.1"
+    }
+   ],
+   "ipv6s": [
+    {
+     "ip-address": "2001:db8::1"
+    },
+    "2001:db8::2"
+   ],
+   "attachments": [
+    {
+     "instance-id": "i2",
+     "state": "ATTACHED"
+    },
+    {
+     "instanceId": "i1",
+     "lifecycleState": "ATTACHED",
+     "volumeId": "v1"
+    }
+   ],
+   "volume": {
+    "size": 50,
+    "vpus": 20,
+    "state": "AVAILABLE"
+   }
+  },
+  "expected": {
+   "privateIp": "10.0.0.1",
+   "ipv6Addresses": [
+    "2001:db8::1",
+    "2001:db8::2"
+   ],
+   "ipv6Disabled": false,
+   "bootVolumeId": "v1",
+   "bootVolumeSizeInGBs": 50,
+   "bootVolumeVpusPerGB": 20,
+   "bootVolumeState": "AVAILABLE",
+   "bootAttachmentState": "ATTACHED"
+  }
+ },
+ {
+  "name": "instance_detail_extras-55",
+  "op": "instance_detail_extras",
+  "input": {
+   "vnics": [
+    {
+     "private_ip": "10.0.0.9"
+    }
+   ]
+  },
+  "expected": {
+   "privateIp": "10.0.0.9",
+   "ipv6Addresses": null,
+   "ipv6Disabled": null,
+   "bootVolumeId": null,
+   "bootVolumeSizeInGBs": null,
+   "bootVolumeVpusPerGB": null,
+   "bootVolumeState": null,
+   "bootAttachmentState": null
+  }
+ },
+ {
+  "name": "instance_detail_extras-56",
+  "op": "instance_detail_extras",
+  "input": {},
+  "expected": {
+   "privateIp": null,
+   "ipv6Addresses": null,
+   "ipv6Disabled": null,
+   "bootVolumeId": null,
+   "bootVolumeSizeInGBs": null,
+   "bootVolumeVpusPerGB": null,
+   "bootVolumeState": null,
+   "bootAttachmentState": null
+  }
+ },
+ {
+  "name": "format_instance-57",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "region": "ap-singapore-1",
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog": true,
+   "ssh_port": 16789
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "RUNNING",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": "ap-singapore-1",
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": "EPYC",
+   "cpuError": null,
+   "osVersion": "Debian 13",
+   "watchdog": true,
+   "sshPort": 16789,
+   "display-name": "AMD_1",
+   "lifecycle-state": "RUNNING",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "format_instance-58",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i2",
+    "name": "ARM_1",
+    "lifecycleState": "STOPPED",
+    "shape": "VM.Standard.A1.Flex",
+    "config": {
+     "ocpus": 2,
+     "memory_gb": 12
+    }
+   },
+   "ip": null,
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   }
+  },
+  "expected": {
+   "id": "i2",
+   "name": "ARM_1",
+   "publicIp": null,
+   "shape": "VM.Standard.A1.Flex",
+   "state": "STOPPED",
+   "ocpus": 2,
+   "memoryInGBs": 12,
+   "region": null,
+   "timeCreated": null,
+   "cpuModel": null,
+   "cpuError": "ssh fail",
+   "osVersion": "Ubuntu 24.04",
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "ARM_1",
+   "lifecycle-state": "STOPPED",
+   "time-created": null,
+   "public-ip": null
+  }
+ },
+ {
+  "name": "format_instance-59",
+  "op": "format_instance",
+  "input": {
+   "instance": {
+    "id": "i3",
+    "displayName": "old",
+    "state": "TERMINATED"
+   },
+   "ip": "203.0.113.3"
+  },
+  "expected": {
+   "id": "i3",
+   "name": "old",
+   "publicIp": "203.0.113.3",
+   "shape": null,
+   "state": "TERMINATED",
+   "ocpus": null,
+   "memoryInGBs": null,
+   "region": null,
+   "timeCreated": null,
+   "cpuModel": null,
+   "cpuError": null,
+   "osVersion": null,
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "old",
+   "lifecycle-state": "TERMINATED",
+   "time-created": null,
+   "public-ip": "203.0.113.3"
+  }
+ },
+ {
+  "name": "format_instance-60",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "watchdog": {
+    "i1": false
+   },
+   "ssh_port": {
+    "i9": 22
+   }
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "RUNNING",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": null,
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": null,
+   "cpuError": null,
+   "osVersion": null,
+   "watchdog": false,
+   "sshPort": {
+    "i9": 22
+   },
+   "display-name": "AMD_1",
+   "lifecycle-state": "RUNNING",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "format_instance-61",
+  "op": "format_instance",
+  "input": {
+   "inst": {},
+   "ip": null
+  },
+  "expected": {
+   "id": null,
+   "name": null,
+   "publicIp": null,
+   "shape": null,
+   "state": null,
+   "ocpus": null,
+   "memoryInGBs": null,
+   "region": null,
+   "timeCreated": null,
+   "cpuModel": null,
+   "cpuError": null,
+   "osVersion": null,
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": null,
+   "lifecycle-state": null,
+   "time-created": null,
+   "public-ip": null
+  }
+ },
+ {
+  "name": "format_instance-62",
+  "op": "format_instance",
+  "input": {},
+  "expected": {
+   "id": null,
+   "name": null,
+   "publicIp": null,
+   "shape": null,
+   "state": null,
+   "ocpus": null,
+   "memoryInGBs": null,
+   "region": null,
+   "timeCreated": null,
+   "cpuModel": null,
+   "cpuError": null,
+   "osVersion": null,
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": null,
+   "lifecycle-state": null,
+   "time-created": null,
+   "public-ip": null
+  }
+ },
+ {
+  "name": "recorded_ssh_port-63",
+  "op": "recorded_ssh_port",
+  "input": {
+   "port": 16789
+  },
+  "expected": {
+   "port": 16789
+  }
+ },
+ {
+  "name": "recorded_ssh_port-64",
+  "op": "recorded_ssh_port",
+  "input": {
+   "port": 16789,
+   "error": true
+  },
+  "expected": {
+   "port": null
+  }
+ },
+ {
+  "name": "recorded_ssh_port-65",
+  "op": "recorded_ssh_port",
+  "input": {
+   "port": null
+  },
+  "expected": {
+   "port": null
+  }
+ },
+ {
+  "name": "recorded_ssh_port-66",
+  "op": "recorded_ssh_port",
+  "input": {},
+  "expected": {
+   "port": null
+  }
+ },
+ {
+  "name": "list_instances_route-67",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "running"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-68",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "state": "all"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     },
+     {
+      "id": "i2",
+      "name": "ARM_1",
+      "publicIp": "203.0.113.2",
+      "shape": "VM.Standard.A1.Flex",
+      "state": "STOPPED",
+      "ocpus": 2,
+      "memoryInGBs": 12,
+      "region": "ap-singapore-1",
+      "timeCreated": null,
+      "cpuModel": null,
+      "cpuError": "ssh fail",
+      "osVersion": "Ubuntu 24.04",
+      "watchdog": {
+       "i1": true
+      },
+      "sshPort": {
+       "i1": 16789
+      },
+      "display-name": "ARM_1",
+      "lifecycle-state": "STOPPED",
+      "time-created": null,
+      "public-ip": "203.0.113.2"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "all"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "all"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       },
+       {
+        "id": "i2",
+        "name": "ARM_1",
+        "publicIp": "203.0.113.2",
+        "shape": "VM.Standard.A1.Flex",
+        "state": "STOPPED",
+        "ocpus": 2,
+        "memoryInGBs": 12,
+        "region": "ap-singapore-1",
+        "timeCreated": null,
+        "cpuModel": null,
+        "cpuError": "ssh fail",
+        "osVersion": "Ubuntu 24.04",
+        "watchdog": {
+         "i1": true
+        },
+        "sshPort": {
+         "i1": 16789
+        },
+        "display-name": "ARM_1",
+        "lifecycle-state": "STOPPED",
+        "time-created": null,
+        "public-ip": "203.0.113.2"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "all"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-69",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "state": "ALL"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     },
+     {
+      "id": "i2",
+      "name": "ARM_1",
+      "publicIp": "203.0.113.2",
+      "shape": "VM.Standard.A1.Flex",
+      "state": "STOPPED",
+      "ocpus": 2,
+      "memoryInGBs": 12,
+      "region": "ap-singapore-1",
+      "timeCreated": null,
+      "cpuModel": null,
+      "cpuError": "ssh fail",
+      "osVersion": "Ubuntu 24.04",
+      "watchdog": {
+       "i1": true
+      },
+      "sshPort": {
+       "i1": 16789
+      },
+      "display-name": "ARM_1",
+      "lifecycle-state": "STOPPED",
+      "time-created": null,
+      "public-ip": "203.0.113.2"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "all"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "all"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       },
+       {
+        "id": "i2",
+        "name": "ARM_1",
+        "publicIp": "203.0.113.2",
+        "shape": "VM.Standard.A1.Flex",
+        "state": "STOPPED",
+        "ocpus": 2,
+        "memoryInGBs": 12,
+        "region": "ap-singapore-1",
+        "timeCreated": null,
+        "cpuModel": null,
+        "cpuError": "ssh fail",
+        "osVersion": "Ubuntu 24.04",
+        "watchdog": {
+         "i1": true
+        },
+        "sshPort": {
+         "i1": 16789
+        },
+        "display-name": "ARM_1",
+        "lifecycle-state": "STOPPED",
+        "time-created": null,
+        "public-ip": "203.0.113.2"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "all"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-70",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "instances": [
+       {
+        "id": "i1",
+        "watchdog": false,
+        "sshPort": 22
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "instances": [
+     {
+      "id": "i1",
+      "watchdog": true,
+      "sshPort": 16789
+     }
+    ]
+   },
+   "cached": true,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "call": []
+  }
+ },
+ {
+  "name": "list_instances_route-71",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "instances": [
+       {
+        "id": "i1",
+        "watchdog": false,
+        "sshPort": 22
+       }
+      ]
+     }
+    }
+   ],
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "running"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-72",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 3000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "instances": [
+       {
+        "id": "i1",
+        "watchdog": false,
+        "sshPort": 22
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "cache_put": true,
+   "expires": 3030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 3030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "running"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-73",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "error_stage": "resolve_value",
+   "error_text": "未知账号：X",
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "instances": [
+       {
+        "id": "i1",
+        "watchdog": false,
+        "sshPort": 22
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号：X"
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "call": []
+  }
+ },
+ {
+  "name": "list_instances_route-74",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "error_stage": "value",
+   "error_text": "未知账号：X"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号：X"
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "call": []
+  }
+ },
+ {
+  "name": "list_instances_route-75",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：boom"
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "call": []
+  }
+ },
+ {
+  "name": "list_instances_route-76",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "ip_error": true,
+   "fallback_ips": [
+    "203.0.113.7"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.7",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.7"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.7",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.7"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "running"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-77",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "ips": [
+    "203.0.113.8",
+    "203.0.113.9"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.8",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.8"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.8",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.8"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "running"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-78",
+  "op": "list_instances_route",
+  "input": {
+   "raw": [],
+   "now": 1000
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": null,
+    "instances": []
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    null,
+    "running"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      null,
+      "running"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": null,
+      "instances": []
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": null,
+      "state": "running"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-79",
+  "op": "list_instances_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": null,
+    "instances": []
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    null,
+    "running"
+   ],
+   "cache_put": true,
+   "expires": null,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      null,
+      "running"
+     ],
+     "expires": null,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": null,
+      "instances": []
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": null,
+      "state": "running"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "batch_instances_route-80",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "start",
+    "ids": [
+     "i1",
+     "i2"
+    ]
+   },
+   "result": {
+    "succeeded": [
+     "i1"
+    ],
+    "failed": [
+     "i2"
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "action": "start",
+    "succeeded": [
+     "i1"
+    ],
+    "failed": [
+     "i2"
+    ]
+   },
+   "call": [
+    {
+     "batch": {
+      "action": "start",
+      "ids": [
+       "i1",
+       "i2"
+      ],
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "batch_instances_route-81",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "stop",
+    "ids": [
+     "i1"
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "action": "stop",
+    "succeeded": [],
+    "failed": []
+   },
+   "call": [
+    {
+     "batch": {
+      "action": "stop",
+      "ids": [
+       "i1"
+      ],
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "batch_instances_route-82",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "restart",
+    "ids": [
+     "i1"
+    ]
+   },
+   "result": {
+    "succeeded": [
+     {
+      "id": "i1"
+     }
+    ],
+    "failed": []
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "action": "restart",
+    "succeeded": [
+     {
+      "id": "i1"
+     }
+    ],
+    "failed": []
+   },
+   "call": [
+    {
+     "batch": {
+      "action": "restart",
+      "ids": [
+       "i1"
+      ],
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "batch_instances_route-83",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "terminate",
+    "ids": [
+     "i1"
+    ],
+    "confirm": true,
+    "confirm_names": {
+     "i1": "AMD_1"
+    }
+   },
+   "current_names": {
+    "i1": "AMD_1"
+   },
+   "result": {
+    "succeeded": [
+     "i1"
+    ],
+    "failed": []
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "action": "terminate",
+    "succeeded": [
+     "i1"
+    ],
+    "failed": []
+   },
+   "call": [
+    {
+     "batch": {
+      "action": "terminate",
+      "ids": [
+       "i1"
+      ],
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota",
+    "volumes"
+   ],
+   "delete": [
+    {
+     "cpu": "i1"
+    },
+    {
+     "credential": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "batch_instances_route-84",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "terminate",
+    "ids": [
+     "i1"
+    ]
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "批量删除需要确认：请求体须含 confirm=true"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "batch_instances_route-85",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "terminate",
+    "ids": [
+     "i1"
+    ],
+    "confirm": true,
+    "confirm_names": {
+     "i1": "x"
+    }
+   },
+   "current_names": {
+    "i1": "AMD_1"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "批量删除：实例名称确认不匹配，请刷新后重试"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "batch_instances_route-86",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "bogus",
+    "ids": [
+     "i1"
+    ]
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知的批量动作：bogus（只支持 start/stop/restart/terminate）"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "batch_instances_route-87",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "start",
+    "ids": []
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请至少选一台实例"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "batch_instances_route-88",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "start",
+    "ids": [
+     "i1"
+    ]
+   },
+   "error_stage": "value",
+   "error_text": "未知账号"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "batch_instances_route-89",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "start",
+    "ids": [
+     "i1"
+    ]
+   },
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "batch_instances_route-90",
+  "op": "batch_instances_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知的批量动作：None（只支持 start/stop/restart/terminate）"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "cpu_models_route-91",
+  "op": "cpu_models_route",
+  "input": {
+   "models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "cpu_models": {
+     "i1": "EPYC"
+    },
+    "models": {
+     "i1": "EPYC"
+    }
+   }
+  }
+ },
+ {
+  "name": "cpu_models_route-92",
+  "op": "cpu_models_route",
+  "input": {
+   "models": {
+    "i1": "EPYC",
+    "i2": ""
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "cpu_models": {
+     "i1": "EPYC"
+    },
+    "models": {
+     "i1": "EPYC"
+    }
+   }
+  }
+ },
+ {
+  "name": "cpu_models_route-93",
+  "op": "cpu_models_route",
+  "input": {
+   "models": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "cpu_models": {},
+    "models": {}
+   }
+  }
+ },
+ {
+  "name": "cpu_models_route-94",
+  "op": "cpu_models_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "cpu_models": {},
+    "models": {}
+   }
+  }
+ },
+ {
+  "name": "instance_detail_route-95",
+  "op": "instance_detail_route",
+  "input": {
+   "id": "i1",
+   "data": {
+    "data": {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   },
+   "public_ip": "203.0.113.1",
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "labels": {
+    "team": "a"
+   },
+   "ad": "ad1",
+   "vnics": [
+    {
+     "is-primary": false,
+     "private-ip": "10.0.0.2"
+    },
+    {
+     "isPrimary": true,
+     "privateIp": "10.0.0.1"
+    }
+   ],
+   "ipv6s": [
+    {
+     "ip-address": "2001:db8::1"
+    },
+    "2001:db8::2"
+   ],
+   "attachments": [
+    {
+     "instance-id": "i2",
+     "state": "ATTACHED"
+    },
+    {
+     "instanceId": "i1",
+     "lifecycleState": "ATTACHED",
+     "volumeId": "v1"
+    }
+   ],
+   "volume": {
+    "id": "v1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": {
+     "id": "i1",
+     "name": "AMD_1",
+     "publicIp": "203.0.113.1",
+     "shape": "VM.Standard.E2.1.Micro",
+     "state": "RUNNING",
+     "ocpus": 1,
+     "memoryInGBs": 1,
+     "region": null,
+     "timeCreated": "2026-01-01T00:00:00Z",
+     "cpuModel": "EPYC",
+     "cpuError": null,
+     "osVersion": "Debian 13",
+     "watchdog": null,
+     "sshPort": null,
+     "display-name": "AMD_1",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "public-ip": "203.0.113.1"
+    },
+    "publicIp": "203.0.113.1",
+    "cpuModel": "EPYC",
+    "cpuError": null,
+    "labels": {
+     "team": "a"
+    },
+    "osVersion": "Debian 13",
+    "privateIp": "10.0.0.1",
+    "ipv6Addresses": [
+     "2001:db8::1",
+     "2001:db8::2"
+    ],
+    "ipv6Disabled": false,
+    "bootVolumeId": "v1",
+    "bootVolumeSizeInGBs": 47,
+    "bootVolumeVpusPerGB": 10,
+    "bootVolumeState": "AVAILABLE",
+    "bootAttachmentState": "ATTACHED"
+   },
+   "call": [
+    {
+     "get_instance": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "instance_detail_route-96",
+  "op": "instance_detail_route",
+  "input": {
+   "id": "i2",
+   "data": {
+    "id": "i2",
+    "name": "ARM_1",
+    "lifecycleState": "STOPPED",
+    "shape": "VM.Standard.A1.Flex",
+    "config": {
+     "ocpus": 2,
+     "memory_gb": 12
+    }
+   },
+   "public_ip": "203.0.113.2",
+   "cpu_error": "ssh fail"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": {
+     "id": "i2",
+     "name": "ARM_1",
+     "publicIp": "203.0.113.2",
+     "shape": "VM.Standard.A1.Flex",
+     "state": "STOPPED",
+     "ocpus": 2,
+     "memoryInGBs": 12,
+     "region": null,
+     "timeCreated": null,
+     "cpuModel": null,
+     "cpuError": "ssh fail",
+     "osVersion": null,
+     "watchdog": null,
+     "sshPort": null,
+     "display-name": "ARM_1",
+     "lifecycle-state": "STOPPED",
+     "time-created": null,
+     "public-ip": "203.0.113.2"
+    },
+    "publicIp": "203.0.113.2",
+    "cpuModel": null,
+    "cpuError": "ssh fail",
+    "labels": {},
+    "osVersion": null,
+    "privateIp": null,
+    "ipv6Addresses": null,
+    "ipv6Disabled": null,
+    "bootVolumeId": null,
+    "bootVolumeSizeInGBs": null,
+    "bootVolumeVpusPerGB": null,
+    "bootVolumeState": null,
+    "bootAttachmentState": null
+   },
+   "call": [
+    {
+     "get_instance": {
+      "id": "i2",
+      "profile": null,
+      "region": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "instance_detail_route-97",
+  "op": "instance_detail_route",
+  "input": {
+   "id": "i1",
+   "data": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": null,
+   "cpu_model": "EPYC",
+   "os_version": "Debian 13"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": {
+     "id": "i1",
+     "name": "AMD_1",
+     "publicIp": null,
+     "shape": "VM.Standard.E2.1.Micro",
+     "state": "RUNNING",
+     "ocpus": 1,
+     "memoryInGBs": 1,
+     "region": null,
+     "timeCreated": "2026-01-01T00:00:00Z",
+     "cpuModel": "EPYC",
+     "cpuError": null,
+     "osVersion": "Debian 13",
+     "watchdog": null,
+     "sshPort": null,
+     "display-name": "AMD_1",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "public-ip": null
+    },
+    "publicIp": null,
+    "cpuModel": "EPYC",
+    "cpuError": null,
+    "labels": {},
+    "osVersion": "Debian 13",
+    "privateIp": null,
+    "ipv6Addresses": null,
+    "ipv6Disabled": null,
+    "bootVolumeId": null,
+    "bootVolumeSizeInGBs": null,
+    "bootVolumeVpusPerGB": null,
+    "bootVolumeState": null,
+    "bootAttachmentState": null
+   },
+   "call": [
+    {
+     "get_instance": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "instance_detail_route-98",
+  "op": "instance_detail_route",
+  "input": {
+   "id": "i1",
+   "data": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip_error": true,
+   "public_ip": "203.0.113.1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": {
+     "id": "i1",
+     "name": "AMD_1",
+     "publicIp": null,
+     "shape": "VM.Standard.E2.1.Micro",
+     "state": "RUNNING",
+     "ocpus": 1,
+     "memoryInGBs": 1,
+     "region": null,
+     "timeCreated": "2026-01-01T00:00:00Z",
+     "cpuModel": null,
+     "cpuError": null,
+     "osVersion": null,
+     "watchdog": null,
+     "sshPort": null,
+     "display-name": "AMD_1",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "public-ip": null
+    },
+    "publicIp": null,
+    "cpuModel": null,
+    "cpuError": null,
+    "labels": {},
+    "osVersion": null,
+    "privateIp": null,
+    "ipv6Addresses": null,
+    "ipv6Disabled": null,
+    "bootVolumeId": null,
+    "bootVolumeSizeInGBs": null,
+    "bootVolumeVpusPerGB": null,
+    "bootVolumeState": null,
+    "bootAttachmentState": null
+   },
+   "call": [
+    {
+     "get_instance": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "instance_detail_route-99",
+  "op": "instance_detail_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "value",
+   "error_text": "未知账号"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instance_detail_route-100",
+  "op": "instance_detail_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instance_detail_route-101",
+  "op": "instance_detail_route",
+  "input": {
+   "id": "i1",
+   "data": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "extras": {
+    "privateIp": "10.0.0.1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": {
+     "id": "i1",
+     "name": "AMD_1",
+     "publicIp": null,
+     "shape": "VM.Standard.E2.1.Micro",
+     "state": "RUNNING",
+     "ocpus": 1,
+     "memoryInGBs": 1,
+     "region": null,
+     "timeCreated": "2026-01-01T00:00:00Z",
+     "cpuModel": null,
+     "cpuError": null,
+     "osVersion": null,
+     "watchdog": null,
+     "sshPort": null,
+     "display-name": "AMD_1",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "public-ip": null
+    },
+    "publicIp": null,
+    "cpuModel": null,
+    "cpuError": null,
+    "labels": {},
+    "osVersion": null,
+    "privateIp": "10.0.0.1"
+   },
+   "call": [
+    {
+     "get_instance": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "instance_detail_route-102",
+  "op": "instance_detail_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": {
+     "id": null,
+     "name": null,
+     "publicIp": null,
+     "shape": null,
+     "state": null,
+     "ocpus": null,
+     "memoryInGBs": null,
+     "region": null,
+     "timeCreated": null,
+     "cpuModel": null,
+     "cpuError": null,
+     "osVersion": null,
+     "watchdog": null,
+     "sshPort": null,
+     "display-name": null,
+     "lifecycle-state": null,
+     "time-created": null,
+     "public-ip": null
+    },
+    "publicIp": null,
+    "cpuModel": null,
+    "cpuError": null,
+    "labels": {},
+    "osVersion": null,
+    "privateIp": null,
+    "ipv6Addresses": null,
+    "ipv6Disabled": null,
+    "bootVolumeId": null,
+    "bootVolumeSizeInGBs": null,
+    "bootVolumeVpusPerGB": null,
+    "bootVolumeState": null,
+    "bootAttachmentState": null
+   },
+   "call": [
+    {
+     "get_instance": {
+      "id": null,
+      "profile": null,
+      "region": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "get_root_password_route-103",
+  "op": "get_root_password_route",
+  "input": {
+   "password_present": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "has_password": true
+   }
+  }
+ },
+ {
+  "name": "get_root_password_route-104",
+  "op": "get_root_password_route",
+  "input": {
+   "password_present": false
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "has_password": false
+   }
+  }
+ },
+ {
+  "name": "get_root_password_route-105",
+  "op": "get_root_password_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "has_password": false
+   }
+  }
+ },
+ {
+  "name": "save_root_password_route-106",
+  "op": "save_root_password_route",
+  "input": {
+   "id": "i1",
+   "password_present": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "message": "SSH连接密码已保存"
+   },
+   "call": [
+    {
+     "save_password": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "save_root_password_route-107",
+  "op": "save_root_password_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "password_present": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "message": "SSH连接密码已保存"
+   },
+   "call": [
+    {
+     "save_password": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "save_root_password_route-108",
+  "op": "save_root_password_route",
+  "input": {
+   "id": "i1",
+   "password_present": false
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "密码不能为空"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "save_root_password_route-109",
+  "op": "save_root_password_route",
+  "input": {
+   "id": "i1",
+   "password_present": true,
+   "error_stage": "os"
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "保存密码失败，请稍后再试"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "save_root_password_route-110",
+  "op": "save_root_password_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "密码不能为空"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "delete_root_password_route-111",
+  "op": "delete_root_password_route",
+  "input": {
+   "id": "i1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "message": "SSH连接密码已删除"
+   },
+   "call": [
+    {
+     "delete_password": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "delete_root_password_route-112",
+  "op": "delete_root_password_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "os"
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "删除密码失败，请稍后再试"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "delete_root_password_route-113",
+  "op": "delete_root_password_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "message": "SSH连接密码已删除"
+   },
+   "call": [
+    {
+     "delete_password": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "instance_action_route-114",
+  "op": "instance_action_route",
+  "input": {
+   "id": "i1",
+   "action_name": "start"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "start"
+   },
+   "call": [
+    {
+     "start": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "instance_action_route-115",
+  "op": "instance_action_route",
+  "input": {
+   "id": "i1",
+   "action": "stop"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "stop"
+   },
+   "call": [
+    {
+     "stop": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "instance_action_route-116",
+  "op": "instance_action_route",
+  "input": {
+   "id": "i1",
+   "kind": "restart"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "restart"
+   },
+   "call": [
+    {
+     "restart": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "instance_action_route-117",
+  "op": "instance_action_route",
+  "input": {
+   "id": "i1",
+   "action_name": "terminate"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "terminate"
+   },
+   "call": [
+    {
+     "terminate": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": [
+    {
+     "cpu": "i1"
+    },
+    {
+     "os": "i1"
+    },
+    {
+     "credential": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "instance_action_route-118",
+  "op": "instance_action_route",
+  "input": {
+   "id": "i1",
+   "action_name": "start",
+   "error_stage": "value",
+   "error_text": "未知账号"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instance_action_route-119",
+  "op": "instance_action_route",
+  "input": {
+   "id": "i1",
+   "action_name": "start",
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instance_action_route-120",
+  "op": "instance_action_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": null,
+    "action": null
+   },
+   "call": [
+    {
+     "action": {
+      "id": null,
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "instance_console_route-121",
+  "op": "instance_console_route",
+  "input": {
+   "id": "i1",
+   "connection": {
+    "id": "c1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "console": {
+     "id": "c1"
+    }
+   },
+   "call": [
+    {
+     "console": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "instance_console_route-122",
+  "op": "instance_console_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "value",
+   "error_text": "未知账号"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instance_console_route-123",
+  "op": "instance_console_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instance_console_route-124",
+  "op": "instance_console_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": null,
+    "console": null
+   },
+   "call": [
+    {
+     "console": {
+      "id": null,
+      "profile": null,
+      "region": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "rename_instance_route-125",
+  "op": "rename_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "name": " AMD_2 "
+   },
+   "detail": {
+    "name": "AMD_1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "instance": {
+     "name": "AMD_2",
+     "displayName": "AMD_2"
+    }
+   },
+   "call": [
+    {
+     "rename": {
+      "id": "i1",
+      "name": "AMD_2",
+      "original_name": "AMD_1"
+     }
+    }
+   ],
+   "clear": [
+    "instances"
+   ]
+  }
+ },
+ {
+  "name": "rename_instance_route-126",
+  "op": "rename_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "name": "  "
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "新实例名不能为空"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "rename_instance_route-127",
+  "op": "rename_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {}
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "新实例名不能为空"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "rename_instance_route-128",
+  "op": "rename_instance_route",
+  "input": {
+   "id": "i1",
+   "name": "AMD_2",
+   "current_name": "AMD_1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "instance": {
+     "name": "AMD_2",
+     "displayName": "AMD_2"
+    }
+   },
+   "call": [
+    {
+     "rename": {
+      "id": "i1",
+      "name": "AMD_2",
+      "original_name": "AMD_1"
+     }
+    }
+   ],
+   "clear": [
+    "instances"
+   ]
+  }
+ },
+ {
+  "name": "rename_instance_route-129",
+  "op": "rename_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "name": "AMD_2"
+   },
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "rename_instance_route-130",
+  "op": "rename_instance_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "新实例名不能为空"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "dd_instance_route-131",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "password_present": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task_id": "t1",
+    "task": "t1",
+    "dd": true
+   },
+   "call": [
+    {
+     "dd_start": {
+      "id": "i1",
+      "name": "AMD_1",
+      "ip": "203.0.113.1",
+      "state": "RUNNING",
+      "shape": "VM.Standard.E2.1.Micro",
+      "password_present": true,
+      "token_present": true,
+      "chat": "c1"
+     }
+    }
+   ],
+   "clear": [
+    "instances"
+   ]
+  }
+ },
+ {
+  "name": "dd_instance_route-132",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm_name": "AMD_1"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "一键 DD 需要确认：请求体须含 confirm=true"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "dd_instance_route-133",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "x"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "确认名与实例当前名不符，请完整输入实例名再确认"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "dd_instance_route-134",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "password_present": true
+   },
+   "error_stage": "protected"
+  },
+  "expected": {
+   "status": 403,
+   "body": {
+    "ok": false,
+    "error": "该实例受保护，拒绝 DD"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "dd_instance_route-135",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "password_present": true
+   },
+   "error_stage": "conflict",
+   "error_text": "已有 DD 任务在运行"
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "已有 DD 任务在运行"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "dd_instance_route-136",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "password_present": true
+   },
+   "error_stage": "value",
+   "error_text": "未知账号"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "dd_instance_route-137",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "password_present": true
+   },
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "dd_instance_route-138",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "password_present": true
+   },
+   "error_stage": "resolve_value",
+   "error_text": "未知账号"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "dd_instance_route-139",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "password_present": true
+   },
+   "ip_error": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task_id": "t1",
+    "task": "t1",
+    "dd": true
+   },
+   "call": [
+    {
+     "dd_start": {
+      "id": "i1",
+      "name": "AMD_1",
+      "ip": null,
+      "state": "RUNNING",
+      "shape": "VM.Standard.E2.1.Micro",
+      "password_present": true,
+      "token_present": true,
+      "chat": "c1"
+     }
+    }
+   ],
+   "clear": [
+    "instances"
+   ]
+  }
+ },
+ {
+  "name": "dd_instance_route-140",
+  "op": "dd_instance_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "一键 DD 需要确认：请求体须含 confirm=true"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "terminate_instance_route-141",
+  "op": "terminate_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "preserve_boot_volume": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "terminated": true,
+    "preserve_boot_volume": true
+   },
+   "call": [
+    {
+     "terminate": {
+      "id": "i1",
+      "preserve_boot_volume": true
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "volumes",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": [
+    {
+     "cpu": "i1"
+    },
+    {
+     "credential": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "terminate_instance_route-142",
+  "op": "terminate_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "body": {
+    "confirm_name": "AMD_1"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "终止实例需要确认：请求体须含 confirm=true"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "terminate_instance_route-143",
+  "op": "terminate_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "body": {
+    "confirm": true,
+    "confirm_name": "x"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "确认名与实例当前名不符，请完整输入实例名再确认"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "terminate_instance_route-144",
+  "op": "terminate_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "preserve": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "terminated": true,
+    "preserve_boot_volume": false
+   },
+   "call": [
+    {
+     "terminate": {
+      "id": "i1",
+      "preserve_boot_volume": false
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "volumes",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": [
+    {
+     "cpu": "i1"
+    },
+    {
+     "credential": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "terminate_instance_route-145",
+  "op": "terminate_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "preserve_boot_volume": true
+   },
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "terminate_instance_route-146",
+  "op": "terminate_instance_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "终止实例需要确认：请求体须含 confirm=true"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "running_change_ip_task-147",
+  "op": "running_change_ip_task",
+  "input": {
+   "id": "i1",
+   "tasks": [
+    {
+     "id": "t1",
+     "kind": "change-ip",
+     "status": "running",
+     "detail": "instance i1",
+     "label": "换 IP"
+    },
+    {
+     "id": "t2",
+     "kind": "change_ip",
+     "status": "done",
+     "detail": "i1",
+     "label": ""
+    },
+    {
+     "id": "t3",
+     "kind": "other",
+     "status": "pending",
+     "detail": "i1",
+     "label": ""
+    }
+   ]
+  },
+  "expected": {
+   "task_id": "t1"
+  }
+ },
+ {
+  "name": "running_change_ip_task-148",
+  "op": "running_change_ip_task",
+  "input": {
+   "id": "i9",
+   "tasks": [
+    {
+     "id": "t1",
+     "kind": "change-ip",
+     "status": "running",
+     "detail": "instance i1",
+     "label": "换 IP"
+    },
+    {
+     "id": "t2",
+     "kind": "change_ip",
+     "status": "done",
+     "detail": "i1",
+     "label": ""
+    },
+    {
+     "id": "t3",
+     "kind": "other",
+     "status": "pending",
+     "detail": "i1",
+     "label": ""
+    }
+   ]
+  },
+  "expected": {
+   "task_id": null
+  }
+ },
+ {
+  "name": "running_change_ip_task-149",
+  "op": "running_change_ip_task",
+  "input": {
+   "id": "i1",
+   "tasks": []
+  },
+  "expected": {
+   "task_id": null
+  }
+ },
+ {
+  "name": "running_change_ip_task-150",
+  "op": "running_change_ip_task",
+  "input": {},
+  "expected": {
+   "task_id": null
+  }
+ },
+ {
+  "name": "sync_bound_dns-151",
+  "op": "sync_bound_dns",
+  "input": {
+   "old": "203.0.113.1",
+   "new": "203.0.113.9",
+   "result": {
+    "updated": [
+     {
+      "name": "a.example.com"
+     },
+     "b.example.com"
+    ],
+    "failed": []
+   }
+  },
+  "expected": {
+   "result": {
+    "updated": [
+     {
+      "name": "a.example.com"
+     },
+     "b.example.com"
+    ],
+    "failed": []
+   },
+   "logs": [
+    "绑定域名已同步到新 IP：a.example.com、b.example.com"
+   ],
+   "call": [
+    {
+     "sync_dns": {
+      "old": "203.0.113.1",
+      "new": "203.0.113.9"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "sync_bound_dns-152",
+  "op": "sync_bound_dns",
+  "input": {
+   "old": "203.0.113.1",
+   "new": "203.0.113.9",
+   "result": {
+    "updated": [],
+    "failed": [
+     {
+      "name": "a.example.com",
+      "error": "boom"
+     }
+    ]
+   }
+  },
+  "expected": {
+   "result": {
+    "updated": [],
+    "failed": [
+     {
+      "name": "a.example.com",
+      "error": "boom"
+     }
+    ]
+   },
+   "logs": [
+    "⚠️ 绑定域名同步失败（可重试）：a.example.com：boom"
+   ],
+   "call": [
+    {
+     "sync_dns": {
+      "old": "203.0.113.1",
+      "new": "203.0.113.9"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "sync_bound_dns-153",
+  "op": "sync_bound_dns",
+  "input": {
+   "old": "203.0.113.1",
+   "new": "203.0.113.9",
+   "result": {
+    "updated": [
+     "a.example.com"
+    ],
+    "failed": [
+     {
+      "name": "b.example.com",
+      "error": "x"
+     }
+    ]
+   }
+  },
+  "expected": {
+   "result": {
+    "updated": [
+     "a.example.com"
+    ],
+    "failed": [
+     {
+      "name": "b.example.com",
+      "error": "x"
+     }
+    ]
+   },
+   "logs": [
+    "绑定域名已同步到新 IP：a.example.com",
+    "⚠️ 绑定域名同步失败（可重试）：b.example.com：x"
+   ],
+   "call": [
+    {
+     "sync_dns": {
+      "old": "203.0.113.1",
+      "new": "203.0.113.9"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "sync_bound_dns-154",
+  "op": "sync_bound_dns",
+  "input": {
+   "old": "203.0.113.1",
+   "new": "203.0.113.9",
+   "error_text": "cf down"
+  },
+  "expected": {
+   "result": {
+    "status": "failed",
+    "old_ip": "203.0.113.1",
+    "new_ip": "203.0.113.9",
+    "updated": [],
+    "failed": [
+     {
+      "name": "*",
+      "error": "cf down"
+     }
+    ]
+   },
+   "logs": [],
+   "call": [
+    {
+     "sync_dns": {
+      "old": "203.0.113.1",
+      "new": "203.0.113.9"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "sync_bound_dns-155",
+  "op": "sync_bound_dns",
+  "input": {
+   "result": {}
+  },
+  "expected": {
+   "result": {},
+   "logs": [],
+   "call": [
+    {
+     "sync_dns": {
+      "old": null,
+      "new": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "sync_bound_dns-156",
+  "op": "sync_bound_dns",
+  "input": {},
+  "expected": {
+   "result": {},
+   "logs": [],
+   "call": [
+    {
+     "sync_dns": {
+      "old": null,
+      "new": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_models-157",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_instance-158",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   }
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "RUNNING",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": null,
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": "EPYC",
+   "cpuError": null,
+   "osVersion": "Debian 13",
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "AMD_1",
+   "lifecycle-state": "RUNNING",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "refresh_cpu_models-159",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "cpu_models": {},
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": [
+    {
+     "id": "i1",
+     "ip": "203.0.113.1",
+     "host": "203.0.113.1",
+     "need_cpu": true,
+     "need_os": false,
+     "worker": true,
+     "semaphore": 2
+    }
+   ],
+   "skipped": [],
+   "in_flight": [
+    "i1"
+   ],
+   "call": [
+    {
+     "refresh_cpu_background": [
+      "i1"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_instance-160",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "cpu_models": {},
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   }
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "RUNNING",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": null,
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": null,
+   "cpuError": null,
+   "osVersion": "Debian 13",
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "AMD_1",
+   "lifecycle-state": "RUNNING",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "refresh_cpu_models-161",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "cpu_models": null,
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": [
+    {
+     "id": "i1",
+     "ip": "203.0.113.1",
+     "host": "203.0.113.1",
+     "need_cpu": true,
+     "need_os": false,
+     "worker": true,
+     "semaphore": 2
+    }
+   ],
+   "skipped": [],
+   "in_flight": [
+    "i1"
+   ],
+   "call": [
+    {
+     "refresh_cpu_background": [
+      "i1"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_instance-162",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "cpu_models": null,
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   }
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "RUNNING",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": null,
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": null,
+   "cpuError": null,
+   "osVersion": "Debian 13",
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "AMD_1",
+   "lifecycle-state": "RUNNING",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "refresh_cpu_models-163",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "STOPPED",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_instance-164",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "STOPPED",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   }
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "STOPPED",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": null,
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": "EPYC",
+   "cpuError": null,
+   "osVersion": "Debian 13",
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "AMD_1",
+   "lifecycle-state": "STOPPED",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "refresh_cpu_models-165",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "STOPPED",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "cpu_models": {},
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_instance-166",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "STOPPED",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "cpu_models": {},
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   }
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "STOPPED",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": null,
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": null,
+   "cpuError": null,
+   "osVersion": "Debian 13",
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "AMD_1",
+   "lifecycle-state": "STOPPED",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "refresh_cpu_models-167",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "STOPPED",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "cpu_models": null,
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_instance-168",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "STOPPED",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "cpu_models": null,
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   }
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "STOPPED",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": null,
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": null,
+   "cpuError": null,
+   "osVersion": "Debian 13",
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "AMD_1",
+   "lifecycle-state": "STOPPED",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "refresh_cpu_models-169",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "TERMINATED",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_instance-170",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "TERMINATED",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   }
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "TERMINATED",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": null,
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": "EPYC",
+   "cpuError": null,
+   "osVersion": "Debian 13",
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "AMD_1",
+   "lifecycle-state": "TERMINATED",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "refresh_cpu_models-171",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "TERMINATED",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "cpu_models": {},
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_instance-172",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "TERMINATED",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "cpu_models": {},
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   }
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "TERMINATED",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": null,
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": null,
+   "cpuError": null,
+   "osVersion": "Debian 13",
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "AMD_1",
+   "lifecycle-state": "TERMINATED",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "refresh_cpu_models-173",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "TERMINATED",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "cpu_models": null,
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_instance-174",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "TERMINATED",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "cpu_models": null,
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   }
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "TERMINATED",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": null,
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": null,
+   "cpuError": null,
+   "osVersion": "Debian 13",
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "AMD_1",
+   "lifecycle-state": "TERMINATED",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "refresh_cpu_models-175",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "STARTING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_instance-176",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "STARTING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   }
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "STARTING",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": null,
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": "EPYC",
+   "cpuError": null,
+   "osVersion": "Debian 13",
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "AMD_1",
+   "lifecycle-state": "STARTING",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "refresh_cpu_models-177",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "STARTING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "cpu_models": {},
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_instance-178",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "STARTING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "cpu_models": {},
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   }
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "STARTING",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": null,
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": null,
+   "cpuError": null,
+   "osVersion": "Debian 13",
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "AMD_1",
+   "lifecycle-state": "STARTING",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "refresh_cpu_models-179",
+  "op": "refresh_cpu_models",
+  "input": {
+   "instances": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "STARTING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    }
+   ],
+   "ips": [
+    "203.0.113.1"
+   ],
+   "cpu_models": null,
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "now": 1000
+  },
+  "expected": {
+   "selected": [],
+   "skipped": [
+    "i1"
+   ],
+   "in_flight": [],
+   "call": [
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_instance-180",
+  "op": "format_instance",
+  "input": {
+   "inst": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "STARTING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "ip": "203.0.113.1",
+   "cpu_models": null,
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   }
+  },
+  "expected": {
+   "id": "i1",
+   "name": "AMD_1",
+   "publicIp": "203.0.113.1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "state": "STARTING",
+   "ocpus": 1,
+   "memoryInGBs": 1,
+   "region": null,
+   "timeCreated": "2026-01-01T00:00:00Z",
+   "cpuModel": null,
+   "cpuError": null,
+   "osVersion": "Debian 13",
+   "watchdog": null,
+   "sshPort": null,
+   "display-name": "AMD_1",
+   "lifecycle-state": "STARTING",
+   "time-created": "2026-01-01T00:00:00Z",
+   "public-ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "batch_instances_route-181",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "start",
+    "ids": [
+     "i1",
+     "i2"
+    ],
+    "confirm": true,
+    "confirm_names": {
+     "i1": "AMD_1",
+     "i2": "ARM_1"
+    }
+   },
+   "current_names": {
+    "i1": "AMD_1",
+    "i2": "ARM_1"
+   },
+   "result": {
+    "succeeded": [
+     "i1"
+    ],
+    "failed": [
+     "i2"
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "action": "start",
+    "succeeded": [
+     "i1"
+    ],
+    "failed": [
+     "i2"
+    ]
+   },
+   "call": [
+    {
+     "batch": {
+      "action": "start",
+      "ids": [
+       "i1",
+       "i2"
+      ],
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "instance_action_route-182",
+  "op": "instance_action_route",
+  "input": {
+   "id": "i1",
+   "action_name": "start"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "start"
+   },
+   "call": [
+    {
+     "start": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "batch_instances_route-183",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "stop",
+    "ids": [
+     "i1",
+     "i2"
+    ],
+    "confirm": true,
+    "confirm_names": {
+     "i1": "AMD_1",
+     "i2": "ARM_1"
+    }
+   },
+   "current_names": {
+    "i1": "AMD_1",
+    "i2": "ARM_1"
+   },
+   "result": {
+    "succeeded": [
+     "i1"
+    ],
+    "failed": [
+     "i2"
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "action": "stop",
+    "succeeded": [
+     "i1"
+    ],
+    "failed": [
+     "i2"
+    ]
+   },
+   "call": [
+    {
+     "batch": {
+      "action": "stop",
+      "ids": [
+       "i1",
+       "i2"
+      ],
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "instance_action_route-184",
+  "op": "instance_action_route",
+  "input": {
+   "id": "i1",
+   "action_name": "stop"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "stop"
+   },
+   "call": [
+    {
+     "stop": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "batch_instances_route-185",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "restart",
+    "ids": [
+     "i1",
+     "i2"
+    ],
+    "confirm": true,
+    "confirm_names": {
+     "i1": "AMD_1",
+     "i2": "ARM_1"
+    }
+   },
+   "current_names": {
+    "i1": "AMD_1",
+    "i2": "ARM_1"
+   },
+   "result": {
+    "succeeded": [
+     "i1"
+    ],
+    "failed": [
+     "i2"
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "action": "restart",
+    "succeeded": [
+     "i1"
+    ],
+    "failed": [
+     "i2"
+    ]
+   },
+   "call": [
+    {
+     "batch": {
+      "action": "restart",
+      "ids": [
+       "i1",
+       "i2"
+      ],
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "instance_action_route-186",
+  "op": "instance_action_route",
+  "input": {
+   "id": "i1",
+   "action_name": "restart"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "restart"
+   },
+   "call": [
+    {
+     "restart": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "batch_instances_route-187",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "terminate",
+    "ids": [
+     "i1",
+     "i2"
+    ],
+    "confirm": true,
+    "confirm_names": {
+     "i1": "AMD_1",
+     "i2": "ARM_1"
+    }
+   },
+   "current_names": {
+    "i1": "AMD_1",
+    "i2": "ARM_1"
+   },
+   "result": {
+    "succeeded": [
+     "i1"
+    ],
+    "failed": [
+     "i2"
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "action": "terminate",
+    "succeeded": [
+     "i1"
+    ],
+    "failed": [
+     "i2"
+    ]
+   },
+   "call": [
+    {
+     "batch": {
+      "action": "terminate",
+      "ids": [
+       "i1",
+       "i2"
+      ],
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota",
+    "volumes"
+   ],
+   "delete": [
+    {
+     "cpu": "i1"
+    },
+    {
+     "credential": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "instance_action_route-188",
+  "op": "instance_action_route",
+  "input": {
+   "id": "i1",
+   "action_name": "terminate"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "terminate"
+   },
+   "call": [
+    {
+     "terminate": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": [
+    {
+     "cpu": "i1"
+    },
+    {
+     "os": "i1"
+    },
+    {
+     "credential": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "batch_instances_route-189",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": "bogus",
+    "ids": [
+     "i1",
+     "i2"
+    ],
+    "confirm": true,
+    "confirm_names": {
+     "i1": "AMD_1",
+     "i2": "ARM_1"
+    }
+   },
+   "current_names": {
+    "i1": "AMD_1",
+    "i2": "ARM_1"
+   },
+   "result": {
+    "succeeded": [
+     "i1"
+    ],
+    "failed": [
+     "i2"
+    ]
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知的批量动作：bogus（只支持 start/stop/restart/terminate）"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instance_action_route-190",
+  "op": "instance_action_route",
+  "input": {
+   "id": "i1",
+   "action_name": "bogus"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "bogus"
+   },
+   "call": [
+    {
+     "bogus": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "batch_instances_route-191",
+  "op": "batch_instances_route",
+  "input": {
+   "body": {
+    "action": null,
+    "ids": [
+     "i1",
+     "i2"
+    ],
+    "confirm": true,
+    "confirm_names": {
+     "i1": "AMD_1",
+     "i2": "ARM_1"
+    }
+   },
+   "current_names": {
+    "i1": "AMD_1",
+    "i2": "ARM_1"
+   },
+   "result": {
+    "succeeded": [
+     "i1"
+    ],
+    "failed": [
+     "i2"
+    ]
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知的批量动作：None（只支持 start/stop/restart/terminate）"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instance_action_route-192",
+  "op": "instance_action_route",
+  "input": {
+   "id": "i1",
+   "action_name": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": null
+   },
+   "call": [
+    {
+     "action": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    }
+   ],
+   "clear": [
+    "instances",
+    "cloudreport",
+    "quota"
+   ],
+   "delete": []
+  }
+ },
+ {
+  "name": "dd_instance_route-193",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "password_present": true
+   },
+   "error_stage": "value",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instance_detail_route-194",
+  "op": "instance_detail_route",
+  "input": {
+   "id": "i1",
+   "data": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "error_stage": "value",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "dd_instance_route-195",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "password_present": true
+   },
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instance_detail_route-196",
+  "op": "instance_detail_route",
+  "input": {
+   "id": "i1",
+   "data": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "dd_instance_route-197",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "password_present": true
+   },
+   "error_stage": "other",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instance_detail_route-198",
+  "op": "instance_detail_route",
+  "input": {
+   "id": "i1",
+   "data": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "error_stage": "other",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "dd_instance_route-199",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "password_present": true
+   },
+   "error_stage": "protected",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 403,
+   "body": {
+    "ok": false,
+    "error": "boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instance_detail_route-200",
+  "op": "instance_detail_route",
+  "input": {
+   "id": "i1",
+   "data": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "error_stage": "protected",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": {
+     "id": "i1",
+     "name": "AMD_1",
+     "publicIp": "203.0.113.1",
+     "shape": "VM.Standard.E2.1.Micro",
+     "state": "RUNNING",
+     "ocpus": 1,
+     "memoryInGBs": 1,
+     "region": null,
+     "timeCreated": "2026-01-01T00:00:00Z",
+     "cpuModel": null,
+     "cpuError": null,
+     "osVersion": null,
+     "watchdog": null,
+     "sshPort": null,
+     "display-name": "AMD_1",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "public-ip": "203.0.113.1"
+    },
+    "publicIp": "203.0.113.1",
+    "cpuModel": null,
+    "cpuError": null,
+    "labels": {},
+    "osVersion": null,
+    "privateIp": null,
+    "ipv6Addresses": null,
+    "ipv6Disabled": null,
+    "bootVolumeId": null,
+    "bootVolumeSizeInGBs": null,
+    "bootVolumeVpusPerGB": null,
+    "bootVolumeState": null,
+    "bootAttachmentState": null
+   },
+   "call": [
+    {
+     "get_instance": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    },
+    {
+     "refresh_detail": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "dd_instance_route-201",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "password_present": true
+   },
+   "error_stage": "conflict",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "boom"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instance_detail_route-202",
+  "op": "instance_detail_route",
+  "input": {
+   "id": "i1",
+   "data": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "error_stage": "conflict",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": {
+     "id": "i1",
+     "name": "AMD_1",
+     "publicIp": "203.0.113.1",
+     "shape": "VM.Standard.E2.1.Micro",
+     "state": "RUNNING",
+     "ocpus": 1,
+     "memoryInGBs": 1,
+     "region": null,
+     "timeCreated": "2026-01-01T00:00:00Z",
+     "cpuModel": null,
+     "cpuError": null,
+     "osVersion": null,
+     "watchdog": null,
+     "sshPort": null,
+     "display-name": "AMD_1",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "public-ip": "203.0.113.1"
+    },
+    "publicIp": "203.0.113.1",
+    "cpuModel": null,
+    "cpuError": null,
+    "labels": {},
+    "osVersion": null,
+    "privateIp": null,
+    "ipv6Addresses": null,
+    "ipv6Disabled": null,
+    "bootVolumeId": null,
+    "bootVolumeSizeInGBs": null,
+    "bootVolumeVpusPerGB": null,
+    "bootVolumeState": null,
+    "bootAttachmentState": null
+   },
+   "call": [
+    {
+     "get_instance": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    },
+    {
+     "refresh_detail": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "dd_instance_route-203",
+  "op": "dd_instance_route",
+  "input": {
+   "id": "i1",
+   "current": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "task_id": "t1",
+   "token_present": true,
+   "chat": "c1",
+   "body": {
+    "confirm": true,
+    "confirm_name": "AMD_1",
+    "password_present": true
+   },
+   "error_stage": null,
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task_id": "t1",
+    "task": "t1",
+    "dd": true
+   },
+   "call": [
+    {
+     "dd_start": {
+      "id": "i1",
+      "name": "AMD_1",
+      "ip": "203.0.113.1",
+      "state": "RUNNING",
+      "shape": "VM.Standard.E2.1.Micro",
+      "password_present": true,
+      "token_present": true,
+      "chat": "c1"
+     }
+    }
+   ],
+   "clear": [
+    "instances"
+   ]
+  }
+ },
+ {
+  "name": "instance_detail_route-204",
+  "op": "instance_detail_route",
+  "input": {
+   "id": "i1",
+   "data": {
+    "id": "i1",
+    "name": "AMD_1",
+    "state": "RUNNING",
+    "shape": "VM.Standard.E2.1.Micro",
+    "config": {
+     "ocpus": 1,
+     "memoryInGBs": 1
+    },
+    "timeCreated": "2026-01-01T00:00:00Z"
+   },
+   "public_ip": "203.0.113.1",
+   "error_stage": null,
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": {
+     "id": "i1",
+     "name": "AMD_1",
+     "publicIp": "203.0.113.1",
+     "shape": "VM.Standard.E2.1.Micro",
+     "state": "RUNNING",
+     "ocpus": 1,
+     "memoryInGBs": 1,
+     "region": null,
+     "timeCreated": "2026-01-01T00:00:00Z",
+     "cpuModel": null,
+     "cpuError": null,
+     "osVersion": null,
+     "watchdog": null,
+     "sshPort": null,
+     "display-name": "AMD_1",
+     "lifecycle-state": "RUNNING",
+     "time-created": "2026-01-01T00:00:00Z",
+     "public-ip": "203.0.113.1"
+    },
+    "publicIp": "203.0.113.1",
+    "cpuModel": null,
+    "cpuError": null,
+    "labels": {},
+    "osVersion": null,
+    "privateIp": null,
+    "ipv6Addresses": null,
+    "ipv6Disabled": null,
+    "bootVolumeId": null,
+    "bootVolumeSizeInGBs": null,
+    "bootVolumeVpusPerGB": null,
+    "bootVolumeState": null,
+    "bootAttachmentState": null
+   },
+   "call": [
+    {
+     "get_instance": {
+      "id": "i1",
+      "profile": null,
+      "region": null
+     }
+    },
+    {
+     "refresh_detail": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-205",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "state": "all"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     },
+     {
+      "id": "i2",
+      "name": "ARM_1",
+      "publicIp": "203.0.113.2",
+      "shape": "VM.Standard.A1.Flex",
+      "state": "STOPPED",
+      "ocpus": 2,
+      "memoryInGBs": 12,
+      "region": "ap-singapore-1",
+      "timeCreated": null,
+      "cpuModel": null,
+      "cpuError": "ssh fail",
+      "osVersion": "Ubuntu 24.04",
+      "watchdog": {
+       "i1": true
+      },
+      "sshPort": {
+       "i1": 16789
+      },
+      "display-name": "ARM_1",
+      "lifecycle-state": "STOPPED",
+      "time-created": null,
+      "public-ip": "203.0.113.2"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "all"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "all"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       },
+       {
+        "id": "i2",
+        "name": "ARM_1",
+        "publicIp": "203.0.113.2",
+        "shape": "VM.Standard.A1.Flex",
+        "state": "STOPPED",
+        "ocpus": 2,
+        "memoryInGBs": 12,
+        "region": "ap-singapore-1",
+        "timeCreated": null,
+        "cpuModel": null,
+        "cpuError": "ssh fail",
+        "osVersion": "Ubuntu 24.04",
+        "watchdog": {
+         "i1": true
+        },
+        "sshPort": {
+         "i1": 16789
+        },
+        "display-name": "ARM_1",
+        "lifecycle-state": "STOPPED",
+        "time-created": null,
+        "public-ip": "203.0.113.2"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "all"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-206",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "state": "all",
+   "refresh": true,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "instances": [
+       {
+        "id": "i1",
+        "watchdog": false,
+        "sshPort": 22
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     },
+     {
+      "id": "i2",
+      "name": "ARM_1",
+      "publicIp": "203.0.113.2",
+      "shape": "VM.Standard.A1.Flex",
+      "state": "STOPPED",
+      "ocpus": 2,
+      "memoryInGBs": 12,
+      "region": "ap-singapore-1",
+      "timeCreated": null,
+      "cpuModel": null,
+      "cpuError": "ssh fail",
+      "osVersion": "Ubuntu 24.04",
+      "watchdog": {
+       "i1": true
+      },
+      "sshPort": {
+       "i1": 16789
+      },
+      "display-name": "ARM_1",
+      "lifecycle-state": "STOPPED",
+      "time-created": null,
+      "public-ip": "203.0.113.2"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "all"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "instances": [
+       {
+        "id": "i1",
+        "watchdog": false,
+        "sshPort": 22
+       }
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "all"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       },
+       {
+        "id": "i2",
+        "name": "ARM_1",
+        "publicIp": "203.0.113.2",
+        "shape": "VM.Standard.A1.Flex",
+        "state": "STOPPED",
+        "ocpus": 2,
+        "memoryInGBs": 12,
+        "region": "ap-singapore-1",
+        "timeCreated": null,
+        "cpuModel": null,
+        "cpuError": "ssh fail",
+        "osVersion": "Ubuntu 24.04",
+        "watchdog": {
+         "i1": true
+        },
+        "sshPort": {
+         "i1": 16789
+        },
+        "display-name": "ARM_1",
+        "lifecycle-state": "STOPPED",
+        "time-created": null,
+        "public-ip": "203.0.113.2"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "all"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-207",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "state": "running"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "running"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-208",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "state": "running",
+   "refresh": true,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "instances": [
+       {
+        "id": "i1",
+        "watchdog": false,
+        "sshPort": 22
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "running"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-209",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "state": "ALL"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     },
+     {
+      "id": "i2",
+      "name": "ARM_1",
+      "publicIp": "203.0.113.2",
+      "shape": "VM.Standard.A1.Flex",
+      "state": "STOPPED",
+      "ocpus": 2,
+      "memoryInGBs": 12,
+      "region": "ap-singapore-1",
+      "timeCreated": null,
+      "cpuModel": null,
+      "cpuError": "ssh fail",
+      "osVersion": "Ubuntu 24.04",
+      "watchdog": {
+       "i1": true
+      },
+      "sshPort": {
+       "i1": 16789
+      },
+      "display-name": "ARM_1",
+      "lifecycle-state": "STOPPED",
+      "time-created": null,
+      "public-ip": "203.0.113.2"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "all"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "all"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       },
+       {
+        "id": "i2",
+        "name": "ARM_1",
+        "publicIp": "203.0.113.2",
+        "shape": "VM.Standard.A1.Flex",
+        "state": "STOPPED",
+        "ocpus": 2,
+        "memoryInGBs": 12,
+        "region": "ap-singapore-1",
+        "timeCreated": null,
+        "cpuModel": null,
+        "cpuError": "ssh fail",
+        "osVersion": "Ubuntu 24.04",
+        "watchdog": {
+         "i1": true
+        },
+        "sshPort": {
+         "i1": 16789
+        },
+        "display-name": "ARM_1",
+        "lifecycle-state": "STOPPED",
+        "time-created": null,
+        "public-ip": "203.0.113.2"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "all"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-210",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "state": "ALL",
+   "refresh": true,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "instances": [
+       {
+        "id": "i1",
+        "watchdog": false,
+        "sshPort": 22
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     },
+     {
+      "id": "i2",
+      "name": "ARM_1",
+      "publicIp": "203.0.113.2",
+      "shape": "VM.Standard.A1.Flex",
+      "state": "STOPPED",
+      "ocpus": 2,
+      "memoryInGBs": 12,
+      "region": "ap-singapore-1",
+      "timeCreated": null,
+      "cpuModel": null,
+      "cpuError": "ssh fail",
+      "osVersion": "Ubuntu 24.04",
+      "watchdog": {
+       "i1": true
+      },
+      "sshPort": {
+       "i1": 16789
+      },
+      "display-name": "ARM_1",
+      "lifecycle-state": "STOPPED",
+      "time-created": null,
+      "public-ip": "203.0.113.2"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "all"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "instances": [
+       {
+        "id": "i1",
+        "watchdog": false,
+        "sshPort": 22
+       }
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "all"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       },
+       {
+        "id": "i2",
+        "name": "ARM_1",
+        "publicIp": "203.0.113.2",
+        "shape": "VM.Standard.A1.Flex",
+        "state": "STOPPED",
+        "ocpus": 2,
+        "memoryInGBs": 12,
+        "region": "ap-singapore-1",
+        "timeCreated": null,
+        "cpuModel": null,
+        "cpuError": "ssh fail",
+        "osVersion": "Ubuntu 24.04",
+        "watchdog": {
+         "i1": true
+        },
+        "sshPort": {
+         "i1": 16789
+        },
+        "display-name": "ARM_1",
+        "lifecycle-state": "STOPPED",
+        "time-created": null,
+        "public-ip": "203.0.113.2"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "all"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-211",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "state": ""
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "running"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-212",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "state": "",
+   "refresh": true,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "instances": [
+       {
+        "id": "i1",
+        "watchdog": false,
+        "sshPort": 22
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "running"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-213",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "state": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "running"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_instances_route-214",
+  "op": "list_instances_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "now": 1000,
+   "raw": [
+    {
+     "id": "i1",
+     "name": "AMD_1",
+     "state": "RUNNING",
+     "shape": "VM.Standard.E2.1.Micro",
+     "config": {
+      "ocpus": 1,
+      "memoryInGBs": 1
+     },
+     "timeCreated": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "i2",
+     "name": "ARM_1",
+     "lifecycleState": "STOPPED",
+     "shape": "VM.Standard.A1.Flex",
+     "config": {
+      "ocpus": 2,
+      "memory_gb": 12
+     }
+    },
+    {
+     "id": "i3",
+     "displayName": "old",
+     "state": "TERMINATED"
+    }
+   ],
+   "ip_map": {
+    "i1": "203.0.113.1",
+    "i2": "203.0.113.2"
+   },
+   "cpu_models": {
+    "i1": {
+     "model": "EPYC"
+    },
+    "i2": {
+     "error": "ssh fail"
+    }
+   },
+   "os_versions": {
+    "i1": {
+     "version": "Debian 13"
+    },
+    "i2": "Ubuntu 24.04"
+   },
+   "watchdog_map": {
+    "i1": true
+   },
+   "port_map": {
+    "i1": 16789
+   },
+   "state": null,
+   "refresh": true,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 2000,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "instances": [
+       {
+        "id": "i1",
+        "watchdog": false,
+        "sshPort": 22
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "instances": [
+     {
+      "id": "i1",
+      "name": "AMD_1",
+      "publicIp": "203.0.113.1",
+      "shape": "VM.Standard.E2.1.Micro",
+      "state": "RUNNING",
+      "ocpus": 1,
+      "memoryInGBs": 1,
+      "region": "ap-singapore-1",
+      "timeCreated": "2026-01-01T00:00:00Z",
+      "cpuModel": "EPYC",
+      "cpuError": null,
+      "osVersion": "Debian 13",
+      "watchdog": true,
+      "sshPort": 16789,
+      "display-name": "AMD_1",
+      "lifecycle-state": "RUNNING",
+      "time-created": "2026-01-01T00:00:00Z",
+      "public-ip": "203.0.113.1"
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "running"
+   ],
+   "cache_put": true,
+   "expires": 1030,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "running"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "instances": [
+       {
+        "id": "i1",
+        "name": "AMD_1",
+        "publicIp": "203.0.113.1",
+        "shape": "VM.Standard.E2.1.Micro",
+        "state": "RUNNING",
+        "ocpus": 1,
+        "memoryInGBs": 1,
+        "region": "ap-singapore-1",
+        "timeCreated": "2026-01-01T00:00:00Z",
+        "cpuModel": "EPYC",
+        "cpuError": null,
+        "osVersion": "Debian 13",
+        "watchdog": true,
+        "sshPort": 16789,
+        "display-name": "AMD_1",
+        "lifecycle-state": "RUNNING",
+        "time-created": "2026-01-01T00:00:00Z",
+        "public-ip": "203.0.113.1"
+       }
+      ]
+     }
+    }
+   ],
+   "call": [
+    {
+     "list_instances": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "state": "running"
+     }
+    },
+    {
+     "refresh_cpu_background": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "notify_prefix_change-215",
+  "op": "notify_prefix_change",
+  "input": {
+   "id": "i1",
+   "chat": "c1",
+   "token_present": true,
+   "attempts": 1,
+   "result": {
+    "telegram": true
+   }
+  },
+  "expected": {
+   "sent": true,
+   "telegram": true,
+   "bark": false,
+   "chat": "c1",
+   "name": "i1",
+   "lang": "zh",
+   "title": "🌐 i1 公网 IP 已更换",
+   "body": "实例：i1\n旧 IP：—\n新 IP：—\n尝试次数：1",
+   "call": [
+    {
+     "notify_dual": {
+      "chat": "c1",
+      "title": "🌐 i1 公网 IP 已更换",
+      "body": "实例：i1\n旧 IP：—\n新 IP：—\n尝试次数：1"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "save_root_password_route-216",
+  "op": "save_root_password_route",
+  "input": {
+   "id": "i1",
+   "password_present": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "message": "SSH连接密码已保存"
+   },
+   "call": [
+    {
+     "save_password": "i1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "notify_prefix_change-217",
+  "op": "notify_prefix_change",
+  "input": {
+   "id": "i1",
+   "chat": "c1",
+   "token_present": false,
+   "attempts": 1,
+   "result": {
+    "telegram": false
+   }
+  },
+  "expected": {
+   "sent": false,
+   "telegram": false,
+   "bark": false,
+   "chat": "c1",
+   "name": null,
+   "lang": null,
+   "title": null,
+   "body": null,
+   "call": []
+  }
+ },
+ {
+  "name": "save_root_password_route-218",
+  "op": "save_root_password_route",
+  "input": {
+   "id": "i1",
+   "password_present": false
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "密码不能为空"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "notify_prefix_change-219",
+  "op": "notify_prefix_change",
+  "input": {
+   "id": "i1",
+   "chat": "c1",
+   "token_present": null,
+   "attempts": 1,
+   "result": {
+    "telegram": null
+   }
+  },
+  "expected": {
+   "sent": false,
+   "telegram": false,
+   "bark": false,
+   "chat": "c1",
+   "name": null,
+   "lang": null,
+   "title": null,
+   "body": null,
+   "call": []
+  }
+ },
+ {
+  "name": "save_root_password_route-220",
+  "op": "save_root_password_route",
+  "input": {
+   "id": "i1",
+   "password_present": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "密码不能为空"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "instances_body_defaults-221",
+  "op": "instances_body_defaults",
+  "input": {},
+  "expected": {
+   "terminate": {
+    "confirm": false,
+    "confirm_name": "",
+    "preserve_boot_volume": false
+   },
+   "batch": {
+    "action": {
+     "required": true
+    },
+    "ids": [],
+    "confirm": false,
+    "confirm_names": {}
+   },
+   "rename": {
+    "name": {
+     "required": true
+    }
+   },
+   "root_password": {
+    "password_present": false
+   },
+   "dd": {
+    "confirm": false,
+    "confirm_name": "",
+    "password_present": false
+   },
+   "restore": {
+    "backup_id": "",
+    "confirm": false
+   },
+   "create_backup": {
+    "display_name": null,
+    "type": "FULL"
+   },
+   "change_ip": {
+    "confirm": false,
+    "prefix": null,
+    "max_attempts": {
+     "default": 10,
+     "min": 1,
+     "max": 200
+    }
+   },
+   "resize": {
+    "ocpus": {
+     "required": true
+    },
+    "memory_gb": {
+     "required": true
+    },
+    "confirm": false
+   }
+  }
+ },
+ {
+  "name": "instances_constants-222",
+  "op": "instances_constants",
+  "input": {},
+  "expected": {
+   "version": "3.42",
+   "ttl": 30,
+   "pool": 2,
+   "semaphore": 2,
+   "cooldown": 60,
+   "reauth": [
+    "batch",
+    "terminate"
+   ],
+   "routes": [
+    {
+     "name": "list",
+     "method": "GET",
+     "path": "/api/instances"
+    },
+    {
+     "name": "batch",
+     "method": "POST",
+     "path": "/api/instances/batch"
+    },
+    {
+     "name": "cpu",
+     "method": "GET",
+     "path": "/api/instances/cpu-models"
+    },
+    {
+     "name": "detail",
+     "method": "GET",
+     "path": "/api/instances/{id}"
+    },
+    {
+     "name": "password",
+     "method": "GET",
+     "path": "/api/instances/{id}/root-password"
+    },
+    {
+     "name": "action",
+     "method": "POST",
+     "path": "/api/instances/{id}/action"
+    },
+    {
+     "name": "console",
+     "method": "GET",
+     "path": "/api/instances/{id}/console"
+    },
+    {
+     "name": "rename",
+     "method": "POST",
+     "path": "/api/instances/{id}/rename"
+    },
+    {
+     "name": "dd",
+     "method": "POST",
+     "path": "/api/instances/{id}/dd"
+    },
+    {
+     "name": "terminate",
+     "method": "DELETE",
+     "path": "/api/instances/{id}"
+    }
+   ]
+  }
+ }
+]

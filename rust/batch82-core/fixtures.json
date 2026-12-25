@@ -1,0 +1,7065 @@
+[
+ {
+  "name": "plans_signature-0",
+  "op": "plans_signature",
+  "input": {
+   "plans": []
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[]",
+   "signature": "4f9fe555fd4c2301db8c67913491ea00f85a999848eded4f5f9bb36b0a1ba1e4",
+   "key_present": true
+  }
+ },
+ {
+  "name": "sign_plans_envelope-1",
+  "op": "sign_plans_envelope",
+  "input": {
+   "plans": []
+  },
+  "expected": {
+   "ok": true,
+   "envelope": {
+    "version": 1,
+    "plans": [],
+    "signature": "4f9fe555fd4c2301db8c67913491ea00f85a999848eded4f5f9bb36b0a1ba1e4"
+   }
+  }
+ },
+ {
+  "name": "plans_signature-2",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "甲",
+     "ocpus": 1
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"name\":\"甲\",\"ocpus\":1}]",
+   "signature": "2c41866edf0d0d5fac5992fa6dc3648bc4eb5e38ec37ad0a8455c994ea637cb8",
+   "key_present": true
+  }
+ },
+ {
+  "name": "sign_plans_envelope-3",
+  "op": "sign_plans_envelope",
+  "input": {
+   "plans": [
+    {
+     "name": "甲",
+     "ocpus": 1
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "envelope": {
+    "version": 1,
+    "plans": [
+     {
+      "name": "甲",
+      "ocpus": 1
+     }
+    ],
+    "signature": "2c41866edf0d0d5fac5992fa6dc3648bc4eb5e38ec37ad0a8455c994ea637cb8"
+   }
+  }
+ },
+ {
+  "name": "plans_signature-4",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "b": 2,
+     "a": [
+      1,
+      true,
+      null
+     ]
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"a\":[1,true,null],\"b\":2}]",
+   "signature": "bdfe58d37c2fb3a78c5fe76b27cb007cd51d45069a06c08ec6e50f8a9d54bdb9",
+   "key_present": true
+  }
+ },
+ {
+  "name": "sign_plans_envelope-5",
+  "op": "sign_plans_envelope",
+  "input": {
+   "plans": [
+    {
+     "b": 2,
+     "a": [
+      1,
+      true,
+      null
+     ]
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "envelope": {
+    "version": 1,
+    "plans": [
+     {
+      "b": 2,
+      "a": [
+       1,
+       true,
+       null
+      ]
+     }
+    ],
+    "signature": "bdfe58d37c2fb3a78c5fe76b27cb007cd51d45069a06c08ec6e50f8a9d54bdb9"
+   }
+  }
+ },
+ {
+  "name": "plans_signature-6",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "shape": "VM.Standard.A1.Flex",
+     "memory_gb": 6.5
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"memory_gb\":6.5,\"shape\":\"VM.Standard.A1.Flex\"}]",
+   "signature": "4f513f11e40bb269377142f64291ad0b764d10077f675b3be5cdb0bd4692d62e",
+   "key_present": true
+  }
+ },
+ {
+  "name": "sign_plans_envelope-7",
+  "op": "sign_plans_envelope",
+  "input": {
+   "plans": [
+    {
+     "shape": "VM.Standard.A1.Flex",
+     "memory_gb": 6.5
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "envelope": {
+    "version": 1,
+    "plans": [
+     {
+      "shape": "VM.Standard.A1.Flex",
+      "memory_gb": 6.5
+     }
+    ],
+    "signature": "4f513f11e40bb269377142f64291ad0b764d10077f675b3be5cdb0bd4692d62e"
+   }
+  }
+ },
+ {
+  "name": "plans_signature-8",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "甲",
+     "ocpus": 1
+    }
+   ],
+   "key": "fake-key-2"
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"name\":\"甲\",\"ocpus\":1}]",
+   "signature": "3bcabc0496377b61b70710165197d97c8687039820deb21d8bdcdf16f10485e5",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-9",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "甲",
+     "ocpus": 1
+    }
+   ],
+   "key_present": false
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"name\":\"甲\",\"ocpus\":1}]",
+   "signature": null,
+   "key_present": false
+  }
+ },
+ {
+  "name": "plans_signature-10",
+  "op": "plans_signature",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "canonical": "[]",
+   "signature": "4f9fe555fd4c2301db8c67913491ea00f85a999848eded4f5f9bb36b0a1ba1e4",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-11",
+  "op": "plans_signature",
+  "input": {
+   "plans": "junk"
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[]",
+   "signature": "4f9fe555fd4c2301db8c67913491ea00f85a999848eded4f5f9bb36b0a1ba1e4",
+   "key_present": true
+  }
+ },
+ {
+  "name": "verify_plans_envelope-12",
+  "op": "verify_plans_envelope",
+  "input": {
+   "data": {
+    "version": 1,
+    "plans": [
+     {
+      "name": "甲",
+      "ocpus": 1
+     }
+    ],
+    "signature": "2c41866edf0d0d5fac5992fa6dc3648bc4eb5e38ec37ad0a8455c994ea637cb8"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "valid": true,
+   "reason": null
+  }
+ },
+ {
+  "name": "verify_plans_envelope-13",
+  "op": "verify_plans_envelope",
+  "input": {
+   "data": {
+    "version": 2,
+    "plans": [
+     {
+      "name": "甲",
+      "ocpus": 1
+     }
+    ],
+    "signature": "2c41866edf0d0d5fac5992fa6dc3648bc4eb5e38ec37ad0a8455c994ea637cb8"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "valid": false,
+   "reason": "bad_version"
+  }
+ },
+ {
+  "name": "verify_plans_envelope-14",
+  "op": "verify_plans_envelope",
+  "input": {
+   "data": {
+    "version": 1,
+    "plans": {},
+    "signature": "2c41866edf0d0d5fac5992fa6dc3648bc4eb5e38ec37ad0a8455c994ea637cb8"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "valid": false,
+   "reason": "bad_plans"
+  }
+ },
+ {
+  "name": "verify_plans_envelope-15",
+  "op": "verify_plans_envelope",
+  "input": {
+   "data": {
+    "version": 1,
+    "plans": [
+     {
+      "name": "甲",
+      "ocpus": 1
+     }
+    ],
+    "signature": ""
+   }
+  },
+  "expected": {
+   "ok": true,
+   "valid": false,
+   "reason": "bad_signature"
+  }
+ },
+ {
+  "name": "verify_plans_envelope-16",
+  "op": "verify_plans_envelope",
+  "input": {
+   "data": {
+    "version": 1,
+    "plans": [
+     {
+      "name": "甲",
+      "ocpus": 1
+     }
+    ],
+    "signature": "00"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "valid": false,
+   "reason": "mismatch"
+  }
+ },
+ {
+  "name": "verify_plans_envelope-17",
+  "op": "verify_plans_envelope",
+  "input": {
+   "data": {
+    "version": 1,
+    "plans": [
+     {
+      "name": "甲",
+      "ocpus": 1
+     }
+    ],
+    "signature": "2c41866edf0d0d5fac5992fa6dc3648bc4eb5e38ec37ad0a8455c994ea637cb8"
+   },
+   "expected": "2c41866edf0d0d5fac5992fa6dc3648bc4eb5e38ec37ad0a8455c994ea637cb8"
+  },
+  "expected": {
+   "ok": true,
+   "valid": true,
+   "reason": null
+  }
+ },
+ {
+  "name": "verify_plans_envelope-18",
+  "op": "verify_plans_envelope",
+  "input": {
+   "data": {
+    "version": 1,
+    "plans": [
+     {
+      "name": "甲",
+      "ocpus": 1
+     }
+    ],
+    "signature": "2c41866edf0d0d5fac5992fa6dc3648bc4eb5e38ec37ad0a8455c994ea637cb8"
+   },
+   "expected": "ff"
+  },
+  "expected": {
+   "ok": true,
+   "valid": false,
+   "reason": "mismatch"
+  }
+ },
+ {
+  "name": "verify_plans_envelope-19",
+  "op": "verify_plans_envelope",
+  "input": {
+   "data": null
+  },
+  "expected": {
+   "ok": true,
+   "valid": false,
+   "reason": "not_dict"
+  }
+ },
+ {
+  "name": "verify_plans_envelope-20",
+  "op": "verify_plans_envelope",
+  "input": {
+   "data": []
+  },
+  "expected": {
+   "ok": true,
+   "valid": false,
+   "reason": "not_dict"
+  }
+ },
+ {
+  "name": "verify_plans_envelope-21",
+  "op": "verify_plans_envelope",
+  "input": {
+   "envelope": {
+    "version": 1,
+    "plans": [
+     {
+      "name": "甲",
+      "ocpus": 1
+     }
+    ],
+    "signature": "2c41866edf0d0d5fac5992fa6dc3648bc4eb5e38ec37ad0a8455c994ea637cb8"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "valid": true,
+   "reason": null
+  }
+ },
+ {
+  "name": "validate_keys_file-22",
+  "op": "validate_keys_file",
+  "input": {},
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 不能为空"
+  }
+ },
+ {
+  "name": "validate_keys_file-23",
+  "op": "validate_keys_file",
+  "input": {
+   "path": ""
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 不能为空"
+  }
+ },
+ {
+  "name": "validate_keys_file-24",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "  "
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 不能为空"
+  }
+ },
+ {
+  "name": "validate_keys_file-25",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/keys.txt"
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 必须是 .pub 公钥文件路径：'/home/u/keys.txt'"
+  }
+ },
+ {
+  "name": "validate_keys_file-26",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/.oci/keys.pub"
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 不能指向 OCI 配置目录下的文件：'/home/u/.oci/keys.pub'"
+  }
+ },
+ {
+  "name": "validate_keys_file-27",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/keys.pub",
+   "resolved": "/home/u/.oci/keys.pub"
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 不能指向 OCI 配置目录下的文件：'/home/u/.oci/keys.pub'"
+  }
+ },
+ {
+  "name": "validate_keys_file-28",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/etc/keys.pub"
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 不在允许的路径下：'/etc/keys.pub'"
+  }
+ },
+ {
+  "name": "validate_keys_file-29",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/proc/keys.pub"
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 不在允许的路径下：'/proc/keys.pub'"
+  }
+ },
+ {
+  "name": "validate_keys_file-30",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/keys.pub",
+   "require": false
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/keys.pub",
+   "resolved": "/home/u/keys.pub",
+   "keys": [],
+   "checked": false
+  }
+ },
+ {
+  "name": "validate_keys_file-31",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/keys.pub",
+   "exists": false
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 不存在或不是文件：'/home/u/keys.pub'"
+  }
+ },
+ {
+  "name": "validate_keys_file-32",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/keys.pub",
+   "size": 65537
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 过大（超过 64KB）：'/home/u/keys.pub'"
+  }
+ },
+ {
+  "name": "validate_keys_file-33",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/keys.pub",
+   "size": 65536,
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/keys.pub",
+   "resolved": "/home/u/keys.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-34",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/keys.pub",
+   "error_stage": "os"
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 无法读取：'/home/u/keys.pub'"
+  }
+ },
+ {
+  "name": "validate_keys_file-35",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/keys.pub",
+   "lines": []
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 内容不是有效的 SSH 公钥（文件为空）"
+  }
+ },
+ {
+  "name": "validate_keys_file-36",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/keys.pub",
+   "lines": [
+    "",
+    "  "
+   ]
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 内容不是有效的 SSH 公钥（文件为空）"
+  }
+ },
+ {
+  "name": "validate_keys_file-37",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/keys.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/keys.pub",
+   "resolved": "/home/u/keys.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-38",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/keys.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "bogus line here"
+   ]
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 第 2 行不是有效的 SSH 公钥：不支持的公钥类型或格式"
+  }
+ },
+ {
+  "name": "validate_keys_file-39",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/keys.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "line_errors": {
+    "1": "坏行"
+   }
+  },
+  "expected": {
+   "ok": false,
+   "error": "抢机计划的 ssh_keys_file 第 1 行不是有效的 SSH 公钥：坏行"
+  }
+ },
+ {
+  "name": "validate_keys_file-40",
+  "op": "validate_keys_file",
+  "input": {
+   "path": " keys.pub ",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "keys.pub",
+   "resolved": "keys.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "task_registry_init-41",
+  "op": "task_registry_init",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "file": null,
+   "stop_events": {},
+   "records": [],
+   "call": [
+    "lock"
+   ]
+  }
+ },
+ {
+  "name": "tasks_file_path-42",
+  "op": "tasks_file_path",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "file": null
+  }
+ },
+ {
+  "name": "recover_tasks-43",
+  "op": "recover_tasks",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "file": null,
+   "call": [
+    "recover:web"
+   ]
+  }
+ },
+ {
+  "name": "task_registry_init-44",
+  "op": "task_registry_init",
+  "input": {
+   "file": "/tmp/tasks.json"
+  },
+  "expected": {
+   "ok": true,
+   "file": "/tmp/tasks.json",
+   "stop_events": {},
+   "records": [],
+   "call": [
+    "lock"
+   ]
+  }
+ },
+ {
+  "name": "tasks_file_path-45",
+  "op": "tasks_file_path",
+  "input": {
+   "file": "/tmp/tasks.json"
+  },
+  "expected": {
+   "ok": true,
+   "file": "/tmp/tasks.json"
+  }
+ },
+ {
+  "name": "recover_tasks-46",
+  "op": "recover_tasks",
+  "input": {
+   "file": "/tmp/tasks.json"
+  },
+  "expected": {
+   "ok": true,
+   "file": "/tmp/tasks.json",
+   "call": [
+    "recover:web"
+   ]
+  }
+ },
+ {
+  "name": "tasks_file_path-47",
+  "op": "tasks_file_path",
+  "input": {
+   "store_path": "/tmp/store.json"
+  },
+  "expected": {
+   "ok": true,
+   "file": "/tmp/store.json"
+  }
+ },
+ {
+  "name": "recover_tasks-48",
+  "op": "recover_tasks",
+  "input": {
+   "store_path": "/tmp/store.json"
+  },
+  "expected": {
+   "ok": true,
+   "file": "/tmp/store.json",
+   "call": [
+    "recover:web"
+   ]
+  }
+ },
+ {
+  "name": "create_task-49",
+  "op": "create_task",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "",
+    "detail": "",
+    "label": "",
+    "status": "pending",
+    "log": [],
+    "result": null
+   },
+   "id": "task-1",
+   "call": [
+    "create:web",
+    "stop_event"
+   ]
+  }
+ },
+ {
+  "name": "create_task-50",
+  "op": "create_task",
+  "input": {
+   "kind": "dd",
+   "detail": "d",
+   "label": "l"
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "d",
+    "label": "l",
+    "status": "pending",
+    "log": [],
+    "result": null
+   },
+   "id": "task-1",
+   "call": [
+    "create:web",
+    "stop_event"
+   ]
+  }
+ },
+ {
+  "name": "create_task-51",
+  "op": "create_task",
+  "input": {
+   "task_id": "t9",
+   "kind": "change-ip"
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "t9",
+    "kind": "change-ip",
+    "detail": "",
+    "label": "",
+    "status": "pending",
+    "log": [],
+    "result": null
+   },
+   "id": "t9",
+   "call": [
+    "create:web",
+    "stop_event"
+   ]
+  }
+ },
+ {
+  "name": "create_task-52",
+  "op": "create_task",
+  "input": {
+   "record": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null,
+    "stop_event": true,
+    "_secret": "x"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null
+   },
+   "id": "t1",
+   "call": [
+    "create:web",
+    "stop_event"
+   ]
+  }
+ },
+ {
+  "name": "get_task-53",
+  "op": "get_task",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "task": null
+  }
+ },
+ {
+  "name": "attach_stop_event-54",
+  "op": "attach_stop_event",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "attached": false,
+   "stop_event": false
+  }
+ },
+ {
+  "name": "delete_task-55",
+  "op": "delete_task",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "deleted": false
+  }
+ },
+ {
+  "name": "get_task-56",
+  "op": "get_task",
+  "input": {
+   "record": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null,
+    "stop_event": true,
+    "_secret": "x"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null
+   }
+  }
+ },
+ {
+  "name": "attach_stop_event-57",
+  "op": "attach_stop_event",
+  "input": {
+   "record": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null,
+    "stop_event": true,
+    "_secret": "x"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "attached": true,
+   "stop_event": true
+  }
+ },
+ {
+  "name": "delete_task-58",
+  "op": "delete_task",
+  "input": {
+   "record": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null,
+    "stop_event": true,
+    "_secret": "x"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "deleted": false
+  }
+ },
+ {
+  "name": "get_task-59",
+  "op": "get_task",
+  "input": {
+   "record": {
+    "id": "t2",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "开始"
+    ],
+    "result": {
+     "port": 16789
+    },
+    "stop_event": true,
+    "_secret": "x"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "t2",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "开始"
+    ],
+    "result": {
+     "port": 16789
+    }
+   }
+  }
+ },
+ {
+  "name": "attach_stop_event-60",
+  "op": "attach_stop_event",
+  "input": {
+   "record": {
+    "id": "t2",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "开始"
+    ],
+    "result": {
+     "port": 16789
+    },
+    "stop_event": true,
+    "_secret": "x"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "attached": true,
+   "stop_event": true
+  }
+ },
+ {
+  "name": "delete_task-61",
+  "op": "delete_task",
+  "input": {
+   "record": {
+    "id": "t2",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "开始"
+    ],
+    "result": {
+     "port": 16789
+    },
+    "stop_event": true,
+    "_secret": "x"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "deleted": true,
+   "call": [
+    "pop",
+    "delete"
+   ]
+  }
+ },
+ {
+  "name": "get_task-62",
+  "op": "get_task",
+  "input": {
+   "record": null
+  },
+  "expected": {
+   "ok": true,
+   "task": null
+  }
+ },
+ {
+  "name": "attach_stop_event-63",
+  "op": "attach_stop_event",
+  "input": {
+   "record": null
+  },
+  "expected": {
+   "ok": true,
+   "attached": false,
+   "stop_event": false
+  }
+ },
+ {
+  "name": "delete_task-64",
+  "op": "delete_task",
+  "input": {
+   "record": null
+  },
+  "expected": {
+   "ok": true,
+   "deleted": false
+  }
+ },
+ {
+  "name": "attach_stop_event-65",
+  "op": "attach_stop_event",
+  "input": {
+   "has_stop": true
+  },
+  "expected": {
+   "ok": true,
+   "attached": true,
+   "stop_event": true
+  }
+ },
+ {
+  "name": "attach_stop_event-66",
+  "op": "attach_stop_event",
+  "input": {
+   "has_stop": true,
+   "record": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null,
+    "stop_event": true,
+    "_secret": "x"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "attached": true,
+   "stop_event": true
+  }
+ },
+ {
+  "name": "delete_task-67",
+  "op": "delete_task",
+  "input": {
+   "record": {
+    "id": "t2",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "开始"
+    ],
+    "result": {
+     "port": 16789
+    },
+    "stop_event": true,
+    "_secret": "x"
+   },
+   "delete_result": false
+  },
+  "expected": {
+   "ok": true,
+   "deleted": false,
+   "call": [
+    "pop",
+    "delete"
+   ]
+  }
+ },
+ {
+  "name": "list_tasks-68",
+  "op": "list_tasks",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "tasks": []
+  }
+ },
+ {
+  "name": "list_tasks-69",
+  "op": "list_tasks",
+  "input": {
+   "records": [
+    {
+     "id": "t1",
+     "kind": "dd",
+     "detail": "实例 甲 一键 DD",
+     "label": "DD · i1",
+     "status": "running",
+     "log": [
+      "开始"
+     ],
+     "result": null,
+     "stop_event": true,
+     "_secret": "x"
+    },
+    {
+     "id": "t2",
+     "kind": "dd",
+     "detail": "实例 甲 一键 DD",
+     "label": "DD · i1",
+     "status": "done",
+     "log": [
+      "开始"
+     ],
+     "result": {
+      "port": 16789
+     },
+     "stop_event": true,
+     "_secret": "x"
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "tasks": [
+    {
+     "id": "t1",
+     "kind": "dd",
+     "detail": "实例 甲 一键 DD",
+     "label": "DD · i1",
+     "status": "running",
+     "log": [
+      "开始"
+     ],
+     "result": null
+    },
+    {
+     "id": "t2",
+     "kind": "dd",
+     "detail": "实例 甲 一键 DD",
+     "label": "DD · i1",
+     "status": "done",
+     "log": [
+      "开始"
+     ],
+     "result": {
+      "port": 16789
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_tasks-70",
+  "op": "list_tasks",
+  "input": {
+   "records": [
+    {
+     "id": "t1",
+     "kind": "dd",
+     "detail": "实例 甲 一键 DD",
+     "label": "DD · i1",
+     "status": "running",
+     "log": [
+      "开始"
+     ],
+     "result": null,
+     "stop_event": true,
+     "_secret": "x"
+    },
+    "junk",
+    null
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "tasks": [
+    {
+     "id": "t1",
+     "kind": "dd",
+     "detail": "实例 甲 一键 DD",
+     "label": "DD · i1",
+     "status": "running",
+     "log": [
+      "开始"
+     ],
+     "result": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "get_stop_event-71",
+  "op": "get_stop_event",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "id": null,
+   "stop_event": false
+  }
+ },
+ {
+  "name": "get_stop_event-72",
+  "op": "get_stop_event",
+  "input": {
+   "id": "t1",
+   "events": {
+    "t1": true
+   }
+  },
+  "expected": {
+   "ok": true,
+   "id": "t1",
+   "stop_event": true
+  }
+ },
+ {
+  "name": "get_stop_event-73",
+  "op": "get_stop_event",
+  "input": {
+   "id": "t2",
+   "events": {
+    "t1": true
+   }
+  },
+  "expected": {
+   "ok": true,
+   "id": "t2",
+   "stop_event": false
+  }
+ },
+ {
+  "name": "update_task-74",
+  "op": "update_task",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "task": null,
+   "warning": null
+  }
+ },
+ {
+  "name": "update_task-75",
+  "op": "update_task",
+  "input": {
+   "record": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null,
+    "stop_event": true,
+    "_secret": "x"
+   },
+   "fields": {
+    "status": "done"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "开始"
+    ],
+    "result": null
+   },
+   "warning": null
+  }
+ },
+ {
+  "name": "update_task-76",
+  "op": "update_task",
+  "input": {
+   "record": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null,
+    "stop_event": true,
+    "_secret": "x"
+   },
+   "error_stage": "os",
+   "error_text": "盘满"
+  },
+  "expected": {
+   "ok": true,
+   "task": null,
+   "warning": "盘满"
+  }
+ },
+ {
+  "name": "update_task-77",
+  "op": "update_task",
+  "input": {
+   "fields": {
+    "status": "done"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "task": null,
+   "warning": null
+  }
+ },
+ {
+  "name": "append_task_log-78",
+  "op": "append_task_log",
+  "input": {
+   "record": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null,
+    "stop_event": true,
+    "_secret": "x"
+   },
+   "value": "新日志"
+  },
+  "expected": {
+   "ok": true,
+   "updated": true,
+   "task": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始",
+     "新日志"
+    ],
+    "result": null
+   }
+  }
+ },
+ {
+  "name": "append_task_log-79",
+  "op": "append_task_log",
+  "input": {
+   "value": "新日志"
+  },
+  "expected": {
+   "ok": true,
+   "updated": false,
+   "task": null
+  }
+ },
+ {
+  "name": "set_task_status-80",
+  "op": "set_task_status",
+  "input": {
+   "record": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null,
+    "stop_event": true,
+    "_secret": "x"
+   },
+   "value": "done"
+  },
+  "expected": {
+   "ok": true,
+   "updated": true,
+   "task": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "开始"
+    ],
+    "result": null
+   }
+  }
+ },
+ {
+  "name": "set_task_status-81",
+  "op": "set_task_status",
+  "input": {
+   "value": "done"
+  },
+  "expected": {
+   "ok": true,
+   "updated": false,
+   "task": null
+  }
+ },
+ {
+  "name": "set_task_result-82",
+  "op": "set_task_result",
+  "input": {
+   "record": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null,
+    "stop_event": true,
+    "_secret": "x"
+   },
+   "value": {
+    "port": 22
+   }
+  },
+  "expected": {
+   "ok": true,
+   "updated": true,
+   "task": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": {
+     "port": 22
+    }
+   }
+  }
+ },
+ {
+  "name": "set_task_result-83",
+  "op": "set_task_result",
+  "input": {
+   "value": {
+    "port": 22
+   }
+  },
+  "expected": {
+   "ok": true,
+   "updated": false,
+   "task": null
+  }
+ },
+ {
+  "name": "cancel_task-84",
+  "op": "cancel_task",
+  "input": {
+   "has_stop": true,
+   "record": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null,
+    "stop_event": true,
+    "_secret": "x"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "cancelled": true,
+   "task": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "cancelled",
+    "log": [
+     "开始",
+     "任务已取消。"
+    ],
+    "result": null
+   }
+  }
+ },
+ {
+  "name": "cancel_task-85",
+  "op": "cancel_task",
+  "input": {
+   "has_stop": true,
+   "record": {
+    "id": "t2",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "开始"
+    ],
+    "result": {
+     "port": 16789
+    },
+    "stop_event": true,
+    "_secret": "x"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "cancelled": false,
+   "task": {
+    "id": "t2",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "开始"
+    ],
+    "result": {
+     "port": 16789
+    }
+   }
+  }
+ },
+ {
+  "name": "cancel_task-86",
+  "op": "cancel_task",
+  "input": {
+   "has_stop": true
+  },
+  "expected": {
+   "ok": true,
+   "cancelled": false,
+   "task": null
+  }
+ },
+ {
+  "name": "cancel_task-87",
+  "op": "cancel_task",
+  "input": {
+   "record": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null,
+    "stop_event": true,
+    "_secret": "x"
+   },
+   "request_result": true
+  },
+  "expected": {
+   "ok": true,
+   "cancelled": true,
+   "task": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null
+   },
+   "call": [
+    "request_cancel"
+   ]
+  }
+ },
+ {
+  "name": "cancel_task-88",
+  "op": "cancel_task",
+  "input": {
+   "record": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null,
+    "stop_event": true,
+    "_secret": "x"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "cancelled": false,
+   "task": {
+    "id": "t1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD",
+    "label": "DD · i1",
+    "status": "running",
+    "log": [
+     "开始"
+    ],
+    "result": null
+   },
+   "call": [
+    "request_cancel"
+   ]
+  }
+ },
+ {
+  "name": "reset_tasks-89",
+  "op": "reset_tasks",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "stop_events": {},
+   "records": [],
+   "call": [
+    "stop_clear",
+    "records_clear"
+   ]
+  }
+ },
+ {
+  "name": "guard_keys-90",
+  "op": "guard_keys",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "keys": []
+  }
+ },
+ {
+  "name": "guard_keys-91",
+  "op": "guard_keys",
+  "input": {
+   "pub": "ssh-ed25519 AAAAC3NzaCfake guard@example"
+  },
+  "expected": {
+   "ok": true,
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  }
+ },
+ {
+  "name": "guard_keys-92",
+  "op": "guard_keys",
+  "input": {
+   "pub": "ssh-ed25519 AAAAC3NzaCfake guard@example",
+   "error": true
+  },
+  "expected": {
+   "ok": true,
+   "keys": []
+  }
+ },
+ {
+  "name": "guard_keys-93",
+  "op": "guard_keys",
+  "input": {
+   "guard": "ssh-rsa AAAAB3NzaCfake user@example"
+  },
+  "expected": {
+   "ok": true,
+   "keys": [
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  }
+ },
+ {
+  "name": "guard_keys-94",
+  "op": "guard_keys",
+  "input": {
+   "error_stage": "os",
+   "pub": "ssh-ed25519 AAAAC3NzaCfake guard@example"
+  },
+  "expected": {
+   "ok": true,
+   "keys": []
+  }
+ },
+ {
+  "name": "guard_from_payload-95",
+  "op": "guard_from_payload",
+  "input": {
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "user_keys": [
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "guard_keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  }
+ },
+ {
+  "name": "guard_from_payload-96",
+  "op": "guard_from_payload",
+  "input": {
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "user_keys": []
+  },
+  "expected": {
+   "ok": true,
+   "guard_keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  }
+ },
+ {
+  "name": "guard_from_payload-97",
+  "op": "guard_from_payload",
+  "input": {
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "identities": [
+    "ssh-ed25519 AAAAC3NzaCfake"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "guard_keys": []
+  }
+ },
+ {
+  "name": "guard_from_payload-98",
+  "op": "guard_from_payload",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "guard_keys": []
+  }
+ },
+ {
+  "name": "dd_payload-99",
+  "op": "dd_payload",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "files": [
+    {
+     "name": "vps_security_guard",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard",
+     "content_present": true
+    },
+    {
+     "name": "vps_security_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "traffic_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/traffic_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "bark_notify.sh",
+     "mode": 448,
+     "remote": "/usr/local/bin/bark_notify.sh",
+     "content_present": true
+    },
+    {
+     "name": "security_guard.conf",
+     "mode": 448,
+     "remote": "/usr/local/bin/security_guard.conf",
+     "content_present": true
+    }
+   ],
+   "combined_script": "",
+   "keys": [],
+   "user_keys": [],
+   "guard": null,
+   "warnings": []
+  }
+ },
+ {
+  "name": "dd_payload-100",
+  "op": "dd_payload",
+  "input": {
+   "install": true,
+   "guard": "ssh-ed25519 AAAAC3NzaCfake guard@example",
+   "user_script": "echo hi",
+   "security_script": "# sec\n"
+  },
+  "expected": {
+   "ok": true,
+   "files": [
+    {
+     "name": "vps_security_guard",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard",
+     "content_present": true
+    },
+    {
+     "name": "vps_security_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "traffic_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/traffic_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "bark_notify.sh",
+     "mode": 448,
+     "remote": "/usr/local/bin/bark_notify.sh",
+     "content_present": true
+    },
+    {
+     "name": "security_guard.conf",
+     "mode": 448,
+     "remote": "/usr/local/bin/security_guard.conf",
+     "content_present": true
+    }
+   ],
+   "combined_script": "# sec\n\necho hi",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "user_keys": [],
+   "guard": "ssh-ed25519 AAAAC3NzaCfake guard@example",
+   "warnings": []
+  }
+ },
+ {
+  "name": "dd_payload-101",
+  "op": "dd_payload",
+  "input": {
+   "install": false,
+   "user_script": "echo hi",
+   "security_script": "# sec"
+  },
+  "expected": {
+   "ok": true,
+   "files": [],
+   "combined_script": "echo hi",
+   "keys": [],
+   "user_keys": [],
+   "guard": null,
+   "warnings": []
+  }
+ },
+ {
+  "name": "dd_payload-102",
+  "op": "dd_payload",
+  "input": {
+   "guard": "ssh-ed25519 AAAAC3NzaCfake guard@example",
+   "public_keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "files": [
+    {
+     "name": "vps_security_guard",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard",
+     "content_present": true
+    },
+    {
+     "name": "vps_security_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "traffic_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/traffic_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "bark_notify.sh",
+     "mode": 448,
+     "remote": "/usr/local/bin/bark_notify.sh",
+     "content_present": true
+    },
+    {
+     "name": "security_guard.conf",
+     "mode": 448,
+     "remote": "/usr/local/bin/security_guard.conf",
+     "content_present": true
+    }
+   ],
+   "combined_script": "",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "user_keys": [
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "guard": "ssh-ed25519 AAAAC3NzaCfake guard@example",
+   "warnings": []
+  }
+ },
+ {
+  "name": "dd_payload-103",
+  "op": "dd_payload",
+  "input": {
+   "guard": "bogus",
+   "public_keys": [
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "files": [
+    {
+     "name": "vps_security_guard",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard",
+     "content_present": true
+    },
+    {
+     "name": "vps_security_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "traffic_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/traffic_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "bark_notify.sh",
+     "mode": 448,
+     "remote": "/usr/local/bin/bark_notify.sh",
+     "content_present": true
+    },
+    {
+     "name": "security_guard.conf",
+     "mode": 448,
+     "remote": "/usr/local/bin/security_guard.conf",
+     "content_present": true
+    }
+   ],
+   "combined_script": "",
+   "keys": [
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "user_keys": [
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "guard": null,
+   "warnings": [
+    "guard 公钥校验失败，已忽略"
+   ]
+  }
+ },
+ {
+  "name": "dd_payload-104",
+  "op": "dd_payload",
+  "input": {
+   "guard": "ssh-ed25519 AAAAC3NzaCfake guard@example",
+   "guard_error": true
+  },
+  "expected": {
+   "ok": true,
+   "files": [
+    {
+     "name": "vps_security_guard",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard",
+     "content_present": true
+    },
+    {
+     "name": "vps_security_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "traffic_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/traffic_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "bark_notify.sh",
+     "mode": 448,
+     "remote": "/usr/local/bin/bark_notify.sh",
+     "content_present": true
+    },
+    {
+     "name": "security_guard.conf",
+     "mode": 448,
+     "remote": "/usr/local/bin/security_guard.conf",
+     "content_present": true
+    }
+   ],
+   "combined_script": "",
+   "keys": [],
+   "user_keys": [],
+   "guard": null,
+   "warnings": [
+    "guard 公钥读取失败，已忽略"
+   ]
+  }
+ },
+ {
+  "name": "dd_payload-105",
+  "op": "dd_payload",
+  "input": {
+   "file_lines": [
+    "ssh-rsa AAAAB3NzaCfake user@example",
+    "# comment",
+    "",
+    "bad line"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "files": [
+    {
+     "name": "vps_security_guard",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard",
+     "content_present": true
+    },
+    {
+     "name": "vps_security_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "traffic_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/traffic_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "bark_notify.sh",
+     "mode": 448,
+     "remote": "/usr/local/bin/bark_notify.sh",
+     "content_present": true
+    },
+    {
+     "name": "security_guard.conf",
+     "mode": 448,
+     "remote": "/usr/local/bin/security_guard.conf",
+     "content_present": true
+    }
+   ],
+   "combined_script": "",
+   "keys": [
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "user_keys": [
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "guard": null,
+   "warnings": [
+    "ssh_keys_file 有 1 行不是有效的 SSH 公钥，已忽略"
+   ]
+  }
+ },
+ {
+  "name": "dd_payload-106",
+  "op": "dd_payload",
+  "input": {
+   "file_lines": [
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "file_error": true
+  },
+  "expected": {
+   "ok": true,
+   "files": [
+    {
+     "name": "vps_security_guard",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard",
+     "content_present": true
+    },
+    {
+     "name": "vps_security_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "traffic_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/traffic_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "bark_notify.sh",
+     "mode": 448,
+     "remote": "/usr/local/bin/bark_notify.sh",
+     "content_present": true
+    },
+    {
+     "name": "security_guard.conf",
+     "mode": 448,
+     "remote": "/usr/local/bin/security_guard.conf",
+     "content_present": true
+    }
+   ],
+   "combined_script": "",
+   "keys": [],
+   "user_keys": [],
+   "guard": null,
+   "warnings": [
+    "ssh_keys_file 读取失败，已忽略"
+   ]
+  }
+ },
+ {
+  "name": "dd_payload-107",
+  "op": "dd_payload",
+  "input": {
+   "public_keys": [
+    "bad",
+    "ssh-rsa AAAAB3NzaCfake user@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "files": [
+    {
+     "name": "vps_security_guard",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard",
+     "content_present": true
+    },
+    {
+     "name": "vps_security_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "traffic_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/traffic_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "bark_notify.sh",
+     "mode": 448,
+     "remote": "/usr/local/bin/bark_notify.sh",
+     "content_present": true
+    },
+    {
+     "name": "security_guard.conf",
+     "mode": 448,
+     "remote": "/usr/local/bin/security_guard.conf",
+     "content_present": true
+    }
+   ],
+   "combined_script": "",
+   "keys": [
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "user_keys": [
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "guard": null,
+   "warnings": [
+    "有一条公钥校验失败，已忽略"
+   ]
+  }
+ },
+ {
+  "name": "dd_payload-108",
+  "op": "dd_payload",
+  "input": {
+   "bark": {
+    "key_present": true,
+    "server": "https://bark.example",
+    "device": "dev1"
+   },
+   "guard": "ssh-ed25519 AAAAC3NzaCfake guard@example"
+  },
+  "expected": {
+   "ok": true,
+   "files": [
+    {
+     "name": "vps_security_guard",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard",
+     "content_present": true
+    },
+    {
+     "name": "vps_security_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "traffic_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/traffic_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "bark_notify.sh",
+     "mode": 448,
+     "remote": "/usr/local/bin/bark_notify.sh",
+     "content_present": true
+    },
+    {
+     "name": "security_guard.conf",
+     "mode": 448,
+     "remote": "/usr/local/bin/security_guard.conf",
+     "content_present": true
+    },
+    {
+     "name": "bark_traffic.conf",
+     "mode": 384,
+     "remote": "/root/bark_traffic.conf",
+     "content_present": true
+    },
+    {
+     "name": "bark_enc.conf",
+     "mode": 384,
+     "remote": "/root/bark_enc.conf",
+     "content_present": true
+    }
+   ],
+   "combined_script": "",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "user_keys": [],
+   "guard": "ssh-ed25519 AAAAC3NzaCfake guard@example",
+   "warnings": []
+  }
+ },
+ {
+  "name": "dd_payload-109",
+  "op": "dd_payload",
+  "input": {
+   "bark": {
+    "key_present": true,
+    "server": "https://bark.example",
+    "device": ""
+   }
+  },
+  "expected": {
+   "ok": true,
+   "files": [
+    {
+     "name": "vps_security_guard",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard",
+     "content_present": true
+    },
+    {
+     "name": "vps_security_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "traffic_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/traffic_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "bark_notify.sh",
+     "mode": 448,
+     "remote": "/usr/local/bin/bark_notify.sh",
+     "content_present": true
+    },
+    {
+     "name": "security_guard.conf",
+     "mode": 448,
+     "remote": "/usr/local/bin/security_guard.conf",
+     "content_present": true
+    }
+   ],
+   "combined_script": "",
+   "keys": [],
+   "user_keys": [],
+   "guard": null,
+   "warnings": []
+  }
+ },
+ {
+  "name": "dd_payload-110",
+  "op": "dd_payload",
+  "input": {
+   "bark": {
+    "key_present": true,
+    "server": "https://bark.example",
+    "device": "dev1"
+   },
+   "bark_error": true
+  },
+  "expected": {
+   "ok": true,
+   "files": [
+    {
+     "name": "vps_security_guard",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard",
+     "content_present": true
+    },
+    {
+     "name": "vps_security_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "traffic_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/traffic_guard.sh",
+     "content_present": true
+    },
+    {
+     "name": "bark_notify.sh",
+     "mode": 448,
+     "remote": "/usr/local/bin/bark_notify.sh",
+     "content_present": true
+    },
+    {
+     "name": "security_guard.conf",
+     "mode": 448,
+     "remote": "/usr/local/bin/security_guard.conf",
+     "content_present": true
+    }
+   ],
+   "combined_script": "",
+   "keys": [],
+   "user_keys": [],
+   "guard": null,
+   "warnings": []
+  }
+ },
+ {
+  "name": "dd_payload-111",
+  "op": "dd_payload",
+  "input": {
+   "existing": [
+    "vps_security_guard"
+   ],
+   "guard": "ssh-ed25519 AAAAC3NzaCfake guard@example"
+  },
+  "expected": {
+   "ok": true,
+   "files": [
+    {
+     "name": "vps_security_guard",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard",
+     "content_present": true
+    }
+   ],
+   "combined_script": "",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "user_keys": [],
+   "guard": "ssh-ed25519 AAAAC3NzaCfake guard@example",
+   "warnings": []
+  }
+ },
+ {
+  "name": "dd_payload-112",
+  "op": "dd_payload",
+  "input": {
+   "existing": [],
+   "user_script": "x"
+  },
+  "expected": {
+   "ok": true,
+   "files": [],
+   "combined_script": "x",
+   "keys": [],
+   "user_keys": [],
+   "guard": null,
+   "warnings": []
+  }
+ },
+ {
+  "name": "image_region-113",
+  "op": "image_region",
+  "input": {
+   "id": "ocid1.image.oc1.ap-singapore-1.aaaaaaaafake"
+  },
+  "expected": {
+   "ok": true,
+   "region": "ap-singapore-1"
+  }
+ },
+ {
+  "name": "image_region-114",
+  "op": "image_region",
+  "input": {
+   "id": "ocid1.image.oc1.us-sanjose-1.aaaaaaaafake"
+  },
+  "expected": {
+   "ok": true,
+   "region": "us-sanjose-1"
+  }
+ },
+ {
+  "name": "image_region-115",
+  "op": "image_region",
+  "input": {
+   "id": "ocid1.instance.oc1.x.y"
+  },
+  "expected": {
+   "ok": true,
+   "region": null
+  }
+ },
+ {
+  "name": "image_region-116",
+  "op": "image_region",
+  "input": {
+   "id": "junk"
+  },
+  "expected": {
+   "ok": true,
+   "region": null
+  }
+ },
+ {
+  "name": "image_region-117",
+  "op": "image_region",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "region": null
+  }
+ },
+ {
+  "name": "image_region-118",
+  "op": "image_region",
+  "input": {
+   "image_id": "ocid1.image.oc1.ap-singapore-1.aaaaaaaafake"
+  },
+  "expected": {
+   "ok": true,
+   "region": "ap-singapore-1"
+  }
+ },
+ {
+  "name": "validate_image_region-119",
+  "op": "validate_image_region",
+  "input": {
+   "id": "ocid1.image.oc1.ap-singapore-1.aaaaaaaafake",
+   "region": "ap-singapore-1"
+  },
+  "expected": {
+   "ok": true,
+   "region": "ap-singapore-1",
+   "expected": "ap-singapore-1"
+  }
+ },
+ {
+  "name": "validate_image_region-120",
+  "op": "validate_image_region",
+  "input": {
+   "id": "ocid1.image.oc1.ap-singapore-1.aaaaaaaafake",
+   "region": "us-sanjose-1"
+  },
+  "expected": {
+   "ok": false,
+   "error": "镜像是 ap-singapore-1 区的，与所选区域 us-sanjose-1 不一致：请用 us-sanjose-1 区的镜像 OCID，或切到 ap-singapore-1 区的账号/区域再创建。"
+  }
+ },
+ {
+  "name": "validate_image_region-121",
+  "op": "validate_image_region",
+  "input": {
+   "id": "junk",
+   "region": "us-sanjose-1"
+  },
+  "expected": {
+   "ok": true,
+   "region": null,
+   "expected": "us-sanjose-1"
+  }
+ },
+ {
+  "name": "validate_image_region-122",
+  "op": "validate_image_region",
+  "input": {
+   "id": "ocid1.image.oc1.ap-singapore-1.aaaaaaaafake"
+  },
+  "expected": {
+   "ok": true,
+   "region": "ap-singapore-1",
+   "expected": null
+  }
+ },
+ {
+  "name": "validate_image_region-123",
+  "op": "validate_image_region",
+  "input": {
+   "id": "ocid1.image.oc1.ap-singapore-1.aaaaaaaafake",
+   "region": " AP-SINGAPORE-1 "
+  },
+  "expected": {
+   "ok": true,
+   "region": "ap-singapore-1",
+   "expected": "ap-singapore-1"
+  }
+ },
+ {
+  "name": "resolve_grab_image-124",
+  "op": "resolve_grab_image",
+  "input": {
+   "id": "debian-aarch64",
+   "cli_region": "ap-singapore-1",
+   "table": {
+    "aarch64": "ocid1.image.oc1.ap-singapore-1.aaaaaaaafake"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "image_id": "ocid1.image.oc1.ap-singapore-1.aaaaaaaafake",
+   "arch": "aarch64"
+  }
+ },
+ {
+  "name": "resolve_grab_image-125",
+  "op": "resolve_grab_image",
+  "input": {
+   "id": "debian-aarch64",
+   "cli_region": "us-sanjose-1",
+   "table": {
+    "aarch64": "ocid1.image.oc1.ap-singapore-1.aaaaaaaafake"
+   },
+   "resolved": "ocid1.image.oc1.us-sanjose-1.aaaaaaaafake"
+  },
+  "expected": {
+   "ok": true,
+   "image_id": "ocid1.image.oc1.us-sanjose-1.aaaaaaaafake",
+   "arch": "aarch64"
+  }
+ },
+ {
+  "name": "resolve_grab_image-126",
+  "op": "resolve_grab_image",
+  "input": {
+   "id": "debian-x86",
+   "cli_region": "ap-singapore-1",
+   "table": {
+    "x86_64": "ocid1.image.oc1.ap-singapore-1.aaaaaaaafake"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "image_id": "ocid1.image.oc1.ap-singapore-1.aaaaaaaafake",
+   "arch": "x86_64"
+  }
+ },
+ {
+  "name": "resolve_grab_image-127",
+  "op": "resolve_grab_image",
+  "input": {
+   "id": "ocid1.image.oc1.ap-singapore-1.aaaaaaaafake",
+   "cli_region": "ap-singapore-1"
+  },
+  "expected": {
+   "ok": true,
+   "image_id": "ocid1.image.oc1.ap-singapore-1.aaaaaaaafake",
+   "arch": null
+  }
+ },
+ {
+  "name": "resolve_grab_image-128",
+  "op": "resolve_grab_image",
+  "input": {
+   "id": "debian-aarch64"
+  },
+  "expected": {
+   "ok": true,
+   "image_id": null,
+   "arch": "aarch64"
+  }
+ },
+ {
+  "name": "resolve_grab_image-129",
+  "op": "resolve_grab_image",
+  "input": {
+   "id": "debian-aarch64",
+   "cli_region": "ap-singapore-1",
+   "callable": false
+  },
+  "expected": {
+   "ok": true,
+   "image_id": null,
+   "arch": "aarch64"
+  }
+ },
+ {
+  "name": "resolve_grab_image-130",
+  "op": "resolve_grab_image",
+  "input": {
+   "id": "debian-aarch64",
+   "cli_region": "ap-singapore-1",
+   "compartment": false
+  },
+  "expected": {
+   "ok": true,
+   "image_id": null,
+   "arch": "aarch64"
+  }
+ },
+ {
+  "name": "resolve_grab_image-131",
+  "op": "resolve_grab_image",
+  "input": {
+   "id": "debian-aarch64",
+   "cli_region": "ap-singapore-1",
+   "table": {}
+  },
+  "expected": {
+   "ok": true,
+   "image_id": null,
+   "arch": "aarch64"
+  }
+ },
+ {
+  "name": "effective_dd_port-132",
+  "op": "effective_dd_port",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "port": 22
+  }
+ },
+ {
+  "name": "effective_dd_port-133",
+  "op": "effective_dd_port",
+  "input": {
+   "params": {
+    "dd": true,
+    "port": 2200
+   }
+  },
+  "expected": {
+   "ok": true,
+   "port": 2200
+  }
+ },
+ {
+  "name": "effective_dd_port-134",
+  "op": "effective_dd_port",
+  "input": {
+   "params": {
+    "dd": true
+   },
+   "error": true
+  },
+  "expected": {
+   "ok": true,
+   "port": 16789
+  }
+ },
+ {
+  "name": "effective_dd_port-135",
+  "op": "effective_dd_port",
+  "input": {
+   "dd": true,
+   "normalized": 2222
+  },
+  "expected": {
+   "ok": true,
+   "port": 2222
+  }
+ },
+ {
+  "name": "effective_dd_port-136",
+  "op": "effective_dd_port",
+  "input": {
+   "dd": false,
+   "normalized": 2222
+  },
+  "expected": {
+   "ok": true,
+   "port": 22
+  }
+ },
+ {
+  "name": "sync_ssh_firewall-137",
+  "op": "sync_ssh_firewall",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "result": null,
+   "line": null
+  }
+ },
+ {
+  "name": "sync_ssh_firewall-138",
+  "op": "sync_ssh_firewall",
+  "input": {
+   "id": "i1",
+   "new": 16789,
+   "old": 22,
+   "result": {
+    "status": "ok",
+    "removed": 2
+   }
+  },
+  "expected": {
+   "ok": true,
+   "result": {
+    "status": "ok",
+    "removed": 2
+   },
+   "line": "OCI 防火墙 SSH 端口同步：目标 16789，状态 ok，清理旧规则 2 条",
+   "log": "OCI 防火墙 SSH 端口同步：目标 16789，状态 ok，清理旧规则 2 条"
+  }
+ },
+ {
+  "name": "sync_ssh_firewall-139",
+  "op": "sync_ssh_firewall",
+  "input": {
+   "id": "i1",
+   "new": 16789,
+   "result": {
+    "status": "ok",
+    "removed": 0,
+    "skipped": [
+     "a",
+     "b"
+    ],
+    "warning": "注意"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "result": {
+    "status": "ok",
+    "removed": 0,
+    "skipped": [
+     "a",
+     "b"
+    ],
+    "warning": "注意"
+   },
+   "line": "OCI 防火墙 SSH 端口同步：目标 16789，状态 ok，清理旧规则 0 条，2 层已全放通、跳过；注意",
+   "log": "OCI 防火墙 SSH 端口同步：目标 16789，状态 ok，清理旧规则 0 条，2 层已全放通、跳过；注意"
+  }
+ },
+ {
+  "name": "sync_ssh_firewall-140",
+  "op": "sync_ssh_firewall",
+  "input": {
+   "id": "i1",
+   "new": 16789,
+   "error": true,
+   "error_text": "超时"
+  },
+  "expected": {
+   "ok": true,
+   "result": null,
+   "warning": "超时",
+   "line": null
+  }
+ },
+ {
+  "name": "sync_ssh_firewall-141",
+  "op": "sync_ssh_firewall",
+  "input": {
+   "id": "i1",
+   "cli_present": false
+  },
+  "expected": {
+   "ok": true,
+   "result": null,
+   "line": null
+  }
+ },
+ {
+  "name": "sync_ssh_firewall-142",
+  "op": "sync_ssh_firewall",
+  "input": {
+   "id": "i1",
+   "new": 22,
+   "result": {},
+   "log": false
+  },
+  "expected": {
+   "ok": true,
+   "result": {},
+   "line": "OCI 防火墙 SSH 端口同步：目标 22，状态 ok，清理旧规则 0 条",
+   "log": null
+  }
+ },
+ {
+  "name": "running_blocking_task-143",
+  "op": "running_blocking_task",
+  "input": {
+   "id": "i1",
+   "tasks": [
+    {
+     "id": "t1",
+     "kind": "dd",
+     "status": "running",
+     "detail": "实例 i1 DD",
+     "label": "DD · i1"
+    },
+    {
+     "id": "t2",
+     "kind": "change-ip",
+     "status": "done",
+     "detail": "i1",
+     "label": ""
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "blocking": {
+    "kind": "dd",
+    "id": "t1"
+   }
+  }
+ },
+ {
+  "name": "running_blocking_task-144",
+  "op": "running_blocking_task",
+  "input": {
+   "id": "i2",
+   "tasks": [
+    {
+     "id": "t1",
+     "kind": "dd",
+     "status": "running",
+     "detail": "实例 i1 DD",
+     "label": "DD · i1"
+    },
+    {
+     "id": "t2",
+     "kind": "change-ip",
+     "status": "done",
+     "detail": "i1",
+     "label": ""
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "blocking": null
+  }
+ },
+ {
+  "name": "running_blocking_task-145",
+  "op": "running_blocking_task",
+  "input": {
+   "id": "i1",
+   "tasks": [
+    {
+     "id": "t1",
+     "kind": "dd",
+     "status": "running",
+     "detail": "实例 i1 DD",
+     "label": "DD · i1"
+    },
+    {
+     "id": "t2",
+     "kind": "change-ip",
+     "status": "done",
+     "detail": "i1",
+     "label": ""
+    }
+   ],
+   "kinds": [
+    "change-ip"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "blocking": null
+  }
+ },
+ {
+  "name": "running_blocking_task-146",
+  "op": "running_blocking_task",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "blocking": null
+  }
+ },
+ {
+  "name": "start_dd-147",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1"
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "甲",
+     "ip": "203.0.113.1",
+     "port": 16789
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "甲",
+    "ip": "203.0.113.1",
+    "port": 16789
+   },
+   "log": [
+    "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 22,
+   "new_port": 16789,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-148",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "enabled": false
+  },
+  "expected": {
+   "ok": false,
+   "error": "DD 已暂停维护，请勿使用",
+   "status": 400
+  }
+ },
+ {
+  "name": "start_dd-149",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "configured": false
+  },
+  "expected": {
+   "ok": false,
+   "error": "受保护实例名单未配置（MBOT_PROTECTED_DD_IPS），一键 DD 已拒绝执行；请在服务端配置受保护实例 IP，确无受保护实例时填 none 后重试",
+   "status": 400
+  }
+ },
+ {
+  "name": "start_dd-150",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "protected": true
+  },
+  "expected": {
+   "ok": false,
+   "error": "该实例是受保护实例（面板本机 / 哨兵），绝不能 DD",
+   "status": 403
+  }
+ },
+ {
+  "name": "start_dd-151",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": null,
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1"
+  },
+  "expected": {
+   "ok": false,
+   "error": "实例暂无公网 IP，无法 DD",
+   "status": 400
+  }
+ },
+ {
+  "name": "start_dd-152",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": null,
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "ip_error": true
+  },
+  "expected": {
+   "ok": false,
+   "error": "实例暂无公网 IP，无法 DD",
+   "status": 400
+  }
+ },
+ {
+  "name": "start_dd-153",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "STOPPED",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1"
+  },
+  "expected": {
+   "ok": false,
+   "error": "实例未运行（STOPPED），无法 DD",
+   "status": 400
+  }
+ },
+ {
+  "name": "start_dd-154",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "blocking": {
+    "kind": "dd",
+    "id": "t1"
+   }
+  },
+  "expected": {
+   "ok": false,
+   "error": "这台实例正在跑DD任务，请等任务结束后再 DD",
+   "status": 409
+  }
+ },
+ {
+  "name": "start_dd-155",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "blocking": {
+    "kind": "change-ip",
+    "id": "t2"
+   }
+  },
+  "expected": {
+   "ok": false,
+   "error": "这台实例正在跑换 IP任务，请等任务结束后再 DD",
+   "status": 409
+  }
+ },
+ {
+  "name": "start_dd-156",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": false,
+   "token_present": true,
+   "chat": "c1"
+  },
+  "expected": {
+   "ok": false,
+   "error": "凭据库里没有这台的 root 密码，请填写当前 root 密码",
+   "status": 400
+  }
+ },
+ {
+  "name": "start_dd-157",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": false,
+   "token_present": true,
+   "chat": "c1",
+   "stored_present": true
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "甲",
+     "ip": "203.0.113.1",
+     "port": 16789
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "甲",
+    "ip": "203.0.113.1",
+    "port": 16789
+   },
+   "log": [
+    "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 22,
+   "new_port": 16789,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-158",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "password_error": "太短"
+  },
+  "expected": {
+   "ok": false,
+   "error": "root 密码不符合 DD 要求：太短",
+   "status": 400
+  }
+ },
+ {
+  "name": "start_dd-159",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2200
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2200，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "甲",
+     "ip": "203.0.113.1",
+     "port": 2200
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "甲",
+    "ip": "203.0.113.1",
+    "port": 2200
+   },
+   "log": [
+    "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2200，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2200,
+   "new_port": 2200,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-160",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.E2.1.Micro",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1"
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 20 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "甲",
+     "ip": "203.0.113.1",
+     "port": 16789
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "甲",
+    "ip": "203.0.113.1",
+    "port": 16789
+   },
+   "log": [
+    "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 20 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 22,
+   "new_port": 16789,
+   "expected": "约 20 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-161",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "events": {
+    "outcome": "cancelled"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "cancelled",
+    "log": [
+     "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "任务已取消。"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "甲",
+     "ip": "203.0.113.1",
+     "port": 16789
+    }
+   },
+   "id": "task-1",
+   "status": "cancelled",
+   "result": {
+    "id": "i1",
+    "name": "甲",
+    "ip": "203.0.113.1",
+    "port": 16789
+   },
+   "log": [
+    "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "任务已取消。"
+   ],
+   "trigger_port": 22,
+   "new_port": 16789,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": false
+   }
+  }
+ },
+ {
+  "name": "start_dd-162",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "events": {
+    "outcome": "timeout",
+    "message": "超时了"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "failed",
+    "log": [
+     "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "超时了"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "甲",
+     "ip": "203.0.113.1",
+     "port": 16789
+    }
+   },
+   "id": "task-1",
+   "status": "failed",
+   "result": {
+    "id": "i1",
+    "name": "甲",
+    "ip": "203.0.113.1",
+    "port": 16789
+   },
+   "log": [
+    "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "超时了"
+   ],
+   "trigger_port": 22,
+   "new_port": 16789,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": false
+   }
+  }
+ },
+ {
+  "name": "start_dd-163",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "events": {
+    "outcome": "init_failed"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "failed",
+    "log": [
+     "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "❌ DD 初始化失败"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "甲",
+     "ip": "203.0.113.1",
+     "port": 16789
+    }
+   },
+   "id": "task-1",
+   "status": "failed",
+   "result": {
+    "id": "i1",
+    "name": "甲",
+    "ip": "203.0.113.1",
+    "port": 16789
+   },
+   "log": [
+    "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "❌ DD 初始化失败"
+   ],
+   "trigger_port": 22,
+   "new_port": 16789,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": false
+   }
+  }
+ },
+ {
+  "name": "start_dd-164",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "events": {
+    "save_error": "盘满"
+   }
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "root 密码保存失败：盘满",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "甲",
+     "ip": "203.0.113.1",
+     "port": 16789
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "甲",
+    "ip": "203.0.113.1",
+    "port": 16789
+   },
+   "log": [
+    "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "root 密码保存失败：盘满",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 22,
+   "new_port": 16789,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-165",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "events": {
+    "actual_port": 2200
+   }
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "甲",
+     "ip": "203.0.113.1",
+     "port": 2200
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "甲",
+    "ip": "203.0.113.1",
+    "port": 2200
+   },
+   "log": [
+    "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 22,
+   "new_port": 16789,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-166",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "甲",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "payload": {
+    "keys": [
+     "ssh-ed25519 AAAAC3NzaCfake guard@example"
+    ],
+    "files": []
+   }
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 甲 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "甲",
+     "ip": "203.0.113.1",
+     "port": 16789
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "甲",
+    "ip": "203.0.113.1",
+    "port": 16789
+   },
+   "log": [
+    "一键 DD 已开始：甲（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 16789，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 22,
+   "new_port": 16789,
+   "expected": "约 10 分钟",
+   "payload_keys": [
+    "files",
+    "keys"
+   ],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "tasks_constants-167",
+  "op": "tasks_constants",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "version": 1,
+   "plan_defaults": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "boot_gb": 47,
+    "ssh_keys_file": "",
+    "region": "",
+    "compartment": "ocid1.compartment.oc1..xxxxxxxx"
+   },
+   "shapes": [
+    "VM.Standard.E2.1.Micro",
+    "VM.Standard.A1.Flex"
+   ],
+   "max_ocpus": 4,
+   "max_memory_gb": 24,
+   "sync_interval": 60,
+   "cutoff": 1795968000,
+   "blocked_prefixes": [
+    "/etc/",
+    "/proc/",
+    "/sys/",
+    "/dev/",
+    "/boot/"
+   ],
+   "key_prefixes": [
+    "ssh-ed25519",
+    "ssh-rsa",
+    "ecdsa-sha2-nistp256",
+    "ecdsa-sha2-nistp384",
+    "ecdsa-sha2-nistp521",
+    "sk-ssh-ed25519@openssh.com"
+   ],
+   "placeholder_suffixes": [
+    "-aarch64",
+    "-x86"
+   ],
+   "dd_disabled_message": "DD 已暂停维护，请勿使用",
+   "support": [
+    {
+     "name": "vps_security_guard",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard"
+    },
+    {
+     "name": "vps_security_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/vps_security_guard.sh"
+    },
+    {
+     "name": "traffic_guard.sh",
+     "mode": 493,
+     "remote": "/usr/local/bin/traffic_guard.sh"
+    },
+    {
+     "name": "bark_notify.sh",
+     "mode": 448,
+     "remote": "/usr/local/bin/bark_notify.sh"
+    },
+    {
+     "name": "security_guard.conf",
+     "mode": 448,
+     "remote": "/usr/local/bin/security_guard.conf"
+    }
+   ]
+  }
+ },
+ {
+  "name": "plans_signature-168",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-0",
+     "ocpus": 0,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-0\",\"ocpus\":0}]",
+   "signature": "914a73a3c8a60d3d321d6d88bd6c67bc12bd46a3ee40a53b2262496d0ab7b1df",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-169",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-1",
+     "ocpus": 1,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-1\",\"ocpus\":1}]",
+   "signature": "4f0aeebcad237f947a8105abfb76bd436ec772f7424ec252878adb226ea5f2c4",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-170",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-2",
+     "ocpus": 2,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-2\",\"ocpus\":2}]",
+   "signature": "16675ed852aef93142c9482fe105d6418ca4ccb09bdec1ad62d80b70775f9a93",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-171",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-3",
+     "ocpus": 3,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-3\",\"ocpus\":3}]",
+   "signature": "c8c82db86dbe20b34a1d94df152ad56dd0be157fc407a548b639338ce8d631af",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-172",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-4",
+     "ocpus": 4,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-4\",\"ocpus\":4}]",
+   "signature": "c3b3328fe1d6123725479a1747cb5f4b31a3bcade293f0035b7bde88d38d0ef5",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-173",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-5",
+     "ocpus": 0,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-5\",\"ocpus\":0}]",
+   "signature": "b1ddd43ca85da150dd7596d07450def5de982b9ea450c868f5af79357136c6aa",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-174",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-6",
+     "ocpus": 1,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-6\",\"ocpus\":1}]",
+   "signature": "c6ccc217eb4aae4ca56c6730be5101a37fee3d2a0c8c01e83a7f5576d39ec0e9",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-175",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-7",
+     "ocpus": 2,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-7\",\"ocpus\":2}]",
+   "signature": "afd7fe70aee957a69fb0ef988fa4b95aed8865fed9f03cc5d720b6cfa27e20fc",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-176",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-8",
+     "ocpus": 3,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-8\",\"ocpus\":3}]",
+   "signature": "9c509e4603f73d45a5b5f7fd4f0246de241c88fbb8fc644d5f5272f175847aa9",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-177",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-9",
+     "ocpus": 4,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-9\",\"ocpus\":4}]",
+   "signature": "922d89a78eb9ded47ce66cf59282f7a05b71228b0d1dd510e37d17b02b0b9bbb",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-178",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-10",
+     "ocpus": 0,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-10\",\"ocpus\":0}]",
+   "signature": "7aa9752b25e3983e09839e1f20532dbf10e9e00fac55c0238e836ce94294a6c9",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-179",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-11",
+     "ocpus": 1,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-11\",\"ocpus\":1}]",
+   "signature": "3bd32f0d8c08afa1ee0613e9ed27f14941a5efdfd19a28f6efdf6c8c267dbcd5",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-180",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-12",
+     "ocpus": 2,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-12\",\"ocpus\":2}]",
+   "signature": "94eebc24fd507ee3df192d404ce2c98c04eaf5f02965525e6d81a7ee63a8150a",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-181",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-13",
+     "ocpus": 3,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-13\",\"ocpus\":3}]",
+   "signature": "0de5d220dabe35b0bcd2ae95bb4e2922a3ee1088824ab4c3386abd9956a07a59",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-182",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-14",
+     "ocpus": 4,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-14\",\"ocpus\":4}]",
+   "signature": "ea1393c58a1ff64a2984b5c73f19120ceb2ffd67e49b5c9202be2bd412ab086b",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-183",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-15",
+     "ocpus": 0,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-15\",\"ocpus\":0}]",
+   "signature": "9d1608312dfadd376c5450f225c150de684ecd5d17318edfb587a91abdf6e591",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-184",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-16",
+     "ocpus": 1,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-16\",\"ocpus\":1}]",
+   "signature": "cfd074b2e87b4da2eb4252e7844a328f3b1e730bf85b3d98af8a410a52377f90",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-185",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-17",
+     "ocpus": 2,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-17\",\"ocpus\":2}]",
+   "signature": "51e7d479a5b5b5bb1603edb8c0999e7d17b6fc05f206d7c87bb26fcc1a5f69a7",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-186",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-18",
+     "ocpus": 3,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-18\",\"ocpus\":3}]",
+   "signature": "394745757574895db69d2a4b2e40f2553969b75a8791b73dbdf665275743d6df",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-187",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-19",
+     "ocpus": 4,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-19\",\"ocpus\":4}]",
+   "signature": "528f37f70ed276224f2319498c2525290db04169646b2734c02d25db58955669",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-188",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-20",
+     "ocpus": 0,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-20\",\"ocpus\":0}]",
+   "signature": "9ba4e3554c260d6bc8f33fc698f61ed70d3b17854f914d1a1fb5296f5b90368a",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-189",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-21",
+     "ocpus": 1,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-21\",\"ocpus\":1}]",
+   "signature": "ca5fafddf7dc181b7ec297df90952a94947d537740af0a8b56ca98d61df42da9",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-190",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-22",
+     "ocpus": 2,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-22\",\"ocpus\":2}]",
+   "signature": "23ac1801f953d080fc952b231d201cad2b0fabaffc81c5e0bf10975a19825a1c",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-191",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-23",
+     "ocpus": 3,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-23\",\"ocpus\":3}]",
+   "signature": "a1543483c9af16e9b9dfec4cf4eb88b610f9c0b8ad6b28a7d7ab8b495b7453e8",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-192",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-24",
+     "ocpus": 4,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-24\",\"ocpus\":4}]",
+   "signature": "74fa8c0c56954029b24197d6ee3b912b4475f41aa3953a15c3ecb89ff46a39f4",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-193",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-25",
+     "ocpus": 0,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-25\",\"ocpus\":0}]",
+   "signature": "3faf15d170828804be50c1371942cbc934d81b06cf2ec4badc8203c4b889a8af",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-194",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-26",
+     "ocpus": 1,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-26\",\"ocpus\":1}]",
+   "signature": "6806b20b5e1b45fbb395a3f0ccdee4517324e37cd50527c14685c6fc98a6fbf4",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-195",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-27",
+     "ocpus": 2,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-27\",\"ocpus\":2}]",
+   "signature": "b13e00012b1987d5eb12e56889750792d97ed42edf81a337dbbbbc3f847e291c",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-196",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-28",
+     "ocpus": 3,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-28\",\"ocpus\":3}]",
+   "signature": "c83d2e3202aa38eb11525080a7613be4e706ec303517ab0e54dd78f9fadf5284",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-197",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-29",
+     "ocpus": 4,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-29\",\"ocpus\":4}]",
+   "signature": "2e090e9a2189122994e9b83eb8f01255771419a22c1faded07c0808a93c35578",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-198",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-30",
+     "ocpus": 0,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-30\",\"ocpus\":0}]",
+   "signature": "ea484af0aab708d80b62d1dfd609fe4e0c2d15be097d3457f55e186fe0248549",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-199",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-31",
+     "ocpus": 1,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-31\",\"ocpus\":1}]",
+   "signature": "d13c54ed61016cbe7956790cfc3951b4618def5a9a6411f67a41cc0e993d5e86",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-200",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-32",
+     "ocpus": 2,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-32\",\"ocpus\":2}]",
+   "signature": "1809ec63ed0ae0aebd61bd08cf5a13545f51c5b584ec5223eb1d4d01d2c21e3a",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-201",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-33",
+     "ocpus": 3,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-33\",\"ocpus\":3}]",
+   "signature": "c96d6f95ed05d78189e901fac0c92c805f2a5c6f0c43b5ae02038fd93455cb29",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-202",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-34",
+     "ocpus": 4,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-34\",\"ocpus\":4}]",
+   "signature": "6767f60bc62510bc72ad80679d92fe02fea48c57c90588bcc7da8c56fc32263c",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-203",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-35",
+     "ocpus": 0,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-35\",\"ocpus\":0}]",
+   "signature": "f2f09b7a7d24e12c51cecaa0012cf2c5b1fe42d87846a61e10f1fab67fbfd577",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-204",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-36",
+     "ocpus": 1,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-36\",\"ocpus\":1}]",
+   "signature": "261378342c6d55fa204e92446cf9a96fe70d66f97bcd3c5866a988b070c860dc",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-205",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-37",
+     "ocpus": 2,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-37\",\"ocpus\":2}]",
+   "signature": "b0a3de7da079aed7aee4f6fe0618e03b9ba5cacd4cf8fd6c51a2fa48bd0c69b1",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-206",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-38",
+     "ocpus": 3,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-38\",\"ocpus\":3}]",
+   "signature": "ab14cfc3fd7324847c47d912d5355876357d14e1d5c5b4ba3149d4c31094a16d",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-207",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-39",
+     "ocpus": 4,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-39\",\"ocpus\":4}]",
+   "signature": "8b5277645f7b0f7ad597f28571a342854253b08bb8c049abe9c91bd18a8e1525",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-208",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-40",
+     "ocpus": 0,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-40\",\"ocpus\":0}]",
+   "signature": "90cff15e9e9724834040024324051619f84979b0ce1de430c54f6acd729d4a4a",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-209",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-41",
+     "ocpus": 1,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-41\",\"ocpus\":1}]",
+   "signature": "b6b847758a19e5c278be14b4e6a9f33e1bb1ad18d372a7e7ea28d9e77d6c8b58",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-210",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-42",
+     "ocpus": 2,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-42\",\"ocpus\":2}]",
+   "signature": "4090dd6d21d01a40aa575395a32ccbe8c012ca43a82ff1d5c0bb58369d8c2200",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-211",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-43",
+     "ocpus": 3,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-43\",\"ocpus\":3}]",
+   "signature": "3becc784dacc85151b2c03d21719fdb610c1e4775465a9c37a52d16c3ce507fa",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-212",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-44",
+     "ocpus": 4,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-44\",\"ocpus\":4}]",
+   "signature": "4d43fc9e80d1ed2d2b9d2ecb43d5615e9486f6370c2647a9181c405f11539ca3",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-213",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-45",
+     "ocpus": 0,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-45\",\"ocpus\":0}]",
+   "signature": "efa1f9e2fb45631be77d39ac5286d20c36891aba951449f9195ff01111adc469",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-214",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-46",
+     "ocpus": 1,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-46\",\"ocpus\":1}]",
+   "signature": "d31ecc39990e22f8082930ebdb9311de114163036b675688444ddfdbc8371316",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-215",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-47",
+     "ocpus": 2,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-47\",\"ocpus\":2}]",
+   "signature": "ce960ff7e8eb8c811581f46209b8abcd4641d4cd23edf01afa5b59d2a7736ab6",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-216",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-48",
+     "ocpus": 3,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-48\",\"ocpus\":3}]",
+   "signature": "2cff693f555b04a04beca8e1f83aa246a43ce1a4ae9c0ee7180c694f77dfefb3",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-217",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-49",
+     "ocpus": 4,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-49\",\"ocpus\":4}]",
+   "signature": "d32c564a4e289cca002876da4f77365211610f0917f52fee76d1581d7f679d81",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-218",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-50",
+     "ocpus": 0,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-50\",\"ocpus\":0}]",
+   "signature": "fe0660cadeed83d6bdca8c44096aec21e619f9f398b6750797215ba9503683eb",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-219",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-51",
+     "ocpus": 1,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-51\",\"ocpus\":1}]",
+   "signature": "16f5753f7ca940fd638d4f1c72e8f2b9621864c1b3b46a8995ab2a2a132d3a5a",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-220",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-52",
+     "ocpus": 2,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-52\",\"ocpus\":2}]",
+   "signature": "80a64d548e943f2972e4dd95cb9b546bc89f2ac983ac823fb92273e1b9540ea6",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-221",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-53",
+     "ocpus": 3,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-53\",\"ocpus\":3}]",
+   "signature": "d561743c5c224e6962478367b2b24b58a22fbde611364e7a8118213528f414e4",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-222",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-54",
+     "ocpus": 4,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-54\",\"ocpus\":4}]",
+   "signature": "a20ee0f11752452fe9cb7261bf92b3c5a52fd6cf2f36daf974ec4488b495c428",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-223",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-55",
+     "ocpus": 0,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-55\",\"ocpus\":0}]",
+   "signature": "4769b9c32f310236551032fcbed2f0428eeddc266217a9870472ef6a4b59a475",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-224",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-56",
+     "ocpus": 1,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-56\",\"ocpus\":1}]",
+   "signature": "43860ebc0e56901b94de92b00279985b78cb4e14a8bfc44dd0f576a12232a3ee",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-225",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-57",
+     "ocpus": 2,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-57\",\"ocpus\":2}]",
+   "signature": "74319c5911b4f3eb9c967f7f74359d6c0f9485e9a56e20f3401867ab68a5f803",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-226",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-58",
+     "ocpus": 3,
+     "enabled": true
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":true,\"name\":\"plan-58\",\"ocpus\":3}]",
+   "signature": "98a2678601c439a0d7b10d7bc181dbd9720189e6d899dfff6078c01e392f9028",
+   "key_present": true
+  }
+ },
+ {
+  "name": "plans_signature-227",
+  "op": "plans_signature",
+  "input": {
+   "plans": [
+    {
+     "name": "plan-59",
+     "ocpus": 4,
+     "enabled": false
+    }
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "canonical": "[{\"enabled\":false,\"name\":\"plan-59\",\"ocpus\":4}]",
+   "signature": "2645bbb386c2390b717f6c8b86a03363123d980e6c9853cb497d95ba17601017",
+   "key_present": true
+  }
+ },
+ {
+  "name": "validate_keys_file-228",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k0.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k0.pub",
+   "resolved": "/home/u/k0.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-229",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k1.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k1.pub",
+   "resolved": "/home/u/k1.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-230",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k2.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k2.pub",
+   "resolved": "/home/u/k2.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-231",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k3.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k3.pub",
+   "resolved": "/home/u/k3.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-232",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k4.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k4.pub",
+   "resolved": "/home/u/k4.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-233",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k5.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k5.pub",
+   "resolved": "/home/u/k5.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-234",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k6.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k6.pub",
+   "resolved": "/home/u/k6.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-235",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k7.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k7.pub",
+   "resolved": "/home/u/k7.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-236",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k8.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k8.pub",
+   "resolved": "/home/u/k8.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-237",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k9.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k9.pub",
+   "resolved": "/home/u/k9.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-238",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k10.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k10.pub",
+   "resolved": "/home/u/k10.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-239",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k11.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k11.pub",
+   "resolved": "/home/u/k11.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-240",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k12.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k12.pub",
+   "resolved": "/home/u/k12.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-241",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k13.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k13.pub",
+   "resolved": "/home/u/k13.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-242",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k14.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k14.pub",
+   "resolved": "/home/u/k14.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-243",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k15.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k15.pub",
+   "resolved": "/home/u/k15.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-244",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k16.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k16.pub",
+   "resolved": "/home/u/k16.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-245",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k17.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k17.pub",
+   "resolved": "/home/u/k17.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-246",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k18.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k18.pub",
+   "resolved": "/home/u/k18.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-247",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k19.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k19.pub",
+   "resolved": "/home/u/k19.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-248",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k20.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k20.pub",
+   "resolved": "/home/u/k20.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-249",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k21.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k21.pub",
+   "resolved": "/home/u/k21.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-250",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k22.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k22.pub",
+   "resolved": "/home/u/k22.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-251",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k23.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k23.pub",
+   "resolved": "/home/u/k23.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-252",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k24.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k24.pub",
+   "resolved": "/home/u/k24.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-253",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k25.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k25.pub",
+   "resolved": "/home/u/k25.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-254",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k26.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k26.pub",
+   "resolved": "/home/u/k26.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-255",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k27.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k27.pub",
+   "resolved": "/home/u/k27.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example",
+    "ssh-rsa AAAAB3NzaCfake user@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-256",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k28.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k28.pub",
+   "resolved": "/home/u/k28.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "validate_keys_file-257",
+  "op": "validate_keys_file",
+  "input": {
+   "path": "/home/u/k29.pub",
+   "lines": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "path": "/home/u/k29.pub",
+   "resolved": "/home/u/k29.pub",
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaCfake guard@example"
+   ],
+   "checked": true
+  }
+ },
+ {
+  "name": "start_dd-258",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机0",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2000
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机0 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机0（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2000，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机0",
+     "ip": "203.0.113.1",
+     "port": 2000
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机0",
+    "ip": "203.0.113.1",
+    "port": 2000
+   },
+   "log": [
+    "一键 DD 已开始：机0（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2000，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2000,
+   "new_port": 2000,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-259",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机1",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2001
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机1 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机1（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2001，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机1",
+     "ip": "203.0.113.1",
+     "port": 2001
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机1",
+    "ip": "203.0.113.1",
+    "port": 2001
+   },
+   "log": [
+    "一键 DD 已开始：机1（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2001，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2001,
+   "new_port": 2001,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-260",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机2",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2002
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机2 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机2（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2002，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机2",
+     "ip": "203.0.113.1",
+     "port": 2002
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机2",
+    "ip": "203.0.113.1",
+    "port": 2002
+   },
+   "log": [
+    "一键 DD 已开始：机2（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2002，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2002,
+   "new_port": 2002,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-261",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机3",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2003
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机3 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机3（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2003，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机3",
+     "ip": "203.0.113.1",
+     "port": 2003
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机3",
+    "ip": "203.0.113.1",
+    "port": 2003
+   },
+   "log": [
+    "一键 DD 已开始：机3（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2003，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2003,
+   "new_port": 2003,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-262",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机4",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2004
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机4 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机4（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2004，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机4",
+     "ip": "203.0.113.1",
+     "port": 2004
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机4",
+    "ip": "203.0.113.1",
+    "port": 2004
+   },
+   "log": [
+    "一键 DD 已开始：机4（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2004，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2004,
+   "new_port": 2004,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-263",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机5",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2005
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机5 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机5（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2005，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机5",
+     "ip": "203.0.113.1",
+     "port": 2005
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机5",
+    "ip": "203.0.113.1",
+    "port": 2005
+   },
+   "log": [
+    "一键 DD 已开始：机5（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2005，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2005,
+   "new_port": 2005,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-264",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机6",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2006
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机6 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机6（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2006，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机6",
+     "ip": "203.0.113.1",
+     "port": 2006
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机6",
+    "ip": "203.0.113.1",
+    "port": 2006
+   },
+   "log": [
+    "一键 DD 已开始：机6（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2006，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2006,
+   "new_port": 2006,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-265",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机7",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2007
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机7 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机7（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2007，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机7",
+     "ip": "203.0.113.1",
+     "port": 2007
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机7",
+    "ip": "203.0.113.1",
+    "port": 2007
+   },
+   "log": [
+    "一键 DD 已开始：机7（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2007，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2007,
+   "new_port": 2007,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-266",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机8",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2008
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机8 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机8（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2008，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机8",
+     "ip": "203.0.113.1",
+     "port": 2008
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机8",
+    "ip": "203.0.113.1",
+    "port": 2008
+   },
+   "log": [
+    "一键 DD 已开始：机8（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2008，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2008,
+   "new_port": 2008,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-267",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机9",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2009
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机9 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机9（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2009，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机9",
+     "ip": "203.0.113.1",
+     "port": 2009
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机9",
+    "ip": "203.0.113.1",
+    "port": 2009
+   },
+   "log": [
+    "一键 DD 已开始：机9（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2009，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2009,
+   "new_port": 2009,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-268",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机10",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2010
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机10 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机10（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2010，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机10",
+     "ip": "203.0.113.1",
+     "port": 2010
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机10",
+    "ip": "203.0.113.1",
+    "port": 2010
+   },
+   "log": [
+    "一键 DD 已开始：机10（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2010，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2010,
+   "new_port": 2010,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-269",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机11",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2011
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机11 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机11（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2011，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机11",
+     "ip": "203.0.113.1",
+     "port": 2011
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机11",
+    "ip": "203.0.113.1",
+    "port": 2011
+   },
+   "log": [
+    "一键 DD 已开始：机11（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2011，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2011,
+   "new_port": 2011,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-270",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机12",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2012
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机12 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机12（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2012，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机12",
+     "ip": "203.0.113.1",
+     "port": 2012
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机12",
+    "ip": "203.0.113.1",
+    "port": 2012
+   },
+   "log": [
+    "一键 DD 已开始：机12（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2012，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2012,
+   "new_port": 2012,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-271",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机13",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2013
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机13 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机13（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2013，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机13",
+     "ip": "203.0.113.1",
+     "port": 2013
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机13",
+    "ip": "203.0.113.1",
+    "port": 2013
+   },
+   "log": [
+    "一键 DD 已开始：机13（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2013，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2013,
+   "new_port": 2013,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-272",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机14",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2014
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机14 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机14（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2014，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机14",
+     "ip": "203.0.113.1",
+     "port": 2014
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机14",
+    "ip": "203.0.113.1",
+    "port": 2014
+   },
+   "log": [
+    "一键 DD 已开始：机14（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2014，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2014,
+   "new_port": 2014,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-273",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机15",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2015
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机15 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机15（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2015，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机15",
+     "ip": "203.0.113.1",
+     "port": 2015
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机15",
+    "ip": "203.0.113.1",
+    "port": 2015
+   },
+   "log": [
+    "一键 DD 已开始：机15（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2015，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2015,
+   "new_port": 2015,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-274",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机16",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2016
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机16 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机16（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2016，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机16",
+     "ip": "203.0.113.1",
+     "port": 2016
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机16",
+    "ip": "203.0.113.1",
+    "port": 2016
+   },
+   "log": [
+    "一键 DD 已开始：机16（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2016，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2016,
+   "new_port": 2016,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-275",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机17",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2017
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机17 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机17（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2017，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机17",
+     "ip": "203.0.113.1",
+     "port": 2017
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机17",
+    "ip": "203.0.113.1",
+    "port": 2017
+   },
+   "log": [
+    "一键 DD 已开始：机17（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2017，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2017,
+   "new_port": 2017,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-276",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机18",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2018
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机18 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机18（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2018，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机18",
+     "ip": "203.0.113.1",
+     "port": 2018
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机18",
+    "ip": "203.0.113.1",
+    "port": 2018
+   },
+   "log": [
+    "一键 DD 已开始：机18（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2018，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2018,
+   "new_port": 2018,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ },
+ {
+  "name": "start_dd-277",
+  "op": "start_dd",
+  "input": {
+   "id": "i1",
+   "name": "机19",
+   "ip": "203.0.113.1",
+   "state": "RUNNING",
+   "shape": "VM.Standard.A1.Flex",
+   "password_present": true,
+   "token_present": true,
+   "chat": "c1",
+   "recorded": 2019
+  },
+  "expected": {
+   "ok": true,
+   "task": {
+    "id": "task-1",
+    "kind": "dd",
+    "detail": "实例 机19 一键 DD 到 Debian 13",
+    "label": "DD · i1",
+    "status": "done",
+    "log": [
+     "一键 DD 已开始：机19（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2019，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+     "✅ 初始化完成"
+    ],
+    "result": {
+     "id": "i1",
+     "name": "机19",
+     "ip": "203.0.113.1",
+     "port": 2019
+    }
+   },
+   "id": "task-1",
+   "status": "done",
+   "result": {
+    "id": "i1",
+    "name": "机19",
+    "ip": "203.0.113.1",
+    "port": 2019
+   },
+   "log": [
+    "一键 DD 已开始：机19（203.0.113.1），Debian 13，密码登录保持开启，IPv6 关闭，guard 公钥已添加，SSH 端口 2019，预计约 10 分钟（ARM 约 10 分钟 / AMD 约 20 分钟）。",
+    "✅ 初始化完成"
+   ],
+   "trigger_port": 2019,
+   "new_port": 2019,
+   "expected": "约 10 分钟",
+   "payload_keys": [],
+   "call": [
+    "create:dd",
+    "start_dd",
+    "delete_os",
+    "sync_firewall",
+    "save_password",
+    "notify:dual",
+    "schedule"
+   ],
+   "notify": {
+    "token_present": true,
+    "chat": "c1",
+    "lang": "zh",
+    "password_present": true,
+    "init": true
+   }
+  }
+ }
+]

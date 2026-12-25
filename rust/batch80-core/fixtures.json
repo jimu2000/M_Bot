@@ -1,0 +1,5544 @@
+[
+ {
+  "name": "boot_backups_route-0",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backups": [
+    {
+     "id": "b1",
+     "lifecycle_state": "AVAILABLE"
+    },
+    {
+     "id": "b2",
+     "lifecycle_state": "CREATING"
+    },
+    {
+     "id": "b3",
+     "state": "available"
+    },
+    {
+     "id": "b4",
+     "lifecycleState": "TERMINATED"
+    },
+    "junk",
+    {}
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-1",
+    "backups": [
+     {
+      "id": "b1",
+      "lifecycle_state": "AVAILABLE"
+     },
+     {
+      "id": "b3",
+      "state": "available"
+     }
+    ]
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-1",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backups": [
+    {
+     "id": "b1",
+     "lifecycle_state": "AVAILABLE"
+    },
+    {
+     "id": "b2",
+     "lifecycle_state": "CREATING"
+    },
+    {
+     "id": "b3",
+     "state": "available"
+    },
+    {
+     "id": "b4",
+     "lifecycleState": "TERMINATED"
+    },
+    "junk",
+    {}
+   ],
+   "include_all": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-1",
+    "backups": [
+     {
+      "id": "b1",
+      "lifecycle_state": "AVAILABLE"
+     },
+     {
+      "id": "b2",
+      "lifecycle_state": "CREATING"
+     },
+     {
+      "id": "b3",
+      "state": "available"
+     },
+     {
+      "id": "b4",
+      "lifecycleState": "TERMINATED"
+     },
+     "junk",
+     {}
+    ]
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-2",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": null,
+   "backups": [
+    {
+     "id": "b1",
+     "lifecycle_state": "AVAILABLE"
+    },
+    {
+     "id": "b2",
+     "lifecycle_state": "CREATING"
+    },
+    {
+     "id": "b3",
+     "state": "available"
+    },
+    {
+     "id": "b4",
+     "lifecycleState": "TERMINATED"
+    },
+    "junk",
+    {}
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "找不到该实例当前挂载的启动盘"
+   },
+   "call": [
+    "resolve",
+    "attachment"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-3",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "backups": [
+    {
+     "id": "b1",
+     "lifecycle_state": "AVAILABLE"
+    },
+    {
+     "id": "b2",
+     "lifecycle_state": "CREATING"
+    },
+    {
+     "id": "b3",
+     "state": "available"
+    },
+    {
+     "id": "b4",
+     "lifecycleState": "TERMINATED"
+    },
+    "junk",
+    {}
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "找不到该实例当前挂载的启动盘"
+   },
+   "call": [
+    "resolve",
+    "attachment"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-4",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": "vol-9",
+   "backups": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-9",
+    "backups": [],
+    "all_available_count": 0
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-9",
+    "list_backups",
+    "list_all_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-5",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "id": "vol-2"
+   },
+   "backups": [],
+   "all_backups": [
+    {
+     "id": "b1",
+     "lifecycle_state": "AVAILABLE"
+    },
+    {
+     "id": "b2",
+     "lifecycle_state": "CREATING"
+    },
+    {
+     "id": "b3",
+     "state": "available"
+    },
+    {
+     "id": "b4",
+     "lifecycleState": "TERMINATED"
+    },
+    "junk",
+    {}
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-2",
+    "backups": [],
+    "all_available_count": 2
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-2",
+    "list_backups",
+    "list_all_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-6",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backups": [],
+   "all_error": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-1",
+    "backups": [],
+    "all_available_count": 0
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups",
+    "list_all_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-7",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backups": [
+    {
+     "id": "b2",
+     "lifecycle_state": "CREATING"
+    }
+   ],
+   "all_backups": [
+    {
+     "id": "b1",
+     "lifecycle_state": "AVAILABLE"
+    },
+    {
+     "id": "b2",
+     "lifecycle_state": "CREATING"
+    },
+    {
+     "id": "b3",
+     "state": "available"
+    },
+    {
+     "id": "b4",
+     "lifecycleState": "TERMINATED"
+    },
+    "junk",
+    {}
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-1",
+    "backups": [],
+    "all_available_count": 2
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups",
+    "list_all_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-8",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backups": [
+    {
+     "id": "b1",
+     "lifecycle_state": "AVAILABLE"
+    },
+    {
+     "id": "b2",
+     "lifecycle_state": "CREATING"
+    },
+    {
+     "id": "b3",
+     "state": "available"
+    },
+    {
+     "id": "b4",
+     "lifecycleState": "TERMINATED"
+    },
+    "junk",
+    {}
+   ],
+   "error_stage": "value",
+   "error_text": "参数坏"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "参数坏"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-9",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backups": [
+    {
+     "id": "b1",
+     "lifecycle_state": "AVAILABLE"
+    },
+    {
+     "id": "b2",
+     "lifecycle_state": "CREATING"
+    },
+    {
+     "id": "b3",
+     "state": "available"
+    },
+    {
+     "id": "b4",
+     "lifecycleState": "TERMINATED"
+    },
+    "junk",
+    {}
+   ],
+   "error_stage": "oci",
+   "error_text": "oci 坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：oci 坏"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-10",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backups": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-1",
+    "backups": [],
+    "all_available_count": 0
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups",
+    "list_all_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-11",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backups": [
+    {
+     "id": "b1",
+     "lifecycle_state": "AVAILABLE"
+    },
+    {
+     "id": "b2",
+     "lifecycle_state": "CREATING"
+    },
+    {
+     "id": "b3",
+     "state": "available"
+    },
+    {
+     "id": "b4",
+     "lifecycleState": "TERMINATED"
+    },
+    "junk",
+    {}
+   ],
+   "include_all": 1
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-1",
+    "backups": [
+     {
+      "id": "b1",
+      "lifecycle_state": "AVAILABLE"
+     },
+     {
+      "id": "b2",
+      "lifecycle_state": "CREATING"
+     },
+     {
+      "id": "b3",
+      "state": "available"
+     },
+     {
+      "id": "b4",
+      "lifecycleState": "TERMINATED"
+     },
+     "junk",
+     {}
+    ]
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-12",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "boot_volume_id": "vol-3"
+   },
+   "backups": [
+    {
+     "id": "b1",
+     "lifecycle_state": "AVAILABLE"
+    },
+    {
+     "id": "b2",
+     "lifecycle_state": "CREATING"
+    },
+    {
+     "id": "b3",
+     "state": "available"
+    },
+    {
+     "id": "b4",
+     "lifecycleState": "TERMINATED"
+    },
+    "junk",
+    {}
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-3",
+    "backups": [
+     {
+      "id": "b1",
+      "lifecycle_state": "AVAILABLE"
+     },
+     {
+      "id": "b3",
+      "state": "available"
+     }
+    ]
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-3",
+    "list_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-13",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backups": [],
+   "all_backups": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-1",
+    "backups": [],
+    "all_available_count": 0
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups",
+    "list_all_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-14",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backups": [],
+   "all_backups": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-1",
+    "backups": [],
+    "all_available_count": 0
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups",
+    "list_all_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-15",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backups": [
+    {
+     "id": "b1",
+     "lifecycle_state": "AVAILABLE"
+    },
+    {
+     "id": "b2",
+     "lifecycle_state": "CREATING"
+    },
+    {
+     "id": "b3",
+     "state": "available"
+    },
+    {
+     "id": "b4",
+     "lifecycleState": "TERMINATED"
+    },
+    "junk",
+    {}
+   ],
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-1",
+    "backups": [
+     {
+      "id": "b1",
+      "lifecycle_state": "AVAILABLE"
+     },
+     {
+      "id": "b3",
+      "state": "available"
+     }
+    ]
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-16",
+  "op": "boot_backups_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backups": [
+    {
+     "id": "b1",
+     "lifecycle_state": " available "
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-1",
+    "backups": [],
+    "all_available_count": 0
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups",
+    "list_all_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-17",
+  "op": "boot_backups_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "找不到该实例当前挂载的启动盘"
+   },
+   "call": [
+    "resolve",
+    "attachment"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-18",
+  "op": "boot_backups_route",
+  "input": {
+   "attachment": {
+    "volume_id": "vol-1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-1",
+    "backups": [],
+    "all_available_count": 0
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups",
+    "list_all_backups"
+   ]
+  }
+ },
+ {
+  "name": "boot_backups_route-19",
+  "op": "boot_backups_route",
+  "input": {
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "include_all": true,
+   "backups": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": "vol-1",
+    "backups": []
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "volume:vol-1",
+    "list_backups"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-20",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b9",
+    "display_name": "每日备份"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b9",
+     "display_name": "每日备份"
+    },
+    "profile": null,
+    "count": 1,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-21",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "type": "INCREMENTAL",
+    "display_name": "增量"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b9",
+    "display_name": "每日备份"
+   },
+   "quota": {
+    "count": 2,
+    "limit": 5
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b9",
+     "display_name": "每日备份"
+    },
+    "profile": null,
+    "count": 3,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:INCREMENTAL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:增量:INCREMENTAL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-22",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "type": "BAD"
+   },
+   "type_error": true,
+   "attachment": {
+    "volume_id": "vol-1"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "备份类型无效：BAD"
+   },
+   "call": [
+    "validate_type:BAD"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-23",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "type": "BAD"
+   },
+   "type_error": "类型不对",
+   "attachment": {
+    "volume_id": "vol-1"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "类型不对"
+   },
+   "call": [
+    "validate_type:BAD"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-24",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "找不到该实例当前挂载的启动盘"
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-25",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "paid": true,
+   "quota": {
+    "count": 9,
+    "limit": 5,
+    "full": true
+   },
+   "backup": {
+    "id": "b9",
+    "display_name": "每日备份"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b9",
+     "display_name": "每日备份"
+    },
+    "profile": null
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "create_backup:vol-1:None:FULL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-26",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "quota": {
+    "count": 5,
+    "limit": 5,
+    "full": true
+   }
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "备份已满 5/5 个（免费额度），请先删除旧备份再创建。",
+    "full": true,
+    "count": 5,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-27",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "quota": {
+    "count": 5,
+    "limit": 5
+   }
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "备份已满 5/5 个（免费额度），请先删除旧备份再创建。",
+    "full": true,
+    "count": 5,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-28",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "quota": {
+    "count": 4,
+    "limit": 5
+   },
+   "backup": {
+    "id": "b9",
+    "display_name": "每日备份"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b9",
+     "display_name": "每日备份"
+    },
+    "profile": null,
+    "count": 5,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-29",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "quota": {},
+   "backup": {
+    "id": "b9",
+    "display_name": "每日备份"
+   },
+   "chat": 123,
+   "token_present": true,
+   "detail": {
+    "display_name": "实例甲"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b9",
+     "display_name": "每日备份"
+    },
+    "profile": null,
+    "count": 1,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL",
+    "watch_backup:b9:实例甲:每日备份:token_present=True:chat=123"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-30",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b9",
+    "display_name": "每日备份"
+   },
+   "chat": 123,
+   "detail_error": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b9",
+     "display_name": "每日备份"
+    },
+    "profile": null,
+    "count": 1,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL",
+    "watch_backup:b9:i1:每日备份:token_present=False:chat=123"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-31",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1"
+   },
+   "chat": "c1",
+   "detail": {
+    "data": {
+     "name": "乙"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b1"
+    },
+    "profile": null,
+    "count": 1,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL",
+    "watch_backup:b1:乙:?:token_present=False:chat=c1"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-32",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "error_stage": "value",
+   "error_text": "创建坏"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "创建坏"
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-33",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "error_stage": "oci",
+   "error_text": "oci 坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：oci 坏"
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-34",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "display": "显示名"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "volume_id": "vol-1",
+     "display_name": "显示名",
+     "type": "FULL"
+    },
+    "profile": null,
+    "count": 1,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:显示名:FULL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-35",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "profile": "P1",
+   "default": "DEFAULT",
+   "backup": {
+    "id": "b9",
+    "display_name": "每日备份"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b9",
+     "display_name": "每日备份"
+    },
+    "profile": "P1",
+    "count": 1,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-36",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "default": "DEFAULT",
+   "backup": {
+    "id": "b9",
+    "display_name": "每日备份"
+   },
+   "quota": {
+    "count": null,
+    "limit": null
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b9",
+     "display_name": "每日备份"
+    },
+    "profile": "DEFAULT",
+    "count": 1,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-37",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "paid": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "volume_id": "vol-1",
+     "display_name": null,
+     "type": "FULL"
+    },
+    "profile": null
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "create_backup:vol-1:None:FULL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-38",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "type": ""
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b9",
+    "display_name": "每日备份"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b9",
+     "display_name": "每日备份"
+    },
+    "profile": null,
+    "count": 1,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-39",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b9",
+    "display_name": "每日备份"
+   },
+   "chat": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b9",
+     "display_name": "每日备份"
+    },
+    "profile": null,
+    "count": 1,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-40",
+  "op": "create_boot_backup_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "找不到该实例当前挂载的启动盘"
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-41",
+  "op": "create_boot_backup_route",
+  "input": {
+   "body": {
+    "type": "FULL"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "quota": {
+    "count": 0,
+    "limit": 0
+   },
+   "backup": {
+    "id": "b9",
+    "display_name": "每日备份"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b9",
+     "display_name": "每日备份"
+    },
+    "profile": null,
+    "count": 1,
+    "limit": 0
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-42",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "quota": {
+    "count": 3,
+    "limit": 5,
+    "full": false
+   },
+   "backup": {
+    "id": "b9",
+    "display_name": "每日备份"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b9",
+     "display_name": "每日备份"
+    },
+    "profile": null,
+    "count": 4,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL"
+   ]
+  }
+ },
+ {
+  "name": "create_boot_backup_route-43",
+  "op": "create_boot_backup_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b9",
+    "display_name": "每日备份"
+   },
+   "chat": 0,
+   "token_present": false
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "backup": {
+     "id": "b9",
+     "display_name": "每日备份"
+    },
+    "profile": null,
+    "count": 1,
+    "limit": 5
+   },
+   "call": [
+    "validate_type:FULL",
+    "resolve",
+    "attachment",
+    "paid_check",
+    "quota_check",
+    "create_backup:vol-1:None:FULL",
+    "watch_backup:b9:i1:每日备份:token_present=False:chat=0"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-44",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   },
+   "task_id": "t1",
+   "chat": 123,
+   "token_present": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task": "t1",
+    "task_id": "t1",
+    "message": "引导卷恢复已开始，进度请在任务页查看"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=True:chat=123",
+    "start_restore:None:实例甲:b1:备份甲"
+   ],
+   "clear": [
+    "list",
+    "volumes",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-45",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请确认恢复（confirm=true）"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "restore_boot_route-46",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "  "
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "backup_id 不能为空"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "restore_boot_route-47",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "backup_id 不能为空"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "restore_boot_route-48",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "STOPPED"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task": "task-1",
+    "task_id": "task-1",
+    "message": "引导卷恢复已开始，进度请在任务页查看"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=False:chat=None",
+    "start_restore:None:实例甲:b1:备份甲"
+   ],
+   "clear": [
+    "list",
+    "volumes",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-49",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "STARTING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "实例当前状态是 STARTING，只有运行中或已停止的实例才能恢复引导卷"
+   },
+   "call": [
+    "resolve"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-50",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "甲"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "实例当前状态是 未知，只有运行中或已停止的实例才能恢复引导卷"
+   },
+   "call": [
+    "resolve"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-51",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "data": {
+     "display_name": "实例甲",
+     "lifecycle_state": "RUNNING"
+    }
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task": "task-1",
+    "task_id": "task-1",
+    "message": "引导卷恢复已开始，进度请在任务页查看"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=False:chat=None",
+    "start_restore:None:实例甲:b1:备份甲"
+   ],
+   "clear": [
+    "list",
+    "volumes",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-52",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": null,
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "找不到该实例当前挂载的启动盘"
+   },
+   "call": [
+    "resolve",
+    "attachment"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-53",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-other",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "该备份不属于这台实例的启动盘"
+   },
+   "call": [
+    "resolve",
+    "attachment"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-54",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "CREATING",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "备份当前状态是 CREATING，只有 AVAILABLE 状态的备份才能恢复"
+   },
+   "call": [
+    "resolve",
+    "attachment"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-55",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "备份当前状态是 未知，只有 AVAILABLE 状态的备份才能恢复"
+   },
+   "call": [
+    "resolve",
+    "attachment"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-56",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   },
+   "space": {
+    "ok": false,
+    "remaining": 10
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "启动盘额度不足：还剩 10GB，新盘需要 47GB。请先删除不用的启动盘再恢复。"
+   },
+   "call": [
+    "resolve",
+    "attachment"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-57",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": null,
+    "display_name": "备份甲",
+    "sizeInGBs": 100
+   },
+   "space": {
+    "ok": false,
+    "remaining_gb": 3
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "启动盘额度不足：还剩 3GB，新盘需要 100GB。请先删除不用的启动盘再恢复。"
+   },
+   "call": [
+    "resolve",
+    "attachment"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-58",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   },
+   "space": false
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "启动盘额度不足：还剩 0GB，新盘需要 47GB。请先删除不用的启动盘再恢复。"
+   },
+   "call": [
+    "resolve",
+    "attachment"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-59",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   },
+   "space": {
+    "ok": true,
+    "remaining": 200
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task": "task-1",
+    "task_id": "task-1",
+    "message": "引导卷恢复已开始，进度请在任务页查看"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=False:chat=None",
+    "start_restore:None:实例甲:b1:备份甲"
+   ],
+   "clear": [
+    "list",
+    "volumes",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-60",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   },
+   "error_stage": "value",
+   "error_text": "正在换盘，请稍后再试"
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "正在换盘，请稍后再试"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=False:chat=None",
+    "start_restore:None:实例甲:b1:备份甲"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-61",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   },
+   "error_stage": "value",
+   "error_text": "正在缩容中"
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "正在缩容中"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=False:chat=None",
+    "start_restore:None:实例甲:b1:备份甲"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-62",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   },
+   "error_stage": "value",
+   "error_text": "普通坏"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "普通坏"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=False:chat=None",
+    "start_restore:None:实例甲:b1:备份甲"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-63",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   },
+   "error_stage": "oci",
+   "error_text": "oci 坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：oci 坏"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=False:chat=None",
+    "start_restore:None:实例甲:b1:备份甲"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-64",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": " b1 "
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task": "task-1",
+    "task_id": "task-1",
+    "message": "引导卷恢复已开始，进度请在任务页查看"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=False:chat=None",
+    "start_restore:None:实例甲:b1:备份甲"
+   ],
+   "clear": [
+    "list",
+    "volumes",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-65",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "instance-1234",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail_error": true,
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "instance-1234",
+    "task": "task-1",
+    "task_id": "task-1",
+    "message": "引导卷恢复已开始，进度请在任务页查看"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=False:chat=None",
+    "start_restore:None:1234:b1:备份甲"
+   ],
+   "clear": [
+    "list",
+    "volumes",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-66",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": null,
+    "state": "running"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task": "task-1",
+    "task_id": "task-1",
+    "message": "引导卷恢复已开始，进度请在任务页查看"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=False:chat=None",
+    "start_restore:None:实例甲:b1:备份甲"
+   ],
+   "clear": [
+    "list",
+    "volumes",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-67",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task": "task-1",
+    "task_id": "task-1",
+    "message": "引导卷恢复已开始，进度请在任务页查看"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=False:chat=None",
+    "start_restore:None:实例甲:b1:?"
+   ],
+   "clear": [
+    "list",
+    "volumes",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-68",
+  "op": "restore_boot_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   },
+   "compartment": "comp-1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task": "task-1",
+    "task_id": "task-1",
+    "message": "引导卷恢复已开始，进度请在任务页查看"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=False:chat=None",
+    "start_restore:comp-1:实例甲:b1:备份甲"
+   ],
+   "clear": [
+    "list",
+    "volumes",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-69",
+  "op": "restore_boot_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请确认恢复（confirm=true）"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "restore_boot_route-70",
+  "op": "restore_boot_route",
+  "input": {
+   "body": {
+    "confirm": true,
+    "backup_id": "b1"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "实例当前状态是 未知，只有运行中或已停止的实例才能恢复引导卷"
+   },
+   "call": [
+    "resolve"
+   ]
+  }
+ },
+ {
+  "name": "restore_boot_route-71",
+  "op": "restore_boot_route",
+  "input": {
+   "body": {
+    "confirm": 1,
+    "backup_id": "b1"
+   },
+   "detail": {
+    "display_name": "实例甲",
+    "lifecycle_state": "RUNNING"
+   },
+   "attachment": {
+    "volume_id": "vol-1"
+   },
+   "backup": {
+    "id": "b1",
+    "volume_id": "vol-1",
+    "lifecycle_state": "AVAILABLE",
+    "size_in_gbs": 47,
+    "display_name": "备份甲"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": null,
+    "task": "task-1",
+    "task_id": "task-1",
+    "message": "引导卷恢复已开始，进度请在任务页查看"
+   },
+   "call": [
+    "resolve",
+    "attachment",
+    "notify:token_present=False:chat=None",
+    "start_restore:None:实例甲:b1:备份甲"
+   ],
+   "clear": [
+    "list",
+    "volumes",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_host-72",
+  "op": "watchdog_host",
+  "input": {
+   "ip": "203.0.113.1"
+  },
+  "expected": {
+   "host": "203.0.113.1",
+   "ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "watchdog_host-73",
+  "op": "watchdog_host",
+  "input": {
+   "ip": "203.0.113.1",
+   "host": "h.example.com"
+  },
+  "expected": {
+   "host": "h.example.com",
+   "ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "watchdog_host-74",
+  "op": "watchdog_host",
+  "input": {
+   "ip": "203.0.113.1",
+   "ip_error": true
+  },
+  "expected": {
+   "host": null,
+   "ip": null
+  }
+ },
+ {
+  "name": "watchdog_host-75",
+  "op": "watchdog_host",
+  "input": {
+   "host": {
+    "host": "h2"
+   }
+  },
+  "expected": {
+   "host": "h2",
+   "ip": null
+  }
+ },
+ {
+  "name": "watchdog_host-76",
+  "op": "watchdog_host",
+  "input": {
+   "host": {
+    "ip": "203.0.113.2"
+   }
+  },
+  "expected": {
+   "host": "203.0.113.2",
+   "ip": null
+  }
+ },
+ {
+  "name": "watchdog_host-77",
+  "op": "watchdog_host",
+  "input": {
+   "ip": null
+  },
+  "expected": {
+   "host": null,
+   "ip": null
+  }
+ },
+ {
+  "name": "watchdog_host-78",
+  "op": "watchdog_host",
+  "input": {},
+  "expected": {
+   "host": null,
+   "ip": null
+  }
+ },
+ {
+  "name": "watchdog_host-79",
+  "op": "watchdog_host",
+  "input": {
+   "ip": "203.0.113.1",
+   "host": ""
+  },
+  "expected": {
+   "host": "203.0.113.1",
+   "ip": "203.0.113.1"
+  }
+ },
+ {
+  "name": "watchdog_status_route-80",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "record": {
+    "state": "enabled",
+    "updated": "2026-01-02T03:04:05"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": false,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": null,
+    "probe_error": "未配置 SSH 密钥或无公网 IP",
+    "label_zh": "看门狗：已开启（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态（2026-01-02））",
+    "label_en": "Watchdog: on (not probed: no SSH key configured or no public IP, last state (2026-01-02))",
+    "label": "看门狗：已开启（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态（2026-01-02））"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-81",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "record": {
+    "state": "disabled"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": false,
+    "guard": {
+     "configured": false
+    },
+    "state": "disabled",
+    "error": null,
+    "probe_error": "未配置 SSH 密钥或无公网 IP",
+    "label_zh": "看门狗：已开启（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态）",
+    "label_en": "Watchdog: on (not probed: no SSH key configured or no public IP, last state)",
+    "label": "看门狗：已开启（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态）"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-82",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "record": {
+    "updated": "2026-01-02"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": false,
+    "guard": {
+     "configured": false
+    },
+    "state": null,
+    "error": null,
+    "probe_error": "未配置 SSH 密钥或无公网 IP",
+    "label_zh": "看门狗：已开启（未实时探测：未配置 SSH 密钥或无公网 IP）",
+    "label_en": "Watchdog: on (not probed: no SSH key configured or no public IP)",
+    "label": "看门狗：已开启（未实时探测：未配置 SSH 密钥或无公网 IP）"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-83",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": false,
+    "guard": {
+     "configured": false
+    },
+    "state": null,
+    "error": null,
+    "probe_error": "未配置 SSH 密钥或无公网 IP",
+    "label_zh": "看门狗：未检测（未配置 SSH 密钥或无公网 IP，无法实时探测）",
+    "label_en": "Watchdog: not checked (no SSH key configured or no public IP; cannot probe)",
+    "label": "看门狗：未检测（未配置 SSH 密钥或无公网 IP，无法实时探测）"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-84",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": false,
+    "guard": {
+     "configured": false
+    },
+    "state": null,
+    "error": null,
+    "probe_error": "未配置 SSH 密钥或无公网 IP",
+    "label_zh": "看门狗：未检测（未配置 SSH 密钥或无公网 IP，无法实时探测）",
+    "label_en": "Watchdog: not checked (no SSH key configured or no public IP; cannot probe)",
+    "label": "看门狗：未检测（未配置 SSH 密钥或无公网 IP，无法实时探测）"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-85",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": "看门狗：已开启",
+   "record": {
+    "state": "enabled",
+    "updated": "2026-01-02T03:04:05"
+   },
+   "guard_key": {
+    "configured": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": false,
+    "guard": {
+     "configured": true
+    },
+    "state": "enabled",
+    "error": null,
+    "probe_error": "未配置 SSH 密钥或无公网 IP",
+    "label_zh": "看门狗：已开启（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态（2026-01-02））",
+    "label_en": "看门狗：已开启 (not probed: no SSH key configured or no public IP, last state (2026-01-02))",
+    "label": "看门狗：已开启（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态（2026-01-02））"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-86",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "record": {
+    "state": "enabled",
+    "updated": "2026-01-02T03:04:05"
+   },
+   "guard_key": true,
+   "public_ip": "203.0.113.1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": false,
+    "guard": {
+     "configured": true
+    },
+    "state": "enabled",
+    "error": null,
+    "probe_error": "未配置 SSH 密钥或无公网 IP",
+    "label_zh": "看门狗：已开启（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态（2026-01-02））",
+    "label_en": "Watchdog: on (not probed: no SSH key configured or no public IP, last state (2026-01-02))",
+    "label": "看门狗：已开启（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态（2026-01-02））"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-87",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "status": {
+    "state": "enabled"
+   },
+   "record": {
+    "state": "enabled",
+    "updated": "2026-01-02T03:04:05"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": {
+     "state": "enabled"
+    },
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": null,
+    "probe_error": null,
+    "skipped": false,
+    "new_record": {
+     "state": "enabled"
+    },
+    "label_zh": "看门狗：已开启",
+    "label_en": "Watchdog: on",
+    "label": "看门狗：已开启"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "probe_writeback"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-88",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "probe_state": "disabled"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": {
+     "state": "disabled"
+    },
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": "disabled",
+    "error": null,
+    "probe_error": null,
+    "skipped": false,
+    "new_record": {
+     "state": "disabled"
+    },
+    "label_zh": "看门狗：已开启",
+    "label_en": "Watchdog: on",
+    "label": "看门狗：已开启"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "probe_writeback"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-89",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "status": {
+    "state": "enabled"
+   },
+   "write_result": "skipped",
+   "new_record": {
+    "state": "enabled",
+    "updated": "2026-01-03"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": {
+     "state": "enabled"
+    },
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": null,
+    "probe_error": null,
+    "skipped": true,
+    "new_record": {
+     "state": "enabled",
+     "updated": "2026-01-03"
+    },
+    "label_zh": "看门狗：已开启（实时探测完成，但状态已被更新，未回写）",
+    "label_en": "Watchdog: on (probed, but state changed meanwhile; not written back)",
+    "label": "看门狗：已开启（实时探测完成，但状态已被更新，未回写）"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "probe_writeback"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-90",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "status": {
+    "state": "enabled"
+   },
+   "skipped": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": {
+     "state": "enabled"
+    },
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": null,
+    "probe_error": null,
+    "skipped": true,
+    "new_record": {
+     "state": "enabled"
+    },
+    "label_zh": "看门狗：已开启（实时探测完成，但状态已被更新，未回写）",
+    "label_en": "Watchdog: on (probed, but state changed meanwhile; not written back)",
+    "label": "看门狗：已开启（实时探测完成，但状态已被更新，未回写）"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "probe_writeback"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-91",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "status": {
+    "state": "enabled"
+   },
+   "write_error": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": {
+     "state": "enabled"
+    },
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": null,
+    "probe_error": null,
+    "skipped": false,
+    "new_record": {
+     "state": "enabled"
+    },
+    "label_zh": "看门狗：已开启",
+    "label_en": "Watchdog: on",
+    "label": "看门狗：已开启"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "probe_writeback",
+    "warning:writeback"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-92",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "valid": false,
+   "code": 3,
+   "record": {
+    "state": "enabled",
+    "updated": "2026-01-02T03:04:05"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": "探针输出无效（退出码 3）",
+    "probe_error": "探针输出无效（退出码 3）",
+    "label_zh": "看门狗：已开启（上次状态（2026-01-02），本次探测失败：探针输出无效（退出码 3））",
+    "label_en": "Watchdog: on (last state (2026-01-02), probe failed: 探针输出无效（退出码 3）)",
+    "label": "看门狗：已开启（上次状态（2026-01-02），本次探测失败：探针输出无效（退出码 3））"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "record_failure"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-93",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "valid": false,
+   "code": 0
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": null,
+    "error": "探针输出无效（退出码 0）",
+    "probe_error": "探针输出无效（退出码 0）",
+    "label_zh": "看门狗：未知（探针输出无效（退出码 0））",
+    "label_en": "Watchdog: unknown (探针输出无效（退出码 0）)",
+    "label": "看门狗：未知（探针输出无效（退出码 0））"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "record_failure"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-94",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "probe_error": "连接超时",
+   "record": {
+    "state": "enabled",
+    "updated": "2026-01-02T03:04:05"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": "连接超时",
+    "probe_error": "连接超时",
+    "label_zh": "看门狗：已开启（上次状态（2026-01-02），本次探测失败：连接超时）",
+    "label_en": "Watchdog: on (last state (2026-01-02), probe failed: 连接超时)",
+    "label": "看门狗：已开启（上次状态（2026-01-02），本次探测失败：连接超时）"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "record_failure"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-95",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "probe_error": "连接超时",
+   "record": {
+    "updated": "2026-01-02"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": null,
+    "error": "连接超时",
+    "probe_error": "连接超时",
+    "label_zh": "看门狗：已开启（本次探测失败：连接超时）",
+    "label_en": "Watchdog: on (probe failed: 连接超时)",
+    "label": "看门狗：已开启（本次探测失败：连接超时）"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "record_failure"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-96",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "probe_error": "连接超时"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": null,
+    "error": "连接超时",
+    "probe_error": "连接超时",
+    "label_zh": "看门狗：未知（连接超时）",
+    "label_en": "Watchdog: unknown (连接超时)",
+    "label": "看门狗：未知（连接超时）"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "record_failure"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-97",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "probe_error": true,
+   "record": {
+    "state": "enabled"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": "探测失败",
+    "probe_error": "探测失败",
+    "label_zh": "看门狗：已开启（上次状态，本次探测失败：探测失败）",
+    "label_en": "Watchdog: on (last state, probe failed: 探测失败)",
+    "label": "看门狗：已开启（上次状态，本次探测失败：探测失败）"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "record_failure"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-98",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "probe_error": "解析坏",
+   "probe_error_kind": "parse",
+   "record_error": true,
+   "record": {
+    "state": "enabled",
+    "updated": "2026-01-02T03:04:05"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": "解析坏",
+    "probe_error": "解析坏",
+    "label_zh": "看门狗：已开启（上次状态（2026-01-02），本次探测失败：解析坏）",
+    "label_en": "Watchdog: on (last state (2026-01-02), probe failed: 解析坏)",
+    "label": "看门狗：已开启（上次状态（2026-01-02），本次探测失败：解析坏）"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "warning:解析坏",
+    "record_failure",
+    "warning:record_failure"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-99",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "probe_error": "远程坏",
+   "probe_error_kind": "remote"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": null,
+    "error": "远程坏",
+    "probe_error": "远程坏",
+    "label_zh": "看门狗：未知（远程坏）",
+    "label_en": "Watchdog: unknown (远程坏)",
+    "label": "看门狗：未知（远程坏）"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "record_failure"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-100",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "error_stage": "value",
+   "error_text": "参数坏"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "参数坏"
+   },
+   "call": [
+    "resolve"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-101",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "error_stage": "oci",
+   "error_text": "oci 坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：oci 坏"
+   },
+   "call": [
+    "resolve"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-102",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": {
+    "host": "203.0.113.1"
+   },
+   "status": {
+    "state": "enabled"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": {
+     "state": "enabled"
+    },
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": null,
+    "probe_error": null,
+    "skipped": false,
+    "new_record": {
+     "state": "enabled"
+    },
+    "label_zh": "看门狗：已开启",
+    "label_en": "Watchdog: on",
+    "label": "看门狗：已开启"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "probe_writeback"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-103",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1",
+   "status": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": null,
+    "error": null,
+    "probe_error": null,
+    "skipped": false,
+    "new_record": null,
+    "label_zh": "看门狗",
+    "label_en": "Watchdog",
+    "label": "看门狗"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "probe_writeback"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-104",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "record": {
+    "status": "enabled",
+    "date": "2026-02-03 04:05"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": false,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": null,
+    "probe_error": "未配置 SSH 密钥或无公网 IP",
+    "label_zh": "看门狗：已开启（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态（2026-02-03））",
+    "label_en": "Watchdog: on (not probed: no SSH key configured or no public IP, last state (2026-02-03))",
+    "label": "看门狗：已开启（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态（2026-02-03））"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-105",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "狗"
+   },
+   "record": {
+    "state": "enabled",
+    "updated": "2026-01-02T03:04:05"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": false,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": null,
+    "probe_error": "未配置 SSH 密钥或无公网 IP",
+    "label_zh": "狗（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态（2026-01-02））",
+    "label_en": "Watchdog (not probed: no SSH key configured or no public IP, last state (2026-01-02))",
+    "label": "狗（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态（2026-01-02））"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-106",
+  "op": "watchdog_status_route",
+  "input": {
+   "id": "i1",
+   "labels": {
+    "zh": "看门狗：已开启",
+    "en": "Watchdog: on"
+   },
+   "host": "203.0.113.1",
+   "valid": true,
+   "code": 0,
+   "out": "ok",
+   "status": {
+    "state": "enabled"
+   },
+   "guard_key": {
+    "configured": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": {
+     "state": "enabled"
+    },
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": null,
+    "probe_error": null,
+    "skipped": false,
+    "new_record": {
+     "state": "enabled"
+    },
+    "label_zh": "看门狗：已开启",
+    "label_en": "Watchdog: on",
+    "label": "看门狗：已开启"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "probe_writeback"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-107",
+  "op": "watchdog_status_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": false,
+    "guard": {
+     "configured": false
+    },
+    "state": null,
+    "error": null,
+    "probe_error": "未配置 SSH 密钥或无公网 IP",
+    "label_zh": "看门狗：未检测（未配置 SSH 密钥或无公网 IP，无法实时探测）",
+    "label_en": "Watchdog: not checked (no SSH key configured or no public IP; cannot probe)",
+    "label": "看门狗：未检测（未配置 SSH 密钥或无公网 IP，无法实时探测）"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-108",
+  "op": "watchdog_status_route",
+  "input": {
+   "host": "203.0.113.1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": true,
+    "guard": {
+     "configured": false
+    },
+    "state": null,
+    "error": null,
+    "probe_error": null,
+    "skipped": false,
+    "new_record": null,
+    "label_zh": "看门狗",
+    "label_en": "Watchdog",
+    "label": "看门狗"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host",
+    "probe",
+    "probe_writeback"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_status_route-109",
+  "op": "watchdog_status_route",
+  "input": {
+   "record": {
+    "state": "enabled",
+    "updated": "2026-01-02T03:04:05"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "watchdog": null,
+    "can_probe": false,
+    "guard": {
+     "configured": false
+    },
+    "state": "enabled",
+    "error": null,
+    "probe_error": "未配置 SSH 密钥或无公网 IP",
+    "label_zh": "看门狗（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态（2026-01-02））",
+    "label_en": "Watchdog (not probed: no SSH key configured or no public IP, last state (2026-01-02))",
+    "label": "看门狗（未实时探测：未配置 SSH 密钥或无公网 IP， 上次状态（2026-01-02））"
+   },
+   "call": [
+    "resolve",
+    "safe_ip",
+    "record",
+    "guard_key",
+    "labels",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_route-110",
+  "op": "refresh_cpu_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1",
+   "model": "Ampere Altra"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "model": "Ampere Altra",
+    "message": "CPU 型号：Ampere Altra"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "get_cpu:force"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_route-111",
+  "op": "refresh_cpu_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1",
+   "model": null,
+   "cpu_error": "超时"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "model": null,
+    "error": "超时",
+    "message": "CPU 型号检测失败：超时"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "get_cpu:force"
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_route-112",
+  "op": "refresh_cpu_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "model": null,
+    "error": "SSH 连不上该实例",
+    "message": "CPU 型号检测失败：SSH 连不上该实例"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "get_cpu:force"
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_route-113",
+  "op": "refresh_cpu_route",
+  "input": {
+   "id": "i1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "model": null,
+    "message": "该实例无公网 IP 或未配置 SSH 密钥，无法检测"
+   },
+   "call": [
+    "resolve",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_route-114",
+  "op": "refresh_cpu_route",
+  "input": {
+   "id": "i1",
+   "host": null,
+   "model": "X"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "model": null,
+    "message": "该实例无公网 IP 或未配置 SSH 密钥，无法检测"
+   },
+   "call": [
+    "resolve",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_route-115",
+  "op": "refresh_cpu_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1",
+   "model": "",
+   "error_text": "连不上"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "model": null,
+    "error": "连不上",
+    "message": "CPU 型号检测失败：连不上"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "get_cpu:force"
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_route-116",
+  "op": "refresh_cpu_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "value",
+   "error_text": "参数坏",
+   "host": "203.0.113.1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "参数坏"
+   },
+   "call": [
+    "resolve"
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_route-117",
+  "op": "refresh_cpu_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "oci",
+   "error_text": "oci 坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：oci 坏"
+   },
+   "call": [
+    "resolve"
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_route-118",
+  "op": "refresh_cpu_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1",
+   "model": "Neoverse-N1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "model": "Neoverse-N1",
+    "message": "CPU 型号：Neoverse-N1"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "get_cpu:force"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_route-119",
+  "op": "refresh_cpu_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "model": null,
+    "message": "该实例无公网 IP 或未配置 SSH 密钥，无法检测"
+   },
+   "call": [
+    "resolve",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_route-120",
+  "op": "refresh_cpu_route",
+  "input": {
+   "host": "h",
+   "model": "M",
+   "profile": "DEFAULT"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "model": "M",
+    "message": "CPU 型号：M"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "get_cpu:force"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "refresh_cpu_route-121",
+  "op": "refresh_cpu_route",
+  "input": {
+   "host": "h",
+   "cpu_error": ""
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "model": null,
+    "error": "SSH 连不上该实例",
+    "message": "CPU 型号检测失败：SSH 连不上该实例"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "get_cpu:force"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-122",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": true
+   },
+   "host": "203.0.113.1",
+   "public_ip": "203.0.113.1",
+   "result": {
+    "action": "installed"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "installed",
+    "message": "看门狗已安装并开启"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "install_watchdog",
+    "bark",
+    "run",
+    "put",
+    "vnstat",
+    "record:enabled:203.0.113.1:installed"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-123",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": true
+   },
+   "host": "203.0.113.1",
+   "public_ip": "203.0.113.1",
+   "result": {
+    "action": "upgraded"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "upgraded",
+    "message": "看门狗已升级到自动识别端口版并开启"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "install_watchdog",
+    "bark",
+    "run",
+    "put",
+    "vnstat",
+    "record:enabled:203.0.113.1:upgraded"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-124",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": true
+   },
+   "host": "203.0.113.1",
+   "public_ip": "203.0.113.1",
+   "result": {
+    "action": "enabled"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "enabled",
+    "message": "看门狗已重新开启"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "install_watchdog",
+    "bark",
+    "run",
+    "put",
+    "vnstat",
+    "record:enabled:203.0.113.1:enabled"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-125",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": true
+   },
+   "host": "203.0.113.1",
+   "public_ip": "203.0.113.1",
+   "result": {
+    "action": "already"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "already",
+    "message": "看门狗已经是开启状态"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "install_watchdog",
+    "bark",
+    "run",
+    "put",
+    "vnstat",
+    "record:enabled:203.0.113.1:already"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-126",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": true
+   },
+   "host": "203.0.113.1",
+   "public_ip": "203.0.113.1",
+   "result": {
+    "action": "repaired"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "repaired",
+    "message": "看门狗已修复并开启（定时任务/脚本已恢复）"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "install_watchdog",
+    "bark",
+    "run",
+    "put",
+    "vnstat",
+    "record:enabled:203.0.113.1:repaired"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-127",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": false
+   },
+   "host": "203.0.113.1",
+   "public_ip": "203.0.113.1",
+   "result": {
+    "action": "disabled"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "disabled",
+    "message": "看门狗已关闭（cron 已摘，熔断/限速已解除）"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "disable_watchdog",
+    "record:disabled:203.0.113.1:disabled"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-128",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": true
+   },
+   "host": "203.0.113.1",
+   "public_ip": "203.0.113.1",
+   "result": {
+    "action": "already_off"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "already_off",
+    "message": "看门狗已经是关闭状态"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "install_watchdog",
+    "bark",
+    "run",
+    "put",
+    "vnstat",
+    "record:enabled:203.0.113.1:already_off"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-129",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": true
+   },
+   "host": "203.0.113.1",
+   "public_ip": "203.0.113.1",
+   "result": {
+    "action": "weird"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "weird",
+    "message": "操作完成"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "install_watchdog",
+    "bark",
+    "run",
+    "put",
+    "vnstat",
+    "record:enabled:203.0.113.1:weird"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-130",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": true
+   },
+   "host": "203.0.113.1",
+   "result": {
+    "action": "installed",
+    "test": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "installed",
+    "message": "看门狗已安装并开启（测试推送没发出去，请检查 Bark 配置）"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "install_watchdog",
+    "bark",
+    "run",
+    "put",
+    "vnstat",
+    "record:enabled:None:installed"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-131",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": true
+   },
+   "host": "203.0.113.1",
+   "result": {
+    "action": "enabled",
+    "test": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "enabled",
+    "message": "看门狗已重新开启（测试推送没发出去，请检查 Bark 配置）"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "install_watchdog",
+    "bark",
+    "run",
+    "put",
+    "vnstat",
+    "record:enabled:None:enabled"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-132",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": true
+   },
+   "host": "203.0.113.1",
+   "result": {
+    "action": "repaired",
+    "test": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "repaired",
+    "message": "看门狗已修复并开启（定时任务/脚本已恢复）"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "install_watchdog",
+    "bark",
+    "run",
+    "put",
+    "vnstat",
+    "record:enabled:None:repaired"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-133",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": false
+   },
+   "host": "203.0.113.1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "disabled",
+    "message": "看门狗已关闭（cron 已摘，熔断/限速已解除）"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "disable_watchdog",
+    "record:disabled:None:disabled"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-134",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "host": "203.0.113.1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "installed",
+    "message": "看门狗已安装并开启"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "install_watchdog",
+    "bark",
+    "run",
+    "put",
+    "vnstat",
+    "record:enabled:None:installed"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-135",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "该实例无公网 IP 或未配置 SSH 密钥"
+   },
+   "call": [
+    "resolve",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-136",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": true
+   },
+   "host": "203.0.113.1",
+   "error_stage": "watchdog",
+   "error_text": "装失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "装失败"
+   },
+   "call": [
+    "resolve"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-137",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": true
+   },
+   "host": "203.0.113.1",
+   "error_stage": "remote",
+   "error_text": "远程坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "远程坏"
+   },
+   "call": [
+    "resolve"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-138",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "enabled": false
+   },
+   "host": "203.0.113.1",
+   "public_ip": "203.0.113.1",
+   "ip_error": true,
+   "result": {
+    "action": "disabled"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "disabled",
+    "message": "看门狗已关闭（cron 已摘，熔断/限速已解除）"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "disable_watchdog",
+    "record:disabled:None:disabled"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-139",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1",
+   "action": "upgraded"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "action": "upgraded",
+    "message": "看门狗已升级到自动识别端口版并开启"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "install_watchdog",
+    "bark",
+    "run",
+    "put",
+    "vnstat",
+    "record:enabled:None:upgraded"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-140",
+  "op": "watchdog_toggle_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "该实例无公网 IP 或未配置 SSH 密钥"
+   },
+   "call": [
+    "resolve",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "watchdog_toggle_route-141",
+  "op": "watchdog_toggle_route",
+  "input": {
+   "body": {
+    "enabled": null
+   },
+   "host": "h"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": null,
+    "action": "installed",
+    "message": "看门狗已安装并开启"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "install_watchdog",
+    "bark",
+    "run",
+    "put",
+    "vnstat",
+    "record:enabled:None:installed"
+   ]
+  }
+ },
+ {
+  "name": "get_ssh_port_route-142",
+  "op": "get_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "port": 16789
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "port": 16789
+   },
+   "call": [
+    "recorded_port"
+   ]
+  }
+ },
+ {
+  "name": "get_ssh_port_route-143",
+  "op": "get_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "port": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "port": null
+   },
+   "call": [
+    "recorded_port"
+   ]
+  }
+ },
+ {
+  "name": "get_ssh_port_route-144",
+  "op": "get_ssh_port_route",
+  "input": {
+   "id": "i1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "port": null
+   },
+   "call": [
+    "recorded_port"
+   ]
+  }
+ },
+ {
+  "name": "get_ssh_port_route-145",
+  "op": "get_ssh_port_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "port": null
+   },
+   "call": [
+    "recorded_port"
+   ]
+  }
+ },
+ {
+  "name": "set_ssh_port_route-146",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "ssh_port": 16789
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "port": 16789,
+    "message": "SSH 端口已记录：16789"
+   },
+   "call": [
+    "update_port:16789",
+    "pin"
+   ]
+  }
+ },
+ {
+  "name": "set_ssh_port_route-147",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "ssh_port": 22
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "port": 22,
+    "message": "SSH 端口已记录：22"
+   },
+   "call": [
+    "update_port:22",
+    "pin"
+   ]
+  }
+ },
+ {
+  "name": "set_ssh_port_route-148",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "ssh_port": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "port": 1,
+    "message": "SSH 端口已记录：1"
+   },
+   "call": [
+    "update_port:1",
+    "pin"
+   ]
+  }
+ },
+ {
+  "name": "set_ssh_port_route-149",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "ssh_port": 65535
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "port": 65535,
+    "message": "SSH 端口已记录：65535"
+   },
+   "call": [
+    "update_port:65535",
+    "pin"
+   ]
+  }
+ },
+ {
+  "name": "set_ssh_port_route-150",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "ssh_port": 0
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "SSH 端口必须是 1–65535 的整数"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "set_ssh_port_route-151",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "ssh_port": 65536
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "SSH 端口必须是 1–65535 的整数"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "set_ssh_port_route-152",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "ssh_port": -1
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "SSH 端口必须是 1–65535 的整数"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "set_ssh_port_route-153",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "ssh_port": "16789"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "SSH 端口必须是 1–65535 的整数"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "set_ssh_port_route-154",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "body": {}
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "SSH 端口必须是 1–65535 的整数"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "set_ssh_port_route-155",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "ssh_port": 16789
+   },
+   "updated": false
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "保存 SSH 端口失败"
+   },
+   "call": [
+    "update_port:16789"
+   ]
+  }
+ },
+ {
+  "name": "set_ssh_port_route-156",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "port": 22022
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "port": 22022,
+    "message": "SSH 端口已记录：22022"
+   },
+   "call": [
+    "update_port:22022",
+    "pin"
+   ]
+  }
+ },
+ {
+  "name": "set_ssh_port_route-157",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "port": 22023
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "port": 22023,
+    "message": "SSH 端口已记录：22023"
+   },
+   "call": [
+    "update_port:22023",
+    "pin"
+   ]
+  }
+ },
+ {
+  "name": "set_ssh_port_route-158",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "ssh_port": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "SSH 端口必须是 1–65535 的整数"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "set_ssh_port_route-159",
+  "op": "set_ssh_port_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "ssh_port": 16789.0
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "port": 16789,
+    "message": "SSH 端口已记录：16789"
+   },
+   "call": [
+    "update_port:16789",
+    "pin"
+   ]
+  }
+ },
+ {
+  "name": "fix_network_route-160",
+  "op": "fix_network_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1",
+   "code": 0,
+   "out": "ok"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "message": "网络配置已修复（inet6 auto，原配置已备份），dhcpcd 将常驻续租"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "run_fix:timeout=120"
+   ]
+  }
+ },
+ {
+  "name": "fix_network_route-161",
+  "op": "fix_network_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "message": "网络配置已修复（inet6 auto，原配置已备份），dhcpcd 将常驻续租"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "run_fix:timeout=120"
+   ]
+  }
+ },
+ {
+  "name": "fix_network_route-162",
+  "op": "fix_network_route",
+  "input": {
+   "id": "i1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "该实例无公网 IP 或未配置 SSH 密钥"
+   },
+   "call": [
+    "resolve",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "fix_network_route-163",
+  "op": "fix_network_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1",
+   "code": 1,
+   "err": "坏了"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "修复网络配置失败：坏了"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "run_fix:timeout=120"
+   ]
+  }
+ },
+ {
+  "name": "fix_network_route-164",
+  "op": "fix_network_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1",
+   "code": 2,
+   "out": "输出坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "修复网络配置失败：输出坏"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "run_fix:timeout=120"
+   ]
+  }
+ },
+ {
+  "name": "fix_network_route-165",
+  "op": "fix_network_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1",
+   "code": 1,
+   "err": "  ",
+   "out": " 尾巴 "
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "修复网络配置失败："
+   },
+   "call": [
+    "resolve",
+    "host",
+    "run_fix:timeout=120"
+   ]
+  }
+ },
+ {
+  "name": "fix_network_route-166",
+  "op": "fix_network_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1",
+   "code": 1,
+   "err": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "修复网络配置失败：xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "run_fix:timeout=120"
+   ]
+  }
+ },
+ {
+  "name": "fix_network_route-167",
+  "op": "fix_network_route",
+  "input": {
+   "id": "i1",
+   "host": "203.0.113.1",
+   "error_stage": "remote",
+   "error_text": "远程坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "远程坏"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "run_fix:timeout=120"
+   ]
+  }
+ },
+ {
+  "name": "fix_network_route-168",
+  "op": "fix_network_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "value",
+   "error_text": "参数坏",
+   "host": "203.0.113.1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "参数坏"
+   },
+   "call": [
+    "resolve"
+   ]
+  }
+ },
+ {
+  "name": "fix_network_route-169",
+  "op": "fix_network_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "oci",
+   "error_text": "oci 坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：oci 坏"
+   },
+   "call": [
+    "resolve"
+   ]
+  }
+ },
+ {
+  "name": "fix_network_route-170",
+  "op": "fix_network_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "该实例无公网 IP 或未配置 SSH 密钥"
+   },
+   "call": [
+    "resolve",
+    "host"
+   ]
+  }
+ },
+ {
+  "name": "fix_network_route-171",
+  "op": "fix_network_route",
+  "input": {
+   "host": "h",
+   "code": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "message": "网络配置已修复（inet6 auto，原配置已备份），dhcpcd 将常驻续租"
+   },
+   "call": [
+    "resolve",
+    "host",
+    "run_fix:timeout=120"
+   ]
+  }
+ },
+ {
+  "name": "instances3_body_defaults-172",
+  "op": "instances3_body_defaults",
+  "input": {},
+  "expected": {
+   "watchdog": {
+    "enabled": true
+   },
+   "ssh_port": {
+    "ssh_port": {
+     "required": true
+    }
+   }
+  }
+ },
+ {
+  "name": "instances3_constants-173",
+  "op": "instances3_constants",
+  "input": {},
+  "expected": {
+   "version": "3.42",
+   "backup_free_limit": 5,
+   "fix_timeout": 120,
+   "reauth": [],
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/instances/{id}/boot-backups"
+    },
+    {
+     "method": "POST",
+     "path": "/api/instances/{id}/boot-backups"
+    },
+    {
+     "method": "POST",
+     "path": "/api/instances/{id}/boot-backups/restore"
+    },
+    {
+     "method": "GET",
+     "path": "/api/instances/{id}/watchdog"
+    },
+    {
+     "method": "POST",
+     "path": "/api/instances/{id}/watchdog"
+    },
+    {
+     "method": "POST",
+     "path": "/api/instances/{id}/cpu/refresh"
+    },
+    {
+     "method": "GET",
+     "path": "/api/instances/{id}/ssh-port"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/instances/{id}/ssh-port"
+    },
+    {
+     "method": "POST",
+     "path": "/api/instances/{id}/fix-network"
+    }
+   ]
+  }
+ }
+]
