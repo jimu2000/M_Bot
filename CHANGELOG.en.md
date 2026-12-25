@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.42] - 2026-12-25
+
+- **Restore three watchdog audit side items (fix3)**: SSH execution regains recorded-port priority (`_PINNED_SSH_PORTS` cache + credential-store lookup, order recorded → default → 22, IPv6 enable/disable pass instance_id, setting a port pins the cache; custom-port legacy machines connect again); the `command_sent` no-resend guard is back (a read failure after the command was sent no longer retries on another port/auth, so non-idempotent commands never run twice); `scripts/vps_security_guard.sh` regains its executable bit 755 (cron direct execution no longer hits permission denied). Adds 11 unit tests; 50/50 with the first two batches.
+
 ## [3.41] - 2026-12-25
 
 - **Fill English README gaps**: `md/en/README.md` gains the Project structure section (including rust/), the full License copyright-retention text, MCP server trusted-local / fixed-profile / role-check notes, and the inbox (cloudflare_temp_email Worker, random addresses, verification-code extraction, menu 53, Bark/TG notifications); the Chinese README project structure gains the rust/ line in sync; bilingual CHANGELOG headers gain this entry. Docs only, no code change, no deploy.
