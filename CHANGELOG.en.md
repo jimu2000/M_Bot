@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.51] - 2026-12-25
+
+- **batch73-batch77 pure-logic Rust modules (shadow pool)**: `rust/batch73-core/` (web/routes/cert, 25 ops, differential 159/159), `rust/batch74-core/` (web/routes/create, 18 ops, differential 183/183), `rust/batch75-core/` (web/routes/email, 21 ops, differential 131/131), `rust/batch76-core/` (web/routes/iam first half, 27 ops, differential 154/154), `rust/batch77-core/` (web/routes/iam second half, 20 ops, differential 197/197); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, error envelopes 3/3 each, cargo test 4/4 each, fuzz passing, sole direct dependency serde_json. Not wired to execution; Python fallback on failure, Python sources kept in sync.
+
 ## [3.50] - 2026-12-25
 
 - **batch66-batch72 pure-logic Rust modules (shadow pool)**: `rust/batch66-core/` (web/routes/dns, 18 ops, differential 134/134), `rust/batch67-core/` (web/routes/inspect, 25 ops, differential 92/92), `rust/batch68-core/` (web/routes/quota, 15 ops, differential 105/105), `rust/batch69-core/` (web/routes/rescue, 17 ops, differential 107/107), `rust/batch70-core/` (web/routes/monitor, 16 ops, differential 124/124), `rust/batch71-core/` (web/routes/profiles, 15 ops, differential 140/140), `rust/batch72-core/` (web/routes/boot_backups, 13 ops, differential 131/131); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, error envelopes 3/3 each, cargo test 4/4 each, fuzz passing, sole direct dependency serde_json. Not wired to execution; Python fallback on failure, Python sources kept in sync.

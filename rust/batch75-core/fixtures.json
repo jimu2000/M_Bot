@@ -1,0 +1,4566 @@
+[
+ {
+  "name": "list_senders_route-0",
+  "op": "list_senders_route",
+  "input": {
+   "profile": "DEFAULT",
+   "senders": [
+    {
+     "email": "a@example.com",
+     "state": "ACTIVE"
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "senders": [
+     {
+      "email": "a@example.com",
+      "state": "ACTIVE"
+     }
+    ],
+    "call": [
+     "resolve",
+     "list_senders"
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_senders_route-1",
+  "op": "list_senders_route",
+  "input": {
+   "default": "ACCOUNT2",
+   "senders": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "ACCOUNT2",
+    "senders": [],
+    "call": [
+     "resolve",
+     "list_senders"
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_senders_route-2",
+  "op": "list_senders_route",
+  "input": {
+   "senders": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "senders": [],
+    "call": [
+     "resolve",
+     "list_senders"
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_senders_route-3",
+  "op": "list_senders_route",
+  "input": {
+   "error_stage": "resolve_value",
+   "error_text": "未知账号"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号"
+   }
+  }
+ },
+ {
+  "name": "list_senders_route-4",
+  "op": "list_senders_route",
+  "input": {
+   "error_stage": "list_oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "list_senders_route-5",
+  "op": "list_senders_route",
+  "input": {
+   "error_stage": "value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "list_senders_route-6",
+  "op": "list_senders_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "senders": [],
+    "call": [
+     "resolve",
+     "list_senders"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_sender_route-7",
+  "op": "create_sender_route",
+  "input": {
+   "body": {
+    "email": "a@example.com"
+   },
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "sender": {
+    "email": "a@example.com",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "sender": {
+     "email": "a@example.com",
+     "state": "ACTIVE"
+    },
+    "call": [
+     "resolve",
+     {
+      "create_sender": {
+       "email": "a@example.com",
+       "region": "ap-singapore-1"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_sender_route-8",
+  "op": "create_sender_route",
+  "input": {
+   "body": {
+    "email": "b@example.com"
+   }
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "sender": {},
+    "call": [
+     "resolve",
+     {
+      "create_sender": {
+       "email": "b@example.com",
+       "region": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_sender_route-9",
+  "op": "create_sender_route",
+  "input": {
+   "error_stage": "create_value",
+   "error_text": "已存在"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "已存在"
+   }
+  }
+ },
+ {
+  "name": "create_sender_route-10",
+  "op": "create_sender_route",
+  "input": {
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "create_sender_route-11",
+  "op": "create_sender_route",
+  "input": {},
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "sender": {},
+    "call": [
+     "resolve",
+     {
+      "create_sender": {
+       "email": null,
+       "region": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_email_users_route-12",
+  "op": "list_email_users_route",
+  "input": {
+   "profile": "DEFAULT",
+   "users": [
+    {
+     "name": "api_user"
+    },
+    {
+     "name": "other"
+    }
+   ],
+   "hidden": 2,
+   "role": "super_admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "users": [
+     {
+      "name": "api_user"
+     },
+     {
+      "name": "other"
+     }
+    ],
+    "hidden_protected_count": 2,
+    "call": [
+     "resolve",
+     "list_users",
+     {
+      "filter": {
+       "caller": "DEFAULT"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_email_users_route-13",
+  "op": "list_email_users_route",
+  "input": {
+   "profile": "DEFAULT",
+   "users": [
+    {
+     "name": "api_user"
+    },
+    {
+     "name": "other"
+    }
+   ],
+   "hidden": 2,
+   "role": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "users": [
+     {
+      "name": "api_user"
+     },
+     {
+      "name": "other"
+     }
+    ],
+    "hidden_protected_count": 0,
+    "call": [
+     "resolve",
+     "list_users",
+     {
+      "filter": {
+       "caller": "DEFAULT"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_email_users_route-14",
+  "op": "list_email_users_route",
+  "input": {
+   "default": "ACCOUNT2",
+   "visible": [
+    {
+     "name": "api_user"
+    }
+   ],
+   "users": [
+    {
+     "name": "api_user"
+    },
+    {
+     "name": "other"
+    }
+   ],
+   "hidden": [
+    {
+     "name": "root"
+    }
+   ],
+   "role": "super_admin",
+   "caller": "ACCOUNT2"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "ACCOUNT2",
+    "users": [
+     {
+      "name": "api_user"
+     }
+    ],
+    "hidden_protected_count": 1,
+    "call": [
+     "resolve",
+     "list_users",
+     {
+      "filter": {
+       "caller": "ACCOUNT2"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_email_users_route-15",
+  "op": "list_email_users_route",
+  "input": {
+   "users": [],
+   "hidden": "x",
+   "role": "super_admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "users": [],
+    "hidden_protected_count": 0,
+    "call": [
+     "resolve",
+     "list_users",
+     {
+      "filter": {
+       "caller": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_email_users_route-16",
+  "op": "list_email_users_route",
+  "input": {
+   "error_stage": "list_value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "list_email_users_route-17",
+  "op": "list_email_users_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "users": [],
+    "hidden_protected_count": 0,
+    "call": [
+     "resolve",
+     "list_users",
+     {
+      "filter": {
+       "caller": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_smtp_route-18",
+  "op": "create_smtp_route",
+  "input": {
+   "body": {
+    "user": "api_user"
+   },
+   "profile": "DEFAULT",
+   "credential": {
+    "id": "cred1",
+    "smtp_password": "FAKE"
+   },
+   "credential_present": true
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "credential": {
+     "id": "cred1"
+    },
+    "credential_present": true,
+    "call": [
+     {
+      "authorize": {
+       "caller": "DEFAULT",
+       "action": "action_create_smtp_credential",
+       "user": "api_user",
+       "profile": "DEFAULT"
+      }
+     },
+     "resolve",
+     {
+      "create_smtp_credential": {
+       "user": "api_user",
+       "description": "mbot"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_smtp_route-19",
+  "op": "create_smtp_route",
+  "input": {
+   "body": {
+    "user": "api_user",
+    "description": "mine"
+   },
+   "default": "ACCOUNT2"
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "credential": {},
+    "credential_present": false,
+    "call": [
+     {
+      "authorize": {
+       "caller": "ACCOUNT2",
+       "action": "action_create_smtp_credential",
+       "user": "api_user",
+       "profile": "ACCOUNT2"
+      }
+     },
+     "resolve",
+     {
+      "create_smtp_credential": {
+       "user": "api_user",
+       "description": "mine"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_smtp_route-20",
+  "op": "create_smtp_route",
+  "input": {
+   "body": {
+    "user": "root"
+   },
+   "protected": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "受保护的高级管理员账号不能在 M_Bot 里增删凭据；请在 OCI 控制台操作。"
+   }
+  }
+ },
+ {
+  "name": "create_smtp_route-21",
+  "op": "create_smtp_route",
+  "input": {
+   "body": {
+    "user": "api_user"
+   },
+   "error_stage": "authorize",
+   "error_text": "无权限"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无权限"
+   }
+  }
+ },
+ {
+  "name": "create_smtp_route-22",
+  "op": "create_smtp_route",
+  "input": {
+   "body": {
+    "user": "api_user"
+   },
+   "authorize_error": "拒绝"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "拒绝"
+   }
+  }
+ },
+ {
+  "name": "create_smtp_route-23",
+  "op": "create_smtp_route",
+  "input": {
+   "body": {
+    "user": "api_user"
+   },
+   "error_stage": "create_oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "create_smtp_route-24",
+  "op": "create_smtp_route",
+  "input": {
+   "body": {
+    "user": "api_user"
+   },
+   "error_stage": "value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "create_smtp_route-25",
+  "op": "create_smtp_route",
+  "input": {},
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "credential": {},
+    "credential_present": false,
+    "call": [
+     {
+      "authorize": {
+       "caller": null,
+       "action": "action_create_smtp_credential",
+       "user": null,
+       "profile": null
+      }
+     },
+     "resolve",
+     {
+      "create_smtp_credential": {
+       "user": null,
+       "description": "mbot"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_email_domains_route-26",
+  "op": "list_email_domains_route",
+  "input": {
+   "profile": "DEFAULT",
+   "domains": [
+    {
+     "id": "dom1",
+     "name": "example.com",
+     "state": "ACTIVE"
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "domains": [
+     {
+      "id": "dom1",
+      "name": "example.com",
+      "state": "ACTIVE"
+     }
+    ],
+    "call": [
+     "resolve",
+     "list_domains"
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_email_domains_route-27",
+  "op": "list_email_domains_route",
+  "input": {
+   "default": "ACCOUNT2",
+   "domains": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "ACCOUNT2",
+    "domains": [],
+    "call": [
+     "resolve",
+     "list_domains"
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_email_domains_route-28",
+  "op": "list_email_domains_route",
+  "input": {
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "list_email_domains_route-29",
+  "op": "list_email_domains_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "domains": [],
+    "call": [
+     "resolve",
+     "list_domains"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_email_domain_route-30",
+  "op": "create_email_domain_route",
+  "input": {
+   "body": {
+    "name": " example.com ",
+    "description": "main"
+   },
+   "domain": {
+    "id": "dom1",
+    "name": "example.com",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "domain": {
+     "id": "dom1",
+     "name": "example.com",
+     "state": "ACTIVE"
+    },
+    "call": [
+     "resolve",
+     {
+      "create_domain": {
+       "name": "example.com",
+       "description": "main"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_email_domain_route-31",
+  "op": "create_email_domain_route",
+  "input": {
+   "body": {
+    "name": "example.org"
+   }
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "domain": {
+     "name": "example.org",
+     "description": null
+    },
+    "call": [
+     "resolve",
+     {
+      "create_domain": {
+       "name": "example.org",
+       "description": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_email_domain_route-32",
+  "op": "create_email_domain_route",
+  "input": {
+   "body": {
+    "name": "example.org",
+    "description": ""
+   }
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "domain": {
+     "name": "example.org",
+     "description": null
+    },
+    "call": [
+     "resolve",
+     {
+      "create_domain": {
+       "name": "example.org",
+       "description": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_email_domain_route-33",
+  "op": "create_email_domain_route",
+  "input": {
+   "error_stage": "create_value",
+   "error_text": "已存在"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "已存在"
+   }
+  }
+ },
+ {
+  "name": "create_email_domain_route-34",
+  "op": "create_email_domain_route",
+  "input": {},
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "domain": {
+     "name": "",
+     "description": null
+    },
+    "call": [
+     "resolve",
+     {
+      "create_domain": {
+       "name": "",
+       "description": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "get_email_domain_route-35",
+  "op": "get_email_domain_route",
+  "input": {
+   "id": "dom1",
+   "domain": {
+    "id": "dom1",
+    "name": "example.com",
+    "state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "domain": {
+     "id": "dom1",
+     "name": "example.com",
+     "state": "ACTIVE"
+    },
+    "call": [
+     "resolve",
+     {
+      "get_domain": "dom1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "get_email_domain_route-36",
+  "op": "get_email_domain_route",
+  "input": {
+   "id": "dom1",
+   "error_stage": "get_value",
+   "error_text": "不存在"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "不存在"
+   }
+  }
+ },
+ {
+  "name": "get_email_domain_route-37",
+  "op": "get_email_domain_route",
+  "input": {
+   "id": "dom1",
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "get_email_domain_route-38",
+  "op": "get_email_domain_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "domain": {},
+    "call": [
+     "resolve",
+     {
+      "get_domain": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "delete_email_domain_route-39",
+  "op": "delete_email_domain_route",
+  "input": {
+   "id": "dom1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "domain_id": "dom1",
+    "deleted": true,
+    "call": [
+     "resolve",
+     {
+      "delete_domain": "dom1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "delete_email_domain_route-40",
+  "op": "delete_email_domain_route",
+  "input": {
+   "id": "dom1",
+   "error_stage": "delete_value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "delete_email_domain_route-41",
+  "op": "delete_email_domain_route",
+  "input": {
+   "id": "dom1",
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "delete_email_domain_route-42",
+  "op": "delete_email_domain_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "domain_id": null,
+    "deleted": true,
+    "call": [
+     "resolve",
+     {
+      "delete_domain": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "get_dkim_route-43",
+  "op": "get_dkim_route",
+  "input": {
+   "id": "dom1",
+   "status": {
+    "state": "ACTIVE",
+    "selector": "s1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "state": "ACTIVE",
+    "selector": "s1",
+    "call": [
+     "resolve",
+     {
+      "get_dkim": "dom1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "get_dkim_route-44",
+  "op": "get_dkim_route",
+  "input": {
+   "id": "dom1",
+   "status": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "call": [
+     "resolve",
+     {
+      "get_dkim": "dom1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "get_dkim_route-45",
+  "op": "get_dkim_route",
+  "input": {
+   "id": "dom1",
+   "status": "ACTIVE"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "result": "ACTIVE",
+    "call": [
+     "resolve",
+     {
+      "get_dkim": "dom1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "get_dkim_route-46",
+  "op": "get_dkim_route",
+  "input": {
+   "id": "dom1",
+   "error_stage": "value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "get_dkim_route-47",
+  "op": "get_dkim_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "call": [
+     "resolve",
+     {
+      "get_dkim": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "repair_dkim_route-48",
+  "op": "repair_dkim_route",
+  "input": {
+   "id": "dom1",
+   "result": {
+    "repaired": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "repaired": true,
+    "call": [
+     "resolve",
+     {
+      "repair_dkim": "dom1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "repair_dkim_route-49",
+  "op": "repair_dkim_route",
+  "input": {
+   "id": "dom1",
+   "result": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "call": [
+     "resolve",
+     {
+      "repair_dkim": "dom1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "repair_dkim_route-50",
+  "op": "repair_dkim_route",
+  "input": {
+   "id": "dom1",
+   "error_stage": "repair_oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "repair_dkim_route-51",
+  "op": "repair_dkim_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "call": [
+     "resolve",
+     {
+      "repair_dkim": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "email_dns_records_route-52",
+  "op": "email_dns_records_route",
+  "input": {
+   "id": "dom1",
+   "domain": {
+    "id": "dom1",
+    "name": "example.com",
+    "state": "ACTIVE"
+   },
+   "dkim": {
+    "state": "ACTIVE"
+   },
+   "created": true,
+   "records": [
+    {
+     "type": "TXT",
+     "name": "s1._domainkey.example.com",
+     "content": "v=DKIM1; k=rsa; p=FAKE",
+     "required": true
+    },
+    {
+     "type": "TXT",
+     "name": "example.com",
+     "content": "v=spf1 include:example.net ~all",
+     "required": true
+    },
+    {
+     "type": "MX",
+     "name": "example.com",
+     "content": "mx.example.com",
+     "required": false
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "domain": {
+     "id": "dom1",
+     "name": "example.com",
+     "state": "ACTIVE"
+    },
+    "dkim": {
+     "state": "ACTIVE"
+    },
+    "created": true,
+    "records": [
+     {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     {
+      "type": "MX",
+      "name": "example.com",
+      "content": "mx.example.com",
+      "required": false
+     }
+    ],
+    "call": [
+     "resolve",
+     {
+      "get_domain": "dom1"
+     },
+     {
+      "ensure_dkim": "dom1"
+     },
+     {
+      "dns_records": "example.com"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "email_dns_records_route-53",
+  "op": "email_dns_records_route",
+  "input": {
+   "id": "dom1",
+   "domain": "example.com",
+   "records": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "domain": "example.com",
+    "dkim": null,
+    "created": false,
+    "records": [],
+    "call": [
+     "resolve",
+     {
+      "get_domain": "dom1"
+     },
+     {
+      "ensure_dkim": "dom1"
+     },
+     {
+      "dns_records": "example.com"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "email_dns_records_route-54",
+  "op": "email_dns_records_route",
+  "input": {
+   "id": "dom1",
+   "error_stage": "ensure_value",
+   "error_text": "还在创建中"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "还在创建中"
+   }
+  }
+ },
+ {
+  "name": "email_dns_records_route-55",
+  "op": "email_dns_records_route",
+  "input": {
+   "id": "dom1",
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "email_dns_records_route-56",
+  "op": "email_dns_records_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "domain": null,
+    "dkim": null,
+    "created": false,
+    "records": [],
+    "call": [
+     "resolve",
+     {
+      "get_domain": null
+     },
+     {
+      "ensure_dkim": null
+     },
+     {
+      "dns_records": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "email_test_send_route-57",
+  "op": "email_test_send_route",
+  "input": {
+   "body": {
+    "sender": "a@example.com",
+    "recipient": "b@example.org",
+    "username": "user1",
+    "password_present": true,
+    "subject": "hi",
+    "body": "hello"
+   },
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "host": "smtp.example.com",
+   "result": {
+    "sent": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "sent": true,
+    "call": [
+     "effective_region",
+     {
+      "smtp_host": "smtp.example.com"
+     },
+     {
+      "send": {
+       "username": "user1",
+       "password_present": true,
+       "sender": "a@example.com",
+       "recipient": "b@example.org",
+       "subject": "hi",
+       "body": "hello"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "email_test_send_route-58",
+  "op": "email_test_send_route",
+  "input": {
+   "body": {
+    "sender": "a@example.com",
+    "recipient": "b@example.org",
+    "username": "user1",
+    "password_present": true,
+    "subject": "",
+    "body": ""
+   },
+   "result": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "call": [
+     "effective_region",
+     {
+      "smtp_host": null
+     },
+     {
+      "send": {
+       "username": "user1",
+       "password_present": true,
+       "sender": "a@example.com",
+       "recipient": "b@example.org",
+       "subject": null,
+       "body": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "email_test_send_route-59",
+  "op": "email_test_send_route",
+  "input": {
+   "body": {
+    "sender": "a@example.com",
+    "recipient": "b@example.org",
+    "username": "user1",
+    "password_present": true,
+    "subject": "hi",
+    "body": "hello"
+   },
+   "error_stage": "value",
+   "error_text": "发件人未验证"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "发件人未验证"
+   }
+  }
+ },
+ {
+  "name": "email_test_send_route-60",
+  "op": "email_test_send_route",
+  "input": {
+   "body": {
+    "sender": "a@example.com",
+    "recipient": "b@example.org",
+    "username": "user1",
+    "password_present": true,
+    "subject": "hi",
+    "body": "hello"
+   },
+   "error_stage": "smtp",
+   "error_text": "auth"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "测试邮件发送失败，请检查发件人是否已验证、SMTP 凭据是否正确"
+   }
+  }
+ },
+ {
+  "name": "email_test_send_route-61",
+  "op": "email_test_send_route",
+  "input": {
+   "body": {
+    "sender": "a@example.com",
+    "recipient": "b@example.org",
+    "username": "user1",
+    "password_present": true,
+    "subject": "hi",
+    "body": "hello"
+   },
+   "error_stage": "os",
+   "error_text": "conn"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "测试邮件发送失败，请检查发件人是否已验证、SMTP 凭据是否正确"
+   }
+  }
+ },
+ {
+  "name": "email_test_send_route-62",
+  "op": "email_test_send_route",
+  "input": {
+   "body": {
+    "sender": "a@example.com",
+    "recipient": "b@example.org",
+    "username": "user1",
+    "password_present": true,
+    "subject": "hi",
+    "body": "hello"
+   },
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "email_test_send_route-63",
+  "op": "email_test_send_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "call": [
+     "effective_region",
+     {
+      "smtp_host": null
+     },
+     {
+      "send": {
+       "username": null,
+       "password_present": false,
+       "sender": null,
+       "recipient": null,
+       "subject": null,
+       "body": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "cf_configured-64",
+  "op": "cf_configured",
+  "input": {},
+  "expected": {
+   "configured": true,
+   "call": [
+    "get_cf_client"
+   ]
+  }
+ },
+ {
+  "name": "cf_configured-65",
+  "op": "cf_configured",
+  "input": {
+   "error": true
+  },
+  "expected": {
+   "configured": false,
+   "call": [
+    "get_cf_client"
+   ]
+  }
+ },
+ {
+  "name": "cf_configured-66",
+  "op": "cf_configured",
+  "input": {
+   "error": "no token"
+  },
+  "expected": {
+   "configured": false,
+   "call": [
+    "get_cf_client"
+   ]
+  }
+ },
+ {
+  "name": "cf_configured-67",
+  "op": "cf_configured",
+  "input": {
+   "error": null
+  },
+  "expected": {
+   "configured": true,
+   "call": [
+    "get_cf_client"
+   ]
+  }
+ },
+ {
+  "name": "find_cf_zone-68",
+  "op": "find_cf_zone",
+  "input": {
+   "domain": "example.com",
+   "zones": [
+    {
+     "id": "z1",
+     "name": "example.com"
+    },
+    {
+     "id": "z2",
+     "name": "sub.example.com"
+    },
+    {
+     "id": "z3",
+     "name": "other.org"
+    },
+    {
+     "id": "z4",
+     "name": ""
+    },
+    {
+     "id": "z5"
+    }
+   ]
+  },
+  "expected": {
+   "zone_id": "z1",
+   "matched_name": "example.com"
+  }
+ },
+ {
+  "name": "find_cf_zone-69",
+  "op": "find_cf_zone",
+  "input": {
+   "domain": "mail.sub.example.com",
+   "zones": [
+    {
+     "id": "z1",
+     "name": "example.com"
+    },
+    {
+     "id": "z2",
+     "name": "sub.example.com"
+    },
+    {
+     "id": "z3",
+     "name": "other.org"
+    },
+    {
+     "id": "z4",
+     "name": ""
+    },
+    {
+     "id": "z5"
+    }
+   ]
+  },
+  "expected": {
+   "zone_id": "z2",
+   "matched_name": "sub.example.com"
+  }
+ },
+ {
+  "name": "find_cf_zone-70",
+  "op": "find_cf_zone",
+  "input": {
+   "domain": " MAIL.Example.COM ",
+   "zones": [
+    {
+     "id": "z1",
+     "name": "example.com"
+    },
+    {
+     "id": "z2",
+     "name": "sub.example.com"
+    },
+    {
+     "id": "z3",
+     "name": "other.org"
+    },
+    {
+     "id": "z4",
+     "name": ""
+    },
+    {
+     "id": "z5"
+    }
+   ]
+  },
+  "expected": {
+   "zone_id": "z1",
+   "matched_name": "example.com"
+  }
+ },
+ {
+  "name": "find_cf_zone-71",
+  "op": "find_cf_zone",
+  "input": {
+   "domain": "badexample.com",
+   "zones": [
+    {
+     "id": "z1",
+     "name": "example.com"
+    },
+    {
+     "id": "z2",
+     "name": "sub.example.com"
+    },
+    {
+     "id": "z3",
+     "name": "other.org"
+    },
+    {
+     "id": "z4",
+     "name": ""
+    },
+    {
+     "id": "z5"
+    }
+   ]
+  },
+  "expected": {
+   "zone_id": null,
+   "matched_name": null
+  }
+ },
+ {
+  "name": "find_cf_zone-72",
+  "op": "find_cf_zone",
+  "input": {
+   "domain": "example.org",
+   "zones": [
+    {
+     "id": "z1",
+     "name": "example.com"
+    },
+    {
+     "id": "z2",
+     "name": "sub.example.com"
+    },
+    {
+     "id": "z3",
+     "name": "other.org"
+    },
+    {
+     "id": "z4",
+     "name": ""
+    },
+    {
+     "id": "z5"
+    }
+   ]
+  },
+  "expected": {
+   "zone_id": null,
+   "matched_name": null
+  }
+ },
+ {
+  "name": "find_cf_zone-73",
+  "op": "find_cf_zone",
+  "input": {
+   "domain": "",
+   "zones": [
+    {
+     "id": "z1",
+     "name": "example.com"
+    },
+    {
+     "id": "z2",
+     "name": "sub.example.com"
+    },
+    {
+     "id": "z3",
+     "name": "other.org"
+    },
+    {
+     "id": "z4",
+     "name": ""
+    },
+    {
+     "id": "z5"
+    }
+   ]
+  },
+  "expected": {
+   "zone_id": null,
+   "matched_name": null
+  }
+ },
+ {
+  "name": "find_cf_zone-74",
+  "op": "find_cf_zone",
+  "input": {
+   "domain": "example.com",
+   "zones": []
+  },
+  "expected": {
+   "zone_id": null,
+   "matched_name": null
+  }
+ },
+ {
+  "name": "find_cf_zone-75",
+  "op": "find_cf_zone",
+  "input": {
+   "domain": "a.example.com",
+   "zones": [
+    {
+     "id": "z1",
+     "name": "EXAMPLE.com"
+    }
+   ]
+  },
+  "expected": {
+   "zone_id": "z1",
+   "matched_name": "example.com"
+  }
+ },
+ {
+  "name": "find_cf_zone-76",
+  "op": "find_cf_zone",
+  "input": {},
+  "expected": {
+   "zone_id": null,
+   "matched_name": null
+  }
+ },
+ {
+  "name": "apply_cf_dns-77",
+  "op": "apply_cf_dns",
+  "input": {
+   "domain": "example.com",
+   "records": [
+    {
+     "type": "TXT",
+     "name": "s1._domainkey.example.com",
+     "content": "v=DKIM1; k=rsa; p=FAKE",
+     "required": true
+    },
+    {
+     "type": "TXT",
+     "name": "example.com",
+     "content": "v=spf1 include:example.net ~all",
+     "required": true
+    },
+    {
+     "type": "MX",
+     "name": "example.com",
+     "content": "mx.example.com",
+     "required": false
+    }
+   ],
+   "zone_id": "z1",
+   "results": {
+    "0": {
+     "ok": true,
+     "created": {
+      "id": "r1"
+     }
+    },
+    "1": {
+     "ok": false
+    }
+   }
+  },
+  "expected": {
+   "ok": true,
+   "applied": [
+    {
+     "record": {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     "created": {
+      "id": "r1"
+     }
+    }
+   ],
+   "failed": [
+    {
+     "record": {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     "error": "创建失败（可能已存在同名记录）"
+    }
+   ],
+   "zone_id": "z1",
+   "call": [
+    {
+     "create_dns_record": {
+      "zone_id": "z1",
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "proxied": false,
+      "ttl": 1
+     }
+    },
+    {
+     "create_dns_record": {
+      "zone_id": "z1",
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "proxied": false,
+      "ttl": 1
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "apply_cf_dns-78",
+  "op": "apply_cf_dns",
+  "input": {
+   "domain": "example.com",
+   "records": [
+    {
+     "type": "TXT",
+     "name": "s1._domainkey.example.com",
+     "content": "v=DKIM1; k=rsa; p=FAKE",
+     "required": true
+    },
+    {
+     "type": "TXT",
+     "name": "example.com",
+     "content": "v=spf1 include:example.net ~all",
+     "required": true
+    },
+    {
+     "type": "MX",
+     "name": "example.com",
+     "content": "mx.example.com",
+     "required": false
+    }
+   ],
+   "zone_id": "z1"
+  },
+  "expected": {
+   "ok": true,
+   "applied": [
+    {
+     "record": {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     "created": null
+    },
+    {
+     "record": {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     "created": null
+    }
+   ],
+   "failed": [],
+   "zone_id": "z1",
+   "call": [
+    {
+     "create_dns_record": {
+      "zone_id": "z1",
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "proxied": false,
+      "ttl": 1
+     }
+    },
+    {
+     "create_dns_record": {
+      "zone_id": "z1",
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "proxied": false,
+      "ttl": 1
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "apply_cf_dns-79",
+  "op": "apply_cf_dns",
+  "input": {
+   "domain": "example.com",
+   "records": [
+    {
+     "type": "TXT",
+     "name": "s1._domainkey.example.com",
+     "content": "v=DKIM1; k=rsa; p=FAKE",
+     "required": true
+    },
+    {
+     "type": "TXT",
+     "name": "example.com",
+     "content": "v=spf1 include:example.net ~all",
+     "required": true
+    },
+    {
+     "type": "MX",
+     "name": "example.com",
+     "content": "mx.example.com",
+     "required": false
+    }
+   ],
+   "zone_id": "z1",
+   "results": {
+    "s1._domainkey.example.com": false
+   }
+  },
+  "expected": {
+   "ok": true,
+   "applied": [
+    {
+     "record": {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     "created": null
+    }
+   ],
+   "failed": [
+    {
+     "record": {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     "error": "创建失败（可能已存在同名记录）"
+    }
+   ],
+   "zone_id": "z1",
+   "call": [
+    {
+     "create_dns_record": {
+      "zone_id": "z1",
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "proxied": false,
+      "ttl": 1
+     }
+    },
+    {
+     "create_dns_record": {
+      "zone_id": "z1",
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "proxied": false,
+      "ttl": 1
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "apply_cf_dns-80",
+  "op": "apply_cf_dns",
+  "input": {
+   "domain": "example.com",
+   "records": [],
+   "zone_id": "z1"
+  },
+  "expected": {
+   "ok": true,
+   "applied": [],
+   "failed": [],
+   "zone_id": "z1",
+   "call": []
+  }
+ },
+ {
+  "name": "apply_cf_dns-81",
+  "op": "apply_cf_dns",
+  "input": {
+   "domain": "example.com",
+   "records": [
+    {
+     "type": "TXT",
+     "name": "s1._domainkey.example.com",
+     "content": "v=DKIM1; k=rsa; p=FAKE",
+     "required": true
+    },
+    {
+     "type": "TXT",
+     "name": "example.com",
+     "content": "v=spf1 include:example.net ~all",
+     "required": true
+    },
+    {
+     "type": "MX",
+     "name": "example.com",
+     "content": "mx.example.com",
+     "required": false
+    }
+   ],
+   "zone_id": null
+  },
+  "expected": {
+   "ok": false,
+   "error": "Cloudflare 里没有管辖 example.com 的 Zone",
+   "applied": [],
+   "failed": [],
+   "zone_id": null,
+   "call": []
+  }
+ },
+ {
+  "name": "apply_cf_dns-82",
+  "op": "apply_cf_dns",
+  "input": {
+   "domain": "example.com",
+   "records": [
+    {
+     "type": "MX",
+     "name": "example.com",
+     "content": "mx.example.com",
+     "required": false
+    }
+   ],
+   "zone_id": "z1"
+  },
+  "expected": {
+   "ok": true,
+   "applied": [],
+   "failed": [],
+   "zone_id": "z1",
+   "call": []
+  }
+ },
+ {
+  "name": "apply_cf_dns-83",
+  "op": "apply_cf_dns",
+  "input": {},
+  "expected": {
+   "ok": false,
+   "error": "Cloudflare 里没有管辖  的 Zone",
+   "applied": [],
+   "failed": [],
+   "zone_id": null,
+   "call": []
+  }
+ },
+ {
+  "name": "public_setup_task-84",
+  "op": "public_setup_task",
+  "input": {
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dkim_records",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   }
+  },
+  "expected": {
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dkim_records",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null
+   }
+  }
+ },
+ {
+  "name": "public_setup_task-85",
+  "op": "public_setup_task",
+  "input": {
+   "task": {
+    "id": "t2"
+   }
+  },
+  "expected": {
+   "task": {
+    "id": "t2"
+   }
+  }
+ },
+ {
+  "name": "public_setup_task-86",
+  "op": "public_setup_task",
+  "input": {
+   "task": null
+  },
+  "expected": {
+   "task": {}
+  }
+ },
+ {
+  "name": "public_setup_task-87",
+  "op": "public_setup_task",
+  "input": {},
+  "expected": {
+   "task": {}
+  }
+ },
+ {
+  "name": "setup_start_route-88",
+  "op": "setup_start_route",
+  "input": {
+   "body": {
+    "domain": "example.com"
+   },
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "created": {
+    "id": "dom1",
+    "name": "example.com",
+    "state": "ACTIVE"
+   },
+   "task_id": "t1",
+   "cf_configured": true
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "dkim_records",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": null,
+     "test": null
+    },
+    "call": [
+     "resolve",
+     {
+      "create_domain": {
+       "name": "example.com"
+      }
+     },
+     {
+      "store_task": "t1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_start_route-89",
+  "op": "setup_start_route",
+  "input": {
+   "body": {
+    "domain": " mail.example.org "
+   },
+   "default": "ACCOUNT2",
+   "created": "dom2"
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "setup-task",
+     "domain": "mail.example.org",
+     "domain_id": "dom2",
+     "profile": "ACCOUNT2",
+     "region": null,
+     "step": "dkim_records",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": false,
+     "dns_applied": null,
+     "verified": null,
+     "test": null
+    },
+    "call": [
+     "resolve",
+     {
+      "create_domain": {
+       "name": "mail.example.org"
+      }
+     },
+     {
+      "store_task": "setup-task"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_start_route-90",
+  "op": "setup_start_route",
+  "input": {
+   "body": {
+    "domain": "not a domain"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "域名格式不正确：'not a domain'"
+   }
+  }
+ },
+ {
+  "name": "setup_start_route-91",
+  "op": "setup_start_route",
+  "input": {
+   "body": {
+    "domain": "example"
+   },
+   "valid": true
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "setup-task",
+     "domain": "example",
+     "domain_id": null,
+     "profile": null,
+     "region": null,
+     "step": "dkim_records",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": false,
+     "dns_applied": null,
+     "verified": null,
+     "test": null
+    },
+    "call": [
+     "resolve",
+     {
+      "create_domain": {
+       "name": "example"
+      }
+     },
+     {
+      "store_task": "setup-task"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_start_route-92",
+  "op": "setup_start_route",
+  "input": {
+   "body": {
+    "domain": "example.com"
+   },
+   "valid": false
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "域名格式不正确：'example.com'"
+   }
+  }
+ },
+ {
+  "name": "setup_start_route-93",
+  "op": "setup_start_route",
+  "input": {
+   "body": {
+    "domain": "example.com"
+   },
+   "error_stage": "create_value",
+   "error_text": "已存在"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "已存在"
+   }
+  }
+ },
+ {
+  "name": "setup_start_route-94",
+  "op": "setup_start_route",
+  "input": {
+   "body": {
+    "domain": "example.com"
+   },
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "setup_start_route-95",
+  "op": "setup_start_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "域名格式不正确：''"
+   }
+  }
+ },
+ {
+  "name": "setup_get_route-96",
+  "op": "setup_get_route",
+  "input": {
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dkim_records",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "dkim_records",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": null,
+     "test": null
+    }
+   }
+  }
+ },
+ {
+  "name": "setup_get_route-97",
+  "op": "setup_get_route",
+  "input": {
+   "task": null
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "向导任务不存在（可能已重启面板）"
+   }
+  }
+ },
+ {
+  "name": "setup_get_route-98",
+  "op": "setup_get_route",
+  "input": {},
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "向导任务不存在（可能已重启面板）"
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-99",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {},
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dkim_records",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "dkim": {
+    "state": "ACTIVE"
+   },
+   "created": true,
+   "records": [
+    {
+     "type": "TXT",
+     "name": "s1._domainkey.example.com",
+     "content": "v=DKIM1; k=rsa; p=FAKE",
+     "required": true
+    },
+    {
+     "type": "TXT",
+     "name": "example.com",
+     "content": "v=spf1 include:example.net ~all",
+     "required": true
+    },
+    {
+     "type": "MX",
+     "name": "example.com",
+     "content": "mx.example.com",
+     "required": false
+    }
+   ],
+   "cf_configured": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "dns",
+     "detail": "",
+     "dkim": {
+      "state": "ACTIVE"
+     },
+     "records": [
+      {
+       "type": "TXT",
+       "name": "s1._domainkey.example.com",
+       "content": "v=DKIM1; k=rsa; p=FAKE",
+       "required": true
+      },
+      {
+       "type": "TXT",
+       "name": "example.com",
+       "content": "v=spf1 include:example.net ~all",
+       "required": true
+      },
+      {
+       "type": "MX",
+       "name": "example.com",
+       "content": "mx.example.com",
+       "required": false
+      }
+     ],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": null,
+     "test": null,
+     "dkim_created": true
+    },
+    "records": [
+     {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     {
+      "type": "MX",
+      "name": "example.com",
+      "content": "mx.example.com",
+      "required": false
+     }
+    ],
+    "cf_configured": true,
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     },
+     {
+      "ensure_dkim": "dom1"
+     },
+     {
+      "dns_records": "example.com"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-100",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {},
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dkim_records",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "records": [],
+   "cf_configured": false
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "dns",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": false,
+     "dns_applied": null,
+     "verified": null,
+     "test": null,
+     "dkim_created": false
+    },
+    "records": [],
+    "cf_configured": false,
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     },
+     {
+      "ensure_dkim": "dom1"
+     },
+     {
+      "dns_records": "example.com"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-101",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {},
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dkim_records",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "error_stage": "ensure_value",
+   "error_text": "DKIM 还在创建中，请稍后"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "dkim_records",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": null,
+     "test": null
+    },
+    "message": "DKIM 还在创建中，请稍后",
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     },
+     {
+      "ensure_dkim": "dom1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-102",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {},
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dkim_records",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "error_stage": "value",
+   "error_text": "其他错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "其他错误"
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-103",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {},
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dkim_records",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-104",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {
+    "mode": "auto"
+   },
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dns",
+    "detail": "",
+    "dkim": null,
+    "records": [
+     {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     {
+      "type": "MX",
+      "name": "example.com",
+      "content": "mx.example.com",
+      "required": false
+     }
+    ],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "cf_configured": true,
+   "applied": {
+    "applied": [
+     {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     }
+    ],
+    "failed": []
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "verify",
+     "detail": "",
+     "dkim": null,
+     "records": [
+      {
+       "type": "TXT",
+       "name": "s1._domainkey.example.com",
+       "content": "v=DKIM1; k=rsa; p=FAKE",
+       "required": true
+      },
+      {
+       "type": "TXT",
+       "name": "example.com",
+       "content": "v=spf1 include:example.net ~all",
+       "required": true
+      },
+      {
+       "type": "MX",
+       "name": "example.com",
+       "content": "mx.example.com",
+       "required": false
+      }
+     ],
+     "cf_configured": true,
+     "dns_applied": {
+      "applied": [
+       {
+        "type": "TXT",
+        "name": "s1._domainkey.example.com",
+        "content": "v=DKIM1; k=rsa; p=FAKE",
+        "required": true
+       }
+      ],
+      "failed": []
+     },
+     "verified": null,
+     "test": null
+    },
+    "applied": {
+     "applied": [
+      {
+       "type": "TXT",
+       "name": "s1._domainkey.example.com",
+       "content": "v=DKIM1; k=rsa; p=FAKE",
+       "required": true
+      }
+     ],
+     "failed": []
+    },
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     },
+     {
+      "apply_dns": {
+       "domain": "example.com",
+       "records": [
+        {
+         "type": "TXT",
+         "name": "s1._domainkey.example.com",
+         "content": "v=DKIM1; k=rsa; p=FAKE",
+         "required": true
+        },
+        {
+         "type": "TXT",
+         "name": "example.com",
+         "content": "v=spf1 include:example.net ~all",
+         "required": true
+        },
+        {
+         "type": "MX",
+         "name": "example.com",
+         "content": "mx.example.com",
+         "required": false
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-105",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {
+    "mode": " AUTO "
+   },
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dns",
+    "detail": "",
+    "dkim": null,
+    "records": [
+     {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     {
+      "type": "MX",
+      "name": "example.com",
+      "content": "mx.example.com",
+      "required": false
+     }
+    ],
+    "cf_configured": false,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "dns",
+     "detail": "",
+     "dkim": null,
+     "records": [
+      {
+       "type": "TXT",
+       "name": "s1._domainkey.example.com",
+       "content": "v=DKIM1; k=rsa; p=FAKE",
+       "required": true
+      },
+      {
+       "type": "TXT",
+       "name": "example.com",
+       "content": "v=spf1 include:example.net ~all",
+       "required": true
+      },
+      {
+       "type": "MX",
+       "name": "example.com",
+       "content": "mx.example.com",
+       "required": false
+      }
+     ],
+     "cf_configured": false,
+     "dns_applied": null,
+     "verified": null,
+     "test": null
+    },
+    "records": [
+     {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     {
+      "type": "MX",
+      "name": "example.com",
+      "content": "mx.example.com",
+      "required": false
+     }
+    ],
+    "cf_configured": false,
+    "message": "Cloudflare 未配置，请按记录清单手工配置 DNS",
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-106",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {
+    "mode": "auto"
+   },
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dns",
+    "detail": "",
+    "dkim": null,
+    "records": [
+     {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     {
+      "type": "MX",
+      "name": "example.com",
+      "content": "mx.example.com",
+      "required": false
+     }
+    ],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "cf_configured": false
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "dns",
+     "detail": "",
+     "dkim": null,
+     "records": [
+      {
+       "type": "TXT",
+       "name": "s1._domainkey.example.com",
+       "content": "v=DKIM1; k=rsa; p=FAKE",
+       "required": true
+      },
+      {
+       "type": "TXT",
+       "name": "example.com",
+       "content": "v=spf1 include:example.net ~all",
+       "required": true
+      },
+      {
+       "type": "MX",
+       "name": "example.com",
+       "content": "mx.example.com",
+       "required": false
+      }
+     ],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": null,
+     "test": null
+    },
+    "records": [
+     {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     {
+      "type": "MX",
+      "name": "example.com",
+      "content": "mx.example.com",
+      "required": false
+     }
+    ],
+    "cf_configured": false,
+    "message": "Cloudflare 未配置，请按记录清单手工配置 DNS",
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-107",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {
+    "mode": "manual"
+   },
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dns",
+    "detail": "",
+    "dkim": null,
+    "records": [
+     {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     {
+      "type": "MX",
+      "name": "example.com",
+      "content": "mx.example.com",
+      "required": false
+     }
+    ],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "verify",
+     "detail": "",
+     "dkim": null,
+     "records": [
+      {
+       "type": "TXT",
+       "name": "s1._domainkey.example.com",
+       "content": "v=DKIM1; k=rsa; p=FAKE",
+       "required": true
+      },
+      {
+       "type": "TXT",
+       "name": "example.com",
+       "content": "v=spf1 include:example.net ~all",
+       "required": true
+      },
+      {
+       "type": "MX",
+       "name": "example.com",
+       "content": "mx.example.com",
+       "required": false
+      }
+     ],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": null,
+     "test": null
+    },
+    "records": [
+     {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     {
+      "type": "MX",
+      "name": "example.com",
+      "content": "mx.example.com",
+      "required": false
+     }
+    ],
+    "message": "请按记录清单手工配置 DNS，配好后继续验证",
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-108",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {},
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dns",
+    "detail": "",
+    "dkim": null,
+    "records": [
+     {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     {
+      "type": "MX",
+      "name": "example.com",
+      "content": "mx.example.com",
+      "required": false
+     }
+    ],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "verify",
+     "detail": "",
+     "dkim": null,
+     "records": [
+      {
+       "type": "TXT",
+       "name": "s1._domainkey.example.com",
+       "content": "v=DKIM1; k=rsa; p=FAKE",
+       "required": true
+      },
+      {
+       "type": "TXT",
+       "name": "example.com",
+       "content": "v=spf1 include:example.net ~all",
+       "required": true
+      },
+      {
+       "type": "MX",
+       "name": "example.com",
+       "content": "mx.example.com",
+       "required": false
+      }
+     ],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": null,
+     "test": null
+    },
+    "records": [
+     {
+      "type": "TXT",
+      "name": "s1._domainkey.example.com",
+      "content": "v=DKIM1; k=rsa; p=FAKE",
+      "required": true
+     },
+     {
+      "type": "TXT",
+      "name": "example.com",
+      "content": "v=spf1 include:example.net ~all",
+      "required": true
+     },
+     {
+      "type": "MX",
+      "name": "example.com",
+      "content": "mx.example.com",
+      "required": false
+     }
+    ],
+    "message": "请按记录清单手工配置 DNS，配好后继续验证",
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-109",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {
+    "mode": "auto"
+   },
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dns",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "error_stage": "apply_value",
+   "error_text": "CF 失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "CF 失败"
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-110",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {},
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "verify",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "status": {
+    "domain_state": "ACTIVE",
+    "dkim_state": "ACTIVE"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "test_send",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": true,
+     "test": null,
+     "status": {
+      "domain": "ACTIVE",
+      "dkim": "ACTIVE",
+      "verified": true
+     }
+    },
+    "verified": true,
+    "status": {
+     "domain": "ACTIVE",
+     "dkim": "ACTIVE",
+     "verified": true
+    },
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     },
+     {
+      "domain_status": "dom1"
+     },
+     {
+      "dkim_status": "dom1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-111",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {},
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "verify",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "status": {
+    "domain": "active",
+    "dkim": "pending"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "verify",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": false,
+     "test": null,
+     "status": {
+      "domain": "ACTIVE",
+      "dkim": "PENDING",
+      "verified": false
+     }
+    },
+    "verified": false,
+    "status": {
+     "domain": "ACTIVE",
+     "dkim": "PENDING",
+     "verified": false
+    },
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     },
+     {
+      "domain_status": "dom1"
+     },
+     {
+      "dkim_status": "dom1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-112",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {},
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "verify",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "status": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "verify",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": false,
+     "test": null,
+     "status": {
+      "domain": "",
+      "dkim": "",
+      "verified": false
+     }
+    },
+    "verified": false,
+    "status": {
+     "domain": "",
+     "dkim": "",
+     "verified": false
+    },
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     },
+     {
+      "domain_status": "dom1"
+     },
+     {
+      "dkim_status": "dom1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-113",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {},
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "verify",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "status": {
+    "state": "ACTIVE",
+    "dkim_status": "ACTIVE"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "test_send",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": true,
+     "test": null,
+     "status": {
+      "domain": "ACTIVE",
+      "dkim": "ACTIVE",
+      "verified": true
+     }
+    },
+    "verified": true,
+    "status": {
+     "domain": "ACTIVE",
+     "dkim": "ACTIVE",
+     "verified": true
+    },
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     },
+     {
+      "domain_status": "dom1"
+     },
+     {
+      "dkim_status": "dom1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-114",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {
+    "sender": "a@example.com",
+    "recipient": "b@example.org",
+    "username": "user1",
+    "password_present": true,
+    "subject": "hi",
+    "body": "hello"
+   },
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "test_send",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "host": "smtp.example.com",
+   "result": {
+    "sent": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "done",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": null,
+     "test": {
+      "sent": true
+     }
+    },
+    "result": {
+     "sent": true
+    },
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     },
+     "effective_region",
+     {
+      "smtp_host": "smtp.example.com"
+     },
+     {
+      "send": {
+       "username": "user1",
+       "password_present": true,
+       "sender": "a@example.com",
+       "recipient": "b@example.org",
+       "subject": "hi",
+       "body": "hello"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-115",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {
+    "sender": "a@example.com",
+    "recipient": "b@example.org",
+    "username": "user1",
+    "password_present": true,
+    "subject": "",
+    "body": ""
+   },
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "test_send",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "result": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "done",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": null,
+     "test": {}
+    },
+    "result": {},
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     },
+     "effective_region",
+     {
+      "smtp_host": null
+     },
+     {
+      "send": {
+       "username": "user1",
+       "password_present": true,
+       "sender": "a@example.com",
+       "recipient": "b@example.org",
+       "subject": null,
+       "body": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-116",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {
+    "sender": "a@example.com",
+    "recipient": "b@example.org",
+    "username": "user1",
+    "password_present": true,
+    "subject": "hi",
+    "body": "hello"
+   },
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "test_send",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "error_stage": "smtp",
+   "error_text": "auth"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "测试邮件发送失败，请检查发件人是否已验证、SMTP 凭据是否正确"
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-117",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {
+    "sender": "a@example.com",
+    "recipient": "b@example.org",
+    "username": "user1",
+    "password_present": true,
+    "subject": "hi",
+    "body": "hello"
+   },
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "test_send",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "error_stage": "value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-118",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {},
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "done",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "done",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": null,
+     "test": null
+    },
+    "message": "向导已完成"
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-119",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {},
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "bogus",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知的向导步骤：bogus"
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-120",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "zz",
+   "body": {},
+   "task": null
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "向导任务不存在（可能已重启面板）"
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-121",
+  "op": "setup_continue_route",
+  "input": {},
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "向导任务不存在（可能已重启面板）"
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-122",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {},
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "verify",
+    "detail": "",
+    "dkim": null,
+    "records": [],
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   },
+   "status": {
+    "domain_state": " ACTIVE ",
+    "dkim_state": "active"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "test_send",
+     "detail": "",
+     "dkim": null,
+     "records": [],
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": true,
+     "test": null,
+     "status": {
+      "domain": "ACTIVE",
+      "dkim": "ACTIVE",
+      "verified": true
+     }
+    },
+    "verified": true,
+    "status": {
+     "domain": "ACTIVE",
+     "dkim": "ACTIVE",
+     "verified": true
+    },
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     },
+     {
+      "domain_status": "dom1"
+     },
+     {
+      "dkim_status": "dom1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_continue_route-123",
+  "op": "setup_continue_route",
+  "input": {
+   "id": "t1",
+   "body": {
+    "mode": "manual"
+   },
+   "task": {
+    "id": "t1",
+    "domain": "example.com",
+    "domain_id": "dom1",
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "step": "dns",
+    "detail": "",
+    "dkim": null,
+    "records": null,
+    "cf_configured": true,
+    "dns_applied": null,
+    "verified": null,
+    "test": null,
+    "smtp_password": "FAKE"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "example.com",
+     "domain_id": "dom1",
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "step": "verify",
+     "detail": "",
+     "dkim": null,
+     "records": null,
+     "cf_configured": true,
+     "dns_applied": null,
+     "verified": null,
+     "test": null
+    },
+    "records": [],
+    "message": "请按记录清单手工配置 DNS，配好后继续验证",
+    "call": [
+     {
+      "resolve": {
+       "profile": "DEFAULT",
+       "region": "ap-singapore-1"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "setup_start_route-124",
+  "op": "setup_start_route",
+  "input": {
+   "body": {
+    "domain": "-bad.example.com"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "域名格式不正确：'-bad.example.com'"
+   }
+  }
+ },
+ {
+  "name": "find_cf_zone-125",
+  "op": "find_cf_zone",
+  "input": {
+   "domain": "x.sub.example.com",
+   "zones": [
+    {
+     "id": "z2",
+     "name": "sub.example.com"
+    },
+    {
+     "id": "z1",
+     "name": "example.com"
+    }
+   ]
+  },
+  "expected": {
+   "zone_id": "z2",
+   "matched_name": "sub.example.com"
+  }
+ },
+ {
+  "name": "create_smtp_route-126",
+  "op": "create_smtp_route",
+  "input": {
+   "body": {
+    "user": "api_user"
+   },
+   "protected": true,
+   "error_stage": "authorize",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "受保护的高级管理员账号不能在 M_Bot 里增删凭据；请在 OCI 控制台操作。"
+   }
+  }
+ },
+ {
+  "name": "email_body_defaults-127",
+  "op": "email_body_defaults",
+  "input": {},
+  "expected": {
+   "sender": {
+    "email": {
+     "required": true
+    }
+   },
+   "smtp": {
+    "user": {
+     "required": true
+    },
+    "description": "mbot"
+   },
+   "domain": {
+    "name": {
+     "required": true
+    },
+    "description": ""
+   },
+   "test": {
+    "sender": {
+     "required": true
+    },
+    "recipient": {
+     "required": true
+    },
+    "username": {
+     "required": true
+    },
+    "password_present": {
+     "required": true
+    },
+    "subject": "",
+    "body": ""
+   },
+   "setup_start": {
+    "domain": {
+     "required": true
+    }
+   },
+   "setup_continue": {
+    "mode": "manual",
+    "sender": "",
+    "recipient": "",
+    "username": "",
+    "password_present": false,
+    "subject": "",
+    "body": ""
+   }
+  }
+ },
+ {
+  "name": "email_body_defaults-128",
+  "op": "email_body_defaults",
+  "input": {
+   "x": 1
+  },
+  "expected": {
+   "sender": {
+    "email": {
+     "required": true
+    }
+   },
+   "smtp": {
+    "user": {
+     "required": true
+    },
+    "description": "mbot"
+   },
+   "domain": {
+    "name": {
+     "required": true
+    },
+    "description": ""
+   },
+   "test": {
+    "sender": {
+     "required": true
+    },
+    "recipient": {
+     "required": true
+    },
+    "username": {
+     "required": true
+    },
+    "password_present": {
+     "required": true
+    },
+    "subject": "",
+    "body": ""
+   },
+   "setup_start": {
+    "domain": {
+     "required": true
+    }
+   },
+   "setup_continue": {
+    "mode": "manual",
+    "sender": "",
+    "recipient": "",
+    "username": "",
+    "password_present": false,
+    "subject": "",
+    "body": ""
+   }
+  }
+ },
+ {
+  "name": "email_constants-129",
+  "op": "email_constants",
+  "input": {},
+  "expected": {
+   "version": "3.42",
+   "steps": [
+    "dkim_records",
+    "dns",
+    "verify",
+    "test_send",
+    "done"
+   ],
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/email/senders"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/senders"
+    },
+    {
+     "method": "GET",
+     "path": "/api/email/users"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/smtp-credentials"
+    },
+    {
+     "method": "GET",
+     "path": "/api/email/domains"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/domains"
+    },
+    {
+     "method": "GET",
+     "path": "/api/email/domains/{id}"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/email/domains/{id}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/email/domains/{id}/dkim"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/domains/{id}/dkim/repair"
+    },
+    {
+     "method": "GET",
+     "path": "/api/email/domains/{id}/dns-records"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/test-send"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/setup"
+    },
+    {
+     "method": "GET",
+     "path": "/api/email/setup/{id}"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/setup/{id}/continue"
+    }
+   ]
+  }
+ },
+ {
+  "name": "email_constants-130",
+  "op": "email_constants",
+  "input": {
+   "x": 1
+  },
+  "expected": {
+   "version": "3.42",
+   "steps": [
+    "dkim_records",
+    "dns",
+    "verify",
+    "test_send",
+    "done"
+   ],
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/email/senders"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/senders"
+    },
+    {
+     "method": "GET",
+     "path": "/api/email/users"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/smtp-credentials"
+    },
+    {
+     "method": "GET",
+     "path": "/api/email/domains"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/domains"
+    },
+    {
+     "method": "GET",
+     "path": "/api/email/domains/{id}"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/email/domains/{id}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/email/domains/{id}/dkim"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/domains/{id}/dkim/repair"
+    },
+    {
+     "method": "GET",
+     "path": "/api/email/domains/{id}/dns-records"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/test-send"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/setup"
+    },
+    {
+     "method": "GET",
+     "path": "/api/email/setup/{id}"
+    },
+    {
+     "method": "POST",
+     "path": "/api/email/setup/{id}/continue"
+    }
+   ]
+  }
+ }
+]

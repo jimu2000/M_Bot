@@ -1,0 +1,2993 @@
+[
+ {
+  "name": "translate_iam_message-0",
+  "op": "translate_iam_message",
+  "input": {
+   "code": "NotAuthorizedOrNotFound",
+   "msg": "nope"
+  },
+  "expected": {
+   "message": "当前 Oracle 账号权限不足：该操作需要管理员 profile（Administrators 组成员，或受保护的高级管理员账号），当前账号为低权账号。请切换到管理员账号的 profile 后再试，或请高级管理员操作。"
+  }
+ },
+ {
+  "name": "translate_iam_message-1",
+  "op": "translate_iam_message",
+  "input": {
+   "code": "NotAuthorizedOrNotFound",
+   "msg": "x",
+   "admin_text": "自定义"
+  },
+  "expected": {
+   "message": "自定义"
+  }
+ },
+ {
+  "name": "translate_iam_message-2",
+  "op": "translate_iam_message",
+  "input": {
+   "msg": "description size must be between 1 and 400 chars"
+  },
+  "expected": {
+   "message": "用户描述不能为空，长度需在 1–400 字符之间"
+  }
+ },
+ {
+  "name": "translate_iam_message-3",
+  "op": "translate_iam_message",
+  "input": {
+   "code": "Other",
+   "msg": "boom"
+  },
+  "expected": {
+   "message": "boom"
+  }
+ },
+ {
+  "name": "translate_iam_message-4",
+  "op": "translate_iam_message",
+  "input": {
+   "msg": null
+  },
+  "expected": {
+   "message": null
+  }
+ },
+ {
+  "name": "translate_iam_message-5",
+  "op": "translate_iam_message",
+  "input": {},
+  "expected": {
+   "message": null
+  }
+ },
+ {
+  "name": "short_iam_message-6",
+  "op": "short_iam_message",
+  "input": {
+   "text": "  boom  "
+  },
+  "expected": {
+   "message": "boom"
+  }
+ },
+ {
+  "name": "short_iam_message-7",
+  "op": "short_iam_message",
+  "input": {
+   "text": "x",
+   "authz_failure": true
+  },
+  "expected": {
+   "message": "当前 Oracle 账号权限不足：该操作需要管理员 profile（Administrators 组成员，或受保护的高级管理员账号），当前账号为低权账号。请切换到管理员账号的 profile 后再试，或请高级管理员操作。"
+  }
+ },
+ {
+  "name": "short_iam_message-8",
+  "op": "short_iam_message",
+  "input": {
+   "text": "{\"code\":\"NotAuthorizedOrNotFound\",\"message\":\"no\"}"
+  },
+  "expected": {
+   "message": "当前 Oracle 账号权限不足：该操作需要管理员 profile（Administrators 组成员，或受保护的高级管理员账号），当前账号为低权账号。请切换到管理员账号的 profile 后再试，或请高级管理员操作。"
+  }
+ },
+ {
+  "name": "short_iam_message-9",
+  "op": "short_iam_message",
+  "input": {
+   "text": "{\"code\":\"X\",\"message\":\" description size must be between 1 and 400 \"}"
+  },
+  "expected": {
+   "message": "用户描述不能为空，长度需在 1–400 字符之间"
+  }
+ },
+ {
+  "name": "short_iam_message-10",
+  "op": "short_iam_message",
+  "input": {
+   "text": "{\"code\":\"X\",\"message\":\"\"}"
+  },
+  "expected": {
+   "message": "{\"code\":\"X\",\"message\":\"\"}"
+  }
+ },
+ {
+  "name": "short_iam_message-11",
+  "op": "short_iam_message",
+  "input": {
+   "text": "{not json"
+  },
+  "expected": {
+   "message": "{not json"
+  }
+ },
+ {
+  "name": "short_iam_message-12",
+  "op": "short_iam_message",
+  "input": {
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+  },
+  "expected": {
+   "message": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+  }
+ },
+ {
+  "name": "short_iam_message-13",
+  "op": "short_iam_message",
+  "input": {
+   "text": "boom",
+   "sanitized": "clean"
+  },
+  "expected": {
+   "message": "clean"
+  }
+ },
+ {
+  "name": "short_iam_message-14",
+  "op": "short_iam_message",
+  "input": {
+   "text": "{\"a\":1}",
+   "parsed": {
+    "code": "C",
+    "message": "m"
+   }
+  },
+  "expected": {
+   "message": "m"
+  }
+ },
+ {
+  "name": "short_iam_message-15",
+  "op": "short_iam_message",
+  "input": {
+   "text": "{\"a\":1}",
+   "parsed": null
+  },
+  "expected": {
+   "message": "{\"a\":1}"
+  }
+ },
+ {
+  "name": "short_iam_message-16",
+  "op": "short_iam_message",
+  "input": {},
+  "expected": {
+   "message": ""
+  }
+ },
+ {
+  "name": "bound_profile-17",
+  "op": "bound_profile",
+  "input": {
+   "default": "DEFAULT",
+   "bound": "ACCOUNT2"
+  },
+  "expected": {
+   "profile": "ACCOUNT2",
+   "server_bound": true
+  }
+ },
+ {
+  "name": "bound_profile-18",
+  "op": "bound_profile",
+  "input": {
+   "default": "DEFAULT"
+  },
+  "expected": {
+   "profile": "DEFAULT",
+   "server_bound": false
+  }
+ },
+ {
+  "name": "bound_profile-19",
+  "op": "bound_profile",
+  "input": {
+   "bound": ""
+  },
+  "expected": {
+   "profile": null,
+   "server_bound": false
+  }
+ },
+ {
+  "name": "bound_profile-20",
+  "op": "bound_profile",
+  "input": {},
+  "expected": {
+   "profile": null,
+   "server_bound": false
+  }
+ },
+ {
+  "name": "data_profile-21",
+  "op": "data_profile",
+  "input": {
+   "requested": " ACCOUNT2 ",
+   "bound": "DEFAULT"
+  },
+  "expected": {
+   "profile": "ACCOUNT2",
+   "requested": "ACCOUNT2"
+  }
+ },
+ {
+  "name": "data_profile-22",
+  "op": "data_profile",
+  "input": {
+   "bound": "DEFAULT"
+  },
+  "expected": {
+   "profile": "DEFAULT",
+   "requested": null
+  }
+ },
+ {
+  "name": "data_profile-23",
+  "op": "data_profile",
+  "input": {
+   "requested": "ACCOUNT2",
+   "resolved": "ACCOUNT3"
+  },
+  "expected": {
+   "profile": "ACCOUNT3",
+   "requested": "ACCOUNT2"
+  }
+ },
+ {
+  "name": "data_profile-24",
+  "op": "data_profile",
+  "input": {
+   "requested": "X",
+   "error": "拒绝"
+  },
+  "expected": {
+   "status": 403,
+   "body": {
+    "ok": false,
+    "error": "拒绝"
+   }
+  }
+ },
+ {
+  "name": "data_profile-25",
+  "op": "data_profile",
+  "input": {
+   "error": {
+    "status": 403,
+    "body": {
+     "ok": false,
+     "error": "d"
+    }
+   }
+  },
+  "expected": {
+   "status": 403,
+   "body": {
+    "ok": false,
+    "error": "d"
+   }
+  }
+ },
+ {
+  "name": "data_profile-26",
+  "op": "data_profile",
+  "input": {},
+  "expected": {
+   "profile": null,
+   "requested": null
+  }
+ },
+ {
+  "name": "iam_cli-27",
+  "op": "iam_cli",
+  "input": {
+   "profile": "DEFAULT",
+   "tenancy": "t1",
+   "compartment": "c1"
+  },
+  "expected": {
+   "profile": "DEFAULT",
+   "tenancy": "t1",
+   "compartment": "c1",
+   "call": [
+    {
+     "client": {
+      "profile": "DEFAULT",
+      "tenancy": "t1"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "iam_cli-28",
+  "op": "iam_cli",
+  "input": {
+   "bound": "ACCOUNT2",
+   "compartment": "c1"
+  },
+  "expected": {
+   "profile": "ACCOUNT2",
+   "tenancy": "c1",
+   "compartment": "c1",
+   "call": [
+    {
+     "client": {
+      "profile": "ACCOUNT2",
+      "tenancy": "c1"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "iam_cli-29",
+  "op": "iam_cli",
+  "input": {},
+  "expected": {
+   "profile": null,
+   "tenancy": null,
+   "compartment": null,
+   "call": [
+    {
+     "client": {
+      "profile": null,
+      "tenancy": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "is_current_user-30",
+  "op": "is_current_user",
+  "input": {
+   "user": "ocid1.user.oc1..aaaaaaa1",
+   "current": "ocid1.user.oc1..aaaaaaa1"
+  },
+  "expected": {
+   "current": true
+  }
+ },
+ {
+  "name": "is_current_user-31",
+  "op": "is_current_user",
+  "input": {
+   "user": "ocid1.user.oc1..aaaaaaa1",
+   "current": "ocid1.user.oc1..bbbbbbb2"
+  },
+  "expected": {
+   "current": false
+  }
+ },
+ {
+  "name": "is_current_user-32",
+  "op": "is_current_user",
+  "input": {
+   "user": "",
+   "current": "ocid1.user.oc1..aaaaaaa1"
+  },
+  "expected": {
+   "current": false
+  }
+ },
+ {
+  "name": "is_current_user-33",
+  "op": "is_current_user",
+  "input": {
+   "user": "ocid1.user.oc1..aaaaaaa1"
+  },
+  "expected": {
+   "current": false
+  }
+ },
+ {
+  "name": "is_current_user-34",
+  "op": "is_current_user",
+  "input": {},
+  "expected": {
+   "current": false
+  }
+ },
+ {
+  "name": "is_current_key-35",
+  "op": "is_current_key",
+  "input": {
+   "user": "ocid1.user.oc1..aaaaaaa1",
+   "current_user": "ocid1.user.oc1..aaaaaaa1",
+   "fingerprint": " AA:BB ",
+   "current_fp": "aa:bb"
+  },
+  "expected": {
+   "current": true
+  }
+ },
+ {
+  "name": "is_current_key-36",
+  "op": "is_current_key",
+  "input": {
+   "user": "ocid1.user.oc1..aaaaaaa1",
+   "current_user": "ocid1.user.oc1..bbbbbbb2",
+   "fingerprint": "aa",
+   "current_fp": "aa"
+  },
+  "expected": {
+   "current": false
+  }
+ },
+ {
+  "name": "is_current_key-37",
+  "op": "is_current_key",
+  "input": {
+   "user": "ocid1.user.oc1..aaaaaaa1",
+   "current_user": "ocid1.user.oc1..aaaaaaa1",
+   "fingerprint": "",
+   "current_fp": ""
+  },
+  "expected": {
+   "current": false
+  }
+ },
+ {
+  "name": "is_current_key-38",
+  "op": "is_current_key",
+  "input": {
+   "user": "ocid1.user.oc1..aaaaaaa1",
+   "current_user": "ocid1.user.oc1..aaaaaaa1",
+   "fingerprint": "aa",
+   "current_fp": "bb"
+  },
+  "expected": {
+   "current": false
+  }
+ },
+ {
+  "name": "is_current_key-39",
+  "op": "is_current_key",
+  "input": {},
+  "expected": {
+   "current": false
+  }
+ },
+ {
+  "name": "caller_user-40",
+  "op": "caller_user",
+  "input": {
+   "bound_user": "ocid1.user.oc1..aaaaaaa1",
+   "requested": "ocid1.user.oc1..bbbbbbb2"
+  },
+  "expected": {
+   "caller": "ocid1.user.oc1..aaaaaaa1"
+  }
+ },
+ {
+  "name": "caller_user-41",
+  "op": "caller_user",
+  "input": {},
+  "expected": {
+   "caller": null
+  }
+ },
+ {
+  "name": "is_super_admin-42",
+  "op": "is_super_admin",
+  "input": {
+   "role": "super_admin"
+  },
+  "expected": {
+   "super_admin": true
+  }
+ },
+ {
+  "name": "is_super_admin-43",
+  "op": "is_super_admin",
+  "input": {
+   "role": "admin"
+  },
+  "expected": {
+   "super_admin": false
+  }
+ },
+ {
+  "name": "is_super_admin-44",
+  "op": "is_super_admin",
+  "input": {},
+  "expected": {
+   "super_admin": false
+  }
+ },
+ {
+  "name": "protected_error-45",
+  "op": "protected_error",
+  "input": {
+   "protected": true
+  },
+  "expected": {
+   "error": {
+    "status": 400,
+    "body": {
+     "ok": false,
+     "error": "受保护的高级管理员账号不能在 M_Bot 里修改、删除或增删凭据；请在 OCI 控制台操作，或先由高级管理员把它移出受保护名单。"
+    }
+   }
+  }
+ },
+ {
+  "name": "protected_error-46",
+  "op": "protected_error",
+  "input": {
+   "protected": false
+  },
+  "expected": {
+   "error": null
+  }
+ },
+ {
+  "name": "protected_error-47",
+  "op": "protected_error",
+  "input": {},
+  "expected": {
+   "error": null
+  }
+ },
+ {
+  "name": "is_hidden_user-48",
+  "op": "is_hidden_user",
+  "input": {
+   "protected": true,
+   "caller": "ocid1.user.oc1..aaaaaaa1",
+   "protected_list": [
+    "ocid1.user.oc1..aaaaaaa1"
+   ]
+  },
+  "expected": {
+   "hidden": false
+  }
+ },
+ {
+  "name": "is_hidden_user-49",
+  "op": "is_hidden_user",
+  "input": {
+   "protected": true,
+   "caller": "ocid1.user.oc1..bbbbbbb2",
+   "protected_list": [
+    "ocid1.user.oc1..aaaaaaa1"
+   ]
+  },
+  "expected": {
+   "hidden": true
+  }
+ },
+ {
+  "name": "is_hidden_user-50",
+  "op": "is_hidden_user",
+  "input": {
+   "protected": false,
+   "caller": "ocid1.user.oc1..bbbbbbb2",
+   "protected_list": []
+  },
+  "expected": {
+   "hidden": false
+  }
+ },
+ {
+  "name": "is_hidden_user-51",
+  "op": "is_hidden_user",
+  "input": {
+   "protected": true,
+   "caller": " ",
+   "protected_list": [
+    "ocid1.user.oc1..aaaaaaa1"
+   ]
+  },
+  "expected": {
+   "hidden": true
+  }
+ },
+ {
+  "name": "is_hidden_user-52",
+  "op": "is_hidden_user",
+  "input": {},
+  "expected": {
+   "hidden": false
+  }
+ },
+ {
+  "name": "authorize_iam-53",
+  "op": "authorize_iam",
+  "input": {
+   "profile": "DEFAULT",
+   "action": "delete_user",
+   "target": "ocid1.user.oc1..aaaaaaa1",
+   "caller": "ocid1.user.oc1..bbbbbbb2",
+   "bound": "DEFAULT",
+   "kwargs": {
+    "x": 1
+   }
+  },
+  "expected": {
+   "authorized": true,
+   "call": [
+    {
+     "authorize": {
+      "caller": "ocid1.user.oc1..bbbbbbb2",
+      "action": "delete_user",
+      "target": "ocid1.user.oc1..aaaaaaa1",
+      "profile": "DEFAULT",
+      "bound": "DEFAULT",
+      "kwargs": {
+       "x": 1
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "authorize_iam-54",
+  "op": "authorize_iam",
+  "input": {
+   "action": "x",
+   "data_denied": "数据拒绝"
+  },
+  "expected": {
+   "status": 403,
+   "body": {
+    "ok": false,
+    "error": "数据拒绝"
+   }
+  }
+ },
+ {
+  "name": "authorize_iam-55",
+  "op": "authorize_iam",
+  "input": {
+   "action": "x",
+   "error_stage": "authorize",
+   "error_text": "无权限"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无权限"
+   }
+  }
+ },
+ {
+  "name": "authorize_iam-56",
+  "op": "authorize_iam",
+  "input": {
+   "action": "x",
+   "error_text": "拒绝2"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "拒绝2"
+   }
+  }
+ },
+ {
+  "name": "authorize_iam-57",
+  "op": "authorize_iam",
+  "input": {},
+  "expected": {
+   "authorized": true,
+   "call": [
+    {
+     "authorize": {
+      "caller": null,
+      "action": null,
+      "target": null,
+      "profile": null,
+      "bound": null,
+      "kwargs": {}
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "detect_capability-58",
+  "op": "detect_capability",
+  "input": {
+   "profile": "DEFAULT",
+   "tenancy": "t1",
+   "caller": "ocid1.user.oc1..aaaaaaa1",
+   "bound": "DEFAULT",
+   "capability": {
+    "is_admin": true,
+    "can_manage": false
+   }
+  },
+  "expected": {
+   "capability": {
+    "is_admin": true,
+    "can_manage": false
+   },
+   "call": [
+    {
+     "detect_capability": {
+      "profile": "DEFAULT",
+      "tenancy": "t1",
+      "caller": "ocid1.user.oc1..aaaaaaa1",
+      "bound": "DEFAULT"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "detect_capability-59",
+  "op": "detect_capability",
+  "input": {},
+  "expected": {
+   "capability": {},
+   "call": [
+    {
+     "detect_capability": {
+      "profile": null,
+      "tenancy": null,
+      "caller": null,
+      "bound": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "admin_capability_error-60",
+  "op": "admin_capability_error",
+  "input": {
+   "capability": {
+    "is_admin": true
+   }
+  },
+  "expected": {
+   "error": null
+  }
+ },
+ {
+  "name": "admin_capability_error-61",
+  "op": "admin_capability_error",
+  "input": {
+   "capability": {
+    "is_admin": false
+   }
+  },
+  "expected": {
+   "error": {
+    "status": 400,
+    "body": {
+     "ok": false,
+     "error": "当前 Oracle 账号权限不足：该操作需要管理员 profile（Administrators 组成员，或受保护的高级管理员账号），当前账号为低权账号。请切换到管理员账号的 profile 后再试，或请高级管理员操作。"
+    }
+   }
+  }
+ },
+ {
+  "name": "admin_capability_error-62",
+  "op": "admin_capability_error",
+  "input": {
+   "capability": {},
+   "admin_text": "自定义"
+  },
+  "expected": {
+   "error": {
+    "status": 400,
+    "body": {
+     "ok": false,
+     "error": "自定义"
+    }
+   }
+  }
+ },
+ {
+  "name": "admin_capability_error-63",
+  "op": "admin_capability_error",
+  "input": {},
+  "expected": {
+   "error": {
+    "status": 400,
+    "body": {
+     "ok": false,
+     "error": "当前 Oracle 账号权限不足：该操作需要管理员 profile（Administrators 组成员，或受保护的高级管理员账号），当前账号为低权账号。请切换到管理员账号的 profile 后再试，或请高级管理员操作。"
+    }
+   }
+  }
+ },
+ {
+  "name": "manage_capability_error-64",
+  "op": "manage_capability_error",
+  "input": {
+   "capability": {
+    "can_manage": true
+   }
+  },
+  "expected": {
+   "error": null
+  }
+ },
+ {
+  "name": "manage_capability_error-65",
+  "op": "manage_capability_error",
+  "input": {
+   "capability": {
+    "can_manage": false
+   }
+  },
+  "expected": {
+   "error": {
+    "status": 400,
+    "body": {
+     "ok": false,
+     "error": "当前 Oracle 账号权限不足：该操作需要有管理 IAM 用户权限的账号（Administrators 组，或 MBOT_User_Managers 组成员），当前账号没有管理用户的权限。请切换到有权限的账号的 profile 后再试，或请高级管理员操作。"
+    }
+   }
+  }
+ },
+ {
+  "name": "manage_capability_error-66",
+  "op": "manage_capability_error",
+  "input": {},
+  "expected": {
+   "error": {
+    "status": 400,
+    "body": {
+     "ok": false,
+     "error": "当前 Oracle 账号权限不足：该操作需要有管理 IAM 用户权限的账号（Administrators 组，或 MBOT_User_Managers 组成员），当前账号没有管理用户的权限。请切换到有权限的账号的 profile 后再试，或请高级管理员操作。"
+    }
+   }
+  }
+ },
+ {
+  "name": "require_manage-67",
+  "op": "require_manage",
+  "input": {
+   "profile": "DEFAULT"
+  },
+  "expected": {
+   "authorized": true,
+   "call": [
+    {
+     "authorize": {
+      "action": "manage_protected_list",
+      "profile": "DEFAULT"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "require_manage-68",
+  "op": "require_manage",
+  "input": {
+   "profile": "DEFAULT",
+   "denied": "拒绝"
+  },
+  "expected": {
+   "status": 403,
+   "body": {
+    "ok": false,
+    "error": "拒绝"
+   }
+  }
+ },
+ {
+  "name": "require_manage-69",
+  "op": "require_manage",
+  "input": {},
+  "expected": {
+   "authorized": true,
+   "call": [
+    {
+     "authorize": {
+      "action": "manage_protected_list",
+      "profile": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "list_iam_users_route-70",
+  "op": "list_iam_users_route",
+  "input": {
+   "profile": "DEFAULT",
+   "users": [
+    {
+     "name": "api_user"
+    },
+    {
+     "name": "other"
+    }
+   ],
+   "caller": "ocid1.user.oc1..aaaaaaa1",
+   "hidden": 2,
+   "super": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "current_user_suffix": "aaa1",
+    "users": [
+     {
+      "name": "api_user"
+     },
+     {
+      "name": "other"
+     }
+    ],
+    "hidden_protected_count": 2,
+    "call": [
+     {
+      "authorize": {
+       "action": "list_users",
+       "profile": "DEFAULT"
+      }
+     },
+     "data_profile",
+     "iam_cli",
+     "list_users",
+     {
+      "filter": {
+       "caller": "ocid1.user.oc1..aaaaaaa1"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_iam_users_route-71",
+  "op": "list_iam_users_route",
+  "input": {
+   "profile": "DEFAULT",
+   "users": [
+    {
+     "name": "api_user"
+    },
+    {
+     "name": "other"
+    }
+   ],
+   "caller": "ocid1.user.oc1..aaaaaaa1",
+   "hidden": 2,
+   "super": false
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "current_user_suffix": "aaa1",
+    "users": [
+     {
+      "name": "api_user"
+     },
+     {
+      "name": "other"
+     }
+    ],
+    "hidden_protected_count": 0,
+    "call": [
+     {
+      "authorize": {
+       "action": "list_users",
+       "profile": "DEFAULT"
+      }
+     },
+     "data_profile",
+     "iam_cli",
+     "list_users",
+     {
+      "filter": {
+       "caller": "ocid1.user.oc1..aaaaaaa1"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_iam_users_route-72",
+  "op": "list_iam_users_route",
+  "input": {
+   "data_profile": "ACCOUNT2",
+   "visible": [
+    {
+     "name": "api_user"
+    }
+   ],
+   "users": [
+    {
+     "name": "api_user"
+    },
+    {
+     "name": "other"
+    }
+   ],
+   "hidden": [
+    {
+     "name": "root"
+    }
+   ],
+   "role": "super_admin",
+   "caller": "ocid1.user.oc1..bbbbbbb2"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "ACCOUNT2",
+    "current_user_suffix": "bbb2",
+    "users": [
+     {
+      "name": "api_user"
+     }
+    ],
+    "hidden_protected_count": 1,
+    "call": [
+     {
+      "authorize": {
+       "action": "list_users",
+       "profile": null
+      }
+     },
+     "data_profile",
+     "iam_cli",
+     "list_users",
+     {
+      "filter": {
+       "caller": "ocid1.user.oc1..bbbbbbb2"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_iam_users_route-73",
+  "op": "list_iam_users_route",
+  "input": {
+   "users": [],
+   "hidden": "x",
+   "super": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "current_user_suffix": "",
+    "users": [],
+    "hidden_protected_count": 0,
+    "call": [
+     {
+      "authorize": {
+       "action": "list_users",
+       "profile": null
+      }
+     },
+     "data_profile",
+     "iam_cli",
+     "list_users",
+     {
+      "filter": {
+       "caller": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_iam_users_route-74",
+  "op": "list_iam_users_route",
+  "input": {
+   "denied": "无权限"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无权限"
+   }
+  }
+ },
+ {
+  "name": "list_iam_users_route-75",
+  "op": "list_iam_users_route",
+  "input": {
+   "data_error": "数据拒绝"
+  },
+  "expected": {
+   "status": 403,
+   "body": {
+    "ok": false,
+    "error": "数据拒绝"
+   }
+  }
+ },
+ {
+  "name": "list_iam_users_route-76",
+  "op": "list_iam_users_route",
+  "input": {
+   "error_stage": "value",
+   "error_text": "未知账号：X"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号：X"
+   }
+  }
+ },
+ {
+  "name": "list_iam_users_route-77",
+  "op": "list_iam_users_route",
+  "input": {
+   "error_stage": "value"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号"
+   }
+  }
+ },
+ {
+  "name": "list_iam_users_route-78",
+  "op": "list_iam_users_route",
+  "input": {
+   "error_stage": "other",
+   "error_text": "boom",
+   "status": 500
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "列出用户失败：boom"
+   }
+  }
+ },
+ {
+  "name": "list_iam_users_route-79",
+  "op": "list_iam_users_route",
+  "input": {
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "列出用户失败：boom"
+   }
+  }
+ },
+ {
+  "name": "list_iam_users_route-80",
+  "op": "list_iam_users_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "current_user_suffix": "",
+    "users": [],
+    "hidden_protected_count": 0,
+    "call": [
+     {
+      "authorize": {
+       "action": "list_users",
+       "profile": null
+      }
+     },
+     "data_profile",
+     "iam_cli",
+     "list_users",
+     {
+      "filter": {
+       "caller": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_iam_user_route-81",
+  "op": "create_iam_user_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   },
+   "user": {
+    "name": "alice"
+   },
+   "caller": "ocid1.user.oc1..aaaaaaa1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "user": {
+     "name": "alice"
+    },
+    "admin": false,
+    "note": "新用户未加入任何组，无任何权限；需要权限请走低权用户入口，或由高级管理员加组。",
+    "call": [
+     {
+      "authorize": {
+       "action": "create_user"
+      }
+     },
+     "iam_cli",
+     "manage_capability",
+     {
+      "create_user": {
+       "name": "alice",
+       "email": "a@example.com",
+       "description": "d",
+       "caller": "ocid1.user.oc1..aaaaaaa1"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_iam_user_route-82",
+  "op": "create_iam_user_route",
+  "input": {
+   "body": {
+    "name": "bob",
+    "email": "b@example.com"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "user": {},
+    "admin": false,
+    "note": "新用户未加入任何组，无任何权限；需要权限请走低权用户入口，或由高级管理员加组。",
+    "call": [
+     {
+      "authorize": {
+       "action": "create_user"
+      }
+     },
+     "iam_cli",
+     "manage_capability",
+     {
+      "create_user": {
+       "name": "bob",
+       "email": "b@example.com",
+       "description": null,
+       "caller": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_iam_user_route-83",
+  "op": "create_iam_user_route",
+  "input": {
+   "body": {
+    "name": "",
+    "email": "b@example.com"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "用户名与邮箱不能为空"
+   }
+  }
+ },
+ {
+  "name": "create_iam_user_route-84",
+  "op": "create_iam_user_route",
+  "input": {
+   "body": {
+    "name": "bob"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "用户名与邮箱不能为空"
+   }
+  }
+ },
+ {
+  "name": "create_iam_user_route-85",
+  "op": "create_iam_user_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   },
+   "denied": "拒绝"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "拒绝"
+   }
+  }
+ },
+ {
+  "name": "create_iam_user_route-86",
+  "op": "create_iam_user_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   },
+   "capability_denied": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "当前 Oracle 账号权限不足：该操作需要有管理 IAM 用户权限的账号（Administrators 组，或 MBOT_User_Managers 组成员），当前账号没有管理用户的权限。请切换到有权限的账号的 profile 后再试，或请高级管理员操作。"
+   }
+  }
+ },
+ {
+  "name": "create_iam_user_route-87",
+  "op": "create_iam_user_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   },
+   "capability": {
+    "can_manage": false
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "当前 Oracle 账号权限不足：该操作需要有管理 IAM 用户权限的账号（Administrators 组，或 MBOT_User_Managers 组成员），当前账号没有管理用户的权限。请切换到有权限的账号的 profile 后再试，或请高级管理员操作。"
+   }
+  }
+ },
+ {
+  "name": "create_iam_user_route-88",
+  "op": "create_iam_user_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   },
+   "capability": {
+    "can_manage": true
+   },
+   "user": {
+    "name": "alice"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "user": {
+     "name": "alice"
+    },
+    "admin": false,
+    "note": "新用户未加入任何组，无任何权限；需要权限请走低权用户入口，或由高级管理员加组。",
+    "call": [
+     {
+      "authorize": {
+       "action": "create_user"
+      }
+     },
+     "iam_cli",
+     "manage_capability",
+     {
+      "create_user": {
+       "name": "alice",
+       "email": "a@example.com",
+       "description": "d",
+       "caller": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_iam_user_route-89",
+  "op": "create_iam_user_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   },
+   "error_stage": "value",
+   "error_text": "已存在"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "已存在"
+   }
+  }
+ },
+ {
+  "name": "create_iam_user_route-90",
+  "op": "create_iam_user_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   },
+   "error_stage": "value"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "创建用户失败"
+   }
+  }
+ },
+ {
+  "name": "create_iam_user_route-91",
+  "op": "create_iam_user_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   },
+   "error_stage": "other",
+   "short": "boom",
+   "status": 500
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "创建用户失败：boom"
+   }
+  }
+ },
+ {
+  "name": "create_iam_user_route-92",
+  "op": "create_iam_user_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "用户名与邮箱不能为空"
+   }
+  }
+ },
+ {
+  "name": "create_admin_route-93",
+  "op": "create_admin_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d",
+    "confirm": true
+   },
+   "result": {
+    "user": {
+     "name": "alice"
+    },
+    "admin": true,
+    "group_id": "g1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "user": {
+     "name": "alice"
+    },
+    "admin": true,
+    "group_id": "g1",
+    "call": [
+     {
+      "authorize": {
+       "action": "create_admin"
+      }
+     },
+     "iam_cli",
+     "admin_capability",
+     {
+      "create_admin": {
+       "name": "alice",
+       "email": "a@example.com",
+       "description": "d",
+       "caller": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_admin_route-94",
+  "op": "create_admin_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d",
+    "confirm": true
+   },
+   "result": {
+    "group_error": "加组失败"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "user": {},
+    "admin": true,
+    "group_id": null,
+    "call": [
+     {
+      "authorize": {
+       "action": "create_admin"
+      }
+     },
+     "iam_cli",
+     "admin_capability",
+     {
+      "create_admin": {
+       "name": "alice",
+       "email": "a@example.com",
+       "description": "d",
+       "caller": null
+      }
+     }
+    ],
+    "group_error": "加组失败"
+   }
+  }
+ },
+ {
+  "name": "create_admin_route-95",
+  "op": "create_admin_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "创建高级管理员需显式确认（confirm=true）：该操作会赋予新用户租户最高管理权限，请确认后再提交。"
+   }
+  }
+ },
+ {
+  "name": "create_admin_route-96",
+  "op": "create_admin_route",
+  "input": {
+   "body": {
+    "name": "",
+    "email": "",
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "用户名与邮箱不能为空"
+   }
+  }
+ },
+ {
+  "name": "create_admin_route-97",
+  "op": "create_admin_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d",
+    "confirm": true
+   },
+   "denied": "拒绝"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "拒绝"
+   }
+  }
+ },
+ {
+  "name": "create_admin_route-98",
+  "op": "create_admin_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d",
+    "confirm": true
+   },
+   "capability": {
+    "is_admin": false
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "当前 Oracle 账号权限不足：该操作需要管理员 profile（Administrators 组成员，或受保护的高级管理员账号），当前账号为低权账号。请切换到管理员账号的 profile 后再试，或请高级管理员操作。"
+   }
+  }
+ },
+ {
+  "name": "create_admin_route-99",
+  "op": "create_admin_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d",
+    "confirm": true
+   },
+   "error_stage": "value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "create_admin_route-100",
+  "op": "create_admin_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d",
+    "confirm": true
+   },
+   "error_stage": "other",
+   "short": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "创建用户失败：boom"
+   }
+  }
+ },
+ {
+  "name": "create_admin_route-101",
+  "op": "create_admin_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "用户名与邮箱不能为空"
+   }
+  }
+ },
+ {
+  "name": "create_low_route-102",
+  "op": "create_low_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   },
+   "result": {
+    "user": {
+     "name": "alice"
+    },
+    "id": "u1",
+    "groups": [
+     "g"
+    ],
+    "policies": [
+     "p"
+    ],
+    "billing": true,
+    "manage": false,
+    "role_warning": null
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "user": {
+     "name": "alice"
+    },
+    "id": "u1",
+    "groups": [
+     "g"
+    ],
+    "policies": [
+     "p"
+    ],
+    "billing": true,
+    "manage": false,
+    "role_warning": null,
+    "call": [
+     {
+      "authorize": {
+       "action": "create_low_priv_user"
+      }
+     },
+     "iam_cli",
+     "admin_capability",
+     {
+      "create_low_priv_user": {
+       "name": "alice",
+       "email": "a@example.com",
+       "billing": true,
+       "manage": false,
+       "caller": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_low_route-103",
+  "op": "create_low_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d",
+    "billing": false,
+    "manage": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "user": {},
+    "id": null,
+    "groups": [],
+    "policies": [],
+    "billing": false,
+    "manage": true,
+    "role_warning": null,
+    "call": [
+     {
+      "authorize": {
+       "action": "create_low_priv_user"
+      }
+     },
+     "iam_cli",
+     "admin_capability",
+     {
+      "create_low_priv_user": {
+       "name": "alice",
+       "email": "a@example.com",
+       "billing": false,
+       "manage": true,
+       "caller": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_low_route-104",
+  "op": "create_low_route",
+  "input": {
+   "body": {
+    "name": "bob"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "用户名与邮箱不能为空"
+   }
+  }
+ },
+ {
+  "name": "create_low_route-105",
+  "op": "create_low_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   },
+   "denied": "拒绝"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "拒绝"
+   }
+  }
+ },
+ {
+  "name": "create_low_route-106",
+  "op": "create_low_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   },
+   "capability_denied": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "当前 Oracle 账号权限不足：该操作需要管理员 profile（Administrators 组成员，或受保护的高级管理员账号），当前账号为低权账号。请切换到管理员账号的 profile 后再试，或请高级管理员操作。"
+   }
+  }
+ },
+ {
+  "name": "create_low_route-107",
+  "op": "create_low_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   },
+   "error_stage": "value"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "创建低权用户失败"
+   }
+  }
+ },
+ {
+  "name": "create_low_route-108",
+  "op": "create_low_route",
+  "input": {
+   "body": {
+    "name": " alice ",
+    "email": "a@example.com",
+    "description": "d"
+   },
+   "error_stage": "other",
+   "short": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "创建低权用户失败：boom"
+   }
+  }
+ },
+ {
+  "name": "create_low_route-109",
+  "op": "create_low_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "用户名与邮箱不能为空"
+   }
+  }
+ },
+ {
+  "name": "list_protected_route-110",
+  "op": "list_protected_route",
+  "input": {
+   "ocids": [
+    "ocid1.user.oc1..bbbbbbb2",
+    "ocid1.user.oc1..aaaaaaa1"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "protected": [
+     {
+      "suffix": "aaa1"
+     },
+     {
+      "suffix": "bbb2"
+     }
+    ],
+    "count": 2,
+    "call": [
+     {
+      "authorize": {
+       "action": null
+      }
+     },
+     "manage_protected_list"
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_protected_route-111",
+  "op": "list_protected_route",
+  "input": {
+   "ocids": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "protected": [],
+    "count": 0,
+    "call": [
+     {
+      "authorize": {
+       "action": null
+      }
+     },
+     "manage_protected_list"
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_protected_route-112",
+  "op": "list_protected_route",
+  "input": {
+   "denied": true,
+   "ocids": [
+    "ocid1.user.oc1..aaaaaaa1"
+   ]
+  },
+  "expected": {
+   "status": 403,
+   "body": {
+    "ok": false,
+    "error": "只有超级管理员可以查看受保护名单。"
+   }
+  }
+ },
+ {
+  "name": "list_protected_route-113",
+  "op": "list_protected_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "protected": [],
+    "count": 0,
+    "call": [
+     {
+      "authorize": {
+       "action": null
+      }
+     },
+     "manage_protected_list"
+    ]
+   }
+  }
+ },
+ {
+  "name": "add_protected_route-114",
+  "op": "add_protected_route",
+  "input": {
+   "body": {
+    "ocid": " ocid1.user.oc1..aaaaaaa1 "
+   },
+   "updated": [
+    "ocid1.user.oc1..aaaaaaa1"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "suffix": "aaa1",
+    "count": 1,
+    "call": [
+     "require_manage",
+     {
+      "add_protected": {
+       "suffix": "aaa1"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "add_protected_route-115",
+  "op": "add_protected_route",
+  "input": {
+   "body": {
+    "seed_current": true
+   },
+   "caller": "ocid1.user.oc1..aaaaaaa1",
+   "updated": [
+    "ocid1.user.oc1..aaaaaaa1",
+    "ocid1.user.oc1..bbbbbbb2"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "suffix": "aaa1",
+    "count": 2,
+    "call": [
+     "require_manage",
+     {
+      "add_protected": {
+       "suffix": "aaa1"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "add_protected_route-116",
+  "op": "add_protected_route",
+  "input": {
+   "body": {
+    "ocid": "bad"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请提供合法的 OCI 用户 OCID（ocid1.user.… 形态），或用 seed_current 登记当前账号的 API 用户。"
+   }
+  }
+ },
+ {
+  "name": "add_protected_route-117",
+  "op": "add_protected_route",
+  "input": {
+   "body": {}
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请提供合法的 OCI 用户 OCID（ocid1.user.… 形态），或用 seed_current 登记当前账号的 API 用户。"
+   }
+  }
+ },
+ {
+  "name": "add_protected_route-118",
+  "op": "add_protected_route",
+  "input": {
+   "body": {
+    "ocid": "ocid1.user.oc1..aaaaaaa1"
+   },
+   "valid": false
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请提供合法的 OCI 用户 OCID（ocid1.user.… 形态），或用 seed_current 登记当前账号的 API 用户。"
+   }
+  }
+ },
+ {
+  "name": "add_protected_route-119",
+  "op": "add_protected_route",
+  "input": {
+   "body": {
+    "ocid": "anything"
+   },
+   "valid": true,
+   "updated": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "suffix": "hing",
+    "count": 0,
+    "call": [
+     "require_manage",
+     {
+      "add_protected": {
+       "suffix": "hing"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "add_protected_route-120",
+  "op": "add_protected_route",
+  "input": {
+   "body": {
+    "ocid": "ocid1.user.oc1..aaaaaaa1"
+   },
+   "error_text": "已存在"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "已存在"
+   }
+  }
+ },
+ {
+  "name": "add_protected_route-121",
+  "op": "add_protected_route",
+  "input": {
+   "body": {
+    "ocid": "ocid1.user.oc1..aaaaaaa1"
+   },
+   "denied": "拒绝"
+  },
+  "expected": {
+   "status": 403,
+   "body": {
+    "ok": false,
+    "error": "拒绝"
+   }
+  }
+ },
+ {
+  "name": "add_protected_route-122",
+  "op": "add_protected_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请提供合法的 OCI 用户 OCID（ocid1.user.… 形态），或用 seed_current 登记当前账号的 API 用户。"
+   }
+  }
+ },
+ {
+  "name": "remove_protected_route-123",
+  "op": "remove_protected_route",
+  "input": {
+   "ocid": "ocid1.user.oc1..aaaaaaa1",
+   "current": [
+    "ocid1.user.oc1..aaaaaaa1",
+    "ocid1.user.oc1..bbbbbbb2"
+   ],
+   "updated": [
+    "ocid1.user.oc1..bbbbbbb2"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "suffix": "aaa1",
+    "count": 1,
+    "call": [
+     "require_manage",
+     {
+      "remove_protected": {
+       "suffix": "aaa1",
+       "profile": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "remove_protected_route-124",
+  "op": "remove_protected_route",
+  "input": {
+   "ocid": "ocid1.user.oc1..aaaaaaa1",
+   "current": [
+    "ocid1.user.oc1..aaaaaaa1"
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "不能移除最后一个受保护账号：请先登记另一个高级管理员，再移除这一个。"
+   }
+  }
+ },
+ {
+  "name": "remove_protected_route-125",
+  "op": "remove_protected_route",
+  "input": {
+   "ocid": "ocid1.user.oc1..bbbbbbb2",
+   "current": [
+    "ocid1.user.oc1..aaaaaaa1"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "suffix": "bbb2",
+    "count": 1,
+    "call": [
+     "require_manage",
+     {
+      "remove_protected": {
+       "suffix": "bbb2",
+       "profile": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "remove_protected_route-126",
+  "op": "remove_protected_route",
+  "input": {
+   "ocid": " ocid1.user.oc1..aaaaaaa1 ",
+   "current": [
+    "ocid1.user.oc1..aaaaaaa1",
+    "ocid1.user.oc1..bbbbbbb2"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "suffix": "aaa1",
+    "count": 1,
+    "call": [
+     "require_manage",
+     {
+      "remove_protected": {
+       "suffix": "aaa1",
+       "profile": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "remove_protected_route-127",
+  "op": "remove_protected_route",
+  "input": {
+   "ocid": "ocid1.user.oc1..aaaaaaa1",
+   "current": [
+    "ocid1.user.oc1..aaaaaaa1",
+    "ocid1.user.oc1..bbbbbbb2"
+   ],
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "remove_protected_route-128",
+  "op": "remove_protected_route",
+  "input": {
+   "ocid": "ocid1.user.oc1..aaaaaaa1",
+   "denied": "拒绝"
+  },
+  "expected": {
+   "status": 403,
+   "body": {
+    "ok": false,
+    "error": "拒绝"
+   }
+  }
+ },
+ {
+  "name": "remove_protected_route-129",
+  "op": "remove_protected_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "suffix": "",
+    "count": 0,
+    "call": [
+     "require_manage",
+     {
+      "remove_protected": {
+       "suffix": "",
+       "profile": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_bot_route-130",
+  "op": "create_bot_route",
+  "input": {
+   "body": {
+    "email": " bot@example.com "
+   },
+   "result": {
+    "user": {
+     "id": "u1",
+     "name": "api_user"
+    }
+   },
+   "key": {
+    "fingerprint": "aa:bb",
+    "state": "ACTIVE",
+    "private_present": true
+   },
+   "tenancy": "t1",
+   "region": "ap-singapore-1",
+   "caller": "ocid1.user.oc1..aaaaaaa1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "user": {
+     "id": "u1",
+     "name": "api_user"
+    },
+    "name": "api_user",
+    "group": "Group_for_Api_used",
+    "policy": "Api_User_Policy",
+    "key": {
+     "fingerprint": "aa:bb",
+     "state": "ACTIVE",
+     "private_present": true
+    },
+    "config": {
+     "profile": "api_user",
+     "user": "u1",
+     "fingerprint": "aa:bb",
+     "tenancy": "t1",
+     "region": "ap-singapore-1"
+    },
+    "one_time": true,
+    "role_warning": null,
+    "notice": "私钥只显示一次，请立即保存并轮换：本次响应之后面板不再返回该私钥，旧 Key 请及时在 OCI 控制台删除。",
+    "call": [
+     {
+      "authorize": {
+       "action": "create_bot_user"
+      }
+     },
+     "iam_cli",
+     "admin_capability",
+     {
+      "create_bot_user": {
+       "group": "Group_for_Api_used",
+       "name": "api_user",
+       "email": "bot@example.com",
+       "policy": "Api_User_Policy",
+       "caller": "ocid1.user.oc1..aaaaaaa1"
+      }
+     },
+     {
+      "create_key": {
+       "caller": "ocid1.user.oc1..aaaaaaa1"
+      }
+     },
+     "decode_pem"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_bot_route-131",
+  "op": "create_bot_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "user": {},
+    "name": "api_user",
+    "group": "Group_for_Api_used",
+    "policy": "Api_User_Policy",
+    "key": {
+     "fingerprint": null,
+     "state": null,
+     "private_present": false
+    },
+    "config": {
+     "profile": "api_user",
+     "user": null,
+     "fingerprint": null,
+     "tenancy": null,
+     "region": null
+    },
+    "one_time": true,
+    "role_warning": null,
+    "notice": "私钥只显示一次，请立即保存并轮换：本次响应之后面板不再返回该私钥，旧 Key 请及时在 OCI 控制台删除。",
+    "call": [
+     {
+      "authorize": {
+       "action": "create_bot_user"
+      }
+     },
+     "iam_cli",
+     "admin_capability",
+     {
+      "create_bot_user": {
+       "group": "Group_for_Api_used",
+       "name": "api_user",
+       "email": "api@example.com",
+       "policy": "Api_User_Policy",
+       "caller": null
+      }
+     },
+     {
+      "create_key": {
+       "caller": null
+      }
+     },
+     "decode_pem"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_bot_route-132",
+  "op": "create_bot_route",
+  "input": {
+   "body": {},
+   "config": {
+    "profile": "api_user",
+    "user": "u1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "user": {},
+    "name": "api_user",
+    "group": "Group_for_Api_used",
+    "policy": "Api_User_Policy",
+    "key": {
+     "fingerprint": null,
+     "state": null,
+     "private_present": false
+    },
+    "config": {
+     "profile": "api_user",
+     "user": "u1"
+    },
+    "one_time": true,
+    "role_warning": null,
+    "notice": "私钥只显示一次，请立即保存并轮换：本次响应之后面板不再返回该私钥，旧 Key 请及时在 OCI 控制台删除。",
+    "call": [
+     {
+      "authorize": {
+       "action": "create_bot_user"
+      }
+     },
+     "iam_cli",
+     "admin_capability",
+     {
+      "create_bot_user": {
+       "group": "Group_for_Api_used",
+       "name": "api_user",
+       "email": "api@example.com",
+       "policy": "Api_User_Policy",
+       "caller": null
+      }
+     },
+     {
+      "create_key": {
+       "caller": null
+      }
+     },
+     "decode_pem"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_bot_route-133",
+  "op": "create_bot_route",
+  "input": {
+   "denied": "拒绝"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "拒绝"
+   }
+  }
+ },
+ {
+  "name": "create_bot_route-134",
+  "op": "create_bot_route",
+  "input": {
+   "capability": {
+    "is_admin": false
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "当前 Oracle 账号权限不足：该操作需要管理员 profile（Administrators 组成员，或受保护的高级管理员账号），当前账号为低权账号。请切换到管理员账号的 profile 后再试，或请高级管理员操作。"
+   }
+  }
+ },
+ {
+  "name": "create_bot_route-135",
+  "op": "create_bot_route",
+  "input": {
+   "error_stage": "value",
+   "error_text": "已存在"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "已存在"
+   }
+  }
+ },
+ {
+  "name": "create_bot_route-136",
+  "op": "create_bot_route",
+  "input": {
+   "error_stage": "value"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "创建 Bot 用户失败"
+   }
+  }
+ },
+ {
+  "name": "create_bot_route-137",
+  "op": "create_bot_route",
+  "input": {
+   "error_stage": "other",
+   "error_text": "boom",
+   "status": 500
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "创建 Bot 用户失败：boom"
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-138",
+  "op": "delete_iam_user_route",
+  "input": {
+   "id": "u1",
+   "profile": "DEFAULT",
+   "caller": "ocid1.user.oc1..aaaaaaa1",
+   "tenancy": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "user_id": "u1",
+    "deleted": true,
+    "call": [
+     {
+      "authorize": {
+       "action": "delete_user",
+       "target": "u1",
+       "profile": "DEFAULT"
+      }
+     },
+     "iam_cli",
+     "lock_verify",
+     {
+      "delete_user": {
+       "id": "u1",
+       "caller": "ocid1.user.oc1..aaaaaaa1",
+       "tenancy": "t1"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-139",
+  "op": "delete_iam_user_route",
+  "input": {
+   "id": "u1",
+   "protected": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "受保护的高级管理员账号不能在 M_Bot 里修改、删除或增删凭据；请在 OCI 控制台操作，或先由高级管理员把它移出受保护名单。"
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-140",
+  "op": "delete_iam_user_route",
+  "input": {
+   "id": "u1",
+   "protected_denied": "自定义保护"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "自定义保护"
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-141",
+  "op": "delete_iam_user_route",
+  "input": {
+   "id": "u1",
+   "denied": "拒绝"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "拒绝"
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-142",
+  "op": "delete_iam_user_route",
+  "input": {
+   "id": "u1",
+   "current": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "不能删除该用户：它是当前账号正在使用的 API 用户，删了机器人会立刻失联。请先换账号或换 API 密钥。"
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-143",
+  "op": "delete_iam_user_route",
+  "input": {
+   "id": "u1",
+   "verify_error": "校验失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "校验失败"
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-144",
+  "op": "delete_iam_user_route",
+  "input": {
+   "id": "u1",
+   "protected_checks": [
+    true,
+    false
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "受保护的高级管理员账号不能在 M_Bot 里修改、删除或增删凭据；请在 OCI 控制台操作，或先由高级管理员把它移出受保护名单。"
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-145",
+  "op": "delete_iam_user_route",
+  "input": {
+   "id": "u1",
+   "last_error": "查管理员失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "查管理员失败"
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-146",
+  "op": "delete_iam_user_route",
+  "input": {
+   "id": "u1",
+   "last_admin": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "不能删除该用户：它是租户里最后一个管理员 （Administrators 组只剩它一人），删了整个租户就没人能管了。请先把另一个用户加进 Administrators 组，再删除它。"
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-147",
+  "op": "delete_iam_user_route",
+  "input": {
+   "id": "u1",
+   "protected_checks": [
+    false,
+    true
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "受保护的高级管理员账号不能在 M_Bot 里修改、删除或增删凭据；请在 OCI 控制台操作，或先由高级管理员把它移出受保护名单。"
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-148",
+  "op": "delete_iam_user_route",
+  "input": {
+   "id": "u1",
+   "protected_checks": [
+    false,
+    false
+   ],
+   "error_stage": "value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-149",
+  "op": "delete_iam_user_route",
+  "input": {
+   "id": "u1",
+   "error_stage": "value"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "删除用户失败"
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-150",
+  "op": "delete_iam_user_route",
+  "input": {
+   "id": "u1",
+   "error_stage": "other",
+   "short": "boom",
+   "status": 500
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "删除用户失败：boom"
+   }
+  }
+ },
+ {
+  "name": "delete_iam_user_route-151",
+  "op": "delete_iam_user_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "user_id": null,
+    "deleted": true,
+    "call": [
+     {
+      "authorize": {
+       "action": "delete_user",
+       "target": null,
+       "profile": null
+      }
+     },
+     "iam_cli",
+     "lock_verify",
+     {
+      "delete_user": {
+       "id": null,
+       "caller": null,
+       "tenancy": null
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "iam_body_defaults-152",
+  "op": "iam_body_defaults",
+  "input": {},
+  "expected": {
+   "create": {
+    "profile": "",
+    "name": "",
+    "email": "",
+    "description": ""
+   },
+   "bot": {
+    "profile": "",
+    "email": ""
+   },
+   "profile": {
+    "profile": ""
+   },
+   "admin": {
+    "profile": "",
+    "name": "",
+    "email": "",
+    "description": "",
+    "confirm": false
+   },
+   "low": {
+    "profile": "",
+    "name": "",
+    "email": "",
+    "description": "",
+    "billing": true,
+    "manage": false
+   },
+   "protected": {
+    "profile": "",
+    "ocid": "",
+    "seed_current": false
+   }
+  }
+ },
+ {
+  "name": "iam_constants-153",
+  "op": "iam_constants",
+  "input": {},
+  "expected": {
+   "bot": {
+    "name": "api_user",
+    "email": "api@example.com",
+    "group": "Group_for_Api_used",
+    "policy": "Api_User_Policy"
+   },
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/iam/users"
+    },
+    {
+     "method": "POST",
+     "path": "/api/iam/users"
+    },
+    {
+     "method": "POST",
+     "path": "/api/iam/users/admin"
+    },
+    {
+     "method": "POST",
+     "path": "/api/iam/users/low"
+    },
+    {
+     "method": "GET",
+     "path": "/api/iam/protected"
+    },
+    {
+     "method": "POST",
+     "path": "/api/iam/protected"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/iam/protected/{ocid}"
+    },
+    {
+     "method": "POST",
+     "path": "/api/iam/bot"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/iam/users/{id}"
+    }
+   ],
+   "reauth_write": true
+  }
+ }
+]

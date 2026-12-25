@@ -1,0 +1,5665 @@
+[
+ {
+  "name": "ssh_keys_target-0",
+  "op": "ssh_keys_target",
+  "input": {
+   "configured": "/home/u/keys.pub",
+   "home": "/home/u"
+  },
+  "expected": {
+   "target": "/home/u/keys.pub",
+   "call": [
+    "strip",
+    "isabs"
+   ]
+  }
+ },
+ {
+  "name": "ssh_keys_target-1",
+  "op": "ssh_keys_target",
+  "input": {
+   "configured": "  /home/u/keys.pub  ",
+   "home": "/home/u"
+  },
+  "expected": {
+   "target": "/home/u/keys.pub",
+   "call": [
+    "strip",
+    "isabs"
+   ]
+  }
+ },
+ {
+  "name": "ssh_keys_target-2",
+  "op": "ssh_keys_target",
+  "input": {
+   "configured": "/path/to/keys.pub",
+   "home": "/home/u"
+  },
+  "expected": {
+   "target": "/home/u/admin_ssh_keys.pub",
+   "call": [
+    "strip",
+    "isabs"
+   ]
+  }
+ },
+ {
+  "name": "ssh_keys_target-3",
+  "op": "ssh_keys_target",
+  "input": {
+   "configured": "relative/keys.pub",
+   "home": "/home/u"
+  },
+  "expected": {
+   "target": "/home/u/admin_ssh_keys.pub",
+   "call": [
+    "strip",
+    "isabs"
+   ]
+  }
+ },
+ {
+  "name": "ssh_keys_target-4",
+  "op": "ssh_keys_target",
+  "input": {
+   "configured": "",
+   "home": "/home/u/"
+  },
+  "expected": {
+   "target": "/home/u/admin_ssh_keys.pub",
+   "call": [
+    "strip",
+    "isabs"
+   ]
+  }
+ },
+ {
+  "name": "ssh_keys_target-5",
+  "op": "ssh_keys_target",
+  "input": {
+   "configured": null,
+   "home": "/"
+  },
+  "expected": {
+   "target": "/admin_ssh_keys.pub",
+   "call": [
+    "strip",
+    "isabs"
+   ]
+  }
+ },
+ {
+  "name": "ssh_keys_target-6",
+  "op": "ssh_keys_target",
+  "input": {
+   "home": "/root"
+  },
+  "expected": {
+   "target": "/root/admin_ssh_keys.pub",
+   "call": [
+    "strip",
+    "isabs"
+   ]
+  }
+ },
+ {
+  "name": "ssh_keys_target-7",
+  "op": "ssh_keys_target",
+  "input": {},
+  "expected": {
+   "target": "admin_ssh_keys.pub",
+   "call": [
+    "strip",
+    "isabs"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-8",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host\n"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-9",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "# comment\n\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host\nssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFakeKeyMaterial00000000000002 fake@host\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host\n"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFakeKeyMaterial00000000000002 fake@host"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-10",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYFake000000000003 fake@host"
+  },
+  "expected": {
+   "keys": [
+    "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYFake000000000003 fake@host"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-11",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "-----BEGIN OPENSSH PRIVATE KEY-----\nfake\n"
+  },
+  "expected": {
+   "keys": [],
+   "error": "上传的是私钥，不是公钥（.pub 文件）",
+   "call": [
+    "decode"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-12",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "not-a-key AAAA\n"
+  },
+  "expected": {
+   "keys": [],
+   "error": "有一行不是合法的 SSH 公钥：not-a-key AAAA……",
+   "call": [
+    "decode",
+    "validate"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-13",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519\n"
+  },
+  "expected": {
+   "keys": [],
+   "error": "有一行不是合法的 SSH 公钥：ssh-ed25519……",
+   "call": [
+    "decode",
+    "validate"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-14",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": ""
+  },
+  "expected": {
+   "keys": [],
+   "error": "文件里没有合法的 SSH 公钥",
+   "call": [
+    "decode",
+    "validate"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-15",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "# only\n\n"
+  },
+  "expected": {
+   "keys": [],
+   "error": "文件里没有合法的 SSH 公钥",
+   "call": [
+    "decode",
+    "validate"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-16",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+   "decode_error": true
+  },
+  "expected": {
+   "keys": [],
+   "error": "上传的不是文本文件",
+   "call": [
+    "decode"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-17",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host\nssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFakeKeyMaterial00000000000002 fake@host",
+   "validated": [
+    true,
+    false
+   ]
+  },
+  "expected": {
+   "keys": [],
+   "error": "有一行不是合法的 SSH 公钥：ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFa……",
+   "call": [
+    "decode",
+    "validate"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-18",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host\nssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFakeKeyMaterial00000000000002 fake@host",
+   "validated": [
+    true,
+    {
+     "ok": false
+    }
+   ]
+  },
+  "expected": {
+   "keys": [],
+   "error": "有一行不是合法的 SSH 公钥：ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFa……",
+   "call": [
+    "decode",
+    "validate"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-19",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+   "validated": {
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host": false
+   }
+  },
+  "expected": {
+   "keys": [],
+   "error": "有一行不是合法的 SSH 公钥：ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFak……",
+   "call": [
+    "decode",
+    "validate"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-20",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host\nssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFakeKeyMaterial00000000000002 fake@host",
+   "deduped": [
+    "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFakeKeyMaterial00000000000002 fake@host"
+   ]
+  },
+  "expected": {
+   "keys": [
+    "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFakeKeyMaterial00000000000002 fake@host"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-21",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx AAAA"
+  },
+  "expected": {
+   "keys": [],
+   "error": "有一行不是合法的 SSH 公钥：xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx……",
+   "call": [
+    "decode",
+    "validate"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-22",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "sk-ssh-ed25519@openssh.com AAAAFake fake"
+  },
+  "expected": {
+   "keys": [
+    "sk-ssh-ed25519@openssh.com AAAAFake fake"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "parse_ssh_keys-23",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-dss AAAAFake fake"
+  },
+  "expected": {
+   "keys": [
+    "ssh-dss AAAAFake fake"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "check_image_shape-24",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "arch": "aarch64"
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "required_arch": "aarch64",
+   "suggested_shape": "VM.Standard.A1.Flex"
+  }
+ },
+ {
+  "name": "check_image_shape-25",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "arch": "x86_64"
+  },
+  "expected": {
+   "ok": false,
+   "error": "镜像架构与形状不匹配：镜像是 x86_64（x86），形状 VM.Standard.A1.Flex 需要 aarch64 镜像。请换成 aarch64 镜像，或把形状改成 VM.Standard.E2.1.Micro。",
+   "required_arch": "aarch64",
+   "suggested_shape": "VM.Standard.E2.1.Micro"
+  }
+ },
+ {
+  "name": "check_image_shape-26",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "arch": "aarch64"
+  },
+  "expected": {
+   "ok": false,
+   "error": "镜像架构与形状不匹配：镜像是 aarch64（ARM），形状 VM.Standard.E2.1.Micro 需要 x86_64 镜像。请换成 x86_64 镜像，或把形状改成 VM.Standard.A1.Flex。",
+   "required_arch": "x86_64",
+   "suggested_shape": "VM.Standard.A1.Flex"
+  }
+ },
+ {
+  "name": "check_image_shape-27",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "arch": "x86_64"
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "required_arch": "x86_64",
+   "suggested_shape": "VM.Standard.E2.1.Micro"
+  }
+ },
+ {
+  "name": "check_image_shape-28",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "arch": null
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "required_arch": "aarch64",
+   "suggested_shape": null
+  }
+ },
+ {
+  "name": "check_image_shape-29",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard3.Flex",
+   "arch": "x86_64"
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "required_arch": null,
+   "suggested_shape": "VM.Standard.E2.1.Micro"
+  }
+ },
+ {
+  "name": "check_image_shape-30",
+  "op": "check_image_shape",
+  "input": {
+   "shape": null,
+   "arch": "aarch64"
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "required_arch": null,
+   "suggested_shape": "VM.Standard.A1.Flex"
+  }
+ },
+ {
+  "name": "check_image_shape-31",
+  "op": "check_image_shape",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "error": null,
+   "required_arch": null,
+   "suggested_shape": null
+  }
+ },
+ {
+  "name": "resolve_image_id-32",
+  "op": "resolve_image_id",
+  "input": {
+   "image": "ocid1.image.oc1..aaaaaaaa"
+  },
+  "expected": {
+   "ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "arch": null,
+   "error": null,
+   "call": [
+    "get_source"
+   ]
+  }
+ },
+ {
+  "name": "resolve_image_id-33",
+  "op": "resolve_image_id",
+  "input": {
+   "image": "ocid1.image.oc1..xxxxxxxx"
+  },
+  "expected": {
+   "ok": false,
+   "image_id": null,
+   "arch": null,
+   "error": "镜像 OCID 是占位符：请在 web/config.py 的 IMAGE_IDS 里填入真实镜像 OCID 后再创建。",
+   "call": [
+    "get_source"
+   ]
+  }
+ },
+ {
+  "name": "resolve_image_id-34",
+  "op": "resolve_image_id",
+  "input": {
+   "image": "ubuntu-24.04-aarch64",
+   "region": "ap-singapore-1",
+   "table": {
+    "aarch64": "ocid1.image.oc1..aaaaaaaa"
+   },
+   "table_region": "ap-singapore-1"
+  },
+  "expected": {
+   "ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "arch": "aarch64",
+   "error": null,
+   "call": [
+    "get_source"
+   ]
+  }
+ },
+ {
+  "name": "resolve_image_id-35",
+  "op": "resolve_image_id",
+  "input": {
+   "image": "ubuntu-24.04-aarch64",
+   "region": "AP-SINGAPORE-1",
+   "table": {
+    "aarch64": "ocid1.image.oc1..aaaaaaaa"
+   },
+   "table_region": "ap-singapore-1"
+  },
+  "expected": {
+   "ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "arch": "aarch64",
+   "error": null,
+   "call": [
+    "get_source"
+   ]
+  }
+ },
+ {
+  "name": "resolve_image_id-36",
+  "op": "resolve_image_id",
+  "input": {
+   "image": "ubuntu-24.04-x86",
+   "region": "us-sanjose-1",
+   "table": {
+    "x86_64": "ocid1.image.oc1..aaaaaaaa"
+   },
+   "table_region": "ap-singapore-1",
+   "usable_cli": true,
+   "resolved": "ocid1.image.oc1..bbbbbbbb"
+  },
+  "expected": {
+   "ok": true,
+   "image_id": "ocid1.image.oc1..bbbbbbbb",
+   "arch": "x86_64",
+   "error": null,
+   "call": [
+    "get_source",
+    "resolve_image"
+   ]
+  }
+ },
+ {
+  "name": "resolve_image_id-37",
+  "op": "resolve_image_id",
+  "input": {
+   "image": "ubuntu-24.04-x86",
+   "region": "us-sanjose-1",
+   "table": {
+    "x86_64": "ocid1.image.oc1..aaaaaaaa"
+   },
+   "table_region": "ap-singapore-1"
+  },
+  "expected": {
+   "ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "arch": "x86_64",
+   "error": null,
+   "call": [
+    "get_source",
+    "resolve_image"
+   ]
+  }
+ },
+ {
+  "name": "resolve_image_id-38",
+  "op": "resolve_image_id",
+  "input": {
+   "image": "ubuntu-24.04-aarch64",
+   "table": {
+    "aarch64": "ocid1.image.oc1..xxxxxxxx"
+   },
+   "usable_cli": true,
+   "resolved": "ocid1.image.oc1..aaaaaaaa"
+  },
+  "expected": {
+   "ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "arch": "aarch64",
+   "error": null,
+   "call": [
+    "get_source",
+    "resolve_image"
+   ]
+  }
+ },
+ {
+  "name": "resolve_image_id-39",
+  "op": "resolve_image_id",
+  "input": {
+   "image": "ubuntu-24.04-aarch64",
+   "table": {
+    "aarch64": "ocid1.image.oc1..xxxxxxxx"
+   },
+   "usable_cli": true,
+   "error_text": "CLI 失败："
+  },
+  "expected": {
+   "ok": false,
+   "image_id": null,
+   "arch": "aarch64",
+   "error": "CLI 失败：请在 web/config.py 的 IMAGE_IDS 里填入真实值后再创建。",
+   "call": [
+    "get_source",
+    "resolve_image"
+   ]
+  }
+ },
+ {
+  "name": "resolve_image_id-40",
+  "op": "resolve_image_id",
+  "input": {
+   "image": "ubuntu-24.04-aarch64",
+   "table": {
+    "aarch64": "ocid1.image.oc1..xxxxxxxx"
+   }
+  },
+  "expected": {
+   "ok": false,
+   "image_id": null,
+   "arch": "aarch64",
+   "error": "未配置 aarch64 架构的真实镜像 OCID：请在 web/config.py 的 IMAGE_IDS 里填入真实值后再创建。",
+   "call": [
+    "get_source"
+   ]
+  }
+ },
+ {
+  "name": "resolve_image_id-41",
+  "op": "resolve_image_id",
+  "input": {
+   "image": "ubuntu-24.04-x86",
+   "table": {}
+  },
+  "expected": {
+   "ok": false,
+   "image_id": null,
+   "arch": "x86_64",
+   "error": "未配置 x86_64 架构的真实镜像 OCID：请在 web/config.py 的 IMAGE_IDS 里填入真实值后再创建。",
+   "call": [
+    "get_source"
+   ]
+  }
+ },
+ {
+  "name": "resolve_image_id-42",
+  "op": "resolve_image_id",
+  "input": {
+   "image": ""
+  },
+  "expected": {
+   "ok": true,
+   "image_id": null,
+   "arch": null,
+   "error": null,
+   "call": [
+    "get_source"
+   ]
+  }
+ },
+ {
+  "name": "resolve_image_id-43",
+  "op": "resolve_image_id",
+  "input": {},
+  "expected": {
+   "ok": true,
+   "image_id": null,
+   "arch": null,
+   "error": null,
+   "call": [
+    "get_source"
+   ]
+  }
+ },
+ {
+  "name": "notify_chat_id-44",
+  "op": "notify_chat_id",
+  "input": {
+   "bark_chat": "123",
+   "allowed": [
+    "456"
+   ]
+  },
+  "expected": {
+   "chat_id": "123"
+  }
+ },
+ {
+  "name": "notify_chat_id-45",
+  "op": "notify_chat_id",
+  "input": {
+   "bark_chat": "",
+   "allowed": [
+    "456",
+    "789"
+   ]
+  },
+  "expected": {
+   "chat_id": "456"
+  }
+ },
+ {
+  "name": "notify_chat_id-46",
+  "op": "notify_chat_id",
+  "input": {
+   "bark_chat": null,
+   "allowed": []
+  },
+  "expected": {
+   "chat_id": null
+  }
+ },
+ {
+  "name": "notify_chat_id-47",
+  "op": "notify_chat_id",
+  "input": {
+   "bark_chat": "",
+   "allowed": null
+  },
+  "expected": {
+   "chat_id": ""
+  }
+ },
+ {
+  "name": "notify_chat_id-48",
+  "op": "notify_chat_id",
+  "input": {},
+  "expected": {
+   "chat_id": null
+  }
+ },
+ {
+  "name": "ad_region-49",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:US-SANJOSE-1-AD-1"
+  },
+  "expected": {
+   "region": "us-sanjose-1"
+  }
+ },
+ {
+  "name": "ad_region-50",
+  "op": "ad_region",
+  "input": {
+   "ad": "xxxx:AP-SINGAPORE-1-AD-1"
+  },
+  "expected": {
+   "region": "ap-singapore-1"
+  }
+ },
+ {
+  "name": "ad_region-51",
+  "op": "ad_region",
+  "input": {
+   "ad": "US-SANJOSE-1-AD-1"
+  },
+  "expected": {
+   "region": "us-sanjose-1"
+  }
+ },
+ {
+  "name": "ad_region-52",
+  "op": "ad_region",
+  "input": {
+   "ad": "-AD-1"
+  },
+  "expected": {
+   "region": null
+  }
+ },
+ {
+  "name": "ad_region-53",
+  "op": "ad_region",
+  "input": {
+   "ad": "plain"
+  },
+  "expected": {
+   "region": null
+  }
+ },
+ {
+  "name": "ad_region-54",
+  "op": "ad_region",
+  "input": {
+   "ad": ""
+  },
+  "expected": {
+   "region": null
+  }
+ },
+ {
+  "name": "ad_region-55",
+  "op": "ad_region",
+  "input": {
+   "ad": null
+  },
+  "expected": {
+   "region": null
+  }
+ },
+ {
+  "name": "ad_region-56",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:EU-FRANKFURT-1-AD-2"
+  },
+  "expected": {
+   "region": "eu-frankfurt-1"
+  }
+ },
+ {
+  "name": "normalize_ad-57",
+  "op": "normalize_ad",
+  "input": {
+   "ad": "amiO:US-SANJOSE-1-AD-1"
+  },
+  "expected": {
+   "ad": "amiO:US-SANJOSE-1-AD-1",
+   "error": null,
+   "call": [
+    "strip"
+   ]
+  }
+ },
+ {
+  "name": "normalize_ad-58",
+  "op": "normalize_ad",
+  "input": {
+   "ad": "  US-SANJOSE-1-AD-1  ",
+   "deploy": {
+    "ad": "amiO:US-SANJOSE-1-AD-1"
+   }
+  },
+  "expected": {
+   "ad": "amiO:US-SANJOSE-1-AD-1",
+   "error": null,
+   "call": [
+    "strip",
+    "deploy_defaults"
+   ]
+  }
+ },
+ {
+  "name": "normalize_ad-59",
+  "op": "normalize_ad",
+  "input": {
+   "ad": "us-sanjose-1-ad-1",
+   "deploy": {
+    "ad": "amiO:US-SANJOSE-1-AD-1"
+   }
+  },
+  "expected": {
+   "ad": "us-sanjose-1-ad-1",
+   "error": null,
+   "call": [
+    "strip"
+   ]
+  }
+ },
+ {
+  "name": "normalize_ad-60",
+  "op": "normalize_ad",
+  "input": {
+   "ad": "US-SANJOSE-1-AD-1",
+   "deploy": {
+    "ad": "zzzz:EU-FRANKFURT-1-AD-1"
+   }
+  },
+  "expected": {
+   "ad": "US-SANJOSE-1-AD-1",
+   "error": "可用域 US-SANJOSE-1-AD-1 缺少租户前缀，OCI 不接受：请填完整可用域（如 zzzz:EU-FRANKFURT-1-AD-1），面板创建页的默认值里有；或先在 region_plans.json 里配好该区域。",
+   "call": [
+    "strip",
+    "deploy_defaults"
+   ]
+  }
+ },
+ {
+  "name": "normalize_ad-61",
+  "op": "normalize_ad",
+  "input": {
+   "ad": "US-SANJOSE-1-AD-1",
+   "deploy": {}
+  },
+  "expected": {
+   "ad": "US-SANJOSE-1-AD-1",
+   "error": "可用域 US-SANJOSE-1-AD-1 缺少租户前缀，OCI 不接受：请填完整可用域（如 amiO:US-SANJOSE-1-AD-1），面板创建页的默认值里有；或先在 region_plans.json 里配好该区域。",
+   "call": [
+    "strip",
+    "deploy_defaults"
+   ]
+  }
+ },
+ {
+  "name": "normalize_ad-62",
+  "op": "normalize_ad",
+  "input": {
+   "ad": "US-SANJOSE-1-AD-1",
+   "error": true,
+   "deploy": {
+    "ad": "amiO:US-SANJOSE-1-AD-1"
+   }
+  },
+  "expected": {
+   "ad": "US-SANJOSE-1-AD-1",
+   "error": "可用域 US-SANJOSE-1-AD-1 缺少租户前缀，OCI 不接受：请填完整可用域（如 amiO:US-SANJOSE-1-AD-1），面板创建页的默认值里有；或先在 region_plans.json 里配好该区域。",
+   "call": [
+    "strip",
+    "deploy_defaults"
+   ]
+  }
+ },
+ {
+  "name": "normalize_ad-63",
+  "op": "normalize_ad",
+  "input": {
+   "ad": ""
+  },
+  "expected": {
+   "ad": "",
+   "error": null,
+   "call": [
+    "strip"
+   ]
+  }
+ },
+ {
+  "name": "normalize_ad-64",
+  "op": "normalize_ad",
+  "input": {
+   "ad": "plain"
+  },
+  "expected": {
+   "ad": "plain",
+   "error": null,
+   "call": [
+    "strip"
+   ]
+  }
+ },
+ {
+  "name": "normalize_ad-65",
+  "op": "normalize_ad",
+  "input": {},
+  "expected": {
+   "ad": "",
+   "error": null,
+   "call": [
+    "strip"
+   ]
+  }
+ },
+ {
+  "name": "create_defaults_route-66",
+  "op": "create_defaults_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "eff_region": "ap-singapore-1",
+   "deploy": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-1",
+    "subnet": "ocid1.subnet.oc1..aaaaaaaa"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "ssh_keys": "",
+    "ssh_keys_exists": false,
+    "call": [
+     "effective_region",
+     "deploy_defaults",
+     "ssh_keys_target"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_defaults_route-67",
+  "op": "create_defaults_route",
+  "input": {
+   "default": "ACCOUNT2",
+   "eff_region": "us-sanjose-1",
+   "deploy": {
+    "ad": "amiO:US-SANJOSE-1-AD-1",
+    "subnet": "ocid1.subnet.oc1..xxxxxxxx"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "ACCOUNT2",
+    "region": "us-sanjose-1",
+    "availability_domain": "amiO:US-SANJOSE-1-AD-1",
+    "subnet_id": "",
+    "ssh_keys": "",
+    "ssh_keys_exists": false,
+    "call": [
+     "effective_region",
+     "deploy_defaults",
+     "ssh_keys_target"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_defaults_route-68",
+  "op": "create_defaults_route",
+  "input": {
+   "profile": "DEFAULT",
+   "eff_region": "ap-singapore-1",
+   "deploy": {
+    "ad": "amiO:US-SANJOSE-1-AD-1",
+    "subnet": "ocid1.subnet.oc1..aaaaaaaa"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "",
+    "subnet_id": "",
+    "ssh_keys": "",
+    "ssh_keys_exists": false,
+    "call": [
+     "effective_region",
+     "deploy_defaults",
+     "ssh_keys_target"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_defaults_route-69",
+  "op": "create_defaults_route",
+  "input": {
+   "profile": "DEFAULT",
+   "error_stage": "effective_value",
+   "error_text": "未知区域"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知区域"
+   }
+  }
+ },
+ {
+  "name": "create_defaults_route-70",
+  "op": "create_defaults_route",
+  "input": {
+   "profile": "DEFAULT",
+   "error_text": "未知区域"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知区域"
+   }
+  }
+ },
+ {
+  "name": "create_defaults_route-71",
+  "op": "create_defaults_route",
+  "input": {
+   "profile": "DEFAULT",
+   "eff_region": "ap-singapore-1",
+   "deploy": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "",
+    "subnet_id": "",
+    "ssh_keys": "",
+    "ssh_keys_exists": false,
+    "call": [
+     "effective_region",
+     "deploy_defaults",
+     "ssh_keys_target"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_defaults_route-72",
+  "op": "create_defaults_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "region": null,
+    "availability_domain": "",
+    "subnet_id": "",
+    "ssh_keys": "",
+    "ssh_keys_exists": false,
+    "call": [
+     "effective_region",
+     "deploy_defaults",
+     "ssh_keys_target"
+    ]
+   }
+  }
+ },
+ {
+  "name": "reserved_ips_route-73",
+  "op": "reserved_ips_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "ips": [
+    {
+     "id": "ocid1.publicip.oc1..aaaaaaaa"
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "ips": [
+     {
+      "id": "ocid1.publicip.oc1..aaaaaaaa"
+     }
+    ],
+    "call": [
+     "resolve_profile",
+     "list_reserved_ips"
+    ]
+   }
+  }
+ },
+ {
+  "name": "reserved_ips_route-74",
+  "op": "reserved_ips_route",
+  "input": {
+   "ips": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "region": null,
+    "ips": [],
+    "call": [
+     "resolve_profile",
+     "list_reserved_ips"
+    ]
+   }
+  }
+ },
+ {
+  "name": "reserved_ips_route-75",
+  "op": "reserved_ips_route",
+  "input": {
+   "error_stage": "resolve_value",
+   "error_text": "未知账号"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号"
+   }
+  }
+ },
+ {
+  "name": "reserved_ips_route-76",
+  "op": "reserved_ips_route",
+  "input": {
+   "error_stage": "oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "reserved_ips_route-77",
+  "op": "reserved_ips_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "region": null,
+    "ips": [],
+    "call": [
+     "resolve_profile",
+     "list_reserved_ips"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-78",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-01",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-79",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "password_present": true
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "built_user_data": "#cloud-config\nfake"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": true,
+    "one_time": true,
+    "notice": "root 密码只显示一次，请立即记下；之后任何接口都不会再返回它，开机成功通知里会带密码和 SSH 端口。",
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-01",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": "#cloud-config\nfake",
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": true,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "build_user_data",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-80",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "generated_password_present": true,
+   "built_user_data": "#cloud-config\nfake"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": true,
+    "one_time": true,
+    "notice": "root 密码只显示一次，请立即记下；之后任何接口都不会再返回它，开机成功通知里会带密码和 SSH 端口。",
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-01",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": "#cloud-config\nfake",
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": true,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "build_user_data",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-81",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "root_login": false,
+    "password_present": true,
+    "user_data": "  #!/bin/sh\necho hi  "
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-01",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": "#!/bin/sh\necho hi",
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-82",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "dd": true
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "built_user_data": "#cloud-config\ndd"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-01",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": "#cloud-config\ndd",
+     "dd": true,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "build_user_data",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-83",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "dd": true
+   },
+   "default": "DEFAULT",
+   "dd_enabled": false,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "DD 已暂停维护，请勿使用"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-84",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "min_delay_seconds": 10,
+    "max_delay_seconds": 5
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "最大延迟（5 秒）不能小于最小延迟（10 秒）"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-85",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "min_delay_seconds": 5,
+    "max_delay_seconds": 5
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-01",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 5,
+     "max_delay_seconds": 5,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-86",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "public_ip_mode": "bogus"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "公网 IP 选项无效：bogus（应为 ephemeral / reserved_existing / reserved_new）"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-87",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "public_ip_mode": "reserved_existing"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "已选“使用已有保留 IP”，但没有指定保留 IP"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-88",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "public_ip_mode": "reserved_existing",
+    "reserved_ip_id": " ocid1.publicip.oc1..aaaaaaaa ",
+    "assign_public_ip": true
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-01",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": false,
+     "reserved_ip_id": "ocid1.publicip.oc1..aaaaaaaa",
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-89",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "public_ip_mode": "reserved_new"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-01",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": false,
+     "reserved_ip_id": null,
+     "create_reserved_ip": true,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-90",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "cap_error": "A1 额度已满"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "A1 额度已满"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-91",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.E2.1.Micro",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "x86_64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "cap_error": "A1 额度已满"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.E2.1.Micro",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-01",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-92",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "priv_error": {
+    "detail": "无权限",
+    "status": 403
+   }
+  },
+  "expected": {
+   "status": 403,
+   "body": {
+    "ok": false,
+    "error": "无权限"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-93",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "priv_error": "无权限"
+  },
+  "expected": {
+   "status": 403,
+   "body": {
+    "ok": false,
+    "error": "无权限"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-94",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "error_stage": "resolve_value",
+   "error_text": "未知账号"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-95",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "amiO:US-SANJOSE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "可用域是 us-sanjose-1 区的，与所选区域 ap-singapore-1 不一致：DEFAULT/ap-singapore-1 还没有配置开机网络，请先在 region_plans.json 里配好，或切到已配置的账号/区域再创建。"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-96",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": false,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "can_reason": "A1 核数不足"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "配额预检不通过：A1 核数不足"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-97",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "image_error": "镜像不存在"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "镜像不存在"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-98",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "x86_64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "镜像架构与形状不匹配：镜像是 x86_64（x86），形状 VM.Standard.A1.Flex 需要 aarch64 镜像。请换成 aarch64 镜像，或把形状改成 VM.Standard.E2.1.Micro。"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-99",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ubuntu-24.04-x86-xxxxxxxx",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ubuntu-24.04-x86-xxxxxxxx",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ubuntu-24.04-x86-xxxxxxxx",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-01",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-100",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "validated_key": "bad key"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "SSH 公钥内容无效：bad key"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-101",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "validated_key": false
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "SSH 公钥内容无效："
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-102",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": ""
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-01",
+     "ssh_keys_file": null,
+     "ssh_public_key": null,
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-103",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "error_stage": "start_oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-104",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1",
+   "error_stage": "value",
+   "error_text": "参数错"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "参数错"
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-105",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "enable_ipv6": true,
+    "boot_volume_size_gb": 47,
+    "ssh_port": 16789,
+    "install_guard": false,
+    "disable_password_login": false,
+    "init_script": "echo hi"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-01",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": 47,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": true,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": false,
+     "disable_password_login": false,
+     "ssh_port": 16789,
+     "init_script": "echo hi"
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-106",
+  "op": "create_instance_route",
+  "input": {
+   "body": {},
+   "default": "DEFAULT"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "<task_id>",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": null,
+     "shape": null,
+     "ocpus": 0,
+     "memory_gb": 0,
+     "image_id": null,
+     "subnet_id": null,
+     "display_name": null,
+     "ssh_keys_file": null,
+     "ssh_public_key": null,
+     "ssh_keys_target": null,
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": false,
+     "chat_id": null,
+     "profile": "DEFAULT",
+     "profile_label": null,
+     "region": null,
+     "region_label": null,
+     "code": null,
+     "home": null,
+     "password_present": false,
+     "lang": null
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "create_instance_route-107",
+  "op": "create_instance_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "<task_id>",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": null,
+     "shape": null,
+     "ocpus": 0,
+     "memory_gb": 0,
+     "image_id": null,
+     "subnet_id": null,
+     "display_name": null,
+     "ssh_keys_file": null,
+     "ssh_public_key": null,
+     "ssh_keys_target": null,
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": false,
+     "chat_id": null,
+     "profile": null,
+     "profile_label": null,
+     "region": null,
+     "region_label": null,
+     "code": null,
+     "home": null,
+     "password_present": false,
+     "lang": null
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_create_tasks_route-108",
+  "op": "list_create_tasks_route",
+  "input": {
+   "tasks": [
+    {
+     "id": "t1",
+     "status": "running"
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "tasks": [
+     {
+      "id": "t1",
+      "status": "running"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_create_tasks_route-109",
+  "op": "list_create_tasks_route",
+  "input": {
+   "tasks": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "tasks": []
+   }
+  }
+ },
+ {
+  "name": "list_create_tasks_route-110",
+  "op": "list_create_tasks_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "tasks": []
+   }
+  }
+ },
+ {
+  "name": "get_create_task_route-111",
+  "op": "get_create_task_route",
+  "input": {
+   "id": "t1",
+   "task": {
+    "id": "t1",
+    "status": "running"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "status": "running"
+    }
+   }
+  }
+ },
+ {
+  "name": "get_create_task_route-112",
+  "op": "get_create_task_route",
+  "input": {
+   "id": "zz",
+   "task": null
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "任务不存在：zz"
+   }
+  }
+ },
+ {
+  "name": "cancel_create_task_route-113",
+  "op": "cancel_create_task_route",
+  "input": {
+   "id": "t1",
+   "task": {
+    "id": "t1",
+    "status": "running"
+   },
+   "cancelled": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "t1",
+    "call": [
+     "cancel_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "cancel_create_task_route-114",
+  "op": "cancel_create_task_route",
+  "input": {
+   "id": "t1",
+   "task": {
+    "id": "t1",
+    "status": "running"
+   },
+   "cancelled": false
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "任务已结束，无法取消"
+   }
+  }
+ },
+ {
+  "name": "cancel_create_task_route-115",
+  "op": "cancel_create_task_route",
+  "input": {
+   "id": "zz",
+   "task": null,
+   "cancelled": true
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "任务不存在：zz"
+   }
+  }
+ },
+ {
+  "name": "delete_create_task_route-116",
+  "op": "delete_create_task_route",
+  "input": {
+   "id": "t1",
+   "task": {
+    "id": "t1",
+    "status": "running"
+   },
+   "deleted": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "t1",
+    "call": [
+     "delete_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "delete_create_task_route-117",
+  "op": "delete_create_task_route",
+  "input": {
+   "id": "t1",
+   "task": {
+    "id": "t1",
+    "status": "running"
+   },
+   "deleted": false
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "任务还在运行中，请先取消"
+   }
+  }
+ },
+ {
+  "name": "delete_create_task_route-118",
+  "op": "delete_create_task_route",
+  "input": {
+   "id": "zz",
+   "task": null,
+   "deleted": true
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "任务不存在：zz"
+   }
+  }
+ },
+ {
+  "name": "generate_keypair_route-119",
+  "op": "generate_keypair_route",
+  "input": {
+   "which": "/usr/bin/ssh-keygen",
+   "returncode": 0,
+   "public": "  ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host  ",
+   "private_present": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "private_key_present": true,
+    "call": [
+     "mkdtemp",
+     "ssh-keygen -t ed25519",
+     "validate_key",
+     "rmtree"
+    ]
+   }
+  }
+ },
+ {
+  "name": "generate_keypair_route-120",
+  "op": "generate_keypair_route",
+  "input": {
+   "which": null
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "服务器上没有 ssh-keygen，无法生成密钥对"
+   }
+  }
+ },
+ {
+  "name": "generate_keypair_route-121",
+  "op": "generate_keypair_route",
+  "input": {
+   "which": "/usr/bin/ssh-keygen",
+   "error_stage": "timeout"
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "生成密钥对超时"
+   }
+  }
+ },
+ {
+  "name": "generate_keypair_route-122",
+  "op": "generate_keypair_route",
+  "input": {
+   "which": "/usr/bin/ssh-keygen",
+   "returncode": 1
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "生成密钥对失败：ssh-keygen 未成功"
+   }
+  }
+ },
+ {
+  "name": "generate_keypair_route-123",
+  "op": "generate_keypair_route",
+  "input": {
+   "which": "/usr/bin/ssh-keygen",
+   "returncode": 0,
+   "public": "bogus",
+   "private_present": true
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "生成的公钥校验失败"
+   }
+  }
+ },
+ {
+  "name": "generate_keypair_route-124",
+  "op": "generate_keypair_route",
+  "input": {
+   "which": "/usr/bin/ssh-keygen",
+   "returncode": 0,
+   "public": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+   "validated": false,
+   "private_present": true
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "生成的公钥校验失败"
+   }
+  }
+ },
+ {
+  "name": "generate_keypair_route-125",
+  "op": "generate_keypair_route",
+  "input": {
+   "which": "/usr/bin/ssh-keygen",
+   "returncode": 0,
+   "public": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+   "private_present": false
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "生成的私钥格式异常"
+   }
+  }
+ },
+ {
+  "name": "upload_keys_route-126",
+  "op": "upload_keys_route",
+  "input": {
+   "raw_len": 100,
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   ],
+   "target": "/home/u/keys.pub",
+   "existing": ""
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target": "/home/u/keys.pub",
+    "added": 1,
+    "total": 1,
+    "keys": [
+     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+    ],
+    "call": [
+     "read:16385",
+     "parse_ssh_keys",
+     "makedirs",
+     "write",
+     "chmod:600"
+    ]
+   }
+  }
+ },
+ {
+  "name": "upload_keys_route-127",
+  "op": "upload_keys_route",
+  "input": {
+   "raw_len": 100,
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFakeKeyMaterial00000000000002 fake@host"
+   ],
+   "target": "/home/u/keys.pub",
+   "existing": "# c\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host\nbad line\n"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target": "/home/u/keys.pub",
+    "added": 1,
+    "total": 2,
+    "keys": [
+     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFakeKeyMaterial00000000000002 fake@host"
+    ],
+    "call": [
+     "read:16385",
+     "parse_ssh_keys",
+     "makedirs",
+     "write",
+     "chmod:600"
+    ]
+   }
+  }
+ },
+ {
+  "name": "upload_keys_route-128",
+  "op": "upload_keys_route",
+  "input": {
+   "raw_len": 16385,
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "公钥文件超过 16KB"
+   }
+  }
+ },
+ {
+  "name": "upload_keys_route-129",
+  "op": "upload_keys_route",
+  "input": {
+   "raw_len": 16384,
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   ],
+   "existing": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target": null,
+    "added": 0,
+    "total": 1,
+    "keys": [
+     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+    ],
+    "call": [
+     "read:16385",
+     "parse_ssh_keys",
+     "makedirs",
+     "write",
+     "chmod:600"
+    ]
+   }
+  }
+ },
+ {
+  "name": "upload_keys_route-130",
+  "op": "upload_keys_route",
+  "input": {
+   "raw_len": 10,
+   "error": "文件里没有合法的 SSH 公钥"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "文件里没有合法的 SSH 公钥"
+   }
+  }
+ },
+ {
+  "name": "upload_keys_route-131",
+  "op": "upload_keys_route",
+  "input": {
+   "raw_len": 10,
+   "keys": [
+    "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFakeKeyMaterial00000000000002 fake@host"
+   ],
+   "existing": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   ],
+   "merged": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+    "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFakeKeyMaterial00000000000002 fake@host"
+   ],
+   "target": "/home/u/keys.pub"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "target": "/home/u/keys.pub",
+    "added": 1,
+    "total": 2,
+    "keys": [
+     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQFakeKeyMaterial00000000000002 fake@host"
+    ],
+    "call": [
+     "read:16385",
+     "parse_ssh_keys",
+     "makedirs",
+     "write",
+     "chmod:600"
+    ]
+   }
+  }
+ },
+ {
+  "name": "upload_keys_route-132",
+  "op": "upload_keys_route",
+  "input": {
+   "raw_len": 10,
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   ],
+   "existing": [],
+   "error_stage": "os",
+   "error_text": "permission denied"
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "写入公钥文件失败：permission denied"
+   }
+  }
+ },
+ {
+  "name": "create_body_defaults-133",
+  "op": "create_body_defaults",
+  "input": {},
+  "expected": {
+   "body": {
+    "profile": null,
+    "region": null,
+    "target": null,
+    "shape": {
+     "required": true
+    },
+    "image_id": {
+     "required": true
+    },
+    "subnet_id": {
+     "required": true
+    },
+    "availability_domain": {
+     "required": true
+    },
+    "display_name": {
+     "required": true
+    },
+    "ocpus": 0,
+    "memory_gb": 0,
+    "ssh_keys_file": "",
+    "ssh_public_key": "",
+    "boot_volume_size_gb": {
+     "default": null,
+     "min": 50,
+     "max": 200
+    },
+    "assign_public_ip": true,
+    "enable_ipv6": false,
+    "public_ip_mode": "ephemeral",
+    "reserved_ip_id": null,
+    "min_delay_seconds": {
+     "default": 0,
+     "min": 0
+    },
+    "max_delay_seconds": {
+     "default": 0,
+     "min": 0
+    },
+    "user_data": "",
+    "root_login": true,
+    "password_present": false,
+    "dd": false,
+    "install_guard": true,
+    "disable_password_login": true,
+    "ssh_port": {
+     "default": null,
+     "min": 1,
+     "max": 65535
+    }
+   }
+  }
+ },
+ {
+  "name": "create_constants-134",
+  "op": "create_constants",
+  "input": {},
+  "expected": {
+   "version": "3.42",
+   "key_limit": 16384,
+   "key_prefixes": [
+    "ssh-rsa",
+    "ssh-ed25519",
+    "ecdsa-sha2-nistp256",
+    "ecdsa-sha2-nistp384",
+    "ecdsa-sha2-nistp521",
+    "sk-ssh-ed25519@openssh.com",
+    "sk-ecdsa-sha2-nistp256@openssh.com",
+    "ssh-dss"
+   ],
+   "image_suffixes": [
+    [
+     "-aarch64",
+     "aarch64"
+    ],
+    [
+     "-x86",
+     "x86_64"
+    ]
+   ],
+   "shape_arch": {
+    "A1": "aarch64",
+    "E2": "x86_64"
+   },
+   "arch_shape": {
+    "aarch64": "VM.Standard.A1.Flex",
+    "x86_64": "VM.Standard.E2.1.Micro"
+   },
+   "ip_modes": [
+    "ephemeral",
+    "reserved_existing",
+    "reserved_new"
+   ],
+   "dd_disabled": "DD 已暂停维护，请勿使用",
+   "password_notice": "root 密码只显示一次，请立即记下；之后任何接口都不会再返回它，开机成功通知里会带密码和 SSH 端口。",
+   "ad_placeholder": "xxxx:AP-SINGAPORE-1-AD-1",
+   "subnet_placeholder": "ocid1.subnet.oc1..xxxxxxxx",
+   "keys_placeholder": "/path/to/keys.pub",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/create/defaults"
+    },
+    {
+     "method": "GET",
+     "path": "/api/create/reserved-ips"
+    },
+    {
+     "method": "POST",
+     "path": "/api/create/instance"
+    },
+    {
+     "method": "GET",
+     "path": "/api/create/tasks"
+    },
+    {
+     "method": "GET",
+     "path": "/api/create/tasks/{id}"
+    },
+    {
+     "method": "POST",
+     "path": "/api/create/tasks/{id}/cancel"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/create/tasks/{id}"
+    },
+    {
+     "method": "POST",
+     "path": "/api/create/generate-keypair"
+    },
+    {
+     "method": "POST",
+     "path": "/api/create/upload-keys"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ad_region-135",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:REGION-0-AD-1"
+  },
+  "expected": {
+   "region": "region-0"
+  }
+ },
+ {
+  "name": "parse_ssh_keys-136",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAFake0000 fake0"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAFake0000 fake0"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "check_image_shape-137",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "arch": "x86_64"
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "required_arch": "x86_64",
+   "suggested_shape": "VM.Standard.E2.1.Micro"
+  }
+ },
+ {
+  "name": "create_instance_route-138",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-01",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-01",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "ad_region-139",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:REGION-1-AD-1"
+  },
+  "expected": {
+   "region": "region-1"
+  }
+ },
+ {
+  "name": "parse_ssh_keys-140",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAFake0001 fake1"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAFake0001 fake1"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "check_image_shape-141",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "arch": "aarch64"
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "required_arch": "aarch64",
+   "suggested_shape": "VM.Standard.A1.Flex"
+  }
+ },
+ {
+  "name": "create_instance_route-142",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-02",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 2,
+     "memory_gb": 12,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-02",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "ad_region-143",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:REGION-2-AD-1"
+  },
+  "expected": {
+   "region": "region-2"
+  }
+ },
+ {
+  "name": "parse_ssh_keys-144",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAFake0002 fake2"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAFake0002 fake2"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "check_image_shape-145",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "arch": "aarch64"
+  },
+  "expected": {
+   "ok": false,
+   "error": "镜像架构与形状不匹配：镜像是 aarch64（ARM），形状 VM.Standard.E2.1.Micro 需要 x86_64 镜像。请换成 x86_64 镜像，或把形状改成 VM.Standard.A1.Flex。",
+   "required_arch": "x86_64",
+   "suggested_shape": "VM.Standard.A1.Flex"
+  }
+ },
+ {
+  "name": "create_instance_route-146",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 3,
+    "memory_gb": 18,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-03",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 3,
+     "memory_gb": 18,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-03",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "ad_region-147",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:REGION-3-AD-1"
+  },
+  "expected": {
+   "region": "region-3"
+  }
+ },
+ {
+  "name": "parse_ssh_keys-148",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAFake0003 fake3"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAFake0003 fake3"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "check_image_shape-149",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "arch": "x86_64"
+  },
+  "expected": {
+   "ok": false,
+   "error": "镜像架构与形状不匹配：镜像是 x86_64（x86），形状 VM.Standard.A1.Flex 需要 aarch64 镜像。请换成 aarch64 镜像，或把形状改成 VM.Standard.E2.1.Micro。",
+   "required_arch": "aarch64",
+   "suggested_shape": "VM.Standard.E2.1.Micro"
+  }
+ },
+ {
+  "name": "create_instance_route-150",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 4,
+    "memory_gb": 24,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-04",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 4,
+     "memory_gb": 24,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-04",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "ad_region-151",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:REGION-4-AD-1"
+  },
+  "expected": {
+   "region": "region-4"
+  }
+ },
+ {
+  "name": "parse_ssh_keys-152",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAFake0004 fake4"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAFake0004 fake4"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "check_image_shape-153",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "arch": "aarch64"
+  },
+  "expected": {
+   "ok": false,
+   "error": "镜像架构与形状不匹配：镜像是 aarch64（ARM），形状 VM.Standard.E2.1.Micro 需要 x86_64 镜像。请换成 x86_64 镜像，或把形状改成 VM.Standard.A1.Flex。",
+   "required_arch": "x86_64",
+   "suggested_shape": "VM.Standard.A1.Flex"
+  }
+ },
+ {
+  "name": "create_instance_route-154",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-05",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-05",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "ad_region-155",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:REGION-5-AD-1"
+  },
+  "expected": {
+   "region": "region-5"
+  }
+ },
+ {
+  "name": "parse_ssh_keys-156",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAFake0005 fake5"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAFake0005 fake5"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "check_image_shape-157",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "arch": "aarch64"
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "required_arch": "aarch64",
+   "suggested_shape": "VM.Standard.A1.Flex"
+  }
+ },
+ {
+  "name": "create_instance_route-158",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-06",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 2,
+     "memory_gb": 12,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-06",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "ad_region-159",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:REGION-6-AD-1"
+  },
+  "expected": {
+   "region": "region-6"
+  }
+ },
+ {
+  "name": "parse_ssh_keys-160",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAFake0006 fake6"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAFake0006 fake6"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "check_image_shape-161",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "arch": "x86_64"
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "required_arch": "x86_64",
+   "suggested_shape": "VM.Standard.E2.1.Micro"
+  }
+ },
+ {
+  "name": "create_instance_route-162",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 3,
+    "memory_gb": 18,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-07",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 3,
+     "memory_gb": 18,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-07",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "ad_region-163",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:REGION-7-AD-1"
+  },
+  "expected": {
+   "region": "region-7"
+  }
+ },
+ {
+  "name": "parse_ssh_keys-164",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAFake0007 fake7"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAFake0007 fake7"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "check_image_shape-165",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "arch": "aarch64"
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "required_arch": "aarch64",
+   "suggested_shape": "VM.Standard.A1.Flex"
+  }
+ },
+ {
+  "name": "create_instance_route-166",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 4,
+    "memory_gb": 24,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-08",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 4,
+     "memory_gb": 24,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-08",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "ad_region-167",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:REGION-8-AD-1"
+  },
+  "expected": {
+   "region": "region-8"
+  }
+ },
+ {
+  "name": "parse_ssh_keys-168",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAFake0008 fake8"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAFake0008 fake8"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "check_image_shape-169",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "arch": "aarch64"
+  },
+  "expected": {
+   "ok": false,
+   "error": "镜像架构与形状不匹配：镜像是 aarch64（ARM），形状 VM.Standard.E2.1.Micro 需要 x86_64 镜像。请换成 x86_64 镜像，或把形状改成 VM.Standard.A1.Flex。",
+   "required_arch": "x86_64",
+   "suggested_shape": "VM.Standard.A1.Flex"
+  }
+ },
+ {
+  "name": "create_instance_route-170",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-09",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 1,
+     "memory_gb": 6,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-09",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "ad_region-171",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:REGION-9-AD-1"
+  },
+  "expected": {
+   "region": "region-9"
+  }
+ },
+ {
+  "name": "parse_ssh_keys-172",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAFake0009 fake9"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAFake0009 fake9"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "check_image_shape-173",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "arch": "x86_64"
+  },
+  "expected": {
+   "ok": false,
+   "error": "镜像架构与形状不匹配：镜像是 x86_64（x86），形状 VM.Standard.A1.Flex 需要 aarch64 镜像。请换成 aarch64 镜像，或把形状改成 VM.Standard.E2.1.Micro。",
+   "required_arch": "aarch64",
+   "suggested_shape": "VM.Standard.E2.1.Micro"
+  }
+ },
+ {
+  "name": "create_instance_route-174",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-10",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 2,
+     "memory_gb": 12,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-10",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "ad_region-175",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:REGION-10-AD-1"
+  },
+  "expected": {
+   "region": "region-10"
+  }
+ },
+ {
+  "name": "parse_ssh_keys-176",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAFake0010 fake10"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAFake0010 fake10"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "check_image_shape-177",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "arch": "aarch64"
+  },
+  "expected": {
+   "ok": false,
+   "error": "镜像架构与形状不匹配：镜像是 aarch64（ARM），形状 VM.Standard.E2.1.Micro 需要 x86_64 镜像。请换成 x86_64 镜像，或把形状改成 VM.Standard.A1.Flex。",
+   "required_arch": "x86_64",
+   "suggested_shape": "VM.Standard.A1.Flex"
+  }
+ },
+ {
+  "name": "create_instance_route-178",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 3,
+    "memory_gb": 18,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-11",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 3,
+     "memory_gb": 18,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-11",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ },
+ {
+  "name": "ad_region-179",
+  "op": "ad_region",
+  "input": {
+   "ad": "amiO:REGION-11-AD-1"
+  },
+  "expected": {
+   "region": "region-11"
+  }
+ },
+ {
+  "name": "parse_ssh_keys-180",
+  "op": "parse_ssh_keys",
+  "input": {
+   "text": "ssh-ed25519 AAAAFake0011 fake11"
+  },
+  "expected": {
+   "keys": [
+    "ssh-ed25519 AAAAFake0011 fake11"
+   ],
+   "error": null,
+   "call": [
+    "decode",
+    "validate",
+    "dedupe"
+   ]
+  }
+ },
+ {
+  "name": "check_image_shape-181",
+  "op": "check_image_shape",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "arch": "aarch64"
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "required_arch": "aarch64",
+   "suggested_shape": "VM.Standard.A1.Flex"
+  }
+ },
+ {
+  "name": "create_instance_route-182",
+  "op": "create_instance_route",
+  "input": {
+   "body": {
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 4,
+    "memory_gb": 24,
+    "image_id": "ocid1.image.oc1..aaaaaaaa",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+    "display_name": "ARM_2026-01-12",
+    "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host"
+   },
+   "default": "DEFAULT",
+   "dd_enabled": true,
+   "region": "ap-singapore-1",
+   "normalized_ad": "xxxx:AP-SINGAPORE-1-AD-1",
+   "can_ok": true,
+   "image_id": "ocid1.image.oc1..aaaaaaaa",
+   "image_arch": "aarch64",
+   "target": "/home/u/admin_ssh_keys.pub",
+   "notify": {
+    "token_present": true,
+    "bark_chat": "",
+    "allowed": [
+     "123"
+    ],
+    "profile_label": "新加坡",
+    "region_label": "Singapore",
+    "code": "sg",
+    "home": "/home/u",
+    "lang": "zh"
+   },
+   "task_id": "t1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task_id": "t1",
+    "password_present": false,
+    "one_time": false,
+    "notice": null,
+    "params": {
+     "availability_domain": "xxxx:AP-SINGAPORE-1-AD-1",
+     "shape": "VM.Standard.A1.Flex",
+     "ocpus": 4,
+     "memory_gb": 24,
+     "image_id": "ocid1.image.oc1..aaaaaaaa",
+     "subnet_id": "ocid1.subnet.oc1..aaaaaaaa",
+     "display_name": "ARM_2026-01-12",
+     "ssh_keys_file": null,
+     "ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial0000000000000001 fake@host",
+     "ssh_keys_target": "/home/u/admin_ssh_keys.pub",
+     "boot_volume_size_gb": null,
+     "assign_public_ip": true,
+     "reserved_ip_id": null,
+     "create_reserved_ip": false,
+     "enable_ipv6": false,
+     "min_delay_seconds": 0,
+     "max_delay_seconds": 0,
+     "user_data": null,
+     "dd": false,
+     "install_guard": true,
+     "disable_password_login": true,
+     "ssh_port": null,
+     "init_script": null
+    },
+    "notify": {
+     "token_present": true,
+     "chat_id": "123",
+     "profile": "DEFAULT",
+     "profile_label": "新加坡",
+     "region": "ap-singapore-1",
+     "region_label": "Singapore",
+     "code": "sg",
+     "home": "/home/u",
+     "password_present": false,
+     "lang": "zh"
+    },
+    "call": [
+     "resolve_profile",
+     "effective_region",
+     "normalize_ad",
+     "can_launch",
+     "resolve_image",
+     "validate_image",
+     "check_shape",
+     "validate_key",
+     "start_create_task"
+    ]
+   }
+  }
+ }
+]
