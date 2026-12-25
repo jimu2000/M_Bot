@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.54] - 2026-12-25
+
+- **batch87-batch88 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch87-core/`（tgbot/handlers_extra 中段一 33 ops，差分 2244/2244）、`rust/batch88-core/`（tgbot/handlers_extra 中段二 45 ops，差分 3375/3375）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限、错误信封各 3/3、cargo test 各 4/4、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
+
 ## [3.53] - 2026-12-25
 
 - **batch85-batch86 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch85-core/`（tgbot/handlers_extra 前段 55 ops，差分 331/331）、`rust/batch86-core/`（tgbot/handlers_extra 开机段 24 ops，差分 1128/1128）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限、错误信封各 3/3、cargo test 各 4/4、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
