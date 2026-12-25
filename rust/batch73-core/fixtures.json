@@ -1,0 +1,3020 @@
+[
+ {
+  "name": "valid_domain-0",
+  "op": "valid_domain",
+  "input": {
+   "domain": "a.example.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "a.example.com"
+  }
+ },
+ {
+  "name": "valid_domain-1",
+  "op": "valid_domain",
+  "input": {
+   "domain": "example.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "example.com"
+  }
+ },
+ {
+  "name": "valid_domain-2",
+  "op": "valid_domain",
+  "input": {
+   "domain": "a"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "a"
+  }
+ },
+ {
+  "name": "valid_domain-3",
+  "op": "valid_domain",
+  "input": {
+   "domain": "a-b.c-d.example.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "a-b.c-d.example.com"
+  }
+ },
+ {
+  "name": "valid_domain-4",
+  "op": "valid_domain",
+  "input": {
+   "domain": "-bad.com"
+  },
+  "expected": {
+   "valid": false,
+   "domain": "-bad.com"
+  }
+ },
+ {
+  "name": "valid_domain-5",
+  "op": "valid_domain",
+  "input": {
+   "domain": "bad-.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "bad-.com"
+  }
+ },
+ {
+  "name": "valid_domain-6",
+  "op": "valid_domain",
+  "input": {
+   "domain": "bad.com-"
+  },
+  "expected": {
+   "valid": false,
+   "domain": "bad.com-"
+  }
+ },
+ {
+  "name": "valid_domain-7",
+  "op": "valid_domain",
+  "input": {
+   "domain": ".bad.com"
+  },
+  "expected": {
+   "valid": false,
+   "domain": ".bad.com"
+  }
+ },
+ {
+  "name": "valid_domain-8",
+  "op": "valid_domain",
+  "input": {
+   "domain": "bad.com."
+  },
+  "expected": {
+   "valid": false,
+   "domain": "bad.com."
+  }
+ },
+ {
+  "name": "valid_domain-9",
+  "op": "valid_domain",
+  "input": {
+   "domain": "bad_domain.com"
+  },
+  "expected": {
+   "valid": false,
+   "domain": "bad_domain.com"
+  }
+ },
+ {
+  "name": "valid_domain-10",
+  "op": "valid_domain",
+  "input": {
+   "domain": ""
+  },
+  "expected": {
+   "valid": false,
+   "domain": ""
+  }
+ },
+ {
+  "name": "valid_domain-11",
+  "op": "valid_domain",
+  "input": {
+   "domain": null
+  },
+  "expected": {
+   "valid": false,
+   "domain": null
+  }
+ },
+ {
+  "name": "valid_domain-12",
+  "op": "valid_domain",
+  "input": {
+   "domain": 123
+  },
+  "expected": {
+   "valid": false,
+   "domain": 123
+  }
+ },
+ {
+  "name": "valid_domain-13",
+  "op": "valid_domain",
+  "input": {
+   "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expected": {
+   "valid": false,
+   "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+ },
+ {
+  "name": "valid_domain-14",
+  "op": "valid_domain",
+  "input": {
+   "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+ },
+ {
+  "name": "valid_domain-15",
+  "op": "valid_domain",
+  "input": {
+   "domain": "a..b.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "a..b.com"
+  }
+ },
+ {
+  "name": "valid_domain-16",
+  "op": "valid_domain",
+  "input": {
+   "domain": "xn--nxasmq6b.example"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "xn--nxasmq6b.example"
+  }
+ },
+ {
+  "name": "within_dir-17",
+  "op": "within_dir",
+  "input": {
+   "base": "/home/u",
+   "path": "/home/u/x.cer"
+  },
+  "expected": {
+   "within": true,
+   "base": "/home/u",
+   "path": "/home/u/x.cer",
+   "call": [
+    "normpath"
+   ]
+  }
+ },
+ {
+  "name": "within_dir-18",
+  "op": "within_dir",
+  "input": {
+   "base": "/home/u/",
+   "path": "/home/u"
+  },
+  "expected": {
+   "within": true,
+   "base": "/home/u",
+   "path": "/home/u",
+   "call": [
+    "normpath"
+   ]
+  }
+ },
+ {
+  "name": "within_dir-19",
+  "op": "within_dir",
+  "input": {
+   "base": "/home/u",
+   "path": "/home/u2/x"
+  },
+  "expected": {
+   "within": false,
+   "base": "/home/u",
+   "path": "/home/u2/x",
+   "call": [
+    "normpath"
+   ]
+  }
+ },
+ {
+  "name": "within_dir-20",
+  "op": "within_dir",
+  "input": {
+   "base": "/",
+   "path": "/etc/x"
+  },
+  "expected": {
+   "within": true,
+   "base": "/",
+   "path": "/etc/x",
+   "call": [
+    "normpath"
+   ]
+  }
+ },
+ {
+  "name": "within_dir-21",
+  "op": "within_dir",
+  "input": {
+   "base": "/home/u",
+   "path": "/home/u/../etc/x"
+  },
+  "expected": {
+   "within": false,
+   "base": "/home/u",
+   "path": "/home/etc/x",
+   "call": [
+    "normpath"
+   ]
+  }
+ },
+ {
+  "name": "within_dir-22",
+  "op": "within_dir",
+  "input": {
+   "base": "rel/dir",
+   "path": "rel/dir/x"
+  },
+  "expected": {
+   "within": true,
+   "base": "rel/dir",
+   "path": "rel/dir/x",
+   "call": [
+    "normpath"
+   ]
+  }
+ },
+ {
+  "name": "within_dir-23",
+  "op": "within_dir",
+  "input": {
+   "base": "",
+   "path": "x"
+  },
+  "expected": {
+   "within": false,
+   "base": ".",
+   "path": "x",
+   "call": [
+    "normpath"
+   ]
+  }
+ },
+ {
+  "name": "within_dir-24",
+  "op": "within_dir",
+  "input": {
+   "base": "/a//b",
+   "path": "/a/b/c"
+  },
+  "expected": {
+   "within": true,
+   "base": "/a/b",
+   "path": "/a/b/c",
+   "call": [
+    "normpath"
+   ]
+  }
+ },
+ {
+  "name": "within_dir-25",
+  "op": "within_dir",
+  "input": {
+   "base": "//srv",
+   "path": "//srv/x"
+  },
+  "expected": {
+   "within": true,
+   "base": "//srv",
+   "path": "//srv/x",
+   "call": [
+    "normpath"
+   ]
+  }
+ },
+ {
+  "name": "within_dir-26",
+  "op": "within_dir",
+  "input": {},
+  "expected": {
+   "within": true,
+   "base": ".",
+   "path": ".",
+   "call": [
+    "normpath"
+   ]
+  }
+ },
+ {
+  "name": "acme_enabled-27",
+  "op": "acme_enabled",
+  "input": {
+   "isfile": true
+  },
+  "expected": {
+   "enabled": true,
+   "call": [
+    "isfile:acme.sh"
+   ]
+  }
+ },
+ {
+  "name": "acme_enabled-28",
+  "op": "acme_enabled",
+  "input": {
+   "isfile": false
+  },
+  "expected": {
+   "enabled": false,
+   "call": [
+    "isfile:acme.sh"
+   ]
+  }
+ },
+ {
+  "name": "acme_enabled-29",
+  "op": "acme_enabled",
+  "input": {
+   "enabled": true
+  },
+  "expected": {
+   "enabled": true,
+   "call": [
+    "isfile:acme.sh"
+   ]
+  }
+ },
+ {
+  "name": "acme_enabled-30",
+  "op": "acme_enabled",
+  "input": {},
+  "expected": {
+   "enabled": false,
+   "call": [
+    "isfile:acme.sh"
+   ]
+  }
+ },
+ {
+  "name": "find_acme_cert-31",
+  "op": "find_acme_cert",
+  "input": {
+   "domain": "a.example.com",
+   "home": "/home/u/.acme.sh",
+   "files": [
+    "/home/u/.acme.sh/a.example.com/a.example.com.cer"
+   ]
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/home/u/.acme.sh/a.example.com/a.example.com.cer"
+  }
+ },
+ {
+  "name": "find_acme_cert-32",
+  "op": "find_acme_cert",
+  "input": {
+   "domain": "a.example.com",
+   "home": "/home/u/.acme.sh",
+   "files": [
+    "/home/u/.acme.sh/a.example.com_ecc/a.example.com.cer"
+   ]
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/home/u/.acme.sh/a.example.com_ecc/a.example.com.cer"
+  }
+ },
+ {
+  "name": "find_acme_cert-33",
+  "op": "find_acme_cert",
+  "input": {
+   "domain": "a.example.com",
+   "home": "/home/u/.acme.sh",
+   "files": []
+  },
+  "expected": {
+   "domain": null,
+   "path": null
+  }
+ },
+ {
+  "name": "find_acme_cert-34",
+  "op": "find_acme_cert",
+  "input": {
+   "domain": "bad_domain",
+   "home": "/home/u/.acme.sh",
+   "files": []
+  },
+  "expected": {
+   "domain": null,
+   "path": null
+  }
+ },
+ {
+  "name": "find_acme_cert-35",
+  "op": "find_acme_cert",
+  "input": {
+   "domain": null,
+   "home": "/home/u/.acme.sh",
+   "matches": [
+    "/home/u/.acme.sh/b.example.com_ecc/b.example.com.cer",
+    "/home/u/.acme.sh/ca.cer",
+    "/home/u/.acme.sh/a.example.com/a.example.com.cer"
+   ]
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/home/u/.acme.sh/a.example.com/a.example.com.cer"
+  }
+ },
+ {
+  "name": "find_acme_cert-36",
+  "op": "find_acme_cert",
+  "input": {
+   "domain": "",
+   "home": "/home/u/.acme.sh",
+   "matches": [
+    "/home/u/.acme.sh/ca.cer"
+   ]
+  },
+  "expected": {
+   "domain": null,
+   "path": null
+  }
+ },
+ {
+  "name": "find_acme_cert-37",
+  "op": "find_acme_cert",
+  "input": {
+   "domain": null,
+   "home": "/home/u/.acme.sh",
+   "matches": []
+  },
+  "expected": {
+   "domain": null,
+   "path": null
+  }
+ },
+ {
+  "name": "find_certbot_cert-38",
+  "op": "find_certbot_cert",
+  "input": {
+   "domain": "a.example.com",
+   "live": "/etc/letsencrypt/live",
+   "files": [
+    "/etc/letsencrypt/live/a.example.com/fullchain.pem"
+   ]
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/etc/letsencrypt/live/a.example.com/fullchain.pem"
+  }
+ },
+ {
+  "name": "find_certbot_cert-39",
+  "op": "find_certbot_cert",
+  "input": {
+   "domain": "a.example.com",
+   "live": "/etc/letsencrypt/live",
+   "files": []
+  },
+  "expected": {
+   "domain": null,
+   "path": null
+  }
+ },
+ {
+  "name": "find_certbot_cert-40",
+  "op": "find_certbot_cert",
+  "input": {
+   "domain": "../etc",
+   "live": "/etc/letsencrypt/live",
+   "files": []
+  },
+  "expected": {
+   "domain": null,
+   "path": null
+  }
+ },
+ {
+  "name": "find_certbot_cert-41",
+  "op": "find_certbot_cert",
+  "input": {
+   "domain": null,
+   "live": "/etc/letsencrypt/live",
+   "matches": [
+    "/etc/letsencrypt/live/b.example.com/fullchain.pem",
+    "/etc/letsencrypt/live/a.example.com/fullchain.pem"
+   ]
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/etc/letsencrypt/live/a.example.com/fullchain.pem"
+  }
+ },
+ {
+  "name": "find_certbot_cert-42",
+  "op": "find_certbot_cert",
+  "input": {
+   "domain": null,
+   "live": "/etc/letsencrypt/live",
+   "matches": []
+  },
+  "expected": {
+   "domain": null,
+   "path": null
+  }
+ },
+ {
+  "name": "find_lego_cert-43",
+  "op": "find_lego_cert",
+  "input": {
+   "domain": "a.example.com",
+   "dirs": [
+    "/etc/lego/certificates"
+   ],
+   "files": [
+    "/etc/lego/certificates/a.example.com.crt"
+   ]
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/etc/lego/certificates/a.example.com.crt"
+  }
+ },
+ {
+  "name": "find_lego_cert-44",
+  "op": "find_lego_cert",
+  "input": {
+   "domain": "a.example.com",
+   "dirs": [
+    "/etc/lego/certificates",
+    "/root/.lego/certificates"
+   ],
+   "files": [
+    "/root/.lego/certificates/a.example.com.crt"
+   ]
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/root/.lego/certificates/a.example.com.crt"
+  }
+ },
+ {
+  "name": "find_lego_cert-45",
+  "op": "find_lego_cert",
+  "input": {
+   "domain": "bad_domain",
+   "dirs": [
+    "/etc/lego/certificates"
+   ],
+   "files": []
+  },
+  "expected": {
+   "domain": null,
+   "path": null
+  }
+ },
+ {
+  "name": "find_lego_cert-46",
+  "op": "find_lego_cert",
+  "input": {
+   "domain": "a.example.com",
+   "dirs": [
+    "/etc/lego/certificates"
+   ],
+   "files": []
+  },
+  "expected": {
+   "domain": null,
+   "path": null
+  }
+ },
+ {
+  "name": "find_lego_cert-47",
+  "op": "find_lego_cert",
+  "input": {
+   "domain": null,
+   "dirs": [
+    "/etc/lego/certificates",
+    "/root/.lego/certificates"
+   ],
+   "matches_by_dir": {
+    "/root/.lego/certificates": [
+     "/root/.lego/certificates/b.example.com.crt"
+    ]
+   }
+  },
+  "expected": {
+   "domain": "b.example.com",
+   "path": "/root/.lego/certificates/b.example.com.crt"
+  }
+ },
+ {
+  "name": "find_lego_cert-48",
+  "op": "find_lego_cert",
+  "input": {
+   "domain": null,
+   "dirs": [
+    "/etc/lego/certificates"
+   ],
+   "matches_by_dir": {
+    "/etc/lego/certificates": [
+     "/etc/lego/certificates/b.example.com.crt",
+     "/etc/lego/certificates/a.example.com.crt"
+    ]
+   }
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/etc/lego/certificates/a.example.com.crt"
+  }
+ },
+ {
+  "name": "find_lego_cert-49",
+  "op": "find_lego_cert",
+  "input": {
+   "domain": null,
+   "matches_by_dir": {}
+  },
+  "expected": {
+   "domain": null,
+   "path": null
+  }
+ },
+ {
+  "name": "nginx_cert_paths-50",
+  "op": "nginx_cert_paths",
+  "input": {
+   "patterns": [
+    "/etc/nginx/conf.d/*.conf"
+   ],
+   "confs": {
+    "/etc/nginx/conf.d/*.conf": [
+     "/etc/nginx/conf.d/b.conf",
+     "/etc/nginx/conf.d/a.conf"
+    ]
+   },
+   "contents": {
+    "/etc/nginx/conf.d/a.conf": "server {\n ssl_certificate /etc/ssl/a.crt;\n ssl_certificate_key /etc/ssl/a.key;\n}\n",
+    "/etc/nginx/conf.d/b.conf": "ssl_certificate    /etc/ssl/b.crt ;\nssl_certificate /etc/ssl/a.crt;\n# ssl_certificate /etc/ssl/c.crt;\n",
+    "/etc/nginx/sites-enabled/x": null
+   },
+   "exists": [
+    "/etc/ssl/a.crt",
+    "/etc/ssl/b.crt"
+   ]
+  },
+  "expected": {
+   "paths": [
+    "/etc/ssl/a.crt",
+    "/etc/ssl/b.crt"
+   ],
+   "patterns": [
+    "/etc/nginx/conf.d/*.conf"
+   ],
+   "call": [
+    "glob",
+    "read"
+   ]
+  }
+ },
+ {
+  "name": "nginx_cert_paths-51",
+  "op": "nginx_cert_paths",
+  "input": {
+   "patterns": [
+    "/etc/nginx/conf.d/*.conf",
+    "/etc/nginx/sites-enabled/*"
+   ],
+   "confs": {
+    "/etc/nginx/conf.d/*.conf": [
+     "/etc/nginx/conf.d/a.conf"
+    ],
+    "/etc/nginx/sites-enabled/*": [
+     "/etc/nginx/sites-enabled/x"
+    ]
+   },
+   "contents": {
+    "/etc/nginx/conf.d/a.conf": "server {\n ssl_certificate /etc/ssl/a.crt;\n ssl_certificate_key /etc/ssl/a.key;\n}\n",
+    "/etc/nginx/conf.d/b.conf": "ssl_certificate    /etc/ssl/b.crt ;\nssl_certificate /etc/ssl/a.crt;\n# ssl_certificate /etc/ssl/c.crt;\n",
+    "/etc/nginx/sites-enabled/x": null
+   },
+   "exists": [
+    "/etc/ssl/b.crt"
+   ]
+  },
+  "expected": {
+   "paths": [],
+   "patterns": [
+    "/etc/nginx/conf.d/*.conf",
+    "/etc/nginx/sites-enabled/*"
+   ],
+   "call": [
+    "glob",
+    "read"
+   ]
+  }
+ },
+ {
+  "name": "nginx_cert_paths-52",
+  "op": "nginx_cert_paths",
+  "input": {
+   "confs": [
+    "/etc/nginx/conf.d/b.conf"
+   ],
+   "contents": {
+    "/etc/nginx/conf.d/a.conf": "server {\n ssl_certificate /etc/ssl/a.crt;\n ssl_certificate_key /etc/ssl/a.key;\n}\n",
+    "/etc/nginx/conf.d/b.conf": "ssl_certificate    /etc/ssl/b.crt ;\nssl_certificate /etc/ssl/a.crt;\n# ssl_certificate /etc/ssl/c.crt;\n",
+    "/etc/nginx/sites-enabled/x": null
+   }
+  },
+  "expected": {
+   "paths": [
+    "/etc/ssl/b.crt",
+    "/etc/ssl/a.crt"
+   ],
+   "patterns": [
+    "/etc/nginx/conf.d/*.conf",
+    "/etc/nginx/sites-enabled/*",
+    "/usr/local/etc/nginx/conf.d/*.conf"
+   ],
+   "call": [
+    "glob",
+    "read"
+   ]
+  }
+ },
+ {
+  "name": "nginx_cert_paths-53",
+  "op": "nginx_cert_paths",
+  "input": {
+   "patterns": [],
+   "confs": {},
+   "contents": {}
+  },
+  "expected": {
+   "paths": [],
+   "patterns": [],
+   "call": [
+    "glob",
+    "read"
+   ]
+  }
+ },
+ {
+  "name": "cert_common_name-54",
+  "op": "cert_common_name",
+  "input": {
+   "crypto_available": true,
+   "attrs": [
+    {
+     "value": "a.example.com"
+    }
+   ]
+  },
+  "expected": {
+   "cn": "a.example.com",
+   "source": "crypto",
+   "call": [
+    "crypto_subject"
+   ]
+  }
+ },
+ {
+  "name": "cert_common_name-55",
+  "op": "cert_common_name",
+  "input": {
+   "crypto_available": true,
+   "attrs": [
+    "a.example.com"
+   ]
+  },
+  "expected": {
+   "cn": "a.example.com",
+   "source": "crypto",
+   "call": [
+    "crypto_subject"
+   ]
+  }
+ },
+ {
+  "name": "cert_common_name-56",
+  "op": "cert_common_name",
+  "input": {
+   "crypto_available": true,
+   "attrs": [],
+   "stdout": "CN=b.example.com,O=Org"
+  },
+  "expected": {
+   "cn": "b.example.com",
+   "source": "openssl",
+   "call": [
+    "openssl",
+    "x509",
+    "-noout",
+    "-subject",
+    "-nameopt",
+    "RFC2253",
+    "timeout=30"
+   ]
+  }
+ },
+ {
+  "name": "cert_common_name-57",
+  "op": "cert_common_name",
+  "input": {
+   "crypto_available": true,
+   "error_stage": "crypto",
+   "attrs": [
+    {
+     "value": "a.example.com"
+    }
+   ],
+   "stdout": "O=Org,CN=b.example.com"
+  },
+  "expected": {
+   "cn": "b.example.com",
+   "source": "openssl",
+   "call": [
+    "openssl",
+    "x509",
+    "-noout",
+    "-subject",
+    "-nameopt",
+    "RFC2253",
+    "timeout=30"
+   ]
+  }
+ },
+ {
+  "name": "cert_common_name-58",
+  "op": "cert_common_name",
+  "input": {
+   "crypto_available": false,
+   "stdout": "CN=a.example.com"
+  },
+  "expected": {
+   "cn": "a.example.com",
+   "source": "openssl",
+   "call": [
+    "openssl",
+    "x509",
+    "-noout",
+    "-subject",
+    "-nameopt",
+    "RFC2253",
+    "timeout=30"
+   ]
+  }
+ },
+ {
+  "name": "cert_common_name-59",
+  "op": "cert_common_name",
+  "input": {
+   "crypto_available": false,
+   "stdout": "subject=CN=a.example.com"
+  },
+  "expected": {
+   "cn": null,
+   "source": "openssl",
+   "call": [
+    "openssl",
+    "x509",
+    "-noout",
+    "-subject",
+    "-nameopt",
+    "RFC2253",
+    "timeout=30"
+   ]
+  }
+ },
+ {
+  "name": "cert_common_name-60",
+  "op": "cert_common_name",
+  "input": {
+   "crypto_available": false,
+   "returncode": 1,
+   "stdout": "CN=a.example.com"
+  },
+  "expected": {
+   "cn": null,
+   "source": "openssl",
+   "call": [
+    "openssl",
+    "x509",
+    "-noout",
+    "-subject",
+    "-nameopt",
+    "RFC2253",
+    "timeout=30"
+   ]
+  }
+ },
+ {
+  "name": "cert_common_name-61",
+  "op": "cert_common_name",
+  "input": {
+   "crypto_available": false,
+   "error_stage": "os"
+  },
+  "expected": {
+   "cn": null,
+   "source": "openssl",
+   "call": [
+    "openssl",
+    "x509",
+    "-noout",
+    "-subject",
+    "-nameopt",
+    "RFC2253",
+    "timeout=30"
+   ]
+  }
+ },
+ {
+  "name": "cert_common_name-62",
+  "op": "cert_common_name",
+  "input": {
+   "crypto_available": false,
+   "error_stage": "subprocess"
+  },
+  "expected": {
+   "cn": null,
+   "source": "openssl",
+   "call": [
+    "openssl",
+    "x509",
+    "-noout",
+    "-subject",
+    "-nameopt",
+    "RFC2253",
+    "timeout=30"
+   ]
+  }
+ },
+ {
+  "name": "cert_common_name-63",
+  "op": "cert_common_name",
+  "input": {
+   "crypto_available": false,
+   "stdout": "O=Org"
+  },
+  "expected": {
+   "cn": null,
+   "source": "openssl",
+   "call": [
+    "openssl",
+    "x509",
+    "-noout",
+    "-subject",
+    "-nameopt",
+    "RFC2253",
+    "timeout=30"
+   ]
+  }
+ },
+ {
+  "name": "domain_from_cert_path-64",
+  "op": "domain_from_cert_path",
+  "input": {
+   "path": "/etc/letsencrypt/live/a.example.com/fullchain.pem"
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "source": "live",
+   "call": []
+  }
+ },
+ {
+  "name": "domain_from_cert_path-65",
+  "op": "domain_from_cert_path",
+  "input": {
+   "path": "/etc/lego/certificates/a.example.com.crt"
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "source": "basename",
+   "call": []
+  }
+ },
+ {
+  "name": "domain_from_cert_path-66",
+  "op": "domain_from_cert_path",
+  "input": {
+   "path": "/etc/ssl/server.pem",
+   "cn": "c.example.com"
+  },
+  "expected": {
+   "domain": "c.example.com",
+   "source": "cn",
+   "call": [
+    "common_name"
+   ]
+  }
+ },
+ {
+  "name": "domain_from_cert_path-67",
+  "op": "domain_from_cert_path",
+  "input": {
+   "path": "/etc/letsencrypt/live",
+   "cn": "c.example.com"
+  },
+  "expected": {
+   "domain": "c.example.com",
+   "source": "cn",
+   "call": [
+    "common_name"
+   ]
+  }
+ },
+ {
+  "name": "domain_from_cert_path-68",
+  "op": "domain_from_cert_path",
+  "input": {
+   "path": "",
+   "cn": null
+  },
+  "expected": {
+   "domain": null,
+   "source": "cn",
+   "call": [
+    "common_name"
+   ]
+  }
+ },
+ {
+  "name": "find_nginx_cert-69",
+  "op": "find_nginx_cert",
+  "input": {
+   "domain": "b.example.com",
+   "paths": [
+    "/x/a.crt",
+    "/x/b.crt"
+   ],
+   "found_domains": {
+    "/x/a.crt": "a.example.com",
+    "/x/b.crt": "b.example.com"
+   }
+  },
+  "expected": {
+   "domain": "b.example.com",
+   "path": "/x/b.crt"
+  }
+ },
+ {
+  "name": "find_nginx_cert-70",
+  "op": "find_nginx_cert",
+  "input": {
+   "domain": null,
+   "paths": [
+    "/x/a.crt"
+   ],
+   "found_domains": [
+    null
+   ]
+  },
+  "expected": {
+   "domain": null,
+   "path": "/x/a.crt"
+  }
+ },
+ {
+  "name": "find_nginx_cert-71",
+  "op": "find_nginx_cert",
+  "input": {
+   "domain": "z.example.com",
+   "paths": [
+    "/x/a.crt"
+   ],
+   "found_domains": [
+    "a.example.com"
+   ]
+  },
+  "expected": {
+   "domain": null,
+   "path": null
+  }
+ },
+ {
+  "name": "find_nginx_cert-72",
+  "op": "find_nginx_cert",
+  "input": {
+   "paths": [],
+   "found_domains": {}
+  },
+  "expected": {
+   "domain": null,
+   "path": null
+  }
+ },
+ {
+  "name": "find_any_cert-73",
+  "op": "find_any_cert",
+  "input": {
+   "results": {
+    "acme": {
+     "domain": "a.example.com",
+     "path": "/a.cer"
+    },
+    "nginx": {
+     "domain": "n.example.com",
+     "path": "/n.crt"
+    }
+   }
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/a.cer",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "find_any_cert-74",
+  "op": "find_any_cert",
+  "input": {
+   "results": {
+    "acme": null,
+    "certbot": [
+     "b.example.com",
+     "/b.pem"
+    ],
+    "lego": {
+     "domain": "l.example.com",
+     "path": "/l.crt"
+    }
+   }
+  },
+  "expected": {
+   "domain": "b.example.com",
+   "path": "/b.pem",
+   "source": "certbot"
+  }
+ },
+ {
+  "name": "find_any_cert-75",
+  "op": "find_any_cert",
+  "input": {
+   "results": {
+    "lego": {
+     "domain": "l.example.com",
+     "path": "/l.crt"
+    }
+   }
+  },
+  "expected": {
+   "domain": "l.example.com",
+   "path": "/l.crt",
+   "source": "lego"
+  }
+ },
+ {
+  "name": "find_any_cert-76",
+  "op": "find_any_cert",
+  "input": {
+   "results": {
+    "nginx": {
+     "domain": "n.example.com",
+     "path": "/n.crt"
+    }
+   }
+  },
+  "expected": {
+   "domain": "n.example.com",
+   "path": "/n.crt",
+   "source": "nginx"
+  }
+ },
+ {
+  "name": "find_any_cert-77",
+  "op": "find_any_cert",
+  "input": {
+   "results": {}
+  },
+  "expected": {
+   "domain": null,
+   "path": null,
+   "source": null
+  }
+ },
+ {
+  "name": "parse_crypto_cert-78",
+  "op": "parse_crypto_cert",
+  "input": {
+   "issuer": "Test CA",
+   "before": "2026-01-01T00:00:00Z",
+   "after": "2026-04-01T00:00:00Z"
+  },
+  "expected": {
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "call": [
+    "load_pem_x509_certificate"
+   ]
+  }
+ },
+ {
+  "name": "parse_crypto_cert-79",
+  "op": "parse_crypto_cert",
+  "input": {
+   "issuer": null
+  },
+  "expected": {
+   "issuer": null,
+   "not_before": null,
+   "not_after": null,
+   "call": [
+    "load_pem_x509_certificate"
+   ]
+  }
+ },
+ {
+  "name": "parse_crypto_cert-80",
+  "op": "parse_crypto_cert",
+  "input": {},
+  "expected": {
+   "issuer": null,
+   "not_before": null,
+   "not_after": null,
+   "call": [
+    "load_pem_x509_certificate"
+   ]
+  }
+ },
+ {
+  "name": "parse_openssl_cert-81",
+  "op": "parse_openssl_cert",
+  "input": {
+   "returncode": 0,
+   "stdout": "issuer=C=US, O=Test CA, CN=Test CA\nsubject=CN=a.example.com\nnotBefore=Jan  1 00:00:00 2026 GMT\nnotAfter=Apr  1 00:00:00 2026 GMT\n"
+  },
+  "expected": {
+   "parsed": {
+    "issuer": "C=US, O=Test CA, CN=Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "call": [
+    "openssl",
+    "x509",
+    "-noout"
+   ]
+  }
+ },
+ {
+  "name": "parse_openssl_cert-82",
+  "op": "parse_openssl_cert",
+  "input": {
+   "returncode": 1,
+   "stdout": "issuer=C=US, O=Test CA, CN=Test CA\nsubject=CN=a.example.com\nnotBefore=Jan  1 00:00:00 2026 GMT\nnotAfter=Apr  1 00:00:00 2026 GMT\n"
+  },
+  "expected": {
+   "parsed": null,
+   "call": [
+    "openssl",
+    "x509",
+    "-noout"
+   ]
+  }
+ },
+ {
+  "name": "parse_openssl_cert-83",
+  "op": "parse_openssl_cert",
+  "input": {
+   "stdout": "issuer=CA\nnotBefore=bad\nnotAfter=Apr  1 00:00:00 2026 GMT\n"
+  },
+  "expected": {
+   "parsed": null,
+   "call": [
+    "openssl",
+    "x509",
+    "-noout"
+   ]
+  }
+ },
+ {
+  "name": "parse_openssl_cert-84",
+  "op": "parse_openssl_cert",
+  "input": {
+   "stdout": "notBefore=Jan  1 00:00:00 2026 GMT\nnotAfter=Apr  1 00:00:00 2026 GMT\n"
+  },
+  "expected": {
+   "parsed": {
+    "issuer": "",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "call": [
+    "openssl",
+    "x509",
+    "-noout"
+   ]
+  }
+ },
+ {
+  "name": "parse_openssl_cert-85",
+  "op": "parse_openssl_cert",
+  "input": {
+   "stdout": "issuer=C=US, O=Test CA, CN=Test CA\nsubject=CN=a.example.com\nnotBefore=Jan  1 00:00:00 2026 GMT\nnotAfter=Apr  1 00:00:00 2026 GMT\n",
+   "parsed_dates": {
+    "not_before": "2025-01-01T00:00:00Z",
+    "not_after": "2025-04-01T00:00:00Z"
+   }
+  },
+  "expected": {
+   "parsed": {
+    "issuer": "C=US, O=Test CA, CN=Test CA",
+    "not_before": "2025-01-01T00:00:00Z",
+    "not_after": "2025-04-01T00:00:00Z"
+   },
+   "call": [
+    "openssl",
+    "x509",
+    "-noout"
+   ]
+  }
+ },
+ {
+  "name": "parse_openssl_cert-86",
+  "op": "parse_openssl_cert",
+  "input": {
+   "stdout": ""
+  },
+  "expected": {
+   "parsed": null,
+   "call": [
+    "openssl",
+    "x509",
+    "-noout"
+   ]
+  }
+ },
+ {
+  "name": "parse_cert-87",
+  "op": "parse_cert",
+  "input": {
+   "crypto_available": true,
+   "crypto_result": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "openssl_result": null
+  },
+  "expected": {
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "source": "crypto",
+   "call": [
+    "load_pem_x509_certificate"
+   ]
+  }
+ },
+ {
+  "name": "parse_cert-88",
+  "op": "parse_cert",
+  "input": {
+   "crypto_available": true,
+   "error_stage": "crypto",
+   "crypto_result": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "openssl_result": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   }
+  },
+  "expected": {
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "source": "openssl",
+   "call": [
+    "openssl",
+    "x509",
+    "-noout"
+   ]
+  }
+ },
+ {
+  "name": "parse_cert-89",
+  "op": "parse_cert",
+  "input": {
+   "crypto_available": false,
+   "openssl_result": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   }
+  },
+  "expected": {
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "source": "openssl",
+   "call": [
+    "openssl",
+    "x509",
+    "-noout"
+   ]
+  }
+ },
+ {
+  "name": "parse_cert-90",
+  "op": "parse_cert",
+  "input": {
+   "crypto_available": false,
+   "error_stage": "os",
+   "openssl_result": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   }
+  },
+  "expected": {
+   "parsed": null,
+   "source": "openssl",
+   "call": [
+    "openssl",
+    "x509",
+    "-noout"
+   ]
+  }
+ },
+ {
+  "name": "parse_cert-91",
+  "op": "parse_cert",
+  "input": {
+   "crypto_available": false,
+   "error_stage": "subprocess"
+  },
+  "expected": {
+   "parsed": null,
+   "source": "openssl",
+   "call": [
+    "openssl",
+    "x509",
+    "-noout"
+   ]
+  }
+ },
+ {
+  "name": "cert_iso-92",
+  "op": "cert_iso",
+  "input": {
+   "dt": 1767225600
+  },
+  "expected": {
+   "iso": "2026-01-01T00:00:00Z",
+   "call": [
+    "iso"
+   ]
+  }
+ },
+ {
+  "name": "cert_iso-93",
+  "op": "cert_iso",
+  "input": {
+   "dt": 0
+  },
+  "expected": {
+   "iso": "1970-01-01T00:00:00Z",
+   "call": [
+    "iso"
+   ]
+  }
+ },
+ {
+  "name": "cert_iso-94",
+  "op": "cert_iso",
+  "input": {
+   "dt": -1
+  },
+  "expected": {
+   "iso": "1969-12-31T23:59:59Z",
+   "call": [
+    "iso"
+   ]
+  }
+ },
+ {
+  "name": "cert_iso-95",
+  "op": "cert_iso",
+  "input": {
+   "dt": {
+    "year": 2026,
+    "month": 12,
+    "day": 25,
+    "hour": 18,
+    "minute": 30,
+    "second": 5
+   }
+  },
+  "expected": {
+   "iso": "2026-12-25T18:30:05Z",
+   "call": [
+    "iso"
+   ]
+  }
+ },
+ {
+  "name": "cert_iso-96",
+  "op": "cert_iso",
+  "input": {
+   "dt": "2026-12-25 18:30:05"
+  },
+  "expected": {
+   "iso": "2026-12-25T18:30:05Z",
+   "call": [
+    "iso"
+   ]
+  }
+ },
+ {
+  "name": "cert_iso-97",
+  "op": "cert_iso",
+  "input": {
+   "dt": "2026-12-25T18:30:05Z"
+  },
+  "expected": {
+   "iso": "2026-12-25T18:30:05Z",
+   "call": [
+    "iso"
+   ]
+  }
+ },
+ {
+  "name": "cert_iso-98",
+  "op": "cert_iso",
+  "input": {
+   "epoch": 1767225600
+  },
+  "expected": {
+   "iso": "2026-01-01T00:00:00Z",
+   "call": [
+    "iso"
+   ]
+  }
+ },
+ {
+  "name": "cert_iso-99",
+  "op": "cert_iso",
+  "input": {
+   "dt": null
+  },
+  "expected": {
+   "iso": null,
+   "call": [
+    "iso"
+   ]
+  }
+ },
+ {
+  "name": "cert_iso-100",
+  "op": "cert_iso",
+  "input": {
+   "dt": true
+  },
+  "expected": {
+   "iso": null,
+   "call": [
+    "iso"
+   ]
+  }
+ },
+ {
+  "name": "cert_status-101",
+  "op": "cert_status",
+  "input": {
+   "domain": "a.example.com",
+   "acme_enabled": true,
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1767225600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": true,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 2160,
+   "status": "valid",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "cert_status-102",
+  "op": "cert_status",
+  "input": {
+   "domain": null,
+   "default_domain": "a.example.com",
+   "acme_enabled": false,
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1774915200
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 24,
+   "status": "expiring",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "cert_status-103",
+  "op": "cert_status",
+  "input": {
+   "domain": "a.example.com",
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1775088000
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": -24,
+   "status": "expired",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "cert_status-104",
+  "op": "cert_status",
+  "input": {
+   "domain": "a.example.com",
+   "found": {
+    "domain": null,
+    "path": null,
+    "source": null
+   },
+   "parsed": null,
+   "now_epoch": 1767225600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": null,
+   "acme_enabled": false,
+   "issuer": null,
+   "not_before": null,
+   "not_after": null,
+   "hours_remaining": null,
+   "status": "none",
+   "source": null
+  }
+ },
+ {
+  "name": "cert_status-105",
+  "op": "cert_status",
+  "input": {
+   "domain": null,
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": null,
+   "now_epoch": 1767225600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": null,
+   "not_before": null,
+   "not_after": null,
+   "hours_remaining": null,
+   "status": "none",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "cert_status-106",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1767225600,
+   "after_epoch": 1767826800
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 167,
+   "status": "expiring",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "cert_status-107",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1767225600,
+   "after_epoch": 1767830400
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 168,
+   "status": "valid",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "cert_status-108",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1767225600,
+   "after_epoch": 1767225599
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": -1,
+   "status": "expired",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "cert_status-109",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "CA"
+   },
+   "now_epoch": 1767225600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "CA",
+   "not_before": null,
+   "not_after": null,
+   "hours_remaining": null,
+   "status": "none",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "renew_registry_create-110",
+  "op": "renew_registry_create",
+  "input": {
+   "tasks": [],
+   "domain": "a.example.com",
+   "task_id": "t1",
+   "now": 100
+  },
+  "expected": {
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "running",
+    "output": "",
+    "error": null,
+    "started_at": 100,
+    "finished_at": null
+   },
+   "tasks": [
+    {
+     "id": "t1",
+     "domain": "a.example.com",
+     "status": "running",
+     "output": "",
+     "error": null,
+     "started_at": 100,
+     "finished_at": null
+    }
+   ],
+   "call": [
+    "token_urlsafe"
+   ]
+  }
+ },
+ {
+  "name": "renew_registry_create-111",
+  "op": "renew_registry_create",
+  "input": {
+   "tasks": [
+    {
+     "id": "t1",
+     "domain": "a.example.com",
+     "status": "running",
+     "output": "",
+     "error": null,
+     "started_at": 100,
+     "finished_at": null
+    }
+   ],
+   "domain": "b.example.com",
+   "now": 200
+  },
+  "expected": {
+   "task": {
+    "id": "task-2",
+    "domain": "b.example.com",
+    "status": "running",
+    "output": "",
+    "error": null,
+    "started_at": 200,
+    "finished_at": null
+   },
+   "tasks": [
+    {
+     "id": "t1",
+     "domain": "a.example.com",
+     "status": "running",
+     "output": "",
+     "error": null,
+     "started_at": 100,
+     "finished_at": null
+    },
+    {
+     "id": "task-2",
+     "domain": "b.example.com",
+     "status": "running",
+     "output": "",
+     "error": null,
+     "started_at": 200,
+     "finished_at": null
+    }
+   ],
+   "call": [
+    "token_urlsafe"
+   ]
+  }
+ },
+ {
+  "name": "renew_registry_create-112",
+  "op": "renew_registry_create",
+  "input": {
+   "tasks": [
+    {
+     "id": "t1",
+     "domain": "a.example.com",
+     "status": "running",
+     "output": "",
+     "error": null,
+     "started_at": 100,
+     "finished_at": null
+    }
+   ],
+   "domain": "a.example.com",
+   "task_id": "t1",
+   "now": 300
+  },
+  "expected": {
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "running",
+    "output": "",
+    "error": null,
+    "started_at": 300,
+    "finished_at": null
+   },
+   "tasks": [
+    {
+     "id": "t1",
+     "domain": "a.example.com",
+     "status": "running",
+     "output": "",
+     "error": null,
+     "started_at": 300,
+     "finished_at": null
+    }
+   ],
+   "call": [
+    "token_urlsafe"
+   ]
+  }
+ },
+ {
+  "name": "renew_registry_get-113",
+  "op": "renew_registry_get",
+  "input": {
+   "tasks": [
+    {
+     "id": "t1",
+     "domain": "a.example.com",
+     "status": "running",
+     "output": "",
+     "error": null,
+     "started_at": 100,
+     "finished_at": null
+    }
+   ],
+   "id": "t1"
+  },
+  "expected": {
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "running",
+    "output": "",
+    "error": null,
+    "started_at": 100,
+    "finished_at": null
+   }
+  }
+ },
+ {
+  "name": "renew_registry_get-114",
+  "op": "renew_registry_get",
+  "input": {
+   "tasks": [
+    {
+     "id": "t1",
+     "domain": "a.example.com",
+     "status": "running",
+     "output": "",
+     "error": null,
+     "started_at": 100,
+     "finished_at": null
+    }
+   ],
+   "id": "zz"
+  },
+  "expected": {
+   "task": null
+  }
+ },
+ {
+  "name": "renew_registry_get-115",
+  "op": "renew_registry_get",
+  "input": {
+   "tasks": [],
+   "id": "t1"
+  },
+  "expected": {
+   "task": null
+  }
+ },
+ {
+  "name": "renew_registry_reset-116",
+  "op": "renew_registry_reset",
+  "input": {
+   "tasks": [
+    {
+     "id": "t1",
+     "domain": "a.example.com",
+     "status": "running",
+     "output": "",
+     "error": null,
+     "started_at": 100,
+     "finished_at": null
+    }
+   ]
+  },
+  "expected": {
+   "tasks": [],
+   "cleared": 1,
+   "call": [
+    "clear"
+   ]
+  }
+ },
+ {
+  "name": "renew_registry_reset-117",
+  "op": "renew_registry_reset",
+  "input": {
+   "tasks": []
+  },
+  "expected": {
+   "tasks": [],
+   "cleared": 0,
+   "call": [
+    "clear"
+   ]
+  }
+ },
+ {
+  "name": "renew_registry_reset-118",
+  "op": "renew_registry_reset",
+  "input": {},
+  "expected": {
+   "tasks": [],
+   "cleared": 0,
+   "call": [
+    "clear"
+   ]
+  }
+ },
+ {
+  "name": "run_renew-119",
+  "op": "run_renew",
+  "input": {
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "running",
+    "output": "",
+    "error": null,
+    "started_at": 100,
+    "finished_at": null
+   },
+   "acme_sh": "/home/u/.acme.sh/acme.sh",
+   "returncode": 0,
+   "stdout": "ok\n",
+   "stderr": "",
+   "now": 400
+  },
+  "expected": {
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "done",
+    "output": "ok\n",
+    "error": null,
+    "started_at": 100,
+    "finished_at": 400
+   },
+   "call": [
+    "run",
+    "/home/u/.acme.sh/acme.sh",
+    "--renew",
+    "-d",
+    "a.example.com"
+   ],
+   "timeout": 300
+  }
+ },
+ {
+  "name": "run_renew-120",
+  "op": "run_renew",
+  "input": {
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "running",
+    "output": "",
+    "error": null,
+    "started_at": 100,
+    "finished_at": null
+   },
+   "returncode": 2,
+   "stdout": "out",
+   "stderr": "err",
+   "now": 400
+  },
+  "expected": {
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "failed",
+    "output": "outerr",
+    "error": "acme.sh 续期失败（退出码 2）",
+    "started_at": 100,
+    "finished_at": 400
+   },
+   "call": [
+    "run",
+    "acme.sh",
+    "--renew",
+    "-d",
+    "a.example.com"
+   ],
+   "timeout": 300
+  }
+ },
+ {
+  "name": "run_renew-121",
+  "op": "run_renew",
+  "input": {
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "running",
+    "output": "prev",
+    "error": null,
+    "started_at": 100,
+    "finished_at": null
+   },
+   "error_stage": "timeout",
+   "now": 400
+  },
+  "expected": {
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "failed",
+    "output": "prev",
+    "error": "续期超时（超过 300 秒）",
+    "started_at": 100,
+    "finished_at": 400
+   },
+   "call": [
+    "run",
+    "acme.sh",
+    "--renew",
+    "-d",
+    "a.example.com"
+   ],
+   "timeout": 300
+  }
+ },
+ {
+  "name": "run_renew-122",
+  "op": "run_renew",
+  "input": {
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "running",
+    "output": "",
+    "error": null,
+    "started_at": 100,
+    "finished_at": null
+   },
+   "error_stage": "os",
+   "error_text": "not found",
+   "now": 400
+  },
+  "expected": {
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "failed",
+    "output": "",
+    "error": "无法执行 acme.sh：not found",
+    "started_at": 100,
+    "finished_at": 400
+   },
+   "call": [
+    "run",
+    "acme.sh",
+    "--renew",
+    "-d",
+    "a.example.com"
+   ],
+   "timeout": 300
+  }
+ },
+ {
+  "name": "run_renew-123",
+  "op": "run_renew",
+  "input": {
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "running",
+    "output": "",
+    "error": null,
+    "started_at": 100,
+    "finished_at": null
+   },
+   "returncode": 0,
+   "stdout": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "now": 400
+  },
+  "expected": {
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "done",
+    "output": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "error": null,
+    "started_at": 100,
+    "finished_at": 400
+   },
+   "call": [
+    "run",
+    "acme.sh",
+    "--renew",
+    "-d",
+    "a.example.com"
+   ],
+   "timeout": 300
+  }
+ },
+ {
+  "name": "cert_status_route-124",
+  "op": "cert_status_route",
+  "input": {
+   "domain": "a.example.com",
+   "payload": {
+    "status": "valid"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "status": "valid"
+   }
+  }
+ },
+ {
+  "name": "cert_status_route-125",
+  "op": "cert_status_route",
+  "input": {
+   "domain": "bad_domain",
+   "payload": {}
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "域名格式非法：bad_domain"
+   }
+  }
+ },
+ {
+  "name": "cert_status_route-126",
+  "op": "cert_status_route",
+  "input": {
+   "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+   "payload": {
+    "status": "valid"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "status": "valid"
+   }
+  }
+ },
+ {
+  "name": "cert_status_route-127",
+  "op": "cert_status_route",
+  "input": {
+   "domain": null,
+   "payload": {
+    "status": "none"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "status": "none"
+   }
+  }
+ },
+ {
+  "name": "cert_renew_route-128",
+  "op": "cert_renew_route",
+  "input": {
+   "body": {
+    "confirm": true,
+    "domain": "a.example.com"
+   },
+   "found_domain": "a.example.com",
+   "acme_enabled": true,
+   "task": {
+    "id": "t9"
+   }
+  },
+  "expected": {
+   "status": 202,
+   "body": {
+    "ok": true,
+    "taskId": "t9",
+    "domain": "a.example.com",
+    "status": "running"
+   },
+   "task": {
+    "id": "t9",
+    "domain": "a.example.com",
+    "status": "running"
+   },
+   "call": [
+    "registry_create",
+    "thread_daemon"
+   ]
+  }
+ },
+ {
+  "name": "cert_renew_route-129",
+  "op": "cert_renew_route",
+  "input": {
+   "body": {
+    "confirm": false
+   },
+   "found_domain": "a.example.com",
+   "acme_enabled": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "续期证书需要确认：请求体须含 confirm=true"
+   }
+  }
+ },
+ {
+  "name": "cert_renew_route-130",
+  "op": "cert_renew_route",
+  "input": {
+   "body": {
+    "confirm": true,
+    "domain": "bad_domain"
+   },
+   "found_domain": "a.example.com",
+   "acme_enabled": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "域名格式非法：bad_domain"
+   }
+  }
+ },
+ {
+  "name": "cert_renew_route-131",
+  "op": "cert_renew_route",
+  "input": {
+   "body": {
+    "confirm": true
+   },
+   "default_domain": "a.example.com",
+   "found_domain": null,
+   "acme_enabled": true
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "没有可续期的证书（请先确认域名与证书路径）"
+   }
+  }
+ },
+ {
+  "name": "cert_renew_route-132",
+  "op": "cert_renew_route",
+  "input": {
+   "body": {
+    "confirm": true
+   },
+   "found_domain": "bad_domain",
+   "acme_enabled": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "域名格式非法：bad_domain"
+   }
+  }
+ },
+ {
+  "name": "cert_renew_route-133",
+  "op": "cert_renew_route",
+  "input": {
+   "body": {
+    "confirm": true
+   },
+   "found_domain": "a.example.com",
+   "acme_enabled": false
+  },
+  "expected": {
+   "status": 503,
+   "body": {
+    "ok": false,
+    "error": "acme.sh 不可用（未找到可执行文件）"
+   }
+  }
+ },
+ {
+  "name": "cert_renew_route-134",
+  "op": "cert_renew_route",
+  "input": {
+   "body": {
+    "confirm": true
+   },
+   "found_domain": "a.example.com",
+   "acme_enabled": true
+  },
+  "expected": {
+   "status": 202,
+   "body": {
+    "ok": true,
+    "taskId": "task-1",
+    "domain": "a.example.com",
+    "status": "running"
+   },
+   "task": {
+    "id": "task-1",
+    "domain": "a.example.com",
+    "status": "running"
+   },
+   "call": [
+    "registry_create",
+    "thread_daemon"
+   ]
+  }
+ },
+ {
+  "name": "cert_renew_status_route-135",
+  "op": "cert_renew_status_route",
+  "input": {
+   "id": "t1",
+   "task": {
+    "id": "t1",
+    "domain": "a.example.com",
+    "status": "running",
+    "output": "",
+    "error": null,
+    "started_at": 100,
+    "finished_at": null
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": {
+     "id": "t1",
+     "domain": "a.example.com",
+     "status": "running",
+     "output": "",
+     "error": null,
+     "started_at": 100,
+     "finished_at": null
+    }
+   }
+  }
+ },
+ {
+  "name": "cert_renew_status_route-136",
+  "op": "cert_renew_status_route",
+  "input": {
+   "id": "zz",
+   "task": null
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "续期任务不存在：zz"
+   }
+  }
+ },
+ {
+  "name": "cert_body_defaults-137",
+  "op": "cert_body_defaults",
+  "input": {},
+  "expected": {
+   "domain": null,
+   "confirm": false,
+   "required": []
+  }
+ },
+ {
+  "name": "cert_constants-138",
+  "op": "cert_constants",
+  "input": {},
+  "expected": {
+   "version": "3.42",
+   "renew_timeout": 300,
+   "expiring_hours": 168,
+   "output_limit": 10000,
+   "domain_max_length": 253,
+   "nginx_globs": [
+    "/etc/nginx/conf.d/*.conf",
+    "/etc/nginx/sites-enabled/*",
+    "/usr/local/etc/nginx/conf.d/*.conf"
+   ],
+   "lego_dirs": [
+    "/etc/lego/certificates",
+    "/root/.lego/certificates"
+   ],
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/cert/status"
+    },
+    {
+     "method": "POST",
+     "path": "/api/cert/renew"
+    },
+    {
+     "method": "GET",
+     "path": "/api/cert/renew/{task_id}"
+    }
+   ]
+  }
+ },
+ {
+  "name": "valid_domain-139",
+  "op": "valid_domain",
+  "input": {
+   "domain": "host0.example.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "host0.example.com"
+  }
+ },
+ {
+  "name": "cert_status-140",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1767225600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 2160,
+   "status": "valid",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "valid_domain-141",
+  "op": "valid_domain",
+  "input": {
+   "domain": "host1.example.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "host1.example.com"
+  }
+ },
+ {
+  "name": "cert_status-142",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1768089600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 1920,
+   "status": "valid",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "valid_domain-143",
+  "op": "valid_domain",
+  "input": {
+   "domain": "host2.example.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "host2.example.com"
+  }
+ },
+ {
+  "name": "cert_status-144",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1768953600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 1680,
+   "status": "valid",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "valid_domain-145",
+  "op": "valid_domain",
+  "input": {
+   "domain": "host3.example.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "host3.example.com"
+  }
+ },
+ {
+  "name": "cert_status-146",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1769817600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 1440,
+   "status": "valid",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "valid_domain-147",
+  "op": "valid_domain",
+  "input": {
+   "domain": "host4.example.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "host4.example.com"
+  }
+ },
+ {
+  "name": "cert_status-148",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1770681600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 1200,
+   "status": "valid",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "valid_domain-149",
+  "op": "valid_domain",
+  "input": {
+   "domain": "host5.example.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "host5.example.com"
+  }
+ },
+ {
+  "name": "cert_status-150",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1771545600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 960,
+   "status": "valid",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "valid_domain-151",
+  "op": "valid_domain",
+  "input": {
+   "domain": "host6.example.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "host6.example.com"
+  }
+ },
+ {
+  "name": "cert_status-152",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1772409600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 720,
+   "status": "valid",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "valid_domain-153",
+  "op": "valid_domain",
+  "input": {
+   "domain": "host7.example.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "host7.example.com"
+  }
+ },
+ {
+  "name": "cert_status-154",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1773273600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 480,
+   "status": "valid",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "valid_domain-155",
+  "op": "valid_domain",
+  "input": {
+   "domain": "host8.example.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "host8.example.com"
+  }
+ },
+ {
+  "name": "cert_status-156",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1774137600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 240,
+   "status": "valid",
+   "source": "acme.sh"
+  }
+ },
+ {
+  "name": "valid_domain-157",
+  "op": "valid_domain",
+  "input": {
+   "domain": "host9.example.com"
+  },
+  "expected": {
+   "valid": true,
+   "domain": "host9.example.com"
+  }
+ },
+ {
+  "name": "cert_status-158",
+  "op": "cert_status",
+  "input": {
+   "found": {
+    "domain": "a.example.com",
+    "path": "/x/a.example.com.cer",
+    "source": "acme.sh"
+   },
+   "parsed": {
+    "issuer": "Test CA",
+    "not_before": "2026-01-01T00:00:00Z",
+    "not_after": "2026-04-01T00:00:00Z"
+   },
+   "now_epoch": 1775001600
+  },
+  "expected": {
+   "domain": "a.example.com",
+   "path": "/x/a.example.com.cer",
+   "acme_enabled": false,
+   "issuer": "Test CA",
+   "not_before": "2026-01-01T00:00:00Z",
+   "not_after": "2026-04-01T00:00:00Z",
+   "hours_remaining": 0,
+   "status": "expiring",
+   "source": "acme.sh"
+  }
+ }
+]

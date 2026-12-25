@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.51] - 2026-12-25
+
+- **batch73-batch77 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch73-core/`（web/routes/cert 25 ops，差分 159/159）、`rust/batch74-core/`（web/routes/create 18 ops，差分 183/183）、`rust/batch75-core/`（web/routes/email 21 ops，差分 131/131）、`rust/batch76-core/`（web/routes/iam 前半 27 ops，差分 154/154）、`rust/batch77-core/`（web/routes/iam 后半 20 ops，差分 197/197）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限、错误信封各 3/3、cargo test 各 4/4、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
+
 ## [3.50] - 2026-12-25
 
 - **batch66-batch72 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch66-core/`（web/routes/dns 18 ops，差分 134/134）、`rust/batch67-core/`（web/routes/inspect 25 ops，差分 92/92）、`rust/batch68-core/`（web/routes/quota 15 ops，差分 105/105）、`rust/batch69-core/`（web/routes/rescue 17 ops，差分 107/107）、`rust/batch70-core/`（web/routes/monitor 16 ops，差分 124/124）、`rust/batch71-core/`（web/routes/profiles 15 ops，差分 140/140）、`rust/batch72-core/`（web/routes/boot_backups 13 ops，差分 131/131）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限、错误信封各 3/3、cargo test 各 4/4、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
