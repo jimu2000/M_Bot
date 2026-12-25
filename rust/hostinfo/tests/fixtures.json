@@ -750,5 +750,486 @@
       "en": "CPU model: detection failed (连接被拒绝)"
     },
     "rust_ok": true
+  },
+  {
+    "name": "os-incr-01-distro",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Debian GNU/Linux\"\nID=debian\nVERSION_ID=\"12\"\nPRETTY_NAME=\"Debian GNU/Linux 12\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian 12"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-02-distro",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Ubuntu\"\nID=ubuntu\nVERSION_ID=\"24.04\"\nPRETTY_NAME=\"Ubuntu 24.04\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Ubuntu 24.04"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-03-distro",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Oracle Linux Server\"\nID=ol\nVERSION_ID=\"9.4\"\nPRETTY_NAME=\"Oracle Linux Server 9.4\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Oracle Linux 9.4"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-04-distro",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Rocky Linux\"\nID=rocky\nVERSION_ID=\"9.3\"\nPRETTY_NAME=\"Rocky Linux 9.3\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Rocky Linux 9.3"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-05-distro",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"AlmaLinux\"\nID=almalinux\nVERSION_ID=\"9.4\"\nPRETTY_NAME=\"AlmaLinux 9.4\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "AlmaLinux 9.4"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-06-distro",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"CentOS Linux\"\nID=centos\nVERSION_ID=\"7\"\nPRETTY_NAME=\"CentOS Linux 7\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "CentOS 7"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-07-distro",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Fedora Linux\"\nID=fedora\nVERSION_ID=\"40\"\nPRETTY_NAME=\"Fedora Linux 40\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Fedora 40"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-08-distro",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Alpine Linux\"\nID=alpine\nVERSION_ID=\"3.20.1\"\nPRETTY_NAME=\"Alpine Linux 3.20.1\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Alpine 3.20.1"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-09-distro",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Arch Linux\"\nID=arch\nVERSION_ID=\"\"\nPRETTY_NAME=\"Arch Linux \"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Arch Linux"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-10-distro",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"openSUSE Leap\"\nID=opensuse-leap\nVERSION_ID=\"15.6\"\nPRETTY_NAME=\"openSUSE Leap 15.6\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "openSUSE 15.6"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-11-debian-minor",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Debian GNU/Linux\"\nID=debian\nVERSION_ID=\"12\"\n---DEBIAN_VERSION---\n12.5\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian 12.5"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-12-debian-minor-bad",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Debian GNU/Linux\"\nID=debian\nVERSION_ID=\"12\"\n---DEBIAN_VERSION---\nbookworm\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian 12"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-13-debian-minor-empty",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Debian GNU/Linux\"\nID=debian\nVERSION_ID=\"12\"\n---DEBIAN_VERSION---\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian 12"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-14-debian-no-id",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Debian GNU/Linux\"\nVERSION_ID=\"11\"\n---DEBIAN_VERSION---\n11.9",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian 11.9"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-15-lts-suffix",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Ubuntu\"\nID=ubuntu\nVERSION_ID=\"22.04 LTS\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Ubuntu 22.04"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-16-version-suffix",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Fedora Linux\"\nID=fedora\nVERSION_ID=\"40 (Workstation)\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Fedora 40"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-17-version-alpha",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Fedora Linux\"\nID=fedora\nVERSION_ID=\"rawhide\"\nPRETTY_NAME=\"Fedora Linux Rawhide (Development)\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Fedora Linux Rawhide"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-18-pretty-fallback",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Arch Linux\"\nID=arch\nPRETTY_NAME=\"Arch Linux (rolling)\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Arch Linux"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-19-pretty-fallback-spaces",
+    "request": {
+      "op": "parse_os_version",
+      "text": "PRETTY_NAME=\"  Some   Distro   1.0  (Codename)  \"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Some Distro 1.0"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-20-pretty-only",
+    "request": {
+      "op": "parse_os_version",
+      "text": "PRETTY_NAME=\"Ubuntu 24.04.1 LTS\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Ubuntu 24.04.1 LTS"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-23-corrupt",
+    "request": {
+      "op": "parse_os_version",
+      "text": "garbage line\nanother\n===\n",
+      "version": 1
+    },
+    "expected": {
+      "os_version": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-24-no-name",
+    "request": {
+      "op": "parse_os_version",
+      "text": "ID=debian\nVERSION_ID=\"12\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-25-overwrite",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Ubuntu\"\nNAME=\"Debian GNU/Linux\"\nID=debian\nVERSION_ID=\"12\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Debian 12"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-26-quotes",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME='Rocky Linux'\nID='rocky'\nVERSION_ID='9.3'",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Rocky Linux 9.3"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-27-truncate",
+    "request": {
+      "op": "parse_os_version",
+      "text": "PRETTY_NAME=\"XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-28-truncate-normal",
+    "request": {
+      "op": "parse_os_version",
+      "text": "NAME=\"Oracle Linux Server\"\nID=ol\nVERSION_ID=\"123456789.123456789.123456789.123456789\"",
+      "version": 1
+    },
+    "expected": {
+      "os_version": "Oracle Linux 123456789.123456789.1234567"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-29-short",
+    "request": {
+      "op": "short_distro_name",
+      "name": "Debian GNU/Linux",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Debian"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-30-short",
+    "request": {
+      "op": "short_distro_name",
+      "name": "ubuntu",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Ubuntu"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-31-short",
+    "request": {
+      "op": "short_distro_name",
+      "name": "ORACLE Linux",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Oracle Linux"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-32-short",
+    "request": {
+      "op": "short_distro_name",
+      "name": "Rocky",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Rocky Linux"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-33-short",
+    "request": {
+      "op": "short_distro_name",
+      "name": "AlmaLinux OS",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "AlmaLinux"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-34-short",
+    "request": {
+      "op": "short_distro_name",
+      "name": "CentOS Stream",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "CentOS"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-35-short",
+    "request": {
+      "op": "short_distro_name",
+      "name": "Fedora",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Fedora"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-36-short",
+    "request": {
+      "op": "short_distro_name",
+      "name": "Alpine",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Alpine"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-37-short",
+    "request": {
+      "op": "short_distro_name",
+      "name": "Arch",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Arch Linux"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-39-short",
+    "request": {
+      "op": "short_distro_name",
+      "name": "Gentoo Linux",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Gentoo"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-40-short",
+    "request": {
+      "op": "short_distro_name",
+      "name": "  'Void Linux'  ",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Void"
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-43-short",
+    "request": {
+      "op": "short_distro_name",
+      "name": "   ",
+      "version": 1
+    },
+    "expected": {
+      "short_name": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-44-short",
+    "request": {
+      "op": "short_distro_name",
+      "name": "\"\"",
+      "version": 1
+    },
+    "expected": {
+      "short_name": null
+    },
+    "rust_ok": true
+  },
+  {
+    "name": "os-incr-45-short-id-unused",
+    "request": {
+      "op": "short_distro_name",
+      "name": "Gentoo",
+      "distro_id": "debian",
+      "version": 1
+    },
+    "expected": {
+      "short_name": "Gentoo"
+    },
+    "rust_ok": true
   }
 ]

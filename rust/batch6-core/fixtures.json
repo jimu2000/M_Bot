@@ -1,0 +1,942 @@
+[
+ {
+  "name": "shape-0",
+  "op": "fmt_shape_spec",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 4,
+   "memory": 24
+  },
+  "expected": "A1.Flex（4 核 / 24GB）"
+ },
+ {
+  "name": "shape-1",
+  "op": "fmt_shape_spec",
+  "input": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "ocpus": 1,
+   "memory": 1
+  },
+  "expected": "E2.1.Micro（1 核 / 1GB）永久免费"
+ },
+ {
+  "name": "shape-2",
+  "op": "fmt_shape_spec",
+  "input": {
+   "shape": "E2.1.Micro",
+   "ocpus": 1,
+   "memory": 1
+  },
+  "expected": "E2.1.Micro（1 核 / 1GB）永久免费"
+ },
+ {
+  "name": "shape-3",
+  "op": "fmt_shape_spec",
+  "input": {
+   "shape": null,
+   "ocpus": 2,
+   "memory": 12
+  },
+  "expected": "?（2 核 / 12GB）"
+ },
+ {
+  "name": "shape-4",
+  "op": "fmt_shape_spec",
+  "input": {
+   "shape": "",
+   "ocpus": 2,
+   "memory": 12
+  },
+  "expected": "?（2 核 / 12GB）"
+ },
+ {
+  "name": "shape-5",
+  "op": "fmt_shape_spec",
+  "input": {
+   "shape": "VM.Standard.E2.1",
+   "ocpus": 1,
+   "memory": 1
+  },
+  "expected": "E2.1（1 核 / 1GB）"
+ },
+ {
+  "name": "shape-6",
+  "op": "fmt_shape_spec",
+  "input": {
+   "shape": "BM.Standard.A1.Flex",
+   "ocpus": 8,
+   "memory": 64
+  },
+  "expected": "BM.Standard.A1.Flex（8 核 / 64GB）"
+ },
+ {
+  "name": "shape-7",
+  "op": "fmt_shape_spec",
+  "input": {
+   "shape": "VM.Standard.VM.Standard.A1.Flex",
+   "ocpus": 4,
+   "memory": 24
+  },
+  "expected": "A1.Flex（4 核 / 24GB）"
+ },
+ {
+  "name": "shape-8",
+  "op": "fmt_shape_spec",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 1.5,
+   "memory": 6.5
+  },
+  "expected": "A1.Flex（1.5 核 / 6.5GB）"
+ },
+ {
+  "name": "shape-9",
+  "op": "fmt_shape_spec",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": "4",
+   "memory": "24"
+  },
+  "expected": "A1.Flex（4 核 / 24GB）"
+ },
+ {
+  "name": "igroup-0",
+  "op": "instance_group_title",
+  "input": {
+   "state": "RUNNING"
+  },
+  "expected": "🟢 运行中"
+ },
+ {
+  "name": "igroup-1",
+  "op": "instance_group_title",
+  "input": {
+   "state": "running"
+  },
+  "expected": "🟢 运行中"
+ },
+ {
+  "name": "igroup-2",
+  "op": "instance_group_title",
+  "input": {
+   "state": "STOPPED"
+  },
+  "expected": "🟡 已停止"
+ },
+ {
+  "name": "igroup-3",
+  "op": "instance_group_title",
+  "input": {
+   "state": "TERMINATED"
+  },
+  "expected": "⚫ 已终止"
+ },
+ {
+  "name": "igroup-4",
+  "op": "instance_group_title",
+  "input": {
+   "state": "PROVISIONING"
+  },
+  "expected": "❓ 其他"
+ },
+ {
+  "name": "igroup-5",
+  "op": "instance_group_title",
+  "input": {
+   "state": ""
+  },
+  "expected": "❓ 其他"
+ },
+ {
+  "name": "igroup-6",
+  "op": "instance_group_title",
+  "input": {
+   "state": null
+  },
+  "expected": "❓ 其他"
+ },
+ {
+  "name": "igroup-7",
+  "op": "instance_group_title",
+  "input": {
+   "state": " stopped "
+  },
+  "expected": "❓ 其他"
+ },
+ {
+  "name": "isort-mixed",
+  "op": "sort_instances_by_group",
+  "input": {
+   "instances": [
+    {
+     "id": "a",
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "id": "b",
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "id": "c",
+     "lifecycle-state": "TERMINATED"
+    },
+    {
+     "id": "d",
+     "lifecycle-state": "PROVISIONING"
+    },
+    {
+     "id": "e",
+     "lifecycle-state": "running"
+    },
+    {
+     "id": "f",
+     "lifecycle-state": "STOPPED"
+    }
+   ]
+  },
+  "expected": [
+   [
+    1,
+    {
+     "id": "b",
+     "lifecycle-state": "RUNNING"
+    }
+   ],
+   [
+    4,
+    {
+     "id": "e",
+     "lifecycle-state": "running"
+    }
+   ],
+   [
+    0,
+    {
+     "id": "a",
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   [
+    5,
+    {
+     "id": "f",
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   [
+    3,
+    {
+     "id": "d",
+     "lifecycle-state": "PROVISIONING"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "isort-empty",
+  "op": "sort_instances_by_group",
+  "input": {
+   "instances": []
+  },
+  "expected": []
+ },
+ {
+  "name": "isort-none",
+  "op": "sort_instances_by_group",
+  "input": {
+   "instances": null
+  },
+  "expected": []
+ },
+ {
+  "name": "isort-all-term",
+  "op": "sort_instances_by_group",
+  "input": {
+   "instances": [
+    {
+     "id": "a",
+     "lifecycle-state": "TERMINATED"
+    },
+    {
+     "id": "b",
+     "lifecycle-state": "terminated"
+    }
+   ]
+  },
+  "expected": []
+ },
+ {
+  "name": "isort-missing",
+  "op": "sort_instances_by_group",
+  "input": {
+   "instances": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b",
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "id": "c",
+     "lifecycle-state": null
+    }
+   ]
+  },
+  "expected": [
+   [
+    1,
+    {
+     "id": "b",
+     "lifecycle-state": "RUNNING"
+    }
+   ],
+   [
+    0,
+    {
+     "id": "a"
+    }
+   ],
+   [
+    2,
+    {
+     "id": "c",
+     "lifecycle-state": null
+    }
+   ]
+  ]
+ },
+ {
+  "name": "vgroup-0",
+  "op": "volume_group_title",
+  "input": {
+   "state": "AVAILABLE"
+  },
+  "expected": "🟢 可用"
+ },
+ {
+  "name": "vgroup-1",
+  "op": "volume_group_title",
+  "input": {
+   "state": "available"
+  },
+  "expected": "🟢 可用"
+ },
+ {
+  "name": "vgroup-2",
+  "op": "volume_group_title",
+  "input": {
+   "state": "TERMINATING"
+  },
+  "expected": "🟡 删除中"
+ },
+ {
+  "name": "vgroup-3",
+  "op": "volume_group_title",
+  "input": {
+   "state": "TERMINATED"
+  },
+  "expected": "⚫ 已删除"
+ },
+ {
+  "name": "vgroup-4",
+  "op": "volume_group_title",
+  "input": {
+   "state": "CREATING"
+  },
+  "expected": "❓ 其他"
+ },
+ {
+  "name": "vgroup-5",
+  "op": "volume_group_title",
+  "input": {
+   "state": ""
+  },
+  "expected": "❓ 其他"
+ },
+ {
+  "name": "vgroup-6",
+  "op": "volume_group_title",
+  "input": {
+   "state": null
+  },
+  "expected": "❓ 其他"
+ },
+ {
+  "name": "vsort-mixed",
+  "op": "sort_volumes_by_group",
+  "input": {
+   "volumes": [
+    {
+     "id": "a",
+     "lifecycle-state": "TERMINATED"
+    },
+    {
+     "id": "b",
+     "lifecycle-state": "AVAILABLE"
+    },
+    {
+     "id": "c",
+     "lifecycle-state": "CREATING"
+    },
+    {
+     "id": "d",
+     "lifecycle-state": "TERMINATING"
+    },
+    {
+     "id": "e",
+     "lifecycle-state": "available"
+    },
+    {
+     "id": "f",
+     "lifecycle-state": "TERMINATED"
+    }
+   ]
+  },
+  "expected": [
+   [
+    1,
+    {
+     "id": "b",
+     "lifecycle-state": "AVAILABLE"
+    }
+   ],
+   [
+    4,
+    {
+     "id": "e",
+     "lifecycle-state": "available"
+    }
+   ],
+   [
+    3,
+    {
+     "id": "d",
+     "lifecycle-state": "TERMINATING"
+    }
+   ],
+   [
+    0,
+    {
+     "id": "a",
+     "lifecycle-state": "TERMINATED"
+    }
+   ],
+   [
+    5,
+    {
+     "id": "f",
+     "lifecycle-state": "TERMINATED"
+    }
+   ],
+   [
+    2,
+    {
+     "id": "c",
+     "lifecycle-state": "CREATING"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "vsort-empty",
+  "op": "sort_volumes_by_group",
+  "input": {
+   "volumes": []
+  },
+  "expected": []
+ },
+ {
+  "name": "vsort-none",
+  "op": "sort_volumes_by_group",
+  "input": {
+   "volumes": null
+  },
+  "expected": []
+ },
+ {
+  "name": "dur-0",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": 0
+  },
+  "expected": "0 秒"
+ },
+ {
+  "name": "dur-1",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": 1
+  },
+  "expected": "1 秒"
+ },
+ {
+  "name": "dur-2",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": 59
+  },
+  "expected": "59 秒"
+ },
+ {
+  "name": "dur-3",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": 60
+  },
+  "expected": "1 分钟 0 秒"
+ },
+ {
+  "name": "dur-4",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": 61
+  },
+  "expected": "1 分钟 1 秒"
+ },
+ {
+  "name": "dur-5",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": 3599
+  },
+  "expected": "59 分钟 59 秒"
+ },
+ {
+  "name": "dur-6",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": 3600
+  },
+  "expected": "1 小时 0 分钟"
+ },
+ {
+  "name": "dur-7",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": 3661
+  },
+  "expected": "1 小时 1 分钟"
+ },
+ {
+  "name": "dur-8",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": 7200
+  },
+  "expected": "2 小时 0 分钟"
+ },
+ {
+  "name": "dur-9",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": 86400
+  },
+  "expected": "24 小时 0 分钟"
+ },
+ {
+  "name": "dur-10",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": 90.9
+  },
+  "expected": "1 分钟 30 秒"
+ },
+ {
+  "name": "dur-11",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": -1
+  },
+  "expected": "-1 小时 59 分钟"
+ },
+ {
+  "name": "dur-12",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": -61
+  },
+  "expected": "-1 小时 58 分钟"
+ },
+ {
+  "name": "dur-13",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": -3600
+  },
+  "expected": "-1 小时 0 分钟"
+ },
+ {
+  "name": "dur-14",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": -3661
+  },
+  "expected": "-2 小时 58 分钟"
+ },
+ {
+  "name": "dur-15",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": "120"
+  },
+  "expected": "2 分钟 0 秒"
+ },
+ {
+  "name": "dur-16",
+  "op": "fmt_duration",
+  "input": {
+   "seconds": true
+  },
+  "expected": "1 秒"
+ },
+ {
+  "name": "filter-norm-0",
+  "op": "normalize_task_filter",
+  "input": {
+   "value": "running"
+  },
+  "expected": "running"
+ },
+ {
+  "name": "filter-norm-1",
+  "op": "normalize_task_filter",
+  "input": {
+   "value": "failed"
+  },
+  "expected": "failed"
+ },
+ {
+  "name": "filter-norm-2",
+  "op": "normalize_task_filter",
+  "input": {
+   "value": "success"
+  },
+  "expected": "success"
+ },
+ {
+  "name": "filter-norm-3",
+  "op": "normalize_task_filter",
+  "input": {
+   "value": "all"
+  },
+  "expected": "all"
+ },
+ {
+  "name": "filter-norm-4",
+  "op": "normalize_task_filter",
+  "input": {
+   "value": "done"
+  },
+  "expected": "running"
+ },
+ {
+  "name": "filter-norm-5",
+  "op": "normalize_task_filter",
+  "input": {
+   "value": ""
+  },
+  "expected": "running"
+ },
+ {
+  "name": "filter-norm-6",
+  "op": "normalize_task_filter",
+  "input": {
+   "value": null
+  },
+  "expected": "running"
+ },
+ {
+  "name": "filter-norm-7",
+  "op": "normalize_task_filter",
+  "input": {
+   "value": "RUNNING"
+  },
+  "expected": "running"
+ },
+ {
+  "name": "filter-norm-8",
+  "op": "normalize_task_filter",
+  "input": {
+   "value": 1
+  },
+  "expected": "running"
+ },
+ {
+  "name": "filter-0",
+  "op": "filter_tasks",
+  "input": {
+   "tasks": [
+    {
+     "id": 1,
+     "status": "pending"
+    },
+    {
+     "id": 2,
+     "status": "running"
+    },
+    {
+     "id": 3,
+     "status": "failed"
+    },
+    {
+     "id": 4,
+     "status": "done"
+    },
+    {
+     "id": 5,
+     "status": "cancelled"
+    },
+    {
+     "id": 6
+    }
+   ],
+   "filter": "all"
+  },
+  "expected": [
+   {
+    "id": 1,
+    "status": "pending"
+   },
+   {
+    "id": 2,
+    "status": "running"
+   },
+   {
+    "id": 3,
+    "status": "failed"
+   },
+   {
+    "id": 4,
+    "status": "done"
+   },
+   {
+    "id": 5,
+    "status": "cancelled"
+   },
+   {
+    "id": 6
+   }
+  ]
+ },
+ {
+  "name": "filter-1",
+  "op": "filter_tasks",
+  "input": {
+   "tasks": [
+    {
+     "id": 1,
+     "status": "pending"
+    },
+    {
+     "id": 2,
+     "status": "running"
+    },
+    {
+     "id": 3,
+     "status": "failed"
+    },
+    {
+     "id": 4,
+     "status": "done"
+    },
+    {
+     "id": 5,
+     "status": "cancelled"
+    },
+    {
+     "id": 6
+    }
+   ],
+   "filter": "failed"
+  },
+  "expected": [
+   {
+    "id": 3,
+    "status": "failed"
+   }
+  ]
+ },
+ {
+  "name": "filter-2",
+  "op": "filter_tasks",
+  "input": {
+   "tasks": [
+    {
+     "id": 1,
+     "status": "pending"
+    },
+    {
+     "id": 2,
+     "status": "running"
+    },
+    {
+     "id": 3,
+     "status": "failed"
+    },
+    {
+     "id": 4,
+     "status": "done"
+    },
+    {
+     "id": 5,
+     "status": "cancelled"
+    },
+    {
+     "id": 6
+    }
+   ],
+   "filter": "success"
+  },
+  "expected": [
+   {
+    "id": 4,
+    "status": "done"
+   }
+  ]
+ },
+ {
+  "name": "filter-3",
+  "op": "filter_tasks",
+  "input": {
+   "tasks": [
+    {
+     "id": 1,
+     "status": "pending"
+    },
+    {
+     "id": 2,
+     "status": "running"
+    },
+    {
+     "id": 3,
+     "status": "failed"
+    },
+    {
+     "id": 4,
+     "status": "done"
+    },
+    {
+     "id": 5,
+     "status": "cancelled"
+    },
+    {
+     "id": 6
+    }
+   ],
+   "filter": "running"
+  },
+  "expected": [
+   {
+    "id": 1,
+    "status": "pending"
+   },
+   {
+    "id": 2,
+    "status": "running"
+   }
+  ]
+ },
+ {
+  "name": "filter-4",
+  "op": "filter_tasks",
+  "input": {
+   "tasks": [
+    {
+     "id": 1,
+     "status": "pending"
+    },
+    {
+     "id": 2,
+     "status": "running"
+    },
+    {
+     "id": 3,
+     "status": "failed"
+    },
+    {
+     "id": 4,
+     "status": "done"
+    },
+    {
+     "id": 5,
+     "status": "cancelled"
+    },
+    {
+     "id": 6
+    }
+   ],
+   "filter": "bogus"
+  },
+  "expected": [
+   {
+    "id": 1,
+    "status": "pending"
+   },
+   {
+    "id": 2,
+    "status": "running"
+   }
+  ]
+ },
+ {
+  "name": "filter-5",
+  "op": "filter_tasks",
+  "input": {
+   "tasks": [
+    {
+     "id": 1,
+     "status": "pending"
+    },
+    {
+     "id": 2,
+     "status": "running"
+    },
+    {
+     "id": 3,
+     "status": "failed"
+    },
+    {
+     "id": 4,
+     "status": "done"
+    },
+    {
+     "id": 5,
+     "status": "cancelled"
+    },
+    {
+     "id": 6
+    }
+   ],
+   "filter": null
+  },
+  "expected": [
+   {
+    "id": 1,
+    "status": "pending"
+   },
+   {
+    "id": 2,
+    "status": "running"
+   }
+  ]
+ },
+ {
+  "name": "filter-empty",
+  "op": "filter_tasks",
+  "input": {
+   "tasks": [],
+   "filter": "all"
+  },
+  "expected": []
+ },
+ {
+  "name": "filter-none",
+  "op": "filter_tasks",
+  "input": {
+   "tasks": null,
+   "filter": "failed"
+  },
+  "expected": []
+ }
+]

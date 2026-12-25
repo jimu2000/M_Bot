@@ -1,0 +1,1017 @@
+[
+ {
+  "name": "cap-full",
+  "op": "capability_dict",
+  "input": {
+   "caller": "ocid1.user.oc1..fakeadmin1",
+   "role": "super_admin",
+   "is_admin": true,
+   "can_manage": true,
+   "can_list": true,
+   "can_billing": true,
+   "known": true,
+   "source": "protected_list",
+   "groups": [
+    "Operators",
+    "Administrators",
+    "Operators"
+   ]
+  },
+  "expected": {
+   "caller_ocid_suffix": "min1",
+   "role": "super_admin",
+   "is_admin_profile": true,
+   "can_manage_users": true,
+   "can_manage_admins": true,
+   "can_list_users": true,
+   "can_read_billing": true,
+   "capability_known": true,
+   "source": "protected_list",
+   "groups": [
+    "Administrators",
+    "Operators"
+   ]
+  }
+ },
+ {
+  "name": "cap-low",
+  "op": "capability_dict",
+  "input": {
+   "caller": "ocid1.user.oc1..fakeuser22",
+   "role": "readonly",
+   "is_admin": false,
+   "can_manage": false,
+   "can_list": true,
+   "can_billing": false,
+   "known": true,
+   "source": "probes",
+   "groups": []
+  },
+  "expected": {
+   "caller_ocid_suffix": "er22",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": true,
+   "can_read_billing": false,
+   "capability_known": true,
+   "source": "probes",
+   "groups": []
+  }
+ },
+ {
+  "name": "cap-no-caller",
+  "op": "capability_dict",
+  "input": {
+   "caller": null,
+   "role": null,
+   "source": "unknown"
+  },
+  "expected": {
+   "caller_ocid_suffix": "",
+   "role": null,
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": false,
+   "source": "unknown",
+   "groups": []
+  }
+ },
+ {
+  "name": "cap-short-caller",
+  "op": "capability_dict",
+  "input": {
+   "caller": "abc",
+   "role": "x",
+   "is_admin": 1,
+   "source": "s",
+   "groups": null
+  },
+  "expected": {
+   "caller_ocid_suffix": "????",
+   "role": "x",
+   "is_admin_profile": true,
+   "can_manage_users": false,
+   "can_manage_admins": true,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": false,
+   "source": "s",
+   "groups": []
+  }
+ },
+ {
+  "name": "cap-four-caller",
+  "op": "capability_dict",
+  "input": {
+   "caller": "abcd",
+   "role": "x",
+   "source": "s"
+  },
+  "expected": {
+   "caller_ocid_suffix": "????",
+   "role": "x",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": false,
+   "source": "s",
+   "groups": []
+  }
+ },
+ {
+  "name": "cap-five-caller",
+  "op": "capability_dict",
+  "input": {
+   "caller": "abcde",
+   "role": "x",
+   "can_manage": "yes",
+   "source": "s",
+   "groups": [
+    "b",
+    "a",
+    "b",
+    1
+   ]
+  },
+  "expected": {
+   "caller_ocid_suffix": "bcde",
+   "role": "x",
+   "is_admin_profile": false,
+   "can_manage_users": true,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": false,
+   "source": "s",
+   "groups": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ {
+  "name": "cap-groups-nonlist",
+  "op": "capability_dict",
+  "input": {
+   "caller": "ocid1.user.oc1..fakeadmin1",
+   "role": "r",
+   "source": "s",
+   "groups": "Administrators"
+  },
+  "expected": {
+   "caller_ocid_suffix": "min1",
+   "role": "r",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": false,
+   "source": "s",
+   "groups": []
+  }
+ },
+ {
+  "name": "detect-actor-none",
+  "op": "detect_capability",
+  "input": {
+   "actor": null,
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": []
+  },
+  "expected": {
+   "caller_ocid_suffix": "",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": false,
+   "source": "unknown",
+   "groups": []
+  }
+ },
+ {
+  "name": "detect-actor-blank",
+  "op": "detect_capability",
+  "input": {
+   "actor": "  ",
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": []
+  },
+  "expected": {
+   "caller_ocid_suffix": "",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": false,
+   "source": "unknown",
+   "groups": []
+  }
+ },
+ {
+  "name": "detect-actor-nonstring",
+  "op": "detect_capability",
+  "input": {
+   "actor": 123,
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": []
+  },
+  "expected": {
+   "caller_ocid_suffix": "",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": false,
+   "source": "unknown",
+   "groups": []
+  }
+ },
+ {
+  "name": "detect-corrupt",
+  "op": "detect_capability",
+  "input": {
+   "actor": "ocid1.user.oc1..fakeuser22",
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": true,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": []
+  },
+  "expected": {
+   "caller_ocid_suffix": "er22",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": false,
+   "source": "protected_list_unavailable",
+   "groups": []
+  }
+ },
+ {
+  "name": "detect-corrupt-bootstrap",
+  "op": "detect_capability",
+  "input": {
+   "actor": "ocid1.user.oc1..fakeuser22",
+   "role": "readonly",
+   "protected": [],
+   "list_corrupt": true,
+   "bootstrap": true,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": []
+  },
+  "expected": {
+   "caller_ocid_suffix": "er22",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": false,
+   "source": "protected_list_unavailable",
+   "groups": []
+  }
+ },
+ {
+  "name": "detect-empty-no-bootstrap",
+  "op": "detect_capability",
+  "input": {
+   "actor": "ocid1.user.oc1..fakeuser22",
+   "role": "readonly",
+   "protected": [],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": []
+  },
+  "expected": {
+   "caller_ocid_suffix": "er22",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": false,
+   "source": "protected_list_unavailable",
+   "groups": []
+  }
+ },
+ {
+  "name": "detect-empty-bootstrap",
+  "op": "detect_capability",
+  "input": {
+   "actor": "ocid1.user.oc1..fakeuser22",
+   "role": "readonly",
+   "protected": [],
+   "list_corrupt": false,
+   "bootstrap": true,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": []
+  },
+  "expected": {
+   "caller_ocid_suffix": "er22",
+   "role": "readonly",
+   "is_admin_profile": true,
+   "can_manage_users": true,
+   "can_manage_admins": true,
+   "can_list_users": true,
+   "can_read_billing": true,
+   "capability_known": true,
+   "source": "bootstrap",
+   "groups": []
+  }
+ },
+ {
+  "name": "detect-protected-hit",
+  "op": "detect_capability",
+  "input": {
+   "actor": "ocid1.user.oc1..fakeadmin1",
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": []
+  },
+  "expected": {
+   "caller_ocid_suffix": "min1",
+   "role": "readonly",
+   "is_admin_profile": true,
+   "can_manage_users": true,
+   "can_manage_admins": true,
+   "can_list_users": true,
+   "can_read_billing": true,
+   "capability_known": true,
+   "source": "protected_list",
+   "groups": []
+  }
+ },
+ {
+  "name": "detect-protected-spaces",
+  "op": "detect_capability",
+  "input": {
+   "actor": " ocid1.user.oc1..fakeadmin1 ",
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": []
+  },
+  "expected": {
+   "caller_ocid_suffix": "min1",
+   "role": "readonly",
+   "is_admin_profile": true,
+   "can_manage_users": true,
+   "can_manage_admins": true,
+   "can_list_users": true,
+   "can_read_billing": true,
+   "capability_known": true,
+   "source": "protected_list",
+   "groups": []
+  }
+ },
+ {
+  "name": "detect-no-cli",
+  "op": "detect_capability",
+  "input": {
+   "actor": "ocid1.user.oc1..fakeuser22",
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": false,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": []
+  },
+  "expected": {
+   "caller_ocid_suffix": "er22",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": false,
+   "source": "unknown",
+   "groups": []
+  }
+ },
+ {
+  "name": "detect-no-tenancy",
+  "op": "detect_capability",
+  "input": {
+   "actor": "ocid1.user.oc1..fakeuser22",
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": null,
+   "can_list": true,
+   "groups": []
+  },
+  "expected": {
+   "caller_ocid_suffix": "er22",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": false,
+   "source": "unknown",
+   "groups": []
+  }
+ },
+ {
+  "name": "detect-admin-group",
+  "op": "detect_capability",
+  "input": {
+   "actor": "ocid1.user.oc1..fakeuser22",
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": [
+    "Administrators",
+    "Operators"
+   ]
+  },
+  "expected": {
+   "caller_ocid_suffix": "er22",
+   "role": "readonly",
+   "is_admin_profile": true,
+   "can_manage_users": true,
+   "can_manage_admins": true,
+   "can_list_users": true,
+   "can_read_billing": true,
+   "capability_known": true,
+   "source": "admin_group",
+   "groups": [
+    "Administrators",
+    "Operators"
+   ]
+  }
+ },
+ {
+  "name": "detect-managers",
+  "op": "detect_capability",
+  "input": {
+   "actor": "ocid1.user.oc1..fakeuser22",
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": [
+    "MBOT_User_Managers"
+   ]
+  },
+  "expected": {
+   "caller_ocid_suffix": "er22",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": true,
+   "can_manage_admins": false,
+   "can_list_users": true,
+   "can_read_billing": false,
+   "capability_known": true,
+   "source": "probes",
+   "groups": [
+    "MBOT_User_Managers"
+   ]
+  }
+ },
+ {
+  "name": "detect-billing",
+  "op": "detect_capability",
+  "input": {
+   "actor": "ocid1.user.oc1..fakeuser22",
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": false,
+   "groups": [
+    "MBOT_Billing_Readers"
+   ]
+  },
+  "expected": {
+   "caller_ocid_suffix": "er22",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": true,
+   "capability_known": true,
+   "source": "probes",
+   "groups": [
+    "MBOT_Billing_Readers"
+   ]
+  }
+ },
+ {
+  "name": "detect-both-groups",
+  "op": "detect_capability",
+  "input": {
+   "actor": "ocid1.user.oc1..fakeuser22",
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": [
+    "MBOT_Billing_Readers",
+    "MBOT_User_Managers",
+    "MBOT_User_Managers"
+   ]
+  },
+  "expected": {
+   "caller_ocid_suffix": "er22",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": true,
+   "can_manage_admins": false,
+   "can_list_users": true,
+   "can_read_billing": true,
+   "capability_known": true,
+   "source": "probes",
+   "groups": [
+    "MBOT_Billing_Readers",
+    "MBOT_User_Managers"
+   ]
+  }
+ },
+ {
+  "name": "detect-no-groups",
+  "op": "detect_capability",
+  "input": {
+   "actor": "ocid1.user.oc1..fakeuser22",
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": false,
+   "groups": []
+  },
+  "expected": {
+   "caller_ocid_suffix": "er22",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": false,
+   "can_read_billing": false,
+   "capability_known": true,
+   "source": "probes",
+   "groups": []
+  }
+ },
+ {
+  "name": "detect-groups-none",
+  "op": "detect_capability",
+  "input": {
+   "actor": "ocid1.user.oc1..fakeuser22",
+   "role": "readonly",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ],
+   "list_corrupt": false,
+   "bootstrap": false,
+   "has_cli": true,
+   "tenancy": "ocid1.tenancy.oc1..fake",
+   "can_list": true,
+   "groups": null
+  },
+  "expected": {
+   "caller_ocid_suffix": "er22",
+   "role": "readonly",
+   "is_admin_profile": false,
+   "can_manage_users": false,
+   "can_manage_admins": false,
+   "can_list_users": true,
+   "can_read_billing": false,
+   "capability_known": true,
+   "source": "probes",
+   "groups": []
+  }
+ },
+ {
+  "name": "req-admin-ok",
+  "op": "require_admin",
+  "input": {
+   "cap": {
+    "is_admin_profile": true
+   }
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "req-admin-low",
+  "op": "require_admin",
+  "input": {
+   "cap": {
+    "is_admin_profile": false
+   }
+  },
+  "expected": [
+   false,
+   "当前 Oracle 账号权限不足：该操作需要管理员 profile（Administrators 组成员，或受保护的高级管理员账号），当前账号为低权账号。请切换到管理员账号的 profile 后再试，或请高级管理员操作。"
+  ]
+ },
+ {
+  "name": "req-admin-none",
+  "op": "require_admin",
+  "input": {
+   "cap": null
+  },
+  "expected": [
+   false,
+   "当前 Oracle 账号权限不足：该操作需要管理员 profile（Administrators 组成员，或受保护的高级管理员账号），当前账号为低权账号。请切换到管理员账号的 profile 后再试，或请高级管理员操作。"
+  ]
+ },
+ {
+  "name": "req-admin-empty",
+  "op": "require_admin",
+  "input": {
+   "cap": {}
+  },
+  "expected": [
+   false,
+   "当前 Oracle 账号权限不足：该操作需要管理员 profile（Administrators 组成员，或受保护的高级管理员账号），当前账号为低权账号。请切换到管理员账号的 profile 后再试，或请高级管理员操作。"
+  ]
+ },
+ {
+  "name": "req-manage-ok",
+  "op": "require_manage_users",
+  "input": {
+   "cap": {
+    "can_manage_users": 1
+   }
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "req-manage-low",
+  "op": "require_manage_users",
+  "input": {
+   "cap": {
+    "can_manage_users": false,
+    "is_admin_profile": true
+   }
+  },
+  "expected": [
+   false,
+   "当前 Oracle 账号权限不足：该操作需要有管理 IAM 用户权限的账号（Administrators 组，或 MBOT_User_Managers 组成员），当前账号没有管理用户的权限。请切换到有权限的账号的 profile 后再试，或请高级管理员操作。"
+  ]
+ },
+ {
+  "name": "req-manage-nonstring",
+  "op": "require_manage_users",
+  "input": {
+   "cap": "x"
+  },
+  "expected": [
+   false,
+   "当前 Oracle 账号权限不足：该操作需要有管理 IAM 用户权限的账号（Administrators 组，或 MBOT_User_Managers 组成员），当前账号没有管理用户的权限。请切换到有权限的账号的 profile 后再试，或请高级管理员操作。"
+  ]
+ },
+ {
+  "name": "authz-0",
+  "op": "is_authz_failure",
+  "input": {
+   "text": "NotAuthorizedOrNotFound"
+  },
+  "expected": true
+ },
+ {
+  "name": "authz-1",
+  "op": "is_authz_failure",
+  "input": {
+   "text": "User is not authorized to perform"
+  },
+  "expected": true
+ },
+ {
+  "name": "authz-2",
+  "op": "is_authz_failure",
+  "input": {
+   "text": "Authorization failed for request"
+  },
+  "expected": true
+ },
+ {
+  "name": "authz-3",
+  "op": "is_authz_failure",
+  "input": {
+   "text": "not authorised"
+  },
+  "expected": true
+ },
+ {
+  "name": "authz-4",
+  "op": "is_authz_failure",
+  "input": {
+   "text": "NOT AUTHORIZED"
+  },
+  "expected": true
+ },
+ {
+  "name": "authz-5",
+  "op": "is_authz_failure",
+  "input": {
+   "text": "some other error"
+  },
+  "expected": false
+ },
+ {
+  "name": "authz-6",
+  "op": "is_authz_failure",
+  "input": {
+   "text": ""
+  },
+  "expected": false
+ },
+ {
+  "name": "authz-7",
+  "op": "is_authz_failure",
+  "input": {
+   "text": null
+  },
+  "expected": false
+ },
+ {
+  "name": "authz-8",
+  "op": "is_authz_failure",
+  "input": {
+   "text": 0
+  },
+  "expected": false
+ },
+ {
+  "name": "authz-9",
+  "op": "is_authz_failure",
+  "input": {
+   "text": "prefix NotAuthorizedOrNotFound suffix"
+  },
+  "expected": true
+ },
+ {
+  "name": "cfg-default",
+  "op": "config_user",
+  "input": {
+   "profile": "DEFAULT",
+   "text": "[DEFAULT]\nuser = ocid1.user.oc1..default1\nregion = ap-singapore-1\n[ACCOUNT2]\nuser=ocid1.user.oc1..acct2\nfingerprint = aa:bb\n"
+  },
+  "expected": "ocid1.user.oc1..default1"
+ },
+ {
+  "name": "cfg-acct2",
+  "op": "config_user",
+  "input": {
+   "profile": "ACCOUNT2",
+   "text": "[DEFAULT]\nuser = ocid1.user.oc1..default1\nregion = ap-singapore-1\n[ACCOUNT2]\nuser=ocid1.user.oc1..acct2\nfingerprint = aa:bb\n"
+  },
+  "expected": "ocid1.user.oc1..acct2"
+ },
+ {
+  "name": "cfg-missing-profile",
+  "op": "config_user",
+  "input": {
+   "profile": "ACCOUNT3",
+   "text": "[DEFAULT]\nuser = ocid1.user.oc1..default1\nregion = ap-singapore-1\n[ACCOUNT2]\nuser=ocid1.user.oc1..acct2\nfingerprint = aa:bb\n"
+  },
+  "expected": null
+ },
+ {
+  "name": "cfg-no-fallback",
+  "op": "config_user",
+  "input": {
+   "profile": "ACCOUNT2",
+   "text": "[DEFAULT]\nuser = ocid1.user.oc1..d1\n"
+  },
+  "expected": null
+ },
+ {
+  "name": "cfg-colon",
+  "op": "config_user",
+  "input": {
+   "profile": "P",
+   "text": "[P]\nuser: ocid1.user.oc1..colon\n"
+  },
+  "expected": "ocid1.user.oc1..colon"
+ },
+ {
+  "name": "cfg-key-case",
+  "op": "config_user",
+  "input": {
+   "profile": "P",
+   "text": "[P]\nUSER = ocid1.user.oc1..upper\n"
+  },
+  "expected": "ocid1.user.oc1..upper"
+ },
+ {
+  "name": "cfg-comments",
+  "op": "config_user",
+  "input": {
+   "profile": "P",
+   "text": "; hi\n# hi\n[P]\n;user = wrong\nuser = right1\n"
+  },
+  "expected": "right1"
+ },
+ {
+  "name": "cfg-empty-value",
+  "op": "config_user",
+  "input": {
+   "profile": "P",
+   "text": "[P]\nuser =\n"
+  },
+  "expected": null
+ },
+ {
+  "name": "cfg-no-user",
+  "op": "config_user",
+  "input": {
+   "profile": "P",
+   "text": "[P]\nregion = x\n"
+  },
+  "expected": null
+ },
+ {
+  "name": "cfg-profile-falsy",
+  "op": "config_user",
+  "input": {
+   "profile": "",
+   "text": "[DEFAULT]\nuser = ocid1.user.oc1..default1\nregion = ap-singapore-1\n[ACCOUNT2]\nuser=ocid1.user.oc1..acct2\nfingerprint = aa:bb\n"
+  },
+  "expected": null
+ },
+ {
+  "name": "cfg-text-none",
+  "op": "config_user",
+  "input": {
+   "profile": "P",
+   "text": null
+  },
+  "expected": null
+ },
+ {
+  "name": "cfg-dup-section",
+  "op": "config_user",
+  "input": {
+   "profile": "P",
+   "text": "[P]\nuser = a1\n[P]\nuser = a2\n"
+  },
+  "expected": null
+ },
+ {
+  "name": "cfg-dup-key",
+  "op": "config_user",
+  "input": {
+   "profile": "P",
+   "text": "[P]\nuser = a1\nuser = a2\n"
+  },
+  "expected": null
+ },
+ {
+  "name": "cfg-malformed",
+  "op": "config_user",
+  "input": {
+   "profile": "P",
+   "text": "user = a1\n"
+  },
+  "expected": null
+ },
+ {
+  "name": "cfg-bad-section",
+  "op": "config_user",
+  "input": {
+   "profile": "P",
+   "text": "[P\nuser = a1\n"
+  },
+  "expected": null
+ },
+ {
+  "name": "cfg-section-spaces",
+  "op": "config_user",
+  "input": {
+   "profile": "P",
+   "text": "[ P ]\nuser = spaced1\n"
+  },
+  "expected": "spaced1"
+ },
+ {
+  "name": "cfg-value-spaces",
+  "op": "config_user",
+  "input": {
+   "profile": "P",
+   "text": "[P]\nuser =   ocid1.user.oc1..trim  \n"
+  },
+  "expected": "ocid1.user.oc1..trim"
+ },
+ {
+  "name": "cfg-inline-semicolon",
+  "op": "config_user",
+  "input": {
+   "profile": "P",
+   "text": "[P]\nuser = abc ; note\n"
+  },
+  "expected": "abc ; note"
+ }
+]

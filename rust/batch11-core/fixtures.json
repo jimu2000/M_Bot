@@ -1,0 +1,515 @@
+[
+ {
+  "name": "tail-0",
+  "op": "tail",
+  "input": {
+   "ocid": "ocid1.instance.oc1.ap-singapore-1.aaaa1234"
+  },
+  "expected": "…1234"
+ },
+ {
+  "name": "tail-1",
+  "op": "tail",
+  "input": {
+   "ocid": ""
+  },
+  "expected": "?"
+ },
+ {
+  "name": "tail-2",
+  "op": "tail",
+  "input": {
+   "ocid": null
+  },
+  "expected": "?"
+ },
+ {
+  "name": "tail-3",
+  "op": "tail",
+  "input": {
+   "ocid": "ab"
+  },
+  "expected": "…ab"
+ },
+ {
+  "name": "tail-4",
+  "op": "tail",
+  "input": {
+   "ocid": "abcd"
+  },
+  "expected": "…abcd"
+ },
+ {
+  "name": "tail-5",
+  "op": "tail",
+  "input": {
+   "ocid": "abcde"
+  },
+  "expected": "…bcde"
+ },
+ {
+  "name": "fmt_instance_list-6",
+  "op": "fmt_instance_list",
+  "input": {
+   "instances": [],
+   "profile": "账号甲"
+  },
+  "expected": "[账号甲] 该账号下没有实例。"
+ },
+ {
+  "name": "fmt_instance_list-7",
+  "op": "fmt_instance_list",
+  "input": {
+   "instances": null,
+   "profile": "账号甲"
+  },
+  "expected": "[账号甲] 该账号下没有实例。"
+ },
+ {
+  "name": "fmt_instance_list-8",
+  "op": "fmt_instance_list",
+  "input": {
+   "instances": [
+    {
+     "lifecycle-state": "TERMINATED"
+    },
+    {
+     "lifecycle-state": "terminated"
+    }
+   ],
+   "profile": "乙"
+  },
+  "expected": "[乙] 没有可显示的实例（已终止的实例已隐藏）。"
+ },
+ {
+  "name": "fmt_instance_list-9",
+  "op": "fmt_instance_list",
+  "input": {
+   "instances": [
+    {
+     "lifecycle-state": "RUNNING"
+    }
+   ],
+   "profile": "甲"
+  },
+  "expected": "[甲] 实例列表（1 台）：\n🟢 运行中 1 台\n\n点下面按钮查看详情或操作。"
+ },
+ {
+  "name": "fmt_instance_list-10",
+  "op": "fmt_instance_list",
+  "input": {
+   "instances": [
+    {
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "lifecycle-state": "running"
+    },
+    {
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "lifecycle-state": "PROVISIONING"
+    },
+    {
+     "lifecycle-state": "TERMINATED"
+    },
+    {},
+    {
+     "lifecycle-state": null
+    }
+   ],
+   "profile": "甲"
+  },
+  "expected": "[甲] 实例列表（6 台）：\n🟢 运行中 2 台 · 🟡 已停止 1 台 · ❓ 其他 3 台\n\n点下面按钮查看详情或操作。"
+ },
+ {
+  "name": "fmt_instance_list-11",
+  "op": "fmt_instance_list",
+  "input": {
+   "instances": [
+    {
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   "profile": "丙"
+  },
+  "expected": "[丙] 实例列表（2 台）：\n🟡 已停止 2 台\n\n点下面按钮查看详情或操作。"
+ },
+ {
+  "name": "fmt_quota_summary-12",
+  "op": "fmt_quota_summary",
+  "input": {
+   "profile": "甲",
+   "summary": {
+    "overall_ok": true,
+    "ocpu_used": 3,
+    "ocpu_limit": 4,
+    "memory_used_gb": 18,
+    "memory_limit_gb": 24,
+    "count": 1,
+    "limit": 2,
+    "used_gb": 141,
+    "limit_gb": 200
+   }
+  },
+  "expected": "[甲] 免费额度（✅ 未超限）：\n\nA1.Flex：3/4 核，18/24GB\nE2.1.Micro：1/2 台\n启动盘：141/200GB"
+ },
+ {
+  "name": "fmt_quota_summary-13",
+  "op": "fmt_quota_summary",
+  "input": {
+   "profile": "乙",
+   "summary": {
+    "overall_ok": false,
+    "ocpu_used": 5,
+    "ocpu_limit": 4,
+    "memory_used_gb": 30.5,
+    "memory_limit_gb": 24,
+    "count": 3,
+    "limit": 2,
+    "used_gb": 210,
+    "limit_gb": 200
+   }
+  },
+  "expected": "[乙] 免费额度（⚠️ 已超限）：\n\nA1.Flex：5/4 核，30.5/24GB\nE2.1.Micro：3/2 台\n启动盘：210/200GB"
+ },
+ {
+  "name": "fmt_quota_summary-14",
+  "op": "fmt_quota_summary",
+  "input": {
+   "profile": "丙",
+   "summary": {}
+  },
+  "expected": "[丙] 免费额度（⚠️ 已超限）：\n\nA1.Flex：None/None 核，None/NoneGB\nE2.1.Micro：None/None 台\n启动盘：None/NoneGB"
+ },
+ {
+  "name": "fmt_quota_summary-15",
+  "op": "fmt_quota_summary",
+  "input": {
+   "profile": "丁",
+   "summary": null
+  },
+  "expected": "[丁] 免费额度（⚠️ 已超限）：\n\nA1.Flex：None/None 核，None/NoneGB\nE2.1.Micro：None/None 台\n启动盘：None/NoneGB"
+ },
+ {
+  "name": "fmt_error-16",
+  "op": "fmt_error",
+  "input": {
+   "kind": "capacity",
+   "detail": "假详情 fake"
+  },
+  "expected": "❌ 无容量（Out of host capacity）：机房暂时没货，请稍后再试。"
+ },
+ {
+  "name": "fmt_error-17",
+  "op": "fmt_error",
+  "input": {
+   "kind": "rate_limit",
+   "detail": "假详情 fake"
+  },
+  "expected": "❌ API 限流（429）：请求太频繁，机器人已自动退避，请稍后再试。"
+ },
+ {
+  "name": "fmt_error-18",
+  "op": "fmt_error",
+  "input": {
+   "kind": "quota",
+   "detail": "假详情 fake"
+  },
+  "expected": "❌ 配额不足：免费额度已用完，继续重试也没用，请先释放资源或换账号。"
+ },
+ {
+  "name": "fmt_error-19",
+  "op": "fmt_error",
+  "input": {
+   "kind": "auth",
+   "detail": "假详情 fake"
+  },
+  "expected": "❌ 认证失败：请检查 ~/oci_config 与 API 密钥是否正确。"
+ },
+ {
+  "name": "fmt_error-20",
+  "op": "fmt_error",
+  "input": {
+   "kind": "not_found",
+   "detail": "假详情 fake"
+  },
+  "expected": "❌ 资源不存在：可能已被删除，请刷新列表后再试。"
+ },
+ {
+  "name": "fmt_error-21",
+  "op": "fmt_error",
+  "input": {
+   "kind": "oci",
+   "detail": "假详情 fake"
+  },
+  "expected": "❌ OCI 调用失败：假详情 fake"
+ },
+ {
+  "name": "fmt_error-22",
+  "op": "fmt_error",
+  "input": {
+   "kind": "other",
+   "detail": "假详情 fake"
+  },
+  "expected": "❌ 出错了：假详情 fake"
+ },
+ {
+  "name": "fmt_error-23",
+  "op": "fmt_error",
+  "input": {
+   "kind": null,
+   "detail": "假详情 fake"
+  },
+  "expected": "❌ 出错了：假详情 fake"
+ },
+ {
+  "name": "fmt_error-24",
+  "op": "fmt_error",
+  "input": {
+   "kind": "",
+   "detail": "假详情 fake"
+  },
+  "expected": "❌ 出错了：假详情 fake"
+ },
+ {
+  "name": "fmt_instance_detail-25",
+  "op": "fmt_instance_detail",
+  "input": {
+   "inst": {
+    "display-name": "vm<甲>&\"1\"",
+    "id": "ocid1.instance.oc1..zzzz9999",
+    "shape": "VM.Standard.A1.Flex",
+    "shape-config": {
+     "ocpus": 4,
+     "memory-in-gbs": 24
+    },
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-1",
+    "time-created": "2026-12-25T10:11:12.345Z"
+   },
+   "public_ip": "203.0.113.10",
+   "cpu_model": "FakeCPU X1",
+   "cpu_error": null,
+   "os_version": "Debian 13",
+   "has_root_password": true,
+   "domains": [
+    "a.example.com",
+    "b<x>.example.com"
+   ],
+   "domain_status": "ok"
+  },
+  "expected": "🖥️ vm&lt;甲&gt;&amp;\"1\"\nID：…9999\n状态：RUNNING\n规格：A1.Flex（4 核 / 24GB）\nCPU 型号：FakeCPU X1\n系统版本：Debian 13\n可用域：AD-1\n创建时间：2026-12-25 10:11:12\nSSH连接密码：已保存\n公网 IP：203.0.113.10\n域名：a.example.com、b&lt;x&gt;.example.com"
+ },
+ {
+  "name": "fmt_instance_detail-26",
+  "op": "fmt_instance_detail",
+  "input": {
+   "inst": {
+    "data": {
+     "display-name": "vm<甲>&\"1\"",
+     "id": "ocid1.instance.oc1..zzzz9999",
+     "shape": "VM.Standard.A1.Flex",
+     "shape-config": {
+      "ocpus": 4,
+      "memory-in-gbs": 24
+     },
+     "lifecycle-state": "RUNNING",
+     "availability-domain": "AD-1",
+     "time-created": "2026-12-25T10:11:12.345Z"
+    }
+   },
+   "public_ip": null,
+   "cpu_model": null,
+   "cpu_error": "连接超时",
+   "os_version": null,
+   "has_root_password": false,
+   "domains": [
+    "a.example.com"
+   ],
+   "domain_status": "partial"
+  },
+  "expected": "🖥️ vm&lt;甲&gt;&amp;\"1\"\nID：…9999\n状态：RUNNING\n规格：A1.Flex（4 核 / 24GB）\nCPU 型号：检测失败（连接超时）\n系统版本：未知\n可用域：AD-1\n创建时间：2026-12-25 10:11:12\nSSH连接密码：未保存\n域名：a.example.com（部分 Zone 查询失败，可能不完整）"
+ },
+ {
+  "name": "fmt_instance_detail-27",
+  "op": "fmt_instance_detail",
+  "input": {
+   "inst": {
+    "data": null,
+    "display-name": "vm<甲>&\"1\"",
+    "id": "ocid1.instance.oc1..zzzz9999",
+    "shape": "VM.Standard.A1.Flex",
+    "shape-config": {
+     "ocpus": 4,
+     "memory-in-gbs": 24
+    },
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-1",
+    "time-created": "2026-12-25T10:11:12.345Z"
+   },
+   "cpu_model": "",
+   "cpu_error": "",
+   "has_root_password": false,
+   "domains": [],
+   "domain_status": "unknown"
+  },
+  "expected": "🖥️ vm&lt;甲&gt;&amp;\"1\"\nID：…9999\n状态：RUNNING\n规格：A1.Flex（4 核 / 24GB）\nCPU 型号：未知\n系统版本：未知\n可用域：AD-1\n创建时间：2026-12-25 10:11:12\nSSH连接密码：未保存\n域名：未知（查不到绑定关系）"
+ },
+ {
+  "name": "fmt_instance_detail-28",
+  "op": "fmt_instance_detail",
+  "input": {
+   "inst": {
+    "display-name": "vm<甲>&\"1\"",
+    "id": "ocid1.instance.oc1..zzzz9999",
+    "shape": "VM.Standard.A1.Flex",
+    "shape-config": {
+     "ocpus": 4,
+     "memory-in-gbs": 24
+    },
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-1",
+    "time-created": "2026-12-25T10:11:12.345Z"
+   },
+   "has_root_password": true,
+   "domains": [],
+   "domain_status": "no_ip"
+  },
+  "expected": "🖥️ vm&lt;甲&gt;&amp;\"1\"\nID：…9999\n状态：RUNNING\n规格：A1.Flex（4 核 / 24GB）\nCPU 型号：未知\n系统版本：未知\n可用域：AD-1\n创建时间：2026-12-25 10:11:12\nSSH连接密码：已保存\n域名：无公网 IP"
+ },
+ {
+  "name": "fmt_instance_detail-29",
+  "op": "fmt_instance_detail",
+  "input": {
+   "inst": {
+    "display-name": "vm<甲>&\"1\"",
+    "id": "ocid1.instance.oc1..zzzz9999",
+    "shape": "VM.Standard.A1.Flex",
+    "shape-config": {
+     "ocpus": 4,
+     "memory-in-gbs": 24
+    },
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-1",
+    "time-created": "2026-12-25T10:11:12.345Z"
+   },
+   "has_root_password": true,
+   "domains": null,
+   "domain_status": "unbound"
+  },
+  "expected": "🖥️ vm&lt;甲&gt;&amp;\"1\"\nID：…9999\n状态：RUNNING\n规格：A1.Flex（4 核 / 24GB）\nCPU 型号：未知\n系统版本：未知\n可用域：AD-1\n创建时间：2026-12-25 10:11:12\nSSH连接密码：已保存\n域名：未绑定（点下方🌐绑定域名）"
+ },
+ {
+  "name": "fmt_instance_detail-30",
+  "op": "fmt_instance_detail",
+  "input": {
+   "inst": {
+    "display-name": "vm<甲>&\"1\"",
+    "id": "ocid1.instance.oc1..zzzz9999",
+    "shape": "VM.Standard.A1.Flex",
+    "shape-config": {
+     "ocpus": 4,
+     "memory-in-gbs": 24
+    },
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-1",
+    "time-created": "2026-12-25T10:11:12.345Z"
+   },
+   "has_root_password": true,
+   "domains": [],
+   "domain_status": "partial"
+  },
+  "expected": "🖥️ vm&lt;甲&gt;&amp;\"1\"\nID：…9999\n状态：RUNNING\n规格：A1.Flex（4 核 / 24GB）\nCPU 型号：未知\n系统版本：未知\n可用域：AD-1\n创建时间：2026-12-25 10:11:12\nSSH连接密码：已保存\n域名：未绑定（点下方🌐绑定域名）"
+ },
+ {
+  "name": "fmt_instance_detail-31",
+  "op": "fmt_instance_detail",
+  "input": {
+   "inst": {
+    "display-name": "vm<甲>&\"1\"",
+    "id": "ocid1.instance.oc1..zzzz9999",
+    "shape": "VM.Standard.A1.Flex",
+    "shape-config": {
+     "ocpus": 4,
+     "memory-in-gbs": 24
+    },
+    "lifecycle-state": "RUNNING",
+    "availability-domain": "AD-1",
+    "time-created": "2026-12-25T10:11:12.345Z"
+   },
+   "has_root_password": true,
+   "domains": [
+    "a.example.com"
+   ],
+   "domain_status": null
+  },
+  "expected": "🖥️ vm&lt;甲&gt;&amp;\"1\"\nID：…9999\n状态：RUNNING\n规格：A1.Flex（4 核 / 24GB）\nCPU 型号：未知\n系统版本：未知\n可用域：AD-1\n创建时间：2026-12-25 10:11:12\nSSH连接密码：已保存"
+ },
+ {
+  "name": "fmt_instance_detail-32",
+  "op": "fmt_instance_detail",
+  "input": {
+   "inst": {
+    "display-name": "vm<甲>&\"1\"",
+    "id": "ocid1.instance.oc1..zzzz9999",
+    "shape": "VM.Standard.E2.1.Micro",
+    "shape-config": {
+     "ocpus": 1,
+     "memory-in-gbs": 1
+    },
+    "lifecycle-state": "STOPPED",
+    "availability-domain": "AD-1",
+    "time-created": "2026-12-25T10:11:12.345Z"
+   },
+   "public_ip": "203.0.113.11",
+   "cpu_model": null,
+   "cpu_error": null,
+   "os_version": "Ubuntu 24.04",
+   "has_root_password": false,
+   "domains": [],
+   "domain_status": "ok"
+  },
+  "expected": "🖥️ vm&lt;甲&gt;&amp;\"1\"\nID：…9999\n状态：STOPPED\n规格：E2.1.Micro（1 核 / 1GB）永久免费\nCPU 型号：未知\n系统版本：Ubuntu 24.04\n可用域：AD-1\n创建时间：2026-12-25 10:11:12\nSSH连接密码：未保存\n公网 IP：203.0.113.11\n域名：未绑定（点下方🌐绑定域名）"
+ },
+ {
+  "name": "fmt_instance_detail-33",
+  "op": "fmt_instance_detail",
+  "input": {
+   "inst": {},
+   "has_root_password": false,
+   "domains": [],
+   "domain_status": "ok"
+  },
+  "expected": "🖥️ ?\nID：?\n状态：?\n规格：?（? 核 / ?GB）\nCPU 型号：未知\n系统版本：未知\n可用域：?\n创建时间：?\nSSH连接密码：未保存\n域名：未绑定（点下方🌐绑定域名）"
+ },
+ {
+  "name": "fmt_instance_detail-34",
+  "op": "fmt_instance_detail",
+  "input": {
+   "inst": null,
+   "has_root_password": false
+  },
+  "expected": "🖥️ ?\nID：?\n状态：?\n规格：?（? 核 / ?GB）\nCPU 型号：未知\n系统版本：未知\n可用域：?\n创建时间：?\nSSH连接密码：未保存"
+ },
+ {
+  "name": "fmt_instance_detail-35",
+  "op": "fmt_instance_detail",
+  "input": {
+   "inst": {
+    "display-name": null,
+    "shape": null,
+    "shape-config": null,
+    "time-created": ""
+   },
+   "has_root_password": true,
+   "domains": [],
+   "domain_status": "unknown"
+  },
+  "expected": "🖥️ ?\nID：?\n状态：?\n规格：?（? 核 / ?GB）\nCPU 型号：未知\n系统版本：未知\n可用域：?\n创建时间：?\nSSH连接密码：已保存\n域名：未知（查不到绑定关系）"
+ }
+]

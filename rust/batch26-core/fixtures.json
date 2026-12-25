@@ -1,0 +1,1271 @@
+[
+ {
+  "name": "fmt-0",
+  "op": "fmt_num",
+  "input": {
+   "n": 4.0
+  },
+  "expected": "4"
+ },
+ {
+  "name": "fmt-1",
+  "op": "fmt_num",
+  "input": {
+   "n": 4.5
+  },
+  "expected": "4.5"
+ },
+ {
+  "name": "fmt-2",
+  "op": "fmt_num",
+  "input": {
+   "n": 0
+  },
+  "expected": "0"
+ },
+ {
+  "name": "fmt-3",
+  "op": "fmt_num",
+  "input": {
+   "n": 0.0
+  },
+  "expected": "0"
+ },
+ {
+  "name": "fmt-4",
+  "op": "fmt_num",
+  "input": {
+   "n": -2.0
+  },
+  "expected": "-2"
+ },
+ {
+  "name": "fmt-5",
+  "op": "fmt_num",
+  "input": {
+   "n": "x"
+  },
+  "expected": "x"
+ },
+ {
+  "name": "fmt-6",
+  "op": "fmt_num",
+  "input": {
+   "n": null
+  },
+  "expected": "None"
+ },
+ {
+  "name": "fmt-7",
+  "op": "fmt_num",
+  "input": {
+   "n": true
+  },
+  "expected": "True"
+ },
+ {
+  "name": "fmt-8",
+  "op": "fmt_num",
+  "input": {
+   "n": 24
+  },
+  "expected": "24"
+ },
+ {
+  "name": "audit-over",
+  "op": "audit_account",
+  "input": {
+   "usage": {
+    "ocpu_limit": 4,
+    "memory_limit_gb": 24,
+    "ocpu_used": 6,
+    "memory_used_gb": 30,
+    "instances": [
+     {
+      "id": "i1",
+      "display_name": "A",
+      "ocpus": 4,
+      "memory_gb": 24
+     },
+     {
+      "id": "i2",
+      "display_name": "B",
+      "ocpus": 2,
+      "memory_gb": 6
+     }
+    ]
+   }
+  },
+  "expected": {
+   "ok": true,
+   "capOcpu": 4,
+   "capMem": 24,
+   "usedOcpu": 6,
+   "usedMem": 30,
+   "overOcpu": 2,
+   "overMem": 6,
+   "over": true,
+   "instances": [
+    {
+     "id": "i1",
+     "name": "A",
+     "ocpus": 4,
+     "memoryInGBs": 24,
+     "state": "RUNNING"
+    },
+    {
+     "id": "i2",
+     "name": "B",
+     "ocpus": 2,
+     "memoryInGBs": 6,
+     "state": "RUNNING"
+    }
+   ]
+  }
+ },
+ {
+  "name": "audit-ok",
+  "op": "audit_account",
+  "input": {
+   "usage": {
+    "ocpu_limit": 4,
+    "memory_limit_gb": 24,
+    "ocpu_used": 2,
+    "memory_used_gb": 6,
+    "instances": []
+   }
+  },
+  "expected": {
+   "ok": true,
+   "capOcpu": 4,
+   "capMem": 24,
+   "usedOcpu": 2,
+   "usedMem": 6,
+   "overOcpu": 0,
+   "overMem": 0,
+   "over": false,
+   "instances": []
+  }
+ },
+ {
+  "name": "audit-empty",
+  "op": "audit_account",
+  "input": {
+   "usage": null
+  },
+  "expected": {
+   "ok": true,
+   "capOcpu": 0,
+   "capMem": 0,
+   "usedOcpu": 0,
+   "usedMem": 0,
+   "overOcpu": 0,
+   "overMem": 0,
+   "over": false,
+   "instances": []
+  }
+ },
+ {
+  "name": "audit-partial",
+  "op": "audit_account",
+  "input": {
+   "usage": {
+    "ocpu_used": 1
+   }
+  },
+  "expected": {
+   "ok": true,
+   "capOcpu": 0,
+   "capMem": 0,
+   "usedOcpu": 1,
+   "usedMem": 0,
+   "overOcpu": 1,
+   "overMem": 0,
+   "over": true,
+   "instances": []
+  }
+ },
+ {
+  "name": "summary-mix",
+  "op": "audit_summary",
+  "input": {
+   "accounts": [
+    {
+     "ok": true,
+     "over": true,
+     "overOcpu": 2,
+     "overMem": 6,
+     "usedOcpu": 6,
+     "usedMem": 30,
+     "instances": [
+      1,
+      2
+     ]
+    },
+    {
+     "ok": true,
+     "over": false,
+     "usedOcpu": 2,
+     "usedMem": 6,
+     "instances": [
+      1
+     ]
+    },
+    {
+     "ok": false,
+     "over": true,
+     "overOcpu": 9,
+     "overMem": 9,
+     "usedOcpu": 9,
+     "usedMem": 9,
+     "instances": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  "expected": {
+   "total": 3,
+   "audited": 2,
+   "failed": 1,
+   "over": 2,
+   "total_over_ocpu": 11,
+   "total_over_mem": 15,
+   "total_used_ocpu": 8,
+   "total_used_mem": 36,
+   "total_instances": 3
+  }
+ },
+ {
+  "name": "summary-empty",
+  "op": "audit_summary",
+  "input": {
+   "accounts": []
+  },
+  "expected": {
+   "total": 0,
+   "audited": 0,
+   "failed": 0,
+   "over": 0,
+   "total_over_ocpu": 0,
+   "total_over_mem": 0,
+   "total_used_ocpu": 0,
+   "total_used_mem": 0,
+   "total_instances": 0
+  }
+ },
+ {
+  "name": "summary-none",
+  "op": "audit_summary",
+  "input": {
+   "accounts": null
+  },
+  "expected": {
+   "total": 0,
+   "audited": 0,
+   "failed": 0,
+   "over": 0,
+   "total_over_ocpu": 0,
+   "total_over_mem": 0,
+   "total_used_ocpu": 0,
+   "total_used_mem": 0,
+   "total_instances": 0
+  }
+ },
+ {
+  "name": "norm-shape",
+  "op": "normalize_instances",
+  "input": {
+   "instances": [
+    {
+     "id": "a",
+     "shape-config": {
+      "ocpus": 2,
+      "memory-in-gbs": 12
+     }
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": "a",
+    "shape-config": {
+     "ocpus": 2,
+     "memory-in-gbs": 12
+    },
+    "ocpus": 2,
+    "memory_gb": 12,
+    "name": "?"
+   }
+  ]
+ },
+ {
+  "name": "norm-name",
+  "op": "normalize_instances",
+  "input": {
+   "instances": [
+    {
+     "id": "a",
+     "display_name": "Disp",
+     "name": "N",
+     "ocpus": 1,
+     "memory_gb": 6
+    },
+    {
+     "id": "b",
+     "ocpus": 0,
+     "memory_gb": null
+    },
+    "junk",
+    null
+   ]
+  },
+  "expected": [
+   {
+    "id": "a",
+    "display_name": "Disp",
+    "name": "Disp",
+    "ocpus": 1,
+    "memory_gb": 6
+   },
+   {
+    "id": "b",
+    "ocpus": 0,
+    "memory_gb": 0,
+    "name": "?"
+   }
+  ]
+ },
+ {
+  "name": "norm-ocpus-present",
+  "op": "normalize_instances",
+  "input": {
+   "instances": [
+    {
+     "id": "a",
+     "ocpus": 3,
+     "memory_gb": 9,
+     "shape-config": {
+      "ocpus": 1,
+      "memory-in-gbs": 1
+     }
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": "a",
+    "ocpus": 3,
+    "memory_gb": 9,
+    "shape-config": {
+     "ocpus": 1,
+     "memory-in-gbs": 1
+    },
+    "name": "?"
+   }
+  ]
+ },
+ {
+  "name": "split-0",
+  "op": "even_split",
+  "input": {
+   "values": [
+    4,
+    4
+   ],
+   "target": 4,
+   "floors": [
+    1,
+    1
+   ],
+   "ceilings": [
+    4,
+    4
+   ]
+  },
+  "expected": [
+   2,
+   2
+  ]
+ },
+ {
+  "name": "split-1",
+  "op": "even_split",
+  "input": {
+   "values": [
+    4,
+    1
+   ],
+   "target": 4,
+   "floors": [
+    1,
+    1
+   ],
+   "ceilings": [
+    4,
+    4
+   ]
+  },
+  "expected": [
+   3,
+   1
+  ]
+ },
+ {
+  "name": "split-2",
+  "op": "even_split",
+  "input": {
+   "values": [
+    4,
+    4,
+    4
+   ],
+   "target": 5,
+   "floors": [
+    1,
+    1,
+    1
+   ],
+   "ceilings": [
+    4,
+    4,
+    4
+   ]
+  },
+  "expected": [
+   2,
+   2,
+   1
+  ]
+ },
+ {
+  "name": "split-3",
+  "op": "even_split",
+  "input": {
+   "values": [
+    24,
+    24
+   ],
+   "target": 24,
+   "floors": [
+    2,
+    2
+   ],
+   "ceilings": [
+    24,
+    24
+   ]
+  },
+  "expected": [
+   12,
+   12
+  ]
+ },
+ {
+  "name": "split-4",
+  "op": "even_split",
+  "input": {
+   "values": [
+    2,
+    2
+   ],
+   "target": 10,
+   "floors": [
+    1,
+    1
+   ],
+   "ceilings": [
+    4,
+    4
+   ]
+  },
+  "expected": [
+   2,
+   2
+  ]
+ },
+ {
+  "name": "split-5",
+  "op": "even_split",
+  "input": {
+   "values": [
+    4,
+    4
+   ],
+   "target": 1,
+   "floors": [
+    1,
+    1
+   ],
+   "ceilings": [
+    4,
+    4
+   ]
+  },
+  "expected": [
+   1,
+   1
+  ]
+ },
+ {
+  "name": "split-6",
+  "op": "even_split",
+  "input": {
+   "values": [
+    1
+   ],
+   "target": 1,
+   "floors": [
+    1
+   ],
+   "ceilings": [
+    4
+   ]
+  },
+  "expected": [
+   1
+  ]
+ },
+ {
+  "name": "split-7",
+  "op": "even_split",
+  "input": {
+   "values": [],
+   "target": 0,
+   "floors": [],
+   "ceilings": []
+  },
+  "expected": []
+ },
+ {
+  "name": "split-8",
+  "op": "even_split",
+  "input": {
+   "values": [
+    4,
+    2,
+    1
+   ],
+   "target": 4,
+   "floors": [
+    1,
+    1,
+    1
+   ],
+   "ceilings": [
+    4,
+    4,
+    4
+   ]
+  },
+  "expected": [
+   2,
+   1,
+   1
+  ]
+ },
+ {
+  "name": "split-9",
+  "op": "even_split",
+  "input": {
+   "values": [
+    24,
+    6
+   ],
+   "target": 12,
+   "floors": [
+    4,
+    1
+   ],
+   "ceilings": [
+    24,
+    24
+   ]
+  },
+  "expected": [
+   6,
+   6
+  ]
+ },
+ {
+  "name": "plan-two",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "fake-1",
+     "display_name": "A",
+     "ocpus": 4,
+     "memory_gb": 24
+    },
+    {
+     "id": "fake-2",
+     "display_name": "B",
+     "ocpus": 4,
+     "memory_gb": 24
+    }
+   ],
+   "target_ocpu": 4,
+   "target_mem": 24
+  },
+  "expected": {
+   "feasible": true,
+   "reason": "方案已算出：只降配、不删除任何实例；运行中实例降配时会重启。",
+   "target_ocpu": 4,
+   "target_memory_gb": 24,
+   "instances": 2,
+   "used_ocpu": 8,
+   "used_memory_gb": 48,
+   "after_ocpu": 4,
+   "after_memory_gb": 24,
+   "actions": [
+    {
+     "instance_id": "fake-1",
+     "name": "A",
+     "from_ocpu": 4,
+     "from_memory_gb": 24,
+     "to_ocpu": 2,
+     "to_memory_gb": 12
+    },
+    {
+     "instance_id": "fake-2",
+     "name": "B",
+     "from_ocpu": 4,
+     "from_memory_gb": 24,
+     "to_ocpu": 2,
+     "to_memory_gb": 12
+    }
+   ]
+  }
+ },
+ {
+  "name": "plan-ocpu-only",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "fake-1",
+     "display_name": "A",
+     "ocpus": 4,
+     "memory_gb": 24
+    },
+    {
+     "id": "fake-2",
+     "display_name": "B",
+     "ocpus": 4,
+     "memory_gb": 24
+    }
+   ],
+   "target_ocpu": 6,
+   "target_mem": 48
+  },
+  "expected": {
+   "feasible": true,
+   "reason": "方案已算出：只降配、不删除任何实例；运行中实例降配时会重启。",
+   "target_ocpu": 6,
+   "target_memory_gb": 48,
+   "instances": 2,
+   "used_ocpu": 8,
+   "used_memory_gb": 48,
+   "after_ocpu": 6,
+   "after_memory_gb": 48,
+   "actions": [
+    {
+     "instance_id": "fake-1",
+     "name": "A",
+     "from_ocpu": 4,
+     "from_memory_gb": 24,
+     "to_ocpu": 3,
+     "to_memory_gb": 24
+    },
+    {
+     "instance_id": "fake-2",
+     "name": "B",
+     "from_ocpu": 4,
+     "from_memory_gb": 24,
+     "to_ocpu": 3,
+     "to_memory_gb": 24
+    }
+   ]
+  }
+ },
+ {
+  "name": "plan-mem-only",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "fake-1",
+     "display_name": "A",
+     "ocpus": 4,
+     "memory_gb": 24
+    },
+    {
+     "id": "fake-2",
+     "display_name": "B",
+     "ocpus": 4,
+     "memory_gb": 24
+    }
+   ],
+   "target_ocpu": 8,
+   "target_mem": 30
+  },
+  "expected": {
+   "feasible": true,
+   "reason": "方案已算出：只降配、不删除任何实例；运行中实例降配时会重启。",
+   "target_ocpu": 8,
+   "target_memory_gb": 30,
+   "instances": 2,
+   "used_ocpu": 8,
+   "used_memory_gb": 48,
+   "after_ocpu": 8,
+   "after_memory_gb": 30,
+   "actions": [
+    {
+     "instance_id": "fake-1",
+     "name": "A",
+     "from_ocpu": 4,
+     "from_memory_gb": 24,
+     "to_ocpu": 4,
+     "to_memory_gb": 15
+    },
+    {
+     "instance_id": "fake-2",
+     "name": "B",
+     "from_ocpu": 4,
+     "from_memory_gb": 24,
+     "to_ocpu": 4,
+     "to_memory_gb": 15
+    }
+   ]
+  }
+ },
+ {
+  "name": "plan-none",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [],
+   "target_ocpu": 4,
+   "target_mem": 24
+  },
+  "expected": {
+   "feasible": true,
+   "reason": "该账号没有运行中的 A1 实例，无需降配。",
+   "target_ocpu": 4,
+   "target_memory_gb": 24,
+   "instances": 0,
+   "used_ocpu": 0,
+   "used_memory_gb": 0,
+   "after_ocpu": 0,
+   "after_memory_gb": 0,
+   "actions": []
+  }
+ },
+ {
+  "name": "plan-within",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "fake-1",
+     "display_name": "A",
+     "ocpus": 1,
+     "memory_gb": 6
+    }
+   ],
+   "target_ocpu": 4,
+   "target_mem": 24
+  },
+  "expected": {
+   "feasible": true,
+   "reason": "已在目标配额内，无需降配。",
+   "target_ocpu": 4,
+   "target_memory_gb": 24,
+   "instances": 1,
+   "used_ocpu": 1,
+   "used_memory_gb": 6,
+   "after_ocpu": 1,
+   "after_memory_gb": 6,
+   "actions": []
+  }
+ },
+ {
+  "name": "plan-ocpu-small",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "fake-1",
+     "display_name": "A",
+     "ocpus": 4,
+     "memory_gb": 24
+    },
+    {
+     "id": "fake-2",
+     "display_name": "B",
+     "ocpus": 4,
+     "memory_gb": 24
+    }
+   ],
+   "target_ocpu": 1,
+   "target_mem": 24
+  },
+  "expected": {
+   "feasible": false,
+   "reason": "目标 OCPU 总量（1 核）小于实例数（2 台）：每台至少保留 1 核，无法降到该目标。",
+   "target_ocpu": 1,
+   "target_memory_gb": 24,
+   "instances": 2,
+   "used_ocpu": 8,
+   "used_memory_gb": 48,
+   "after_ocpu": 8,
+   "after_memory_gb": 48,
+   "actions": []
+  }
+ },
+ {
+  "name": "plan-mem-small",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "fake-1",
+     "display_name": "A",
+     "ocpus": 4,
+     "memory_gb": 24
+    },
+    {
+     "id": "fake-2",
+     "display_name": "B",
+     "ocpus": 4,
+     "memory_gb": 24
+    }
+   ],
+   "target_ocpu": 4,
+   "target_mem": 1
+  },
+  "expected": {
+   "feasible": false,
+   "reason": "目标内存总量（1GB）小于实例数（2 台）：每台至少保留 1GB，无法降到该目标。",
+   "target_ocpu": 4,
+   "target_memory_gb": 1,
+   "instances": 2,
+   "used_ocpu": 8,
+   "used_memory_gb": 48,
+   "after_ocpu": 8,
+   "after_memory_gb": 48,
+   "actions": []
+  }
+ },
+ {
+  "name": "plan-ocpu-big",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "fake-1",
+     "display_name": "A",
+     "ocpus": 4,
+     "memory_gb": 24
+    },
+    {
+     "id": "fake-2",
+     "display_name": "B",
+     "ocpus": 1,
+     "memory_gb": 6
+    }
+   ],
+   "target_ocpu": 9,
+   "target_mem": 20
+  },
+  "expected": {
+   "feasible": false,
+   "reason": "目标 OCPU 总量（9 核）超过单台免费上限（4 核）× 2 台：单台降配后仍不能超过免费上限。",
+   "target_ocpu": 9,
+   "target_memory_gb": 20,
+   "instances": 2,
+   "used_ocpu": 5,
+   "used_memory_gb": 30,
+   "after_ocpu": 5,
+   "after_memory_gb": 30,
+   "actions": []
+  }
+ },
+ {
+  "name": "plan-mem-big",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "fake-1",
+     "display_name": "A",
+     "ocpus": 4,
+     "memory_gb": 24
+    },
+    {
+     "id": "fake-2",
+     "display_name": "B",
+     "ocpus": 1,
+     "memory_gb": 6
+    }
+   ],
+   "target_ocpu": 4,
+   "target_mem": 49
+  },
+  "expected": {
+   "feasible": false,
+   "reason": "目标内存总量（49GB）超过单台免费上限（24GB）× 2 台：单台降配后仍不能超过免费上限。",
+   "target_ocpu": 4,
+   "target_memory_gb": 49,
+   "instances": 2,
+   "used_ocpu": 5,
+   "used_memory_gb": 30,
+   "after_ocpu": 5,
+   "after_memory_gb": 30,
+   "actions": []
+  }
+ },
+ {
+  "name": "plan-mem-floor",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "fake-1",
+     "display_name": "A",
+     "ocpus": 4,
+     "memory_gb": 24
+    },
+    {
+     "id": "fake-2",
+     "display_name": "B",
+     "ocpus": 4,
+     "memory_gb": 24
+    }
+   ],
+   "target_ocpu": 8,
+   "target_mem": 7
+  },
+  "expected": {
+   "feasible": false,
+   "reason": "目标内存总量（7GB）不足：降配后 2 台实例至少需要 8GB 内存（每台内存 GB 数不能小于其 OCPU 数）。",
+   "target_ocpu": 8,
+   "target_memory_gb": 7,
+   "instances": 2,
+   "used_ocpu": 8,
+   "used_memory_gb": 48,
+   "after_ocpu": 8,
+   "after_memory_gb": 48,
+   "actions": []
+  }
+ },
+ {
+  "name": "plan-bad-type",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "fake-1",
+     "display_name": "A",
+     "ocpus": 4,
+     "memory_gb": 24
+    },
+    {
+     "id": "fake-2",
+     "display_name": "B",
+     "ocpus": 4,
+     "memory_gb": 24
+    }
+   ],
+   "target_ocpu": 4.0,
+   "target_mem": 24
+  },
+  "expected": {
+   "feasible": false,
+   "reason": "目标 OCPU 与目标内存必须是整数",
+   "target_ocpu": 4.0,
+   "target_memory_gb": 24,
+   "instances": 0,
+   "used_ocpu": 0,
+   "used_memory_gb": 0,
+   "after_ocpu": 0,
+   "after_memory_gb": 0,
+   "actions": []
+  }
+ },
+ {
+  "name": "plan-bool",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "fake-1",
+     "display_name": "A",
+     "ocpus": 4,
+     "memory_gb": 24
+    },
+    {
+     "id": "fake-2",
+     "display_name": "B",
+     "ocpus": 4,
+     "memory_gb": 24
+    }
+   ],
+   "target_ocpu": true,
+   "target_mem": 24
+  },
+  "expected": {
+   "feasible": false,
+   "reason": "目标 OCPU 与目标内存必须是整数",
+   "target_ocpu": true,
+   "target_memory_gb": 24,
+   "instances": 0,
+   "used_ocpu": 0,
+   "used_memory_gb": 0,
+   "after_ocpu": 0,
+   "after_memory_gb": 0,
+   "actions": []
+  }
+ },
+ {
+  "name": "plan-zero",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "fake-1",
+     "display_name": "A",
+     "ocpus": 4,
+     "memory_gb": 24
+    },
+    {
+     "id": "fake-2",
+     "display_name": "B",
+     "ocpus": 4,
+     "memory_gb": 24
+    }
+   ],
+   "target_ocpu": 0,
+   "target_mem": 24
+  },
+  "expected": {
+   "feasible": false,
+   "reason": "目标 OCPU 与目标内存都必须大于 0",
+   "target_ocpu": 0,
+   "target_memory_gb": 24,
+   "instances": 0,
+   "used_ocpu": 0,
+   "used_memory_gb": 0,
+   "after_ocpu": 0,
+   "after_memory_gb": 0,
+   "actions": []
+  }
+ },
+ {
+  "name": "plan-unusable",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "display_name": "X",
+     "ocpus": 4,
+     "memory_gb": 24
+    },
+    {
+     "id": "y",
+     "ocpus": 0,
+     "memory_gb": 24
+    }
+   ],
+   "target_ocpu": 4,
+   "target_mem": 24
+  },
+  "expected": {
+   "feasible": true,
+   "reason": "该账号没有运行中的 A1 实例，无需降配。",
+   "target_ocpu": 4,
+   "target_memory_gb": 24,
+   "instances": 0,
+   "used_ocpu": 0,
+   "used_memory_gb": 0,
+   "after_ocpu": 0,
+   "after_memory_gb": 0,
+   "actions": []
+  }
+ },
+ {
+  "name": "plan-uneven",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "fake-1",
+     "display_name": "A",
+     "ocpus": 4,
+     "memory_gb": 24
+    },
+    {
+     "id": "fake-2",
+     "display_name": "B",
+     "ocpus": 2,
+     "memory_gb": 12
+    },
+    {
+     "id": "fake-3",
+     "display_name": "C",
+     "ocpus": 1,
+     "memory_gb": 6
+    }
+   ],
+   "target_ocpu": 4,
+   "target_mem": 24
+  },
+  "expected": {
+   "feasible": true,
+   "reason": "方案已算出：只降配、不删除任何实例；运行中实例降配时会重启。",
+   "target_ocpu": 4,
+   "target_memory_gb": 24,
+   "instances": 3,
+   "used_ocpu": 7,
+   "used_memory_gb": 42,
+   "after_ocpu": 4,
+   "after_memory_gb": 24,
+   "actions": [
+    {
+     "instance_id": "fake-1",
+     "name": "A",
+     "from_ocpu": 4,
+     "from_memory_gb": 24,
+     "to_ocpu": 2,
+     "to_memory_gb": 9
+    },
+    {
+     "instance_id": "fake-2",
+     "name": "B",
+     "from_ocpu": 2,
+     "from_memory_gb": 12,
+     "to_ocpu": 1,
+     "to_memory_gb": 9
+    }
+   ]
+  }
+ },
+ {
+  "name": "plan-shape-config",
+  "op": "downscale_plan",
+  "input": {
+   "instances": [
+    {
+     "id": "s1",
+     "display_name": "S",
+     "shape-config": {
+      "ocpus": 4,
+      "memory-in-gbs": 24
+     }
+    },
+    {
+     "id": "fake-2",
+     "display_name": "B",
+     "ocpus": 4,
+     "memory_gb": 24
+    }
+   ],
+   "target_ocpu": 4,
+   "target_mem": 24
+  },
+  "expected": {
+   "feasible": true,
+   "reason": "方案已算出：只降配、不删除任何实例；运行中实例降配时会重启。",
+   "target_ocpu": 4,
+   "target_memory_gb": 24,
+   "instances": 2,
+   "used_ocpu": 8,
+   "used_memory_gb": 48,
+   "after_ocpu": 4,
+   "after_memory_gb": 24,
+   "actions": [
+    {
+     "instance_id": "s1",
+     "name": "S",
+     "from_ocpu": 4,
+     "from_memory_gb": 24,
+     "to_ocpu": 2,
+     "to_memory_gb": 12
+    },
+    {
+     "instance_id": "fake-2",
+     "name": "B",
+     "from_ocpu": 4,
+     "from_memory_gb": 24,
+     "to_ocpu": 2,
+     "to_memory_gb": 12
+    }
+   ]
+  }
+ },
+ {
+  "name": "report-done",
+  "op": "format_downscale_report",
+  "input": {
+   "result": {
+    "status": "done",
+    "total": 3,
+    "ok": 1,
+    "done": [
+     {
+      "name": "A"
+     }
+    ],
+    "failed": [
+     {
+      "name": "B",
+      "error": "boom"
+     }
+    ],
+    "skipped": [
+     {
+      "name": "C"
+     }
+    ]
+   }
+  },
+  "expected": "📉 A1 批量降配完成\n共 3 台，成功 1 台，失败 1 台，跳过 1 台。\n只降配，未删除任何实例；降配的运行中实例已重启。\n✅ A\n❌ B：boom\n⏭️ C：已跳过"
+ },
+ {
+  "name": "report-cancelled",
+  "op": "format_downscale_report",
+  "input": {
+   "result": {
+    "status": "cancelled",
+    "done": [],
+    "failed": [],
+    "skipped": [
+     {
+      "name": "C"
+     }
+    ]
+   }
+  },
+  "expected": "⏹️ A1 批量降配已取消\n共 1 台，成功 0 台，失败 0 台，跳过 1 台。\n只降配，未删除任何实例；降配的运行中实例已重启。\n⏭️ C：已跳过"
+ },
+ {
+  "name": "report-other",
+  "op": "format_downscale_report",
+  "input": {
+   "result": {
+    "status": "running"
+   }
+  },
+  "expected": "⚠️ A1 批量降配未完成\n共 0 台，成功 0 台，失败 0 台，跳过 0 台。\n只降配，未删除任何实例；降配的运行中实例已重启。"
+ },
+ {
+  "name": "report-none",
+  "op": "format_downscale_report",
+  "input": {
+   "result": null
+  },
+  "expected": "⚠️ A1 批量降配未完成\n共 0 台，成功 0 台，失败 0 台，跳过 0 台。\n只降配，未删除任何实例；降配的运行中实例已重启。"
+ }
+]

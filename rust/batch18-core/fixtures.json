@@ -1,0 +1,1869 @@
+[
+ {
+  "name": "enc-yes",
+  "op": "is_encrypted",
+  "input": {
+   "value": "enc:v1:fake"
+  },
+  "expected": true
+ },
+ {
+  "name": "enc-no",
+  "op": "is_encrypted",
+  "input": {
+   "value": "FakePass1234"
+  },
+  "expected": false
+ },
+ {
+  "name": "enc-none",
+  "op": "is_encrypted",
+  "input": {
+   "value": null
+  },
+  "expected": false
+ },
+ {
+  "name": "enc-num",
+  "op": "is_encrypted",
+  "input": {
+   "value": 123
+  },
+  "expected": false
+ },
+ {
+  "name": "pw-ok",
+  "op": "validate_root_password_strength",
+  "input": {
+   "password": "FakePass1234"
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "pw-short",
+  "op": "validate_root_password_strength",
+  "input": {
+   "password": "Fake123"
+  },
+  "expected": [
+   false,
+   "root 密码太短（7 位，至少 12 位）"
+  ]
+ },
+ {
+  "name": "pw-empty",
+  "op": "validate_root_password_strength",
+  "input": {
+   "password": ""
+  },
+  "expected": [
+   false,
+   "root 密码太短（0 位，至少 12 位）"
+  ]
+ },
+ {
+  "name": "pw-none",
+  "op": "validate_root_password_strength",
+  "input": {
+   "password": null
+  },
+  "expected": [
+   false,
+   "root 密码太短（0 位，至少 12 位）"
+  ]
+ },
+ {
+  "name": "pw-space",
+  "op": "validate_root_password_strength",
+  "input": {
+   "password": "Fake Pass1234"
+  },
+  "expected": [
+   false,
+   "root 密码只能用可打印 ASCII 字符（不含空白、反引号、反斜杠）"
+  ]
+ },
+ {
+  "name": "pw-backtick",
+  "op": "validate_root_password_strength",
+  "input": {
+   "password": "Fake`Pass1234"
+  },
+  "expected": [
+   false,
+   "root 密码只能用可打印 ASCII 字符（不含空白、反引号、反斜杠）"
+  ]
+ },
+ {
+  "name": "pw-backslash",
+  "op": "validate_root_password_strength",
+  "input": {
+   "password": "Fake\\Pass1234"
+  },
+  "expected": [
+   false,
+   "root 密码只能用可打印 ASCII 字符（不含空白、反引号、反斜杠）"
+  ]
+ },
+ {
+  "name": "pw-nonascii",
+  "op": "validate_root_password_strength",
+  "input": {
+   "password": "Fake密码123456"
+  },
+  "expected": [
+   false,
+   "root 密码只能用可打印 ASCII 字符（不含空白、反引号、反斜杠）"
+  ]
+ },
+ {
+  "name": "pw-nodigit",
+  "op": "validate_root_password_strength",
+  "input": {
+   "password": "FakePassWord!!"
+  },
+  "expected": [
+   false,
+   "root 密码至少要同时含字母与数字"
+  ]
+ },
+ {
+  "name": "pw-noletter",
+  "op": "validate_root_password_strength",
+  "input": {
+   "password": "123456789012"
+  },
+  "expected": [
+   false,
+   "root 密码至少要同时含字母与数字"
+  ]
+ },
+ {
+  "name": "pw-exact12",
+  "op": "validate_root_password_strength",
+  "input": {
+   "password": "Abcdefgh1234"
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "names-basic",
+  "op": "names_by_ip",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   }
+  },
+  "expected": {
+   "203.0.113.10": "甲机",
+   "203.0.113.11": ""
+  }
+ },
+ {
+  "name": "names-overwrite",
+  "op": "names_by_ip",
+  "input": {
+   "data": {
+    "a": {
+     "ip": "203.0.113.10",
+     "instance_name": "甲"
+    },
+    "b": {
+     "ip": "203.0.113.10",
+     "instance_name": "乙"
+    },
+    "c": {
+     "ip": null,
+     "instance_name": "丙"
+    },
+    "d": "x"
+   }
+  },
+  "expected": {
+   "203.0.113.10": "乙"
+  }
+ },
+ {
+  "name": "names-none",
+  "op": "names_by_ip",
+  "input": {
+   "data": null
+  },
+  "expected": {}
+ },
+ {
+  "name": "tail-long",
+  "op": "credential_tail",
+  "input": {
+   "instance_id": "ocid1.instance.fakewxyz"
+  },
+  "expected": "wxyz"
+ },
+ {
+  "name": "tail-short",
+  "op": "credential_tail",
+  "input": {
+   "instance_id": "ab"
+  },
+  "expected": "ab"
+ },
+ {
+  "name": "tail-none",
+  "op": "credential_tail",
+  "input": {
+   "instance_id": null
+  },
+  "expected": "?"
+ },
+ {
+  "name": "tail-empty",
+  "op": "credential_tail",
+  "input": {
+   "instance_id": ""
+  },
+  "expected": "?"
+ },
+ {
+  "name": "port-0",
+  "op": "valid_port",
+  "input": {
+   "port": 22
+  },
+  "expected": 22
+ },
+ {
+  "name": "port-1",
+  "op": "valid_port",
+  "input": {
+   "port": 16789
+  },
+  "expected": 16789
+ },
+ {
+  "name": "port-2",
+  "op": "valid_port",
+  "input": {
+   "port": 0
+  },
+  "expected": null
+ },
+ {
+  "name": "port-3",
+  "op": "valid_port",
+  "input": {
+   "port": 65535
+  },
+  "expected": 65535
+ },
+ {
+  "name": "port-4",
+  "op": "valid_port",
+  "input": {
+   "port": 65536
+  },
+  "expected": null
+ },
+ {
+  "name": "port-5",
+  "op": "valid_port",
+  "input": {
+   "port": -1
+  },
+  "expected": null
+ },
+ {
+  "name": "port-6",
+  "op": "valid_port",
+  "input": {
+   "port": "22"
+  },
+  "expected": 22
+ },
+ {
+  "name": "port-7",
+  "op": "valid_port",
+  "input": {
+   "port": " 22 "
+  },
+  "expected": 22
+ },
+ {
+  "name": "port-8",
+  "op": "valid_port",
+  "input": {
+   "port": "22.0"
+  },
+  "expected": null
+ },
+ {
+  "name": "port-9",
+  "op": "valid_port",
+  "input": {
+   "port": 22.9
+  },
+  "expected": 22
+ },
+ {
+  "name": "port-10",
+  "op": "valid_port",
+  "input": {
+   "port": true
+  },
+  "expected": 1
+ },
+ {
+  "name": "port-11",
+  "op": "valid_port",
+  "input": {
+   "port": false
+  },
+  "expected": null
+ },
+ {
+  "name": "port-12",
+  "op": "valid_port",
+  "input": {
+   "port": null
+  },
+  "expected": null
+ },
+ {
+  "name": "port-13",
+  "op": "valid_port",
+  "input": {
+   "port": "abc"
+  },
+  "expected": null
+ },
+ {
+  "name": "port-14",
+  "op": "valid_port",
+  "input": {
+   "port": "1_0"
+  },
+  "expected": 10
+ },
+ {
+  "name": "save-new",
+  "op": "save_credential",
+  "input": {
+   "data": {},
+   "instance_id": "i9",
+   "password": "FakePass1234",
+   "ip": "203.0.113.19",
+   "name": "新机",
+   "ssh_port": 16789,
+   "updated_at": "2026-12-25T00:00:00+00:00"
+  },
+  "expected": {
+   "i9": {
+    "ip": "203.0.113.19",
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-25T00:00:00+00:00",
+    "instance_name": "新机",
+    "ssh_port": 16789
+   }
+  }
+ },
+ {
+  "name": "save-keep-old",
+  "op": "save_credential",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "i1",
+   "password": "NewFake12345",
+   "ip": null,
+   "name": null,
+   "ssh_port": null,
+   "updated_at": "2026-12-25T00:00:00+00:00"
+  },
+  "expected": {
+   "i1": {
+    "ip": "203.0.113.10",
+    "root_password": "NewFake12345",
+    "updated_at": "2026-12-25T00:00:00+00:00",
+    "instance_name": "甲机",
+    "ssh_port": 16789
+   },
+   "i2": {
+    "ip": "203.0.113.11",
+    "root_password": "enc:v1:fake",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": null,
+    "ssh_port": null
+   },
+   "pending:abcd1234": {
+    "ip": null,
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-01T00:00:00+00:00",
+    "instance_name": "待抢",
+    "ssh_port": 22,
+    "pending_grab": true
+   }
+  }
+ },
+ {
+  "name": "save-bad-port-old",
+  "op": "save_credential",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "i1",
+   "password": "NewFake12345",
+   "ip": "203.0.113.99",
+   "name": "改名",
+   "ssh_port": 99999,
+   "updated_at": "2026-12-25T00:00:00+00:00"
+  },
+  "expected": {
+   "i1": {
+    "ip": "203.0.113.99",
+    "root_password": "NewFake12345",
+    "updated_at": "2026-12-25T00:00:00+00:00",
+    "instance_name": "改名",
+    "ssh_port": 16789
+   },
+   "i2": {
+    "ip": "203.0.113.11",
+    "root_password": "enc:v1:fake",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": null,
+    "ssh_port": null
+   },
+   "pending:abcd1234": {
+    "ip": null,
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-01T00:00:00+00:00",
+    "instance_name": "待抢",
+    "ssh_port": 22,
+    "pending_grab": true
+   }
+  }
+ },
+ {
+  "name": "save-no-id",
+  "op": "save_credential",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "",
+   "password": "FakePass1234"
+  },
+  "expected": {
+   "i1": {
+    "ip": "203.0.113.10",
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": "甲机",
+    "ssh_port": 16789
+   },
+   "i2": {
+    "ip": "203.0.113.11",
+    "root_password": "enc:v1:fake",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": null,
+    "ssh_port": null
+   },
+   "pending:abcd1234": {
+    "ip": null,
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-01T00:00:00+00:00",
+    "instance_name": "待抢",
+    "ssh_port": 22,
+    "pending_grab": true
+   }
+  }
+ },
+ {
+  "name": "save-no-pw",
+  "op": "save_credential",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "i1",
+   "password": ""
+  },
+  "expected": {
+   "i1": {
+    "ip": "203.0.113.10",
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": "甲机",
+    "ssh_port": 16789
+   },
+   "i2": {
+    "ip": "203.0.113.11",
+    "root_password": "enc:v1:fake",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": null,
+    "ssh_port": null
+   },
+   "pending:abcd1234": {
+    "ip": null,
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-01T00:00:00+00:00",
+    "instance_name": "待抢",
+    "ssh_port": 22,
+    "pending_grab": true
+   }
+  }
+ },
+ {
+  "name": "save-data-none",
+  "op": "save_credential",
+  "input": {
+   "data": null,
+   "instance_id": "i9",
+   "password": "FakePass1234",
+   "updated_at": "2026-12-25T00:00:00+00:00"
+  },
+  "expected": {
+   "i9": {
+    "ip": null,
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-25T00:00:00+00:00",
+    "instance_name": null,
+    "ssh_port": null
+   }
+  }
+ },
+ {
+  "name": "getport-ok",
+  "op": "get_ssh_port",
+  "input": {
+   "entry": {
+    "ip": "203.0.113.10",
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": "甲机",
+    "ssh_port": 16789
+   }
+  },
+  "expected": 16789
+ },
+ {
+  "name": "getport-none",
+  "op": "get_ssh_port",
+  "input": {
+   "entry": {
+    "ip": "203.0.113.11",
+    "root_password": "enc:v1:fake",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": null,
+    "ssh_port": null
+   }
+  },
+  "expected": null
+ },
+ {
+  "name": "getport-empty",
+  "op": "get_ssh_port",
+  "input": {
+   "entry": null
+  },
+  "expected": null
+ },
+ {
+  "name": "getport-str",
+  "op": "get_ssh_port",
+  "input": {
+   "entry": {
+    "ssh_port": "22"
+   }
+  },
+  "expected": 22
+ },
+ {
+  "name": "getport-bad",
+  "op": "get_ssh_port",
+  "input": {
+   "entry": {
+    "ssh_port": 0
+   }
+  },
+  "expected": null
+ },
+ {
+  "name": "updport-change",
+  "op": "update_ssh_port",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "i1",
+   "ssh_port": 22,
+   "ip": "203.0.113.50",
+   "name": "乙机",
+   "updated_at": "2026-12-25T00:00:00+00:00"
+  },
+  "expected": [
+   {
+    "i1": {
+     "ip": "203.0.113.50",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-25T00:00:00+00:00",
+     "instance_name": "乙机",
+     "ssh_port": 22
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   true
+  ]
+ },
+ {
+  "name": "updport-same-noip",
+  "op": "update_ssh_port",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "i1",
+   "ssh_port": 16789,
+   "ip": null,
+   "name": "不应改名",
+   "updated_at": "2026-12-25T00:00:00+00:00"
+  },
+  "expected": [
+   {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   true
+  ]
+ },
+ {
+  "name": "updport-same-withip",
+  "op": "update_ssh_port",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "i1",
+   "ssh_port": 16789,
+   "ip": "203.0.113.51",
+   "name": null,
+   "updated_at": "2026-12-25T00:00:00+00:00"
+  },
+  "expected": [
+   {
+    "i1": {
+     "ip": "203.0.113.51",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-25T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   true
+  ]
+ },
+ {
+  "name": "updport-new",
+  "op": "update_ssh_port",
+  "input": {
+   "data": {},
+   "instance_id": "i9",
+   "ssh_port": 22,
+   "ip": "203.0.113.19",
+   "name": "新机",
+   "updated_at": "2026-12-25T00:00:00+00:00"
+  },
+  "expected": [
+   {
+    "i9": {
+     "ip": "203.0.113.19",
+     "root_password": null,
+     "instance_name": "新机",
+     "ssh_port": 22,
+     "updated_at": "2026-12-25T00:00:00+00:00"
+    }
+   },
+   true
+  ]
+ },
+ {
+  "name": "updport-bad",
+  "op": "update_ssh_port",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "i1",
+   "ssh_port": 70000
+  },
+  "expected": [
+   {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   false
+  ]
+ },
+ {
+  "name": "updport-none",
+  "op": "update_ssh_port",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "i1",
+   "ssh_port": null
+  },
+  "expected": [
+   {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   false
+  ]
+ },
+ {
+  "name": "updport-noid",
+  "op": "update_ssh_port",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "",
+   "ssh_port": 22
+  },
+  "expected": [
+   {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   false
+  ]
+ },
+ {
+  "name": "updIp-ok",
+  "op": "update_ip",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "i1",
+   "ip": "203.0.113.60",
+   "updated_at": "2026-12-25T00:00:00+00:00"
+  },
+  "expected": {
+   "i1": {
+    "ip": "203.0.113.60",
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-25T00:00:00+00:00",
+    "instance_name": "甲机",
+    "ssh_port": 16789
+   },
+   "i2": {
+    "ip": "203.0.113.11",
+    "root_password": "enc:v1:fake",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": null,
+    "ssh_port": null
+   },
+   "pending:abcd1234": {
+    "ip": null,
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-01T00:00:00+00:00",
+    "instance_name": "待抢",
+    "ssh_port": 22,
+    "pending_grab": true
+   }
+  }
+ },
+ {
+  "name": "updIp-missing",
+  "op": "update_ip",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "nope",
+   "ip": "203.0.113.60",
+   "updated_at": "2026-12-25T00:00:00+00:00"
+  },
+  "expected": {
+   "i1": {
+    "ip": "203.0.113.10",
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": "甲机",
+    "ssh_port": 16789
+   },
+   "i2": {
+    "ip": "203.0.113.11",
+    "root_password": "enc:v1:fake",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": null,
+    "ssh_port": null
+   },
+   "pending:abcd1234": {
+    "ip": null,
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-01T00:00:00+00:00",
+    "instance_name": "待抢",
+    "ssh_port": 22,
+    "pending_grab": true
+   }
+  }
+ },
+ {
+  "name": "updIp-noip",
+  "op": "update_ip",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "i1",
+   "ip": "",
+   "updated_at": "2026-12-25T00:00:00+00:00"
+  },
+  "expected": {
+   "i1": {
+    "ip": "203.0.113.10",
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": "甲机",
+    "ssh_port": 16789
+   },
+   "i2": {
+    "ip": "203.0.113.11",
+    "root_password": "enc:v1:fake",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": null,
+    "ssh_port": null
+   },
+   "pending:abcd1234": {
+    "ip": null,
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-01T00:00:00+00:00",
+    "instance_name": "待抢",
+    "ssh_port": 22,
+    "pending_grab": true
+   }
+  }
+ },
+ {
+  "name": "del-ok",
+  "op": "delete_credential",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "i2"
+  },
+  "expected": {
+   "i1": {
+    "ip": "203.0.113.10",
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": "甲机",
+    "ssh_port": 16789
+   },
+   "pending:abcd1234": {
+    "ip": null,
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-01T00:00:00+00:00",
+    "instance_name": "待抢",
+    "ssh_port": 22,
+    "pending_grab": true
+   }
+  }
+ },
+ {
+  "name": "del-missing",
+  "op": "delete_credential",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": "nope"
+  },
+  "expected": {
+   "i1": {
+    "ip": "203.0.113.10",
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": "甲机",
+    "ssh_port": 16789
+   },
+   "i2": {
+    "ip": "203.0.113.11",
+    "root_password": "enc:v1:fake",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": null,
+    "ssh_port": null
+   },
+   "pending:abcd1234": {
+    "ip": null,
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-01T00:00:00+00:00",
+    "instance_name": "待抢",
+    "ssh_port": 22,
+    "pending_grab": true
+   }
+  }
+ },
+ {
+  "name": "del-noid",
+  "op": "delete_credential",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "instance_id": ""
+  },
+  "expected": {
+   "i1": {
+    "ip": "203.0.113.10",
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": "甲机",
+    "ssh_port": 16789
+   },
+   "i2": {
+    "ip": "203.0.113.11",
+    "root_password": "enc:v1:fake",
+    "updated_at": "2026-12-20T00:00:00+00:00",
+    "instance_name": null,
+    "ssh_port": null
+   },
+   "pending:abcd1234": {
+    "ip": null,
+    "root_password": "FakePass1234",
+    "updated_at": "2026-12-01T00:00:00+00:00",
+    "instance_name": "待抢",
+    "ssh_port": 22,
+    "pending_grab": true
+   }
+  }
+ },
+ {
+  "name": "prune-keep-i1",
+  "op": "prune_credentials",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "keep_ids": [
+    "i1"
+   ]
+  },
+  "expected": [
+   {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   1
+  ]
+ },
+ {
+  "name": "prune-keep-none",
+  "op": "prune_credentials",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "keep_ids": []
+  },
+  "expected": [
+   {
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   2
+  ]
+ },
+ {
+  "name": "prune-keep-all",
+  "op": "prune_credentials",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "keep_ids": [
+    "i1",
+    "i2",
+    "pending:abcd1234"
+   ]
+  },
+  "expected": [
+   {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   0
+  ]
+ },
+ {
+  "name": "prune-data-none",
+  "op": "prune_credentials",
+  "input": {
+   "data": null,
+   "keep_ids": [
+    "i1"
+   ]
+  },
+  "expected": [
+   null,
+   0
+  ]
+ },
+ {
+  "name": "pkey",
+  "op": "pending_key",
+  "input": {
+   "ref": "abcd1234"
+  },
+  "expected": "pending:abcd1234"
+ },
+ {
+  "name": "pexp-old",
+  "op": "pending_expired",
+  "input": {
+   "entry": {
+    "updated_at": "2026-12-01T00:00:00+00:00"
+   },
+   "now_epoch": 1798156800,
+   "max_age": null
+  },
+  "expected": true
+ },
+ {
+  "name": "pexp-fresh",
+  "op": "pending_expired",
+  "input": {
+   "entry": {
+    "updated_at": "2026-12-24T00:00:00Z"
+   },
+   "now_epoch": 1766707200,
+   "max_age": 604800
+  },
+  "expected": false
+ },
+ {
+  "name": "pexp-naive",
+  "op": "pending_expired",
+  "input": {
+   "entry": {
+    "updated_at": "2025-12-18T00:00:00"
+   },
+   "now_epoch": 1766620800,
+   "max_age": 604800
+  },
+  "expected": false
+ },
+ {
+  "name": "pexp-offset",
+  "op": "pending_expired",
+  "input": {
+   "entry": {
+    "updated_at": "2025-12-18T08:00:01+08:00"
+   },
+   "now_epoch": 1766620800,
+   "max_age": 604800
+  },
+  "expected": false
+ },
+ {
+  "name": "pexp-boundary",
+  "op": "pending_expired",
+  "input": {
+   "entry": {
+    "updated_at": "2025-12-18T00:00:00+00:00"
+   },
+   "now_epoch": 1766620800,
+   "max_age": 604800
+  },
+  "expected": false
+ },
+ {
+  "name": "pexp-bad",
+  "op": "pending_expired",
+  "input": {
+   "entry": {
+    "updated_at": "not-a-date"
+   },
+   "now_epoch": 1766620800,
+   "max_age": 1
+  },
+  "expected": false
+ },
+ {
+  "name": "pexp-nonstr",
+  "op": "pending_expired",
+  "input": {
+   "entry": {
+    "updated_at": 123
+   },
+   "now_epoch": 1766620800,
+   "max_age": 1
+  },
+  "expected": false
+ },
+ {
+  "name": "pexp-nondict",
+  "op": "pending_expired",
+  "input": {
+   "entry": null,
+   "now_epoch": 1766620800,
+   "max_age": 1
+  },
+  "expected": false
+ },
+ {
+  "name": "pexp-frac",
+  "op": "pending_expired",
+  "input": {
+   "entry": {
+    "updated_at": "2025-12-17T23:59:59.500Z"
+   },
+   "now_epoch": 1766620800,
+   "max_age": 604800
+  },
+  "expected": true
+ },
+ {
+  "name": "pprune-basic",
+  "op": "prune_pending",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    },
+    "pending:fresh123": {
+     "updated_at": "2026-12-24T00:00:00+00:00"
+    }
+   },
+   "now_epoch": 1798156800,
+   "max_age": 604800
+  },
+  "expected": [
+   {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:fresh123": {
+     "updated_at": "2026-12-24T00:00:00+00:00"
+    }
+   },
+   1
+  ]
+ },
+ {
+  "name": "pprune-none-expired",
+  "op": "prune_pending",
+  "input": {
+   "data": {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   "now_epoch": 1766620800,
+   "max_age": 60480000
+  },
+  "expected": [
+   {
+    "i1": {
+     "ip": "203.0.113.10",
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": "甲机",
+     "ssh_port": 16789
+    },
+    "i2": {
+     "ip": "203.0.113.11",
+     "root_password": "enc:v1:fake",
+     "updated_at": "2026-12-20T00:00:00+00:00",
+     "instance_name": null,
+     "ssh_port": null
+    },
+    "pending:abcd1234": {
+     "ip": null,
+     "root_password": "FakePass1234",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "instance_name": "待抢",
+     "ssh_port": 22,
+     "pending_grab": true
+    }
+   },
+   0
+  ]
+ },
+ {
+  "name": "ref-ok",
+  "op": "valid_pending_ref",
+  "input": {
+   "ref": "abcd1234"
+  },
+  "expected": true
+ },
+ {
+  "name": "ref-short",
+  "op": "valid_pending_ref",
+  "input": {
+   "ref": "abc123"
+  },
+  "expected": false
+ },
+ {
+  "name": "ref-long",
+  "op": "valid_pending_ref",
+  "input": {
+   "ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expected": false
+ },
+ {
+  "name": "ref-chars",
+  "op": "valid_pending_ref",
+  "input": {
+   "ref": "ab-c_d1234"
+  },
+  "expected": true
+ },
+ {
+  "name": "ref-bad",
+  "op": "valid_pending_ref",
+  "input": {
+   "ref": "ab cd1234"
+  },
+  "expected": false
+ },
+ {
+  "name": "ref-none",
+  "op": "valid_pending_ref",
+  "input": {
+   "ref": null
+  },
+  "expected": false
+ }
+]

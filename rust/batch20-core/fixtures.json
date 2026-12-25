@@ -1,0 +1,854 @@
+[
+ {
+  "name": "validate-0",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g fake@example"
+  },
+  "expected": [
+   true,
+   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g fake@example"
+  ]
+ },
+ {
+  "name": "validate-1",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g other comment"
+  },
+  "expected": [
+   true,
+   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g other comment"
+  ]
+ },
+ {
+  "name": "validate-2",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "expected": [
+   false,
+   "SSH 公钥 ed25519 密钥须为 32 字节非零值"
+  ]
+ },
+ {
+  "name": "validate-3",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAHwECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+  },
+  "expected": [
+   false,
+   "SSH 公钥 ed25519 密钥须为 32 字节非零值"
+  ]
+ },
+ {
+  "name": "validate-4",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-ed25519 AAAAB3NzaC1yc2EAAAAgAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="
+  },
+  "expected": [
+   false,
+   "SSH 公钥内容与声明的类型不符"
+  ]
+ },
+ {
+  "name": "validate-5",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAA="
+  },
+  "expected": [
+   false,
+   "SSH 公钥 wire format 截断（字段长度不完整）"
+  ]
+ },
+ {
+  "name": "validate-6",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAD52Fi"
+  },
+  "expected": [
+   false,
+   "SSH 公钥 wire format 字段长度越界"
+  ]
+ },
+ {
+  "name": "validate-7",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAgQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ=="
+  },
+  "expected": [
+   true,
+   "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAgQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ=="
+  ]
+ },
+ {
+  "name": "validate-8",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQACAAAAgQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ=="
+  },
+  "expected": [
+   false,
+   "SSH 公钥 RSA 指数无效"
+  ]
+ },
+ {
+  "name": "validate-9",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAQQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB"
+  },
+  "expected": [
+   false,
+   "SSH 公钥 RSA 模数无效（须为 1024-16384 位奇数）"
+  ]
+ },
+ {
+  "name": "validate-10",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-rsa AAAAB3NzaC1yc2EAAAAEgAEAAQAAAIEAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE="
+  },
+  "expected": [
+   false,
+   "SSH 公钥 RSA 指数 为负数"
+  ]
+ },
+ {
+  "name": "validate-11",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-rsa AAAAB3NzaC1yc2EAAAAEAAEAAQAAAIEAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE="
+  },
+  "expected": [
+   false,
+   "SSH 公钥 RSA 指数 有多余前导零"
+  ]
+ },
+ {
+  "name": "validate-12",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-rsa AAAAB3NzaC1yc2EAAAAAAAAAgQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ=="
+  },
+  "expected": [
+   false,
+   "SSH 公钥 RSA 指数 为空"
+  ]
+ },
+ {
+  "name": "validate-13",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQAB"
+  },
+  "expected": [
+   false,
+   "SSH 公钥 RSA 字段数无效"
+  ]
+ },
+ {
+  "name": "validate-14",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfU="
+  },
+  "expected": [
+   true,
+   "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfU="
+  ]
+ },
+ {
+  "name": "validate-15",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBKqHyiK+iwU3jrHHHvMgrXRuHTtii6ebmFn3QeCCVCo4VQLyXb9VKWw6VF44cnYKtzYX3kqWJixvXZ6Yv5KS3Cn49B29KJoUfOnaMRO18LjACmCxzh1+gZ16Qx18kOoOXw=="
+  },
+  "expected": [
+   true,
+   "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBKqHyiK+iwU3jrHHHvMgrXRuHTtii6ebmFn3QeCCVCo4VQLyXb9VKWw6VF44cnYKtzYX3kqWJixvXZ6Yv5KS3Cn49B29KJoUfOnaMRO18LjACmCxzh1+gZ16Qx18kOoOXw=="
+  ]
+ },
+ {
+  "name": "validate-16",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ecdsa-sha2-nistp521 AAAAE2VjZHNhLXNoYTItbmlzdHA1MjEAAAAIbmlzdHA1MjEAAACFBADGhY4GtwQE6c2ePstmI5W0QpxkgTkFP7Uh+CivYGtNPbqhS1537+dZKP4dwSei/6jeM0izwYVqQpv5fn4xwuW9ZgEYOSlqeJo7wARcil+0LH0b2Zj1RElXm0RoF6+9Fyc+ZiyX7nKZXvQmQMVQuQE/rQdhNTxwhqJywkCIvpR2n9FmUA=="
+  },
+  "expected": [
+   true,
+   "ecdsa-sha2-nistp521 AAAAE2VjZHNhLXNoYTItbmlzdHA1MjEAAAAIbmlzdHA1MjEAAACFBADGhY4GtwQE6c2ePstmI5W0QpxkgTkFP7Uh+CivYGtNPbqhS1537+dZKP4dwSei/6jeM0izwYVqQpv5fn4xwuW9ZgEYOSlqeJo7wARcil+0LH0b2Zj1RElXm0RoF6+9Fyc+ZiyX7nKZXvQmQMVQuQE/rQdhNTxwhqJywkCIvpR2n9FmUA=="
+  ]
+ },
+ {
+  "name": "validate-17",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfQ="
+  },
+  "expected": [
+   false,
+   "SSH 公钥 ECDSA 点不在曲线上"
+  ]
+ },
+ {
+  "name": "validate-18",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAzODQAAABBBGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfU="
+  },
+  "expected": [
+   false,
+   "SSH 公钥 ECDSA 曲线名与类型不符"
+  ]
+ },
+ {
+  "name": "validate-19",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAAAhAmsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKW"
+  },
+  "expected": [
+   false,
+   "SSH 公钥 ECDSA 点格式无效（须为未压缩点）"
+  ]
+ },
+ {
+  "name": "validate-20",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBP////8AAAABAAAAAAAAAAAAAAAA////////////////T+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfU="
+  },
+  "expected": [
+   false,
+   "SSH 公钥 ECDSA 坐标越界"
+  ]
+ },
+ {
+  "name": "validate-21",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gAAAABHNzaDo="
+  },
+  "expected": [
+   true,
+   "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gAAAABHNzaDo="
+  ]
+ },
+ {
+  "name": "validate-22",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABHNzaDo="
+  },
+  "expected": [
+   false,
+   "SSH 公钥 sk-ed25519 字段无效"
+  ]
+ },
+ {
+  "name": "validate-23",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfUAAAAEc3NoOg=="
+  },
+  "expected": [
+   true,
+   "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfUAAAAEc3NoOg=="
+  ]
+ },
+ {
+  "name": "validate-24",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfUAAAAA"
+  },
+  "expected": [
+   false,
+   "SSH 公钥 sk-ecdsa 字段无效"
+  ]
+ },
+ {
+  "name": "validate-25",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": null
+  },
+  "expected": [
+   false,
+   "SSH 公钥不是字符串"
+  ]
+ },
+ {
+  "name": "validate-26",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": 42
+  },
+  "expected": [
+   false,
+   "SSH 公钥不是字符串"
+  ]
+ },
+ {
+  "name": "validate-27",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": ""
+  },
+  "expected": [
+   false,
+   "SSH 公钥为空"
+  ]
+ },
+ {
+  "name": "validate-28",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "   "
+  },
+  "expected": [
+   false,
+   "SSH 公钥为空"
+  ]
+ },
+ {
+  "name": "validate-29",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-ed25519 short"
+  },
+  "expected": [
+   false,
+   "SSH 公钥格式无效（应为：类型 base64 体 [注释]，类型须为 ssh-rsa / ssh-ed25519 / ecdsa-sha2-... 等，不得含换行或控制字符）"
+  ]
+ },
+ {
+  "name": "validate-30",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-dss AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "expected": [
+   false,
+   "SSH 公钥格式无效（应为：类型 base64 体 [注释]，类型须为 ssh-rsa / ssh-ed25519 / ecdsa-sha2-... 等，不得含换行或控制字符）"
+  ]
+ },
+ {
+  "name": "validate-31",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g fake@example\nssh-rsa AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "expected": [
+   false,
+   "SSH 公钥格式无效（应为：类型 base64 体 [注释]，类型须为 ssh-rsa / ssh-ed25519 / ecdsa-sha2-... 等，不得含换行或控制字符）"
+  ]
+ },
+ {
+  "name": "validate-32",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "  ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g fake@example  "
+  },
+  "expected": [
+   true,
+   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g fake@example"
+  ]
+ },
+ {
+  "name": "validate-33",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-ed25519\tAAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g fake@example"
+  },
+  "expected": [
+   true,
+   "ssh-ed25519\tAAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g fake@example"
+  ]
+ },
+ {
+  "name": "validate-34",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gx"
+  },
+  "expected": [
+   false,
+   "SSH 公钥 base64 体无效，不是合法的公钥"
+  ]
+ },
+ {
+  "name": "validate-35",
+  "op": "validate_ssh_public_key",
+  "input": {
+   "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHB8g"
+  },
+  "expected": [
+   true,
+   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHB8g"
+  ]
+ },
+ {
+  "name": "identity-0",
+  "op": "ssh_public_key_identity",
+  "input": {
+   "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g fake@example"
+  },
+  "expected": [
+   "ssh-ed25519",
+   "0000000b7373682d65643235353139000000200102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20"
+  ]
+ },
+ {
+  "name": "identity-1",
+  "op": "ssh_public_key_identity",
+  "input": {
+   "key": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAgQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ=="
+  },
+  "expected": [
+   "ssh-rsa",
+   "000000077373682d7273610000000301000100000081008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+  ]
+ },
+ {
+  "name": "identity-2",
+  "op": "ssh_public_key_identity",
+  "input": {
+   "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfU="
+  },
+  "expected": [
+   "ecdsa-sha2-nistp256",
+   "0000001365636473612d736861322d6e69737470323536000000086e6973747032353600000041046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5"
+  ]
+ },
+ {
+  "name": "identity-3",
+  "op": "ssh_public_key_identity",
+  "input": {
+   "key": "garbage"
+  },
+  "expected": null
+ },
+ {
+  "name": "identity-4",
+  "op": "ssh_public_key_identity",
+  "input": {
+   "key": null
+  },
+  "expected": null
+ },
+ {
+  "name": "dedupe-1",
+  "op": "dedupe_ssh_public_keys",
+  "input": {
+   "keys": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g fake@example",
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g other comment",
+    "",
+    null,
+    "garbage",
+    "garbage",
+    "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAgQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ==",
+    " ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g fake@example "
+   ]
+  },
+  "expected": [
+   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g fake@example",
+   "garbage",
+   "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAgQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ=="
+  ]
+ },
+ {
+  "name": "dedupe-2",
+  "op": "dedupe_ssh_public_keys",
+  "input": {
+   "keys": []
+  },
+  "expected": []
+ },
+ {
+  "name": "dedupe-3",
+  "op": "dedupe_ssh_public_keys",
+  "input": {
+   "keys": null
+  },
+  "expected": []
+ },
+ {
+  "name": "codename-0",
+  "op": "dd_debian_codename",
+  "input": {
+   "version": "13"
+  },
+  "expected": [
+   true,
+   "trixie"
+  ]
+ },
+ {
+  "name": "codename-1",
+  "op": "dd_debian_codename",
+  "input": {
+   "version": "12"
+  },
+  "expected": [
+   false,
+   "no Debian codename mapped for DD_VERSION='12'"
+  ]
+ },
+ {
+  "name": "codename-2",
+  "op": "dd_debian_codename",
+  "input": {
+   "version": 13
+  },
+  "expected": [
+   false,
+   "no Debian codename mapped for DD_VERSION=13"
+  ]
+ },
+ {
+  "name": "codename-3",
+  "op": "dd_debian_codename",
+  "input": {
+   "version": null
+  },
+  "expected": [
+   false,
+   "no Debian codename mapped for DD_VERSION=None"
+  ]
+ },
+ {
+  "name": "codename-4",
+  "op": "dd_debian_codename",
+  "input": {
+   "version": ""
+  },
+  "expected": [
+   false,
+   "no Debian codename mapped for DD_VERSION=''"
+  ]
+ },
+ {
+  "name": "codename-5",
+  "op": "dd_debian_codename",
+  "input": {
+   "version": "trixie"
+  },
+  "expected": [
+   false,
+   "no Debian codename mapped for DD_VERSION='trixie'"
+  ]
+ },
+ {
+  "name": "mirror-0",
+  "op": "dd_installnet_mirror",
+  "input": {
+   "region": "us-sanjose-1"
+  },
+  "expected": "http://mirrors.ocf.berkeley.edu/debian"
+ },
+ {
+  "name": "sums-0",
+  "op": "dd_netboot_sums_base",
+  "input": {
+   "region": "us-sanjose-1"
+  },
+  "expected": "https://mirrors.ocf.berkeley.edu/debian"
+ },
+ {
+  "name": "mirror-1",
+  "op": "dd_installnet_mirror",
+  "input": {
+   "region": " US-SanJose-1 "
+  },
+  "expected": "http://mirrors.ocf.berkeley.edu/debian"
+ },
+ {
+  "name": "sums-1",
+  "op": "dd_netboot_sums_base",
+  "input": {
+   "region": " US-SanJose-1 "
+  },
+  "expected": "https://mirrors.ocf.berkeley.edu/debian"
+ },
+ {
+  "name": "mirror-2",
+  "op": "dd_installnet_mirror",
+  "input": {
+   "region": "ap-singapore-1"
+  },
+  "expected": null
+ },
+ {
+  "name": "sums-2",
+  "op": "dd_netboot_sums_base",
+  "input": {
+   "region": "ap-singapore-1"
+  },
+  "expected": "https://deb.debian.org/debian"
+ },
+ {
+  "name": "mirror-3",
+  "op": "dd_installnet_mirror",
+  "input": {
+   "region": null
+  },
+  "expected": null
+ },
+ {
+  "name": "sums-3",
+  "op": "dd_netboot_sums_base",
+  "input": {
+   "region": null
+  },
+  "expected": "https://deb.debian.org/debian"
+ },
+ {
+  "name": "mirror-4",
+  "op": "dd_installnet_mirror",
+  "input": {
+   "region": ""
+  },
+  "expected": null
+ },
+ {
+  "name": "sums-4",
+  "op": "dd_netboot_sums_base",
+  "input": {
+   "region": ""
+  },
+  "expected": "https://deb.debian.org/debian"
+ },
+ {
+  "name": "pinned-0",
+  "op": "require_pinned",
+  "input": {
+   "value": "1"
+  },
+  "expected": true
+ },
+ {
+  "name": "pinned-1",
+  "op": "require_pinned",
+  "input": {
+   "value": "true"
+  },
+  "expected": true
+ },
+ {
+  "name": "pinned-2",
+  "op": "require_pinned",
+  "input": {
+   "value": " YES "
+  },
+  "expected": true
+ },
+ {
+  "name": "pinned-3",
+  "op": "require_pinned",
+  "input": {
+   "value": "on"
+  },
+  "expected": true
+ },
+ {
+  "name": "pinned-4",
+  "op": "require_pinned",
+  "input": {
+   "value": "0"
+  },
+  "expected": false
+ },
+ {
+  "name": "pinned-5",
+  "op": "require_pinned",
+  "input": {
+   "value": "false"
+  },
+  "expected": false
+ },
+ {
+  "name": "pinned-6",
+  "op": "require_pinned",
+  "input": {
+   "value": null
+  },
+  "expected": false
+ },
+ {
+  "name": "pinned-7",
+  "op": "require_pinned",
+  "input": {
+   "value": ""
+  },
+  "expected": false
+ },
+ {
+  "name": "pinned-8",
+  "op": "require_pinned",
+  "input": {
+   "value": 1
+  },
+  "expected": true
+ },
+ {
+  "name": "pinned-9",
+  "op": "require_pinned",
+  "input": {
+   "value": true
+  },
+  "expected": true
+ },
+ {
+  "name": "preseed-0",
+  "op": "rewrite_preseed_ipv6_auto",
+  "input": {
+   "text": "d-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 static' /etc/network/interfaces; in-target sed -i '$a\\taddress 2001:db8::2' /etc/network/interfaces; in-target sed -i '$a\\\\tnetmask 64' /etc/network/interfaces; in-target sed -i '$a gateway 2001:db8::1' /etc/network/interfaces; in-target sed -i '$adns-nameservers 2001:db8::53 2001:db8::54' /etc/network/interfaces\n"
+  },
+  "expected": [
+   "d-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 auto' /etc/network/interfaces\n",
+   "rewritten",
+   "已把 preseed 里 eth0 的 inet6 static 改成 inet6 auto"
+  ]
+ },
+ {
+  "name": "preseed-1",
+  "op": "rewrite_preseed_ipv6_auto",
+  "input": {
+   "text": "d-i netcfg/get_ipaddress string 2001:db8::2\nd-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 static' /etc/network/interfaces; in-target sed -i '$a\\taddress 2001:db8::2' /etc/network/interfaces; in-target sed -i '$a\\\\tnetmask 64' /etc/network/interfaces; in-target sed -i '$a gateway 2001:db8::1' /etc/network/interfaces; in-target sed -i '$adns-nameservers 2001:db8::53 2001:db8::54' /etc/network/interfaces\n"
+  },
+  "expected": [
+   "d-i netcfg/get_ipaddress string 2001:db8::2\nd-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 static' /etc/network/interfaces; in-target sed -i '$a\\taddress 2001:db8::2' /etc/network/interfaces; in-target sed -i '$a\\\\tnetmask 64' /etc/network/interfaces; in-target sed -i '$a gateway 2001:db8::1' /etc/network/interfaces; in-target sed -i '$adns-nameservers 2001:db8::53 2001:db8::54' /etc/network/interfaces\n",
+   "refused",
+   "preseed 里 d-i netcfg 手动配了 IPv6（Case A），static 段由安装器自己写，不敢改"
+  ]
+ },
+ {
+  "name": "preseed-2",
+  "op": "rewrite_preseed_ipv6_auto",
+  "input": {
+   "text": "d-i netcfg/get_ipaddress string 203.0.113.5\nd-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 static' /etc/network/interfaces; in-target sed -i '$a\\taddress 2001:db8::2' /etc/network/interfaces; in-target sed -i '$a\\\\tnetmask 64' /etc/network/interfaces; in-target sed -i '$a gateway 2001:db8::1' /etc/network/interfaces; in-target sed -i '$adns-nameservers 2001:db8::53 2001:db8::54' /etc/network/interfaces\n"
+  },
+  "expected": [
+   "d-i netcfg/get_ipaddress string 203.0.113.5\nd-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 auto' /etc/network/interfaces\n",
+   "rewritten",
+   "已把 preseed 里 eth0 的 inet6 static 改成 inet6 auto"
+  ]
+ },
+ {
+  "name": "preseed-3",
+  "op": "rewrite_preseed_ipv6_auto",
+  "input": {
+   "text": "d-i foo string bar\n"
+  },
+  "expected": [
+   "d-i foo string bar\n",
+   "refused",
+   "preseed 里没有 late_command 行，找不到要改的 static 段"
+  ]
+ },
+ {
+  "name": "preseed-4",
+  "op": "rewrite_preseed_ipv6_auto",
+  "input": {
+   "text": "d-i preseed/late_command string in-target true\n"
+  },
+  "expected": [
+   "d-i preseed/late_command string in-target true\n",
+   "refused",
+   "late_command 里没有 inet6 static 段，无可改"
+  ]
+ },
+ {
+  "name": "preseed-5",
+  "op": "rewrite_preseed_ipv6_auto",
+  "input": {
+   "text": "d-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 auto' /etc/network/interfaces\n"
+  },
+  "expected": [
+   "d-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 auto' /etc/network/interfaces\n",
+   "already-auto",
+   "late_command 里 IPv6 已是 auto，无需改动"
+  ]
+ },
+ {
+  "name": "preseed-6",
+  "op": "rewrite_preseed_ipv6_auto",
+  "input": {
+   "text": "d-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 static' /etc/network/interfaces; in-target sed -i '$a\\taddress 2001:db8::2' /etc/network/interfaces; in-target sed -i '$a\\\\tnetmask 64' /etc/network/interfaces; in-target sed -i '$a gateway 2001:db8::1' /etc/network/interfaces; in-target sed -i '$adns-nameservers 2001:db8::53 2001:db8::54' /etc/network/interfaces; in-target sed -i '$aiface eth0 inet6 static' /etc/network/interfaces; in-target sed -i '$a\\taddress 2001:db8::2' /etc/network/interfaces; in-target sed -i '$a\\\\tnetmask 64' /etc/network/interfaces; in-target sed -i '$a gateway 2001:db8::1' /etc/network/interfaces; in-target sed -i '$adns-nameservers 2001:db8::53 2001:db8::54' /etc/network/interfaces\n"
+  },
+  "expected": [
+   "d-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 static' /etc/network/interfaces; in-target sed -i '$a\\taddress 2001:db8::2' /etc/network/interfaces; in-target sed -i '$a\\\\tnetmask 64' /etc/network/interfaces; in-target sed -i '$a gateway 2001:db8::1' /etc/network/interfaces; in-target sed -i '$adns-nameservers 2001:db8::53 2001:db8::54' /etc/network/interfaces; in-target sed -i '$aiface eth0 inet6 static' /etc/network/interfaces; in-target sed -i '$a\\taddress 2001:db8::2' /etc/network/interfaces; in-target sed -i '$a\\\\tnetmask 64' /etc/network/interfaces; in-target sed -i '$a gateway 2001:db8::1' /etc/network/interfaces; in-target sed -i '$adns-nameservers 2001:db8::53 2001:db8::54' /etc/network/interfaces\n",
+   "refused",
+   "late_command 里有多个 inet6 static 段，不敢猜改哪段"
+  ]
+ },
+ {
+  "name": "preseed-7",
+  "op": "rewrite_preseed_ipv6_auto",
+  "input": {
+   "text": "d-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 static' /etc/network/interfaces\n"
+  },
+  "expected": [
+   "d-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 static' /etc/network/interfaces\n",
+   "refused",
+   "late_command 里有 inet6 static 段，但五段追加的格式认不出，不敢改"
+  ]
+ },
+ {
+  "name": "preseed-8",
+  "op": "rewrite_preseed_ipv6_auto",
+  "input": {
+   "text": "d-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 static' /etc/network/interfaces; in-target sed -i '$a\\taddress 2001:db8::2' /etc/network/interfaces; in-target sed -i '$a\\\\tnetmask 64' /etc/network/interfaces; in-target sed -i '$a gateway 2001:db8::1' /etc/network/interfaces; in-target sed -i '$adns-nameservers 2001:db8::53 2001:db8::54' /etc/network/interfaces; in-target sed -i '$aiface eth1 inet6 auto' /etc/network/interfaces\n"
+  },
+  "expected": [
+   "d-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 static' /etc/network/interfaces; in-target sed -i '$a\\taddress 2001:db8::2' /etc/network/interfaces; in-target sed -i '$a\\\\tnetmask 64' /etc/network/interfaces; in-target sed -i '$a gateway 2001:db8::1' /etc/network/interfaces; in-target sed -i '$adns-nameservers 2001:db8::53 2001:db8::54' /etc/network/interfaces; in-target sed -i '$aiface eth1 inet6 auto' /etc/network/interfaces\n",
+   "refused",
+   "改写后复核失败（auto 不是恰一次或 static 还在）"
+  ]
+ },
+ {
+  "name": "preseed-9",
+  "op": "rewrite_preseed_ipv6_auto",
+  "input": {
+   "text": ""
+  },
+  "expected": [
+   "",
+   "refused",
+   "preseed 里没有 late_command 行，找不到要改的 static 段"
+  ]
+ },
+ {
+  "name": "preseed-10",
+  "op": "rewrite_preseed_ipv6_auto",
+  "input": {
+   "text": null
+  },
+  "expected": [
+   "",
+   "refused",
+   "preseed 里没有 late_command 行，找不到要改的 static 段"
+  ]
+ },
+ {
+  "name": "preseed-11",
+  "op": "rewrite_preseed_ipv6_auto",
+  "input": {
+   "text": "d-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 static' /etc/network/interfaces; in-target sed -i '$a\taddress 2001:db8::2' /etc/network/interfaces; in-target sed -i '$a\\\\tnetmask 64' /etc/network/interfaces; in-target sed -i '$a gateway 2001:db8::1' /etc/network/interfaces; in-target sed -i '$adns-nameservers 2001:db8::53 2001:db8::54' /etc/network/interfaces\n"
+  },
+  "expected": [
+   "d-i preseed/late_command string in-target sed -i '$aiface eth0 inet6 auto' /etc/network/interfaces\n",
+   "rewritten",
+   "已把 preseed 里 eth0 的 inet6 static 改成 inet6 auto"
+  ]
+ }
+]

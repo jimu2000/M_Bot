@@ -1,0 +1,883 @@
+[
+ {
+  "name": "match-0",
+  "op": "matches_size",
+  "input": {
+   "actual": 50465865728,
+   "size_gb": 47
+  },
+  "expected": true
+ },
+ {
+  "name": "match-1",
+  "op": "matches_size",
+  "input": {
+   "actual": 47000000000,
+   "size_gb": 47
+  },
+  "expected": true
+ },
+ {
+  "name": "match-2",
+  "op": "matches_size",
+  "input": {
+   "actual": 49392123904,
+   "size_gb": 47
+  },
+  "expected": true
+ },
+ {
+  "name": "match-3",
+  "op": "matches_size",
+  "input": {
+   "actual": 53687091200,
+   "size_gb": 47
+  },
+  "expected": false
+ },
+ {
+  "name": "match-4",
+  "op": "matches_size",
+  "input": {
+   "actual": 21474836480,
+   "size_gb": 20
+  },
+  "expected": true
+ },
+ {
+  "name": "match-5",
+  "op": "matches_size",
+  "input": {
+   "actual": 1000,
+   "size_gb": 47
+  },
+  "expected": false
+ },
+ {
+  "name": "match-6",
+  "op": "matches_size",
+  "input": {
+   "actual": null,
+   "size_gb": 47
+  },
+  "expected": false
+ },
+ {
+  "name": "match-7",
+  "op": "matches_size",
+  "input": {
+   "actual": 50465865728,
+   "size_gb": null
+  },
+  "expected": false
+ },
+ {
+  "name": "match-8",
+  "op": "matches_size",
+  "input": {
+   "actual": "x",
+   "size_gb": 47
+  },
+  "expected": false
+ },
+ {
+  "name": "match-9",
+  "op": "matches_size",
+  "input": {
+   "actual": 50465865728,
+   "size_gb": "47"
+  },
+  "expected": true
+ },
+ {
+  "name": "match-10",
+  "op": "matches_size",
+  "input": {
+   "actual": 51002736640,
+   "size_gb": 47
+  },
+  "expected": true
+ },
+ {
+  "name": "match-11",
+  "op": "matches_size",
+  "input": {
+   "actual": 47023500000,
+   "size_gb": 47
+  },
+  "expected": true
+ },
+ {
+  "name": "match-12",
+  "op": "matches_size",
+  "input": {
+   "actual": 47470000000,
+   "size_gb": 47
+  },
+  "expected": false
+ },
+ {
+  "name": "match-13",
+  "op": "matches_size",
+  "input": {
+   "actual": 0,
+   "size_gb": 0
+  },
+  "expected": true
+ },
+ {
+  "name": "match-14",
+  "op": "matches_size",
+  "input": {
+   "actual": 2147483648,
+   "size_gb": 1
+  },
+  "expected": true
+ },
+ {
+  "name": "lsblk-1",
+  "op": "parse_lsblk",
+  "input": {
+   "text": "sda 50465865728 disk\n├─sda1 1073741824 part vfat /boot/efi\n└─sda2 49392123904 part ext4 /\nsdb 21474836480 disk\n"
+  },
+  "expected": [
+   {
+    "name": "sda",
+    "size_bytes": 50465865728,
+    "type": "disk",
+    "fstype": "",
+    "mountpoint": ""
+   },
+   {
+    "name": "sda1",
+    "size_bytes": 1073741824,
+    "type": "part",
+    "fstype": "vfat",
+    "mountpoint": "/boot/efi"
+   },
+   {
+    "name": "sda2",
+    "size_bytes": 49392123904,
+    "type": "part",
+    "fstype": "ext4",
+    "mountpoint": "/"
+   },
+   {
+    "name": "sdb",
+    "size_bytes": 21474836480,
+    "type": "disk",
+    "fstype": "",
+    "mountpoint": ""
+   }
+  ]
+ },
+ {
+  "name": "lsblk-2",
+  "op": "parse_lsblk",
+  "input": {
+   "text": ""
+  },
+  "expected": []
+ },
+ {
+  "name": "lsblk-3",
+  "op": "parse_lsblk",
+  "input": {
+   "text": "bad line\nsda xx disk\nsdc 100 disk"
+  },
+  "expected": [
+   {
+    "name": "sdc",
+    "size_bytes": 100,
+    "type": "disk",
+    "fstype": "",
+    "mountpoint": ""
+   }
+  ]
+ },
+ {
+  "name": "lsblk-4",
+  "op": "parse_lsblk",
+  "input": {
+   "text": null
+  },
+  "expected": []
+ },
+ {
+  "name": "lsblk-5",
+  "op": "parse_lsblk",
+  "input": {
+   "text": "|─vda 1000 disk\n- vdb 2000 disk"
+  },
+  "expected": [
+   {
+    "name": "vda",
+    "size_bytes": 1000,
+    "type": "disk",
+    "fstype": "",
+    "mountpoint": ""
+   }
+  ]
+ },
+ {
+  "name": "resolve-ok",
+  "op": "resolve_devices",
+  "input": {
+   "entries": [
+    {
+     "name": "sda",
+     "size_bytes": 50465865728,
+     "type": "disk",
+     "fstype": "",
+     "mountpoint": ""
+    },
+    {
+     "name": "sdb",
+     "size_bytes": 21474836480,
+     "type": "disk",
+     "fstype": "",
+     "mountpoint": ""
+    }
+   ],
+   "old_gb": 47,
+   "new_gb": 20
+  },
+  "expected": [
+   true,
+   "/dev/sda",
+   "/dev/sdb"
+  ]
+ },
+ {
+  "name": "resolve-same",
+  "op": "resolve_devices",
+  "input": {
+   "entries": [
+    {
+     "name": "sda",
+     "size_bytes": 50465865728,
+     "type": "disk",
+     "fstype": "",
+     "mountpoint": ""
+    }
+   ],
+   "old_gb": 47,
+   "new_gb": 47
+  },
+  "expected": [
+   false,
+   "新旧盘容量相同（47GB），无法按磁盘大小区分，请用不同容量的目标盘或人工指定设备路径。",
+   null
+  ]
+ },
+ {
+  "name": "resolve-none-old",
+  "op": "resolve_devices",
+  "input": {
+   "entries": [
+    {
+     "name": "sdb",
+     "size_bytes": 21474836480,
+     "type": "disk",
+     "fstype": "",
+     "mountpoint": ""
+    }
+   ],
+   "old_gb": 47,
+   "new_gb": 20
+  },
+  "expected": [
+   false,
+   "在 helper 上找不到唯一的旧盘（47GB，未挂载）：候选 无。请确认旧盘已挂到 helper 上且未挂载。",
+   null
+  ]
+ },
+ {
+  "name": "resolve-two-old",
+  "op": "resolve_devices",
+  "input": {
+   "entries": [
+    {
+     "name": "sda",
+     "size_bytes": 50465865728,
+     "type": "disk",
+     "fstype": "",
+     "mountpoint": ""
+    },
+    {
+     "name": "sdc",
+     "size_bytes": 50465865728,
+     "type": "disk",
+     "fstype": "",
+     "mountpoint": ""
+    },
+    {
+     "name": "sdb",
+     "size_bytes": 21474836480,
+     "type": "disk",
+     "fstype": "",
+     "mountpoint": ""
+    }
+   ],
+   "old_gb": 47,
+   "new_gb": 20
+  },
+  "expected": [
+   false,
+   "在 helper 上找不到唯一的旧盘（47GB，未挂载）：候选 /dev/sda（50465865728 字节）, /dev/sdc（50465865728 字节）。请确认旧盘已挂到 helper 上且未挂载。",
+   null
+  ]
+ },
+ {
+  "name": "resolve-mounted",
+  "op": "resolve_devices",
+  "input": {
+   "entries": [
+    {
+     "name": "sda",
+     "size_bytes": 50465865728,
+     "type": "disk",
+     "fstype": "",
+     "mountpoint": ""
+    },
+    {
+     "name": "sda1",
+     "size_bytes": 49392123904,
+     "type": "part",
+     "fstype": "ext4",
+     "mountpoint": "/"
+    },
+    {
+     "name": "sdb",
+     "size_bytes": 21474836480,
+     "type": "disk",
+     "fstype": "",
+     "mountpoint": ""
+    }
+   ],
+   "old_gb": 47,
+   "new_gb": 20
+  },
+  "expected": [
+   false,
+   "在 helper 上找不到唯一的旧盘（47GB，未挂载）：候选 无。请确认旧盘已挂到 helper 上且未挂载。",
+   null
+  ]
+ },
+ {
+  "name": "resolve-none-new",
+  "op": "resolve_devices",
+  "input": {
+   "entries": [
+    {
+     "name": "sda",
+     "size_bytes": 50465865728,
+     "type": "disk",
+     "fstype": "",
+     "mountpoint": ""
+    }
+   ],
+   "old_gb": 47,
+   "new_gb": 20
+  },
+  "expected": [
+   false,
+   "在 helper 上找不到唯一的新盘（20GB，未挂载）：候选 无。请确认新盘已挂到 helper 上且未挂载。",
+   null
+  ]
+ },
+ {
+  "name": "resolve-empty",
+  "op": "resolve_devices",
+  "input": {
+   "entries": [],
+   "old_gb": 47,
+   "new_gb": 20
+  },
+  "expected": [
+   false,
+   "在 helper 上找不到唯一的旧盘（47GB，未挂载）：候选 无。请确认旧盘已挂到 helper 上且未挂载。",
+   null
+  ]
+ },
+ {
+  "name": "root-ext4",
+  "op": "pick_root_partition",
+  "input": {
+   "parts": [
+    {
+     "name": "sda1",
+     "size_bytes": 1073741824,
+     "type": "part",
+     "fstype": "vfat",
+     "mountpoint": ""
+    },
+    {
+     "name": "sda2",
+     "size_bytes": 42949672960,
+     "type": "part",
+     "fstype": "ext4",
+     "mountpoint": ""
+    },
+    {
+     "name": "sda3",
+     "size_bytes": 5368709120,
+     "type": "part",
+     "fstype": "swap",
+     "mountpoint": ""
+    }
+   ]
+  },
+  "expected": {
+   "name": "sda2",
+   "size_bytes": 42949672960,
+   "type": "part",
+   "fstype": "ext4",
+   "mountpoint": ""
+  }
+ },
+ {
+  "name": "root-tie",
+  "op": "pick_root_partition",
+  "input": {
+   "parts": [
+    {
+     "name": "a",
+     "size_bytes": 10737418240,
+     "type": "part",
+     "fstype": "xfs",
+     "mountpoint": ""
+    },
+    {
+     "name": "b",
+     "size_bytes": 10737418240,
+     "type": "part",
+     "fstype": "btrfs",
+     "mountpoint": ""
+    }
+   ]
+  },
+  "expected": {
+   "name": "a",
+   "size_bytes": 10737418240,
+   "type": "part",
+   "fstype": "xfs",
+   "mountpoint": ""
+  }
+ },
+ {
+  "name": "root-fallback",
+  "op": "pick_root_partition",
+  "input": {
+   "parts": [
+    {
+     "name": "a",
+     "size_bytes": 1073741824,
+     "type": "part",
+     "fstype": "vfat",
+     "mountpoint": ""
+    },
+    {
+     "name": "b",
+     "size_bytes": 5368709120,
+     "type": "part",
+     "fstype": "swap",
+     "mountpoint": ""
+    }
+   ]
+  },
+  "expected": {
+   "name": "b",
+   "size_bytes": 5368709120,
+   "type": "part",
+   "fstype": "swap",
+   "mountpoint": ""
+  }
+ },
+ {
+  "name": "root-none",
+  "op": "pick_root_partition",
+  "input": {
+   "parts": [
+    {
+     "name": "a",
+     "size_bytes": 1073741824,
+     "type": "part",
+     "fstype": "",
+     "mountpoint": ""
+    }
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "root-empty",
+  "op": "pick_root_partition",
+  "input": {
+   "parts": []
+  },
+  "expected": null
+ },
+ {
+  "name": "dd-0",
+  "op": "dd_commands",
+  "input": {
+   "src": "/dev/sda",
+   "dst": "/dev/sdb",
+   "nbytes": 1048576,
+   "max_bytes": null
+  },
+  "expected": [
+   true,
+   [
+    "dd if=/dev/sda of=/dev/sdb bs=1M count=1 conv=fsync status=none"
+   ]
+  ]
+ },
+ {
+  "name": "dd-1",
+  "op": "dd_commands",
+  "input": {
+   "src": "/dev/sda",
+   "dst": "/dev/sdb",
+   "nbytes": 3145728,
+   "max_bytes": null
+  },
+  "expected": [
+   true,
+   [
+    "dd if=/dev/sda of=/dev/sdb bs=1M count=3 conv=fsync status=none"
+   ]
+  ]
+ },
+ {
+  "name": "dd-2",
+  "op": "dd_commands",
+  "input": {
+   "src": "/dev/sda",
+   "dst": "/dev/sdb",
+   "nbytes": 1049088,
+   "max_bytes": null
+  },
+  "expected": [
+   true,
+   [
+    "dd if=/dev/sda of=/dev/sdb bs=1M count=2 conv=fsync status=none"
+   ]
+  ]
+ },
+ {
+  "name": "dd-3",
+  "op": "dd_commands",
+  "input": {
+   "src": "/dev/sda",
+   "dst": "/dev/sdb",
+   "nbytes": 512,
+   "max_bytes": null
+  },
+  "expected": [
+   true,
+   [
+    "dd if=/dev/sda of=/dev/sdb bs=1M count=1 conv=fsync status=none"
+   ]
+  ]
+ },
+ {
+  "name": "dd-4",
+  "op": "dd_commands",
+  "input": {
+   "src": "/dev/sda",
+   "dst": "/dev/sdb",
+   "nbytes": 1049088,
+   "max_bytes": 1048576
+  },
+  "expected": [
+   true,
+   [
+    "dd if=/dev/sda of=/dev/sdb bs=1M count=1 conv=fsync status=none",
+    "dd if=/dev/sda of=/dev/sdb bs=512 skip=2048 seek=2048 count=1 conv=fsync,notrunc status=none"
+   ]
+  ]
+ },
+ {
+  "name": "dd-5",
+  "op": "dd_commands",
+  "input": {
+   "src": "/dev/sda",
+   "dst": "/dev/sdb",
+   "nbytes": 1049088,
+   "max_bytes": 2097152
+  },
+  "expected": [
+   true,
+   [
+    "dd if=/dev/sda of=/dev/sdb bs=1M count=2 conv=fsync status=none"
+   ]
+  ]
+ },
+ {
+  "name": "dd-6",
+  "op": "dd_commands",
+  "input": {
+   "src": "/dev/sda",
+   "dst": "/dev/sdb",
+   "nbytes": 100,
+   "max_bytes": null
+  },
+  "expected": [
+   true,
+   [
+    "dd if=/dev/sda of=/dev/sdb bs=1M count=1 conv=fsync status=none"
+   ]
+  ]
+ },
+ {
+  "name": "dd-7",
+  "op": "dd_commands",
+  "input": {
+   "src": "/dev/sda",
+   "dst": "/dev/sdb",
+   "nbytes": 0,
+   "max_bytes": null
+  },
+  "expected": [
+   false,
+   "复制字节数必须为正数"
+  ]
+ },
+ {
+  "name": "dd-8",
+  "op": "dd_commands",
+  "input": {
+   "src": "/dev/sda",
+   "dst": "/dev/sdb",
+   "nbytes": -5,
+   "max_bytes": null
+  },
+  "expected": [
+   false,
+   "复制字节数必须为正数"
+  ]
+ },
+ {
+  "name": "dd-9",
+  "op": "dd_commands",
+  "input": {
+   "src": "/dev/sda",
+   "dst": "/dev/sdb",
+   "nbytes": 1048676,
+   "max_bytes": 1048576
+  },
+  "expected": [
+   false,
+   "尾部 100 字节不是 512 的倍数，无法用 bs=512 补齐"
+  ]
+ },
+ {
+  "name": "dd-10",
+  "op": "dd_commands",
+  "input": {
+   "src": "/dev/sda",
+   "dst": "/dev/sdb",
+   "nbytes": 2098176,
+   "max_bytes": 2097152
+  },
+  "expected": [
+   true,
+   [
+    "dd if=/dev/sda of=/dev/sdb bs=1M count=2 conv=fsync status=none",
+    "dd if=/dev/sda of=/dev/sdb bs=512 skip=4096 seek=4096 count=2 conv=fsync,notrunc status=none"
+   ]
+  ]
+ },
+ {
+  "name": "dd-11",
+  "op": "dd_commands",
+  "input": {
+   "src": "/dev/sda",
+   "dst": "/dev/sdb",
+   "nbytes": 2098176,
+   "max_bytes": null
+  },
+  "expected": [
+   true,
+   [
+    "dd if=/dev/sda of=/dev/sdb bs=1M count=3 conv=fsync status=none"
+   ]
+  ]
+ },
+ {
+  "name": "quote-0",
+  "op": "sh_quote",
+  "input": {
+   "text": "abc"
+  },
+  "expected": "'abc'"
+ },
+ {
+  "name": "quote-1",
+  "op": "sh_quote",
+  "input": {
+   "text": "a'b"
+  },
+  "expected": "'a'\\''b'"
+ },
+ {
+  "name": "quote-2",
+  "op": "sh_quote",
+  "input": {
+   "text": ""
+  },
+  "expected": "''"
+ },
+ {
+  "name": "quote-3",
+  "op": "sh_quote",
+  "input": {
+   "text": "a b"
+  },
+  "expected": "'a b'"
+ },
+ {
+  "name": "quote-4",
+  "op": "sh_quote",
+  "input": {
+   "text": "''"
+  },
+  "expected": "''\\'''\\'''"
+ },
+ {
+  "name": "quote-5",
+  "op": "sh_quote",
+  "input": {
+   "text": 123
+  },
+  "expected": "'123'"
+ },
+ {
+  "name": "fs-1",
+  "op": "parse_fs_size",
+  "input": {
+   "text": "Block count: 12288000\nBlock size: 4096\n"
+  },
+  "expected": 50331648000
+ },
+ {
+  "name": "fs-2",
+  "op": "parse_fs_size",
+  "input": {
+   "text": "Block count: 100"
+  },
+  "expected": null
+ },
+ {
+  "name": "fs-3",
+  "op": "parse_fs_size",
+  "input": {
+   "text": ""
+  },
+  "expected": null
+ },
+ {
+  "name": "fs-4",
+  "op": "parse_fs_size",
+  "input": {
+   "text": "Block size: 1024\nBlock count: bad\nBlock count: 50"
+  },
+  "expected": 51200
+ },
+ {
+  "name": "fs-5",
+  "op": "parse_fs_size",
+  "input": {
+   "text": "Block count: 10\nBlock count: 20\nBlock size: 512"
+  },
+  "expected": 10240
+ },
+ {
+  "name": "ssh-ok",
+  "op": "ssh_result",
+  "input": {
+   "exit_code": 0,
+   "stdout": "out",
+   "stderr": "",
+   "step": "dd"
+  },
+  "expected": [
+   true,
+   "out",
+   ""
+  ]
+ },
+ {
+  "name": "ssh-ok-empty",
+  "op": "ssh_result",
+  "input": {
+   "exit_code": 0,
+   "stdout": null,
+   "stderr": null,
+   "step": "dd"
+  },
+  "expected": [
+   true,
+   "",
+   ""
+  ]
+ },
+ {
+  "name": "ssh-fail",
+  "op": "ssh_result",
+  "input": {
+   "exit_code": 1,
+   "stdout": "",
+   "stderr": "boom\n",
+   "step": "dd"
+  },
+  "expected": [
+   false,
+   "helper 命令失败（dd）：退出码 1，boom"
+  ]
+ },
+ {
+  "name": "ssh-fail-stdout",
+  "op": "ssh_result",
+  "input": {
+   "exit_code": 2,
+   "stdout": "oops",
+   "stderr": "",
+   "step": "mount"
+  },
+  "expected": [
+   false,
+   "helper 命令失败（mount）：退出码 2，oops"
+  ]
+ },
+ {
+  "name": "ssh-fail-long",
+  "op": "ssh_result",
+  "input": {
+   "exit_code": 1,
+   "stdout": "",
+   "stderr": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "step": "dd"
+  },
+  "expected": [
+   false,
+   "helper 命令失败（dd）：退出码 1，xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ]
+ },
+ {
+  "name": "ssh-fail-nodetail",
+  "op": "ssh_result",
+  "input": {
+   "exit_code": 255,
+   "stdout": "",
+   "stderr": "  ",
+   "step": "ssh"
+  },
+  "expected": [
+   false,
+   "helper 命令失败（ssh）：退出码 255"
+  ]
+ }
+]

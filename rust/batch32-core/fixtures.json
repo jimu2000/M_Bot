@@ -1,0 +1,1060 @@
+[
+ {
+  "name": "boot-full",
+  "op": "simplify_boot_volume",
+  "input": {
+   "item": {
+    "id": "vol-1",
+    "display-name": "disk-1",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "AD-1",
+    "time-created": "2026-01-01",
+    "instance-id": "inst-1",
+    "vpus-per-gb": 10,
+    "x": 1
+   }
+  },
+  "expected": {
+   "id": "vol-1",
+   "display-name": "disk-1",
+   "size-in-gbs": 50,
+   "lifecycle-state": "AVAILABLE",
+   "availability-domain": "AD-1",
+   "time-created": "2026-01-01",
+   "instance-id": "inst-1",
+   "vpus-per-gb": 10
+  }
+ },
+ {
+  "name": "boot-plain",
+  "op": "simplify_boot_volume",
+  "input": {
+   "item": {
+    "id": "vol-2",
+    "display-name": "disk-2",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "AD-1",
+    "time-created": "2026-01-01"
+   }
+  },
+  "expected": {
+   "id": "vol-2",
+   "display-name": "disk-2",
+   "size-in-gbs": 50,
+   "lifecycle-state": "AVAILABLE",
+   "availability-domain": "AD-1",
+   "time-created": "2026-01-01"
+  }
+ },
+ {
+  "name": "boot-vpu0",
+  "op": "simplify_boot_volume",
+  "input": {
+   "item": {
+    "id": "vol-3",
+    "display-name": "disk-3",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "AD-1",
+    "time-created": "2026-01-01",
+    "vpus-per-gb": 0
+   }
+  },
+  "expected": {
+   "id": "vol-3",
+   "display-name": "disk-3",
+   "size-in-gbs": 50,
+   "lifecycle-state": "AVAILABLE",
+   "availability-domain": "AD-1",
+   "time-created": "2026-01-01",
+   "vpus-per-gb": 0
+  }
+ },
+ {
+  "name": "boot-inst-empty",
+  "op": "simplify_boot_volume",
+  "input": {
+   "item": {
+    "id": "vol-4",
+    "display-name": "disk-4",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "AD-1",
+    "time-created": "2026-01-01",
+    "instance-id": "",
+    "vpus-per-gb": null
+   }
+  },
+  "expected": {
+   "id": "vol-4",
+   "display-name": "disk-4",
+   "size-in-gbs": 50,
+   "lifecycle-state": "AVAILABLE",
+   "availability-domain": "AD-1",
+   "time-created": "2026-01-01"
+  }
+ },
+ {
+  "name": "boot-empty",
+  "op": "simplify_boot_volume",
+  "input": {
+   "item": {}
+  },
+  "expected": {
+   "id": null,
+   "display-name": null,
+   "size-in-gbs": null,
+   "lifecycle-state": null,
+   "availability-domain": null,
+   "time-created": null
+  }
+ },
+ {
+  "name": "boot-null",
+  "op": "simplify_boot_volume",
+  "input": {
+   "item": null
+  },
+  "expected": {
+   "id": null,
+   "display-name": null,
+   "size-in-gbs": null,
+   "lifecycle-state": null,
+   "availability-domain": null,
+   "time-created": null
+  }
+ },
+ {
+  "name": "vols",
+  "op": "simplify_volumes",
+  "input": {
+   "items": [
+    {
+     "id": "vol-1",
+     "display-name": "disk-1",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-2",
+     "display-name": "disk-2",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01",
+     "extra": 9
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": "vol-1",
+    "display-name": "disk-1",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE"
+   },
+   {
+    "id": "vol-2",
+    "display-name": "disk-2",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE"
+   }
+  ]
+ },
+ {
+  "name": "vols-empty",
+  "op": "simplify_volumes",
+  "input": {
+   "items": []
+  },
+  "expected": []
+ },
+ {
+  "name": "vols-null",
+  "op": "simplify_volumes",
+  "input": {
+   "items": null
+  },
+  "expected": []
+ },
+ {
+  "name": "vols-partial",
+  "op": "simplify_volumes",
+  "input": {
+   "items": [
+    {
+     "id": "vol-9"
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": "vol-9",
+    "display-name": null,
+    "size-in-gbs": null,
+    "lifecycle-state": null
+   }
+  ]
+ },
+ {
+  "name": "attach-noid",
+  "op": "simplify_attachments",
+  "input": {
+   "items": [
+    {
+     "id": "att-1",
+     "boot-volume-id": "vol-1",
+     "instance-id": "inst-1",
+     "lifecycle-state": "ATTACHED",
+     "x": 1
+    },
+    {
+     "id": "att-2",
+     "boot-volume-id": "vol-2",
+     "instance-id": "inst-2",
+     "lifecycle-state": "DETACHED"
+    }
+   ],
+   "include_id": false
+  },
+  "expected": [
+   {
+    "boot-volume-id": "vol-1",
+    "instance-id": "inst-1",
+    "lifecycle-state": "ATTACHED"
+   },
+   {
+    "boot-volume-id": "vol-2",
+    "instance-id": "inst-2",
+    "lifecycle-state": "DETACHED"
+   }
+  ]
+ },
+ {
+  "name": "attach-id",
+  "op": "simplify_attachments",
+  "input": {
+   "items": [
+    {
+     "id": "att-1",
+     "boot-volume-id": "vol-1",
+     "instance-id": "inst-1",
+     "lifecycle-state": "ATTACHED",
+     "x": 1
+    },
+    {
+     "id": "att-2",
+     "boot-volume-id": "vol-2",
+     "instance-id": "inst-2",
+     "lifecycle-state": "DETACHED"
+    }
+   ],
+   "include_id": true
+  },
+  "expected": [
+   {
+    "boot-volume-id": "vol-1",
+    "instance-id": "inst-1",
+    "lifecycle-state": "ATTACHED",
+    "id": "att-1"
+   },
+   {
+    "boot-volume-id": "vol-2",
+    "instance-id": "inst-2",
+    "lifecycle-state": "DETACHED",
+    "id": "att-2"
+   }
+  ]
+ },
+ {
+  "name": "attach-null",
+  "op": "simplify_attachments",
+  "input": {
+   "items": null,
+   "include_id": true
+  },
+  "expected": []
+ },
+ {
+  "name": "attach-truthy",
+  "op": "simplify_attachments",
+  "input": {
+   "items": [
+    {
+     "id": "att-1",
+     "boot-volume-id": "vol-1",
+     "instance-id": "inst-1",
+     "lifecycle-state": "ATTACHED",
+     "x": 1
+    },
+    {
+     "id": "att-2",
+     "boot-volume-id": "vol-2",
+     "instance-id": "inst-2",
+     "lifecycle-state": "DETACHED"
+    }
+   ],
+   "include_id": 1
+  },
+  "expected": [
+   {
+    "boot-volume-id": "vol-1",
+    "instance-id": "inst-1",
+    "lifecycle-state": "ATTACHED",
+    "id": "att-1"
+   },
+   {
+    "boot-volume-id": "vol-2",
+    "instance-id": "inst-2",
+    "lifecycle-state": "DETACHED",
+    "id": "att-2"
+   }
+  ]
+ },
+ {
+  "name": "orphan",
+  "op": "orphan_volumes",
+  "input": {
+   "volumes": [
+    {
+     "id": "vol-1",
+     "display-name": "disk-1",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-2",
+     "display-name": "disk-2",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-3",
+     "display-name": "disk-3",
+     "size-in-gbs": 50,
+     "lifecycle-state": "PROVISIONING",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-4",
+     "display-name": "disk-4",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01",
+     "instance-id": "inst-4"
+    },
+    {
+     "id": "vol-5",
+     "display-name": "disk-5",
+     "size-in-gbs": 50,
+     "lifecycle-state": "available",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-6",
+     "display-name": "disk-6",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    }
+   ],
+   "attachments": [
+    {
+     "id": "att-1",
+     "boot-volume-id": "vol-1",
+     "instance-id": "inst-1",
+     "lifecycle-state": "ATTACHED",
+     "x": 1
+    },
+    {
+     "id": "att-2",
+     "boot-volume-id": "vol-2",
+     "instance-id": "inst-2",
+     "lifecycle-state": "DETACHED"
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": "vol-2",
+    "display-name": "disk-2",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "AD-1",
+    "time-created": "2026-01-01"
+   },
+   {
+    "id": "vol-6",
+    "display-name": "disk-6",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "AD-1",
+    "time-created": "2026-01-01"
+   }
+  ]
+ },
+ {
+  "name": "orphan-attaching",
+  "op": "orphan_volumes",
+  "input": {
+   "volumes": [
+    {
+     "id": "vol-1",
+     "display-name": "disk-1",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-2",
+     "display-name": "disk-2",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-3",
+     "display-name": "disk-3",
+     "size-in-gbs": 50,
+     "lifecycle-state": "PROVISIONING",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-4",
+     "display-name": "disk-4",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01",
+     "instance-id": "inst-4"
+    },
+    {
+     "id": "vol-5",
+     "display-name": "disk-5",
+     "size-in-gbs": 50,
+     "lifecycle-state": "available",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-6",
+     "display-name": "disk-6",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    }
+   ],
+   "attachments": [
+    {
+     "boot-volume-id": "vol-6",
+     "lifecycle-state": "ATTACHING"
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": "vol-1",
+    "display-name": "disk-1",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "AD-1",
+    "time-created": "2026-01-01"
+   },
+   {
+    "id": "vol-2",
+    "display-name": "disk-2",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "AD-1",
+    "time-created": "2026-01-01"
+   }
+  ]
+ },
+ {
+  "name": "orphan-none-att",
+  "op": "orphan_volumes",
+  "input": {
+   "volumes": [
+    {
+     "id": "vol-1",
+     "display-name": "disk-1",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-2",
+     "display-name": "disk-2",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-3",
+     "display-name": "disk-3",
+     "size-in-gbs": 50,
+     "lifecycle-state": "PROVISIONING",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-4",
+     "display-name": "disk-4",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01",
+     "instance-id": "inst-4"
+    },
+    {
+     "id": "vol-5",
+     "display-name": "disk-5",
+     "size-in-gbs": 50,
+     "lifecycle-state": "available",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-6",
+     "display-name": "disk-6",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    }
+   ],
+   "attachments": []
+  },
+  "expected": [
+   {
+    "id": "vol-1",
+    "display-name": "disk-1",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "AD-1",
+    "time-created": "2026-01-01"
+   },
+   {
+    "id": "vol-2",
+    "display-name": "disk-2",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "AD-1",
+    "time-created": "2026-01-01"
+   },
+   {
+    "id": "vol-6",
+    "display-name": "disk-6",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "AD-1",
+    "time-created": "2026-01-01"
+   }
+  ]
+ },
+ {
+  "name": "orphan-null",
+  "op": "orphan_volumes",
+  "input": {
+   "volumes": null,
+   "attachments": null
+  },
+  "expected": []
+ },
+ {
+  "name": "total",
+  "op": "total_gb",
+  "input": {
+   "volumes": [
+    {
+     "id": "vol-1",
+     "display-name": "disk-1",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-2",
+     "display-name": "disk-2",
+     "size-in-gbs": 100,
+     "lifecycle-state": "TERMINATED",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-3",
+     "display-name": "disk-3",
+     "size-in-gbs": 25,
+     "lifecycle-state": "TERMINATING",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-4",
+     "display-name": "disk-4",
+     "size-in-gbs": null,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    },
+    {
+     "id": "vol-5",
+     "display-name": "disk-5",
+     "size-in-gbs": 0,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    }
+   ]
+  },
+  "expected": 50
+ },
+ {
+  "name": "total-empty",
+  "op": "total_gb",
+  "input": {
+   "volumes": []
+  },
+  "expected": 0
+ },
+ {
+  "name": "total-null",
+  "op": "total_gb",
+  "input": {
+   "volumes": null
+  },
+  "expected": 0
+ },
+ {
+  "name": "total-float",
+  "op": "total_gb",
+  "input": {
+   "volumes": [
+    {
+     "id": "vol-1",
+     "display-name": "disk-1",
+     "size-in-gbs": 50.5,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "time-created": "2026-01-01"
+    }
+   ]
+  },
+  "expected": 50.5
+ },
+ {
+  "name": "resize-0",
+  "op": "validate_resize",
+  "input": {
+   "size": 50
+  },
+  "expected": [
+   true,
+   50
+  ]
+ },
+ {
+  "name": "resize-1",
+  "op": "validate_resize",
+  "input": {
+   "size": 1
+  },
+  "expected": [
+   true,
+   1
+  ]
+ },
+ {
+  "name": "resize-2",
+  "op": "validate_resize",
+  "input": {
+   "size": "50"
+  },
+  "expected": [
+   true,
+   50
+  ]
+ },
+ {
+  "name": "resize-3",
+  "op": "validate_resize",
+  "input": {
+   "size": " 50 "
+  },
+  "expected": [
+   true,
+   50
+  ]
+ },
+ {
+  "name": "resize-4",
+  "op": "validate_resize",
+  "input": {
+   "size": "+50"
+  },
+  "expected": [
+   true,
+   50
+  ]
+ },
+ {
+  "name": "resize-5",
+  "op": "validate_resize",
+  "input": {
+   "size": "1_000"
+  },
+  "expected": [
+   true,
+   1000
+  ]
+ },
+ {
+  "name": "resize-6",
+  "op": "validate_resize",
+  "input": {
+   "size": 50.9
+  },
+  "expected": [
+   true,
+   50
+  ]
+ },
+ {
+  "name": "resize-7",
+  "op": "validate_resize",
+  "input": {
+   "size": -3
+  },
+  "expected": [
+   false,
+   "size_in_gbs 必须为正整数，收到 -3"
+  ]
+ },
+ {
+  "name": "resize-8",
+  "op": "validate_resize",
+  "input": {
+   "size": 0
+  },
+  "expected": [
+   false,
+   "size_in_gbs 必须为正整数，收到 0"
+  ]
+ },
+ {
+  "name": "resize-9",
+  "op": "validate_resize",
+  "input": {
+   "size": "0"
+  },
+  "expected": [
+   false,
+   "size_in_gbs 必须为正整数，收到 '0'"
+  ]
+ },
+ {
+  "name": "resize-10",
+  "op": "validate_resize",
+  "input": {
+   "size": "-1"
+  },
+  "expected": [
+   false,
+   "size_in_gbs 必须为正整数，收到 '-1'"
+  ]
+ },
+ {
+  "name": "resize-11",
+  "op": "validate_resize",
+  "input": {
+   "size": "abc"
+  },
+  "expected": [
+   false,
+   "size_in_gbs 必须为正整数，收到 'abc'"
+  ]
+ },
+ {
+  "name": "resize-12",
+  "op": "validate_resize",
+  "input": {
+   "size": ""
+  },
+  "expected": [
+   false,
+   "size_in_gbs 必须为正整数，收到 ''"
+  ]
+ },
+ {
+  "name": "resize-13",
+  "op": "validate_resize",
+  "input": {
+   "size": null
+  },
+  "expected": [
+   false,
+   "size_in_gbs 必须为正整数，收到 None"
+  ]
+ },
+ {
+  "name": "resize-14",
+  "op": "validate_resize",
+  "input": {
+   "size": true
+  },
+  "expected": [
+   true,
+   1
+  ]
+ },
+ {
+  "name": "resize-15",
+  "op": "validate_resize",
+  "input": {
+   "size": false
+  },
+  "expected": [
+   false,
+   "size_in_gbs 必须为正整数，收到 False"
+  ]
+ },
+ {
+  "name": "resize-16",
+  "op": "validate_resize",
+  "input": {
+   "size": "5_0"
+  },
+  "expected": [
+   true,
+   50
+  ]
+ },
+ {
+  "name": "resize-17",
+  "op": "validate_resize",
+  "input": {
+   "size": "_50"
+  },
+  "expected": [
+   false,
+   "size_in_gbs 必须为正整数，收到 '_50'"
+  ]
+ },
+ {
+  "name": "resize-18",
+  "op": "validate_resize",
+  "input": {
+   "size": "50_"
+  },
+  "expected": [
+   false,
+   "size_in_gbs 必须为正整数，收到 '50_'"
+  ]
+ },
+ {
+  "name": "resize-19",
+  "op": "validate_resize",
+  "input": {
+   "size": "5__0"
+  },
+  "expected": [
+   false,
+   "size_in_gbs 必须为正整数，收到 '5__0'"
+  ]
+ },
+ {
+  "name": "resize-20",
+  "op": "validate_resize",
+  "input": {
+   "size": 50.0
+  },
+  "expected": [
+   true,
+   50
+  ]
+ },
+ {
+  "name": "resize-21",
+  "op": "validate_resize",
+  "input": {
+   "size": "  -7 "
+  },
+  "expected": [
+   false,
+   "size_in_gbs 必须为正整数，收到 '  -7 '"
+  ]
+ },
+ {
+  "name": "vpus-0",
+  "op": "validate_vpus",
+  "input": {
+   "value": 10
+  },
+  "expected": [
+   true,
+   10
+  ]
+ },
+ {
+  "name": "vpus-1",
+  "op": "validate_vpus",
+  "input": {
+   "value": 20
+  },
+  "expected": [
+   true,
+   20
+  ]
+ },
+ {
+  "name": "vpus-2",
+  "op": "validate_vpus",
+  "input": {
+   "value": 30
+  },
+  "expected": [
+   true,
+   30
+  ]
+ },
+ {
+  "name": "vpus-3",
+  "op": "validate_vpus",
+  "input": {
+   "value": "10"
+  },
+  "expected": [
+   true,
+   10
+  ]
+ },
+ {
+  "name": "vpus-4",
+  "op": "validate_vpus",
+  "input": {
+   "value": 10.9
+  },
+  "expected": [
+   true,
+   10
+  ]
+ },
+ {
+  "name": "vpus-5",
+  "op": "validate_vpus",
+  "input": {
+   "value": 15
+  },
+  "expected": [
+   false,
+   "vpus_per_gb 必须是 (10, 20, 30) 之一，收到 15"
+  ]
+ },
+ {
+  "name": "vpus-6",
+  "op": "validate_vpus",
+  "input": {
+   "value": 0
+  },
+  "expected": [
+   false,
+   "vpus_per_gb 必须是 (10, 20, 30) 之一，收到 0"
+  ]
+ },
+ {
+  "name": "vpus-7",
+  "op": "validate_vpus",
+  "input": {
+   "value": -10
+  },
+  "expected": [
+   false,
+   "vpus_per_gb 必须是 (10, 20, 30) 之一，收到 -10"
+  ]
+ },
+ {
+  "name": "vpus-8",
+  "op": "validate_vpus",
+  "input": {
+   "value": "abc"
+  },
+  "expected": [
+   false,
+   "vpus_per_gb 必须是整数，收到 'abc'"
+  ]
+ },
+ {
+  "name": "vpus-9",
+  "op": "validate_vpus",
+  "input": {
+   "value": null
+  },
+  "expected": [
+   false,
+   "vpus_per_gb 必须是整数，收到 None"
+  ]
+ },
+ {
+  "name": "vpus-10",
+  "op": "validate_vpus",
+  "input": {
+   "value": true
+  },
+  "expected": [
+   false,
+   "vpus_per_gb 必须是 (10, 20, 30) 之一，收到 1"
+  ]
+ },
+ {
+  "name": "vpus-11",
+  "op": "validate_vpus",
+  "input": {
+   "value": " 20 "
+  },
+  "expected": [
+   true,
+   20
+  ]
+ },
+ {
+  "name": "vpus-12",
+  "op": "validate_vpus",
+  "input": {
+   "value": "1_0"
+  },
+  "expected": [
+   true,
+   10
+  ]
+ },
+ {
+  "name": "vpus-13",
+  "op": "validate_vpus",
+  "input": {
+   "value": 30.0
+  },
+  "expected": [
+   true,
+   30
+  ]
+ }
+]

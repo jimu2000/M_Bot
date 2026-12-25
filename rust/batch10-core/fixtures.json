@@ -1,0 +1,502 @@
+[
+ {
+  "name": "cpu_type_label-0",
+  "op": "cpu_type_label",
+  "input": {
+   "shape": "VM.Standard.A1.Flex"
+  },
+  "expected": "ARM"
+ },
+ {
+  "name": "cpu_type_label-1",
+  "op": "cpu_type_label",
+  "input": {
+   "shape": "VM.Standard.E2.1.Micro"
+  },
+  "expected": "AMD"
+ },
+ {
+  "name": "cpu_type_label-2",
+  "op": "cpu_type_label",
+  "input": {
+   "shape": "VM.Standard.X9.Flex"
+  },
+  "expected": "VM.Standard.X9.Flex"
+ },
+ {
+  "name": "cpu_type_label-3",
+  "op": "cpu_type_label",
+  "input": {
+   "shape": ""
+  },
+  "expected": "未知"
+ },
+ {
+  "name": "cpu_type_label-4",
+  "op": "cpu_type_label",
+  "input": {
+   "shape": null
+  },
+  "expected": "未知"
+ },
+ {
+  "name": "is_not_configured-5",
+  "op": "is_not_configured",
+  "input": {
+   "err": "Bark 未配置"
+  },
+  "expected": true
+ },
+ {
+  "name": "is_not_configured-6",
+  "op": "is_not_configured",
+  "input": {
+   "err": "功能未开启"
+  },
+  "expected": true
+ },
+ {
+  "name": "is_not_configured-7",
+  "op": "is_not_configured",
+  "input": {
+   "err": "网络错误"
+  },
+  "expected": false
+ },
+ {
+  "name": "is_not_configured-8",
+  "op": "is_not_configured",
+  "input": {
+   "err": ""
+  },
+  "expected": false
+ },
+ {
+  "name": "is_not_configured-9",
+  "op": "is_not_configured",
+  "input": {
+   "err": null
+  },
+  "expected": false
+ },
+ {
+  "name": "is_not_configured-10",
+  "op": "is_not_configured",
+  "input": {
+   "err": "未配置且未开启"
+  },
+  "expected": true
+ },
+ {
+  "name": "fmt_notify_outcome-11",
+  "op": "fmt_notify_outcome",
+  "input": {
+   "outcome": {
+    "telegram": true,
+    "bark": true
+   }
+  },
+  "expected": "通知：Telegram 已发送，Bark 已发送"
+ },
+ {
+  "name": "fmt_notify_outcome-12",
+  "op": "fmt_notify_outcome",
+  "input": {
+   "outcome": {
+    "telegram": false,
+    "bark": false,
+    "errors": [
+     "Telegram：超时",
+     "Bark：403"
+    ]
+   }
+  },
+  "expected": "通知：Telegram 发送失败，Bark 发送失败"
+ },
+ {
+  "name": "fmt_notify_outcome-13",
+  "op": "fmt_notify_outcome",
+  "input": {
+   "outcome": {
+    "telegram": true,
+    "errors": [
+     "Bark：失败"
+    ]
+   }
+  },
+  "expected": "通知：Telegram 已发送，Bark 发送失败"
+ },
+ {
+  "name": "fmt_notify_outcome-14",
+  "op": "fmt_notify_outcome",
+  "input": {
+   "outcome": {
+    "errors": []
+   }
+  },
+  "expected": "通知：Telegram 未配置，已跳过，Bark 未配置，已跳过"
+ },
+ {
+  "name": "fmt_notify_outcome-15",
+  "op": "fmt_notify_outcome",
+  "input": {
+   "outcome": {}
+  },
+  "expected": "通知：Telegram 未配置，已跳过，Bark 未配置，已跳过"
+ },
+ {
+  "name": "fmt_notify_outcome-16",
+  "op": "fmt_notify_outcome",
+  "input": {
+   "outcome": null
+  },
+  "expected": "通知：Telegram 未配置，已跳过，Bark 未配置，已跳过"
+ },
+ {
+  "name": "fmt_notify_outcome-17",
+  "op": "fmt_notify_outcome",
+  "input": {
+   "outcome": {
+    "telegram": false,
+    "bark": true,
+    "errors": [
+     "其他错误"
+    ]
+   }
+  },
+  "expected": "通知：Telegram 未配置，已跳过，Bark 已发送"
+ },
+ {
+  "name": "fmt_paid_instance_alert-18",
+  "op": "fmt_paid_instance_alert",
+  "input": {
+   "profile_label": "账号甲",
+   "region_label": "新加坡",
+   "shape": "VM.Standard.X9.Flex",
+   "instances": [
+    {
+     "name": "vm1",
+     "public_ip": "203.0.113.10"
+    },
+    {
+     "public_ip": null
+    },
+    {}
+   ],
+   "home_region_code": "ap-singapore-1",
+   "region_code": "ap-singapore-1"
+  },
+  "expected": "账号：账号甲（home 区 ap-singapore-1）\n地区：新加坡\n形状：VM.Standard.X9.Flex（不在免费层内，会产生费用）\n\n• vm1：203.0.113.10\n• ?：获取中\n• ?：获取中\n\n不需要请尽快停止或释放，避免持续扣费。"
+ },
+ {
+  "name": "fmt_paid_instance_alert-19",
+  "op": "fmt_paid_instance_alert",
+  "input": {
+   "profile_label": "账号甲",
+   "region_label": "东京",
+   "shape": "VM.Standard.X9.Flex",
+   "instances": [
+    {
+     "name": "vm1",
+     "public_ip": "203.0.113.10"
+    }
+   ],
+   "home_region_code": "ap-singapore-1",
+   "region_code": "ap-tokyo-1"
+  },
+  "expected": "账号：账号甲（home 区 ap-singapore-1）\n地区：东京（ap-tokyo-1，跨区）\n形状：VM.Standard.X9.Flex（不在免费层内，会产生费用）\n\n• vm1：203.0.113.10\n\n不需要请尽快停止或释放，避免持续扣费。"
+ },
+ {
+  "name": "fmt_paid_instance_alert-20",
+  "op": "fmt_paid_instance_alert",
+  "input": {
+   "profile_label": "乙",
+   "region_label": "首尔",
+   "shape": "S",
+   "instances": [],
+   "home_region_code": null,
+   "region_code": null
+  },
+  "expected": "账号：乙\n地区：首尔\n形状：S（不在免费层内，会产生费用）\n\n\n不需要请尽快停止或释放，避免持续扣费。"
+ },
+ {
+  "name": "fmt_boot_success-21",
+  "op": "fmt_boot_success",
+  "input": {
+   "profile_label": "账号甲",
+   "home_region_code": "ap-singapore-1",
+   "shape": "VM.Standard.A1.Flex",
+   "cpu_model": null,
+   "ocpus": 4,
+   "memory_gb": 24,
+   "disk_gb": 47,
+   "root_password": "fake-pass",
+   "ssh_port": 2222,
+   "ssh_key_set": true,
+   "region_code": "ap-singapore-1",
+   "region_label": "新加坡",
+   "instances": [
+    {
+     "name": "ARM_1",
+     "public_ip": "203.0.113.10",
+     "elapsed_seconds": 125.6,
+     "attempts": 3
+    }
+   ],
+   "dd": false,
+   "cpu_unverified": false
+  },
+  "expected": "🎉 恭喜，开机成功！\n账号：账号甲（home 区 ap-singapore-1）\ncpu类型：ARM\ncpu数量：4 核\n内存大小：24 GB\n硬盘选择：47 GB\nroot密码：fake-pass\nSSH端口：2222\n公钥：已设置\n开机数量：第 1/1 个\n实例：ARM_1\n花费时间：126 秒\n抢机次数：3 次\n开机地区：ap-singapore-1（新加坡）\nip：203.0.113.10\n可以正常登录了\n注意📢：root密码已在上面给出并已保存到凭据库；登录后请立即修改密码"
+ },
+ {
+  "name": "fmt_boot_success-22",
+  "op": "fmt_boot_success",
+  "input": {
+   "profile_label": "账号甲",
+   "home_region_code": "ap-singapore-1",
+   "shape": "VM.Standard.A1.Flex",
+   "cpu_model": "FakeCPU X1",
+   "ocpus": 4,
+   "memory_gb": 24,
+   "disk_gb": null,
+   "root_password": null,
+   "ssh_port": null,
+   "ssh_key_set": false,
+   "region_code": "ap-singapore-1",
+   "region_label": "新加坡",
+   "instances": [
+    {
+     "name": "ARM_1",
+     "public_ip": null,
+     "elapsed_seconds": 60.5,
+     "attempts": 1
+    }
+   ],
+   "dd": true,
+   "cpu_unverified": true
+  },
+  "expected": "🎉 恭喜，开机成功！\n账号：账号甲（home 区 ap-singapore-1）\ncpu类型：FakeCPU X1\ncpu数量：4 核\n内存大小：24 GB\n硬盘选择：默认\n公钥：未设置\n开机数量：第 1/1 个\n实例：ARM_1\n花费时间：60 秒\n抢机次数：1 次\n开机地区：ap-singapore-1（新加坡）\nip：获取中，稍后在实例列表查看\n正在 DD，完成后会再通知\n⚠️ CPU 未验明，请人工核对"
+ },
+ {
+  "name": "fmt_boot_success-23",
+  "op": "fmt_boot_success",
+  "input": {
+   "profile_label": "账号甲",
+   "home_region_code": "ap-singapore-1",
+   "shape": "VM.Standard.A1.Flex",
+   "cpu_model": null,
+   "ocpus": 4,
+   "memory_gb": 24,
+   "disk_gb": 47,
+   "root_password": "fake-pass",
+   "ssh_port": 2222,
+   "ssh_key_set": true,
+   "region_code": "ap-tokyo-1",
+   "region_label": "东京",
+   "instances": [
+    {
+     "name": "a",
+     "public_ip": "203.0.113.1",
+     "elapsed_seconds": 10,
+     "attempts": 2
+    },
+    {
+     "name": "b",
+     "public_ip": null,
+     "elapsed_seconds": 20.4,
+     "attempts": 5
+    }
+   ],
+   "dd": false,
+   "cpu_unverified": false
+  },
+  "expected": "🎉 恭喜，开机成功！\n账号：账号甲（home 区 ap-singapore-1）\ncpu类型：ARM\ncpu数量：4 核\n内存大小：24 GB\n硬盘选择：47 GB\nroot密码：fake-pass\nSSH端口：2222\n公钥：已设置\n开机地区：ap-tokyo-1（东京）（跨区，账号 home 区 ap-singapore-1，跨区硬盘收费，计算按租户免费总量判定）\n\n第 1/2 个：a\nip：203.0.113.1\n花费时间：10 秒\n抢机次数：2 次\n\n第 2/2 个：b\nip：获取中，稍后在实例列表查看\n花费时间：20 秒\n抢机次数：5 次\n可以正常登录了\n注意📢：root密码已在上面给出并已保存到凭据库；登录后请立即修改密码"
+ },
+ {
+  "name": "fmt_boot_success-24",
+  "op": "fmt_boot_success",
+  "input": {
+   "profile_label": "账号甲",
+   "home_region_code": null,
+   "shape": "VM.Standard.A1.Flex",
+   "cpu_model": null,
+   "ocpus": 4,
+   "memory_gb": 24,
+   "disk_gb": 47,
+   "root_password": "fake-pass",
+   "ssh_port": 2222,
+   "ssh_key_set": true,
+   "region_code": "ap-singapore-1",
+   "region_label": "ap-singapore-1",
+   "instances": [],
+   "dd": false,
+   "cpu_unverified": false
+  },
+  "expected": "🎉 恭喜，开机成功！\n账号：账号甲\ncpu类型：ARM\ncpu数量：4 核\n内存大小：24 GB\n硬盘选择：47 GB\nroot密码：fake-pass\nSSH端口：2222\n公钥：已设置\n开机地区：ap-singapore-1\n可以正常登录了\n注意📢：root密码已在上面给出并已保存到凭据库；登录后请立即修改密码"
+ },
+ {
+  "name": "fmt_boot_success-25",
+  "op": "fmt_boot_success",
+  "input": {
+   "profile_label": "账号甲",
+   "home_region_code": "ap-singapore-1",
+   "shape": "VM.Standard.E2.1.Micro",
+   "cpu_model": null,
+   "ocpus": 1,
+   "memory_gb": 1,
+   "disk_gb": 47,
+   "root_password": "fake-pass",
+   "ssh_port": 2222,
+   "ssh_key_set": true,
+   "region_code": "ap-singapore-1",
+   "region_label": "新加坡",
+   "instances": [
+    {
+     "name": "AMD_1",
+     "public_ip": "203.0.113.2",
+     "elapsed_seconds": 0,
+     "attempts": 1
+    }
+   ],
+   "dd": false,
+   "cpu_unverified": false
+  },
+  "expected": "🎉 恭喜，开机成功！\n账号：账号甲（home 区 ap-singapore-1）\ncpu类型：AMD\ncpu数量：1 核\n内存大小：1 GB\n硬盘选择：47 GB\nroot密码：fake-pass\nSSH端口：2222\n公钥：已设置\n开机数量：第 1/1 个\n实例：AMD_1\n花费时间：0 秒\n抢机次数：1 次\n开机地区：ap-singapore-1（新加坡）\nip：203.0.113.2\n可以正常登录了\n注意📢：root密码已在上面给出并已保存到凭据库；登录后请立即修改密码"
+ },
+ {
+  "name": "fmt_dd_done-26",
+  "op": "fmt_dd_done",
+  "input": {
+   "instance_name": "vm1",
+   "public_ip": "203.0.113.10",
+   "root_password": "fake-pass",
+   "ssh_port": 2222,
+   "has_init_script": true
+  },
+  "expected": "🔄 DD 完成！\n实例：vm1\nIP：203.0.113.10\nroot密码：fake-pass\nSSH端口：2222\n可以正常登录了\n初始化脚本开始执行，完成后会再通知"
+ },
+ {
+  "name": "fmt_dd_done-27",
+  "op": "fmt_dd_done",
+  "input": {
+   "instance_name": null,
+   "public_ip": null,
+   "root_password": null,
+   "ssh_port": null,
+   "has_init_script": false
+  },
+  "expected": "🔄 DD 完成！\n实例：?\nIP：获取中，稍后在实例列表查看\n可以正常登录了"
+ },
+ {
+  "name": "fmt_dd_done-28",
+  "op": "fmt_dd_done",
+  "input": {
+   "instance_name": "vm2",
+   "public_ip": "203.0.113.11",
+   "root_password": null,
+   "ssh_port": 22,
+   "has_init_script": false
+  },
+  "expected": "🔄 DD 完成！\n实例：vm2\nIP：203.0.113.11\nSSH端口：22\n可以正常登录了"
+ },
+ {
+  "name": "fmt_dd_done-29",
+  "op": "fmt_dd_done",
+  "input": {
+   "instance_name": "vm3",
+   "public_ip": null,
+   "root_password": "fake-pass2",
+   "ssh_port": null,
+   "has_init_script": true
+  },
+  "expected": "🔄 DD 完成！\n实例：vm3\nIP：获取中，稍后在实例列表查看\nroot密码：fake-pass2\n可以正常登录了\n初始化脚本开始执行，完成后会再通知"
+ },
+ {
+  "name": "cpu_type_label-30",
+  "op": "cpu_type_label",
+  "input": {
+   "shape": "BM.Standard.A1.160"
+  },
+  "expected": "BM.Standard.A1.160"
+ },
+ {
+  "name": "is_not_configured-31",
+  "op": "is_not_configured",
+  "input": {
+   "err": "Telegram 未配置，已跳过"
+  },
+  "expected": true
+ },
+ {
+  "name": "fmt_notify_outcome-32",
+  "op": "fmt_notify_outcome",
+  "input": {
+   "outcome": {
+    "telegram": 1,
+    "bark": 0,
+    "errors": [
+     "Bark：x"
+    ]
+   }
+  },
+  "expected": "通知：Telegram 已发送，Bark 发送失败"
+ },
+ {
+  "name": "fmt_boot_success-33",
+  "op": "fmt_boot_success",
+  "input": {
+   "profile_label": "账号甲",
+   "home_region_code": "ap-singapore-1",
+   "shape": "VM.Standard.A1.Flex",
+   "cpu_model": null,
+   "ocpus": 4,
+   "memory_gb": 24,
+   "disk_gb": 47,
+   "root_password": "fake-pass",
+   "ssh_port": 2222,
+   "ssh_key_set": true,
+   "region_code": "ap-singapore-1",
+   "region_label": "新加坡",
+   "instances": [
+    {
+     "name": "x",
+     "public_ip": "203.0.113.3",
+     "elapsed_seconds": 61.5,
+     "attempts": 9
+    }
+   ],
+   "dd": false,
+   "cpu_unverified": false
+  },
+  "expected": "🎉 恭喜，开机成功！\n账号：账号甲（home 区 ap-singapore-1）\ncpu类型：ARM\ncpu数量：4 核\n内存大小：24 GB\n硬盘选择：47 GB\nroot密码：fake-pass\nSSH端口：2222\n公钥：已设置\n开机数量：第 1/1 个\n实例：x\n花费时间：62 秒\n抢机次数：9 次\n开机地区：ap-singapore-1（新加坡）\nip：203.0.113.3\n可以正常登录了\n注意📢：root密码已在上面给出并已保存到凭据库；登录后请立即修改密码"
+ },
+ {
+  "name": "fmt_dd_done-34",
+  "op": "fmt_dd_done",
+  "input": {
+   "instance_name": "",
+   "public_ip": "",
+   "root_password": "",
+   "ssh_port": 0,
+   "has_init_script": false
+  },
+  "expected": "🔄 DD 完成！\n实例：?\nIP：获取中，稍后在实例列表查看\nSSH端口：0\n可以正常登录了"
+ },
+ {
+  "name": "fmt_paid_instance_alert-35",
+  "op": "fmt_paid_instance_alert",
+  "input": {
+   "profile_label": "丙",
+   "region_label": "大阪",
+   "shape": "S2",
+   "instances": [
+    {
+     "name": "n"
+    }
+   ],
+   "home_region_code": "h1",
+   "region_code": "h1"
+  },
+  "expected": "账号：丙（home 区 h1）\n地区：大阪\n形状：S2（不在免费层内，会产生费用）\n\n• n：获取中\n\n不需要请尽快停止或释放，避免持续扣费。"
+ }
+]

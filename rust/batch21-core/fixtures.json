@@ -1,0 +1,1164 @@
+[
+ {
+  "name": "parse-ok",
+  "op": "parse_public_ip_ranges",
+  "input": {
+   "text": "{\"regions\": [{\"region\": \"ap-singapore-1\", \"cidrs\": [{\"cidr\": \"203.0.113.0/24\", \"tags\": [\"OCI\"]}, {\"cidr\": \"198.51.100.0/24\", \"tags\": [\"OCI\", \"OTHER\"]}, {\"cidr\": \"203.0.113.0/24\", \"tags\": [\"OCI\"]}, {\"cidr\": \"2001:db8::/32\", \"tags\": [\"OCI\"]}, {\"cidr\": \"192.0.2.0/24\", \"tags\": [\"OTHER\"]}, {\"cidr\": \"192.0.2.128/25\"}, {\"cidr\": 123, \"tags\": [\"OCI\"]}, \"junk\"]}, {\"region\": \"ap-singapore-1\", \"cidrs\": [{\"cidr\": \"192.0.2.0/24\", \"tags\": [\"OCI\"]}]}, {\"region\": \"us-sanjose-1\", \"cidrs\": [{\"cidr\": \"192.0.2.0/24\", \"tags\": [\"OCI\"]}]}]}"
+  },
+  "expected": {
+   "regions": [
+    {
+     "region": "ap-singapore-1",
+     "cidrs": [
+      {
+       "cidr": "203.0.113.0/24",
+       "tags": [
+        "OCI"
+       ]
+      },
+      {
+       "cidr": "198.51.100.0/24",
+       "tags": [
+        "OCI",
+        "OTHER"
+       ]
+      },
+      {
+       "cidr": "203.0.113.0/24",
+       "tags": [
+        "OCI"
+       ]
+      },
+      {
+       "cidr": "2001:db8::/32",
+       "tags": [
+        "OCI"
+       ]
+      },
+      {
+       "cidr": "192.0.2.0/24",
+       "tags": [
+        "OTHER"
+       ]
+      },
+      {
+       "cidr": "192.0.2.128/25"
+      },
+      {
+       "cidr": 123,
+       "tags": [
+        "OCI"
+       ]
+      },
+      "junk"
+     ]
+    },
+    {
+     "region": "ap-singapore-1",
+     "cidrs": [
+      {
+       "cidr": "192.0.2.0/24",
+       "tags": [
+        "OCI"
+       ]
+      }
+     ]
+    },
+    {
+     "region": "us-sanjose-1",
+     "cidrs": [
+      {
+       "cidr": "192.0.2.0/24",
+       "tags": [
+        "OCI"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "parse-bad",
+  "op": "parse_public_ip_ranges",
+  "input": {
+   "text": "not json"
+  },
+  "expected": null
+ },
+ {
+  "name": "parse-list",
+  "op": "parse_public_ip_ranges",
+  "input": {
+   "text": "[1,2]"
+  },
+  "expected": null
+ },
+ {
+  "name": "parse-null",
+  "op": "parse_public_ip_ranges",
+  "input": {
+   "text": "null"
+  },
+  "expected": null
+ },
+ {
+  "name": "parse-nonstring",
+  "op": "parse_public_ip_ranges",
+  "input": {
+   "text": 42
+  },
+  "expected": null
+ },
+ {
+  "name": "extract-sg",
+  "op": "extract_segments",
+  "input": {
+   "data": {
+    "regions": [
+     {
+      "region": "ap-singapore-1",
+      "cidrs": [
+       {
+        "cidr": "203.0.113.0/24",
+        "tags": [
+         "OCI"
+        ]
+       },
+       {
+        "cidr": "198.51.100.0/24",
+        "tags": [
+         "OCI",
+         "OTHER"
+        ]
+       },
+       {
+        "cidr": "203.0.113.0/24",
+        "tags": [
+         "OCI"
+        ]
+       },
+       {
+        "cidr": "2001:db8::/32",
+        "tags": [
+         "OCI"
+        ]
+       },
+       {
+        "cidr": "192.0.2.0/24",
+        "tags": [
+         "OTHER"
+        ]
+       },
+       {
+        "cidr": "192.0.2.128/25"
+       },
+       {
+        "cidr": 123,
+        "tags": [
+         "OCI"
+        ]
+       },
+       "junk"
+      ]
+     },
+     {
+      "region": "ap-singapore-1",
+      "cidrs": [
+       {
+        "cidr": "192.0.2.0/24",
+        "tags": [
+         "OCI"
+        ]
+       }
+      ]
+     },
+     {
+      "region": "us-sanjose-1",
+      "cidrs": [
+       {
+        "cidr": "192.0.2.0/24",
+        "tags": [
+         "OCI"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "region": "ap-singapore-1"
+  },
+  "expected": [
+   "198.51.100.0/24",
+   "203.0.113.0/24"
+  ]
+ },
+ {
+  "name": "extract-sj",
+  "op": "extract_segments",
+  "input": {
+   "data": {
+    "regions": [
+     {
+      "region": "ap-singapore-1",
+      "cidrs": [
+       {
+        "cidr": "203.0.113.0/24",
+        "tags": [
+         "OCI"
+        ]
+       },
+       {
+        "cidr": "198.51.100.0/24",
+        "tags": [
+         "OCI",
+         "OTHER"
+        ]
+       },
+       {
+        "cidr": "203.0.113.0/24",
+        "tags": [
+         "OCI"
+        ]
+       },
+       {
+        "cidr": "2001:db8::/32",
+        "tags": [
+         "OCI"
+        ]
+       },
+       {
+        "cidr": "192.0.2.0/24",
+        "tags": [
+         "OTHER"
+        ]
+       },
+       {
+        "cidr": "192.0.2.128/25"
+       },
+       {
+        "cidr": 123,
+        "tags": [
+         "OCI"
+        ]
+       },
+       "junk"
+      ]
+     },
+     {
+      "region": "ap-singapore-1",
+      "cidrs": [
+       {
+        "cidr": "192.0.2.0/24",
+        "tags": [
+         "OCI"
+        ]
+       }
+      ]
+     },
+     {
+      "region": "us-sanjose-1",
+      "cidrs": [
+       {
+        "cidr": "192.0.2.0/24",
+        "tags": [
+         "OCI"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "region": "us-sanjose-1"
+  },
+  "expected": [
+   "192.0.2.0/24"
+  ]
+ },
+ {
+  "name": "extract-none",
+  "op": "extract_segments",
+  "input": {
+   "data": {
+    "regions": [
+     {
+      "region": "ap-singapore-1",
+      "cidrs": [
+       {
+        "cidr": "203.0.113.0/24",
+        "tags": [
+         "OCI"
+        ]
+       },
+       {
+        "cidr": "198.51.100.0/24",
+        "tags": [
+         "OCI",
+         "OTHER"
+        ]
+       },
+       {
+        "cidr": "203.0.113.0/24",
+        "tags": [
+         "OCI"
+        ]
+       },
+       {
+        "cidr": "2001:db8::/32",
+        "tags": [
+         "OCI"
+        ]
+       },
+       {
+        "cidr": "192.0.2.0/24",
+        "tags": [
+         "OTHER"
+        ]
+       },
+       {
+        "cidr": "192.0.2.128/25"
+       },
+       {
+        "cidr": 123,
+        "tags": [
+         "OCI"
+        ]
+       },
+       "junk"
+      ]
+     },
+     {
+      "region": "ap-singapore-1",
+      "cidrs": [
+       {
+        "cidr": "192.0.2.0/24",
+        "tags": [
+         "OCI"
+        ]
+       }
+      ]
+     },
+     {
+      "region": "us-sanjose-1",
+      "cidrs": [
+       {
+        "cidr": "192.0.2.0/24",
+        "tags": [
+         "OCI"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "region": "eu-frankfurt-1"
+  },
+  "expected": []
+ },
+ {
+  "name": "extract-nondict",
+  "op": "extract_segments",
+  "input": {
+   "data": [
+    1
+   ],
+   "region": "ap-singapore-1"
+  },
+  "expected": []
+ },
+ {
+  "name": "extract-noregions",
+  "op": "extract_segments",
+  "input": {
+   "data": {},
+   "region": "x"
+  },
+  "expected": []
+ },
+ {
+  "name": "cache-fresh",
+  "op": "cache_status",
+  "input": {
+   "has_cache": true,
+   "parse_ok": true,
+   "mtime": 1700000000,
+   "now": 1700000100
+  },
+  "expected": [
+   "cache",
+   "2023-11-14T22:13:20+00:00"
+  ]
+ },
+ {
+  "name": "cache-boundary",
+  "op": "cache_status",
+  "input": {
+   "has_cache": true,
+   "parse_ok": true,
+   "mtime": 100,
+   "now": 604900
+  },
+  "expected": [
+   "cache",
+   "1970-01-01T00:01:40+00:00"
+  ]
+ },
+ {
+  "name": "cache-stale",
+  "op": "cache_status",
+  "input": {
+   "has_cache": true,
+   "parse_ok": true,
+   "mtime": 100,
+   "now": 604901
+  },
+  "expected": [
+   "stale",
+   "1970-01-01T00:01:40+00:00"
+  ]
+ },
+ {
+  "name": "cache-none",
+  "op": "cache_status",
+  "input": {
+   "has_cache": false,
+   "parse_ok": true,
+   "mtime": 100,
+   "now": 100
+  },
+  "expected": [
+   "none",
+   null
+  ]
+ },
+ {
+  "name": "cache-badparse",
+  "op": "cache_status",
+  "input": {
+   "has_cache": true,
+   "parse_ok": false,
+   "mtime": 100,
+   "now": 100
+  },
+  "expected": [
+   "none",
+   null
+  ]
+ },
+ {
+  "name": "cache-custom-age",
+  "op": "cache_status",
+  "input": {
+   "has_cache": true,
+   "parse_ok": true,
+   "mtime": 0,
+   "now": 50,
+   "max_age": 10
+  },
+  "expected": [
+   "stale",
+   "1970-01-01T00:00:00+00:00"
+  ]
+ },
+ {
+  "name": "load-cache",
+  "op": "load_decision",
+  "input": {
+   "has_cache": true,
+   "parse_ok": true,
+   "mtime": 100,
+   "now": 200,
+   "fetch_ok": true,
+   "fetched_parse_ok": true
+  },
+  "expected": [
+   "cache",
+   "1970-01-01T00:01:40+00:00"
+  ]
+ },
+ {
+  "name": "load-fresh",
+  "op": "load_decision",
+  "input": {
+   "has_cache": true,
+   "parse_ok": true,
+   "mtime": 0,
+   "now": 9999999,
+   "fetch_ok": true,
+   "fetched_parse_ok": true
+  },
+  "expected": [
+   "fresh",
+   "1970-04-26T17:46:39+00:00"
+  ]
+ },
+ {
+  "name": "load-stale",
+  "op": "load_decision",
+  "input": {
+   "has_cache": true,
+   "parse_ok": true,
+   "mtime": 0,
+   "now": 9999999,
+   "fetch_ok": false,
+   "fetched_parse_ok": false
+  },
+  "expected": [
+   "stale",
+   "1970-01-01T00:00:00+00:00"
+  ]
+ },
+ {
+  "name": "load-stale-badfetch",
+  "op": "load_decision",
+  "input": {
+   "has_cache": true,
+   "parse_ok": true,
+   "mtime": 0,
+   "now": 9999999,
+   "fetch_ok": true,
+   "fetched_parse_ok": false
+  },
+  "expected": [
+   "stale",
+   "1970-01-01T00:00:00+00:00"
+  ]
+ },
+ {
+  "name": "load-none",
+  "op": "load_decision",
+  "input": {
+   "has_cache": false,
+   "parse_ok": false,
+   "mtime": 0,
+   "now": 50,
+   "fetch_ok": false,
+   "fetched_parse_ok": false
+  },
+  "expected": [
+   "none",
+   null
+  ]
+ },
+ {
+  "name": "load-fresh-nocache",
+  "op": "load_decision",
+  "input": {
+   "has_cache": false,
+   "parse_ok": false,
+   "mtime": 0,
+   "now": 1700000000,
+   "fetch_ok": true,
+   "fetched_parse_ok": true
+  },
+  "expected": [
+   "fresh",
+   "2023-11-14T22:13:20+00:00"
+  ]
+ },
+ {
+  "name": "valid-0",
+  "op": "is_valid_user_ocid",
+  "input": {
+   "ocid": "ocid1.user.oc1..fakeaaaa1111"
+  },
+  "expected": true
+ },
+ {
+  "name": "valid-1",
+  "op": "is_valid_user_ocid",
+  "input": {
+   "ocid": "  ocid1.user.oc1..fakeaaaa1111  "
+  },
+  "expected": true
+ },
+ {
+  "name": "valid-2",
+  "op": "is_valid_user_ocid",
+  "input": {
+   "ocid": "ocid1.user."
+  },
+  "expected": false
+ },
+ {
+  "name": "valid-3",
+  "op": "is_valid_user_ocid",
+  "input": {
+   "ocid": "ocid1.tenancy.oc1..fake"
+  },
+  "expected": false
+ },
+ {
+  "name": "valid-4",
+  "op": "is_valid_user_ocid",
+  "input": {
+   "ocid": "ocid1.user.oc1..has space"
+  },
+  "expected": false
+ },
+ {
+  "name": "valid-5",
+  "op": "is_valid_user_ocid",
+  "input": {
+   "ocid": ""
+  },
+  "expected": false
+ },
+ {
+  "name": "valid-6",
+  "op": "is_valid_user_ocid",
+  "input": {
+   "ocid": null
+  },
+  "expected": false
+ },
+ {
+  "name": "valid-7",
+  "op": "is_valid_user_ocid",
+  "input": {
+   "ocid": 42
+  },
+  "expected": false
+ },
+ {
+  "name": "short-0",
+  "op": "short_ocid",
+  "input": {
+   "ocid": "ocid1.user.oc1..fakeaaaa1111"
+  },
+  "expected": "…1111"
+ },
+ {
+  "name": "short-1",
+  "op": "short_ocid",
+  "input": {
+   "ocid": "abc"
+  },
+  "expected": "…????"
+ },
+ {
+  "name": "short-2",
+  "op": "short_ocid",
+  "input": {
+   "ocid": "abcde"
+  },
+  "expected": "…bcde"
+ },
+ {
+  "name": "short-3",
+  "op": "short_ocid",
+  "input": {
+   "ocid": ""
+  },
+  "expected": "…????"
+ },
+ {
+  "name": "short-4",
+  "op": "short_ocid",
+  "input": {
+   "ocid": null
+  },
+  "expected": "…????"
+ },
+ {
+  "name": "short-5",
+  "op": "short_ocid",
+  "input": {
+   "ocid": 42
+  },
+  "expected": "…????"
+ },
+ {
+  "name": "short-6",
+  "op": "short_ocid",
+  "input": {
+   "ocid": "  abcde  "
+  },
+  "expected": "…bcde"
+ },
+ {
+  "name": "prot-dict",
+  "op": "parse_protected_admin_list",
+  "input": {
+   "data": {
+    "ocids": [
+     "ocid1.user.oc1..fakebbbb2222",
+     "ocid1.user.oc1..fakeaaaa1111",
+     "ocid1.user.oc1..fakebbbb2222"
+    ]
+   },
+   "file_missing": false
+  },
+  "expected": [
+   [
+    "ocid1.user.oc1..fakeaaaa1111",
+    "ocid1.user.oc1..fakebbbb2222"
+   ],
+   "present"
+  ]
+ },
+ {
+  "name": "prot-list",
+  "op": "parse_protected_admin_list",
+  "input": {
+   "data": [
+    "ocid1.user.oc1..fakeaaaa1111"
+   ]
+  },
+  "expected": [
+   [
+    "ocid1.user.oc1..fakeaaaa1111"
+   ],
+   "present"
+  ]
+ },
+ {
+  "name": "prot-missing",
+  "op": "parse_protected_admin_list",
+  "input": {
+   "data": {
+    "ocids": [
+     "ocid1.user.oc1..fakeaaaa1111"
+    ]
+   },
+   "file_missing": true
+  },
+  "expected": [
+   [],
+   "missing"
+  ]
+ },
+ {
+  "name": "prot-noocids",
+  "op": "parse_protected_admin_list",
+  "input": {
+   "data": {}
+  },
+  "expected": [
+   [],
+   "corrupt"
+  ]
+ },
+ {
+  "name": "prot-ocids-nolist",
+  "op": "parse_protected_admin_list",
+  "input": {
+   "data": {
+    "ocids": "ocid1.user.oc1..fakeaaaa1111"
+   }
+  },
+  "expected": [
+   [],
+   "corrupt"
+  ]
+ },
+ {
+  "name": "prot-bad-item",
+  "op": "parse_protected_admin_list",
+  "input": {
+   "data": [
+    "ocid1.user.oc1..fakeaaaa1111",
+    "junk"
+   ]
+  },
+  "expected": [
+   [],
+   "corrupt"
+  ]
+ },
+ {
+  "name": "prot-scalar",
+  "op": "parse_protected_admin_list",
+  "input": {
+   "data": "junk"
+  },
+  "expected": [
+   [],
+   "corrupt"
+  ]
+ },
+ {
+  "name": "prot-empty",
+  "op": "parse_protected_admin_list",
+  "input": {
+   "data": []
+  },
+  "expected": [
+   [],
+   "present"
+  ]
+ },
+ {
+  "name": "boot-missing",
+  "op": "bootstrap_allowed",
+  "input": {
+   "env_value": "1",
+   "ocids": [],
+   "status": "missing"
+  },
+  "expected": true
+ },
+ {
+  "name": "boot-corrupt",
+  "op": "bootstrap_allowed",
+  "input": {
+   "env_value": "1",
+   "ocids": [],
+   "status": "corrupt"
+  },
+  "expected": false
+ },
+ {
+  "name": "boot-present-empty",
+  "op": "bootstrap_allowed",
+  "input": {
+   "env_value": "1",
+   "ocids": [],
+   "status": "present"
+  },
+  "expected": true
+ },
+ {
+  "name": "boot-present-full",
+  "op": "bootstrap_allowed",
+  "input": {
+   "env_value": "1",
+   "ocids": [
+    "ocid1.user.oc1..fakeaaaa1111"
+   ],
+   "status": "present"
+  },
+  "expected": false
+ },
+ {
+  "name": "boot-env-off",
+  "op": "bootstrap_allowed",
+  "input": {
+   "env_value": "0",
+   "ocids": [],
+   "status": "missing"
+  },
+  "expected": false
+ },
+ {
+  "name": "boot-env-int",
+  "op": "bootstrap_allowed",
+  "input": {
+   "env_value": 1,
+   "ocids": [],
+   "status": "missing"
+  },
+  "expected": false
+ },
+ {
+  "name": "isprot-yes",
+  "op": "is_protected_admin",
+  "input": {
+   "ocid": " ocid1.user.oc1..fakeaaaa1111 ",
+   "protected": [
+    "ocid1.user.oc1..fakeaaaa1111",
+    "ocid1.user.oc1..fakebbbb2222"
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "isprot-no",
+  "op": "is_protected_admin",
+  "input": {
+   "ocid": "ocid1.user.oc1..fakeaaaa1111",
+   "protected": [
+    "ocid1.user.oc1..fakebbbb2222"
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "isprot-empty",
+  "op": "is_protected_admin",
+  "input": {
+   "ocid": "  ",
+   "protected": [
+    ""
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "require-blocked",
+  "op": "require_not_protected",
+  "input": {
+   "ocid": "ocid1.user.oc1..fakeaaaa1111",
+   "protected": [
+    "ocid1.user.oc1..fakeaaaa1111"
+   ]
+  },
+  "expected": [
+   false,
+   "受保护的高级管理员账号（…1111）不能在 M_Bot 里修改、删除或增删凭据；请在 OCI 控制台操作，或先由高级管理员把它移出受保护名单。"
+  ]
+ },
+ {
+  "name": "require-ok",
+  "op": "require_not_protected",
+  "input": {
+   "ocid": "ocid1.user.oc1..fakeaaaa1111",
+   "protected": [
+    "ocid1.user.oc1..fakebbbb2222"
+   ]
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "caller-in",
+  "op": "caller_may_manage",
+  "input": {
+   "caller": "ocid1.user.oc1..fakeaaaa1111",
+   "protected": [
+    "ocid1.user.oc1..fakeaaaa1111"
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "caller-out",
+  "op": "caller_may_manage",
+  "input": {
+   "caller": "ocid1.user.oc1..fakeaaaa1111",
+   "protected": [
+    "ocid1.user.oc1..fakebbbb2222"
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "caller-empty-allow",
+  "op": "caller_may_manage",
+  "input": {
+   "caller": "ocid1.user.oc1..fakeaaaa1111",
+   "protected": [],
+   "allow_empty": true
+  },
+  "expected": true
+ },
+ {
+  "name": "caller-empty-deny",
+  "op": "caller_may_manage",
+  "input": {
+   "caller": "ocid1.user.oc1..fakeaaaa1111",
+   "protected": [],
+   "allow_empty": false
+  },
+  "expected": false
+ },
+ {
+  "name": "caller-none-corrupt",
+  "op": "caller_may_manage",
+  "input": {
+   "caller": "ocid1.user.oc1..fakeaaaa1111",
+   "protected": null,
+   "status": "corrupt",
+   "ocids": [
+    "ocid1.user.oc1..fakeaaaa1111"
+   ],
+   "bootstrap": true
+  },
+  "expected": false
+ },
+ {
+  "name": "caller-none-ocids",
+  "op": "caller_may_manage",
+  "input": {
+   "caller": "ocid1.user.oc1..fakeaaaa1111",
+   "protected": null,
+   "status": "present",
+   "ocids": [
+    "ocid1.user.oc1..fakeaaaa1111"
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "caller-none-boot",
+  "op": "caller_may_manage",
+  "input": {
+   "caller": "ocid1.user.oc1..fakeaaaa1111",
+   "protected": null,
+   "status": "missing",
+   "ocids": [],
+   "bootstrap": true
+  },
+  "expected": true
+ },
+ {
+  "name": "caller-none-noboot",
+  "op": "caller_may_manage",
+  "input": {
+   "caller": "ocid1.user.oc1..fakeaaaa1111",
+   "protected": null,
+   "status": "present",
+   "ocids": [],
+   "bootstrap": false
+  },
+  "expected": false
+ },
+ {
+  "name": "filter-hide",
+  "op": "filter_protected_users",
+  "input": {
+   "users": [
+    {
+     "id": "ocid1.user.oc1..fakeaaaa1111",
+     "name": "a"
+    },
+    {
+     "id": "ocid1.user.oc1..fakebbbb2222",
+     "name": "b"
+    },
+    {
+     "name": "c"
+    },
+    "junk"
+   ],
+   "caller": "ocid1.user.oc1..fakebbbb2222",
+   "protected": [
+    "ocid1.user.oc1..fakeaaaa1111"
+   ]
+  },
+  "expected": [
+   [
+    {
+     "id": "ocid1.user.oc1..fakebbbb2222",
+     "name": "b"
+    },
+    {
+     "name": "c"
+    },
+    "junk"
+   ],
+   1
+  ]
+ },
+ {
+  "name": "filter-caller-protected",
+  "op": "filter_protected_users",
+  "input": {
+   "users": [
+    {
+     "id": "ocid1.user.oc1..fakeaaaa1111",
+     "name": "a"
+    },
+    {
+     "id": "ocid1.user.oc1..fakebbbb2222",
+     "name": "b"
+    },
+    {
+     "name": "c"
+    },
+    "junk"
+   ],
+   "caller": "ocid1.user.oc1..fakeaaaa1111",
+   "protected": [
+    "ocid1.user.oc1..fakeaaaa1111"
+   ]
+  },
+  "expected": [
+   [
+    {
+     "id": "ocid1.user.oc1..fakeaaaa1111",
+     "name": "a"
+    },
+    {
+     "id": "ocid1.user.oc1..fakebbbb2222",
+     "name": "b"
+    },
+    {
+     "name": "c"
+    },
+    "junk"
+   ],
+   0
+  ]
+ },
+ {
+  "name": "filter-empty-protected",
+  "op": "filter_protected_users",
+  "input": {
+   "users": [
+    {
+     "id": "ocid1.user.oc1..fakeaaaa1111",
+     "name": "a"
+    },
+    {
+     "id": "ocid1.user.oc1..fakebbbb2222",
+     "name": "b"
+    },
+    {
+     "name": "c"
+    },
+    "junk"
+   ],
+   "caller": "ocid1.user.oc1..fakebbbb2222",
+   "protected": []
+  },
+  "expected": [
+   [
+    {
+     "id": "ocid1.user.oc1..fakeaaaa1111",
+     "name": "a"
+    },
+    {
+     "id": "ocid1.user.oc1..fakebbbb2222",
+     "name": "b"
+    },
+    {
+     "name": "c"
+    },
+    "junk"
+   ],
+   0
+  ]
+ },
+ {
+  "name": "filter-none-protected",
+  "op": "filter_protected_users",
+  "input": {
+   "users": [
+    {
+     "id": "ocid1.user.oc1..fakeaaaa1111",
+     "name": "a"
+    },
+    {
+     "id": "ocid1.user.oc1..fakebbbb2222",
+     "name": "b"
+    },
+    {
+     "name": "c"
+    },
+    "junk"
+   ],
+   "caller": "ocid1.user.oc1..fakebbbb2222",
+   "protected": null
+  },
+  "expected": [
+   [
+    {
+     "id": "ocid1.user.oc1..fakeaaaa1111",
+     "name": "a"
+    },
+    {
+     "id": "ocid1.user.oc1..fakebbbb2222",
+     "name": "b"
+    },
+    {
+     "name": "c"
+    },
+    "junk"
+   ],
+   0
+  ]
+ }
+]

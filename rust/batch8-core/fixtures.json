@@ -1,0 +1,602 @@
+[
+ {
+  "name": "preflight-ok",
+  "op": "format_preflight_text",
+  "input": {
+   "result": {
+    "can_do": true,
+    "blockers": [],
+    "warnings": [
+     "注意甲"
+    ],
+    "facts": {
+     "instance_state": "RUNNING",
+     "has_boot_volume": true,
+     "remaining_gb": 59,
+     "is_backup_source": true,
+     "backup_count": 2
+    }
+   }
+  },
+  "expected": "🔍 前置检查：✅ 可以做\n\n⚠️ 注意甲\n\n实例状态：RUNNING\n启动盘：已挂载\n启动盘剩余额度：59 GB\n该盘是 2 个备份的源盘"
+ },
+ {
+  "name": "preflight-blocked",
+  "op": "format_preflight_text",
+  "input": {
+   "result": {
+    "can_do": false,
+    "blockers": [
+     "无额度",
+     "盘在用"
+    ],
+    "warnings": [],
+    "facts": {
+     "instance_state": "RUNNING",
+     "has_boot_volume": false,
+     "remaining_gb": null,
+     "is_backup_source": false,
+     "backup_count": 2
+    }
+   }
+  },
+  "expected": "🔍 前置检查：⛔ 不能做\n\n⛔ 无额度\n⛔ 盘在用\n\n实例状态：RUNNING\n启动盘：未挂载"
+ },
+ {
+  "name": "preflight-empty",
+  "op": "format_preflight_text",
+  "input": {
+   "result": {}
+  },
+  "expected": "🔍 前置检查：⛔ 不能做\n\n\n实例状态：?\n启动盘：未挂载"
+ },
+ {
+  "name": "preflight-null",
+  "op": "format_preflight_text",
+  "input": {
+   "result": null
+  },
+  "expected": "🔍 前置检查：⛔ 不能做\n\n\n实例状态：?\n启动盘：未挂载"
+ },
+ {
+  "name": "preflight-zero-gb",
+  "op": "format_preflight_text",
+  "input": {
+   "result": {
+    "can_do": true,
+    "facts": {
+     "instance_state": "STOPPED",
+     "remaining_gb": 0
+    }
+   }
+  },
+  "expected": "🔍 前置检查：✅ 可以做\n\n\n实例状态：STOPPED\n启动盘：未挂载\n启动盘剩余额度：0 GB"
+ },
+ {
+  "name": "preflight-float-gb",
+  "op": "format_preflight_text",
+  "input": {
+   "result": {
+    "facts": {
+     "remaining_gb": 12.5,
+     "is_backup_source": true,
+     "backup_count": 1
+    }
+   }
+  },
+  "expected": "🔍 前置检查：⛔ 不能做\n\n\n实例状态：?\n启动盘：未挂载\n启动盘剩余额度：12.5 GB\n该盘是 1 个备份的源盘"
+ },
+ {
+  "name": "orphan-empty",
+  "op": "format_orphan_list_text",
+  "input": {
+   "orphans": [],
+   "total_gb": 0
+  },
+  "expected": "🧹 没有孤儿盘（无挂载记录且源自备份恢复的启动盘）。"
+ },
+ {
+  "name": "orphan-null",
+  "op": "format_orphan_list_text",
+  "input": {
+   "orphans": null,
+   "total_gb": null
+  },
+  "expected": "🧹 没有孤儿盘（无挂载记录且源自备份恢复的启动盘）。"
+ },
+ {
+  "name": "orphan-three",
+  "op": "format_orphan_list_text",
+  "input": {
+   "orphans": [
+    {
+     "display-name": "boot-a",
+     "id": "ocid1.volume.oc1..fake1",
+     "size-in-gbs": 47
+    },
+    {
+     "id": "ocid1.volume.oc1..fake2",
+     "size-in-gbs": 50
+    },
+    {
+     "size-in-gbs": 10
+    }
+   ],
+   "total_gb": 107
+  },
+  "expected": "🧹 孤儿盘（3 块，共占 107 GB 额度）：\n\n1. boot-a（47 GB）\n2. ocid1.volume.oc1..fake2（50 GB）\n3. ?（10 GB）\n\n点一条删盘腾额度（删了不可恢复）。"
+ },
+ {
+  "name": "orphan-one",
+  "op": "format_orphan_list_text",
+  "input": {
+   "orphans": [
+    {
+     "display-name": "boot-a",
+     "id": "ocid1.volume.oc1..fake1",
+     "size-in-gbs": 47
+    }
+   ],
+   "total_gb": 47.0
+  },
+  "expected": "🧹 孤儿盘（1 块，共占 47.0 GB 额度）：\n\n1. boot-a（47 GB）\n\n点一条删盘腾额度（删了不可恢复）。"
+ },
+ {
+  "name": "diskless-rebuild",
+  "op": "format_diskless_plan_text",
+  "input": {
+   "plan": {
+    "message": "无盘方案",
+    "cost_note": "不收费",
+    "can_rebuild": true,
+    "backups": [
+     {
+      "display-name": "boot-a",
+      "id": "ocid1.volume.oc1..fake1",
+      "size-in-gbs": 47
+     },
+     {
+      "id": "ocid1.volume.oc1..fake2",
+      "size-in-gbs": 50
+     }
+    ]
+   }
+  },
+  "expected": "无盘方案\n\n不收费\n\n可用备份：\n1. boot-a（47 GB）\n2. ocid1.volume.oc1..fake2（50 GB）\n\n选一个备份，从它新建实例。"
+ },
+ {
+  "name": "diskless-no",
+  "op": "format_diskless_plan_text",
+  "input": {
+   "plan": {
+    "message": "不能重建",
+    "cost_note": "",
+    "can_rebuild": false,
+    "backups": [
+     {
+      "display-name": "boot-a",
+      "id": "ocid1.volume.oc1..fake1",
+      "size-in-gbs": 47
+     },
+     {
+      "id": "ocid1.volume.oc1..fake2",
+      "size-in-gbs": 50
+     },
+     {
+      "size-in-gbs": 10
+     }
+    ]
+   }
+  },
+  "expected": "不能重建\n\n"
+ },
+ {
+  "name": "diskless-empty",
+  "op": "format_diskless_plan_text",
+  "input": {
+   "plan": {}
+  },
+  "expected": "\n\n"
+ },
+ {
+  "name": "diskless-rebuild-nobak",
+  "op": "format_diskless_plan_text",
+  "input": {
+   "plan": {
+    "can_rebuild": true,
+    "backups": []
+   }
+  },
+  "expected": "\n\n\n\n可用备份：\n\n选一个备份，从它新建实例。"
+ },
+ {
+  "name": "netboot-full",
+  "op": "format_netboot_text",
+  "input": {
+   "guide": {
+    "applies_when": "系统起不来",
+    "prerequisites": [
+     "有控制台",
+     "有备份"
+    ],
+    "console_steps": [
+     {
+      "text": "打开控制台",
+      "manual": true
+     },
+     {
+      "text": "重启",
+      "manual": false
+     }
+    ],
+    "efi_commands": [
+     "map -r",
+     "fs0:"
+    ],
+    "efi_arch_note": "ARM 用 AARCH64",
+    "tftp_available": true,
+    "tftp_server": "192.0.2.10",
+    "menu_steps": [
+     {
+      "text": "选 Linux"
+     },
+     {
+      "text": "选 Debian"
+     }
+    ],
+    "dd_steps": [
+     "下载镜像",
+     "写入"
+    ]
+   }
+  },
+  "expected": "🌐 Netboot 救机向导\n\n适用场景：系统起不来\n\n先决条件：\n• 有控制台\n• 有备份\n\n控制台步骤：\n1. 打开控制台（手动）\n2. 重启\n\nEFI Shell 命令：\n  map -r\n  fs0:\n  ARM 用 AARCH64\n\nTFTP 节点：192.0.2.10\n\nnetboot.xyz 菜单指引：\n1. 选 Linux（手动）\n2. 选 Debian（手动）\n\nDD 步骤：\n1. 下载镜像\n2. 写入"
+ },
+ {
+  "name": "netboot-no-tftp",
+  "op": "format_netboot_text",
+  "input": {
+   "guide": {
+    "applies_when": "系统起不来",
+    "prerequisites": [
+     "有控制台",
+     "有备份"
+    ],
+    "console_steps": [
+     {
+      "text": "打开控制台",
+      "manual": true
+     },
+     {
+      "text": "重启",
+      "manual": false
+     }
+    ],
+    "efi_commands": [
+     "map -r",
+     "fs0:"
+    ],
+    "efi_arch_note": "ARM 用 AARCH64",
+    "tftp_available": false,
+    "tftp_server": "192.0.2.10",
+    "menu_steps": [
+     {
+      "text": "选 Linux"
+     },
+     {
+      "text": "选 Debian"
+     }
+    ],
+    "dd_steps": [
+     "下载镜像",
+     "写入"
+    ]
+   }
+  },
+  "expected": "🌐 Netboot 救机向导\n\n适用场景：系统起不来\n\n先决条件：\n• 有控制台\n• 有备份\n\n控制台步骤：\n1. 打开控制台（手动）\n2. 重启\n\nEFI Shell 命令：\n  map -r\n  fs0:\n  ARM 用 AARCH64\n\n当前无可用 TFTP 节点，Netboot 向导暂不可用。\n\nnetboot.xyz 菜单指引：\n1. 选 Linux（手动）\n2. 选 Debian（手动）\n\nDD 步骤：\n1. 下载镜像\n2. 写入"
+ },
+ {
+  "name": "netboot-tftp-note",
+  "op": "format_netboot_text",
+  "input": {
+   "guide": {
+    "applies_when": "系统起不来",
+    "prerequisites": [
+     "有控制台",
+     "有备份"
+    ],
+    "console_steps": [
+     {
+      "text": "打开控制台",
+      "manual": true
+     },
+     {
+      "text": "重启",
+      "manual": false
+     }
+    ],
+    "efi_commands": [
+     "map -r",
+     "fs0:"
+    ],
+    "efi_arch_note": "ARM 用 AARCH64",
+    "tftp_available": true,
+    "tftp_server": "",
+    "menu_steps": [
+     {
+      "text": "选 Linux"
+     },
+     {
+      "text": "选 Debian"
+     }
+    ],
+    "dd_steps": [
+     "下载镜像",
+     "写入"
+    ],
+    "tftp_note": "节点维护中"
+   }
+  },
+  "expected": "🌐 Netboot 救机向导\n\n适用场景：系统起不来\n\n先决条件：\n• 有控制台\n• 有备份\n\n控制台步骤：\n1. 打开控制台（手动）\n2. 重启\n\nEFI Shell 命令：\n  map -r\n  fs0:\n  ARM 用 AARCH64\n\n节点维护中\n\nnetboot.xyz 菜单指引：\n1. 选 Linux（手动）\n2. 选 Debian（手动）\n\nDD 步骤：\n1. 下载镜像\n2. 写入"
+ },
+ {
+  "name": "netboot-empty",
+  "op": "format_netboot_text",
+  "input": {
+   "guide": {}
+  },
+  "expected": "🌐 Netboot 救机向导\n\n适用场景：\n\n先决条件：\n\n控制台步骤：\n\nEFI Shell 命令：\n\n当前无可用 TFTP 节点，Netboot 向导暂不可用。\n\nnetboot.xyz 菜单指引：\n\nDD 步骤："
+ },
+ {
+  "name": "netboot-no-note",
+  "op": "format_netboot_text",
+  "input": {
+   "guide": {
+    "applies_when": "系统起不来",
+    "prerequisites": [
+     "有控制台",
+     "有备份"
+    ],
+    "console_steps": [
+     {
+      "text": "打开控制台",
+      "manual": true
+     },
+     {
+      "text": "重启",
+      "manual": false
+     }
+    ],
+    "efi_commands": [
+     "map -r",
+     "fs0:"
+    ],
+    "tftp_available": true,
+    "tftp_server": "192.0.2.10",
+    "menu_steps": [
+     {
+      "text": "选 Linux"
+     },
+     {
+      "text": "选 Debian"
+     }
+    ],
+    "dd_steps": [
+     "下载镜像",
+     "写入"
+    ]
+   }
+  },
+  "expected": "🌐 Netboot 救机向导\n\n适用场景：系统起不来\n\n先决条件：\n• 有控制台\n• 有备份\n\n控制台步骤：\n1. 打开控制台（手动）\n2. 重启\n\nEFI Shell 命令：\n  map -r\n  fs0:\n\nTFTP 节点：192.0.2.10\n\nnetboot.xyz 菜单指引：\n1. 选 Linux（手动）\n2. 选 Debian（手动）\n\nDD 步骤：\n1. 下载镜像\n2. 写入"
+ },
+ {
+  "name": "console-full",
+  "op": "format_console_text",
+  "input": {
+   "name": "ARM_2026",
+   "console": {
+    "connection-string": "ssh -i fake.key fake@console.example.com",
+    "lifecycle-state": "ACTIVE",
+    "fingerprint": "SHA256:fakefingerprint"
+   }
+  },
+  "expected": "🖥️ ARM_2026 的串行控制台：\n\n连接命令：\nssh -i fake.key fake@console.example.com\n状态：ACTIVE\n指纹：SHA256:fakefingerprint\n\n用实例的 SSH 密钥连接；首次连接需接受主机密钥。"
+ },
+ {
+  "name": "console-bare",
+  "op": "format_console_text",
+  "input": {
+   "name": "vm1",
+   "console": {}
+  },
+  "expected": "🖥️ vm1 的串行控制台：\n\n连接命令：\n（未返回连接命令）\n\n用实例的 SSH 密钥连接；首次连接需接受主机密钥。"
+ },
+ {
+  "name": "console-state-only",
+  "op": "format_console_text",
+  "input": {
+   "name": "vm2",
+   "console": {
+    "lifecycle-state": "CREATING"
+   }
+  },
+  "expected": "🖥️ vm2 的串行控制台：\n\n连接命令：\n（未返回连接命令）\n状态：CREATING\n\n用实例的 SSH 密钥连接；首次连接需接受主机密钥。"
+ },
+ {
+  "name": "console-null",
+  "op": "format_console_text",
+  "input": {
+   "name": null,
+   "console": null
+  },
+  "expected": "🖥️  的串行控制台：\n\n连接命令：\n（未返回连接命令）\n\n用实例的 SSH 密钥连接；首次连接需接受主机密钥。"
+ },
+ {
+  "name": "sftp-full",
+  "op": "format_sftp_rescue_text",
+  "input": {
+   "result": {
+    "sftp": {
+     "address_text": "sftp://fakeuser@192.0.2.20:22/boot"
+    },
+    "files": [
+     {
+      "name": "grubaa64.efi",
+      "arch": "aarch64",
+      "size": 123456
+     },
+     {
+      "name": "vmlinuz",
+      "arch": "aarch64",
+      "size": 999
+     }
+    ],
+    "transfer": {
+     "skipped": [
+      "initrd.img",
+      "config.txt"
+     ]
+    },
+    "firewall": {
+     "warnings": [
+      "端口未放行"
+     ]
+    }
+   }
+  },
+  "expected": "📥 一键启动 SFTP 下载启动文件\n\n✅ SFTP 已就绪\n\nSFTP 地址（粘进 SFTP 客户端即可下载）：\nsftp://fakeuser@192.0.2.20:22/boot\n\n启动文件：\n• grubaa64.efi（aarch64，123456 字节）\n• vmlinuz（aarch64，999 字节）\n已在目标机上（跳过重传）：initrd.img、config.txt\n\n防火墙提醒：\n⚠️ 端口未放行"
+ },
+ {
+  "name": "sftp-url",
+  "op": "format_sftp_rescue_text",
+  "input": {
+   "result": {
+    "sftp_url": "sftp://fake@192.0.2.21/",
+    "files": []
+   }
+  },
+  "expected": "📥 一键启动 SFTP 下载启动文件\n\n✅ SFTP 已就绪\n\nSFTP 地址（粘进 SFTP 客户端即可下载）：\nsftp://fake@192.0.2.21/\n\n启动文件："
+ },
+ {
+  "name": "sftp-empty",
+  "op": "format_sftp_rescue_text",
+  "input": {
+   "result": {}
+  },
+  "expected": "📥 一键启动 SFTP 下载启动文件\n\n✅ SFTP 已就绪\n\nSFTP 地址（粘进 SFTP 客户端即可下载）：\n？\n\n启动文件："
+ },
+ {
+  "name": "sftp-no-skip-warn",
+  "op": "format_sftp_rescue_text",
+  "input": {
+   "result": {
+    "sftp": {
+     "address_text": "sftp://fakeuser@192.0.2.20:22/boot"
+    },
+    "files": [
+     {
+      "name": "grubaa64.efi",
+      "arch": "aarch64",
+      "size": 123456
+     },
+     {
+      "name": "vmlinuz",
+      "arch": "aarch64",
+      "size": 999
+     }
+    ],
+    "transfer": {},
+    "firewall": {}
+   }
+  },
+  "expected": "📥 一键启动 SFTP 下载启动文件\n\n✅ SFTP 已就绪\n\nSFTP 地址（粘进 SFTP 客户端即可下载）：\nsftp://fakeuser@192.0.2.20:22/boot\n\n启动文件：\n• grubaa64.efi（aarch64，123456 字节）\n• vmlinuz（aarch64，999 字节）"
+ },
+ {
+  "name": "sftp-warn-only",
+  "op": "format_sftp_rescue_text",
+  "input": {
+   "result": {
+    "firewall": {
+     "warnings": [
+      "甲",
+      "乙"
+     ]
+    }
+   }
+  },
+  "expected": "📥 一键启动 SFTP 下载启动文件\n\n✅ SFTP 已就绪\n\nSFTP 地址（粘进 SFTP 客户端即可下载）：\n？\n\n启动文件：\n\n防火墙提醒：\n⚠️ 甲\n⚠️ 乙"
+ },
+ {
+  "name": "preflight-many-warn",
+  "op": "format_preflight_text",
+  "input": {
+   "result": {
+    "can_do": false,
+    "warnings": [
+     "甲",
+     "乙",
+     "丙"
+    ],
+    "facts": {
+     "instance_state": "RUNNING",
+     "has_boot_volume": true,
+     "remaining_gb": 59,
+     "is_backup_source": true,
+     "backup_count": 2
+    }
+   }
+  },
+  "expected": "🔍 前置检查：⛔ 不能做\n\n⚠️ 甲\n⚠️ 乙\n⚠️ 丙\n\n实例状态：RUNNING\n启动盘：已挂载\n启动盘剩余额度：59 GB\n该盘是 2 个备份的源盘"
+ },
+ {
+  "name": "orphan-float-total",
+  "op": "format_orphan_list_text",
+  "input": {
+   "orphans": [
+    {
+     "id": "ocid1.volume.oc1..fake2",
+     "size-in-gbs": 50
+    },
+    {
+     "size-in-gbs": 10
+    }
+   ],
+   "total_gb": 60.5
+  },
+  "expected": "🧹 孤儿盘（2 块，共占 60.5 GB 额度）：\n\n1. ocid1.volume.oc1..fake2（50 GB）\n2. ?（10 GB）\n\n点一条删盘腾额度（删了不可恢复）。"
+ },
+ {
+  "name": "netboot-one-step",
+  "op": "format_netboot_text",
+  "input": {
+   "guide": {
+    "applies_when": "x",
+    "console_steps": [
+     {
+      "text": "一步"
+     }
+    ],
+    "menu_steps": [
+     {
+      "text": "菜单"
+     }
+    ],
+    "dd_steps": [
+     "DD"
+    ]
+   }
+  },
+  "expected": "🌐 Netboot 救机向导\n\n适用场景：x\n\n先决条件：\n\n控制台步骤：\n1. 一步\n\nEFI Shell 命令：\n\n当前无可用 TFTP 节点，Netboot 向导暂不可用。\n\nnetboot.xyz 菜单指引：\n1. 菜单（手动）\n\nDD 步骤：\n1. DD"
+ },
+ {
+  "name": "console-fp-only",
+  "op": "format_console_text",
+  "input": {
+   "name": "n",
+   "console": {
+    "fingerprint": "SHA256:x"
+   }
+  },
+  "expected": "🖥️ n 的串行控制台：\n\n连接命令：\n（未返回连接命令）\n指纹：SHA256:x\n\n用实例的 SSH 密钥连接；首次连接需接受主机密钥。"
+ }
+]

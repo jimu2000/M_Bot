@@ -1,0 +1,2262 @@
+[
+ {
+  "name": "menu-p0",
+  "op": "oracle_menu_keyboard",
+  "input": {
+   "page": 0
+  },
+  "expected": [
+   [
+    {
+     "text": "1. 开机(刷机)",
+     "callback_data": "o:boot"
+    },
+    {
+     "text": "2. ip管理",
+     "callback_data": "o:ip"
+    }
+   ],
+   [
+    {
+     "text": "3. 被暂停开机",
+     "callback_data": "o:resume"
+    },
+    {
+     "text": "4. ipv6管理",
+     "callback_data": "o:ipv6"
+    }
+   ],
+   [
+    {
+     "text": "5. 升/降级实例",
+     "callback_data": "o:resize"
+    },
+    {
+     "text": "6. 实例管理",
+     "callback_data": "o:instances"
+    }
+   ],
+   [
+    {
+     "text": "7. 磁盘管理",
+     "callback_data": "o:volumes"
+    },
+    {
+     "text": "8. 云账户管理",
+     "callback_data": "o:users"
+    }
+   ],
+   [
+    {
+     "text": "9. 实例状态监控通知",
+     "callback_data": "o:monitor"
+    },
+    {
+     "text": "10. 实例状态监控自启",
+     "callback_data": "o:autostart"
+    }
+   ],
+   [
+    {
+     "text": "11. 开放云面板端口",
+     "callback_data": "o:openport"
+    },
+    {
+     "text": "12. 工作流错误",
+     "callback_data": "o:workflows"
+    }
+   ],
+   [
+    {
+     "text": "14. 客户端管理",
+     "callback_data": "o:clients"
+    },
+    {
+     "text": "15. 一键测活",
+     "callback_data": "o:health"
+    }
+   ],
+   [
+    {
+     "text": "16. GFW自动换IP",
+     "callback_data": "o:autoip"
+    },
+    {
+     "text": "17. 快捷开机",
+     "callback_data": "o:presets"
+    }
+   ],
+   [
+    {
+     "text": "18. 订阅信息",
+     "callback_data": "o:subscription"
+    },
+    {
+     "text": "19. 本月流量",
+     "callback_data": "o:traffic"
+    }
+   ],
+   [
+    {
+     "text": "20. 查询配额",
+     "callback_data": "o:quota"
+    },
+    {
+     "text": "21. 任务管理",
+     "callback_data": "o:tasks"
+    }
+   ],
+   [
+    {
+     "text": "22. 查看客户端负载",
+     "callback_data": "o:load"
+    },
+    {
+     "text": "23. 占用25%内存",
+     "callback_data": "o:memballoon"
+    }
+   ],
+   [
+    {
+     "text": "1/3",
+     "callback_data": "x"
+    },
+    {
+     "text": "下一页 ▶",
+     "callback_data": "o:page:1"
+    }
+   ],
+   [
+    {
+     "text": "🌐 Language: English",
+     "callback_data": "o:lang"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "menu-p1",
+  "op": "oracle_menu_keyboard",
+  "input": {
+   "page": 1
+  },
+  "expected": [
+   [
+    {
+     "text": "24. 清除缓存和占用",
+     "callback_data": "o:memclear"
+    },
+    {
+     "text": "25. 近3月花费查询",
+     "callback_data": "o:cost"
+    }
+   ],
+   [
+    {
+     "text": "26. 清除所有2FA设备",
+     "callback_data": "o:mfa"
+    },
+    {
+     "text": "27. 一键禁用被封账户",
+     "callback_data": "o:disable"
+    }
+   ],
+   [
+    {
+     "text": "28. 删除当前API",
+     "callback_data": "o:delapi"
+    },
+    {
+     "text": "29. 每日报告",
+     "callback_data": "o:daily"
+    }
+   ],
+   [
+    {
+     "text": "30. 批量查询邮箱",
+     "callback_data": "o:emails"
+    },
+    {
+     "text": "31. 重启",
+     "callback_data": "o:restart"
+    }
+   ],
+   [
+    {
+     "text": "32. 升级客户端",
+     "callback_data": "o:upgrade"
+    },
+    {
+     "text": "33. 自动拓展子区域",
+     "callback_data": "o:regions"
+    }
+   ],
+   [
+    {
+     "text": "34. 查询最新日志",
+     "callback_data": "o:logs"
+    },
+    {
+     "text": "35. 批量操作",
+     "callback_data": "o:batch"
+    }
+   ],
+   [
+    {
+     "text": "36. A1 配置体检",
+     "callback_data": "o:a1health"
+    },
+    {
+     "text": "37. 流量看门狗",
+     "callback_data": "o:traffic_guard"
+    }
+   ],
+   [
+    {
+     "text": "38. 停机保活",
+     "callback_data": "o:keepalive"
+    },
+    {
+     "text": "39. SSL 监控",
+     "callback_data": "o:sslwatch"
+    }
+   ],
+   [
+    {
+     "text": "40. 对象存储",
+     "callback_data": "o:objectstorage"
+    },
+    {
+     "text": "41. Email 发件人",
+     "callback_data": "o:email"
+    }
+   ],
+   [
+    {
+     "text": "42. 抢机计划",
+     "callback_data": "o:plans"
+    },
+    {
+     "text": "43. Bark 通知设置",
+     "callback_data": "o:bark"
+    }
+   ],
+   [
+    {
+     "text": "44. 救机",
+     "callback_data": "o:rescue"
+    },
+    {
+     "text": "45. Oracle 全球区域测速",
+     "callback_data": "o:oracleping"
+    }
+   ],
+   [
+    {
+     "text": "◀ 上一页",
+     "callback_data": "o:page:0"
+    },
+    {
+     "text": "2/3",
+     "callback_data": "x"
+    },
+    {
+     "text": "下一页 ▶",
+     "callback_data": "o:page:2"
+    }
+   ],
+   [
+    {
+     "text": "🌐 Language: English",
+     "callback_data": "o:lang"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "menu-p2",
+  "op": "oracle_menu_keyboard",
+  "input": {
+   "page": 2
+  },
+  "expected": [
+   [
+    {
+     "text": "46. Cloudflare 优选 IP",
+     "callback_data": "o:cfip"
+    },
+    {
+     "text": "47. 本月消费",
+     "callback_data": "o:monthly_cost"
+    }
+   ],
+   [
+    {
+     "text": "48. 防火墙一键放行",
+     "callback_data": "o:firewall"
+    },
+    {
+     "text": "49. A1 跨账号体检",
+     "callback_data": "o:a1audit"
+    }
+   ],
+   [
+    {
+     "text": "50. 邮件域名",
+     "callback_data": "o:emaildomains"
+    },
+    {
+     "text": "51. TFTP 救砖节点",
+     "callback_data": "o:tftp"
+    }
+   ],
+   [
+    {
+     "text": "52. 成本熔断",
+     "callback_data": "o:cost_guard"
+    },
+    {
+     "text": "53. 收信邮箱",
+     "callback_data": "o:inbox"
+    }
+   ],
+   [
+    {
+     "text": "54. 安全防护",
+     "callback_data": "o:security_guard"
+    },
+    {
+     "text": "55. 域名",
+     "callback_data": "o:domains"
+    }
+   ],
+   [
+    {
+     "text": "◀ 上一页",
+     "callback_data": "o:page:1"
+    },
+    {
+     "text": "3/3",
+     "callback_data": "x"
+    }
+   ],
+   [
+    {
+     "text": "🌐 Language: English",
+     "callback_data": "o:lang"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "menu-clamp-hi",
+  "op": "oracle_menu_keyboard",
+  "input": {
+   "page": 99
+  },
+  "expected": [
+   [
+    {
+     "text": "46. Cloudflare 优选 IP",
+     "callback_data": "o:cfip"
+    },
+    {
+     "text": "47. 本月消费",
+     "callback_data": "o:monthly_cost"
+    }
+   ],
+   [
+    {
+     "text": "48. 防火墙一键放行",
+     "callback_data": "o:firewall"
+    },
+    {
+     "text": "49. A1 跨账号体检",
+     "callback_data": "o:a1audit"
+    }
+   ],
+   [
+    {
+     "text": "50. 邮件域名",
+     "callback_data": "o:emaildomains"
+    },
+    {
+     "text": "51. TFTP 救砖节点",
+     "callback_data": "o:tftp"
+    }
+   ],
+   [
+    {
+     "text": "52. 成本熔断",
+     "callback_data": "o:cost_guard"
+    },
+    {
+     "text": "53. 收信邮箱",
+     "callback_data": "o:inbox"
+    }
+   ],
+   [
+    {
+     "text": "54. 安全防护",
+     "callback_data": "o:security_guard"
+    },
+    {
+     "text": "55. 域名",
+     "callback_data": "o:domains"
+    }
+   ],
+   [
+    {
+     "text": "◀ 上一页",
+     "callback_data": "o:page:1"
+    },
+    {
+     "text": "3/3",
+     "callback_data": "x"
+    }
+   ],
+   [
+    {
+     "text": "🌐 Language: English",
+     "callback_data": "o:lang"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "menu-clamp-lo",
+  "op": "oracle_menu_keyboard",
+  "input": {
+   "page": -3
+  },
+  "expected": [
+   [
+    {
+     "text": "1. 开机(刷机)",
+     "callback_data": "o:boot"
+    },
+    {
+     "text": "2. ip管理",
+     "callback_data": "o:ip"
+    }
+   ],
+   [
+    {
+     "text": "3. 被暂停开机",
+     "callback_data": "o:resume"
+    },
+    {
+     "text": "4. ipv6管理",
+     "callback_data": "o:ipv6"
+    }
+   ],
+   [
+    {
+     "text": "5. 升/降级实例",
+     "callback_data": "o:resize"
+    },
+    {
+     "text": "6. 实例管理",
+     "callback_data": "o:instances"
+    }
+   ],
+   [
+    {
+     "text": "7. 磁盘管理",
+     "callback_data": "o:volumes"
+    },
+    {
+     "text": "8. 云账户管理",
+     "callback_data": "o:users"
+    }
+   ],
+   [
+    {
+     "text": "9. 实例状态监控通知",
+     "callback_data": "o:monitor"
+    },
+    {
+     "text": "10. 实例状态监控自启",
+     "callback_data": "o:autostart"
+    }
+   ],
+   [
+    {
+     "text": "11. 开放云面板端口",
+     "callback_data": "o:openport"
+    },
+    {
+     "text": "12. 工作流错误",
+     "callback_data": "o:workflows"
+    }
+   ],
+   [
+    {
+     "text": "14. 客户端管理",
+     "callback_data": "o:clients"
+    },
+    {
+     "text": "15. 一键测活",
+     "callback_data": "o:health"
+    }
+   ],
+   [
+    {
+     "text": "16. GFW自动换IP",
+     "callback_data": "o:autoip"
+    },
+    {
+     "text": "17. 快捷开机",
+     "callback_data": "o:presets"
+    }
+   ],
+   [
+    {
+     "text": "18. 订阅信息",
+     "callback_data": "o:subscription"
+    },
+    {
+     "text": "19. 本月流量",
+     "callback_data": "o:traffic"
+    }
+   ],
+   [
+    {
+     "text": "20. 查询配额",
+     "callback_data": "o:quota"
+    },
+    {
+     "text": "21. 任务管理",
+     "callback_data": "o:tasks"
+    }
+   ],
+   [
+    {
+     "text": "22. 查看客户端负载",
+     "callback_data": "o:load"
+    },
+    {
+     "text": "23. 占用25%内存",
+     "callback_data": "o:memballoon"
+    }
+   ],
+   [
+    {
+     "text": "1/3",
+     "callback_data": "x"
+    },
+    {
+     "text": "下一页 ▶",
+     "callback_data": "o:page:1"
+    }
+   ],
+   [
+    {
+     "text": "🌐 Language: English",
+     "callback_data": "o:lang"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "menu-bad-page",
+  "op": "oracle_menu_keyboard",
+  "input": {
+   "page": "x"
+  },
+  "expected": [
+   [
+    {
+     "text": "1. 开机(刷机)",
+     "callback_data": "o:boot"
+    },
+    {
+     "text": "2. ip管理",
+     "callback_data": "o:ip"
+    }
+   ],
+   [
+    {
+     "text": "3. 被暂停开机",
+     "callback_data": "o:resume"
+    },
+    {
+     "text": "4. ipv6管理",
+     "callback_data": "o:ipv6"
+    }
+   ],
+   [
+    {
+     "text": "5. 升/降级实例",
+     "callback_data": "o:resize"
+    },
+    {
+     "text": "6. 实例管理",
+     "callback_data": "o:instances"
+    }
+   ],
+   [
+    {
+     "text": "7. 磁盘管理",
+     "callback_data": "o:volumes"
+    },
+    {
+     "text": "8. 云账户管理",
+     "callback_data": "o:users"
+    }
+   ],
+   [
+    {
+     "text": "9. 实例状态监控通知",
+     "callback_data": "o:monitor"
+    },
+    {
+     "text": "10. 实例状态监控自启",
+     "callback_data": "o:autostart"
+    }
+   ],
+   [
+    {
+     "text": "11. 开放云面板端口",
+     "callback_data": "o:openport"
+    },
+    {
+     "text": "12. 工作流错误",
+     "callback_data": "o:workflows"
+    }
+   ],
+   [
+    {
+     "text": "14. 客户端管理",
+     "callback_data": "o:clients"
+    },
+    {
+     "text": "15. 一键测活",
+     "callback_data": "o:health"
+    }
+   ],
+   [
+    {
+     "text": "16. GFW自动换IP",
+     "callback_data": "o:autoip"
+    },
+    {
+     "text": "17. 快捷开机",
+     "callback_data": "o:presets"
+    }
+   ],
+   [
+    {
+     "text": "18. 订阅信息",
+     "callback_data": "o:subscription"
+    },
+    {
+     "text": "19. 本月流量",
+     "callback_data": "o:traffic"
+    }
+   ],
+   [
+    {
+     "text": "20. 查询配额",
+     "callback_data": "o:quota"
+    },
+    {
+     "text": "21. 任务管理",
+     "callback_data": "o:tasks"
+    }
+   ],
+   [
+    {
+     "text": "22. 查看客户端负载",
+     "callback_data": "o:load"
+    },
+    {
+     "text": "23. 占用25%内存",
+     "callback_data": "o:memballoon"
+    }
+   ],
+   [
+    {
+     "text": "1/3",
+     "callback_data": "x"
+    },
+    {
+     "text": "下一页 ▶",
+     "callback_data": "o:page:1"
+    }
+   ],
+   [
+    {
+     "text": "🌐 Language: English",
+     "callback_data": "o:lang"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "menu-account",
+  "op": "oracle_menu_keyboard",
+  "input": {
+   "page": 0,
+   "current_account": "甲账号"
+  },
+  "expected": [
+   [
+    {
+     "text": "🔄 切换账号：甲账号",
+     "callback_data": "o:profiles"
+    }
+   ],
+   [
+    {
+     "text": "1. 开机(刷机)",
+     "callback_data": "o:boot"
+    },
+    {
+     "text": "2. ip管理",
+     "callback_data": "o:ip"
+    }
+   ],
+   [
+    {
+     "text": "3. 被暂停开机",
+     "callback_data": "o:resume"
+    },
+    {
+     "text": "4. ipv6管理",
+     "callback_data": "o:ipv6"
+    }
+   ],
+   [
+    {
+     "text": "5. 升/降级实例",
+     "callback_data": "o:resize"
+    },
+    {
+     "text": "6. 实例管理",
+     "callback_data": "o:instances"
+    }
+   ],
+   [
+    {
+     "text": "7. 磁盘管理",
+     "callback_data": "o:volumes"
+    },
+    {
+     "text": "8. 云账户管理",
+     "callback_data": "o:users"
+    }
+   ],
+   [
+    {
+     "text": "9. 实例状态监控通知",
+     "callback_data": "o:monitor"
+    },
+    {
+     "text": "10. 实例状态监控自启",
+     "callback_data": "o:autostart"
+    }
+   ],
+   [
+    {
+     "text": "11. 开放云面板端口",
+     "callback_data": "o:openport"
+    },
+    {
+     "text": "12. 工作流错误",
+     "callback_data": "o:workflows"
+    }
+   ],
+   [
+    {
+     "text": "14. 客户端管理",
+     "callback_data": "o:clients"
+    },
+    {
+     "text": "15. 一键测活",
+     "callback_data": "o:health"
+    }
+   ],
+   [
+    {
+     "text": "16. GFW自动换IP",
+     "callback_data": "o:autoip"
+    },
+    {
+     "text": "17. 快捷开机",
+     "callback_data": "o:presets"
+    }
+   ],
+   [
+    {
+     "text": "18. 订阅信息",
+     "callback_data": "o:subscription"
+    },
+    {
+     "text": "19. 本月流量",
+     "callback_data": "o:traffic"
+    }
+   ],
+   [
+    {
+     "text": "20. 查询配额",
+     "callback_data": "o:quota"
+    },
+    {
+     "text": "21. 任务管理",
+     "callback_data": "o:tasks"
+    }
+   ],
+   [
+    {
+     "text": "22. 查看客户端负载",
+     "callback_data": "o:load"
+    },
+    {
+     "text": "23. 占用25%内存",
+     "callback_data": "o:memballoon"
+    }
+   ],
+   [
+    {
+     "text": "1/3",
+     "callback_data": "x"
+    },
+    {
+     "text": "下一页 ▶",
+     "callback_data": "o:page:1"
+    }
+   ],
+   [
+    {
+     "text": "🌐 Language: English",
+     "callback_data": "o:lang"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "menu-states",
+  "op": "oracle_menu_keyboard",
+  "input": {
+   "page": 0,
+   "states": {
+    "monitor": true,
+    "autostart": false
+   }
+  },
+  "expected": [
+   [
+    {
+     "text": "1. 开机(刷机)",
+     "callback_data": "o:boot"
+    },
+    {
+     "text": "2. ip管理",
+     "callback_data": "o:ip"
+    }
+   ],
+   [
+    {
+     "text": "3. 被暂停开机",
+     "callback_data": "o:resume"
+    },
+    {
+     "text": "4. ipv6管理",
+     "callback_data": "o:ipv6"
+    }
+   ],
+   [
+    {
+     "text": "5. 升/降级实例",
+     "callback_data": "o:resize"
+    },
+    {
+     "text": "6. 实例管理",
+     "callback_data": "o:instances"
+    }
+   ],
+   [
+    {
+     "text": "7. 磁盘管理",
+     "callback_data": "o:volumes"
+    },
+    {
+     "text": "8. 云账户管理",
+     "callback_data": "o:users"
+    }
+   ],
+   [
+    {
+     "text": "9. 实例状态监控通知 (开启)",
+     "callback_data": "o:monitor"
+    },
+    {
+     "text": "10. 实例状态监控自启 (关闭)",
+     "callback_data": "o:autostart"
+    }
+   ],
+   [
+    {
+     "text": "11. 开放云面板端口",
+     "callback_data": "o:openport"
+    },
+    {
+     "text": "12. 工作流错误",
+     "callback_data": "o:workflows"
+    }
+   ],
+   [
+    {
+     "text": "14. 客户端管理",
+     "callback_data": "o:clients"
+    },
+    {
+     "text": "15. 一键测活",
+     "callback_data": "o:health"
+    }
+   ],
+   [
+    {
+     "text": "16. GFW自动换IP",
+     "callback_data": "o:autoip"
+    },
+    {
+     "text": "17. 快捷开机",
+     "callback_data": "o:presets"
+    }
+   ],
+   [
+    {
+     "text": "18. 订阅信息",
+     "callback_data": "o:subscription"
+    },
+    {
+     "text": "19. 本月流量",
+     "callback_data": "o:traffic"
+    }
+   ],
+   [
+    {
+     "text": "20. 查询配额",
+     "callback_data": "o:quota"
+    },
+    {
+     "text": "21. 任务管理",
+     "callback_data": "o:tasks"
+    }
+   ],
+   [
+    {
+     "text": "22. 查看客户端负载",
+     "callback_data": "o:load"
+    },
+    {
+     "text": "23. 占用25%内存",
+     "callback_data": "o:memballoon"
+    }
+   ],
+   [
+    {
+     "text": "1/3",
+     "callback_data": "x"
+    },
+    {
+     "text": "下一页 ▶",
+     "callback_data": "o:page:1"
+    }
+   ],
+   [
+    {
+     "text": "🌐 Language: English",
+     "callback_data": "o:lang"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "menu-states-p2",
+  "op": "oracle_menu_keyboard",
+  "input": {
+   "page": 2,
+   "states": {
+    "bark": true,
+    "tftp": false,
+    "cost_guard": true,
+    "traffic_guard": false,
+    "keepalive": true
+   }
+  },
+  "expected": [
+   [
+    {
+     "text": "46. Cloudflare 优选 IP",
+     "callback_data": "o:cfip"
+    },
+    {
+     "text": "47. 本月消费",
+     "callback_data": "o:monthly_cost"
+    }
+   ],
+   [
+    {
+     "text": "48. 防火墙一键放行",
+     "callback_data": "o:firewall"
+    },
+    {
+     "text": "49. A1 跨账号体检",
+     "callback_data": "o:a1audit"
+    }
+   ],
+   [
+    {
+     "text": "50. 邮件域名",
+     "callback_data": "o:emaildomains"
+    },
+    {
+     "text": "51. TFTP 救砖节点 (关闭)",
+     "callback_data": "o:tftp"
+    }
+   ],
+   [
+    {
+     "text": "52. 成本熔断 (开启)",
+     "callback_data": "o:cost_guard"
+    },
+    {
+     "text": "53. 收信邮箱",
+     "callback_data": "o:inbox"
+    }
+   ],
+   [
+    {
+     "text": "54. 安全防护",
+     "callback_data": "o:security_guard"
+    },
+    {
+     "text": "55. 域名",
+     "callback_data": "o:domains"
+    }
+   ],
+   [
+    {
+     "text": "◀ 上一页",
+     "callback_data": "o:page:1"
+    },
+    {
+     "text": "3/3",
+     "callback_data": "x"
+    }
+   ],
+   [
+    {
+     "text": "🌐 Language: English",
+     "callback_data": "o:lang"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "menu-states-nondict",
+  "op": "oracle_menu_keyboard",
+  "input": {
+   "page": 1,
+   "states": "x",
+   "current_account": ""
+  },
+  "expected": [
+   [
+    {
+     "text": "24. 清除缓存和占用",
+     "callback_data": "o:memclear"
+    },
+    {
+     "text": "25. 近3月花费查询",
+     "callback_data": "o:cost"
+    }
+   ],
+   [
+    {
+     "text": "26. 清除所有2FA设备",
+     "callback_data": "o:mfa"
+    },
+    {
+     "text": "27. 一键禁用被封账户",
+     "callback_data": "o:disable"
+    }
+   ],
+   [
+    {
+     "text": "28. 删除当前API",
+     "callback_data": "o:delapi"
+    },
+    {
+     "text": "29. 每日报告",
+     "callback_data": "o:daily"
+    }
+   ],
+   [
+    {
+     "text": "30. 批量查询邮箱",
+     "callback_data": "o:emails"
+    },
+    {
+     "text": "31. 重启",
+     "callback_data": "o:restart"
+    }
+   ],
+   [
+    {
+     "text": "32. 升级客户端",
+     "callback_data": "o:upgrade"
+    },
+    {
+     "text": "33. 自动拓展子区域",
+     "callback_data": "o:regions"
+    }
+   ],
+   [
+    {
+     "text": "34. 查询最新日志",
+     "callback_data": "o:logs"
+    },
+    {
+     "text": "35. 批量操作",
+     "callback_data": "o:batch"
+    }
+   ],
+   [
+    {
+     "text": "36. A1 配置体检",
+     "callback_data": "o:a1health"
+    },
+    {
+     "text": "37. 流量看门狗",
+     "callback_data": "o:traffic_guard"
+    }
+   ],
+   [
+    {
+     "text": "38. 停机保活",
+     "callback_data": "o:keepalive"
+    },
+    {
+     "text": "39. SSL 监控",
+     "callback_data": "o:sslwatch"
+    }
+   ],
+   [
+    {
+     "text": "40. 对象存储",
+     "callback_data": "o:objectstorage"
+    },
+    {
+     "text": "41. Email 发件人",
+     "callback_data": "o:email"
+    }
+   ],
+   [
+    {
+     "text": "42. 抢机计划",
+     "callback_data": "o:plans"
+    },
+    {
+     "text": "43. Bark 通知设置",
+     "callback_data": "o:bark"
+    }
+   ],
+   [
+    {
+     "text": "44. 救机",
+     "callback_data": "o:rescue"
+    },
+    {
+     "text": "45. Oracle 全球区域测速",
+     "callback_data": "o:oracleping"
+    }
+   ],
+   [
+    {
+     "text": "◀ 上一页",
+     "callback_data": "o:page:0"
+    },
+    {
+     "text": "2/3",
+     "callback_data": "x"
+    },
+    {
+     "text": "下一页 ▶",
+     "callback_data": "o:page:2"
+    }
+   ],
+   [
+    {
+     "text": "🌐 Language: English",
+     "callback_data": "o:lang"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "ilist-mixed",
+  "op": "instance_list_keyboard",
+  "input": {
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaa1111",
+     "display-name": "甲机",
+     "shape": "VM.Standard.A1.Flex",
+     "public-ip": "203.0.113.9",
+     "lifecycle-state": "RUNNING",
+     "state": "RUNNING"
+    },
+    {
+     "id": "ocid1.instance.oc1..bbbb2222",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "STOPPED",
+     "state": "STOPPED"
+    },
+    {
+     "id": "ocid1.instance.oc1..cccc3333",
+     "display-name": "丙机",
+     "lifecycle-state": "TERMINATED",
+     "state": "TERMINATED"
+    },
+    {
+     "id": "ocid1.instance.oc1..dddd4444",
+     "display-name": "丁机",
+     "shape": "VM.Standard.A1.Flex",
+     "lifecycle-state": "PROVISIONING"
+    },
+    {
+     "id": "ocid1.instance.oc1..eeee5555",
+     "display-name": "戊机",
+     "shape": "VM.Standard.E2.1.Micro",
+     "public-ip": "203.0.113.10",
+     "lifecycle-state": "running",
+     "state": "RUNNING"
+    }
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "🟢 运行中（2 台）：",
+     "callback_data": "i:noop"
+    }
+   ],
+   [
+    {
+     "text": "甲机 · A1 · 203.0.113.9",
+     "callback_data": "i:detail:0"
+    }
+   ],
+   [
+    {
+     "text": "戊机 · E2 · 203.0.113.10",
+     "callback_data": "i:detail:4"
+    }
+   ],
+   [
+    {
+     "text": "🟡 已停止（1 台）：",
+     "callback_data": "i:noop"
+    }
+   ],
+   [
+    {
+     "text": "2222 · E2 · 已停止",
+     "callback_data": "i:detail:1"
+    }
+   ],
+   [
+    {
+     "text": "❓ 其他（1 台）：",
+     "callback_data": "i:noop"
+    }
+   ],
+   [
+    {
+     "text": "丁机 · A1 · ?",
+     "callback_data": "i:detail:3"
+    }
+   ],
+   [
+    {
+     "text": "🔄 刷新",
+     "callback_data": "i:list"
+    },
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "ilist-empty",
+  "op": "instance_list_keyboard",
+  "input": {
+   "instances": []
+  },
+  "expected": [
+   [
+    {
+     "text": "🔄 刷新",
+     "callback_data": "i:list"
+    },
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "ilist-all-terminated",
+  "op": "instance_list_keyboard",
+  "input": {
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..cccc3333",
+     "display-name": "丙机",
+     "lifecycle-state": "TERMINATED",
+     "state": "TERMINATED"
+    }
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "🔄 刷新",
+     "callback_data": "i:list"
+    },
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "ilist-nondict",
+  "op": "instance_list_keyboard",
+  "input": {
+   "instances": [
+    "x",
+    {
+     "lifecycle-state": "RUNNING"
+    }
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "🟢 运行中（1 台）：",
+     "callback_data": "i:noop"
+    }
+   ],
+   [
+    {
+     "text": " · ? · ?",
+     "callback_data": "i:detail:1"
+    }
+   ],
+   [
+    {
+     "text": "❓ 其他（1 台）：",
+     "callback_data": "i:noop"
+    }
+   ],
+   [
+    {
+     "text": " · ? · ?",
+     "callback_data": "i:detail:0"
+    }
+   ],
+   [
+    {
+     "text": "🔄 刷新",
+     "callback_data": "i:list"
+    },
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "ilist-noip-state",
+  "op": "instance_list_keyboard",
+  "input": {
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..ffff6666",
+     "lifecycle-state": "STOPPED",
+     "state": "weird"
+    }
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "🟡 已停止（1 台）：",
+     "callback_data": "i:noop"
+    }
+   ],
+   [
+    {
+     "text": "6666 · ? · WEIRD",
+     "callback_data": "i:detail:0"
+    }
+   ],
+   [
+    {
+     "text": "🔄 刷新",
+     "callback_data": "i:list"
+    },
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "boot-preset",
+  "op": "boot_preset_keyboard",
+  "input": {},
+  "expected": [
+   [
+    {
+     "text": "AMD 微型 1C/1G（E2.1.Micro）",
+     "callback_data": "b:boot:e2"
+    }
+   ],
+   [
+    {
+     "text": "ARM A1 1C/6G（小）",
+     "callback_data": "b:boot:a1small"
+    }
+   ],
+   [
+    {
+     "text": "ARM A1 4C/24G（满配）",
+     "callback_data": "b:boot:a1full"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "boot-confirm-e2-target",
+  "op": "boot_confirm_keyboard",
+  "input": {
+   "preset": {
+    "shape": "VM.Standard.E2.1.Micro",
+    "target_cpu": "7j13"
+   },
+   "allowed_models": [
+    "7j13",
+    "7j14"
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 只抢 7j13/7j14",
+     "callback_data": "b:cpu:7j13"
+    },
+    {
+     "text": "什么 CPU 都可以",
+     "callback_data": "b:cpu:any"
+    }
+   ],
+   [
+    {
+     "text": "🚀 开始抢机",
+     "callback_data": "b:go"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "x"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "boot-confirm-e2-any",
+  "op": "boot_confirm_keyboard",
+  "input": {
+   "preset": {
+    "shape": "VM.Standard.E2.1.Micro"
+   },
+   "allowed_models": [
+    "7j13"
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "只抢 7j13",
+     "callback_data": "b:cpu:7j13"
+    },
+    {
+     "text": "✅ 什么 CPU 都可以",
+     "callback_data": "b:cpu:any"
+    }
+   ],
+   [
+    {
+     "text": "🚀 开始抢机",
+     "callback_data": "b:go"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "x"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "boot-confirm-a1",
+  "op": "boot_confirm_keyboard",
+  "input": {
+   "preset": {
+    "shape": "VM.Standard.A1.Flex",
+    "target_cpu": "x"
+   },
+   "allowed_models": [
+    "7j13"
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "🚀 开始抢机",
+     "callback_data": "b:go"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "x"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "boot-confirm-none",
+  "op": "boot_confirm_keyboard",
+  "input": {
+   "preset": null
+  },
+  "expected": [
+   [
+    {
+     "text": "🚀 开始抢机",
+     "callback_data": "b:go"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "x"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "boot-confirm-empty-models",
+  "op": "boot_confirm_keyboard",
+  "input": {
+   "preset": {
+    "shape": "VM.Standard.E2.1.Micro",
+    "target_cpu": true
+   },
+   "allowed_models": []
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 只抢 ",
+     "callback_data": "b:cpu:7j13"
+    },
+    {
+     "text": "什么 CPU 都可以",
+     "callback_data": "b:cpu:any"
+    }
+   ],
+   [
+    {
+     "text": "🚀 开始抢机",
+     "callback_data": "b:go"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "x"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "bark-on",
+  "op": "bark_keyboard",
+  "input": {
+   "enabled": true,
+   "configured": true
+  },
+  "expected": [
+   [
+    {
+     "text": "🔗 设置 Bark 地址",
+     "callback_data": "bark:url"
+    },
+    {
+     "text": "🔑 设置加密 Key",
+     "callback_data": "bark:key"
+    }
+   ],
+   [
+    {
+     "text": "🎲 自动生成 Key",
+     "callback_data": "bark:genkey"
+    },
+    {
+     "text": "📲 测试推送",
+     "callback_data": "bark:test"
+    }
+   ],
+   [
+    {
+     "text": "✅ 关闭 Bark 推送",
+     "callback_data": "bark:toggle"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "bark-off",
+  "op": "bark_keyboard",
+  "input": {
+   "enabled": false,
+   "configured": false
+  },
+  "expected": [
+   [
+    {
+     "text": "🔗 设置 Bark 地址",
+     "callback_data": "bark:url"
+    },
+    {
+     "text": "🔑 设置加密 Key",
+     "callback_data": "bark:key"
+    }
+   ],
+   [
+    {
+     "text": "🎲 自动生成 Key",
+     "callback_data": "bark:genkey"
+    },
+    {
+     "text": "📲 测试推送",
+     "callback_data": "bark:test"
+    }
+   ],
+   [
+    {
+     "text": "🚀 开启 Bark 推送",
+     "callback_data": "bark:toggle"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "bark-genkey",
+  "op": "bark_genkey_confirm_keyboard",
+  "input": {},
+  "expected": [
+   [
+    {
+     "text": "✅ 确定生成",
+     "callback_data": "bark:genkey:go"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "bark:genkey:cancel"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "bark-cancel",
+  "op": "bark_input_cancel_keyboard",
+  "input": {},
+  "expected": [
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "bark:cancel_input"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "gfw-configured",
+  "op": "gfw_keyboard",
+  "input": {
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaa1111",
+     "display-name": "甲机",
+     "shape": "VM.Standard.A1.Flex",
+     "public-ip": "203.0.113.9",
+     "lifecycle-state": "RUNNING",
+     "state": "RUNNING"
+    },
+    {
+     "id": "ocid1.instance.oc1..bbbb2222",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "STOPPED",
+     "state": "STOPPED"
+    }
+   ],
+   "enabled_ids": [
+    "ocid1.instance.oc1..aaaa1111"
+   ],
+   "configured": true
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 甲机 · 203.0.113.9",
+     "callback_data": "gfw:toggle:0"
+    }
+   ],
+   [
+    {
+     "text": "☐ ? · 无公网 IP",
+     "callback_data": "gfw:toggle:1"
+    }
+   ],
+   [
+    {
+     "text": "🔍 立即检查",
+     "callback_data": "gfw:check"
+    },
+    {
+     "text": "🔑 设置 API Key",
+     "callback_data": "gfw:key"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "gfw-unconfigured",
+  "op": "gfw_keyboard",
+  "input": {
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..bbbb2222",
+     "shape": "VM.Standard.E2.1.Micro",
+     "lifecycle-state": "STOPPED",
+     "state": "STOPPED"
+    },
+    {
+     "id": "ocid1.instance.oc1..cccc3333",
+     "display-name": "丙机",
+     "lifecycle-state": "TERMINATED",
+     "state": "TERMINATED"
+    }
+   ],
+   "enabled_ids": [],
+   "configured": false
+  },
+  "expected": [
+   [
+    {
+     "text": "☐ ? · 无公网 IP",
+     "callback_data": "gfw:toggle:0"
+    }
+   ],
+   [
+    {
+     "text": "☐ 丙机 · 无公网 IP",
+     "callback_data": "gfw:toggle:1"
+    }
+   ],
+   [
+    {
+     "text": "🔑 设置 API Key",
+     "callback_data": "gfw:key"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "gfw-empty",
+  "op": "gfw_keyboard",
+  "input": {
+   "instances": [],
+   "enabled_ids": null,
+   "configured": true
+  },
+  "expected": [
+   [
+    {
+     "text": "🔍 立即检查",
+     "callback_data": "gfw:check"
+    },
+    {
+     "text": "🔑 设置 API Key",
+     "callback_data": "gfw:key"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "gfw-cancel",
+  "op": "gfw_input_cancel_keyboard",
+  "input": {},
+  "expected": [
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "gfw:cancel_input"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "cg-full",
+  "op": "cost_guard_keyboard",
+  "input": {
+   "cfg": {
+    "enabled": true,
+    "check_interval_hours": 1,
+    "action": "alert_only",
+    "order": "downscale_stop",
+    "scope": "include_free",
+    "protected_last_downscale": false,
+    "release_reserved_ip": true,
+    "delete_orphan_volumes": false,
+    "thresholds": {
+     "acct-a": 1,
+     "acct-b": 2.5
+    }
+   },
+   "profiles": [
+    [
+     "acct-a",
+     "甲账号"
+    ],
+    [
+     "acct-b",
+     "乙账号"
+    ],
+    [
+     "acct-c",
+     "丙账号"
+    ]
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 关闭成本熔断",
+     "callback_data": "cg:toggle"
+    }
+   ],
+   [
+    {
+     "text": "检查频率：每 1 小时（点切换）",
+     "callback_data": "cg:interval"
+    },
+    {
+     "text": "动作：只报警（点切换）",
+     "callback_data": "cg:action"
+    }
+   ],
+   [
+    {
+     "text": "止损顺序：先降配→停机（点切换）",
+     "callback_data": "cg:order"
+    }
+   ],
+   [
+    {
+     "text": "处理范围：含免费实例（点切换）",
+     "callback_data": "cg:scope"
+    }
+   ],
+   [
+    {
+     "text": "保护机最后降配：⬜",
+     "callback_data": "cg:protectedlast"
+    }
+   ],
+   [
+    {
+     "text": "释放未绑保留 IP：✅",
+     "callback_data": "cg:release"
+    },
+    {
+     "text": "删多余孤儿启动盘：⬜",
+     "callback_data": "cg:delvol"
+    }
+   ],
+   [
+    {
+     "text": "甲账号 阈值 1.00 SGD（点切换）",
+     "callback_data": "cg:threshold:0"
+    }
+   ],
+   [
+    {
+     "text": "乙账号 阈值 2.50 SGD（点切换）",
+     "callback_data": "cg:threshold:1"
+    }
+   ],
+   [
+    {
+     "text": "丙账号 阈值 0.00 SGD（点切换）",
+     "callback_data": "cg:threshold:2"
+    }
+   ],
+   [
+    {
+     "text": "🔍 立即检查一次",
+     "callback_data": "cg:check"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "cg-defaults",
+  "op": "cost_guard_keyboard",
+  "input": {
+   "cfg": {},
+   "profiles": []
+  },
+  "expected": [
+   [
+    {
+     "text": "🚀 开启成本熔断",
+     "callback_data": "cg:toggle"
+    }
+   ],
+   [
+    {
+     "text": "检查频率：每 None 小时（点切换）",
+     "callback_data": "cg:interval"
+    },
+    {
+     "text": "动作：报警+自动止损（点切换）",
+     "callback_data": "cg:action"
+    }
+   ],
+   [
+    {
+     "text": "止损顺序：先降配→删最新（点切换）",
+     "callback_data": "cg:order"
+    }
+   ],
+   [
+    {
+     "text": "处理范围：只处理付费/超额（点切换）",
+     "callback_data": "cg:scope"
+    }
+   ],
+   [
+    {
+     "text": "保护机最后降配：✅",
+     "callback_data": "cg:protectedlast"
+    }
+   ],
+   [
+    {
+     "text": "释放未绑保留 IP：⬜",
+     "callback_data": "cg:release"
+    },
+    {
+     "text": "删多余孤儿启动盘：⬜",
+     "callback_data": "cg:delvol"
+    }
+   ],
+   [
+    {
+     "text": "🔍 立即检查一次",
+     "callback_data": "cg:check"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "cg-orders",
+  "op": "cost_guard_keyboard",
+  "input": {
+   "cfg": {
+    "order": "stop_direct",
+    "scope": "paid_only",
+    "action": "auto"
+   },
+   "profiles": [
+    [
+     "a",
+     "甲"
+    ]
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "🚀 开启成本熔断",
+     "callback_data": "cg:toggle"
+    }
+   ],
+   [
+    {
+     "text": "检查频率：每 None 小时（点切换）",
+     "callback_data": "cg:interval"
+    },
+    {
+     "text": "动作：报警+自动止损（点切换）",
+     "callback_data": "cg:action"
+    }
+   ],
+   [
+    {
+     "text": "止损顺序：直接停机（点切换）",
+     "callback_data": "cg:order"
+    }
+   ],
+   [
+    {
+     "text": "处理范围：只处理付费/超额（点切换）",
+     "callback_data": "cg:scope"
+    }
+   ],
+   [
+    {
+     "text": "保护机最后降配：✅",
+     "callback_data": "cg:protectedlast"
+    }
+   ],
+   [
+    {
+     "text": "释放未绑保留 IP：⬜",
+     "callback_data": "cg:release"
+    },
+    {
+     "text": "删多余孤儿启动盘：⬜",
+     "callback_data": "cg:delvol"
+    }
+   ],
+   [
+    {
+     "text": "甲 阈值 0.00 SGD（点切换）",
+     "callback_data": "cg:threshold:0"
+    }
+   ],
+   [
+    {
+     "text": "🔍 立即检查一次",
+     "callback_data": "cg:check"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "cg-order-unknown",
+  "op": "cost_guard_keyboard",
+  "input": {
+   "cfg": {
+    "order": "downscale_only",
+    "thresholds": {
+     "a": "x"
+    }
+   },
+   "profiles": [
+    [
+     "a",
+     "甲"
+    ],
+    [
+     "b"
+    ]
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "🚀 开启成本熔断",
+     "callback_data": "cg:toggle"
+    }
+   ],
+   [
+    {
+     "text": "检查频率：每 None 小时（点切换）",
+     "callback_data": "cg:interval"
+    },
+    {
+     "text": "动作：报警+自动止损（点切换）",
+     "callback_data": "cg:action"
+    }
+   ],
+   [
+    {
+     "text": "止损顺序：只降配（点切换）",
+     "callback_data": "cg:order"
+    }
+   ],
+   [
+    {
+     "text": "处理范围：只处理付费/超额（点切换）",
+     "callback_data": "cg:scope"
+    }
+   ],
+   [
+    {
+     "text": "保护机最后降配：✅",
+     "callback_data": "cg:protectedlast"
+    }
+   ],
+   [
+    {
+     "text": "释放未绑保留 IP：⬜",
+     "callback_data": "cg:release"
+    },
+    {
+     "text": "删多余孤儿启动盘：⬜",
+     "callback_data": "cg:delvol"
+    }
+   ],
+   [
+    {
+     "text": "甲 阈值 0.00 SGD（点切换）",
+     "callback_data": "cg:threshold:0"
+    }
+   ],
+   [
+    {
+     "text": "None 阈值 0.00 SGD（点切换）",
+     "callback_data": "cg:threshold:1"
+    }
+   ],
+   [
+    {
+     "text": "🔍 立即检查一次",
+     "callback_data": "cg:check"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "cg-confirm",
+  "op": "cost_guard_confirm_keyboard",
+  "input": {
+   "what": "toggle"
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 确认",
+     "callback_data": "cg:yes:toggle"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "cg:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "cg-confirm-none",
+  "op": "cost_guard_confirm_keyboard",
+  "input": {},
+  "expected": [
+   [
+    {
+     "text": "✅ 确认",
+     "callback_data": "cg:yes:None"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "cg:menu"
+    }
+   ]
+  ]
+ }
+]
