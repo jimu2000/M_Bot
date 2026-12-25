@@ -5,12 +5,12 @@
 **状态：安装默认构建，执行层未全迁。** 一键安装默认构建本目录模块二进制到 `rust-bin/`，失败回退 Python； 这些模块只做纯逻辑判定/生成/解析，不 SSH、不联网、
 不写生产文件、不部署；Python 仍是线上执行路径。Rust 侧以独立二进制 + JSON
 stdin/stdout（schema_version=1）或零依赖 crate 形式存在，接入时 Python 薄封装调用、
-失败回退 Python。除 cost-guard-logic、mail-core、batch2-core 至 batch77-core 外全部模块 std-only、零第三方依赖；这些模块直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，见各模块 DEPENDENCIES.md）。
+失败回退 Python。除 cost-guard-logic、mail-core、batch2-core 至 batch84-core 外全部模块 std-only、零第三方依赖；这些模块直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，见各模块 DEPENDENCIES.md）。
 
 The installer builds these modules by default into `rust-bin/`, falling back to Python on failure. These modules are pure logic only: no SSH, no network, no production
 writes, not deployed. Python remains the live execution path; Rust is invoked via
 JSON stdin/stdout (schema_version=1) or as a zero-dependency crate, with Python
-fallback on failure. All modules are std-only with zero third-party dependencies, except cost-guard-logic, mail-core and batch2-core through batch77-core, whose sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0, see each module's DEPENDENCIES.md).
+fallback on failure. All modules are std-only with zero third-party dependencies, except cost-guard-logic, mail-core and batch2-core through batch84-core, whose sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0, see each module's DEPENDENCIES.md).
 
 ## 模块清单 / Modules
 
@@ -146,3 +146,10 @@ cd rust/monitoring-logic && cargo build --release && python3 tests/differential.
 | `batch75-core/` | web/routes/email 纯逻辑（21 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 131/131，错误信封 3/3，fuzz 全过，cargo test 4/4 |
 | `batch76-core/` | web/routes/iam 前半纯逻辑（27 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 154/154，错误信封 3/3，fuzz 全过，cargo test 4/4 |
 | `batch77-core/` | web/routes/iam 后半纯逻辑（20 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 197/197，错误信封 3/3，fuzz 2000/2000，cargo test 4/4 |
+| `batch78-core/` | web/routes/instances 前半纯逻辑（26 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 223/223，错误信封 3/3，fuzz 2600/2600，cargo test 4/4 |
+| `batch79-core/` | web/routes/instances 中段纯逻辑（12 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 178/178，错误信封 3/3，fuzz 1200/1200，cargo test 4/4 |
+| `batch80-core/` | web/routes/instances 后段纯逻辑（12 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 174/174，错误信封 3/3，fuzz 1200/1200，cargo test 4/4 |
+| `batch81-core/` | web/security_install 纯逻辑（18 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 267/267，错误信封 3/3，fuzz 1800/1800，cargo test 4/4 |
+| `batch82-core/` | web/tasks 前半纯逻辑（30 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 278/278，错误信封 3/3，fuzz 全过，cargo test 4/4 |
+| `batch83-core/` | web/tasks 中段纯逻辑（11 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 305/305，错误信封 3/3，fuzz 1100/1100，cargo test 4/4 |
+| `batch84-core/` | web/tasks 后段纯逻辑（27 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 319/319，错误信封 3/3，fuzz 2700/2700，cargo test 4/4 |

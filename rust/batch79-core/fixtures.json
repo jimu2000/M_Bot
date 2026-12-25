@@ -1,0 +1,7208 @@
+[
+ {
+  "name": "change_ip_route-0",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.1",
+   "result": {
+    "new": "203.0.113.9",
+    "attempts": 3,
+    "matched": true,
+    "released": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.1",
+    "new_ip": "203.0.113.9",
+    "attempts": 3,
+    "matched": true,
+    "prefix": null,
+    "released": true,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.1（OCID：i1，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.1 -> 203.0.113.9（3 次尝试，命中目标网段：True；旧 IP 已释放：True"
+    ],
+    "result": {
+     "id": "i1",
+     "old_ip": "203.0.113.1",
+     "new_ip": "203.0.113.9",
+     "attempts": 3,
+     "matched": true,
+     "prefix": null,
+     "released": true,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i1 换公网 IP",
+    "label:换 IP · i1",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-1",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "prefix": "203.0.113."
+   },
+   "old_ip": "203.0.113.1",
+   "result": "203.0.113.9"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.1",
+    "new_ip": "203.0.113.9",
+    "attempts": 1,
+    "matched": true,
+    "prefix": "203.0.113.",
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.1（OCID：i1，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.1 -> 203.0.113.9（1 次尝试，命中目标网段：True；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i1",
+     "old_ip": "203.0.113.1",
+     "new_ip": "203.0.113.9",
+     "attempts": 1,
+     "matched": true,
+     "prefix": "203.0.113.",
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "prefix_matches:0.0.0.0",
+    "create_task:change-ip",
+    "detail:实例 i1 换公网 IP",
+    "label:换 IP · i1",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "prefix:203.0.113.",
+    "change_ip",
+    "sync_dns",
+    "notify_prefix"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-2",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "prefix": " 203.0.113. ",
+    "max_attempts": 5
+   },
+   "old_ip": "203.0.113.1",
+   "old_lifetime": "RESERVED",
+   "result": {
+    "new_ip": "203.0.113.9",
+    "note": "备注"
+   },
+   "dns_sync": {
+    "updated": [
+     "a.example.com"
+    ],
+    "failed": []
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.1",
+    "new_ip": "203.0.113.9",
+    "attempts": 1,
+    "matched": true,
+    "prefix": "203.0.113.",
+    "released": false,
+    "dns_sync": {
+     "updated": [
+      "a.example.com"
+     ],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.1（OCID：i1，RESERVED），删前已记录",
+     "换 IP 完成：203.0.113.1 -> 203.0.113.9（1 次尝试，命中目标网段：True；旧 IP 已释放：False；备注"
+    ],
+    "result": {
+     "id": "i1",
+     "old_ip": "203.0.113.1",
+     "new_ip": "203.0.113.9",
+     "attempts": 1,
+     "matched": true,
+     "prefix": "203.0.113.",
+     "released": false,
+     "dns_sync": {
+      "updated": [
+       "a.example.com"
+      ],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "prefix_matches:0.0.0.0",
+    "create_task:change-ip",
+    "detail:实例 i1 换公网 IP",
+    "label:换 IP · i1",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "prefix:203.0.113.",
+    "max_attempts:5",
+    "change_ip",
+    "sync_dns",
+    "notify_prefix"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-3",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {},
+   "old_ip": "203.0.113.1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "换 IP 需要确认：请求体须含 confirm=true"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "change_ip_route-4",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "prefix": "bad"
+   },
+   "prefix_error": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "目标 IP 前缀无效：bad"
+   },
+   "call": [
+    "prefix_matches:0.0.0.0"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-5",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "prefix": "bad"
+   },
+   "prefix_error": "前缀格式不对"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "前缀格式不对"
+   },
+   "call": [
+    "prefix_matches:0.0.0.0"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-6",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true
+   },
+   "running": true
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "这台实例正在更换公网 IP，请等任务结束或先停止该任务。"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "change_ip_route-7",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.1",
+   "error_stage": "value",
+   "error_text": "参数坏"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "参数坏",
+    "id": "i1",
+    "task_id": "task-1",
+    "task": "task-1",
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.1（OCID：i1，EPHEMERAL），删前已记录",
+     "换 IP 失败：参数坏"
+    ],
+    "old_ip": "203.0.113.1",
+    "status_text": "failed"
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i1 换公网 IP",
+    "label:换 IP · i1",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-8",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.1",
+   "error_stage": "oci",
+   "error_text": "oci 坏"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "oci 坏",
+    "id": "i1",
+    "task_id": "task-1",
+    "task": "task-1",
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.1（OCID：i1，EPHEMERAL），删前已记录",
+     "换 IP 失败：oci 坏"
+    ],
+    "old_ip": "203.0.113.1",
+    "status_text": "failed"
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i1 换公网 IP",
+    "label:换 IP · i1",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-9",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true
+   },
+   "error_stage": "runtime",
+   "error_text": "运行时坏",
+   "record_status": "cancelled"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "运行时坏",
+    "id": "i1",
+    "task_id": "task-1",
+    "task": "task-1",
+    "logs": [],
+    "old_ip": null,
+    "status_text": "failed"
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i1 换公网 IP",
+    "label:换 IP · i1",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-10",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.1",
+   "result": {
+    "new": "203.0.113.9",
+    "stopped": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task_id": "task-1",
+    "task": "task-1",
+    "stopped": true,
+    "cancelled": false,
+    "old_ip": "203.0.113.1",
+    "new_ip": "203.0.113.9",
+    "current_ip": "203.0.113.9",
+    "attempts": 1,
+    "matched": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "released": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.1（OCID：i1，EPHEMERAL），删前已记录",
+     "换 IP 已在轮次之间停止；保留当前 IP 203.0.113.9，不回滚旧 IP，也不删除当前绑定 IP。"
+    ],
+    "result": {
+     "id": "i1",
+     "old_ip": "203.0.113.1",
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "new_ip": "203.0.113.9",
+     "current_ip": "203.0.113.9",
+     "attempts": 1,
+     "matched": false,
+     "released": false,
+     "stopped": true,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i1 换公网 IP",
+    "label:换 IP · i1",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns:cancelled"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-11",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.1",
+   "result": {
+    "cancelled": true,
+    "attempts": 2
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task_id": "task-1",
+    "task": "task-1",
+    "stopped": false,
+    "cancelled": true,
+    "old_ip": "203.0.113.1",
+    "new_ip": null,
+    "current_ip": "203.0.113.1",
+    "attempts": 2,
+    "matched": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "released": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.1（OCID：i1，EPHEMERAL），删前已记录",
+     "换 IP 已在轮次之间停止；保留当前 IP 203.0.113.1，不回滚旧 IP，也不删除当前绑定 IP。"
+    ],
+    "result": {
+     "id": "i1",
+     "old_ip": "203.0.113.1",
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "new_ip": null,
+     "current_ip": "203.0.113.1",
+     "attempts": 2,
+     "matched": false,
+     "released": false,
+     "stopped": false,
+     "cancelled": true
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i1 换公网 IP",
+    "label:换 IP · i1",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns:cancelled"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-12",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true
+   },
+   "result": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": null,
+    "new_ip": null,
+    "attempts": 1,
+    "matched": true,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 完成：None -> None（1 次尝试，命中目标网段：True；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i1",
+     "old_ip": null,
+     "new_ip": null,
+     "attempts": 1,
+     "matched": true,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i1 换公网 IP",
+    "label:换 IP · i1",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-13",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true
+   },
+   "result": null,
+   "task_id": "t9"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task_id": "t9",
+    "task": "t9",
+    "old_ip": null,
+    "new_ip": null,
+    "attempts": 1,
+    "matched": true,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 完成：None -> None（1 次尝试，命中目标网段：True；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i1",
+     "old_ip": null,
+     "new_ip": null,
+     "attempts": 1,
+     "matched": true,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i1 换公网 IP",
+    "label:换 IP · i1",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-14",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "prefix": "198.51.100."
+   },
+   "old_ip": "203.0.113.1",
+   "result": {
+    "new": "198.51.100.9",
+    "matched": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.1",
+    "new_ip": "198.51.100.9",
+    "attempts": 1,
+    "matched": false,
+    "prefix": "198.51.100.",
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.1（OCID：i1，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.1 -> 198.51.100.9（1 次尝试，命中目标网段：False；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i1",
+     "old_ip": "203.0.113.1",
+     "new_ip": "198.51.100.9",
+     "attempts": 1,
+     "matched": false,
+     "prefix": "198.51.100.",
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "prefix_matches:0.0.0.0",
+    "create_task:change-ip",
+    "detail:实例 i1 换公网 IP",
+    "label:换 IP · i1",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "prefix:198.51.100.",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-15",
+  "op": "change_ip_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "换 IP 需要确认：请求体须含 confirm=true"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "ip_ranges_route-16",
+  "op": "ip_ranges_route",
+  "input": {
+   "region": "ap-singapore-1",
+   "result": {
+    "segments": [
+     "203.0.113.0/24"
+    ],
+    "source": "cache",
+    "updated": "2026-01-01",
+    "status": "ok"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "region": "ap-singapore-1",
+    "segments": [
+     "203.0.113.0/24"
+    ],
+    "source": "cache",
+    "updated": "2026-01-01",
+    "status": "ok"
+   },
+   "call": [
+    "resolve",
+    "cache:oci_ip_ranges.json"
+   ]
+  }
+ },
+ {
+  "name": "ip_ranges_route-17",
+  "op": "ip_ranges_route",
+  "input": {
+   "cli_region": "us-sanjose-1",
+   "segments": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "region": "us-sanjose-1",
+    "segments": [],
+    "source": null,
+    "updated": null,
+    "status": null
+   },
+   "call": [
+    "resolve",
+    "cache:oci_ip_ranges.json"
+   ]
+  }
+ },
+ {
+  "name": "ip_ranges_route-18",
+  "op": "ip_ranges_route",
+  "input": {
+   "config_region": "eu-frankfurt-1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "region": "eu-frankfurt-1",
+    "segments": [],
+    "source": null,
+    "updated": null,
+    "status": null
+   },
+   "call": [
+    "resolve",
+    "cache:oci_ip_ranges.json"
+   ]
+  }
+ },
+ {
+  "name": "ip_ranges_route-19",
+  "op": "ip_ranges_route",
+  "input": {
+   "region": "r1",
+   "error_stage": "value",
+   "error_text": "区域坏"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "区域坏"
+   },
+   "call": [
+    "resolve",
+    "cache:oci_ip_ranges.json"
+   ]
+  }
+ },
+ {
+  "name": "ip_ranges_route-20",
+  "op": "ip_ranges_route",
+  "input": {
+   "error_stage": "value"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "参数错误"
+   },
+   "call": [
+    "resolve",
+    "cache:oci_ip_ranges.json"
+   ]
+  }
+ },
+ {
+  "name": "ip_ranges_route-21",
+  "op": "ip_ranges_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "region": null,
+    "segments": [],
+    "source": null,
+    "updated": null,
+    "status": null
+   },
+   "call": [
+    "resolve",
+    "cache:oci_ip_ranges.json"
+   ]
+  }
+ },
+ {
+  "name": "root_password_value-22",
+  "op": "root_password_value",
+  "input": {
+   "stored_present": true
+  },
+  "expected": {
+   "present": true,
+   "source": "stored"
+  }
+ },
+ {
+  "name": "root_password_value-23",
+  "op": "root_password_value",
+  "input": {
+   "stored_present": true,
+   "fixed_present": true
+  },
+  "expected": {
+   "present": true,
+   "source": "stored"
+  }
+ },
+ {
+  "name": "root_password_value-24",
+  "op": "root_password_value",
+  "input": {
+   "stored_error": true,
+   "stored_present": true
+  },
+  "expected": {
+   "present": false,
+   "source": null
+  }
+ },
+ {
+  "name": "root_password_value-25",
+  "op": "root_password_value",
+  "input": {
+   "fixed_present": true
+  },
+  "expected": {
+   "present": true,
+   "source": "fixed"
+  }
+ },
+ {
+  "name": "root_password_value-26",
+  "op": "root_password_value",
+  "input": {},
+  "expected": {
+   "present": false,
+   "source": null
+  }
+ },
+ {
+  "name": "ssh_exec-27",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "code": 0,
+     "out": "uid=0",
+     "err": ""
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "uid=0",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-28",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "key_present": true,
+   "key_exists": true,
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "code": 2,
+     "out": [
+      104,
+      105
+     ],
+     "err": [
+      255
+     ]
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 2,
+   "out": "hi",
+   "err": "�",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-29",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "key_present": true,
+   "key_exists": false
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": []
+  }
+ },
+ {
+  "name": "ssh_exec-30",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1"
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": []
+  }
+ },
+ {
+  "name": "ssh_exec-31",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "pinned": "SHA256:abc",
+   "attempt_results": [
+    {
+     "kind": "unknown",
+     "sanitized": "unknown host"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": "SHA256:abc",
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "主机密钥未确认（unknown host），请先在 Web SSH 里确认该实例的主机密钥指纹后再试",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-32",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "recorded": "SHA256:rec",
+   "attempt_results": [
+    {
+     "kind": "changed",
+     "sanitized": "changed"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": "SHA256:rec",
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "主机密钥未确认（changed），请先在 Web SSH 里确认该实例的主机密钥指纹后再试",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-33",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "recorded": "SHA256:rec",
+   "recorded_error": true,
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "out": "x"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "x",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-34",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "key_present": true,
+   "password_present": true,
+   "attempt_results": [
+    {
+     "kind": "auth"
+    },
+    {
+     "kind": "ok",
+     "out": "ok"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "ok",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    },
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-35",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "key_present": true,
+   "password_present": true,
+   "attempt_results": [
+    {
+     "kind": "auth",
+     "label": "密钥"
+    },
+    {
+     "kind": "auth"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：密码认证未通过",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    },
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-36",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "attempt_results": [
+    {
+     "kind": "badhost",
+     "fingerprint": "SHA256:new"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "主机密钥已变更（203.0.113.1:16789，新指纹 SHA256:new），请先在面板 Web SSH 里核对指纹并确认替换后再试",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-37",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "attempt_results": [
+    {
+     "kind": "badhost",
+     "fingerprint": "SHA256:new",
+     "record_error": true
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "主机密钥已变更（203.0.113.1:16789，新指纹 ），请先在面板 Web SSH 里核对指纹并确认替换后再试",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-38",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "ssh",
+     "sanitized": "timeout"
+    },
+    {
+     "kind": "ok",
+     "out": "second"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "second",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    },
+    {
+     "port": 22,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-39",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "os",
+     "sanitized": "reset",
+     "command_sent": true
+    },
+    {
+     "kind": "ok",
+     "out": "never"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 命令已发出但读取结果失败（reset），为避免重复执行已停止换端口重试",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-40",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "attempt_results": [
+    {
+     "kind": "ssh",
+     "sanitized": "refused"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 连接失败：refused",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-41",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "timeout": 5,
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "code_error": true,
+     "out": 123
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 5,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "123",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-42",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "key_present": true,
+   "ports": [],
+   "attempt_results": []
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-43",
+  "op": "ssh_exec",
+  "input": {},
+  "expected": {
+   "pinned": null,
+   "host": null,
+   "command": null,
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": []
+  }
+ },
+ {
+  "name": "ssh_runner-44",
+  "op": "ssh_runner",
+  "input": {
+   "ip": "203.0.113.1",
+   "password_present": true,
+   "id": "i1",
+   "command": "id",
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "out": "x"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "x",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ],
+   "kwargs": {
+    "id": "i1"
+   },
+   "call": [
+    "ssh_exec"
+   ]
+  }
+ },
+ {
+  "name": "ssh_runner-45",
+  "op": "ssh_runner",
+  "input": {
+   "ip": "203.0.113.1",
+   "key": true,
+   "command": "id",
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "out": "x"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "x",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ],
+   "kwargs": {
+    "key_present": true
+   },
+   "call": [
+    "ssh_exec"
+   ]
+  }
+ },
+ {
+  "name": "ssh_runner-46",
+  "op": "ssh_runner",
+  "input": {
+   "ip": "203.0.113.1",
+   "command": "id"
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": [],
+   "kwargs": {},
+   "call": [
+    "ssh_exec"
+   ]
+  }
+ },
+ {
+  "name": "ssh_runner-47",
+  "op": "ssh_runner",
+  "input": {},
+  "expected": {
+   "pinned": null,
+   "host": null,
+   "command": null,
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": [],
+   "kwargs": {},
+   "call": [
+    "ssh_exec"
+   ]
+  }
+ },
+ {
+  "name": "add_ipv6_route-48",
+  "op": "add_ipv6_route",
+  "input": {
+   "id": "i1",
+   "created": {
+    "ip-address": "2001:db8::1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "ipv6": "2001:db8::1",
+    "vnic": null
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "create_ipv6"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "add_ipv6_route-49",
+  "op": "add_ipv6_route",
+  "input": {
+   "id": "i1",
+   "created": "2001:db8::2",
+   "vnic": "v1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "ipv6": "2001:db8::2",
+    "vnic": "v1"
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "create_ipv6"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "add_ipv6_route-50",
+  "op": "add_ipv6_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "value",
+   "error_text": "坏"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "坏"
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "create_ipv6"
+   ]
+  }
+ },
+ {
+  "name": "add_ipv6_route-51",
+  "op": "add_ipv6_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "oci",
+   "error_text": "oci 坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：oci 坏"
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "create_ipv6"
+   ]
+  }
+ },
+ {
+  "name": "add_ipv6_route-52",
+  "op": "add_ipv6_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": null,
+    "ipv6": null,
+    "vnic": null
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "create_ipv6"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-53",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i1",
+   "ipv6s": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "deleted": [],
+    "message": "该实例没有 IPv6，无需删除"
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-54",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i1",
+   "ipv6s": [
+    {
+     "ip-address": "2001:db8::1"
+    },
+    "2001:db8::2"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "deleted": [
+     "2001:db8::1",
+     "2001:db8::2"
+    ]
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6",
+    "delete_ipv6:2001:db8::1",
+    "delete_ipv6:2001:db8::2"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-55",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "value",
+   "error_text": "坏"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "坏"
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-56",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "oci"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误"
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-57",
+  "op": "delete_ipv6_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": null,
+    "deleted": [],
+    "message": "该实例没有 IPv6，无需删除"
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "disable_ipv6_route-58",
+  "op": "disable_ipv6_route",
+  "input": {
+   "id": "i1",
+   "public_ip": "203.0.113.1",
+   "password_present": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "disabled": true
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip",
+    "disable_ipv6_runner"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "disable_ipv6_route-59",
+  "op": "disable_ipv6_route",
+  "input": {
+   "id": "i1",
+   "password_present": true
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "实例暂无公网 IP，无法直连 SSH"
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip"
+   ]
+  }
+ },
+ {
+  "name": "disable_ipv6_route-60",
+  "op": "disable_ipv6_route",
+  "input": {
+   "id": "i1",
+   "public_ip": "203.0.113.1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "需先保存 root 密码才能直连 SSH"
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip"
+   ]
+  }
+ },
+ {
+  "name": "disable_ipv6_route-61",
+  "op": "disable_ipv6_route",
+  "input": {
+   "id": "i1",
+   "public_ip": "203.0.113.1",
+   "password_present": true,
+   "error_stage": "toggle",
+   "error_text": "ssh 坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "ssh 坏"
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip",
+    "disable_ipv6_runner"
+   ]
+  }
+ },
+ {
+  "name": "disable_ipv6_route-62",
+  "op": "disable_ipv6_route",
+  "input": {
+   "id": "i1",
+   "public_ip": "203.0.113.1",
+   "password_present": true,
+   "error_stage": "value",
+   "error_text": "坏"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "坏"
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip"
+   ]
+  }
+ },
+ {
+  "name": "disable_ipv6_route-63",
+  "op": "disable_ipv6_route",
+  "input": {
+   "id": "i1",
+   "public_ip": "203.0.113.1",
+   "password_present": true,
+   "error_stage": "oci",
+   "error_text": "oci 坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：oci 坏"
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip"
+   ]
+  }
+ },
+ {
+  "name": "disable_ipv6_route-64",
+  "op": "disable_ipv6_route",
+  "input": {},
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "实例暂无公网 IP，无法直连 SSH"
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip"
+   ]
+  }
+ },
+ {
+  "name": "enable_ipv6_route-65",
+  "op": "enable_ipv6_route",
+  "input": {
+   "id": "i1",
+   "public_ip": "203.0.113.1",
+   "password_present": true,
+   "report": {
+    "ok": true,
+    "address": "2001:db8::1",
+    "created": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "ipv6": "2001:db8::1",
+    "created": true
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip",
+    "ensure_ipv6",
+    "enable_ipv6_runner"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "enable_ipv6_route-66",
+  "op": "enable_ipv6_route",
+  "input": {
+   "id": "i1",
+   "public_ip": "203.0.113.1",
+   "password_present": true,
+   "address": "2001:db8::2"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "ipv6": "2001:db8::2",
+    "created": false
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip",
+    "ensure_ipv6",
+    "enable_ipv6_runner"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "enable_ipv6_route-67",
+  "op": "enable_ipv6_route",
+  "input": {
+   "id": "i1",
+   "public_ip": "203.0.113.1",
+   "password_present": true,
+   "report": {
+    "ok": false,
+    "error": "无前缀"
+   }
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "无前缀"
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip",
+    "ensure_ipv6"
+   ]
+  }
+ },
+ {
+  "name": "enable_ipv6_route-68",
+  "op": "enable_ipv6_route",
+  "input": {
+   "id": "i1",
+   "public_ip": "203.0.113.1",
+   "password_present": true,
+   "report": {
+    "ok": false
+   }
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "分配 IPv6 失败"
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip",
+    "ensure_ipv6"
+   ]
+  }
+ },
+ {
+  "name": "enable_ipv6_route-69",
+  "op": "enable_ipv6_route",
+  "input": {
+   "id": "i1",
+   "password_present": true
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "实例暂无公网 IP，无法直连 SSH"
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip"
+   ]
+  }
+ },
+ {
+  "name": "enable_ipv6_route-70",
+  "op": "enable_ipv6_route",
+  "input": {
+   "id": "i1",
+   "public_ip": "203.0.113.1"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "需先保存 root 密码才能直连 SSH"
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip"
+   ]
+  }
+ },
+ {
+  "name": "enable_ipv6_route-71",
+  "op": "enable_ipv6_route",
+  "input": {
+   "id": "i1",
+   "public_ip": "203.0.113.1",
+   "password_present": true,
+   "error_stage": "toggle",
+   "error_text": "ssh 坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "ssh 坏"
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip",
+    "ensure_ipv6",
+    "enable_ipv6_runner"
+   ]
+  }
+ },
+ {
+  "name": "enable_ipv6_route-72",
+  "op": "enable_ipv6_route",
+  "input": {},
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "实例暂无公网 IP，无法直连 SSH"
+   },
+   "call": [
+    "resolve",
+    "safe_public_ip"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-73",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "ocpus": 2,
+    "memory_gb": 12,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-74",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "升/降配需要确认：请求体须含 confirm=true"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "resize_instance_route-75",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "ocpus": 0,
+    "memory_gb": 12
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "OCPU 与内存都必须大于 0"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "resize_instance_route-76",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "ocpus": 2
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "OCPU 与内存都必须大于 0"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "resize_instance_route-77",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "ocpus": 1,
+    "memory": 1
+   },
+   "detail": {
+    "shape": "VM.Standard.E2.1.Micro"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "E2.1.Micro 是固定规格（1 核 / 1GB），不支持升/降配"
+   },
+   "call": [
+    "resolve",
+    "get_instance"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-78",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "detail": {
+    "data": {
+     "shape": "VM.Standard3.Flex"
+    }
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "规格 VM.Standard3.Flex 不支持升/降配，只支持 A1.Flex"
+   },
+   "call": [
+    "resolve",
+    "get_instance"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-79",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "ocpus": 4,
+    "memory_gb": 24
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   },
+   "cap_error": "A1 配额不足"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "A1 配额不足"
+   },
+   "call": [
+    "resolve",
+    "get_instance"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-80",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   },
+   "error_stage": "value",
+   "error_text": "坏"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "坏"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-81",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "ocpus": 2.5,
+    "memory_gb": 12.5
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "ocpus": 2.5,
+    "memory_gb": 12.5,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-82",
+  "op": "resize_instance_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "升/降配需要确认：请求体须含 confirm=true"
+   },
+   "call": []
+  }
+ },
+ {
+  "name": "repair_instance_route-83",
+  "op": "repair_instance_route",
+  "input": {
+   "id": "i1",
+   "report": {
+    "fixed": [
+     "ipv6"
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "report": {
+     "fixed": [
+      "ipv6"
+     ]
+    }
+   },
+   "call": [
+    "resolve",
+    "repair"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "repair_instance_route-84",
+  "op": "repair_instance_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "value",
+   "error_text": "坏"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "坏"
+   },
+   "call": [
+    "resolve",
+    "repair"
+   ]
+  }
+ },
+ {
+  "name": "repair_instance_route-85",
+  "op": "repair_instance_route",
+  "input": {
+   "id": "i1",
+   "error_stage": "oci",
+   "error_text": "oci 坏"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "OCI 错误：oci 坏"
+   },
+   "call": [
+    "resolve",
+    "repair"
+   ]
+  }
+ },
+ {
+  "name": "repair_instance_route-86",
+  "op": "repair_instance_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": null,
+    "report": null
+   },
+   "call": [
+    "resolve",
+    "repair"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "instances2_constants-87",
+  "op": "instances2_constants",
+  "input": {},
+  "expected": {
+   "version": "3.42",
+   "change_ip_max_attempts": 10,
+   "ssh_timeout": 30,
+   "shapes": [
+    "VM.Standard.A1.Flex",
+    "VM.Standard.E2.1.Micro"
+   ],
+   "reauth": [],
+   "routes": [
+    {
+     "method": "POST",
+     "path": "/api/instances/{id}/change-ip"
+    },
+    {
+     "method": "GET",
+     "path": "/api/instances/ip-ranges"
+    },
+    {
+     "method": "POST",
+     "path": "/api/instances/{id}/ipv6"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/instances/{id}/ipv6"
+    },
+    {
+     "method": "POST",
+     "path": "/api/instances/{id}/ipv6/disable"
+    },
+    {
+     "method": "POST",
+     "path": "/api/instances/{id}/ipv6/enable"
+    },
+    {
+     "method": "POST",
+     "path": "/api/instances/{id}/resize"
+    },
+    {
+     "method": "POST",
+     "path": "/api/instances/{id}/repair"
+    }
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-88",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i0",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.1",
+   "result": {
+    "new": "198.51.100.1",
+    "attempts": 1,
+    "matched": true,
+    "released": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i0",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.1",
+    "new_ip": "198.51.100.1",
+    "attempts": 1,
+    "matched": true,
+    "prefix": null,
+    "released": true,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.1（OCID：i0，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.1 -> 198.51.100.1（1 次尝试，命中目标网段：True；旧 IP 已释放：True"
+    ],
+    "result": {
+     "id": "i0",
+     "old_ip": "203.0.113.1",
+     "new_ip": "198.51.100.1",
+     "attempts": 1,
+     "matched": true,
+     "prefix": null,
+     "released": true,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i0 换公网 IP",
+    "label:换 IP · i0",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-89",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.2",
+   "result": {
+    "new": "198.51.100.2",
+    "attempts": 2,
+    "matched": false,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.2",
+    "new_ip": "198.51.100.2",
+    "attempts": 2,
+    "matched": false,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.2（OCID：i1，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.2 -> 198.51.100.2（2 次尝试，命中目标网段：False；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i1",
+     "old_ip": "203.0.113.2",
+     "new_ip": "198.51.100.2",
+     "attempts": 2,
+     "matched": false,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i1 换公网 IP",
+    "label:换 IP · i1",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-90",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i2",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.3",
+   "result": {
+    "new": "198.51.100.3",
+    "attempts": 3,
+    "matched": true,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i2",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.3",
+    "new_ip": "198.51.100.3",
+    "attempts": 3,
+    "matched": true,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.3（OCID：i2，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.3 -> 198.51.100.3（3 次尝试，命中目标网段：True；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i2",
+     "old_ip": "203.0.113.3",
+     "new_ip": "198.51.100.3",
+     "attempts": 3,
+     "matched": true,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i2 换公网 IP",
+    "label:换 IP · i2",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-91",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i3",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.4",
+   "result": {
+    "new": "198.51.100.4",
+    "attempts": 4,
+    "matched": false,
+    "released": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i3",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.4",
+    "new_ip": "198.51.100.4",
+    "attempts": 4,
+    "matched": false,
+    "prefix": null,
+    "released": true,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.4（OCID：i3，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.4 -> 198.51.100.4（4 次尝试，命中目标网段：False；旧 IP 已释放：True"
+    ],
+    "result": {
+     "id": "i3",
+     "old_ip": "203.0.113.4",
+     "new_ip": "198.51.100.4",
+     "attempts": 4,
+     "matched": false,
+     "prefix": null,
+     "released": true,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i3 换公网 IP",
+    "label:换 IP · i3",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-92",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i4",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.5",
+   "result": {
+    "new": "198.51.100.5",
+    "attempts": 5,
+    "matched": true,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i4",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.5",
+    "new_ip": "198.51.100.5",
+    "attempts": 5,
+    "matched": true,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.5（OCID：i4，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.5 -> 198.51.100.5（5 次尝试，命中目标网段：True；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i4",
+     "old_ip": "203.0.113.5",
+     "new_ip": "198.51.100.5",
+     "attempts": 5,
+     "matched": true,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i4 换公网 IP",
+    "label:换 IP · i4",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-93",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i5",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.6",
+   "result": {
+    "new": "198.51.100.6",
+    "attempts": 1,
+    "matched": false,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i5",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.6",
+    "new_ip": "198.51.100.6",
+    "attempts": 1,
+    "matched": false,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.6（OCID：i5，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.6 -> 198.51.100.6（1 次尝试，命中目标网段：False；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i5",
+     "old_ip": "203.0.113.6",
+     "new_ip": "198.51.100.6",
+     "attempts": 1,
+     "matched": false,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i5 换公网 IP",
+    "label:换 IP · i5",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-94",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i6",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.7",
+   "result": {
+    "new": "198.51.100.7",
+    "attempts": 2,
+    "matched": true,
+    "released": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i6",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.7",
+    "new_ip": "198.51.100.7",
+    "attempts": 2,
+    "matched": true,
+    "prefix": null,
+    "released": true,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.7（OCID：i6，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.7 -> 198.51.100.7（2 次尝试，命中目标网段：True；旧 IP 已释放：True"
+    ],
+    "result": {
+     "id": "i6",
+     "old_ip": "203.0.113.7",
+     "new_ip": "198.51.100.7",
+     "attempts": 2,
+     "matched": true,
+     "prefix": null,
+     "released": true,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i6 换公网 IP",
+    "label:换 IP · i6",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-95",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i7",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.8",
+   "result": {
+    "new": "198.51.100.8",
+    "attempts": 3,
+    "matched": false,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i7",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.8",
+    "new_ip": "198.51.100.8",
+    "attempts": 3,
+    "matched": false,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.8（OCID：i7，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.8 -> 198.51.100.8（3 次尝试，命中目标网段：False；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i7",
+     "old_ip": "203.0.113.8",
+     "new_ip": "198.51.100.8",
+     "attempts": 3,
+     "matched": false,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i7 换公网 IP",
+    "label:换 IP · i7",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-96",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i8",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.9",
+   "result": {
+    "new": "198.51.100.9",
+    "attempts": 4,
+    "matched": true,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i8",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.9",
+    "new_ip": "198.51.100.9",
+    "attempts": 4,
+    "matched": true,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.9（OCID：i8，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.9 -> 198.51.100.9（4 次尝试，命中目标网段：True；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i8",
+     "old_ip": "203.0.113.9",
+     "new_ip": "198.51.100.9",
+     "attempts": 4,
+     "matched": true,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i8 换公网 IP",
+    "label:换 IP · i8",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-97",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i9",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.10",
+   "result": {
+    "new": "198.51.100.10",
+    "attempts": 5,
+    "matched": false,
+    "released": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i9",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.10",
+    "new_ip": "198.51.100.10",
+    "attempts": 5,
+    "matched": false,
+    "prefix": null,
+    "released": true,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.10（OCID：i9，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.10 -> 198.51.100.10（5 次尝试，命中目标网段：False；旧 IP 已释放：True"
+    ],
+    "result": {
+     "id": "i9",
+     "old_ip": "203.0.113.10",
+     "new_ip": "198.51.100.10",
+     "attempts": 5,
+     "matched": false,
+     "prefix": null,
+     "released": true,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i9 换公网 IP",
+    "label:换 IP · i9",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-98",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i10",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.11",
+   "result": {
+    "new": "198.51.100.11",
+    "attempts": 1,
+    "matched": true,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i10",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.11",
+    "new_ip": "198.51.100.11",
+    "attempts": 1,
+    "matched": true,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.11（OCID：i10，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.11 -> 198.51.100.11（1 次尝试，命中目标网段：True；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i10",
+     "old_ip": "203.0.113.11",
+     "new_ip": "198.51.100.11",
+     "attempts": 1,
+     "matched": true,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i10 换公网 IP",
+    "label:换 IP · i10",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-99",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i11",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.12",
+   "result": {
+    "new": "198.51.100.12",
+    "attempts": 2,
+    "matched": false,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i11",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.12",
+    "new_ip": "198.51.100.12",
+    "attempts": 2,
+    "matched": false,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.12（OCID：i11，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.12 -> 198.51.100.12（2 次尝试，命中目标网段：False；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i11",
+     "old_ip": "203.0.113.12",
+     "new_ip": "198.51.100.12",
+     "attempts": 2,
+     "matched": false,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i11 换公网 IP",
+    "label:换 IP · i11",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-100",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i12",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.13",
+   "result": {
+    "new": "198.51.100.13",
+    "attempts": 3,
+    "matched": true,
+    "released": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i12",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.13",
+    "new_ip": "198.51.100.13",
+    "attempts": 3,
+    "matched": true,
+    "prefix": null,
+    "released": true,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.13（OCID：i12，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.13 -> 198.51.100.13（3 次尝试，命中目标网段：True；旧 IP 已释放：True"
+    ],
+    "result": {
+     "id": "i12",
+     "old_ip": "203.0.113.13",
+     "new_ip": "198.51.100.13",
+     "attempts": 3,
+     "matched": true,
+     "prefix": null,
+     "released": true,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i12 换公网 IP",
+    "label:换 IP · i12",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-101",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i13",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.14",
+   "result": {
+    "new": "198.51.100.14",
+    "attempts": 4,
+    "matched": false,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i13",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.14",
+    "new_ip": "198.51.100.14",
+    "attempts": 4,
+    "matched": false,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.14（OCID：i13，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.14 -> 198.51.100.14（4 次尝试，命中目标网段：False；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i13",
+     "old_ip": "203.0.113.14",
+     "new_ip": "198.51.100.14",
+     "attempts": 4,
+     "matched": false,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i13 换公网 IP",
+    "label:换 IP · i13",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-102",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i14",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.15",
+   "result": {
+    "new": "198.51.100.15",
+    "attempts": 5,
+    "matched": true,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i14",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.15",
+    "new_ip": "198.51.100.15",
+    "attempts": 5,
+    "matched": true,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.15（OCID：i14，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.15 -> 198.51.100.15（5 次尝试，命中目标网段：True；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i14",
+     "old_ip": "203.0.113.15",
+     "new_ip": "198.51.100.15",
+     "attempts": 5,
+     "matched": true,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i14 换公网 IP",
+    "label:换 IP · i14",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-103",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i15",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.16",
+   "result": {
+    "new": "198.51.100.16",
+    "attempts": 1,
+    "matched": false,
+    "released": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i15",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.16",
+    "new_ip": "198.51.100.16",
+    "attempts": 1,
+    "matched": false,
+    "prefix": null,
+    "released": true,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.16（OCID：i15，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.16 -> 198.51.100.16（1 次尝试，命中目标网段：False；旧 IP 已释放：True"
+    ],
+    "result": {
+     "id": "i15",
+     "old_ip": "203.0.113.16",
+     "new_ip": "198.51.100.16",
+     "attempts": 1,
+     "matched": false,
+     "prefix": null,
+     "released": true,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i15 换公网 IP",
+    "label:换 IP · i15",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-104",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i16",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.17",
+   "result": {
+    "new": "198.51.100.17",
+    "attempts": 2,
+    "matched": true,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i16",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.17",
+    "new_ip": "198.51.100.17",
+    "attempts": 2,
+    "matched": true,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.17（OCID：i16，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.17 -> 198.51.100.17（2 次尝试，命中目标网段：True；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i16",
+     "old_ip": "203.0.113.17",
+     "new_ip": "198.51.100.17",
+     "attempts": 2,
+     "matched": true,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i16 换公网 IP",
+    "label:换 IP · i16",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-105",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i17",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.18",
+   "result": {
+    "new": "198.51.100.18",
+    "attempts": 3,
+    "matched": false,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i17",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.18",
+    "new_ip": "198.51.100.18",
+    "attempts": 3,
+    "matched": false,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.18（OCID：i17，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.18 -> 198.51.100.18（3 次尝试，命中目标网段：False；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i17",
+     "old_ip": "203.0.113.18",
+     "new_ip": "198.51.100.18",
+     "attempts": 3,
+     "matched": false,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i17 换公网 IP",
+    "label:换 IP · i17",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-106",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i18",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.19",
+   "result": {
+    "new": "198.51.100.19",
+    "attempts": 4,
+    "matched": true,
+    "released": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i18",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.19",
+    "new_ip": "198.51.100.19",
+    "attempts": 4,
+    "matched": true,
+    "prefix": null,
+    "released": true,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.19（OCID：i18，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.19 -> 198.51.100.19（4 次尝试，命中目标网段：True；旧 IP 已释放：True"
+    ],
+    "result": {
+     "id": "i18",
+     "old_ip": "203.0.113.19",
+     "new_ip": "198.51.100.19",
+     "attempts": 4,
+     "matched": true,
+     "prefix": null,
+     "released": true,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i18 换公网 IP",
+    "label:换 IP · i18",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-107",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i19",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.20",
+   "result": {
+    "new": "198.51.100.20",
+    "attempts": 5,
+    "matched": false,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i19",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.20",
+    "new_ip": "198.51.100.20",
+    "attempts": 5,
+    "matched": false,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.20（OCID：i19，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.20 -> 198.51.100.20（5 次尝试，命中目标网段：False；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i19",
+     "old_ip": "203.0.113.20",
+     "new_ip": "198.51.100.20",
+     "attempts": 5,
+     "matched": false,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i19 换公网 IP",
+    "label:换 IP · i19",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-108",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i20",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.21",
+   "result": {
+    "new": "198.51.100.21",
+    "attempts": 1,
+    "matched": true,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i20",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.21",
+    "new_ip": "198.51.100.21",
+    "attempts": 1,
+    "matched": true,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.21（OCID：i20，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.21 -> 198.51.100.21（1 次尝试，命中目标网段：True；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i20",
+     "old_ip": "203.0.113.21",
+     "new_ip": "198.51.100.21",
+     "attempts": 1,
+     "matched": true,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i20 换公网 IP",
+    "label:换 IP · i20",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-109",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i21",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.22",
+   "result": {
+    "new": "198.51.100.22",
+    "attempts": 2,
+    "matched": false,
+    "released": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i21",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.22",
+    "new_ip": "198.51.100.22",
+    "attempts": 2,
+    "matched": false,
+    "prefix": null,
+    "released": true,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.22（OCID：i21，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.22 -> 198.51.100.22（2 次尝试，命中目标网段：False；旧 IP 已释放：True"
+    ],
+    "result": {
+     "id": "i21",
+     "old_ip": "203.0.113.22",
+     "new_ip": "198.51.100.22",
+     "attempts": 2,
+     "matched": false,
+     "prefix": null,
+     "released": true,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i21 换公网 IP",
+    "label:换 IP · i21",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-110",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i22",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.23",
+   "result": {
+    "new": "198.51.100.23",
+    "attempts": 3,
+    "matched": true,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i22",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.23",
+    "new_ip": "198.51.100.23",
+    "attempts": 3,
+    "matched": true,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.23（OCID：i22，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.23 -> 198.51.100.23（3 次尝试，命中目标网段：True；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i22",
+     "old_ip": "203.0.113.23",
+     "new_ip": "198.51.100.23",
+     "attempts": 3,
+     "matched": true,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i22 换公网 IP",
+    "label:换 IP · i22",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-111",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i23",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.24",
+   "result": {
+    "new": "198.51.100.24",
+    "attempts": 4,
+    "matched": false,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i23",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.24",
+    "new_ip": "198.51.100.24",
+    "attempts": 4,
+    "matched": false,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.24（OCID：i23，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.24 -> 198.51.100.24（4 次尝试，命中目标网段：False；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i23",
+     "old_ip": "203.0.113.24",
+     "new_ip": "198.51.100.24",
+     "attempts": 4,
+     "matched": false,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i23 换公网 IP",
+    "label:换 IP · i23",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-112",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i24",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.25",
+   "result": {
+    "new": "198.51.100.25",
+    "attempts": 5,
+    "matched": true,
+    "released": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i24",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.25",
+    "new_ip": "198.51.100.25",
+    "attempts": 5,
+    "matched": true,
+    "prefix": null,
+    "released": true,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.25（OCID：i24，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.25 -> 198.51.100.25（5 次尝试，命中目标网段：True；旧 IP 已释放：True"
+    ],
+    "result": {
+     "id": "i24",
+     "old_ip": "203.0.113.25",
+     "new_ip": "198.51.100.25",
+     "attempts": 5,
+     "matched": true,
+     "prefix": null,
+     "released": true,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i24 换公网 IP",
+    "label:换 IP · i24",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-113",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i25",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.26",
+   "result": {
+    "new": "198.51.100.26",
+    "attempts": 1,
+    "matched": false,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i25",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.26",
+    "new_ip": "198.51.100.26",
+    "attempts": 1,
+    "matched": false,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.26（OCID：i25，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.26 -> 198.51.100.26（1 次尝试，命中目标网段：False；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i25",
+     "old_ip": "203.0.113.26",
+     "new_ip": "198.51.100.26",
+     "attempts": 1,
+     "matched": false,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i25 换公网 IP",
+    "label:换 IP · i25",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-114",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i26",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.27",
+   "result": {
+    "new": "198.51.100.27",
+    "attempts": 2,
+    "matched": true,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i26",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.27",
+    "new_ip": "198.51.100.27",
+    "attempts": 2,
+    "matched": true,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.27（OCID：i26，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.27 -> 198.51.100.27（2 次尝试，命中目标网段：True；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i26",
+     "old_ip": "203.0.113.27",
+     "new_ip": "198.51.100.27",
+     "attempts": 2,
+     "matched": true,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i26 换公网 IP",
+    "label:换 IP · i26",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-115",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i27",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.28",
+   "result": {
+    "new": "198.51.100.28",
+    "attempts": 3,
+    "matched": false,
+    "released": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i27",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.28",
+    "new_ip": "198.51.100.28",
+    "attempts": 3,
+    "matched": false,
+    "prefix": null,
+    "released": true,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.28（OCID：i27，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.28 -> 198.51.100.28（3 次尝试，命中目标网段：False；旧 IP 已释放：True"
+    ],
+    "result": {
+     "id": "i27",
+     "old_ip": "203.0.113.28",
+     "new_ip": "198.51.100.28",
+     "attempts": 3,
+     "matched": false,
+     "prefix": null,
+     "released": true,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i27 换公网 IP",
+    "label:换 IP · i27",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-116",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i28",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.29",
+   "result": {
+    "new": "198.51.100.29",
+    "attempts": 4,
+    "matched": true,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i28",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.29",
+    "new_ip": "198.51.100.29",
+    "attempts": 4,
+    "matched": true,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.29（OCID：i28，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.29 -> 198.51.100.29（4 次尝试，命中目标网段：True；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i28",
+     "old_ip": "203.0.113.29",
+     "new_ip": "198.51.100.29",
+     "attempts": 4,
+     "matched": true,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i28 换公网 IP",
+    "label:换 IP · i28",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "change_ip_route-117",
+  "op": "change_ip_route",
+  "input": {
+   "id": "i29",
+   "body": {
+    "confirm": true
+   },
+   "old_ip": "203.0.113.30",
+   "result": {
+    "new": "198.51.100.30",
+    "attempts": 5,
+    "matched": false,
+    "released": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i29",
+    "task_id": "task-1",
+    "task": "task-1",
+    "old_ip": "203.0.113.30",
+    "new_ip": "198.51.100.30",
+    "attempts": 5,
+    "matched": false,
+    "prefix": null,
+    "released": false,
+    "dns_sync": {
+     "updated": [],
+     "failed": []
+    },
+    "stopped": false,
+    "cancelled": false,
+    "logs": [
+     "换 IP 前旧公网 IP：203.0.113.30（OCID：i29，EPHEMERAL），删前已记录",
+     "换 IP 完成：203.0.113.30 -> 198.51.100.30（5 次尝试，命中目标网段：False；旧 IP 已释放：False"
+    ],
+    "result": {
+     "id": "i29",
+     "old_ip": "203.0.113.30",
+     "new_ip": "198.51.100.30",
+     "attempts": 5,
+     "matched": false,
+     "prefix": null,
+     "released": false,
+     "dns_sync": {
+      "updated": [],
+      "failed": []
+     },
+     "stopped": false,
+     "cancelled": false
+    }
+   },
+   "call": [
+    "create_task:change-ip",
+    "detail:实例 i29 换公网 IP",
+    "label:换 IP · i29",
+    "watcher:running_stop",
+    "resolve",
+    "safe_public_ip",
+    "record_old_ip",
+    "stop_watcher",
+    "change_ip",
+    "sync_dns"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-118",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": true,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "out": "o0",
+     "sanitized": "e0"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "o0",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-119",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": false,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "auth",
+     "out": "o1",
+     "sanitized": "e1"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": []
+  }
+ },
+ {
+  "name": "ssh_exec-120",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": false,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "ssh",
+     "out": "o2",
+     "sanitized": "e2"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 连接失败：e2",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-121",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": true,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "out": "o3",
+     "sanitized": "e3"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "o3",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-122",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": false,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "auth",
+     "out": "o4",
+     "sanitized": "e4"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：密码认证未通过",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-123",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": false,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "ssh",
+     "out": "o5",
+     "sanitized": "e5"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": []
+  }
+ },
+ {
+  "name": "ssh_exec-124",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": true,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "out": "o6",
+     "sanitized": "e6"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "o6",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-125",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": false,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "auth",
+     "out": "o7",
+     "sanitized": "e7"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": []
+  }
+ },
+ {
+  "name": "ssh_exec-126",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": false,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "ssh",
+     "out": "o8",
+     "sanitized": "e8"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 连接失败：e8",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-127",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": true,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "out": "o9",
+     "sanitized": "e9"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "o9",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-128",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": false,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "auth",
+     "out": "o10",
+     "sanitized": "e10"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：密码认证未通过",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-129",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": false,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "ssh",
+     "out": "o11",
+     "sanitized": "e11"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": []
+  }
+ },
+ {
+  "name": "ssh_exec-130",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": true,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "out": "o12",
+     "sanitized": "e12"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "o12",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-131",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": false,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "auth",
+     "out": "o13",
+     "sanitized": "e13"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": []
+  }
+ },
+ {
+  "name": "ssh_exec-132",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": false,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "ssh",
+     "out": "o14",
+     "sanitized": "e14"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 连接失败：e14",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-133",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": true,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "out": "o15",
+     "sanitized": "e15"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "o15",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-134",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": false,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "auth",
+     "out": "o16",
+     "sanitized": "e16"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：密码认证未通过",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-135",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": false,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "ssh",
+     "out": "o17",
+     "sanitized": "e17"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": []
+  }
+ },
+ {
+  "name": "ssh_exec-136",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": true,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "out": "o18",
+     "sanitized": "e18"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "o18",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-137",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": false,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "auth",
+     "out": "o19",
+     "sanitized": "e19"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": []
+  }
+ },
+ {
+  "name": "ssh_exec-138",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": false,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "ssh",
+     "out": "o20",
+     "sanitized": "e20"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 连接失败：e20",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-139",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": true,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "out": "o21",
+     "sanitized": "e21"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "o21",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-140",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": false,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "auth",
+     "out": "o22",
+     "sanitized": "e22"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：密码认证未通过",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-141",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": false,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "ssh",
+     "out": "o23",
+     "sanitized": "e23"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": []
+  }
+ },
+ {
+  "name": "ssh_exec-142",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": true,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "out": "o24",
+     "sanitized": "e24"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "o24",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-143",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": false,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "auth",
+     "out": "o25",
+     "sanitized": "e25"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": []
+  }
+ },
+ {
+  "name": "ssh_exec-144",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": false,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "ssh",
+     "out": "o26",
+     "sanitized": "e26"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 连接失败：e26",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-145",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": true,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "ok",
+     "out": "o27",
+     "sanitized": "e27"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": true,
+   "kind": "ok",
+   "code": 0,
+   "out": "o27",
+   "err": "",
+   "error": null,
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "key",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-146",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": true,
+   "key_present": false,
+   "ports": [
+    16789
+   ],
+   "attempt_results": [
+    {
+     "kind": "auth",
+     "out": "o28",
+     "sanitized": "e28"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：密码认证未通过",
+   "attempts": [
+    {
+     "port": 16789,
+     "auth": "password",
+     "look_for_keys": false,
+     "allow_agent": false,
+     "user": "root"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ssh_exec-147",
+  "op": "ssh_exec",
+  "input": {
+   "host": "203.0.113.1",
+   "command": "id",
+   "id": "i1",
+   "password_present": false,
+   "key_present": false,
+   "ports": [
+    16789,
+    22
+   ],
+   "attempt_results": [
+    {
+     "kind": "ssh",
+     "out": "o29",
+     "sanitized": "e29"
+    },
+    {
+     "kind": "ok",
+     "out": "fallback"
+    }
+   ]
+  },
+  "expected": {
+   "pinned": null,
+   "host": "203.0.113.1",
+   "command": "id",
+   "timeout": 30,
+   "known_hosts": null,
+   "ok": false,
+   "kind": "toggle",
+   "code": null,
+   "out": "",
+   "err": "",
+   "error": "SSH 认证失败：未提供密码或密钥",
+   "attempts": []
+  }
+ },
+ {
+  "name": "resize_instance_route-148",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i0",
+   "body": {
+    "confirm": true,
+    "ocpus": 1,
+    "memory_gb": 6
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i0",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-149",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i1",
+   "body": {
+    "confirm": true,
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "ocpus": 2,
+    "memory_gb": 12,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-150",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i2",
+   "body": {
+    "confirm": true,
+    "ocpus": 3,
+    "memory_gb": 18
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i2",
+    "ocpus": 3,
+    "memory_gb": 18,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-151",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i3",
+   "body": {
+    "confirm": true,
+    "ocpus": 4,
+    "memory_gb": 24
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i3",
+    "ocpus": 4,
+    "memory_gb": 24,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-152",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i4",
+   "body": {
+    "confirm": true,
+    "ocpus": 1,
+    "memory_gb": 6
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i4",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-153",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i5",
+   "body": {
+    "confirm": true,
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i5",
+    "ocpus": 2,
+    "memory_gb": 12,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-154",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i6",
+   "body": {
+    "confirm": true,
+    "ocpus": 3,
+    "memory_gb": 18
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i6",
+    "ocpus": 3,
+    "memory_gb": 18,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-155",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i7",
+   "body": {
+    "confirm": true,
+    "ocpus": 4,
+    "memory_gb": 24
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i7",
+    "ocpus": 4,
+    "memory_gb": 24,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-156",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i8",
+   "body": {
+    "confirm": true,
+    "ocpus": 1,
+    "memory_gb": 6
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i8",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-157",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i9",
+   "body": {
+    "confirm": true,
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i9",
+    "ocpus": 2,
+    "memory_gb": 12,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-158",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i10",
+   "body": {
+    "confirm": true,
+    "ocpus": 3,
+    "memory_gb": 18
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i10",
+    "ocpus": 3,
+    "memory_gb": 18,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-159",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i11",
+   "body": {
+    "confirm": true,
+    "ocpus": 4,
+    "memory_gb": 24
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i11",
+    "ocpus": 4,
+    "memory_gb": 24,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-160",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i12",
+   "body": {
+    "confirm": true,
+    "ocpus": 1,
+    "memory_gb": 6
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i12",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-161",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i13",
+   "body": {
+    "confirm": true,
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i13",
+    "ocpus": 2,
+    "memory_gb": 12,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-162",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i14",
+   "body": {
+    "confirm": true,
+    "ocpus": 3,
+    "memory_gb": 18
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i14",
+    "ocpus": 3,
+    "memory_gb": 18,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-163",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i15",
+   "body": {
+    "confirm": true,
+    "ocpus": 4,
+    "memory_gb": 24
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i15",
+    "ocpus": 4,
+    "memory_gb": 24,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-164",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i16",
+   "body": {
+    "confirm": true,
+    "ocpus": 1,
+    "memory_gb": 6
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i16",
+    "ocpus": 1,
+    "memory_gb": 6,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-165",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i17",
+   "body": {
+    "confirm": true,
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i17",
+    "ocpus": 2,
+    "memory_gb": 12,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-166",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i18",
+   "body": {
+    "confirm": true,
+    "ocpus": 3,
+    "memory_gb": 18
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i18",
+    "ocpus": 3,
+    "memory_gb": 18,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "resize_instance_route-167",
+  "op": "resize_instance_route",
+  "input": {
+   "id": "i19",
+   "body": {
+    "confirm": true,
+    "ocpus": 4,
+    "memory_gb": 24
+   },
+   "detail": {
+    "shape": "VM.Standard.A1.Flex"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i19",
+    "ocpus": 4,
+    "memory_gb": 24,
+    "message": "改规格已提交，实例可能会重启，请稍后查看状态"
+   },
+   "call": [
+    "resolve",
+    "get_instance",
+    "resize"
+   ],
+   "clear": [
+    "list",
+    "quota"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-168",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i0",
+   "ipv6s": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i0",
+    "deleted": [],
+    "message": "该实例没有 IPv6，无需删除"
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-169",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i1",
+   "ipv6s": [
+    "2001:db8::1"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i1",
+    "deleted": [
+     "2001:db8::1"
+    ]
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6",
+    "delete_ipv6:2001:db8::1"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-170",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i2",
+   "ipv6s": [
+    "2001:db8::2",
+    "2001:db8::2"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i2",
+    "deleted": [
+     "2001:db8::2",
+     "2001:db8::2"
+    ]
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6",
+    "delete_ipv6:2001:db8::2",
+    "delete_ipv6:2001:db8::2"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-171",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i3",
+   "ipv6s": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i3",
+    "deleted": [],
+    "message": "该实例没有 IPv6，无需删除"
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-172",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i4",
+   "ipv6s": [
+    "2001:db8::4"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i4",
+    "deleted": [
+     "2001:db8::4"
+    ]
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6",
+    "delete_ipv6:2001:db8::4"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-173",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i5",
+   "ipv6s": [
+    "2001:db8::5",
+    "2001:db8::5"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i5",
+    "deleted": [
+     "2001:db8::5",
+     "2001:db8::5"
+    ]
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6",
+    "delete_ipv6:2001:db8::5",
+    "delete_ipv6:2001:db8::5"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-174",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i6",
+   "ipv6s": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i6",
+    "deleted": [],
+    "message": "该实例没有 IPv6，无需删除"
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-175",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i7",
+   "ipv6s": [
+    "2001:db8::7"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i7",
+    "deleted": [
+     "2001:db8::7"
+    ]
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6",
+    "delete_ipv6:2001:db8::7"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-176",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i8",
+   "ipv6s": [
+    "2001:db8::8",
+    "2001:db8::8"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i8",
+    "deleted": [
+     "2001:db8::8",
+     "2001:db8::8"
+    ]
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6",
+    "delete_ipv6:2001:db8::8",
+    "delete_ipv6:2001:db8::8"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ },
+ {
+  "name": "delete_ipv6_route-177",
+  "op": "delete_ipv6_route",
+  "input": {
+   "id": "i9",
+   "ipv6s": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "i9",
+    "deleted": [],
+    "message": "该实例没有 IPv6，无需删除"
+   },
+   "call": [
+    "resolve",
+    "primary_vnic",
+    "list_ipv6"
+   ],
+   "clear": [
+    "list"
+   ]
+  }
+ }
+]
