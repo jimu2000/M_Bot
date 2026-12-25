@@ -1,0 +1,1117 @@
+[
+ {
+  "name": "cli-basic",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "compute",
+    "instance",
+    "list",
+    "--compartment-id",
+    "comp-1",
+    "--all"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   true,
+   [
+    "compute",
+    "instance",
+    "list",
+    "--compartment-id",
+    "comp-1",
+    "--all"
+   ]
+  ]
+ },
+ {
+  "name": "cli-eq",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--region=ap-fake-1",
+    "--json"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   true,
+   [
+    "--region=ap-fake-1",
+    "--json"
+   ]
+  ]
+ },
+ {
+  "name": "cli-positional",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "network",
+    "vnic",
+    "get",
+    "--vnic-id",
+    "vnic-1"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   true,
+   [
+    "network",
+    "vnic",
+    "get",
+    "--vnic-id",
+    "vnic-1"
+   ]
+  ]
+ },
+ {
+  "name": "cli-empty",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "OCI CLI 参数不能为空"
+  ]
+ },
+ {
+  "name": "cli-nonlist",
+  "op": "validate_cli_args",
+  "input": {
+   "args": "--all",
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "OCI CLI 参数不能为空"
+  ]
+ },
+ {
+  "name": "cli-empty-item",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "compute",
+    ""
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "OCI CLI 参数非法：''"
+  ]
+ },
+ {
+  "name": "cli-nonstring-item",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "compute",
+    42
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "OCI CLI 参数非法：42"
+  ]
+ },
+ {
+  "name": "cli-null-item",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    null
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "OCI CLI 参数非法：None"
+  ]
+ },
+ {
+  "name": "cli-unknown",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--evil-flag",
+    "x"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "不允许的 OCI CLI 参数：'--evil-flag'"
+  ]
+ },
+ {
+  "name": "cli-unknown-eq",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--evil=1"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "不允许的 OCI CLI 参数：'--evil=1'"
+  ]
+ },
+ {
+  "name": "cli-single-dash",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "-"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "不允许的 OCI CLI 参数：'-'"
+  ]
+ },
+ {
+  "name": "cli-double-dash",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "不允许的 OCI CLI 参数：'--'"
+  ]
+ },
+ {
+  "name": "cli-no-check-denied",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--no-check-certificate"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "--no-check-certificate 已禁用（关闭 TLS 证书校验，中间人可顶替 API 端点）；确需调试时设环境变量 MBOT_ALLOW_INSECURE_OCI_TLS=1"
+  ]
+ },
+ {
+  "name": "cli-no-check-allowed",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--no-check-certificate"
+   ],
+   "allow_insecure": true
+  },
+  "expected": [
+   true,
+   [
+    "--no-check-certificate"
+   ]
+  ]
+ },
+ {
+  "name": "cli-no-check-allowed-eq-dash",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--no-check-certificate=-x"
+   ],
+   "allow_insecure": true
+  },
+  "expected": [
+   true,
+   [
+    "--no-check-certificate=-x"
+   ]
+  ]
+ },
+ {
+  "name": "cli-no-check-denied-eq",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--no-check-certificate=true"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "--no-check-certificate 已禁用（关闭 TLS 证书校验，中间人可顶替 API 端点）；确需调试时设环境变量 MBOT_ALLOW_INSECURE_OCI_TLS=1"
+  ]
+ },
+ {
+  "name": "cli-bool-eq-dash",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--json=-x"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "参数 --json 的值不得以 - 开头：'-x'"
+  ]
+ },
+ {
+  "name": "cli-bool-eq-value",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--json=true"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   true,
+   [
+    "--json=true"
+   ]
+  ]
+ },
+ {
+  "name": "cli-value-eq-empty",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--name="
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   true,
+   [
+    "--name="
+   ]
+  ]
+ },
+ {
+  "name": "cli-value-eq-dash",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--limit=-1"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "参数 --limit 的值不得以 - 开头：'-1'"
+  ]
+ },
+ {
+  "name": "cli-value-eq-dashword",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--name=-foo"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "参数 --name 的值不得以 - 开头：'-foo'"
+  ]
+ },
+ {
+  "name": "cli-missing-value",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "compute",
+    "--name"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "参数 --name 缺少值"
+  ]
+ },
+ {
+  "name": "cli-next-dash",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--name",
+    "--json"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "参数 --name 的值不得以 - 开头：'--json'"
+  ]
+ },
+ {
+  "name": "cli-next-nonstring",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--limit",
+    5
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "参数 --limit 的值不得以 - 开头：5"
+  ]
+ },
+ {
+  "name": "cli-next-empty-consumed",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--name",
+    "",
+    "--json"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   true,
+   [
+    "--name",
+    "",
+    "--json"
+   ]
+  ]
+ },
+ {
+  "name": "cli-value-then-bool",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--shape",
+    "VM.Standard.Fake",
+    "--no-retry",
+    "--query",
+    "data.id",
+    "--raw-output"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   true,
+   [
+    "--shape",
+    "VM.Standard.Fake",
+    "--no-retry",
+    "--query",
+    "data.id",
+    "--raw-output"
+   ]
+  ]
+ },
+ {
+  "name": "cli-allow-truthy",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--no-check-certificate"
+   ],
+   "allow_insecure": 1
+  },
+  "expected": [
+   true,
+   [
+    "--no-check-certificate"
+   ]
+  ]
+ },
+ {
+  "name": "cli-quote-repr",
+  "op": "validate_cli_args",
+  "input": {
+   "args": [
+    "--evil'x"
+   ],
+   "allow_insecure": false
+  },
+  "expected": [
+   false,
+   "不允许的 OCI CLI 参数：\"--evil'x\""
+  ]
+ },
+ {
+  "name": "san-ocid",
+  "op": "sanitize_error",
+  "input": {
+   "text": "fail ocid1.instance.oc1.fake.aaaa1111 end"
+  },
+  "expected": "fail ocid1.<redacted> end"
+ },
+ {
+  "name": "san-ocid-upper",
+  "op": "sanitize_error",
+  "input": {
+   "text": "OCID1.FAKE.AAAA1111 bad"
+  },
+  "expected": "ocid1.<redacted> bad"
+ },
+ {
+  "name": "san-ip",
+  "op": "sanitize_error",
+  "input": {
+   "text": "from 203.0.113.9 refused"
+  },
+  "expected": "from xxx.xxx.xxx.xxx refused"
+ },
+ {
+  "name": "san-ip-999",
+  "op": "sanitize_error",
+  "input": {
+   "text": "host 999.1.1.1 down"
+  },
+  "expected": "host xxx.xxx.xxx.xxx down"
+ },
+ {
+  "name": "san-ip-long-tail",
+  "op": "sanitize_error",
+  "input": {
+   "text": "ip 1.2.3.4444 stays"
+  },
+  "expected": "ip 1.2.3.4444 stays"
+ },
+ {
+  "name": "san-ip-extra-group",
+  "op": "sanitize_error",
+  "input": {
+   "text": "ip 203.0.113.7.5 here"
+  },
+  "expected": "ip xxx.xxx.xxx.xxx.5 here"
+ },
+ {
+  "name": "san-bearer",
+  "op": "sanitize_error",
+  "input": {
+   "text": "Authorization: Bearer faketoken123 end"
+  },
+  "expected": "Authorization: Bearer <redacted> end"
+ },
+ {
+  "name": "san-bearer-upper-ws",
+  "op": "sanitize_error",
+  "input": {
+   "text": "BEARER  tok-1.2_3, next"
+  },
+  "expected": "BEARER  <redacted>, next"
+ },
+ {
+  "name": "san-combined",
+  "op": "sanitize_error",
+  "input": {
+   "text": "ocid1.fake.aaaa at 198.51.100.7 Bearer faketoken123"
+  },
+  "expected": "ocid1.<redacted> at xxx.xxx.xxx.xxx Bearer <redacted>"
+ },
+ {
+  "name": "san-none",
+  "op": "sanitize_error",
+  "input": {
+   "text": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "san-plain",
+  "op": "sanitize_error",
+  "input": {
+   "text": "plain error text"
+  },
+  "expected": "plain error text"
+ },
+ {
+  "name": "san-bearer-no-ws",
+  "op": "sanitize_error",
+  "input": {
+   "text": "Bearerabc stays"
+  },
+  "expected": "Bearerabc stays"
+ },
+ {
+  "name": "san-ocid-bare",
+  "op": "sanitize_error",
+  "input": {
+   "text": "ocid1. stays"
+  },
+  "expected": "ocid1. stays"
+ },
+ {
+  "name": "msg-OutOfCapacityError",
+  "op": "classified_message",
+  "input": {
+   "name": "OutOfCapacityError"
+  },
+  "expected": "无容量（Out of host capacity），可稍后重试。"
+ },
+ {
+  "name": "msg-RateLimitError",
+  "op": "classified_message",
+  "input": {
+   "name": "RateLimitError"
+  },
+  "expected": "请求过于频繁（429 限流），请稍后重试。"
+ },
+ {
+  "name": "msg-QuotaExceededError",
+  "op": "classified_message",
+  "input": {
+   "name": "QuotaExceededError"
+  },
+  "expected": "配额不足，请检查免费额度。"
+ },
+ {
+  "name": "msg-AuthError",
+  "op": "classified_message",
+  "input": {
+   "name": "AuthError"
+  },
+  "expected": "认证失败，请检查 OCI 配置与 API 密钥。"
+ },
+ {
+  "name": "msg-NotFoundError",
+  "op": "classified_message",
+  "input": {
+   "name": "NotFoundError"
+  },
+  "expected": "资源不存在。"
+ },
+ {
+  "name": "msg-OCIError",
+  "op": "classified_message",
+  "input": {
+   "name": "OCIError"
+  },
+  "expected": "OCI 调用失败。"
+ },
+ {
+  "name": "msg-SomethingElse",
+  "op": "classified_message",
+  "input": {
+   "name": "SomethingElse"
+  },
+  "expected": "OCI 调用失败。"
+ },
+ {
+  "name": "msg-none",
+  "op": "classified_message",
+  "input": {
+   "name": null
+  },
+  "expected": "OCI 调用失败。"
+ },
+ {
+  "name": "cls-capacity",
+  "op": "classify_error",
+  "input": {
+   "text": "Out of host capacity."
+  },
+  "expected": "OutOfCapacityError"
+ },
+ {
+  "name": "cls-capacity-name",
+  "op": "classify_error",
+  "input": {
+   "text": "OutOfCapacity raised"
+  },
+  "expected": "OutOfCapacityError"
+ },
+ {
+  "name": "cls-rate",
+  "op": "classify_error",
+  "input": {
+   "text": "TooManyRequests"
+  },
+  "expected": "RateLimitError"
+ },
+ {
+  "name": "cls-429",
+  "op": "classify_error",
+  "input": {
+   "text": "HTTP 429 slow down"
+  },
+  "expected": "RateLimitError"
+ },
+ {
+  "name": "cls-limit",
+  "op": "classify_error",
+  "input": {
+   "text": "LimitExceeded: too many"
+  },
+  "expected": "QuotaExceededError"
+ },
+ {
+  "name": "cls-quota",
+  "op": "classify_error",
+  "input": {
+   "text": "QuotaExceededError"
+  },
+  "expected": "QuotaExceededError"
+ },
+ {
+  "name": "cls-service-limits",
+  "op": "classify_error",
+  "input": {
+   "text": "hit service limits today"
+  },
+  "expected": "QuotaExceededError"
+ },
+ {
+  "name": "cls-notauth-or-notfound",
+  "op": "classify_error",
+  "input": {
+   "text": "NotAuthorizedOrNotFound"
+  },
+  "expected": "NotFoundError"
+ },
+ {
+  "name": "cls-notauthenticated",
+  "op": "classify_error",
+  "input": {
+   "text": "NotAuthenticated"
+  },
+  "expected": "AuthError"
+ },
+ {
+  "name": "cls-notauthorized",
+  "op": "classify_error",
+  "input": {
+   "text": "NotAuthorized to do that"
+  },
+  "expected": "AuthError"
+ },
+ {
+  "name": "cls-notfound",
+  "op": "classify_error",
+  "input": {
+   "text": "NotFound: thing"
+  },
+  "expected": "NotFoundError"
+ },
+ {
+  "name": "cls-404",
+  "op": "classify_error",
+  "input": {
+   "text": "got 404 back"
+  },
+  "expected": "NotFoundError"
+ },
+ {
+  "name": "cls-unknown",
+  "op": "classify_error",
+  "input": {
+   "text": "mystery failure"
+  },
+  "expected": "OCIError"
+ },
+ {
+  "name": "cls-lowercase",
+  "op": "classify_error",
+  "input": {
+   "text": "out of host capacity"
+  },
+  "expected": "OCIError"
+ },
+ {
+  "name": "cls-precedence",
+  "op": "classify_error",
+  "input": {
+   "text": "429 and LimitExceeded"
+  },
+  "expected": "RateLimitError"
+ },
+ {
+  "name": "proxy-http",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "http://203.0.113.1:8080"
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "proxy-https-noport",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "https://proxy.example.com"
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "proxy-socks5-ipv6",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "socks5://[2001:db8::1]:1080"
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "proxy-empty",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": ""
+  },
+  "expected": [
+   false,
+   "代理地址为空"
+  ]
+ },
+ {
+  "name": "proxy-spaces",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "   "
+  },
+  "expected": [
+   false,
+   "代理地址为空"
+  ]
+ },
+ {
+  "name": "proxy-nonstring",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": 8080
+  },
+  "expected": [
+   false,
+   "代理地址为空"
+  ]
+ },
+ {
+  "name": "proxy-ftp",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "ftp://203.0.113.1"
+  },
+  "expected": [
+   false,
+   "代理协议只支持 http/https/socks5"
+  ]
+ },
+ {
+  "name": "proxy-upper-scheme",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "HTTP://203.0.113.1"
+  },
+  "expected": [
+   false,
+   "代理协议只支持 http/https/socks5"
+  ]
+ },
+ {
+  "name": "proxy-userinfo",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "http://user@203.0.113.1:8080"
+  },
+  "expected": [
+   false,
+   "代理地址不得携带账号密码（userinfo）"
+  ]
+ },
+ {
+  "name": "proxy-pass-only",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "http://:fakepass@203.0.113.1"
+  },
+  "expected": [
+   false,
+   "代理地址不得携带账号密码（userinfo）"
+  ]
+ },
+ {
+  "name": "proxy-empty-userinfo",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "http://@203.0.113.1:8080"
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "proxy-missing-host",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "http://:8080"
+  },
+  "expected": [
+   false,
+   "代理地址缺少 host"
+  ]
+ },
+ {
+  "name": "proxy-missing-host-bare",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "http://"
+  },
+  "expected": [
+   false,
+   "代理地址缺少 host"
+  ]
+ },
+ {
+  "name": "proxy-port-alpha",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "http://203.0.113.1:abc"
+  },
+  "expected": [
+   false,
+   "代理端口必须在 1-65535 之间"
+  ]
+ },
+ {
+  "name": "proxy-port-zero",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "http://203.0.113.1:0"
+  },
+  "expected": [
+   false,
+   "代理端口必须在 1-65535 之间"
+  ]
+ },
+ {
+  "name": "proxy-port-big",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "http://203.0.113.1:65536"
+  },
+  "expected": [
+   false,
+   "代理端口必须在 1-65535 之间"
+  ]
+ },
+ {
+  "name": "proxy-port-max",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "http://203.0.113.1:65535"
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "proxy-port-trailing-colon",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "http://203.0.113.1:"
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "proxy-strip-ok",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "  http://203.0.113.1:3128  "
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "proxy-path-query",
+  "op": "validate_proxy",
+  "input": {
+   "proxy": "http://203.0.113.1:8080/p?q=1"
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "kebab-flat",
+  "op": "snake_to_kebab",
+  "input": {
+   "value": {
+    "display_name": "x",
+    "size_in_gbs": 47
+   }
+  },
+  "expected": {
+   "display-name": "x",
+   "size-in-gbs": 47
+  }
+ },
+ {
+  "name": "kebab-nested",
+  "op": "snake_to_kebab",
+  "input": {
+   "value": {
+    "a_b": {
+     "c_d": [
+      {
+       "e_f": 1
+      }
+     ]
+    }
+   }
+  },
+  "expected": {
+   "a-b": {
+    "c-d": [
+     {
+      "e-f": 1
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "kebab-collision",
+  "op": "snake_to_kebab",
+  "input": {
+   "value": {
+    "a_b": 1,
+    "a-b": 2
+   }
+  },
+  "expected": {
+   "a-b": 2
+  }
+ },
+ {
+  "name": "kebab-list",
+  "op": "snake_to_kebab",
+  "input": {
+   "value": [
+    {
+     "x_y": 1
+    },
+    "s_s",
+    5,
+    null
+   ]
+  },
+  "expected": [
+   {
+    "x-y": 1
+   },
+   "s_s",
+   5,
+   null
+  ]
+ },
+ {
+  "name": "kebab-scalar",
+  "op": "snake_to_kebab",
+  "input": {
+   "value": "keep_me"
+  },
+  "expected": "keep_me"
+ },
+ {
+  "name": "kebab-empty",
+  "op": "snake_to_kebab",
+  "input": {
+   "value": {}
+  },
+  "expected": {}
+ },
+ {
+  "name": "env-ok",
+  "op": "proxy_env_decision",
+  "input": {
+   "proxy": "http://203.0.113.1:8080",
+   "valid": true,
+   "use_ok": true
+  },
+  "expected": {
+   "HTTPS_PROXY": "http://203.0.113.1:8080",
+   "HTTP_PROXY": "http://203.0.113.1:8080",
+   "https_proxy": "http://203.0.113.1:8080",
+   "http_proxy": "http://203.0.113.1:8080"
+  }
+ },
+ {
+  "name": "env-original-unstripped",
+  "op": "proxy_env_decision",
+  "input": {
+   "proxy": " http://203.0.113.1:8080 ",
+   "valid": true,
+   "use_ok": true
+  },
+  "expected": {
+   "HTTPS_PROXY": " http://203.0.113.1:8080 ",
+   "HTTP_PROXY": " http://203.0.113.1:8080 ",
+   "https_proxy": " http://203.0.113.1:8080 ",
+   "http_proxy": " http://203.0.113.1:8080 "
+  }
+ },
+ {
+  "name": "env-none",
+  "op": "proxy_env_decision",
+  "input": {
+   "proxy": null,
+   "valid": true,
+   "use_ok": true
+  },
+  "expected": {}
+ },
+ {
+  "name": "env-empty",
+  "op": "proxy_env_decision",
+  "input": {
+   "proxy": "",
+   "valid": true,
+   "use_ok": true
+  },
+  "expected": {}
+ },
+ {
+  "name": "env-invalid",
+  "op": "proxy_env_decision",
+  "input": {
+   "proxy": "http://203.0.113.1",
+   "valid": false,
+   "use_ok": true
+  },
+  "expected": {}
+ },
+ {
+  "name": "env-use-not-ok",
+  "op": "proxy_env_decision",
+  "input": {
+   "proxy": "http://203.0.113.1",
+   "valid": true,
+   "use_ok": false
+  },
+  "expected": {}
+ }
+]

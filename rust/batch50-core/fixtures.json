@@ -1,0 +1,1255 @@
+[
+ {
+  "name": "headers-0",
+  "op": "security_headers",
+  "input": {
+   "matomo_url": null
+  },
+  "expected": {
+   "Content-Security-Policy": "default-src 'self'; script-src 'self' https://iooc.eu.org https://www.clarity.ms https://*.clarity.ms; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://iooc.eu.org; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+   "X-Frame-Options": "DENY",
+   "X-Content-Type-Options": "nosniff",
+   "Referrer-Policy": "no-referrer"
+  }
+ },
+ {
+  "name": "headers-1",
+  "op": "security_headers",
+  "input": {
+   "matomo_url": ""
+  },
+  "expected": {
+   "Content-Security-Policy": "default-src 'self'; script-src 'self' https://iooc.eu.org https://www.clarity.ms https://*.clarity.ms; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://iooc.eu.org; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+   "X-Frame-Options": "DENY",
+   "X-Content-Type-Options": "nosniff",
+   "Referrer-Policy": "no-referrer"
+  }
+ },
+ {
+  "name": "headers-2",
+  "op": "security_headers",
+  "input": {
+   "matomo_url": "https://matomo.example.com"
+  },
+  "expected": {
+   "Content-Security-Policy": "default-src 'self'; script-src 'self' https://iooc.eu.org https://www.clarity.ms https://*.clarity.ms https://matomo.example.com; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://iooc.eu.org https://matomo.example.com; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+   "X-Frame-Options": "DENY",
+   "X-Content-Type-Options": "nosniff",
+   "Referrer-Policy": "no-referrer"
+  }
+ },
+ {
+  "name": "headers-3",
+  "op": "security_headers",
+  "input": {
+   "matomo_url": "https://matomo.example.com///"
+  },
+  "expected": {
+   "Content-Security-Policy": "default-src 'self'; script-src 'self' https://iooc.eu.org https://www.clarity.ms https://*.clarity.ms https://matomo.example.com; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://iooc.eu.org https://matomo.example.com; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+   "X-Frame-Options": "DENY",
+   "X-Content-Type-Options": "nosniff",
+   "Referrer-Policy": "no-referrer"
+  }
+ },
+ {
+  "name": "headers-4",
+  "op": "security_headers",
+  "input": {
+   "matomo_url": "https://matomo.example.com:8443/"
+  },
+  "expected": {
+   "Content-Security-Policy": "default-src 'self'; script-src 'self' https://iooc.eu.org https://www.clarity.ms https://*.clarity.ms https://matomo.example.com:8443; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://iooc.eu.org https://matomo.example.com:8443; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+   "X-Frame-Options": "DENY",
+   "X-Content-Type-Options": "nosniff",
+   "Referrer-Policy": "no-referrer"
+  }
+ },
+ {
+  "name": "csrf-ok",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "POST",
+   "origin": "https://panel.example.com",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-get",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "GET",
+   "origin": "https://panel.example.com",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-nonapi",
+  "op": "csrf_check",
+  "input": {
+   "path": "/static/app.js",
+   "method": "POST",
+   "origin": "https://panel.example.com",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-root",
+  "op": "csrf_check",
+  "input": {
+   "path": "/",
+   "method": "POST",
+   "origin": "https://panel.example.com",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-put",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "PUT",
+   "origin": "https://panel.example.com",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-patch-bad-token",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "PATCH",
+   "origin": "https://panel.example.com",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": false
+  },
+  "expected": [
+   false,
+   403,
+   "csrf_token",
+   "缺少有效的 CSRF token，请刷新页面重试"
+  ]
+ },
+ {
+  "name": "csrf-delete-cross",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "DELETE",
+   "origin": "https://evil.example.com",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   false,
+   403,
+   "csrf_origin",
+   "跨站请求已拒绝"
+  ]
+ },
+ {
+  "name": "csrf-referer-cross",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "POST",
+   "origin": null,
+   "referer": "https://evil.example.com/page",
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   false,
+   403,
+   "csrf_origin",
+   "跨站请求已拒绝"
+  ]
+ },
+ {
+  "name": "csrf-referer-ok",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "POST",
+   "origin": "",
+   "referer": "https://panel.example.com/instances",
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-both-empty-require",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "POST",
+   "origin": null,
+   "referer": "  ",
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   false,
+   403,
+   "csrf_origin",
+   "缺少 Origin/Referer，请求已拒绝"
+  ]
+ },
+ {
+  "name": "csrf-both-empty-warn",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "POST",
+   "origin": "",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": false,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   true,
+   "warn_missing_origin"
+  ]
+ },
+ {
+  "name": "csrf-no-session",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "POST",
+   "origin": "https://panel.example.com",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": false,
+   "token_valid": false
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-exempt-login",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/auth/login",
+   "method": "POST",
+   "origin": "https://evil.example.com",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": false
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-exempt-login-sub",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/auth/login/extra",
+   "method": "POST",
+   "origin": null,
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": false
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-exempt-send-code",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/auth/telegram/send-code",
+   "method": "POST",
+   "origin": null,
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": false
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-exempt-verify",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/auth/telegram/verify",
+   "method": "POST",
+   "origin": null,
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": false
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-exempt-magic",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/auth/magic-login",
+   "method": "POST",
+   "origin": null,
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": false
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-exempt-prefix-not-sub",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/auth/loginx",
+   "method": "POST",
+   "origin": null,
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": false
+  },
+  "expected": [
+   false,
+   403,
+   "csrf_origin",
+   "缺少 Origin/Referer，请求已拒绝"
+  ]
+ },
+ {
+  "name": "csrf-port-netloc",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "POST",
+   "origin": "https://panel.example.com:8443",
+   "referer": null,
+   "netloc": "panel.example.com:8443",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-port-mismatch",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "POST",
+   "origin": "https://panel.example.com:8443",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   false,
+   403,
+   "csrf_origin",
+   "跨站请求已拒绝"
+  ]
+ },
+ {
+  "name": "csrf-schemeless",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "POST",
+   "origin": "panel.example.com",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   false,
+   403,
+   "csrf_origin",
+   "跨站请求已拒绝"
+  ]
+ },
+ {
+  "name": "csrf-protocol-relative",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "POST",
+   "origin": "//panel.example.com/x",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "csrf-lower-method",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "post",
+   "origin": "https://panel.example.com",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": false
+  },
+  "expected": [
+   false,
+   403,
+   "csrf_token",
+   "缺少有效的 CSRF token，请刷新页面重试"
+  ]
+ },
+ {
+  "name": "csrf-origin-spaces",
+  "op": "csrf_check",
+  "input": {
+   "path": "/api/instances",
+   "method": "POST",
+   "origin": "  https://panel.example.com  ",
+   "referer": null,
+   "netloc": "panel.example.com",
+   "require_origin": true,
+   "session_present": true,
+   "token_valid": true
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "envelope-0",
+  "op": "http_error_envelope",
+  "input": {
+   "status": 404,
+   "detail": "主机不存在",
+   "code": null
+  },
+  "expected": {
+   "status": 404,
+   "content": {
+    "ok": false,
+    "error": "主机不存在"
+   }
+  }
+ },
+ {
+  "name": "envelope-1",
+  "op": "http_error_envelope",
+  "input": {
+   "status": 403,
+   "detail": "没有权限",
+   "code": "forbidden"
+  },
+  "expected": {
+   "status": 403,
+   "content": {
+    "ok": false,
+    "error": "没有权限",
+    "code": "forbidden"
+   }
+  }
+ },
+ {
+  "name": "envelope-2",
+  "op": "http_error_envelope",
+  "input": {
+   "status": 500,
+   "detail": "内部错误",
+   "code": ""
+  },
+  "expected": {
+   "status": 500,
+   "content": {
+    "ok": false,
+    "error": "内部错误"
+   }
+  }
+ },
+ {
+  "name": "envelope-3",
+  "op": "http_error_envelope",
+  "input": {
+   "status": 400,
+   "detail": null,
+   "code": "bad"
+  },
+  "expected": {
+   "status": 400,
+   "content": {
+    "ok": false,
+    "error": null,
+    "code": "bad"
+   }
+  }
+ },
+ {
+  "name": "envelope-4",
+  "op": "http_error_envelope",
+  "input": {
+   "status": 409,
+   "detail": "冲突",
+   "code": 0
+  },
+  "expected": {
+   "status": 409,
+   "content": {
+    "ok": false,
+    "error": "冲突"
+   }
+  }
+ },
+ {
+  "name": "valid-one",
+  "op": "validation_envelope",
+  "input": {
+   "errors": [
+    {
+     "loc": [
+      "body",
+      "port"
+     ],
+     "msg": "必须是整数"
+    }
+   ],
+   "failed": false
+  },
+  "expected": {
+   "status": 422,
+   "content": {
+    "ok": false,
+    "error": "请求参数错误：body.port: 必须是整数"
+   }
+  }
+ },
+ {
+  "name": "valid-multi",
+  "op": "validation_envelope",
+  "input": {
+   "errors": [
+    {
+     "loc": [
+      "body",
+      "host"
+     ],
+     "msg": "必填"
+    },
+    {
+     "loc": [
+      "query",
+      "limit"
+     ],
+     "msg": "过大"
+    }
+   ],
+   "failed": false
+  },
+  "expected": {
+   "status": 422,
+   "content": {
+    "ok": false,
+    "error": "请求参数错误：body.host: 必填; query.limit: 过大"
+   }
+  }
+ },
+ {
+  "name": "valid-empty",
+  "op": "validation_envelope",
+  "input": {
+   "errors": [],
+   "failed": false
+  },
+  "expected": {
+   "status": 422,
+   "content": {
+    "ok": false,
+    "error": "请求参数错误：请求参数错误"
+   }
+  }
+ },
+ {
+  "name": "valid-failed",
+  "op": "validation_envelope",
+  "input": {
+   "errors": [
+    {
+     "loc": [
+      "body"
+     ],
+     "msg": "x"
+    }
+   ],
+   "failed": true
+  },
+  "expected": {
+   "status": 422,
+   "content": {
+    "ok": false,
+    "error": "请求参数错误：请求参数错误"
+   }
+  }
+ },
+ {
+  "name": "valid-missing-fields",
+  "op": "validation_envelope",
+  "input": {
+   "errors": [
+    {}
+   ],
+   "failed": false
+  },
+  "expected": {
+   "status": 422,
+   "content": {
+    "ok": false,
+    "error": "请求参数错误：: "
+   }
+  }
+ },
+ {
+  "name": "valid-int-loc",
+  "op": "validation_envelope",
+  "input": {
+   "errors": [
+    {
+     "loc": [
+      "body",
+      0,
+      "name"
+     ],
+     "msg": "必填"
+    }
+   ],
+   "failed": false
+  },
+  "expected": {
+   "status": 422,
+   "content": {
+    "ok": false,
+    "error": "请求参数错误：body.0.name: 必填"
+   }
+  }
+ },
+ {
+  "name": "valid-none",
+  "op": "validation_envelope",
+  "input": {
+   "errors": null,
+   "failed": false
+  },
+  "expected": {
+   "status": 422,
+   "content": {
+    "ok": false,
+    "error": "请求参数错误：请求参数错误"
+   }
+  }
+ },
+ {
+  "name": "startup-0",
+  "op": "startup_decision",
+  "input": {
+   "hash_present": false,
+   "panel_url": null,
+   "plan_scheduler": true,
+   "inspect_scheduler": true
+  },
+  "expected": [
+   false,
+   "未设置管理员密码哈希，拒绝启动。先运行 python3 -m web.auth 生成哈希，再设环境变量 MBOT_WEB_PASSWORD_HASH 后启动。"
+  ]
+ },
+ {
+  "name": "startup-1",
+  "op": "startup_decision",
+  "input": {
+   "hash_present": true,
+   "panel_url": "https://panel.example.com",
+   "plan_scheduler": true,
+   "inspect_scheduler": true
+  },
+  "expected": {
+   "ok": true,
+   "warnings": [],
+   "start": [
+    "plan_scheduler",
+    "inspect_scheduler"
+   ],
+   "shutdown": [
+    "plan_scheduler",
+    "inspect_scheduler",
+    "prewarm"
+   ]
+  }
+ },
+ {
+  "name": "startup-2",
+  "op": "startup_decision",
+  "input": {
+   "hash_present": true,
+   "panel_url": null,
+   "plan_scheduler": false,
+   "inspect_scheduler": false
+  },
+  "expected": {
+   "ok": true,
+   "warnings": [
+    "missing_panel_url"
+   ],
+   "start": [],
+   "shutdown": [
+    "plan_scheduler",
+    "inspect_scheduler",
+    "prewarm"
+   ]
+  }
+ },
+ {
+  "name": "startup-3",
+  "op": "startup_decision",
+  "input": {
+   "hash_present": true,
+   "panel_url": "",
+   "plan_scheduler": true,
+   "inspect_scheduler": false
+  },
+  "expected": {
+   "ok": true,
+   "warnings": [
+    "missing_panel_url"
+   ],
+   "start": [
+    "plan_scheduler"
+   ],
+   "shutdown": [
+    "plan_scheduler",
+    "inspect_scheduler",
+    "prewarm"
+   ]
+  }
+ },
+ {
+  "name": "startup-4",
+  "op": "startup_decision",
+  "input": {
+   "hash_present": true,
+   "panel_url": "https://panel.example.com",
+   "plan_scheduler": false,
+   "inspect_scheduler": true
+  },
+  "expected": {
+   "ok": true,
+   "warnings": [],
+   "start": [
+    "inspect_scheduler"
+   ],
+   "shutdown": [
+    "plan_scheduler",
+    "inspect_scheduler",
+    "prewarm"
+   ]
+  }
+ },
+ {
+  "name": "static-0",
+  "op": "static_decision",
+  "input": {
+   "static_exists": true,
+   "favicon_exists": true
+  },
+  "expected": {
+   "static": "mount_no_cache",
+   "robots": "User-agent: *\nDisallow: /\n",
+   "favicon": "file"
+  }
+ },
+ {
+  "name": "static-1",
+  "op": "static_decision",
+  "input": {
+   "static_exists": true,
+   "favicon_exists": false
+  },
+  "expected": {
+   "static": "mount_no_cache",
+   "robots": "User-agent: *\nDisallow: /\n",
+   "favicon": [
+    404,
+    "not found"
+   ]
+  }
+ },
+ {
+  "name": "static-2",
+  "op": "static_decision",
+  "input": {
+   "static_exists": false,
+   "favicon_exists": true
+  },
+  "expected": {
+   "static": "warn_missing",
+   "robots": "User-agent: *\nDisallow: /\n",
+   "favicon": "file"
+  }
+ },
+ {
+  "name": "static-3",
+  "op": "static_decision",
+  "input": {
+   "static_exists": false,
+   "favicon_exists": false
+  },
+  "expected": {
+   "static": "warn_missing",
+   "robots": "User-agent: *\nDisallow: /\n",
+   "favicon": [
+    404,
+    "not found"
+   ]
+  }
+ },
+ {
+  "name": "routers",
+  "op": "router_order",
+  "input": {},
+  "expected": {
+   "routers": [
+    "auth",
+    "system",
+    "instances",
+    "volumes",
+    "boot_backups",
+    "boot_shrink",
+    "rescue",
+    "gfw",
+    "bark",
+    "quota",
+    "monthly_cost",
+    "dns",
+    "bind_domain",
+    "create",
+    "hosts",
+    "objectstorage",
+    "email",
+    "mailbox",
+    "plans",
+    "profiles",
+    "iam",
+    "batch",
+    "favorites",
+    "firewall",
+    "security_guard",
+    "cert",
+    "inspect",
+    "cloudreport",
+    "monitor",
+    "settings",
+    "pages"
+   ],
+   "optional": [
+    "ssh",
+    "console_rescue",
+    "tftp",
+    "sftp"
+   ]
+  }
+ },
+ {
+  "name": "meta",
+  "op": "app_meta",
+  "input": {},
+  "expected": {
+   "title": "M_Bot Web 面板",
+   "version": "1.2.0",
+   "docs_url": null,
+   "redoc_url": null,
+   "openapi_url": null
+  }
+ },
+ {
+  "name": "constants",
+  "op": "app_constants",
+  "input": {},
+  "expected": {
+   "csrf_exempt": [
+    "/api/auth/login",
+    "/api/auth/telegram/send-code",
+    "/api/auth/telegram/verify",
+    "/api/auth/magic-login"
+   ],
+   "write_methods": [
+    "POST",
+    "PUT",
+    "PATCH",
+    "DELETE"
+   ],
+   "telegram_base": "https://api.telegram.org",
+   "telegram_timeout": 10
+  }
+ },
+ {
+  "name": "tg-req-0",
+  "op": "telegram_request",
+  "input": {
+   "token_present": true,
+   "chat_id": 12345,
+   "text": "hello",
+   "timeout": null
+  },
+  "expected": {
+   "url": "https://api.telegram.org/bot<token>/sendMessage",
+   "timeout": 10,
+   "payload": {
+    "chat_id": 12345,
+    "text": "hello"
+   }
+  }
+ },
+ {
+  "name": "tg-req-1",
+  "op": "telegram_request",
+  "input": {
+   "token_present": true,
+   "chat_id": 12345,
+   "text": "hello",
+   "timeout": 5
+  },
+  "expected": {
+   "url": "https://api.telegram.org/bot<token>/sendMessage",
+   "timeout": 5,
+   "payload": {
+    "chat_id": 12345,
+    "text": "hello"
+   }
+  }
+ },
+ {
+  "name": "tg-req-2",
+  "op": "telegram_request",
+  "input": {
+   "token_present": false,
+   "chat_id": 12345,
+   "text": "hello",
+   "timeout": null
+  },
+  "expected": null
+ },
+ {
+  "name": "tg-req-3",
+  "op": "telegram_request",
+  "input": {
+   "token_present": true,
+   "chat_id": null,
+   "text": "",
+   "timeout": 0
+  },
+  "expected": {
+   "url": "https://api.telegram.org/bot<token>/sendMessage",
+   "timeout": 10,
+   "payload": {
+    "chat_id": null,
+    "text": ""
+   }
+  }
+ },
+ {
+  "name": "tg-ok",
+  "op": "telegram_send_decision",
+  "input": {
+   "token_present": true,
+   "chat_id": 12345,
+   "text": "hi",
+   "allowed": true,
+   "http_status": 200,
+   "json_ok": true,
+   "json_is_dict": true,
+   "timeout": null
+  },
+  "expected": true
+ },
+ {
+  "name": "tg-no-token",
+  "op": "telegram_send_decision",
+  "input": {
+   "token_present": false,
+   "chat_id": 12345,
+   "text": "hi",
+   "allowed": true,
+   "http_status": 200,
+   "json_ok": true,
+   "json_is_dict": true,
+   "timeout": null
+  },
+  "expected": false
+ },
+ {
+  "name": "tg-no-chat",
+  "op": "telegram_send_decision",
+  "input": {
+   "token_present": true,
+   "chat_id": null,
+   "text": "hi",
+   "allowed": true,
+   "http_status": 200,
+   "json_ok": true,
+   "json_is_dict": true,
+   "timeout": null
+  },
+  "expected": false
+ },
+ {
+  "name": "tg-empty-text",
+  "op": "telegram_send_decision",
+  "input": {
+   "token_present": true,
+   "chat_id": 12345,
+   "text": "",
+   "allowed": true,
+   "http_status": 200,
+   "json_ok": true,
+   "json_is_dict": true,
+   "timeout": null
+  },
+  "expected": false
+ },
+ {
+  "name": "tg-not-allowed",
+  "op": "telegram_send_decision",
+  "input": {
+   "token_present": true,
+   "chat_id": 12345,
+   "text": "hi",
+   "allowed": false,
+   "http_status": 200,
+   "json_ok": true,
+   "json_is_dict": true,
+   "timeout": null
+  },
+  "expected": false
+ },
+ {
+  "name": "tg-status-500",
+  "op": "telegram_send_decision",
+  "input": {
+   "token_present": true,
+   "chat_id": 12345,
+   "text": "hi",
+   "allowed": true,
+   "http_status": 500,
+   "json_ok": true,
+   "json_is_dict": true,
+   "timeout": null
+  },
+  "expected": false
+ },
+ {
+  "name": "tg-json-not-ok",
+  "op": "telegram_send_decision",
+  "input": {
+   "token_present": true,
+   "chat_id": 12345,
+   "text": "hi",
+   "allowed": true,
+   "http_status": 200,
+   "json_ok": false,
+   "json_is_dict": true,
+   "timeout": null
+  },
+  "expected": false
+ },
+ {
+  "name": "tg-json-not-dict",
+  "op": "telegram_send_decision",
+  "input": {
+   "token_present": true,
+   "chat_id": 12345,
+   "text": "hi",
+   "allowed": true,
+   "http_status": 200,
+   "json_ok": true,
+   "json_is_dict": false,
+   "timeout": null
+  },
+  "expected": false
+ },
+ {
+  "name": "tg-chat-zero",
+  "op": "telegram_send_decision",
+  "input": {
+   "token_present": true,
+   "chat_id": 0,
+   "text": "hi",
+   "allowed": true,
+   "http_status": 200,
+   "json_ok": true,
+   "json_is_dict": true,
+   "timeout": null
+  },
+  "expected": true
+ },
+ {
+  "name": "tg-broadcast-0",
+  "op": "telegram_broadcast_count",
+  "input": {
+   "token_present": true,
+   "user_ids": [
+    3,
+    1,
+    2
+   ],
+   "results": [
+    true,
+    false,
+    true
+   ]
+  },
+  "expected": 2
+ },
+ {
+  "name": "tg-broadcast-1",
+  "op": "telegram_broadcast_count",
+  "input": {
+   "token_present": false,
+   "user_ids": [
+    1,
+    2
+   ],
+   "results": [
+    true,
+    true
+   ]
+  },
+  "expected": 0
+ },
+ {
+  "name": "tg-broadcast-2",
+  "op": "telegram_broadcast_count",
+  "input": {
+   "token_present": true,
+   "user_ids": [],
+   "results": []
+  },
+  "expected": 0
+ },
+ {
+  "name": "tg-broadcast-3",
+  "op": "telegram_broadcast_count",
+  "input": {
+   "token_present": true,
+   "user_ids": [
+    5
+   ],
+   "results": [
+    true
+   ]
+  },
+  "expected": 1
+ },
+ {
+  "name": "tg-broadcast-4",
+  "op": "telegram_broadcast_count",
+  "input": {
+   "token_present": true,
+   "user_ids": [
+    2,
+    1
+   ],
+   "results": [
+    true
+   ]
+  },
+  "expected": 1
+ },
+ {
+  "name": "tg-broadcast-5",
+  "op": "telegram_broadcast_count",
+  "input": {
+   "token_present": true,
+   "user_ids": null,
+   "results": [
+    true
+   ]
+  },
+  "expected": 0
+ }
+]

@@ -5,12 +5,12 @@
 **状态：安装默认构建，执行层未全迁。** 一键安装默认构建本目录模块二进制到 `rust-bin/`，失败回退 Python； 这些模块只做纯逻辑判定/生成/解析，不 SSH、不联网、
 不写生产文件、不部署；Python 仍是线上执行路径。Rust 侧以独立二进制 + JSON
 stdin/stdout（schema_version=1）或零依赖 crate 形式存在，接入时 Python 薄封装调用、
-失败回退 Python。除 cost-guard-logic、mail-core、batch2-core 至 batch34-core 外全部模块 std-only、零第三方依赖；这些模块直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，见各模块 DEPENDENCIES.md）。
+失败回退 Python。除 cost-guard-logic、mail-core、batch2-core 至 batch52-core 外全部模块 std-only、零第三方依赖；这些模块直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，见各模块 DEPENDENCIES.md）。
 
 The installer builds these modules by default into `rust-bin/`, falling back to Python on failure. These modules are pure logic only: no SSH, no network, no production
 writes, not deployed. Python remains the live execution path; Rust is invoked via
 JSON stdin/stdout (schema_version=1) or as a zero-dependency crate, with Python
-fallback on failure. All modules are std-only with zero third-party dependencies, except cost-guard-logic, mail-core and batch2-core through batch34-core, whose sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0, see each module's DEPENDENCIES.md).
+fallback on failure. All modules are std-only with zero third-party dependencies, except cost-guard-logic, mail-core and batch2-core through batch52-core, whose sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0, see each module's DEPENDENCIES.md).
 
 ## 模块清单 / Modules
 
@@ -103,3 +103,21 @@ cd rust/monitoring-logic && cargo build --release && python3 tests/differential.
 | `batch32-core/` | oci/volume 纯逻辑（7 ops：卷简化/孤儿卷/扩容校验，stdin 1MiB 上限，直接依赖仅 serde_json） | 58/58，错误信封 3/3，fuzz 700/700，cargo test 4/4 |
 | `batch33-core/` | oci/boot_swap 纯逻辑（8 ops：换盘预检/等待判定/失败文案，stdin 1MiB 上限，直接依赖仅 serde_json） | 51/51，错误信封 3/3，fuzz 800/800，cargo test 4/4 |
 | `batch34-core/` | oci/instance 纯逻辑（8 ops：实例简化/查找/重命名与扩容校验，stdin 1MiB 上限，直接依赖仅 serde_json） | 57/57，错误信封 3/3，fuzz 800/800，cargo test 4/4 |
+| `batch35-core/` | oci/rescue 决策 纯逻辑（10 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 93/93，错误信封 3/3，cargo test 4/4 |
+| `batch36-core/` | oci/grabber 纯逻辑（9 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 74/74，错误信封 3/3，cargo test 4/4 |
+| `batch37-core/` | oci/network 纯逻辑（13 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 82/82，错误信封 3/3，cargo test 4/4 |
+| `batch38-core/` | oci/client 纯逻辑（7 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 96/96，错误信封 3/3，cargo test 4/4 |
+| `batch39-core/` | oci/iam 纯逻辑（12 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 81/81，错误信封 3/3，cargo test 4/4 |
+| `batch40-core/` | oci/tftp_server 纯逻辑（14 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 80/80，错误信封 3/3，cargo test 4/4 |
+| `batch41-core/` | oci/sftp_rescue 纯逻辑（14 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 87/87，错误信封 3/3，cargo test 4/4 |
+| `batch42-core/` | web/security 纯逻辑（10 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 119/119，错误信封 3/3，cargo test 4/4 |
+| `batch43-core/` | web/captcha 纯逻辑（8 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 50/50，错误信封 3/3，cargo test 4/4 |
+| `batch44-core/` | web/oci_cache 纯逻辑（11 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 62/62，错误信封 3/3，cargo test 4/4 |
+| `batch45-core/` | web/deps 纯逻辑（17 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 68/68，错误信封 3/3，cargo test 4/4 |
+| `batch46-core/` | web/config 纯逻辑（13 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 73/73，错误信封 3/3，cargo test 4/4 |
+| `batch47-core/` | web/sftp 纯逻辑（20 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 108/108，错误信封 3/3，cargo test 4/4 |
+| `batch48-core/` | web/ssh 组1 纯逻辑（26 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 96/96，错误信封 3/3，cargo test 4/4 |
+| `batch49-core/` | web/ssh 组2 纯逻辑（32 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 115/115，错误信封 3/3，cargo test 4/4 |
+| `batch50-core/` | web/app + telegram_notify 纯逻辑（12 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 72/72，错误信封 3/3，cargo test 4/4 |
+| `batch51-core/` | web/auth + auth_store 未覆盖 纯逻辑（23 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 115/115，错误信封 3/3，cargo test 4/4 |
+| `batch52-core/` | web/routes/auth 纯逻辑（20 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 86/86，错误信封 3/3，cargo test 4/4 |

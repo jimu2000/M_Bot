@@ -1,0 +1,2665 @@
+[
+ {
+  "name": "key-basic",
+  "op": "make_key",
+  "input": {
+   "profile": "prof-a",
+   "region": "ap-singapore-1",
+   "compartment": "comp-fake",
+   "kind": "instances"
+  },
+  "expected": [
+   "prof-a",
+   "ap-singapore-1",
+   "comp-fake",
+   "instances"
+  ]
+ },
+ {
+  "name": "key-nulls",
+  "op": "make_key",
+  "input": {
+   "profile": null,
+   "region": null,
+   "compartment": null,
+   "kind": null
+  },
+  "expected": [
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "name": "key-types",
+  "op": "make_key",
+  "input": {
+   "profile": 1,
+   "region": true,
+   "compartment": [
+    "c"
+   ],
+   "kind": {
+    "k": 1
+   }
+  },
+  "expected": [
+   1,
+   true,
+   [
+    "c"
+   ],
+   {
+    "k": 1
+   }
+  ]
+ },
+ {
+  "name": "get-hit",
+  "op": "cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "refresh": false,
+   "now": 1000
+  },
+  "expected": [
+   {
+    "id": "inst-1"
+   }
+  ]
+ },
+ {
+  "name": "get-refresh",
+  "op": "cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "refresh": true,
+   "now": 1000
+  },
+  "expected": null
+ },
+ {
+  "name": "get-expired-eq",
+  "op": "cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "refresh": false,
+   "now": 1030
+  },
+  "expected": null
+ },
+ {
+  "name": "get-just-before",
+  "op": "cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "refresh": false,
+   "now": 1029.5
+  },
+  "expected": [
+   {
+    "id": "inst-1"
+   }
+  ]
+ },
+ {
+  "name": "get-falsy-value",
+  "op": "cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "boot_volumes"
+   ],
+   "refresh": false,
+   "now": 1000
+  },
+  "expected": []
+ },
+ {
+  "name": "get-miss",
+  "op": "cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "r",
+    "c",
+    "vnic_attachments"
+   ],
+   "refresh": false,
+   "now": 1000
+  },
+  "expected": null
+ },
+ {
+  "name": "get-empty-cache",
+  "op": "cache_get",
+  "input": {
+   "cache": [],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "refresh": false,
+   "now": 1000
+  },
+  "expected": null
+ },
+ {
+  "name": "get-none-cache",
+  "op": "cache_get",
+  "input": {
+   "cache": null,
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "refresh": false,
+   "now": 1000
+  },
+  "expected": null
+ },
+ {
+  "name": "get-dup-first-expired",
+  "op": "cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "old",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 2000,
+     "value": "new",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "refresh": false,
+   "now": 1000
+  },
+  "expected": null
+ },
+ {
+  "name": "get-py-eq-key",
+  "op": "cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      1,
+      "r",
+      "c",
+      "instances"
+     ],
+     "expires": 2000,
+     "value": "v",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    }
+   ],
+   "key": [
+    true,
+    "r",
+    "c",
+    "instances"
+   ],
+   "refresh": false,
+   "now": 1000
+  },
+  "expected": "v"
+ },
+ {
+  "name": "get-bad-expires",
+  "op": "cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": "soon",
+     "value": "v",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "refresh": false,
+   "now": 1000
+  },
+  "expected": null
+ },
+ {
+  "name": "get-bad-now",
+  "op": "cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "refresh": false,
+   "now": "now"
+  },
+  "expected": null
+ },
+ {
+  "name": "put-append",
+  "op": "cache_put",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "key": [
+    "prof-c",
+    "r",
+    "c",
+    "instances"
+   ],
+   "value": [
+    1
+   ],
+   "cli": [
+    "compute",
+    "instance",
+    "list"
+   ],
+   "compartment": "comp-fake",
+   "now": 1000
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    "expires": 1030,
+    "value": [
+     {
+      "id": "inst-1"
+     }
+    ],
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake"
+   },
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "boot_volumes"
+    ],
+    "expires": 1005,
+    "value": [],
+    "cli": null,
+    "compartment_id": "comp-fake"
+   },
+   {
+    "key": [
+     "prof-b",
+     "us-chicago-1",
+     "comp-fake2",
+     "instances"
+    ],
+    "expires": 900,
+    "value": "stale",
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake2"
+   },
+   {
+    "key": [
+     "prof-c",
+     "r",
+     "c",
+     "instances"
+    ],
+    "expires": 1030,
+    "value": [
+     1
+    ],
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake"
+   }
+  ]
+ },
+ {
+  "name": "put-overwrite",
+  "op": "cache_put",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "boot_volumes"
+   ],
+   "value": [
+    {
+     "id": "vol-1"
+    }
+   ],
+   "cli": [
+    "bv",
+    "boot-volume",
+    "list"
+   ],
+   "compartment": "comp-fake",
+   "now": 1000
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    "expires": 1030,
+    "value": [
+     {
+      "id": "inst-1"
+     }
+    ],
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake"
+   },
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "boot_volumes"
+    ],
+    "expires": 1030,
+    "value": [
+     {
+      "id": "vol-1"
+     }
+    ],
+    "cli": [
+     "bv",
+     "boot-volume",
+     "list"
+    ],
+    "compartment_id": "comp-fake"
+   },
+   {
+    "key": [
+     "prof-b",
+     "us-chicago-1",
+     "comp-fake2",
+     "instances"
+    ],
+    "expires": 900,
+    "value": "stale",
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake2"
+   }
+  ]
+ },
+ {
+  "name": "put-empty",
+  "op": "cache_put",
+  "input": {
+   "cache": [],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "value": null,
+   "cli": null,
+   "compartment": null,
+   "now": 1000
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    "expires": 1030,
+    "value": null,
+    "cli": null,
+    "compartment_id": null
+   }
+  ]
+ },
+ {
+  "name": "put-float-now",
+  "op": "cache_put",
+  "input": {
+   "cache": null,
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "value": 0,
+   "cli": null,
+   "compartment": "comp-fake",
+   "now": 1000.5
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    "expires": 1030.5,
+    "value": 0,
+    "cli": null,
+    "compartment_id": "comp-fake"
+   }
+  ]
+ },
+ {
+  "name": "put-bad-now",
+  "op": "cache_put",
+  "input": {
+   "cache": [],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "value": false,
+   "cli": null,
+   "compartment": "comp-fake",
+   "now": "now"
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    "expires": 30,
+    "value": false,
+    "cli": null,
+    "compartment_id": "comp-fake"
+   }
+  ]
+ },
+ {
+  "name": "clear-all",
+  "op": "cache_clear",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "profile": null
+  },
+  "expected": []
+ },
+ {
+  "name": "clear-profile",
+  "op": "cache_clear",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "profile": "prof-a"
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-b",
+     "us-chicago-1",
+     "comp-fake2",
+     "instances"
+    ],
+    "expires": 900,
+    "value": "stale",
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake2"
+   }
+  ]
+ },
+ {
+  "name": "clear-other",
+  "op": "cache_clear",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "profile": "prof-b"
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    "expires": 1030,
+    "value": [
+     {
+      "id": "inst-1"
+     }
+    ],
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake"
+   },
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "boot_volumes"
+    ],
+    "expires": 1005,
+    "value": [],
+    "cli": null,
+    "compartment_id": "comp-fake"
+   }
+  ]
+ },
+ {
+  "name": "clear-missing",
+  "op": "cache_clear",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "profile": "prof-z"
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    "expires": 1030,
+    "value": [
+     {
+      "id": "inst-1"
+     }
+    ],
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake"
+   },
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "boot_volumes"
+    ],
+    "expires": 1005,
+    "value": [],
+    "cli": null,
+    "compartment_id": "comp-fake"
+   },
+   {
+    "key": [
+     "prof-b",
+     "us-chicago-1",
+     "comp-fake2",
+     "instances"
+    ],
+    "expires": 900,
+    "value": "stale",
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake2"
+   }
+  ]
+ },
+ {
+  "name": "clear-empty-profile",
+  "op": "cache_clear",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "",
+      "r",
+      "c",
+      "instances"
+     ],
+     "expires": 2000,
+     "value": 1,
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    }
+   ],
+   "profile": ""
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    "expires": 1030,
+    "value": [
+     {
+      "id": "inst-1"
+     }
+    ],
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake"
+   }
+  ]
+ },
+ {
+  "name": "clear-junk-entries",
+  "op": "cache_clear",
+  "input": {
+   "cache": [
+    "junk",
+    {
+     "no-key": 1
+    },
+    {
+     "key": []
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    }
+   ],
+   "profile": "prof-a"
+  },
+  "expected": [
+   "junk",
+   {
+    "no-key": 1
+   },
+   {
+    "key": []
+   }
+  ]
+ },
+ {
+  "name": "decision-hit",
+  "op": "cached_decision",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "refresh": false,
+   "now": 1000
+  },
+  "expected": [
+   "hit",
+   [
+    {
+     "id": "inst-1"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "decision-hit-falsy",
+  "op": "cached_decision",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "boot_volumes"
+   ],
+   "refresh": false,
+   "now": 1000
+  },
+  "expected": [
+   "hit",
+   []
+  ]
+ },
+ {
+  "name": "decision-load-refresh",
+  "op": "cached_decision",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "refresh": true,
+   "now": 1000
+  },
+  "expected": [
+   "load"
+  ]
+ },
+ {
+  "name": "decision-load-expired",
+  "op": "cached_decision",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "key": [
+    "prof-b",
+    "us-chicago-1",
+    "comp-fake2",
+    "instances"
+   ],
+   "refresh": false,
+   "now": 1000
+  },
+  "expected": [
+   "load"
+  ]
+ },
+ {
+  "name": "decision-load-none-value",
+  "op": "cached_decision",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 2000,
+     "value": null,
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    }
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ],
+   "refresh": false,
+   "now": 1000
+  },
+  "expected": [
+   "load"
+  ]
+ },
+ {
+  "name": "due-basic",
+  "op": "prewarm_due",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1030,
+     "value": [
+      {
+       "id": "inst-1"
+      }
+     ],
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 1005,
+     "value": [],
+     "cli": null,
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 900,
+     "value": "stale",
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    }
+   ],
+   "now": 1020
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake"
+   },
+   {
+    "key": [
+     "prof-b",
+     "us-chicago-1",
+     "comp-fake2",
+     "instances"
+    ],
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake2"
+   }
+  ]
+ },
+ {
+  "name": "due-boundary",
+  "op": "prewarm_due",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1010,
+     "value": 1,
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    }
+   ],
+   "now": 1000
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake"
+   }
+  ]
+ },
+ {
+  "name": "due-just-outside",
+  "op": "prewarm_due",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1010.5,
+     "value": 1,
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    }
+   ],
+   "now": 1000
+  },
+  "expected": []
+ },
+ {
+  "name": "due-expired",
+  "op": "prewarm_due",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 900,
+     "value": 1,
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    }
+   ],
+   "now": 1000
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake"
+   }
+  ]
+ },
+ {
+  "name": "due-cli-none",
+  "op": "prewarm_due",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1001,
+     "value": 1,
+     "cli": null,
+     "compartment_id": "comp-fake"
+    }
+   ],
+   "now": 1000
+  },
+  "expected": []
+ },
+ {
+  "name": "due-cli-empty-list",
+  "op": "prewarm_due",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1001,
+     "value": 1,
+     "cli": [],
+     "compartment_id": "comp-fake"
+    }
+   ],
+   "now": 1000
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    "cli": [],
+    "compartment_id": "comp-fake"
+   }
+  ]
+ },
+ {
+  "name": "due-order",
+  "op": "prewarm_due",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-b",
+      "us-chicago-1",
+      "comp-fake2",
+      "instances"
+     ],
+     "expires": 1001,
+     "value": 1,
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake2"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": 1002,
+     "value": 2,
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    },
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "boot_volumes"
+     ],
+     "expires": 2000,
+     "value": 3,
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    }
+   ],
+   "now": 1000
+  },
+  "expected": [
+   {
+    "key": [
+     "prof-b",
+     "us-chicago-1",
+     "comp-fake2",
+     "instances"
+    ],
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake2"
+   },
+   {
+    "key": [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    "cli": [
+     "compute",
+     "instance",
+     "list"
+    ],
+    "compartment_id": "comp-fake"
+   }
+  ]
+ },
+ {
+  "name": "due-bad-expires",
+  "op": "prewarm_due",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "prof-a",
+      "ap-singapore-1",
+      "comp-fake",
+      "instances"
+     ],
+     "expires": null,
+     "value": 1,
+     "cli": [
+      "compute",
+      "instance",
+      "list"
+     ],
+     "compartment_id": "comp-fake"
+    }
+   ],
+   "now": 1000
+  },
+  "expected": []
+ },
+ {
+  "name": "count-basic",
+  "op": "prewarm_success_count",
+  "input": {
+   "results": [
+    {
+     "kind": "instances",
+     "success": true
+    },
+    {
+     "kind": "boot_volumes",
+     "success": true
+    },
+    {
+     "kind": "vnic_attachments",
+     "success": false
+    },
+    {
+     "kind": "vnic_public_ips",
+     "success": 1
+    },
+    {
+     "kind": "unknown",
+     "success": true
+    }
+   ]
+  },
+  "expected": 3
+ },
+ {
+  "name": "count-empty",
+  "op": "prewarm_success_count",
+  "input": {
+   "results": []
+  },
+  "expected": 0
+ },
+ {
+  "name": "count-none",
+  "op": "prewarm_success_count",
+  "input": {
+   "results": null
+  },
+  "expected": 0
+ },
+ {
+  "name": "count-junk",
+  "op": "prewarm_success_count",
+  "input": {
+   "results": [
+    "junk",
+    {
+     "kind": "instances"
+    },
+    {
+     "success": true
+    }
+   ]
+  },
+  "expected": 0
+ },
+ {
+  "name": "vnic-ids-basic",
+  "op": "vnic_ids",
+  "input": {
+   "attachments": [
+    {
+     "vnic-id": "vnic-1"
+    },
+    {
+     "vnic-id": "vnic-2"
+    },
+    {
+     "vnic-id": "vnic-1"
+    }
+   ]
+  },
+  "expected": [
+   "vnic-1",
+   "vnic-2"
+  ]
+ },
+ {
+  "name": "vnic-ids-falsy",
+  "op": "vnic_ids",
+  "input": {
+   "attachments": [
+    {
+     "vnic-id": ""
+    },
+    {
+     "vnic-id": null
+    },
+    {},
+    {
+     "vnic-id": 0
+    },
+    {
+     "vnic-id": "vnic-9"
+    }
+   ]
+  },
+  "expected": [
+   "vnic-9"
+  ]
+ },
+ {
+  "name": "vnic-ids-none",
+  "op": "vnic_ids",
+  "input": {
+   "attachments": null
+  },
+  "expected": []
+ },
+ {
+  "name": "vnic-ids-junk",
+  "op": "vnic_ids",
+  "input": {
+   "attachments": [
+    "junk",
+    {
+     "vnic-id": "vnic-1"
+    },
+    null
+   ]
+  },
+  "expected": [
+   "vnic-1"
+  ]
+ },
+ {
+  "name": "mapping-basic",
+  "op": "vnic_mapping",
+  "input": {
+   "ids": [
+    "vnic-1",
+    "vnic-2"
+   ],
+   "results": [
+    {
+     "success": true,
+     "vnic": {
+      "is-primary": true,
+      "public-ip": "203.0.113.7"
+     }
+    },
+    {
+     "success": true,
+     "vnic": {
+      "is-primary": false,
+      "public-ip": null
+     }
+    }
+   ]
+  },
+  "expected": {
+   "vnic-1": {
+    "is-primary": true,
+    "public-ip": "203.0.113.7"
+   },
+   "vnic-2": {
+    "is-primary": false,
+    "public-ip": null
+   }
+  }
+ },
+ {
+  "name": "mapping-failure",
+  "op": "vnic_mapping",
+  "input": {
+   "ids": [
+    "vnic-1"
+   ],
+   "results": [
+    {
+     "success": false,
+     "vnic": {
+      "is-primary": true,
+      "public-ip": "203.0.113.7"
+     }
+    }
+   ]
+  },
+  "expected": {
+   "vnic-1": {
+    "is-primary": false,
+    "public-ip": null
+   }
+  }
+ },
+ {
+  "name": "mapping-vnic-none",
+  "op": "vnic_mapping",
+  "input": {
+   "ids": [
+    "vnic-1"
+   ],
+   "results": [
+    {
+     "success": true,
+     "vnic": null
+    }
+   ]
+  },
+  "expected": {
+   "vnic-1": {
+    "is-primary": false,
+    "public-ip": null
+   }
+  }
+ },
+ {
+  "name": "mapping-vnic-empty",
+  "op": "vnic_mapping",
+  "input": {
+   "ids": [
+    "vnic-1"
+   ],
+   "results": [
+    {
+     "success": true,
+     "vnic": {}
+    }
+   ]
+  },
+  "expected": {
+   "vnic-1": {
+    "is-primary": false,
+    "public-ip": null
+   }
+  }
+ },
+ {
+  "name": "mapping-truthy-primary",
+  "op": "vnic_mapping",
+  "input": {
+   "ids": [
+    "vnic-1"
+   ],
+   "results": [
+    {
+     "success": 1,
+     "vnic": {
+      "is-primary": "yes",
+      "public-ip": "198.51.100.9"
+     }
+    }
+   ]
+  },
+  "expected": {
+   "vnic-1": {
+    "is-primary": true,
+    "public-ip": "198.51.100.9"
+   }
+  }
+ },
+ {
+  "name": "mapping-zip-truncate",
+  "op": "vnic_mapping",
+  "input": {
+   "ids": [
+    "vnic-1",
+    "vnic-2",
+    "vnic-3"
+   ],
+   "results": [
+    {
+     "success": true,
+     "vnic": {
+      "is-primary": true,
+      "public-ip": "203.0.113.8"
+     }
+    }
+   ]
+  },
+  "expected": {
+   "vnic-1": {
+    "is-primary": true,
+    "public-ip": "203.0.113.8"
+   }
+  }
+ },
+ {
+  "name": "mapping-duplicate-id",
+  "op": "vnic_mapping",
+  "input": {
+   "ids": [
+    "vnic-1",
+    "vnic-1"
+   ],
+   "results": [
+    {
+     "success": true,
+     "vnic": {
+      "is-primary": true,
+      "public-ip": "203.0.113.8"
+     }
+    },
+    {
+     "success": false
+    }
+   ]
+  },
+  "expected": {
+   "vnic-1": {
+    "is-primary": false,
+    "public-ip": null
+   }
+  }
+ },
+ {
+  "name": "mapping-nonstring-id",
+  "op": "vnic_mapping",
+  "input": {
+   "ids": [
+    7,
+    null
+   ],
+   "results": [
+    {
+     "success": true,
+     "vnic": {}
+    },
+    {
+     "success": false
+    }
+   ]
+  },
+  "expected": {
+   "7": {
+    "is-primary": false,
+    "public-ip": null
+   },
+   "None": {
+    "is-primary": false,
+    "public-ip": null
+   }
+  }
+ },
+ {
+  "name": "flight-leader",
+  "op": "singleflight_decision",
+  "input": {
+   "inflight": [],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "instances"
+   ]
+  },
+  "expected": [
+   "leader",
+   [
+    [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "flight-waiter",
+  "op": "singleflight_decision",
+  "input": {
+   "inflight": [
+    [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "boot_volumes"
+    ]
+   ],
+   "key": [
+    "prof-a",
+    "ap-singapore-1",
+    "comp-fake",
+    "boot_volumes"
+   ]
+  },
+  "expected": [
+   "waiter",
+   [
+    [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "boot_volumes"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "flight-leader-other",
+  "op": "singleflight_decision",
+  "input": {
+   "inflight": [
+    [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ]
+   ],
+   "key": [
+    "prof-b",
+    "us-chicago-1",
+    "comp-fake2",
+    "instances"
+   ]
+  },
+  "expected": [
+   "leader",
+   [
+    [
+     "prof-a",
+     "ap-singapore-1",
+     "comp-fake",
+     "instances"
+    ],
+    [
+     "prof-b",
+     "us-chicago-1",
+     "comp-fake2",
+     "instances"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "flight-none-inflight",
+  "op": "singleflight_decision",
+  "input": {
+   "inflight": null,
+   "key": "k"
+  },
+  "expected": [
+   "leader",
+   [
+    "k"
+   ]
+  ]
+ },
+ {
+  "name": "flight-string-key",
+  "op": "singleflight_decision",
+  "input": {
+   "inflight": [
+    "a",
+    "b"
+   ],
+   "key": "b"
+  },
+  "expected": [
+   "waiter",
+   [
+    "a",
+    "b"
+   ]
+  ]
+ },
+ {
+  "name": "flight-py-eq",
+  "op": "singleflight_decision",
+  "input": {
+   "inflight": [
+    [
+     1,
+     "r"
+    ]
+   ],
+   "key": [
+    true,
+    "r"
+   ]
+  },
+  "expected": [
+   "waiter",
+   [
+    [
+     1,
+     "r"
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "constants",
+  "op": "cache_constants",
+  "input": {},
+  "expected": {
+   "ttl": 30,
+   "prewarm_interval": 10,
+   "prewarm_ahead": 10,
+   "workers": 5,
+   "kinds": [
+    "instances",
+    "boot_volumes",
+    "vnic_attachments",
+    "vnic_public_ips"
+   ]
+  }
+ }
+]

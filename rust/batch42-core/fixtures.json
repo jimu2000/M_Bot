@@ -1,0 +1,1269 @@
+[
+ {
+  "name": "ip-0",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "10.0.0.5",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-1",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "172.16.0.1",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-2",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "172.31.255.254",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-3",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "172.32.0.1",
+   "allow_loopback": false
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-4",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "192.168.1.1",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-5",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "169.254.1.1",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-6",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "127.0.0.1",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-7",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "127.5.0.1",
+   "allow_loopback": true
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-8",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "0.0.0.0",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-9",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "0.1.2.3",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-10",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "100.64.0.1",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-11",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "100.127.255.1",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-12",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "100.128.0.1",
+   "allow_loopback": false
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-13",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "203.0.113.7",
+   "allow_loopback": false
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-14",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "198.51.100.9",
+   "allow_loopback": false
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-15",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "::1",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-16",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "::1",
+   "allow_loopback": true
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-17",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "fe80::1",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-18",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "febf::1",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-19",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "fec0::1",
+   "allow_loopback": false
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-20",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "fc00::1",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-21",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "fdff::1",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-22",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "fe00::1",
+   "allow_loopback": false
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-23",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "2001:db8::1",
+   "allow_loopback": false
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-24",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "::ffff:127.0.0.1",
+   "allow_loopback": true
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-25",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "::ffff:127.0.0.1",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-26",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "::ffff:10.1.2.3",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "ip-27",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "::ffff:cb00:7107",
+   "allow_loopback": false
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-28",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "not-an-ip",
+   "allow_loopback": false
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-29",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "999.1.1.1",
+   "allow_loopback": false
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-30",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "",
+   "allow_loopback": false
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-31",
+  "op": "ip_blocked",
+  "input": {
+   "ip": null,
+   "allow_loopback": false
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-32",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "127.000.0.1",
+   "allow_loopback": false
+  },
+  "expected": false
+ },
+ {
+  "name": "ip-33",
+  "op": "ip_blocked",
+  "input": {
+   "ip": "fe80::1%eth0",
+   "allow_loopback": false
+  },
+  "expected": true
+ },
+ {
+  "name": "url-0",
+  "op": "blocked_url",
+  "input": {
+   "url": "http://10.0.0.1/admin",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "主机 10.0.0.1 属于内网段，禁止访问"
+  ]
+ },
+ {
+  "name": "url-1",
+  "op": "blocked_url",
+  "input": {
+   "url": "https://example.com/path",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": [
+    "203.0.113.7"
+   ]
+  },
+  "expected": [
+   false,
+   ""
+  ]
+ },
+ {
+  "name": "url-2",
+  "op": "blocked_url",
+  "input": {
+   "url": "https://example.com/path",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "域名 example.com 解析失败，无法确认目标不是内网地址"
+  ]
+ },
+ {
+  "name": "url-3",
+  "op": "blocked_url",
+  "input": {
+   "url": "https://example.com/path",
+   "allow_loopback": false,
+   "fail_closed": false,
+   "resolved": null
+  },
+  "expected": [
+   false,
+   ""
+  ]
+ },
+ {
+  "name": "url-4",
+  "op": "blocked_url",
+  "input": {
+   "url": "https://example.com/path",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": [
+    "203.0.113.7",
+    "192.168.0.9"
+   ]
+  },
+  "expected": [
+   true,
+   "主机 example.com 解析到内网地址 192.168.0.9，禁止访问"
+  ]
+ },
+ {
+  "name": "url-5",
+  "op": "blocked_url",
+  "input": {
+   "url": "http://127.0.0.1:8080/",
+   "allow_loopback": true,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "域名 127.0.0.1 解析失败，无法确认目标不是内网地址"
+  ]
+ },
+ {
+  "name": "url-6",
+  "op": "blocked_url",
+  "input": {
+   "url": "http://127.0.0.1:8080/",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "主机 127.0.0.1 属于内网段，禁止访问"
+  ]
+ },
+ {
+  "name": "url-7",
+  "op": "blocked_url",
+  "input": {
+   "url": "http://[::1]/",
+   "allow_loopback": true,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "主机 ::1 属于内网段，禁止访问"
+  ]
+ },
+ {
+  "name": "url-8",
+  "op": "blocked_url",
+  "input": {
+   "url": "http://[::ffff:127.0.0.1]/",
+   "allow_loopback": true,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "域名 ::ffff:127.0.0.1 解析失败，无法确认目标不是内网地址"
+  ]
+ },
+ {
+  "name": "url-9",
+  "op": "blocked_url",
+  "input": {
+   "url": "http://user:pass@EXAMPLE.com./x",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": [
+    "198.51.100.9"
+   ]
+  },
+  "expected": [
+   false,
+   ""
+  ]
+ },
+ {
+  "name": "url-10",
+  "op": "blocked_url",
+  "input": {
+   "url": "",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "地址为空"
+  ]
+ },
+ {
+  "name": "url-11",
+  "op": "blocked_url",
+  "input": {
+   "url": null,
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "地址为空"
+  ]
+ },
+ {
+  "name": "url-12",
+  "op": "blocked_url",
+  "input": {
+   "url": "example.com/no-scheme",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": [
+    "203.0.113.7"
+   ]
+  },
+  "expected": [
+   true,
+   "地址缺少主机名"
+  ]
+ },
+ {
+  "name": "url-13",
+  "op": "blocked_url",
+  "input": {
+   "url": "//example.com/x",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": [
+    "203.0.113.7"
+   ]
+  },
+  "expected": [
+   false,
+   ""
+  ]
+ },
+ {
+  "name": "url-14",
+  "op": "blocked_url",
+  "input": {
+   "url": "http://example.com:abc/",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "地址无法解析"
+  ]
+ },
+ {
+  "name": "url-15",
+  "op": "blocked_url",
+  "input": {
+   "url": "http://example.com:99999/",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "地址无法解析"
+  ]
+ },
+ {
+  "name": "url-16",
+  "op": "blocked_url",
+  "input": {
+   "url": "http://[::1/",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "地址无法解析"
+  ]
+ },
+ {
+  "name": "url-17",
+  "op": "blocked_url",
+  "input": {
+   "url": "ftp://192.168.1.1/x",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "主机 192.168.1.1 属于内网段，禁止访问"
+  ]
+ },
+ {
+  "name": "url-18",
+  "op": "blocked_url",
+  "input": {
+   "url": "  https://example.com/x  ",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": []
+  },
+  "expected": [
+   false,
+   ""
+  ]
+ },
+ {
+  "name": "host-0",
+  "op": "blocked_host",
+  "input": {
+   "host": "example.com",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": [
+    "203.0.113.7"
+   ]
+  },
+  "expected": [
+   false,
+   ""
+  ]
+ },
+ {
+  "name": "host-1",
+  "op": "blocked_host",
+  "input": {
+   "host": "EXAMPLE.com",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "主机 example.com 解析失败，无法确认目标不是内网地址"
+  ]
+ },
+ {
+  "name": "host-2",
+  "op": "blocked_host",
+  "input": {
+   "host": "example.com",
+   "allow_loopback": false,
+   "fail_closed": false,
+   "resolved": null
+  },
+  "expected": [
+   false,
+   ""
+  ]
+ },
+ {
+  "name": "host-3",
+  "op": "blocked_host",
+  "input": {
+   "host": "10.1.2.3",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "主机 10.1.2.3 属于内网段，禁止访问"
+  ]
+ },
+ {
+  "name": "host-4",
+  "op": "blocked_host",
+  "input": {
+   "host": "",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "主机为空"
+  ]
+ },
+ {
+  "name": "host-5",
+  "op": "blocked_host",
+  "input": {
+   "host": "   ",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "主机为空"
+  ]
+ },
+ {
+  "name": "host-6",
+  "op": "blocked_host",
+  "input": {
+   "host": null,
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": null
+  },
+  "expected": [
+   true,
+   "主机为空"
+  ]
+ },
+ {
+  "name": "host-7",
+  "op": "blocked_host",
+  "input": {
+   "host": "example.com",
+   "allow_loopback": false,
+   "fail_closed": true,
+   "resolved": [
+    "10.0.0.8"
+   ]
+  },
+  "expected": [
+   true,
+   "主机 example.com 解析到内网地址 10.0.0.8，禁止访问"
+  ]
+ },
+ {
+  "name": "host-8",
+  "op": "blocked_host",
+  "input": {
+   "host": "127.0.0.1",
+   "allow_loopback": true,
+   "fail_closed": true,
+   "resolved": []
+  },
+  "expected": [
+   false,
+   ""
+  ]
+ },
+ {
+  "name": "resolve-0",
+  "op": "resolve_validated",
+  "input": {
+   "host": "example.com",
+   "allow_loopback": false,
+   "resolved": [
+    "203.0.113.7",
+    "203.0.113.7",
+    "198.51.100.9"
+   ]
+  },
+  "expected": [
+   true,
+   [
+    "203.0.113.7",
+    "198.51.100.9"
+   ]
+  ]
+ },
+ {
+  "name": "resolve-1",
+  "op": "resolve_validated",
+  "input": {
+   "host": "example.com",
+   "allow_loopback": false,
+   "resolved": null
+  },
+  "expected": [
+   false,
+   "域名 example.com 解析失败，无法确认目标不是内网地址"
+  ]
+ },
+ {
+  "name": "resolve-2",
+  "op": "resolve_validated",
+  "input": {
+   "host": "example.com",
+   "allow_loopback": false,
+   "resolved": []
+  },
+  "expected": [
+   false,
+   "域名 example.com 未解析到任何地址"
+  ]
+ },
+ {
+  "name": "resolve-3",
+  "op": "resolve_validated",
+  "input": {
+   "host": "example.com",
+   "allow_loopback": false,
+   "resolved": [
+    "172.16.5.5"
+   ]
+  },
+  "expected": [
+   false,
+   "主机 example.com 解析到内网地址 172.16.5.5，禁止访问"
+  ]
+ },
+ {
+  "name": "resolve-4",
+  "op": "resolve_validated",
+  "input": {
+   "host": "192.168.0.1",
+   "allow_loopback": false,
+   "resolved": [
+    "203.0.113.7"
+   ]
+  },
+  "expected": [
+   false,
+   "主机 192.168.0.1 属于内网段，禁止访问"
+  ]
+ },
+ {
+  "name": "resolve-5",
+  "op": "resolve_validated",
+  "input": {
+   "host": "",
+   "allow_loopback": false,
+   "resolved": [
+    "203.0.113.7"
+   ]
+  },
+  "expected": [
+   false,
+   "主机为空"
+  ]
+ },
+ {
+  "name": "resolve-6",
+  "op": "resolve_validated",
+  "input": {
+   "host": "example.com",
+   "allow_loopback": true,
+   "resolved": [
+    "127.0.0.1",
+    "203.0.113.7"
+   ]
+  },
+  "expected": [
+   true,
+   [
+    "127.0.0.1",
+    "203.0.113.7"
+   ]
+  ]
+ },
+ {
+  "name": "sanitize-0",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": "fail ocid1.instance.oc1.ap-singapore-1.aaaa1111bbbb end"
+  },
+  "expected": "fail [OCID] end"
+ },
+ {
+  "name": "sanitize-1",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": "OCID1.INSTANCE.OC1.X uppercase not matched"
+  },
+  "expected": "OCID1.INSTANCE.OC1.X uppercase not matched"
+ },
+ {
+  "name": "sanitize-2",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": "open /root/app/config.py failed"
+  },
+  "expected": "open [路径] failed"
+ },
+ {
+  "name": "sanitize-3",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": "path=/etc/mbot/state.json, next"
+  },
+  "expected": "path=[路径], next"
+ },
+ {
+  "name": "sanitize-4",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": "a/b relative stays"
+  },
+  "expected": "a/b relative stays"
+ },
+ {
+  "name": "sanitize-5",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": "/single stays"
+  },
+  "expected": "/single stays"
+ },
+ {
+  "name": "sanitize-6",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": "mail admin+tag@example.com please"
+  },
+  "expected": "mail [邮箱] please"
+ },
+ {
+  "name": "sanitize-7",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": "two a@example.com b@test.example.org"
+  },
+  "expected": "two [邮箱] [邮箱]"
+ },
+ {
+  "name": "sanitize-8",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": "trailing dot a@example.com. end"
+  },
+  "expected": "trailing dot [邮箱]. end"
+ },
+ {
+  "name": "sanitize-9",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": "mixed ocid1.volume.oc1..fake123 /var/log/x.log u@example.net"
+  },
+  "expected": "mixed [OCID] [路径] [邮箱]"
+ },
+ {
+  "name": "sanitize-10",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": ""
+  },
+  "expected": ""
+ },
+ {
+  "name": "sanitize-11",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "sanitize-12",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": "no secrets here"
+  },
+  "expected": "no secrets here"
+ },
+ {
+  "name": "sanitize-13",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": "url https://example.com/a/b in text"
+  },
+  "expected": "url https:/[路径] in text"
+ },
+ {
+  "name": "sanitize-14",
+  "op": "sanitize_error_text",
+  "input": {
+   "text": "win C:\\Users\\fake\\file.txt stays"
+  },
+  "expected": "win C:\\Users\\fake\\file.txt stays"
+ },
+ {
+  "name": "client-0",
+  "op": "client_ip",
+  "input": {
+   "direct": "127.0.0.1",
+   "forwarded": "203.0.113.1, 198.51.100.2",
+   "trusted": null
+  },
+  "expected": "198.51.100.2"
+ },
+ {
+  "name": "client-1",
+  "op": "client_ip",
+  "input": {
+   "direct": "::1",
+   "forwarded": "203.0.113.1",
+   "trusted": null
+  },
+  "expected": "203.0.113.1"
+ },
+ {
+  "name": "client-2",
+  "op": "client_ip",
+  "input": {
+   "direct": "203.0.113.9",
+   "forwarded": "198.51.100.2",
+   "trusted": null
+  },
+  "expected": "203.0.113.9"
+ },
+ {
+  "name": "client-3",
+  "op": "client_ip",
+  "input": {
+   "direct": "127.0.0.1",
+   "forwarded": "",
+   "trusted": null
+  },
+  "expected": "127.0.0.1"
+ },
+ {
+  "name": "client-4",
+  "op": "client_ip",
+  "input": {
+   "direct": "127.0.0.1",
+   "forwarded": null,
+   "trusted": null
+  },
+  "expected": "127.0.0.1"
+ },
+ {
+  "name": "client-5",
+  "op": "client_ip",
+  "input": {
+   "direct": "127.0.0.1",
+   "forwarded": "  , ,",
+   "trusted": null
+  },
+  "expected": "127.0.0.1"
+ },
+ {
+  "name": "client-6",
+  "op": "client_ip",
+  "input": {
+   "direct": null,
+   "forwarded": "203.0.113.1",
+   "trusted": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "client-7",
+  "op": "client_ip",
+  "input": {
+   "direct": "",
+   "forwarded": "203.0.113.1",
+   "trusted": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "client-8",
+  "op": "client_ip",
+  "input": {
+   "direct": "198.51.100.1",
+   "forwarded": "203.0.113.1, 203.0.113.2",
+   "trusted": [
+    "198.51.100.1"
+   ]
+  },
+  "expected": "203.0.113.2"
+ },
+ {
+  "name": "client-9",
+  "op": "client_ip",
+  "input": {
+   "direct": "198.51.100.1",
+   "forwarded": "203.0.113.1",
+   "trusted": []
+  },
+  "expected": "198.51.100.1"
+ },
+ {
+  "name": "csrf-0",
+  "op": "csrf_token",
+  "input": {
+   "session": "sess-fake-1",
+   "secret": "fake-secret"
+  },
+  "expected": "c8ad0771b791f0f874f59faf68ab57e5069eb3cbb57a3085a6e3bf0cce11581a"
+ },
+ {
+  "name": "csrf-1",
+  "op": "csrf_token",
+  "input": {
+   "session": "",
+   "secret": "fake-secret"
+  },
+  "expected": ""
+ },
+ {
+  "name": "csrf-2",
+  "op": "csrf_token",
+  "input": {
+   "session": null,
+   "secret": "fake-secret"
+  },
+  "expected": ""
+ },
+ {
+  "name": "csrf-3",
+  "op": "csrf_token",
+  "input": {
+   "session": "sess-fake-1",
+   "secret": null
+  },
+  "expected": "ec3e2f058691c1a78f08c2c3e5785bddb31a21dc4285cbe68eda4855f9d8652c"
+ },
+ {
+  "name": "verify-0",
+  "op": "verify_csrf",
+  "input": {
+   "session": "sess-fake-1",
+   "token": "c8ad0771b791f0f874f59faf68ab57e5069eb3cbb57a3085a6e3bf0cce11581a",
+   "secret": "fake-secret"
+  },
+  "expected": true
+ },
+ {
+  "name": "verify-1",
+  "op": "verify_csrf",
+  "input": {
+   "session": "sess-fake-1",
+   "token": "0000000000000000000000000000000000000000000000000000000000000000",
+   "secret": "fake-secret"
+  },
+  "expected": false
+ },
+ {
+  "name": "verify-2",
+  "op": "verify_csrf",
+  "input": {
+   "session": "",
+   "token": "c8ad0771b791f0f874f59faf68ab57e5069eb3cbb57a3085a6e3bf0cce11581a",
+   "secret": "fake-secret"
+  },
+  "expected": false
+ },
+ {
+  "name": "verify-3",
+  "op": "verify_csrf",
+  "input": {
+   "session": "sess-fake-1",
+   "token": "",
+   "secret": "fake-secret"
+  },
+  "expected": false
+ },
+ {
+  "name": "verify-4",
+  "op": "verify_csrf",
+  "input": {
+   "session": "sess-fake-1",
+   "token": "C8AD0771B791F0F874F59FAF68AB57E5069EB3CBB57A3085A6E3BF0CCE11581A",
+   "secret": "fake-secret"
+  },
+  "expected": false
+ },
+ {
+  "name": "disposition-0",
+  "op": "content_disposition",
+  "input": {
+   "filename": "report.pdf"
+  },
+  "expected": "attachment; filename=\"report.pdf\"; filename*=UTF-8''report.pdf"
+ },
+ {
+  "name": "disposition-1",
+  "op": "content_disposition",
+  "input": {
+   "filename": "report 2026.pdf"
+  },
+  "expected": "attachment; filename=\"report 2026.pdf\"; filename*=UTF-8''report%202026.pdf"
+ },
+ {
+  "name": "disposition-2",
+  "op": "content_disposition",
+  "input": {
+   "filename": "a'b.txt"
+  },
+  "expected": "attachment; filename=\"a'b.txt\"; filename*=UTF-8''a%27b.txt"
+ },
+ {
+  "name": "disposition-3",
+  "op": "content_disposition",
+  "input": {
+   "filename": "a\"b.txt"
+  },
+  "expected": "attachment; filename=\"a_b.txt\"; filename*=UTF-8''a%22b.txt"
+ },
+ {
+  "name": "disposition-4",
+  "op": "content_disposition",
+  "input": {
+   "filename": "a\\b.txt"
+  },
+  "expected": "attachment; filename=\"a_b.txt\"; filename*=UTF-8''a%5Cb.txt"
+ },
+ {
+  "name": "disposition-5",
+  "op": "content_disposition",
+  "input": {
+   "filename": "报告.pdf"
+  },
+  "expected": "attachment; filename=\"__.pdf\"; filename*=UTF-8''%E6%8A%A5%E5%91%8A.pdf"
+ },
+ {
+  "name": "disposition-6",
+  "op": "content_disposition",
+  "input": {
+   "filename": ""
+  },
+  "expected": "attachment; filename=\"download\"; filename*=UTF-8''download"
+ },
+ {
+  "name": "disposition-7",
+  "op": "content_disposition",
+  "input": {
+   "filename": null
+  },
+  "expected": "attachment; filename=\"download\"; filename*=UTF-8''download"
+ },
+ {
+  "name": "disposition-8",
+  "op": "content_disposition",
+  "input": {
+   "filename": "emoji-🚀.zip"
+  },
+  "expected": "attachment; filename=\"emoji-_.zip\"; filename*=UTF-8''emoji-%F0%9F%9A%80.zip"
+ },
+ {
+  "name": "disposition-9",
+  "op": "content_disposition",
+  "input": {
+   "filename": "semi;colon.txt"
+  },
+  "expected": "attachment; filename=\"semi;colon.txt\"; filename*=UTF-8''semi%3Bcolon.txt"
+ },
+ {
+  "name": "disposition-10",
+  "op": "content_disposition",
+  "input": {
+   "filename": "percent%.txt"
+  },
+  "expected": "attachment; filename=\"percent%.txt\"; filename*=UTF-8''percent%25.txt"
+ },
+ {
+  "name": "disposition-11",
+  "op": "content_disposition",
+  "input": {
+   "filename": "tilde~dash-dot_file.txt"
+  },
+  "expected": "attachment; filename=\"tilde~dash-dot_file.txt\"; filename*=UTF-8''tilde~dash-dot_file.txt"
+ },
+ {
+  "name": "audit-0",
+  "op": "audit_line",
+  "input": {
+   "action": "login",
+   "username": "admin",
+   "detail": "ok"
+  },
+  "expected": "AUDIT user=admin action=login ok"
+ },
+ {
+  "name": "audit-1",
+  "op": "audit_line",
+  "input": {
+   "action": "login",
+   "username": null,
+   "detail": null
+  },
+  "expected": "AUDIT user=- action=login "
+ },
+ {
+  "name": "audit-2",
+  "op": "audit_line",
+  "input": {
+   "action": "delete",
+   "username": "admin",
+   "detail": ""
+  },
+  "expected": "AUDIT user=admin action=delete "
+ },
+ {
+  "name": "audit-3",
+  "op": "audit_line",
+  "input": {
+   "action": "export",
+   "username": "",
+   "detail": "file=report.pdf"
+  },
+  "expected": "AUDIT user=- action=export file=report.pdf"
+ }
+]

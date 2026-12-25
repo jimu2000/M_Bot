@@ -1,0 +1,1283 @@
+[
+ {
+  "name": "vnics",
+  "op": "simplify_vnics",
+  "input": {
+   "items": [
+    {
+     "id": "vnic-1",
+     "display-name": "a",
+     "public-ip": "203.0.113.1",
+     "private-ip": "10.0.0.1",
+     "is-primary": false,
+     "extra": "x"
+    },
+    {
+     "id": "vnic-2",
+     "display-name": "b",
+     "public-ip": "203.0.113.2",
+     "private-ip": "10.0.0.2",
+     "is-primary": true
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": "vnic-1",
+    "display-name": "a",
+    "public-ip": "203.0.113.1",
+    "private-ip": "10.0.0.1",
+    "is-primary": false
+   },
+   {
+    "id": "vnic-2",
+    "display-name": "b",
+    "public-ip": "203.0.113.2",
+    "private-ip": "10.0.0.2",
+    "is-primary": true
+   }
+  ]
+ },
+ {
+  "name": "vnics-empty",
+  "op": "simplify_vnics",
+  "input": {
+   "items": []
+  },
+  "expected": []
+ },
+ {
+  "name": "vnics-nondict",
+  "op": "simplify_vnics",
+  "input": {
+   "items": [
+    null,
+    {
+     "id": "vnic-3"
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": null,
+    "display-name": null,
+    "public-ip": null,
+    "private-ip": null,
+    "is-primary": null
+   },
+   {
+    "id": "vnic-3",
+    "display-name": null,
+    "public-ip": null,
+    "private-ip": null,
+    "is-primary": null
+   }
+  ]
+ },
+ {
+  "name": "vnics-nonlist",
+  "op": "simplify_vnics",
+  "input": {
+   "items": null
+  },
+  "expected": []
+ },
+ {
+  "name": "pubip-primary",
+  "op": "public_ip_of",
+  "input": {
+   "vnics": [
+    {
+     "id": "vnic-1",
+     "display-name": "a",
+     "public-ip": "203.0.113.1",
+     "private-ip": "10.0.0.1",
+     "is-primary": false,
+     "extra": "x"
+    },
+    {
+     "id": "vnic-2",
+     "display-name": "b",
+     "public-ip": "203.0.113.2",
+     "private-ip": "10.0.0.2",
+     "is-primary": true
+    }
+   ]
+  },
+  "expected": "203.0.113.2"
+ },
+ {
+  "name": "pubip-none-primary",
+  "op": "public_ip_of",
+  "input": {
+   "vnics": [
+    {
+     "is-primary": false,
+     "public-ip": "203.0.113.1"
+    }
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "pubip-primary-noip",
+  "op": "public_ip_of",
+  "input": {
+   "vnics": [
+    {
+     "is-primary": true
+    },
+    {
+     "is-primary": true,
+     "public-ip": "203.0.113.9"
+    }
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "pubip-empty",
+  "op": "public_ip_of",
+  "input": {
+   "vnics": []
+  },
+  "expected": null
+ },
+ {
+  "name": "publics",
+  "op": "simplify_public_ips",
+  "input": {
+   "items": [
+    {
+     "id": "ip-1",
+     "ip-address": "203.0.113.1",
+     "lifetime": "RESERVED",
+     "lifecycle-state": "AVAILABLE",
+     "assigned-entity-id": null,
+     "display-name": "r1"
+    },
+    {
+     "id": "ip-2",
+     "ip-address": "203.0.113.2",
+     "lifetime": "RESERVED",
+     "lifecycle-state": "ASSIGNED",
+     "assigned-entity-id": "vnic-1",
+     "display-name": "r2"
+    },
+    {
+     "id": "ip-3",
+     "ip-address": "203.0.113.3",
+     "lifetime": "EPHEMERAL",
+     "lifecycle-state": "ASSIGNED",
+     "assigned-entity-id": "vnic-2",
+     "display-name": "e1"
+    },
+    {
+     "id": "ip-4",
+     "lifetime": "reserved",
+     "assigned-entity-id": ""
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": "ip-1",
+    "ip-address": "203.0.113.1",
+    "lifetime": "RESERVED",
+    "lifecycle-state": "AVAILABLE",
+    "assigned-entity": null,
+    "display-name": "r1"
+   },
+   {
+    "id": "ip-2",
+    "ip-address": "203.0.113.2",
+    "lifetime": "RESERVED",
+    "lifecycle-state": "ASSIGNED",
+    "assigned-entity": "vnic-1",
+    "display-name": "r2"
+   },
+   {
+    "id": "ip-3",
+    "ip-address": "203.0.113.3",
+    "lifetime": "EPHEMERAL",
+    "lifecycle-state": "ASSIGNED",
+    "assigned-entity": "vnic-2",
+    "display-name": "e1"
+   },
+   {
+    "id": "ip-4",
+    "ip-address": null,
+    "lifetime": "reserved",
+    "lifecycle-state": null,
+    "assigned-entity": "",
+    "display-name": null
+   }
+  ]
+ },
+ {
+  "name": "unbound",
+  "op": "unbound_reserved",
+  "input": {
+   "items": [
+    {
+     "id": "ip-1",
+     "ip-address": "203.0.113.1",
+     "lifetime": "RESERVED",
+     "lifecycle-state": "AVAILABLE",
+     "assigned-entity-id": null,
+     "display-name": "r1"
+    },
+    {
+     "id": "ip-2",
+     "ip-address": "203.0.113.2",
+     "lifetime": "RESERVED",
+     "lifecycle-state": "ASSIGNED",
+     "assigned-entity-id": "vnic-1",
+     "display-name": "r2"
+    },
+    {
+     "id": "ip-3",
+     "ip-address": "203.0.113.3",
+     "lifetime": "EPHEMERAL",
+     "lifecycle-state": "ASSIGNED",
+     "assigned-entity-id": "vnic-2",
+     "display-name": "e1"
+    },
+    {
+     "id": "ip-4",
+     "lifetime": "reserved",
+     "assigned-entity-id": ""
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": "ip-1",
+    "ip-address": "203.0.113.1",
+    "lifetime": "RESERVED",
+    "lifecycle-state": "AVAILABLE",
+    "assigned-entity": null,
+    "display-name": "r1"
+   }
+  ]
+ },
+ {
+  "name": "unbound-empty",
+  "op": "unbound_reserved",
+  "input": {
+   "items": []
+  },
+  "expected": []
+ },
+ {
+  "name": "privates",
+  "op": "simplify_private_ips",
+  "input": {
+   "items": [
+    {
+     "id": "pip-1",
+     "ip-address": "10.0.0.1",
+     "is-primary": true,
+     "display-name": "p1",
+     "extra": 1
+    },
+    {
+     "id": "pip-2",
+     "ip-address": "10.0.0.2",
+     "is-primary": false
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": "pip-1",
+    "ip-address": "10.0.0.1",
+    "is-primary": true,
+    "display-name": "p1"
+   },
+   {
+    "id": "pip-2",
+    "ip-address": "10.0.0.2",
+    "is-primary": false,
+    "display-name": null
+   }
+  ]
+ },
+ {
+  "name": "primary-hit",
+  "op": "primary_of",
+  "input": {
+   "items": [
+    {
+     "id": "vnic-1",
+     "display-name": "a",
+     "public-ip": "203.0.113.1",
+     "private-ip": "10.0.0.1",
+     "is-primary": false,
+     "extra": "x"
+    },
+    {
+     "id": "vnic-2",
+     "display-name": "b",
+     "public-ip": "203.0.113.2",
+     "private-ip": "10.0.0.2",
+     "is-primary": true
+    }
+   ],
+   "kind": "instance",
+   "id_value": "inst-1"
+  },
+  "expected": [
+   true,
+   {
+    "id": "vnic-2",
+    "display-name": "b",
+    "public-ip": "203.0.113.2",
+    "private-ip": "10.0.0.2",
+    "is-primary": true
+   }
+  ]
+ },
+ {
+  "name": "primary-miss-instance",
+  "op": "primary_of",
+  "input": {
+   "items": [
+    {
+     "is-primary": false
+    }
+   ],
+   "kind": "instance",
+   "id_value": "inst-1"
+  },
+  "expected": [
+   false,
+   "实例 inst-1 没有主 VNIC"
+  ]
+ },
+ {
+  "name": "primary-miss-vnic",
+  "op": "primary_of",
+  "input": {
+   "items": [],
+   "kind": "vnic",
+   "id_value": "vnic-9"
+  },
+  "expected": [
+   false,
+   "VNIC vnic-9 没有主内网 IP"
+  ]
+ },
+ {
+  "name": "primary-unknown-kind",
+  "op": "primary_of",
+  "input": {
+   "items": [],
+   "kind": "other",
+   "id_value": "inst-2"
+  },
+  "expected": [
+   false,
+   "实例 inst-2 没有主 VNIC"
+  ]
+ },
+ {
+  "name": "ipv6-first",
+  "op": "instance_ipv6",
+  "input": {
+   "items": [
+    {
+     "ip-address": ""
+    },
+    {
+     "ip-address": "2001:db8::1"
+    },
+    {
+     "ip-address": "2001:db8::2"
+    }
+   ]
+  },
+  "expected": "2001:db8::1"
+ },
+ {
+  "name": "ipv6-none",
+  "op": "instance_ipv6",
+  "input": {
+   "items": [
+    null,
+    {}
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "ipv6-nonlist",
+  "op": "instance_ipv6",
+  "input": {
+   "items": null
+  },
+  "expected": null
+ },
+ {
+  "name": "route-0",
+  "op": "has_default_ipv6_route",
+  "input": {
+   "rules": [
+    {
+     "destination": "::/0"
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "route-1",
+  "op": "has_default_ipv6_route",
+  "input": {
+   "rules": [
+    {
+     "destination": "::/0",
+     "destination-type": "CIDR_BLOCK"
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "route-2",
+  "op": "has_default_ipv6_route",
+  "input": {
+   "rules": [
+    {
+     "destination": "::/0",
+     "destination-type": "SERVICE_CIDR_BLOCK"
+    }
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "route-3",
+  "op": "has_default_ipv6_route",
+  "input": {
+   "rules": [
+    {
+     "destination": "2001:db8::/32"
+    }
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "route-4",
+  "op": "has_default_ipv6_route",
+  "input": {
+   "rules": [
+    {
+     "destination": "::/0",
+     "destination-type": ""
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "route-5",
+  "op": "has_default_ipv6_route",
+  "input": {
+   "rules": []
+  },
+  "expected": false
+ },
+ {
+  "name": "egress-0",
+  "op": "has_ipv6_egress",
+  "input": {
+   "rules": [
+    {
+     "destination": "::/0",
+     "protocol": "all"
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "egress-1",
+  "op": "has_ipv6_egress",
+  "input": {
+   "rules": [
+    {
+     "destination": "::/0",
+     "protocol": "0"
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "egress-2",
+  "op": "has_ipv6_egress",
+  "input": {
+   "rules": [
+    {
+     "destination": "::/0",
+     "protocol": 0
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "egress-3",
+  "op": "has_ipv6_egress",
+  "input": {
+   "rules": [
+    {
+     "destination": "::/0",
+     "protocol": false
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "egress-4",
+  "op": "has_ipv6_egress",
+  "input": {
+   "rules": [
+    {
+     "destination": "::/0",
+     "protocol": "6"
+    }
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "egress-5",
+  "op": "has_ipv6_egress",
+  "input": {
+   "rules": [
+    {
+     "destination": "0.0.0.0/0",
+     "protocol": "all"
+    }
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "egress-6",
+  "op": "has_ipv6_egress",
+  "input": {
+   "rules": [
+    {
+     "destination": "::/0"
+    }
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "egress-protocol-false",
+  "op": "has_ipv6_egress",
+  "input": {
+   "rules": [
+    {
+     "destination": "::/0",
+     "protocol": false
+    }
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "pick64-0",
+  "op": "pick_free_64",
+  "input": {
+   "vcn_blocks": [
+    "2001:db8::/64"
+   ],
+   "used_blocks": []
+  },
+  "expected": "2001:db8::/64"
+ },
+ {
+  "name": "pick64-1",
+  "op": "pick_free_64",
+  "input": {
+   "vcn_blocks": [
+    "2001:db8::/63"
+   ],
+   "used_blocks": [
+    "2001:db8::/64"
+   ]
+  },
+  "expected": "2001:db8:0:1::/64"
+ },
+ {
+  "name": "pick64-2",
+  "op": "pick_free_64",
+  "input": {
+   "vcn_blocks": [
+    "2001:db8::/63"
+   ],
+   "used_blocks": [
+    "2001:0db8:0000:0000::/64",
+    "2001:db8:0:1::/64"
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "pick64-3",
+  "op": "pick_free_64",
+  "input": {
+   "vcn_blocks": [
+    "2001:db8::/64"
+   ],
+   "used_blocks": [
+    "2001:db8::/64"
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "pick64-4",
+  "op": "pick_free_64",
+  "input": {
+   "vcn_blocks": [
+    "bad",
+    "203.0.113.0/24",
+    "2001:db8::/65",
+    "2001:db9::/64"
+   ],
+   "used_blocks": []
+  },
+  "expected": "2001:db9::/64"
+ },
+ {
+  "name": "pick64-5",
+  "op": "pick_free_64",
+  "input": {
+   "vcn_blocks": [
+    "2001:db8::1/64"
+   ],
+   "used_blocks": []
+  },
+  "expected": null
+ },
+ {
+  "name": "pick64-6",
+  "op": "pick_free_64",
+  "input": {
+   "vcn_blocks": [
+    "2001:db8:1::/48"
+   ],
+   "used_blocks": [
+    "2001:db8:1::/64",
+    "garbage"
+   ]
+  },
+  "expected": "2001:db8:1:1::/64"
+ },
+ {
+  "name": "pick64-7",
+  "op": "pick_free_64",
+  "input": {
+   "vcn_blocks": [],
+   "used_blocks": []
+  },
+  "expected": null
+ },
+ {
+  "name": "pick64-8",
+  "op": "pick_free_64",
+  "input": {
+   "vcn_blocks": [
+    "::/64"
+   ],
+   "used_blocks": []
+  },
+  "expected": "::/64"
+ },
+ {
+  "name": "pick64-9",
+  "op": "pick_free_64",
+  "input": {
+   "vcn_blocks": [
+    "2001:db8::/62"
+   ],
+   "used_blocks": [
+    "2001:db8::/64",
+    "2001:db8:0:1::/64",
+    "2001:db8:0:2::/64"
+   ]
+  },
+  "expected": "2001:db8:0:3::/64"
+ },
+ {
+  "name": "prefix-0",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": null
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "prefix-1",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": ""
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "prefix-2",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "  "
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "prefix-3",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "203"
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "prefix-4",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "203.0.113"
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "prefix-5",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "203.0.114"
+  },
+  "expected": [
+   false,
+   null
+  ]
+ },
+ {
+  "name": "prefix-6",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "203.0.113."
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "prefix-7",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "203.0.113.7"
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "prefix-8",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "203.0.113.0/24"
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "prefix-9",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.114.7",
+   "prefix": "203.0.113.0/24"
+  },
+  "expected": [
+   false,
+   null
+  ]
+ },
+ {
+  "name": "prefix-10",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "203.0.113.99/24"
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "prefix-11",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "2001:db8::1",
+   "prefix": "2001:db8::/32"
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "prefix-12",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "2001:db9::1",
+   "prefix": "2001:db8::/32"
+  },
+  "expected": [
+   false,
+   null
+  ]
+ },
+ {
+  "name": "prefix-13",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "2001:db8::1",
+   "prefix": "203.0.113.0/24"
+  },
+  "expected": [
+   false,
+   null
+  ]
+ },
+ {
+  "name": "prefix-14",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "2001:db8::/32"
+  },
+  "expected": [
+   false,
+   null
+  ]
+ },
+ {
+  "name": "prefix-15",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "203.0.999"
+  },
+  "expected": [
+   false,
+   "网段前缀格式非法：'203.0.999' 每段须在 0–255 之间"
+  ]
+ },
+ {
+  "name": "prefix-16",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "203.0.abc"
+  },
+  "expected": [
+   false,
+   "网段前缀格式非法：'203.0.abc' 每段须为 0–255 的数字"
+  ]
+ },
+ {
+  "name": "prefix-17",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "203.0.113.7.1"
+  },
+  "expected": [
+   false,
+   "网段前缀格式非法：'203.0.113.7.1' 须为 1–4 段点分十进制"
+  ]
+ },
+ {
+  "name": "prefix-18",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "999.0.0.0/24"
+  },
+  "expected": [
+   false,
+   "网段前缀格式非法：'999.0.0.0/24' 不是有效 CIDR（'999.0.0.0/24' does not appear to be an IPv4 or IPv6 network）"
+  ]
+ },
+ {
+  "name": "prefix-19",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "203.0.113.0/33"
+  },
+  "expected": [
+   false,
+   "网段前缀格式非法：'203.0.113.0/33' 不是有效 CIDR（'203.0.113.0/33' does not appear to be an IPv4 or IPv6 network）"
+  ]
+ },
+ {
+  "name": "prefix-20",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "not-an-ip",
+   "prefix": "203.0.113"
+  },
+  "expected": [
+   false,
+   "IP 地址格式非法：'not-an-ip'（'not-an-ip' does not appear to be an IPv4 or IPv6 address）"
+  ]
+ },
+ {
+  "name": "prefix-21",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "not-an-ip",
+   "prefix": "203.0.113.0/24"
+  },
+  "expected": [
+   false,
+   "IP 地址格式非法：'not-an-ip'（'not-an-ip' does not appear to be an IPv4 or IPv6 address）"
+  ]
+ },
+ {
+  "name": "prefix-22",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "2001:db8::1",
+   "prefix": "203.0"
+  },
+  "expected": [
+   false,
+   null
+  ]
+ },
+ {
+  "name": "prefix-23",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": 203
+  },
+  "expected": [
+   false,
+   "网段前缀须为字符串，收到 int"
+  ]
+ },
+ {
+  "name": "prefix-24",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": true
+  },
+  "expected": [
+   false,
+   "网段前缀须为字符串，收到 bool"
+  ]
+ },
+ {
+  "name": "prefix-25",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": [
+    "203"
+   ]
+  },
+  "expected": [
+   false,
+   "网段前缀须为字符串，收到 list"
+  ]
+ },
+ {
+  "name": "prefix-26",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": " 203.0.113 "
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "prefix-27",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "203.0.113.0/255.255.255.0"
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "prefix-28",
+  "op": "ip_matches_prefix",
+  "input": {
+   "ip": "203.0.113.7",
+   "prefix": "0203.0.113"
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "v6create-0",
+  "op": "validate_ipv6_create",
+  "input": {
+   "vnic_id": "vnic-1",
+   "ip": "2001:db8::5"
+  },
+  "expected": [
+   true,
+   [
+    "network",
+    "ipv6",
+    "create",
+    "--vnic-id",
+    "vnic-1",
+    "--ip-address",
+    "2001:db8::5"
+   ]
+  ]
+ },
+ {
+  "name": "v6create-1",
+  "op": "validate_ipv6_create",
+  "input": {
+   "vnic_id": "vnic-1",
+   "ip": null
+  },
+  "expected": [
+   true,
+   [
+    "network",
+    "ipv6",
+    "create",
+    "--vnic-id",
+    "vnic-1"
+   ]
+  ]
+ },
+ {
+  "name": "v6create-2",
+  "op": "validate_ipv6_create",
+  "input": {
+   "vnic_id": "vnic-1",
+   "ip": ""
+  },
+  "expected": [
+   false,
+   "IPv6 地址格式非法：''"
+  ]
+ },
+ {
+  "name": "v6create-3",
+  "op": "validate_ipv6_create",
+  "input": {
+   "vnic_id": "vnic-1",
+   "ip": "203.0.113.1"
+  },
+  "expected": [
+   false,
+   "IPv6 地址格式非法：'203.0.113.1'"
+  ]
+ },
+ {
+  "name": "v6create-4",
+  "op": "validate_ipv6_create",
+  "input": {
+   "vnic_id": "vnic-1",
+   "ip": "2001:db8::g"
+  },
+  "expected": [
+   false,
+   "IPv6 地址格式非法：'2001:db8::g'"
+  ]
+ },
+ {
+  "name": "v6create-5",
+  "op": "validate_ipv6_create",
+  "input": {
+   "vnic_id": "vnic-1",
+   "ip": "::ffff:192.0.2.1"
+  },
+  "expected": [
+   true,
+   [
+    "network",
+    "ipv6",
+    "create",
+    "--vnic-id",
+    "vnic-1",
+    "--ip-address",
+    "::ffff:192.0.2.1"
+   ]
+  ]
+ },
+ {
+  "name": "v6create-6",
+  "op": "validate_ipv6_create",
+  "input": {
+   "vnic_id": "vnic-1",
+   "ip": "fe80::1%eth0"
+  },
+  "expected": [
+   true,
+   [
+    "network",
+    "ipv6",
+    "create",
+    "--vnic-id",
+    "vnic-1",
+    "--ip-address",
+    "fe80::1%eth0"
+   ]
+  ]
+ },
+ {
+  "name": "attach",
+  "op": "attach_public_ips",
+  "input": {
+   "instances": [
+    {
+     "id": "inst-1",
+     "lifecycle-state": "RUNNING",
+     "display-name": "a"
+    },
+    {
+     "id": "inst-2",
+     "lifecycle-state": "TERMINATED"
+    },
+    {
+     "id": "inst-3",
+     "lifecycle-state": "terminating"
+    },
+    {
+     "id": "inst-4",
+     "lifecycle-state": "STOPPED",
+     "public-ip": "203.0.113.99"
+    },
+    {
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "id": "inst-5",
+     "lifecycle-state": "PROVISIONING"
+    }
+   ],
+   "results": {
+    "inst-1": "203.0.113.1",
+    "inst-2": "203.0.113.2",
+    "inst-4": "203.0.113.4"
+   }
+  },
+  "expected": [
+   {
+    "id": "inst-1",
+    "lifecycle-state": "RUNNING",
+    "display-name": "a",
+    "public-ip": "203.0.113.1"
+   },
+   {
+    "id": "inst-2",
+    "lifecycle-state": "TERMINATED",
+    "public-ip": null
+   },
+   {
+    "id": "inst-3",
+    "lifecycle-state": "terminating",
+    "public-ip": null
+   },
+   {
+    "id": "inst-4",
+    "lifecycle-state": "STOPPED",
+    "public-ip": "203.0.113.4"
+   },
+   {
+    "lifecycle-state": "RUNNING",
+    "public-ip": null
+   },
+   {
+    "id": "inst-5",
+    "lifecycle-state": "PROVISIONING",
+    "public-ip": null
+   }
+  ]
+ },
+ {
+  "name": "attach-empty",
+  "op": "attach_public_ips",
+  "input": {
+   "instances": [],
+   "results": {}
+  },
+  "expected": []
+ },
+ {
+  "name": "attach-nonmap",
+  "op": "attach_public_ips",
+  "input": {
+   "instances": [
+    {
+     "id": "inst-1",
+     "lifecycle-state": "RUNNING"
+    }
+   ],
+   "results": null
+  },
+  "expected": [
+   {
+    "id": "inst-1",
+    "lifecycle-state": "RUNNING",
+    "public-ip": null
+   }
+  ]
+ }
+]

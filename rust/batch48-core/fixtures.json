@@ -1,0 +1,1535 @@
+[
+ {
+  "name": "banner-full",
+  "op": "build_banner",
+  "input": {
+   "sysinfo": "Linux fake 6.8\nup 3 days\n/dev/sda1 50%\nMem 1G"
+  },
+  "expected": "\n\u001b[1;36m__  __           ____     ___    _____\n|  \\/  |         | __ )   / _ \\  |_   _|\n| |\\/| |         |  _ \\  | | | |   | |\n| |  | |         | |_) | | |_| |   | |\n|_|  |_|  _____  |____/   \\___/    |_|\u001b[0m\n\u001b[1;35mM_Bot · Web SSH\u001b[0m\n\n\u001b[33mLinux fake 6.8\u001b[0m\n\u001b[32mup 3 days\u001b[0m\n/dev/sda1 50%\nMem 1G\n\n"
+ },
+ {
+  "name": "banner-one",
+  "op": "build_banner",
+  "input": {
+   "sysinfo": "only line"
+  },
+  "expected": "\n\u001b[1;36m__  __           ____     ___    _____\n|  \\/  |         | __ )   / _ \\  |_   _|\n| |\\/| |         |  _ \\  | | | |   | |\n| |  | |         | |_) | | |_| |   | |\n|_|  |_|  _____  |____/   \\___/    |_|\u001b[0m\n\u001b[1;35mM_Bot · Web SSH\u001b[0m\n\n\u001b[33monly line\u001b[0m\n\n"
+ },
+ {
+  "name": "banner-empty",
+  "op": "build_banner",
+  "input": {
+   "sysinfo": ""
+  },
+  "expected": "\n\u001b[1;36m__  __           ____     ___    _____\n|  \\/  |         | __ )   / _ \\  |_   _|\n| |\\/| |         |  _ \\  | | | |   | |\n| |  | |         | |_) | | |_| |   | |\n|_|  |_|  _____  |____/   \\___/    |_|\u001b[0m\n\u001b[1;35mM_Bot · Web SSH\u001b[0m\n\n(系统信息获取失败)\n\n"
+ },
+ {
+  "name": "banner-none",
+  "op": "build_banner",
+  "input": {
+   "sysinfo": null
+  },
+  "expected": "\n\u001b[1;36m__  __           ____     ___    _____\n|  \\/  |         | __ )   / _ \\  |_   _|\n| |\\/| |         |  _ \\  | | | |   | |\n| |  | |         | |_) | | |_| |   | |\n|_|  |_|  _____  |____/   \\___/    |_|\u001b[0m\n\u001b[1;35mM_Bot · Web SSH\u001b[0m\n\n(系统信息获取失败)\n\n"
+ },
+ {
+  "name": "banner-blanks",
+  "op": "build_banner",
+  "input": {
+   "sysinfo": "\n  \n first \n\nsecond\nthird "
+  },
+  "expected": "\n\u001b[1;36m__  __           ____     ___    _____\n|  \\/  |         | __ )   / _ \\  |_   _|\n| |\\/| |         |  _ \\  | | | |   | |\n| |  | |         | |_) | | |_| |   | |\n|_|  |_|  _____  |____/   \\___/    |_|\u001b[0m\n\u001b[1;35mM_Bot · Web SSH\u001b[0m\n\n\u001b[33mfirst\u001b[0m\n\u001b[32msecond\u001b[0m\nthird\n\n"
+ },
+ {
+  "name": "sess-user-0",
+  "op": "session_username",
+  "input": {
+   "session": null
+  },
+  "expected": null
+ },
+ {
+  "name": "sess-user-1",
+  "op": "session_username",
+  "input": {
+   "session": "alice"
+  },
+  "expected": "alice"
+ },
+ {
+  "name": "sess-user-2",
+  "op": "session_username",
+  "input": {
+   "session": {
+    "username": "bob"
+   }
+  },
+  "expected": "bob"
+ },
+ {
+  "name": "sess-user-3",
+  "op": "session_username",
+  "input": {
+   "session": {
+    "x": 1
+   }
+  },
+  "expected": null
+ },
+ {
+  "name": "sess-user-4",
+  "op": "session_username",
+  "input": {
+   "session": 42
+  },
+  "expected": null
+ },
+ {
+  "name": "sess-user-5",
+  "op": "session_username",
+  "input": {
+   "session": ""
+  },
+  "expected": ""
+ },
+ {
+  "name": "sess-owned-0",
+  "op": "session_owned",
+  "input": {
+   "entry": {
+    "creator": "alice"
+   },
+   "username": "alice"
+  },
+  "expected": true
+ },
+ {
+  "name": "sess-owned-1",
+  "op": "session_owned",
+  "input": {
+   "entry": {
+    "creator": "alice"
+   },
+   "username": "bob"
+  },
+  "expected": false
+ },
+ {
+  "name": "sess-owned-2",
+  "op": "session_owned",
+  "input": {
+   "entry": {
+    "creator": ""
+   },
+   "username": "bob"
+  },
+  "expected": true
+ },
+ {
+  "name": "sess-owned-3",
+  "op": "session_owned",
+  "input": {
+   "entry": {},
+   "username": "bob"
+  },
+  "expected": true
+ },
+ {
+  "name": "sess-owned-4",
+  "op": "session_owned",
+  "input": {
+   "entry": null,
+   "username": "bob"
+  },
+  "expected": false
+ },
+ {
+  "name": "sess-owned-5",
+  "op": "session_owned",
+  "input": {
+   "entry": "x",
+   "username": "bob"
+  },
+  "expected": false
+ },
+ {
+  "name": "origin-0",
+  "op": "ws_origin_allowed",
+  "input": {
+   "origin": "",
+   "netloc": "panel.example"
+  },
+  "expected": true
+ },
+ {
+  "name": "origin-1",
+  "op": "ws_origin_allowed",
+  "input": {
+   "origin": null,
+   "netloc": "panel.example"
+  },
+  "expected": true
+ },
+ {
+  "name": "origin-2",
+  "op": "ws_origin_allowed",
+  "input": {
+   "origin": "https://panel.example",
+   "netloc": "panel.example"
+  },
+  "expected": true
+ },
+ {
+  "name": "origin-3",
+  "op": "ws_origin_allowed",
+  "input": {
+   "origin": "https://evil.example",
+   "netloc": "panel.example"
+  },
+  "expected": false
+ },
+ {
+  "name": "origin-4",
+  "op": "ws_origin_allowed",
+  "input": {
+   "origin": "https://panel.example:9527/x",
+   "netloc": "panel.example:9527"
+  },
+  "expected": true
+ },
+ {
+  "name": "origin-5",
+  "op": "ws_origin_allowed",
+  "input": {
+   "origin": "panel.example",
+   "netloc": "panel.example"
+  },
+  "expected": false
+ },
+ {
+  "name": "origin-6",
+  "op": "ws_origin_allowed",
+  "input": {
+   "origin": "  https://panel.example  ",
+   "netloc": "panel.example"
+  },
+  "expected": true
+ },
+ {
+  "name": "auth-none",
+  "op": "require_auth_decision",
+  "input": {
+   "session": null
+  },
+  "expected": [
+   false,
+   401,
+   "未登录"
+  ]
+ },
+ {
+  "name": "auth-ok",
+  "op": "require_auth_decision",
+  "input": {
+   "session": "alice"
+  },
+  "expected": [
+   true,
+   "alice"
+  ]
+ },
+ {
+  "name": "auth-empty",
+  "op": "require_auth_decision",
+  "input": {
+   "session": ""
+  },
+  "expected": [
+   true,
+   ""
+  ]
+ },
+ {
+  "name": "ticket-create",
+  "op": "ticket_create",
+  "input": {
+   "tickets": {
+    "old": {
+     "username": "a",
+     "expires": 100
+    },
+    "live": {
+     "username": "b",
+     "expires": 200
+    }
+   },
+   "ticket": "t1",
+   "username": "alice",
+   "now": 150
+  },
+  "expected": [
+   {
+    "live": {
+     "username": "b",
+     "expires": 200
+    },
+    "t1": {
+     "username": "alice",
+     "expires": 210
+    }
+   },
+   "t1"
+  ]
+ },
+ {
+  "name": "ticket-create-edge",
+  "op": "ticket_create",
+  "input": {
+   "tickets": {
+    "old": {
+     "username": "a",
+     "expires": 100
+    },
+    "live": {
+     "username": "b",
+     "expires": 200
+    }
+   },
+   "ticket": "t2",
+   "username": "alice",
+   "now": 100
+  },
+  "expected": [
+   {
+    "live": {
+     "username": "b",
+     "expires": 200
+    },
+    "t2": {
+     "username": "alice",
+     "expires": 160
+    }
+   },
+   "t2"
+  ]
+ },
+ {
+  "name": "ticket-create-none",
+  "op": "ticket_create",
+  "input": {
+   "tickets": null,
+   "ticket": "t3",
+   "username": "alice",
+   "now": 0
+  },
+  "expected": [
+   {
+    "t3": {
+     "username": "alice",
+     "expires": 60
+    }
+   },
+   "t3"
+  ]
+ },
+ {
+  "name": "ticket-consume-ok",
+  "op": "ticket_consume",
+  "input": {
+   "tickets": {
+    "old": {
+     "username": "a",
+     "expires": 100
+    },
+    "live": {
+     "username": "b",
+     "expires": 200
+    }
+   },
+   "ticket": "live",
+   "now": 150
+  },
+  "expected": [
+   "b",
+   {
+    "old": {
+     "username": "a",
+     "expires": 100
+    }
+   }
+  ]
+ },
+ {
+  "name": "ticket-consume-expired",
+  "op": "ticket_consume",
+  "input": {
+   "tickets": {
+    "old": {
+     "username": "a",
+     "expires": 100
+    },
+    "live": {
+     "username": "b",
+     "expires": 200
+    }
+   },
+   "ticket": "old",
+   "now": 100
+  },
+  "expected": [
+   null,
+   {
+    "live": {
+     "username": "b",
+     "expires": 200
+    }
+   }
+  ]
+ },
+ {
+  "name": "ticket-consume-missing",
+  "op": "ticket_consume",
+  "input": {
+   "tickets": {
+    "old": {
+     "username": "a",
+     "expires": 100
+    },
+    "live": {
+     "username": "b",
+     "expires": 200
+    }
+   },
+   "ticket": "nope",
+   "now": 0
+  },
+  "expected": [
+   null,
+   {
+    "old": {
+     "username": "a",
+     "expires": 100
+    },
+    "live": {
+     "username": "b",
+     "expires": 200
+    }
+   }
+  ]
+ },
+ {
+  "name": "ticket-consume-empty",
+  "op": "ticket_consume",
+  "input": {
+   "tickets": {
+    "old": {
+     "username": "a",
+     "expires": 100
+    },
+    "live": {
+     "username": "b",
+     "expires": 200
+    }
+   },
+   "ticket": "",
+   "now": 0
+  },
+  "expected": [
+   null,
+   {
+    "old": {
+     "username": "a",
+     "expires": 100
+    },
+    "live": {
+     "username": "b",
+     "expires": 200
+    }
+   }
+  ]
+ },
+ {
+  "name": "ws-cookie",
+  "op": "ws_auth_decision",
+  "input": {
+   "cookie_session": "dave",
+   "protocols": "sess-a",
+   "sessions": {
+    "sess-a": "alice"
+   },
+   "tickets": {
+    "tok1": {
+     "username": "carol",
+     "expires": 500
+    }
+   },
+   "now": 100
+  },
+  "expected": [
+   "dave",
+   null,
+   {
+    "tok1": {
+     "username": "carol",
+     "expires": 500
+    }
+   }
+  ]
+ },
+ {
+  "name": "ws-session",
+  "op": "ws_auth_decision",
+  "input": {
+   "cookie_session": null,
+   "protocols": "other, sess-a",
+   "sessions": {
+    "sess-a": "alice"
+   },
+   "tickets": {
+    "tok1": {
+     "username": "carol",
+     "expires": 500
+    }
+   },
+   "now": 100
+  },
+  "expected": [
+   "alice",
+   "sess-a",
+   {
+    "tok1": {
+     "username": "carol",
+     "expires": 500
+    }
+   }
+  ]
+ },
+ {
+  "name": "ws-ticket",
+  "op": "ws_auth_decision",
+  "input": {
+   "cookie_session": null,
+   "protocols": "mbot-ticket-tok1",
+   "sessions": {
+    "sess-a": "alice"
+   },
+   "tickets": {
+    "tok1": {
+     "username": "carol",
+     "expires": 500
+    }
+   },
+   "now": 100
+  },
+  "expected": [
+   "carol",
+   "mbot-ticket-tok1",
+   {}
+  ]
+ },
+ {
+  "name": "ws-order",
+  "op": "ws_auth_decision",
+  "input": {
+   "cookie_session": null,
+   "protocols": "mbot-ticket-tok1, sess-a",
+   "sessions": {
+    "sess-a": "alice"
+   },
+   "tickets": {
+    "tok1": {
+     "username": "carol",
+     "expires": 500
+    }
+   },
+   "now": 100
+  },
+  "expected": [
+   "alice",
+   "sess-a",
+   {
+    "tok1": {
+     "username": "carol",
+     "expires": 500
+    }
+   }
+  ]
+ },
+ {
+  "name": "ws-none",
+  "op": "ws_auth_decision",
+  "input": {
+   "cookie_session": null,
+   "protocols": "nope",
+   "sessions": {
+    "sess-a": "alice"
+   },
+   "tickets": {
+    "tok1": {
+     "username": "carol",
+     "expires": 500
+    }
+   },
+   "now": 100
+  },
+  "expected": [
+   null,
+   null,
+   {
+    "tok1": {
+     "username": "carol",
+     "expires": 500
+    }
+   }
+  ]
+ },
+ {
+  "name": "ws-expired-ticket",
+  "op": "ws_auth_decision",
+  "input": {
+   "cookie_session": null,
+   "protocols": "mbot-ticket-tok1",
+   "sessions": {},
+   "tickets": {
+    "tok1": {
+     "username": "carol",
+     "expires": 500
+    }
+   },
+   "now": 500
+  },
+  "expected": [
+   null,
+   null,
+   {}
+  ]
+ },
+ {
+  "name": "hk-unknown",
+  "op": "host_key_error_message",
+  "input": {
+   "kind": "unknown",
+   "host": "203.0.113.10",
+   "port": 22,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "key_type": "ssh-ed25519"
+  },
+  "expected": "未知主机密钥：203.0.113.10:22（ssh-ed25519 SHA256:FakeFingerprint0123456789abcd），请核对指纹后确认"
+ },
+ {
+  "name": "hk-changed",
+  "op": "host_key_error_message",
+  "input": {
+   "kind": "changed",
+   "host": "203.0.113.10",
+   "port": 16789,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "key_type": "ssh-rsa"
+  },
+  "expected": "主机密钥已变更：203.0.113.10:16789（ssh-rsa SHA256:FakeFingerprint0123456789abcd），请核对后确认是否替换"
+ },
+ {
+  "name": "fp-empty",
+  "op": "host_key_fingerprints",
+  "input": {
+   "raw_bytes": [],
+   "md5_bytes": []
+  },
+  "expected": {
+   "sha256": "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU",
+   "md5": ""
+  }
+ },
+ {
+  "name": "fp-abc",
+  "op": "host_key_fingerprints",
+  "input": {
+   "raw_bytes": [
+    97,
+    98,
+    99
+   ],
+   "md5_bytes": [
+    0,
+    15,
+    255,
+    16
+   ]
+  },
+  "expected": {
+   "sha256": "SHA256:ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0",
+   "md5": "00:0f:ff:10"
+  }
+ },
+ {
+  "name": "fp-none",
+  "op": "host_key_fingerprints",
+  "input": {
+   "raw_bytes": null,
+   "md5_bytes": null
+  },
+  "expected": {
+   "sha256": "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU",
+   "md5": ""
+  }
+ },
+ {
+  "name": "pending-filter",
+  "op": "pending_filter",
+  "input": {
+   "data": {
+    "a:22": {
+     "host": "a",
+     "port": 22,
+     "expires": 200
+    },
+    "b:22": {
+     "host": "b",
+     "port": 22,
+     "expires": 100
+    },
+    "c:22": {
+     "host": "c",
+     "port": 22,
+     "expires": true
+    },
+    "d:22": "junk"
+   },
+   "now": 100
+  },
+  "expected": {
+   "a:22": {
+    "host": "a",
+    "port": 22,
+    "expires": 200
+   }
+  }
+ },
+ {
+  "name": "pending-filter-none",
+  "op": "pending_filter",
+  "input": {
+   "data": null,
+   "now": 100
+  },
+  "expected": {}
+ },
+ {
+  "name": "pending-record",
+  "op": "pending_record",
+  "input": {
+   "host": "203.0.113.10",
+   "port": 22,
+   "key_b64": "AAAAfake",
+   "key_type": "ssh-ed25519",
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "md5": "aa:bb",
+   "now": 1000
+  },
+  "expected": [
+   "203.0.113.10:22",
+   {
+    "host": "203.0.113.10",
+    "port": 22,
+    "key_b64": "AAAAfake",
+    "key_type": "ssh-ed25519",
+    "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+    "md5_fingerprint": "aa:bb",
+    "expires": 1600
+   }
+  ]
+ },
+ {
+  "name": "pending-take-ok",
+  "op": "pending_take",
+  "input": {
+   "records": {
+    "203.0.113.10:22": {
+     "host": "203.0.113.10",
+     "port": 22,
+     "key_type": "ssh-ed25519",
+     "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+     "md5_fingerprint": "aa:bb",
+     "expires": 1600
+    }
+   },
+   "host": "203.0.113.10",
+   "port": 22,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "rebuild_ok": true
+  },
+  "expected": [
+   {
+    "host": "203.0.113.10",
+    "port": 22,
+    "key_type": "ssh-ed25519",
+    "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+    "md5_fingerprint": "aa:bb",
+    "expires": 1600
+   },
+   {}
+  ]
+ },
+ {
+  "name": "pending-take-rebuild-fail",
+  "op": "pending_take",
+  "input": {
+   "records": {
+    "203.0.113.10:22": {
+     "host": "203.0.113.10",
+     "port": 22,
+     "key_type": "ssh-ed25519",
+     "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+     "md5_fingerprint": "aa:bb",
+     "expires": 1600
+    }
+   },
+   "host": "203.0.113.10",
+   "port": 22,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "rebuild_ok": false
+  },
+  "expected": [
+   null,
+   {}
+  ]
+ },
+ {
+  "name": "pending-take-fp-mismatch",
+  "op": "pending_take",
+  "input": {
+   "records": {
+    "203.0.113.10:22": {
+     "host": "203.0.113.10",
+     "port": 22,
+     "key_type": "ssh-ed25519",
+     "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+     "md5_fingerprint": "aa:bb",
+     "expires": 1600
+    }
+   },
+   "host": "203.0.113.10",
+   "port": 22,
+   "fp": "SHA256:other",
+   "rebuild_ok": true
+  },
+  "expected": [
+   null,
+   {
+    "203.0.113.10:22": {
+     "host": "203.0.113.10",
+     "port": 22,
+     "key_type": "ssh-ed25519",
+     "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+     "md5_fingerprint": "aa:bb",
+     "expires": 1600
+    }
+   }
+  ]
+ },
+ {
+  "name": "pending-take-missing",
+  "op": "pending_take",
+  "input": {
+   "records": {
+    "203.0.113.10:22": {
+     "host": "203.0.113.10",
+     "port": 22,
+     "key_type": "ssh-ed25519",
+     "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+     "md5_fingerprint": "aa:bb",
+     "expires": 1600
+    }
+   },
+   "host": "198.51.100.9",
+   "port": 22,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "rebuild_ok": true
+  },
+  "expected": [
+   null,
+   {
+    "203.0.113.10:22": {
+     "host": "203.0.113.10",
+     "port": 22,
+     "key_type": "ssh-ed25519",
+     "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+     "md5_fingerprint": "aa:bb",
+     "expires": 1600
+    }
+   }
+  ]
+ },
+ {
+  "name": "pending-list",
+  "op": "pending_list",
+  "input": {
+   "records": {
+    "203.0.113.10:22": {
+     "host": "203.0.113.10",
+     "port": 22,
+     "key_type": "ssh-ed25519",
+     "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+     "md5_fingerprint": "aa:bb",
+     "expires": 1600
+    }
+   },
+   "now": 1000
+  },
+  "expected": [
+   {
+    "host": "203.0.113.10",
+    "port": 22,
+    "key_type": "ssh-ed25519",
+    "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+    "md5_fingerprint": "aa:bb",
+    "expires_in_seconds": 600
+   }
+  ]
+ },
+ {
+  "name": "pending-list-empty",
+  "op": "pending_list",
+  "input": {
+   "records": {},
+   "now": 0
+  },
+  "expected": []
+ },
+ {
+  "name": "norm-fp-0",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fp": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "norm-fp-1",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fp": ""
+  },
+  "expected": ""
+ },
+ {
+  "name": "norm-fp-2",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fp": "SHA256:AbC:dEf "
+  },
+  "expected": "abcdef"
+ },
+ {
+  "name": "norm-fp-3",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fp": "abc def"
+  },
+  "expected": "abcdef"
+ },
+ {
+  "name": "norm-fp-4",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fp": "sha256:SHA256:AbC"
+  },
+  "expected": "sha256abc"
+ },
+ {
+  "name": "norm-fp-5",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fp": "AA:BB:CC"
+  },
+  "expected": "aabbcc"
+ },
+ {
+  "name": "fp-match-0",
+  "op": "fingerprints_match",
+  "input": {
+   "a": "SHA256:AbC",
+   "b": "abc"
+  },
+  "expected": true
+ },
+ {
+  "name": "fp-match-1",
+  "op": "fingerprints_match",
+  "input": {
+   "a": "SHA256:AbC",
+   "b": "abd"
+  },
+  "expected": false
+ },
+ {
+  "name": "fp-match-2",
+  "op": "fingerprints_match",
+  "input": {
+   "a": "",
+   "b": ""
+  },
+  "expected": false
+ },
+ {
+  "name": "fp-match-3",
+  "op": "fingerprints_match",
+  "input": {
+   "a": null,
+   "b": "abc"
+  },
+  "expected": false
+ },
+ {
+  "name": "fp-match-4",
+  "op": "fingerprints_match",
+  "input": {
+   "a": "aa:bb",
+   "b": "AABB"
+  },
+  "expected": true
+ },
+ {
+  "name": "expected-ok",
+  "op": "expected_host_record",
+  "input": {
+   "host": "203.0.113.10",
+   "port": "16789",
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "source": null,
+   "instance": "inst-fake",
+   "now": 123
+  },
+  "expected": [
+   true,
+   {
+    "host": "203.0.113.10",
+    "port": 16789,
+    "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+    "source": "manual",
+    "instance": "inst-fake",
+    "created_at": 123
+   }
+  ]
+ },
+ {
+  "name": "expected-no-host",
+  "op": "expected_host_record",
+  "input": {
+   "host": "",
+   "port": 22,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "source": "manual",
+   "instance": null,
+   "now": 0
+  },
+  "expected": [
+   false,
+   "host 与 fingerprint 必填"
+  ]
+ },
+ {
+  "name": "expected-no-fp",
+  "op": "expected_host_record",
+  "input": {
+   "host": "203.0.113.10",
+   "port": 22,
+   "fp": null,
+   "source": "manual",
+   "instance": null,
+   "now": 0
+  },
+  "expected": [
+   false,
+   "host 与 fingerprint 必填"
+  ]
+ },
+ {
+  "name": "classify",
+  "op": "classify_mismatch",
+  "input": {
+   "reinstalled": true
+  },
+  "expected": [
+   {
+    "code": "reinstall",
+    "zh": "主机刚重装 / DD / 换系统，主机密钥重新生成了",
+    "en": "Host was reinstalled / DD / OS replaced, host key was regenerated"
+   },
+   {
+    "code": "ip_reused",
+    "zh": "公网 IP 被回收重分，连到了另一台主机",
+    "en": "Public IP was recycled and reassigned to another host"
+   },
+   {
+    "code": "mitm",
+    "zh": "中间人拦截，正在冒充这台主机",
+    "en": "Man-in-the-middle intercepting and impersonating this host"
+   }
+  ]
+ },
+ {
+  "name": "classify-false",
+  "op": "classify_mismatch",
+  "input": {
+   "reinstalled": false
+  },
+  "expected": [
+   {
+    "code": "reinstall",
+    "zh": "主机刚重装 / DD / 换系统，主机密钥重新生成了",
+    "en": "Host was reinstalled / DD / OS replaced, host key was regenerated"
+   },
+   {
+    "code": "ip_reused",
+    "zh": "公网 IP 被回收重分，连到了另一台主机",
+    "en": "Public IP was recycled and reassigned to another host"
+   },
+   {
+    "code": "mitm",
+    "zh": "中间人拦截，正在冒充这台主机",
+    "en": "Man-in-the-middle intercepting and impersonating this host"
+   }
+  ]
+ },
+ {
+  "name": "known-22",
+  "op": "known_hosts_name",
+  "input": {
+   "host": "203.0.113.10",
+   "port": 22
+  },
+  "expected": "203.0.113.10"
+ },
+ {
+  "name": "known-alt",
+  "op": "known_hosts_name",
+  "input": {
+   "host": "203.0.113.10",
+   "port": 16789
+  },
+  "expected": "[203.0.113.10]:16789"
+ },
+ {
+  "name": "known-write-new",
+  "op": "known_hosts_write",
+  "input": {
+   "lines": [
+    "203.0.113.10 ssh-ed25519 AAAAold\n",
+    "other.example ssh-rsa AAAAx\n",
+    "\n"
+   ],
+   "name": "new.example",
+   "key_type": "ssh-ed25519",
+   "key_b64": "AAAAnew",
+   "replace": false
+  },
+  "expected": [
+   true,
+   [
+    "203.0.113.10 ssh-ed25519 AAAAold\n",
+    "other.example ssh-rsa AAAAx\n",
+    "\n",
+    "new.example ssh-ed25519 AAAAnew\n"
+   ]
+  ]
+ },
+ {
+  "name": "known-write-hit-noreplace",
+  "op": "known_hosts_write",
+  "input": {
+   "lines": [
+    "203.0.113.10 ssh-ed25519 AAAAold\n",
+    "other.example ssh-rsa AAAAx\n",
+    "\n"
+   ],
+   "name": "203.0.113.10",
+   "key_type": "ssh-ed25519",
+   "key_b64": "AAAAnew",
+   "replace": false
+  },
+  "expected": [
+   false,
+   [
+    "203.0.113.10 ssh-ed25519 AAAAold\n",
+    "other.example ssh-rsa AAAAx\n",
+    "\n"
+   ]
+  ]
+ },
+ {
+  "name": "known-write-replace",
+  "op": "known_hosts_write",
+  "input": {
+   "lines": [
+    "203.0.113.10 ssh-ed25519 AAAAold\n",
+    "other.example ssh-rsa AAAAx\n",
+    "\n"
+   ],
+   "name": "203.0.113.10",
+   "key_type": "ssh-ed25519",
+   "key_b64": "AAAAnew",
+   "replace": true
+  },
+  "expected": [
+   true,
+   [
+    "other.example ssh-rsa AAAAx\n",
+    "\n",
+    "203.0.113.10 ssh-ed25519 AAAAnew\n"
+   ]
+  ]
+ },
+ {
+  "name": "confirm-0",
+  "op": "confirm_host_decision",
+  "input": {
+   "taken": null,
+   "written": true,
+   "expected_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "record_fp": "SHA256:FakeFingerprint0123456789abcd"
+  },
+  "expected": [
+   false
+  ]
+ },
+ {
+  "name": "confirm-1",
+  "op": "confirm_host_decision",
+  "input": {
+   "taken": {
+    "x": 1
+   },
+   "written": false,
+   "expected_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "record_fp": "SHA256:FakeFingerprint0123456789abcd"
+  },
+  "expected": [
+   false
+  ]
+ },
+ {
+  "name": "confirm-2",
+  "op": "confirm_host_decision",
+  "input": {
+   "taken": {
+    "x": 1
+   },
+   "written": true,
+   "expected_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "record_fp": "SHA256:FakeFingerprint0123456789abcd"
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "confirm-3",
+  "op": "confirm_host_decision",
+  "input": {
+   "taken": {
+    "x": 1
+   },
+   "written": true,
+   "expected_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "record_fp": "SHA256:other"
+  },
+  "expected": [
+   true,
+   "clear_expected"
+  ]
+ },
+ {
+  "name": "confirm-4",
+  "op": "confirm_host_decision",
+  "input": {
+   "taken": {
+    "x": 1
+   },
+   "written": true,
+   "expected_fp": null,
+   "record_fp": "SHA256:FakeFingerprint0123456789abcd"
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "gateway-pass",
+  "op": "gateway_host_decision",
+  "input": {
+   "stored": [
+    {
+     "name": "203.0.113.10",
+     "b64": "AAAAold"
+    }
+   ],
+   "actual_name": "203.0.113.10",
+   "actual_b64": "AAAAold",
+   "first_fp": "SHA256:FakeFingerprint0123456789abcd"
+  },
+  "expected": [
+   "pass"
+  ]
+ },
+ {
+  "name": "gateway-changed",
+  "op": "gateway_host_decision",
+  "input": {
+   "stored": [
+    {
+     "name": "203.0.113.10",
+     "b64": "AAAAold"
+    }
+   ],
+   "actual_name": "203.0.113.10",
+   "actual_b64": "AAAAnew",
+   "first_fp": "SHA256:FakeFingerprint0123456789abcd"
+  },
+  "expected": [
+   "changed",
+   "SHA256:FakeFingerprint0123456789abcd"
+  ]
+ },
+ {
+  "name": "gateway-unknown",
+  "op": "gateway_host_decision",
+  "input": {
+   "stored": [],
+   "actual_name": "203.0.113.10",
+   "actual_b64": "AAAAnew",
+   "first_fp": "SHA256:FakeFingerprint0123456789abcd"
+  },
+  "expected": [
+   "unknown"
+  ]
+ },
+ {
+  "name": "missing-0",
+  "op": "missing_host_decision",
+  "input": {
+   "expected_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "auto_trust": false
+  },
+  "expected": [
+   "auto_write"
+  ]
+ },
+ {
+  "name": "missing-1",
+  "op": "missing_host_decision",
+  "input": {
+   "expected_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "fp": "SHA256:x",
+   "auto_trust": false
+  },
+  "expected": [
+   "pending",
+   "changed",
+   "reasons"
+  ]
+ },
+ {
+  "name": "missing-2",
+  "op": "missing_host_decision",
+  "input": {
+   "expected_fp": null,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "auto_trust": true
+  },
+  "expected": [
+   "auto_write"
+  ]
+ },
+ {
+  "name": "missing-3",
+  "op": "missing_host_decision",
+  "input": {
+   "expected_fp": null,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "auto_trust": false
+  },
+  "expected": [
+   "pending",
+   "unknown"
+  ]
+ },
+ {
+  "name": "hosts-dict",
+  "op": "hosts_parse",
+  "input": {
+   "data": {
+    "hosts": [
+     {
+      "id": 1
+     },
+     {
+      "id": 2
+     }
+    ]
+   },
+   "exists": true
+  },
+  "expected": [
+   {
+    "id": 1
+   },
+   {
+    "id": 2
+   }
+  ]
+ },
+ {
+  "name": "hosts-list",
+  "op": "hosts_parse",
+  "input": {
+   "data": [
+    {
+     "id": 1
+    }
+   ],
+   "exists": true
+  },
+  "expected": [
+   {
+    "id": 1
+   }
+  ]
+ },
+ {
+  "name": "hosts-missing-file",
+  "op": "hosts_parse",
+  "input": {
+   "data": [
+    {
+     "id": 1
+    }
+   ],
+   "exists": false
+  },
+  "expected": []
+ },
+ {
+  "name": "hosts-junk",
+  "op": "hosts_parse",
+  "input": {
+   "data": {
+    "x": 1
+   },
+   "exists": true
+  },
+  "expected": []
+ },
+ {
+  "name": "get-host-num",
+  "op": "get_host",
+  "input": {
+   "hosts": [
+    {
+     "id": 1,
+     "name": "a"
+    },
+    {
+     "name": "b"
+    },
+    {
+     "id": "3",
+     "name": "c"
+    }
+   ],
+   "id": 1
+  },
+  "expected": {
+   "id": 1,
+   "name": "a"
+  }
+ },
+ {
+  "name": "get-host-str",
+  "op": "get_host",
+  "input": {
+   "hosts": [
+    {
+     "id": 1,
+     "name": "a"
+    },
+    {
+     "name": "b"
+    },
+    {
+     "id": "3",
+     "name": "c"
+    }
+   ],
+   "id": "3"
+  },
+  "expected": {
+   "id": "3",
+   "name": "c"
+  }
+ },
+ {
+  "name": "get-host-none-id",
+  "op": "get_host",
+  "input": {
+   "hosts": [
+    {
+     "id": 1,
+     "name": "a"
+    },
+    {
+     "name": "b"
+    },
+    {
+     "id": "3",
+     "name": "c"
+    }
+   ],
+   "id": null
+  },
+  "expected": {
+   "name": "b"
+  }
+ },
+ {
+  "name": "get-host-missing",
+  "op": "get_host",
+  "input": {
+   "hosts": [
+    {
+     "id": 1,
+     "name": "a"
+    },
+    {
+     "name": "b"
+    },
+    {
+     "id": "3",
+     "name": "c"
+    }
+   ],
+   "id": 99
+  },
+  "expected": null
+ },
+ {
+  "name": "constants",
+  "op": "ssh_constants",
+  "input": {},
+  "expected": {
+   "connect_timeout": 10,
+   "banner_timeout": 10,
+   "buffer_lines": 1000,
+   "max_sessions": 20,
+   "idle_minutes": 30,
+   "grace_seconds": 5,
+   "cleanup_interval": 60,
+   "poll_interval": 0.02,
+   "ticket_ttl": 60,
+   "ticket_prefix": "mbot-ticket-",
+   "pending_ttl": 600,
+   "banner_command": "uname -a; uptime; df -h /; free -h",
+   "cookie_name": "mbot_session"
+  }
+ }
+]

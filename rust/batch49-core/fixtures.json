@@ -1,0 +1,1968 @@
+[
+ {
+  "name": "kwargs-0",
+  "op": "connect_kwargs",
+  "input": {
+   "host": "203.0.113.10",
+   "port": 16789,
+   "username": "root",
+   "key_path": "/fake/key",
+   "key_exists": false,
+   "password_present": true
+  },
+  "expected": [
+   false,
+   "密钥文件不存在：/fake/key"
+  ]
+ },
+ {
+  "name": "kwargs-1",
+  "op": "connect_kwargs",
+  "input": {
+   "host": "203.0.113.10",
+   "port": 16789,
+   "username": "root",
+   "key_path": "/fake/key",
+   "key_exists": true,
+   "password_present": false
+  },
+  "expected": [
+   true,
+   {
+    "hostname": "203.0.113.10",
+    "port": 16789,
+    "username": "root",
+    "timeout": 10,
+    "banner_timeout": 10,
+    "key_filename": "/fake/key",
+    "look_for_keys": false
+   }
+  ]
+ },
+ {
+  "name": "kwargs-2",
+  "op": "connect_kwargs",
+  "input": {
+   "host": "203.0.113.10",
+   "port": 16789,
+   "username": "root",
+   "key_path": null,
+   "key_exists": false,
+   "password_present": true
+  },
+  "expected": [
+   true,
+   {
+    "hostname": "203.0.113.10",
+    "port": 16789,
+    "username": "root",
+    "timeout": 10,
+    "banner_timeout": 10,
+    "password_present": true,
+    "look_for_keys": false,
+    "allow_agent": false
+   }
+  ]
+ },
+ {
+  "name": "kwargs-3",
+  "op": "connect_kwargs",
+  "input": {
+   "host": "203.0.113.10",
+   "port": 16789,
+   "username": "root",
+   "key_path": null,
+   "key_exists": false,
+   "password_present": false
+  },
+  "expected": [
+   true,
+   {
+    "hostname": "203.0.113.10",
+    "port": 16789,
+    "username": "root",
+    "timeout": 10,
+    "banner_timeout": 10
+   }
+  ]
+ },
+ {
+  "name": "kwargs-4",
+  "op": "connect_kwargs",
+  "input": {
+   "host": "203.0.113.10",
+   "port": 16789,
+   "username": "root",
+   "key_path": "",
+   "key_exists": false,
+   "password_present": true
+  },
+  "expected": [
+   true,
+   {
+    "hostname": "203.0.113.10",
+    "port": 16789,
+    "username": "root",
+    "timeout": 10,
+    "banner_timeout": 10,
+    "password_present": true,
+    "look_for_keys": false,
+    "allow_agent": false
+   }
+  ]
+ },
+ {
+  "name": "badhost-0",
+  "op": "bad_host_key_decision",
+  "input": {
+   "got_fp": null,
+   "pinned_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "expected_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "console": false
+  },
+  "expected": [
+   "rethrow"
+  ]
+ },
+ {
+  "name": "badhost-1",
+  "op": "bad_host_key_decision",
+  "input": {
+   "got_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "pinned_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "expected_fp": null,
+   "console": false
+  },
+  "expected": [
+   "auto_replace_retry"
+  ]
+ },
+ {
+  "name": "badhost-2",
+  "op": "bad_host_key_decision",
+  "input": {
+   "got_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "pinned_fp": "SHA256:other",
+   "expected_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "console": false
+  },
+  "expected": [
+   "pending",
+   "changed",
+   "SHA256:FakeFingerprint0123456789abcd",
+   [
+    {
+     "code": "reinstall",
+     "zh": "主机刚重装 / DD / 换系统，主机密钥重新生成了",
+     "en": "Host was reinstalled / DD / OS replaced, host key was regenerated"
+    },
+    {
+     "code": "ip_reused",
+     "zh": "公网 IP 被回收重分，连到了另一台主机",
+     "en": "Public IP was recycled and reassigned to another host"
+    },
+    {
+     "code": "mitm",
+     "zh": "中间人拦截，正在冒充这台主机",
+     "en": "Man-in-the-middle intercepting and impersonating this host"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "badhost-3",
+  "op": "bad_host_key_decision",
+  "input": {
+   "got_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "pinned_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "expected_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "console": true
+  },
+  "expected": [
+   "pending",
+   "changed",
+   "SHA256:FakeFingerprint0123456789abcd",
+   null
+  ]
+ },
+ {
+  "name": "badhost-4",
+  "op": "bad_host_key_decision",
+  "input": {
+   "got_fp": "",
+   "pinned_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "expected_fp": "SHA256:FakeFingerprint0123456789abcd",
+   "console": false
+  },
+  "expected": [
+   "rethrow"
+  ]
+ },
+ {
+  "name": "console-banner",
+  "op": "console_banner",
+  "input": {},
+  "expected": "已连接到实例串行控制台\n（实例的串口输出将显示在这里，登录提示出现后输入 root 及密码登录）"
+ },
+ {
+  "name": "sysinfo-bytes",
+  "op": "fetch_sysinfo_text",
+  "input": {
+   "raw": [
+    76,
+    105,
+    110,
+    117,
+    120,
+    255
+   ],
+   "is_bytes": true,
+   "failed": false
+  },
+  "expected": "Linux�"
+ },
+ {
+  "name": "sysinfo-str",
+  "op": "fetch_sysinfo_text",
+  "input": {
+   "raw": "Linux fake",
+   "is_bytes": false,
+   "failed": false
+  },
+  "expected": "Linux fake"
+ },
+ {
+  "name": "sysinfo-failed",
+  "op": "fetch_sysinfo_text",
+  "input": {
+   "raw": "x",
+   "is_bytes": false,
+   "failed": true
+  },
+  "expected": ""
+ },
+ {
+  "name": "sysinfo-num",
+  "op": "fetch_sysinfo_text",
+  "input": {
+   "raw": 42,
+   "is_bytes": false,
+   "failed": false
+  },
+  "expected": "42"
+ },
+ {
+  "name": "send-str",
+  "op": "send_decision",
+  "input": {
+   "channel_present": true,
+   "data": "ls -la\n"
+  },
+  "expected": [
+   true,
+   7
+  ]
+ },
+ {
+  "name": "send-bytes",
+  "op": "send_decision",
+  "input": {
+   "channel_present": true,
+   "data": [
+    104,
+    105,
+    10
+   ]
+  },
+  "expected": [
+   true,
+   3
+  ]
+ },
+ {
+  "name": "send-absent",
+  "op": "send_decision",
+  "input": {
+   "channel_present": false,
+   "data": "x"
+  },
+  "expected": [
+   false,
+   "SSH 会话未连接"
+  ]
+ },
+ {
+  "name": "send-unicode",
+  "op": "send_decision",
+  "input": {
+   "channel_present": true,
+   "data": "中文"
+  },
+  "expected": [
+   true,
+   6
+  ]
+ },
+ {
+  "name": "recv-0",
+  "op": "recv_decision",
+  "input": {
+   "channel_present": true,
+   "ready": true,
+   "data_len": 5,
+   "error": null
+  },
+  "expected": 5
+ },
+ {
+  "name": "recv-1",
+  "op": "recv_decision",
+  "input": {
+   "channel_present": false,
+   "ready": true,
+   "data_len": 5,
+   "error": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "recv-2",
+  "op": "recv_decision",
+  "input": {
+   "channel_present": true,
+   "ready": false,
+   "data_len": 5,
+   "error": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "recv-3",
+  "op": "recv_decision",
+  "input": {
+   "channel_present": true,
+   "ready": true,
+   "data_len": 5,
+   "error": "err"
+  },
+  "expected": ""
+ },
+ {
+  "name": "active-0",
+  "op": "session_is_active",
+  "input": {
+   "active": true,
+   "channel_present": true,
+   "closed": false,
+   "transport_present": true,
+   "transport_active": true,
+   "proxy_present": true,
+   "proxy_active": true
+  },
+  "expected": true
+ },
+ {
+  "name": "active-1",
+  "op": "session_is_active",
+  "input": {
+   "active": false,
+   "channel_present": true,
+   "closed": false,
+   "transport_present": true,
+   "transport_active": true,
+   "proxy_present": true,
+   "proxy_active": true
+  },
+  "expected": false
+ },
+ {
+  "name": "active-2",
+  "op": "session_is_active",
+  "input": {
+   "active": true,
+   "channel_present": false,
+   "closed": false,
+   "transport_present": true,
+   "transport_active": true,
+   "proxy_present": true,
+   "proxy_active": true
+  },
+  "expected": false
+ },
+ {
+  "name": "active-3",
+  "op": "session_is_active",
+  "input": {
+   "active": true,
+   "channel_present": true,
+   "closed": true,
+   "transport_present": true,
+   "transport_active": true,
+   "proxy_present": true,
+   "proxy_active": true
+  },
+  "expected": false
+ },
+ {
+  "name": "active-4",
+  "op": "session_is_active",
+  "input": {
+   "active": true,
+   "channel_present": true,
+   "closed": false,
+   "transport_present": true,
+   "transport_active": false,
+   "proxy_present": true,
+   "proxy_active": true
+  },
+  "expected": false
+ },
+ {
+  "name": "active-5",
+  "op": "session_is_active",
+  "input": {
+   "active": true,
+   "channel_present": true,
+   "closed": false,
+   "transport_present": false,
+   "transport_active": false,
+   "proxy_present": true,
+   "proxy_active": true
+  },
+  "expected": true
+ },
+ {
+  "name": "active-6",
+  "op": "session_is_active",
+  "input": {
+   "active": true,
+   "channel_present": true,
+   "closed": false,
+   "transport_present": true,
+   "transport_active": true,
+   "proxy_present": true,
+   "proxy_active": false
+  },
+  "expected": false
+ },
+ {
+  "name": "capacity-0",
+  "op": "manager_capacity",
+  "input": {
+   "count": 0
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "capacity-1",
+  "op": "manager_capacity",
+  "input": {
+   "count": 19
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "capacity-2",
+  "op": "manager_capacity",
+  "input": {
+   "count": 20
+  },
+  "expected": [
+   false,
+   "SSH 会话已满（20 个），请先关闭一些"
+  ]
+ },
+ {
+  "name": "capacity-3",
+  "op": "manager_capacity",
+  "input": {
+   "count": 21
+  },
+  "expected": [
+   false,
+   "SSH 会话已满（20 个），请先关闭一些"
+  ]
+ },
+ {
+  "name": "record-ssh",
+  "op": "session_record",
+  "input": {
+   "kind": "ssh",
+   "host": "203.0.113.10",
+   "port": 22,
+   "username": "root",
+   "host_id": "host-fake",
+   "creator": "alice",
+   "banner": "hi\nthere\n",
+   "now": 1000
+  },
+  "expected": {
+   "session": true,
+   "host": "203.0.113.10",
+   "port": 22,
+   "username": "root",
+   "host_id": "host-fake",
+   "creator": "alice",
+   "kind": "ssh",
+   "created_at": 1000,
+   "last_active": 1000,
+   "output_buffer": [
+    "hi\n",
+    "there\n"
+   ],
+   "ws_connected": false,
+   "disconnected_at": null,
+   "sftp": null,
+   "sftp_home": null
+  }
+ },
+ {
+  "name": "record-console",
+  "op": "session_record",
+  "input": {
+   "kind": "console",
+   "host": "203.0.113.10",
+   "port": 443,
+   "username": "root",
+   "host_id": "inst-fake",
+   "creator": "bob",
+   "banner": null,
+   "now": 5
+  },
+  "expected": {
+   "session": true,
+   "host": "203.0.113.10",
+   "port": 443,
+   "username": "root",
+   "host_id": "inst-fake",
+   "creator": "bob",
+   "kind": "console",
+   "created_at": 5,
+   "last_active": 5,
+   "output_buffer": [],
+   "ws_connected": false,
+   "disconnected_at": null,
+   "sftp": null,
+   "sftp_home": null
+  }
+ },
+ {
+  "name": "reuse-owned",
+  "op": "console_reuse_decision",
+  "input": {
+   "entries": [
+    {
+     "sid": "s1",
+     "kind": "console",
+     "host_id": "inst-1",
+     "active": false,
+     "creator": "alice"
+    },
+    {
+     "sid": "s2",
+     "kind": "console",
+     "host_id": "inst-1",
+     "active": true,
+     "creator": "alice"
+    },
+    {
+     "sid": "s3",
+     "kind": "ssh",
+     "host_id": "inst-1",
+     "active": true,
+     "creator": "bob"
+    }
+   ],
+   "instance_id": "inst-1",
+   "creator": "alice"
+  },
+  "expected": [
+   "reuse",
+   "s2",
+   [
+    "s1"
+   ]
+  ]
+ },
+ {
+  "name": "reuse-other",
+  "op": "console_reuse_decision",
+  "input": {
+   "entries": [
+    {
+     "sid": "s1",
+     "kind": "console",
+     "host_id": "inst-1",
+     "active": false,
+     "creator": "alice"
+    },
+    {
+     "sid": "s2",
+     "kind": "console",
+     "host_id": "inst-1",
+     "active": true,
+     "creator": "alice"
+    },
+    {
+     "sid": "s3",
+     "kind": "ssh",
+     "host_id": "inst-1",
+     "active": true,
+     "creator": "bob"
+    }
+   ],
+   "instance_id": "inst-1",
+   "creator": "bob"
+  },
+  "expected": [
+   false,
+   403,
+   "该实例的串行控制台正被另一用户使用",
+   [
+    "s1"
+   ]
+  ]
+ },
+ {
+  "name": "reuse-create",
+  "op": "console_reuse_decision",
+  "input": {
+   "entries": [
+    {
+     "sid": "s1",
+     "kind": "console",
+     "host_id": "inst-1",
+     "active": false,
+     "creator": "alice"
+    },
+    {
+     "sid": "s2",
+     "kind": "console",
+     "host_id": "inst-1",
+     "active": true,
+     "creator": "alice"
+    },
+    {
+     "sid": "s3",
+     "kind": "ssh",
+     "host_id": "inst-1",
+     "active": true,
+     "creator": "bob"
+    }
+   ],
+   "instance_id": "inst-9",
+   "creator": "alice"
+  },
+  "expected": [
+   "create",
+   []
+  ]
+ },
+ {
+  "name": "reuse-empty",
+  "op": "console_reuse_decision",
+  "input": {
+   "entries": [],
+   "instance_id": "inst-1",
+   "creator": "alice"
+  },
+  "expected": [
+   "create",
+   []
+  ]
+ },
+ {
+  "name": "list-all",
+  "op": "list_sessions",
+  "input": {
+   "entries": [
+    {
+     "sid": "b",
+     "host": "203.0.113.10",
+     "port": 22,
+     "username": "root",
+     "host_id": "h1",
+     "kind": null,
+     "created_at": 200,
+     "created_iso": "t2",
+     "last_iso": "t3",
+     "active": true,
+     "ws_connected": true,
+     "creator": "alice"
+    },
+    {
+     "sid": "a",
+     "host": "203.0.113.10",
+     "port": 16789,
+     "username": "root",
+     "host_id": "h2",
+     "kind": "console",
+     "created_at": 100,
+     "created_iso": "t1",
+     "last_iso": "t1",
+     "active": false,
+     "ws_connected": false,
+     "creator": "bob"
+    },
+    {
+     "sid": "c",
+     "host": "203.0.113.10",
+     "port": 22,
+     "username": "root",
+     "host_id": null,
+     "kind": "ssh",
+     "created_at": 100,
+     "created_iso": "t1",
+     "last_iso": "t4",
+     "active": true,
+     "ws_connected": false,
+     "creator": ""
+    }
+   ],
+   "username": null
+  },
+  "expected": [
+   {
+    "session_id": "a",
+    "host": "203.0.113.10",
+    "port": 16789,
+    "username": "root",
+    "host_id": "h2",
+    "kind": "console",
+    "created_at": "t1",
+    "last_active": "t1",
+    "active": false,
+    "ws_connected": false
+   },
+   {
+    "session_id": "c",
+    "host": "203.0.113.10",
+    "port": 22,
+    "username": "root",
+    "host_id": null,
+    "kind": "ssh",
+    "created_at": "t1",
+    "last_active": "t4",
+    "active": true,
+    "ws_connected": false
+   },
+   {
+    "session_id": "b",
+    "host": "203.0.113.10",
+    "port": 22,
+    "username": "root",
+    "host_id": "h1",
+    "kind": "ssh",
+    "created_at": "t2",
+    "last_active": "t3",
+    "active": true,
+    "ws_connected": true
+   }
+  ]
+ },
+ {
+  "name": "list-alice",
+  "op": "list_sessions",
+  "input": {
+   "entries": [
+    {
+     "sid": "b",
+     "host": "203.0.113.10",
+     "port": 22,
+     "username": "root",
+     "host_id": "h1",
+     "kind": null,
+     "created_at": 200,
+     "created_iso": "t2",
+     "last_iso": "t3",
+     "active": true,
+     "ws_connected": true,
+     "creator": "alice"
+    },
+    {
+     "sid": "a",
+     "host": "203.0.113.10",
+     "port": 16789,
+     "username": "root",
+     "host_id": "h2",
+     "kind": "console",
+     "created_at": 100,
+     "created_iso": "t1",
+     "last_iso": "t1",
+     "active": false,
+     "ws_connected": false,
+     "creator": "bob"
+    },
+    {
+     "sid": "c",
+     "host": "203.0.113.10",
+     "port": 22,
+     "username": "root",
+     "host_id": null,
+     "kind": "ssh",
+     "created_at": 100,
+     "created_iso": "t1",
+     "last_iso": "t4",
+     "active": true,
+     "ws_connected": false,
+     "creator": ""
+    }
+   ],
+   "username": "alice"
+  },
+  "expected": [
+   {
+    "session_id": "c",
+    "host": "203.0.113.10",
+    "port": 22,
+    "username": "root",
+    "host_id": null,
+    "kind": "ssh",
+    "created_at": "t1",
+    "last_active": "t4",
+    "active": true,
+    "ws_connected": false
+   },
+   {
+    "session_id": "b",
+    "host": "203.0.113.10",
+    "port": 22,
+    "username": "root",
+    "host_id": "h1",
+    "kind": "ssh",
+    "created_at": "t2",
+    "last_active": "t3",
+    "active": true,
+    "ws_connected": true
+   }
+  ]
+ },
+ {
+  "name": "cleanup",
+  "op": "cleanup_idle",
+  "input": {
+   "entries": [
+    {
+     "sid": "idle",
+     "last_active": 0,
+     "ws_connected": true,
+     "disconnected_at": null,
+     "active": true
+    },
+    {
+     "sid": "grace",
+     "last_active": 9999,
+     "ws_connected": false,
+     "disconnected_at": 0,
+     "active": true
+    },
+    {
+     "sid": "dead",
+     "last_active": 9999,
+     "ws_connected": true,
+     "disconnected_at": null,
+     "active": false
+    },
+    {
+     "sid": "live",
+     "last_active": 9999,
+     "ws_connected": true,
+     "disconnected_at": null,
+     "active": true
+    },
+    {
+     "sid": "grace-live",
+     "last_active": 9999,
+     "ws_connected": false,
+     "disconnected_at": 9900,
+     "active": true
+    }
+   ],
+   "now": 10000
+  },
+  "expected": [
+   "idle",
+   "grace",
+   "dead"
+  ]
+ },
+ {
+  "name": "append",
+  "op": "append_output",
+  "input": {
+   "buffer": [
+    "a\n"
+   ],
+   "text": "b\nc"
+  },
+  "expected": [
+   "a\n",
+   "b\n",
+   "c"
+  ]
+ },
+ {
+  "name": "append-none",
+  "op": "append_output",
+  "input": {
+   "buffer": null,
+   "text": "x\n"
+  },
+  "expected": [
+   "x\n"
+  ]
+ },
+ {
+  "name": "snapshot",
+  "op": "output_snapshot",
+  "input": {
+   "buffer": [
+    "a\n",
+    "b"
+   ],
+   "exists": true
+  },
+  "expected": "a\nb"
+ },
+ {
+  "name": "snapshot-missing",
+  "op": "output_snapshot",
+  "input": {
+   "buffer": [
+    "a"
+   ],
+   "exists": false
+  },
+  "expected": null
+ },
+ {
+  "name": "ticket-resp",
+  "op": "ticket_response",
+  "input": {
+   "username": "alice",
+   "ticket": "t1"
+  },
+  "expected": {
+   "ok": true,
+   "ticket": "t1",
+   "expires_in": 60,
+   "username": "alice"
+  }
+ },
+ {
+  "name": "ticket-resp-empty",
+  "op": "ticket_response",
+  "input": {
+   "username": null,
+   "ticket": "t2"
+  },
+  "expected": {
+   "ok": true,
+   "ticket": "t2",
+   "expires_in": 60,
+   "username": ""
+  }
+ },
+ {
+  "name": "confirm-0",
+  "op": "confirm_request",
+  "input": {
+   "host": "203.0.113.10",
+   "port": 22,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "confirmed": true
+  },
+  "expected": [
+   true,
+   {
+    "host": "203.0.113.10",
+    "port": 22,
+    "fingerprint": "SHA256:FakeFingerprint0123456789abcd"
+   }
+  ]
+ },
+ {
+  "name": "confirm-1",
+  "op": "confirm_request",
+  "input": {
+   "host": "",
+   "port": 22,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "confirmed": true
+  },
+  "expected": [
+   false,
+   400,
+   "host 与 fingerprint 必填"
+  ]
+ },
+ {
+  "name": "confirm-2",
+  "op": "confirm_request",
+  "input": {
+   "host": "203.0.113.10",
+   "port": 22,
+   "fp": null,
+   "confirmed": true
+  },
+  "expected": [
+   false,
+   400,
+   "host 与 fingerprint 必填"
+  ]
+ },
+ {
+  "name": "confirm-3",
+  "op": "confirm_request",
+  "input": {
+   "host": "203.0.113.10",
+   "port": null,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "confirmed": false
+  },
+  "expected": [
+   false,
+   404,
+   "待确认的主机密钥不存在、已过期或指纹不符，请重新连接一次再确认"
+  ]
+ },
+ {
+  "name": "confirm-4",
+  "op": "confirm_request",
+  "input": {
+   "host": "203.0.113.10",
+   "port": 0,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "confirmed": true
+  },
+  "expected": [
+   true,
+   {
+    "host": "203.0.113.10",
+    "port": 22,
+    "fingerprint": "SHA256:FakeFingerprint0123456789abcd"
+   }
+  ]
+ },
+ {
+  "name": "expected-req",
+  "op": "expected_request",
+  "input": {
+   "host": "203.0.113.10",
+   "port": null,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "source": null,
+   "instance": "inst-fake"
+  },
+  "expected": [
+   true,
+   {
+    "host": "203.0.113.10",
+    "port": 22,
+    "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+    "source": "manual",
+    "instance": "inst-fake"
+   }
+  ]
+ },
+ {
+  "name": "expected-req-bad",
+  "op": "expected_request",
+  "input": {
+   "host": null,
+   "port": 22,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "source": "auto",
+   "instance": null
+  },
+  "expected": [
+   false,
+   400,
+   "host 与 fingerprint 必填"
+  ]
+ },
+ {
+  "name": "expected-list",
+  "op": "expected_list",
+  "input": {
+   "data": {
+    "b": {
+     "host": "b.example",
+     "port": 22
+    },
+    "a": {
+     "host": "a.example",
+     "port": 16789
+    },
+    "c": {
+     "host": "a.example",
+     "port": 22
+    },
+    "d": "junk"
+   }
+  },
+  "expected": [
+   {
+    "host": "a.example",
+    "port": 22
+   },
+   {
+    "host": "a.example",
+    "port": 16789
+   },
+   {
+    "host": "b.example",
+    "port": 22
+   }
+  ]
+ },
+ {
+  "name": "expected-list-junk",
+  "op": "expected_list",
+  "input": {
+   "data": [
+    1,
+    2
+   ]
+  },
+  "expected": []
+ },
+ {
+  "name": "hk-resp-unknown",
+  "op": "host_key_response",
+  "input": {
+   "kind": "unknown",
+   "host": "203.0.113.10",
+   "port": 22,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "key_type": "ssh-ed25519",
+   "expected": null,
+   "reasons": null,
+   "sanitized": "未知主机密钥"
+  },
+  "expected": {
+   "status": 409,
+   "content": {
+    "ok": false,
+    "error": "未知主机密钥",
+    "code": "host_key_unknown",
+    "host": "203.0.113.10",
+    "port": 22,
+    "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+    "key_type": "ssh-ed25519"
+   }
+  }
+ },
+ {
+  "name": "hk-resp-changed",
+  "op": "host_key_response",
+  "input": {
+   "kind": "changed",
+   "host": "203.0.113.10",
+   "port": 22,
+   "fp": "SHA256:FakeFingerprint0123456789abcd",
+   "key_type": "ssh-rsa",
+   "expected": "SHA256:old",
+   "reasons": null,
+   "sanitized": "主机密钥已变更"
+  },
+  "expected": {
+   "status": 409,
+   "content": {
+    "ok": false,
+    "error": "主机密钥已变更",
+    "code": "host_key_changed",
+    "host": "203.0.113.10",
+    "port": 22,
+    "fingerprint": "SHA256:FakeFingerprint0123456789abcd",
+    "key_type": "ssh-rsa",
+    "expected_fingerprint": "SHA256:old",
+    "reasons": [
+     {
+      "code": "reinstall",
+      "zh": "主机刚重装 / DD / 换系统，主机密钥重新生成了",
+      "en": "Host was reinstalled / DD / OS replaced, host key was regenerated"
+     },
+     {
+      "code": "ip_reused",
+      "zh": "公网 IP 被回收重分，连到了另一台主机",
+      "en": "Public IP was recycled and reassigned to another host"
+     },
+     {
+      "code": "mitm",
+      "zh": "中间人拦截，正在冒充这台主机",
+      "en": "Man-in-the-middle intercepting and impersonating this host"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "connect-record",
+  "op": "connect_request",
+  "input": {
+   "body": {
+    "host_id": "h1"
+   },
+   "record": {
+    "host": "203.0.113.10",
+    "username": "root",
+    "port": 16789,
+    "key_path": "/fake/k"
+   },
+   "blocked": false,
+   "reason": null
+  },
+  "expected": [
+   true,
+   {
+    "host": "203.0.113.10",
+    "username": "root",
+    "port": 16789,
+    "key_path": "/fake/k",
+    "host_id": "h1"
+   }
+  ]
+ },
+ {
+  "name": "connect-missing-record",
+  "op": "connect_request",
+  "input": {
+   "body": {
+    "host_id": "h9"
+   },
+   "record": null,
+   "blocked": false,
+   "reason": null
+  },
+  "expected": [
+   false,
+   404,
+   "主机不存在：h9"
+  ]
+ },
+ {
+  "name": "connect-body",
+  "op": "connect_request",
+  "input": {
+   "body": {
+    "host": "203.0.113.10",
+    "username": "ubuntu",
+    "port": 22
+   },
+   "record": null,
+   "blocked": false,
+   "reason": null
+  },
+  "expected": [
+   true,
+   {
+    "host": "203.0.113.10",
+    "username": "ubuntu",
+    "port": 22,
+    "key_path": null,
+    "host_id": null
+   }
+  ]
+ },
+ {
+  "name": "connect-blocked",
+  "op": "connect_request",
+  "input": {
+   "body": {
+    "host": "10.0.0.5",
+    "username": "root"
+   },
+   "record": null,
+   "blocked": true,
+   "reason": "内网段"
+  },
+  "expected": [
+   false,
+   400,
+   "主机被拒绝：内网段"
+  ]
+ },
+ {
+  "name": "connect-no-host",
+  "op": "connect_request",
+  "input": {
+   "body": {},
+   "record": null,
+   "blocked": false,
+   "reason": null
+  },
+  "expected": [
+   false,
+   400,
+   "host 与 username 必填（或提供 host_id）"
+  ]
+ },
+ {
+  "name": "connect-record-empty-user",
+  "op": "connect_request",
+  "input": {
+   "body": {
+    "host_id": "h1"
+   },
+   "record": {
+    "host": "203.0.113.10",
+    "username": "",
+    "port": 22
+   },
+   "blocked": false,
+   "reason": null
+  },
+  "expected": [
+   false,
+   400,
+   "host 与 username 必填（或提供 host_id）"
+  ]
+ },
+ {
+  "name": "connect-err-0",
+  "op": "connect_error",
+  "input": {
+   "kind": "FileNotFound",
+   "sanitized": "fake detail"
+  },
+  "expected": [
+   400,
+   "密钥文件不存在：fake detail"
+  ]
+ },
+ {
+  "name": "connect-err-1",
+  "op": "connect_error",
+  "input": {
+   "kind": "Auth",
+   "sanitized": "fake detail"
+  },
+  "expected": [
+   401,
+   "SSH 认证失败：用户名或密码/密钥不正确"
+  ]
+ },
+ {
+  "name": "connect-err-2",
+  "op": "connect_error",
+  "input": {
+   "kind": "SSH",
+   "sanitized": "fake detail"
+  },
+  "expected": [
+   502,
+   "SSH 连接失败：fake detail"
+  ]
+ },
+ {
+  "name": "connect-err-3",
+  "op": "connect_error",
+  "input": {
+   "kind": "OSError",
+   "sanitized": "fake detail"
+  },
+  "expected": [
+   502,
+   "SSH 连接失败：fake detail"
+  ]
+ },
+ {
+  "name": "connect-err-4",
+  "op": "connect_error",
+  "input": {
+   "kind": "timeout",
+   "sanitized": "fake detail"
+  },
+  "expected": [
+   502,
+   "SSH 连接失败：fake detail"
+  ]
+ },
+ {
+  "name": "connect-err-5",
+  "op": "connect_error",
+  "input": {
+   "kind": "weird",
+   "sanitized": "fake detail"
+  },
+  "expected": [
+   502,
+   "SSH 连接失败：fake detail"
+  ]
+ },
+ {
+  "name": "inst-pw-0",
+  "op": "instance_password_decision",
+  "input": {
+   "fixed_present": true,
+   "stored_present": false
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "inst-pw-1",
+  "op": "instance_password_decision",
+  "input": {
+   "fixed_present": false,
+   "stored_present": true
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "inst-pw-2",
+  "op": "instance_password_decision",
+  "input": {
+   "fixed_present": false,
+   "stored_present": false
+  },
+  "expected": [
+   false,
+   400,
+   "未设置固定 root 密码（MBOT_FIXED_ROOT_PASSWORD），且该实例没有保存的 root 密码，无法自动登录；请在连接表单里手动输入密码"
+  ]
+ },
+ {
+  "name": "attempts-success",
+  "op": "instance_attempts",
+  "input": {
+   "results": [
+    {
+     "port": 16789,
+     "outcome": "ssh_error",
+     "error": "timeout"
+    },
+    {
+     "port": 22,
+     "outcome": "success"
+    }
+   ],
+   "recorded_port": 16789
+  },
+  "expected": [
+   true,
+   22,
+   true
+  ]
+ },
+ {
+  "name": "attempts-hostkey",
+  "op": "instance_attempts",
+  "input": {
+   "results": [
+    {
+     "port": 16789,
+     "outcome": "host_key"
+    }
+   ],
+   "recorded_port": 16789
+  },
+  "expected": [
+   409,
+   "host_key",
+   16789
+  ]
+ },
+ {
+  "name": "attempts-auth",
+  "op": "instance_attempts",
+  "input": {
+   "results": [
+    {
+     "port": 16789,
+     "outcome": "auth"
+    },
+    {
+     "port": 22,
+     "outcome": "auth"
+    }
+   ],
+   "recorded_port": 16789
+  },
+  "expected": [
+   401,
+   "SSH 认证失败：root 密码不正确"
+  ]
+ },
+ {
+  "name": "attempts-auth-norecord",
+  "op": "instance_attempts",
+  "input": {
+   "results": [
+    {
+     "port": 16789,
+     "outcome": "auth"
+    }
+   ],
+   "recorded_port": null
+  },
+  "expected": [
+   401,
+   "SSH 认证失败：root 密码不正确；未记录 SSH 端口（已试公开默认端口与 22），若该机改过自定义端口，请在实例详情设置 SSH 端口后重试"
+  ]
+ },
+ {
+  "name": "attempts-ssh-fail",
+  "op": "instance_attempts",
+  "input": {
+   "results": [
+    {
+     "port": 16789,
+     "outcome": "ssh_error",
+     "error": "refused"
+    }
+   ],
+   "recorded_port": null
+  },
+  "expected": [
+   502,
+   "SSH 连接失败：refused；未记录 SSH 端口（已试公开默认端口与 22），若该机改过自定义端口，请在实例详情设置 SSH 端口后重试"
+  ]
+ },
+ {
+  "name": "attempts-empty",
+  "op": "instance_attempts",
+  "input": {
+   "results": [],
+   "recorded_port": 22
+  },
+  "expected": [
+   502,
+   "SSH 连接失败"
+  ]
+ },
+ {
+  "name": "parse-console",
+  "op": "parse_console_command",
+  "input": {
+   "text": "ssh -p 443 ocid1.instance.oc1.ap-singapore-1.fake123abc@instance-console.ap-singapore-1.oci.oraclecloud.com"
+  },
+  "expected": [
+   true,
+   {
+    "user": "ocid1.instance.oc1.ap-singapore-1.fake123abc",
+    "host": "instance-console.ap-singapore-1.oci.oraclecloud.com",
+    "port": 443,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.fake123abc"
+   }
+  ]
+ },
+ {
+  "name": "parse-console-proxy",
+  "op": "parse_console_command",
+  "input": {
+   "text": "ssh -o ProxyCommand='ssh -W %h:%p -p 2222 ocid1.instance.oc1.ap-singapore-1.fake123abc@instance-console.us-chicago-1.oci.oraclecloud.com' x"
+  },
+  "expected": [
+   true,
+   {
+    "user": "ocid1.instance.oc1.ap-singapore-1.fake123abc",
+    "host": "instance-console.us-chicago-1.oci.oraclecloud.com",
+    "port": 2222,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.fake123abc"
+   }
+  ]
+ },
+ {
+  "name": "parse-console-empty",
+  "op": "parse_console_command",
+  "input": {
+   "text": "  "
+  },
+  "expected": [
+   false,
+   "串行控制台连接命令为空"
+  ]
+ },
+ {
+  "name": "parse-console-no-user",
+  "op": "parse_console_command",
+  "input": {
+   "text": "ssh -p 443"
+  },
+  "expected": [
+   false,
+   "无法解析串行控制台连接命令：ssh -p 443"
+  ]
+ },
+ {
+  "name": "parse-console-bad-host",
+  "op": "parse_console_command",
+  "input": {
+   "text": "ssh ocid1.instance.oc1.ap-singapore-1.fake123abc@evil.example.com"
+  },
+  "expected": [
+   false,
+   "不是 OCI 串行控制台主机：evil.example.com"
+  ]
+ },
+ {
+  "name": "parse-console-no-ocid",
+  "op": "parse_console_command",
+  "input": {
+   "text": "ssh user@instance-console.ap-seoul-1.oci.oraclecloud.com"
+  },
+  "expected": [
+   false,
+   "串行控制台连接命令里没有实例 OCID，无法直连；请用控制台弹窗里新获取的连接命令重试"
+  ]
+ },
+ {
+  "name": "key-path-env",
+  "op": "console_key_path",
+  "input": {
+   "env_value": "/fake/id_rsa.pub",
+   "home": "/home/fake",
+   "exists": true
+  },
+  "expected": "/fake/id_rsa"
+ },
+ {
+  "name": "key-path-default",
+  "op": "console_key_path",
+  "input": {
+   "env_value": null,
+   "home": "/home/fake",
+   "exists": true
+  },
+  "expected": "/home/fake/.ssh/id_rsa"
+ },
+ {
+  "name": "key-path-missing",
+  "op": "console_key_path",
+  "input": {
+   "env_value": null,
+   "home": "/home/fake",
+   "exists": false
+  },
+  "expected": null
+ },
+ {
+  "name": "candidates",
+  "op": "console_key_candidates",
+  "input": {
+   "resolved": "/fake/key",
+   "home": "/home/fake",
+   "existing": [
+    "/home/fake/.ssh/id_rsa",
+    "/fake/key"
+   ]
+  },
+  "expected": [
+   "/fake/key",
+   "/home/fake/.ssh/id_rsa"
+  ]
+ },
+ {
+  "name": "candidates-dedupe",
+  "op": "console_key_candidates",
+  "input": {
+   "resolved": "/home/fake/.ssh/id_rsa",
+   "home": "/home/fake",
+   "existing": [
+    "/home/fake/.ssh/id_rsa",
+    "/home/fake/.ssh/id_ed25519"
+   ]
+  },
+  "expected": [
+   "/home/fake/.ssh/id_rsa",
+   "/home/fake/.ssh/id_ed25519"
+  ]
+ },
+ {
+  "name": "console-err-0",
+  "op": "console_error",
+  "input": {
+   "kind": "parse",
+   "sanitized": "fake"
+  },
+  "expected": [
+   400,
+   "连接串无效：fake"
+  ]
+ },
+ {
+  "name": "console-err-1",
+  "op": "console_error",
+  "input": {
+   "kind": "auth",
+   "sanitized": "fake"
+  },
+  "expected": [
+   401,
+   "串行控制台认证失败：服务端没有注册连接时那把 RSA 密钥对应的私钥（MBOT_CONSOLE_SSH_KEY_FILE 或 ~/.ssh/id_ed25519），请检查后重试"
+  ]
+ },
+ {
+  "name": "console-err-2",
+  "op": "console_error",
+  "input": {
+   "kind": "ssh",
+   "sanitized": "fake"
+  },
+  "expected": [
+   502,
+   "串行控制台连接失败：fake"
+  ]
+ },
+ {
+  "name": "access-0",
+  "op": "session_access",
+  "input": {
+   "exists": true,
+   "owned": true,
+   "closed": false,
+   "output": "out"
+  },
+  "expected": [
+   true
+  ]
+ },
+ {
+  "name": "access-1",
+  "op": "session_access",
+  "input": {
+   "exists": false,
+   "owned": true,
+   "closed": false,
+   "output": "o"
+  },
+  "expected": [
+   false,
+   404,
+   "会话不存在"
+  ]
+ },
+ {
+  "name": "access-2",
+  "op": "session_access",
+  "input": {
+   "exists": true,
+   "owned": false,
+   "closed": false,
+   "output": "o"
+  },
+  "expected": [
+   false,
+   403,
+   "该会话属于其他用户"
+  ]
+ },
+ {
+  "name": "access-3",
+  "op": "session_access",
+  "input": {
+   "exists": true,
+   "owned": true,
+   "closed": true,
+   "output": "o"
+  },
+  "expected": [
+   false,
+   404,
+   "会话不存在"
+  ]
+ },
+ {
+  "name": "access-4",
+  "op": "session_access",
+  "input": {
+   "exists": true,
+   "owned": true,
+   "closed": false,
+   "output": null
+  },
+  "expected": [
+   false,
+   404,
+   "会话不存在"
+  ]
+ },
+ {
+  "name": "ws-0",
+  "op": "ws_decision",
+  "input": {
+   "auth_present": true,
+   "origin_allowed": true,
+   "entry_exists": true,
+   "owned": true
+  },
+  "expected": "accept"
+ },
+ {
+  "name": "ws-1",
+  "op": "ws_decision",
+  "input": {
+   "auth_present": false,
+   "origin_allowed": true,
+   "entry_exists": true,
+   "owned": true
+  },
+  "expected": 4401
+ },
+ {
+  "name": "ws-2",
+  "op": "ws_decision",
+  "input": {
+   "auth_present": true,
+   "origin_allowed": false,
+   "entry_exists": true,
+   "owned": true
+  },
+  "expected": 4403
+ },
+ {
+  "name": "ws-3",
+  "op": "ws_decision",
+  "input": {
+   "auth_present": true,
+   "origin_allowed": true,
+   "entry_exists": false,
+   "owned": true
+  },
+  "expected": 4404
+ },
+ {
+  "name": "ws-4",
+  "op": "ws_decision",
+  "input": {
+   "auth_present": true,
+   "origin_allowed": true,
+   "entry_exists": true,
+   "owned": false
+  },
+  "expected": 4403
+ },
+ {
+  "name": "ws-msg-0",
+  "op": "ws_message_decision",
+  "input": {
+   "msg": {
+    "type": "input",
+    "data": "ls\n"
+   }
+  },
+  "expected": [
+   "send",
+   "ls\n"
+  ]
+ },
+ {
+  "name": "ws-msg-1",
+  "op": "ws_message_decision",
+  "input": {
+   "msg": {
+    "type": "input",
+    "data": ""
+   }
+  },
+  "expected": [
+   "ignore"
+  ]
+ },
+ {
+  "name": "ws-msg-2",
+  "op": "ws_message_decision",
+  "input": {
+   "msg": {
+    "type": "resize",
+    "cols": 120,
+    "rows": 40
+   }
+  },
+  "expected": [
+   "resize",
+   120,
+   40
+  ]
+ },
+ {
+  "name": "ws-msg-3",
+  "op": "ws_message_decision",
+  "input": {
+   "msg": {
+    "type": "resize"
+   }
+  },
+  "expected": [
+   "resize",
+   80,
+   24
+  ]
+ },
+ {
+  "name": "ws-msg-4",
+  "op": "ws_message_decision",
+  "input": {
+   "msg": {
+    "type": "resize",
+    "cols": "x"
+   }
+  },
+  "expected": [
+   "ignore"
+  ]
+ },
+ {
+  "name": "ws-msg-5",
+  "op": "ws_message_decision",
+  "input": {
+   "msg": {
+    "type": "ping"
+   }
+  },
+  "expected": [
+   "pong"
+  ]
+ },
+ {
+  "name": "ws-msg-6",
+  "op": "ws_message_decision",
+  "input": {
+   "msg": {
+    "type": "nope"
+   }
+  },
+  "expected": [
+   "ignore"
+  ]
+ },
+ {
+  "name": "ws-msg-7",
+  "op": "ws_message_decision",
+  "input": {
+   "msg": null
+  },
+  "expected": [
+   "ignore"
+  ]
+ },
+ {
+  "name": "ws-output",
+  "op": "ws_output_payload",
+  "input": {
+   "data_b64": "aGk="
+  },
+  "expected": {
+   "type": "output",
+   "data": "aGk="
+  }
+ },
+ {
+  "name": "ws-closed",
+  "op": "ws_closed_payload",
+  "input": {},
+  "expected": {
+   "type": "closed",
+   "reason": "SSH 会话已断开"
+  }
+ }
+]

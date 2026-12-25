@@ -1,0 +1,1249 @@
+[
+ {
+  "name": "extract-data-0",
+  "op": "extract_data",
+  "input": {
+   "result": {
+    "data": [
+     1,
+     2
+    ]
+   }
+  },
+  "expected": [
+   1,
+   2
+  ]
+ },
+ {
+  "name": "extract-data-1",
+  "op": "extract_data",
+  "input": {
+   "result": {
+    "data": null
+   }
+  },
+  "expected": null
+ },
+ {
+  "name": "extract-data-2",
+  "op": "extract_data",
+  "input": {
+   "result": {
+    "x": 1
+   }
+  },
+  "expected": {
+   "x": 1
+  }
+ },
+ {
+  "name": "extract-data-3",
+  "op": "extract_data",
+  "input": {
+   "result": [
+    1
+   ]
+  },
+  "expected": [
+   1
+  ]
+ },
+ {
+  "name": "extract-data-4",
+  "op": "extract_data",
+  "input": {
+   "result": "s"
+  },
+  "expected": "s"
+ },
+ {
+  "name": "extract-data-5",
+  "op": "extract_data",
+  "input": {
+   "result": null
+  },
+  "expected": null
+ },
+ {
+  "name": "extract-data-6",
+  "op": "extract_data",
+  "input": {
+   "result": 42
+  },
+  "expected": 42
+ },
+ {
+  "name": "extract-data-7",
+  "op": "extract_data",
+  "input": {
+   "result": {
+    "data": {
+     "id": "ocid1.fake"
+    }
+   }
+  },
+  "expected": {
+   "id": "ocid1.fake"
+  }
+ },
+ {
+  "name": "extract-list-0",
+  "op": "extract_list",
+  "input": {
+   "result": {
+    "data": [
+     1
+    ]
+   }
+  },
+  "expected": [
+   1
+  ]
+ },
+ {
+  "name": "extract-list-1",
+  "op": "extract_list",
+  "input": {
+   "result": {
+    "data": "x"
+   }
+  },
+  "expected": []
+ },
+ {
+  "name": "extract-list-2",
+  "op": "extract_list",
+  "input": {
+   "result": {
+    "data": null
+   }
+  },
+  "expected": []
+ },
+ {
+  "name": "extract-list-3",
+  "op": "extract_list",
+  "input": {
+   "result": {}
+  },
+  "expected": []
+ },
+ {
+  "name": "extract-list-4",
+  "op": "extract_list",
+  "input": {
+   "result": [
+    1,
+    2
+   ]
+  },
+  "expected": [
+   1,
+   2
+  ]
+ },
+ {
+  "name": "extract-list-5",
+  "op": "extract_list",
+  "input": {
+   "result": "s"
+  },
+  "expected": []
+ },
+ {
+  "name": "extract-list-6",
+  "op": "extract_list",
+  "input": {
+   "result": null
+  },
+  "expected": []
+ },
+ {
+  "name": "extract-list-7",
+  "op": "extract_list",
+  "input": {
+   "result": {
+    "data": []
+   }
+  },
+  "expected": []
+ },
+ {
+  "name": "create-basic",
+  "op": "create_user_args",
+  "input": {
+   "compartment": "ocid1.tenancy.fake",
+   "name": "api_user",
+   "email": "api@example.com",
+   "description": null
+  },
+  "expected": [
+   true,
+   [
+    "iam",
+    "user",
+    "create",
+    "--compartment-id",
+    "ocid1.tenancy.fake",
+    "--name",
+    "api_user",
+    "--email",
+    "api@example.com",
+    "--description",
+    "Managed by M_Bot: api_user",
+    "--wait-for-state",
+    "ACTIVE",
+    "--wait-interval-seconds",
+    "2",
+    "--max-wait-seconds",
+    "60"
+   ]
+  ]
+ },
+ {
+  "name": "create-no-email",
+  "op": "create_user_args",
+  "input": {
+   "compartment": "comp-1",
+   "name": "api_user",
+   "email": "",
+   "description": "  hello  "
+  },
+  "expected": [
+   true,
+   [
+    "iam",
+    "user",
+    "create",
+    "--compartment-id",
+    "comp-1",
+    "--name",
+    "api_user",
+    "--description",
+    "hello",
+    "--wait-for-state",
+    "ACTIVE",
+    "--wait-interval-seconds",
+    "2",
+    "--max-wait-seconds",
+    "60"
+   ]
+  ]
+ },
+ {
+  "name": "create-desc-empty",
+  "op": "create_user_args",
+  "input": {
+   "compartment": "comp-1",
+   "name": "n1",
+   "description": "   "
+  },
+  "expected": [
+   true,
+   [
+    "iam",
+    "user",
+    "create",
+    "--compartment-id",
+    "comp-1",
+    "--name",
+    "n1",
+    "--description",
+    "Managed by M_Bot: n1",
+    "--wait-for-state",
+    "ACTIVE",
+    "--wait-interval-seconds",
+    "2",
+    "--max-wait-seconds",
+    "60"
+   ]
+  ]
+ },
+ {
+  "name": "create-desc-400",
+  "op": "create_user_args",
+  "input": {
+   "compartment": "comp-1",
+   "name": "n1",
+   "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "expected": [
+   true,
+   [
+    "iam",
+    "user",
+    "create",
+    "--compartment-id",
+    "comp-1",
+    "--name",
+    "n1",
+    "--description",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "--wait-for-state",
+    "ACTIVE",
+    "--wait-interval-seconds",
+    "2",
+    "--max-wait-seconds",
+    "60"
+   ]
+  ]
+ },
+ {
+  "name": "create-desc-401",
+  "op": "create_user_args",
+  "input": {
+   "compartment": "comp-1",
+   "name": "n1",
+   "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "expected": [
+   false,
+   "用户描述不能超过 400 个字符"
+  ]
+ },
+ {
+  "name": "create-long-name",
+  "op": "create_user_args",
+  "input": {
+   "compartment": "comp-1",
+   "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+   "description": null
+  },
+  "expected": [
+   true,
+   [
+    "iam",
+    "user",
+    "create",
+    "--compartment-id",
+    "comp-1",
+    "--name",
+    "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "--description",
+    "Managed by M_Bot: nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "--wait-for-state",
+    "ACTIVE",
+    "--wait-interval-seconds",
+    "2",
+    "--max-wait-seconds",
+    "60"
+   ]
+  ]
+ },
+ {
+  "name": "create-desc-num",
+  "op": "create_user_args",
+  "input": {
+   "compartment": "comp-1",
+   "name": "n1",
+   "description": 42
+  },
+  "expected": [
+   true,
+   [
+    "iam",
+    "user",
+    "create",
+    "--compartment-id",
+    "comp-1",
+    "--name",
+    "n1",
+    "--description",
+    "42",
+    "--wait-for-state",
+    "ACTIVE",
+    "--wait-interval-seconds",
+    "2",
+    "--max-wait-seconds",
+    "60"
+   ]
+  ]
+ },
+ {
+  "name": "create-email-num",
+  "op": "create_user_args",
+  "input": {
+   "compartment": "comp-1",
+   "name": "n1",
+   "email": 0
+  },
+  "expected": [
+   true,
+   [
+    "iam",
+    "user",
+    "create",
+    "--compartment-id",
+    "comp-1",
+    "--name",
+    "n1",
+    "--description",
+    "Managed by M_Bot: n1",
+    "--wait-for-state",
+    "ACTIVE",
+    "--wait-interval-seconds",
+    "2",
+    "--max-wait-seconds",
+    "60"
+   ]
+  ]
+ },
+ {
+  "name": "group-hit",
+  "op": "group_id",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    },
+    {
+     "name": "MBOT_Billing_Readers",
+     "id": "ocid1.group.fake2"
+    },
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake3"
+    }
+   ],
+   "name": "Administrators"
+  },
+  "expected": "ocid1.group.fake1"
+ },
+ {
+  "name": "group-hit2",
+  "op": "group_id",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    },
+    {
+     "name": "MBOT_Billing_Readers",
+     "id": "ocid1.group.fake2"
+    },
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake3"
+    }
+   ],
+   "name": "MBOT_Billing_Readers"
+  },
+  "expected": "ocid1.group.fake2"
+ },
+ {
+  "name": "group-miss",
+  "op": "group_id",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    },
+    {
+     "name": "MBOT_Billing_Readers",
+     "id": "ocid1.group.fake2"
+    },
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake3"
+    }
+   ],
+   "name": "Nope"
+  },
+  "expected": null
+ },
+ {
+  "name": "group-empty",
+  "op": "group_id",
+  "input": {
+   "groups": [],
+   "name": "A"
+  },
+  "expected": null
+ },
+ {
+  "name": "group-nolist",
+  "op": "group_id",
+  "input": {
+   "groups": null,
+   "name": "A"
+  },
+  "expected": null
+ },
+ {
+  "name": "group-noid",
+  "op": "group_id",
+  "input": {
+   "groups": [
+    {
+     "name": "A"
+    }
+   ],
+   "name": "A"
+  },
+  "expected": null
+ },
+ {
+  "name": "config-ok",
+  "op": "build_config",
+  "input": {
+   "profile": "DEFAULT",
+   "user": "ocid1.user.fake",
+   "fingerprint": "aa:bb:cc",
+   "tenancy": "ocid1.tenancy.fake",
+   "region": "ap-seoul-1"
+  },
+  "expected": [
+   true,
+   "[DEFAULT]\nuser=ocid1.user.fake\nfingerprint=aa:bb:cc\nkey_file=/root/oci_api_key.pem\ntenancy=ocid1.tenancy.fake\nregion=ap-seoul-1\n"
+  ]
+ },
+ {
+  "name": "config-default-region",
+  "op": "build_config",
+  "input": {
+   "profile": "P1",
+   "user": "ocid1.user.fake",
+   "fingerprint": "aa",
+   "tenancy": "ocid1.tenancy.fake",
+   "region": ""
+  },
+  "expected": [
+   true,
+   "[P1]\nuser=ocid1.user.fake\nfingerprint=aa\nkey_file=/root/oci_api_key.pem\ntenancy=ocid1.tenancy.fake\nregion=ap-singapore-1\n"
+  ]
+ },
+ {
+  "name": "config-missing-user",
+  "op": "build_config",
+  "input": {
+   "profile": "P1",
+   "user": "",
+   "fingerprint": "aa",
+   "tenancy": "ocid1.tenancy.fake"
+  },
+  "expected": [
+   false,
+   "生成 OCI 配置缺少必要字段"
+  ]
+ },
+ {
+  "name": "config-missing-profile",
+  "op": "build_config",
+  "input": {
+   "profile": null,
+   "user": "u",
+   "fingerprint": "aa",
+   "tenancy": "t"
+  },
+  "expected": [
+   false,
+   "生成 OCI 配置缺少必要字段"
+  ]
+ },
+ {
+  "name": "config-num",
+  "op": "build_config",
+  "input": {
+   "profile": "P1",
+   "user": 42,
+   "fingerprint": "aa",
+   "tenancy": "t",
+   "region": null
+  },
+  "expected": [
+   true,
+   "[P1]\nuser=42\nfingerprint=aa\nkey_file=/root/oci_api_key.pem\ntenancy=t\nregion=ap-singapore-1\n"
+  ]
+ },
+ {
+  "name": "normalize-0",
+  "op": "normalize_statement",
+  "input": {
+   "text": "Allow  GROUP   X\tto\nread"
+  },
+  "expected": "allow group x to read"
+ },
+ {
+  "name": "normalize-1",
+  "op": "normalize_statement",
+  "input": {
+   "text": "  padded  "
+  },
+  "expected": " padded "
+ },
+ {
+  "name": "normalize-2",
+  "op": "normalize_statement",
+  "input": {
+   "text": "NoSpace"
+  },
+  "expected": "nospace"
+ },
+ {
+  "name": "normalize-3",
+  "op": "normalize_statement",
+  "input": {
+   "text": ""
+  },
+  "expected": ""
+ },
+ {
+  "name": "normalize-4",
+  "op": "normalize_statement",
+  "input": {
+   "text": "a b"
+  },
+  "expected": "a b"
+ },
+ {
+  "name": "normalize-5",
+  "op": "normalize_statement",
+  "input": {
+   "text": null
+  },
+  "expected": "none"
+ },
+ {
+  "name": "normalize-6",
+  "op": "normalize_statement",
+  "input": {
+   "text": 42
+  },
+  "expected": "42"
+ },
+ {
+  "name": "billing-0",
+  "op": "billing_statements",
+  "input": {
+   "group": "MBOT_Billing_Readers"
+  },
+  "expected": [
+   true,
+   [
+    "Allow group MBOT_Billing_Readers to read usage-report in tenancy",
+    "Allow group MBOT_Billing_Readers to inspect invoices in tenancy"
+   ]
+  ]
+ },
+ {
+  "name": "billing-1",
+  "op": "billing_statements",
+  "input": {
+   "group": " administrators "
+  },
+  "expected": [
+   false,
+   "账单只读组不能是 Administrators 组"
+  ]
+ },
+ {
+  "name": "billing-2",
+  "op": "billing_statements",
+  "input": {
+   "group": "ADMINISTRATORS"
+  },
+  "expected": [
+   false,
+   "账单只读组不能是 Administrators 组"
+  ]
+ },
+ {
+  "name": "billing-3",
+  "op": "billing_statements",
+  "input": {
+   "group": ""
+  },
+  "expected": [
+   false,
+   "group_name 不能为空"
+  ]
+ },
+ {
+  "name": "billing-4",
+  "op": "billing_statements",
+  "input": {
+   "group": "   "
+  },
+  "expected": [
+   false,
+   "group_name 不能为空"
+  ]
+ },
+ {
+  "name": "billing-5",
+  "op": "billing_statements",
+  "input": {
+   "group": null
+  },
+  "expected": [
+   false,
+   "group_name 不能为空"
+  ]
+ },
+ {
+  "name": "billing-6",
+  "op": "billing_statements",
+  "input": {
+   "group": 42
+  },
+  "expected": [
+   false,
+   "group_name 不能为空"
+  ]
+ },
+ {
+  "name": "billing-7",
+  "op": "billing_statements",
+  "input": {
+   "group": "Custom Group"
+  },
+  "expected": [
+   true,
+   [
+    "Allow group Custom Group to read usage-report in tenancy",
+    "Allow group Custom Group to inspect invoices in tenancy"
+   ]
+  ]
+ },
+ {
+  "name": "usermgr-0",
+  "op": "user_manager_statements",
+  "input": {
+   "group": "MBOT_User_Managers"
+  },
+  "expected": [
+   true,
+   [
+    "Allow group MBOT_User_Managers to manage users in tenancy"
+   ]
+  ]
+ },
+ {
+  "name": "usermgr-1",
+  "op": "user_manager_statements",
+  "input": {
+   "group": "Administrators"
+  },
+  "expected": [
+   false,
+   "用户管理组不能是 Administrators 组"
+  ]
+ },
+ {
+  "name": "usermgr-2",
+  "op": "user_manager_statements",
+  "input": {
+   "group": ""
+  },
+  "expected": [
+   false,
+   "group_name 不能为空"
+  ]
+ },
+ {
+  "name": "usermgr-3",
+  "op": "user_manager_statements",
+  "input": {
+   "group": null
+  },
+  "expected": [
+   false,
+   "group_name 不能为空"
+  ]
+ },
+ {
+  "name": "usermgr-4",
+  "op": "user_manager_statements",
+  "input": {
+   "group": " ops "
+  },
+  "expected": [
+   true,
+   [
+    "Allow group ops to manage users in tenancy"
+   ]
+  ]
+ },
+ {
+  "name": "forbid-ok",
+  "op": "check_forbidden",
+  "input": {
+   "statements": [
+    "Allow group MBOT_Billing_Readers to read usage-report in tenancy"
+   ],
+   "context": "billing",
+   "extra": []
+  },
+  "expected": [
+   true,
+   "ok"
+  ]
+ },
+ {
+  "name": "forbid-groups",
+  "op": "check_forbidden",
+  "input": {
+   "statements": [
+    "Allow group X to manage groups in tenancy"
+   ],
+   "context": "billing",
+   "extra": []
+  },
+  "expected": [
+   false,
+   "billing 不允许包含提权语句：manage groups"
+  ]
+ },
+ {
+  "name": "forbid-admin",
+  "op": "check_forbidden",
+  "input": {
+   "statements": [
+    "Allow group Administrators to read foo in tenancy"
+   ],
+   "context": "ctx",
+   "extra": []
+  },
+  "expected": [
+   false,
+   "ctx 不允许包含提权语句：Administrators"
+  ]
+ },
+ {
+  "name": "forbid-extra",
+  "op": "check_forbidden",
+  "input": {
+   "statements": [
+    "Allow group X to manage users in tenancy"
+   ],
+   "context": "billing",
+   "extra": [
+    "manage users"
+   ]
+  },
+  "expected": [
+   false,
+   "billing 不允许包含提权语句：manage users"
+  ]
+ },
+ {
+  "name": "forbid-order",
+  "op": "check_forbidden",
+  "input": {
+   "statements": [
+    "manage policies and manage all-resources"
+   ],
+   "context": "ctx",
+   "extra": []
+  },
+  "expected": [
+   false,
+   "ctx 不允许包含提权语句：manage all-resources"
+  ]
+ },
+ {
+  "name": "forbid-nonstring",
+  "op": "check_forbidden",
+  "input": {
+   "statements": [
+    42,
+    null,
+    "Allow group X to inspect invoices in tenancy"
+   ],
+   "context": "ctx",
+   "extra": null
+  },
+  "expected": [
+   true,
+   "ok"
+  ]
+ },
+ {
+  "name": "forbid-case",
+  "op": "check_forbidden",
+  "input": {
+   "statements": [
+    "ALLOW GROUP X TO MANAGE API KEYS IN TENANCY"
+   ],
+   "context": "ctx",
+   "extra": []
+  },
+  "expected": [
+   false,
+   "ctx 不允许包含提权语句：manage api keys"
+  ]
+ },
+ {
+  "name": "forbid-empty",
+  "op": "check_forbidden",
+  "input": {
+   "statements": [],
+   "context": "ctx",
+   "extra": [
+    "x"
+   ]
+  },
+  "expected": [
+   true,
+   "ok"
+  ]
+ },
+ {
+  "name": "filter-basic",
+  "op": "filter_old_statements",
+  "input": {
+   "old": [
+    "Allow group MBOT_Billing_Readers to read usage-report in tenancy",
+    "Allow group X to inspect invoices in tenancy",
+    "Allow group X to manage usage-budgets in tenancy",
+    "Allow group X to manage users in tenancy",
+    "Allow group X to readx foo in tenancy",
+    "allow  group  Y  to  read  foo",
+    "Custom statement here",
+    42,
+    null,
+    "Allow group X to inspect-foo in tenancy"
+   ],
+   "expected": [
+    "custom statement here"
+   ]
+  },
+  "expected": [
+   "Allow group MBOT_Billing_Readers to read usage-report in tenancy",
+   "Allow group X to inspect invoices in tenancy",
+   "Allow group X to manage usage-budgets in tenancy",
+   "allow  group  Y  to  read  foo",
+   "Custom statement here",
+   "Allow group X to inspect-foo in tenancy"
+  ]
+ },
+ {
+  "name": "filter-expected-norm",
+  "op": "filter_old_statements",
+  "input": {
+   "old": [
+    "Allow group X to manage users in tenancy"
+   ],
+   "expected": [
+    "allow group x to manage users in tenancy"
+   ]
+  },
+  "expected": [
+   "Allow group X to manage users in tenancy"
+  ]
+ },
+ {
+  "name": "filter-empty",
+  "op": "filter_old_statements",
+  "input": {
+   "old": [],
+   "expected": []
+  },
+  "expected": []
+ },
+ {
+  "name": "filter-nolist",
+  "op": "filter_old_statements",
+  "input": {
+   "old": null,
+   "expected": null
+  },
+  "expected": []
+ },
+ {
+  "name": "constants",
+  "op": "iam_constants",
+  "input": {},
+  "expected": {
+   "max_description": 255,
+   "admin_group": "Administrators",
+   "billing_group": "MBOT_Billing_Readers",
+   "user_manager_group": "MBOT_User_Managers",
+   "billing_policy": "MBOT_Billing_Read_Policy",
+   "user_manager_policy": "MBOT_User_Manager_Policy"
+  }
+ },
+ {
+  "name": "last-true",
+  "op": "last_admin_decision",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    }
+   ],
+   "members": [
+    {
+     "user-id": "ocid1.user.fake"
+    }
+   ],
+   "user": "ocid1.user.fake"
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "last-two",
+  "op": "last_admin_decision",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    }
+   ],
+   "members": [
+    {
+     "user-id": "u1"
+    },
+    {
+     "user-id": "u2"
+    }
+   ],
+   "user": "u1"
+  },
+  "expected": [
+   false,
+   null
+  ]
+ },
+ {
+  "name": "last-dup",
+  "op": "last_admin_decision",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    }
+   ],
+   "members": [
+    {
+     "user-id": "u1"
+    },
+    {
+     "user-id": "u1"
+    }
+   ],
+   "user": "u1"
+  },
+  "expected": [
+   false,
+   null
+  ]
+ },
+ {
+  "name": "last-other",
+  "op": "last_admin_decision",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    }
+   ],
+   "members": [
+    {
+     "user-id": "u2"
+    }
+   ],
+   "user": "u1"
+  },
+  "expected": [
+   false,
+   null
+  ]
+ },
+ {
+  "name": "last-empty-members",
+  "op": "last_admin_decision",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    }
+   ],
+   "members": [],
+   "user": "u1"
+  },
+  "expected": [
+   false,
+   null
+  ]
+ },
+ {
+  "name": "last-no-group",
+  "op": "last_admin_decision",
+  "input": {
+   "groups": [],
+   "members": [
+    {
+     "user-id": "u1"
+    }
+   ],
+   "user": "u1"
+  },
+  "expected": [
+   false,
+   "无法确认目标用户是否为最后一名管理员：租户下找不到 Administrators 组，已拒绝删除；请在 OCI 控制台核查组是否存在后再操作。"
+  ]
+ },
+ {
+  "name": "last-group-noid",
+  "op": "last_admin_decision",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators"
+    }
+   ],
+   "members": [
+    {
+     "user-id": "u1"
+    }
+   ],
+   "user": "u1"
+  },
+  "expected": [
+   false,
+   "无法确认目标用户是否为最后一名管理员：租户下找不到 Administrators 组，已拒绝删除；请在 OCI 控制台核查组是否存在后再操作。"
+  ]
+ },
+ {
+  "name": "last-members-nolist",
+  "op": "last_admin_decision",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    }
+   ],
+   "members": {
+    "user-id": "u1"
+   },
+   "user": "u1"
+  },
+  "expected": [
+   false,
+   "无法确认目标用户是否为最后一名管理员：Administrators 组成员返回格式异常，已拒绝删除。"
+  ]
+ },
+ {
+  "name": "last-member-noid",
+  "op": "last_admin_decision",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    }
+   ],
+   "members": [
+    {
+     "user-id": "u1"
+    },
+    {}
+   ],
+   "user": "u1"
+  },
+  "expected": [
+   false,
+   "无法确认目标用户是否为最后一名管理员：Administrators 组成员信息不全（有成员缺 user-id），已拒绝删除。"
+  ]
+ },
+ {
+  "name": "last-member-nondict",
+  "op": "last_admin_decision",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    }
+   ],
+   "members": [
+    "u1"
+   ],
+   "user": "u1"
+  },
+  "expected": [
+   false,
+   "无法确认目标用户是否为最后一名管理员：Administrators 组成员信息不全（有成员缺 user-id），已拒绝删除。"
+  ]
+ },
+ {
+  "name": "last-user-empty",
+  "op": "last_admin_decision",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    }
+   ],
+   "members": [
+    {
+     "user-id": "u1"
+    }
+   ],
+   "user": ""
+  },
+  "expected": [
+   false,
+   "user_id 不能为空"
+  ]
+ },
+ {
+  "name": "last-user-none",
+  "op": "last_admin_decision",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    }
+   ],
+   "members": [
+    {
+     "user-id": "u1"
+    }
+   ],
+   "user": null
+  },
+  "expected": [
+   false,
+   "user_id 不能为空"
+  ]
+ },
+ {
+  "name": "last-user-space",
+  "op": "last_admin_decision",
+  "input": {
+   "groups": [
+    {
+     "name": "Administrators",
+     "id": "ocid1.group.fake1"
+    }
+   ],
+   "members": [
+    {
+     "user-id": " "
+    }
+   ],
+   "user": " "
+  },
+  "expected": [
+   true,
+   null
+  ]
+ }
+]

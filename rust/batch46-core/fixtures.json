@@ -1,0 +1,1369 @@
+[
+ {
+  "name": "env-empty",
+  "op": "env_defaults",
+  "input": {
+   "env": {}
+  },
+  "expected": {
+   "admin_user": "admin",
+   "admin_note": "",
+   "admin_password_hash": "",
+   "clarity_id": "",
+   "matomo_site_id": "",
+   "minilytics_id": "",
+   "panel_name": "",
+   "csrf_enabled": true,
+   "captcha_enabled": false,
+   "scheduler_enabled": false,
+   "trusted_proxies": [
+    "127.0.0.1",
+    "::1"
+   ],
+   "matomo_url": "",
+   "panel_url": ""
+  }
+ },
+ {
+  "name": "env-none",
+  "op": "env_defaults",
+  "input": {
+   "env": null
+  },
+  "expected": {
+   "admin_user": "admin",
+   "admin_note": "",
+   "admin_password_hash": "",
+   "clarity_id": "",
+   "matomo_site_id": "",
+   "minilytics_id": "",
+   "panel_name": "",
+   "csrf_enabled": true,
+   "captcha_enabled": false,
+   "scheduler_enabled": false,
+   "trusted_proxies": [
+    "127.0.0.1",
+    "::1"
+   ],
+   "matomo_url": "",
+   "panel_url": ""
+  }
+ },
+ {
+  "name": "env-full",
+  "op": "env_defaults",
+  "input": {
+   "env": {
+    "MBOT_ADMIN_USER": "root-admin",
+    "MBOT_ADMIN_NOTE": "note",
+    "MBOT_ADMIN_PASSWORD_HASH": "fake-hash",
+    "MBOT_CLARITY_ID": "clarity1",
+    "MBOT_MATOMO_SITE_ID": "7",
+    "MBOT_MINILYTICS_ID": "mini1",
+    "MBOT_PANEL_NAME": "panel",
+    "MBOT_CSRF_ENABLED": "1",
+    "MBOT_CAPTCHA_ENABLED": "1",
+    "MBOT_SCHEDULER_ENABLED": "1",
+    "MBOT_TRUSTED_PROXIES": "203.0.113.1, 198.51.100.2",
+    "MBOT_MATOMO_URL": "https://example.invalid/matomo/",
+    "MBOT_PANEL_URL": "https://example.invalid/panel/"
+   }
+  },
+  "expected": {
+   "admin_user": "root-admin",
+   "admin_note": "note",
+   "admin_password_hash": "fake-hash",
+   "clarity_id": "clarity1",
+   "matomo_site_id": "7",
+   "minilytics_id": "mini1",
+   "panel_name": "panel",
+   "csrf_enabled": true,
+   "captcha_enabled": true,
+   "scheduler_enabled": true,
+   "trusted_proxies": [
+    "203.0.113.1",
+    "198.51.100.2"
+   ],
+   "matomo_url": "https://example.invalid/matomo/",
+   "panel_url": "https://example.invalid/panel"
+  }
+ },
+ {
+  "name": "env-csrf-off",
+  "op": "env_defaults",
+  "input": {
+   "env": {
+    "MBOT_CSRF_ENABLED": "0"
+   }
+  },
+  "expected": {
+   "admin_user": "admin",
+   "admin_note": "",
+   "admin_password_hash": "",
+   "clarity_id": "",
+   "matomo_site_id": "",
+   "minilytics_id": "",
+   "panel_name": "",
+   "csrf_enabled": false,
+   "captcha_enabled": false,
+   "scheduler_enabled": false,
+   "trusted_proxies": [
+    "127.0.0.1",
+    "::1"
+   ],
+   "matomo_url": "",
+   "panel_url": ""
+  }
+ },
+ {
+  "name": "env-csrf-empty",
+  "op": "env_defaults",
+  "input": {
+   "env": {
+    "MBOT_CSRF_ENABLED": ""
+   }
+  },
+  "expected": {
+   "admin_user": "admin",
+   "admin_note": "",
+   "admin_password_hash": "",
+   "clarity_id": "",
+   "matomo_site_id": "",
+   "minilytics_id": "",
+   "panel_name": "",
+   "csrf_enabled": true,
+   "captcha_enabled": false,
+   "scheduler_enabled": false,
+   "trusted_proxies": [
+    "127.0.0.1",
+    "::1"
+   ],
+   "matomo_url": "",
+   "panel_url": ""
+  }
+ },
+ {
+  "name": "env-captcha-other",
+  "op": "env_defaults",
+  "input": {
+   "env": {
+    "MBOT_CAPTCHA_ENABLED": "true",
+    "MBOT_SCHEDULER_ENABLED": "0"
+   }
+  },
+  "expected": {
+   "admin_user": "admin",
+   "admin_note": "",
+   "admin_password_hash": "",
+   "clarity_id": "",
+   "matomo_site_id": "",
+   "minilytics_id": "",
+   "panel_name": "",
+   "csrf_enabled": true,
+   "captcha_enabled": false,
+   "scheduler_enabled": false,
+   "trusted_proxies": [
+    "127.0.0.1",
+    "::1"
+   ],
+   "matomo_url": "",
+   "panel_url": ""
+  }
+ },
+ {
+  "name": "env-trusted-spaces",
+  "op": "env_defaults",
+  "input": {
+   "env": {
+    "MBOT_TRUSTED_PROXIES": " 203.0.113.1 ,, ::1 ,"
+   }
+  },
+  "expected": {
+   "admin_user": "admin",
+   "admin_note": "",
+   "admin_password_hash": "",
+   "clarity_id": "",
+   "matomo_site_id": "",
+   "minilytics_id": "",
+   "panel_name": "",
+   "csrf_enabled": true,
+   "captcha_enabled": false,
+   "scheduler_enabled": false,
+   "trusted_proxies": [
+    "203.0.113.1",
+    "::1"
+   ],
+   "matomo_url": "",
+   "panel_url": ""
+  }
+ },
+ {
+  "name": "env-trusted-empty",
+  "op": "env_defaults",
+  "input": {
+   "env": {
+    "MBOT_TRUSTED_PROXIES": ""
+   }
+  },
+  "expected": {
+   "admin_user": "admin",
+   "admin_note": "",
+   "admin_password_hash": "",
+   "clarity_id": "",
+   "matomo_site_id": "",
+   "minilytics_id": "",
+   "panel_name": "",
+   "csrf_enabled": true,
+   "captcha_enabled": false,
+   "scheduler_enabled": false,
+   "trusted_proxies": [
+    "127.0.0.1",
+    "::1"
+   ],
+   "matomo_url": "",
+   "panel_url": ""
+  }
+ },
+ {
+  "name": "env-matomo-noslash",
+  "op": "env_defaults",
+  "input": {
+   "env": {
+    "MBOT_MATOMO_URL": "https://example.invalid/m"
+   }
+  },
+  "expected": {
+   "admin_user": "admin",
+   "admin_note": "",
+   "admin_password_hash": "",
+   "clarity_id": "",
+   "matomo_site_id": "",
+   "minilytics_id": "",
+   "panel_name": "",
+   "csrf_enabled": true,
+   "captcha_enabled": false,
+   "scheduler_enabled": false,
+   "trusted_proxies": [
+    "127.0.0.1",
+    "::1"
+   ],
+   "matomo_url": "https://example.invalid/m/",
+   "panel_url": ""
+  }
+ },
+ {
+  "name": "env-matomo-slashes",
+  "op": "env_defaults",
+  "input": {
+   "env": {
+    "MBOT_MATOMO_URL": "///",
+    "MBOT_PANEL_URL": "https://example.invalid/p///"
+   }
+  },
+  "expected": {
+   "admin_user": "admin",
+   "admin_note": "",
+   "admin_password_hash": "",
+   "clarity_id": "",
+   "matomo_site_id": "",
+   "minilytics_id": "",
+   "panel_name": "",
+   "csrf_enabled": true,
+   "captcha_enabled": false,
+   "scheduler_enabled": false,
+   "trusted_proxies": [
+    "127.0.0.1",
+    "::1"
+   ],
+   "matomo_url": "",
+   "panel_url": "https://example.invalid/p"
+  }
+ },
+ {
+  "name": "env-admin-empty",
+  "op": "env_defaults",
+  "input": {
+   "env": {
+    "MBOT_ADMIN_USER": ""
+   }
+  },
+  "expected": {
+   "admin_user": "admin",
+   "admin_note": "",
+   "admin_password_hash": "",
+   "clarity_id": "",
+   "matomo_site_id": "",
+   "minilytics_id": "",
+   "panel_name": "",
+   "csrf_enabled": true,
+   "captcha_enabled": false,
+   "scheduler_enabled": false,
+   "trusted_proxies": [
+    "127.0.0.1",
+    "::1"
+   ],
+   "matomo_url": "",
+   "panel_url": ""
+  }
+ },
+ {
+  "name": "secret-basic",
+  "op": "read_secret",
+  "input": {
+   "lines": [
+    "OTHER=1",
+    "MBOT_WEB_SECRET=fake-secret"
+   ]
+  },
+  "expected": "fake-secret"
+ },
+ {
+  "name": "secret-quoted",
+  "op": "read_secret",
+  "input": {
+   "lines": [
+    "MBOT_WEB_SECRET=\"fake-secret\""
+   ]
+  },
+  "expected": "fake-secret"
+ },
+ {
+  "name": "secret-single-quoted",
+  "op": "read_secret",
+  "input": {
+   "lines": [
+    "  MBOT_WEB_SECRET='fake-secret'  "
+   ]
+  },
+  "expected": "fake-secret"
+ },
+ {
+  "name": "secret-empty-then-real",
+  "op": "read_secret",
+  "input": {
+   "lines": [
+    "MBOT_WEB_SECRET=",
+    "MBOT_WEB_SECRET=fake-secret"
+   ]
+  },
+  "expected": "fake-secret"
+ },
+ {
+  "name": "secret-no-equals",
+  "op": "read_secret",
+  "input": {
+   "lines": [
+    "MBOT_WEB_SECRET"
+   ]
+  },
+  "expected": ""
+ },
+ {
+  "name": "secret-eq-inside",
+  "op": "read_secret",
+  "input": {
+   "lines": [
+    "MBOT_WEB_SECRET=fake=secret"
+   ]
+  },
+  "expected": "fake=secret"
+ },
+ {
+  "name": "secret-none",
+  "op": "read_secret",
+  "input": {
+   "lines": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "secret-first-wins",
+  "op": "read_secret",
+  "input": {
+   "lines": [
+    "MBOT_WEB_SECRET=fake-one",
+    "MBOT_WEB_SECRET=fake-two"
+   ]
+  },
+  "expected": "fake-one"
+ },
+ {
+  "name": "persist-noexists",
+  "op": "persist_secret",
+  "input": {
+   "lines": [
+    "A=1"
+   ],
+   "secret": "fake-new",
+   "exists": false
+  },
+  "expected": [
+   false,
+   [
+    "A=1"
+   ]
+  ]
+ },
+ {
+  "name": "persist-replace-empty",
+  "op": "persist_secret",
+  "input": {
+   "lines": [
+    "A=1",
+    "MBOT_WEB_SECRET=",
+    "B=2"
+   ],
+   "secret": "fake-new",
+   "exists": true
+  },
+  "expected": [
+   true,
+   [
+    "A=1",
+    "MBOT_WEB_SECRET=fake-new",
+    "B=2"
+   ]
+  ]
+ },
+ {
+  "name": "persist-append",
+  "op": "persist_secret",
+  "input": {
+   "lines": [
+    "A=1"
+   ],
+   "secret": "fake-new",
+   "exists": true
+  },
+  "expected": [
+   true,
+   [
+    "A=1",
+    "MBOT_WEB_SECRET=fake-new"
+   ]
+  ]
+ },
+ {
+  "name": "persist-nonempty-abort",
+  "op": "persist_secret",
+  "input": {
+   "lines": [
+    "MBOT_WEB_SECRET=",
+    "MBOT_WEB_SECRET=fake-old"
+   ],
+   "secret": "fake-new",
+   "exists": true
+  },
+  "expected": [
+   false,
+   [
+    "MBOT_WEB_SECRET=",
+    "MBOT_WEB_SECRET=fake-old"
+   ]
+  ]
+ },
+ {
+  "name": "persist-multi-empty",
+  "op": "persist_secret",
+  "input": {
+   "lines": [
+    "MBOT_WEB_SECRET=",
+    "MBOT_WEB_SECRET=''",
+    "MBOT_WEB_SECRET=\"\""
+   ],
+   "secret": "fake-new",
+   "exists": true
+  },
+  "expected": [
+   true,
+   [
+    "MBOT_WEB_SECRET=fake-new"
+   ]
+  ]
+ },
+ {
+  "name": "persist-empty-lines",
+  "op": "persist_secret",
+  "input": {
+   "lines": [],
+   "secret": "fake-new",
+   "exists": true
+  },
+  "expected": [
+   true,
+   [
+    "MBOT_WEB_SECRET=fake-new"
+   ]
+  ]
+ },
+ {
+  "name": "persist-secret-none",
+  "op": "persist_secret",
+  "input": {
+   "lines": [],
+   "secret": null,
+   "exists": true
+  },
+  "expected": [
+   true,
+   [
+    "MBOT_WEB_SECRET=None"
+   ]
+  ]
+ },
+ {
+  "name": "resolve-env",
+  "op": "resolve_compartment",
+  "input": {
+   "name": "prof-a",
+   "file_profiles": {
+    "DEFAULT": {
+     "region": "ap-singapore-1",
+     "tenancy": "comp-fake-default"
+    },
+    "prof-a": {
+     "region": "ap-seoul-1",
+     "tenancy": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1"
+    }
+   },
+   "env_value": "comp-fake-env"
+  },
+  "expected": "comp-fake-env"
+ },
+ {
+  "name": "resolve-env-placeholder",
+  "op": "resolve_compartment",
+  "input": {
+   "name": "prof-a",
+   "file_profiles": {
+    "DEFAULT": {
+     "region": "ap-singapore-1",
+     "tenancy": "comp-fake-default"
+    },
+    "prof-a": {
+     "region": "ap-seoul-1",
+     "tenancy": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1"
+    }
+   },
+   "env_value": "ocid1.tenancy.oc1..xxxxxxxx"
+  },
+  "expected": "comp-fake-a"
+ },
+ {
+  "name": "resolve-env-empty",
+  "op": "resolve_compartment",
+  "input": {
+   "name": "prof-b",
+   "file_profiles": {
+    "DEFAULT": {
+     "region": "ap-singapore-1",
+     "tenancy": "comp-fake-default"
+    },
+    "prof-a": {
+     "region": "ap-seoul-1",
+     "tenancy": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1"
+    }
+   },
+   "env_value": ""
+  },
+  "expected": ""
+ },
+ {
+  "name": "resolve-missing",
+  "op": "resolve_compartment",
+  "input": {
+   "name": "prof-z",
+   "file_profiles": {
+    "DEFAULT": {
+     "region": "ap-singapore-1",
+     "tenancy": "comp-fake-default"
+    },
+    "prof-a": {
+     "region": "ap-seoul-1",
+     "tenancy": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1"
+    }
+   },
+   "env_value": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "resolve-no-tenancy",
+  "op": "resolve_compartment",
+  "input": {
+   "name": "prof-b",
+   "file_profiles": {
+    "DEFAULT": {
+     "region": "ap-singapore-1",
+     "tenancy": "comp-fake-default"
+    },
+    "prof-a": {
+     "region": "ap-seoul-1",
+     "tenancy": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1"
+    }
+   },
+   "env_value": "ocid1.tenancy.oc1..xxxxxxxx"
+  },
+  "expected": ""
+ },
+ {
+  "name": "envcomp-none",
+  "op": "env_compartments",
+  "input": {
+   "lines": null
+  },
+  "expected": null
+ },
+ {
+  "name": "envcomp-basic",
+  "op": "env_compartments",
+  "input": {
+   "lines": [
+    "MBOT_COMPARTMENT_prof-a=comp-fake-a",
+    "OTHER=1",
+    "MBOT_COMPARTMENT_ACCOUNT2=comp-fake-2"
+   ]
+  },
+  "expected": {
+   "prof-a": "comp-fake-a",
+   "ACCOUNT2": "comp-fake-2"
+  }
+ },
+ {
+  "name": "envcomp-quoted-overwrite",
+  "op": "env_compartments",
+  "input": {
+   "lines": [
+    "MBOT_COMPARTMENT_prof-a='comp-fake-old'",
+    "MBOT_COMPARTMENT_prof-a=\"comp-fake-new\""
+   ]
+  },
+  "expected": {
+   "prof-a": "comp-fake-new"
+  }
+ },
+ {
+  "name": "envcomp-skips",
+  "op": "env_compartments",
+  "input": {
+   "lines": [
+    "MBOT_COMPARTMENT_prof-a=",
+    "MBOT_COMPARTMENT_=comp-fake-x",
+    "MBOT_COMPARTMENT_prof-b",
+    "MBOT_COMPARTMENT_prof-c=comp-fake=c"
+   ]
+  },
+  "expected": {
+   "prof-c": "comp-fake=c"
+  }
+ },
+ {
+  "name": "fallback-basic",
+  "op": "env_compartments_fallback",
+  "input": {
+   "env": {
+    "MBOT_COMPARTMENT_prof-a": "comp-fake-a",
+    "OTHER": "x",
+    "MBOT_COMPARTMENT_prof-b": ""
+   }
+  },
+  "expected": {
+   "prof-a": "comp-fake-a"
+  }
+ },
+ {
+  "name": "fallback-empty-name",
+  "op": "env_compartments_fallback",
+  "input": {
+   "env": {
+    "MBOT_COMPARTMENT_": "comp-fake-x"
+   }
+  },
+  "expected": {
+   "": "comp-fake-x"
+  }
+ },
+ {
+  "name": "fallback-none",
+  "op": "env_compartments_fallback",
+  "input": {
+   "env": null
+  },
+  "expected": {}
+ },
+ {
+  "name": "eff-empty",
+  "op": "effective_default_profile",
+  "input": {
+   "profiles": {}
+  },
+  "expected": ""
+ },
+ {
+  "name": "eff-default",
+  "op": "effective_default_profile",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "ap-singapore-1"
+    },
+    "DEFAULT": {
+     "region": "us-chicago-1"
+    }
+   }
+  },
+  "expected": "DEFAULT"
+ },
+ {
+  "name": "eff-singapore-sorted",
+  "op": "effective_default_profile",
+  "input": {
+   "profiles": {
+    "prof-b": {
+     "region": "ap-singapore-1"
+    },
+    "prof-a": {
+     "region": "ap-singapore-1"
+    },
+    "prof-c": {
+     "region": "us-chicago-1"
+    }
+   }
+  },
+  "expected": "prof-a"
+ },
+ {
+  "name": "eff-no-singapore",
+  "op": "effective_default_profile",
+  "input": {
+   "profiles": {
+    "prof-b": {
+     "region": "us-chicago-1"
+    },
+    "prof-a": {
+     "region": "ap-seoul-1"
+    }
+   }
+  },
+  "expected": "prof-a"
+ },
+ {
+  "name": "eff-no-region",
+  "op": "effective_default_profile",
+  "input": {
+   "profiles": {
+    "prof-b": {},
+    "prof-a": {}
+   }
+  },
+  "expected": "prof-a"
+ },
+ {
+  "name": "build-empty",
+  "op": "build_profiles",
+  "input": {
+   "file_profiles": {},
+   "env_compartments": {}
+  },
+  "expected": {
+   "DEFAULT": {
+    "region": "ap-singapore-1",
+    "compartment_id": "ocid1.tenancy.oc1..xxxxxxxx"
+   }
+  }
+ },
+ {
+  "name": "build-default-file",
+  "op": "build_profiles",
+  "input": {
+   "file_profiles": {
+    "DEFAULT": {
+     "region": "ap-singapore-1",
+     "tenancy": "comp-fake-default"
+    },
+    "prof-a": {
+     "region": "ap-seoul-1",
+     "tenancy": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1"
+    }
+   },
+   "env_compartments": {}
+  },
+  "expected": {
+   "DEFAULT": {
+    "region": "ap-singapore-1",
+    "compartment_id": "comp-fake-default"
+   },
+   "prof-a": {
+    "region": "ap-seoul-1",
+    "compartment_id": "comp-fake-a"
+   }
+  }
+ },
+ {
+  "name": "build-default-env",
+  "op": "build_profiles",
+  "input": {
+   "file_profiles": {},
+   "env_compartments": {
+    "DEFAULT": "comp-fake-env"
+   }
+  },
+  "expected": {
+   "DEFAULT": {
+    "region": "ap-singapore-1",
+    "compartment_id": "comp-fake-env"
+   }
+  }
+ },
+ {
+  "name": "build-default-placeholder-only",
+  "op": "build_profiles",
+  "input": {
+   "file_profiles": {},
+   "env_compartments": {
+    "DEFAULT": "ocid1.tenancy.oc1..xxxxxxxx"
+   }
+  },
+  "expected": {
+   "DEFAULT": {
+    "region": "ap-singapore-1",
+    "compartment_id": "ocid1.tenancy.oc1..xxxxxxxx"
+   }
+  }
+ },
+ {
+  "name": "build-env-legacy",
+  "op": "build_profiles",
+  "input": {
+   "file_profiles": {},
+   "env_compartments": {
+    "ACCOUNT3": "comp-fake-3",
+    "ACCOUNT2": "comp-fake-2",
+    "prof-a": "comp-fake-a"
+   }
+  },
+  "expected": {
+   "ACCOUNT2": {
+    "region": "us-sanjose-1",
+    "compartment_id": "comp-fake-2"
+   },
+   "ACCOUNT3": {
+    "region": "us-chicago-1",
+    "compartment_id": "comp-fake-3"
+   },
+   "prof-a": {
+    "region": "ap-singapore-1",
+    "compartment_id": "comp-fake-a"
+   }
+  }
+ },
+ {
+  "name": "build-env-skip-empty",
+  "op": "build_profiles",
+  "input": {
+   "file_profiles": {
+    "prof-a": {
+     "region": "ap-seoul-1"
+    }
+   },
+   "env_compartments": {
+    "prof-a": "ocid1.tenancy.oc1..xxxxxxxx",
+    "prof-b": "comp-fake-b"
+   }
+  },
+  "expected": {
+   "prof-b": {
+    "region": "ap-singapore-1",
+    "compartment_id": "comp-fake-b"
+   }
+  }
+ },
+ {
+  "name": "build-env-placeholder-file-tenancy",
+  "op": "build_profiles",
+  "input": {
+   "file_profiles": {
+    "DEFAULT": {
+     "region": "ap-singapore-1",
+     "tenancy": "comp-fake-default"
+    },
+    "prof-a": {
+     "region": "ap-seoul-1",
+     "tenancy": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1"
+    }
+   },
+   "env_compartments": {
+    "prof-a": "ocid1.tenancy.oc1..xxxxxxxx"
+   }
+  },
+  "expected": {
+   "DEFAULT": {
+    "region": "ap-singapore-1",
+    "compartment_id": "comp-fake-default"
+   },
+   "prof-a": {
+    "region": "ap-seoul-1",
+    "compartment_id": "comp-fake-a"
+   }
+  }
+ },
+ {
+  "name": "build-default-no-tenancy",
+  "op": "build_profiles",
+  "input": {
+   "file_profiles": {
+    "DEFAULT": {
+     "region": "ap-seoul-1"
+    }
+   },
+   "env_compartments": {}
+  },
+  "expected": {
+   "DEFAULT": {
+    "region": "ap-seoul-1",
+    "compartment_id": "ocid1.tenancy.oc1..xxxxxxxx"
+   }
+  }
+ },
+ {
+  "name": "build-file-remaining-legacy",
+  "op": "build_profiles",
+  "input": {
+   "file_profiles": {
+    "ACCOUNT2": {
+     "tenancy": "comp-fake-2"
+    },
+    "prof-a": {
+     "tenancy": "comp-fake-a"
+    }
+   },
+   "env_compartments": {
+    "prof-b": "comp-fake-b"
+   }
+  },
+  "expected": {
+   "prof-b": {
+    "region": "ap-singapore-1",
+    "compartment_id": "comp-fake-b"
+   },
+   "ACCOUNT2": {
+    "region": "us-sanjose-1",
+    "compartment_id": "comp-fake-2"
+   },
+   "prof-a": {
+    "region": "ap-singapore-1",
+    "compartment_id": "comp-fake-a"
+   }
+  }
+ },
+ {
+  "name": "cfg-hit",
+  "op": "profile_config",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-b"
+    },
+    "prof-c": {
+     "region": "us-chicago-1",
+     "compartment_id": "comp-fake-c"
+    }
+   },
+   "profile": "prof-b",
+   "default": "prof-a"
+  },
+  "expected": [
+   true,
+   {
+    "region": "ap-singapore-1",
+    "compartment_id": "comp-fake-b"
+   }
+  ]
+ },
+ {
+  "name": "cfg-default",
+  "op": "profile_config",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-b"
+    },
+    "prof-c": {
+     "region": "us-chicago-1",
+     "compartment_id": "comp-fake-c"
+    }
+   },
+   "profile": null,
+   "default": "prof-a"
+  },
+  "expected": [
+   true,
+   {
+    "region": "ap-singapore-1",
+    "compartment_id": "comp-fake-a"
+   }
+  ]
+ },
+ {
+  "name": "cfg-missing",
+  "op": "profile_config",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-b"
+    },
+    "prof-c": {
+     "region": "us-chicago-1",
+     "compartment_id": "comp-fake-c"
+    }
+   },
+   "profile": "prof-z",
+   "default": "prof-a"
+  },
+  "expected": [
+   false,
+   "未知 profile：prof-z（已配置：prof-a, prof-b, prof-c）"
+  ]
+ },
+ {
+  "name": "cfg-empty",
+  "op": "profile_config",
+  "input": {
+   "profiles": {},
+   "profile": "prof-a",
+   "default": "prof-a"
+  },
+  "expected": [
+   false,
+   "未知 profile：prof-a（已配置：）"
+  ]
+ },
+ {
+  "name": "label-singapore",
+  "op": "region_label",
+  "input": {
+   "region": "ap-singapore-1"
+  },
+  "expected": "新加坡"
+ },
+ {
+  "name": "label-seoul",
+  "op": "region_label",
+  "input": {
+   "region": "ap-seoul-1"
+  },
+  "expected": "首尔"
+ },
+ {
+  "name": "label-sanjose",
+  "op": "region_label",
+  "input": {
+   "region": "us-sanjose-1"
+  },
+  "expected": "圣何塞"
+ },
+ {
+  "name": "label-chicago",
+  "op": "region_label",
+  "input": {
+   "region": "us-chicago-1"
+  },
+  "expected": "芝加哥"
+ },
+ {
+  "name": "label-unknown",
+  "op": "region_label",
+  "input": {
+   "region": "eu-frankfurt-1"
+  },
+  "expected": "eu-frankfurt-1"
+ },
+ {
+  "name": "label-none",
+  "op": "region_label",
+  "input": {
+   "region": null
+  },
+  "expected": null
+ },
+ {
+  "name": "suffix-first",
+  "op": "profile_needs_suffix",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-b"
+    },
+    "prof-c": {
+     "region": "us-chicago-1",
+     "compartment_id": "comp-fake-c"
+    }
+   },
+   "name": "prof-a"
+  },
+  "expected": false
+ },
+ {
+  "name": "suffix-second",
+  "op": "profile_needs_suffix",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-b"
+    },
+    "prof-c": {
+     "region": "us-chicago-1",
+     "compartment_id": "comp-fake-c"
+    }
+   },
+   "name": "prof-b"
+  },
+  "expected": true
+ },
+ {
+  "name": "suffix-unique",
+  "op": "profile_needs_suffix",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-b"
+    },
+    "prof-c": {
+     "region": "us-chicago-1",
+     "compartment_id": "comp-fake-c"
+    }
+   },
+   "name": "prof-c"
+  },
+  "expected": false
+ },
+ {
+  "name": "suffix-missing",
+  "op": "profile_needs_suffix",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-b"
+    },
+    "prof-c": {
+     "region": "us-chicago-1",
+     "compartment_id": "comp-fake-c"
+    }
+   },
+   "name": "prof-z"
+  },
+  "expected": false
+ },
+ {
+  "name": "display-plain",
+  "op": "profile_display_name",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-b"
+    },
+    "prof-c": {
+     "region": "us-chicago-1",
+     "compartment_id": "comp-fake-c"
+    }
+   },
+   "name": "prof-c",
+   "count": 1
+  },
+  "expected": "芝加哥"
+ },
+ {
+  "name": "display-suffix",
+  "op": "profile_display_name",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-b"
+    },
+    "prof-c": {
+     "region": "us-chicago-1",
+     "compartment_id": "comp-fake-c"
+    }
+   },
+   "name": "prof-b",
+   "count": 1
+  },
+  "expected": "新加坡·prof-b"
+ },
+ {
+  "name": "display-count",
+  "op": "profile_display_name",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-b"
+    },
+    "prof-c": {
+     "region": "us-chicago-1",
+     "compartment_id": "comp-fake-c"
+    }
+   },
+   "name": "prof-c",
+   "count": 3
+  },
+  "expected": "芝加哥（3 个区）"
+ },
+ {
+  "name": "display-suffix-count",
+  "op": "profile_display_name",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-b"
+    },
+    "prof-c": {
+     "region": "us-chicago-1",
+     "compartment_id": "comp-fake-c"
+    }
+   },
+   "name": "prof-b",
+   "count": 2
+  },
+  "expected": "新加坡·prof-b（2 个区）"
+ },
+ {
+  "name": "display-count-zero",
+  "op": "profile_display_name",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-a"
+    },
+    "prof-b": {
+     "region": "ap-singapore-1",
+     "compartment_id": "comp-fake-b"
+    },
+    "prof-c": {
+     "region": "us-chicago-1",
+     "compartment_id": "comp-fake-c"
+    }
+   },
+   "name": "prof-a",
+   "count": 0
+  },
+  "expected": "新加坡"
+ },
+ {
+  "name": "display-unknown-region",
+  "op": "profile_display_name",
+  "input": {
+   "profiles": {
+    "prof-a": {
+     "region": "eu-frankfurt-1"
+    }
+   },
+   "name": "prof-a",
+   "count": null
+  },
+  "expected": "eu-frankfurt-1"
+ },
+ {
+  "name": "constants",
+  "op": "web_config_constants",
+  "input": {},
+  "expected": {
+   "host": "127.0.0.1",
+   "port": 9527,
+   "lockout_threshold": 5,
+   "lockout_base_minutes": 1,
+   "lockout_max_minutes": 30,
+   "session_hours": 12,
+   "remember_days": 30,
+   "cookie_name": "mbot_session",
+   "default_region": "ap-singapore-1",
+   "placeholder": "ocid1.tenancy.oc1..xxxxxxxx",
+   "legacy_regions": {
+    "ACCOUNT2": "us-sanjose-1",
+    "ACCOUNT3": "us-chicago-1"
+   },
+   "region_labels": {
+    "ap-singapore-1": "新加坡",
+    "ap-seoul-1": "首尔",
+    "us-sanjose-1": "圣何塞",
+    "us-chicago-1": "芝加哥"
+   }
+  }
+ }
+]

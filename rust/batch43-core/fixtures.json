@@ -1,0 +1,1280 @@
+[
+ {
+  "name": "ans-basic",
+  "op": "answer_from_indices",
+  "input": {
+   "indices": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "length": null
+  },
+  "expected": "23456"
+ },
+ {
+  "name": "ans-len",
+  "op": "answer_from_indices",
+  "input": {
+   "indices": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "length": 3
+  },
+  "expected": "234"
+ },
+ {
+  "name": "ans-cycle",
+  "op": "answer_from_indices",
+  "input": {
+   "indices": [
+    7
+   ],
+   "length": 5
+  },
+  "expected": "99999"
+ },
+ {
+  "name": "ans-cycle2",
+  "op": "answer_from_indices",
+  "input": {
+   "indices": [
+    0,
+    54
+   ],
+   "length": 5
+  },
+  "expected": "2z2z2"
+ },
+ {
+  "name": "ans-mod",
+  "op": "answer_from_indices",
+  "input": {
+   "indices": [
+    55,
+    56,
+    -1,
+    -55
+   ],
+   "length": null
+  },
+  "expected": "23z2"
+ },
+ {
+  "name": "ans-empty",
+  "op": "answer_from_indices",
+  "input": {
+   "indices": [],
+   "length": 5
+  },
+  "expected": ""
+ },
+ {
+  "name": "ans-none",
+  "op": "answer_from_indices",
+  "input": {
+   "indices": null,
+   "length": 5
+  },
+  "expected": ""
+ },
+ {
+  "name": "ans-zero-len",
+  "op": "answer_from_indices",
+  "input": {
+   "indices": [
+    0,
+    1
+   ],
+   "length": 0
+  },
+  "expected": ""
+ },
+ {
+  "name": "ans-neg-len",
+  "op": "answer_from_indices",
+  "input": {
+   "indices": [
+    0,
+    1
+   ],
+   "length": -2
+  },
+  "expected": ""
+ },
+ {
+  "name": "ans-float",
+  "op": "answer_from_indices",
+  "input": {
+   "indices": [
+    1.9,
+    true,
+    "x"
+   ],
+   "length": null
+  },
+  "expected": "332"
+ },
+ {
+  "name": "svg-basic",
+  "op": "captcha_svg",
+  "input": {
+   "answer": "Ab3Xy",
+   "randoms": [
+    0,
+    5,
+    160,
+    55,
+    10,
+    60,
+    150,
+    0,
+    3,
+    3,
+    157,
+    57,
+    200,
+    30,
+    40,
+    38,
+    0,
+    128,
+    255,
+    40,
+    90,
+    90,
+    90,
+    39,
+    255,
+    255,
+    0,
+    41,
+    12,
+    34,
+    56,
+    37
+   ]
+  },
+  "expected": {
+   "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"60\" viewBox=\"0 0 160 60\"><rect width=\"160\" height=\"60\" fill=\"#ffffff\"/><line x1=\"0\" y1=\"5\" x2=\"160\" y2=\"55\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"10\" y1=\"60\" x2=\"150\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"3\" y1=\"3\" x2=\"157\" y2=\"57\" stroke=\"#cccccc\" stroke-width=\"1\"/><text x=\"14\" y=\"38\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#c81e28\">A</text><text x=\"40\" y=\"40\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#0080ff\">b</text><text x=\"66\" y=\"39\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#5a5a5a\">3</text><text x=\"92\" y=\"41\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#ffff00\">X</text><text x=\"118\" y=\"37\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#0c2238\">y</text></svg>",
+   "mime": "image/svg+xml"
+  }
+ },
+ {
+  "name": "svg-empty",
+  "op": "captcha_svg",
+  "input": {
+   "answer": "",
+   "randoms": [
+    0,
+    5,
+    160,
+    55,
+    10,
+    60,
+    150,
+    0,
+    3,
+    3,
+    157,
+    57,
+    200,
+    30,
+    40,
+    38,
+    0,
+    128,
+    255,
+    40,
+    90,
+    90,
+    90,
+    39,
+    255,
+    255,
+    0,
+    41,
+    12,
+    34,
+    56,
+    37
+   ]
+  },
+  "expected": {
+   "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"60\" viewBox=\"0 0 160 60\"><rect width=\"160\" height=\"60\" fill=\"#ffffff\"/><line x1=\"0\" y1=\"5\" x2=\"160\" y2=\"55\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"10\" y1=\"60\" x2=\"150\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"3\" y1=\"3\" x2=\"157\" y2=\"57\" stroke=\"#cccccc\" stroke-width=\"1\"/></svg>",
+   "mime": "image/svg+xml"
+  }
+ },
+ {
+  "name": "svg-short-randoms",
+  "op": "captcha_svg",
+  "input": {
+   "answer": "Ab",
+   "randoms": [
+    1,
+    2
+   ]
+  },
+  "expected": {
+   "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"60\" viewBox=\"0 0 160 60\"><rect width=\"160\" height=\"60\" fill=\"#ffffff\"/><line x1=\"1\" y1=\"2\" x2=\"0\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><text x=\"14\" y=\"0\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#000000\">A</text><text x=\"80\" y=\"0\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#000000\">b</text></svg>",
+   "mime": "image/svg+xml"
+  }
+ },
+ {
+  "name": "svg-none-randoms",
+  "op": "captcha_svg",
+  "input": {
+   "answer": "Z",
+   "randoms": null
+  },
+  "expected": {
+   "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"60\" viewBox=\"0 0 160 60\"><rect width=\"160\" height=\"60\" fill=\"#ffffff\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><text x=\"14\" y=\"0\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#000000\">Z</text></svg>",
+   "mime": "image/svg+xml"
+  }
+ },
+ {
+  "name": "svg-color-wrap",
+  "op": "captcha_svg",
+  "input": {
+   "answer": "Q",
+   "randoms": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    300,
+    -1,
+    256,
+    40
+   ]
+  },
+  "expected": {
+   "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"60\" viewBox=\"0 0 160 60\"><rect width=\"160\" height=\"60\" fill=\"#ffffff\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><text x=\"14\" y=\"40\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#2cff00\">Q</text></svg>",
+   "mime": "image/svg+xml"
+  }
+ },
+ {
+  "name": "svg-unescaped",
+  "op": "captcha_svg",
+  "input": {
+   "answer": "<&>",
+   "randoms": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "expected": {
+   "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"60\" viewBox=\"0 0 160 60\"><rect width=\"160\" height=\"60\" fill=\"#ffffff\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"0\" stroke=\"#cccccc\" stroke-width=\"1\"/><text x=\"14\" y=\"0\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#000000\"><</text><text x=\"58\" y=\"0\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#000000\">&</text><text x=\"102\" y=\"0\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#000000\">></text></svg>",
+   "mime": "image/svg+xml"
+  }
+ },
+ {
+  "name": "svg-long",
+  "op": "captcha_svg",
+  "input": {
+   "answer": "ABCDEFGH",
+   "randoms": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59
+   ]
+  },
+  "expected": {
+   "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"60\" viewBox=\"0 0 160 60\"><rect width=\"160\" height=\"60\" fill=\"#ffffff\"/><line x1=\"0\" y1=\"1\" x2=\"2\" y2=\"3\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"4\" y1=\"5\" x2=\"6\" y2=\"7\" stroke=\"#cccccc\" stroke-width=\"1\"/><line x1=\"8\" y1=\"9\" x2=\"10\" y2=\"11\" stroke=\"#cccccc\" stroke-width=\"1\"/><text x=\"14\" y=\"15\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#0c0d0e\">A</text><text x=\"30\" y=\"19\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#101112\">B</text><text x=\"46\" y=\"23\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#141516\">C</text><text x=\"62\" y=\"27\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#18191a\">D</text><text x=\"78\" y=\"31\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#1c1d1e\">E</text><text x=\"94\" y=\"35\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#202122\">F</text><text x=\"110\" y=\"39\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#242526\">G</text><text x=\"126\" y=\"43\" font-family=\"monospace\" font-size=\"32\" font-weight=\"bold\" fill=\"#28292a\">H</text></svg>",
+   "mime": "image/svg+xml"
+  }
+ },
+ {
+  "name": "create-basic",
+  "op": "create_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "now": 200,
+   "expire_seconds": null,
+   "max_stored": null,
+   "new_id": "c",
+   "answer": "Qw9"
+  },
+  "expected": [
+   true,
+   "c",
+   "Qw9",
+   {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "c": {
+     "answer": "Qw9",
+     "expires": 500
+    }
+   }
+  ]
+ },
+ {
+  "name": "create-cleanup-first",
+  "op": "create_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "now": 500,
+   "expire_seconds": 60,
+   "max_stored": 1,
+   "new_id": "c",
+   "answer": "Qw9"
+  },
+  "expected": [
+   true,
+   "c",
+   "Qw9",
+   {
+    "c": {
+     "answer": "Qw9",
+     "expires": 560
+    }
+   }
+  ]
+ },
+ {
+  "name": "create-full",
+  "op": "create_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "now": 50,
+   "expire_seconds": 60,
+   "max_stored": 2,
+   "new_id": "c",
+   "answer": "Qw9"
+  },
+  "expected": [
+   false,
+   "验证码存储已满（2 条），请稍后再试",
+   {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   }
+  ]
+ },
+ {
+  "name": "create-full-msg",
+  "op": "create_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "now": 50,
+   "expire_seconds": 60,
+   "max_stored": 1,
+   "new_id": "c",
+   "answer": "Qw9"
+  },
+  "expected": [
+   false,
+   "验证码存储已满（2 条），请稍后再试",
+   {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   }
+  ]
+ },
+ {
+  "name": "create-empty",
+  "op": "create_decision",
+  "input": {
+   "records": {},
+   "now": 1000,
+   "expire_seconds": 300,
+   "max_stored": 1000,
+   "new_id": "id-fake",
+   "answer": "23456"
+  },
+  "expected": [
+   true,
+   "id-fake",
+   "23456",
+   {
+    "id-fake": {
+     "answer": "23456",
+     "expires": 1300
+    }
+   }
+  ]
+ },
+ {
+  "name": "create-none-records",
+  "op": "create_decision",
+  "input": {
+   "records": null,
+   "now": 10.5,
+   "expire_seconds": 0.5,
+   "max_stored": null,
+   "new_id": "x",
+   "answer": "y"
+  },
+  "expected": [
+   true,
+   "x",
+   "y",
+   {
+    "x": {
+     "answer": "y",
+     "expires": 11.0
+    }
+   }
+  ]
+ },
+ {
+  "name": "create-overwrite",
+  "op": "create_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "now": 50,
+   "expire_seconds": 60,
+   "max_stored": 5,
+   "new_id": "a",
+   "answer": "New"
+  },
+  "expected": [
+   true,
+   "a",
+   "New",
+   {
+    "a": {
+     "answer": "New",
+     "expires": 110
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   }
+  ]
+ },
+ {
+  "name": "verify-ok-case",
+  "op": "verify_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "captcha_id": "a",
+   "answer": "abc",
+   "now": 200
+  },
+  "expected": [
+   true,
+   {
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   }
+  ]
+ },
+ {
+  "name": "verify-wrong",
+  "op": "verify_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "captcha_id": "a",
+   "answer": "abd",
+   "now": 200
+  },
+  "expected": [
+   false,
+   {
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   }
+  ]
+ },
+ {
+  "name": "verify-expired-boundary",
+  "op": "verify_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "captcha_id": "a",
+   "answer": "AbC",
+   "now": 500
+  },
+  "expected": [
+   false,
+   {
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   }
+  ]
+ },
+ {
+  "name": "verify-missing",
+  "op": "verify_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "captcha_id": "nope",
+   "answer": "AbC",
+   "now": 200
+  },
+  "expected": [
+   false,
+   {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   }
+  ]
+ },
+ {
+  "name": "verify-empty-id",
+  "op": "verify_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "captcha_id": "",
+   "answer": "AbC",
+   "now": 200
+  },
+  "expected": [
+   false,
+   {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   }
+  ]
+ },
+ {
+  "name": "verify-empty-answer",
+  "op": "verify_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "captcha_id": "a",
+   "answer": "",
+   "now": 200
+  },
+  "expected": [
+   false,
+   {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   }
+  ]
+ },
+ {
+  "name": "verify-non-str-expected",
+  "op": "verify_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": 123,
+     "expires": 500
+    }
+   },
+   "captcha_id": "a",
+   "answer": "123",
+   "now": 200
+  },
+  "expected": [
+   false,
+   {}
+  ]
+ },
+ {
+  "name": "verify-num-answer",
+  "op": "verify_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "123",
+     "expires": 500
+    }
+   },
+   "captcha_id": "a",
+   "answer": 123,
+   "now": 200
+  },
+  "expected": [
+   true,
+   {}
+  ]
+ },
+ {
+  "name": "verify-no-expires",
+  "op": "verify_decision",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC"
+    }
+   },
+   "captcha_id": "a",
+   "answer": "AbC",
+   "now": 200
+  },
+  "expected": [
+   false,
+   {}
+  ]
+ },
+ {
+  "name": "rate-new",
+  "op": "rate_decision",
+  "input": {
+   "records": {
+    "203.0.113.7": {
+     "window_start": 1000,
+     "count": 3
+    },
+    "198.51.100.9": {
+     "window_start": 900,
+     "count": 20
+    }
+   },
+   "key": "192.0.2.5",
+   "now": 1010,
+   "limit": null,
+   "window": null
+  },
+  "expected": [
+   true,
+   0,
+   {
+    "203.0.113.7": {
+     "window_start": 1000,
+     "count": 3
+    },
+    "192.0.2.5": {
+     "window_start": 1010,
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "rate-inc",
+  "op": "rate_decision",
+  "input": {
+   "records": {
+    "203.0.113.7": {
+     "window_start": 1000,
+     "count": 3
+    },
+    "198.51.100.9": {
+     "window_start": 900,
+     "count": 20
+    }
+   },
+   "key": "203.0.113.7",
+   "now": 1010,
+   "limit": 20,
+   "window": 60
+  },
+  "expected": [
+   true,
+   0,
+   {
+    "203.0.113.7": {
+     "window_start": 1000,
+     "count": 4
+    }
+   }
+  ]
+ },
+ {
+  "name": "rate-limited",
+  "op": "rate_decision",
+  "input": {
+   "records": {
+    "k": {
+     "window_start": 1000,
+     "count": 20
+    }
+   },
+   "key": "k",
+   "now": 1030,
+   "limit": 20,
+   "window": 60
+  },
+  "expected": [
+   false,
+   30,
+   {
+    "k": {
+     "window_start": 1000,
+     "count": 20
+    }
+   }
+  ]
+ },
+ {
+  "name": "rate-limited-float",
+  "op": "rate_decision",
+  "input": {
+   "records": {
+    "k": {
+     "window_start": 1000,
+     "count": 5
+    }
+   },
+   "key": "k",
+   "now": 1030.7,
+   "limit": 5,
+   "window": 60
+  },
+  "expected": [
+   false,
+   29,
+   {
+    "k": {
+     "window_start": 1000,
+     "count": 5
+    }
+   }
+  ]
+ },
+ {
+  "name": "rate-boundary-reset",
+  "op": "rate_decision",
+  "input": {
+   "records": {
+    "k": {
+     "window_start": 940,
+     "count": 20
+    }
+   },
+   "key": "k",
+   "now": 1000,
+   "limit": 20,
+   "window": 60
+  },
+  "expected": [
+   true,
+   0,
+   {
+    "k": {
+     "window_start": 1000,
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "rate-just-inside",
+  "op": "rate_decision",
+  "input": {
+   "records": {
+    "k": {
+     "window_start": 941,
+     "count": 20
+    }
+   },
+   "key": "k",
+   "now": 1000,
+   "limit": 20,
+   "window": 60
+  },
+  "expected": [
+   false,
+   1,
+   {
+    "k": {
+     "window_start": 941,
+     "count": 20
+    }
+   }
+  ]
+ },
+ {
+  "name": "rate-empty-key",
+  "op": "rate_decision",
+  "input": {
+   "records": {},
+   "key": null,
+   "now": 100,
+   "limit": 20,
+   "window": 60
+  },
+  "expected": [
+   true,
+   0,
+   {
+    "": {
+     "window_start": 100,
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "rate-cleanup-others",
+  "op": "rate_decision",
+  "input": {
+   "records": {
+    "203.0.113.7": {
+     "window_start": 1000,
+     "count": 3
+    },
+    "198.51.100.9": {
+     "window_start": 900,
+     "count": 20
+    }
+   },
+   "key": "203.0.113.7",
+   "now": 1000,
+   "limit": 20,
+   "window": 60
+  },
+  "expected": [
+   true,
+   0,
+   {
+    "203.0.113.7": {
+     "window_start": 1000,
+     "count": 4
+    }
+   }
+  ]
+ },
+ {
+  "name": "rate-count-missing",
+  "op": "rate_decision",
+  "input": {
+   "records": {
+    "k": {
+     "window_start": 1000
+    }
+   },
+   "key": "k",
+   "now": 1010,
+   "limit": 20,
+   "window": 60
+  },
+  "expected": [
+   true,
+   0,
+   {
+    "k": {
+     "window_start": 1000,
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "cleanup-captchas",
+  "op": "cleanup_captchas",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "now": 100
+  },
+  "expected": [
+   {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    }
+   },
+   1
+  ]
+ },
+ {
+  "name": "cleanup-captchas-all",
+  "op": "cleanup_captchas",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "now": 500
+  },
+  "expected": [
+   {},
+   2
+  ]
+ },
+ {
+  "name": "cleanup-captchas-none",
+  "op": "cleanup_captchas",
+  "input": {
+   "records": {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   "now": 99
+  },
+  "expected": [
+   {
+    "a": {
+     "answer": "AbC",
+     "expires": 500
+    },
+    "b": {
+     "answer": "xYz",
+     "expires": 100
+    }
+   },
+   0
+  ]
+ },
+ {
+  "name": "cleanup-captchas-junk",
+  "op": "cleanup_captchas",
+  "input": {
+   "records": {
+    "a": "junk",
+    "b": {
+     "answer": "x"
+    }
+   },
+   "now": 100
+  },
+  "expected": [
+   {
+    "a": "junk",
+    "b": {
+     "answer": "x"
+    }
+   },
+   0
+  ]
+ },
+ {
+  "name": "cleanup-rate",
+  "op": "cleanup_rate",
+  "input": {
+   "records": {
+    "203.0.113.7": {
+     "window_start": 1000,
+     "count": 3
+    },
+    "198.51.100.9": {
+     "window_start": 900,
+     "count": 20
+    }
+   },
+   "now": 1000,
+   "window": null
+  },
+  "expected": [
+   {
+    "203.0.113.7": {
+     "window_start": 1000,
+     "count": 3
+    }
+   },
+   1
+  ]
+ },
+ {
+  "name": "cleanup-rate-boundary",
+  "op": "cleanup_rate",
+  "input": {
+   "records": {
+    "k": {
+     "window_start": 940,
+     "count": 1
+    },
+    "j": {
+     "window_start": 941,
+     "count": 1
+    }
+   },
+   "now": 1000,
+   "window": 60
+  },
+  "expected": [
+   {
+    "j": {
+     "window_start": 941,
+     "count": 1
+    }
+   },
+   1
+  ]
+ },
+ {
+  "name": "cleanup-rate-window",
+  "op": "cleanup_rate",
+  "input": {
+   "records": {
+    "203.0.113.7": {
+     "window_start": 1000,
+     "count": 3
+    },
+    "198.51.100.9": {
+     "window_start": 900,
+     "count": 20
+    }
+   },
+   "now": 1000,
+   "window": 200
+  },
+  "expected": [
+   {
+    "203.0.113.7": {
+     "window_start": 1000,
+     "count": 3
+    },
+    "198.51.100.9": {
+     "window_start": 900,
+     "count": 20
+    }
+   },
+   0
+  ]
+ },
+ {
+  "name": "constants",
+  "op": "captcha_constants",
+  "input": {},
+  "expected": {
+   "chars": "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz",
+   "length": 5,
+   "expire_seconds": 300,
+   "rate_limit": 20,
+   "rate_window": 60,
+   "max_stored": 1000,
+   "width": 160,
+   "height": 60
+  }
+ }
+]
