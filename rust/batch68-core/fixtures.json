@@ -1,0 +1,3732 @@
+[
+ {
+  "name": "clear_quota_cache-0",
+  "op": "clear_quota_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ],
+   "profile": "DEFAULT"
+  },
+  "expected": {
+   "clear_oci_cache": "DEFAULT",
+   "cache": [
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ]
+  }
+ },
+ {
+  "name": "clear_quota_cache-1",
+  "op": "clear_quota_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ],
+   "profile": null
+  },
+  "expected": {
+   "clear_oci_cache": null,
+   "cache": []
+  }
+ },
+ {
+  "name": "clear_quota_cache-2",
+  "op": "clear_quota_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ],
+   "profile": "NOPE"
+  },
+  "expected": {
+   "clear_oci_cache": "NOPE",
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ]
+  }
+ },
+ {
+  "name": "clear_quota_cache-3",
+  "op": "clear_quota_cache",
+  "input": {
+   "cache": null,
+   "profile": "DEFAULT"
+  },
+  "expected": {
+   "clear_oci_cache": "DEFAULT",
+   "cache": []
+  }
+ },
+ {
+  "name": "clear_quota_cache-4",
+  "op": "clear_quota_cache",
+  "input": {},
+  "expected": {
+   "clear_oci_cache": null,
+   "cache": []
+  }
+ },
+ {
+  "name": "quota_cache_get-5",
+  "op": "quota_cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ],
+   "key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "summary"
+   ],
+   "now": 900
+  },
+  "expected": {
+   "ok": true,
+   "v": 1
+  }
+ },
+ {
+  "name": "quota_cache_get-6",
+  "op": "quota_cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ],
+   "key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "summary"
+   ],
+   "now": 1000
+  },
+  "expected": null
+ },
+ {
+  "name": "quota_cache_get-7",
+  "op": "quota_cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ],
+   "key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "summary"
+   ],
+   "now": 900,
+   "refresh": true
+  },
+  "expected": null
+ },
+ {
+  "name": "quota_cache_get-8",
+  "op": "quota_cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ],
+   "key": [
+    "a1-audit"
+   ],
+   "now": 1
+  },
+  "expected": {
+   "ok": true,
+   "v": 3
+  }
+ },
+ {
+  "name": "quota_cache_get-9",
+  "op": "quota_cache_get",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ],
+   "key": [
+    "nope"
+   ],
+   "now": 1
+  },
+  "expected": null
+ },
+ {
+  "name": "quota_cache_get-10",
+  "op": "quota_cache_get",
+  "input": {
+   "cache": null,
+   "key": [],
+   "now": "x"
+  },
+  "expected": null
+ },
+ {
+  "name": "quota_cache_put-11",
+  "op": "quota_cache_put",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ],
+   "key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "summary"
+   ],
+   "payload": {
+    "ok": true,
+    "v": 9
+   },
+   "now": 100
+  },
+  "expected": {
+   "cache": [
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk",
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 130,
+     "payload": {
+      "ok": true,
+      "v": 9
+     }
+    }
+   ],
+   "expires": 130,
+   "ttl": 30
+  }
+ },
+ {
+  "name": "quota_cache_put-12",
+  "op": "quota_cache_put",
+  "input": {
+   "cache": [],
+   "key": [
+    "a1-audit"
+   ],
+   "payload": null,
+   "now": 0
+  },
+  "expected": {
+   "cache": [
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 30,
+     "payload": null
+    }
+   ],
+   "expires": 30,
+   "ttl": 30
+  }
+ },
+ {
+  "name": "quota_cache_put-13",
+  "op": "quota_cache_put",
+  "input": {
+   "cache": null,
+   "key": null,
+   "payload": {},
+   "now": 1.5
+  },
+  "expected": {
+   "cache": [
+    {
+     "key": null,
+     "expires": 31.5,
+     "payload": {}
+    }
+   ],
+   "expires": 31.5,
+   "ttl": 30
+  }
+ },
+ {
+  "name": "quota_summary_route-14",
+  "op": "quota_summary_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "summary": {
+    "total": 3
+   },
+   "label": "主账号"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "profileLabel": "主账号",
+    "summary": {
+     "total": 3
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "summary"
+   ],
+   "cache_put": true,
+   "call": {
+    "instances_refresh": false,
+    "volumes_refresh": false
+   }
+  }
+ },
+ {
+  "name": "quota_summary_route-15",
+  "op": "quota_summary_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "cached": {
+    "ok": true,
+    "v": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "v": 1
+   },
+   "cached": true,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "summary"
+   ]
+  }
+ },
+ {
+  "name": "quota_summary_route-16",
+  "op": "quota_summary_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "cached": {
+    "ok": true
+   },
+   "error_stage": "summary_value",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "cached": true,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "summary"
+   ]
+  }
+ },
+ {
+  "name": "quota_summary_route-17",
+  "op": "quota_summary_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "resolve_value",
+   "error_text": "无账号"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无账号"
+   }
+  }
+ },
+ {
+  "name": "quota_summary_route-18",
+  "op": "quota_summary_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "resolve_oci",
+   "error_text": "oci down"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:oci down>"
+   }
+  }
+ },
+ {
+  "name": "quota_summary_route-19",
+  "op": "quota_summary_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "summary_value",
+   "error_text": "汇总失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "汇总失败"
+   }
+  }
+ },
+ {
+  "name": "quota_summary_route-20",
+  "op": "quota_summary_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "summary_oci",
+   "error_text": "oci down"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:oci down>"
+   }
+  }
+ },
+ {
+  "name": "quota_summary_route-21",
+  "op": "quota_summary_route",
+  "input": {
+   "default": "ACCOUNT2",
+   "region": "us-sanjose-1",
+   "summary": null,
+   "label": null,
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "ACCOUNT2",
+    "profileLabel": null,
+    "summary": null
+   },
+   "cached": false,
+   "cache_key": [
+    "ACCOUNT2",
+    "us-sanjose-1",
+    "summary"
+   ],
+   "cache_put": true,
+   "call": {
+    "instances_refresh": true,
+    "volumes_refresh": true
+   }
+  }
+ },
+ {
+  "name": "quota_summary_route-22",
+  "op": "quota_summary_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "profileLabel": null,
+    "summary": null
+   },
+   "cached": false,
+   "cache_key": [
+    null,
+    null,
+    "summary"
+   ],
+   "cache_put": true,
+   "call": {
+    "instances_refresh": false,
+    "volumes_refresh": false
+   }
+  }
+ },
+ {
+  "name": "format_a1-23",
+  "op": "format_a1",
+  "input": {
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   }
+  },
+  "expected": {
+   "capOcpu": 4,
+   "usedOcpu": 6,
+   "overOcpu": 2,
+   "capMem": 24,
+   "usedMem": 30,
+   "overMem": 6,
+   "over": true,
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa1",
+     "name": "web-1",
+     "ocpus": 4,
+     "memoryInGBs": 24,
+     "state": "RUNNING"
+    },
+    {
+     "id": "ocid1.instance.oc1..aaaaaaa2",
+     "name": "web-2",
+     "ocpus": 2,
+     "memoryInGBs": 12,
+     "state": "RUNNING"
+    },
+    {
+     "id": "x",
+     "name": "web-3",
+     "ocpus": 0,
+     "memoryInGBs": 0,
+     "state": "RUNNING"
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_a1-24",
+  "op": "format_a1",
+  "input": {
+   "usage": {
+    "capOcpu": 4,
+    "usedOcpu": 4,
+    "capMem": 24,
+    "usedMem": 24,
+    "instances": []
+   }
+  },
+  "expected": {
+   "capOcpu": 4,
+   "usedOcpu": 4,
+   "overOcpu": 0,
+   "capMem": 24,
+   "usedMem": 24,
+   "overMem": 0,
+   "over": false,
+   "instances": []
+  }
+ },
+ {
+  "name": "format_a1-25",
+  "op": "format_a1",
+  "input": {
+   "usage": {
+    "cap_ocpu": 4.5,
+    "used_ocpu": 4.25
+   }
+  },
+  "expected": {
+   "capOcpu": 4.5,
+   "usedOcpu": 4.25,
+   "overOcpu": 0,
+   "capMem": 0,
+   "usedMem": 0,
+   "overMem": 0,
+   "over": false,
+   "instances": []
+  }
+ },
+ {
+  "name": "format_a1-26",
+  "op": "format_a1",
+  "input": {
+   "usage": null
+  },
+  "expected": {
+   "capOcpu": 0,
+   "usedOcpu": 0,
+   "overOcpu": 0,
+   "capMem": 0,
+   "usedMem": 0,
+   "overMem": 0,
+   "over": false,
+   "instances": []
+  }
+ },
+ {
+  "name": "format_a1-27",
+  "op": "format_a1",
+  "input": {},
+  "expected": {
+   "capOcpu": 0,
+   "usedOcpu": 0,
+   "overOcpu": 0,
+   "capMem": 0,
+   "usedMem": 0,
+   "overMem": 0,
+   "over": false,
+   "instances": []
+  }
+ },
+ {
+  "name": "format_a1-28",
+  "op": "format_a1",
+  "input": {
+   "usage": "junk"
+  },
+  "expected": {
+   "capOcpu": 0,
+   "usedOcpu": 0,
+   "overOcpu": 0,
+   "capMem": 0,
+   "usedMem": 0,
+   "overMem": 0,
+   "over": false,
+   "instances": []
+  }
+ },
+ {
+  "name": "a1_route-29",
+  "op": "a1_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "a1": {
+     "capOcpu": 4,
+     "usedOcpu": 6,
+     "overOcpu": 2,
+     "capMem": 24,
+     "usedMem": 30,
+     "overMem": 6,
+     "over": true,
+     "instances": [
+      {
+       "id": "ocid1.instance.oc1..aaaaaaa1",
+       "name": "web-1",
+       "ocpus": 4,
+       "memoryInGBs": 24,
+       "state": "RUNNING"
+      },
+      {
+       "id": "ocid1.instance.oc1..aaaaaaa2",
+       "name": "web-2",
+       "ocpus": 2,
+       "memoryInGBs": 12,
+       "state": "RUNNING"
+      },
+      {
+       "id": "x",
+       "name": "web-3",
+       "ocpus": 0,
+       "memoryInGBs": 0,
+       "state": "RUNNING"
+      }
+     ]
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "a1"
+   ],
+   "cache_put": true,
+   "call": {
+    "instances_refresh": false
+   }
+  }
+ },
+ {
+  "name": "a1_route-30",
+  "op": "a1_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "cached": {
+    "ok": true,
+    "a1": {}
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "a1": {}
+   },
+   "cached": true,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "a1"
+   ]
+  }
+ },
+ {
+  "name": "a1_route-31",
+  "op": "a1_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "usage_value",
+   "error_text": "用量失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "用量失败"
+   }
+  }
+ },
+ {
+  "name": "a1_route-32",
+  "op": "a1_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "usage_oci",
+   "error_text": "oci"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:oci>"
+   }
+  }
+ },
+ {
+  "name": "a1_route-33",
+  "op": "a1_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "resolve_oci",
+   "error_text": "oci"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:oci>"
+   }
+  }
+ },
+ {
+  "name": "a1_health_route-34",
+  "op": "a1_health_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "health": {
+    "overallOk": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "health": {
+     "overallOk": true
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "a1-health"
+   ],
+   "cache_put": true,
+   "call": {
+    "instances_refresh": false
+   }
+  }
+ },
+ {
+  "name": "a1_health_route-35",
+  "op": "a1_health_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "result": {
+    "overallOk": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "health": {
+     "overallOk": false
+    }
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "a1-health"
+   ],
+   "cache_put": true,
+   "call": {
+    "instances_refresh": false
+   }
+  }
+ },
+ {
+  "name": "a1_health_route-36",
+  "op": "a1_health_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "cached": {
+    "ok": true,
+    "health": {}
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "health": {}
+   },
+   "cached": true,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "a1-health"
+   ]
+  }
+ },
+ {
+  "name": "a1_health_route-37",
+  "op": "a1_health_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "summary_value",
+   "error_text": "体检失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "体检失败"
+   }
+  }
+ },
+ {
+  "name": "a1_health_route-38",
+  "op": "a1_health_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "summary_oci",
+   "error_text": "oci"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:oci>"
+   }
+  }
+ },
+ {
+  "name": "audit_helpers-39",
+  "op": "audit_helpers",
+  "input": {
+   "profile": "DEFAULT",
+   "refresh": true
+  },
+  "expected": {
+   "resolve_profile": "DEFAULT",
+   "instances": {
+    "cached": true,
+    "refresh": true
+   }
+  }
+ },
+ {
+  "name": "audit_helpers-40",
+  "op": "audit_helpers",
+  "input": {
+   "profile": null
+  },
+  "expected": {
+   "resolve_profile": null,
+   "instances": {
+    "cached": true,
+    "refresh": false
+   }
+  }
+ },
+ {
+  "name": "audit_helpers-41",
+  "op": "audit_helpers",
+  "input": {},
+  "expected": {
+   "resolve_profile": null,
+   "instances": {
+    "cached": true,
+    "refresh": false
+   }
+  }
+ },
+ {
+  "name": "notify_downscale-42",
+  "op": "notify_downscale",
+  "input": {
+   "token_present": true,
+   "bark_chat": 111,
+   "allowed": [
+    222
+   ],
+   "title": "t",
+   "body": "b"
+  },
+  "expected": {
+   "sent": true,
+   "skipped": false,
+   "chat_id": 111,
+   "group": "a1-downscale",
+   "title": "t",
+   "body": "b",
+   "warning": null
+  }
+ },
+ {
+  "name": "notify_downscale-43",
+  "op": "notify_downscale",
+  "input": {
+   "token_present": true,
+   "allowed": [
+    222,
+    333
+   ],
+   "title": "t",
+   "body": "b"
+  },
+  "expected": {
+   "sent": true,
+   "skipped": false,
+   "chat_id": 222,
+   "group": "a1-downscale",
+   "title": "t",
+   "body": "b",
+   "warning": null
+  }
+ },
+ {
+  "name": "notify_downscale-44",
+  "op": "notify_downscale",
+  "input": {
+   "token_present": false,
+   "bark_chat": 111
+  },
+  "expected": {
+   "sent": false,
+   "skipped": true,
+   "chat_id": 111,
+   "group": "a1-downscale"
+  }
+ },
+ {
+  "name": "notify_downscale-45",
+  "op": "notify_downscale",
+  "input": {
+   "token_present": true,
+   "allowed": []
+  },
+  "expected": {
+   "sent": false,
+   "skipped": true,
+   "chat_id": null,
+   "group": "a1-downscale"
+  }
+ },
+ {
+  "name": "notify_downscale-46",
+  "op": "notify_downscale",
+  "input": {
+   "token_present": true,
+   "bark_chat": 111,
+   "error": "Timeout"
+  },
+  "expected": {
+   "sent": false,
+   "skipped": false,
+   "chat_id": 111,
+   "group": "a1-downscale",
+   "title": null,
+   "body": null,
+   "warning": "Timeout"
+  }
+ },
+ {
+  "name": "notify_downscale-47",
+  "op": "notify_downscale",
+  "input": {
+   "token_present": true,
+   "bark_chat": 111,
+   "error": true
+  },
+  "expected": {
+   "sent": false,
+   "skipped": false,
+   "chat_id": 111,
+   "group": "a1-downscale",
+   "title": null,
+   "body": null,
+   "warning": "Exception"
+  }
+ },
+ {
+  "name": "run_downscale-48",
+  "op": "run_downscale",
+  "input": {
+   "task_id": "t1",
+   "profile": "DEFAULT",
+   "label": "主账号",
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "result": {
+    "status": "done",
+    "total": 2,
+    "success": 2
+   }
+  },
+  "expected": {
+   "task_id": "t1",
+   "profile": "DEFAULT",
+   "append_log": [],
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "status": "done",
+   "result": {
+    "status": "done",
+    "total": 2,
+    "success": 2
+   },
+   "clear_cache": "DEFAULT",
+   "execute": {
+    "progress": true,
+    "notify": true,
+    "stop_event": true
+   },
+   "set_result": true
+  }
+ },
+ {
+  "name": "run_downscale-49",
+  "op": "run_downscale",
+  "input": {
+   "task_id": "t1",
+   "profile": "DEFAULT",
+   "label": "主账号",
+   "error_stage": "resolve_value",
+   "error_text": "连接超时"
+  },
+  "expected": {
+   "task_id": "t1",
+   "profile": "DEFAULT",
+   "append_log": [
+    "批量降配启动失败：连接超时"
+   ],
+   "status": "failed",
+   "result": {
+    "status": "failed",
+    "total": 0,
+    "success": 0,
+    "fail": 0,
+    "skipped": [],
+    "done": [],
+    "failed": [
+     {
+      "name": "主账号",
+      "error": "连接超时"
+     }
+    ]
+   },
+   "notify": {
+    "title": "⚠️ A1 批量降配未开始",
+    "body": "账号 主账号：连接失败（连接超时），未降配任何实例。",
+    "group": "a1-downscale"
+   }
+  }
+ },
+ {
+  "name": "run_downscale-50",
+  "op": "run_downscale",
+  "input": {
+   "task_id": "t1",
+   "profile": "DEFAULT",
+   "label": null,
+   "error_stage": "resolve_oci",
+   "error_text": "oci down"
+  },
+  "expected": {
+   "task_id": "t1",
+   "profile": "DEFAULT",
+   "append_log": [
+    "批量降配启动失败：oci down"
+   ],
+   "status": "failed",
+   "result": {
+    "status": "failed",
+    "total": 0,
+    "success": 0,
+    "fail": 0,
+    "skipped": [],
+    "done": [],
+    "failed": [
+     {
+      "name": null,
+      "error": "oci down"
+     }
+    ]
+   },
+   "notify": {
+    "title": "⚠️ A1 批量降配未开始",
+    "body": "账号 None：连接失败（oci down），未降配任何实例。",
+    "group": "a1-downscale"
+   }
+  }
+ },
+ {
+  "name": "run_downscale-51",
+  "op": "run_downscale",
+  "input": {
+   "task_id": "t2",
+   "profile": "ACCOUNT2",
+   "result": null
+  },
+  "expected": {
+   "task_id": "t2",
+   "profile": "ACCOUNT2",
+   "append_log": [],
+   "plan": null,
+   "status": "done",
+   "result": {},
+   "clear_cache": "ACCOUNT2",
+   "execute": {
+    "progress": true,
+    "notify": true,
+    "stop_event": true
+   },
+   "set_result": true
+  }
+ },
+ {
+  "name": "run_downscale-52",
+  "op": "run_downscale",
+  "input": {},
+  "expected": {
+   "task_id": null,
+   "profile": null,
+   "append_log": [],
+   "plan": null,
+   "status": "done",
+   "result": {},
+   "clear_cache": null,
+   "execute": {
+    "progress": true,
+    "notify": true,
+    "stop_event": true
+   },
+   "set_result": true
+  }
+ },
+ {
+  "name": "a1_audit_route-53",
+  "op": "a1_audit_route",
+  "input": {
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "result": {
+    "summary": {
+     "over": 1
+    },
+    "accounts": [
+     {
+      "p": 1
+     }
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "summary": {
+     "over": 1
+    },
+    "accounts": [
+     {
+      "p": 1
+     }
+    ]
+   },
+   "cached": false,
+   "cache_key": [
+    "a1-audit"
+   ],
+   "cache_put": true,
+   "call": {
+    "profiles": [
+     "ACCOUNT2",
+     "DEFAULT"
+    ],
+    "resolver": "resolve_profile",
+    "label": true,
+    "instances_refresh": false
+   }
+  }
+ },
+ {
+  "name": "a1_audit_route-54",
+  "op": "a1_audit_route",
+  "input": {
+   "cached": {
+    "ok": true,
+    "summary": {}
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "summary": {}
+   },
+   "cached": true,
+   "cache_key": [
+    "a1-audit"
+   ]
+  }
+ },
+ {
+  "name": "a1_audit_route-55",
+  "op": "a1_audit_route",
+  "input": {
+   "profiles": [],
+   "result": null,
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "summary": null,
+    "accounts": null
+   },
+   "cached": false,
+   "cache_key": [
+    "a1-audit"
+   ],
+   "cache_put": true,
+   "call": {
+    "profiles": [],
+    "resolver": "resolve_profile",
+    "label": true,
+    "instances_refresh": true
+   }
+  }
+ },
+ {
+  "name": "a1_audit_route-56",
+  "op": "a1_audit_route",
+  "input": {
+   "profiles": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "summary": null,
+    "accounts": null
+   },
+   "cached": false,
+   "cache_key": [
+    "a1-audit"
+   ],
+   "cache_put": true,
+   "call": {
+    "profiles": [],
+    "resolver": "resolve_profile",
+    "label": true,
+    "instances_refresh": false
+   }
+  }
+ },
+ {
+  "name": "a1_audit_route-57",
+  "op": "a1_audit_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "summary": null,
+    "accounts": null
+   },
+   "cached": false,
+   "cache_key": [
+    "a1-audit"
+   ],
+   "cache_put": true,
+   "call": {
+    "profiles": [],
+    "resolver": "resolve_profile",
+    "label": true,
+    "instances_refresh": false
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-58",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "task_id": "task-1",
+   "body": {
+    "profile": "DEFAULT",
+    "target_ocpu": 2,
+    "target_memory": 12,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "audit": {
+    "action": "a1_batch_downscale",
+    "username": "admin",
+    "detail": "DEFAULT（主账号）2 台 A1 降配到 2 核/12GB（只降配、不删除）"
+   },
+   "create": {
+    "type": "a1_batch_downscale",
+    "detail": "A1 批量降配（主账号）：2 台 → 2 核/12GB",
+    "label": "A1 批量降配（主账号）"
+   },
+   "thread": {
+    "daemon": true
+   },
+   "body": {
+    "ok": true,
+    "task": "task-1",
+    "profile": "DEFAULT",
+    "plan": {
+     "feasible": true,
+     "reason": "可降配",
+     "actions": [
+      {
+       "id": "a"
+      },
+      {
+       "id": "b"
+      }
+     ]
+    },
+    "message": "批量降配已开始：运行中实例降配时会重启；只降配、不删除任何实例；容量不足时后台自动重试，完成后通过 Telegram 与 Bark 通知。进度见任务页。"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-59",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "task_id": "task-1",
+   "body": {
+    "profile": "DEFAULT",
+    "target_ocpu": 2,
+    "target_memory": 12,
+    "confirm": false
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "批量降配需要确认：请求体须含 confirm=true（降配会重启运行中的实例）"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-60",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "task_id": "task-1",
+   "body": {
+    "profile": "NOPE",
+    "target_ocpu": 2,
+    "target_memory": 12,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号：NOPE"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-61",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "task_id": "task-1",
+   "body": {
+    "profile": "",
+    "target_ocpu": 2,
+    "target_memory": 12,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "audit": {
+    "action": "a1_batch_downscale",
+    "username": "admin",
+    "detail": "DEFAULT（主账号）2 台 A1 降配到 2 核/12GB（只降配、不删除）"
+   },
+   "create": {
+    "type": "a1_batch_downscale",
+    "detail": "A1 批量降配（主账号）：2 台 → 2 核/12GB",
+    "label": "A1 批量降配（主账号）"
+   },
+   "thread": {
+    "daemon": true
+   },
+   "body": {
+    "ok": true,
+    "task": "task-1",
+    "profile": "DEFAULT",
+    "plan": {
+     "feasible": true,
+     "reason": "可降配",
+     "actions": [
+      {
+       "id": "a"
+      },
+      {
+       "id": "b"
+      }
+     ]
+    },
+    "message": "批量降配已开始：运行中实例降配时会重启；只降配、不删除任何实例；容量不足时后台自动重试，完成后通过 Telegram 与 Bark 通知。进度见任务页。"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-62",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "task_id": "task-1",
+   "body": {
+    "profile": "DEFAULT",
+    "target_ocpu": 0,
+    "target_memory": 12,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "目标 OCPU 与目标内存都必须大于 0"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-63",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "task_id": "task-1",
+   "body": {
+    "profile": "DEFAULT",
+    "target_ocpu": 2,
+    "target_memory": 0,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "目标 OCPU 与目标内存都必须大于 0"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-64",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "task_id": "task-1",
+   "body": {
+    "profile": "DEFAULT",
+    "target_ocpu": 8,
+    "target_memory": 4,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "目标内存（GB）不能小于目标 OCPU 数（A1.Flex 要求每台内存 GB 数不小于其 OCPU 数）"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-65",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "task_id": "task-1",
+   "body": {
+    "profile": "DEFAULT",
+    "target_ocpu": 2,
+    "target_memory": 12,
+    "confirm": true
+   },
+   "error_stage": "resolve_value",
+   "error_text": "无账号"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无账号"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-66",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "task_id": "task-1",
+   "body": {
+    "profile": "DEFAULT",
+    "target_ocpu": 2,
+    "target_memory": 12,
+    "confirm": true
+   },
+   "error_stage": "usage_oci",
+   "error_text": "oci down"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:oci down>"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-67",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "task_id": "task-1",
+   "body": {
+    "profile": "DEFAULT",
+    "target_ocpu": 2,
+    "target_memory": 12,
+    "confirm": true
+   },
+   "error_stage": "plan_value",
+   "error_text": "计划失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "计划失败"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-68",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": false,
+    "reason": "容量不够",
+    "actions": []
+   },
+   "task_id": "task-1",
+   "body": {
+    "profile": "DEFAULT",
+    "target_ocpu": 2,
+    "target_memory": 12,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "容量不够"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-69",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": true,
+    "reason": "已达标",
+    "actions": []
+   },
+   "task_id": "task-1",
+   "body": {
+    "profile": "DEFAULT",
+    "target_ocpu": 2,
+    "target_memory": 12,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "task": null,
+    "profile": "DEFAULT",
+    "plan": {
+     "feasible": true,
+     "reason": "已达标",
+     "actions": []
+    },
+    "message": "已达标"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-70",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "task_id": "task-1",
+   "body": {
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "audit": {
+    "action": "a1_batch_downscale",
+    "username": "admin",
+    "detail": "DEFAULT（主账号）2 台 A1 降配到 4 核/24GB（只降配、不删除）"
+   },
+   "create": {
+    "type": "a1_batch_downscale",
+    "detail": "A1 批量降配（主账号）：2 台 → 4 核/24GB",
+    "label": "A1 批量降配（主账号）"
+   },
+   "thread": {
+    "daemon": true
+   },
+   "body": {
+    "ok": true,
+    "task": "task-1",
+    "profile": "DEFAULT",
+    "plan": {
+     "feasible": true,
+     "reason": "可降配",
+     "actions": [
+      {
+       "id": "a"
+      },
+      {
+       "id": "b"
+      }
+     ]
+    },
+    "message": "批量降配已开始：运行中实例降配时会重启；只降配、不删除任何实例；容量不足时后台自动重试，完成后通过 Telegram 与 Bark 通知。进度见任务页。"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-71",
+  "op": "batch_downscale_route",
+  "input": {
+   "username": "admin",
+   "default": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "label": "主账号",
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 6,
+    "cap_mem": 24,
+    "used_mem": 30,
+    "instances": [
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa1",
+      "name": "web-1",
+      "ocpus": 4,
+      "memoryInGBs": 24,
+      "state": "RUNNING"
+     },
+     {
+      "id": "ocid1.instance.oc1..aaaaaaa2",
+      "display_name": "web-2",
+      "ocpus": 2,
+      "memory_gb": 12
+     },
+     {
+      "id": "x",
+      "display-name": "web-3"
+     },
+     "junk",
+     null
+    ]
+   },
+   "plan": {
+    "feasible": true,
+    "reason": "可降配",
+    "actions": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "b"
+     }
+    ]
+   },
+   "task_id": "task-1",
+   "body": {
+    "profile": "DEFAULT",
+    "target_ocpu": 1.5,
+    "target_memory": 6.5,
+    "confirm": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "audit": {
+    "action": "a1_batch_downscale",
+    "username": "admin",
+    "detail": "DEFAULT（主账号）2 台 A1 降配到 1.5 核/6.5GB（只降配、不删除）"
+   },
+   "create": {
+    "type": "a1_batch_downscale",
+    "detail": "A1 批量降配（主账号）：2 台 → 1.5 核/6.5GB",
+    "label": "A1 批量降配（主账号）"
+   },
+   "thread": {
+    "daemon": true
+   },
+   "body": {
+    "ok": true,
+    "task": "task-1",
+    "profile": "DEFAULT",
+    "plan": {
+     "feasible": true,
+     "reason": "可降配",
+     "actions": [
+      {
+       "id": "a"
+      },
+      {
+       "id": "b"
+      }
+     ]
+    },
+    "message": "批量降配已开始：运行中实例降配时会重启；只降配、不删除任何实例；容量不足时后台自动重试，完成后通过 Telegram 与 Bark 通知。进度见任务页。"
+   }
+  }
+ },
+ {
+  "name": "batch_downscale_route-72",
+  "op": "batch_downscale_route",
+  "input": {
+   "body": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "批量降配需要确认：请求体须含 confirm=true（降配会重启运行中的实例）"
+   }
+  }
+ },
+ {
+  "name": "can_launch_route-73",
+  "op": "can_launch_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "body": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "can_launch": true,
+   "reason": "额度内"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "can_launch": true,
+    "reason": "额度内"
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "can-launch",
+    "VM.Standard.A1.Flex",
+    2,
+    12
+   ],
+   "cache_put": true,
+   "call": {
+    "can_launch": true,
+    "refresh": false
+   }
+  }
+ },
+ {
+  "name": "can_launch_route-74",
+  "op": "can_launch_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "body": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "can_launch": false,
+   "reason": "超额"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "can_launch": false,
+    "reason": "超额"
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "can-launch",
+    "VM.Standard.A1.Flex",
+    2,
+    12
+   ],
+   "cache_put": true,
+   "call": {
+    "can_launch": true,
+    "refresh": false
+   }
+  }
+ },
+ {
+  "name": "can_launch_route-75",
+  "op": "can_launch_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "body": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "ok": true,
+   "reason": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "can_launch": true,
+    "reason": null
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "can-launch",
+    "VM.Standard.A1.Flex",
+    2,
+    12
+   ],
+   "cache_put": true,
+   "call": {
+    "can_launch": true,
+    "refresh": false
+   }
+  }
+ },
+ {
+  "name": "can_launch_route-76",
+  "op": "can_launch_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "body": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "cached": {
+    "ok": true,
+    "can_launch": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "can_launch": true
+   },
+   "cached": true,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "can-launch",
+    "VM.Standard.A1.Flex",
+    2,
+    12
+   ]
+  }
+ },
+ {
+  "name": "can_launch_route-77",
+  "op": "can_launch_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "body": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "error_stage": "resolve_value",
+   "error_text": "无账号"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "无账号"
+   }
+  }
+ },
+ {
+  "name": "can_launch_route-78",
+  "op": "can_launch_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "body": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "error_stage": "can_launch_oci",
+   "error_text": "oci"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:oci>"
+   }
+  }
+ },
+ {
+  "name": "can_launch_route-79",
+  "op": "can_launch_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "body": {
+    "shape": "VM.Standard.E2.1.Micro",
+    "ocpus": 1,
+    "memory": 1
+   },
+   "can_launch": true,
+   "refresh": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "can_launch": true,
+    "reason": null
+   },
+   "cached": false,
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "can-launch",
+    "VM.Standard.E2.1.Micro",
+    1,
+    1
+   ],
+   "cache_put": true,
+   "call": {
+    "can_launch": true,
+    "refresh": true
+   }
+  }
+ },
+ {
+  "name": "can_launch_route-80",
+  "op": "can_launch_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "can_launch": false,
+    "reason": null
+   },
+   "cached": false,
+   "cache_key": [
+    null,
+    null,
+    "can-launch",
+    null,
+    null,
+    null
+   ],
+   "cache_put": true,
+   "call": {
+    "can_launch": true,
+    "refresh": false
+   }
+  }
+ },
+ {
+  "name": "quota_summary_route-81",
+  "op": "quota_summary_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "resolve_value",
+   "error_text": "e"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "e"
+   }
+  }
+ },
+ {
+  "name": "can_launch_route-82",
+  "op": "can_launch_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "body": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "error_stage": "resolve_value",
+   "error_text": "e"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "e"
+   }
+  }
+ },
+ {
+  "name": "quota_summary_route-83",
+  "op": "quota_summary_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "resolve_oci",
+   "error_text": "e"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:e>"
+   }
+  }
+ },
+ {
+  "name": "can_launch_route-84",
+  "op": "can_launch_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "body": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "error_stage": "resolve_oci",
+   "error_text": "e"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:e>"
+   }
+  }
+ },
+ {
+  "name": "quota_summary_route-85",
+  "op": "quota_summary_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "summary_value",
+   "error_text": "e"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "e"
+   }
+  }
+ },
+ {
+  "name": "can_launch_route-86",
+  "op": "can_launch_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "body": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "error_stage": "summary_value",
+   "error_text": "e"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "e"
+   }
+  }
+ },
+ {
+  "name": "quota_summary_route-87",
+  "op": "quota_summary_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "summary_oci",
+   "error_text": "e"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:e>"
+   }
+  }
+ },
+ {
+  "name": "can_launch_route-88",
+  "op": "can_launch_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "body": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "error_stage": "summary_oci",
+   "error_text": "e"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:e>"
+   }
+  }
+ },
+ {
+  "name": "quota_summary_route-89",
+  "op": "quota_summary_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "usage_value",
+   "error_text": "e"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "e"
+   }
+  }
+ },
+ {
+  "name": "can_launch_route-90",
+  "op": "can_launch_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "body": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "error_stage": "usage_value",
+   "error_text": "e"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "e"
+   }
+  }
+ },
+ {
+  "name": "quota_summary_route-91",
+  "op": "quota_summary_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "error_stage": "usage_oci",
+   "error_text": "e"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:e>"
+   }
+  }
+ },
+ {
+  "name": "can_launch_route-92",
+  "op": "can_launch_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "body": {
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12
+   },
+   "error_stage": "usage_oci",
+   "error_text": "e"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:e>"
+   }
+  }
+ },
+ {
+  "name": "clear_quota_cache-93",
+  "op": "clear_quota_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ],
+   "profile": "DEFAULT"
+  },
+  "expected": {
+   "clear_oci_cache": "DEFAULT",
+   "cache": [
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ]
+  }
+ },
+ {
+  "name": "audit_helpers-94",
+  "op": "audit_helpers",
+  "input": {
+   "profile": "DEFAULT",
+   "refresh": false
+  },
+  "expected": {
+   "resolve_profile": "DEFAULT",
+   "instances": {
+    "cached": true,
+    "refresh": false
+   }
+  }
+ },
+ {
+  "name": "clear_quota_cache-95",
+  "op": "clear_quota_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ],
+   "profile": "ACCOUNT2"
+  },
+  "expected": {
+   "clear_oci_cache": "ACCOUNT2",
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ]
+  }
+ },
+ {
+  "name": "audit_helpers-96",
+  "op": "audit_helpers",
+  "input": {
+   "profile": "ACCOUNT2",
+   "refresh": false
+  },
+  "expected": {
+   "resolve_profile": "ACCOUNT2",
+   "instances": {
+    "cached": true,
+    "refresh": false
+   }
+  }
+ },
+ {
+  "name": "clear_quota_cache-97",
+  "op": "clear_quota_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "summary"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 1
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "a1"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 2
+     }
+    },
+    {
+     "key": [
+      "a1-audit"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "v": 3
+     }
+    },
+    "junk"
+   ],
+   "profile": null
+  },
+  "expected": {
+   "clear_oci_cache": null,
+   "cache": []
+  }
+ },
+ {
+  "name": "audit_helpers-98",
+  "op": "audit_helpers",
+  "input": {
+   "profile": null,
+   "refresh": false
+  },
+  "expected": {
+   "resolve_profile": null,
+   "instances": {
+    "cached": true,
+    "refresh": false
+   }
+  }
+ },
+ {
+  "name": "format_a1-99",
+  "op": "format_a1",
+  "input": {
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 0,
+    "cap_mem": 24,
+    "used_mem": 0,
+    "instances": []
+   }
+  },
+  "expected": {
+   "capOcpu": 4,
+   "usedOcpu": 0,
+   "overOcpu": 0,
+   "capMem": 24,
+   "usedMem": 0,
+   "overMem": 0,
+   "over": false,
+   "instances": []
+  }
+ },
+ {
+  "name": "format_a1-100",
+  "op": "format_a1",
+  "input": {
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 2,
+    "cap_mem": 24,
+    "used_mem": 12,
+    "instances": []
+   }
+  },
+  "expected": {
+   "capOcpu": 4,
+   "usedOcpu": 2,
+   "overOcpu": 0,
+   "capMem": 24,
+   "usedMem": 12,
+   "overMem": 0,
+   "over": false,
+   "instances": []
+  }
+ },
+ {
+  "name": "format_a1-101",
+  "op": "format_a1",
+  "input": {
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 4,
+    "cap_mem": 24,
+    "used_mem": 24,
+    "instances": []
+   }
+  },
+  "expected": {
+   "capOcpu": 4,
+   "usedOcpu": 4,
+   "overOcpu": 0,
+   "capMem": 24,
+   "usedMem": 24,
+   "overMem": 0,
+   "over": false,
+   "instances": []
+  }
+ },
+ {
+  "name": "format_a1-102",
+  "op": "format_a1",
+  "input": {
+   "usage": {
+    "cap_ocpu": 4,
+    "used_ocpu": 8,
+    "cap_mem": 24,
+    "used_mem": 48,
+    "instances": []
+   }
+  },
+  "expected": {
+   "capOcpu": 4,
+   "usedOcpu": 8,
+   "overOcpu": 4,
+   "capMem": 24,
+   "usedMem": 48,
+   "overMem": 24,
+   "over": true,
+   "instances": []
+  }
+ },
+ {
+  "name": "quota_body_defaults-103",
+  "op": "quota_body_defaults",
+  "input": {},
+  "expected": {
+   "can_launch": {
+    "shape": null,
+    "ocpus": 0,
+    "memory_gb": 0,
+    "required": [
+     "shape"
+    ]
+   },
+   "batch_downscale": {
+    "profile": "",
+    "target_ocpu": 4,
+    "target_memory": 24,
+    "confirm": false
+   }
+  }
+ },
+ {
+  "name": "quota_constants-104",
+  "op": "quota_constants",
+  "input": {},
+  "expected": {
+   "ttl": 30,
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/quota/summary"
+    },
+    {
+     "method": "GET",
+     "path": "/api/quota/a1"
+    },
+    {
+     "method": "GET",
+     "path": "/api/quota/a1/health"
+    },
+    {
+     "method": "GET",
+     "path": "/api/quota/a1/audit"
+    },
+    {
+     "method": "POST",
+     "path": "/api/quota/a1/batch-downscale"
+    },
+    {
+     "method": "POST",
+     "path": "/api/quota/can-launch"
+    }
+   ]
+  }
+ }
+]

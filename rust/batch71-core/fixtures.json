@@ -1,0 +1,3441 @@
+[
+ {
+  "name": "pending_create-0",
+  "op": "pending_create",
+  "input": {},
+  "expected": {
+   "token": "<token>",
+   "expires": 600,
+   "store": [
+    {
+     "id": "<token>",
+     "expires": 600,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "pending_create-1",
+  "op": "pending_create",
+  "input": {
+   "token": "tk",
+   "now": 100
+  },
+  "expected": {
+   "token": "tk",
+   "expires": 700,
+   "store": [
+    {
+     "id": "tk",
+     "expires": 700,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "pending_create-2",
+  "op": "pending_create",
+  "input": {
+   "token": "tk",
+   "now": 100,
+   "expire": 60,
+   "profiles": [
+    {
+     "profile": "P1"
+    }
+   ],
+   "cf": {
+    "present": true
+   }
+  },
+  "expected": {
+   "token": "tk",
+   "expires": 160,
+   "store": [
+    {
+     "id": "tk",
+     "expires": 160,
+     "profiles": [
+      {
+       "profile": "P1"
+      }
+     ],
+     "cf": {
+      "present": true
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "pending_create-3",
+  "op": "pending_create",
+  "input": {
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    },
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ],
+   "token": "t1",
+   "now": 0,
+   "expire": 10
+  },
+  "expected": {
+   "token": "t1",
+   "expires": 10,
+   "store": [
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    },
+    {
+     "id": "t1",
+     "expires": 10,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "pending_create-4",
+  "op": "pending_create",
+  "input": {
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    },
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ],
+   "token": "t3",
+   "now": 5.5,
+   "expire": 0
+  },
+  "expected": {
+   "token": "t3",
+   "expires": 5.5,
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    },
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    },
+    {
+     "id": "t3",
+     "expires": 5.5,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "pending_create-5",
+  "op": "pending_create",
+  "input": {
+   "now": "x",
+   "expire": null
+  },
+  "expected": {
+   "token": "<token>",
+   "expires": 600,
+   "store": [
+    {
+     "id": "<token>",
+     "expires": 600,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "pending_consume-6",
+  "op": "pending_consume",
+  "input": {
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    },
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ],
+   "id": "t1",
+   "now": 699
+  },
+  "expected": {
+   "item": {
+    "profiles": [
+     {
+      "profile": "P9"
+     }
+    ],
+    "cf": null,
+    "expires": 700
+   },
+   "store": [
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "pending_consume-7",
+  "op": "pending_consume",
+  "input": {
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    },
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ],
+   "id": "t1",
+   "now": 700
+  },
+  "expected": {
+   "item": null,
+   "store": [
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "pending_consume-8",
+  "op": "pending_consume",
+  "input": {
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    },
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ],
+   "id": "t2",
+   "now": 10
+  },
+  "expected": {
+   "item": {
+    "profiles": [],
+    "cf": {
+     "present": true
+    },
+    "expires": 50
+   },
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "pending_consume-9",
+  "op": "pending_consume",
+  "input": {
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    },
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ],
+   "id": "nope",
+   "now": 0
+  },
+  "expected": {
+   "item": null,
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    },
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "pending_consume-10",
+  "op": "pending_consume",
+  "input": {
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    },
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ],
+   "id": "",
+   "now": 0
+  },
+  "expected": {
+   "item": null,
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    },
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "pending_consume-11",
+  "op": "pending_consume",
+  "input": {
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    },
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ],
+   "id": null,
+   "now": 0
+  },
+  "expected": {
+   "item": null,
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    },
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "pending_consume-12",
+  "op": "pending_consume",
+  "input": {
+   "store": [],
+   "id": "t1",
+   "now": 0
+  },
+  "expected": {
+   "item": null,
+   "store": []
+  }
+ },
+ {
+  "name": "pending_reset-13",
+  "op": "pending_reset",
+  "input": {
+   "store": [
+    {
+     "id": "t1",
+     "expires": 700,
+     "profiles": [
+      {
+       "profile": "P9"
+      }
+     ],
+     "cf": null
+    },
+    {
+     "id": "t2",
+     "expires": 50,
+     "profiles": [],
+     "cf": {
+      "present": true
+     }
+    }
+   ]
+  },
+  "expected": {
+   "store": [],
+   "cleared": true
+  }
+ },
+ {
+  "name": "is_private_key-14",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "is_private_key-15",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ssh",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "is_private_key-16",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ssh",
+    "Ed25519": "ssh",
+    "ECDSA": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "is_private_key-17",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "os",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "is_private_key-18",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "value"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "is_private_key-19",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ssh"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "is_private_key-20",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "import_error": true,
+    "RSA": "ok"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "is_private_key-21",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "import_error"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "is_private_key-22",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN CERTIFICATE-----\nx\n-----END CERTIFICATE-----",
+   "parse_results": {
+    "RSA": "ok"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "is_private_key-23",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "decode_error": true,
+   "parse_results": {
+    "RSA": "ok"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "is_private_key-24",
+  "op": "is_private_key",
+  "input": {
+   "text": "",
+   "parse_results": {
+    "RSA": "ok"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "is_private_key-25",
+  "op": "is_private_key",
+  "input": {
+   "text": null,
+   "parse_results": null
+  },
+  "expected": false
+ },
+ {
+  "name": "key_under_home-26",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/.ssh/k.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "key_under_home-27",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u"
+  },
+  "expected": true
+ },
+ {
+  "name": "key_under_home-28",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u/",
+   "target": "/home/u2/k.pem"
+  },
+  "expected": false
+ },
+ {
+  "name": "key_under_home-29",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/etc/k.pem"
+  },
+  "expected": false
+ },
+ {
+  "name": "key_under_home-30",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/../u/k.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "key_under_home-31",
+  "op": "key_under_home",
+  "input": {
+   "home": "/",
+   "target": "/k.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "key_under_home-32",
+  "op": "key_under_home",
+  "input": {
+   "home": "",
+   "target": "/k.pem"
+  },
+  "expected": false
+ },
+ {
+  "name": "key_under_home-33",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": ""
+  },
+  "expected": false
+ },
+ {
+  "name": "key_under_home-34",
+  "op": "key_under_home",
+  "input": {
+   "home": "home/u",
+   "target": "home/u/k.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "configured_key_files-35",
+  "op": "configured_key_files",
+  "input": {
+   "parsed": {
+    "P1": {
+     "key_file": "/home/u/a.pem"
+    },
+    "P2": {},
+    "P3": "/home/u/c.pem",
+    "P4": 7
+   }
+  },
+  "expected": {
+   "P1": "/home/u/a.pem",
+   "P2": "",
+   "P3": "/home/u/c.pem",
+   "P4": ""
+  }
+ },
+ {
+  "name": "configured_key_files-36",
+  "op": "configured_key_files",
+  "input": {
+   "parsed": {
+    "P1": {
+     "key_file": "/x"
+    }
+   },
+   "error": "boom"
+  },
+  "expected": {}
+ },
+ {
+  "name": "configured_key_files-37",
+  "op": "configured_key_files",
+  "input": {
+   "parsed": null
+  },
+  "expected": {}
+ },
+ {
+  "name": "configured_key_files-38",
+  "op": "configured_key_files",
+  "input": {},
+  "expected": {}
+ },
+ {
+  "name": "ordered_regions-39",
+  "op": "ordered_regions",
+  "input": {
+   "home": "ap-singapore-1",
+   "codes": [
+    "us-ashburn-1",
+    "ap-singapore-1",
+    "eu-frankfurt-1",
+    "us-ashburn-1",
+    ""
+   ],
+   "labels": {
+    "us-ashburn-1": "Ashburn"
+   }
+  },
+  "expected": [
+   {
+    "code": "ap-singapore-1",
+    "label": "ap-singapore-1",
+    "isHome": true
+   },
+   {
+    "code": "eu-frankfurt-1",
+    "label": "eu-frankfurt-1",
+    "isHome": false
+   },
+   {
+    "code": "us-ashburn-1",
+    "label": "Ashburn",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "ordered_regions-40",
+  "op": "ordered_regions",
+  "input": {
+   "home": null,
+   "codes": [
+    "b",
+    "a"
+   ]
+  },
+  "expected": [
+   {
+    "code": "a",
+    "label": "a",
+    "isHome": false
+   },
+   {
+    "code": "b",
+    "label": "b",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "ordered_regions-41",
+  "op": "ordered_regions",
+  "input": {
+   "home": "x",
+   "codes": []
+  },
+  "expected": [
+   {
+    "code": "x",
+    "label": "x",
+    "isHome": true
+   }
+  ]
+ },
+ {
+  "name": "ordered_regions-42",
+  "op": "ordered_regions",
+  "input": {
+   "codes": null
+  },
+  "expected": []
+ },
+ {
+  "name": "list_profiles_route-43",
+  "op": "list_profiles_route",
+  "input": {
+   "profiles": [
+    {
+     "name": "P1",
+     "region": "ap-singapore-1",
+     "label": "main"
+    },
+    {
+     "name": "P2",
+     "region": "us-ashburn-1"
+    }
+   ],
+   "default": "P1",
+   "counts": {
+    "P1": 3
+   },
+   "regions": {
+    "P1": [
+     {
+      "code": "ap-singapore-1",
+      "label": "SG",
+      "isHome": true
+     }
+    ]
+   },
+   "key_files": {
+    "P1": "/home/u/a.pem",
+    "P2": "/home/u/b.pem"
+   },
+   "exists": {
+    "P1": true,
+    "P2": false
+   },
+   "labels": {
+    "P2": "second"
+   },
+   "display": {
+    "P1": "Main acct"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "default": "P1",
+    "profiles": [
+     {
+      "name": "P1",
+      "region": "ap-singapore-1",
+      "label": "main",
+      "count": 3,
+      "regions": [
+       {
+        "code": "ap-singapore-1",
+        "label": "SG",
+        "isHome": true
+       }
+      ],
+      "display": "Main acct",
+      "key_file": "/home/u/a.pem",
+      "ready": true
+     },
+     {
+      "name": "P2",
+      "region": "us-ashburn-1",
+      "label": "second",
+      "count": 0,
+      "regions": [],
+      "display": "second",
+      "key_file": "/home/u/b.pem",
+      "ready": false
+     }
+    ]
+   },
+   "call": {
+    "reload": true,
+    "counts": true,
+    "regions": true,
+    "key_files": true
+   }
+  }
+ },
+ {
+  "name": "list_profiles_route-44",
+  "op": "list_profiles_route",
+  "input": {
+   "profiles": [],
+   "default": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "default": null,
+    "profiles": []
+   },
+   "call": {
+    "reload": true,
+    "counts": true,
+    "regions": true,
+    "key_files": true
+   }
+  }
+ },
+ {
+  "name": "list_profiles_route-45",
+  "op": "list_profiles_route",
+  "input": {
+   "profiles": [
+    {
+     "name": "PX"
+    }
+   ],
+   "default": "PX",
+   "exists": [
+    "/home/u/x.pem"
+   ],
+   "key_files": {
+    "PX": "/home/u/x.pem"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "default": "PX",
+    "profiles": [
+     {
+      "name": "PX",
+      "region": null,
+      "label": "PX",
+      "count": 0,
+      "regions": [],
+      "display": "PX",
+      "key_file": "/home/u/x.pem",
+      "ready": true
+     }
+    ]
+   },
+   "call": {
+    "reload": true,
+    "counts": true,
+    "regions": true,
+    "key_files": true
+   }
+  }
+ },
+ {
+  "name": "list_profiles_route-46",
+  "op": "list_profiles_route",
+  "input": {
+   "profiles": [
+    {
+     "name": "P1",
+     "region": "ap-singapore-1",
+     "label": "main"
+    },
+    {
+     "name": "P2",
+     "region": "us-ashburn-1"
+    }
+   ],
+   "default": "P2"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "default": "P2",
+    "profiles": [
+     {
+      "name": "P1",
+      "region": "ap-singapore-1",
+      "label": "main",
+      "count": 0,
+      "regions": [],
+      "display": "main",
+      "key_file": "",
+      "ready": false
+     },
+     {
+      "name": "P2",
+      "region": "us-ashburn-1",
+      "label": "P2",
+      "count": 0,
+      "regions": [],
+      "display": "P2",
+      "key_file": "",
+      "ready": false
+     }
+    ]
+   },
+   "call": {
+    "reload": true,
+    "counts": true,
+    "regions": true,
+    "key_files": true
+   }
+  }
+ },
+ {
+  "name": "profile_role_route-47",
+  "op": "profile_role_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    {
+     "name": "P1",
+     "region": "ap-singapore-1",
+     "label": "main"
+    },
+    {
+     "name": "P2",
+     "region": "us-ashburn-1"
+    }
+   ],
+   "info": {
+    "role": "admin",
+    "region": "ap-singapore-1"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "role": "admin",
+    "region": "ap-singapore-1"
+   },
+   "call": {
+    "role": true
+   }
+  }
+ },
+ {
+  "name": "profile_role_route-48",
+  "op": "profile_role_route",
+  "input": {
+   "profile": "PX",
+   "profiles": [
+    {
+     "name": "P1",
+     "region": "ap-singapore-1",
+     "label": "main"
+    },
+    {
+     "name": "P2",
+     "region": "us-ashburn-1"
+    }
+   ],
+   "info": {
+    "role": "x"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号：PX"
+   }
+  }
+ },
+ {
+  "name": "profile_role_route-49",
+  "op": "profile_role_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1"
+   },
+   "call": {
+    "role": true
+   }
+  }
+ },
+ {
+  "name": "profile_role_route-50",
+  "op": "profile_role_route",
+  "input": {
+   "profile": null,
+   "profiles": []
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知账号：None"
+   }
+  }
+ },
+ {
+  "name": "refresh_profiles_route-51",
+  "op": "refresh_profiles_route",
+  "input": {
+   "mbot_present": false,
+   "before": [],
+   "after": []
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "统一配置加载失败，无法刷新"
+   }
+  }
+ },
+ {
+  "name": "refresh_profiles_route-52",
+  "op": "refresh_profiles_route",
+  "input": {
+   "mbot_present": true,
+   "error_text": "cfg bad"
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "重新读取配置失败：cfg bad"
+   }
+  }
+ },
+ {
+  "name": "refresh_profiles_route-53",
+  "op": "refresh_profiles_route",
+  "input": {
+   "mbot_present": true,
+   "before": [
+    "P1",
+    "P2"
+   ],
+   "after": [
+    "P2",
+    "P3"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profiles": [
+     "P2",
+     "P3"
+    ],
+    "count": 2,
+    "added": [
+     "P3"
+    ],
+    "removed": [
+     "P1"
+    ],
+    "bot_restart": true
+   },
+   "call": {
+    "bootstrap": true,
+    "reload": true,
+    "clear_cache": true
+   }
+  }
+ },
+ {
+  "name": "refresh_profiles_route-54",
+  "op": "refresh_profiles_route",
+  "input": {
+   "mbot_present": true,
+   "before": [
+    "P1"
+   ],
+   "after": [
+    "P1"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profiles": [
+     "P1"
+    ],
+    "count": 1,
+    "added": [],
+    "removed": [],
+    "bot_restart": false
+   },
+   "call": {
+    "bootstrap": true,
+    "reload": true,
+    "clear_cache": true
+   }
+  }
+ },
+ {
+  "name": "refresh_profiles_route-55",
+  "op": "refresh_profiles_route",
+  "input": {
+   "mbot_present": true,
+   "before": [],
+   "after": [
+    "P2",
+    "P1"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profiles": [
+     "P1",
+     "P2"
+    ],
+    "count": 2,
+    "added": [
+     "P1",
+     "P2"
+    ],
+    "removed": [],
+    "bot_restart": true
+   },
+   "call": {
+    "bootstrap": true,
+    "reload": true,
+    "clear_cache": true
+   }
+  }
+ },
+ {
+  "name": "upload_key_route-56",
+  "op": "upload_key_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "target": "/home/u/a.pem",
+   "under_home": true,
+   "raw_len": 100,
+   "is_key": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "key_file": "/home/u/a.pem",
+    "ready": true
+   },
+   "call": {
+    "read_limit": 16385,
+    "makedirs_parent": true,
+    "atomic_replace": true,
+    "chmod": 384
+   }
+  }
+ },
+ {
+  "name": "upload_key_route-57",
+  "op": "upload_key_route",
+  "input": {
+   "profile": "PX",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "target": "/home/u/a.pem",
+   "under_home": true,
+   "raw_len": 100,
+   "is_key": true
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "没有这个账号：PX"
+   }
+  }
+ },
+ {
+  "name": "upload_key_route-58",
+  "op": "upload_key_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "target": "",
+   "under_home": true,
+   "raw_len": 100,
+   "is_key": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "账号「P1」的配置里没有 key_file"
+   }
+  }
+ },
+ {
+  "name": "upload_key_route-59",
+  "op": "upload_key_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "target": null,
+   "under_home": true,
+   "raw_len": 100,
+   "is_key": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "账号「P1」的配置里没有 key_file"
+   }
+  }
+ },
+ {
+  "name": "upload_key_route-60",
+  "op": "upload_key_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "target": "/home/u/a.pem",
+   "under_home": false,
+   "raw_len": 100,
+   "is_key": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "私钥路径不在 home 下，拒绝写入"
+   }
+  }
+ },
+ {
+  "name": "upload_key_route-61",
+  "op": "upload_key_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "target": "/home/u/a.pem",
+   "under_home": true,
+   "raw_len": 16384,
+   "is_key": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "key_file": "/home/u/a.pem",
+    "ready": true
+   },
+   "call": {
+    "read_limit": 16385,
+    "makedirs_parent": true,
+    "atomic_replace": true,
+    "chmod": 384
+   }
+  }
+ },
+ {
+  "name": "upload_key_route-62",
+  "op": "upload_key_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "target": "/home/u/a.pem",
+   "under_home": true,
+   "raw_len": 16385,
+   "is_key": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "私钥文件超过 16KB"
+   }
+  }
+ },
+ {
+  "name": "upload_key_route-63",
+  "op": "upload_key_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "target": "/home/u/a.pem",
+   "under_home": true,
+   "raw_len": 100,
+   "is_key": false
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "上传的不是可用私钥文件（需含 -----BEGIN ... PRIVATE KEY-----且能实际解析）"
+   }
+  }
+ },
+ {
+  "name": "upload_key_route-64",
+  "op": "upload_key_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "target": "/home/u/a.pem",
+   "under_home": true,
+   "raw_len": 100,
+   "is_key": true,
+   "error_stage": "write_os",
+   "error_text": "disk full"
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "写入私钥失败：disk full"
+   }
+  }
+ },
+ {
+  "name": "delete_profile_route-65",
+  "op": "delete_profile_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "doomed": "/home/u/a.pem",
+   "config_removed": true,
+   "env_removed": false,
+   "remaining": [
+    {
+     "name": "P2",
+     "key_file": "/home/u/b.pem"
+    }
+   ],
+   "under_home": true,
+   "exists": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "config_removed": true,
+    "env_removed": false,
+    "key_removed": true,
+    "bot_restart": true
+   },
+   "call": {
+    "remove_config": true,
+    "remove_env": "MBOT_COMPARTMENT_P1",
+    "reload": true,
+    "clear_cache": "P1"
+   }
+  }
+ },
+ {
+  "name": "delete_profile_route-66",
+  "op": "delete_profile_route",
+  "input": {
+   "profile": "PX",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "doomed": "/home/u/a.pem",
+   "config_removed": true,
+   "env_removed": false,
+   "remaining": [
+    {
+     "name": "P2",
+     "key_file": "/home/u/b.pem"
+    }
+   ],
+   "under_home": true,
+   "exists": true
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "没有这个账号：PX"
+   }
+  }
+ },
+ {
+  "name": "delete_profile_route-67",
+  "op": "delete_profile_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1"
+   ],
+   "doomed": "/home/u/a.pem",
+   "config_removed": true,
+   "env_removed": false,
+   "remaining": [
+    {
+     "name": "P2",
+     "key_file": "/home/u/b.pem"
+    }
+   ],
+   "under_home": true,
+   "exists": true
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "至少保留一个账号"
+   }
+  }
+ },
+ {
+  "name": "delete_profile_route-68",
+  "op": "delete_profile_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "doomed": "/home/u/a.pem",
+   "config_removed": true,
+   "env_removed": false,
+   "remaining": [
+    {
+     "name": "P2",
+     "key_file": "/home/u/a.pem"
+    }
+   ],
+   "under_home": true,
+   "exists": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "config_removed": true,
+    "env_removed": false,
+    "key_removed": false,
+    "bot_restart": true
+   },
+   "call": {
+    "remove_config": true,
+    "remove_env": "MBOT_COMPARTMENT_P1",
+    "reload": true,
+    "clear_cache": "P1"
+   }
+  }
+ },
+ {
+  "name": "delete_profile_route-69",
+  "op": "delete_profile_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "doomed": "/home/u/a.pem",
+   "config_removed": true,
+   "env_removed": false,
+   "remaining": [
+    {
+     "name": "P2",
+     "key_file": "/home/u/b.pem"
+    }
+   ],
+   "under_home": false,
+   "exists": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "config_removed": true,
+    "env_removed": false,
+    "key_removed": false,
+    "bot_restart": true
+   },
+   "call": {
+    "remove_config": true,
+    "remove_env": "MBOT_COMPARTMENT_P1",
+    "reload": true,
+    "clear_cache": "P1"
+   }
+  }
+ },
+ {
+  "name": "delete_profile_route-70",
+  "op": "delete_profile_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "doomed": "/home/u/a.pem",
+   "config_removed": true,
+   "env_removed": false,
+   "remaining": [
+    {
+     "name": "P2",
+     "key_file": "/home/u/b.pem"
+    }
+   ],
+   "under_home": true,
+   "exists": false
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "config_removed": true,
+    "env_removed": false,
+    "key_removed": false,
+    "bot_restart": true
+   },
+   "call": {
+    "remove_config": true,
+    "remove_env": "MBOT_COMPARTMENT_P1",
+    "reload": true,
+    "clear_cache": "P1"
+   }
+  }
+ },
+ {
+  "name": "delete_profile_route-71",
+  "op": "delete_profile_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "doomed": "/home/u/a.pem",
+   "config_removed": true,
+   "env_removed": false,
+   "remaining": [
+    {
+     "name": "P2",
+     "key_file": "/home/u/b.pem"
+    }
+   ],
+   "under_home": true,
+   "exists": true,
+   "unlink_error": "busy"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "config_removed": true,
+    "env_removed": false,
+    "key_removed": false,
+    "bot_restart": true
+   },
+   "call": {
+    "remove_config": true,
+    "remove_env": "MBOT_COMPARTMENT_P1",
+    "reload": true,
+    "clear_cache": "P1"
+   }
+  }
+ },
+ {
+  "name": "delete_profile_route-72",
+  "op": "delete_profile_route",
+  "input": {
+   "profile": "P1",
+   "profiles": [
+    "P1",
+    "P2"
+   ],
+   "doomed": null,
+   "config_removed": true,
+   "env_removed": false,
+   "remaining": [
+    {
+     "name": "P2",
+     "key_file": "/home/u/b.pem"
+    }
+   ],
+   "under_home": true,
+   "exists": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P1",
+    "config_removed": true,
+    "env_removed": false,
+    "key_removed": false,
+    "bot_restart": true
+   },
+   "call": {
+    "remove_config": true,
+    "remove_env": "MBOT_COMPARTMENT_P1",
+    "reload": true,
+    "clear_cache": "P1"
+   }
+  }
+ },
+ {
+  "name": "parse_profiles_route-73",
+  "op": "parse_profiles_route",
+  "input": {
+   "text_input": "[P3]\nuser=ocid1.user.oc1..aaaaaaa"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "没有可添加的新账号（全部已存在）"
+   }
+  }
+ },
+ {
+  "name": "parse_profiles_route-74",
+  "op": "parse_profiles_route",
+  "input": {
+   "text_input": "  ",
+   "file_present": true,
+   "filename": "config",
+   "raw_len": 100,
+   "file_text": "[P3]\nuser=x",
+   "new": [
+    {
+     "profile": "P3",
+     "region": "ap-singapore-1",
+     "key_file": "/home/u/c.pem",
+     "renamed_from": "P3-old"
+    },
+    {
+     "profile": "P4",
+     "region": "us-ashburn-1",
+     "label": "four"
+    }
+   ],
+   "skipped": [
+    "P1"
+   ],
+   "exists": {
+    "P3": true
+   },
+   "labels": {
+    "P3": "three"
+   },
+   "pending_id": "pend1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "pending_id": "pend1",
+    "profiles": [
+     {
+      "profile": "P3",
+      "region": "ap-singapore-1",
+      "label": "three",
+      "key_file": "/home/u/c.pem",
+      "ready": true
+     },
+     {
+      "profile": "P4",
+      "region": "us-ashburn-1",
+      "label": "four",
+      "key_file": "",
+      "ready": false
+     }
+    ],
+    "skipped": [
+     "P1"
+    ],
+    "renamed": [
+     {
+      "from": "P3-old",
+      "to": "P3"
+     }
+    ],
+    "cloudflare": null
+   },
+   "call": {
+    "create_pending": true,
+    "read_limit": 65537
+   }
+  }
+ },
+ {
+  "name": "parse_profiles_route-75",
+  "op": "parse_profiles_route",
+  "input": {
+   "text_input": "[P3]",
+   "new": [
+    {
+     "profile": "P3",
+     "region": "ap-singapore-1",
+     "key_file": "/home/u/c.pem",
+     "renamed_from": "P3-old"
+    },
+    {
+     "profile": "P4",
+     "region": "us-ashburn-1",
+     "label": "four"
+    }
+   ],
+   "cf": {
+    "token_present": true,
+    "email_present": true
+   },
+   "masked": "a***@example.com",
+   "pending_id": "pend2"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "pending_id": "pend2",
+    "profiles": [
+     {
+      "profile": "P3",
+      "region": "ap-singapore-1",
+      "label": "P3",
+      "key_file": "/home/u/c.pem",
+      "ready": false
+     },
+     {
+      "profile": "P4",
+      "region": "us-ashburn-1",
+      "label": "four",
+      "key_file": "",
+      "ready": false
+     }
+    ],
+    "skipped": [],
+    "renamed": [
+     {
+      "from": "P3-old",
+      "to": "P3"
+     }
+    ],
+    "cloudflare": {
+     "present": true,
+     "token_present": true,
+     "email_masked": "a***@example.com"
+    }
+   },
+   "call": {
+    "create_pending": true,
+    "read_limit": 65537
+   }
+  }
+ },
+ {
+  "name": "parse_profiles_route-76",
+  "op": "parse_profiles_route",
+  "input": {
+   "text_input": "[P3]",
+   "new": [],
+   "cf": {
+    "token_present": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "pending_id": "<pending>",
+    "profiles": [],
+    "skipped": [],
+    "renamed": [],
+    "cloudflare": {
+     "present": true,
+     "token_present": true,
+     "email_masked": null
+    }
+   },
+   "call": {
+    "create_pending": true,
+    "read_limit": 65537
+   }
+  }
+ },
+ {
+  "name": "parse_profiles_route-77",
+  "op": "parse_profiles_route",
+  "input": {
+   "text_input": "[P3]",
+   "new": []
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "没有可添加的新账号（全部已存在）"
+   }
+  }
+ },
+ {
+  "name": "parse_profiles_route-78",
+  "op": "parse_profiles_route",
+  "input": {
+   "text_input": "",
+   "file_present": true,
+   "filename": "config",
+   "raw_len": 65537,
+   "file_text": "[P3]"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "配置文件超过 64KB"
+   }
+  }
+ },
+ {
+  "name": "parse_profiles_route-79",
+  "op": "parse_profiles_route",
+  "input": {
+   "text_input": "",
+   "file_present": true,
+   "filename": "config",
+   "raw_len": 10,
+   "decode_error": true,
+   "file_text": "[P3]"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "配置文件不是 UTF-8 文本"
+   }
+  }
+ },
+ {
+  "name": "parse_profiles_route-80",
+  "op": "parse_profiles_route",
+  "input": {
+   "text_input": "[bad",
+   "parsed": {
+    "error": "parse boom"
+   },
+   "new": [
+    {
+     "profile": "P3",
+     "region": "ap-singapore-1",
+     "key_file": "/home/u/c.pem",
+     "renamed_from": "P3-old"
+    },
+    {
+     "profile": "P4",
+     "region": "us-ashburn-1",
+     "label": "four"
+    }
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "parse boom"
+   }
+  }
+ },
+ {
+  "name": "parse_profiles_route-81",
+  "op": "parse_profiles_route",
+  "input": {
+   "text_input": "[P3]",
+   "prep_error": "prep boom",
+   "new": [
+    {
+     "profile": "P3",
+     "region": "ap-singapore-1",
+     "key_file": "/home/u/c.pem",
+     "renamed_from": "P3-old"
+    },
+    {
+     "profile": "P4",
+     "region": "us-ashburn-1",
+     "label": "four"
+    }
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "prep boom"
+   }
+  }
+ },
+ {
+  "name": "parse_profiles_route-82",
+  "op": "parse_profiles_route",
+  "input": {
+   "text_input": "[P3]",
+   "new": [
+    {
+     "profile": "P3",
+     "region": "ap-singapore-1",
+     "key_file": "/home/u/c.pem",
+     "renamed_from": "P3-old"
+    },
+    {
+     "profile": "P4",
+     "region": "us-ashburn-1",
+     "label": "four"
+    }
+   ],
+   "cf": {
+    "email": "x@example.com"
+   },
+   "masked": "x***@example.com"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "pending_id": "<pending>",
+    "profiles": [
+     {
+      "profile": "P3",
+      "region": "ap-singapore-1",
+      "label": "P3",
+      "key_file": "/home/u/c.pem",
+      "ready": false
+     },
+     {
+      "profile": "P4",
+      "region": "us-ashburn-1",
+      "label": "four",
+      "key_file": "",
+      "ready": false
+     }
+    ],
+    "skipped": [],
+    "renamed": [
+     {
+      "from": "P3-old",
+      "to": "P3"
+     }
+    ],
+    "cloudflare": {
+     "present": true,
+     "token_present": false,
+     "email_masked": "x***@example.com"
+    }
+   },
+   "call": {
+    "create_pending": true,
+    "read_limit": 65537
+   }
+  }
+ },
+ {
+  "name": "commit_profiles_route-83",
+  "op": "commit_profiles_route",
+  "input": {
+   "pending": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "确认已过期或无效，请重新解析"
+   }
+  }
+ },
+ {
+  "name": "commit_profiles_route-84",
+  "op": "commit_profiles_route",
+  "input": {
+   "pending": {
+    "profiles": [
+     {
+      "profile": "P3",
+      "key_file": "/home/u/c.pem",
+      "under_home": true
+     },
+     {
+      "profile": "P4",
+      "key_file": "/home/u/d.pem",
+      "under_home": true
+     }
+    ],
+    "cf": {
+     "present": true
+    }
+   },
+   "uploads": {
+    "P3": {
+     "len": 100,
+     "is_key": true
+    }
+   },
+   "results": {
+    "added": [
+     "P3",
+     "P4"
+    ],
+    "committed": [
+     "P3",
+     "P4"
+    ]
+   },
+   "cf_status": "ok",
+   "compartments": {
+    "P4": "c2",
+    "P3": "c1"
+   },
+   "exists": {
+    "P4": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "added": [
+     "P3",
+     "P4"
+    ],
+    "keys": [
+     {
+      "profile": "P3",
+      "key_file": "/home/u/c.pem",
+      "ready": true
+     },
+     {
+      "profile": "P4",
+      "key_file": "/home/u/d.pem",
+      "ready": true
+     }
+    ],
+    "pem_failed": [],
+    "cloudflare": {
+     "status": "ok"
+    },
+    "compartments": [
+     "P3",
+     "P4"
+    ],
+    "restart": true
+   },
+   "call": {
+    "commit": true,
+    "pem_written": [
+     "P3",
+     "P4"
+    ],
+    "read_limit": 16385
+   }
+  }
+ },
+ {
+  "name": "commit_profiles_route-85",
+  "op": "commit_profiles_route",
+  "input": {
+   "pending": {
+    "profiles": [
+     {
+      "profile": "P3",
+      "key_file": "/home/u/c.pem",
+      "under_home": true
+     },
+     {
+      "profile": "P4",
+      "key_file": "/home/u/d.pem",
+      "under_home": true
+     }
+    ],
+    "cf": {
+     "present": true
+    }
+   },
+   "uploads": {
+    "P3": {
+     "len": 20000,
+     "is_key": true
+    }
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "profile「P3」的私钥文件超过 16KB"
+   }
+  }
+ },
+ {
+  "name": "commit_profiles_route-86",
+  "op": "commit_profiles_route",
+  "input": {
+   "pending": {
+    "profiles": [
+     {
+      "profile": "P3",
+      "key_file": "/home/u/c.pem",
+      "under_home": true
+     },
+     {
+      "profile": "P4",
+      "key_file": "/home/u/d.pem",
+      "under_home": true
+     }
+    ],
+    "cf": {
+     "present": true
+    }
+   },
+   "uploads": {
+    "P4": {
+     "len": 10,
+     "is_key": false
+    }
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "profile「P4」上传的不是可用私钥文件（需含 -----BEGIN ... PRIVATE KEY----- 且能实际解析）"
+   }
+  }
+ },
+ {
+  "name": "commit_profiles_route-87",
+  "op": "commit_profiles_route",
+  "input": {
+   "pending": {
+    "profiles": [
+     {
+      "profile": "P3",
+      "key_file": "/home/u/c.pem",
+      "under_home": true
+     },
+     {
+      "profile": "P4",
+      "key_file": "/home/u/d.pem",
+      "under_home": true
+     }
+    ],
+    "cf": {
+     "present": true
+    }
+   },
+   "error_stage": "commit_os",
+   "error_text": "read-only"
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "写入配置失败：read-only"
+   }
+  }
+ },
+ {
+  "name": "commit_profiles_route-88",
+  "op": "commit_profiles_route",
+  "input": {
+   "pending": {
+    "profiles": [
+     {
+      "profile": "P3",
+      "key_file": "/etc/c.pem",
+      "under_home": false
+     },
+     {
+      "profile": "P4",
+      "key_file": "",
+      "under_home": true
+     },
+     {
+      "profile": "P5",
+      "key_file": "/home/u/e.pem",
+      "under_home": true,
+      "write_error": "io"
+     }
+    ],
+    "cf": null
+   },
+   "results": {
+    "added": [
+     "P3",
+     "P4",
+     "P5"
+    ],
+    "committed": [
+     "P3",
+     "P4",
+     "P5"
+    ]
+   },
+   "compartments": "error"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "added": [
+     "P3",
+     "P4",
+     "P5"
+    ],
+    "keys": [
+     {
+      "profile": "P3",
+      "key_file": "/etc/c.pem",
+      "ready": false
+     },
+     {
+      "profile": "P4",
+      "key_file": "",
+      "ready": false
+     },
+     {
+      "profile": "P5",
+      "key_file": "/home/u/e.pem",
+      "ready": false
+     }
+    ],
+    "pem_failed": [
+     "P3",
+     "P4",
+     "P5"
+    ],
+    "cloudflare": {
+     "status": "skipped"
+    },
+    "compartments": [],
+    "restart": true
+   },
+   "call": {
+    "commit": true,
+    "pem_written": [],
+    "read_limit": 16385
+   }
+  }
+ },
+ {
+  "name": "commit_profiles_route-89",
+  "op": "commit_profiles_route",
+  "input": {
+   "pending": {
+    "profiles": [
+     {
+      "profile": "P3",
+      "key_file": "/home/u/c.pem",
+      "under_home": true
+     },
+     {
+      "profile": "P4",
+      "key_file": "/home/u/d.pem",
+      "under_home": true
+     }
+    ],
+    "cf": {
+     "present": true
+    }
+   },
+   "results": {
+    "added": [
+     "P3"
+    ],
+    "committed": [
+     "P3"
+    ],
+    "pem_candidates": [
+     {
+      "profile": "P4",
+      "key_file": "/home/u/d.pem",
+      "under_home": true
+     }
+    ]
+   },
+   "cf_status": "failed"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "added": [
+     "P3"
+    ],
+    "keys": [
+     {
+      "profile": "P3",
+      "key_file": "/home/u/c.pem",
+      "ready": false
+     }
+    ],
+    "pem_failed": [],
+    "cloudflare": {
+     "status": "failed"
+    },
+    "compartments": [],
+    "restart": true
+   },
+   "call": {
+    "commit": true,
+    "pem_written": [],
+    "read_limit": 16385
+   }
+  }
+ },
+ {
+  "name": "commit_profiles_route-90",
+  "op": "commit_profiles_route",
+  "input": {
+   "pending": {
+    "profiles": [],
+    "cf": null
+   },
+   "results": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "added": [],
+    "keys": [],
+    "pem_failed": [],
+    "cloudflare": {
+     "status": "skipped"
+    },
+    "compartments": [],
+    "restart": false
+   },
+   "call": {
+    "commit": true,
+    "pem_written": [],
+    "read_limit": 16385
+   }
+  }
+ },
+ {
+  "name": "profiles_constants-91",
+  "op": "profiles_constants",
+  "input": {},
+  "expected": {
+   "pending_expire": 600,
+   "config_max_bytes": 65536,
+   "pem_max_bytes": 16384,
+   "token_len": 24,
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/profiles"
+    },
+    {
+     "method": "GET",
+     "path": "/api/profiles/{profile}/role"
+    },
+    {
+     "method": "POST",
+     "path": "/api/profiles/refresh"
+    },
+    {
+     "method": "POST",
+     "path": "/api/profiles/{profile}/key"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/profiles/{profile}"
+    },
+    {
+     "method": "POST",
+     "path": "/api/profiles/parse"
+    },
+    {
+     "method": "POST",
+     "path": "/api/profiles/commit"
+    }
+   ]
+  }
+ },
+ {
+  "name": "ordered_regions-92",
+  "op": "ordered_regions",
+  "input": {
+   "home": "r0",
+   "codes": [
+    "r2",
+    "r1"
+   ]
+  },
+  "expected": [
+   {
+    "code": "r0",
+    "label": "r0",
+    "isHome": true
+   },
+   {
+    "code": "r1",
+    "label": "r1",
+    "isHome": false
+   },
+   {
+    "code": "r2",
+    "label": "r2",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "key_under_home-93",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/k0.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "pending_create-94",
+  "op": "pending_create",
+  "input": {
+   "token": "tok0",
+   "now": 0,
+   "expire": 30
+  },
+  "expected": {
+   "token": "tok0",
+   "expires": 30,
+   "store": [
+    {
+     "id": "tok0",
+     "expires": 30,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "is_private_key-95",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ok",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "ordered_regions-96",
+  "op": "ordered_regions",
+  "input": {
+   "home": "r1",
+   "codes": [
+    "r3",
+    "r2"
+   ]
+  },
+  "expected": [
+   {
+    "code": "r1",
+    "label": "r1",
+    "isHome": true
+   },
+   {
+    "code": "r2",
+    "label": "r2",
+    "isHome": false
+   },
+   {
+    "code": "r3",
+    "label": "r3",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "key_under_home-97",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/k1.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "pending_create-98",
+  "op": "pending_create",
+  "input": {
+   "token": "tok1",
+   "now": 10,
+   "expire": 30
+  },
+  "expected": {
+   "token": "tok1",
+   "expires": 40,
+   "store": [
+    {
+     "id": "tok1",
+     "expires": 40,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "is_private_key-99",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ssh",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "ordered_regions-100",
+  "op": "ordered_regions",
+  "input": {
+   "home": "r2",
+   "codes": [
+    "r4",
+    "r3"
+   ]
+  },
+  "expected": [
+   {
+    "code": "r2",
+    "label": "r2",
+    "isHome": true
+   },
+   {
+    "code": "r3",
+    "label": "r3",
+    "isHome": false
+   },
+   {
+    "code": "r4",
+    "label": "r4",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "key_under_home-101",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/k2.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "pending_create-102",
+  "op": "pending_create",
+  "input": {
+   "token": "tok2",
+   "now": 20,
+   "expire": 30
+  },
+  "expected": {
+   "token": "tok2",
+   "expires": 50,
+   "store": [
+    {
+     "id": "tok2",
+     "expires": 50,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "is_private_key-103",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ok",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "ordered_regions-104",
+  "op": "ordered_regions",
+  "input": {
+   "home": "r3",
+   "codes": [
+    "r5",
+    "r4"
+   ]
+  },
+  "expected": [
+   {
+    "code": "r3",
+    "label": "r3",
+    "isHome": true
+   },
+   {
+    "code": "r4",
+    "label": "r4",
+    "isHome": false
+   },
+   {
+    "code": "r5",
+    "label": "r5",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "key_under_home-105",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/k3.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "pending_create-106",
+  "op": "pending_create",
+  "input": {
+   "token": "tok3",
+   "now": 30,
+   "expire": 30
+  },
+  "expected": {
+   "token": "tok3",
+   "expires": 60,
+   "store": [
+    {
+     "id": "tok3",
+     "expires": 60,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "is_private_key-107",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ssh",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "ordered_regions-108",
+  "op": "ordered_regions",
+  "input": {
+   "home": "r4",
+   "codes": [
+    "r6",
+    "r5"
+   ]
+  },
+  "expected": [
+   {
+    "code": "r4",
+    "label": "r4",
+    "isHome": true
+   },
+   {
+    "code": "r5",
+    "label": "r5",
+    "isHome": false
+   },
+   {
+    "code": "r6",
+    "label": "r6",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "key_under_home-109",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/k4.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "pending_create-110",
+  "op": "pending_create",
+  "input": {
+   "token": "tok4",
+   "now": 40,
+   "expire": 30
+  },
+  "expected": {
+   "token": "tok4",
+   "expires": 70,
+   "store": [
+    {
+     "id": "tok4",
+     "expires": 70,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "is_private_key-111",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ok",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "ordered_regions-112",
+  "op": "ordered_regions",
+  "input": {
+   "home": "r5",
+   "codes": [
+    "r7",
+    "r6"
+   ]
+  },
+  "expected": [
+   {
+    "code": "r5",
+    "label": "r5",
+    "isHome": true
+   },
+   {
+    "code": "r6",
+    "label": "r6",
+    "isHome": false
+   },
+   {
+    "code": "r7",
+    "label": "r7",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "key_under_home-113",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/k5.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "pending_create-114",
+  "op": "pending_create",
+  "input": {
+   "token": "tok5",
+   "now": 50,
+   "expire": 30
+  },
+  "expected": {
+   "token": "tok5",
+   "expires": 80,
+   "store": [
+    {
+     "id": "tok5",
+     "expires": 80,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "is_private_key-115",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ssh",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "ordered_regions-116",
+  "op": "ordered_regions",
+  "input": {
+   "home": "r6",
+   "codes": [
+    "r8",
+    "r7"
+   ]
+  },
+  "expected": [
+   {
+    "code": "r6",
+    "label": "r6",
+    "isHome": true
+   },
+   {
+    "code": "r7",
+    "label": "r7",
+    "isHome": false
+   },
+   {
+    "code": "r8",
+    "label": "r8",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "key_under_home-117",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/k6.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "pending_create-118",
+  "op": "pending_create",
+  "input": {
+   "token": "tok6",
+   "now": 60,
+   "expire": 30
+  },
+  "expected": {
+   "token": "tok6",
+   "expires": 90,
+   "store": [
+    {
+     "id": "tok6",
+     "expires": 90,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "is_private_key-119",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ok",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "ordered_regions-120",
+  "op": "ordered_regions",
+  "input": {
+   "home": "r7",
+   "codes": [
+    "r9",
+    "r8"
+   ]
+  },
+  "expected": [
+   {
+    "code": "r7",
+    "label": "r7",
+    "isHome": true
+   },
+   {
+    "code": "r8",
+    "label": "r8",
+    "isHome": false
+   },
+   {
+    "code": "r9",
+    "label": "r9",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "key_under_home-121",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/k7.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "pending_create-122",
+  "op": "pending_create",
+  "input": {
+   "token": "tok7",
+   "now": 70,
+   "expire": 30
+  },
+  "expected": {
+   "token": "tok7",
+   "expires": 100,
+   "store": [
+    {
+     "id": "tok7",
+     "expires": 100,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "is_private_key-123",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ssh",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "ordered_regions-124",
+  "op": "ordered_regions",
+  "input": {
+   "home": "r8",
+   "codes": [
+    "r10",
+    "r9"
+   ]
+  },
+  "expected": [
+   {
+    "code": "r8",
+    "label": "r8",
+    "isHome": true
+   },
+   {
+    "code": "r10",
+    "label": "r10",
+    "isHome": false
+   },
+   {
+    "code": "r9",
+    "label": "r9",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "key_under_home-125",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/k8.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "pending_create-126",
+  "op": "pending_create",
+  "input": {
+   "token": "tok8",
+   "now": 80,
+   "expire": 30
+  },
+  "expected": {
+   "token": "tok8",
+   "expires": 110,
+   "store": [
+    {
+     "id": "tok8",
+     "expires": 110,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "is_private_key-127",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ok",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "ordered_regions-128",
+  "op": "ordered_regions",
+  "input": {
+   "home": "r9",
+   "codes": [
+    "r11",
+    "r10"
+   ]
+  },
+  "expected": [
+   {
+    "code": "r9",
+    "label": "r9",
+    "isHome": true
+   },
+   {
+    "code": "r10",
+    "label": "r10",
+    "isHome": false
+   },
+   {
+    "code": "r11",
+    "label": "r11",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "key_under_home-129",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/k9.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "pending_create-130",
+  "op": "pending_create",
+  "input": {
+   "token": "tok9",
+   "now": 90,
+   "expire": 30
+  },
+  "expected": {
+   "token": "tok9",
+   "expires": 120,
+   "store": [
+    {
+     "id": "tok9",
+     "expires": 120,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "is_private_key-131",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ssh",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "ordered_regions-132",
+  "op": "ordered_regions",
+  "input": {
+   "home": "r10",
+   "codes": [
+    "r12",
+    "r11"
+   ]
+  },
+  "expected": [
+   {
+    "code": "r10",
+    "label": "r10",
+    "isHome": true
+   },
+   {
+    "code": "r11",
+    "label": "r11",
+    "isHome": false
+   },
+   {
+    "code": "r12",
+    "label": "r12",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "key_under_home-133",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/k10.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "pending_create-134",
+  "op": "pending_create",
+  "input": {
+   "token": "tok10",
+   "now": 100,
+   "expire": 30
+  },
+  "expected": {
+   "token": "tok10",
+   "expires": 130,
+   "store": [
+    {
+     "id": "tok10",
+     "expires": 130,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "is_private_key-135",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ok",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "ordered_regions-136",
+  "op": "ordered_regions",
+  "input": {
+   "home": "r11",
+   "codes": [
+    "r13",
+    "r12"
+   ]
+  },
+  "expected": [
+   {
+    "code": "r11",
+    "label": "r11",
+    "isHome": true
+   },
+   {
+    "code": "r12",
+    "label": "r12",
+    "isHome": false
+   },
+   {
+    "code": "r13",
+    "label": "r13",
+    "isHome": false
+   }
+  ]
+ },
+ {
+  "name": "key_under_home-137",
+  "op": "key_under_home",
+  "input": {
+   "home": "/home/u",
+   "target": "/home/u/k11.pem"
+  },
+  "expected": true
+ },
+ {
+  "name": "pending_create-138",
+  "op": "pending_create",
+  "input": {
+   "token": "tok11",
+   "now": 110,
+   "expire": 30
+  },
+  "expected": {
+   "token": "tok11",
+   "expires": 140,
+   "store": [
+    {
+     "id": "tok11",
+     "expires": 140,
+     "profiles": null,
+     "cf": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "is_private_key-139",
+  "op": "is_private_key",
+  "input": {
+   "text": "-----BEGIN RSA PRIVATE KEY-----\nfakefake\n-----END RSA PRIVATE KEY-----",
+   "parse_results": {
+    "RSA": "ssh",
+    "Ed25519": "ok"
+   }
+  },
+  "expected": true
+ }
+]

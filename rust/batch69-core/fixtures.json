@@ -1,0 +1,2684 @@
+[
+ {
+  "name": "format_orphan-0",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "ocid1.bootvolume.oc1..aaaaaaa",
+    "display-name": "old-disk",
+    "size-in-gbs": 50,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "AD-1",
+    "source-backup-id": "ocid1.bootvolumebackup.oc1..aaaaaaa"
+   }
+  },
+  "expected": {
+   "volumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+   "displayName": "old-disk",
+   "sizeInGBs": 50,
+   "lifecycleState": "AVAILABLE",
+   "availabilityDomain": "AD-1",
+   "sourceBackupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+   "id": "ocid1.bootvolume.oc1..aaaaaaa",
+   "display-name": "old-disk",
+   "size-in-gbs": 50,
+   "lifecycle-state": "AVAILABLE",
+   "availability-domain": "AD-1"
+  }
+ },
+ {
+  "name": "format_orphan-1",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {}
+  },
+  "expected": {
+   "volumeId": null,
+   "displayName": null,
+   "sizeInGBs": null,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": null,
+   "display-name": null,
+   "size-in-gbs": null,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-2",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v2"
+   }
+  },
+  "expected": {
+   "volumeId": "v2",
+   "displayName": null,
+   "sizeInGBs": null,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v2",
+   "display-name": null,
+   "size-in-gbs": null,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-3",
+  "op": "format_orphan",
+  "input": {
+   "orphan": null
+  },
+  "expected": {
+   "volumeId": null,
+   "displayName": null,
+   "sizeInGBs": null,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": null,
+   "display-name": null,
+   "size-in-gbs": null,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-4",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v3",
+    "sourceBackupId": "b1"
+   }
+  },
+  "expected": {
+   "volumeId": "v3",
+   "displayName": null,
+   "sizeInGBs": null,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": "b1",
+   "id": "v3",
+   "display-name": null,
+   "size-in-gbs": null,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "preflight_route-5",
+  "op": "preflight_route",
+  "input": {
+   "query": {},
+   "result": {
+    "needed": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "缺少 instance_id"
+   }
+  }
+ },
+ {
+  "name": "preflight_route-6",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "i1"
+   },
+   "result": {
+    "needed": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知操作：None，可选：start、restore、delete_volume、terminate、rebuild_from_backup"
+   }
+  }
+ },
+ {
+  "name": "preflight_route-7",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "i1",
+    "action": "start"
+   },
+   "result": {
+    "needed": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needed": true
+   },
+   "call": {
+    "instance_id": "i1",
+    "action": "start"
+   }
+  }
+ },
+ {
+  "name": "preflight_route-8",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "i1",
+    "action": "restore"
+   },
+   "result": {
+    "needed": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "needed": true
+   },
+   "call": {
+    "instance_id": "i1",
+    "action": "restore"
+   }
+  }
+ },
+ {
+  "name": "preflight_route-9",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "i1",
+    "action": "bogus"
+   },
+   "result": {
+    "needed": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知操作：bogus，可选：start、restore、delete_volume、terminate、rebuild_from_backup"
+   }
+  }
+ },
+ {
+  "name": "preflight_route-10",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "",
+    "action": "start"
+   },
+   "result": {
+    "needed": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "缺少 instance_id"
+   }
+  }
+ },
+ {
+  "name": "preflight_route-11",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "i1",
+    "action": null
+   },
+   "result": {
+    "needed": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未知操作：None，可选：start、restore、delete_volume、terminate、rebuild_from_backup"
+   }
+  }
+ },
+ {
+  "name": "preflight_route-12",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "i",
+    "action": "terminate"
+   },
+   "error_stage": "resolve_value",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "boom"
+   }
+  }
+ },
+ {
+  "name": "preflight_route-13",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "i",
+    "action": "terminate"
+   },
+   "error_stage": "check_oci",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:boom>"
+   }
+  }
+ },
+ {
+  "name": "preflight_route-14",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "i",
+    "action": "terminate"
+   },
+   "error_stage": "volume_value",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "boom"
+   }
+  }
+ },
+ {
+  "name": "safe_restore_route-15",
+  "op": "safe_restore_route",
+  "input": {
+   "body": {},
+   "profile": "P1",
+   "result": {
+    "restored": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "安全恢复需要确认：请求体须含 confirm=true"
+   }
+  }
+ },
+ {
+  "name": "safe_restore_route-16",
+  "op": "safe_restore_route",
+  "input": {
+   "body": {
+    "confirm": false
+   },
+   "profile": "P1",
+   "result": {
+    "restored": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "安全恢复需要确认：请求体须含 confirm=true"
+   }
+  }
+ },
+ {
+  "name": "safe_restore_route-17",
+  "op": "safe_restore_route",
+  "input": {
+   "body": {
+    "confirm": true,
+    "instance_id": "i",
+    "backup_id": "b"
+   },
+   "profile": "P1",
+   "result": {
+    "restored": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "restored": true
+   },
+   "call": {
+    "instance_id": "i",
+    "backup_id": "b",
+    "allow": false
+   },
+   "clear": [
+    [
+     "volumes",
+     "P1"
+    ],
+    [
+     "quota",
+     "P1"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "safe_restore_route-18",
+  "op": "safe_restore_route",
+  "input": {
+   "body": {
+    "confirm": true,
+    "allow": true,
+    "instance_id": "i",
+    "backup_id": "b"
+   },
+   "profile": "P1",
+   "result": {
+    "restored": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "restored": true
+   },
+   "call": {
+    "instance_id": "i",
+    "backup_id": "b",
+    "allow": true
+   },
+   "clear": [
+    [
+     "volumes",
+     "P1"
+    ],
+    [
+     "quota",
+     "P1"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "safe_restore_route-19",
+  "op": "safe_restore_route",
+  "input": {
+   "body": {
+    "confirm": true
+   },
+   "default_profile": "DEF",
+   "error_stage": "restore_oci",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:x>"
+   }
+  }
+ },
+ {
+  "name": "safe_restore_route-20",
+  "op": "safe_restore_route",
+  "input": {
+   "body": {
+    "confirm": true
+   },
+   "error_stage": "restore_value",
+   "error_text": "bad"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "bad"
+   }
+  }
+ },
+ {
+  "name": "diskless_plan_route-21",
+  "op": "diskless_plan_route",
+  "input": {
+   "instance_id": "i",
+   "plan": {
+    "steps": [
+     1
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "steps": [
+     1
+    ]
+   },
+   "call": {
+    "instance_id": "i"
+   }
+  }
+ },
+ {
+  "name": "diskless_plan_route-22",
+  "op": "diskless_plan_route",
+  "input": {
+   "instance_id": "i",
+   "error_stage": "plan_value",
+   "error_text": "no"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "no"
+   }
+  }
+ },
+ {
+  "name": "diskless_plan_route-23",
+  "op": "diskless_plan_route",
+  "input": {
+   "instance_id": "i",
+   "error_stage": "plan_oci",
+   "error_text": "no"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:no>"
+   }
+  }
+ },
+ {
+  "name": "diskless_rebuild_route-24",
+  "op": "diskless_rebuild_route",
+  "input": {
+   "body": {},
+   "defaults": {
+    "ad": "AD-1",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/op/.ssh/id.pub",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory": 6
+   },
+   "backup": {
+    "display-name": "bk"
+   },
+   "shape_tuple": [
+    "VM.Standard.E2.1.Micro",
+    1,
+    1
+   ],
+   "result": {
+    "instance": {
+     "id": "ocid1.instance.oc1..aaaaaaa"
+    },
+    "boot_volume": {
+     "id": "v"
+    }
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "从备份新建实例需要确认：请求体须含 confirm=true"
+   }
+  }
+ },
+ {
+  "name": "diskless_rebuild_route-25",
+  "op": "diskless_rebuild_route",
+  "input": {
+   "body": {
+    "confirm": true
+   },
+   "defaults": {},
+   "backup": {
+    "display-name": "bk"
+   },
+   "shape_tuple": [
+    "VM.Standard.E2.1.Micro",
+    1,
+    1
+   ],
+   "result": {
+    "instance": {
+     "id": "ocid1.instance.oc1..aaaaaaa"
+    },
+    "boot_volume": {
+     "id": "v"
+    }
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未配置可用域：请在请求里传 availability_domain，或在部署环境变量 MBOT_PLAN_AD 里配置。"
+   }
+  }
+ },
+ {
+  "name": "diskless_rebuild_route-26",
+  "op": "diskless_rebuild_route",
+  "input": {
+   "body": {
+    "confirm": true,
+    "backup_id": "b"
+   },
+   "defaults": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-1",
+    "subnet": "s"
+   },
+   "backup": {
+    "display-name": "bk"
+   },
+   "shape_tuple": [
+    "VM.Standard.E2.1.Micro",
+    1,
+    1
+   ],
+   "result": {
+    "instance": {
+     "id": "ocid1.instance.oc1..aaaaaaa"
+    },
+    "boot_volume": {
+     "id": "v"
+    }
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未配置可用域：请在请求里传 availability_domain，或在部署环境变量 MBOT_PLAN_AD 里配置。"
+   }
+  }
+ },
+ {
+  "name": "diskless_rebuild_route-27",
+  "op": "diskless_rebuild_route",
+  "input": {
+   "body": {
+    "confirm": true,
+    "backup_id": "b"
+   },
+   "defaults": {
+    "ad": "AD-1"
+   },
+   "backup": {
+    "display-name": "bk"
+   },
+   "shape_tuple": [
+    "VM.Standard.E2.1.Micro",
+    1,
+    1
+   ],
+   "result": {
+    "instance": {
+     "id": "ocid1.instance.oc1..aaaaaaa"
+    },
+    "boot_volume": {
+     "id": "v"
+    }
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未配置子网：请在请求里传 subnet_id，或在部署环境变量 MBOT_PLAN_SUBNET_ID 里配置。"
+   }
+  }
+ },
+ {
+  "name": "diskless_rebuild_route-28",
+  "op": "diskless_rebuild_route",
+  "input": {
+   "body": {
+    "confirm": true,
+    "backup_id": "b"
+   },
+   "defaults": {
+    "ad": "AD-1",
+    "subnet": "ocid1.subnet.oc1..xxxxxxxx"
+   },
+   "backup": {
+    "display-name": "bk"
+   },
+   "shape_tuple": [
+    "VM.Standard.E2.1.Micro",
+    1,
+    1
+   ],
+   "result": {
+    "instance": {
+     "id": "ocid1.instance.oc1..aaaaaaa"
+    },
+    "boot_volume": {
+     "id": "v"
+    }
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未配置子网：请在请求里传 subnet_id，或在部署环境变量 MBOT_PLAN_SUBNET_ID 里配置。"
+   }
+  }
+ },
+ {
+  "name": "diskless_rebuild_route-29",
+  "op": "diskless_rebuild_route",
+  "input": {
+   "body": {
+    "confirm": true,
+    "backup_id": "b"
+   },
+   "defaults": {
+    "ad": "AD-1",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/op/.ssh/id.pub",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory": 6
+   },
+   "backup": {
+    "display-name": "bk"
+   },
+   "shape_tuple": [
+    "VM.Standard.E2.1.Micro",
+    1,
+    1
+   ],
+   "result": {
+    "instance": {
+     "id": "ocid1.instance.oc1..aaaaaaa"
+    },
+    "boot_volume": {
+     "id": "v"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": {
+     "id": "ocid1.instance.oc1..aaaaaaa"
+    },
+    "boot_volume": {
+     "id": "v"
+    },
+    "shape": "VM.Standard.E2.1.Micro",
+    "ocpus": 1,
+    "memory_gb": 1,
+    "cost_note": "新实例有新的 OCID 与新的公网 IP（旧 IP 不继承），旧实例无法复活，终止旧实例前请确认数据已迁移。"
+   },
+   "call": {
+    "backup_id": "b",
+    "display_name": "bk",
+    "shape": "VM.Standard.E2.1.Micro",
+    "ocpus": 1,
+    "memory_gb": 1,
+    "availability_domain": "AD-1",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaa",
+    "ssh_keys_file": "/home/op/.ssh/id.pub",
+    "assign_public_ip": true
+   },
+   "clear": [
+    [
+     "instance",
+     null
+    ],
+    [
+     "volumes",
+     null
+    ],
+    [
+     "quota",
+     null
+    ]
+   ]
+  }
+ },
+ {
+  "name": "diskless_rebuild_route-30",
+  "op": "diskless_rebuild_route",
+  "input": {
+   "body": {
+    "confirm": true,
+    "backup_id": "b",
+    "display_name": "new",
+    "assign_public_ip": false
+   },
+   "defaults": {
+    "ad": "AD-1",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/op/.ssh/id.pub",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory": 6
+   },
+   "backup": {
+    "display-name": "bk"
+   },
+   "shape_tuple": [
+    "VM.Standard.E2.1.Micro",
+    1,
+    1
+   ],
+   "result": {
+    "instance": {
+     "id": "ocid1.instance.oc1..aaaaaaa"
+    },
+    "boot_volume": {
+     "id": "v"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": {
+     "id": "ocid1.instance.oc1..aaaaaaa"
+    },
+    "boot_volume": {
+     "id": "v"
+    },
+    "shape": "VM.Standard.E2.1.Micro",
+    "ocpus": 1,
+    "memory_gb": 1,
+    "cost_note": "新实例有新的 OCID 与新的公网 IP（旧 IP 不继承），旧实例无法复活，终止旧实例前请确认数据已迁移。"
+   },
+   "call": {
+    "backup_id": "b",
+    "display_name": "new",
+    "shape": "VM.Standard.E2.1.Micro",
+    "ocpus": 1,
+    "memory_gb": 1,
+    "availability_domain": "AD-1",
+    "subnet_id": "ocid1.subnet.oc1..aaaaaaa",
+    "ssh_keys_file": "/home/op/.ssh/id.pub",
+    "assign_public_ip": false
+   },
+   "clear": [
+    [
+     "instance",
+     null
+    ],
+    [
+     "volumes",
+     null
+    ],
+    [
+     "quota",
+     null
+    ]
+   ]
+  }
+ },
+ {
+  "name": "diskless_rebuild_route-31",
+  "op": "diskless_rebuild_route",
+  "input": {
+   "body": {
+    "confirm": true,
+    "backup_id": "b",
+    "availability_domain": "AD-2",
+    "subnet_id": "ocid1.subnet.oc1..bbbbbbb",
+    "ssh_keys_file": "/path/to/keys.pub"
+   },
+   "defaults": {
+    "ad": "AD-1",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/op/.ssh/id.pub",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory": 6
+   },
+   "backup": {
+    "display-name": "bk"
+   },
+   "shape_tuple": [
+    "VM.Standard.E2.1.Micro",
+    1,
+    1
+   ],
+   "result": {
+    "instance": {
+     "id": "ocid1.instance.oc1..aaaaaaa"
+    },
+    "boot_volume": {
+     "id": "v"
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "instance": {
+     "id": "ocid1.instance.oc1..aaaaaaa"
+    },
+    "boot_volume": {
+     "id": "v"
+    },
+    "shape": "VM.Standard.E2.1.Micro",
+    "ocpus": 1,
+    "memory_gb": 1,
+    "cost_note": "新实例有新的 OCID 与新的公网 IP（旧 IP 不继承），旧实例无法复活，终止旧实例前请确认数据已迁移。"
+   },
+   "call": {
+    "backup_id": "b",
+    "display_name": "bk",
+    "shape": "VM.Standard.E2.1.Micro",
+    "ocpus": 1,
+    "memory_gb": 1,
+    "availability_domain": "AD-2",
+    "subnet_id": "ocid1.subnet.oc1..bbbbbbb",
+    "ssh_keys_file": "",
+    "assign_public_ip": true
+   },
+   "clear": [
+    [
+     "instance",
+     null
+    ],
+    [
+     "volumes",
+     null
+    ],
+    [
+     "quota",
+     null
+    ]
+   ]
+  }
+ },
+ {
+  "name": "diskless_rebuild_route-32",
+  "op": "diskless_rebuild_route",
+  "input": {
+   "body": {
+    "confirm": true,
+    "backup_id": "b"
+   },
+   "defaults": {
+    "ad": "AD-1",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/op/.ssh/id.pub",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory": 6
+   },
+   "error_stage": "rebuild_value",
+   "error_text": "no"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "no"
+   }
+  }
+ },
+ {
+  "name": "diskless_rebuild_route-33",
+  "op": "diskless_rebuild_route",
+  "input": {
+   "body": {
+    "confirm": true,
+    "backup_id": "b"
+   },
+   "defaults": {
+    "ad": "AD-1",
+    "subnet": "ocid1.subnet.oc1..aaaaaaa",
+    "keys": "/home/op/.ssh/id.pub",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 1,
+    "memory": 6
+   },
+   "error_stage": "rebuild_oci",
+   "error_text": "no"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:no>"
+   }
+  }
+ },
+ {
+  "name": "orphans_route-34",
+  "op": "orphans_route",
+  "input": {
+   "profile": "P",
+   "found": [
+    {
+     "id": "ocid1.bootvolume.oc1..aaaaaaa",
+     "display-name": "old-disk",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "source-backup-id": "ocid1.bootvolumebackup.oc1..aaaaaaa"
+    }
+   ],
+   "total_gb": 50
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "P",
+    "orphans": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+      "displayName": "old-disk",
+      "sizeInGBs": 50,
+      "lifecycleState": "AVAILABLE",
+      "availabilityDomain": "AD-1",
+      "sourceBackupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+      "id": "ocid1.bootvolume.oc1..aaaaaaa",
+      "display-name": "old-disk",
+      "size-in-gbs": 50,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "AD-1"
+     }
+    ],
+    "total_gb": 50,
+    "count": 1
+   }
+  }
+ },
+ {
+  "name": "orphans_route-35",
+  "op": "orphans_route",
+  "input": {
+   "default_profile": "D",
+   "found": [],
+   "total_gb": 0
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "D",
+    "orphans": [],
+    "total_gb": 0,
+    "count": 0
+   }
+  }
+ },
+ {
+  "name": "orphans_route-36",
+  "op": "orphans_route",
+  "input": {
+   "found": [
+    {
+     "id": "ocid1.bootvolume.oc1..aaaaaaa",
+     "display-name": "old-disk",
+     "size-in-gbs": 50,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "AD-1",
+     "source-backup-id": "ocid1.bootvolumebackup.oc1..aaaaaaa"
+    },
+    {}
+   ],
+   "total_gb": 50
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": null,
+    "orphans": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1..aaaaaaa",
+      "displayName": "old-disk",
+      "sizeInGBs": 50,
+      "lifecycleState": "AVAILABLE",
+      "availabilityDomain": "AD-1",
+      "sourceBackupId": "ocid1.bootvolumebackup.oc1..aaaaaaa",
+      "id": "ocid1.bootvolume.oc1..aaaaaaa",
+      "display-name": "old-disk",
+      "size-in-gbs": 50,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "AD-1"
+     },
+     {
+      "volumeId": null,
+      "displayName": null,
+      "sizeInGBs": null,
+      "lifecycleState": null,
+      "availabilityDomain": null,
+      "sourceBackupId": null,
+      "id": null,
+      "display-name": null,
+      "size-in-gbs": null,
+      "lifecycle-state": null,
+      "availability-domain": null
+     }
+    ],
+    "total_gb": 50,
+    "count": 2
+   }
+  }
+ },
+ {
+  "name": "orphans_route-37",
+  "op": "orphans_route",
+  "input": {
+   "error_stage": "list_value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "orphans_route-38",
+  "op": "orphans_route",
+  "input": {
+   "error_stage": "list_oci",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:x>"
+   }
+  }
+ },
+ {
+  "name": "delete_orphan_route-39",
+  "op": "delete_orphan_route",
+  "input": {
+   "volume_id": "v1",
+   "body": null,
+   "profile": "P",
+   "result": {
+    "deleted": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "删除孤儿盘需要确认：请求体须含 confirm=true"
+   }
+  }
+ },
+ {
+  "name": "delete_orphan_route-40",
+  "op": "delete_orphan_route",
+  "input": {
+   "volume_id": "v1",
+   "body": {},
+   "profile": "P",
+   "result": {
+    "deleted": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "删除孤儿盘需要确认：请求体须含 confirm=true"
+   }
+  }
+ },
+ {
+  "name": "delete_orphan_route-41",
+  "op": "delete_orphan_route",
+  "input": {
+   "volume_id": "v1",
+   "body": {
+    "confirm": true
+   },
+   "profile": "P",
+   "result": {
+    "deleted": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume_id": "v1",
+    "deleted": true
+   },
+   "call": {
+    "volume_id": "v1",
+    "confirm": true,
+    "allow": false
+   },
+   "clear": [
+    [
+     "volumes",
+     "P"
+    ],
+    [
+     "quota",
+     "P"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "delete_orphan_route-42",
+  "op": "delete_orphan_route",
+  "input": {
+   "volume_id": "v1",
+   "body": {
+    "confirm": true,
+    "allow": true
+   },
+   "profile": "P",
+   "result": {
+    "deleted": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume_id": "v1",
+    "deleted": true
+   },
+   "call": {
+    "volume_id": "v1",
+    "confirm": true,
+    "allow": true
+   },
+   "clear": [
+    [
+     "volumes",
+     "P"
+    ],
+    [
+     "quota",
+     "P"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "delete_orphan_route-43",
+  "op": "delete_orphan_route",
+  "input": {
+   "volume_id": "v1",
+   "body": {
+    "confirm": true,
+    "allow": "yes"
+   },
+   "profile": "P",
+   "result": {
+    "deleted": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume_id": "v1",
+    "deleted": true
+   },
+   "call": {
+    "volume_id": "v1",
+    "confirm": true,
+    "allow": true
+   },
+   "clear": [
+    [
+     "volumes",
+     "P"
+    ],
+    [
+     "quota",
+     "P"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "delete_orphan_route-44",
+  "op": "delete_orphan_route",
+  "input": {
+   "volume_id": "v1",
+   "body": {
+    "confirm": true
+   },
+   "error_stage": "del_oci",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:x>"
+   }
+  }
+ },
+ {
+  "name": "delete_orphan_route-45",
+  "op": "delete_orphan_route",
+  "input": {
+   "volume_id": "v1",
+   "body": {
+    "confirm": true
+   },
+   "error_stage": "del_value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "delete_volume_route-46",
+  "op": "delete_volume_route",
+  "input": {
+   "volume_id": "v1",
+   "body": null,
+   "profile": "P",
+   "result": {
+    "deleted": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "删除启动盘需要确认：请求体须含 confirm=true"
+   }
+  }
+ },
+ {
+  "name": "delete_volume_route-47",
+  "op": "delete_volume_route",
+  "input": {
+   "volume_id": "v1",
+   "body": {},
+   "profile": "P",
+   "result": {
+    "deleted": true
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "删除启动盘需要确认：请求体须含 confirm=true"
+   }
+  }
+ },
+ {
+  "name": "delete_volume_route-48",
+  "op": "delete_volume_route",
+  "input": {
+   "volume_id": "v1",
+   "body": {
+    "confirm": true
+   },
+   "profile": "P",
+   "result": {
+    "deleted": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume_id": "v1",
+    "deleted": true
+   },
+   "call": {
+    "volume_id": "v1",
+    "confirm": true,
+    "allow": null
+   },
+   "clear": [
+    [
+     "volumes",
+     "P"
+    ],
+    [
+     "quota",
+     "P"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "delete_volume_route-49",
+  "op": "delete_volume_route",
+  "input": {
+   "volume_id": "v1",
+   "body": {
+    "confirm": true,
+    "allow": true
+   },
+   "profile": "P",
+   "result": {
+    "deleted": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume_id": "v1",
+    "deleted": true
+   },
+   "call": {
+    "volume_id": "v1",
+    "confirm": true,
+    "allow": true
+   },
+   "clear": [
+    [
+     "volumes",
+     "P"
+    ],
+    [
+     "quota",
+     "P"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "delete_volume_route-50",
+  "op": "delete_volume_route",
+  "input": {
+   "volume_id": "v1",
+   "body": {
+    "confirm": true,
+    "allow": "yes"
+   },
+   "profile": "P",
+   "result": {
+    "deleted": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume_id": "v1",
+    "deleted": true
+   },
+   "call": {
+    "volume_id": "v1",
+    "confirm": true,
+    "allow": "yes"
+   },
+   "clear": [
+    [
+     "volumes",
+     "P"
+    ],
+    [
+     "quota",
+     "P"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "delete_volume_route-51",
+  "op": "delete_volume_route",
+  "input": {
+   "volume_id": "v1",
+   "body": {
+    "confirm": true
+   },
+   "error_stage": "del_oci",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:x>"
+   }
+  }
+ },
+ {
+  "name": "delete_volume_route-52",
+  "op": "delete_volume_route",
+  "input": {
+   "volume_id": "v1",
+   "body": {
+    "confirm": true
+   },
+   "error_stage": "del_value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "delete_check_route-53",
+  "op": "delete_check_route",
+  "input": {
+   "volume_id": "v",
+   "result": {
+    "safe": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume_id": "v",
+    "safe": true
+   },
+   "call": {
+    "volume_id": "v"
+   }
+  }
+ },
+ {
+  "name": "delete_check_route-54",
+  "op": "delete_check_route",
+  "input": {
+   "volume_id": "v",
+   "error_stage": "check_value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "delete_check_route-55",
+  "op": "delete_check_route",
+  "input": {
+   "volume_id": "v",
+   "error_stage": "check_oci",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:x>"
+   }
+  }
+ },
+ {
+  "name": "netboot_route-56",
+  "op": "netboot_route",
+  "input": {},
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "缺少 instance_id"
+   }
+  }
+ },
+ {
+  "name": "netboot_route-57",
+  "op": "netboot_route",
+  "input": {
+   "instance_id": "i",
+   "region": "ap-singapore-1",
+   "tftp": {
+    "enabled": true
+   },
+   "guide": {
+    "steps": [
+     "a"
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "steps": [
+     "a"
+    ]
+   },
+   "call": {
+    "instance_id": "i",
+    "region": "ap-singapore-1",
+    "tftp": {
+     "enabled": true
+    }
+   }
+  }
+ },
+ {
+  "name": "sftp_body_parse-58",
+  "op": "sftp_body_parse",
+  "input": {
+   "raw": ""
+  },
+  "expected": {
+   "status": 200,
+   "body": {}
+  }
+ },
+ {
+  "name": "sftp_body_parse-59",
+  "op": "sftp_body_parse",
+  "input": {
+   "raw": "  "
+  },
+  "expected": {
+   "status": 200,
+   "body": {}
+  }
+ },
+ {
+  "name": "sftp_body_parse-60",
+  "op": "sftp_body_parse",
+  "input": {
+   "raw": "{}",
+   "parsed": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {}
+  }
+ },
+ {
+  "name": "sftp_body_parse-61",
+  "op": "sftp_body_parse",
+  "input": {
+   "raw": "\"{}\"",
+   "parsed": "{}",
+   "second": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {}
+  }
+ },
+ {
+  "name": "sftp_body_parse-62",
+  "op": "sftp_body_parse",
+  "input": {
+   "raw": "\"  \"",
+   "parsed": "  "
+  },
+  "expected": {
+   "status": 200,
+   "body": {}
+  }
+ },
+ {
+  "name": "sftp_body_parse-63",
+  "op": "sftp_body_parse",
+  "input": {
+   "raw": "[1]",
+   "parsed": [
+    1
+   ]
+  },
+  "expected": {
+   "status": 422,
+   "body": {
+    "ok": false,
+    "error": "请求参数错误：body 须为对象"
+   }
+  }
+ },
+ {
+  "name": "sftp_body_parse-64",
+  "op": "sftp_body_parse",
+  "input": {
+   "raw": "x",
+   "parsed": null,
+   "validation_error": "bad json"
+  },
+  "expected": {
+   "status": 422,
+   "body": {
+    "ok": false,
+    "error": "请求参数错误：body: bad json"
+   }
+  }
+ },
+ {
+  "name": "sftp_body_parse-65",
+  "op": "sftp_body_parse",
+  "input": {
+   "raw": "{\"a\":1}",
+   "parsed": {
+    "a": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "a": 1
+   }
+  }
+ },
+ {
+  "name": "sftp_start_route-66",
+  "op": "sftp_start_route",
+  "input": {
+   "body": {}
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请先选一台待救实例"
+   }
+  }
+ },
+ {
+  "name": "sftp_start_route-67",
+  "op": "sftp_start_route",
+  "input": {
+   "body": {
+    "instance_id": "i",
+    "arch": "arm64"
+   },
+   "result": {
+    "started": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "started": true
+   },
+   "call": {
+    "instance_id": "i",
+    "arch": "arm64",
+    "profile": null,
+    "region": null
+   }
+  }
+ },
+ {
+  "name": "sftp_start_route-68",
+  "op": "sftp_start_route",
+  "input": {
+   "body": {
+    "instance_id": "i"
+   },
+   "error_stage": "start_value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "sftp_start_route-69",
+  "op": "sftp_start_route",
+  "input": {
+   "body": {
+    "instance_id": "i"
+   },
+   "error_stage": "start_oci",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:x>"
+   }
+  }
+ },
+ {
+  "name": "sftp_start_route-70",
+  "op": "sftp_start_route",
+  "input": {
+   "body": {
+    "instance_id": "i"
+   },
+   "error_stage": "start_other",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "SFTP 启动失败：x"
+   }
+  }
+ },
+ {
+  "name": "list_consoles_route-71",
+  "op": "list_consoles_route",
+  "input": {
+   "instance_id": "i",
+   "connections": [
+    {
+     "id": "c1"
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "connections": [
+     {
+      "id": "c1"
+     }
+    ]
+   },
+   "call": {
+    "instance_id": "i"
+   }
+  }
+ },
+ {
+  "name": "list_consoles_route-72",
+  "op": "list_consoles_route",
+  "input": {
+   "instance_id": "i",
+   "error_stage": "list_value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "list_consoles_route-73",
+  "op": "list_consoles_route",
+  "input": {
+   "instance_id": "i",
+   "error_stage": "list_oci",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:x>"
+   }
+  }
+ },
+ {
+  "name": "create_console_route-74",
+  "op": "create_console_route",
+  "input": {
+   "body": {}
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "创建控制台连接需要确认：请求体须含 confirm=true"
+   }
+  }
+ },
+ {
+  "name": "create_console_route-75",
+  "op": "create_console_route",
+  "input": {
+   "body": {
+    "instance_id": "i",
+    "confirm": true
+   },
+   "connection": {
+    "id": "c"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "connection": {
+     "id": "c"
+    }
+   },
+   "call": {
+    "instance_id": "i",
+    "ssh_key_file": null
+   }
+  }
+ },
+ {
+  "name": "create_console_route-76",
+  "op": "create_console_route",
+  "input": {
+   "body": {
+    "instance_id": "i",
+    "confirm": true,
+    "ssh_key_file": "/k"
+   },
+   "error_stage": "create_oci",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:x>"
+   }
+  }
+ },
+ {
+  "name": "delete_console_route-77",
+  "op": "delete_console_route",
+  "input": {
+   "connection_id": "c1"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "connection_id": "c1"
+   },
+   "call": {
+    "connection_id": "c1"
+   }
+  }
+ },
+ {
+  "name": "delete_console_route-78",
+  "op": "delete_console_route",
+  "input": {
+   "connection_id": "c1",
+   "error_stage": "del_value",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "x"
+   }
+  }
+ },
+ {
+  "name": "delete_console_route-79",
+  "op": "delete_console_route",
+  "input": {
+   "connection_id": "c1",
+   "error_stage": "del_oci",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:x>"
+   }
+  }
+ },
+ {
+  "name": "rescue_body_defaults-80",
+  "op": "rescue_body_defaults",
+  "input": {},
+  "expected": {
+   "safe_restore": {
+    "instance_id": null,
+    "backup_id": null,
+    "confirm": false,
+    "allow": false,
+    "required": [
+     "instance_id",
+     "backup_id"
+    ]
+   },
+   "rebuild": {
+    "backup_id": null,
+    "display_name": null,
+    "shape": null,
+    "ocpus": null,
+    "memory_gb": null,
+    "availability_domain": null,
+    "subnet_id": null,
+    "ssh_keys_file": null,
+    "assign_public_ip": true,
+    "confirm": false,
+    "required": [
+     "backup_id"
+    ]
+   },
+   "delete": {
+    "confirm": false,
+    "allow": false
+   },
+   "console": {
+    "instance_id": null,
+    "ssh_key_file": null,
+    "confirm": false,
+    "required": [
+     "instance_id"
+    ]
+   },
+   "sftp": {
+    "instance_id": null,
+    "arch": null
+   }
+  }
+ },
+ {
+  "name": "rescue_constants-81",
+  "op": "rescue_constants",
+  "input": {},
+  "expected": {
+   "actions": [
+    "start",
+    "restore",
+    "delete_volume",
+    "terminate",
+    "rebuild_from_backup"
+   ],
+   "placeholders": {
+    "ad": "xxxx:AP-SINGAPORE-1-AD-1",
+    "subnet": "ocid1.subnet.oc1..xxxxxxxx",
+    "keys": "/path/to/keys.pub"
+   },
+   "cost_note": "新实例有新的 OCID 与新的公网 IP（旧 IP 不继承），旧实例无法复活，终止旧实例前请确认数据已迁移。",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/rescue/preflight"
+    },
+    {
+     "method": "POST",
+     "path": "/api/rescue/safe-restore"
+    },
+    {
+     "method": "GET",
+     "path": "/api/rescue/diskless-plan"
+    },
+    {
+     "method": "POST",
+     "path": "/api/rescue/diskless-rebuild"
+    },
+    {
+     "method": "GET",
+     "path": "/api/rescue/orphans"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/rescue/orphans/{volume_id}"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/rescue/volumes/{volume_id}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/rescue/volumes/{volume_id}/delete-check"
+    },
+    {
+     "method": "GET",
+     "path": "/api/rescue/netboot"
+    },
+    {
+     "method": "POST",
+     "path": "/api/rescue/sftp/start"
+    },
+    {
+     "method": "GET",
+     "path": "/api/rescue/consoles"
+    },
+    {
+     "method": "POST",
+     "path": "/api/rescue/consoles"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/rescue/consoles/{connection_id}"
+    }
+   ],
+   "fixed_before_param": true
+  }
+ },
+ {
+  "name": "preflight_route-82",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "i9",
+    "action": "delete_volume"
+   },
+   "result": {
+    "ok": false,
+    "n": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "n": 1
+   },
+   "call": {
+    "instance_id": "i9",
+    "action": "delete_volume"
+   }
+  }
+ },
+ {
+  "name": "preflight_route-83",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "i9",
+    "action": "rebuild_from_backup"
+   },
+   "result": {
+    "ok": false,
+    "n": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "n": 1
+   },
+   "call": {
+    "instance_id": "i9",
+    "action": "rebuild_from_backup"
+   }
+  }
+ },
+ {
+  "name": "preflight_route-84",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "i9",
+    "action": "start"
+   },
+   "result": {
+    "ok": false,
+    "n": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "n": 1
+   },
+   "call": {
+    "instance_id": "i9",
+    "action": "start"
+   }
+  }
+ },
+ {
+  "name": "preflight_route-85",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "i9",
+    "action": "restore"
+   },
+   "result": {
+    "ok": false,
+    "n": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "n": 1
+   },
+   "call": {
+    "instance_id": "i9",
+    "action": "restore"
+   }
+  }
+ },
+ {
+  "name": "preflight_route-86",
+  "op": "preflight_route",
+  "input": {
+   "query": {
+    "instance_id": "i9",
+    "action": "terminate"
+   },
+   "result": {
+    "ok": false,
+    "n": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "n": 1
+   },
+   "call": {
+    "instance_id": "i9",
+    "action": "terminate"
+   }
+  }
+ },
+ {
+  "name": "format_orphan-87",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v0",
+    "size-in-gbs": 0
+   }
+  },
+  "expected": {
+   "volumeId": "v0",
+   "displayName": null,
+   "sizeInGBs": 0,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v0",
+   "display-name": null,
+   "size-in-gbs": 0,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-88",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v1",
+    "size-in-gbs": 1
+   }
+  },
+  "expected": {
+   "volumeId": "v1",
+   "displayName": null,
+   "sizeInGBs": 1,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v1",
+   "display-name": null,
+   "size-in-gbs": 1,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-89",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v2",
+    "size-in-gbs": 2
+   }
+  },
+  "expected": {
+   "volumeId": "v2",
+   "displayName": null,
+   "sizeInGBs": 2,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v2",
+   "display-name": null,
+   "size-in-gbs": 2,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-90",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v3",
+    "size-in-gbs": 3
+   }
+  },
+  "expected": {
+   "volumeId": "v3",
+   "displayName": null,
+   "sizeInGBs": 3,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v3",
+   "display-name": null,
+   "size-in-gbs": 3,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-91",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v4",
+    "size-in-gbs": 4
+   }
+  },
+  "expected": {
+   "volumeId": "v4",
+   "displayName": null,
+   "sizeInGBs": 4,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v4",
+   "display-name": null,
+   "size-in-gbs": 4,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-92",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v5",
+    "size-in-gbs": 5
+   }
+  },
+  "expected": {
+   "volumeId": "v5",
+   "displayName": null,
+   "sizeInGBs": 5,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v5",
+   "display-name": null,
+   "size-in-gbs": 5,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-93",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v6",
+    "size-in-gbs": 6
+   }
+  },
+  "expected": {
+   "volumeId": "v6",
+   "displayName": null,
+   "sizeInGBs": 6,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v6",
+   "display-name": null,
+   "size-in-gbs": 6,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-94",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v7",
+    "size-in-gbs": 7
+   }
+  },
+  "expected": {
+   "volumeId": "v7",
+   "displayName": null,
+   "sizeInGBs": 7,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v7",
+   "display-name": null,
+   "size-in-gbs": 7,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-95",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v8",
+    "size-in-gbs": 8
+   }
+  },
+  "expected": {
+   "volumeId": "v8",
+   "displayName": null,
+   "sizeInGBs": 8,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v8",
+   "display-name": null,
+   "size-in-gbs": 8,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-96",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v9",
+    "size-in-gbs": 9
+   }
+  },
+  "expected": {
+   "volumeId": "v9",
+   "displayName": null,
+   "sizeInGBs": 9,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v9",
+   "display-name": null,
+   "size-in-gbs": 9,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-97",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v10",
+    "size-in-gbs": 10
+   }
+  },
+  "expected": {
+   "volumeId": "v10",
+   "displayName": null,
+   "sizeInGBs": 10,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v10",
+   "display-name": null,
+   "size-in-gbs": 10,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-98",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v11",
+    "size-in-gbs": 11
+   }
+  },
+  "expected": {
+   "volumeId": "v11",
+   "displayName": null,
+   "sizeInGBs": 11,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v11",
+   "display-name": null,
+   "size-in-gbs": 11,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-99",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v12",
+    "size-in-gbs": 12
+   }
+  },
+  "expected": {
+   "volumeId": "v12",
+   "displayName": null,
+   "sizeInGBs": 12,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v12",
+   "display-name": null,
+   "size-in-gbs": 12,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-100",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v13",
+    "size-in-gbs": 13
+   }
+  },
+  "expected": {
+   "volumeId": "v13",
+   "displayName": null,
+   "sizeInGBs": 13,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v13",
+   "display-name": null,
+   "size-in-gbs": 13,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-101",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v14",
+    "size-in-gbs": 14
+   }
+  },
+  "expected": {
+   "volumeId": "v14",
+   "displayName": null,
+   "sizeInGBs": 14,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v14",
+   "display-name": null,
+   "size-in-gbs": 14,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-102",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v15",
+    "size-in-gbs": 15
+   }
+  },
+  "expected": {
+   "volumeId": "v15",
+   "displayName": null,
+   "sizeInGBs": 15,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v15",
+   "display-name": null,
+   "size-in-gbs": 15,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-103",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v16",
+    "size-in-gbs": 16
+   }
+  },
+  "expected": {
+   "volumeId": "v16",
+   "displayName": null,
+   "sizeInGBs": 16,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v16",
+   "display-name": null,
+   "size-in-gbs": 16,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-104",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v17",
+    "size-in-gbs": 17
+   }
+  },
+  "expected": {
+   "volumeId": "v17",
+   "displayName": null,
+   "sizeInGBs": 17,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v17",
+   "display-name": null,
+   "size-in-gbs": 17,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-105",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v18",
+    "size-in-gbs": 18
+   }
+  },
+  "expected": {
+   "volumeId": "v18",
+   "displayName": null,
+   "sizeInGBs": 18,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v18",
+   "display-name": null,
+   "size-in-gbs": 18,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ },
+ {
+  "name": "format_orphan-106",
+  "op": "format_orphan",
+  "input": {
+   "orphan": {
+    "id": "v19",
+    "size-in-gbs": 19
+   }
+  },
+  "expected": {
+   "volumeId": "v19",
+   "displayName": null,
+   "sizeInGBs": 19,
+   "lifecycleState": null,
+   "availabilityDomain": null,
+   "sourceBackupId": null,
+   "id": "v19",
+   "display-name": null,
+   "size-in-gbs": 19,
+   "lifecycle-state": null,
+   "availability-domain": null
+  }
+ }
+]
