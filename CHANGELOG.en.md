@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.55] - 2026-12-25
+
+- **batch89-batch98 pure-logic Rust modules (shadow pool)**: `rust/batch89-core/` (tgbot/handlers_extra middle part 3, 45 ops, differential 3285/3285), `rust/batch90-core/` (middle part 4, 32 ops, 2464/2464), `rust/batch91-core/` (middle part 5, 25 ops, 1975/1975), `rust/batch92-core/` (middle part 6 text input, 26 ops, 1716/1716), `rust/batch93-core/` (middle part 7 A1 health/delete precheck/confirm, 38 ops, 3306/3306), `rust/batch94-core/` (final part 1 confirm, 17 ops, 986/986), `rust/batch95-core/` (final part 2 domain/DNS, 28 ops, 2324/2324), `rust/batch96-core/` (final part 3 scheduled tasks, 9 ops, 630/630), `rust/batch97-core/` (final part 4 object storage/firewall/security guard, 20 ops, 1520/1520), `rust/batch98-core/` (final part 5 TFTP/A1/mail domain/plans, 16 ops, 1488/1488); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, error envelopes 3/3 each, cargo test 4/4 each, fuzz passing, sole direct dependency serde_json. Not wired to execution; Python fallback on failure, Python sources kept in sync.
+
 ## [3.54] - 2026-12-25
 
 - **batch87-batch88 pure-logic Rust modules (shadow pool)**: `rust/batch87-core/` (tgbot/handlers_extra middle part 1, 33 ops, differential 2244/2244), `rust/batch88-core/` (tgbot/handlers_extra middle part 2, 45 ops, differential 3375/3375); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, error envelopes 3/3 each, cargo test 4/4 each, fuzz passing, sole direct dependency serde_json. Not wired to execution; Python fallback on failure, Python sources kept in sync.

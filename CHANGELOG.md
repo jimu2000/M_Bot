@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.55] - 2026-12-25
+
+- **batch89-batch98 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch89-core/`（tgbot/handlers_extra 中段三 45 ops，差分 3285/3285）、`rust/batch90-core/`（中段四 32 ops，2464/2464）、`rust/batch91-core/`（中段五 25 ops，1975/1975）、`rust/batch92-core/`（中段六文本输入前段 26 ops，1716/1716）、`rust/batch93-core/`（中段七 A1 体检/删除预检/confirm 入口 38 ops，3306/3306）、`rust/batch94-core/`（后段一 confirm 后半 17 ops，986/986）、`rust/batch95-core/`（后段二域名/DNS 前段 28 ops，2324/2324）、`rust/batch96-core/`（后段三定时任务前段 9 ops，630/630）、`rust/batch97-core/`（后段四对象存储/防火墙/安全守护 20 ops，1520/1520）、`rust/batch98-core/`（后段五 TFTP/A1/邮箱域名/计划 16 ops，1488/1488）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限、错误信封各 3/3、cargo test 各 4/4、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
+
 ## [3.54] - 2026-12-25
 
 - **batch87-batch88 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch87-core/`（tgbot/handlers_extra 中段一 33 ops，差分 2244/2244）、`rust/batch88-core/`（tgbot/handlers_extra 中段二 45 ops，差分 3375/3375）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限、错误信封各 3/3、cargo test 各 4/4、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。

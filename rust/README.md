@@ -5,12 +5,12 @@
 **状态：安装默认构建，执行层未全迁。** 一键安装默认构建本目录模块二进制到 `rust-bin/`，失败回退 Python； 这些模块只做纯逻辑判定/生成/解析，不 SSH、不联网、
 不写生产文件、不部署；Python 仍是线上执行路径。Rust 侧以独立二进制 + JSON
 stdin/stdout（schema_version=1）或零依赖 crate 形式存在，接入时 Python 薄封装调用、
-失败回退 Python。除 cost-guard-logic、mail-core、batch2-core 至 batch88-core 外全部模块 std-only、零第三方依赖；这些模块直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，见各模块 DEPENDENCIES.md）。
+失败回退 Python。除 cost-guard-logic、mail-core、batch2-core 至 batch97-core 外全部模块 std-only、零第三方依赖；这些模块直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，见各模块 DEPENDENCIES.md）。
 
 The installer builds these modules by default into `rust-bin/`, falling back to Python on failure. These modules are pure logic only: no SSH, no network, no production
 writes, not deployed. Python remains the live execution path; Rust is invoked via
 JSON stdin/stdout (schema_version=1) or as a zero-dependency crate, with Python
-fallback on failure. All modules are std-only with zero third-party dependencies, except cost-guard-logic, mail-core and batch2-core through batch88-core, whose sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0, see each module's DEPENDENCIES.md).
+fallback on failure. All modules are std-only with zero third-party dependencies, except cost-guard-logic, mail-core and batch2-core through batch97-core, whose sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0, see each module's DEPENDENCIES.md).
 
 ## 模块清单 / Modules
 
@@ -152,8 +152,18 @@ cd rust/monitoring-logic && cargo build --release && python3 tests/differential.
 | `batch81-core/` | web/security_install 纯逻辑（18 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 267/267，错误信封 3/3，fuzz 1800/1800，cargo test 4/4 |
 | `batch82-core/` | web/tasks 前半纯逻辑（30 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 278/278，错误信封 3/3，fuzz 全过，cargo test 4/4 |
 | `batch83-core/` | web/tasks 中段纯逻辑（11 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 305/305，错误信封 3/3，fuzz 1100/1100，cargo test 4/4 |
-| `batch86-core/` | web/tasks 后段纯逻辑（27 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 319/319，错误信封 3/3，fuzz 2700/2700，cargo test 4/4 |
+| `batch84-core/` | web/tasks 后段纯逻辑（27 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 319/319，错误信封 3/3，fuzz 2700/2700，cargo test 4/4 |
 | `batch85-core/` | tgbot/handlers_extra 前段纯逻辑（55 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 331/331，错误信封 3/3，fuzz 5300/5300，cargo test 4/4 |
 | `batch86-core/` | tgbot/handlers_extra 开机段纯逻辑（24 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 1128/1128，错误信封 3/3，fuzz 2400/2400，cargo test 4/4 |
 | `batch87-core/` | tgbot/handlers_extra 中段一纯逻辑（33 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 2244/2244，错误信封 3/3，fuzz 3300/3300，cargo test 4/4 |
 | `batch88-core/` | tgbot/handlers_extra 中段二纯逻辑（45 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 3375/3375，错误信封 3/3，fuzz 4500/4500，cargo test 4/4 |
+| `batch89-core/` | tgbot/handlers_extra 中段三纯逻辑（45 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 3285/3285，错误信封 3/3，fuzz 4500/4500，cargo test 4/4 |
+| `batch90-core/` | tgbot/handlers_extra 中段四纯逻辑（32 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 2464/2464，错误信封 3/3，fuzz 3200/3200，cargo test 4/4 |
+| `batch91-core/` | tgbot/handlers_extra 中段五纯逻辑（25 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 1975/1975，错误信封 3/3，fuzz 2500/2500，cargo test 4/4 |
+| `batch92-core/` | tgbot/handlers_extra 中段六文本输入前段纯逻辑（26 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 1716/1716，错误信封 3/3，fuzz 2600/2600，cargo test 4/4 |
+| `batch93-core/` | tgbot/handlers_extra 中段七 A1 体检/删除预检/confirm 纯逻辑（38 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 3306/3306，错误信封 3/3，fuzz 3800/3800，cargo test 4/4 |
+| `batch94-core/` | tgbot/handlers_extra 后段一 confirm 后半纯逻辑（17 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 986/986，错误信封 3/3，fuzz 1700/1700，cargo test 4/4 |
+| `batch95-core/` | tgbot/handlers_extra 后段二域名/DNS 前段纯逻辑（28 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 2324/2324，错误信封 3/3，fuzz 2800/2800，cargo test 4/4 |
+| `batch96-core/` | tgbot/handlers_extra 后段三定时任务前段纯逻辑（9 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 630/630，错误信封 3/3，fuzz 900/900，cargo test 4/4 |
+| `batch97-core/` | tgbot/handlers_extra 后段四对象存储/防火墙/安全守护纯逻辑（20 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 1520/1520，错误信封 3/3，fuzz 2000/2000，cargo test 4/4 |
+| `batch98-core/` | tgbot/handlers_extra 后段五 TFTP/A1/邮箱域名/计划纯逻辑（16 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 1488/1488，错误信封 3/3，fuzz 1600/1600，cargo test 4/4 |
