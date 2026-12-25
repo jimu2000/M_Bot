@@ -1,0 +1,3342 @@
+[
+ {
+  "name": "mailbox_import_fallback-0",
+  "op": "mailbox_import_fallback",
+  "input": {
+   "error": true
+  },
+  "expected": {
+   "import_ok": false,
+   "exceptions": {
+    "InboxError": "<exception:InboxError>",
+    "MailNotFound": "<subclass:InboxError>"
+   },
+   "not_ready_message": "收信邮箱核心模块未就绪，请稍后再试。",
+   "public": {
+    "worker_url": "",
+    "domains": [],
+    "notify": false,
+    "password_set": false,
+    "configured": false
+   },
+   "inbox_configured": false,
+   "not_ready_functions": [
+    "get_config",
+    "set_config",
+    "test_connection",
+    "create_address",
+    "list_addresses",
+    "delete_address",
+    "list_mails",
+    "get_mail",
+    "delete_mail",
+    "list_domains",
+    "qr_code",
+    "clean_domain",
+    "clean_address"
+   ],
+   "exempt_functions": [
+    "load",
+    "public",
+    "configured"
+   ]
+  }
+ },
+ {
+  "name": "mailbox_import_fallback-1",
+  "op": "mailbox_import_fallback",
+  "input": {
+   "error": false
+  },
+  "expected": {
+   "import_ok": true,
+   "exceptions": {
+    "InboxError": "<InboxError>",
+    "MailNotFound": "<MailNotFound>"
+   },
+   "not_ready_message": null,
+   "public": null,
+   "inbox_configured": null,
+   "not_ready_functions": [],
+   "exempt_functions": [
+    "load",
+    "public",
+    "configured"
+   ]
+  }
+ },
+ {
+  "name": "mailbox_import_fallback-2",
+  "op": "mailbox_import_fallback",
+  "input": {
+   "error": null
+  },
+  "expected": {
+   "import_ok": true,
+   "exceptions": {
+    "InboxError": "<InboxError>",
+    "MailNotFound": "<MailNotFound>"
+   },
+   "not_ready_message": null,
+   "public": null,
+   "inbox_configured": null,
+   "not_ready_functions": [],
+   "exempt_functions": [
+    "load",
+    "public",
+    "configured"
+   ]
+  }
+ },
+ {
+  "name": "mailbox_import_fallback-3",
+  "op": "mailbox_import_fallback",
+  "input": {
+   "error": "ImportError"
+  },
+  "expected": {
+   "import_ok": false,
+   "exceptions": {
+    "InboxError": "<exception:InboxError>",
+    "MailNotFound": "<subclass:InboxError>"
+   },
+   "not_ready_message": "收信邮箱核心模块未就绪，请稍后再试。",
+   "public": {
+    "worker_url": "",
+    "domains": [],
+    "notify": false,
+    "password_set": false,
+    "configured": false
+   },
+   "inbox_configured": false,
+   "not_ready_functions": [
+    "get_config",
+    "set_config",
+    "test_connection",
+    "create_address",
+    "list_addresses",
+    "delete_address",
+    "list_mails",
+    "get_mail",
+    "delete_mail",
+    "list_domains",
+    "qr_code",
+    "clean_domain",
+    "clean_address"
+   ],
+   "exempt_functions": [
+    "load",
+    "public",
+    "configured"
+   ]
+  }
+ },
+ {
+  "name": "public_payload-4",
+  "op": "public_payload",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   }
+  },
+  "expected": {
+   "worker_url": "https://worker.example.com",
+   "domains": [
+    "example.com"
+   ],
+   "notify": true,
+   "password_set": true,
+   "configured": true,
+   "ok": true
+  }
+ },
+ {
+  "name": "get_config_route-5",
+  "op": "get_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "public_payload-6",
+  "op": "public_payload",
+  "input": {
+   "config": {}
+  },
+  "expected": {
+   "ok": true
+  }
+ },
+ {
+  "name": "get_config_route-7",
+  "op": "get_config_route",
+  "input": {
+   "config": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "public_payload-8",
+  "op": "public_payload",
+  "input": {
+   "config": null
+  },
+  "expected": {
+   "ok": true
+  }
+ },
+ {
+  "name": "get_config_route-9",
+  "op": "get_config_route",
+  "input": {
+   "config": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "public_payload-10",
+  "op": "public_payload",
+  "input": {
+   "config": {
+    "ok": false,
+    "x": 1
+   }
+  },
+  "expected": {
+   "ok": true,
+   "x": 1
+  }
+ },
+ {
+  "name": "get_config_route-11",
+  "op": "get_config_route",
+  "input": {
+   "config": {
+    "ok": false,
+    "x": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "x": 1
+   }
+  }
+ },
+ {
+  "name": "public_payload-12",
+  "op": "public_payload",
+  "input": {
+   "config": {
+    "password": "x"
+   }
+  },
+  "expected": {
+   "ok": true
+  }
+ },
+ {
+  "name": "get_config_route-13",
+  "op": "get_config_route",
+  "input": {
+   "config": {
+    "password": "x"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "public_payload-14",
+  "op": "public_payload",
+  "input": {
+   "config": "nope"
+  },
+  "expected": {
+   "ok": true
+  }
+ },
+ {
+  "name": "get_config_route-15",
+  "op": "get_config_route",
+  "input": {
+   "config": "nope"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "public_payload-16",
+  "op": "public_payload",
+  "input": {
+   "config": {
+    "domains": []
+   }
+  },
+  "expected": {
+   "domains": [],
+   "ok": true
+  }
+ },
+ {
+  "name": "get_config_route-17",
+  "op": "get_config_route",
+  "input": {
+   "config": {
+    "domains": []
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "domains": [],
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "get_config_route-18",
+  "op": "get_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "error_stage": "inbox",
+   "error_text": "读取失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "读取失败"
+   }
+  }
+ },
+ {
+  "name": "get_config_route-19",
+  "op": "get_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "error_stage": "other",
+   "error_text": "x"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "parse_domains-20",
+  "op": "parse_domains",
+  "input": {
+   "value": null
+  },
+  "expected": null
+ },
+ {
+  "name": "parse_domains-21",
+  "op": "parse_domains",
+  "input": {
+   "value": ""
+  },
+  "expected": []
+ },
+ {
+  "name": "parse_domains-22",
+  "op": "parse_domains",
+  "input": {
+   "value": "example.com"
+  },
+  "expected": [
+   "example.com"
+  ]
+ },
+ {
+  "name": "parse_domains-23",
+  "op": "parse_domains",
+  "input": {
+   "value": "Example.COM, test.example.org"
+  },
+  "expected": [
+   "example.com",
+   "test.example.org"
+  ]
+ },
+ {
+  "name": "parse_domains-24",
+  "op": "parse_domains",
+  "input": {
+   "value": "a.com;b.com，c.com；d.com e.com"
+  },
+  "expected": [
+   "a.com",
+   "b.com",
+   "c.com",
+   "d.com",
+   "e.com"
+  ]
+ },
+ {
+  "name": "parse_domains-25",
+  "op": "parse_domains",
+  "input": {
+   "value": ".a.com., A.COM"
+  },
+  "expected": [
+   "a.com"
+  ]
+ },
+ {
+  "name": "parse_domains-26",
+  "op": "parse_domains",
+  "input": {
+   "value": [
+    "a.com, b.com",
+    "c.com",
+    null,
+    "",
+    "A.com"
+   ]
+  },
+  "expected": [
+   "a.com",
+   "b.com",
+   "c.com"
+  ]
+ },
+ {
+  "name": "parse_domains-27",
+  "op": "parse_domains",
+  "input": {
+   "value": []
+  },
+  "expected": []
+ },
+ {
+  "name": "parse_domains-28",
+  "op": "parse_domains",
+  "input": {
+   "value": 123
+  },
+  "expected": []
+ },
+ {
+  "name": "parse_domains-29",
+  "op": "parse_domains",
+  "input": {
+   "value": true
+  },
+  "expected": []
+ },
+ {
+  "name": "parse_domains-30",
+  "op": "parse_domains",
+  "input": {
+   "value": "  spaced.com  "
+  },
+  "expected": [
+   "spaced.com"
+  ]
+ },
+ {
+  "name": "parse_domains-31",
+  "op": "parse_domains",
+  "input": {
+   "value": "..dots.com.."
+  },
+  "expected": [
+   "dots.com"
+  ]
+ },
+ {
+  "name": "coerce_id-32",
+  "op": "coerce_id",
+  "input": {
+   "raw": "123"
+  },
+  "expected": 123
+ },
+ {
+  "name": "coerce_id-33",
+  "op": "coerce_id",
+  "input": {
+   "raw": " 007 "
+  },
+  "expected": 7
+ },
+ {
+  "name": "coerce_id-34",
+  "op": "coerce_id",
+  "input": {
+   "raw": "abc"
+  },
+  "expected": "abc"
+ },
+ {
+  "name": "coerce_id-35",
+  "op": "coerce_id",
+  "input": {
+   "raw": ""
+  },
+  "expected": ""
+ },
+ {
+  "name": "coerce_id-36",
+  "op": "coerce_id",
+  "input": {
+   "raw": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "coerce_id-37",
+  "op": "coerce_id",
+  "input": {
+   "raw": 42
+  },
+  "expected": 42
+ },
+ {
+  "name": "coerce_id-38",
+  "op": "coerce_id",
+  "input": {
+   "raw": 0
+  },
+  "expected": 0
+ },
+ {
+  "name": "coerce_id-39",
+  "op": "coerce_id",
+  "input": {
+   "raw": "12a"
+  },
+  "expected": "12a"
+ },
+ {
+  "name": "coerce_id-40",
+  "op": "coerce_id",
+  "input": {
+   "raw": "-5"
+  },
+  "expected": "-5"
+ },
+ {
+  "name": "coerce_id-41",
+  "op": "coerce_id",
+  "input": {
+   "raw": "  x-1 "
+  },
+  "expected": "x-1"
+ },
+ {
+  "name": "coerce_id-42",
+  "op": "coerce_id",
+  "input": {
+   "raw": true
+  },
+  "expected": "True"
+ },
+ {
+  "name": "coerce_id-43",
+  "op": "coerce_id",
+  "input": {
+   "raw": 1.5
+  },
+  "expected": "1.5"
+ },
+ {
+  "name": "clean_domain-44",
+  "op": "clean_domain",
+  "input": {
+   "domain": "example.com"
+  },
+  "expected": [
+   true,
+   "example.com"
+  ]
+ },
+ {
+  "name": "clean_domain-45",
+  "op": "clean_domain",
+  "input": {
+   "domain": "sub.example.co.uk"
+  },
+  "expected": [
+   true,
+   "sub.example.co.uk"
+  ]
+ },
+ {
+  "name": "clean_domain-46",
+  "op": "clean_domain",
+  "input": {
+   "domain": ".Example.COM."
+  },
+  "expected": [
+   true,
+   "example.com"
+  ]
+ },
+ {
+  "name": "clean_domain-47",
+  "op": "clean_domain",
+  "input": {
+   "domain": ""
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "clean_domain-48",
+  "op": "clean_domain",
+  "input": {
+   "domain": null
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "clean_domain-49",
+  "op": "clean_domain",
+  "input": {
+   "domain": "example"
+  },
+  "expected": [
+   false,
+   "域名格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_domain-50",
+  "op": "clean_domain",
+  "input": {
+   "domain": "example.c"
+  },
+  "expected": [
+   false,
+   "域名格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_domain-51",
+  "op": "clean_domain",
+  "input": {
+   "domain": "-bad.com"
+  },
+  "expected": [
+   false,
+   "域名格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_domain-52",
+  "op": "clean_domain",
+  "input": {
+   "domain": "bad-.com"
+  },
+  "expected": [
+   false,
+   "域名格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_domain-53",
+  "op": "clean_domain",
+  "input": {
+   "domain": "a..com"
+  },
+  "expected": [
+   false,
+   "域名格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_domain-54",
+  "op": "clean_domain",
+  "input": {
+   "domain": "exa mple.com"
+  },
+  "expected": [
+   false,
+   "域名格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_domain-55",
+  "op": "clean_domain",
+  "input": {
+   "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com"
+  },
+  "expected": [
+   false,
+   "域名格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_domain-56",
+  "op": "clean_domain",
+  "input": {
+   "domain": "ok-name.example.com"
+  },
+  "expected": [
+   true,
+   "ok-name.example.com"
+  ]
+ },
+ {
+  "name": "clean_domain-57",
+  "op": "clean_domain",
+  "input": {
+   "domain": "example.123"
+  },
+  "expected": [
+   false,
+   "域名格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_domain-58",
+  "op": "clean_domain",
+  "input": {
+   "domain": "  spaced.com  "
+  },
+  "expected": [
+   true,
+   "spaced.com"
+  ]
+ },
+ {
+  "name": "clean_address-59",
+  "op": "clean_address",
+  "input": {
+   "address": "user@example.com"
+  },
+  "expected": [
+   true,
+   "user@example.com"
+  ]
+ },
+ {
+  "name": "clean_address-60",
+  "op": "clean_address",
+  "input": {
+   "address": " user+tag@sub.example.com "
+  },
+  "expected": [
+   true,
+   "user+tag@sub.example.com"
+  ]
+ },
+ {
+  "name": "clean_address-61",
+  "op": "clean_address",
+  "input": {
+   "address": ""
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "clean_address-62",
+  "op": "clean_address",
+  "input": {
+   "address": null
+  },
+  "expected": [
+   true,
+   null
+  ]
+ },
+ {
+  "name": "clean_address-63",
+  "op": "clean_address",
+  "input": {
+   "address": "no-at"
+  },
+  "expected": [
+   false,
+   "邮箱地址格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_address-64",
+  "op": "clean_address",
+  "input": {
+   "address": "a@b@c.com"
+  },
+  "expected": [
+   false,
+   "邮箱地址格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_address-65",
+  "op": "clean_address",
+  "input": {
+   "address": "a b@example.com"
+  },
+  "expected": [
+   false,
+   "邮箱地址格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_address-66",
+  "op": "clean_address",
+  "input": {
+   "address": "@example.com"
+  },
+  "expected": [
+   false,
+   "邮箱地址格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_address-67",
+  "op": "clean_address",
+  "input": {
+   "address": "user@"
+  },
+  "expected": [
+   false,
+   "邮箱地址格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_address-68",
+  "op": "clean_address",
+  "input": {
+   "address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com"
+  },
+  "expected": [
+   false,
+   "邮箱地址格式不正确。"
+  ]
+ },
+ {
+  "name": "clean_address-69",
+  "op": "clean_address",
+  "input": {
+   "address": "u@x"
+  },
+  "expected": [
+   true,
+   "u@x"
+  ]
+ },
+ {
+  "name": "page_payload-70",
+  "op": "page_payload",
+  "input": {
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   },
+   "limit": 50,
+   "offset": 0
+  },
+  "expected": {
+   "ok": true,
+   "configured": true,
+   "results": [
+    {
+     "id": 1
+    }
+   ],
+   "total": 9,
+   "has_more": true,
+   "limit": 5,
+   "offset": 5
+  }
+ },
+ {
+  "name": "page_payload-71",
+  "op": "page_payload",
+  "input": {
+   "page": {},
+   "limit": 50,
+   "offset": 0
+  },
+  "expected": {
+   "ok": true,
+   "configured": true,
+   "results": [],
+   "total": null,
+   "has_more": false,
+   "limit": 50,
+   "offset": 0
+  }
+ },
+ {
+  "name": "page_payload-72",
+  "op": "page_payload",
+  "input": {
+   "page": null,
+   "limit": 10,
+   "offset": 2
+  },
+  "expected": {
+   "ok": true,
+   "configured": true,
+   "results": [],
+   "total": null,
+   "has_more": false,
+   "limit": 10,
+   "offset": 2
+  }
+ },
+ {
+  "name": "page_payload-73",
+  "op": "page_payload",
+  "input": {
+   "page": {
+    "results": null,
+    "total": 0
+   },
+   "limit": 50,
+   "offset": 0
+  },
+  "expected": {
+   "ok": true,
+   "configured": true,
+   "results": [],
+   "total": 0,
+   "has_more": false,
+   "limit": 50,
+   "offset": 0
+  }
+ },
+ {
+  "name": "page_payload-74",
+  "op": "page_payload",
+  "input": {
+   "page": {
+    "limit": 0,
+    "offset": 0,
+    "total": 3
+   },
+   "limit": 50,
+   "offset": 7
+  },
+  "expected": {
+   "ok": true,
+   "configured": true,
+   "results": [],
+   "total": 3,
+   "has_more": false,
+   "limit": 0,
+   "offset": 0
+  }
+ },
+ {
+  "name": "page_payload-75",
+  "op": "page_payload",
+  "input": {
+   "page": "nope",
+   "limit": 50,
+   "offset": 0
+  },
+  "expected": {
+   "ok": true,
+   "configured": true,
+   "results": [],
+   "total": null,
+   "has_more": false,
+   "limit": 50,
+   "offset": 0
+  }
+ },
+ {
+  "name": "set_config_route-76",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "worker_url": "https://w.example.com/"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   },
+   "call": {
+    "blocked_check": {
+     "fail_closed": true
+    },
+    "update_config": {
+     "worker_url": "https://w.example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-77",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "worker_url": "http://w.example.com///"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   },
+   "call": {
+    "blocked_check": {
+     "fail_closed": true
+    },
+    "update_config": {
+     "worker_url": "http://w.example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-78",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "worker_url": "ftp://w.example.com"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "Worker 地址格式不正确：请以 http:// 或 https:// 开头。"
+   }
+  }
+ },
+ {
+  "name": "set_config_route-79",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "worker_url": ""
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   },
+   "call": {
+    "update_config": {
+     "worker_url": ""
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-80",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "worker_url": "  "
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   },
+   "call": {
+    "update_config": {
+     "worker_url": ""
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-81",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "password_present": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   },
+   "call": {
+    "update_config": {
+     "password_present": true
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-82",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "password_present": false
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "没有要保存的修改。"
+   }
+  }
+ },
+ {
+  "name": "set_config_route-83",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "domains": "a.com, B.com"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   },
+   "call": {
+    "update_config": {
+     "domains": [
+      "a.com",
+      "b.com"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-84",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "domains": [
+     "a.com"
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   },
+   "call": {
+    "update_config": {
+     "domains": [
+      "a.com"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-85",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "domains": null
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "没有要保存的修改。"
+   }
+  }
+ },
+ {
+  "name": "set_config_route-86",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "notify": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   },
+   "call": {
+    "update_config": {
+     "notify": true
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-87",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "notify": 0
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   },
+   "call": {
+    "update_config": {
+     "notify": false
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-88",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {}
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "没有要保存的修改。"
+   }
+  }
+ },
+ {
+  "name": "set_config_route-89",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "worker_url": null,
+    "notify": null
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "没有要保存的修改。"
+   }
+  }
+ },
+ {
+  "name": "set_config_route-90",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "worker_url": "https://w.example.com",
+    "notify": true,
+    "domains": "a.com",
+    "password_present": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   },
+   "call": {
+    "blocked_check": {
+     "fail_closed": true
+    },
+    "update_config": {
+     "worker_url": "https://w.example.com",
+     "password_present": true,
+     "domains": [
+      "a.com"
+     ],
+     "notify": true
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-91",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "worker_url": "https://w.example.com"
+   },
+   "blocked": true,
+   "reason": "内网地址"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "Worker 地址被拒绝：内网地址"
+   }
+  }
+ },
+ {
+  "name": "set_config_route-92",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "worker_url": "https://w.example.com"
+   },
+   "blocked": false,
+   "reason": "x"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   },
+   "call": {
+    "blocked_check": {
+     "fail_closed": true
+    },
+    "update_config": {
+     "worker_url": "https://w.example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-93",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "notify": true
+   },
+   "error_stage": "update_inbox",
+   "error_text": "保存失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "保存失败"
+   },
+   "call": {
+    "update_config": {
+     "notify": true
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-94",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "notify": true
+   },
+   "error_stage": "update_value",
+   "error_text": "保存失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "保存失败"
+   },
+   "call": {
+    "update_config": {
+     "notify": true
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-95",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "notify": true
+   },
+   "error_stage": "public_inbox",
+   "error_text": "保存失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "保存失败"
+   },
+   "call": {
+    "update_config": {
+     "notify": true
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-96",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "notify": true
+   },
+   "error_stage": "public_value",
+   "error_text": "保存失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "保存失败"
+   },
+   "call": {
+    "update_config": {
+     "notify": true
+    }
+   }
+  }
+ },
+ {
+  "name": "set_config_route-97",
+  "op": "set_config_route",
+  "input": {
+   "config": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "admin_password": "fake-admin",
+    "password": "fake-pass"
+   },
+   "body": {
+    "notify": true
+   },
+   "error_stage": "other",
+   "error_text": "保存失败"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "worker_url": "https://worker.example.com",
+    "domains": [
+     "example.com"
+    ],
+    "notify": true,
+    "password_set": true,
+    "configured": true,
+    "ok": true
+   },
+   "call": {
+    "update_config": {
+     "notify": true
+    }
+   }
+  }
+ },
+ {
+  "name": "test_route-98",
+  "op": "test_route",
+  "input": {
+   "result": {
+    "ok": true,
+    "domains": [
+     "a.com"
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "domains": [
+     "a.com"
+    ]
+   }
+  }
+ },
+ {
+  "name": "test_route-99",
+  "op": "test_route",
+  "input": {
+   "result": {
+    "ok": false
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "连接测试失败，请检查 Worker 地址与管理员密码。"
+   }
+  }
+ },
+ {
+  "name": "test_route-100",
+  "op": "test_route",
+  "input": {
+   "result": {
+    "ok": false,
+    "error": "密码错误"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "密码错误"
+   }
+  }
+ },
+ {
+  "name": "test_route-101",
+  "op": "test_route",
+  "input": {
+   "result": {}
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "连接测试失败，请检查 Worker 地址与管理员密码。"
+   }
+  }
+ },
+ {
+  "name": "test_route-102",
+  "op": "test_route",
+  "input": {
+   "result": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "test_route-103",
+  "op": "test_route",
+  "input": {
+   "result": "ok"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "test_route-104",
+  "op": "test_route",
+  "input": {
+   "result": {
+    "ok": true,
+    "error": "ignored"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "error": "ignored"
+   }
+  }
+ },
+ {
+  "name": "test_route-105",
+  "op": "test_route",
+  "input": {
+   "result": {
+    "ok": true
+   },
+   "error_stage": "inbox",
+   "error_text": "未就绪"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "未就绪"
+   }
+  }
+ },
+ {
+  "name": "create_address_route-106",
+  "op": "create_address_route",
+  "input": {
+   "body": {
+    "name": "box",
+    "domain": "example.com"
+   },
+   "result": {
+    "address": "box@example.com"
+   }
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "address": "box@example.com"
+   },
+   "call": {
+    "create_address": {
+     "name": "box",
+     "domain": "example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_address_route-107",
+  "op": "create_address_route",
+  "input": {
+   "body": {},
+   "result": {}
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true
+   },
+   "call": {
+    "create_address": {
+     "name": null,
+     "domain": null
+    }
+   }
+  }
+ },
+ {
+  "name": "create_address_route-108",
+  "op": "create_address_route",
+  "input": {
+   "body": {
+    "name": "  ",
+    "domain": null
+   },
+   "result": null
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true
+   },
+   "call": {
+    "create_address": {
+     "name": null,
+     "domain": null
+    }
+   }
+  }
+ },
+ {
+  "name": "create_address_route-109",
+  "op": "create_address_route",
+  "input": {
+   "body": {
+    "name": "a"
+   },
+   "result": {
+    "ok": false,
+    "id": 3
+   }
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "id": 3
+   },
+   "call": {
+    "create_address": {
+     "name": "a",
+     "domain": null
+    }
+   }
+  }
+ },
+ {
+  "name": "create_address_route-110",
+  "op": "create_address_route",
+  "input": {
+   "body": {
+    "name": "a"
+   },
+   "result": null,
+   "error_stage": "inbox",
+   "error_text": "创建失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "创建失败"
+   },
+   "call": {
+    "create_address": {
+     "name": "a",
+     "domain": null
+    }
+   }
+  }
+ },
+ {
+  "name": "list_addresses_route-111",
+  "op": "list_addresses_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "domain": "example.com",
+   "query": "box",
+   "configured": true,
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   },
+   "call": {
+    "list_addresses": {
+     "limit": 50,
+     "offset": 0,
+     "domain": "example.com",
+     "query": "box"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_addresses_route-112",
+  "op": "list_addresses_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "domain": "example.com",
+   "query": "box",
+   "configured": false,
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": false,
+    "results": [],
+    "total": 0,
+    "has_more": false,
+    "limit": 50,
+    "offset": 0
+   }
+  }
+ },
+ {
+  "name": "list_addresses_route-113",
+  "op": "list_addresses_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "domain": "bad",
+   "query": "box",
+   "configured": true,
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "域名格式不正确。"
+   }
+  }
+ },
+ {
+  "name": "list_addresses_route-114",
+  "op": "list_addresses_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "domain": null,
+   "query": "  ",
+   "configured": true,
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   },
+   "call": {
+    "list_addresses": {
+     "limit": 50,
+     "offset": 0,
+     "domain": null,
+     "query": null
+    }
+   }
+  }
+ },
+ {
+  "name": "list_addresses_route-115",
+  "op": "list_addresses_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "domain": ".EXAMPLE.com.",
+   "query": "box",
+   "configured": true,
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   },
+   "call": {
+    "list_addresses": {
+     "limit": 50,
+     "offset": 0,
+     "domain": "example.com",
+     "query": "box"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_addresses_route-116",
+  "op": "list_addresses_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "domain": "bad",
+   "query": "box",
+   "configured": false,
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "域名格式不正确。"
+   }
+  }
+ },
+ {
+  "name": "list_addresses_route-117",
+  "op": "list_addresses_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "domain": "example.com",
+   "query": "box",
+   "configured": true,
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   },
+   "error_stage": "page_inbox",
+   "error_text": "拉取失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "拉取失败"
+   },
+   "call": {
+    "list_addresses": {
+     "limit": 50,
+     "offset": 0,
+     "domain": "example.com",
+     "query": "box"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_addresses_route-118",
+  "op": "list_addresses_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "domain": "example.com",
+   "query": "box",
+   "configured": true,
+   "page": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "results": [],
+    "total": null,
+    "has_more": false,
+    "limit": 50,
+    "offset": 0
+   },
+   "call": {
+    "list_addresses": {
+     "limit": 50,
+     "offset": 0,
+     "domain": "example.com",
+     "query": "box"
+    }
+   }
+  }
+ },
+ {
+  "name": "delete_address_route-119",
+  "op": "delete_address_route",
+  "input": {
+   "id": "5"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "call": {
+    "delete_address": 5
+   }
+  }
+ },
+ {
+  "name": "delete_mail_route-120",
+  "op": "delete_mail_route",
+  "input": {
+   "id": "5"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "call": {
+    "delete_mail": 5
+   }
+  }
+ },
+ {
+  "name": "delete_address_route-121",
+  "op": "delete_address_route",
+  "input": {
+   "id": "abc"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "call": {
+    "delete_address": "abc"
+   }
+  }
+ },
+ {
+  "name": "delete_mail_route-122",
+  "op": "delete_mail_route",
+  "input": {
+   "id": "abc"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "call": {
+    "delete_mail": "abc"
+   }
+  }
+ },
+ {
+  "name": "delete_address_route-123",
+  "op": "delete_address_route",
+  "input": {
+   "id": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "call": {
+    "delete_address": ""
+   }
+  }
+ },
+ {
+  "name": "delete_mail_route-124",
+  "op": "delete_mail_route",
+  "input": {
+   "id": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "call": {
+    "delete_mail": ""
+   }
+  }
+ },
+ {
+  "name": "delete_address_route-125",
+  "op": "delete_address_route",
+  "input": {
+   "id": "5",
+   "error_stage": "inbox",
+   "error_text": "删除失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "删除失败"
+   },
+   "call": {
+    "delete_address": 5
+   }
+  }
+ },
+ {
+  "name": "delete_mail_route-126",
+  "op": "delete_mail_route",
+  "input": {
+   "id": "5",
+   "error_stage": "inbox",
+   "error_text": "删除失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "删除失败"
+   },
+   "call": {
+    "delete_mail": 5
+   }
+  }
+ },
+ {
+  "name": "list_mails_route-127",
+  "op": "list_mails_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "address": "box@example.com",
+   "domain": "example.com",
+   "full": false,
+   "configured": true,
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   },
+   "call": {
+    "list_mails": {
+     "limit": 50,
+     "offset": 0,
+     "address": "box@example.com",
+     "domain": "example.com",
+     "full": false
+    }
+   }
+  }
+ },
+ {
+  "name": "list_mails_route-128",
+  "op": "list_mails_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "address": "box@example.com",
+   "domain": "example.com",
+   "full": true,
+   "configured": false,
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": false,
+    "results": [],
+    "total": 0,
+    "has_more": false,
+    "limit": 50,
+    "offset": 0
+   }
+  }
+ },
+ {
+  "name": "list_mails_route-129",
+  "op": "list_mails_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "address": "bad",
+   "domain": "example.com",
+   "full": false,
+   "configured": true,
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "邮箱地址格式不正确。"
+   }
+  }
+ },
+ {
+  "name": "list_mails_route-130",
+  "op": "list_mails_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "address": "box@example.com",
+   "domain": "bad",
+   "full": false,
+   "configured": true,
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "域名格式不正确。"
+   }
+  }
+ },
+ {
+  "name": "list_mails_route-131",
+  "op": "list_mails_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "address": null,
+   "domain": null,
+   "full": false,
+   "configured": true,
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   },
+   "call": {
+    "list_mails": {
+     "limit": 50,
+     "offset": 0,
+     "address": null,
+     "domain": null,
+     "full": false
+    }
+   }
+  }
+ },
+ {
+  "name": "list_mails_route-132",
+  "op": "list_mails_route",
+  "input": {
+   "limit": 50,
+   "offset": 0,
+   "address": "box@example.com",
+   "domain": "example.com",
+   "full": false,
+   "configured": true,
+   "page": {
+    "results": [
+     {
+      "id": 1
+     }
+    ],
+    "total": 9,
+    "has_more": true,
+    "limit": 5,
+    "offset": 5
+   },
+   "error_stage": "page_inbox",
+   "error_text": "拉取失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "拉取失败"
+   },
+   "call": {
+    "list_mails": {
+     "limit": 50,
+     "offset": 0,
+     "address": "box@example.com",
+     "domain": "example.com",
+     "full": false
+    }
+   }
+  }
+ },
+ {
+  "name": "get_mail_route-133",
+  "op": "get_mail_route",
+  "input": {
+   "id": "7",
+   "address": "box@example.com",
+   "configured": true,
+   "mail": {
+    "id": 7,
+    "subject": "hi"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "mail": {
+     "id": 7,
+     "subject": "hi"
+    }
+   },
+   "call": {
+    "get_mail": {
+     "id": 7,
+     "address": "box@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "get_mail_route-134",
+  "op": "get_mail_route",
+  "input": {
+   "id": "7",
+   "address": "box@example.com",
+   "configured": false,
+   "mail": {
+    "id": 7,
+    "subject": "hi"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "收信邮箱还没配置。"
+   }
+  }
+ },
+ {
+  "name": "get_mail_route-135",
+  "op": "get_mail_route",
+  "input": {
+   "id": "7",
+   "address": "bad",
+   "configured": true,
+   "mail": {
+    "id": 7,
+    "subject": "hi"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "邮箱地址格式不正确。"
+   }
+  }
+ },
+ {
+  "name": "get_mail_route-136",
+  "op": "get_mail_route",
+  "input": {
+   "id": "7",
+   "address": null,
+   "configured": true,
+   "mail": {
+    "id": 7,
+    "subject": "hi"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "mail": {
+     "id": 7,
+     "subject": "hi"
+    }
+   },
+   "call": {
+    "get_mail": {
+     "id": 7,
+     "address": null
+    }
+   }
+  }
+ },
+ {
+  "name": "get_mail_route-137",
+  "op": "get_mail_route",
+  "input": {
+   "id": "7",
+   "address": "box@example.com",
+   "configured": true,
+   "mail": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "mail": null
+   },
+   "call": {
+    "get_mail": {
+     "id": 7,
+     "address": "box@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "get_mail_route-138",
+  "op": "get_mail_route",
+  "input": {
+   "id": "7",
+   "address": "box@example.com",
+   "configured": true,
+   "mail": {
+    "id": 7,
+    "subject": "hi"
+   },
+   "error_stage": "get_value",
+   "error_text": "邮件不存在"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "邮件不存在"
+   },
+   "call": {
+    "get_mail": {
+     "id": 7,
+     "address": "box@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "get_mail_route-139",
+  "op": "get_mail_route",
+  "input": {
+   "id": "7",
+   "address": "box@example.com",
+   "configured": true,
+   "mail": {
+    "id": 7,
+    "subject": "hi"
+   },
+   "error_stage": "get_notfound",
+   "error_text": "邮件不存在"
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "邮件不存在"
+   },
+   "call": {
+    "get_mail": {
+     "id": 7,
+     "address": "box@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "get_mail_route-140",
+  "op": "get_mail_route",
+  "input": {
+   "id": "7",
+   "address": "box@example.com",
+   "configured": true,
+   "mail": {
+    "id": 7,
+    "subject": "hi"
+   },
+   "error_stage": "get_inbox",
+   "error_text": "邮件不存在"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "邮件不存在"
+   },
+   "call": {
+    "get_mail": {
+     "id": 7,
+     "address": "box@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "get_mail_route-141",
+  "op": "get_mail_route",
+  "input": {
+   "id": "7",
+   "address": "box@example.com",
+   "configured": true,
+   "mail": {
+    "id": 7,
+    "subject": "hi"
+   },
+   "error_stage": "other",
+   "error_text": "邮件不存在"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "mail": {
+     "id": 7,
+     "subject": "hi"
+    }
+   },
+   "call": {
+    "get_mail": {
+     "id": 7,
+     "address": "box@example.com"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_domains_route-142",
+  "op": "list_domains_route",
+  "input": {
+   "configured_domains": [
+    "example.com",
+    "b.com"
+   ],
+   "configured": true,
+   "worker_domains": [
+    "b.com",
+    "C.com",
+    "example.com"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "results": [
+     "example.com",
+     "b.com",
+     "C.com"
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_domains_route-143",
+  "op": "list_domains_route",
+  "input": {
+   "configured_domains": [
+    "example.com",
+    "b.com"
+   ],
+   "configured": false,
+   "worker_domains": [
+    "b.com",
+    "C.com",
+    "example.com"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": false,
+    "results": [
+     "example.com",
+     "b.com"
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_domains_route-144",
+  "op": "list_domains_route",
+  "input": {
+   "configured_domains": [
+    "example.com",
+    "b.com"
+   ],
+   "configured": true,
+   "worker_domains": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "results": [
+     "example.com",
+     "b.com"
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_domains_route-145",
+  "op": "list_domains_route",
+  "input": {
+   "configured_domains": null,
+   "configured": true,
+   "worker_domains": [
+    "b.com",
+    "C.com",
+    "example.com"
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "results": [
+     "b.com",
+     "C.com",
+     "example.com"
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_domains_route-146",
+  "op": "list_domains_route",
+  "input": {
+   "configured_domains": [
+    "example.com",
+    "b.com"
+   ],
+   "configured": true,
+   "worker_domains": [
+    "b.com",
+    "C.com",
+    "example.com"
+   ],
+   "error_stage": "worker_inbox",
+   "error_text": "worker 失败"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "configured": true,
+    "results": [
+     "example.com",
+     "b.com"
+    ]
+   }
+  }
+ },
+ {
+  "name": "list_domains_route-147",
+  "op": "list_domains_route",
+  "input": {
+   "configured_domains": [
+    "example.com",
+    "b.com"
+   ],
+   "configured": true,
+   "worker_domains": [
+    "b.com",
+    "C.com",
+    "example.com"
+   ],
+   "error_stage": "outer_inbox",
+   "error_text": "配置失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "配置失败"
+   }
+  }
+ },
+ {
+  "name": "list_domains_route-148",
+  "op": "list_domains_route",
+  "input": {
+   "configured_domains": [
+    "example.com",
+    "b.com"
+   ],
+   "configured": false,
+   "worker_domains": [
+    "b.com",
+    "C.com",
+    "example.com"
+   ],
+   "error_stage": "outer_inbox",
+   "error_text": "配置失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "配置失败"
+   }
+  }
+ },
+ {
+  "name": "qr_route-149",
+  "op": "qr_route",
+  "input": {
+   "text": "box@example.com",
+   "png": [
+    137,
+    80,
+    78,
+    71
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "image/png",
+    "Cache-Control": "private, no-store"
+   },
+   "body": {
+    "ok": true,
+    "text": "box@example.com",
+    "png": "<png_bytes>"
+   }
+  }
+ },
+ {
+  "name": "qr_route-150",
+  "op": "qr_route",
+  "input": {
+   "text": "x",
+   "png": null
+  },
+  "expected": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "image/png",
+    "Cache-Control": "private, no-store"
+   },
+   "body": {
+    "ok": true,
+    "text": "x",
+    "png": null
+   }
+  }
+ },
+ {
+  "name": "qr_route-151",
+  "op": "qr_route",
+  "input": {
+   "text": null,
+   "png": []
+  },
+  "expected": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "image/png",
+    "Cache-Control": "private, no-store"
+   },
+   "body": {
+    "ok": true,
+    "text": null,
+    "png": null
+   }
+  }
+ },
+ {
+  "name": "qr_route-152",
+  "op": "qr_route",
+  "input": {
+   "text": "x",
+   "png": [
+    1
+   ],
+   "error_stage": "inbox",
+   "error_text": "生成失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "生成失败"
+   }
+  }
+ },
+ {
+  "name": "mailbox_body_defaults-153",
+  "op": "mailbox_body_defaults",
+  "input": {},
+  "expected": {
+   "config": {
+    "worker_url": null,
+    "password": null,
+    "domains": null,
+    "notify": null
+   },
+   "address": {
+    "name": null,
+    "domain": null
+   },
+   "query": {
+    "limit": 50,
+    "limit_min": 1,
+    "limit_max": 200,
+    "offset": 0,
+    "offset_min": 0,
+    "query_max_length": 128
+   },
+   "qr": {
+    "text_min_length": 1,
+    "text_max_length": 512
+   },
+   "required": {
+    "config": [],
+    "address": []
+   }
+  }
+ },
+ {
+  "name": "mailbox_constants-154",
+  "op": "mailbox_constants",
+  "input": {},
+  "expected": {
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/mailbox/config"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mailbox/config"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mailbox/test"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mailbox/addresses"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mailbox/addresses"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/mailbox/addresses/{address_id}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mailbox/mails"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mailbox/mails/{mail_id}"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/mailbox/mails/{mail_id}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mailbox/domains"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mailbox/qr"
+    }
+   ],
+   "query_limit_default": 50,
+   "query_limit_min": 1,
+   "query_limit_max": 200,
+   "query_offset_default": 0,
+   "query_max_length": 128,
+   "qr_text_min_length": 1,
+   "qr_text_max_length": 512,
+   "unconfigured_degrade": true,
+   "not_ready_message": "收信邮箱核心模块未就绪，请稍后再试。"
+  }
+ }
+]

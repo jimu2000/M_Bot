@@ -1,0 +1,6888 @@
+[
+ {
+  "name": "clear_volumes_cache-0",
+  "op": "clear_volumes_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "profile": null
+  },
+  "expected": []
+ },
+ {
+  "name": "clear_volumes_cache-1",
+  "op": "clear_volumes_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "profile": "DEFAULT"
+  },
+  "expected": [
+   {
+    "key": [
+     "ACCOUNT2",
+     "us-sanjose-1",
+     "list"
+    ],
+    "expires": 1000,
+    "payload": {
+     "ok": true,
+     "volumes": [
+      1
+     ]
+    }
+   },
+   "junk",
+   {
+    "key": "bad",
+    "expires": 1,
+    "payload": null
+   }
+  ]
+ },
+ {
+  "name": "clear_volumes_cache-2",
+  "op": "clear_volumes_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "profile": "ACCOUNT2"
+  },
+  "expected": [
+   {
+    "key": [
+     "DEFAULT",
+     "ap-singapore-1",
+     "list"
+    ],
+    "expires": 1000,
+    "payload": {
+     "ok": true,
+     "volumes": []
+    }
+   },
+   {
+    "key": [
+     "DEFAULT",
+     "ap-singapore-1",
+     "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+    ],
+    "expires": 900,
+    "payload": {
+     "ok": true,
+     "volume": {
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     }
+    }
+   },
+   "junk",
+   {
+    "key": "bad",
+    "expires": 1,
+    "payload": null
+   }
+  ]
+ },
+ {
+  "name": "clear_volumes_cache-3",
+  "op": "clear_volumes_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "profile": "NOPE"
+  },
+  "expected": [
+   {
+    "key": [
+     "DEFAULT",
+     "ap-singapore-1",
+     "list"
+    ],
+    "expires": 1000,
+    "payload": {
+     "ok": true,
+     "volumes": []
+    }
+   },
+   {
+    "key": [
+     "ACCOUNT2",
+     "us-sanjose-1",
+     "list"
+    ],
+    "expires": 1000,
+    "payload": {
+     "ok": true,
+     "volumes": [
+      1
+     ]
+    }
+   },
+   {
+    "key": [
+     "DEFAULT",
+     "ap-singapore-1",
+     "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+    ],
+    "expires": 900,
+    "payload": {
+     "ok": true,
+     "volume": {
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     }
+    }
+   },
+   "junk",
+   {
+    "key": "bad",
+    "expires": 1,
+    "payload": null
+   }
+  ]
+ },
+ {
+  "name": "clear_volumes_cache-4",
+  "op": "clear_volumes_cache",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "profile": ""
+  },
+  "expected": [
+   {
+    "key": [
+     "DEFAULT",
+     "ap-singapore-1",
+     "list"
+    ],
+    "expires": 1000,
+    "payload": {
+     "ok": true,
+     "volumes": []
+    }
+   },
+   {
+    "key": [
+     "ACCOUNT2",
+     "us-sanjose-1",
+     "list"
+    ],
+    "expires": 1000,
+    "payload": {
+     "ok": true,
+     "volumes": [
+      1
+     ]
+    }
+   },
+   {
+    "key": [
+     "DEFAULT",
+     "ap-singapore-1",
+     "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+    ],
+    "expires": 900,
+    "payload": {
+     "ok": true,
+     "volume": {
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     }
+    }
+   },
+   "junk",
+   {
+    "key": "bad",
+    "expires": 1,
+    "payload": null
+   }
+  ]
+ },
+ {
+  "name": "clear_volumes_cache-5",
+  "op": "clear_volumes_cache",
+  "input": {
+   "cache": null,
+   "profile": "DEFAULT"
+  },
+  "expected": []
+ },
+ {
+  "name": "clear_volumes_cache-6",
+  "op": "clear_volumes_cache",
+  "input": {
+   "cache": [],
+   "profile": null
+  },
+  "expected": []
+ },
+ {
+  "name": "attachment_map-7",
+  "op": "attachment_map",
+  "input": {
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "display-name": "boot-2",
+     "size-in-gbs": 50,
+     "vpus-per-gb": 20,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-02T00:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "display-name": "boot-3",
+     "size-in-gbs": 100,
+     "vpus-per-gb": 0,
+     "lifecycle-state": "TERMINATED",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "time-created": "2026-12-03T00:00:00Z"
+    },
+    {
+     "id": "vol-no-ad",
+     "lifecycle-state": "AVAILABLE"
+    },
+    {
+     "id": "vol-empty-ad",
+     "availability-domain": ""
+    },
+    "junk"
+   ],
+   "results": {
+    "Uocm:AP-SINGAPORE-1-AD-1": {
+     "error": null,
+     "attachments": [
+      {
+       "id": "att-1",
+       "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+       "lifecycle-state": "ATTACHED"
+      },
+      {
+       "id": "att-2",
+       "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+       "lifecycle-state": "DETACHED"
+      },
+      {
+       "id": "att-1b",
+       "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+       "lifecycle-state": "ATTACHING"
+      },
+      {
+       "id": "att-n",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+       "lifecycle-state": "ATTACHED"
+      },
+      "junk"
+     ]
+    },
+    "Uocm:AP-SINGAPORE-1-AD-2": {
+     "error": "OCIError 合成",
+     "attachments": [
+      {
+       "id": "att-3",
+       "boot-volume-id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+       "lifecycle-state": "ATTACHED"
+      }
+     ]
+    }
+   }
+  },
+  "expected": {
+   "ads": [
+    "Uocm:AP-SINGAPORE-1-AD-1",
+    "Uocm:AP-SINGAPORE-1-AD-2"
+   ],
+   "attachments": {
+    "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001": {
+     "id": "att-1b",
+     "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "lifecycle-state": "ATTACHING"
+    },
+    "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002": {
+     "id": "att-2",
+     "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "lifecycle-state": "DETACHED"
+    },
+    "null": {
+     "id": "att-n",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "lifecycle-state": "ATTACHED"
+    }
+   }
+  }
+ },
+ {
+  "name": "attachment_map-8",
+  "op": "attachment_map",
+  "input": {
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "display-name": "boot-2",
+     "size-in-gbs": 50,
+     "vpus-per-gb": 20,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-02T00:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "display-name": "boot-3",
+     "size-in-gbs": 100,
+     "vpus-per-gb": 0,
+     "lifecycle-state": "TERMINATED",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "time-created": "2026-12-03T00:00:00Z"
+    },
+    {
+     "id": "vol-no-ad",
+     "lifecycle-state": "AVAILABLE"
+    },
+    {
+     "id": "vol-empty-ad",
+     "availability-domain": ""
+    },
+    "junk"
+   ],
+   "results": {
+    "Uocm:AP-SINGAPORE-1-AD-1": {
+     "attachments": [
+      {
+       "id": "att-1",
+       "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+       "lifecycle-state": "ATTACHED"
+      }
+     ]
+    }
+   }
+  },
+  "expected": {
+   "ads": [
+    "Uocm:AP-SINGAPORE-1-AD-1",
+    "Uocm:AP-SINGAPORE-1-AD-2"
+   ],
+   "attachments": {
+    "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001": {
+     "id": "att-1",
+     "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "lifecycle-state": "ATTACHED"
+    }
+   }
+  }
+ },
+ {
+  "name": "attachment_map-9",
+  "op": "attachment_map",
+  "input": {
+   "volumes": [],
+   "results": {
+    "Uocm:AP-SINGAPORE-1-AD-1": {
+     "error": null,
+     "attachments": [
+      {
+       "id": "att-1",
+       "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+       "lifecycle-state": "ATTACHED"
+      },
+      {
+       "id": "att-2",
+       "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+       "lifecycle-state": "DETACHED"
+      },
+      {
+       "id": "att-1b",
+       "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+       "lifecycle-state": "ATTACHING"
+      },
+      {
+       "id": "att-n",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+       "lifecycle-state": "ATTACHED"
+      },
+      "junk"
+     ]
+    },
+    "Uocm:AP-SINGAPORE-1-AD-2": {
+     "error": "OCIError 合成",
+     "attachments": [
+      {
+       "id": "att-3",
+       "boot-volume-id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+       "lifecycle-state": "ATTACHED"
+      }
+     ]
+    }
+   }
+  },
+  "expected": {
+   "ads": [],
+   "attachments": {}
+  }
+ },
+ {
+  "name": "attachment_map-10",
+  "op": "attachment_map",
+  "input": {
+   "volumes": null,
+   "results": null
+  },
+  "expected": {
+   "ads": [],
+   "attachments": {}
+  }
+ },
+ {
+  "name": "attachment_map-11",
+  "op": "attachment_map",
+  "input": {
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "display-name": "boot-2",
+     "size-in-gbs": 50,
+     "vpus-per-gb": 20,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-02T00:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "display-name": "boot-3",
+     "size-in-gbs": 100,
+     "vpus-per-gb": 0,
+     "lifecycle-state": "TERMINATED",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "time-created": "2026-12-03T00:00:00Z"
+    },
+    {
+     "id": "vol-no-ad",
+     "lifecycle-state": "AVAILABLE"
+    },
+    {
+     "id": "vol-empty-ad",
+     "availability-domain": ""
+    },
+    "junk"
+   ],
+   "results": {}
+  },
+  "expected": {
+   "ads": [
+    "Uocm:AP-SINGAPORE-1-AD-1",
+    "Uocm:AP-SINGAPORE-1-AD-2"
+   ],
+   "attachments": {}
+  }
+ },
+ {
+  "name": "attachment_map-12",
+  "op": "attachment_map",
+  "input": {
+   "volumes": [
+    {
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2"
+    },
+    {
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1"
+    },
+    {
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2"
+    }
+   ],
+   "results": {
+    "Uocm:AP-SINGAPORE-1-AD-1": {
+     "error": null,
+     "attachments": [
+      {
+       "id": "att-1",
+       "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+       "lifecycle-state": "ATTACHED"
+      },
+      {
+       "id": "att-2",
+       "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+       "lifecycle-state": "DETACHED"
+      },
+      {
+       "id": "att-1b",
+       "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+       "lifecycle-state": "ATTACHING"
+      },
+      {
+       "id": "att-n",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+       "lifecycle-state": "ATTACHED"
+      },
+      "junk"
+     ]
+    },
+    "Uocm:AP-SINGAPORE-1-AD-2": {
+     "error": "OCIError 合成",
+     "attachments": [
+      {
+       "id": "att-3",
+       "boot-volume-id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+       "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+       "lifecycle-state": "ATTACHED"
+      }
+     ]
+    }
+   }
+  },
+  "expected": {
+   "ads": [
+    "Uocm:AP-SINGAPORE-1-AD-2",
+    "Uocm:AP-SINGAPORE-1-AD-1"
+   ],
+   "attachments": {
+    "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001": {
+     "id": "att-1b",
+     "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "lifecycle-state": "ATTACHING"
+    },
+    "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002": {
+     "id": "att-2",
+     "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "lifecycle-state": "DETACHED"
+    },
+    "null": {
+     "id": "att-n",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "lifecycle-state": "ATTACHED"
+    }
+   }
+  }
+ },
+ {
+  "name": "instance_name_map-13",
+  "op": "instance_name_map",
+  "input": {
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "display-name": "AMD_2026-12-01"
+    },
+    {
+     "id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "display-name": "ARM_2026-12-02"
+    },
+    {
+     "id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "display-name": "AMD_renamed"
+    },
+    {
+     "display-name": "no-id"
+    },
+    "junk",
+    {
+     "id": "x"
+    }
+   ],
+   "error": null
+  },
+  "expected": {
+   "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01": "AMD_renamed",
+   "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02": "ARM_2026-12-02",
+   "null": "no-id",
+   "x": null
+  }
+ },
+ {
+  "name": "instance_name_map-14",
+  "op": "instance_name_map",
+  "input": {
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "display-name": "AMD_2026-12-01"
+    },
+    {
+     "id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "display-name": "ARM_2026-12-02"
+    },
+    {
+     "id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "display-name": "AMD_renamed"
+    },
+    {
+     "display-name": "no-id"
+    },
+    "junk",
+    {
+     "id": "x"
+    }
+   ],
+   "error": ""
+  },
+  "expected": {
+   "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01": "AMD_renamed",
+   "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02": "ARM_2026-12-02",
+   "null": "no-id",
+   "x": null
+  }
+ },
+ {
+  "name": "instance_name_map-15",
+  "op": "instance_name_map",
+  "input": {
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "display-name": "AMD_2026-12-01"
+    },
+    {
+     "id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "display-name": "ARM_2026-12-02"
+    },
+    {
+     "id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "display-name": "AMD_renamed"
+    },
+    {
+     "display-name": "no-id"
+    },
+    "junk",
+    {
+     "id": "x"
+    }
+   ],
+   "error": "OCIError 合成"
+  },
+  "expected": {}
+ },
+ {
+  "name": "instance_name_map-16",
+  "op": "instance_name_map",
+  "input": {
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "display-name": "AMD_2026-12-01"
+    },
+    {
+     "id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "display-name": "ARM_2026-12-02"
+    },
+    {
+     "id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "display-name": "AMD_renamed"
+    },
+    {
+     "display-name": "no-id"
+    },
+    "junk",
+    {
+     "id": "x"
+    }
+   ],
+   "error": true
+  },
+  "expected": {}
+ },
+ {
+  "name": "instance_name_map-17",
+  "op": "instance_name_map",
+  "input": {
+   "instances": null,
+   "error": null
+  },
+  "expected": {}
+ },
+ {
+  "name": "format_volume-18",
+  "op": "format_volume",
+  "input": {
+   "volume": {
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z",
+    "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+   },
+   "attachment": {
+    "id": "att-1",
+    "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "lifecycle-state": "ATTACHED"
+   },
+   "instance_name": "AMD_2026-12-01"
+  },
+  "expected": {
+   "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "attachmentId": "att-1",
+   "displayName": "boot-1",
+   "sizeInGBs": 47,
+   "vpusPerGB": 10,
+   "lifecycleState": "AVAILABLE",
+   "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "instanceName": "AMD_2026-12-01",
+   "attached": true,
+   "attachmentState": "ATTACHED",
+   "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+   "timeCreated": "2026-12-01T00:00:00Z",
+   "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "display-name": "boot-1",
+   "size-in-gbs": 47,
+   "vpus-per-gb": 10,
+   "lifecycle-state": "AVAILABLE",
+   "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+   "time-created": "2026-12-01T00:00:00Z"
+  }
+ },
+ {
+  "name": "format_volume-19",
+  "op": "format_volume",
+  "input": {
+   "volume": {
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z",
+    "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+   },
+   "attachment": {
+    "id": "att-1b",
+    "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+    "lifecycle-state": "ATTACHING"
+   },
+   "instance_name": "ARM_2026-12-02"
+  },
+  "expected": {
+   "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "attachmentId": "att-1b",
+   "displayName": "boot-1",
+   "sizeInGBs": 47,
+   "vpusPerGB": 10,
+   "lifecycleState": "AVAILABLE",
+   "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+   "instanceName": "ARM_2026-12-02",
+   "attached": true,
+   "attachmentState": "ATTACHING",
+   "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+   "timeCreated": "2026-12-01T00:00:00Z",
+   "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "display-name": "boot-1",
+   "size-in-gbs": 47,
+   "vpus-per-gb": 10,
+   "lifecycle-state": "AVAILABLE",
+   "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+   "time-created": "2026-12-01T00:00:00Z"
+  }
+ },
+ {
+  "name": "format_volume-20",
+  "op": "format_volume",
+  "input": {
+   "volume": {
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+    "display-name": "boot-2",
+    "size-in-gbs": 50,
+    "vpus-per-gb": 20,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-02T00:00:00Z"
+   },
+   "attachment": {
+    "id": "att-2",
+    "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+    "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+    "lifecycle-state": "DETACHED"
+   },
+   "instance_name": "ARM_2026-12-02"
+  },
+  "expected": {
+   "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+   "attachmentId": "att-2",
+   "displayName": "boot-2",
+   "sizeInGBs": 50,
+   "vpusPerGB": 20,
+   "lifecycleState": "AVAILABLE",
+   "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+   "instanceName": "ARM_2026-12-02",
+   "attached": false,
+   "attachmentState": "DETACHED",
+   "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+   "timeCreated": "2026-12-02T00:00:00Z",
+   "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+   "display-name": "boot-2",
+   "size-in-gbs": 50,
+   "vpus-per-gb": 20,
+   "lifecycle-state": "AVAILABLE",
+   "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+   "time-created": "2026-12-02T00:00:00Z"
+  }
+ },
+ {
+  "name": "format_volume-21",
+  "op": "format_volume",
+  "input": {
+   "volume": {
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+    "display-name": "boot-2",
+    "size-in-gbs": 50,
+    "vpus-per-gb": 20,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-02T00:00:00Z"
+   },
+   "attachment": null,
+   "instance_name": null
+  },
+  "expected": {
+   "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+   "attachmentId": null,
+   "displayName": "boot-2",
+   "sizeInGBs": 50,
+   "vpusPerGB": 20,
+   "lifecycleState": "AVAILABLE",
+   "instanceId": null,
+   "instanceName": null,
+   "attached": false,
+   "attachmentState": null,
+   "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+   "timeCreated": "2026-12-02T00:00:00Z",
+   "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+   "display-name": "boot-2",
+   "size-in-gbs": 50,
+   "vpus-per-gb": 20,
+   "lifecycle-state": "AVAILABLE",
+   "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+   "time-created": "2026-12-02T00:00:00Z"
+  }
+ },
+ {
+  "name": "format_volume-22",
+  "op": "format_volume",
+  "input": {
+   "volume": {
+    "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+    "display-name": "boot-3",
+    "size-in-gbs": 100,
+    "vpus-per-gb": 0,
+    "lifecycle-state": "TERMINATED",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+    "time-created": "2026-12-03T00:00:00Z"
+   },
+   "attachment": null,
+   "instance_name": null
+  },
+  "expected": {
+   "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+   "attachmentId": null,
+   "displayName": "boot-3",
+   "sizeInGBs": 100,
+   "vpusPerGB": 0,
+   "lifecycleState": "TERMINATED",
+   "instanceId": null,
+   "instanceName": null,
+   "attached": false,
+   "attachmentState": null,
+   "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+   "timeCreated": "2026-12-03T00:00:00Z",
+   "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+   "display-name": "boot-3",
+   "size-in-gbs": 100,
+   "vpus-per-gb": 0,
+   "lifecycle-state": "TERMINATED",
+   "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+   "time-created": "2026-12-03T00:00:00Z"
+  }
+ },
+ {
+  "name": "format_volume-23",
+  "op": "format_volume",
+  "input": {
+   "volume": {},
+   "attachment": null,
+   "instance_name": null
+  },
+  "expected": {
+   "volumeId": null,
+   "attachmentId": null,
+   "displayName": null,
+   "sizeInGBs": null,
+   "vpusPerGB": null,
+   "lifecycleState": null,
+   "instanceId": null,
+   "instanceName": null,
+   "attached": false,
+   "attachmentState": null,
+   "availabilityDomain": null,
+   "timeCreated": null,
+   "id": null,
+   "display-name": null,
+   "size-in-gbs": null,
+   "vpus-per-gb": null,
+   "lifecycle-state": null,
+   "availability-domain": null,
+   "time-created": null
+  }
+ },
+ {
+  "name": "format_volume-24",
+  "op": "format_volume",
+  "input": {
+   "volume": null,
+   "attachment": null,
+   "instance_name": null
+  },
+  "expected": {
+   "volumeId": null,
+   "attachmentId": null,
+   "displayName": null,
+   "sizeInGBs": null,
+   "vpusPerGB": null,
+   "lifecycleState": null,
+   "instanceId": null,
+   "instanceName": null,
+   "attached": false,
+   "attachmentState": null,
+   "availabilityDomain": null,
+   "timeCreated": null,
+   "id": null,
+   "display-name": null,
+   "size-in-gbs": null,
+   "vpus-per-gb": null,
+   "lifecycle-state": null,
+   "availability-domain": null,
+   "time-created": null
+  }
+ },
+ {
+  "name": "format_volume-25",
+  "op": "format_volume",
+  "input": {
+   "volume": {
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z",
+    "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+   },
+   "attachment": {
+    "id": "att-x",
+    "lifecycle-state": "DETACHING"
+   },
+   "instance_name": null
+  },
+  "expected": {
+   "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "attachmentId": "att-x",
+   "displayName": "boot-1",
+   "sizeInGBs": 47,
+   "vpusPerGB": 10,
+   "lifecycleState": "AVAILABLE",
+   "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "instanceName": null,
+   "attached": false,
+   "attachmentState": "DETACHING",
+   "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+   "timeCreated": "2026-12-01T00:00:00Z",
+   "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "display-name": "boot-1",
+   "size-in-gbs": 47,
+   "vpus-per-gb": 10,
+   "lifecycle-state": "AVAILABLE",
+   "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+   "time-created": "2026-12-01T00:00:00Z"
+  }
+ },
+ {
+  "name": "format_volume-26",
+  "op": "format_volume",
+  "input": {
+   "volume": {
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+    "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02"
+   },
+   "attachment": {
+    "id": "a",
+    "instance-id": "",
+    "lifecycle-state": "ATTACHED"
+   },
+   "instance_name": "fallback"
+  },
+  "expected": {
+   "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+   "attachmentId": "a",
+   "displayName": null,
+   "sizeInGBs": null,
+   "vpusPerGB": null,
+   "lifecycleState": null,
+   "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+   "instanceName": "fallback",
+   "attached": true,
+   "attachmentState": "ATTACHED",
+   "availabilityDomain": null,
+   "timeCreated": null,
+   "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+   "display-name": null,
+   "size-in-gbs": null,
+   "vpus-per-gb": null,
+   "lifecycle-state": null,
+   "availability-domain": null,
+   "time-created": null
+  }
+ },
+ {
+  "name": "format_volumes-27",
+  "op": "format_volumes",
+  "input": {
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "display-name": "boot-2",
+     "size-in-gbs": 50,
+     "vpus-per-gb": 20,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-02T00:00:00Z"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "display-name": "boot-3",
+     "size-in-gbs": 100,
+     "vpus-per-gb": 0,
+     "lifecycle-state": "TERMINATED",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "time-created": "2026-12-03T00:00:00Z"
+    },
+    {
+     "id": "vol-no-ad",
+     "lifecycle-state": "AVAILABLE"
+    },
+    {
+     "id": "vol-empty-ad",
+     "availability-domain": ""
+    },
+    "junk"
+   ],
+   "attachments": {
+    "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001": {
+     "id": "att-1",
+     "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "lifecycle-state": "ATTACHED"
+    },
+    "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002": {
+     "id": "att-2",
+     "boot-volume-id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "lifecycle-state": "DETACHED"
+    }
+   },
+   "names": {
+    "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01": "AMD_2026-12-01",
+    "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02": "ARM_2026-12-02"
+   }
+  },
+  "expected": {
+   "workers": 2,
+   "volumes": [
+    {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": "att-1",
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "AMD_2026-12-01",
+     "attached": true,
+     "attachmentState": "ATTACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    },
+    {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "attachmentId": "att-2",
+     "displayName": "boot-2",
+     "sizeInGBs": 50,
+     "vpusPerGB": 20,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "instanceName": "ARM_2026-12-02",
+     "attached": false,
+     "attachmentState": "DETACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-02T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "display-name": "boot-2",
+     "size-in-gbs": 50,
+     "vpus-per-gb": 20,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-02T00:00:00Z"
+    },
+    {
+     "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "attachmentId": null,
+     "displayName": "boot-3",
+     "sizeInGBs": 100,
+     "vpusPerGB": 0,
+     "lifecycleState": "TERMINATED",
+     "instanceId": null,
+     "instanceName": null,
+     "attached": false,
+     "attachmentState": null,
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "timeCreated": "2026-12-03T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "display-name": "boot-3",
+     "size-in-gbs": 100,
+     "vpus-per-gb": 0,
+     "lifecycle-state": "TERMINATED",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "time-created": "2026-12-03T00:00:00Z"
+    },
+    {
+     "volumeId": "vol-no-ad",
+     "attachmentId": null,
+     "displayName": null,
+     "sizeInGBs": null,
+     "vpusPerGB": null,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": null,
+     "instanceName": null,
+     "attached": false,
+     "attachmentState": null,
+     "availabilityDomain": null,
+     "timeCreated": null,
+     "id": "vol-no-ad",
+     "display-name": null,
+     "size-in-gbs": null,
+     "vpus-per-gb": null,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": null,
+     "time-created": null
+    },
+    {
+     "volumeId": "vol-empty-ad",
+     "attachmentId": null,
+     "displayName": null,
+     "sizeInGBs": null,
+     "vpusPerGB": null,
+     "lifecycleState": null,
+     "instanceId": null,
+     "instanceName": null,
+     "attached": false,
+     "attachmentState": null,
+     "availabilityDomain": "",
+     "timeCreated": null,
+     "id": "vol-empty-ad",
+     "display-name": null,
+     "size-in-gbs": null,
+     "vpus-per-gb": null,
+     "lifecycle-state": null,
+     "availability-domain": "",
+     "time-created": null
+    },
+    {
+     "volumeId": null,
+     "attachmentId": null,
+     "displayName": null,
+     "sizeInGBs": null,
+     "vpusPerGB": null,
+     "lifecycleState": null,
+     "instanceId": null,
+     "instanceName": null,
+     "attached": false,
+     "attachmentState": null,
+     "availabilityDomain": null,
+     "timeCreated": null,
+     "id": null,
+     "display-name": null,
+     "size-in-gbs": null,
+     "vpus-per-gb": null,
+     "lifecycle-state": null,
+     "availability-domain": null,
+     "time-created": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "format_volumes-28",
+  "op": "format_volumes",
+  "input": {
+   "volumes": [],
+   "attachments": {},
+   "names": {}
+  },
+  "expected": {
+   "workers": 2,
+   "volumes": []
+  }
+ },
+ {
+  "name": "format_volumes-29",
+  "op": "format_volumes",
+  "input": {
+   "volumes": null,
+   "attachments": null,
+   "names": null
+  },
+  "expected": {
+   "workers": 2,
+   "volumes": []
+  }
+ },
+ {
+  "name": "format_volumes-30",
+  "op": "format_volumes",
+  "input": {
+   "volumes": [
+    {
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z",
+     "instance-id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+    },
+    {
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "display-name": "boot-2",
+     "size-in-gbs": 50,
+     "vpus-per-gb": 20,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-02T00:00:00Z"
+    }
+   ],
+   "attachments": {
+    "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001": "junk"
+   },
+   "names": {
+    "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01": "only"
+   }
+  },
+  "expected": {
+   "workers": 2,
+   "volumes": [
+    {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": null,
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "only",
+     "attached": false,
+     "attachmentState": null,
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    },
+    {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "attachmentId": null,
+     "displayName": "boot-2",
+     "sizeInGBs": 50,
+     "vpusPerGB": 20,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": null,
+     "instanceName": null,
+     "attached": false,
+     "attachmentState": null,
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-02T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "display-name": "boot-2",
+     "size-in-gbs": 50,
+     "vpus-per-gb": 20,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-02T00:00:00Z"
+    }
+   ]
+  }
+ },
+ {
+  "name": "volumes_payload-31",
+  "op": "volumes_payload",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "now": 500,
+   "volumes": [
+    {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": "att-1",
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "AMD_2026-12-01",
+     "attached": true,
+     "attachmentState": "ATTACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    },
+    {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "attachmentId": "att-2",
+     "displayName": "boot-2",
+     "sizeInGBs": 50,
+     "vpusPerGB": 20,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "instanceName": "ARM_2026-12-02",
+     "attached": false,
+     "attachmentState": "DETACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-02T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "display-name": "boot-2",
+     "size-in-gbs": 50,
+     "vpus-per-gb": 20,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-02T00:00:00Z"
+    },
+    {
+     "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "attachmentId": null,
+     "displayName": "boot-3",
+     "sizeInGBs": 100,
+     "vpusPerGB": 0,
+     "lifecycleState": "TERMINATED",
+     "instanceId": null,
+     "instanceName": null,
+     "attached": false,
+     "attachmentState": null,
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "timeCreated": "2026-12-03T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "display-name": "boot-3",
+     "size-in-gbs": 100,
+     "vpus-per-gb": 0,
+     "lifecycle-state": "TERMINATED",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "time-created": "2026-12-03T00:00:00Z"
+    }
+   ]
+  },
+  "expected": {
+   "cached": true,
+   "payload": {
+    "ok": true,
+    "volumes": []
+   },
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "volumes_payload-32",
+  "op": "volumes_payload",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "now": 1000,
+   "volumes": [
+    {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": "att-1",
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "AMD_2026-12-01",
+     "attached": true,
+     "attachmentState": "ATTACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    },
+    {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "attachmentId": "att-2",
+     "displayName": "boot-2",
+     "sizeInGBs": 50,
+     "vpusPerGB": 20,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "instanceName": "ARM_2026-12-02",
+     "attached": false,
+     "attachmentState": "DETACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-02T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "display-name": "boot-2",
+     "size-in-gbs": 50,
+     "vpus-per-gb": 20,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-02T00:00:00Z"
+    },
+    {
+     "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "attachmentId": null,
+     "displayName": "boot-3",
+     "sizeInGBs": 100,
+     "vpusPerGB": 0,
+     "lifecycleState": "TERMINATED",
+     "instanceId": null,
+     "instanceName": null,
+     "attached": false,
+     "attachmentState": null,
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "timeCreated": "2026-12-03T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "display-name": "boot-3",
+     "size-in-gbs": 100,
+     "vpus-per-gb": 0,
+     "lifecycle-state": "TERMINATED",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "time-created": "2026-12-03T00:00:00Z"
+    }
+   ]
+  },
+  "expected": {
+   "cached": false,
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1030,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "volumes": [
+       {
+        "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+        "attachmentId": "att-1",
+        "displayName": "boot-1",
+        "sizeInGBs": 47,
+        "vpusPerGB": 10,
+        "lifecycleState": "AVAILABLE",
+        "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+        "instanceName": "AMD_2026-12-01",
+        "attached": true,
+        "attachmentState": "ATTACHED",
+        "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+        "timeCreated": "2026-12-01T00:00:00Z",
+        "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+        "display-name": "boot-1",
+        "size-in-gbs": 47,
+        "vpus-per-gb": 10,
+        "lifecycle-state": "AVAILABLE",
+        "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+        "time-created": "2026-12-01T00:00:00Z"
+       },
+       {
+        "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+        "attachmentId": "att-2",
+        "displayName": "boot-2",
+        "sizeInGBs": 50,
+        "vpusPerGB": 20,
+        "lifecycleState": "AVAILABLE",
+        "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+        "instanceName": "ARM_2026-12-02",
+        "attached": false,
+        "attachmentState": "DETACHED",
+        "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+        "timeCreated": "2026-12-02T00:00:00Z",
+        "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+        "display-name": "boot-2",
+        "size-in-gbs": 50,
+        "vpus-per-gb": 20,
+        "lifecycle-state": "AVAILABLE",
+        "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+        "time-created": "2026-12-02T00:00:00Z"
+       },
+       {
+        "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+        "attachmentId": null,
+        "displayName": "boot-3",
+        "sizeInGBs": 100,
+        "vpusPerGB": 0,
+        "lifecycleState": "TERMINATED",
+        "instanceId": null,
+        "instanceName": null,
+        "attached": false,
+        "attachmentState": null,
+        "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+        "timeCreated": "2026-12-03T00:00:00Z",
+        "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+        "display-name": "boot-3",
+        "size-in-gbs": 100,
+        "vpus-per-gb": 0,
+        "lifecycle-state": "TERMINATED",
+        "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+        "time-created": "2026-12-03T00:00:00Z"
+       }
+      ]
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "volumes_payload-33",
+  "op": "volumes_payload",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "now": 1500,
+   "volumes": [
+    {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": "att-1",
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "AMD_2026-12-01",
+     "attached": true,
+     "attachmentState": "ATTACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    },
+    {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "attachmentId": "att-2",
+     "displayName": "boot-2",
+     "sizeInGBs": 50,
+     "vpusPerGB": 20,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "instanceName": "ARM_2026-12-02",
+     "attached": false,
+     "attachmentState": "DETACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-02T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "display-name": "boot-2",
+     "size-in-gbs": 50,
+     "vpus-per-gb": 20,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-02T00:00:00Z"
+    },
+    {
+     "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "attachmentId": null,
+     "displayName": "boot-3",
+     "sizeInGBs": 100,
+     "vpusPerGB": 0,
+     "lifecycleState": "TERMINATED",
+     "instanceId": null,
+     "instanceName": null,
+     "attached": false,
+     "attachmentState": null,
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "timeCreated": "2026-12-03T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "display-name": "boot-3",
+     "size-in-gbs": 100,
+     "vpus-per-gb": 0,
+     "lifecycle-state": "TERMINATED",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "time-created": "2026-12-03T00:00:00Z"
+    }
+   ]
+  },
+  "expected": {
+   "cached": false,
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1530,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "volumes": [
+       {
+        "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+        "attachmentId": "att-1",
+        "displayName": "boot-1",
+        "sizeInGBs": 47,
+        "vpusPerGB": 10,
+        "lifecycleState": "AVAILABLE",
+        "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+        "instanceName": "AMD_2026-12-01",
+        "attached": true,
+        "attachmentState": "ATTACHED",
+        "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+        "timeCreated": "2026-12-01T00:00:00Z",
+        "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+        "display-name": "boot-1",
+        "size-in-gbs": 47,
+        "vpus-per-gb": 10,
+        "lifecycle-state": "AVAILABLE",
+        "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+        "time-created": "2026-12-01T00:00:00Z"
+       },
+       {
+        "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+        "attachmentId": "att-2",
+        "displayName": "boot-2",
+        "sizeInGBs": 50,
+        "vpusPerGB": 20,
+        "lifecycleState": "AVAILABLE",
+        "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+        "instanceName": "ARM_2026-12-02",
+        "attached": false,
+        "attachmentState": "DETACHED",
+        "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+        "timeCreated": "2026-12-02T00:00:00Z",
+        "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+        "display-name": "boot-2",
+        "size-in-gbs": 50,
+        "vpus-per-gb": 20,
+        "lifecycle-state": "AVAILABLE",
+        "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+        "time-created": "2026-12-02T00:00:00Z"
+       },
+       {
+        "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+        "attachmentId": null,
+        "displayName": "boot-3",
+        "sizeInGBs": 100,
+        "vpusPerGB": 0,
+        "lifecycleState": "TERMINATED",
+        "instanceId": null,
+        "instanceName": null,
+        "attached": false,
+        "attachmentState": null,
+        "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+        "timeCreated": "2026-12-03T00:00:00Z",
+        "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+        "display-name": "boot-3",
+        "size-in-gbs": 100,
+        "vpus-per-gb": 0,
+        "lifecycle-state": "TERMINATED",
+        "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+        "time-created": "2026-12-03T00:00:00Z"
+       }
+      ]
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "volumes_payload-34",
+  "op": "volumes_payload",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": true,
+   "now": 500,
+   "volumes": [
+    {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": "att-1",
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "AMD_2026-12-01",
+     "attached": true,
+     "attachmentState": "ATTACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    },
+    {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "attachmentId": "att-2",
+     "displayName": "boot-2",
+     "sizeInGBs": 50,
+     "vpusPerGB": 20,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "instanceName": "ARM_2026-12-02",
+     "attached": false,
+     "attachmentState": "DETACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-02T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "display-name": "boot-2",
+     "size-in-gbs": 50,
+     "vpus-per-gb": 20,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-02T00:00:00Z"
+    },
+    {
+     "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "attachmentId": null,
+     "displayName": "boot-3",
+     "sizeInGBs": 100,
+     "vpusPerGB": 0,
+     "lifecycleState": "TERMINATED",
+     "instanceId": null,
+     "instanceName": null,
+     "attached": false,
+     "attachmentState": null,
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "timeCreated": "2026-12-03T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+     "display-name": "boot-3",
+     "size-in-gbs": 100,
+     "vpus-per-gb": 0,
+     "lifecycle-state": "TERMINATED",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+     "time-created": "2026-12-03T00:00:00Z"
+    }
+   ]
+  },
+  "expected": {
+   "cached": false,
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 530,
+     "payload": {
+      "ok": true,
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "volumes": [
+       {
+        "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+        "attachmentId": "att-1",
+        "displayName": "boot-1",
+        "sizeInGBs": 47,
+        "vpusPerGB": 10,
+        "lifecycleState": "AVAILABLE",
+        "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+        "instanceName": "AMD_2026-12-01",
+        "attached": true,
+        "attachmentState": "ATTACHED",
+        "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+        "timeCreated": "2026-12-01T00:00:00Z",
+        "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+        "display-name": "boot-1",
+        "size-in-gbs": 47,
+        "vpus-per-gb": 10,
+        "lifecycle-state": "AVAILABLE",
+        "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+        "time-created": "2026-12-01T00:00:00Z"
+       },
+       {
+        "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+        "attachmentId": "att-2",
+        "displayName": "boot-2",
+        "sizeInGBs": 50,
+        "vpusPerGB": 20,
+        "lifecycleState": "AVAILABLE",
+        "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+        "instanceName": "ARM_2026-12-02",
+        "attached": false,
+        "attachmentState": "DETACHED",
+        "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+        "timeCreated": "2026-12-02T00:00:00Z",
+        "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+        "display-name": "boot-2",
+        "size-in-gbs": 50,
+        "vpus-per-gb": 20,
+        "lifecycle-state": "AVAILABLE",
+        "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+        "time-created": "2026-12-02T00:00:00Z"
+       },
+       {
+        "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+        "attachmentId": null,
+        "displayName": "boot-3",
+        "sizeInGBs": 100,
+        "vpusPerGB": 0,
+        "lifecycleState": "TERMINATED",
+        "instanceId": null,
+        "instanceName": null,
+        "attached": false,
+        "attachmentState": null,
+        "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+        "timeCreated": "2026-12-03T00:00:00Z",
+        "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+        "display-name": "boot-3",
+        "size-in-gbs": 100,
+        "vpus-per-gb": 0,
+        "lifecycle-state": "TERMINATED",
+        "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+        "time-created": "2026-12-03T00:00:00Z"
+       }
+      ]
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "volumes_payload-35",
+  "op": "volumes_payload",
+  "input": {
+   "cache": [],
+   "profile": "ACCOUNT2",
+   "region": "us-sanjose-1",
+   "refresh": false,
+   "now": 10,
+   "volumes": []
+  },
+  "expected": {
+   "cached": false,
+   "payload": {
+    "ok": true,
+    "profile": "ACCOUNT2",
+    "region": "us-sanjose-1",
+    "volumes": []
+   },
+   "cache": [
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 40,
+     "payload": {
+      "ok": true,
+      "profile": "ACCOUNT2",
+      "region": "us-sanjose-1",
+      "volumes": []
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "volumes_payload-36",
+  "op": "volumes_payload",
+  "input": {
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "profile": null,
+   "region": null,
+   "refresh": false,
+   "now": 10.5,
+   "volumes": null
+  },
+  "expected": {
+   "cached": false,
+   "payload": {
+    "ok": true,
+    "profile": null,
+    "region": null,
+    "volumes": []
+   },
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    },
+    {
+     "key": [
+      null,
+      null,
+      "list"
+     ],
+     "expires": 40.5,
+     "payload": {
+      "ok": true,
+      "profile": null,
+      "region": null,
+      "volumes": []
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "orphans_route-37",
+  "op": "orphans_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "error_stage": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     }
+    ]
+   },
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "list"
+   ],
+   "refresh": false
+  }
+ },
+ {
+  "name": "orphans_route-38",
+  "op": "orphans_route",
+  "input": {
+   "profile": null,
+   "region": null,
+   "refresh": true,
+   "default_profile": "ACCOUNT2",
+   "cli_region": "us-sanjose-1",
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "error_stage": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "ACCOUNT2",
+    "region": "us-sanjose-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     }
+    ]
+   },
+   "cache_key": [
+    "ACCOUNT2",
+    "us-sanjose-1",
+    "list"
+   ],
+   "refresh": true
+  }
+ },
+ {
+  "name": "orphans_route-39",
+  "op": "orphans_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "error_stage": "resolve_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "orphans_route-40",
+  "op": "orphans_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "error_stage": "resolve_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   }
+  }
+ },
+ {
+  "name": "orphans_route-41",
+  "op": "orphans_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "error_stage": "payload_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "orphans_route-42",
+  "op": "orphans_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "error_stage": "payload_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   }
+  }
+ },
+ {
+  "name": "orphans_route-43",
+  "op": "orphans_route",
+  "input": {
+   "profile": "",
+   "region": "eu-frankfurt-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": null,
+   "payload": null,
+   "error_stage": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "eu-frankfurt-1",
+    "volumes": []
+   },
+   "cache_key": [
+    "DEFAULT",
+    "eu-frankfurt-1",
+    "list"
+   ],
+   "refresh": false
+  }
+ },
+ {
+  "name": "volumes_list_route-44",
+  "op": "volumes_list_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "error_stage": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "cache_key": [
+    "DEFAULT",
+    "ap-singapore-1",
+    "list"
+   ],
+   "refresh": false
+  }
+ },
+ {
+  "name": "volumes_list_route-45",
+  "op": "volumes_list_route",
+  "input": {
+   "profile": null,
+   "region": null,
+   "refresh": true,
+   "default_profile": "ACCOUNT2",
+   "cli_region": "us-sanjose-1",
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "error_stage": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "ACCOUNT2",
+    "region": "us-sanjose-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "cache_key": [
+    "ACCOUNT2",
+    "us-sanjose-1",
+    "list"
+   ],
+   "refresh": true
+  }
+ },
+ {
+  "name": "volumes_list_route-46",
+  "op": "volumes_list_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "error_stage": "resolve_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "volumes_list_route-47",
+  "op": "volumes_list_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "error_stage": "resolve_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   }
+  }
+ },
+ {
+  "name": "volumes_list_route-48",
+  "op": "volumes_list_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "error_stage": "payload_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "volumes_list_route-49",
+  "op": "volumes_list_route",
+  "input": {
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "payload": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "ap-singapore-1",
+    "volumes": [
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "attachmentId": "att-1",
+      "displayName": "boot-1",
+      "sizeInGBs": 47,
+      "vpusPerGB": 10,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+      "instanceName": "AMD_2026-12-01",
+      "attached": true,
+      "attachmentState": "ATTACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-01T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+      "display-name": "boot-1",
+      "size-in-gbs": 47,
+      "vpus-per-gb": 10,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-01T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "attachmentId": "att-2",
+      "displayName": "boot-2",
+      "sizeInGBs": 50,
+      "vpusPerGB": 20,
+      "lifecycleState": "AVAILABLE",
+      "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+      "instanceName": "ARM_2026-12-02",
+      "attached": false,
+      "attachmentState": "DETACHED",
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "timeCreated": "2026-12-02T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+      "display-name": "boot-2",
+      "size-in-gbs": 50,
+      "vpus-per-gb": 20,
+      "lifecycle-state": "AVAILABLE",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+      "time-created": "2026-12-02T00:00:00Z"
+     },
+     {
+      "volumeId": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "attachmentId": null,
+      "displayName": "boot-3",
+      "sizeInGBs": 100,
+      "vpusPerGB": 0,
+      "lifecycleState": "TERMINATED",
+      "instanceId": null,
+      "instanceName": null,
+      "attached": false,
+      "attachmentState": null,
+      "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "timeCreated": "2026-12-03T00:00:00Z",
+      "id": "ocid1.bootvolume.oc1.us-sanjose-1.aaaaaaaavolume0003",
+      "display-name": "boot-3",
+      "size-in-gbs": 100,
+      "vpus-per-gb": 0,
+      "lifecycle-state": "TERMINATED",
+      "availability-domain": "Uocm:AP-SINGAPORE-1-AD-2",
+      "time-created": "2026-12-03T00:00:00Z"
+     }
+    ]
+   },
+   "error_stage": "payload_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   }
+  }
+ },
+ {
+  "name": "volumes_list_route-50",
+  "op": "volumes_list_route",
+  "input": {
+   "profile": "",
+   "region": "eu-frankfurt-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": null,
+   "payload": null,
+   "error_stage": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "region": "eu-frankfurt-1",
+    "volumes": []
+   },
+   "cache_key": [
+    "DEFAULT",
+    "eu-frankfurt-1",
+    "list"
+   ],
+   "refresh": false
+  }
+ },
+ {
+  "name": "volume_detail_route-51",
+  "op": "volume_detail_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "now": 500,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": {
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+    }
+   },
+   "cached": true,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_detail_route-52",
+  "op": "volume_detail_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "now": 900,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": "att-1",
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "AMD_2026-12-01",
+     "attached": true,
+     "attachmentState": "ATTACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 930,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+       "attachmentId": "att-1",
+       "displayName": "boot-1",
+       "sizeInGBs": 47,
+       "vpusPerGB": 10,
+       "lifecycleState": "AVAILABLE",
+       "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+       "instanceName": "AMD_2026-12-01",
+       "attached": true,
+       "attachmentState": "ATTACHED",
+       "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+       "timeCreated": "2026-12-01T00:00:00Z",
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+       "display-name": "boot-1",
+       "size-in-gbs": 47,
+       "vpus-per-gb": 10,
+       "lifecycle-state": "AVAILABLE",
+       "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+       "time-created": "2026-12-01T00:00:00Z"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_detail_route-53",
+  "op": "volume_detail_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": true,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "now": 500,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": "att-1",
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "AMD_2026-12-01",
+     "attached": true,
+     "attachmentState": "ATTACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 530,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+       "attachmentId": "att-1",
+       "displayName": "boot-1",
+       "sizeInGBs": 47,
+       "vpusPerGB": 10,
+       "lifecycleState": "AVAILABLE",
+       "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+       "instanceName": "AMD_2026-12-01",
+       "attached": true,
+       "attachmentState": "ATTACHED",
+       "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+       "timeCreated": "2026-12-01T00:00:00Z",
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+       "display-name": "boot-1",
+       "size-in-gbs": 47,
+       "vpus-per-gb": 10,
+       "lifecycle-state": "AVAILABLE",
+       "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+       "time-created": "2026-12-01T00:00:00Z"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_detail_route-54",
+  "op": "volume_detail_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "now": 500,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "get_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": {
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+    }
+   },
+   "cached": true,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_detail_route-55",
+  "op": "volume_detail_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "now": 950,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "get_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   },
+   "cached": false,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_detail_route-56",
+  "op": "volume_detail_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "now": 950,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "get_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   },
+   "cached": false,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_detail_route-57",
+  "op": "volume_detail_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "now": 950,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "resolve_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   },
+   "cached": false,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_detail_route-58",
+  "op": "volume_detail_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "refresh": false,
+   "default_profile": "DEFAULT",
+   "cli_region": "ap-singapore-1",
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ],
+   "now": 950,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "resolve_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   },
+   "cached": false,
+   "cache": [
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": []
+     }
+    },
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "list"
+     ],
+     "expires": 1000,
+     "payload": {
+      "ok": true,
+      "volumes": [
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "DEFAULT",
+      "ap-singapore-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+     ],
+     "expires": 900,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+      }
+     }
+    },
+    "junk",
+    {
+     "key": "bad",
+     "expires": 1,
+     "payload": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_detail_route-59",
+  "op": "volume_detail_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+   "profile": null,
+   "region": null,
+   "refresh": false,
+   "default_profile": "ACCOUNT2",
+   "cli_region": "us-sanjose-1",
+   "cache": [],
+   "now": 0,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+    "attachmentId": "att-2",
+    "displayName": "boot-2",
+    "sizeInGBs": 50,
+    "vpusPerGB": 20,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+    "instanceName": "ARM_2026-12-02",
+    "attached": false,
+    "attachmentState": "DETACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-02T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+    "display-name": "boot-2",
+    "size-in-gbs": 50,
+    "vpus-per-gb": 20,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-02T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "attachmentId": "att-2",
+     "displayName": "boot-2",
+     "sizeInGBs": 50,
+     "vpusPerGB": 20,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "instanceName": "ARM_2026-12-02",
+     "attached": false,
+     "attachmentState": "DETACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-02T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "display-name": "boot-2",
+     "size-in-gbs": 50,
+     "vpus-per-gb": 20,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-02T00:00:00Z"
+    }
+   },
+   "cached": false,
+   "cache": [
+    {
+     "key": [
+      "ACCOUNT2",
+      "us-sanjose-1",
+      "detail:ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002"
+     ],
+     "expires": 30,
+     "payload": {
+      "ok": true,
+      "volume": {
+       "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+       "attachmentId": "att-2",
+       "displayName": "boot-2",
+       "sizeInGBs": 50,
+       "vpusPerGB": 20,
+       "lifecycleState": "AVAILABLE",
+       "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+       "instanceName": "ARM_2026-12-02",
+       "attached": false,
+       "attachmentState": "DETACHED",
+       "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+       "timeCreated": "2026-12-02T00:00:00Z",
+       "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+       "display-name": "boot-2",
+       "size-in-gbs": 50,
+       "vpus-per-gb": 20,
+       "lifecycle-state": "AVAILABLE",
+       "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+       "time-created": "2026-12-02T00:00:00Z"
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_resize_route-60",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 100,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": 47,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": "att-1",
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "AMD_2026-12-01",
+     "attached": true,
+     "attachmentState": "ATTACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "clear": [
+    {
+     "cache": "volumes",
+     "profile": "DEFAULT"
+    },
+    {
+     "cache": "cloudreport"
+    },
+    {
+     "cache": "quota",
+     "profile": "DEFAULT"
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_resize_route-61",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 47,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": 47,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "新容量 47GB 必须大于当前容量 47GB"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_resize_route-62",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 40,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": 47,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "新容量 40GB 必须大于当前容量 47GB"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_resize_route-63",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 100,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": null,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": "att-1",
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "AMD_2026-12-01",
+     "attached": true,
+     "attachmentState": "ATTACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "clear": [
+    {
+     "cache": "volumes",
+     "profile": "DEFAULT"
+    },
+    {
+     "cache": "cloudreport"
+    },
+    {
+     "cache": "quota",
+     "profile": "DEFAULT"
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_resize_route-64",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 100,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": {
+    "size-in-gbs": 47
+   },
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": "att-1",
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "AMD_2026-12-01",
+     "attached": true,
+     "attachmentState": "ATTACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "clear": [
+    {
+     "cache": "volumes",
+     "profile": "DEFAULT"
+    },
+    {
+     "cache": "cloudreport"
+    },
+    {
+     "cache": "quota",
+     "profile": "DEFAULT"
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_resize_route-65",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 47,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": {
+    "sizeInGBs": 47
+   },
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "新容量 47GB 必须大于当前容量 47GB"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_resize_route-66",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 100,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": 47,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "resolve_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_resize_route-67",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 100,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": 47,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "resolve_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_resize_route-68",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 100,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": 47,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "current_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_resize_route-69",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 100,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": 47,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "current_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_resize_route-70",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 100,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": 47,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "resize_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_resize_route-71",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 100,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": 47,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "resize_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_resize_route-72",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 40,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": 47,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "resize_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "新容量 40GB 必须大于当前容量 47GB"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_resize_route-73",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 100.5,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": 47.5,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": "att-1",
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "AMD_2026-12-01",
+     "attached": true,
+     "attachmentState": "ATTACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "clear": [
+    {
+     "cache": "volumes",
+     "profile": "DEFAULT"
+    },
+    {
+     "cache": "cloudreport"
+    },
+    {
+     "cache": "quota",
+     "profile": "DEFAULT"
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_resize_route-74",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 47.5,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "current": 47.5,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "新容量 47.5GB 必须大于当前容量 47.5GB"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_resize_route-75",
+  "op": "volume_resize_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "size": 100,
+   "profile": null,
+   "region": null,
+   "default_profile": "ACCOUNT2",
+   "current": 47,
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": "att-1",
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "AMD_2026-12-01",
+     "attached": true,
+     "attachmentState": "ATTACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "clear": [
+    {
+     "cache": "volumes",
+     "profile": "ACCOUNT2"
+    },
+    {
+     "cache": "cloudreport"
+    },
+    {
+     "cache": "quota",
+     "profile": "ACCOUNT2"
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_vpus_route-76",
+  "op": "volume_vpus_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "vpus": 20,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "attachmentId": "att-1",
+     "displayName": "boot-1",
+     "sizeInGBs": 47,
+     "vpusPerGB": 10,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+     "instanceName": "AMD_2026-12-01",
+     "attached": true,
+     "attachmentState": "ATTACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-01T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+     "display-name": "boot-1",
+     "size-in-gbs": 47,
+     "vpus-per-gb": 10,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-01T00:00:00Z"
+    }
+   },
+   "clear": [
+    {
+     "cache": "volumes",
+     "profile": "DEFAULT"
+    }
+   ],
+   "underlying_validation": "vpus"
+  }
+ },
+ {
+  "name": "volume_delete_route-77",
+  "op": "volume_delete_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "error_stage": null,
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001"
+   },
+   "clear": [
+    {
+     "cache": "volumes",
+     "profile": "DEFAULT"
+    },
+    {
+     "cache": "cloudreport"
+    },
+    {
+     "cache": "quota",
+     "profile": "DEFAULT"
+    }
+   ]
+  }
+ },
+ {
+  "name": "volume_vpus_route-78",
+  "op": "volume_vpus_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "vpus": 20,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "resolve_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_delete_route-79",
+  "op": "volume_delete_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "error_stage": "resolve_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_vpus_route-80",
+  "op": "volume_vpus_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "vpus": 20,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "resolve_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_delete_route-81",
+  "op": "volume_delete_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "error_stage": "resolve_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_vpus_route-82",
+  "op": "volume_vpus_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "vpus": 20,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "action_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_delete_route-83",
+  "op": "volume_delete_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "error_stage": "action_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_vpus_route-84",
+  "op": "volume_vpus_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "vpus": 20,
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "attachmentId": "att-1",
+    "displayName": "boot-1",
+    "sizeInGBs": 47,
+    "vpusPerGB": 10,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instanceName": "AMD_2026-12-01",
+    "attached": true,
+    "attachmentState": "ATTACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-01T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+    "display-name": "boot-1",
+    "size-in-gbs": 47,
+    "vpus-per-gb": 10,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-01T00:00:00Z"
+   },
+   "error_stage": "action_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_delete_route-85",
+  "op": "volume_delete_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0001",
+   "profile": "DEFAULT",
+   "region": "ap-singapore-1",
+   "default_profile": "DEFAULT",
+   "error_stage": "action_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   },
+   "clear": []
+  }
+ },
+ {
+  "name": "volume_vpus_route-86",
+  "op": "volume_vpus_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+   "vpus": 0,
+   "profile": null,
+   "region": null,
+   "default_profile": "ACCOUNT2",
+   "volume": {
+    "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+    "attachmentId": "att-2",
+    "displayName": "boot-2",
+    "sizeInGBs": 50,
+    "vpusPerGB": 20,
+    "lifecycleState": "AVAILABLE",
+    "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+    "instanceName": "ARM_2026-12-02",
+    "attached": false,
+    "attachmentState": "DETACHED",
+    "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "timeCreated": "2026-12-02T00:00:00Z",
+    "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+    "display-name": "boot-2",
+    "size-in-gbs": 50,
+    "vpus-per-gb": 20,
+    "lifecycle-state": "AVAILABLE",
+    "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+    "time-created": "2026-12-02T00:00:00Z"
+   },
+   "error_stage": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume": {
+     "volumeId": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "attachmentId": "att-2",
+     "displayName": "boot-2",
+     "sizeInGBs": 50,
+     "vpusPerGB": 20,
+     "lifecycleState": "AVAILABLE",
+     "instanceId": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance02",
+     "instanceName": "ARM_2026-12-02",
+     "attached": false,
+     "attachmentState": "DETACHED",
+     "availabilityDomain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "timeCreated": "2026-12-02T00:00:00Z",
+     "id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+     "display-name": "boot-2",
+     "size-in-gbs": 50,
+     "vpus-per-gb": 20,
+     "lifecycle-state": "AVAILABLE",
+     "availability-domain": "Uocm:AP-SINGAPORE-1-AD-1",
+     "time-created": "2026-12-02T00:00:00Z"
+    }
+   },
+   "clear": [
+    {
+     "cache": "volumes",
+     "profile": "ACCOUNT2"
+    }
+   ],
+   "underlying_validation": "vpus"
+  }
+ },
+ {
+  "name": "volume_delete_route-87",
+  "op": "volume_delete_route",
+  "input": {
+   "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002",
+   "profile": null,
+   "region": null,
+   "default_profile": "ACCOUNT2",
+   "error_stage": null,
+   "error_text": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "volume_id": "ocid1.bootvolume.oc1.ap-singapore-1.aaaaaaaavolume0002"
+   },
+   "clear": [
+    {
+     "cache": "volumes",
+     "profile": "ACCOUNT2"
+    },
+    {
+     "cache": "cloudreport"
+    },
+    {
+     "cache": "quota",
+     "profile": "ACCOUNT2"
+    }
+   ]
+  }
+ },
+ {
+  "name": "volumes_body_required-88",
+  "op": "volumes_body_required",
+  "input": {},
+  "expected": {
+   "resize": {
+    "size_in_gbs": "int",
+    "required": [
+     "size_in_gbs"
+    ]
+   },
+   "vpus": {
+    "vpus_per_gb": "int",
+    "required": [
+     "vpus_per_gb"
+    ]
+   }
+  }
+ },
+ {
+  "name": "volumes_constants-89",
+  "op": "volumes_constants",
+  "input": {},
+  "expected": {
+   "cache_ttl": 30,
+   "attached_states": [
+    "ATTACHED",
+    "ATTACHING"
+   ],
+   "workers": 2,
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/volumes/orphans"
+    },
+    {
+     "method": "GET",
+     "path": "/api/volumes"
+    },
+    {
+     "method": "GET",
+     "path": "/api/volumes/{volume_id}"
+    },
+    {
+     "method": "POST",
+     "path": "/api/volumes/{volume_id}/resize"
+    },
+    {
+     "method": "POST",
+     "path": "/api/volumes/{volume_id}/vpus"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/volumes/{volume_id}"
+    }
+   ]
+  }
+ }
+]

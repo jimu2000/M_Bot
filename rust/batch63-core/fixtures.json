@@ -1,0 +1,3714 @@
+[
+ {
+  "name": "parse_target-0",
+  "op": "parse_target",
+  "input": {
+   "value": 47
+  },
+  "expected": [
+   true,
+   47
+  ]
+ },
+ {
+  "name": "parse_target-1",
+  "op": "parse_target",
+  "input": {
+   "value": "47"
+  },
+  "expected": [
+   true,
+   47
+  ]
+ },
+ {
+  "name": "parse_target-2",
+  "op": "parse_target",
+  "input": {
+   "value": " 47 "
+  },
+  "expected": [
+   true,
+   47
+  ]
+ },
+ {
+  "name": "parse_target-3",
+  "op": "parse_target",
+  "input": {
+   "value": "+47"
+  },
+  "expected": [
+   true,
+   47
+  ]
+ },
+ {
+  "name": "parse_target-4",
+  "op": "parse_target",
+  "input": {
+   "value": "4_7"
+  },
+  "expected": [
+   true,
+   47
+  ]
+ },
+ {
+  "name": "parse_target-5",
+  "op": "parse_target",
+  "input": {
+   "value": 0
+  },
+  "expected": [
+   false,
+   "target_size_gb 必须是正整数（GB）"
+  ]
+ },
+ {
+  "name": "parse_target-6",
+  "op": "parse_target",
+  "input": {
+   "value": -1
+  },
+  "expected": [
+   false,
+   "target_size_gb 必须是正整数（GB）"
+  ]
+ },
+ {
+  "name": "parse_target-7",
+  "op": "parse_target",
+  "input": {
+   "value": "0"
+  },
+  "expected": [
+   false,
+   "target_size_gb 必须是正整数（GB）"
+  ]
+ },
+ {
+  "name": "parse_target-8",
+  "op": "parse_target",
+  "input": {
+   "value": "abc"
+  },
+  "expected": [
+   false,
+   "target_size_gb 必须是正整数（GB）"
+  ]
+ },
+ {
+  "name": "parse_target-9",
+  "op": "parse_target",
+  "input": {
+   "value": null
+  },
+  "expected": [
+   false,
+   "target_size_gb 必须是正整数（GB）"
+  ]
+ },
+ {
+  "name": "parse_target-10",
+  "op": "parse_target",
+  "input": {
+   "value": true
+  },
+  "expected": [
+   false,
+   "target_size_gb 必须是正整数（GB）"
+  ]
+ },
+ {
+  "name": "parse_target-11",
+  "op": "parse_target",
+  "input": {
+   "value": 47.0
+  },
+  "expected": [
+   false,
+   "target_size_gb 必须是正整数（GB）"
+  ]
+ },
+ {
+  "name": "parse_target-12",
+  "op": "parse_target",
+  "input": {
+   "value": ""
+  },
+  "expected": [
+   false,
+   "target_size_gb 必须是正整数（GB）"
+  ]
+ },
+ {
+  "name": "parse_target-13",
+  "op": "parse_target",
+  "input": {
+   "value": "47.5"
+  },
+  "expected": [
+   false,
+   "target_size_gb 必须是正整数（GB）"
+  ]
+ },
+ {
+  "name": "safe_public_ip-14",
+  "op": "safe_public_ip",
+  "input": {
+   "ip": "192.0.2.10",
+   "error": null
+  },
+  "expected": "192.0.2.10"
+ },
+ {
+  "name": "safe_public_ip-15",
+  "op": "safe_public_ip",
+  "input": {
+   "ip": "192.0.2.10",
+   "error": "oci"
+  },
+  "expected": null
+ },
+ {
+  "name": "safe_public_ip-16",
+  "op": "safe_public_ip",
+  "input": {
+   "ip": null,
+   "error": null
+  },
+  "expected": null
+ },
+ {
+  "name": "safe_public_ip-17",
+  "op": "safe_public_ip",
+  "input": {
+   "ip": "",
+   "error": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "safe_public_ip-18",
+  "op": "safe_public_ip",
+  "input": {
+   "ip": null,
+   "error": "x"
+  },
+  "expected": null
+ },
+ {
+  "name": "resolve_inputs-19",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "display-name": "AMD_2026-12-01",
+    "lifecycle-state": "STOPPED"
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   true,
+   {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  ]
+ },
+ {
+  "name": "resolve_inputs-20",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "display-name": "AMD_2026-12-01",
+    "lifecycle-state": "RUNNING"
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": false
+  },
+  "expected": [
+   true,
+   {
+    "instance_name": "AMD_2026-12-01",
+    "state": "RUNNING",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  ]
+ },
+ {
+  "name": "resolve_inputs-21",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "display-name": "AMD_2026-12-01",
+    "lifecycle-state": "RUNNING"
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   false,
+   "实例当前正在运行，请先停止实例再缩容启动盘"
+  ]
+ },
+ {
+  "name": "resolve_inputs-22",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "lifecycle-state": "provisioning"
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   false,
+   "实例当前状态是 PROVISIONING，只有已停止的实例才能缩容启动盘"
+  ]
+ },
+ {
+  "name": "resolve_inputs-23",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {},
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   false,
+   "实例当前状态是 未知，只有已停止的实例才能缩容启动盘"
+  ]
+ },
+ {
+  "name": "resolve_inputs-24",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "data": {
+     "display-name": "AMD_2026-12-01",
+     "lifecycle-state": "STOPPED"
+    }
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   true,
+   {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  ]
+ },
+ {
+  "name": "resolve_inputs-25",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "display-name": "AMD_2026-12-01",
+    "lifecycle-state": "STOPPED"
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "CREATING",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   false,
+   "备份当前状态是 CREATING，只有 AVAILABLE 状态的备份才能缩容"
+  ]
+ },
+ {
+  "name": "resolve_inputs-26",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "display-name": "AMD_2026-12-01",
+    "lifecycle-state": "STOPPED"
+   },
+   "backup": {},
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   false,
+   "备份当前状态是 未知，只有 AVAILABLE 状态的备份才能缩容"
+  ]
+ },
+ {
+  "name": "resolve_inputs-27",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "display-name": "AMD_2026-12-01",
+    "lifecycle-state": "STOPPED"
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {},
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   false,
+   "查不到旧启动盘的大小"
+  ]
+ },
+ {
+  "name": "resolve_inputs-28",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "display-name": "AMD_2026-12-01",
+    "lifecycle-state": "STOPPED"
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {},
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   false,
+   "查不到新启动盘的大小"
+  ]
+ },
+ {
+  "name": "resolve_inputs-29",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "display-name": "AMD_2026-12-01",
+    "lifecycle-state": "STOPPED"
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {
+    "size-in-gbs": 50
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   false,
+   "新启动盘实际大小是 50GB，与目标大小 47GB 不符"
+  ]
+ },
+ {
+  "name": "resolve_inputs-30",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "display-name": "AMD_2026-12-01",
+    "lifecycle-state": "STOPPED"
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size-in-gbs": 47
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   false,
+   "新启动盘 47GB 不比旧启动盘 47GB 小，无法缩容"
+  ]
+ },
+ {
+  "name": "resolve_inputs-31",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "display-name": "AMD_2026-12-01",
+    "lifecycle-state": "STOPPED"
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size-in-gbs": 40
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   false,
+   "新启动盘 47GB 不比旧启动盘 40GB 小，无法缩容"
+  ]
+ },
+ {
+  "name": "resolve_inputs-32",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "display-name": "AMD_2026-12-01",
+    "lifecycle-state": "STOPPED"
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "STOPPED"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   false,
+   "辅助实例当前状态是 STOPPED，只有运行中的实例才能作辅助机"
+  ]
+ },
+ {
+  "name": "resolve_inputs-33",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "display-name": "AMD_2026-12-01",
+    "lifecycle-state": "STOPPED"
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {},
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   false,
+   "辅助实例当前状态是 未知，只有运行中的实例才能作辅助机"
+  ]
+ },
+ {
+  "name": "resolve_inputs-34",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": null,
+   "backup": null,
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   false,
+   "实例当前状态是 未知，只有已停止的实例才能缩容启动盘"
+  ]
+ },
+ {
+  "name": "resolve_inputs-35",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "display-name": "AMD_2026-12-01",
+    "lifecycle-state": "STOPPED"
+   },
+   "backup": {
+    "display-name": "bk-name",
+    "lifecycle-state": "AVAILABLE",
+    "size-in-gbs": 100
+   },
+   "old": {
+    "size": 100
+   },
+   "new": {
+    "size_in_gbs": 47.0
+   },
+   "helper": {
+    "display-name": "helper",
+    "lifecycle-state": "RUNNING"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   true,
+   {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size": 100
+    },
+    "new_volume": {
+     "size_in_gbs": 47.0
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47.0,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  ]
+ },
+ {
+  "name": "resolve_inputs-36",
+  "op": "resolve_inputs",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "detail": {
+    "lifecycle_state": "stopped"
+   },
+   "backup": {
+    "state": "available",
+    "size": 90
+   },
+   "old": {
+    "size-in-gbs": 100
+   },
+   "new": {
+    "size-in-gbs": 47
+   },
+   "helper": {
+    "state": "running"
+   },
+   "helper_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+   "backup_id": "bk-1",
+   "target": 47,
+   "require_stopped": true
+  },
+  "expected": [
+   true,
+   {
+    "instance_name": "ce01",
+    "state": "STOPPED",
+    "backup_name": "bk-1",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 90,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "0001",
+    "helper_state": "RUNNING"
+   }
+  ]
+ },
+ {
+  "name": "plan_route-37",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "require_stopped": false,
+   "call": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47
+   },
+   "body": {
+    "ok": true,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "delete_old": true,
+    "delete_backup": false,
+    "backup_note": "备份是安全网，只有开机验证通过后才删，验证没通过不删。",
+    "singapore_total_after_gb": 41
+   }
+  }
+ },
+ {
+  "name": "plan_route-38",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": false,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "require_stopped": false,
+   "call": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47
+   },
+   "body": {
+    "ok": true,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "delete_old": false,
+    "delete_backup": false,
+    "backup_note": "备份是安全网，只有开机验证通过后才删，验证没通过不删。",
+    "singapore_total_after_gb": 141
+   }
+  }
+ },
+ {
+  "name": "plan_route-39",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": true
+   },
+   "total_now": 141.5,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "require_stopped": false,
+   "call": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47
+   },
+   "body": {
+    "ok": true,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "delete_old": true,
+    "delete_backup": true,
+    "backup_note": "备份是安全网，只有开机验证通过后才删，验证没通过不删。",
+    "singapore_total_after_gb": 41.5
+   }
+  }
+ },
+ {
+  "name": "plan_route-40",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "  ",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "new_volume_id 不能为空"
+   }
+  }
+ },
+ {
+  "name": "plan_route-41",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": null,
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "new_volume_id 不能为空"
+   }
+  }
+ },
+ {
+  "name": "plan_route-42",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "  ",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "old_volume_id 不能为空"
+   }
+  }
+ },
+ {
+  "name": "plan_route-43",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": null,
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "old_volume_id 不能为空"
+   }
+  }
+ },
+ {
+  "name": "plan_route-44",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "  ",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "backup_id 不能为空"
+   }
+  }
+ },
+ {
+  "name": "plan_route-45",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": null,
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "backup_id 不能为空"
+   }
+  }
+ },
+ {
+  "name": "plan_route-46",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "  ",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "helper_instance_id 不能为空"
+   }
+  }
+ },
+ {
+  "name": "plan_route-47",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": null,
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "helper_instance_id 不能为空"
+   }
+  }
+ },
+ {
+  "name": "plan_route-48",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 0,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_size_gb 必须是正整数（GB）"
+   }
+  }
+ },
+ {
+  "name": "plan_route-49",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": "x",
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_size_gb 必须是正整数（GB）"
+   }
+  }
+ },
+ {
+  "name": "plan_route-50",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": null,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_size_gb 必须是正整数（GB）"
+   }
+  }
+ },
+ {
+  "name": "plan_route-51",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": "47",
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "require_stopped": false,
+   "call": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47
+   },
+   "body": {
+    "ok": true,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "delete_old": true,
+    "delete_backup": false,
+    "backup_note": "备份是安全网，只有开机验证通过后才删，验证没通过不删。",
+    "singapore_total_after_gb": 41
+   }
+  }
+ },
+ {
+  "name": "plan_route-52",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "error_stage": "resolve_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "plan_route-53",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "error_stage": "resolve_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   }
+  }
+ },
+ {
+  "name": "plan_route-54",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "error_stage": "total_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "plan_route-55",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "error_stage": "total_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   }
+  }
+ },
+ {
+  "name": "plan_route-56",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": [
+    false,
+    "前置失败"
+   ]
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "前置失败"
+   }
+  }
+ },
+ {
+  "name": "plan_route-57",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": 141,
+   "resolved": [
+    true,
+    {
+     "instance_name": "AMD_2026-12-01",
+     "state": "STOPPED",
+     "backup_name": "bk-name",
+     "backup_state": "AVAILABLE",
+     "backup_size_gb": 100,
+     "old_volume": {
+      "size-in-gbs": 100
+     },
+     "new_volume": {
+      "size-in-gbs": 47
+     },
+     "old_size_gb": 100,
+     "new_size_gb": 47,
+     "helper_name": "helper",
+     "helper_state": "RUNNING"
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "require_stopped": false,
+   "call": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47
+   },
+   "body": {
+    "ok": true,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "delete_old": true,
+    "delete_backup": false,
+    "backup_note": "备份是安全网，只有开机验证通过后才删，验证没通过不删。",
+    "singapore_total_after_gb": 41
+   }
+  }
+ },
+ {
+  "name": "plan_route-58",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false
+   },
+   "total_now": null,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "require_stopped": false,
+   "call": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47
+   },
+   "body": {
+    "ok": true,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "delete_old": true,
+    "delete_backup": false,
+    "backup_note": "备份是安全网，只有开机验证通过后才删，验证没通过不删。",
+    "singapore_total_after_gb": null
+   }
+  }
+ },
+ {
+  "name": "plan_route-59",
+  "op": "plan_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "query": {
+    "new_volume_id": " vol-new ",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": " 47 "
+   },
+   "total_now": 141,
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "require_stopped": false,
+   "call": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47
+   },
+   "body": {
+    "ok": true,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "delete_old": true,
+    "delete_backup": false,
+    "backup_note": "备份是安全网，只有开机验证通过后才删，验证没通过不删。",
+    "singapore_total_after_gb": 41
+   }
+  }
+ },
+ {
+  "name": "shrink_route-60",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "runner": {
+    "helper_ip": "192.0.2.20",
+    "password_present": true,
+    "key_present": false,
+    "key_source": null,
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001"
+   },
+   "params": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "expected_size_gb": 47,
+    "target_ip": "192.0.2.10",
+    "ssh_port": 16789
+   },
+   "notify": {
+    "token_present": true,
+    "chat_present": true
+   },
+   "require_stopped": true,
+   "clear": [
+    "instances:DEFAULT",
+    "volumes:DEFAULT",
+    "quota:DEFAULT",
+    "cloudreport"
+   ],
+   "log": {
+    "username": "admin",
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+   },
+   "body": {
+    "ok": true,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "task_id": "task-1",
+    "message": "启动盘缩容已开始，进度请在任务页查看"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-61",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": false
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请确认缩容（confirm=true）"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-62",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": null,
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请确认缩容（confirm=true）"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-63",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "new_volume_id 不能为空"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-64",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "old_volume_id 不能为空"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-65",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "backup_id 不能为空"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-66",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "helper_instance_id 不能为空"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-67",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 0,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_size_gb 必须是正整数（GB）"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-68",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": -1,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_size_gb 必须是正整数（GB）"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-69",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": true,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_size_gb 必须是正整数（GB）"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-70",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": "47",
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_size_gb 必须是正整数（GB）"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-71",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47.0,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_size_gb 必须是正整数（GB）"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-72",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": null,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "target_size_gb 必须是正整数（GB）"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-73",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin",
+   "error_stage": "resolve_value",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "合成错误"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-74",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin",
+   "error_stage": "resolve_oci",
+   "error_text": "合成错误"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:合成错误>"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-75",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": [
+    false,
+    "前置失败"
+   ],
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "前置失败"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-76",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": null,
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "辅助实例暂无公网 IP，无法直连 SSH"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-77",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "辅助实例暂无公网 IP，无法直连 SSH"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-78",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": false,
+   "guard_key": " /fake/key ",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "runner": {
+    "helper_ip": "192.0.2.20",
+    "password_present": false,
+    "key_present": true,
+    "key_source": "guard_key",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001"
+   },
+   "params": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "expected_size_gb": 47,
+    "target_ip": "192.0.2.10",
+    "ssh_port": 16789
+   },
+   "notify": {
+    "token_present": true,
+    "chat_present": true
+   },
+   "require_stopped": true,
+   "clear": [
+    "instances:DEFAULT",
+    "volumes:DEFAULT",
+    "quota:DEFAULT",
+    "cloudreport"
+   ],
+   "log": {
+    "username": "admin",
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+   },
+   "body": {
+    "ok": true,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "task_id": "task-1",
+    "message": "启动盘缩容已开始，进度请在任务页查看"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-79",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": false,
+   "guard_key": "",
+   "key_exists": true,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "runner": {
+    "helper_ip": "192.0.2.20",
+    "password_present": false,
+    "key_present": true,
+    "key_source": "/root/.ssh/rbot_guard",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001"
+   },
+   "params": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "expected_size_gb": 47,
+    "target_ip": "192.0.2.10",
+    "ssh_port": 16789
+   },
+   "notify": {
+    "token_present": true,
+    "chat_present": true
+   },
+   "require_stopped": true,
+   "clear": [
+    "instances:DEFAULT",
+    "volumes:DEFAULT",
+    "quota:DEFAULT",
+    "cloudreport"
+   ],
+   "log": {
+    "username": "admin",
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+   },
+   "body": {
+    "ok": true,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "task_id": "task-1",
+    "message": "启动盘缩容已开始，进度请在任务页查看"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-80",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": false,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "需先保存辅助实例的 root 密码或配置守护密钥才能直连 SSH"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-81",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": null,
+   "default": "ACCOUNT2",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "runner": {
+    "helper_ip": "192.0.2.20",
+    "password_present": true,
+    "key_present": false,
+    "key_source": null,
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001"
+   },
+   "params": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "expected_size_gb": 47,
+    "target_ip": "192.0.2.10",
+    "ssh_port": 16789
+   },
+   "notify": {
+    "token_present": true,
+    "chat_present": true
+   },
+   "require_stopped": true,
+   "clear": [
+    "instances:ACCOUNT2",
+    "volumes:ACCOUNT2",
+    "quota:ACCOUNT2",
+    "cloudreport"
+   ],
+   "log": {
+    "username": "admin",
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+   },
+   "body": {
+    "ok": true,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "task_id": "task-1",
+    "message": "启动盘缩容已开始，进度请在任务页查看"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-82",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": null,
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": null,
+   "task_id": null,
+   "username": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "runner": {
+    "helper_ip": "192.0.2.20",
+    "password_present": true,
+    "key_present": false,
+    "key_source": null,
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001"
+   },
+   "params": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "expected_size_gb": 47,
+    "target_ip": null,
+    "ssh_port": null
+   },
+   "notify": {
+    "token_present": true,
+    "chat_present": true
+   },
+   "require_stopped": true,
+   "clear": [
+    "instances:DEFAULT",
+    "volumes:DEFAULT",
+    "quota:DEFAULT",
+    "cloudreport"
+   ],
+   "log": {
+    "username": "admin",
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+   },
+   "body": {
+    "ok": true,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "task_id": null,
+    "message": "启动盘缩容已开始，进度请在任务页查看"
+   }
+  }
+ },
+ {
+  "name": "shrink_route-83",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin",
+   "error_stage": "start_value",
+   "sanitized": "该实例正在缩容中"
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "该实例正在缩容中"
+   },
+   "runner": {
+    "helper_ip": "192.0.2.20",
+    "password_present": true,
+    "key_present": false,
+    "key_source": null,
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001"
+   },
+   "params": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "expected_size_gb": 47,
+    "target_ip": "192.0.2.10",
+    "ssh_port": 16789
+   },
+   "notify": {
+    "token_present": true,
+    "chat_present": true
+   }
+  }
+ },
+ {
+  "name": "shrink_route-84",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin",
+   "error_stage": "start_value",
+   "sanitized": "正在换盘，请稍后"
+  },
+  "expected": {
+   "status": 409,
+   "body": {
+    "ok": false,
+    "error": "正在换盘，请稍后"
+   },
+   "runner": {
+    "helper_ip": "192.0.2.20",
+    "password_present": true,
+    "key_present": false,
+    "key_source": null,
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001"
+   },
+   "params": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "expected_size_gb": 47,
+    "target_ip": "192.0.2.10",
+    "ssh_port": 16789
+   },
+   "notify": {
+    "token_present": true,
+    "chat_present": true
+   }
+  }
+ },
+ {
+  "name": "shrink_route-85",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin",
+   "error_stage": "start_value",
+   "error_text": "普通失败"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "普通失败"
+   },
+   "runner": {
+    "helper_ip": "192.0.2.20",
+    "password_present": true,
+    "key_present": false,
+    "key_source": null,
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001"
+   },
+   "params": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "expected_size_gb": 47,
+    "target_ip": "192.0.2.10",
+    "ssh_port": 16789
+   },
+   "notify": {
+    "token_present": true,
+    "chat_present": true
+   }
+  }
+ },
+ {
+  "name": "shrink_route-86",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin",
+   "error_stage": "start_oci",
+   "error_text": "oci boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:oci boom>"
+   },
+   "runner": {
+    "helper_ip": "192.0.2.20",
+    "password_present": true,
+    "key_present": false,
+    "key_source": null,
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001"
+   },
+   "params": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": true,
+    "delete_backup": false,
+    "expected_size_gb": 47,
+    "target_ip": "192.0.2.10",
+    "ssh_port": 16789
+   },
+   "notify": {
+    "token_present": true,
+    "chat_present": true
+   }
+  }
+ },
+ {
+  "name": "shrink_route-87",
+  "op": "shrink_route",
+  "input": {
+   "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+   "body": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": false,
+    "delete_backup": true,
+    "confirm": true
+   },
+   "profile": "DEFAULT",
+   "default": "DEFAULT",
+   "resolved": {
+    "instance_name": "AMD_2026-12-01",
+    "state": "STOPPED",
+    "backup_name": "bk-name",
+    "backup_state": "AVAILABLE",
+    "backup_size_gb": 100,
+    "old_volume": {
+     "size-in-gbs": 100
+    },
+    "new_volume": {
+     "size-in-gbs": 47
+    },
+    "old_size_gb": 100,
+    "new_size_gb": 47,
+    "helper_name": "helper",
+    "helper_state": "RUNNING"
+   },
+   "helper_ip": "192.0.2.20",
+   "target_ip": "192.0.2.10",
+   "password_present": true,
+   "guard_key": "",
+   "key_exists": false,
+   "recorded_port": 16789,
+   "task_id": "task-1",
+   "username": "admin",
+   "notify_token_present": false,
+   "notify_chat_present": false
+  },
+  "expected": {
+   "status": 200,
+   "runner": {
+    "helper_ip": "192.0.2.20",
+    "password_present": true,
+    "key_present": false,
+    "key_source": null,
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001"
+   },
+   "params": {
+    "new_volume_id": "vol-new",
+    "old_volume_id": "vol-old",
+    "backup_id": "bk-1",
+    "helper_instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaahelper0001",
+    "target_size_gb": 47,
+    "delete_old": false,
+    "delete_backup": true,
+    "expected_size_gb": 47,
+    "target_ip": "192.0.2.10",
+    "ssh_port": 16789
+   },
+   "notify": {
+    "token_present": false,
+    "chat_present": false
+   },
+   "require_stopped": true,
+   "clear": [
+    "instances:DEFAULT",
+    "volumes:DEFAULT",
+    "quota:DEFAULT",
+    "cloudreport"
+   ],
+   "log": {
+    "username": "admin",
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01"
+   },
+   "body": {
+    "ok": true,
+    "instance_id": "ocid1.instance.oc1.ap-singapore-1.aaaaaaaainstance01",
+    "task_id": "task-1",
+    "message": "启动盘缩容已开始，进度请在任务页查看"
+   }
+  }
+ },
+ {
+  "name": "shrink_body_defaults-88",
+  "op": "shrink_body_defaults",
+  "input": {},
+  "expected": {
+   "new_volume_id": "",
+   "old_volume_id": "",
+   "backup_id": "",
+   "helper_instance_id": "",
+   "target_size_gb": 0,
+   "delete_old": true,
+   "delete_backup": false,
+   "confirm": false,
+   "required": []
+  }
+ },
+ {
+  "name": "shrink_constants-89",
+  "op": "shrink_constants",
+  "input": {},
+  "expected": {
+   "backup_note": "备份是安全网，只有开机验证通过后才删，验证没通过不删。",
+   "guard_key_path": "/root/.ssh/rbot_guard",
+   "plan_require_stopped": false,
+   "post_require_stopped": true,
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/instances/{instance_id}/boot-shrink/plan"
+    },
+    {
+     "method": "POST",
+     "path": "/api/instances/{instance_id}/boot-shrink"
+    }
+   ]
+  }
+ }
+]

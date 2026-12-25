@@ -1,0 +1,2123 @@
+[
+ {
+  "op": "summarize_profile",
+  "name": "full",
+  "input": {
+   "profile": "DEFAULT",
+   "label": "主账号",
+   "region": "ap-example-1",
+   "instances": [
+    {
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "lifecycle-state": "TERMINATED"
+    },
+    {
+     "lifecycle-state": "TERMINATING"
+    },
+    {}
+   ],
+   "volumes": [
+    {
+     "size-in-gbs": 50
+    },
+    {
+     "size-in-gbs": 47
+    },
+    {}
+   ],
+   "a1": {
+    "usedOcpu": 3,
+    "capOcpu": 4,
+    "usedMem": 18,
+    "capMem": 24
+   },
+   "e2": {
+    "count": 1,
+    "limit": 2
+   }
+  },
+  "expected": {
+   "profile": "DEFAULT",
+   "profileLabel": "主账号",
+   "region": "ap-example-1",
+   "instances": {
+    "total": 4,
+    "byState": {
+     "RUNNING": 2,
+     "STOPPED": 1,
+     "TERMINATED": 1,
+     "TERMINATING": 1,
+     "UNKNOWN": 1
+    }
+   },
+   "volumes": {
+    "count": 3,
+    "totalGB": 97
+   },
+   "quota": {
+    "a1": {
+     "usedOcpu": 3,
+     "capOcpu": 4,
+     "usedMem": 18,
+     "capMem": 24
+    },
+    "e2": {
+     "count": 1,
+     "limit": 2
+    }
+   }
+  }
+ },
+ {
+  "op": "summarize_profile",
+  "name": "empty",
+  "input": {
+   "profile": "P2",
+   "label": null,
+   "region": null,
+   "instances": [],
+   "volumes": [],
+   "a1": null,
+   "e2": null
+  },
+  "expected": {
+   "profile": "P2",
+   "profileLabel": null,
+   "region": null,
+   "instances": {
+    "total": 0,
+    "byState": {}
+   },
+   "volumes": {
+    "count": 0,
+    "totalGB": 0
+   },
+   "quota": {
+    "a1": {
+     "usedOcpu": null,
+     "capOcpu": null,
+     "usedMem": null,
+     "capMem": null
+    },
+    "e2": {
+     "count": null,
+     "limit": null
+    }
+   }
+  }
+ },
+ {
+  "op": "summarize_profile",
+  "name": "float-vol",
+  "input": {
+   "profile": "DEFAULT",
+   "label": "主账号",
+   "region": "ap-example-1",
+   "instances": [
+    {
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "lifecycle-state": "TERMINATED"
+    },
+    {
+     "lifecycle-state": "TERMINATING"
+    },
+    {}
+   ],
+   "volumes": [
+    {
+     "size-in-gbs": 47.5
+    },
+    {
+     "size-in-gbs": "x"
+    },
+    {
+     "size-in-gbs": true
+    }
+   ],
+   "a1": {
+    "usedOcpu": 3,
+    "capOcpu": 4,
+    "usedMem": 18,
+    "capMem": 24
+   },
+   "e2": {
+    "count": 1,
+    "limit": 2
+   }
+  },
+  "expected": {
+   "profile": "DEFAULT",
+   "profileLabel": "主账号",
+   "region": "ap-example-1",
+   "instances": {
+    "total": 4,
+    "byState": {
+     "RUNNING": 2,
+     "STOPPED": 1,
+     "TERMINATED": 1,
+     "TERMINATING": 1,
+     "UNKNOWN": 1
+    }
+   },
+   "volumes": {
+    "count": 3,
+    "totalGB": 47.5
+   },
+   "quota": {
+    "a1": {
+     "usedOcpu": 3,
+     "capOcpu": 4,
+     "usedMem": 18,
+     "capMem": 24
+    },
+    "e2": {
+     "count": 1,
+     "limit": 2
+    }
+   }
+  }
+ },
+ {
+  "op": "summarize_profile",
+  "name": "none-lists",
+  "input": {
+   "profile": "DEFAULT",
+   "label": "主账号",
+   "region": "ap-example-1",
+   "instances": null,
+   "volumes": null,
+   "a1": {
+    "usedOcpu": 3,
+    "capOcpu": 4,
+    "usedMem": 18,
+    "capMem": 24
+   },
+   "e2": {
+    "count": 1,
+    "limit": 2
+   }
+  },
+  "expected": {
+   "profile": "DEFAULT",
+   "profileLabel": "主账号",
+   "region": "ap-example-1",
+   "instances": {
+    "total": 0,
+    "byState": {}
+   },
+   "volumes": {
+    "count": 0,
+    "totalGB": 0
+   },
+   "quota": {
+    "a1": {
+     "usedOcpu": 3,
+     "capOcpu": 4,
+     "usedMem": 18,
+     "capMem": 24
+    },
+    "e2": {
+     "count": 1,
+     "limit": 2
+    }
+   }
+  }
+ },
+ {
+  "op": "summarize_profile",
+  "name": "partial-quota",
+  "input": {
+   "profile": "DEFAULT",
+   "label": "主账号",
+   "region": "ap-example-1",
+   "instances": [
+    {
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "lifecycle-state": "TERMINATED"
+    },
+    {
+     "lifecycle-state": "TERMINATING"
+    },
+    {}
+   ],
+   "volumes": [
+    {
+     "size-in-gbs": 50
+    },
+    {
+     "size-in-gbs": 47
+    },
+    {}
+   ],
+   "a1": {
+    "usedOcpu": 1
+   },
+   "e2": {}
+  },
+  "expected": {
+   "profile": "DEFAULT",
+   "profileLabel": "主账号",
+   "region": "ap-example-1",
+   "instances": {
+    "total": 4,
+    "byState": {
+     "RUNNING": 2,
+     "STOPPED": 1,
+     "TERMINATED": 1,
+     "TERMINATING": 1,
+     "UNKNOWN": 1
+    }
+   },
+   "volumes": {
+    "count": 3,
+    "totalGB": 97
+   },
+   "quota": {
+    "a1": {
+     "usedOcpu": 1,
+     "capOcpu": null,
+     "usedMem": null,
+     "capMem": null
+    },
+    "e2": {
+     "count": null,
+     "limit": null
+    }
+   }
+  }
+ },
+ {
+  "op": "summarize_profile",
+  "name": "order",
+  "input": {
+   "profile": "DEFAULT",
+   "label": "主账号",
+   "region": "ap-example-1",
+   "instances": [
+    {
+     "lifecycle-state": "STOPPED"
+    },
+    {
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   "volumes": [
+    {
+     "size-in-gbs": 50
+    },
+    {
+     "size-in-gbs": 47
+    },
+    {}
+   ],
+   "a1": {
+    "usedOcpu": 3,
+    "capOcpu": 4,
+    "usedMem": 18,
+    "capMem": 24
+   },
+   "e2": {
+    "count": 1,
+    "limit": 2
+   }
+  },
+  "expected": {
+   "profile": "DEFAULT",
+   "profileLabel": "主账号",
+   "region": "ap-example-1",
+   "instances": {
+    "total": 3,
+    "byState": {
+     "STOPPED": 2,
+     "RUNNING": 1
+    }
+   },
+   "volumes": {
+    "count": 3,
+    "totalGB": 97
+   },
+   "quota": {
+    "a1": {
+     "usedOcpu": 3,
+     "capOcpu": 4,
+     "usedMem": 18,
+     "capMem": 24
+    },
+    "e2": {
+     "count": 1,
+     "limit": 2
+    }
+   }
+  }
+ },
+ {
+  "op": "summarize_one",
+  "name": "ok",
+  "input": {
+   "profile": "DEFAULT",
+   "label": "主",
+   "group": {
+    "a": 1
+   },
+   "error_kind": null,
+   "error_text": null
+  },
+  "expected": {
+   "a": 1
+  }
+ },
+ {
+  "op": "summarize_one",
+  "name": "oci",
+  "input": {
+   "profile": "DEFAULT",
+   "label": "主",
+   "group": null,
+   "error_kind": "OCIError",
+   "error_text": "boom"
+  },
+  "expected": {
+   "profile": "DEFAULT",
+   "profileLabel": "主",
+   "error": "<sanitized:boom>"
+  }
+ },
+ {
+  "op": "summarize_one",
+  "name": "value",
+  "input": {
+   "profile": "P2",
+   "label": null,
+   "group": null,
+   "error_kind": "ValueError",
+   "error_text": "bad"
+  },
+  "expected": {
+   "profile": "P2",
+   "profileLabel": null,
+   "error": "<sanitized:bad>"
+  }
+ },
+ {
+  "op": "summarize_one",
+  "name": "other",
+  "input": {
+   "profile": "P2",
+   "label": null,
+   "group": null,
+   "error_kind": "RuntimeError",
+   "error_text": "x"
+  },
+  "expected": {
+   "raise": "RuntimeError"
+  }
+ },
+ {
+  "op": "summarize_one",
+  "name": "empty-kind",
+  "input": {
+   "profile": "P2",
+   "label": null,
+   "group": [
+    1
+   ],
+   "error_kind": "",
+   "error_text": null
+  },
+  "expected": [
+   1
+  ]
+ },
+ {
+  "op": "build_report",
+  "name": "zero",
+  "input": {
+   "profiles": [],
+   "groups": [
+    {
+     "a": 1
+    }
+   ],
+   "now": 1000.9
+  },
+  "expected": {
+   "groups": [],
+   "generatedAtEpochSec": 1000,
+   "execution": "empty",
+   "max_workers": 0
+  }
+ },
+ {
+  "op": "build_report",
+  "name": "one",
+  "input": {
+   "profiles": [
+    "DEFAULT"
+   ],
+   "groups": [
+    {
+     "a": 1
+    }
+   ],
+   "now": 1000
+  },
+  "expected": {
+   "groups": [
+    {
+     "a": 1
+    }
+   ],
+   "generatedAtEpochSec": 1000,
+   "execution": "single",
+   "max_workers": 1
+  }
+ },
+ {
+  "op": "build_report",
+  "name": "many",
+  "input": {
+   "profiles": [
+    "A",
+    "B",
+    "C"
+   ],
+   "groups": [
+    {
+     "a": 1
+    },
+    {
+     "b": 2
+    },
+    {
+     "c": 3
+    }
+   ],
+   "now": 2000.5
+  },
+  "expected": {
+   "groups": [
+    {
+     "a": 1
+    },
+    {
+     "b": 2
+    },
+    {
+     "c": 3
+    }
+   ],
+   "generatedAtEpochSec": 2000,
+   "execution": "parallel",
+   "max_workers": 3
+  }
+ },
+ {
+  "op": "build_report",
+  "name": "none",
+  "input": {
+   "profiles": null,
+   "groups": null,
+   "now": null
+  },
+  "expected": {
+   "groups": [],
+   "generatedAtEpochSec": 0,
+   "execution": "empty",
+   "max_workers": 0
+  }
+ },
+ {
+  "op": "build_report",
+  "name": "neg-now",
+  "input": {
+   "profiles": [
+    "A"
+   ],
+   "groups": [],
+   "now": -1.5
+  },
+  "expected": {
+   "groups": [],
+   "generatedAtEpochSec": -1,
+   "execution": "single",
+   "max_workers": 1
+  }
+ },
+ {
+  "op": "report_route",
+  "name": "cache-hit",
+  "input": {
+   "refresh": false,
+   "entry": {
+    "expires": 100,
+    "payload": {
+     "groups": []
+    }
+   },
+   "monotonic": 50,
+   "payload": {
+    "groups": [
+     1
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "groups": [],
+    "ok": true
+   },
+   "cached": true
+  }
+ },
+ {
+  "op": "report_route",
+  "name": "cache-expired",
+  "input": {
+   "refresh": false,
+   "entry": {
+    "expires": 100,
+    "payload": {
+     "groups": []
+    }
+   },
+   "monotonic": 100,
+   "payload": {
+    "groups": [
+     1
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "groups": [
+     1
+    ],
+    "ok": true
+   },
+   "cached": false,
+   "cache_expires": 160.0
+  }
+ },
+ {
+  "op": "report_route",
+  "name": "refresh",
+  "input": {
+   "refresh": true,
+   "entry": {
+    "expires": 100,
+    "payload": {
+     "groups": []
+    }
+   },
+   "monotonic": 50,
+   "payload": {
+    "groups": [
+     1
+    ]
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "groups": [
+     1
+    ],
+    "ok": true
+   },
+   "cached": false,
+   "cache_expires": 110.0
+  }
+ },
+ {
+  "op": "report_route",
+  "name": "no-entry",
+  "input": {
+   "refresh": false,
+   "entry": null,
+   "monotonic": 50,
+   "payload": {
+    "groups": []
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "groups": [],
+    "ok": true
+   },
+   "cached": false,
+   "cache_expires": 110.0
+  }
+ },
+ {
+  "op": "report_route",
+  "name": "empty-entry",
+  "input": {
+   "refresh": false,
+   "entry": {},
+   "monotonic": 50,
+   "payload": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "result": null,
+    "ok": true
+   },
+   "cached": false,
+   "cache_expires": 110.0
+  }
+ },
+ {
+  "op": "favorites_file",
+  "name": "dir",
+  "input": {
+   "data_dir": "/srv/data"
+  },
+  "expected": "/srv/data/term_favorites.json"
+ },
+ {
+  "op": "favorites_file",
+  "name": "slash",
+  "input": {
+   "data_dir": "/srv/data/"
+  },
+  "expected": "/srv/data/term_favorites.json"
+ },
+ {
+  "op": "favorites_file",
+  "name": "empty",
+  "input": {
+   "data_dir": ""
+  },
+  "expected": "term_favorites.json"
+ },
+ {
+  "op": "favorites_file",
+  "name": "none",
+  "input": {
+   "data_dir": null
+  },
+  "expected": "term_favorites.json"
+ },
+ {
+  "op": "load_favorites",
+  "name": "ok",
+  "input": {
+   "data": {
+    "version": 9,
+    "items": [
+     {
+      "id": "a",
+      "name": "x"
+     },
+     {
+      "id": ""
+     },
+     {
+      "name": "y"
+     },
+     "junk"
+    ]
+   },
+   "load_error": null
+  },
+  "expected": {
+   "version": 1,
+   "items": [
+    {
+     "id": "a",
+     "name": "x"
+    }
+   ]
+  }
+ },
+ {
+  "op": "load_favorites",
+  "name": "error",
+  "input": {
+   "data": {
+    "items": [
+     {
+      "id": "a"
+     }
+    ]
+   },
+   "load_error": "OSError"
+  },
+  "expected": {
+   "version": 1,
+   "items": []
+  }
+ },
+ {
+  "op": "load_favorites",
+  "name": "not-dict",
+  "input": {
+   "data": [
+    1
+   ],
+   "load_error": null
+  },
+  "expected": {
+   "version": 1,
+   "items": []
+  }
+ },
+ {
+  "op": "load_favorites",
+  "name": "items-not-list",
+  "input": {
+   "data": {
+    "items": {}
+   },
+   "load_error": null
+  },
+  "expected": {
+   "version": 1,
+   "items": []
+  }
+ },
+ {
+  "op": "load_favorites",
+  "name": "empty",
+  "input": {
+   "data": {
+    "items": []
+   },
+   "load_error": null
+  },
+  "expected": {
+   "version": 1,
+   "items": []
+  }
+ },
+ {
+  "op": "add_favorite",
+  "name": "ok",
+  "input": {
+   "name": "日志",
+   "command": "tail -f /var/log/app.log",
+   "host_id": "host-1",
+   "uuid_hex": "abcdef0123456789",
+   "items": []
+  },
+  "expected": [
+   true,
+   {
+    "id": "abcdef012345",
+    "name": "日志",
+    "command": "tail -f /var/log/app.log",
+    "hostId": "host-1"
+   },
+   [
+    {
+     "id": "abcdef012345",
+     "name": "日志",
+     "command": "tail -f /var/log/app.log",
+     "hostId": "host-1"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "add_favorite",
+  "name": "strip",
+  "input": {
+   "name": "  日志  ",
+   "command": "  ls  ",
+   "host_id": null,
+   "uuid_hex": "abcdef0123456789",
+   "items": [
+    {
+     "id": "old"
+    }
+   ]
+  },
+  "expected": [
+   true,
+   {
+    "id": "abcdef012345",
+    "name": "日志",
+    "command": "ls",
+    "hostId": ""
+   },
+   [
+    {
+     "id": "old"
+    },
+    {
+     "id": "abcdef012345",
+     "name": "日志",
+     "command": "ls",
+     "hostId": ""
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "add_favorite",
+  "name": "no-name",
+  "input": {
+   "name": "  ",
+   "command": "tail -f /var/log/app.log",
+   "host_id": "host-1",
+   "uuid_hex": "abcdef0123456789",
+   "items": []
+  },
+  "expected": [
+   false,
+   "收藏名称不能为空"
+  ]
+ },
+ {
+  "op": "add_favorite",
+  "name": "no-command",
+  "input": {
+   "name": "日志",
+   "command": "",
+   "host_id": "host-1",
+   "uuid_hex": "abcdef0123456789",
+   "items": []
+  },
+  "expected": [
+   false,
+   "收藏命令不能为空"
+  ]
+ },
+ {
+  "op": "add_favorite",
+  "name": "both-empty",
+  "input": {
+   "name": "",
+   "command": "",
+   "host_id": "host-1",
+   "uuid_hex": "abcdef0123456789",
+   "items": []
+  },
+  "expected": [
+   false,
+   "收藏名称不能为空"
+  ]
+ },
+ {
+  "op": "add_favorite",
+  "name": "name-long",
+  "input": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "command": "tail -f /var/log/app.log",
+   "host_id": "host-1",
+   "uuid_hex": "abcdef0123456789",
+   "items": []
+  },
+  "expected": [
+   false,
+   "收藏名称不能超过 100 个字符"
+  ]
+ },
+ {
+  "op": "add_favorite",
+  "name": "name-max",
+  "input": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "command": "tail -f /var/log/app.log",
+   "host_id": "host-1",
+   "uuid_hex": "abcdef0123456789",
+   "items": []
+  },
+  "expected": [
+   true,
+   {
+    "id": "abcdef012345",
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "command": "tail -f /var/log/app.log",
+    "hostId": "host-1"
+   },
+   [
+    {
+     "id": "abcdef012345",
+     "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "command": "tail -f /var/log/app.log",
+     "hostId": "host-1"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "add_favorite",
+  "name": "command-long",
+  "input": {
+   "name": "日志",
+   "command": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "host_id": "host-1",
+   "uuid_hex": "abcdef0123456789",
+   "items": []
+  },
+  "expected": [
+   false,
+   "收藏命令不能超过 2000 个字符"
+  ]
+ },
+ {
+  "op": "add_favorite",
+  "name": "command-max",
+  "input": {
+   "name": "日志",
+   "command": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "host_id": "host-1",
+   "uuid_hex": "abcdef0123456789",
+   "items": []
+  },
+  "expected": [
+   true,
+   {
+    "id": "abcdef012345",
+    "name": "日志",
+    "command": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "hostId": "host-1"
+   },
+   [
+    {
+     "id": "abcdef012345",
+     "name": "日志",
+     "command": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "hostId": "host-1"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "add_favorite",
+  "name": "none-items",
+  "input": {
+   "name": "日志",
+   "command": "tail -f /var/log/app.log",
+   "host_id": "host-1",
+   "uuid_hex": null,
+   "items": null
+  },
+  "expected": [
+   true,
+   {
+    "id": "",
+    "name": "日志",
+    "command": "tail -f /var/log/app.log",
+    "hostId": "host-1"
+   },
+   [
+    {
+     "id": "",
+     "name": "日志",
+     "command": "tail -f /var/log/app.log",
+     "hostId": "host-1"
+    }
+   ],
+   true
+  ]
+ },
+ {
+  "op": "delete_favorite",
+  "name": "dup",
+  "input": {
+   "items": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    },
+    {
+     "id": "a"
+    },
+    "junk"
+   ],
+   "favorite_id": "a"
+  },
+  "expected": [
+   true,
+   [
+    {
+     "id": "b"
+    },
+    "junk"
+   ],
+   true
+  ]
+ },
+ {
+  "op": "delete_favorite",
+  "name": "one",
+  "input": {
+   "items": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    },
+    {
+     "id": "a"
+    },
+    "junk"
+   ],
+   "favorite_id": "b"
+  },
+  "expected": [
+   true,
+   [
+    {
+     "id": "a"
+    },
+    {
+     "id": "a"
+    },
+    "junk"
+   ],
+   true
+  ]
+ },
+ {
+  "op": "delete_favorite",
+  "name": "missing",
+  "input": {
+   "items": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    },
+    {
+     "id": "a"
+    },
+    "junk"
+   ],
+   "favorite_id": "z"
+  },
+  "expected": [
+   false,
+   [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    },
+    {
+     "id": "a"
+    },
+    "junk"
+   ],
+   false
+  ]
+ },
+ {
+  "op": "delete_favorite",
+  "name": "empty",
+  "input": {
+   "items": [],
+   "favorite_id": "a"
+  },
+  "expected": [
+   false,
+   [],
+   false
+  ]
+ },
+ {
+  "op": "delete_favorite",
+  "name": "none-items",
+  "input": {
+   "items": null,
+   "favorite_id": "a"
+  },
+  "expected": [
+   false,
+   [],
+   false
+  ]
+ },
+ {
+  "op": "favorites_routes",
+  "name": "get",
+  "input": {
+   "kind": "GET",
+   "data": {
+    "version": 1,
+    "items": []
+   },
+   "item": null,
+   "error": null,
+   "favorite_id": null,
+   "deleted": false
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "version": 1,
+    "items": [],
+    "ok": true
+   }
+  }
+ },
+ {
+  "op": "favorites_routes",
+  "name": "post-ok",
+  "input": {
+   "kind": "POST",
+   "data": null,
+   "item": {
+    "id": "a"
+   },
+   "error": null,
+   "favorite_id": null,
+   "deleted": false
+  },
+  "expected": {
+   "status": 201,
+   "body": {
+    "ok": true,
+    "item": {
+     "id": "a"
+    }
+   }
+  }
+ },
+ {
+  "op": "favorites_routes",
+  "name": "post-err",
+  "input": {
+   "kind": "POST",
+   "data": null,
+   "item": null,
+   "error": "收藏名称不能为空",
+   "favorite_id": null,
+   "deleted": false
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "收藏名称不能为空"
+   }
+  }
+ },
+ {
+  "op": "favorites_routes",
+  "name": "delete-ok",
+  "input": {
+   "kind": "DELETE",
+   "data": null,
+   "item": null,
+   "error": null,
+   "favorite_id": "a",
+   "deleted": true
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "id": "a"
+   }
+  }
+ },
+ {
+  "op": "favorites_routes",
+  "name": "delete-404",
+  "input": {
+   "kind": "DELETE",
+   "data": null,
+   "item": null,
+   "error": null,
+   "favorite_id": "a",
+   "deleted": false
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "收藏不存在：a"
+   }
+  }
+ },
+ {
+  "op": "favorites_routes",
+  "name": "unknown",
+  "input": {
+   "kind": "PUT",
+   "data": null,
+   "item": null,
+   "error": null,
+   "favorite_id": null,
+   "deleted": false
+  },
+  "expected": {
+   "status": 404,
+   "body": {
+    "ok": false,
+    "error": "未知收藏操作：PUT"
+   }
+  }
+ },
+ {
+  "op": "bark_status_payload",
+  "name": "full",
+  "input": {
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "configured": true,
+   "url_masked": "https://bark.example.com/***"
+  },
+  "expected": {
+   "ok": true,
+   "enabled": true,
+   "configured": true,
+   "url_masked": "https://bark.example.com/***",
+   "key_set": true
+  }
+ },
+ {
+  "op": "bark_status_payload",
+  "name": "empty",
+  "input": {
+   "cfg": {},
+   "configured": false,
+   "url_masked": ""
+  },
+  "expected": {
+   "ok": true,
+   "enabled": false,
+   "configured": false,
+   "url_masked": "",
+   "key_set": false
+  }
+ },
+ {
+  "op": "bark_status_payload",
+  "name": "short-key",
+  "input": {
+   "cfg": {
+    "enabled": false,
+    "key": "abc"
+   },
+   "configured": false,
+   "url_masked": null
+  },
+  "expected": {
+   "ok": true,
+   "enabled": false,
+   "configured": false,
+   "url_masked": null,
+   "key_set": false
+  }
+ },
+ {
+  "op": "bark_status_payload",
+  "name": "none-cfg",
+  "input": {
+   "cfg": null,
+   "configured": null,
+   "url_masked": null
+  },
+  "expected": {
+   "ok": true,
+   "enabled": false,
+   "configured": false,
+   "url_masked": null,
+   "key_set": false
+  }
+ },
+ {
+  "op": "bark_config_route",
+  "name": "both-empty",
+  "input": {
+   "url": "",
+   "key": "",
+   "blocked": false,
+   "reason": null,
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "save_error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "请至少填写 Bark 地址或加密 Key。"
+   },
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   }
+  }
+ },
+ {
+  "op": "bark_config_route",
+  "name": "bad-scheme",
+  "input": {
+   "url": "ftp://x.example.com",
+   "key": "",
+   "blocked": false,
+   "reason": null,
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "save_error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "地址格式不正确：请以 http:// 或 https:// 开头。"
+   },
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   }
+  }
+ },
+ {
+  "op": "bark_config_route",
+  "name": "blocked",
+  "input": {
+   "url": "https://bark.example.com",
+   "key": "",
+   "blocked": true,
+   "reason": "metadata",
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "save_error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "Bark 地址被拒绝：metadata"
+   },
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "check": {
+    "allow_loopback": true,
+    "fail_closed": true
+   }
+  }
+ },
+ {
+  "op": "bark_config_route",
+  "name": "key-short",
+  "input": {
+   "url": "",
+   "key": "abc",
+   "blocked": false,
+   "reason": null,
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "save_error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "加密 Key 必须是 32 位（你填的是 3 位）。"
+   },
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   }
+  }
+ },
+ {
+  "op": "bark_config_route",
+  "name": "key-long",
+  "input": {
+   "url": "",
+   "key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "blocked": false,
+   "reason": null,
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "save_error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "加密 Key 必须是 32 位（你填的是 33 位）。"
+   },
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   }
+  }
+ },
+ {
+  "op": "bark_config_route",
+  "name": "url-only",
+  "input": {
+   "url": " https://new.example.com ",
+   "key": "",
+   "blocked": false,
+   "reason": null,
+   "cfg": {
+    "enabled": false,
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "save_error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": false,
+    "configured": true,
+    "url_masked": "<masked>",
+    "key_set": true
+   },
+   "cfg": {
+    "enabled": false,
+    "key": "0123456789abcdef0123456789abcdef",
+    "url": "https://new.example.com"
+   }
+  }
+ },
+ {
+  "op": "bark_config_route",
+  "name": "key-only",
+  "input": {
+   "url": "",
+   "key": "0123456789abcdef0123456789abcdef",
+   "blocked": false,
+   "reason": null,
+   "cfg": {},
+   "save_error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": false,
+    "configured": false,
+    "url_masked": "",
+    "key_set": true
+   },
+   "cfg": {
+    "key": "0123456789abcdef0123456789abcdef"
+   }
+  }
+ },
+ {
+  "op": "bark_config_route",
+  "name": "both",
+  "input": {
+   "url": "https://bark.example.com",
+   "key": "0123456789abcdef0123456789abcdef",
+   "blocked": false,
+   "reason": null,
+   "cfg": {
+    "enabled": true
+   },
+   "save_error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": true,
+    "configured": true,
+    "url_masked": "<masked>",
+    "key_set": true
+   },
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   }
+  }
+ },
+ {
+  "op": "bark_config_route",
+  "name": "save-error",
+  "input": {
+   "url": "https://bark.example.com",
+   "key": "",
+   "blocked": false,
+   "reason": null,
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "save_error": "disk full"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "disk full"
+   },
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   }
+  }
+ },
+ {
+  "op": "bark_config_route",
+  "name": "order-scheme-first",
+  "input": {
+   "url": "ftp://x",
+   "key": "abc",
+   "blocked": false,
+   "reason": null,
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "save_error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "地址格式不正确：请以 http:// 或 https:// 开头。"
+   },
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   }
+  }
+ },
+ {
+  "op": "bark_toggle_route",
+  "name": "on-unconfigured",
+  "input": {
+   "enabled": true,
+   "cfg": {},
+   "configured": false,
+   "save_error": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "还没配齐：请先设置 Bark 地址和 32 位加密 Key。"
+   },
+   "cfg": {}
+  }
+ },
+ {
+  "op": "bark_toggle_route",
+  "name": "on",
+  "input": {
+   "enabled": true,
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "configured": true,
+   "save_error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": true,
+    "configured": true,
+    "url_masked": "<masked>",
+    "key_set": true
+   },
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   }
+  }
+ },
+ {
+  "op": "bark_toggle_route",
+  "name": "off",
+  "input": {
+   "enabled": false,
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "configured": true,
+   "save_error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": false,
+    "configured": true,
+    "url_masked": "<masked>",
+    "key_set": true
+   },
+   "cfg": {
+    "enabled": false,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   }
+  }
+ },
+ {
+  "op": "bark_toggle_route",
+  "name": "off-unconfigured",
+  "input": {
+   "enabled": false,
+   "cfg": {},
+   "configured": false,
+   "save_error": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": false,
+    "configured": false,
+    "url_masked": "",
+    "key_set": false
+   },
+   "cfg": {
+    "enabled": false
+   }
+  }
+ },
+ {
+  "op": "bark_toggle_route",
+  "name": "save-error",
+  "input": {
+   "enabled": true,
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "configured": true,
+   "save_error": "read only"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "read only"
+   },
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   }
+  }
+ },
+ {
+  "op": "bark_generate_route",
+  "name": "ok-qr",
+  "input": {
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "key": "0123456789abcdef0123456789abcdef",
+   "save_error": null,
+   "qr_bytes": [
+    137,
+    80,
+    78,
+    71,
+    13,
+    10
+   ],
+   "user": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": true,
+    "configured": true,
+    "url_masked": "<masked>",
+    "key_set": true,
+    "key": "0123456789abcdef0123456789abcdef",
+    "one_time": true,
+    "notice": "Bark 加密 Key 只显示一次，请立即同步到 Bark App；本次响应之后面板不再返回该 Key。",
+    "qr_png": "data:image/png;base64,iVBORw0K"
+   },
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "audit": {
+    "action": "bark_generate_key",
+    "username": "admin",
+    "detail": "Bark 加密 Key 已重新生成（仅本次响应显示一次）"
+   },
+   "qr_png": "data:image/png;base64,iVBORw0K"
+  }
+ },
+ {
+  "op": "bark_generate_route",
+  "name": "no-qr",
+  "input": {
+   "cfg": {
+    "url": "https://bark.example.com"
+   },
+   "key": "0123456789abcdef0123456789abcdef",
+   "save_error": null,
+   "qr_bytes": null,
+   "user": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": false,
+    "configured": true,
+    "url_masked": "<masked>",
+    "key_set": true,
+    "key": "0123456789abcdef0123456789abcdef",
+    "one_time": true,
+    "notice": "Bark 加密 Key 只显示一次，请立即同步到 Bark App；本次响应之后面板不再返回该 Key。",
+    "qr_png": null
+   },
+   "cfg": {
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "audit": {
+    "action": "bark_generate_key",
+    "username": "admin",
+    "detail": "Bark 加密 Key 已重新生成（仅本次响应显示一次）"
+   },
+   "qr_png": null
+  }
+ },
+ {
+  "op": "bark_generate_route",
+  "name": "empty-qr",
+  "input": {
+   "cfg": {},
+   "key": "0123456789abcdef0123456789abcdef",
+   "save_error": null,
+   "qr_bytes": [],
+   "user": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": false,
+    "configured": false,
+    "url_masked": "",
+    "key_set": true,
+    "key": "0123456789abcdef0123456789abcdef",
+    "one_time": true,
+    "notice": "Bark 加密 Key 只显示一次，请立即同步到 Bark App；本次响应之后面板不再返回该 Key。",
+    "qr_png": null
+   },
+   "cfg": {
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "audit": {
+    "action": "bark_generate_key",
+    "username": null,
+    "detail": "Bark 加密 Key 已重新生成（仅本次响应显示一次）"
+   },
+   "qr_png": null
+  }
+ },
+ {
+  "op": "bark_generate_route",
+  "name": "save-error",
+  "input": {
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "key": "0123456789abcdef0123456789abcdef",
+   "save_error": "disk full",
+   "qr_bytes": [
+    1,
+    2
+   ],
+   "user": "admin"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "disk full"
+   },
+   "cfg": {
+    "enabled": true,
+    "url": "https://bark.example.com",
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "audit": null,
+   "qr_png": null
+  }
+ },
+ {
+  "op": "bark_generate_route",
+  "name": "qr-pad1",
+  "input": {
+   "cfg": {},
+   "key": "0123456789abcdef0123456789abcdef",
+   "save_error": null,
+   "qr_bytes": [
+    255
+   ],
+   "user": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": false,
+    "configured": false,
+    "url_masked": "",
+    "key_set": true,
+    "key": "0123456789abcdef0123456789abcdef",
+    "one_time": true,
+    "notice": "Bark 加密 Key 只显示一次，请立即同步到 Bark App；本次响应之后面板不再返回该 Key。",
+    "qr_png": "data:image/png;base64,/w=="
+   },
+   "cfg": {
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "audit": {
+    "action": "bark_generate_key",
+    "username": "admin",
+    "detail": "Bark 加密 Key 已重新生成（仅本次响应显示一次）"
+   },
+   "qr_png": "data:image/png;base64,/w=="
+  }
+ },
+ {
+  "op": "bark_generate_route",
+  "name": "qr-pad2",
+  "input": {
+   "cfg": {},
+   "key": "0123456789abcdef0123456789abcdef",
+   "save_error": null,
+   "qr_bytes": [
+    255,
+    254
+   ],
+   "user": "admin"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": false,
+    "configured": false,
+    "url_masked": "",
+    "key_set": true,
+    "key": "0123456789abcdef0123456789abcdef",
+    "one_time": true,
+    "notice": "Bark 加密 Key 只显示一次，请立即同步到 Bark App；本次响应之后面板不再返回该 Key。",
+    "qr_png": "data:image/png;base64,//4="
+   },
+   "cfg": {
+    "key": "0123456789abcdef0123456789abcdef"
+   },
+   "audit": {
+    "action": "bark_generate_key",
+    "username": "admin",
+    "detail": "Bark 加密 Key 已重新生成（仅本次响应显示一次）"
+   },
+   "qr_png": "data:image/png;base64,//4="
+  }
+ },
+ {
+  "op": "bark_test_route",
+  "name": "unconfigured",
+  "input": {
+   "configured": false,
+   "ok": true,
+   "err": null
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "还没配齐：请先设置 Bark 地址和 32 位加密 Key。"
+   }
+  }
+ },
+ {
+  "op": "bark_test_route",
+  "name": "fail",
+  "input": {
+   "configured": true,
+   "ok": false,
+   "err": "timeout"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "测试推送失败：timeout"
+   }
+  }
+ },
+ {
+  "op": "bark_test_route",
+  "name": "ok",
+  "input": {
+   "configured": true,
+   "ok": true,
+   "err": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "sent": true
+   }
+  }
+ },
+ {
+  "op": "route2_body_defaults",
+  "name": "defaults",
+  "input": {},
+  "expected": {
+   "favorite": {
+    "name": null,
+    "command": null,
+    "hostId": null
+   },
+   "favorite_required": [
+    "name",
+    "command"
+   ],
+   "bark_config": {
+    "url": "",
+    "key": ""
+   },
+   "bark_toggle": {
+    "enabled": false
+   }
+  }
+ },
+ {
+  "op": "route2_constants",
+  "name": "constants",
+  "input": {},
+  "expected": {
+   "cache_seconds": 60,
+   "excluded_states": [
+    "TERMINATING",
+    "TERMINATED"
+   ],
+   "favorites_version": 1,
+   "max_name": 100,
+   "max_command": 2000,
+   "bark_key_length": 32,
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/cloud-report/summary"
+    },
+    {
+     "method": "GET",
+     "path": "/api/term-favorites"
+    },
+    {
+     "method": "POST",
+     "path": "/api/term-favorites"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/term-favorites/{favorite_id}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/bark/status"
+    },
+    {
+     "method": "POST",
+     "path": "/api/bark/config"
+    },
+    {
+     "method": "POST",
+     "path": "/api/bark/toggle"
+    },
+    {
+     "method": "POST",
+     "path": "/api/bark/generate-key"
+    },
+    {
+     "method": "POST",
+     "path": "/api/bark/test"
+    }
+   ]
+  }
+ }
+]

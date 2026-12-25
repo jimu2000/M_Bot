@@ -1,0 +1,2159 @@
+[
+ {
+  "name": "cpu_times-0",
+  "op": "cpu_times",
+  "input": {
+   "line": "cpu  100 0 50 800 50 0 0 0 0 0"
+  },
+  "expected": [
+   1000,
+   850
+  ]
+ },
+ {
+  "name": "cpu_times-1",
+  "op": "cpu_times",
+  "input": {
+   "line": "cpu 1 2 3 4"
+  },
+  "expected": [
+   10,
+   4
+  ]
+ },
+ {
+  "name": "cpu_times-2",
+  "op": "cpu_times",
+  "input": {
+   "line": "cpu 1 2 3"
+  },
+  "expected": [
+   6,
+   0
+  ]
+ },
+ {
+  "name": "cpu_times-3",
+  "op": "cpu_times",
+  "input": {
+   "line": "cpu"
+  },
+  "expected": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "cpu_times-4",
+  "op": "cpu_times",
+  "input": {
+   "line": ""
+  },
+  "expected": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "cpu_times-5",
+  "op": "cpu_times",
+  "input": {
+   "line": null
+  },
+  "expected": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "cpu_times-6",
+  "op": "cpu_times",
+  "input": {
+   "line": "cpu a b c d e"
+  },
+  "expected": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "cpu_times-7",
+  "op": "cpu_times",
+  "input": {
+   "line": "cpu0 10 20 30 40 50"
+  },
+  "expected": [
+   150,
+   90
+  ]
+ },
+ {
+  "name": "net_bytes-8",
+  "op": "net_bytes",
+  "input": {
+   "lines": []
+  },
+  "expected": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "net_bytes-9",
+  "op": "net_bytes",
+  "input": {
+   "lines": [
+    "lo: 999 0 0 0 0 0 0 0 888",
+    "eth0: 100 1 2 3 4 5 6 7 200"
+   ]
+  },
+  "expected": [
+   100,
+   200
+  ]
+ },
+ {
+  "name": "net_bytes-10",
+  "op": "net_bytes",
+  "input": {
+   "lines": [
+    "no colon here"
+   ]
+  },
+  "expected": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "net_bytes-11",
+  "op": "net_bytes",
+  "input": {
+   "lines": [
+    " eth0 : 5 0 0 0 0 0 0 0 7",
+    "wlan0: 1 0 0 0 0 0 0 0 2"
+   ]
+  },
+  "expected": [
+   6,
+   9
+  ]
+ },
+ {
+  "name": "net_bytes-12",
+  "op": "net_bytes",
+  "input": {
+   "lines": [
+    "eth0: x 0 0 0 0 0 0 0 y"
+   ]
+  },
+  "expected": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "net_bytes-13",
+  "op": "net_bytes",
+  "input": {
+   "lines": null
+  },
+  "expected": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "meminfo-14",
+  "op": "meminfo",
+  "input": {
+   "lines": [
+    "MemTotal: 4194304 kB",
+    "MemAvailable: 1048576 kB"
+   ]
+  },
+  "expected": {
+   "MemTotal": 4194304,
+   "MemAvailable": 1048576
+  }
+ },
+ {
+  "name": "meminfo-15",
+  "op": "meminfo",
+  "input": {
+   "lines": [
+    "MemTotal: 100 kB",
+    "MemTotal: 200 kB",
+    "BadLine",
+    "SwapFree: x kB"
+   ]
+  },
+  "expected": {
+   "MemTotal": 200,
+   "SwapFree": 0
+  }
+ },
+ {
+  "name": "meminfo-16",
+  "op": "meminfo",
+  "input": {
+   "lines": []
+  },
+  "expected": {}
+ },
+ {
+  "name": "meminfo-17",
+  "op": "meminfo",
+  "input": {
+   "lines": null
+  },
+  "expected": {}
+ },
+ {
+  "name": "meminfo-18",
+  "op": "meminfo",
+  "input": {
+   "lines": [
+    "  MemFree :  512 kB"
+   ]
+  },
+  "expected": {
+   "MemFree": 512
+  }
+ },
+ {
+  "name": "cpu_model-19",
+  "op": "cpu_model",
+  "input": {
+   "lines": [
+    "model name : Synthetic CPU X",
+    "model name : Second"
+   ]
+  },
+  "expected": "Synthetic CPU X"
+ },
+ {
+  "name": "cpu_model-20",
+  "op": "cpu_model",
+  "input": {
+   "lines": [
+    "processor : 0"
+   ]
+  },
+  "expected": "unknown"
+ },
+ {
+  "name": "cpu_model-21",
+  "op": "cpu_model",
+  "input": {
+   "lines": [
+    "model name :"
+   ]
+  },
+  "expected": "unknown"
+ },
+ {
+  "name": "cpu_model-22",
+  "op": "cpu_model",
+  "input": {
+   "lines": [
+    "model name: ARM Synthetic"
+   ],
+   "read_error": "OSError"
+  },
+  "expected": "unknown"
+ },
+ {
+  "name": "cpu_model-23",
+  "op": "cpu_model",
+  "input": {
+   "lines": null
+  },
+  "expected": "unknown"
+ },
+ {
+  "name": "cpu_model-24",
+  "op": "cpu_model",
+  "input": {
+   "lines": [
+    "model name :  Spaced  "
+   ]
+  },
+  "expected": "Spaced"
+ },
+ {
+  "name": "process_rss-25",
+  "op": "process_rss",
+  "input": {
+   "lines": [
+    "VmRSS: 2048 kB"
+   ]
+  },
+  "expected": 2.0
+ },
+ {
+  "name": "process_rss-26",
+  "op": "process_rss",
+  "input": {
+   "lines": [
+    "VmSize: 1 kB",
+    "VmRSS: 1536 kB"
+   ]
+  },
+  "expected": 1.5
+ },
+ {
+  "name": "process_rss-27",
+  "op": "process_rss",
+  "input": {
+   "lines": []
+  },
+  "expected": 0.0
+ },
+ {
+  "name": "process_rss-28",
+  "op": "process_rss",
+  "input": {
+   "lines": [
+    "VmRSS: x kB"
+   ]
+  },
+  "expected": 0.0
+ },
+ {
+  "name": "process_rss-29",
+  "op": "process_rss",
+  "input": {
+   "lines": [
+    "VmRSS: 2048 kB"
+   ],
+   "error": "OSError"
+  },
+  "expected": 0.0
+ },
+ {
+  "name": "process_rss-30",
+  "op": "process_rss",
+  "input": {
+   "lines": [
+    "VmRSS: 1280 kB"
+   ]
+  },
+  "expected": 1.2
+ },
+ {
+  "name": "uptime_seconds-31",
+  "op": "uptime_seconds",
+  "input": {
+   "text": "12345.67 999.0"
+  },
+  "expected": 12345
+ },
+ {
+  "name": "uptime_seconds-32",
+  "op": "uptime_seconds",
+  "input": {
+   "text": "0.9 0"
+  },
+  "expected": 0
+ },
+ {
+  "name": "uptime_seconds-33",
+  "op": "uptime_seconds",
+  "input": {
+   "text": "bad"
+  },
+  "expected": 0
+ },
+ {
+  "name": "uptime_seconds-34",
+  "op": "uptime_seconds",
+  "input": {
+   "text": ""
+  },
+  "expected": 0
+ },
+ {
+  "name": "uptime_seconds-35",
+  "op": "uptime_seconds",
+  "input": {
+   "text": "100 200",
+   "error": "OSError"
+  },
+  "expected": 0
+ },
+ {
+  "name": "uptime_seconds-36",
+  "op": "uptime_seconds",
+  "input": {
+   "text": null
+  },
+  "expected": 0
+ },
+ {
+  "name": "health_status-37",
+  "op": "health_status",
+  "input": {
+   "samples": {
+    "cpu1": [
+     1000,
+     800
+    ],
+    "cpu2": [
+     1100,
+     880
+    ],
+    "net1": [
+     1000,
+     2000
+    ],
+    "net2": [
+     3000,
+     6000
+    ]
+   },
+   "mem": {
+    "MemTotal": 4194304,
+    "MemAvailable": 1048576
+   },
+   "disk": {
+    "total": 10737418240,
+    "used": 5368709120,
+    "free": 5368709120
+   },
+   "model": "Synthetic",
+   "cores": 4,
+   "rss": 12.5,
+   "uptime": 3600,
+   "now": 1700000000.9
+  },
+  "expected": {
+   "cpu": {
+    "model": "Synthetic",
+    "cores": 4,
+    "usagePercent": 20.0
+   },
+   "memory": {
+    "totalGB": 4.0,
+    "usedGB": 3.0,
+    "availableGB": 1.0,
+    "percent": 75.0
+   },
+   "disk": {
+    "totalGB": 10.0,
+    "usedGB": 5.0,
+    "freeGB": 5.0,
+    "percent": 50.0
+   },
+   "network": {
+    "rxBytesPerSec": 20000,
+    "txBytesPerSec": 40000
+   },
+   "processRssInMB": 12.5,
+   "uptimeSeconds": 3600,
+   "sampledAt": 1700000000
+  }
+ },
+ {
+  "name": "health_status-38",
+  "op": "health_status",
+  "input": {
+   "samples": {
+    "cpu1": [
+     100,
+     50
+    ],
+    "cpu2": [
+     100,
+     50
+    ],
+    "net1": [
+     0,
+     0
+    ],
+    "net2": [
+     0,
+     0
+    ]
+   },
+   "mem": {},
+   "disk": {},
+   "model": null,
+   "cores": null,
+   "rss": null,
+   "uptime": null,
+   "now": null
+  },
+  "expected": {
+   "cpu": {
+    "model": null,
+    "cores": 0,
+    "usagePercent": 0.0
+   },
+   "memory": {
+    "totalGB": 0.0,
+    "usedGB": 0.0,
+    "availableGB": 0.0,
+    "percent": 0.0
+   },
+   "disk": {
+    "totalGB": 0.0,
+    "usedGB": 0.0,
+    "freeGB": 0.0,
+    "percent": 0.0
+   },
+   "network": {
+    "rxBytesPerSec": 0,
+    "txBytesPerSec": 0
+   },
+   "processRssInMB": 0.0,
+   "uptimeSeconds": 0,
+   "sampledAt": 0
+  }
+ },
+ {
+  "name": "health_status-39",
+  "op": "health_status",
+  "input": {
+   "samples": {
+    "cpu1": [
+     1000,
+     800
+    ],
+    "cpu2": [
+     1100,
+     880
+    ],
+    "net1": [
+     1000,
+     2000
+    ],
+    "net2": [
+     3000,
+     6000
+    ]
+   },
+   "mem": {
+    "MemTotal": 4194304,
+    "MemAvailable": 1048576
+   },
+   "disk": {
+    "total": 10737418240,
+    "used": 5368709120,
+    "free": 5368709120
+   },
+   "model": "S",
+   "cores": 2,
+   "rss": 1.0,
+   "uptime": 10,
+   "now": 100,
+   "interval": 2
+  },
+  "expected": {
+   "cpu": {
+    "model": "S",
+    "cores": 2,
+    "usagePercent": 20.0
+   },
+   "memory": {
+    "totalGB": 4.0,
+    "usedGB": 3.0,
+    "availableGB": 1.0,
+    "percent": 75.0
+   },
+   "disk": {
+    "totalGB": 10.0,
+    "usedGB": 5.0,
+    "freeGB": 5.0,
+    "percent": 50.0
+   },
+   "network": {
+    "rxBytesPerSec": 1000,
+    "txBytesPerSec": 2000
+   },
+   "processRssInMB": 1.0,
+   "uptimeSeconds": 10,
+   "sampledAt": 100
+  }
+ },
+ {
+  "name": "health_status-40",
+  "op": "health_status",
+  "input": {
+   "samples": {
+    "cpu1": [
+     0,
+     0
+    ],
+    "cpu2": [
+     3,
+     1
+    ],
+    "net1": [
+     100,
+     100
+    ],
+    "net2": [
+     50,
+     30
+    ]
+   },
+   "mem": {
+    "MemTotal": 1048576,
+    "MemAvailable": 1048576
+   },
+   "disk": {
+    "total": 1073741824,
+    "used": 1073741824,
+    "free": 0
+   },
+   "model": "S",
+   "cores": 1,
+   "rss": 0.0,
+   "uptime": 0,
+   "now": 5,
+   "interval": 0
+  },
+  "expected": {
+   "cpu": {
+    "model": "S",
+    "cores": 1,
+    "usagePercent": 66.7
+   },
+   "memory": {
+    "totalGB": 1.0,
+    "usedGB": 0.0,
+    "availableGB": 1.0,
+    "percent": 0.0
+   },
+   "disk": {
+    "totalGB": 1.0,
+    "usedGB": 1.0,
+    "freeGB": 0.0,
+    "percent": 100.0
+   },
+   "network": {
+    "rxBytesPerSec": -500,
+    "txBytesPerSec": -700
+   },
+   "processRssInMB": 0.0,
+   "uptimeSeconds": 0,
+   "sampledAt": 5
+  }
+ },
+ {
+  "name": "system_status-41",
+  "op": "system_status",
+  "input": {
+   "samples": {
+    "cpu1": [
+     1000,
+     800
+    ],
+    "cpu2": [
+     1100,
+     880
+    ],
+    "net1": [
+     1000,
+     2000
+    ],
+    "net2": [
+     3000,
+     6000
+    ]
+   },
+   "mem": {
+    "MemTotal": 4194304,
+    "MemAvailable": 1048576
+   },
+   "disk": {
+    "total": 10737418240,
+    "used": 5368709120,
+    "free": 5368709120
+   }
+  },
+  "expected": {
+   "cpu_percent": 20.0,
+   "memory": {
+    "total_mb": 4096.0,
+    "used_mb": 3072.0,
+    "available_mb": 1024.0,
+    "percent": 75.0
+   },
+   "disk": {
+    "total_gb": 10.0,
+    "used_gb": 5.0,
+    "free_gb": 5.0,
+    "percent": 50.0
+   },
+   "network": {
+    "rx_bytes_per_sec": 20000,
+    "tx_bytes_per_sec": 40000
+   }
+  }
+ },
+ {
+  "name": "system_status-42",
+  "op": "system_status",
+  "input": {
+   "samples": null,
+   "mem": null,
+   "disk": null
+  },
+  "expected": {
+   "cpu_percent": 0.0,
+   "memory": {
+    "total_mb": 0.0,
+    "used_mb": 0.0,
+    "available_mb": 0.0,
+    "percent": 0.0
+   },
+   "disk": {
+    "total_gb": 0.0,
+    "used_gb": 0.0,
+    "free_gb": 0.0,
+    "percent": 0.0
+   },
+   "network": {
+    "rx_bytes_per_sec": 0,
+    "tx_bytes_per_sec": 0
+   }
+  }
+ },
+ {
+  "name": "system_status-43",
+  "op": "system_status",
+  "input": {
+   "samples": {
+    "cpu1": [
+     1000,
+     800
+    ],
+    "cpu2": [
+     1100,
+     880
+    ],
+    "net1": [
+     1000,
+     2000
+    ],
+    "net2": [
+     3000,
+     6000
+    ]
+   },
+   "mem": {
+    "MemTotal": 4194304,
+    "MemAvailable": 1048576
+   },
+   "disk": {
+    "total": 10737418240,
+    "used": 5368709120,
+    "free": 5368709120
+   },
+   "interval": 0.5
+  },
+  "expected": {
+   "cpu_percent": 20.0,
+   "memory": {
+    "total_mb": 4096.0,
+    "used_mb": 3072.0,
+    "available_mb": 1024.0,
+    "percent": 75.0
+   },
+   "disk": {
+    "total_gb": 10.0,
+    "used_gb": 5.0,
+    "free_gb": 5.0,
+    "percent": 50.0
+   },
+   "network": {
+    "rx_bytes_per_sec": 4000,
+    "tx_bytes_per_sec": 8000
+   }
+  }
+ },
+ {
+  "name": "detect_services-44",
+  "op": "detect_services",
+  "input": {
+   "existing_files": [
+    "mbot-web.service",
+    "mbot-bot.service"
+   ]
+  },
+  "expected": {
+   "unit_dir": "/etc/systemd/system",
+   "web": "mbot-web",
+   "bot": "mbot-bot"
+  }
+ },
+ {
+  "name": "detect_services-45",
+  "op": "detect_services",
+  "input": {
+   "existing_files": [
+    "rbot-clone-web.service",
+    "mbot-bot.service"
+   ]
+  },
+  "expected": {
+   "unit_dir": "/etc/systemd/system",
+   "web": "rbot-clone-web",
+   "bot": null
+  }
+ },
+ {
+  "name": "detect_services-46",
+  "op": "detect_services",
+  "input": {
+   "existing_files": [
+    "rbot-clone-web.service",
+    "rbot-clone-bot.service"
+   ]
+  },
+  "expected": {
+   "unit_dir": "/etc/systemd/system",
+   "web": "rbot-clone-web",
+   "bot": "rbot-clone-bot"
+  }
+ },
+ {
+  "name": "detect_services-47",
+  "op": "detect_services",
+  "input": {
+   "existing_files": []
+  },
+  "expected": {
+   "unit_dir": "/etc/systemd/system",
+   "web": null,
+   "bot": null
+  }
+ },
+ {
+  "name": "detect_services-48",
+  "op": "detect_services",
+  "input": {
+   "unit_dir": "/tmp/units",
+   "existing_files": [
+    "mbot-web.service"
+   ]
+  },
+  "expected": {
+   "unit_dir": "/tmp/units",
+   "web": "mbot-web",
+   "bot": null
+  }
+ },
+ {
+  "name": "detect_services-49",
+  "op": "detect_services",
+  "input": {
+   "existing_files": [
+    "mbot-bot.service"
+   ]
+  },
+  "expected": {
+   "unit_dir": "/etc/systemd/system",
+   "web": null,
+   "bot": null
+  }
+ },
+ {
+  "name": "detect_services-50",
+  "op": "detect_services",
+  "input": {
+   "existing_files": [
+    "mbot-web.service",
+    "rbot-clone-web.service",
+    "rbot-clone-bot.service"
+   ]
+  },
+  "expected": {
+   "unit_dir": "/etc/systemd/system",
+   "web": "mbot-web",
+   "bot": null
+  }
+ },
+ {
+  "name": "restart_decision-51",
+  "op": "restart_decision",
+  "input": {
+   "web": "mbot-web",
+   "bot": "mbot-bot"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "message": "正在重启面板与机器人，稍后页面自动刷新",
+    "with_bot": true
+   },
+   "services": [
+    "mbot-web",
+    "mbot-bot"
+   ],
+   "delay_seconds": 1,
+   "daemon": true,
+   "command": [
+    "systemctl",
+    "restart",
+    "mbot-web",
+    "mbot-bot"
+   ],
+   "check": false,
+   "stdout": "DEVNULL",
+   "stderr": "DEVNULL"
+  }
+ },
+ {
+  "name": "restart_decision-52",
+  "op": "restart_decision",
+  "input": {
+   "web": "mbot-web"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "message": "正在重启面板，稍后页面自动刷新",
+    "with_bot": false
+   },
+   "services": [
+    "mbot-web"
+   ],
+   "delay_seconds": 1,
+   "daemon": true,
+   "command": [
+    "systemctl",
+    "restart",
+    "mbot-web"
+   ],
+   "check": false,
+   "stdout": "DEVNULL",
+   "stderr": "DEVNULL"
+  }
+ },
+ {
+  "name": "restart_decision-53",
+  "op": "restart_decision",
+  "input": {
+   "web": null,
+   "bot": "mbot-bot"
+  },
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "找不到面板服务（非 systemd 安装），请手动重启"
+   }
+  }
+ },
+ {
+  "name": "restart_decision-54",
+  "op": "restart_decision",
+  "input": {},
+  "expected": {
+   "status": 500,
+   "body": {
+    "ok": false,
+    "error": "找不到面板服务（非 systemd 安装），请手动重启"
+   }
+  }
+ },
+ {
+  "name": "monthly_route-55",
+  "op": "monthly_route",
+  "input": {
+   "month": "2026-12",
+   "monotonic": 100,
+   "accounts": [
+    {
+     "profile": "DEFAULT",
+     "currency": "SGD",
+     "mtd_cost": 1.23456
+    },
+    {
+     "profile": "ACCOUNT2",
+     "mtd_cost": "2.5"
+    },
+    {
+     "profile": "ACCOUNT3",
+     "currency": "USD",
+     "mtd_cost": 3
+    },
+    {
+     "profile": "BAD",
+     "error": "x",
+     "mtd_cost": 99
+    }
+   ],
+   "budget": 10
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "month": "2026-12",
+    "budget": 10,
+    "accounts": [
+     {
+      "profile": "DEFAULT",
+      "currency": "SGD",
+      "mtd_cost": 1.23456
+     },
+     {
+      "profile": "ACCOUNT2",
+      "mtd_cost": "2.5"
+     },
+     {
+      "profile": "ACCOUNT3",
+      "currency": "USD",
+      "mtd_cost": 3
+     },
+     {
+      "profile": "BAD",
+      "error": "x",
+      "mtd_cost": 99
+     }
+    ],
+    "totals": {
+     "SGD": 3.7346,
+     "USD": 3.0
+    }
+   },
+   "cached": false,
+   "cache_key": "month:2026-12",
+   "cache_expires": 130.0
+  }
+ },
+ {
+  "name": "monthly_route-56",
+  "op": "monthly_route",
+  "input": {
+   "month": null,
+   "now_month": "2026-01",
+   "monotonic": 0,
+   "accounts": []
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "month": "2026-01",
+    "budget": null,
+    "accounts": [],
+    "totals": {}
+   },
+   "cached": false,
+   "cache_key": "month:2026-01",
+   "cache_expires": 30.0
+  }
+ },
+ {
+  "name": "monthly_route-57",
+  "op": "monthly_route",
+  "input": {
+   "month": "2026-13",
+   "monotonic": 0,
+   "accounts": []
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "month 格式不对：2026-13，应为 YYYY-MM"
+   }
+  }
+ },
+ {
+  "name": "monthly_route-58",
+  "op": "monthly_route",
+  "input": {
+   "month": "2026-1",
+   "monotonic": 0,
+   "accounts": []
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "month 格式不对：2026-1，应为 YYYY-MM"
+   }
+  }
+ },
+ {
+  "name": "monthly_route-59",
+  "op": "monthly_route",
+  "input": {
+   "month": "bad",
+   "monotonic": 0
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "month 格式不对：bad，应为 YYYY-MM"
+   }
+  }
+ },
+ {
+  "name": "monthly_route-60",
+  "op": "monthly_route",
+  "input": {
+   "month": "2026-12",
+   "monotonic": 50,
+   "accounts": [
+    {
+     "profile": "DEFAULT",
+     "currency": "SGD",
+     "mtd_cost": 1.23456
+    },
+    {
+     "profile": "ACCOUNT2",
+     "mtd_cost": "2.5"
+    },
+    {
+     "profile": "ACCOUNT3",
+     "currency": "USD",
+     "mtd_cost": 3
+    },
+    {
+     "profile": "BAD",
+     "error": "x",
+     "mtd_cost": 99
+    }
+   ],
+   "entry": {
+    "expires": 80,
+    "payload": {
+     "ok": true,
+     "month": "2026-12",
+     "cached": 1
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "month": "2026-12",
+    "cached": 1
+   },
+   "cached": true,
+   "cache_key": "month:2026-12"
+  }
+ },
+ {
+  "name": "monthly_route-61",
+  "op": "monthly_route",
+  "input": {
+   "month": "2026-12",
+   "refresh": true,
+   "monotonic": 50,
+   "accounts": [
+    {
+     "profile": "DEFAULT",
+     "currency": "SGD",
+     "mtd_cost": 1.23456
+    },
+    {
+     "profile": "ACCOUNT2",
+     "mtd_cost": "2.5"
+    },
+    {
+     "profile": "ACCOUNT3",
+     "currency": "USD",
+     "mtd_cost": 3
+    },
+    {
+     "profile": "BAD",
+     "error": "x",
+     "mtd_cost": 99
+    }
+   ],
+   "entry": {
+    "expires": 80,
+    "payload": {
+     "ok": true
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "month": "2026-12",
+    "budget": null,
+    "accounts": [
+     {
+      "profile": "DEFAULT",
+      "currency": "SGD",
+      "mtd_cost": 1.23456
+     },
+     {
+      "profile": "ACCOUNT2",
+      "mtd_cost": "2.5"
+     },
+     {
+      "profile": "ACCOUNT3",
+      "currency": "USD",
+      "mtd_cost": 3
+     },
+     {
+      "profile": "BAD",
+      "error": "x",
+      "mtd_cost": 99
+     }
+    ],
+    "totals": {
+     "SGD": 3.7346,
+     "USD": 3.0
+    }
+   },
+   "cached": false,
+   "cache_key": "month:2026-12",
+   "cache_expires": 80.0
+  }
+ },
+ {
+  "name": "monthly_route-62",
+  "op": "monthly_route",
+  "input": {
+   "month": "2026-12",
+   "monotonic": 90,
+   "accounts": [
+    {
+     "profile": "DEFAULT",
+     "currency": "SGD",
+     "mtd_cost": 1.23456
+    },
+    {
+     "profile": "ACCOUNT2",
+     "mtd_cost": "2.5"
+    },
+    {
+     "profile": "ACCOUNT3",
+     "currency": "USD",
+     "mtd_cost": 3
+    },
+    {
+     "profile": "BAD",
+     "error": "x",
+     "mtd_cost": 99
+    }
+   ],
+   "entry": {
+    "expires": 80,
+    "payload": {
+     "ok": true
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "month": "2026-12",
+    "budget": null,
+    "accounts": [
+     {
+      "profile": "DEFAULT",
+      "currency": "SGD",
+      "mtd_cost": 1.23456
+     },
+     {
+      "profile": "ACCOUNT2",
+      "mtd_cost": "2.5"
+     },
+     {
+      "profile": "ACCOUNT3",
+      "currency": "USD",
+      "mtd_cost": 3
+     },
+     {
+      "profile": "BAD",
+      "error": "x",
+      "mtd_cost": 99
+     }
+    ],
+    "totals": {
+     "SGD": 3.7346,
+     "USD": 3.0
+    }
+   },
+   "cached": false,
+   "cache_key": "month:2026-12",
+   "cache_expires": 120.0
+  }
+ },
+ {
+  "name": "monthly_route-63",
+  "op": "monthly_route",
+  "input": {
+   "month": "2026-12",
+   "monotonic": 0,
+   "error_kind": "ValueError",
+   "error_text": "bad month data"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "bad month data"
+   }
+  }
+ },
+ {
+  "name": "monthly_route-64",
+  "op": "monthly_route",
+  "input": {
+   "month": "2026-12",
+   "monotonic": 0,
+   "error_kind": "OCIError",
+   "error_text": "synthetic oci fail"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:synthetic oci fail>"
+   }
+  }
+ },
+ {
+  "name": "monthly_route-65",
+  "op": "monthly_route",
+  "input": {
+   "month": "2026-12",
+   "monotonic": 0,
+   "accounts": [
+    {
+     "currency": "",
+     "mtd_cost": null
+    },
+    {
+     "currency": "SGD",
+     "mtd_cost": "bad"
+    },
+    {
+     "mtd_cost": 4e-05
+    },
+    {
+     "mtd_cost": 6e-05
+    }
+   ]
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "month": "2026-12",
+    "budget": null,
+    "accounts": [
+     {
+      "currency": "",
+      "mtd_cost": null
+     },
+     {
+      "currency": "SGD",
+      "mtd_cost": "bad"
+     },
+     {
+      "mtd_cost": 4e-05
+     },
+     {
+      "mtd_cost": 6e-05
+     }
+    ],
+    "totals": {
+     "SGD": 0.0001
+    }
+   },
+   "cached": false,
+   "cache_key": "month:2026-12",
+   "cache_expires": 30.0
+  }
+ },
+ {
+  "name": "account_labels-66",
+  "op": "account_labels",
+  "input": {
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "labels": {
+    "DEFAULT": "Singapore"
+   },
+   "counts": {
+    "DEFAULT": {
+     "a1": 3
+    }
+   }
+  },
+  "expected": {
+   "billing": [
+    {
+     "name": "DEFAULT",
+     "label": "Singapore"
+    },
+    {
+     "name": "ACCOUNT2",
+     "label": "ACCOUNT2"
+    }
+   ],
+   "monthly": [
+    {
+     "name": "DEFAULT",
+     "label": "Singapore",
+     "counts": {
+      "a1": 3
+     }
+    },
+    {
+     "name": "ACCOUNT2",
+     "label": "ACCOUNT2",
+     "counts": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "account_labels-67",
+  "op": "account_labels",
+  "input": {
+   "profiles": []
+  },
+  "expected": {
+   "billing": [],
+   "monthly": []
+  }
+ },
+ {
+  "name": "account_labels-68",
+  "op": "account_labels",
+  "input": {
+   "profiles": [
+    "X"
+   ]
+  },
+  "expected": {
+   "billing": [
+    {
+     "name": "X",
+     "label": "X"
+    }
+   ],
+   "monthly": [
+    {
+     "name": "X",
+     "label": "X",
+     "counts": null
+    }
+   ]
+  }
+ },
+ {
+  "name": "account_labels-69",
+  "op": "account_labels",
+  "input": {},
+  "expected": {
+   "billing": [],
+   "monthly": []
+  }
+ },
+ {
+  "name": "billing_report_route-70",
+  "op": "billing_report_route",
+  "input": {
+   "report": {
+    "total": 1.5,
+    "currency": "SGD"
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "total": 1.5,
+    "currency": "SGD"
+   }
+  }
+ },
+ {
+  "name": "billing_report_route-71",
+  "op": "billing_report_route",
+  "input": {
+   "report": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "billing_report_route-72",
+  "op": "billing_report_route",
+  "input": {
+   "report": {
+    "ok": false,
+    "x": 1
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": false,
+    "x": 1
+   }
+  }
+ },
+ {
+  "name": "billing_check_route-73",
+  "op": "billing_check_route",
+  "input": {
+   "outcome": {
+    "alerts": [
+     "a"
+    ],
+    "report": {
+     "total": 2
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "manual": true,
+    "stop_paid": false,
+    "alerts": [
+     "a"
+    ],
+    "total": 2
+   },
+   "manual": true,
+   "stop_paid": false
+  }
+ },
+ {
+  "name": "billing_check_route-74",
+  "op": "billing_check_route",
+  "input": {
+   "outcome": {
+    "alerts": [
+     "a"
+    ],
+    "report": {
+     "alerts": [
+      "b"
+     ],
+     "manual": false
+    }
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "manual": false,
+    "stop_paid": false,
+    "alerts": [
+     "b"
+    ]
+   },
+   "manual": true,
+   "stop_paid": false
+  }
+ },
+ {
+  "name": "billing_check_route-75",
+  "op": "billing_check_route",
+  "input": {
+   "outcome": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "manual": true,
+    "stop_paid": false,
+    "alerts": []
+   },
+   "manual": true,
+   "stop_paid": false
+  }
+ },
+ {
+  "name": "billing_check_route-76",
+  "op": "billing_check_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "manual": true,
+    "stop_paid": false,
+    "alerts": []
+   },
+   "manual": true,
+   "stop_paid": false
+  }
+ },
+ {
+  "name": "daily_status_route-77",
+  "op": "daily_status_route",
+  "input": {
+   "report": {
+    "on": true,
+    "chat_id": 111
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "on": true,
+    "chat_id": 111
+   }
+  }
+ },
+ {
+  "name": "daily_status_route-78",
+  "op": "daily_status_route",
+  "input": {
+   "report": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "daily_update_route-79",
+  "op": "daily_update_route",
+  "input": {
+   "on": true,
+   "current_chat_id": null,
+   "bark_chat_id": 222,
+   "allowed_ids": [
+    333
+   ],
+   "state_report": {
+    "on": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "on": true
+   },
+   "fields": {
+    "on": true,
+    "chat_id": 222
+   }
+  }
+ },
+ {
+  "name": "daily_update_route-80",
+  "op": "daily_update_route",
+  "input": {
+   "on": true,
+   "current_chat_id": null,
+   "bark_chat_id": null,
+   "allowed_ids": [
+    333,
+    444
+   ],
+   "state_report": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "fields": {
+    "on": true,
+    "chat_id": 333
+   }
+  }
+ },
+ {
+  "name": "daily_update_route-81",
+  "op": "daily_update_route",
+  "input": {
+   "on": true,
+   "current_chat_id": 111,
+   "bark_chat_id": 222,
+   "allowed_ids": [
+    333
+   ],
+   "state_report": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "fields": {
+    "on": true
+   }
+  }
+ },
+ {
+  "name": "daily_update_route-82",
+  "op": "daily_update_route",
+  "input": {
+   "on": false,
+   "current_chat_id": null,
+   "bark_chat_id": 222,
+   "allowed_ids": [
+    333
+   ],
+   "state_report": {
+    "on": false
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "on": false
+   },
+   "fields": {
+    "on": false
+   }
+  }
+ },
+ {
+  "name": "daily_update_route-83",
+  "op": "daily_update_route",
+  "input": {
+   "on": true,
+   "allowed_ids": [],
+   "state_report": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "fields": {
+    "on": true
+   }
+  }
+ },
+ {
+  "name": "daily_preview_route-84",
+  "op": "daily_preview_route",
+  "input": {
+   "default_profile": "DEFAULT",
+   "profiles": [
+    "DEFAULT",
+    "ACCOUNT2"
+   ],
+   "text": "report text",
+   "state_report": {
+    "on": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "on": true,
+    "profile": "DEFAULT",
+    "text": "report text",
+    "summary": "<summary>",
+    "items": "<items>"
+   },
+   "record": {
+    "preview": true,
+    "profile": "DEFAULT"
+   }
+  }
+ },
+ {
+  "name": "daily_preview_route-85",
+  "op": "daily_preview_route",
+  "input": {
+   "default_profile": "MISSING",
+   "profiles": [
+    "ACCOUNT2",
+    "ACCOUNT3"
+   ],
+   "text": "t",
+   "state_report": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "ACCOUNT2",
+    "text": "t",
+    "summary": "<summary>",
+    "items": "<items>"
+   },
+   "record": {
+    "preview": true,
+    "profile": "ACCOUNT2"
+   }
+  }
+ },
+ {
+  "name": "daily_preview_route-86",
+  "op": "daily_preview_route",
+  "input": {
+   "default_profile": "DEFAULT",
+   "profiles": [],
+   "text": "t"
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "profile": "DEFAULT",
+    "text": "t",
+    "summary": "<summary>",
+    "items": "<items>"
+   },
+   "record": {
+    "preview": true,
+    "profile": "DEFAULT"
+   }
+  }
+ },
+ {
+  "name": "daily_preview_route-87",
+  "op": "daily_preview_route",
+  "input": {
+   "default_profile": "DEFAULT",
+   "profiles": [
+    "DEFAULT"
+   ],
+   "error_kind": "OCIError",
+   "error_text": "synthetic"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "<oci_error:synthetic>"
+   },
+   "record": {
+    "error": true,
+    "profile": "DEFAULT"
+   }
+  }
+ },
+ {
+  "name": "daily_preview_route-88",
+  "op": "daily_preview_route",
+  "input": {
+   "default_profile": "DEFAULT",
+   "profiles": [
+    "DEFAULT"
+   ],
+   "error_kind": "RuntimeError",
+   "error_text": "boom"
+  },
+  "expected": {
+   "status": 502,
+   "body": {
+    "ok": false,
+    "error": "每日报告预览生成失败：boom"
+   },
+   "record": {
+    "error": true,
+    "profile": "DEFAULT"
+   }
+  }
+ },
+ {
+  "name": "cost_guard_status_route-89",
+  "op": "cost_guard_status_route",
+  "input": {
+   "report": {
+    "enabled": true,
+    "threshold": 1.0
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": true,
+    "threshold": 1.0
+   }
+  }
+ },
+ {
+  "name": "cost_guard_status_route-90",
+  "op": "cost_guard_status_route",
+  "input": {
+   "report": null
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   }
+  }
+ },
+ {
+  "name": "cost_guard_update_route-91",
+  "op": "cost_guard_update_route",
+  "input": {
+   "body": {
+    "enabled": true,
+    "threshold": null,
+    "acknowledged": false
+   },
+   "cfg_report": {
+    "enabled": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "enabled": true
+   },
+   "fields": {
+    "enabled": true,
+    "acknowledged": false
+   }
+  }
+ },
+ {
+  "name": "cost_guard_update_route-92",
+  "op": "cost_guard_update_route",
+  "input": {
+   "body": {
+    "mode": "downscale"
+   },
+   "error": "bad mode"
+  },
+  "expected": {
+   "status": 400,
+   "body": {
+    "ok": false,
+    "error": "bad mode"
+   }
+  }
+ },
+ {
+  "name": "cost_guard_update_route-93",
+  "op": "cost_guard_update_route",
+  "input": {
+   "body": {},
+   "cfg_report": {}
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true
+   },
+   "fields": {}
+  }
+ },
+ {
+  "name": "cost_guard_update_route-94",
+  "op": "cost_guard_update_route",
+  "input": {
+   "body": {
+    "threshold": 0
+   },
+   "cfg_report": {
+    "threshold": 0
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "threshold": 0
+   },
+   "fields": {
+    "threshold": 0
+   }
+  }
+ },
+ {
+  "name": "cost_guard_check_route-95",
+  "op": "cost_guard_check_route",
+  "input": {
+   "result": {
+    "checked": 3,
+    "skipped": 1,
+    "triggered": false,
+    "errors": []
+   },
+   "report": {
+    "enabled": true
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "checked": 3,
+    "skipped": 1,
+    "triggered": false,
+    "errors": [],
+    "enabled": true
+   },
+   "force": true
+  }
+ },
+ {
+  "name": "cost_guard_check_route-96",
+  "op": "cost_guard_check_route",
+  "input": {
+   "result": {
+    "checked": 1
+   },
+   "report": {
+    "checked": 99
+   }
+  },
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "checked": 99,
+    "skipped": null,
+    "triggered": null,
+    "errors": null
+   },
+   "force": true
+  }
+ },
+ {
+  "name": "cost_guard_check_route-97",
+  "op": "cost_guard_check_route",
+  "input": {},
+  "expected": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "checked": null,
+    "skipped": null,
+    "triggered": null,
+    "errors": null
+   },
+   "force": true
+  }
+ },
+ {
+  "name": "system_monthly_body_defaults-98",
+  "op": "system_monthly_body_defaults",
+  "input": {},
+  "expected": {
+   "daily_report": {
+    "on": null
+   },
+   "required": {
+    "daily_report": [
+     "on"
+    ]
+   },
+   "cost_guard": {
+    "enabled": null,
+    "threshold": null,
+    "check_interval_minutes": null,
+    "include_free": null,
+    "mode": null,
+    "protect_last_downscale": null,
+    "release_unbound_ips": null,
+    "delete_orphan_volumes": null,
+    "notify": null,
+    "acknowledged": {
+     "delete_instances": false,
+     "delete_volumes": false,
+     "release_ips": false,
+     "downscale_protected": false,
+     "cross_region_delete": false,
+     "stop_paid": false
+    }
+   }
+  }
+ },
+ {
+  "name": "system_monthly_constants-99",
+  "op": "system_monthly_constants",
+  "input": {},
+  "expected": {
+   "sample_interval": 0.1,
+   "unit_dir": "/etc/systemd/system",
+   "web_services": [
+    "mbot-web",
+    "rbot-clone-web"
+   ],
+   "bot_services": [
+    "mbot-bot",
+    "rbot-clone-bot"
+   ],
+   "restart_delay_seconds": 1,
+   "monthly_cache_seconds": 30,
+   "budget": "<budget>",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/system"
+    },
+    {
+     "method": "GET",
+     "path": "/api/system/health"
+    },
+    {
+     "method": "POST",
+     "path": "/api/system/restart"
+    },
+    {
+     "method": "GET",
+     "path": "/api/monthly-cost"
+    },
+    {
+     "method": "GET",
+     "path": "/api/monthly-cost/billing-report"
+    },
+    {
+     "method": "POST",
+     "path": "/api/monthly-cost/billing-report/check"
+    },
+    {
+     "method": "GET",
+     "path": "/api/monthly-cost/daily-report"
+    },
+    {
+     "method": "POST",
+     "path": "/api/monthly-cost/daily-report"
+    },
+    {
+     "method": "POST",
+     "path": "/api/monthly-cost/daily-report/preview"
+    },
+    {
+     "method": "GET",
+     "path": "/api/monthly-cost/cost-guard"
+    },
+    {
+     "method": "POST",
+     "path": "/api/monthly-cost/cost-guard"
+    },
+    {
+     "method": "POST",
+     "path": "/api/monthly-cost/cost-guard/check"
+    }
+   ]
+  }
+ }
+]
