@@ -20,6 +20,7 @@ from tgbot._secure_io import atomic_write_json
 from tgbot.watchdog import guard_status_label
 
 logger = logging.getLogger(__name__)
+_UNSET = object()  # CAS 参数哨兵：区分未传与传 None
 _LOCK = threading.Lock()
 _IN_FLIGHT = set()
 # 新机 SSH 就绪通常 1-3 分钟；重试 12 次、间隔 30 秒覆盖慢启动与
@@ -45,12 +46,60 @@ def status_file_path():
 
 
 def _load_all(path=None):
+    target = path or status_file_path()
     try:
-        with open(path or status_file_path(), encoding="utf-8") as f:
+        with open(target, encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
-    return data if isinstance(data, dict) else {}
+    except (OSError, ValueError) as exc:
+        # 损坏/不可读不静默冒充无记录：打日志，展示侧可用
+        # status_file_error() 区分（文件不存在才真无记录）。
+        logger.warning("看门狗状态文件损坏/不可读，按无记录处理：%s（%s）",
+                       target, exc)
+        return {}
+    if not isinstance(data, dict):
+        logger.warning("看门狗状态文件格式异常（非对象），按无记录处理：%s",
+                       target)
+        return {}
+    return data
+
+
+def status_file_error(path=None):
+    """状态文件损坏原因；正常或不存在返回 None。
+
+    供展示/巡检区分「真无记录」与「文件损坏全机无记录」。
+    """
+    target = path or status_file_path()
+    try:
+        with open(target, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        return str(exc)
+    return None if isinstance(data, dict) else "状态文件格式异常（非对象）"
+
+
+def _load_all_for_write(target):
+    """写前加载（调用方已持文件锁）：文件损坏先备份再重建。
+
+    原实现损坏时 _load_all 返回 {}，下一次写入会把全部记录
+    静默覆盖丢失；现在损坏文件改名 .corrupt-<时间> 保留现场。
+    """
+    error = status_file_error(target)
+    if error is None:
+        return _load_all(target)
+    backup = "{}.corrupt-{:%Y%m%d%H%M%S}".format(
+        target, datetime.now(timezone.utc))
+    try:
+        os.replace(target, backup)
+        logger.warning("看门狗状态文件损坏（%s），已备份到 %s 后重建",
+                       error, backup)
+    except OSError:
+        logger.warning("看门狗状态文件损坏（%s）且备份失败：%s",
+                       error, target, exc_info=True)
+    return {}
 
 
 def _key(instance_id=None, public_ip=None):
@@ -58,12 +107,20 @@ def _key(instance_id=None, public_ip=None):
 
 
 def record_status(state, instance_id=None, public_ip=None, name=None,
-                  region=None, error=None, action=None, path=None):
+                  region=None, error=None, action=None, path=None,
+                  expected_updated_at=_UNSET, probe_writeback=False):
     """持久化一台实例的自动安装状态。
 
     state 取值：installing/enabled/failed/disabled（自动安装/开关）+
     not_installed/tampered/tripped/limited（详情实时探测回写）。
     成功写入新状态即清掉 last_probe_error（本次已探到/已操作）。
+
+    详情探测回写传 probe_writeback=True +
+    expected_updated_at=探测开始时记录的 updated_at（无记录传 None）：
+    锁内重读比对，探测期间状态已被更新（用户开关/自动安装完成）
+    则跳过回写返回 None，不回滚新状态；installing 期间不回写
+    （等安装线程写终态）；state/error 无变化且无失败标记时
+    不写文件、返回现记录（打开详情不再每次落盘）。
     """
     key = _key(instance_id, public_ip)
     if not key:
@@ -74,8 +131,22 @@ def record_status(state, instance_id=None, public_ip=None, name=None,
         with open(target + ".lock", "a+", encoding="utf-8") as lock_file:
             fcntl.flock(lock_file, fcntl.LOCK_EX)
             try:
-                records = _load_all(target)
-                record = dict(records.get(key) or {})
+                records = _load_all_for_write(target)
+                found_key, current = _find_record(records, instance_id,
+                                                  public_ip)
+                if probe_writeback and current \
+                        and current.get("state") == "installing":
+                    return None
+                if expected_updated_at is not _UNSET and \
+                        (current or {}).get("updated_at") \
+                        != expected_updated_at:
+                    return None
+                if probe_writeback and current \
+                        and current.get("state") == state \
+                        and current.get("error") == error \
+                        and not current.get("last_probe_error"):
+                    return current
+                record = dict(current or {})
                 record.update({
                     "instance_id": instance_id or record.get("instance_id"),
                     "public_ip": public_ip or record.get("public_ip"),
@@ -88,25 +159,39 @@ def record_status(state, instance_id=None, public_ip=None, name=None,
                     "last_probe_at": None,
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 })
-                records[key] = record
+                records[found_key or key] = record
                 atomic_write_json(target, records)
                 return record
             finally:
                 fcntl.flock(lock_file, fcntl.LOCK_UN)
 
 
+def _record_matches(record, instance_id):
+    """IP 兜底防复用：记录属于别的实例时不算命中（新机拿到旧 IP）。"""
+    owner = record.get("instance_id")
+    return not instance_id or not owner or owner == instance_id
+
+
+def _find_record(records, instance_id=None, public_ip=None):
+    """在已加载 records 里找记录，返回 (key, record) 或 (None, None)。"""
+    for key in (_key(instance_id), _key(None, public_ip)):
+        record = records.get(key) if key else None
+        if isinstance(record, dict) and _record_matches(record, instance_id):
+            return key, record
+    if public_ip:
+        for key, record in records.items():
+            if isinstance(record, dict) \
+                    and record.get("public_ip") == public_ip \
+                    and _record_matches(record, instance_id):
+                return key, record
+    return None, None
+
+
 def get_status(instance_id=None, public_ip=None, path=None):
     """按实例 OCID 或公网 IP 查自动安装记录；没有返回 None。"""
-    records = _load_all(path)
-    for key in (_key(instance_id), _key(None, public_ip)):
-        if key and isinstance(records.get(key), dict):
-            return records[key]
-    if public_ip:
-        for record in records.values():
-            if isinstance(record, dict) \
-                    and record.get("public_ip") == public_ip:
-                return record
-    return None
+    _found_key, record = _find_record(_load_all(path), instance_id,
+                                      public_ip)
+    return record
 
 
 def probe_output_valid(code, out):
@@ -170,7 +255,7 @@ def record_probe_failure(instance_id=None, public_ip=None, error=None,
         with open(target + ".lock", "a+", encoding="utf-8") as lock_file:
             fcntl.flock(lock_file, fcntl.LOCK_EX)
             try:
-                records = _load_all(target)
+                records = _load_all_for_write(target)
                 record = records.get(key)
                 if not isinstance(record, dict) or not record.get("state"):
                     record = get_status(instance_id, public_ip, path=target)
@@ -247,6 +332,20 @@ def status_labels(record, probe=None):
                 + suffix_zh,
                 "label_en": guard_status_label(None, "en", state, error)
                 + suffix_en}
+    if record:
+        # 有记录但 state 为空/未知（notify-only、旧版/损坏记录）：
+        # 不冒充无自动安装记录，未知 state 原样透出。
+        if state:
+            return {"state": state, "error": error,
+                    "label_zh": f"看门狗：未知状态（{state}，打开详情实时探测）"
+                    + suffix_zh,
+                    "label_en": f"Watchdog: unknown state ({state}; "
+                    "open details to probe)" + suffix_en}
+        return {"state": None, "error": error,
+                "label_zh": "看门狗：未知状态（有记录但无状态，打开详情实时探测）"
+                + suffix_zh,
+                "label_en": "Watchdog: unknown state (record without "
+                "state; open details to probe)" + suffix_en}
     # 无自动安装记录（存量机器）：明确原因，不误报成看门狗不存在；
     # 打开详情会实时 SSH 探测并回写记录（见 web watchdog_status）。
     return {"state": None, "error": None,
@@ -287,7 +386,7 @@ def mark_failure_notified(instance_id=None, public_ip=None, error=None,
         with open(target + ".lock", "a+", encoding="utf-8") as lock_file:
             fcntl.flock(lock_file, fcntl.LOCK_EX)
             try:
-                records = _load_all(target)
+                records = _load_all_for_write(target)
                 record = dict(records.get(key) or {})
                 record.update({
                     "instance_id": instance_id or record.get("instance_id"),
