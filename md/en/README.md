@@ -2,7 +2,7 @@
 
 # M_Bot Oracle Cloud Open-Source Management Panel
 
-[![version](https://img.shields.io/badge/version-v3.38-blue)](../../CHANGELOG.en.md) [![license](https://img.shields.io/github/license/jimu2000/M_Bot)](../../LICENSE) [![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors) [![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot) [![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
+[![version](https://img.shields.io/badge/version-v3.41-blue)](../../CHANGELOG.en.md) [![license](https://img.shields.io/github/license/jimu2000/M_Bot)](../../LICENSE) [![contributors](https://img.shields.io/github/contributors/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/graphs/contributors) [![top language](https://img.shields.io/github/languages/top/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot) [![last commit](https://img.shields.io/github/last-commit/jimu2000/M_Bot)](https://github.com/jimu2000/M_Bot/commits/main)
 
 [![Telegram Bug Reports](https://img.shields.io/badge/Telegram-Bug%20Reports%20%26%20Discussion-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+r28QOzgdNVUwYTAx) [![Deployment guide](https://img.shields.io/badge/%F0%9F%93%96-Deployment%20guide-orange?style=for-the-badge)](#one-command-install)
 
@@ -10,7 +10,7 @@
 
 **Telegram bot + web panel to run your Oracle Cloud free server in one place — grab capacity, swap IPs, DNS and terminal, no console needed.**
 
-[简体中文](../../README.md) | English · Current version **v3.38** · [Changelog](../../CHANGELOG.en.md)
+[简体中文](../../README.md) | English · Current version **v3.41** · [Changelog](../../CHANGELOG.en.md)
 
 Contact (Muse mail assistant): [rrn@muse.ai](mailto:rrn@muse.ai)
 
@@ -248,7 +248,7 @@ Send `/oracle` to the bot; if it lists your accounts and instances, it works. Th
 - Volumes: boot volume list / resize / delete / orphan cleanup / VPU change
 - Quotas: free-tier summary, A1 shape health check, pre-launch quota check
 - Object Storage: bucket create / delete / object upload / download / list
-- Email Delivery: sender management
+- Email: Email Delivery sender management; inbox (backed by a cloudflare_temp_email Worker — random addresses, verification-code extraction, panel + bot menu 53, new-mail Bark/TG notifications)
 - Grabber (`grabber.py`): `--no-retry` fast fail, jittered intervals,
   exponential backoff on 429, quota-exhaustion detection (stops and notifies
   instead of retrying forever), CPU model filtering (e.g. keep only AMD EPYC 7J13)
@@ -314,9 +314,10 @@ Send `/oracle` to the bot; if it lists your accounts and instances, it works. Th
 **Cloudflare DNS (`clouds/cloudflare.py`)**
 - List zones, DNS record CRUD, proxy toggle, SSL certificate expiry checks
 
-**MCP server (`mcp_server.py`, stdlib JSON-RPC over stdio, zero new dependencies)**
+**MCP server (`mcp_server.py`, stdlib JSON-RPC over stdio, zero new dependencies, trusted local use only)**
 - 6 tools: list instances, instance detail, quota, free-tier summary,
-  list zones, list DNS records
+  list zones, list DNS records; the profile is fixed server-side (a
+  caller-supplied profile is ignored) and all 6 tools go through role checks
 
 **DD on new instances is now triggered over SSH (v2.41.0)**
 - When DD reinstall is checked on a new instance, user-data no longer carries the DD script — the instance boots normally to Ubuntu first; M_Bot waits for SSH 22, uploads the DD script and runs it in the background, then waits for Debian 13 and runs the init script. A trigger failure sends a "DD trigger failed" notice on both channels and never enters the watcher.
@@ -497,6 +498,21 @@ Real-API verification notes live in `docs/verification*.md`: read-only calls
 verified against the real OCI / Cloudflare APIs; write operations (create /
 change IP / resize / extend / terminate) verified for real on test instances.
 
+## Project structure
+
+```
+M_Bot/
+  oci/          OCI client (client/instance/network/volume/quota/grabber/email/objectstorage)
+  tgbot/        Telegram bot (bot/handlers/handlers_extra/keyboards/services/monitoring)
+  web/          Web panel (FastAPI routes, Web SSH, SFTP, task scheduling)
+  clouds/       Cloudflare client + other-cloud abstract interfaces and stubs
+  rust/         Rust pure-logic modules (shadow pool, JSON stdin/stdout, Python fallback)
+  mcp_server.py MCP server (JSON-RPC over stdio)
+  scripts/      Deployment scripts (atomic upgrade)
+  tests/        Unit tests (3421)
+  docs/         Design and verification docs
+```
+
 ## Deliberately not implemented
 
 - A paid privileges system (payments, feature gates) — the equivalent features
@@ -517,6 +533,8 @@ change IP / resize / extend / terminate) verified for real on test instances.
 | DNS / certificates | Cloudflare API · Let's Encrypt |
 | MCP server | Stdlib JSON-RPC over stdio, zero extra dependencies |
 
+See "Project structure" in the configuration / tests fold-out above for the directory layout.
+
 </details>
 
 ## 💬 Community & feedback
@@ -529,4 +547,4 @@ change IP / resize / extend / terminate) verified for real on test instances.
 
 ## License
 
-MIT — see [LICENSE](../../LICENSE).
+MIT — see [LICENSE](../../LICENSE). You are welcome to clone, deploy, modify and redistribute this project; **the copyright notice must be retained** — redistributions must keep `Copyright (c) 2026 jimu2000` and the MIT permission notice in all copies or substantial portions, and must not remove it or claim original authorship.

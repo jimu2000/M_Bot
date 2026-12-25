@@ -7,6 +7,18 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.41] - 2026-12-25
+
+- **补英文 README 缺项**：`md/en/README.md` 补项目结构（Project structure，含 rust/）、License 著作权保留全文、MCP 服务器可信本地/profile 固定/角色校验说明、收信邮箱（cloudflare_temp_email Worker、随机地址、验证码识别、菜单 53、Bark/TG 通知）；中文 README 项目结构同步补 rust/ 一行；CHANGELOG 双语头部新增本条。纯文档，不改代码、不部署。
+
+## [3.40] - 2026-12-25
+
+- **邮件清洗纯逻辑 Rust 入仓（影子池）**：老五交付 `rust/mail-core/`（验证码提取/邮件清洗/域名归一等纯逻辑，schema_version=1 JSON stdin/stdout），独立复验差分 59/59（56 夹具+3 信封）、cargo test 4/4；不接执行、不部署，失败回退 Python，Python 源码同步保留。
+
+## [3.39] - 2026-12-25
+
+- **修看门狗状态误报第二批（审计③④）**：host=None 分支 label/label_zh 统一并拼未探测原因与上次状态日期、无记录明确无法实时探测、响应新增 `probe_error`；未知/空 state 不再冒充无记录（未知真值原样透出）；探测回写 CAS（`expected_updated_at`+`probe_writeback`，探测期间状态被更新/installing 中跳过回写、详情显示最新记录并标注未回写，无变化不落盘）；状态文件损坏可区分（`status_file_error()`、日志带路径，写时先备份 `.corrupt-<时间>` 再重建，不再静默覆盖全部记录）；IP 复用兜底（新实例拿到旧 IP 不继承旧机状态，纯 IP 查询不受影响）；探测异常宽捕获降级展示不再 500。新增单测 20 例，连第一批共 39/39 通过。
+
 ## [3.38] - 2026-12-25
 
 - **修看门狗状态误报（审计①②）**：详情探针先校验退出码与 `SCRIPT=` 关键键，空/截断输出按探测失败处理、不回写覆盖已有记录；回写 state 按探针细粒度（未安装 `not_installed`/篡改 `tampered`/熔断 `tripped`/限速 `limited`，不再压扁成 failed/enabled 掩盖异常），卡片新增四态双语文案；回写保留原 action、失败打日志；回写后用新记录重算详情 labels 与卡片一致；探测失败回写 `last_probe_error/at`（不动 state），卡片加「最近探测失败：日期」后缀，详情失败标签带上次状态日期，响应新增 `probe_error` 字段。新增单测 19 例。

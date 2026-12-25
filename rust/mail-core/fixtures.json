@@ -1,0 +1,466 @@
+[
+ {
+  "name": "clean-domains-string",
+  "op": "clean_domains",
+  "input": {
+   "value": "Example.COM, example.com  .Foo.Bar. ,"
+  }
+ },
+ {
+  "name": "clean-domains-list-dict",
+  "op": "clean_domains",
+  "input": {
+   "value": [
+    {
+     "domain": "A.Example.com"
+    },
+    {
+     "name": "b.example.com"
+    },
+    "",
+    null,
+    {
+     "domain": "",
+     "name": "c.example.com"
+    }
+   ]
+  }
+ },
+ {
+  "name": "clean-domains-other",
+  "op": "clean_domains",
+  "input": {
+   "value": 42
+  }
+ },
+ {
+  "name": "parse-domains-string",
+  "op": "parse_domains",
+  "input": {
+   "value": "a.example.com；B.example.com，a.example.com; c.example.com"
+  }
+ },
+ {
+  "name": "parse-domains-null",
+  "op": "parse_domains",
+  "input": {
+   "value": null
+  }
+ },
+ {
+  "name": "parse-domains-list",
+  "op": "parse_domains",
+  "input": {
+   "value": [
+    "a.example.com b.example.com",
+    ".C.example.com."
+   ]
+  }
+ },
+ {
+  "name": "code-zh-after",
+  "op": "extract_code",
+  "input": {
+   "text": "您的验证码是 483920，10 分钟内有效"
+  }
+ },
+ {
+  "name": "code-zh-before",
+  "op": "extract_code",
+  "input": {
+   "text": "483920 是您的验证码，请勿泄露"
+  }
+ },
+ {
+  "name": "code-en",
+  "op": "extract_code",
+  "input": {
+   "text": "Your verification code is 902104."
+  }
+ },
+ {
+  "name": "code-otp",
+  "op": "extract_code",
+  "input": {
+   "text": "OTP: 135790"
+  }
+ },
+ {
+  "name": "code-alnum",
+  "op": "extract_code",
+  "input": {
+   "text": "Your code: A3F9K2"
+  }
+ },
+ {
+  "name": "code-dashed",
+  "op": "extract_code",
+  "input": {
+   "text": "验证码 123-456"
+  }
+ },
+ {
+  "name": "code-standalone",
+  "op": "extract_code",
+  "input": {
+   "text": "请在页面输入 654321 完成登录"
+  }
+ },
+ {
+  "name": "code-year-none",
+  "op": "extract_code",
+  "input": {
+   "text": "Copyright 2026"
+  }
+ },
+ {
+  "name": "code-date-none",
+  "op": "extract_code",
+  "input": {
+   "text": "活动日期：2026-12-12，欢迎参加"
+  }
+ },
+ {
+  "name": "code-after-date",
+  "op": "extract_code",
+  "input": {
+   "text": "2026-12-12 发送，验证码：483920"
+  }
+ },
+ {
+  "name": "code-none",
+  "op": "extract_code",
+  "input": {
+   "text": "这是一封普通通知邮件"
+  }
+ },
+ {
+  "name": "code-metadata",
+  "op": "extract_code",
+  "input": {
+   "text": "验证码是 999999",
+   "metadata": {
+    "ai_extract": {
+     "type": "auth_code",
+     "result": "112233"
+    }
+   }
+  }
+ },
+ {
+  "name": "code-metadata-json-str",
+  "op": "extract_code",
+  "input": {
+   "text": "",
+   "metadata": "{\"ai_extract\": {\"type\": \"auth_code\", \"result\": [\"445566\"]}}"
+  }
+ },
+ {
+  "name": "code-metadata-wrong-type",
+  "op": "extract_code",
+  "input": {
+   "text": "验证码：778899",
+   "metadata": {
+    "ai_extract": {
+     "type": "other",
+     "result": "112233"
+    }
+   }
+  }
+ },
+ {
+  "name": "code-year-as-code",
+  "op": "extract_code",
+  "input": {
+   "text": "验证码是 2026"
+  }
+ },
+ {
+  "name": "strip-html-basic",
+  "op": "strip_html",
+  "input": {
+   "text": "<p>Hello <b>world</b></p><script>alert(1)</script> &amp; &#65;"
+  }
+ },
+ {
+  "name": "strip-html-style",
+  "op": "strip_html",
+  "input": {
+   "text": "<style>.x{color:red}</style>正文<br>第二行"
+  }
+ },
+ {
+  "name": "sanitize-basic",
+  "op": "sanitize_mail_html",
+  "input": {
+   "html": "<p onclick=\"x()\">hi <a href=\"https://example.com\">link</a><script>alert(1)</script></p>"
+  }
+ },
+ {
+  "name": "sanitize-entities",
+  "op": "sanitize_mail_html",
+  "input": {
+   "html": "<div>1 &lt; 2 &amp; &quot;q&quot; 's'</div><br/>tail"
+  }
+ },
+ {
+  "name": "sanitize-nested-unknown",
+  "op": "sanitize_mail_html",
+  "input": {
+   "html": "<section><h1>T</h1><iframe src=\"x\"></iframe><ul><li>one</li></ul></section>"
+  }
+ },
+ {
+  "name": "sanitize-comment",
+  "op": "sanitize_mail_html",
+  "input": {
+   "html": "a<!-- hidden --><p>b</p>"
+  }
+ },
+ {
+  "name": "decode-header-b64",
+  "op": "decode_header",
+  "input": {
+   "value": "=?utf-8?B?5L2g5aW9?="
+  }
+ },
+ {
+  "name": "decode-header-adjacent",
+  "op": "decode_header",
+  "input": {
+   "value": "=?utf-8?B?5L2g?= =?utf-8?B?5aW9?="
+  }
+ },
+ {
+  "name": "decode-header-q",
+  "op": "decode_header",
+  "input": {
+   "value": "hello =?utf-8?Q?a_b?= world"
+  }
+ },
+ {
+  "name": "decode-header-plain",
+  "op": "decode_header",
+  "input": {
+   "value": "  plain subject  "
+  }
+ },
+ {
+  "name": "clamp-limit-high",
+  "op": "clamp_limit",
+  "input": {
+   "limit": 999
+  }
+ },
+ {
+  "name": "clamp-limit-bad",
+  "op": "clamp_limit",
+  "input": {
+   "limit": "abc"
+  }
+ },
+ {
+  "name": "clamp-limit-str",
+  "op": "clamp_limit",
+  "input": {
+   "limit": "50"
+  }
+ },
+ {
+  "name": "clamp-offset-neg",
+  "op": "clamp_offset",
+  "input": {
+   "offset": -3
+  }
+ },
+ {
+  "name": "clamp-offset-bad",
+  "op": "clamp_offset",
+  "input": {
+   "offset": null
+  }
+ },
+ {
+  "name": "clean-domain-filter",
+  "op": "clean_domain_filter",
+  "input": {
+   "domain": " .Example.COM. "
+  }
+ },
+ {
+  "name": "matches-domain-yes",
+  "op": "matches_domain",
+  "input": {
+   "address": "User@Example.com",
+   "domain": "example.com"
+  }
+ },
+ {
+  "name": "matches-domain-evil",
+  "op": "matches_domain",
+  "input": {
+   "address": "user@evil-example.com",
+   "domain": "example.com"
+  }
+ },
+ {
+  "name": "sanitize-address-row",
+  "op": "sanitize_address_row",
+  "input": {
+   "row": {
+    "id": 7,
+    "address": "a@example.com",
+    "password": "x",
+    "jwt": "y",
+    "mail_count": 3,
+    "created_at": "2026-12-25"
+   }
+  }
+ },
+ {
+  "name": "page-total",
+  "op": "page_total",
+  "input": {
+   "data": {
+    "count": "42"
+   }
+  }
+ },
+ {
+  "name": "page-total-bad",
+  "op": "page_total",
+  "input": {
+   "data": {
+    "count": "x"
+   }
+  }
+ },
+ {
+  "name": "coerce-id-num",
+  "op": "coerce_id",
+  "input": {
+   "raw": " 123 "
+  }
+ },
+ {
+  "name": "coerce-id-str",
+  "op": "coerce_id",
+  "input": {
+   "raw": "abc-1"
+  }
+ },
+ {
+  "name": "clean-domain-param-ok",
+  "op": "clean_domain_param",
+  "input": {
+   "domain": ".Example.COM."
+  }
+ },
+ {
+  "name": "clean-domain-param-bad",
+  "op": "clean_domain_param",
+  "input": {
+   "domain": "bad_domain"
+  }
+ },
+ {
+  "name": "clean-domain-param-empty",
+  "op": "clean_domain_param",
+  "input": {
+   "domain": ""
+  }
+ },
+ {
+  "name": "clean-address-param-ok",
+  "op": "clean_address_param",
+  "input": {
+   "address": " user@example.com "
+  }
+ },
+ {
+  "name": "clean-address-param-bad",
+  "op": "clean_address_param",
+  "input": {
+   "address": "not-an-address"
+  }
+ },
+ {
+  "name": "page-payload",
+  "op": "page_payload",
+  "input": {
+   "page": {
+    "results": [
+     1,
+     2
+    ],
+    "total": 9,
+    "has_more": 1
+   },
+   "limit": 50,
+   "offset": 0
+  }
+ },
+ {
+  "name": "page-payload-empty",
+  "op": "page_payload",
+  "input": {
+   "page": null,
+   "limit": 20,
+   "offset": 5
+  }
+ },
+ {
+  "name": "normalize-plain",
+  "op": "normalize_mail",
+  "input": {
+   "row": {
+    "id": "11",
+    "address": "a@example.com",
+    "source": "s@example.com",
+    "created_at": "2026-12-25 08:00",
+    "raw": "Subject: Hello\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n验证码是 483920\r\nsecond line"
+   }
+  }
+ },
+ {
+  "name": "normalize-html-full",
+  "op": "normalize_mail",
+  "input": {
+   "row": {
+    "id": 12,
+    "address": "a@example.com",
+    "raw": "Subject: =?utf-8?B?5L2g5aW9?=\nContent-Type: text/html; charset=utf-8\n\n<p>hi <script>alert(1)</script><b>bold</b></p>"
+   },
+   "full": true
+  }
+ },
+ {
+  "name": "normalize-no-raw",
+  "op": "normalize_mail",
+  "input": {
+   "row": {
+    "id": 13,
+    "subject": "Fallback",
+    "body": "<p>body text 654321</p>"
+   }
+  }
+ },
+ {
+  "name": "normalize-multipart",
+  "op": "normalize_mail",
+  "input": {
+   "row": {
+    "id": 14,
+    "raw": "Subject: Multi\nContent-Type: multipart/alternative; boundary=BB\n\n--BB\nContent-Type: text/plain\n\nplain part 135790\n--BB\nContent-Type: text/html\n\n<p>html part</p>\n--BB--\n"
+   },
+   "full": true
+  }
+ },
+ {
+  "name": "normalize-empty",
+  "op": "normalize_mail",
+  "input": {
+   "row": {}
+  }
+ }
+]

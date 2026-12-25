@@ -7,6 +7,18 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.41] - 2026-12-25
+
+- **Fill English README gaps**: `md/en/README.md` gains the Project structure section (including rust/), the full License copyright-retention text, MCP server trusted-local / fixed-profile / role-check notes, and the inbox (cloudflare_temp_email Worker, random addresses, verification-code extraction, menu 53, Bark/TG notifications); the Chinese README project structure gains the rust/ line in sync; bilingual CHANGELOG headers gain this entry. Docs only, no code change, no deploy.
+
+## [3.40] - 2026-12-25
+
+- **Mail-cleaning pure logic in Rust (shadow pool)**: `rust/mail-core/` (code extraction / mail cleaning / domain normalization, schema_version=1 JSON stdin/stdout), independently re-verified differential 59/59 (56 fixtures + 3 envelope), cargo test 4/4; not wired to execution, not deployed, Python fallback retained and Python sources stay in sync.
+
+## [3.39] - 2026-12-25
+
+- **Fix watchdog status misreports, batch 2 (audit items 3-4)**: host=None branch unifies label/label_zh with the not-probed reason and last-known-state date, states plainly when probing is impossible, and gains `probe_error`; unknown/empty state no longer masquerades as no record (unknown values surface verbatim); probe write-back is CAS-guarded (`expected_updated_at` + `probe_writeback`: skipped when state changed during probing or while installing, detail shows the latest record marked not written back, unchanged probes do not touch disk); corrupt status files are distinguishable (`status_file_error()`, logged with path, backed up to `.corrupt-<time>` before rebuild on write instead of silently wiping all records); IP-reuse guard (a new instance inheriting an old IP no longer inherits its state; IP-only lookup unaffected); probe exceptions degrade to the failure view instead of HTTP 500. Adds 20 unit tests; 39/39 with batch 1.
+
 ## [3.38] - 2026-12-25
 
 - **Fix watchdog status misreports (audit items 1-2)**: detail probes now validate exit code and the `SCRIPT=` key first; empty/truncated output counts as probe failure and never overwrites an existing record. Write-back state follows probe granularity (`not_installed`/`tampered`/`tripped`/`limited` instead of flattening to failed/enabled), with new bilingual card labels for the four states; write-back preserves the original action and logs failures. Detail labels are recomputed from the new record so detail and card agree; probe failures record `last_probe_error/at` (state untouched), cards gain a "last probe failed: date" suffix, detail failure labels show the last-known-state date, and responses gain a `probe_error` field. Adds 19 unit tests.
