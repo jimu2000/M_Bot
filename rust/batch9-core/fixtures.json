@@ -1,0 +1,577 @@
+[
+ {
+  "name": "redact-0",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": ""
+  },
+  "expected": ""
+ },
+ {
+  "name": "redact-1",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": null
+  },
+  "expected": null
+ },
+ {
+  "name": "redact-2",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "plain text no secrets"
+  },
+  "expected": "plain text no secrets"
+ },
+ {
+  "name": "redact-3",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "id ocid1.instance.oc1.ap-fake-1.aaaaaaaafake1234 end"
+  },
+  "expected": "id ocid1.…1234 end"
+ },
+ {
+  "name": "redact-4",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "ocid1.volume.oc1..fake9999"
+  },
+  "expected": "ocid1.…9999"
+ },
+ {
+  "name": "redact-5",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "ip 198.51.100.23 and 10.0.0.1 done"
+  },
+  "expected": "ip 203.0.113.x and 203.0.113.x done"
+ },
+ {
+  "name": "redact-6",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "token=fake-token-123"
+  },
+  "expected": "token=[已脱敏]"
+ },
+ {
+  "name": "redact-7",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "Token: fake123"
+  },
+  "expected": "Token: [已脱敏]"
+ },
+ {
+  "name": "redact-8",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "api_key = 'fake-key-1'"
+  },
+  "expected": "api_key = '[已脱敏]'"
+ },
+ {
+  "name": "redact-9",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "api-key=\"fake-key-2\""
+  },
+  "expected": "api-key=\"[已脱敏]\""
+ },
+ {
+  "name": "redact-10",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "apikey:fake3"
+  },
+  "expected": "apikey:[已脱敏]"
+ },
+ {
+  "name": "redact-11",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "password=fake-pw, next"
+  },
+  "expected": "password=[已脱敏], next"
+ },
+ {
+  "name": "redact-12",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "passwd: fake-pw2}"
+  },
+  "expected": "passwd: [已脱敏]}"
+ },
+ {
+  "name": "redact-13",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "secret='fake-secret']"
+  },
+  "expected": "secret='[已脱敏]']"
+ },
+ {
+  "name": "redact-14",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "bearer=fake-bearer"
+  },
+  "expected": "bearer=[已脱敏]"
+ },
+ {
+  "name": "redact-15",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "BEARER: fake-upper"
+  },
+  "expected": "BEARER: [已脱敏]"
+ },
+ {
+  "name": "redact-16",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "x token = fake spaced y"
+  },
+  "expected": "x token = [已脱敏] spaced y"
+ },
+ {
+  "name": "redact-17",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "ocid1.instance.oc1.x.fake1234 ip 192.0.2.9 token=fake-t"
+  },
+  "expected": "ocid1.…1234 ip 203.0.113.x token=[已脱敏]"
+ },
+ {
+  "name": "redact-18",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "token=ocid1.instance.oc1.x.fake1234"
+  },
+  "expected": "token=[已脱敏]"
+ },
+ {
+  "name": "redact-19",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "password=198.51.100.7"
+  },
+  "expected": "password=[已脱敏]"
+ },
+ {
+  "name": "redact-20",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "no kv here token word only"
+  },
+  "expected": "no kv here token word only"
+ },
+ {
+  "name": "redact-21",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "token="
+  },
+  "expected": "token="
+ },
+ {
+  "name": "redact-22",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "my_token=fake-sub"
+  },
+  "expected": "my_token=[已脱敏]"
+ },
+ {
+  "name": "redact-23",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "xtoken=fake-sub2"
+  },
+  "expected": "xtoken=[已脱敏]"
+ },
+ {
+  "name": "redact-24",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "multi token=a1 secret=b2 password=c3"
+  },
+  "expected": "multi token=[已脱敏] secret=[已脱敏] password=[已脱敏]"
+ },
+ {
+  "name": "redact-25",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "{\"token\": \"fake-json\"}"
+  },
+  "expected": "{\"token\": \"fake-json\"}"
+ },
+ {
+  "name": "redact-26",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "ip 999.999.999.999 shape"
+  },
+  "expected": "ip 203.0.113.x shape"
+ },
+ {
+  "name": "redact-27",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "ocid1. short"
+  },
+  "expected": "ocid1. short"
+ },
+ {
+  "name": "redact-28",
+  "op": "redact_sensitive_text",
+  "input": {
+   "text": "trailing ocid1.instance.oc1.x.ab"
+  },
+  "expected": "trailing ocid1.…x.ab"
+ },
+ {
+  "name": "norm-empty",
+  "op": "normalize",
+  "input": {
+   "record": {},
+   "now": 1000
+  },
+  "expected": {
+   "kind": "?",
+   "status": "cancelled",
+   "detail": "",
+   "label": null,
+   "logs": [],
+   "result": null,
+   "created_at": 1000,
+   "origin": "web",
+   "cancel_requested": false
+  }
+ },
+ {
+  "name": "norm-none",
+  "op": "normalize",
+  "input": {
+   "record": null,
+   "now": 1000
+  },
+  "expected": {
+   "kind": "?",
+   "status": "cancelled",
+   "detail": "",
+   "label": null,
+   "logs": [],
+   "result": null,
+   "created_at": 1000,
+   "origin": "web",
+   "cancel_requested": false
+  }
+ },
+ {
+  "name": "norm-falsy-kept",
+  "op": "normalize",
+  "input": {
+   "record": {
+    "kind": "",
+    "status": "",
+    "detail": null,
+    "label": "",
+    "logs": null,
+    "result": 0,
+    "created_at": 0,
+    "origin": "",
+    "cancel_requested": true
+   },
+   "now": 1000
+  },
+  "expected": {
+   "kind": "",
+   "status": "",
+   "detail": null,
+   "label": "",
+   "logs": null,
+   "result": 0,
+   "created_at": 0,
+   "origin": "",
+   "cancel_requested": true
+  }
+ },
+ {
+  "name": "norm-partial",
+  "op": "normalize",
+  "input": {
+   "record": {
+    "kind": "grab",
+    "extra": 1
+   },
+   "now": "2026-01-01"
+  },
+  "expected": {
+   "kind": "grab",
+   "extra": 1,
+   "status": "cancelled",
+   "detail": "",
+   "label": null,
+   "logs": [],
+   "result": null,
+   "created_at": "2026-01-01",
+   "origin": "web",
+   "cancel_requested": false
+  }
+ },
+ {
+  "name": "norm-full",
+  "op": "normalize",
+  "input": {
+   "record": {
+    "kind": "k",
+    "status": "running",
+    "detail": "d",
+    "label": "l",
+    "logs": [
+     "a"
+    ],
+    "result": {
+     "x": 1
+    },
+    "created_at": 5,
+    "origin": "bot",
+    "cancel_requested": false,
+    "grab_spec": {
+     "a": 1
+    }
+   },
+   "now": 9
+  },
+  "expected": {
+   "kind": "k",
+   "status": "running",
+   "detail": "d",
+   "label": "l",
+   "logs": [
+    "a"
+   ],
+   "result": {
+    "x": 1
+   },
+   "created_at": 5,
+   "origin": "bot",
+   "cancel_requested": false,
+   "grab_spec": {
+    "a": 1
+   }
+  }
+ },
+ {
+  "name": "pub-none",
+  "op": "public_record",
+  "input": {
+   "record": null
+  },
+  "expected": null
+ },
+ {
+  "name": "pub-empty",
+  "op": "public_record",
+  "input": {
+   "record": {}
+  },
+  "expected": {}
+ },
+ {
+  "name": "pub-grab-spec",
+  "op": "public_record",
+  "input": {
+   "record": {
+    "id": 1,
+    "grab_spec": {
+     "secret": "x"
+    },
+    "detail": "token=fake-1 ip 198.51.100.2",
+    "logs": [
+     "ocid1.instance.oc1.x.fake1234",
+     42,
+     null
+    ]
+   }
+  },
+  "expected": {
+   "id": 1,
+   "detail": "token=[已脱敏] ip 203.0.113.x",
+   "logs": [
+    "ocid1.…1234",
+    "42",
+    "None"
+   ]
+  }
+ },
+ {
+  "name": "pub-no-detail",
+  "op": "public_record",
+  "input": {
+   "record": {
+    "id": 2,
+    "detail": 5,
+    "logs": "notalist"
+   }
+  },
+  "expected": {
+   "id": 2,
+   "detail": 5,
+   "logs": "notalist"
+  }
+ },
+ {
+  "name": "pub-clean",
+  "op": "public_record",
+  "input": {
+   "record": {
+    "detail": "hello",
+    "logs": []
+   }
+  },
+  "expected": {
+   "detail": "hello",
+   "logs": []
+  }
+ },
+ {
+  "name": "grab-to-full",
+  "op": "grab_success_to_dict",
+  "input": {
+   "result": {
+    "instance_id": "fake-id",
+    "attempts": 3,
+    "releases": 1,
+    "elapsed_seconds": 12.5,
+    "cpu_model": "FakeCPU",
+    "extra": 9
+   }
+  },
+  "expected": {
+   "instance_id": "fake-id",
+   "attempts": 3,
+   "releases": 1,
+   "elapsed_seconds": 12.5,
+   "cpu_model": "FakeCPU"
+  }
+ },
+ {
+  "name": "grab-to-missing",
+  "op": "grab_success_to_dict",
+  "input": {
+   "result": {
+    "instance_id": "fake-id"
+   }
+  },
+  "expected": {
+   "instance_id": "fake-id",
+   "attempts": null,
+   "releases": null,
+   "elapsed_seconds": null,
+   "cpu_model": null
+  }
+ },
+ {
+  "name": "grab-to-none",
+  "op": "grab_success_to_dict",
+  "input": {
+   "result": null
+  },
+  "expected": {
+   "instance_id": null,
+   "attempts": null,
+   "releases": null,
+   "elapsed_seconds": null,
+   "cpu_model": null
+  }
+ },
+ {
+  "name": "grab-from-full",
+  "op": "grab_success_from_dict",
+  "input": {
+   "data": {
+    "instance_id": "fake-id",
+    "attempts": 3,
+    "releases": 1,
+    "elapsed_seconds": 12.5,
+    "cpu_model": "FakeCPU"
+   }
+  },
+  "expected": {
+   "instance_id": "fake-id",
+   "attempts": 3,
+   "releases": 1,
+   "elapsed_seconds": 12.5,
+   "cpu_model": "FakeCPU"
+  }
+ },
+ {
+  "name": "grab-from-empty",
+  "op": "grab_success_from_dict",
+  "input": {
+   "data": {}
+  },
+  "expected": {
+   "instance_id": "",
+   "attempts": 0,
+   "releases": 0,
+   "elapsed_seconds": 0.0,
+   "cpu_model": null
+  }
+ },
+ {
+  "name": "grab-from-falsy",
+  "op": "grab_success_from_dict",
+  "input": {
+   "data": {
+    "instance_id": "",
+    "attempts": 0,
+    "releases": null,
+    "elapsed_seconds": 0,
+    "cpu_model": ""
+   }
+  },
+  "expected": {
+   "instance_id": "",
+   "attempts": 0,
+   "releases": 0,
+   "elapsed_seconds": 0.0,
+   "cpu_model": ""
+  }
+ },
+ {
+  "name": "grab-from-none",
+  "op": "grab_success_from_dict",
+  "input": {
+   "data": null
+  },
+  "expected": {
+   "instance_id": "",
+   "attempts": 0,
+   "releases": 0,
+   "elapsed_seconds": 0.0,
+   "cpu_model": null
+  }
+ },
+ {
+  "name": "stamp-basic",
+  "op": "stamp",
+  "input": {
+   "message": "hello",
+   "time_text": "12:00:00"
+  },
+  "expected": "[12:00:00] hello"
+ },
+ {
+  "name": "stamp-empty",
+  "op": "stamp",
+  "input": {
+   "message": "",
+   "time_text": "2026-01-01 00:00"
+  },
+  "expected": "[2026-01-01 00:00] "
+ }
+]

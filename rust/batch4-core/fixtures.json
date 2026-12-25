@@ -1,0 +1,863 @@
+[
+ {
+  "name": "classify-delgroup",
+  "op": "action_classify",
+  "input": {
+   "action": "delgroup"
+  },
+  "expected": {
+   "nonce_required": true,
+   "reauth_required": true,
+   "unmigrated": false
+  }
+ },
+ {
+  "name": "classify-delpolicy",
+  "op": "action_classify",
+  "input": {
+   "action": "delpolicy"
+  },
+  "expected": {
+   "nonce_required": true,
+   "reauth_required": true,
+   "unmigrated": false
+  }
+ },
+ {
+  "name": "classify-rmgroup",
+  "op": "action_classify",
+  "input": {
+   "action": "rmgroup"
+  },
+  "expected": {
+   "nonce_required": true,
+   "reauth_required": true,
+   "unmigrated": false
+  }
+ },
+ {
+  "name": "classify-terminate",
+  "op": "action_classify",
+  "input": {
+   "action": "terminate"
+  },
+  "expected": {
+   "nonce_required": true,
+   "reauth_required": false,
+   "unmigrated": false
+  }
+ },
+ {
+  "name": "classify-resetadminpw",
+  "op": "action_classify",
+  "input": {
+   "action": "resetadminpw"
+  },
+  "expected": {
+   "nonce_required": true,
+   "reauth_required": false,
+   "unmigrated": false
+  }
+ },
+ {
+  "name": "classify-start",
+  "op": "action_classify",
+  "input": {
+   "action": "start"
+  },
+  "expected": {
+   "nonce_required": false,
+   "reauth_required": false,
+   "unmigrated": true
+  }
+ },
+ {
+  "name": "classify-dd",
+  "op": "action_classify",
+  "input": {
+   "action": "dd"
+  },
+  "expected": {
+   "nonce_required": false,
+   "reauth_required": false,
+   "unmigrated": true
+  }
+ },
+ {
+  "name": "classify-rename",
+  "op": "action_classify",
+  "input": {
+   "action": "rename"
+  },
+  "expected": {
+   "nonce_required": false,
+   "reauth_required": false,
+   "unmigrated": true
+  }
+ },
+ {
+  "name": "classify-unknown",
+  "op": "action_classify",
+  "input": {
+   "action": "unknown"
+  },
+  "expected": {
+   "nonce_required": false,
+   "reauth_required": false,
+   "unmigrated": false
+  }
+ },
+ {
+  "name": "classify-",
+  "op": "action_classify",
+  "input": {
+   "action": ""
+  },
+  "expected": {
+   "nonce_required": false,
+   "reauth_required": false,
+   "unmigrated": false
+  }
+ },
+ {
+  "name": "classify-None",
+  "op": "action_classify",
+  "input": {
+   "action": null
+  },
+  "expected": {
+   "nonce_required": false,
+   "reauth_required": false,
+   "unmigrated": false
+  }
+ },
+ {
+  "name": "tail-ocid1.instance.oc1..abcdef123456",
+  "op": "confirm_target_tail",
+  "input": {
+   "target_id": "ocid1.instance.oc1..abcdef123456"
+  },
+  "expected": "ef123456"
+ },
+ {
+  "name": "tail-short",
+  "op": "confirm_target_tail",
+  "input": {
+   "target_id": "short"
+  },
+  "expected": "short"
+ },
+ {
+  "name": "tail-",
+  "op": "confirm_target_tail",
+  "input": {
+   "target_id": ""
+  },
+  "expected": ""
+ },
+ {
+  "name": "tail-None",
+  "op": "confirm_target_tail",
+  "input": {
+   "target_id": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "tail----...---",
+  "op": "confirm_target_tail",
+  "input": {
+   "target_id": "---...---"
+  },
+  "expected": ""
+ },
+ {
+  "name": "tail-a-b_c.d/e",
+  "op": "confirm_target_tail",
+  "input": {
+   "target_id": "a-b_c.d/e"
+  },
+  "expected": "abcde"
+ },
+ {
+  "name": "tail-12345678",
+  "op": "confirm_target_tail",
+  "input": {
+   "target_id": "12345678"
+  },
+  "expected": "12345678"
+ },
+ {
+  "name": "tail-123456789",
+  "op": "confirm_target_tail",
+  "input": {
+   "target_id": "123456789"
+  },
+  "expected": "23456789"
+ },
+ {
+  "name": "tail-目标-éè-abcdef123456",
+  "op": "confirm_target_tail",
+  "input": {
+   "target_id": "目标-éè-abcdef123456"
+  },
+  "expected": "ef123456"
+ },
+ {
+  "name": "tail-éè中文",
+  "op": "confirm_target_tail",
+  "input": {
+   "target_id": "éè中文"
+  },
+  "expected": ""
+ },
+ {
+  "name": "tail-café-12345678",
+  "op": "confirm_target_tail",
+  "input": {
+   "target_id": "café-12345678"
+  },
+  "expected": "12345678"
+ },
+ {
+  "name": "cb-tail",
+  "op": "build_confirm_callback",
+  "input": {
+   "action": "terminate",
+   "idx": 3,
+   "target_id": "ocid1.x.abcdef123456"
+  },
+  "expected": "c:terminate:3:ef123456"
+ },
+ {
+  "name": "cb-notail",
+  "op": "build_confirm_callback",
+  "input": {
+   "action": "start",
+   "idx": 0,
+   "target_id": ""
+  },
+  "expected": "c:start:0"
+ },
+ {
+  "name": "cb-null",
+  "op": "build_confirm_callback",
+  "input": {
+   "action": "stop",
+   "idx": 1,
+   "target_id": null
+  },
+  "expected": "c:stop:1"
+ },
+ {
+  "name": "reg-new",
+  "op": "register_pending",
+  "input": {
+   "pending": {},
+   "action": "terminate",
+   "idx": 2,
+   "target_id": "id-abcdef123456",
+   "target_name": "vm1",
+   "now": 1000
+  },
+  "expected": {
+   "pending": {
+    "terminate:2": {
+     "target_id": "id-abcdef123456",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   },
+   "record": {
+    "target_id": "id-abcdef123456",
+    "target_name": "vm1",
+    "created_at": 1000
+   }
+  }
+ },
+ {
+  "name": "reg-overwrite",
+  "op": "register_pending",
+  "input": {
+   "pending": {
+    "terminate:2": {
+     "target_id": "old",
+     "target_name": "o",
+     "created_at": 1
+    },
+    "start:0": {
+     "x": 1
+    }
+   },
+   "action": "terminate",
+   "idx": 2,
+   "target_id": "newid12345678",
+   "target_name": "vm2",
+   "now": 2000
+  },
+  "expected": {
+   "pending": {
+    "terminate:2": {
+     "target_id": "newid12345678",
+     "target_name": "vm2",
+     "created_at": 2000
+    },
+    "start:0": {
+     "x": 1
+    }
+   },
+   "record": {
+    "target_id": "newid12345678",
+    "target_name": "vm2",
+    "created_at": 2000
+   }
+  }
+ },
+ {
+  "name": "reg-null-pending",
+  "op": "register_pending",
+  "input": {
+   "pending": null,
+   "action": "delvol",
+   "idx": 5,
+   "target_id": "vol12345678",
+   "target_name": null,
+   "now": 10
+  },
+  "expected": {
+   "pending": {
+    "delvol:5": {
+     "target_id": "vol12345678",
+     "target_name": null,
+     "created_at": 10
+    }
+   },
+   "record": {
+    "target_id": "vol12345678",
+    "target_name": null,
+    "created_at": 10
+   }
+  }
+ },
+ {
+  "name": "val-ok-consume",
+  "op": "validate_pending",
+  "input": {
+   "pending": {
+    "terminate:2": {
+     "target_id": "ocid1.instance.oc1..abcdef123456",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   },
+   "action": "terminate",
+   "idx": 2,
+   "tail": "ef123456",
+   "consume": true,
+   "now": 1100
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "target_id": "ocid1.instance.oc1..abcdef123456",
+   "pending": {}
+  }
+ },
+ {
+  "name": "val-ok-keep",
+  "op": "validate_pending",
+  "input": {
+   "pending": {
+    "terminate:2": {
+     "target_id": "ocid1.instance.oc1..abcdef123456",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   },
+   "action": "terminate",
+   "idx": 2,
+   "tail": "ef123456",
+   "consume": false,
+   "now": 1100
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "target_id": "ocid1.instance.oc1..abcdef123456",
+   "pending": {
+    "terminate:2": {
+     "target_id": "ocid1.instance.oc1..abcdef123456",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   }
+  }
+ },
+ {
+  "name": "val-ttl-600",
+  "op": "validate_pending",
+  "input": {
+   "pending": {
+    "terminate:2": {
+     "target_id": "ocid1.instance.oc1..abcdef123456",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   },
+   "action": "terminate",
+   "idx": 2,
+   "tail": "ef123456",
+   "consume": true,
+   "now": 1600
+  },
+  "expected": {
+   "ok": true,
+   "error": null,
+   "target_id": "ocid1.instance.oc1..abcdef123456",
+   "pending": {}
+  }
+ },
+ {
+  "name": "val-ttl-601",
+  "op": "validate_pending",
+  "input": {
+   "pending": {
+    "terminate:2": {
+     "target_id": "ocid1.instance.oc1..abcdef123456",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   },
+   "action": "terminate",
+   "idx": 2,
+   "tail": "ef123456",
+   "consume": true,
+   "now": 1601
+  },
+  "expected": {
+   "ok": false,
+   "error": "确认已超时（超过 10 分钟），请重新打开列表再点一次删除。",
+   "target_id": null,
+   "pending": {}
+  }
+ },
+ {
+  "name": "val-missing",
+  "op": "validate_pending",
+  "input": {
+   "pending": {},
+   "action": "terminate",
+   "idx": 2,
+   "tail": "ef123456",
+   "consume": true,
+   "now": 1100
+  },
+  "expected": {
+   "ok": false,
+   "error": "确认已过期或不存在，请重新打开列表再点一次删除（确认只在发起后 10 分钟内有效，且只能用一次）。",
+   "target_id": null,
+   "pending": {}
+  }
+ },
+ {
+  "name": "val-wrong-idx",
+  "op": "validate_pending",
+  "input": {
+   "pending": {
+    "terminate:2": {
+     "target_id": "ocid1.instance.oc1..abcdef123456",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   },
+   "action": "terminate",
+   "idx": 9,
+   "tail": "ef123456",
+   "consume": true,
+   "now": 1100
+  },
+  "expected": {
+   "ok": false,
+   "error": "确认已过期或不存在，请重新打开列表再点一次删除（确认只在发起后 10 分钟内有效，且只能用一次）。",
+   "target_id": null,
+   "pending": {
+    "terminate:2": {
+     "target_id": "ocid1.instance.oc1..abcdef123456",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   }
+  }
+ },
+ {
+  "name": "val-tail-mismatch",
+  "op": "validate_pending",
+  "input": {
+   "pending": {
+    "terminate:2": {
+     "target_id": "ocid1.instance.oc1..abcdef123456",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   },
+   "action": "terminate",
+   "idx": 2,
+   "tail": "zzzzzzzz",
+   "consume": true,
+   "now": 1100
+  },
+  "expected": {
+   "ok": false,
+   "error": "确认目标与发起时不一致（列表可能已变化），已拒绝执行；请重新打开列表再点一次删除。",
+   "target_id": null,
+   "pending": {
+    "terminate:2": {
+     "target_id": "ocid1.instance.oc1..abcdef123456",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   }
+  }
+ },
+ {
+  "name": "val-tail-empty",
+  "op": "validate_pending",
+  "input": {
+   "pending": {
+    "terminate:2": {
+     "target_id": "ocid1.instance.oc1..abcdef123456",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   },
+   "action": "terminate",
+   "idx": 2,
+   "tail": "",
+   "consume": true,
+   "now": 1100
+  },
+  "expected": {
+   "ok": false,
+   "error": "确认目标与发起时不一致（列表可能已变化），已拒绝执行；请重新打开列表再点一次删除。",
+   "target_id": null,
+   "pending": {
+    "terminate:2": {
+     "target_id": "ocid1.instance.oc1..abcdef123456",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   }
+  }
+ },
+ {
+  "name": "val-no-target",
+  "op": "validate_pending",
+  "input": {
+   "pending": {
+    "terminate:2": {
+     "target_id": "",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   },
+   "action": "terminate",
+   "idx": 2,
+   "tail": "ef123456",
+   "consume": true,
+   "now": 1100
+  },
+  "expected": {
+   "ok": false,
+   "error": "确认记录缺少目标，请重新打开列表再点一次删除。",
+   "target_id": null,
+   "pending": {
+    "terminate:2": {
+     "target_id": "",
+     "target_name": "vm1",
+     "created_at": 1000
+    }
+   }
+  }
+ },
+ {
+  "name": "val-no-created",
+  "op": "validate_pending",
+  "input": {
+   "pending": {
+    "terminate:2": {
+     "target_id": "ocid1.instance.oc1..abcdef123456",
+     "target_name": "v"
+    }
+   },
+   "action": "terminate",
+   "idx": 2,
+   "tail": "ef123456",
+   "consume": true,
+   "now": 601
+  },
+  "expected": {
+   "ok": false,
+   "error": "确认已超时（超过 10 分钟），请重新打开列表再点一次删除。",
+   "target_id": null,
+   "pending": {}
+  }
+ },
+ {
+  "name": "val-replay-after-consume",
+  "op": "validate_pending",
+  "input": {
+   "pending": {},
+   "action": "terminate",
+   "idx": 2,
+   "tail": "ef123456",
+   "consume": true,
+   "now": 1200
+  },
+  "expected": {
+   "ok": false,
+   "error": "确认已过期或不存在，请重新打开列表再点一次删除（确认只在发起后 10 分钟内有效，且只能用一次）。",
+   "target_id": null,
+   "pending": {}
+  }
+ },
+ {
+  "name": "reauth-1600-1599",
+  "op": "is_reauth_valid",
+  "input": {
+   "until": 1600,
+   "now": 1599
+  },
+  "expected": true
+ },
+ {
+  "name": "reauth-1600-1600",
+  "op": "is_reauth_valid",
+  "input": {
+   "until": 1600,
+   "now": 1600
+  },
+  "expected": false
+ },
+ {
+  "name": "reauth-1600-1601",
+  "op": "is_reauth_valid",
+  "input": {
+   "until": 1600,
+   "now": 1601
+  },
+  "expected": false
+ },
+ {
+  "name": "reauth-None-0",
+  "op": "is_reauth_valid",
+  "input": {
+   "until": null,
+   "now": 0
+  },
+  "expected": false
+ },
+ {
+  "name": "reauth-0--1",
+  "op": "is_reauth_valid",
+  "input": {
+   "until": 0,
+   "now": -1
+  },
+  "expected": true
+ },
+ {
+  "name": "reauth-100-50",
+  "op": "is_reauth_valid",
+  "input": {
+   "until": 100,
+   "now": 50
+  },
+  "expected": true
+ },
+ {
+  "name": "mark-0",
+  "op": "mark_reauth",
+  "input": {
+   "now": 0
+  },
+  "expected": 600
+ },
+ {
+  "name": "mark-1000",
+  "op": "mark_reauth",
+  "input": {
+   "now": 1000
+  },
+  "expected": 1600
+ },
+ {
+  "name": "mark-1700000000",
+  "op": "mark_reauth",
+  "input": {
+   "now": 1700000000
+  },
+  "expected": 1700000600
+ },
+ {
+  "name": "markup-none-none",
+  "op": "markup_equal",
+  "input": {
+   "old": null,
+   "new": null
+  },
+  "expected": true
+ },
+ {
+  "name": "markup-none-empty",
+  "op": "markup_equal",
+  "input": {
+   "old": null,
+   "new": {}
+  },
+  "expected": true
+ },
+ {
+  "name": "markup-none-empty-kb",
+  "op": "markup_equal",
+  "input": {
+   "old": null,
+   "new": {
+    "inline_keyboard": []
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "markup-empty-emptykb",
+  "op": "markup_equal",
+  "input": {
+   "old": {},
+   "new": {
+    "inline_keyboard": []
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "markup-kb-kb",
+  "op": "markup_equal",
+  "input": {
+   "old": {
+    "inline_keyboard": [
+     [
+      {
+       "text": "a",
+       "callback_data": "x"
+      }
+     ]
+    ]
+   },
+   "new": {
+    "inline_keyboard": [
+     [
+      {
+       "text": "a",
+       "callback_data": "x"
+      }
+     ]
+    ]
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "markup-kb-none",
+  "op": "markup_equal",
+  "input": {
+   "old": {
+    "inline_keyboard": [
+     [
+      {
+       "text": "a",
+       "callback_data": "x"
+      }
+     ]
+    ]
+   },
+   "new": null
+  },
+  "expected": false
+ },
+ {
+  "name": "markup-kb-diff",
+  "op": "markup_equal",
+  "input": {
+   "old": {
+    "inline_keyboard": [
+     [
+      {
+       "text": "a",
+       "callback_data": "x"
+      }
+     ]
+    ]
+   },
+   "new": {
+    "inline_keyboard": [
+     [
+      {
+       "text": "b"
+      }
+     ]
+    ]
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "markup-str-str",
+  "op": "markup_equal",
+  "input": {
+   "old": "x",
+   "new": "x"
+  },
+  "expected": true
+ },
+ {
+  "name": "markup-str-none",
+  "op": "markup_equal",
+  "input": {
+   "old": "x",
+   "new": null
+  },
+  "expected": false
+ },
+ {
+  "name": "markup-num-num",
+  "op": "markup_equal",
+  "input": {
+   "old": 1,
+   "new": 1
+  },
+  "expected": true
+ },
+ {
+  "name": "markup-dict-other",
+  "op": "markup_equal",
+  "input": {
+   "old": {
+    "a": 1
+   },
+   "new": {
+    "a": 1
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "markup-kb-null",
+  "op": "markup_equal",
+  "input": {
+   "old": {
+    "inline_keyboard": null
+   },
+   "new": null
+  },
+  "expected": true
+ }
+]

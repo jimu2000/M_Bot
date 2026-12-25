@@ -1,0 +1,1309 @@
+[
+ {
+  "name": "extract-0",
+  "op": "extract_data",
+  "input": {
+   "result": {
+    "data": [
+     1,
+     2
+    ]
+   }
+  },
+  "expected": [
+   1,
+   2
+  ]
+ },
+ {
+  "name": "extract-1",
+  "op": "extract_data",
+  "input": {
+   "result": {
+    "data": null
+   }
+  },
+  "expected": null
+ },
+ {
+  "name": "extract-2",
+  "op": "extract_data",
+  "input": {
+   "result": {
+    "x": 1
+   }
+  },
+  "expected": {
+   "x": 1
+  }
+ },
+ {
+  "name": "extract-3",
+  "op": "extract_data",
+  "input": {
+   "result": [
+    1
+   ]
+  },
+  "expected": [
+   1
+  ]
+ },
+ {
+  "name": "extract-4",
+  "op": "extract_data",
+  "input": {
+   "result": null
+  },
+  "expected": null
+ },
+ {
+  "name": "extract-5",
+  "op": "extract_data",
+  "input": {
+   "result": "s"
+  },
+  "expected": "s"
+ },
+ {
+  "name": "extract-6",
+  "op": "extract_data",
+  "input": {
+   "result": {
+    "data": {
+     "a": 1
+    },
+    "b": 2
+   }
+  },
+  "expected": {
+   "a": 1
+  }
+ },
+ {
+  "name": "simplify-0",
+  "op": "simplify_backup",
+  "input": {
+   "item": {
+    "id": "ocid1.bootvolumebackup.oc1..fake0001",
+    "display-name": "bk1",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-01T00:00:00Z",
+    "image-id": null,
+    "extra": "drop"
+   }
+  },
+  "expected": {
+   "id": "ocid1.bootvolumebackup.oc1..fake0001",
+   "display-name": "bk1",
+   "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+   "size-in-gbs": 47,
+   "lifecycle-state": "AVAILABLE",
+   "source-type": "BOOT_VOLUME",
+   "type": "FULL",
+   "time-created": "2026-01-01T00:00:00Z",
+   "image-id": null
+  }
+ },
+ {
+  "name": "simplify-1",
+  "op": "simplify_backup",
+  "input": {
+   "item": {}
+  },
+  "expected": {
+   "id": null,
+   "display-name": null,
+   "boot-volume-id": null,
+   "size-in-gbs": null,
+   "lifecycle-state": null,
+   "source-type": null,
+   "type": null,
+   "time-created": null,
+   "image-id": null
+  }
+ },
+ {
+  "name": "simplify-2",
+  "op": "simplify_backup",
+  "input": {
+   "item": null
+  },
+  "expected": {
+   "id": null,
+   "display-name": null,
+   "boot-volume-id": null,
+   "size-in-gbs": null,
+   "lifecycle-state": null,
+   "source-type": null,
+   "type": null,
+   "time-created": null,
+   "image-id": null
+  }
+ },
+ {
+  "name": "simplify-3",
+  "op": "simplify_backup",
+  "input": {
+   "item": "x"
+  },
+  "expected": {
+   "id": null,
+   "display-name": null,
+   "boot-volume-id": null,
+   "size-in-gbs": null,
+   "lifecycle-state": null,
+   "source-type": null,
+   "type": null,
+   "time-created": null,
+   "image-id": null
+  }
+ },
+ {
+  "name": "simplify-4",
+  "op": "simplify_backup",
+  "input": {
+   "item": {
+    "id": "a"
+   }
+  },
+  "expected": {
+   "id": "a",
+   "display-name": null,
+   "boot-volume-id": null,
+   "size-in-gbs": null,
+   "lifecycle-state": null,
+   "source-type": null,
+   "type": null,
+   "time-created": null,
+   "image-id": null
+  }
+ },
+ {
+  "name": "simplify-5",
+  "op": "simplify_backup",
+  "input": {
+   "item": {
+    "id": "ocid1.bootvolumebackup.oc1..fake0002",
+    "display-name": "bk2",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-01T00:00:00Z",
+    "image-id": "img",
+    "extra": "drop"
+   }
+  },
+  "expected": {
+   "id": "ocid1.bootvolumebackup.oc1..fake0002",
+   "display-name": "bk2",
+   "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+   "size-in-gbs": 47,
+   "lifecycle-state": "AVAILABLE",
+   "source-type": "BOOT_VOLUME",
+   "type": "FULL",
+   "time-created": "2026-01-01T00:00:00Z",
+   "image-id": "img"
+  }
+ },
+ {
+  "name": "counted-0",
+  "op": "is_counted_backup",
+  "input": {
+   "backup": {
+    "lifecycle-state": "AVAILABLE"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "counted-1",
+  "op": "is_counted_backup",
+  "input": {
+   "backup": {
+    "lifecycle-state": "TERMINATED"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "counted-2",
+  "op": "is_counted_backup",
+  "input": {
+   "backup": {
+    "lifecycle-state": "TERMINATING"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "counted-3",
+  "op": "is_counted_backup",
+  "input": {
+   "backup": {
+    "lifecycle-state": "terminated"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "counted-4",
+  "op": "is_counted_backup",
+  "input": {
+   "backup": {
+    "lifecycle-state": "CREATING"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "counted-5",
+  "op": "is_counted_backup",
+  "input": {
+   "backup": {}
+  },
+  "expected": true
+ },
+ {
+  "name": "counted-6",
+  "op": "is_counted_backup",
+  "input": {
+   "backup": {
+    "lifecycle-state": ""
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "counted-nondict",
+  "op": "is_counted_backup",
+  "input": {
+   "backup": null
+  },
+  "expected": true
+ },
+ {
+  "name": "name-0",
+  "op": "default_backup_name",
+  "input": {
+   "base": "myvol",
+   "stamp": "20260101-1200"
+  },
+  "expected": "myvol-backup-20260101-1200"
+ },
+ {
+  "name": "name-1",
+  "op": "default_backup_name",
+  "input": {
+   "base": "",
+   "stamp": "20260101-1200"
+  },
+  "expected": "boot-volume-backup-20260101-1200"
+ },
+ {
+  "name": "name-2",
+  "op": "default_backup_name",
+  "input": {
+   "base": null,
+   "stamp": "20260101-1200"
+  },
+  "expected": "boot-volume-backup-20260101-1200"
+ },
+ {
+  "name": "name-3",
+  "op": "default_backup_name",
+  "input": {
+   "base": "  spaced  ",
+   "stamp": "20260102-0000"
+  },
+  "expected": "spaced-backup-20260102-0000"
+ },
+ {
+  "name": "name-4",
+  "op": "default_backup_name",
+  "input": {
+   "base": "   ",
+   "stamp": "20260102-0000"
+  },
+  "expected": "boot-volume-backup-20260102-0000"
+ },
+ {
+  "name": "list-excl",
+  "op": "list_backups",
+  "input": {
+   "items": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0003",
+     "display-name": "bk3",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-03T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0001",
+     "display-name": "bk1",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0002",
+     "display-name": "bk2",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "TERMINATED",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-02T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0004",
+     "display-name": "bk4",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": null,
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0005",
+     "display-name": "bk5",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "TERMINATING",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T12:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    }
+   ],
+   "include_terminated": false
+  },
+  "expected": [
+   {
+    "id": "ocid1.bootvolumebackup.oc1..fake0001",
+    "display-name": "bk1",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-01T00:00:00Z",
+    "image-id": null
+   },
+   {
+    "id": "ocid1.bootvolumebackup.oc1..fake0003",
+    "display-name": "bk3",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-03T00:00:00Z",
+    "image-id": null
+   },
+   {
+    "id": "ocid1.bootvolumebackup.oc1..fake0004",
+    "display-name": "bk4",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": null,
+    "image-id": null
+   }
+  ]
+ },
+ {
+  "name": "list-incl",
+  "op": "list_backups",
+  "input": {
+   "items": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0003",
+     "display-name": "bk3",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-03T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0001",
+     "display-name": "bk1",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0002",
+     "display-name": "bk2",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "TERMINATED",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-02T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0004",
+     "display-name": "bk4",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": null,
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0005",
+     "display-name": "bk5",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "TERMINATING",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T12:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    }
+   ],
+   "include_terminated": true
+  },
+  "expected": [
+   {
+    "id": "ocid1.bootvolumebackup.oc1..fake0001",
+    "display-name": "bk1",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-01T00:00:00Z",
+    "image-id": null
+   },
+   {
+    "id": "ocid1.bootvolumebackup.oc1..fake0005",
+    "display-name": "bk5",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "TERMINATING",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-01T12:00:00Z",
+    "image-id": null
+   },
+   {
+    "id": "ocid1.bootvolumebackup.oc1..fake0002",
+    "display-name": "bk2",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "TERMINATED",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-02T00:00:00Z",
+    "image-id": null
+   },
+   {
+    "id": "ocid1.bootvolumebackup.oc1..fake0003",
+    "display-name": "bk3",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-03T00:00:00Z",
+    "image-id": null
+   },
+   {
+    "id": "ocid1.bootvolumebackup.oc1..fake0004",
+    "display-name": "bk4",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": null,
+    "image-id": null
+   }
+  ]
+ },
+ {
+  "name": "list-empty",
+  "op": "list_backups",
+  "input": {
+   "items": [],
+   "include_terminated": false
+  },
+  "expected": []
+ },
+ {
+  "name": "list-null",
+  "op": "list_backups",
+  "input": {
+   "items": null,
+   "include_terminated": true
+  },
+  "expected": []
+ },
+ {
+  "name": "list-stable",
+  "op": "list_backups",
+  "input": {
+   "items": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0001",
+     "display-name": "bk1",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0002",
+     "display-name": "bk2",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0003",
+     "display-name": "bk3",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    }
+   ],
+   "include_terminated": false
+  },
+  "expected": [
+   {
+    "id": "ocid1.bootvolumebackup.oc1..fake0001",
+    "display-name": "bk1",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-01T00:00:00Z",
+    "image-id": null
+   },
+   {
+    "id": "ocid1.bootvolumebackup.oc1..fake0002",
+    "display-name": "bk2",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-01T00:00:00Z",
+    "image-id": null
+   },
+   {
+    "id": "ocid1.bootvolumebackup.oc1..fake0003",
+    "display-name": "bk3",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-01T00:00:00Z",
+    "image-id": null
+   }
+  ]
+ },
+ {
+  "name": "quota-0",
+  "op": "backup_quota",
+  "input": {
+   "items": []
+  },
+  "expected": {
+   "count": 0,
+   "limit": 5,
+   "full": false,
+   "oldest": null
+  }
+ },
+ {
+  "name": "quota-3",
+  "op": "backup_quota",
+  "input": {
+   "items": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0000",
+     "display-name": "bk0",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0001",
+     "display-name": "bk1",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0002",
+     "display-name": "bk2",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    }
+   ]
+  },
+  "expected": {
+   "count": 3,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "ocid1.bootvolumebackup.oc1..fake0000",
+    "display-name": "bk0",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-01T00:00:00Z",
+    "image-id": null
+   }
+  }
+ },
+ {
+  "name": "quota-5",
+  "op": "backup_quota",
+  "input": {
+   "items": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0000",
+     "display-name": "bk0",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0001",
+     "display-name": "bk1",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0002",
+     "display-name": "bk2",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0003",
+     "display-name": "bk3",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0004",
+     "display-name": "bk4",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    }
+   ]
+  },
+  "expected": {
+   "count": 5,
+   "limit": 5,
+   "full": true,
+   "oldest": {
+    "id": "ocid1.bootvolumebackup.oc1..fake0000",
+    "display-name": "bk0",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-01T00:00:00Z",
+    "image-id": null
+   }
+  }
+ },
+ {
+  "name": "quota-6",
+  "op": "backup_quota",
+  "input": {
+   "items": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0000",
+     "display-name": "bk0",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0001",
+     "display-name": "bk1",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0002",
+     "display-name": "bk2",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0003",
+     "display-name": "bk3",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0004",
+     "display-name": "bk4",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0005",
+     "display-name": "bk5",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    }
+   ]
+  },
+  "expected": {
+   "count": 6,
+   "limit": 5,
+   "full": true,
+   "oldest": {
+    "id": "ocid1.bootvolumebackup.oc1..fake0000",
+    "display-name": "bk0",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-01T00:00:00Z",
+    "image-id": null
+   }
+  }
+ },
+ {
+  "name": "quota-term",
+  "op": "backup_quota",
+  "input": {
+   "items": [
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0000",
+     "display-name": "bk0",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0001",
+     "display-name": "bk1",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0002",
+     "display-name": "bk2",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0003",
+     "display-name": "bk3",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "AVAILABLE",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    },
+    {
+     "id": "ocid1.bootvolumebackup.oc1..fake0009",
+     "display-name": "bk9",
+     "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+     "size-in-gbs": 47,
+     "lifecycle-state": "TERMINATED",
+     "source-type": "BOOT_VOLUME",
+     "type": "FULL",
+     "time-created": "2026-01-01T00:00:00Z",
+     "image-id": null,
+     "extra": "drop"
+    }
+   ]
+  },
+  "expected": {
+   "count": 4,
+   "limit": 5,
+   "full": false,
+   "oldest": {
+    "id": "ocid1.bootvolumebackup.oc1..fake0000",
+    "display-name": "bk0",
+    "boot-volume-id": "ocid1.bootvolume.oc1..fake",
+    "size-in-gbs": 47,
+    "lifecycle-state": "AVAILABLE",
+    "source-type": "BOOT_VOLUME",
+    "type": "FULL",
+    "time-created": "2026-01-01T00:00:00Z",
+    "image-id": null
+   }
+  }
+ },
+ {
+  "name": "type-0",
+  "op": "validate_backup_type",
+  "input": {
+   "type": "FULL"
+  },
+  "expected": [
+   true,
+   "FULL"
+  ]
+ },
+ {
+  "name": "type-1",
+  "op": "validate_backup_type",
+  "input": {
+   "type": "full"
+  },
+  "expected": [
+   true,
+   "FULL"
+  ]
+ },
+ {
+  "name": "type-2",
+  "op": "validate_backup_type",
+  "input": {
+   "type": "INCREMENTAL"
+  },
+  "expected": [
+   true,
+   "INCREMENTAL"
+  ]
+ },
+ {
+  "name": "type-3",
+  "op": "validate_backup_type",
+  "input": {
+   "type": "incremental"
+  },
+  "expected": [
+   true,
+   "INCREMENTAL"
+  ]
+ },
+ {
+  "name": "type-4",
+  "op": "validate_backup_type",
+  "input": {
+   "type": "DIFF"
+  },
+  "expected": [
+   false,
+   "备份类型只能是 FULL 或 INCREMENTAL，收到：DIFF"
+  ]
+ },
+ {
+  "name": "type-5",
+  "op": "validate_backup_type",
+  "input": {
+   "type": ""
+  },
+  "expected": [
+   false,
+   "备份类型只能是 FULL 或 INCREMENTAL，收到："
+  ]
+ },
+ {
+  "name": "type-6",
+  "op": "validate_backup_type",
+  "input": {
+   "type": null
+  },
+  "expected": [
+   false,
+   "备份类型只能是 FULL 或 INCREMENTAL，收到：None"
+  ]
+ },
+ {
+  "name": "type-7",
+  "op": "validate_backup_type",
+  "input": {
+   "type": " FULL "
+  },
+  "expected": [
+   false,
+   "备份类型只能是 FULL 或 INCREMENTAL，收到： FULL "
+  ]
+ },
+ {
+  "name": "wait-0",
+  "op": "wait_decision",
+  "input": {
+   "state": "AVAILABLE",
+   "backup_id": "ocid1.bootvolumebackup.oc1..fake1234",
+   "timeout": 600,
+   "deadline_reached": false
+  },
+  "expected": [
+   true,
+   "AVAILABLE"
+  ]
+ },
+ {
+  "name": "wait-1",
+  "op": "wait_decision",
+  "input": {
+   "state": "available",
+   "backup_id": "ocid1.bootvolumebackup.oc1..fake1234",
+   "timeout": 600,
+   "deadline_reached": false
+  },
+  "expected": [
+   true,
+   "AVAILABLE"
+  ]
+ },
+ {
+  "name": "wait-2",
+  "op": "wait_decision",
+  "input": {
+   "state": "FAULTY",
+   "backup_id": "ocid1.bootvolumebackup.oc1..fake1234",
+   "timeout": 600,
+   "deadline_reached": false
+  },
+  "expected": [
+   true,
+   "FAULTY"
+  ]
+ },
+ {
+  "name": "wait-3",
+  "op": "wait_decision",
+  "input": {
+   "state": "TERMINATED",
+   "backup_id": "ocid1.bootvolumebackup.oc1..fake1234",
+   "timeout": 600,
+   "deadline_reached": false
+  },
+  "expected": [
+   true,
+   "TERMINATED"
+  ]
+ },
+ {
+  "name": "wait-4",
+  "op": "wait_decision",
+  "input": {
+   "state": "TERMINATING",
+   "backup_id": "ocid1.bootvolumebackup.oc1..fake1234",
+   "timeout": 600,
+   "deadline_reached": false
+  },
+  "expected": [
+   true,
+   "TERMINATING"
+  ]
+ },
+ {
+  "name": "wait-5",
+  "op": "wait_decision",
+  "input": {
+   "state": "CREATING",
+   "backup_id": "ocid1.bootvolumebackup.oc1..fake1234",
+   "timeout": 600,
+   "deadline_reached": false
+  },
+  "expected": [
+   "continue",
+   "CREATING"
+  ]
+ },
+ {
+  "name": "wait-6",
+  "op": "wait_decision",
+  "input": {
+   "state": "CREATING",
+   "backup_id": "ocid1.bootvolumebackup.oc1..fake1234",
+   "timeout": 600,
+   "deadline_reached": true
+  },
+  "expected": [
+   false,
+   "等待备份 …1234 可用超时（600 秒），当前状态：CREATING"
+  ]
+ },
+ {
+  "name": "wait-7",
+  "op": "wait_decision",
+  "input": {
+   "state": "",
+   "backup_id": "ocid1.bootvolumebackup.oc1..fake1234",
+   "timeout": 600,
+   "deadline_reached": true
+  },
+  "expected": [
+   false,
+   "等待备份 …1234 可用超时（600 秒），当前状态：未知"
+  ]
+ },
+ {
+  "name": "wait-8",
+  "op": "wait_decision",
+  "input": {
+   "state": null,
+   "backup_id": "ocid1.bootvolumebackup.oc1..fake1234",
+   "timeout": 600,
+   "deadline_reached": true
+  },
+  "expected": [
+   false,
+   "等待备份 …1234 可用超时（600 秒），当前状态：未知"
+  ]
+ },
+ {
+  "name": "wait-9",
+  "op": "wait_decision",
+  "input": {
+   "state": "creating",
+   "backup_id": "ocid1.bootvolumebackup.oc1..fake1234",
+   "timeout": 600,
+   "deadline_reached": true
+  },
+  "expected": [
+   false,
+   "等待备份 …1234 可用超时（600 秒），当前状态：CREATING"
+  ]
+ },
+ {
+  "name": "retry-0",
+  "op": "retry_decision",
+  "input": {
+   "error_text": "LimitExceeded: x",
+   "attempt": 0,
+   "max_attempts": 5
+  },
+  "expected": "retry"
+ },
+ {
+  "name": "retry-1",
+  "op": "retry_decision",
+  "input": {
+   "error_text": "LimitExceeded",
+   "attempt": 3,
+   "max_attempts": 5
+  },
+  "expected": "retry"
+ },
+ {
+  "name": "retry-2",
+  "op": "retry_decision",
+  "input": {
+   "error_text": "LimitExceeded",
+   "attempt": 4,
+   "max_attempts": 5
+  },
+  "expected": "raise_last"
+ },
+ {
+  "name": "retry-3",
+  "op": "retry_decision",
+  "input": {
+   "error_text": "LimitExceeded",
+   "attempt": 0,
+   "max_attempts": null
+  },
+  "expected": "retry"
+ },
+ {
+  "name": "retry-4",
+  "op": "retry_decision",
+  "input": {
+   "error_text": "OtherError",
+   "attempt": 0,
+   "max_attempts": 5
+  },
+  "expected": "raise"
+ },
+ {
+  "name": "retry-5",
+  "op": "retry_decision",
+  "input": {
+   "error_text": "",
+   "attempt": 0,
+   "max_attempts": 5
+  },
+  "expected": "raise"
+ },
+ {
+  "name": "retry-6",
+  "op": "retry_decision",
+  "input": {
+   "error_text": null,
+   "attempt": 0,
+   "max_attempts": 5
+  },
+  "expected": "raise"
+ },
+ {
+  "name": "retry-7",
+  "op": "retry_decision",
+  "input": {
+   "error_text": "xLimitExceededY",
+   "attempt": 1,
+   "max_attempts": 2
+  },
+  "expected": "raise_last"
+ }
+]

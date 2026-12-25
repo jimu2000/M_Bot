@@ -1,0 +1,959 @@
+[
+ {
+  "name": "extract-0",
+  "op": "extract_list",
+  "input": {
+   "result": {
+    "data": [
+     1,
+     2
+    ]
+   }
+  },
+  "expected": [
+   1,
+   2
+  ]
+ },
+ {
+  "name": "extract-1",
+  "op": "extract_list",
+  "input": {
+   "result": {
+    "data": "x"
+   }
+  },
+  "expected": []
+ },
+ {
+  "name": "extract-2",
+  "op": "extract_list",
+  "input": {
+   "result": {
+    "data": null
+   }
+  },
+  "expected": []
+ },
+ {
+  "name": "extract-3",
+  "op": "extract_list",
+  "input": {
+   "result": {}
+  },
+  "expected": []
+ },
+ {
+  "name": "extract-4",
+  "op": "extract_list",
+  "input": {
+   "result": [
+    3
+   ]
+  },
+  "expected": [
+   3
+  ]
+ },
+ {
+  "name": "extract-5",
+  "op": "extract_list",
+  "input": {
+   "result": "x"
+  },
+  "expected": []
+ },
+ {
+  "name": "extract-6",
+  "op": "extract_list",
+  "input": {
+   "result": null
+  },
+  "expected": []
+ },
+ {
+  "name": "extract-7",
+  "op": "extract_list",
+  "input": {
+   "result": 5
+  },
+  "expected": []
+ },
+ {
+  "name": "extract-8",
+  "op": "extract_list",
+  "input": {
+   "result": {
+    "data": []
+   }
+  },
+  "expected": []
+ },
+ {
+  "name": "email-0",
+  "op": "is_valid_email",
+  "input": {
+   "email": "a@example.com"
+  },
+  "expected": true
+ },
+ {
+  "name": "email-1",
+  "op": "is_valid_email",
+  "input": {
+   "email": " a.b+c@sub.example.com "
+  },
+  "expected": true
+ },
+ {
+  "name": "email-2",
+  "op": "is_valid_email",
+  "input": {
+   "email": "a@example"
+  },
+  "expected": false
+ },
+ {
+  "name": "email-3",
+  "op": "is_valid_email",
+  "input": {
+   "email": "a@@example.com"
+  },
+  "expected": false
+ },
+ {
+  "name": "email-4",
+  "op": "is_valid_email",
+  "input": {
+   "email": "a b@example.com"
+  },
+  "expected": false
+ },
+ {
+  "name": "email-5",
+  "op": "is_valid_email",
+  "input": {
+   "email": "@example.com"
+  },
+  "expected": false
+ },
+ {
+  "name": "email-6",
+  "op": "is_valid_email",
+  "input": {
+   "email": "a@.com"
+  },
+  "expected": false
+ },
+ {
+  "name": "email-7",
+  "op": "is_valid_email",
+  "input": {
+   "email": "a@example."
+  },
+  "expected": false
+ },
+ {
+  "name": "email-8",
+  "op": "is_valid_email",
+  "input": {
+   "email": ""
+  },
+  "expected": false
+ },
+ {
+  "name": "email-9",
+  "op": "is_valid_email",
+  "input": {
+   "email": null
+  },
+  "expected": false
+ },
+ {
+  "name": "email-10",
+  "op": "is_valid_email",
+  "input": {
+   "email": 42
+  },
+  "expected": false
+ },
+ {
+  "name": "email-11",
+  "op": "is_valid_email",
+  "input": {
+   "email": "a@exam ple.com"
+  },
+  "expected": false
+ },
+ {
+  "name": "domain-0",
+  "op": "is_valid_domain",
+  "input": {
+   "name": "example.com"
+  },
+  "expected": true
+ },
+ {
+  "name": "domain-1",
+  "op": "is_valid_domain",
+  "input": {
+   "name": "mail.example.com"
+  },
+  "expected": true
+ },
+ {
+  "name": "domain-2",
+  "op": "is_valid_domain",
+  "input": {
+   "name": "a-b.example.com"
+  },
+  "expected": true
+ },
+ {
+  "name": "domain-3",
+  "op": "is_valid_domain",
+  "input": {
+   "name": "-bad.example.com"
+  },
+  "expected": false
+ },
+ {
+  "name": "domain-4",
+  "op": "is_valid_domain",
+  "input": {
+   "name": "bad-.example.com"
+  },
+  "expected": false
+ },
+ {
+  "name": "domain-5",
+  "op": "is_valid_domain",
+  "input": {
+   "name": "example"
+  },
+  "expected": false
+ },
+ {
+  "name": "domain-6",
+  "op": "is_valid_domain",
+  "input": {
+   "name": "exa mple.com"
+  },
+  "expected": false
+ },
+ {
+  "name": "domain-7",
+  "op": "is_valid_domain",
+  "input": {
+   "name": "example..com"
+  },
+  "expected": false
+ },
+ {
+  "name": "domain-8",
+  "op": "is_valid_domain",
+  "input": {
+   "name": ".example.com"
+  },
+  "expected": false
+ },
+ {
+  "name": "domain-9",
+  "op": "is_valid_domain",
+  "input": {
+   "name": "example.com."
+  },
+  "expected": false
+ },
+ {
+  "name": "domain-10",
+  "op": "is_valid_domain",
+  "input": {
+   "name": ""
+  },
+  "expected": false
+ },
+ {
+  "name": "domain-11",
+  "op": "is_valid_domain",
+  "input": {
+   "name": null
+  },
+  "expected": false
+ },
+ {
+  "name": "domain-12",
+  "op": "is_valid_domain",
+  "input": {
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com"
+  },
+  "expected": false
+ },
+ {
+  "name": "domain-13",
+  "op": "is_valid_domain",
+  "input": {
+   "name": "ok.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "expected": true
+ },
+ {
+  "name": "sender-full",
+  "op": "simplify_sender",
+  "input": {
+   "item": {
+    "id": "s1",
+    "email-address": "a@example.com",
+    "lifecycle-state": "ACTIVE",
+    "time-created": "2026-01-01",
+    "x": 1
+   }
+  },
+  "expected": {
+   "id": "s1",
+   "email-address": "a@example.com",
+   "lifecycle-state": "ACTIVE",
+   "time-created": "2026-01-01"
+  }
+ },
+ {
+  "name": "sender-empty",
+  "op": "simplify_sender",
+  "input": {
+   "item": {}
+  },
+  "expected": {
+   "id": null,
+   "email-address": null,
+   "lifecycle-state": null,
+   "time-created": null
+  }
+ },
+ {
+  "name": "sender-null",
+  "op": "simplify_sender",
+  "input": {
+   "item": null
+  },
+  "expected": {
+   "id": null,
+   "email-address": null,
+   "lifecycle-state": null,
+   "time-created": null
+  }
+ },
+ {
+  "name": "domain-full",
+  "op": "simplify_domain",
+  "input": {
+   "item": {
+    "id": "dom1",
+    "name": "example.com",
+    "description": "d",
+    "lifecycle-state": "ACTIVE",
+    "domain-verification-status": "VERIFIED",
+    "is-spf": true,
+    "active-dkim-id": "d1",
+    "time-created": "2026-01-01",
+    "extra": 2
+   }
+  },
+  "expected": {
+   "id": "dom1",
+   "name": "example.com",
+   "description": "d",
+   "lifecycle-state": "ACTIVE",
+   "domain-verification-status": "VERIFIED",
+   "is-spf": true,
+   "active-dkim-id": "d1",
+   "time-created": "2026-01-01"
+  }
+ },
+ {
+  "name": "domain-partial",
+  "op": "simplify_domain",
+  "input": {
+   "item": {
+    "name": "example.org"
+   }
+  },
+  "expected": {
+   "id": null,
+   "name": "example.org",
+   "description": null,
+   "lifecycle-state": null,
+   "domain-verification-status": null,
+   "is-spf": null,
+   "active-dkim-id": null,
+   "time-created": null
+  }
+ },
+ {
+  "name": "dkim-full",
+  "op": "simplify_dkim",
+  "input": {
+   "item": {
+    "id": "d1",
+    "name": "sel",
+    "email-domain-id": "dom1",
+    "lifecycle-state": "ACTIVE",
+    "lifecycle-details": "ok",
+    "dns-subdomain-name": "sel",
+    "cname-record-value": "sel.example.net",
+    "txt-record-value": "v=DKIM1; k=rsa; p=FAKE",
+    "key-length": 2048,
+    "is-imported": false,
+    "time-created": "2026-01-01",
+    "extra": 3
+   }
+  },
+  "expected": {
+   "id": "d1",
+   "name": "sel",
+   "email-domain-id": "dom1",
+   "lifecycle-state": "ACTIVE",
+   "lifecycle-details": "ok",
+   "dns-subdomain-name": "sel",
+   "cname-record-value": "sel.example.net",
+   "txt-record-value": "v=DKIM1; k=rsa; p=FAKE",
+   "key-length": 2048,
+   "is-imported": false,
+   "time-created": "2026-01-01"
+  }
+ },
+ {
+  "name": "dkim-empty",
+  "op": "simplify_dkim",
+  "input": {
+   "item": {}
+  },
+  "expected": {
+   "id": null,
+   "name": null,
+   "email-domain-id": null,
+   "lifecycle-state": null,
+   "lifecycle-details": null,
+   "dns-subdomain-name": null,
+   "cname-record-value": null,
+   "txt-record-value": null,
+   "key-length": null,
+   "is-imported": null,
+   "time-created": null
+  }
+ },
+ {
+  "name": "active-by-id",
+  "op": "active_dkim",
+  "input": {
+   "domain": {
+    "active-dkim-id": "d1"
+   },
+   "dkims": [
+    {
+     "id": "d1",
+     "lifecycle-state": "CREATING"
+    },
+    {
+     "id": "d2",
+     "lifecycle-state": "active"
+    },
+    {
+     "id": "d3",
+     "lifecycle-state": "ACTIVE"
+    }
+   ]
+  },
+  "expected": {
+   "id": "d1",
+   "lifecycle-state": "CREATING"
+  }
+ },
+ {
+  "name": "active-by-state",
+  "op": "active_dkim",
+  "input": {
+   "domain": {},
+   "dkims": [
+    {
+     "id": "d1",
+     "lifecycle-state": "CREATING"
+    },
+    {
+     "id": "d2",
+     "lifecycle-state": "active"
+    },
+    {
+     "id": "d3",
+     "lifecycle-state": "ACTIVE"
+    }
+   ]
+  },
+  "expected": {
+   "id": "d2",
+   "lifecycle-state": "active"
+  }
+ },
+ {
+  "name": "active-id-miss-fallback",
+  "op": "active_dkim",
+  "input": {
+   "domain": {
+    "active-dkim-id": "nope"
+   },
+   "dkims": [
+    {
+     "id": "d1",
+     "lifecycle-state": "CREATING"
+    },
+    {
+     "id": "d2",
+     "lifecycle-state": "active"
+    },
+    {
+     "id": "d3",
+     "lifecycle-state": "ACTIVE"
+    }
+   ]
+  },
+  "expected": {
+   "id": "d2",
+   "lifecycle-state": "active"
+  }
+ },
+ {
+  "name": "active-none",
+  "op": "active_dkim",
+  "input": {
+   "domain": {},
+   "dkims": [
+    {
+     "id": "d1",
+     "lifecycle-state": "CREATING"
+    }
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "active-empty",
+  "op": "active_dkim",
+  "input": {
+   "domain": null,
+   "dkims": []
+  },
+  "expected": null
+ },
+ {
+  "name": "active-nondict",
+  "op": "active_dkim",
+  "input": {
+   "domain": {},
+   "dkims": [
+    "x",
+    {
+     "id": "d9",
+     "lifecycle-state": "ACTIVE"
+    }
+   ]
+  },
+  "expected": {
+   "id": "d9",
+   "lifecycle-state": "ACTIVE"
+  }
+ },
+ {
+  "name": "dns-full",
+  "op": "dns_records",
+  "input": {
+   "domain_name": "example.com",
+   "dkim": {
+    "id": "d1",
+    "name": "sel",
+    "email-domain-id": "dom1",
+    "lifecycle-state": "ACTIVE",
+    "lifecycle-details": "ok",
+    "dns-subdomain-name": "sel",
+    "cname-record-value": "sel.example.net",
+    "txt-record-value": "v=DKIM1; k=rsa; p=FAKE",
+    "key-length": 2048,
+    "is-imported": false,
+    "time-created": "2026-01-01",
+    "extra": 3
+   }
+  },
+  "expected": [
+   {
+    "type": "CNAME",
+    "name": "sel.example.com",
+    "content": "sel.example.net",
+    "purpose": "dkim",
+    "required": true
+   },
+   {
+    "type": "TXT",
+    "name": "sel.example.com",
+    "content": "v=DKIM1; k=rsa; p=FAKE",
+    "purpose": "dkim-txt",
+    "required": true
+   },
+   {
+    "type": "TXT",
+    "name": "example.com",
+    "content": "v=spf1 include:rp.oracleemaildelivery.com -all",
+    "purpose": "spf",
+    "required": true
+   },
+   {
+    "type": "TXT",
+    "name": "_dmarc.example.com",
+    "content": "v=DMARC1; p=none; rua=mailto:postmaster@example.com",
+    "purpose": "dmarc",
+    "required": false
+   }
+  ]
+ },
+ {
+  "name": "dns-trailing-dot",
+  "op": "dns_records",
+  "input": {
+   "domain_name": " example.com. ",
+   "dkim": {
+    "id": "d1",
+    "name": "sel",
+    "email-domain-id": "dom1",
+    "lifecycle-state": "ACTIVE",
+    "lifecycle-details": "ok",
+    "dns-subdomain-name": "sel",
+    "cname-record-value": "sel.example.net",
+    "txt-record-value": "v=DKIM1; k=rsa; p=FAKE",
+    "key-length": 2048,
+    "is-imported": false,
+    "time-created": "2026-01-01",
+    "extra": 3
+   }
+  },
+  "expected": [
+   {
+    "type": "CNAME",
+    "name": "sel.example.com",
+    "content": "sel.example.net",
+    "purpose": "dkim",
+    "required": true
+   },
+   {
+    "type": "TXT",
+    "name": "sel.example.com",
+    "content": "v=DKIM1; k=rsa; p=FAKE",
+    "purpose": "dkim-txt",
+    "required": true
+   },
+   {
+    "type": "TXT",
+    "name": "example.com",
+    "content": "v=spf1 include:rp.oracleemaildelivery.com -all",
+    "purpose": "spf",
+    "required": true
+   },
+   {
+    "type": "TXT",
+    "name": "_dmarc.example.com",
+    "content": "v=DMARC1; p=none; rua=mailto:postmaster@example.com",
+    "purpose": "dmarc",
+    "required": false
+   }
+  ]
+ },
+ {
+  "name": "dns-cname-only",
+  "op": "dns_records",
+  "input": {
+   "domain_name": "example.com",
+   "dkim": {
+    "dns-subdomain-name": "sel",
+    "cname-record-value": "sel.example.net"
+   }
+  },
+  "expected": [
+   {
+    "type": "CNAME",
+    "name": "sel.example.com",
+    "content": "sel.example.net",
+    "purpose": "dkim",
+    "required": true
+   },
+   {
+    "type": "TXT",
+    "name": "example.com",
+    "content": "v=spf1 include:rp.oracleemaildelivery.com -all",
+    "purpose": "spf",
+    "required": true
+   },
+   {
+    "type": "TXT",
+    "name": "_dmarc.example.com",
+    "content": "v=DMARC1; p=none; rua=mailto:postmaster@example.com",
+    "purpose": "dmarc",
+    "required": false
+   }
+  ]
+ },
+ {
+  "name": "dns-txt-only",
+  "op": "dns_records",
+  "input": {
+   "domain_name": "example.com",
+   "dkim": {
+    "dns-subdomain-name": "sel",
+    "txt-record-value": "v=DKIM1"
+   }
+  },
+  "expected": [
+   {
+    "type": "TXT",
+    "name": "sel.example.com",
+    "content": "v=DKIM1",
+    "purpose": "dkim-txt",
+    "required": true
+   },
+   {
+    "type": "TXT",
+    "name": "example.com",
+    "content": "v=spf1 include:rp.oracleemaildelivery.com -all",
+    "purpose": "spf",
+    "required": true
+   },
+   {
+    "type": "TXT",
+    "name": "_dmarc.example.com",
+    "content": "v=DMARC1; p=none; rua=mailto:postmaster@example.com",
+    "purpose": "dmarc",
+    "required": false
+   }
+  ]
+ },
+ {
+  "name": "dns-no-dkim",
+  "op": "dns_records",
+  "input": {
+   "domain_name": "example.com",
+   "dkim": null
+  },
+  "expected": [
+   {
+    "type": "TXT",
+    "name": "example.com",
+    "content": "v=spf1 include:rp.oracleemaildelivery.com -all",
+    "purpose": "spf",
+    "required": true
+   },
+   {
+    "type": "TXT",
+    "name": "_dmarc.example.com",
+    "content": "v=DMARC1; p=none; rua=mailto:postmaster@example.com",
+    "purpose": "dmarc",
+    "required": false
+   }
+  ]
+ },
+ {
+  "name": "dns-no-domain",
+  "op": "dns_records",
+  "input": {
+   "domain_name": "",
+   "dkim": {
+    "id": "d1",
+    "name": "sel",
+    "email-domain-id": "dom1",
+    "lifecycle-state": "ACTIVE",
+    "lifecycle-details": "ok",
+    "dns-subdomain-name": "sel",
+    "cname-record-value": "sel.example.net",
+    "txt-record-value": "v=DKIM1; k=rsa; p=FAKE",
+    "key-length": 2048,
+    "is-imported": false,
+    "time-created": "2026-01-01",
+    "extra": 3
+   }
+  },
+  "expected": [
+   {
+    "type": "CNAME",
+    "name": "sel.",
+    "content": "sel.example.net",
+    "purpose": "dkim",
+    "required": true
+   },
+   {
+    "type": "TXT",
+    "name": "sel.",
+    "content": "v=DKIM1; k=rsa; p=FAKE",
+    "purpose": "dkim-txt",
+    "required": true
+   }
+  ]
+ },
+ {
+  "name": "dns-empty",
+  "op": "dns_records",
+  "input": {
+   "domain_name": null,
+   "dkim": null
+  },
+  "expected": []
+ },
+ {
+  "name": "smtp-0",
+  "op": "smtp_host",
+  "input": {
+   "region": "ap-singapore-1"
+  },
+  "expected": [
+   true,
+   "smtp.email.ap-singapore-1.oci.oraclecloud.com"
+  ]
+ },
+ {
+  "name": "smtp-1",
+  "op": "smtp_host",
+  "input": {
+   "region": " us-sanjose-1 "
+  },
+  "expected": [
+   true,
+   "smtp.email.us-sanjose-1.oci.oraclecloud.com"
+  ]
+ },
+ {
+  "name": "smtp-2",
+  "op": "smtp_host",
+  "input": {
+   "region": ""
+  },
+  "expected": [
+   false,
+   "region 不能为空"
+  ]
+ },
+ {
+  "name": "smtp-3",
+  "op": "smtp_host",
+  "input": {
+   "region": null
+  },
+  "expected": [
+   false,
+   "region 不能为空"
+  ]
+ },
+ {
+  "name": "smtp-4",
+  "op": "smtp_host",
+  "input": {
+   "region": 42
+  },
+  "expected": [
+   false,
+   "region 不能为空"
+  ]
+ },
+ {
+  "name": "ensure-creating",
+  "op": "ensure_dkim_decision",
+  "input": {
+   "domain_state": "CREATING",
+   "dkims": [
+    {
+     "id": "d1",
+     "lifecycle-state": "CREATING"
+    },
+    {
+     "id": "d2",
+     "lifecycle-state": "active"
+    },
+    {
+     "id": "d3",
+     "lifecycle-state": "ACTIVE"
+    }
+   ]
+  },
+  "expected": [
+   false,
+   "域名还在创建中（状态：CREATING），请稍后再试"
+  ]
+ },
+ {
+  "name": "ensure-none-state",
+  "op": "ensure_dkim_decision",
+  "input": {
+   "domain_state": null,
+   "dkims": []
+  },
+  "expected": [
+   false,
+   "域名还在创建中（状态：），请稍后再试"
+  ]
+ },
+ {
+  "name": "ensure-active-dkim",
+  "op": "ensure_dkim_decision",
+  "input": {
+   "domain_state": "ACTIVE",
+   "dkims": [
+    {
+     "id": "d1",
+     "lifecycle-state": "CREATING"
+    },
+    {
+     "id": "d2",
+     "lifecycle-state": "active"
+    },
+    {
+     "id": "d3",
+     "lifecycle-state": "ACTIVE"
+    }
+   ]
+  },
+  "expected": [
+   true,
+   {
+    "id": "d2",
+    "lifecycle-state": "active"
+   },
+   false
+  ]
+ },
+ {
+  "name": "ensure-first-fallback",
+  "op": "ensure_dkim_decision",
+  "input": {
+   "domain_state": "active",
+   "dkims": [
+    {
+     "id": "d1",
+     "lifecycle-state": "CREATING"
+    }
+   ]
+  },
+  "expected": [
+   true,
+   {
+    "id": "d1",
+    "lifecycle-state": "CREATING"
+   },
+   false
+  ]
+ },
+ {
+  "name": "ensure-create-new",
+  "op": "ensure_dkim_decision",
+  "input": {
+   "domain_state": "ACTIVE",
+   "dkims": []
+  },
+  "expected": [
+   true,
+   null,
+   true
+  ]
+ }
+]

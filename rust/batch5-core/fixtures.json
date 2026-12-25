@@ -1,0 +1,658 @@
+[
+ {
+  "name": "menu-0",
+  "op": "menu_page",
+  "input": {
+   "page": 0
+  },
+  "expected": {
+   "keys": [
+    "boot",
+    "ip",
+    "resume",
+    "ipv6",
+    "resize",
+    "instances",
+    "volumes",
+    "users",
+    "monitor",
+    "autostart",
+    "openport",
+    "workflows",
+    "clients",
+    "health",
+    "autoip",
+    "presets",
+    "subscription",
+    "traffic",
+    "quota",
+    "tasks",
+    "load",
+    "memballoon"
+   ],
+   "page": 0,
+   "total_pages": 3
+  }
+ },
+ {
+  "name": "menu-1",
+  "op": "menu_page",
+  "input": {
+   "page": 1
+  },
+  "expected": {
+   "keys": [
+    "memclear",
+    "cost",
+    "mfa",
+    "disable",
+    "delapi",
+    "daily",
+    "emails",
+    "restart",
+    "upgrade",
+    "regions",
+    "logs",
+    "batch",
+    "a1health",
+    "traffic_guard",
+    "keepalive",
+    "sslwatch",
+    "objectstorage",
+    "email",
+    "plans",
+    "bark",
+    "rescue",
+    "oracleping"
+   ],
+   "page": 1,
+   "total_pages": 3
+  }
+ },
+ {
+  "name": "menu-2",
+  "op": "menu_page",
+  "input": {
+   "page": 2
+  },
+  "expected": {
+   "keys": [
+    "cfip",
+    "monthly_cost",
+    "firewall",
+    "a1audit",
+    "emaildomains",
+    "tftp",
+    "cost_guard",
+    "inbox",
+    "security_guard",
+    "domains"
+   ],
+   "page": 2,
+   "total_pages": 3
+  }
+ },
+ {
+  "name": "menu-3",
+  "op": "menu_page",
+  "input": {
+   "page": 3
+  },
+  "expected": {
+   "keys": [
+    "cfip",
+    "monthly_cost",
+    "firewall",
+    "a1audit",
+    "emaildomains",
+    "tftp",
+    "cost_guard",
+    "inbox",
+    "security_guard",
+    "domains"
+   ],
+   "page": 2,
+   "total_pages": 3
+  }
+ },
+ {
+  "name": "menu--1",
+  "op": "menu_page",
+  "input": {
+   "page": -1
+  },
+  "expected": {
+   "keys": [
+    "boot",
+    "ip",
+    "resume",
+    "ipv6",
+    "resize",
+    "instances",
+    "volumes",
+    "users",
+    "monitor",
+    "autostart",
+    "openport",
+    "workflows",
+    "clients",
+    "health",
+    "autoip",
+    "presets",
+    "subscription",
+    "traffic",
+    "quota",
+    "tasks",
+    "load",
+    "memballoon"
+   ],
+   "page": 0,
+   "total_pages": 3
+  }
+ },
+ {
+  "name": "menu-99",
+  "op": "menu_page",
+  "input": {
+   "page": 99
+  },
+  "expected": {
+   "keys": [
+    "cfip",
+    "monthly_cost",
+    "firewall",
+    "a1audit",
+    "emaildomains",
+    "tftp",
+    "cost_guard",
+    "inbox",
+    "security_guard",
+    "domains"
+   ],
+   "page": 2,
+   "total_pages": 3
+  }
+ },
+ {
+  "name": "menu-None",
+  "op": "menu_page",
+  "input": {
+   "page": null
+  },
+  "expected": {
+   "keys": [
+    "boot",
+    "ip",
+    "resume",
+    "ipv6",
+    "resize",
+    "instances",
+    "volumes",
+    "users",
+    "monitor",
+    "autostart",
+    "openport",
+    "workflows",
+    "clients",
+    "health",
+    "autoip",
+    "presets",
+    "subscription",
+    "traffic",
+    "quota",
+    "tasks",
+    "load",
+    "memballoon"
+   ],
+   "page": 0,
+   "total_pages": 3
+  }
+ },
+ {
+  "name": "menu-1",
+  "op": "menu_page",
+  "input": {
+   "page": "1"
+  },
+  "expected": {
+   "keys": [
+    "memclear",
+    "cost",
+    "mfa",
+    "disable",
+    "delapi",
+    "daily",
+    "emails",
+    "restart",
+    "upgrade",
+    "regions",
+    "logs",
+    "batch",
+    "a1health",
+    "traffic_guard",
+    "keepalive",
+    "sslwatch",
+    "objectstorage",
+    "email",
+    "plans",
+    "bark",
+    "rescue",
+    "oracleping"
+   ],
+   "page": 1,
+   "total_pages": 3
+  }
+ },
+ {
+  "name": "menu-x",
+  "op": "menu_page",
+  "input": {
+   "page": "x"
+  },
+  "expected": {
+   "keys": [
+    "boot",
+    "ip",
+    "resume",
+    "ipv6",
+    "resize",
+    "instances",
+    "volumes",
+    "users",
+    "monitor",
+    "autostart",
+    "openport",
+    "workflows",
+    "clients",
+    "health",
+    "autoip",
+    "presets",
+    "subscription",
+    "traffic",
+    "quota",
+    "tasks",
+    "load",
+    "memballoon"
+   ],
+   "page": 0,
+   "total_pages": 3
+  }
+ },
+ {
+  "name": "shape-VM.Standard.A1.Flex",
+  "op": "short_shape",
+  "input": {
+   "shape": "VM.Standard.A1.Flex"
+  },
+  "expected": "A1"
+ },
+ {
+  "name": "shape-VM.Standard.E2.1.Micro",
+  "op": "short_shape",
+  "input": {
+   "shape": "VM.Standard.E2.1.Micro"
+  },
+  "expected": "E2"
+ },
+ {
+  "name": "shape-BM.Standard.E5.Flex",
+  "op": "short_shape",
+  "input": {
+   "shape": "BM.Standard.E5.Flex"
+  },
+  "expected": "BM"
+ },
+ {
+  "name": "shape-",
+  "op": "short_shape",
+  "input": {
+   "shape": ""
+  },
+  "expected": "?"
+ },
+ {
+  "name": "shape-None",
+  "op": "short_shape",
+  "input": {
+   "shape": null
+  },
+  "expected": "?"
+ },
+ {
+  "name": "shape-VM.Standard.",
+  "op": "short_shape",
+  "input": {
+   "shape": "VM.Standard."
+  },
+  "expected": "?"
+ },
+ {
+  "name": "shape-A1",
+  "op": "short_shape",
+  "input": {
+   "shape": "A1"
+  },
+  "expected": "A1"
+ },
+ {
+  "name": "shape-VM.Standard.VM.Standard.A1.Flex",
+  "op": "short_shape",
+  "input": {
+   "shape": "VM.Standard.VM.Standard.A1.Flex"
+  },
+  "expected": "A1"
+ },
+ {
+  "name": "shape-.Flex",
+  "op": "short_shape",
+  "input": {
+   "shape": ".Flex"
+  },
+  "expected": ""
+ },
+ {
+  "name": "shape-custom.shape.x",
+  "op": "short_shape",
+  "input": {
+   "shape": "custom.shape.x"
+  },
+  "expected": "custom"
+ },
+ {
+  "name": "btn-0",
+  "op": "instance_button_text",
+  "input": {
+   "inst": {
+    "display-name": "ARM_2026",
+    "shape": "VM.Standard.A1.Flex",
+    "public-ip": "203.0.113.10",
+    "state": "RUNNING"
+   }
+  },
+  "expected": "ARM_2026 · A1 · 203.0.113.10"
+ },
+ {
+  "name": "btn-1",
+  "op": "instance_button_text",
+  "input": {
+   "inst": {
+    "display-name": "amd1",
+    "shape": "VM.Standard.E2.1.Micro",
+    "state": "RUNNING"
+   }
+  },
+  "expected": "amd1 · E2 · 运行中"
+ },
+ {
+  "name": "btn-2",
+  "op": "instance_button_text",
+  "input": {
+   "inst": {
+    "display-name": "amd2",
+    "shape": "VM.Standard.E2.1.Micro",
+    "state": "stopped"
+   }
+  },
+  "expected": "amd2 · E2 · 已停止"
+ },
+ {
+  "name": "btn-3",
+  "op": "instance_button_text",
+  "input": {
+   "inst": {
+    "id": "ocid1.instance.oc1..abcdef123456",
+    "shape": "VM.Standard.A1.Flex",
+    "state": "TERMINATED"
+   }
+  },
+  "expected": "3456 · A1 · 已终止"
+ },
+ {
+  "name": "btn-4",
+  "op": "instance_button_text",
+  "input": {
+   "inst": {
+    "id": "xy",
+    "state": "PROVISIONING"
+   }
+  },
+  "expected": "xy · ? · PROVISIONING"
+ },
+ {
+  "name": "btn-5",
+  "op": "instance_button_text",
+  "input": {
+   "inst": {}
+  },
+  "expected": " · ? · ?"
+ },
+ {
+  "name": "btn-6",
+  "op": "instance_button_text",
+  "input": {
+   "inst": {
+    "display-name": "",
+    "id": "12345678",
+    "shape": "",
+    "state": ""
+   }
+  },
+  "expected": "5678 · ? · ?"
+ },
+ {
+  "name": "btn-7",
+  "op": "instance_button_text",
+  "input": {
+   "inst": {
+    "display-name": "n",
+    "shape": "BM.Standard.E5.Flex",
+    "public-ip": "",
+    "state": "starting"
+   }
+  },
+  "expected": "n · BM · STARTING"
+ },
+ {
+  "name": "btn-8",
+  "op": "instance_button_text",
+  "input": {
+   "inst": null
+  },
+  "expected": " · ? · ?"
+ },
+ {
+  "name": "mask-0",
+  "op": "mask_bark_url",
+  "input": {
+   "url": "https://api.day.app/fakeKey1234567890abcd/"
+  },
+  "expected": "https://api.day.app/…abcd"
+ },
+ {
+  "name": "mask-1",
+  "op": "mask_bark_url",
+  "input": {
+   "url": "https://bark.example.com:8443/push/fakeKey1234"
+  },
+  "expected": "https://bark.example.com:8443/…1234"
+ },
+ {
+  "name": "mask-2",
+  "op": "mask_bark_url",
+  "input": {
+   "url": "http://192.0.2.1:8080/abcdefgh"
+  },
+  "expected": "http://192.0.2.1:8080/…efgh"
+ },
+ {
+  "name": "mask-3",
+  "op": "mask_bark_url",
+  "input": {
+   "url": ""
+  },
+  "expected": "未设置"
+ },
+ {
+  "name": "mask-4",
+  "op": "mask_bark_url",
+  "input": {
+   "url": null
+  },
+  "expected": "未设置"
+ },
+ {
+  "name": "mask-5",
+  "op": "mask_bark_url",
+  "input": {
+   "url": "https://api.day.app/"
+  },
+  "expected": "https://api.day.app/…"
+ },
+ {
+  "name": "mask-6",
+  "op": "mask_bark_url",
+  "input": {
+   "url": "https://api.day.app"
+  },
+  "expected": "https://api.day.app/…"
+ },
+ {
+  "name": "mask-7",
+  "op": "mask_bark_url",
+  "input": {
+   "url": "api.day.app/fakeKey1234"
+  },
+  "expected": "://api.day.app/…1234"
+ },
+ {
+  "name": "mask-8",
+  "op": "mask_bark_url",
+  "input": {
+   "url": "https://user:pass@bark.example.com/xyz98765?x=1#frag"
+  },
+  "expected": "https://user:pass@bark.example.com/…8765"
+ },
+ {
+  "name": "mask-9",
+  "op": "mask_bark_url",
+  "input": {
+   "url": "https://[::1]:8080/abcd1234"
+  },
+  "expected": "https://[::1]:8080/…1234"
+ },
+ {
+  "name": "mask-10",
+  "op": "mask_bark_url",
+  "input": {
+   "url": "https://[bad/abcd"
+  },
+  "expected": "…"
+ },
+ {
+  "name": "mask-11",
+  "op": "mask_bark_url",
+  "input": {
+   "url": "/only/path1234"
+  },
+  "expected": "://only/…1234"
+ },
+ {
+  "name": "mask-12",
+  "op": "mask_bark_url",
+  "input": {
+   "url": "https://h/abc"
+  },
+  "expected": "https://h/…abc"
+ },
+ {
+  "name": "cfg-0",
+  "op": "bark_configured",
+  "input": {
+   "cfg": {
+    "url": "https://api.day.app",
+    "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "cfg-1",
+  "op": "bark_configured",
+  "input": {
+   "cfg": {
+    "url": "https://api.day.app",
+    "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "cfg-2",
+  "op": "bark_configured",
+  "input": {
+   "cfg": {
+    "url": "https://api.day.app",
+    "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "cfg-3",
+  "op": "bark_configured",
+  "input": {
+   "cfg": {
+    "url": "",
+    "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "cfg-4",
+  "op": "bark_configured",
+  "input": {
+   "cfg": {
+    "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "cfg-5",
+  "op": "bark_configured",
+  "input": {
+   "cfg": {
+    "url": "https://x"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "cfg-6",
+  "op": "bark_configured",
+  "input": {
+   "cfg": {}
+  },
+  "expected": false
+ },
+ {
+  "name": "cfg-7",
+  "op": "bark_configured",
+  "input": {
+   "cfg": null
+  },
+  "expected": false
+ },
+ {
+  "name": "cfg-8",
+  "op": "bark_configured",
+  "input": {
+   "cfg": {
+    "url": "https://x",
+    "key": 12345678901234567890123456789012
+   }
+  },
+  "expected": false
+ }
+]

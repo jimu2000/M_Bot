@@ -1,0 +1,788 @@
+[
+ {
+  "name": "norm-none",
+  "op": "normalize_gfw_config",
+  "input": {
+   "data": null
+  },
+  "expected": {
+   "api_key": "",
+   "enabled": {},
+   "last_check": {}
+  }
+ },
+ {
+  "name": "norm-list",
+  "op": "normalize_gfw_config",
+  "input": {
+   "data": [
+    1
+   ]
+  },
+  "expected": {
+   "api_key": "",
+   "enabled": {},
+   "last_check": {}
+  }
+ },
+ {
+  "name": "norm-full",
+  "op": "normalize_gfw_config",
+  "input": {
+   "data": {
+    "api_key": "fake-key-1234567890",
+    "enabled": {
+     "i1": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "name": "甲机",
+      "ip": "203.0.113.10"
+     }
+    },
+    "last_check": {},
+    "extra": 1
+   }
+  },
+  "expected": {
+   "api_key": "fake-key-1234567890",
+   "enabled": {
+    "i1": {
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "name": "甲机",
+     "ip": "203.0.113.10"
+    }
+   },
+   "last_check": {}
+  }
+ },
+ {
+  "name": "norm-falsy",
+  "op": "normalize_gfw_config",
+  "input": {
+   "data": {
+    "api_key": "",
+    "enabled": null,
+    "last_check": 0
+   }
+  },
+  "expected": {
+   "api_key": "",
+   "enabled": {},
+   "last_check": {}
+  }
+ },
+ {
+  "name": "norm-partial",
+  "op": "normalize_gfw_config",
+  "input": {
+   "data": {
+    "api_key": "fake"
+   }
+  },
+  "expected": {
+   "api_key": "fake",
+   "enabled": {},
+   "last_check": {}
+  }
+ },
+ {
+  "name": "norm-nondict-enabled",
+  "op": "normalize_gfw_config",
+  "input": {
+   "data": {
+    "enabled": "x"
+   }
+  },
+  "expected": {
+   "api_key": "",
+   "enabled": "x",
+   "last_check": {}
+  }
+ },
+ {
+  "name": "conf-yes",
+  "op": "is_gfw_configured",
+  "input": {
+   "cfg": {
+    "api_key": "fake-key-1234567890",
+    "enabled": {
+     "i1": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "name": "甲机",
+      "ip": "203.0.113.10"
+     }
+    },
+    "last_check": {}
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "conf-blank",
+  "op": "is_gfw_configured",
+  "input": {
+   "cfg": {
+    "api_key": "   "
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "conf-missing",
+  "op": "is_gfw_configured",
+  "input": {
+   "cfg": {}
+  },
+  "expected": false
+ },
+ {
+  "name": "conf-none",
+  "op": "is_gfw_configured",
+  "input": {
+   "cfg": null
+  },
+  "expected": false
+ },
+ {
+  "name": "mask-empty",
+  "op": "mask_api_key",
+  "input": {
+   "key": ""
+  },
+  "expected": "未设置"
+ },
+ {
+  "name": "mask-none",
+  "op": "mask_api_key",
+  "input": {
+   "key": null
+  },
+  "expected": "未设置"
+ },
+ {
+  "name": "mask-short",
+  "op": "mask_api_key",
+  "input": {
+   "key": "fake123"
+  },
+  "expected": "****"
+ },
+ {
+  "name": "mask-ten",
+  "op": "mask_api_key",
+  "input": {
+   "key": "1234567890"
+  },
+  "expected": "****"
+ },
+ {
+  "name": "mask-eleven",
+  "op": "mask_api_key",
+  "input": {
+   "key": "12345678901"
+  },
+  "expected": "1234…8901"
+ },
+ {
+  "name": "mask-long",
+  "op": "mask_api_key",
+  "input": {
+   "key": "fake-key-1234567890"
+  },
+  "expected": "fake…7890"
+ },
+ {
+  "name": "mask-spaces",
+  "op": "mask_api_key",
+  "input": {
+   "key": "  fake-key-1234567890  "
+  },
+  "expected": "fake…7890"
+ },
+ {
+  "name": "set-enable-full",
+  "op": "set_instance_enabled",
+  "input": {
+   "cfg": {
+    "api_key": "fake-key-1234567890",
+    "enabled": {
+     "i1": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "name": "甲机",
+      "ip": "203.0.113.10"
+     }
+    },
+    "last_check": {}
+   },
+   "instance_id": "i2",
+   "enabled": true,
+   "profile": "acct2",
+   "region": "us-sanjose-1",
+   "name": "乙机",
+   "ip": "203.0.113.11",
+   "default_profile": "DEFAULT",
+   "default_region": "ap-singapore-1"
+  },
+  "expected": {
+   "api_key": "fake-key-1234567890",
+   "enabled": {
+    "i1": {
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "name": "甲机",
+     "ip": "203.0.113.10"
+    },
+    "i2": {
+     "profile": "acct2",
+     "region": "us-sanjose-1",
+     "name": "乙机",
+     "ip": "203.0.113.11"
+    }
+   },
+   "last_check": {}
+  }
+ },
+ {
+  "name": "set-enable-defaults",
+  "op": "set_instance_enabled",
+  "input": {
+   "cfg": {},
+   "instance_id": "i2",
+   "enabled": true,
+   "profile": "",
+   "region": null,
+   "name": "",
+   "ip": null,
+   "default_profile": "DEFAULT",
+   "default_region": "ap-singapore-1"
+  },
+  "expected": {
+   "api_key": "",
+   "enabled": {
+    "i2": {
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "name": "i2",
+     "ip": ""
+    }
+   },
+   "last_check": {}
+  }
+ },
+ {
+  "name": "set-disable",
+  "op": "set_instance_enabled",
+  "input": {
+   "cfg": {
+    "api_key": "fake-key-1234567890",
+    "enabled": {
+     "i1": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "name": "甲机",
+      "ip": "203.0.113.10"
+     }
+    },
+    "last_check": {}
+   },
+   "instance_id": "i1",
+   "enabled": false
+  },
+  "expected": {
+   "api_key": "fake-key-1234567890",
+   "enabled": {},
+   "last_check": {}
+  }
+ },
+ {
+  "name": "set-disable-missing",
+  "op": "set_instance_enabled",
+  "input": {
+   "cfg": {
+    "api_key": "fake-key-1234567890",
+    "enabled": {
+     "i1": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "name": "甲机",
+      "ip": "203.0.113.10"
+     }
+    },
+    "last_check": {}
+   },
+   "instance_id": "nope",
+   "enabled": false
+  },
+  "expected": {
+   "api_key": "fake-key-1234567890",
+   "enabled": {
+    "i1": {
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "name": "甲机",
+     "ip": "203.0.113.10"
+    }
+   },
+   "last_check": {}
+  }
+ },
+ {
+  "name": "set-cfg-none",
+  "op": "set_instance_enabled",
+  "input": {
+   "cfg": null,
+   "instance_id": "i9",
+   "enabled": true,
+   "default_profile": "DEFAULT",
+   "default_region": "ap-singapore-1"
+  },
+  "expected": {
+   "api_key": "",
+   "enabled": {
+    "i9": {
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "name": "i9",
+     "ip": ""
+    }
+   },
+   "last_check": {}
+  }
+ },
+ {
+  "name": "record-basic",
+  "op": "record_check",
+  "input": {
+   "cfg": {
+    "api_key": "fake-key-1234567890",
+    "enabled": {
+     "i1": {
+      "profile": "DEFAULT",
+      "region": "ap-singapore-1",
+      "name": "甲机",
+      "ip": "203.0.113.10"
+     }
+    },
+    "last_check": {}
+   },
+   "instance_id": "i1",
+   "record": {
+    "verdict": "healthy",
+    "reachable": 3,
+    "reported": 4
+   },
+   "at": "2026-12-25 15:00:00"
+  },
+  "expected": {
+   "api_key": "fake-key-1234567890",
+   "enabled": {
+    "i1": {
+     "profile": "DEFAULT",
+     "region": "ap-singapore-1",
+     "name": "甲机",
+     "ip": "203.0.113.10"
+    }
+   },
+   "last_check": {
+    "i1": {
+     "verdict": "healthy",
+     "reachable": 3,
+     "reported": 4,
+     "at": "2026-12-25 15:00:00"
+    }
+   }
+  }
+ },
+ {
+  "name": "record-overwrite-at",
+  "op": "record_check",
+  "input": {
+   "cfg": {},
+   "instance_id": "i1",
+   "record": {
+    "at": "old"
+   },
+   "at": "2026-12-25 16:00:00"
+  },
+  "expected": {
+   "api_key": "",
+   "enabled": {},
+   "last_check": {
+    "i1": {
+     "at": "2026-12-25 16:00:00"
+    }
+   }
+  }
+ },
+ {
+  "name": "record-nondict",
+  "op": "record_check",
+  "input": {
+   "cfg": null,
+   "instance_id": "i1",
+   "record": null,
+   "at": 123
+  },
+  "expected": {
+   "api_key": "",
+   "enabled": {},
+   "last_check": {
+    "i1": {
+     "at": 123
+    }
+   }
+  }
+ },
+ {
+  "name": "eval-healthy",
+  "op": "evaluate_results",
+  "input": {
+   "results": [
+    {
+     "result": [
+      {
+       "rtt": 12
+      },
+      {
+       "rtt": null
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": 12
+      },
+      {
+       "rtt": null
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": 12
+      },
+      {
+       "rtt": null
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": null
+      }
+     ]
+    }
+   ]
+  },
+  "expected": {
+   "verdict": "healthy",
+   "reachable": 3,
+   "reported": 4,
+   "message": "国内 4 个探针 3 个能 ping 通"
+  }
+ },
+ {
+  "name": "eval-half",
+  "op": "evaluate_results",
+  "input": {
+   "results": [
+    {
+     "result": [
+      {
+       "rtt": 12
+      },
+      {
+       "rtt": null
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": 12
+      },
+      {
+       "rtt": null
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": null
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": null
+      }
+     ]
+    }
+   ]
+  },
+  "expected": {
+   "verdict": "healthy",
+   "reachable": 2,
+   "reported": 4,
+   "message": "国内 4 个探针 2 个能 ping 通"
+  }
+ },
+ {
+  "name": "eval-blocked",
+  "op": "evaluate_results",
+  "input": {
+   "results": [
+    {
+     "result": [
+      {
+       "rtt": 12
+      },
+      {
+       "rtt": null
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": null
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": null
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": null
+      }
+     ]
+    }
+   ]
+  },
+  "expected": {
+   "verdict": "blocked",
+   "reachable": 1,
+   "reported": 4,
+   "message": "国内 4 个探针只有 1 个能 ping 通"
+  }
+ },
+ {
+  "name": "eval-unknown-2",
+  "op": "evaluate_results",
+  "input": {
+   "results": [
+    {
+     "result": [
+      {
+       "rtt": 12
+      },
+      {
+       "rtt": null
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": null
+      }
+     ]
+    }
+   ]
+  },
+  "expected": {
+   "verdict": "unknown",
+   "reachable": 1,
+   "reported": 2,
+   "message": "上报探针只有 2 个（需要至少 3 个），无法判定"
+  }
+ },
+ {
+  "name": "eval-empty",
+  "op": "evaluate_results",
+  "input": {
+   "results": []
+  },
+  "expected": {
+   "verdict": "unknown",
+   "reachable": 0,
+   "reported": 0,
+   "message": "上报探针只有 0 个（需要至少 3 个），无法判定"
+  }
+ },
+ {
+  "name": "eval-skips",
+  "op": "evaluate_results",
+  "input": {
+   "results": [
+    {
+     "result": []
+    },
+    {
+     "result": "x"
+    },
+    {},
+    null,
+    {
+     "result": [
+      {
+       "rtt": 12
+      },
+      {
+       "rtt": null
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": 12
+      },
+      {
+       "rtt": null
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": 12
+      },
+      {
+       "rtt": null
+      }
+     ]
+    }
+   ]
+  },
+  "expected": {
+   "verdict": "healthy",
+   "reachable": 3,
+   "reported": 3,
+   "message": "国内 3 个探针 3 个能 ping 通"
+  }
+ },
+ {
+  "name": "eval-rtt-zero",
+  "op": "evaluate_results",
+  "input": {
+   "results": [
+    {
+     "result": [
+      {
+       "rtt": 0
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": 0
+      }
+     ]
+    },
+    {
+     "result": [
+      {
+       "rtt": 0
+      }
+     ]
+    }
+   ]
+  },
+  "expected": {
+   "verdict": "healthy",
+   "reachable": 3,
+   "reported": 3,
+   "message": "国内 3 个探针 3 个能 ping 通"
+  }
+ },
+ {
+  "name": "eval-nondict-packet",
+  "op": "evaluate_results",
+  "input": {
+   "results": [
+    {
+     "result": [
+      "x",
+      1
+     ]
+    },
+    {
+     "result": [
+      "x",
+      1
+     ]
+    },
+    {
+     "result": [
+      "x",
+      1
+     ]
+    }
+   ]
+  },
+  "expected": {
+   "verdict": "blocked",
+   "reachable": 0,
+   "reported": 3,
+   "message": "国内 3 个探针只有 0 个能 ping 通"
+  }
+ },
+ {
+  "name": "verdict-blocked",
+  "op": "verdict_to_blocked",
+  "input": {
+   "verdict": "blocked"
+  },
+  "expected": true
+ },
+ {
+  "name": "verdict-healthy",
+  "op": "verdict_to_blocked",
+  "input": {
+   "verdict": "healthy"
+  },
+  "expected": false
+ },
+ {
+  "name": "verdict-unknown",
+  "op": "verdict_to_blocked",
+  "input": {
+   "verdict": "unknown"
+  },
+  "expected": null
+ },
+ {
+  "name": "verdict-dict",
+  "op": "verdict_to_blocked",
+  "input": {
+   "verdict": {
+    "verdict": "blocked"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "verdict-none",
+  "op": "verdict_to_blocked",
+  "input": {
+   "verdict": null
+  },
+  "expected": null
+ }
+]

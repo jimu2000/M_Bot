@@ -5,19 +5,19 @@
 **状态：安装默认构建，执行层未全迁。** 一键安装默认构建本目录模块二进制到 `rust-bin/`，失败回退 Python； 这些模块只做纯逻辑判定/生成/解析，不 SSH、不联网、
 不写生产文件、不部署；Python 仍是线上执行路径。Rust 侧以独立二进制 + JSON
 stdin/stdout（schema_version=1）或零依赖 crate 形式存在，接入时 Python 薄封装调用、
-失败回退 Python。除 cost-guard-logic 外全部模块 std-only、零第三方依赖；cost-guard-logic 直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，见模块 DEPENDENCIES.md）。
+失败回退 Python。除 cost-guard-logic、mail-core、batch2-core 至 batch32-core 外全部模块 std-only、零第三方依赖；这些模块直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，见各模块 DEPENDENCIES.md）。
 
 The installer builds these modules by default into `rust-bin/`, falling back to Python on failure. These modules are pure logic only: no SSH, no network, no production
 writes, not deployed. Python remains the live execution path; Rust is invoked via
 JSON stdin/stdout (schema_version=1) or as a zero-dependency crate, with Python
-fallback on failure. All modules are std-only with zero third-party dependencies, except cost-guard-logic whose sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0, see its DEPENDENCIES.md).
+fallback on failure. All modules are std-only with zero third-party dependencies, except cost-guard-logic, mail-core and batch2-core through batch32-core, whose sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0, see each module's DEPENDENCIES.md).
 
 ## 模块清单 / Modules
 
 | 目录 | 内容 | 差分结果 |
 |---|---|---|
 | `fw-logic/` | 防火墙 diff / SSH 端口候选 / 配置校验 / 规则归一化（4 ops：validate_config、fw_diff、ssh_port_candidates、normalize_rule） | 39/39 |
-| `hostinfo/` | 主机信息解析（4 ops：parse_os_version、parse_cpu_model、short_distro_name、parse_host_info） | 58/58 |
+| `hostinfo/` | 主机信息解析（4 ops：parse_os_version、parse_cpu_model、short_distro_name、parse_host_info；含 os_version 增量 40 例） | 102/102 |
 | `mbot-pure/` | DD 脚本生成（4 组合逐字节对 Python）、版本比较、日志解析、实例命名/规格解析（instance：shape/arch/spec/custom/命名/去重/A1 上限，零依赖 crate） | cargo test 8/8，instance 差分 64/64 |
 | `vlog-logic/` | 版本/日志逻辑 | 26/26 |
 | `cpu-logic/` | CPU 策略逻辑（rank_candidates/quota_check 语义见模块 REPORT.md，规格包无对应 Python 函数、按任务名在参考实现定义，待对齐确认） | 39/39 |
@@ -68,3 +68,36 @@ cd rust/monitoring-logic && cargo build --release && python3 tests/differential.
 ```
 
 `target/` 为构建产物，不进仓库（见根目录 .gitignore）。
+
+| `mail-core/` | 邮件清洗纯逻辑（验证码提取/清洗/域名归一） | 59/59，cargo test 4/4 |
+| `batch2-core/` | ipv6 解析/域名绑定校验/每日报告归一纯逻辑（10 ops，源 tgbot/ipv6_toggle.py+bind_domain.py+daily_report.py，stdin 1MiB 上限，直接依赖仅 serde_json） | 70/70，错误信封 3/3，cargo test 4/4 |
+| `batch3-core/` | 付费标记+开机表单纯逻辑（16 ops，源 tgbot/paid_profiles.py+boot_form.py；pubip_display 文案对齐 i18n「保留 IP {ip}」、mode 取值接线时由 Python 封装映射，generate_display_name 按原文 str.replace 全替换，stdin 1MiB 上限，直接依赖仅 serde_json） | 69/69，错误信封 3/3，fuzz 1600/1600，cargo test 4/4 |
+| `batch4-core/` | confirm+markup 纯逻辑（8 ops：action 分类/尾码/pending 校验/reauth/markup 相等，尾码 ASCII only，stdin 1MiB 上限，直接依赖仅 serde_json） | 60/60，错误信封 3/3，fuzz 800/800，cargo test 4/4 |
+| `batch5-core/` | keyboards/bark 纯逻辑（5 ops：menu_page/short_shape/instance_button_text/mask_bark_url/bark_configured，stdin 1MiB 上限，直接依赖仅 serde_json） | 50/50，错误信封 3/3，fuzz 500/500，cargo test 4/4 |
+| `batch6-core/` | services 纯逻辑（8 ops：规格文案/实例与卷分组排序/时长/任务过滤，stdin 1MiB 上限，直接依赖仅 serde_json） | 67/67，错误信封 3/3，fuzz 800/800，cargo test 4/4 |
+| `batch7-core/` | cf_config+guard_key 标签纯逻辑（7 ops；validate_precheck 为新增纯决策抽象、非生产函数镜像，stdin 1MiB 上限，直接依赖仅 serde_json） | 60/60，错误信封 3/3，fuzz 700/700，cargo test 4/4 |
+| `batch8-core/` | rescue 文案格式化纯逻辑（6 ops：preflight/orphan/diskless/netboot/console/sftp，stdin 1MiB 上限，直接依赖仅 serde_json） | 32/32，错误信封 3/3，fuzz 600/600，cargo test 4/4 |
+| `batch9-core/` | task_store+_secure_io 纯逻辑（6 ops：redact/normalize/public_record/grab 转换/stamp，stdin 1MiB 上限，直接依赖仅 serde_json） | 48/48，错误信封 3/3，fuzz 600/600，cargo test 4/4 |
+| `batch10-core/` | notify 文案纯逻辑（6 ops：cpu 标签/通知结果/付费告警/开机与 DD 完成文案，stdin 1MiB 上限，直接依赖仅 serde_json） | 36/36，错误信封 3/3，fuzz 600/600，cargo test 4/4 |
+| `batch11-core/` | services2 文案纯逻辑（5 ops：tail/实例列表/额度摘要/错误/实例详情，stdin 1MiB 上限，直接依赖仅 serde_json） | 36/36，错误信封 3/3，fuzz 500/500，cargo test 4/4 |
+| `batch12-core/` | keyboards+任务列表纯逻辑（6 ops：主菜单/实例操作/确认/批量选择与操作键盘/任务列表文案，stdin 1MiB 上限，直接依赖仅 serde_json） | 36/36，错误信封 3/3，fuzz 600/600，cargo test 4/4 |
+| `batch13-core/` | keyboards 二组纯逻辑（14 ops：CF 配置/域名区域/Profile/额度键盘+区域标签，stdin 1MiB 上限，直接依赖仅 serde_json） | 38/38，错误信封 3/3，fuzz 1400/1400，cargo test 4/4 |
+| `batch14-core/` | keyboards 三组纯逻辑（13 ops：域名记录/流量熔断/保活/SSL 键盘+阈值文案，stdin 1MiB 上限，直接依赖仅 serde_json） | 47/47，错误信封 3/3，fuzz 1300/1300，cargo test 4/4 |
+| `batch15-core/` | keyboards 四组纯逻辑（11 ops：oracle 菜单/实例列表/开机/Bark/GFW/成本守护键盘，stdin 1MiB 上限，直接依赖仅 serde_json） | 35/35，错误信封 3/3，fuzz 1100/1100，cargo test 4/4 |
+| `batch16-core/` | config 纯逻辑（10 ops：compartment 解析/Profile 显示/子网选择/env 引号，stdin 1MiB 上限，直接依赖仅 serde_json） | 54/54，错误信封 3/3，fuzz 1000/1000，cargo test 4/4 |
+| `batch17-core/` | gfw 纯逻辑（7 ops：配置归一/判定/记录/启停/密钥脱敏，stdin 1MiB 上限，直接依赖仅 serde_json） | 38/38，错误信封 3/3，fuzz 700/700，cargo test 4/4 |
+| `batch18-core/` | instance_credentials 纯逻辑（15 ops：凭据增删改查/SSH 端口/pending 过期/密码强度，stdin 1MiB 上限，直接依赖仅 serde_json） | 83/83，错误信封 3/3，fuzz 1500/1500，cargo test 4/4 |
+| `batch19-core/` | dd_init 纯逻辑（10 ops：受保护 IP/SSH 端口候选/DD 密码校验/host key 指纹，stdin 1MiB 上限，直接依赖仅 serde_json） | 112/112，错误信封 3/3，fuzz 1000/1000，cargo test 4/4 |
+| `batch20-core/` | dd_init 二组纯逻辑（8 ops：公钥校验去重/镜像与 preseed 改写，stdin 1MiB 上限，直接依赖仅 serde_json） | 82/82，错误信封 3/3，fuzz 800/800，cargo test 4/4 |
+| `batch21-core/` | public_ip_ranges+protected_admins 纯逻辑（12 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 68/68，错误信封 3/3，fuzz 1200/1200，cargo test 4/4 |
+| `batch22-core/` | oci/images 纯逻辑（5 ops：区域镜像选择/架构判定/回退，stdin 1MiB 上限，直接依赖仅 serde_json） | 50/50，错误信封 3/3，fuzz 500/500，cargo test 4/4 |
+| `batch23-core/` | oci/iam_roles 纯逻辑（7 ops：角色解析/增删/标签/载荷，stdin 1MiB 上限，直接依赖仅 serde_json） | 66/66，错误信封 3/3，fuzz 700/700，cargo test 5/5 |
+| `batch24-core/` | oci/iam_authz 纯逻辑（4 ops：authorize/role_allowed/billing_allowed/action_label，stdin 1MiB 上限，直接依赖仅 serde_json） | 94/94，错误信封 3/3，fuzz 400/400，cargo test 4/4 |
+| `batch25-core/` | oci/iam_auth 纯逻辑（6 ops：capability 探测/管理员校验/授权失败判定，stdin 1MiB 上限，直接依赖仅 serde_json） | 59/59，错误信封 3/3，fuzz 600/600，cargo test 4/4 |
+| `batch26-core/` | oci/a1_audit 纯逻辑（7 ops：A1 审计/降配计划/报告文案，stdin 1MiB 上限，直接依赖仅 serde_json） | 49/49，错误信封 3/3，fuzz 700/700，cargo test 4/4 |
+| `batch27-core/` | oci/boot_backup 纯逻辑（9 ops：备份配额/命名/重试与等待判定，stdin 1MiB 上限，直接依赖仅 serde_json） | 62/62，错误信封 3/3，fuzz 900/900，cargo test 4/4 |
+| `batch28-core/` | oci/boot_shrink 纯逻辑（8 ops：分区解析/根分区选择/DD 命令生成，stdin 1MiB 上限，直接依赖仅 serde_json） | 61/61，错误信封 3/3，fuzz 800/800，cargo test 4/4 |
+| `batch29-core/` | oci/console+console_rescue 纯逻辑（8 ops：串行控制台/救援步骤/密钥校验，stdin 1MiB 上限，直接依赖仅 serde_json） | 76/76，错误信封 3/3，fuzz 800/800，cargo test 4/4 |
+| `batch30-core/` | oci/email 纯逻辑（10 ops：域名/发件人/DKIM 简化与 DNS 记录，stdin 1MiB 上限，直接依赖仅 serde_json） | 65/65，错误信封 3/3，fuzz 1000/1000，cargo test 4/4 |
+| `batch31-core/` | oci/iam_profile_binding+objectstorage 纯逻辑（10 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 78/78，错误信封 3/3，fuzz 1000/1000，cargo test 4/4 |
+| `batch32-core/` | oci/volume 纯逻辑（7 ops：卷简化/孤儿卷/扩容校验，stdin 1MiB 上限，直接依赖仅 serde_json） | 58/58，错误信封 3/3，fuzz 700/700，cargo test 4/4 |

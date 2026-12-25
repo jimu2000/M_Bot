@@ -1,0 +1,631 @@
+[
+ {
+  "name": "default-0",
+  "op": "default_config",
+  "input": {},
+  "expected": {
+   "api_token": "",
+   "api_key": "",
+   "email": ""
+  }
+ },
+ {
+  "name": "configured-0",
+  "op": "cf_configured",
+  "input": {
+   "cfg": {}
+  },
+  "expected": false
+ },
+ {
+  "name": "authmode-0",
+  "op": "cf_auth_mode",
+  "input": {
+   "cfg": {}
+  },
+  "expected": null
+ },
+ {
+  "name": "configured-1",
+  "op": "cf_configured",
+  "input": {
+   "cfg": null
+  },
+  "expected": false
+ },
+ {
+  "name": "authmode-1",
+  "op": "cf_auth_mode",
+  "input": {
+   "cfg": null
+  },
+  "expected": null
+ },
+ {
+  "name": "configured-2",
+  "op": "cf_configured",
+  "input": {
+   "cfg": {
+    "api_token": "fake-token-1"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "authmode-2",
+  "op": "cf_auth_mode",
+  "input": {
+   "cfg": {
+    "api_token": "fake-token-1"
+   }
+  },
+  "expected": "token"
+ },
+ {
+  "name": "configured-3",
+  "op": "cf_configured",
+  "input": {
+   "cfg": {
+    "api_token": "",
+    "api_key": "fake-key-1",
+    "email": "a@example.com"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "authmode-3",
+  "op": "cf_auth_mode",
+  "input": {
+   "cfg": {
+    "api_token": "",
+    "api_key": "fake-key-1",
+    "email": "a@example.com"
+   }
+  },
+  "expected": "api_key"
+ },
+ {
+  "name": "configured-4",
+  "op": "cf_configured",
+  "input": {
+   "cfg": {
+    "api_key": "fake-key-1"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "authmode-4",
+  "op": "cf_auth_mode",
+  "input": {
+   "cfg": {
+    "api_key": "fake-key-1"
+   }
+  },
+  "expected": null
+ },
+ {
+  "name": "configured-5",
+  "op": "cf_configured",
+  "input": {
+   "cfg": {
+    "email": "a@example.com"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "authmode-5",
+  "op": "cf_auth_mode",
+  "input": {
+   "cfg": {
+    "email": "a@example.com"
+   }
+  },
+  "expected": null
+ },
+ {
+  "name": "configured-6",
+  "op": "cf_configured",
+  "input": {
+   "cfg": {
+    "api_key": "",
+    "email": "a@example.com"
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "authmode-6",
+  "op": "cf_auth_mode",
+  "input": {
+   "cfg": {
+    "api_key": "",
+    "email": "a@example.com"
+   }
+  },
+  "expected": null
+ },
+ {
+  "name": "configured-7",
+  "op": "cf_configured",
+  "input": {
+   "cfg": {
+    "api_token": 0,
+    "api_key": "k",
+    "email": "e"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "authmode-7",
+  "op": "cf_auth_mode",
+  "input": {
+   "cfg": {
+    "api_token": 0,
+    "api_key": "k",
+    "email": "e"
+   }
+  },
+  "expected": "api_key"
+ },
+ {
+  "name": "configured-8",
+  "op": "cf_configured",
+  "input": {
+   "cfg": {
+    "api_token": "t",
+    "api_key": "",
+    "email": ""
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "authmode-8",
+  "op": "cf_auth_mode",
+  "input": {
+   "cfg": {
+    "api_token": "t",
+    "api_key": "",
+    "email": ""
+   }
+  },
+  "expected": "token"
+ },
+ {
+  "name": "configured-9",
+  "op": "cf_configured",
+  "input": {
+   "cfg": "nope"
+  },
+  "expected": false
+ },
+ {
+  "name": "authmode-9",
+  "op": "cf_auth_mode",
+  "input": {
+   "cfg": "nope"
+  },
+  "expected": null
+ },
+ {
+  "name": "configured-10",
+  "op": "cf_configured",
+  "input": {
+   "cfg": {
+    "api_token": [],
+    "api_key": "k",
+    "email": "e"
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "authmode-10",
+  "op": "cf_auth_mode",
+  "input": {
+   "cfg": {
+    "api_token": [],
+    "api_key": "k",
+    "email": "e"
+   }
+  },
+  "expected": "api_key"
+ },
+ {
+  "name": "mask-0",
+  "op": "mask_cf_email",
+  "input": {
+   "email": null
+  },
+  "expected": "***"
+ },
+ {
+  "name": "mask-1",
+  "op": "mask_cf_email",
+  "input": {
+   "email": ""
+  },
+  "expected": "***"
+ },
+ {
+  "name": "mask-2",
+  "op": "mask_cf_email",
+  "input": {
+   "email": "no-at-sign"
+  },
+  "expected": "***"
+ },
+ {
+  "name": "mask-3",
+  "op": "mask_cf_email",
+  "input": {
+   "email": "alice@example.com"
+  },
+  "expected": "a***@example.com"
+ },
+ {
+  "name": "mask-4",
+  "op": "mask_cf_email",
+  "input": {
+   "email": "a@example.com"
+  },
+  "expected": "a***@example.com"
+ },
+ {
+  "name": "mask-5",
+  "op": "mask_cf_email",
+  "input": {
+   "email": "@example.com"
+  },
+  "expected": "***@example.com"
+ },
+ {
+  "name": "mask-6",
+  "op": "mask_cf_email",
+  "input": {
+   "email": "bob.smith@sub.example.org"
+  },
+  "expected": "b***@sub.example.org"
+ },
+ {
+  "name": "mask-7",
+  "op": "mask_cf_email",
+  "input": {
+   "email": "x@y@z.example"
+  },
+  "expected": "x***@y@z.example"
+ },
+ {
+  "name": "mask-8",
+  "op": "mask_cf_email",
+  "input": {
+   "email": "éclair@example.com"
+  },
+  "expected": "é***@example.com"
+ },
+ {
+  "name": "mask-9",
+  "op": "mask_cf_email",
+  "input": {
+   "email": 123
+  },
+  "expected": "***"
+ },
+ {
+  "name": "precheck-0",
+  "op": "validate_precheck",
+  "input": {
+   "client_available": false,
+   "api_token": "t",
+   "api_key": "k",
+   "email": "e"
+  },
+  "expected": [
+   false,
+   0,
+   "config"
+  ]
+ },
+ {
+  "name": "precheck-1",
+  "op": "validate_precheck",
+  "input": {
+   "client_available": true,
+   "api_token": "t",
+   "api_key": "",
+   "email": ""
+  },
+  "expected": [
+   true,
+   0,
+   "continue"
+  ]
+ },
+ {
+  "name": "precheck-2",
+  "op": "validate_precheck",
+  "input": {
+   "client_available": true,
+   "api_token": "",
+   "api_key": "k",
+   "email": "e"
+  },
+  "expected": [
+   true,
+   0,
+   "continue"
+  ]
+ },
+ {
+  "name": "precheck-3",
+  "op": "validate_precheck",
+  "input": {
+   "client_available": true,
+   "api_token": "",
+   "api_key": "k",
+   "email": ""
+  },
+  "expected": [
+   false,
+   0,
+   "config"
+  ]
+ },
+ {
+  "name": "precheck-4",
+  "op": "validate_precheck",
+  "input": {
+   "client_available": true,
+   "api_token": "",
+   "api_key": "",
+   "email": "e"
+  },
+  "expected": [
+   false,
+   0,
+   "config"
+  ]
+ },
+ {
+  "name": "precheck-5",
+  "op": "validate_precheck",
+  "input": {
+   "client_available": true,
+   "api_token": "",
+   "api_key": "",
+   "email": ""
+  },
+  "expected": [
+   false,
+   0,
+   "config"
+  ]
+ },
+ {
+  "name": "precheck-6",
+  "op": "validate_precheck",
+  "input": {
+   "client_available": null,
+   "api_token": "t",
+   "api_key": "k",
+   "email": "e"
+  },
+  "expected": [
+   false,
+   0,
+   "config"
+  ]
+ },
+ {
+  "name": "precheck-7",
+  "op": "validate_precheck",
+  "input": {
+   "client_available": 1,
+   "api_token": null,
+   "api_key": null,
+   "email": null
+  },
+  "expected": [
+   false,
+   0,
+   "config"
+  ]
+ },
+ {
+  "name": "extract-0",
+  "op": "extract_cf_from_script",
+  "input": {
+   "text": ""
+  },
+  "expected": {
+   "api_key": null,
+   "email": null
+  }
+ },
+ {
+  "name": "extract-1",
+  "op": "extract_cf_from_script",
+  "input": {
+   "text": "CF_Key=fake-key-aaa\nCF_Email=alice@example.com\n"
+  },
+  "expected": {
+   "api_key": "fake-key-aaa",
+   "email": "alice@example.com"
+  }
+ },
+ {
+  "name": "extract-2",
+  "op": "extract_cf_from_script",
+  "input": {
+   "text": "export CF_Key='fake-key-bbb'\nexport CF_Email=\"bob@example.com\"\n"
+  },
+  "expected": {
+   "api_key": "fake-key-bbb",
+   "email": "bob@example.com"
+  }
+ },
+ {
+  "name": "extract-3",
+  "op": "extract_cf_from_script",
+  "input": {
+   "text": "  CF_Key = fake-key-ccc  \n"
+  },
+  "expected": {
+   "api_key": "fake-key-ccc",
+   "email": null
+  }
+ },
+ {
+  "name": "extract-4",
+  "op": "extract_cf_from_script",
+  "input": {
+   "text": "CF_Key=first-fake\nCF_Key=second-fake\n"
+  },
+  "expected": {
+   "api_key": "second-fake",
+   "email": null
+  }
+ },
+ {
+  "name": "extract-5",
+  "op": "extract_cf_from_script",
+  "input": {
+   "text": "# CF_Key=commented-fake\nOTHER=1\n"
+  },
+  "expected": {
+   "api_key": null,
+   "email": null
+  }
+ },
+ {
+  "name": "extract-6",
+  "op": "extract_cf_from_script",
+  "input": {
+   "text": "CF_Key=\nCF_Email=\n"
+  },
+  "expected": {
+   "api_key": null,
+   "email": null
+  }
+ },
+ {
+  "name": "extract-7",
+  "op": "extract_cf_from_script",
+  "input": {
+   "text": "echo CF_Key=notassign-fake\n"
+  },
+  "expected": {
+   "api_key": null,
+   "email": null
+  }
+ },
+ {
+  "name": "extract-8",
+  "op": "extract_cf_from_script",
+  "input": {
+   "text": "CF_Email=only@example.com"
+  },
+  "expected": {
+   "api_key": null,
+   "email": "only@example.com"
+  }
+ },
+ {
+  "name": "extract-9",
+  "op": "extract_cf_from_script",
+  "input": {
+   "text": null
+  },
+  "expected": {
+   "api_key": null,
+   "email": null
+  }
+ },
+ {
+  "name": "extract-10",
+  "op": "extract_cf_from_script",
+  "input": {
+   "text": "export CF_Email=carol@example.com # trailing\n"
+  },
+  "expected": {
+   "api_key": null,
+   "email": null
+  }
+ },
+ {
+  "name": "guard-0",
+  "op": "guard_key_label",
+  "input": {
+   "configured": true,
+   "lang": "zh"
+  },
+  "expected": "守护密钥：已配置（本机独立生成）"
+ },
+ {
+  "name": "guard-1",
+  "op": "guard_key_label",
+  "input": {
+   "configured": false,
+   "lang": "zh"
+  },
+  "expected": "守护密钥：未配置"
+ },
+ {
+  "name": "guard-2",
+  "op": "guard_key_label",
+  "input": {
+   "configured": true,
+   "lang": "en"
+  },
+  "expected": "Guard key: configured (generated locally for this install)"
+ },
+ {
+  "name": "guard-3",
+  "op": "guard_key_label",
+  "input": {
+   "configured": false,
+   "lang": "en"
+  },
+  "expected": "Guard key: not configured"
+ },
+ {
+  "name": "guard-4",
+  "op": "guard_key_label",
+  "input": {
+   "configured": true,
+   "lang": null
+  },
+  "expected": "守护密钥：已配置（本机独立生成）"
+ },
+ {
+  "name": "guard-5",
+  "op": "guard_key_label",
+  "input": {
+   "configured": false,
+   "lang": "fr"
+  },
+  "expected": "守护密钥：未配置"
+ },
+ {
+  "name": "guard-6",
+  "op": "guard_key_label",
+  "input": {
+   "configured": 1,
+   "lang": "en"
+  },
+  "expected": "Guard key: configured (generated locally for this install)"
+ },
+ {
+  "name": "guard-7",
+  "op": "guard_key_label",
+  "input": {
+   "configured": 0,
+   "lang": "zh"
+  },
+  "expected": "守护密钥：未配置"
+ }
+]

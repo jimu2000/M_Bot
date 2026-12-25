@@ -1,0 +1,1559 @@
+[
+ {
+  "name": "records-zone-fake-1",
+  "op": "domain_records_keyboard",
+  "input": {
+   "zone_id": "zone-fake-1"
+  },
+  "expected": [
+   [
+    {
+     "text": "➕ 添加记录",
+     "callback_data": "domain:add:zone-fake-1"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 删除记录",
+     "callback_data": "domain:delpick:zone-fake-1"
+    }
+   ],
+   [
+    {
+     "text": "🔄 刷新",
+     "callback_data": "domain:zone:zone-fake-1"
+    },
+    {
+     "text": "◀ Zone 列表",
+     "callback_data": "domain:back"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "addtype-zone-fake-1",
+  "op": "domain_add_type_keyboard",
+  "input": {
+   "zone_id": "zone-fake-1"
+  },
+  "expected": [
+   [
+    {
+     "text": "A",
+     "callback_data": "domain:addtype:zone-fake-1:A"
+    },
+    {
+     "text": "AAAA",
+     "callback_data": "domain:addtype:zone-fake-1:AAAA"
+    }
+   ],
+   [
+    {
+     "text": "CNAME",
+     "callback_data": "domain:addtype:zone-fake-1:CNAME"
+    },
+    {
+     "text": "TXT",
+     "callback_data": "domain:addtype:zone-fake-1:TXT"
+    }
+   ],
+   [
+    {
+     "text": "MX",
+     "callback_data": "domain:addtype:zone-fake-1:MX"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "domain:zone:zone-fake-1"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "records-z2",
+  "op": "domain_records_keyboard",
+  "input": {
+   "zone_id": "z2"
+  },
+  "expected": [
+   [
+    {
+     "text": "➕ 添加记录",
+     "callback_data": "domain:add:z2"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 删除记录",
+     "callback_data": "domain:delpick:z2"
+    }
+   ],
+   [
+    {
+     "text": "🔄 刷新",
+     "callback_data": "domain:zone:z2"
+    },
+    {
+     "text": "◀ Zone 列表",
+     "callback_data": "domain:back"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "addtype-z2",
+  "op": "domain_add_type_keyboard",
+  "input": {
+   "zone_id": "z2"
+  },
+  "expected": [
+   [
+    {
+     "text": "A",
+     "callback_data": "domain:addtype:z2:A"
+    },
+    {
+     "text": "AAAA",
+     "callback_data": "domain:addtype:z2:AAAA"
+    }
+   ],
+   [
+    {
+     "text": "CNAME",
+     "callback_data": "domain:addtype:z2:CNAME"
+    },
+    {
+     "text": "TXT",
+     "callback_data": "domain:addtype:z2:TXT"
+    }
+   ],
+   [
+    {
+     "text": "MX",
+     "callback_data": "domain:addtype:z2:MX"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "domain:zone:z2"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "records-None",
+  "op": "domain_records_keyboard",
+  "input": {
+   "zone_id": null
+  },
+  "expected": [
+   [
+    {
+     "text": "➕ 添加记录",
+     "callback_data": "domain:add:None"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 删除记录",
+     "callback_data": "domain:delpick:None"
+    }
+   ],
+   [
+    {
+     "text": "🔄 刷新",
+     "callback_data": "domain:zone:None"
+    },
+    {
+     "text": "◀ Zone 列表",
+     "callback_data": "domain:back"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "addtype-None",
+  "op": "domain_add_type_keyboard",
+  "input": {
+   "zone_id": null
+  },
+  "expected": [
+   [
+    {
+     "text": "A",
+     "callback_data": "domain:addtype:None:A"
+    },
+    {
+     "text": "AAAA",
+     "callback_data": "domain:addtype:None:AAAA"
+    }
+   ],
+   [
+    {
+     "text": "CNAME",
+     "callback_data": "domain:addtype:None:CNAME"
+    },
+    {
+     "text": "TXT",
+     "callback_data": "domain:addtype:None:TXT"
+    }
+   ],
+   [
+    {
+     "text": "MX",
+     "callback_data": "domain:addtype:None:MX"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "domain:zone:None"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "records-7",
+  "op": "domain_records_keyboard",
+  "input": {
+   "zone_id": 7
+  },
+  "expected": [
+   [
+    {
+     "text": "➕ 添加记录",
+     "callback_data": "domain:add:7"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 删除记录",
+     "callback_data": "domain:delpick:7"
+    }
+   ],
+   [
+    {
+     "text": "🔄 刷新",
+     "callback_data": "domain:zone:7"
+    },
+    {
+     "text": "◀ Zone 列表",
+     "callback_data": "domain:back"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "addtype-7",
+  "op": "domain_add_type_keyboard",
+  "input": {
+   "zone_id": 7
+  },
+  "expected": [
+   [
+    {
+     "text": "A",
+     "callback_data": "domain:addtype:7:A"
+    },
+    {
+     "text": "AAAA",
+     "callback_data": "domain:addtype:7:AAAA"
+    }
+   ],
+   [
+    {
+     "text": "CNAME",
+     "callback_data": "domain:addtype:7:CNAME"
+    },
+    {
+     "text": "TXT",
+     "callback_data": "domain:addtype:7:TXT"
+    }
+   ],
+   [
+    {
+     "text": "MX",
+     "callback_data": "domain:addtype:7:MX"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "domain:zone:7"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "addconfirm",
+  "op": "domain_add_confirm_keyboard",
+  "input": {
+   "zone_id": "zone-fake-1"
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 确认添加",
+     "callback_data": "domain:add:confirm:zone-fake-1"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "domain:zone:zone-fake-1"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "addcancel",
+  "op": "domain_add_cancel_keyboard",
+  "input": {
+   "zone_id": "zone-fake-1"
+  },
+  "expected": [
+   [
+    {
+     "text": "❌ 取消添加",
+     "callback_data": "domain:zone:zone-fake-1"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "delconfirm",
+  "op": "domain_delete_confirm_keyboard",
+  "input": {
+   "zone_id": "zone-fake-1",
+   "idx": 3
+  },
+  "expected": [
+   [
+    {
+     "text": "🗑️ 确认删除",
+     "callback_data": "domain:del:yes:zone-fake-1:3"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "domain:delpick:zone-fake-1"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "delconfirm-none",
+  "op": "domain_delete_confirm_keyboard",
+  "input": {},
+  "expected": [
+   [
+    {
+     "text": "🗑️ 确认删除",
+     "callback_data": "domain:del:yes:None:None"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "domain:delpick:None"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "delpick-bound",
+  "op": "domain_delete_pick_keyboard",
+  "input": {
+   "zone_id": "zone-fake-1",
+   "records": [
+    {
+     "type": "TXT",
+     "name": "a.example.com",
+     "content": "hello"
+    },
+    {
+     "type": "A",
+     "name": "b.example.com",
+     "content": "203.0.113.9"
+    },
+    {
+     "type": "A",
+     "name": "c.example.com",
+     "content": "203.0.113.10"
+    },
+    {
+     "type": "AAAA",
+     "name": "d.example.com",
+     "content": "203.0.113.9"
+    },
+    {
+     "name": "e.example.com"
+    },
+    {}
+   ],
+   "bound_map": {
+    "203.0.113.9": "甲机",
+    "203.0.113.10": "乙机"
+   }
+  },
+  "expected": [
+   [
+    {
+     "text": "🗑️ A b.example.com 🔗甲机",
+     "callback_data": "domain:del:zone-fake-1:1"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A c.example.com 🔗乙机",
+     "callback_data": "domain:del:zone-fake-1:2"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ TXT a.example.com",
+     "callback_data": "domain:del:zone-fake-1:0"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ AAAA d.example.com",
+     "callback_data": "domain:del:zone-fake-1:3"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ ? e.example.com",
+     "callback_data": "domain:del:zone-fake-1:4"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ ? ?",
+     "callback_data": "domain:del:zone-fake-1:5"
+    }
+   ],
+   [
+    {
+     "text": "◀ 返回记录列表",
+     "callback_data": "domain:zone:zone-fake-1"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "delpick-empty",
+  "op": "domain_delete_pick_keyboard",
+  "input": {
+   "zone_id": "z",
+   "records": [],
+   "bound_map": {}
+  },
+  "expected": [
+   [
+    {
+     "text": "◀ 返回记录列表",
+     "callback_data": "domain:zone:z"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "delpick-nomap",
+  "op": "domain_delete_pick_keyboard",
+  "input": {
+   "zone_id": "z",
+   "records": [
+    {
+     "type": "TXT",
+     "name": "a.example.com",
+     "content": "hello"
+    },
+    {
+     "type": "A",
+     "name": "b.example.com",
+     "content": "203.0.113.9"
+    },
+    {
+     "type": "A",
+     "name": "c.example.com",
+     "content": "203.0.113.10"
+    },
+    {
+     "type": "AAAA",
+     "name": "d.example.com",
+     "content": "203.0.113.9"
+    },
+    {
+     "name": "e.example.com"
+    },
+    {}
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "🗑️ TXT a.example.com",
+     "callback_data": "domain:del:z:0"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A b.example.com",
+     "callback_data": "domain:del:z:1"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A c.example.com",
+     "callback_data": "domain:del:z:2"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ AAAA d.example.com",
+     "callback_data": "domain:del:z:3"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ ? e.example.com",
+     "callback_data": "domain:del:z:4"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ ? ?",
+     "callback_data": "domain:del:z:5"
+    }
+   ],
+   [
+    {
+     "text": "◀ 返回记录列表",
+     "callback_data": "domain:zone:z"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "delpick-20",
+  "op": "domain_delete_pick_keyboard",
+  "input": {
+   "zone_id": "z",
+   "records": [
+    {
+     "type": "A",
+     "name": "h0.example.com",
+     "content": "203.0.113.0"
+    },
+    {
+     "type": "A",
+     "name": "h1.example.com",
+     "content": "203.0.113.1"
+    },
+    {
+     "type": "A",
+     "name": "h2.example.com",
+     "content": "203.0.113.2"
+    },
+    {
+     "type": "A",
+     "name": "h3.example.com",
+     "content": "203.0.113.3"
+    },
+    {
+     "type": "A",
+     "name": "h4.example.com",
+     "content": "203.0.113.4"
+    },
+    {
+     "type": "A",
+     "name": "h5.example.com",
+     "content": "203.0.113.5"
+    },
+    {
+     "type": "A",
+     "name": "h6.example.com",
+     "content": "203.0.113.6"
+    },
+    {
+     "type": "A",
+     "name": "h7.example.com",
+     "content": "203.0.113.7"
+    },
+    {
+     "type": "A",
+     "name": "h8.example.com",
+     "content": "203.0.113.8"
+    },
+    {
+     "type": "A",
+     "name": "h9.example.com",
+     "content": "203.0.113.9"
+    },
+    {
+     "type": "A",
+     "name": "h10.example.com",
+     "content": "203.0.113.10"
+    },
+    {
+     "type": "A",
+     "name": "h11.example.com",
+     "content": "203.0.113.11"
+    },
+    {
+     "type": "A",
+     "name": "h12.example.com",
+     "content": "203.0.113.12"
+    },
+    {
+     "type": "A",
+     "name": "h13.example.com",
+     "content": "203.0.113.13"
+    },
+    {
+     "type": "A",
+     "name": "h14.example.com",
+     "content": "203.0.113.14"
+    },
+    {
+     "type": "A",
+     "name": "h15.example.com",
+     "content": "203.0.113.15"
+    },
+    {
+     "type": "A",
+     "name": "h16.example.com",
+     "content": "203.0.113.16"
+    },
+    {
+     "type": "A",
+     "name": "h17.example.com",
+     "content": "203.0.113.17"
+    },
+    {
+     "type": "A",
+     "name": "h18.example.com",
+     "content": "203.0.113.18"
+    },
+    {
+     "type": "A",
+     "name": "h19.example.com",
+     "content": "203.0.113.19"
+    },
+    {
+     "type": "A",
+     "name": "h20.example.com",
+     "content": "203.0.113.20"
+    },
+    {
+     "type": "A",
+     "name": "h21.example.com",
+     "content": "203.0.113.21"
+    },
+    {
+     "type": "A",
+     "name": "h22.example.com",
+     "content": "203.0.113.22"
+    },
+    {
+     "type": "A",
+     "name": "h23.example.com",
+     "content": "203.0.113.23"
+    },
+    {
+     "type": "A",
+     "name": "h24.example.com",
+     "content": "203.0.113.24"
+    }
+   ],
+   "bound_map": {
+    "203.0.113.24": "尾机"
+   }
+  },
+  "expected": [
+   [
+    {
+     "text": "🗑️ A h0.example.com",
+     "callback_data": "domain:del:z:0"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h1.example.com",
+     "callback_data": "domain:del:z:1"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h2.example.com",
+     "callback_data": "domain:del:z:2"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h3.example.com",
+     "callback_data": "domain:del:z:3"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h4.example.com",
+     "callback_data": "domain:del:z:4"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h5.example.com",
+     "callback_data": "domain:del:z:5"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h6.example.com",
+     "callback_data": "domain:del:z:6"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h7.example.com",
+     "callback_data": "domain:del:z:7"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h8.example.com",
+     "callback_data": "domain:del:z:8"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h9.example.com",
+     "callback_data": "domain:del:z:9"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h10.example.com",
+     "callback_data": "domain:del:z:10"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h11.example.com",
+     "callback_data": "domain:del:z:11"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h12.example.com",
+     "callback_data": "domain:del:z:12"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h13.example.com",
+     "callback_data": "domain:del:z:13"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h14.example.com",
+     "callback_data": "domain:del:z:14"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h15.example.com",
+     "callback_data": "domain:del:z:15"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h16.example.com",
+     "callback_data": "domain:del:z:16"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h17.example.com",
+     "callback_data": "domain:del:z:17"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h18.example.com",
+     "callback_data": "domain:del:z:18"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ A h19.example.com",
+     "callback_data": "domain:del:z:19"
+    }
+   ],
+   [
+    {
+     "text": "◀ 返回记录列表",
+     "callback_data": "domain:zone:z"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "threshold-200",
+  "op": "fmt_threshold",
+  "input": {
+   "gb": 200
+  },
+  "expected": "200GB"
+ },
+ {
+  "name": "threshold-1024",
+  "op": "fmt_threshold",
+  "input": {
+   "gb": 1024
+  },
+  "expected": "1TB"
+ },
+ {
+  "name": "threshold-5120",
+  "op": "fmt_threshold",
+  "input": {
+   "gb": 5120
+  },
+  "expected": "5TB"
+ },
+ {
+  "name": "threshold-9216",
+  "op": "fmt_threshold",
+  "input": {
+   "gb": 9216
+  },
+  "expected": "9TB"
+ },
+ {
+  "name": "threshold-0",
+  "op": "fmt_threshold",
+  "input": {
+   "gb": 0
+  },
+  "expected": "0GB"
+ },
+ {
+  "name": "threshold-1023",
+  "op": "fmt_threshold",
+  "input": {
+   "gb": 1023
+  },
+  "expected": "1023GB"
+ },
+ {
+  "name": "threshold-2048",
+  "op": "fmt_threshold",
+  "input": {
+   "gb": 2048
+  },
+  "expected": "2TB"
+ },
+ {
+  "name": "threshold--1024",
+  "op": "fmt_threshold",
+  "input": {
+   "gb": -1024
+  },
+  "expected": "-1024GB"
+ },
+ {
+  "name": "threshold-350",
+  "op": "fmt_threshold",
+  "input": {
+   "gb": "350"
+  },
+  "expected": "350GB"
+ },
+ {
+  "name": "threshold-abc",
+  "op": "fmt_threshold",
+  "input": {
+   "gb": "abc"
+  },
+  "expected": "abcGB"
+ },
+ {
+  "name": "threshold-None",
+  "op": "fmt_threshold",
+  "input": {
+   "gb": null
+  },
+  "expected": "NoneGB"
+ },
+ {
+  "name": "threshold-1.5",
+  "op": "fmt_threshold",
+  "input": {
+   "gb": 1.5
+  },
+  "expected": "1GB"
+ },
+ {
+  "name": "threshold-True",
+  "op": "fmt_threshold",
+  "input": {
+   "gb": true
+  },
+  "expected": "1GB"
+ },
+ {
+  "name": "action-notify",
+  "op": "traffic_action_label",
+  "input": {
+   "action": "notify"
+  },
+  "expected": "仅通知"
+ },
+ {
+  "name": "action-block",
+  "op": "traffic_action_label",
+  "input": {
+   "action": "block"
+  },
+  "expected": "阻断断网（保留SSH）"
+ },
+ {
+  "name": "action-limit",
+  "op": "traffic_action_label",
+  "input": {
+   "action": "limit"
+  },
+  "expected": "限速200K"
+ },
+ {
+  "name": "action-x",
+  "op": "traffic_action_label",
+  "input": {
+   "action": "x"
+  },
+  "expected": "仅通知"
+ },
+ {
+  "name": "action-None",
+  "op": "traffic_action_label",
+  "input": {
+   "action": null
+  },
+  "expected": "仅通知"
+ },
+ {
+  "name": "action-",
+  "op": "traffic_action_label",
+  "input": {
+   "action": ""
+  },
+  "expected": "仅通知"
+ },
+ {
+  "name": "guard-default",
+  "op": "traffic_guard_keyboard",
+  "input": {
+   "cfg": {}
+  },
+  "expected": [
+   [
+    {
+     "text": "🚀 开启流量看门狗",
+     "callback_data": "g:toggle"
+    }
+   ],
+   [
+    {
+     "text": "仅通知",
+     "callback_data": "g:action:notify"
+    },
+    {
+     "text": "阻断断网（保留SSH）",
+     "callback_data": "g:action:block"
+    },
+    {
+     "text": "限速200K",
+     "callback_data": "g:action:limit"
+    }
+   ],
+   [
+    {
+     "text": "🔔 通知：开（点关闭）",
+     "callback_data": "g:notify"
+    }
+   ],
+   [
+    {
+     "text": "200GB 日常提醒（推荐）",
+     "callback_data": "g:threshold:200"
+    },
+    {
+     "text": "1TB 轻度使用",
+     "callback_data": "g:threshold:1024"
+    }
+   ],
+   [
+    {
+     "text": "5TB 半程预警",
+     "callback_data": "g:threshold:5120"
+    },
+    {
+     "text": "9TB 封顶保护（推荐阻断）",
+     "callback_data": "g:threshold:9216"
+    }
+   ],
+   [
+    {
+     "text": "✏️ 自定义阈值（任意填，如 350 或 1.5TB）",
+     "callback_data": "g:custom"
+    }
+   ],
+   [
+    {
+     "text": "🎯 实例范围：全部实例（点选）",
+     "callback_data": "g:scope"
+    }
+   ],
+   [
+    {
+     "text": "⚡ 一键应用到全部租户/全部实例",
+     "callback_data": "g:apply_all"
+    }
+   ],
+   [
+    {
+     "text": "🔓 解除限制（取消阻断/限速）",
+     "callback_data": "g:unblock"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "guard-on",
+  "op": "traffic_guard_keyboard",
+  "input": {
+   "cfg": {
+    "enabled": true,
+    "action": "block",
+    "notify_enabled": false,
+    "threshold_gb": 1024,
+    "instance_ids": [
+     "i1",
+     "i2"
+    ]
+   }
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 关闭流量看门狗",
+     "callback_data": "g:toggle"
+    }
+   ],
+   [
+    {
+     "text": "仅通知",
+     "callback_data": "g:action:notify"
+    },
+    {
+     "text": "✅ 阻断断网（保留SSH）",
+     "callback_data": "g:action:block"
+    },
+    {
+     "text": "限速200K",
+     "callback_data": "g:action:limit"
+    }
+   ],
+   [
+    {
+     "text": "🔕 通知：关（点开启）",
+     "callback_data": "g:notify"
+    }
+   ],
+   [
+    {
+     "text": "200GB 日常提醒（推荐）",
+     "callback_data": "g:threshold:200"
+    },
+    {
+     "text": "✅ 1TB 轻度使用",
+     "callback_data": "g:threshold:1024"
+    }
+   ],
+   [
+    {
+     "text": "5TB 半程预警",
+     "callback_data": "g:threshold:5120"
+    },
+    {
+     "text": "9TB 封顶保护（推荐阻断）",
+     "callback_data": "g:threshold:9216"
+    }
+   ],
+   [
+    {
+     "text": "✏️ 自定义阈值（任意填，如 350 或 1.5TB）",
+     "callback_data": "g:custom"
+    }
+   ],
+   [
+    {
+     "text": "🎯 实例范围：2 台指定（点选）",
+     "callback_data": "g:scope"
+    }
+   ],
+   [
+    {
+     "text": "⚡ 一键应用到全部租户/全部实例",
+     "callback_data": "g:apply_all"
+    }
+   ],
+   [
+    {
+     "text": "🔓 解除限制（取消阻断/限速）",
+     "callback_data": "g:unblock"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "guard-presets",
+  "op": "traffic_guard_keyboard",
+  "input": {
+   "cfg": {
+    "action": "limit",
+    "threshold_gb": 350
+   },
+   "presets": [
+    350,
+    1024,
+    777
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "🚀 开启流量看门狗",
+     "callback_data": "g:toggle"
+    }
+   ],
+   [
+    {
+     "text": "仅通知",
+     "callback_data": "g:action:notify"
+    },
+    {
+     "text": "阻断断网（保留SSH）",
+     "callback_data": "g:action:block"
+    },
+    {
+     "text": "✅ 限速200K",
+     "callback_data": "g:action:limit"
+    }
+   ],
+   [
+    {
+     "text": "🔔 通知：开（点关闭）",
+     "callback_data": "g:notify"
+    }
+   ],
+   [
+    {
+     "text": "✅ 350GB",
+     "callback_data": "g:threshold:350"
+    },
+    {
+     "text": "1TB 轻度使用",
+     "callback_data": "g:threshold:1024"
+    }
+   ],
+   [
+    {
+     "text": "777GB",
+     "callback_data": "g:threshold:777"
+    }
+   ],
+   [
+    {
+     "text": "✏️ 自定义阈值（任意填，如 350 或 1.5TB）",
+     "callback_data": "g:custom"
+    }
+   ],
+   [
+    {
+     "text": "🎯 实例范围：全部实例（点选）",
+     "callback_data": "g:scope"
+    }
+   ],
+   [
+    {
+     "text": "⚡ 一键应用到全部租户/全部实例",
+     "callback_data": "g:apply_all"
+    }
+   ],
+   [
+    {
+     "text": "🔓 解除限制（取消阻断/限速）",
+     "callback_data": "g:unblock"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "guard-presets-empty",
+  "op": "traffic_guard_keyboard",
+  "input": {
+   "cfg": {
+    "enabled": true
+   },
+   "presets": []
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 关闭流量看门狗",
+     "callback_data": "g:toggle"
+    }
+   ],
+   [
+    {
+     "text": "仅通知",
+     "callback_data": "g:action:notify"
+    },
+    {
+     "text": "阻断断网（保留SSH）",
+     "callback_data": "g:action:block"
+    },
+    {
+     "text": "限速200K",
+     "callback_data": "g:action:limit"
+    }
+   ],
+   [
+    {
+     "text": "🔔 通知：开（点关闭）",
+     "callback_data": "g:notify"
+    }
+   ],
+   [
+    {
+     "text": "✏️ 自定义阈值（任意填，如 350 或 1.5TB）",
+     "callback_data": "g:custom"
+    }
+   ],
+   [
+    {
+     "text": "🎯 实例范围：全部实例（点选）",
+     "callback_data": "g:scope"
+    }
+   ],
+   [
+    {
+     "text": "⚡ 一键应用到全部租户/全部实例",
+     "callback_data": "g:apply_all"
+    }
+   ],
+   [
+    {
+     "text": "🔓 解除限制（取消阻断/限速）",
+     "callback_data": "g:unblock"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "scope-empty",
+  "op": "traffic_guard_scope_keyboard",
+  "input": {
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaa1111",
+     "display-name": "甲机"
+    },
+    {
+     "id": "ocid1.instance.oc1..bbbb2222"
+    },
+    {}
+   ],
+   "cfg": {}
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 全部实例（清空指定）",
+     "callback_data": "g:scope:all"
+    }
+   ],
+   [
+    {
+     "text": "⬜ 甲机",
+     "callback_data": "g:scope:0"
+    }
+   ],
+   [
+    {
+     "text": "⬜ 2222",
+     "callback_data": "g:scope:1"
+    }
+   ],
+   [
+    {
+     "text": "⬜ ?",
+     "callback_data": "g:scope:2"
+    }
+   ],
+   [
+    {
+     "text": "◀ 返回流量看门狗",
+     "callback_data": "g:back"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "scope-some",
+  "op": "traffic_guard_scope_keyboard",
+  "input": {
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaa1111",
+     "display-name": "甲机"
+    },
+    {
+     "id": "ocid1.instance.oc1..bbbb2222"
+    },
+    {}
+   ],
+   "cfg": {
+    "instance_ids": [
+     "ocid1.instance.oc1..bbbb2222"
+    ]
+   }
+  },
+  "expected": [
+   [
+    {
+     "text": "全部实例（清空指定）",
+     "callback_data": "g:scope:all"
+    }
+   ],
+   [
+    {
+     "text": "⬜ 甲机",
+     "callback_data": "g:scope:0"
+    }
+   ],
+   [
+    {
+     "text": "✅ 2222",
+     "callback_data": "g:scope:1"
+    }
+   ],
+   [
+    {
+     "text": "⬜ ?",
+     "callback_data": "g:scope:2"
+    }
+   ],
+   [
+    {
+     "text": "◀ 返回流量看门狗",
+     "callback_data": "g:back"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "scope-none",
+  "op": "traffic_guard_scope_keyboard",
+  "input": {},
+  "expected": [
+   [
+    {
+     "text": "✅ 全部实例（清空指定）",
+     "callback_data": "g:scope:all"
+    }
+   ],
+   [
+    {
+     "text": "◀ 返回流量看门狗",
+     "callback_data": "g:back"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "keepalive",
+  "op": "keepalive_keyboard",
+  "input": {
+   "instances": [
+    {
+     "id": "ocid1.instance.oc1..aaaa1111",
+     "display-name": "甲机"
+    },
+    {
+     "id": "ocid1.instance.oc1..bbbb2222"
+    },
+    {}
+   ],
+   "cfg": {
+    "ocid1.instance.oc1..aaaa1111": true
+   },
+   "state": {
+    "gave_up": [
+     "ocid1.instance.oc1..bbbb2222"
+    ]
+   }
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 甲机",
+     "callback_data": "k:toggle:0"
+    }
+   ],
+   [
+    {
+     "text": "⬜ 2222 ⚠️已停试",
+     "callback_data": "k:toggle:1"
+    }
+   ],
+   [
+    {
+     "text": "⬜ ",
+     "callback_data": "k:toggle:2"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "keepalive-empty",
+  "op": "keepalive_keyboard",
+  "input": {
+   "instances": []
+  },
+  "expected": [
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "ssl",
+  "op": "ssl_watch_keyboard",
+  "input": {
+   "domains": [
+    "example.com",
+    "a.example.com"
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "➕ 添加域名",
+     "callback_data": "s:add"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 删除 example.com",
+     "callback_data": "s:del:0"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 删除 a.example.com",
+     "callback_data": "s:del:1"
+    }
+   ],
+   [
+    {
+     "text": "🔄 刷新",
+     "callback_data": "s:refresh"
+    },
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "ssl-empty",
+  "op": "ssl_watch_keyboard",
+  "input": {
+   "domains": []
+  },
+  "expected": [
+   [
+    {
+     "text": "➕ 添加域名",
+     "callback_data": "s:add"
+    }
+   ],
+   [
+    {
+     "text": "🔄 刷新",
+     "callback_data": "s:refresh"
+    },
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "ssl-cancel",
+  "op": "ssl_add_cancel_keyboard",
+  "input": {},
+  "expected": [
+   [
+    {
+     "text": "❌ 取消添加",
+     "callback_data": "s:add_cancel"
+    }
+   ]
+  ]
+ }
+]

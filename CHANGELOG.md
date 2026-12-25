@@ -7,6 +7,20 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.45] - 2026-12-25
+
+- **batch24 纯逻辑 Rust 入仓（影子池）**：`rust/batch24-core/`（oci/iam_authz 4 ops：action_label/role_allowed/authorize/billing_allowed，动作表 23 项、iam_admin 15 项、readonly 4 项、受保护目标与 Administrators 组守卫，差分 94/94、错误信封 3/3、cargo test 4/4、fuzz 400/400）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限，直接依赖仅 serde_json。老大验收对 oci/iam_authz.py 原文核对并补短 OCID ????/非字符串 target 语义。不接执行、失败回退 Python，Python 源码同步保留。
+
+
+- **batch11-batch32 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch11-core/`（services2 文案 5 ops，差分 36/36）、`batch12-core/`（keyboards+任务列表 6 ops，36/36）、`batch13-core/`（keyboards 二组 14 ops，38/38）、`batch14-core/`（keyboards 三组 13 ops，47/47）、`batch15-core/`（keyboards 四组 11 ops，35/35）、`batch16-core/`（config 10 ops，54/54）、`batch17-core/`（gfw 7 ops，38/38）、`batch18-core/`（instance_credentials 15 ops，83/83）、`batch19-core/`（dd_init 10 ops，112/112）、`batch20-core/`（dd_init 二组 8 ops，82/82）、`batch21-core/`（public_ip_ranges+protected_admins 12 ops，68/68）、`batch22-core/`（oci/images 5 ops，50/50）、`batch23-core/`（oci/iam_roles 7 ops，66/66，含 protected=None 时 bootstrap 立即定角色不查表、role_label 假值原样返回的语义修正）、`batch24-core/`（oci/iam_authz 4 ops，94/94）、`batch25-core/`（oci/iam_auth 6 ops，59/59）、`batch26-core/`（oci/a1_audit 7 ops，49/49）、`batch27-core/`（oci/boot_backup 9 ops，62/62）、`batch28-core/`（oci/boot_shrink 8 ops，61/61）、`batch29-core/`（oci/console+console_rescue 8 ops，76/76）、`batch30-core/`（oci/email 10 ops，65/65）、`batch31-core/`（oci/iam_profile_binding+objectstorage 10 ops，78/78）、`batch32-core/`（oci/volume 7 ops，58/58）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限、错误信封各 3/3、cargo test 各 4/4（batch23 为 5/5）、fuzz 全过（400-1500/批），直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
+
+## [3.43] - 2026-12-25
+
+- **batch2 纯逻辑 Rust 入仓（影子池）**：老五交付 `rust/batch2-core/`（ipv6 解析 parse_sysctl_disabled/parse_global_ipv6、域名绑定 validate_subdomain/build_fqdn/normalize_instance、每日报告 clean/normalize/build_text 共 10 ops，schema_version=1 JSON stdin/stdout，stdin 1MiB 上限），规格逐函数对原文（tgbot/ipv6_toggle.py、bind_domain.py、daily_report.py）核对一致，独立复验差分 70/70、错误信封 3/3、cargo test 4/4；直接依赖仅 serde_json。不接执行、不部署，失败回退 Python，Python 源码同步保留。
+- **os_version 增量用例并入 hostinfo**：老五 os_version 独立 crate 与既有 `rust/hostinfo/` 重复不新增，其 45 例差分去重 5 例后 40 例增量并入 hostinfo 差分（逐例对参考实现与 Rust 双核），hostinfo 差分 62→102/102。
+
+- **batch3-batch10 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch3-core/`（付费标记+开机表单 16 ops，差分 69/69）、`batch4-core/`（confirm+markup 8 ops，60/60）、`batch5-core/`（keyboards/bark 5 ops，50/50）、`batch6-core/`（services 8 ops，67/67）、`batch7-core/`（cf_config+guard 标签 7 ops，60/60；validate_precheck 为新增纯决策抽象、非生产镜像）、`batch8-core/`（rescue 文案 6 ops，32/32）、`batch9-core/`（task_store+_secure_io 6 ops，48/48）、`batch10-core/`（notify 文案 6 ops，36/36）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限、错误信封各 3/3、cargo test 各 4/4、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
+
 ## [3.42] - 2026-12-25
 
 - **恢复看门狗审计附带三项（老三 fix3）**：SSH 执行恢复记录端口优先（`_PINNED_SSH_PORTS` 缓存+凭据库查记录端口，顺序记录→默认→22，IPv6 开/关透传 instance_id，设置端口同步钉缓存，自定义端口存量机器不再连不上）；恢复 `command_sent` 防重发守卫（命令已发出后读结果失败不再换端口/认证重发，非幂等命令不重复执行）；`scripts/vps_security_guard.sh` 恢复可执行位 755（cron 直接执行不再权限拒绝）。新增单测 11 例，连前两批共 50/50 通过。

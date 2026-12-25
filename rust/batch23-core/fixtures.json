@@ -1,0 +1,961 @@
+[
+ {
+  "name": "label-0",
+  "op": "role_label",
+  "input": {
+   "role": "super_admin"
+  },
+  "expected": "超级管理员"
+ },
+ {
+  "name": "label-1",
+  "op": "role_label",
+  "input": {
+   "role": "iam_admin"
+  },
+  "expected": "IAM 低权限管理员"
+ },
+ {
+  "name": "label-2",
+  "op": "role_label",
+  "input": {
+   "role": "readonly"
+  },
+  "expected": "只读用户"
+ },
+ {
+  "name": "label-3",
+  "op": "role_label",
+  "input": {
+   "role": "bot_api"
+  },
+  "expected": "Bot API 用户"
+ },
+ {
+  "name": "label-4",
+  "op": "role_label",
+  "input": {
+   "role": "nope"
+  },
+  "expected": "nope"
+ },
+ {
+  "name": "label-5",
+  "op": "role_label",
+  "input": {
+   "role": ""
+  },
+  "expected": ""
+ },
+ {
+  "name": "label-6",
+  "op": "role_label",
+  "input": {
+   "role": null
+  },
+  "expected": null
+ },
+ {
+  "name": "label-7",
+  "op": "role_label",
+  "input": {
+   "role": 0
+  },
+  "expected": 0
+ },
+ {
+  "name": "label-8",
+  "op": "role_label",
+  "input": {
+   "role": false
+  },
+  "expected": false
+ },
+ {
+  "name": "parse-0",
+  "op": "parse_roles",
+  "input": {
+   "data": {
+    "roles": {
+     "ocid1.user.oc1..aaaa1111": "super_admin",
+     "ocid1.user.oc1..bbbb2222": "readonly"
+    }
+   },
+   "file_missing": false
+  },
+  "expected": [
+   {
+    "ocid1.user.oc1..aaaa1111": "super_admin",
+    "ocid1.user.oc1..bbbb2222": "readonly"
+   },
+   "present"
+  ]
+ },
+ {
+  "name": "parse-1",
+  "op": "parse_roles",
+  "input": {
+   "data": {
+    "roles": {
+     "ocid1.user.oc1..aaaa1111": "super_admin"
+    }
+   },
+   "file_missing": true
+  },
+  "expected": [
+   {},
+   "missing"
+  ]
+ },
+ {
+  "name": "parse-2",
+  "op": "parse_roles",
+  "input": {
+   "data": {
+    "roles": {}
+   },
+   "file_missing": false
+  },
+  "expected": [
+   {},
+   "present"
+  ]
+ },
+ {
+  "name": "parse-3",
+  "op": "parse_roles",
+  "input": {
+   "data": {
+    "roles": []
+   },
+   "file_missing": false
+  },
+  "expected": [
+   {},
+   "corrupt"
+  ]
+ },
+ {
+  "name": "parse-4",
+  "op": "parse_roles",
+  "input": {
+   "data": {},
+   "file_missing": false
+  },
+  "expected": [
+   {},
+   "corrupt"
+  ]
+ },
+ {
+  "name": "parse-5",
+  "op": "parse_roles",
+  "input": {
+   "data": null,
+   "file_missing": false
+  },
+  "expected": [
+   {},
+   "corrupt"
+  ]
+ },
+ {
+  "name": "parse-6",
+  "op": "parse_roles",
+  "input": {
+   "data": "x",
+   "file_missing": false
+  },
+  "expected": [
+   {},
+   "corrupt"
+  ]
+ },
+ {
+  "name": "parse-7",
+  "op": "parse_roles",
+  "input": {
+   "data": {
+    "roles": {
+     "ocid1.user.oc1..aaaa1111": "bad",
+     "ocid1.user.oc1..bbbb2222": "bot_api",
+     "bad": "readonly",
+     " ocid1.user.oc1..dddd4444": "readonly",
+     "ocid1.user.oc1..cccc3333 ": "iam_admin"
+    }
+   },
+   "file_missing": false
+  },
+  "expected": [
+   {
+    "ocid1.user.oc1..bbbb2222": "bot_api",
+    "ocid1.user.oc1..cccc3333": "iam_admin"
+   },
+   "present"
+  ]
+ },
+ {
+  "name": "parse-8",
+  "op": "parse_roles",
+  "input": {
+   "data": {
+    "roles": {
+     "ocid1.user.oc1..aaaa1111": "readonly",
+     "ocid1.user.oc1..aaaa1111 ": "super_admin"
+    }
+   },
+   "file_missing": false
+  },
+  "expected": [
+   {
+    "ocid1.user.oc1..aaaa1111": "super_admin"
+   },
+   "present"
+  ]
+ },
+ {
+  "name": "clean-0",
+  "op": "clean_roles",
+  "input": {
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "super_admin"
+   }
+  },
+  "expected": [
+   true,
+   {
+    "ocid1.user.oc1..aaaa1111": "super_admin"
+   }
+  ]
+ },
+ {
+  "name": "clean-1",
+  "op": "clean_roles",
+  "input": {
+   "roles": {}
+  },
+  "expected": [
+   true,
+   {}
+  ]
+ },
+ {
+  "name": "clean-2",
+  "op": "clean_roles",
+  "input": {
+   "roles": null
+  },
+  "expected": [
+   true,
+   {}
+  ]
+ },
+ {
+  "name": "clean-3",
+  "op": "clean_roles",
+  "input": {
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "bad"
+   }
+  },
+  "expected": [
+   false,
+   "未知角色：bad（只允许 super_admin, iam_admin, readonly, bot_api）"
+  ]
+ },
+ {
+  "name": "clean-4",
+  "op": "clean_roles",
+  "input": {
+   "roles": {
+    "bad": "readonly"
+   }
+  },
+  "expected": [
+   false,
+   "角色表只接受 OCI 用户 OCID（ocid1.user.… 形态）"
+  ]
+ },
+ {
+  "name": "clean-5",
+  "op": "clean_roles",
+  "input": {
+   "roles": {
+    "ocid1.user.oc1..aaaa1111 ": "readonly"
+   }
+  },
+  "expected": [
+   true,
+   {
+    "ocid1.user.oc1..aaaa1111": "readonly"
+   }
+  ]
+ },
+ {
+  "name": "clean-6",
+  "op": "clean_roles",
+  "input": {
+   "roles": {
+    "ocid1.user.oc1..bbbb2222": "bot_api",
+    "ocid1.user.oc1..aaaa1111": "iam_admin"
+   }
+  },
+  "expected": [
+   true,
+   {
+    "ocid1.user.oc1..bbbb2222": "bot_api",
+    "ocid1.user.oc1..aaaa1111": "iam_admin"
+   }
+  ]
+ },
+ {
+  "name": "clean-7",
+  "op": "clean_roles",
+  "input": {
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": null
+   }
+  },
+  "expected": [
+   false,
+   "未知角色：None（只允许 super_admin, iam_admin, readonly, bot_api）"
+  ]
+ },
+ {
+  "name": "clean-8",
+  "op": "clean_roles",
+  "input": {
+   "roles": {
+    "ocid1.user.": "readonly"
+   }
+  },
+  "expected": [
+   true,
+   {
+    "ocid1.user.": "readonly"
+   }
+  ]
+ },
+ {
+  "name": "payload-0",
+  "op": "roles_payload",
+  "input": {
+   "roles": {
+    "ocid1.user.oc1..bbbb2222": "readonly",
+    "ocid1.user.oc1..aaaa1111": "super_admin"
+   }
+  },
+  "expected": [
+   true,
+   {
+    "version": 1,
+    "roles": {
+     "ocid1.user.oc1..aaaa1111": "super_admin",
+     "ocid1.user.oc1..bbbb2222": "readonly"
+    }
+   }
+  ]
+ },
+ {
+  "name": "payload-1",
+  "op": "roles_payload",
+  "input": {
+   "roles": {}
+  },
+  "expected": [
+   true,
+   {
+    "version": 1,
+    "roles": {}
+   }
+  ]
+ },
+ {
+  "name": "payload-2",
+  "op": "roles_payload",
+  "input": {
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "bad"
+   }
+  },
+  "expected": [
+   false,
+   "未知角色：bad（只允许 super_admin, iam_admin, readonly, bot_api）"
+  ]
+ },
+ {
+  "name": "payload-3",
+  "op": "roles_payload",
+  "input": {
+   "roles": null
+  },
+  "expected": [
+   true,
+   {
+    "version": 1,
+    "roles": {}
+   }
+  ]
+ },
+ {
+  "name": "set-0",
+  "op": "set_role",
+  "input": {
+   "roles": {},
+   "status": "present",
+   "ocid": "ocid1.user.oc1..aaaa1111",
+   "role": "super_admin"
+  },
+  "expected": [
+   true,
+   {
+    "ocid1.user.oc1..aaaa1111": "super_admin"
+   }
+  ]
+ },
+ {
+  "name": "set-1",
+  "op": "set_role",
+  "input": {
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly"
+   },
+   "status": "present",
+   "ocid": "ocid1.user.oc1..aaaa1111",
+   "role": "iam_admin"
+  },
+  "expected": [
+   true,
+   {
+    "ocid1.user.oc1..aaaa1111": "iam_admin"
+   }
+  ]
+ },
+ {
+  "name": "set-2",
+  "op": "set_role",
+  "input": {
+   "roles": {},
+   "status": "missing",
+   "ocid": "ocid1.user.oc1..bbbb2222",
+   "role": "bot_api"
+  },
+  "expected": [
+   true,
+   {
+    "ocid1.user.oc1..bbbb2222": "bot_api"
+   }
+  ]
+ },
+ {
+  "name": "set-3",
+  "op": "set_role",
+  "input": {
+   "roles": {},
+   "status": "corrupt",
+   "ocid": "ocid1.user.oc1..aaaa1111",
+   "role": "readonly"
+  },
+  "expected": [
+   false,
+   "IAM 角色表文件已损坏，拒绝写入新角色（直接改写会把全表登记清空）；请检查服务端角色表文件、修复或恢复备份后再重试。"
+  ]
+ },
+ {
+  "name": "set-4",
+  "op": "set_role",
+  "input": {
+   "roles": {},
+   "status": "present",
+   "ocid": "bad",
+   "role": "readonly"
+  },
+  "expected": [
+   false,
+   "只接受 OCI 用户 OCID（ocid1.user.… 形态）"
+  ]
+ },
+ {
+  "name": "set-5",
+  "op": "set_role",
+  "input": {
+   "roles": {},
+   "status": "present",
+   "ocid": "ocid1.user.oc1..aaaa1111",
+   "role": "bad"
+  },
+  "expected": [
+   false,
+   "未知角色：bad（只允许 super_admin, iam_admin, readonly, bot_api）"
+  ]
+ },
+ {
+  "name": "set-6",
+  "op": "set_role",
+  "input": {
+   "roles": {},
+   "status": "present",
+   "ocid": null,
+   "role": "readonly"
+  },
+  "expected": [
+   false,
+   "只接受 OCI 用户 OCID（ocid1.user.… 形态）"
+  ]
+ },
+ {
+  "name": "set-7",
+  "op": "set_role",
+  "input": {
+   "roles": null,
+   "status": "present",
+   "ocid": "ocid1.user.oc1..cccc3333 ",
+   "role": "readonly"
+  },
+  "expected": [
+   true,
+   {
+    "ocid1.user.oc1..cccc3333": "readonly"
+   }
+  ]
+ },
+ {
+  "name": "set-8",
+  "op": "set_role",
+  "input": {
+   "roles": {
+    "bad": "readonly"
+   },
+   "status": "present",
+   "ocid": "ocid1.user.oc1..aaaa1111",
+   "role": "readonly"
+  },
+  "expected": [
+   false,
+   "角色表只接受 OCI 用户 OCID（ocid1.user.… 形态）"
+  ]
+ },
+ {
+  "name": "remove-0",
+  "op": "remove_role",
+  "input": {
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "bot_api"
+   },
+   "status": "present",
+   "ocid": "ocid1.user.oc1..aaaa1111"
+  },
+  "expected": [
+   true,
+   {
+    "ocid1.user.oc1..bbbb2222": "bot_api"
+   }
+  ]
+ },
+ {
+  "name": "remove-1",
+  "op": "remove_role",
+  "input": {
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly"
+   },
+   "status": "present",
+   "ocid": "ocid1.user.oc1..bbbb2222"
+  },
+  "expected": [
+   true,
+   {
+    "ocid1.user.oc1..aaaa1111": "readonly"
+   }
+  ]
+ },
+ {
+  "name": "remove-2",
+  "op": "remove_role",
+  "input": {
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly"
+   },
+   "status": "corrupt",
+   "ocid": "ocid1.user.oc1..aaaa1111"
+  },
+  "expected": [
+   false,
+   "IAM 角色表文件已损坏，拒绝写入新角色（直接改写会把全表登记清空）；请检查服务端角色表文件、修复或恢复备份后再重试。"
+  ]
+ },
+ {
+  "name": "remove-3",
+  "op": "remove_role",
+  "input": {
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly"
+   },
+   "status": "present",
+   "ocid": null
+  },
+  "expected": [
+   true,
+   {
+    "ocid1.user.oc1..aaaa1111": "readonly"
+   }
+  ]
+ },
+ {
+  "name": "remove-4",
+  "op": "remove_role",
+  "input": {
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly"
+   },
+   "status": "missing",
+   "ocid": " ocid1.user.oc1..aaaa1111 "
+  },
+  "expected": [
+   true,
+   {}
+  ]
+ },
+ {
+  "name": "remove-5",
+  "op": "remove_role",
+  "input": {
+   "roles": null,
+   "status": "present",
+   "ocid": "ocid1.user.oc1..aaaa1111"
+  },
+  "expected": [
+   true,
+   {}
+  ]
+ },
+ {
+  "name": "remove-6",
+  "op": "remove_role",
+  "input": {
+   "roles": {
+    "bad": "readonly"
+   },
+   "status": "present",
+   "ocid": "ocid1.user.oc1..aaaa1111"
+  },
+  "expected": [
+   false,
+   "角色表只接受 OCI 用户 OCID（ocid1.user.… 形态）"
+  ]
+ },
+ {
+  "name": "resolve-0",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..aaaa1111",
+   "protected": [
+    "ocid1.user.oc1..aaaa1111"
+   ],
+   "status": "present",
+   "bootstrap": false,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "super_admin"
+ },
+ {
+  "name": "resolve-1",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..bbbb2222",
+   "protected": [
+    "ocid1.user.oc1..aaaa1111"
+   ],
+   "status": "present",
+   "bootstrap": false,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "iam_admin"
+ },
+ {
+  "name": "resolve-2",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..cccc3333",
+   "protected": [
+    "ocid1.user.oc1..aaaa1111"
+   ],
+   "status": "present",
+   "bootstrap": false,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "readonly"
+ },
+ {
+  "name": "resolve-3",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": " ocid1.user.oc1..aaaa1111 ",
+   "protected": [
+    "ocid1.user.oc1..aaaa1111"
+   ],
+   "status": "present",
+   "bootstrap": false,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "super_admin"
+ },
+ {
+  "name": "resolve-4",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..aaaa1111",
+   "protected": [],
+   "status": "present",
+   "bootstrap": false,
+   "allow_empty": true,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "super_admin"
+ },
+ {
+  "name": "resolve-5",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..aaaa1111",
+   "protected": [],
+   "status": "present",
+   "bootstrap": false,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "readonly"
+ },
+ {
+  "name": "resolve-6",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..aaaa1111",
+   "protected": null,
+   "status": "corrupt",
+   "bootstrap": false,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "readonly"
+ },
+ {
+  "name": "resolve-7",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..aaaa1111",
+   "protected": null,
+   "status": "present",
+   "bootstrap": true,
+   "allow_empty": false,
+   "roles": {}
+  },
+  "expected": "super_admin"
+ },
+ {
+  "name": "resolve-8",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..aaaa1111",
+   "protected": null,
+   "status": "present",
+   "bootstrap": false,
+   "allow_empty": false,
+   "roles": {}
+  },
+  "expected": "readonly"
+ },
+ {
+  "name": "resolve-9",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..bbbb2222",
+   "protected": null,
+   "status": "present",
+   "bootstrap": false,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "readonly"
+ },
+ {
+  "name": "resolve-10",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..cccc3333",
+   "protected": null,
+   "status": "present",
+   "bootstrap": true,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "super_admin"
+ },
+ {
+  "name": "resolve-11",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..aaaa1111",
+   "protected": null,
+   "status": "present",
+   "bootstrap": true,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "super_admin"
+ },
+ {
+  "name": "resolve-12",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..bbbb2222",
+   "protected": null,
+   "status": "present",
+   "bootstrap": true,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "super_admin"
+ },
+ {
+  "name": "resolve-13",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..aaaa1111",
+   "protected": null,
+   "status": "missing",
+   "bootstrap": true,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "super_admin"
+ },
+ {
+  "name": "resolve-14",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..aaaa1111",
+   "protected": null,
+   "status": "missing",
+   "bootstrap": false,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "readonly"
+ },
+ {
+  "name": "resolve-15",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": null,
+   "protected": [
+    "ocid1.user.oc1..aaaa1111"
+   ],
+   "status": "present",
+   "bootstrap": false,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "readonly"
+ },
+ {
+  "name": "resolve-16",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "",
+   "protected": [
+    "ocid1.user.oc1..aaaa1111"
+   ],
+   "status": "present",
+   "bootstrap": false,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "readonly"
+ },
+ {
+  "name": "resolve-17",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..aaaa1111",
+   "protected": [
+    "ocid1.user.oc1..bbbb2222"
+   ],
+   "status": "present",
+   "bootstrap": false,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "bad"
+   }
+  },
+  "expected": "readonly"
+ },
+ {
+  "name": "resolve-18",
+  "op": "resolve_actor_role",
+  "input": {
+   "actor": "ocid1.user.oc1..bbbb2222",
+   "protected": [
+    "ocid1.user.oc1..bbbb2222"
+   ],
+   "status": "present",
+   "bootstrap": false,
+   "allow_empty": false,
+   "roles": {
+    "ocid1.user.oc1..aaaa1111": "readonly",
+    "ocid1.user.oc1..bbbb2222": "iam_admin"
+   }
+  },
+  "expected": "super_admin"
+ }
+]

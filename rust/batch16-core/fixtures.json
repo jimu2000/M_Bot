@@ -1,0 +1,886 @@
+[
+ {
+  "name": "resolve-env",
+  "op": "resolve_compartment",
+  "input": {
+   "profile": "DEFAULT",
+   "file_profiles": {
+    "DEFAULT": {
+     "tenancy": "ocid1.tenancy.oc1..fakeaaaa1111",
+     "region": "ap-singapore-1"
+    },
+    "acct2": {
+     "tenancy": "",
+     "region": "us-sanjose-1"
+    },
+    "acct3": {
+     "region": "ap-singapore-1"
+    }
+   },
+   "env_value": "ocid1.compartment.oc1..fakebbbb2222"
+  },
+  "expected": "ocid1.compartment.oc1..fakebbbb2222"
+ },
+ {
+  "name": "resolve-placeholder",
+  "op": "resolve_compartment",
+  "input": {
+   "profile": "DEFAULT",
+   "file_profiles": {
+    "DEFAULT": {
+     "tenancy": "ocid1.tenancy.oc1..fakeaaaa1111",
+     "region": "ap-singapore-1"
+    },
+    "acct2": {
+     "tenancy": "",
+     "region": "us-sanjose-1"
+    },
+    "acct3": {
+     "region": "ap-singapore-1"
+    }
+   },
+   "env_value": "ocid1.tenancy.oc1..xxxxxxxx"
+  },
+  "expected": "ocid1.tenancy.oc1..fakeaaaa1111"
+ },
+ {
+  "name": "resolve-env-empty",
+  "op": "resolve_compartment",
+  "input": {
+   "profile": "DEFAULT",
+   "file_profiles": {
+    "DEFAULT": {
+     "tenancy": "ocid1.tenancy.oc1..fakeaaaa1111",
+     "region": "ap-singapore-1"
+    },
+    "acct2": {
+     "tenancy": "",
+     "region": "us-sanjose-1"
+    },
+    "acct3": {
+     "region": "ap-singapore-1"
+    }
+   },
+   "env_value": ""
+  },
+  "expected": "ocid1.tenancy.oc1..fakeaaaa1111"
+ },
+ {
+  "name": "resolve-tenancy-empty",
+  "op": "resolve_compartment",
+  "input": {
+   "profile": "acct2",
+   "file_profiles": {
+    "DEFAULT": {
+     "tenancy": "ocid1.tenancy.oc1..fakeaaaa1111",
+     "region": "ap-singapore-1"
+    },
+    "acct2": {
+     "tenancy": "",
+     "region": "us-sanjose-1"
+    },
+    "acct3": {
+     "region": "ap-singapore-1"
+    }
+   },
+   "env_value": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "resolve-missing",
+  "op": "resolve_compartment",
+  "input": {
+   "profile": "nope",
+   "file_profiles": {
+    "DEFAULT": {
+     "tenancy": "ocid1.tenancy.oc1..fakeaaaa1111",
+     "region": "ap-singapore-1"
+    },
+    "acct2": {
+     "tenancy": "",
+     "region": "us-sanjose-1"
+    },
+    "acct3": {
+     "region": "ap-singapore-1"
+    }
+   },
+   "env_value": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "resolve-no-tenancy-key",
+  "op": "resolve_compartment",
+  "input": {
+   "profile": "acct3",
+   "file_profiles": {
+    "DEFAULT": {
+     "tenancy": "ocid1.tenancy.oc1..fakeaaaa1111",
+     "region": "ap-singapore-1"
+    },
+    "acct2": {
+     "tenancy": "",
+     "region": "us-sanjose-1"
+    },
+    "acct3": {
+     "region": "ap-singapore-1"
+    }
+   },
+   "env_value": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "parse-basic",
+  "op": "parse_env_compartments",
+  "input": {
+   "lines": [
+    "MBOT_COMPARTMENT_DEFAULT=ocid1.tenancy.oc1..fakeaaaa1111",
+    "MBOT_COMPARTMENT_acct2='ocid1.compartment.oc1..fakebbbb2222'",
+    "MBOT_COMPARTMENT_acct3=\"ocid1.compartment.oc1..fakecccc3333\"",
+    "OTHER=x",
+    "MBOT_COMPARTMENT_noeq",
+    "MBOT_COMPARTMENT_=empty-name",
+    "MBOT_COMPARTMENT_empty=",
+    "  MBOT_COMPARTMENT_spaced = ocid1.tenancy.oc1..fakeaaaa1111  "
+   ]
+  },
+  "expected": {
+   "DEFAULT": "ocid1.tenancy.oc1..fakeaaaa1111",
+   "acct2": "ocid1.compartment.oc1..fakebbbb2222",
+   "acct3": "ocid1.compartment.oc1..fakecccc3333",
+   "spaced ": "ocid1.tenancy.oc1..fakeaaaa1111"
+  }
+ },
+ {
+  "name": "parse-overwrite",
+  "op": "parse_env_compartments",
+  "input": {
+   "lines": [
+    "MBOT_COMPARTMENT_a=ocid1.compartment.oc1..fake1111",
+    "MBOT_COMPARTMENT_a=ocid1.compartment.oc1..fake2222"
+   ]
+  },
+  "expected": {
+   "a": "ocid1.compartment.oc1..fake2222"
+  }
+ },
+ {
+  "name": "parse-empty",
+  "op": "parse_env_compartments",
+  "input": {
+   "lines": []
+  },
+  "expected": {}
+ },
+ {
+  "name": "parse-eq-in-value",
+  "op": "parse_env_compartments",
+  "input": {
+   "lines": [
+    "MBOT_COMPARTMENT_a=x=y=z"
+   ]
+  },
+  "expected": {
+   "a": "x=y=z"
+  }
+ },
+ {
+  "name": "eff-empty",
+  "op": "effective_default_profile",
+  "input": {
+   "profiles": {}
+  },
+  "expected": ""
+ },
+ {
+  "name": "eff-default",
+  "op": "effective_default_profile",
+  "input": {
+   "profiles": {
+    "DEFAULT": {
+     "tenancy": "ocid1.tenancy.oc1..fakeaaaa1111",
+     "region": "ap-singapore-1"
+    },
+    "acct2": {
+     "tenancy": "",
+     "region": "us-sanjose-1"
+    },
+    "acct3": {
+     "region": "ap-singapore-1"
+    }
+   }
+  },
+  "expected": "DEFAULT"
+ },
+ {
+  "name": "eff-sg",
+  "op": "effective_default_profile",
+  "input": {
+   "profiles": {
+    "zeta": {
+     "region": "ap-singapore-1"
+    },
+    "alpha": {
+     "region": "ap-singapore-1"
+    },
+    "mid": {
+     "region": "us-sanjose-1"
+    }
+   }
+  },
+  "expected": "alpha"
+ },
+ {
+  "name": "eff-sorted",
+  "op": "effective_default_profile",
+  "input": {
+   "profiles": {
+    "zeta": {
+     "region": "us-sanjose-1"
+    },
+    "alpha": {
+     "region": "us-chicago-1"
+    }
+   }
+  },
+  "expected": "alpha"
+ },
+ {
+  "name": "eff-nondict-cfg",
+  "op": "effective_default_profile",
+  "input": {
+   "profiles": {
+    "b": "x",
+    "a": null
+   }
+  },
+  "expected": "a"
+ },
+ {
+  "name": "quote-0",
+  "op": "quote_env_value",
+  "input": {
+   "value": ""
+  },
+  "expected": "''"
+ },
+ {
+  "name": "quote-1",
+  "op": "quote_env_value",
+  "input": {
+   "value": "abc-DEF_123"
+  },
+  "expected": "abc-DEF_123"
+ },
+ {
+  "name": "quote-2",
+  "op": "quote_env_value",
+  "input": {
+   "value": "a/b.c:d,e%f+g=h@i"
+  },
+  "expected": "a/b.c:d,e%f+g=h@i"
+ },
+ {
+  "name": "quote-3",
+  "op": "quote_env_value",
+  "input": {
+   "value": "has space"
+  },
+  "expected": "'has space'"
+ },
+ {
+  "name": "quote-4",
+  "op": "quote_env_value",
+  "input": {
+   "value": "it's"
+  },
+  "expected": "'it'\"'\"'s'"
+ },
+ {
+  "name": "quote-5",
+  "op": "quote_env_value",
+  "input": {
+   "value": "中文值"
+  },
+  "expected": "'中文值'"
+ },
+ {
+  "name": "quote-6",
+  "op": "quote_env_value",
+  "input": {
+   "value": null
+  },
+  "expected": "None"
+ },
+ {
+  "name": "quote-7",
+  "op": "quote_env_value",
+  "input": {
+   "value": 42
+  },
+  "expected": "42"
+ },
+ {
+  "name": "quote-8",
+  "op": "quote_env_value",
+  "input": {
+   "value": true
+  },
+  "expected": "True"
+ },
+ {
+  "name": "quote-9",
+  "op": "quote_env_value",
+  "input": {
+   "value": "semi;colon"
+  },
+  "expected": "'semi;colon'"
+ },
+ {
+  "name": "quote-10",
+  "op": "quote_env_value",
+  "input": {
+   "value": "dollar$sign"
+  },
+  "expected": "'dollar$sign'"
+ },
+ {
+  "name": "suffix-first",
+  "op": "profile_needs_suffix",
+  "input": {
+   "name": "甲账号",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "suffix-second",
+  "op": "profile_needs_suffix",
+  "input": {
+   "name": "乙账号",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   }
+  },
+  "expected": true
+ },
+ {
+  "name": "suffix-unique",
+  "op": "profile_needs_suffix",
+  "input": {
+   "name": "丙账号",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "suffix-missing",
+  "op": "profile_needs_suffix",
+  "input": {
+   "name": "不存在",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   }
+  },
+  "expected": false
+ },
+ {
+  "name": "display-plain",
+  "op": "profile_display_name",
+  "input": {
+   "name": "丙账号",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   },
+   "region_count": 1
+  },
+  "expected": "圣何塞"
+ },
+ {
+  "name": "display-suffix",
+  "op": "profile_display_name",
+  "input": {
+   "name": "乙账号",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   },
+   "region_count": null
+  },
+  "expected": "新加坡·乙账号"
+ },
+ {
+  "name": "display-count",
+  "op": "profile_display_name",
+  "input": {
+   "name": "甲账号",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   },
+   "region_count": 3
+  },
+  "expected": "新加坡（3 个区）"
+ },
+ {
+  "name": "display-both",
+  "op": "profile_display_name",
+  "input": {
+   "name": "乙账号",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   },
+   "region_count": 2
+  },
+  "expected": "新加坡·乙账号（2 个区）"
+ },
+ {
+  "name": "display-unknown-region",
+  "op": "profile_display_name",
+  "input": {
+   "name": "丁账号",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   },
+   "region_count": 0
+  },
+  "expected": "eu-frankfurt-1"
+ },
+ {
+  "name": "display-list-count",
+  "op": "profile_display_name_list",
+  "input": {
+   "name": "甲账号",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   },
+   "region_count": 3
+  },
+  "expected": "新加坡、3 个区"
+ },
+ {
+  "name": "display-list-both",
+  "op": "profile_display_name_list",
+  "input": {
+   "name": "乙账号",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   },
+   "region_count": 2
+  },
+  "expected": "新加坡·乙账号、2 个区"
+ },
+ {
+  "name": "display-list-plain",
+  "op": "profile_display_name_list",
+  "input": {
+   "name": "丙账号",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   },
+   "region_count": 1
+  },
+  "expected": "圣何塞"
+ },
+ {
+  "name": "subnet-public",
+  "op": "pick_subnet",
+  "input": {
+   "subnets": [
+    {
+     "id": "ocid1.subnet.oc1..fake0001",
+     "display-name": "private-subnet",
+     "lifecycle-state": "AVAILABLE"
+    },
+    {
+     "id": "ocid1.subnet.oc1..fake0002",
+     "display-name": "Public Subnet",
+     "lifecycle-state": "AVAILABLE"
+    },
+    {
+     "id": "ocid1.subnet.oc1..fake0001",
+     "display-name": "other",
+     "lifecycle-state": "AVAILABLE"
+    }
+   ]
+  },
+  "expected": {
+   "id": "ocid1.subnet.oc1..fake0002",
+   "display-name": "Public Subnet",
+   "lifecycle-state": "AVAILABLE"
+  }
+ },
+ {
+  "name": "subnet-single",
+  "op": "pick_subnet",
+  "input": {
+   "subnets": [
+    {
+     "id": "ocid1.subnet.oc1..fake0001",
+     "display-name": "only",
+     "lifecycle-state": "AVAILABLE"
+    }
+   ]
+  },
+  "expected": {
+   "id": "ocid1.subnet.oc1..fake0001",
+   "display-name": "only",
+   "lifecycle-state": "AVAILABLE"
+  }
+ },
+ {
+  "name": "subnet-multi-none",
+  "op": "pick_subnet",
+  "input": {
+   "subnets": [
+    {
+     "id": "ocid1.subnet.oc1..fake0001",
+     "display-name": "a",
+     "lifecycle-state": "AVAILABLE"
+    },
+    {
+     "id": "ocid1.subnet.oc1..fake0002",
+     "display-name": "b",
+     "lifecycle-state": "AVAILABLE"
+    }
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "subnet-none-avail",
+  "op": "pick_subnet",
+  "input": {
+   "subnets": [
+    {
+     "id": "ocid1.subnet.oc1..fake0001",
+     "display-name": "public-x",
+     "lifecycle-state": "TERMINATED"
+    }
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "subnet-empty",
+  "op": "pick_subnet",
+  "input": {
+   "subnets": []
+  },
+  "expected": null
+ },
+ {
+  "name": "subnet-nondict",
+  "op": "pick_subnet",
+  "input": {
+   "subnets": [
+    "x",
+    {
+     "id": "ocid1.subnet.oc1..fake0003",
+     "display-name": "solo",
+     "lifecycle-state": "AVAILABLE"
+    }
+   ]
+  },
+  "expected": {
+   "id": "ocid1.subnet.oc1..fake0003",
+   "display-name": "solo",
+   "lifecycle-state": "AVAILABLE"
+  }
+ },
+ {
+  "name": "subnet-public-case",
+  "op": "pick_subnet",
+  "input": {
+   "subnets": [
+    {
+     "id": "ocid1.subnet.oc1..fake0001",
+     "display-name": "a",
+     "lifecycle-state": "AVAILABLE"
+    },
+    {
+     "id": "ocid1.subnet.oc1..fake0002",
+     "display-name": "PUBLIC-2",
+     "lifecycle-state": "AVAILABLE"
+    }
+   ]
+  },
+  "expected": {
+   "id": "ocid1.subnet.oc1..fake0002",
+   "display-name": "PUBLIC-2",
+   "lifecycle-state": "AVAILABLE"
+  }
+ },
+ {
+  "name": "allowed-yes",
+  "op": "is_allowed",
+  "input": {
+   "user_id": 111,
+   "allowed": [
+    111,
+    222
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-no",
+  "op": "is_allowed",
+  "input": {
+   "user_id": 333,
+   "allowed": [
+    111,
+    222
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-empty",
+  "op": "is_allowed",
+  "input": {
+   "user_id": 111,
+   "allowed": []
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-none",
+  "op": "is_allowed",
+  "input": {
+   "user_id": 111,
+   "allowed": null
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-str",
+  "op": "is_allowed",
+  "input": {
+   "user_id": "111",
+   "allowed": [
+    111
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "cfg-hit",
+  "op": "get_profile_config",
+  "input": {
+   "profile": "甲账号",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   },
+   "default_profile": "丙账号"
+  },
+  "expected": {
+   "region": "ap-singapore-1"
+  }
+ },
+ {
+  "name": "cfg-default",
+  "op": "get_profile_config",
+  "input": {
+   "profile": "",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   },
+   "default_profile": "丙账号"
+  },
+  "expected": {
+   "region": "us-sanjose-1"
+  }
+ },
+ {
+  "name": "cfg-unknown",
+  "op": "get_profile_config",
+  "input": {
+   "profile": "不存在",
+   "profiles": {
+    "甲账号": {
+     "region": "ap-singapore-1"
+    },
+    "乙账号": {
+     "region": "ap-singapore-1"
+    },
+    "丙账号": {
+     "region": "us-sanjose-1"
+    },
+    "丁账号": {
+     "region": "eu-frankfurt-1"
+    }
+   },
+   "default_profile": "丙账号"
+  },
+  "expected": "未知 profile：不存在（已配置：甲账号, 乙账号, 丙账号, 丁账号）"
+ },
+ {
+  "name": "cfg-unknown-empty",
+  "op": "get_profile_config",
+  "input": {
+   "profile": null,
+   "profiles": {},
+   "default_profile": null
+  },
+  "expected": "未知 profile：None（已配置：）"
+ }
+]

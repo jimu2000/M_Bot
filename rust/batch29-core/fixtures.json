@@ -1,0 +1,866 @@
+[
+ {
+  "name": "rsa-0",
+  "op": "validate_rsa_key",
+  "input": {
+   "text": "ssh-rsa AAAAB3NzaC1fake fake@example"
+  },
+  "expected": [
+   true,
+   "ssh-rsa AAAAB3NzaC1fake fake@example"
+  ]
+ },
+ {
+  "name": "rsa-1",
+  "op": "validate_rsa_key",
+  "input": {
+   "text": "  ssh-rsa AAAA  "
+  },
+  "expected": [
+   true,
+   "ssh-rsa AAAA"
+  ]
+ },
+ {
+  "name": "rsa-2",
+  "op": "validate_rsa_key",
+  "input": {
+   "text": "ssh-ed25519 AAAA"
+  },
+  "expected": [
+   false,
+   "串行控制台只接受 RSA 密钥（ssh-rsa），当前密钥类型是 ssh-ed25519，OCI 会报 400 Invalid ssh public key type。请用 ssh-keygen -t rsa 生成一把 RSA 密钥再试。"
+  ]
+ },
+ {
+  "name": "rsa-3",
+  "op": "validate_rsa_key",
+  "input": {
+   "text": ""
+  },
+  "expected": [
+   false,
+   "SSH 公钥为空"
+  ]
+ },
+ {
+  "name": "rsa-4",
+  "op": "validate_rsa_key",
+  "input": {
+   "text": null
+  },
+  "expected": [
+   false,
+   "SSH 公钥为空"
+  ]
+ },
+ {
+  "name": "rsa-5",
+  "op": "validate_rsa_key",
+  "input": {
+   "text": "   "
+  },
+  "expected": [
+   false,
+   "SSH 公钥为空"
+  ]
+ },
+ {
+  "name": "rsa-6",
+  "op": "validate_rsa_key",
+  "input": {
+   "text": "ecdsa-sha2-nistp256 AAAA"
+  },
+  "expected": [
+   false,
+   "串行控制台只接受 RSA 密钥（ssh-rsa），当前密钥类型是 ecdsa-sha2-nistp256，OCI 会报 400 Invalid ssh public key type。请用 ssh-keygen -t rsa 生成一把 RSA 密钥再试。"
+  ]
+ },
+ {
+  "name": "rsa-7",
+  "op": "validate_rsa_key",
+  "input": {
+   "text": "ssh-rsa"
+  },
+  "expected": [
+   true,
+   "ssh-rsa"
+  ]
+ },
+ {
+  "name": "rsa-8",
+  "op": "validate_rsa_key",
+  "input": {
+   "text": "\tssh-rsa\tAAAA comment"
+  },
+  "expected": [
+   true,
+   "ssh-rsa\tAAAA comment"
+  ]
+ },
+ {
+  "name": "rsa-9",
+  "op": "validate_rsa_key",
+  "input": {
+   "text": 123
+  },
+  "expected": [
+   false,
+   "串行控制台只接受 RSA 密钥（ssh-rsa），当前密钥类型是 123，OCI 会报 400 Invalid ssh public key type。请用 ssh-keygen -t rsa 生成一把 RSA 密钥再试。"
+  ]
+ },
+ {
+  "name": "path-0",
+  "op": "resolve_key_path",
+  "input": {
+   "explicit": "/tmp/k.pub",
+   "env_value": "/env/k",
+   "home": "/home/fake",
+   "exists": true
+  },
+  "expected": [
+   true,
+   "/tmp/k.pub"
+  ]
+ },
+ {
+  "name": "path-1",
+  "op": "resolve_key_path",
+  "input": {
+   "explicit": null,
+   "env_value": "/env/k.pub",
+   "home": "/home/fake",
+   "exists": true
+  },
+  "expected": [
+   true,
+   "/env/k.pub"
+  ]
+ },
+ {
+  "name": "path-2",
+  "op": "resolve_key_path",
+  "input": {
+   "explicit": "",
+   "env_value": "",
+   "home": "/home/fake",
+   "exists": true
+  },
+  "expected": [
+   true,
+   "/home/fake/.ssh/id_rsa.pub"
+  ]
+ },
+ {
+  "name": "path-3",
+  "op": "resolve_key_path",
+  "input": {
+   "explicit": null,
+   "env_value": null,
+   "home": "/home/fake",
+   "exists": false
+  },
+  "expected": [
+   false,
+   "串行控制台需要 RSA 公钥文件，未找到：/home/fake/.ssh/id_rsa.pub。请设环境变量 MBOT_CONSOLE_SSH_KEY_FILE 指向一把 RSA 公钥（ssh-keygen -t rsa 生成，ed25519 会被 OCI 拒绝）。"
+  ]
+ },
+ {
+  "name": "path-4",
+  "op": "resolve_key_path",
+  "input": {
+   "explicit": "/x/y.pub",
+   "env_value": null,
+   "home": "/h",
+   "exists": false
+  },
+  "expected": [
+   false,
+   "串行控制台需要 RSA 公钥文件，未找到：/x/y.pub。请设环境变量 MBOT_CONSOLE_SSH_KEY_FILE 指向一把 RSA 公钥（ssh-keygen -t rsa 生成，ed25519 会被 OCI 拒绝）。"
+  ]
+ },
+ {
+  "name": "create-0",
+  "op": "simplify_console_create",
+  "input": {
+   "created": {
+    "id": "ocid1.fake1",
+    "connection-string": "ssh fake1",
+    "extra": 1
+   },
+   "detail": {
+    "fingerprint": "aa:bb",
+    "lifecycle-state": "ACTIVE",
+    "id": null
+   }
+  },
+  "expected": {
+   "id": "ocid1.fake1",
+   "connection-string": "ssh fake1",
+   "fingerprint": "aa:bb",
+   "service-host-key-fingerprint": null,
+   "lifecycle-state": "ACTIVE"
+  }
+ },
+ {
+  "name": "create-1",
+  "op": "simplify_console_create",
+  "input": {
+   "created": null,
+   "detail": {
+    "id": "ocid1.fake2"
+   }
+  },
+  "expected": {
+   "id": "ocid1.fake2",
+   "connection-string": null,
+   "fingerprint": null,
+   "service-host-key-fingerprint": null,
+   "lifecycle-state": null
+  }
+ },
+ {
+  "name": "create-2",
+  "op": "simplify_console_create",
+  "input": {
+   "created": {
+    "id": "a",
+    "fingerprint": "old"
+   },
+   "detail": {
+    "fingerprint": "new"
+   }
+  },
+  "expected": {
+   "id": "a",
+   "connection-string": null,
+   "fingerprint": "new",
+   "service-host-key-fingerprint": null,
+   "lifecycle-state": null
+  }
+ },
+ {
+  "name": "create-3",
+  "op": "simplify_console_create",
+  "input": {
+   "created": {},
+   "detail": null
+  },
+  "expected": {
+   "id": null,
+   "connection-string": null,
+   "fingerprint": null,
+   "service-host-key-fingerprint": null,
+   "lifecycle-state": null
+  }
+ },
+ {
+  "name": "create-4",
+  "op": "simplify_console_create",
+  "input": {
+   "created": {
+    "id": "a"
+   },
+   "detail": {
+    "connection-string": ""
+   }
+  },
+  "expected": {
+   "id": "a",
+   "connection-string": "",
+   "fingerprint": null,
+   "service-host-key-fingerprint": null,
+   "lifecycle-state": null
+  }
+ },
+ {
+  "name": "list-0",
+  "op": "simplify_console_list",
+  "input": {
+   "items": [
+    {
+     "id": "c1",
+     "instance-id": "i1",
+     "connection-string": "ssh a",
+     "lifecycle-state": "ACTIVE",
+     "time-created": "2026-01-01",
+     "x": 1
+    },
+    {
+     "id": "c2"
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": "c1",
+    "instance-id": "i1",
+    "connection-string": "ssh a",
+    "lifecycle-state": "ACTIVE",
+    "time-created": "2026-01-01"
+   },
+   {
+    "id": "c2",
+    "instance-id": null,
+    "connection-string": null,
+    "lifecycle-state": null,
+    "time-created": null
+   }
+  ]
+ },
+ {
+  "name": "list-1",
+  "op": "simplify_console_list",
+  "input": {
+   "items": []
+  },
+  "expected": []
+ },
+ {
+  "name": "list-2",
+  "op": "simplify_console_list",
+  "input": {
+   "items": null
+  },
+  "expected": []
+ },
+ {
+  "name": "list-3",
+  "op": "simplify_console_list",
+  "input": {
+   "items": [
+    "junk",
+    {
+     "id": "c3",
+     "lifecycle-state": "CREATING"
+    }
+   ]
+  },
+  "expected": [
+   {
+    "id": null,
+    "instance-id": null,
+    "connection-string": null,
+    "lifecycle-state": null,
+    "time-created": null
+   },
+   {
+    "id": "c3",
+    "instance-id": null,
+    "connection-string": null,
+    "lifecycle-state": "CREATING",
+    "time-created": null
+   }
+  ]
+ },
+ {
+  "name": "steps",
+  "op": "rescue_step_defs",
+  "input": {},
+  "expected": [
+   {
+    "id": "preflight",
+    "requires_confirm": false,
+    "manual": false
+   },
+   {
+    "id": "create_console",
+    "requires_confirm": false,
+    "manual": false
+   },
+   {
+    "id": "reboot",
+    "requires_confirm": true,
+    "manual": false
+   },
+   {
+    "id": "intercept_uefi",
+    "requires_confirm": false,
+    "manual": false
+   },
+   {
+    "id": "enter_efi_shell",
+    "requires_confirm": false,
+    "manual": true
+   },
+   {
+    "id": "config_network",
+    "requires_confirm": false,
+    "manual": false
+   },
+   {
+    "id": "download_netboot",
+    "requires_confirm": false,
+    "manual": false
+   },
+   {
+    "id": "boot_single_user",
+    "requires_confirm": true,
+    "manual": true
+   }
+  ]
+ },
+ {
+  "name": "title-preflight-zh",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "preflight",
+   "lang": "zh"
+  },
+  "expected": "前置检查"
+ },
+ {
+  "name": "title-preflight-en",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "preflight",
+   "lang": "en"
+  },
+  "expected": "Pre-checks"
+ },
+ {
+  "name": "title-preflight-fr",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "preflight",
+   "lang": "fr"
+  },
+  "expected": "前置检查"
+ },
+ {
+  "name": "title-preflight-None",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "preflight",
+   "lang": null
+  },
+  "expected": "前置检查"
+ },
+ {
+  "name": "title-create_console-zh",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "create_console",
+   "lang": "zh"
+  },
+  "expected": "创建串行控制台连接并接入终端"
+ },
+ {
+  "name": "title-create_console-en",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "create_console",
+   "lang": "en"
+  },
+  "expected": "Create console connection and attach"
+ },
+ {
+  "name": "title-create_console-fr",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "create_console",
+   "lang": "fr"
+  },
+  "expected": "创建串行控制台连接并接入终端"
+ },
+ {
+  "name": "title-create_console-None",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "create_console",
+   "lang": null
+  },
+  "expected": "创建串行控制台连接并接入终端"
+ },
+ {
+  "name": "title-reboot-zh",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "reboot",
+   "lang": "zh"
+  },
+  "expected": "重启实例"
+ },
+ {
+  "name": "title-reboot-en",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "reboot",
+   "lang": "en"
+  },
+  "expected": "Reboot instance"
+ },
+ {
+  "name": "title-reboot-fr",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "reboot",
+   "lang": "fr"
+  },
+  "expected": "重启实例"
+ },
+ {
+  "name": "title-reboot-None",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "reboot",
+   "lang": null
+  },
+  "expected": "重启实例"
+ },
+ {
+  "name": "title-intercept_uefi-zh",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "intercept_uefi",
+   "lang": "zh"
+  },
+  "expected": "拦截 UEFI（抢按 ESC）"
+ },
+ {
+  "name": "title-intercept_uefi-en",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "intercept_uefi",
+   "lang": "en"
+  },
+  "expected": "Intercept UEFI (press ESC)"
+ },
+ {
+  "name": "title-intercept_uefi-fr",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "intercept_uefi",
+   "lang": "fr"
+  },
+  "expected": "拦截 UEFI（抢按 ESC）"
+ },
+ {
+  "name": "title-intercept_uefi-None",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "intercept_uefi",
+   "lang": null
+  },
+  "expected": "拦截 UEFI（抢按 ESC）"
+ },
+ {
+  "name": "title-enter_efi_shell-zh",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "enter_efi_shell",
+   "lang": "zh"
+  },
+  "expected": "进入 EFI Shell"
+ },
+ {
+  "name": "title-enter_efi_shell-en",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "enter_efi_shell",
+   "lang": "en"
+  },
+  "expected": "Enter the EFI Shell"
+ },
+ {
+  "name": "title-enter_efi_shell-fr",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "enter_efi_shell",
+   "lang": "fr"
+  },
+  "expected": "进入 EFI Shell"
+ },
+ {
+  "name": "title-enter_efi_shell-None",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "enter_efi_shell",
+   "lang": null
+  },
+  "expected": "进入 EFI Shell"
+ },
+ {
+  "name": "title-config_network-zh",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "config_network",
+   "lang": "zh"
+  },
+  "expected": "EFI Shell 配网（DHCP + 测通）"
+ },
+ {
+  "name": "title-config_network-en",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "config_network",
+   "lang": "en"
+  },
+  "expected": "Configure network in EFI Shell"
+ },
+ {
+  "name": "title-config_network-fr",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "config_network",
+   "lang": "fr"
+  },
+  "expected": "EFI Shell 配网（DHCP + 测通）"
+ },
+ {
+  "name": "title-config_network-None",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "config_network",
+   "lang": null
+  },
+  "expected": "EFI Shell 配网（DHCP + 测通）"
+ },
+ {
+  "name": "title-download_netboot-zh",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "download_netboot",
+   "lang": "zh"
+  },
+  "expected": "下载并启动 netboot.xyz"
+ },
+ {
+  "name": "title-download_netboot-en",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "download_netboot",
+   "lang": "en"
+  },
+  "expected": "Download and boot netboot.xyz"
+ },
+ {
+  "name": "title-download_netboot-fr",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "download_netboot",
+   "lang": "fr"
+  },
+  "expected": "下载并启动 netboot.xyz"
+ },
+ {
+  "name": "title-download_netboot-None",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "download_netboot",
+   "lang": null
+  },
+  "expected": "下载并启动 netboot.xyz"
+ },
+ {
+  "name": "title-boot_single_user-zh",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "boot_single_user",
+   "lang": "zh"
+  },
+  "expected": "改 GRUB 进单用户模式"
+ },
+ {
+  "name": "title-boot_single_user-en",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "boot_single_user",
+   "lang": "en"
+  },
+  "expected": "Edit GRUB to boot single-user"
+ },
+ {
+  "name": "title-boot_single_user-fr",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "boot_single_user",
+   "lang": "fr"
+  },
+  "expected": "改 GRUB 进单用户模式"
+ },
+ {
+  "name": "title-boot_single_user-None",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "boot_single_user",
+   "lang": null
+  },
+  "expected": "改 GRUB 进单用户模式"
+ },
+ {
+  "name": "title-nope-zh",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "nope",
+   "lang": "zh"
+  },
+  "expected": "nope"
+ },
+ {
+  "name": "title-nope-en",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "nope",
+   "lang": "en"
+  },
+  "expected": "nope"
+ },
+ {
+  "name": "title-nope-fr",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "nope",
+   "lang": "fr"
+  },
+  "expected": "nope"
+ },
+ {
+  "name": "title-nope-None",
+  "op": "rescue_step_title",
+  "input": {
+   "step": "nope",
+   "lang": null
+  },
+  "expected": "nope"
+ },
+ {
+  "name": "marker-0",
+  "op": "marker_match",
+  "input": {
+   "kind": "boot",
+   "text": "Press ESC to enter"
+  },
+  "expected": true
+ },
+ {
+  "name": "marker-1",
+  "op": "marker_match",
+  "input": {
+   "kind": "boot",
+   "text": "Boot Manager menu"
+  },
+  "expected": true
+ },
+ {
+  "name": "marker-2",
+  "op": "marker_match",
+  "input": {
+   "kind": "boot",
+   "text": "nothing here"
+  },
+  "expected": false
+ },
+ {
+  "name": "marker-3",
+  "op": "marker_match",
+  "input": {
+   "kind": "boot",
+   "text": "shell> lower"
+  },
+  "expected": false
+ },
+ {
+  "name": "marker-4",
+  "op": "marker_match",
+  "input": {
+   "kind": "efi",
+   "text": "Shell> ls"
+  },
+  "expected": true
+ },
+ {
+  "name": "marker-5",
+  "op": "marker_match",
+  "input": {
+   "kind": "efi",
+   "text": "EFI Shell"
+  },
+  "expected": false
+ },
+ {
+  "name": "marker-6",
+  "op": "marker_match",
+  "input": {
+   "kind": "ping",
+   "text": "64 bytes from 203.0.113.1"
+  },
+  "expected": true
+ },
+ {
+  "name": "marker-7",
+  "op": "marker_match",
+  "input": {
+   "kind": "ping",
+   "text": "0% packet loss"
+  },
+  "expected": true
+ },
+ {
+  "name": "marker-8",
+  "op": "marker_match",
+  "input": {
+   "kind": "ping",
+   "text": "100% loss"
+  },
+  "expected": true
+ },
+ {
+  "name": "marker-9",
+  "op": "marker_match",
+  "input": {
+   "kind": "netboot",
+   "text": "iPXE starting"
+  },
+  "expected": true
+ },
+ {
+  "name": "marker-10",
+  "op": "marker_match",
+  "input": {
+   "kind": "netboot",
+   "text": "loading netboot.xyz"
+  },
+  "expected": true
+ },
+ {
+  "name": "marker-11",
+  "op": "marker_match",
+  "input": {
+   "kind": "unknown",
+   "text": "Shell>"
+  },
+  "expected": false
+ },
+ {
+  "name": "marker-12",
+  "op": "marker_match",
+  "input": {
+   "kind": "boot",
+   "text": null
+  },
+  "expected": false
+ },
+ {
+  "name": "marker-13",
+  "op": "marker_match",
+  "input": {
+   "kind": "ping",
+   "text": "Reply from host"
+  },
+  "expected": true
+ },
+ {
+  "name": "timeouts",
+  "op": "rescue_timeouts",
+  "input": {},
+  "expected": {
+   "intercept": 120,
+   "efi_shell": 600,
+   "network": 120,
+   "netboot": 300,
+   "manual": 1800,
+   "reboot_wait": 2
+  }
+ }
+]

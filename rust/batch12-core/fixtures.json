@@ -1,0 +1,1099 @@
+[
+ {
+  "name": "main",
+  "op": "main_menu_keyboard",
+  "input": {},
+  "expected": [
+   [
+    {
+     "text": "☁️ Oracle 菜单",
+     "callback_data": "o:menu"
+    },
+    {
+     "text": "🖥️ 实例列表",
+     "callback_data": "i:list"
+    }
+   ],
+   [
+    {
+     "text": "📊 查询配额",
+     "callback_data": "o:quota"
+    },
+    {
+     "text": "📈 本月流量",
+     "callback_data": "o:traffic"
+    }
+   ],
+   [
+    {
+     "text": "📋 任务管理",
+     "callback_data": "o:tasks"
+    },
+    {
+     "text": "GitHub 免费开源项目",
+     "url": "https://github.com/jimu2000/M_Bot"
+    }
+   ],
+   [
+    {
+     "text": "🌐 Language: English",
+     "callback_data": "o:lang"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "batch-action",
+  "op": "batch_action_keyboard",
+  "input": {},
+  "expected": [
+   [
+    {
+     "text": "▶️ 批量开机",
+     "callback_data": "ba:action:start"
+    },
+    {
+     "text": "⏹️ 批量关机",
+     "callback_data": "ba:action:stop"
+    }
+   ],
+   [
+    {
+     "text": "🔄 批量重启",
+     "callback_data": "ba:action:restart"
+    },
+    {
+     "text": "🗑️ 批量删除",
+     "callback_data": "ba:action:terminate"
+    }
+   ],
+   [
+    {
+     "text": "◀ 返回选择",
+     "callback_data": "o:batch"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "actions-0",
+  "op": "instance_actions_keyboard",
+  "input": {
+   "idx": 0,
+   "state": "RUNNING"
+  },
+  "expected": [
+   [
+    {
+     "text": "⏹️ 停止",
+     "callback_data": "i:stop:0"
+    },
+    {
+     "text": "🔄 重启",
+     "callback_data": "i:restart:0"
+    }
+   ],
+   [
+    {
+     "text": "🔁 换 IP",
+     "callback_data": "i:ip:0"
+    },
+    {
+     "text": "📐 升/降配",
+     "callback_data": "i:resize:0"
+    }
+   ],
+   [
+    {
+     "text": "✏️ 改名",
+     "callback_data": "i:rename:0"
+    },
+    {
+     "text": "⚡ 一键DD",
+     "callback_data": "i:dd:0"
+    }
+   ],
+   [
+    {
+     "text": "💾 引导卷备份",
+     "callback_data": "i:bootbackup:0"
+    },
+    {
+     "text": "💾 引导卷恢复",
+     "callback_data": "i:bootswap:0"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 删除历史备份",
+     "callback_data": "i:bootbackup-del:0"
+    }
+   ],
+   [
+    {
+     "text": "🌐 绑定域名",
+     "callback_data": "bd:start:0"
+    }
+   ],
+   [
+    {
+     "text": "🖥️ 串行控制台",
+     "callback_data": "i:console:0"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 终止实例",
+     "callback_data": "i:terminate:0"
+    },
+    {
+     "text": "◀ 实例列表",
+     "callback_data": "i:list"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "actions-1",
+  "op": "instance_actions_keyboard",
+  "input": {
+   "idx": 3,
+   "state": "STOPPED"
+  },
+  "expected": [
+   [
+    {
+     "text": "▶️ 启动",
+     "callback_data": "i:start:3"
+    }
+   ],
+   [
+    {
+     "text": "🔁 换 IP",
+     "callback_data": "i:ip:3"
+    },
+    {
+     "text": "📐 升/降配",
+     "callback_data": "i:resize:3"
+    }
+   ],
+   [
+    {
+     "text": "✏️ 改名",
+     "callback_data": "i:rename:3"
+    },
+    {
+     "text": "⚡ 一键DD",
+     "callback_data": "i:dd:3"
+    }
+   ],
+   [
+    {
+     "text": "💾 引导卷备份",
+     "callback_data": "i:bootbackup:3"
+    },
+    {
+     "text": "💾 引导卷恢复",
+     "callback_data": "i:bootswap:3"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 删除历史备份",
+     "callback_data": "i:bootbackup-del:3"
+    }
+   ],
+   [
+    {
+     "text": "🌐 绑定域名",
+     "callback_data": "bd:start:3"
+    }
+   ],
+   [
+    {
+     "text": "🖥️ 串行控制台",
+     "callback_data": "i:console:3"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 终止实例",
+     "callback_data": "i:terminate:3"
+    },
+    {
+     "text": "◀ 实例列表",
+     "callback_data": "i:list"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "actions-2",
+  "op": "instance_actions_keyboard",
+  "input": {
+   "idx": 1,
+   "state": "PROVISIONING"
+  },
+  "expected": [
+   [
+    {
+     "text": "🔁 换 IP",
+     "callback_data": "i:ip:1"
+    },
+    {
+     "text": "📐 升/降配",
+     "callback_data": "i:resize:1"
+    }
+   ],
+   [
+    {
+     "text": "✏️ 改名",
+     "callback_data": "i:rename:1"
+    },
+    {
+     "text": "⚡ 一键DD",
+     "callback_data": "i:dd:1"
+    }
+   ],
+   [
+    {
+     "text": "🌐 绑定域名",
+     "callback_data": "bd:start:1"
+    }
+   ],
+   [
+    {
+     "text": "🖥️ 串行控制台",
+     "callback_data": "i:console:1"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 终止实例",
+     "callback_data": "i:terminate:1"
+    },
+    {
+     "text": "◀ 实例列表",
+     "callback_data": "i:list"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "actions-3",
+  "op": "instance_actions_keyboard",
+  "input": {
+   "idx": 2,
+   "state": null
+  },
+  "expected": [
+   [
+    {
+     "text": "🔁 换 IP",
+     "callback_data": "i:ip:2"
+    },
+    {
+     "text": "📐 升/降配",
+     "callback_data": "i:resize:2"
+    }
+   ],
+   [
+    {
+     "text": "✏️ 改名",
+     "callback_data": "i:rename:2"
+    },
+    {
+     "text": "⚡ 一键DD",
+     "callback_data": "i:dd:2"
+    }
+   ],
+   [
+    {
+     "text": "🌐 绑定域名",
+     "callback_data": "bd:start:2"
+    }
+   ],
+   [
+    {
+     "text": "🖥️ 串行控制台",
+     "callback_data": "i:console:2"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 终止实例",
+     "callback_data": "i:terminate:2"
+    },
+    {
+     "text": "◀ 实例列表",
+     "callback_data": "i:list"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "actions-4",
+  "op": "instance_actions_keyboard",
+  "input": {
+   "idx": 5,
+   "state": "running"
+  },
+  "expected": [
+   [
+    {
+     "text": "🔁 换 IP",
+     "callback_data": "i:ip:5"
+    },
+    {
+     "text": "📐 升/降配",
+     "callback_data": "i:resize:5"
+    }
+   ],
+   [
+    {
+     "text": "✏️ 改名",
+     "callback_data": "i:rename:5"
+    },
+    {
+     "text": "⚡ 一键DD",
+     "callback_data": "i:dd:5"
+    }
+   ],
+   [
+    {
+     "text": "🌐 绑定域名",
+     "callback_data": "bd:start:5"
+    }
+   ],
+   [
+    {
+     "text": "🖥️ 串行控制台",
+     "callback_data": "i:console:5"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 终止实例",
+     "callback_data": "i:terminate:5"
+    },
+    {
+     "text": "◀ 实例列表",
+     "callback_data": "i:list"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "actions-5",
+  "op": "instance_actions_keyboard",
+  "input": {
+   "idx": 7,
+   "state": "TERMINATED"
+  },
+  "expected": [
+   [
+    {
+     "text": "🔁 换 IP",
+     "callback_data": "i:ip:7"
+    },
+    {
+     "text": "📐 升/降配",
+     "callback_data": "i:resize:7"
+    }
+   ],
+   [
+    {
+     "text": "✏️ 改名",
+     "callback_data": "i:rename:7"
+    },
+    {
+     "text": "⚡ 一键DD",
+     "callback_data": "i:dd:7"
+    }
+   ],
+   [
+    {
+     "text": "🌐 绑定域名",
+     "callback_data": "bd:start:7"
+    }
+   ],
+   [
+    {
+     "text": "🖥️ 串行控制台",
+     "callback_data": "i:console:7"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 终止实例",
+     "callback_data": "i:terminate:7"
+    },
+    {
+     "text": "◀ 实例列表",
+     "callback_data": "i:list"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "actions-6",
+  "op": "instance_actions_keyboard",
+  "input": {
+   "idx": 0,
+   "state": ""
+  },
+  "expected": [
+   [
+    {
+     "text": "🔁 换 IP",
+     "callback_data": "i:ip:0"
+    },
+    {
+     "text": "📐 升/降配",
+     "callback_data": "i:resize:0"
+    }
+   ],
+   [
+    {
+     "text": "✏️ 改名",
+     "callback_data": "i:rename:0"
+    },
+    {
+     "text": "⚡ 一键DD",
+     "callback_data": "i:dd:0"
+    }
+   ],
+   [
+    {
+     "text": "🌐 绑定域名",
+     "callback_data": "bd:start:0"
+    }
+   ],
+   [
+    {
+     "text": "🖥️ 串行控制台",
+     "callback_data": "i:console:0"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 终止实例",
+     "callback_data": "i:terminate:0"
+    },
+    {
+     "text": "◀ 实例列表",
+     "callback_data": "i:list"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "actions-lowercase-running",
+  "op": "instance_actions_keyboard",
+  "input": {
+   "idx": 6,
+   "state": "running"
+  },
+  "expected": [
+   [
+    {
+     "text": "🔁 换 IP",
+     "callback_data": "i:ip:6"
+    },
+    {
+     "text": "📐 升/降配",
+     "callback_data": "i:resize:6"
+    }
+   ],
+   [
+    {
+     "text": "✏️ 改名",
+     "callback_data": "i:rename:6"
+    },
+    {
+     "text": "⚡ 一键DD",
+     "callback_data": "i:dd:6"
+    }
+   ],
+   [
+    {
+     "text": "🌐 绑定域名",
+     "callback_data": "bd:start:6"
+    }
+   ],
+   [
+    {
+     "text": "🖥️ 串行控制台",
+     "callback_data": "i:console:6"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 终止实例",
+     "callback_data": "i:terminate:6"
+    },
+    {
+     "text": "◀ 实例列表",
+     "callback_data": "i:list"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "actions-lowercase-stopped",
+  "op": "instance_actions_keyboard",
+  "input": {
+   "idx": 8,
+   "state": "stopped"
+  },
+  "expected": [
+   [
+    {
+     "text": "🔁 换 IP",
+     "callback_data": "i:ip:8"
+    },
+    {
+     "text": "📐 升/降配",
+     "callback_data": "i:resize:8"
+    }
+   ],
+   [
+    {
+     "text": "✏️ 改名",
+     "callback_data": "i:rename:8"
+    },
+    {
+     "text": "⚡ 一键DD",
+     "callback_data": "i:dd:8"
+    }
+   ],
+   [
+    {
+     "text": "🌐 绑定域名",
+     "callback_data": "bd:start:8"
+    }
+   ],
+   [
+    {
+     "text": "🖥️ 串行控制台",
+     "callback_data": "i:console:8"
+    }
+   ],
+   [
+    {
+     "text": "🗑️ 终止实例",
+     "callback_data": "i:terminate:8"
+    },
+    {
+     "text": "◀ 实例列表",
+     "callback_data": "i:list"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "select-empty",
+  "op": "batch_select_keyboard",
+  "input": {
+   "instances": [],
+   "selected": []
+  },
+  "expected": [
+   [
+    {
+     "text": "➡️ 下一步：选动作",
+     "callback_data": "ba:next"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "select-none-sel",
+  "op": "batch_select_keyboard",
+  "input": {
+   "instances": [
+    {
+     "display-name": "甲",
+     "id": "ocid1.instance.oc1..aaaa1111",
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "display-name": "乙",
+     "id": "ocid1.instance.oc1..bbbb2222",
+     "lifecycle-state": "STOPPED"
+    }
+   ],
+   "selected": []
+  },
+  "expected": [
+   [
+    {
+     "text": "☐ 甲 (RUNNING)",
+     "callback_data": "ba:toggle:0"
+    }
+   ],
+   [
+    {
+     "text": "☐ 乙 (STOPPED)",
+     "callback_data": "ba:toggle:1"
+    }
+   ],
+   [
+    {
+     "text": "➡️ 下一步：选动作",
+     "callback_data": "ba:next"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "select-some",
+  "op": "batch_select_keyboard",
+  "input": {
+   "instances": [
+    {
+     "display-name": "甲",
+     "lifecycle-state": "RUNNING"
+    },
+    {
+     "id": "ocid1..zzzz9999"
+    },
+    {
+     "display-name": "",
+     "id": "ab",
+     "lifecycle-state": "PROVISIONING"
+    }
+   ],
+   "selected": [
+    0,
+    2
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 甲 (RUNNING)",
+     "callback_data": "ba:toggle:0"
+    }
+   ],
+   [
+    {
+     "text": "☐ 9999 (?)",
+     "callback_data": "ba:toggle:1"
+    }
+   ],
+   [
+    {
+     "text": "✅ ab (PROVISIONING)",
+     "callback_data": "ba:toggle:2"
+    }
+   ],
+   [
+    {
+     "text": "➡️ 下一步：选动作",
+     "callback_data": "ba:next"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "select-nodict",
+  "op": "batch_select_keyboard",
+  "input": {
+   "instances": [
+    null,
+    "x"
+   ],
+   "selected": [
+    1
+   ]
+  },
+  "expected": [
+   [
+    {
+     "text": "☐  (?)",
+     "callback_data": "ba:toggle:0"
+    }
+   ],
+   [
+    {
+     "text": "✅  (?)",
+     "callback_data": "ba:toggle:1"
+    }
+   ],
+   [
+    {
+     "text": "➡️ 下一步：选动作",
+     "callback_data": "ba:next"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "select-noselected",
+  "op": "batch_select_keyboard",
+  "input": {
+   "instances": [
+    {
+     "display-name": "甲",
+     "lifecycle-state": "RUNNING"
+    }
+   ],
+   "selected": null
+  },
+  "expected": [
+   [
+    {
+     "text": "☐ 甲 (RUNNING)",
+     "callback_data": "ba:toggle:0"
+    }
+   ],
+   [
+    {
+     "text": "➡️ 下一步：选动作",
+     "callback_data": "ba:next"
+    }
+   ],
+   [
+    {
+     "text": "◀ Oracle 菜单",
+     "callback_data": "o:menu"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "confirm-0",
+  "op": "confirm_keyboard",
+  "input": {
+   "action": "terminate",
+   "idx": 2
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 确认执行",
+     "callback_data": "c:terminate:2"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "x"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "confirm-1",
+  "op": "confirm_keyboard",
+  "input": {
+   "action": "stop",
+   "idx": 0,
+   "confirm_text": "✅ 确认停止"
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 确认停止",
+     "callback_data": "c:stop:0"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "x"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "confirm-2",
+  "op": "confirm_keyboard",
+  "input": {
+   "action": "terminate",
+   "idx": 1,
+   "target_id": "ocid1.instance.oc1.ap-singapore-1.aaaa1234wxyz"
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 确认执行",
+     "callback_data": "c:terminate:1:1234wxyz"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "x"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "confirm-3",
+  "op": "confirm_keyboard",
+  "input": {
+   "action": "dd",
+   "idx": 4,
+   "target_id": "---...---"
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 确认执行",
+     "callback_data": "c:dd:4"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "x"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "confirm-4",
+  "op": "confirm_keyboard",
+  "input": {
+   "action": "resize",
+   "idx": 3,
+   "confirm_text": "",
+   "target_id": "中文abc123"
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 确认执行",
+     "callback_data": "c:resize:3:abc123"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "x"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "confirm-5",
+  "op": "confirm_keyboard",
+  "input": {
+   "action": "start",
+   "idx": 9,
+   "target_id": "a1"
+  },
+  "expected": [
+   [
+    {
+     "text": "✅ 确认执行",
+     "callback_data": "c:start:9:a1"
+    }
+   ],
+   [
+    {
+     "text": "❌ 取消",
+     "callback_data": "x"
+    }
+   ]
+  ]
+ },
+ {
+  "name": "tasks-empty-running",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": [],
+   "filter": "running"
+  },
+  "expected": "当前没有运行中的任务。"
+ },
+ {
+  "name": "tasks-one-running",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": [
+    {
+     "id": 7,
+     "label": "抢机甲"
+    }
+   ],
+   "filter": "running"
+  },
+  "expected": "📋 运行中的任务：\n\n• 抢机甲"
+ },
+ {
+  "name": "tasks-empty-failed",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": [],
+   "filter": "failed"
+  },
+  "expected": "当前没有失败的任务。"
+ },
+ {
+  "name": "tasks-one-failed",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": [
+    {
+     "id": 7,
+     "label": "抢机甲"
+    }
+   ],
+   "filter": "failed"
+  },
+  "expected": "📋 失败的任务：\n\n• 抢机甲"
+ },
+ {
+  "name": "tasks-empty-success",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": [],
+   "filter": "success"
+  },
+  "expected": "当前没有成功的任务。"
+ },
+ {
+  "name": "tasks-one-success",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": [
+    {
+     "id": 7,
+     "label": "抢机甲"
+    }
+   ],
+   "filter": "success"
+  },
+  "expected": "📋 成功的任务：\n\n• 抢机甲"
+ },
+ {
+  "name": "tasks-empty-all",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": [],
+   "filter": "all"
+  },
+  "expected": "暂无任务。"
+ },
+ {
+  "name": "tasks-one-all",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": [
+    {
+     "id": 7,
+     "label": "抢机甲"
+    }
+   ],
+   "filter": "all"
+  },
+  "expected": "📋 全部任务：\n\n• 抢机甲"
+ },
+ {
+  "name": "tasks-empty-bogus",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": [],
+   "filter": "bogus"
+  },
+  "expected": "当前没有运行中的任务。"
+ },
+ {
+  "name": "tasks-one-bogus",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": [
+    {
+     "id": 7,
+     "label": "抢机甲"
+    }
+   ],
+   "filter": "bogus"
+  },
+  "expected": "📋 运行中的任务：\n\n• 抢机甲"
+ },
+ {
+  "name": "tasks-empty-None",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": [],
+   "filter": null
+  },
+  "expected": "当前没有运行中的任务。"
+ },
+ {
+  "name": "tasks-one-None",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": [
+    {
+     "id": 7,
+     "label": "抢机甲"
+    }
+   ],
+   "filter": null
+  },
+  "expected": "📋 运行中的任务：\n\n• 抢机甲"
+ },
+ {
+  "name": "tasks-multi",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": [
+    {
+     "id": 1,
+     "label": "甲"
+    },
+    {
+     "id": 2
+    },
+    {
+     "label": ""
+    },
+    {
+     "id": "x9",
+     "label": null
+    },
+    null
+   ],
+   "filter": "all"
+  },
+  "expected": "📋 全部任务：\n\n• 甲\n• 任务 2\n• 任务 None\n• 任务 x9\n• 任务 None"
+ },
+ {
+  "name": "tasks-null",
+  "op": "fmt_task_list",
+  "input": {
+   "tasks": null,
+   "filter": "failed"
+  },
+  "expected": "当前没有失败的任务。"
+ }
+]

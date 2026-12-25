@@ -1,0 +1,1302 @@
+[
+ {
+  "name": "parse-0",
+  "op": "parse_protected_dd_env",
+  "input": {
+   "raw": null
+  },
+  "expected": [
+   [],
+   false
+  ]
+ },
+ {
+  "name": "parse-1",
+  "op": "parse_protected_dd_env",
+  "input": {
+   "raw": ""
+  },
+  "expected": [
+   [],
+   false
+  ]
+ },
+ {
+  "name": "parse-2",
+  "op": "parse_protected_dd_env",
+  "input": {
+   "raw": "  "
+  },
+  "expected": [
+   [],
+   false
+  ]
+ },
+ {
+  "name": "parse-3",
+  "op": "parse_protected_dd_env",
+  "input": {
+   "raw": "none"
+  },
+  "expected": [
+   [],
+   true
+  ]
+ },
+ {
+  "name": "parse-4",
+  "op": "parse_protected_dd_env",
+  "input": {
+   "raw": "None"
+  },
+  "expected": [
+   [],
+   true
+  ]
+ },
+ {
+  "name": "parse-5",
+  "op": "parse_protected_dd_env",
+  "input": {
+   "raw": " NONE "
+  },
+  "expected": [
+   [],
+   true
+  ]
+ },
+ {
+  "name": "parse-6",
+  "op": "parse_protected_dd_env",
+  "input": {
+   "raw": "203.0.113.10"
+  },
+  "expected": [
+   [
+    "203.0.113.10"
+   ],
+   true
+  ]
+ },
+ {
+  "name": "parse-7",
+  "op": "parse_protected_dd_env",
+  "input": {
+   "raw": "203.0.113.10, 203.0.113.11"
+  },
+  "expected": [
+   [
+    "203.0.113.10",
+    "203.0.113.11"
+   ],
+   true
+  ]
+ },
+ {
+  "name": "parse-8",
+  "op": "parse_protected_dd_env",
+  "input": {
+   "raw": "203.0.113.11,203.0.113.10,203.0.113.11"
+  },
+  "expected": [
+   [
+    "203.0.113.10",
+    "203.0.113.11"
+   ],
+   true
+  ]
+ },
+ {
+  "name": "parse-9",
+  "op": "parse_protected_dd_env",
+  "input": {
+   "raw": "none,203.0.113.10"
+  },
+  "expected": [
+   [
+    "203.0.113.10",
+    "none"
+   ],
+   true
+  ]
+ },
+ {
+  "name": "parse-10",
+  "op": "parse_protected_dd_env",
+  "input": {
+   "raw": ",,203.0.113.10,,"
+  },
+  "expected": [
+   [
+    "203.0.113.10"
+   ],
+   true
+  ]
+ },
+ {
+  "name": "parse-11",
+  "op": "parse_protected_dd_env",
+  "input": {
+   "raw": 123
+  },
+  "expected": [
+   [],
+   false
+  ]
+ },
+ {
+  "name": "isprot-0",
+  "op": "is_protected_dd_ip",
+  "input": {
+   "ip": "203.0.113.10",
+   "protected": [
+    "203.0.113.10"
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "isprot-1",
+  "op": "is_protected_dd_ip",
+  "input": {
+   "ip": " 203.0.113.10 ",
+   "protected": [
+    "203.0.113.10"
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "isprot-2",
+  "op": "is_protected_dd_ip",
+  "input": {
+   "ip": "203.0.113.99",
+   "protected": [
+    "203.0.113.10"
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "isprot-3",
+  "op": "is_protected_dd_ip",
+  "input": {
+   "ip": null,
+   "protected": [
+    "203.0.113.10"
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "isprot-4",
+  "op": "is_protected_dd_ip",
+  "input": {
+   "ip": "",
+   "protected": [
+    ""
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "isprot-5",
+  "op": "is_protected_dd_ip",
+  "input": {
+   "ip": "203.0.113.10",
+   "protected": null
+  },
+  "expected": false
+ },
+ {
+  "name": "isprot-6",
+  "op": "is_protected_dd_ip",
+  "input": {
+   "ip": "203.0.113.10",
+   "protected": []
+  },
+  "expected": false
+ },
+ {
+  "name": "vport-0",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": 22
+  },
+  "expected": [
+   true,
+   22
+  ]
+ },
+ {
+  "name": "vport-1",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": "16789"
+  },
+  "expected": [
+   true,
+   16789
+  ]
+ },
+ {
+  "name": "vport-2",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": " 22 "
+  },
+  "expected": [
+   true,
+   22
+  ]
+ },
+ {
+  "name": "vport-3",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": 1
+  },
+  "expected": [
+   true,
+   1
+  ]
+ },
+ {
+  "name": "vport-4",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": 65535
+  },
+  "expected": [
+   true,
+   65535
+  ]
+ },
+ {
+  "name": "vport-5",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": 0
+  },
+  "expected": [
+   false,
+   "SSH 端口超出范围 1-65535：0"
+  ]
+ },
+ {
+  "name": "vport-6",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": 65536
+  },
+  "expected": [
+   false,
+   "SSH 端口超出范围 1-65535：65536"
+  ]
+ },
+ {
+  "name": "vport-7",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": -1
+  },
+  "expected": [
+   false,
+   "SSH 端口超出范围 1-65535：-1"
+  ]
+ },
+ {
+  "name": "vport-8",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": "abc"
+  },
+  "expected": [
+   false,
+   "SSH 端口无效：'abc'"
+  ]
+ },
+ {
+  "name": "vport-9",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": ""
+  },
+  "expected": [
+   false,
+   "SSH 端口无效：''"
+  ]
+ },
+ {
+  "name": "vport-10",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": null
+  },
+  "expected": [
+   false,
+   "SSH 端口无效：None"
+  ]
+ },
+ {
+  "name": "vport-11",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": true
+  },
+  "expected": [
+   false,
+   "SSH 端口无效：True"
+  ]
+ },
+ {
+  "name": "vport-12",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": false
+  },
+  "expected": [
+   false,
+   "SSH 端口无效：False"
+  ]
+ },
+ {
+  "name": "vport-13",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": 22.9
+  },
+  "expected": [
+   false,
+   "SSH 端口无效：22.9"
+  ]
+ },
+ {
+  "name": "vport-14",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": "22.9"
+  },
+  "expected": [
+   false,
+   "SSH 端口无效：'22.9'"
+  ]
+ },
+ {
+  "name": "vport-15",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": "+22"
+  },
+  "expected": [
+   true,
+   22
+  ]
+ },
+ {
+  "name": "vport-16",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": "022"
+  },
+  "expected": [
+   true,
+   22
+  ]
+ },
+ {
+  "name": "vport-17",
+  "op": "validate_ssh_port",
+  "input": {
+   "port": [
+    22
+   ]
+  },
+  "expected": [
+   false,
+   "SSH 端口无效：[22]"
+  ]
+ },
+ {
+  "name": "nport-0",
+  "op": "normalize_ssh_port",
+  "input": {
+   "port": null
+  },
+  "expected": [
+   true,
+   16789
+  ]
+ },
+ {
+  "name": "nport-1",
+  "op": "normalize_ssh_port",
+  "input": {
+   "port": ""
+  },
+  "expected": [
+   true,
+   16789
+  ]
+ },
+ {
+  "name": "nport-2",
+  "op": "normalize_ssh_port",
+  "input": {
+   "port": "  "
+  },
+  "expected": [
+   true,
+   16789
+  ]
+ },
+ {
+  "name": "nport-3",
+  "op": "normalize_ssh_port",
+  "input": {
+   "port": 22
+  },
+  "expected": [
+   true,
+   22
+  ]
+ },
+ {
+  "name": "nport-4",
+  "op": "normalize_ssh_port",
+  "input": {
+   "port": "abc"
+  },
+  "expected": [
+   false,
+   "SSH 端口无效：'abc'"
+  ]
+ },
+ {
+  "name": "nport-5",
+  "op": "normalize_ssh_port",
+  "input": {
+   "port": 0
+  },
+  "expected": [
+   false,
+   "SSH 端口超出范围 1-65535：0"
+  ]
+ },
+ {
+  "name": "nport-6",
+  "op": "normalize_ssh_port",
+  "input": {
+   "port": true
+  },
+  "expected": [
+   false,
+   "SSH 端口无效：True"
+  ]
+ },
+ {
+  "name": "try-0",
+  "op": "ssh_ports_to_try",
+  "input": {
+   "recorded": null
+  },
+  "expected": [
+   16789,
+   22
+  ]
+ },
+ {
+  "name": "try-1",
+  "op": "ssh_ports_to_try",
+  "input": {
+   "recorded": ""
+  },
+  "expected": [
+   16789,
+   22
+  ]
+ },
+ {
+  "name": "try-2",
+  "op": "ssh_ports_to_try",
+  "input": {
+   "recorded": "  "
+  },
+  "expected": [
+   16789,
+   22
+  ]
+ },
+ {
+  "name": "try-3",
+  "op": "ssh_ports_to_try",
+  "input": {
+   "recorded": 2222
+  },
+  "expected": [
+   2222,
+   16789,
+   22
+  ]
+ },
+ {
+  "name": "try-4",
+  "op": "ssh_ports_to_try",
+  "input": {
+   "recorded": "2222"
+  },
+  "expected": [
+   2222,
+   16789,
+   22
+  ]
+ },
+ {
+  "name": "try-5",
+  "op": "ssh_ports_to_try",
+  "input": {
+   "recorded": 16789
+  },
+  "expected": [
+   16789,
+   22
+  ]
+ },
+ {
+  "name": "try-6",
+  "op": "ssh_ports_to_try",
+  "input": {
+   "recorded": 22
+  },
+  "expected": [
+   22,
+   16789
+  ]
+ },
+ {
+  "name": "try-7",
+  "op": "ssh_ports_to_try",
+  "input": {
+   "recorded": "abc"
+  },
+  "expected": [
+   16789,
+   22
+  ]
+ },
+ {
+  "name": "try-8",
+  "op": "ssh_ports_to_try",
+  "input": {
+   "recorded": 0
+  },
+  "expected": [
+   16789,
+   22
+  ]
+ },
+ {
+  "name": "try-9",
+  "op": "ssh_ports_to_try",
+  "input": {
+   "recorded": true
+  },
+  "expected": [
+   16789,
+   22
+  ]
+ },
+ {
+  "name": "try-10",
+  "op": "ssh_ports_to_try",
+  "input": {
+   "recorded": 65536
+  },
+  "expected": [
+   16789,
+   22
+  ]
+ },
+ {
+  "name": "fp-0",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fingerprint": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "fp-1",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fingerprint": ""
+  },
+  "expected": ""
+ },
+ {
+  "name": "fp-2",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fingerprint": "AA:BB:cc"
+  },
+  "expected": "aabbcc"
+ },
+ {
+  "name": "fp-3",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fingerprint": "aa bb cc"
+  },
+  "expected": "aabbcc"
+ },
+ {
+  "name": "fp-4",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fingerprint": "AABB"
+  },
+  "expected": "aabb"
+ },
+ {
+  "name": "fp-5",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fingerprint": [
+    0,
+    255,
+    16
+   ]
+  },
+  "expected": "00ff10"
+ },
+ {
+  "name": "fp-6",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fingerprint": []
+  },
+  "expected": ""
+ },
+ {
+  "name": "fp-7",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fingerprint": [
+    256
+   ]
+  },
+  "expected": ""
+ },
+ {
+  "name": "fp-8",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fingerprint": "SHA256:AbC"
+  },
+  "expected": "sha256abc"
+ },
+ {
+  "name": "fp-9",
+  "op": "normalize_fingerprint",
+  "input": {
+   "fingerprint": 123
+  },
+  "expected": "123"
+ },
+ {
+  "name": "label-0",
+  "op": "host_key_label",
+  "input": {
+   "host": "203.0.113.10",
+   "port": 22
+  },
+  "expected": "203.0.113.10:22"
+ },
+ {
+  "name": "label-1",
+  "op": "host_key_label",
+  "input": {
+   "host": "203.0.113.10",
+   "port": null
+  },
+  "expected": "203.0.113.10"
+ },
+ {
+  "name": "label-2",
+  "op": "host_key_label",
+  "input": {
+   "host": "host.example.com",
+   "port": 16789
+  },
+  "expected": "host.example.com:16789"
+ },
+ {
+  "name": "label-3",
+  "op": "host_key_label",
+  "input": {
+   "host": null,
+   "port": null
+  },
+  "expected": "None"
+ },
+ {
+  "name": "pin-0",
+  "op": "pin_host_key",
+  "input": {
+   "store": null,
+   "host": "203.0.113.10",
+   "port": 22,
+   "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99",
+   "expected": null
+  },
+  "expected": [
+   true,
+   "aabbccddeeff00112233445566778899",
+   null
+  ]
+ },
+ {
+  "name": "pin-1",
+  "op": "pin_host_key",
+  "input": {
+   "store": {},
+   "host": "203.0.113.10",
+   "port": 22,
+   "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99",
+   "expected": null
+  },
+  "expected": [
+   true,
+   "aabbccddeeff00112233445566778899",
+   {
+    "203.0.113.10:22": "aabbccddeeff00112233445566778899"
+   }
+  ]
+ },
+ {
+  "name": "pin-2",
+  "op": "pin_host_key",
+  "input": {
+   "store": {
+    "203.0.113.10:22": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   },
+   "host": "203.0.113.10",
+   "port": 22,
+   "fingerprint": "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99",
+   "expected": null
+  },
+  "expected": [
+   true,
+   "aabbccddeeff00112233445566778899",
+   {
+    "203.0.113.10:22": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   }
+  ]
+ },
+ {
+  "name": "pin-3",
+  "op": "pin_host_key",
+  "input": {
+   "store": {
+    "203.0.113.10:22": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   },
+   "host": "203.0.113.10",
+   "port": 22,
+   "fingerprint": "11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff:00",
+   "expected": null
+  },
+  "expected": [
+   false,
+   "主机 203.0.113.10:22 的 host key 指纹变了（已钉住 aabbccddeeff0011…，现为 1122334455667788…），可能中间人攻击，已停止轮询",
+   {
+    "203.0.113.10:22": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   }
+  ]
+ },
+ {
+  "name": "pin-4",
+  "op": "pin_host_key",
+  "input": {
+   "store": {},
+   "host": "203.0.113.10",
+   "port": 22,
+   "fingerprint": "",
+   "expected": null
+  },
+  "expected": [
+   false,
+   "主机 203.0.113.10:22 未返回 host key 指纹",
+   {}
+  ]
+ },
+ {
+  "name": "pin-5",
+  "op": "pin_host_key",
+  "input": {
+   "store": {},
+   "host": "203.0.113.10",
+   "port": null,
+   "fingerprint": null,
+   "expected": null
+  },
+  "expected": [
+   false,
+   "主机 203.0.113.10 未返回 host key 指纹",
+   {}
+  ]
+ },
+ {
+  "name": "pin-6",
+  "op": "pin_host_key",
+  "input": {
+   "store": null,
+   "host": "203.0.113.10",
+   "port": 22,
+   "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99",
+   "expected": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+  },
+  "expected": [
+   true,
+   "aabbccddeeff00112233445566778899",
+   null
+  ]
+ },
+ {
+  "name": "pin-7",
+  "op": "pin_host_key",
+  "input": {
+   "store": {},
+   "host": "203.0.113.10",
+   "port": 22,
+   "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99",
+   "expected": "11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff:00"
+  },
+  "expected": [
+   false,
+   "主机 203.0.113.10:22 的 host key 指纹与预期不一致 （可能中间人攻击），已拒绝连接",
+   {}
+  ]
+ },
+ {
+  "name": "pin-8",
+  "op": "pin_host_key",
+  "input": {
+   "store": {
+    "other:22": "aabb"
+   },
+   "host": "203.0.113.10",
+   "port": 22,
+   "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99",
+   "expected": null
+  },
+  "expected": [
+   true,
+   "aabbccddeeff00112233445566778899",
+   {
+    "other:22": "aabb",
+    "203.0.113.10:22": "aabbccddeeff00112233445566778899"
+   }
+  ]
+ },
+ {
+  "name": "pin-9",
+  "op": "pin_host_key",
+  "input": {
+   "store": {
+    "203.0.113.10": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   },
+   "host": "203.0.113.10",
+   "port": null,
+   "fingerprint": "11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff:00",
+   "expected": null
+  },
+  "expected": [
+   false,
+   "主机 203.0.113.10 的 host key 指纹变了（已钉住 aabbccddeeff0011…，现为 1122334455667788…），可能中间人攻击，已停止轮询",
+   {
+    "203.0.113.10": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   }
+  ]
+ },
+ {
+  "name": "drop-0",
+  "op": "drop_host_key",
+  "input": {
+   "store": {
+    "203.0.113.10:22": "aabb"
+   },
+   "ip": "203.0.113.10",
+   "port": 22
+  },
+  "expected": [
+   true,
+   {}
+  ]
+ },
+ {
+  "name": "drop-1",
+  "op": "drop_host_key",
+  "input": {
+   "store": {
+    "203.0.113.10:22": "aabb"
+   },
+   "ip": "203.0.113.99",
+   "port": 22
+  },
+  "expected": [
+   false,
+   {
+    "203.0.113.10:22": "aabb"
+   }
+  ]
+ },
+ {
+  "name": "drop-2",
+  "op": "drop_host_key",
+  "input": {
+   "store": null,
+   "ip": "203.0.113.10",
+   "port": 22
+  },
+  "expected": [
+   false,
+   null
+  ]
+ },
+ {
+  "name": "drop-3",
+  "op": "drop_host_key",
+  "input": {
+   "store": {},
+   "ip": "203.0.113.10",
+   "port": 22
+  },
+  "expected": [
+   false,
+   {}
+  ]
+ },
+ {
+  "name": "drop-4",
+  "op": "drop_host_key",
+  "input": {
+   "store": {
+    "203.0.113.10:None": "aabb"
+   },
+   "ip": "203.0.113.10",
+   "port": null
+  },
+  "expected": [
+   true,
+   {}
+  ]
+ },
+ {
+  "name": "ddpw-0",
+  "op": "validate_dd_password",
+  "input": {
+   "password": null
+  },
+  "expected": [
+   false,
+   "DD root 密码不能为空"
+  ]
+ },
+ {
+  "name": "ddpw-1",
+  "op": "validate_dd_password",
+  "input": {
+   "password": ""
+  },
+  "expected": [
+   false,
+   "DD root 密码不能为空"
+  ]
+ },
+ {
+  "name": "ddpw-2",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "FakePass-1234"
+  },
+  "expected": [
+   true,
+   "FakePass-1234"
+  ]
+ },
+ {
+  "name": "ddpw-3",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "550e8400-e29b-41d4-a716-446655440000"
+  },
+  "expected": [
+   true,
+   "550e8400-e29b-41d4-a716-446655440000"
+  ]
+ },
+ {
+  "name": "ddpw-4",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake Pass123"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（ ），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-5",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake'Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（'），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-6",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake\"Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（\"），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-7",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake:Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（:），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-8",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake;Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（;），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-9",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake|Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（|），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-10",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake$Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（$），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-11",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake`Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（`），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-12",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake\\Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（\\），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-13",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake<Pass>"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（<>），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-14",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake(Pass)"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（()），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-15",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake{Pass}"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（{}），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-16",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake[Pass]"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（[]），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-17",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake!Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（!），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-18",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake#Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（#），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-19",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake*Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（*），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-20",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake?Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（?），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-21",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake~Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（~），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-22",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake\tPass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（\t），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-23",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake\nPass"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（\n），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-24",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "Fake\u0001Pass"
+  },
+  "expected": [
+   false,
+   "DD root 密码不得含控制字符"
+  ]
+ },
+ {
+  "name": "ddpw-25",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "FakePass"
+  },
+  "expected": [
+   false,
+   "DD root 密码不得含控制字符"
+  ]
+ },
+ {
+  "name": "ddpw-26",
+  "op": "validate_dd_password",
+  "input": {
+   "password": "a b:c"
+  },
+  "expected": [
+   false,
+   "DD root 密码含不允许的字符（ :），请用 UUID 形式密码"
+  ]
+ },
+ {
+  "name": "ddpw-27",
+  "op": "validate_dd_password",
+  "input": {
+   "password": 12345678
+  },
+  "expected": [
+   false,
+   "DD root 密码不能为空"
+  ]
+ }
+]

@@ -1,0 +1,925 @@
+[
+ {
+  "name": "allowlist-0",
+  "op": "parse_allowlist",
+  "input": {
+   "value": "alpha,beta"
+  },
+  "expected": [
+   "alpha",
+   "beta"
+  ]
+ },
+ {
+  "name": "allowlist-1",
+  "op": "parse_allowlist",
+  "input": {
+   "value": " alpha , beta ,, gamma "
+  },
+  "expected": [
+   "alpha",
+   "beta",
+   "gamma"
+  ]
+ },
+ {
+  "name": "allowlist-2",
+  "op": "parse_allowlist",
+  "input": {
+   "value": "solo"
+  },
+  "expected": [
+   "solo"
+  ]
+ },
+ {
+  "name": "allowlist-3",
+  "op": "parse_allowlist",
+  "input": {
+   "value": ""
+  },
+  "expected": null
+ },
+ {
+  "name": "allowlist-4",
+  "op": "parse_allowlist",
+  "input": {
+   "value": " , ,"
+  },
+  "expected": null
+ },
+ {
+  "name": "allowlist-5",
+  "op": "parse_allowlist",
+  "input": {
+   "value": null
+  },
+  "expected": null
+ },
+ {
+  "name": "allowlist-6",
+  "op": "parse_allowlist",
+  "input": {
+   "value": 42
+  },
+  "expected": null
+ },
+ {
+  "name": "allowlist-7",
+  "op": "parse_allowlist",
+  "input": {
+   "value": [
+    "a"
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "allowlist-8",
+  "op": "parse_allowlist",
+  "input": {
+   "value": "a,a,b"
+  },
+  "expected": [
+   "a",
+   "a",
+   "b"
+  ]
+ },
+ {
+  "name": "bound-0",
+  "op": "bound_profile",
+  "input": {
+   "default": "beta",
+   "allowlist": [
+    "alpha",
+    "beta"
+   ]
+  },
+  "expected": "beta"
+ },
+ {
+  "name": "bound-1",
+  "op": "bound_profile",
+  "input": {
+   "default": "zzz",
+   "allowlist": [
+    "alpha",
+    "beta"
+   ]
+  },
+  "expected": "alpha"
+ },
+ {
+  "name": "bound-2",
+  "op": "bound_profile",
+  "input": {
+   "default": null,
+   "allowlist": [
+    "alpha"
+   ]
+  },
+  "expected": "alpha"
+ },
+ {
+  "name": "bound-3",
+  "op": "bound_profile",
+  "input": {
+   "default": "",
+   "allowlist": [
+    "alpha"
+   ]
+  },
+  "expected": "alpha"
+ },
+ {
+  "name": "bound-4",
+  "op": "bound_profile",
+  "input": {
+   "default": "alpha",
+   "allowlist": []
+  },
+  "expected": "alpha"
+ },
+ {
+  "name": "bound-5",
+  "op": "bound_profile",
+  "input": {
+   "default": "alpha",
+   "allowlist": null
+  },
+  "expected": "alpha"
+ },
+ {
+  "name": "bound-6",
+  "op": "bound_profile",
+  "input": {
+   "default": null,
+   "allowlist": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "bound-7",
+  "op": "bound_profile",
+  "input": {
+   "default": "",
+   "allowlist": null
+  },
+  "expected": ""
+ },
+ {
+  "name": "allowed-0",
+  "op": "profile_allowed",
+  "input": {
+   "profile": "alpha",
+   "configured": [
+    "alpha"
+   ],
+   "allowlist": null
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-1",
+  "op": "profile_allowed",
+  "input": {
+   "profile": "zzz",
+   "configured": [
+    "alpha"
+   ],
+   "allowlist": null
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-2",
+  "op": "profile_allowed",
+  "input": {
+   "profile": "alpha",
+   "configured": [
+    "zzz"
+   ],
+   "allowlist": [
+    "alpha"
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-3",
+  "op": "profile_allowed",
+  "input": {
+   "profile": "zzz",
+   "configured": [
+    "zzz"
+   ],
+   "allowlist": [
+    "alpha"
+   ]
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-4",
+  "op": "profile_allowed",
+  "input": {
+   "profile": "",
+   "configured": [
+    "alpha"
+   ],
+   "allowlist": null
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-5",
+  "op": "profile_allowed",
+  "input": {
+   "profile": null,
+   "configured": null,
+   "allowlist": [
+    "alpha"
+   ]
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-6",
+  "op": "profile_allowed",
+  "input": {
+   "profile": "alpha",
+   "configured": null,
+   "allowlist": null
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-7",
+  "op": "profile_allowed",
+  "input": {
+   "profile": "alpha",
+   "configured": [],
+   "allowlist": null
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-8",
+  "op": "profile_allowed",
+  "input": {
+   "profile": "alpha",
+   "configured": null,
+   "allowlist": []
+  },
+  "expected": false
+ },
+ {
+  "name": "resolve-0",
+  "op": "resolve_profile",
+  "input": {
+   "requested": null,
+   "default": "beta",
+   "configured": [
+    "alpha",
+    "beta"
+   ],
+   "allowlist": null
+  },
+  "expected": [
+   "beta",
+   null
+  ]
+ },
+ {
+  "name": "resolve-1",
+  "op": "resolve_profile",
+  "input": {
+   "requested": "",
+   "default": "zzz",
+   "configured": null,
+   "allowlist": [
+    "alpha",
+    "beta"
+   ]
+  },
+  "expected": [
+   "alpha",
+   null
+  ]
+ },
+ {
+  "name": "resolve-2",
+  "op": "resolve_profile",
+  "input": {
+   "requested": " alpha ",
+   "default": "beta",
+   "configured": [
+    "alpha"
+   ],
+   "allowlist": null
+  },
+  "expected": [
+   "alpha",
+   null
+  ]
+ },
+ {
+  "name": "resolve-3",
+  "op": "resolve_profile",
+  "input": {
+   "requested": "zzz",
+   "default": "beta",
+   "configured": [
+    "alpha"
+   ],
+   "allowlist": null
+  },
+  "expected": [
+   null,
+   "账号 zzz 不在服务端允许的账号白名单内，请使用面板配置的账号。"
+  ]
+ },
+ {
+  "name": "resolve-4",
+  "op": "resolve_profile",
+  "input": {
+   "requested": "   ",
+   "default": "beta",
+   "configured": [
+    "alpha"
+   ],
+   "allowlist": null
+  },
+  "expected": [
+   "",
+   null
+  ]
+ },
+ {
+  "name": "resolve-5",
+  "op": "resolve_profile",
+  "input": {
+   "requested": "beta",
+   "default": "alpha",
+   "configured": null,
+   "allowlist": [
+    "alpha"
+   ]
+  },
+  "expected": [
+   null,
+   "账号 beta 不在服务端允许的账号白名单内，请使用面板配置的账号。"
+  ]
+ },
+ {
+  "name": "resolve-6",
+  "op": "resolve_profile",
+  "input": {
+   "requested": "alpha",
+   "default": "beta",
+   "configured": null,
+   "allowlist": [
+    "alpha"
+   ]
+  },
+  "expected": [
+   "alpha",
+   null
+  ]
+ },
+ {
+  "name": "extract-0",
+  "op": "extract_data",
+  "input": {
+   "result": {
+    "data": [
+     1,
+     2
+    ]
+   }
+  },
+  "expected": [
+   1,
+   2
+  ]
+ },
+ {
+  "name": "extract-1",
+  "op": "extract_data",
+  "input": {
+   "result": {
+    "data": null
+   }
+  },
+  "expected": null
+ },
+ {
+  "name": "extract-2",
+  "op": "extract_data",
+  "input": {
+   "result": {
+    "data": "x"
+   }
+  },
+  "expected": "x"
+ },
+ {
+  "name": "extract-3",
+  "op": "extract_data",
+  "input": {
+   "result": {
+    "x": 1
+   }
+  },
+  "expected": {
+   "x": 1
+  }
+ },
+ {
+  "name": "extract-4",
+  "op": "extract_data",
+  "input": {
+   "result": {}
+  },
+  "expected": {}
+ },
+ {
+  "name": "extract-5",
+  "op": "extract_data",
+  "input": {
+   "result": [
+    3
+   ]
+  },
+  "expected": [
+   3
+  ]
+ },
+ {
+  "name": "extract-6",
+  "op": "extract_data",
+  "input": {
+   "result": "x"
+  },
+  "expected": "x"
+ },
+ {
+  "name": "extract-7",
+  "op": "extract_data",
+  "input": {
+   "result": null
+  },
+  "expected": null
+ },
+ {
+  "name": "extract-8",
+  "op": "extract_data",
+  "input": {
+   "result": 5
+  },
+  "expected": 5
+ },
+ {
+  "name": "bucket-0",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "a"
+  },
+  "expected": [
+   true,
+   "a"
+  ]
+ },
+ {
+  "name": "bucket-1",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "bucket-1.example"
+  },
+  "expected": [
+   true,
+   "bucket-1.example"
+  ]
+ },
+ {
+  "name": "bucket-2",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "0abc"
+  },
+  "expected": [
+   true,
+   "0abc"
+  ]
+ },
+ {
+  "name": "bucket-3",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expected": [
+   true,
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ]
+ },
+ {
+  "name": "bucket-4",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-5",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "-bad"
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：'-bad'（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-6",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": ".bad"
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：'.bad'（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-7",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "Bad"
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：'Bad'（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-8",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "bad_name"
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：'bad_name'（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-9",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "bad name"
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：'bad name'（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-10",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": ""
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：''（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-11",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": null
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：None（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-12",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": 42
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：42（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-13",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "a'b"
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：\"a'b\"（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-14",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "a\"b"
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：'a\"b'（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-15",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "a'b\"c"
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：'a\\'b\"c'（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-16",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "桶"
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：'桶'（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-17",
+  "op": "validate_bucket_name",
+  "input": {
+   "name": "a\\b"
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：'a\\\\b'（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "bucket-full",
+  "op": "simplify_bucket",
+  "input": {
+   "item": {
+    "name": "b1",
+    "time-created": "2026-01-01",
+    "public-access-type": "NoPublicAccess",
+    "storage-tier": "Standard",
+    "extra": 1
+   }
+  },
+  "expected": {
+   "name": "b1",
+   "time-created": "2026-01-01",
+   "public-access-type": "NoPublicAccess",
+   "storage-tier": "Standard"
+  }
+ },
+ {
+  "name": "bucket-empty",
+  "op": "simplify_bucket",
+  "input": {
+   "item": {}
+  },
+  "expected": {
+   "name": null,
+   "time-created": null,
+   "public-access-type": null,
+   "storage-tier": null
+  }
+ },
+ {
+  "name": "bucket-null",
+  "op": "simplify_bucket",
+  "input": {
+   "item": null
+  },
+  "expected": {
+   "name": null,
+   "time-created": null,
+   "public-access-type": null,
+   "storage-tier": null
+  }
+ },
+ {
+  "name": "object-full",
+  "op": "simplify_object",
+  "input": {
+   "item": {
+    "name": "o.txt",
+    "size": 123,
+    "time-created": "2026-01-01",
+    "x": 2
+   }
+  },
+  "expected": {
+   "name": "o.txt",
+   "size": 123,
+   "time-created": "2026-01-01"
+  }
+ },
+ {
+  "name": "object-partial",
+  "op": "simplify_object",
+  "input": {
+   "item": {
+    "name": "o.txt"
+   }
+  },
+  "expected": {
+   "name": "o.txt",
+   "size": null,
+   "time-created": null
+  }
+ },
+ {
+  "name": "namespace-0",
+  "op": "namespace_decision",
+  "input": {
+   "namespace": "ns1",
+   "fetched": null
+  },
+  "expected": [
+   true,
+   "ns1"
+  ]
+ },
+ {
+  "name": "namespace-1",
+  "op": "namespace_decision",
+  "input": {
+   "namespace": "ns1",
+   "fetched": "ns2"
+  },
+  "expected": [
+   true,
+   "ns1"
+  ]
+ },
+ {
+  "name": "namespace-2",
+  "op": "namespace_decision",
+  "input": {
+   "namespace": null,
+   "fetched": "ns2"
+  },
+  "expected": [
+   true,
+   "ns2"
+  ]
+ },
+ {
+  "name": "namespace-3",
+  "op": "namespace_decision",
+  "input": {
+   "namespace": "",
+   "fetched": "ns2"
+  },
+  "expected": [
+   true,
+   "ns2"
+  ]
+ },
+ {
+  "name": "namespace-4",
+  "op": "namespace_decision",
+  "input": {
+   "namespace": null,
+   "fetched": ""
+  },
+  "expected": [
+   false,
+   "无法获取对象存储命名空间（SDK 返回异常）"
+  ]
+ },
+ {
+  "name": "namespace-5",
+  "op": "namespace_decision",
+  "input": {
+   "namespace": null,
+   "fetched": null
+  },
+  "expected": [
+   false,
+   "无法获取对象存储命名空间（SDK 返回异常）"
+  ]
+ },
+ {
+  "name": "namespace-6",
+  "op": "namespace_decision",
+  "input": {
+   "namespace": null,
+   "fetched": 42
+  },
+  "expected": [
+   false,
+   "无法获取对象存储命名空间（SDK 返回异常）"
+  ]
+ },
+ {
+  "name": "upload-0",
+  "op": "upload_validate",
+  "input": {
+   "bucket": "ok-bucket",
+   "object_name": "o.txt",
+   "file_exists": true,
+   "file_path": "/tmp/o"
+  },
+  "expected": [
+   true,
+   "ok"
+  ]
+ },
+ {
+  "name": "upload-1",
+  "op": "upload_validate",
+  "input": {
+   "bucket": "Bad",
+   "object_name": "o.txt",
+   "file_exists": true,
+   "file_path": "/tmp/o"
+  },
+  "expected": [
+   false,
+   "Bucket 名不合法：'Bad'（1-63 字符，小写字母/数字/点/横线，必须以字母或数字开头）"
+  ]
+ },
+ {
+  "name": "upload-2",
+  "op": "upload_validate",
+  "input": {
+   "bucket": "ok-bucket",
+   "object_name": "",
+   "file_exists": true,
+   "file_path": "/tmp/o"
+  },
+  "expected": [
+   false,
+   "对象名不能为空"
+  ]
+ },
+ {
+  "name": "upload-3",
+  "op": "upload_validate",
+  "input": {
+   "bucket": "ok-bucket",
+   "object_name": null,
+   "file_exists": true,
+   "file_path": "/tmp/o"
+  },
+  "expected": [
+   false,
+   "对象名不能为空"
+  ]
+ },
+ {
+  "name": "upload-4",
+  "op": "upload_validate",
+  "input": {
+   "bucket": "ok-bucket",
+   "object_name": "o.txt",
+   "file_exists": false,
+   "file_path": "/tmp/o"
+  },
+  "expected": [
+   false,
+   "上传文件不存在：/tmp/o"
+  ]
+ },
+ {
+  "name": "upload-5",
+  "op": "upload_validate",
+  "input": {
+   "bucket": "ok-bucket",
+   "object_name": 42,
+   "file_exists": true,
+   "file_path": "/tmp/o"
+  },
+  "expected": [
+   false,
+   "对象名不能为空"
+  ]
+ }
+]

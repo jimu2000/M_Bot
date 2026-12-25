@@ -1,0 +1,934 @@
+[
+ {
+  "name": "label-create_user",
+  "op": "action_label",
+  "input": {
+   "action": "create_user"
+  },
+  "expected": "新建普通用户"
+ },
+ {
+  "name": "label-create_admin",
+  "op": "action_label",
+  "input": {
+   "action": "create_admin"
+  },
+  "expected": "新建高级管理员"
+ },
+ {
+  "name": "label-create_low_priv_user",
+  "op": "action_label",
+  "input": {
+   "action": "create_low_priv_user"
+  },
+  "expected": "新建低权用户"
+ },
+ {
+  "name": "label-create_bot_user",
+  "op": "action_label",
+  "input": {
+   "action": "create_bot_user"
+  },
+  "expected": "新建 Bot API 用户"
+ },
+ {
+  "name": "label-update_user",
+  "op": "action_label",
+  "input": {
+   "action": "update_user"
+  },
+  "expected": "修改用户（描述/邮箱）"
+ },
+ {
+  "name": "label-delete_user",
+  "op": "action_label",
+  "input": {
+   "action": "delete_user"
+  },
+  "expected": "删除用户"
+ },
+ {
+  "name": "label-reset_password",
+  "op": "action_label",
+  "input": {
+   "action": "reset_password"
+  },
+  "expected": "重置控制台密码"
+ },
+ {
+  "name": "label-create_api_key",
+  "op": "action_label",
+  "input": {
+   "action": "create_api_key"
+  },
+  "expected": "新增 API Key"
+ },
+ {
+  "name": "label-upload_api_key",
+  "op": "action_label",
+  "input": {
+   "action": "upload_api_key"
+  },
+  "expected": "上传 API Key"
+ },
+ {
+  "name": "label-delete_api_key",
+  "op": "action_label",
+  "input": {
+   "action": "delete_api_key"
+  },
+  "expected": "删除 API Key"
+ },
+ {
+  "name": "label-create_smtp_credential",
+  "op": "action_label",
+  "input": {
+   "action": "create_smtp_credential"
+  },
+  "expected": "新建 SMTP 凭据"
+ },
+ {
+  "name": "label-delete_mfa",
+  "op": "action_label",
+  "input": {
+   "action": "delete_mfa"
+  },
+  "expected": "删除 MFA 设备"
+ },
+ {
+  "name": "label-add_to_group",
+  "op": "action_label",
+  "input": {
+   "action": "add_to_group"
+  },
+  "expected": "把用户加进组"
+ },
+ {
+  "name": "label-remove_from_group",
+  "op": "action_label",
+  "input": {
+   "action": "remove_from_group"
+  },
+  "expected": "把用户移出组"
+ },
+ {
+  "name": "label-delete_policy",
+  "op": "action_label",
+  "input": {
+   "action": "delete_policy"
+  },
+  "expected": "删除 IAM Policy"
+ },
+ {
+  "name": "label-delete_group",
+  "op": "action_label",
+  "input": {
+   "action": "delete_group"
+  },
+  "expected": "删除 IAM 组"
+ },
+ {
+  "name": "label-manage_policy",
+  "op": "action_label",
+  "input": {
+   "action": "manage_policy"
+  },
+  "expected": "管理 IAM Policy"
+ },
+ {
+  "name": "label-list_users",
+  "op": "action_label",
+  "input": {
+   "action": "list_users"
+  },
+  "expected": "列出 IAM 用户"
+ },
+ {
+  "name": "label-view_user",
+  "op": "action_label",
+  "input": {
+   "action": "view_user"
+  },
+  "expected": "查看用户详情"
+ },
+ {
+  "name": "label-list_api_keys",
+  "op": "action_label",
+  "input": {
+   "action": "list_api_keys"
+  },
+  "expected": "列出 API Key"
+ },
+ {
+  "name": "label-read_billing",
+  "op": "action_label",
+  "input": {
+   "action": "read_billing"
+  },
+  "expected": "读取账单/用量"
+ },
+ {
+  "name": "label-manage_protected_list",
+  "op": "action_label",
+  "input": {
+   "action": "manage_protected_list"
+  },
+  "expected": "管理受保护名单"
+ },
+ {
+  "name": "label-manage_roles",
+  "op": "action_label",
+  "input": {
+   "action": "manage_roles"
+  },
+  "expected": "管理 IAM 角色"
+ },
+ {
+  "name": "label-unknown",
+  "op": "action_label",
+  "input": {
+   "action": "nope"
+  },
+  "expected": "nope"
+ },
+ {
+  "name": "label-none",
+  "op": "action_label",
+  "input": {
+   "action": null
+  },
+  "expected": null
+ },
+ {
+  "name": "allowed-super_admin-create_user",
+  "op": "role_allowed",
+  "input": {
+   "role": "super_admin",
+   "action": "create_user"
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-super_admin-create_admin",
+  "op": "role_allowed",
+  "input": {
+   "role": "super_admin",
+   "action": "create_admin"
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-super_admin-delete_policy",
+  "op": "role_allowed",
+  "input": {
+   "role": "super_admin",
+   "action": "delete_policy"
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-super_admin-list_users",
+  "op": "role_allowed",
+  "input": {
+   "role": "super_admin",
+   "action": "list_users"
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-super_admin-read_billing",
+  "op": "role_allowed",
+  "input": {
+   "role": "super_admin",
+   "action": "read_billing"
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-super_admin-manage_roles",
+  "op": "role_allowed",
+  "input": {
+   "role": "super_admin",
+   "action": "manage_roles"
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-super_admin-nope",
+  "op": "role_allowed",
+  "input": {
+   "role": "super_admin",
+   "action": "nope"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-iam_admin-create_user",
+  "op": "role_allowed",
+  "input": {
+   "role": "iam_admin",
+   "action": "create_user"
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-iam_admin-create_admin",
+  "op": "role_allowed",
+  "input": {
+   "role": "iam_admin",
+   "action": "create_admin"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-iam_admin-delete_policy",
+  "op": "role_allowed",
+  "input": {
+   "role": "iam_admin",
+   "action": "delete_policy"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-iam_admin-list_users",
+  "op": "role_allowed",
+  "input": {
+   "role": "iam_admin",
+   "action": "list_users"
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-iam_admin-read_billing",
+  "op": "role_allowed",
+  "input": {
+   "role": "iam_admin",
+   "action": "read_billing"
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-iam_admin-manage_roles",
+  "op": "role_allowed",
+  "input": {
+   "role": "iam_admin",
+   "action": "manage_roles"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-iam_admin-nope",
+  "op": "role_allowed",
+  "input": {
+   "role": "iam_admin",
+   "action": "nope"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-readonly-create_user",
+  "op": "role_allowed",
+  "input": {
+   "role": "readonly",
+   "action": "create_user"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-readonly-create_admin",
+  "op": "role_allowed",
+  "input": {
+   "role": "readonly",
+   "action": "create_admin"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-readonly-delete_policy",
+  "op": "role_allowed",
+  "input": {
+   "role": "readonly",
+   "action": "delete_policy"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-readonly-list_users",
+  "op": "role_allowed",
+  "input": {
+   "role": "readonly",
+   "action": "list_users"
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-readonly-read_billing",
+  "op": "role_allowed",
+  "input": {
+   "role": "readonly",
+   "action": "read_billing"
+  },
+  "expected": true
+ },
+ {
+  "name": "allowed-readonly-manage_roles",
+  "op": "role_allowed",
+  "input": {
+   "role": "readonly",
+   "action": "manage_roles"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-readonly-nope",
+  "op": "role_allowed",
+  "input": {
+   "role": "readonly",
+   "action": "nope"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-bot_api-create_user",
+  "op": "role_allowed",
+  "input": {
+   "role": "bot_api",
+   "action": "create_user"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-bot_api-create_admin",
+  "op": "role_allowed",
+  "input": {
+   "role": "bot_api",
+   "action": "create_admin"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-bot_api-delete_policy",
+  "op": "role_allowed",
+  "input": {
+   "role": "bot_api",
+   "action": "delete_policy"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-bot_api-list_users",
+  "op": "role_allowed",
+  "input": {
+   "role": "bot_api",
+   "action": "list_users"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-bot_api-read_billing",
+  "op": "role_allowed",
+  "input": {
+   "role": "bot_api",
+   "action": "read_billing"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-bot_api-manage_roles",
+  "op": "role_allowed",
+  "input": {
+   "role": "bot_api",
+   "action": "manage_roles"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-bot_api-nope",
+  "op": "role_allowed",
+  "input": {
+   "role": "bot_api",
+   "action": "nope"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-nope-create_user",
+  "op": "role_allowed",
+  "input": {
+   "role": "nope",
+   "action": "create_user"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-nope-create_admin",
+  "op": "role_allowed",
+  "input": {
+   "role": "nope",
+   "action": "create_admin"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-nope-delete_policy",
+  "op": "role_allowed",
+  "input": {
+   "role": "nope",
+   "action": "delete_policy"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-nope-list_users",
+  "op": "role_allowed",
+  "input": {
+   "role": "nope",
+   "action": "list_users"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-nope-read_billing",
+  "op": "role_allowed",
+  "input": {
+   "role": "nope",
+   "action": "read_billing"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-nope-manage_roles",
+  "op": "role_allowed",
+  "input": {
+   "role": "nope",
+   "action": "manage_roles"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-nope-nope",
+  "op": "role_allowed",
+  "input": {
+   "role": "nope",
+   "action": "nope"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-None-create_user",
+  "op": "role_allowed",
+  "input": {
+   "role": null,
+   "action": "create_user"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-None-create_admin",
+  "op": "role_allowed",
+  "input": {
+   "role": null,
+   "action": "create_admin"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-None-delete_policy",
+  "op": "role_allowed",
+  "input": {
+   "role": null,
+   "action": "delete_policy"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-None-list_users",
+  "op": "role_allowed",
+  "input": {
+   "role": null,
+   "action": "list_users"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-None-read_billing",
+  "op": "role_allowed",
+  "input": {
+   "role": null,
+   "action": "read_billing"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-None-manage_roles",
+  "op": "role_allowed",
+  "input": {
+   "role": null,
+   "action": "manage_roles"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-None-nope",
+  "op": "role_allowed",
+  "input": {
+   "role": null,
+   "action": "nope"
+  },
+  "expected": false
+ },
+ {
+  "name": "allowed-super-unknown-action",
+  "op": "role_allowed",
+  "input": {
+   "role": "super_admin",
+   "action": "unknown_action"
+  },
+  "expected": false
+ },
+ {
+  "name": "authz-unknown",
+  "op": "authorize",
+  "input": {
+   "role": "super_admin",
+   "action": "nope"
+  },
+  "expected": [
+   false,
+   "未知 IAM 动作：nope，已拒绝"
+  ]
+ },
+ {
+  "name": "authz-super-create-admin",
+  "op": "authorize",
+  "input": {
+   "role": "super_admin",
+   "action": "create_admin"
+  },
+  "expected": [
+   true,
+   "super_admin"
+  ]
+ },
+ {
+  "name": "authz-iam-create-admin",
+  "op": "authorize",
+  "input": {
+   "role": "iam_admin",
+   "action": "create_admin"
+  },
+  "expected": [
+   false,
+   "角色“iam_admin”无权新建高级管理员；请用超级管理员账号操作，或请超级管理员在角色表里调整你的权限。"
+  ]
+ },
+ {
+  "name": "authz-iam-create-user",
+  "op": "authorize",
+  "input": {
+   "role": "iam_admin",
+   "action": "create_user"
+  },
+  "expected": [
+   true,
+   "iam_admin"
+  ]
+ },
+ {
+  "name": "authz-readonly-list",
+  "op": "authorize",
+  "input": {
+   "role": "readonly",
+   "action": "list_users"
+  },
+  "expected": [
+   true,
+   "readonly"
+  ]
+ },
+ {
+  "name": "authz-readonly-delete",
+  "op": "authorize",
+  "input": {
+   "role": "readonly",
+   "action": "delete_user"
+  },
+  "expected": [
+   false,
+   "角色“readonly”无权删除用户；请用超级管理员账号操作，或请超级管理员在角色表里调整你的权限。"
+  ]
+ },
+ {
+  "name": "authz-bot-list",
+  "op": "authorize",
+  "input": {
+   "role": "bot_api",
+   "action": "list_users"
+  },
+  "expected": [
+   false,
+   "角色“bot_api”无权列出 IAM 用户；请用超级管理员账号操作，或请超级管理员在角色表里调整你的权限。"
+  ]
+ },
+ {
+  "name": "authz-protected-super-view",
+  "op": "authorize",
+  "input": {
+   "role": "super_admin",
+   "action": "view_user",
+   "target": "ocid1.user.oc1..fakeadmin1",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ]
+  },
+  "expected": [
+   true,
+   "super_admin"
+  ]
+ },
+ {
+  "name": "authz-protected-super-delete",
+  "op": "authorize",
+  "input": {
+   "role": "super_admin",
+   "action": "delete_user",
+   "target": "ocid1.user.oc1..fakeadmin1",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ]
+  },
+  "expected": [
+   false,
+   "受保护的高级管理员账号（…min1）不能在 M_Bot 里删除用户；请在 OCI 控制台操作，或先由高级管理员把它移出受保护名单。"
+  ]
+ },
+ {
+  "name": "authz-protected-iam-list",
+  "op": "authorize",
+  "input": {
+   "role": "iam_admin",
+   "action": "list_users",
+   "target": "ocid1.user.oc1..fakeadmin1",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ]
+  },
+  "expected": [
+   false,
+   "受保护的高级管理员账号（…min1）不能在 M_Bot 里列出 IAM 用户；请在 OCI 控制台操作，或先由高级管理员把它移出受保护名单。"
+  ]
+ },
+ {
+  "name": "authz-protected-spaces",
+  "op": "authorize",
+  "input": {
+   "role": "super_admin",
+   "action": "list_api_keys",
+   "target": " ocid1.user.oc1..fakeadmin1 ",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ]
+  },
+  "expected": [
+   true,
+   "super_admin"
+  ]
+ },
+ {
+  "name": "authz-unprotected-target",
+  "op": "authorize",
+  "input": {
+   "role": "iam_admin",
+   "action": "delete_user",
+   "target": "ocid1.user.oc1..other",
+   "protected": [
+    "ocid1.user.oc1..fakeadmin1"
+   ]
+  },
+  "expected": [
+   true,
+   "iam_admin"
+  ]
+ },
+ {
+  "name": "authz-admin-group-iam",
+  "op": "authorize",
+  "input": {
+   "role": "iam_admin",
+   "action": "add_to_group",
+   "group_name": "Administrators"
+  },
+  "expected": [
+   false,
+   "只有超级管理员可以把用户加进 / 移出 Administrators 组；低权账号不能通过改组自我提权或破坏管理面。"
+  ]
+ },
+ {
+  "name": "authz-admin-group-flag",
+  "op": "authorize",
+  "input": {
+   "role": "iam_admin",
+   "action": "remove_from_group",
+   "is_admin_group": true
+  },
+  "expected": [
+   false,
+   "只有超级管理员可以把用户加进 / 移出 Administrators 组；低权账号不能通过改组自我提权或破坏管理面。"
+  ]
+ },
+ {
+  "name": "authz-admin-group-super",
+  "op": "authorize",
+  "input": {
+   "role": "super_admin",
+   "action": "add_to_group",
+   "group_name": "Administrators"
+  },
+  "expected": [
+   true,
+   "super_admin"
+  ]
+ },
+ {
+  "name": "authz-normal-group-iam",
+  "op": "authorize",
+  "input": {
+   "role": "iam_admin",
+   "action": "add_to_group",
+   "group_name": "Operators"
+  },
+  "expected": [
+   true,
+   "iam_admin"
+  ]
+ },
+ {
+  "name": "authz-group-spaces",
+  "op": "authorize",
+  "input": {
+   "role": "readonly",
+   "action": "add_to_group",
+   "group_name": " Administrators "
+  },
+  "expected": [
+   false,
+   "只有超级管理员可以把用户加进 / 移出 Administrators 组；低权账号不能通过改组自我提权或破坏管理面。"
+  ]
+ },
+ {
+  "name": "authz-short-target",
+  "op": "authorize",
+  "input": {
+   "role": "iam_admin",
+   "action": "delete_user",
+   "target": "ab",
+   "protected": [
+    "ab"
+   ]
+  },
+  "expected": [
+   false,
+   "受保护的高级管理员账号（…????）不能在 M_Bot 里删除用户；请在 OCI 控制台操作，或先由高级管理员把它移出受保护名单。"
+  ]
+ },
+ {
+  "name": "authz-short4-target",
+  "op": "authorize",
+  "input": {
+   "role": "iam_admin",
+   "action": "delete_user",
+   "target": "abcd",
+   "protected": [
+    "abcd"
+   ]
+  },
+  "expected": [
+   false,
+   "受保护的高级管理员账号（…????）不能在 M_Bot 里删除用户；请在 OCI 控制台操作，或先由高级管理员把它移出受保护名单。"
+  ]
+ },
+ {
+  "name": "authz-nonstring-target",
+  "op": "authorize",
+  "input": {
+   "role": "iam_admin",
+   "action": "delete_user",
+   "target": 12345,
+   "protected": [
+    "12345"
+   ]
+  },
+  "expected": [
+   true,
+   "iam_admin"
+  ]
+ },
+ {
+  "name": "authz-nonstring-group",
+  "op": "authorize",
+  "input": {
+   "role": "iam_admin",
+   "action": "add_to_group",
+   "group_name": 12345
+  },
+  "expected": [
+   true,
+   "iam_admin"
+  ]
+ },
+ {
+  "name": "billing-super_admin",
+  "op": "billing_allowed",
+  "input": {
+   "role": "super_admin"
+  },
+  "expected": [
+   true,
+   "super_admin"
+  ]
+ },
+ {
+  "name": "billing-iam_admin",
+  "op": "billing_allowed",
+  "input": {
+   "role": "iam_admin"
+  },
+  "expected": [
+   true,
+   "iam_admin"
+  ]
+ },
+ {
+  "name": "billing-readonly",
+  "op": "billing_allowed",
+  "input": {
+   "role": "readonly"
+  },
+  "expected": [
+   true,
+   "readonly"
+  ]
+ },
+ {
+  "name": "billing-bot_api",
+  "op": "billing_allowed",
+  "input": {
+   "role": "bot_api"
+  },
+  "expected": [
+   false,
+   "角色“bot_api”无权读取账单/用量；请用超级管理员账号操作，或请超级管理员在角色表里调整你的权限。"
+  ]
+ },
+ {
+  "name": "billing-None",
+  "op": "billing_allowed",
+  "input": {
+   "role": null
+  },
+  "expected": [
+   false,
+   "角色“None”无权读取账单/用量；请用超级管理员账号操作，或请超级管理员在角色表里调整你的权限。"
+  ]
+ }
+]

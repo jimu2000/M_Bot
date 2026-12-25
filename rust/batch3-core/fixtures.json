@@ -1,0 +1,738 @@
+[
+ {
+  "id": "paid-01",
+  "op": "normalize_paid",
+  "input": {
+   "data": {
+    "paid": [
+     "b",
+     "a",
+     "a",
+     "",
+     null,
+     3
+    ]
+   }
+  },
+  "expected": [
+   "3",
+   "a",
+   "b"
+  ]
+ },
+ {
+  "id": "paid-02",
+  "op": "normalize_paid",
+  "input": {
+   "data": {
+    "paid": "a"
+   }
+  },
+  "expected": []
+ },
+ {
+  "id": "paid-03",
+  "op": "normalize_paid",
+  "input": {
+   "data": null
+  },
+  "expected": []
+ },
+ {
+  "id": "paid-04",
+  "op": "normalize_paid",
+  "input": {
+   "data": {
+    "paid": []
+   }
+  },
+  "expected": []
+ },
+ {
+  "id": "paid-05",
+  "op": "set_paid",
+  "input": {
+   "current": [
+    "a"
+   ],
+   "profile": "b",
+   "paid": true
+  },
+  "expected": [
+   [
+    "a",
+    "b"
+   ],
+   true
+  ]
+ },
+ {
+  "id": "paid-06",
+  "op": "set_paid",
+  "input": {
+   "current": [
+    "a",
+    "b"
+   ],
+   "profile": "a",
+   "paid": false
+  },
+  "expected": [
+   [
+    "b"
+   ],
+   false
+  ]
+ },
+ {
+  "id": "paid-07",
+  "op": "set_paid",
+  "input": {
+   "current": [],
+   "profile": "x",
+   "paid": false
+  },
+  "expected": [
+   [],
+   false
+  ]
+ },
+ {
+  "id": "paid-08",
+  "op": "is_paid",
+  "input": {
+   "current": [
+    "a"
+   ],
+   "profile": "a"
+  },
+  "expected": true
+ },
+ {
+  "id": "paid-09",
+  "op": "is_paid",
+  "input": {
+   "current": [
+    "a"
+   ],
+   "profile": "b"
+  },
+  "expected": false
+ },
+ {
+  "id": "int-01",
+  "op": "parse_int",
+  "input": {
+   "raw": " 42 ",
+   "what": "核数"
+  },
+  "expected": [
+   42,
+   null
+  ]
+ },
+ {
+  "id": "int-02",
+  "op": "parse_int",
+  "input": {
+   "raw": "x",
+   "what": "核数"
+  },
+  "expected": [
+   null,
+   "核数应为整数"
+  ]
+ },
+ {
+  "id": "int-03",
+  "op": "parse_int",
+  "input": {
+   "raw": 7,
+   "what": "内存"
+  },
+  "expected": [
+   7,
+   null
+  ]
+ },
+ {
+  "id": "int-04",
+  "op": "parse_int",
+  "input": {
+   "raw": null,
+   "what": "内存"
+  },
+  "expected": [
+   null,
+   "内存应为整数"
+  ]
+ },
+ {
+  "id": "int-05",
+  "op": "parse_int",
+  "input": {
+   "raw": "-3",
+   "what": "延迟"
+  },
+  "expected": [
+   -3,
+   null
+  ]
+ },
+ {
+  "id": "shape-01",
+  "op": "resolve_shape",
+  "input": {
+   "form": {}
+  },
+  "expected": [
+   null,
+   null
+  ]
+ },
+ {
+  "id": "shape-02",
+  "op": "resolve_shape",
+  "input": {
+   "form": {
+    "cpu": "arm"
+   }
+  },
+  "expected": [
+   "VM.Standard.A1.Flex",
+   null
+  ]
+ },
+ {
+  "id": "shape-03",
+  "op": "resolve_shape",
+  "input": {
+   "form": {
+    "cpu": "amd"
+   }
+  },
+  "expected": [
+   "VM.Standard.E2.1.Micro",
+   null
+  ]
+ },
+ {
+  "id": "shape-04",
+  "op": "resolve_shape",
+  "input": {
+   "form": {
+    "cpu": "intel"
+   }
+  },
+  "expected": [
+   "VM.Standard.E2.1.Micro",
+   "免费层无 Intel 机型，已按 E2.1.Micro（AMD）创建"
+  ]
+ },
+ {
+  "id": "shape-05",
+  "op": "resolve_shape",
+  "input": {
+   "form": {
+    "cpu": "VM.Standard.E4.Flex"
+   }
+  },
+  "expected": [
+   "VM.Standard.E4.Flex",
+   null
+  ]
+ },
+ {
+  "id": "arch-01",
+  "op": "resolve_arch",
+  "input": {
+   "form": {
+    "cpu": "arm"
+   }
+  },
+  "expected": "aarch64"
+ },
+ {
+  "id": "arch-02",
+  "op": "resolve_arch",
+  "input": {
+   "form": {
+    "cpu": "amd"
+   }
+  },
+  "expected": "x86_64"
+ },
+ {
+  "id": "arch-03",
+  "op": "resolve_arch",
+  "input": {
+   "form": {}
+  },
+  "expected": "x86_64"
+ },
+ {
+  "id": "img-01",
+  "op": "image_region",
+  "input": {
+   "image_id": "ocid1.image.oc1.ap-singapore-1.aaaa"
+  },
+  "expected": "ap-singapore-1"
+ },
+ {
+  "id": "img-02",
+  "op": "image_region",
+  "input": {
+   "image_id": "ocid1.image.oc1..aaaa"
+  },
+  "expected": null
+ },
+ {
+  "id": "img-03",
+  "op": "image_region",
+  "input": {
+   "image_id": "ocid1.instance.oc1.x.y"
+  },
+  "expected": null
+ },
+ {
+  "id": "img-04",
+  "op": "image_region",
+  "input": {
+   "image_id": null
+  },
+  "expected": null
+ },
+ {
+  "id": "img-05",
+  "op": "image_region",
+  "input": {
+   "image_id": "ocid1.image.oc1"
+  },
+  "expected": null
+ },
+ {
+  "id": "delay-01",
+  "op": "resolve_delay",
+  "input": {
+   "form": {
+    "delays": []
+   }
+  },
+  "expected": [
+   null,
+   null
+  ]
+ },
+ {
+  "id": "delay-02",
+  "op": "resolve_delay",
+  "input": {
+   "form": {
+    "delays": [
+     30
+    ]
+   }
+  },
+  "expected": [
+   30,
+   30
+  ]
+ },
+ {
+  "id": "delay-03",
+  "op": "resolve_delay",
+  "input": {
+   "form": {
+    "delays": [
+     60,
+     10,
+     30
+    ]
+   }
+  },
+  "expected": [
+   10,
+   60
+  ]
+ },
+ {
+  "id": "ad-01",
+  "op": "region_of_availability_domain",
+  "input": {
+   "ad": "x:AP-SINGAPORE-1-AD-1"
+  },
+  "expected": "ap-singapore-1"
+ },
+ {
+  "id": "ad-02",
+  "op": "region_of_availability_domain",
+  "input": {
+   "ad": "AP-SINGAPORE-1-AD-2"
+  },
+  "expected": "ap-singapore-1"
+ },
+ {
+  "id": "ad-03",
+  "op": "region_of_availability_domain",
+  "input": {
+   "ad": "-AD-1"
+  },
+  "expected": null
+ },
+ {
+  "id": "ad-04",
+  "op": "region_of_availability_domain",
+  "input": {
+   "ad": ""
+  },
+  "expected": null
+ },
+ {
+  "id": "ad-05",
+  "op": "region_of_availability_domain",
+  "input": {
+   "ad": "nope"
+  },
+  "expected": null
+ },
+ {
+  "id": "name-01",
+  "op": "generate_display_name",
+  "input": {
+   "shape": "VM.Standard.A1.Flex",
+   "ocpus": 4,
+   "memory_gb": 24,
+   "now_date": "2026-12-25",
+   "now_timestamp": "20261225-150347"
+  },
+  "expected": "ARM_2026-12-25"
+ },
+ {
+  "id": "name-02",
+  "op": "generate_display_name",
+  "input": {
+   "shape": "VM.Standard.E2.1.Micro",
+   "ocpus": 1,
+   "memory_gb": 1,
+   "now_date": "2026-12-25",
+   "now_timestamp": "20261225-150347"
+  },
+  "expected": "AMD_2026-12-25"
+ },
+ {
+  "id": "name-03",
+  "op": "generate_display_name",
+  "input": {
+   "shape": "VM.Standard.E4.Flex",
+   "ocpus": 2,
+   "memory_gb": 16,
+   "now_date": "2026-12-25",
+   "now_timestamp": "20261225-150347"
+  },
+  "expected": "bot-e4-flex-2c16g-20261225-150347"
+ },
+ {
+  "id": "name-04",
+  "op": "generate_display_name",
+  "input": {
+   "shape": "",
+   "ocpus": 1,
+   "memory_gb": 6,
+   "now_date": "2026-12-25",
+   "now_timestamp": "20261225-150347"
+  },
+  "expected": "bot-vm-1c6g-20261225-150347"
+ },
+ {
+  "id": "name-06",
+  "op": "generate_display_name",
+  "input": {
+   "shape": "XVM.Standard.YBM.Standard.ZVM.Standard.W",
+   "ocpus": 2,
+   "memory_gb": 16,
+   "now_date": "2026-12-25",
+   "now_timestamp": "20261225-150347"
+  },
+  "expected": "bot-xyzw-2c16g-20261225-150347"
+ },
+ {
+  "id": "name-05",
+  "op": "generate_display_name",
+  "input": {
+   "shape": "BM.Standard.A1.160",
+   "ocpus": 80,
+   "memory_gb": 512,
+   "now_date": "2026-12-25",
+   "now_timestamp": "20261225-150347"
+  },
+  "expected": "bot-a1-160-80c512g-20261225-150347"
+ },
+ {
+  "id": "script-01",
+  "op": "normalize_script",
+  "input": {
+   "script": "echo hi"
+  },
+  "expected": "#!/bin/bash\necho hi"
+ },
+ {
+  "id": "script-02",
+  "op": "normalize_script",
+  "input": {
+   "script": "#!/bin/sh\necho hi"
+  },
+  "expected": "#!/bin/sh\necho hi"
+ },
+ {
+  "id": "script-03",
+  "op": "normalize_script",
+  "input": {
+   "script": "#cloud-config\npackages: []"
+  },
+  "expected": "#cloud-config\npackages: []"
+ },
+ {
+  "id": "script-04",
+  "op": "normalize_script",
+  "input": {
+   "script": "  "
+  },
+  "expected": ""
+ },
+ {
+  "id": "script-05",
+  "op": "normalize_script",
+  "input": {
+   "script": null
+  },
+  "expected": ""
+ },
+ {
+  "id": "cpu-01",
+  "op": "cpu_label",
+  "input": {
+   "form": {
+    "cpu": "arm"
+   }
+  },
+  "expected": "ARM（A1.Flex）"
+ },
+ {
+  "id": "cpu-02",
+  "op": "cpu_label",
+  "input": {
+   "form": {
+    "cpu": "intel"
+   }
+  },
+  "expected": "INTEL（→E2.1.Micro）"
+ },
+ {
+  "id": "cpu-03",
+  "op": "cpu_label",
+  "input": {
+   "form": {}
+  },
+  "expected": null
+ },
+ {
+  "id": "cpu-04",
+  "op": "cpu_label",
+  "input": {
+   "form": {
+    "cpu": "custom"
+   }
+  },
+  "expected": "custom"
+ },
+ {
+  "id": "os-01",
+  "op": "os_label",
+  "input": {
+   "form": {
+    "os": "ubuntu"
+   }
+  },
+  "expected": "Ubuntu 24.04"
+ },
+ {
+  "id": "os-02",
+  "op": "os_label",
+  "input": {
+   "form": {
+    "os": "centos"
+   }
+  },
+  "expected": "CentOS（→Oracle Linux）"
+ },
+ {
+  "id": "os-03",
+  "op": "os_label",
+  "input": {
+   "form": {
+    "os": "ocid1.image.oc1.x.abcd1234"
+   }
+  },
+  "expected": "自定义镜像 …1234"
+ },
+ {
+  "id": "os-04",
+  "op": "os_label",
+  "input": {
+   "form": {}
+  },
+  "expected": null
+ },
+ {
+  "id": "ssh-01",
+  "op": "ssh_key_display",
+  "input": {
+   "public_key": "ssh-ed25519 AAAAC3xyz9 user@host",
+   "use_bot_key": false
+  },
+  "expected": "已设置（ssh-ed25519，…xyz9）"
+ },
+ {
+  "id": "ssh-02",
+  "op": "ssh_key_display",
+  "input": {
+   "public_key": "",
+   "use_bot_key": true
+  },
+  "expected": "使用机器人公钥"
+ },
+ {
+  "id": "ssh-03",
+  "op": "ssh_key_display",
+  "input": {
+   "public_key": null,
+   "use_bot_key": false
+  },
+  "expected": "不用公钥"
+ },
+ {
+  "id": "ssh-04",
+  "op": "ssh_key_display",
+  "input": {
+   "public_key": "ssh-rsa",
+   "use_bot_key": false
+  },
+  "expected": "已设置（ssh-rsa，…）"
+ },
+ {
+  "id": "dl-01",
+  "op": "delay_label",
+  "input": {
+   "form": {
+    "delays": []
+   }
+  },
+  "expected": "未选（默认 25±5 秒）"
+ },
+ {
+  "id": "dl-02",
+  "op": "delay_label",
+  "input": {
+   "form": {
+    "delays": [
+     25
+    ]
+   }
+  },
+  "expected": "固定 25 秒"
+ },
+ {
+  "id": "dl-03",
+  "op": "delay_label",
+  "input": {
+   "form": {
+    "delays": [
+     60,
+     10
+    ]
+   }
+  },
+  "expected": "区间 10–60 秒随机"
+ },
+ {
+  "id": "ip-01",
+  "op": "pubip_display",
+  "input": {
+   "form": {
+    "mode": "reserved_existing",
+    "reserved_ip_address": "203.0.113.10"
+   }
+  },
+  "expected": "保留 IP 203.0.113.10"
+ },
+ {
+  "id": "ip-02",
+  "op": "pubip_display",
+  "input": {
+   "form": {
+    "mode": "reserved_existing",
+    "reserved_ip_id": "ocid1.publicip.oc1..x"
+   }
+  },
+  "expected": "保留 IP ocid1.publicip.oc1..x"
+ },
+ {
+  "id": "ip-03",
+  "op": "pubip_display",
+  "input": {
+   "form": {
+    "mode": "reserved_existing"
+   }
+  },
+  "expected": "保留 IP ?"
+ },
+ {
+  "id": "ip-04",
+  "op": "pubip_display",
+  "input": {
+   "form": {
+    "mode": "reserved_new"
+   }
+  },
+  "expected": "新建保留 IP"
+ },
+ {
+  "id": "ip-05",
+  "op": "pubip_display",
+  "input": {
+   "form": {
+    "public_ip": false
+   }
+  },
+  "expected": "无"
+ },
+ {
+  "id": "ip-06",
+  "op": "pubip_display",
+  "input": {
+   "form": {
+    "assign_public_ip": false
+   }
+  },
+  "expected": "无"
+ },
+ {
+  "id": "ip-07",
+  "op": "pubip_display",
+  "input": {
+   "form": {}
+  },
+  "expected": "临时 IP（自动分配）"
+ },
+ {
+  "id": "ip-08",
+  "op": "pubip_display",
+  "input": {
+   "form": {
+    "mode": "ephemeral",
+    "public_ip": false
+   }
+  },
+  "expected": "临时 IP（自动分配）"
+ }
+]

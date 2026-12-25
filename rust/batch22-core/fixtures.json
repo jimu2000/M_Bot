@@ -1,0 +1,656 @@
+[
+ {
+  "name": "region-0",
+  "op": "ocid_region",
+  "input": {
+   "image_id": "ocid1.image.oc1.ap-singapore-1.aaaa"
+  },
+  "expected": "ap-singapore-1"
+ },
+ {
+  "name": "region-1",
+  "op": "ocid_region",
+  "input": {
+   "image_id": "ocid1.image.oc1.AP-SINGAPORE-1.aaaa"
+  },
+  "expected": "ap-singapore-1"
+ },
+ {
+  "name": "region-2",
+  "op": "ocid_region",
+  "input": {
+   "image_id": "ocid1.image.oc1..aaaa"
+  },
+  "expected": null
+ },
+ {
+  "name": "region-3",
+  "op": "ocid_region",
+  "input": {
+   "image_id": "ocid1.instance.oc1.x.y"
+  },
+  "expected": null
+ },
+ {
+  "name": "region-4",
+  "op": "ocid_region",
+  "input": {
+   "image_id": "ocid1.image.oc2.x.y"
+  },
+  "expected": null
+ },
+ {
+  "name": "region-5",
+  "op": "ocid_region",
+  "input": {
+   "image_id": "ocid1.image.oc1.x"
+  },
+  "expected": "x"
+ },
+ {
+  "name": "region-6",
+  "op": "ocid_region",
+  "input": {
+   "image_id": ""
+  },
+  "expected": null
+ },
+ {
+  "name": "region-7",
+  "op": "ocid_region",
+  "input": {
+   "image_id": null
+  },
+  "expected": null
+ },
+ {
+  "name": "region-8",
+  "op": "ocid_region",
+  "input": {
+   "image_id": 123
+  },
+  "expected": null
+ },
+ {
+  "name": "region-9",
+  "op": "ocid_region",
+  "input": {
+   "image_id": " ocid1.image.oc1.ap-singapore-1.aaaa"
+  },
+  "expected": null
+ },
+ {
+  "name": "field-0",
+  "op": "image_field",
+  "input": {
+   "item": {
+    "a": null,
+    "b": 2
+   },
+   "names": [
+    "a",
+    "b"
+   ]
+  },
+  "expected": 2
+ },
+ {
+  "name": "field-1",
+  "op": "image_field",
+  "input": {
+   "item": {
+    "a": 0,
+    "b": 2
+   },
+   "names": [
+    "a",
+    "b"
+   ]
+  },
+  "expected": 0
+ },
+ {
+  "name": "field-2",
+  "op": "image_field",
+  "input": {
+   "item": {
+    "b": 2
+   },
+   "names": [
+    "a",
+    "b"
+   ]
+  },
+  "expected": 2
+ },
+ {
+  "name": "field-3",
+  "op": "image_field",
+  "input": {
+   "item": {},
+   "names": [
+    "a"
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "field-4",
+  "op": "image_field",
+  "input": {
+   "item": null,
+   "names": [
+    "a"
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "field-5",
+  "op": "image_field",
+  "input": {
+   "item": 0,
+   "names": [
+    "a"
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "field-6",
+  "op": "image_field",
+  "input": {
+   "item": {
+    "a": ""
+   },
+   "names": [
+    "a"
+   ]
+  },
+  "expected": ""
+ },
+ {
+  "name": "field-7",
+  "op": "image_field",
+  "input": {
+   "item": {
+    "a": 1
+   },
+   "names": []
+  },
+  "expected": null
+ },
+ {
+  "name": "field-8",
+  "op": "image_field",
+  "input": {
+   "item": {
+    "a": 1
+   },
+   "names": null
+  },
+  "expected": null
+ },
+ {
+  "name": "field-9",
+  "op": "image_field",
+  "input": {
+   "item": "x",
+   "names": [
+    "a"
+   ]
+  },
+  "expected": null
+ },
+ {
+  "name": "arch-0",
+  "op": "arch_from_name",
+  "input": {
+   "name": "Debian-aarch64"
+  },
+  "expected": "aarch64"
+ },
+ {
+  "name": "arch-1",
+  "op": "arch_from_name",
+  "input": {
+   "name": "img-ARM64"
+  },
+  "expected": "aarch64"
+ },
+ {
+  "name": "arch-2",
+  "op": "arch_from_name",
+  "input": {
+   "name": "img-x86_64"
+  },
+  "expected": "x86_64"
+ },
+ {
+  "name": "arch-3",
+  "op": "arch_from_name",
+  "input": {
+   "name": "img-amd64"
+  },
+  "expected": "x86_64"
+ },
+ {
+  "name": "arch-4",
+  "op": "arch_from_name",
+  "input": {
+   "name": "aarch64-x86_64"
+  },
+  "expected": "aarch64"
+ },
+ {
+  "name": "arch-5",
+  "op": "arch_from_name",
+  "input": {
+   "name": "plain"
+  },
+  "expected": null
+ },
+ {
+  "name": "arch-6",
+  "op": "arch_from_name",
+  "input": {
+   "name": ""
+  },
+  "expected": null
+ },
+ {
+  "name": "arch-7",
+  "op": "arch_from_name",
+  "input": {
+   "name": null
+  },
+  "expected": null
+ },
+ {
+  "name": "arch-8",
+  "op": "arch_from_name",
+  "input": {
+   "name": 5
+  },
+  "expected": null
+ },
+ {
+  "name": "sel-latest",
+  "op": "select_region_image",
+  "input": {
+   "region": "ap-singapore-1",
+   "arch": "aarch64",
+   "os_name": "Debian",
+   "os_version": "13",
+   "images": [
+    {
+     "display-name": "Debian-aarch64",
+     "id": "id-old",
+     "time-created": "2026-01-01"
+    },
+    {
+     "display-name": "Debian-aarch64",
+     "id": "id-new",
+     "time-created": "2026-02-01"
+    },
+    {
+     "display-name": "Debian-x86_64",
+     "id": "id-x86",
+     "time-created": "2026-03-01"
+    }
+   ]
+  },
+  "expected": [
+   true,
+   "id-new"
+  ]
+ },
+ {
+  "name": "sel-stable-tie",
+  "op": "select_region_image",
+  "input": {
+   "region": "ap-singapore-1",
+   "arch": "aarch64",
+   "os_name": "Debian",
+   "os_version": "13",
+   "images": [
+    {
+     "display-name": "Debian-arm64",
+     "id": "id-a",
+     "time-created": "2026-01-01"
+    },
+    {
+     "display-name": "Debian-arm64",
+     "id": "id-b",
+     "time-created": "2026-01-01"
+    }
+   ]
+  },
+  "expected": [
+   true,
+   "id-b"
+  ]
+ },
+ {
+  "name": "sel-x86-default",
+  "op": "select_region_image",
+  "input": {
+   "region": "ap-singapore-1",
+   "arch": "x86_64",
+   "os_name": "Debian",
+   "os_version": "13",
+   "images": [
+    {
+     "display-name": "Debian-13",
+     "id": "id-plain",
+     "time-created": "2026-01-01"
+    }
+   ]
+  },
+  "expected": [
+   true,
+   "id-plain"
+  ]
+ },
+ {
+  "name": "sel-arm-no-default",
+  "op": "select_region_image",
+  "input": {
+   "region": "ap-singapore-1",
+   "arch": "aarch64",
+   "os_name": "Debian",
+   "os_version": "13",
+   "images": [
+    {
+     "display-name": "Debian-13",
+     "id": "id-plain",
+     "time-created": "2026-01-01"
+    }
+   ]
+  },
+  "expected": [
+   false,
+   "在 ap-singapore-1 区找不到 aarch64 架构的 Debian 13 镜像：请确认该区域有该系统镜像，或先在 region_plans.json 里给该账号+区域配好镜像 OCID。"
+  ]
+ },
+ {
+  "name": "sel-bad-arch",
+  "op": "select_region_image",
+  "input": {
+   "region": "ap-singapore-1",
+   "arch": "riscv",
+   "os_name": "Debian",
+   "os_version": "13",
+   "images": []
+  },
+  "expected": [
+   false,
+   "未知的镜像架构：'riscv'（只支持 aarch64 / x86_64）"
+  ]
+ },
+ {
+  "name": "sel-bad-arch-none",
+  "op": "select_region_image",
+  "input": {
+   "region": "ap-singapore-1",
+   "arch": null,
+   "os_name": "Debian",
+   "os_version": "13",
+   "images": []
+  },
+  "expected": [
+   false,
+   "未知的镜像架构：None（只支持 aarch64 / x86_64）"
+  ]
+ },
+ {
+  "name": "sel-no-region",
+  "op": "select_region_image",
+  "input": {
+   "region": "  ",
+   "arch": "aarch64",
+   "os_name": "Debian",
+   "os_version": "13",
+   "images": []
+  },
+  "expected": [
+   false,
+   "未指定区域：无法按区域解析系统镜像"
+  ]
+ },
+ {
+  "name": "sel-region-case",
+  "op": "select_region_image",
+  "input": {
+   "region": " AP-Singapore-1 ",
+   "arch": "aarch64",
+   "os_name": "Debian",
+   "os_version": "13",
+   "images": [
+    {
+     "display-name": "Debian-aarch64",
+     "id": "id-1"
+    }
+   ]
+  },
+  "expected": [
+   true,
+   "id-1"
+  ]
+ },
+ {
+  "name": "sel-not-list",
+  "op": "select_region_image",
+  "input": {
+   "region": "ap-singapore-1",
+   "arch": "aarch64",
+   "os_name": "Debian",
+   "os_version": "13",
+   "images": {
+    "x": 1
+   }
+  },
+  "expected": [
+   false,
+   "列出 ap-singapore-1 区的 Debian 13 镜像失败：镜像列表返回异常（不是列表）"
+  ]
+ },
+ {
+  "name": "sel-empty",
+  "op": "select_region_image",
+  "input": {
+   "region": "ap-singapore-1",
+   "arch": "aarch64",
+   "os_name": "Debian",
+   "os_version": "13",
+   "images": []
+  },
+  "expected": [
+   false,
+   "在 ap-singapore-1 区找不到 aarch64 架构的 Debian 13 镜像：请确认该区域有该系统镜像，或先在 region_plans.json 里给该账号+区域配好镜像 OCID。"
+  ]
+ },
+ {
+  "name": "sel-no-id",
+  "op": "select_region_image",
+  "input": {
+   "region": "ap-singapore-1",
+   "arch": "aarch64",
+   "os_name": "Debian",
+   "os_version": "13",
+   "images": [
+    {
+     "display-name": "Debian-aarch64",
+     "id": null,
+     "time-created": "2026-01-01"
+    }
+   ]
+  },
+  "expected": [
+   false,
+   "在 ap-singapore-1 区找不到 aarch64 架构的 Debian 13 镜像：请确认该区域有该系统镜像，或先在 region_plans.json 里给该账号+区域配好镜像 OCID。"
+  ]
+ },
+ {
+  "name": "sel-alt-fields",
+  "op": "select_region_image",
+  "input": {
+   "region": "ap-singapore-1",
+   "arch": "aarch64",
+   "os_name": "Debian",
+   "os_version": "13",
+   "images": [
+    {
+     "display_name": "Debian-aarch64",
+     "id": "id-alt",
+     "time_created": "2026-01-02"
+    }
+   ]
+  },
+  "expected": [
+   true,
+   "id-alt"
+  ]
+ },
+ {
+  "name": "sel-non-dict",
+  "op": "select_region_image",
+  "input": {
+   "region": "ap-singapore-1",
+   "arch": "aarch64",
+   "os_name": "Debian",
+   "os_version": "13",
+   "images": [
+    "x",
+    {
+     "display-name": "Debian-aarch64",
+     "id": "id-2"
+    }
+   ]
+  },
+  "expected": [
+   true,
+   "id-2"
+  ]
+ },
+ {
+  "name": "fb-ok",
+  "op": "resolve_fallback",
+  "input": {
+   "lookup_ok": true,
+   "lookup_value": "id-live",
+   "lookup_error": "boom",
+   "region": "ap-singapore-1",
+   "fallback_id": "ocid1.image.oc1.ap-singapore-1.aaaa"
+  },
+  "expected": [
+   true,
+   "id-live"
+  ]
+ },
+ {
+  "name": "fb-same-region",
+  "op": "resolve_fallback",
+  "input": {
+   "lookup_ok": false,
+   "lookup_value": null,
+   "lookup_error": "boom",
+   "region": "ap-singapore-1",
+   "fallback_id": "ocid1.image.oc1.ap-singapore-1.aaaa"
+  },
+  "expected": [
+   true,
+   "ocid1.image.oc1.ap-singapore-1.aaaa"
+  ]
+ },
+ {
+  "name": "fb-other-region",
+  "op": "resolve_fallback",
+  "input": {
+   "lookup_ok": false,
+   "lookup_value": null,
+   "lookup_error": "boom",
+   "region": "ap-singapore-1",
+   "fallback_id": "ocid1.image.oc1.us-chicago-1.aaaa"
+  },
+  "expected": [
+   false,
+   "boom（fallback 镜像不是 ap-singapore-1 区的有效 OCID，未回落到异区镜像）"
+  ]
+ },
+ {
+  "name": "fb-placeholder",
+  "op": "resolve_fallback",
+  "input": {
+   "lookup_ok": false,
+   "lookup_value": null,
+   "lookup_error": "boom",
+   "region": "ap-singapore-1",
+   "fallback_id": "ocid1.image.oc1.ap-singapore-1.xxxxxxxx"
+  },
+  "expected": [
+   false,
+   "boom（fallback 镜像不是 ap-singapore-1 区的有效 OCID，未回落到异区镜像）"
+  ]
+ },
+ {
+  "name": "fb-empty",
+  "op": "resolve_fallback",
+  "input": {
+   "lookup_ok": false,
+   "lookup_value": null,
+   "lookup_error": "boom",
+   "region": "ap-singapore-1",
+   "fallback_id": "  "
+  },
+  "expected": [
+   false,
+   "boom（fallback 镜像不是 ap-singapore-1 区的有效 OCID，未回落到异区镜像）"
+  ]
+ },
+ {
+  "name": "fb-none",
+  "op": "resolve_fallback",
+  "input": {
+   "lookup_ok": false,
+   "lookup_value": null,
+   "lookup_error": "boom",
+   "region": "ap-singapore-1",
+   "fallback_id": null
+  },
+  "expected": [
+   false,
+   "boom（fallback 镜像不是 ap-singapore-1 区的有效 OCID，未回落到异区镜像）"
+  ]
+ },
+ {
+  "name": "fb-region-case",
+  "op": "resolve_fallback",
+  "input": {
+   "lookup_ok": false,
+   "lookup_value": null,
+   "lookup_error": "boom",
+   "region": "AP-SINGAPORE-1",
+   "fallback_id": "ocid1.image.oc1.ap-singapore-1.aaaa"
+  },
+  "expected": [
+   true,
+   "ocid1.image.oc1.ap-singapore-1.aaaa"
+  ]
+ },
+ {
+  "name": "fb-strip",
+  "op": "resolve_fallback",
+  "input": {
+   "lookup_ok": false,
+   "lookup_value": null,
+   "lookup_error": "boom",
+   "region": "ap-singapore-1",
+   "fallback_id": "  ocid1.image.oc1.ap-singapore-1.aaaa  "
+  },
+  "expected": [
+   true,
+   "ocid1.image.oc1.ap-singapore-1.aaaa"
+  ]
+ }
+]
