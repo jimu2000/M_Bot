@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.46] - 2026-12-25
+
+- **batch33 pure-logic Rust module (shadow pool)**: `rust/batch33-core/` (oci/boot_swap, 8 ops, differential 51/51, error envelopes 3/3, fuzz 800/800, cargo test 4/4); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, sole direct dependency serde_json. Not wired to execution; Python fallback on failure, Python sources kept in sync.
+
 ## [3.45] - 2026-12-25
 
 - **batch24 pure-logic Rust module (shadow pool)**: `rust/batch24-core/` (oci/iam_authz, 4 ops: action_label/role_allowed/authorize/billing_allowed; 23 actions, iam_admin 15, readonly 4, protected-target and Administrators-group guards; differential 94/94, error envelopes 3/3, cargo test 4/4, fuzz 400/400); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, sole direct dependency serde_json. Acceptance verified against oci/iam_authz.py source, adding short-OCID ???? and non-string target semantics. Not wired to execution; Python fallback on failure, Python sources kept in sync.

@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.46] - 2026-12-25
+
+- **batch33 纯逻辑 Rust 入仓（影子池）**：`rust/batch33-core/`（oci/boot_swap 8 ops，差分 51/51、错误信封 3/3、fuzz 800/800、cargo test 4/4）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
+
 ## [3.45] - 2026-12-25
 
 - **batch24 纯逻辑 Rust 入仓（影子池）**：`rust/batch24-core/`（oci/iam_authz 4 ops：action_label/role_allowed/authorize/billing_allowed，动作表 23 项、iam_admin 15 项、readonly 4 项、受保护目标与 Administrators 组守卫，差分 94/94、错误信封 3/3、cargo test 4/4、fuzz 400/400）；schema_version=1 JSON stdin/stdout、stdin 1MiB 上限，直接依赖仅 serde_json。老大验收对 oci/iam_authz.py 原文核对并补短 OCID ????/非字符串 target 语义。不接执行、失败回退 Python，Python 源码同步保留。
