@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.42] - 2026-12-25
+
+- **恢复看门狗审计附带三项（老三 fix3）**：SSH 执行恢复记录端口优先（`_PINNED_SSH_PORTS` 缓存+凭据库查记录端口，顺序记录→默认→22，IPv6 开/关透传 instance_id，设置端口同步钉缓存，自定义端口存量机器不再连不上）；恢复 `command_sent` 防重发守卫（命令已发出后读结果失败不再换端口/认证重发，非幂等命令不重复执行）；`scripts/vps_security_guard.sh` 恢复可执行位 755（cron 直接执行不再权限拒绝）。新增单测 11 例，连前两批共 50/50 通过。
+
 ## [3.41] - 2026-12-25
 
 - **补英文 README 缺项**：`md/en/README.md` 补项目结构（Project structure，含 rust/）、License 著作权保留全文、MCP 服务器可信本地/profile 固定/角色校验说明、收信邮箱（cloudflare_temp_email Worker、随机地址、验证码识别、菜单 53、Bark/TG 通知）；中文 README 项目结构同步补 rust/ 一行；CHANGELOG 双语头部新增本条。纯文档，不改代码、不部署。
