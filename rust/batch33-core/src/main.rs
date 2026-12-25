@@ -144,7 +144,7 @@ fn wait_attachment_decision(attachment: &Value, boot_id: &Value,
     }
     if num(elapsed).0 >= num(timeout).0 {
         return json!([false, format!(
-            "等待实例挂上启动盘 …{}超时（{} 秒）",
+            "等待实例挂上启动盘 …{} 超时（{} 秒）",
             tail4(&py_str(boot_id)), py_str(timeout))]);
     }
     json!(["wait", attachment])
@@ -311,7 +311,7 @@ mod tests {
         assert!(t[1].as_str().unwrap().contains("['RUNNING', 'STOPPED']"));
         let a = wait_attachment_decision(&Value::Null, &json!("vol-1234"),
                                          &json!(300), &json!(300));
-        assert!(a[1].as_str().unwrap().contains("…1234超时"));
+        assert!(a[1].as_str().unwrap().contains("…1234 超时"));
     }
     #[test]
     fn replace_branches() {

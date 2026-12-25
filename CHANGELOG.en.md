@@ -7,6 +7,11 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.47] - 2026-12-25
+
+- **batch34 pure-logic Rust module (shadow pool)**: `rust/batch34-core/` (oci/instance, 8 ops, differential 57/57, error envelopes 3/3, fuzz 800/800, cargo test 4/4); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, sole direct dependency serde_json. Not wired to execution; Python fallback on failure, Python sources kept in sync.
+- **Fix batch33 timeout wording space**: wait_attachment_decision timeout text regains the space between the last-4 tail and the timeout wording, matching oci/boot_swap.py (pure_spec/Rust/SPEC/fixtures synced, differential 51/51, fuzz 800/800 re-run passing).
+
 ## [3.46] - 2026-12-25
 
 - **batch33 pure-logic Rust module (shadow pool)**: `rust/batch33-core/` (oci/boot_swap, 8 ops, differential 51/51, error envelopes 3/3, fuzz 800/800, cargo test 4/4); schema_version=1 JSON stdin/stdout, 1MiB stdin cap, sole direct dependency serde_json. Not wired to execution; Python fallback on failure, Python sources kept in sync.
