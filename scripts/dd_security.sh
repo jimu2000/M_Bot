@@ -340,27 +340,50 @@ else
 fi
 echo "当前拥塞算法：$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo 未知)"
 
-# ---------- UFW 防火墙（用户 2026-12-06 定） ----------
-# 装 UFW、放行 SSH 端口（自动识别，跟随系统实际端口，不写死）+ 80/443，
-# 启用。放在 fail2ban 前面，这样 fail2ban 的 banaction 能选上 ufw。
-# LXC 容器上 UFW 可能启用不了（内核模块受限）：失败只警告不退出，
-# set -e 下用 || 接住，不拖垮后面的安装。
+# ---------- UFW 防火墙（用户 2026-12-06 定；P0 修复 2026-12-26） ----------
+# 顺序：先加并核验新 SSH/80/443（带 comment 标记 mbot-dd-security），
+# 再清理带标记的过期规则，最后 default deny+enable。
+# P0-1 防锁机：allow 失败或 ufw show added 核验不到 SSH 规则，或
+# SSH_PORT!=SSH_TARGET_PORT，跳过清理与 enable，note_failure。
+# P0-2 防误删：清理只删带 mbot-dd-security 标记且端口不在
+# {SSH_PORT,80,443} 的 ALLOW IN；无标记自定义规则一律保留。
 echo "--- UFW 防火墙：SSH 端口 $SSH_PORT + 80/443 ---"
 UFW_OK=0
+ufw_allow_verified() {
+    local _added
+    _added="$(ufw show added 2>/dev/null)" || return 1
+    printf '%s\n' "$_added" | grep -E "^ufw allow $1/tcp([[:space:]]|$).*mbot-dd-security" >/dev/null
+}
 if command -v ufw >/dev/null 2>&1; then
-    ufw default deny incoming >/dev/null 2>&1 || note_failure "ufw-default-deny"
-    ufw default allow outgoing >/dev/null 2>&1 || note_failure "ufw-default-outgoing"
-    ufw allow "$SSH_PORT"/tcp >/dev/null 2>&1 || note_failure "ufw-allow-ssh"
-    ufw allow 80/tcp >/dev/null 2>&1 || note_failure "ufw-allow-80"
-    ufw allow 443/tcp >/dev/null 2>&1 || note_failure "ufw-allow-443"
-    # 删除旧 ALLOW 规则（非 SSH/80/443），倒序删防编号漂移。
-    # 无多余规则时 grep -v 无输出返回 1，pipefail+set -e 会误杀脚本
-    # （2026-12-25 .35 实测死在此处）；整条管道加 || true 兜底。
-    { ufw status numbered 2>/dev/null | grep -E 'ALLOW IN' | grep -vE "^\[[[:space:]]*[0-9]+\][[:space:]]+(${SSH_PORT}|80|443)/tcp[[:space:]]" | sed -E 's/^\[[[:space:]]*([0-9]+)\].*/\1/' | sort -rn | while read -r _n; do ufw --force delete "$_n" >/dev/null 2>&1 || true; done; } || true
-    if ufw --force enable >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi 'Status: active'; then
-        UFW_OK=1; echo "UFW 已启用（默认拒绝入站，SSH $SSH_PORT、80、443 已放行）。"
-    else
-        note_failure "ufw-enable"; echo "警告：UFW 启用失败（可能是 LXC 容器），防火墙未生效。"
+    _ufw_ok=1
+    if [ "$SSH_PORT" != "$SSH_TARGET_PORT" ]; then
+        note_failure "ufw-ssh-port-mismatch"; echo "警告：SSH 端口 $SSH_PORT 与目标 $SSH_TARGET_PORT 不一致，跳过 UFW 启用防锁机。"; _ufw_ok=0
+    fi
+    if [ "$_ufw_ok" = 1 ]; then
+        ufw allow "$SSH_PORT"/tcp comment 'mbot-dd-security' >/dev/null 2>&1 || { note_failure "ufw-allow-ssh"; _ufw_ok=0; }
+        ufw allow 80/tcp comment 'mbot-dd-security' >/dev/null 2>&1 || { note_failure "ufw-allow-80"; _ufw_ok=0; }
+        ufw allow 443/tcp comment 'mbot-dd-security' >/dev/null 2>&1 || { note_failure "ufw-allow-443"; _ufw_ok=0; }
+    fi
+    if [ "$_ufw_ok" = 1 ]; then
+        for _p in "$SSH_PORT" 80 443; do
+            ufw_allow_verified "$_p" || { note_failure "ufw-allow-verify-$_p"; echo "警告：未核验到 $_p/tcp 标记规则，跳过 UFW 启用防锁机。"; _ufw_ok=0; }
+        done
+    fi
+    if [ "$_ufw_ok" = 1 ]; then
+        # 清理带标记过期规则（ufw 未启用时 status 不列规则，无可清理，属正常）
+        _ufw_numbered="$(ufw status numbered 2>/dev/null || true)"
+        _ufw_delete_nums="$(printf '%s\n' "$_ufw_numbered" | grep -E 'ALLOW IN.*mbot-dd-security' | grep -vE "^\[[[:space:]]*[0-9]+\][[:space:]]+(${SSH_PORT}|80|443)/tcp[[:space:]]" | sed -E 's/^\[[[:space:]]*([0-9]+)\].*/\1/' | sort -rn || true)"
+        for _n in $_ufw_delete_nums; do
+            ufw --force delete "$_n" >/dev/null 2>&1 || note_failure "ufw-stale-cleanup"
+        done
+        ufw default deny incoming >/dev/null 2>&1 || note_failure "ufw-default-deny"
+        ufw default allow outgoing >/dev/null 2>&1 || note_failure "ufw-default-outgoing"
+        _ufw_status=""
+        if ufw --force enable >/dev/null 2>&1; then _ufw_status="$(ufw status 2>/dev/null || true)"; fi
+        case "$_ufw_status" in
+            *"Status: active"*) UFW_OK=1; echo "UFW 已启用（SSH $SSH_PORT、80、443 已放行并核验）。" ;;
+            *) note_failure "ufw-enable"; echo "警告：UFW 启用失败（可能是 LXC 容器），防火墙未生效。" ;;
+        esac
     fi
     ufw status 2>&1 | head -10 || true
 else
