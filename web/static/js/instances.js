@@ -176,7 +176,8 @@
   async function loadActiveChangeIpTasks() {
     var data;
     try {
-      data = await MBot.api("/api/tasks");
+      /* 摘要列表：运行中任务全回，只需 kind/status/detail/label。 */
+      data = await MBot.api("/api/tasks?limit=100");
     } catch (err) {
       return;
     }
@@ -200,7 +201,7 @@
       if (!entry || entry.taskId) return;
       await new Promise(function (resolve) { setTimeout(resolve, 500); });
       try {
-        var data = await MBot.api("/api/tasks");
+        var data = await MBot.api("/api/tasks?limit=100");
         var tasks = data.tasks || [];
         var match = tasks.find(function (task) {
           return task.kind === "change-ip"

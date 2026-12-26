@@ -7,6 +7,11 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.59] - 2026-12-26
+
+- **Menu lag optimizations (A-F)**: `/api/tasks` now returns a summary payload with `limit=100` (sample 3.70MB -> 60KB, ~1.7KB gzipped); version-hashed static assets get `immutable` long caching plus gzip; Telegram menus send a placeholder message then edit it in place, with cost lookups parallelized and capped at concurrency 3; cloudreport reuses the shared cache; blocking objectstorage/rescue calls moved to `to_thread`; `oci_cache` gains warm-up eviction and negative-cache backoff to avoid cold-start and failure-retry latency amplification.
+- **Security audit (local static audit + Gemini; no GPT channel available)**: no P0; two P1s and six P2s fixed, related test suites all passing (including new `tests/test_menu_perf_optimizations.py` and updated cloudreport/perf/oci_cache/handlers_extra cases).
+
 ## [3.58] - 2026-12-26
 
 - **batch109-batch119 pure-logic Rust shadow cores unified into the repo**: `rust/batch109-core/` (tgbot/bind_domain, 27 ops, differential 6153/6153), `rust/batch110-core/` (tgbot small modules, 37 ops, 9460/9460), `rust/batch111-core/` (tgbot/watchdog_auto, 21 ops, 4194/4194), `rust/batch112-core/` (mbot_config, 27 ops, 1080/1080), `rust/batch113-core/` (mcp_server, 27 ops, 1674/1674), `rust/batch114-core/` (tgbot/i18n, 14 ops, 2115/2115), `rust/batch115-core/` (tgbot/boot_form, 32 ops, 3424/3424), `rust/batch116-core/` (clouds/cloudflare, 22 ops, 972/972), `rust/batch117-core/` (scripts/oracle_traffic_guard, 32 ops, 1631/1631), `rust/batch118-core/` (clouds small modules, 9 ops, 1141/1141), `rust/batch119-core/` (scripts/auto_release, 8 ops, 656/656); 32500/32500 differential cases total, schema_version=1 JSON stdin/stdout, 1MiB stdin cap with explicit rejection (take(1048577), unified `input exceeds 1MiB` message), 3/3 error envelopes each, fuzz all passing, sole direct dependency serde_json. Not hooked into execution, Python fallback retained, Python sources kept in parallel.

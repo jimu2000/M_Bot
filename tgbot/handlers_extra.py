@@ -48,6 +48,7 @@
 后 patch。
 """
 
+import asyncio
 import html
 import ipaddress
 import json
@@ -731,6 +732,60 @@ async def _reply(update, context, text, reply_markup=None,
     return await menu_tracker.reply(
         update, context, text, reply_markup=reply_markup,
         parse_mode=parse_mode)
+
+
+# 菜单占位：点完菜单先 ack + 就地 edit「正在查询…」，结果回来再
+# edit 同一条消息。原来多数菜单点完静止等 OCI（数秒到十几秒），
+# 用户以为没点上、反复点。占位/结果都复用 menu_tracker.safe_edit
+# （内容相同跳过、message not modified 容错、消息已删降级新发）。
+async def _show_loading(update, context):
+    """回调 ack 后立即占位 edit 查询中；非回调（命令触发）返回 False。
+
+    ack/edit 失败都吞掉（占位只是提示，不能挡住真正的查询）；
+    返回 True 表示占位已显示，结果应走 _finish_loading 就地 edit。
+    """
+    query = update.callback_query
+    if query is None:
+        return False
+    try:
+        await query.answer()
+    except Exception:  # noqa: BLE001 - 已 ack 过等情形，忽略
+        pass
+    try:
+        await menu_tracker.safe_edit(
+            query, bot_i18n.tr(update, context, "common.loading"))
+    except Exception as exc:  # noqa: BLE001 - 占位失败不挡查询
+        logger.debug("菜单占位 edit 失败（继续查询）：%s", exc)
+        return False
+    return True
+
+
+async def _finish_loading(update, context, text, reply_markup=None,
+                          parse_mode=None):
+    """把结果就地 edit 进占位消息；无回调/编辑失败退回 _reply 新发。
+
+    就地 edit 后同步 menu_tracker 的活动选择框跟踪：带键盘的结果
+    就是新的活动菜单（记 message_id），不带键盘则清跟踪——否则
+    下一次 _reply 会把这条结果当旧选择框删掉。
+    """
+    query = update.callback_query
+    if query is not None and getattr(query, "message", None) is not None:
+        try:
+            sent = await menu_tracker.safe_edit(
+                query, text, reply_markup=reply_markup,
+                parse_mode=parse_mode)
+        except Exception as exc:  # noqa: BLE001 - 编辑失败就新发一条
+            logger.debug("结果就地 edit 失败，改发新消息：%s", exc)
+        else:
+            message_id = getattr(sent, "message_id", None) or \
+                getattr(query.message, "message_id", None)
+            if reply_markup is not None and message_id is not None:
+                context.user_data[menu_tracker.LIVE_MENU_KEY] = message_id
+            else:
+                menu_tracker.forget_live_menu(context)
+            return sent
+    return await _reply(update, context, text,
+                        reply_markup=reply_markup, parse_mode=parse_mode)
 
 
 async def _edit_changeip_progress(context, progress, text):
@@ -3067,16 +3122,14 @@ async def handle_quota(update, context):
     转圈要转满整个查询（原来 query.answer() 只在最后的 _reply
     里才发生）。
     """
-    query = update.callback_query
-    if query is not None:
-        await query.answer()
+    await _show_loading(update, context)
     counts = await run_sync(get_profile_region_counts)
     labels = {name: bot_config.profile_display_name(name, counts.get(name))
               for name in bot_config.PROFILES}
-    await _reply(update, context, bot_i18n.tr(update, context,
-                                              "quota.choose_account"),
-                 reply_markup=quota_accounts_keyboard(
-                     labels, lang=lang_of(update, context)))
+    await _finish_loading(update, context, bot_i18n.tr(
+        update, context, "quota.choose_account"),
+        reply_markup=quota_accounts_keyboard(
+            labels, lang=lang_of(update, context)))
 
 
 @require_allowed
@@ -3089,9 +3142,7 @@ async def quota_callback(update, context):
     先应答再查 OCI（同 handle_quota）：点开账号/区域要查额度，
     不先 answer 转圈转满整个查询。
     """
-    query = update.callback_query
-    if query is not None:
-        await query.answer()
+    await _show_loading(update, context)
     parts = _callback_data(update).split(":")
     action = parts[1] if len(parts) > 1 else ""
     if action == "list":
@@ -3103,19 +3154,19 @@ async def quota_callback(update, context):
     if action == "region" and len(parts) == 4:
         await _quota_region(update, context, parts[2], parts[3])
         return
-    await _reply(update, context, bot_i18n.tr(update, context,
-                                              "quota.invalid_op"),
-                 reply_markup=back_to_oracle_keyboard(
-                     lang=lang_of(update, context)))
+    await _finish_loading(update, context, bot_i18n.tr(
+        update, context, "quota.invalid_op"),
+        reply_markup=back_to_oracle_keyboard(
+            lang=lang_of(update, context)))
 
 
 async def _quota_account(update, context, profile):
     """点开账号：多区订阅出二级区域菜单；单区直接显示该区额度。"""
     if profile not in bot_config.PROFILES:
-        await _reply(update, context, bot_i18n.tr(update, context,
-                                                  "quota.no_account"),
-                     reply_markup=back_to_oracle_keyboard(
-                         lang=lang_of(update, context)))
+        await _finish_loading(update, context, bot_i18n.tr(
+            update, context, "quota.no_account"),
+            reply_markup=back_to_oracle_keyboard(
+                lang=lang_of(update, context)))
         return
     regions = (await run_sync(get_profile_regions)).get(profile)
     if not regions:
@@ -3129,20 +3180,19 @@ async def _quota_account(update, context, profile):
         await _show_quota(update, context, profile, code, multi=False)
         return
     label = bot_config.profile_display_name(profile, len(regions))
-    await _reply(update, context, bot_i18n.tr(update, context,
-                                              "quota.choose_region",
-                                              label=label),
-                 reply_markup=quota_regions_keyboard(
-                     profile, regions, lang=lang_of(update, context)))
+    await _finish_loading(update, context, bot_i18n.tr(
+        update, context, "quota.choose_region", label=label),
+        reply_markup=quota_regions_keyboard(
+            profile, regions, lang=lang_of(update, context)))
 
 
 async def _quota_region(update, context, profile, region):
     """点开区域：显示该账号在该区域的免费额度。"""
     if profile not in bot_config.PROFILES:
-        await _reply(update, context, bot_i18n.tr(update, context,
-                                                  "quota.no_account"),
-                     reply_markup=back_to_oracle_keyboard(
-                         lang=lang_of(update, context)))
+        await _finish_loading(update, context, bot_i18n.tr(
+            update, context, "quota.no_account"),
+            reply_markup=back_to_oracle_keyboard(
+                lang=lang_of(update, context)))
         return
     await _show_quota(update, context, profile, region, multi=True)
 
@@ -3156,7 +3206,7 @@ async def _show_quota(update, context, profile, region, multi):
         summary = await run_sync(get_free_tier_summary, cli,
                                  cfg["compartment_id"])
     except Exception as exc:  # noqa: BLE001 - 任何 OCI 异常都转成提示
-        await _reply(update, context, fmt_error(exc, lang=lang))
+        await _finish_loading(update, context, fmt_error(exc, lang=lang))
         return
     label = bot_config.get_region_label(cfg["region"])
     if region != cfg["region"]:
@@ -3167,8 +3217,9 @@ async def _show_quota(update, context, profile, region, multi):
         callback_data=(f"q:acct:{profile}" if multi else "q:list"))],
         [InlineKeyboardButton(bot_i18n.t(lang, "common.back_oracle"),
                               callback_data="o:menu")]]
-    await _reply(update, context, fmt_quota_summary(summary, label, lang=lang),
-                 reply_markup=InlineKeyboardMarkup(rows))
+    await _finish_loading(update, context,
+                          fmt_quota_summary(summary, label, lang=lang),
+                          reply_markup=InlineKeyboardMarkup(rows))
 
 
 # ---- 19. 近 3 月流量查询 / 25. 近 3 月花费查询 ----
@@ -3337,14 +3388,15 @@ async def handle_traffic(update, context):
     每台下面带看门狗状态行与开关按钮（v1.21.0：点开启安装用户自己的
     流量看门狗脚本，点关闭摘 cron 并解除熔断/限速）。
     """
+    await _show_loading(update, context)
     try:
         entries = await _fetch_instance_traffic(context)
     except Exception as exc:  # noqa: BLE001
-        await _reply(update, context, fmt_error(
+        await _finish_loading(update, context, fmt_error(
             exc, lang=lang_of(update, context)))
         return
     context.user_data["traffic_entries"] = entries
-    await _reply(update, context, fmt_instance_traffic(
+    await _finish_loading(update, context, fmt_instance_traffic(
         entries, lang=lang_of(update, context)),
         reply_markup=traffic_keyboard(entries,
                                       lang=lang_of(update, context)))
@@ -3492,19 +3544,28 @@ async def handle_cost(update, context):
     与订阅信息 / 一键测活同款：遍历全部 profile，单账号失败不影响
     其他账号，最后附合计。
     """
+    await _show_loading(update, context)
     counts = await run_sync(get_profile_region_counts)
-    entries = []
-    for name in bot_config.PROFILES:
+    # 多账号并行查（限 3 路）：原来逐账号串行跑 OCI CLI 子进程，
+    # 每账号 3-5 秒、3 账号就是十几秒静止；gather 保序，合计与
+    # 展示顺序不变，单账号失败仍只标该账号。
+    semaphore = asyncio.Semaphore(3)
+
+    async def _cost_entry(name):
         label = bot_config.profile_display_name(name, counts.get(name))
-        try:
-            cfg = bot_config.get_profile_config(name)
-            cli = bot_config.get_oci_client(profile=name)
-            items = await run_sync(fetch_usage_summary, cli,
-                                   cfg["compartment_id"], "MONTHLY")
-            entries.append((label, items))
-        except Exception:  # noqa: BLE001 - 单账号失败不影响其他账号
-            entries.append((label, None))
-    await _reply(update, context, fmt_usage_totals(
+        async with semaphore:
+            try:
+                cfg = bot_config.get_profile_config(name)
+                cli = bot_config.get_oci_client(profile=name)
+                items = await run_sync(fetch_usage_summary, cli,
+                                       cfg["compartment_id"], "MONTHLY")
+                return (label, items)
+            except Exception:  # noqa: BLE001 - 单账号失败不影响其他账号
+                return (label, None)
+
+    entries = list(await asyncio.gather(
+        *(_cost_entry(name) for name in bot_config.PROFILES)))
+    await _finish_loading(update, context, fmt_usage_totals(
         entries, lang=lang_of(update, context)),
         reply_markup=back_to_oracle_keyboard(
             lang=lang_of(update, context)))
@@ -4313,6 +4374,7 @@ async def handle_health(update, context):
     账号用主区中文名显示（多区账号后缀区数，与订阅信息页一致；
     v1.15.0 修：原来直接显示 DEFAULT / ACCOUNT2 等配置键名）。
     """
+    await _show_loading(update, context)
     counts = await run_sync(get_profile_region_counts)
     lang = lang_of(update, context)
     lines = [bot_i18n.t(lang, "health.title_line"), ""]
@@ -4329,8 +4391,8 @@ async def handle_health(update, context):
                                     total=len(instances), running=running))
         except Exception as exc:  # noqa: BLE001 - 单账号报错不影响其他账号
             lines.append(f"• {label}：{fmt_error(exc, lang=lang)}")
-    await _reply(update, context, "\n".join(lines),
-                 reply_markup=back_to_oracle_keyboard(lang=lang))
+    await _finish_loading(update, context, "\n".join(lines),
+                          reply_markup=back_to_oracle_keyboard(lang=lang))
 
 
 # ---- 21. 任务管理：运行中 / 失败 / 成功 / 全部 ----
@@ -5175,6 +5237,7 @@ async def handle_volumes(update, context):
     都不显示，屏蔽掉）；过滤放在这里（存列表之前），文字、按钮与
     回调下标都按过滤后的列表来，不会错位。
     """
+    await _show_loading(update, context)
     cli = get_cli(context)
     compartment = get_compartment(context)
     try:
@@ -5182,14 +5245,16 @@ async def handle_volumes(update, context):
         orphans = await run_sync(list_orphan_boot_volumes, cli, compartment)
         total = await run_sync(total_boot_volume_gb, cli, compartment)
     except Exception as exc:  # noqa: BLE001
-        await _reply(update, context, fmt_error(exc))
+        await _finish_loading(update, context, fmt_error(exc))
         return
     volumes = [v for v in volumes
                if (v.get("lifecycle-state") or "").upper()
                not in ("TERMINATED", "TERMINATING")]
     store_volumes(context, volumes)
-    await _reply(update, context, fmt_volume_list(volumes, orphans, total),
-                 reply_markup=volume_list_keyboard(volumes, orphans))
+    await _finish_loading(update, context,
+                          fmt_volume_list(volumes, orphans, total),
+                          reply_markup=volume_list_keyboard(volumes,
+                                                            orphans))
 
 
 @require_allowed

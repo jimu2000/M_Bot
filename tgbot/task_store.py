@@ -36,6 +36,7 @@ MBOT_TASKS_ALLOWED_DIRS 白名单）下的文件，其余路径直接拒绝。
 取消监听线程（start_cancel_watcher）轮询到后置本地 stop_event。
 """
 
+import copy
 import fcntl
 import hashlib
 import hmac
@@ -317,23 +318,136 @@ def _normalize(record):
     return record
 
 
+# 只读路径的 mtime 内存缓存：path -> ((ino, mtime_ns, size), records)。
+# 任务列表每 5 秒轮询一次，tasks.json 可达数 MB（logs/result 全在
+# 里面），每次全文件 json.load + 全量脱敏是面板卡顿主因之一。写盘
+# 是原子替换（os.replace 换 inode），签名 (ino, mtime_ns, size)
+# 任一变化即重读；签名不变直接用缓存的解析结果。只给只读路径
+# （load_records / get_record / summary_records）用：写路径
+# （create/update/delete 等持锁读-改-写）仍直读文件，绝不读缓存，
+# 否则会把对方进程刚写的更新覆盖掉。缓存里的记录只读：对外一律
+# 返回拷贝（dict + logs 列表拷贝），调用方改返回值不污染缓存。
+_RECORDS_CACHE = {}
+_RECORDS_CACHE_LOCK = threading.Lock()
+# 摘要视图里单行文本（detail / last_message）的截断上限（字符）：
+# 列表页只显示一行进度，超长单行（粘贴的脚本报错等）截断防撑爆响应。
+SUMMARY_TEXT_MAX_CHARS = 500
+# 摘要视图保留的字段（白名单）：logs / result / grab_spec 等大字段
+# 一律不进列表响应，详情走 GET /api/tasks/{id} 的 public_record。
+SUMMARY_FIELDS = ("id", "kind", "status", "detail", "label",
+                  "created_at", "origin", "cancel_requested")
+
+
+def _records_signature(path):
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (st.st_ino, st.st_mtime_ns, st.st_size)
+
+
+def _read_records_cached(path):
+    """读记录列表（mtime 缓存版，只读路径用；返回缓存本体，只读）。"""
+    signature = _records_signature(path)
+    if signature is None:
+        with _RECORDS_CACHE_LOCK:
+            _RECORDS_CACHE.pop(path, None)
+        return []
+    with _RECORDS_CACHE_LOCK:
+        entry = _RECORDS_CACHE.get(path)
+        if entry is not None and entry[0] == signature:
+            return entry[1]
+    records = _read_records_unlocked(path)
+    # 存读之前的签名：读期间文件被替换时，下次签名必不同、必然重读，
+    # 不会把新旧混合的结果当成当前版本长期缓存。
+    with _RECORDS_CACHE_LOCK:
+        _RECORDS_CACHE[path] = (signature, records)
+    return records
+
+
+def _copy_record(record):
+    """记录拷贝：防调用方改缓存本体。
+
+    浅拷贝不够：result / grab_spec 是嵌套 dict，与缓存共享引用时
+    调用方改嵌套字段会污染 mtime 缓存、串到后续请求（审计实测）。
+    嵌套 dict/list 一律 deepcopy；标量与 logs 字符串列表浅拷贝。
+    """
+    copied = {}
+    for key, value in record.items():
+        if isinstance(value, (dict, list)):
+            copied[key] = copy.deepcopy(value)
+        else:
+            copied[key] = value
+    return _normalize(copied)
+
+
 def load_records(path=None):
     """读全部任务记录（公开视图，不含 stop_event）。
 
     读不加锁：写盘是原子替换（临时文件 + os.replace），读永远
     看不到写一半的文件；不加锁也避免只读轮询（取消监听）创建
-    锁文件，干扰测试的临时目录清理。
+    锁文件，干扰测试的临时目录清理。解析结果按文件签名缓存
+    （见 _read_records_cached），文件没变时不重复 json.load。
     """
     path = path or tasks_path()
-    return [_normalize(dict(r)) for r in _read_records_unlocked(path)]
+    return [_copy_record(r) for r in _read_records_cached(path)]
 
 
 def get_record(path, task_id):
     """取一条任务记录；不存在返回 None（读不加锁，见 load_records）。"""
-    for record in _read_records_unlocked(path):
+    for record in _read_records_cached(path):
         if record.get("id") == task_id:
-            return _normalize(dict(record))
+            return _copy_record(record)
     return None
+
+
+def summary_record(record):
+    """任务记录的摘要视图（列表接口用）：只留小字段，去掉大字段。
+
+    白名单字段（SUMMARY_FIELDS）+ message/last_message（最新一行
+    进度：优先最后一条日志，退回 detail；脱敏后截断）+ log_count
+    / has_result 标记。logs 全文与 result 只在详情接口返回。
+    detail/label 同 public_record 一样脱敏。
+    """
+    record = _normalize(dict(record))
+    view = {field: record.get(field) for field in SUMMARY_FIELDS}
+    if isinstance(view.get("detail"), str):
+        view["detail"] = redact_sensitive_text(
+            view["detail"])[:SUMMARY_TEXT_MAX_CHARS]
+    if isinstance(view.get("label"), str):
+        view["label"] = redact_sensitive_text(
+            view["label"])[:SUMMARY_TEXT_MAX_CHARS]
+    logs = record.get("logs") if isinstance(record.get("logs"), list) \
+        else []
+    last = str(logs[-1]) if logs else (view.get("detail") or "")
+    last = redact_sensitive_text(last)[:SUMMARY_TEXT_MAX_CHARS]
+    view["message"] = last
+    view["last_message"] = last
+    view["log_count"] = len(logs)
+    view["has_result"] = record.get("result") is not None
+    return view
+
+
+def summary_records(path=None, limit=100):
+    """摘要列表：最近 limit 条 + 全部运行中（pending/running）。
+
+    返回 (summaries, total)：summaries 按注册顺序（与 load_records
+    一致）；运行中的任务哪怕不在最近 limit 条里也全回（前端靠它
+    判断轮询与换 IP 进行中状态，不能被历史任务挤掉）。limit<=0
+    时只回运行中。只对入选记录做摘要（脱敏/截断），其余记录
+    不碰 logs，数 MB 的 tasks.json 列表响应压到几十 KB 量级。
+    """
+    path = path or tasks_path()
+    records = _read_records_cached(path)
+    total = len(records)
+    limit = max(0, int(limit))
+    recent_from = max(0, total - limit) if limit else total
+    summaries = []
+    for index, record in enumerate(records):
+        if index >= recent_from or record.get("status") in (
+                "pending", "running"):
+            summaries.append(summary_record(record))
+    return summaries, total
 
 
 def create_record(path, origin, kind, detail="", label=None,

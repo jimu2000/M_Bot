@@ -80,7 +80,7 @@ FAKE_PROFILES = {
 }
 
 
-def _fake_group(profile):
+def _fake_group(profile, refresh=False):
     """summarize_profile 的假返回值（面板形状的最小子集）。"""
     return {"profile": profile, "region": "ap-singapore-1",
             "instances": {"total": 1, "byState": {"RUNNING": 1}},
@@ -315,7 +315,7 @@ class TestInstancesParallelAndCache(_Base):
 class TestCloudReportParallelAndCache(_Base):
     """GET /api/cloud-report/summary：并行汇总 + 服务端缓存。"""
 
-    def _slow_summarize(self, profile):
+    def _slow_summarize(self, profile, refresh=False):
         time.sleep(0.3)
         return _fake_group(profile)
 
@@ -335,7 +335,7 @@ class TestCloudReportParallelAndCache(_Base):
             ["DEFAULT", "ACCOUNT2", "ACCOUNT3"])
 
     def test_failed_profile_keeps_error_group(self):
-        def _summarize(profile):
+        def _summarize(profile, refresh=False):
             if profile == "ACCOUNT2":
                 raise OCIError("quota exceeded", 500)
             return _fake_group(profile)

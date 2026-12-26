@@ -37,7 +37,8 @@ import subprocess
 import tempfile
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import (APIRouter, Depends, File, HTTPException, Query,
+                     UploadFile)
 from pydantic import BaseModel, Field
 
 from oci.client import OCIError
@@ -597,9 +598,16 @@ def create_instance(body: CreateBody,
 
 
 @router.get("/api/tasks")
-def list_tasks(username: str = Depends(get_current_user)):
-    """任务列表。"""
-    return {"ok": True, "tasks": TASKS.list()}
+def list_tasks(limit: int = Query(default=100, ge=0, le=1000),
+               username: str = Depends(get_current_user)):
+    """任务摘要列表：最近 limit 条（默认 100）+ 全部运行中。
+
+    摘要不含 logs/result 大字段（详情走 GET /api/tasks/{id} 全量）；
+    响应结构向后兼容 {ok, tasks}，另加 total/limit 供前端知总数。
+    前端每 5 秒轮询本接口，全量返回曾达数 MB。
+    """
+    tasks, total = TASKS.list_summary(limit=limit)
+    return {"ok": True, "tasks": tasks, "total": total, "limit": limit}
 
 
 @router.get("/api/tasks/{task_id}")

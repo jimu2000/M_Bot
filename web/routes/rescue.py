@@ -23,6 +23,7 @@ Netboot 向导 / 控制台连接管理。
 必须定义在 /{volume_id} / /{instance_id} 参数路由之前。
 """
 
+import asyncio
 import json
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -397,12 +398,17 @@ async def sftp_start_endpoint(request: Request,
         return error_response("请先选一台待救实例",
                               status_code=400)
     try:
-        cli, compartment_id = resolve_profile(profile, region)
-        result = start_sftp_rescue(
-            cli, compartment_id,
-            instance_id=body.instance_id,
-            arch=body.arch,
-            region=region)
+        # start_sftp_rescue 是同步分钟级流程（查实例/下载/SSH 推送）：
+        # 放线程里跑，不堵事件循环（否则启动期间整个面板全卡住）。
+        def _start():
+            cli, compartment_id = resolve_profile(profile, region)
+            return start_sftp_rescue(
+                cli, compartment_id,
+                instance_id=body.instance_id,
+                arch=body.arch,
+                region=region)
+
+        result = await asyncio.to_thread(_start)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
     except OCIError as exc:

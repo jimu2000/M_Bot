@@ -140,7 +140,8 @@
 
   async function loadTasks() {
     try {
-      var data = await MBot.api("/api/tasks");
+      /* 摘要列表（无 logs/result，含 last_message）；日志点开走详情接口。 */
+      var data = await MBot.api("/api/tasks?limit=100");
       tasks = data.tasks || [];
       render();
       // Auto-poll only while a task is running; stop polling otherwise. 有运行中的任务时自动轮询，否则停掉轮询。
