@@ -15,6 +15,7 @@
 全部接口需登录（Depends(get_current_user)）。
 """
 
+import asyncio
 import os
 import tempfile
 import threading
@@ -222,12 +223,27 @@ async def upload_bucket_object(bucket_name: str,
                               "或显式传 name 参数）", status_code=400)
     tmp_path = None
     try:
-        cli, _compartment_id = resolve_profile(profile, region)
-        namespace = _resolve_namespace(cli)
+        # resolve_profile（可能查订阅区域）/ 查命名空间 / upload_object
+        # 都是同步 OCI CLI 子进程调用（秒级）：放线程里跑，不堵事件
+        # 循环（否则上传期间整个面板其他请求全卡住）。
+        def _resolve():
+            cli, _compartment_id = resolve_profile(profile, region)
+            return cli, _resolve_namespace(cli)
+
+        cli, namespace = await asyncio.to_thread(_resolve)
         tmp_path, _size = await stream_upload_to_temp(file)
-        result = upload_object(cli, bucket_name, object_name, tmp_path,
-                               namespace=namespace,
-                               content_type=file.content_type or None)
+        # to_thread 里的上传取消不掉：请求被取消时若 finally 立刻删
+        # 临时文件，线程还在读它（上传损坏/报错）。shield 后被取消
+        # 也等线程跑完再抛，临时文件删在线程结束之后（审计）。
+        upload_task = asyncio.ensure_future(asyncio.to_thread(
+            upload_object, cli, bucket_name, object_name, tmp_path,
+            namespace=namespace,
+            content_type=file.content_type or None))
+        try:
+            result = await asyncio.shield(upload_task)
+        except asyncio.CancelledError:
+            await upload_task
+            raise
     except ValueError as exc:
         status = 413 if "超过" in str(exc) and "MB 上限" in str(exc) else 400
         return error_response(str(exc), status_code=status)

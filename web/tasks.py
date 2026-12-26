@@ -333,10 +333,24 @@ class TaskRegistry:
             return task_store.public_record(record)
 
     def list(self):
-        """全部任务的公开视图列表（按注册顺序，含机器人建的任务）。"""
+        """全部任务的公开视图列表（按注册顺序，含机器人建的任务）。
+
+        内部调用方用（冲突检查/计划去重，只看 kind/status/detail）；
+        对外列表接口走 list_summary（摘要+限条数），不要把含
+        logs/result 的全量视图直接返给前端轮询。
+        """
         with self._lock:
             return [task_store.public_record(record)
                     for record in task_store.load_records(self.tasks_file)]
+
+    def list_summary(self, limit=100):
+        """任务摘要列表（最近 limit 条 + 全部运行中）与总条数。
+
+        返回 (summaries, total)；摘要不含 logs/result/grab_spec，
+        详情走 get()。见 tgbot.task_store.summary_records。
+        """
+        with self._lock:
+            return task_store.summary_records(self.tasks_file, limit=limit)
 
     def attach(self, task_id):
         """把共享文件里已有的任务接进本进程（启动恢复抢机用）。

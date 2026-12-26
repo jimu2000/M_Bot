@@ -16,13 +16,16 @@ WebSocket 路由（Web SSH 终端）在 web/ssh.py 里，由另一个子代理�
 
 import logging
 import os
+import re
 import sys
 from contextlib import asynccontextmanager
+from urllib.parse import parse_qs
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 
 from web import config
 from web.security import verify_csrf_token
@@ -175,15 +178,50 @@ from web.routes import system as system_routes
 from web.routes import volumes as volumes_routes
 
 
+# 模板给静态资源带的 ?v= 是内容哈希（web/routes/pages.py
+# _asset_version，12 位 hex）：带哈希的 URL 内容变了哈希必变，
+# 可以长缓存 immutable，浏览器连校验请求都不发；无哈希（直连
+# /static/... 或 ?v= 不是哈希形态）保持 no-cache 每次校验，
+# 避免 Safari 启发式缓存旧 JS/CSS（v1.45.0 教训）。
+_ASSET_HASH_RE = re.compile(r"^[0-9a-f]{8,64}$")
+STATIC_IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
+
+
 class NoCacheStaticFiles(StaticFiles):
-    # 静态文件不缓存：每次加载都重新校验，浏览器不按启发式缓存旧 JS/CSS。
-    # Static files must not be cached heuristically: force revalidation on every
-    # load, otherwise Safari keeps serving a stale bundle after a release
-    # (v1.45.0 cloud-report table stayed invisible until this header was added).
+    """静态文件缓存策略：?v=<内容哈希> 长缓存，其余 no-cache。"""
+
     async def get_response(self, path, scope):
         response = await super().get_response(path, scope)
-        response.headers["Cache-Control"] = "no-cache"
+        query = parse_qs((scope.get("query_string") or b"").decode(
+            "latin-1", "replace"))
+        version = (query.get("v") or [""])[0]
+        # 必须等于当前内容哈希才给 immutable：只验形态时任何人都能
+        # 伪造 ?v=<任意hex> 把当前文件钉进浏览器/CDN 缓存一年
+        # （缓存投毒，审计实测）；哈希不符一律 no-cache 每次校验。
+        if (response.status_code == 200
+                and _ASSET_HASH_RE.match(version)
+                and version == pages_routes.ASSET_VERSION):
+            response.headers["Cache-Control"] = \
+                STATIC_IMMUTABLE_CACHE_CONTROL
+        else:
+            response.headers["Cache-Control"] = "no-cache"
         return response
+
+
+class SelectiveGZipMiddleware(GZipMiddleware):
+    """Gzip 压缩，但跳过 SFTP 文件下载（流式二进制）。
+
+    下载响应是 StreamingResponse 分块读远程文件：gzip 会白耗 CPU
+    压已压缩的二进制、还破坏分块流式语义；其余响应（静态
+    JS/CSS、JSON API、HTML）照常压缩。
+    """
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http" and scope.get(
+                "path", "").endswith("/sftp/download"):
+            await self.app(scope, receive, send)
+            return
+        await super().__call__(scope, receive, send)
 
 
 @asynccontextmanager
@@ -282,6 +320,12 @@ def create_app():
     app = FastAPI(title="M_Bot Web 面板", version="1.2.0",
                   docs_url=None, redoc_url=None, openapi_url=None,
                   lifespan=_lifespan)
+
+    # Gzip 压缩：每页静态 JS/CSS 约 400-500KB 未压缩（i18n.js 单个
+    # 244KB），/api/tasks 等 JSON 同理；minimum_size=1024 小响应
+    # 不压（压了反而变大）。客户端不带 Accept-Encoding: gzip 时
+    # 中间件自动透传。
+    app.add_middleware(SelectiveGZipMiddleware, minimum_size=1024)
 
     # Unified error envelope: HTTPException / validation failures also return {"ok": false, "error": "..."}, matching the manual error responses in each route. 统一错误信封：HTTPException / 参数校验失败也返回 {"ok": false, "error": "..."}，与各路由的手动错误响应一致。
     @app.exception_handler(HTTPException)

@@ -34,6 +34,18 @@ _SECRET_KV_RE = re.compile(
     r"((?:token|api[_-]?key|password|passwd|secret|bearer)"
     r"\s*[:=]\s*[\"']?)([^\s\"',}\]]+)",
     re.IGNORECASE)
+# Authorization 头标准形态 "Bearer <token>"（空格分隔、无 :=）：
+# 上面的键值正则匹配不到，日志里出现即原样泄漏（审计实测）。
+_BEARER_RE = re.compile(r"(bearer\s+)([^\s\"',}\]]+)", re.IGNORECASE)
+# IPv6：完整 8 组与含 :: 压缩形式（同 mcp_server._redact，C-06）；
+# 压缩形式要求含 ::，不误伤 "12:34:56" 时间写法。
+_IPV6_RE = re.compile(
+    r"(?<![0-9A-Fa-f:])(?:"
+    r"(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}"
+    r"|(?:[0-9A-Fa-f]{1,4}:)*[0-9A-Fa-f]{0,4}"
+    r"::(?:[0-9A-Fa-f]{1,4}:)*[0-9A-Fa-f]{1,4}"
+    r"|(?:[0-9A-Fa-f]{1,4}:)+:"
+    r")(?![0-9A-Fa-f:])")
 
 
 def atomic_write_text(path, text, mode=0o600):
@@ -158,5 +170,7 @@ def redact_sensitive_text(text):
         return text
     text = _OCID_RE.sub(lambda m: "ocid1.…%s" % m.group(0)[-4:], text)
     text = _IPV4_RE.sub("203.0.113.x", text)
+    text = _IPV6_RE.sub("2001:db8::x", text)
     text = _SECRET_KV_RE.sub(r"\1[已脱敏]", text)
+    text = _BEARER_RE.sub(r"\1[已脱敏]", text)
     return text

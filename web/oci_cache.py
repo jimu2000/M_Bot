@@ -55,6 +55,17 @@ OCI_CACHE_PREWARM_AHEAD = 10
 # VNIC 公网 IP 映射的并行取数路数：与 attach_public_ips_bulk 的默认
 # max_workers=5 一致。
 VNIC_IP_MAP_WORKERS = 5
+# 预热淘汰窗口（秒）：条目超过这么久没被真实请求访问过就淘汰、
+# 停预热。否则点过一次的账号/区域会被预热线程每 ~20 秒无限刷新，
+# 面板闲置也持续打 OCI（预热只保暖、不该永生）。
+OCI_CACHE_PREWARM_IDLE_SECONDS = 300
+# 失败负缓存退避（秒）：加载失败后 base 起、每次翻倍、上限封顶，
+# 退避期内不重试（有旧值返旧值，无旧值返同一错误）；手动
+# refresh=true 绕过负缓存立即重试。VNIC 单台权限失败同理（起步
+# 更长：权限问题不会几十秒自愈）。
+OCI_CACHE_NEGATIVE_BASE_SECONDS = 30
+OCI_CACHE_NEGATIVE_MAX_SECONDS = 300
+VNIC_NEGATIVE_BASE_SECONDS = 60
 # =====================================================================
 
 _CACHE = {}
@@ -75,6 +86,14 @@ _INFLIGHT_LOCK = threading.Lock()
 # down a ThreadPoolExecutor on every cached list refresh.
 _VNIC_POOL = ThreadPoolExecutor(
     max_workers=VNIC_IP_MAP_WORKERS, thread_name_prefix="vnic-ip")
+
+# VNIC 单台失败负缓存：(profile, region, compartment, vnic-id) ->
+# (退避到期 monotonic, 连续失败次数)。key 带账号维度：换凭据/
+# 权限修好后不被旧账号的失败记录继续压制（审计）。
+# 低权账号 sdk_get_vnic 恒报权限错时，没有它则每次刷新都对每台
+# VNIC 重打一次注定失败的调用；退避期内直接记无公网 IP 跳过。
+_VNIC_NEGATIVE = {}
+_VNIC_NEGATIVE_LOCK = threading.Lock()
 
 
 def _singleflight(key, loader):
@@ -114,21 +133,75 @@ def _key(cli, compartment_id, kind):
     return (cli.profile, cli.region, compartment_id, kind)
 
 
-def _get(key, refresh):
-    if refresh:
-        return None
+def _backoff_seconds(base, failures):
+    """负缓存退避时长：base 起翻倍，OCI_CACHE_NEGATIVE_MAX_SECONDS 封顶。"""
+    return min(OCI_CACHE_NEGATIVE_MAX_SECONDS,
+               base * (2 ** max(0, failures - 1)))
+
+
+def _get(key, refresh, touch=True):
+    """读缓存：新鲜值直接返；负缓存退避期内返旧值/抛同一错误。
+
+    touch=True 表示真实请求访问，刷新 last_access（预热淘汰依据）；
+    预热自己的刷新 touch=False，不能把自己算成“有人在用”。
+    refresh=True 绕过缓存与负缓存（手动刷新立即重试）。
+    """
+    now = time.monotonic()
     with _CACHE_LOCK:
         entry = _CACHE.get(key)
-    if entry and time.monotonic() < entry["expires"]:
+        if entry is not None and touch:
+            entry["last_access"] = now
+    if refresh or entry is None:
+        return None
+    if entry.get("value") is not None and now < entry["expires"]:
         return entry["value"]
+    if now < entry.get("negative_until", 0):
+        if entry.get("value") is not None:
+            # 旧值只容忍过期后 OCI_CACHE_NEGATIVE_MAX_SECONDS 内：
+            # OCI 长时间故障时无限期返旧值会掩盖故障（实例已删/
+            # 凭据已换面板还显示旧数据，审计实测），超限抛同一错误。
+            if now - entry["expires"] <= OCI_CACHE_NEGATIVE_MAX_SECONDS:
+                return entry["value"]
+            if entry.get("error") is not None:
+                raise entry["error"]
+            return None
+        if entry.get("error") is not None:
+            raise entry["error"]
     return None
 
 
-def _put(key, value, cli=None, compartment_id=None):
+def _put(key, value, cli=None, compartment_id=None, touch=True):
+    now = time.monotonic()
     with _CACHE_LOCK:
-        _CACHE[key] = {"expires": time.monotonic() + OCI_CACHE_TTL,
-                       "value": value,
-                       "cli": cli, "compartment_id": compartment_id}
+        old = _CACHE.get(key) or {}
+        _CACHE[key] = {
+            "expires": now + OCI_CACHE_TTL,
+            "value": value,
+            "cli": cli, "compartment_id": compartment_id,
+            # 预热刷新（touch=False）保留原 last_access，淘汰时钟
+            # 只认真实请求；新条目/真实请求记当前时刻。
+            "last_access": now if touch else old.get("last_access", now),
+            "negative_until": 0, "failures": 0, "error": None}
+
+
+def _put_negative(key, exc, cli=None, compartment_id=None, touch=True):
+    """记录一次加载失败：退避期内不再重试（见配置区负缓存说明）。"""
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        old = _CACHE.get(key) or {}
+        failures = old.get("failures", 0) + 1
+        backoff = _backoff_seconds(OCI_CACHE_NEGATIVE_BASE_SECONDS,
+                                   failures)
+        _CACHE[key] = {
+            "expires": old.get("expires", now + backoff),
+            "value": old.get("value"),
+            "cli": cli if cli is not None else old.get("cli"),
+            "compartment_id": (compartment_id
+                               if compartment_id is not None
+                               else old.get("compartment_id")),
+            "last_access": now if touch else old.get("last_access", now),
+            "negative_until": now + backoff,
+            "failures": failures, "error": exc}
 
 
 def clear_oci_cache(profile=None):
@@ -143,45 +216,64 @@ def clear_oci_cache(profile=None):
         else:
             for key in [k for k in _CACHE if k[0] == profile]:
                 del _CACHE[key]
+    if profile is None:
+        with _VNIC_NEGATIVE_LOCK:
+            _VNIC_NEGATIVE.clear()
 
 
-def _load_and_put(kind, cli, compartment_id, fetch):
-    """单飞加载体：调 fetch() 取数、写入缓存、返回同一份值。"""
-    value = fetch()
-    _put(_key(cli, compartment_id, kind), value,
-         cli=cli, compartment_id=compartment_id)
+def _load_and_put(kind, cli, compartment_id, fetch, touch=True):
+    """单飞加载体：调 fetch() 取数、写入缓存、返回同一份值。
+
+    fetch 抛错时记负缓存退避再原样抛出（退避期内 _get 返旧值/
+    同一错误，预热也跳过，不再每轮重打注定失败的调用）。
+    """
+    key = _key(cli, compartment_id, kind)
+    try:
+        value = fetch()
+    except Exception as exc:
+        _put_negative(key, exc, cli=cli,
+                      compartment_id=compartment_id, touch=touch)
+        raise
+    _put(key, value, cli=cli, compartment_id=compartment_id, touch=touch)
     return value
 
 
-def _cached(kind, cli, compartment_id, refresh, fetch):
+def _cached(kind, cli, compartment_id, refresh, fetch, touch=True):
     """共享缓存读路径：命中直接返回；未命中走单飞加载一次。"""
     key = _key(cli, compartment_id, kind)
-    cached = _get(key, refresh)
+    cached = _get(key, refresh, touch=touch)
     if cached is not None:
         return cached
     return _singleflight(
-        key, lambda: _load_and_put(kind, cli, compartment_id, fetch))
+        key, lambda: _load_and_put(kind, cli, compartment_id, fetch,
+                                   touch=touch))
 
 
-def cached_raw_instances(cli, compartment_id, refresh=False):
+def cached_raw_instances(cli, compartment_id, refresh=False,
+                         _prewarm=False):
     """取实例原始列表（sdk_list_instances 的返回值），跨端点共享缓存。
 
     返回原始列表本身（调用方只读不改；精简用 oci.instance.slim_instances）。
+    _prewarm 仅预热线程内部用（不刷新 last_access，见 _get）。
     """
     return _cached("instances", cli, compartment_id, refresh,
-                   lambda: cli.sdk_list_instances(compartment_id) or [])
+                   lambda: cli.sdk_list_instances(compartment_id) or [],
+                   touch=not _prewarm)
 
 
-def cached_raw_boot_volumes(cli, compartment_id, refresh=False):
+def cached_raw_boot_volumes(cli, compartment_id, refresh=False,
+                            _prewarm=False):
     """取启动盘原始列表（sdk_list_boot_volumes 的返回值），跨端点共享缓存。
 
     返回原始列表本身（调用方只读不改；精简用 oci.volume.simplify_boot_volumes）。
     """
     return _cached("boot_volumes", cli, compartment_id, refresh,
-                   lambda: cli.sdk_list_boot_volumes(compartment_id) or [])
+                   lambda: cli.sdk_list_boot_volumes(compartment_id) or [],
+                   touch=not _prewarm)
 
 
-def cached_raw_vnic_attachments(cli, compartment_id, refresh=False):
+def cached_raw_vnic_attachments(cli, compartment_id, refresh=False,
+                                _prewarm=False):
     """取 compartment 下 VNIC 挂载关系原始列表（sdk_list_vnic_attachments 的返回值）。
 
     实例列表页用它代替每次冷请求都调一次挂载列表；与实例/启动盘
@@ -190,17 +282,22 @@ def cached_raw_vnic_attachments(cli, compartment_id, refresh=False):
     """
     return _cached(
         "vnic_attachments", cli, compartment_id, refresh,
-        lambda: cli.sdk_list_vnic_attachments(compartment_id) or [])
+        lambda: cli.sdk_list_vnic_attachments(compartment_id) or [],
+        touch=not _prewarm)
 
 
-def _load_vnic_public_ips(cli, compartment_id):
+def _load_vnic_public_ips(cli, compartment_id, bypass_negative=False,
+                          _prewarm=False):
     """展开 VNIC 公网 IP 映射（单飞加载体，不直接调）。
 
     由 cached_raw_vnic_attachments 的挂载关系展开，每个 VNIC 一次
     sdk_get_vnic（5 路并行）；单台失败记 {"is-primary": False,
-    "public-ip": None}，不拖垮整表。
+    "public-ip": None}，不拖垮整表，并记负缓存退避（权限失败类
+    不会自愈，退避期内跳过该 VNIC 不再重打；手动 refresh 传
+    bypass_negative=True 立即重试，预热不绕过）。
     """
-    attachments = cached_raw_vnic_attachments(cli, compartment_id)
+    attachments = cached_raw_vnic_attachments(
+        cli, compartment_id, _prewarm=_prewarm)
     vnic_ids = []
     seen = set()
     for att in attachments:
@@ -210,20 +307,40 @@ def _load_vnic_public_ips(cli, compartment_id):
             vnic_ids.append(vid)
 
     def _fetch(vid):
+        neg_key = (cli.profile, cli.region, compartment_id, vid)
+        if not bypass_negative:
+            with _VNIC_NEGATIVE_LOCK:
+                negative = _VNIC_NEGATIVE.get(neg_key)
+            if negative and time.monotonic() < negative[0]:
+                return vid, {"is-primary": False, "public-ip": None}
         try:
             vnic = cli.sdk_get_vnic(vid) or {}
-            return vid, {"is-primary": bool(vnic.get("is-primary")),
-                         "public-ip": vnic.get("public-ip")}
         except Exception:  # noqa: BLE001 - 单台失败记 None，不拖垮整表
+            with _VNIC_NEGATIVE_LOCK:
+                failures = _VNIC_NEGATIVE.get(neg_key, (0, 0))[1] + 1
+                _VNIC_NEGATIVE[neg_key] = (
+                    time.monotonic() + _backoff_seconds(
+                        VNIC_NEGATIVE_BASE_SECONDS, failures),
+                    failures)
             return vid, {"is-primary": False, "public-ip": None}
+        with _VNIC_NEGATIVE_LOCK:
+            _VNIC_NEGATIVE.pop(neg_key, None)
+        return vid, {"is-primary": bool(vnic.get("is-primary")),
+                     "public-ip": vnic.get("public-ip")}
 
+    # 顺手清掉已过期的负缓存条目，防失败 VNIC 长期累积无界增长。
+    _now = time.monotonic()
+    with _VNIC_NEGATIVE_LOCK:
+        for _k in [k for k, v in _VNIC_NEGATIVE.items() if v[0] <= _now]:
+            del _VNIC_NEGATIVE[_k]
     mapping = {}
     for vid, info in _VNIC_POOL.map(_fetch, vnic_ids):
         mapping[vid] = info
     return mapping
 
 
-def cached_vnic_public_ips(cli, compartment_id, refresh=False):
+def cached_vnic_public_ips(cli, compartment_id, refresh=False,
+                           _prewarm=False):
     """取 compartment 下全部 VNIC 的公网 IP 映射。
 
     返回 {vnic-id: {"is-primary": bool, "public-ip": str|None}}。
@@ -232,35 +349,55 @@ def cached_vnic_public_ips(cli, compartment_id, refresh=False):
     的 VNIC，未挂载的 VNIC 不在表里（查不到时按无公网 IP 处理，
     与 attach_public_ips_bulk 的旧行为一致）。
     """
-    return _cached("vnic_public_ips", cli, compartment_id, refresh,
-                   lambda: _load_vnic_public_ips(cli, compartment_id))
+    return _cached(
+        "vnic_public_ips", cli, compartment_id, refresh,
+        lambda: _load_vnic_public_ips(
+            cli, compartment_id,
+            bypass_negative=refresh and not _prewarm,
+            _prewarm=_prewarm),
+        touch=not _prewarm)
 
 
 def _prewarm_once(now=None):
-    """刷一轮：把 10 秒内要过期的缓存条目提前刷新。
+    """刷一轮：淘汰 idle 条目，把 10 秒内要过期的条目提前刷新。
 
-    只动已缓存的条目（cli 与 compartment_id 随条目存着，刷新时直接用）。
-    单条失败记日志、不中断本轮；返回值是本轮刷新的条目数（测试用）。
+    只动已缓存的条目（cli 与 compartment_id 随条目存着，刷新时直接用）；
+    超过 OCI_CACHE_PREWARM_IDLE_SECONDS 未被真实请求访问的条目淘汰
+    停预热，负缓存退避期内的条目本轮跳过。单条失败记日志、不中断
+    本轮；返回值是本轮刷新的条目数（测试用）。
     """
     now = time.monotonic() if now is None else now
     with _CACHE_LOCK:
+        # Idle 淘汰：超过 OCI_CACHE_PREWARM_IDLE_SECONDS 没被真实
+        # 请求访问过的条目直接删掉停预热（预热刷新本身不算访问，
+        # 见 _get touch）。下次有人点时冷加载重建。
+        idle = [key for key, entry in _CACHE.items()
+                if now - entry.get("last_access", now)
+                > OCI_CACHE_PREWARM_IDLE_SECONDS]
+        for key in idle:
+            del _CACHE[key]
+        # 负缓存退避期内的条目本轮跳过（到期后再刷，退避翻倍封顶）。
         due = [(key, entry["cli"], entry["compartment_id"])
                for key, entry in _CACHE.items()
                if entry["cli"] is not None
-               and entry["expires"] - now <= OCI_CACHE_PREWARM_AHEAD]
+               and entry["expires"] - now <= OCI_CACHE_PREWARM_AHEAD
+               and entry.get("negative_until", 0) <= now]
     refreshed = 0
     for key, cli, compartment_id in due:
         kind = key[3]
         try:
             if kind == "instances":
-                cached_raw_instances(cli, compartment_id, refresh=True)
+                cached_raw_instances(cli, compartment_id, refresh=True,
+                                     _prewarm=True)
             elif kind == "boot_volumes":
-                cached_raw_boot_volumes(cli, compartment_id, refresh=True)
+                cached_raw_boot_volumes(cli, compartment_id, refresh=True,
+                                        _prewarm=True)
             elif kind == "vnic_attachments":
                 cached_raw_vnic_attachments(cli, compartment_id,
-                                            refresh=True)
+                                            refresh=True, _prewarm=True)
             elif kind == "vnic_public_ips":
-                cached_vnic_public_ips(cli, compartment_id, refresh=True)
+                cached_vnic_public_ips(cli, compartment_id, refresh=True,
+                                       _prewarm=True)
             else:
                 continue
             refreshed += 1

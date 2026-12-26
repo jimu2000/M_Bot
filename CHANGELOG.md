@@ -7,6 +7,11 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.59] - 2026-12-26
+
+- **菜单卡顿优化（优化 A–F）**：`/api/tasks` 改摘要响应 + `limit=100`（样本 3.70MB → 60KB，gzip 约 1.7KB）；静态资源带版本哈希时 `immutable` 长缓存并启用 gzip；Telegram 菜单先发占位消息再 edit 更新，费用查询并行且并发限 3；cloudreport 复用共享缓存；objectstorage/rescue 同步阻塞调用改 `to_thread`；`oci_cache` 预热淘汰与负缓存退避，避免冷启动与失败重试放大延迟。
+- **安全审计（本地静态审计 + Gemini 双审，GPT 无可用通道）**：无 P0；P1 两条、P2 六条已修复，相关测试套件全过（含新增 `tests/test_menu_perf_optimizations.py` 及 cloudreport/perf/oci_cache/handlers_extra 更新用例）。
+
 ## [3.58] - 2026-12-26
 
 - **batch109-batch119 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch109-core/`（tgbot/bind_domain 27 ops，差分 6153/6153）、`rust/batch110-core/`（tgbot 小模块 37 ops，9460/9460）、`rust/batch111-core/`（tgbot/watchdog_auto 21 ops，4194/4194）、`rust/batch112-core/`（mbot_config 27 ops，1080/1080）、`rust/batch113-core/`（mcp_server 27 ops，1674/1674）、`rust/batch114-core/`（tgbot/i18n 14 ops，2115/2115）、`rust/batch115-core/`（tgbot/boot_form 32 ops，3424/3424）、`rust/batch116-core/`（clouds/cloudflare 22 ops，972/972）、`rust/batch117-core/`（scripts/oracle_traffic_guard 32 ops，1631/1631）、`rust/batch118-core/`（clouds 小模块 9 ops，1141/1141）、`rust/batch119-core/`（scripts/auto_release 8 ops，656/656）；差分合计 32500/32500，schema_version=1 JSON stdin/stdout、stdin 1MiB 上限显式拒绝（take(1048577) 模式，文案统一 `input exceeds 1MiB`）、错误信封各 3/3、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。

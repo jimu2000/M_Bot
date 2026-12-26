@@ -369,7 +369,7 @@ class TestQuotaTrafficCost(HandlersExtraTestCase):
                              side_effect=_slow_counts):
             await he.handle_quota(update, context)
         self.assertEqual(seen, [1])
-        self.assertIn("点下面账号查看", reply_text_of(update))
+        self.assertIn("点下面账号查看", edit_text_of(update))
 
     async def test_traffic_shows_vnstat_entries(self):
         """菜单 19 改版（v1.8.0）：vnstat 本月流量，不再用用量 API。"""
@@ -2893,12 +2893,12 @@ class TestQuotaDrillDown(HandlersExtraTestCase):
             update = make_update(callback_data="q:acct:ACCOUNT2")
             context = make_context()
             await he.quota_callback(update, context)
-        text = reply_text_of(update)
+        text = edit_text_of(update)
         self.assertIn("[圣何塞] 免费额度", text)
         self.assertIn("A1.Flex：3/4 核，12/24GB", text)
         self.assertIn("E2.1.Micro：1/2 台", text)
         self.assertIn("启动盘：100/200GB", text)
-        self.assertIn("q:list", reply_callback_data_of(update))
+        self.assertIn("q:list", edit_callback_data_of(update))
 
     async def test_quota_account_multi_region_shows_region_menu(self):
         """多区账号点开出二级区域菜单，Home 区域标（Home）。"""
@@ -2908,12 +2908,12 @@ class TestQuotaDrillDown(HandlersExtraTestCase):
             update = make_update(callback_data="q:acct:DEFAULT")
             context = make_context()
             await he.quota_callback(update, context)
-        self.assertIn("新加坡（3 个区）", reply_text_of(update))
-        texts = reply_button_texts_of(update)
+        self.assertIn("新加坡（3 个区）", edit_text_of(update))
+        texts = edit_button_texts_of(update)
         self.assertIn("新加坡（Home）", texts)
         self.assertIn("首尔", texts)
         self.assertIn("圣何塞", texts)
-        callbacks = reply_callback_data_of(update)
+        callbacks = edit_callback_data_of(update)
         self.assertIn("q:region:DEFAULT:ap-singapore-1", callbacks)
         self.assertIn("q:region:DEFAULT:ap-seoul-1", callbacks)
         self.assertIn("q:region:DEFAULT:us-sanjose-1", callbacks)
@@ -2930,12 +2930,12 @@ class TestQuotaDrillDown(HandlersExtraTestCase):
                 callback_data="q:region:DEFAULT:ap-seoul-1")
             context = make_context()
             await he.quota_callback(update, context)
-        text = reply_text_of(update)
+        text = edit_text_of(update)
         self.assertIn("[新加坡 · 首尔] 免费额度", text)
         self.assertIn("A1.Flex：3/4 核，12/24GB", text)
         mock_get_cli.assert_called_once_with(profile="DEFAULT",
                                              region="ap-seoul-1")
-        self.assertIn("q:acct:DEFAULT", reply_callback_data_of(update))
+        self.assertIn("q:acct:DEFAULT", edit_callback_data_of(update))
 
     async def test_quota_region_error_shows_friendly_message(self):
         """额度查询失败时显示中文错误提示。"""
@@ -2945,7 +2945,7 @@ class TestQuotaDrillDown(HandlersExtraTestCase):
             update = make_update(callback_data="q:region:DEFAULT:ap-seoul-1")
             context = make_context()
             await he.quota_callback(update, context)
-        self.assertIn("出错了", reply_text_of(update))
+        self.assertIn("出错了", edit_text_of(update))
 
     async def test_quota_list_back_to_accounts(self):
         """q:list 回到账号列表。"""
@@ -2955,8 +2955,8 @@ class TestQuotaDrillDown(HandlersExtraTestCase):
             update = make_update(callback_data="q:list")
             context = make_context()
             await he.quota_callback(update, context)
-        self.assertIn("点下面账号查看", reply_text_of(update))
-        self.assertIn("q:acct:DEFAULT", reply_callback_data_of(update))
+        self.assertIn("点下面账号查看", edit_text_of(update))
+        self.assertIn("q:acct:DEFAULT", edit_callback_data_of(update))
 
     async def test_quota_callback_answers_before_slow_lookup(self):
         """点开区域先应答再查额度：按钮不等查询完成就停转。"""
@@ -2975,7 +2975,7 @@ class TestQuotaDrillDown(HandlersExtraTestCase):
                              side_effect=_slow_summary):
             await he.quota_callback(update, context)
         self.assertEqual(seen, [1])
-        self.assertIn("[新加坡 · 首尔] 免费额度", reply_text_of(update))
+        self.assertIn("[新加坡 · 首尔] 免费额度", edit_text_of(update))
 
     def test_get_cached_profile_display_name(self):
         """菜单顶行显示名：缓存有订阅数时带后缀，否则只有主区名。"""

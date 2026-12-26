@@ -23,6 +23,7 @@ from web.routes.cloudreport import clear_cloud_report_cache
 from web.routes.boot_backups import clear_boot_backups_cache
 from web.routes.objectstorage import clear_objectstorage_cache
 from web.routes.quota import clear_quota_cache
+from web.oci_cache import clear_oci_cache
 
 # Test password: generated randomly at runtime (no fixed password is ever written in code). 测试密码：运行时随机生成（不在代码里写任何固定口令）。
 TEST_PASSWORD = secrets.token_urlsafe(16)
@@ -36,6 +37,15 @@ FAKE_PROFILES = {
     "ACCOUNT2": {"region": "us-sanjose-1",
                  "compartment_id": "ocid1.tenancy.oc1..testyyyy"},
 }
+
+
+def _fake_resolve_profile(profile=None, region=None):
+    """resolve_profile 替身：按 profile 给带 profile/region 的假 cli。"""
+    cfg = FAKE_PROFILES[profile]
+    cli = MagicMock()
+    cli.profile = profile
+    cli.region = cfg["region"]
+    return cli, cfg["compartment_id"]
 
 
 class CloudReportTestCase(unittest.TestCase):
@@ -63,6 +73,7 @@ class CloudReportTestCase(unittest.TestCase):
         clear_quota_cache()
         clear_boot_backups_cache()
         clear_objectstorage_cache()
+        clear_oci_cache()
         LOGIN_GUARD.reset()
         SESSIONS.reset()
         self.client = TestClient(self.app)
@@ -89,11 +100,14 @@ class CloudReportTestCase(unittest.TestCase):
 class TestCloudReport(CloudReportTestCase):
     """GET /api/cloud-report/summary。"""
 
+    @patch("web.routes.cloudreport.resolve_profile",
+           side_effect=_fake_resolve_profile)
     @patch("web.routes.cloudreport.get_e2_usage")
     @patch("web.routes.cloudreport.get_a1_usage")
-    @patch("web.routes.cloudreport.list_boot_volumes")
-    @patch("web.routes.cloudreport.list_instances")
-    def test_two_profiles(self, mock_insts, mock_vols, mock_a1, mock_e2):
+    @patch("web.routes.cloudreport.cached_raw_boot_volumes")
+    @patch("web.routes.cloudreport.cached_raw_instances")
+    def test_two_profiles(self, mock_insts, mock_vols, mock_a1, mock_e2,
+                          mock_resolve):
         mock_insts.return_value = [
             {"id": FAKE_INSTANCE, "lifecycle-state": "RUNNING"},
             {"id": FAKE_INSTANCE_2, "lifecycle-state": "STOPPED"},
@@ -128,15 +142,17 @@ class TestCloudReport(CloudReportTestCase):
         self.assertEqual(body["groups"][1]["profile"], "ACCOUNT2")
         self.assertEqual(body["groups"][1]["profileLabel"], "圣何塞")
 
-    @patch("web.routes.cloudreport.list_instances")
-    def test_one_profile_fails(self, mock_insts):
+    @patch("web.routes.cloudreport.resolve_profile",
+           side_effect=_fake_resolve_profile)
+    @patch("web.routes.cloudreport.cached_raw_instances")
+    def test_one_profile_fails(self, mock_insts, mock_resolve):
         """一个账号查询失败时该 group 带 error，其他账号正常汇总。"""
-        def _list(cli, compartment_id):
+        def _list(cli, compartment_id, refresh=False):
             if cli.profile == "ACCOUNT2":
                 raise OCIError("not authenticated")
             return [{"id": FAKE_INSTANCE, "lifecycle-state": "RUNNING"}]
         mock_insts.side_effect = _list
-        with patch("web.routes.cloudreport.list_boot_volumes",
+        with patch("web.routes.cloudreport.cached_raw_boot_volumes",
                    return_value=[]), \
             patch("web.routes.cloudreport.get_a1_usage",
                   return_value={"ocpu_used": 0, "ocpu_limit": 4,
@@ -159,12 +175,14 @@ class TestCloudReport(CloudReportTestCase):
         r = self.anon.get("/api/cloud-report/summary")
         self.assertEqual(r.status_code, 401)
 
+    @patch("web.routes.cloudreport.resolve_profile",
+           side_effect=_fake_resolve_profile)
     @patch("web.routes.cloudreport.get_e2_usage")
     @patch("web.routes.cloudreport.get_a1_usage")
-    @patch("web.routes.cloudreport.list_boot_volumes")
-    @patch("web.routes.cloudreport.list_instances")
+    @patch("web.routes.cloudreport.cached_raw_boot_volumes")
+    @patch("web.routes.cloudreport.cached_raw_instances")
     def test_terminate_invalidates_report_cache(
-            self, mock_insts, mock_vols, mock_a1, mock_e2):
+            self, mock_insts, mock_vols, mock_a1, mock_e2, mock_resolve):
         """ARM 全功能测试 Bug 4：终止实例后云报告立即变新数，
         不等 60 秒缓存过期（启动盘 4 块/188GB -> 3 块/141GB）。"""
         mock_insts.return_value = [

@@ -300,17 +300,18 @@ class TestCachePrewarm(unittest.TestCase):
         for kind in ("instances", "vnic_public_ips"):
             key = ("DEFAULT", "ap-singapore-1", "ocid1.compartment.x", kind)
             self._expire_soon(key)
-        # 挂载列表条目彻底过期：IP 映射刷新时内部读挂载列表（refresh=False）
-        # 会穿透到 SDK，同样抛错；两条 VNIC 刷新都失败，但实例仍应刷到。
+        # 挂载列表条目彻底过期且刷新抛错：负缓存保留旧挂载表，
+        # IP 映射用旧表仍能刷成功，实例也照常刷到。
         key = ("DEFAULT", "ap-singapore-1", "ocid1.compartment.x",
                "vnic_attachments")
         with oci_cache._CACHE_LOCK:
             oci_cache._CACHE[key]["expires"] = time.monotonic() - 1
-        # 挂载列表刷新抛错：VNIC 两条目都刷不到，但实例仍应刷到。
+        # 挂载列表刷新抛错进负缓存（旧值保留）：实例 + IP 映射
+        # （用旧挂载表）共刷到 2 条，挂载列表本身刷不到。
         with mock.patch.object(
                 _FakeCli, "sdk_list_vnic_attachments",
                 side_effect=RuntimeError("oci down")):
-            self.assertEqual(oci_cache._prewarm_once(), 1)
+            self.assertEqual(oci_cache._prewarm_once(), 2)
         self.assertEqual(cli.list_instances_calls, 2)
 
     def test_start_stop_thread(self):
@@ -491,7 +492,8 @@ class TestSingleflight(unittest.TestCase):
             self.assertIs(result, results[0])
 
     def test_loader_failure_propagates_and_retries(self):
-        """加载失败时等待者同样拿到异常；恢复后下一次请求重试成功。"""
+        """加载失败时等待者同样拿到异常；负缓存退避期内不重试，
+        手动 refresh 绕过退避重试成功。"""
         cli = _FakeCli()
         with mock.patch.object(
                 _FakeCli, "sdk_list_instances",
@@ -501,8 +503,13 @@ class TestSingleflight(unittest.TestCase):
                     cli, "ocid1.compartment.x"))
         self.assertEqual(len(errors), 10)
         self.assertTrue(all(isinstance(e, RuntimeError) for e in errors))
-        # 失败不进缓存：恢复后重试能拿到数据，之后命中缓存。
-        result = oci_cache.cached_raw_instances(cli, "ocid1.compartment.x")
+        # 失败进负缓存：退避期内普通请求直接抛同一错误、不打 SDK。
+        with self.assertRaises(RuntimeError):
+            oci_cache.cached_raw_instances(cli, "ocid1.compartment.x")
+        self.assertEqual(cli.list_instances_calls, 0)
+        # 手动 refresh 绕过负缓存：恢复后重试能拿到数据，之后命中缓存。
+        result = oci_cache.cached_raw_instances(
+            cli, "ocid1.compartment.x", refresh=True)
         self.assertEqual(len(result), 3)
         self.assertEqual(cli.list_instances_calls, 1)
         oci_cache.cached_raw_instances(cli, "ocid1.compartment.x")
