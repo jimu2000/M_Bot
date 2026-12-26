@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.57] - 2026-12-26
+
+- **修复 dd_security.sh 两条 UFW P0**：P0-1 防锁机——SSH/80/443 放行带 `mbot-dd-security` comment 标记，任一 allow 失败、`ufw show added` 核验不到标记规则、或 SSH 端口与目标端口不一致时，跳过清理与 `ufw enable` 并记录失败，不再无条件启用防火墙；P0-2 防误删——清理只删除带 `mbot-dd-security` 标记且端口不在 {SSH,80,443} 的过期 ALLOW IN 规则，用户自定义无标记规则一律保留。顺序改为先加并核验、再清理过期自有规则、最后 default deny + enable。mock 测试覆盖 allow 失败不 enable、核验不到 SSH 规则不 enable、自定义规则保留、带标记过期规则删除。
+
 ## [3.56] - 2026-12-25
 
 - **batch99-batch108 纯逻辑 Rust 统一入仓（影子池，handlers_extra/handlers_client/handlers/handlers_menu/bot+client_ops 全覆盖）**：`rust/batch99-core/`（tgbot/handlers_extra 后段六收尾 9 ops，差分 936/936，handlers_extra 全覆盖）、`rust/batch100-core/`（tgbot/handlers_client 前段 SSH host-key/命令执行 29 ops，3654/3654）、`rust/batch101-core/`（handlers_client 中段一 22 ops，2200/2200）、`rust/batch102-core/`（handlers_client 中段二 15 ops，1260/1260）、`rust/batch103-core/`（handlers_client 中段三 uploadapi/文档/文本分发 7 ops，364/364）、`rust/batch104-core/`（handlers_client 后段内存/清理 21 ops，1659/1659，handlers_client 全覆盖）、`rust/batch105-core/`（tgbot/handlers 前段文本/菜单状态/缓存/命令 25 ops，1825/1825）、`rust/batch106-core/`（tgbot/handlers 后段 CPU/详情/动作/confirm/取消/错误 9 ops，693/693，handlers 全覆盖）、`rust/batch107-core/`（tgbot/handlers_menu 27 ops，4248/4248，handlers_menu 全覆盖）、`rust/batch108-core/`（tgbot/bot+client_ops 17 ops，2850/2850，bot+client_ops 全覆盖）；差分合计 19689/19689，schema_version=1 JSON stdin/stdout、stdin 1MiB 上限显式拒绝（take(1048577) 模式）、错误信封各 3/3、cargo test 各 4/4、fuzz 全过（700-2900/批），直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
