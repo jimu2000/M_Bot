@@ -1,0 +1,2677 @@
+[
+ [
+  "welcome",
+  "欢迎使用 M.Bot Oracle管理面板，{name}！请选择功能。",
+  "Welcome to M.Bot Oracle Panel, {name}! Please choose a feature."
+ ],
+ [
+  "help",
+  "帮助：发送 /start 打开菜单，/lang 切换语言，/help 查看本说明。共 {count} 项功能。",
+  "Help: send /start for the menu, /lang to switch language, /help for this text. {count} features in total."
+ ],
+ [
+  "menu.1",
+  "实例列表",
+  "Instances"
+ ],
+ [
+  "menu.2",
+  "创建实例",
+  "Create instance"
+ ],
+ [
+  "menu.3",
+  "实例详情",
+  "Instance detail"
+ ],
+ [
+  "menu.4",
+  "启动实例",
+  "Start instance"
+ ],
+ [
+  "menu.5",
+  "停止实例",
+  "Stop instance"
+ ],
+ [
+  "menu.6",
+  "重启实例",
+  "Restart instance"
+ ],
+ [
+  "menu.7",
+  "删除实例",
+  "Delete instance"
+ ],
+ [
+  "menu.8",
+  "免费额度",
+  "Free quota"
+ ],
+ [
+  "menu.9",
+  "本月费用",
+  "Monthly cost"
+ ],
+ [
+  "menu.10",
+  "流量监控",
+  "Traffic monitor"
+ ],
+ [
+  "menu.11",
+  "流量看门狗",
+  "Traffic watchdog"
+ ],
+ [
+  "menu.12",
+  "安全守护",
+  "Security guard"
+ ],
+ [
+  "menu.14",
+  "防火墙",
+  "Firewall"
+ ],
+ [
+  "menu.15",
+  "DNS 管理",
+  "DNS"
+ ],
+ [
+  "menu.16",
+  "绑定域名",
+  "Bind domain"
+ ],
+ [
+  "menu.17",
+  "邮箱管理",
+  "Mailbox"
+ ],
+ [
+  "menu.18",
+  "邮件域名",
+  "Email domains"
+ ],
+ [
+  "menu.19",
+  "IAM 管理",
+  "IAM"
+ ],
+ [
+  "menu.20",
+  "启动盘",
+  "Boot volumes"
+ ],
+ [
+  "menu.21",
+  "数据盘",
+  "Volumes"
+ ],
+ [
+  "menu.22",
+  "启动盘备份",
+  "Boot backups"
+ ],
+ [
+  "menu.23",
+  "一键 DD",
+  "One-click DD"
+ ],
+ [
+  "menu.24",
+  "SSH 管理",
+  "SSH"
+ ],
+ [
+  "menu.25",
+  "救援模式",
+  "Rescue"
+ ],
+ [
+  "menu.26",
+  "TFTP 救援",
+  "TFTP rescue"
+ ],
+ [
+  "menu.27",
+  "SFTP 救援",
+  "SFTP rescue"
+ ],
+ [
+  "menu.28",
+  "控制台",
+  "Console"
+ ],
+ [
+  "menu.29",
+  "证书管理",
+  "Certificates"
+ ],
+ [
+  "menu.30",
+  "对象存储",
+  "Object storage"
+ ],
+ [
+  "menu.31",
+  "定时任务",
+  "Scheduled jobs"
+ ],
+ [
+  "menu.32",
+  "任务列表",
+  "Tasks"
+ ],
+ [
+  "menu.33",
+  "监控告警",
+  "Monitoring"
+ ],
+ [
+  "menu.34",
+  "Bark 通知",
+  "Bark notify"
+ ],
+ [
+  "menu.35",
+  "GFW 检测",
+  "GFW check"
+ ],
+ [
+  "menu.36",
+  "MFA 管理",
+  "MFA"
+ ],
+ [
+  "menu.37",
+  "预设管理",
+  "Presets"
+ ],
+ [
+  "menu.38",
+  "区域管理",
+  "Regions"
+ ],
+ [
+  "menu.39",
+  "账号配置",
+  "Profiles"
+ ],
+ [
+  "menu.40",
+  "换 IP",
+  "Change IP"
+ ],
+ [
+  "menu.41",
+  "IPv6 开关",
+  "IPv6 toggle"
+ ],
+ [
+  "menu.42",
+  "调整规格",
+  "Resize"
+ ],
+ [
+  "menu.43",
+  "打开端口",
+  "Open port"
+ ],
+ [
+  "menu.44",
+  "客户端管理",
+  "Clients"
+ ],
+ [
+  "menu.45",
+  "重启机器人",
+  "Restart bot"
+ ],
+ [
+  "menu.46",
+  "升级面板",
+  "Upgrade"
+ ],
+ [
+  "menu.47",
+  "OraclePing",
+  "OraclePing"
+ ],
+ [
+  "menu.48",
+  "优选 IP",
+  "Preferred IP"
+ ],
+ [
+  "menu.49",
+  "内存气球",
+  "Memory balloon"
+ ],
+ [
+  "menu.50",
+  "清理内存",
+  "Clear memory"
+ ],
+ [
+  "menu.51",
+  "语言切换",
+  "Language"
+ ],
+ [
+  "menu.52",
+  "成本熔断",
+  "Cost guard"
+ ],
+ [
+  "menu.53",
+  "收信邮箱",
+  "Inbox"
+ ],
+ [
+  "menu.54",
+  "系统设置",
+  "Settings"
+ ],
+ [
+  "menu.55",
+  "关于",
+  "About"
+ ],
+ [
+  "common.title",
+  "通用标题",
+  "Common title"
+ ],
+ [
+  "common.list",
+  "通用列表",
+  "Common list"
+ ],
+ [
+  "common.detail",
+  "通用详情：{name}",
+  "Common detail: {name}"
+ ],
+ [
+  "common.create",
+  "通用创建",
+  "Common create"
+ ],
+ [
+  "common.delete",
+  "通用删除",
+  "Common delete"
+ ],
+ [
+  "common.edit",
+  "通用编辑",
+  "Common edit"
+ ],
+ [
+  "common.confirm",
+  "通用确认对 {name} 执行吗？",
+  "Common Confirm for {name}?"
+ ],
+ [
+  "common.cancel",
+  "通用已取消",
+  "Common cancelled"
+ ],
+ [
+  "common.success",
+  "通用 {name} 操作成功",
+  "Common {name} succeeded"
+ ],
+ [
+  "common.failed",
+  "通用操作失败：{error}",
+  "Common Failed: {error}"
+ ],
+ [
+  "common.empty",
+  "通用暂无数据",
+  "Common No data"
+ ],
+ [
+  "common.loading",
+  "通用加载中…",
+  "Common Loading..."
+ ],
+ [
+  "common.refresh",
+  "通用刷新",
+  "Common refresh"
+ ],
+ [
+  "common.back",
+  "通用返回",
+  "Common back"
+ ],
+ [
+  "common.count",
+  "通用共 {count} 项",
+  "Common {count} items"
+ ],
+ [
+  "common.not_found",
+  "通用未找到 {name}",
+  "Common {name} not found"
+ ],
+ [
+  "common.invalid",
+  "通用输入无效：{error}",
+  "Common Invalid input: {error}"
+ ],
+ [
+  "common.timeout",
+  "通用操作超时（{seconds} 秒）",
+  "Common Timed out ({seconds}s)"
+ ],
+ [
+  "common.retry",
+  "通用重试",
+  "Common retry"
+ ],
+ [
+  "common.enable",
+  "通用启用",
+  "Common enable"
+ ],
+ [
+  "common.disable",
+  "通用禁用",
+  "Common disable"
+ ],
+ [
+  "common.enabled",
+  "通用已启用",
+  "Common enabled"
+ ],
+ [
+  "common.disabled",
+  "通用已禁用",
+  "Common disabled"
+ ],
+ [
+  "common.status",
+  "通用状态：{state}",
+  "Common Status: {state}"
+ ],
+ [
+  "common.select",
+  "通用请选择",
+  "Common Please select"
+ ],
+ [
+  "common.input",
+  "通用请输入",
+  "Common Please enter"
+ ],
+ [
+  "common.saved",
+  "通用已保存",
+  "Common saved"
+ ],
+ [
+  "common.warning",
+  "通用注意：{error}",
+  "Common Warning: {error}"
+ ],
+ [
+  "common.progress",
+  "通用进度 {percent}%",
+  "Common Progress {percent}%"
+ ],
+ [
+  "common.done",
+  "通用完成",
+  "Common done"
+ ],
+ [
+  "common.start",
+  "通用开始",
+  "Common start"
+ ],
+ [
+  "common.stop",
+  "通用停止",
+  "Common stop"
+ ],
+ [
+  "common.restart",
+  "通用重启",
+  "Common restart"
+ ],
+ [
+  "common.check",
+  "通用检查",
+  "Common check"
+ ],
+ [
+  "common.result",
+  "通用结果：{result}",
+  "Common Result: {result}"
+ ],
+ [
+  "common.hint",
+  "通用提示",
+  "Common hint"
+ ],
+ [
+  "language.current",
+  "语言当前语言：{lang}",
+  "Language Current language: {lang}"
+ ],
+ [
+  "language.switched",
+  "语言已切换为中文",
+  "Language Switched to English"
+ ],
+ [
+  "language.choose",
+  "语言选择语言",
+  "Language Choose language"
+ ],
+ [
+  "language.title",
+  "语言标题",
+  "Language title"
+ ],
+ [
+  "language.list",
+  "语言列表",
+  "Language list"
+ ],
+ [
+  "language.detail",
+  "语言详情：{name}",
+  "Language detail: {name}"
+ ],
+ [
+  "language.create",
+  "语言创建",
+  "Language create"
+ ],
+ [
+  "language.delete",
+  "语言删除",
+  "Language delete"
+ ],
+ [
+  "language.edit",
+  "语言编辑",
+  "Language edit"
+ ],
+ [
+  "language.confirm",
+  "语言确认对 {name} 执行吗？",
+  "Language Confirm for {name}?"
+ ],
+ [
+  "error.title",
+  "错误标题",
+  "Error title"
+ ],
+ [
+  "error.list",
+  "错误列表",
+  "Error list"
+ ],
+ [
+  "error.detail",
+  "错误详情：{name}",
+  "Error detail: {name}"
+ ],
+ [
+  "error.create",
+  "错误创建",
+  "Error create"
+ ],
+ [
+  "error.delete",
+  "错误删除",
+  "Error delete"
+ ],
+ [
+  "error.edit",
+  "错误编辑",
+  "Error edit"
+ ],
+ [
+  "error.confirm",
+  "错误确认对 {name} 执行吗？",
+  "Error Confirm for {name}?"
+ ],
+ [
+  "error.cancel",
+  "错误已取消",
+  "Error cancelled"
+ ],
+ [
+  "error.success",
+  "错误 {name} 操作成功",
+  "Error {name} succeeded"
+ ],
+ [
+  "error.failed",
+  "错误操作失败：{error}",
+  "Error Failed: {error}"
+ ],
+ [
+  "error.empty",
+  "错误暂无数据",
+  "Error No data"
+ ],
+ [
+  "error.loading",
+  "错误加载中…",
+  "Error Loading..."
+ ],
+ [
+  "error.refresh",
+  "错误刷新",
+  "Error refresh"
+ ],
+ [
+  "error.back",
+  "错误返回",
+  "Error back"
+ ],
+ [
+  "error.count",
+  "错误共 {count} 项",
+  "Error {count} items"
+ ],
+ [
+  "error.not_found",
+  "错误未找到 {name}",
+  "Error {name} not found"
+ ],
+ [
+  "error.invalid",
+  "错误输入无效：{error}",
+  "Error Invalid input: {error}"
+ ],
+ [
+  "error.timeout",
+  "错误操作超时（{seconds} 秒）",
+  "Error Timed out ({seconds}s)"
+ ],
+ [
+  "error.retry",
+  "错误重试",
+  "Error retry"
+ ],
+ [
+  "error.enable",
+  "错误启用",
+  "Error enable"
+ ],
+ [
+  "error.disable",
+  "错误禁用",
+  "Error disable"
+ ],
+ [
+  "error.enabled",
+  "错误已启用",
+  "Error enabled"
+ ],
+ [
+  "error.disabled",
+  "错误已禁用",
+  "Error disabled"
+ ],
+ [
+  "error.status",
+  "错误状态：{state}",
+  "Error Status: {state}"
+ ],
+ [
+  "confirm.title",
+  "确认标题",
+  "Confirm title"
+ ],
+ [
+  "confirm.list",
+  "确认列表",
+  "Confirm list"
+ ],
+ [
+  "confirm.detail",
+  "确认详情：{name}",
+  "Confirm detail: {name}"
+ ],
+ [
+  "confirm.create",
+  "确认创建",
+  "Confirm create"
+ ],
+ [
+  "confirm.delete",
+  "确认删除",
+  "Confirm delete"
+ ],
+ [
+  "confirm.edit",
+  "确认编辑",
+  "Confirm edit"
+ ],
+ [
+  "confirm.confirm",
+  "确认确认对 {name} 执行吗？",
+  "Confirm Confirm for {name}?"
+ ],
+ [
+  "confirm.cancel",
+  "确认已取消",
+  "Confirm cancelled"
+ ],
+ [
+  "confirm.success",
+  "确认 {name} 操作成功",
+  "Confirm {name} succeeded"
+ ],
+ [
+  "confirm.failed",
+  "确认操作失败：{error}",
+  "Confirm Failed: {error}"
+ ],
+ [
+  "confirm.empty",
+  "确认暂无数据",
+  "Confirm No data"
+ ],
+ [
+  "confirm.loading",
+  "确认加载中…",
+  "Confirm Loading..."
+ ],
+ [
+  "confirm.refresh",
+  "确认刷新",
+  "Confirm refresh"
+ ],
+ [
+  "confirm.back",
+  "确认返回",
+  "Confirm back"
+ ],
+ [
+  "instance.shape",
+  "实例规格",
+  "Instance shape"
+ ],
+ [
+  "instance.state",
+  "实例状态：{state}",
+  "Instance State: {state}"
+ ],
+ [
+  "instance.public_ip",
+  "实例公网 IP",
+  "Instance public IP"
+ ],
+ [
+  "instance.private_ip",
+  "实例内网 IP",
+  "Instance private IP"
+ ],
+ [
+  "instance.title",
+  "实例标题",
+  "Instance title"
+ ],
+ [
+  "instance.list",
+  "实例列表",
+  "Instance list"
+ ],
+ [
+  "instance.detail",
+  "实例详情：{name}",
+  "Instance detail: {name}"
+ ],
+ [
+  "instance.create",
+  "实例创建",
+  "Instance create"
+ ],
+ [
+  "instance.delete",
+  "实例删除",
+  "Instance delete"
+ ],
+ [
+  "instance.edit",
+  "实例编辑",
+  "Instance edit"
+ ],
+ [
+  "instance.confirm",
+  "实例确认对 {name} 执行吗？",
+  "Instance Confirm for {name}?"
+ ],
+ [
+  "instance.cancel",
+  "实例已取消",
+  "Instance cancelled"
+ ],
+ [
+  "instance.success",
+  "实例 {name} 操作成功",
+  "Instance {name} succeeded"
+ ],
+ [
+  "instance.failed",
+  "实例操作失败：{error}",
+  "Instance Failed: {error}"
+ ],
+ [
+  "instance.empty",
+  "实例暂无数据",
+  "Instance No data"
+ ],
+ [
+  "instance.loading",
+  "实例加载中…",
+  "Instance Loading..."
+ ],
+ [
+  "instance.refresh",
+  "实例刷新",
+  "Instance refresh"
+ ],
+ [
+  "instance.back",
+  "实例返回",
+  "Instance back"
+ ],
+ [
+  "instance.count",
+  "实例共 {count} 项",
+  "Instance {count} items"
+ ],
+ [
+  "instance.not_found",
+  "实例未找到 {name}",
+  "Instance {name} not found"
+ ],
+ [
+  "instance.invalid",
+  "实例输入无效：{error}",
+  "Instance Invalid input: {error}"
+ ],
+ [
+  "instance.timeout",
+  "实例操作超时（{seconds} 秒）",
+  "Instance Timed out ({seconds}s)"
+ ],
+ [
+  "instance.retry",
+  "实例重试",
+  "Instance retry"
+ ],
+ [
+  "instance.enable",
+  "实例启用",
+  "Instance enable"
+ ],
+ [
+  "instance.disable",
+  "实例禁用",
+  "Instance disable"
+ ],
+ [
+  "instance.enabled",
+  "实例已启用",
+  "Instance enabled"
+ ],
+ [
+  "instance.disabled",
+  "实例已禁用",
+  "Instance disabled"
+ ],
+ [
+  "instance.status",
+  "实例状态：{state}",
+  "Instance Status: {state}"
+ ],
+ [
+  "instance.select",
+  "实例请选择",
+  "Instance Please select"
+ ],
+ [
+  "instance.input",
+  "实例请输入",
+  "Instance Please enter"
+ ],
+ [
+  "instance.saved",
+  "实例已保存",
+  "Instance saved"
+ ],
+ [
+  "instance.warning",
+  "实例注意：{error}",
+  "Instance Warning: {error}"
+ ],
+ [
+  "instance.progress",
+  "实例进度 {percent}%",
+  "Instance Progress {percent}%"
+ ],
+ [
+  "instance.done",
+  "实例完成",
+  "Instance done"
+ ],
+ [
+  "instance.start",
+  "实例开始",
+  "Instance start"
+ ],
+ [
+  "instance.stop",
+  "实例停止",
+  "Instance stop"
+ ],
+ [
+  "instance.restart",
+  "实例重启",
+  "Instance restart"
+ ],
+ [
+  "instance.check",
+  "实例检查",
+  "Instance check"
+ ],
+ [
+  "instance.result",
+  "实例结果：{result}",
+  "Instance Result: {result}"
+ ],
+ [
+  "instance.hint",
+  "实例提示",
+  "Instance hint"
+ ],
+ [
+  "create.cpu",
+  "创建实例CPU 核数",
+  "Create instance CPU cores"
+ ],
+ [
+  "create.memory",
+  "创建实例内存 GB",
+  "Create instance memory GB"
+ ],
+ [
+  "create.disk",
+  "创建实例启动盘 GB",
+  "Create instance boot disk GB"
+ ],
+ [
+  "create.image",
+  "创建实例镜像",
+  "Create instance image"
+ ],
+ [
+  "create.title",
+  "创建实例标题",
+  "Create instance title"
+ ],
+ [
+  "create.list",
+  "创建实例列表",
+  "Create instance list"
+ ],
+ [
+  "create.detail",
+  "创建实例详情：{name}",
+  "Create instance detail: {name}"
+ ],
+ [
+  "create.create",
+  "创建实例创建",
+  "Create instance create"
+ ],
+ [
+  "create.delete",
+  "创建实例删除",
+  "Create instance delete"
+ ],
+ [
+  "create.edit",
+  "创建实例编辑",
+  "Create instance edit"
+ ],
+ [
+  "create.confirm",
+  "创建实例确认对 {name} 执行吗？",
+  "Create instance Confirm for {name}?"
+ ],
+ [
+  "create.cancel",
+  "创建实例已取消",
+  "Create instance cancelled"
+ ],
+ [
+  "create.success",
+  "创建实例 {name} 操作成功",
+  "Create instance {name} succeeded"
+ ],
+ [
+  "create.failed",
+  "创建实例操作失败：{error}",
+  "Create instance Failed: {error}"
+ ],
+ [
+  "create.empty",
+  "创建实例暂无数据",
+  "Create instance No data"
+ ],
+ [
+  "create.loading",
+  "创建实例加载中…",
+  "Create instance Loading..."
+ ],
+ [
+  "create.refresh",
+  "创建实例刷新",
+  "Create instance refresh"
+ ],
+ [
+  "create.back",
+  "创建实例返回",
+  "Create instance back"
+ ],
+ [
+  "create.count",
+  "创建实例共 {count} 项",
+  "Create instance {count} items"
+ ],
+ [
+  "create.not_found",
+  "创建实例未找到 {name}",
+  "Create instance {name} not found"
+ ],
+ [
+  "create.invalid",
+  "创建实例输入无效：{error}",
+  "Create instance Invalid input: {error}"
+ ],
+ [
+  "create.timeout",
+  "创建实例操作超时（{seconds} 秒）",
+  "Create instance Timed out ({seconds}s)"
+ ],
+ [
+  "create.retry",
+  "创建实例重试",
+  "Create instance retry"
+ ],
+ [
+  "create.enable",
+  "创建实例启用",
+  "Create instance enable"
+ ],
+ [
+  "create.disable",
+  "创建实例禁用",
+  "Create instance disable"
+ ],
+ [
+  "create.enabled",
+  "创建实例已启用",
+  "Create instance enabled"
+ ],
+ [
+  "create.disabled",
+  "创建实例已禁用",
+  "Create instance disabled"
+ ],
+ [
+  "create.status",
+  "创建实例状态：{state}",
+  "Create instance Status: {state}"
+ ],
+ [
+  "quota.a1",
+  "免费额度A1 核数",
+  "Free quota A1 cores"
+ ],
+ [
+  "quota.e2",
+  "免费额度E2 台数",
+  "Free quota E2 count"
+ ],
+ [
+  "quota.boot_gb",
+  "免费额度启动盘 {used}/{cap} GB",
+  "Free quota Boot {used}/{cap} GB"
+ ],
+ [
+  "quota.title",
+  "免费额度标题",
+  "Free quota title"
+ ],
+ [
+  "quota.list",
+  "免费额度列表",
+  "Free quota list"
+ ],
+ [
+  "quota.detail",
+  "免费额度详情：{name}",
+  "Free quota detail: {name}"
+ ],
+ [
+  "quota.create",
+  "免费额度创建",
+  "Free quota create"
+ ],
+ [
+  "quota.delete",
+  "免费额度删除",
+  "Free quota delete"
+ ],
+ [
+  "quota.edit",
+  "免费额度编辑",
+  "Free quota edit"
+ ],
+ [
+  "quota.confirm",
+  "免费额度确认对 {name} 执行吗？",
+  "Free quota Confirm for {name}?"
+ ],
+ [
+  "quota.cancel",
+  "免费额度已取消",
+  "Free quota cancelled"
+ ],
+ [
+  "quota.success",
+  "免费额度 {name} 操作成功",
+  "Free quota {name} succeeded"
+ ],
+ [
+  "quota.failed",
+  "免费额度操作失败：{error}",
+  "Free quota Failed: {error}"
+ ],
+ [
+  "quota.empty",
+  "免费额度暂无数据",
+  "Free quota No data"
+ ],
+ [
+  "quota.loading",
+  "免费额度加载中…",
+  "Free quota Loading..."
+ ],
+ [
+  "quota.refresh",
+  "免费额度刷新",
+  "Free quota refresh"
+ ],
+ [
+  "quota.back",
+  "免费额度返回",
+  "Free quota back"
+ ],
+ [
+  "quota.count",
+  "免费额度共 {count} 项",
+  "Free quota {count} items"
+ ],
+ [
+  "quota.not_found",
+  "免费额度未找到 {name}",
+  "Free quota {name} not found"
+ ],
+ [
+  "quota.invalid",
+  "免费额度输入无效：{error}",
+  "Free quota Invalid input: {error}"
+ ],
+ [
+  "cost.month",
+  "费用本月消费 {amount}",
+  "Cost This month {amount}"
+ ],
+ [
+  "cost.threshold",
+  "费用阈值 {amount}",
+  "Cost Threshold {amount}"
+ ],
+ [
+  "cost.invoice",
+  "费用发票",
+  "Cost invoice"
+ ],
+ [
+  "cost.title",
+  "费用标题",
+  "Cost title"
+ ],
+ [
+  "cost.list",
+  "费用列表",
+  "Cost list"
+ ],
+ [
+  "cost.detail",
+  "费用详情：{name}",
+  "Cost detail: {name}"
+ ],
+ [
+  "cost.create",
+  "费用创建",
+  "Cost create"
+ ],
+ [
+  "cost.delete",
+  "费用删除",
+  "Cost delete"
+ ],
+ [
+  "cost.edit",
+  "费用编辑",
+  "Cost edit"
+ ],
+ [
+  "cost.confirm",
+  "费用确认对 {name} 执行吗？",
+  "Cost Confirm for {name}?"
+ ],
+ [
+  "cost.cancel",
+  "费用已取消",
+  "Cost cancelled"
+ ],
+ [
+  "cost.success",
+  "费用 {name} 操作成功",
+  "Cost {name} succeeded"
+ ],
+ [
+  "cost.failed",
+  "费用操作失败：{error}",
+  "Cost Failed: {error}"
+ ],
+ [
+  "cost.empty",
+  "费用暂无数据",
+  "Cost No data"
+ ],
+ [
+  "cost.loading",
+  "费用加载中…",
+  "Cost Loading..."
+ ],
+ [
+  "cost.refresh",
+  "费用刷新",
+  "Cost refresh"
+ ],
+ [
+  "cost.back",
+  "费用返回",
+  "Cost back"
+ ],
+ [
+  "cost.count",
+  "费用共 {count} 项",
+  "Cost {count} items"
+ ],
+ [
+  "cost.not_found",
+  "费用未找到 {name}",
+  "Cost {name} not found"
+ ],
+ [
+  "cost.invalid",
+  "费用输入无效：{error}",
+  "Cost Invalid input: {error}"
+ ],
+ [
+  "traffic.used",
+  "流量已用 {used} GB",
+  "Traffic Used {used} GB"
+ ],
+ [
+  "traffic.limit",
+  "流量上限 {limit} GB",
+  "Traffic Limit {limit} GB"
+ ],
+ [
+  "traffic.title",
+  "流量标题",
+  "Traffic title"
+ ],
+ [
+  "traffic.list",
+  "流量列表",
+  "Traffic list"
+ ],
+ [
+  "traffic.detail",
+  "流量详情：{name}",
+  "Traffic detail: {name}"
+ ],
+ [
+  "traffic.create",
+  "流量创建",
+  "Traffic create"
+ ],
+ [
+  "traffic.delete",
+  "流量删除",
+  "Traffic delete"
+ ],
+ [
+  "traffic.edit",
+  "流量编辑",
+  "Traffic edit"
+ ],
+ [
+  "traffic.confirm",
+  "流量确认对 {name} 执行吗？",
+  "Traffic Confirm for {name}?"
+ ],
+ [
+  "traffic.cancel",
+  "流量已取消",
+  "Traffic cancelled"
+ ],
+ [
+  "traffic.success",
+  "流量 {name} 操作成功",
+  "Traffic {name} succeeded"
+ ],
+ [
+  "traffic.failed",
+  "流量操作失败：{error}",
+  "Traffic Failed: {error}"
+ ],
+ [
+  "traffic.empty",
+  "流量暂无数据",
+  "Traffic No data"
+ ],
+ [
+  "traffic.loading",
+  "流量加载中…",
+  "Traffic Loading..."
+ ],
+ [
+  "traffic.refresh",
+  "流量刷新",
+  "Traffic refresh"
+ ],
+ [
+  "traffic.back",
+  "流量返回",
+  "Traffic back"
+ ],
+ [
+  "watchdog.tripped",
+  "看门狗已熔断",
+  "Watchdog tripped"
+ ],
+ [
+  "watchdog.limited",
+  "看门狗已限速",
+  "Watchdog limited"
+ ],
+ [
+  "watchdog.tampered",
+  "看门狗完整性异常",
+  "Watchdog tampered"
+ ],
+ [
+  "watchdog.title",
+  "看门狗标题",
+  "Watchdog title"
+ ],
+ [
+  "watchdog.list",
+  "看门狗列表",
+  "Watchdog list"
+ ],
+ [
+  "watchdog.detail",
+  "看门狗详情：{name}",
+  "Watchdog detail: {name}"
+ ],
+ [
+  "watchdog.create",
+  "看门狗创建",
+  "Watchdog create"
+ ],
+ [
+  "watchdog.delete",
+  "看门狗删除",
+  "Watchdog delete"
+ ],
+ [
+  "watchdog.edit",
+  "看门狗编辑",
+  "Watchdog edit"
+ ],
+ [
+  "watchdog.confirm",
+  "看门狗确认对 {name} 执行吗？",
+  "Watchdog Confirm for {name}?"
+ ],
+ [
+  "watchdog.cancel",
+  "看门狗已取消",
+  "Watchdog cancelled"
+ ],
+ [
+  "watchdog.success",
+  "看门狗 {name} 操作成功",
+  "Watchdog {name} succeeded"
+ ],
+ [
+  "watchdog.failed",
+  "看门狗操作失败：{error}",
+  "Watchdog Failed: {error}"
+ ],
+ [
+  "watchdog.empty",
+  "看门狗暂无数据",
+  "Watchdog No data"
+ ],
+ [
+  "watchdog.loading",
+  "看门狗加载中…",
+  "Watchdog Loading..."
+ ],
+ [
+  "watchdog.refresh",
+  "看门狗刷新",
+  "Watchdog refresh"
+ ],
+ [
+  "watchdog.back",
+  "看门狗返回",
+  "Watchdog back"
+ ],
+ [
+  "watchdog.count",
+  "看门狗共 {count} 项",
+  "Watchdog {count} items"
+ ],
+ [
+  "watchdog.not_found",
+  "看门狗未找到 {name}",
+  "Watchdog {name} not found"
+ ],
+ [
+  "watchdog.invalid",
+  "看门狗输入无效：{error}",
+  "Watchdog Invalid input: {error}"
+ ],
+ [
+  "firewall.rule",
+  "防火墙规则",
+  "Firewall rule"
+ ],
+ [
+  "firewall.port",
+  "防火墙端口",
+  "Firewall port"
+ ],
+ [
+  "firewall.protocol",
+  "防火墙协议",
+  "Firewall protocol"
+ ],
+ [
+  "firewall.title",
+  "防火墙标题",
+  "Firewall title"
+ ],
+ [
+  "firewall.list",
+  "防火墙列表",
+  "Firewall list"
+ ],
+ [
+  "firewall.detail",
+  "防火墙详情：{name}",
+  "Firewall detail: {name}"
+ ],
+ [
+  "firewall.create",
+  "防火墙创建",
+  "Firewall create"
+ ],
+ [
+  "firewall.delete",
+  "防火墙删除",
+  "Firewall delete"
+ ],
+ [
+  "firewall.edit",
+  "防火墙编辑",
+  "Firewall edit"
+ ],
+ [
+  "firewall.confirm",
+  "防火墙确认对 {name} 执行吗？",
+  "Firewall Confirm for {name}?"
+ ],
+ [
+  "firewall.cancel",
+  "防火墙已取消",
+  "Firewall cancelled"
+ ],
+ [
+  "firewall.success",
+  "防火墙 {name} 操作成功",
+  "Firewall {name} succeeded"
+ ],
+ [
+  "firewall.failed",
+  "防火墙操作失败：{error}",
+  "Firewall Failed: {error}"
+ ],
+ [
+  "firewall.empty",
+  "防火墙暂无数据",
+  "Firewall No data"
+ ],
+ [
+  "firewall.loading",
+  "防火墙加载中…",
+  "Firewall Loading..."
+ ],
+ [
+  "firewall.refresh",
+  "防火墙刷新",
+  "Firewall refresh"
+ ],
+ [
+  "firewall.back",
+  "防火墙返回",
+  "Firewall back"
+ ],
+ [
+  "firewall.count",
+  "防火墙共 {count} 项",
+  "Firewall {count} items"
+ ],
+ [
+  "firewall.not_found",
+  "防火墙未找到 {name}",
+  "Firewall {name} not found"
+ ],
+ [
+  "firewall.invalid",
+  "防火墙输入无效：{error}",
+  "Firewall Invalid input: {error}"
+ ],
+ [
+  "dns.record",
+  "DNS记录",
+  "DNS record"
+ ],
+ [
+  "dns.zone",
+  "DNS区域",
+  "DNS zone"
+ ],
+ [
+  "dns.proxied",
+  "DNS橙云代理",
+  "DNS proxied"
+ ],
+ [
+  "dns.title",
+  "DNS标题",
+  "DNS title"
+ ],
+ [
+  "dns.list",
+  "DNS列表",
+  "DNS list"
+ ],
+ [
+  "dns.detail",
+  "DNS详情：{name}",
+  "DNS detail: {name}"
+ ],
+ [
+  "dns.create",
+  "DNS创建",
+  "DNS create"
+ ],
+ [
+  "dns.delete",
+  "DNS删除",
+  "DNS delete"
+ ],
+ [
+  "dns.edit",
+  "DNS编辑",
+  "DNS edit"
+ ],
+ [
+  "dns.confirm",
+  "DNS确认对 {name} 执行吗？",
+  "DNS Confirm for {name}?"
+ ],
+ [
+  "dns.cancel",
+  "DNS已取消",
+  "DNS cancelled"
+ ],
+ [
+  "dns.success",
+  "DNS {name} 操作成功",
+  "DNS {name} succeeded"
+ ],
+ [
+  "dns.failed",
+  "DNS操作失败：{error}",
+  "DNS Failed: {error}"
+ ],
+ [
+  "dns.empty",
+  "DNS暂无数据",
+  "DNS No data"
+ ],
+ [
+  "dns.loading",
+  "DNS加载中…",
+  "DNS Loading..."
+ ],
+ [
+  "dns.refresh",
+  "DNS刷新",
+  "DNS refresh"
+ ],
+ [
+  "email.inbox",
+  "邮箱收件箱",
+  "Email inbox"
+ ],
+ [
+  "email.code",
+  "邮箱验证码 {code}",
+  "Email Code {code}"
+ ],
+ [
+  "email.domain",
+  "邮箱邮件域名",
+  "Email email domain"
+ ],
+ [
+  "email.title",
+  "邮箱标题",
+  "Email title"
+ ],
+ [
+  "email.list",
+  "邮箱列表",
+  "Email list"
+ ],
+ [
+  "email.detail",
+  "邮箱详情：{name}",
+  "Email detail: {name}"
+ ],
+ [
+  "email.create",
+  "邮箱创建",
+  "Email create"
+ ],
+ [
+  "email.delete",
+  "邮箱删除",
+  "Email delete"
+ ],
+ [
+  "email.edit",
+  "邮箱编辑",
+  "Email edit"
+ ],
+ [
+  "email.confirm",
+  "邮箱确认对 {name} 执行吗？",
+  "Email Confirm for {name}?"
+ ],
+ [
+  "email.cancel",
+  "邮箱已取消",
+  "Email cancelled"
+ ],
+ [
+  "email.success",
+  "邮箱 {name} 操作成功",
+  "Email {name} succeeded"
+ ],
+ [
+  "email.failed",
+  "邮箱操作失败：{error}",
+  "Email Failed: {error}"
+ ],
+ [
+  "email.empty",
+  "邮箱暂无数据",
+  "Email No data"
+ ],
+ [
+  "email.loading",
+  "邮箱加载中…",
+  "Email Loading..."
+ ],
+ [
+  "email.refresh",
+  "邮箱刷新",
+  "Email refresh"
+ ],
+ [
+  "email.back",
+  "邮箱返回",
+  "Email back"
+ ],
+ [
+  "email.count",
+  "邮箱共 {count} 项",
+  "Email {count} items"
+ ],
+ [
+  "email.not_found",
+  "邮箱未找到 {name}",
+  "Email {name} not found"
+ ],
+ [
+  "email.invalid",
+  "邮箱输入无效：{error}",
+  "Email Invalid input: {error}"
+ ],
+ [
+  "iam.user",
+  "IAM用户",
+  "IAM user"
+ ],
+ [
+  "iam.group",
+  "IAM用户组",
+  "IAM group"
+ ],
+ [
+  "iam.policy",
+  "IAM策略",
+  "IAM policy"
+ ],
+ [
+  "iam.role",
+  "IAM角色",
+  "IAM role"
+ ],
+ [
+  "iam.title",
+  "IAM标题",
+  "IAM title"
+ ],
+ [
+  "iam.list",
+  "IAM列表",
+  "IAM list"
+ ],
+ [
+  "iam.detail",
+  "IAM详情：{name}",
+  "IAM detail: {name}"
+ ],
+ [
+  "iam.create",
+  "IAM创建",
+  "IAM create"
+ ],
+ [
+  "iam.delete",
+  "IAM删除",
+  "IAM delete"
+ ],
+ [
+  "iam.edit",
+  "IAM编辑",
+  "IAM edit"
+ ],
+ [
+  "iam.confirm",
+  "IAM确认对 {name} 执行吗？",
+  "IAM Confirm for {name}?"
+ ],
+ [
+  "iam.cancel",
+  "IAM已取消",
+  "IAM cancelled"
+ ],
+ [
+  "iam.success",
+  "IAM {name} 操作成功",
+  "IAM {name} succeeded"
+ ],
+ [
+  "iam.failed",
+  "IAM操作失败：{error}",
+  "IAM Failed: {error}"
+ ],
+ [
+  "iam.empty",
+  "IAM暂无数据",
+  "IAM No data"
+ ],
+ [
+  "iam.loading",
+  "IAM加载中…",
+  "IAM Loading..."
+ ],
+ [
+  "iam.refresh",
+  "IAM刷新",
+  "IAM refresh"
+ ],
+ [
+  "iam.back",
+  "IAM返回",
+  "IAM back"
+ ],
+ [
+  "iam.count",
+  "IAM共 {count} 项",
+  "IAM {count} items"
+ ],
+ [
+  "iam.not_found",
+  "IAM未找到 {name}",
+  "IAM {name} not found"
+ ],
+ [
+  "iam.invalid",
+  "IAM输入无效：{error}",
+  "IAM Invalid input: {error}"
+ ],
+ [
+  "iam.timeout",
+  "IAM操作超时（{seconds} 秒）",
+  "IAM Timed out ({seconds}s)"
+ ],
+ [
+  "iam.retry",
+  "IAM重试",
+  "IAM retry"
+ ],
+ [
+  "iam.enable",
+  "IAM启用",
+  "IAM enable"
+ ],
+ [
+  "volume.title",
+  "数据盘标题",
+  "Volume title"
+ ],
+ [
+  "volume.list",
+  "数据盘列表",
+  "Volume list"
+ ],
+ [
+  "volume.detail",
+  "数据盘详情：{name}",
+  "Volume detail: {name}"
+ ],
+ [
+  "volume.create",
+  "数据盘创建",
+  "Volume create"
+ ],
+ [
+  "volume.delete",
+  "数据盘删除",
+  "Volume delete"
+ ],
+ [
+  "volume.edit",
+  "数据盘编辑",
+  "Volume edit"
+ ],
+ [
+  "volume.confirm",
+  "数据盘确认对 {name} 执行吗？",
+  "Volume Confirm for {name}?"
+ ],
+ [
+  "volume.cancel",
+  "数据盘已取消",
+  "Volume cancelled"
+ ],
+ [
+  "volume.success",
+  "数据盘 {name} 操作成功",
+  "Volume {name} succeeded"
+ ],
+ [
+  "volume.failed",
+  "数据盘操作失败：{error}",
+  "Volume Failed: {error}"
+ ],
+ [
+  "volume.empty",
+  "数据盘暂无数据",
+  "Volume No data"
+ ],
+ [
+  "volume.loading",
+  "数据盘加载中…",
+  "Volume Loading..."
+ ],
+ [
+  "volume.refresh",
+  "数据盘刷新",
+  "Volume refresh"
+ ],
+ [
+  "volume.back",
+  "数据盘返回",
+  "Volume back"
+ ],
+ [
+  "volume.count",
+  "数据盘共 {count} 项",
+  "Volume {count} items"
+ ],
+ [
+  "volume.not_found",
+  "数据盘未找到 {name}",
+  "Volume {name} not found"
+ ],
+ [
+  "backup.title",
+  "备份标题",
+  "Backup title"
+ ],
+ [
+  "backup.list",
+  "备份列表",
+  "Backup list"
+ ],
+ [
+  "backup.detail",
+  "备份详情：{name}",
+  "Backup detail: {name}"
+ ],
+ [
+  "backup.create",
+  "备份创建",
+  "Backup create"
+ ],
+ [
+  "backup.delete",
+  "备份删除",
+  "Backup delete"
+ ],
+ [
+  "backup.edit",
+  "备份编辑",
+  "Backup edit"
+ ],
+ [
+  "backup.confirm",
+  "备份确认对 {name} 执行吗？",
+  "Backup Confirm for {name}?"
+ ],
+ [
+  "backup.cancel",
+  "备份已取消",
+  "Backup cancelled"
+ ],
+ [
+  "backup.success",
+  "备份 {name} 操作成功",
+  "Backup {name} succeeded"
+ ],
+ [
+  "backup.failed",
+  "备份操作失败：{error}",
+  "Backup Failed: {error}"
+ ],
+ [
+  "backup.empty",
+  "备份暂无数据",
+  "Backup No data"
+ ],
+ [
+  "backup.loading",
+  "备份加载中…",
+  "Backup Loading..."
+ ],
+ [
+  "backup.refresh",
+  "备份刷新",
+  "Backup refresh"
+ ],
+ [
+  "backup.back",
+  "备份返回",
+  "Backup back"
+ ],
+ [
+  "backup.count",
+  "备份共 {count} 项",
+  "Backup {count} items"
+ ],
+ [
+  "backup.not_found",
+  "备份未找到 {name}",
+  "Backup {name} not found"
+ ],
+ [
+  "boot.shrink",
+  "启动盘缩盘",
+  "Boot volume shrink"
+ ],
+ [
+  "boot.swap",
+  "启动盘换盘",
+  "Boot volume swap"
+ ],
+ [
+  "boot.title",
+  "启动盘标题",
+  "Boot volume title"
+ ],
+ [
+  "boot.list",
+  "启动盘列表",
+  "Boot volume list"
+ ],
+ [
+  "boot.detail",
+  "启动盘详情：{name}",
+  "Boot volume detail: {name}"
+ ],
+ [
+  "boot.create",
+  "启动盘创建",
+  "Boot volume create"
+ ],
+ [
+  "boot.delete",
+  "启动盘删除",
+  "Boot volume delete"
+ ],
+ [
+  "boot.edit",
+  "启动盘编辑",
+  "Boot volume edit"
+ ],
+ [
+  "boot.confirm",
+  "启动盘确认对 {name} 执行吗？",
+  "Boot volume Confirm for {name}?"
+ ],
+ [
+  "boot.cancel",
+  "启动盘已取消",
+  "Boot volume cancelled"
+ ],
+ [
+  "boot.success",
+  "启动盘 {name} 操作成功",
+  "Boot volume {name} succeeded"
+ ],
+ [
+  "boot.failed",
+  "启动盘操作失败：{error}",
+  "Boot volume Failed: {error}"
+ ],
+ [
+  "boot.empty",
+  "启动盘暂无数据",
+  "Boot volume No data"
+ ],
+ [
+  "boot.loading",
+  "启动盘加载中…",
+  "Boot volume Loading..."
+ ],
+ [
+  "boot.refresh",
+  "启动盘刷新",
+  "Boot volume refresh"
+ ],
+ [
+  "boot.back",
+  "启动盘返回",
+  "Boot volume back"
+ ],
+ [
+  "dd.os",
+  "DD系统",
+  "DD OS"
+ ],
+ [
+  "dd.password_login",
+  "DD密码登录",
+  "DD password login"
+ ],
+ [
+  "dd.title",
+  "DD标题",
+  "DD title"
+ ],
+ [
+  "dd.list",
+  "DD列表",
+  "DD list"
+ ],
+ [
+  "dd.detail",
+  "DD详情：{name}",
+  "DD detail: {name}"
+ ],
+ [
+  "dd.create",
+  "DD创建",
+  "DD create"
+ ],
+ [
+  "dd.delete",
+  "DD删除",
+  "DD delete"
+ ],
+ [
+  "dd.edit",
+  "DD编辑",
+  "DD edit"
+ ],
+ [
+  "dd.confirm",
+  "DD确认对 {name} 执行吗？",
+  "DD Confirm for {name}?"
+ ],
+ [
+  "dd.cancel",
+  "DD已取消",
+  "DD cancelled"
+ ],
+ [
+  "dd.success",
+  "DD {name} 操作成功",
+  "DD {name} succeeded"
+ ],
+ [
+  "dd.failed",
+  "DD操作失败：{error}",
+  "DD Failed: {error}"
+ ],
+ [
+  "dd.empty",
+  "DD暂无数据",
+  "DD No data"
+ ],
+ [
+  "dd.loading",
+  "DD加载中…",
+  "DD Loading..."
+ ],
+ [
+  "dd.refresh",
+  "DD刷新",
+  "DD refresh"
+ ],
+ [
+  "dd.back",
+  "DD返回",
+  "DD back"
+ ],
+ [
+  "ssh.key",
+  "SSH公钥",
+  "SSH public key"
+ ],
+ [
+  "ssh.port_label",
+  "SSHSSH 端口",
+  "SSH SSH port"
+ ],
+ [
+  "ssh.terminal",
+  "SSH终端",
+  "SSH terminal"
+ ],
+ [
+  "ssh.title",
+  "SSH标题",
+  "SSH title"
+ ],
+ [
+  "ssh.list",
+  "SSH列表",
+  "SSH list"
+ ],
+ [
+  "ssh.detail",
+  "SSH详情：{name}",
+  "SSH detail: {name}"
+ ],
+ [
+  "ssh.create",
+  "SSH创建",
+  "SSH create"
+ ],
+ [
+  "ssh.delete",
+  "SSH删除",
+  "SSH delete"
+ ],
+ [
+  "ssh.edit",
+  "SSH编辑",
+  "SSH edit"
+ ],
+ [
+  "ssh.confirm",
+  "SSH确认对 {name} 执行吗？",
+  "SSH Confirm for {name}?"
+ ],
+ [
+  "ssh.cancel",
+  "SSH已取消",
+  "SSH cancelled"
+ ],
+ [
+  "ssh.success",
+  "SSH {name} 操作成功",
+  "SSH {name} succeeded"
+ ],
+ [
+  "ssh.failed",
+  "SSH操作失败：{error}",
+  "SSH Failed: {error}"
+ ],
+ [
+  "ssh.empty",
+  "SSH暂无数据",
+  "SSH No data"
+ ],
+ [
+  "ssh.loading",
+  "SSH加载中…",
+  "SSH Loading..."
+ ],
+ [
+  "ssh.refresh",
+  "SSH刷新",
+  "SSH refresh"
+ ],
+ [
+  "rescue.console",
+  "救援串行控制台",
+  "Rescue serial console"
+ ],
+ [
+  "rescue.sftp",
+  "救援SFTP",
+  "Rescue SFTP"
+ ],
+ [
+  "rescue.tftp",
+  "救援TFTP",
+  "Rescue TFTP"
+ ],
+ [
+  "rescue.title",
+  "救援标题",
+  "Rescue title"
+ ],
+ [
+  "rescue.list",
+  "救援列表",
+  "Rescue list"
+ ],
+ [
+  "rescue.detail",
+  "救援详情：{name}",
+  "Rescue detail: {name}"
+ ],
+ [
+  "rescue.create",
+  "救援创建",
+  "Rescue create"
+ ],
+ [
+  "rescue.delete",
+  "救援删除",
+  "Rescue delete"
+ ],
+ [
+  "rescue.edit",
+  "救援编辑",
+  "Rescue edit"
+ ],
+ [
+  "rescue.confirm",
+  "救援确认对 {name} 执行吗？",
+  "Rescue Confirm for {name}?"
+ ],
+ [
+  "rescue.cancel",
+  "救援已取消",
+  "Rescue cancelled"
+ ],
+ [
+  "rescue.success",
+  "救援 {name} 操作成功",
+  "Rescue {name} succeeded"
+ ],
+ [
+  "rescue.failed",
+  "救援操作失败：{error}",
+  "Rescue Failed: {error}"
+ ],
+ [
+  "rescue.empty",
+  "救援暂无数据",
+  "Rescue No data"
+ ],
+ [
+  "rescue.loading",
+  "救援加载中…",
+  "Rescue Loading..."
+ ],
+ [
+  "rescue.refresh",
+  "救援刷新",
+  "Rescue refresh"
+ ],
+ [
+  "domain.title",
+  "域名标题",
+  "Domain title"
+ ],
+ [
+  "domain.list",
+  "域名列表",
+  "Domain list"
+ ],
+ [
+  "domain.detail",
+  "域名详情：{name}",
+  "Domain detail: {name}"
+ ],
+ [
+  "domain.create",
+  "域名创建",
+  "Domain create"
+ ],
+ [
+  "domain.delete",
+  "域名删除",
+  "Domain delete"
+ ],
+ [
+  "domain.edit",
+  "域名编辑",
+  "Domain edit"
+ ],
+ [
+  "domain.confirm",
+  "域名确认对 {name} 执行吗？",
+  "Domain Confirm for {name}?"
+ ],
+ [
+  "domain.cancel",
+  "域名已取消",
+  "Domain cancelled"
+ ],
+ [
+  "domain.success",
+  "域名 {name} 操作成功",
+  "Domain {name} succeeded"
+ ],
+ [
+  "domain.failed",
+  "域名操作失败：{error}",
+  "Domain Failed: {error}"
+ ],
+ [
+  "domain.empty",
+  "域名暂无数据",
+  "Domain No data"
+ ],
+ [
+  "domain.loading",
+  "域名加载中…",
+  "Domain Loading..."
+ ],
+ [
+  "domain.refresh",
+  "域名刷新",
+  "Domain refresh"
+ ],
+ [
+  "domain.back",
+  "域名返回",
+  "Domain back"
+ ],
+ [
+  "profile.title",
+  "账号标题",
+  "Profile title"
+ ],
+ [
+  "profile.list",
+  "账号列表",
+  "Profile list"
+ ],
+ [
+  "profile.detail",
+  "账号详情：{name}",
+  "Profile detail: {name}"
+ ],
+ [
+  "profile.create",
+  "账号创建",
+  "Profile create"
+ ],
+ [
+  "profile.delete",
+  "账号删除",
+  "Profile delete"
+ ],
+ [
+  "profile.edit",
+  "账号编辑",
+  "Profile edit"
+ ],
+ [
+  "profile.confirm",
+  "账号确认对 {name} 执行吗？",
+  "Profile Confirm for {name}?"
+ ],
+ [
+  "profile.cancel",
+  "账号已取消",
+  "Profile cancelled"
+ ],
+ [
+  "profile.success",
+  "账号 {name} 操作成功",
+  "Profile {name} succeeded"
+ ],
+ [
+  "profile.failed",
+  "账号操作失败：{error}",
+  "Profile Failed: {error}"
+ ],
+ [
+  "profile.empty",
+  "账号暂无数据",
+  "Profile No data"
+ ],
+ [
+  "profile.loading",
+  "账号加载中…",
+  "Profile Loading..."
+ ],
+ [
+  "profile.refresh",
+  "账号刷新",
+  "Profile refresh"
+ ],
+ [
+  "profile.back",
+  "账号返回",
+  "Profile back"
+ ],
+ [
+  "task.title",
+  "任务标题",
+  "Task title"
+ ],
+ [
+  "task.list",
+  "任务列表",
+  "Task list"
+ ],
+ [
+  "task.detail",
+  "任务详情：{name}",
+  "Task detail: {name}"
+ ],
+ [
+  "task.create",
+  "任务创建",
+  "Task create"
+ ],
+ [
+  "task.delete",
+  "任务删除",
+  "Task delete"
+ ],
+ [
+  "task.edit",
+  "任务编辑",
+  "Task edit"
+ ],
+ [
+  "task.confirm",
+  "任务确认对 {name} 执行吗？",
+  "Task Confirm for {name}?"
+ ],
+ [
+  "task.cancel",
+  "任务已取消",
+  "Task cancelled"
+ ],
+ [
+  "task.success",
+  "任务 {name} 操作成功",
+  "Task {name} succeeded"
+ ],
+ [
+  "task.failed",
+  "任务操作失败：{error}",
+  "Task Failed: {error}"
+ ],
+ [
+  "task.empty",
+  "任务暂无数据",
+  "Task No data"
+ ],
+ [
+  "task.loading",
+  "任务加载中…",
+  "Task Loading..."
+ ],
+ [
+  "task.refresh",
+  "任务刷新",
+  "Task refresh"
+ ],
+ [
+  "task.back",
+  "任务返回",
+  "Task back"
+ ],
+ [
+  "schedule.cron",
+  "定时任务Cron 表达式",
+  "Scheduled job cron expression"
+ ],
+ [
+  "schedule.next_run",
+  "定时任务下次运行 {time}",
+  "Scheduled job Next run {time}"
+ ],
+ [
+  "schedule.title",
+  "定时任务标题",
+  "Scheduled job title"
+ ],
+ [
+  "schedule.list",
+  "定时任务列表",
+  "Scheduled job list"
+ ],
+ [
+  "schedule.detail",
+  "定时任务详情：{name}",
+  "Scheduled job detail: {name}"
+ ],
+ [
+  "schedule.create",
+  "定时任务创建",
+  "Scheduled job create"
+ ],
+ [
+  "schedule.delete",
+  "定时任务删除",
+  "Scheduled job delete"
+ ],
+ [
+  "schedule.edit",
+  "定时任务编辑",
+  "Scheduled job edit"
+ ],
+ [
+  "schedule.confirm",
+  "定时任务确认对 {name} 执行吗？",
+  "Scheduled job Confirm for {name}?"
+ ],
+ [
+  "schedule.cancel",
+  "定时任务已取消",
+  "Scheduled job cancelled"
+ ],
+ [
+  "schedule.success",
+  "定时任务 {name} 操作成功",
+  "Scheduled job {name} succeeded"
+ ],
+ [
+  "schedule.failed",
+  "定时任务操作失败：{error}",
+  "Scheduled job Failed: {error}"
+ ],
+ [
+  "monitor.title",
+  "监控标题",
+  "Monitor title"
+ ],
+ [
+  "monitor.list",
+  "监控列表",
+  "Monitor list"
+ ],
+ [
+  "monitor.detail",
+  "监控详情：{name}",
+  "Monitor detail: {name}"
+ ],
+ [
+  "monitor.create",
+  "监控创建",
+  "Monitor create"
+ ],
+ [
+  "monitor.delete",
+  "监控删除",
+  "Monitor delete"
+ ],
+ [
+  "monitor.edit",
+  "监控编辑",
+  "Monitor edit"
+ ],
+ [
+  "monitor.confirm",
+  "监控确认对 {name} 执行吗？",
+  "Monitor Confirm for {name}?"
+ ],
+ [
+  "monitor.cancel",
+  "监控已取消",
+  "Monitor cancelled"
+ ],
+ [
+  "monitor.success",
+  "监控 {name} 操作成功",
+  "Monitor {name} succeeded"
+ ],
+ [
+  "monitor.failed",
+  "监控操作失败：{error}",
+  "Monitor Failed: {error}"
+ ],
+ [
+  "monitor.empty",
+  "监控暂无数据",
+  "Monitor No data"
+ ],
+ [
+  "monitor.loading",
+  "监控加载中…",
+  "Monitor Loading..."
+ ],
+ [
+  "changeip.title",
+  "换 IP标题",
+  "Change IP title"
+ ],
+ [
+  "changeip.list",
+  "换 IP列表",
+  "Change IP list"
+ ],
+ [
+  "changeip.detail",
+  "换 IP详情：{name}",
+  "Change IP detail: {name}"
+ ],
+ [
+  "changeip.create",
+  "换 IP创建",
+  "Change IP create"
+ ],
+ [
+  "changeip.delete",
+  "换 IP删除",
+  "Change IP delete"
+ ],
+ [
+  "changeip.edit",
+  "换 IP编辑",
+  "Change IP edit"
+ ],
+ [
+  "changeip.confirm",
+  "换 IP确认对 {name} 执行吗？",
+  "Change IP Confirm for {name}?"
+ ],
+ [
+  "changeip.cancel",
+  "换 IP已取消",
+  "Change IP cancelled"
+ ],
+ [
+  "changeip.confirm",
+  "确认更换 {name} 的 IP 吗？旧 IP 将释放。",
+  "Change IP for {name}? The old IP will be released."
+ ]
+]
