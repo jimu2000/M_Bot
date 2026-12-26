@@ -1,0 +1,118 @@
+{
+ "zh": {
+  "cpu": {
+   "arm": "ARM (A1)",
+   "amd": "AMD (E2)",
+   "intel": "Intel (E4)",
+   "custom": "自定义"
+  },
+  "os": {
+   "ubuntu": "Ubuntu",
+   "centos": "CentOS",
+   "oracle": "Oracle Linux",
+   "custom": "自定义镜像"
+  },
+  "key": {
+   "none": "无密钥",
+   "paste": "粘贴公钥",
+   "generate": "生成密钥",
+   "use": "使用已有密钥"
+  },
+  "root": {
+   "none": "无 root 密码",
+   "password": "root 密码",
+   "cloud-config": "cloud-config"
+  },
+  "pubip": {
+   "yes": "分配公网 IP",
+   "no": "无公网 IP",
+   "reserved": "保留 IP",
+   "new": "新建保留 IP",
+   "ephemeral": "临时公网 IP"
+  },
+  "delay": {
+   "0": "立即",
+   "5": "5 秒",
+   "10": "10 秒",
+   "20": "20 秒",
+   "30": "30 秒",
+   "60": "60 秒"
+  },
+  "row": {
+   "cpu": "CPU",
+   "os": "系统",
+   "ocpus": "核数",
+   "mem": "内存(GB)",
+   "disk": "硬盘(GB)",
+   "count": "数量",
+   "delay": "延迟",
+   "key": "密钥",
+   "root": "root",
+   "pubip": "公网 IP",
+   "ipv6": "IPv6",
+   "script": "脚本",
+   "dd": "DD",
+   "sec": "安全加固",
+   "dpl": "部署",
+   "sshport": "SSH 端口"
+  }
+ },
+ "en": {
+  "cpu": {
+   "arm": "ARM (A1)",
+   "amd": "AMD (E2)",
+   "intel": "Intel (E4)",
+   "custom": "Custom"
+  },
+  "os": {
+   "ubuntu": "Ubuntu",
+   "centos": "CentOS",
+   "oracle": "Oracle Linux",
+   "custom": "Custom image"
+  },
+  "key": {
+   "none": "No key",
+   "paste": "Paste public key",
+   "generate": "Generate key",
+   "use": "Use existing key"
+  },
+  "root": {
+   "none": "No root password",
+   "password": "Root password",
+   "cloud-config": "cloud-config"
+  },
+  "pubip": {
+   "yes": "Public IP",
+   "no": "No public IP",
+   "reserved": "Reserved IP",
+   "new": "New reserved IP",
+   "ephemeral": "Ephemeral public IP"
+  },
+  "delay": {
+   "0": "Immediate",
+   "5": "5s",
+   "10": "10s",
+   "20": "20s",
+   "30": "30s",
+   "60": "60s"
+  },
+  "row": {
+   "cpu": "CPU",
+   "os": "OS",
+   "ocpus": "OCPUs",
+   "mem": "Memory (GB)",
+   "disk": "Disk (GB)",
+   "count": "Count",
+   "delay": "Delay",
+   "key": "Key",
+   "root": "root",
+   "pubip": "Public IP",
+   "ipv6": "IPv6",
+   "script": "Script",
+   "dd": "DD",
+   "sec": "Security hardening",
+   "dpl": "Deploy",
+   "sshport": "SSH port"
+  }
+ }
+}

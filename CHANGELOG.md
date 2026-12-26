@@ -7,6 +7,11 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.58] - 2026-12-26
+
+- **batch109-batch119 纯逻辑 Rust 统一入仓（影子池）**：`rust/batch109-core/`（tgbot/bind_domain 27 ops，差分 6153/6153）、`rust/batch110-core/`（tgbot 小模块 37 ops，9460/9460）、`rust/batch111-core/`（tgbot/watchdog_auto 21 ops，4194/4194）、`rust/batch112-core/`（mbot_config 27 ops，1080/1080）、`rust/batch113-core/`（mcp_server 27 ops，1674/1674）、`rust/batch114-core/`（tgbot/i18n 14 ops，2115/2115）、`rust/batch115-core/`（tgbot/boot_form 32 ops，3424/3424）、`rust/batch116-core/`（clouds/cloudflare 22 ops，972/972）、`rust/batch117-core/`（scripts/oracle_traffic_guard 32 ops，1631/1631）、`rust/batch118-core/`（clouds 小模块 9 ops，1141/1141）、`rust/batch119-core/`（scripts/auto_release 8 ops，656/656）；差分合计 32500/32500，schema_version=1 JSON stdin/stdout、stdin 1MiB 上限显式拒绝（take(1048577) 模式，文案统一 `input exceeds 1MiB`）、错误信封各 3/3、fuzz 全过，直接依赖仅 serde_json。不接执行、失败回退 Python，Python 源码同步保留。
+- **安全审计（本地静态审计 + Gemini 双审，GPT 无可用通道）**：集成前审计 batch111-119，修复 P1 两条（batch113 redact 带引号口令与 Unicode 前置漏脱敏、batch115 cloud-init 重复 `write_files` 覆盖 sshd 配置）与 P2 三条（batch114 format width/precision 无上限可致 20MB 输出/panic、batch115 ssh_port 未校验、batch119 repo/path/ref 未校验可污染安装命令），Rust 与 Python 规格镜像同修并加差分夹具复验；Gemini 误报项（111 attempts DoS、116 分页死循环/%2f 绕过、112 symlink、118 大小写）逐条核实驳回。执行层红线：calls 必须 argv 执行禁 `sh -c` 拼接、命令白名单、stdout 上限、路径规范化限定基目录。
+
 ## [3.57] - 2026-12-26
 
 - **修复 dd_security.sh 两条 UFW P0**：P0-1 防锁机——SSH/80/443 放行带 `mbot-dd-security` comment 标记，任一 allow 失败、`ufw show added` 核验不到标记规则、或 SSH 端口与目标端口不一致时，跳过清理与 `ufw enable` 并记录失败，不再无条件启用防火墙；P0-2 防误删——清理只删除带 `mbot-dd-security` 标记且端口不在 {SSH,80,443} 的过期 ALLOW IN 规则，用户自定义无标记规则一律保留。顺序改为先加并核验、再清理过期自有规则、最后 default deny + enable。mock 测试覆盖 allow 失败不 enable、核验不到 SSH 规则不 enable、自定义规则保留、带标记过期规则删除。

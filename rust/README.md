@@ -5,12 +5,12 @@
 **状态：安装默认构建，执行层未全迁。** 一键安装默认构建本目录模块二进制到 `rust-bin/`，失败回退 Python； 这些模块只做纯逻辑判定/生成/解析，不 SSH、不联网、
 不写生产文件、不部署；Python 仍是线上执行路径。Rust 侧以独立二进制 + JSON
 stdin/stdout（schema_version=1）或零依赖 crate 形式存在，接入时 Python 薄封装调用、
-失败回退 Python。除 cost-guard-logic、mail-core、batch2-core 至 batch108-core 外全部模块 std-only、零第三方依赖；这些模块直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，见各模块 DEPENDENCIES.md）。
+失败回退 Python。除 cost-guard-logic、mail-core、batch2-core 至 batch119-core 外全部模块 std-only、零第三方依赖；这些模块直接依赖仅 serde_json 1.0.157（MIT OR Apache-2.0，见各模块 DEPENDENCIES.md）。
 
 The installer builds these modules by default into `rust-bin/`, falling back to Python on failure. These modules are pure logic only: no SSH, no network, no production
 writes, not deployed. Python remains the live execution path; Rust is invoked via
 JSON stdin/stdout (schema_version=1) or as a zero-dependency crate, with Python
-fallback on failure. All modules are std-only with zero third-party dependencies, except cost-guard-logic, mail-core and batch2-core through batch108-core, whose sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0, see each module's DEPENDENCIES.md).
+fallback on failure. All modules are std-only with zero third-party dependencies, except cost-guard-logic, mail-core and batch2-core through batch119-core, whose sole direct dependency is serde_json 1.0.157 (MIT OR Apache-2.0, see each module's DEPENDENCIES.md).
 
 ## 模块清单 / Modules
 
@@ -177,3 +177,14 @@ cd rust/monitoring-logic && cargo build --release && python3 tests/differential.
 | `batch106-core/` | tgbot/handlers 后段 CPU/详情/动作/confirm/取消/错误纯逻辑（9 ops，handlers 全覆盖，stdin 1MiB 上限，直接依赖仅 serde_json） | 693/693，错误信封 3/3，fuzz 900/900，cargo test 4/4 |
 | `batch107-core/` | tgbot/handlers_menu 纯逻辑（27 ops，handlers_menu 全覆盖，stdin 1MiB 上限，直接依赖仅 serde_json） | 4248/4248，错误信封 3/3，fuzz 2700/2700，cargo test 4/4 |
 | `batch108-core/` | tgbot/bot+client_ops 纯逻辑（17 ops，bot+client_ops 全覆盖，stdin 1MiB 上限，直接依赖仅 serde_json） | 2850/2850，错误信封 3/3，fuzz 1700/1700，cargo test 4/4 |
+| `batch109-core/` | tgbot/bind_domain 纯逻辑（27 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 6153/6153 |
+| `batch110-core/` | tgbot 小模块纯逻辑（37 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 9460/9460 |
+| `batch111-core/` | tgbot/watchdog_auto 纯逻辑（21 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 4194/4194，错误信封 3/3，fuzz 2100/2100，cargo test 4/4 |
+| `batch112-core/` | mbot_config 纯逻辑（27 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 1080/1080，错误信封 3/3，fuzz 2700/2700，cargo test 4/4 |
+| `batch113-core/` | mcp_server 纯逻辑（27 ops，stdin 1MiB 上限，直接依赖仅 serde_json；审计修复 redact 引号值/Unicode 漏脱敏） | 1674/1674，错误信封 3/3，fuzz 2700/2700，cargo test 5/5 |
+| `batch114-core/` | tgbot/i18n 纯逻辑（14 ops，stdin 1MiB 上限，直接依赖仅 serde_json；审计修复 format width/precision 上限） | 2115/2115，错误信封 3/3，fuzz 1400/1400，cargo test 5/5 |
+| `batch115-core/` | tgbot/boot_form 纯逻辑（32 ops，stdin 1MiB 上限，直接依赖仅 serde_json；审计修复重复 write_files、ssh_port 校验） | 3424/3424，错误信封 3/3，fuzz 3200/3200，cargo test 6/6 |
+| `batch116-core/` | clouds/cloudflare 纯逻辑（22 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 972/972，错误信封 3/3，fuzz 2200/2200，cargo test 4/4 |
+| `batch117-core/` | scripts/oracle_traffic_guard 纯逻辑（32 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 1631/1631，错误信封 3/3，fuzz 3200/3200，cargo test 4/4 |
+| `batch118-core/` | clouds 小模块纯逻辑（9 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 1141/1141，错误信封 3/3，fuzz 900/900，cargo test 4/4 |
+| `batch119-core/` | scripts/auto_release 纯逻辑（8 ops，stdin 1MiB 上限，直接依赖仅 serde_json；审计修复 repo/path/ref 校验） | 656/656，错误信封 3/3，fuzz 800/800，cargo test 6/6 |
