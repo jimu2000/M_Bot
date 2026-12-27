@@ -35,7 +35,7 @@ httpx==0.28.1  # fastapi.testclient 需要
 # 抢机计划 cron 调度（阶段 5 工作包 D，web/tasks.py 的 APScheduler 调度器；
 # python-telegram-bot[job-queue] 已自带 APScheduler，这里显式声明，
 # 保证只装 Web 面板依赖时调度器也能用）
-APScheduler==3.11.3
+APScheduler==3.11.4
 
 # 图形验证码（阶段 5 工作包 E，web/captcha.py）：Pillow 可用时画 PNG，
 # 未安装时自动用 SVG 字符画兜底，所以是可选依赖，不装也不影响登录。
