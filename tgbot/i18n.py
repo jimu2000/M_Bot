@@ -1282,10 +1282,6 @@ STRINGS = {
                             "⚠️ The old IP has been released and cannot be "
                             "recovered; please update DNS records, reverse "
                             "proxies, and client configs."},
-    "changeip.confirm": {"zh": "确认给实例「{name}」换一个新公网 IP？\n"
-                               "旧 IP 会被释放。",
-                         "en": "Change the public IP of instance “{name}”?\n"
-                               "The old IP will be released."},
     "resize.expired": {"zh": "实例或目标规格已过期，请重新选择。",
                        "en": "The instance or target shape has expired. "
                              "Please select again."},
@@ -1369,16 +1365,28 @@ STRINGS = {
 }
 
 
+def _rust(op, payload, python_fn, extract):
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch("batch114", op, payload, python_fn, extract)
+
+
 def normalize_lang(value):
     """语言值归一化：zh/zh-CN/中文 -> "zh"，en/en-US -> "en"，其余 None。"""
-    if not isinstance(value, str):
+    def _py():
+        if not isinstance(value, str):
+            return None
+        lowered = value.strip().lower()
+        if lowered in ("zh", "zh-cn", "zh-tw", "zh-hans", "chinese", "中文"):
+            return "zh"
+        if lowered in ("en", "en-us", "en-gb", "english"):
+            return "en"
         return None
-    lowered = value.strip().lower()
-    if lowered in ("zh", "zh-cn", "zh-tw", "zh-hans", "chinese", "中文"):
-        return "zh"
-    if lowered in ("en", "en-us", "en-gb", "english"):
-        return "en"
-    return None
+    if isinstance(value, str):
+        return _rust("normalize_lang", {"value": value}, _py, lambda r: r["lang"])
+    return _py()
 
 
 def get_lang_file():
@@ -1472,6 +1480,20 @@ def set_lang_context(context, lang):
 
 def t(lang, key, **kwargs):
     """按语言取文案并 format；缺键回退中文，中文也没有返回 key。"""
+    def _py():
+        return _t_py(lang, key, **kwargs)
+    if isinstance(lang, str) and isinstance(key, str):
+        try:
+            json.dumps(kwargs)
+        except (TypeError, ValueError):
+            return _py()
+        return _rust("translate_text",
+                     {"lang": lang, "key": key, "kwargs": kwargs},
+                     _py, lambda r: r["text"])
+    return _py()
+
+
+def _t_py(lang, key, **kwargs):
     lang = normalize_lang(lang) or DEFAULT_LANG
     entry = STRINGS.get(key)
     if entry is None:
