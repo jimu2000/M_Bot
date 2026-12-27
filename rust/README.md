@@ -182,7 +182,7 @@ cd rust/monitoring-logic && cargo build --release && python3 tests/differential.
 | `batch111-core/` | tgbot/watchdog_auto 纯逻辑（21 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 4194/4194，错误信封 3/3，fuzz 2100/2100，cargo test 4/4 |
 | `batch112-core/` | mbot_config 纯逻辑（27 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 1080/1080，错误信封 3/3，fuzz 2700/2700，cargo test 4/4 |
 | `batch113-core/` | mcp_server 纯逻辑（27 ops，stdin 1MiB 上限，直接依赖仅 serde_json；审计修复 redact 引号值/Unicode 漏脱敏） | 1674/1674，错误信封 3/3，fuzz 2700/2700，cargo test 5/5 |
-| `batch114-core/` | tgbot/i18n 纯逻辑（14 ops，stdin 1MiB 上限，直接依赖仅 serde_json；审计修复 format width/precision 上限） | 2115/2115，错误信封 3/3，fuzz 1400/1400，cargo test 5/5 |
+| `batch114-core/` | tgbot/i18n 纯逻辑（14 ops，stdin 1MiB 上限，直接依赖仅 serde_json；审计修复 format width/precision 上限） | 2113/2113，错误信封 3/3，fuzz 1400/1400，cargo test 5/5 |
 | `batch115-core/` | tgbot/boot_form 纯逻辑（32 ops，stdin 1MiB 上限，直接依赖仅 serde_json；审计修复重复 write_files、ssh_port 校验） | 3424/3424，错误信封 3/3，fuzz 3200/3200，cargo test 6/6 |
 | `batch116-core/` | clouds/cloudflare 纯逻辑（22 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 972/972，错误信封 3/3，fuzz 2200/2200，cargo test 4/4 |
 | `batch117-core/` | scripts/oracle_traffic_guard 纯逻辑（32 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 1631/1631，错误信封 3/3，fuzz 3200/3200，cargo test 4/4 |

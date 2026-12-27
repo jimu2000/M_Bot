@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.60] - 2026-12-28
+
+- **Rust execution layer batch 1 wiring (batch112/114 dual-run)**: new `rust_bridge.py` with `MBOT_RUST_EXEC=off/shadow/on` (default off, unknown values treated as off) and `MBOT_RUST_EXEC_MODULES` (unset = all wired modules, empty = none, fail-closed); wires mbot_config pure functions (parse_bool/parse_chat/clean/unquote) and i18n (normalize_lang/translate_text). Shadow keeps Python authoritative and only warns on mismatch (rate-limited, hashes only); on uses Rust with Python fallback on any failure; side effects remain Python-only. Security: binary allowlist confined to rust-bin (symlink escape rejected, no env path override, no shell, minimal env), stdin 1MiB/stdout 1MiB/stderr 64KiB caps with process-group kill, per-op deep result validation rejecting calls/logs markers, shadow concurrency gate + rate limit. batch114 strings table synced to production STRINGS (533 keys) with regenerated fixtures: differential 2113/2113, batch112 1080/1080, real strings 1066/1066; new `tests/test_rust_bridge.py` (10 tests). Deployed default off/shadow, not on.
+
 ## [3.59] - 2026-12-26
 
 - **Menu lag optimizations (A-F)**: `/api/tasks` now returns a summary payload with `limit=100` (sample 3.70MB -> 60KB, ~1.7KB gzipped); version-hashed static assets get `immutable` long caching plus gzip; Telegram menus send a placeholder message then edit it in place, with cost lookups parallelized and capped at concurrency 3; cloudreport reuses the shared cache; blocking objectstorage/rescue calls moved to `to_thread`; `oci_cache` gains warm-up eviction and negative-cache backoff to avoid cold-start and failure-retry latency amplification.

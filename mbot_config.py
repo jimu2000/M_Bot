@@ -299,26 +299,41 @@ def empty_config():
     }
 
 
+def _rust(op, payload, python_fn):
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch("batch112", op, payload, python_fn,
+                                lambda r: r["value"])
+
+
 def _parse_bool(value):
     """把 true/false（大小写不敏感，兼认 1/0、yes/no、on/off）转成 bool。
 
     认不出的值按 False 处理（不开推送，安全方向）。
     """
-    if isinstance(value, bool):
-        return value
-    text = str(value).strip().lower()
-    if text in ("true", "1", "yes", "on"):
-        return True
-    return False
+    def _py():
+        if isinstance(value, bool):
+            return value
+        return str(value).strip().lower() in ("true", "1", "yes", "on")
+    if isinstance(value, (str, bool)):
+        return _rust("parse_config_bool", {"value": value}, _py)
+    return _py()
 
 
 def _parse_chat_id(value):
     """chat_id 是整数就转 int，否则原样留字符串。"""
-    text = str(value).strip()
-    try:
-        return int(text)
-    except (TypeError, ValueError):
-        return text
+    def _py():
+        text = str(value).strip()
+        try:
+            return int(text)
+        except (TypeError, ValueError):
+            return text
+    # Python int() 认下划线/Unicode 数字而 Rust 不认，这类输入只走 Python
+    if isinstance(value, str) and value.isascii() and "_" not in value:
+        return _rust("parse_chat_value", {"value": value}, _py)
+    return _py()
 
 
 def _parse_block_lines(lines):
@@ -456,7 +471,11 @@ def load_config(path=None):
 
 def _clean_value(value):
     """写回用的值：转字符串、去首尾空白、去掉换行（值里不能有换行）。"""
-    return str(value).strip().replace("\r", "").replace("\n", "")
+    def _py():
+        return str(value).strip().replace("\r", "").replace("\n", "")
+    if isinstance(value, str):
+        return _rust("clean_config_value", {"value": value}, _py)
+    return _py()
 
 
 def _require_single_line(value, where=""):
