@@ -53,7 +53,7 @@ segno==1.6.6
 # 降级就缺包）：pydantic（23 个文件直接 import）、starlette
 #（web/app.py 等直接 import）、MarkupSafe（Jinja2 模板转义）。
 pydantic==2.14.4
-starlette==1.10.0
+starlette==1.11.2
 MarkupSafe==3.0.4
 
 # OCI CLI（写操作走 subprocess 调它；install.sh 里单独装的同一版本，
