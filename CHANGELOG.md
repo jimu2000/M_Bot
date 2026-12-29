@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.65] - 2026-12-30
+
+- **DD 安全加固补漏（舰队审计）**：`dd_security.sh` 核查四项完整性——`20auto-upgrades` 每日自动更新文件、CrowdSec 缺失自动安装（失败记失败清单报警）、mbark 双推凭据 `/root/.mbark_alerts` 缺失/不完整记 `mbark-alerts-missing` 不再静默、SSH 密码登录仅在调用方确认用户自备公钥已在 `authorized_keys` 且明确授权（`MBOT_DISABLE_PASSWORD_AUTH=1`）时关闭并以 `sshd -T` 核验（无公钥保持密码登录防锁死，guard 公钥不算）。新增回归测试 `tests/test_dd_security_hardening_v365.py`。
+
 ## [3.64] - 2026-12-29
 
 - **Rust 加速四批接线整合（新增 120 op wired，切 on）**：A batch115–119 接线 26/103（boot_form/cloudflare/traffic_guard/auto_release 纯判定，规格不一致形态守卫只走 Python）；B tgbot batch101/102/104/107/108/109/110/114 接线 22 op；C oci batch21/22/24/27/30/31/32/34/35/37/38 接线 42/95；D web batch42/46/47 接线 30 op。wired 合计 150 op（旧 30 + 新 120），`_WIRING` 注册表与 `_OPS` 集合一致、未接线 op 三态一律只走 Python fail-closed；IO/时钟/env/store 读取在 dispatch 前由 Python 完成、副作用 dispatch 后由 Python 恰执行一次、密钥不跨桥、result 精确键集+类型+语义校验，任一失败自动回退 Python。四批 shadow 双跑差分复跑全过：A 103 例 compared 74/on served 75、B 56 例 47/47、C 101 例 96/109、D 136 例 130/173，mismatch/invalid_result/run_failed/fallback 全 0；桥+接线+daemon 测试 79/79。生产 `MBOT_RUST_EXEC=on`，`MBOT_RUST_EXEC_MODULES` 显式合并既有 batch112,batch114,state-file,oci-readonly,machine-ops 与新增 batch115,batch116,batch101,batch102,batch104,batch107,batch108,batch109,batch110,batch21,batch22,batch24,batch27,batch30,batch31,batch32,batch34,batch35,batch37,batch38,batch42,batch46,batch47（batch117/119 独立脚本环境无桥+验签二进制、列名亦 fail-closed，不列）；新二进制构建入 rust-bin、chmod 755、SHA256SUMS 验签后才执行，回滚改 off 重启即回 Python。

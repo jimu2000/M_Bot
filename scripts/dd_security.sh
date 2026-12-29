@@ -5,8 +5,8 @@
 # 由 M_Bot 的 DD 初始化任务传到实例上执行（见 oci/dd_init.py 的 files
 # 参数：流量看门狗、安全守护脚本、自动升级脚本、Bark 配置先传上去，
 # 再跑本脚本）。本脚本只做“装包 + 写配置 + 起服务 + 配 cron”，
-# 改 SSH 端口为配置区的目标端口、不关密码登录（DD 初始化
-# 本身走密码 SSH，关了会断）。
+# 改 SSH 端口为配置区的目标端口；密码登录仅在调用方确认用户
+# 自备公钥且勾选关闭（MBOT_DISABLE_PASSWORD_AUTH=1）时才关。
 #
 # 内容（按用户 2026-11-28 定，改 SSH 端口为配置区的目标端口）：
 #   - BBR + TCP 优化：TCP 缓冲调大到 64MB，有 tcp_bbr 模块时切 BBR + fq
@@ -22,7 +22,7 @@
 #   - 流量看门狗 oracle_traffic_guard.py：每 10 分钟巡检（文件由 DD 任务传上来）。
 #   - 安全守护 vps_security_guard.sh：建基线 + 每 10 分钟检查 + 每周日 rkhunter。
 #   - nginx / xray 自动升级脚本 + cron。
-#   - 不关密码登录（DD 初始化本身走密码 SSH，关了会断）。
+#   - 有用户公钥且明确授权时关密码登录；mbark 双推凭据缺失报警。
 # 完成/失败标记（P0-15）：跑完写 /var/log/dd-security.done，apt 失败等
 # 致命错误写 /var/log/dd-security.failed 并 exit 1；调用方（DD 初始化
 # 任务）据此核查“加固是否完成”，缺标记即报“加固未完成”。
@@ -57,6 +57,11 @@ SSH_TARGET_PORT="${1:-${SSH_TARGET_PORT:-16789}}"
 # 失败记 note_failure 报警，不静默跳过）。
 CROWDSEC_INSTALL_URL="${CROWDSEC_INSTALL_URL:-https://install.crowdsec.net}"
 CROWDSEC_PACKAGES="${CROWDSEC_PACKAGES:-crowdsec crowdsec-firewall-bouncer-iptables}"
+# mbark 双推凭据文件（面板 DD 下发，600；缺失记失败报警不静默）。
+MBARK_ALERTS_FILE="${MBARK_ALERTS_FILE:-/root/.mbark_alerts}"
+# 关密码登录开关：仅调用方确认用户自备公钥已在 authorized_keys 且
+# 用户勾选关闭时才置 1（guard 公钥不算，防锁死，P0-16）。
+MBOT_DISABLE_PASSWORD_AUTH="${MBOT_DISABLE_PASSWORD_AUTH:-0}"
 case "$SSH_TARGET_PORT" in
     ''|*[!0-9]*)
         echo "错误：目标 SSH 端口不是有效数字：$SSH_TARGET_PORT"; exit 1 ;;
@@ -450,6 +455,48 @@ ensure_crowdsec() {
     fi
 }
 ensure_crowdsec || true
+
+# ---------- SSH 密码登录（有用户公钥+明确授权才关） ----------
+echo "--- SSH 密码登录 ---"
+harden_ssh_auth() {
+    local _keys="/root/.ssh/authorized_keys" _conf="/etc/ssh/sshd_config.d/01-mbot-auth.conf"
+    if [ "$MBOT_DISABLE_PASSWORD_AUTH" != "1" ]; then
+        echo "未授权关密码登录（MBOT_DISABLE_PASSWORD_AUTH!=1），保持现状防锁死。"
+        return 0
+    fi
+    if [ ! -s "$_keys" ] || ! grep -Eq '^(ssh-|ecdsa-|sk-)' "$_keys"; then
+        note_failure "ssh-auth-no-pubkey"
+        echo "警告：要求关密码登录但 authorized_keys 无有效公钥，保持密码登录防锁死。"
+        return 1
+    fi
+    mkdir -p /etc/ssh/sshd_config.d
+    printf 'PubkeyAuthentication yes\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n' > "$_conf"
+    chmod 644 "$_conf"
+    if ! sshd -t; then
+        rm -f "$_conf"; note_failure "ssh-auth-config"
+        echo "警告：sshd 配置校验失败，已回滚密码登录设置。"; return 1
+    fi
+    systemctl restart sshd 2>/dev/null || systemctl restart ssh 2>/dev/null || {
+        note_failure "ssh-auth-restart"; echo "警告：sshd 重启失败。"; return 1; }
+    if sshd -T 2>/dev/null | grep -qi '^passwordauthentication no'; then
+        echo "已关密码登录（公钥登录保留）。"
+    else
+        note_failure "ssh-auth-verify"; echo "警告：密码登录未确认关闭。"; return 1
+    fi
+}
+harden_ssh_auth || true
+
+# ---------- mbark 双推凭据核查（缺失报警，不静默） ----------
+echo "--- mbark 双推 ---"
+if [ -f "$MBARK_ALERTS_FILE" ] \
+        && grep -q '^MBARK_SERVER=.' "$MBARK_ALERTS_FILE" \
+        && grep -q '^MBARK_PUB_TOKEN=.' "$MBARK_ALERTS_FILE"; then
+    chmod 600 "$MBARK_ALERTS_FILE" 2>/dev/null || true
+    echo "mbark 双推凭据就绪（$MBARK_ALERTS_FILE，600）。"
+else
+    note_failure "mbark-alerts-missing"
+    echo "警告：mbark 双推凭据缺失或不完整（$MBARK_ALERTS_FILE），告警只推 Bark。"
+fi
 
 # ---------- unattended-upgrades（每日自动更新，内核更新后 04:00 自动重启） ----------
 echo "--- unattended-upgrades ---"
