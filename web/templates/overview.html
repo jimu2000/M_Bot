@@ -47,6 +47,10 @@
       <div class="modal-body">
         <input type="hidden" id="host-id">
         <div class="form-group">
+          <label for="host-instance-import">从实例导入（自动关联名称/IP）</label>
+          <select id="host-instance-import"><option value="">手动填写 / 选择已有实例…</option></select>
+        </div>
+        <div class="form-group">
           <label for="host-name" data-i18n="overview.host_name">名称</label>
           <input type="text" id="host-name" placeholder="例如：新加坡 ARM" data-i18n-placeholder="overview.host_name_ph" required>
         </div>
