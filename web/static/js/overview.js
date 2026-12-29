@@ -81,7 +81,25 @@
     }
   }
 
+  var importInstances = [];
+  async function loadImportInstances() {
+    var sel = document.getElementById("host-instance-import");
+    if (!sel || sel.dataset.loaded) return;
+    try {
+      var res = await MBot.api("/api/instances");
+      importInstances = (res.instances || []).filter(function (i) { return i.publicIp || i["public-ip"]; });
+      importInstances.forEach(function (inst, idx) {
+        var opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = (inst.displayName || inst["display-name"] || inst.id) + "（" + (inst.publicIp || inst["public-ip"]) + "）";
+        sel.appendChild(opt);
+      });
+      sel.dataset.loaded = "1";
+    } catch (e) { /* 拉不到保留手动 */ }
+  }
+
   function openHostModal(host) {
+    loadImportInstances();
     var isEdit = !!host;
     document.getElementById("host-modal-title").textContent = isEdit ? tr("overview.edit_host_title") : tr("overview.add_host_title");
     document.getElementById("host-id").value = host ? host.id : "";
