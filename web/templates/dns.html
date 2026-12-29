@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {# DNS management: Cloudflare Zones and DNS records; data comes from /api/dns/*. DNS 管理：Cloudflare Zone 与 DNS 记录，数据来自 /api/dns/* #}
-{% block title %}DNS 管理 · M_Bot Oracle开源管理面板{% endblock %}
+{% block title %}Cloudflare DNS · M_Bot Oracle开源管理面板{% endblock %}
 
 {% block content %}
 <div class="page-head">
-  <h1 data-i18n="dns.title">DNS 管理</h1>
+  <h1 data-i18n="dns.title">Cloudflare DNS</h1>
   <label for="zone-select" style="color: var(--text-muted);">Zone</label>
   <select id="zone-select" style="width: auto; min-width: 200px;">
     <option value="" selected>加载中…</option>
@@ -61,6 +61,7 @@
       <option value="MX">MX</option>
     </select>
     <label for="filter-name" style="color: var(--text-muted);" data-i18n="dns.name">名称</label>
+    <datalist id="dns-instance-ips"></datalist>
     <input type="text" id="filter-name" placeholder="按名称过滤，如 www" data-i18n-placeholder="dns.filter_name_ph" style="flex: 1; min-width: 160px;">
     <button type="button" class="btn" id="btn-filter" data-i18n="dns.filter_btn">筛选</button>
   </div>
@@ -116,7 +117,7 @@
       </div>
       <div class="form-row">
         <label for="record-content" data-i18n="dns.content">内容</label>
-        <input type="text" id="record-content" placeholder="A 记录填 IPv4，如 203.0.113.10" data-i18n-placeholder="dns.form_content_ph">
+        <input type="text" id="record-content" list="dns-instance-ips" placeholder="A 记录填 IPv4，如 203.0.113.10" data-i18n-placeholder="dns.form_content_ph">
       </div>
       <div class="form-row">
         <label for="record-ttl" data-i18n="dns.form_ttl">TTL（秒，1 为自动）</label>
