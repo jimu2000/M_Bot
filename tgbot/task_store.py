@@ -123,13 +123,42 @@ def _trusted_tasks_dirs():
     return dirs
 
 
+def _rust_op(op, payload, python_fn, extract):
+    """state-file 纯判定双跑入口（桥不可用时纯 Python，见 _WIRING）。"""
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch("state-file", op, payload, python_fn,
+                                extract)
+
+
 def _is_trusted_tasks_path(path):
     """路径是否在受信目录下（文件本身或其父目录）。"""
+    # realpath/expanduser（文件系统语义）留 Python；解析后的纯
+    # 词法包含判定经 secure_path_ok 双跑。受信目录为 "/" 时
+    # Python 的 d+sep="//" 与 Rust 的 d=="/" 语义不同，只走 Python。
     real = os.path.realpath(os.path.expanduser(path))
     parent = os.path.dirname(real)
-    return any(real == d or real.startswith(d + os.sep)
-               or parent == d or parent.startswith(d + os.sep)
-               for d in _trusted_tasks_dirs())
+    dirs = _trusted_tasks_dirs()
+
+    def _py():
+        return any(real == d or real.startswith(d + os.sep)
+                   or parent == d or parent.startswith(d + os.sep)
+                   for d in dirs)
+
+    if (real.startswith("/") and dirs
+            and all(d.startswith("/") and d != "/"
+                    and not any(ord(c) < 0x20 or ord(c) == 0x7F
+                                for c in d) for d in dirs)
+            and not any(ord(c) < 0x20 or ord(c) == 0x7F
+                        for c in real)):
+        return _rust_op(
+            "secure_path_ok",
+            {"path": real, "allowed_dirs": dirs,
+             "require_absolute": True},
+            _py, lambda r: r["trusted"])
+    return _py()
 
 
 def tasks_path():
@@ -548,12 +577,41 @@ def request_cancel(path, task_id):
         for record in records:
             if record.get("id") != task_id:
                 continue
-            if record.get("status") not in ("pending", "running"):
+            if not _record_is_running(record):
                 return False
             record["cancel_requested"] = True
             _write_records_unlocked(path, records)
             return True
     return False
+
+
+def _record_is_running(record):
+    """记录是否在跑（pending/running）：纯判定，task_record_validate
+    双跑。只传形状标志/计数，logs/result/grab_spec 内容不跨界。"""
+    def _py():
+        return record.get("status") in ("pending", "running")
+
+    payload = {}
+    for key in ("id", "kind", "status", "origin"):
+        if key in record:
+            if record[key] is not None \
+                    and not isinstance(record[key], str):
+                return _py()
+            payload[key] = record[key]
+    logs = record.get("logs")
+    payload["log_count"] = len(logs) if isinstance(logs, list) else 0
+    payload["has_result"] = record.get("result") is not None
+    payload["has_grab_spec"] = record.get("grab_spec") is not None
+    payload["cancel_requested"] = bool(record.get("cancel_requested"))
+    created = record.get("created_at")
+    if isinstance(created, (int, float)) \
+            and not isinstance(created, bool):
+        payload["created_at"] = created
+    detail = record.get("detail")
+    if isinstance(detail, str):
+        payload["detail_length"] = len(detail)
+    return _rust_op("task_record_validate", payload, _py,
+                    lambda r: r["is_running"])
 
 
 def recover_interrupted(path, origin, keep_ids=None):

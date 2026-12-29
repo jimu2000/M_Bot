@@ -153,8 +153,10 @@ result：`mode:string`、`original_length:int`、`cleaned_length:int`、
   在此按不可解析处理（pending 过期判定与源码一致地按未过期）。
 - 本 crate 不校验真实凭据、不接收密码/token 值；桥整合时 Python
   负责把记录映射为存在标志/计数后再调用。
-- 未改 `rust_bridge.py`/`install.sh`/`VERSION`/任何 Python 生产代码；
-  桥整合由父代理做。
+- 桥接线（v3.62）：除 `auth_record_validate`（无纯调用点）外
+  10/11 op 已在 Python 调用点经 `rust_bridge.dispatch` 双跑，
+  清单与守卫见仓根 `RUST-BRIDGE-WIRING.md`；shadow 差分
+  `rust/bridge_shadow_differential.py`。
 
 ## 构建与验证
 

@@ -584,9 +584,43 @@ def save_region_plan(profile, region, plan):
     if not isinstance(current, dict):
         current = {}
     merged = dict(current)
-    for key, value in plan.items():
-        if value and not merged.get(key):
-            merged[key] = value
+    # 纯判定双跑（region_plan_validate 只消费 added_keys；合并与
+    # 写盘留 Python）。plan/current 含未知键或非字符串值时
+    # Python 合并语义更宽（真值即补），只走 Python。
+    plan_keys = {"availability_domain", "subnet_id", "image_aarch64",
+                 "image_x86_64", "ol_aarch64", "ol_x86_64"}
+
+    def _py_added():
+        return [key for key, value in plan.items()
+                if value and not merged.get(key)]
+
+    if (isinstance(profile, str) and isinstance(region, str)
+            and set(plan) <= plan_keys and set(current) <= plan_keys
+            and all(v is None or isinstance(v, str)
+                    for v in list(plan.values())
+                    + list(current.values()))):
+        try:
+            import rust_bridge
+        except Exception:
+            rust_bridge = None
+        if rust_bridge is None:
+            added = _py_added()
+        else:
+            # added_keys 顺序是字段表序，_py_added 是 plan 插入序；
+            # 统一按字段表序比较/消费（合并结果与顺序无关）。
+            order = ["availability_domain", "subnet_id",
+                     "image_aarch64", "image_x86_64", "ol_aarch64",
+                     "ol_x86_64"]
+            added = rust_bridge.dispatch(
+                "state-file", "region_plan_validate",
+                {"profile": profile, "region": region, "plan": plan,
+                 "existing": current},
+                lambda: [k for k in order if k in _py_added()],
+                lambda r: r["added_keys"])
+    else:
+        added = _py_added()
+    for key in added:
+        merged[key] = plan[key]
     by_region[region] = merged
     atomic_write_json(REGION_PLANS_FILE, plans)
     return dict(merged)

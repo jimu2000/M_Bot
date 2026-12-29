@@ -73,11 +73,26 @@ def _is_valid_domain(domain):
     拒绝含 /、\\、..、空格等一切非法值；None / 空串 / 超长也拒绝。
     find_* 系列入口先调它，非法域名直接返回“找不到”，绝不拼路径。
     """
-    if not isinstance(domain, str) or not domain:
-        return False
-    if len(domain) > _MAX_DOMAIN_LEN:
-        return False
-    return _DOMAIN_RE.match(domain) is not None
+    def _py():
+        if not isinstance(domain, str) or not domain:
+            return False
+        if len(domain) > _MAX_DOMAIN_LEN:
+            return False
+        return _DOMAIN_RE.match(domain) is not None
+
+    # 纯判定双跑（cert_domain_ok 只消费 valid）。Python 正则 $
+    # 认尾换行、Rust 不认，含换行只走 Python。
+    if isinstance(domain, str) and "\n" not in domain \
+            and "\r" not in domain:
+        try:
+            import rust_bridge
+        except Exception:
+            rust_bridge = None
+        if rust_bridge is not None:
+            return rust_bridge.dispatch(
+                "machine-ops", "cert_domain_ok", {"domain": domain},
+                _py, lambda r: r["valid"])
+    return _py()
 
 
 def _is_within_dir(base_dir, path):
@@ -363,20 +378,58 @@ def get_cert_status(domain=None):
                 "remainingHours": None, "status": "none",
                 "source": source}
     now = datetime.now(timezone.utc)
-    remaining = parsed["notAfter"] - now
-    remaining_hours = int(remaining.total_seconds() // 3600)
-    if remaining_hours < 0:
-        status = "expired"
-    elif remaining_hours < EXPIRING_THRESHOLD_HOURS:
-        status = "expiring"
-    else:
-        status = "valid"
-    return {"acmeEnabled": acme_enabled, "domain": found_domain,
-            "issuer": parsed["issuer"],
-            "notBefore": _iso(parsed["notBefore"]),
-            "notAfter": _iso(parsed["notAfter"]),
-            "remainingHours": remaining_hours, "status": status,
-            "source": source}
+
+    def _py():
+        remaining = parsed["notAfter"] - now
+        remaining_hours = int(remaining.total_seconds() // 3600)
+        if remaining_hours < 0:
+            status = "expired"
+        elif remaining_hours < EXPIRING_THRESHOLD_HOURS:
+            status = "expiring"
+        else:
+            status = "valid"
+        return {"acmeEnabled": acme_enabled, "domain": found_domain,
+                "issuer": parsed["issuer"],
+                "notBefore": _iso(parsed["notBefore"]),
+                "notAfter": _iso(parsed["notAfter"]),
+                "remainingHours": remaining_hours, "status": status,
+                "source": source}
+
+    # 纯判定双跑（cert_status 消费整个面板形状 dict；找文件/
+    # 解析证书/读时钟留 Python）。剩余秒数距整小时边界 <2 秒
+    # 时毫秒取整可能翻转 remainingHours，只走 Python。
+    remaining_seconds = (parsed["notAfter"] - now).total_seconds()
+    near_boundary = abs(remaining_seconds % 3600) < 2 or \
+        abs(remaining_seconds % 3600 - 3600) < 2
+    if not near_boundary \
+            and parsed["notBefore"].tzinfo is not None \
+            and parsed["notAfter"].tzinfo is not None \
+            and source in (
+            "acme.sh", "certbot", "lego", "nginx", None):
+        try:
+            import rust_bridge
+        except Exception:
+            rust_bridge = None
+        if rust_bridge is not None:
+            return rust_bridge.dispatch(
+                "machine-ops", "cert_status",
+                {"cert_present": True, "parse_ok": True,
+                 "acme_enabled": acme_enabled,
+                 "domain": found_domain, "source": source,
+                 "issuer": parsed["issuer"],
+                 "not_before_iso": parsed["notBefore"].isoformat(),
+                 "not_after_iso": parsed["notAfter"].isoformat(),
+                 "now_iso": now.isoformat()},
+                _py,
+                lambda r: {"acmeEnabled": r["acmeEnabled"],
+                           "domain": r["domain"],
+                           "issuer": r["issuer"],
+                           "notBefore": r["notBefore"],
+                           "notAfter": r["notAfter"],
+                           "remainingHours": r["remainingHours"],
+                           "status": r["status"],
+                           "source": r["source"]})
+    return _py()
 
 
 # ---------------- 续期任务（异步） ----------------

@@ -37,16 +37,44 @@ def validate_rsa_public_key(key_text):
     # only RSA keys are accepted here.
     # OCI 串行控制台拒绝 ed25519 密钥，400 Invalid ssh public key type
     # "ssh-ed25519"（2026-11-25 ARM 真机实测），这里只接受 RSA 密钥。
-    text = (key_text or "").strip()
-    if not text:
-        raise ValueError("SSH 公钥为空")
-    key_type = text.split(None, 1)[0]
-    if key_type != "ssh-rsa":
+    def _py():
+        # [valid, key_type, normalized_key]
+        text = (key_text or "").strip()
+        if not text:
+            return [False, None, None]
+        key_type = text.split(None, 1)[0]
+        if key_type != "ssh-rsa":
+            return [False, key_type, None]
+        return [True, key_type, text]
+
+    # 纯判定双跑（console_rsa_key_ok）；抛错文案留 Python。
+    # 首尾 Unicode 空白 strip 语义不同 / 私钥形态只走 Python。
+    raw = key_text or ""
+    if isinstance(raw, str) and "PRIVATE KEY" not in raw and not (
+            raw[:1].isspace() and not raw[:1].isascii()
+            or raw[-1:].isspace() and not raw[-1:].isascii()):
+        try:
+            import rust_bridge
+        except Exception:
+            rust_bridge = None
+        if rust_bridge is not None:
+            valid, key_type, normalized = rust_bridge.dispatch(
+                "machine-ops", "console_rsa_key_ok",
+                {"key_text": key_text}, _py,
+                lambda r: [r["valid"], r["key_type"],
+                           r["normalized_key"]])
+        else:
+            valid, key_type, normalized = _py()
+    else:
+        valid, key_type, normalized = _py()
+    if not valid:
+        if key_type is None:
+            raise ValueError("SSH 公钥为空")
         raise ValueError(
             f"串行控制台只接受 RSA 密钥（ssh-rsa），当前密钥类型是 "
             f"{key_type}，OCI 会报 400 Invalid ssh public key type。"
             "请用 ssh-keygen -t rsa 生成一把 RSA 密钥再试。")
-    return text
+    return normalized
 
 
 def resolve_console_key_file(ssh_public_key_file=None):

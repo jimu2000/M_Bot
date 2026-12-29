@@ -824,6 +824,51 @@ def build_preset(form, deploy=None, region=None, cli=None,
     }
 
 
+_PRESET_FIELDS = {
+    "shape", "ocpus", "memory_gb", "target_cpu", "display_name",
+    "image_id", "subnet_id", "availability_domain", "ssh_keys_file",
+    "ssh_public_key", "count", "boot_volume_size_gbs",
+    "assign_public_ip", "public_ip_mode", "reserved_ip_id",
+    "reserved_ip_create", "reserved_ip_address", "reserved_ip_name",
+    "assign_ipv6", "startup_script", "root_login", "dd",
+    "install_security", "disable_password_login", "ssh_port",
+    "min_delay", "max_delay", "cpu", "os", "note", "saved_at"}
+
+
+def _preset_count(preset):
+    """预设 count 归一（缺失/空 -> 1）：纯判定，preset_validate
+    双跑只消费 normalized_count。count 非 1-10 整数时 Python
+    旧语义（原样保留/0->1）与 Rust（None）不同，只走 Python；
+    startup_script/ssh_public_key 内容不跨界，换成存在标记
+    （normalized_count 与之无关）。"""
+    def _py():
+        return preset.get("count") or 1
+
+    count = preset.get("count")
+    if count is not None and not (type(count) is int
+                                  and 1 <= count <= 10):
+        return _py()
+    if not set(preset) <= _PRESET_FIELDS:
+        return _py()
+    payload_preset = {}
+    for key, value in preset.items():
+        if key in ("startup_script", "ssh_public_key"):
+            payload_preset[key] = "x" if value else value
+        elif value is None or isinstance(value, (str, int, bool)) \
+                or (isinstance(value, float)
+                    and value == value and abs(value) != float("inf")):
+            payload_preset[key] = value
+        else:
+            return _py()
+    try:
+        import rust_bridge
+    except Exception:
+        return _py()
+    return rust_bridge.dispatch(
+        "state-file", "preset_validate", {"preset": payload_preset},
+        _py, lambda r: r["normalized_count"])
+
+
 def form_from_preset(preset):
     """已保存的快捷开机预设 -> 开机表单 dict（编辑用，build_preset 的反向）。
 
@@ -862,7 +907,7 @@ def form_from_preset(preset):
         form["ocpus"] = preset.get("ocpus")
         form["memory_gb"] = preset.get("memory_gb")
     form["disk_gb"] = preset.get("boot_volume_size_gbs")
-    form["count"] = preset.get("count") or 1
+    form["count"] = _preset_count(preset)
     min_delay = preset.get("min_delay")
     max_delay = preset.get("max_delay")
     if min_delay is None and max_delay is None:

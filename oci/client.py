@@ -572,12 +572,44 @@ _ERROR_PATTERNS = [
 ]
 
 
+_CATEGORY_TO_ERROR = {
+    "capacity": OutOfCapacityError,
+    "rate_limit": RateLimitError,
+    "quota": QuotaExceededError,
+    "not_found": NotFoundError,
+    "auth": AuthError,
+    "error": OCIError,
+    "ok": OCIError,
+}
+_ERROR_TO_CATEGORY = {v: k for k, v in _CATEGORY_TO_ERROR.items()
+                      if k != "ok"}
+
+
 def classify_error(text):
     """按错误文本返回对应的异常类；没匹配到返回 OCIError。"""
-    for pattern, exc_class in _ERROR_PATTERNS:
-        if pattern in text:
-            return exc_class
-    return OCIError
+    def _py_category():
+        for pattern, exc_class in _ERROR_PATTERNS:
+            if pattern in text:
+                return _ERROR_TO_CATEGORY[exc_class]
+        return "error"
+
+    # 纯判定双跑（oci-readonly/parse_response 只消费 category）。
+    # status=0 + 非 JSON 文本时 Rust 的匹配文本与 Python 完全
+    # 一致（code/message 抽取不介入）；JSON 形文本只走 Python。
+    # 私钥/签名/发送都不在此路径，Rust 不碰凭据。
+    if isinstance(text, str) and not text.lstrip().startswith(
+            ("{", "[")):
+        try:
+            import rust_bridge
+        except Exception:
+            rust_bridge = None
+        if rust_bridge is not None:
+            category = rust_bridge.dispatch(
+                "oci-readonly", "parse_response",
+                {"status": 0, "headers": {}, "body": text},
+                _py_category, lambda r: r["category"])
+            return _CATEGORY_TO_ERROR[category]
+    return _CATEGORY_TO_ERROR[_py_category()]
 
 
 # ================= OCI Python SDK 直调层 =================
