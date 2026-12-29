@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.67] - 2026-12-30
+
+- **Auto-create network in new regions**: a freshly subscribed region has no VCN/subnet, so region discovery found no subnet and booting could only error out until the user hand-built networking in the console. Now, when discovery finds no available subnet, M_Bot creates the full stack and writes it back to `region_plans.json`: VCN `mbot-vcn` (10.0.0.0/16) + IGW `mbot-igw` + default route table `0.0.0.0/0` via the IGW + default security list opening the SSH ports (22 and the default SSH port, existing rules kept) + regional public subnet `mbot-public-subnet` (10.0.0.0/24). Idempotent via fixed display names: a partial failure reuses the existing VCN/IGW next time and only fills the gaps; multiple ambiguous subnets are never guessed at; a creation failure (e.g. the account lacks the `manage virtual-network-family` policy) only logs and falls back to the old behavior without blocking the form. Set `MBOT_AUTO_CREATE_NETWORK=0` to disable (read-only discovery). New regression tests in `tests/test_auto_network_v367.py`.
+
 ## [3.66] - 2026-12-30
 
 - **Osaka launch false 429 + cross-region subnet guard**: when a new region's plan had AD/image but no `subnet_id`, deploy defaults fell back to the home-region subnet, so an Osaka launch carried a Singapore subnet and failed with `NotAuthorizedOrNotFound`; the first error's random `opc-request-id` happened to contain the substring "429" and was misread as rate-limit backoff. Fixes: specific error codes now win over bare "429"/"404" patterns (Python and Rust oci-readonly in sync); create defaults blank a cross-region subnet, the create endpoint and grab entry validate subnet region before submitting, and the bot's `deploy_region_mismatch` checks the subnet too. New regression tests in `tests/test_osaka_subnet_429_v366.py`.
