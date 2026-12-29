@@ -139,7 +139,8 @@ def run_install(fake_client, port=2222, protected=False,
             patch.object(si, "_connect_ssh",
                          return_value=(fake_client, port)), \
             patch.object(si, "_bark_payloads",
-                         return_value=(bark_payloads or [], "fake-bark")):
+                         return_value=(bark_payloads or [], "fake-bark",
+                                       "fake-mbark")):
         return si.install_security_guard(FAKE_INSTANCE, "DEFAULT",
                                          "ap-singapore-1")
 
@@ -440,7 +441,7 @@ class TestNavAndPage(unittest.TestCase):
                     "security_guard.install", "security_guard.probe",
                     "security_guard.confirm_title"):
             self.assertIn(f'"{key}"', i18n)
-        self.assertIn('"nav.security_guard": { zh: "安全防护", '
+        self.assertIn('"nav.security_guard": { zh: "实例安全守护", '
                       'en: "Security Guard" }', i18n)
 
 
