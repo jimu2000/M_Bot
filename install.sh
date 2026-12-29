@@ -619,17 +619,39 @@ setup_rust_default() {
         return 0
     fi
     mkdir -p "$RUST_BIN_DIR"
-    local built=0 failed=0 d name bin
+    local built=0 failed=0 d name bin built_names=""
     for d in "$INSTALL_DIR"/rust/*/; do
         [ -f "$d/src/main.rs" ] || continue
         name="$(basename "$d")"
         if (cd "$d" && cargo build --release --quiet) 2>/dev/null; then
             bin="$(find "$d/target/release" -maxdepth 1 -type f -executable ! -name '*.d' | head -1)"
-            if [ -n "$bin" ]; then cp -f "$bin" "$RUST_BIN_DIR/$name"; built=$((built+1)); else failed=$((failed+1)); fi
+            if [ -n "$bin" ]; then cp -f "$bin" "$RUST_BIN_DIR/$name"; built=$((built+1)); built_names="$built_names $name"; else failed=$((failed+1)); fi
         else
             failed=$((failed+1))
         fi
     done
+    # P2-4 binary trust: rust_bridge verifies rust-bin/SHA256SUMS before
+    # exec and refuses group/world-writable dir/binaries; without a
+    # manifest both shadow and on fail closed to Python (unverified
+    # binaries never run). Generate the manifest here, at install time,
+    # and pin permissions to 755.
+    chmod 755 "$RUST_BIN_DIR"
+    if [ "$built" -gt 0 ]; then
+        # Only binaries built in THIS run enter the manifest: a stale
+        # binary from a module that failed this time must not be
+        # re-trusted via a fresh SHA256SUMS entry.
+        # shellcheck disable=SC2086  # built_names: space-separated module names
+        (cd "$RUST_BIN_DIR" && for f in $built_names; do
+            [ -f "$f" ] || continue
+            chmod 755 "$f"
+            sha256sum "$f"
+        done > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS && chmod 644 SHA256SUMS) \
+            || warn "$(L "SHA256SUMS 生成失败，Rust 桥将回退 Python。" "SHA256SUMS generation failed; Rust bridge will fall back to Python.")"
+    else
+        # built=0: drop any stale manifest so old binaries on disk
+        # stay unverified and the bridge fails closed to Python.
+        rm -f "$RUST_BIN_DIR/SHA256SUMS" "$RUST_BIN_DIR/SHA256SUMS.tmp"
+    fi
     printf 'runtime=rust\nbuilt=%s\nfailed=%s\n' "$built" "$failed" > "$RUST_BIN_DIR/.runtime"
     if [ "$built" -gt 0 ]; then
         ok "$(L "Rust 默认路径就绪：$built 个模块二进制在 $RUST_BIN_DIR（失败 $failed 个回退 Python）。" "Rust default path ready: $built module binaries in $RUST_BIN_DIR ($failed failed, Python fallback).")"

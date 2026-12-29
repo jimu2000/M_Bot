@@ -21,10 +21,20 @@ def main():
     ap.add_argument("--binary", default=os.environ.get(
         "QUOTA_LOGIC_BINARY",
         os.path.join(ROOT, "target", "release", "quota-logic")))
-    ap.add_argument("--spec", default=os.environ.get("QUOTA_SPEC"))
+    # P2-6 self-locating defaults: spec lives at <repo>/oci/quota.py,
+    # i.e. three levels up from rust/quota-logic/tests/; --spec/QUOTA_SPEC
+    # still override. Missing binary gets a build hint, not a traceback.
+    default_spec = os.path.normpath(os.path.join(
+        ROOT, "..", "..", "oci", "quota.py"))
+    ap.add_argument("--spec", default=os.environ.get(
+        "QUOTA_SPEC", default_spec if os.path.isfile(default_spec) else None))
     ap.add_argument("--fixtures", default=os.path.join(HERE, "fixtures.json"))
     args = ap.parse_args()
 
+    if not os.path.isfile(args.binary):
+        print(f"missing {args.binary}; build first: "
+              f"cargo build --release (in {ROOT})", file=sys.stderr)
+        return 2
     quota = load_quota(args.spec)
     cases = json.load(open(args.fixtures, encoding="utf-8"))
     passed = failed = 0

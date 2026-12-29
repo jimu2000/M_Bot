@@ -10,9 +10,15 @@ use capacity_retry::{error_json, json, run};
 
 fn main() -> ExitCode {
     let mut buf = String::new();
-    if let Err(e) = std::io::stdin().read_to_string(&mut buf) {
+    if let Err(e) = std::io::stdin().take(1024 * 1024 + 1).read_to_string(&mut buf) {
         let msg = format!("failed to read stdin: {e}");
         println!("{}", json::to_string(&error_json(&msg)));
+        eprintln!("capacity-retry: {msg}");
+        return ExitCode::from(2);
+    }
+    if buf.len() > 1024 * 1024 {
+        let msg = "bad_input: input exceeds 1MiB";
+        println!("{}", json::to_string(&error_json(msg)));
         eprintln!("capacity-retry: {msg}");
         return ExitCode::from(2);
     }

@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.61] - 2026-12-29
+
+- **Rust execution layer batch 2 decision cores (merge != on)**: main added for instance-state/quota-guard/scheduler-decision/tgroute, capacity-retry 1MiB cap; bridge hardening: reserved payload keys rejected, semantic result validation (length/ASCII charset/numeric bounds, CR/LF/DEL rejected), strict envelope version, seven shadow counters, `_WIRING` registry (5 wired ops, unwired Python-only), mandatory op echo, install generates SHA256SUMS + chmod 755, missing manifest fails closed in shadow/on. Bridge tests 57/57. Deployed in shadow; decision modules not on; `MBOT_RUST_EXEC_MODULES` explicitly lists batch112,batch114.
+
 ## [3.60] - 2026-12-28
 
 - **Rust execution layer batch 1 wiring (batch112/114 dual-run)**: new `rust_bridge.py` with `MBOT_RUST_EXEC=off/shadow/on` (default off, unknown values treated as off) and `MBOT_RUST_EXEC_MODULES` (unset = all wired modules, empty = none, fail-closed); wires mbot_config pure functions (parse_bool/parse_chat/clean/unquote) and i18n (normalize_lang/translate_text). Shadow keeps Python authoritative and only warns on mismatch (rate-limited, hashes only); on uses Rust with Python fallback on any failure; side effects remain Python-only. Security: binary allowlist confined to rust-bin (symlink escape rejected, no env path override, no shell, minimal env), stdin 1MiB/stdout 1MiB/stderr 64KiB caps with process-group kill, per-op deep result validation rejecting calls/logs markers, shadow concurrency gate + rate limit. batch114 strings table synced to production STRINGS (533 keys) with regenerated fixtures: differential 2113/2113, batch112 1080/1080, real strings 1066/1066; new `tests/test_rust_bridge.py` (10 tests). Deployed default off/shadow, not on.

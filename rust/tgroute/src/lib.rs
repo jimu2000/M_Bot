@@ -371,3 +371,152 @@ pub fn menu_page(page: usize) -> &'static [(u32, &'static str)] {
     }
     &ORACLE_MENU[start..(start + MENU_PAGE_SIZE).min(ORACLE_MENU.len())]
 }
+
+// ---------- schema v1 wire format (stdin JSON envelope) ----------
+// Request:  {"schema_version":1,"op":"<op>","input":{...}}
+// Success:  {"schema_version":1,"op":"<op>","ok":true,"result":{...}}
+// Error:    {"schema_version":1,"ok":false,"error":"bad_input: ..."}
+// Unknown top-level/input keys and wrong types are rejected (fail-closed);
+// decision variants (action/command/url/calls/logs/...) never pass through
+// because result keys are built here from an allowlist only.
+pub mod json;
+use json::Json;
+use std::collections::BTreeMap;
+
+pub fn error_json(message: &str) -> Json {
+    let mut m = BTreeMap::new();
+    m.insert("schema_version".into(), Json::Num(1.0));
+    m.insert("ok".into(), Json::Bool(false));
+    m.insert("error".into(), Json::Str(message.to_string()));
+    Json::Obj(m)
+}
+fn ok_json(op: &str, result: Json) -> String {
+    let mut m = BTreeMap::new();
+    m.insert("schema_version".into(), Json::Num(1.0));
+    m.insert("op".into(), Json::Str(op.to_string()));
+    m.insert("ok".into(), Json::Bool(true));
+    m.insert("result".into(), result);
+    json::to_string(&Json::Obj(m))
+}
+fn obj(pairs: Vec<(&str, Json)>) -> Json {
+    Json::Obj(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+fn envelope<'a>(root: &'a Json, ops: &[&str]) -> Result<(&'a str, &'a Json), String> {
+    let Json::Obj(map) = root else { return Err("bad_input: root must be object".into()) };
+    for k in map.keys() {
+        if !matches!(k.as_str(), "schema_version" | "op" | "input") {
+            return Err(format!("bad_input: unknown field '{k}'"));
+        }
+    }
+    match root.get("schema_version") {
+        Some(Json::Num(n)) if *n == 1.0 => {}
+        _ => return Err("bad_input: schema_version must be 1".into()),
+    }
+    let op = root.get("op").and_then(Json::as_str)
+        .ok_or("bad_input: op must be a string")?;
+    if !ops.contains(&op) {
+        return Err(format!("bad_input: unknown op '{op}'"));
+    }
+    let input = root.get("input").ok_or("bad_input: missing input")?;
+    if !matches!(input, Json::Obj(_)) {
+        return Err("bad_input: input must be object".into());
+    }
+    Ok((op, input))
+}
+fn check_keys(input: &Json, allowed: &[&str]) -> Result<(), String> {
+    if let Json::Obj(map) = input {
+        for k in map.keys() {
+            if !allowed.contains(&k.as_str()) {
+                return Err(format!("bad_input: unknown input field '{k}'"));
+            }
+        }
+    }
+    Ok(())
+}
+#[allow(dead_code)]
+fn req_str<'a>(o: &'a Json, k: &str) -> Result<&'a str, String> {
+    o.get(k).and_then(Json::as_str)
+        .ok_or_else(|| format!("bad_input: field '{k}' must be a string"))
+}
+#[allow(dead_code)]
+fn req_bool(o: &Json, k: &str) -> Result<bool, String> {
+    o.get(k).and_then(Json::as_bool)
+        .ok_or_else(|| format!("bad_input: field '{k}' must be a boolean"))
+}
+#[allow(dead_code)]
+fn req_int(o: &Json, k: &str) -> Result<i64, String> {
+    match o.get(k) {
+        Some(Json::Num(n)) if n.is_finite() && n.fract() == 0.0
+            && *n >= i64::MIN as f64 && *n <= i64::MAX as f64 => Ok(*n as i64),
+        _ => Err(format!("bad_input: field '{k}' must be an integer")),
+    }
+}
+
+pub fn run(input_text: &str) -> Result<String, String> {
+    let root = json::parse(input_text).map_err(|e| format!("bad_input: {e}"))?;
+    let (op, input) = envelope(&root,
+        &["route_callback","parse_callback","callback_tail_index",
+          "callback_data_valid","menu_key","menu_number","menu_callback",
+          "menu_page_count","menu_page"])?;
+    let result = match op {
+        "route_callback" | "parse_callback" | "callback_tail_index"
+        | "callback_data_valid" => {
+            check_keys(input, &["data"])?;
+            // parse_callback mirrors Python (data or ""): null allowed there only
+            let data: Option<&str> = match input.get("data") {
+                Some(Json::Null) if op == "parse_callback" => None,
+                _ => Some(req_str(input, "data")?),
+            };
+            match op {
+                "route_callback" => obj(vec![("ok", Json::Bool(true)),
+                    ("handler", route_callback(data.unwrap())
+                        .map(|h| Json::Str(h.into())).unwrap_or(Json::Null))]),
+                "parse_callback" => obj(vec![("ok", Json::Bool(true)),
+                    ("parts", Json::Arr(parse_callback(data).iter()
+                        .map(|p| Json::Str(p.to_string())).collect()))]),
+                "callback_tail_index" => obj(vec![("ok", Json::Bool(true)),
+                    ("index", callback_tail_index(data.unwrap())
+                        .map(|i| Json::Num(i as f64)).unwrap_or(Json::Null))]),
+                _ => obj(vec![("ok", Json::Bool(true)),
+                    ("valid", Json::Bool(callback_data_valid(data.unwrap())))]),
+            }
+        }
+        "menu_key" | "menu_callback" => {
+            check_keys(input, &["number"])?;
+            let n = req_int(input, "number")?;
+            if n < 0 || n > u32::MAX as i64 {
+                return Err("bad_input: field 'number' out of range".into());
+            }
+            if op == "menu_key" {
+                obj(vec![("ok", Json::Bool(true)),
+                    ("key", menu_key(n as u32)
+                        .map(|k| Json::Str(k.into())).unwrap_or(Json::Null))])
+            } else {
+                obj(vec![("ok", Json::Bool(true)),
+                    ("callback", menu_callback(n as u32)
+                        .map(Json::Str).unwrap_or(Json::Null))])
+            }
+        }
+        "menu_number" => {
+            check_keys(input, &["key"])?;
+            obj(vec![("ok", Json::Bool(true)),
+                ("number", menu_number(req_str(input, "key")?)
+                    .map(|n| Json::Num(n as f64)).unwrap_or(Json::Null))])
+        }
+        "menu_page_count" => {
+            check_keys(input, &[])?;
+            obj(vec![("ok", Json::Bool(true)),
+                ("count", Json::Num(menu_page_count() as f64))])
+        }
+        _ => { // menu_page
+            check_keys(input, &["page"])?;
+            let p = req_int(input, "page")?;
+            if p < 0 { return Err("bad_input: field 'page' must be >= 0".into()); }
+            obj(vec![("ok", Json::Bool(true)),
+                ("items", Json::Arr(menu_page(p as usize).iter().map(|(n, k)|
+                    Json::Arr(vec![Json::Num(*n as f64), Json::Str(k.to_string())])
+                ).collect()))])
+        }
+    };
+    Ok(ok_json(op, result))
+}
