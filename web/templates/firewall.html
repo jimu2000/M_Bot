@@ -1,119 +1,166 @@
 {% extends "base.html" %}
-{# 防火墙页：安全列表 / NSG 规则增删 + 一键放行（v2.43.13）。
-   数据来自 GET /api/firewall/instances/{id}；加规则走 POST /api/firewall/rules，
-   删规则走 POST /api/firewall/rules/delete，一键放行走 POST /api/firewall/allow。
-   三个写接口都是两步确认：先不带 confirmed 拿预览（确切规则 + 共享警告），
-   弹确认框展示后，用户点了确认才带 confirmed=true 再调一次。
-   共享安全组警告（规则改动影响共用该安全组的所有资源）在页面顶部
-   与每个确认框里都展示。 #}
+{# 防火墙页：本机 UFW（面板所在机器）+ OCI 安全列表 / NSG（云层）。
+   云层数据 GET /api/firewall/instances/{id}，写接口两步确认；
+   本机 GET /api/firewall/local，增删/启停同样两步确认，防锁死守卫
+   在 web/local_ufw.py。 #}
 {% block title %}防火墙 · M_Bot Oracle开源管理面板{% endblock %}
 
 {% block content %}
-<div class="page-head">
+<div class="page-head fw-head">
   <h1>防火墙</h1>
-  <label for="profile-select" style="color: var(--text-muted);">Profile</label>
-  <select id="profile-select" style="width: auto;" aria-label="切换账号"></select>
-  {# Second-level region dropdown: only shown for multi-region accounts (hidden for single-region accounts). 二级区域下拉：多区订阅的账号才显示（单区账号隐藏）。 #}
-  <span id="region-wrap" hidden>
-    <label for="region-select" style="color: var(--text-muted);">区域</label>
-    <select id="region-select" style="width: auto;" aria-label="切换区域"></select>
-  </span>
-  <div class="spacer"></div>
-  <button type="button" class="btn" id="btn-refresh-firewall">↻ 刷新</button>
+  <div class="fw-head-controls">
+    <label class="fw-field">
+      <span>账号</span>
+      <select id="profile-select" aria-label="切换账号"></select>
+    </label>
+    <label class="fw-field" id="region-wrap" hidden>
+      <span>区域</span>
+      <select id="region-select" aria-label="切换区域"></select>
+    </label>
+    <button type="button" class="btn" id="btn-refresh-firewall">↻ 刷新</button>
+  </div>
 </div>
 
-<p style="color: var(--text-muted); margin-top: -8px;">
-  管理实例所在子网的安全列表 / NSG 入方向规则：查看、添加、删除，
-  以及一键放行（只开一个端口、只放一个来源）。所有改动都要先预览、
-  再确认，不会在后台自动开端口。
+<p class="fw-intro">
+  两层都要放行才通：<strong>本机防火墙</strong>是面板所在机器的 UFW，
+  <strong>云防火墙</strong>是实例子网的安全列表 / NSG。所有改动先预览、再确认，
+  不会在后台自动开端口。
 </p>
 
-{# 共享安全组警告：规则改动影响共用该安全组的所有资源，不只是当前实例。 #}
-<div class="card" id="fw-shared-warning" style="border-left: 4px solid var(--danger);">
-  <strong>⚠️ 注意：安全列表 / NSG 是共享的</strong>
-  <span style="color: var(--text-muted);">——规则改动会影响共用该安全列表 / NSG 的所有资源（同一子网 / VNIC 下的所有实例），不只是当前这台实例。改规则前请确认影响范围。</span>
+{# ================= 本机防火墙（UFW） ================= #}
+<section class="card fw-card" id="fw-local-card">
+  <h2 class="card-title">本机防火墙（UFW）
+    <span class="badge badge-gray" id="fw-local-badge">加载中…</span>
+  </h2>
+  <div class="card-body">
+    <p class="fw-muted" id="fw-local-meta">面板所在机器的系统层防火墙。</p>
+    <div id="fw-local-error" class="fw-alert" hidden></div>
+    <div id="fw-local-body" hidden>
+      <div class="fw-local-actions">
+        <button type="button" class="btn" id="btn-local-toggle" hidden></button>
+        <button type="button" class="btn" id="btn-local-refresh">↻ 刷新本机规则</button>
+      </div>
+      <div class="fw-form-grid">
+        <label class="fw-field"><span>动作</span>
+          <select id="fw-local-action">
+            <option value="allow" selected>放行</option>
+            <option value="deny">拒绝（丢弃）</option>
+            <option value="reject">拒绝（回 RST）</option>
+            <option value="limit">限速放行</option>
+          </select>
+        </label>
+        <label class="fw-field"><span>端口</span>
+          <input type="number" id="fw-local-port" min="1" max="65535" placeholder="如 443">
+        </label>
+        <label class="fw-field"><span>协议</span>
+          <select id="fw-local-protocol">
+            <option value="tcp" selected>TCP</option>
+            <option value="udp">UDP</option>
+            <option value="any">TCP+UDP</option>
+          </select>
+        </label>
+        <label class="fw-field fw-field-wide"><span>来源 IP / CIDR（留空 = 全部）</span>
+          <input type="text" id="fw-local-source" placeholder="如 203.0.113.0/24">
+        </label>
+        <label class="fw-field fw-field-wide"><span>备注（可选）</span>
+          <input type="text" id="fw-local-comment" maxlength="80" placeholder="如 panel-https">
+        </label>
+        <button type="button" class="btn btn-primary fw-submit" id="btn-local-add">添加本机规则</button>
+      </div>
+      <div id="fw-local-rules"></div>
+    </div>
+  </div>
+</section>
+
+{# ================= 云防火墙（安全列表 / NSG） ================= #}
+<div class="card fw-card fw-warning" id="fw-shared-warning">
+  <strong>⚠️ 云防火墙是共享的</strong>
+  <span>安全列表 / NSG 规则改动会影响共用它的所有资源（同一子网 / VNIC 下的所有实例），不只是当前这台。改前请确认影响范围。</span>
 </div>
 
-<div id="fw-loading" class="card" style="text-align: center; color: var(--text-muted);">
-  加载中…
-</div>
-
-<div id="fw-error" class="card" hidden>
-  <p id="fw-error-text" style="color: var(--danger);"></p>
+<div id="fw-loading" class="card fw-card fw-muted fw-center">加载中…</div>
+<div id="fw-error" class="card fw-card" hidden>
+  <p id="fw-error-text" class="fw-danger"></p>
 </div>
 
 <div id="fw-body" hidden>
-  <div class="card">
-    <h2>选择实例</h2>
-    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-      <select id="fw-instance-select" style="flex: 1; min-width: 240px;" aria-label="选择实例">
-        <option value="">— 先选择实例 —</option>
-      </select>
-      <button type="button" class="btn btn-primary" id="btn-load-firewall">查看防火墙</button>
+  <section class="card fw-card">
+    <h2 class="card-title">云防火墙 · 选择实例</h2>
+    <div class="card-body">
+      <div class="fw-inline">
+        <select id="fw-instance-select" aria-label="选择实例">
+          <option value="">— 先选择实例 —</option>
+        </select>
+        <button type="button" class="btn btn-primary" id="btn-load-firewall">查看云防火墙</button>
+      </div>
+      <p class="fw-hint fw-break" id="fw-subnet-hint"></p>
     </div>
-    <p class="hint" id="fw-subnet-hint" style="margin-top: 8px;"></p>
-  </div>
+  </section>
 
   <div id="fw-targets" hidden>
-    <div class="card">
-      <h2>一键放行</h2>
-      <p style="color: var(--text-muted);">只开一个 TCP 端口，来源四选一：当前浏览器 IP（/32）、全部（0.0.0.0/0）、本机（面板服务器出口 IP，/32）、IP 段自定义。提交后先显示将要添加的确切规则，确认后才真正放行；该端口已放行时不再重复加规则。选“全部”时端口将对全网放行，请谨慎。</p>
-      <div class="fw-allow-row" style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <input type="number" id="fw-allow-port" min="1" max="65535" placeholder="端口，如 22" style="width: 160px;">
-        <select id="fw-allow-source-kind" aria-label="放行来源" style="width: auto; min-width: 0;">
-          <option value="browser" selected>当前浏览器 IP</option>
-          <option value="all">全部（0.0.0.0/0）</option>
-          <option value="server">本机（面板服务器出口 IP）</option>
-          <option value="custom">IP 段自定义</option>
-        </select>
-        <input type="text" id="fw-allow-source" placeholder="来源 CIDR，如 203.0.113.0/24" style="flex: 1; min-width: 200px;" hidden>
-        <button type="button" class="btn btn-primary" id="btn-allow-port">一键放行</button>
+    <section class="card fw-card">
+      <h2 class="card-title">一键放行（云）</h2>
+      <div class="card-body">
+        <p class="fw-muted">只开一个 TCP 端口，来源四选一：当前浏览器 IP、全部、本机出口 IP、IP 段自定义。已放行时不重复加规则；选“全部”即对全网放行，请谨慎。</p>
+        <div class="fw-form-grid">
+          <label class="fw-field"><span>端口</span>
+            <input type="number" id="fw-allow-port" min="1" max="65535" placeholder="如 22">
+          </label>
+          <label class="fw-field"><span>来源</span>
+            <select id="fw-allow-source-kind" aria-label="放行来源">
+              <option value="browser" selected>当前浏览器 IP</option>
+              <option value="all">全部（0.0.0.0/0）</option>
+              <option value="server">本机出口 IP</option>
+              <option value="custom">IP 段自定义</option>
+            </select>
+          </label>
+          <label class="fw-field fw-field-wide" id="fw-allow-source-wrap" hidden><span>来源 CIDR</span>
+            <input type="text" id="fw-allow-source" placeholder="如 203.0.113.0/24">
+          </label>
+          <button type="button" class="btn btn-primary fw-submit" id="btn-allow-port">一键放行</button>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <h2>添加规则</h2>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: end;">
-        <div class="form-group" style="margin: 0;">
-          <label for="fw-add-target">目标</label>
-          <select id="fw-add-target"></select>
+    <section class="card fw-card">
+      <h2 class="card-title">添加规则（云）</h2>
+      <div class="card-body">
+        <div class="fw-form-grid">
+          <label class="fw-field fw-field-wide"><span>目标</span>
+            <select id="fw-add-target"></select>
+          </label>
+          <label class="fw-field"><span>协议</span>
+            <select id="fw-add-protocol">
+              <option value="tcp" selected>TCP</option>
+              <option value="udp">UDP</option>
+              <option value="icmp">ICMP</option>
+              <option value="all">全部协议</option>
+            </select>
+          </label>
+          <div class="fw-field" id="fw-add-ports-wrap"><span>端口范围</span>
+            <span class="fw-port-range">
+              <input type="number" id="fw-add-port-min" min="1" max="65535" placeholder="起" aria-label="起始端口">
+              <span aria-hidden="true">–</span>
+              <input type="number" id="fw-add-port-max" min="1" max="65535" placeholder="止" aria-label="结束端口">
+            </span>
+          </div>
+          <div class="fw-field" id="fw-add-icmp-wrap" hidden><span>ICMP 类型 / 代码</span>
+            <span class="fw-port-range">
+              <input type="number" id="fw-add-icmp-type" min="0" max="255" placeholder="类型" aria-label="ICMP 类型">
+              <input type="number" id="fw-add-icmp-code" min="0" max="255" placeholder="代码" aria-label="ICMP 代码">
+            </span>
+          </div>
+          <label class="fw-field fw-field-wide"><span>来源 CIDR</span>
+            <input type="text" id="fw-add-source" placeholder="如 0.0.0.0/0 或 203.0.113.10/32">
+          </label>
+          <label class="fw-field fw-field-wide"><span>描述（可选）</span>
+            <input type="text" id="fw-add-desc" maxlength="255" placeholder="如 SSH">
+          </label>
+          <button type="button" class="btn btn-primary fw-submit" id="btn-add-rule">添加规则</button>
         </div>
-        <div class="form-group" style="margin: 0;">
-          <label for="fw-add-protocol">协议</label>
-          <select id="fw-add-protocol">
-            <option value="tcp" selected>TCP</option>
-            <option value="udp">UDP</option>
-            <option value="icmp">ICMP</option>
-            <option value="all">全部协议</option>
-          </select>
-        </div>
-        <div class="form-group" style="margin: 0;" id="fw-add-ports-wrap">
-          <label for="fw-add-port-min">端口范围</label>
-          <span>
-            <input type="number" id="fw-add-port-min" min="1" max="65535" placeholder="起" style="width: 84px;">
-            <span style="color: var(--text-muted);">–</span>
-            <input type="number" id="fw-add-port-max" min="1" max="65535" placeholder="止" style="width: 84px;">
-          </span>
-        </div>
-        <div class="form-group" style="margin: 0;" id="fw-add-icmp-wrap" hidden>
-          <label for="fw-add-icmp-type">ICMP 类型 / 代码</label>
-          <span>
-            <input type="number" id="fw-add-icmp-type" min="0" max="255" placeholder="类型" style="width: 84px;">
-            <input type="number" id="fw-add-icmp-code" min="0" max="255" placeholder="代码" style="width: 84px;">
-          </span>
-        </div>
-        <div class="form-group" style="margin: 0; flex: 1; min-width: 200px;">
-          <label for="fw-add-source">来源 CIDR</label>
-          <input type="text" id="fw-add-source" placeholder="如 0.0.0.0/0 或 203.0.113.10/32" style="width: 100%;">
-        </div>
-        <div class="form-group" style="margin: 0; flex: 1; min-width: 160px;">
-          <label for="fw-add-desc">描述（可选）</label>
-          <input type="text" id="fw-add-desc" maxlength="255" placeholder="如 SSH" style="width: 100%;">
-        </div>
-        <button type="button" class="btn btn-primary" id="btn-add-rule">添加规则</button>
+        <p class="fw-hint">TCP / UDP 必须填端口范围；ICMP 不填端口，可填类型/代码；全部协议不填端口。</p>
       </div>
-      <p class="hint">先预览确切规则、确认后才添加。TCP / UDP 必须填端口范围；ICMP 不填端口，可填类型/代码；全部协议不填端口。</p>
-    </div>
+    </section>
 
     <div id="fw-lists"></div>
   </div>
