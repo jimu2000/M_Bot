@@ -72,7 +72,7 @@
       html += renderTarget("NSG", nsg);
     });
     if (!targets.length) {
-      html += "<div class=\"card\"><p style=\"color: var(--text-muted);\">该实例所在子网未关联安全列表或 NSG，请人工检查。</p></div>";
+      html += "<div class=\"card fw-card\"><div class=\"card-body\"><p class=\"fw-muted\">该实例所在子网未关联安全列表或 NSG，请人工检查。</p></div></div>";
     }
     wrap.innerHTML = html;
     // Add-rule target dropdown follows the listed targets. 添加规则的目标下拉跟随已列出的目标。
@@ -88,12 +88,12 @@
 
   function renderTarget(kindLabel, target) {
     var rules = target["ingress_rules"] || [];
-    var html = "<div class=\"card\"><h2>" + esc(kindLabel) + "：" + esc(target["display_name"]) + "</h2>";
+    var html = "<section class=\"card fw-card\"><h2 class=\"card-title\">" + esc(kindLabel) + "：" + esc(target["display_name"]) + "</h2><div class=\"card-body\">";
     if (!rules.length) {
-      html += "<p style=\"color: var(--text-muted);\">暂无入方向规则。</p></div>";
+      html += "<p class=\"fw-muted\">暂无入方向规则。</p></div></section>";
       return html;
     }
-    html += "<div class=\"table-wrap\"><table class=\"table\"><thead><tr><th>协议</th><th>端口</th><th>来源</th><th>描述</th><th>无状态</th><th>操作</th></tr></thead><tbody>";
+    html += "<div class=\"table-wrap\"><table class=\"data\"><thead><tr><th>协议</th><th>端口</th><th>来源</th><th>描述</th><th>无状态</th><th>操作</th></tr></thead><tbody>";
     rules.forEach(function (rule) {
       html += "<tr><td>" + esc(rule.protocol.toUpperCase()) + "</td>" +
         "<td>" + esc(portText(rule)) + "</td>" +
@@ -104,7 +104,7 @@
         "data-target-type=\"" + esc(target._type) + "\" data-target-id=\"" + esc(target.id) + "\" " +
         "data-rule='" + esc(JSON.stringify(rule)) + "'>删除</button></td></tr>";
     });
-    html += "</tbody></table></div></div>";
+    html += "</tbody></table></div></div></section>";
     return html;
   }
 
@@ -143,7 +143,7 @@
         (firewallData.nsgs || []).forEach(function (t) { t._type = "nsg"; });
         var warning = document.getElementById("fw-shared-warning");
         if (data.shared_warning) {
-          warning.querySelector("span").textContent = "——" + data.shared_warning;
+          warning.querySelector("span").textContent = data.shared_warning;
         }
         document.getElementById("fw-loading").hidden = true;
         document.getElementById("fw-targets").hidden = false;
@@ -283,6 +283,105 @@
       });
   }
 
+
+  /* ---- 本机防火墙（UFW）：独立于云账号加载 ---- */
+  var localData = null;
+  function renderLocal(data) {
+    localData = data;
+    var badge = document.getElementById("fw-local-badge");
+    var meta = document.getElementById("fw-local-meta");
+    var errBox = document.getElementById("fw-local-error");
+    var body = document.getElementById("fw-local-body");
+    errBox.hidden = true;
+    if (!data.installed) {
+      badge.textContent = "未安装";
+      badge.className = "badge badge-amber";
+      meta.textContent = "面板所在机器未安装 UFW，本机层不拦截；云防火墙仍生效。";
+      body.hidden = true;
+      return;
+    }
+    badge.textContent = data.active ? "已启用" : "未启用";
+    badge.className = "badge " + (data.active ? "badge-green" : "badge-amber");
+    meta.textContent = "面板所在机器的系统层防火墙。默认入站 " +
+      (data.default_in || "未知") + "、出站 " + (data.default_out || "未知") +
+      "，共 " + (data.rules || []).length + " 条规则。";
+    body.hidden = false;
+    var toggle = document.getElementById("btn-local-toggle");
+    toggle.hidden = false;
+    toggle.textContent = data.active ? "停用 UFW" : "启用 UFW";
+    toggle.className = "btn" + (data.active ? " btn-danger" : " btn-primary");
+    var wrap = document.getElementById("fw-local-rules");
+    if (!(data.rules || []).length) {
+      wrap.innerHTML = "<p class=\"fw-muted\">暂无本机规则。</p>";
+      return;
+    }
+    wrap.innerHTML = "<div class=\"fw-rule-list\">" + data.rules.map(function (r) {
+      var del = r.deletable
+        ? "<button type=\"button\" class=\"btn btn-sm btn-danger\" data-delete-local data-spec='" +
+          esc(JSON.stringify(r.spec)) + "'>删除</button>"
+        : "<span class=\"badge badge-gray\">复杂规则 · 命令行管理</span>";
+      return "<div class=\"fw-rule\" data-search=\"" + esc((r.action+" "+r.to+" "+r.from+" "+(r.comment||"")).toLowerCase()) + "\"><span class=\"badge " +
+        (r.action === "ALLOW" || r.action === "LIMIT" ? "badge-green" : "badge-red") +
+        "\">" + esc(r.action) + " " + esc(r.direction) + "</span>" +
+        "<span class=\"fw-rule-main\"><strong>" + esc(r.to) + "</strong> ← " + esc(r.from) +
+        (r.comment ? "<small>" + esc(r.comment) + "</small>" : "") +
+        "</span>" + del + "</div>";
+    }).join("") + "</div>";
+  }
+  function loadLocal() {
+    return MBot.api("/api/firewall/local").then(renderLocal).catch(function (err) {
+      var errBox = document.getElementById("fw-local-error");
+      errBox.textContent = "读取本机 UFW 失败：" + (err && err.message ? err.message : err);
+      errBox.hidden = false;
+      document.getElementById("fw-local-badge").textContent = "读取失败";
+    });
+  }
+  function onLocalAdd() {
+    var port = readInt("fw-local-port");
+    if (port == null || isNaN(port)) { MBot.toast("请填写端口", "error"); return; }
+    var body = {
+      action: document.getElementById("fw-local-action").value,
+      port: port,
+      protocol: document.getElementById("fw-local-protocol").value,
+      source: document.getElementById("fw-local-source").value.trim(),
+      comment: document.getElementById("fw-local-comment").value.trim()
+    };
+    confirmedPost("/api/firewall/local/rules", body, "确认添加本机规则", "确认添加")
+      .then(function (res) {
+        if (!res) { MBot.toast("已取消", "info"); return; }
+        MBot.toast("已添加：" + (res.summary || ""), "success");
+        renderLocal(res);
+      }).catch(function (err) {
+        MBot.toast("添加失败：" + (err && err.message ? err.message : err), "error");
+      });
+  }
+  function onLocalDelete(button) {
+    var spec;
+    try { spec = JSON.parse(button.getAttribute("data-spec")); }
+    catch (e) { MBot.toast("规则数据解析失败", "error"); return; }
+    confirmedPost("/api/firewall/local/rules/delete", { spec: spec },
+      "确认删除本机规则", "确认删除")
+      .then(function (res) {
+        if (!res) { MBot.toast("已取消", "info"); return; }
+        MBot.toast("已删除：" + (res.summary || ""), "success");
+        renderLocal(res);
+      }).catch(function (err) {
+        MBot.toast("删除失败：" + (err && err.message ? err.message : err), "error");
+      });
+  }
+  function onLocalToggle() {
+    if (!localData) return;
+    confirmedPost("/api/firewall/local/state", { enabled: !localData.active },
+      localData.active ? "确认停用 UFW" : "确认启用 UFW", "确认")
+      .then(function (res) {
+        if (!res) { MBot.toast("已取消", "info"); return; }
+        MBot.toast(res.summary || "已更新", "success");
+        renderLocal(res);
+      }).catch(function (err) {
+        MBot.toast("操作失败：" + (err && err.message ? err.message : err), "error");
+      });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     var profileSelect = document.getElementById("profile-select");
     var regionSelect = document.getElementById("region-select");
@@ -310,6 +409,7 @@
       loadAll(true);
     });
     document.getElementById("btn-refresh-firewall").addEventListener("click", function () {
+      loadLocal();
       loadAll(true);
       if (currentInstanceId) loadFirewall();
     });
@@ -327,12 +427,26 @@
     document.getElementById("btn-allow-port").addEventListener("click", onAllowPort);
     // 来源种类切换：只有“IP 段自定义”才显示 CIDR 输入框。
     document.getElementById("fw-allow-source-kind").addEventListener("change", function (e) {
-      document.getElementById("fw-allow-source").hidden = e.target.value !== "custom";
+      document.getElementById("fw-allow-source-wrap").hidden = e.target.value !== "custom";
     });
     // Delete buttons are rendered dynamically: delegate from the lists container. 删除按钮是动态渲染的：从列表容器委托。
     document.getElementById("fw-lists").addEventListener("click", function (e) {
       var button = e.target.closest("[data-delete-rule]");
       if (button) onDeleteRule(button);
+    });
+    loadLocal();
+    document.getElementById("btn-local-refresh").addEventListener("click", loadLocal);
+    document.getElementById("fw-local-filter").addEventListener("input", function (e) {
+      var q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll("#fw-local-rules .fw-rule").forEach(function (el) {
+        el.hidden = !!q && el.getAttribute("data-search").indexOf(q) === -1;
+      });
+    });
+    document.getElementById("btn-local-add").addEventListener("click", onLocalAdd);
+    document.getElementById("btn-local-toggle").addEventListener("click", onLocalToggle);
+    document.getElementById("fw-local-rules").addEventListener("click", function (e) {
+      var button = e.target.closest("[data-delete-local]");
+      if (button) onLocalDelete(button);
     });
   });
 })();

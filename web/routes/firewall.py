@@ -56,6 +56,14 @@ from web.deps import (
     oci_error_response,
     resolve_profile,
 )
+from web.local_ufw import (
+    add_local_rule,
+    delete_local_rule,
+    describe_local_rule,
+    local_status,
+    set_local_enabled,
+    validate_rule_input as validate_local_rule,
+)
 
 router = APIRouter()
 
@@ -368,3 +376,118 @@ def firewall_allow(request: Request, body: AllowBody,
             "source_kind": source_kind,
             "resolved_source": source,
             "shared_warning": SHARED_GROUP_WARNING}
+
+
+# ================= 本机防火墙（UFW，面板所在机器） =================
+# 与上方 OCI 安全列表 / NSG（云层）并列：云层放行了、本机 UFW 没
+# 放行一样不通。写操作同样两步确认；防锁死守卫在 web/local_ufw.py。
+
+
+class LocalRuleBody(BaseModel):
+    action: str = "allow"
+    port: int = None
+    port_max: int = None
+    protocol: str = "tcp"
+    source: str = ""
+    comment: str = ""
+    confirmed: bool = False
+
+
+class LocalDeleteBody(BaseModel):
+    spec: dict = None
+    confirmed: bool = False
+
+
+class LocalStateBody(BaseModel):
+    enabled: bool = True
+    confirmed: bool = False
+
+
+def _local_preview(summary):
+    return {"ok": True, "needs_confirm": True,
+            "preview": {"summary": summary,
+                        "shared_warning": "本机 UFW 改动立即生效于面板"
+                        "所在机器；删错放行规则可能锁死 SSH / 面板。"},
+            "shared_warning": "本机 UFW 改动立即生效。"}
+
+
+@router.get("/api/firewall/local")
+def firewall_local_status(user: str = Depends(get_current_user)):
+    """本机 UFW 状态与规则列表（只读）。"""
+    try:
+        return {"ok": True, **local_status()}
+    except Exception as exc:  # noqa: BLE001
+        return error_response(str(exc), status_code=500)
+
+
+@router.post("/api/firewall/local/rules")
+def firewall_local_add(body: LocalRuleBody,
+                       user: str = Depends(get_current_user)):
+    """加一条本机 UFW 规则（两步确认）。"""
+    try:
+        spec = validate_local_rule(body.action, port=body.port,
+                                   protocol=body.protocol,
+                                   source=body.source,
+                                   comment=body.comment,
+                                   port_max=body.port_max)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    if not body.confirmed:
+        return _local_preview(describe_local_rule(spec))
+    try:
+        output = add_local_rule(spec)
+    except Exception as exc:  # noqa: BLE001
+        return error_response(str(exc), status_code=500)
+    return {"ok": True, "summary": describe_local_rule(spec),
+            "output": output, **local_status()}
+
+
+@router.post("/api/firewall/local/rules/delete")
+def firewall_local_delete(body: LocalDeleteBody,
+                          user: str = Depends(get_current_user)):
+    """删一条本机 UFW 规则（两步确认；spec 来自列表、服务端重校验）。"""
+    raw = body.spec or {}
+    try:
+        if raw.get("port") is None:
+            # 整段拒绝类（Anywhere 目标）：只校验 action/source
+            spec = validate_local_rule(raw.get("action") or "",
+                                       port=1, protocol="any",
+                                       source=raw.get("source") or "")
+            spec = {**spec, "port": None, "port_max": None}
+        else:
+            spec = validate_local_rule(
+                raw.get("action") or "", port=raw.get("port"),
+                protocol=raw.get("protocol") or "tcp",
+                source=raw.get("source") or "",
+                port_max=raw.get("port_max"))
+        spec["v6"] = bool(raw.get("v6"))
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    if not body.confirmed:
+        return _local_preview("删除" + describe_local_rule(spec))
+    try:
+        output = delete_local_rule(spec)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    except Exception as exc:  # noqa: BLE001
+        return error_response(str(exc), status_code=500)
+    return {"ok": True, "summary": describe_local_rule(spec),
+            "output": output, **local_status()}
+
+
+@router.post("/api/firewall/local/state")
+def firewall_local_state(body: LocalStateBody,
+                         user: str = Depends(get_current_user)):
+    """启用 / 停用本机 UFW（两步确认；无放行规则时拒绝启用防锁死）。"""
+    summary = ("启用本机 UFW（默认入站策略随现有配置）" if body.enabled
+               else "停用本机 UFW（本机端口将只剩云层防火墙拦截）")
+    if not body.confirmed:
+        return _local_preview(summary)
+    try:
+        output = set_local_enabled(body.enabled)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    except Exception as exc:  # noqa: BLE001
+        return error_response(str(exc), status_code=500)
+    return {"ok": True, "summary": summary, "output": output,
+            **local_status()}
