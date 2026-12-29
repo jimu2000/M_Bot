@@ -23,6 +23,16 @@
   页面上永不显示。
 </p>
 
+<div class="card">
+  <h2 data-i18n="mailbox.sms_title">📱 接码平台</h2>
+  <p style="color: var(--text-muted);">
+    <span data-i18n="mailbox.sms_intro">短信验证码接码（真实运营商号码）：</span>
+    <a href="https://www.textverified.com/" target="_blank" rel="noopener noreferrer">TextVerified ↗</a>
+    <span style="word-break: break-all;">https://www.textverified.com/</span>
+  </p>
+  {% if textverified_note %}<p>{{ textverified_note }}</p>{% endif %}
+</div>
+
 <div id="mailbox-loading" class="card" style="text-align: center; color: var(--text-muted);" data-i18n="mailbox.loading">
   加载中…
 </div>
@@ -49,10 +59,11 @@
     </div>
     <div class="form-group">
       <label for="mailbox-domains" data-i18n="mailbox.domains_label">域名列表（逗号分隔）</label>
-      <input type="text" id="mailbox-domains" placeholder="example.com, mail.example.org"
+      <input type="text" id="mailbox-domains" list="mailbox-bound-domains" placeholder="从已绑定域名下拉选，或逗号分隔"
              data-i18n-placeholder="mailbox.domains_ph"
              autocomplete="off" spellcheck="false" style="width: 100%;">
     </div>
+    <datalist id="mailbox-bound-domains"></datalist>
     <div class="form-group">
       <label>
         <input type="checkbox" id="mailbox-notify">
@@ -111,7 +122,7 @@
     <div class="form-group" style="margin-top: 12px;">
       <label for="mailbox-history-address" data-i18n="mailbox.history_address_label">子邮箱（手输查看历史）</label>
       <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <input type="email" id="mailbox-history-address"
+        <input type="email" id="mailbox-history-address" list="mailbox-known-addresses"
                placeholder="name@example.com"
                data-i18n-placeholder="mailbox.history_address_ph"
                autocomplete="off" spellcheck="false"
@@ -122,6 +133,7 @@
                 data-i18n="mailbox.history_clear">全部</button>
       </div>
     </div>
+    <datalist id="mailbox-known-addresses"></datalist>
     <p id="mailbox-selected-address" style="color: var(--text-muted);"></p>
     <div id="mailbox-mails" style="margin-top: 12px;"></div>
     <button type="button" class="btn" id="btn-load-more-mails"
