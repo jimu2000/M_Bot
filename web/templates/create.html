@@ -114,12 +114,14 @@
         </div>
         <div class="form-group">
           <label for="availability-domain" data-i18n="create.ad">可用域（Availability Domain）</label>
-          <input type="text" id="availability-domain" placeholder="例如：XXXX:AP-SINGAPORE-1-AD-1" data-i18n-placeholder="create.ad_ph" required>
+          <select id="availability-domain" required><option value="">自动关联中…</option></select>
+          <input type="text" id="availability-domain-custom" placeholder="例如：XXXX:AP-SINGAPORE-1-AD-1" hidden style="margin-top:8px;">
         </div>
         <div class="form-group">
-          <label for="subnet-id" data-i18n="create.subnet">子网 OCID</label>
-          <input type="text" id="subnet-id" placeholder="ocid1.subnet.oc1..xxxxxxxx" required>
-          <p class="hint" data-i18n="create.subnet_hint">可用域与子网按所选账号自动填充（来自部署配置），也可以手动修改。</p>
+          <label for="subnet-id" data-i18n="create.subnet">子网（自动关联）</label>
+          <select id="subnet-id" required><option value="">自动关联中…（新区自动建网）</option></select>
+          <input type="text" id="subnet-id-custom" placeholder="ocid1.subnet.oc1..xxxxxxxx" hidden style="margin-top:8px;">
+          <p class="hint" data-i18n="create.subnet_hint">可用域与子网按所选账号/区域自动关联，新区自动建 VCN/子网，不用手填；选「手动输入」才需填 OCID。</p>
         </div>
         <div class="form-group">
           <label data-i18n="create.ssh_key_title">SSH 公钥（可选）</label>
