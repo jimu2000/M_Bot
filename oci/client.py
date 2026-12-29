@@ -1428,6 +1428,140 @@ class OCIClient:
             lambda: client.create_internet_gateway(details))
         return _model_to_dict(resp.data)
 
+    def sdk_list_vcns(self, compartment_id, region=None):
+        """列出 compartment 下的 VCN（SDK 直调），返回 CLI 兼容 dict 列表。"""
+        client = self._sdk_service_client("virtual_network", region)
+        items = self._sdk_paginate("network vcn list",
+                                   client.list_vcns, compartment_id)
+        return [_model_to_dict(item) for item in items]
+
+    def sdk_create_vcn(self, compartment_id, cidr_block="10.0.0.0/16",
+                       display_name="mbot-vcn", dns_label="mbotvcn",
+                       region=None):
+        """创建一个 VCN（SDK 直调），返回详情 dict。
+
+        写操作：OCI 会同时生成默认路由表 / 默认安全列表 / 默认 DHCP
+        选项，详情里的 default-route-table-id /
+        default-security-list-id 即三者（前两者）OCID。
+        """
+        sdk = _load_sdk()
+        client = self._sdk_service_client("virtual_network", region)
+        details = sdk.core.models.CreateVcnDetails(
+            compartment_id=compartment_id, cidr_block=cidr_block,
+            display_name=display_name, dns_label=dns_label)
+        resp = self._sdk_wrap(
+            "network vcn create",
+            lambda: client.create_vcn(details))
+        return _model_to_dict(resp.data)
+
+    def sdk_create_subnet(self, compartment_id, vcn_id,
+                          cidr_block="10.0.0.0/24",
+                          display_name="mbot-public-subnet",
+                          dns_label="mbotpub", route_table_id=None,
+                          security_list_ids=None, region=None):
+        """在 VCN 里创建一个区域级公有子网（SDK 直调），返回详情 dict。
+
+        写操作：不绑可用域（区域级子网，任一 AD 都能开机）、
+        prohibit_public_ip_on_vnic=False（允许公网 IP）。
+        """
+        sdk = _load_sdk()
+        client = self._sdk_service_client("virtual_network", region)
+        details = sdk.core.models.CreateSubnetDetails(
+            compartment_id=compartment_id, vcn_id=vcn_id,
+            cidr_block=cidr_block, display_name=display_name,
+            dns_label=dns_label, route_table_id=route_table_id,
+            security_list_ids=list(security_list_ids or []),
+            prohibit_public_ip_on_vnic=False)
+        resp = self._sdk_wrap(
+            "network subnet create",
+            lambda: client.create_subnet(details))
+        return _model_to_dict(resp.data)
+
+    def sdk_get_security_list(self, security_list_id, region=None):
+        """查单个安全列表详情（SDK 直调），返回 CLI 兼容 dict。"""
+        client = self._sdk_service_client("virtual_network", region)
+        resp = self._sdk_wrap(
+            "network security-list get",
+            lambda: client.get_security_list(security_list_id))
+        return _model_to_dict(resp.data)
+
+    def sdk_update_security_list(self, security_list_id, ingress_rules,
+                                 egress_rules, region=None):
+        """全量替换安全列表的入站/出站规则（SDK 直调），返回更新后 dict。
+
+        写操作：规则是 CLI 兼容 dict 列表（kebab-case，与
+        sdk_get_security_list 返回的 ingress-security-rules /
+        egress-security-rules 项同形）；调用方应先读出现有规则再追加，
+        不要丢掉原有规则。
+        """
+        sdk = _load_sdk()
+        client = self._sdk_service_client("virtual_network", region)
+        models = sdk.core.models
+
+        def _port_range(opts):
+            rng = (opts or {}).get("destination-port-range") or {}
+            if rng.get("min") is None and rng.get("max") is None:
+                return None
+            return models.PortRange(min=rng.get("min"),
+                                    max=rng.get("max"))
+
+        def _ingress(rule):
+            kwargs = {}
+            for key in ("source", "protocol", "description"):
+                if rule.get(key) is not None:
+                    kwargs[key] = rule[key]
+            if rule.get("is-stateless") is not None:
+                kwargs["is_stateless"] = rule["is-stateless"]
+            if rule.get("source-type") is not None:
+                kwargs["source_type"] = rule["source-type"]
+            tcp = _port_range(rule.get("tcp-options"))
+            if tcp is not None:
+                kwargs["tcp_options"] = models.TcpOptions(
+                    destination_port_range=tcp)
+            udp = _port_range(rule.get("udp-options"))
+            if udp is not None:
+                kwargs["udp_options"] = models.UdpOptions(
+                    destination_port_range=udp)
+            icmp = rule.get("icmp-options") or {}
+            if icmp:
+                kwargs["icmp_options"] = models.IcmpOptions(
+                    type=icmp.get("type"), code=icmp.get("code"))
+            return models.IngressSecurityRule(**kwargs)
+
+        def _egress(rule):
+            kwargs = {}
+            for key in ("destination", "protocol", "description"):
+                if rule.get(key) is not None:
+                    kwargs[key] = rule[key]
+            if rule.get("is-stateless") is not None:
+                kwargs["is_stateless"] = rule["is-stateless"]
+            if rule.get("destination-type") is not None:
+                kwargs["destination_type"] = rule["destination-type"]
+            tcp = _port_range(rule.get("tcp-options"))
+            if tcp is not None:
+                kwargs["tcp_options"] = models.TcpOptions(
+                    destination_port_range=tcp)
+            udp = _port_range(rule.get("udp-options"))
+            if udp is not None:
+                kwargs["udp_options"] = models.UdpOptions(
+                    destination_port_range=udp)
+            icmp = rule.get("icmp-options") or {}
+            if icmp:
+                kwargs["icmp_options"] = models.IcmpOptions(
+                    type=icmp.get("type"), code=icmp.get("code"))
+            return models.EgressSecurityRule(**kwargs)
+
+        details = models.UpdateSecurityListDetails(
+            ingress_security_rules=[_ingress(r)
+                                    for r in (ingress_rules or [])],
+            egress_security_rules=[_egress(r)
+                                   for r in (egress_rules or [])])
+        resp = self._sdk_wrap(
+            "network security-list update",
+            lambda: client.update_security_list(
+                security_list_id, details))
+        return _model_to_dict(resp.data)
+
     def sdk_list_instance_console_connections(
             self, compartment_id, instance_id=None, region=None):
         """列出串行控制台连接（SDK 直调），可按实例过滤。"""
