@@ -11,7 +11,7 @@
 
 <p style="color: var(--text-muted); margin-top: -8px;" data-i18n="inspect.intro">
   按 cron 表达式定时巡检：查实例状态 + 磁盘 + 配额，生成报告并经 Telegram 通知摘要。
-  目标填实例 OCID（多个用逗号分隔），或填 all 表示全部实例。
+  目标从实例下拉选（默认全部实例），不用手填 OCID。
 </p>
 
 <div class="card">
@@ -23,8 +23,9 @@
         <input type="text" id="inspect-cron" placeholder="例如：0 8 * * *（每天 8:00）" data-i18n-placeholder="inspect.cron_placeholder" required>
       </div>
       <div class="form-group">
-        <label for="inspect-targets" data-i18n="inspect.targets_label">目标实例</label>
-        <input type="text" id="inspect-targets" placeholder="all，或实例 OCID（逗号分隔）" data-i18n-placeholder="inspect.targets_placeholder" value="all" required>
+        <label for="inspect-targets" data-i18n="inspect.targets_label">目标实例（下拉关联）</label>
+        <select id="inspect-targets" required><option value="all">全部实例（all）</option></select>
+        <input type="text" id="inspect-targets-custom" placeholder="实例 OCID（逗号分隔）" hidden style="margin-top:8px;">
       </div>
     </div>
     <button type="submit" class="btn btn-primary" data-i18n="inspect.add_plan">添加计划</button>
