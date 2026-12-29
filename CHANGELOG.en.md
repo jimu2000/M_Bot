@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.62] - 2026-12-29
+
+- **Rust execution layer batches 3/4/5 decision cores (merge != on, shadow only)**: three new std-only crates (no dependencies, no network/file/process IO; Python still performs every action): `rust/state-file` state/file layer, 11 ops (atomic-write plan, secure path, mode plan, credential/task/auth record validation, preset/region-plan validation; differential 464/464, cargo 13/13); `rust/oci-readonly` OCI read-only, 4 ops (build_request/signing_material GET/HEAD only, private key never enters Rust, parse_response classification incl. 429 retryable, pagination_decision; differential 62/62, fuzz 500/500); `rust/machine-ops` machine operations, 14 ops (host-key pin, SSH port probing, DD protected-target fail-closed, DD password/public-key validation, SFTP/TFTP/console/cert decisions; differential 810/810, cargo 8/8). Bridge registers all 29 ops as `wired=False` (Python-only until a proven pure call site exists) with result key allowlists plus core-field semantic checks; unset `MBOT_RUST_EXEC_MODULES` now allows no module (explicit allowlist only, fail-closed); install removes a stale SHA256SUMS when manifest generation fails. Bridge tests 57/57.
+
 ## [3.61] - 2026-12-29
 
 - **Rust execution layer batch 2 decision cores (merge != on)**: main added for instance-state/quota-guard/scheduler-decision/tgroute, capacity-retry 1MiB cap; bridge hardening: reserved payload keys rejected, semantic result validation (length/ASCII charset/numeric bounds, CR/LF/DEL rejected), strict envelope version, seven shadow counters, `_WIRING` registry (5 wired ops, unwired Python-only), mandatory op echo, install generates SHA256SUMS + chmod 755, missing manifest fails closed in shadow/on. Bridge tests 57/57. Deployed in shadow; decision modules not on; `MBOT_RUST_EXEC_MODULES` explicitly lists batch112,batch114.

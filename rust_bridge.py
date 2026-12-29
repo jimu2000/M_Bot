@@ -1,8 +1,8 @@
 """Rust 执行核桥（第一批：batch112 mbot_config / batch114 i18n 纯函数）。
 
 开关 MBOT_RUST_EXEC=off（默认）/shadow/on，未知值按 off。
-MBOT_RUST_EXEC_MODULES 未设=全部已接线模块；设了则只放行列出的，
-空字符串=不放行任何模块（fail-closed），未知/空段/重复条目忽略并告警。
+MBOT_RUST_EXEC_MODULES 必须显式列名才放行；未设/空字符串=不放行任何
+模块（fail-closed，判定模块绝不默认开），未知/空段/重复条目忽略并告警。
 shadow 双跑以 Python 结果为准，不一致只告警（限频、只记哈希不记原文）；
 on 以 Rust 结果为准，任何失败回退 Python。副作用永远只由 Python 产生：
 Rust result 出现 calls/logs 标记或结构不符一律拒绝并回退。
@@ -41,6 +41,12 @@ _BINARIES = {
     "quota-guard": "quota-guard",
     "scheduler-decision": "scheduler-decision",
     "tgroute": "tgroute",
+    # batches 3/4/5 (v3.62): state-file / oci-readonly / machine-ops.
+    # Registered for shadow evidence only; every op is wired=False
+    # until a proven pure Python call site exists (fail-closed).
+    "state-file": "state-file",
+    "oci-readonly": "oci-readonly",
+    "machine-ops": "machine-ops",
 }
 # 每模块只放行已接线的纯函数 op
 _OPS = {
@@ -53,6 +59,68 @@ _OPS = {
     "tgroute": {"route_callback", "parse_callback", "callback_tail_index",
                 "callback_data_valid", "menu_key", "menu_number",
                 "menu_callback", "menu_page_count", "menu_page"},
+    "state-file": {"atomic_write_plan", "secure_path_ok", "file_mode_plan",
+                   "stale_temp_plan", "credential_record_validate",
+                   "pending_credential_validate", "task_record_validate",
+                   "auth_record_validate", "preset_validate",
+                   "region_plan_validate", "config_value_validate"},
+    "oci-readonly": {"build_request", "signing_material",
+                     "parse_response", "pagination_decision"},
+    "machine-ops": {"pin_check", "drop_pin", "require_pinned_env",
+                    "ssh_ports_to_try", "protected_dd_target",
+                    "dd_password_ok", "validate_public_key", "sftp_arch",
+                    "sftp_rule_allows_port", "tftp_allowlist",
+                    "tftp_expired", "console_rsa_key_ok",
+                    "cert_domain_ok", "cert_status"},
+}
+
+# Batches 3/4/5 result validation: allowed key set per module plus
+# mandatory typed core fields; unknown keys / side-effect markers /
+# oversize strings or lists are rejected (Python decides). Exact
+# per-op schemas live in each crate README + differential fixtures.
+_BATCH345_KEYS = {
+    "state-file": {"ok", "valid", "issues", "warnings", "parent",
+        "temp_dir", "basename", "temp_prefix", "file_mode",
+        "file_mode_octal", "dir_mode", "dir_mode_octal", "create_parent",
+        "replace", "chmod_after_replace", "temp_name_random", "trusted",
+        "normalized_path", "matched_dir", "kind", "exists",
+        "current_mode", "expected_mode", "expected_mode_octal",
+        "target_mode", "action", "too_wide", "cutoff", "remove",
+        "removed_count", "keep_count", "total_count",
+        "normalized_ssh_port", "password_state", "is_pending", "has_ip",
+        "has_instance_name", "ref_valid", "expired", "age_seconds",
+        "expires_at_epoch", "ttl_seconds", "normalized_id",
+        "normalized_kind", "normalized_status", "normalized_origin",
+        "status", "origin", "is_terminal", "is_running",
+        "cancel_requested", "log_count", "has_result", "has_grab_spec",
+        "created_at", "summary_fields", "table", "required_fields",
+        "missing_fields", "is_expired", "field_count", "known_shape",
+        "normalized_count", "normalized_public_ip_mode", "has_image_id",
+        "has_subnet_id", "has_availability_domain", "has_ssh_public_key",
+        "has_startup_script", "profile", "region", "present_keys",
+        "merged_keys", "added_keys", "kept_existing_keys",
+        "missing_keys", "complete", "mode", "original_length",
+        "cleaned_length", "would_change", "has_newline",
+        "has_surrounding_space", "is_empty_after_clean"},
+    "oci-readonly": {"ok", "op", "valid", "error", "host", "url_path",
+        "canonical_query", "request_target", "key_id", "headers",
+        "signing_string", "category", "retryable", "request_id",
+        "next_page", "item_count", "error_code", "action", "reason"},
+    "machine-ops": {"ok", "decision", "reason_code", "accepted",
+        "label", "fingerprint", "fingerprint_display", "pin_action",
+        "next_pinned", "dropped", "remaining_entries",
+        "remaining_count", "require_pinned", "blocked", "ports",
+        "recorded_port", "default_port", "protected", "configured",
+        "allowed", "protected_count", "valid", "length", "classes",
+        "uuid_like", "has_forbidden", "has_control",
+        "keep_password_login", "password_login_reason", "key_type",
+        "normalized_key", "comment_present", "decoded_len", "arch",
+        "file_name", "sha256", "size", "allows", "port_range_covers",
+        "port", "protocol", "matched_index", "valid_entries",
+        "invalid_entries", "expired", "enabled", "remaining_seconds",
+        "auto_off_valid", "blob_present", "strict_valid", "domain",
+        "acmeEnabled", "issuer", "notBefore", "notAfter", "source",
+        "remainingHours", "status"},
 }
 
 _shadow_sem = threading.BoundedSemaphore(2)
@@ -138,7 +206,7 @@ def mode():
 def _modules():
     raw = os.environ.get("MBOT_RUST_EXEC_MODULES")
     if raw is None:
-        return set(_BINARIES)
+        return set()  # fail-closed: explicit allowlist required
     allowed = set()
     for part in raw.split(","):
         name = part.strip()
@@ -395,6 +463,35 @@ _RESULT_SPEC = {
 
 
 def _validate(module, op, result):
+    if module in _BATCH345_KEYS:
+        if _has_side_effect_markers(result):
+            return False
+        if not set(result) <= _BATCH345_KEYS[module]:
+            return False
+        if result.get("ok") is not True or not _is_plain_data(result):
+            return False
+        for v in result.values():
+            if isinstance(v, str) and (len(v) > 8192 or "\x00" in v):
+                return False
+            if isinstance(v, list) and len(v) > 512:
+                return False
+        if module == "state-file":
+            return (type(result.get("valid")) is bool
+                    and isinstance(result.get("issues"), list)
+                    and isinstance(result.get("warnings"), list))
+        if module == "oci-readonly":
+            if result.get("op") != op or type(result.get("valid")) is not bool:
+                return False
+            if op == "parse_response" and result.get("category") not in (
+                    "ok", "capacity", "rate_limit", "quota", "not_found",
+                    "auth", "error"):
+                return False
+            if op == "pagination_decision" and result.get("action") not in (
+                    "continue", "stop"):
+                return False
+            return True
+        return (isinstance(result.get("decision"), str)
+                and _ascii_ident_ok(result.get("reason_code"), 64))
     spec = _RESULT_SPEC.get((module, op))
     if spec is None or _has_side_effect_markers(result):
         return False
@@ -622,6 +719,13 @@ _WIRING = {
         {"wired": False, "site": "none yet",
          "pure": "decision core only; fail-closed until wired"},
 }
+# Batches 3/4/5: registered, unwired (no proven pure call site yet;
+# differential-proven crates, Python still executes every action).
+for _m in ("state-file", "oci-readonly", "machine-ops"):
+    for _o in sorted(_OPS[_m]):
+        _WIRING[(_m, _o)] = {"wired": False, "site": "none yet",
+                             "pure": "decision core only; fail-closed until wired"}
+del _m, _o
 
 
 def dispatch(module, op, payload, python_fn, extract):

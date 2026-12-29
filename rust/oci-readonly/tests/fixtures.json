@@ -1,0 +1,894 @@
+[
+ {
+  "name": "build-compute",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "/20160918/instances",
+    "query": {
+     "compartmentId": "ocid1.compartment.oc1..example",
+     "limit": "100"
+    }
+   }
+  }
+ },
+ {
+  "name": "build-networking",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "networking",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "/20160918/instances",
+    "query": {
+     "compartmentId": "ocid1.compartment.oc1..example",
+     "limit": "100"
+    }
+   }
+  }
+ },
+ {
+  "name": "build-identity",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "identity",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "/20160918/instances",
+    "query": {
+     "compartmentId": "ocid1.compartment.oc1..example",
+     "limit": "100"
+    }
+   }
+  }
+ },
+ {
+  "name": "build-limits",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "limits",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "/20160918/instances",
+    "query": {
+     "compartmentId": "ocid1.compartment.oc1..example",
+     "limit": "100"
+    }
+   }
+  }
+ },
+ {
+  "name": "build-objectstorage",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "objectstorage",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "/20160918/instances",
+    "query": {
+     "compartmentId": "ocid1.compartment.oc1..example",
+     "limit": "100"
+    }
+   }
+  }
+ },
+ {
+  "name": "build-usage",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "usage",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "/20160918/instances",
+    "query": {
+     "compartmentId": "ocid1.compartment.oc1..example",
+     "limit": "100"
+    }
+   }
+  }
+ },
+ {
+  "name": "build-head",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "us-ashburn-1",
+    "method": "HEAD",
+    "path": "/20160918/instances/ocid1.instance.oc1..example",
+    "query": {}
+   }
+  }
+ },
+ {
+  "name": "build-encode",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "identity",
+    "region": "eu-frankfurt-1",
+    "method": "GET",
+    "path": "/20160918/users/a b+c",
+    "query": {
+     "displayName": "a b&c=d",
+     "z": "last",
+     "a": "first"
+    }
+   }
+  }
+ },
+ {
+  "name": "build-pct",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "ap-sydney-1",
+    "method": "GET",
+    "path": "/x/%2f/%zz/100%",
+    "query": {}
+   }
+  }
+ },
+ {
+  "name": "build-unicode",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "me-dubai-1",
+    "method": "GET",
+    "path": "/x/中文",
+    "query": {
+     "name": "中文 值"
+    }
+   }
+  }
+ },
+ {
+  "name": "build-post",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "ap-singapore-1",
+    "method": "POST",
+    "path": "/x"
+   }
+  }
+ },
+ {
+  "name": "build-delete",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "ap-singapore-1",
+    "method": "DELETE",
+    "path": "/x"
+   }
+  }
+ },
+ {
+  "name": "build-badsvc",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "database",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "/x"
+   }
+  }
+ },
+ {
+  "name": "build-badregion",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "Singapore",
+    "method": "GET",
+    "path": "/x"
+   }
+  }
+ },
+ {
+  "name": "build-badregion2",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "ap-singapore",
+    "method": "GET",
+    "path": "/x"
+   }
+  }
+ },
+ {
+  "name": "build-dotdot",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "/x/../y"
+   }
+  }
+ },
+ {
+  "name": "build-doubleslash",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "/x//y"
+   }
+  }
+ },
+ {
+  "name": "build-backslash",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "/x\\y"
+   }
+  }
+ },
+ {
+  "name": "build-query-in-path",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "/x?a=b"
+   }
+  }
+ },
+ {
+  "name": "build-relative",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "x/y"
+   }
+  }
+ },
+ {
+  "name": "build-badquery",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "/x",
+    "query": {
+     "limit": 100
+    }
+   }
+  }
+ },
+ {
+  "name": "build-secret",
+  "request": {
+   "schema_version": 1,
+   "op": "build_request",
+   "input": {
+    "service": "compute",
+    "region": "ap-singapore-1",
+    "method": "GET",
+    "path": "/x",
+    "query": {
+     "k": "-----BEGIN PRIVATE KEY-----"
+    }
+   }
+  }
+ },
+ {
+  "name": "sign-basic",
+  "request": {
+   "schema_version": 1,
+   "op": "signing_material",
+   "input": {
+    "method": "GET",
+    "request_target": "/20160918/instances?compartmentId=ocid1.compartment.oc1..example",
+    "host": "iaas.ap-singapore-1.oraclecloud.com",
+    "date": "Tue, 29 Dec 2026 10:42:24 GMT",
+    "tenancy_id": "ocid1.tenancy.oc1..example",
+    "user_id": "ocid1.user.oc1..example",
+    "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   }
+  }
+ },
+ {
+  "name": "sign-opc",
+  "request": {
+   "schema_version": 1,
+   "op": "signing_material",
+   "input": {
+    "method": "GET",
+    "request_target": "/20160918/instances?compartmentId=ocid1.compartment.oc1..example",
+    "host": "iaas.ap-singapore-1.oraclecloud.com",
+    "date": "Tue, 29 Dec 2026 10:42:24 GMT",
+    "tenancy_id": "ocid1.tenancy.oc1..example",
+    "user_id": "ocid1.user.oc1..example",
+    "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99",
+    "opc_request_id": "ABC123/xyz"
+   }
+  }
+ },
+ {
+  "name": "sign-head",
+  "request": {
+   "schema_version": 1,
+   "op": "signing_material",
+   "input": {
+    "method": "HEAD",
+    "request_target": "/20160918/instances?compartmentId=ocid1.compartment.oc1..example",
+    "host": "iaas.ap-singapore-1.oraclecloud.com",
+    "date": "Tue, 29 Dec 2026 10:42:24 GMT",
+    "tenancy_id": "ocid1.tenancy.oc1..example",
+    "user_id": "ocid1.user.oc1..example",
+    "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   }
+  }
+ },
+ {
+  "name": "sign-post",
+  "request": {
+   "schema_version": 1,
+   "op": "signing_material",
+   "input": {
+    "method": "POST",
+    "request_target": "/20160918/instances?compartmentId=ocid1.compartment.oc1..example",
+    "host": "iaas.ap-singapore-1.oraclecloud.com",
+    "date": "Tue, 29 Dec 2026 10:42:24 GMT",
+    "tenancy_id": "ocid1.tenancy.oc1..example",
+    "user_id": "ocid1.user.oc1..example",
+    "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   }
+  }
+ },
+ {
+  "name": "sign-badhost",
+  "request": {
+   "schema_version": 1,
+   "op": "signing_material",
+   "input": {
+    "method": "GET",
+    "request_target": "/20160918/instances?compartmentId=ocid1.compartment.oc1..example",
+    "host": "evil.example.com",
+    "date": "Tue, 29 Dec 2026 10:42:24 GMT",
+    "tenancy_id": "ocid1.tenancy.oc1..example",
+    "user_id": "ocid1.user.oc1..example",
+    "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   }
+  }
+ },
+ {
+  "name": "sign-baddate",
+  "request": {
+   "schema_version": 1,
+   "op": "signing_material",
+   "input": {
+    "method": "GET",
+    "request_target": "/20160918/instances?compartmentId=ocid1.compartment.oc1..example",
+    "host": "iaas.ap-singapore-1.oraclecloud.com",
+    "date": "2026-12-29",
+    "tenancy_id": "ocid1.tenancy.oc1..example",
+    "user_id": "ocid1.user.oc1..example",
+    "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   }
+  }
+ },
+ {
+  "name": "sign-badfp",
+  "request": {
+   "schema_version": 1,
+   "op": "signing_material",
+   "input": {
+    "method": "GET",
+    "request_target": "/20160918/instances?compartmentId=ocid1.compartment.oc1..example",
+    "host": "iaas.ap-singapore-1.oraclecloud.com",
+    "date": "Tue, 29 Dec 2026 10:42:24 GMT",
+    "tenancy_id": "ocid1.tenancy.oc1..example",
+    "user_id": "ocid1.user.oc1..example",
+    "fingerprint": "aa:bb"
+   }
+  }
+ },
+ {
+  "name": "sign-baduser",
+  "request": {
+   "schema_version": 1,
+   "op": "signing_material",
+   "input": {
+    "method": "GET",
+    "request_target": "/20160918/instances?compartmentId=ocid1.compartment.oc1..example",
+    "host": "iaas.ap-singapore-1.oraclecloud.com",
+    "date": "Tue, 29 Dec 2026 10:42:24 GMT",
+    "tenancy_id": "ocid1.tenancy.oc1..example",
+    "user_id": "a b",
+    "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   }
+  }
+ },
+ {
+  "name": "sign-secret",
+  "request": {
+   "schema_version": 1,
+   "op": "signing_material",
+   "input": {
+    "method": "GET",
+    "request_target": "/20160918/instances?compartmentId=ocid1.compartment.oc1..example",
+    "host": "iaas.ap-singapore-1.oraclecloud.com",
+    "date": "Tue, 29 Dec 2026 10:42:24 GMT",
+    "tenancy_id": "BEGIN RSA PRIVATE KEY",
+    "user_id": "ocid1.user.oc1..example",
+    "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   }
+  }
+ },
+ {
+  "name": "sign-badtarget",
+  "request": {
+   "schema_version": 1,
+   "op": "signing_material",
+   "input": {
+    "method": "GET",
+    "request_target": "https://x/y",
+    "host": "iaas.ap-singapore-1.oraclecloud.com",
+    "date": "Tue, 29 Dec 2026 10:42:24 GMT",
+    "tenancy_id": "ocid1.tenancy.oc1..example",
+    "user_id": "ocid1.user.oc1..example",
+    "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+   }
+  }
+ },
+ {
+  "name": "sign-badopc",
+  "request": {
+   "schema_version": 1,
+   "op": "signing_material",
+   "input": {
+    "method": "GET",
+    "request_target": "/20160918/instances?compartmentId=ocid1.compartment.oc1..example",
+    "host": "iaas.ap-singapore-1.oraclecloud.com",
+    "date": "Tue, 29 Dec 2026 10:42:24 GMT",
+    "tenancy_id": "ocid1.tenancy.oc1..example",
+    "user_id": "ocid1.user.oc1..example",
+    "fingerprint": "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99",
+    "opc_request_id": "a b"
+   }
+  }
+ },
+ {
+  "name": "resp-ok-list",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 200,
+    "headers": {
+     "opc-request-id": "REQ1",
+     "opc-next-page": "tok2"
+    },
+    "body": "[{\"id\":\"a\"},{\"id\":\"b\"}]"
+   }
+  }
+ },
+ {
+  "name": "resp-ok-items",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 200,
+    "headers": {},
+    "body": "{\"items\":[1,2,3]}"
+   }
+  }
+ },
+ {
+  "name": "resp-ok-obj",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 204,
+    "headers": {},
+    "body": ""
+   }
+  }
+ },
+ {
+  "name": "resp-ok-badjson",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 200,
+    "headers": {},
+    "body": "not json"
+   }
+  }
+ },
+ {
+  "name": "resp-capacity",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 500,
+    "headers": {
+     "OPC-Request-Id": "R9"
+    },
+    "body": "{\"code\": \"InternalError\", \"message\": \"Out of host capacity.\"}"
+   }
+  }
+ },
+ {
+  "name": "resp-capacity2",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 500,
+    "headers": {
+     "OPC-Request-Id": "R9"
+    },
+    "body": "{\"code\": \"OutOfCapacity\", \"message\": \"x\"}"
+   }
+  }
+ },
+ {
+  "name": "resp-ratelimit",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 429,
+    "headers": {
+     "OPC-Request-Id": "R9"
+    },
+    "body": "{\"code\": \"TooManyRequests\", \"message\": \"slow down\"}"
+   }
+  }
+ },
+ {
+  "name": "resp-quota",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 400,
+    "headers": {
+     "OPC-Request-Id": "R9"
+    },
+    "body": "{\"code\": \"LimitExceeded\", \"message\": \"service limits exceeded\"}"
+   }
+  }
+ },
+ {
+  "name": "resp-quota2",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 400,
+    "headers": {
+     "OPC-Request-Id": "R9"
+    },
+    "body": "{\"code\": \"QuotaExceeded\", \"message\": \"x\"}"
+   }
+  }
+ },
+ {
+  "name": "resp-notfound-anti",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 404,
+    "headers": {
+     "OPC-Request-Id": "R9"
+    },
+    "body": "{\"code\": \"NotAuthorizedOrNotFound\", \"message\": \"x\"}"
+   }
+  }
+ },
+ {
+  "name": "resp-auth",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 401,
+    "headers": {
+     "OPC-Request-Id": "R9"
+    },
+    "body": "{\"code\": \"NotAuthenticated\", \"message\": \"x\"}"
+   }
+  }
+ },
+ {
+  "name": "resp-auth2",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 403,
+    "headers": {
+     "OPC-Request-Id": "R9"
+    },
+    "body": "{\"code\": \"NotAuthorized\", \"message\": \"x\"}"
+   }
+  }
+ },
+ {
+  "name": "resp-notfound",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 404,
+    "headers": {
+     "OPC-Request-Id": "R9"
+    },
+    "body": "{\"code\": \"NotFound\", \"message\": \"x\"}"
+   }
+  }
+ },
+ {
+  "name": "resp-500",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 503,
+    "headers": {
+     "OPC-Request-Id": "R9"
+    },
+    "body": "{\"code\": \"InternalError\", \"message\": \"boom\"}"
+   }
+  }
+ },
+ {
+  "name": "resp-400",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 400,
+    "headers": {
+     "OPC-Request-Id": "R9"
+    },
+    "body": "{\"code\": \"InvalidParameter\", \"message\": \"bad\"}"
+   }
+  }
+ },
+ {
+  "name": "resp-text",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 0,
+    "headers": {
+     "OPC-Request-Id": "R9"
+    },
+    "body": "TooManyRequests 429"
+   }
+  }
+ },
+ {
+  "name": "resp-text404",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 0,
+    "headers": {
+     "OPC-Request-Id": "R9"
+    },
+    "body": "got 404 here"
+   }
+  }
+ },
+ {
+  "name": "resp-badstatus",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 999,
+    "headers": {},
+    "body": ""
+   }
+  }
+ },
+ {
+  "name": "resp-boolstatus",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": true,
+    "headers": {},
+    "body": ""
+   }
+  }
+ },
+ {
+  "name": "resp-badheaders",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 200,
+    "headers": {
+     "x": 1
+    },
+    "body": "[]"
+   }
+  }
+ },
+ {
+  "name": "resp-badbody",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 200,
+    "headers": {},
+    "body": 123
+   }
+  }
+ },
+ {
+  "name": "resp-badcode",
+  "request": {
+   "schema_version": 1,
+   "op": "parse_response",
+   "input": {
+    "status": 400,
+    "headers": {},
+    "body": "{\"code\":\"bad code!\",\"message\":\"x\"}"
+   }
+  }
+ },
+ {
+  "name": "page-continue",
+  "request": {
+   "schema_version": 1,
+   "op": "pagination_decision",
+   "input": {
+    "next_page": "tok2",
+    "page": 1,
+    "max_pages": 10,
+    "seen_tokens": [
+     "tok1"
+    ]
+   }
+  }
+ },
+ {
+  "name": "page-none",
+  "request": {
+   "schema_version": 1,
+   "op": "pagination_decision",
+   "input": {
+    "next_page": "",
+    "page": 3,
+    "max_pages": 10,
+    "seen_tokens": []
+   }
+  }
+ },
+ {
+  "name": "page-loop",
+  "request": {
+   "schema_version": 1,
+   "op": "pagination_decision",
+   "input": {
+    "next_page": "tok1",
+    "page": 2,
+    "max_pages": 10,
+    "seen_tokens": [
+     "tok1"
+    ]
+   }
+  }
+ },
+ {
+  "name": "page-max",
+  "request": {
+   "schema_version": 1,
+   "op": "pagination_decision",
+   "input": {
+    "next_page": "tok9",
+    "page": 10,
+    "max_pages": 10,
+    "seen_tokens": []
+   }
+  }
+ },
+ {
+  "name": "page-bad",
+  "request": {
+   "schema_version": 1,
+   "op": "pagination_decision",
+   "input": {
+    "next_page": "t",
+    "page": 0,
+    "max_pages": 10,
+    "seen_tokens": []
+   }
+  }
+ },
+ {
+  "name": "page-badtype",
+  "request": {
+   "schema_version": 1,
+   "op": "pagination_decision",
+   "input": {
+    "next_page": "t",
+    "page": "1",
+    "max_pages": 10,
+    "seen_tokens": []
+   }
+  }
+ },
+ {
+  "name": "page-defaults",
+  "request": {
+   "schema_version": 1,
+   "op": "pagination_decision",
+   "input": {
+    "page": 1,
+    "max_pages": 5
+   }
+  }
+ }
+]
