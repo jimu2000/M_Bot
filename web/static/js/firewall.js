@@ -320,7 +320,7 @@
         ? "<button type=\"button\" class=\"btn btn-sm btn-danger\" data-delete-local data-spec='" +
           esc(JSON.stringify(r.spec)) + "'>删除</button>"
         : "<span class=\"badge badge-gray\">复杂规则 · 命令行管理</span>";
-      return "<div class=\"fw-rule\"><span class=\"badge " +
+      return "<div class=\"fw-rule\" data-search=\"" + esc((r.action+" "+r.to+" "+r.from+" "+(r.comment||"")).toLowerCase()) + "\"><span class=\"badge " +
         (r.action === "ALLOW" || r.action === "LIMIT" ? "badge-green" : "badge-red") +
         "\">" + esc(r.action) + " " + esc(r.direction) + "</span>" +
         "<span class=\"fw-rule-main\"><strong>" + esc(r.to) + "</strong> ← " + esc(r.from) +
@@ -436,6 +436,12 @@
     });
     loadLocal();
     document.getElementById("btn-local-refresh").addEventListener("click", loadLocal);
+    document.getElementById("fw-local-filter").addEventListener("input", function (e) {
+      var q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll("#fw-local-rules .fw-rule").forEach(function (el) {
+        el.hidden = !!q && el.getAttribute("data-search").indexOf(q) === -1;
+      });
+    });
     document.getElementById("btn-local-add").addEventListener("click", onLocalAdd);
     document.getElementById("btn-local-toggle").addEventListener("click", onLocalToggle);
     document.getElementById("fw-local-rules").addEventListener("click", function (e) {
