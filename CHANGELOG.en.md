@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.69] - 2026-12-30
+
+- **OCI Sending page: bound-domain dropdown (Cloudflare / inbox linked)**: the Email page overlapped DNS and Inbox categories and required typing the sending domain by hand. The sidebar entry is renamed "OCI Sending"; new `GET /api/email/bound-domains` merges Cloudflare Zones, inbox domains (config + Worker) and existing OCI sender domains, deduplicated with source labels, degrading per-source on failure. The setup wizard and create-domain fields are now dropdowns of bound domains, with manual entry only as an explicit fallback; the wizard pre-fills the sender as `noreply@<domain>`. New regression tests in `tests/test_email_bound_domains_v369.py`.
+
 ## [3.68] - 2026-12-30
 
 - **Local UFW on the firewall page + mobile redesign**: the page only managed OCI security lists / NSGs (cloud layer), so a port open in the cloud but closed in the panel host's UFW still did not work, with nowhere to check. A new "Local firewall (UFW)" section now shows status, default policies and rules (action, target, source, comment), and supports adding rules (allow/deny/reject/limit, port, protocol, source CIDR, comment), deleting rules, and enable/disable — all two-step confirmed. Anti-lockout guards refuse enabling UFW with no ALLOW IN rule and refuse deleting the last ALLOW IN rule while active; commands run as argv without a shell, and complex rules (e.g. outbound) are marked CLI-managed instead of being deleted blindly. The cloud section is labelled "Cloud firewall" to tell the layers apart. CSS redo: all inline styles removed from the template, cards get proper titles/padding (body text previously touched the edges), fields are labelled, rules render as a card list, the cloud rule table gets its missing `data` styling, and phones stack the header/form/buttons full-width with no overlap. New regression tests in `tests/test_local_ufw_v368.py`.

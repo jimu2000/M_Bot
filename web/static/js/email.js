@@ -7,6 +7,7 @@
   var senders = [];
   var users = [];
   var domains = [];
+  var boundDomains = [];
   var wizardTask = null;
   var dkimDomainId = null;
 
@@ -25,6 +26,49 @@
       MBot.escapeHtml(t("email.th_record_content")) + "</th><th>" +
       MBot.escapeHtml(t("email.th_record_required")) + "</th></tr></thead><tbody>" +
       rows + "</tbody></table></div>";
+  }
+
+
+  function domainValue(selectId, customId) {
+    var sel = document.getElementById(selectId);
+    if (sel.value === "__custom__") {
+      return document.getElementById(customId).value.trim();
+    }
+    return sel.value.trim();
+  }
+
+  function renderBoundDomains() {
+    [["wizard-domain", "wizard-domain-custom"],
+     ["domain-name", "domain-name-custom"]].forEach(function (pair) {
+      var sel = document.getElementById(pair[0]);
+      var custom = document.getElementById(pair[1]);
+      var prev = sel.value;
+      var opts = boundDomains.map(function (d) {
+        var src = (d.sources || []).map(function (x) {
+          return t("email.source_" + x);
+        }).join(" · ");
+        return '<option value="' + MBot.escapeHtml(d.name) + '">' +
+          MBot.escapeHtml(d.name + (src ? "（" + src + "）" : "")) + "</option>";
+      });
+      if (opts.length === 0) {
+        opts.push('<option value="__custom__">' +
+          MBot.escapeHtml(t("email.bound_domain_none")) + "</option>");
+      } else {
+        opts.push('<option value="__custom__">' +
+          MBot.escapeHtml(t("email.bound_domain_custom")) + "</option>");
+      }
+      sel.innerHTML = opts.join("");
+      if (prev && sel.querySelector('option[value="' + prev + '"]')) {
+        sel.value = prev;
+      }
+      custom.hidden = sel.value !== "__custom__";
+      custom.required = sel.value === "__custom__";
+      sel.onchange = function () {
+        custom.hidden = sel.value !== "__custom__";
+        custom.required = sel.value === "__custom__";
+        if (!custom.hidden) custom.focus();
+      };
+    });
   }
 
   function renderDomains() {
@@ -235,9 +279,16 @@
         '<tr><td colspan="5" style="text-align: center; color: var(--danger);">' +
         MBot.escapeHtml(t("email.load_failed", { error: err.message })) + "</td></tr>";
     }
+    try {
+      var b = await MBot.api("/api/email/bound-domains");
+      boundDomains = b.domains || [];
+    } catch (err) {
+      boundDomains = [];
+    }
     renderSenders();
     renderUsers();
     renderDomains();
+    renderBoundDomains();
   }
 
   document.addEventListener("DOMContentLoaded", function () {
@@ -307,7 +358,7 @@
     // Create an email domain. 创建发件人域名。
     document.getElementById("create-domain-form").addEventListener("submit", async function (e) {
       e.preventDefault();
-      var name = document.getElementById("domain-name").value.trim();
+      var name = domainValue("domain-name", "domain-name-custom");
       if (!name) return;
       try {
         await MBot.api("/api/email/domains", {
@@ -373,7 +424,7 @@
     // Setup wizard: start + advance one step at a time. 搭建向导：开始 + 一步步推进。
     document.getElementById("wizard-start-form").addEventListener("submit", async function (e) {
       e.preventDefault();
-      var domain = document.getElementById("wizard-domain").value.trim();
+      var domain = domainValue("wizard-domain", "wizard-domain-custom");
       if (!domain) return;
       try {
         var data = await MBot.api("/api/email/setup/start", {
@@ -381,6 +432,8 @@
           body: { domain: domain },
         });
         wizardTask = data.task;
+        var senderEl = document.getElementById("wizard-sender");
+        if (!senderEl.value) senderEl.value = "noreply@" + domain;
         renderWizard();
         MBot.toast(t("email.wizard_started"), "success");
       } catch (err) {
