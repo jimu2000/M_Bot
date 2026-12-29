@@ -130,7 +130,7 @@
     <nav aria-label="主导航">
       <a href="/overview" data-page="overview" class="{% if current_page == 'overview' %}active{% endif %}" data-i18n="nav.hosts">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
-        主机
+        SSH 主机
       </a>
       <a href="/instances" data-page="instances" class="{% if current_page == 'instances' %}active{% endif %}" data-i18n="nav.instances">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
@@ -158,7 +158,7 @@
       </a>
       <a href="/tasks" data-page="tasks" class="{% if current_page == 'tasks' %}active{% endif %}" data-i18n="nav.tasks">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-        任务管理
+        抢机任务
       </a>
       <a href="/gfw" data-page="gfw" class="{% if current_page == 'gfw' %}active{% endif %}" data-i18n="nav.gfw">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -170,15 +170,15 @@
       </a>
       <a href="/monitor" data-page="monitor" class="{% if current_page == 'monitor' %}active{% endif %}" data-i18n="nav.monitor">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-        云监控规则
+        流量看门狗
       </a>
       <a href="/dns" data-page="dns" class="{% if current_page == 'dns' %}active{% endif %}" data-i18n="nav.dns">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-        DNS 管理
+        Cloudflare DNS
       </a>
       <a href="/domains" data-page="domains" class="{% if current_page == 'domains' %}active{% endif %}" data-i18n="nav.domains">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-        域名
+        域名绑定
       </a>
       <a href="/objectstorage" data-page="objectstorage" class="{% if current_page == 'objectstorage' %}active{% endif %}" data-i18n="nav.objectstorage">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5"/><path d="M12 22V12"/></svg>
@@ -215,7 +215,7 @@
       </a>
       <a href="/security-guard" data-page="security_guard" class="{% if current_page == 'security_guard' %}active{% endif %}" data-i18n="nav.security_guard">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 11.5 11 13.5 15 9.5"/></svg>
-        安全防护
+        实例安全守护
       </a>
       <div class="nav-section-label" data-i18n="nav.tools">网络工具</div>
       <a href="https://regionping.cloud/oracle-ping-test" target="_blank" rel="noopener noreferrer" data-i18n="nav.oracle_speed" data-i18n-title="nav.oracle_speed_title" title="在新窗口打开 Oracle 全球区域 HTTPS 延迟测试">
@@ -225,6 +225,10 @@
       <a href="https://github.com/XIU2/CloudflareSpeedTest" target="_blank" rel="noopener noreferrer" data-i18n="nav.cf_speed" data-i18n-title="nav.cf_speed_title" title="CloudflareSpeedTest 优选 IP 工具">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83m8.48 8.48 2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48 2.83-2.83"/><circle cx="12" cy="12" r="5"/></svg>
         Cloudflare 优选 IP ↗
+      </a>
+      <a href="https://www.textverified.com/" target="_blank" rel="noopener noreferrer" data-i18n="nav.textverified" data-i18n-title="nav.textverified_title" title="TextVerified 接码平台（短信验证码）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        TextVerified 接码 ↗
       </a>
     </nav>
   </aside>
