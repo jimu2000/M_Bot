@@ -51,6 +51,8 @@ import json
 import time
 from datetime import datetime, timezone
 
+from oci import _rust
+
 try:
     from zoneinfo import ZoneInfo
 except ImportError:  # Python < 3.9 has no zoneinfo. Python < 3.9 没有 zoneinfo。
@@ -167,11 +169,31 @@ def list_boot_volume_backups(cli, compartment_id, boot_volume_id=None,
     """
     items = cli.sdk_list_boot_volume_backups(
         compartment_id, boot_volume_id=boot_volume_id) or []
-    backups = [_simplify_backup(item) for item in items]
-    if not include_terminated:
-        backups = [b for b in backups if _is_counted(b)]
-    backups.sort(key=lambda b: b.get("time-created") or "9999")
-    return backups
+
+    # SDK 列表（IO）在 dispatch 前；精简+过滤+排序判定双跑
+    # batch27/list_backups。time-created 非字符串（排序键
+    # str() 近似不同）或 item 非 dict 时只走 Python。
+    def _py():
+        backups = [_simplify_backup(item) for item in items]
+        if not include_terminated:
+            backups = [b for b in backups if _is_counted(b)]
+        backups.sort(key=lambda b: b.get("time-created") or "9999")
+        return backups
+
+    fields = ("id", "display-name", "boot-volume-id", "size-in-gbs",
+              "lifecycle-state", "source-type", "type",
+              "time-created", "image-id")
+    if _rust.dict_items(items):
+        slim = _rust.items_subset(items, fields)
+        if _rust.plain(slim) and all(
+                row["time-created"] is None
+                or isinstance(row["time-created"], str)
+                for row in slim):
+            return _rust.dispatch(
+                "batch27", "list_backups",
+                {"items": slim,
+                 "include_terminated": bool(include_terminated)}, _py)
+    return _py()
 
 
 def get_boot_volume_backup(cli, backup_id):
@@ -227,11 +249,24 @@ def validate_backup_type(backup_type):
     Validate the backup type: only FULL / INCREMENTAL, anything else
     raises ValueError.
     """
-    t = (backup_type or "").upper()
-    if t not in BACKUP_TYPES:
-        raise ValueError(
-            "备份类型只能是 FULL 或 INCREMENTAL，收到：%s" % (backup_type,))
-    return t
+    # 写护栏扳机 batch27/validate_backup_type；非 ASCII/非
+    # 字符串（真实实现抛 AttributeError）只走 Python。
+    def _py():
+        t = (backup_type or "").upper()
+        if t not in BACKUP_TYPES:
+            return [False, "备份类型只能是 FULL 或 INCREMENTAL，"
+                           "收到：%s" % (backup_type,)]
+        return [True, t]
+
+    if _rust.ascii_or_none(backup_type):
+        ok, value = _rust.dispatch(
+            "batch27", "validate_backup_type",
+            {"type": backup_type}, _py)
+    else:
+        ok, value = _py()
+    if not ok:
+        raise ValueError(value)
+    return value
 
 
 def create_boot_volume_backup(cli, boot_volume_id, display_name=None,

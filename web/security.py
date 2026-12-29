@@ -60,6 +60,19 @@ def atomic_write_json(path, data):
             fcntl.flock(lock_file, fcntl.LOCK_UN)
 
 
+def _rust_dispatch(op, payload, python_fn, extract):
+    """batch42 纯判定双跑入口（rust_bridge.dispatch 薄封装）。
+
+    导入失败/未启用时直接走 python_fn；守卫条件在各调用点，
+    语义可能与 Rust 不同的输入形态不进这里、只走 Python。
+    """
+    try:
+        import rust_bridge
+    except Exception:  # noqa: BLE001 - 桥不可用回退 Python
+        return python_fn()
+    return rust_bridge.dispatch("batch42", op, payload, python_fn, extract)
+
+
 # ---------------- SSRF：禁内网段 ----------------
 
 # 审计清单明确禁用的网段（另加回环 127.0.0.0/8 与 fe80::/10）。
@@ -85,7 +98,7 @@ _BLOCKED_NETWORKS = (
 _LOOPBACK_V4 = ipaddress.ip_network("127.0.0.0/8")
 
 
-def _ip_is_blocked(ip, allow_loopback=False):
+def _ip_is_blocked_py(ip, allow_loopback=False):
     """IP 是否落在禁用的内网/回环/链路本地段。
 
     allow_loopback=True 时 127.0.0.0/8 不算禁用：本机回环是面板
@@ -107,6 +120,51 @@ def _ip_is_blocked(ip, allow_loopback=False):
     return any(addr in net for net in _BLOCKED_NETWORKS)
 
 
+def _ip_is_blocked(ip, allow_loopback=False):
+    """_ip_is_blocked_py 的双跑包装（batch42/ip_blocked）。
+
+    守卫：非字符串（ipaddress 接受 int）、zone id（%eth0）形态
+    Rust 解析近似不同，只走 Python。
+    """
+    def _py():
+        return _ip_is_blocked_py(ip, allow_loopback)
+
+    if isinstance(ip, str) and "%" not in ip \
+            and isinstance(allow_loopback, bool):
+        return _rust_dispatch(
+            "ip_blocked", {"ip": ip, "allow_loopback": allow_loopback},
+            _py, lambda r: r["value"])
+    return _py()
+
+
+def _dns_resolve(host):
+    """DNS 解析（IO，留 Python）：成功返 IP 列表，失败返 None。"""
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except (socket.gaierror, UnicodeError):
+        return None
+    return [info[4][0] for info in infos]
+
+
+def _blocked_decision_py(host, allow_loopback, fail_closed, resolved,
+                         dns_word):
+    """is_blocked_private_url/host 的纯判定（host 已提取、DNS 已解析）。
+
+    resolved=None 表示解析失败。文案与原实现逐字一致。
+    """
+    if _ip_is_blocked_py(host, allow_loopback):
+        return [True, f"主机 {host} 属于内网段，禁止访问"]
+    if resolved is None:
+        if fail_closed:
+            return [True,
+                    f"{dns_word} {host} 解析失败，无法确认目标不是内网地址"]
+        return [False, ""]
+    for ip in resolved:
+        if _ip_is_blocked_py(ip, allow_loopback):
+            return [True, f"主机 {host} 解析到内网地址 {ip}，禁止访问"]
+    return [False, ""]
+
+
 def is_blocked_private_url(url, allow_loopback=False, fail_closed=False):
     """URL 是否指向内网段（SSRF 校验）。
 
@@ -119,39 +177,58 @@ def is_blocked_private_url(url, allow_loopback=False, fail_closed=False):
         Bark 这类服务端主动外联场景，配置时解析失败即拒绝保存——
         解析失败的域名之后解析到内网也不再有校验机会）。
       - 无主机 / 协议不是 http(s)/socks5 时也视为禁用（调用方按
-        400 处理；代理地址允许 socks5，Bark 只允许 http(s)，
-        协议校验由调用方另做）。
+        400 处理；协议校验由调用方另做）。
       - allow_loopback=True 时放行 127.0.0.0/8：代理设置的典型
         用法正是本机代理（127.0.0.1:7890），禁掉等于禁掉该功能；
         Bark 等服务端主动外联的场景保持默认 False（Bark 地址
         指向本机没有意义）。
+
+    纯判定双跑（batch42/blocked_url）：host 提取与 DNS 解析留
+    Python，判定（字面量段/解析结果段/fail-closed）双跑。
+    守卫：非 ASCII、含空白/反斜杠、端口非法（原实现不查端口、
+    Rust 规格查）只走 Python 原路径。
     """
     if not url or not isinstance(url, str):
         return True, "地址为空"
     try:
         parsed = urllib.parse.urlparse(url.strip())
+        host = (parsed.hostname or "").strip()
+        port_bad = False
+        try:
+            _ = parsed.port
+        except ValueError:
+            port_bad = True
     except ValueError:
         return True, "地址无法解析"
-    host = (parsed.hostname or "").strip()
     if not host:
         return True, "地址缺少主机名"
-    if _ip_is_blocked(host, allow_loopback):
-        return True, f"主机 {host} 属于内网段，禁止访问"
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except (socket.gaierror, UnicodeError) as exc:
-        if fail_closed:
-            logger.warning("SSRF 校验：域名 %s 解析失败，拒绝（fail-closed）：%s",
-                           host, exc)
-            return True, f"域名 {host} 解析失败，无法确认目标不是内网地址"
-        logger.warning("SSRF 校验：域名 %s 解析失败，放行并记录：%s",
-                       host, exc)
-        return False, ""
-    for info in infos:
-        ip = info[4][0]
-        if _ip_is_blocked(ip, allow_loopback):
-            return True, f"主机 {host} 解析到内网地址 {ip}，禁止访问"
-    return False, ""
+    # 字面量内网先禁，不做 DNS（与原实现短路一致）
+    if _ip_is_blocked_py(host, allow_loopback):
+        resolved = []
+    else:
+        resolved = _dns_resolve(host)
+        if resolved is None:
+            if fail_closed:
+                logger.warning(
+                    "SSRF 校验：域名 %s 解析失败，拒绝（fail-closed）", host)
+            else:
+                logger.warning(
+                    "SSRF 校验：域名 %s 解析失败，放行并记录", host)
+
+    def _py():
+        return _blocked_decision_py(host, allow_loopback, fail_closed,
+                                    resolved, "域名")
+
+    if (url.isascii() and not port_bad
+            and not any(c.isspace() or c == "\\" for c in url)
+            and isinstance(allow_loopback, bool)
+            and isinstance(fail_closed, bool)):
+        return tuple(_rust_dispatch(
+            "blocked_url",
+            {"url": url, "allow_loopback": allow_loopback,
+             "fail_closed": fail_closed, "resolved": resolved},
+            _py, lambda r: r["value"]))
+    return tuple(_py())
 
 
 def is_blocked_private_host(host, allow_loopback=True, fail_closed=False):
@@ -162,29 +239,42 @@ def is_blocked_private_host(host, allow_loopback=True, fail_closed=False):
     员直连本机 SSH 是合法用途；10/8、172.16/12、192.168/16、
     169.254/16、::1、fe80::/10 仍禁。DNS 解析失败时默认放行并记
     warning；fail_closed=True 时拒绝（M13，服务端外联场景用）。
+
+    纯判定双跑（batch42/blocked_host）：DNS 留 Python。
+    守卫：大写主机名（Rust 规格 lower 后拼文案、原实现保留
+    原样）、非 ASCII、含空白只走 Python。
     """
     if not host or not isinstance(host, str):
         return True, "主机为空"
     host = host.strip()
     if not host:
         return True, "主机为空"
-    if _ip_is_blocked(host, allow_loopback):
-        return True, f"主机 {host} 属于内网段，禁止访问"
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except (socket.gaierror, UnicodeError) as exc:
-        if fail_closed:
-            logger.warning("内网校验：主机 %s 解析失败，拒绝（fail-closed）：%s",
-                           host, exc)
-            return True, f"主机 {host} 解析失败，无法确认目标不是内网地址"
-        logger.warning("内网校验：主机 %s 解析失败，放行并记录：%s",
-                       host, exc)
-        return False, ""
-    for info in infos:
-        ip = info[4][0]
-        if _ip_is_blocked(ip, allow_loopback):
-            return True, f"主机 {host} 解析到内网地址 {ip}，禁止访问"
-    return False, ""
+    if _ip_is_blocked_py(host, allow_loopback):
+        resolved = []
+    else:
+        resolved = _dns_resolve(host)
+        if resolved is None:
+            if fail_closed:
+                logger.warning(
+                    "内网校验：主机 %s 解析失败，拒绝（fail-closed）", host)
+            else:
+                logger.warning(
+                    "内网校验：主机 %s 解析失败，放行并记录", host)
+
+    def _py():
+        return _blocked_decision_py(host, allow_loopback, fail_closed,
+                                    resolved, "主机")
+
+    if (host.isascii() and host == host.lower()
+            and not any(c.isspace() for c in host)
+            and isinstance(allow_loopback, bool)
+            and isinstance(fail_closed, bool)):
+        return tuple(_rust_dispatch(
+            "blocked_host",
+            {"host": host, "allow_loopback": allow_loopback,
+             "fail_closed": fail_closed, "resolved": resolved},
+            _py, lambda r: r["value"]))
+    return tuple(_py())
 
 
 def resolve_validated_ips(host, allow_loopback=False):
@@ -195,29 +285,49 @@ def resolve_validated_ips(host, allow_loopback=False):
     DNS 可在复核时返回公网 IP、取数时返回内网 IP（TTL 0 交替应
     答）。任一解析结果落禁用段、或解析失败时抛 ValueError（调用
     方按拒绝处理，不发请求）。
+
+    纯判定双跑（batch42/resolve_validated）：DNS 留 Python，
+    去重/段校验判定双跑，抛错留 Python。守卫同 blocked_host。
     """
     if not host or not isinstance(host, str):
         raise ValueError("主机为空")
     host = host.strip()
     if not host:
         raise ValueError("主机为空")
-    if _ip_is_blocked(host, allow_loopback):
-        raise ValueError(f"主机 {host} 属于内网段，禁止访问")
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except (socket.gaierror, UnicodeError) as exc:
-        raise ValueError(
-            f"域名 {host} 解析失败，无法确认目标不是内网地址") from exc
-    ips = []
-    for info in infos:
-        ip = info[4][0]
-        if _ip_is_blocked(ip, allow_loopback):
-            raise ValueError(f"主机 {host} 解析到内网地址 {ip}，禁止访问")
-        if ip not in ips:
-            ips.append(ip)
-    if not ips:
-        raise ValueError(f"域名 {host} 未解析到任何地址")
-    return ips
+    if _ip_is_blocked_py(host, allow_loopback):
+        resolved = []
+    else:
+        resolved = _dns_resolve(host)
+
+    def _py():
+        # 纯判定：[True, 去重 IP 列表] / [False, 错误文案]
+        if _ip_is_blocked_py(host, allow_loopback):
+            return [False, f"主机 {host} 属于内网段，禁止访问"]
+        if resolved is None:
+            return [False, f"域名 {host} 解析失败，无法确认目标不是内网地址"]
+        ips = []
+        for ip in resolved:
+            if _ip_is_blocked_py(ip, allow_loopback):
+                return [False, f"主机 {host} 解析到内网地址 {ip}，禁止访问"]
+            if ip not in ips:
+                ips.append(ip)
+        if not ips:
+            return [False, f"域名 {host} 未解析到任何地址"]
+        return [True, ips]
+
+    if (host.isascii() and host == host.lower()
+            and not any(c.isspace() for c in host)
+            and isinstance(allow_loopback, bool)):
+        ok, value = _rust_dispatch(
+            "resolve_validated",
+            {"host": host, "allow_loopback": allow_loopback,
+             "resolved": resolved},
+            _py, lambda r: r["value"])
+    else:
+        ok, value = _py()
+    if not ok:
+        raise ValueError(value)
+    return value
 
 
 # ---------------- 对外错误脱敏 ----------------
@@ -227,7 +337,7 @@ _ABS_PATH_RE = re.compile(r"(?<![\w.])/(?:[\w.\-]+/)+[\w.\-]*")
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w\-]+(?:\.[\w\-]+)+")
 
 
-def sanitize_error_text(text):
+def _sanitize_error_text_py(text):
     """把异常文本里敏感信息遮掉再对外返回：OCID、绝对路径、邮箱。
 
     只做字符串替换，不改错误分类；完整原文调用方应记进服务端日志。
@@ -239,6 +349,23 @@ def sanitize_error_text(text):
     out = _ABS_PATH_RE.sub("[路径]", out)
     out = _EMAIL_RE.sub("[邮箱]", out)
     return out
+
+
+def sanitize_error_text(text):
+    """sanitize 的双跑包装（batch42/sanitize_error_text）。
+
+    守卫：非字符串、或含 Python \\w 与 Rust alphanumeric 定义
+    不同的字符（组合标记等）只走 Python。
+    """
+    def _py():
+        return _sanitize_error_text_py(text)
+
+    if isinstance(text, str) and all(
+            bool(re.match(r"\w", c)) == (c.isalnum() or c == "_")
+            for c in text):
+        return _rust_dispatch("sanitize_error_text", {"text": text},
+                              _py, lambda r: r["value"])
+    return _py()
 
 
 # ---------------- 客户端 IP（XFF 只信可信反代） ----------------
@@ -264,15 +391,31 @@ def get_client_ip(request, trusted_proxies=None):
     direct = ""
     if request is not None and getattr(request, "client", None):
         direct = request.client.host or ""
-    if direct and direct in set(trusted_proxies):
-        forwarded = ""
-        if request is not None:
-            forwarded = (request.headers.get("x-forwarded-for") or "")
-        parts = [part.strip() for part in forwarded.split(",")]
-        parts = [part for part in parts if part]
-        if parts:
-            return parts[-1]
-    return direct
+    forwarded = ""
+    if request is not None:
+        forwarded = (request.headers.get("x-forwarded-for") or "")
+    trusted = list(trusted_proxies)
+
+    def _py():
+        if direct and direct in set(trusted):
+            parts = [part.strip() for part in forwarded.split(",")]
+            parts = [part for part in parts if part]
+            if parts:
+                return parts[-1]
+        return direct
+
+    # 纯判定双跑（batch42/client_ip）：trusted 名单由 Python 从
+    # 配置读入后显式传入。守卫：非 ASCII（strip 语义差异）、
+    # trusted 含非字符串只走 Python。
+    if (isinstance(direct, str) and isinstance(forwarded, str)
+            and direct.isascii() and forwarded.isascii()
+            and all(isinstance(t, str) for t in trusted)):
+        return _rust_dispatch(
+            "client_ip",
+            {"direct": direct, "forwarded": forwarded,
+             "trusted": trusted},
+            _py, lambda r: r["value"])
+    return _py()
 
 
 # ---------------- CSRF token（与会话绑定） ----------------
@@ -310,14 +453,24 @@ def content_disposition(filename):
 
     中文/空格文件名只用 filename="..." 会被浏览器截断或乱码；
     filename* 按 UTF-8 百分号编码，现代浏览器都认。
+
+    纯判定双跑（batch42/content_disposition）。守卫：非字符串
+    非 None 只走 Python（原实现对非字符串抛错、规格 str()）。
     """
-    name = filename or "download"
-    ascii_name = "".join(
-        ch if 0x20 <= ord(ch) < 0x7F and ch not in '"\\' else "_"
-        for ch in name) or "download"
-    quoted = urllib.parse.quote(name, safe="")
-    return (f'attachment; filename="{ascii_name}"; '
-            f"filename*=UTF-8''{quoted}")
+    def _py():
+        name = filename or "download"
+        ascii_name = "".join(
+            ch if 0x20 <= ord(ch) < 0x7F and ch not in '"\\' else "_"
+            for ch in name) or "download"
+        quoted = urllib.parse.quote(name, safe="")
+        return (f'attachment; filename="{ascii_name}"; '
+                f"filename*=UTF-8''{quoted}")
+
+    if filename is None or isinstance(filename, str):
+        return _rust_dispatch("content_disposition",
+                              {"filename": filename},
+                              _py, lambda r: r["value"])
+    return _py()
 
 
 # ---------------- 操作审计日志 ----------------
@@ -327,6 +480,21 @@ def audit_log(action, username=None, detail=""):
 
     只记动作、操作者与非敏感标识；调用方绝不能把密码、密钥、
     token 或完整命令参数以外的敏感值传进来。
+
+    纯判定双跑（batch42/audit_line）：行文本判定双跑，logger
+    调用留 Python 恰一次。守卫：非字符串只走 Python 原格式化。
     """
-    logger.info("AUDIT user=%s action=%s %s",
-                username or "-", action, detail or "")
+    def _py():
+        return f"AUDIT user={username or '-'} action={action} {detail or ''}"
+
+    if (isinstance(action, str)
+            and (username is None or isinstance(username, str))
+            and (detail is None or isinstance(detail, str))):
+        line = _rust_dispatch(
+            "audit_line",
+            {"action": action, "username": username, "detail": detail},
+            _py, lambda r: r["value"])
+        logger.info("%s", line)
+    else:
+        logger.info("AUDIT user=%s action=%s %s",
+                    username or "-", action, detail or "")

@@ -57,6 +57,16 @@ from web import config as web_config
 
 logger = logging.getLogger(__name__)
 
+def _rust_b(module, op, payload, python_fn, extract):
+    """batch B 纯判定双跑入口（桥不可用时纯 Python，见 rust_bridge
+    _WIRING batch B：守卫/纯度/差分依据逐 op 记录在那里）。"""
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch(module, op, payload, python_fn, extract)
+
+
 # ================= 配置区（改这里） =================
 # Project root dir (where the VERSION file lives). 项目根目录（VERSION 文件所在目录）。
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -419,7 +429,12 @@ def admin_password_file_expired(password_file=None, ttl_seconds=None):
         mtime = os.path.getmtime(path)
     except OSError:
         return True
-    return (time.time() - mtime) > ttl
+    now = time.time()
+    # batch107 password_expired：路径不跨桥，只传 mtime/now/ttl。
+    return _rust_b(
+        "batch107", "password_expired",
+        {"path": "", "mtime": mtime, "now": now, "ttl": ttl},
+        lambda: (now - mtime) > ttl, lambda r: r["expired"])
 
 
 def prune_expired_admin_password_file(password_file=None, ttl_seconds=None):
@@ -627,10 +642,12 @@ def read_panel_version(path=None):
     """读 VERSION 文件返回版本号（如 "1.3.0"）；读不到返回 "未知"。"""
     try:
         with open(path or VERSION_FILE, encoding="utf-8") as f:
-            version = f.read().strip()
+            content = f.read()
     except OSError:
         return "未知"
-    return version or "未知"
+    return _rust_b(
+        "batch107", "read_version", {"content": content},
+        lambda: content.strip() or "未知", lambda r: r["version"])
 
 
 def _count_running_instances(profile):
@@ -638,8 +655,14 @@ def _count_running_instances(profile):
     cli = bot_config.get_oci_client(profile=profile)
     compartment = bot_config.get_compartment_id(profile)
     instances = list_instances(cli, compartment)
-    return sum(1 for inst in instances
-               if inst.get("lifecycle-state") == "RUNNING")
+    # batch107 count_running：只传 lifecycle-state，实例 id/名不跨桥。
+    states = [{"lifecycle-state": inst.get("lifecycle-state")}
+              for inst in instances]
+    return _rust_b(
+        "batch107", "count_running", {"instances": states},
+        lambda: sum(1 for inst in instances
+                    if inst.get("lifecycle-state") == "RUNNING"),
+        lambda r: r["running"])
 
 
 @require_allowed

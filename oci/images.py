@@ -17,20 +17,15 @@ web/tasks.py 的 validate_image_region() 再拿镜像 OCID 里的区域与
 不碰网络、不读配置、不写真实 OCID。
 """
 
-from oci.instance import image_arch_from_name
+from oci import _rust
+from oci.instance import _image_arch_from_name_py
 
 # 默认系统镜像（与面板创建表单一致：Canonical Ubuntu 24.04）。
 DEFAULT_OPERATING_SYSTEM = "Canonical Ubuntu"
 DEFAULT_OPERATING_SYSTEM_VERSION = "24.04"
 
 
-def _ocid_region(image_id):
-    """从镜像 OCID 里解析区域代码（与 web/tasks.py 的 image_region
-    同逻辑，这里留一份本地实现，避免 oci 层反向依赖 web 层）。
-
-    ocid1.image.oc1.<region>.<unique> -> <region>；占位符或格式
-    不对时返回 None。
-    """
+def _ocid_region_py(image_id):
     if not isinstance(image_id, str):
         return None
     parts = image_id.split(".")
@@ -39,6 +34,21 @@ def _ocid_region(image_id):
         region = parts[3]
         return region.lower() if region else None
     return None
+
+
+def _ocid_region(image_id):
+    """从镜像 OCID 里解析区域代码（与 web/tasks.py 的 image_region
+    同逻辑，这里留一份本地实现，避免 oci 层反向依赖 web 层）。
+
+    ocid1.image.oc1.<region>.<unique> -> <region>；占位符或格式
+    不对时返回 None。纯判定双跑 batch22/ocid_region；非 ASCII
+    只走 Python。
+    """
+    if _rust.ascii_or_none(image_id):
+        return _rust.dispatch(
+            "batch22", "ocid_region", {"image_id": image_id},
+            lambda: _ocid_region_py(image_id))
+    return _ocid_region_py(image_id)
 
 
 def _image_field(item, *names):
@@ -77,39 +87,69 @@ def get_region_image(cli, compartment_id, region, arch,
     images = cli.sdk_list_images(
         compartment_id, operating_system, operating_system_version,
         region=region)
-    if not isinstance(images, list):
-        raise ValueError(
-            f"列出 {region} 区的 {operating_system} "
-            f"{operating_system_version} 镜像失败："
-            "镜像列表返回异常（不是列表）")
-    candidates = []
-    for item in images:
-        if not isinstance(item, dict):
-            continue
-        name = _image_field(item, "display-name", "display_name")
-        inferred = image_arch_from_name(name)
-        if inferred is None and arch == "x86_64":
-            # OCI 的 x86_64 镜像名里不带架构后缀（如
-            # Canonical-Ubuntu-24.04-2026.11.05-0），只有 aarch64
-            # 的才带 -aarch64-；列表已按操作系统过滤过，名字里
-            # 推断不出架构的即默认 x86_64（.160 只读验证实测：
-            # 圣何塞 3 条无后缀镜像均为此命名）。
-            inferred = "x86_64"
-        if inferred != arch:
-            continue
-        image_id = _image_field(item, "id")
-        if not image_id:
-            continue
-        created = _image_field(item, "time-created", "time_created") or ""
-        candidates.append((str(created), image_id))
-    if not candidates:
-        raise ValueError(
-            f"在 {region} 区找不到 {arch} 架构的 {operating_system} "
-            f"{operating_system_version} 镜像：请确认该区域有该系统镜像，"
-            "或先在 region_plans.json 里给该账号+区域配好镜像 OCID。")
-    # time-created 是 ISO 时间字符串，字典序即时间序；取最大的一条。
-    candidates.sort(key=lambda pair: pair[0])
-    return candidates[-1][1]
+    # SDK 列镜像（IO）在 dispatch 前由 Python 完成；选镜像判定
+    # 双跑 batch22/select_region_image，抛错在 dispatch 后。
+    # arch/region 已在上面校验（校验失败不调 SDK 的顺序不变）。
+    def _py():
+        if not isinstance(images, list):
+            return [False,
+                    f"列出 {region} 区的 {operating_system} "
+                    f"{operating_system_version} 镜像失败："
+                    "镜像列表返回异常（不是列表）"]
+        candidates = []
+        for item in images:
+            if not isinstance(item, dict):
+                continue
+            name = _image_field(item, "display-name", "display_name")
+            inferred = _image_arch_from_name_py(name)
+            if inferred is None and arch == "x86_64":
+                # OCI 的 x86_64 镜像名里不带架构后缀（如
+                # Canonical-Ubuntu-24.04-2026.11.05-0），只有 aarch64
+                # 的才带 -aarch64-；列表已按操作系统过滤过，名字里
+                # 推断不出架构的即默认 x86_64（.160 只读验证实测：
+                # 圣何塞 3 条无后缀镜像均为此命名）。
+                inferred = "x86_64"
+            if inferred != arch:
+                continue
+            image_id = _image_field(item, "id")
+            if not image_id:
+                continue
+            created = _image_field(
+                item, "time-created", "time_created") or ""
+            candidates.append((str(created), image_id))
+        if not candidates:
+            return [False,
+                    f"在 {region} 区找不到 {arch} 架构的 "
+                    f"{operating_system} {operating_system_version} "
+                    "镜像：请确认该区域有该系统镜像，或先在 "
+                    "region_plans.json 里给该账号+区域配好镜像 OCID。"]
+        # time-created 是 ISO 时间字符串，字典序即时间序；取最大。
+        candidates.sort(key=lambda pair: pair[0])
+        return [True, candidates[-1][1]]
+
+    fields = ("display-name", "display_name", "id",
+              "time-created", "time_created")
+    if isinstance(images, list) and _rust.dict_items(images) \
+            and _rust.ascii_str(region) \
+            and isinstance(operating_system, str) \
+            and isinstance(operating_system_version, str):
+        slim = _rust.items_subset(images, fields)
+        # name/id/created 非字符串时 str() 近似可能不同，只走 Python
+        if _rust.plain(slim) and all(
+                v is None or _rust.ascii_str(v)
+                for row in slim for v in row.values()):
+            ok, value = _rust.dispatch(
+                "batch22", "select_region_image",
+                {"images": slim, "region": region, "arch": arch,
+                 "os_name": operating_system,
+                 "os_version": operating_system_version}, _py)
+        else:
+            ok, value = _py()
+    else:
+        ok, value = _py()
+    if not ok:
+        raise ValueError(value)
+    return value
 
 
 def resolve_region_image_id(cli, compartment_id, region, arch,
@@ -125,31 +165,29 @@ def resolve_region_image_id(cli, compartment_id, region, arch,
         return get_region_image(cli, compartment_id, region, arch)
     except ValueError as exc:
         lookup_error = exc
-    fallback = (fallback_image_id or "").strip()
-    if fallback and "xxxxxxxx" not in fallback:
-        # 与 web/tasks.py 用同一套区域判断（懒加载：oci 层不反向
-        # 依赖 web 层；导不进来时用本地同逻辑解析兜底）。
-        try:
-            from web.tasks import image_region, validate_image_region
-        except Exception:  # noqa: BLE001 - 导不进来就用本地解析
-            image_region = _ocid_region
+    # fallback 同区判定双跑 batch22/resolve_fallback（写护栏：
+    # 绝不静默回落异区镜像）；判定后 Python 返回/抛错。区域
+    # 解析与 web.tasks.image_region 同逻辑（见 _ocid_region_py），
+    # validate_image_region 在同区时必然通过，故不再懒加载 web。
+    # region 非 ASCII 字符串 / fallback 非 ASCII 时只走 Python。
+    def _py():
+        fallback = (fallback_image_id or "").strip()
+        if fallback and "xxxxxxxx" not in fallback:
+            if _ocid_region_py(fallback) == (region or "").lower():
+                return [True, fallback]
+        return [False,
+                f"{lookup_error}（fallback 镜像不是 {region} 区的"
+                "有效 OCID，未回落到异区镜像）"]
 
-            def validate_image_region(image_id, region):
-                img_region = _ocid_region(image_id)
-                if img_region is None:
-                    return
-                if (region or "").lower() and \
-                        img_region != (region or "").lower():
-                    raise ValueError(
-                        f"镜像是 {img_region} 区的，与所选区域 "
-                        f"{(region or '').lower()} 不一致")
-        if image_region(fallback) == (region or "").lower():
-            try:
-                validate_image_region(fallback, region)
-            except ValueError:
-                pass
-            else:
-                return fallback
-    raise ValueError(
-        f"{lookup_error}（fallback 镜像不是 {region} 区的有效 OCID，"
-        "未回落到异区镜像）")
+    if _rust.ascii_str(region) and _rust.ascii_or_none(
+            fallback_image_id):
+        ok, value = _rust.dispatch(
+            "batch22", "resolve_fallback",
+            {"lookup_ok": False, "lookup_value": None,
+             "lookup_error": str(lookup_error), "region": region,
+             "fallback_id": fallback_image_id}, _py)
+    else:
+        ok, value = _py()
+    if not ok:
+        raise ValueError(value)
+    return value

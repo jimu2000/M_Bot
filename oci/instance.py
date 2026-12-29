@@ -23,6 +23,8 @@ import json
 import os
 import time
 
+from oci import _rust
+
 # ================= 配置区（改这里） =================
 # Default compartment OCID (the root compartment is the tenancy OCID; placeholder). 默认 compartment OCID（根 compartment 即 tenancy OCID，占位符）。
 DEFAULT_COMPARTMENT_ID = "ocid1.tenancy.oc1..xxxxxxxx"
@@ -62,8 +64,21 @@ def slim_instances(items, include_shape_config=False):
     """
     fields = (_LIST_FIELDS + ("shape-config",) if include_shape_config
               else _LIST_FIELDS)
-    return [{field: item.get(field) for field in fields}
-            for item in items]
+
+    def _py():
+        return [{field: item.get(field) for field in fields}
+                for item in items]
+
+    # 纯判定双跑 batch34/slim_instances：只传精简字段子集；
+    # item 非 dict / 值非 plain 时只走 Python（真实实现会抛错）。
+    if _rust.dict_items(items):
+        slim = _rust.items_subset(items, fields)
+        if _rust.plain(slim):
+            return _rust.dispatch(
+                "batch34", "slim_instances",
+                {"items": slim,
+                 "include_shape": bool(include_shape_config)}, _py)
+    return _py()
 
 
 def list_instances(cli, compartment_id, include_shape_config=False):
@@ -94,13 +109,7 @@ def get_instance_state(cli, instance_id):
     return result.get("lifecycle-state")
 
 
-def image_arch_from_name(display_name):
-    """从镜像显示名推断架构：含 aarch64/arm64 -> aarch64；含
-    x86_64/amd64 -> x86_64；否则返回 None（推断不出）。
-
-    OCI 的 image get 没有 architecture 字段，只能看名字
-    （如 Canonical-Ubuntu-24.04-aarch64-...）。
-    """
+def _image_arch_from_name_py(display_name):
     if not isinstance(display_name, str):
         return None
     name = display_name.lower()
@@ -109,6 +118,22 @@ def image_arch_from_name(display_name):
     if "x86_64" in name or "amd64" in name:
         return "x86_64"
     return None
+
+
+def image_arch_from_name(display_name):
+    """从镜像显示名推断架构：含 aarch64/arm64 -> aarch64；含
+    x86_64/amd64 -> x86_64；否则返回 None（推断不出）。
+
+    OCI 的 image get 没有 architecture 字段，只能看名字
+    （如 Canonical-Ubuntu-24.04-aarch64-...）。
+    纯判定双跑 batch22/arch_from_name；非 ASCII（lower 语义
+    不同）只走 Python。
+    """
+    if _rust.ascii_or_none(display_name):
+        return _rust.dispatch(
+            "batch22", "arch_from_name", {"name": display_name},
+            lambda: _image_arch_from_name_py(display_name))
+    return _image_arch_from_name_py(display_name)
 
 
 def get_image_arch(cli, image_id):
@@ -230,12 +255,26 @@ def rename_instance(cli, instance_id, new_name):
     新名字为空或超过 255 字符时抛 ValueError。
     返回更新后的实例详情字典（已解包 data）。
     """
-    name = (new_name or "").strip()
-    if not name:
-        raise ValueError("新实例名不能为空")
-    if len(name) > MAX_DISPLAY_NAME_LEN:
-        raise ValueError(
-            f"新实例名不能超过 {MAX_DISPLAY_NAME_LEN} 字符")
+    # 写护栏扳机 batch34/validate_rename：判定后 Python 才调
+    # OCI 改名；非字符串（真实实现抛 AttributeError）只走
+    # Python 原路径，Unicode 空白 strip 语义不同也只走 Python。
+    def _py():
+        name = (new_name or "").strip()
+        if not name:
+            return [False, "新实例名不能为空"]
+        if len(name) > MAX_DISPLAY_NAME_LEN:
+            return [False,
+                    f"新实例名不能超过 {MAX_DISPLAY_NAME_LEN} 字符"]
+        return [True, name]
+
+    if new_name is None or (isinstance(new_name, str) and all(
+            ch.isascii() or not ch.isspace() for ch in new_name)):
+        ok, name = _rust.dispatch(
+            "batch34", "validate_rename", {"name": new_name}, _py)
+    else:
+        ok, name = _py()
+    if not ok:
+        raise ValueError(name)
     result = cli.run(["compute", "instance", "update",
                       "--instance-id", instance_id,
                       "--display-name", name,
@@ -257,15 +296,27 @@ def resize_instance(cli, instance_id, ocpus, memory_gb):
     check_a1_single_instance_cap）；本函数只校验数值本身为正整数。
     返回更新后的实例详情字典（已解包 data）。
     """
-    if not isinstance(ocpus, int) or isinstance(ocpus, bool) or ocpus < 1:
-        raise ValueError("OCPU 必须是大于 0 的整数")
-    if not isinstance(memory_gb, int) or isinstance(memory_gb, bool) \
-            or memory_gb < 1:
-        raise ValueError("内存必须是大于 0 的整数（GB）")
-    shape_config = json.dumps({
-        "ocpus": ocpus,
-        "memoryInGBs": memory_gb,
-    })
+    # 写护栏扳机 batch34/validate_resize：判定（含 shape-config
+    # JSON 拼装）双跑，OCI update 由 Python 在判定后执行；
+    # 非 plain/超大整数只走 Python。
+    def _py():
+        if not isinstance(ocpus, int) or isinstance(ocpus, bool) \
+                or ocpus < 1:
+            return [False, "OCPU 必须是大于 0 的整数"]
+        if not isinstance(memory_gb, int) \
+                or isinstance(memory_gb, bool) or memory_gb < 1:
+            return [False, "内存必须是大于 0 的整数（GB）"]
+        return [True, json.dumps({"ocpus": ocpus,
+                                  "memoryInGBs": memory_gb})]
+
+    if _rust.plain(ocpus) and _rust.plain(memory_gb):
+        ok, shape_config = _rust.dispatch(
+            "batch34", "validate_resize",
+            {"ocpus": ocpus, "memory": memory_gb}, _py)
+    else:
+        ok, shape_config = _py()
+    if not ok:
+        raise ValueError(shape_config)
     result = cli.run(["compute", "instance", "update",
                       "--instance-id", instance_id,
                       "--shape-config", shape_config,

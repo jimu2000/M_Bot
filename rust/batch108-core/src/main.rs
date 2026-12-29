@@ -80,7 +80,14 @@ fn err_text(inp: &Value, default: &str) -> String {
     let e = ss(get(inp, "error"));
     if e.is_empty() { default.into() } else { e }
 }
-fn result_of(inp: &Value) -> Map<String, Value> { dict(get(inp, "result")) }
+fn result_of(inp: &Value) -> Map<String, Value> {
+    // "outcome" is the bridge payload alias: rust_bridge reserves the
+    // payload key "result" (envelope word), so wired call sites send
+    // the captured subprocess outcome under "outcome". Fixtures and
+    // the spec keep using "result"; both are accepted.
+    let v = get(inp, "outcome");
+    if v.is_null() { dict(get(inp, "result")) } else { dict(v) }
+}
 fn rc_of(r: &Map<String, Value>) -> i64 {
     let v = r.get("returncode").or_else(|| r.get("code"));
     match v.and_then(num) { Some(n) => n as i64, None => 0 }

@@ -74,6 +74,8 @@ import tempfile
 import threading
 from contextlib import contextmanager
 
+from oci import _rust
+
 logger = logging.getLogger(__name__)
 
 # ================= 配置区（改这里） =================
@@ -173,11 +175,7 @@ def _locked(path=None):
         _PROTECTED_ADMINS_LOCK.release()
 
 
-def is_valid_user_ocid(ocid):
-    """粗格式校验：是不是像 OCI 用户 OCID（ocid1.user.…）。
-
-    只做形态检查，不调 OCI；写名单时用它挡掉手误填错的值。
-    """
+def _is_valid_user_ocid_py(ocid):
     if not isinstance(ocid, str):
         return False
     ocid = ocid.strip()
@@ -185,12 +183,37 @@ def is_valid_user_ocid(ocid):
         and not any(ch.isspace() for ch in ocid)
 
 
-def short_ocid(ocid):
-    """日志/报错里用的 OCID 缩写：只留末 4 位，完整 OCID 绝不外泄。"""
+def is_valid_user_ocid(ocid):
+    """粗格式校验：是不是像 OCI 用户 OCID（ocid1.user.…）。
+
+    只做形态检查，不调 OCI；写名单时用它挡掉手误填错的值。
+    纯判定双跑 batch21/is_valid_user_ocid；非 ASCII（Unicode
+    空白 isspace 语义不同）只走 Python。
+    """
+    if _rust.ascii_or_none(ocid):
+        return _rust.dispatch(
+            "batch21", "is_valid_user_ocid", {"ocid": ocid},
+            lambda: _is_valid_user_ocid_py(ocid))
+    return _is_valid_user_ocid_py(ocid)
+
+
+def _short_ocid_py(ocid):
     if not isinstance(ocid, str) or not ocid:
         return "…????"
     ocid = ocid.strip()
     return "…%s" % ocid[-4:] if len(ocid) > 4 else "…????"
+
+
+def short_ocid(ocid):
+    """日志/报错里用的 OCID 缩写：只留末 4 位，完整 OCID 绝不外泄。
+
+    纯判定双跑 batch21/short_ocid；非 ASCII 只走 Python。
+    """
+    if _rust.ascii_or_none(ocid):
+        return _rust.dispatch(
+            "batch21", "short_ocid", {"ocid": ocid},
+            lambda: _short_ocid_py(ocid))
+    return _short_ocid_py(ocid)
 
 
 def load_protected_admin_ocids(path=None):
@@ -390,8 +413,17 @@ def is_protected_admin(ocid, protected_ocids=None, path=None):
     """
     if not isinstance(ocid, str) or not ocid.strip():
         return False
+    # 名单读取（IO）在 dispatch 前由 Python 完成；判定双跑
+    # batch21/is_protected_admin。非 ASCII 名单/目标只走 Python。
     ocids = (protected_ocids if protected_ocids is not None
              else load_protected_admin_ocids(path))
+    if _rust.ascii_str(ocid) and isinstance(
+            ocids, (set, frozenset, list, tuple)) and all(
+            _rust.ascii_str(x) for x in ocids):
+        return _rust.dispatch(
+            "batch21", "is_protected_admin",
+            {"ocid": ocid, "protected": sorted(ocids)},
+            lambda: ocid.strip() in ocids)
     return ocid.strip() in ocids
 
 
@@ -401,11 +433,30 @@ def require_not_protected_admin(ocid, protected_ocids=None, path=None):
     所有删/改/建凭据/改组入口在调 OCI 之前都要先调这个函数。
     不看调用方：受保护账号在 M_Bot 里就是不能改（见模块 docstring）。
     """
-    if is_protected_admin(ocid, protected_ocids, path):
-        raise ProtectedAdminError(
-            "受保护的高级管理员账号（…%s）不能在 M_Bot 里修改、删除或"
-            "增删凭据；请在 OCI 控制台操作，或先由高级管理员把它移出"
-            "受保护名单。" % short_ocid(ocid)[1:])
+    # 写护栏扳机：判定双跑 batch21/require_not_protected，名单
+    # 读取在 dispatch 前、抛错在 dispatch 后，均由 Python 执行。
+    ocids = (protected_ocids if protected_ocids is not None
+             else load_protected_admin_ocids(path))
+
+    def _py():
+        if isinstance(ocid, str) and ocid.strip() \
+                and ocid.strip() in ocids:
+            return [False,
+                    "受保护的高级管理员账号（%s）不能在 M_Bot 里修改、"
+                    "删除或增删凭据；请在 OCI 控制台操作，或先由高级"
+                    "管理员把它移出受保护名单。" % _short_ocid_py(ocid)]
+        return [True, ""]
+
+    if _rust.ascii_or_none(ocid) and isinstance(
+            ocids, (set, frozenset, list, tuple)) and all(
+            _rust.ascii_str(x) for x in ocids):
+        ok, message = _rust.dispatch(
+            "batch21", "require_not_protected",
+            {"ocid": ocid, "protected": sorted(ocids)}, _py)
+    else:
+        ok, message = _py()
+    if not ok:
+        raise ProtectedAdminError(message)
 
 
 def caller_may_manage_admins(caller_ocid, protected_ocids=None, path=None,

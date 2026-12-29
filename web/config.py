@@ -106,6 +106,11 @@ MATOMO_SITE_ID = os.environ.get("MBOT_MATOMO_SITE_ID", "")
 # the public repo. 在环境变量 MBOT_MINILYTICS_SITE_ID 里填；公开仓库里不硬编码任何站点 ID。
 MINILYTICS_SITE_ID = os.environ.get("MBOT_MINILYTICS_SITE_ID", "")
 
+# Optional operator note shown next to the TextVerified link on the mailbox
+# page. Empty string = show nothing. 邮箱页 TextVerified 链接旁的可选备注：
+# 为空 = 不显示。Put it in env var MBOT_TEXTVERIFIED_NOTE.
+TEXTVERIFIED_NOTE = os.environ.get("MBOT_TEXTVERIFIED_NOTE", "")
+
 # Panel public URL (e.g. https://panel.example.com): used to build the Telegram one-click login link. 面板公网地址（如 https://panel.example.com）：Telegram 一键登录链接用它拼地址。
 # When empty, build from the request's own Host (the reverse proxy must forward Host and X-Forwarded-Proto correctly, or the link may come out http or an internal address). 为空时用请求自身的 Host 拼（反代需正确透传 Host 与 X-Forwarded-Proto，否则链接可能是 http 或内网地址）。
 PANEL_URL = os.environ.get("MBOT_PANEL_URL", "").rstrip("/")
@@ -307,6 +312,34 @@ def _env_file_compartments():
     return out
 
 
+def _rust_dispatch(op, payload, python_fn, extract):
+    """batch46 纯判定双跑入口（rust_bridge.dispatch 薄封装）。"""
+    try:
+        import rust_bridge
+    except Exception:  # noqa: BLE001 - 桥不可用回退 Python
+        return python_fn()
+    return rust_bridge.dispatch("batch46", op, payload, python_fn, extract)
+
+
+def _redacted_profiles(profiles):
+    """profiles 脱敏：只留 {name: {region}}，compartment_id 不跨界。
+
+    形状不符（name 非字符串、cfg 非 dict、region 非字符串/None）
+    返回 None，调用方只走 Python。
+    """
+    if not isinstance(profiles, dict):
+        return None
+    out = {}
+    for name, cfg in profiles.items():
+        if not isinstance(name, str) or not isinstance(cfg, dict):
+            return None
+        region = cfg.get("region")
+        if region is not None and not isinstance(region, str):
+            return None
+        out[name] = {"region": region}
+    return out
+
+
 def effective_default_profile(profiles):
     """在已配置账号里挑默认账号：DEFAULT 在就用它；否则优先主区
     （ap-singapore-1）的账号；都没有时取名字排序第一的；一个没有
@@ -315,15 +348,25 @@ def effective_default_profile(profiles):
     2026-11-30 修：DEFAULT 删掉后不再留一个无凭据的死账号占位，
     默认账号要回落到真实存在的账号上。
     """
-    if not profiles:
-        return ""
-    if "DEFAULT" in profiles:
-        return "DEFAULT"
-    home = sorted(name for name, cfg in profiles.items()
-                  if cfg.get("region") == DEFAULT_REGION)
-    if home:
-        return home[0]
-    return sorted(profiles)[0]
+    def _py():
+        if not profiles:
+            return ""
+        if "DEFAULT" in profiles:
+            return "DEFAULT"
+        home = sorted(name for name, cfg in profiles.items()
+                      if cfg.get("region") == DEFAULT_REGION)
+        if home:
+            return home[0]
+        return sorted(profiles)[0]
+
+    # 纯判定双跑（batch46/effective_default_profile）：只传脱敏
+    # profiles。守卫：形状不符（见 _redacted_profiles）只走 Python。
+    redacted = _redacted_profiles(profiles)
+    if redacted is not None:
+        return _rust_dispatch("effective_default_profile",
+                              {"profiles": redacted},
+                              _py, lambda r: r["value"])
+    return _py()
 
 
 def _build_profiles():
@@ -460,8 +503,27 @@ def get_region(profile=None):
 
 
 def get_region_label(region):
-    """返回区域的中文名；未列出的区域返回原始区域代码。"""
-    return REGION_LABELS.get(region, region)
+    """返回区域的中文名；未列出的区域返回原始区域代码。
+
+    纯判定双跑（batch46/region_label）。守卫：非字符串只走
+    Python（原实现对不可哈希抛错、规格原样返回）。
+    """
+    def _py():
+        return REGION_LABELS.get(region, region)
+
+    if isinstance(region, str):
+        return _rust_dispatch("region_label", {"region": region},
+                              _py, lambda r: r["value"])
+    return _py()
+
+
+def _needs_suffix_py(profiles, name):
+    """_needs_profile_suffix 的纯判定（profiles 为已读入的表）。"""
+    region = profiles[name].get("region")
+    for other, cfg in profiles.items():
+        if cfg.get("region") == region:
+            return other != name
+    return False
 
 
 def _needs_profile_suffix(name):
@@ -469,12 +531,25 @@ def _needs_profile_suffix(name):
 
     不是第一个时显示名要加“·profile”区分（与 tgbot/config.py 的
     同名函数保持一致）。
+
+    纯判定双跑（batch46/profile_needs_suffix）：只传脱敏
+    profiles。守卫：未知 name（原实现抛 ValueError、规格返
+    False）、形状不符只走 Python。
     """
-    region = get_profile_config(name)["region"]
-    for other, cfg in PROFILES.items():
-        if cfg.get("region") == region:
-            return other != name
-    return False
+    def _py():
+        region = get_profile_config(name)["region"]
+        for other, cfg in PROFILES.items():
+            if cfg.get("region") == region:
+                return other != name
+        return False
+
+    redacted = _redacted_profiles(PROFILES)
+    if redacted is not None and isinstance(name, str) and name in PROFILES:
+        return _rust_dispatch(
+            "profile_needs_suffix",
+            {"profiles": redacted, "name": name},
+            _py, lambda r: r["value"])
+    return _py()
 
 
 def profile_display_name(name, region_count=None):
@@ -484,11 +559,27 @@ def profile_display_name(name, region_count=None):
     下拉用同一套显示名；用户要求 2026-11-24：bot 改完的网页版也要
     相应调整）。region_count 为 None 或 <=1 时不加后缀。
     同主区有多个账号时，非第一个加“·profile”后缀区分（如“新加坡·sg1”）。
+
+    纯判定双跑（batch46/profile_display_name）：只传脱敏
+    profiles。守卫：未知 name、region_count 非 int/None 只走
+    Python。
     """
-    region = get_profile_config(name)["region"]
-    label = get_region_label(region)
-    if _needs_profile_suffix(name):
-        label += f"·{name}"
-    if region_count and region_count > 1:
-        label += f"（{region_count} 个区）"
-    return label
+    def _py():
+        region = get_profile_config(name)["region"]
+        label = REGION_LABELS.get(region, region)
+        if _needs_suffix_py(PROFILES, name):
+            label += f"·{name}"
+        if region_count and region_count > 1:
+            label += f"（{region_count} 个区）"
+        return label
+
+    redacted = _redacted_profiles(PROFILES)
+    if (redacted is not None and isinstance(name, str)
+            and name in PROFILES
+            and (region_count is None
+                 or (type(region_count) is int))):
+        return _rust_dispatch(
+            "profile_display_name",
+            {"profiles": redacted, "name": name, "count": region_count},
+            _py, lambda r: r["value"])
+    return _py()

@@ -1518,4 +1518,10 @@ def tr(update, context, key, **kwargs):
 
 def menu_item_label(key, lang="zh"):
     """Oracle 菜单项 key -> 显示文字（带编号）；未知 key 返回 key。"""
-    return t(lang, "menu." + key, **{})
+    def _py():
+        return t(lang, "menu." + key, **{})
+    # batch114 menu_label（54 菜单键 x zh/en 差分零不一致）。
+    if isinstance(key, str) and isinstance(lang, str):
+        return _rust("menu_label", {"key": key, "lang": lang},
+                     _py, lambda r: r["text"])
+    return _py()

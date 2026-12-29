@@ -84,6 +84,36 @@ VNSTAT_HEALTH = {"ok": True, "detail": "正常"}
 VNSTAT_NO_DATA_ESCALATE_AFTER = 6
 
 
+def _dispatch117(op, payload, python_fn, extract):
+    """batch117 纯判定双跑入口（可选，默认关）。
+
+    本脚本单文件部署到 /usr/local/bin，生产 cron 环境不设
+    MBOT_RUST_EXEC 时零导入、零行为变化；只有显式设
+    MBOT_RUST_EXEC=shadow/on 且 MBOT_RUST_EXEC_MODULES 含
+    batch117、且同目录上一级存在 rust_bridge.py（仓库布局）
+    时才双跑。凭据值永不跨界，只传存在性。
+    """
+    if os.environ.get("MBOT_RUST_EXEC", "off").strip().lower() \
+            not in ("shadow", "on"):
+        return python_fn()
+    modules = [m.strip() for m in os.environ.get(
+        "MBOT_RUST_EXEC_MODULES", "").split(",")]
+    if "batch117" not in modules:
+        return python_fn()
+    try:
+        root = os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__)))
+        if not os.path.isfile(os.path.join(root, "rust_bridge.py")):
+            return python_fn()
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch("batch117", op, payload,
+                                python_fn, extract)
+
+
 def _read_bark_file(path=None):
     """读 Bark 配置文件（KEY=value 行），返回 dict；文件不存在返回 {}。"""
     values = {}
@@ -108,10 +138,32 @@ def load_bark_settings(path=None, environ=None):
     """
     env = os.environ if environ is None else environ
     file_values = _read_bark_file(path)
-    server = (env.get("BARK_SERVER") or file_values.get("BARK_SERVER")
-              or "https://api.day.app")
+    env_server = env.get("BARK_SERVER")
+    file_server = file_values.get("BARK_SERVER")
     device_key = env.get("BARK_KEY") or file_values.get("BARK_KEY") or ""
     enc_key = env.get("BARK_ENC_KEY") or file_values.get("BARK_ENC_KEY") or ""
+
+    def _py_server():
+        return env_server or file_server or "https://api.day.app"
+
+    # batch117/load_bark_settings 只消费 server；规格 strip
+    # 并去尾斜杠，带空白/尾斜杠的 server 值只走 Python。
+    # device/enc 只传存在性，密钥值不跨界。
+    def _server_ok(v):
+        return v is None or v == "" or (
+            isinstance(v, str) and v.isascii()
+            and v == v.strip() and not v.endswith("/"))
+
+    if _server_ok(env_server) and _server_ok(file_server):
+        server = _dispatch117(
+            "load_bark_settings",
+            {"env": {"server": env_server or "",
+                     "device_present": bool(device_key),
+                     "enc_present": bool(enc_key)},
+             "file": {"server": file_server or ""}},
+            _py_server, lambda r: r["server"])
+    else:
+        server = _py_server()
     return server, device_key, enc_key
 
 
@@ -147,11 +199,30 @@ run_cmd = run_cmd_argv
 
 def _safe_iface(name):
     """网卡名只允许字母数字与 _ . -（ip route 输出异常时回落 eth0，
-    防止网卡名里的意外字符进命令参数）。"""
+    防止网卡名里的意外字符进命令参数）。
+
+    batch117/safe_iface 双跑：规格另限长 15、首字非 .-/strip，
+    超长合法名与 ./- 开头名只走 Python（实际放行）。
+    """
     import re
-    if isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_.\-]+", name):
-        return name
-    return "eth0"
+
+    def _py():
+        if isinstance(name, str) and re.fullmatch(
+                r"[A-Za-z0-9_.\-]+", name):
+            return name
+        return "eth0"
+
+    if not isinstance(name, str) or (
+            name.isascii() and name == name.strip()
+            and not (len(name) > 15 and re.fullmatch(
+                r"[A-Za-z0-9_.\-]+", name))
+            and not (name[:1] in (".", "-") and re.fullmatch(
+                r"[A-Za-z0-9_.\-]+", name))):
+        return _dispatch117(
+            "safe_iface",
+            {"iface": name if isinstance(name, str) else None},
+            _py, lambda r: r["iface"] or "eth0")
+    return _py()
 
 
 def get_active_iface() -> str:
@@ -183,18 +254,51 @@ def _read_sshd_port_files():
     """
     paths = sorted(glob.glob("/etc/ssh/sshd_config.d/*.conf"))
     paths.append("/etc/ssh/sshd_config")
+    # 文件内容由 Python 读入，batch117/sshd_config_files 只判
+    # 首个 Port；规格认 port= 与 Tab 分隔、Port 0 继续找，
+    # 含此类行/非 ASCII/超大配置只走 Python 原逻辑。
+    import re
+    contents = {}
     for path in paths:
         try:
             with open(path, encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if line.lower().startswith("port "):
-                        port = line.split()[1]
-                        if port.isdigit():
-                            return int(port)
+                contents[path] = f.read().splitlines()
         except OSError:
             continue
-    return None
+
+    def _py():
+        for path in paths:
+            for line in contents.get(path, []):
+                stripped = line.strip()
+                if stripped.lower().startswith("port "):
+                    port = stripped.split()[1]
+                    if port.isdigit():
+                        return int(port)
+        return None
+
+    def _guard():
+        total = 0
+        for lines in contents.values():
+            total += len(lines)
+            if total > 4096:
+                return False
+            for line in lines:
+                if not line.isascii() or "\t" in line:
+                    return False
+                stripped = line.strip()
+                if stripped.lower().startswith("port"):
+                    if not re.fullmatch(
+                            r"(?i)port +[1-9][0-9]*( .*)?",
+                            stripped):
+                        return False
+        return True
+
+    if _guard():
+        return _dispatch117(
+            "sshd_config_files",
+            {"paths": list(paths), "lines": contents},
+            _py, lambda r: r["port"])
+    return _py()
 
 
 def detect_ssh_port():
@@ -408,6 +512,17 @@ def get_monthly_rx_tx_gb() -> tuple:
         log_msg("告警：vnstat 无当月数据，入站/出站按 0 计")
         return (0.0, 0.0)
     VNSTAT_HEALTH.update(ok=True, detail="正常")
+    # batch117/rx_tx_gib：规格 round3，实际不舍入；只对
+    # GiB 恰为 3 位小数的字节数双跑，其余走 Python。
+    if type(rx) is int and type(tx) is int and rx >= 0 and tx >= 0 \
+            and (rx * 1000) % (1024 ** 3) == 0 \
+            and (tx * 1000) % (1024 ** 3) == 0:
+        result = _dispatch117(
+            "rx_tx_gib",
+            {"row": {"found": True, "rx": rx, "tx": tx}},
+            lambda: [rx / (1024 ** 3), tx / (1024 ** 3)],
+            lambda r: [float(r["rx_gib"]), float(r["tx_gib"])])
+        return result[0], result[1]
     return (rx / (1024 ** 3), tx / (1024 ** 3))
 
 
@@ -472,8 +587,18 @@ def _chain_last_rule(cmd_base):
     rc, out, _ = run_cmd_argv([cmd_base, "-S", "TRAFFIC_GUARD"])
     if rc != 0 or not out:
         return ""
-    lines = [line.strip() for line in out.splitlines() if line.strip()]
-    return lines[-1] if lines else ""
+
+    def _py():
+        lines = [line.strip() for line in out.splitlines()
+                 if line.strip()]
+        return lines[-1] if lines else ""
+
+    # batch117/circuit_chain_last 只判链尾行；命令执行留 Python。
+    if out.isascii() and len(out) <= 65536:
+        return _dispatch117(
+            "circuit_chain_last", {"rule": out}, _py,
+            lambda r: r["last"] or "")
+    return _py()
 
 
 def is_circuit_broken() -> bool:
@@ -669,10 +794,25 @@ def _safe_rate_limit():
     """RATE_LIMIT 只允许数字 + kbit/mbit/gbit（被改坏时回落 1600kbit，
     防止速率值里的意外字符进 tc 参数）。"""
     import re
-    if isinstance(RATE_LIMIT, str) and re.fullmatch(
-            r"[0-9]+(kbit|mbit|gbit)", RATE_LIMIT):
-        return RATE_LIMIT
-    return "1600kbit"
+
+    def _py():
+        if isinstance(RATE_LIMIT, str) and re.fullmatch(
+                r"[0-9]+(kbit|mbit|gbit)", RATE_LIMIT):
+            return RATE_LIMIT
+        return "1600kbit"
+
+    # batch117/safe_rate_value：规格 strip/小写/去空格且
+    # 速率须 >0；含空白/大写/0 速率只走 Python。
+    if isinstance(RATE_LIMIT, str) and RATE_LIMIT.isascii() \
+            and RATE_LIMIT == RATE_LIMIT.strip() \
+            and RATE_LIMIT == RATE_LIMIT.lower() \
+            and " " not in RATE_LIMIT \
+            and not re.fullmatch(r"0+(kbit|mbit|gbit)",
+                                 RATE_LIMIT):
+        return _dispatch117(
+            "safe_rate_value", {"value": RATE_LIMIT}, _py,
+            lambda r: r["rate"])
+    return _py()
 
 
 def apply_rate_limit(reason: str):

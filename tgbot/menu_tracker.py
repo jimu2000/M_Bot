@@ -22,6 +22,16 @@ from telegram.error import BadRequest
 logger = logging.getLogger(__name__)
 
 
+def _rust_b(module, op, payload, python_fn, extract):
+    """batch B 纯判定双跑入口（桥不可用时纯 Python，见 rust_bridge
+    _WIRING batch B：守卫/纯度/差分依据逐 op 记录在那里）。"""
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch(module, op, payload, python_fn, extract)
+
+
 def _markup_equal(old, new):
     """比对两份 inline 键盘是否相同（None 与空键盘视为相同）。"""
     def _norm(markup):
@@ -34,7 +44,26 @@ def _markup_equal(old, new):
                 return None
             return data
         return markup
-    return _norm(old) == _norm(new)
+    old_norm, new_norm = _norm(old), _norm(new)
+    # batch110 markup_equal：Rust 归一化按钮（补 url 等），Python
+    # 原样比对；只在两边都是非空键盘且按钮键 ⊆
+    # {text,callback_data,url} 时进 Rust，其余形态走 Python。
+    def _dispatchable(markup):
+        return (isinstance(markup, dict)
+                and bool(markup.get("inline_keyboard"))
+                and all(isinstance(btn, dict)
+                        and set(btn) <= {"text", "callback_data",
+                                         "url"}
+                        and all(isinstance(v, str)
+                                for v in btn.values())
+                        for row in markup["inline_keyboard"]
+                        for btn in row))
+    if _dispatchable(old_norm) and _dispatchable(new_norm):
+        return _rust_b("batch110", "markup_equal",
+                       {"old": old_norm, "new": new_norm},
+                       lambda: old_norm == new_norm,
+                       lambda r: r["equal"])
+    return old_norm == new_norm
 
 
 async def safe_edit(query, text, reply_markup=None, parse_mode=None):

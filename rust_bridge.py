@@ -59,12 +59,51 @@ _BINARIES = {
     "state-file": "state-file",
     "oci-readonly": "oci-readonly",
     "machine-ops": "machine-ops",
+    # batch D (web): batch42 web/security, batch46 web/config,
+    # batch47 web/sftp. Installer copies each crate binary to
+    # rust-bin/<crate-dir>, hence the -core suffix here.
+    "batch42": "batch42-core",
+    "batch46": "batch46-core",
+    "batch47": "batch47-core",
+    # batchA (115-119): 26/103 ops wired at proven pure call sites
+    # (see _WIRING / RUST-BRIDGE-WIRING.md); the rest stay
+    # wired=False (shape divergence, side-effect calls markers,
+    # secrets that must not cross, or no pure call site).
+    "batch115": "batch115-core",
+    "batch116": "batch116-core",
+    "batch117": "batch117-core",
+    "batch118": "batch118-core",
+    "batch119": "batch119-core",
+    # batch B (tgbot, batches 101-110/114): only ops proven pure at a
+    # real tgbot call site and zero-mismatch vs the real Python fn
+    # (see _WIRING batch B + rust/batchb_shadow_differential.py).
+    # batch100/103/105/106/111 have no wired op here: every op either
+    # carries calls/logs side-effect markers, mirrors stale text, or
+    # has no pure consumed call site; they stay unregistered
+    # (fail-closed) until their Rust result shape / spec is refreshed.
+    "batch101": "batch101-core",
+    "batch102": "batch102-core",
+    "batch104": "batch104-core",
+    "batch107": "batch107-core",
+    "batch108": "batch108-core",
+    "batch109": "batch109-core",
+    "batch110": "batch110-core",
 }
 # 每模块只放行已接线的纯函数 op
 _OPS = {
     "batch112": {"parse_config_bool", "parse_chat_value",
                  "clean_config_value", "unquote_env_value"},
-    "batch114": {"normalize_lang", "translate_text"},
+    "batch114": {"normalize_lang", "translate_text", "menu_label"},
+    "batch101": {"validate_proxy", "fmt_key_line"},
+    "batch102": {"free_profile_name", "has_section_ci", "valid_pem",
+                 "is_default_target"},
+    "batch104": {"parse_hog_pid", "parse_kill_output",
+                 "build_kill_command", "build_drop_caches"},
+    "batch107": {"count_running", "password_expired", "read_version"},
+    "batch108": {"service_status", "is_git_repo"},
+    "batch109": {"validate_subdomain", "build_fqdn"},
+    "batch110": {"parse_cpu_model", "parse_ipv6_disabled",
+                 "parse_global_ipv6", "markup_equal"},
     "instance-state": {"decide"},
     "quota-guard": {"decide"},
     "scheduler-decision": {"decide"},
@@ -84,7 +123,96 @@ _OPS = {
                     "sftp_rule_allows_port", "tftp_allowlist",
                     "tftp_expired", "console_rsa_key_ok",
                     "cert_domain_ok", "cert_status"},
+    # batch D (web): every op of the three crates is registered so
+    # the wiring registry is complete; ops without a proven pure
+    # call site (csrf secret ops, OCID/secret config ops,
+    # request_validate, *_constants) stay wired=False fail-closed.
+    "batch42": {"ip_blocked", "blocked_url", "blocked_host",
+                "resolve_validated", "sanitize_error_text", "client_ip",
+                "csrf_token", "verify_csrf", "content_disposition",
+                "audit_line"},
+    "batch46": {"env_defaults", "read_secret", "persist_secret",
+                "resolve_compartment", "env_compartments",
+                "env_compartments_fallback", "effective_default_profile",
+                "build_profiles", "profile_config", "region_label",
+                "profile_needs_suffix", "profile_display_name",
+                "web_config_constants"},
+    "batch47": {"is_within", "safe_path", "validate_real_path",
+                "parent_join_path", "reject_symlink", "is_text_file",
+                "entry_decision", "sftp_error_response", "entry_info",
+                "sort_entries", "upload_id_valid", "total_chunks",
+                "received_bytes", "upload_progress", "stale_decision",
+                "upload_owner_decision", "init_upload_validate",
+                "chunk_validate", "request_validate", "sftp_constants"},
+    # batchA: every op registered; only wired=True may run Rust.
+    "batch115": {"boot_form_constants", "deploy_config", "new_boot_form",
+                 "user_boot_form", "amd_boot_form", "parse_boot_int",
+                 "toggle_boot_row", "custom_boot_value",
+                 "boot_script_upload", "boot_ssh_key_paste",
+                 "shape_note", "arch_for_shape", "image_region",
+                 "resolve_boot_image", "delay_summary", "spec_for_form",
+                 "ad_region", "region_mismatch", "validate_boot_form",
+                 "display_name_for_shape", "build_boot_preset",
+                 "form_from_preset", "root_password_shape",
+                 "normalize_boot_script", "password_cloud_config",
+                 "build_boot_user_data", "boot_labels", "format_boot_form",
+                 "boot_option_label", "custom_selected_label",
+                 "boot_form_keyboard", "boot_preset_summary"},
+    "batch116": {"cloudflare_constants", "validate_cf_id", "safe_cf_path",
+                 "cf_api_path", "cloudflare_error",
+                 "cloudflare_client_init", "cf_http_client", "cf_request",
+                 "parse_cf_response", "list_cf_paged", "list_cf_zones",
+                 "get_cf_zone", "list_cf_records", "create_cf_record",
+                 "update_cf_record", "delete_cf_record", "set_cf_proxied",
+                 "validate_cf_fields", "close_cf_client", "get_cf_client",
+                 "public_addresses", "ssl_expiry"},
+    "batch117": {"traffic_guard_constants", "read_bark_config",
+                 "load_bark_settings", "traffic_log", "run_command",
+                 "safe_iface", "detect_iface", "sshd_config_files",
+                 "detect_ssh_port", "ip_geo_info", "bark_notify",
+                 "ip_tx_bytes", "vnstat_month_row", "monthly_tx_gib",
+                 "rx_tx_gib", "iptables_backend", "ensure_circuit_chain",
+                 "ensure_circuit_chain6", "circuit_chain_last",
+                 "circuit_chain_broken", "save_iptables_rules",
+                 "bark_server_ips", "trip_circuit", "reset_circuit",
+                 "rate_limited", "safe_rate_value", "apply_rate_limit",
+                 "reset_rate_limit", "run_selfheal", "traffic_check",
+                 "traffic_status", "traffic_main"},
+    "batch118": {"clouds_init_exports", "cloud_base_provider",
+                 "aws_provider", "azure_provider", "do_provider",
+                 "gcp_provider", "solusvm_provider",
+                 "virtfusion_provider", "cloud_provider_method"},
+    "batch119": {"version_key", "gh_command", "gh_json",
+                 "fetch_repo_file", "changelog_section",
+                 "tidy_changelog", "release_notes", "auto_release_main"},
 }
+# batchA crates (115-119) emit {ok,result} with schema_version/op
+# echo present only on some crates (116 full, 117/118/119 no op,
+# 115 neither); result is always a dict. Envelope acceptance for
+# these modules only: ok strictly True, result dict, no unknown
+# keys, and schema_version/op when present must match. The binary
+# is still manifest-verified and the result still passes exact
+# per-op _validate_batcha key/type/semantic checks.
+_BATCHA_MODULES = {"batch115", "batch116", "batch117", "batch118",
+                   "batch119"}
+# batch B crates (101/102/104/107/108/109/110) emit a bare
+# {ok,result:dict} envelope (no schema/op echo); batch114 echoes
+# fully and keeps the strict path. Same acceptance rule as batchA:
+# ok strictly True, result dict, no unknown keys, echo when present
+# must match; result still passes exact _validate_batchb checks.
+_BATCHB_MODULES = {"batch101", "batch102", "batch104", "batch107",
+                   "batch108", "batch109", "batch110"}
+# Legacy batch crates (batch2..batch119 shadow pool) speak a bare
+# envelope: stdin {schema_version,op,input} (same as the bridge),
+# stdout {ok:true,result:<bare value>} with no schema/op echo and
+# result not necessarily a dict. Only the modules below are
+# normalised to {"ok":True,"value":<result>} in _envelope_result;
+# the binary is still manifest-verified (SHA256SUMS) before exec,
+# and the wrapped value still passes the exact per-op _RESULT_SPEC
+# type + _semantic_ok checks, so a drifted/hostile result is
+# rejected and Python decides. Any other module keeps the strict
+# echo envelope.
+_LEGACY_BATCH_MODULES = {"batch42", "batch46", "batch47"}
 
 # Batches 3/4/5 result validation: allowed key set per module plus
 # mandatory typed core fields; unknown keys / side-effect markers /
@@ -335,6 +463,27 @@ def _envelope_result(doc, module, op, raw, daemon_req_id=None):
     """P2-2 信封校验（exec/daemon 共用）：schema_version 严格 int 1、
     op 回显必带且一致、ok 严格 True、result 为 dict、未知键拒绝。
     daemon 额外要求 module/id 回显一致（防流失步串话）。"""
+    # batch D legacy batch crates: bare {ok,result} envelope, no
+    # schema/op echo (see _LEGACY_BATCH_MODULES); normalised here,
+    # value still exact-type + semantic validated downstream.
+    if module in (_BATCHA_MODULES | _BATCHB_MODULES) \
+            and daemon_req_id is None \
+            and isinstance(doc, dict) and doc.get("ok") is True \
+            and isinstance(doc.get("result"), dict) \
+            and set(doc) <= {"ok", "result", "schema_version", "op"} \
+            and ("schema_version" not in doc
+                 or (type(doc["schema_version"]) is int
+                     and doc["schema_version"] == 1)) \
+            and doc.get("op", op) == op:
+        return doc["result"]
+    if module in _LEGACY_BATCH_MODULES and daemon_req_id is None \
+            and isinstance(doc, dict) and doc.get("ok") is True \
+            and (set(doc) == {"ok", "result"}
+                 or (set(doc) == {"schema_version", "op", "ok", "result"}
+                     and type(doc.get("schema_version")) is int
+                     and doc["schema_version"] == 1
+                     and doc.get("op") == op)):
+        return {"ok": True, "value": doc["result"]}
     if isinstance(doc, dict):
         sv = doc.get("schema_version")
         if type(sv) is not int or sv != 1:
@@ -744,6 +893,52 @@ _RESULT_SPEC = {
                                    "callback": (str, type(None))},
     ("tgroute", "menu_page_count"): {"ok": bool, "count": int},
     ("tgroute", "menu_page"): {"ok": bool, "items": list},
+    # batch D (web): legacy bare result wrapped as value; exact
+    # value type per op (bool is not int, enforced in _validate).
+    ("batch42", "ip_blocked"): {"ok": bool, "value": bool},
+    ("batch42", "blocked_url"): {"ok": bool, "value": list},
+    ("batch42", "blocked_host"): {"ok": bool, "value": list},
+    ("batch42", "resolve_validated"): {"ok": bool, "value": list},
+    ("batch42", "sanitize_error_text"): {"ok": bool, "value": str},
+    ("batch42", "client_ip"): {"ok": bool, "value": str},
+    ("batch42", "csrf_token"): {"ok": bool, "value": str},
+    ("batch42", "verify_csrf"): {"ok": bool, "value": bool},
+    ("batch42", "content_disposition"): {"ok": bool, "value": str},
+    ("batch42", "audit_line"): {"ok": bool, "value": str},
+    ("batch46", "env_defaults"): {"ok": bool, "value": dict},
+    ("batch46", "read_secret"): {"ok": bool, "value": str},
+    ("batch46", "persist_secret"): {"ok": bool, "value": list},
+    ("batch46", "resolve_compartment"): {"ok": bool, "value": str},
+    ("batch46", "env_compartments"): {"ok": bool,
+                                      "value": (dict, type(None))},
+    ("batch46", "env_compartments_fallback"): {"ok": bool, "value": dict},
+    ("batch46", "effective_default_profile"): {"ok": bool, "value": str},
+    ("batch46", "build_profiles"): {"ok": bool, "value": dict},
+    ("batch46", "profile_config"): {"ok": bool, "value": list},
+    ("batch46", "region_label"): {"ok": bool, "value": str},
+    ("batch46", "profile_needs_suffix"): {"ok": bool, "value": bool},
+    ("batch46", "profile_display_name"): {"ok": bool, "value": str},
+    ("batch46", "web_config_constants"): {"ok": bool, "value": dict},
+    ("batch47", "is_within"): {"ok": bool, "value": bool},
+    ("batch47", "safe_path"): {"ok": bool, "value": list},
+    ("batch47", "validate_real_path"): {"ok": bool, "value": list},
+    ("batch47", "parent_join_path"): {"ok": bool, "value": list},
+    ("batch47", "reject_symlink"): {"ok": bool, "value": list},
+    ("batch47", "is_text_file"): {"ok": bool, "value": bool},
+    ("batch47", "entry_decision"): {"ok": bool, "value": list},
+    ("batch47", "sftp_error_response"): {"ok": bool, "value": list},
+    ("batch47", "entry_info"): {"ok": bool, "value": dict},
+    ("batch47", "sort_entries"): {"ok": bool, "value": list},
+    ("batch47", "upload_id_valid"): {"ok": bool, "value": bool},
+    ("batch47", "total_chunks"): {"ok": bool, "value": int},
+    ("batch47", "received_bytes"): {"ok": bool, "value": list},
+    ("batch47", "upload_progress"): {"ok": bool, "value": dict},
+    ("batch47", "stale_decision"): {"ok": bool, "value": str},
+    ("batch47", "upload_owner_decision"): {"ok": bool, "value": list},
+    ("batch47", "init_upload_validate"): {"ok": bool, "value": list},
+    ("batch47", "chunk_validate"): {"ok": bool, "value": list},
+    ("batch47", "request_validate"): {"ok": bool, "value": list},
+    ("batch47", "sftp_constants"): {"ok": bool, "value": dict},
 }
 
 
@@ -1131,7 +1326,472 @@ def _validate_batch345(module, op, result):
     return True
 
 
+# batchA (115-119) exact per-op result schemas for wired ops.
+# Variant key sets differ by ok True/False (error decision ops);
+# calls/logs markers are accepted only as empty lists at top
+# level (non-empty = the core plans a side effect: reject, Python
+# decides) and rejected anywhere nested. Types strict (bool is
+# not int); semantic bounds in _validate_batcha.
+_BATCHA_SPEC = {
+    ("batch115", "parse_boot_int"): (
+        {"ok": bool, "value": int, "error": (str, _N)},),
+    ("batch115", "shape_note"): (
+        {"ok": bool, "shape": (str, _N), "cpu": (str, _N),
+         "note": str},),
+    ("batch115", "arch_for_shape"): (
+        {"ok": bool, "arch": str, "shape": (str, _N)},),
+    ("batch115", "image_region"): (
+        {"ok": bool, "region": (str, _N), "placeholder": bool},),
+    ("batch115", "delay_summary"): (
+        {"ok": bool, "delays": list, "text": str},),
+    ("batch115", "spec_for_form"): (
+        {"ok": bool, "ocpus": int, "mem": int, "shape": (str, _N),
+         "e2": bool},),
+    ("batch115", "ad_region"): ({"ok": bool, "region": (str, _N)},),
+    ("batch115", "region_mismatch"): (
+        {"ok": bool, "mismatch": bool, "error": (str, _N),
+         "ad_region": (str, _N)},),
+    ("batch115", "display_name_for_shape"): (
+        {"ok": bool, "name": str},),
+    ("batch115", "normalize_boot_script"): (
+        {"ok": bool, "text": str, "cloud_config": bool,
+         "shebang": bool},),
+    ("batch116", "validate_cf_id"): (
+        {"ok": bool, "value": str},
+        {"ok": bool, "error_type": str, "message": str,
+         "calls": list}),
+    ("batch116", "safe_cf_path"): (
+        {"ok": bool, "path": str},
+        {"ok": bool, "error_type": str, "message": str,
+         "calls": list}),
+    ("batch116", "cf_api_path"): (
+        {"ok": bool, "path": str},
+        {"ok": bool, "error_type": str, "message": str,
+         "calls": list}),
+    ("batch116", "cloudflare_client_init"): (
+        {"ok": bool, "auth_mode": str, "headers": list,
+         "timeout": int, "http_client": _N, "lazy": bool,
+         "calls": list},
+        {"ok": bool, "error": dict, "auth_mode": _N,
+         "headers": list, "timeout": int, "http_client": _N,
+         "lazy": bool, "calls": list}),
+    ("batch116", "parse_cf_response"): (
+        {"ok": bool, "status": int, "result": (dict, list, str,
+         int, float, bool, _N), "result_info": (dict, _N),
+         "payload": dict, "calls": list},
+        {"ok": bool, "status": int, "error": dict, "codes": list,
+         "calls": list}),
+    ("batch116", "validate_cf_fields"): (
+        {"ok": bool, "fields": dict},
+        {"ok": bool, "error_type": str, "message": str,
+         "calls": list}),
+    ("batch116", "public_addresses"): (
+        {"ok": bool, "domain": str, "addresses": list,
+         "calls": list},
+        {"ok": bool, "error": dict, "calls": list}),
+    ("batch117", "load_bark_settings"): (
+        {"ok": bool, "server": str, "device_present": bool,
+         "enc_present": bool, "group": str, "calls": list,
+         "logs": list},),
+    ("batch117", "safe_iface"): (
+        {"ok": bool, "iface": (str, _N), "calls": list,
+         "logs": list},),
+    ("batch117", "sshd_config_files"): (
+        {"ok": bool, "files": list, "port": (int, _N),
+         "calls": list, "logs": list},),
+    ("batch117", "rx_tx_gib"): (
+        {"ok": bool, "rx_gib": (int, float),
+         "tx_gib": (int, float), "calls": list, "logs": list},),
+    ("batch117", "circuit_chain_last"): (
+        {"ok": bool, "last": (str, _N), "is_drop": bool,
+         "calls": list, "logs": list},),
+    ("batch117", "safe_rate_value"): (
+        {"ok": bool, "rate": str, "valid": bool, "calls": list,
+         "logs": list},),
+    ("batch119", "version_key"): (
+        {"ok": bool, "version": str, "tag": str, "matched": bool,
+         "key": (list, _N), "calls": list, "logs": list},),
+    ("batch119", "changelog_section"): (
+        {"ok": bool, "version": str, "target_version": str,
+         "found": bool, "date": (str, _N), "body": str,
+         "sections": int, "calls": list, "logs": list},),
+    ("batch119", "tidy_changelog"): (
+        {"ok": bool, "version": str, "text": str, "removed": int,
+         "calls": list, "logs": list},),
+}
+_BATCHA_CF_PATH_PARTS = ("zones", "dns_records")
+
+
+def _batcha_cf_id_ok(v):
+    return (isinstance(v, str) and len(v) == 32
+            and all(c in "0123456789abcdef" for c in v))
+
+
+def _batcha_cf_path_ok(v):
+    if not isinstance(v, str) or not v or v.startswith("/"):
+        return False
+    parts = v.split("/")
+    if parts[0] != "zones" or len(parts) > 4:
+        return False
+    if len(parts) >= 2 and not _batcha_cf_id_ok(parts[1]):
+        return False
+    if len(parts) >= 3 and parts[2] != "dns_records":
+        return False
+    if len(parts) == 4 and not _batcha_cf_id_ok(parts[3]):
+        return False
+    return True
+
+
+def _batcha_error_ok(v, kinds):
+    return (isinstance(v, dict)
+            and set(v) == {"message", "kind", "retry_after"}
+            and isinstance(v["message"], str)
+            and len(v["message"]) <= 1024
+            and v["kind"] in kinds
+            and (v["retry_after"] is None
+                 or (isinstance(v["retry_after"], (int, float))
+                     and not isinstance(v["retry_after"], bool))))
+
+
+def _validate_batcha(module, op, result):
+    variants = _BATCHA_SPEC.get((module, op))
+    if variants is None or not isinstance(result, dict):
+        return False
+    if not _is_plain_data(result):
+        return False
+    # side-effect markers: top-level calls/logs only when empty,
+    # nested markers anywhere reject.
+    rest = {}
+    for key, value in result.items():
+        if key in ("calls", "logs"):
+            if value != []:
+                return False
+        else:
+            rest[key] = value
+    if _has_side_effect_markers(rest):
+        return False
+    spec = None
+    for variant in variants:
+        if set(result) == set(variant):
+            spec = variant
+            break
+    if spec is None or not isinstance(result.get("ok"), bool):
+        return False
+    for key, types in spec.items():
+        value = result[key]
+        if isinstance(value, bool) and types is not bool and not (
+                isinstance(types, tuple) and bool in types):
+            return False
+        if not isinstance(value, types):
+            return False
+        if isinstance(value, str) and (len(value) > 262144
+                                       or "\x00" in value):
+            return False
+        if isinstance(value, list) and len(value) > 512:
+            return False
+        if isinstance(value, float) and (
+                value != value or abs(value) == float("inf")):
+            return False
+    r = result
+    if module == "batch115":
+        if op == "parse_boot_int":
+            return (r["error"] is None) is r["ok"] and (
+                not r["ok"] or abs(r["value"]) < 10 ** 18)
+        if op == "shape_note":
+            return (r["ok"] and r["cpu"] in ("arm", "amd", None)
+                    and r["shape"] in ("VM.Standard.A1.Flex",
+                                       "VM.Standard.E2.1.Micro",
+                                       None))
+        if op == "arch_for_shape":
+            return r["ok"] and r["arch"] in ("aarch64", "x86_64")
+        if op in ("image_region", "ad_region"):
+            region = r["region"]
+            return r["ok"] and (region is None or (
+                region and region == region.lower()
+                and all(c.isascii() and (c.isalnum() or c == "-")
+                        for c in region)))
+        if op == "delay_summary":
+            delays = r["delays"]
+            return (r["ok"] and len(delays) <= 10
+                    and all(type(v) is int and 0 <= v <= 86400
+                            for v in delays)
+                    and delays == sorted(delays))
+        if op == "spec_for_form":
+            return (r["ok"] and 0 < r["ocpus"] <= 1024
+                    and 0 < r["mem"] <= 8192
+                    and (not r["e2"] or (r["ocpus"], r["mem"])
+                         == (1, 1)))
+        if op == "region_mismatch":
+            return (r["ok"]
+                    and (r["error"] is None) is not r["mismatch"])
+        if op == "display_name_for_shape":
+            name = r["name"]
+            return (r["ok"] and len(name) == 14
+                    and name[:4] in ("ARM_", "AMD_")
+                    and name[8] == "-" and name[11] == "-"
+                    and (name[4:8] + name[9:11]
+                         + name[12:]).isdigit())
+        if op == "normalize_boot_script":
+            return r["ok"] and len(r["text"]) <= 70000
+    if module == "batch116":
+        if op == "validate_cf_id":
+            return (_batcha_cf_id_ok(r["value"]) if r["ok"]
+                    else r["error_type"] == "ValueError")
+        if op in ("safe_cf_path", "cf_api_path"):
+            return (_batcha_cf_path_ok(r["path"]) if r["ok"]
+                    else r["error_type"] == "ValueError")
+        if op == "cloudflare_client_init":
+            if r["ok"]:
+                return (r["auth_mode"] in ("bearer", "x-auth")
+                        and r["lazy"] and r["timeout"] == 30
+                        and _str_list_ok(r["headers"], 4, 64)
+                        and set(r["headers"]) <= {
+                            "Authorization", "X-Auth-Key",
+                            "X-Auth-Email"})
+            return _batcha_error_ok(r["error"], {"config"})
+        if op == "parse_cf_response":
+            if not 100 <= r["status"] <= 599:
+                return False
+            if r["ok"]:
+                return isinstance(r["payload"], dict)
+            return (_batcha_error_ok(
+                        r["error"], {"rate_limit", "auth",
+                                     "not_found", "api"})
+                    and all(type(v) is int for v in r["codes"])
+                    and len(r["codes"]) <= 64)
+        if op == "validate_cf_fields":
+            if not r["ok"]:
+                return r["error_type"] == "ValueError"
+            fields = r["fields"]
+            return (set(fields) == {"type", "name", "content"}
+                    and fields["type"] in (
+                        "A", "AAAA", "CNAME", "TXT", "MX", "NS",
+                        "SRV", "CAA")
+                    and isinstance(fields["name"], str)
+                    and isinstance(fields["content"], str))
+        if op == "public_addresses":
+            if not r["ok"]:
+                return _batcha_error_ok(
+                    r["error"], {"api", "network"})
+            return (_str_list_ok(r["addresses"], 64, 64)
+                    and bool(r["addresses"]))
+    if module == "batch117":
+        if op == "load_bark_settings":
+            return (r["ok"] and bool(r["server"])
+                    and not any(c.isspace() for c in r["server"])
+                    and not r["server"].endswith("/"))
+        if op == "safe_iface":
+            return r["ok"] is (r["iface"] is not None) and (
+                r["iface"] is None or (
+                    0 < len(r["iface"]) <= 15
+                    and all(c.isascii()
+                            and (c.isalnum() or c in "_.-")
+                            for c in r["iface"])))
+        if op == "sshd_config_files":
+            return (r["ok"] and _str_list_ok(r["files"], 64, 256)
+                    and (r["port"] is None
+                         or 1 <= r["port"] <= 65535))
+        if op == "rx_tx_gib":
+            return (r["ok"] and 0 <= r["rx_gib"] <= 10 ** 7
+                    and 0 <= r["tx_gib"] <= 10 ** 7)
+        if op == "circuit_chain_last":
+            return (r["ok"]
+                    and r["is_drop"] is bool(
+                        r["last"]
+                        and r["last"].endswith("-j DROP")))
+        if op == "safe_rate_value":
+            rate = r["rate"]
+            return (r["ok"] and any(
+                rate.endswith(unit)
+                and rate[:-len(unit)].isdigit()
+                and int(rate[:-len(unit)]) > 0
+                for unit in ("kbit", "mbit", "gbit")))
+    if module == "batch119":
+        if r["version"] != "3.56":
+            return False
+        if op == "version_key":
+            return (r["ok"]
+                    and r["matched"] is (r["key"] is not None)
+                    and (r["key"] is None or (
+                        len(r["key"]) == 3
+                        and all(type(v) is int
+                                and 0 <= v < 10 ** 9
+                                for v in r["key"]))))
+        if op == "changelog_section":
+            return (r["ok"] and r["sections"] >= 0
+                    and r["found"] is (r["sections"] > 0)
+                    and len(r["body"]) <= 262144)
+        if op == "tidy_changelog":
+            return (r["ok"] and r["removed"] >= 0
+                    and len(r["text"]) <= 262144)
+    return False
+
+
+# Batch B (tgbot batches 101-110/114) exact result schemas:
+# (required keys, {allowed key: types}). Unknown keys / side-effect
+# markers / oversize strings or lists are rejected (Python decides).
+# Only the consumed field is extracted at each call site; echo fields
+# (command/timeout/unit/...) are type-checked but never consumed,
+# so known spec drift in them (e.g. service_status unit mbot-web,
+# parse_cpu_model command) cannot reach production behaviour.
+_BATCHB_SPEC = {
+    ("batch101", "validate_proxy"): (
+        {"ok", "valid"},
+        {"ok": bool, "valid": bool, "error": (str, _N), "url": str}),
+    ("batch101", "fmt_key_line"): (
+        {"ok", "text"},
+        {"ok": bool, "text": str, "label": str, "key_type": str,
+         "comment": str}),
+    ("batch102", "free_profile_name"): (
+        {"ok", "name"},
+        {"ok": bool, "name": (str, _N), "base": str,
+         "taken_count": int}),
+    ("batch102", "has_section_ci"): (
+        {"ok", "has"},
+        {"ok": bool, "has": bool, "section": str, "path": str,
+         "matched": (str, _N)}),
+    ("batch102", "valid_pem"): (
+        {"ok", "valid"}, {"ok": bool, "valid": bool}),
+    ("batch102", "is_default_target"): (
+        {"ok", "is_default"},
+        {"ok": bool, "is_default": bool, "managed": str,
+         "target": str}),
+    ("batch104", "parse_hog_pid"): (
+        {"ok", "pid"}, {"ok": bool, "pid": (int, _N)}),
+    ("batch104", "parse_kill_output"): (
+        {"ok", "killed"}, {"ok": bool, "killed": bool}),
+    ("batch104", "build_kill_command"): (
+        {"ok", "command"},
+        {"ok": bool, "pid": (int, _N), "error": (str, _N),
+         "command": str}),
+    ("batch104", "build_drop_caches"): (
+        {"ok", "command"},
+        {"ok": bool, "command": str, "sudo": bool}),
+    ("batch107", "count_running"): (
+        {"ok", "running", "total"},
+        {"ok": bool, "running": int, "total": int}),
+    ("batch107", "password_expired"): (
+        {"ok", "expired"},
+        {"ok": bool, "path": str, "ttl": (int, float),
+         "age": (int, float), "expired": bool}),
+    ("batch107", "read_version"): (
+        {"ok", "version"}, {"ok": bool, "version": str}),
+    ("batch108", "service_status"): (
+        {"ok", "state"},
+        {"ok": bool, "service": str, "unit": str, "cmd": list,
+         "timeout": int, "state": str, "error_kind": str,
+         "error": str}),
+    ("batch108", "is_git_repo"): (
+        {"ok", "value"},
+        {"ok": bool, "path": str, "cmd": list, "timeout": int,
+         "value": bool}),
+    ("batch109", "validate_subdomain"): (
+        {"ok", "valid", "normalized"},
+        {"ok": bool, "valid": bool, "value": (str, _N),
+         "normalized": str, "error": (str, _N)}),
+    ("batch109", "build_fqdn"): (
+        {"ok", "fqdn"},
+        {"ok": bool, "fqdn": str, "value": str, "sub": str,
+         "zone": str}),
+    ("batch110", "parse_cpu_model"): (
+        {"ok", "model"},
+        {"ok": bool, "model": (str, _N), "value": (str, _N),
+         "command": str, "timeout": int}),
+    ("batch110", "parse_ipv6_disabled"): (
+        {"ok", "disabled"},
+        {"ok": bool, "disabled": (bool, _N), "value": (bool, _N)}),
+    ("batch110", "parse_global_ipv6"): (
+        {"ok", "address"},
+        {"ok": bool, "address": (str, _N), "value": (str, _N)}),
+    ("batch110", "markup_equal"): (
+        {"ok", "equal"},
+        {"ok": bool, "equal": bool, "value": bool,
+         "old": (list, _N), "new": (list, _N)}),
+    ("batch114", "menu_label"): (
+        {"ok", "text", "lang", "key", "formatted", "source"},
+        {"ok": bool, "text": str, "lang": str, "key": str,
+         "formatted": bool, "source": str}),
+}
+
+
+def _validate_batchb(module, op, result):
+    entry = _BATCHB_SPEC.get((module, op))
+    if entry is None or _has_side_effect_markers(result):
+        return False
+    required, spec = entry
+    if not required <= set(result) <= set(spec) \
+            or result.get("ok") is not True \
+            or not _is_plain_data(result):
+        return False
+    for key, value in result.items():
+        types = spec[key]
+        if isinstance(value, bool) and types is not bool and not (
+                isinstance(types, tuple) and bool in types):
+            return False
+        if not isinstance(value, types):
+            return False
+        if isinstance(value, str) and (len(value) > 8192
+                                       or "\x00" in value):
+            return False
+        if isinstance(value, list) and len(value) > 512:
+            return False
+        if isinstance(value, float) and (
+                value != value or abs(value) == float("inf")):
+            return False
+    r = result
+    # semantic bounds on the consumed field (P1-4 style)
+    if op == "parse_hog_pid":
+        return r["pid"] is None or 0 < r["pid"] <= 2 ** 31
+    if op == "build_kill_command":
+        return r["command"].startswith("kill ") \
+            and r["command"].endswith("echo GONE") \
+            and "\n" not in r["command"]
+    if op == "build_drop_caches":
+        return r["command"] in (
+            "sync; echo 3 > /proc/sys/vm/drop_caches",
+            "sync; sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'")
+    if op == "count_running":
+        return 0 <= r["running"] <= r["total"] <= 100000
+    if op == "service_status":
+        return r["state"] in ("active", "inactive", "failed",
+                              "activating", "deactivating",
+                              "reloading", "unknown")
+    if op == "validate_subdomain":
+        return not r["valid"] or (
+            r["normalized"] == "@"
+            or (0 < len(r["normalized"]) <= 253
+                and r["normalized"] == r["normalized"].lower()))
+    if op == "build_fqdn":
+        return 0 < len(r["fqdn"]) <= 253 and "\n" not in r["fqdn"] \
+            and " " not in r["fqdn"]
+    if op == "parse_cpu_model":
+        return r["model"] is None or 0 < len(r["model"]) <= 64
+    if op == "parse_global_ipv6":
+        return r["address"] is None or (
+            ":" in r["address"] and len(r["address"]) <= 45
+            and all(c in "0123456789abcdefABCDEF:."
+                    for c in r["address"]))
+    if op == "free_profile_name":
+        return r["name"] is None or (
+            0 < len(r["name"]) <= 128
+            and all(c.isascii() and (c.isalnum() or c in "_.-")
+                    for c in r["name"]))
+    if op == "menu_label":
+        return r["lang"] in ("zh", "en") \
+            and r["source"] in ("zh", "en", "missing_key",
+                                "missing_zh") \
+            and r["key"].startswith("menu.")
+    if op == "read_version":
+        return 0 < len(r["version"]) <= 64 \
+            and "\n" not in r["version"]
+    return True
+
+
 def _validate(module, op, result):
+    if (module, op) in _BATCHB_SPEC:
+        return _validate_batchb(module, op, result)
+    if module in _BATCHA_MODULES:
+        return _validate_batcha(module, op, result)
     if module in _BATCH345_KEYS:
         return _validate_batch345(module, op, result)
     spec = _RESULT_SPEC.get((module, op))
@@ -1158,6 +1818,8 @@ def _semantic_ok(module, op, result):
     semantically impossible result (empty lang tag, negative/absurd chat
     id, control chars in cleaned value, inconsistent flags) is rejected
     and Python decides."""
+    if module in globals().get("_BATCHC_MODULES", ()):
+        return _batchc_semantic_ok(module, op, result["value"])
     if (module, op) == ("batch112", "parse_chat_value"):
         v = result["value"]
         if isinstance(v, int):
@@ -1246,6 +1908,155 @@ def _semantic_ok(module, op, result):
         if op == "route_callback" and result["handler"] is not None:
             h = result["handler"]
             return _ascii_ident_ok(h, 128, allow_dot=True)
+    if module in _LEGACY_BATCH_MODULES:
+        return _web_semantic_ok(module, op, result["value"])
+    return True
+
+
+def _plain_str_ok(v, max_len=1024 * 1024):
+    return isinstance(v, str) and len(v) <= max_len and "\x00" not in v
+
+
+def _decision_list_ok(v, ok_len, err_len):
+    # [True, ...] / [False, ...] decision lists from batch crates
+    if not isinstance(v, list) or not v or type(v[0]) is not bool:
+        return False
+    return len(v) == (ok_len if v[0] else err_len)
+
+
+def _web_semantic_ok(module, op, v):
+    """Batch D value-domain checks: shapes, enums, bounds, no NUL.
+
+    A type-correct but impossible value (relative safe_path,
+    percent out of range, unknown stale action, audit line without
+    the AUDIT prefix) is rejected and Python decides."""
+    if isinstance(v, str):
+        if not _plain_str_ok(v):
+            return False
+    elif isinstance(v, (list, dict)):
+        if _has_side_effect_markers(v) or not _is_plain_data(v):
+            return False
+        stack = [v]
+        while stack:
+            cur = stack.pop()
+            if isinstance(cur, str) and not _plain_str_ok(cur):
+                return False
+            if isinstance(cur, list):
+                if len(cur) > 100000:
+                    return False
+                stack.extend(cur)
+            elif isinstance(cur, dict):
+                if len(cur) > 100000:
+                    return False
+                stack.extend(cur.values())
+    if (module, op) in (("batch42", "blocked_url"),
+                        ("batch42", "blocked_host")):
+        return (len(v) == 2 and type(v[0]) is bool
+                and _plain_str_ok(v[1], 4096))
+    if (module, op) == ("batch42", "resolve_validated"):
+        if len(v) != 2 or type(v[0]) is not bool:
+            return False
+        if v[0]:
+            return (isinstance(v[1], list) and 0 < len(v[1]) <= 1024
+                    and all(_plain_str_ok(x, 128) for x in v[1]))
+        return _plain_str_ok(v[1], 4096)
+    if (module, op) == ("batch42", "client_ip"):
+        return len(v) <= 128 and not any(c in v for c in " ,\t\r\n")
+    if (module, op) == ("batch42", "content_disposition"):
+        return v.startswith('attachment; filename="') and \
+            "; filename*=UTF-8''" in v and "\r" not in v and "\n" not in v
+    if (module, op) == ("batch42", "audit_line"):
+        return v.startswith("AUDIT user=") and " action=" in v
+    if module == "batch46":
+        # profile/region display strings: short, single-line
+        return len(v) <= 256 and "\r" not in v and "\n" not in v \
+            if isinstance(v, str) else True
+    if module == "batch47":
+        if op in ("safe_path", "validate_real_path", "parent_join_path"):
+            if not isinstance(v, list) or not v or type(v[0]) is not bool:
+                return False
+            if v[0]:
+                return (len(v) == 2 and _plain_str_ok(v[1], 8192)
+                        and v[1].startswith("/"))
+            if op == "safe_path":
+                return len(v) == 2 and _plain_str_ok(v[1], 4096)
+            # validate/parent error form is [False, 403, msg]
+            return (len(v) == 3 and v[1] == 403
+                    and _plain_str_ok(v[2], 4096))
+        if op == "reject_symlink":
+            return v == [True] or (len(v) == 2 and v[0] is False
+                                   and (_plain_str_ok(v[1], 4096)
+                                        or type(v[1]) is int))
+        if op == "entry_decision":
+            return v == [True] or (len(v) == 3 and v[0] is False
+                                   and v[1] in (403, 404)
+                                   and _plain_str_ok(v[2], 4096))
+        if op == "sftp_error_response":
+            return (len(v) == 2 and v[0] in (400, 403, 404, 502)
+                    and _plain_str_ok(v[1], 8192))
+        if op == "entry_info":
+            return (set(v) == {"name", "size", "mtime", "mode",
+                               "is_symlink", "is_dir", "broken",
+                               "outside", "permissions"}
+                    and _plain_str_ok(v["name"], 4096)
+                    and type(v["size"]) is int and v["size"] >= 0
+                    and type(v["mtime"]) is int and v["mtime"] >= 0
+                    and type(v["mode"]) is int
+                    and all(type(v[k]) is bool for k in
+                            ("is_symlink", "is_dir", "broken", "outside"))
+                    and _plain_str_ok(v["permissions"], 32))
+        if op == "sort_entries":
+            return all(isinstance(e, dict)
+                       and set(e) == {"name", "is_dir"}
+                       and _plain_str_ok(e["name"], 4096)
+                       and type(e["is_dir"]) is bool for e in v)
+        if op == "total_chunks":
+            return 0 <= v <= 1000000
+        if op == "received_bytes":
+            return (len(v) == 2 and type(v[0]) is int and v[0] >= 0
+                    and isinstance(v[1], list)
+                    and all(type(x) is int and x >= 0 for x in v[1]))
+        if op == "upload_progress":
+            return (set(v) == {"uploadId", "filename", "receivedBytes",
+                               "totalBytes", "percent", "chunksReceived",
+                               "totalChunks", "status"}
+                    and _plain_str_ok(v["uploadId"], 128)
+                    and (v["filename"] is None
+                         or _plain_str_ok(v["filename"], 4096))
+                    and type(v["receivedBytes"]) is int
+                    and v["receivedBytes"] >= 0
+                    and type(v["totalBytes"]) is int
+                    and v["totalBytes"] >= 0
+                    and isinstance(v["percent"], (int, float))
+                    and not isinstance(v["percent"], bool)
+                    and 0 <= v["percent"] <= 100000
+                    and type(v["chunksReceived"]) is int
+                    and v["chunksReceived"] >= 0
+                    and type(v["totalChunks"]) is int
+                    and 0 <= v["totalChunks"] <= 1000000
+                    and v["status"] in ("complete", "uploading"))
+        if op == "stale_decision":
+            return v in ("skip", "keep", "delete")
+        if op == "upload_owner_decision":
+            return v == [True] or (len(v) == 3 and v[0] is False
+                                   and v[1] == 404
+                                   and _plain_str_ok(v[2], 4096))
+        if op == "init_upload_validate":
+            if v and v[0] is True:
+                return (len(v) == 2 and isinstance(v[1], dict)
+                        and set(v[1]) == {"filename", "totalChunks",
+                                          "chunkSize"}
+                        and _plain_str_ok(v[1]["filename"], 4096)
+                        and type(v[1]["totalChunks"]) is int
+                        and 0 < v[1]["totalChunks"] <= 1000000
+                        and v[1]["chunkSize"] == 1024 * 1024)
+            return (len(v) == 3 and v[0] is False
+                    and v[1] in (400, 413)
+                    and _plain_str_ok(v[2], 4096))
+        if op == "chunk_validate":
+            return v == [True] or (len(v) == 3 and v[0] is False
+                                   and v[1] == 400
+                                   and _plain_str_ok(v[2], 4096))
     return True
 
 
@@ -1480,6 +2291,1038 @@ _WIRING.update({
          "pure": "parsed cert fields+now -> status dict; file "
                  "search/parse stay Python"},
 })
+
+
+# Batch D wiring (web): batch42 web/security 8/10, batch46
+# web/config 4/13, batch47 web/sftp 18/20 = 30 ops wired at proven
+# pure call sites. Same pattern: IO/DNS/clock/store reads in Python
+# BEFORE dispatch; python_fn pure closure over plain data already
+# read; extract() takes the consumed decision; side effects
+# (raise/log/rmtree/write) in Python AFTER, exactly once in
+# off/shadow/on. Secrets never cross: csrf_token/verify_csrf would
+# need SESSION_SECRET + session token in the subprocess, and the
+# batch46 secret/compartment ops would carry the session secret or
+# compartment OCIDs, so they stay wired=False. *_constants and
+# request_validate have no single pure call site. Full table:
+# RUST-BRIDGE-WIRING.md (batch D section).
+_WIRING.update({
+    ("batch42", "ip_blocked"):
+        {"wired": True, "site": "web.security._ip_is_blocked",
+         "pure": "ip str+allow_loopback -> blocked bool; zone-id/"
+                 "non-str guarded to Python"},
+    ("batch42", "blocked_url"):
+        {"wired": True, "site": "web.security.is_blocked_private_url",
+         "pure": "url+DNS results resolved by Python -> (blocked,"
+                 "reason); DNS/log stay Python; bad port/non-ASCII "
+                 "guarded to Python"},
+    ("batch42", "blocked_host"):
+        {"wired": True, "site": "web.security.is_blocked_private_host",
+         "pure": "host+DNS results resolved by Python -> (blocked,"
+                 "reason); uppercase/non-ASCII guarded to Python"},
+    ("batch42", "resolve_validated"):
+        {"wired": True, "site": "web.security.resolve_validated_ips",
+         "pure": "host+DNS results resolved by Python -> deduped "
+                 "IPs or error text; raise stays Python"},
+    ("batch42", "sanitize_error_text"):
+        {"wired": True, "site": "web.security.sanitize_error_text",
+         "pure": "text -> redacted text; chars where Python \\w "
+                 "differs from Rust alphanumeric guarded to Python"},
+    ("batch42", "client_ip"):
+        {"wired": True, "site": "web.security.get_client_ip",
+         "pure": "direct+XFF+trusted list read by Python -> client "
+                 "IP; non-ASCII XFF guarded to Python"},
+    ("batch42", "csrf_token"):
+        {"wired": False, "site": "none: would send SESSION_SECRET "
+         "+ session token to the Rust subprocess; master secret "
+         "never crosses",
+         "pure": "fail-closed by design"},
+    ("batch42", "verify_csrf"):
+        {"wired": False, "site": "none: would send SESSION_SECRET "
+         "+ session token to the Rust subprocess; master secret "
+         "never crosses",
+         "pure": "fail-closed by design"},
+    ("batch42", "content_disposition"):
+        {"wired": True, "site": "web.security.content_disposition",
+         "pure": "filename str/None -> RFC5987 header value"},
+    ("batch42", "audit_line"):
+        {"wired": True, "site": "web.security.audit_log",
+         "pure": "action/user/detail -> AUDIT line; logger call "
+                 "stays Python exactly once"},
+    ("batch46", "env_defaults"):
+        {"wired": False, "site": "none: env dict may carry secrets; "
+         "no pure call site consumes it",
+         "pure": "fail-closed"},
+    ("batch46", "read_secret"):
+        {"wired": False, "site": "none: reads the session secret; "
+         "secret never crosses",
+         "pure": "fail-closed by design"},
+    ("batch46", "persist_secret"):
+        {"wired": False, "site": "none: writes the session secret; "
+         "secret never crosses",
+         "pure": "fail-closed by design"},
+    ("batch46", "resolve_compartment"):
+        {"wired": False, "site": "none: compartment OCID would "
+         "cross both ways",
+         "pure": "fail-closed"},
+    ("batch46", "env_compartments"):
+        {"wired": False, "site": "none: env lines carry compartment "
+         "OCIDs",
+         "pure": "fail-closed"},
+    ("batch46", "env_compartments_fallback"):
+        {"wired": False, "site": "none: env dict carries compartment "
+         "OCIDs",
+         "pure": "fail-closed"},
+    ("batch46", "effective_default_profile"):
+        {"wired": True, "site": "web.config.effective_default_profile",
+         "pure": "redacted profiles {name:{region}} -> default name; "
+                 "compartment_id never crosses"},
+    ("batch46", "build_profiles"):
+        {"wired": False, "site": "none: result carries compartment "
+         "OCIDs",
+         "pure": "fail-closed"},
+    ("batch46", "profile_config"):
+        {"wired": False, "site": "none: result carries compartment "
+         "OCID",
+         "pure": "fail-closed"},
+    ("batch46", "region_label"):
+        {"wired": True, "site": "web.config.get_region_label",
+         "pure": "region str -> display label; non-str guarded"},
+    ("batch46", "profile_needs_suffix"):
+        {"wired": True, "site": "web.config._needs_profile_suffix",
+         "pure": "redacted profiles+name -> bool; unknown name "
+                 "guarded to Python (raises there)"},
+    ("batch46", "profile_display_name"):
+        {"wired": True, "site": "web.config.profile_display_name",
+         "pure": "redacted profiles+name+count -> display name; "
+                 "unknown name/non-int count guarded to Python"},
+    ("batch46", "web_config_constants"):
+        {"wired": False, "site": "none: constants table, no call "
+         "site consumes a decision",
+         "pure": "fail-closed"},
+    ("batch47", "is_within"):
+        {"wired": True, "site": "web.sftp._is_within",
+         "pure": "home+path -> bool; home='/' and '//' guarded to "
+                 "Python (normpath quirk differs)"},
+    ("batch47", "safe_path"):
+        {"wired": True, "site": "web.sftp.resolve_safe_path",
+         "pure": "home+requested -> [ok,path|error]; raise stays "
+                 "Python; root/'//' guarded"},
+    ("batch47", "validate_real_path"):
+        {"wired": True, "site": "web.sftp._resolve_real_path",
+         "pure": "home+real (normalize by Python) -> decision; "
+                 "raise stays Python"},
+    ("batch47", "parent_join_path"):
+        {"wired": True, "site": "web.sftp._resolve_parent",
+         "pure": "home+real_parent (normalize by Python)+safe -> "
+                 "joined path decision; raise stays Python"},
+    ("batch47", "reject_symlink"):
+        {"wired": True, "site": "web.sftp._reject_target_symlink",
+         "pure": "lstat mode/errno read by Python -> allow/symlink/"
+                 "reraise; raise stays Python"},
+    ("batch47", "is_text_file"):
+        {"wired": True, "site": "web.sftp._is_text_file",
+         "pure": "filename -> bool; non-ASCII extension guarded"},
+    ("batch47", "entry_decision"):
+        {"wired": True, "site": "web.sftp._get_entry",
+         "pure": "exists/owned/username_given booleans -> decision; "
+                 "session record never crosses"},
+    ("batch47", "sftp_error_response"):
+        {"wired": True, "site": "web.sftp._sftp_error",
+         "pure": "exc kind/errno/action/sanitized text -> "
+                 "[status,detail]; logging stays Python"},
+    ("batch47", "entry_info"):
+        {"wired": True, "site": "web.sftp._entry_info",
+         "pure": "attr fields+stat/normalize outcomes read by "
+                 "Python -> entry dict (outside renamed "
+                 "outside_home, mode dropped)"},
+    ("batch47", "sort_entries"):
+        {"wired": True, "site": "web.sftp.api_sftp_list",
+         "pure": "redacted {name,is_dir} list -> name order; "
+                 "duplicate names guarded to Python"},
+    ("batch47", "upload_id_valid"):
+        {"wired": True, "site": "web.sftp._upload_dir",
+         "pure": "upload_id str -> bool; raise stays Python"},
+    ("batch47", "total_chunks"):
+        {"wired": True, "site": "web.sftp._total_chunks",
+         "pure": "int size -> chunk count; non-int guarded"},
+    ("batch47", "received_bytes"):
+        {"wired": True, "site": "web.sftp._received_bytes",
+         "pure": "scanned part sizes/indexes -> [bytes,indexes]; "
+                 "disk scan stays Python"},
+    ("batch47", "upload_progress"):
+        {"wired": True, "site": "web.sftp._upload_progress",
+         "pure": "id+meta size/filename+scanned parts -> progress "
+                 "dict; percent rounding boundary guarded"},
+    ("batch47", "stale_decision"):
+        {"wired": True, "site": "web.sftp._cleanup_stale_uploads",
+         "pure": "name/created/mtime/now read by Python -> "
+                 "skip/keep/delete; rmtree stays Python"},
+    ("batch47", "upload_owner_decision"):
+        {"wired": True, "site": "web.sftp._get_upload_or_404",
+         "pure": "session equality redacted to match/other -> "
+                 "decision; session id never crosses"},
+    ("batch47", "init_upload_validate"):
+        {"wired": True, "site": "web.sftp.api_sftp_upload_init",
+         "pure": "filename+size -> validated basename/chunks or "
+                 "[status,error]; mkdir/meta write stay Python"},
+    ("batch47", "chunk_validate"):
+        {"wired": True, "site": "web.sftp.api_sftp_upload_chunk",
+         "pure": "total/index/data_len (read by Python) -> "
+                 "decision; file write stays Python"},
+    ("batch47", "request_validate"):
+        {"wired": False, "site": "none: validation is scattered "
+         "across route handlers, no single pure call site",
+         "pure": "fail-closed"},
+    ("batch47", "sftp_constants"):
+        {"wired": False, "site": "none: constants table, no call "
+         "site consumes a decision",
+         "pure": "fail-closed"},
+})
+
+# ---- batch C (oci): batch21/22/24/27/30/31/32/34/35/37/38 ----
+# Every op of the eleven oci crates is registered (registry complete);
+# only ops wired at a proven pure Python call site in oci/ are
+# wired=True (42). The rest stay wired=False fail-closed: no pure
+# call site, a duplicate of an already-wired machine-ops/oci-readonly
+# op, a hot-path transform, or a decision whose inputs Python cannot
+# supply without inventing behaviour (see RUST-BRIDGE-WIRING.md).
+# These crates now echo schema_version+op (patched main.rs); the
+# legacy bare envelope path in _envelope_result also accepts that
+# echoed form and still wraps result as {"ok":True,"value":...}.
+_BINARIES.update({
+    "batch21": "batch21-core", "batch22": "batch22-core",
+    "batch24": "batch24-core", "batch27": "batch27-core",
+    "batch30": "batch30-core", "batch31": "batch31-core",
+    "batch32": "batch32-core", "batch34": "batch34-core",
+    "batch35": "batch35-core", "batch37": "batch37-core",
+    "batch38": "batch38-core",
+})
+_LEGACY_BATCH_MODULES |= {
+    "batch21", "batch22", "batch24", "batch27", "batch30", "batch31",
+    "batch32", "batch34", "batch35", "batch37", "batch38"}
+_OPS.update({
+    "batch21": {"parse_public_ip_ranges", "extract_segments",
+                "cache_status", "load_decision", "is_valid_user_ocid",
+                "short_ocid", "parse_protected_admin_list",
+                "bootstrap_allowed", "is_protected_admin",
+                "require_not_protected", "caller_may_manage",
+                "filter_protected_users"},
+    "batch22": {"ocid_region", "image_field", "arch_from_name",
+                "select_region_image", "resolve_fallback"},
+    "batch24": {"action_label", "role_allowed", "authorize",
+                "billing_allowed"},
+    "batch27": {"extract_data", "simplify_backup", "is_counted_backup",
+                "default_backup_name", "list_backups", "backup_quota",
+                "validate_backup_type", "wait_decision",
+                "retry_decision"},
+    "batch30": {"extract_list", "is_valid_email", "is_valid_domain",
+                "simplify_sender", "simplify_domain", "simplify_dkim",
+                "active_dkim", "dns_records", "smtp_host",
+                "ensure_dkim_decision"},
+    "batch31": {"parse_allowlist", "bound_profile", "profile_allowed",
+                "resolve_profile", "extract_data",
+                "validate_bucket_name", "simplify_bucket",
+                "simplify_object", "namespace_decision",
+                "upload_validate"},
+    "batch32": {"simplify_boot_volume", "simplify_volumes",
+                "simplify_attachments", "orphan_volumes", "total_gb",
+                "validate_resize", "validate_vpus"},
+    "batch34": {"slim_instances", "state_of", "validate_rename",
+                "validate_resize", "batch_summary", "find_by_name",
+                "launch_args", "action_args"},
+    "batch35": {"parse_tftp_node", "volume_quota", "backups_by_source",
+                "delete_safety", "delete_guard", "is_orphan_volume",
+                "orphan_total_gb", "infer_arch", "efi_commands",
+                "diskless_plan"},
+    "batch37": {"simplify_vnics", "public_ip_of", "simplify_public_ips",
+                "unbound_reserved", "simplify_private_ips",
+                "primary_of", "instance_ipv6",
+                "has_default_ipv6_route", "has_ipv6_egress",
+                "pick_free_64", "ip_matches_prefix",
+                "validate_ipv6_create", "attach_public_ips"},
+    "batch38": {"validate_cli_args", "sanitize_error",
+                "classified_message", "classify_error",
+                "validate_proxy", "snake_to_kebab",
+                "proxy_env_decision"},
+})
+_NT = type(None)
+_ANY = (str, int, float, bool, list, dict, _NT)
+_RESULT_SPEC.update({
+    ("batch21", "parse_public_ip_ranges"): {"ok": bool, "value": (dict, _NT)},
+    ("batch21", "extract_segments"): {"ok": bool, "value": list},
+    ("batch21", "cache_status"): {"ok": bool, "value": list},
+    ("batch21", "load_decision"): {"ok": bool, "value": list},
+    ("batch21", "is_valid_user_ocid"): {"ok": bool, "value": bool},
+    ("batch21", "short_ocid"): {"ok": bool, "value": str},
+    ("batch21", "parse_protected_admin_list"): {"ok": bool, "value": list},
+    ("batch21", "bootstrap_allowed"): {"ok": bool, "value": bool},
+    ("batch21", "is_protected_admin"): {"ok": bool, "value": bool},
+    ("batch21", "require_not_protected"): {"ok": bool, "value": list},
+    ("batch21", "caller_may_manage"): {"ok": bool, "value": bool},
+    ("batch21", "filter_protected_users"): {"ok": bool, "value": list},
+    ("batch22", "ocid_region"): {"ok": bool, "value": (str, _NT)},
+    ("batch22", "image_field"): {"ok": bool, "value": _ANY},
+    ("batch22", "arch_from_name"): {"ok": bool, "value": (str, _NT)},
+    ("batch22", "select_region_image"): {"ok": bool, "value": list},
+    ("batch22", "resolve_fallback"): {"ok": bool, "value": list},
+    ("batch24", "action_label"): {"ok": bool, "value": str},
+    ("batch24", "role_allowed"): {"ok": bool, "value": bool},
+    ("batch24", "authorize"): {"ok": bool, "value": list},
+    ("batch24", "billing_allowed"): {"ok": bool, "value": list},
+    ("batch27", "extract_data"): {"ok": bool, "value": _ANY},
+    ("batch27", "simplify_backup"): {"ok": bool, "value": dict},
+    ("batch27", "is_counted_backup"): {"ok": bool, "value": bool},
+    ("batch27", "default_backup_name"): {"ok": bool, "value": str},
+    ("batch27", "list_backups"): {"ok": bool, "value": list},
+    ("batch27", "backup_quota"): {"ok": bool, "value": dict},
+    ("batch27", "validate_backup_type"): {"ok": bool, "value": list},
+    ("batch27", "wait_decision"): {"ok": bool, "value": list},
+    ("batch27", "retry_decision"): {"ok": bool, "value": str},
+    ("batch30", "extract_list"): {"ok": bool, "value": list},
+    ("batch30", "is_valid_email"): {"ok": bool, "value": bool},
+    ("batch30", "is_valid_domain"): {"ok": bool, "value": bool},
+    ("batch30", "simplify_sender"): {"ok": bool, "value": dict},
+    ("batch30", "simplify_domain"): {"ok": bool, "value": dict},
+    ("batch30", "simplify_dkim"): {"ok": bool, "value": dict},
+    ("batch30", "active_dkim"): {"ok": bool, "value": (dict, _NT)},
+    ("batch30", "dns_records"): {"ok": bool, "value": list},
+    ("batch30", "smtp_host"): {"ok": bool, "value": list},
+    ("batch30", "ensure_dkim_decision"): {"ok": bool, "value": list},
+    ("batch31", "parse_allowlist"): {"ok": bool, "value": (list, _NT)},
+    ("batch31", "bound_profile"): {"ok": bool, "value": str},
+    ("batch31", "profile_allowed"): {"ok": bool, "value": bool},
+    ("batch31", "resolve_profile"): {"ok": bool, "value": list},
+    ("batch31", "extract_data"): {"ok": bool, "value": _ANY},
+    ("batch31", "validate_bucket_name"): {"ok": bool, "value": list},
+    ("batch31", "simplify_bucket"): {"ok": bool, "value": dict},
+    ("batch31", "simplify_object"): {"ok": bool, "value": dict},
+    ("batch31", "namespace_decision"): {"ok": bool, "value": list},
+    ("batch31", "upload_validate"): {"ok": bool, "value": list},
+    ("batch32", "simplify_boot_volume"): {"ok": bool, "value": dict},
+    ("batch32", "simplify_volumes"): {"ok": bool, "value": list},
+    ("batch32", "simplify_attachments"): {"ok": bool, "value": list},
+    ("batch32", "orphan_volumes"): {"ok": bool, "value": list},
+    ("batch32", "total_gb"): {"ok": bool, "value": (int, float)},
+    ("batch32", "validate_resize"): {"ok": bool, "value": list},
+    ("batch32", "validate_vpus"): {"ok": bool, "value": list},
+    ("batch34", "slim_instances"): {"ok": bool, "value": list},
+    ("batch34", "state_of"): {"ok": bool, "value": (str, _NT)},
+    ("batch34", "validate_rename"): {"ok": bool, "value": list},
+    ("batch34", "validate_resize"): {"ok": bool, "value": list},
+    ("batch34", "batch_summary"): {"ok": bool, "value": dict},
+    ("batch34", "find_by_name"): {"ok": bool, "value": (dict, _NT)},
+    ("batch34", "launch_args"): {"ok": bool, "value": list},
+    ("batch34", "action_args"): {"ok": bool, "value": (list, _NT)},
+    ("batch35", "parse_tftp_node"): {"ok": bool, "value": (str, _NT)},
+    ("batch35", "volume_quota"): {"ok": bool, "value": dict},
+    ("batch35", "backups_by_source"): {"ok": bool, "value": list},
+    ("batch35", "delete_safety"): {"ok": bool, "value": dict},
+    ("batch35", "delete_guard"): {"ok": bool, "value": list},
+    ("batch35", "is_orphan_volume"): {"ok": bool, "value": bool},
+    ("batch35", "orphan_total_gb"): {"ok": bool, "value": (int, float)},
+    ("batch35", "infer_arch"): {"ok": bool, "value": (str, _NT)},
+    ("batch35", "efi_commands"): {"ok": bool, "value": list},
+    ("batch35", "diskless_plan"): {"ok": bool, "value": dict},
+    ("batch37", "simplify_vnics"): {"ok": bool, "value": list},
+    ("batch37", "public_ip_of"): {"ok": bool, "value": (str, _NT)},
+    ("batch37", "simplify_public_ips"): {"ok": bool, "value": list},
+    ("batch37", "unbound_reserved"): {"ok": bool, "value": list},
+    ("batch37", "simplify_private_ips"): {"ok": bool, "value": list},
+    ("batch37", "primary_of"): {"ok": bool, "value": list},
+    ("batch37", "instance_ipv6"): {"ok": bool, "value": (str, _NT)},
+    ("batch37", "has_default_ipv6_route"): {"ok": bool, "value": bool},
+    ("batch37", "has_ipv6_egress"): {"ok": bool, "value": bool},
+    ("batch37", "pick_free_64"): {"ok": bool, "value": (str, _NT)},
+    ("batch37", "ip_matches_prefix"): {"ok": bool, "value": list},
+    ("batch37", "validate_ipv6_create"): {"ok": bool, "value": list},
+    ("batch37", "attach_public_ips"): {"ok": bool, "value": list},
+    ("batch38", "validate_cli_args"): {"ok": bool, "value": list},
+    ("batch38", "sanitize_error"): {"ok": bool, "value": str},
+    ("batch38", "classified_message"): {"ok": bool, "value": str},
+    ("batch38", "classify_error"): {"ok": bool, "value": str},
+    ("batch38", "validate_proxy"): {"ok": bool, "value": list},
+    ("batch38", "snake_to_kebab"): {"ok": bool, "value": _ANY},
+    ("batch38", "proxy_env_decision"): {"ok": bool, "value": dict},
+})
+
+_BATCHC_MODULES = {"batch21", "batch22", "batch24", "batch27",
+                   "batch30", "batch31", "batch32", "batch34",
+                   "batch35", "batch37", "batch38"}
+# [bool, str] decision pairs (write-guard triggers: Python raises /
+# executes exactly once after dispatch, in every mode).
+_BATCHC_PAIR_STR = {
+    ("batch21", "require_not_protected"),
+    ("batch22", "select_region_image"), ("batch22", "resolve_fallback"),
+    ("batch24", "authorize"), ("batch27", "validate_backup_type"),
+    ("batch30", "smtp_host"), ("batch31", "validate_bucket_name"),
+    ("batch34", "validate_rename"), ("batch34", "validate_resize"),
+    ("batch38", "validate_proxy")}
+
+
+def _batchc_semantic_ok(module, op, v):
+    """batch C value-domain checks beyond exact type (P1-4)."""
+    if not _is_plain_data(v) or _has_side_effect_markers(v):
+        return False
+    if isinstance(v, str):
+        if len(v) > 1024 * 1024 or "\x00" in v:
+            return False
+    if isinstance(v, list) and len(v) > 10000:
+        return False
+    if (module, op) in _BATCHC_PAIR_STR:
+        return (len(v) == 2 and type(v[0]) is bool
+                and isinstance(v[1], str) and len(v[1]) <= 8192
+                and "\x00" not in v[1])
+    if (module, op) in (("batch32", "validate_resize"),
+                        ("batch32", "validate_vpus")):
+        if len(v) != 2 or type(v[0]) is not bool:
+            return False
+        if v[0]:
+            return type(v[1]) is int and 1 <= v[1] <= 10 ** 9 and (
+                op != "validate_vpus" or v[1] in (10, 20, 30))
+        return isinstance(v[1], str) and len(v[1]) <= 8192
+    if (module, op) == ("batch31", "resolve_profile"):
+        return (len(v) == 2
+                and (v[0] is None or isinstance(v[0], str))
+                and (v[1] is None or isinstance(v[1], str))
+                and (v[0] is None) is not (v[1] is None)
+                or v == ["", None])
+    if (module, op) == ("batch37", "ip_matches_prefix"):
+        return (len(v) == 2 and type(v[0]) is bool
+                and (v[1] is None or isinstance(v[1], str)))
+    if (module, op) == ("batch35", "delete_guard"):
+        if len(v) != 2 or type(v[0]) is not bool:
+            return False
+        if v[0]:
+            return (isinstance(v[1], dict)
+                    and set(v[1]) == {"deleted", "was_backup_source"}
+                    and v[1]["deleted"] is True
+                    and type(v[1]["was_backup_source"]) is bool)
+        return isinstance(v[1], str) and len(v[1]) <= 8192
+    if (module, op) == ("batch35", "volume_quota"):
+        return (set(v) == {"ok", "used_gb", "remaining_gb", "needed_gb"}
+                and type(v["ok"]) is bool
+                and all(type(v[k]) in (int, float)
+                        and abs(v[k]) <= 10 ** 9
+                        for k in ("used_gb", "remaining_gb", "needed_gb")))
+    if (module, op) == ("batch35", "delete_safety"):
+        return (set(v) == {"is_backup_source", "backups", "warning"}
+                and type(v["is_backup_source"]) is bool
+                and isinstance(v["backups"], list)
+                and len(v["backups"]) <= 10000
+                and isinstance(v["warning"], str)
+                and v["is_backup_source"] is bool(v["backups"])
+                and bool(v["warning"]) is bool(v["backups"]))
+    if (module, op) == ("batch22", "arch_from_name"):
+        return v in ("aarch64", "x86_64", None)
+    if (module, op) == ("batch35", "infer_arch"):
+        return v in ("amd", "arm", None)
+    if (module, op) == ("batch21", "short_ocid"):
+        return v.startswith("…") and len(v) <= 8
+    if (module, op) == ("batch21", "extract_segments"):
+        return all(isinstance(x, str) and ":" not in x
+                   and len(x) <= 64 for x in v)
+    if (module, op) == ("batch32", "total_gb"):
+        return type(v) in (int, float) and 0 <= v <= 10 ** 9
+    if (module, op) == ("batch31", "parse_allowlist"):
+        return v is None or all(isinstance(x, str) and x
+                                and len(x) <= 256 for x in v)
+    if (module, op) == ("batch27", "validate_backup_type"):
+        return True  # pair shape above; value checked by caller enum
+    return True
+
+
+def _batchc_wiring():
+    wired = {
+        ("batch21", "extract_segments"):
+            "oci.public_ip_ranges._extract_segments",
+        ("batch21", "is_valid_user_ocid"):
+            "oci.protected_admins.is_valid_user_ocid",
+        ("batch21", "short_ocid"): "oci.protected_admins.short_ocid",
+        ("batch21", "is_protected_admin"):
+            "oci.protected_admins.is_protected_admin",
+        ("batch21", "require_not_protected"):
+            "oci.protected_admins.require_not_protected_admin",
+        ("batch22", "ocid_region"): "oci.images._ocid_region",
+        ("batch22", "arch_from_name"):
+            "oci.instance.image_arch_from_name",
+        ("batch22", "select_region_image"):
+            "oci.images.get_region_image (post-list selection)",
+        ("batch22", "resolve_fallback"):
+            "oci.images.resolve_region_image_id (fallback guard)",
+        ("batch24", "authorize"):
+            "oci.iam_authz.authorize_iam_action (IAM write guard)",
+        ("batch27", "list_backups"):
+            "oci.boot_backup.list_boot_volume_backups (post-list)",
+        ("batch27", "validate_backup_type"):
+            "oci.boot_backup.validate_backup_type (create guard)",
+        ("batch30", "is_valid_email"): "oci.email.is_valid_email",
+        ("batch30", "is_valid_domain"): "oci.email.is_valid_domain",
+        ("batch30", "smtp_host"): "oci.email.smtp_host_for_region",
+        ("batch31", "parse_allowlist"):
+            "oci.iam_profile_binding.parse_profile_allowlist",
+        ("batch31", "bound_profile"):
+            "oci.iam_profile_binding.server_bound_profile",
+        ("batch31", "profile_allowed"):
+            "oci.iam_profile_binding.is_profile_allowed",
+        ("batch31", "resolve_profile"):
+            "oci.iam_profile_binding.resolve_data_profile",
+        ("batch31", "validate_bucket_name"):
+            "oci.objectstorage._validate_bucket_name (write guard)",
+        ("batch32", "simplify_volumes"): "oci.volume.list_volumes",
+        ("batch32", "simplify_attachments"):
+            "oci.volume.list_boot_volume_attachments",
+        ("batch32", "orphan_volumes"):
+            "oci.volume.list_orphan_boot_volumes (post-list filter)",
+        ("batch32", "total_gb"):
+            "oci.volume.total_boot_volume_gb (post-list sum)",
+        ("batch32", "validate_resize"):
+            "oci.volume.resize_boot_volume (write guard)",
+        ("batch32", "validate_vpus"):
+            "oci.volume.update_boot_volume_vpus (write guard)",
+        ("batch34", "slim_instances"): "oci.instance.slim_instances",
+        ("batch34", "validate_rename"):
+            "oci.instance.rename_instance (write guard)",
+        ("batch34", "validate_resize"):
+            "oci.instance.resize_instance (write guard)",
+        ("batch35", "parse_tftp_node"): "oci.rescue._parse_tftp_node",
+        ("batch35", "volume_quota"):
+            "oci.rescue.check_volume_quota (post-usage decision)",
+        ("batch35", "delete_safety"):
+            "oci.rescue.check_delete_volume_safety (post-list)",
+        ("batch35", "delete_guard"):
+            "oci.rescue.delete_boot_volume_guarded (delete guard)",
+        ("batch35", "infer_arch"): "oci.rescue._infer_arch",
+        ("batch37", "simplify_vnics"): "oci.network.list_vnics",
+        ("batch37", "has_default_ipv6_route"):
+            "oci.network._has_ipv6_default_route",
+        ("batch37", "has_ipv6_egress"):
+            "oci.network._has_ipv6_egress_rule",
+        ("batch37", "pick_free_64"): "oci.network._pick_free_ipv6_64",
+        ("batch37", "ip_matches_prefix"):
+            "oci.network.ip_matches_prefix",
+        ("batch38", "sanitize_error"): "oci.client.sanitize_error_text",
+        ("batch38", "classified_message"):
+            "oci.client._classified_message",
+        ("batch38", "validate_proxy"): "oci.client.validate_proxy_url",
+    }
+    reasons = {
+        "parse_public_ip_ranges": "JSON parse of a fetched/cached file; "
+            "Python owns fetch+cache IO, no separate pure site",
+        "cache_status": "cache file stat/clock decision inside "
+            "_load_segments/get_cache_status; no isolated pure site",
+        "load_decision": "fetch/cache orchestration, IO interleaved",
+        "parse_protected_admin_list": "file read+status inside "
+            "load_protected_admins_with_status; corrupt/missing "
+            "fail-closed handling stays Python",
+        "bootstrap_allowed": "env+status decision inside "
+            "caller_may_manage_admins/resolve_actor_role, not isolated",
+        "caller_may_manage": "status/bootstrap/allow_empty semantics "
+            "span protected_admins+iam_roles; no single pure site",
+        "filter_protected_users": "list filtering reads the protected "
+            "list from disk when not injected; user dicts may carry "
+            "non-plain values",
+        "image_field": "trivial field pick inside select_region_image, "
+            "already covered by that op; per-field dispatch is waste",
+        "action_label": "label table lookup inside authorize, covered "
+            "by the authorize op",
+        "role_allowed": "role matrix inside authorize, covered by "
+            "the authorize op",
+        "billing_allowed": "authorize_billing_read delegates to "
+            "authorize_iam_action; covered by the authorize op",
+        "extract_data": "trivial unwrap at many SDK/CLI sites, values "
+            "may be non-plain; no single decision site",
+        "simplify_backup": "inside list_backups op",
+        "is_counted_backup": "inside list_backups op",
+        "default_backup_name": "clock read is the decision input; "
+            "name formatting alone has no guard value",
+        "backup_quota": "quota tuple built from list_backups result "
+            "in Python; spec dict shape differs from the real tuple",
+        "wait_decision": "polling loop with sleep/clock in Python; "
+            "state fetch interleaved",
+        "retry_decision": "retry loop around a write call; attempt "
+            "state and last-error raising stay Python",
+        "extract_list": "trivial unwrap, values may be non-plain",
+        "simplify_sender": "inline dict shaping in list_senders; "
+            "no list-level op in the crate",
+        "simplify_domain": "per-item shaping, would spawn per domain",
+        "simplify_dkim": "per-item shaping, would spawn per DKIM",
+        "active_dkim": "DKIM selection inside ensure_dkim with "
+            "create/write interleaved",
+        "dns_records": "record building inside dkim_dns_records; "
+            "spec record shape is reconstructed, not proven vs real",
+        "ensure_dkim_decision": "create-DKIM write decision; Python "
+            "must re-check domain state before the write anyway",
+        "simplify_bucket": "inline shaping in list_buckets",
+        "simplify_object": "inline shaping in list_objects",
+        "namespace_decision": "namespace fetch IO interleaved",
+        "upload_validate": "file existence stat is Python IO; bucket "
+            "name guard already wired separately",
+        "simplify_boot_volume": "per-item shaping inside "
+            "simplify_boot_volumes; no list-level crate op",
+        "state_of": "trivial field pick after SDK get",
+        "batch_summary": "summary of executed batch writes; results "
+            "are produced by Python execution, not a pre-decision",
+        "find_by_name": "scan over slim_instances output in Python",
+        "launch_args": "CLI argv building for a write; Python "
+            "executes, argv must stay Python-owned",
+        "action_args": "CLI argv building for instance writes; "
+            "Python-owned",
+        "backups_by_source": "inside delete_safety op",
+        "is_orphan_volume": "orphan detail check inside rescue "
+            "planning with attachment IO interleaved",
+        "orphan_total_gb": "sum over orphan list already produced "
+            "by Python listing",
+        "efi_commands": "EFI guide text generation, display only",
+        "diskless_plan": "rescue plan text/decision with instance "
+            "detail IO interleaved; spec shape reconstructed",
+        "public_ip_of": "primary-VNIC pick over simplify_vnics "
+            "output in Python",
+        "simplify_public_ips": "inline shaping in list_public_ips "
+            "with assigned-entity rename; no proven guard value",
+        "unbound_reserved": "filter over list_public_ips output",
+        "simplify_private_ips": "inline shaping in list_private_ips",
+        "primary_of": "primary pick with raise sites spread across "
+            "network write paths",
+        "instance_ipv6": "first-address pick over SDK list output",
+        "validate_ipv6_create": "CLI argv building for a write; "
+            "Python-owned",
+        "attach_public_ips": "parallel public-IP fetch orchestration, "
+            "IO interleaved and mutates instances in place",
+        "validate_cli_args": "CLI argv allowlist is a security "
+            "boundary; the 84+12 arg tables are reconstructed from "
+            "v3.42 and must not drift from the Python table",
+        "classify_error": "duplicate of wired oci-readonly/"
+            "parse_response at oci.client.classify_error",
+        "snake_to_kebab": "hot SDK-dict transform with identity-"
+            "sharing semantics; per-call exec would slow every read",
+        "proxy_env_decision": "env/proxy use-time checks interleaved "
+            "with process env reads in Python",
+    }
+    out = {}
+    for module, ops in _OPS.items():
+        if module not in _BATCHC_MODULES:
+            continue
+        for op in ops:
+            if (module, op) in wired:
+                out[(module, op)] = {
+                    "wired": True, "site": wired[(module, op)],
+                    "pure": "plain-data decision; IO/clock/env reads "
+                            "before dispatch, side effects (raise/"
+                            "write/delete) in Python after, once"}
+            else:
+                out[(module, op)] = {
+                    "wired": False,
+                    "site": "none: " + reasons.get(
+                        op, "no proven pure call site"),
+                    "pure": "unproven at a dispatch call site; "
+                            "fail-closed"}
+    return out
+
+
+# Batch B wiring (tgbot batches 101-110/114): 22 ops wired at proven
+# pure tgbot call sites; differential vs the REAL Python functions
+# (fixture inputs deduped + edges, consumed field only) 277/277
+# zero mismatch, three-state shadow/on proof in
+# rust/batchb_shadow_differential.py. Pattern per site: IO/clock/
+# env/store reads stay in Python BEFORE dispatch; payload is plain
+# data already read (secrets never cross: proxy URLs with "@"
+# credentials, private-key text, OCI config text stay Python);
+# error text is re-derived by Python, only the decision crosses;
+# every side effect happens in Python AFTER dispatch, exactly once
+# in off/shadow/on. Inputs where Rust semantics differ from Python
+# are guarded at the site and stay on the Python path (guard noted
+# per op). Unwired remainder of batch100-114: calls/logs marker
+# ops (all of batch100/106/111), stale-text mirrors (welcome/help/
+# oracle_menu/action_verb/guard_label/cf_error/build_result_text),
+# secret-bearing payloads (parse_oci_config/extract_oci_block),
+# bogus spec (validate_pasted_key: valid=true for garbage), and
+# ops with no pure consumed call site -- all unregistered here,
+# hence fail-closed in every mode.
+_WIRING.update({
+    ("batch101", "validate_proxy"):
+        {"wired": True, "site": "tgbot.handlers_client.validate_proxy_url",
+         "pure": "url -> valid bool; error text re-derived Python; "
+                 "guard: no '@' credentials, no whitespace, "
+                 "non-empty host part (Rust is stricter there)"},
+    ("batch101", "fmt_key_line"):
+        {"wired": True, "site": "tgbot.handlers_client.fmt_ssh_key_line",
+         "pure": "public-key entry+idx -> display line; guard: "
+                 "idx int>=0, entry.key str"},
+    ("batch102", "free_profile_name"):
+        {"wired": True, "site": "tgbot.handlers_client._free_profile_name",
+         "pure": "base+taken names -> first free BASE_n; guard: "
+                 "base in [A-Za-z0-9_.-]+ (other bases never match "
+                 "PROFILE_NAME_RE and Python loops forever)"},
+    ("batch102", "has_section_ci"):
+        {"wired": True, "site": "tgbot.handlers_client._has_section_ci",
+         "pure": "section names already read by Python -> "
+                 "case-insensitive membership bool"},
+    ("batch102", "valid_pem"):
+        {"wired": True, "site": "tgbot.handlers_client._is_valid_pem_file",
+         "pure": "first line already read by Python -> PEM header "
+                 "bool; file content beyond line 1 never crosses"},
+    ("batch102", "is_default_target"):
+        {"wired": True,
+         "site": "tgbot.handlers_client._is_default_oci_config_target",
+         "pure": "abspath(managed)==abspath(target) decided on "
+                 "paths already resolved by Python"},
+    ("batch104", "parse_hog_pid"):
+        {"wired": True, "site": "tgbot.handlers_client.parse_memhog_pid",
+         "pure": "command output -> pid|None; guard: ASCII and "
+                 "digit runs <=15 (Python int() accepts unicode "
+                 "digits / unbounded ints, Rust does not)"},
+    ("batch104", "parse_kill_output"):
+        {"wired": True, "site": "tgbot.handlers_client.parse_kill_output",
+         "pure": "command output -> 'KILLED' membership bool"},
+    ("batch104", "build_kill_command"):
+        {"wired": True, "site": "tgbot.handlers_client.build_kill_command",
+         "pure": "pid -> kill command string; guard: pid int>0 "
+                 "(Python int() coercion stays Python)"},
+    ("batch104", "build_drop_caches"):
+        {"wired": True,
+         "site": "tgbot.handlers_client.build_drop_caches_command",
+         "pure": "use_sudo bool -> one of two fixed command strings"},
+    ("batch107", "count_running"):
+        {"wired": True,
+         "site": "tgbot.handlers_menu._count_running_instances",
+         "pure": "lifecycle-state values only (ids/names stripped "
+                 "by Python) -> RUNNING count; OCI call stays Python"},
+    ("batch107", "password_expired"):
+        {"wired": True,
+         "site": "tgbot.handlers_menu.admin_password_file_expired",
+         "pure": "mtime/now/ttl already read by Python -> "
+                 "(now-mtime)>ttl; missing file stays Python, "
+                 "path never crosses (payload path='')"},
+    ("batch107", "read_version"):
+        {"wired": True, "site": "tgbot.handlers_menu.read_panel_version",
+         "pure": "VERSION content already read by Python -> "
+                 "stripped version or fallback; read error Python"},
+    ("batch108", "service_status"):
+        {"wired": True, "site": "tgbot.client_ops.service_status",
+         "pure": "systemctl stdout already captured by Python -> "
+                 "allowlisted state; service mapped web/bot, "
+                 "subprocess stays Python"},
+    ("batch108", "is_git_repo"):
+        {"wired": True, "site": "tgbot.client_ops.is_git_repo",
+         "pure": "git returncode/stdout already captured -> bool; "
+                 "path never crosses (payload path='')"},
+    ("batch109", "validate_subdomain"):
+        {"wired": True, "site": "tgbot.bind_domain.validate_subdomain",
+         "pure": "text -> (valid, normalized|None); guard: ASCII "
+                 "input (IDNA encode stays Python)"},
+    ("batch109", "build_fqdn"):
+        {"wired": True, "site": "tgbot.bind_domain.build_fqdn",
+         "pure": "sub+zone -> fqdn; guard: sub non-empty, zone "
+                 "lowercase ASCII without trailing dot (Rust "
+                 "normalises, Python concatenates verbatim)"},
+    ("batch110", "parse_cpu_model"):
+        {"wired": True, "site": "tgbot.cpu_model.parse_cpu_model",
+         "pure": "cpuinfo text -> short model|None; guard: text "
+                 "contains ':' (Rust parses bare model names, "
+                 "Python requires a 'model name :' line)"},
+    ("batch110", "parse_ipv6_disabled"):
+        {"wired": True, "site": "tgbot.ipv6_toggle.parse_sysctl_disabled",
+         "pure": "sysctl output -> disabled bool; guard: stripped "
+                 "output in {0,1} (Rust returns null otherwise, "
+                 "Python False)"},
+    ("batch110", "parse_global_ipv6"):
+        {"wired": True, "site": "tgbot.ipv6_toggle.parse_global_ipv6",
+         "pure": "ip -6 addr output -> first scope-global address; "
+                 "guard: scope-global lines carry /prefix (Rust "
+                 "matches without, Python regex requires it)"},
+    ("batch110", "markup_equal"):
+        {"wired": True, "site": "tgbot.menu_tracker._markup_equal",
+         "pure": "two inline keyboards already to_dict()-ed by "
+                 "Python -> equality bool; guard: both non-empty, "
+                 "button keys subset of text/callback_data/url "
+                 "(Rust normalises, Python compares verbatim)"},
+    ("batch114", "menu_label"):
+        {"wired": True, "site": "tgbot.i18n.menu_item_label",
+         "pure": "menu key+lang -> label text (54 keys x zh/en "
+                 "differential zero mismatch)"},
+})
+_WIRING.update(_batchc_wiring())
+
+
+# batchA wiring (115-119): 26/103 wired. Pattern as batches 3/4/5:
+# IO/clock/env/DNS/subprocess reads stay Python BEFORE dispatch;
+# python_fn is a pure closure over plain data already read;
+# extract takes only the decision field(s) the caller consumes;
+# side effects (raise/mutation/log/message) happen in Python
+# AFTER dispatch exactly once. Guarded inputs where the
+# reconstructed Rust spec diverges from production Python
+# (form/config shapes, Unicode digits/whitespace, label text,
+# chain/state names, ...) stay on the Python path; guards are
+# written at each call site. Full table: RUST-BRIDGE-WIRING.md.
+_BATCHA_WIRED = {
+    ("batch115", "parse_boot_int"):
+        ("tgbot.boot_form._parse_int",
+         "ascii int str -> [ok,value]; error text stays Python"),
+    ("batch115", "shape_note"):
+        ("tgbot.boot_form.resolve_shape",
+         "cpu arm/amd/None -> shape; note text stays Python, "
+         "intel/custom guarded (spec E4 vs actual E2/custom)"),
+    ("batch115", "arch_for_shape"):
+        ("tgbot.boot_form.resolve_arch",
+         "cpu arm/amd/intel/None -> arch"),
+    ("batch115", "image_region"):
+        ("tgbot.boot_form._image_region",
+         "well-formed image OCID/placeholder -> region|None"),
+    ("batch115", "delay_summary"):
+        ("tgbot.boot_form.resolve_delay",
+         "int delays -> [min,max]; summary text not consumed"),
+    ("batch115", "spec_for_form"):
+        ("tgbot.boot_form.resolve_spec",
+         "amd or arm+int ocpus/mem -> [ocpus,mem]"),
+    ("batch115", "ad_region"):
+        ("tgbot.boot_form.region_of_availability_domain",
+         "AD with -AD-<n> suffix -> region; other forms Python"),
+    ("batch115", "region_mismatch"):
+        ("tgbot.boot_form.deploy_region_mismatch",
+         "AD+lowercase region -> mismatch bool; text Python"),
+    ("batch115", "display_name_for_shape"):
+        ("tgbot.boot_form.generate_display_name",
+         "A1/E2 + Python-read clock epoch -> ARM_/AMD_ date name"),
+    ("batch115", "normalize_boot_script"):
+        ("tgbot.boot_form._normalize_script",
+         "script with only newline edges -> normalized text"),
+    ("batch116", "validate_cf_id"):
+        ("clouds.cloudflare._validate_cf_id",
+         "value -> ok bool; raise text stays Python"),
+    ("batch116", "safe_cf_path"):
+        ("clouds.cloudflare._validate_api_path",
+         "path -> ok bool; raise stays Python"),
+    ("batch116", "cf_api_path"):
+        ("clouds.cloudflare._safe_path",
+         "whitelist template+ids -> path|None; raise Python"),
+    ("batch116", "cloudflare_client_init"):
+        ("clouds.cloudflare.CloudflareClient.__init__",
+         "credential presence only -> auth_mode|None; secret "
+         "headers/env reads stay Python"),
+    ("batch116", "parse_cf_response"):
+        ("clouds.cloudflare.CloudflareClient._parse_response",
+         "status+payload+headers read by Python -> kind; "
+         "message/retry_after/raise stay Python"),
+    ("batch116", "validate_cf_fields"):
+        ("clouds.cloudflare.CloudflareClient._validate_record_fields",
+         "uppercase type+name+content -> ok bool; raise Python"),
+    ("batch116", "public_addresses"):
+        ("clouds.cloudflare._public_endpoint_addresses",
+         "DNS resolved by Python -> all-public bool; raise "
+         "Python, divergent IPv6 special ranges guarded"),
+    ("batch117", "load_bark_settings"):
+        ("scripts.oracle_traffic_guard.load_bark_settings",
+         "env/file server values + presence -> server; device/"
+         "enc secrets never cross"),
+    ("batch117", "safe_iface"):
+        ("scripts.oracle_traffic_guard._safe_iface",
+         "iface name -> name|eth0 fallback"),
+    ("batch117", "sshd_config_files"):
+        ("scripts.oracle_traffic_guard._read_sshd_port_files",
+         "config contents read by Python -> first Port|None"),
+    ("batch117", "rx_tx_gib"):
+        ("scripts.oracle_traffic_guard.get_monthly_rx_tx_gb",
+         "found row, exact 3-decimal GiB -> [rx,tx]"),
+    ("batch117", "circuit_chain_last"):
+        ("scripts.oracle_traffic_guard._chain_last_rule",
+         "iptables -S output read by Python -> last rule line"),
+    ("batch117", "safe_rate_value"):
+        ("scripts.oracle_traffic_guard._safe_rate_limit",
+         "rate str -> rate|1600kbit fallback"),
+    ("batch119", "version_key"):
+        ("scripts.auto_release.ver_key",
+         "ascii tag -> [x,y,z]|None"),
+    ("batch119", "changelog_section"):
+        ("scripts.auto_release.changelog_section",
+         "changelog text+version -> [date,body]"),
+    ("batch119", "tidy_changelog"):
+        ("scripts.auto_release._tidy",
+         "body without blank-line collapse -> tidied text"),
+}
+_BATCHA_UNWIRED = {
+    "batch115": {
+        "boot_form_constants": "constants only; no call site, "
+            "option sets diverge from production",
+        "deploy_config": "deploy/env/plan shape diverges; env "
+            "and region-plan IO in Python, no scalar decision",
+        "new_boot_form": "spec form shape (mem/disk/key_mode/"
+            "root_mode/pubip) != production form (memory_gb/"
+            "disk_gb/ssh_key/root_login/public_ip_mode)",
+        "user_boot_form": "spec form shape diverges (see "
+            "new_boot_form); DD_ENABLED read in Python",
+        "amd_boot_form": "spec form shape diverges (see "
+            "new_boot_form)",
+        "toggle_boot_row": "mutates production form in place; "
+            "spec form shape and pubip/key semantics diverge",
+        "custom_boot_value": "mutates production form in place; "
+            "spec form shape diverges",
+        "boot_script_upload": "script content/name semantics "
+            "diverge (production script is {name,content} dict, "
+            "char cap not byte cap)",
+        "boot_ssh_key_paste": "calls marker for key validation; "
+            "production validation already wired via "
+            "machine-ops/validate_public_key",
+        "resolve_boot_image": "image lookup calls marker; "
+            "deploy shape and error text diverge",
+        "validate_boot_form": "lookup calls marker; spec "
+            "first-error vs production error list, form shape "
+            "diverges",
+        "build_boot_preset": "lookup calls marker; preset shape "
+            "diverges, display name/clock in Python",
+        "form_from_preset": "spec form shape diverges; count "
+            "already wired via state-file/preset_validate",
+        "root_password_shape": "randomness + fixed-password env "
+            "in Python; no decision to consume",
+        "password_cloud_config": "root password must not cross; "
+            "template diverges from production cloud-config",
+        "build_boot_user_data": "root password/script must not "
+            "cross as values; template/startup path diverge",
+        "boot_labels": "label text reconstructed, diverges "
+            "from production i18n strings",
+        "format_boot_form": "form text/labels diverge from "
+            "production i18n rendering",
+        "boot_option_label": "label/callback text diverges "
+            "from production keyboard rendering",
+        "custom_selected_label": "label/callback text diverges "
+            "from production keyboard rendering",
+        "boot_form_keyboard": "keyboard rows/labels diverge "
+            "from production InlineKeyboardMarkup",
+        "boot_preset_summary": "summary text/labels diverge "
+            "from production i18n rendering",
+    },
+    "batch116": {
+        "cloudflare_constants": "constants only; no call site "
+            "consumes a decision",
+        "cloudflare_error": "exception constructor; no pure "
+            "decision consumed at a call site",
+        "cf_http_client": "httpx client creation side effect "
+            "(calls marker, auth headers carry secrets)",
+        "cf_request": "HTTP request side effect (calls marker); "
+            "Python must send, auth headers carry secrets",
+        "list_cf_paged": "HTTP paging side effect (calls "
+            "marker); page loop is the request itself",
+        "list_cf_zones": "HTTP side effect (calls marker)",
+        "get_cf_zone": "HTTP side effect (calls marker)",
+        "list_cf_records": "HTTP side effect (calls marker); "
+            "record field zone_name vs spec created_on",
+        "create_cf_record": "HTTP write side effect (calls "
+            "marker)",
+        "update_cf_record": "HTTP write side effect (calls "
+            "marker)",
+        "delete_cf_record": "HTTP write side effect (calls "
+            "marker)",
+        "set_cf_proxied": "HTTP read+write side effect (calls "
+            "marker)",
+        "close_cf_client": "httpx close side effect (calls "
+            "marker)",
+        "get_cf_client": "env credential read + construction; "
+            "auth decision already wired in client_init",
+        "ssl_expiry": "TLS connect side effect (calls marker); "
+            "cert parse/clock in Python",
+    },
+    "batch117": {
+        "traffic_guard_constants": "constants diverge (bark/"
+            "state/log paths, chain name, iface candidates)",
+        "read_bark_config": "parsed config contains Bark "
+            "secrets; must not cross, read calls marker",
+        "traffic_log": "print+file append side effect (calls "
+            "marker)",
+        "run_command": "subprocess side effect (calls marker)",
+        "detect_iface": "subprocess + /sys reads (calls "
+            "marker); candidate list diverges",
+        "detect_ssh_port": "ss/sshd subprocess (calls marker); "
+            "file-parse part wired via sshd_config_files",
+        "ip_geo_info": "curl network side effect (calls marker)",
+        "bark_notify": "Bark POST + encryption IV (calls "
+            "marker); credentials must not cross",
+        "ip_tx_bytes": "subprocess side effect (calls marker)",
+        "vnstat_month_row": "vnstat subprocess (calls marker); "
+            "row selection not separable from the command",
+        "monthly_tx_gib": "unhealthy path logs marker + "
+            "VNSTAT_HEALTH mutation/log in Python",
+        "iptables_backend": "missing-iptables logs marker; "
+            "which() lookup in Python, no separable decision",
+        "ensure_circuit_chain": "iptables write side effect "
+            "(calls marker); chain name diverges",
+        "ensure_circuit_chain6": "ip6tables write side effect "
+            "(calls marker); chain name diverges",
+        "circuit_chain_broken": "mismatch logs marker; chain "
+            "name and exact last-rule format diverge",
+        "save_iptables_rules": "netfilter-persistent side "
+            "effect (calls marker)",
+        "bark_server_ips": "DNS resolution side effect (calls "
+            "marker)",
+        "trip_circuit": "iptables/Bark/state side effects "
+            "(calls+logs markers); rule set diverges",
+        "reset_circuit": "iptables/state side effects (calls+"
+            "logs markers)",
+        "rate_limited": "tc subprocess (calls marker)",
+        "apply_rate_limit": "tc/Bark side effects (calls+logs "
+            "markers); burst value diverges",
+        "reset_rate_limit": "tc side effect (calls+logs markers)",
+        "run_selfheal": "bash subprocess side effect (calls "
+            "marker); selfheal path diverges",
+        "traffic_check": "state file/Bark/trip side effects "
+            "(calls marker); state fields diverge",
+        "traffic_status": "status text + live reads diverge "
+            "from production show_status",
+        "traffic_main": "CLI dispatch side effects (calls "
+            "marker)",
+    },
+    "batch118": {
+        "clouds_init_exports": "import side effects; no call "
+            "site consumes an exports decision",
+        "cloud_base_provider": "ABC instantiation error; no "
+            "pure decision consumed, method names diverge "
+            "(list_public_ips/change_public_ip)",
+        "aws_provider": "config stores credentials (must not "
+            "cross); region env/default diverge (no AWS_REGION, "
+            "no us-east-1 default in production)",
+        "azure_provider": "config stores credentials (must not "
+            "cross); no configured/missing decision consumed",
+        "do_provider": "config stores token (must not cross); "
+            "no configured/missing decision consumed",
+        "gcp_provider": "credentials_path/project/zone config; "
+            "field name diverges, no decision consumed",
+        "solusvm_provider": "config stores api_key/api_hash "
+            "(must not cross); env names diverge",
+        "virtfusion_provider": "config stores api_token (must "
+            "not cross); env names diverge (VIRT_FUSION_*)",
+        "cloud_provider_method": "NotImplemented text and "
+            "method names diverge from production stubs",
+    },
+    "batch119": {
+        "gh_command": "gh subprocess side effect (calls marker)",
+        "gh_json": "gh subprocess side effect (calls marker)",
+        "fetch_repo_file": "gh subprocess side effect (calls "
+            "marker)",
+        "release_notes": "notes template diverges from "
+            "production; production fetches changelogs via gh",
+        "auto_release_main": "gh/tempfile/print side effects "
+            "(calls+logs markers); release flow diverges",
+    },
+}
+
+
+def _batcha_wiring():
+    out = {}
+    for module in sorted(_BATCHA_MODULES):
+        for op in sorted(_OPS[module]):
+            key = (module, op)
+            if key in _BATCHA_WIRED:
+                site, pure = _BATCHA_WIRED[key]
+                out[key] = {"wired": True, "site": site,
+                            "pure": pure}
+            else:
+                out[key] = {
+                    "wired": False,
+                    "site": "none: " + _BATCHA_UNWIRED[module][op],
+                    "pure": "unproven at a dispatch call site; "
+                            "fail-closed"}
+    return out
+
+
+_WIRING.update(_batcha_wiring())
 
 
 def dispatch(module, op, payload, python_fn, extract):

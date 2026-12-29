@@ -224,7 +224,7 @@ fn main() {
                                "error": {"code": "bad_input"}}))
                 } else {
                     match dispatch(op, &input) {
-                        Some(r) => (0, json!({"ok": true, "result": r})),
+                        Some(r) => (0, json!({"schema_version": 1, "op": op, "ok": true, "result": r})),
                         None => (1, json!({"ok": false,
                                            "error": {"code": "unknown_op"}})),
                     }

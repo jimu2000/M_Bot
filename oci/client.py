@@ -32,6 +32,8 @@ import subprocess
 import time
 from urllib.parse import urlparse
 
+from oci import _rust
+
 logger = logging.getLogger(__name__)
 
 # ================= 配置区（改这里） =================
@@ -209,10 +211,35 @@ _REDACT_PATTERNS = [
 
 def sanitize_error_text(text):
     """脱敏一段错误文本（OCID / IP / Bearer Token），供日志与异常使用。"""
-    out = text or ""
-    for pattern, repl in _REDACT_PATTERNS:
-        out = pattern.sub(repl, out)
-    return out
+    def _py():
+        out = text or ""
+        for pattern, repl in _REDACT_PATTERNS:
+            out = pattern.sub(repl, out)
+        return out
+
+    # 脱敏判定双跑 batch38/sanitize_error：原文只经桥 stdin
+    # 管道给本机 Rust 进程，不进 argv/日志/result（result 已
+    # 脱敏）。非 ASCII 与字母数字相邻（\b 语义不同）、Unicode
+    # 空白/数字、非字符串只走 Python。
+    def _guard_ok():
+        if text is None:
+            return True
+        if not isinstance(text, str):
+            return False
+        for i, ch in enumerate(text):
+            if ord(ch) < 128:
+                continue
+            if ch.isspace() or ch.isdigit():
+                return False
+            neighbours = text[max(0, i - 1):i] + text[i + 1:i + 2]
+            if any(c.isascii() and c.isalnum() for c in neighbours):
+                return False
+        return True
+
+    if _guard_ok():
+        return _rust.dispatch(
+            "batch38", "sanitize_error", {"text": text}, _py)
+    return _py()
 
 
 # 异常类名 -> 对外返回的分类文案（不含原始错误细节；原始细节只进日志）。
@@ -228,8 +255,17 @@ _ERROR_MESSAGES_BY_NAME = {
 
 
 def _classified_message(exc_class):
-    return _ERROR_MESSAGES_BY_NAME.get(
-        getattr(exc_class, "__name__", ""), _ERROR_MESSAGES_BY_NAME["OCIError"])
+    name = getattr(exc_class, "__name__", "")
+
+    def _py():
+        return _ERROR_MESSAGES_BY_NAME.get(
+            name, _ERROR_MESSAGES_BY_NAME["OCIError"])
+
+    # 纯判定双跑 batch38/classified_message（只传异常类名）。
+    if _rust.ascii_str(name):
+        return _rust.dispatch(
+            "batch38", "classified_message", {"name": name}, _py)
+    return _py()
 
 
 def validate_proxy_url(proxy):
@@ -240,25 +276,39 @@ def validate_proxy_url(proxy):
     否则会随环境变量进子进程、进日志；需要认证的代理请走系统级配置，
     不要把凭据写进这里）。
     """
-    if not isinstance(proxy, str) or not proxy.strip():
-        return False, "代理地址为空"
-    proxy = proxy.strip()
-    if not proxy.startswith(PROXY_SCHEMES):
-        return False, "代理协议只支持 http/https/socks5"
-    parsed = urlparse(proxy)
-    if parsed.scheme not in ("http", "https", "socks5"):
-        return False, "代理协议只支持 http/https/socks5"
-    if parsed.username or parsed.password:
-        return False, "代理地址不得携带账号密码（userinfo）"
-    if not parsed.hostname:
-        return False, "代理地址缺少 host"
-    try:
-        port = parsed.port
-    except ValueError:
-        return False, "代理端口必须在 1-65535 之间"
-    if port is not None and not 1 <= port <= 65535:
-        return False, "代理端口必须在 1-65535 之间"
-    return True, ""
+    def _py():
+        if not isinstance(proxy, str) or not proxy.strip():
+            return [False, "代理地址为空"]
+        stripped = proxy.strip()
+        if not stripped.startswith(PROXY_SCHEMES):
+            return [False, "代理协议只支持 http/https/socks5"]
+        parsed = urlparse(stripped)
+        if parsed.scheme not in ("http", "https", "socks5"):
+            return [False, "代理协议只支持 http/https/socks5"]
+        if parsed.username or parsed.password:
+            return [False, "代理地址不得携带账号密码（userinfo）"]
+        if not parsed.hostname:
+            return [False, "代理地址缺少 host"]
+        try:
+            port = parsed.port
+        except ValueError:
+            return [False, "代理端口必须在 1-65535 之间"]
+        if port is not None and not 1 <= port <= 65535:
+            return [False, "代理端口必须在 1-65535 之间"]
+        return [True, ""]
+
+    # 纯判定双跑 batch38/validate_proxy；非 ASCII/控制字符/
+    # 反斜杠（urlparse 语义不同）只走 Python。代理地址不得带
+    # userinfo 的护栏判定后仍由 Python 执行后续连接。
+    if proxy is None or (_rust.ascii_str(proxy)
+                         and "\\" not in proxy
+                         and all(c in " \t" or 0x21 <= ord(c) < 0x7F
+                                 for c in proxy)):
+        ok, reason = _rust.dispatch(
+            "batch38", "validate_proxy", {"proxy": proxy}, _py)
+    else:
+        ok, reason = _py()
+    return ok, reason
 
 
 def validate_oci_cli_path(path):

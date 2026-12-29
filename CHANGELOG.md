@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.64] - 2026-12-29
+
+- **Rust 加速四批接线整合（新增 120 op wired，切 on）**：A batch115–119 接线 26/103（boot_form/cloudflare/traffic_guard/auto_release 纯判定，规格不一致形态守卫只走 Python）；B tgbot batch101/102/104/107/108/109/110/114 接线 22 op；C oci batch21/22/24/27/30/31/32/34/35/37/38 接线 42/95；D web batch42/46/47 接线 30 op。wired 合计 150 op（旧 30 + 新 120），`_WIRING` 注册表与 `_OPS` 集合一致、未接线 op 三态一律只走 Python fail-closed；IO/时钟/env/store 读取在 dispatch 前由 Python 完成、副作用 dispatch 后由 Python 恰执行一次、密钥不跨桥、result 精确键集+类型+语义校验，任一失败自动回退 Python。四批 shadow 双跑差分复跑全过：A 103 例 compared 74/on served 75、B 56 例 47/47、C 101 例 96/109、D 136 例 130/173，mismatch/invalid_result/run_failed/fallback 全 0；桥+接线+daemon 测试 79/79。生产 `MBOT_RUST_EXEC=on`，`MBOT_RUST_EXEC_MODULES` 显式合并既有 batch112,batch114,state-file,oci-readonly,machine-ops 与新增 batch115,batch116,batch101,batch102,batch104,batch107,batch108,batch109,batch110,batch21,batch22,batch24,batch27,batch30,batch31,batch32,batch34,batch35,batch37,batch38,batch42,batch46,batch47（batch117/119 独立脚本环境无桥+验签二进制、列名亦 fail-closed，不列）；新二进制构建入 rust-bin、chmod 755、SHA256SUMS 验签后才执行，回滚改 off 重启即回 Python。
+
 ## [3.63] - 2026-12-29
 
 - **Rust 执行层三/四/五批接线 + 长驻 daemon，切 on**：state-file 10/11、oci-readonly 1/4、machine-ops 14/14 共 25/29 op 在已证明纯 Python 调用点接线（`wired=True`，清单与纯度证明见 `RUST-BRIDGE-WIRING.md`；IO/时钟/env/store 读取在 dispatch 前由 Python 完成、副作用在 dispatch 后由 Python 恰执行一次、语义差异输入形态守卫只走 Python；auth_record_validate/build_request/signing_material/pagination_decision 无纯调用点保持 `wired=False` fail-closed）。shadow 双跑差分真实调用点三态返回值/异常/副作用全一致（mismatch 0、on fallback 0）。新增 `rust/daemon` 长驻判定服务（std-only、stdin/stdout NDJSON 行协议、内嵌第一/二批 5 个热 op、文案表只解析一次，exec 中位 2.454ms → daemon 0.044ms）；`MBOT_RUST_DAEMON=on/off` 默认 off，桥按握手 ops 清单路由（清单须为 wired 非空子集，未内嵌已接线 op 直走 exec 核、不杀 daemon，多报未知 op 拒绝启用），daemon 任一失败回退 exec 再回退 Python，off 即关进程回滚。差分 daemon vs exec 2269/2270（1 条已知浮点渲染分歧，daemon 与 Python 一致）；桥+daemon 测试 68/68。生产切 `MBOT_RUST_EXEC=on`、`MBOT_RUST_EXEC_MODULES=batch112,batch114,state-file,oci-readonly,machine-ops`、`MBOT_RUST_DAEMON=on`，回滚改 off 重启即回 Python/exec。

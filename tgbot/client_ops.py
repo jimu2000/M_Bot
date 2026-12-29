@@ -78,6 +78,16 @@ SSH_USER = "root"
 # =====================================================
 
 # Possible systemctl is-active outputs (anything outside the allowlist counts as unknown). systemctl is-active 可能返回的状态（白名单之外的输出一律当 unknown）。
+def _rust_b(module, op, payload, python_fn, extract):
+    """batch B 纯判定双跑入口（桥不可用时纯 Python，见 rust_bridge
+    _WIRING batch B：守卫/纯度/差分依据逐 op 记录在那里）。"""
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch(module, op, payload, python_fn, extract)
+
+
 _KNOWN_STATES = ("active", "inactive", "failed", "activating",
                  "deactivating", "reloading")
 
@@ -152,7 +162,20 @@ def service_status(service):
                       timeout=SYSTEMCTL_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired):
         return "unknown"
-    state = (result.stdout or "").strip()
+    stdout = result.stdout or ""
+    # batch108 service_status：服务名映射 web/bot，子进程仍 Python。
+    mapped = {WEB_SERVICE: "web", BOT_SERVICE: "bot"}.get(service)
+    if mapped is not None:
+        return _rust_b(
+            "batch108", "service_status",
+            {"service": mapped,
+             "outcome": {"returncode": result.returncode,
+                        "stdout": stdout}},
+            lambda: (stdout.strip()
+                     if stdout.strip() in _KNOWN_STATES
+                     else "unknown"),
+            lambda r: r["state"])
+    state = stdout.strip()
     return state if state in _KNOWN_STATES else "unknown"
 
 
@@ -200,7 +223,15 @@ def is_git_repo(path=None):
                        "--is-inside-work-tree"], timeout=GIT_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired):
         return False
-    return result.returncode == 0 and result.stdout.strip() == "true"
+    # batch108 is_git_repo：路径不跨桥，只传 returncode/stdout。
+    return _rust_b(
+        "batch108", "is_git_repo",
+        {"path": "",
+         "outcome": {"returncode": result.returncode,
+                    "stdout": result.stdout or ""}},
+        lambda: result.returncode == 0
+        and result.stdout.strip() == "true",
+        lambda r: r["value"])
 
 
 def _git_rev_parse(path, *args):

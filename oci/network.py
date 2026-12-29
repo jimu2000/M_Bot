@@ -27,6 +27,8 @@ import json
 import logging
 import time
 
+from oci import _rust
+
 logger = logging.getLogger(__name__)
 
 # One reused pool for public-IP lookup parallelism. Creating a ThreadPoolExecutor
@@ -101,13 +103,26 @@ def list_vnics(cli, instance_id, compartment_id=None):
     """
     vnics = cli.sdk_list_vnics(instance_id,
                                compartment_id=compartment_id) or []
-    return [{
-        "id": v.get("id"),
-        "display-name": v.get("display-name"),
-        "public-ip": v.get("public-ip"),
-        "private-ip": v.get("private-ip"),
-        "is-primary": v.get("is-primary"),
-    } for v in vnics]
+
+    def _py():
+        return [{
+            "id": v.get("id"),
+            "display-name": v.get("display-name"),
+            "public-ip": v.get("public-ip"),
+            "private-ip": v.get("private-ip"),
+            "is-primary": v.get("is-primary"),
+        } for v in vnics]
+
+    # SDK 列表（IO）在 dispatch 前；精简判定双跑
+    # batch37/simplify_vnics。item 非 dict 只走 Python。
+    if _rust.dict_items(vnics):
+        slim = _rust.items_subset(
+            vnics, ("id", "display-name", "public-ip",
+                    "private-ip", "is-primary"))
+        if _rust.plain(slim):
+            return _rust.dispatch(
+                "batch37", "simplify_vnics", {"items": slim}, _py)
+    return _py()
 
 
 def get_public_ip(cli, instance_id, compartment_id=None):
@@ -536,36 +551,63 @@ def _pick_free_ipv6_64(vcn_ipv6_blocks, used_blocks):
     used_blocks 是已被子网占用的 /64 字符串集合（比较前统一转成
     规范形式）。VCN 的 IPv6 前缀固定是 /56，一个 /56 含 256 个 /64。
     """
-    used = set()
-    for block in used_blocks or []:
-        try:
-            used.add(str(ipaddress.IPv6Network(block)))
-        except ValueError:
-            used.add(block)
-    for block in vcn_ipv6_blocks or []:
-        try:
-            net = ipaddress.IPv6Network(block)
-        except ValueError:
-            continue
-        try:
-            subnets = net.subnets(new_prefix=64)
-        except ValueError:
-            continue
-        for sub in subnets:
-            text = str(sub)
-            if text not in used:
-                return text
-    return None
+    def _py():
+        used = set()
+        for block in used_blocks or []:
+            try:
+                used.add(str(ipaddress.IPv6Network(block)))
+            except ValueError:
+                used.add(block)
+        for block in vcn_ipv6_blocks or []:
+            try:
+                net = ipaddress.IPv6Network(block)
+            except ValueError:
+                continue
+            try:
+                subnets = net.subnets(new_prefix=64)
+            except ValueError:
+                continue
+            for sub in subnets:
+                text = str(sub)
+                if text not in used:
+                    return text
+        return None
+
+    # 纯判定双跑 batch37/pick_free_64；block 非 ASCII 字符串
+    # 列表（规范化语义不同）只走 Python。
+    def _blocks_ok(blocks):
+        return blocks is None or (
+            isinstance(blocks, (list, tuple, set, frozenset))
+            and all(_rust.ascii_str(b) for b in blocks))
+
+    if _blocks_ok(vcn_ipv6_blocks) and _blocks_ok(used_blocks):
+        return _rust.dispatch(
+            "batch37", "pick_free_64",
+            {"vcn_blocks": list(vcn_ipv6_blocks or []),
+             "used_blocks": list(used_blocks or [])}, _py)
+    return _py()
 
 
 def _has_ipv6_default_route(route_rules):
     """路由表里是否已有目标 ::/0 的 IPv6 默认路由。"""
-    for rule in route_rules or []:
-        if ((rule.get("destination") == "::/0")
-                and (rule.get("destination-type") or "CIDR_BLOCK")
-                == "CIDR_BLOCK"):
-            return True
-    return False
+    def _py():
+        for rule in route_rules or []:
+            if ((rule.get("destination") == "::/0")
+                    and (rule.get("destination-type") or "CIDR_BLOCK")
+                    == "CIDR_BLOCK"):
+                return True
+        return False
+
+    # 纯判定双跑 batch37/has_default_ipv6_route；rule 非 dict
+    # 只走 Python。
+    if route_rules is None or _rust.dict_items(route_rules):
+        slim = _rust.items_subset(
+            route_rules or [], ("destination", "destination-type"))
+        if _rust.plain(slim):
+            return _rust.dispatch(
+                "batch37", "has_default_ipv6_route",
+                {"rules": slim}, _py)
+    return _py()
 
 
 # 子网安全列表的 IPv6 出方向放行规则：只做 egress ::/0（出方向），不做
@@ -582,11 +624,21 @@ _IPV6_EGRESS_RULE = {
 
 def _has_ipv6_egress_rule(egress_rules):
     """安全列表的 egress 规则里是否已有 destination ::/0 + protocol all。"""
-    for rule in egress_rules or []:
-        if ((rule.get("destination") == "::/0")
-                and (rule.get("protocol") in ("all", "0", 0))):
-            return True
-    return False
+    def _py():
+        for rule in egress_rules or []:
+            if ((rule.get("destination") == "::/0")
+                    and (rule.get("protocol") in ("all", "0", 0))):
+                return True
+        return False
+
+    # 纯判定双跑 batch37/has_ipv6_egress；rule 非 dict 只走 Python。
+    if egress_rules is None or _rust.dict_items(egress_rules):
+        slim = _rust.items_subset(
+            egress_rules or [], ("destination", "protocol"))
+        if _rust.plain(slim):
+            return _rust.dispatch(
+                "batch37", "has_ipv6_egress", {"rules": slim}, _py)
+    return _py()
 
 
 def ensure_ipv6_for_subnet(cli, subnet_id, compartment_id=None,
@@ -902,48 +954,66 @@ def ip_matches_prefix(ip, prefix):
     129.150.*.*，"129.150.48" 命中 129.150.48.*）。
     前缀格式非法时抛 ValueError（带明文原因）。
     """
-    if prefix is None:
-        return True
-    if not isinstance(prefix, str):
-        raise ValueError(
-            f"网段前缀须为字符串，收到 {type(prefix).__name__}")
-    prefix = prefix.strip()
-    if not prefix:
-        return True
-    if "/" in prefix:
-        try:
-            network = ipaddress.ip_network(prefix, strict=False)
-        except ValueError as exc:
-            raise ValueError(
-                f"网段前缀格式非法：{prefix!r} 不是有效 CIDR（{exc}）"
-            ) from exc
+    def _py():
+        if prefix is None:
+            return [True, None]
+        if not isinstance(prefix, str):
+            return [False,
+                    f"网段前缀须为字符串，收到 {type(prefix).__name__}"]
+        stripped = prefix.strip()
+        if not stripped:
+            return [True, None]
+        if "/" in stripped:
+            try:
+                network = ipaddress.ip_network(stripped, strict=False)
+            except ValueError as exc:
+                return [False, f"网段前缀格式非法：{stripped!r} 不是"
+                               f"有效 CIDR（{exc}）"]
+            try:
+                addr = ipaddress.ip_address(ip)
+            except ValueError as exc:
+                return [False, f"IP 地址格式非法：{ip!r}（{exc}）"]
+            return [addr in network, None]
+        text = stripped[:-1] if stripped.endswith(".") else stripped
+        parts = text.split(".")
+        if not 1 <= len(parts) <= 4:
+            return [False, f"网段前缀格式非法：{stripped!r} 须为 "
+                           "1–4 段点分十进制"]
+        octets = []
+        for part in parts:
+            if not part.isdigit():
+                return [False, f"网段前缀格式非法：{stripped!r} "
+                               "每段须为 0–255 的数字"]
+            value = int(part)
+            if not 0 <= value <= 255:
+                return [False, f"网段前缀格式非法：{stripped!r} "
+                               "每段须在 0–255 之间"]
+            octets.append(value)
         try:
             addr = ipaddress.ip_address(ip)
         except ValueError as exc:
-            raise ValueError(f"IP 地址格式非法：{ip!r}（{exc}）") from exc
-        return addr in network
-    text = prefix[:-1] if prefix.endswith(".") else prefix
-    parts = text.split(".")
-    if not 1 <= len(parts) <= 4:
-        raise ValueError(
-            f"网段前缀格式非法：{prefix!r} 须为 1–4 段点分十进制")
-    octets = []
-    for part in parts:
-        if not part.isdigit():
-            raise ValueError(
-                f"网段前缀格式非法：{prefix!r} 每段须为 0–255 的数字")
-        value = int(part)
-        if not 0 <= value <= 255:
-            raise ValueError(
-                f"网段前缀格式非法：{prefix!r} 每段须在 0–255 之间")
-        octets.append(value)
-    try:
-        addr = ipaddress.ip_address(ip)
-    except ValueError as exc:
-        raise ValueError(f"IP 地址格式非法：{ip!r}（{exc}）") from exc
-    if addr.version != 4:
-        return False
-    return addr.packed[:len(octets)] == bytes(octets)
+            return [False, f"IP 地址格式非法：{ip!r}（{exc}）"]
+        if addr.version != 4:
+            return [False, None]
+        return [addr.packed[:len(octets)] == bytes(octets), None]
+
+    # 纯判定双跑 batch37/ip_matches_prefix，抛错在 dispatch 后。
+    # 守卫：ip 非 ASCII 字符串、prefix 非 ASCII/None/int/bool、
+    # prefix 以 ".." 结尾（规格 rstrip 与真实去单尾点不同）
+    # 只走 Python。
+    if _rust.ascii_str(ip) and (
+            prefix is None or _rust.ascii_str(prefix)
+            or isinstance(prefix, (int, bool))) and not (
+            isinstance(prefix, str)
+            and prefix.strip().endswith("..")):
+        ok, error = _rust.dispatch(
+            "batch37", "ip_matches_prefix",
+            {"ip": ip, "prefix": prefix}, _py)
+    else:
+        ok, error = _py()
+    if error is not None:
+        raise ValueError(error)
+    return ok
 
 
 def _find_bound_public_ip(cli, compartment_id, private_ip_id, ad):

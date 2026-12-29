@@ -68,6 +68,16 @@ from oci.client import (OCI_CONFIG_LEGACY_PATH, OCI_CONFIG_ROOT_PATH,
                         OCI_CONFIG_SDK_PATH)
 from oci.dd_init import DD_SSH_PORT, ssh_ports_to_try
 
+
+def _rust_b(module, op, payload, python_fn, extract):
+    """batch B 纯判定双跑入口（桥不可用时纯 Python，见 rust_bridge
+    _WIRING batch B：守卫/纯度/差分依据逐 op 记录在那里）。"""
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch(module, op, payload, python_fn, extract)
+
 # 主机密钥确认（2026-01-07 审计 H5）：复用 web/ssh.py 的
 # ConfirmingHostKeyPolicy + 待确认流程（与面板同一套 known_hosts、
 # 同一个待确认记录语义）。机器人端以前是 AutoAddPolicy：首次连接
@@ -1113,6 +1123,18 @@ def remove_ssh_key(idx, path=None):
 
 def fmt_ssh_key_line(entry, idx):
     """公钥列表里的一行：序号 + 类型 + base64 尾 8 位 + 注释（不贴完整公钥）。"""
+    def _py():
+        return _fmt_ssh_key_line_py(entry, idx)
+    if (isinstance(idx, int) and not isinstance(idx, bool) and idx >= 0
+            and isinstance(entry, dict)
+            and isinstance(entry.get("key"), str)):
+        return _rust_b("batch101", "fmt_key_line",
+                       {"entry": {"key": entry["key"]}, "idx": idx},
+                       _py, lambda r: r["text"])
+    return _py()
+
+
+def _fmt_ssh_key_line_py(entry, idx):
     parts = (entry.get("key") or "").split()
     key_type = parts[0] if parts else "?"
     blob = parts[1] if len(parts) > 1 else ""
@@ -1230,6 +1252,15 @@ def validate_proxy_url(url):
         return False, "代理地址为空。"
     if not url.lower().startswith(PROXY_SCHEMES):
         return False, "代理地址必须以 http://、https:// 或 socks5:// 开头。"
+    # batch101 validate_proxy 只决定 valid（错误文案仍 Python）；
+    # 带 @ 凭据 / 含空白 / 主机段为空的形态 Rust 更严，只走 Python。
+    host_part = url.lower().split("://", 1)[-1]
+    if "@" not in url and host_part and not any(
+            c.isspace() for c in url):
+        valid = _rust_b("batch101", "validate_proxy", {"url": url},
+                        lambda: True, lambda r: r["valid"])
+        if not valid:
+            return False, "代理地址必须以 http://、https:// 或 socks5:// 开头。"
     return True, None
 
 
@@ -1494,6 +1525,24 @@ def _existing_profile_identities():
 
 def _free_profile_name(base, taken):
     """给已占用的 profile 名找一个空闲的新名：BASE_2、BASE_3……。"""
+    def _py():
+        return _free_profile_name_py(base, taken)
+    # 守卫：base 须能拼出 PROFILE_NAME_RE 合法候选名，否则 Python
+    # 原实现无限循环（存量行为）；该形态不进 Rust、保持原样。
+    if (isinstance(base, str) and base
+            and all(c.isascii() and (c.isalnum() or c in "_.-")
+                    for c in base)
+            and isinstance(taken, (set, list, tuple))
+            and all(isinstance(x, str) for x in taken)):
+        name = _rust_b("batch102", "free_profile_name",
+                       {"base": base, "taken": sorted(taken)},
+                       _py, lambda r: r["name"])
+        if name is not None:
+            return name
+    return _py()
+
+
+def _free_profile_name_py(base, taken):
     n = 2
     while True:
         candidate = f"{base}_{n}"
@@ -1547,7 +1596,12 @@ def _is_default_oci_config_target():
         managed = mbot_config._oci_ini_write_path()
     except Exception:  # noqa: BLE001 - 解析失败时宁可不同步
         return False
-    return os.path.abspath(OCI_CONFIG_PATH) == os.path.abspath(managed)
+    target = os.path.abspath(OCI_CONFIG_PATH)
+    managed_abs = os.path.abspath(managed)
+    return _rust_b(
+        "batch102", "is_default_target",
+        {"managed": managed_abs, "target": target},
+        lambda: target == managed_abs, lambda r: r["is_default"])
 
 
 def remove_oci_profile(profile, path=None):
@@ -1616,7 +1670,12 @@ def _has_section_ci(path, name):
         parser.read(path, encoding="utf-8")
     except configparser.Error:
         return False
-    return any(s.lower() == name.lower() for s in parser.sections())
+    sections = parser.sections()
+    return _rust_b(
+        "batch102", "has_section_ci",
+        {"section": name, "sections": sections},
+        lambda: any(s.lower() == name.lower() for s in sections),
+        lambda r: r["has"])
 
 
 def _append_config_block(block, path=None):
@@ -1792,7 +1851,11 @@ def _is_valid_pem_file(path):
             first = f.readline().strip()
     except OSError:
         return False
-    return first.startswith("-----BEGIN ") and "PRIVATE KEY" in first
+    return _rust_b(
+        "batch102", "valid_pem", {"first_line": first},
+        lambda: first.startswith("-----BEGIN ")
+        and "PRIVATE KEY" in first,
+        lambda r: r["valid"])
 
 
 def maybe_copy_key_file(original, new_path):
@@ -2227,6 +2290,19 @@ def build_memhog_command(fraction=MEMHOG_FRACTION):
 
 def parse_memhog_pid(output):
     """从 `echo $!` 的输出里解析 PID；解析不到返回 None。"""
+    def _py():
+        return _parse_memhog_pid_py(output)
+    # 守卫：ASCII 且数字串 <=15 位（Python int() 认 Unicode 数字与
+    # 任意长整数，Rust 只认 ASCII / i64 范围）。
+    if (isinstance(output, str) and output.isascii()
+            and all(len(t) <= 15 for t in output.split()
+                    if t.isdigit())):
+        return _rust_b("batch104", "parse_hog_pid",
+                       {"output": output}, _py, lambda r: r["pid"])
+    return _py()
+
+
+def _parse_memhog_pid_py(output):
     text = (output or "").strip()
     if text.isdigit():
         return int(text)
@@ -2238,11 +2314,21 @@ def parse_memhog_pid(output):
 
 def build_kill_command(pid):
     """杀占用进程的命令：进程不存在时输出 GONE（不报错，调用方可区分）。"""
-    return f"kill {int(pid)} 2>/dev/null && echo KILLED || echo GONE"
+    def _py():
+        return f"kill {int(pid)} 2>/dev/null && echo KILLED || echo GONE"
+    if isinstance(pid, int) and not isinstance(pid, bool) and pid > 0:
+        return _rust_b("batch104", "build_kill_command", {"pid": pid},
+                       _py, lambda r: r["command"])
+    return _py()
 
 
 def parse_kill_output(output):
     """解析杀进程命令的输出：True 表示进程存在且已杀，False 表示已不存在。"""
+    if isinstance(output, str):
+        return _rust_b("batch104", "parse_kill_output",
+                       {"output": output},
+                       lambda: "KILLED" in output,
+                       lambda r: r["killed"])
     return "KILLED" in (output or "")
 
 
@@ -2252,9 +2338,14 @@ def build_drop_caches_command(use_sudo=False):
     注意：`sudo echo 3 > /proc/...` 不生效——重定向由当前 shell
     （非 root）执行，所以非 root 时必须 sudo sh -c 包住整个重定向。
     """
-    if use_sudo:
-        return "sync; sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'"
-    return "sync; echo 3 > /proc/sys/vm/drop_caches"
+    def _py():
+        if use_sudo:
+            return "sync; sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'"
+        return "sync; echo 3 > /proc/sys/vm/drop_caches"
+    if isinstance(use_sudo, bool):
+        return _rust_b("batch104", "build_drop_caches",
+                       {"sudo": use_sudo}, _py, lambda r: r["command"])
+    return _py()
 
 
 def load_mem_hogs(path=None):

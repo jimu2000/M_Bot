@@ -32,6 +32,10 @@ DEFAULT_REGION = "ap-singapore-1"
 FREE_BOOT_VOLUME_GB = 200
 # Valid boot volume VPU (performance units per GB) values: 10 = default (balanced), 20 = high performance, 30 = ultra-high performance (OCI only accepts these three). 启动盘 VPU（每 GB 的性能单位）的有效值：10=默认（平衡）、20=高性能、30=超高性能（OCI 只认这三档）。
 VALID_VPUS_PER_GB = (10, 20, 30)
+
+import re  # noqa: E402
+
+from oci import _rust  # noqa: E402
 # =====================================================
 
 
@@ -112,7 +116,20 @@ def list_volumes(cli, compartment_id):
     返回精简列表，每项含 id、display-name、size-in-gbs、lifecycle-state。
     """
     items = cli.sdk_list_volumes(compartment_id) or []
-    return [_simplify_volume(item) for item in items]
+
+    def _py():
+        return [_simplify_volume(item) for item in items]
+
+    # SDK 列表（IO）在 dispatch 前；精简判定双跑
+    # batch32/simplify_volumes。item 非 dict 只走 Python。
+    if _rust.dict_items(items):
+        slim = _rust.items_subset(
+            items, ("id", "display-name", "size-in-gbs",
+                    "lifecycle-state"))
+        if _rust.plain(slim):
+            return _rust.dispatch(
+                "batch32", "simplify_volumes", {"items": slim}, _py)
+    return _py()
 
 
 def resize_boot_volume(cli, boot_volume_id, size_in_gbs):
@@ -129,9 +146,33 @@ def resize_boot_volume(cli, boot_volume_id, size_in_gbs):
 
     返回更新后的启动盘详情字典。
     """
-    size = int(size_in_gbs)
-    if size <= 0:
-        raise ValueError(f"size_in_gbs 必须为正整数，收到 {size_in_gbs!r}")
+    # 写护栏扳机 batch32/validate_resize：判定后 Python 才调
+    # OCI 扩容。int() 转换失败时真实实现抛原始 ValueError/
+    # TypeError（非自定义文案），故转换形态不合规只走 Python；
+    # repr 复杂形态同样只走 Python。
+    def _py():
+        size = int(size_in_gbs)
+        if size <= 0:
+            return [False,
+                    f"size_in_gbs 必须为正整数，收到 {size_in_gbs!r}"]
+        return [True, size]
+
+    convertible = isinstance(size_in_gbs, (int, float, bool)) \
+        and _rust.plain(size_in_gbs) or (
+            _rust.ascii_str(size_in_gbs)
+            and re.fullmatch(
+                r"[ \t]*[+-]?[0-9](?:_?[0-9])*[ \t]*",
+                size_in_gbs) is not None)
+    if convertible:
+        ok, size = _rust.dispatch(
+            "batch32", "validate_resize", {"size": size_in_gbs}, _py)
+        if not ok:
+            raise ValueError(size)
+    else:
+        size = int(size_in_gbs)
+        if size <= 0:
+            raise ValueError(
+                f"size_in_gbs 必须为正整数，收到 {size_in_gbs!r}")
     result = cli.run(["bv", "boot-volume", "update",
                       "--boot-volume-id", boot_volume_id,
                       "--size-in-gbs", str(size),
@@ -155,13 +196,31 @@ def update_boot_volume_vpus(cli, boot_volume_id, vpus_per_gb):
     费用（超出免费层时），调用前请确认。
     返回更新后的启动盘详情字典。
     """
-    try:
-        vpus = int(vpus_per_gb)
-    except (TypeError, ValueError):
-        raise ValueError(f"vpus_per_gb 必须是整数，收到 {vpus_per_gb!r}")
-    if vpus not in VALID_VPUS_PER_GB:
-        raise ValueError(
-            f"vpus_per_gb 必须是 {VALID_VPUS_PER_GB} 之一，收到 {vpus}")
+    # 写护栏扳机 batch32/validate_vpus；repr 复杂形态只走 Python。
+    def _py():
+        try:
+            vpus = int(vpus_per_gb)
+        except (TypeError, ValueError):
+            return [False,
+                    f"vpus_per_gb 必须是整数，收到 {vpus_per_gb!r}"]
+        if vpus not in VALID_VPUS_PER_GB:
+            return [False, f"vpus_per_gb 必须是 {VALID_VPUS_PER_GB} "
+                           f"之一，收到 {vpus}"]
+        return [True, vpus]
+
+    if vpus_per_gb is None or isinstance(
+            vpus_per_gb, (int, bool)) and _rust.plain(vpus_per_gb) \
+            or (_rust.ascii_str(vpus_per_gb)
+                and not any(c in vpus_per_gb for c in "'\"\\")
+                and all(0x20 <= ord(c) < 0x7F for c in vpus_per_gb)):
+        ok, vpus = _rust.dispatch(
+            "batch32", "validate_vpus", {"value": vpus_per_gb}, _py)
+        if not ok:
+            raise ValueError(vpus)
+    else:
+        ok, vpus = _py()
+        if not ok:
+            raise ValueError(vpus)
     result = cli.run(["bv", "boot-volume", "update",
                       "--boot-volume-id", boot_volume_id,
                       "--vpus-per-gb", str(vpus),
@@ -201,17 +260,31 @@ def list_boot_volume_attachments(cli, compartment_id, availability_domain,
     """
     items = cli.sdk_list_boot_volume_attachments(
         compartment_id, availability_domain) or []
-    simplified = []
-    for item in items:
-        entry = {
-            "boot-volume-id": item.get("boot-volume-id"),
-            "instance-id": item.get("instance-id"),
-            "lifecycle-state": item.get("lifecycle-state"),
-        }
-        if include_id:
-            entry["id"] = item.get("id")
-        simplified.append(entry)
-    return simplified
+
+    def _py():
+        simplified = []
+        for item in items:
+            entry = {
+                "boot-volume-id": item.get("boot-volume-id"),
+                "instance-id": item.get("instance-id"),
+                "lifecycle-state": item.get("lifecycle-state"),
+            }
+            if include_id:
+                entry["id"] = item.get("id")
+            simplified.append(entry)
+        return simplified
+
+    # SDK 列表（IO）在 dispatch 前；精简判定双跑
+    # batch32/simplify_attachments。item 非 dict 只走 Python。
+    if _rust.dict_items(items):
+        slim = _rust.items_subset(
+            items, ("id", "boot-volume-id", "instance-id",
+                    "lifecycle-state"))
+        if _rust.plain(slim):
+            return _rust.dispatch(
+                "batch32", "simplify_attachments",
+                {"items": slim, "include_id": bool(include_id)}, _py)
+    return _py()
 
 
 def list_orphan_boot_volumes(cli, compartment_id):
@@ -232,15 +305,27 @@ def list_orphan_boot_volumes(cli, compartment_id):
     """
     volumes = list_boot_volumes(cli, compartment_id)
     # Check the attachment relation per availability domain where the boot volume actually lives (attachment list requires the AD). 按启动盘实际所在的 AD 逐个查挂载关系（attachment list 必须带 AD）。
-    attached_ids = set()
+    attachments = []
     for ad in {v.get("availability-domain") for v in volumes if v.get("availability-domain")}:
-        for att in list_boot_volume_attachments(cli, compartment_id, ad):
-            if att.get("lifecycle-state") in ("ATTACHED", "ATTACHING"):
-                attached_ids.add(att.get("boot-volume-id"))
-    return [v for v in volumes
-            if v.get("lifecycle-state") == "AVAILABLE"
-            and v.get("id") not in attached_ids
-            and not v.get("instance-id")]
+        attachments.extend(
+            list_boot_volume_attachments(cli, compartment_id, ad))
+
+    def _py():
+        attached_ids = {
+            att.get("boot-volume-id") for att in attachments
+            if att.get("lifecycle-state") in ("ATTACHED", "ATTACHING")}
+        return [v for v in volumes
+                if v.get("lifecycle-state") == "AVAILABLE"
+                and v.get("id") not in attached_ids
+                and not v.get("instance-id")]
+
+    # 列表 IO 在 dispatch 前；孤儿判定双跑 batch32/orphan_volumes
+    # （只读判定，删除仍由调用方确认后 Python 执行）。
+    if _rust.plain(volumes) and _rust.plain(attachments):
+        return _rust.dispatch(
+            "batch32", "orphan_volumes",
+            {"volumes": volumes, "attachments": attachments}, _py)
+    return _py()
 
 
 def total_boot_volume_gb(cli, compartment_id):
@@ -257,5 +342,20 @@ def total_boot_volume_gb(cli, compartment_id):
     再对 size-in-gbs 求和。
     """
     volumes = list_boot_volumes(cli, compartment_id)
-    return sum(v.get("size-in-gbs") or 0 for v in volumes
-               if v.get("lifecycle-state") not in ("TERMINATING", "TERMINATED"))
+
+    def _py():
+        return sum(v.get("size-in-gbs") or 0 for v in volumes
+                   if v.get("lifecycle-state")
+                   not in ("TERMINATING", "TERMINATED"))
+
+    # 列表 IO 在 dispatch 前；额度求和判定双跑 batch32/total_gb。
+    # size 非数字（真实实现求和抛错、规格按 0）只走 Python。
+    slim = _rust.items_subset(
+        volumes, ("size-in-gbs", "lifecycle-state"))
+    if _rust.plain(slim) and all(
+            row["size-in-gbs"] is None
+            or isinstance(row["size-in-gbs"], (int, float))
+            for row in slim):
+        return _rust.dispatch(
+            "batch32", "total_gb", {"volumes": slim}, _py)
+    return _py()

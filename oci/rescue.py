@@ -20,6 +20,8 @@ ARM 实测结论（2026-11-25，ARM 测试机），本模块按实测写：
 import ipaddress
 import os
 
+from oci import _rust
+
 from oci.boot_backup import (
     list_boot_volume_backups,
     restore_boot_volume_backup,
@@ -67,14 +69,22 @@ PREFLIGHT_ACTIONS = ("start", "restore", "delete_volume", "terminate",
 def _parse_tftp_node(raw):
     """MBOT_TFTP_NODE 只接受 IP 字面量：EFI Shell 的 tftp 命令要的是
     IP 地址，域名解析不了；返回合法 IP 字符串，否则返回 None。"""
-    host = (raw or "").strip()
-    if not host:
-        return None
-    try:
-        ipaddress.ip_address(host)
-    except ValueError:
-        return None
-    return host
+    def _py():
+        host = (raw or "").strip()
+        if not host:
+            return None
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            return None
+        return host
+
+    # 纯判定双跑 batch35/parse_tftp_node；非 ASCII/非字符串
+    # （真实实现抛 AttributeError）只走 Python。
+    if _rust.ascii_or_none(raw):
+        return _rust.dispatch(
+            "batch35", "parse_tftp_node", {"raw": raw}, _py)
+    return _py()
 
 
 _TFTP_NODE = _parse_tftp_node(os.environ.get("MBOT_TFTP_NODE", ""))
@@ -130,11 +140,24 @@ def check_volume_quota(cli, compartment_id, needed_gb):
     返回 {"ok", "used_gb", "remaining_gb", "needed_gb"}。
     """
     used = total_boot_volume_gb(cli, compartment_id)
-    remaining = FREE_BOOT_VOLUME_GB - used
-    return {"ok": remaining >= needed_gb,
-            "used_gb": used,
-            "remaining_gb": remaining,
-            "needed_gb": needed_gb}
+
+    def _py():
+        remaining = FREE_BOOT_VOLUME_GB - used
+        return {"ok": remaining >= needed_gb,
+                "used_gb": used,
+                "remaining_gb": remaining,
+                "needed_gb": needed_gb}
+
+    # 用量 IO 在 dispatch 前；额度判定双跑 batch35/volume_quota。
+    # 非数字/bool（规格按 0/1 近似）只走 Python。
+    if isinstance(used, (int, float)) and not isinstance(used, bool) \
+            and isinstance(needed_gb, (int, float)) \
+            and not isinstance(needed_gb, bool) \
+            and _rust.plain(used) and _rust.plain(needed_gb):
+        return _rust.dispatch(
+            "batch35", "volume_quota",
+            {"used": used, "needed": needed_gb}, _py)
+    return _py()
 
 
 def find_backups_by_source_volume(cli, compartment_id, volume_id):
@@ -155,16 +178,30 @@ def check_delete_volume_safety(cli, compartment_id, volume_id):
     安全恢复/从备份新建实例，但源盘数据永久丢失）。
     """
     backups = find_backups_by_source_volume(cli, compartment_id, volume_id)
-    warning = ""
-    if backups:
-        names = "、".join(
-            b.get("display-name") or b.get("id") for b in backups)
-        warning = (f"该启动盘是 {len(backups)} 个备份的源盘（{names}）。"
-                   "删除后源盘数据永久丢失，这些备份本身仍可用于"
-                   "安全恢复或从备份新建实例，但无法再从源盘增量备份。")
-    return {"is_backup_source": bool(backups),
-            "backups": backups,
-            "warning": warning}
+
+    def _py():
+        warning = ""
+        if backups:
+            names = "、".join(
+                b.get("display-name") or b.get("id") for b in backups)
+            warning = (f"该启动盘是 {len(backups)} 个备份的源盘"
+                       f"（{names}）。删除后源盘数据永久丢失，这些"
+                       "备份本身仍可用于安全恢复或从备份新建实例，"
+                       "但无法再从源盘增量备份。")
+        return {"is_backup_source": bool(backups),
+                "backups": backups,
+                "warning": warning}
+
+    # 备份列表 IO 在 dispatch 前；源盘判定双跑
+    # batch35/delete_safety。备份名非字符串（join 语义不同）
+    # 只走 Python。
+    if _rust.plain(backups) and _rust.ascii_or_none(volume_id) \
+            and all(isinstance(b.get("display-name") or b.get("id"), str)
+                    for b in backups):
+        return _rust.dispatch(
+            "batch35", "delete_safety",
+            {"backups": backups, "volume_id": volume_id}, _py)
+    return _py()
 
 
 def delete_boot_volume_guarded(cli, compartment_id, volume_id,
@@ -173,16 +210,33 @@ def delete_boot_volume_guarded(cli, compartment_id, volume_id,
 
     返回 {"deleted": True, "was_backup_source": bool}。
     """
+    # 删盘护栏扳机 batch35/delete_guard：未确认时判定在任何
+    # IO 前（顺序不变）；确认后先查源盘安全（IO），再判定，
+    # 删除本身永远由 Python 在判定通过后恰执行一次。
+    def _guard(is_source, warning):
+        def _py():
+            if not confirm:
+                return [False, "删除启动盘需要确认：请传 confirm=true"]
+            if is_source and not allow_backup_source:
+                return [False, "已拦截：" + warning
+                        + "确认要删请显式传 allow_backup_source=true。"]
+            return [True, {"deleted": True,
+                           "was_backup_source": bool(is_source)}]
+        return _rust.dispatch(
+            "batch35", "delete_guard",
+            {"confirm": bool(confirm),
+             "allow_source": bool(allow_backup_source),
+             "is_source": bool(is_source), "warning": warning}, _py)
+
     if not confirm:
-        raise ValueError("删除启动盘需要确认：请传 confirm=true")
+        ok, value = _guard(False, "")
+        raise ValueError(value)
     safety = check_delete_volume_safety(cli, compartment_id, volume_id)
-    if safety["is_backup_source"] and not allow_backup_source:
-        raise ValueError(
-            "已拦截：" + safety["warning"]
-            + "确认要删请显式传 allow_backup_source=true。")
+    ok, value = _guard(safety["is_backup_source"], safety["warning"])
+    if not ok:
+        raise ValueError(value)
     delete_boot_volume(cli, volume_id)
-    return {"deleted": True,
-            "was_backup_source": safety["is_backup_source"]}
+    return value
 
 
 def safe_restore(cli, compartment_id, instance_id, backup_id,
@@ -362,17 +416,25 @@ def _infer_arch(arch=None, shape=None):
     shape 含 A1（如 VM.Standard.A1.Flex）是 ARM，其余 E2/E3/E4 等
     x86 形状是 AMD；推断不出返回 None（向导两条都给，用户二选一）。
     """
-    value = (arch or "").strip().lower()
-    if value in ("amd", "x86_64", "x86-64", "amd64"):
-        return "amd"
-    if value in ("arm", "arm64", "aarch64"):
-        return "arm"
-    shape_value = (shape or "").strip()
-    if "A1" in shape_value:
-        return "arm"
-    if shape_value.startswith("VM.Standard.E"):
-        return "amd"
-    return None
+    def _py():
+        value = (arch or "").strip().lower()
+        if value in ("amd", "x86_64", "x86-64", "amd64"):
+            return "amd"
+        if value in ("arm", "arm64", "aarch64"):
+            return "arm"
+        shape_value = (shape or "").strip()
+        if "A1" in shape_value:
+            return "arm"
+        if shape_value.startswith("VM.Standard.E"):
+            return "amd"
+        return None
+
+    # 纯判定双跑 batch35/infer_arch；非 ASCII 只走 Python。
+    if _rust.ascii_or_none(arch) and _rust.ascii_or_none(shape):
+        return _rust.dispatch(
+            "batch35", "infer_arch",
+            {"arch": arch, "shape": shape}, _py)
+    return _py()
 
 
 def _efi_commands(arch=None, shape=None, tftp_server=None):

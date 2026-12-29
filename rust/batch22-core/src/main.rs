@@ -160,27 +160,27 @@ fn main() {
     let _ = std::io::stdin().read_to_string(&mut raw);
     if raw.len() > 1_048_576 { println!("{}", json!({"schema_version":1,"ok":false,"error":{"code":"bad_input","message":"stdin exceeds 1MiB"}})); std::process::exit(1); }
     let parsed: Result<Value, _> = serde_json::from_str(&raw);
-    let (ok, body, code) = match parsed {
-        Err(_) => (false, json!({"code": "bad_json"}), 1),
+    let (ok, body, code, op_echo) = match parsed {
+        Err(_) => (false, json!({"code": "bad_json"}), 1, String::new()),
         Ok(v) => {
             if v.get("schema_version").and_then(|x| x.as_i64()) != Some(1) {
-                (false, json!({"code": "bad_schema_version"}), 1)
+                (false, json!({"code": "bad_schema_version"}), 1, String::new())
             } else {
                 let op = v.get("op").and_then(|x| x.as_str()).unwrap_or("");
                 let inp = v.get("input").cloned().unwrap_or(Value::Null);
                 if !inp.is_object() && !inp.is_null() {
-                    (false, json!({"code": "bad_input"}), 1)
+                    (false, json!({"code": "bad_input"}), 1, op.to_string())
                 } else {
                     match dispatch(op, &inp) {
-                        Some(result) => (true, result, 0),
-                        None => (false, json!({"code": "unknown_op"}), 1),
+                        Some(result) => (true, result, 0, op.to_string()),
+                        None => (false, json!({"code": "unknown_op"}), 1, op.to_string()),
                     }
                 }
             }
         }
     };
     if ok {
-        println!("{}", json!({"schema_version": 1, "ok": true, "result": body}));
+        println!("{}", json!({"schema_version": 1, "op": op_echo, "ok": true, "result": body}));
     } else {
         println!("{}", json!({"schema_version": 1, "ok": false, "error": body}));
     }

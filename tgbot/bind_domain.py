@@ -60,6 +60,16 @@ except ImportError:  # pragma: no cover - clouds 模块缺失时降级
 
 
 # A subdomain only allows letters, digits, -, _, ., or a lone @ (the root domain). 二级域名只允许字母数字、-、_、.，或单独一个 @（根域名）。
+def _rust_b(module, op, payload, python_fn, extract):
+    """batch B 纯判定双跑入口（桥不可用时纯 Python，见 rust_bridge
+    _WIRING batch B：守卫/纯度/差分依据逐 op 记录在那里）。"""
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch(module, op, payload, python_fn, extract)
+
+
 _LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
 
@@ -69,26 +79,47 @@ def validate_subdomain(text):
     返回 (ok, normalized)：ok 时 normalized 是小写去尾点后的主机名
     （"@" 表示根域名）；格式不对时返回 (False, None)。
     """
-    sub = (text or "").strip().lower().rstrip(".")
-    if sub == "@":
-        return True, "@"
-    if not sub or len(sub) > 253:
-        return False, None
-    labels = sub.split(".")
-    if any(not _LABEL_RE.match(label) for label in labels):
-        return False, None
-    try:
-        sub.encode("idna")
-    except (UnicodeError, ValueError):
-        return False, None
-    return True, sub
+    def _py():
+        sub = (text or "").strip().lower().rstrip(".")
+        if sub == "@":
+            return True, "@"
+        if not sub or len(sub) > 253:
+            return False, None
+        labels = sub.split(".")
+        if any(not _LABEL_RE.match(label) for label in labels):
+            return False, None
+        try:
+            sub.encode("idna")
+        except (UnicodeError, ValueError):
+            return False, None
+        return True, sub
+    # batch109 validate_subdomain：非 ASCII 输入 IDNA 语义只走 Python。
+    if isinstance(text, str) and text.isascii():
+        ok, normalized = _rust_b(
+            "batch109", "validate_subdomain", {"text": text},
+            lambda: list(_py()),
+            lambda r: [r["valid"],
+                       r["normalized"] if r["valid"] else None])
+        return ok, normalized
+    return _py()
 
 
 def build_fqdn(subdomain, zone_name):
     """拼完整域名：@ 用 Zone 名本身，其余拼到 Zone 名前面。"""
-    if subdomain == "@":
-        return zone_name
-    return f"{subdomain}.{zone_name}"
+    def _py():
+        if subdomain == "@":
+            return zone_name
+        return f"{subdomain}.{zone_name}"
+    # batch109 build_fqdn：Rust 会归一化 zone（小写/去尾点），
+    # Python 原样拼接；只在两者一致的形态进 Rust。
+    if (isinstance(subdomain, str) and subdomain
+            and isinstance(zone_name, str) and zone_name.isascii()
+            and zone_name == zone_name.lower()
+            and not zone_name.endswith(".")):
+        return _rust_b("batch109", "build_fqdn",
+                       {"sub": subdomain, "zone": zone_name},
+                       _py, lambda r: r["fqdn"])
+    return _py()
 
 
 def find_existing_a_record(client, zone_id, fqdn):

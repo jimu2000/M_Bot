@@ -31,6 +31,8 @@
 import os
 import re
 
+from oci import _rust
+
 # ================= 配置区（改这里） =================
 # Default compartment OCID (placeholder). The root compartment is the tenancy OCID. 默认 compartment OCID（占位符）。根 compartment 就是 tenancy OCID。
 DEFAULT_COMPARTMENT_ID = "ocid1.tenancy.oc1..xxxxxxxx"
@@ -61,10 +63,26 @@ def _resolve_namespace(cli, namespace):
 
 def _validate_bucket_name(name):
     """校验 Bucket 名是否符合 OCI 规则；不合法抛 ValueError。"""
-    if not isinstance(name, str) or not BUCKET_NAME_PATTERN.match(name):
-        raise ValueError(
-            f"Bucket 名不合法：{name!r}（1-63 字符，小写字母/数字/点/横线，"
-            "必须以字母或数字开头）")
+    def _py():
+        if isinstance(name, str) and BUCKET_NAME_PATTERN.match(name):
+            return [True, name]
+        return [False,
+                f"Bucket 名不合法：{name!r}（1-63 字符，小写字母/"
+                "数字/点/横线，必须以字母或数字开头）"]
+
+    # 写护栏扳机 batch31/validate_bucket_name；repr 形态复杂
+    # （引号/反斜杠/控制字符/非 ASCII）只走 Python。
+    if name is None or isinstance(name, (int, bool)) \
+            and _rust.plain(name) or (
+            _rust.ascii_str(name)
+            and not any(c in name for c in "'\"\\")
+            and all(0x20 <= ord(c) < 0x7F for c in name)):
+        ok, value = _rust.dispatch(
+            "batch31", "validate_bucket_name", {"name": name}, _py)
+    else:
+        ok, value = _py()
+    if not ok:
+        raise ValueError(value)
 
 
 def get_namespace(cli):
