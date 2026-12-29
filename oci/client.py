@@ -606,11 +606,19 @@ class NotFoundError(OCIError):
 
 # Error text -> exception class mapping (checked in order; first match wins). 错误文本 -> 异常类的匹配表（按顺序检查，先匹配的优先）。
 # Note: for a missing resource OCI returns "NotAuthorizedOrNotFound" (404), an anti-enumeration design (it does not reveal whether the resource exists). It must sort before "NotAuthorized", or it is misread as an auth failure. 注意：OCI 对不存在的资源返回 "NotAuthorizedOrNotFound"（404），这是防枚举的设计（不透露资源是否存在）。它必须排在 "NotAuthorized" 之前，否则会被误判为认证失败。
+# Bare numeric patterns ("429" / "404") must come LAST: the raw CLI
+# error text contains the random opc-request-id, whose hex can contain
+# the substring "429" (v3.66: an Osaka launch failing with
+# NotAuthorizedOrNotFound was misread as rate-limit backoff because the
+# request id happened to contain 429). Specific error codes always win
+# over a coincidental digit substring. 裸数字模式（"429"/"404"）必须
+# 垫底：原始报错里有随机 opc-request-id，其十六进制串可能恰含
+# "429" 子串（v3.66 大阪开机 NotAuthorizedOrNotFound 被误判限流退避
+# 即此因）；具体错误码永远优先于偶然的数字子串。
 _ERROR_PATTERNS = [
     ("Out of host capacity", OutOfCapacityError),
     ("OutOfCapacity", OutOfCapacityError),
     ("TooManyRequests", RateLimitError),
-    ("429", RateLimitError),
     ("LimitExceeded", QuotaExceededError),
     ("QuotaExceeded", QuotaExceededError),
     ("service limits", QuotaExceededError),
@@ -618,6 +626,7 @@ _ERROR_PATTERNS = [
     ("NotAuthenticated", AuthError),
     ("NotAuthorized", AuthError),
     ("NotFound", NotFoundError),
+    ("429", RateLimitError),
     ("404", NotFoundError),
 ]
 

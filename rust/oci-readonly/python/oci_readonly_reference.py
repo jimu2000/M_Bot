@@ -50,7 +50,6 @@ _ERROR_PATTERNS = [
     ("Out of host capacity", "capacity"),
     ("OutOfCapacity", "capacity"),
     ("TooManyRequests", "rate_limit"),
-    ("429", "rate_limit"),
     ("LimitExceeded", "quota"),
     ("QuotaExceeded", "quota"),
     ("service limits", "quota"),
@@ -58,6 +57,8 @@ _ERROR_PATTERNS = [
     ("NotAuthenticated", "auth"),
     ("NotAuthorized", "auth"),
     ("NotFound", "not_found"),
+    # Bare numerics last: opc-request-id hex can contain "429".
+    ("429", "rate_limit"),
     ("404", "not_found"),
 ]
 

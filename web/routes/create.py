@@ -73,7 +73,8 @@ from web.deps import (
     require_privileged_profile,
 )
 from web.tasks import (PLAN_DEFAULTS, TASKS, image_region,
-                       start_grab_task, validate_image_region)
+                       start_grab_task, subnet_region,
+                       validate_image_region, validate_subnet_region)
 
 router = APIRouter()
 
@@ -395,6 +396,13 @@ def create_defaults(profile: str = None, region: str = None,
     if ad_region is not None and ad_region != eff_region:
         ad = ""
         subnet = ""
+    # v3.66：子网区域与所选区域不一致时留空。新区 plan 有 AD/镜像
+    # 但缺 subnet_id 时，部署默认值会回退主区子网（大阪表单带进
+    # 新加坡子网，launch 报 NotAuthorizedOrNotFound）；留空让用户
+    # 手填/先配 region_plans，绝不把异区子网填进表单。
+    sub_region = subnet_region(subnet) if subnet else None
+    if sub_region is not None and sub_region != eff_region:
+        subnet = ""
     # v2.39.0：留空即不用公钥——默认值不再返回 keys 路径（哪怕服务器
     # 上已有 keys 文件），表单开机时公钥文件路径输入框留空；提交时
     # 空就是不用公钥，后端不回退到部署配置。字段名保留，前端按空串
@@ -494,6 +502,8 @@ def create_instance(body: CreateBody,
         # 新加坡镜像在圣何塞 launch 会报 ResourceNotFound；与可用域
         # 校验同理，提交前拦住（start_grab_task 里还有同一道关）。
         validate_image_region(image_id, region)
+        # v3.66：子网区域校验同理，提交前 400，不进任务再失败。
+        validate_subnet_region(body.subnet_id, region)
         # Image arch vs shape pre-check: the placeholder's arch comes from its suffix (no OCI call); a real OCID is looked up via image get and inferred from its display name. 镜像架构与形状事前校验：占位符的架构取自后缀（不调 OCI），真实 OCID 查 image get 从显示名推断。
         placeholder_arch = None
         for suffix, arch in _IMAGE_PLACEHOLDER_SUFFIX.items():

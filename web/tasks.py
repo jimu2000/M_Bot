@@ -539,6 +539,18 @@ def _dd_security_payload(user_init_script, ssh_keys_file,
                 files.append({
                     "content": bark["key"] + "\n",
                     "remote": "/root/.bark_enc_key", "mode": 0o600})
+        # mbark 双推凭据（与 Bark 独立）：面板配了 MBARK_SERVER/
+        # TOKEN 才 600 下发 /root/.mbark_alerts，实例侧三 guard
+        # 据此双推 muse-alerts；未配不下发、Bark 行为不变。
+        try:
+            from tgbot.mbark import render_mbark_alerts_file
+            _mbark_content = render_mbark_alerts_file()
+        except Exception:  # noqa: BLE001 - 读不到就跳过，不阻断 DD
+            _mbark_content = None
+        if _mbark_content:
+            files.append({
+                "content": _mbark_content,
+                "remote": "/root/.mbark_alerts", "mode": 0o600})
     # SSH keys to re-add after DD (DD wipes authorized_keys).
     # DD 后要补回的公钥（用户 keys + guard 公钥）。用户 key 与 guard
     # 公钥分开跟踪：user_keys 只含用户提供的 key（keys 文件 + 粘贴/
@@ -655,6 +667,42 @@ def validate_image_region(image_id, region):
             f"镜像是 {img_region} 区的，与所选区域 {expected} 不一致："
             f"请用 {expected} 区的镜像 OCID，或切到 {img_region} 区的"
             "账号/区域再创建。")
+
+
+def subnet_region(subnet_id):
+    """从子网 OCID 里解析区域代码（ocid1.subnet.oc1.<region>.<unique>）。
+
+    占位符或格式不对返回 None，调用方不按区域拦。
+    """
+    if not isinstance(subnet_id, str):
+        return None
+    parts = subnet_id.split(".")
+    if (len(parts) >= 4 and parts[0] == "ocid1"
+            and parts[1] == "subnet" and parts[2] == "oc1"):
+        region = parts[3]
+        return region.lower() if region else None
+    return None
+
+
+def validate_subnet_region(subnet_id, region):
+    """子网区域与任务区域一致性校验（v3.66）。
+
+    子网是区域性的：大阪任务带新加坡子网 launch 会报
+    NotAuthorizedOrNotFound（“资源不存在”），且曾被误判 429 限流。
+    根源是新区 region plan 缺 subnet_id 时部署默认值回退到主区子网。
+    子网 OCID 区域与任务区域不一致时抛 ValueError，提交前拦住并
+    点明两区；占位符/解析不出不拦。
+    """
+    sub_region = subnet_region(subnet_id)
+    if sub_region is None:
+        return
+    expected = (region or "").lower()
+    if expected and sub_region != expected:
+        raise ValueError(
+            f"子网是 {sub_region} 区的，与所选区域 {expected} 不一致："
+            f"{expected} 区还没有配置开机子网（region_plans.json 缺 "
+            "subnet_id 时会回退主区子网），请先在该区建 VCN/子网并"
+            "写入 region_plans.json，或切到已配置的账号/区域再创建。")
 
 
 # 架构占位符后缀 -> 架构（与 web/routes/create.py 的
@@ -1469,6 +1517,9 @@ def start_grab_task(registry, cli, compartment_id, params,
         params["image_id"] = resolved_image
     validate_image_region(params.get("image_id"),
                           getattr(cli, "region", None))
+    # v3.66：子网区域同样校验（大阪带新加坡子网的实测教训）。
+    validate_subnet_region(params.get("subnet_id"),
+                           getattr(cli, "region", None))
     detail = (f"抢机：{params.get('display_name', '?')}"
               f"（{params.get('shape', '?')}）")
     if detail_prefix:
