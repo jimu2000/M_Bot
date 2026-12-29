@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.62] - 2026-12-29
+
+- **Rust 执行层第三/四/五批判定核（合并≠on，shadow 不 on）**：新增三 crate（std-only、无依赖、无网络/文件/进程 IO，Python 仍执行全部动作）：`rust/state-file` 状态与文件层 11 ops（原子写计划/安全路径/权限计划/凭据·任务·auth 记录校验/预设·区域计划校验，差分 464/464、cargo 13/13）；`rust/oci-readonly` OCI 只读 4 ops（build_request/signing_material 只 GET/HEAD、私钥不进 Rust、parse_response 分类含 429 retryable、pagination_decision，差分 62/62、fuzz 500/500）；`rust/machine-ops` 机器操作 14 ops（host key pin/SSH 端口试探/DD 保护目标 fail-closed/DD 密码与公钥校验/SFTP·TFTP·控制台·证书判定，差分 810/810、cargo 8/8）。桥注册三模块 29 ops 全部 `wired=False`（无已证明纯调用点前只走 Python），result 键白名单+核心字段语义校验；`MBOT_RUST_EXEC_MODULES` 未设改为不放行任何模块（显式列名才放行，fail-closed）；install 清单生成失败删旧 SHA256SUMS。桥测试 57/57。按老二 56 项审计清单（门禁/凭据/文件原子写/签名重试/SSH host key/判定即扳机/fail-safe 分级）自检，P1 清零才合并、合并≠on。
+
 ## [3.61] - 2026-12-29
 
 - **Rust 执行层第二批判定核（合并≠on）**：instance-state/quota-guard/scheduler-decision/tgroute 四 crate 补 main，capacity-retry 补 1MiB 上限；桥硬化：payload 保留键拒绝、result 语义校验（长度/ASCII 字符集/数值界、拒 CR/LF/DEL）、信封版本严格校验、shadow 七计数防漏记、接线清单 `_WIRING`（已接线 5 op，未接线只走 Python）、op 回显必带、install 生成 SHA256SUMS+chmod 755、无清单 shadow/on 失败关闭。桥测试 57/57。部署 shadow 观察，判定模块不 on，`MBOT_RUST_EXEC_MODULES` 显式列 batch112,batch114。

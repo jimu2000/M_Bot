@@ -60,6 +60,8 @@ class RustBridgeTest(unittest.TestCase):
             for k in ("MBOT_RUST_EXEC", "MBOT_RUST_EXEC_MODULES"):
                 if k not in env:
                     os.environ.pop(k, None)
+            if "MBOT_RUST_EXEC_MODULES" not in env:
+                os.environ["MBOT_RUST_EXEC_MODULES"] = "batch112,batch114"
             return rust_bridge.dispatch(
                 "batch112", "parse_config_bool", {"value": "yes"},
                 lambda: "py", lambda r: r["value"])
@@ -73,6 +75,13 @@ class RustBridgeTest(unittest.TestCase):
         self.assertEqual(self.call({"MBOT_RUST_EXEC": "shadow"}), "py")
 
     def test_modules_fail_closed(self):
+        # unset MODULES = no module allowed (explicit allowlist only)
+        _manifest(self.root)
+        with mock.patch.dict(os.environ, {"MBOT_RUST_EXEC": "on"}):
+            os.environ.pop("MBOT_RUST_EXEC_MODULES", None)
+            self.assertEqual(rust_bridge.dispatch(
+                "batch112", "parse_config_bool", {"value": "yes"},
+                lambda: "py", lambda r: r["value"]), "py")
         self.assertEqual(self.call({"MBOT_RUST_EXEC": "on",
                                     "MBOT_RUST_EXEC_MODULES": ""}), "py")
         self.assertEqual(self.call({"MBOT_RUST_EXEC": "on",
@@ -124,7 +133,7 @@ class RustBridgeTest(unittest.TestCase):
 
     def test_stdin_cap(self):
         with mock.patch.dict(os.environ, {"MBOT_RUST_EXEC": "on"}):
-            os.environ.pop("MBOT_RUST_EXEC_MODULES", None)
+            os.environ["MBOT_RUST_EXEC_MODULES"] = "batch112,batch114,instance-state,quota-guard,scheduler-decision,tgroute"
             got = rust_bridge.dispatch(
                 "batch112", "clean_config_value", {"value": "x" * 1100000},
                 lambda: "py", lambda r: r["value"])
@@ -164,7 +173,7 @@ class RustBridgeBatch2Test(RustBridgeTest):
               "print(json.dumps({'schema_version':1,'op':'parse_chat_value','ok':True,'result':{'ok':True,'value':0}}))")
         _manifest(self.root)
         with mock.patch.dict(os.environ, {"MBOT_RUST_EXEC": "on"}):
-            os.environ.pop("MBOT_RUST_EXEC_MODULES", None)
+            os.environ["MBOT_RUST_EXEC_MODULES"] = "batch112,batch114,instance-state,quota-guard,scheduler-decision,tgroute"
             got = rust_bridge.dispatch(
                 "batch112", "parse_chat_value", {"value": "0"},
                 lambda: "py", lambda r: r["value"])
@@ -182,7 +191,7 @@ class RustBridgeBatch2Test(RustBridgeTest):
         for payload in ({"op": "x"}, {"schema_version": 1},
                         {"value": lambda: 1}, {"calls": []}):
             with mock.patch.dict(os.environ, {"MBOT_RUST_EXEC": "on"}):
-                os.environ.pop("MBOT_RUST_EXEC_MODULES", None)
+                os.environ["MBOT_RUST_EXEC_MODULES"] = "batch112,batch114,instance-state,quota-guard,scheduler-decision,tgroute"
                 got = rust_bridge.dispatch(
                     "batch112", "parse_config_bool", payload,
                     lambda: "py", lambda r: r["value"])
@@ -215,7 +224,7 @@ class RustBridgeP2Test(RustBridgeTest):
     def test_manifest_required_on_and_hash_mismatch(self):
         os.unlink(os.path.join(self.root, "rust-bin", "SHA256SUMS"))
         with mock.patch.dict(os.environ, {"MBOT_RUST_EXEC": "on"}):
-            os.environ.pop("MBOT_RUST_EXEC_MODULES", None)
+            os.environ["MBOT_RUST_EXEC_MODULES"] = "batch112,batch114,instance-state,quota-guard,scheduler-decision,tgroute"
             got = rust_bridge.dispatch(
                 "batch112", "parse_config_bool", {"value": "yes"},
                 lambda: "py", lambda r: r["value"])
@@ -223,7 +232,7 @@ class RustBridgeP2Test(RustBridgeTest):
         _manifest(self.root)
         _fake(self.root, "batch112-core", OK + "  # tampered after manifest")
         with mock.patch.dict(os.environ, {"MBOT_RUST_EXEC": "on"}):
-            os.environ.pop("MBOT_RUST_EXEC_MODULES", None)
+            os.environ["MBOT_RUST_EXEC_MODULES"] = "batch112,batch114,instance-state,quota-guard,scheduler-decision,tgroute"
             got = rust_bridge.dispatch(
                 "batch112", "parse_config_bool", {"value": "yes"},
                 lambda: "py", lambda r: r["value"])
@@ -275,6 +284,7 @@ class RustBridgeP2Test(RustBridgeTest):
                 for k in ("MBOT_RUST_EXEC", "MBOT_RUST_EXEC_MODULES"):
                     if k not in env:
                         os.environ.pop(k, None)
+                os.environ["MBOT_RUST_EXEC_MODULES"] = "batch112"
                 got = rust_bridge.dispatch(
                     "batch112", "parse_config_bool", {"value": "yes"},
                     lambda: py_calls.append(1) or "py",
@@ -313,7 +323,7 @@ class RustBridgeP15Test(RustBridgeTest):
         _manifest(self.root)
         for mode in ("shadow", "on"):
             with mock.patch.dict(os.environ, {"MBOT_RUST_EXEC": mode}):
-                os.environ.pop("MBOT_RUST_EXEC_MODULES", None)
+                os.environ["MBOT_RUST_EXEC_MODULES"] = "batch112,batch114,instance-state,quota-guard,scheduler-decision,tgroute"
                 got = rust_bridge.dispatch(
                     "batch112", "unquote_env_value", {"value": "x"},
                     lambda: "py", lambda r: r["value"])
@@ -339,7 +349,7 @@ class RustBridgeP15Test(RustBridgeTest):
               "'result':{'ok':True,'value':True}}))" % marker)
         os.unlink(os.path.join(self.root, "rust-bin", "SHA256SUMS"))
         with mock.patch.dict(os.environ, {"MBOT_RUST_EXEC": "shadow"}):
-            os.environ.pop("MBOT_RUST_EXEC_MODULES", None)
+            os.environ["MBOT_RUST_EXEC_MODULES"] = "batch112,batch114,instance-state,quota-guard,scheduler-decision,tgroute"
             got = rust_bridge.dispatch(
                 "batch112", "parse_config_bool", {"value": "yes"},
                 lambda: "py", lambda r: r["value"])

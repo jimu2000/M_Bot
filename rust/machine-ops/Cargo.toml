@@ -1,0 +1,8 @@
+[package]
+name = "machine-ops"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure machine-operation decisions for M_Bot (SSH trust, DD guards, SFTP/TFTP rescue, console, cert; no I/O, no execution)"
+
+[dependencies]

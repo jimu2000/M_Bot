@@ -1,0 +1,8 @@
+[package]
+name = "state-file"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure state/file-layer validation and write planning for M_Bot (no I/O)"
+
+[dependencies]

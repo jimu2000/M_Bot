@@ -646,7 +646,7 @@ setup_rust_default() {
             chmod 755 "$f"
             sha256sum "$f"
         done > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS && chmod 644 SHA256SUMS) \
-            || warn "$(L "SHA256SUMS 生成失败，Rust 桥将回退 Python。" "SHA256SUMS generation failed; Rust bridge will fall back to Python.")"
+            || { rm -f "$RUST_BIN_DIR/SHA256SUMS" "$RUST_BIN_DIR/SHA256SUMS.tmp"; warn "$(L "SHA256SUMS 生成失败，已删旧清单，Rust 桥将回退 Python。" "SHA256SUMS generation failed; stale manifest removed, Rust bridge will fall back to Python.")"; }
     else
         # built=0: drop any stale manifest so old binaries on disk
         # stay unverified and the bridge fails closed to Python.
