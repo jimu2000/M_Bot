@@ -71,3 +71,52 @@
 .quota-fill.full { background: var(--danger); }
 .quota-fill.warn { background: var(--warning, #eab308); }
 .quota-instances { color: var(--text-muted); font-size: 0.9em; margin: 8px 0 0; }
+
+/* Firewall page (local UFW + cloud security lists): padded cards,
+   labelled fields, phone stacking. No inline styles in the template. */
+.fw-head { justify-content: space-between; }
+.fw-head-controls { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.fw-intro { color: var(--text-muted); line-height: 1.65; margin: 0 0 14px; }
+.fw-card { margin-bottom: 14px; overflow: hidden; }
+.fw-card .card-title { flex-wrap: wrap; }
+.fw-warning { padding: 14px 16px; border-left: 4px solid var(--danger); line-height: 1.65; }
+.fw-warning span { color: var(--text-muted); }
+.fw-muted { color: var(--text-muted); line-height: 1.65; margin: 0 0 12px; }
+.fw-center { text-align: center; padding: 18px; }
+.fw-danger { color: var(--danger); margin: 0; }
+.fw-alert { padding: 12px 14px; border: 1px solid var(--danger); border-radius: 12px; color: var(--danger); line-height: 1.6; overflow-wrap: anywhere; }
+.fw-hint { color: var(--text-faint); font-size: 12.5px; line-height: 1.6; margin: 10px 0 0; }
+.fw-break { overflow-wrap: anywhere; }
+.fw-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.fw-field > span { color: var(--text-muted); font-size: 13px; }
+.fw-field select, .fw-field input { width: 100%; min-width: 0; box-sizing: border-box; }
+.fw-head-controls .fw-field select { width: auto; max-width: 220px; }
+.fw-inline { display: flex; gap: 10px; flex-wrap: wrap; }
+.fw-inline select { flex: 1 1 240px; min-width: 0; }
+.fw-inline .btn { flex: 0 0 auto; justify-content: center; }
+.fw-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: end; margin-bottom: 14px; }
+.fw-field-wide { grid-column: span 2; }
+.fw-submit { justify-content: center; min-height: 42px; }
+.fw-port-range { display: flex; align-items: center; gap: 6px; }
+.fw-port-range input { flex: 1; min-width: 0; }
+.fw-local-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.fw-rule-list { display: flex; flex-direction: column; gap: 8px; }
+.fw-rule { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-hover); min-width: 0; }
+.fw-rule-main { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; line-height: 1.55; }
+.fw-rule-main small { display: block; color: var(--text-muted); }
+.fw-rule .btn { flex: 0 0 auto; }
+@media (max-width: 640px) {
+  .fw-head { flex-direction: column; align-items: stretch; }
+  .fw-head-controls { display: grid; grid-template-columns: 1fr 1fr; }
+  .fw-head-controls .btn { grid-column: 1 / -1; justify-content: center; }
+  .fw-head-controls .fw-field select { width: 100%; max-width: none; }
+  .fw-form-grid { grid-template-columns: 1fr 1fr; }
+  .fw-field-wide, .fw-submit { grid-column: 1 / -1; }
+  .fw-inline { flex-direction: column; }
+  .fw-inline .btn { width: 100%; }
+  .fw-local-actions .btn { flex: 1 1 140px; justify-content: center; }
+  .fw-rule .btn { width: 100%; justify-content: center; }
+}
+@media (max-width: 640px) {
+  .fw-head-controls:has(#region-wrap[hidden]) .fw-field { grid-column: 1 / -1; }
+}
