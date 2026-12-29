@@ -81,15 +81,35 @@
     }
   }
 
+  async function loadTargetInstances() {
+    var sel = document.getElementById("inspect-targets");
+    try {
+      var res = await MBot.api("/api/instances");
+      (res.instances || []).forEach(function (inst) {
+        var opt = document.createElement("option");
+        opt.value = inst.id;
+        opt.textContent = (inst.displayName || inst["display-name"] || inst.id) + (inst.publicIp || inst["public-ip"] ? "（" + (inst.publicIp || inst["public-ip"]) + "）" : "");
+        sel.appendChild(opt);
+      });
+    } catch (e) { /* 实例拉不到时保留全部/手动 */ }
+    var manual = document.createElement("option");
+    manual.value = "__manual__"; manual.textContent = "手动输入 OCID…";
+    sel.appendChild(manual);
+    sel.addEventListener("change", function () {
+      document.getElementById("inspect-targets-custom").hidden = sel.value !== "__manual__";
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
-    loadAll();
+    loadAll(); loadTargetInstances();
     window.addEventListener("mbot-lang-change", function () { loadAll(); });
     document.getElementById("btn-refresh-inspect").addEventListener("click", loadAll);
 
     document.getElementById("inspect-form").addEventListener("submit", async function (e) {
       e.preventDefault();
       var cron = document.getElementById("inspect-cron").value.trim();
-      var targetsRaw = document.getElementById("inspect-targets").value.trim();
+      var selVal = document.getElementById("inspect-targets").value;
+      var targetsRaw = selVal === "__manual__" ? document.getElementById("inspect-targets-custom").value.trim() : selVal;
       if (!cron || !targetsRaw) {
         MBot.toast(t("inspect.cron_targets_required"), "error");
         return;
