@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.67] - 2026-12-30
+
+- **新区自动建网络**：账号刚订阅新区（无 VCN/子网）时，区域发现挑不到子网、开机只能报错让用户去控制台手建。现在发现不到可用子网时自动建一套并回写 `region_plans.json`：VCN `mbot-vcn`（10.0.0.0/16）+ IGW `mbot-igw` + 默认路由表 `0.0.0.0/0`→IGW + 默认安全列表放行 SSH 端口（22 与默认 SSH 端口，保留原有规则）+ 区域级公有子网 `mbot-public-subnet`（10.0.0.0/24）。幂等：固定显示名，中途失败下次复用已建 VCN/IGW 只补缺项；已有多个可用子网分不出公有时不建不猜；建网失败（如账号缺 `manage virtual-network-family` 策略）只记日志并回退旧行为，不阻塞表单。设 `MBOT_AUTO_CREATE_NETWORK=0` 可关（只读发现）。新增回归测试 `tests/test_auto_network_v367.py`。
+
 ## [3.66] - 2026-12-30
 
 - **大阪开机误报 429 + 跨区子网拦截**：新区 region plan 有 AD/镜像但缺 `subnet_id` 时，部署默认值回退主区子网，大阪任务带新加坡子网 launch 报 `NotAuthorizedOrNotFound`；且第一次报错的随机 `opc-request-id` 恰含 "429" 子串，被裸数字错误模式误判限流退避。修复：错误分类具体错误码优先、裸 "429"/"404" 垫底（Python 与 Rust oci-readonly 同步）；创建默认值子网区域不一致时留空、创建接口与抢机入口提交前校验子网区域、机器人 `deploy_region_mismatch` 同步查子网。新增回归测试 `tests/test_osaka_subnet_429_v366.py`。
