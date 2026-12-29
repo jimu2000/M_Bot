@@ -289,6 +289,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    MBot.fillProfileSelect(document.getElementById("plan-profile")).catch(function () {});
     loadTasks();
     loadPlans();
     document.getElementById("btn-refresh-tasks").addEventListener("click", function () {
@@ -361,7 +362,7 @@
       try {
         await MBot.api("/api/plans", {
           method: "POST",
-          body: { cron: cron, shape: shape, ocpus: ocpus, memory_gb: memoryGb },
+          body: { cron: cron, shape: shape, ocpus: ocpus, memory_gb: memoryGb, profile: document.getElementById("plan-profile").value || null },
         });
         MBot.toast(t("tasks.plan_added"), "success");
         document.getElementById("add-plan-form").reset();
