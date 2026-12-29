@@ -20,6 +20,41 @@ import subprocess
 
 ACTIONS = ("allow", "deny", "reject", "limit")
 PROTOCOLS = ("tcp", "udp", "any")
+
+# 规则分类（面板分组折叠用，顺序即展示顺序）：大组默认折叠，
+# 放行 / 手动这类少量且要紧的规则默认展开，不再 100+ 条平铺。
+# 判定只看备注与动作，优先级：Fail2Ban 自动封禁 > SSH 白名单
+# > 放行 > 手动（其余拒绝类，如手动封段）。
+CATEGORIES = (
+    ("allow", "放行"),
+    ("manual", "手动"),
+    ("ssh_whitelist", "SSH 白名单"),
+    ("fail2ban", "Fail2Ban 封禁"),
+)
+CATEGORY_LABELS = dict(CATEGORIES)
+
+
+def classify_rule(action, comment):
+    """给一条 UFW 规则分类，返回 CATEGORIES 里的 key。"""
+    low = (comment or "").lower()
+    if "fail2ban" in low:
+        return "fail2ban"
+    if "ssh-whitelist" in low or "ssh whitelist" in low:
+        return "ssh_whitelist"
+    if (action or "").upper() in ("ALLOW", "LIMIT"):
+        return "allow"
+    return "manual"
+
+
+def group_counts(rules):
+    """按分类计数：[{key, label, count}, ...]，顺序同 CATEGORIES。"""
+    counts = {key: 0 for key, _ in CATEGORIES}
+    for rule in rules or []:
+        key = rule.get("category") or classify_rule(
+            rule.get("action"), rule.get("comment"))
+        counts[key] = counts.get(key, 0) + 1
+    return [{"key": key, "label": label, "count": counts.get(key, 0)}
+            for key, label in CATEGORIES]
 _RULE_RE = re.compile(
     r"^\[\s*(\d+)\]\s+(.+?)\s{2,}(ALLOW|DENY|REJECT|LIMIT)\s+"
     r"(IN|OUT|FWD)\s{2,}(.+?)(?:\s+#\s*(.*))?$")
@@ -91,13 +126,15 @@ def parse_status_numbered(text):
             continue
         number, to, action, direction, source, comment = m.groups()
         spec = _rule_spec(to, action, direction, source)
+        comment = (comment or "").strip()
         rules.append({
             "number": int(number), "to": to.strip(), "action": action,
             "direction": direction, "from": source.strip(),
-            "comment": (comment or "").strip(),
+            "comment": comment,
+            "category": classify_rule(action, comment),
             "deletable": spec is not None, "spec": spec,
         })
-    return {"active": active, "rules": rules}
+    return {"active": active, "rules": rules, "groups": group_counts(rules)}
 
 
 def parse_status_verbose(text):
@@ -117,6 +154,7 @@ def local_status():
     """本机 UFW 状态：未安装 / 未启用 / 规则列表 + 默认策略。"""
     if ufw_bin() is None:
         return {"installed": False, "active": False, "rules": [],
+                "groups": group_counts([]),
                 "default_in": None, "default_out": None, "logging": None}
     rc, out, err = run_ufw(["status", "numbered"])
     if rc != 0:

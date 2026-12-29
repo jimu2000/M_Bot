@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.72] - 2026-12-30
+
+- **Local UFW rules grouped, collapsed and compact**: local rules used to render as one flat list of 100+ entries (mostly Fail2Ban bans and SSH-whitelist CIDRs), each with a big red delete button. The backend now classifies every rule by comment/action (`classify_rule` in `web/local_ufw.py`; the API returns `category` plus per-group counts): Allow, Manual, SSH Whitelist and Fail2Ban Bans, each group header showing its count. Allow/Manual start expanded; the large SSH Whitelist/Fail2Ban groups start collapsed and expand on tap, with a per-group summary in the header line. Filtering auto-expands groups with hits and shows hit/total counts; clearing restores the default fold state. Rules render as one compact line (badge + target ← source + truncated comment, full comment on hover) with a small delete button instead of a full-width red one. New regression tests in `tests/test_local_ufw_groups_v372.py`.
+
 ## [3.71] - 2026-12-30
 
 - **Inbox renamed to "Worker Mail" + one-click setup guide**: sidebar entry, page title and bot menu 53 renamed together, distinct from "OCI Sending" and "Cloudflare DNS". The in-page SMS-verification card and the sidebar SMS link are both removed (TextVerified retired; no SMS-verification entry remains). When no Worker is configured yet, a guide card appears at the top with a Cloudflare one-click deploy button (deploys the open-source jimu2000/mail to your own Cloudflare account) and a GitHub install-guide link; after deploying, fill in the Worker URL and admin password. The card hides automatically once configured. New regression tests in `tests/test_worker_mail_v371.py`.

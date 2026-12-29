@@ -297,6 +297,52 @@
 
   /* ---- 本机防火墙（UFW）：独立于云账号加载 ---- */
   var localData = null;
+  /* 规则分类分组：放行 / 手动少量默认展开，SSH 白名单 / Fail2Ban
+     封禁动辄上百条默认折叠，只显示计数，点开才看明细。分类口径
+     与后端 web/local_ufw.py 的 classify_rule 一致（后端已给
+     category 时直接用，旧数据才在前端兜底判定）。 */
+  var LOCAL_GROUPS = [
+    { key: "allow", label: "放行", open: true },
+    { key: "manual", label: "手动", open: true },
+    { key: "ssh_whitelist", label: "SSH 白名单", open: false },
+    { key: "fail2ban", label: "Fail2Ban 封禁", open: false }
+  ];
+  function localCategory(r) {
+    if (r.category) return r.category;
+    var low = (r.comment || "").toLowerCase();
+    if (low.indexOf("fail2ban") !== -1) return "fail2ban";
+    if (low.indexOf("ssh-whitelist") !== -1 ||
+        low.indexOf("ssh whitelist") !== -1) return "ssh_whitelist";
+    if (r.action === "ALLOW" || r.action === "LIMIT") return "allow";
+    return "manual";
+  }
+  function localGroups(data) {
+    var byKey = {};
+    LOCAL_GROUPS.forEach(function (g) { byKey[g.key] = []; });
+    (data.rules || []).forEach(function (r) {
+      var key = localCategory(r);
+      if (!byKey[key]) byKey[key] = [];
+      byKey[key].push(r);
+    });
+    return LOCAL_GROUPS.map(function (g) {
+      return { key: g.key, label: g.label, open: g.open, rules: byKey[g.key] || [] };
+    });
+  }
+  function renderLocalRule(r) {
+    var del = r.deletable
+      ? "<button type=\"button\" class=\"btn btn-sm fw-del\" data-delete-local data-spec='" +
+        esc(JSON.stringify(r.spec)) + "'>删除</button>"
+      : "<span class=\"badge badge-gray\">命令行管理</span>";
+    var title = r.comment ? " title=\"" + esc(r.comment) + "\"" : "";
+    return "<div class=\"fw-rule\" data-search=\"" +
+      esc((r.action + " " + r.to + " " + r.from + " " + (r.comment || "")).toLowerCase()) +
+      "\"" + title + "><span class=\"badge fw-badge " +
+      (r.action === "ALLOW" || r.action === "LIMIT" ? "badge-green" : "badge-red") +
+      "\">" + esc(r.action) + " " + esc(r.direction) + "</span>" +
+      "<span class=\"fw-rule-main\"><strong>" + esc(r.to) + "</strong> ← " + esc(r.from) +
+      (r.comment ? "<small>" + esc(r.comment) + "</small>" : "") +
+      "</span>" + del + "</div>";
+  }
   function renderLocal(data) {
     localData = data;
     var badge = document.getElementById("fw-local-badge");
@@ -313,9 +359,12 @@
     }
     badge.textContent = data.active ? "已启用" : "未启用";
     badge.className = "badge " + (data.active ? "badge-green" : "badge-amber");
+    var groups = localGroups(data);
     meta.textContent = "面板所在机器的系统层防火墙。默认入站 " +
       (data.default_in || "未知") + "、出站 " + (data.default_out || "未知") +
-      "，共 " + (data.rules || []).length + " 条规则。";
+      "，共 " + (data.rules || []).length + " 条规则（" +
+      groups.map(function (g) { return g.label + " " + g.rules.length; }).join(" · ") +
+      "）。";
     body.hidden = false;
     var toggle = document.getElementById("btn-local-toggle");
     toggle.hidden = false;
@@ -326,18 +375,18 @@
       wrap.innerHTML = "<p class=\"fw-muted\">暂无本机规则。</p>";
       return;
     }
-    wrap.innerHTML = "<div class=\"fw-rule-list\">" + data.rules.map(function (r) {
-      var del = r.deletable
-        ? "<button type=\"button\" class=\"btn btn-sm btn-danger\" data-delete-local data-spec='" +
-          esc(JSON.stringify(r.spec)) + "'>删除</button>"
-        : "<span class=\"badge badge-gray\">复杂规则 · 命令行管理</span>";
-      return "<div class=\"fw-rule\" data-search=\"" + esc((r.action+" "+r.to+" "+r.from+" "+(r.comment||"")).toLowerCase()) + "\"><span class=\"badge " +
-        (r.action === "ALLOW" || r.action === "LIMIT" ? "badge-green" : "badge-red") +
-        "\">" + esc(r.action) + " " + esc(r.direction) + "</span>" +
-        "<span class=\"fw-rule-main\"><strong>" + esc(r.to) + "</strong> ← " + esc(r.from) +
-        (r.comment ? "<small>" + esc(r.comment) + "</small>" : "") +
-        "</span>" + del + "</div>";
-    }).join("") + "</div>";
+    wrap.innerHTML = groups.filter(function (g) { return g.rules.length; })
+      .map(function (g) {
+        return "<details class=\"fw-group\" data-group=\"" + esc(g.key) + "\"" +
+          " data-default-open=\"" + (g.open ? "1" : "") + "\"" +
+          (g.open ? " open" : "") + ">" +
+          "<summary class=\"fw-group-head\"><span class=\"fw-group-name\">" +
+          esc(g.label) + "</span>" +
+          "<span class=\"badge badge-gray fw-group-count\" data-total=\"" +
+          g.rules.length + "\">" + g.rules.length + " 条</span></summary>" +
+          "<div class=\"fw-rule-list\">" +
+          g.rules.map(renderLocalRule).join("") + "</div></details>";
+      }).join("");
   }
   function loadLocal() {
     return MBot.api("/api/firewall/local").then(renderLocal).catch(function (err) {
@@ -449,8 +498,22 @@
     document.getElementById("btn-local-refresh").addEventListener("click", loadLocal);
     document.getElementById("fw-local-filter").addEventListener("input", function (e) {
       var q = e.target.value.trim().toLowerCase();
-      document.querySelectorAll("#fw-local-rules .fw-rule").forEach(function (el) {
-        el.hidden = !!q && el.getAttribute("data-search").indexOf(q) === -1;
+      document.querySelectorAll("#fw-local-rules .fw-group").forEach(function (group) {
+        var shown = 0;
+        group.querySelectorAll(".fw-rule").forEach(function (el) {
+          var hit = !q || el.getAttribute("data-search").indexOf(q) !== -1;
+          el.hidden = !hit;
+          if (hit) shown += 1;
+        });
+        group.hidden = shown === 0;
+        var count = group.querySelector(".fw-group-count");
+        if (count) {
+          count.textContent = q
+            ? shown + " / " + count.getAttribute("data-total") + " 条"
+            : count.getAttribute("data-total") + " 条";
+        }
+        // 筛选时自动展开有命中的组，清空恢复默认折叠状态。
+        group.open = q ? shown > 0 : !!group.getAttribute("data-default-open");
       });
     });
     document.getElementById("btn-local-add").addEventListener("click", onLocalAdd);
