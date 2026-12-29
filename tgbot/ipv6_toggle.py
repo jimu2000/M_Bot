@@ -143,8 +143,25 @@ def _read_disabled_command(run_command):
     return PROC_READ_DISABLED_COMMAND
 
 
+def _rust_b(module, op, payload, python_fn, extract):
+    """batch B 纯判定双跑入口（桥不可用时纯 Python，见 rust_bridge
+    _WIRING batch B：守卫/纯度/差分依据逐 op 记录在那里）。"""
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch(module, op, payload, python_fn, extract)
+
+
 def parse_sysctl_disabled(output):
     """sysctl -n / cat /proc 输出解析：'1' 为已禁用，其他为未禁用。"""
+    # batch110 parse_ipv6_disabled：输出非 0/1 时 Rust 返回 null、
+    # Python False，只在 0/1 形态进 Rust。
+    if isinstance(output, str) and output.strip() in ("0", "1"):
+        return _rust_b("batch110", "parse_ipv6_disabled",
+                       {"output": output},
+                       lambda: output.strip() == "1",
+                       lambda r: r["disabled"])
     return (output or "").strip() == "1"
 
 
@@ -153,8 +170,19 @@ def parse_global_ipv6(output):
 
     只认 scope global（排除 fe80::/10 link-local 与回环 ::1）。
     """
-    match = _GLOBAL_INET6_RE.search(output or "")
-    return match.group(1) if match else None
+    def _py():
+        match = _GLOBAL_INET6_RE.search(output or "")
+        return match.group(1) if match else None
+    # batch110 parse_global_ipv6：无 /prefix 的 scope global 行
+    # Rust 认、Python 正则不认，该形态只走 Python。
+    if isinstance(output, str) and all(
+            "/" in line.split("scope")[0]
+            for line in output.splitlines()
+            if "scope global" in line):
+        return _rust_b("batch110", "parse_global_ipv6",
+                       {"output": output}, _py,
+                       lambda r: r["address"])
+    return _py()
 
 
 def probe_ipv6_disabled(run_command):

@@ -47,6 +47,7 @@ import smtplib
 import ssl
 from email.message import EmailMessage
 
+from oci import _rust
 from oci.client import OCIError
 from oci.protected_admins import require_not_protected_admin
 
@@ -104,8 +105,16 @@ def _extract_list(result):
 
 def is_valid_email(email_address):
     """邮箱格式是否形如 本地@域名.后缀（宽松校验）。"""
-    return bool(isinstance(email_address, str)
-                and EMAIL_PATTERN.match(email_address.strip()))
+    def _py():
+        return bool(isinstance(email_address, str)
+                    and EMAIL_PATTERN.match(email_address.strip()))
+
+    # 纯判定双跑 batch30/is_valid_email；非 ASCII（正则 \s 与
+    # strip 的 Unicode 语义不同）只走 Python。
+    if _rust.ascii_or_none(email_address):
+        return _rust.dispatch(
+            "batch30", "is_valid_email", {"email": email_address}, _py)
+    return _py()
 
 
 def list_senders(cli, compartment_id):
@@ -226,11 +235,18 @@ def delete_smtp_credential(cli, user_id, smtp_credential_id,
 def is_valid_domain(name):
     """域名格式是否形如 example.com / mail.example.co.uk（宽松校验：
     点分 DNS 标签，至少一个点；真正的可用性由 OCI 创建时确认）。"""
-    if not isinstance(name, str):
-        return False
-    name = name.strip()
-    return bool(name) and len(name) <= 253 \
-        and bool(DOMAIN_PATTERN.match(name))
+    def _py():
+        if not isinstance(name, str):
+            return False
+        stripped = name.strip()
+        return bool(stripped) and len(stripped) <= 253 \
+            and bool(DOMAIN_PATTERN.match(stripped))
+
+    # 纯判定双跑 batch30/is_valid_domain；非 ASCII 只走 Python。
+    if _rust.ascii_or_none(name):
+        return _rust.dispatch(
+            "batch30", "is_valid_domain", {"name": name}, _py)
+    return _py()
 
 
 def _simplify_domain(item):
@@ -456,9 +472,20 @@ def repair_dkim(cli, email_domain_id):
 
 def smtp_host_for_region(region):
     """OCI Email Delivery SMTP 入口主机名：smtp.email.<区域>.oci.oraclecloud.com。"""
-    if not region or not isinstance(region, str):
-        raise ValueError("region 不能为空")
-    return SMTP_HOST_TEMPLATE.format(region=region.strip())
+    def _py():
+        if not region or not isinstance(region, str):
+            return [False, "region 不能为空"]
+        return [True, SMTP_HOST_TEMPLATE.format(region=region.strip())]
+
+    # 纯判定双跑 batch30/smtp_host；非 ASCII 只走 Python。
+    if _rust.ascii_or_none(region):
+        ok, value = _rust.dispatch(
+            "batch30", "smtp_host", {"region": region}, _py)
+    else:
+        ok, value = _py()
+    if not ok:
+        raise ValueError(value)
+    return value
 
 
 def send_test_email(smtp_host, smtp_username, smtp_password,

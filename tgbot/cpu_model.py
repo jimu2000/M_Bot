@@ -50,12 +50,32 @@ _MODEL_MEM_TTL = 5.0
 _MEM_CACHE = {"at": 0.0, "data": {}, "path": None}
 
 
+def _rust_b(module, op, payload, python_fn, extract):
+    """batch B 纯判定双跑入口（桥不可用时纯 Python，见 rust_bridge
+    _WIRING batch B：守卫/纯度/差分依据逐 op 记录在那里）。"""
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch(module, op, payload, python_fn, extract)
+
+
 def parse_cpu_model(text):
     """把 model name 原始行解析成短型号；解析不出返回 None。
 
     输入是命令输出（如 "model name\\t: AMD EPYC 7J13 64-Core Processor"
     或 "Model name: Ampere(R) Altra(R)"），只取第一行冒号后的值。
     """
+    # batch110 parse_cpu_model：无冒号的裸型号 Rust 会解析、Python
+    # 返回 None，只在含冒号形态进 Rust。
+    if isinstance(text, str) and ":" in text:
+        return _rust_b("batch110", "parse_cpu_model", {"text": text},
+                       lambda: _parse_cpu_model_py(text),
+                       lambda r: r["model"])
+    return _parse_cpu_model_py(text)
+
+
+def _parse_cpu_model_py(text):
     if not text:
         return None
     value = None

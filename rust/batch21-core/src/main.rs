@@ -227,7 +227,7 @@ fn main() {
             } else {
                 let op = req.get("op").and_then(|v| v.as_str()).unwrap_or("");
                 match dispatch(op, req.get("input").unwrap()) {
-                    Some(result) => (0, json!({"ok": true, "result": result})),
+                    Some(result) => (0, json!({"schema_version": 1, "op": op, "ok": true, "result": result})),
                     None => (1, json!({"ok": false, "error": {"code": "unknown_op"}})),
                 }
             }

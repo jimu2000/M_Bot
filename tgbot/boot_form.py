@@ -148,6 +148,21 @@ _BINARY_ROWS = {
 _SHAPE_RE = re.compile(r"^(VM|BM)\.[A-Za-z0-9]+(\.[A-Za-z0-9_-]+)+$")
 
 
+def _dispatch115(op, payload, python_fn, extract):
+    """batch115 纯判定双跑入口：桥不可用时直接走 Python。
+
+    只消费标量判定字段；表单 dict 形状与 Rust 规格不同
+    （memory_gb/disk_gb/ssh_key/... vs mem/disk/key_mode/...），
+    表单本体永不跨界。守卫域外输入由调用点先行拦截走 Python。
+    """
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch("batch115", op, payload,
+                                python_fn, extract)
+
+
 def get_deploy_defaults(region=None, profile=None):
     """部署值（可用域 / 子网 / SSH 公钥文件 + 各架构镜像 OCID）。
 
@@ -259,12 +274,29 @@ def default_amd_form():
 
 
 def _parse_int(raw, what):
-    """把 callback / 输入的整数字符串转 int，失败返回 (None, 错误文案)。"""
-    try:
-        value = int(str(raw).strip())
-    except (TypeError, ValueError):
-        return None, f"{what}应为整数"
-    return value, None
+    """把 callback / 输入的整数字符串转 int，失败返回 (None, 错误文案)。
+
+    batch115/parse_boot_int 双跑只消费 [ok, value]：守卫域为
+    ASCII 整数串（成功）或空/纯字母串（失败）；Unicode 数字、
+    下划线、浮点串等 Python/Rust 语义不同形态只走 Python。
+    """
+    def _py():
+        try:
+            return [True, int(str(raw).strip())]
+        except (TypeError, ValueError):
+            return [False, None]
+
+    if isinstance(raw, str) and raw.isascii() and len(raw) <= 20:
+        stripped = raw.strip()
+        if re.fullmatch(r"[+-]?[0-9]+", stripped) or not stripped \
+                or stripped.isalpha():
+            ok, value = _dispatch115(
+                "parse_boot_int", {"raw": raw, "default": 0}, _py,
+                lambda r: [r["ok"],
+                           r["value"] if r["ok"] else None])
+            return (value, None) if ok else (None, f"{what}应为整数")
+    ok, value = _py()
+    return (value, None) if ok else (None, f"{what}应为整数")
 
 
 def toggle_option(form, row, raw):
@@ -452,12 +484,15 @@ def resolve_shape(form):
     INTEL 没有免费机型：提示后按 E2.1.Micro（AMD）创建。
     """
     cpu = form.get("cpu")
-    if cpu is None:
-        return None, None
-    if cpu == "arm":
-        return SHAPE_A1_FLEX, None
-    if cpu == "amd":
-        return SHAPE_E2_MICRO, None
+    if cpu in (None, "arm", "amd"):
+        # batch115/shape_note 只消费 shape；note 文案 Python 出。
+        # intel（规格 E4 vs 实际 E2）/自定义形状只走 Python。
+        shape = _dispatch115(
+            "shape_note", {"form": {"cpu": cpu}},
+            lambda: {None: None, "arm": SHAPE_A1_FLEX,
+                     "amd": SHAPE_E2_MICRO}[cpu],
+            lambda r: r["shape"])
+        return shape, None
     if cpu == "intel":
         return SHAPE_E2_MICRO, "免费层无 Intel 机型，已按 E2.1.Micro（AMD）创建"
     return cpu, None
@@ -466,7 +501,13 @@ def resolve_shape(form):
 def resolve_arch(form):
     """CPU 类型 -> 镜像架构。自定义形状无法从名字判断架构，默认 x86_64
     （免费 ARM 形状只有 A1.Flex，已由 ARM 选项覆盖）。"""
-    return "aarch64" if form.get("cpu") == "arm" else "x86_64"
+    cpu = form.get("cpu")
+    if cpu in (None, "arm", "amd", "intel"):
+        return _dispatch115(
+            "arch_for_shape", {"form": {"cpu": cpu}},
+            lambda: "aarch64" if cpu == "arm" else "x86_64",
+            lambda r: r["arch"])
+    return "x86_64"
 
 
 def _image_region(image_id):
@@ -476,14 +517,27 @@ def _image_region(image_id):
     ocid1.image.oc1.<region>.<unique> -> <region>；占位符或格式
     不对时返回 None。
     """
-    if not isinstance(image_id, str):
+    def _py():
+        if not isinstance(image_id, str):
+            return None
+        parts = image_id.split(".")
+        if (len(parts) >= 4 and parts[0] == "ocid1"
+                and parts[1] == "image" and parts[2] == "oc1"):
+            region = parts[3]
+            return region.lower() if region else None
         return None
-    parts = image_id.split(".")
-    if (len(parts) >= 4 and parts[0] == "ocid1"
-            and parts[1] == "image" and parts[2] == "oc1"):
-        region = parts[3]
-        return region.lower() if region else None
-    return None
+
+    # batch115/image_region 守卫：规格不验 image/oc1 段且要求
+    # 至少 5 段；只对完整 OCID / 占位符 / None 双跑。
+    if image_id is None or image_id == IMAGE_PLACEHOLDER or (
+            isinstance(image_id, str)
+            and re.fullmatch(
+                r"ocid1\.image\.oc1\.[A-Za-z0-9-]+\..+",
+                image_id)):
+        return _dispatch115(
+            "image_region", {"image_id": image_id}, _py,
+            lambda r: r["region"])
+    return _py()
 
 
 def resolve_image_id(form, deploy=None, region=None, cli=None,
@@ -557,21 +611,50 @@ def resolve_delay(form):
     未选返回 (None, None)（Grabber 用默认 25±5 秒）；选一个返回
     (v, v)（固定间隔）；选两个返回 (小, 大)（区间随机）。
     """
-    delays = sorted(form.get("delays") or [])
-    if not delays:
-        return None, None
-    if len(delays) == 1:
-        return delays[0], delays[0]
-    return delays[0], delays[-1]
+    raw = form.get("delays") or []
+
+    def _py():
+        delays = sorted(raw)
+        if not delays:
+            return [None, None]
+        return [delays[0], delays[-1]]
+
+    # batch115/delay_summary 只消费排序后首尾；非 int 延迟
+    # （规格会过滤/转换）只走 Python。
+    if isinstance(raw, list) and len(raw) <= 10 and all(
+            type(v) is int and 0 <= v <= 86400 for v in raw):
+        lo, hi = _dispatch115(
+            "delay_summary", {"delays": list(raw)}, _py,
+            lambda r: [r["delays"][0], r["delays"][-1]]
+            if r["delays"] else [None, None])
+        return lo, hi
+    lo, hi = _py()
+    return lo, hi
 
 
 def resolve_spec(form):
     """核心/内存 -> (ocpus, memory_gb)。E2.1.Micro 是固定规格 1 核/1GB，
     核心/内存选择不生效，统一归一为 (1, 1)。"""
-    shape, _ = resolve_shape(form)
-    if shape == SHAPE_E2_MICRO:
+    cpu = form.get("cpu")
+    ocpus, memory_gb = form.get("ocpus"), form.get("memory_gb")
+    # batch115/spec_for_form：规格只认 amd=E2、arm 缺省 1/6；
+    # intel/自定义 E2 与 arm 未选规格只走 Python。
+    if cpu == "amd" or (cpu == "arm" and type(ocpus) is int
+                        and type(memory_gb) is int
+                        and 0 < ocpus <= 1024
+                        and 0 < memory_gb <= 8192):
+        spec_form = {"cpu": cpu,
+                     "ocpus": ocpus if cpu == "arm" else 1,
+                     "mem": memory_gb if cpu == "arm" else 1}
+        result = _dispatch115(
+            "spec_for_form", {"form": spec_form},
+            lambda: [1, 1] if cpu == "amd" else [ocpus, memory_gb],
+            lambda r: [r["ocpus"], r["mem"]])
+        return result[0], result[1]
+    # 回退路径内联形状判定，避免嵌套 dispatch shape_note
+    if cpu in ("amd", "intel") or cpu == SHAPE_E2_MICRO:
         return 1, 1
-    return form.get("ocpus"), form.get("memory_gb")
+    return ocpus, memory_gb
 
 
 # ---------------- 校验与预设生成 ----------------
@@ -584,16 +667,26 @@ def region_of_availability_domain(availability_domain):
     与 web/routes/create.py 的 _ad_region 同逻辑（两边各一份，
     避免 web 与 tgbot 互相 import）。
     """
-    if not availability_domain:
-        return None
-    # v2.37.1：不带租户前缀的 US-SANJOSE-1-AD-1 也能解析（以前
-    # split(":") 要求至少两段，裸可用域返回 None，区域一致性校验
-    # 直接放行，launch 时 OCI 才报 CannotParseRequest）。
-    middle = availability_domain.split(":")[-1]
-    idx = middle.rfind("-AD-")
-    if idx <= 0:
-        return None
-    return middle[:idx].lower()
+    def _py():
+        if not availability_domain:
+            return None
+        middle = availability_domain.split(":")[-1]
+        idx = middle.rfind("-AD-")
+        if idx <= 0:
+            return None
+        return middle[:idx].lower()
+
+    # batch115/ad_region 守卫：规格无 -AD-<n> 后缀时回尾段
+    # 小写（实际回 None）、且大小写不敏感；只对标准形态双跑。
+    if not availability_domain or (
+            isinstance(availability_domain, str)
+            and re.fullmatch(
+                r"([^:]+:)?[A-Za-z0-9-]+-AD-[0-9]+",
+                availability_domain)):
+        return _dispatch115(
+            "ad_region", {"ad": availability_domain or ""}, _py,
+            lambda r: r["region"])
+    return _py()
 
 
 def deploy_region_mismatch(deploy, region, profile=None):
@@ -606,9 +699,31 @@ def deploy_region_mismatch(deploy, region, profile=None):
     """
     if not region:
         return None
-    ad_region = region_of_availability_domain(
-        (deploy or {}).get("availability_domain"))
-    if ad_region is None or ad_region == region:
+    ad = (deploy or {}).get("availability_domain")
+
+    def _ad_region_py():
+        if not ad:
+            return None
+        middle = str(ad).split(":")[-1]
+        idx = middle.rfind("-AD-")
+        return middle[:idx].lower() if idx > 0 else None
+
+    ad_region = _ad_region_py()
+    # batch115/region_mismatch 只消费 mismatch 布尔；规格对
+    # region 做 strip/lower、AD 无后缀回尾段，守卫域外走 Python。
+    if isinstance(region, str) and re.fullmatch(
+            r"[a-z0-9-]+", region) and (not ad or (
+                isinstance(ad, str) and re.fullmatch(
+                    r"([^:]+:)?[A-Za-z0-9-]+-AD-[0-9]+", ad))):
+        mismatch = _dispatch115(
+            "region_mismatch",
+            {"ad": ad or "", "region": region,
+             "profile": profile or "DEFAULT"},
+            lambda: ad_region is not None and ad_region != region,
+            lambda r: r["mismatch"])
+    else:
+        mismatch = ad_region is not None and ad_region != region
+    if not mismatch:
         return None
     where = f"{profile}/{region}" if profile else region
     return (f"部署值是 {ad_region} 区的，与当前工作区域 {region} 不一致："
@@ -731,7 +846,23 @@ def generate_display_name(shape, ocpus, memory_gb, now=None):
     now 供测试注入（aware datetime，未传则取当前北京时间）。
     """
     if shape in (SHAPE_A1_FLEX, SHAPE_E2_MICRO):
+        # 时钟由 Python 读入后作 epoch 输入；batch115 只判
+        # A1/E2 日期名，其他形状旧格式与规格不同只走 Python。
         moment = now or datetime.now(BEIJING_TZ)
+        if moment.tzinfo is not None:
+            cpu = "arm" if shape == SHAPE_A1_FLEX else "amd"
+
+            def _py():
+                date = moment.astimezone(BEIJING_TZ).strftime(
+                    "%Y-%m-%d")
+                prefix = "ARM" if shape == SHAPE_A1_FLEX else "AMD"
+                return f"{prefix}_{date}"
+
+            return _dispatch115(
+                "display_name_for_shape",
+                {"form": {"cpu": cpu},
+                 "now": int(moment.timestamp())},
+                _py, lambda r: r["name"])
         date = moment.astimezone(BEIJING_TZ).strftime("%Y-%m-%d")
         prefix = "ARM" if shape == SHAPE_A1_FLEX else "AMD"
         return f"{prefix}_{date}"
@@ -984,12 +1115,26 @@ def _normalize_script(script):
     """开机脚本归一化：去掉首尾空白；全空白时返回空字符串；
     既不是 #! 脚本也不是 #cloud-config 时自动补 #!/bin/bash
     （cloud-init 靠文件头判断类型，无文件头会被忽略）。"""
-    text = (script or "").strip()
-    if not text:
-        return ""
-    if text.startswith("#!") or text.startswith("#cloud-config"):
-        return text
-    return "#!/bin/bash\n" + text
+    def _py():
+        text = (script or "").strip()
+        if not text:
+            return ""
+        if text.startswith("#!") or text.startswith(
+                "#cloud-config"):
+            return text
+        return "#!/bin/bash\n" + text
+
+    # batch115/normalize_boot_script：规格只 strip 换行并补
+    # 尾换行（extract 去掉）；首尾空格/Tab/CR 只走 Python。
+    if isinstance(script, str) and len(script) <= 65536 and (
+            not script.strip()
+            or (script == script.strip(" \t\r")
+                and "\r" not in script)):
+        return _dispatch115(
+            "normalize_boot_script", {"content": script}, _py,
+            lambda r: r["text"][:-1]
+            if r["text"].endswith("\n") else r["text"])
+    return _py()
 
 
 def _password_cloud_config(root_password):

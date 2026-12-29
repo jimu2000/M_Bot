@@ -300,42 +300,163 @@ class RustBridgeP15Test(RustBridgeTest):
     def test_wiring_registry_covers_all_ops(self):
         # 接线清单: every dispatchable op has a wiring entry; only
         # ops with a proven pure Python call site are wired
-        # (batch112/114 five + batches 3/4/5 twenty-five).
+        # (batch112/114 + batches 3/4/5 + batch C oci forty-two
+        # + batch D web thirty + parallel batches).
         ops = {(m, o) for m, names in rust_bridge._OPS.items()
                for o in names}
         self.assertEqual(set(rust_bridge._WIRING), ops)
         wired = {k for k, v in rust_bridge._WIRING.items() if v["wired"]}
         self.assertEqual(wired, {
-            ("batch112", "parse_config_bool"),
-            ("batch112", "parse_chat_value"),
+            ("batch101", "fmt_key_line"),
+            ("batch101", "validate_proxy"),
+            ("batch102", "free_profile_name"),
+            ("batch102", "has_section_ci"),
+            ("batch102", "is_default_target"),
+            ("batch102", "valid_pem"),
+            ("batch104", "build_drop_caches"),
+            ("batch104", "build_kill_command"),
+            ("batch104", "parse_hog_pid"),
+            ("batch104", "parse_kill_output"),
+            ("batch107", "count_running"),
+            ("batch107", "password_expired"),
+            ("batch107", "read_version"),
+            ("batch108", "is_git_repo"),
+            ("batch108", "service_status"),
+            ("batch109", "build_fqdn"),
+            ("batch109", "validate_subdomain"),
+            ("batch110", "markup_equal"),
+            ("batch110", "parse_cpu_model"),
+            ("batch110", "parse_global_ipv6"),
+            ("batch110", "parse_ipv6_disabled"),
             ("batch112", "clean_config_value"),
+            ("batch112", "parse_chat_value"),
+            ("batch112", "parse_config_bool"),
+            ("batch114", "menu_label"),
             ("batch114", "normalize_lang"),
             ("batch114", "translate_text"),
-            ("state-file", "atomic_write_plan"),
-            ("state-file", "secure_path_ok"),
-            ("state-file", "file_mode_plan"),
-            ("state-file", "stale_temp_plan"),
-            ("state-file", "credential_record_validate"),
-            ("state-file", "pending_credential_validate"),
-            ("state-file", "task_record_validate"),
-            ("state-file", "preset_validate"),
-            ("state-file", "region_plan_validate"),
-            ("state-file", "config_value_validate"),
-            ("oci-readonly", "parse_response"),
-            ("machine-ops", "pin_check"),
-            ("machine-ops", "drop_pin"),
-            ("machine-ops", "require_pinned_env"),
-            ("machine-ops", "ssh_ports_to_try"),
-            ("machine-ops", "protected_dd_target"),
+            ("batch115", "ad_region"),
+            ("batch115", "arch_for_shape"),
+            ("batch115", "delay_summary"),
+            ("batch115", "display_name_for_shape"),
+            ("batch115", "image_region"),
+            ("batch115", "normalize_boot_script"),
+            ("batch115", "parse_boot_int"),
+            ("batch115", "region_mismatch"),
+            ("batch115", "shape_note"),
+            ("batch115", "spec_for_form"),
+            ("batch116", "cf_api_path"),
+            ("batch116", "cloudflare_client_init"),
+            ("batch116", "parse_cf_response"),
+            ("batch116", "public_addresses"),
+            ("batch116", "safe_cf_path"),
+            ("batch116", "validate_cf_fields"),
+            ("batch116", "validate_cf_id"),
+            ("batch117", "circuit_chain_last"),
+            ("batch117", "load_bark_settings"),
+            ("batch117", "rx_tx_gib"),
+            ("batch117", "safe_iface"),
+            ("batch117", "safe_rate_value"),
+            ("batch117", "sshd_config_files"),
+            ("batch119", "changelog_section"),
+            ("batch119", "tidy_changelog"),
+            ("batch119", "version_key"),
+            ("batch21", "extract_segments"),
+            ("batch21", "is_protected_admin"),
+            ("batch21", "is_valid_user_ocid"),
+            ("batch21", "require_not_protected"),
+            ("batch21", "short_ocid"),
+            ("batch22", "arch_from_name"),
+            ("batch22", "ocid_region"),
+            ("batch22", "resolve_fallback"),
+            ("batch22", "select_region_image"),
+            ("batch24", "authorize"),
+            ("batch27", "list_backups"),
+            ("batch27", "validate_backup_type"),
+            ("batch30", "is_valid_domain"),
+            ("batch30", "is_valid_email"),
+            ("batch30", "smtp_host"),
+            ("batch31", "bound_profile"),
+            ("batch31", "parse_allowlist"),
+            ("batch31", "profile_allowed"),
+            ("batch31", "resolve_profile"),
+            ("batch31", "validate_bucket_name"),
+            ("batch32", "orphan_volumes"),
+            ("batch32", "simplify_attachments"),
+            ("batch32", "simplify_volumes"),
+            ("batch32", "total_gb"),
+            ("batch32", "validate_resize"),
+            ("batch32", "validate_vpus"),
+            ("batch34", "slim_instances"),
+            ("batch34", "validate_rename"),
+            ("batch34", "validate_resize"),
+            ("batch35", "delete_guard"),
+            ("batch35", "delete_safety"),
+            ("batch35", "infer_arch"),
+            ("batch35", "parse_tftp_node"),
+            ("batch35", "volume_quota"),
+            ("batch37", "has_default_ipv6_route"),
+            ("batch37", "has_ipv6_egress"),
+            ("batch37", "ip_matches_prefix"),
+            ("batch37", "pick_free_64"),
+            ("batch37", "simplify_vnics"),
+            ("batch38", "classified_message"),
+            ("batch38", "sanitize_error"),
+            ("batch38", "validate_proxy"),
+            ("batch42", "audit_line"),
+            ("batch42", "blocked_host"),
+            ("batch42", "blocked_url"),
+            ("batch42", "client_ip"),
+            ("batch42", "content_disposition"),
+            ("batch42", "ip_blocked"),
+            ("batch42", "resolve_validated"),
+            ("batch42", "sanitize_error_text"),
+            ("batch46", "effective_default_profile"),
+            ("batch46", "profile_display_name"),
+            ("batch46", "profile_needs_suffix"),
+            ("batch46", "region_label"),
+            ("batch47", "chunk_validate"),
+            ("batch47", "entry_decision"),
+            ("batch47", "entry_info"),
+            ("batch47", "init_upload_validate"),
+            ("batch47", "is_text_file"),
+            ("batch47", "is_within"),
+            ("batch47", "parent_join_path"),
+            ("batch47", "received_bytes"),
+            ("batch47", "reject_symlink"),
+            ("batch47", "safe_path"),
+            ("batch47", "sftp_error_response"),
+            ("batch47", "sort_entries"),
+            ("batch47", "stale_decision"),
+            ("batch47", "total_chunks"),
+            ("batch47", "upload_id_valid"),
+            ("batch47", "upload_owner_decision"),
+            ("batch47", "upload_progress"),
+            ("batch47", "validate_real_path"),
+            ("machine-ops", "cert_domain_ok"),
+            ("machine-ops", "cert_status"),
+            ("machine-ops", "console_rsa_key_ok"),
             ("machine-ops", "dd_password_ok"),
-            ("machine-ops", "validate_public_key"),
+            ("machine-ops", "drop_pin"),
+            ("machine-ops", "pin_check"),
+            ("machine-ops", "protected_dd_target"),
+            ("machine-ops", "require_pinned_env"),
             ("machine-ops", "sftp_arch"),
             ("machine-ops", "sftp_rule_allows_port"),
+            ("machine-ops", "ssh_ports_to_try"),
             ("machine-ops", "tftp_allowlist"),
             ("machine-ops", "tftp_expired"),
-            ("machine-ops", "console_rsa_key_ok"),
-            ("machine-ops", "cert_domain_ok"),
-            ("machine-ops", "cert_status")})
+            ("machine-ops", "validate_public_key"),
+            ("oci-readonly", "parse_response"),
+            ("state-file", "atomic_write_plan"),
+            ("state-file", "config_value_validate"),
+            ("state-file", "credential_record_validate"),
+            ("state-file", "file_mode_plan"),
+            ("state-file", "pending_credential_validate"),
+            ("state-file", "preset_validate"),
+            ("state-file", "region_plan_validate"),
+            ("state-file", "secure_path_ok"),
+            ("state-file", "stale_temp_plan"),
+            ("state-file", "task_record_validate")})
         # batches 3/4/5 unwired: no pure Python call site exists
         unwired345 = {k for k, v in rust_bridge._WIRING.items()
                       if not v["wired"] and k[0] in (
@@ -345,6 +466,45 @@ class RustBridgeP15Test(RustBridgeTest):
             ("oci-readonly", "build_request"),
             ("oci-readonly", "signing_material"),
             ("oci-readonly", "pagination_decision")})
+
+    def test_batchd_legacy_envelope_and_validation(self):
+        # batch D 裸信封归一: 仅 batch42/46/47, 精确键集
+        env = rust_bridge._envelope_result
+        self.assertEqual(
+            env({"ok": True, "result": [True, "x"]},
+                "batch42", "blocked_url", b""),
+            {"ok": True, "value": [True, "x"]})
+        self.assertIsNone(
+            env({"ok": True, "result": True},
+                "batch112", "parse_config_bool", b""))
+        self.assertIsNone(
+            env({"ok": True, "result": True, "extra": 1},
+                "batch42", "ip_blocked", b""))
+        self.assertIsNone(
+            env({"ok": False, "result": True},
+                "batch42", "ip_blocked", b""))
+        v = rust_bridge._validate
+        self.assertTrue(v("batch42", "ip_blocked",
+                          {"ok": True, "value": True}))
+        self.assertFalse(v("batch42", "ip_blocked",
+                           {"ok": True, "value": 1}))
+        self.assertTrue(v("batch47", "safe_path",
+                          {"ok": True, "value": [True, "/home/a"]}))
+        self.assertFalse(v("batch47", "safe_path",
+                           {"ok": True, "value": [True, "relative"]}))
+        self.assertFalse(v("batch47", "stale_decision",
+                           {"ok": True, "value": "explode"}))
+        self.assertFalse(v("batch42", "audit_line",
+                           {"ok": True, "value": "no prefix"}))
+        # 未接线密钥 op 在 on 态也不执行 Rust
+        os.environ["MBOT_RUST_EXEC"] = "on"
+        os.environ["MBOT_RUST_EXEC_MODULES"] = "batch42,batch46,batch47"
+        before = rust_bridge.on_stats()["served"]
+        got = rust_bridge.dispatch(
+            "batch42", "csrf_token", {"session": "s"},
+            lambda: "py", lambda r: "rust")
+        self.assertEqual(got, "py")
+        self.assertEqual(rust_bridge.on_stats()["served"], before)
 
     def test_batch345_result_validation(self):
         # 精确键集/类型/枚举校验: 合法结果过, 漂移结果拒

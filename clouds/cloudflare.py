@@ -18,6 +18,7 @@
 """
 
 import ipaddress
+import json
 import os
 import re
 import socket
@@ -62,13 +63,38 @@ _API_PATH_RE = re.compile(
     r"^/zones(?:/[0-9a-f]{32}(?:/dns_records(?:/[0-9a-f]{32})?)?)?$")
 
 
+def _dispatch116(op, payload, python_fn, extract):
+    """batch116 纯判定双跑入口：桥不可用时直接走 Python。
+
+    只消费判定字段；凭据值永不跨界（client_init 只传存在性），
+    HTTP 发送/抛错文案由 Python 在 dispatch 后恰执行一次。
+    """
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch("batch116", op, payload,
+                                python_fn, extract)
+
+
 def _validate_cf_id(value, label="ID"):
     """Reject anything that is not a 32-char lowercase hex Cloudflare ID.
 
     Raises ValueError with a fixed message (the offending value is
     never echoed — it may contain traversal / encoded payloads).
+    batch116/validate_cf_id 双跑只消费 ok 布尔。
     """
-    if not isinstance(value, str) or not CF_ID_RE.fullmatch(value):
+    def _py():
+        return isinstance(value, str) and bool(
+            CF_ID_RE.fullmatch(value))
+
+    if isinstance(value, str) and value.isascii() \
+            and len(value) <= 128:
+        ok = _dispatch116("validate_cf_id", {"value": value},
+                          _py, lambda r: r["ok"])
+    else:
+        ok = _py()
+    if not ok:
         raise ValueError(f"无效的 Cloudflare {label}：须为 32 位十六进制")
     return value
 
@@ -81,6 +107,35 @@ def _safe_path(template, **ids):
     unvalidated. Example: _safe_path("/zones/{zone_id}/dns_records/"
     "{record_id}", zone_id=zone_id, record_id=record_id).
     """
+    # batch116/cf_api_path：规格模板无前导斜杠；只对白名单
+    # 模板 + zone_id/record_id 键双跑，非法/缺失时 Python
+    # 复核抛原错误（ValueError/KeyError 形态不变）。
+    templates = {"/zones", "/zones/{zone_id}",
+                 "/zones/{zone_id}/dns_records",
+                 "/zones/{zone_id}/dns_records/{record_id}"}
+    if template in templates and set(ids) <= {"zone_id",
+                                              "record_id"} and all(
+            isinstance(v, str) and v.isascii() and len(v) <= 128
+            for v in ids.values()):
+        def _py():
+            for value in ids.values():
+                if not CF_ID_RE.fullmatch(value):
+                    return None
+            try:
+                return template.format(**ids)
+            except KeyError:
+                return None
+
+        path = _dispatch116(
+            "cf_api_path",
+            {"template": template.lstrip("/"), "ids": dict(ids)},
+            _py,
+            lambda r: "/" + r["path"] if r["ok"] else None)
+        if path is not None:
+            return path
+        for label, value in ids.items():
+            _validate_cf_id(value, label)
+        return template.format(**ids)
     for label, value in ids.items():
         _validate_cf_id(value, label)
     return template.format(**ids)
@@ -93,7 +148,20 @@ def _validate_api_path(path):
     methods): anything outside the allowlist raises ValueError and
     no request is issued.
     """
-    if not isinstance(path, str) or not _API_PATH_RE.fullmatch(path):
+    def _py():
+        return isinstance(path, str) and bool(
+            _API_PATH_RE.fullmatch(path))
+
+    # batch116/safe_cf_path：规格 strip 并容忍无前导斜杠；
+    # 首尾空白/无斜杠形态只走 Python（实际一律拒绝）。
+    if isinstance(path, str) and path.isascii() \
+            and len(path) <= 256 and path == path.strip() \
+            and path.startswith("/"):
+        ok = _dispatch116("safe_cf_path", {"path": path}, _py,
+                          lambda r: r["ok"])
+    else:
+        ok = _py()
+    if not ok:
         raise ValueError("无效的 Cloudflare API 路径")
     return path
 
@@ -133,10 +201,21 @@ class CloudflareClient:
         api_key = api_key or os.environ.get(ENV_API_KEY)
         email = email or os.environ.get(ENV_EMAIL)
 
-        if api_token:
+        # batch116/cloudflare_client_init 只传凭据存在性判
+        # auth_mode；env 读取与带密钥的 header 构造留 Python。
+        auth_mode = _dispatch116(
+            "cloudflare_client_init",
+            {"token_present": bool(api_token),
+             "key_present": bool(api_key),
+             "email_present": bool(email), "timeout": 30},
+            lambda: "token" if api_token else (
+                "api_key" if api_key and email else None),
+            lambda r: {"bearer": "token",
+                       "x-auth": "api_key"}.get(r["auth_mode"]))
+        if auth_mode == "token":
             self._auth_headers = {"Authorization": f"Bearer {api_token}"}
             self._auth_mode = "token"
-        elif api_key and email:
+        elif auth_mode == "api_key":
             self._auth_headers = {
                 "X-Auth-Key": api_key,
                 "X-Auth-Email": email,
@@ -185,16 +264,6 @@ class CloudflareClient:
     def _parse_response(response, path):
         """解析 Cloudflare 响应：429/auth/not_found/api 按状态码与 error code
         分类抛错；成功时返回解析后的 payload（dict）。"""
-        # 429: rate-limited; read the Retry-After header (only logged, never retried; the caller decides). 429：限流，读 Retry-After 头（只记录，不重试，调用方决定）。
-        if response.status_code == 429:
-            retry_after = response.headers.get("Retry-After")
-            raise CloudflareError(
-                f"Cloudflare 限流（429）{path}："
-                + (f"Retry-After={retry_after}" if retry_after else "未返回 Retry-After"),
-                kind="rate_limit",
-                retry_after=retry_after,
-            )
-
         try:
             payload = response.json()
         except ValueError:
@@ -206,20 +275,91 @@ class CloudflareClient:
         error_text = "; ".join(
             e.get("message", str(e)) for e in errors if isinstance(e, dict)
         ) or response.text[:500]
+        status = response.status_code
 
-        if response.status_code in (401, 403):
+        def _py_kind():
+            if status == 429:
+                return "rate_limit"
+            if status in (401, 403):
+                return "auth"
+            if status == 404 or error_codes & NOT_FOUND_ERROR_CODES:
+                return "not_found"
+            if not success:
+                return "api"
+            return "ok"
+
+        # batch116/parse_cf_response 只消费分类 kind；文案/
+        # retry_after/抛错留 Python。守卫：规格成功须
+        # success is True 且 2xx，实际 truthy success 任意
+        # 状态都回 payload——该形态及非 dict payload、深层/
+        # 带 calls/logs 键的 payload 只走 Python。
+        def _plain(obj, depth=0):
+            if depth > 6:
+                return False
+            if obj is None or isinstance(obj, (bool, int, float,
+                                               str)):
+                return True
+            if isinstance(obj, list):
+                return all(_plain(v, depth + 1) for v in obj)
+            if isinstance(obj, dict):
+                return all(
+                    isinstance(k, str)
+                    and k not in ("calls", "logs")
+                    and _plain(v, depth + 1)
+                    for k, v in obj.items())
+            return False
+
+        guard = (
+            isinstance(payload, dict) and _plain(payload)
+            and success in (True, False, None)
+            and isinstance(errors, list)
+            and all(isinstance(e, dict)
+                    and (e.get("code") is None
+                         or type(e.get("code")) is int)
+                    and (e.get("message") is None
+                         or isinstance(e.get("message"), str))
+                    for e in errors)
+            and type(status) is int and 100 <= status <= 599
+            and isinstance(response.text, str)
+            and len(json.dumps(payload)) <= 100000
+            and (success is not True or (
+                200 <= status < 300
+                and not error_codes & NOT_FOUND_ERROR_CODES)))
+        if guard:
+            headers = {}
+            retry = response.headers.get("Retry-After")
+            if isinstance(retry, str):
+                headers["Retry-After"] = retry
+            kind = _dispatch116(
+                "parse_cf_response",
+                {"status": status, "headers": headers,
+                 "payload": payload,
+                 "text": response.text[:500]},
+                _py_kind,
+                lambda r: "ok" if r["ok"] else r["error"]["kind"])
+        else:
+            kind = _py_kind()
+        if kind == "rate_limit":
+            retry_after = response.headers.get("Retry-After")
             raise CloudflareError(
-                f"Cloudflare 认证失败（{response.status_code}）{path}：{error_text}",
+                f"Cloudflare 限流（429）{path}："
+                + (f"Retry-After={retry_after}" if retry_after else "未返回 Retry-After"),
+                kind="rate_limit",
+                retry_after=retry_after,
+            )
+        if kind == "auth":
+            raise CloudflareError(
+                f"Cloudflare 认证失败（{status}）{path}：{error_text}",
                 kind="auth",
             )
-        if response.status_code == 404 or error_codes & NOT_FOUND_ERROR_CODES:
+        if kind == "not_found":
             raise CloudflareError(
-                f"Cloudflare 资源不存在（{response.status_code}）{path}：{error_text}",
+                f"Cloudflare 资源不存在（{status}）{path}：{error_text}",
                 kind="not_found",
             )
-        if not success:
+        if kind == "api":
             raise CloudflareError(
-                f"Cloudflare API 错误（{response.status_code}）{path}：{error_text}",
+                f"Cloudflare API 错误（{status}）{path}：{error_text}",
                 kind="api",
             )
         return payload
@@ -358,6 +498,28 @@ class CloudflareClient:
 
     @staticmethod
     def _validate_record_fields(type, name, content):
+        def _py_ok():
+            return (type in ALLOWED_RECORD_TYPES
+                    and bool(name and str(name).strip())
+                    and bool(content and str(content).strip()))
+
+        # batch116/validate_cf_fields 只消费 ok；规格对 type
+        # 大小写不敏感并 strip 字段，实际 type 须大写原样——
+        # 小写 type/非 ASCII/非 str 字段只走 Python。
+        if isinstance(type, str) and type.isascii() \
+                and type == type.upper() \
+                and isinstance(name, str) and name.isascii() \
+                and isinstance(content, str) \
+                and content.isascii() \
+                and len(name) <= 1024 and len(content) <= 8192:
+            ok = _dispatch116(
+                "validate_cf_fields",
+                {"type": type, "name": name, "content": content},
+                _py_ok, lambda r: r["ok"])
+        else:
+            ok = _py_ok()
+        if ok:
+            return
         if type not in ALLOWED_RECORD_TYPES:
             raise ValueError(
                 f"不支持的 DNS 记录类型 {type!r}，"
@@ -406,11 +568,47 @@ def _public_endpoint_addresses(domain):
     if not addresses:
         raise CloudflareError(
             f"无法解析 {host} 的 SSL 检查主机地址", kind="network")
+
+    def _is_public(parsed):
+        return not (parsed.is_loopback or parsed.is_private
+                    or parsed.is_link_local or parsed.is_multicast
+                    or parsed.is_reserved or parsed.is_unspecified)
+
+    # batch116/public_addresses：DNS 由 Python 解析后只判
+    # 全公网布尔。规格与 ipaddress 在 IPv6 特殊段
+    # （64:ff9b::/96、2001::/23、2002::/16 等）判定不同，
+    # 命中只走 Python；域名形态规格更严，亦守卫。
+    divergent = [ipaddress.ip_network(net) for net in (
+        "64:ff9b::/96", "64:ff9b:1::/48", "2001::/23",
+        "2002::/16")]
+    try:
+        parsed_all = [ipaddress.ip_address(a) for a in addresses]
+    except ValueError:
+        parsed_all = None
+    if parsed_all is not None and len(addresses) <= 64 \
+            and re.fullmatch(
+                r"[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
+                r"(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*\.?",
+                host) \
+            and all(not (isinstance(parsed,
+                                   ipaddress.IPv6Address)
+                         and any(parsed in net
+                                 for net in divergent))
+                    for parsed in parsed_all):
+        ok = _dispatch116(
+            "public_addresses",
+            {"domain": host, "infos": list(addresses)},
+            lambda: all(_is_public(parsed)
+                        for parsed in parsed_all),
+            lambda r: r["ok"])
+        if not ok:
+            raise CloudflareError(
+                f"SSL 检查目标 {host} 解析到内网或保留地址，已拒绝",
+                kind="network")
+        return addresses
     for address in addresses:
         parsed = ipaddress.ip_address(address)
-        if (parsed.is_loopback or parsed.is_private
-                or parsed.is_link_local or parsed.is_multicast
-                or parsed.is_reserved or parsed.is_unspecified):
+        if not _is_public(parsed):
             raise CloudflareError(
                 f"SSL 检查目标 {host} 解析到内网或保留地址，已拒绝",
                 kind="network")

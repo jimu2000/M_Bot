@@ -48,6 +48,8 @@ oci/iam_auth.resolve_actor_ocid（唯一实现，本模块 re-export）。
 
 import logging
 
+from oci import _rust
+
 from oci.client import resolve_oci_config_path  # noqa: F401  (兼容旧 import)
 from oci.iam_auth import resolve_actor_ocid  # noqa: F401  (唯一实现，见 oci/iam_auth.py；此处 re-export 供旧调用方 import)
 from oci.iam_roles import (
@@ -229,43 +231,78 @@ def authorize_iam_action(actor, action, target_user_id=None, profile=None,
                               allow_empty_bootstrap=allow_empty_bootstrap)
     label = _ACTION_LABELS.get(action, action)
 
-    # 目标保护（绝对）：写操作不许碰受保护账号；读操作只有
-    # super_admin 能看受保护账号。
-    if target_user_id and is_protected_admin(target_user_id, ocids):
-        if action in _READ_ACTIONS and role == ROLE_SUPER_ADMIN:
-            return role
+    # IAM 写护栏扳机 batch24/authorize：名单读盘与角色解析（IO）
+    # 已在上面由 Python 完成，判定双跑，日志与抛错（异常类型由
+    # Python 按受保护命中与否决定）在 dispatch 后恰执行一次。
+    # 未知动作已在函数开头拒绝（不读盘的顺序不变），故此处
+    # action 必为已知动作。非 ASCII 输入只走 Python。
+    protected_hit = bool(
+        target_user_id and isinstance(target_user_id, str)
+        and target_user_id.strip() in ocids)
+    admin_group_hit = bool(
+        action in (ACTION_ADD_TO_GROUP, ACTION_REMOVE_FROM_GROUP)
+        and (is_admin_group or (
+            isinstance(group_name, str)
+            and group_name.strip() == "Administrators")))
+
+    def _py():
+        # 目标保护（绝对）：写操作不许碰受保护账号；读操作只有
+        # super_admin 能看受保护账号。
+        if protected_hit:
+            if action in _READ_ACTIONS and role == ROLE_SUPER_ADMIN:
+                return [True, role]
+            tail = target_user_id.strip()[-4:] \
+                if len(target_user_id.strip()) > 4 else "????"
+            return [False,
+                    "受保护的高级管理员账号（…%s）不能在 M_Bot 里%s；"
+                    "请在 OCI 控制台操作，或先由高级管理员把它移出"
+                    "受保护名单。" % (tail, label)]
+        # 管理员组目标：只有 super_admin 可以把人加进 / 移出
+        # Administrators 组（防自我提权；group_name 与
+        # is_admin_group 任一指明即可）。移出同样要卡：低权账号
+        # 把别人移出管理员组是破坏管理面，把自己移出则是自毁
+        # 后门——两种都只允许 super_admin。
+        if admin_group_hit and role != ROLE_SUPER_ADMIN:
+            return [False,
+                    "只有超级管理员可以把用户加进 / 移出 "
+                    "Administrators 组；低权账号不能通过改组自我"
+                    "提权或破坏管理面。"]
+        # 角色矩阵。
+        if role == ROLE_SUPER_ADMIN:
+            return [True, role]
+        if action in _ROLE_ALLOWED_ACTIONS.get(role, frozenset()):
+            return [True, role]
+        return [False,
+                "角色“%s”无权%s；请用超级管理员账号操作，或请超级"
+                "管理员在角色表里调整你的权限。" % (role, label)]
+
+    if _rust.ascii_str(role) and _rust.ascii_str(action) \
+            and _rust.ascii_or_none(target_user_id) \
+            and _rust.ascii_or_none(group_name) \
+            and isinstance(ocids, (set, frozenset, list, tuple)) \
+            and all(_rust.ascii_str(x) for x in ocids):
+        ok, value = _rust.dispatch(
+            "batch24", "authorize",
+            {"role": role, "action": action,
+             "target": target_user_id, "protected": sorted(ocids),
+             "group_name": group_name,
+             "is_admin_group": bool(is_admin_group)}, _py)
+    else:
+        ok, value = _py()
+    if ok:
+        return value
+    if protected_hit and not (
+            action in _READ_ACTIONS and role == ROLE_SUPER_ADMIN):
         logger.warning("授权拒绝：%s 目标为受保护账号 …%s（调用方角色 %s）",
                        label, short_ocid(target_user_id)[1:], role)
-        raise ProtectedAdminError(
-            "受保护的高级管理员账号（…%s）不能在 M_Bot 里%s；"
-            "请在 OCI 控制台操作，或先由高级管理员把它移出受保护名单。"
-            % (short_ocid(target_user_id)[1:], label))
-
-    # 管理员组目标：只有 super_admin 可以把人加进 / 移出 Administrators 组
-    #（防自我提权；group_name 与 is_admin_group 任一指明即可）。
-    # 移出同样要卡：低权账号把别人移出管理员组是破坏管理面，把自己
-    # 移出则是自毁后门——两种都只允许 super_admin。
-    if action in (ACTION_ADD_TO_GROUP, ACTION_REMOVE_FROM_GROUP):
-        if is_admin_group or (
-                isinstance(group_name, str)
-                and group_name.strip() == "Administrators"):
-            if role != ROLE_SUPER_ADMIN:
-                logger.warning(
-                    "授权拒绝：%s（Administrators 组，调用方角色 %s）",
-                    label, role)
-                raise IamAuthorizationError(
-                    "只有超级管理员可以把用户加进 / 移出 Administrators 组；"
-                    "低权账号不能通过改组自我提权或破坏管理面。")
-
-    # 角色矩阵。
-    if role == ROLE_SUPER_ADMIN:
-        return role
-    if action in _ROLE_ALLOWED_ACTIONS.get(role, frozenset()):
-        return role
+        raise ProtectedAdminError(value)
+    if admin_group_hit and role != ROLE_SUPER_ADMIN:
+        logger.warning(
+            "授权拒绝：%s（Administrators 组，调用方角色 %s）",
+            label, role)
+        raise IamAuthorizationError(value)
     logger.warning("授权拒绝：角色 %s 无权%s（目标 …%s）",
                    role, label,
                    short_ocid(target_user_id)[1:]
                    if target_user_id else "无")
-    raise IamAuthorizationError(
-        "角色“%s”无权%s；请用超级管理员账号操作，或请超级管理员"
-        "在角色表里调整你的权限。" % (role, label))
+    raise IamAuthorizationError(value)

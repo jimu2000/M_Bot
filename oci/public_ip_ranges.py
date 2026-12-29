@@ -23,6 +23,8 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 
+from oci import _rust
+
 PUBLIC_IP_RANGES_URL = (
     "https://docs.oracle.com/en-us/iaas/tools/public_ip_ranges.json")
 # Browser UA is required to fetch the list: urllib's default UA gets
@@ -100,25 +102,61 @@ def _extract_segments(data, region):
     tags 同时含 OCI 与别的也算含 OCI。区域名只认清单 "regions" 数组里
     出现的 region 名，清单里没有该区域返回 []。不做白名单校验。
     """
-    if not isinstance(data, dict):
+    def _py():
+        if not isinstance(data, dict):
+            return []
+        for entry in data.get("regions") or []:
+            if not isinstance(entry, dict):
+                continue
+            if entry.get("region") != region:
+                continue
+            segments = set()
+            for item in entry.get("cidrs") or []:
+                if not isinstance(item, dict):
+                    continue
+                cidr = item.get("cidr")
+                if not isinstance(cidr, str) or ":" in cidr:
+                    continue
+                tags = item.get("tags") or []
+                if "OCI" in tags:
+                    segments.add(cidr)
+            return sorted(segments)
         return []
-    for entry in data.get("regions") or []:
-        if not isinstance(entry, dict):
-            continue
-        if entry.get("region") != region:
-            continue
-        segments = set()
-        for item in entry.get("cidrs") or []:
-            if not isinstance(item, dict):
-                continue
-            cidr = item.get("cidr")
-            if not isinstance(cidr, str) or ":" in cidr:
-                continue
-            tags = item.get("tags") or []
-            if "OCI" in tags:
-                segments.add(cidr)
-        return sorted(segments)
-    return []
+
+    # 纯判定双跑 batch21/extract_segments：清单已由 Python 拉取/
+    # 读缓存并解析；只传 regions/cidrs/tags 子集。tags 非 list/str
+    # （Python `in` 语义不同）或非 plain 时只走 Python。
+    if isinstance(data, dict) and _rust.ascii_or_none(region):
+        regions = data.get("regions")
+        if isinstance(regions, list) and all(
+                isinstance(e, dict) for e in regions):
+            slim = []
+            ok = True
+            for entry in regions:
+                cidrs = entry.get("cidrs") or []
+                if not isinstance(cidrs, list) or not all(
+                        isinstance(c, dict) for c in cidrs):
+                    ok = False
+                    break
+                rows = []
+                for c in cidrs:
+                    tags = c.get("tags") or []
+                    if not isinstance(tags, (list, str)) or not all(
+                            isinstance(t, str) for t in tags
+                            if isinstance(tags, list)):
+                        ok = False
+                        break
+                    rows.append({"cidr": c.get("cidr"), "tags": tags})
+                if not ok:
+                    break
+                slim.append({"region": entry.get("region"),
+                             "cidrs": rows})
+            if ok and _rust.plain(slim):
+                return _rust.dispatch(
+                    "batch21", "extract_segments",
+                    {"data": {"regions": slim}, "region": region},
+                    _py)
+    return _py()
 
 
 def _load_segments(cache_path, region, max_age_seconds):
