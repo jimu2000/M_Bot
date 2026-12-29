@@ -99,6 +99,8 @@
     el("mailbox-config-status").textContent = configData.configured
       ? t("mailbox.configured_hint")
       : t("mailbox.not_configured_hint");
+    var guide = el("mailbox-setup-guide");
+    if (guide) guide.hidden = !!configData.configured;
     el("btn-gen-mailbox-address").disabled = !configData.configured;
     var select = el("mailbox-gen-domain");
     var current = select.value;

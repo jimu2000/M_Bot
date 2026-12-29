@@ -285,7 +285,7 @@ class TestMailboxPage(MailboxWebTestCase):
     def test_page_renders(self):
         r = self.client.get("/mailbox")
         self.assertEqual(r.status_code, 200)
-        self.assertIn("收信邮箱", r.text)
+        self.assertIn("Worker邮件", r.text)
         self.assertIn("/static/js/mailbox.js", r.text)
         self.assertIn('data-page="mailbox" class="active"', r.text)
         self.assertIn('data-i18n="nav.mailbox"', r.text)

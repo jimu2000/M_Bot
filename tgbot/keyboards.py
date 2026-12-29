@@ -178,7 +178,7 @@ ORACLE_MENU_ITEMS = [
     ("emaildomains", "50. 邮件域名"),
     ("tftp", "51. TFTP 救砖节点"),
     ("cost_guard", "52. 成本熔断"),
-    ("inbox", "53. 收信邮箱"),
+    ("inbox", "53. Worker邮件"),
     ("security_guard", "54. 安全防护"),
     ("domains", "55. 域名"),
 ]

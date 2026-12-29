@@ -8,11 +8,11 @@
    收信邮箱页：配置卡（Worker 地址 / 管理员密码 / 域名列表 / 通知
    开关）、随机生成地址一键复制 + 二维码、地址列表、最近邮件（验证码高亮 + 二维码）。
    管理员密码接口永不返回，输入框留空表示保持不变。 #}
-{% block title %}收信邮箱 · M_Bot Oracle开源管理面板{% endblock %}
+{% block title %}Worker邮件 · M_Bot Oracle开源管理面板{% endblock %}
 
 {% block content %}
 <div class="page-head">
-  <h1 data-i18n="mailbox.title">收信邮箱</h1>
+  <h1 data-i18n="mailbox.title">Worker邮件</h1>
   <div class="spacer"></div>
   <button type="button" class="btn" id="btn-refresh-mailbox" data-i18n="mailbox.refresh">↻ 刷新</button>
 </div>
@@ -23,14 +23,19 @@
   页面上永不显示。
 </p>
 
-<div class="card">
-  <h2 data-i18n="mailbox.sms_title">📱 接码平台</h2>
-  <p style="color: var(--text-muted);">
-    <span data-i18n="mailbox.sms_intro">短信验证码接码（真实运营商号码）：</span>
-    <a href="https://www.textverified.com/" target="_blank" rel="noopener noreferrer">TextVerified ↗</a>
-    <span style="word-break: break-all;">https://www.textverified.com/</span>
+<div class="card" id="mailbox-setup-guide" hidden>
+  <h2 data-i18n="mailbox.setup_title">还没有 Worker？一键部署</h2>
+  <p style="color: var(--text-muted);" data-i18n="mailbox.setup_intro">
+    Worker邮件基于 Cloudflare Worker（开源项目 jimu2000/mail）。还没部署的话，
+    点下面按钮一键部署到你自己的 Cloudflare 账号，部署完把 Worker 地址和
+    管理员密码填到下方配置里即可；详细步骤看 GitHub 安装教程。
   </p>
-  {% if textverified_note %}<p>{{ textverified_note }}</p>{% endif %}
+  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <a class="btn btn-primary" href="https://deploy.workers.cloudflare.com/?url=https://github.com/jimu2000/mail"
+       target="_blank" rel="noopener noreferrer" data-i18n="mailbox.setup_deploy">🚀 Cloudflare 一键部署</a>
+    <a class="btn" href="https://github.com/jimu2000/mail"
+       target="_blank" rel="noopener noreferrer" data-i18n="mailbox.setup_tutorial">📖 GitHub 安装教程</a>
+  </div>
 </div>
 
 <div id="mailbox-loading" class="card" style="text-align: center; color: var(--text-muted);" data-i18n="mailbox.loading">

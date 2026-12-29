@@ -98,7 +98,7 @@ class TestInboxMenuWiring(unittest.TestCase):
 
     def test_menu_item_and_i18n(self):
         items = dict(ORACLE_MENU_ITEMS)
-        self.assertEqual(items["inbox"], "53. 收信邮箱")
+        self.assertEqual(items["inbox"], "53. Worker邮件")
         self.assertEqual(len(ORACLE_MENU_ITEMS), 54)
         entry = bot_i18n.STRINGS["menu.inbox"]
         # zh 必须与 keyboards 文字逐字相等。
@@ -300,7 +300,7 @@ class TestInboxCallback(AllowedUserTestCase):
         self.assertIn({"notify_enabled": True, "chat_id": TEST_CHAT_ID},
                       calls)
         # 切换后回到主页。
-        self.assertIn("收信邮箱", reply_texts(update)[0])
+        self.assertIn("Worker邮件", reply_texts(update)[0])
 
 
 class TestInboxPollJob(AllowedUserTestCase):
