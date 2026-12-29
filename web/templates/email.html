@@ -4,13 +4,13 @@
 
 {% block content %}
 <div class="page-head">
-  <h1>Email Delivery</h1>
+  <h1 data-i18n="email.title">OCI 发信</h1>
   <div class="spacer"></div>
   <button type="button" class="btn" id="btn-refresh-email" data-i18n="email.refresh">↻ 刷新</button>
 </div>
 
 <p style="color: var(--text-muted); margin-top: -8px;" data-i18n="email.intro">
-  两步搭建 OCI 邮件发送：先创建发件人（需点击验证邮件里的链接），再生成 SMTP 凭据。
+  OCI 发信（Email Delivery）：用已绑定域名（Cloudflare / 收信邮箱自动关联）搭建发件，不用手填域名；收信在「收信邮箱」，DNS 记录在「DNS 管理」。
 </p>
 
 <h2 style="font-size: 16px; margin: 20px 0 12px;" data-i18n="email.wizard_title">搭建向导</h2>
@@ -18,8 +18,9 @@
   <p style="color: var(--text-muted); margin-top: 0;" data-i18n="email.wizard_intro">五步完成域名发信：创建域名 → 配 DKIM 记录 → 配 DNS（有 Cloudflare 可一键）→ 验证 → 测试发送。</p>
   <form id="wizard-start-form" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: end;">
     <div class="form-group" style="flex: 1; min-width: 220px; margin-bottom: 0;">
-      <label for="wizard-domain" data-i18n="email.wizard_domain_label">发件域名</label>
-      <input type="text" id="wizard-domain" placeholder="例如 example.com" data-i18n-placeholder="email.wizard_domain_placeholder" required>
+      <label for="wizard-domain" data-i18n="email.wizard_domain_label">发件域名（已绑定域名下拉）</label>
+      <select id="wizard-domain" required><option value="" data-i18n="email.loading">加载中…</option></select>
+      <input type="text" id="wizard-domain-custom" placeholder="例如 example.com" data-i18n-placeholder="email.wizard_domain_placeholder" hidden style="margin-top:8px;">
     </div>
     <button type="submit" class="btn btn-primary" data-i18n="email.wizard_start">开始搭建</button>
   </form>
@@ -75,8 +76,9 @@
 <div class="card" style="margin-top: 16px;">
   <form id="create-domain-form" style="padding: 16px;">
     <div class="form-group">
-      <label for="domain-name" data-i18n="email.new_domain_label">新建发件人域名</label>
-      <input type="text" id="domain-name" placeholder="例如 example.com" data-i18n-placeholder="email.domain_placeholder" required>
+      <label for="domain-name" data-i18n="email.new_domain_label">新建发件人域名（已绑定域名下拉）</label>
+      <select id="domain-name" required><option value="" data-i18n="email.loading">加载中…</option></select>
+      <input type="text" id="domain-name-custom" placeholder="例如 example.com" data-i18n-placeholder="email.domain_placeholder" hidden style="margin-top:8px;">
       <p class="hint" data-i18n="email.domain_hint">创建后还需配 DKIM / SPF 的 DNS 记录并等 OCI 验证通过才能发信，可用上面的搭建向导一步步完成。</p>
     </div>
     <button type="submit" class="btn btn-primary" data-i18n="email.create_domain">创建域名</button>

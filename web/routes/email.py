@@ -7,6 +7,7 @@
   - GET /api/email/users：IAM 用户列表（给 SMTP 凭据选所属用户）。
   - POST /api/email/smtp-credentials：给指定用户生成 SMTP 凭据
     （body {user_id, description?}，密码只返回一次）。
+  - GET /api/email/bound-domains：已绑定域名（Cloudflare Zones ∪ 收信邮箱域名 ∪ OCI 发件域名），供下拉选择不用手填。
   - GET /api/email/domains：已批准发件人域名列表。
   - POST /api/email/domains：创建发件人域名（body {name, description?}）。
   - GET /api/email/domains/{domain_id}：单个域名详情。
@@ -198,6 +199,73 @@ def create_new_smtp_credential(body: CreateSmtpCredentialBody,
         return oci_error_response(exc)
     return {"ok": True, "credential": credential}
 
+
+
+def _mailbox_domains():
+    """收信邮箱已绑定域名（配置 domains ∪ Worker /open_api/settings）。
+
+    未配置/拉取失败降级为空列表，不让下拉整体失效。懒导入防循环。
+    """
+    try:
+        from tgbot.inbox import fetch_domains, inbox_configured, public_config
+    except Exception:  # noqa: BLE001
+        return []
+    domains = list(public_config().get("domains") or [])
+    if inbox_configured():
+        try:
+            for d in fetch_domains() or []:
+                if d not in domains:
+                    domains.append(d)
+        except Exception:  # noqa: BLE001 - Worker 拉不到降级用配置域名
+            pass
+    return domains
+
+
+def _cf_zone_domains():
+    """Cloudflare 已绑定 Zone 域名；未配置/失败降级为空列表。"""
+    try:
+        zones = _get_cf_client().list_zones() or []
+    except Exception:  # noqa: BLE001
+        return []
+    return [z.get("name") for z in zones if isinstance(z, dict)]
+
+
+def merge_bound_domains(cf_domains, mailbox_domains, oci_domains=()):
+    """合并三来源域名：去重（小写）、标注来源、排序。纯函数可测。"""
+    merged = {}
+    for source, names in (("cloudflare", cf_domains),
+                          ("mailbox", mailbox_domains),
+                          ("oci", oci_domains)):
+        for raw in names or []:
+            name = str(raw or "").strip().lower().rstrip(".")
+            if not name or not is_valid_domain(name):
+                continue
+            entry = merged.setdefault(name, {"name": name, "sources": []})
+            if source not in entry["sources"]:
+                entry["sources"].append(source)
+    return [merged[k] for k in sorted(merged)]
+
+
+@router.get("/api/email/bound-domains")
+def list_bound_domains(profile: str = Query(default=None),
+                       region: str = Query(default=None),
+                       username: str = Depends(get_current_user)):
+    """已绑定域名下拉：CF Zones ∪ 收信域 ∪ OCI 已建发件域。
+
+    任一来源未配置/失败只降级该来源，不整体报错；前端据此自动
+    出现下拉框，不用手填域名。
+    """
+    oci_names = []
+    try:
+        cli, compartment_id = resolve_profile(profile, region)
+        oci_names = [d.get("name") for d in
+                     list_email_domains(cli, compartment_id) or []]
+    except Exception:  # noqa: BLE001 - OCI 读不到不挡 CF/收信域下拉
+        oci_names = []
+    domains = merge_bound_domains(_cf_zone_domains(), _mailbox_domains(),
+                                  oci_names)
+    return {"ok": True, "domains": domains,
+            "results": [d["name"] for d in domains]}
 
 # ================= 发件人域名 / DKIM =================
 
