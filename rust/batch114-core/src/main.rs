@@ -6,7 +6,7 @@ const DEFAULT_LANG: &str = "zh";
 const LANG_FILE: &str = "user_lang.json";
 const ZH_ALIASES: [&str; 6] = ["zh", "zh-cn", "zh-tw", "zh-hans", "chinese", "中文"];
 const EN_ALIASES: [&str; 4] = ["en", "en-us", "en-gb", "english"];
-const STRINGS_JSON: &str = include_str!("../../strings_table.json");
+const STRINGS_JSON: &str = include_str!("../strings_table.json");
 
 fn raw_entries() -> Vec<(String, String, String)> {
     let v: Value = serde_json::from_str(STRINGS_JSON).unwrap_or(Value::Null);
@@ -727,7 +727,7 @@ fn main() {
         None => Map::new(),
     };
     match dispatch(&op, &input) {
-        Some(result) => println!("{}", json!({"ok":true,"result":result})),
+        Some(result) => println!("{}", json!({"schema_version":1,"op":op,"ok":true,"result":result})),
         None => fail("unknown_op", "unknown op"),
     }
 }

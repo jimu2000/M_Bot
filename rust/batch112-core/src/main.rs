@@ -1017,7 +1017,7 @@ fn main() {
         None => Map::new(),
     };
     match dispatch(&op, &input) {
-        Some(result) => println!("{}", json!({"ok":true,"result":result})),
+        Some(result) => println!("{}", json!({"schema_version":1,"op":op,"ok":true,"result":result})),
         None => fail("unknown_op", "unknown op"),
     }
 }

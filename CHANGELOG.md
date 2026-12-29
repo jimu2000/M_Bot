@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.61] - 2026-12-29
+
+- **Rust 执行层第二批判定核（合并≠on）**：instance-state/quota-guard/scheduler-decision/tgroute 四 crate 补 main，capacity-retry 补 1MiB 上限；桥硬化：payload 保留键拒绝、result 语义校验（长度/ASCII 字符集/数值界、拒 CR/LF/DEL）、信封版本严格校验、shadow 七计数防漏记、接线清单 `_WIRING`（已接线 5 op，未接线只走 Python）、op 回显必带、install 生成 SHA256SUMS+chmod 755、无清单 shadow/on 失败关闭。桥测试 57/57。部署 shadow 观察，判定模块不 on，`MBOT_RUST_EXEC_MODULES` 显式列 batch112,batch114。
+
 ## [3.60] - 2026-12-28
 
 - **Rust 执行层第一批接线（batch112/114 双跑）**：新增 `rust_bridge.py`，开关 `MBOT_RUST_EXEC=off/shadow/on`（默认 off，未知值按 off）、`MBOT_RUST_EXEC_MODULES` 未设=全部已接线、空=不放行（fail-closed）；接 mbot_config 纯函数（parse_bool/parse_chat/clean/unquote）与 i18n（normalize_lang/translate_text），shadow 以 Python 为准不一致只告警（限频、只记哈希），on 以 Rust 为准失败回退 Python，副作用只由 Python 产生。安全：二进制白名单限定 rust-bin 内（软链逃逸拒绝、无 env 覆盖路径、无 shell、最小 env）、stdin 1MiB/stdout 1MiB/stderr 64KiB 上限超限杀进程组、result 按 op 深校验拒 calls/logs 标记、shadow 并发闸+限频。batch114 文案表同步生产 STRINGS（533 键）重新生成夹具，差分 2113/2113、batch112 1080/1080，真实文案差分 1066/1066；新增 `tests/test_rust_bridge.py` 10 项。部署默认 off/shadow 观察，不直接 on。

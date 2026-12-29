@@ -6,6 +6,11 @@ MBOT_RUST_EXEC_MODULES 未设=全部已接线模块；设了则只放行列出�
 shadow 双跑以 Python 结果为准，不一致只告警（限频、只记哈希不记原文）；
 on 以 Rust 结果为准，任何失败回退 Python。副作用永远只由 Python 产生：
 Rust result 出现 calls/logs 标记或结构不符一律拒绝并回退。
+三态计数口径（与审计原文对齐）：执行器副作用（调用方拿到返回值后写配置/
+发消息等）在 off/shadow/on 均为恰 1 次、只由 Python 产生；python_fn 是
+已证明的纯计算（见 _WIRING 接线清单），off/shadow 执行 1 次，on 且 Rust
+结果校验通过时 0 次（纯计算被 Rust 判定替代，不丢任何副作用），on 回退
+时 1 次。未接线 op（_WIRING wired=False）三态一律只走 Python。
 """
 import hashlib
 import json
@@ -30,15 +35,83 @@ _TIMEOUT_SHADOW = 0.5
 _BINARIES = {
     "batch112": "batch112-core",
     "batch114": "batch114-core",
+    # second batch decision cores (main added; shadow only until a call
+    # point is wired and zero-mismatch is proven, never on by default)
+    "instance-state": "instance-state",
+    "quota-guard": "quota-guard",
+    "scheduler-decision": "scheduler-decision",
+    "tgroute": "tgroute",
 }
 # 每模块只放行已接线的纯函数 op
 _OPS = {
     "batch112": {"parse_config_bool", "parse_chat_value",
                  "clean_config_value", "unquote_env_value"},
     "batch114": {"normalize_lang", "translate_text"},
+    "instance-state": {"decide"},
+    "quota-guard": {"decide"},
+    "scheduler-decision": {"decide"},
+    "tgroute": {"route_callback", "parse_callback", "callback_tail_index",
+                "callback_data_valid", "menu_key", "menu_number",
+                "menu_callback", "menu_page_count", "menu_page"},
 }
 
 _shadow_sem = threading.BoundedSemaphore(2)
+# P1-3: every shadow outcome is counted here even when the log line is
+# rate-limited or the run is skipped, so mismatches can never be漏记.
+_shadow_stats = {"compared": 0, "mismatch": 0, "invalid_result": 0,
+                 "extract_failed": 0, "run_failed": 0,
+                 "skipped_rate": 0, "skipped_busy": 0}
+_shadow_stats_lock = threading.Lock()
+
+
+def _count(key):
+    with _shadow_stats_lock:
+        _shadow_stats[key] += 1
+
+
+def shadow_stats():
+    """Snapshot of shadow counters (compared/mismatch/skipped/...)."""
+    with _shadow_stats_lock:
+        return dict(_shadow_stats)
+# P2-5: on-path concurrency gate + circuit breaker. Busy/open breaker
+# falls back to Python immediately instead of piling up threads behind a
+# hung Rust binary (each call may take _TIMEOUT_ON).
+_on_sem = threading.BoundedSemaphore(4)
+_on_stats = {"served": 0, "fallback": 0, "skipped_busy": 0,
+             "breaker_open": 0, "run_failed": 0}
+_breaker = {"fails": 0, "open_until": 0.0}
+_breaker_lock = threading.Lock()
+_BREAKER_THRESHOLD = 5
+_BREAKER_COOLDOWN = 60.0
+
+
+def on_stats():
+    with _shadow_stats_lock:
+        return dict(_on_stats)
+
+
+def _on_count(key):
+    with _shadow_stats_lock:
+        _on_stats[key] += 1
+
+
+def _breaker_allows():
+    with _breaker_lock:
+        return time.monotonic() >= _breaker["open_until"]
+
+
+def _breaker_record(ok):
+    with _breaker_lock:
+        if ok:
+            _breaker["fails"] = 0
+            _breaker["open_until"] = 0.0
+        else:
+            _breaker["fails"] += 1
+            if _breaker["fails"] >= _BREAKER_THRESHOLD:
+                _breaker["open_until"] = time.monotonic() + _BREAKER_COOLDOWN
+                _breaker["fails"] = 0
+
+
 _log_lock = threading.Lock()
 _log_last = {}
 _shadow_rate_lock = threading.Lock()
@@ -91,7 +164,81 @@ def _binary_path(module):
         return None
     if not os.path.isfile(path) or not os.access(path, os.X_OK):
         return None
+    if not _binary_trusted(module, bin_dir, path):
+        return None
     return path
+
+
+# P2-4: binary trust. rust-bin/SHA256SUMS ("<sha256>  <name>" lines,
+# written at install time by install.sh setup_rust_default) is verified
+# before exec; a present manifest with a missing/mismatched entry, or a
+# group/world-writable bin dir or binary, rejects the binary. No
+# manifest: BOTH shadow and on fail closed to Python -- an unverified
+# binary is never executed, not even to gather shadow evidence.
+_manifest_cache = {}
+
+
+def _manifest(bin_dir):
+    mpath = os.path.join(bin_dir, "SHA256SUMS")
+    try:
+        st = os.stat(mpath)
+    except OSError:
+        return None
+    key = (mpath, st.st_mtime_ns, st.st_size)
+    if key in _manifest_cache:
+        return _manifest_cache[key]
+    entries = {}
+    try:
+        with open(mpath, encoding="utf-8") as fh:
+            for line in fh:
+                parts = line.split()
+                if len(parts) == 2 and len(parts[0]) == 64:
+                    entries[parts[1].lstrip("*")] = parts[0].lower()
+    except OSError:
+        entries = {}
+    _manifest_cache.clear()
+    _manifest_cache[key] = entries
+    return entries
+
+
+def _binary_trusted(module, bin_dir, path):
+    for target in (bin_dir, path):
+        try:
+            if os.stat(target).st_mode & 0o022:
+                _warn_rate_limited(
+                    "perm:" + module,
+                    "rust-bin 目录/二进制组或全局可写，拒绝 %s", module)
+                return False
+        except OSError:
+            return False
+    entries = _manifest(bin_dir)
+    if entries is None:
+        _warn_rate_limited(
+            "manifest:" + module,
+            "rust-bin 无 SHA256SUMS 清单，%s 回退 Python（未验二进制不执行）%s",
+            mode(), module)
+        return False
+    want = entries.get(os.path.basename(path))
+    if not want:
+        _warn_rate_limited("manifest:" + module,
+                           "SHA256SUMS 无 %s 条目，拒绝", module)
+        return False
+    h = hashlib.sha256()
+    try:
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(65536), b""):
+                h.update(chunk)
+    except OSError:
+        return False
+    if h.hexdigest() != want:
+        _warn_rate_limited("hash:" + module,
+                           "rust 二进制哈希与清单不符，拒绝 %s", module)
+        return False
+    return True
+
+
+def _reject_constant(name):
+    raise ValueError("non-finite JSON constant: " + name)
 
 
 def _hash(data):
@@ -170,13 +317,34 @@ def _run(module, op, payload, timeout):
                            module, op, proc.returncode, len(err), _hash(bytes(err)))
         return None
     try:
-        doc = json.loads(bytes(out).decode("utf-8"))
+        # parse_constant: Python json accepts NaN/Infinity by default;
+        # a decision result must never carry non-finite numbers (P1-4).
+        doc = json.loads(bytes(out).decode("utf-8"),
+                         parse_constant=_reject_constant)
     except (ValueError, UnicodeDecodeError):
         _warn_rate_limited("json:%s:%s" % (module, op),
                            "rust 输出非 JSON %s/%s out_hash=%s", module, op, _hash(bytes(out)))
         return None
+    # P2-2 envelope: schema_version AND op echo are both required;
+    # schema_version must be strict int 1 (bool/float/str/missing
+    # rejected, no version drift) and op must match the requested op
+    # exactly (missing/mismatched rejected). Every bridge-registered
+    # main emits both fields (batch112/114 + instance-state/quota-guard/
+    # scheduler-decision/tgroute); unknown keys rejected.
+    if isinstance(doc, dict):
+        sv = doc.get("schema_version")
+        if type(sv) is not int or sv != 1:
+            _warn_rate_limited("envver:%s:%s" % (module, op),
+                               "rust 信封 schema_version 缺失/不符 %s/%s",
+                               module, op)
+            return None
+        if doc.get("op") != op:
+            _warn_rate_limited("envop:%s:%s" % (module, op),
+                               "rust 信封 op 回显不符 %s/%s", module, op)
+            return None
     if not isinstance(doc, dict) or doc.get("ok") is not True \
-            or not isinstance(doc.get("result"), dict):
+            or not isinstance(doc.get("result"), dict) \
+            or not set(doc) <= {"ok", "result", "schema_version", "op"}:
         _warn_rate_limited("env:%s:%s" % (module, op),
                            "rust 信封不符 %s/%s out_hash=%s", module, op, _hash(bytes(out)))
         return None
@@ -205,6 +373,24 @@ _RESULT_SPEC = {
                                      "normalized": bool},
     ("batch114", "translate_text"): {"ok": bool, "text": str, "lang": str,
                                      "formatted": bool, "source": str},
+    ("instance-state", "decide"): {"ok": bool, "kind": str, "next": str,
+                                   "reason": str},
+    ("quota-guard", "decide"): {"ok": bool, "action": str, "reason": str,
+                                "max_permille": int, "headroom": list},
+    ("scheduler-decision", "decide"): {"ok": bool, "action": str,
+                                       "reason": str, "next_due": int,
+                                       "overdue": int},
+    ("tgroute", "route_callback"): {"ok": bool, "handler": (str, type(None))},
+    ("tgroute", "parse_callback"): {"ok": bool, "parts": list},
+    ("tgroute", "callback_tail_index"): {"ok": bool,
+                                         "index": (int, type(None))},
+    ("tgroute", "callback_data_valid"): {"ok": bool, "valid": bool},
+    ("tgroute", "menu_key"): {"ok": bool, "key": (str, type(None))},
+    ("tgroute", "menu_number"): {"ok": bool, "number": (int, type(None))},
+    ("tgroute", "menu_callback"): {"ok": bool,
+                                   "callback": (str, type(None))},
+    ("tgroute", "menu_page_count"): {"ok": bool, "count": int},
+    ("tgroute", "menu_page"): {"ok": bool, "items": list},
 }
 
 
@@ -225,7 +411,217 @@ def _validate(module, op, result):
     if (module, op) == ("batch114", "normalize_lang") \
             and result["lang"] not in ("zh", "en", None):
         return False
+    return _semantic_ok(module, op, result)
+
+
+def _semantic_ok(module, op, result):
+    """P1-4: value-domain checks, not just types. A type-correct but
+    semantically impossible result (empty lang tag, negative/absurd chat
+    id, control chars in cleaned value, inconsistent flags) is rejected
+    and Python decides."""
+    if (module, op) == ("batch112", "parse_chat_value"):
+        v = result["value"]
+        if isinstance(v, int):
+            return -(2 ** 63) <= v < 2 ** 63 and v != 0
+        return 0 < len(v) <= 128 and v == v.strip() and not any(
+            ord(c) < 0x20 for c in v)
+    if (module, op) in (("batch112", "clean_config_value"),
+                        ("batch112", "unquote_env_value")):
+        # P1-4 on前收紧: a cleaned/unquoted config value is single-line;
+        # CR/LF would be config-line injection when written back.
+        v = result["value"]
+        return (len(v) <= 1024 * 1024 and "\x00" not in v
+                and "\r" not in v and "\n" not in v)
+    if (module, op) == ("batch114", "normalize_lang"):
+        # normalized flag must agree with lang presence
+        return result["normalized"] is (result["lang"] is not None)
+    if (module, op) == ("batch114", "translate_text"):
+        if result["lang"] not in ("zh", "en"):
+            return False
+        if result["source"] not in ("zh", "en", "missing_key", "missing_zh"):
+            return False
+        return "\x00" not in result["text"]
+    if (module, op) == ("instance-state", "decide"):
+        return (result["kind"] in ("allow", "noop", "deny")
+                and result["next"] in ("stopped", "starting", "running",
+                                       "stopping", "terminated", "failed",
+                                       "unknown")
+                and _reason_ok(result["reason"]))
+    if (module, op) == ("quota-guard", "decide"):
+        head = result["headroom"]
+        # P1-4 bounds: permille is used*1000/limit (deny may exceed
+        # 1000, cap at 1000x); headroom is limit-used in cores/MB/GB,
+        # cap magnitude well above any real quota.
+        if len(head) != 3 or any(type(v) is not int
+                                 or not -10**12 <= v <= 10**12
+                                 for v in head):
+            return False
+        if not 0 <= result["max_permille"] <= 10**6:
+            return False
+        if not _reason_ok(result["reason"]):
+            return False
+        if result["action"] == "allow":
+            return result["max_permille"] < 750
+        if result["action"] == "warn_allow":
+            return result["max_permille"] >= 750
+        return result["action"] == "deny"
+    if (module, op) == ("scheduler-decision", "decide"):
+        # P1-4 bounds: next_due is epoch seconds (cap year 9999),
+        # overdue is a duration in seconds (cap ~34 years).
+        return (result["action"] in ("run", "wait", "skip")
+                and _reason_ok(result["reason"])
+                and 0 <= result["overdue"] <= 2**40
+                and 0 <= result["next_due"] <= 253402300799)
+    if module == "tgroute":
+        # P1-4 on前收紧: menu keys/callbacks are static identifiers
+        # (ORACLE_MENU keys, "o:<key>"), numbers are menu indices,
+        # callback_data is at most 64 bytes. Anything outside these
+        # shapes is semantically impossible and Python decides.
+        if op == "parse_callback":
+            parts = result["parts"]
+            return (len(parts) <= 32 and all(
+                isinstance(v, str) and len(v) <= 64
+                and not any(ord(c) < 0x20 or ord(c) == 0x7F
+                            for c in v) for v in parts))
+        if op == "callback_tail_index":
+            v = result["index"]
+            return v is None or 0 <= v <= 10**9
+        if op == "menu_key":
+            return result["key"] is None or _menu_key_ok(result["key"])
+        if op == "menu_number":
+            v = result["number"]
+            return v is None or 1 <= v <= 9999
+        if op == "menu_callback":
+            v = result["callback"]
+            return v is None or (v.startswith("o:")
+                                 and _menu_key_ok(v[2:]))
+        if op == "menu_page":
+            items = result["items"]
+            return len(items) <= 64 and all(
+                isinstance(v, list) and len(v) == 2
+                and type(v[0]) is int and 1 <= v[0] <= 9999
+                and isinstance(v[1], str) and _menu_key_ok(v[1])
+                for v in items)
+        if op == "menu_page_count":
+            return 1 <= result["count"] <= 1000
+        if op == "route_callback" and result["handler"] is not None:
+            h = result["handler"]
+            return _ascii_ident_ok(h, 128, allow_dot=True)
     return True
+
+
+def _ascii_ident_ok(value, max_len, allow_dot=False):
+    # P1-4 ASCII strict: Unicode-aware lower/digit checks accept
+    # e.g. "café" / "a²"; identifiers here are [a-z][a-z0-9_]*
+    # only (handler names additionally allow "." separators).
+    return (isinstance(value, str) and 0 < len(value) <= max_len
+            and "a" <= value[0] <= "z"
+            and all("a" <= c <= "z" or "0" <= c <= "9" or c == "_"
+                    or (allow_dot and c == ".") for c in value))
+
+
+def _reason_ok(reason):
+    return _ascii_ident_ok(reason, 64)
+
+
+def _menu_key_ok(key):
+    return _ascii_ident_ok(key, 32)
+
+
+# P1-5: pure-function contract, enforced not just documented. Payload must
+# be a JSON object of plain data (no callables/objects), must not carry
+# reserved envelope keys or side-effect markers; extract() output must be
+# plain JSON data too. Any violation falls back to Python (on) / is counted
+# and dropped (shadow), never executed.
+_RESERVED_KEYS = {"schema_version", "version", "op", "ok", "result", "error"}
+
+
+def _is_plain_data(obj, depth=0):
+    if depth > 8:
+        return False
+    if obj is None or isinstance(obj, (bool, int, float, str)):
+        return True
+    if isinstance(obj, list):
+        return all(_is_plain_data(v, depth + 1) for v in obj)
+    if isinstance(obj, dict):
+        return all(isinstance(k, str) and _is_plain_data(v, depth + 1)
+                   for k, v in obj.items())
+    return False
+
+
+def _payload_ok(payload):
+    return (isinstance(payload, dict) and _is_plain_data(payload)
+            and not (_RESERVED_KEYS & set(payload))
+            and not _has_side_effect_markers(payload))
+
+
+# P1-5 wiring registry (接线清单, machine-checkable): every op in _OPS
+# must appear here with its Python call site and purity basis. Only
+# wired=True ops may ever run Rust; registered-but-unwired ops (no call
+# site yet) fail closed to Python in every mode, so shadow/on can never
+# be enabled for an op whose python_fn purity has not been proven at a
+# real call site. Full per-op proof: docs in REPORT / wiring table.
+#   python_fn purity: the _py closures below only transform their
+#   arguments (no I/O, no globals mutated, no logging); all side
+#   effects (config write-back, message send, ...) happen in the
+#   Python caller AFTER dispatch returns, exactly once per call in
+#   off/shadow/on alike. Rust only returns a plain-data decision.
+_WIRING = {
+    ("batch112", "parse_config_bool"):
+        {"wired": True, "site": "mbot_config._parse_bool",
+         "pure": "str/bool -> bool membership test"},
+    ("batch112", "parse_chat_value"):
+        {"wired": True, "site": "mbot_config._parse_chat_id",
+         "pure": "str -> int|str, int() parse only"},
+    ("batch112", "clean_config_value"):
+        {"wired": True, "site": "mbot_config._clean_value",
+         "pure": "str -> stripped single-line str"},
+    ("batch112", "unquote_env_value"):
+        {"wired": False, "site": "mbot_config._unquote_env_value (direct, not via dispatch)",
+         "pure": "unproven at a dispatch call site; fail-closed"},
+    ("batch114", "normalize_lang"):
+        {"wired": True, "site": "tgbot.i18n.normalize_lang",
+         "pure": "str -> zh|en|None table lookup"},
+    ("batch114", "translate_text"):
+        {"wired": True, "site": "tgbot.i18n.t (_t_py)",
+         "pure": "STRINGS dict lookup + str.format, no I/O"},
+    ("instance-state", "decide"):
+        {"wired": False, "site": "none yet",
+         "pure": "decision core only; fail-closed until wired"},
+    ("quota-guard", "decide"):
+        {"wired": False, "site": "none yet",
+         "pure": "decision core only; fail-closed until wired"},
+    ("scheduler-decision", "decide"):
+        {"wired": False, "site": "none yet",
+         "pure": "decision core only; fail-closed until wired"},
+    ("tgroute", "route_callback"):
+        {"wired": False, "site": "none yet",
+         "pure": "decision core only; fail-closed until wired"},
+    ("tgroute", "parse_callback"):
+        {"wired": False, "site": "none yet",
+         "pure": "decision core only; fail-closed until wired"},
+    ("tgroute", "callback_tail_index"):
+        {"wired": False, "site": "none yet",
+         "pure": "decision core only; fail-closed until wired"},
+    ("tgroute", "callback_data_valid"):
+        {"wired": False, "site": "none yet",
+         "pure": "decision core only; fail-closed until wired"},
+    ("tgroute", "menu_key"):
+        {"wired": False, "site": "none yet",
+         "pure": "decision core only; fail-closed until wired"},
+    ("tgroute", "menu_number"):
+        {"wired": False, "site": "none yet",
+         "pure": "decision core only; fail-closed until wired"},
+    ("tgroute", "menu_callback"):
+        {"wired": False, "site": "none yet",
+         "pure": "decision core only; fail-closed until wired"},
+    ("tgroute", "menu_page_count"):
+        {"wired": False, "site": "none yet",
+         "pure": "decision core only; fail-closed until wired"},
+    ("tgroute", "menu_page"):
+        {"wired": False, "site": "none yet",
+         "pure": "decision core only; fail-closed until wired"},
+}
 
 
 def dispatch(module, op, payload, python_fn, extract):
@@ -233,38 +629,91 @@ def dispatch(module, op, payload, python_fn, extract):
     current = mode()
     if current == "off" or module not in _modules() or op not in _OPS.get(module, ()):
         return python_fn()
+    if not _WIRING.get((module, op), {}).get("wired"):
+        # P1-5: no proven pure call site -> never run Rust for this op.
+        _warn_rate_limited("unwired:%s:%s" % (module, op),
+                           "rust op 未接线（纯判定未证明）%s/%s，回退 Python",
+                           module, op)
+        if current == "shadow":
+            _count("invalid_result")
+        return python_fn()
+    if not _payload_ok(payload):
+        _warn_rate_limited("payload:%s:%s" % (module, op),
+                           "rust payload 违反纯函数契约 %s/%s，回退 Python",
+                           module, op)
+        if current == "shadow":
+            _count("invalid_result")
+        return python_fn()
     if current == "shadow":
         result_py = python_fn()
         # shadow 并发闸 + 全局限频（≥100ms 间隔），忙则跳过，绝不拖慢生产
         now = time.monotonic()
         with _shadow_rate_lock:
             if now - _shadow_last[0] < 0.1:
+                _count("skipped_rate")
                 return result_py
             _shadow_last[0] = now
         if not _shadow_sem.acquire(blocking=False):
+            _count("skipped_busy")
             return result_py
         try:
             result = _run(module, op, payload, _TIMEOUT_SHADOW)
         finally:
             _shadow_sem.release()
-        if result is not None and _validate(module, op, result):
+        if result is None:
+            _count("run_failed")
+        elif not _validate(module, op, result):
+            _count("invalid_result")
+            _warn_rate_limited("invalid:%s:%s" % (module, op),
+                               "rust shadow result 校验失败 %s/%s", module, op)
+        else:
             try:
                 rust_value = extract(result)
             except Exception:
-                rust_value = None
-            if rust_value != result_py:
+                _count("extract_failed")
+                _warn_rate_limited("extract:%s:%s" % (module, op),
+                                   "rust shadow extract 失败 %s/%s", module, op)
+                return result_py
+            if not _is_plain_data(rust_value):
+                _count("invalid_result")
+                return result_py
+            _count("compared")
+            # type-strict compare: True != 1, 1 != "1" (bool is int subclass)
+            if type(rust_value) is not type(result_py) or rust_value != result_py:
+                _count("mismatch")
                 _warn_rate_limited(
                     "diff:%s:%s" % (module, op),
-                    "rust shadow 不一致 %s/%s py_hash=%s rust_hash=%s",
+                    "rust shadow 不一致 %s/%s py_hash=%s rust_hash=%s stats=%s",
                     module, op,
                     _hash(json.dumps(result_py, ensure_ascii=False, default=str).encode()),
-                    _hash(json.dumps(rust_value, ensure_ascii=False, default=str).encode()))
+                    _hash(json.dumps(rust_value, ensure_ascii=False, default=str).encode()),
+                    shadow_stats())
         return result_py
-    # on
-    result = _run(module, op, payload, _TIMEOUT_ON)
+    # on (P2-5 gate + breaker: never pile up behind a hung binary)
+    if not _breaker_allows():
+        _on_count("breaker_open")
+        _on_count("fallback")
+        return python_fn()
+    if not _on_sem.acquire(blocking=False):
+        _on_count("skipped_busy")
+        _on_count("fallback")
+        return python_fn()
+    try:
+        result = _run(module, op, payload, _TIMEOUT_ON)
+    finally:
+        _on_sem.release()
     if result is not None and _validate(module, op, result):
         try:
-            return extract(result)
+            value = extract(result)
         except Exception:
-            pass
+            _breaker_record(False)
+            _on_count("fallback")
+            return python_fn()
+        if _is_plain_data(value):
+            _breaker_record(True)
+            _on_count("served")
+            return value
+    _breaker_record(False)
+    _on_count("run_failed")
+    _on_count("fallback")
     return python_fn()
