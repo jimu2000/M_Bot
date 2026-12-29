@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.66] - 2026-12-30
+
+- **大阪开机误报 429 + 跨区子网拦截**：新区 region plan 有 AD/镜像但缺 `subnet_id` 时，部署默认值回退主区子网，大阪任务带新加坡子网 launch 报 `NotAuthorizedOrNotFound`；且第一次报错的随机 `opc-request-id` 恰含 "429" 子串，被裸数字错误模式误判限流退避。修复：错误分类具体错误码优先、裸 "429"/"404" 垫底（Python 与 Rust oci-readonly 同步）；创建默认值子网区域不一致时留空、创建接口与抢机入口提交前校验子网区域、机器人 `deploy_region_mismatch` 同步查子网。新增回归测试 `tests/test_osaka_subnet_429_v366.py`。
+
 ## [3.65] - 2026-12-30
 
 - **DD 安全加固补漏（舰队审计）**：`dd_security.sh` 核查四项完整性——`20auto-upgrades` 每日自动更新文件、CrowdSec 缺失自动安装（失败记失败清单报警）、mbark 双推凭据 `/root/.mbark_alerts` 缺失/不完整记 `mbark-alerts-missing` 不再静默、SSH 密码登录仅在调用方确认用户自备公钥已在 `authorized_keys` 且明确授权（`MBOT_DISABLE_PASSWORD_AUTH=1`）时关闭并以 `sshd -T` 核验（无公钥保持密码登录防锁死，guard 公钥不算）。新增回归测试 `tests/test_dd_security_hardening_v365.py`。

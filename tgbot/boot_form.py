@@ -724,6 +724,21 @@ def deploy_region_mismatch(deploy, region, profile=None):
     else:
         mismatch = ad_region is not None and ad_region != region
     if not mismatch:
+        # v3.66：AD 对上还不够——新区 plan 有 AD/镜像但缺 subnet_id
+        # 时子网会回退主区（大阪带新加坡子网实测），launch 报
+        # NotAuthorizedOrNotFound。子网 OCID 区域不一致同样拦住。
+        subnet = (deploy or {}).get("subnet_id") or ""
+        parts = str(subnet).split(".")
+        sub_region = (parts[3].lower() if len(parts) >= 4
+                      and parts[0] == "ocid1" and parts[1] == "subnet"
+                      and parts[2] == "oc1" and parts[3] else None)
+        if sub_region is not None and sub_region != region.lower():
+            where = f"{profile}/{region}" if profile else region
+            return (f"子网是 {sub_region} 区的，与当前工作区域 "
+                    f"{region} 不一致：{where} 还没有配置开机子网"
+                    "（region_plans.json 缺 subnet_id 时会回退主区"
+                    "子网），请先在该区建 VCN/子网并写入 "
+                    "region_plans.json，或切到已配置的账号/区域再开机。")
         return None
     where = f"{profile}/{region}" if profile else region
     return (f"部署值是 {ad_region} 区的，与当前工作区域 {region} 不一致："

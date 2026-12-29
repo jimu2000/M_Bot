@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.66] - 2026-12-30
+
+- **Osaka launch false 429 + cross-region subnet guard**: when a new region's plan had AD/image but no `subnet_id`, deploy defaults fell back to the home-region subnet, so an Osaka launch carried a Singapore subnet and failed with `NotAuthorizedOrNotFound`; the first error's random `opc-request-id` happened to contain the substring "429" and was misread as rate-limit backoff. Fixes: specific error codes now win over bare "429"/"404" patterns (Python and Rust oci-readonly in sync); create defaults blank a cross-region subnet, the create endpoint and grab entry validate subnet region before submitting, and the bot's `deploy_region_mismatch` checks the subnet too. New regression tests in `tests/test_osaka_subnet_429_v366.py`.
+
 ## [3.65] - 2026-12-30
 
 - **DD hardening completeness (fleet audit)**: `dd_security.sh` now verifies all four items — the `20auto-upgrades` daily-update file, CrowdSec auto-install when missing (failures recorded, not silent), missing/incomplete mbark dual-push credentials `/root/.mbark_alerts` recorded as `mbark-alerts-missing`, and SSH password login disabled only when the caller confirms a user-owned public key is in `authorized_keys` and explicitly opts in (`MBOT_DISABLE_PASSWORD_AUTH=1`), verified via `sshd -T` (no key keeps password login to avoid lockout; the guard key does not count). New regression tests in `tests/test_dd_security_hardening_v365.py`.
