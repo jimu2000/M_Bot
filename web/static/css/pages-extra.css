@@ -120,3 +120,4 @@
 @media (max-width: 640px) {
   .fw-head-controls:has(#region-wrap[hidden]) .fw-field { grid-column: 1 / -1; }
 }
+.fw-filter { margin-bottom: 12px; }
