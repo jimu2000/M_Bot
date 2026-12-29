@@ -1,0 +1,17 @@
+[package]
+name = "mbot-daemon"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "M.Bot long-lived Rust decision daemon (std-only, NDJSON line protocol over stdin/stdout)"
+
+[[bin]]
+name = "mbot-daemon"
+path = "src/main.rs"
+
+# std-only by design (batch 6): no crates.io dependencies at all, so the
+# daemon builds offline and its supply chain is just rustc + this source.
+[dependencies]
+
+[profile.release]
+opt-level = 3

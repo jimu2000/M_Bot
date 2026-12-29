@@ -48,16 +48,43 @@ _IPV6_RE = re.compile(
     r")(?![0-9A-Fa-f:])")
 
 
+def _rust_op(op, payload, python_fn, extract):
+    """state-file 纯判定双跑入口（桥不可用时纯 Python，见 _WIRING）。"""
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch("state-file", op, payload, python_fn,
+                                extract)
+
+
 def atomic_write_text(path, text, mode=0o600):
     """原子写文本文件：mkstemp + os.replace，目标权限 mode。
 
     chmod 失败抛 OSError（调用方决定是告警还是失败，不静默吞）。
     失败时清掉残留临时文件。
     """
-    parent = os.path.dirname(path)
+    def _py_plan():
+        parent = os.path.dirname(path)
+        return [parent, parent or ".", mode]
+
+    # 纯计划（父目录/临时目录/mode）可经 Rust 双跑；路径形态与
+    # Python dirname 不一致（尾斜杠、//、. / .. 基名）或 mode 含
+    # 组/其他位（Rust 判 mode_too_wide、Python 允许）时只走 Python。
+    if (isinstance(path, str) and path and not path.endswith("/")
+            and "//" not in path
+            and os.path.basename(path) not in ("", ".", "..")
+            and not any(ord(c) < 0x20 or ord(c) == 0x7F for c in path)
+            and type(mode) is int and 0 <= mode <= 0o700
+            and not mode & 0o077):
+        parent, temp_dir, file_mode = _rust_op(
+            "atomic_write_plan", {"path": path, "mode": mode}, _py_plan,
+            lambda r: [r["parent"], r["temp_dir"], r["file_mode"]])
+    else:
+        parent, temp_dir, file_mode = _py_plan()
     if parent:
         os.makedirs(parent, mode=0o700, exist_ok=True)
-    fd, tmp_path = tempfile.mkstemp(dir=parent or ".", prefix=".mbot-")
+    fd, tmp_path = tempfile.mkstemp(dir=temp_dir, prefix=".mbot-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
@@ -69,7 +96,7 @@ def atomic_write_text(path, text, mode=0o600):
             except OSError:
                 pass
         raise
-    os.chmod(path, mode)
+    os.chmod(path, file_mode)
 
 
 def atomic_write_json(path, data, mode=0o600):
@@ -90,7 +117,17 @@ def ensure_dir_mode(path, mode=0o700):
         current = os.stat(path).st_mode & 0o777
     except OSError:
         return
-    if current & ~mode:
+    # 纯判定：目录只收紧 mask 外的位（file_mode_plan kind=dir）。
+    if type(mode) is int and 0 <= mode <= 0o777:
+        action = _rust_op(
+            "file_mode_plan",
+            {"kind": "dir", "exists": True, "current_mode": current,
+             "expected_mode": mode},
+            lambda: "chmod" if current & ~mode else "none",
+            lambda r: r["action"])
+    else:
+        action = "chmod" if current & ~mode else "none"
+    if action == "chmod":
         try:
             os.chmod(path, mode)
             logger.warning("数据目录权限过宽已收紧：%s (%o -> %o)",
@@ -112,7 +149,17 @@ def audit_file_mode(path, expected=0o600):
         current = os.stat(path).st_mode & 0o777
     except OSError:
         return False
-    if current == expected:
+    # 纯判定：文件 mode 精确等于 expected 才不收紧（kind=file）。
+    if type(expected) is int and 0 <= expected <= 0o777:
+        action = _rust_op(
+            "file_mode_plan",
+            {"kind": "file", "exists": True, "current_mode": current,
+             "expected_mode": expected},
+            lambda: "none" if current == expected else "chmod",
+            lambda r: r["action"])
+    else:
+        action = "none" if current == expected else "chmod"
+    if action == "none":
         return True
     logger.warning("敏感文件权限不是 %o：%s（当前 %o），正在收紧",
                    expected, path, current)
@@ -136,23 +183,56 @@ def cleanup_stale_temp_files(directory, max_age_seconds=None,
         return 0
     max_age = (STALE_TMP_MAX_AGE_SECONDS if max_age_seconds is None
                else max_age_seconds)
-    cutoff = time.time() - max_age
-    removed = 0
+    now = time.time()
+    cutoff = now - max_age
     try:
         names = os.listdir(directory)
     except OSError:
         return 0
+    # 先扫描（IO 留 Python），再纯判定要删的名单（stale_temp_plan
+    # 双跑），最后 Python 逐个 unlink。扫描与删除之间文件被换掉的
+    # 窗口与旧实现同级（旧实现也是 stat 后 unlink 非原子）。
+    entries = []
     for name in names:
         path = os.path.join(directory, name)
-        if not os.path.isfile(path):
-            continue
-        if not (name.endswith(".tmp")
-                or name.startswith(prefixes)):
-            continue
         try:
-            if os.stat(path).st_mtime >= cutoff:
-                continue
-            os.unlink(path)
+            is_file = os.path.isfile(path)
+            mtime = os.stat(path).st_mtime if is_file else 0.0
+        except OSError:
+            continue
+        entries.append({"name": name, "mtime": mtime,
+                        "is_file": is_file})
+
+    def _py_remove():
+        return [e["name"] for e in entries
+                if e["is_file"] and e["mtime"] < cutoff
+                and (e["name"].endswith(".tmp")
+                     or e["name"].startswith(prefixes))]
+
+    # Rust 语义差异守卫：cutoff 按毫秒取整（mtime 距 cutoff <1ms
+    # 时只走 Python）、空前缀（Python startswith("") 恒真、Rust
+    # 忽略）、控制字符文件名（Rust 判非顶层）、负 max_age。
+    if (isinstance(prefixes, (tuple, list))
+            and isinstance(max_age, (int, float))
+            and not isinstance(max_age, bool) and max_age >= 0
+            and all(isinstance(p, str) and p for p in prefixes)
+            and all("/" not in e["name"]
+                    and not any(ord(c) < 0x20 or ord(c) == 0x7F
+                                for c in e["name"])
+                    and abs(e["mtime"] - cutoff) >= 0.001
+                    for e in entries)):
+        remove = _rust_op(
+            "stale_temp_plan",
+            {"entries": entries, "now": now,
+             "max_age_seconds": max_age,
+             "prefixes": list(prefixes)},
+            _py_remove, lambda r: r["remove"])
+    else:
+        remove = _py_remove()
+    removed = 0
+    for name in remove:
+        try:
+            os.unlink(os.path.join(directory, name))
             removed += 1
         except OSError:
             continue

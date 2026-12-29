@@ -28,6 +28,7 @@ import ipaddress
 import json
 import logging
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -165,24 +166,47 @@ def _panel_security_list_region():
     return None
 
 
+def _rust_op(op, payload, python_fn, extract):
+    """machine-ops 纯判定双跑入口（桥不可用时纯 Python，见 _WIRING）。"""
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch("machine-ops", op, payload, python_fn,
+                                extract)
+
+
 def _is_in_allowlist(client_ip, allowlist):
     """请求方 IP 是否在 allowlist（CIDR 字符串列表）里。
 
     allowlist 为空 = 一个都不放（默认拒绝，最安全）。
     """
-    try:
-        addr = ipaddress.ip_address(client_ip)
-    except ValueError:
-        return False
-    for entry in allowlist or []:
+    def _py():
         try:
-            network = ipaddress.ip_network(entry, strict=False)
+            addr = ipaddress.ip_address(client_ip)
         except ValueError:
-            continue
-        if addr in network:
-            return True
-    return False
+            return False
+        for entry in allowlist or []:
+            try:
+                network = ipaddress.ip_network(entry, strict=False)
+            except ValueError:
+                continue
+            if addr in network:
+                return True
+        return False
 
+    # 纯判定双跑（tftp_allowlist 只消费 allowed）。非字符串
+    # 条目（Python ip_network 认 int 等）只走 Python。
+    if isinstance(client_ip, str) and (
+            allowlist is None
+            or (isinstance(allowlist, (list, tuple))
+                and all(isinstance(e, str) for e in allowlist))):
+        return _rust_op(
+            "tftp_allowlist",
+            {"client_ip": client_ip,
+             "allowlist": list(allowlist or [])},
+            _py, lambda r: r["allowed"])
+    return _py()
 
 def ensure_boot_files(data_dir=None, download=True):
     """确保两个 netboot 启动文件就绪（DATA_DIR/tftp/ 下）。
@@ -591,13 +615,36 @@ class TFTPManager:
         已到期（P1）：开启必须带自动关时间，缺了说明状态损坏或
         被人改过，绝不无限期暴露 UDP 69。
         """
-        if not state.get("enabled"):
-            return False
-        expires = _parse_iso(state.get("expires_at"))
-        if expires is None:
-            return True
-        return datetime.now(timezone.utc) >= expires
+        enabled = bool(state.get("enabled"))
+        expires_at = state.get("expires_at")
+        now = datetime.now(timezone.utc)
 
+        def _py():
+            if not enabled:
+                return False
+            expires = _parse_iso(expires_at)
+            if expires is None:
+                return True
+            return now >= expires
+
+        # 纯判定双跑（tftp_expired 只消费 expired；now 由 Python
+        # 读时钟传入）。Rust ISO 只认生产写出的形态，更宽的
+        # fromisoformat 形态只走 Python。
+        iso_ok = expires_at is None or (
+            isinstance(expires_at, str) and (not expires_at or re.match(
+                r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}"
+                r"(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)?)?$",
+                expires_at)))
+        if iso_ok:
+            payload = {"enabled": enabled,
+                       "expires_at": expires_at,
+                       "now_iso": now.isoformat()}
+            minutes = state.get("auto_off_minutes")
+            if type(minutes) is int:
+                payload["auto_off_minutes"] = minutes
+            return _rust_op("tftp_expired", payload, _py,
+                            lambda r: r["expired"])
+        return _py()
     def _stop_own_server_locked(self):
         """只停本进程的 TFTP 服务并清本进程写入的 env（调用方持锁）。
 

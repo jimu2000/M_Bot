@@ -468,6 +468,20 @@ def load_credentials():
     return decrypted
 
 
+def credential_names_by_ip():
+    """{公网 IP: 实例显示名}，只读 ip/instance_name，不解密密码。
+
+    成本熔断保护名单只读展示用；文件不存在/损坏返回空 dict。
+    """
+    with _locked():
+        data = _load_unlocked()
+    names = {}
+    for entry in (data or {}).values():
+        if isinstance(entry, dict) and entry.get("ip"):
+            names[str(entry["ip"])] = str(entry.get("instance_name") or "")
+    return names
+
+
 def get_credential(instance_id):
     """取一台实例的凭据条目；无条目返回 None。"""
     if not instance_id:
@@ -547,6 +561,16 @@ def save_credential(instance_id, root_password, ip=None,
     logger.debug("已保存实例 …%s 的 root 密码", _tail(instance_id))
 
 
+def _rust_op(op, payload, python_fn, extract):
+    """state-file 纯判定双跑入口（桥不可用时纯 Python，见 _WIRING）。"""
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch("state-file", op, payload, python_fn,
+                                extract)
+
+
 def get_ssh_port(instance_id):
     """取一台实例保存的 SSH 端口；无条目或未记端口返回 None。
 
@@ -558,11 +582,23 @@ def get_ssh_port(instance_id):
     port = entry.get("ssh_port")
     if port is None:
         return None
-    try:
-        value = int(port)
-    except (TypeError, ValueError):
-        return None
-    return value if 1 <= value <= 65535 else None
+
+    def _py():
+        try:
+            value = int(port)
+        except (TypeError, ValueError):
+            return None
+        return value if 1 <= value <= 65535 else None
+
+    # 纯判定双跑（credential_record_validate 只消费 normalized
+    # 端口；密码/IP/名称不跨界）。bool/float/Unicode 数字串的
+    # Python int() 语义与 Rust 不同，只走 Python。
+    if type(port) is int or (isinstance(port, str) and port.isascii()
+                             and "_" not in port):
+        return _rust_op("credential_record_validate",
+                        {"ssh_port": port}, _py,
+                        lambda r: r["normalized_ssh_port"])
+    return _py()
 
 
 def update_credential_ssh_port(instance_id, ssh_port, ip=None,
@@ -581,12 +617,6 @@ def update_credential_ssh_port(instance_id, ssh_port, ip=None,
     if not 1 <= value <= 65535:
         return False
     with _locked():
-        if os.path.exists(CREDENTIALS_FILE):
-            try:
-                with open(CREDENTIALS_FILE, encoding="utf-8") as f:
-                    json.load(f)
-            except (OSError, ValueError):
-                return False
         data = _load_unlocked()
         if not isinstance(data, dict):
             data = {}
@@ -672,7 +702,7 @@ def _pending_key(ref):
     return PENDING_KEY_PREFIX + ref
 
 
-def _pending_entry_is_expired(entry, max_age_seconds=None):
+def _pending_entry_is_expired(entry, max_age_seconds=None, now=None):
     """待取回条目是否过期（按 updated_at 算；时间解析不出按未过期处理）。"""
     if not isinstance(entry, dict):
         return False
@@ -687,7 +717,15 @@ def _pending_entry_is_expired(entry, max_age_seconds=None):
         return False
     if created.tzinfo is None:
         created = created.replace(tzinfo=timezone.utc)
-    return (datetime.now(timezone.utc) - created).total_seconds() > max_age
+    moment = now or datetime.now(timezone.utc)
+    return (moment - created).total_seconds() > max_age
+
+
+# Rust ISO 解析只认源码实际写出的形态；fromisoformat 的更宽形态
+# （紧凑/周日期等）不经桥，只走 Python。
+_RUST_ISO_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?"
+    r"(Z|[+-]\d{2}(:?\d{2})?)?)?$")
 
 
 def _prune_expired_pending_unlocked(data, max_age_seconds=None):
@@ -754,7 +792,22 @@ def get_pending_credential(ref):
     entry = get_credential(_pending_key(ref))
     if not entry or not entry.get("pending_grab"):
         return None
-    if _pending_entry_is_expired(entry):
+    # 纯判定双跑（pending_credential_validate 只消费 expired；
+    # 密码不跨界）。now 由 Python 读时钟后传入，两边同一时刻。
+    now = datetime.now(timezone.utc)
+    updated_at = entry.get("updated_at")
+    if updated_at is None or (isinstance(updated_at, str)
+                              and (not updated_at
+                                   or _RUST_ISO_RE.match(updated_at))):
+        expired = _rust_op(
+            "pending_credential_validate",
+            {"ref": ref, "updated_at": updated_at,
+             "now_epoch": now.timestamp()},
+            lambda: _pending_entry_is_expired(entry, now=now),
+            lambda r: r["expired"])
+    else:
+        expired = _pending_entry_is_expired(entry, now=now)
+    if expired:
         delete_pending_credential(ref)
         logger.warning("待取回凭据 ref …%s 已过期，取回失败", ref[-4:])
         return None

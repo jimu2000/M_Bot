@@ -29,10 +29,12 @@
 - `parse_response` 分类顺序与 `oci/client.py` `_ERROR_PATTERNS`
   一致（`NotAuthorizedOrNotFound` 先于 `NotAuthorized`）；
   不返回 message 原文（可能含 OCID），只回白名单字符集的 error_code。
-- 已接线调用点：`oci/client.py classify_error` 经
+- 已接线调用点（v3.62）：`oci/client.py classify_error` 经
   `rust_bridge.dispatch("oci-readonly", "parse_response", ...)`
-  双跑；其余 op 已注册进桥 `_BINARIES/_OPS/_RESULT_SPEC`，
-  待 shadow 观察后逐个接调用点。
+  双跑（status=0、非 JSON 文本；JSON 形文本只走 Python）。
+  其余 3 op（build_request/signing_material/pagination_decision）
+  无纯 Python 调用点（SDK/CLI 内部完成），保持 wired=False
+  fail-closed，理由见仓根 `RUST-BRIDGE-WIRING.md`。
 - install.sh 通用构建会把本 crate 编进 `rust-bin/oci-readonly`
   （目录名=二进制名），构建失败自动回退 Python，不中断安装。
 

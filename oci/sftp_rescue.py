@@ -222,21 +222,38 @@ def arch_file(arch_or_shape):
     以及实例形状如 "VM.Standard.A1.Flex"（ARM）、"VM.Standard.E2.1.Micro"
     （AMD）。None / 空串返回 None（调用方备两个文件）。
     """
-    if not arch_or_shape:
+    def _py_arch():
+        if not arch_or_shape:
+            return None
+        key = str(arch_or_shape).strip().lower()
+        if key in ("arm64", "aarch64", "arm"):
+            return "arm64"
+        if key in ("amd64", "x86_64", "x86-64", "x64", "x86", "amd"):
+            return "amd64"
+        upper = str(arch_or_shape).strip().upper()
+        if "A1" in upper:
+            # A1.Flex 是 ARM 形状（圣何塞 / 新加坡的 ARM 实例都长这样）。
+            return "arm64"
+        if re.search(r"\b(E2|E3|E4|E5|OPTIMIZED\d*)\b", upper):
+            return "amd64"
         return None
-    key = str(arch_or_shape).strip().lower()
-    if key in ("arm64", "aarch64", "arm"):
-        return dict(_BOOT_FILE_BY_ARCH["arm64"])
-    if key in ("amd64", "x86_64", "x86-64", "x64", "x86", "amd"):
-        return dict(_BOOT_FILE_BY_ARCH["amd64"])
-    upper = str(arch_or_shape).strip().upper()
-    if "A1" in upper:
-        # A1.Flex 是 ARM 形状（圣何塞 / 新加坡的 ARM 实例都长这样）。
-        return dict(_BOOT_FILE_BY_ARCH["arm64"])
-    if re.search(r"\b(E2|E3|E4|E5|OPTIMIZED\d*)\b", upper):
-        return dict(_BOOT_FILE_BY_ARCH["amd64"])
-    return None
 
+    # 纯判定双跑（sftp_arch 只消费 arch；spec 查表留 Python，
+    # BOOT_FILES 仍是文件大小/哈希的单一事实来源）。
+    if arch_or_shape is None or (isinstance(arch_or_shape, str)
+                                 and arch_or_shape.isascii()):
+        try:
+            import rust_bridge
+        except Exception:
+            rust_bridge = None
+        if rust_bridge is not None:
+            arch = rust_bridge.dispatch(
+                "machine-ops", "sftp_arch",
+                {"arch_or_shape": arch_or_shape}, _py_arch,
+                lambda r: r["arch"])
+            return dict(_BOOT_FILE_BY_ARCH[arch]) if arch else None
+    arch = _py_arch()
+    return dict(_BOOT_FILE_BY_ARCH[arch]) if arch else None
 
 def _shape_arch(shape):
     """实例形状 → "arm64" / "amd64"，识别不出返回 None。"""
@@ -719,12 +736,68 @@ def _port_range_covers(rule, port):
 
 def _rule_allows_port(rule, port):
     """一条入方向规则是否放行 port（TCP 协议 + 来源 0.0.0.0/0 + 端口覆盖）。"""
-    if str(rule.get("protocol")) not in ("6", "all"):
-        return False
-    if (rule.get("source") or "") not in ("0.0.0.0/0", "0.0.0.0"):
-        return False
-    return _port_range_covers(rule, port)
+    def _py():
+        if str(rule.get("protocol")) not in ("6", "all"):
+            return False
+        if (rule.get("source") or "") not in ("0.0.0.0/0", "0.0.0.0"):
+            return False
+        return _port_range_covers(rule, port)
 
+    # 纯判定双跑（sftp_rule_allows_port 只消费 allows）。只传
+    # 判定需要的 rule 子集；min/max 的 Python int() 特殊形态
+    # （Unicode 数字/下划线/非有限 float）只走 Python。
+    tcp_opts = rule.get("tcp-options") if isinstance(rule, dict) \
+        else None
+    port_range = tcp_opts.get("destination-port-range") \
+        if isinstance(tcp_opts, dict) else None
+    bounds_ok = True
+    if isinstance(port_range, dict):
+        for bound in (port_range.get("min"), port_range.get("max")):
+            if bound is None or type(bound) in (int, bool):
+                continue
+            if isinstance(bound, str) and bound.isascii() \
+                    and "_" not in bound:
+                continue
+            if type(bound) is float and bound == bound \
+                    and abs(bound) != float("inf"):
+                continue
+            bounds_ok = False
+    if (isinstance(rule, dict) and type(port) is int
+            and 1 <= port <= 65535 and bounds_ok
+            and (tcp_opts is None or isinstance(tcp_opts, dict))
+            and (port_range is None
+                 or isinstance(port_range, dict))):
+        subset = {k: rule[k] for k in
+                  ("protocol", "source", "tcp-options") if k in rule}
+        # tcp-options 里只留 destination-port-range（其余键 Rust
+        # schema 不认，判定也不需要）
+        if isinstance(tcp_opts, dict):
+            subset["tcp-options"] = {
+                k: tcp_opts[k] for k in ("destination-port-range",)
+                if k in tcp_opts}
+            if isinstance(port_range, dict):
+                subset["tcp-options"]["destination-port-range"] = {
+                    k: port_range[k] for k in ("min", "max")
+                    if k in port_range}
+        protocol = subset.get("protocol")
+        source = subset.get("source")
+        if (protocol is None
+                or type(protocol) in (int, bool)
+                or (type(protocol) is float
+                    and protocol == protocol
+                    and abs(protocol) != float("inf"))
+                or isinstance(protocol, str)) \
+                and (source is None or isinstance(source, str)):
+            try:
+                import rust_bridge
+            except Exception:
+                rust_bridge = None
+            if rust_bridge is not None:
+                return rust_bridge.dispatch(
+                    "machine-ops", "sftp_rule_allows_port",
+                    {"port": port, "rule": subset}, _py,
+                    lambda r: r["allows"])
+    return _py()
 
 def _unwrap(result):
     """OCI CLI get/list 返回的 {"data": ...} 取 data 字段（与 oci/network.py 同款）。"""

@@ -298,8 +298,9 @@ class RustBridgeP15Test(RustBridgeTest):
     """P1-5/P1-4/P2-2/P2-4 supplement (task 320baa46)."""
 
     def test_wiring_registry_covers_all_ops(self):
-        # 接线清单: every dispatchable op has a wiring entry; only the
-        # five ops with a proven pure Python call site are wired.
+        # 接线清单: every dispatchable op has a wiring entry; only
+        # ops with a proven pure Python call site are wired
+        # (batch112/114 five + batches 3/4/5 twenty-five).
         ops = {(m, o) for m, names in rust_bridge._OPS.items()
                for o in names}
         self.assertEqual(set(rust_bridge._WIRING), ops)
@@ -309,7 +310,99 @@ class RustBridgeP15Test(RustBridgeTest):
             ("batch112", "parse_chat_value"),
             ("batch112", "clean_config_value"),
             ("batch114", "normalize_lang"),
-            ("batch114", "translate_text")})
+            ("batch114", "translate_text"),
+            ("state-file", "atomic_write_plan"),
+            ("state-file", "secure_path_ok"),
+            ("state-file", "file_mode_plan"),
+            ("state-file", "stale_temp_plan"),
+            ("state-file", "credential_record_validate"),
+            ("state-file", "pending_credential_validate"),
+            ("state-file", "task_record_validate"),
+            ("state-file", "preset_validate"),
+            ("state-file", "region_plan_validate"),
+            ("state-file", "config_value_validate"),
+            ("oci-readonly", "parse_response"),
+            ("machine-ops", "pin_check"),
+            ("machine-ops", "drop_pin"),
+            ("machine-ops", "require_pinned_env"),
+            ("machine-ops", "ssh_ports_to_try"),
+            ("machine-ops", "protected_dd_target"),
+            ("machine-ops", "dd_password_ok"),
+            ("machine-ops", "validate_public_key"),
+            ("machine-ops", "sftp_arch"),
+            ("machine-ops", "sftp_rule_allows_port"),
+            ("machine-ops", "tftp_allowlist"),
+            ("machine-ops", "tftp_expired"),
+            ("machine-ops", "console_rsa_key_ok"),
+            ("machine-ops", "cert_domain_ok"),
+            ("machine-ops", "cert_status")})
+        # batches 3/4/5 unwired: no pure Python call site exists
+        unwired345 = {k for k, v in rust_bridge._WIRING.items()
+                      if not v["wired"] and k[0] in (
+                          "state-file", "oci-readonly", "machine-ops")}
+        self.assertEqual(unwired345, {
+            ("state-file", "auth_record_validate"),
+            ("oci-readonly", "build_request"),
+            ("oci-readonly", "signing_material"),
+            ("oci-readonly", "pagination_decision")})
+
+    def test_batch345_result_validation(self):
+        # 精确键集/类型/枚举校验: 合法结果过, 漂移结果拒
+        v = rust_bridge._validate
+        good_state = {"ok": True, "valid": True, "issues": [],
+                      "warnings": [], "trusted": True,
+                      "normalized_path": "/data/tasks.json",
+                      "parent": "/data", "matched_dir": "/data"}
+        self.assertTrue(v("state-file", "secure_path_ok", good_state))
+        for bad in (
+                dict(good_state, trusted="yes"),          # type drift
+                dict(good_state, extra=1),                # unknown key
+                {k: val for k, val in good_state.items()
+                 if k != "parent"},                       # missing key
+                dict(good_state, valid=False),            # valid!=issues
+                dict(good_state, issues=["path_not_trusted"],
+                     valid=True),
+                dict(good_state, trusted=False),          # trusted/matched
+                dict(good_state, warnings=["Not A Code"])):
+            self.assertFalse(
+                v("state-file", "secure_path_ok", bad), bad)
+        good_machine = {"ok": True, "decision": "order",
+                        "reason_code": "recorded_first",
+                        "ports": [2222, 16789, 22],
+                        "recorded_port": 2222, "default_port": 16789}
+        self.assertTrue(v("machine-ops", "ssh_ports_to_try",
+                          good_machine))
+        for bad in (
+                dict(good_machine, ports=[2222, 2222]),
+                dict(good_machine, ports=[0]),
+                dict(good_machine, ports=[True]),
+                dict(good_machine, decision="allow"),
+                dict(good_machine, reason_code="whatever")):
+            self.assertFalse(
+                v("machine-ops", "ssh_ports_to_try", bad), bad)
+        # dd_password_ok 完整键集（含 disable_password_login_effective）
+        good_dd = {"ok": True, "decision": "accept",
+                   "reason_code": "ok", "valid": True, "length": 7,
+                   "classes": 4, "uuid_like": False,
+                   "has_forbidden": False, "has_control": False,
+                   "disable_password_login_effective": False,
+                   "keep_password_login": True,
+                   "password_login_reason": "no_user_key_keep"}
+        self.assertTrue(v("machine-ops", "dd_password_ok", good_dd))
+        self.assertFalse(v("machine-ops", "dd_password_ok",
+                           dict(good_dd, keep_password_login=False)))
+        good_oci = {"ok": True, "op": "parse_response", "valid": True,
+                    "error": "", "category": "not_found",
+                    "retryable": False, "request_id": "",
+                    "next_page": "", "item_count": -1,
+                    "error_code": "NotAuthorizedOrNotFound"}
+        self.assertTrue(v("oci-readonly", "parse_response", good_oci))
+        for bad in (dict(good_oci, category="bogus"),
+                    dict(good_oci, op="build_request"),
+                    dict(good_oci, valid=False),
+                    dict(good_oci, error_code="bad code!")):
+            self.assertFalse(
+                v("oci-readonly", "parse_response", bad), bad)
 
     def test_unwired_op_never_runs_rust(self):
         # unquote_env_value is registered but has no dispatch call

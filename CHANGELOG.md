@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.63] - 2026-12-29
+
+- **Rust 执行层三/四/五批接线 + 长驻 daemon，切 on**：state-file 10/11、oci-readonly 1/4、machine-ops 14/14 共 25/29 op 在已证明纯 Python 调用点接线（`wired=True`，清单与纯度证明见 `RUST-BRIDGE-WIRING.md`；IO/时钟/env/store 读取在 dispatch 前由 Python 完成、副作用在 dispatch 后由 Python 恰执行一次、语义差异输入形态守卫只走 Python；auth_record_validate/build_request/signing_material/pagination_decision 无纯调用点保持 `wired=False` fail-closed）。shadow 双跑差分真实调用点三态返回值/异常/副作用全一致（mismatch 0、on fallback 0）。新增 `rust/daemon` 长驻判定服务（std-only、stdin/stdout NDJSON 行协议、内嵌第一/二批 5 个热 op、文案表只解析一次，exec 中位 2.454ms → daemon 0.044ms）；`MBOT_RUST_DAEMON=on/off` 默认 off，桥按握手 ops 清单路由（清单须为 wired 非空子集，未内嵌已接线 op 直走 exec 核、不杀 daemon，多报未知 op 拒绝启用），daemon 任一失败回退 exec 再回退 Python，off 即关进程回滚。差分 daemon vs exec 2269/2270（1 条已知浮点渲染分歧，daemon 与 Python 一致）；桥+daemon 测试 68/68。生产切 `MBOT_RUST_EXEC=on`、`MBOT_RUST_EXEC_MODULES=batch112,batch114,state-file,oci-readonly,machine-ops`、`MBOT_RUST_DAEMON=on`，回滚改 off 重启即回 Python/exec。
+
 ## [3.62] - 2026-12-29
 
 - **Rust 执行层第三/四/五批判定核（合并≠on，shadow 不 on）**：新增三 crate（std-only、无依赖、无网络/文件/进程 IO，Python 仍执行全部动作）：`rust/state-file` 状态与文件层 11 ops（原子写计划/安全路径/权限计划/凭据·任务·auth 记录校验/预设·区域计划校验，差分 464/464、cargo 13/13）；`rust/oci-readonly` OCI 只读 4 ops（build_request/signing_material 只 GET/HEAD、私钥不进 Rust、parse_response 分类含 429 retryable、pagination_decision，差分 62/62、fuzz 500/500）；`rust/machine-ops` 机器操作 14 ops（host key pin/SSH 端口试探/DD 保护目标 fail-closed/DD 密码与公钥校验/SFTP·TFTP·控制台·证书判定，差分 810/810、cargo 8/8）。桥注册三模块 29 ops 全部 `wired=False`（无已证明纯调用点前只走 Python），result 键白名单+核心字段语义校验；`MBOT_RUST_EXEC_MODULES` 未设改为不放行任何模块（显式列名才放行，fail-closed）；install 清单生成失败删旧 SHA256SUMS。桥测试 57/57。按老二 56 项审计清单（门禁/凭据/文件原子写/签名重试/SSH host key/判定即扳机/fail-safe 分级）自检，P1 清零才合并、合并≠on。

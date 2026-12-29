@@ -485,7 +485,25 @@ def _require_single_line(value, where=""):
     （旧行为：去换行后写回）。
     """
     text = str(value)
-    if "\r" in text or "\n" in text:
+
+    def _py_has_newline():
+        return "\r" in text or "\n" in text
+
+    # 纯判定双跑（state-file/config_value_validate 只消费
+    # has_newline；抛错与 strip 留 Python）。密钥形态字符串会被
+    # Rust 密钥扫描拒绝并回退 Python，行为不变。
+    try:
+        import rust_bridge
+    except Exception:
+        rust_bridge = None
+    if rust_bridge is None:
+        has_newline = _py_has_newline()
+    else:
+        has_newline = rust_bridge.dispatch(
+            "state-file", "config_value_validate",
+            {"value": text, "mode": "single_line"}, _py_has_newline,
+            lambda r: r["has_newline"])
+    if has_newline:
         raise ValueError(f"{where}的值里含换行，已拒绝（换行注入）")
     return text.strip()
 

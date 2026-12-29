@@ -159,5 +159,7 @@ echo '{"schema_version":1,"op":"ssh_ports_to_try","input":{"recorded_port":2222}
 上表来源，IP/时间直接用 `ipaddress`/`datetime`），确定性用例逐例比对
 完整 `result` dict，并覆盖错误信封、1MiB 上限与密码不回显。
 
-未接线：本 crate 不改 `rust_bridge.py` / `install.sh` / `VERSION` /
-Python 生产代码，未部署、未推送。
+桥接线（v3.62）：14/14 op 已在 Python 调用点经
+`rust_bridge.dispatch` 双跑，清单与守卫见仓根
+`RUST-BRIDGE-WIRING.md`；shadow 差分
+`rust/bridge_shadow_differential.py`。

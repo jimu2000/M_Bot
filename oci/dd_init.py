@@ -90,6 +90,20 @@ DD_DISABLED_MESSAGE = "DD 已暂停维护，请勿使用"
 PROTECTED_DD_NONE_SENTINEL = "none"
 
 
+def _rust_op(op, payload, python_fn, extract):
+    """machine-ops 纯判定双跑入口（桥不可用时纯 Python，见 _WIRING）。
+
+    env/store/时钟读取与全部副作用（SSH/DD/写 store/抛错）都在
+    Python；Rust 只回 plain-data 判定。
+    """
+    try:
+        import rust_bridge
+    except Exception:
+        return python_fn()
+    return rust_bridge.dispatch("machine-ops", op, payload, python_fn,
+                                extract)
+
+
 def _parse_protected_dd_env(raw):
     """解析 MBOT_PROTECTED_DD_IPS，返回 (ips frozenset, configured bool)。"""
     parts = [part.strip() for part in (raw or "").split(",")
@@ -136,7 +150,25 @@ def protected_dd_configured():
 
 def is_protected_dd_target(public_ip):
     """该公网 IP 是否属于一键 DD 的受保护实例（面板本机 / 哨兵）。"""
-    return (public_ip or "").strip() in _protected_dd_ips()
+    def _py():
+        return (public_ip or "").strip() in _protected_dd_ips()
+
+    # 纯判定双跑（protected_dd_target 只消费 protected；名单
+    # 未配置的 fail-closed 拒绝在 protected_dd_configured +
+    # 调用方，仍是 Python）。env 原始值与导入时集合由 Python
+    # 读入后传入，Rust 不读环境、结果不回显名单。
+    raw_env = os.environ.get("MBOT_PROTECTED_DD_IPS", "")
+    if (public_ip is None
+            or (isinstance(public_ip, str) and public_ip.isascii())) \
+            and raw_env.isascii() \
+            and all(ip.isascii() for ip in PROTECTED_DD_PUBLIC_IPS):
+        return _rust_op(
+            "protected_dd_target",
+            {"public_ip": public_ip,
+             "protected_env": raw_env,
+             "import_time_ips": sorted(PROTECTED_DD_PUBLIC_IPS)},
+            _py, lambda r: r["protected"])
+    return _py()
 
 
 def ensure_dd_enabled():
@@ -189,16 +221,33 @@ def ssh_ports_to_try(recorded_port=None):
     默认顺序（DD_SSH_PORT → 22）。记录端口就是 22 时 22 排
     第一（记录优先），不再被默认顺序挤到最后。
     """
-    ports = []
-    if recorded_port is not None and str(recorded_port).strip() != "":
-        try:
-            ports.append(validate_ssh_port(recorded_port))
-        except ValueError:
-            pass  # 记录损坏不阻断连机，走默认顺序
-    for candidate in (DD_SSH_PORT, 22):
-        if candidate not in ports:
-            ports.append(candidate)
-    return tuple(ports)
+    def _py():
+        ports = []
+        if recorded_port is not None \
+                and str(recorded_port).strip() != "":
+            try:
+                ports.append(validate_ssh_port(recorded_port))
+            except ValueError:
+                pass  # 记录损坏不阻断连机，走默认顺序
+        for candidate in (DD_SSH_PORT, 22):
+            if candidate not in ports:
+                ports.append(candidate)
+        return ports
+
+    # 纯判定双跑（ssh_ports_to_try 消费 ports）。Unicode 数字串
+    # Python int() 认、Rust 只认 ASCII，只走 Python。
+    if recorded_port is None or type(recorded_port) in (int, bool) \
+            or (type(recorded_port) is float
+                and recorded_port == recorded_port
+                and abs(recorded_port) != float("inf")) \
+            or (isinstance(recorded_port, str)
+                and recorded_port.isascii()):
+        return tuple(_rust_op(
+            "ssh_ports_to_try",
+            {"recorded_port": recorded_port,
+             "default_port": DD_SSH_PORT},
+            _py, lambda r: r["ports"]))
+    return tuple(_py())
 
 
 def _ssh_ports_to_try(port):
@@ -245,27 +294,66 @@ def _pin_host_key(store, hostname, key, expected=None):
     """
     label = _host_key_label(hostname)
     fp = _normalize_fingerprint(key.get_fingerprint())
-    if not fp:
-        raise HostKeyChangedError(f"主机 {label} 未返回 host key 指纹")
-    if expected is not None:
-        if fp != _normalize_fingerprint(expected):
+    pinned = store.get(hostname) if store is not None else None
+
+    def _py():
+        # [accepted, reason_code, pin_action, fingerprint]
+        if not fp:
+            return [False, "missing_fingerprint", "keep", fp]
+        if expected is not None:
+            if fp != _normalize_fingerprint(expected):
+                return [False, "expected_mismatch", "keep", fp]
+            return [True, "expected_match", "keep", fp]
+        if store is None:
+            return [True, "no_store", "none", fp]
+        if pinned is None:
+            return [True, "first_pin", "pin", fp]
+        if _normalize_fingerprint(pinned) != fp:
+            return [False, "pinned_changed", "keep", fp]
+        return [True, "pinned_match", "keep", fp]
+
+    # 纯判定双跑（pin_check）；store 写入/日志/抛错留 Python。
+    # require_pinned 强制门在调用方（_require_pinned_fingerprint），
+    # 本函数不消费 blocked，故 payload require_pinned=False。
+    host = hostname[0] if isinstance(hostname, tuple) \
+        and len(hostname) == 2 else str(hostname)
+    port = hostname[1] if isinstance(hostname, tuple) \
+        and len(hostname) == 2 and type(hostname[1]) is int else 22
+    if (isinstance(host, str) and host.isascii()
+            and 1 <= port <= 65535 and fp.isascii()
+            and (expected is None or (isinstance(expected, str)
+                                      and expected.isascii()))
+            and (pinned is None or (isinstance(pinned, str)
+                                    and pinned.isascii()))):
+        accepted, reason, pin_action, _fp = _rust_op(
+            "pin_check",
+            {"host": host, "port": port,
+             "presented_fingerprint": fp,
+             "expected_fingerprint": expected,
+             "pinned_fingerprint": pinned,
+             "store_present": store is not None,
+             "require_pinned": False},
+            _py,
+            lambda r: [r["accepted"], r["reason_code"],
+                       r["pin_action"], r["fingerprint"]])
+    else:
+        accepted, reason, pin_action, _fp = _py()
+    if not accepted:
+        if reason == "missing_fingerprint":
+            raise HostKeyChangedError(
+                f"主机 {label} 未返回 host key 指纹")
+        if reason == "expected_mismatch":
             raise HostKeyChangedError(
                 f"主机 {label} 的 host key 指纹与预期不一致 "
                 f"（可能中间人攻击），已拒绝连接")
-        return fp
-    if store is None:
-        return fp
-    pinned = store.get(hostname)
-    if pinned is None:
-        store[hostname] = fp
-        logger.info("已钉住主机 %s 的 SSH host key 指纹：%s",
-                    label, fp[:16] + "…")
-        return fp
-    if _normalize_fingerprint(pinned) != fp:
         raise HostKeyChangedError(
             f"主机 {label} 的 host key 指纹变了（已钉住 "
             f"{str(pinned)[:16]}…，现为 {fp[:16]}…），"
             "可能中间人攻击，已停止轮询")
+    if pin_action == "pin":
+        store[hostname] = fp
+        logger.info("已钉住主机 %s 的 SSH host key 指纹：%s",
+                    label, fp[:16] + "…")
     return fp
 
 
@@ -281,7 +369,28 @@ def _drop_host_key(store, public_ip, port):
     if not store:
         return False
     key = (public_ip, port)
-    if key in store:
+
+    def _py():
+        return key in store
+
+    # 纯判定双跑（drop_pin 只消费 dropped；删除/日志留 Python）。
+    # store 键不是 (str, int) 元组时 Rust entries 形状对不上，
+    # 只走 Python。
+    if (isinstance(public_ip, str) and type(port) is int
+            and all(isinstance(k, tuple) and len(k) == 2
+                    and isinstance(k[0], str) and type(k[1]) is int
+                    and (v is None or isinstance(v, str))
+                    for k, v in store.items())):
+        dropped = _rust_op(
+            "drop_pin",
+            {"host": public_ip, "port": port,
+             "entries": [{"host": k[0], "port": k[1],
+                          "fingerprint": v}
+                         for k, v in store.items()]},
+            _py, lambda r: r["dropped"])
+    else:
+        dropped = _py()
+    if dropped:
         del store[key]
         logger.info("已清除主机 %s 的 DD 前旧 host key 指纹",
                     _host_key_label(key))
@@ -307,12 +416,31 @@ def validate_dd_password(root_password):
     """
     if not isinstance(root_password, str) or not root_password:
         raise ValueError("DD root 密码不能为空")
-    bad = sorted(set(root_password) & _DD_PASSWORD_FORBIDDEN)
-    if bad:
-        raise ValueError(
-            "DD root 密码含不允许的字符（%s），请用 UUID 形式密码"
-            % "".join(bad))
-    if any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in root_password):
+    def _py():
+        # [valid, reason_code]，判定顺序与旧实现一致
+        if set(root_password) & _DD_PASSWORD_FORBIDDEN:
+            return [False, "forbidden_char"]
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7f
+               for ch in root_password):
+            return [False, "control_char"]
+        return [True, "ok"]
+
+    # 纯判定双跑（dd_password_ok 只消费 valid+reason；关密码
+    # 登录判定在 _maybe_disable_password_login，不在此消费）。
+    # 密码只经桥 stdin 管道传给本机 Rust 进程，不进 argv/日志/
+    # 结果（result 不回显，桥日志只记哈希）。
+    valid, reason = _rust_op(
+        "dd_password_ok",
+        {"password": root_password,
+         "disable_password_login": False, "user_keys_present": 0},
+        _py, lambda r: [r["valid"], r["reason_code"]])
+    if not valid:
+        if reason == "forbidden_char":
+            bad = sorted(set(root_password)
+                         & _DD_PASSWORD_FORBIDDEN)
+            raise ValueError(
+                "DD root 密码含不允许的字符（%s），请用 UUID 形式密码"
+                % "".join(bad))
         raise ValueError("DD root 密码不得含控制字符")
     return root_password
 
@@ -439,7 +567,7 @@ def _validate_ssh_key_blob(key_type, decoded):
         raise ValueError("不支持的 SSH 公钥类型")
 
 
-def validate_ssh_public_key(key):
+def _validate_ssh_public_key_py(key):
     """严格校验单行 SSH 公钥（C-16 + wire format 真解析）。
 
     要求：类型在白名单里 + base64 体规范编码且真解析通过
@@ -473,6 +601,36 @@ def validate_ssh_public_key(key):
         raise ValueError("SSH 公钥 base64 体不是规范编码")
     _validate_ssh_key_blob(key_type, decoded)
     return key
+
+
+def validate_ssh_public_key(key):
+    """validate_ssh_public_key 的桥接线版（validate_public_key）。
+
+    纯判定双跑只消费 normalized_key（合法时 strip 后整行、非法
+    None）；非法时用 Python 实现复核以保留具体错误文案（判定
+    已由双跑给出，文案是 Python 副作用）。首尾 Unicode 空白的
+    strip 语义两边不同，只走 Python。
+    """
+    if not isinstance(key, str):
+        raise ValueError("SSH 公钥不是字符串")
+
+    def _py():
+        try:
+            return _validate_ssh_public_key_py(key)
+        except ValueError:
+            return None
+
+    if "PRIVATE KEY" in key:
+        return _validate_ssh_public_key_py(key)
+    if key[:1].isspace() and not key[:1].isascii() \
+            or key[-1:].isspace() and not key[-1:].isascii():
+        return _validate_ssh_public_key_py(key)
+    normalized = _rust_op(
+        "validate_public_key", {"public_key": key}, _py,
+        lambda r: r["normalized_key"])
+    if normalized is None:
+        return _validate_ssh_public_key_py(key)  # 抛具体文案
+    return normalized
 
 
 def ssh_public_key_identity(key):
@@ -708,9 +866,20 @@ DD_REQUIRE_PINNED_FINGERPRINT_ENV = "DD_REQUIRE_PINNED_FINGERPRINT"
 
 def _require_pinned_fingerprint():
     """是否强制要求预期 host key 指纹（环境变量开关，默认关）。"""
-    return os.environ.get(
-        DD_REQUIRE_PINNED_FINGERPRINT_ENV, "").strip().lower() in (
-            "1", "true", "yes", "on")
+    raw = os.environ.get(DD_REQUIRE_PINNED_FINGERPRINT_ENV, "")
+
+    def _py():
+        return raw.strip().lower() in ("1", "true", "yes", "on")
+
+    # 纯判定双跑（require_pinned_env 只消费 require_pinned；
+    # blocked 需 expected 上下文，调用方仍按本函数结果 + expected
+    # 是否存在自行阻断）。env 读取留 Python。
+    if raw.isascii():
+        return _rust_op(
+            "require_pinned_env",
+            {"env_value": raw, "has_expected": True},
+            _py, lambda r: r["require_pinned"])
+    return _py()
 # 延时开启 IPv6 的等待参数（见 enable_ipv6_delayed）：IPv4 就绪后延时
 # 几秒再核查（默认 5 秒，IPV6_ENABLE_DELAY_SECONDS）；IPv6 地址出现
 # 的轮询共用一个有界等待（默认 5 分钟），不占用 DD 的 10 分钟倒计时

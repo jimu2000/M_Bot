@@ -188,3 +188,4 @@ cd rust/monitoring-logic && cargo build --release && python3 tests/differential.
 | `batch117-core/` | scripts/oracle_traffic_guard 纯逻辑（32 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 1631/1631，错误信封 3/3，fuzz 3200/3200，cargo test 4/4 |
 | `batch118-core/` | clouds 小模块纯逻辑（9 ops，stdin 1MiB 上限，直接依赖仅 serde_json） | 1141/1141，错误信封 3/3，fuzz 900/900，cargo test 4/4 |
 | `batch119-core/` | scripts/auto_release 纯逻辑（8 ops，stdin 1MiB 上限，直接依赖仅 serde_json；审计修复 repo/path/ref 校验） | 656/656，错误信封 3/3，fuzz 800/800，cargo test 6/6 |
+| `daemon/` | 长驻判定服务（第六批，std-only 零依赖，stdin/stdout NDJSON 行协议，内嵌已接线 5 op，MBOT_RUST_DAEMON=on 才启用、失败回退 exec/Python） | 差分 2269/2270 + 1 已知浮点渲染分歧（daemon==Python），cargo test 5/5，桥测试 9/9 |
