@@ -5,11 +5,11 @@
    POST /api/security-guard/install（两步确认：先不带 confirmed
    拿预览弹确认框，确认后带 confirmed=true 同步执行，apt 装包
    可能数分钟，日志尾部回显在本页）。受保护实例预览里标红提示。 #}
-{% block title %}安全防护 · M_Bot Oracle开源管理面板{% endblock %}
+{% block title %}实例安全守护 · M_Bot Oracle开源管理面板{% endblock %}
 
 {% block content %}
 <div class="page-head">
-  <h1 data-i18n="security_guard.title">安全防护</h1>
+  <h1 data-i18n="security_guard.title">实例安全守护</h1>
   <label for="profile-select" style="color: var(--text-muted);">Profile</label>
   <select id="profile-select" style="width: auto;" aria-label="切换账号"></select>
   <span id="region-wrap" hidden>
