@@ -546,7 +546,7 @@ class TestMobileNav(unittest.TestCase):
         self.assertIn('id="nav-toggle"', resp.text)
         self.assertIn('id="sidebar-backdrop"', resp.text)
         self.assertIn('href="/dns"', resp.text)
-        self.assertIn("DNS 管理", resp.text)
+        self.assertIn("Cloudflare DNS", resp.text)
 
     def test_login_page_has_no_nav_toggle(self):
         """登录页是独立页面，不继承 base.html，没有汉堡按钮。"""
