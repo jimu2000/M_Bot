@@ -489,12 +489,177 @@ def _pick_subnet(subnets):
     return None
 
 
+# 新区自动建网络（v3.67）：账号刚订阅新区时该区没有 VCN/子网，
+# 只读发现挑不到子网，开机只能报错让用户去控制台手建（大阪/东京
+# 实测）。现在发现不到可用子网时自动建一套：VCN 10.0.0.0/16 +
+# IGW + 默认路由表 0.0.0.0/0→IGW + 默认安全列表放行 SSH 端口 +
+# 区域级公有子网 10.0.0.0/24，建好的 subnet_id 随发现结果回写
+# region_plans.json。幂等：固定显示名 mbot-vcn / mbot-igw /
+# mbot-public-subnet，中途失败下次发现复用已建的 VCN/IGW 只补缺
+# 的部分；已有多个可用子网分不出公有时不建（不猜，见 _pick_subnet）。
+# 设 MBOT_AUTO_CREATE_NETWORK=0 可关（只读发现，旧行为）。
+_AUTO_NETWORK_LOCK = threading.Lock()
+_AUTO_VCN_NAME = "mbot-vcn"
+_AUTO_IGW_NAME = "mbot-igw"
+_AUTO_SUBNET_NAME = "mbot-public-subnet"
+_AUTO_VCN_CIDR = "10.0.0.0/16"
+_AUTO_SUBNET_CIDR = "10.0.0.0/24"
+
+
+def _auto_create_network_enabled():
+    return os.environ.get(
+        "MBOT_AUTO_CREATE_NETWORK", "1").strip().lower() not in (
+            "0", "false", "no", "off", "")
+
+
+def _wait_available(getter, label, timeout=120):
+    """轮询等资源变 AVAILABLE；超时/查询失败抛异常由调用方记日志。"""
+    deadline = time.time() + timeout
+    while True:
+        obj = getter() or {}
+        if obj.get("lifecycle-state") == "AVAILABLE":
+            return obj
+        if time.time() >= deadline:
+            raise TimeoutError(
+                f"{label} 未在 {timeout}s 内变 AVAILABLE"
+                f"（当前 {obj.get('lifecycle-state')}）")
+        time.sleep(3)
+
+
+def _subnet_cidr_for_vcn(vcn):
+    """子网 CIDR：VCN 含 10.0.0.0/24 就用它，否则取 VCN 第一个 /24。"""
+    import ipaddress
+    want = ipaddress.ip_network(_AUTO_SUBNET_CIDR)
+    for cidr in (vcn.get("cidr-blocks") or []):
+        try:
+            net = ipaddress.ip_network(cidr)
+        except ValueError:
+            continue
+        if want.subnet_of(net):
+            return _AUTO_SUBNET_CIDR
+        if net.prefixlen <= 24:
+            return str(next(net.subnets(new_prefix=24)))
+    return _AUTO_SUBNET_CIDR
+
+
+def ensure_region_network(cli, compartment_id, region):
+    """确保该区域有一套可开机的网络，返回公有子网 dict（幂等）。
+
+    已有 mbot-vcn 就复用（补 IGW/路由/安全列表/子网缺的部分），
+    没有才新建。任一步失败抛异常，调用方记日志后按无子网处理。
+    """
+    with _AUTO_NETWORK_LOCK:
+        vcns = cli.sdk_list_vcns(compartment_id, region=region) or []
+        vcn = next((v for v in vcns if isinstance(v, dict)
+                    and v.get("display-name") == _AUTO_VCN_NAME
+                    and v.get("lifecycle-state") == "AVAILABLE"), None)
+        if vcn is None:
+            vcn = cli.sdk_create_vcn(
+                compartment_id, cidr_block=_AUTO_VCN_CIDR,
+                display_name=_AUTO_VCN_NAME, dns_label="mbotvcn",
+                region=region)
+            vcn = _wait_available(
+                lambda: cli.sdk_get_vcn(vcn["id"], region=region),
+                "VCN")
+            logger.info("新区自动建网络（%s）：已建 VCN %s",
+                        region, _AUTO_VCN_NAME)
+        # 已有子网（上次建到一半/用户手建在 mbot-vcn 里）直接复用。
+        existing = cli.sdk_list_subnets(
+            compartment_id, vcn_id=vcn["id"], region=region) or []
+        subnet = _pick_subnet(existing)
+        igws = cli.sdk_list_internet_gateways(
+            compartment_id, vcn_id=vcn["id"], region=region) or []
+        igw = next((g for g in igws if isinstance(g, dict)
+                    and g.get("lifecycle-state") == "AVAILABLE"
+                    and g.get("is-enabled", True)), None)
+        if igw is None:
+            igw = cli.sdk_create_internet_gateway(
+                compartment_id, vcn["id"],
+                display_name=_AUTO_IGW_NAME, region=region)
+            logger.info("新区自动建网络（%s）：已建 IGW %s",
+                        region, _AUTO_IGW_NAME)
+        route_table_id = vcn.get("default-route-table-id")
+        if route_table_id:
+            rt = cli.sdk_get_route_table(
+                route_table_id, region=region) or {}
+            rules = list(rt.get("route-rules") or [])
+            if not any(r.get("destination") == "0.0.0.0/0"
+                       and r.get("network-entity-id") == igw["id"]
+                       for r in rules if isinstance(r, dict)):
+                rules = [r for r in rules if not (
+                    isinstance(r, dict)
+                    and r.get("destination") == "0.0.0.0/0")]
+                rules.append({
+                    "destination": "0.0.0.0/0",
+                    "destination-type": "CIDR_BLOCK",
+                    "network-entity-id": igw["id"]})
+                cli.sdk_update_route_table(
+                    route_table_id, rules, region=region)
+                logger.info("新区自动建网络（%s）：默认路由 "
+                            "0.0.0.0/0→IGW 已写入", region)
+        security_list_id = vcn.get("default-security-list-id")
+        if security_list_id:
+            sl = cli.sdk_get_security_list(
+                security_list_id, region=region) or {}
+            ingress = list(sl.get("ingress-security-rules") or [])
+            egress = list(sl.get("egress-security-rules") or [])
+
+            def _tcp_open(port):
+                for rule in ingress:
+                    if not isinstance(rule, dict):
+                        continue
+                    if rule.get("source") != "0.0.0.0/0":
+                        continue
+                    if str(rule.get("protocol")) not in ("6", "all"):
+                        continue
+                    rng = ((rule.get("tcp-options") or {})
+                           .get("destination-port-range") or {})
+                    lo, hi = rng.get("min"), rng.get("max")
+                    if lo is None or (lo <= port <= (hi or lo)):
+                        return True
+                return False
+
+            added = []
+            for port in dict.fromkeys((22, GUARD_SSH_PORT)):
+                if not _tcp_open(port):
+                    ingress.append({
+                        "source": "0.0.0.0/0",
+                        "source-type": "CIDR_BLOCK",
+                        "protocol": "6", "is-stateless": False,
+                        "tcp-options": {"destination-port-range": {
+                            "min": port, "max": port}},
+                        "description": "M_Bot auto network SSH"})
+                    added.append(port)
+            if added:
+                cli.sdk_update_security_list(
+                    security_list_id, ingress, egress, region=region)
+                logger.info("新区自动建网络（%s）：安全列表放行 "
+                            "TCP %s", region, added)
+        if subnet is not None:
+            return subnet
+        subnet = cli.sdk_create_subnet(
+            compartment_id, vcn["id"],
+            cidr_block=_subnet_cidr_for_vcn(vcn),
+            display_name=_AUTO_SUBNET_NAME, dns_label="mbotpub",
+            route_table_id=route_table_id,
+            security_list_ids=([security_list_id]
+                               if security_list_id else []),
+            region=region)
+        subnet = _wait_available(
+            lambda: cli.sdk_get_subnet(subnet["id"], region=region),
+            "子网")
+        logger.info("新区自动建网络（%s）：已建子网 %s",
+                    region, _AUTO_SUBNET_NAME)
+        return subnet
+
+
 def discover_region_plan(profile, region):
     """现向 OCI 发现某账号某区域的开机配置（可用域/子网/镜像）。
 
-    只读调用，不建任何资源。任一步失败只记日志、返回已发现的部分
-    （或 {}），绝不抛异常——调用方 get_deploy_defaults 永远有
-    环境变量默认值可回退。
+    该区一个可用子网都没有时自动建一套网络（见 ensure_region_
+    network，MBOT_AUTO_CREATE_NETWORK=0 可关）。任一步失败只记
+    日志、返回已发现的部分（或 {}），绝不抛异常——调用方
+    get_deploy_defaults 永远有环境变量默认值可回退。
     """
     plan = {}
     try:
@@ -518,12 +683,30 @@ def discover_region_plan(profile, region):
         subnets = cli.sdk_list_subnets(
             compartment_id, region=region) or []
         subnet = _pick_subnet(subnets)
+        available = [s for s in subnets if isinstance(s, dict)
+                     and s.get("lifecycle-state") == "AVAILABLE"]
+        if subnet is None and not available \
+                and _auto_create_network_enabled():
+            # 新区无 VCN/子网：自动建一套（幂等），建好直接用。
+            # 已有多个可用子网分不出公有时 available 非空、不建。
+            try:
+                subnet = ensure_region_network(
+                    cli, compartment_id, region)
+            except Exception as exc:  # noqa: BLE001 - 建网失败不阻塞
+                logger.warning(
+                    "新区自动建网络失败（%s/%s）：%s（权限不足时需给"
+                    "账号加 manage virtual-network-family 策略，"
+                    "或在控制台手建 VCN/公有子网后重试）",
+                    profile, region, type(exc).__name__)
     except Exception as exc:  # noqa: BLE001 - 单步失败不影响其他项
         logger.warning("自动识别子网失败（%s/%s）：%s",
                        profile, region, type(exc).__name__)
     if subnet is not None:
         if subnet.get("availability-domain"):
             plan["availability_domain"] = subnet["availability-domain"]
+        elif ad_names:
+            # 区域级子网（自动建的）不绑 AD，用第一个可用域。
+            plan["availability_domain"] = ad_names[0]
         if subnet.get("id"):
             plan["subnet_id"] = subnet["id"]
     elif ad_names:
