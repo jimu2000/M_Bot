@@ -217,6 +217,22 @@
   }
 
   function renderSenders() {
+    var dl = document.getElementById("email-known-senders");
+    if (dl) {
+      dl.innerHTML = "";
+      senders.forEach(function (s) {
+        var email = s["email-address"] || s.email_address;
+        if (!email) return;
+        var o = document.createElement("option");
+        o.value = email; o.label = s["lifecycle-state"] || s.lifecycle_state || "";
+        dl.appendChild(o);
+      });
+      boundDomains.forEach(function (d) {
+        var o = document.createElement("option");
+        o.value = "noreply@" + (d.name || d); o.label = "已绑定域名";
+        dl.appendChild(o);
+      });
+    }
     var tbody = document.getElementById("sender-tbody");
     if (senders.length === 0) {
       tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: var(--text-muted);">' + MBot.escapeHtml(t("email.no_senders")) + "</td></tr>";
@@ -289,6 +305,7 @@
     renderUsers();
     renderDomains();
     renderBoundDomains();
+    renderSenders();
   }
 
   document.addEventListener("DOMContentLoaded", function () {
