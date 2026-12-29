@@ -276,11 +276,19 @@
         select.options[0].value = "";
         return;
       }
+      var ipList = document.getElementById("dns-instance-ips");
+      if (ipList) ipList.innerHTML = "";
       list.forEach(function (inst) {
         var opt = document.createElement("option");
         opt.value = inst.id;
         opt.textContent = (inst.displayName || inst.id) + "（" + inst.publicIp + "）";
         select.appendChild(opt);
+        if (ipList) {
+          var ipOpt = document.createElement("option");
+          ipOpt.value = inst.publicIp;
+          ipOpt.label = inst.displayName || inst.id;
+          ipList.appendChild(ipOpt);
+        }
       });
     }).catch(function () {
       select.innerHTML = "";
