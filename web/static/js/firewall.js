@@ -122,6 +122,17 @@
             (inst["public-ip"] ? "（" + inst["public-ip"] + "）" : "")) + "</option>";
       });
       select.innerHTML = options;
+      var ipList = document.getElementById("fw-instance-ips");
+      if (ipList) {
+        ipList.innerHTML = '<option value="0.0.0.0/0" label="全部来源"></option>';
+        instances.forEach(function (inst) {
+          var ip = inst["public-ip"] || inst.publicIp;
+          if (!ip) return;
+          var o = document.createElement("option");
+          o.value = ip + "/32"; o.label = inst["display-name"] || inst.displayName || inst.id;
+          ipList.appendChild(o);
+        });
+      }
       if (currentInstanceId) select.value = currentInstanceId;
     });
   }

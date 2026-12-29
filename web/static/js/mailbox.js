@@ -73,6 +73,28 @@
       ? t("mailbox.admin_password_ph_set")
       : t("mailbox.admin_password_ph_unset");
     el("mailbox-domains").value = (configData.domains || []).join(", ");
+    // 上下关联：已绑定域名（CF/收信）下拉提示，不手填域名。
+    MBot.api("/api/email/bound-domains").then(function (b) {
+      var dl = el("mailbox-bound-domains");
+      if (!dl) return;
+      dl.innerHTML = "";
+      (b.domains || []).forEach(function (d) {
+        var o = document.createElement("option");
+        o.value = d.name || d; o.label = (d.sources || []).join("/");
+        dl.appendChild(o);
+      });
+    }).catch(function () {});
+    // 上下关联：已绑定域名（CF/收信）下拉提示，不手填域名。
+    MBot.api("/api/email/bound-domains").then(function (b) {
+      var dl = el("mailbox-bound-domains");
+      if (!dl) return;
+      dl.innerHTML = "";
+      (b.domains || []).forEach(function (d) {
+        var o = document.createElement("option");
+        o.value = d.name || d; o.label = (d.sources || []).join("/");
+        dl.appendChild(o);
+      });
+    }).catch(function () {});
     el("mailbox-notify").checked = !!configData.notify_enabled;
     el("mailbox-config-status").textContent = configData.configured
       ? t("mailbox.configured_hint")
@@ -108,6 +130,15 @@
   }
 
   function renderAddresses() {
+    var dl = el("mailbox-known-addresses");
+    if (dl) {
+      dl.innerHTML = "";
+      addressesData.forEach(function (item) {
+        var o = document.createElement("option");
+        o.value = addressText(item);
+        dl.appendChild(o);
+      });
+    }
     var box = el("mailbox-addresses");
     if (configData && !configData.configured) {
       box.innerHTML = '<p style="color: var(--text-muted);">'

@@ -60,7 +60,7 @@
           </select>
         </label>
         <label class="fw-field fw-field-wide"><span>来源 IP / CIDR（留空 = 全部）</span>
-          <input type="text" id="fw-local-source" placeholder="如 203.0.113.0/24">
+          <datalist id="fw-instance-ips"><option value="0.0.0.0/0" label="全部来源"></option></datalist><input type="text" id="fw-local-source" list="fw-instance-ips" placeholder="如 203.0.113.0/24">
         </label>
         <label class="fw-field fw-field-wide"><span>备注（可选）</span>
           <input type="text" id="fw-local-comment" maxlength="80" placeholder="如 panel-https">
@@ -116,7 +116,7 @@
             </select>
           </label>
           <label class="fw-field fw-field-wide" id="fw-allow-source-wrap" hidden><span>来源 CIDR</span>
-            <input type="text" id="fw-allow-source" placeholder="如 203.0.113.0/24">
+            <input type="text" id="fw-allow-source" list="fw-instance-ips" placeholder="如 203.0.113.0/24">
           </label>
           <button type="button" class="btn btn-primary fw-submit" id="btn-allow-port">一键放行</button>
         </div>
@@ -152,7 +152,7 @@
             </span>
           </div>
           <label class="fw-field fw-field-wide"><span>来源 CIDR</span>
-            <input type="text" id="fw-add-source" placeholder="如 0.0.0.0/0 或 203.0.113.10/32">
+            <input type="text" id="fw-add-source" list="fw-instance-ips" placeholder="如 0.0.0.0/0 或 203.0.113.10/32">
           </label>
           <label class="fw-field fw-field-wide"><span>描述（可选）</span>
             <input type="text" id="fw-add-desc" maxlength="255" placeholder="如 SSH">

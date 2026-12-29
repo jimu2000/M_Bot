@@ -143,8 +143,8 @@
       image_id: $("image-id-custom").value.trim() || $("image-id").value,
       display_name: name,
       // Two required backend fields (collected in card 3) + an optional SSH public key file (empty means root password only). 后端必填两项（卡 3 收集）+ 可选 SSH 公钥文件（为空时只靠 root 密码）。
-      subnet_id: $("subnet-id").value.trim(),
-      availability_domain: $("availability-domain").value.trim(),
+      subnet_id: $("subnet-id").value === "__manual__" ? $("subnet-id-custom").value.trim() : $("subnet-id").value.trim(),
+      availability_domain: $("availability-domain").value === "__manual__" ? $("availability-domain-custom").value.trim() : $("availability-domain").value.trim(),
       // SSH public key content (pasted or generated, v2.39.0): sent
       // as ssh_public_key and takes priority over ssh_keys_file on
       // the backend; empty means no pasted key (the file path below
@@ -346,13 +346,37 @@
   }
 
   // Load the create defaults (availability domain / subnet): the backend picks them from the deploy config for the current account and working region. The SSH public key file path is deliberately NOT auto-filled (v2.39.0: empty means no key; the defaults endpoint no longer returns a keys path). Reload when switching account or region. 加载创建默认值（可用域 / 子网）：后端按当前账号与工作区域从部署配置里取；SSH 公钥文件路径不再自动填（v2.39.0：留空即不用公钥，默认值接口不再返回 keys 路径）。切换账号或区域时重新加载。
+  // 上下关联：AD/子网下拉只放后端自动关联值 + 手动兜底，不手填 OCID。
+  function fillLinkedSelect(sel, value, autoLabel) {
+    if (!sel) return;
+    sel.innerHTML = "";
+    var auto = document.createElement("option");
+    auto.value = value || "";
+    auto.textContent = value ? (autoLabel + "：" + value) : (autoLabel + "（暂无，选手动输入）");
+    sel.appendChild(auto);
+    var manual = document.createElement("option");
+    manual.value = "__manual__"; manual.textContent = "手动输入其他值…";
+    sel.appendChild(manual);
+    sel.value = value || "";
+    var custom = document.getElementById(sel.id + "-custom");
+    if (custom) custom.hidden = true;
+  }
+  ["availability-domain", "subnet-id"].forEach(function (id) {
+    document.addEventListener("change", function (e) {
+      if (e.target && e.target.id === id) {
+        var custom = document.getElementById(id + "-custom");
+        if (custom) custom.hidden = e.target.value !== "__manual__";
+      }
+    });
+  });
+
   async function loadDefaults() {
     try {
       var profile = $("profile").value || null;
       var region = $("region-select").value || null;
       var data = await MBot.api(MBot.withProfile("/api/create/defaults", profile, region));
-      if (data.availability_domain) $("availability-domain").value = data.availability_domain;
-      if (data.subnet_id) $("subnet-id").value = data.subnet_id;
+      fillLinkedSelect($("availability-domain"), data.availability_domain, "自动关联可用域");
+      fillLinkedSelect($("subnet-id"), data.subnet_id, "自动关联子网（新区自动建网）");
     } catch (err) {
       // A failed defaults load does not block the form (the user can fill it in by hand). 默认值加载失败不阻塞表单（用户手填即可）。
     }

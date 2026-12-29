@@ -430,6 +430,26 @@ class TerminalManager {
         opt.textContent = `${h.name || h.host} (${h.host})`;
         select.appendChild(opt);
       }
+      // 上下关联：已有实例直接下拉选，不手填 IP。
+      try {
+        const iresp = await fetch('/api/instances');
+        if (iresp.ok) {
+          const idata = await iresp.json();
+          const list = (idata.instances || []).filter((i) => i.publicIp || i['public-ip']);
+          if (list.length) {
+            const group = document.createElement('optgroup');
+            group.label = '已有实例';
+            for (const inst of list) {
+              const ip = inst.publicIp || inst['public-ip'];
+              const opt = document.createElement('option');
+              opt.value = 'inst:' + ip;
+              opt.textContent = `${inst.displayName || inst['display-name'] || inst.id} (${ip})`;
+              group.appendChild(opt);
+            }
+            select.appendChild(group);
+          }
+        }
+      } catch (e) { /* 实例拉不到保留已保存主机/手动 */ }
     } catch (e) { /* /api/hosts 未就绪时只用手动输入 */ }
   }
 
@@ -1298,6 +1318,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // A saved host was selected -> auto-fill host/port/username. 选了已保存主机 -> 自动填 host/port/username。
   $('conn-host-select').addEventListener('change', (e) => {
+    if (String(e.target.value).startsWith('inst:')) {
+      $('conn-host').value = String(e.target.value).slice(5);
+      $('conn-username').value = 'root';
+      return;
+    }
     const host = mgr.hosts.find((h) => String(h.id) === e.target.value);
     if (!host) return;
     $('conn-host').value = host.host || '';
@@ -1311,7 +1336,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const errEl = $('connect-error');
     errEl.classList.add('hidden');
     const form = {
-      hostId: $('conn-host-select').value || null,
+      hostId: ($('conn-host-select').value && !$('conn-host-select').value.startsWith('inst:')) ? $('conn-host-select').value : null,
       host: $('conn-host').value.trim(),
       port: parseInt($('conn-port').value, 10) || 22,
       username: $('conn-username').value.trim(),

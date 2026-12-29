@@ -9,6 +9,9 @@
   var currentBucket = null;
   var deleteBucketTarget = null;
   var deleteObjectTarget = null;
+  var currentProfile = null;
+  var currentRegion = null;
+  function scoped(url) { return MBot.withProfile(url, currentProfile, currentRegion); }
 
   function formatSize(bytes) {
     if (bytes == null || isNaN(bytes)) return "—";
@@ -81,7 +84,7 @@
 
   async function loadBuckets() {
     try {
-      var data = await MBot.api("/api/objectstorage/buckets");
+      var data = await MBot.api(scoped("/api/objectstorage/buckets"));
       buckets = data.buckets || [];
     } catch (err) {
       document.getElementById("bucket-tbody").innerHTML =
@@ -94,7 +97,7 @@
 
   async function loadObjects(bucketName) {
     try {
-      var data = await MBot.api("/api/objectstorage/buckets/" + encodeURIComponent(bucketName) + "/objects");
+      var data = await MBot.api(scoped("/api/objectstorage/buckets/" + encodeURIComponent(bucketName) + "/objects"));
       objects = data.objects || [];
     } catch (err) {
       document.getElementById("object-tbody").innerHTML =
@@ -111,7 +114,7 @@
     formData.append("file", file);
     if (objectName) formData.append("name", objectName);
     var csrf = await MBot.csrfToken();
-    var res = await fetch("/api/objectstorage/buckets/" + encodeURIComponent(bucketName) + "/objects", {
+    const res = await fetch(scoped("/api/objectstorage/buckets/" + encodeURIComponent(bucketName) + "/objects"), {
       method: "POST",
       credentials: "same-origin",
       body: formData,
@@ -130,7 +133,24 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    loadBuckets();
+    var profileSelect = document.getElementById("profile-select");
+    var regionSelect = document.getElementById("region-select");
+    MBot.fillProfileSelect(profileSelect).then(function (profile) {
+      currentProfile = profile;
+      currentRegion = MBot.fillRegionSelect(regionSelect, profile);
+      loadBuckets();
+    }).catch(function () { loadBuckets(); });
+    profileSelect.addEventListener("change", function () {
+      currentProfile = profileSelect.value;
+      MBot.setProfile(currentProfile); MBot.setRegion(null);
+      currentRegion = MBot.fillRegionSelect(regionSelect, currentProfile);
+      showBucketsView(); loadBuckets();
+    });
+    regionSelect.addEventListener("change", function () {
+      currentRegion = regionSelect.value;
+      MBot.setRegion(currentRegion);
+      showBucketsView(); loadBuckets();
+    });
     // Re-render dynamic text after a language switch (table rows and buttons go through the i18n dictionary). 语言切换后重渲染动态文案（表格与按钮走 i18n 字典）。
     window.addEventListener("mbot-lang-change", function () {
       renderBuckets();
@@ -181,7 +201,7 @@
       var name = document.getElementById("bucket-name").value.trim();
       if (!name) return;
       try {
-        await MBot.api("/api/objectstorage/buckets", {
+        await MBot.api(scoped("/api/objectstorage/buckets"), {
           method: "POST",
           body: { name: name },
         });
@@ -197,8 +217,8 @@
     document.getElementById("btn-confirm-delete-bucket").addEventListener("click", async function () {
       if (!deleteBucketTarget) return;
       var empty = document.getElementById("delete-bucket-empty").checked;
-      var url = "/api/objectstorage/buckets/" + encodeURIComponent(deleteBucketTarget) +
-        (empty ? "?empty=true" : "");
+      var url = scoped("/api/objectstorage/buckets/" + encodeURIComponent(deleteBucketTarget) +
+        (empty ? "?empty=true" : ""));
       try {
         await MBot.api(url, { method: "DELETE" });
         MBot.toast(t("objectstorage.bucket_deleted"), "success");
@@ -212,9 +232,9 @@
     document.getElementById("btn-confirm-delete-object").addEventListener("click", async function () {
       if (!currentBucket || !deleteObjectTarget) return;
       try {
-        await MBot.api(
+        await MBot.api(scoped(
           "/api/objectstorage/buckets/" + encodeURIComponent(currentBucket) +
-          "/objects/" + encodeURIComponent(deleteObjectTarget),
+          "/objects/" + encodeURIComponent(deleteObjectTarget)),
           { method: "DELETE" });
         MBot.toast(t("objectstorage.object_deleted"), "success");
         MBot.closeModal("delete-object-modal");

@@ -10,9 +10,10 @@
 </div>
 
 <p style="color: var(--text-muted); margin-top: -8px;" data-i18n="email.intro">
-  OCI 发信（Email Delivery）：用已绑定域名（Cloudflare / 收信邮箱自动关联）搭建发件，不用手填域名；收信在「收信邮箱」，DNS 记录在「DNS 管理」。
+  OCI 发信（Email Delivery）：用已绑定域名（Cloudflare / 收信邮箱自动关联）搭建发件，不用手填域名；收信在「收信邮箱」，DNS 记录在「Cloudflare DNS」。
 </p>
 
+<datalist id="email-known-senders"></datalist>
 <h2 style="font-size: 16px; margin: 20px 0 12px;" data-i18n="email.wizard_title">搭建向导</h2>
 <div class="card" style="padding: 16px;">
   <p style="color: var(--text-muted); margin-top: 0;" data-i18n="email.wizard_intro">五步完成域名发信：创建域名 → 配 DKIM 记录 → 配 DNS（有 Cloudflare 可一键）→ 验证 → 测试发送。</p>
@@ -31,7 +32,7 @@
     <div id="wizard-test-send" hidden style="margin-top: 12px;">
       <div class="form-group">
         <label for="wizard-sender" data-i18n="email.test_sender_label">发件人</label>
-        <input type="email" id="wizard-sender" placeholder="例如 noreply@example.com">
+        <input type="email" id="wizard-sender" list="email-known-senders" placeholder="例如 noreply@example.com">
       </div>
       <div class="form-group">
         <label for="wizard-recipient" data-i18n="email.test_recipient_label">收件人（测试邮件发到这里）</label>
@@ -102,7 +103,7 @@
   <form id="test-send-form" style="padding: 16px;">
     <div class="form-group">
       <label for="test-sender" data-i18n="email.test_sender_label">发件人</label>
-      <input type="email" id="test-sender" placeholder="例如 noreply@example.com" required>
+      <input type="email" id="test-sender" list="email-known-senders" placeholder="例如 noreply@example.com" required>
       <p class="hint" data-i18n="email.test_sender_hint">须是已批准且已验证的发件人。</p>
     </div>
     <div class="form-group">
@@ -144,7 +145,7 @@
   <form id="create-sender-form" style="padding: 16px;">
     <div class="form-group">
       <label for="sender-email" data-i18n="email.new_sender_label">新建发件人邮箱地址</label>
-      <input type="email" id="sender-email" placeholder="例如 noreply@example.com" data-i18n-placeholder="email.sender_placeholder" required>
+      <input type="email" id="sender-email" list="email-known-senders" placeholder="例如 noreply@example.com" data-i18n-placeholder="email.sender_placeholder" required>
       <p class="hint" data-i18n="email.sender_hint">创建后 OCI 会向该邮箱发送验证邮件，必须点击链接验证后发件人才可用。</p>
     </div>
     <button type="submit" class="btn btn-primary" data-i18n="email.create_sender">创建发件人</button>

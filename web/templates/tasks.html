@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {# Task management: background task list (grabs / creates, etc.); click a row to expand its logs. 任务管理：抢机 / 创建等后台任务列表，点行展开看日志。 #}
-{% block title %}任务管理 · M_Bot Oracle开源管理面板{% endblock %}
+{% block title %}抢机任务 · M_Bot Oracle开源管理面板{% endblock %}
 
 {% block content %}
 <div class="page-head">
-  <h1 data-i18n="tasks.title">任务管理</h1>
+  <h1 data-i18n="tasks.title">抢机任务</h1>
   <div class="spacer"></div>
   <button type="button" class="btn" id="btn-refresh-tasks" data-i18n="tasks.refresh">↻ 刷新</button>
 </div>
@@ -76,6 +76,10 @@
       <label for="plan-cron" data-i18n="tasks.plan_cron_label">定时（cron 表达式，标准 5 段）</label>
       <input type="text" id="plan-cron" data-i18n-placeholder="tasks.plan_cron_ph" placeholder="例如 0 2 * * *（每天 2:00）" required>
       <p class="hint" data-i18n="tasks.plan_cron_hint">格式：分 时 日 月 周，如 0 2 * * * 表示每天 2:00，*/30 * * * * 表示每 30 分钟。</p>
+    </div>
+    <div class="form-group">
+      <label for="plan-profile">账号（下拉关联）</label>
+      <select id="plan-profile"></select>
     </div>
     <div class="form-group">
       <label for="plan-shape" data-i18n="tasks.plan_shape_label">形状</label>

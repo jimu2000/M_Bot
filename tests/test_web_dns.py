@@ -435,7 +435,7 @@ class TestDnsPage(DnsApiTestCase):
         r = self.client.get("/dns")
         self.assertEqual(r.status_code, 200)
         self.assertIn("/static/js/dns.js", r.text)
-        self.assertIn("DNS 管理", r.text)
+        self.assertIn("Cloudflare DNS", r.text)
         self.assertIn('id="zone-select"', r.text)
         self.assertIn('id="dns-tbody"', r.text)
         self.assertIn('id="record-modal"', r.text)
@@ -453,7 +453,7 @@ class TestDnsPage(DnsApiTestCase):
                 self.assertEqual(r.status_code, 200)
                 self.assertIn('href="/dns"', r.text)
                 self.assertIn('data-page="dns"', r.text)
-                self.assertIn("DNS 管理", r.text)
+                self.assertIn("Cloudflare DNS", r.text)
 
     def test_dns_page_sidebar_active(self):
         """/dns 页上 DNS 管理链接带 active 高亮。"""
