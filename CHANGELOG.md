@@ -9,7 +9,7 @@
 
 ## [3.71] - 2026-12-30
 
-- **收信邮箱改名「Worker邮件」+ 未配置一键部署引导**：侧边栏菜单、页标题、机器人菜单 53 同步改名，与「OCI 发信」「Cloudflare DNS」类别分开。页内「接码平台」卡移除（TextVerified 已作废），侧边栏接码外链换 SMSPool。还没设置 Worker 时，页首出现引导卡：Cloudflare 一键部署按钮（部署开源项目 jimu2000/mail 到自己的 Cloudflare 账号）+ GitHub 安装教程链接，部署完回填 Worker 地址与管理员密码即可；已配置时引导卡自动隐藏。新增回归测试 `tests/test_worker_mail_v371.py`。
+- **收信邮箱改名「Worker邮件」+ 未配置一键部署引导**：侧边栏菜单、页标题、机器人菜单 53 同步改名，与「OCI 发信」「Cloudflare DNS」类别分开。页内「接码平台」卡与侧边栏接码外链一并删除（TextVerified 已作废，不再保留接码入口）。还没设置 Worker 时，页首出现引导卡：Cloudflare 一键部署按钮（部署开源项目 jimu2000/mail 到自己的 Cloudflare 账号）+ GitHub 安装教程链接，部署完回填 Worker 地址与管理员密码即可；已配置时引导卡自动隐藏。新增回归测试 `tests/test_worker_mail_v371.py`。
 
 ## [3.70] - 2026-12-30
 

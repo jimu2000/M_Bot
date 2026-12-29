@@ -9,7 +9,7 @@ Versioning: semantic versioning (major.minor.patch).
 
 ## [3.71] - 2026-12-30
 
-- **Inbox renamed to "Worker Mail" + one-click setup guide**: sidebar entry, page title and bot menu 53 renamed together, distinct from "OCI Sending" and "Cloudflare DNS". The in-page SMS-verification card is removed (TextVerified retired); the sidebar SMS link now points to SMSPool. When no Worker is configured yet, a guide card appears at the top with a Cloudflare one-click deploy button (deploys the open-source jimu2000/mail to your own Cloudflare account) and a GitHub install-guide link; after deploying, fill in the Worker URL and admin password. The card hides automatically once configured. New regression tests in `tests/test_worker_mail_v371.py`.
+- **Inbox renamed to "Worker Mail" + one-click setup guide**: sidebar entry, page title and bot menu 53 renamed together, distinct from "OCI Sending" and "Cloudflare DNS". The in-page SMS-verification card and the sidebar SMS link are both removed (TextVerified retired; no SMS-verification entry remains). When no Worker is configured yet, a guide card appears at the top with a Cloudflare one-click deploy button (deploys the open-source jimu2000/mail to your own Cloudflare account) and a GitHub install-guide link; after deploying, fill in the Worker URL and admin password. The card hides automatically once configured. New regression tests in `tests/test_worker_mail_v371.py`.
 
 ## [3.70] - 2026-12-30
 

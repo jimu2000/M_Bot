@@ -168,8 +168,6 @@
     "domains.edit_old_unbind_failed": { zh: "新域名已绑定，但旧域名 {fqdn} 解绑失败（{error}），现在两个域名都指向这台实例，请手动解绑旧的。", en: "The new domain is bound, but unbinding the old domain {fqdn} failed ({error}); both now point at this instance. Please unbind the old one manually." },
     "domains.pick_first": { zh: "请先选择实例", en: "Please select an instance first" },
     "domains.zones_failed": { zh: "加载主域名（Zone）失败：{error}。Cloudflare 凭据未配置时请先去 DNS 管理页配置。", en: "Failed to load zones: {error}. If Cloudflare credentials are not configured, set them up on the DNS page first." },
-    "nav.smspool": { zh: "SMSPool 接码 ↗", en: "SMSPool SMS ↗" },
-    "nav.smspool_title": { zh: "SMSPool 接码平台（短信验证码）", en: "SMSPool SMS verification platform" },
     "nav.cf_speed": { zh: "Cloudflare 优选 IP ↗", en: "Cloudflare Preferred IP ↗" },
     "nav.cf_speed_title": { zh: "CloudflareSpeedTest 优选 IP 工具", en: "CloudflareSpeedTest preferred-IP tool" },
     "nav.oracle_speed": { zh: "Oracle 全球测速 ↗", en: "Oracle Global Speed Test ↗" },

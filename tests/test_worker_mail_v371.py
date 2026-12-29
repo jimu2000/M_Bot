@@ -1,4 +1,4 @@
-"""v3.71：收信邮箱改名 Worker邮件、接码卡移除（SMSPool 侧边栏）、
+"""v3.71：收信邮箱改名 Worker邮件、接码平台整体删除（卡+侧边栏外链）、
 未配置 Worker 时一键部署 + GitHub 教程引导。"""
 import pathlib
 import unittest
@@ -21,13 +21,17 @@ class WorkerMailRenameTest(unittest.TestCase):
         self.assertIn('"mailbox.title": { zh: "Worker邮件"', i18n)
         self.assertIn('"53. Worker邮件"', read("tgbot/keyboards.py"))
 
-    def test_sms_card_removed_smspool_sidebar(self):
+    def test_sms_platform_removed_entirely(self):
         page = read("web/templates/mailbox.html")
         self.assertNotIn("接码平台", page)
         self.assertNotIn("textverified", page.lower())
         base = read("web/templates/base.html")
-        self.assertIn("https://www.smspool.net/main", base)
+        self.assertNotIn("接码", base)
         self.assertNotIn("textverified", base.lower())
+        self.assertNotIn("smspool", base.lower())
+        i18n = read("web/static/js/i18n.js")
+        self.assertNotIn("nav.smspool", i18n)
+        self.assertNotIn("nav.textverified", i18n)
 
     def test_setup_guide_when_unconfigured(self):
         page = read("web/templates/mailbox.html")
