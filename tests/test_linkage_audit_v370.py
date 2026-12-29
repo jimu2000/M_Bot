@@ -62,7 +62,7 @@ class LinkageAuditV370(unittest.TestCase):
     def test_duplicate_categories_renamed(self):
         i18n = read("web/static/js/i18n.js")
         for label in ["SSH 主机", "抢机任务", "Cloudflare DNS", "域名绑定",
-                      "实例安全守护", "流量看门狗", "OCI 发信", "收信邮箱"]:
+                      "实例安全守护", "流量看门狗", "OCI 发信", "Worker邮件"]:
             self.assertIn(label, i18n)
 
 

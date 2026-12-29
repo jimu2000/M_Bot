@@ -106,11 +106,6 @@ MATOMO_SITE_ID = os.environ.get("MBOT_MATOMO_SITE_ID", "")
 # the public repo. 在环境变量 MBOT_MINILYTICS_SITE_ID 里填；公开仓库里不硬编码任何站点 ID。
 MINILYTICS_SITE_ID = os.environ.get("MBOT_MINILYTICS_SITE_ID", "")
 
-# Optional operator note shown next to the TextVerified link on the mailbox
-# page. Empty string = show nothing. 邮箱页 TextVerified 链接旁的可选备注：
-# 为空 = 不显示。Put it in env var MBOT_TEXTVERIFIED_NOTE.
-TEXTVERIFIED_NOTE = os.environ.get("MBOT_TEXTVERIFIED_NOTE", "")
-
 # Panel public URL (e.g. https://panel.example.com): used to build the Telegram one-click login link. 面板公网地址（如 https://panel.example.com）：Telegram 一键登录链接用它拼地址。
 # When empty, build from the request's own Host (the reverse proxy must forward Host and X-Forwarded-Proto correctly, or the link may come out http or an internal address). 为空时用请求自身的 Host 拼（反代需正确透传 Host 与 X-Forwarded-Proto，否则链接可能是 http 或内网地址）。
 PANEL_URL = os.environ.get("MBOT_PANEL_URL", "").rstrip("/")

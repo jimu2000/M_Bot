@@ -237,9 +237,9 @@ def email_page(request: Request):
 
 @router.get("/mailbox")
 def mailbox_page(request: Request):
-    """收信邮箱页（Cloudflare Worker 临时邮箱）。"""
+    """Worker邮件页（Cloudflare Worker 临时邮箱）。"""
     redirect = _require_login(request)
-    return redirect or _render(request, "mailbox.html", "收信邮箱")
+    return redirect or _render(request, "mailbox.html", "Worker邮件")
 
 
 @router.get("/terminal")
